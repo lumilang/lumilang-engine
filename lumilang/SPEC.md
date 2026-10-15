@@ -121,10 +121,7 @@ from tree place and sizing.
 6.7 mm on the 2.4" board and 2.4 mm on the 1.43" round panel (`TOUCH.md`
 rule 1). `width`, `height`, `min_*`, `max_*`, `padding`, `gap` and the style keys `border_radius`
 and `border_width` accept `"Nmm"`, converted with the panel's declared density and
-rounded *up* (a 7 mm floor rounded down is 6.9 mm). A panel whose pixels are not
-square declares a density per axis, and a length converts on the axis it measures:
-width, horizontal padding and the column gap across, height, vertical padding and the
-row gap down, a stroke, border or radius on their mean. Pixels are for genuine
+rounded *up* (a 7 mm floor rounded down is 6.9 mm). Pixels are for genuine
 pixels: a 1 px rule, a 10 px bar, a value read off a screenshot. The rounding
 is one function in `lumilang.c` and one in `uicheck.py`, held equal by a test.
 
@@ -536,8 +533,8 @@ widget again without a rebuild (`UI-55`):
 centre of the shape's box, in degrees: a number, computed once at build; a
 `$` binding; or an `expr` under a bound `height`'s rules (§6, `i`/`total` under
 a `repeat`). Either binding may carry its own `ease` (§9). The turn is in
-millimetres, so a turned shape keeps its proportions in any box and on pixels
-that are not square, and a corner turned past the box still draws.
+pixels, so a turned shape keeps its proportions in any box, and a corner
+turned past the box still draws.
 
 ### A line's shape is the node's, its stroke is the class's
 
@@ -749,7 +746,7 @@ path.
 A gauge needle or a clock hand states `needle` instead of `points` — the
 far end is *computed* from a value, the same shape LVGL's own
 `lv_scale_set_line_needle_value()` computes: a pivot at the node's own box
-centre, a `length` (in the radius units of a position: 50 reaches the edge of the box's shorter side, measured in millimetres), and the value
+centre, a `length` (in the radius units of a position: 50 reaches the edge of the box's shorter side), and the value
 mapped onto `from`..`to` (degrees clockwise from three o'clock, arc's own
 convention).
 

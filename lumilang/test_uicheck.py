@@ -235,13 +235,12 @@ def test_hit_outline(fail):
     u = [0, 0, 25, 0, 25, 50, 75, 50, 75, 0, 100, 0, 100, 100, 0, 100]
     arm = [0, 0, 100, 0, 100, 100, 0, 100]
 
-    def tgt(name, x, y, w, h, pts, **pads):
-        return _target(name, x, y, w, h, outline=[round(v * (w if i % 2 == 0 else h) / 100) for i, v in enumerate(pts)], **pads)
+    def tgt(name, x, y, w, h, pts, pad=0):
+        return _target(name, x, y, w, h, outline=[round(v * (w if i % 2 == 0 else h) / 100) for i, v in enumerate(pts)], pad=pad)
 
     if errs(_shaped([tgt("star", 20, 20, 150, 150, star)])):
         fail("a star polygon with a 7 mm body is a fine target")
     test_outline_warning(fail, tgt, arm)
-    test_outline_pad_axes(fail, tgt, arm)
     test_outline_neighbours(fail, tgt, u)
     test_outline_reference(fail, star)
 
@@ -259,15 +258,6 @@ def test_outline_warning(fail, tgt, arm):
         fail("the area is the outline and 16 px round it")
 
 
-def test_outline_pad_axes(fail, tgt, arm):
-    """A pad of 8 px across and 16 down, as a dump states it where pixels are not square. @req HW-95"""
-    tall = _shaped([tgt("arm", 20, 20, 14, 100, arm, pad=8, pad_y=16)])
-    area = tall.widgets[1].area(tall.panel)
-    reach = [area.has(20 - 7, 60), area.has(20 - 10, 60), area.has(25, 120 + 14), area.has(25, 120 + 20)]
-    if reach != [True, False, True, False] or area.bbox != (12, 4, 42, 136):
-        fail(f"the pad is 8 px across and 16 down round the outline: {reach}, {area.bbox}")
-
-
 def test_outline_neighbours(fail, tgt, u):
     """A key beside a polygon U: in the notch, over an arm, too close. @req UI-88"""
     def key(x, w):
@@ -283,28 +273,26 @@ def test_outline_neighbours(fail, tgt, u):
 
 
 def test_outline_reference(fail, star):
-    """uihit.outline_contains against a float reference, the pad ring included, round and per axis. @req UI-88 @req HW-95"""
+    """uihit.outline_contains against a float reference, the pad ring included. @req UI-88"""
     pts = [round(v * 150 / 100) for v in star]
-    for pad_y in (8, 12):
-        stretch = 8 / pad_y   # the pad's ellipse as a circle of 8 px, y scaled as the panel's polygon_covers() does
-        P = [(pts[i], pts[i + 1] * stretch) for i in range(0, len(pts), 2)]
-        seed, wrong = 3, 0
-        for _ in range(1000):
-            seed = (seed * 1103515245 + 12345) & 0xFFFFFFFF
-            px, py = (seed >> 8) % 150, (seed >> 14) % 150
-            x, y, inside, near = px + 0.5, (py + 0.5) * stretch, False, 1e9
-            for i in range(len(P)):
-                (ax, ay), (bx, by) = P[i], P[i - 1]
-                if (ay > y) != (by > y) and x < ax + (y - ay) * (bx - ax) / (by - ay):
-                    inside = not inside
-                dx, dy = bx - ax, by - ay
-                t = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
-                near = min(near, ((x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2) ** 0.5)
-            if abs(near - 8) < 0.3:
-                continue
-            wrong += uicheck.uihit.outline_contains(pts, px, py, 8, pad_y) != (inside or near <= 8)
-        if wrong:
-            fail(f"uihit.outline_contains with pad 8 x {pad_y} disagrees with a float reference on {wrong} of 1000 random pixels")
+    P = [(pts[i], pts[i + 1]) for i in range(0, len(pts), 2)]
+    seed, wrong = 3, 0
+    for _ in range(1000):
+        seed = (seed * 1103515245 + 12345) & 0xFFFFFFFF
+        px, py = (seed >> 8) % 150, (seed >> 14) % 150
+        x, y, inside, near = px + 0.5, py + 0.5, False, 1e9
+        for i in range(len(P)):
+            (ax, ay), (bx, by) = P[i], P[i - 1]
+            if (ay > y) != (by > y) and x < ax + (y - ay) * (bx - ax) / (by - ay):
+                inside = not inside
+            dx, dy = bx - ax, by - ay
+            t = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
+            near = min(near, ((x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2) ** 0.5)
+        if abs(near - 8) < 0.3:
+            continue
+        wrong += uicheck.uihit.outline_contains(pts, px, py, 8) != (inside or near <= 8)
+    if wrong:
+        fail(f"uihit.outline_contains disagrees with a float reference on {wrong} of 1000 random pixels")
 
 
 def uihit_contains(hit, w, h, px, py):
@@ -615,37 +603,6 @@ def test_millimetres_agree(fail):
         if uicheck.Panel({"w": 320, "h": 240, "dpi": dpi}).mm(got) < 6.99:
             fail(f"{got} px at {dpi} dpi is under 7 mm: a floor that rounds "
                  f"down is not a floor")
-    # Per axis, as lumilang.c's mm_to_px(mm, axis): test_layout.py's check_axes renders the same figures. @req HW-95
-    seven_inch = uicheck.Panel({"w": 1024, "h": 600, "dpi": 177, "dpi_x": 168.66, "dpi_y": 177.37})
-    for axis, want in (("x", 133), ("y", 140), ("mean", 137)):
-        if seven_inch.px(20.0, axis) != want:
-            fail(f"20 mm on {axis} at 168.66 x 177.37 dpi should be {want} px, got {seven_inch.px(20.0, axis)}")
-    if uicheck.Panel({"w": 320, "h": 240, "dpi": 167}).px(7.0, "x") != 46:
-        fail("a dump with no dpi_x/dpi_y is square: 7 mm across at 167 dpi is 46 px")
-
-
-def test_gap_and_spread_per_axis(fail):
-    """A gap and a contact patch convert on the axis they lie along, at the P4 7B's densities. @req HW-95"""
-    panel = {"w": 1024, "h": 600, "dpi": 177, "dpi_x": 168.66, "dpi_y": 177.37, "shape": "rect"}
-
-    def pair(x, y):
-        def button(name, left, top):
-            return {"name": name, "type": "button", "depth": 1, "x": left, "y": top, "w": 100, "h": 100,
-                    "cx": left + 50, "cy": top + 50, "text": "", "hidden": False, "clickable": True,
-                    "enabled": True, "emit": name, "emit_change": ""}
-        screen = {"name": "scr", "type": "obj", "depth": 0, "x": 0, "y": 0, "w": 1024, "h": 600, "cx": 512,
-                  "cy": 300, "text": "", "hidden": False, "clickable": False, "enabled": True, "emit": "",
-                  "emit_change": ""}
-        return uicheck.load({"panel": panel, "doc": "axes", "widgets": [screen, button("one", 100, 100),
-                                                                        button("two", x, y)]})
-    # 10 mm is 67 px across, 70 down and 69 on the mean.
-    if uicheck.check_separation(pair(268, 100), gap_mm=10.0):
-        fail("68 px across is over 10 mm at 168.66 dpi: no finding")
-    if not uicheck.check_separation(pair(100, 269), gap_mm=10.0):
-        fail("69 px down is under 10 mm at 177.37 dpi: a finding")
-    spread = uicheck._disc(0, 0, 27, radius_y=28)
-    if (0, 28) not in spread or (27, 0) not in spread or (0, 27) in spread:
-        fail("an 8 mm contact patch reaches 27 px across and 28 down")
 
 
 def test_derived_documents(fail):
@@ -1094,8 +1051,7 @@ def main():
               test_virtualised_dump_is_about_the_list,
               test_empty_list_is_not_a_silent_producer,
               test_identity_does_not_travel, test_extremes,
-              test_paged_is_the_same_mechanism, test_margin_is_one_number,
-              test_gap_and_spread_per_axis):
+              test_paged_is_the_same_mechanism, test_margin_is_one_number):
         t(fail)
 
     n = len(list(TREES.glob("*.json")))

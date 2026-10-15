@@ -133,7 +133,6 @@
 #include "misc/cache/instance/lv_image_header_cache.h"   /* lv_image_header_cache_drop() */
 #include "draw/lv_draw_buf.h"                            /* lv_draw_buf_t, lv_draw_buf_destroy() */
 #include "lodepng.h"
-#include <math.h>
 
 #include "esp_timer.h"
 
@@ -175,8 +174,6 @@ static lv_indev_t *s_pointer;   /* --tap/--hold's finger, below */
 static void pointer_open(void);
 static void *s_buf, *s_buf2;
 static bool s_partial;      /* --partial: the board's two 40-line bands (panel_display.c DRAW_BUFFER_LINES), not one full buffer */
-static double s_dpi_x, s_dpi_y;   /* --dpi-x/--dpi-y, 0 for --dpi's; @req HW-95 */
-static bool s_glass;              /* --glass: the PNG resampled to the glass's proportions, a view only */
 
 /* A fresh display of this size, every render: a render harness is asked for
  * many different documents in one server process and a document that
@@ -211,7 +208,6 @@ static void display_open(int w, int h, int dpi, const char *shape)
     lv_sysmon_neutralize(s_disp);
     lumilang_icons_set(&icons_compiled);
     lumilang_set_dpi(dpi);
-    if (s_dpi_x || s_dpi_y) lumilang_set_dpi_axes(s_dpi_x ? s_dpi_x : dpi, s_dpi_y ? s_dpi_y : dpi);
     lumilang_set_shape(shape ? shape : "rect");
     lumilang_set_scale(1.0f);
     pointer_open();   /* before the load: LumiLang wraps the one pointer for grab areas, as a board's */
@@ -787,38 +783,6 @@ static esp_err_t load_document(const char *doc_json, lumilang_report_t *report, 
     return result;
 }
 
-/* `rgb` stretched bilinearly so a pixel is as wide as tall, as the glass shows it: only up, and NULL when the
- * pixels are square already. The panel never does this; it is the view a person compares with a photo. */
-/* @cost O(view pixels) per render */
-static uint8_t *glass_view(const uint8_t *rgb, int width, int height, int *view_width, int *view_height)
-{
-    double dpi_x = lumilang_dpi_x(), dpi_y = lumilang_dpi_y(), dpi = dpi_x > dpi_y ? dpi_x : dpi_y;
-    if (!s_glass || dpi_x == dpi_y) return NULL;
-    int columns = (int) lround(width * dpi / dpi_x), rows = (int) lround(height * dpi / dpi_y);
-    uint8_t *view = malloc((size_t) columns * rows * 3);
-    if (!view) return NULL;
-    *view_width = columns;
-    *view_height = rows;
-    for (int row = 0; row < rows; row++) {
-        double y = (row + 0.5) * height / rows - 0.5;
-        int above = y < 0 ? 0 : (int) y, below = above + 1 < height ? above + 1 : above;
-        double down = y < 0 ? 0 : y - above;
-        for (int column = 0; column < columns; column++) {
-            double x = (column + 0.5) * width / columns - 0.5;
-            int left = x < 0 ? 0 : (int) x, right = left + 1 < width ? left + 1 : left;
-            double across = x < 0 ? 0 : x - left;
-            for (int channel = 0; channel < 3; channel++) {
-                double top = rgb[(above * width + left) * 3 + channel] * (1 - across)
-                           + rgb[(above * width + right) * 3 + channel] * across;
-                double bottom = rgb[(below * width + left) * 3 + channel] * (1 - across)
-                              + rgb[(below * width + right) * 3 + channel] * across;
-                view[((size_t) row * columns + column) * 3 + channel] = (uint8_t) lround(top * (1 - down) + bottom * down);
-            }
-        }
-    }
-    return view;
-}
-
 /* One document, one PNG, deterministically: called by both modes so a proof
  * that they agree is a proof about this one function rather than about two
  * that might drift. Settles to tick 1000 ms - past the end of any
@@ -865,17 +829,16 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
 
     dither_apply(s_rgb, w, h, display);
 
-    int view_width = w, view_height = h;
-    uint8_t *view = glass_view(s_rgb, w, h, &view_width, &view_height);
-    const uint8_t *picture = view ? view : s_rgb;
-    bool ok = true;
-    if (out_path && !png_write_rgb(out_path, picture, view_width, view_height)) {
-        fprintf(stderr, "render_harness: could not write %s\n", out_path);
-        ok = false;
+    if (out_path) {
+        if (!png_write_rgb(out_path, s_rgb, w, h)) {
+            fprintf(stderr, "render_harness: could not write %s\n", out_path);
+            return false;
+        }
     }
-    if (ok && png_bytes) ok = png_to_memory(picture, view_width, view_height, png_bytes, png_len);
-    free(view);
-    return ok;
+    if (png_bytes) {
+        if (!png_to_memory(s_rgb, w, h, png_bytes, png_len)) return false;
+    }
+    return true;
 }
 
 /* ----------------------------------------------------------------- CLI -- */
@@ -885,8 +848,6 @@ static void usage(void)
     fprintf(stderr,
         "usage: render_harness --doc FILE|- --size WxH --out FILE.png\n"
         "                      [--dpi N] [--shape rect|round]\n"
-        "                      [--dpi-x N] [--dpi-y N]  (densities across and down, for pixels that are not square)\n"
-        "                      [--glass]  (the PNG stretched to the glass's proportions; the tree is untouched)\n"
         "                      [--display colour|grey|mono|palette]\n"
         "                      [--color rgb565|i1|l8]  (the board's colour format, rgb565)\n"
         "                      [--theme DIRECTION-MODE]  (lumen-dark; the compiled default when unstated)\n"
@@ -907,7 +868,7 @@ static void usage(void)
         "                      [--split [--lazy] [--budget BYTES]]  (--doc is a split bundle: lumilazy.h)\n"
         "                      [--verdict]  (@@VERDICT {...} on stderr: the load's result, report and guard counts)\n"
         "                      [--pool BYTES]  (an LVGL pool of BYTES, as a board with that pool has, e.g. 32768)\n"
-        "       render_harness --serve PORT [--assets DIR]  (POST /render?w=&h=&dpi=&dpi_x=&dpi_y=&glass=1&...)\n");
+        "       render_harness --serve PORT [--assets DIR]\n");
 }
 
 /* --dump's own write, kept out of run_cli() so a failure there (a bad path,
@@ -1105,15 +1066,6 @@ static bool parse_render_params(const char *query, const char *default_assets,
     return *w >= 1 && *h >= 1;
 }
 
-/* A request's `dpi_x`, `dpi_y` and `glass`: its own, never the last request's. @req HW-95 */
-static void render_axes_params(const char *query)
-{
-    char value[32];
-    s_dpi_x = query && qget(query, "dpi_x", value, sizeof value) ? atof(value) : 0;
-    s_dpi_y = query && qget(query, "dpi_y", value, sizeof value) ? atof(value) : 0;
-    s_glass = query && qget(query, "glass", value, sizeof value) && !strcmp(value, "1");
-}
-
 static void handle_conn(int fd, const char *default_assets)
 {
     char *buf;
@@ -1159,7 +1111,6 @@ static void handle_conn(int fd, const char *default_assets)
 
     uint8_t *png = NULL;
     size_t png_len = 0;
-    render_axes_params(query);
     bool ok = render_document(doc, w, h, atoi(sdpi), sshape,
                               sdisplay[0] ? sdisplay : NULL,
                               sassets[0] ? sassets : NULL,
@@ -1393,15 +1344,6 @@ static int parse_arg_cycle(const char *a, int i, int argc, char **argv, struct c
     return -1;
 }
 
-/* @req HW-95 */
-static int parse_arg_axes(const char *a, int i, int argc, char **argv)   // namecheck: ok the parse_arg_* signature
-{
-    if (!strcmp(a, "--dpi-x") && i + 1 < argc) { s_dpi_x = atof(argv[i + 1]); return i + 1; }
-    if (!strcmp(a, "--dpi-y") && i + 1 < argc) { s_dpi_y = atof(argv[i + 1]); return i + 1; }
-    if (!strcmp(a, "--glass"))                 { s_glass = true; return i; }
-    return -1;
-}
-
 int main(int argc, char **argv)
 {
     /* Guarantee the compiled default theme regardless of the caller's shell:
@@ -1428,7 +1370,6 @@ int main(int argc, char **argv)
         if (j < 0) j = parse_arg_cycle(a, i, argc, argv, &args);
         if (j < 0) j = parse_arg_split(a, i, argc, argv);
         if (j < 0) j = parse_arg_verdict(a, i, argc, argv);
-        if (j < 0) j = parse_arg_axes(a, i, argc, argv);
         if (j < 0) { usage(); return 2; }
         i = j;
     }

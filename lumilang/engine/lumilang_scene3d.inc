@@ -289,8 +289,8 @@ static void s3_paint(s3_t *g, ctx_t *c, s3_item_t *it)
         shape_paint(c, node, &sh);
         s3_bill_t *b = &g->bill[it->bill];
         b->paint = sh.paint;
-        b->w = (int16_t) shape_side(c, shape_size(c, node, LUMIK_WIDTH), g->lay_w, 0, 0, LENGTH_X);
-        b->h = (int16_t) shape_side(c, shape_size(c, node, LUMIK_HEIGHT), g->lay_h, 0, 0, LENGTH_Y);
+        b->w = (int16_t) shape_side(c, shape_size(c, node, LUMIK_WIDTH), g->lay_w, 0, 0);
+        b->h = (int16_t) shape_side(c, shape_size(c, node, LUMIK_HEIGHT), g->lay_h, 0, 0);
         return;
     }
     unsigned len = 0;

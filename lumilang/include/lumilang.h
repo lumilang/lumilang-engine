@@ -79,11 +79,6 @@ lumilang_err_t lumilang_init(const lumilang_config_t *config);
 /* A change of screen at runtime, as lumilang_screen() with fields changed; the next load lays out for it. */
 void lumilang_set_screen(const lumilang_screen_t *screen);
 lumilang_screen_t lumilang_screen(void);
-/* Pixels per inch across and down, for pixels that are not square, each 60..700 or neither is taken. `dpi` above
- * is the vertical one; a lumilang_set_screen() that changes it sets both axes to it. @req HW-95 */
-void lumilang_set_dpi_axes(double dpi_x, double dpi_y);
-double lumilang_dpi_x(void);
-double lumilang_dpi_y(void);
 /* One field of it changed: LUMILANG_SCREEN_SET(dpi, 160). */
 #define LUMILANG_SCREEN_SET(field, value)                                                                          \
     do {                                                                                                        \

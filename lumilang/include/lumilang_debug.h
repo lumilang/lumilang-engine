@@ -95,8 +95,8 @@ const char *lumilang_node_hold_verb(lv_obj_t *obj);
 /* Whether the node carries a `drag`: its action is the finger's. @req UI-57 */
 bool lumilang_node_is_drag(lv_obj_t *obj);
 
-/* A press target's box grows `*pad_x` px across, `*pad_y` down; false if it takes no press (tools/lumilangdump). @req UI-65 @req HW-95 */
-bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad_x, int32_t *pad_y);
+/* A press target's box grows by `*pad` px; false if the node takes no press (read by tools/lumilangdump). @req UI-65 */
+bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad);
 
 /* A shaped node's hit pieces as `,"hit":[...]` in box units (1/100 %); nothing for a node with none (read by tools/lumilangdump). @req UI-88 */
 void lumilang_node_hit_json(lv_obj_t *obj, FILE *out);

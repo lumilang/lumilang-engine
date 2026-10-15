@@ -6,7 +6,7 @@
 
 #include "lumilang_zone_math.h"
 
-/* Never called: its user_data carries a stated `zone.pad` in px, across in the low 16 bits and down in the next 16. */
+/* Never called: its user_data carries a stated `zone.pad` + 1, px. */
 static void zone_pad_mark(lv_event_t *e)
 {
     (void) e;
@@ -22,22 +22,22 @@ static struct {
     lv_point_t p;             /* the press */
     uint8_t  n;
     bool     full;
-    int16_t  floor[2];        /* the 7 mm grab floor in px across and down, 0 until zone_floor() works it out */
-    int16_t  stated;          /* the largest pad any node has stated on either axis, never shrunk: zone_walk()'s span */
+    int16_t  floor;           /* the 7 mm grab floor in px, 0 until zone_floor() works it out */
+    int16_t  stated;          /* the largest pad any node has stated, never shrunk: zone_walk()'s span */
     lv_obj_t *sup[ARB_MAX];   /* losers whose CLICKABLE this press cleared; restored at its release */
     uint8_t  nsup;
 } s_arb;
 
 /* A tap or drag node's stated grab area; the default costs nothing until a
  * press asks zone_pad(). @req UI-64 */
+/* @cost O(1) per call; bounded: one length_of() */
 static void apply_zone(ctx_t *c, lv_obj_t *o, lumiv_t zone)
 {
     lumiv_t grow = lumiv_get(zone, LUMIK_PAD);
     if (!lumiv_ok(grow)) return;
-    int32_t x, y;
-    length_axes(c, grow, LUMIK_PAD, "zone", 0, &x, &y);
-    s_arb.stated = (int16_t) LV_MAX(s_arb.stated, LV_MAX((int16_t) x, (int16_t) y));   /* as zone_pad() unpacks it */
-    lv_obj_add_event_cb(o, zone_pad_mark, LV_EVENT_DELETE, (void *) ((uintptr_t) (uint16_t) x | (uintptr_t) (uint16_t) y << 16));
+    int32_t px = length_of(c, grow, LUMIK_PAD, "zone", 0);
+    s_arb.stated = (int16_t) LV_MAX(s_arb.stated, px);
+    lv_obj_add_event_cb(o, zone_pad_mark, LV_EVENT_DELETE, (void *) ((intptr_t) px + 1));
 }
 
 static zone_box_t zone_box(const lv_area_t *a)
@@ -83,48 +83,39 @@ static zone_kind_t zone_kind(lv_obj_t *o)
     return k;
 }
 
-/* The 7 mm floor in px on each axis: mm_to_px() is soft double on a board, so it is kept until the dpi or density moves. */
-/* A new load may have a new dpi or density: the next press works the floor out again. */
+/* The 7 mm floor in px: mm_to_px() is soft double on a board, so it is kept until the dpi moves. */
+/* A new load may have a new dpi: the next press works the floor out again. */
 static void zone_floor_forget(void)
 {
-    s_arb.floor[0] = 0;
+    s_arb.floor = 0;
 }
 
-static zone_pad_t zone_floor(void)
+static int32_t zone_floor(void)
 {
-    if (!s_arb.floor[0]) {
-        s_arb.floor[0] = (int16_t) mm_to_px(7.0, LENGTH_X);
-        s_arb.floor[1] = (int16_t) mm_to_px(7.0, LENGTH_Y);
-    }
-    return (zone_pad_t) { s_arb.floor[0], s_arb.floor[1] };
+    if (!s_arb.floor) s_arb.floor = (int16_t) mm_to_px(7.0);
+    return s_arb.floor;
 }
 
-/* A target's pad in px on each axis: the stated one, else enough to grow its side shorter in mm to 7 mm. @req HW-95 */
-static zone_pad_t zone_pad_of(lv_obj_t *o, const zone_kind_t *k, zone_pad_t floor)
+/* A target's pad in px: the stated one, else enough to grow its shorter side to 7 mm. */
+static int32_t zone_pad_of(lv_obj_t *o, const zone_kind_t *k, int32_t floor)
 {
-    zone_pad_t none = { 0, 0 };
-    if (k->blob) return none;   /* the shape is its whole area */
-    if (k->mark) {
-        uintptr_t packed = (uintptr_t) lv_event_dsc_get_user_data(k->mark);
-        return (zone_pad_t) { (int16_t) (packed & 0xffff), (int16_t) (packed >> 16 & 0xffff) };
-    }
-    if (k->polygon) return none;   /* a polygon grows only by a stated pad */
-    return zone_pad_axes(lv_obj_get_width(o), lv_obj_get_height(o), floor.x, floor.y);
+    if (k->blob) return 0;   /* the shape is its whole area */
+    if (k->mark) return (int32_t) ((intptr_t) lv_event_dsc_get_user_data(k->mark) - 1);
+    if (k->polygon) return 0;   /* a polygon grows only by a stated pad */
+    return zone_pad_auto(lv_obj_get_width(o), lv_obj_get_height(o), floor);
 }
 
-static zone_pad_t zone_pad(lv_obj_t *o)
+static int32_t zone_pad(lv_obj_t *o)
 {
     zone_kind_t k = zone_kind(o);
     return zone_pad_of(o, &k, zone_floor());
 }
 
 /* The pad zone_walk() grows a press target by; not zone.ring, which reshapes a drag's value. @req UI-65 */
-bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad_x, int32_t *pad_y)
+bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad)
 {
     if (!press_answers(obj)) return false;
-    zone_pad_t pad = zone_pad(obj);
-    *pad_x = pad.x;
-    *pad_y = pad.y;
+    *pad = zone_pad(obj);
     return true;
 }
 
@@ -143,11 +134,10 @@ static bool zone_on3d(const zone_kind_t *k, lv_point_t p)
  * pieces or a polygon target's outline. */
 static bool zone_exact(lv_obj_t *o, const zone_kind_t *k, const lv_area_t *a, const lv_area_t *vis, lv_point_t p, bool on3d)
 {
-    zone_pad_t none = { 0, 0 };
-    bool in = zone_holds(zone_box(vis), none, p.x, p.y);
+    bool in = zone_holds(zone_box(vis), 0, p.x, p.y);
     if (k->on3d) return in && on3d;   /* a 3D item's target: where the item shows, no pad */
-    if (k->blob) return in && hit_test_aspect(lv_event_dsc_get_user_data(k->blob), lv_area_get_width(a), lv_area_get_height(a), p.x - a->x1, p.y - a->y1, hit_aspect());
-    if (k->polygon) return in && polygon_covers(o, p.x - a->x1, p.y - a->y1, none);
+    if (k->blob) return in && hit_test(lv_event_dsc_get_user_data(k->blob), lv_area_get_width(a), lv_area_get_height(a), p.x - a->x1, p.y - a->y1);
+    if (k->polygon) return in && polygon_covers(o, p.x - a->x1, p.y - a->y1, 0);
     return in;
 }
 
@@ -189,11 +179,11 @@ static zone_box_t zone_clip(lv_obj_t *o) { (void) o; return (zone_box_t) { 0, 0,
 #endif
 
 /* One press's walk: the point, the 7 mm floor, and the pad no target exceeds (the largest stated one, or the floor). */
-typedef struct { lv_point_t p; zone_pad_t floor, span; } zone_press_t;
+typedef struct { lv_point_t p; int32_t floor, span; } zone_press_t;
 
 /* @cost O(pieces x vertices) per candidate; <= HIT_MAX_PIECES x HIT_MAX_VERTS, or a polygon target's points */
 /* o, which answers a press, joins the candidates if its drawn area or grab pad holds p; `cut` as zone_walk()'s. */
-static void zone_consider(lv_obj_t *o, const zone_kind_t *k, lv_point_t p, zone_pad_t floor, const zone_box_t *cut)
+static void zone_consider(lv_obj_t *o, const zone_kind_t *k, lv_point_t p, int32_t floor, const zone_box_t *cut)
 {
     lv_area_t area, vis;
     lv_obj_get_coords(o, &area);
@@ -201,7 +191,7 @@ static void zone_consider(lv_obj_t *o, const zone_kind_t *k, lv_point_t p, zone_
     zone_box_t seen;
     if (cut ? !zone_meet(zone_box(&area), *cut, &seen) : !lv_obj_area_is_visible(o, &vis)) return;
     if (cut) vis = (lv_area_t) { seen.x1, seen.y1, seen.x2, seen.y2 };
-    zone_pad_t pad = zone_pad_of(o, k, floor);
+    int32_t pad = zone_pad_of(o, k, floor);
     bool on3d = zone_on3d(k, p), exact = zone_exact(o, k, &area, &vis, p, on3d);
     if (!exact && (k->blob || k->on3d || !zone_holds(zone_box(&vis), pad, p.x, p.y)
                    || (k->polygon && !polygon_covers(o, p.x - area.x1, p.y - area.y1, pad)))) return;
@@ -310,8 +300,8 @@ static void zone_gather(lv_point_t p)
         if (zone_hidden(above)) return;   /* nothing under it shows */
         if (clip && (zone_transformed(above) || !zone_meet(cut, zone_clip(above), &cut))) clip = NULL;   /* lv_obj_area_is_visible() answers */
     }
-    zone_pad_t floor = zone_floor();   /* zone_pad_axes() grows a side by less */
-    zone_press_t press = { p, floor, { LV_MAX(s_arb.stated, floor.x), LV_MAX(s_arb.stated, floor.y) } };
+    int32_t floor = zone_floor();   /* zone_pad_auto() grows a side by less */
+    zone_press_t press = { p, floor, LV_MAX(s_arb.stated, floor) };
     zone_walk(root, &press, clip);
 }
 

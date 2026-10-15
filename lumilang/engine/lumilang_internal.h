@@ -16,7 +16,6 @@
 #include "lumilang_expr.h"
 #include "lumilang_input.h"
 #include "lumilang_math.h"
-#include "lumilang_zone_math.h"
 #include "luminode.h"
 
 #if LUMILANG_DENSITY   /* the engine reads the variable, not lumilang_density(): LUMILANG_PX sits in every layout path */
@@ -520,8 +519,8 @@ static bool apply_drag(ctx_t *c, lv_obj_t *o, lumiv_t node);
 static bool drag_readout(const ctx_t *c, lumiv_t binding, double v, char *buf, size_t cap);
 /* Defined in lumilang_hit.inc. @req UI-88 */
 static void apply_hit(ctx_t *c, lv_obj_t *o, lumiv_t node);
+static int32_t zone_pad(lv_obj_t *o);
 /* Defined in lumilang_zone.inc. */
-static zone_pad_t zone_pad(lv_obj_t *o);
 static void apply_zone(ctx_t *c, lv_obj_t *o, lumiv_t zone);
 static void zone_install(void);
 /* Defined in lumilang_press.inc. */

@@ -364,12 +364,6 @@ static void dump_node_json(lv_obj_t *obj, int parent, int *n, FILE *out)
     }
 }
 
-/* `"dpi_x":..,"dpi_y":..,` for pixels that are not square, else nothing: `dpi` alone says it. @req HW-95 */
-static void dump_axes(FILE *out)
-{
-    if (lumilang_dpi_x() != lumilang_dpi_y()) fprintf(out, "\"dpi_x\":%.2f,\"dpi_y\":%.2f,", lumilang_dpi_x(), lumilang_dpi_y());
-}
-
 /* --dump's whole document: `{"panel":{...},"nodes":[...]}`, one flat array
  * in document order (a node always follows its own parent), for a
  * verify-retry loop that has to say "fix this node" without walking a tree
@@ -379,11 +373,10 @@ static void dump_axes(FILE *out)
  * render_harness ever has. @req UI-27 */
 void lumilang_dump_json(lv_obj_t *root, FILE *out)
 {
-    fprintf(out, "{\"panel\":{\"w\":%d,\"h\":%d,\"dpi\":%d,",
+    fprintf(out, "{\"panel\":{\"w\":%d,\"h\":%d,\"dpi\":%d,\"shape\":\"%s\"},\"nodes\":[",
            (int) lv_display_get_horizontal_resolution(NULL),
-           (int) lv_display_get_vertical_resolution(NULL), lumilang_dpi());
-    dump_axes(out);
-    fprintf(out, "\"shape\":\"%s\"},\"nodes\":[", lumilang_shape());
+           (int) lv_display_get_vertical_resolution(NULL),
+           lumilang_dpi(), lumilang_shape());
     int n = 0;
     if (root) dump_node_json(root, -1, &n, out);
     fprintf(out, "]}\n");
@@ -428,13 +421,11 @@ void lumilang_dump_panel(void)
     const lumilang_theme_cfg_t *th = lumilang_theme_cfg();
     int w = (int) lv_display_get_horizontal_resolution(NULL);
     int h = (int) lv_display_get_vertical_resolution(NULL);
-    printf("@@PANEL {\"w\":%d,\"h\":%d,\"dpi\":%d,", w, h, lumilang_dpi());
-    dump_axes(stdout);
-    printf("\"shape\":\"%s\","
+    printf("@@PANEL {\"w\":%d,\"h\":%d,\"dpi\":%d,\"shape\":\"%s\","
            "\"classes\":\"%s\",\"safe\":%d,\"nav\":\"%s\",\"bar\":%d,"
            "\"theme\":\"%s\",\"mode\":\"%s\",\"display\":\"%s\","
            "\"seed\":\"#%06x\",\"swipe\":{",
-           lumilang_shape(), r ? r->classes : "",
+           w, h, lumilang_dpi(), lumilang_shape(), r ? r->classes : "",
            lumilang_safe_inset(), lumilang_nav(), lumilang_bar_inset(),
            lumilang_theme_id(), lumilang_theme_mode_name(th->effective),
            lumilang_theme_display_name(th->display), (unsigned) th->seed);

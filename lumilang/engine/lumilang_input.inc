@@ -199,10 +199,10 @@ static void input_draw_segments(lv_layer_t *layer, lv_obj_t *o, const input_fiel
         if (index == chosen) {
             lv_draw_rect_dsc_t fill;
             lv_draw_rect_dsc_init(&fill);
-            fill.radius = mm_to_px(0.8, LENGTH_MEAN);
+            fill.radius = mm_to_px(0.8);
             fill.bg_color = lumilang_token(paper ? "bg" : "accent");
             fill.border_color = lumilang_token("fg");
-            fill.border_width = paper ? LV_MAX(2, mm_to_px(0.5, LENGTH_MEAN)) : 0;
+            fill.border_width = paper ? LV_MAX(2, mm_to_px(0.5)) : 0;
             lv_draw_rect(layer, &fill, &segment);
         }
         const char *label = input_option_label(field, index);
@@ -215,11 +215,11 @@ static void input_draw_segments(lv_layer_t *layer, lv_obj_t *o, const input_fiel
 /* A select's chevron at the end of `area`, which it takes out of the text's room. */
 static void input_draw_chevron(lv_layer_t *layer, lv_area_t *area, lv_color_t colour)
 {
-    int32_t half = LV_MAX(3, mm_to_px(1.2, LENGTH_MEAN)), mid_y = (area->y1 + area->y2) / 2, mid_x = area->x2 - half;
+    int32_t half = LV_MAX(3, mm_to_px(1.2)), mid_y = (area->y1 + area->y2) / 2, mid_x = area->x2 - half;
     lv_draw_line_dsc_t line;
     lv_draw_line_dsc_init(&line);
     line.color = colour;
-    line.width = LV_MAX(2, mm_to_px(0.35, LENGTH_MEAN));
+    line.width = LV_MAX(2, mm_to_px(0.35));
     line.round_start = line.round_end = 1;
     line.p1 = (lv_point_precise_t) { mid_x - half, mid_y - half / 2 };
     line.p2 = (lv_point_precise_t) { mid_x, mid_y + half / 2 };
@@ -466,12 +466,12 @@ static bool key_face(int index, const keyboard_key_t *key, bool paper, bool chos
     bool lit = (index == s_live->pressed || key->action == KEY_ENTER || chosen) && !paper;
     bool special = key->action != KEY_TYPE && key->action != KEY_CYCLE && key->action != KEY_SPACE;
     lv_draw_rect_dsc_init(face);
-    face->radius = mm_to_px(0.8, LENGTH_MEAN);
+    face->radius = mm_to_px(0.8);
     const char *token = lit ? "accent" : special ? "surface_3" : "surface_2";
     if (key->action == KEY_SHIFT && s_live->shift) token = s_live->shift == 2 ? "accent" : "surface_2";
     face->bg_color = lumilang_token(paper ? "bg" : token);
     face->border_color = lumilang_token("fg");
-    face->border_width = index == s_live->cursor ? LV_MAX(2, mm_to_px(paper ? 1.2 : 0.6, LENGTH_MEAN)) : paper ? 1 : 0;
+    face->border_width = index == s_live->cursor ? LV_MAX(2, mm_to_px(paper ? 1.2 : 0.6)) : paper ? 1 : 0;
     return lit;
 }
 
@@ -513,7 +513,7 @@ static void keyboard_draw_preview(lv_layer_t *layer, const lv_area_t *sheet)
     if (!field) return;
     lv_area_t row = { sheet->x1, sheet->y1, sheet->x2, sheet->y1 + s_live->preview_height - 1 };
     const lv_font_t *font = font_role_v(LUMIVV_BODY), *small = font_role_v(LUMIVV_CAPTION);
-    int32_t pad = mm_to_px(1.5, LENGTH_X);
+    int32_t pad = mm_to_px(1.5);
     char count[40];
     if (input_choice(field)) count[0] = '\0';
     else if (s_live->short_of_min && !keyboard_pattern_matches(field->text, field->pattern))
@@ -569,8 +569,8 @@ static void keyboard_layout(void)
     lv_area_t sheet;
     lv_obj_get_coords(s_kb.sheet, &sheet);
     int16_t width = (int16_t) lv_area_get_width(&sheet), height = (int16_t) lv_area_get_height(&sheet);
-    int16_t gap = (int16_t) LV_MAX(2, mm_to_px(0.8, LENGTH_MEAN));
-    s_live->form = width * 25.4 / s_dpi_x / 10 >= 6.0 ? KEYBOARD_FULL : KEYBOARD_COMPACT;
+    int16_t gap = (int16_t) LV_MAX(2, mm_to_px(0.8));
+    s_live->form = width * 25.4 / lumilang_dpi() / 10 >= 6.0 ? KEYBOARD_FULL : KEYBOARD_COMPACT;
     if (field && keyboard_is_pad(field)) s_live->page = keyboard_pad_of(field);
     keyboard_plan(&s_live->plan, s_live->form, (keyboard_page_t) s_live->page, s_kb.language, &s_live->cycles, 0,
                   s_live->preview_height, width, (int16_t) ((height - s_live->preview_height) / KEYBOARD_MAX_ROWS), gap,
@@ -586,8 +586,8 @@ static void keyboard_place(void)
     lv_display_t *display = lv_display_get_default();
     int32_t width = lv_display_get_horizontal_resolution(display), height = lv_display_get_vertical_resolution(display);
     int32_t bottom = height - lumilang_bar_inset();
-    s_live->preview_height = (int16_t) LV_MAX(mm_to_px(8, LENGTH_Y), lv_font_get_line_height(font_role_v(LUMIVV_BODY)) + 8);
-    int32_t key = LV_MAX(mm_to_px(7, LENGTH_Y), LV_MIN((bottom * 3 / 4 - s_live->preview_height) / KEYBOARD_MAX_ROWS, mm_to_px(10, LENGTH_Y)));
+    s_live->preview_height = (int16_t) LV_MAX(mm_to_px(8), lv_font_get_line_height(font_role_v(LUMIVV_BODY)) + 8);
+    int32_t key = LV_MAX(mm_to_px(7), LV_MIN((bottom * 3 / 4 - s_live->preview_height) / KEYBOARD_MAX_ROWS, mm_to_px(10)));
     int32_t sheet_height = LV_MIN(bottom, s_live->preview_height + KEYBOARD_MAX_ROWS * key), x = 0, y = bottom - sheet_height;
     if (!strcmp(lumilang_shape(), "round")) {
         int32_t side = LV_MIN(width, height) * 707 / 1000;
@@ -767,7 +767,7 @@ static int keyboard_point_key(void)
     lv_obj_get_coords(s_kb.sheet, &sheet);
     int32_t x = point.x - sheet.x1, y = point.y - sheet.y1;
     if (y < s_live->preview_height) return x < s_live->preview_height ? KEYBOARD_CLOSE_KEY : -1;
-    return keyboard_key_at(&s_live->plan, x, y, mm_to_px(3, LENGTH_X), mm_to_px(3, LENGTH_Y));
+    return keyboard_key_at(&s_live->plan, x, y, mm_to_px(3));
 }
 
 /* @cost O(options x chars) per key; as keyboard_act */

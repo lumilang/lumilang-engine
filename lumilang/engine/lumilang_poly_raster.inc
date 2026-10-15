@@ -60,9 +60,6 @@ typedef struct {
 
 static int32_t *s_rast_acc;
 static int32_t s_rast_cap;
-static rast_pt_t *s_outline_points;   /* a round shape's outline past RAST_MAX_POINTS, and its edges */
-static rast_edge_t *s_outline_edges;
-static uint16_t s_outline_points_cap, s_outline_edges_cap;
 
 /* `run`: a convex outline's run this cell widens, else NULL and the cell is noted in the list. */
 static inline __attribute__((always_inline)) void rast_put_in(rast_row_t *r, int32_t x, int32_t v, int32_t *run)
@@ -468,10 +465,6 @@ static bool rast_format_direct(lv_color_format_t cf)
 }
 #endif
 
-#ifndef LUMILANG_LVGL_MOCK
-static lv_draw_task_t *s_skipped_task;   /* the task whose pixels a fill is drawing in its place (lumilang_dial.inc) */
-#endif
-
 /* The layer's own buffer under the target's clip, if every task drawn before is: without an OS (LV_USE_OS 0) a task
  * runs as it is added, but one waiting on a layer could still land after these pixels. */
 /* @cost O(tasks) per fill; tasks = draw tasks queued on the layer this band */
@@ -484,7 +477,7 @@ static bool rast_direct(lv_layer_t *layer, rast_target_t *t)
     if (!line_area_clip(&t->clip, &layer->buf_area)) return false;
     for (lv_draw_task_t *k = layer->draw_task_head; k; k = k->next) {
         lv_area_t a = k->area;
-        bool done = k == s_skipped_task || k->state == LV_DRAW_TASK_STATE_FINISHED || k->state == LV_DRAW_TASK_STATE_FAILED;
+        bool done = k->state == LV_DRAW_TASK_STATE_FINISHED || k->state == LV_DRAW_TASK_STATE_FAILED;
         if (!done && line_area_clip(&a, &t->clip)) return false;
     }
     if (!layer->draw_buf && !lv_draw_layer_alloc_buf(layer)) return false;
@@ -534,36 +527,20 @@ static bool rast_scratch(int32_t w)
     return true;
 }
 
-/* Room for `count` of `size` bytes in `*scratch`, which holds `*capacity`. */
-static bool scratch_room(void **scratch, uint16_t *capacity, uint16_t count, size_t size)
-{
-    if (count <= *capacity) return true;
-    void *grown = realloc(*scratch, (size_t) count * size);
-    if (!grown) return false;
-    *scratch = grown;
-    *capacity = count;
-    return true;
-}
-
 /* The row scratch goes after each widget's draw: a band's polygons share it, the screen's idle time holds none. */
 static void rast_release(void)
 {
     free(s_rast_acc);
     s_rast_acc = NULL;
     s_rast_cap = 0;
-    free(s_outline_points);
-    free(s_outline_edges);
-    s_outline_points = NULL;
-    s_outline_edges = NULL;
-    s_outline_points_cap = s_outline_edges_cap = 0;
 }
 
 /* Whether a polygon's inside sums negative: entering edges carry the inside's sign. */
 /* @cost O(pts) per fill; pts <= 32 */
-static int8_t rast_inside_sign(const rast_pt_t *pt, uint16_t n)
+static int8_t rast_inside_sign(const rast_pt_t *pt, uint8_t n)
 {
     int64_t a2 = 0;
-    for (uint16_t i = 0; i < n; i++) {
+    for (uint8_t i = 0; i < n; i++) {
         const rast_pt_t *p = &pt[i], *q = &pt[(i + 1) % n];
         a2 += (int64_t) p->x * q->y - (int64_t) q->x * p->y;
     }
@@ -572,10 +549,10 @@ static int8_t rast_inside_sign(const rast_pt_t *pt, uint16_t n)
 
 /* Whether every turn of the outline goes the same way: then a row meets it in one span. */
 /* @cost O(pts) per fill; pts <= 32 */
-static bool rast_convex(const rast_pt_t *pt, uint16_t n)
+static bool rast_convex(const rast_pt_t *pt, uint8_t n)
 {
     int64_t s = 0;
-    for (uint16_t i = 0; i < n; i++) {
+    for (uint8_t i = 0; i < n; i++) {
         rast_pt_t a = pt[i], b = pt[(i + 1) % n], c = pt[(i + 2) % n];
         int64_t cr = (int64_t) (b.x - a.x) * (c.y - b.y) - (int64_t) (b.y - a.y) * (c.x - b.x);
         if (!cr) continue;
@@ -739,7 +716,7 @@ static void rast_edge_at(rast_row_t *r, rast_edge_t *k, int32_t y, int8_t in)
 /* Each row of the clip: its edges' cells, then the row's pixels from the runs or the sorted list. Out of rast_fill() on
  * an esp32s3, whose frame holds the edges. */
 /* @cost O(rows x (pts + w)) per draw; rows <= 40 per band, pts <= 32, w <= 800; bounded: an edge row writes only the cells that edge crosses */
-static RAST_OWN_FRAME void rast_rows(rast_row_t *r, rast_target_t *t, rast_edge_t *e, uint16_t ne, int8_t in)
+static RAST_OWN_FRAME void rast_rows(rast_row_t *r, rast_target_t *t, rast_edge_t *e, uint8_t ne, int8_t in)
 {
 #ifndef LUMILANG_LVGL_MOCK
     bool plain = rast_plain(t);
@@ -751,7 +728,7 @@ static RAST_OWN_FRAME void rast_rows(rast_row_t *r, rast_target_t *t, rast_edge_
         r->t0 = r->run[0][0] = r->run[1][0] = INT32_MAX;
         r->t1 = r->run[0][1] = r->run[1][1] = -1;
         r->nt = 0;
-        for (uint16_t edge = 0; edge < ne; edge++)
+        for (uint8_t edge = 0; edge < ne; edge++)
             if (y >= e[edge].row0 && y < e[edge].row1) rast_edge_at(r, &e[edge], y, in);
         if (r->runs && (r->run[0][1] >= 0 || r->run[1][1] >= 0)) rast_flush_runs(r, t, y);
         else if (r->t1 >= 0) rast_flush_row(r, t, y);
@@ -912,15 +889,15 @@ static RAST_OWN_FRAME void rast_fill_whole(rast_target_t *t, const rast_pt_t *pt
 
 /* `pt`'s edges that cross rows [row, last], stood at row `row`, each with its kind and its run; how many (a level edge has none). */
 /* @cost O(pts) per fill; pts <= 32 */
-static uint16_t rast_edges(rast_row_t *r, rast_edge_t *e, const rast_pt_t *pt, uint16_t n, uint32_t snap, int8_t in, int32_t row,
-                           int32_t last)
+static uint8_t rast_edges(rast_row_t *r, rast_edge_t *e, const rast_pt_t *pt, uint8_t n, uint32_t snap, int8_t in, int32_t row,
+                          int32_t last)
 {
-    uint16_t ne = 0;
-    for (uint16_t i = 0; i < n; i++) {
+    uint8_t ne = 0;
+    for (uint8_t i = 0; i < n; i++) {
         rast_pt_t a = pt[i], b = pt[(i + 1) % n];
         if ((LV_MAX(a.y, b.y) + RAST_PX - 1) >> RAST_FX <= row || LV_MIN(a.y, b.y) >> RAST_FX > last) continue;   /* no row of the clip */
         if (rast_edge_init(&e[ne], a, b, row)) {
-            e[ne].kind = i < 32 && (snap >> i) & 1u ? RAST_SNAP : r->coarse ? RAST_COARSE : RAST_SOFT;
+            e[ne].kind = (snap >> i) & 1u ? RAST_SNAP : r->coarse ? RAST_COARSE : RAST_SOFT;
             e[ne].run = r->runs ? r->run[e[ne].d != in] : NULL;
             ne++;
         }
@@ -929,10 +906,9 @@ static uint16_t rast_edges(rast_row_t *r, rast_edge_t *e, const rast_pt_t *pt, u
 }
 
 /* rast_fill()'s coverage path: its edges (1.7 KB on an esp32s3) in a frame of their own, so the whole-pixel path does not
- * carry them under rast_fill_whole()'s: together they were 3.4 KB of the LVGL task's 12 KB below a 3D scene's draw. Past
- * RAST_MAX_POINTS (a round shape's outline) they go in scratch beside the row's. */
+ * carry them under rast_fill_whole()'s: together they were 3.4 KB of the LVGL task's 12 KB below a 3D scene's draw. */
 /* @cost O(rows x (pts + w)) per draw; as rast_rows */
-static __attribute__((noinline)) bool rast_fill_soft(rast_target_t *t, const lv_area_t *box, const rast_pt_t *pt, uint16_t n,
+static __attribute__((noinline)) bool rast_fill_soft(rast_target_t *t, const lv_area_t *box, const rast_pt_t *pt, uint8_t n,
                                                      uint32_t snap)
 {
     rast_row_t r = { .lo = t->clip.x1, .hi = t->clip.x2, .cells = t->clip.x2 - t->clip.x1 + 1, .runs = rast_convex(pt, n),
@@ -940,26 +916,21 @@ static __attribute__((noinline)) bool rast_fill_soft(rast_target_t *t, const lv_
     if (!rast_scratch(r.hi - r.lo + 1)) return false;
     r.acc = s_rast_acc;
     r.open = r.runs && t->clip.x1 == box->x1 && t->clip.x2 == box->x2;
-    rast_edge_t own[RAST_MAX_POINTS], *e = own;
-    if (n > RAST_MAX_POINTS) {
-        if (!scratch_room((void **) &s_outline_edges, &s_outline_edges_cap, n, sizeof *e)) return false;
-        e = s_outline_edges;
-    }
+    rast_edge_t e[RAST_MAX_POINTS];
     int8_t in = rast_inside_sign(pt, n);
-    uint16_t ne = rast_edges(&r, e, pt, n, snap, in, t->clip.y1, t->clip.y2);
+    uint8_t ne = rast_edges(&r, e, pt, n, snap, in, t->clip.y1, t->clip.y2);
     rast_rows(&r, t, e, ne, in);
     return true;
 }
 
-/* `pt` (1/256 px) filled in `color`, under `mask` if not NULL; `snap` marks edges a later polygon shares. False: not
- * drawn, out of memory, or past RAST_MAX_POINTS on a whole-pixel panel, whose pass holds no more. */
-/* @cost O(rows x (pts + w)) per draw; rows <= 40 per band, pts <= 32 (a round shape's 530), w <= 800; bounded: an edge row writes only the cells that edge crosses */
-static bool rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint16_t n, lv_color_t color, lv_opa_t opa, uint32_t snap,
+/* `pt` (1/256 px) filled in `color`, under `mask` if not NULL; `snap` marks edges a later polygon shares. */
+/* @cost O(rows x (pts + w)) per draw; rows <= 40 per band, pts <= 32, w <= 800; bounded: an edge row writes only the cells that edge crosses */
+static void rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_color_t color, lv_opa_t opa, uint32_t snap,
                       rast_clip_t *mask)
 {
-    if (n < 3) return true;
+    if (n < 3) return;
     rast_pt_t lo = pt[0], hi = pt[0];
-    for (uint16_t i = 1; i < n; i++) {
+    for (uint8_t i = 1; i < n; i++) {
         lo.x = LV_MIN(lo.x, pt[i].x); lo.y = LV_MIN(lo.y, pt[i].y);
         hi.x = LV_MAX(hi.x, pt[i].x); hi.y = LV_MAX(hi.y, pt[i].y);
     }
@@ -967,13 +938,11 @@ static bool rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint16_t n, lv_col
     lv_area_t box = { lo.x >> RAST_FX, lo.y >> RAST_FX, (hi.x + RAST_PX - 1) >> RAST_FX, ((hi.y + RAST_PX - 1) >> RAST_FX) - 1 };
     rast_target_t t;
     struct rast_pend pend = { 0 };
-    if (box.y2 < box.y1 || !rast_target(layer, &box, color, opa, mask, &t)) return true;   /* nothing of it in this pass */
-    if (t.whole && n > RAST_MAX_POINTS) return false;
+    if (box.y2 < box.y1 || !rast_target(layer, &box, color, opa, mask, &t)) return;   /* nothing of it in this pass */
     t.pend = &pend;
-    if (t.whole) rast_fill_whole(&t, pt, (uint8_t) n, snap);
-    else if (!rast_fill_soft(&t, &box, pt, n, snap)) return false;
+    if (t.whole) rast_fill_whole(&t, pt, n, snap);
+    else if (!rast_fill_soft(&t, &box, pt, n, snap)) return;   /* out of memory: not drawn */
     if (!t.bpp) rast_pend_flush(&t);
-    return true;
 }
 
 #ifndef LUMILANG_LVGL_MOCK   /* lvmock records a stroke as LVGL's line: line_seg() */
@@ -995,199 +964,35 @@ static inline rast_pt_t rast_fx(float x, float y)
     return (rast_pt_t) { (int32_t) lroundf(x * RAST_PX), (int32_t) lroundf(y * RAST_PX) };
 }
 
-/* rast_fx() of a point built in y pixels, x scaled back by `aspect` (s_pixel_aspect); square takes rast_fx() as it was. */
-static inline rast_pt_t fixed_on_axes(float x, float y, float aspect)
-{
-    return aspect == 1.0f ? rast_fx(x, y) : rast_fx(x * aspect, y);
-}
-
-/* The points a round cap of `radius` px takes between its two sides (RAST_CAP's row). */
-static inline int cap_point_count(float radius)
-{
-    return radius < 1.0f ? 1 : radius < 2.0f ? 2 : radius < 4.0f ? 3 : radius < 8.0f ? 5 : 7;
-}
-
 /* A segment `width` px wide from a to b, round-capped or cut square at its ends, as one outline
- * through rast_fill(): the same coverage wherever a band or clip edge falls (#1685). Where pixels are not square the
- * outline is built in millimetres, its offset and caps included (HW-95). False: not drawn. @req UI-93 */
+ * through rast_fill(): the same coverage wherever a band or clip edge falls (#1685). */
 /* @cost O(rows x (pts + w)) per segment; rows <= 40 per band, pts <= 18, w <= 800 px */
-static bool rast_stroke(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t b, int32_t width, lv_color_t color,
+static void rast_stroke(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t b, int32_t width, lv_color_t color,
                         lv_opa_t opa, bool round, rast_clip_t *mask)
 {
-    float aspect = s_pixel_aspect, grow = aspect == 1.0f ? 1.0f : (float) (LV_MAX(s_dpi_x, s_dpi_y) / s_dpi_mean);
-    int32_t m = (int32_t) ((float) width * grow) / 2 + 2;   /* past a and b its outline reaches half the width, the half-pixel offset and a ceil */
+    int32_t m = width / 2 + 2;   /* past a and b its outline reaches half the width, the half-pixel offset and a ceil */
     lv_area_t reach = { LV_MIN(a.x, b.x) - m, LV_MIN(a.y, b.y) - m, LV_MAX(a.x, b.x) + m, LV_MAX(a.y, b.y) + m };
-    if (width <= 0 || !line_area_clip(&reach, &layer->_clip_area)) return true;   /* this band: no outline to build */
-    float dx = (float) (b.x - a.x), dy = (float) (b.y - a.y), r = (float) width * 0.5f;
+    if (width <= 0 || !line_area_clip(&reach, &layer->_clip_area)) return;   /* this band: no outline to build */
+    float dx = (float) (b.x - a.x), dy = (float) (b.y - a.y), len = sqrtf(dx * dx + dy * dy), r = (float) width * 0.5f;
+    if (!round && len == 0.0f) return;
+    float tx = len > 0.0f ? dx / len : 1.0f, ty = len > 0.0f ? dy / len : 0.0f, nx = -ty * r, ny = tx * r;
     float o = width & 1 ? 0.5f : 0.0f;   /* as lv_draw_line(): an odd width centres on the pixel, an even one between two */
     float ax = (float) a.x + o, ay = (float) a.y + o, bx = (float) b.x + o, by = (float) b.y + o;
-    if (aspect != 1.0f) {   /* into y pixels, where a millimetre is as wide as it is tall */
-        dx /= aspect;
-        ax /= aspect;
-        bx /= aspect;
-        r *= (float) (s_dpi_y / s_dpi_mean);
-    }
-    float len = sqrtf(dx * dx + dy * dy);
-    if (!round && len == 0.0f) return true;
-    float tx = len > 0.0f ? dx / len : 1.0f, ty = len > 0.0f ? dy / len : 0.0f, nx = -ty * r, ny = tx * r;
-    int k = round ? cap_point_count(r) : 0;
+    int k = !round ? 0 : r < 1.0f ? 1 : r < 2.0f ? 2 : r < 4.0f ? 3 : r < 8.0f ? 5 : 7;
     rast_pt_t p[4 + 2 * 7];
     uint8_t n = 0;
-    p[n++] = fixed_on_axes(ax + nx, ay + ny, aspect);
+    p[n++] = rast_fx(ax + nx, ay + ny);
     for (int i = 0; i < k; i++) {
         float c = RAST_CAP[k - 1][i][0], s = RAST_CAP[k - 1][i][1] * r;
-        p[n++] = fixed_on_axes(ax + c * nx - s * tx, ay + c * ny - s * ty, aspect);
+        p[n++] = rast_fx(ax + c * nx - s * tx, ay + c * ny - s * ty);
     }
-    p[n++] = fixed_on_axes(ax - nx, ay - ny, aspect);
-    p[n++] = fixed_on_axes(bx - nx, by - ny, aspect);
+    p[n++] = rast_fx(ax - nx, ay - ny);
+    p[n++] = rast_fx(bx - nx, by - ny);
     for (int i = 0; i < k; i++) {
         float c = RAST_CAP[k - 1][i][0], s = RAST_CAP[k - 1][i][1] * r;
-        p[n++] = fixed_on_axes(bx - c * nx + s * tx, by - c * ny + s * ty, aspect);
+        p[n++] = rast_fx(bx - c * nx + s * tx, by - c * ny + s * ty);
     }
-    p[n++] = fixed_on_axes(bx + nx, by + ny, aspect);
-    return rast_fill(layer, p, n, color, opa, 0, mask);
-}
-
-/* ------------------------------------------------- round shapes, pixels not square --- */
-
-/* Where pixels are not square a millimetre circle is an ellipse in pixels, which LVGL's one-radius arc and corner cannot
- * draw: these build it as one outline for rast_fill(), so no edge between parts of it shows. @req HW-95 @req UI-93 */
-#define ELLIPSE_CHORD_DEPTH 0.2f           /* px a chord may fall inside its ellipse */
-#define ELLIPSE_CHAIN_SEGMENTS 256     /* a chain's ceiling: a 600 px radius takes about 120 */
-
-/* Up to four elliptical arcs of one pair of radii in turn, each `steps` segments on from where the last ended, with an
- * inner chain of radii of its own about centres of its own: an ellipse's arc, or a box's four corners. */
-typedef struct {
-    float outer_x[4], outer_y[4], inner_x[4], inner_y[4];   /* each arc's outer and inner centre */
-    float radius_x, radius_y, inner_radius_x, inner_radius_y;
-    float cosine, sine, cosine_step, sine_step;
-    uint16_t steps, step;
-    uint8_t arc;
-} ellipse_chains_t;
-
-typedef struct { float x, y; } float_point_t;
-
-/* Degrees an arc of `radius` px may turn per segment for its chord to stay within ELLIPSE_CHORD_DEPTH of it. */
-static float ellipse_step_degrees(float radius)
-{
-    return radius > ELLIPSE_CHORD_DEPTH ? sqrtf(8.0f * ELLIPSE_CHORD_DEPTH / radius) * (180.0f / 3.14159265f) : 90.0f;
-}
-
-/* The chains' next point, outer and inner; the angle steps on, or at an arc's end the next arc starts there. */
-static void ellipse_chains_next(ellipse_chains_t *chains, float_point_t *outer, float_point_t *inner)
-{
-    uint8_t arc = chains->arc;
-    *outer = (float_point_t) { chains->outer_x[arc] + chains->radius_x * chains->cosine,
-                               chains->outer_y[arc] + chains->radius_y * chains->sine };
-    *inner = (float_point_t) { chains->inner_x[arc] + chains->inner_radius_x * chains->cosine,
-                               chains->inner_y[arc] + chains->inner_radius_y * chains->sine };
-    if (chains->step == chains->steps) {
-        chains->step = 0;
-        chains->arc++;
-        return;
-    }
-    float cosine = chains->cosine;
-    chains->cosine = cosine * chains->cosine_step - chains->sine * chains->sine_step;
-    chains->sine = chains->sine * chains->cosine_step + cosine * chains->sine_step;
-    chains->step++;
-}
-
-/* A round end's `count` points between `from` and `to`, half a millimetre circle bulging the way the sweep runs on
- * from `from` (cap_point_count()'s row of RAST_CAP). */
-/* @cost O(count) per cap; count <= 7 */
-static void ellipse_cap(rast_pt_t *out, int count, float_point_t from, float_point_t to)
-{
-    float aspect = s_pixel_aspect;
-    float_point_t mid = { (from.x + to.x) / 2, (from.y + to.y) / 2 };
-    float half_x = from.x - mid.x, half_y = from.y - mid.y;
-    float turn_x = -half_y * aspect, turn_y = half_x / aspect;   /* the chord turned a quarter in millimetres */
-    for (int point = 0; point < count; point++) {
-        float cosine = RAST_CAP[count - 1][point][0], sine = RAST_CAP[count - 1][point][1];
-        out[point] = rast_fx(mid.x + cosine * half_x + sine * turn_x, mid.y + cosine * half_y + sine * turn_y);
-    }
-}
-
-/* `chains`' `count` outer points as one outline in s_outline_points, filled: with `hole` its inner chain back, a ring
- * closed by a bridge whose two edges cancel, else an arc's round caps between the chains when `capped`; without, a
- * fill or a fan about `centre`. False: not drawn (rast_fill()). */
-/* @cost O(rows x (pts + w)) per draw; pts <= 530, as rast_fill */
-static bool ellipse_outline_fill(lv_layer_t *layer, ellipse_chains_t *chains, uint16_t count, bool closed, bool hole,
-                                 bool capped, float_point_t centre, lv_color_t color, lv_opa_t opacity)
-{
-    uint16_t chain = (uint16_t) (closed && hole ? count + 1 : count);
-    int cap = capped ? cap_point_count(LV_MAX(chains->radius_x - chains->inner_radius_x,
-                                              chains->radius_y - chains->inner_radius_y) / 2) : 0;
-    uint16_t total = (uint16_t) (hole ? 2 * chain + 2 * cap : closed ? chain : chain + 1);
-    if (!scratch_room((void **) &s_outline_points, &s_outline_points_cap, total, sizeof *s_outline_points)) return false;
-    rast_pt_t *outline = s_outline_points;
-    float_point_t first_outer = { 0 }, first_inner = { 0 }, outer = { 0 }, inner = { 0 };
-    for (uint16_t point = 0; point < chain; point++) {
-        if (point < count) ellipse_chains_next(chains, &outer, &inner);
-        else outer = first_outer, inner = first_inner;   /* the ring round again to its first point */
-        if (!point) first_outer = outer, first_inner = inner;
-        outline[point] = rast_fx(outer.x, outer.y);
-        if (hole) outline[chain + cap + (chain - 1 - point)] = rast_fx(inner.x, inner.y);
-    }
-    if (cap) {
-        ellipse_cap(&outline[chain], cap, outer, inner);
-        ellipse_cap(&outline[total - cap], cap, first_inner, first_outer);
-    }
-    if (!hole && !closed) outline[chain] = rast_fx(centre.x, centre.y);
-    return rast_fill(layer, outline, total, color, opacity, 0, NULL);
-}
-
-/* The ellipse `radius` about `centre`, `width` in from it on each axis, `start` to `start + sweep` degrees clockwise
- * (360 the ring), round-capped or cut: a millimetre circle's arc where pixels are not square. False: not drawn. */
-/* @cost O(rows x (pts + w)) per draw; as ellipse_outline_fill */
-static bool ellipse_arc_fill(lv_layer_t *layer, float_point_t centre, float_point_t radius, float_point_t width, float start,
-                             float sweep, bool round, lv_color_t color, lv_opa_t opacity)
-{
-    bool full = sweep >= 360.0f;
-    uint16_t segments = (uint16_t) LV_CLAMP(1.0f, ceilf(sweep / ellipse_step_degrees(LV_MAX(radius.x, radius.y))),
-                                            (float) ELLIPSE_CHAIN_SEGMENTS);
-    float step = sweep / segments;
-    ellipse_chains_t chains = { .outer_x = { centre.x }, .outer_y = { centre.y }, .inner_x = { centre.x },
-                                .inner_y = { centre.y }, .radius_x = radius.x, .radius_y = radius.y,
-                                .inner_radius_x = LV_MAX(radius.x - width.x, 0.0f),
-                                .inner_radius_y = LV_MAX(radius.y - width.y, 0.0f), .cosine = fx_sin_f(start + 90.0f),
-                                .sine = fx_sin_f(start), .cosine_step = fx_sin_f(step + 90.0f), .sine_step = fx_sin_f(step),
-                                .steps = segments };
-    bool hole = chains.inner_radius_x > 0.0f && chains.inner_radius_y > 0.0f;
-    return ellipse_outline_fill(layer, &chains, full ? segments : (uint16_t) (segments + 1), full, hole,
-                                round && !full && hole, centre, color, opacity);
-}
-
-/* Whether a corner of `radius` px, drawn with one radius, would miss its millimetre ellipse by a pixel or more. */
-static inline bool corner_too_wide(int32_t radius)
-{
-    float off = s_pixel_aspect > 1.0f ? s_pixel_aspect - 1.0f : 1.0f - s_pixel_aspect;
-    return (float) radius * off >= 1.0f;
-}
-
-/* `area` with corners of `radius` px (on the mean) as millimetre ellipses: filled, or with `border` > 0 the band that
- * wide along its edge. False: not drawn. */
-/* @cost O(rows x (pts + w)) per draw; pts <= 130, as ellipse_outline_fill */
-static bool ellipse_box_fill(lv_layer_t *layer, const lv_area_t *area, int32_t radius, int32_t border, lv_color_t color,
-                             lv_opa_t opacity)
-{
-    float left = (float) area->x1, top = (float) area->y1, right = (float) area->x2 + 1, bottom = (float) area->y2 + 1;
-    float per_x = (float) (s_dpi_x / s_dpi_mean), per_y = (float) (s_dpi_y / s_dpi_mean);   /* a mean pixel on each axis */
-    float radius_x = (float) radius * per_x, radius_y = (float) radius * per_y;
-    float fit = LV_MIN(1.0f, LV_MIN((right - left) / 2 / radius_x, (bottom - top) / 2 / radius_y));
-    radius_x *= fit;
-    radius_y *= fit;
-    float border_x = (float) border * per_x, border_y = (float) border * per_y;
-    float inner_x = LV_MAX(radius_x - border_x, 0.0f), inner_y = LV_MAX(radius_y - border_y, 0.0f);
-    uint16_t steps = (uint16_t) LV_CLAMP(1.0f, ceilf(90.0f / ellipse_step_degrees(LV_MAX(radius_x, radius_y))), 15.0f);
-    ellipse_chains_t chains = {
-        .outer_x = { left + radius_x, right - radius_x, right - radius_x, left + radius_x },
-        .outer_y = { top + radius_y, top + radius_y, bottom - radius_y, bottom - radius_y },
-        .inner_x = { left + border_x + inner_x, right - border_x - inner_x, right - border_x - inner_x, left + border_x + inner_x },
-        .inner_y = { top + border_y + inner_y, top + border_y + inner_y, bottom - border_y - inner_y, bottom - border_y - inner_y },
-        .radius_x = radius_x, .radius_y = radius_y, .inner_radius_x = inner_x, .inner_radius_y = inner_y, .cosine = -1.0f,
-        .sine = 0.0f, .cosine_step = fx_sin_f(90.0f / steps + 90.0f), .sine_step = fx_sin_f(90.0f / steps), .steps = steps };
-    bool hole = border > 0 && 2 * border_x < right - left && 2 * border_y < bottom - top;
-    return ellipse_outline_fill(layer, &chains, (uint16_t) (4 * (steps + 1)), true, hole, false, (float_point_t) { 0, 0 },
-                                color, opacity);
+    p[n++] = rast_fx(bx + nx, by + ny);
+    rast_fill(layer, p, n, color, opa, 0, mask);
 }
 #endif

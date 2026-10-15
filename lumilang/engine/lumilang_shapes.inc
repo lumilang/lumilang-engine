@@ -240,8 +240,8 @@ static void shape_paint_class(ctx_t *c, lumiv_t st, lumiv_t when, shape_paint_t 
     }
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_COLOR))) p->border = token_of(v);
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_OPACITY))) p->opa = opa_of_percent(lumiv_int(v, 100));
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_WIDTH))) p->border_w = length_of(c, v, LUMIK_BORDER_WIDTH, "style", 0, LENGTH_MEAN);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_RADIUS))) p->radius = length_of(c, v, LUMIK_BORDER_RADIUS, "style", 0, LENGTH_MEAN);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_WIDTH))) p->border_w = length_of(c, v, LUMIK_BORDER_WIDTH, "style", 0);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_RADIUS))) p->radius = length_of(c, v, LUMIK_BORDER_RADIUS, "style", 0);
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_GRADIENT_TO)) && !lumilang_theme_inks_only()) {
         lumiv_t ax = patched_in(c, st, when, LUMIK_GRADIENT_DIRECTION);
         p->grad = token_of(v);
@@ -299,7 +299,7 @@ LUMILANG_HOT static lumiv_t shape_size(ctx_t *c, lumiv_t node, int key)
 
 /* A side of a shape's box in px: its `width`/`height` against the group's content side `full`. `hug` is held at `full`:
  * size_of() would hand back LVGL's content code, 2^30 - 1 read as pixels (fuzz #2095). @req SEC-22 */
-static int32_t shape_side(ctx_t *c, lumiv_t v, int32_t full, int32_t i, int32_t total, length_axis_t axis)
+static int32_t shape_side(ctx_t *c, lumiv_t v, int32_t full, int32_t i, int32_t total)
 {
     if (!lumiv_ok(v)) return full;
     if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_FILL) return full;
@@ -309,8 +309,8 @@ static int32_t shape_side(ctx_t *c, lumiv_t v, int32_t full, int32_t i, int32_t 
         return full;
     }
     if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_PCT) return full * luminode_int(v.d, v.h) / 100;
-    if (!lumiv_is_obj(v)) return size_of(v, full, axis);
-    return size_px(size_value(c, v, i, total, axis), full);
+    if (!lumiv_is_obj(v)) return size_of(v, full);
+    return size_px(size_value(c, v, i, total), full);
 }
 
 /* Whether an `expr` in `v` reads `tick`, as value_reads()'s READ_TICK, without its walk of the names. */
@@ -337,7 +337,7 @@ static int32_t shape_frame_side(ctx_t *c, const shapes_t *g, lumiv_t node, const
     lumiv_t v = shape_size(c, node, key);
     bool wide = key == LUMIK_WIDTH;
     if (!value_ticks(g, v) && !lumiv_eased(v)) return wide ? sh->box.x2 - sh->box.x1 + 1 : sh->box.y2 - sh->box.y1 + 1;
-    return shape_side(c, v, wide ? g->lay_w : g->lay_h, sh->i, sh->total, wide ? LENGTH_X : LENGTH_Y);
+    return shape_side(c, v, wide ? g->lay_w : g->lay_h, sh->i, sh->total);
 }
 
 /* at_place()'s arithmetic: LVGL's centre alignment plus the offset `at` asks for. A `frame` re-reads the sides only
@@ -350,8 +350,8 @@ static void shape_box(ctx_t *c, const shapes_t *g, lumiv_t node, shape_t *sh, bo
         w = shape_frame_side(c, g, node, sh, LUMIK_WIDTH);
         h = shape_frame_side(c, g, node, sh, LUMIK_HEIGHT);
     } else {
-        w = shape_side(c, shape_size(c, node, LUMIK_WIDTH), g->lay_w, sh->i, sh->total, LENGTH_X);
-        h = shape_side(c, shape_size(c, node, LUMIK_HEIGHT), g->lay_h, sh->i, sh->total, LENGTH_Y);
+        w = shape_side(c, shape_size(c, node, LUMIK_WIDTH), g->lay_w, sh->i, sh->total);
+        h = shape_side(c, shape_size(c, node, LUMIK_HEIGHT), g->lay_h, sh->i, sh->total);
     }
     int32_t dx = 0, dy = 0;
     lumiv_t at = lumiv_get(node, LUMIK_AT);
@@ -371,7 +371,7 @@ static bool shape_points(ctx_t *c, lumiv_t node, shape_t *sh)
     if (lumiv_ok(rv)) ld->rot = (float) rotate_value(c, rv, sh->i, sh->total, NULL);
     int32_t w = sh->box.x2 - sh->box.x1 + 1, h = sh->box.y2 - sh->box.y1 + 1;
     if (ld->n_pt_expr) return line_pt_expr_apply(ld, w, h, c->tick, ctx_expr_lookup, c);
-    return line_project(ld, w, h, s_pixel_aspect);
+    return line_project(ld, w, h);
 }
 
 /* What a shape paints, in the group's content box, into `drawn`; `vis` false if nothing. */
@@ -423,7 +423,7 @@ LUMILANG_HOT static shape_t *shape_load(const shapes_t *g, uint16_t k, shape_t *
 /* @cost O(pts) per shape; pts <= 32 */
 static void shape_place(shape_t *sh)
 {
-    if (sh->ld) line_project(sh->ld, sh->box.x2 - sh->box.x1 + 1, sh->box.y2 - sh->box.y1 + 1, s_pixel_aspect);
+    if (sh->ld) line_project(sh->ld, sh->box.x2 - sh->box.x1 + 1, sh->box.y2 - sh->box.y1 + 1);
     shape_bounds(sh);
 }
 
@@ -1186,7 +1186,6 @@ static bool shapes_drop_defaults(luminode_doc_t *d)
 
 /* ------------------------------------------------------------ drawing --- */
 
-/* @cost O(rows x (pts + w)) per draw; as ellipse_box_fill */
 static void shape_draw_box(lv_layer_t *layer, const shape_paint_t *p, const lv_area_t *a)
 {
     lv_draw_rect_dsc_t d;
@@ -1211,13 +1210,6 @@ static void shape_draw_box(lv_layer_t *layer, const shape_paint_t *p, const lv_a
         d.bg_opa = LV_OPA_MIX2(d.bg_opa, p->opa);
         d.border_opa = LV_OPA_MIX2(d.border_opa, p->opa);
     }
-#ifndef LUMILANG_LVGL_MOCK
-    int32_t half = LV_MIN(lv_area_get_width(a), lv_area_get_height(a)) / 2;
-    if (p->grad_dir == LV_GRAD_DIR_NONE && corner_too_wide(LV_MIN(d.radius, half))   /* corners as millimetre ellipses @req HW-95 */
-        && (d.bg_opa <= LV_OPA_MIN || ellipse_box_fill(layer, a, d.radius, 0, d.bg_color, d.bg_opa))
-        && (d.border_opa <= LV_OPA_MIN || ellipse_box_fill(layer, a, d.radius, d.border_width, d.border_color, d.border_opa)))
-        return;
-#endif
     lv_draw_rect(layer, &d, a);
 }
 
@@ -1852,7 +1844,7 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
     if (lumiv_ok(at)) at_pos(c, at, sh->i, sh->total, &reads);
     for (int k = 0; k < 2; k++) {
         if (!lumiv_is_obj(sides[k])) continue;
-        size_val_t s = size_value(c, sides[k], sh->i, sh->total, k ? LENGTH_Y : LENGTH_X);
+        size_val_t s = size_value(c, sides[k], sh->i, sh->total);
         shapes_track(c, sides[k], s.pct ? s.pct100 : s.px);
     }
     shape_store(c, g, sh);

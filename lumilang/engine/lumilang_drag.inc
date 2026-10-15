@@ -29,7 +29,7 @@ typedef struct {
     uint32_t    hist_ms[4];   /* the last moves, for a fling's speed */
     float       hist[4][2];
     uint8_t     hist_n;
-    int32_t     slop_x, slop_y;   /* px the finger travels, across and down, before the press is the drag's */
+    int32_t     slop;       /* px the finger travels before the press is the drag's */
     drag_axis_t axis[2];
     const char *key[2];
     char        keys[2][LUMILANG_LOCAL_KEY];   /* `key`, composed in `fs` when it has a prefix @req UI-58 */
@@ -136,7 +136,7 @@ static void drag_axis_read(lumiv_t part, unsigned char kind, double w, double h,
     a->max_angle = num_or(to, a->min_angle);
     if (s_drag.relative && kind == DRAG_ANGLE && !lumiv_ok(from) && !lumiv_ok(to)) a->travel = 270.0;
     lumiv_t travel = s_drag.relative && kind <= DRAG_Y ? lumiv_get(part, LUMIK_TRAVEL) : lumiv_none();
-    int32_t px = length_of(NULL, travel, LUMIK_TRAVEL, "drag part", 0, kind == DRAG_X ? LENGTH_X : LENGTH_Y);
+    int32_t px = length_of(NULL, travel, LUMIK_TRAVEL, "drag part", 0);
     if (px > 0) a->travel = px * 100.0 / (kind == DRAG_X ? w : h);
     a->wrap = lumiv_is_true(lumiv_get(part, LUMIK_CYCLIC));
     lumiv_t dir = lumiv_get(part, LUMIK_DIRECTION);
@@ -148,17 +148,17 @@ static void drag_axis_read(lumiv_t part, unsigned char kind, double w, double h,
 static double drag_edge(lumiv_t cfg, lumiv_t ring, int key, int num, double unit, double dflt)
 {
     lumiv_t len = lumiv_get(ring, key);
-    return lumiv_ok(len) ? length_of(NULL, len, key, "ring", 0, LENGTH_X) / unit : num_or(lumiv_get(cfg, num), dflt);
+    return lumiv_ok(len) ? length_of(NULL, len, key, "ring", 0) / unit : num_or(lumiv_get(cfg, num), dflt);
 }
 
-/* The ring every part reads, in the box's units (50 reaches the edge of the side
- * shorter in mm, `unit` in widths of a pixel): `zone.ring` in lengths, else min_/max_radius, else the default.
+/* The ring every part reads, in the box's units (50 reaches the shorter
+ * side's edge): `zone.ring` in lengths, else min_/max_radius, else the default.
  * @lumilang-cap drag_zones */
 static void drag_ring(lumiv_t cfg, double unit, double *inner, double *outer)
 {
     lumiv_t ring = lumiv_get(lumiv_get(cfg, LUMIK_ZONE), LUMIK_RING);
     *outer = drag_edge(cfg, ring, LUMIK_OUTER, LUMIK_MAX_RADIUS, unit, 50.0);
-    *inner = drag_edge(cfg, ring, LUMIK_INNER, LUMIK_MIN_RADIUS, unit, drag_dead_default(*outer, mm_to_px(3.0, LENGTH_X) / unit));
+    *inner = drag_edge(cfg, ring, LUMIK_INNER, LUMIK_MIN_RADIUS, unit, drag_dead_default(*outer, mm_to_px(3.0) / unit));
 }
 
 /* What `o`'s drag maps over: its content box, the whole box on an axis padding empties. */
@@ -214,7 +214,7 @@ static bool drag_config(lumiv_t node, lv_obj_t *o)
     drag_box_t box = drag_area_of(o);
     double w = LV_MAX(box.x2 - box.x1 + 1, 1), h = LV_MAX(box.y2 - box.y1 + 1, 1);
     double inner, outer;
-    drag_ring(cfg, fmin(w, h * s_pixel_aspect) / 100.0, &inner, &outer);
+    drag_ring(cfg, LV_MIN(w, h) / 100.0, &inner, &outer);
     s_drag.n = 0;
     s_drag.thr_part = -1;
     for (size_t i = 0; i < sizeof PARTS / sizeof PARTS[0] && s_drag.n < 2; i++) {
@@ -236,18 +236,9 @@ static bool drag_config(lumiv_t node, lv_obj_t *o)
         s_drag.n++;
     }
     s_drag.lock = s_drag.n == 1 && s_drag.axis[0].kind <= DRAG_Y ? (int8_t) s_drag.axis[0].kind : -1;
-    length_axes(NULL, lumiv_get(cfg, LUMIK_SLOP), LUMIK_SLOP, "drag", 2.0, &s_drag.slop_x, &s_drag.slop_y);
+    s_drag.slop = length_of(NULL, lumiv_get(cfg, LUMIK_SLOP), LUMIK_SLOP, "drag", mm_to_px(2.0));
     drag_ends(cfg);
     return s_drag.n > 0 || s_drag.flag[0];
-}
-
-/* A press on a tap over the drag: the tap's tremor must not hand it over, so the slop is at least 2 mm and starts late. */
-static void drag_over_tap(void)
-{
-    if (!drag_on_tap()) return;
-    s_drag.slop_x = LV_MAX(s_drag.slop_x, mm_to_px(2.0, LENGTH_X));
-    s_drag.slop_y = LV_MAX(s_drag.slop_y, mm_to_px(2.0, LENGTH_Y));
-    s_drag.early = false;
 }
 
 /* Whether this class draws motion: one that does not tracks nothing live. */
@@ -256,17 +247,16 @@ static bool drag_animates(void)
     return lumilang_motion_for(LUMILANG_MOTION_VALUE, lumilang_theme_cfg()->display, 0).ms > 0;
 }
 
-/* The pointer: its coordinates by DRAG_X..DRAG_RADIUS (0-100 of the content box; the angle and the radius, 50 the edge of the side shorter in mm, about its centre), in px, that side in widths of a pixel and the centre height, and `rho`: its distance in radii of the whole box grown by its grab pad (the knob's own touch circle). */
+/* The pointer: its coordinates by DRAG_X..DRAG_RADIUS (0-100 of the content box; the angle and the radius, 50 the shorter side's edge, about its centre), in px, the box's shorter side and centre height, and `rho`: its distance in radii of the whole box grown by its grab pad (the knob's own touch circle). */
 typedef struct { float c[4], diam, cy, rho; int32_t px, py; } drag_pt_t;
 
 static drag_pt_t drag_point_at(lv_obj_t *o, lv_point_t p)
 {
     drag_pt_t f = { .px = p.x, .py = p.y };
-    drag_coords(drag_area_of(o), p.x, p.y, s_pixel_aspect, f.c, &f.diam, &f.cy);
+    drag_coords(drag_area_of(o), p.x, p.y, f.c, &f.diam, &f.cy);
     lv_area_t box;
     lv_obj_get_coords(o, &box);
-    float across = (float) lv_area_get_width(&box), tall = lv_area_get_height(&box) * s_pixel_aspect;
-    f.rho = drag_rho(f.c[DRAG_RADIUS], f.diam, fmaxf(fminf(across, tall), 1.0f), (float) zone_pad(o).x);
+    f.rho = drag_rho(f.c[DRAG_RADIUS], f.diam, LV_MAX(LV_MIN(lv_area_get_width(&box), lv_area_get_height(&box)), 1), zone_pad(o));
     return f;
 }
 
@@ -286,7 +276,7 @@ static double drag_value_at(int k, const drag_pt_t *f)
     if (a->kind != DRAG_ANGLE) return s_drag.relative ? drag_relative(a, v, c - s_drag.prev[a->kind]) : drag_absolute(a, c);
     float turn = drag_turn(s_drag.prev[DRAG_ANGLE], c);
     return drag_angle_step(a, s_drag.relative, s_drag.dead, f->c[DRAG_RADIUS], v, c,
-                           drag_blend(a, f->rho, turn, s_drag.py_prev - f->py, f->diam / s_pixel_aspect, f->cy,
+                           drag_blend(a, f->rho, turn, s_drag.py_prev - f->py, f->diam, f->cy,
                                       lv_display_get_vertical_resolution(NULL)));
 }
 
@@ -613,9 +603,12 @@ static void drag_press(lv_obj_t *o, uint16_t node, uint16_t fs)
     if (s_drag.thr_part >= 0) s_drag.thr_side = s_drag.threshold >= s_drag.v[s_drag.thr_part] ? 1 : -1;
     s_drag.dead = true;   /* the first sample anchors: prev is read only after it */
     s_drag.wrote = false;
-    drag_over_tap();
+    if (drag_on_tap()) {   /* a tap's tremor must not hand it over */
+        s_drag.slop = LV_MAX(s_drag.slop, mm_to_px(2.0));
+        s_drag.early = false;
+    }
     drag_flag(true);
-    if (s_drag.slop_x <= 0 || s_drag.early) drag_claim();
+    if (s_drag.slop <= 0 || s_drag.early) drag_claim();
     if (s_drag.early && s_drag.claimed && !s_drag.live) {   /* no motion: the touch-down value once, where it patches in place */
         s_drag.wrote = true;
         drag_write(true);
@@ -631,7 +624,7 @@ static void drag_move(void)
         return;
     }
     drag_pt_t f = drag_point(s_drag.obj);
-    int verdict = drag_slop(f.px - s_drag.px0, f.py - s_drag.py0, s_drag.slop_x, s_drag.slop_y, s_drag.lock);
+    int verdict = drag_slop(f.px - s_drag.px0, f.py - s_drag.py0, s_drag.slop, s_drag.lock);
     if (s_drag.claimed) {   /* tracked from touch-down: the scroll still takes a cross start; past the slop it is any drag's */
         if (verdict == DRAG_YIELD) {
             drag_yield();
@@ -786,6 +779,7 @@ static void drag_cb(lv_event_t *e)
  * the patch pass cannot follow it or the handle is another document's: an
  * `each` item, a layer, a sheet. Returns the enclosing drag flag for the
  * caller to restore after the children. @req UI-57 */
+/* @cost O(1) per call; bounded: one drag_config(), at most 2 parts and the lengths each reads */
 static bool apply_drag(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     bool outer = c->in_drag;
@@ -840,6 +834,7 @@ bool lumilang_node_is_drag(lv_obj_t *obj)
 
 /* Test-only (test_lumilang_templates): the keys a press on drag node `o` writes
  * and its `drag_end` verb, "key key verb"; -1 when `o` is no drag. */
+/* @cost O(1) per call; bounded: one drag_config(), as apply_drag */
 int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap)
 {
     lv_event_dsc_t *d = event_dsc_of(o, drag_cb);

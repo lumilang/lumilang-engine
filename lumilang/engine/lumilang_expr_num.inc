@@ -10,7 +10,7 @@
 static FXN FXN_(lumiexpr_lit_value)(uint8_t op, float num)
 {
     switch (op) {
-    case LUMIEXPR_OP_LIT_MM:  return (FXN) LUMILANG_UNPX(mm_to_px((double) num, s_lumiexpr_length_axis));   /* its destination scales */
+    case LUMIEXPR_OP_LIT_MM:  return (FXN) LUMILANG_UNPX(mm_to_px((double) num));   /* its destination scales */
     case LUMIEXPR_OP_LIT_PCT: return (FXN) num / (FXN) 100 * (FXN) s_lumiexpr_pct_full;
     default:               return (FXN) num;   /* LUMIEXPR_OP_LIT_PX */
     }

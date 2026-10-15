@@ -452,7 +452,7 @@ static bool look_put_own(look_node_t *n, uint8_t lp, lv_style_value_t v, bool se
         line_layout(n->shape);
         line_was_t was;
         line_was_take(n->shape, &was);
-        line_repaint(n->shape, &was, line_project(n->shape, n->shape->lay_w, n->shape->lay_h, s_pixel_aspect), &moved);
+        line_repaint(n->shape, &was, line_project(n->shape, n->shape->lay_w, n->shape->lay_h), &moved);
         return true;
     }
     if (!n->image || (lp != LP_ROTATE && lp != LP_SCALE)) return false;
@@ -1144,7 +1144,7 @@ static lv_style_value_t look_value(ctx_t *c, uint8_t lp, lumiv_t v)
 {
     lv_style_value_t out = { 0 };
     if (LOOK_OF[lp].colour) out.color = token_of(v);
-    else if (lp == LP_RADIUS) out.num = length_of(c, v, LUMIK_BORDER_RADIUS, "while", 0, LENGTH_MEAN);
+    else if (lp == LP_RADIUS) out.num = length_of(c, v, LUMIK_BORDER_RADIUS, "while", 0);
     else if (lp == LP_SCALE) out.num = lumiv_int(v, 100) * LV_SCALE_NONE / 100;
     else if (lp == LP_ROTATE) out.num = lumiv_int(v, 0) * 10;
     else out.num = opa_of_percent(lumiv_int(v, 100));

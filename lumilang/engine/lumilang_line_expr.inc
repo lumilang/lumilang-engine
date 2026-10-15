@@ -48,7 +48,7 @@ static double pt_expr_reserved_value(int k, const pt_expr_lookup_ctx_t *lc)
     case PT_VH:  /* the other axis's size as percent of this one; 1 on its own axis */
         if (k == lc->axis) return 1.0;
         return own > 0 ? (double) (k ? lc->box_h : lc->box_w) / own : 0.0;
-    case PT_MM:  return own > 0 ? (double) mm_to_px(1.0, lc->axis ? LENGTH_Y : LENGTH_X) * 100.0 / own : 0.0;
+    case PT_MM:  return own > 0 ? (double) mm_to_px(1.0) * 100.0 / own : 0.0;
     case PT_PCT: return 1.0;  /* `N%` is N itself, not UI-42's global n/100 */
     default:     return lc->period_ms > 0 ? (double) (lc->tick % lc->period_ms) / (double) lc->period_ms : 0.0;
     }
@@ -264,5 +264,5 @@ static bool line_pt_expr_apply(line_draw_t *ld, int32_t w, int32_t h,
         }
     }
     /* Every point, as the box stands now - not only the ones whose source moved. */
-    return line_project(ld, w, h, s_pixel_aspect);
+    return line_project(ld, w, h);
 }

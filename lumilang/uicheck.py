@@ -65,8 +65,8 @@ class Finding:
 
 class Widget:
     hit = []        # the union of convex pieces a press lands in, in place of the box (UI-88); set by _widget()
-    outline = []    # a polygon target's vertices, flat px of its box: touchable inside it (even-odd) and within `pad` across, `pad_y` down
-    pad = pad_y = 0
+    outline = []    # a polygon target's vertices, flat px of its box: touchable inside it (even-odd) and within `pad` of it
+    pad = 0
     grip = None     # the drag node a press on this clickable child bubbles to (UI-57); set by _grips()
     off_glass = False   # a shaped drag node with none of its shape on the glass, reached through its grips alone
     _pole = None
@@ -297,9 +297,9 @@ class Widget:
         on = lambda x, y: vx <= x < vx + vw and vy <= y < vy + vh   # noqa: E731
         if self.outline:
             on = lambda x, y: 0 <= x < panel.w and 0 <= y < panel.h   # noqa: E731  a pad reaches past its parent's box
-            across, down = self.pad, self.pad_y
-            return uihit.Region((self.x - across, self.y - down, self.x + self.w + across, self.y + self.h + down),
-                                lambda x, y: on(x, y) and uihit.outline_contains(self.outline, x - self.x, y - self.y, across, down))
+            p = self.pad
+            return uihit.Region((self.x - p, self.y - p, self.x + self.w + p, self.y + self.h + p),
+                                lambda x, y: on(x, y) and uihit.outline_contains(self.outline, x - self.x, y - self.y, p))
         if self.hit:
             return uihit.Region((self.x, self.y, self.x + self.w, self.y + self.h), lambda x, y: on(x, y) and self.hit_at(x, y))
         return uihit.Region((vx, vy, vx + vw, vy + vh), on)
@@ -315,10 +315,10 @@ class Widget:
     def pole(self, panel):
         """(x, y, diameter): the pixel at the heart of the widest disc the touchable area holds, and that disc's width in px."""
         if self._pole is None:
-            across, down = (self.pad, self.pad_y) if self.outline else (0, 0)
+            p = self.pad if self.outline else 0
             has = self.area(panel).has if self.outline else None
             rect = (0, 0, panel.w, panel.h) if self.outline else self.reachable_rect(panel)
-            self._pole = (uihit.pole_of(has, self.x - across, self.y - down, self.w + 2 * across, self.h + 2 * down, rect) if has
+            self._pole = (uihit.pole_of(has, self.x - p, self.y - p, self.w + 2 * p, self.h + 2 * p, rect) if has
                           else uihit.pole(self.hit, self.x, self.y, self.w, self.h, rect))
         return self._pole
 
@@ -462,10 +462,6 @@ class Panel:
         # using, and the disagreement would show up as mm numbers that do not
         # match the ones on the glass.
         self.dpi = int(d.get("dpi", 150))
-        # Across and down, for pixels that are not square; a dump states them
-        # only then, and `dpi` is the vertical one. @req HW-95
-        self.dpi_x = float(d.get("dpi_x", self.dpi))
-        self.dpi_y = float(d.get("dpi_y", self.dpi))
         self.shape = d.get("shape", "rect")
         self.classes = list(d.get("classes", []))
         # The system gesture strips, in device pixels: the inset lumilang.c
@@ -503,12 +499,8 @@ class Panel:
         """The height a document actually gets: the glass less the bar."""
         return self.h - self.bar
 
-    def axis_dpi(self, axis="mean"):
-        """The density a length on `axis` ("x", "y", or "mean" for one with none) converts with, as lumilang.c's."""
-        return self.dpi_x if axis == "x" else self.dpi_y if axis == "y" else (self.dpi_x + self.dpi_y) / 2
-
-    def px(self, mm, axis="mean"):
-        """Millimetres to device pixels on `axis`, rounded up, as lumilang.c rounds them.
+    def px(self, mm):
+        """Millimetres to device pixels, rounded up, as lumilang.c rounds them.
 
         The two have to agree, and they have to agree *deliberately*. They
         used to agree by both rounding to nearest, which meant they were both
@@ -524,12 +516,12 @@ class Panel:
         it, this reproduces TOUCH.md rule 1's table exactly, and
         test_uicheck.py asserts that against the table itself.
         """
-        raw = mm * self.axis_dpi(axis) / 25.4
+        raw = mm * self.dpi / 25.4
         down = int(raw)
         return down if raw - down <= 0.05 else down + 1
 
-    def mm(self, px, axis="mean"):
-        return px * 25.4 / self.axis_dpi(axis)
+    def mm(self, px):
+        return px * 25.4 / self.dpi
 
 
 # How many items either side of the viewport a virtualised container realises,
@@ -664,7 +656,6 @@ def _widget(d, index):
     w = Widget(d, index)
     w.hit = d.get("hit", [])
     w.outline, w.pad = d.get("outline", []), d.get("pad", 0)
-    w.pad_y = d.get("pad_y", w.pad)
     return w
 
 
@@ -841,34 +832,32 @@ def _inter(a, b):
     return max(0, x2 - x1) * max(0, y2 - y1)
 
 
-def _gap(first, second, across=1.0):
-    """Shortest distance between two rectangles' edges, a column `across` rows wide; 0 if they touch."""
-    first_x, first_y, first_width, first_height = first
-    second_x, second_y, second_width, second_height = second
-    dx = max(second_x - (first_x + first_width), first_x - (second_x + second_width), 0)
-    dy = max(second_y - (first_y + first_height), first_y - (second_y + second_height), 0)
-    return math.hypot(dx * across, dy)
+def _gap(a, b):
+    """Shortest distance between two rectangles' edges; 0 if they touch."""
+    ax, ay, aw, ah = a
+    bx, by, bw, bh = b
+    dx = max(bx - (ax + aw), ax - (bx + bw), 0)
+    dy = max(by - (ay + ah), ay - (by + bh), 0)
+    return math.hypot(dx, dy)
 
 
-def _disc(centre_x, centre_y, radius, rings=(1.0, 0.66, 0.33), count=24, radius_y=None):
-    """Sample points of a contact patch: the centre, then rings out to `radius` (`radius_y` down where pixels are not
-    square).
+def _disc(cx, cy, r, rings=(1.0, 0.66, 0.33), n=24):
+    """Sample points of a contact patch: the centre, then rings out to r.
 
     The inner ring is not padding. A hostile widget entirely inside a large
     target touches no perimeter sample, and a perimeter-only spread would call
     that target reachable while a real finger lands on the intruder.
     """
-    radius_y = radius if radius_y is None else radius_y
-    points = [(centre_x, centre_y)]
-    for fraction in rings:
-        ring = radius * fraction
-        if ring < 1:
+    pts = [(cx, cy)]
+    for frac in rings:
+        rr = r * frac
+        if rr < 1:
             continue
-        for step in range(count):
-            angle = 2 * math.pi * step / count
-            points.append((int(round(centre_x + ring * math.cos(angle))),
-                           int(round(centre_y + radius_y * fraction * math.sin(angle)))))
-    return points
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            pts.append((int(round(cx + rr * math.cos(a))),
+                        int(round(cy + rr * math.sin(a)))))
+    return pts
 
 
 def _excused(w, rule):
@@ -937,6 +926,7 @@ def check_ids(s):
 def check_size_floor(s, floor_mm=7.0):
     """TOUCH.md rule 1: a target is at least 7 mm on the glass."""
     out = []
+    floor = s.panel.px(floor_mm)
     for w in s.targets:
         if w.realiser is not None:
             continue        # graded once against the template. @req UI-15
@@ -946,19 +936,15 @@ def check_size_floor(s, floor_mm=7.0):
         _, _, vw, vh = w.reachable_rect(s.panel)
         # A shaped target is measured by the widest disc it holds (UI-88): the same number as the short side of a
         # rectangle, and a star's thin arm adds nothing to it.
-        # Each side on its own axis: the short side is the one shorter in mm (HW-95).
-        small, axis = (w.pole(s.panel)[2], "mean") if w.shaped else \
-            min((vw, "x"), (vh, "y"), key=lambda side: s.panel.mm(*side))
-        floor = s.panel.px(floor_mm, axis)
+        small = w.pole(s.panel)[2] if w.shaped else min(vw, vh)
         if small >= floor:
             continue
-        got = s.panel.mm(small, axis)
-        dpi = f"{s.panel.axis_dpi(axis):g}"
+        got = s.panel.mm(small)
         msg = (f"{vw}x{vh} px is {got:.1f} mm on its short side; the floor is "
-               f"{floor_mm} mm ({floor} px at {dpi} dpi)")
+               f"{floor_mm} mm ({floor} px at {s.panel.dpi} dpi)")
         if w.shaped:
             msg = (f"the widest disc its hit shape holds is {small:.0f} px, {got:.1f} mm; the floor is "
-                   f"{floor_mm} mm ({floor} px at {dpi} dpi)")
+                   f"{floor_mm} mm ({floor} px at {s.panel.dpi} dpi)")
         if w.outline:
             # A polygon has no default pad (UI-88): a warning that names the size and the way out, not an error.
             out.append(Finding("advice", "TOUCH-1", w.name,
@@ -982,13 +968,12 @@ def _shared(s, a, b):
 
 
 def _distance(s, a, b):
-    """The shortest distance between two targets' touchable areas and the axis it is in: rectangles in rows (a column
-    counted at dpi_y / dpi_x of one, HW-95), shapes in pixels of the mean density."""
+    """The shortest distance between two targets' touchable areas, in the same terms."""
     if a.outline or b.outline:
-        return uihit.raster_gap(a.area(s.panel), b.area(s.panel)), "mean"
+        return uihit.raster_gap(a.area(s.panel), b.area(s.panel))
     if a.shaped or b.shaped:
-        return uihit.gap(a.region(s.panel), b.region(s.panel)), "mean"
-    return _gap(a.visible_rect(s.panel), b.visible_rect(s.panel), s.panel.dpi_y / s.panel.dpi_x), "y"
+        return uihit.gap(a.region(s.panel), b.region(s.panel))
+    return _gap(a.visible_rect(s.panel), b.visible_rect(s.panel))
 
 
 def check_overlap(s):
@@ -1231,15 +1216,15 @@ def check_hit_spread(s, finger_mm=8.0, misfire_frac=0.05, miss_advice=0.34):
     instead.
     """
     out = []
-    across, down = s.panel.px(finger_mm, "x") / 2.0, s.panel.px(finger_mm, "y") / 2.0
+    r = s.panel.px(finger_mm) / 2.0
     for w in s.targets:
         vx, vy, vw, vh = w.visible_rect(s.panel)
         if vw <= 0 or vh <= 0:
             continue
-        points = _disc(*w.anchor(s.panel), across, radius_y=down)
+        pts = _disc(*w.anchor(s.panel), r)
         wrong, miss = {}, 0
-        for (point_x, point_y) in points:
-            hit = s.resolve(point_x, point_y)
+        for (px_, py_) in pts:
+            hit = s.resolve(px_, py_)
             if hit is w:
                 continue
             if hit is not None and (hit.chrome or hit.overlay) != (w.chrome or w.overlay):
@@ -1265,10 +1250,10 @@ def check_hit_spread(s, finger_mm=8.0, misfire_frac=0.05, miss_advice=0.34):
             else:
                 k = hit.name or hit.type
                 wrong[k] = wrong.get(k, 0) + 1
-        count = len(points)
+        n = len(pts)
         if wrong:
-            worst = max(wrong.values()) / count
-            who = ", ".join(f"{k} ({v * 100 // count}% of the spread)"
+            worst = max(wrong.values()) / n
+            who = ", ".join(f"{k} ({v * 100 // n}% of the spread)"
                             for k, v in sorted(wrong.items(), key=lambda kv: -kv[1]))
             msg = (f"an {finger_mm:.0f} mm contact aimed at its centre also "
                    f"reaches {who}: a mis-aim does the wrong thing, not nothing")
@@ -1295,11 +1280,11 @@ def check_hit_spread(s, finger_mm=8.0, misfire_frac=0.05, miss_advice=0.34):
             if level == "error" and _excused(w, "TOUCH-3"):
                 level, msg = "advice", msg + f" — excused: {w.note}"
             out.append(Finding(level, "TOUCH-3", w.name or "?", msg))
-        missed = miss / count
+        frac = miss / n
         reached = s.resolve(*w.anchor(s.panel)) is w
-        if missed > miss_advice and not wrong and reached:
+        if frac > miss_advice and not wrong and reached:
             out.append(Finding("advice", "TOUCH-1", w.name or "?",
-                               f"{missed:.0%} of an {finger_mm:.0f} mm contact "
+                               f"{frac:.0%} of an {finger_mm:.0f} mm contact "
                                f"falls outside it; a mis-aim costs a repeat"))
     return out
 
@@ -1333,6 +1318,7 @@ def check_separation(s, gap_mm=2.0):
     is a checker nobody reads to the end of.
     """
     out = []
+    need = s.panel.px(gap_mm)
     acts = s.on_glass
     close = []
     for i, a in enumerate(acts):
@@ -1341,19 +1327,19 @@ def check_separation(s, gap_mm=2.0):
                 continue
             if _shared(s, a, b) > 0:
                 continue                      # check_overlap owns this one
-            distance, axis = _distance(s, a, b)
-            if distance < s.panel.px(gap_mm, axis):
-                close.append((s.panel.mm(distance, axis), distance, axis, a, b))
+            d = _distance(s, a, b)
+            if d < need:
+                close.append((d, a, b))
     if not close:
         return out
     close.sort(key=lambda c: c[0])
-    gap, distance, axis, first, second = close[0]
-    excused = all(_excused(x, "TOUCH-3") for *_, x, _ in close)
+    d, a, b = close[0]
+    excused = all(_excused(x, "TOUCH-3") for _, x, _ in close)
     out.append(Finding("advice" if excused else "error", "TOUCH-3", "",
                        f"{len(close)} pair(s) of targets are closer than "
-                       f"{gap_mm} mm ({s.panel.px(gap_mm, axis)} px); the tightest is "
-                       f"{first.name or '?'}/{second.name or '?'} at {distance:.0f} px "
-                       f"({gap:.1f} mm)"))
+                       f"{gap_mm} mm ({need} px); the tightest is "
+                       f"{a.name or '?'}/{b.name or '?'} at {d:.0f} px "
+                       f"({s.panel.mm(d):.1f} mm)"))
     return out
 
 
@@ -1927,7 +1913,7 @@ def check_contrast(s):
         if not fg or not bg:
             continue
         ground, lc, crossed = _worst_ground(w, fg, bg)
-        mm = s.panel.mm(w.h, "y")
+        mm = s.panel.mm(w.h)
         if w.font in ROLE_FLOORS:
             floor, what = ROLE_FLOORS[w.font], f"the {w.font} role"
         else:

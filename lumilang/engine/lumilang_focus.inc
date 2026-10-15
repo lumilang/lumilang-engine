@@ -176,7 +176,7 @@ static void focus_show(lv_obj_t *focused)
         r.y1 -= ahead;
         r.y2 -= ahead;
         int32_t bottom = lv_obj_get_scroll_bottom(a) - ahead, top = lv_obj_get_scroll_top(a) + ahead;
-        int32_t cue = LV_MIN(lv_obj_get_height(row) / 3, mm_to_px(2.0, LENGTH_Y));
+        int32_t cue = LV_MIN(lv_obj_get_height(row) / 3, mm_to_px(2.0));
         int32_t dy = 0;
         if (r.y2 >= v.y2 && bottom > 0) dy = -LV_MIN(cue, bottom);
         else if (r.y1 <= v.y1 && top > 0) dy = LV_MIN(cue, top);
@@ -410,7 +410,7 @@ static int32_t edit_get(lv_obj_t *o)
 static void edit_set(lv_obj_t *o, int32_t v)
 {
     if (lv_obj_check_type(o, &lv_slider_class)) lv_slider_set_value(o, v, LV_ANIM_OFF);
-    else arc_value_set(o, v);
+    else lv_arc_set_value(o, v);
 }
 
 /* @req UI-100: a step is a twentieth of the range. */

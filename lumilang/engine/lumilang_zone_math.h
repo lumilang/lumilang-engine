@@ -1,30 +1,22 @@
 #pragma once
 /* A grab area's arithmetic, LVGL-free; boxes are px, inclusive. @req UI-64 */
-#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 
-/* A grab pad in px on each axis. @req HW-95 */
-typedef struct { int32_t x, y; } zone_pad_t;
-
-/* The pads that grow a width x height px box's side shorter in mm to a floor that is `floor_x` px across and `floor_y` down. */
-static inline zone_pad_t zone_pad_axes(int32_t width, int32_t height, int32_t floor_x, int32_t floor_y)
+/* The pad that grows a w x h box's shorter side to `floor`, all three px. */
+static inline int32_t zone_pad_auto(int32_t w, int32_t h, int32_t floor)
 {
-    bool across = (int64_t) width * floor_y < (int64_t) height * floor_x;
-    int64_t gap = across ? (int64_t) floor_x - width : (int64_t) floor_y - height, own = across ? floor_x : floor_y;
-    if (gap <= 0 || own <= 0) return (zone_pad_t) { 0, 0 };
-    int64_t beside = gap * (across ? floor_y : floor_x);   /* whole numbers, as a board has no double unit */
-    int32_t along = (int32_t) ((gap + 1) / 2), other = (int32_t) (beside / (2 * own) + (beside % (2 * own) > 0));
-    return across ? (zone_pad_t) { along, other } : (zone_pad_t) { other, along };
+    int32_t side = w < h ? w : h;
+    return side < floor ? (floor - side + 1) / 2 : 0;
 }
 
 /* A drawn box in px, inclusive, as LVGL's areas are. */
 typedef struct { int32_t x1, y1, x2, y2; } zone_box_t;
 
-/* Whether the box grown by `pad` on each axis holds (x, y). */
-static inline bool zone_holds(zone_box_t b, zone_pad_t pad, int32_t x, int32_t y)
+/* Whether the box grown by `pad` on every side holds (x, y). */
+static inline bool zone_holds(zone_box_t b, int32_t pad, int32_t x, int32_t y)
 {
-    return x >= b.x1 - pad.x && x <= b.x2 + pad.x && y >= b.y1 - pad.y && y <= b.y2 + pad.y;
+    return x >= b.x1 - pad && x <= b.x2 + pad && y >= b.y1 - pad && y <= b.y2 + pad;
 }
 
 /* The part two boxes share in *out; false when they share none. */

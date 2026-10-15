@@ -10,12 +10,6 @@ static lv_obj_t *s_poly_pad;   /* the polygon the pad redirect chose for this pr
 
 #define HIT_WORDS_MAX (1 + HIT_MAX_PIECES * (1 + 2 * HIT_MAX_VERTS))
 
-/* A pixel's height over its width in HIT_ASPECT_ONE, so a circle piece is round in mm. @req HW-95 */
-static int32_t hit_aspect(void)
-{
-    return (int32_t) lroundf(s_pixel_aspect * HIT_ASPECT_ONE);
-}
-
 /* LVGL asks whether a point is on this node; the blob is the user data. HIT_TEST never bubbles, so it is the node's own. */
 static void hit_cb(lv_event_t *e)
 {
@@ -23,21 +17,18 @@ static void hit_cb(lv_event_t *e)
     lv_hit_test_info_t *info = lv_event_get_param(e);
     lv_area_t a;
     lv_obj_get_coords(o, &a);
-    info->res = hit_test_aspect(lv_event_get_user_data(e), lv_area_get_width(&a), lv_area_get_height(&a), info->point->x - a.x1,
-                                info->point->y - a.y1, hit_aspect());
+    info->res = hit_test(lv_event_get_user_data(e), lv_area_get_width(&a), lv_area_get_height(&a), info->point->x - a.x1, info->point->y - a.y1);
 }
 
 /* A polygon that takes a press is touchable where it is drawn (UI-88): its own laid-out points, even-odd, and the pad
- * around the outline when the pad redirect chose it for this press, its y stretched by pad.x / pad.y so the pad is one radius.
- * Points and the pixel are doubled, so a pixel is its centre. @req HW-95 */
-static bool polygon_covers(lv_obj_t *o, int32_t x, int32_t y, zone_pad_t pad)
+ * around the outline when the pad redirect chose it for this press. Points and the pixel are doubled, so a pixel is its centre. */
+static bool polygon_covers(lv_obj_t *o, int32_t x, int32_t y, int32_t pad)
 {
     const line_draw_t *ld = line_draw_of(o);
     hit_pt_t p[LUMILANG_LINE_MAX_POINTS];
     int n = ld ? LV_MIN(ld->n, LUMILANG_LINE_MAX_POINTS) : 0;
-    float stretch = pad.y > 0 ? (float) pad.x / (float) pad.y : 1.0f;
-    for (int k = 0; k < n; k++) p[k] = (hit_pt_t) { 2 * (int32_t) ld->pt[k].x, (int32_t) lroundf(2 * (int32_t) ld->pt[k].y * stretch) };
-    return n >= 3 && hit_outline(p, n, (hit_pt_t) { 2 * x + 1, (int32_t) lroundf((2 * y + 1) * stretch) }, 2 * pad.x);
+    for (int k = 0; k < n; k++) p[k] = (hit_pt_t) { 2 * (int32_t) ld->pt[k].x, 2 * (int32_t) ld->pt[k].y };
+    return n >= 3 && hit_outline(p, n, (hit_pt_t) { 2 * x + 1, 2 * y + 1 }, 2 * pad);
 }
 
 static void polygon_hit_cb(lv_event_t *e)
@@ -46,8 +37,7 @@ static void polygon_hit_cb(lv_event_t *e)
     lv_hit_test_info_t *info = lv_event_get_param(e);
     lv_area_t a;
     lv_obj_get_coords(o, &a);
-    zone_pad_t none = { 0, 0 };
-    info->res = polygon_covers(o, info->point->x - a.x1, info->point->y - a.y1, o == s_poly_pad ? zone_pad(o) : none);
+    info->res = polygon_covers(o, info->point->x - a.x1, info->point->y - a.y1, o == s_poly_pad ? zone_pad(o) : 0);
 }
 
 static bool hit_is_polygon(lv_obj_t *o)
@@ -59,8 +49,7 @@ static bool hit_is_polygon(lv_obj_t *o)
 static void polygon_pad_for(lv_obj_t *o)
 {
     s_poly_pad = o;
-    zone_pad_t pad = zone_pad(o);
-    lv_obj_set_ext_click_area(o, LV_MAX(pad.x, pad.y));
+    lv_obj_set_ext_click_area(o, zone_pad(o));
 }
 
 /* A polygon target: its outline in px of its box, and the pad round it. */
@@ -68,9 +57,7 @@ static void outline_json(lv_obj_t *obj, const line_draw_t *ld, FILE *out)
 {
     fprintf(out, ",\"outline\":[");
     for (int i = 0; i < ld->n; i++) fprintf(out, "%s%d,%d", i ? "," : "", (int) ld->pt[i].x, (int) ld->pt[i].y);
-    zone_pad_t pad = zone_pad(obj);
-    fprintf(out, "],\"pad\":%d", (int) pad.x);
-    if (pad.y != pad.x) fprintf(out, ",\"pad_y\":%d", (int) pad.y);
+    fprintf(out, "],\"pad\":%d", (int) zone_pad(obj));
 }
 
 static void hit_free_cb(lv_event_t *e)

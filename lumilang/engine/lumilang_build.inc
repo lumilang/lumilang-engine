@@ -1109,7 +1109,7 @@ static void build_line_route(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
     int v = lumiv_is_str(sh) ? lumiv_vocab(sh) : LUMIVV_CURVE;
     ld->x->r_shape = v == LUMIVV_ORTHOGONAL ? LUMILANG_ROUTE_ORTHO
                 : v == LUMIVV_STRAIGHT ? LUMILANG_ROUTE_STRAIGHT : LUMILANG_ROUTE_CURVE;
-    ld->x->r_gap = c->route_gap > 0 ? c->route_gap : mm_to_px(LUMILANG_ROUTE_GAP_MM_X100 / 100.0, LENGTH_MEAN);
+    ld->x->r_gap = c->route_gap > 0 ? c->route_gap : mm_to_px(LUMILANG_ROUTE_GAP_MM_X100 / 100.0);
     ld->x->r_slot = -1;
     if (!route_register(ld)) {
         LUMILOG(W, 30, "line: more than %d routes on one screen; not drawn",
@@ -1700,7 +1700,7 @@ static int32_t percent_of_hug(lv_obj_t *widget, int32_t size, bool hugs, bool wi
  * 10000 - so a `%` enters as its own part (lumilangcheck refuses one inside a
  * function, where it would not). False on a compile error or an unresolved name. */
 /* @cost O(texts + instr) per size; as expr_compiled */
-static bool size_expr_eval(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, length_axis_t axis, size_val_t *out)
+static bool size_expr_eval(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, size_val_t *out)
 {
     lumiexpr_t e = {0};
     const lumiexpr_t *x = expr_compiled(c, v, &e);
@@ -1710,12 +1710,10 @@ static bool size_expr_eval(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, 
     if (ok) {
         out->pct = lumiexpr_has_pct(x);
         s_lumiexpr_pct_full = 0.0;
-        s_lumiexpr_length_axis = axis;
         double px = lumiexpr_eval(x, i, total, c->tick, expr_binding_lookup, &lc);
         s_lumiexpr_pct_full = 10000.0;
         double full = out->pct ? lumiexpr_eval(x, i, total, c->tick, expr_binding_lookup, &lc) : px;
         s_lumiexpr_pct_full = 1.0;
-        s_lumiexpr_length_axis = LENGTH_MEAN;
         out->px = (int32_t) lround(size_in_range(px, out->pct ? -LUMILANG_SIZE_MAX : 0));   /* `100% - 8` takes some away */
         double pct = full - px;
         out->pct100 = pct == pct ? (int32_t) lround(LV_MAX(-INT16_MAX, LV_MIN(pct, INT16_MAX))) : 0;   /* as size_pack holds it */
@@ -1728,13 +1726,13 @@ static bool size_expr_eval(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, 
  * absent value or an unresolved name. `ease` sweeps the part that moves: the
  * percent when there is one. Build and patch both read it here. @req UI-41 */
 /* @cost O(texts + instr) per size; as size_expr_eval */
-static size_val_t size_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, length_axis_t axis)
+static size_val_t size_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total)
 {
     lumiv_t a = lumiv_get(v, LUMIK_MIN);
     int32_t min = lumiv_ok(a) ? lumiv_int(a, 0) : 0;
     size_val_t s = { min, 0, false };
     if (lumiv_is_expr_binding(v)) {
-        if (!size_expr_eval(c, v, i, total, axis, &s)) s = (size_val_t) { min, 0, false };
+        if (!size_expr_eval(c, v, i, total, &s)) s = (size_val_t) { min, 0, false };
     } else {
         lumiv_t n = bound(c, v);
         s.px = lumiv_is_num(n) ? lumiv_int(n, min) : min;
@@ -1784,9 +1782,8 @@ static void size_set(lv_obj_t *o, size_val_t s, bool w, int *moved)
 /* @cost O(texts + instr) per size; as size_value */
 static int32_t resolve_size(ctx_t *c, lv_obj_t *o, lumiv_t v, bool w, bool fill_flex, int32_t dflt)
 {
-    length_axis_t axis = w ? LENGTH_X : LENGTH_Y;
-    if (!h_binding(v)) return fill_flex ? LV_SIZE_CONTENT : size_of(v, dflt, axis);
-    size_val_t s = size_value(c, v, repeat_i_of(c), repeat_total_of(c), axis);
+    if (!h_binding(v)) return fill_flex ? LV_SIZE_CONTENT : size_of(v, dflt);
+    size_val_t s = size_value(c, v, repeat_i_of(c), repeat_total_of(c));
     lumip_add_scoped(c, o, v, w ? LUMIP_WIDTH : LUMIP_HEIGHT, s.pct ? s.pct100 : s.px);
     if (s.pct) carrier_put(o, w ? w_carrier : h_carrier, size_pack(s));
     return s.px;
@@ -1895,7 +1892,7 @@ static void kind_size_default(int t, lumiv_t wv, lumiv_t hv, int32_t *w, int32_t
     if ((t == LUMIVV_SLIDER || t == LUMIVV_BAR) && !lumiv_ok(hv)) *h = LUMILANG_PX(14);
     if (t == LUMIVV_TOGGLE) size_default(wv, hv, LUMILANG_PX(52), LUMILANG_PX(28), w, h);
     if (is_shape(t)) size_default(wv, hv, LUMILANG_PX(24), LUMILANG_PX(24), w, h);
-    if (t == LUMIVV_INPUT) size_default(wv, hv, mm_to_px(40, LENGTH_X), mm_to_px(9, LENGTH_Y), w, h);   /* @req UI-106 */
+    if (t == LUMIVV_INPUT) size_default(wv, hv, mm_to_px(40), mm_to_px(9), w, h);   /* @req UI-106 */
 }
 
 /* What a node's kind decides at construction: build() reads these after. */
@@ -2018,9 +2015,9 @@ static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
         lv_obj_set_style_border_color(o, lumilang_token("outline"), LV_PART_MAIN);
         lv_obj_set_style_border_width(o, 1, LV_PART_MAIN);
         lv_obj_set_style_border_color(o, lumilang_token("accent"), LV_PART_MAIN | LV_STATE_EDITED);
-        lv_obj_set_style_border_width(o, LV_MAX(2, mm_to_px(0.5, LENGTH_MEAN)), LV_PART_MAIN | LV_STATE_EDITED);
-        lv_obj_set_style_radius(o, mm_to_px(1, LENGTH_MEAN), LV_PART_MAIN);
-        pad_axes(o, mm_to_px(1.5, LENGTH_X), mm_to_px(1.5, LENGTH_Y));
+        lv_obj_set_style_border_width(o, LV_MAX(2, mm_to_px(0.5)), LV_PART_MAIN | LV_STATE_EDITED);
+        lv_obj_set_style_radius(o, mm_to_px(1), LV_PART_MAIN);
+        lv_obj_set_style_pad_all(o, mm_to_px(1.5), LV_PART_MAIN);
         lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
         lv_obj_set_style_text_font(o, font_role_v(LUMIVV_BODY), LV_PART_MAIN);
         lv_obj_set_style_shadow_width(o, 0, LV_PART_MAIN);
@@ -2336,17 +2333,14 @@ static void apply_layout(ctx_t *c, lv_obj_t *o, lumiv_t node, const node_kind_t 
 static void apply_spacing(ctx_t *c, lv_obj_t *o, lumiv_t node, const char *tstr)
 {
     lumiv_t gap = P(c, node, LUMIK_GAP);
-    int32_t x, y;
     if (lumiv_ok(gap)) {
-        length_axes(c, gap, LUMIK_GAP, tstr, 0, &x, &y);
-        lv_obj_set_style_pad_column(o, x, LV_PART_MAIN);
-        lv_obj_set_style_pad_row(o, y, LV_PART_MAIN);
+        int32_t g = length_of(c, gap, LUMIK_GAP, tstr, 0);
+        lv_obj_set_style_pad_column(o, g, LV_PART_MAIN);
+        lv_obj_set_style_pad_row(o, g, LV_PART_MAIN);
     }
     lumiv_t pad = P(c, node, LUMIK_PADDING);
-    if (lumiv_ok(pad)) {
-        length_axes(c, pad, LUMIK_PADDING, tstr, 0, &x, &y);
-        pad_axes(o, x, y);
-    }
+    if (lumiv_ok(pad))
+        lv_obj_set_style_pad_all(o, length_of(c, pad, LUMIK_PADDING, tstr, 0), LV_PART_MAIN);
 }
 
 /* A floor under whatever the flow works out, for TOUCH.md rule 1, and a
@@ -2355,11 +2349,11 @@ static void apply_spacing(ctx_t *c, lv_obj_t *o, lumiv_t node, const char *tstr)
 static void apply_min_max(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     lumiv_t min_w = P(c, node, LUMIK_MIN_WIDTH), min_h = P(c, node, LUMIK_MIN_HEIGHT);
-    if (lumiv_ok(min_w)) lv_obj_set_style_min_width(o, size_of(min_w, 0, LENGTH_X), LV_PART_MAIN);
-    if (lumiv_ok(min_h)) lv_obj_set_style_min_height(o, size_of(min_h, 0, LENGTH_Y), LV_PART_MAIN);
+    if (lumiv_ok(min_w)) lv_obj_set_style_min_width(o, size_of(min_w, 0), LV_PART_MAIN);
+    if (lumiv_ok(min_h)) lv_obj_set_style_min_height(o, size_of(min_h, 0), LV_PART_MAIN);
     lumiv_t max_w = P(c, node, LUMIK_MAX_WIDTH), max_h = P(c, node, LUMIK_MAX_HEIGHT);
-    if (lumiv_ok(max_w)) lv_obj_set_style_max_width(o, size_of(max_w, LV_COORD_MAX, LENGTH_X), LV_PART_MAIN);
-    if (lumiv_ok(max_h)) lv_obj_set_style_max_height(o, size_of(max_h, LV_COORD_MAX, LENGTH_Y), LV_PART_MAIN);
+    if (lumiv_ok(max_w)) lv_obj_set_style_max_width(o, size_of(max_w, LV_COORD_MAX), LV_PART_MAIN);
+    if (lumiv_ok(max_h)) lv_obj_set_style_max_height(o, size_of(max_h, LV_COORD_MAX), LV_PART_MAIN);
 }
 
 static void apply_grow(ctx_t *c, lv_obj_t *o, lumiv_t node, bool from_fill, bool spacer)
@@ -2607,7 +2601,6 @@ static __attribute__((noinline)) lv_obj_t *build_self(ctx_t *c, lv_obj_t *parent
     apply_motion(c, o, node);
     look_node(c, o, node);
     if (k.container && t != LUMIVV_SHAPES && lumiv_is_true(P(c, node, LUMIK_CACHE))) surf_add(o);   /* a group: shapes_build() */
-    round_hook(o);   /* after its classes: their radius decides */
 
     /* NOTHING BELOW MAY WRITE A STYLE TO `o`. */
     batch_finish(o);

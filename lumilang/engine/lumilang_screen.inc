@@ -14,19 +14,18 @@
 #define CLASS_COMPACT_MM  42.0
 #define CLASS_WIDE_MM    100.0
 
-/* The size classes `w`x`h` device pixels resolve to at this panel's densities and shape, in CLASS_NAMES order;
- * each side in mm on its own axis. @req HW-95 */
+/* The size classes `w`x`h` device pixels resolve to at this panel's dpi and shape, in CLASS_NAMES order. */
 static void classes_of(int32_t w, int32_t h, bool active[N_CLASSES])
 {
-    double width_mm = LUMILANG_UNPX(w) * 25.4 / s_dpi_x, height_mm = LUMILANG_UNPX(h) * 25.4 / s_dpi_y;
+    int32_t lo = LUMILANG_UNPX(w < h ? w : h), hi = LUMILANG_UNPX(w > h ? w : h);
     /* `round` is the one class that is not a function of the resolution, and
      * for a long time nothing set it: a 466x466 round panel came out
      * regular,landscape. */
     active[0] = s_round;                     /* round    */
-    double short_mm = width_mm < height_mm ? width_mm : height_mm, long_mm = width_mm > height_mm ? width_mm : height_mm;
-    active[1] = short_mm < CLASS_COMPACT_MM;                  /* compact  */
-    active[2] = short_mm >= CLASS_COMPACT_MM && short_mm <= CLASS_WIDE_MM;
-    active[3] = long_mm > CLASS_WIDE_MM;                      /* wide     */
+    double lo_mm = lo * 25.4 / s_dpi, hi_mm = hi * 25.4 / s_dpi;
+    active[1] = lo_mm < CLASS_COMPACT_MM;                     /* compact  */
+    active[2] = lo_mm >= CLASS_COMPACT_MM && lo_mm <= CLASS_WIDE_MM;
+    active[3] = hi_mm > CLASS_WIDE_MM;                        /* wide     */
     active[4] = h > w;                       /* portrait */
     active[5] = w >= h;                      /* landscape*/
 }
@@ -219,7 +218,7 @@ static void restore_scroll(lv_obj_t *scr) { walk_keys(scr, 0, restore_one); }
  * it after a refused replacement. */
 static lv_obj_t *s_tracked_scr;        /* NULL when this file has no screen */
 static int32_t s_key_w, s_key_h, s_key_bar;
-static double s_key_dpi_x, s_key_dpi_y;
+static int s_key_dpi;
 static float s_key_scale;
 static bool s_key_round;
 

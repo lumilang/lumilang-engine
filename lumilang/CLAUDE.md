@@ -68,7 +68,7 @@ measures a fix on every example, pattern and stress document; method: skill `com
   checks read a document through `libdoc.py`, the docs build and test_lumilangcheck.mjs through the package.
 - `uicheck.py` — grades a laid-out tree dump (the `@@W` dump from `espsim
   tree` / `harness.py`) against TOUCH.md's rules, in mm via the dpi carried
-  in the dump (150 if absent), per axis where it carries `dpi_x`/`dpi_y`. TOUCH.md's numbers assume the bench
+  in the dump (150 if absent). TOUCH.md's numbers assume the bench
   geometries; other densities are SRV-6's problem — don't over-trust a green
   grade at an unusual density.
 - `hit_golden.txt` — lumilang_hit_math.h's answers on a grid (UI-103); `test_hit_golden.py` holds `uihit.py` and lumilang-tools'
@@ -96,7 +96,7 @@ measures a fix on every example, pattern and stress document; method: skill `com
   node down (`--release MS` lets go); `--tap ID@MS` or `--tap X:Y@MS` taps a node's centre or a point through LumiLang's grab areas; `--key ROLE@MS` presses a keypad key, focus started; `--dump FILE.json` writes the
   laid-out tree as a flat, parent-linked node array, for a verify-retry
   loop - not the console `@@TREE` framing; `--verdict --pool BYTES` prints what a
-  load made of it at another board's pool (CI-34). `--dpi-x`/`--dpi-y` (`?dpi_x=&dpi_y=`) draw non-square pixels, `--glass` (`glass=1`) stretches only the PNG to the glass's proportions (HW-95). Its header has the design.
+  load made of it at another board's pool (CI-34). Its header has the design.
 - `fuzz/` — the renderer's libFuzzer targets and triage (CI-32; `seq` runs scripts of state, time, touch and
   keys under rules, CI-35), `measure.py` a campaign's numbers, `differential.py` lumilangcheck against the renderer
   (CI-34), `test_worst.py` the perf fuzzing's worst cases under per-counter bounds (CI-33, MEA-8); `fuzz/README.md`.

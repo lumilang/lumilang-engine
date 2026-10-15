@@ -84,7 +84,6 @@ Tier 2: LVGL and a compiler, so a tinylab or the host-suite CI job - not the
 23.6s from an empty `plugin/host/build`, of which 7.8s is host LVGL that the
 host suite has already paid for by the time this runs, and 15-17s warm. The
 render itself is 11 ms x 40; the rest is starting `harness.py` 32 times.
-`check_axes` (HW-95) adds two `render_harness` renders at non-square densities, 0.3 s.
 
     python3 lumilang/test_layout.py                 # check
     python3 lumilang/test_layout.py --regen         # accept
@@ -466,139 +465,6 @@ def check_stable_text():
     return len(STABLE_SWEEP), report
 
 
-# Pixels that are not square: the Waveshare P4 7B's densities, 1024 columns over 154.21 mm and 600 rows over 85.92 mm.
-# A 20 mm square is 133 x 140 px, and turned 90 degrees in millimetres it still is (in pixels it would be 140 x 133).
-# render_harness, not harness.py: it alone takes --dpi-x/--dpi-y. @req HW-95
-RENDER_HARNESS = HERE / "render_harness" / "build" / "render_harness"
-AXES = ("--size", "1024x600", "--dpi", "177", "--dpi-x", "168.66", "--dpi-y", "177.37")
-
-
-def axes_render(scratch, name, node):
-    """`node` alone at the P4 7B's densities: the dump's panel and `node`'s box, and the PNG's drawn span."""
-    from displaysim import read_png
-    doc = {"lumilang": 1, "id": f"fx_{name}", "classes": {"cell": {"background_color": "accent"}, "petal": {"fill_color": "accent"}},
-           "root": {"type": "col", "width": "fill", "height": "fill", "padding": 0, "align": "center",
-                    "justify": "center", "children": [node]}}
-    path = Path(scratch) / f"{name}.lumi.json"
-    path.write_text(json.dumps(doc))
-    result = subprocess.run([str(RENDER_HARNESS), "--doc", str(path), *AXES, "--out", str(path.with_suffix(".png")),
-                             "--dump", str(path.with_suffix(".dump"))], capture_output=True, text=True)
-    if result.returncode:
-        return None, None, None, f"{name}: render_harness exited {result.returncode}\n{result.stderr.strip()[-400:]}"
-    dump = json.loads(path.with_suffix(".dump").read_text())
-    box = next((entry for entry in dump["nodes"] if entry.get("name") == node["id"]), None)
-    width, height, rows = read_png(path.with_suffix(".png"))
-    ground = rows[0][0:3]
-    # Two bands through the centre: the row band finds the span across, the column band the span down.
-    drawn = [(x, y) for y in range(250, 350) for x in range(width) if rows[y][3 * x:3 * x + 3] != ground] + \
-            [(x, y) for y in range(height) for x in range(462, 562) if rows[y][3 * x:3 * x + 3] != ground]
-    span = (max(x for x, _ in drawn) - min(x for x, _ in drawn) + 1,
-            max(y for _, y in drawn) - min(y for _, y in drawn) + 1) if drawn else (0, 0)
-    return dump["panel"], box, span, None
-
-
-def check_axes():
-    """A millimetre is one on both axes: a box, its uicheck twin, and a turn. @req HW-95 @req UI-7 @req UI-50"""
-    import uicheck
-    if not RENDER_HARNESS.exists():
-        return 0, [f"{RENDER_HARNESS} is not built: python3 lumilang/render_harness/build.py"]
-    report = []
-    with tempfile.TemporaryDirectory() as scratch:
-        for name, node in (("axes_box", {"type": "box", "id": "mm_box", "width": "20mm", "height": "20mm",
-                                         "class": "cell"}),
-                           ("axes_turn", {"type": "polygon", "id": "mm_turn", "width": "20mm", "height": "20mm",
-                                          "class": "petal", "points": [[0, 0], [100, 0], [100, 100], [0, 100]],
-                                          "rotate": 90})):
-            panel, box, span, bad = axes_render(scratch, name, node)
-            if bad:
-                report.append(bad)
-                continue
-            twin = uicheck.Panel(panel)
-            want = (twin.px(20, "x"), twin.px(20, "y"))
-            if want != (133, 140):
-                report.append(f"{name}: uicheck makes 20 mm {want} px from the dump's panel {panel}, wanted (133, 140)")
-            if not box or (box["w"], box["h"]) != want:
-                report.append(f"{name}: the box is {box and (box['w'], box['h'])} px, uicheck's twin says {want}")
-            if span != want:
-                report.append(f"{name}: {span[0]} x {span[1]} px drawn, wanted {want[0]} x {want[1]}")
-        rounds, round_bad = check_round(scratch)
-    return 2 + rounds, report + round_bad
-
-
-# A pixel aspect of 0.95: 30 mm is 199.0 px across and 209.5 px down, so a circle a single radius draws misses by 10 px.
-ROUND_AXES = ("--size", "1024x600", "--dpi", "177", "--dpi-x", "168.50", "--dpi-y", "177.37")
-ROUND_DPI = (168.50, 177.37)
-ROUND_ROWS, ROUND_COLUMNS = range(150, 450), range(350, 680)   # the 30 mm node, centred, with room
-ROUND_CLASSES = {"ring": {"from": 0, "to": 0, "arc_width": "3mm", "arc_knob": False, "arc_color": "accent",
-                          "track_color": "accent"},
-                 "sweep": {"from": 0, "to": 270, "arc_width": "3mm", "arc_knob": False, "arc_color": "accent",
-                           "track_color": "accent"},
-                 "dial": {"from": 0, "to": 0, "scale_width": "1mm", "scale_tick_length": "3mm", "scale_color": "accent"},
-                 "disc": {"background_color": "accent", "border_radius": "15mm"}}
-ROUND_NODES = (("ring", {"type": "arc", "value": {"$": "v", "min": 0, "max": 100}}, True),
-               ("sweep", {"type": "arc", "value": {"$": "v", "min": 0, "max": 100}}, False),
-               ("dial", {"type": "scale", "scale_mode": "round_inner", "scale_ticks": 13, "scale_labels": False}, False),
-               ("disc", {"type": "box"}, True))
-
-
-def round_ink(scratch, name, node):
-    """`node` 30 mm square at ROUND_AXES: whether pixel (x, y) is nearer its colour than the ground, or an error."""
-    from displaysim import read_png
-    doc = {"lumilang": 1, "id": f"fx_round_{name}", "classes": ROUND_CLASSES,
-           "root": {"type": "col", "width": "fill", "height": "fill", "padding": 0, "align": "center", "justify": "center",
-                    "children": [dict(node, id=name, width="30mm", height="30mm", **{"class": name})]}}
-    path = Path(scratch) / f"round_{name}.lumi.json"
-    path.write_text(json.dumps(doc))
-    path.with_suffix(".state").write_text(json.dumps({"v": 60}))
-    result = subprocess.run([str(RENDER_HARNESS), "--doc", str(path), "--state", str(path.with_suffix(".state")), *ROUND_AXES,
-                             "--out", str(path.with_suffix(".png"))], capture_output=True, text=True)
-    if result.returncode:
-        return None, f"round {name}: render_harness exited {result.returncode}\n{result.stderr.strip()[-400:]}"
-    _, _, rows = read_png(path.with_suffix(".png"))
-    ground = rows[0][0:3]
-    def distance(x, y):
-        return sum((channel - floor) ** 2 for channel, floor in zip(rows[y][3 * x:3 * x + 3], ground))
-    far = max(distance(x, y) for y in ROUND_ROWS for x in ROUND_COLUMNS)
-    return (lambda x, y: distance(x, y) * 4 > far), None
-
-
-def round_faults(name, inked, closed, want):
-    """What is wrong with one round node's ink: its span on either axis, and for a closed one its 45-degree chord."""
-    if not inked:
-        return [f"round {name}: nothing drawn"]
-    left, right = min(x for x, _ in inked), max(x for x, _ in inked) + 1
-    top, bottom = min(y for _, y in inked), max(y for _, y in inked) + 1
-    faults = []
-    if abs(right - left - want[0]) > 1 or abs(bottom - top - want[1]) > 1:
-        faults.append(f"round {name}: {right - left} x {bottom - top} px, wanted {want[0]:.1f} x {want[1]:.1f}")
-    if closed:
-        centre_y, radius_x, radius_y = (top + bottom) / 2, want[0] / 2, want[1] / 2
-        row = round(centre_y - radius_y / 2 ** 0.5 - 0.5)
-        chord = 2 * radius_x * (1 - ((row + 0.5 - centre_y) / radius_y) ** 2) ** 0.5
-        across = [x for x, y in inked if y == row]
-        if not across or abs(max(across) + 1 - min(across) - chord) > 1:
-            faults.append(f"round {name}: row {row} is {across and max(across) + 1 - min(across)} px across, "
-                          f"the ellipse's {chord:.1f}")
-    return faults
-
-
-def check_round(scratch):
-    """A 30 mm ring, arc, scale and disc are 30 mm on both axes at a pixel aspect of 0.95, and the ring and the disc an
-    ellipse: their chord 45 degrees off the centre is the ellipse's, within 1 px. @req HW-95 @req UI-26 @req UI-93"""
-    want = (30 * ROUND_DPI[0] / 25.4, 30 * ROUND_DPI[1] / 25.4)
-    report = []
-    for name, node, closed in ROUND_NODES:
-        ink, bad = round_ink(scratch, name, node)
-        report += [bad] if bad else round_faults(name, [(x, y) for y in ROUND_ROWS for x in ROUND_COLUMNS if ink(x, y)],
-                                                 closed, want)
-    return len(ROUND_NODES), report
-
-
-def whole_run_checks(scratch):
-    """The checks beyond the recorded dumps, each (renders, faults)."""
-    return check_equivalence(scratch), check_scrolled_each(), check_stable_text(), check_axes()
-
-
 def compare_all(docs, rendered):
     """Every render against its committed dump: (changed, missing, report lines)."""
     changed = missing = 0
@@ -643,8 +509,11 @@ def main(argv=None):
         # Only on a full run: `test_layout.py align` is somebody narrowing to
         # one document, and a pair check that ran anyway would make the narrow
         # run slower than the whole suite.
-        (n_eq, eq_bad), (n_each, each_bad), (n_stable, stable_bad), (n_axes, axes_bad) = \
-            ((0, []),) * 4 if a.pattern else whole_run_checks(tmp)
+        if a.pattern:
+            (n_eq, eq_bad), (n_each, each_bad), (n_stable, stable_bad) = (0, []), (0, []), (0, [])
+        else:
+            (n_eq, eq_bad), (n_each, each_bad), (n_stable, stable_bad) = \
+                check_equivalence(tmp), check_scrolled_each(), check_stable_text()
     took = time.time() - t0
     changed, missing, report = compare_all(docs, rendered)
 
@@ -653,7 +522,7 @@ def main(argv=None):
           f"= {n} render(s), {sum(len(v[1]) for v in rendered.values())} "
           f"nodes, {len(EQUIVALENT) if n_eq else 0} hoisted pair(s) over "
           f"{n_eq} geometry render(s), {n_each} scrolled each render(s), "
-          f"{n_stable} stable-text sweep render(s), {n_axes} non-square render(s), "
+          f"{n_stable} stable-text sweep render(s), "
           f"{took:.1f}s")
 
     if a.regen:
@@ -672,14 +541,13 @@ def main(argv=None):
         print("commit them beside the change that moved them.")
         return 1 if bad else 0
 
-    faults = bad + eq_bad + each_bad + stable_bad + axes_bad
-    for line in report + faults:
+    for line in report + bad + eq_bad + each_bad + stable_bad:
         print("\nFAIL " + line)
-    if changed or missing or faults:
+    if changed or missing or bad or eq_bad or each_bad or stable_bad:
         print(f"\n{changed} dump(s) differ, {missing} not committed, "
               f"{len(bad)} render(s) failed, {len(eq_bad)} hoisted-pair "
               f"difference(s), {len(each_bad)} scrolled-each fault(s), "
-              f"{len(stable_bad)} stable-text fault(s), {len(axes_bad)} non-square fault(s). If the "
+              f"{len(stable_bad)} stable-text fault(s). If the "
               f"move is intended, `python3 lumilang/test_layout.py --regen` and "
               f"commit the diff — but a hoisted pair that differs is never "
               f"intended (the two documents are meant to be the same screen), "

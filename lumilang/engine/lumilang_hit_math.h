@@ -30,11 +30,8 @@ static inline int32_t hit_side(hit_pt_t a, hit_pt_t b, hit_pt_t u)
     return (b.x - a.x) * (u.y - a.y) - (b.y - a.y) * (u.x - a.x);
 }
 
-/* A square pixel's height over its width, the unit of hit_test_aspect()'s `aspect`. @req HW-95 */
-#define HIT_ASPECT_ONE 4096
-
-/* Whether the pixel (px, py) of a w x h box (from its top left) lies in the blob's union, edges inclusive; a circle is of the side shorter in mm at `aspect`. */
-static inline bool hit_test_aspect(const int16_t *blob, int32_t w, int32_t h, int32_t px, int32_t py, int32_t aspect)
+/* Whether the pixel (px, py) of a w x h box (px, py counted from its top left) lies in the blob's union, edges inclusive. */
+static inline bool hit_test(const int16_t *blob, int32_t w, int32_t h, int32_t px, int32_t py)
 {
     if (w < 1 || h < 1) return false;
     hit_pt_t u = hit_unit(px, py, w, h);
@@ -55,9 +52,9 @@ static inline bool hit_test_aspect(const int16_t *blob, int32_t w, int32_t h, in
         } else {
             int64_t cx = q[0], cy = q[1], rx, ry;
             if (kind == HIT_CIRCLE) {
-                int64_t across = (int64_t) w * HIT_ASPECT_ONE, down = (int64_t) h * aspect, side = across < down ? across : down;
-                rx = (q[2] * side + across / 2) / across;
-                ry = (q[2] * side + down / 2) / down;
+                int32_t side = w < h ? w : h;
+                rx = ((int64_t) q[2] * side + w / 2) / w;
+                ry = ((int64_t) q[2] * side + h / 2) / h;
                 q += 3;
             } else {
                 rx = q[2];
@@ -69,12 +66,6 @@ static inline bool hit_test_aspect(const int16_t *blob, int32_t w, int32_t h, in
         }
     }
     return false;
-}
-
-/* hit_test_aspect() on square pixels. */
-static inline bool hit_test(const int16_t *blob, int32_t w, int32_t h, int32_t px, int32_t py)
-{
-    return hit_test_aspect(blob, w, h, px, py, HIT_ASPECT_ONE);
 }
 
 /* Whether u is inside the ring p[0..n) by the even-odd rule (any ring, concave or crossing itself) or within r of its outline.
