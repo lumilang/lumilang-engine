@@ -60,6 +60,7 @@ measures a fix on every example, pattern and stress document; method: skill `com
   flags. `check()` returns structured findings; it shares `lumiexpr.js`
   (grammar, and which names an expression reads where), `lumilangwalk.js` (the
   document walk) and `lumilangnames.js` with `@lumilang/lsp`.
+- `lumilanginterface <doc> [state.json] [--sidecar]` (lumilangcheck package) — a document's state keys with role, range, unit, label and emitted verb, per component instance, and a draft Home Assistant sidecar of `{{placeholders}}`; `--survey` counts what parses (WEB-71, WEB-72).
 - `lumilangexpand.js` (in the lumilangcheck package) — writes a document's components out per instance, the
   oracle for what `lumilang/engine/lumilang_scope.inc` builds from a definition;
   lumilangcheck checks the written-out document and places each finding on its
