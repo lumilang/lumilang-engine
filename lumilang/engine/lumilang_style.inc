@@ -8,7 +8,9 @@
 /* --------------------------------------------------------------- styles --- */
 
 /* @req HW-33 @req UI-101. The keypad's focus ring, `fg`, opaque, drawn inside the node's own box so no clip cuts it:
- * 0.6 mm and at least 2 px (whole pixels: no grey on e-paper), 1.2 mm while a slider is edited or a key is held. */
+ * 0.6 mm and at least 2 px (whole pixels: no grey on e-paper), 1.2 mm while a slider is edited or a key is held.
+ * On 1-bit glass a `bg` band of the same width sits inside it on a node whose fill is not paper (ring_band_draw). */
+#define RING_PAPER_GAP 64   /* brightness steps (0..255) a fill must be from paper before the ring needs its band */
 static lv_style_t s_ring, s_ring_edit;
 static bool s_ring_ready, s_ring_seen = true, s_ring_hold;
 
@@ -41,6 +43,43 @@ static void ring_paint(void)
     lv_obj_report_style_change(&s_ring_edit);
 }
 
+/* The fill a focused node shows against: its own or its nearest opaque ancestor's, else the page.
+ * @cost O(depth) per draw; depth <= LUMILANG_MAX_DEPTH */
+static lv_color_t ring_fill(lv_obj_t *node)
+{
+    for (; node; node = lv_obj_get_parent(node)) {
+        if (lv_obj_get_style_bg_opa(node, LV_PART_MAIN) >= LV_OPA_50) return lv_obj_get_style_bg_color(node, LV_PART_MAIN);
+    }
+    return lumilang_token("bg");
+}
+
+/* Draws inside the node's own box, so the state change dirties no more than the ring did.
+ * @cost O(depth) per draw of a focused node; depth <= LUMILANG_MAX_DEPTH */
+static void ring_band_draw(lv_event_t *event)
+{
+    lv_obj_t *node = lv_event_get_target_obj(event);
+    int32_t width = lv_obj_get_style_outline_width(node, LV_PART_MAIN);
+    if (!lv_obj_has_state(node, LV_STATE_FOCUS_KEY) || width <= 0 || lv_obj_get_style_outline_opa(node, LV_PART_MAIN) == LV_OPA_TRANSP) return;
+    lv_color_t paper = lumilang_token("bg");
+    if (LV_ABS((int) lv_color_brightness(ring_fill(node)) - (int) lv_color_brightness(paper)) < RING_PAPER_GAP) return;
+    lv_draw_rect_dsc_t band;
+    lv_draw_rect_dsc_init(&band);
+    band.bg_opa = LV_OPA_TRANSP;
+    band.border_opa = LV_OPA_COVER;
+    band.border_color = paper;
+    band.border_width = width;
+    band.border_side = LV_BORDER_SIDE_FULL;
+    int32_t radius = lv_obj_get_style_radius(node, LV_PART_MAIN);
+    band.radius = radius >= LV_RADIUS_CIRCLE ? LV_RADIUS_CIRCLE : LV_MAX(radius - width, 0);
+    lv_area_t box;
+    lv_obj_get_coords(node, &box);
+    box.x1 += width;
+    box.y1 += width;
+    box.x2 -= width;
+    box.y2 -= width;
+    lv_draw_rect(lv_event_get_layer(event), &band, &box);
+}
+
 static void focus_ring(lv_obj_t *o)
 {
     if (!s_ring_ready) {
@@ -52,6 +91,7 @@ static void focus_ring(lv_obj_t *o)
     /* FOCUS_KEY too: the theme's blue ring sits there, and a more specific selector is what outranks it. */
     lv_obj_add_style(o, &s_ring, LV_PART_MAIN | LV_STATE_FOCUSED | LV_STATE_FOCUS_KEY);
     lv_obj_add_style(o, &s_ring_edit, LV_PART_MAIN | LV_STATE_FOCUSED | LV_STATE_FOCUS_KEY | LV_STATE_EDITED);
+    if (lumilang_theme_cfg()->display == LUMILANG_DISPLAY_MONO) lv_obj_add_event_cb(o, ring_band_draw, LV_EVENT_DRAW_POST, NULL);
 }
 
 /* Depth is a tint, and a panel with no `surface_2` has none. The substitute is a

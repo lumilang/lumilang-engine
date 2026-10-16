@@ -93,7 +93,7 @@ measures a fix on every example, pattern and stress document; method: skill `com
 - `render_harness/` — build-once render tool for static documents (UI-27):
   `python3 render_harness/build.py` once, then any number of CLI renders or
   `--serve PORT` HTTP requests with no further compile; `--press ID` holds a
-  node down (`--release MS` lets go); `--tap ID@MS` or `--tap X:Y@MS` taps a node's centre or a point through LumiLang's grab areas; `--key ROLE@MS` presses a keypad key, focus started; `--dump FILE.json` writes the
+  node down (`--release MS` lets go); `--tap ID@MS` or `--tap X:Y@MS` taps a node's centre or a point through LumiLang's grab areas; `--key ROLE@MS` presses a keypad key, focus started (at most 16 keys and touches); `--theme-display mono` is an e-paper's theme; `--dump FILE.json` writes the
   laid-out tree as a flat, parent-linked node array, for a verify-retry
   loop - not the console `@@TREE` framing; `--verdict --pool BYTES` prints what a
   load made of it at another board's pool (CI-34). Its header has the design.
@@ -145,6 +145,7 @@ One meaning each, here, in the docs and in the MCP guide (full text:
     python3 test_line.py                   # UI-29; needs LVGL, as test_arc does
     python3 test_render_boundary.py        # from the repo root, or anywhere
     python3 test_inline_style.py           # UI-52; needs render_harness/build.py first
+    python3 test_focus_mono.py             # UI-101; needs render_harness/build.py first
     python3 test_image.py                  # UI-60; needs render_harness/build.py first
     python3 examples/check_examples.py     # every lumilang/examples/ generate.py / generate.mjs --check
     python3 glyphcheck.py                  # every document, OS screen, manifest icon; needs LVGL

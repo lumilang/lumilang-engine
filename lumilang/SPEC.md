@@ -2136,9 +2136,9 @@ layer, pop the app's stack, leave the app; at the launcher nothing (an e-paper
 panel draws nothing).
 
 **The ring** is 0.6 mm of `fg` inside the box (at least 2 px), 1.2 mm in edit
-mode, `bg` inside a 1 px `fg` rim on an `fg`-filled node. A 1-bit panel draws
-no pressed state and no hold cue, keeps the ring until a key moves it, and
-draws one refresh per key burst. A colour panel grows the ring over a hold
+mode. A 1-bit panel puts a `bg` band as wide as the ring inside it on a node whose
+fill is not paper, draws no pressed state and no hold cue, keeps the ring until a
+key moves it, and draws one refresh per key burst. A colour panel grows the ring over a hold
 (300 to 600 ms), hides it on a touch or after 10 s, and the next key shows it
 and does nothing else.
 

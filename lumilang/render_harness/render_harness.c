@@ -613,10 +613,17 @@ static const char *const s_key_roles[] = {
 };
 static lv_indev_t *s_keypad;
 
+static int s_key_pending = -1;   /* the role keypad_read() delivers on the next read, as a board's key driver does */
+
+/* LVGL marks a focus move a key's (FOCUS_KEY, which the ring is styled on) only while an indev is reading. */
 static void keypad_read(lv_indev_t *indev, lv_indev_data_t *data)
 {
     (void) indev;
     data->state = LV_INDEV_STATE_RELEASED;
+    if (s_key_pending < 0) return;
+    int role = s_key_pending;
+    s_key_pending = -1;
+    lumilang_focus_key((lumilang_key_role_t) role);
 }
 
 static void keypad_open(void)
@@ -634,7 +641,8 @@ static int64_t key_one(int64_t now, const struct touch *key)
 {
     for (int role = LUMILANG_KEY_NEXT; role <= LUMILANG_KEY_RIGHT; role++) {
         if (strlen(s_key_roles[role]) == key->len && !strncmp(s_key_roles[role], key->id, key->len)) {
-            lumilang_focus_key((lumilang_key_role_t) role);
+            s_key_pending = role;
+            lv_indev_read(s_keypad);
             return now;
         }
     }
@@ -851,6 +859,7 @@ static void usage(void)
         "                      [--display colour|grey|mono|palette]\n"
         "                      [--color rgb565|i1|l8]  (the board's colour format, rgb565)\n"
         "                      [--theme DIRECTION-MODE]  (lumen-dark; the compiled default when unstated)\n"
+        "                      [--theme-display colour|grey|mono|palette]  (the theme's display class: mono is an e-paper's)\n"
         "                      [--assets DIR] [--tick MS] [--state FILE]\n"
         "                      [--step-ms MS]  (a --state array's steps MS apart)\n"
         "                      [--press ID[,ID...]]  (held down from the first frame)\n"
@@ -1292,11 +1301,14 @@ static int parse_arg_color(const char *a, int i, int argc, char **argv)
     exit(2);
 }
 
-/* --theme DIRECTION-MODE: set after main()'s unsets; hearth plus that direction's theme message draws the same. */
+/* --theme DIRECTION-MODE: set after main()'s unsets; hearth plus that direction's theme message draws the same.
+ * --theme-display CLASS derives the palette for that display class, as the e-paper board's own boot does. */
 static int parse_arg_theme(const char *a, int i, int argc, char **argv)
 {
-    if (strcmp(a, "--theme") || i + 1 >= argc) return -1;
-    setenv("LUMILANG_THEME", argv[i + 1], 1);
+    if (i + 1 >= argc) return -1;
+    if (!strcmp(a, "--theme")) setenv("LUMILANG_THEME", argv[i + 1], 1);
+    else if (!strcmp(a, "--theme-display")) setenv("LUMILANG_THEME_DISPLAY", argv[i + 1], 1);
+    else return -1;
     return i + 1;
 }
 
