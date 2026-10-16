@@ -453,9 +453,9 @@ ALLOW = {
     # LVGL. The largest and most valuable group to migrate, and the one
     # this contract was really asked for.
     "panel/main/ui_wifi.c": (MIGRATE,
-        "the provisioning screens, built widget by widget (UI-10); 79 of its "
-        "96 sites are the password screen and wait on a lumilang text field and "
-        "keyboard, the picker half is already a lumilang document"),
+        "the provisioning screens are lumilang documents (UI-10); what is left "
+        "is scan and join timers, a screen-identity check and LV_SYMBOL_* "
+        "codepoints"),
     "panel/main/ui_settings.c": (MIGRATE,
         "the settings sheet, built widget by widget (UI-10); the body is "
         "already a lumilang document and what is left is the lv_layer_top() "
