@@ -254,7 +254,7 @@ CELL, ART, HERO = (12.5, 27), (8, 26), (25, 34)
 
 
 # the day chart, millimetres: regular and `wide` panels
-CHART = {"w": (68, 54), "h": (12.5, 28), "axis": (8.5, 9)}
+CHART = {"w": (68, 54), "h": (12.5, 28), "axis": (14, 13)}
 HOURS, HALF = 24, 12
 TICK_PAD = 2  # mm, right of the track: the last two-digit label is wider than its hour
 
@@ -281,9 +281,12 @@ def chart(gid, wide, hidden):
             paper = {"type": "box", "class": "paper_sq", "at": {"x": x, "y": {"expr": "100 - r*0.17 + 1.25"}},
                      "width": size(step * 0.6 - 1.2), "height": {"expr": "max(r*0.34 - 2.5, 0)*1%"},
                      "hidden": {"expr": "w != 1"}}
+            # a dotted 1 mm/h line behind the bars; `hmark` is that amount's bar height, so a storm's scale squeezes it onto the baseline and hides it
+            dash = {"type": "box", "class": "sq", "at": {"x": x, "y": {"expr": "100 - hmark*0.34"}}, "width": size(step * 0.3),
+                    "height": {"expr": "1*1%"}, "hidden": {"expr": "hmark < 8"}}
             return {"type": "repeat", "count": HALF, "binding": {
                 "p": {"$": f"hp_{k}"}, "j": {"$": f"hj_{k}"}, "h": {"$": f"hh_{k}"}, "r": {"$": f"hr_{k}"},
-                "w": {"$": f"hw_{k}"}}, "children": [seg, join, bar, paper]}
+                "w": {"$": f"hw_{k}"}}, "children": ([dash] if wide else []) + [seg, join, bar, paper]}
 
         base = {"type": "box", "class": "sq", "at": [50, 98.4], "width": "100%", "height": {"expr": "1.6*1%"}}
         div = {"type": "box", "class": "sq", "at": [50, 62], "width": "100%", "height": {"expr": "1.6*1%"}}
@@ -316,8 +319,12 @@ def chart(gid, wide, hidden):
                     {"type": "col", "width": "fill", "height": f"{num(h * 0.62)}mm", "justify": "space_between", "children": [
                         {"type": "label", "class": ["small", "right"], "width": "fill", "text": {"$": "htop"}},
                         {"type": "label", "class": ["small", "right"], "width": "fill", "text": {"$": "hbot"}}]},
-                    # the bars' unit: the integration scales them in millimetres an hour whatever the house's unit
-                    {"type": "label", "class": ["small", "right"], "width": "fill", "text": "mm/h"}]},
+                    # the rain band's axis: the full-scale amount with its unit at the top, the 1 mm/h line's mark; the integration scales in millimetres an hour whatever the house's unit
+                    {"type": "box", "width": "fill", "height": f"{num(h * 0.38)}mm", "children": [
+                        {"type": "label", "class": ["small", "right"], "width": "fill", "at": {"x": 50, "y": 16 if wide else 50},
+                         "text": {"$": "hscale"}}] + ([
+                        {"type": "label", "class": ["small", "right"], "width": "fill", "at": {"x": 50, "y": {"expr": "min((100 - hmark*0.34 - 62)/0.38, 78)"}},
+                         "text": "1", "hidden": {"expr": "hmark < 8"}}] if wide else [])}]},
                 group()]},
             {"type": "row", "width": "fill", "gap": 0, "children": [spacer, ticks()]},
         ]}
@@ -431,6 +438,7 @@ def day(temps, rain=None, prob=None, start=16, unit="mm"):
     deg = lambda v: f"{math.floor(v + 0.5)}°"
     out["htop"], out["hbot"] = (deg(top), deg(bot)) if seen else ("", "")
     out["htitle"] = "Next 24 hours"
+    out["hscale"], out["hmark"] = f"{full:g} mm/h", round(100 / full, 2)
     out["htotal"] = f"{round(sum(rain.values()), 1):g} {unit}" if seen else ""
     out["hchance"] = f"{round(max(prob.values()))} %" if prob else ""
     return out
@@ -498,7 +506,7 @@ def hourly_bindings(entity):
     for key, part in (("hp", "pos"), ("hj", "jump"), ("hh", "has"), ("hr", "rain"), ("hw", "wet"), ("ht", "ticks")):
         for k, offset in (("a", 0), ("b", 12)):
             out[f"{key}_{k}"] = {**hr, "part": part, "hours": 12, "offset": offset}
-    for key, part in (("htitle", "title"), ("htop", "top"), ("hbot", "bottom"), ("htotal", "total"), ("hchance", "chance")):
+    for key, part in (("hscale", "scale"), ("hmark", "mark"), ("htitle", "title"), ("htop", "top"), ("hbot", "bottom"), ("htotal", "total"), ("hchance", "chance")):
         out[key] = {**hr, "part": part}
     return out
 

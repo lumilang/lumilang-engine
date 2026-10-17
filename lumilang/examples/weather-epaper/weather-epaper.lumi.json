@@ -557,7 +557,7 @@
                 "children": [
                   {
                     "type": "col",
-                    "width": "9mm",
+                    "width": "13mm",
                     "height": "28mm",
                     "justify": "space_between",
                     "children": [
@@ -582,17 +582,36 @@
                         ]
                       },
                       {
-                        "type": "label",
-                        "class": ["small", "right"],
+                        "type": "box",
                         "width": "fill",
-                        "text": "mm/h"
+                        "height": "10.64mm",
+                        "children": [
+                          {
+                            "type": "label",
+                            "class": ["small", "right"],
+                            "width": "fill",
+                            "at": { "x": 50, "y": 16 },
+                            "text": { "$": "hscale" }
+                          },
+                          {
+                            "type": "label",
+                            "class": ["small", "right"],
+                            "width": "fill",
+                            "at": {
+                              "x": 50,
+                              "y": { "expr": "min((100 - hmark * 0.34 - 62) / 0.38, 78)" }
+                            },
+                            "text": "1",
+                            "hidden": { "expr": "hmark < 8" }
+                          }
+                        ]
                       }
                     ]
                   },
                   {
                     "type": "shapes",
                     "id": "day_wide_h",
-                    "width": "43.0mm",
+                    "width": "39.0mm",
                     "height": "28mm",
                     "children": [
                       {
@@ -620,6 +639,17 @@
                           "w": { "$": "hw_a" }
                         },
                         "children": [
+                          {
+                            "type": "box",
+                            "class": "sq",
+                            "at": {
+                              "x": { "expr": "(i + 0.5) * 4.17" },
+                              "y": { "expr": "100 - hmark * 0.34" }
+                            },
+                            "width": { "expr": "1.25%" },
+                            "height": { "expr": "1 * 1%" },
+                            "hidden": { "expr": "hmark < 8" }
+                          },
                           {
                             "type": "box",
                             "class": "sq",
@@ -682,6 +712,17 @@
                             "class": "sq",
                             "at": {
                               "x": { "expr": "(i + 12.5) * 4.17" },
+                              "y": { "expr": "100 - hmark * 0.34" }
+                            },
+                            "width": { "expr": "1.25%" },
+                            "height": { "expr": "1 * 1%" },
+                            "hidden": { "expr": "hmark < 8" }
+                          },
+                          {
+                            "type": "box",
+                            "class": "sq",
+                            "at": {
+                              "x": { "expr": "(i + 12.5) * 4.17" },
                               "y": { "expr": "4 + p * 0.5" }
                             },
                             "width": { "expr": "4.27%" },
@@ -732,10 +773,10 @@
                 "width": "fill",
                 "gap": 0,
                 "children": [
-                  { "type": "label", "class": ["tick", "right"], "width": "9mm", "text": "Now" },
+                  { "type": "label", "class": ["tick", "right"], "width": "13mm", "text": "Now" },
                   {
                     "type": "box",
-                    "width": "45.0mm",
+                    "width": "41.0mm",
                     "height": "4.5mm",
                     "children": [
                       {
@@ -746,8 +787,8 @@
                           {
                             "type": "label",
                             "class": ["cell", "tick"],
-                            "width": "7.17mm",
-                            "at": { "x": { "expr": "(i + 0.5) * 3.98" }, "y": 50 },
+                            "width": "6.5mm",
+                            "at": { "x": { "expr": "(i + 0.5) * 3.96" }, "y": 50 },
                             "text": { "$": "t" }
                           }
                         ]
@@ -760,8 +801,8 @@
                           {
                             "type": "label",
                             "class": ["cell", "tick"],
-                            "width": "7.17mm",
-                            "at": { "x": { "expr": "(i + 12.5) * 3.98" }, "y": 50 },
+                            "width": "6.5mm",
+                            "at": { "x": { "expr": "(i + 12.5) * 3.96" }, "y": 50 },
                             "text": { "$": "t" }
                           }
                         ]
@@ -1415,7 +1456,7 @@
                 "children": [
                   {
                     "type": "col",
-                    "width": "8.5mm",
+                    "width": "14mm",
                     "height": "12.5mm",
                     "justify": "space_between",
                     "children": [
@@ -1440,17 +1481,25 @@
                         ]
                       },
                       {
-                        "type": "label",
-                        "class": ["small", "right"],
+                        "type": "box",
                         "width": "fill",
-                        "text": "mm/h"
+                        "height": "4.75mm",
+                        "children": [
+                          {
+                            "type": "label",
+                            "class": ["small", "right"],
+                            "width": "fill",
+                            "at": { "x": 50, "y": 50 },
+                            "text": { "$": "hscale" }
+                          }
+                        ]
                       }
                     ]
                   },
                   {
                     "type": "shapes",
                     "id": "day_h",
-                    "width": "57.5mm",
+                    "width": "52.0mm",
                     "height": "12.5mm",
                     "children": [
                       {
@@ -1590,10 +1639,10 @@
                 "width": "fill",
                 "gap": 0,
                 "children": [
-                  { "type": "label", "class": ["tick", "right"], "width": "8.5mm", "text": "Now" },
+                  { "type": "label", "class": ["tick", "right"], "width": "14mm", "text": "Now" },
                   {
                     "type": "box",
-                    "width": "59.5mm",
+                    "width": "54.0mm",
                     "height": "4.5mm",
                     "children": [
                       {
@@ -1604,8 +1653,8 @@
                           {
                             "type": "label",
                             "class": ["cell", "tick"],
-                            "width": "9.58mm",
-                            "at": { "x": { "expr": "(i + 0.5) * 4.03" }, "y": 50 },
+                            "width": "8.67mm",
+                            "at": { "x": { "expr": "(i + 0.5) * 4.01" }, "y": 50 },
                             "text": { "$": "t" }
                           }
                         ]
@@ -1618,8 +1667,8 @@
                           {
                             "type": "label",
                             "class": ["cell", "tick"],
-                            "width": "9.58mm",
-                            "at": { "x": { "expr": "(i + 12.5) * 4.03" }, "y": 50 },
+                            "width": "8.67mm",
+                            "at": { "x": { "expr": "(i + 12.5) * 4.01" }, "y": 50 },
                             "text": { "$": "t" }
                           }
                         ]

@@ -31,8 +31,9 @@ Landscape, 400x300 (NM-EPD-420) and 800x480 (TRMNL OG), `hearth-light` in the
   bars from the baseline, one an hour, as tall as the amount (5 mm an hour is
   full, a heavier hour stretches the scale, any rain is a visible stub), solid
   where rain is likely (50 % or more, or no chance stated), an outline where
-  it is only a chance; "mm/h" at the left of the bars' baseline says their unit (always millimetres an hour,
-  the total beside the title is in Home Assistant's unit). Under them the time axis in the `body` face:
+  it is only a chance; at the left of the rain band's top edge the amount a full bar means with its unit ("5 mm/h", the peak instead when
+  an hour rains harder; always millimetres an hour, the total beside the title is in Home Assistant's unit); on the
+  wide chart a dotted 1-pixel line across the band at 1 mm/h with a "1" at its left end (absent when the peak is above about 12 mm/h, where it would lie on the baseline). Under them the time axis in the `body` face:
   "Now" right-aligned against the track's left edge, then the hour in two digits on every third clock hour
   (for a window from 16:00: 18 21 00 03 06 09 12 15), each centred under its own hour column, the eighth
   not cut by the chart's box. The axis is the window: the left edge is the running hour, the right edge
@@ -57,8 +58,8 @@ Landscape, 400x300 (NM-EPD-420) and 800x480 (TRMNL OG), `hearth-light` in the
 A wrong build: grey edges or speckle; a rain bar that is an outline when it
 should be solid, or the reverse; ticks cut to one digit; the chart's two
 halves on different scales (a step at the middle); an hour label away from its
-hour (the second half a padding to the right) or cut off at the right edge; a label cut by the bar, the slot or the chart's box (the detail line, the axis, the lows); a day name cut to "T..."; a chart with no "Now" or no unit
-on the bars; an axis label away from the
+hour (the second half a padding to the right) or cut off at the right edge; a label cut by the bar, the slot or the chart's box (the detail line, the axis, the lows); a day name cut to "T..."; a chart with no "Now" or no scale
+beside the bars; a scale label cut by an ellipsis; an axis label away from the
 end of its track; a rule above the day slot, or a day name touching its frame; a long place name wrapping into the temperature; a picture cut by the screen's edge;
 text clipped under the picture; the strip's pictures not centred over their
 day; a condition code with no picture.

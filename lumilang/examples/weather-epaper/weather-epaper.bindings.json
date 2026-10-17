@@ -165,6 +165,16 @@
     "hours": 12,
     "offset": 12
   },
+  "hscale": {
+    "forecast": "weather.home",
+    "type": "hourly",
+    "part": "scale"
+  },
+  "hmark": {
+    "forecast": "weather.home",
+    "type": "hourly",
+    "part": "mark"
+  },
   "htitle": {
     "forecast": "weather.home",
     "type": "hourly",

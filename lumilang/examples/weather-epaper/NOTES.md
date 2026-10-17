@@ -25,7 +25,9 @@ and the next 24 hours as a temperature line over rain bars.
 - **A chart from arrays, in two halves.** The next 24 hours are two `shapes`
   groups of twelve (a repeat holds sixteen), each reading `pos`, `jump`,
   `has`, `rain` and `wet` by hour; a level segment and a join per hour make a
-  stepped line, an ink bar and a paper bar inside it make an outline. Ticks are
+  stepped line, an ink bar and a paper bar inside it make an outline. The rain scale is two state keys: a text naming
+  the full-scale amount, and the bar height of 1 mm/h that places a dotted reference line, hidden where a storm's scale would
+  crowd it onto the baseline. Ticks are
   labels three columns wide centred on their hour, so two digits fit; one box holds both halves, so the
   second half's hours are not moved by the first's padding.
 - **No table of words.** `translate` on the `word` binding, no `names` on the

@@ -7,8 +7,8 @@ Every state fixture, TRMNL OG 800x480 @125 dpi and NM-EPD-420 400x300 @119 dpi, 
 (a board with keys gets the bar, which takes 38-40 px; render_harness draws none, so its PNG hid the clipping the glass
 showed). Each visible label lies inside every ancestor's box and 4 px inside the screen above the bar; no label
 overlaps another or the chart's track; inside the day slot every label clears its edge (the focus ring) by 4 px. The
-chart: each hour label under its own hour (+-2 px), "Now" against the track's left edge, "mm/h" at the
-baseline, day names in `body` (`title` on the wide panel), no rule, every pixel black or white. @req UI-99
+chart: each hour label under its own hour (+-2 px), "Now" against the track's left edge, the rain scale
+("5 mm/h", or the peak when higher) at the rain band's top and a "1" at the 1 mm/h line on the wide chart, day names in `body` (`title` on the wide panel), no rule, every pixel black or white. @req UI-99
 """
 import json
 import subprocess
@@ -125,12 +125,20 @@ def hour_labels(tag, nodes, track, state):
         check(abs(node["x"] + node["w"] / 2 - at) <= 2, f"{tag}: label {node['text']} centred {node['x'] + node['w'] / 2:.0f}, its hour at {at:.0f}")
 
 
-def axis_marks(tag, nodes, track):
-    """"Now" against the track's left edge, "mm/h" at the rain baseline, no label over the track."""
+def rain_scale(tag, nodes, track, state, gid):
+    """The full-scale amount beside the rain band's top; a "1" at the 1 mm/h line only on the wide chart and where the line shows."""
+    data = json.loads((HERE / f"weather-epaper-{state}.state.json").read_text())
+    check(any(node["text"] == data["hscale"] and node["x"] + node["w"] <= track["x"] + 2 and track["y"] + 0.55 * track["h"] < node["y"] < track["y"] + 0.8 * track["h"]
+              for node in nodes if node["type"] == "label"), f"{tag}: \"{data['hscale']}\" beside the rain band's top")
+    ones = [node for node in nodes if node["type"] == "label" and node["text"] == "1" and not node["hidden"]]
+    check(len(ones) == (data["hmark"] >= 8 and gid == "day_wide"), f"{tag}: the 1 mm/h mark where the line shows")
+
+
+def axis_marks(tag, nodes, track, state, gid):
+    """"Now" against the track's left edge, the rain scale, no label over the track."""
     now = [node for node in nodes if node["text"] == "Now" and node["type"] == "label"]
     check(len(now) == 1 and abs(now[0]["x"] + now[0]["w"] - track["x"]) <= 2, f"{tag}: \"Now\" ends at the track's left edge")
-    check(any(node["text"] == "mm/h" and node["x"] + node["w"] <= track["x"] + 2 and node["y"] + node["h"] <= track["y"] + track["h"] + 2
-              and node["y"] > track["y"] + 0.55 * track["h"] for node in nodes), f"{tag}: \"mm/h\" beside the rain track's baseline")
+    rain_scale(tag, nodes, track, state, gid)
     for node in nodes:
         if node["type"] == "label" and node["text"] and not node["hidden"]:
             check(apart(box(node), box(track)), f"{tag}: \"{node['text']}\" overlaps the track")
@@ -140,7 +148,7 @@ def chart(tag, nodes, gid, state):
     if any(node["name"] == gid and not node["hidden"] for node in nodes):
         track = next(node for node in nodes if node["name"] == f"{gid}_h")
         hour_labels(tag, nodes, track, state)
-        axis_marks(tag, nodes, track)
+        axis_marks(tag, nodes, track, state, gid)
 
 
 def check_fixture(folder, state, size, dpi, gid, face):

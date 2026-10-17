@@ -348,6 +348,8 @@
   "w.htop": "21°",
   "w.hbot": "9°",
   "w.htitle": "Next 24 hours",
+  "w.hscale": "5 mm/h",
+  "w.hmark": 20.0,
   "w.htotal": "0 mm",
   "w.hchance": "",
   "w.days": [

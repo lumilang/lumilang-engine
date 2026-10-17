@@ -176,6 +176,8 @@
   "htop": "16°",
   "hbot": "11°",
   "htitle": "Next 24 hours",
+  "hscale": "5 mm/h",
+  "hmark": 20.0,
   "htotal": "0 mm",
   "hchance": "",
   "days": [
