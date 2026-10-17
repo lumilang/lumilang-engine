@@ -26,7 +26,8 @@ and the next 24 hours as a temperature line over rain bars.
   groups of twelve (a repeat holds sixteen), each reading `pos`, `jump`,
   `has`, `rain` and `wet` by hour; a level segment and a join per hour make a
   stepped line, an ink bar and a paper bar inside it make an outline. Ticks are
-  labels three columns wide centred on their hour, so two digits fit.
+  labels three columns wide centred on their hour, so two digits fit; one box holds both halves, so the
+  second half's hours are not moved by the first's padding.
 - **No table of words.** `translate` on the `word` binding, no `names` on the
   days, and a `title` part on the chart make the integration fill them from
   Home Assistant's language; the document is language-neutral.
@@ -37,8 +38,7 @@ and the next 24 hours as a temperature line over rain bars.
 
 ## What it costs
 
-2,295 values in the document (4,333 before; 21.4 KB minified, 3.0 KB gzipped,
-508 objects against 1,071). Over the examples' budget on purpose; the breach
+21.8 KB minified, 3.1 KB gzipped, 518 objects against 1,071 before the art became repeats. Over the examples' budget on purpose; the breach
 is recorded in the issue named in the pull request. The art is still most of
 it: the hero and each strip cell draw the same fourteen pictures, and the
 day chart exists twice (regular and wide), because a node cannot move between
@@ -46,6 +46,6 @@ the two layouts.
 
 ## Look at
 
-At 400x300 the picture left of the temperature, the word under it, a rule,
-and five columns of day, picture, high and low. At 800x480 the same, the
+At 400x300 the picture left of the temperature, the word under it, and five
+columns of day, picture, high and low, with clear paper round them. At 800x480 the same, the
 picture larger and the forecast wider; the type is the panel's own size.

@@ -241,6 +241,7 @@ CLASSES = {
     "pbolt": {"fill_color": "light", "stroke_color": "fg", "stroke_width": "0.5mm"},
     "word": {"font": "title"},
     "small": {"font": "label"},
+    "tick": {"font": "body"},
     "cell": {"width": "fill", "text_align": "center"},
     "sq": {"background_color": "fg"},
     "paper_sq": {"background_color": "bg"},
@@ -249,19 +250,19 @@ CLASSES = {
 }
 
 # millimetres, regular and `wide` panels: the strip's cell, the hero picture
-CELL, HERO = (12.5, 27), (25, 40)
+CELL, ART, HERO = (12.5, 27), (8, 26), (25, 34)
 
 
 # the day chart, millimetres: regular and `wide` panels
-CHART = {"w": (66, 52), "h": (16, 34), "axis": (6.5, 8)}
+CHART = {"w": (68, 54), "h": (12.5, 28), "axis": (8.5, 9)}
 HOURS, HALF = 24, 12
+TICK_PAD = 2  # mm, right of the track: the last two-digit label is wider than its hour
 
 
 def chart(gid, wide, hidden):
     """The day chart: a header, the temperature curve over the rain bars in two shapes groups of twelve hours, 3-hour ticks."""
     w, h, ax = (CHART[k][wide] for k in ("w", "h", "axis"))
-    half = (w - ax) / 2
-    step = 100 / HALF
+    half = (w - ax - TICK_PAD) / 2
 
     def group():
         """Both halves in one group: the rules once, then a repeat of twelve hours for each half."""
@@ -289,16 +290,21 @@ def chart(gid, wide, hidden):
         return {"type": "shapes", "id": f"{gid}_h", "width": f"{num(half * 2)}mm", "height": f"{h}mm",
                 "children": [div, base, hours(0), hours(1)]}
 
-    def ticks(k):
-        """A label three columns wide centred on each hour, so two digits fit where one column holds one."""
-        pad = 3  # mm: the last label is wider than its column and spills past the half
-        return {"type": "box", "width": f"{num(half + pad)}mm", "height": "4mm", "children": [{
-            "type": "repeat", "count": HALF, "binding": {"t": {"$": f"ht_{k}"}}, "children": [
-                {"type": "label", "class": ["cell", "small"], "width": f"{num(half / 4)}mm",
-                 "at": {"x": {"expr": f"(i + 0.5)*{num(step * half / (half + pad))}"}, "y": 50},
-                 "text": {"$": "t"}}]}]}
+    def ticks():
+        """A label three columns wide centred on each hour, so two digits fit where one column holds one. One box for
+        both halves: its right padding lets the last label spill past the track without moving any hour."""
+        pad = TICK_PAD
+        scale = 100 / HOURS * 2 * half / (2 * half + pad)
 
-    spacer = {"type": "box", "width": f"{ax}mm", "height": 1}
+        def side(half_name, off):
+            return {"type": "repeat", "count": HALF, "binding": {"t": {"$": f"ht_{half_name}"}}, "children": [
+                {"type": "label", "class": ["cell", "tick"], "width": f"{num(half / 3)}mm",
+                 "at": {"x": {"expr": f"(i + {off + 0.5})*{num(scale)}"}, "y": 50}, "text": {"$": "t"}}]}
+        return {"type": "box", "width": f"{num(2 * half + pad)}mm", "height": "4.5mm", "children": [
+            side("a", 0), side("b", HALF)]}
+
+    # the axis column under the temperature labels: "Now" beside the track's left edge, which is the running hour
+    spacer = {"type": "label", "class": ["tick", "right"], "width": f"{ax}mm", "text": "Now"}
     return {
         "type": "col", "id": gid, "width": f"{w}mm", "gap": "0.5mm", "hidden": hidden, "children": [
             {"type": "row", "width": "fill", "gap": "2mm", "children": [
@@ -306,11 +312,14 @@ def chart(gid, wide, hidden):
                 {"type": "label", "class": ["small", "right"], "text": {"$": "htotal"}},
                 {"type": "label", "class": ["small", "right"], "text": {"$": "hchance"}}]},
             {"type": "row", "width": "fill", "gap": 0, "align": "start", "children": [
-                {"type": "col", "width": f"{ax}mm", "height": f"{num(h * 0.62)}mm", "justify": "space_between", "children": [
-                    {"type": "label", "class": ["small", "right"], "width": "fill", "text": {"$": "htop"}},
-                    {"type": "label", "class": ["small", "right"], "width": "fill", "text": {"$": "hbot"}}]},
+                {"type": "col", "width": f"{ax}mm", "height": f"{h}mm", "justify": "space_between", "children": [
+                    {"type": "col", "width": "fill", "height": f"{num(h * 0.62)}mm", "justify": "space_between", "children": [
+                        {"type": "label", "class": ["small", "right"], "width": "fill", "text": {"$": "htop"}},
+                        {"type": "label", "class": ["small", "right"], "width": "fill", "text": {"$": "hbot"}}]},
+                    # the bars' unit: the integration scales them in millimetres an hour whatever the house's unit
+                    {"type": "label", "class": ["small", "right"], "width": "fill", "text": "mm/h"}]},
                 group()]},
-            {"type": "row", "width": "fill", "gap": 0, "children": [spacer, ticks("a"), ticks("b")]},
+            {"type": "row", "width": "fill", "gap": 0, "children": [spacer, ticks()]},
         ]}
 
 
@@ -318,22 +327,27 @@ def build_doc():
     big = {"type": "box", "id": "art", "width": f"{HERO[0]}mm", "height": f"{HERO[0]}mm",
            "when": {"wide": {"width": f"{HERO[1]}mm", "height": f"{HERO[1]}mm"}},
            "children": picture("cond", 2.6)}
-    strip_art = {"type": "row", "id": "fart", "width": f"{CELL[0] * 5}mm", "height": f"{CELL[0]}mm", "gap": 0,
-                 "when": {"wide": {"width": f"{CELL[1] * 5}mm", "height": f"{CELL[1]}mm"}}, "children": [{
+    # a column is as wide as its day name needs; the picture is a smaller square centred in it
+    strip_art = {"type": "row", "id": "fart", "width": f"{CELL[0] * 5}mm", "height": f"{ART[0]}mm", "gap": 0,
+                 "when": {"wide": {"width": f"{CELL[1] * 5}mm", "height": f"{ART[1]}mm"}}, "children": [{
                      "type": "repeat", "count": 5, "binding": {"code": {"$": "codes"}}, "children": [{
-                         "type": "box", "width": "fill", "height": "100%", "children": picture("code", 5.5)}]}]}
+                         "type": "row", "width": "fill", "height": "100%", "justify": "center", "align": "center",
+                         "children": [{"type": "box", "width": f"{ART[0]}mm", "height": f"{ART[0]}mm",
+                                       "when": {"wide": {"width": f"{ART[1]}mm", "height": f"{ART[1]}mm"}},
+                                       "children": picture("code", 5.5)}]}]}]}
 
-    def cells(text, cls, gid):
+    def cells(text, cls, gid, wide_cls=None):
         return {"type": "row", "id": gid, "width": f"{CELL[0] * 5}mm", "gap": 0, "when": {
             "wide": {"width": f"{CELL[1] * 5}mm"}}, "children": [{
                 "type": "repeat", "count": 5, "binding": {"t": {"$": text}}, "children": [
-                    {"type": "label", "class": ["cell", cls], "text": {"$": "t"}}]}]}
+                    {"type": "label", "class": ["cell", cls], "text": {"$": "t"},
+                     **({"when": {"wide": {"class": ["cell", wide_cls]}}} if wide_cls else {})}]}]}
 
     day = chart("day", 0, {"expr": "view < 1"}) | {"when": {"wide": {"hidden": True}}}
     day_wide = chart("day_wide", 1, True) | {"when": {"wide": {"hidden": False}}}
     strip = {"type": "col", "id": "strip", "width": "hug", "gap": "0.5mm", "align": "center",
              "hidden": {"expr": "view > 0"}, "when": {"wide": {"hidden": False}}, "children": [
-        cells("days", "small", "days_row"),
+        cells("days", "tick", "days_row", "word"),  # day names: body, title on the wide panel
         strip_art,
         cells("his", "word", "his_row"),
         cells("los", "small", "los_row"),
@@ -341,7 +355,8 @@ def build_doc():
     return {
         "lumilang": 1, "id": "weather_epaper", "classes": CLASSES,
         "root": {
-            "type": "col", "width": "fill", "height": "fill", "padding": "3mm", "gap": "1.5mm",
+            "type": "col", "width": "fill", "height": "fill", "padding": "2mm", "gap": 0,
+            "when": {"wide": {"padding": "3mm", "gap": "1.5mm"}},
             "children": [
                 {"type": "row", "width": "fill", "height": "fill", "gap": "4mm", "align": "center",
                  "when": {"wide": {"gap": "5mm", "justify": "center"}}, "children": [
@@ -356,8 +371,8 @@ def build_doc():
                     ]},
                     day_wide,
                 ]},
-                {"type": "box", "id": "rule", "width": "fill", "height": 2, "style": {"background_color": "outline"}},
-                {"type": "col", "id": "slot", "width": "fill", "align": "center",
+                {"type": "col", "id": "slot", "width": "fill", "align": "center", "padding": "1.5mm",
+                 "when": {"wide": {"padding": "2mm"}},
                  "on": {"tap": {"set": {"view": {"expr": "view > 0 ? 0 : 1"}}}},
                  "while": [{"state": "pressed", "background_color": "fg", "color": "bg"}], "children": [strip, day]},
             ],
