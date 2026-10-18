@@ -297,6 +297,8 @@ PORT_NAMES = {
     # lv_display_set_buffers() and LV_COLOR_FORMAT_* above it, not a draw
     # call - nothing is rendered here.
     "lv_draw_buf_width_to_stride",
+    # PWR-2. A waking e-paper sends nothing while its screen comes in, then asks for one more whole-screen render.
+    "lv_obj_invalidate",
     # A display's colour format and an indexed one's palette in front of the pixels a flush hands over.
     "lv_color_format_t", "LV_COLOR_INDEXED_PALETTE_SIZE", "lv_color32_t",
     # lvhook/lv_assert_hook.c: how LVGL dies on a failed assert (restart, not a freeze), the pool it reports.
