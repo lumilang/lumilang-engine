@@ -30,8 +30,7 @@ components, patches typed by how the document reads each name, script steps) and
 `doc-bytes`, `state-bytes` and `seq-bytes` are the same targets without it. `measure.py TARGET --seconds 1200` runs one campaign
 from the seeds and reports speed, how far inputs got and lumilang/engine's llvm-cov coverage
 (`.github/workflows/lumilang-fuzz-measure.yml` on the pool; research/lumilang-fuzz-ast-2026-10/BASELINE.md the first).
-The dictionary `lumilang.dict` is generated: `python3 lumilang/fuzz/mkdict.py` after a schema or SPEC.md change
-(`--check` says whether it is stale).
+The dictionary `lumilang.dict` is not committed: every run writes it from the schema and SPEC.md (`mkdict.py`; CI-42).
 
 ## Scripts (`seq`, CI-35)
 

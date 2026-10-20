@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 # @req DEV-21
-"""Regenerate lumilang/fuzz/lumilang.dict, the libFuzzer dictionary fuzz_lumilang.py's document targets mutate with.
+"""The libFuzzer dictionary fuzz_lumilang.py's document targets mutate with; the run writes it, git holds none.
 
-    python3 lumilang/fuzz/mkdict.py            rewrite it
-    python3 lumilang/fuzz/mkdict.py --check    exit 1 when it is stale
+    python3 lumilang/fuzz/mkdict.py            write lumilang/fuzz/lumilang.dict (git-ignored) to look at it
 
 Every property name and enum value lumilang.schema.json declares, written as the JSON token a document holds
 (`"name":`, `"value"`), every backticked word SPEC.md uses, and the JSON and number shapes a parser's edges
@@ -11,7 +10,6 @@ sit on. Sorted and deduplicated, so a regeneration diffs only what the schema or
 """
 import json
 import re
-import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -59,7 +57,5 @@ def text():
 
 if __name__ == "__main__":
     t = text()
-    if "--check" in sys.argv:
-        sys.exit(0 if OUT.exists() and OUT.read_text() == t else 1)
     OUT.write_text(t)
     print(f"{OUT.relative_to(ROOT)}: {t.count(chr(10)) - 1} tokens")

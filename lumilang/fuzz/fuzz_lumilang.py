@@ -44,7 +44,7 @@ corpora where present; `use` resolved when node_modules is there (lumilang/libdo
 otherwise; each byte-identical seed once. States from the documents' *.state.json: doc carries the first, seq one seed
 per state with a script written from the document's touchable ids; images made here, one of each format the manifest
 takes; expressions every `expr` the tree's documents hold. Dictionaries:
-lumilang/fuzz/lumilang.dict (mkdict.py; schema property names and SPEC.md keywords) and expr.dict.
+lumilang.dict (mkdict.py writes it per run from the schema property names and SPEC.md keywords) and expr.dict.
 
 Findings replay on an esp32s3 with PSRAM under QEMU through research/lumilang-hardening-2026-10/s3confirm.py.
 
@@ -63,6 +63,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(ROOT / "lumilang" / "render_harness"))
 sys.path.insert(0, str(ROOT / "lumilang"))
+import mkdict  # noqa: E402
 import build as rh  # noqa: E402  - render_harness/build.py: imports plugin/host/harness.py once
 harness = rh.harness
 
@@ -431,9 +432,11 @@ def run(target, exe, budget, corpus_dir=None, jobs=1, extra=(), artifacts=None, 
             work = Path(tmp) / "corpus"
             work.mkdir()
             corp = [str(work)] + corp
-        d = DICT.get(target, HERE / "lumilang.dict")
+        dictionary = DICT.get(target) or Path(tmp) / "lumilang.dict"
+        if not dictionary.exists():
+            dictionary.write_text(mkdict.text())   # CI-42: generated from the schema and SPEC.md, not committed
         args = [str(exe), *budget, f"-max_len={MAX_LEN.get(target, 131072)}", "-timeout=5", "-rss_limit_mb=1024",
-                "-malloc_limit_mb=1024", f"-dict={d}", "-print_final_stats=1", *extra]
+                "-malloc_limit_mb=1024", f"-dict={dictionary}", "-print_final_stats=1", *extra]
         art = Path(artifacts) if artifacts else Path(tmp) / "artifacts"
         art.mkdir(parents=True, exist_ok=True)
         before = set(art.iterdir())
