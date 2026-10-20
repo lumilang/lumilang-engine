@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 # @req UI-103
-"""The panel's hit-shape arithmetic is the oracle: panel/test/hit_grid.c writes lumilang/hit_golden.txt from lumilang_hit_math.h,
+"""The panel's hit-shape arithmetic is the oracle: panel/test/hit_grid.c writes lumilang/hit_golden.txt (not committed) from lumilang_hit_math.h,
 and uihit.py (this file) and hitshape.js (test_hit_golden.mjs, run from here) must give its answer at every point.
 
-    python3 lumilang/test_hit_golden.py            # fresh golden, Python copy, JavaScript copy
-    python3 lumilang/test_hit_golden.py --write    # regenerate lumilang/hit_golden.txt after editing lumilang_hit_math.h
+    python3 lumilang/test_hit_golden.py            # writes the git-ignored lumilang/hit_golden.txt, then holds the Python and JavaScript copies to it
 """
 
 import shutil
@@ -91,14 +90,8 @@ def compare_python(golden):
 
 def main():
     fresh = generate()
-    if "--write" in sys.argv:
-        GOLDEN.write_text(fresh)
-        print(f"wrote {GOLDEN.relative_to(ROOT)}: {fresh.count(chr(10))} lines")
-        return 0
+    GOLDEN.write_text(fresh)   # git-ignored (CI-42): the JavaScript copy below reads it
     failed = 0
-    if fresh != GOLDEN.read_text():
-        print("FAIL  lumilang/hit_golden.txt is not what lumilang_hit_math.h gives: python3 lumilang/test_hit_golden.py --write")
-        failed += 1
     golden = cases(fresh)
     points = sum(len(entry["xs"]) * len(entry["ys"]) for entry in golden)
     bad = compare_python(golden)
