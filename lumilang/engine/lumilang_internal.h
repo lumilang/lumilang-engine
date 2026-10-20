@@ -460,7 +460,6 @@ static uint16_t shapes_scope_of(const struct shapes_s *g);
 
 /* An ease slot's key: the scope, then the repeat instance. @req UI-49 @req UI-58 */
 static inline int32_t ease_key(uint16_t s, int32_t i) { return (int32_t) ((uint32_t) s << 4 | ((uint32_t) i & 15u)); }
-static inline int32_t ease_inst(const ctx_t *c, int32_t i) { return ease_key(c->fs, i); }
 /* The slot key of eased binding `v`, read in its own scope. */
 static inline int32_t ease_of(lumiv_t v, int32_t i) { return ease_key(lumiv_scope(v), i); }
 
@@ -477,9 +476,6 @@ __attribute__((noinline)) static void repeat_scope_swap(ctx_t *c, repeat_scope_t
     c->repeat_binding = s->binding;
     *s = was;
 }
-
-static inline lumiv_t doc_node(const ctx_t *c, uint16_t h)
-{ return lumiv_of(c->doc, h); }
 
 /* Class `i` of the node being resolved: a named class is the document's, its own `style` its scope's. */
 LUMIV_INLINE lumiv_t cls_node(const ctx_t *c, int i)
