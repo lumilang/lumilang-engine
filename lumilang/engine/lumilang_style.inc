@@ -471,28 +471,13 @@ static void reshape_hook(void)
 static void reshape_hook(void) {}
 #endif
 
-/* ------------------------------------------------- one refresh per object --
- *
- * `lv_obj_set_style_*()` is a setter that is also a NOTIFICATION, and a build
- * throws every one away with the next - so refreshing is suppressed and done
- * once per object. ~/research/lumilang-style-batch.md.
- *
- * THREE FACTS ABOUT LVGL 9.4, read out of the pinned source:
- *
- * 1. `lv_obj_enable_style_refresh()` writes ONE GLOBAL BOOL (`style_refr`,
- *    lv_obj_style.c:22) with no getter, so s_batch_depth is this file's own.
- * 2. LVGL RE-ENABLES IT UNCONDITIONALLY at the end of
- *    `lv_obj_class_init_obj()` and `lv_obj_destructor()` - the complete list -
- *    so a batch is re-armed after every create and delete.
- * 3. `refresh_children_style()` only INVALIDATES a descendant; it does not call
- *    `lv_obj_refresh_ext_draw_size()` or `lv_obj_update_layer_type()` there.
- *
- * NOTHING IN THIS TREE CAN SEE A MISSED REFRESH - an arm with batch_finish()
- * stubbed out draws every framebuffer identically - so anything that writes a
- * transform, `opa_layered` or a `blend_mode` must bring its own pixel test.
- *
- * THE RULE THE REST OF THE FILE KEEPS: a batch is a span of style WRITES with
- * no geometry READ inside it. */
+/* ------------------------------------------------- one refresh per object -- */
+/* `lv_obj_set_style_*()` also notifies and a build throws each away with the next, so refresh is suppressed and done once per object. */
+/* LVGL 9.4: `style_refr` is one global bool with no getter (lv_obj_style.c:22), so s_batch_depth is this file's own. */
+/* LVGL re-enables it at the end of lv_obj_class_init_obj() and lv_obj_destructor(), so every create and delete re-arms a batch. */
+/* refresh_children_style() only invalidates a descendant: no ext draw size or layer type update there. */
+/* No test sees a missed refresh (an arm with batch_finish() stubbed draws the same): a write of a transform, `opa_layered` or `blend_mode` brings its own pixel test. */
+/* The rule: a batch is a span of style writes with no geometry read inside it. */
 
 static int s_batch_depth;
 

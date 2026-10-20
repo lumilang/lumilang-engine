@@ -197,19 +197,6 @@ static __attribute__((noinline)) bool build_copies(ctx_t *c, lv_obj_t *o, lumiv_
     return true;
 }
 
-/* `each` is a CONTAINER's, which an arc is not: KNOWN_KINDS says so and
- * count_ignored() has already told the document. An arc hosts children -
- * concentric rings - but centres every one of them on itself, and a
- * virtualised window has no meaning on a widget that does not scroll. Without
- * `centred` here an arc would start reading a key its own report calls
- * unread. @req UI-26 @req UI-15
- *
- * The centring is the arc's, so it is done here rather than in build()'s
- * placement chain: an arc is radially symmetric and its content box is a
- * disc, so concentric is the only placement its children can have that means
- * anything - and it is what lets hours, minutes and seconds be three rings on
- * one dial instead of five bordered boxes per ring. The same lv_obj_center()
- * the `text` label has always used. @req UI-26 */
 typedef struct { const char *key; unsigned len; long n; } page_t;   /* a page's KEY and N: page_of() */
 static bool page_room(ctx_t *c, lumiv_t kids, lumiv_t k);
 
@@ -218,6 +205,7 @@ LEVEL_PART void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t
 {
     if (flow == FLOW_SHAPES) { shapes_build(c, o, node); return; }
     lumiv_t kids = lumiv_get_out(node, LUMIK_CHILDREN);
+    /* An arc centres its children as concentric rings and has no `each`: KNOWN_KINDS and count_ignored() say so. @req UI-26 @req UI-15 */
     bool centred = flow == FLOW_CENTER;
     lumiv_t each = centred ? lumiv_none() : lumiv_get_out(node, LUMIK_EACH);
     if (lumiv_is_obj(each)) { build_each(c, o, node, flow, kids, each); return; }
@@ -232,16 +220,8 @@ LEVEL_PART void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t
     }
 }
 
-/* Saved and restored round the children exactly as `scope` is: without it a
- * grid nested in a grid carries on filling its parent's line, and every cell
- * after is one out - a defect that looks like an off-by-one and is not.
- *
- * build() reaches this on `hosts_children` and not on `container`, and
- * conflating the two is what kept an arc a leaf. `container` is a LAYOUT claim
- * - it stretches on the cross axis, it may scroll, LVGL's card defaults are
- * undone on it - and turning it on for an arc would have moved every arc
- * already on a panel. `hosts_children` is only "does this node build the
- * document's children". @req UI-26 */
+/* Saved and restored round the children as `scope` is: else a nested grid fills its parent's line and every later cell is one out. */
+/* Reached on `hosts_children`, not `container`: that is a layout claim (stretch, scroll, card defaults undone) and would move every arc. @req UI-26 */
 static __attribute__((noinline)) void grid_enter(ctx_t *c, lumiv_t node, flow_t flow)
 {
     if (flow == FLOW_GRID) {
