@@ -47,10 +47,8 @@ static bool s_trig_known;   /* s_trig_doc names the document the memory is for *
 static bool s_trig_fresh;   /* the document's first build: nothing changed yet */
 static bool s_trig_building;
 
-/* lumilang_image.inc's: the static icon `v` names, not logged; whether `o` shows one; a link. */
-static const lv_image_dsc_t *image_icon_static(lumiv_t v);
+/* lumilang_image.inc's: whether `o` shows a static icon (image_icon_static(), lumilang_icons.inc). */
 static bool image_shows_static(lv_obj_t *o);
-static bool image_is_link(const char *s, unsigned len);
 static void trig_tick_cb(lv_timer_t *t);
 static void trig_frame_cb(lv_event_t *e);
 /* lumilang_look.inc's, on the same clock. */

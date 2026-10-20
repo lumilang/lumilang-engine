@@ -76,6 +76,8 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `lumilang_cache.inc` — `cache`: a surface copied once into PSRAM and blitted, and the copies shapes groups keep; not drawing a node.
 - `lumilang_line_frame.inc` — a `line`'s layout, the repaint it marks, frame hook, settle, trend push and free; not pixels.
 - `lumilang_line_draw.inc` — a `line`'s fill and stroke pixels, clipping, draw callback and the style that sets them; not layout or repaint marking.
+- `lumilang_image_bin.inc` — an LVGL binary image: its header, the formats taken, the bytes a header promises; not a node or a store.
+- `lumilang_icons.inc` — the icon store a name is asked of, lumilang's own RAM store, reclaim on the UI task; not the `image` node.
 - `lumilang_style.inc` — mixed: split pending
   - what a style class paints onto a widget
   - style-refresh batching a build runs inside
@@ -96,8 +98,6 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
   - transitions, reveal, ambient motion and press motion
 - `lumilang_shapes.inc` — a `shapes` group drawing its children itself; not a `line`.
 - `lumilang_ink.inc` — what a subtree paints, invalidated when a gate tears it down or builds it; not drawing it.
-- `lumilang_image_bin.inc` — an LVGL binary image: its header, the formats taken, the bytes a header promises; not a node or a store.
-- `lumilang_icons.inc` — the icon store a name is asked of, lumilang's own RAM store, reclaim on the UI task; not the `image` node.
 - `lumilang_image.inc` — the `image` node: blocks, inline images, icons by name, link slots, tint; not where an icon's bytes live.
 - `lumilang_screen.inc` — mixed: split pending
   - size classes a resolution resolves to; what survives a screen replacement

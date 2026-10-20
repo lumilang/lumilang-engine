@@ -173,6 +173,22 @@ static void icon_release(lumilang_icon_t h)
     if (h && s_icons->release) s_icons->release(h);
 }
 
+/* The icon `v` names where nothing need hold it, or NULL - not logged. A fade lands only these. */
+static const lv_image_dsc_t *image_icon_static(lumiv_t v)
+{
+    lumilang_icon_t held;
+    const lv_image_dsc_t *pic = icon_get(v, &held);
+    if (!held) return pic;
+    icon_release(held);
+    return NULL;
+}
+
+/* An image `src` that is a link, not an icon name or inline data. */
+static bool image_is_link(const char *s, unsigned len)
+{
+    return (len > 7 && !memcmp(s, "http://", 7)) || (len > 8 && !memcmp(s, "https://", 8));
+}
+
 /* ------------------------------------------------------------- reclaim --- */
 
 /* The task that builds widgets; a worker short of memory is refused, never reclaimed for. */

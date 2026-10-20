@@ -124,11 +124,6 @@ static image_block_t *image_inline(lumiv_t data, image_block_t *have)
     return blk;
 }
 
-static bool image_is_link(const char *s, unsigned len)
-{
-    return (len > 7 && !memcmp(s, "http://", 7)) || (len > 8 && !memcmp(s, "https://", 8));
-}
-
 static void image_slot_drop(image_slot_t *slot)
 {
     image_slot_t **at = &s_slots;
@@ -178,16 +173,6 @@ static void icon_hold(lv_obj_t *o, lumilang_icon_t h)
         icon_release(was);
     }
     if (h) lv_obj_add_event_cb(o, icon_hold_free, LV_EVENT_DELETE, (void *) (uintptr_t) h);
-}
-
-/* The icon `v` names where nothing need hold it, or NULL - not logged. A fade lands only these. */
-static const lv_image_dsc_t *image_icon_static(lumiv_t v)
-{
-    lumilang_icon_t held;
-    const lv_image_dsc_t *pic = icon_get(v, &held);
-    if (!held) return pic;
-    icon_release(held);
-    return NULL;
 }
 
 /* Whether `o` shows such an icon: a picture, and neither a block nor a hold behind it. */

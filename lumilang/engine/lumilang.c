@@ -85,6 +85,8 @@ LUMILANG_HOT_END
 LUMILANG_HOT_BEGIN
 #include "lumilang_line_draw.inc"
 LUMILANG_HOT_END
+#include "lumilang_image_bin.inc"
+#include "lumilang_icons.inc"
 #include "lumilang_style.inc"
 #include "lumilang_action.inc"
 #include "lumilang_trigger.inc"
@@ -96,8 +98,6 @@ static int s_screen_builds;   /* lumilang_builds_debug() */
 #include "lumilang_build.inc"
 #include "lumilang_shapes.inc"
 #include "lumilang_ink.inc"
-#include "lumilang_image_bin.inc"
-#include "lumilang_icons.inc"
 #include "lumilang_image.inc"
 #include "lumilang_screen.inc"
 #include "lumilang_layer.inc"
