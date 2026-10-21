@@ -10,6 +10,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -18,6 +19,8 @@ RUNTIME = re.compile(r"__sanitizer|__asan|__ubsan|__interceptor|fuzzer::|libc\.s
 FRAME = re.compile(r"^\s*#\d+ 0x[0-9a-f]+ in (\S+) (\S+)")
 SOURCE_LINE = re.compile(r":\d+(?::\d+)?$")   # a frame of code built with -g; an interceptor's or libc's has none
 INLINE_MAX = 30000
+ATTEMPTS = 4
+REQUEST_FAILURES = (urllib.error.URLError, TimeoutError, ConnectionError)   # HTTPError is a URLError
 NUMBER = re.compile(r"[-+]?(?:\b\d[\w.+-]*|\b(?:nan|inf)\b)", re.I)
 ERRORS = (r"ERROR: (lumilang-estimate: \w+)", r"ERROR: (lumilang-seq: [\w-]+)", r"ERROR: AddressSanitizer: ([\w-]+)",
           r"runtime error: ([^:\n]+?)(?: of| for| at|:|\n|$)", r"(LVGL assert) at \S*?([\w.]+):\d+",
@@ -49,13 +52,20 @@ def frames(trace, count=3):
 
 
 def api(method, path, body=None):
-    """GitHub's REST API with GITHUB_TOKEN from the environment, never printed."""
+    """GitHub's REST API with GITHUB_TOKEN from the environment, never printed. A network fault (a runner's DNS
+    among them) or a 5xx is tried ATTEMPTS times, 2, 4 and 8 s apart; the last one is raised."""
     request = urllib.request.Request(f"https://api.github.com{path}", method=method,
                                      data=json.dumps(body).encode() if body is not None else None,
                                      headers={"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
                                               "Accept": "application/vnd.github+json"})
-    with urllib.request.urlopen(request, timeout=60) as response:
-        return json.loads(response.read() or b"null")
+    for attempt in range(ATTEMPTS):
+        try:   # a POST whose answer was lost is sent again: at worst one duplicate issue, never a lost one
+            with urllib.request.urlopen(request, timeout=60) as response:
+                return json.loads(response.read() or b"null")
+        except REQUEST_FAILURES as error:   # a DNS failure arrives as a URLError around socket.gaierror
+            if (isinstance(error, urllib.error.HTTPError) and error.code < 500) or attempt == ATTEMPTS - 1:
+                raise
+            time.sleep(2 ** (attempt + 1))
 
 
 def ensure_label(repository, label, description="found by lumilang/fuzz"):

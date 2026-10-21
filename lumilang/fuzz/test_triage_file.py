@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+# @req CI-32
+"""`triage.py file` when the runner cannot resolve GitHub: retried, then every finding kept with its input, and red.
+
+    python3 lumilang/fuzz/test_triage_file.py            urlopen mocked, no network, no fuzz build
+    python3 lumilang/fuzz/test_triage_file.py selftest   the same checks against two mutants (no retry; a filer that
+                                                      drops what it could not file): each must fail them
+
+The DNS failure is the 2026-10-20 one: socket.gaierror -3 inside urllib's URLError.
+"""
+import contextlib
+import io
+import json
+import os
+import socket
+import sys
+import tempfile
+import urllib.error
+from pathlib import Path
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import sanitizer_report  # noqa: E402
+import triage  # noqa: E402
+
+SIGNATURES = ("a3456c8a9baa", "0123456789ab")
+
+
+def dns_failure():
+    return urllib.error.URLError(socket.gaierror(-3, "Temporary failure in name resolution"))
+
+
+class Response(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+
+class GitHub:
+    """urlopen's stand-in: the first `failures` calls fail as DNS did, then known signatures and new issues."""
+
+    def __init__(self, failures):
+        self.failures, self.calls, self.filed = failures, 0, []
+
+    def __call__(self, request, timeout=None):
+        self.calls += 1
+        if self.calls <= self.failures:
+            raise dns_failure()
+        if "/search/issues" in request.full_url:
+            return Response(json.dumps({"total_count": 0}).encode())
+        if request.full_url.endswith("/issues"):
+            self.filed.append(json.loads(request.data)["body"])
+            return Response(json.dumps({"number": 9000 + len(self.filed)}).encode())
+        return Response(b"{}")   # a label created
+
+
+def found_tree(root):
+    """A downloaded artifact as the file job sees it: two findings, each with its input and trace."""
+    triaged = root / "found" / "lumilang-fuzz-doc-1" / "triaged" / "doc"
+    findings = []
+    for signature in SIGNATURES:
+        (triaged / signature).mkdir(parents=True)
+        (triaged / signature / "input").write_text(f'{{"case": "{signature}"}}')
+        (triaged / signature / "trace.txt").write_text("ERROR: AddressSanitizer: heap-buffer-overflow\n")
+        findings.append({"kind": "crash", "target": "doc", "error": "heap-buffer-overflow", "frames": ["f"],
+                         "count": 1, "bytes": 20, "sig": signature, "key": signature})
+    (triaged / "findings.json").write_text(json.dumps(findings))
+    return root / "found"
+
+
+def run_file(github, directories, unfiled):
+    """triage.py file's exit code and output, with `github` as urlopen and no real wait."""
+    output = io.StringIO()
+    with mock.patch("urllib.request.urlopen", github), mock.patch.object(sanitizer_report.time, "sleep"), \
+            mock.patch.dict(os.environ, {"GITHUB_TOKEN": "test", "GITHUB_REPOSITORY": "owner/repository"}), \
+            contextlib.redirect_stdout(output):
+        code = triage.main(["file", *map(str, directories), "--unfiled", str(unfiled)])
+    return code, output.getvalue()
+
+
+def check_unreachable(root):
+    """GitHub never answers: each finding kept with its input, one line naming them, red, and filable later."""
+    github = GitHub(failures=10 ** 6)
+    code, output = run_file(github, [found_tree(root)], root / "unfiled")
+    problems = []
+    kept = root / "unfiled" / "findings.json"
+    listed = {finding["sig"] for finding in json.loads(kept.read_text())} if kept.exists() else set()
+    if code != 1:
+        problems.append(f"exit {code} with GitHub unreachable, want 1")
+    if listed != set(SIGNATURES):
+        problems.append(f"unfiled/findings.json lists {sorted(listed)}, want {sorted(SIGNATURES)}")
+    for signature in SIGNATURES:
+        if not (root / "unfiled" / signature / "input").is_file():
+            problems.append(f"{signature}'s reproducer not kept")
+        if signature not in output:
+            problems.append(f"{signature} not named in the output")
+    if github.calls != sanitizer_report.ATTEMPTS:
+        problems.append(f"{github.calls} requests, want {sanitizer_report.ATTEMPTS}: retried, then given up once")
+    code, _ = run_file(GitHub(failures=0), [root / "unfiled"], root / "unfiled")   # the next try, GitHub back
+    if code != 1 or not (root / "unfiled" / SIGNATURES[0] / "input").is_file():
+        problems.append(f"filing the kept findings again: exit {code}, want 1 with the kept tree untouched")
+    return problems
+
+
+def check_transient(root):
+    """Two DNS failures, then GitHub answers: both findings filed, nothing kept."""
+    github = GitHub(failures=2)
+    code, _ = run_file(github, [found_tree(root)], root / "unfiled")
+    problems = []
+    if code != 1 or len(github.filed) != len(SIGNATURES):
+        problems.append(f"exit {code}, {len(github.filed)} filed after a passing DNS failure, want 1 and "
+                        f"{len(SIGNATURES)}")
+    if (root / "unfiled").exists():
+        problems.append("findings kept as unfiled though GitHub took them")
+    return problems
+
+
+def run_checks():
+    problems = []
+    for check in (check_unreachable, check_transient):
+        with tempfile.TemporaryDirectory() as scratch:
+            problems += [f"{check.__name__}: {problem}" for problem in check(Path(scratch))]
+    return problems
+
+
+def selftest():
+    """Each mutant must fail the checks: the test sees a dropped finding and a missing retry."""
+    mutants = {"a filer that drops what it could not file": mock.patch.object(triage, "keep_unfiled"),
+               "no retry": mock.patch.object(sanitizer_report, "ATTEMPTS", 1)}
+    survived = []
+    for name, mutant in mutants.items():
+        with mutant:
+            try:
+                caught = run_checks()
+            except Exception as error:   # a mutant may break the run outright: caught as well
+                caught = [repr(error)]
+        print(f"{'caught  ' if caught else 'SURVIVED'} {name}" + (f": {caught[0]}" if caught else ""))
+        if not caught:
+            survived.append(name)
+    return 1 if survived else 0
+
+
+def main(argv):
+    if argv[:1] in (["-h"], ["--help"]):
+        print(__doc__)
+        return 0
+    if argv[:1] == ["selftest"]:
+        return selftest()
+    problems = run_checks()
+    print("\n".join(problems) or "triage.py file keeps every finding GitHub could not take, and retries first")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

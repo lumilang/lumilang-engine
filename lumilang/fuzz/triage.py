@@ -3,7 +3,7 @@
 """Minimise, dedupe and file the findings a lumilang/fuzz run left: one GitHub issue per unique stack.
 
     python3 lumilang/fuzz/triage.py TARGET ART_DIR [--out DIR] [--minimise-secs 120]
-    python3 lumilang/fuzz/triage.py file DIR...     every findings.json under DIR..., deduped, filed as issues
+    python3 lumilang/fuzz/triage.py file DIR... [--unfiled OUT]   every findings.json under DIR..., deduped, filed as issues
     python3 lumilang/fuzz/triage.py perf CORPUS [--out DIR] [--minimise-secs 120]   the worst documents per counter
 
 Each crash-/timeout-/oom-/leak- file in ART_DIR is replayed on TARGET's binary (fuzz_lumilang.py builds it),
@@ -16,7 +16,9 @@ gets one directory per signature: the minimised input, the trace and finding.jso
 labelled `fuzz` whose body carries `fuzz-signature: <sig>`, and opens one for a signature none carries, with the
 target, the trace and the input (as text when it is UTF-8 and small, else base64). Exit 1 when a signature
 is new, so the nightly job goes red on a new finding and stays green on known ones. The token is read from
-the environment and never printed.
+the environment and never printed. When GitHub cannot be reached after sanitizer_report.api()'s retries, every
+signature not yet filed or found known is copied, input and trace, to OUT (default fuzz-unfiled) with a
+findings.json, and the run fails naming them: `file OUT` files them later.
 
 A seq finding that broke one of the target's rules (`lumilang-seq: RULE`, CI-35) is signed by its rule and the frames,
 as a crash is. An `estimate` finding (a document costing more than budget_check() charged it, CAP-1) is kept only when
@@ -41,7 +43,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 import fuzz_lumilang  # noqa: E402
-from sanitizer_report import api, ensure_label, error_type, frames, shown  # noqa: E402
+from sanitizer_report import REQUEST_FAILURES, api, ensure_label, error_type, frames, shown  # noqa: E402
 
 KINDS = ("crash", "timeout", "oom", "leak", "slow-unit")
 MANIFEST = HERE / "4848s040.manifest.json"   # the 4848S040 panel estimate findings are judged on (CI-33)
@@ -288,26 +290,47 @@ def body_of(finding, run_url):
             f"Run: {run_url}\n\n<details><summary>Sanitizer output</summary>\n\n```\n{tail}\n```\n</details>\n")
 
 
-def file_issues(findings):
-    repo = os.environ["GITHUB_REPOSITORY"]
-    run_url = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{repo}/actions/runs/" \
-              f"{os.environ.get('GITHUB_RUN_ID', '')}"
-    for name, description in (("fuzz", "found by lumilang/fuzz"), ("perf", "a cost lumilang/fuzz measured (CI-33)")):
-        ensure_label(repo, name, description)
-    new = 0
+def keep_unfiled(findings, unfiled, error):
+    """Each finding GitHub did not take, its input and trace with it, in `unfiled`, one line naming them."""
+    unfiled.mkdir(parents=True, exist_ok=True)
     for finding in findings:
-        if known(repo, finding["sig"]):
-            print(f"triage: {finding['sig']} {finding['target']} {finding['error']}: known, not filed again")
-            continue
-        title = f"fuzz: {finding['target']} {finding['kind']}, {finding['error']} in {(finding['frames'] or ['?'])[0]}"
-        labels = ["fuzz"]
-        if finding.get("kinds"):
-            title = f"fuzz: {finding['counter']} over budget_check's estimate for {', '.join(finding['kinds'])} (CAP-1)"
-            labels.append("perf")
-        response = api("POST", f"/repos/{repo}/issues",
-                       {"title": title[:200], "body": body_of(finding, run_url), "labels": labels})
-        print(f"triage: {finding['sig']} NEW, filed #{response['number']}")
-        new += 1
+        if Path(finding["dir"]).resolve() != (unfiled / finding["sig"]).resolve():   # `file OUT` kept them there
+            shutil.copytree(finding["dir"], unfiled / finding["sig"], dirs_exist_ok=True)
+    (unfiled / "findings.json").write_text(json.dumps(findings, indent=1))
+    print(f"::error::triage: GitHub did not take them ({error}); {len(findings)} signature(s) not filed, kept in "
+          f"{unfiled}: {' '.join(finding['sig'] for finding in findings)}")
+
+
+def file_issues(findings, unfiled):
+    """How many signatures are new or could not be checked; those GitHub did not take are kept in `unfiled`."""
+    repository = os.environ["GITHUB_REPOSITORY"]
+    run_url = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{repository}/actions/runs/" \
+              f"{os.environ.get('GITHUB_RUN_ID', '')}"
+    new, done = 0, set()
+    try:
+        for name, description in (("fuzz", "found by lumilang/fuzz"), ("perf", "a cost lumilang/fuzz measured (CI-33)")):
+            ensure_label(repository, name, description)
+        for finding in findings:
+            if known(repository, finding["sig"]):
+                print(f"triage: {finding['sig']} {finding['target']} {finding['error']}: known, not filed again")
+                done.add(finding["sig"])
+                continue
+            title = f"fuzz: {finding['target']} {finding['kind']}, {finding['error']} in " \
+                    f"{(finding['frames'] or ['?'])[0]}"
+            labels = ["fuzz"]
+            if finding.get("kinds"):
+                title = f"fuzz: {finding['counter']} over budget_check's estimate for " \
+                        f"{', '.join(finding['kinds'])} (CAP-1)"
+                labels.append("perf")
+            response = api("POST", f"/repos/{repository}/issues",
+                           {"title": title[:200], "body": body_of(finding, run_url), "labels": labels})
+            print(f"triage: {finding['sig']} NEW, filed #{response['number']}")
+            done.add(finding["sig"])
+            new += 1
+    except REQUEST_FAILURES as error:   # api() retried already; an HTTP refusal keeps them too
+        left = [finding for finding in findings if finding["sig"] not in done]
+        keep_unfiled(left, unfiled, error)
+        return new + len(left)
     return new
 
 
@@ -316,14 +339,19 @@ def main(argv):
         print(__doc__)
         return 0
     if argv[0] == "file":   # after every target's job: one stack found by two targets is one issue
+        directories, unfiled = argv[1:], Path("fuzz-unfiled")
+        if "--unfiled" in directories:
+            at = directories.index("--unfiled")
+            unfiled = Path(directories[at + 1])
+            del directories[at:at + 2]
         seen = {}
-        for d in argv[1:]:
-            for j in sorted(Path(d).rglob("findings.json")):
-                for f in json.loads(j.read_text()):
-                    f["dir"] = str(j.parent / f["sig"])
-                    seen.setdefault(f["sig"], f)
+        for directory in directories:
+            for listing in sorted(Path(directory).rglob("findings.json")):
+                for finding in json.loads(listing.read_text()):
+                    finding["dir"] = str(listing.parent / finding["sig"])
+                    seen.setdefault(finding["sig"], finding)
         print(f"triage: {len(seen)} unique signature(s)")
-        return 1 if seen and file_issues(list(seen.values())) else 0
+        return 1 if seen and file_issues(list(seen.values()), unfiled) else 0
     target, art = argv[0], Path(argv[1])
 
     def opt(name, default=None):
