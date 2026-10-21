@@ -938,7 +938,7 @@
     ]
    }
   },
-  "expect": "while",
+  "expect": "reaction",
   "state": {
    "on": 1,
    "v": 1,

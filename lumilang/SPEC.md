@@ -1546,8 +1546,7 @@ about 3 s have passed since the write (`UI-57`). A value
 is a literal or an expression over state, read at the tap after the keys
 before it were written: `{"set": {"sp": {"expr": "clamp(sp + 0.5, 16, 30)"}}}`.
 `set` and `emit` may share one action; the emit then reports each number the
-set wrote, `from` its key, as `on.drag_end` does. Holding a key to repeat a
-step is not built (#887 gap 6).
+set wrote, `from` its key, as `on.drag_end` does.
 `hold` — `"on": {"hold": {"emit": ...}}` — is delivered on a long press; a
 node with only `hold` is still a target. `drag`, `drag_end` and
 `drag_cancel` are a drag node's own (§6, Drag).
@@ -1595,6 +1594,23 @@ point:
    node under it keeps a press that moves, as a tap. A drag node drawn over a tap
    node keeps every press, and a drag node that holds the tap node is its
    container's drag, as before.
+
+### An action starts only from an input (`FMT-16`)
+
+LumiLang describes a screen and answers a person; it never computes on its own. Loops, state and writes never
+meet in one reaction: what one input (a finger, a server message), one clock frame or one watcher starts,
+with anything its writes start.
+
+- **Only an input runs an action.** `set`, `emit` and `nav` sit on `tap`, `hold`, `repeat`, `submit`,
+  `swipe`, `dismiss`, a drag's own events, `threshold`, and a control's own `on.change`. A clock
+  (`g.uptime`, a repeating look, an `ease`) and a watched `on.change` (`$` or `expr`) move paint only; an
+  action beside a watched change is refused.
+- **Every iteration is capped before it runs.** A `repeat` count is a literal 0-16, an `each` its `limit`,
+  components never recurse, and a held `repeat` runs at the device's rate, at most 50 steps, while the
+  finger stays down.
+
+Logic that needs more, such as an action when a time or a value is reached or a countdown that rings,
+belongs in the document's `script` (`PLG-102`) or a Python app (`PLG-103`).
 
 ### A touch area may be a shape (`UI-88`)
 

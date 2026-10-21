@@ -399,17 +399,18 @@ function testCaseFiles() {
     if (!found.length) fc.checkEase(c.doc, found);
     if (verdict(found, ["schema", "ease", "warn"]) !== c.expect) fail(`ease case '${c.name}': expected ${c.expect}: ${JSON.stringify(found)}`);
   }
-  // @req UI-66
+  // @req UI-66 @req FMT-16
   for (const c of cases("while_cases.json")) {
     const found = problems(fc.checkSchema, c.doc);
     fc.checkRetiredMotion(c.doc, found);
+    fc.checkReaction(c.doc, found);
     if (!found.length) {
       fc.checkExprs(c.doc, found);
       fc.checkBindings(c.doc, c.state ?? null, found);
       if (c.manifest) fc.checkCapability(c.doc, MANIFEST, found);
       fc.checkWhile(c.doc, found, c.manifest ? MANIFEST : null);
     }
-    const order = ["schema", "expr", "binding", "capability", "while", "warn"];
+    const order = ["schema", "reaction", "expr", "binding", "capability", "while", "warn"];
     if (verdict(found, order) !== c.expect) fail(`while case '${c.name}': expected ${c.expect}: ${JSON.stringify(found)}`);
   }
   for (const c of cases("geometry_cases.json")) {
