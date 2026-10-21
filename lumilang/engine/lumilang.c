@@ -1745,6 +1745,10 @@ lumilang_err_t lumilang_load(const char *doc_json, const char *state_json,
 static lumilang_err_t render_tree_doc(luminode_doc_t *doc, uint64_t fp, size_t len,
                                  const char *state_json, lumilang_report_t *report)
 {
+    if (refused_again(fp)) {   /* @req CAP-1: said once, by the refusal */
+        luminode_free(doc);
+        return LUMILANG_ERR_NO_MEM;
+    }
     parsed_t p;
     lumilang_err_t err = adopt_doc(doc, fp, len, state_json, &p);
     return err != LUMILANG_OK ? err : render_parsed(&p, report);

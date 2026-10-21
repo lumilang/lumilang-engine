@@ -527,6 +527,20 @@ __attribute__((noinline)) static bool page_room(ctx_t *c, lumiv_t kids, lumiv_t 
     return false;
 }
 
+/* The document budget_check() last refused and the pool it wanted: the same one is not built again until
+ * that much is free, so a state that moves every second does not rebuild and refuse it every second. @req CAP-1 */
+static uint64_t s_refused_fingerprint;
+static size_t s_refused_want;
+
+static bool refused_again(uint64_t fingerprint)
+{
+    /* An evictor may free a sheet hidden since the refusal; only budget_check() asks it. */
+    if (!fingerprint || fingerprint != s_refused_fingerprint || s_n_evictable) return false;
+    lv_mem_monitor_t memory;
+    lv_mem_monitor(&memory);
+    return memory.free_size < s_refused_want;
+}
+
 /* Refuse a document that will not fit, before anything is built. The STATED
  * ceiling does not move and adopt_doc() asks it; this is the LIVE headroom.
  * THE RESERVE IS NOT PADDING: this returns with the widgets built and the frame
@@ -561,8 +575,11 @@ static lumilang_err_t budget_check(const parsed_t *p)
                  nodes, (unsigned) need, (unsigned) m.free_size,
                  (unsigned) m.used_pct, (unsigned) m.free_biggest_size,
                  (unsigned) LUMILANG_POOL_RESERVE, lumilang_fit_nodes());
+        s_refused_fingerprint = p->doc_fingerprint;
+        s_refused_want = want;
         return LUMILANG_ERR_NO_MEM;
     }
+    if (p->doc_fingerprint == s_refused_fingerprint) s_refused_fingerprint = 0;   /* not the screen restored after it */
     s_page_refused = false;
     s_cost_summed = true;
     s_all_pages_bytes = cost_doc(lumiv_of(p->doc, luminode_root(p->doc)), p->scopes, &s_all_pages_nodes);
