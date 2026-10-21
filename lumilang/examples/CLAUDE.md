@@ -57,3 +57,15 @@ A check only one example needs sits beside it and runs in CI's `os-e2e`
 `room_pixel/test_room_pixel.py`, `garden/test_garden.py`).
 
 CI's per-example checks run the examples in `representative.json` (one per kind of behaviour) and those a change touches; add an example there only when it exercises something no listed one does.
+
+## An AI learns LumiLang from these documents (FMT-20)
+
+They, and `plugin/plugins/`'s, are how LumiLang looks to a model, so they follow best practice:
+
+- Gated by `practicecheck.py check` (CI validate, `--help`): no lumilangcheck warning, and no widget
+  subtree of 6+ nodes written out 3+ times (one component with params, or a `repeat`).
+  `practice-baseline.json` holds today's findings, each with its issue, and only goes down
+  (`shrink`); a raise is a hand edit whose PR names the issue and reason, approved by the lumilang owner.
+- A reviewer judges from the committed renders: one focal point, one accent, at most three font
+  roles, hex only for art (MCP guide topic `design`).
+- Not yet checked: clipping, overflow and targets under 7 mm after layout (#3000).

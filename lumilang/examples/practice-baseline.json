@@ -1,0 +1,308 @@
+{
+ "_": "FMT-20 ratchet, recorded 2026-10-21: each entry may only go down (practicecheck.py shrink). A raise is a hand edit in a PR naming its issue and reason; the lumilang owner approves it in review. Budget entries (#2998) are kept on purpose (DEC-78).",
+ "date": "2026-10-21",
+ "documents": {
+  "lumilang/examples/animations/animations.lumi.json": {
+   "lumilangcheck:while": {
+    "count": 2,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/castle_house/castle_house.lumi.json": {
+   "copied-subtree": {
+    "count": 1,
+    "issue": 2999
+   }
+  },
+  "lumilang/examples/energy_house/energy_house.lumi.json": {
+   "lumilangcheck:percent-of-hug": {
+    "count": 1,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/ha_concepts/ha_concepts-glass-climate.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 2,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/ha_concepts/ha_concepts-glass-cover.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 2,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/ha_concepts/ha_concepts-glass-energy.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/ha_concepts/ha_concepts-glass-home-480.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/ha_concepts/ha_concepts-glass-home-800.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 3,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/ha_concepts/ha_concepts-glass-light-capsule.lumi.json": {
+   "copied-subtree": {
+    "count": 1,
+    "issue": 2999
+   }
+  },
+  "lumilang/examples/ha_concepts/ha_concepts-glass-light-twin.lumi.json": {
+   "copied-subtree": {
+    "count": 1,
+    "issue": 2999
+   }
+  },
+  "lumilang/examples/ha_concepts/ha_concepts-glass-stack.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/ha_concepts/ha_concepts-material-cover.lumi.json": {
+   "copied-subtree": {
+    "count": 1,
+    "issue": 2999
+   },
+   "lumilangcheck:stable-text": {
+    "count": 4,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/ha_concepts/ha_concepts-material-energy.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/ha_concepts/ha_concepts-material-home-800.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 5,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/ha_concepts/ha_concepts-material-light-level.lumi.json": {
+   "copied-subtree": {
+    "count": 1,
+    "issue": 2999
+   },
+   "lumilangcheck:stable-text": {
+    "count": 3,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/ha_concepts/ha_concepts-material-light-tone.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 2,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/ha_concepts/ha_concepts-material-media.lumi.json": {
+   "copied-subtree": {
+    "count": 1,
+    "issue": 2999
+   },
+   "lumilangcheck:stable-text": {
+    "count": 3,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/ha_concepts/ha_concepts-material-weather.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/ha_concepts/ha_concepts.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/ha_widgets_history/ha_widgets_history.lumi.json": {
+   "lumilangcheck:drag": {
+    "count": 1,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/ha_widgets_media/ha_widgets_media.lumi.json": {
+   "lumilangcheck:percent-of-hug": {
+    "count": 1,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/ha_widgets_sliders/ha_widgets_sliders.lumi.json": {
+   "lumilangcheck:percent-of-hug": {
+    "count": 1,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/haring_house/haring_house.lumi.json": {
+   "copied-subtree": {
+    "count": 1,
+    "issue": 2999
+   }
+  },
+  "lumilang/examples/illuminated_house/illuminated_house.lumi.json": {
+   "copied-subtree": {
+    "count": 1,
+    "issue": 2999
+   }
+  },
+  "lumilang/examples/lichtenstein_house/lichtenstein_house.lumi.json": {
+   "copied-subtree": {
+    "count": 1,
+    "issue": 2999
+   }
+  },
+  "lumilang/examples/physical_controls/physical_controls-instruments.lumi.json": {
+   "lumilangcheck:percent-of-hug": {
+    "count": 2,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/physical_controls/physical_controls.lumi.json": {
+   "lumilangcheck:percent-of-hug": {
+    "count": 5,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/room_pixel/room_pixel.lumi.json": {
+   "lumilangcheck:percent-of-hug": {
+    "count": 10,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/sprinklers/sprinklers.lumi.json": {
+   "lumilangcheck:percent-of-hug": {
+    "count": 3,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/torture_home/over_budget/torture_home_full.lumi.json": {
+   "copied-subtree": {
+    "count": 1,
+    "issue": 2999
+   },
+   "lumilangcheck:budget": {
+    "count": 1,
+    "issue": 2998
+   },
+   "lumilangcheck:component": {
+    "count": 2,
+    "issue": 2997
+   },
+   "lumilangcheck:percent-of-hug": {
+    "count": 2,
+    "issue": 2997
+   },
+   "lumilangcheck:scroll-id": {
+    "count": 1,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/torture_home/torture_home.lumi.json": {
+   "lumilangcheck:budget": {
+    "count": 1,
+    "issue": 2998
+   },
+   "lumilangcheck:component": {
+    "count": 3,
+    "issue": 2997
+   },
+   "lumilangcheck:percent-of-hug": {
+    "count": 1,
+    "issue": 2997
+   },
+   "lumilangcheck:scroll-id": {
+    "count": 1,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/touch_arbitration/touch_arbitration.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 7,
+    "issue": 2997
+   },
+   "lumilangcheck:while": {
+    "count": 1,
+    "issue": 2997
+   }
+  },
+  "lumilang/examples/turntable_house/turntable_house.lumi.json": {
+   "copied-subtree": {
+    "count": 2,
+    "issue": 2999
+   }
+  },
+  "lumilang/examples/turntable_house_3d/turntable_house_3d.lumi.json": {
+   "copied-subtree": {
+    "count": 2,
+    "issue": 2999
+   }
+  },
+  "lumilang/examples/turntable_house_v2/turntable_house_v2.lumi.json": {
+   "copied-subtree": {
+    "count": 2,
+    "issue": 2999
+   }
+  },
+  "lumilang/examples/warhol_house/warhol_house.lumi.json": {
+   "copied-subtree": {
+    "count": 1,
+    "issue": 2999
+   }
+  },
+  "plugin/plugins/clock-faces/classical.lumi.json": {
+   "lumilangcheck:while": {
+    "count": 1,
+    "issue": 2997
+   }
+  },
+  "plugin/plugins/clock-faces/greenglow.lumi.json": {
+   "lumilangcheck:while": {
+    "count": 1,
+    "issue": 2997
+   }
+  },
+  "plugin/plugins/clock-faces/halo.lumi.json": {
+   "lumilangcheck:while": {
+    "count": 1,
+    "issue": 2997
+   }
+  },
+  "plugin/plugins/clock-faces/neonsweep.lumi.json": {
+   "lumilangcheck:while": {
+    "count": 1,
+    "issue": 2997
+   }
+  },
+  "plugin/plugins/clock-faces/orbit.lumi.json": {
+   "lumilangcheck:while": {
+    "count": 1,
+    "issue": 2997
+   }
+  },
+  "plugin/plugins/clock-faces/recede.lumi.json": {
+   "lumilangcheck:while": {
+    "count": 1,
+    "issue": 2997
+   }
+  },
+  "plugin/plugins/flappy/flappy.lumi.json": {
+   "lumilangcheck:while": {
+    "count": 1,
+    "issue": 2997
+   }
+  }
+ }
+}

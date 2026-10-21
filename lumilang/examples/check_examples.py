@@ -142,9 +142,11 @@ def shared_moved(paths):
     return any(f.startswith(SHARED) and not f.endswith(".md") for f in paths)
 
 
-# Read by this check alone; a change to one runs the representative set.
+# Read by this check alone; a change to one runs the representative set. practicecheck.py's own take its whole corpus.
+PRACTICE_FILES = ("lumilang/examples/practicecheck.py", "lumilang/examples/practice_findings.mjs",
+                  "lumilang/examples/practice-baseline.json")
 CHECK_FILES = ("lumilang/examples/representative.json", "lumilang/examples/doclist.py", "lumilang/examples/check_docs.py",
-               "lumilang/examples/check_examples.py", "lumilang/examples/lumilangcheck_server.mjs")
+               "lumilang/examples/check_examples.py", "lumilang/examples/lumilangcheck_server.mjs", *PRACTICE_FILES)
 
 
 def everything_moved(paths):
