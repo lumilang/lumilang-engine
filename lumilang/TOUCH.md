@@ -205,6 +205,7 @@ on all of these and is *looked at* on the starred ones.
 | **★ Small panel** | 320x240 | 2.4" | 167 | 46 px | rect | The 2.4" family (`esp32_2432s024`). Cheapest board, tightest budget. |
 | **★ Mid panel** | 480x320 | 3.5" | 165 | 46 px | rect | Elecrow CrowPanel 3.5" (`dlc35010r`) — a board this project owns. |
 | Large panel | 800x480 | 7.0" | 133 | 37 px | rect | Elecrow 7" (`esp32_8048s070c`). |
+| Square panel | 480x480 | 4.0" | 170 | 47 px | rect | Guition ESP32-4848S040 (`esp32-4848s040c`; dpi from its `boards/esp32-4848s040c.yml`). The `regular` square. |
 | **★ Small round** | 240x240 | 1.28" | 265 | **73 px** | round | GC9A01 1.28". Only ~3 targets across. |
 | Large round | 466x466 | 1.43" | 461 | **127 px** | round | AMOLED. Densest panel here by a factor of three. |
 
