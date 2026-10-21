@@ -29,23 +29,20 @@ static int each_params(lumiv_t each, bool *paged, int *margin)
                          : LUMILANG_EACH_DEFAULT_MAX;
 }
 
+/* The list `o` binds, set up for realisation; NULL when it holds none. */
 /* @cost O(items^2) per build; items = an `each` array's entries (<= 16 default, LUMILANG_EACH_DEFAULT_MAX); bounded: lumiv_at walks to item i, capped at 16 */
-static __attribute__((noinline)) void build_each(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow,
-                       lumiv_t kids, lumiv_t each)
+static __attribute__((noinline)) lumilang_virt_state_t *each_list(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow,
+                                                              lumiv_t kids, lumiv_t each)
 {
-    /* A list is off the patch path entirely: its items are realised and freed
-     * long after build() has returned, so a recorded widget pointer inside one
-     * has a lifetime this file does not control. @req UI-15 */
-    if (c->record) lumip_stop_recording();
     unsigned nkids = lumiv_is_arr(kids) ? lumiv_len(kids) : 0;
     lumiv_t tmpl = nkids ? lumiv_at(kids, 0) : lumiv_none();
     if (!lumiv_ok(tmpl) || nkids != 1) {
         LUMILOG(W, 17, "each needs exactly one template child, has %u", nkids);
         c->rep->ignored_props++;
-        return;
+        return NULL;
     }
     lumiv_t arr = bound(c, each);
-    if (!lumiv_is_arr(arr)) return;                  /* no items: an empty list */
+    if (!lumiv_is_arr(arr)) return NULL;             /* no items: an empty list */
 
     bool paged;
     int margin;
@@ -60,10 +57,10 @@ static __attribute__((noinline)) void build_each(ctx_t *c, lv_obj_t *o, lumiv_t 
     if (s_n_virt >= LUMILANG_VIRT_MAX) {
         LUMILOG(W, 19, "each: no room to virtualise a %dth list on one screen",
                  s_n_virt + 1);
-        return;
+        return NULL;
     }
     lumilang_virt_state_t *vt = lumilang_calloc(1, sizeof(*vt));
-    if (!vt) return;
+    if (!vt) return NULL;
     vt->doc = c->doc;
     vt->styles = c->styles.h;
     vt->state = c->state;
@@ -86,6 +83,17 @@ static __attribute__((noinline)) void build_each(ctx_t *c, lv_obj_t *o, lumiv_t 
     s_virt_objs[s_n_virt] = o;
     s_virt_states[s_n_virt] = vt;
     s_n_virt++;
+    return vt;
+}
+
+/* Its rows are realised long after build() has returned, so no widget inside a list is recorded. A list whose rows
+ * read only their item stays on the patch path as one LUMIP_LIST entry; any other takes the screen off it. @req UI-15 @req DEV-3 */
+/* @cost O(items^2 + template) per build; as each_list, and list_record's walk of its template */
+static __attribute__((noinline)) void build_each(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow,
+                       lumiv_t kids, lumiv_t each)
+{
+    lumilang_virt_state_t *view = each_list(c, o, node, flow, kids, each);
+    if (c->record && !(view && list_record(c, o, view, each))) lumip_stop_recording();
 }
 
 /* @cost O(1) per call; bounded: at most 10 digits */

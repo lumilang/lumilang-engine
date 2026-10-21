@@ -420,6 +420,59 @@ static void list_resync_release(void)
     for (int slot = 0; slot < count; slot++) virt_resync(lists[slot], event_user_data(lists[slot], virt_scroll_cb));
 }
 
+/* Whether a list's template reads nothing but its item: no state key, expression, param, component or bound
+ * picture, so a patch that leaves the list's array alone leaves its rows as built. @req DEV-3 */
+/* @cost O(nodes) per list; nodes = the template's subtree, walked once in preorder */
+static bool template_reads_item_only(lumiv_t row)
+{
+    const luminode_doc_t *doc = row.d;
+    if (!luminode_container(luminode_meta(doc, row.h))) return true;   /* a scalar child reads nothing; its size is no subtree's */
+    uint16_t end = (uint16_t) (row.h + luminode_at(doc, row.h)->pl);
+    for (uint16_t node = row.h; node < end; node = luminode_step(doc, node)) {
+        int key = luminode_key(doc, node);
+        unsigned length = 0;
+        const char *text = key == LUMIK__ ? luminode_span(doc, node, &length) : NULL;
+        if (key == LUMIK_EXPR || key == LUMIK_PARAM || (key == LUMIK__ && (!length || text[0] != '.'))
+            || (key == LUMIK_TYPE && luminode_vocab(doc, node) == LUMIVV_FREE)
+            || (key == LUMIK_SRC && luminode_type(doc, node) == LUMIN_OBJECT)) return false;
+    }
+    return true;
+}
+
+/* `list` as one LUMIP_LIST entry, when its rows read only their item from an array of the state. */
+/* @cost O(nodes) per list; as template_reads_item_only */
+static bool list_record(ctx_t *context, lv_obj_t *list, const lumilang_virt_state_t *view, lumiv_t each)
+{
+    if (view->arr.d != context->state.d || !template_reads_item_only(lumiv_at_scope(view->doc, view->at.node, view->at.fs))) return false;
+    return lumip_add(context, list, each, LUMIP_LIST, false) != NULL;
+}
+
+/* Whether `list` would build the same rows from `array`, an array of `state`. */
+/* @cost O(nodes) per list; nodes = the array's subtree, as luminode_same_value */
+static bool list_holds(lv_obj_t *list, lumiv_t array, lumiv_t state)
+{
+    const lumilang_virt_state_t *view = event_user_data(list, virt_scroll_cb);
+    return view && lumiv_is_arr(array) && array.d == state.d && luminode_same_value(view->arr.d, view->arr.h, array.d, array.h);
+}
+
+/* `list` reads `array` of the state a patch adopts, its rows kept: the old state is freed next. */
+static void list_restate(lv_obj_t *list, lumiv_t array, lumiv_t state)
+{
+    lumilang_virt_state_t *view = event_user_data(list, virt_scroll_cb);
+    if (!view) return;
+    view->state = state;
+    view->arr = array;
+}
+
+/* Whether a gate's entries hold a list: a flip builds it again with no rows realised, a park keeps them reading a freed state. */
+/* @cost O(entries) per gate; entries = the gate's own, nested gates' not walked */
+static bool gate_has_list(const lumip_entry_t *entries, int count)
+{
+    for (int at = 0; at < count; at++)
+        if (!lumip_gated(&entries[at]) && entries[at].kind == LUMIP_LIST) return true;
+    return false;
+}
+
 /* After the whole tree has one layout pass, so every virtualised container's
  * own box is a real number, and before any remembered scroll is restored. */
 static void settle_virt(void)
@@ -618,6 +671,13 @@ static void gate_close_swapped(const ctx_t *c, const gate_mark_t *m, lv_obj_t *p
         gate_hand_back(g, n);
         return;
     }
+    if (gate_has_list(g->e, n)) {
+        lumip_drop(g->e, n);
+        free(g);
+        s_n_cond = m->conds;
+        lumip_stop_recording();
+        return;
+    }
     while (g->e[a].kind != LUMIP_COND || lumip_gated(&g->e[a])) a++;   /* the anchor: a COND no gate below took */
     bool scoped = ((uint16_t *) (g->e + g->n))[a] != 0;
     if ((s_n_fp == s_cap_fp && !lumip_grow()) || (scoped && !lumip_scoped())) {   /* no slot for the anchor, or its scope */
@@ -641,6 +701,10 @@ static __attribute__((noinline)) void gate_close(const ctx_t *c, const gate_mark
         return;
     }
     if (s_n_cond == m->conds || s_lumip_unpatchable) return;
+    if (gate_has_list(s_fp + m->at, s_n_fp - m->at)) {
+        lumip_stop_recording();
+        return;
+    }
     int a = m->at;
     while (s_fp[a].kind != LUMIP_COND || lumip_gated(&s_fp[a])) a++;   /* the anchor: a COND no gate below took */
     int n = s_n_fp - m->at - 1;

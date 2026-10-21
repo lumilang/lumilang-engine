@@ -891,6 +891,9 @@ static void patch_other(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
     case LUMIP_INPUT:
         input_patch(e, entry_bound(e, c, binding), moved);
         break;
+    case LUMIP_LIST:
+        list_restate(e->obj, entry_bound(e, c, binding), c->state);
+        break;
     default:
         patch_geometry(e, c, binding, moved);
         break;
@@ -1015,6 +1018,7 @@ LUMILANG_HOT static bool entry_holds(const lumip_entry_t *e, ctx_t *c)
     c->fs = lumiv_scope(binding);
     if (e->kind == LUMIP_COND) return entry_truthy(e, c, binding) == !!(e->flags & LUMIP_BUILT_AS);
     if (e->kind == LUMIP_VERB) return verb_unchanged(e->obj, entry_bound(e, c, binding));
+    if (e->kind == LUMIP_LIST) return list_holds(e->obj, entry_bound(e, c, binding), c->state);
     /* If the text is not a string now, a rebuild would not make this label at
      * all - and a patch cannot delete a widget it was told to write to. */
     if (e->kind == LUMIP_TEXT_SUB) return lumiv_is_str(entry_bound(e, c, binding));

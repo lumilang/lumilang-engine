@@ -1073,6 +1073,49 @@ bool luminode_same(const luminode_doc_t *a, const luminode_doc_t *b)
     return !a->n_unknown || !memcmp(a->unknown, b->unknown, a->n_unknown * sizeof *a->unknown);
 }
 
+/* Two spans, either NULL, with the same bytes. */
+static bool same_bytes(const char *first, unsigned first_length, const char *second, unsigned second_length)
+{
+    return first_length == second_length && (!first_length || (first && second && !memcmp(first, second, first_length)));
+}
+
+/* Node `first_node` of `a` and `second_node` of `b` alike past their km: an unknown key's name (`named`), text or payload,
+ * and the nodes luminode_step() passes over (a packed array's pairs, a wide value's high half). */
+/* @cost O(pairs) per node; pairs = a packed array's, else at most one */
+static bool same_node(const luminode_doc_t *first, uint16_t first_node, const luminode_doc_t *second, uint16_t second_node, bool named)
+{
+    const luminode_t *first_at = luminode_at(first, first_node), *second_at = luminode_at(second, second_node);
+    unsigned first_length = 0, second_length = 0;
+    if (named && luminode_ky(first_at) == LUMIK_UNKNOWN) {   /* a known key is its id, which km held */
+        const char *first_key = luminode_key_span(first, first_node, &first_length), *second_key = luminode_key_span(second, second_node, &second_length);
+        if (!same_bytes(first_key, first_length, second_key, second_length)) return false;
+    }
+    const char *first_text = luminode_container(luminode_mt(first_at)) ? NULL : luminode_span(first, first_node, &first_length);
+    const char *second_text = luminode_container(luminode_mt(second_at)) ? NULL : luminode_span(second, second_node, &second_length);
+    if (first_text || second_text) return same_bytes(first_text, first_length, second_text, second_length);
+    if (first_at->pl != second_at->pl) return false;
+    for (uint16_t extra = 1; extra < luminode_step(first, first_node) - first_node; extra++) {
+        const luminode_t *first_more = luminode_at(first, (uint16_t) (first_node + extra)), *second_more = luminode_at(second, (uint16_t) (second_node + extra));
+        if (first_more->km != second_more->km || first_more->pl != second_more->pl) return false;
+    }
+    return true;
+}
+
+/* @cost O(nodes) per call; nodes = the value's subtree, walked once in preorder */
+bool luminode_same_value(const luminode_doc_t *first, uint16_t first_root, const luminode_doc_t *second, uint16_t second_root)
+{
+    if (!first_root || !second_root) return first_root == second_root;
+    /* the value's own member name and place among its siblings are not the value */
+    unsigned outside = (LUMINODE_F_LAST | LUMINODE_F_KEY_ESC) << 8 | 0xFFu;
+    if ((luminode_at(first, first_root)->km ^ luminode_at(second, second_root)->km) & ~outside) return false;
+    uint16_t end = (uint16_t) (luminode_container(luminode_meta(first, first_root)) ? first_root + luminode_at(first, first_root)->pl : luminode_step(first, first_root));
+    for (uint16_t first_node = first_root, second_node = second_root; first_node < end; first_node = luminode_step(first, first_node), second_node = luminode_step(second, second_node)) {
+        bool inside = first_node != first_root;
+        if ((inside && luminode_at(first, first_node)->km != luminode_at(second, second_node)->km) || !same_node(first, first_node, second, second_node, inside)) return false;
+    }
+    return true;
+}
+
 /* --------------------------------------------------------------- accessors */
 
 const char *luminode_span(const luminode_doc_t *d, uint16_t h, unsigned *len)

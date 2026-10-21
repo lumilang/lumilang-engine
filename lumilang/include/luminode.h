@@ -259,6 +259,8 @@ unsigned luminode_drop(luminode_doc_t *d, const uint8_t *drop);
 
 /* Two parses that built the same document. */
 bool luminode_same(const luminode_doc_t *a, const luminode_doc_t *b);
+/* Value `first_root` of `first` and `second_root` of `second` the same JSON: types, member names, order and text alike. */
+bool luminode_same_value(const luminode_doc_t *first, uint16_t first_root, const luminode_doc_t *second, uint16_t second_root);
 
 /* Parse caller-owned `text` into a self-contained document. The input is read
  * only during this call and is never modified, retained or freed here. Returns
