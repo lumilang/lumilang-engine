@@ -1,6 +1,6 @@
 {
  "c3-pool-underestimate": {
-  "board": "esp32-2424s012",
+  "board": "dis03024h",
   "class": "accept/refuse ESP_ERR_NO_MEM",
   "issue": 2085
  },
@@ -15,7 +15,7 @@
   "issue": 2096
  },
  "pages-past-pool": {
-  "board": "esp32-2424s012",
+  "board": "dis03024h",
   "class": "accept/refuse ESP_ERR_NO_MEM",
   "issue": 2083
  },

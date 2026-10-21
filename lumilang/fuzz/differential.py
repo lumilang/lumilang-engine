@@ -55,6 +55,8 @@ LABELS = ["fuzz", "differential"]
 BOARDS = {
     "esp32-4848s040c": {"size": "480x480", "dpi": 170, "shape": "rect", "sdkconfig": "panel/sdkconfig.defaults"},
     "esp32-2424s012": {"size": "240x240", "dpi": 188, "shape": "round", "sdkconfig": "panel/sdkconfig.esp32c3-4mb"},
+    # The 32 KB pool class (the C3 runs 48 KB), so a pool disagreement found on the C3 stays reproducible.
+    "dis03024h": {"size": "320x240", "dpi": 167, "shape": "rect", "sdkconfig": "panel/sdkconfig.esp32-4mb"},
 }
 HELD = ("unknown_types", "ignored_props", "truncated", "percent_of_content", "states_refused", "duplicate_keys",
         "sizes_clamped", "seeds_held")

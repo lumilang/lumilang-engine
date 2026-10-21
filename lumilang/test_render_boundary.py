@@ -500,7 +500,7 @@ ALLOW = {
     "panel/main/panel_proof.c": (MIGRATE,
         "the setup's QR proof (HW-39) draws its modules as whole-pixel rectangles straight onto "
         "lv_layer_top(): as a document it would be one widget per run of modules, about 330 "
-        "objects against the round board's 32 KB pool; migrates once lumilang has a node that "
+        "objects against the round board's 48 KB pool; migrates once lumilang has a node that "
         "draws a 1-bit bitmap 1:1"),
     "panel/main/panel_confirm.c": (MIGRATE,
         "the board-settings test (HW-73) shows one target at a time on lv_layer_top() and reads every pointer "
