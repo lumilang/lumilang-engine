@@ -170,10 +170,6 @@ static lv_flex_align_t flex_align(lumiv_t v, lv_flex_align_t dflt)
 typedef enum { FLOW_NONE, FLOW_ROW, FLOW_COL, FLOW_GRID,
                FLOW_CENTER, FLOW_SHAPES } flow_t;
 
-/* Up here because grid_row_count() has to count the cells an `each` will fill
- * exactly as build_children() will fill them. */
-#define LUMILANG_EACH_DEFAULT_MAX 16
-
 /* ----------------------------------------------------------------- grid --- */
 
 /* `columns`: the document states the column count, instead of it being whatever
@@ -234,9 +230,9 @@ static bool line_is_route(ctx_t *c, lumiv_t node)
 }
 
 /* Counted the same way build() will place them - hidden children and a route
- * take no cell, an `each` counts once per item - or the last row lands in a
+ * take no cell, an `each` counts once per item, at most `each_room` - or the last row lands in a
  * track that is not there. @req UI-16 */
-static int grid_row_count(ctx_t *c, lumiv_t node, int cols)
+static int grid_row_count(ctx_t *context, lumiv_t node, int columns, int each_room)
 {
     lumiv_t kids = lumiv_get(node, LUMIK_CHILDREN);
     lumiv_t each = lumiv_get(node, LUMIK_EACH);
@@ -245,19 +241,16 @@ static int grid_row_count(ctx_t *c, lumiv_t node, int cols)
     if (lumiv_is_obj(each)) {
         lumiv_t tmpl = lumiv_is_arr(kids) ? lumiv_at(kids, 0) : lumiv_none();
         if (!lumiv_ok(tmpl)) return 1;
-        lumiv_t arr = bound(c, each);
-        lumiv_t mx = lumiv_get(each, LUMIK_LIMIT);
-        int max = lumiv_is_num(mx) ? lumiv_int(mx, LUMILANG_EACH_DEFAULT_MAX)
-                                : LUMILANG_EACH_DEFAULT_MAX;
-        int n = lumiv_is_arr(arr) ? (int) lumiv_len(arr) : 0;
-        if (n > max) n = max;
-        int span = grid_span_of(c, tmpl, cols);
-        for (int i = 0; i < n; i++) grid_place(&row, &col, span, cols, &ar, &ac);
+        lumiv_t items = bound(context, each);
+        int count = lumiv_is_arr(items) ? (int) lumiv_len(items) : 0;
+        if (count > each_room) count = each_room;
+        int span = grid_span_of(context, tmpl, columns);
+        for (int _ = 0; _ < count; _++) grid_place(&row, &col, span, columns, &ar, &ac);
     } else {
         LUMIV_FOREACH(k, kids) {
-            lumiv_t hid = P(c, k, LUMIK_HIDDEN);
-            if ((lumiv_ok(hid) && (lumiv_is_true(hid) || truthy(c, hid))) || line_is_route(c, k)) continue;
-            grid_place(&row, &col, grid_span_of(c, k, cols), cols, &ar, &ac);
+            lumiv_t hid = P(context, k, LUMIK_HIDDEN);
+            if ((lumiv_ok(hid) && (lumiv_is_true(hid) || truthy(context, hid))) || line_is_route(context, k)) continue;
+            grid_place(&row, &col, grid_span_of(context, k, columns), columns, &ar, &ac);
         }
     }
     int rows = col ? row + 1 : row;

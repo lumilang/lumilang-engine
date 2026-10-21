@@ -1371,9 +1371,16 @@ or `each` without an `id` is a lumilangcheck warning (`HA-2`).
 
 #### The container builds the viewport, not the list
 
-An `each` container is **virtualised**: the renderer builds the items in the
+An `each` container that scrolls along the line its items form (a `col` with
+`scroll: y`, a `row` with `scroll: x`, a wrapping `row` with `scroll: y`) is
+**virtualised**: the renderer builds the items in the
 viewport plus `overscan` either side and rebinds those objects as the viewport
-moves. Three properties, and they are the requirement (`TREEDUMP.md`, "A
+moves. Any other `each` (a grid, a plain or wrapping row, a col that hugs or
+does not scroll) builds its items in place, laid out as the same template
+written out as children would be, and builds at most the window below (17
+items at the default `overscan`, a wrapping list its whole `limit`); further
+items are counted as `truncated` and logged with the list's `id`.
+Three properties, and they are the requirement (`TREEDUMP.md`, "A
 virtualised container", is the dump side):
 
 - **Widget count is proportional to the viewport, not N** — a scrolling

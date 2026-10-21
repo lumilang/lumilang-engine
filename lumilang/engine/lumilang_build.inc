@@ -14,6 +14,8 @@
  * own draw event), so this bound is a sanity ceiling, not a budget one. */
 #define LUMILANG_SCALE_MAX_TICKS 121
 
+#define LUMILANG_EACH_DEFAULT_MAX 16   /* an `each` without a `limit` */
+
 /* The three knobs on the `each` object itself. None goes through P(): they
  * describe how the list behaves, not a per-class presentation choice, so a
  * class cannot patch them. @req UI-15 */
@@ -29,29 +31,93 @@ static int each_params(lumiv_t each, bool *paged, int *margin)
                          : LUMILANG_EACH_DEFAULT_MAX;
 }
 
-/* The list `o` binds, set up for realisation; NULL when it holds none. */
-/* @cost O(items^2) per build; items = an `each` array's entries (<= 16 default, LUMILANG_EACH_DEFAULT_MAX); bounded: lumiv_at walks to item i, capped at 16 */
-static __attribute__((noinline)) lumilang_virt_state_t *each_list(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow,
-                                                              lumiv_t kids, lumiv_t each)
+/* Whether an `each` is virtualised: only a row or col that scrolls along the axis its items line up on, the
+ * one virt_measure() lays out; any other list builds in place. @req UI-15 */
+static bool each_scrolls_along(ctx_t *context, lumiv_t node, flow_t flow, bool wrap)
+{
+    lumiv_t scroll = P(context, node, LUMIK_SCROLL);
+    int axis = lumiv_is_str(scroll) ? lumiv_vocab(scroll) : LUMIVV_NONE;
+    bool vertical = axis == LUMIVV_Y || axis == LUMIVV_BOTH;
+    if ((flow != FLOW_ROW && flow != FLOW_COL) || (!vertical && axis != LUMIVV_X)) return false;
+    return vertical == ((flow == FLOW_COL) != wrap);
+}
+
+/* An `each` that is not virtualised: its first `count` items built where literal children would be, so a grid gives
+ * each a cell and a row, a wrap or a hugging col sizes to them. One build level deep: build_each() has returned. @req UI-15 */
+/* @cost O(count) per build; count <= the each's limit */
+static __attribute__((noinline)) void build_each_in_place(ctx_t *context, lv_obj_t *list, flow_t flow, lumiv_t kids, lumiv_t each,
+                                                          int count)
+{
+    lumiv_t template_node = lumiv_at(kids, 0), items = bound(context, each);
+    lumiv_t outer = context->scope;
+    int outer_index = context->scope_idx;
+    bool outer_keyed = context->keyed, outer_record = context->record;
+    context->keyed = context->record;
+    /* On the patch path its rows are recorded by its one LUMIP_LIST entry, not one by one. */
+    if (context->record && list_place_record(context, list, items, template_node, each)) context->record = false;
+    else if (context->record) lumip_stop_recording();
+    int built = 0;
+    LUMIV_FOREACH(item, items) {
+        if (built == count) break;
+        context->scope = item;
+        context->scope_idx = built++;
+        build(context, list, template_node, flow);
+    }
+    context->scope = outer;
+    context->scope_idx = outer_index;
+    context->keyed = outer_keyed;
+    context->record = outer_record;
+}
+
+/* The most items an `each` built in place holds: the window each_charge() paid for, or the whole limit for a
+ * wrapping list, which each_may_wrap() charged that. @req UI-15 @req CAP-1 */
+static int each_room(lumiv_t each, bool wrap)
+{
+    bool paged;
+    int margin, max = each_params(each, &paged, &margin), window = virt_window(margin);
+    return wrap || max < window ? max : window;
+}
+
+/* The items past each_room() counted and named: a list that cannot scroll shows no more. */
+static int each_in_place_count(ctx_t *context, lumiv_t node, int listed, int room)
+{
+    if (listed <= room) return listed;
+    unsigned id_length = 0;
+    const char *id = lumiv_span(P(context, node, LUMIK_ID), &id_length);
+    context->rep->truncated += listed - room;
+    LUMILOG(W, 163, "each '%.*s': %d of %d items built; a list that does not scroll along its items builds at most %d",
+         (int) id_length, id ? id : "", room, listed, room);
+    return room;
+}
+
+/* The list `list` binds, set up for realisation; NULL when it holds none or builds in place, `*in_place` items then. */
+/* @cost O(1) per build; bounded: lumiv_at reads the one template child; a virtualised list builds in virt_resync() */
+static __attribute__((noinline)) lumilang_virt_state_t *each_list(ctx_t *context, lv_obj_t *list, lumiv_t node, flow_t flow,
+                                                              lumiv_t kids, lumiv_t each, int *in_place)
 {
     unsigned nkids = lumiv_is_arr(kids) ? lumiv_len(kids) : 0;
     lumiv_t tmpl = nkids ? lumiv_at(kids, 0) : lumiv_none();
     if (!lumiv_ok(tmpl) || nkids != 1) {
         LUMILOG(W, 17, "each needs exactly one template child, has %u", nkids);
-        c->rep->ignored_props++;
+        context->rep->ignored_props++;
         return NULL;
     }
-    lumiv_t arr = bound(c, each);
-    if (!lumiv_is_arr(arr)) return NULL;             /* no items: an empty list */
+    lumiv_t items = bound(context, each);
+    if (!lumiv_is_arr(items)) return NULL;           /* no items: an empty list */
 
     bool paged;
     int margin;
     int max = each_params(each, &paged, &margin);
 
-    int total = (int) lumiv_len(arr);
+    int total = (int) lumiv_len(items);
     if (total > max) {
-        c->rep->truncated += total - max;
+        context->rep->truncated += total - max;
         LUMILOG(W, 18, "each: %d item(s) past limit %d were dropped", total - max, max);
+    }
+    bool wrap = lumiv_is_true(P(context, node, LUMIK_WRAP));
+    if (!each_scrolls_along(context, node, flow, wrap)) {
+        *in_place = each_in_place_count(context, node, total < max ? total : max, each_room(each, wrap));
+        return NULL;
     }
 
     if (s_n_virt >= LUMILANG_VIRT_MAX) {
@@ -61,39 +127,43 @@ static __attribute__((noinline)) lumilang_virt_state_t *each_list(ctx_t *c, lv_o
     }
     lumilang_virt_state_t *vt = lumilang_calloc(1, sizeof(*vt));
     if (!vt) return NULL;
-    vt->doc = c->doc;
-    vt->styles = c->styles.h;
-    vt->state = c->state;
-    vt->names = c->names;
-    vt->arr = arr;
-    memcpy(vt->active, c->active, sizeof(vt->active));
-    vt->at = later_of(c, tmpl, flow);
-    lumiv_t wrapv = P(c, node, LUMIK_WRAP);
-    vt->wrap = lumiv_is_true(wrapv);
-    vt->keyed = c->record;
+    vt->doc = context->doc;
+    vt->styles = context->styles.h;
+    vt->state = context->state;
+    vt->names = context->names;
+    vt->arr = items;
+    memcpy(vt->active, context->active, sizeof(vt->active));
+    vt->at = later_of(context, tmpl, flow);
+    vt->wrap = wrap;
+    vt->keyed = context->record;
     vt->max = max;
     vt->pub.paged = paged;
     vt->pub.margin = margin;
 
     /* Realisation happens in settle_virt() and on every scroll, programmatic
      * ones included: both go through lv_obj_scroll_to_y/x(). */
-    lv_obj_add_event_cb(o, virt_scroll_cb, LV_EVENT_SCROLL, vt);
-    lv_obj_add_event_cb(o, virt_free_cb, LV_EVENT_DELETE, vt);
+    lv_obj_add_event_cb(list, virt_scroll_cb, LV_EVENT_SCROLL, vt);
+    lv_obj_add_event_cb(list, virt_free_cb, LV_EVENT_DELETE, vt);
 
-    s_virt_objs[s_n_virt] = o;
+    s_virt_objs[s_n_virt] = list;
     s_virt_states[s_n_virt] = vt;
     s_n_virt++;
     return vt;
 }
 
 /* Its rows are realised long after build() has returned, so no widget inside a list is recorded. A list whose rows
- * read only their item stays on the patch path as one LUMIP_LIST entry; any other takes the screen off it. @req UI-15 @req DEV-3 */
-/* @cost O(items^2 + template) per build; as each_list, and list_record's walk of its template */
-static __attribute__((noinline)) void build_each(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow,
-                       lumiv_t kids, lumiv_t each)
+ * read only their item stays on the patch path as one LUMIP_LIST entry; any other takes the screen off it. How many items
+ * the caller then builds in place (build_each_in_place()), 0 for a virtualised or empty list. @req UI-15 @req DEV-3 */
+/* @cost O(nodes) per build; nodes = the template's subtree, list_record's walk */
+static __attribute__((noinline)) int build_each(ctx_t *context, lv_obj_t *list, lumiv_t node, flow_t flow,
+                                                lumiv_t kids, lumiv_t each)
 {
-    lumilang_virt_state_t *view = each_list(c, o, node, flow, kids, each);
-    if (c->record && !(view && list_record(c, o, view, each))) lumip_stop_recording();
+    int in_place = 0;
+    lumilang_virt_state_t *view = each_list(context, list, node, flow, kids, each, &in_place);
+    if (in_place || !context->record) return in_place;   /* build_each_in_place() records it */
+    if (!(view && list_record(context, list, view->arr, lumiv_at_scope(view->doc, view->at.node, view->at.fs), each)))
+        lumip_stop_recording();
+    return 0;
 }
 
 /* @cost O(1) per call; bounded: at most 10 digits */
@@ -216,7 +286,11 @@ LEVEL_PART void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t
     /* An arc centres its children as concentric rings and has no `each`: KNOWN_KINDS and count_ignored() say so. @req UI-26 @req UI-15 */
     bool centred = flow == FLOW_CENTER;
     lumiv_t each = centred ? lumiv_none() : lumiv_get_out(node, LUMIK_EACH);
-    if (lumiv_is_obj(each)) { build_each(c, o, node, flow, kids, each); return; }
+    if (lumiv_is_obj(each)) {
+        int in_place = build_each(c, o, node, flow, kids, each);
+        if (in_place) build_each_in_place(c, o, flow, kids, each, in_place);
+        return;
+    }
     LEVEL_FOREACH(k, kids) {
         if (lumiv_vocab(lumiv_get_out(k, LUMIK_TYPE)) == LUMIVV_REPEAT) {
             if (!build_copies(c, o, k, flow)) build_repeat(c, o, k, flow);
@@ -1855,7 +1929,7 @@ static void apply_cols(ctx_t *c, lumiv_t node, const char *tname, unsigned tlen,
             LUMILOG(W, 35, "columns %d is outside 1..%d; laid out as a row",
                      n, LUMILANG_GRID_MAX_COLS);
             c->rep->ignored_props++;
-        } else if ((*grid_rows = grid_row_count(c, node, n)) > LUMILANG_GRID_MAX_ROWS) {
+        } else if ((*grid_rows = grid_row_count(c, node, n, each_room(lumiv_get(node, LUMIK_EACH), false))) > LUMILANG_GRID_MAX_ROWS) {
             /* Refused, not clamped: clamping would stack every child past
              * the last row on top of the ones in it, which reads as a fault
              * somewhere else. The dump reports cols 0. */

@@ -5,8 +5,8 @@
 #endif
 
 /* ------------------------------------------------------- virtualised each -- */
-/* A container bound to a list builds what its viewport shows plus `margin`
- * items either side. Its state is hung on the CONTAINER, freed with the widget,
+/* A container bound to a list that scrolls along it (each_scrolls_along()) builds what its viewport shows plus
+ * `margin` items either side. Its state is hung on the CONTAINER, freed with the widget,
  * because a table keyed by lv_obj_t* would need invalidating on every screen
  * replacement. `pub` is the stable view lumilang_dump.c may read. @req UI-15 */
 typedef struct {
@@ -439,29 +439,68 @@ static bool template_reads_item_only(lumiv_t row)
     return true;
 }
 
-/* `list` as one LUMIP_LIST entry, when its rows read only their item from an array of the state. */
+/* `list` as one LUMIP_LIST entry, when its rows read only their item from `items`, an array of the state. */
 /* @cost O(nodes) per list; as template_reads_item_only */
-static bool list_record(ctx_t *context, lv_obj_t *list, const lumilang_virt_state_t *view, lumiv_t each)
+static bool list_record(ctx_t *context, lv_obj_t *list, lumiv_t items, lumiv_t row, lumiv_t each)
 {
-    if (view->arr.d != context->state.d || !template_reads_item_only(lumiv_at_scope(view->doc, view->at.node, view->at.fs))) return false;
+    if (items.d != context->state.d || !template_reads_item_only(row)) return false;
     return lumip_add(context, list, each, LUMIP_LIST, false) != NULL;
+}
+
+/* Whether a template holds a `set`, which an unrecorded row would ignore. */
+/* @cost O(nodes) per list; nodes = the template's subtree, walked once in preorder */
+static bool template_writes(lumiv_t row)
+{
+    const luminode_doc_t *doc = row.d;
+    if (!luminode_container(luminode_meta(doc, row.h))) return false;
+    uint16_t end = (uint16_t) (row.h + luminode_at(doc, row.h)->pl);
+    for (uint16_t node = row.h; node < end; node = luminode_step(doc, node))
+        if (luminode_key(doc, node) == LUMIK_SET) return true;
+    return false;
+}
+
+/* A list built in place (build_each_in_place()): the array its rows were built from. Tagged by list_place_tag. */
+typedef struct { lumiv_t items; } list_place_t;
+static void list_place_tag(lv_event_t *event) { (void) event; }
+
+/* A list built in place as one LUMIP_LIST entry, its rows then built unrecorded as a virtualised list's are; false when
+ * its rows read the state or write it (a `set` is recorded only on the screen's own build). @req UI-15 @req DEV-3 */
+/* @cost O(nodes) per list; as template_reads_item_only */
+static __attribute__((noinline)) bool list_place_record(ctx_t *context, lv_obj_t *list, lumiv_t items, lumiv_t row, lumiv_t each)
+{
+    if (template_writes(row) || !list_record(context, list, items, row, each)) return false;
+    list_place_t *place = lumilang_calloc(1, sizeof *place);
+    if (!place) return false;   /* counted: the build is refused */
+    place->items = items;
+    lv_obj_add_event_cb(list, list_place_tag, LV_EVENT_DELETE, place);
+    lv_obj_add_event_cb(list, virt_free_cb, LV_EVENT_DELETE, place);
+    return true;
+}
+
+/* The array `list`'s rows were built from, virtualised or in place; NULL for any other object. */
+static lumiv_t *list_items(lv_obj_t *list)
+{
+    lumilang_virt_state_t *view = event_user_data(list, virt_scroll_cb);
+    if (view) return &view->arr;
+    list_place_t *place = event_user_data(list, list_place_tag);
+    return place ? &place->items : NULL;
 }
 
 /* Whether `list` would build the same rows from `array`, an array of `state`. */
 /* @cost O(nodes) per list; nodes = the array's subtree, as luminode_same_value */
 static bool list_holds(lv_obj_t *list, lumiv_t array, lumiv_t state)
 {
-    const lumilang_virt_state_t *view = event_user_data(list, virt_scroll_cb);
-    return view && lumiv_is_arr(array) && array.d == state.d && luminode_same_value(view->arr.d, view->arr.h, array.d, array.h);
+    const lumiv_t *items = list_items(list);
+    return items && lumiv_is_arr(array) && array.d == state.d && luminode_same_value(items->d, items->h, array.d, array.h);
 }
 
 /* `list` reads `array` of the state a patch adopts, its rows kept: the old state is freed next. */
 static void list_restate(lv_obj_t *list, lumiv_t array, lumiv_t state)
 {
     lumilang_virt_state_t *view = event_user_data(list, virt_scroll_cb);
-    if (!view) return;
-    view->state = state;
-    view->arr = array;
+    if (view) view->state = state;
+    lumiv_t *items = list_items(list);
+    if (items) *items = array;
 }
 
 /* Whether a gate's entries hold a list: a flip builds it again with no rows realised, a park keeps them reading a freed state. */
