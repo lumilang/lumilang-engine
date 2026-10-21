@@ -170,6 +170,16 @@ lumilang_err_t lumilang_load_local(const char *doc_json, const char *state_json,
 lumilang_err_t lumilang_load_into_local(lv_obj_t *parent, const char *doc_json, const char *state_json,
                                   lumilang_report_t *report);
 
+/* The host's own document over everything on the glass, the navigation bar and a sheet included, in one holder lumilang
+ * keeps in front on the top layer; `name` (a literal) names it in the tree dump. As lumilang_load_into_local(): events are
+ * local, a load replaces the one up, and a refused load leaves none up. Close deletes it after the event that asked.
+ * The holder takes no press: a press the document's widgets do not take reaches the screen beneath.
+ * @req UI-118 @req UI-20 */
+lumilang_err_t lumilang_overlay_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report);
+void lumilang_overlay_close(void);
+/* The pixels a document is laid out on, the turn applied; false with no display. */
+bool lumilang_display_size(int *width, int *height);
+
 /* What the renderer refused or held of a document since boot, each also logged. */
 typedef struct {
     unsigned percent_of_content;   /* a `%` size of a parent sized by its content, resolved parent first (SEC-22) */

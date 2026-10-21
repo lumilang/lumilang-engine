@@ -2141,6 +2141,47 @@ lumilang_err_t lumilang_load_into_local(lv_obj_t *parent, const char *doc_json, 
     return result;
 }
 
+static lv_obj_t *s_overlay;
+
+static void on_overlay_deleted(lv_event_t *event)
+{
+    if (lv_event_get_target_obj(event) == s_overlay) s_overlay = NULL;   /* its display went, top layer and all */
+}
+
+/* @cost O(len + nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load_into */
+lumilang_err_t lumilang_overlay_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report)
+{
+    if (!name || !doc_json || !report) return LUMILANG_ERR_INVALID_ARG;
+    if (!s_overlay) {
+        s_overlay = lv_obj_create(lv_layer_top());
+        lv_obj_remove_flag(s_overlay, (lv_obj_flag_t) (LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE));   /* TOUCH-2 */
+        lv_obj_set_size(s_overlay, lv_pct(100), lv_pct(100));
+        lv_obj_add_event_cb(s_overlay, on_overlay_deleted, LV_EVENT_DELETE, NULL);
+    }
+    lv_obj_set_user_data(s_overlay, (void *) name);
+    lv_obj_move_to_index(s_overlay, (int32_t) lv_obj_get_child_count(lv_layer_top()) - 1);   /* in front of the bar and a sheet */
+    lumilang_err_t result = lumilang_load_into_local(s_overlay, doc_json, state_json, report);
+    if (result != LUMILANG_OK) lumilang_overlay_close();
+    return result;
+}
+
+void lumilang_overlay_close(void)
+{
+    if (!s_overlay) return;
+    lv_obj_add_flag(s_overlay, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_delete_async(s_overlay);
+    s_overlay = NULL;
+}
+
+bool lumilang_display_size(int *width, int *height)
+{
+    lv_display_t *display = lv_display_get_default();
+    if (!display) return false;
+    *width = (int) lv_display_get_horizontal_resolution(display);
+    *height = (int) lv_display_get_vertical_resolution(display);
+    return true;
+}
+
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load_parsed_into */
 lumilang_err_t lumilang_load_parsed_into_local(lv_obj_t *parent, luminode_doc_t *doc, uint64_t doc_fingerprint, size_t length,
                                           const char *state_json, lumilang_report_t *report)
