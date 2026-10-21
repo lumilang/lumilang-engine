@@ -25,20 +25,21 @@ static bool set_key(uint16_t fs, const char *k, unsigned klen, char *out, size_t
     return lumis_compose(s_scopes_owned, LUMIS_INDEX(fs), LUMIS_KEY, k, klen, out, cap) >= 0;
 }
 
-/* One `set` value as JSON text: a literal, or an `expr` read now, after the
- * keys before it in this `set` were written. False when it is neither. */
-static bool set_text(lumiv_t v, uint16_t fs, char *out, size_t cap)
+/* One `set` expression read against the state as it is now; false when it does not resolve to a finite number. */
+/* @cost O(instr) per expression; as expr_binding_eval */
+static bool set_value(lumiv_t value, uint16_t fs, double *number)
 {
-    if (!lumiv_is_expr_binding(v)) return literal_text(v, out, cap);
-    ctx_t c = screen_ctx(fs);
-    double d = 0.0;
+    ctx_t context = screen_ctx(fs);
     s_lumiexpr_wide = true;   /* float's cancellation would print: 299.4 - 300 reads -0.600006 */
-    bool known = expr_binding_eval(&c, v, 0, 0, &d, NULL);
+    bool known = expr_binding_eval(&context, value, 0, 0, number, NULL);
     s_lumiexpr_wide = false;
-    if (!known || !isfinite(d)) return false;
-    snprintf(out, cap, "%.6g", d);
-    return true;
+    return known && isfinite(*number);
 }
+
+/* Every expression of one action, read before any of its keys is written, one per key the store holds; a set never
+ * runs inside another, so one copy serves. @req FMT-16 */
+static struct { double number[LUMILANG_LOCAL_MAX]; uint16_t known; } s_set_before;
+_Static_assert(LUMILANG_LOCAL_MAX <= 16, "s_set_before.known has a bit per key");
 
 /* The `set` a tap just wrote, for the `emit` beside it to report (on_tap()
  * runs after on_set(), both on the same event). */
@@ -47,18 +48,51 @@ static struct { lv_obj_t *obj; uint16_t set, fs; lv_event_code_t code; } s_set_d
 static uint32_t s_set_writes;
 uint32_t lumilang_set_debug_writes(void) { return s_set_writes; }
 
-/* Each key of the screen document's `set` at `h`, scope `fs`, written locally, the screen redrawn. */
+/* Each expression of `set` read into s_set_before, all against the state before the action. */
+/* @cost O(keys) per action; keys <= LUMILANG_LOCAL_MAX */
+static void set_read_before(lumiv_t set, uint16_t fs)
+{
+    s_set_before.known = 0;
+    int index = 0;
+    LUMIV_FOREACH(value, set) {
+        if (index == LUMILANG_LOCAL_MAX) break;
+        if (lumiv_is_expr_binding(value) && set_value(value, fs, &s_set_before.number[index]))
+            s_set_before.known |= (uint16_t) (1u << index);
+        index++;
+    }
+}
+
+/* Value `index` of the action as JSON text: its expression as read before the action, or its literal. */
+static bool set_text(lumiv_t value, int index, char *out, size_t cap)
+{
+    if (!lumiv_is_expr_binding(value)) return literal_text(value, out, cap);
+    if (!(s_set_before.known >> index & 1u)) return false;
+    snprintf(out, cap, "%.6g", s_set_before.number[index]);
+    return true;
+}
+
+/* Each key of the screen document's `set` at `h`, scope `fs`, written locally from the state before the action, the
+ * screen redrawn. @req FMT-16 */
+/* @cost O(keys + entries x names x instr) per action; keys <= LUMILANG_LOCAL_MAX, past them dropped; then local_repaint()'s patch */
 static lumiv_t set_write(uint16_t h, uint16_t fs)
 {
     lumiv_t set = lumiv_at_scope(s_doc_owned, h, fs);
-    char lit[LUMILANG_LOCAL_VAL], key[LUMILANG_LOCAL_KEY];
-    LUMIV_FOREACH(v, set) {
-        unsigned klen = 0;
-        const char *k = luminode_key_span(v.d, v.h, &klen);
-        if (k && set_key(fs, k, klen, key, sizeof key) && set_text(v, fs, lit, sizeof lit))
-            s_set_writes += local_put(key, (unsigned) strlen(key), lit, false);
+    set_read_before(set, fs);
+    char text[LUMILANG_LOCAL_VAL], key[LUMILANG_LOCAL_KEY];
+    int index = 0;
+    LUMIV_FOREACH(value, set) {
+        unsigned key_length = 0;
+        const char *name = luminode_key_span(value.d, value.h, &key_length);
+        if (index == LUMILANG_LOCAL_MAX) {
+            LUMILOG(W, 164, "set: '%.*s' is past the %d keys one action writes; dropped", (int) key_length, name ? name : "",
+                 LUMILANG_LOCAL_MAX);
+            continue;
+        }
+        if (name && set_key(fs, name, key_length, key, sizeof key) && set_text(value, index, text, sizeof text))
+            s_set_writes += local_put(key, (unsigned) strlen(key), text, false);
         else LUMILOG(W, 64, "set: '%.*s' is not a number, a boolean, a short plain string or an expression that resolves",
-                  (int) klen, k ? k : "");
+                  (int) key_length, name ? name : "");
+        index++;
     }
     local_repaint(false, false);
     return set;
@@ -79,8 +113,8 @@ static void on_set(lv_event_t *e)
     s_set_done.code = lv_event_get_code(e);
 }
 
-/* An `emit` beside a `set` reports each number it wrote, `from` its key, as
- * `on.drag_end` does; false when it wrote none. @req UI-57 */
+/* An `emit` beside a `set` reports each number it wrote, `from` its key, as `on.drag_end` does, once every key is
+ * written (on_tap() runs after on_set()); false when it wrote none. @req UI-57 @req FMT-16 */
 static bool set_reported(uint16_t h, uint16_t fs, const char *verb)
 {
     bool any = false;

@@ -389,7 +389,7 @@ const char *lumilang_swipe_verb(const char *dir)
 }
 
 /* main.c's callback says a bare emit as @@VERB, so no @@FEV of its own. */
-/* @cost O(depth x sheets) per swipe; as verb_report */
+/* @cost O(depth x sheets + entries x names x instr) per swipe; as verb_report, and set_write() for a swipe that sets */
 bool lumilang_swipe(const char *travel)
 {
     if (!lumilang_swipe_verb(travel)) return false;

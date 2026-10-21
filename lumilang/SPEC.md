@@ -1550,10 +1550,15 @@ writes each key to the device's own state: bound nodes redraw at once,
 and the value is pending as a released drag's is (§6, Drag): it holds until
 the server's value equals it, or until the server's value has changed and
 about 3 s have passed since the write (`UI-57`). A value
-is a literal or an expression over state, read at the tap after the keys
-before it were written: `{"set": {"sp": {"expr": "clamp(sp + 0.5, 16, 30)"}}}`.
-`set` and `emit` may share one action; the emit then reports each number the
-set wrote, `from` its key, as `on.drag_end` does.
+is a literal or an expression over state: `{"set": {"sp": {"expr": "clamp(sp + 0.5, 16, 30)"}}}`.
+Every expression of one action reads the state from before the action, and
+then all its keys are written together (`FMT-16`), so key order means nothing:
+`{"a": {"expr": "b"}, "b": {"expr": "a"}}` swaps them. One action writes at
+most 16 keys, as many as the device's local store holds; a key past them is
+dropped and logged. `set` and `emit` may share one action. The emit's verb is
+the one built, and once every key is written the emit reports each number the
+set wrote, `from` its key, as `on.drag_end` does. Every number is reported,
+scratch keys included, so a value the server needs belongs in a key of its own.
 `hold` — `"on": {"hold": {"emit": ...}}` — is delivered on a long press; a
 node with only `hold` is still a target. `drag`, `drag_end` and
 `drag_cancel` are a drag node's own (§6, Drag).
