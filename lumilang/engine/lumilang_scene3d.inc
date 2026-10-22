@@ -59,8 +59,8 @@ typedef struct {
 /* A face this update fills: seen, and not wholly under a decal. */
 static inline bool s3_filled(const s3_face_t *f) { return (f->flags & (S3F_VIS | S3F_UNDER)) == S3F_VIS; }
 
-/* A coordinate of a decal's point that reads state: re-read on every update that moves a key. */
-typedef struct { uint16_t v, node; uint8_t axis; } s3_dyn_t;
+/* A coordinate of a decal's point that reads state: re-read on an update that moves a key it read (`km`, SHAPES_KEY_*). */
+typedef struct { uint16_t v, node; uint8_t axis, km; } s3_dyn_t;
 
 /* One drawn thing: a solid, a decal (after its parent), a ground face or line, a box at a world point, a shadow. */
 typedef struct {
@@ -527,7 +527,7 @@ SCENE_INLINE float scene_corner_read(s3_t *scene, ctx_t *context, s3_item_t *ite
     bool bound = false;
     float coordinate = s3_coord(context, value, &bound);
     scene->wv[vertex][axis] = s3_q8(coordinate);
-    if (bound) scene->dyn[scene->n_dyn++] = (s3_dyn_t) { vertex, value.h, (uint8_t) axis };
+    if (bound) scene->dyn[scene->n_dyn++] = (s3_dyn_t) { vertex, value.h, (uint8_t) axis, 0xFF };
     item->dyn_pts |= bound;
     return coordinate;
 }
@@ -1618,22 +1618,27 @@ static void s3_layout(s3_t *g)
 
 static lumiv_t s3_state(const s3_t *g) { return lumilang_live_state(g->doc, g->state); }
 
-/* The bound points read again; whether one moved, and then the bounds, centres and normals that follow them. */
-/* @cost O(dyn x instr + items x pts) per update; as s3_coord and s3_bounds; bounded: items re-bound only when a point moved */
-static bool s3_read_points(s3_t *g, ctx_t *c)
+/* The bound points whose keys moved read again; whether one moved, and then the bounds, centres and normals that follow. */
+/* @cost O(dyn x instr + items x pts) per update; as s3_coord and s3_bounds; bounded: a point re-read only when a key it
+ * read moved, items re-bound only when a point moved */
+static bool scene_read_points(s3_t *scene, ctx_t *context, uint8_t keys, bool all)
 {
     bool points = false;
-    for (uint16_t d = 0; d < g->n_dyn; d++) {
-        bool dyn = false;
-        int16_t q = s3_q8(s3_coord(c, lumiv_at_scope(g->doc, g->dyn[d].node, g->scope), &dyn));
-        points |= q != g->wv[g->dyn[d].v][g->dyn[d].axis];
-        g->wv[g->dyn[d].v][g->dyn[d].axis] = q;
+    for (uint16_t index = 0; index < scene->n_dyn; index++) {
+        s3_dyn_t *point = &scene->dyn[index];
+        if (!all && !(point->km & keys)) continue;
+        bool bound = false;
+        s_tr_bits = 0;
+        int16_t quantised = s3_q8(s3_coord(context, lumiv_at_scope(scene->doc, point->node, scene->scope), &bound));
+        point->km = s_tr_bits;
+        points |= quantised != scene->wv[point->v][point->axis];
+        scene->wv[point->v][point->axis] = quantised;
     }
-    for (uint16_t k = g->n_item; points && k-- > 0;) {   /* kids before the box that holds them */
-        s3_item_t *it = &g->item[k];
-        if (!it->dyn_pts && !(it->kind == S3_BILL && it->kids)) continue;
-        s3_bounds(g, k, it->dyn_pts);
-        if (it->kind == S3_FACE && it->nf) s3_normal(g, &g->face[it->f0], NULL, false);
+    for (uint16_t item_index = scene->n_item; points && item_index-- > 0;) {   /* kids before the box that holds them */
+        s3_item_t *item = &scene->item[item_index];
+        if (!item->dyn_pts && !(item->kind == S3_BILL && item->kids)) continue;
+        s3_bounds(scene, item_index, item->dyn_pts);
+        if (item->kind == S3_FACE && item->nf) s3_normal(scene, &scene->face[item->f0], NULL, false);
     }
     return points;
 }
@@ -1658,7 +1663,7 @@ static S3_ONCE bool s3_read(s3_t *g, ctx_t *c, uint8_t keys, bool all, bool *mov
         }
         g->view_km = s_tr_bits;
     }
-    *moved |= s3_read_points(g, c);
+    *moved |= scene_read_points(g, c, keys, all);
     bool changed = *moved;
     for (uint16_t k = 0; k < g->n_item; k++) {
         s3_item_t *it = &g->item[k];
