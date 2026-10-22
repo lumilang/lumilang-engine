@@ -771,6 +771,18 @@ static void patch_geometry(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *mov
     else if (e->kind == LUMIP_SHAPES) shapes_patch(e->obj, c->state, moved);
 }
 
+/* A button's or arc's bound text that is no string: its label hidden, as build_text() leaves it; whether it is. @req DEV-3 */
+/* @cost O(nodes + shapes x pts) per hide; as ink_set_hidden */
+static bool text_sub_hidden(const lumip_entry_t *e, lumiv_t v, int *moved)
+{
+    bool hide = !lumiv_is_str(v);
+    if (hide != lv_obj_has_flag(e->obj, LV_OBJ_FLAG_HIDDEN)) {
+        ink_set_hidden(e->obj, hide);   /* its ink, not its box */
+        (*moved)++;
+    }
+    return hide;
+}
+
 /* Only a turn that moved a pixel repaints. @req UI-50 */
 /* @cost O(ptx x instr) per entry; as line_layout */
 static void patch_line_rotate(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
@@ -786,8 +798,10 @@ static void patch_line_rotate(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *
     line_repaint(ld, &was, line_project(ld, ld->lay_w, ld->lay_h), moved);
 }
 
+/* @cost O(texts + nodes + shapes x pts) per entry; as label_text, and text_sub_hidden for a button's text */
 static void patch_text_value(lumip_entry_t *e, const ctx_t *c, lumiv_t v, int *moved)
 {
+    if (e->kind == LUMIP_TEXT_SUB && text_sub_hidden(e, v, moved)) return;
     char tb[LUMILANG_TEXT_MAX];
     const char *str = label_text(c, v, lumiv_at_scope(s_doc_owned, e->binding, lumip_scope_of(e)), tb, sizeof tb);
     if (!str) str = "";
@@ -1043,9 +1057,6 @@ LUMILANG_HOT static bool entry_holds(const lumip_entry_t *e, ctx_t *c)
     if (e->kind == LUMIP_COND) return entry_truthy(e, c, binding) == !!(e->flags & LUMIP_BUILT_AS);
     if (e->kind == LUMIP_VERB) return verb_unchanged(e->obj, entry_bound(e, c, binding));
     if (e->kind == LUMIP_LIST) return list_holds(e->obj, entry_bound(e, c, binding), c->state);
-    /* If the text is not a string now, a rebuild would not make this label at
-     * all - and a patch cannot delete a widget it was told to write to. */
-    if (e->kind == LUMIP_TEXT_SUB) return lumiv_is_str(entry_bound(e, c, binding));
     return true;
 }
 
@@ -1075,7 +1086,8 @@ static bool entry_holds_keyed(lumip_entry_t *e, ctx_t *c)
     return h;
 }
 
-/* Pass one: LUMIPC_FLIP when a COND of this table's own moved, LUMIPC_REBUILD when only a rebuild follows; dirty gates marked. */
+/* Pass one: LUMIPC_FLIP when a COND of this table's own moved, LUMIPC_REBUILD when an entry of its own no longer holds; dirty gates
+ * marked, a gate whose entry no longer holds among them (#3139). */
 /* @cost O(fp x (names + texts + instr)) per patch; fp = patch entries */
 static int lumip_check(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c)
 {
@@ -1089,12 +1101,11 @@ static int lumip_check(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c)
             if (e->kind != LUMIP_COND && !entry_holds_keyed(e, c)) r = LUMIPC_REBUILD;
             continue;
         }
-        int g = !entry_holds_keyed(e, c) ? LUMIPC_FLIP
-              : e->gate->park & PARK_ON ? LUMIPC_OK   /* parked: unread until it shows */
-              : lumip_check(e->gate->e, gate_scope(e->gate), e->gate->n, c);
-        e->flags = (uint8_t) (g == LUMIPC_FLIP ? e->flags | LUMIP_DIRTY : e->flags & ~LUMIP_DIRTY);
-        s_n_dirty += g == LUMIPC_FLIP;
-        if (g == LUMIPC_REBUILD) r = LUMIPC_REBUILD;
+        /* parked: unread until it shows; anything of its own that moved or no longer holds builds it again, not the screen */
+        bool g = !entry_holds_keyed(e, c)
+              || (!(e->gate->park & PARK_ON) && lumip_check(e->gate->e, gate_scope(e->gate), e->gate->n, c) != LUMIPC_OK);
+        e->flags = (uint8_t) (g ? e->flags | LUMIP_DIRTY : e->flags & ~LUMIP_DIRTY);
+        s_n_dirty += g;
     }
     lumip_walk_end(was);
     return r;
@@ -1734,6 +1745,41 @@ static lv_obj_t *fresh_screen(lv_obj_t *old)
 }
 
 static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report);
+
+/* The screen up is the retained document's, so it can be built again from that tree. */
+static bool retained_up(void)
+{
+    lv_obj_t *up = lv_screen_active();
+    return s_doc_owned && up && up == s_tracked_scr;
+}
+
+/* The retained document built again against a new state, its tree reused rather than its text parsed a second time
+ * beside it (#3139); a refused build puts the previous state's screen back. @req DEV-3 @req DEV-9 */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
+static lumilang_err_t rebuild_retained(const char *state_json, lumilang_report_t *report)
+{
+    lv_obj_t *old = lv_screen_active();
+    parsed_t q = retained_parsed();
+    bool nomem;
+    luminode_doc_t *st = q.state = parse_state(state_json, &nomem);
+    if (nomem) return LUMILANG_ERR_NO_MEM;   /* before the screen up is touched */
+    local_on_server(st);
+    lv_obj_t *scr = fresh_screen(old);
+    expr_pool_hold();   /* the same document: what the old screen compiled, the new one takes again */
+    swap_out(scr, old);
+    lumilang_err_t err = build_screen(scr, &q, report);
+    expr_pool_unhold();
+    if (err != LUMILANG_OK) {
+        luminode_free(st);
+        restore_screen(scr, err);
+        return err;
+    }
+    luminode_free(s_state_owned);
+    s_state_owned = st;
+    track_screen(scr, report);
+    return LUMILANG_OK;
+}
+
 static lumilang_err_t render_tree_doc(luminode_doc_t *doc, uint64_t fp, size_t len,
                                  const char *state_json, lumilang_report_t *report);
 
@@ -1753,8 +1799,10 @@ lumilang_err_t lumilang_load(const char *doc_json, const char *state_json,
     /* A patch or a skip never reaches render_tree(), so the memo is cleared here. */
     when_memo_clear();
 
-    if (same_keys() && same_document(doc_json) && patch_or_skip(state_json, report))
-        return LUMILANG_OK;
+    if (same_keys() && same_document(doc_json)) {
+        if (patch_or_skip(state_json, report)) return LUMILANG_OK;
+        if (retained_up()) return rebuild_retained(state_json, report);
+    }
 
     /* Before anything on the glass is touched, so a document that fits no panel
      * costs a log line in either ordering below. */
@@ -1798,9 +1846,12 @@ lumilang_err_t lumilang_load_parsed(luminode_doc_t *doc, uint64_t fp, size_t len
         return LUMILANG_ERR_INVALID_STATE;
     }
     when_memo_clear();
-    if (same_keys() && same_identity(fp, len) && patch_or_skip(state_json, report)) {
-        luminode_free(doc);
-        return LUMILANG_OK;
+    if (same_keys() && same_identity(fp, len)) {
+        bool done = patch_or_skip(state_json, report);
+        if (done || retained_up()) {
+            luminode_free(doc);   /* the same tree is up: freed before a rebuild, not held beside it */
+            return done ? LUMILANG_OK : rebuild_retained(state_json, report);
+        }
     }
     return render_tree_doc(doc, fp, len, state_json, report);
 }
@@ -1847,32 +1898,13 @@ lumilang_err_t lumilang_patch(const char *state_json, lumilang_report_t *report)
 {
     if (!report) return LUMILANG_ERR_INVALID_ARG;
     memset(report, 0, sizeof(*report));
-    lv_obj_t *old = lv_screen_active();
     /* An app's state never reaches a local screen, whose bound verbs its host trusts. @req SEC-20 */
-    if (!s_doc_owned || !old || old != s_tracked_scr || s_doc_local) return LUMILANG_ERR_INVALID_STATE;
+    if (!retained_up() || s_doc_local) return LUMILANG_ERR_INVALID_STATE;
     when_memo_clear();
     if (same_keys() && patch_or_skip(state_json, report)) return LUMILANG_OK;
-
-    parsed_t q = retained_parsed();
-    bool nomem;
-    luminode_doc_t *st = q.state = parse_state(state_json, &nomem);
-    if (nomem) return LUMILANG_ERR_NO_MEM;   /* before the screen up is touched */
-    local_on_server(st);
-    lv_obj_t *scr = fresh_screen(old);
-    expr_pool_hold();   /* the same document: what the old screen compiled, the new one takes again */
-    swap_out(scr, old);
-    lumilang_err_t err = build_screen(scr, &q, report);
-    expr_pool_unhold();
-    if (err != LUMILANG_OK) {
-        luminode_free(st);
-        restore_screen(scr, err);
-        return err;
-    }
-    luminode_free(s_state_owned);
-    s_state_owned = st;
-    track_screen(scr, report);
-    return LUMILANG_OK;
+    return rebuild_retained(state_json, report);
 }
+
 
 /* A local write the patch pass could not follow: the retained document and
  * state built again, with the device's own values read first. Deferred out

@@ -1404,24 +1404,19 @@ static void build_text(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
         str = label_text(c, sv, txt, tb, sizeof tb);
         build_label_text(c, o, node, txt, str);
         label_reserve(c, o, node, txt, tb, sizeof tb);
-    } else if (str) {
-        /* The one place a child is positioned rather than flowed. */
+    } else if (str || (state_binding(txt) && c->record && !s_lumip_unpatchable)) {
+        /* The one place a child is positioned rather than flowed. A bound text that is no string is a hidden caption,
+         * so the patch shows it when one comes (#3139): LVGL lays out and draws a hidden child as none. */
         lv_obj_t *caption = batch_rearm(text_create(o));
-        text_set(caption, str);
+        text_set(caption, str ? str : "");
+        if (!str) lv_obj_add_flag(caption, LV_OBJ_FLAG_HIDDEN);
         lv_obj_center(caption);
         c->text_label = true;
         apply_styles(c, caption, node);
         c->text_label = false;
         batch_finish(caption);
         c->rep->nodes++;
-        /* This label exists only because the text resolved to a string, and
-         * the patch keeps that side condition. */
         if (state_binding(txt)) lumip_add(c, caption, txt, LUMIP_TEXT_SUB, true);
-    } else if (state_binding(txt)) {
-        /* Resolved to nothing, so no label was made. A later state with a
-         * string is a widget APPEARING, which the recording cannot express:
-         * there is no widget to hang the entry on. */
-        if (c->record) lumip_stop_recording();
     }
 }
 

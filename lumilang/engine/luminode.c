@@ -227,6 +227,7 @@ struct luminode_stream {
     luminode_err_t    err;
     luminode_pos_t    at, str_at, err_at;   /* the byte being read, the open quote, the refusal */
     char           last;                 /* the last byte seen between tokens */
+    uint8_t        whole;                /* a text fed whole and shorter than a chunk: its length while the first pool block is cut to it */
     unsigned       node_tab, pool_tab, unk_cap;
     unsigned       blk_chunks, packed;      /* the last pool block's size; pool bytes without padding */
     slot_t        *slot;
@@ -356,17 +357,42 @@ static int slots_grow(luminode_stream_t *b)
     return 1;
 }
 
+/* The pool bytes its blocks hold: whole chunks, or a first block cut to a short whole text. */
+static unsigned pool_cap(const luminode_stream_t *b)
+{
+    return b->whole && b->doc->pool_chunks == 1 ? b->whole + 1u : (unsigned) b->doc->pool_chunks << LUMINODE_POOL_SHIFT;
+}
+
+/* A first block cut short, made a whole chunk before anything follows it (an escaped name pools raw and decoded, so a
+ * text can outgrow it): a block's padding is read chunk by chunk (luminode_same). */
+static int pool_widen(luminode_stream_t *b)
+{
+    unsigned had = b->whole + 1u;
+    char *base = b->doc->pool[0] - 1, *t = luminode_mem(base, LUMINODE_POOL_CHUNK, true);
+    if (!t) return fail(b, LUMINODE_E_NOMEM);
+    memset(t + had, 0, LUMINODE_POOL_CHUNK - had);
+    b->doc->pool[0] = t + 1;
+    b->whole = 0;
+    return 1;
+}
+
 /* A new pool block after the last: twice the last (256 B .. 4 KB), or what
- * `n` needs. The last block's unused tail is padding. */
+ * `n` needs; a first block only as long as a short whole text (#3139): a string pools in the bytes it is written in,
+ * its NUL in a quote's or a delimiter's place. The last block's unused tail is padding. @req CAP-5 */
 static int pool_block(luminode_stream_t *b, unsigned n)
 {
     luminode_doc_t *d = b->doc;
     unsigned k = d->pool_chunks, m = b->blk_chunks ? b->blk_chunks * 2u : 1u;
+    if (b->whole && k == 1) {
+        if (!pool_widen(b)) return 0;
+        if (d->text_len + n <= LUMINODE_POOL_CHUNK) return 1;
+    }
     if (m > POOL_BLOCK_MAX) m = POOL_BLOCK_MAX;
     if (m << LUMINODE_POOL_SHIFT < n) m = (n + LUMINODE_POOL_CHUNK - 1u) >> LUMINODE_POOL_SHIFT;
     if ((k + m) << LUMINODE_POOL_SHIFT > LUMINODE_MAX_POOL + 1u) return fail(b, LUMINODE_E_TOO_BIG);
     if (!grow(b, &d->pool, &b->pool_tab, k + m, sizeof *d->pool)) return 0;
-    char *block = luminode_mem_zero(m, LUMINODE_POOL_CHUNK, true);
+    if (k || n > b->whole + 1u) b->whole = 0;
+    char *block = luminode_mem_zero(1, b->whole ? b->whole + 1u : m << LUMINODE_POOL_SHIFT, true);
     if (!block) return fail(b, LUMINODE_E_NOMEM);
     for (unsigned j = 0; j < m; j++) d->pool[k + j] = block + (j << LUMINODE_POOL_SHIFT) + !j;
     d->pool_chunks = (uint16_t) (k + m);
@@ -380,7 +406,7 @@ static int pool_block(luminode_stream_t *b, unsigned n)
 static int pool_place(luminode_stream_t *b, unsigned n, uint16_t *off)
 {
     luminode_doc_t *d = b->doc;
-    if (d->text_len + n > (unsigned) d->pool_chunks << LUMINODE_POOL_SHIFT && !pool_block(b, n)) return 0;
+    if (d->text_len + n > pool_cap(b) && !pool_block(b, n)) return 0;
     if (d->text_len + n > LUMINODE_MAX_POOL) return fail(b, LUMINODE_E_TOO_BIG);
     *off = d->text_len;
     d->text_len = (uint16_t) (d->text_len + n);
@@ -970,7 +996,10 @@ luminode_doc_t *luminode_parse_at(const char *text, size_t len, luminode_err_t *
     if (!err) err = &dummy;
     if (!text) { *err = LUMINODE_E_SYNTAX; return NULL; }
     luminode_stream_t *b = luminode_stream_new();
-    if (b) luminode_stream_feed(b, text, len);
+    if (b) {
+        b->whole = len < LUMINODE_POOL_CHUNK ? (uint8_t) len : 0;
+        luminode_stream_feed(b, text, len);
+    }
     return luminode_stream_finish_at(b, err, at);
 }
 

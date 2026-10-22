@@ -134,13 +134,13 @@ def keypad_doc():
     return {"lumilang": 1, "id": "keys", "root": {"type": "col", "width": "fill", "height": "fill", "padding": "3mm",
                                                "gap": "1mm", "children": [
         {"type": "row", "width": "fill", "height": "6mm", "gap": "1mm", "children": [{"type": "repeat", "count": 3, "children": [key]}]},
-        {"type": "button", "text": {"$": "gone"}}]}}
+        {"type": "button", "text": "b", "on": {"tap": {"emit": {"$": "verb"}}}}]}}
 
 
 def check_keys(r):
     """Keys by instance: a key's motion carried across a rebuild lands on that key, not its siblings."""
-    rb = r.state("k-rb", [{"gone": "x"}, {"gone": 1}])   # a bound text turning into a number: no patch follows it
-    same = r.state("k-same", [{"gone": "x"}, {"gone": "x"}])
+    rb = r.state("k-rb", [{"verb": "b.x"}, {"verb": "b.y"}])   # a bound verb that moves: no patch follows it
+    same = r.state("k-same", [{"verb": "b.x"}, {"verb": "b.x"}])
     a = r.png(keypad_doc(), "--state", rb, "--step-ms", 150, "--tap", "k_1@100", "--tick", 300)
     b = r.png(keypad_doc(), "--state", same, "--step-ms", 150, "--tap", "k_1@100", "--tick", 300)
     if not (a and b):
