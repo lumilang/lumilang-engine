@@ -343,7 +343,10 @@ typedef struct {
     uint64_t union_pixels, changed_pixels, idle_excess;
     unsigned built, needed, frames;
     bool screen_rebuilt, layer_moved, tree_moved;
+    const char *why_screen, *why_gate;   /* the engine's (LUMILANG_PATCH_WHY) */
 } patch_cost_t;
+
+extern const char *lumilang_patch_why_screen, *lumilang_patch_why_gate;
 
 /* Frames until QUIET_FRAMES in a row flush nothing, at most `most`; the frames run. */
 static unsigned settled(unsigned most)
@@ -400,6 +403,8 @@ static bool patch_measured(const char *doc, const char *before, const char *afte
     cost_probe_begin();
     lumilang_report_t report;
     lumilang_patch(after, &report);
+    cost->why_screen = lumilang_patch_why_screen;
+    cost->why_gate = lumilang_patch_why_gate;
     if (full) cost->frames = settled(SETTLE_FRAMES_MAX);
     else lv_obj_update_layout(lv_screen_active());   /* no frame: a frame's work follows the clock, not padding */
     cost_probe_end(cost->counts);
@@ -491,18 +496,24 @@ static void found(const char *signature, const char *format, ...)
     abort();
 }
 
+static const char *why_or_unnamed(const char *why) { return why ? why : "unnamed"; }
+
 static void built_judged(const patch_cost_t *cost, bool keys_moved)
 {
     s_names.count = 0;
     if (cost->built < cost->needed + BUILT_PAST_CHANGED) return;
     char signature[SIGNATURE_BYTES], builder[NAME_BYTES];
     if (cost->screen_rebuilt) {   /* unseen: no widget's class, box or text moved */
-        snprintf(signature, sizeof signature, "screen-rebuilt:%s",
-                 cost->layer_moved ? "layer" : keys_moved ? "keys" : cost->needed ? "value" : "unseen");
+        snprintf(signature, sizeof signature, "screen-rebuilt:%s%s%s",
+                 cost->layer_moved ? "layer" : keys_moved ? "keys" : cost->needed ? "value" : "unseen",
+                 cost->layer_moved || keys_moved ? "" : ":",
+                 cost->layer_moved || keys_moved ? "" : why_or_unnamed(cost->why_screen));
     } else {   /* a class pick rebuilds the tree it had; a visibility or repeat change moves the widget count */
         builder_of(&s_first_built, builder, sizeof builder);
-        snprintf(signature, sizeof signature, "built-past-change:%s:%s", builder,
-                 cost->tree_moved ? "tree-moved" : "same-tree");
+        bool named = cost->tree_moved && !strcmp(builder, "gate_flip");   /* a hide, a show or a pick: one cause each */
+        snprintf(signature, sizeof signature, "built-past-change:%s:%s%s%s", builder,
+                 cost->tree_moved ? "tree-moved" : "same-tree", named ? ":" : "",
+                 named ? why_or_unnamed(cost->why_gate) : "");
     }
     found(signature, "%u widgets built, %u changed", cost->built, cost->needed);
 }
@@ -576,10 +587,11 @@ static void patch_printed(const patch_cost_t *cost, double growth)
     if (!getenv("FUZZ_LUMILANG_COUNTERS")) return;
     fprintf(stderr, "@@PATCHPERF {\"built\":%u,\"changed_widgets\":%u,\"screen_rebuilt\":%d,\"layer_moved\":%d,"
             "\"union_px\":%llu,\"changed_px\":%llu,\"idle_excess_px\":%llu,\"frames\":%u,\"work_units\":%llu,"
-            "\"growth\":%.3f}\n", cost->built, cost->needed, cost->screen_rebuilt, cost->layer_moved,
+            "\"growth\":%.3f,\"why\":\"%s/%s\"}\n", cost->built, cost->needed, cost->screen_rebuilt, cost->layer_moved,
             (unsigned long long) cost->union_pixels, (unsigned long long) cost->changed_pixels,
             (unsigned long long) cost->idle_excess, cost->frames,
-            (unsigned long long) cost->counts[COST_WORK_UNITS], growth);
+            (unsigned long long) cost->counts[COST_WORK_UNITS], growth,
+            why_or_unnamed(cost->why_screen), why_or_unnamed(cost->why_gate));
 }
 
 /* Every bound judged, libFuzzer's levels raised: excess widgets, excess pixels over changed, work, growth. */

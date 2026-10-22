@@ -86,14 +86,16 @@ more is patched again, without frames, beside 0, 16, 32 and 48 unrelated labels.
 
 | signature | when |
 |---|---|
-| `screen-rebuilt:layer`, `:keys`, `:unseen`, `:value` | the screen was built again, 4 widgets or more past those changed: a layer moved, the key set changed, no widget changed, or another value |
-| `built-past-change:HANDLER:same-tree`, `:tree-moved` | the same inside the screen: HANDLER is the patch handler under `lumilang_patch()` the first widget hangs from (`gate_flip`, `list_patch`); a class pick keeps the widget count, a visibility or repeat change moves it |
+| `screen-rebuilt:layer`, `:keys`, `:unseen:WHY`, `:value:WHY` | the screen was built again, 4 widgets or more past those changed: a layer moved, the key set changed, no widget changed, or another value; WHY is the engine's reason the patch fell back (`route`, `ease`, `verb`, `text`, `cond`, ...) |
+| `built-past-change:HANDLER:same-tree`, `:tree-moved` | the same inside the screen: HANDLER is the patch handler under `lumilang_patch()` the first widget hangs from (`gate_flip`, `list_patch`); a class pick keeps the widget count, a visibility or repeat change moves it; a `gate_flip` that moves it adds the engine's WHY (`shown`, `pick`, `hide-unparkable`, `inner-hidden`, ...) |
 | `invalidated-past-change:CALLER<ENGINE>` | nothing built, 10 % of the screen or more invalidated past what changed and over 16 times it; the stack that asked for the most pixels, named as `tools/invalscan.py` names it |
 | `super-linear:COUNTER` | the second and third 16 labels each add over twice the first's work, and a quarter of the patch's own; COUNTER grew most so |
 
 The bounds come from the survey's 7,066 steps: 4 widgets is met by 88 % of its class picks that rebuild (#3100) and
 by every layer rebuild (#3099); 16 times flags the shapes (#1797), list (#373) and clock-hand (#3104) causes and keeps
-the repaints it called proportionate under. `patchperf.known` lists the signatures already filed, each with its issue:
+the repaints it called proportionate under. WHY comes from `lumilang.c` built with `-DLUMILANG_PATCH_WHY`, which only the
+fuzz build defines, so one known cause does not hide another that ends in the same rebuild. `patchperf.known` lists
+the signatures already filed, each with its issue:
 those pass, logged to `FUZZ_LUMILANG_KNOWN_LOG` (the nightly summary counts them). `FUZZ_LUMILANG_COUNTERS=1` prints an
 input's `@@PATCHPERF` line; `FUZZ_LUMILANG_PATCHPERF_ONLY=SIGNATURE` stops on that one alone (triage minimises with it;
 a name no finding has measures without stopping), and an abort lists the frames it was signed by.

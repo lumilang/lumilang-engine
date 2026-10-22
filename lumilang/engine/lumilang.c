@@ -1061,6 +1061,50 @@ LUMILANG_HOT static bool entry_holds(const lumip_entry_t *e, ctx_t *c)
 }
 
 enum { LUMIPC_OK, LUMIPC_FLIP, LUMIPC_REBUILD };
+
+/* Why the last lumilang_patch() built, the screen's cause and its first gate's; lumilang/fuzz's patchperf names (CI-33). */
+#ifdef LUMILANG_PATCH_WHY
+const char *lumilang_patch_why_screen, *lumilang_patch_why_gate;
+static const char *s_why_check;
+static uint8_t s_why_inner;   /* PARK_INNER bits of the COND that flipped inside the gate lumip_check() reads */
+#define WHY_SCREEN(why) ((void) (lumilang_patch_why_screen || (lumilang_patch_why_screen = (why))))
+#define WHY_GATE(why) ((void) (lumilang_patch_why_gate || (lumilang_patch_why_gate = (why))))
+#define WHY_CHECK(why) ((void) (s_why_check || (s_why_check = (why))))
+#define WHY_RESET() ((void) (lumilang_patch_why_screen = lumilang_patch_why_gate = s_why_check = NULL))
+#define WHY_FLIPPED(t, e) \
+    (WHY_CHECK((t) == s_fp ? "cond" : NULL), (void) (s_why_inner = PARK_INNER | ((e)->obj ? 0 : PARK_INNER_HID)))
+#define WHY_REBUILT(e) WHY_CHECK((e)->kind == LUMIP_VERB ? "verb" : (e)->kind == LUMIP_LIST ? "list" : "text")
+#define WHY_INNER_RESET() ((void) (s_why_inner = 0))
+#define WHY_MARKED(gate, flipped) why_marked((gate), (flipped))
+#define WHY_REFUSED(up) WHY_SCREEN(s_rt ? "route" : (up) ? "held" : "room")
+#define WHY_FAILED(mark) WHY_SCREEN(s_ease_missed ? "ease" : s_mem_refused != (mark) ? "memory" : "gate-build")
+#define WHY_FALLBACK(ok) ((void) ((ok) || (WHY_SCREEN(s_why_check ? s_why_check : "patch"), 0)))
+
+static void why_marked(struct gate_s *gate, bool flipped)
+{
+    if (!flipped) return;
+    gate->park = (uint8_t) ((gate->park & ~(PARK_INNER | PARK_INNER_HID)) | s_why_inner);
+}
+
+static const char *why_gate(const struct gate_s *gate)
+{
+    if (!(gate->bits & GATE_UP)) return "shown";
+    if (gate->park & PARK_INNER) return gate->park & PARK_INNER_HID ? "inner-hidden" : "inner-pick";
+    if (!(gate->park & PARK_HID)) return "pick";
+    return gate->park & PARK_OK ? "hide-refused" : "hide-unparkable";
+}
+#else
+#define WHY_SCREEN(why) ((void) 0)
+#define WHY_GATE(why) ((void) 0)
+#define WHY_RESET() ((void) 0)
+#define WHY_FLIPPED(t, e) ((void) 0)
+#define WHY_REBUILT(e) ((void) 0)
+#define WHY_INNER_RESET() ((void) 0)
+#define WHY_MARKED(gate, flipped) ((void) 0)
+#define WHY_REFUSED(up) ((void) 0)
+#define WHY_FAILED(mark) ((void) 0)
+#define WHY_FALLBACK(ok) ((void) 0)
+#endif
 static int s_n_dirty;   /* gates lumip_check() marked LUMIP_DIRTY */
 
 /* Like entry_holds(), but a finger's write skips an entry that read none of the keys it moved, and a gate's condition is
@@ -1094,17 +1138,25 @@ static int lumip_check(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c)
     lumip_walk_t was = lumip_walk(t, scope);
     int r = LUMIPC_OK;
     for (int at = 0; r == LUMIPC_OK && at < n; at++)   /* indexed: `t` is NULL when there are none */
-        if (t[at].kind == LUMIP_COND && !lumip_gated(&t[at]) && !entry_holds_keyed(&t[at], c)) r = LUMIPC_FLIP;
+        if (t[at].kind == LUMIP_COND && !lumip_gated(&t[at]) && !entry_holds_keyed(&t[at], c)) {
+            r = LUMIPC_FLIP;
+            WHY_FLIPPED(t, &t[at]);
+        }
     for (int at = 0; r == LUMIPC_OK && at < n; at++) {
         lumip_entry_t *e = &t[at];
         if (!lumip_gated(e)) {
-            if (e->kind != LUMIP_COND && !entry_holds_keyed(e, c)) r = LUMIPC_REBUILD;
+            if (e->kind != LUMIP_COND && !entry_holds_keyed(e, c)) {
+                r = LUMIPC_REBUILD;
+                WHY_REBUILT(e);
+            }
             continue;
         }
         /* parked: unread until it shows; anything of its own that moved or no longer holds builds it again, not the screen */
+        WHY_INNER_RESET();
         bool g = !entry_holds_keyed(e, c)
               || (!(e->gate->park & PARK_ON) && lumip_check(e->gate->e, gate_scope(e->gate), e->gate->n, c) != LUMIPC_OK);
         e->flags = (uint8_t) (g ? e->flags | LUMIP_DIRTY : e->flags & ~LUMIP_DIRTY);
+        WHY_MARKED(e->gate, g);
         s_n_dirty += g;
     }
     lumip_walk_end(was);
@@ -1261,7 +1313,10 @@ static bool gate_show(lumip_entry_t *t, int i, ctx_t *c, int *moved)
     int dirty = s_n_dirty;
     g->park &= (uint8_t) ~PARK_ON;
     ink_set_hidden(g->obj, false);
-    if (lumip_check(g->e, gate_scope(g), g->n, c) != LUMIPC_OK) return gate_flip(t, i, c->state, moved);
+    if (lumip_check(g->e, gate_scope(g), g->n, c) != LUMIPC_OK) {
+        WHY_GATE("shown-changed");
+        return gate_flip(t, i, c->state, moved);
+    }
     t[i].flags &= (uint8_t) ~(LUMIP_BUILT_AS | LUMIP_DIRTY);
     (*moved)++;
     bool wr = s_wr_on, pass = s_local_pass;
@@ -1308,8 +1363,11 @@ static bool gate_flip(lumip_entry_t *t, int i, lumiv_t state, int *moved)
 {
     gate_t *g = t[i].gate;
     bool up = g->bits & GATE_UP;
-    if (s_rt || (up ? held_within(g->obj, lv_indev_get_active_obj()) : !gate_fits(g) && !(gate_yield(state) && gate_fits(g))))
+    WHY_GATE(why_gate(g));
+    if (s_rt || (up ? held_within(g->obj, lv_indev_get_active_obj()) : !gate_fits(g) && !(gate_yield(state) && gate_fits(g)))) {
+        WHY_REFUSED(up);
         return false;
+    }
     int was = g->nodes, nodes = 0;
     expr_pool_hold();   /* what the old subtree compiled, the new one takes again */
     int32_t at = gate_unbuild(t, i, g);
@@ -1325,6 +1383,7 @@ static bool gate_flip(lumip_entry_t *t, int i, lumiv_t state, int *moved)
         expr_pool_unhold();
     }
     if (st == GB_FAIL) {
+        WHY_FAILED(mark);
         s_lumip_describes_screen = false;   /* the glass lacks what `g` held: the next change rebuilds */
         s_n_keep = 0;
         return false;
@@ -1421,6 +1480,7 @@ static bool fast_patch(luminode_doc_t *state, int *moved, bool flips)
     bool ok = lumip_check(s_fp, s_lumip_scope, s_n_fp, &c) == LUMIPC_OK && (flips || !s_n_dirty)
            && lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, false)
            && (!s_n_dirty || lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, true));
+    WHY_FALLBACK(ok);
     luminode_names_release();   /* the state's name index lives for a pass */
     percent_settle();   /* the shares it moved, placed with their boxes resolved first (SEC-22) */
     return ok;
@@ -1620,7 +1680,10 @@ static bool patch_screen(const char *state_json, lumilang_report_t *report)
 {
     bool given = state_json == lumilang_state_tree;
     luminode_doc_t *st;
-    if (!patch_state_read(state_json, &st)) return false;
+    if (!patch_state_read(state_json, &st)) {
+        WHY_SCREEN("state-size");
+        return false;
+    }
     int moved = 0;
     if (st && s_state_owned && same_state(st, s_state_owned) && !shared_pending()) {
         luminode_free(st);
@@ -1636,6 +1699,7 @@ static bool patch_screen(const char *state_json, lumilang_report_t *report)
         *report = s_last_report;
         return true;
     }
+    WHY_SCREEN(s_lumip_describes_screen ? "patch" : "undescribed");
     if (given) lumilang_state_give(st);   /* the rebuild takes it next */
     else luminode_free(st);
     return false;
@@ -1901,7 +1965,9 @@ lumilang_err_t lumilang_patch(const char *state_json, lumilang_report_t *report)
     /* An app's state never reaches a local screen, whose bound verbs its host trusts. @req SEC-20 */
     if (!retained_up() || s_doc_local) return LUMILANG_ERR_INVALID_STATE;
     when_memo_clear();
+    WHY_RESET();
     if (same_keys() && patch_or_skip(state_json, report)) return LUMILANG_OK;
+    WHY_SCREEN("keys");
     return rebuild_retained(state_json, report);
 }
 

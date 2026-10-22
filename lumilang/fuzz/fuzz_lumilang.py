@@ -173,7 +173,8 @@ def compile_settings(compiler=None, sanitizers=ENGINE_SAN):
     lv_units = harness.lvgl_units(harness.LVGL_DEP.require()) + [(HERE / "lv_mem_core_fuzz.c", "lv_mem_core_fuzz", [])]
     incs = [harness.HOST / "shim", harness.PANEL_MAIN, *harness.ENGINE_INCS, harness.lwjson_dir(),
             harness.mdi_dir(), rh.HERE]
-    flags = ["-O1", "-g", "-std=gnu17", *harness.WARN, "-Wno-deprecated-declarations", *[f"-I{path}" for path in incs], *lv, *sanitizers]
+    flags = ["-O1", "-g", "-std=gnu17", "-DLUMILANG_PATCH_WHY", *harness.WARN, "-Wno-deprecated-declarations",
+             *[f"-I{path}" for path in incs], *lv, *sanitizers]   # LUMILANG_PATCH_WHY: patchperf's cause names
     return lv_units, ["-O1", "-g", "-std=gnu17", "-w", *lv, *LV_SAN], flags
 
 

@@ -592,6 +592,10 @@ typedef struct {
 /* `park` bits: a gate its own `hidden` hides keeps its widgets under LV_OBJ_FLAG_HIDDEN, unread, till it shows (#1769). */
 #define PARK_OK     1u    /* its anchor is its node's own `hidden`, and its build started no animation */
 #define PARK_ON     2u    /* parked: up, its root hidden by flag, its entries unread */
+/* Set only under LUMILANG_PATCH_WHY: an anchor that is a `hidden`; a flip a COND inside the gate made, a hidden one. */
+#define PARK_HID    4u
+#define PARK_INNER  8u
+#define PARK_INNER_HID 16u
 /* A gate build was short of pool or heap: parked gates were torn down, and none parks till the next screen (#1809). */
 static bool s_park_short;
 typedef struct gate_s {

@@ -797,6 +797,9 @@ static void gate_head(const ctx_t *c, const gate_mark_t *m, gate_t *g, lv_obj_t 
 
 static void gate_anchor(const gate_mark_t *m, gate_t *g, lumip_entry_t anchor, uint16_t anchor_scope)
 {
+#ifdef LUMILANG_PATCH_WHY
+    g->park |= anchor.obj ? 0 : PARK_HID;   /* a `hidden` records no widget */
+#endif
     anchor.gate = g;
     anchor.flags |= LUMIP_GATED;
     s_fp[m->at] = anchor;
