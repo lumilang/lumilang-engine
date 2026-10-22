@@ -33,12 +33,6 @@ if(PANEL_DEBUG_DUMP)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_DEBUG_HOOKS=1)
 endif()
 
-# The 3D structures spike (BSP order, covered rows, small faces): compiled out unless -DLUMILANG_S3_SPIKE=ON or
-# LUMILANG_S3_SPIKE=1 in the environment, an experiment image; PUBLIC so a bench's app_main can set its flags.
-if(LUMILANG_S3_SPIKE OR "$ENV{LUMILANG_S3_SPIKE}" STREQUAL "1")
-    target_compile_definitions(${COMPONENT_LIB} PUBLIC LUMILANG_S3_SPIKE=1)
-endif()
-
 # @req UI-96. A mono panel draws D (Terminus-DF, lumilang_fonts.h) by default; PANEL_MONO_FACES=T builds today's cut.
 if(DEFINED ENV{PANEL_MONO_FACES})
     set(lumilang_mono_tags T D)
