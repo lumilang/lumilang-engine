@@ -459,19 +459,23 @@ static bool template_writes(lumiv_t row)
     return false;
 }
 
-/* A list built in place (build_each_in_place()): the array its rows were built from. Tagged by list_place_tag. */
-typedef struct { lumiv_t items; } list_place_t;
+/* A list built in place (build_each_in_place()): the array its rows were built from, its row template and how many
+ * rows it builds at most. Tagged by list_place_tag. */
+typedef struct { lumiv_t items; later_t at; int cap; } list_place_t;
 static void list_place_tag(lv_event_t *event) { (void) event; }
 
 /* A list built in place as one LUMIP_LIST entry, its rows then built unrecorded as a virtualised list's are; false when
  * its rows read the state or write it (a `set` is recorded only on the screen's own build). @req UI-15 @req DEV-3 */
 /* @cost O(nodes) per list; as template_reads_item_only */
-static __attribute__((noinline)) bool list_place_record(ctx_t *context, lv_obj_t *list, lumiv_t items, lumiv_t row, lumiv_t each)
+static __attribute__((noinline)) bool list_place_record(ctx_t *context, lv_obj_t *list, lumiv_t items, lumiv_t row, lumiv_t each,
+                                                        flow_t flow, int cap)
 {
     if (template_writes(row) || !list_record(context, list, items, row, each)) return false;
     list_place_t *place = lumilang_calloc(1, sizeof *place);
     if (!place) return false;   /* counted: the build is refused */
     place->items = items;
+    place->at = later_of(context, row, flow);
+    place->cap = cap;
     lv_obj_add_event_cb(list, list_place_tag, LV_EVENT_DELETE, place);
     lv_obj_add_event_cb(list, virt_free_cb, LV_EVENT_DELETE, place);
     return true;
@@ -486,21 +490,60 @@ static lumiv_t *list_items(lv_obj_t *list)
     return place ? &place->items : NULL;
 }
 
-/* Whether `list` would build the same rows from `array`, an array of `state`. */
-/* @cost O(nodes) per list; nodes = the array's subtree, as luminode_same_value */
+/* Whether a patch can keep `list` in place: `array` is an array of `state`; rows it moved are built again (list_restate()). */
 static bool list_holds(lv_obj_t *list, lumiv_t array, lumiv_t state)
 {
-    const lumiv_t *items = list_items(list);
-    return items && lumiv_is_arr(array) && array.d == state.d && luminode_same_value(items->d, items->h, array.d, array.h);
+    return list_items(list) && lumiv_is_arr(array) && array.d == state.d;
 }
 
-/* `list` reads `array` of the state a patch adopts, its rows kept: the old state is freed next. */
-static void list_restate(lv_obj_t *list, lumiv_t array, lumiv_t state)
+/* A list built in place, its rows built again from its new array as build_each_in_place() built them, unrecorded;
+ * `active` the screen classes in force (classes_of()). */
+/* @cost O(rows x nodes x (cls x keys + pts x count x instr)) per list; rows <= its cap (each.limit), nodes = the template's, each built as later_build */
+static void list_place_rows(lv_obj_t *list, const list_place_t *place, lumiv_t state, const bool active[N_CLASSES])
+{
+    lumilang_report_t scratch = { 0 };
+    ctx_t context = { .doc = s_doc_owned, .scopes = s_scopes_owned, .fs = LUMIS_INDEX(place->at.fs), .state = state,
+                      .names = s_names_owned, .rep = &scratch, .keyed = true,
+                      .styles = lumiv_get(lumiv_of(s_doc_owned, luminode_root(s_doc_owned)), LUMIK_CLASSES) };
+    memcpy(context.active, active, sizeof(context.active));
+    lv_obj_clean(list);
+    int built = 0;
+    batch_begin();
+    LUMIV_FOREACH(item, place->items) {
+        if (built == place->cap) break;
+        context.scope = item;
+        context.scope_idx = built++;
+        later_build(&context, &place->at, list);
+    }
+    batch_end();
+}
+
+/* `list` reads `array` of the state a patch adopts (the old state is freed next): its rows kept while the array
+ * reads the same, else measured and realised again from it where the list stands, as a scroll realises them. */
+/* @cost O(rows x nodes x (cls x keys + pts x count x instr)) per list; as list_place_rows and virt_rebuild, after one luminode_same_value over the array; bounded: rows <= the list's cap or window (each.limit, 16 by default), only when its array moved */
+static void list_restate(lv_obj_t *list, lumiv_t array, lumiv_t state, const bool active[N_CLASSES], int *moved)
 {
     lumilang_virt_state_t *view = event_user_data(list, virt_scroll_cb);
-    if (view) view->state = state;
     lumiv_t *items = list_items(list);
-    if (items) *items = array;
+    if (!items) return;
+    bool same = luminode_same_value(items->d, items->h, array.d, array.h);
+    if (view) view->state = state;
+    *items = array;
+    if (same) return;
+    if (!view) {
+        list_place_rows(list, event_user_data(list, list_place_tag), state, active);
+        (*moved)++;
+        return;
+    }
+    if (!view->measured) return;
+    if (view->holder) lv_obj_delete(view->holder);
+    lv_obj_clean(list);   /* rows and sizer: a list sized by its rows measures empty, as a build first lays it out */
+    lv_obj_update_layout(list);
+    view->holder = view->tmpl_root = view->sizer = NULL;
+    view->measured = false;
+    view->pub.real_first = view->pub.real_n = -1;
+    virt_resync(list, view);
+    (*moved)++;
 }
 
 /* Whether a gate's entries hold a list: a flip builds it again with no rows realised, a park keeps them reading a freed state. */

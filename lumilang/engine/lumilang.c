@@ -848,9 +848,12 @@ static void patch_repaint(lumip_entry_t *e, ctx_t *c, lumiv_t node, int *moved)
     r.cls_valid = false;
     classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), r.active);
     uint16_t picks = class_picks(&r, node);
-    uint32_t keys = (uint32_t) e->anim_target >> 16;
+    uint32_t keys = (uint32_t) e->anim_target >> 16 & 0xFFu, unset = (uint32_t) e->anim_target >> 24;
     if (picks == (uint16_t) e->anim_target) return;
-    e->anim_target = (int32_t) (keys << 16 | picks);
+    e->anim_target = (int32_t) (unset << 24 | keys << 16 | picks);
+    for (unsigned key_index = 0; key_index < N_REPAINT_KEY; key_index++)   /* as the build left them before the classes */
+        if (unset >> key_index & 1u) lv_obj_remove_local_style_prop(e->obj, REPAINT_PROPERTY[key_index], LV_PART_MAIN);
+    if (unset & REPAINT_TEXT_FOREGROUND) lv_obj_set_style_text_color(e->obj, lumilang_token("fg"), LV_PART_MAIN);
     resolve_node_classes(&r, node);
     r.text_label = lv_obj_check_type(e->obj, &lv_label_class) && lumiv_vocab(P(&r, node, LUMIK_TYPE)) != LUMIVV_LABEL;   /* @req UI-19 */
     lumiv_t opa = lumiv_none();
@@ -871,8 +874,26 @@ static void patch_repaint(lumip_entry_t *e, ctx_t *c, lumiv_t node, int *moved)
     (*moved)++;
 }
 
+/* A list entry: its rows kept, or built again from its moved array where the list stands, and the item in view
+ * kept in view as across a rebuild (keep_one(), restore_one()). @req DEV-3 */
+/* @cost O(rows x nodes x (cls x keys + pts x count x instr)) per list; as list_restate; bounded: rows <= the list's cap or window (each.limit), only when its array moved */
+static void list_patch(lumip_entry_t *entry, ctx_t *context, lumiv_t binding, int *moved)
+{
+    bool active[N_CLASSES];
+    classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), active);
+    int was = *moved;
+    s_n_keep = 0;
+    keep_one(entry->obj, 0);
+    list_restate(entry->obj, entry_bound(entry, context, binding), context->state, active, moved);
+    if (s_n_keep && *moved != was) {
+        lv_obj_update_layout(entry->obj);
+        restore_one(entry->obj, 0);
+    }
+    s_n_keep = 0;
+}
+
 /* patch_one()'s state flags, picks and geometry. */
-/* @cost O(names + shapes x ptx x instr) per entry; as the kind's patch, shapes only for LUMIP_SHAPES */
+/* @cost O(names + shapes x ptx x instr) per entry; as the kind's patch, shapes only for LUMIP_SHAPES; bounded: a list whose array moved builds its rows again (list_restate), at most its cap */
 static void patch_other(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 {
     switch (e->kind) {
@@ -892,7 +913,7 @@ static void patch_other(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
         input_patch(e, entry_bound(e, c, binding), moved);
         break;
     case LUMIP_LIST:
-        list_restate(e->obj, entry_bound(e, c, binding), c->state);
+        list_patch(e, c, binding, moved);
         break;
     default:
         patch_geometry(e, c, binding, moved);

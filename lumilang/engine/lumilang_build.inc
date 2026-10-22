@@ -46,7 +46,7 @@ static bool each_scrolls_along(ctx_t *context, lumiv_t node, flow_t flow, bool w
  * each a cell and a row, a wrap or a hugging col sizes to them. One build level deep: build_each() has returned. @req UI-15 */
 /* @cost O(count) per build; count <= the each's limit */
 static __attribute__((noinline)) void build_each_in_place(ctx_t *context, lv_obj_t *list, flow_t flow, lumiv_t kids, lumiv_t each,
-                                                          int count)
+                                                          int count, int cap)
 {
     lumiv_t template_node = lumiv_at(kids, 0), items = bound(context, each);
     lumiv_t outer = context->scope;
@@ -54,7 +54,7 @@ static __attribute__((noinline)) void build_each_in_place(ctx_t *context, lv_obj
     bool outer_keyed = context->keyed, outer_record = context->record;
     context->keyed = context->record;
     /* On the patch path its rows are recorded by its one LUMIP_LIST entry, not one by one. */
-    if (context->record && list_place_record(context, list, items, template_node, each)) context->record = false;
+    if (context->record && list_place_record(context, list, items, template_node, each, flow, cap)) context->record = false;
     else if (context->record) lumip_stop_recording();
     int built = 0;
     LUMIV_FOREACH(item, items) {
@@ -117,6 +117,7 @@ static __attribute__((noinline)) lumilang_virt_state_t *each_list(ctx_t *context
     bool wrap = lumiv_is_true(P(context, node, LUMIK_WRAP));
     if (!each_scrolls_along(context, node, flow, wrap)) {
         *in_place = each_in_place_count(context, node, total < max ? total : max, each_room(each, wrap));
+        if (!*in_place) *in_place = -1;   /* in place with no rows: still recorded, so a patch can fill it */
         return NULL;
     }
 
@@ -153,7 +154,7 @@ static __attribute__((noinline)) lumilang_virt_state_t *each_list(ctx_t *context
 
 /* Its rows are realised long after build() has returned, so no widget inside a list is recorded. A list whose rows
  * read only their item stays on the patch path as one LUMIP_LIST entry; any other takes the screen off it. How many items
- * the caller then builds in place (build_each_in_place()), 0 for a virtualised or empty list. @req UI-15 @req DEV-3 */
+ * the caller then builds in place (build_each_in_place()), -1 for none yet, 0 for a virtualised list or none. @req UI-15 @req DEV-3 */
 /* @cost O(nodes) per build; nodes = the template's subtree, list_record's walk */
 static __attribute__((noinline)) int build_each(ctx_t *context, lv_obj_t *list, lumiv_t node, flow_t flow,
                                                 lumiv_t kids, lumiv_t each)
@@ -288,7 +289,8 @@ LEVEL_PART void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t
     lumiv_t each = centred ? lumiv_none() : lumiv_get_out(node, LUMIK_EACH);
     if (lumiv_is_obj(each)) {
         int in_place = build_each(c, o, node, flow, kids, each);
-        if (in_place) build_each_in_place(c, o, flow, kids, each, in_place);
+        if (in_place)
+            build_each_in_place(c, o, flow, kids, each, in_place < 0 ? 0 : in_place, each_room(each, lumiv_is_true(P(c, node, LUMIK_WRAP))));
         return;
     }
     LEVEL_FOREACH(k, kids) {

@@ -155,34 +155,70 @@ static int pick_bits(ctx_t *c, lumiv_t ref, int depth)
     return m;
 }
 
-/* Whether `node`'s conditions only pick paint that a class it always has (or its own `style`) states too: then
- * either branch is painted over the same keys, and a pick is patched in place. The REPAINT_KEY bits it writes, or 0. */
-/* @cost O(cls x keys) per node; cls <= 8 (LUMILANG_NODE_CLASSES), keys <= 48 */
-static int repaint_pick(ctx_t *c, lumiv_t node, lumiv_t ref)
+/* The REPAINT_KEY bits a pick may set that no class the node always has sets: a text, tint or border colour, which a
+ * patch puts back as the build left it before the classes painted (none, or the theme's `fg` text every container
+ * carries), then paints the classes again. Not a fill or an opacity, whose writes reach other properties. */
+#define REPAINT_UNSETTABLE 0x1C
+#define REPAINT_TEXT_FOREGROUND (1 << 6)   /* with the text colour unset: it was the theme's `fg` before the classes */
+static const lv_style_prop_t REPAINT_PROPERTY[] = {
+    LV_STYLE_BG_COLOR, LV_STYLE_BG_OPA, LV_STYLE_TEXT_COLOR, LV_STYLE_IMAGE_RECOLOR, LV_STYLE_BORDER_COLOR, LV_STYLE_OPA,
+};
+
+/* `unset` as `widget` can be put back to before its classes (plus REPAINT_TEXT_FOREGROUND), or -1: a value of its own the patch
+ * cannot name, or a `while` look that could move it. */
+/* @cost O(cls) per node; cls <= 8 (LUMILANG_NODE_CLASSES) */
+static int repaint_unsettable(const ctx_t *context, lv_obj_t *widget, lumiv_t node, lumiv_t one, int unset)
 {
-    if (c->in_repeat || c->template_mode || !lumilang_theme_has_ladder()) return 0;   /* the hairline is not a key */
+    if (!widget || lumiv_ok(lumiv_get(node, LUMIK_WHILE))) return -1;
+    LUMIV_FOREACH(named, lumiv_is_arr(one) ? one : lumiv_none()) {
+        lumiv_t value = lumiv_val(named), style = lumiv_is_str(value) ? lumis_style_at(context->scopes, lumiv_scope(value), context->styles, value) : lumiv_none();
+        if (lumiv_ok(lumiv_get(style, LUMIK_WHILE))) return -1;
+    }
+    lv_style_value_t held;
+    for (unsigned key_index = 0; key_index < N_REPAINT_KEY; key_index++) {
+        if (!(unset >> key_index & 1) || lv_obj_get_local_style_prop(widget, REPAINT_PROPERTY[key_index], &held, LV_PART_MAIN) != LV_STYLE_RES_FOUND)
+            continue;
+        if (REPAINT_KEY[key_index] != LUMIK_COLOR || !lv_color_eq(held.color, lumilang_token("fg"))) return -1;
+        unset |= REPAINT_TEXT_FOREGROUND;
+    }
+    return unset;
+}
+
+/* Whether `node`'s conditions only pick paint that a class it always has (or its own `style`) states too, or that
+ * `widget` can be put back to (repaint_unsettable()): then a pick is patched in place. The REPAINT_KEY bits it writes, or 0;
+ * `*unset` the ones a patch takes off first. */
+/* @cost O(cls x keys) per node; cls <= 8 (LUMILANG_NODE_CLASSES), keys <= 48 */
+static int repaint_pick(ctx_t *context, lv_obj_t *widget, lumiv_t node, lumiv_t reference, int *unset)
+{
+    *unset = 0;
+    if (context->in_repeat || context->template_mode || !lumilang_theme_has_ladder()) return 0;   /* the hairline is not a key */
     int picked = 0, base = 0;
-    lumiv_t one = lumiv_val(ref);
+    lumiv_t one = lumiv_val(reference);
     bool arr = lumiv_is_arr(one);
     LUMIV_FOREACH(r, arr ? one : lumiv_none()) {
         lumiv_t v = lumiv_val(r);
         if (lumiv_is_str(v)) {
-            lumiv_t st = lumis_style_at(c->scopes, lumiv_scope(v), c->styles, v);
-            if (lumiv_ok(st)) base |= repaint_bits(st, false);
+            lumiv_t style = lumis_style_at(context->scopes, lumiv_scope(v), context->styles, v);
+            if (lumiv_ok(style)) base |= repaint_bits(style, false);
         } else {
-            int k = pick_bits(c, v, 1);
-            if (k < 0) return 0;
-            picked |= k;
+            int bits = pick_bits(context, v, 1);
+            if (bits < 0) return 0;
+            picked |= bits;
         }
     }
     if (!arr) {
-        int k = pick_bits(c, one, 0);
-        if (k < 0) return 0;
-        picked = k;
+        int bits = pick_bits(context, one, 0);
+        if (bits < 0) return 0;
+        picked = bits;
     }
     lumiv_t own = lumiv_get(node, LUMIK_STYLE);
     if (lumiv_is_obj(own)) base |= repaint_bits(own, false);
-    return picked && !(picked & ~base) ? base : 0;
+    int extra = picked & ~base;
+    if (!picked || (extra & ~REPAINT_UNSETTABLE)) return 0;
+    int back = extra ? repaint_unsettable(context, widget, node, one, extra) : 0;
+    if (back < 0) return 0;
+    *unset = back;
+    return base | extra;
 }
 
 /* Which layout keys one class states. Inactive `when` patches are left out
@@ -426,7 +462,7 @@ typedef enum {
     LUMIP_PICK,        /* a label's `text` or an image's `src` a condition picks, faded in place, @req UI-66 */
     LUMIP_REPAINT,     /* a node's paint-only class pick, painted again in place; binding: the node, anim_target: its picks, @req UI-92 */
     LUMIP_INPUT,       /* a text field's bound `value`, shown while nobody types, @req UI-106 */
-    LUMIP_LIST,        /* structural: an `each` whose rows read only their item; its array must read the same, @req DEV-3 */
+    LUMIP_LIST,        /* an `each` whose rows read only their item: kept, or its rows realised again when its array moved; structural when it is no array, @req DEV-3 */
 } lumip_kind_t;
 
 /* A BARE HANDLE, the one place a handle travels without its array, sound
