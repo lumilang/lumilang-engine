@@ -339,6 +339,9 @@ typedef struct {
     lv_grid_align_t grid_x, grid_y;
     /* The parent now building its children hugs that axis, so a stretch into it hugs too (#1117). */
     bool hug_w, hug_h;
+    /* The parent now building its children is sized by itself, or by children none of which can stretch into it, and so is
+     * each box above it up to one sized by itself: a gate may come and go in it (hosts_gates()). @req UI-15 */
+    bool kids_chain;
     bool active[N_CLASSES];
     /* Resolved once per node, not once per property. Keyed on the PAIR, because
      * a conditional `class` can read the item, so the same node inside an `each`

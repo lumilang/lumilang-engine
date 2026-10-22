@@ -124,6 +124,7 @@ static lv_obj_t *later_build(ctx_t *c, const later_t *at, lv_obj_t *parent)
     c->depth = at->depth;
     c->hug_w = at->hug_w;
     c->hug_h = at->hug_h;
+    c->kids_chain = at->chain;
     lv_obj_t *root = build(c, parent, lumiv_at_scope(c->doc, at->node, at->fs), (flow_t) at->flow);
     look_first_frames(lv_tick_get());   /* @req UI-66: its looks on before the frame that shows it */
     look_stop();
@@ -133,7 +134,7 @@ static lv_obj_t *later_build(ctx_t *c, const later_t *at, lv_obj_t *parent)
 static later_t later_of(const ctx_t *c, lumiv_t node, flow_t flow)
 {
     return (later_t) { .node = node.h, .fs = node.s, .flow = (uint8_t) flow, .depth = c->depth,
-                       .hug_w = c->hug_w, .hug_h = c->hug_h };
+                       .hug_w = c->hug_w, .hug_h = c->hug_h, .chain = c->kids_chain };
 }
 
 /* `i` is the item's LOGICAL index, never the slot. */
@@ -565,7 +566,8 @@ static void settle_virt(void)
 }
 
 /* ------------------------------------------------------------------ gates -- */
-/* A subtree holding a COND no gate below took is a gate, unless it is the root or sits in a grid, repeat, arc or box its children size. @req UI-15 */
+/* A subtree holding a COND no gate below took is a gate, unless it is the root or sits in a grid, repeat or arc, or in a box
+ * its children size where one of them, or of a box above it so sized, can stretch (hosts_gates()). @req UI-15 */
 /* hid: build_hidden()'s COND is its first entry, the node built with `runs` animations running */
 typedef struct { int at, conds, nodes; uint16_t kids, runs; gate_t *prev; bool swapped, hid; } gate_mark_t;
 
@@ -586,16 +588,59 @@ static uint8_t gate_parks(const gate_mark_t *m, int a, int first)
     return m->hid && a == first && (uint16_t) runs_now() == m->runs ? PARK_OK : 0;
 }
 
-static bool sized_alone(const lv_obj_t *o)
+/* Whether `o` hugs its content on one axis: no size of its own there, nor one a grid cell stretches it to. */
+static bool hugs_axis_of(const lv_obj_t *o, bool w)
 {
-    return lv_obj_get_style_width(o, LV_PART_MAIN) != LV_SIZE_CONTENT && lv_obj_get_style_height(o, LV_PART_MAIN) != LV_SIZE_CONTENT
-        && lv_obj_get_style_min_width(o, LV_PART_MAIN) != LV_SIZE_CONTENT && lv_obj_get_style_min_height(o, LV_PART_MAIN) != LV_SIZE_CONTENT;
+    if ((w ? lv_obj_get_style_width(o, LV_PART_MAIN) : lv_obj_get_style_height(o, LV_PART_MAIN)) != LV_SIZE_CONTENT
+        && (w ? lv_obj_get_style_min_width(o, LV_PART_MAIN) : lv_obj_get_style_min_height(o, LV_PART_MAIN)) != LV_SIZE_CONTENT)
+        return false;
+    const lv_obj_t *p = lv_obj_get_parent(o);
+    return !(p && lv_obj_get_style_layout(p, LV_PART_MAIN) == LV_LAYOUT_GRID
+             && (w ? lv_obj_get_style_grid_cell_x_align(o, LV_PART_MAIN) : lv_obj_get_style_grid_cell_y_align(o, LV_PART_MAIN)) == LV_GRID_ALIGN_STRETCH);
+}
+
+/* Whether a child `k` of a box that hugs the axis `key` names can stretch into it: a `%` or `fill` there, a binding
+ * (which may be a percent), or nothing stated on a node that holds others (a container stretches across, and what
+ * it holds may). A leaf with no size there hugs its own content. */
+/* @cost O(cls) per child; cls <= 8 */
+static bool stretches_into(ctx_t *c, lumiv_t k, int key)
+{
+    lumiv_t v = P(c, k, key);
+    bool leaf = lumiv_vocab(P(c, k, LUMIK_TYPE)) != LUMIVV_FREE && !lumiv_ok(lumiv_get(k, LUMIK_CHILDREN));
+    if (!lumiv_ok(v)) return !leaf;
+    if (!lumiv_is_str(v)) return lumiv_is_obj(v);
+    unsigned len = 0;
+    const char *t = lumiv_span(v, &len);
+    return (len && t[len - 1] == '%') || (len == 4 && !memcmp(t, "fill", 4)) || (!leaf && len == 3 && !memcmp(t, "hug", 3));
+}
+
+/* What `o`, built for `node`, is to its children (ctx_t kids_chain): sized by itself, or, when `chain` says so of its
+ * parent, by children none of which can stretch on an axis it hugs. LVGL measures a box its children size from them
+ * as last laid out, so a stretch would hold it at a size a build would not give it once a gate changed what it holds. */
+/* @cost O(children x cls) per box its children size, O(1) otherwise */
+static bool kids_chain_of(ctx_t *c, const lv_obj_t *o, lumiv_t node, bool chain)
+{
+    bool hw = hugs_axis_of(o, true), hh = hugs_axis_of(o, false);
+    if (!hw && !hh) return true;
+    if (!chain) return false;
+    LUMIV_FOREACH(k, lumiv_get(node, LUMIK_CHILDREN)) {
+        if ((hw && stretches_into(c, k, LUMIK_WIDTH)) || (hh && stretches_into(c, k, LUMIK_HEIGHT))) return false;
+    }
+    return true;
+}
+
+/* Whether a gate may come and go among the children of `o`, laid out with `flow`: a row, a column or a box, sized by
+ * itself, or by its children when they and those of every box above it up to one sized by itself cannot stretch (it
+ * is then laid out again around the change, as around a label whose text changed); a grid places each child by its
+ * index, so a cell is not one. @req UI-15 */
+static bool hosts_gates(const ctx_t *c, const lv_obj_t *o, flow_t flow)
+{
+    return (flow == FLOW_NONE || flow == FLOW_ROW || flow == FLOW_COL) && (c->kids_chain || (!hugs_axis_of(o, true) && !hugs_axis_of(o, false)));
 }
 
 static __attribute__((noinline)) bool gate_open(const ctx_t *c, lv_obj_t *parent, flow_t pflow, gate_mark_t *m)
 {
-    if (!c->record || s_lumip_unpatchable || c->in_repeat || !c->depth || !sized_alone(parent)
-        || (pflow != FLOW_NONE && pflow != FLOW_ROW && pflow != FLOW_COL)) return false;
+    if (!c->record || s_lumip_unpatchable || c->in_repeat || !c->depth || !hosts_gates(c, parent, pflow)) return false;
     *m = (gate_mark_t) { s_n_fp, s_n_cond, c->rep->nodes, (uint16_t) lv_obj_get_child_count(parent), 0, NULL, false, false };
     return true;
 }
@@ -614,15 +659,16 @@ static bool conds_below(lumiv_t node)
 
 /* A node that recorded a COND of its own, or that is `flat` (its children's CONDs are its own) with a condition below,
  * records its children into a gate block, so a gate's entries are never held twice; one that ends no gate hands them back. */
-static bool gate_flat(const lv_obj_t *o, flow_t flow)
+static bool gate_flat(const ctx_t *c, const lv_obj_t *o, flow_t flow)
 {
-    return flow != FLOW_SHAPES && (!sized_alone(o) || (flow != FLOW_NONE && flow != FLOW_ROW && flow != FLOW_COL));
+    return flow != FLOW_SHAPES && !hosts_gates(c, o, flow);
 }
 
-static __attribute__((noinline)) void gate_swap(lumiv_t node, const lv_obj_t *o, flow_t flow)
+/* `c->kids_chain` already says what `o` is to its children. */
+static __attribute__((noinline)) void gate_swap(const ctx_t *c, lumiv_t node, const lv_obj_t *o, flow_t flow)
 {
     gate_mark_t *m = s_mark;
-    if (!m || m->swapped || s_lumip_unpatchable || (s_n_cond == m->conds && !(gate_flat(o, flow) && conds_below(node)))) return;
+    if (!m || m->swapped || s_lumip_unpatchable || (s_n_cond == m->conds && !(gate_flat(c, o, flow) && conds_below(node)))) return;
     int own = s_n_fp - m->at, cap = own + GATE_GROW;
     gate_t *g = lumilang_malloc(sizeof *g + (size_t) cap * (sizeof *g->e + sizeof *s_lumip_scope));
     if (!g) return;   /* counted: the build is refused */
@@ -725,7 +771,8 @@ static void gate_head(const ctx_t *c, const gate_mark_t *m, gate_t *g, lv_obj_t 
     g->nodes = (uint16_t) (c->rep->nodes - m->nodes);
     g->route_gap = (int16_t) c->route_gap;
     g->depth = c->depth;
-    g->bits |= (uint8_t) (pflow | (c->hug_w ? GATE_HUG_W : 0) | (c->hug_h ? GATE_HUG_H : 0) | (c->in_drag ? GATE_DRAG : 0) | (o ? GATE_UP : 0));
+    g->bits |= (uint8_t) (pflow | (c->hug_w ? GATE_HUG_W : 0) | (c->hug_h ? GATE_HUG_H : 0) | (c->in_drag ? GATE_DRAG : 0) | (o ? GATE_UP : 0)
+                         | (c->kids_chain ? GATE_CHAIN : 0));
 }
 
 static void gate_anchor(const gate_mark_t *m, gate_t *g, lumip_entry_t anchor, uint16_t anchor_scope)

@@ -2683,13 +2683,15 @@ LEVEL_PART lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t
         c->in_drag = b.drag_outer;
         return o;
     }
-    bool hug_w = c->hug_w, hug_h = c->hug_h;
+    bool hug_w = c->hug_w, hug_h = c->hug_h, chain = c->kids_chain;
     c->hug_w = b.hug[0];
     c->hug_h = b.hug[1];
-    gate_swap(node, o, b.flow);
+    c->kids_chain = kids_chain_of(c, o, node, chain);
+    gate_swap(c, node, o, b.flow);
     build_children(c, o, node, b.flow);
     c->hug_w = hug_w;
     c->hug_h = hug_h;
+    c->kids_chain = chain;
     c->route_gap = b.route_gap_outer;
     c->in_drag = b.drag_outer;
     return o;

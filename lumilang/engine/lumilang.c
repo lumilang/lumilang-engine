@@ -1166,7 +1166,7 @@ static int gate_build(const gate_t *g, lumiv_t state, lv_obj_t **o, lumip_entry_
                 .styles = lumiv_get(lumiv_of(s_doc_owned, luminode_root(s_doc_owned)), LUMIK_CLASSES), .rep = &rep,
                 .record = true, .route_gap = g->route_gap, .in_drag = (g->bits & GATE_DRAG) != 0 };
     later_t at = { .node = g->node, .fs = g->fs, .flow = g->bits & GATE_FLOW, .depth = g->depth,
-                   .hug_w = (g->bits & GATE_HUG_W) != 0, .hug_h = (g->bits & GATE_HUG_H) != 0 };
+                   .hug_w = (g->bits & GATE_HUG_W) != 0, .hug_h = (g->bits & GATE_HUG_H) != 0, .chain = (g->bits & GATE_CHAIN) != 0 };
     classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), c.active);
     lumip_entry_t *was_fp = s_fp;
     uint16_t *was_scope = s_lumip_scope;

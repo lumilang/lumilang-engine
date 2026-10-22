@@ -6,13 +6,11 @@
  },
  "hang-nested-components-size": {
   "board": "esp32-4848s040c",
-  "class": "hang/refuse ESP_ERR_INVALID_SIZE",
-  "issue": 2098
+  "class": "hang/refuse ESP_ERR_INVALID_SIZE"
  },
  "hang-unterminated-string": {
   "board": "esp32-4848s040c",
-  "class": "hang/refuse ESP_ERR_INVALID_ARG",
-  "issue": 2096
+  "class": "hang/refuse ESP_ERR_INVALID_ARG"
  },
  "pages-past-pool": {
   "board": "dis03024h",
@@ -26,7 +24,6 @@
  },
  "refuse-widget-depth": {
   "board": "esp32-2424s012",
-  "class": "refuse/render depth",
-  "issue": 2105
+  "class": "refuse/render depth"
  }
 }

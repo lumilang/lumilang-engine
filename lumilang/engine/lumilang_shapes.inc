@@ -8,7 +8,7 @@
 /* Children once every repeat is expanded: sh[] is sized to exactly them, so this is a sanity ceiling, not a pool.
  * A group past it is refused with F100; lumilangcheck.js's SHAPES_MAX is this number (lumilang/test_lumilang.py). */
 #define LUMILANG_SHAPES_MAX 1024
-/* Invalid areas one update adds: LVGL keeps 32 (LV_INV_BUF_SIZE) and redraws the whole screen past it. */
+/* Invalid areas one update adds: LVGL keeps 32 (LV_INV_BUF_SIZE) and joins them into one box past it (patches/lvgl/0014). */
 #define LUMILANG_SHAPES_DIRTY 4
 #define LUMILANG_SHAPES_BINDINGS 8
 

@@ -566,7 +566,7 @@ static void anim_run(void *var, lv_anim_exec_xcb_t cb, int32_t from, int32_t to,
 typedef struct {
     uint16_t node, fs;     /* the node, and the scope it is read in */
     uint8_t flow, depth;   /* its parent's flow; build()'s depth at it */
-    bool hug_w, hug_h;
+    bool hug_w, hug_h, chain;
 } later_t;
 
 /* A subtree its conditions build or remove alone (#1604): what builds it again and the entries it recorded, but
@@ -577,6 +577,7 @@ typedef struct {
 #define GATE_DRAG   16u   /* inside a `drag` node */
 #define GATE_UP     32u   /* built: `obj` is its root, else the parent it is built into */
 #define GATE_SCOPED 64u   /* a scope per entry follows `e` */
+#define GATE_CHAIN  128u  /* its parent may hold gates (ctx_t kids_chain) */
 /* `park` bits: a gate its own `hidden` hides keeps its widgets under LV_OBJ_FLAG_HIDDEN, unread, till it shows (#1769). */
 #define PARK_OK     1u    /* its anchor is its node's own `hidden`, and its build started no animation */
 #define PARK_ON     2u    /* parked: up, its root hidden by flag, its entries unread */
