@@ -2,10 +2,7 @@
  * @req DEV-23
  *
  * libFuzzer targets: the real lumilang.c on the real host LVGL at 480x480 under ASan+UBSan, one per
- * -DFUZZ_TARGET_<NAME> (fuzz_lumilang.py). doc: a document, and after a NUL the state it loads with. state: a
- * document, then NUL-separated patches. seq: a document, its state, then NUL-separated script steps (below).
- * image: byte 0 route (bit 0 inline, else lumilang_image_put()), fit (bits 1-2), second box (bit 3); bytes 1-2
- * the box; then an LVGL binary image. scene3d: a document and one drag. expr: an expression.
+ * -DFUZZ_TARGET_<NAME> (fuzz_lumilang.py); README.md's table says what each target's input is.
  */
 #include <fcntl.h>
 #include <stdbool.h>
@@ -28,8 +25,8 @@
 
 void host_clock_set_us(int64_t us);
 
-#define W 480
-#define H 480
+#define WIDTH 480
+#define HEIGHT 480
 #define DPI 160   /* the 4848S040: 480 px across a 76 mm square */
 
 static int64_t s_ms;
@@ -122,9 +119,9 @@ static void setup(void)
     lv_init();
     lv_tick_set_cb(tick_cb);
     /* Partial, two 40-line bands: the board's own buffers (panel_display.c DRAW_BUFFER_LINES). */
-    size_t band = (size_t) W * 40 * 2;
+    size_t band = (size_t) WIDTH * 40 * 2;
     s_buf = malloc(band * 2);
-    s_disp = lv_display_create(W, H);
+    s_disp = lv_display_create(WIDTH, HEIGHT);
     lv_display_set_flush_cb(s_disp, flush_ready);
     lv_display_set_buffers(s_disp, s_buf, s_buf + band, (uint32_t) band, LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_default(s_disp);
@@ -385,7 +382,7 @@ static lv_point_t centre_of(lv_obj_t *widget)
 {
     lv_area_t area;
     lv_obj_get_coords(widget, &area);
-    return (lv_point_t) { clamped((area.x1 + area.x2) / 2, W), clamped((area.y1 + area.y2) / 2, H) };
+    return (lv_point_t) { clamped((area.x1 + area.x2) / 2, WIDTH), clamped((area.y1 + area.y2) / 2, HEIGHT) };
 }
 
 /* Where a target token points, read past it; false when it names nothing on the glass. */
@@ -397,7 +394,7 @@ static bool aim(const char **text, lv_point_t *point)
     if (*start == '@') {
         const char *comma = memchr(start, ',', length);
         long x = strtol(start + 1, NULL, 10) % 1000, y = comma ? strtol(comma + 1, NULL, 10) % 1000 : x;
-        *point = (lv_point_t) { (int32_t) ((x + 1000) % 1000 * W / 1000), (int32_t) ((y + 1000) % 1000 * H / 1000) };
+        *point = (lv_point_t) { (int32_t) ((x + 1000) % 1000 * WIDTH / 1000), (int32_t) ((y + 1000) % 1000 * HEIGHT / 1000) };
         return true;
     }
     lv_obj_t *widget = NULL;
@@ -474,13 +471,13 @@ static void drag_by(const char *text)
 {
     lv_point_t from;
     if (!aim(&text, &from)) return;
-    long dx = number_after(&text, -W, W), dy = number_after(&text, -H, H), moves = number_after(&text, 1, 16);
+    long dx = number_after(&text, -WIDTH, WIDTH), dy = number_after(&text, -HEIGHT, HEIGHT), moves = number_after(&text, 1, 16);
     s_dragged = true;
     finger(from, true);
     advance(1, 16);
     for (long move = 1; move <= moves; move++) {
-        finger((lv_point_t) { clamped(from.x + (int32_t) (dx * move / moves), W),
-                              clamped(from.y + (int32_t) (dy * move / moves), H) }, true);
+        finger((lv_point_t) { clamped(from.x + (int32_t) (dx * move / moves), WIDTH),
+                              clamped(from.y + (int32_t) (dy * move / moves), HEIGHT) }, true);
         advance(1, 16);
     }
     finger(s_at, false);
@@ -529,7 +526,7 @@ static void type(const char *text)
         for (int index = 0; index < keys; index++)
             if (lumilang_keyboard_key(sheet, index, &area, name) && name[0] == text[at] && !name[1]) chosen = index;
         if (!lumilang_keyboard_key(sheet, chosen, &area, name)) return;
-        tap_at((lv_point_t) { clamped((area.x1 + area.x2) / 2, W), clamped((area.y1 + area.y2) / 2, H) });
+        tap_at((lv_point_t) { clamped((area.x1 + area.x2) / 2, WIDTH), clamped((area.y1 + area.y2) / 2, HEIGHT) });
         refresh();   /* the next key's place: a page or a shift redraws the sheet */
     }
 }
@@ -689,6 +686,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)   // namecheck: ok 
 }
 
 #elif defined(FUZZ_TARGET_IMAGE)
+/* Byte 0: route (bit 0 inline, else lumilang_image_put()), fit (bits 1-2), second box (bit 3); bytes 1-2 the box. */
 static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 static size_t b64(const uint8_t *in, size_t n, char *out)
@@ -772,7 +770,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
     if (lumilang_load(doc, NULL, &rep) == LUMILANG_OK) {
         frames(2);
         lv_refr_now(s_disp);
-        drag(W / 2, H / 2, 120, 30, 4);
+        drag(WIDTH / 2, HEIGHT / 2, 120, 30, 4);
     }
     free(doc);
     return 0;
@@ -816,7 +814,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
     return 0;
 }
 
-#elif defined(FUZZ_TARGET_PERF) || defined(FUZZ_TARGET_ESTIMATE)
+#elif defined(FUZZ_TARGET_PERF) || defined(FUZZ_TARGET_ESTIMATE) || defined(FUZZ_TARGET_PATCHPERF)
 /* @req CI-33
  *
  * perf keeps an input that raises a cost_probe.h counter per byte past every earlier input; estimate one that
@@ -825,6 +823,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
  * feature is a new maximum.
  */
 #include <math.h>
+#include <stdarg.h>
 #include "cost_probe.h"
 
 #define LEVELS 160   /* 2^20 per byte at 8 levels a doubling */
@@ -844,10 +843,10 @@ static const char WARM[] =
     "{\"type\":\"toggle\"},{\"type\":\"slider\",\"value\":1},{\"type\":\"scale\"},{\"type\":\"spacer\"},"
     "{\"type\":\"row\",\"children\":[{\"type\":\"box\"}]}]}}";
 
-/* Measured as in a fresh process: after WARM, the device's unload and the same blank screen, so what an earlier
- * input left is not counted against this one. In one long run an engine buffer kept at an earlier input's size can
- * still move pool and work by about 1 %; fuzz_lumilang.py --rank measures each input in a process of its own. */
-static bool measure(const char *doc, uint64_t counts[COST_COUNTERS])
+/* As in a fresh process: after WARM, the device's unload and the same blank screen, so what an earlier input left is
+ * not counted against the next. In one long run an engine buffer kept at an earlier input's size can still move pool
+ * and work by about 1 %; fuzz_lumilang.py --rank measures each input in a process of its own. */
+static void reset_to_blank(void)
 {
     static bool warmed;
     if (!warmed) {
@@ -858,6 +857,12 @@ static bool measure(const char *doc, uint64_t counts[COST_COUNTERS])
     lumilang_unload();   /* the device's own reset: icons, images and evictable caches go */
     lumilang_resume();
     render("{\"lumilang\":1,\"root\":{\"type\":\"col\"}}", NULL);
+}
+
+#if !defined(FUZZ_TARGET_PATCHPERF)
+static bool measure(const char *doc, uint64_t counts[COST_COUNTERS])
+{
+    reset_to_blank();
     cost_probe_begin();
     lumilang_report_t report;
     bool loaded = lumilang_load(doc, NULL, &report) == LUMILANG_OK;
@@ -882,6 +887,7 @@ static void print_counts(const uint64_t counts[COST_COUNTERS], size_t bytes)
     }
     fputs("}\n", stderr);
 }
+#endif
 
 #if defined(FUZZ_TARGET_PERF)
 /* FUZZ_LUMILANG_PERF_FLOOR=COUNTER:RATIO aborts an input at or past RATIO of COUNTER per byte: triage.py minimises
@@ -918,7 +924,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)   // namecheck: ok 
     return 0;
 }
 
-#else
+#elif defined(FUZZ_TARGET_ESTIMATE)
 static void over_estimate(const char *what, uint64_t real, uint64_t estimate, const uint64_t counts[COST_COUNTERS])
 {
     fprintf(stderr, "ERROR: lumilang-estimate: %s %llu over %llu estimated\n", what, (unsigned long long) real,
@@ -948,10 +954,12 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)   // namecheck: ok 
         over_estimate("nodes", counts[COST_NODES], counts[COST_NODES_ESTIMATE], counts);
     return 0;
 }
+#else
+#include "patch_cost.inc"
 #endif
 
 #else
-#error "build with one -DFUZZ_TARGET_<DOC|STATE|SEQ|IMAGE|SCENE3D|EXPR|PERF|ESTIMATE>"
+#error "build with one -DFUZZ_TARGET_<DOC|STATE|SEQ|IMAGE|SCENE3D|EXPR|PERF|ESTIMATE|PATCHPERF>"
 #endif
 
 #if FUZZ_LUMILANG_REPLAY

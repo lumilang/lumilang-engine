@@ -1,8 +1,9 @@
-/* @req CI-32 @req CI-35
+/* @req CI-32 @req CI-35 @req CI-33
  *
- * The doc, state and seq targets' mutator (not TARGET-bytes'): a parsed input is changed as a LumiLang document (nodes,
- * values past the schema's ranges, lumiexpr expressions, components), its state and patches typed by how the document
- * reads each name, or its script's steps (inserted, dropped, swapped, copied, retargeted, retimed), then written back.
+ * The doc, state, seq and patchperf targets' mutator (not TARGET-bytes'): a parsed input is changed as a LumiLang document
+ * (nodes, values past the schema's ranges, lumiexpr expressions, components), its state and patches typed by how the
+ * document reads each name (patchperf's one patch keeps one key), or its script's steps (inserted, dropped, swapped,
+ * copied, retargeted, retimed), then written back.
  * A fifth of calls, and every input that does not parse, take libFuzzer's byte mutation. Deterministic per seed.
  */
 #include <stdbool.h>
@@ -1252,7 +1253,7 @@ static void mutate_state_part(parts_t *parts, const survey_t *survey, size_t par
     parts->text[part] = value_render(patch, &parts->length[part]);
 }
 
-#if !defined(FUZZ_TARGET_DOC)
+#if defined(FUZZ_TARGET_STATE) || defined(FUZZ_TARGET_SEQ)
 /* A part inserted at `at`, the rest moved up; false when the parts are full. */
 static bool parts_insert(parts_t *parts, size_t at, const char *text, size_t length)
 {
@@ -1483,9 +1484,26 @@ static value_t *document_mutated(value_t *root)
 #elif defined(FUZZ_TARGET_STATE)
 #define DOCUMENT_PERCENT 40
 #define OWN_PARTS 1
+#elif defined(FUZZ_TARGET_PATCHPERF)
+#define DOCUMENT_PERCENT 30
+#define OWN_PARTS 2           /* the document and its state; a crossing takes the other's patch */
 #else
 #define DOCUMENT_PERCENT 35   /* else the state, or the script */
 #define OWN_PARTS 2
+#endif
+
+#if defined(FUZZ_TARGET_PATCHPERF)
+/* patchperf's patch, part 2: its one key given another value of the kind the document reads, or another key. */
+static void mutate_one_key_patch(parts_t *parts, const survey_t *survey)
+{
+    value_t *patch = parse_document(parts->text[2], parts->length[2]);
+    const char *name = patch && patch->kind == VALUE_OBJECT && patch->count == 1 && random_percent(60)
+                       ? patch->keys[0] : generate_name(survey);
+    if (*name == '/') name++;
+    value_t *fresh = value_new(VALUE_OBJECT);
+    value_set(fresh, name, generate_state_for(survey, name));
+    parts->text[2] = value_render(fresh, &parts->length[2]);
+}
 #endif
 
 /* What follows the document changed: the state it loads with (doc), its patches (state), its state or script (seq). */
@@ -1493,6 +1511,9 @@ static void mutate_after_document(parts_t *parts, const survey_t *survey)
 {
 #if defined(FUZZ_TARGET_STATE)
     mutate_parts(parts, survey);
+#elif defined(FUZZ_TARGET_PATCHPERF)
+    if (random_percent(25)) mutate_state_part(parts, survey, 1);
+    else mutate_one_key_patch(parts, survey);
 #else
 #if defined(FUZZ_TARGET_SEQ)
     if (random_percent(75)) {
@@ -1521,6 +1542,12 @@ static size_t mutate_structured(uint8_t *data, size_t size, size_t max_size)
         parts.length[1] = 0;
         parts.count = 2;
     }
+#elif defined(FUZZ_TARGET_PATCHPERF)
+    for (; parts.count < 3; parts.count++) {   /* a state and a patch, empty until mutated */
+        parts.text[parts.count] = "{}";
+        parts.length[parts.count] = 2;
+    }
+    parts.count = 3;
 #endif
     bool document = random_percent(DOCUMENT_PERCENT);
     if (document && !rewrite_document(&parts, max_size, document_mutated)) return 0;

@@ -1,0 +1,9 @@
+# patchperf signatures already filed (patch_cost.inc, CI-33): SIGNATURE ISSUE REASON, one a line. A listed cause is
+# counted in the nightly summary and not filed again; delete its line when the issue's fix lands.
+invalidated-past-change:dirty_flush<dirty_flush #1797 a moved shape invalidates its whole canvas box
+screen-rebuilt:layer #3099 showing or dismissing a layer builds the whole screen again
+screen-rebuilt:unseen #3101 a bound verb that changes rebuilds the screen, nothing on it looks different
+built-past-change:gate_flip:same-tree #3100 a class pick that moves a box key rebuilds its node's subtree
+built-past-change:list_patch:same-tree #373 a list restates every row when one changes
+built-past-change:list_patch:tree-moved #373 a list restates every row when one is added or dropped
+invalidated-past-change:anim_apply<anim_apply #3104 a clock hand turned by a patch repaints its whole square each frame
