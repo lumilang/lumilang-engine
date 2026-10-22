@@ -135,7 +135,8 @@ def engine_sources():
 
 
 def objdir(name, flags):
-    """BUILD/name, emptied when the flags it was compiled with changed: compile_all() stales on mtimes alone."""
+    """BUILD/name, emptied when the flags it was compiled with changed: compile_all() judges kept objects by their
+    sources' bytes, never by flags."""
     d, want = BUILD / name, json.dumps([harness.CC, flags], default=str)
     stamp = d / ".flags"
     if d.exists() and (not stamp.exists() or stamp.read_text() != want):

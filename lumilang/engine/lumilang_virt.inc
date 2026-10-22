@@ -601,10 +601,13 @@ static bool hugs_axis_of(const lv_obj_t *o, bool w)
 
 /* Whether a child `k` of a box that hugs the axis `key` names can stretch into it: a `%` or `fill` there, a binding
  * (which may be a percent), or nothing stated on a node that holds others (a container stretches across, and what
- * it holds may). A leaf with no size there hugs its own content. */
-/* @cost O(cls) per child; cls <= 8 */
+ * it holds may). A leaf with no size there hugs its own content. An instance is the root it builds, as the
+ * written-out document states it (UI-58). */
+/* @cost O(cls) per core child, O(scopes) per instance; cls <= 8, scopes <= 2047 (lumis_find searches linearly) */
 static bool stretches_into(ctx_t *c, lumiv_t k, int key)
 {
+    uint16_t scope = lumiv_vocab(lumiv_get(k, LUMIK_TYPE)) == LUMIVV_FREE ? lumis_find(c->scopes, k.h, LUMIS_INDEX(k.s)) : 0;
+    if (scope) k = lumiv_at_scope(c->doc, c->scopes->s[scope].def, scope);
     lumiv_t v = P(c, k, key);
     bool leaf = lumiv_vocab(P(c, k, LUMIK_TYPE)) != LUMIVV_FREE && !lumiv_ok(lumiv_get(k, LUMIK_CHILDREN));
     if (!lumiv_ok(v)) return !leaf;
@@ -614,17 +617,34 @@ static bool stretches_into(ctx_t *c, lumiv_t k, int key)
     return (len && t[len - 1] == '%') || (len == 4 && !memcmp(t, "fill", 4)) || (!leaf && len == 3 && !memcmp(t, "hug", 3));
 }
 
+/* stretches_into() of `child`; a repeat of instances is the copies build_copies() unrolls it into (UI-58). */
+/* @cost O(copies x kids x scopes) per repeat of instances, as stretches_into otherwise; copies <= 16, scopes <= 2047 */
+static bool child_stretches_into(ctx_t *context, lumiv_t child, int key)
+{
+    uint16_t at = LUMIS_INDEX(child.s);
+    uint16_t copy = lumiv_vocab(lumiv_get(child, LUMIK_TYPE)) == LUMIVV_REPEAT ? lumis_copy(context->scopes, child.h, at, 0) : 0;
+    if (!copy) return stretches_into(context, child, key);
+    for (int32_t index = 0; copy; copy = lumis_copy(context->scopes, child.h, at, ++index)) {
+        lumiv_t kids = lumiv_get(child, LUMIK_CHILDREN);
+        kids.s = (uint16_t) (copy | (child.s & LUMIS_BARE));
+        LUMIV_FOREACH(kid, kids) {
+            if (stretches_into(context, kid, key)) return true;
+        }
+    }
+    return false;
+}
+
 /* What `o`, built for `node`, is to its children (ctx_t kids_chain): sized by itself, or, when `chain` says so of its
  * parent, by children none of which can stretch on an axis it hugs. LVGL measures a box its children size from them
  * as last laid out, so a stretch would hold it at a size a build would not give it once a gate changed what it holds. */
-/* @cost O(children x cls) per box its children size, O(1) otherwise */
+/* @cost O(children x (cls + scopes)) per box its children size, O(1) otherwise; bounded: a repeat of instances is <= 16 copies */
 static bool kids_chain_of(ctx_t *c, const lv_obj_t *o, lumiv_t node, bool chain)
 {
     bool hw = hugs_axis_of(o, true), hh = hugs_axis_of(o, false);
     if (!hw && !hh) return true;
     if (!chain) return false;
     LUMIV_FOREACH(k, lumiv_get(node, LUMIK_CHILDREN)) {
-        if ((hw && stretches_into(c, k, LUMIK_WIDTH)) || (hh && stretches_into(c, k, LUMIK_HEIGHT))) return false;
+        if ((hw && child_stretches_into(c, k, LUMIK_WIDTH)) || (hh && child_stretches_into(c, k, LUMIK_HEIGHT))) return false;
     }
     return true;
 }
