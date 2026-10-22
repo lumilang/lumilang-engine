@@ -159,16 +159,15 @@ static void s3_hit_cb(lv_event_t *e)
     lv_hit_test_info_t *info = lv_event_get_param(e);
     info->res = s_scene_hit && s_scene_hit(*(lumiv_t *) lv_event_get_user_data(e), info->point->x, info->point->y);
 }
-
 #endif
 
 static void apply_hit(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     lumiv_t hit = lumiv_get(node, LUMIK_HIT);
 #ifndef LUMILANG_LVGL_MOCK
-    lumiv_t on3d = lumiv_get(node, LUMIK_HIT_ITEMS), *keep = (lumiv_is_str(on3d) || lumiv_is_arr(on3d)) && press_answers(o) ? lv_malloc(sizeof *keep) : NULL;
-    if (keep) {
-        *keep = on3d;
+    lumiv_t items = lumiv_get(node, LUMIK_HIT_ITEMS), *keep = (lumiv_is_str(items) || lumiv_is_arr(items)) && press_answers(o) ? lv_malloc(sizeof *keep) : NULL;
+    if (keep) {   /* `hit_items`: pressed where a named 3D item shows */
+        *keep = items;
         lv_obj_add_flag(o, LV_OBJ_FLAG_ADV_HITTEST);
         lv_obj_add_event_cb(o, s3_hit_cb, LV_EVENT_HIT_TEST, keep);
         lv_obj_add_event_cb(o, hit_free_cb, LV_EVENT_DELETE, keep);

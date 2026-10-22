@@ -10,16 +10,23 @@
 #else
 #define S3_ONCE
 #endif
+#define SCENE_INLINE static inline __attribute__((always_inline))   /* a helper for code written out at each use: no call */
 #define S3_FX 8                  /* world units and screen pixels in 1/256 */
 #define S3_ONE (1 << S3_FX)
 #define S3_NONE 0xFFFFu
 #define S3_TOUCH 4               /* 1/256 unit: boxes this far into each other touch (centres kept to 1/100) */
+#define SCENE_NORMAL_ONE 16384   /* a unit normal or light direction: Q14 */
+#define SCENE_SHADE_ONE (1 << 28) /* normal·light of 1, as `levels` and a ramp's knots hold it */
+#define SCENE_NUMBER_MAX 1e6     /* a number read past this either way is no scene's: 0 */
+#define SCENE_PITCH_DEFAULT 30   /* degrees */
+#define SCENE_LEAD_STEPS 100     /* a lead end's steps per percent of the group */
 
 /* The limits a scene is held to, all here; lumilangcheck's checkScene3d() refuses a document past them. A world
  * coordinate is an int16 in 1/256 unit, so a scene spans +-127 units. */
 #define S3_RAMPS 16              /* distinct shade ramps a scene names; past it an item draws flat (F118) */
 #define S3_STEPS 8               /* colours a ramp holds, `name0`..`name7`; `levels` holds one fewer */
 #define S3_PTS 16                /* a face's, a line's or a profile's points */
+#define SCENE_CORNERS_MAX (2 * S3_PTS) /* a solid's corners, so a shadow hull's or a cut face's */
 #define S3_RUN 32                /* solids, faces and boxes ordered by separating planes at once; a longer run in overlapping windows */
 #define S3_STRIDE (S3_RUN / 2)   /* a long run's windows start this far apart, so each pair near in depth shares one */
 #define S3_DEEP 32               /* a long run's items deeper than a stride of it, placed against all of it after the windows */
@@ -191,6 +198,8 @@ LUMILANG_HOT static int32_t s3_sin(int32_t u)
     return s0 + (int32_t) (((int64_t) (s1 - s0) * f) >> 12);
 }
 
+SCENE_INLINE int32_t scene_cosine(int32_t turn) { return s3_sin(turn + 90 * FX_STEPS); }
+
 /* Build-time geometry is single precision: an esp32s3's FPU is, and an esp32c3 links float's soft routines already. */
 static int16_t s3_q8(float v)
 {
@@ -200,10 +209,12 @@ static int16_t s3_q8(float v)
 
 static int32_t s3_fix(float v, float one) { return (int32_t) lroundf(v * one); }
 
+/* A `levels` or `ramps` entry as normal·light. */
+static int32_t scene_level(lumiv_t level) { return s3_fix((float) lumiv_dbl(level), (float) SCENE_SHADE_ONE); }
+
 /* ------------------------------------------------------------- the ramps --- */
 
-/* Where each of `r`'s colours is reached: the middle of its level's span, the camera's `levels` or the ramp's own
- * `ramps` entry; one level blends over 0.1 either side of it. */
+/* Where each of `r`'s colours is reached: the middle of its span of the camera's `levels` or its own `ramps` entry. */
 /* @cost O(steps) per ramp; steps <= 8 */
 static void s3_knots(const s3_t *g, s3_ramp_t *r)
 {
@@ -213,14 +224,14 @@ static void s3_knots(const s3_t *g, s3_ramp_t *r)
     lumiv_t over = lumiv_get_name(lumiv_get(lumiv_get(lumiv_of(g->doc, g->node), LUMIK_CAMERA), LUMIK_RAMPS), r->name, r->len);
     if (lumiv_is_arr(over)) {
         nl = 0;
-        LUMIV_FOREACH(t, over) if (nl < S3_STEPS - 1) lv[nl++] = s3_fix((float) lumiv_dbl(t), (float) (1 << 28));
+        LUMIV_FOREACH(t, over) if (nl < S3_STEPS - 1) lv[nl++] = scene_level(t);
     }
     r->n = (uint8_t) LV_MIN(r->n, nl + 1);
     for (int k = 0; k < r->n; k++)
         r->kn[k] = k == 0 ? lv[0] : k == r->n - 1 ? lv[k - 1] : lv[k - 1] / 2 + lv[k] / 2;
-    if (r->n == 2) {
-        r->kn[0] -= (1 << 28) / 10;
-        r->kn[1] += (1 << 28) / 10;
+    if (r->n == 2) {   /* one level blends over 0.1 either side of it */
+        r->kn[0] -= SCENE_SHADE_ONE / 10;
+        r->kn[1] += SCENE_SHADE_ONE / 10;
     }
 }
 
@@ -232,19 +243,19 @@ static int s3_ramp_of(s3_t *g, const ctx_t *c, const char *name, unsigned len)
         if (g->ramp[k].len == len && !memcmp(g->ramp[k].name, name, len)) return k;
     for (int k = 0; k < g->n_flat; k++)
         if (g->flat[k].len == len && !memcmp(g->flat[k].name, name, len)) return -1;
-    if (len > 30 || g->n_ramp == S3_RAMPS) {
+    char step_name[32];
+    if (len >= sizeof step_name - 1 || g->n_ramp == S3_RAMPS) {
         if (!g->ramp_full) LUMILOG(W, 118, "a 3D scene names more than %d shade ramps; the rest draw flat", S3_RAMPS);
         g->ramp_full = true;
         return -1;
     }
-    char buf[32];
-    memcpy(buf, name, len);
+    memcpy(step_name, name, len);
     s3_ramp_t r = { .name = name, .len = (uint8_t) len };
     for (int s = 0; s < S3_STEPS; s++) {
-        buf[len] = (char) ('0' + s);
-        lumiv_t st = lumiv_get_name(c->styles, buf, len + 1);
-        if (!lumiv_ok(st)) break;
-        r.col[r.n++] = token_of(lumiv_get(st, LUMIK_FILL_COLOR));
+        step_name[len] = (char) ('0' + s);
+        lumiv_t style = lumiv_get_name(c->styles, step_name, len + 1);
+        if (!lumiv_ok(style)) break;
+        r.col[r.n++] = token_of(lumiv_get(style, LUMIK_FILL_COLOR));
     }
     if (!r.n) {
         if (g->n_flat < S3_RAMPS * 2) g->flat[g->n_flat++] = (typeof(g->flat[0])) { name, (uint8_t) len };
@@ -378,7 +389,7 @@ static void s3_count_own(lumiv_t k, int t, unsigned *v, unsigned *f, unsigned *i
     else if (t == S3T_EXTRUDE) { *v = 2 * p; *f = p + 2; *i = 6 * p; }
     else if (t == S3T_FACE) { *f = 1; *i = p; }
     else if (t == S3T_BILL) *v = 1;
-    if (s3_is_solid(t) && lumiv_is_true(lumiv_get(k, LUMIK_CAST))) { *f = 1; *i = 2 * S3_PTS; }   /* the hull, every corner */
+    if (s3_is_solid(t) && lumiv_is_true(lumiv_get(k, LUMIK_CAST))) { *f = 1; *i = SCENE_CORNERS_MAX; }   /* the hull, every corner */
 }
 
 /* What one child (and its decals) adds to each of the scene's arrays (S3N_*): what s3_new() sizes them by. */
@@ -414,7 +425,7 @@ static double s3_number(ctx_t *c, lumiv_t v, double missing)
     if (lumiv_is_num(v)) return lumiv_dbl(v);
     if (lumiv_is_expr_binding(v)) expr_binding_eval(c, v, 0, 0, &n, NULL);
     else if (lumiv_is_num(bound(c, v))) n = lumiv_dbl(bound(c, v));
-    return n > -1e6 && n < 1e6 ? n : 0;   /* NaN or past any scene: 0 */
+    return n > -SCENE_NUMBER_MAX && n < SCENE_NUMBER_MAX ? n : 0;   /* NaN too */
 }
 
 /* A world coordinate: a number, or a binding read now (and again each update, through g->dyn). */
@@ -445,10 +456,10 @@ static void s3_normal(s3_t *g, s3_face_t *f, const float centre[3], bool orient)
     }
     float l = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
     if (l <= 0) l = 1;
-    float s = orient && (n[0] * (m[0] - centre[0]) + n[1] * (m[1] - centre[1]) + n[2] * (m[2] - centre[2])) < 0 ? -16384 : 16384;
-    f->nx = (int16_t) s3_fix(n[0] / l, s);
-    f->ny = (int16_t) s3_fix(n[1] / l, s);
-    f->nz = (int16_t) s3_fix(n[2] / l, s);
+    float sign = orient && (n[0] * (m[0] - centre[0]) + n[1] * (m[1] - centre[1]) + n[2] * (m[2] - centre[2])) < 0 ? -SCENE_NORMAL_ONE : SCENE_NORMAL_ONE;
+    f->nx = (int16_t) s3_fix(n[0] / l, sign);
+    f->ny = (int16_t) s3_fix(n[1] / l, sign);
+    f->nz = (int16_t) s3_fix(n[2] / l, sign);
 }
 
 /* @cost O(pts) per face; pts <= 16 */
@@ -514,25 +525,31 @@ static void s3_faces(s3_t *g, s3_item_t *it, int t)
     }
 }
 
+/* An item's centre from `mean`, the mean of its corners in 1/256 unit. */
+SCENE_INLINE void scene_centre_at(s3_item_t *item, const float mean[3])
+{
+    item->cx = (int16_t) lroundf(mean[0]); item->cy = (int16_t) lroundf(mean[1]); item->cz = (int16_t) lroundf(mean[2]);
+}
+
 /* A solid's corners about its `position` (axis-aligned: no document turns one), and its faces; a shadow's one hull face. */
 /* @cost O(pts) per solid; pts <= 32 */
 static void s3_solid(s3_t *g, lumiv_t k, s3_item_t *it, int t)
 {
-    float at[3], l[2 * S3_PTS][3], m[3] = { 0, 0, 0 };
+    float at[3], local[SCENE_CORNERS_MAX][3], mean[3] = { 0, 0, 0 };
     s3_xyz(lumiv_get(k, LUMIK_POSITION), at);
-    unsigned nv = s3_corners(k, t, l);
-    for (unsigned i = 0; i < nv; i++) {
-        float w[3] = { at[0] + l[i][0], at[1] + l[i][1], at[2] + l[i][2] };
-        for (int a = 0; a < 3; a++) {
-            g->wv[it->v0 + i][a] = s3_q8(w[a]);
-            m[a] += w[a] * S3_ONE / nv;
+    unsigned count = s3_corners(k, t, local);
+    for (unsigned corner = 0; corner < count; corner++) {
+        float world[3] = { at[0] + local[corner][0], at[1] + local[corner][1], at[2] + local[corner][2] };
+        for (int axis = 0; axis < 3; axis++) {
+            g->wv[it->v0 + corner][axis] = s3_q8(world[axis]);
+            mean[axis] += world[axis] * S3_ONE / count;
         }
     }
-    it->nv = (uint8_t) nv;
-    it->cx = (int16_t) lroundf(m[0]); it->cy = (int16_t) lroundf(m[1]); it->cz = (int16_t) lroundf(m[2]);
+    it->nv = (uint8_t) count;
+    scene_centre_at(it, mean);
     if (it->kind == S3_CAST) {   /* s3_item_frame() writes the hull's corners each update */
         g->face[g->n_face++] = (s3_face_t) { .i0 = g->n_idx };
-        g->n_idx = (uint16_t) (g->n_idx + 2 * S3_PTS);
+        g->n_idx = (uint16_t) (g->n_idx + SCENE_CORNERS_MAX);
         it->nf = 1;
         return;
     }
@@ -541,10 +558,22 @@ static void s3_solid(s3_t *g, lumiv_t k, s3_item_t *it, int t)
         int32_t f = lumiv_int(o, -1);
         if (f >= 0 && f < it->nf) g->face[it->f0 + f].flags |= S3F_OPEN;
     }
-    for (uint8_t f = 0; f < it->nf; f++) s3_normal(g, &g->face[it->f0 + f], m, true);
+    for (uint8_t face = 0; face < it->nf; face++) s3_normal(g, &g->face[it->f0 + face], mean, true);
 }
 
-/* A face's or line's points; a coordinate that reads state is noted for every update. */
+/* Coordinate `axis` of corner `vertex` read from `value`; one that reads state is noted for every update. */
+/* @cost O(instr) per coordinate; as s3_coord */
+SCENE_INLINE float scene_corner_read(s3_t *scene, ctx_t *context, s3_item_t *item, lumiv_t value, uint16_t vertex, int axis)
+{
+    bool bound = false;
+    float coordinate = s3_coord(context, value, &bound);
+    scene->wv[vertex][axis] = s3_q8(coordinate);
+    if (bound) scene->dyn[scene->n_dyn++] = (s3_dyn_t) { vertex, value.h, (uint8_t) axis };
+    item->dyn_pts |= bound;
+    return coordinate;
+}
+
+/* A face's or line's points. */
 /* @cost O(pts) per decal; pts <= 16; bounded: lumiv_at walks a 3-element point */
 static void s3_points(s3_t *g, ctx_t *c, lumiv_t k, s3_item_t *it)
 {
@@ -553,18 +582,11 @@ static void s3_points(s3_t *g, ctx_t *c, lumiv_t k, s3_item_t *it)
     float m[3] = { 0, 0, 0 };
     for (unsigned i = 0; i < n; i++) {
         lumiv_t p = lumiv_at(pts, i);
-        for (int a = 0; a < 3; a++) {
-            bool dyn = false;
-            lumiv_t cv = lumiv_at(p, (unsigned) a);
-            float x = s3_coord(c, cv, &dyn);
-            g->wv[it->v0 + i][a] = s3_q8(x);
-            m[a] += x * S3_ONE / n;
-            if (dyn) g->dyn[g->n_dyn++] = (s3_dyn_t) { (uint16_t) (it->v0 + i), cv.h, (uint8_t) a };
-            it->dyn_pts |= dyn;
-        }
+        for (int axis = 0; axis < 3; axis++)
+            m[axis] += scene_corner_read(g, c, it, lumiv_at(p, (unsigned) axis), (uint16_t) (it->v0 + i), axis) * S3_ONE / n;
     }
     it->nv = (uint8_t) n;
-    it->cx = (int16_t) lroundf(m[0]); it->cy = (int16_t) lroundf(m[1]); it->cz = (int16_t) lroundf(m[2]);
+    scene_centre_at(it, m);
     if (it->kind != S3_FACE || n < 3) return;
     uint16_t v[S3_PTS];
     for (uint16_t i = 0; i < n; i++) v[i] = (uint16_t) i;
@@ -580,8 +602,9 @@ static void s3_lead(s3_t *g, lumiv_t k, s3_item_t *it)
     lumiv_t to = lumiv_get(k, LUMIK_LEAD);
     if (!lumiv_is_arr(to) || lumiv_len(to) != 2 || !it->nv) return;
     it->lead = true;
-    for (unsigned e = 0; e < 2; e++)
-        for (unsigned a = 0; a < 2; a++) g->wv[it->v0 + it->nv + e][a] = (int16_t) lroundf((float) lumiv_dbl(lumiv_at(lumiv_at(to, e), a)) * 100.0f);
+    for (unsigned end = 0; end < 2; end++)
+        for (unsigned axis = 0; axis < 2; axis++)
+            g->wv[it->v0 + it->nv + end][axis] = (int16_t) lroundf((float) lumiv_dbl(lumiv_at(lumiv_at(to, end), axis)) * SCENE_LEAD_STEPS);
     g->n_vert = (uint16_t) (g->n_vert + 2);
 }
 
@@ -648,19 +671,13 @@ static void s3_flow_pts(s3_t *g)
 }
 
 /* A box at a world point, which may read state as a face's point does; its width or height may too. */
-/* @cost O(instr) per box; as s3_coord */
+/* @cost O(instr) per box; as scene_corner_read */
 static void s3_bill(s3_t *g, ctx_t *c, lumiv_t k, s3_item_t *it)
 {
     lumiv_t at = lumiv_get(k, LUMIK_POSITION);
     it->kind = S3_BILL;
     it->bill = g->n_bill++;
-    for (int a = 0; a < 3; a++) {
-        bool dyn = false;
-        lumiv_t cv = lumiv_at(at, (unsigned) a);
-        g->wv[it->v0][a] = s3_q8(s3_coord(c, cv, &dyn));
-        if (dyn) g->dyn[g->n_dyn++] = (s3_dyn_t) { it->v0, cv.h, (uint8_t) a };
-        it->dyn_pts |= dyn;
-    }
+    for (int axis = 0; axis < 3; axis++) scene_corner_read(g, c, it, lumiv_at(at, (unsigned) axis), it->v0, axis);
     it->dyn_size = lumiv_is_obj(lumiv_get(k, LUMIK_WIDTH)) || lumiv_is_obj(lumiv_get(k, LUMIK_HEIGHT));
     it->nv = 1;
     it->cx = g->wv[it->v0][0]; it->cy = g->wv[it->v0][1]; it->cz = g->wv[it->v0][2];
@@ -737,6 +754,20 @@ static void s3_cover_faces(s3_t *g, uint16_t self)
     }
 }
 
+/* Whether item `self`'s decals are fixed faces within its world box: they draw nowhere it does not. */
+/* @cost O(kids) per item; kids <= 64; bounded: three axes */
+static bool scene_decals_inside(const s3_t *scene, uint16_t self)
+{
+    const s3_item_t *item = &scene->item[self];
+    for (uint16_t decal = (uint16_t) (self + 1); decal <= self + item->kids; decal++) {
+        const s3_item_t *inner = &scene->item[decal];
+        if (inner->kind != S3_FACE || inner->dyn_pts) return false;
+        for (int axis = 0; axis < 3; axis++)
+            if (inner->lo[axis] < item->lo[axis] - S3_TOUCH || inner->hi[axis] > item->hi[axis] + S3_TOUCH) return false;
+    }
+    return true;
+}
+
 /* @cost O(kids x pts x pts) per child; kids <= 64, pts <= 32: a decal is matched corner by corner to the face it names */
 static void s3_child(s3_t *g, ctx_t *c, lumiv_t k, uint16_t parent)
 {
@@ -770,14 +801,7 @@ static void s3_child(s3_t *g, ctx_t *c, lumiv_t k, uint16_t parent)
     LUMIV_FOREACH(d, lumiv_get(k, LUMIK_CHILDREN)) s3_child(g, c, d, self);
     g->item[self].kids = (uint16_t) (g->n_item - self - 1);
     s3_bounds(g, self, false);
-    bool inside = true;
-    for (uint16_t decal = (uint16_t) (self + 1); decal <= self + g->item[self].kids && inside; decal++) {
-        const s3_item_t *d = &g->item[decal];
-        inside = d->kind == S3_FACE && !d->dyn_pts;
-        for (int axis = 0; axis < 3 && inside; axis++)
-            inside = d->lo[axis] >= g->item[self].lo[axis] - S3_TOUCH && d->hi[axis] <= g->item[self].hi[axis] + S3_TOUCH;
-    }
-    g->item[self].decals_inside = inside;
+    g->item[self].decals_inside = scene_decals_inside(g, self);
     s3_cover_faces(g, self);
 }
 
@@ -862,11 +886,11 @@ static double s3_held(double v, double lo, double hi, const char *what)
 /* @cost O(instr) per read; five reads, as s3_number */
 static bool s3_view(s3_t *g, ctx_t *c)
 {
-    int32_t pitch = s3_fix((float) s3_held(s3_number(c, lumiv_get(g->cam, LUMIK_PITCH), 30), 0, 90, "pitch"), FX_STEPS);
+    int32_t pitch = s3_fix((float) s3_held(s3_number(c, lumiv_get(g->cam, LUMIK_PITCH), SCENE_PITCH_DEFAULT), 0, 90, "pitch"), FX_STEPS);
     bool changed = pitch != g->pitch;
     g->pitch = pitch;
     g->sp = s3_sin(pitch);
-    g->cp = s3_sin(pitch + 90 * FX_STEPS);
+    g->cp = scene_cosine(pitch);
     lumiv_t scale = lumiv_get(g->cam, LUMIK_SCALE), at = lumiv_get(g->cam, LUMIK_AT);
     for (unsigned axis = 0; axis < 2; axis++) {
         float s = (float) s3_held(s3_number(c, lumiv_at(scale, axis), 0), 0, S3_SCALE_MAX, "scale");
@@ -891,17 +915,17 @@ static void s3_camera(s3_t *g, ctx_t *c, lumiv_t cam)
     g->cam = cam;
     g->angle = lumiv_get(cam, LUMIK_ANGLE);
     s3_view(g, c);
-    float l[3] = { -0.7f, 0.45f, 0.6f };
-    if (lumiv_ok(lumiv_get(cam, LUMIK_LIGHT))) s3_xyz(lumiv_get(cam, LUMIK_LIGHT), l);
-    float n = sqrtf(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]);
-    if (n <= 0) n = 1;
-    g->lu = s3_fix(l[0] / n, 16384);
-    g->ld = s3_fix(l[1] / n, 16384);
-    g->lz = s3_fix(l[2] / n, 16384);
-    float k = lumiv_ok(lumiv_get(cam, LUMIK_SHADOW)) ? (float) lumiv_dbl(lumiv_get(cam, LUMIK_SHADOW)) : 0;
-    g->su = l[2] > 0 ? s3_fix(-l[0] / l[2] * k, S3_ONE) : 0;
-    g->sd = l[2] > 0 ? s3_fix(-l[1] / l[2] * k, S3_ONE) : 0;
-    LUMIV_FOREACH(t, lumiv_get(cam, LUMIK_LEVELS)) if (g->nl < S3_STEPS - 1) g->lv[g->nl++] = s3_fix((float) lumiv_dbl(t), (float) (1 << 28));
+    float light[3] = { -0.7f, 0.45f, 0.6f };
+    if (lumiv_ok(lumiv_get(cam, LUMIK_LIGHT))) s3_xyz(lumiv_get(cam, LUMIK_LIGHT), light);
+    float length = sqrtf(light[0] * light[0] + light[1] * light[1] + light[2] * light[2]);
+    if (length <= 0) length = 1;
+    g->lu = s3_fix(light[0] / length, SCENE_NORMAL_ONE);
+    g->ld = s3_fix(light[1] / length, SCENE_NORMAL_ONE);
+    g->lz = s3_fix(light[2] / length, SCENE_NORMAL_ONE);
+    float shadow = lumiv_ok(lumiv_get(cam, LUMIK_SHADOW)) ? (float) lumiv_dbl(lumiv_get(cam, LUMIK_SHADOW)) : 0;
+    g->su = light[2] > 0 ? s3_fix(-light[0] / light[2] * shadow, S3_ONE) : 0;
+    g->sd = light[2] > 0 ? s3_fix(-light[1] / light[2] * shadow, S3_ONE) : 0;
+    LUMIV_FOREACH(t, lumiv_get(cam, LUMIK_LEVELS)) if (g->nl < S3_STEPS - 1) g->lv[g->nl++] = scene_level(t);
     g->turn = INT32_MIN;
 }
 
