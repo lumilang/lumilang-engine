@@ -8,14 +8,26 @@ import sys
 import tempfile
 from json import dumps, loads
 from pathlib import Path
-from subprocess import run
+from subprocess import PIPE, run
 
 LUMILANG = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(LUMILANG.parent / "tools" / "lumilangdump"))
 import test_ha_dump as ha  # noqa: E402
 
 MANIFEST = loads((LUMILANG / "manifest.example.json").read_text())
-NODE = ["node", "--no-warnings", str(LUMILANG.parent / "node_modules/.bin/lumilangcheck")]
+# @req CI-24 - one node for every board and state: starting it and loading lumilangcheck took a second per check.
+CHECK_JS = """import { readFileSync } from "node:fs";
+import { checkText, label, line } from "@lumilang/check";
+const [doc, ...pairs] = process.argv.slice(1);
+const text = readFileSync(doc, "utf8");
+const verdicts = [];
+for (let at = 0; at < pairs.length; at += 2) {
+  const opts = { manifest: JSON.parse(readFileSync(pairs[at], "utf8")), stateText: readFileSync(pairs[at + 1], "utf8"), libs: [] };
+  const fatal = checkText(text, opts).filter((problem) => problem.severity === "error");
+  verdicts.push(fatal.length ? `${fatal.length} problem(s), first ${label(fatal[0])}: ${line(fatal[0])}` : null);
+}
+console.log(JSON.stringify(verdicts));
+"""
 
 
 def panel(board):
@@ -40,10 +52,12 @@ def manifest_for(board, tmp):
     return path
 
 
-def lumilangcheck(doc, manifest, state):
-    """None if lumilangcheck accepts `doc` for `manifest` in `state`, else its last line."""
-    r = run([*NODE, str(doc), "--manifest", str(manifest), "--state", str(state)], capture_output=True, text=True)
-    return (r.stdout + r.stderr).strip().splitlines()[-1] if r.returncode else None
+def lumilangcheck(doc, checks):
+    """For each (manifest, state) of `checks`, None if lumilangcheck accepts `doc` there, else what it refused first."""
+    flat = [str(path) for check in checks for path in check]
+    done = run(["node", "--no-warnings", "--input-type=module", "-e", CHECK_JS, str(doc), *flat],
+               cwd=LUMILANG.parent, stdout=PIPE, text=True, check=True)
+    return loads(done.stdout)
 
 
 def state_findings(exe, doc, st, want, board, tmp):
@@ -64,15 +78,16 @@ def state_findings(exe, doc, st, want, board, tmp):
     return found, len(rest)
 
 
-def board_findings(exe, doc, states, targets, board, tmp):
-    """Every finding on one board over every state, and the widget counts it built."""
+def board_findings(harness, doc, states, targets, board, scratch, refusals):
+    """Every finding on one board over every state, and the widget counts it built; `refusals` is lumilangcheck()'s by
+    (board, state)."""
     found, counts = [], set()
-    man, want = manifest_for(board, tmp), targets(size_classes(board))
-    for st in states:
-        label = st.stem.split("-", 1)[1].removesuffix(".state")
-        why = lumilangcheck(doc, man, st)
-        got, widgets = state_findings(exe, doc, st, want, board, tmp)
-        found += [(label, *f) for f in ([("lumilangcheck", why)] if why else []) + got]
+    want = targets(size_classes(board))
+    for state_file in states:
+        label = state_file.stem.split("-", 1)[1].removesuffix(".state")
+        why = refusals[board, state_file]
+        got, widgets = state_findings(harness, doc, state_file, want, board, scratch)
+        found += [(label, *finding) for finding in ([("lumilangcheck", why)] if why else []) + got]
         counts |= {widgets} - {None}
     return found, counts
 
@@ -81,12 +96,15 @@ def main(doc, targets):
     """Check `doc` against its `<name>-*.state.json` beside it; `targets(classes)` is the ids a board should offer."""
     doc = Path(doc)
     states = sorted(doc.parent.glob(f"{doc.parent.name}-*.state.json"))
-    with tempfile.TemporaryDirectory(prefix="room") as scratch:
-        exe, t, bad = ha.harness(), Path(scratch), 0
+    with tempfile.TemporaryDirectory(prefix="room") as scratch_name:
+        harness, scratch, bad = ha.harness(), Path(scratch_name), 0
+        manifests = {board: manifest_for(board, scratch) for board in ha.BOARDS}
+        checks = {(board, state_file): (manifests[board], state_file) for board in ha.BOARDS for state_file in states}
+        refusals = dict(zip(checks, lumilangcheck(doc, checks.values())))
         for board in ha.BOARDS:
-            found, counts = board_findings(exe, doc, states, targets, board, t)
+            found, counts = board_findings(harness, doc, states, targets, board, scratch, refusals)
             bad += len(found)
             print(f"{'FAIL' if found else 'ok  '}  {board[0]} {board[2]}: {'/'.join(map(str, sorted(counts)))} widgets, "
-                  f"{len(found)} finding(s)", *("      " + " ".join(map(str, f)) for f in found), sep="\n")
+                  f"{len(found)} finding(s)", *("      " + " ".join(map(str, finding)) for finding in found), sep="\n")
     print(f"{doc.parent.name}: {bad} finding(s) over {len(ha.BOARDS)} boards and {len(states)} states")
     return 1 if bad else 0
