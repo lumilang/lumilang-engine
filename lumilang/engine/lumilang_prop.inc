@@ -255,17 +255,28 @@ static uint32_t class_keys_cached(ctx_t *c, lumiv_t st)
 
 static uint32_t s_class_resolves;   /* test-only: lumilang_class_debug_count() */
 
+/* The instance a resolution holds for: per scope (UI-58), and per outer index in a nested repeat. */
+static int32_t class_instance(const ctx_t *context, lumiv_t node)
+{
+    return (context->in_repeat ? context->repeat_i : -1) + ((int32_t) node.s << 8) + ((int32_t) context->outer_i << 16);
+}
+
+/* Whether `context` holds `node`'s classes resolved in this instance. */
+static bool classes_held(const ctx_t *context, lumiv_t node)
+{
+    return context->cls_valid && context->cls_node == node.h && context->cls_inst == class_instance(context, node)
+        && context->cls_scope.d == context->scope.d && context->cls_scope.h == context->scope.h;
+}
+
 /* ONE resolution read by both halves: two walks of the same `class` could disagree
  * about which branch a condition picked, and a node painted by one class and
  * sized by another is a failure no check here would name. @req UI-19 */
 /* @cost O(cls) per call; cls <= 8 a node's classes (LUMILANG_NODE_CLASSES); bounded: class_get is indexed */
 static void resolve_node_classes(ctx_t *c, lumiv_t node)
 {
-    int32_t inst = (c->in_repeat ? c->repeat_i : -1) + ((int32_t) node.s << 8);   /* per scope, UI-58 */
-    if (c->cls_valid && c->cls_node == node.h && c->cls_inst == inst &&
-        c->cls_scope.d == c->scope.d && c->cls_scope.h == c->scope.h) return;
+    if (classes_held(c, node)) return;
     c->cls_node = node.h;
-    c->cls_inst = inst;
+    c->cls_inst = class_instance(c, node);
     c->cls_scope = c->scope;
     c->cls_valid = true;
     s_class_resolves++;
