@@ -1073,7 +1073,9 @@ static uint8_t s_why_inner;   /* PARK_INNER bits of the COND that flipped inside
 #define WHY_RESET() ((void) (lumilang_patch_why_screen = lumilang_patch_why_gate = s_why_check = NULL))
 #define WHY_FLIPPED(t, e) \
     (WHY_CHECK((t) == s_fp ? "cond" : NULL), (void) (s_why_inner = PARK_INNER | ((e)->obj ? 0 : PARK_INNER_HID)))
-#define WHY_REBUILT(e) WHY_CHECK((e)->kind == LUMIP_VERB ? "verb" : (e)->kind == LUMIP_LIST ? "list" : "text")
+#define WHY_REBUILT(e) \
+    (WHY_CHECK((e)->kind == LUMIP_VERB ? "verb" : (e)->kind == LUMIP_LIST ? "list" : "text"), \
+     (void) (s_why_inner = PARK_INNER | PARK_INNER_REBUILD))
 #define WHY_INNER_RESET() ((void) (s_why_inner = 0))
 #define WHY_MARKED(gate, flipped) why_marked((gate), (flipped))
 #define WHY_REFUSED(up) WHY_SCREEN(s_rt ? "route" : (up) ? "held" : "room")
@@ -1083,12 +1085,13 @@ static uint8_t s_why_inner;   /* PARK_INNER bits of the COND that flipped inside
 static void why_marked(struct gate_s *gate, bool flipped)
 {
     if (!flipped) return;
-    gate->park = (uint8_t) ((gate->park & ~(PARK_INNER | PARK_INNER_HID)) | s_why_inner);
+    gate->park = (uint8_t) ((gate->park & ~(PARK_INNER | PARK_INNER_HID | PARK_INNER_REBUILD)) | s_why_inner);
 }
 
 static const char *why_gate(const struct gate_s *gate)
 {
     if (!(gate->bits & GATE_UP)) return "shown";
+    if (gate->park & PARK_INNER_REBUILD) return "inner-rebuild";
     if (gate->park & PARK_INNER) return gate->park & PARK_INNER_HID ? "inner-hidden" : "inner-pick";
     if (!(gate->park & PARK_HID)) return "pick";
     return gate->park & PARK_OK ? "hide-refused" : "hide-unparkable";

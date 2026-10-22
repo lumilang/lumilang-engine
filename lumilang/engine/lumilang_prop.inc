@@ -596,6 +596,7 @@ typedef struct {
 #define PARK_HID    4u
 #define PARK_INNER  8u
 #define PARK_INNER_HID 16u
+#define PARK_INNER_REBUILD 32u
 /* A gate build was short of pool or heap: parked gates were torn down, and none parks till the next screen (#1809). */
 static bool s_park_short;
 typedef struct gate_s {
