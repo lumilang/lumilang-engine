@@ -1076,42 +1076,51 @@ function testHitShapes() {
   if (cost(pieces) - cost(undefined) !== hitBytes(pieces) || hitBytes(pieces) !== 48 + 3 * 36) fail(`a U's pool charge is ${cost(pieces) - cost(undefined)} / ${hitBytes(pieces)}, want 156`);
 }
 
-/* @req CAP-1 - the pool bytes lumilangcheck charges are the panel's own: node_bytes() and lumilang.h's constants. */
+/* @req CAP-1 - the pool bytes lumilangcheck charges are the panel's own: node_bytes() and lumilang.h's constants, both
+ * columns of LUMILANG_BYTES(32-bit, 64-bit); a manifest's `pointer_bytes: 8` picks the 64-bit one. */
 function testPoolBudget() {
   const h = read(`${HERE}/include/lumilang.h`), inc = read(`${HERE}/engine/lumilang_budget.inc`);
+  const pair = (src, name) => (new RegExp(`#define ${name}\\s+LUMILANG_BYTES\\((\\d+), (\\d+)\\)`).exec(src) || []).slice(1).map(Number);
   const def = (src, name) => Number((new RegExp(`#define ${name}\\s+(\\d+)`).exec(src) || [])[1]);
-  const want = { node_max: def(h, "LUMILANG_NODE_BYTES_MAX"), screen: def(h, "LUMILANG_SCREEN_BYTES"),
-    reserve: def(h, "LUMILANG_POOL_RESERVE"), grid_cell: def(inc, "LUMILANG_GRID_CELL_BYTES"),
-    binding_text: Number((/lumiv_ok\(text\) \? (\d+) : 0/.exec(inc) || [])[1]) };
-  if (JSON.stringify(fc.BUDGET_BYTES) !== JSON.stringify(want)) fail(`BUDGET_BYTES ${JSON.stringify(fc.BUDGET_BYTES)} != the panel's ${JSON.stringify(want)}`);
-  const table = {}, body = /static size_t node_bytes\(int t\)\s*\{([\s\S]*?)\n\}/.exec(inc)[1];
+  for (const [col, fcBudget] of [[0, fc.BUDGET_BYTES], [1, fc.BUDGET_BYTES_64]]) {
+    const want = { node_max: pair(h, "LUMILANG_NODE_BYTES_MAX")[col], screen: pair(h, "LUMILANG_SCREEN_BYTES")[col],
+      reserve: def(h, "LUMILANG_POOL_RESERVE"), grid_cell: def(inc, "LUMILANG_GRID_CELL_BYTES"),
+      binding_text: Number((/lumiv_ok\(text\) \? (\d+) : 0/.exec(inc) || [])[1]) };
+    if (JSON.stringify(fcBudget) !== JSON.stringify(want)) fail(`BUDGET_BYTES[${col}] ${JSON.stringify(fcBudget)} != the panel's ${JSON.stringify(want)}`);
+  }
+  const tables = [{}, {}], body = /static size_t node_bytes\(int t\)\s*\{([\s\S]*?)\n\}/.exec(inc)[1];
   let pending = [];
   for (const line of body.split("\n")) {
     for (const m of line.matchAll(/case LUMIVV_(\w+):/g)) pending.push(m[1].toLowerCase());
-    const r = /return (\w+);/.exec(line);
+    const r = /return (?:LUMILANG_BYTES\((\d+), (\d+)\)|(\w+));/.exec(line);
     if (r && pending.length) {
-      for (const k of pending) table[k] = /^\d+$/.test(r[1]) ? Number(r[1]) : def(h, r[1]);
+      const both = r[1] ? [Number(r[1]), Number(r[2])] : pair(h, r[3]);
+      for (const k of pending) [tables[0][k], tables[1][k]] = both;
       pending = [];
     }
   }
-  if (JSON.stringify(Object.entries(fc.NODE_BYTES).sort()) !== JSON.stringify(Object.entries(table).sort())) {
-    fail(`NODE_BYTES ${JSON.stringify(fc.NODE_BYTES)} != node_bytes() ${JSON.stringify(table)}`);
+  for (const [col, fcNodes] of [[0, fc.NODE_BYTES], [1, fc.NODE_BYTES_64]]) {
+    if (JSON.stringify(Object.entries(fcNodes).sort()) !== JSON.stringify(Object.entries(tables[col]).sort())) {
+      fail(`NODE_BYTES[${col}] ${JSON.stringify(fcNodes)} != node_bytes() ${JSON.stringify(tables[col])}`);
+    }
   }
   // #1007: 40 labels fit the node limit and not the pool; the pool is what refuses.
   const labels = { lumilang: 1, id: "t", root: { type: "col", children: Array.from({ length: 40 }, (_, i) => ({ type: "label", text: `row ${i}` })) } };
-  const over = problems(fc.checkBudget, labels, { max_nodes: 180, pool_bytes: 20000 });   // they cost 21,694 + 2,048
-  if (!over.some((f) => f.severity === "error" && f.rule === "budget" && f.message.startsWith("the widgets need") && f.data?.pool === 20000 && f.data.bytes > 20000)) fail(`a document over pool_bytes is not refused: ${JSON.stringify(over)}`);
+  const over = problems(fc.checkBudget, labels, { max_nodes: 180, pool_bytes: 18000 });   // they cost 18,766 + 2,048 on a board
+  if (!over.some((f) => f.severity === "error" && f.rule === "budget" && f.message.startsWith("the widgets need") && f.data?.pool === 18000 && f.data.bytes > 18000)) fail(`a document over pool_bytes is not refused: ${JSON.stringify(over)}`);
   if (problems(fc.checkBudget, labels, { max_nodes: 180, pool_bytes: 40000 }).length) fail("a document within pool_bytes is refused");
-  const bytes = (root, classes) => problems(fc.checkBudget, { lumilang: 1, id: "t", root, classes },
-    { pool_bytes: 1 }).find((f) => f.rule === "budget" && f.severity === "error").data.bytes;
+  const bytes = (root, classes, man = {}) => problems(fc.checkBudget, { lumilang: 1, id: "t", root, classes },
+    { pool_bytes: 1, ...man }).find((f) => f.rule === "budget" && f.severity === "error").data.bytes;
   const grid = (child, extra = {}) => bytes({ type: "row", columns: 2, children: [child], ...extra });
   const box = { type: "box" };
-  if (grid({ type: "repeat", count: 4, children: [box] }) - grid(box) !== 3 * (416 + 64)) fail("a repeat in a grid is charged one cell, not one a copy");
-  if (bytes({ type: "label", text: "a\nb°" }) !== 512 + 512 + 11) fail("a label's text is not charged as sent, escapes included");
+  if (grid({ type: "repeat", count: 4, children: [box] }) - grid(box) !== 3 * (fc.NODE_BYTES.box + 64)) fail("a repeat in a grid is charged one cell, not one a copy");
+  if (bytes({ type: "label", text: "a\nb°" }) !== fc.BUDGET_BYTES.screen + fc.NODE_BYTES.label + 11) fail("a label's text is not charged as sent, escapes included");
   // #1445: three pages on one key, 1/3/2 spacers, are charged the dearest - test_lumilang_algo.c's
-  // pages_are_charged_the_dearest() holds the panel to the same 2,496 B (512 + 416 + 416 + 3 x 384).
+  // pages_are_charged_the_dearest() holds the 64-bit host to the same 2,496 B (512 + 416 + 416 + 3 x 384).
   const pg = (n, k) => ({ type: "col", hidden: { expr: `page != ${n}` }, children: Array.from({ length: k }, () => ({ type: "spacer" })) });
-  if (bytes({ type: "col", children: [pg(0, 1), pg(1, 3), pg(2, 2)] }) !== 2496) fail("pages on one key are not charged their dearest, as the panel charges them");
+  const pages = { type: "col", children: [pg(0, 1), pg(1, 3), pg(2, 2)] };
+  if (bytes(pages, undefined, { pointer_bytes: 8 }) !== 2496) fail("pages on one key are not charged their dearest, as the panel charges them");
+  if (bytes(pages) !== fc.BUDGET_BYTES.screen + 2 * fc.NODE_BYTES.col + 3 * fc.NODE_BYTES.spacer) fail("a board's manifest is not charged the 32-bit table");
   const list = (extra, classes) => bytes({ type: "col", each: { $: "xs", limit: 64 }, children: [box], ...extra }, classes);
   if (list({ class: "flow" }, { flow: { wrap: true } }) !== list({ wrap: true })) fail("a class's `wrap` does not keep an each's whole limit");
 }

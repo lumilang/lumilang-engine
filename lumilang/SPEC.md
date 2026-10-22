@@ -1809,7 +1809,9 @@ is refused *before it is sent*.
 
 **3 · Budget.** Each kind of widget costs its own bytes of LVGL pool. The
 manifest carries `max_nodes` and `pool_bytes`; the validator counts widgets
-and bytes as the panel does and refuses either over.
+and bytes as the panel does and refuses either over. A widget costs a 32-bit
+board less than a 64-bit build of the renderer, so the table is the board's
+unless the manifest says `pointer_bytes: 8`.
 `CAP-1`, closed by arithmetic. The document's *text* has no length limit on
 the panel - it is parsed as it arrives and never held (`CAP-6`); its parsed
 tree does: at most 65,534 values and 64 KiB of distinct strings, and it is

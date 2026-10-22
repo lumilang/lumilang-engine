@@ -11,8 +11,9 @@ disagreement classed, deduplicated and filed once.
 
 The renderer is render_harness-san (`python3 lumilang/render_harness/build.py --sanitize`) with --verdict, at the
 board's screen and LVGL pool; lumilangcheck is node_modules' (`npm ci`), with the board's manifest:
-lumilang/manifest.example.json given the board's panel and size classes, and the max_nodes and pool_bytes the
-renderer itself reports at that pool. A doc or state input is its document and its first state part.
+lumilang/manifest.example.json given the board's panel and size classes, and the max_nodes, pool_bytes and
+pointer_bytes the renderer itself reports at that pool (a 64-bit renderer is charged CAP-1's 64-bit table). A doc
+or state input is its document and its first state part.
 
 A disagreement: lumilangcheck accepts and the renderer refuses (`accept/refuse`), crashes or runs out of time
 (`accept/crash`), or holds, drops or ignores part of it (`accept/hold`: a lumilang_guard() counter, an unknown type,
@@ -189,7 +190,8 @@ def manifest_for(board, scratch):
     geometry = (screen["size"], screen["dpi"], screen["shape"])
     manifest = dict(json.loads(MANIFEST.read_text()), panel=_roomcheck.panel(geometry),
                     classes=_roomcheck.size_classes(geometry), max_nodes=answer["verdict"]["max_nodes"],
-                    pool_bytes=answer["verdict"]["pool_free"], device=board)
+                    pool_bytes=answer["verdict"]["pool_free"], pointer_bytes=answer["verdict"]["pointer_bytes"],
+                    device=board)
     path = scratch / f"manifest-{board}.json"
     path.write_text(json.dumps(manifest, indent=1))
     return path

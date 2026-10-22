@@ -736,7 +736,8 @@ static esp_err_t render_step(const char *doc_json, int i, lumilang_report_t *rep
     return s_split ? lumilang_patch(s_state_step[i], rep) : lumilang_load(doc_json, s_state_step[i], rep);
 }
 
-/* --verdict: what the renderer made of the document, one line on stderr for lumilang/fuzz/differential.py. @req CI-34 */
+/* --verdict: what the renderer made of the document, one line on stderr for lumilang/fuzz/differential.py; its pointer
+ * width picks the CAP-1 table lumilangcheck charges beside it. @req CI-34 @req CAP-1 */
 static bool s_verdict;
 static size_t s_pool_limit;   /* --pool: the LVGL pool another board has, held from a larger one */
 
@@ -746,12 +747,12 @@ static void verdict_print(esp_err_t result, const lumilang_report_t *report, con
     fprintf(stderr,
             "@@VERDICT {\"result\":\"%s\",\"parsed\":%s,\"nodes\":%d,\"unknown_types\":%d,\"ignored_props\":%d,"
             "\"truncated\":%d,\"percent_of_content\":%u,\"states_refused\":%u,\"duplicate_keys\":%u,"
-            "\"sizes_clamped\":%u,\"seeds_held\":%u,\"max_nodes\":%d,\"pool_free\":%zu}\n",
+            "\"sizes_clamped\":%u,\"seeds_held\":%u,\"max_nodes\":%d,\"pool_free\":%zu,\"pointer_bytes\":%d}\n",
             esp_err_to_name(result), report->err_line || report->err_col ? "false" : "true", report->nodes,
             report->unknown_types, report->ignored_props, report->truncated,
             after.percent_of_content - before->percent_of_content, after.states_refused - before->states_refused,
             after.duplicate_keys - before->duplicate_keys, after.sizes_clamped - before->sizes_clamped,
-            after.seeds_held - before->seeds_held, lumilang_max_nodes(), pool_free);
+            after.seeds_held - before->seeds_held, lumilang_max_nodes(), pool_free, (int) sizeof(void *));
 }
 
 /* The pool cut to `limit` bytes as a board with that pool has it: the rest held, the node ceiling scaled alike. */

@@ -305,13 +305,14 @@ bool lumilang_python_ready(void);
  *    what makes a refusal survivable and this is its price.
  *  - the per-kind cost below, which is what the check actually spends. One
  *    number for every widget was twice what a label costs and less than a
- *    slider costs; panel/main/lumilang.c has the measurements and the command
- *    that reproduces them.
+ *    slider costs; lumilang_budget.inc's node_bytes() has the measurements.
  */
-#define LUMILANG_NODE_BYTES_MIN      384   /* the cheapest widget: a spacer      */
-#define LUMILANG_NODE_BYTES_TYPICAL  576   /* the average one in this tree       */
-#define LUMILANG_NODE_BYTES_MAX      896   /* the dearest: a styled slider       */
-#define LUMILANG_SCREEN_BYTES        512   /* the screen a document is built on  */
+/* A 32-bit board's charge, or a 64-bit build's (the host tier): pointers, and so LVGL's objects, differ. */
+#define LUMILANG_BYTES(b32, b64) (UINTPTR_MAX > 0xffffffffu ? (b64) : (b32))
+#define LUMILANG_NODE_BYTES_MIN      LUMILANG_BYTES(240, 384)   /* the cheapest widget: a bare spacer */
+#define LUMILANG_NODE_BYTES_TYPICAL  LUMILANG_BYTES(352, 576)   /* the average one in this tree       */
+#define LUMILANG_NODE_BYTES_MAX      LUMILANG_BYTES(656, 896)   /* the dearest: a styled slider       */
+#define LUMILANG_SCREEN_BYTES        LUMILANG_BYTES(192, 512)   /* the screen a document is built on  */
 #define LUMILANG_POOL_RESERVE       2048   /* left free for the frame to draw in */
 
 /* How deep a document's widgets may nest, an instance counting as a level:

@@ -14,32 +14,28 @@
  * DOCUMENT and not the size class, so the budget is the same number on every
  * panel. @req CAP-1 */
 
-/* Bytes of pool one widget of each kind occupies - measured, not averaged;
- * CAP-1's `note` says what one number for every kind cost. The recipe, so the
- * table can be re-taken rather than trusted:
- *
- *   python3 plugin/host/harness.py render APP --doc DOC --no-tree \
- *           --size 480x320 --nav buttons
- *
- * The host is 64-bit, so each OVER-estimates a 32-bit target - the safe
- * direction. @req CAP-1 */
+/* Pool bytes per widget kind at its build peak, LUMILANG_BYTES(32-bit board, 64-bit host): the board column is
+ * the styled peak on esp32c3 under QEMU plus 1/8 (benchmarks/cap1-rv32-costs.yml), the host one from
+ * `python3 plugin/host/harness.py render APP --doc DOC --no-tree --size 480x320 --nav buttons`.
+ * lumilangcheck holds the same two tables; an under-charge halts the panel in LV_ASSERT_MALLOC. @req CAP-1 */
 static size_t node_bytes(int t)
 {
     switch (t) {
-    case LUMIVV_SPACER: return 384;   /* 328 measured */
-    case LUMIVV_ROW: case LUMIVV_COL: case LUMIVV_BOX: case LUMIVV_SHAPES:
-                     return 416;   /* 360 - a row's flex costs more than a
-                                      plain box's 312 */
-    case LUMIVV_LABEL:  return 512;   /* 448, plus the text below */
-    case LUMIVV_BUTTON: return 640;   /* 565 for the button itself; the label it
-                                      centres is a widget of its own and is
-                                      charged as one */
-    case LUMIVV_BAR:    return 704;   /* 615 */
-    case LUMIVV_ARC:    return 736;   /* 668 */
-    case LUMIVV_TOGGLE: return 800;   /* 735 */
-    case LUMIVV_SLIDER: return LUMILANG_NODE_BYTES_MAX;   /* 804 */
-    case LUMIVV_SCALE:  return 896;   /* @req UI-31 */
-    case LUMIVV_INPUT:  return 448;   /* @req UI-106: one box that draws its own text; the text is on the lumilang heap */
+    case LUMIVV_SPACER: return LUMILANG_BYTES(384, 384);   /* 338; host 328 */
+    case LUMIVV_ROW: case LUMIVV_COL:
+                     return LUMILANG_BYTES(384, 416);   /* 340; host 360 - a row's flex costs more than a box */
+    case LUMIVV_BOX:    return LUMILANG_BYTES(368, 416);   /* 317; host 312 */
+    case LUMIVV_SHAPES: return LUMILANG_BYTES(432, 416);   /* 371 */
+    case LUMIVV_LABEL:  return LUMILANG_BYTES(448, 512);   /* 390, plus the text below; host 448 */
+    case LUMIVV_BUTTON: return LUMILANG_BYTES(480, 640);   /* 415; host 565. The label it centres is a widget
+                                                        of its own and is charged as one */
+    case LUMIVV_BAR:    return LUMILANG_BYTES(576, 704);   /* 504; host 615 */
+    case LUMIVV_ARC:    return LUMILANG_BYTES(576, 736);   /* 507; host 668 */
+    case LUMIVV_TOGGLE: return LUMILANG_BYTES(640, 800);   /* 562; host 735 */
+    case LUMIVV_SLIDER: return LUMILANG_NODE_BYTES_MAX;    /* 582; host 804 */
+    case LUMIVV_SCALE:  return LUMILANG_BYTES(560, 896);   /* 489 @req UI-31 */
+    case LUMIVV_INPUT:  return LUMILANG_BYTES(512, 448);   /* 445: one box that draws its own text; the text is on
+                                                        the lumilang heap @req UI-106 */
     default:
         /* A document written against a newer renderer is exactly the case where
          * guessing low is unaffordable. */
