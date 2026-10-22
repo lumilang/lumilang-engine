@@ -15,7 +15,7 @@
  * panel. @req CAP-1 */
 
 /* Pool bytes per widget kind at its build peak, LUMILANG_BYTES(32-bit board, 64-bit host): the board column is
- * the styled peak on esp32c3 under QEMU plus 1/8 (benchmarks/cap1-rv32-costs.yml), the host one from
+ * the styled peak on esp32c3 under QEMU plus 1/8 (benchmarks/cap1-rv32-costs.yml; a label: own-text-object.yml), the host one from
  * `python3 plugin/host/harness.py render APP --doc DOC --no-tree --size 480x320 --nav buttons`.
  * lumilangcheck holds the same two tables; an under-charge halts the panel in LV_ASSERT_MALLOC. @req CAP-1 */
 static size_t node_bytes(int t)
@@ -26,7 +26,7 @@ static size_t node_bytes(int t)
                      return LUMILANG_BYTES(384, 416);   /* 340; host 360 - a row's flex costs more than a box */
     case LUMIVV_BOX:    return LUMILANG_BYTES(368, 416);   /* 317; host 312 */
     case LUMIVV_SHAPES: return LUMILANG_BYTES(432, 416);   /* 371 */
-    case LUMIVV_LABEL:  return LUMILANG_BYTES(448, 512);   /* 390, plus the text below; host 448 */
+    case LUMIVV_LABEL:  return LUMILANG_BYTES(384, 512);   /* 336 as lumilang_text.inc's object, plus the text below; host 448 */
     case LUMIVV_BUTTON: return LUMILANG_BYTES(480, 640);   /* 415; host 565. The label it centres is a widget
                                                         of its own and is charged as one */
     case LUMIVV_BAR:    return LUMILANG_BYTES(576, 704);   /* 504; host 615 */

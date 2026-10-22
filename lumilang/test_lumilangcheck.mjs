@@ -1106,11 +1106,11 @@ function testPoolBudget() {
   }
   // #1007: 40 labels fit the node limit and not the pool; the pool is what refuses.
   const labels = { lumilang: 1, id: "t", root: { type: "col", children: Array.from({ length: 40 }, (_, i) => ({ type: "label", text: `row ${i}` })) } };
-  const over = problems(fc.checkBudget, labels, { max_nodes: 180, pool_bytes: 18000 });   // they cost 18,766 + 2,048 on a board
-  if (!over.some((f) => f.severity === "error" && f.rule === "budget" && f.message.startsWith("the widgets need") && f.data?.pool === 18000 && f.data.bytes > 18000)) fail(`a document over pool_bytes is not refused: ${JSON.stringify(over)}`);
+  const over = problems(fc.checkBudget, labels, { max_nodes: 180, pool_bytes: 16000 });   // they cost 16,206 + 2,048 on a board
+  if (!over.some((f) => f.severity === "error" && f.rule === "budget" && f.message.startsWith("the widgets need") && f.data?.pool === 16000 && f.data.bytes > 16000)) fail(`a document over pool_bytes is not refused: ${JSON.stringify(over)}`);
   if (problems(fc.checkBudget, labels, { max_nodes: 180, pool_bytes: 40000 }).length) fail("a document within pool_bytes is refused");
-  const bytes = (root, classes, man = {}) => problems(fc.checkBudget, { lumilang: 1, id: "t", root, classes },
-    { pool_bytes: 1, ...man }).find((f) => f.rule === "budget" && f.severity === "error").data.bytes;
+  const bytes = (root, classes, manifest = {}) => problems(fc.checkBudget, { lumilang: 1, id: "t", root, classes },
+    { pool_bytes: 1, ...manifest }).find((f) => f.rule === "budget" && f.severity === "error").data.bytes;
   const grid = (child, extra = {}) => bytes({ type: "row", columns: 2, children: [child], ...extra });
   const box = { type: "box" };
   if (grid({ type: "repeat", count: 4, children: [box] }) - grid(box) !== 3 * (fc.NODE_BYTES.box + 64)) fail("a repeat in a grid is charged one cell, not one a copy");

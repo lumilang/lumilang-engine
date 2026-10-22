@@ -1362,7 +1362,7 @@ static void label_reserve(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t txt, char
 /* @cost O(1) per node; bounded: a node's keys */
 static void build_label_text(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t txt, const char *str)
 {
-    lv_label_set_text(o, str ? str : "");
+    text_set(o, str ? str : "");
     /* A label always exists whatever the state resolves to, so this is
      * a value entry with no condition on it. */
     if (state_binding(txt)) lumip_add(c, o, txt, LUMIP_TEXT, false);
@@ -1375,9 +1375,7 @@ static void build_label_text(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t txt, c
     int lines = label_lines_of(ln);
     int mode = lumiv_is_str(ov) ? lumiv_vocab(ov)
              : (lines > 1 ? (int) LUMIVV_WRAP : (int) LUMIVV_ELLIPSIS);
-    if (mode == LUMIVV_CLIP)      lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_CLIP);
-    else if (mode == LUMIVV_WRAP) lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_WRAP);
-    else                       lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_DOTS);
+    text_mode_set(o, mode == LUMIVV_CLIP || mode == LUMIVV_WRAP ? mode : LUMIVV_ELLIPSIS);
     if (lines > 0 || mode != LUMIVV_WRAP) label_max_lines(o, lines > 0 ? lines : 1);
     lumiv_t ta = P(c, node, LUMIK_TEXT_ALIGN);
     if (lumiv_is_str(ta)) {
@@ -1408,17 +1406,17 @@ static void build_text(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
         label_reserve(c, o, node, txt, tb, sizeof tb);
     } else if (str) {
         /* The one place a child is positioned rather than flowed. */
-        lv_obj_t *l = batch_rearm(lv_label_create(o));
-        lv_label_set_text(l, str);
-        lv_obj_center(l);
+        lv_obj_t *caption = batch_rearm(text_create(o));
+        text_set(caption, str);
+        lv_obj_center(caption);
         c->text_label = true;
-        apply_styles(c, l, node);
+        apply_styles(c, caption, node);
         c->text_label = false;
-        batch_finish(l);
+        batch_finish(caption);
         c->rep->nodes++;
         /* This label exists only because the text resolved to a string, and
          * the patch keeps that side condition. */
-        if (state_binding(txt)) lumip_add(c, l, txt, LUMIP_TEXT_SUB, true);
+        if (state_binding(txt)) lumip_add(c, caption, txt, LUMIP_TEXT_SUB, true);
     } else if (state_binding(txt)) {
         /* Resolved to nothing, so no label was made. A later state with a
          * string is a widget APPEARING, which the recording cannot express:
@@ -1978,7 +1976,7 @@ static const struct {
     { LUMIVV_COL, NK_CONTAINER | NK_HOSTS, FLOW_COL, lv_obj_create },
     { LUMIVV_BOX, NK_CONTAINER | NK_HOSTS, FLOW_NONE, lv_obj_create },
     { LUMIVV_SPACER, NK_CONTAINER | NK_SPACER, FLOW_NONE, lv_obj_create },
-    { LUMIVV_LABEL, 0, FLOW_NONE, lv_label_create },
+    { LUMIVV_LABEL, 0, FLOW_NONE, text_create },
     { LUMIVV_BUTTON, NK_CONTAINER | NK_HOSTS, FLOW_NONE, lv_button_create },
     { LUMIVV_ARC, NK_HOSTS | NK_VALUE, FLOW_CENTER, lv_arc_create },
     { LUMIVV_BAR, NK_VALUE, FLOW_NONE, lv_bar_create },

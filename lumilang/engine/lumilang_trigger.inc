@@ -112,7 +112,7 @@ static void trig_land(trig_slot_t *s)
     if (s->swapped) return;
     s->swapped = true;
     if (s->swap_pic) lv_image_set_src(s->obj, s->swap_pic);
-    else if (s->swap_text) lv_label_set_text(s->obj, s->swap_text);
+    else if (s->swap_text) text_set(s->obj, s->swap_text);
 }
 
 /* A swap `e` ms in: out to nothing by the midpoint, the content lands, back in by the end. */
@@ -255,7 +255,7 @@ static bool trig_pick_fades(lv_obj_t *o, lumiv_t pick)
     bool image = lv_obj_check_type(o, &lv_image_class);
     for (int i = 0; i < 2; i++)
         if (!lumiv_is_str(b[i]) || (image && !image_icon_static(b[i]))) return false;
-    return image || lv_obj_check_type(o, &lv_label_class);
+    return image || text_is(o);
 }
 
 /* What a swap on `o` lands: `to`, owned, so no state it came from is read again. */

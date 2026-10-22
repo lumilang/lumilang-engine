@@ -13,7 +13,7 @@
 
 static const char *widget_type(lv_obj_t *obj)
 {
-    if (lv_obj_check_type(obj, &lv_label_class))  return "label";
+    if (lv_obj_check_type(obj, &lv_label_class) || lumilang_text_is(obj)) return "label";
     if (lv_obj_check_type(obj, &lv_button_class)) return "button";
     if (lv_obj_check_type(obj, &lv_slider_class)) return "slider";
     if (lv_obj_check_type(obj, &lv_arc_class))    return "arc";
@@ -28,11 +28,11 @@ static const char *widget_type(lv_obj_t *obj)
  * child (how a button carries its caption) - NULL for a node with neither. */
 static lv_obj_t *text_owner_of(lv_obj_t *obj)
 {
-    if (lv_obj_check_type(obj, &lv_label_class)) return obj;
+    if (lv_obj_check_type(obj, &lv_label_class) || lumilang_text_is(obj)) return obj;
     uint32_t n = lv_obj_get_child_count(obj);
     for (uint32_t i = 0; i < n; i++) {
         lv_obj_t *child = lv_obj_get_child(obj, i);
-        if (lv_obj_check_type(child, &lv_label_class)) return child;
+        if (lv_obj_check_type(child, &lv_label_class) || lumilang_text_is(child)) return child;
     }
     return NULL;
 }
@@ -41,15 +41,17 @@ static lv_obj_t *text_owner_of(lv_obj_t *obj)
  * browser meter counts @@W lines by its calls (tools/wasmsim/wasmmeter.py). */
 __attribute__((noinline)) static const char *widget_text(lv_obj_t *obj)
 {
-    static char val[12], field_text[260];
-    const char *typed = lumilang_input_text(obj, field_text, sizeof field_text);   /* a password's bullets, never its text */
+    static char number[12];
+    const char *typed = lumilang_input_text(obj, lumilang_text_scratch, sizeof lumilang_text_scratch);   /* a password's bullets, never its text */
     if (typed) return typed;
     if (lv_obj_check_type(obj, &lv_slider_class)) {   /* a slider has no text; its value stands for it */
-        snprintf(val, sizeof val, "%d", (int) lv_slider_get_value(obj));
-        return val;
+        snprintf(number, sizeof number, "%d", (int) lv_slider_get_value(obj));
+        return number;
     }
     lv_obj_t *owner = text_owner_of(obj);
-    return owner ? lv_label_get_text(owner) : "";
+    if (!owner) return "";
+    const char *text = lumilang_text_shown(owner);   /* as drawn: "..." where it is cut, as lv_label showed it */
+    return text ? text : lv_label_get_text(owner);
 }
 
 /* Which plane the current walk is on. A dump that stopped at the active

@@ -33,7 +33,9 @@
 #include "core/lv_refr_private.h"   /* the display refreshing and its invalid areas: lumilang_shapes.inc refresh_area() */
 #include "display/lv_display_private.h"
 #include "core/lv_obj_event_private.h"   /* LV_EVENT_HIT_TEST's lv_hit_test_info_t: lumilang_hit.inc */
-#include "widgets/label/lv_label_private.h"   /* a label's text size and mode: lumilang_look.inc look_text_area() */
+#include "core/lv_obj_class_private.h"   /* lumilang_text_class: lumilang_text.inc */
+#include "misc/lv_text_private.h"   /* lv_text_get_size_attributes(): lumilang_text.inc */
+#include "misc/lv_area_private.h"   /* lv_area_intersect(): lumilang_text.inc */
 #include "core/lv_obj_draw_private.h"    /* lv_obj_get_ext_draw_size(): lumilang_cache.inc cache_base(), lumilang_look.inc look_text_area() */
 #include "draw/lv_draw_image_private.h"   /* a scaled image's drawn area: lumilang_cache.inc kept_mask() */
 #include "draw/sw/lv_draw_sw.h"   /* lv_draw_sw_transform(): lumilang_cache.inc kept_mask() */
@@ -87,6 +89,7 @@ LUMILANG_HOT_BEGIN
 LUMILANG_HOT_END
 #include "lumilang_image_bin.inc"
 #include "lumilang_icons.inc"
+#include "lumilang_text.inc"
 #include "lumilang_style.inc"
 #include "lumilang_action.inc"
 #include "lumilang_trigger.inc"
@@ -788,8 +791,8 @@ static void patch_text_value(lumip_entry_t *e, const ctx_t *c, lumiv_t v, int *m
     char tb[LUMILANG_TEXT_MAX];
     const char *str = label_text(c, v, lumiv_at_scope(s_doc_owned, e->binding, lumip_scope_of(e)), tb, sizeof tb);
     if (!str) str = "";
-    if (strcmp(lv_label_get_text(e->obj), str)) {
-        lv_label_set_text(e->obj, str);
+    if (strcmp(text_get(e->obj), str)) {
+        text_set(e->obj, str);
         (*moved)++;
     }
 }
@@ -806,8 +809,8 @@ static void patch_pick(lumip_entry_t *e, ctx_t *c, lumiv_t pick, int *moved)
     } else if (r < 0) {
         char tb[LUMILANG_TEXT_MAX];
         const char *str = label_text(c, want, lumiv_none(), tb, sizeof tb);
-        if (str && strcmp(lv_label_get_text(e->obj), str)) {
-            lv_label_set_text(e->obj, str);
+        if (str && strcmp(text_get(e->obj), str)) {
+            text_set(e->obj, str);
             (*moved)++;
         }
     }
@@ -855,7 +858,7 @@ static void patch_repaint(lumip_entry_t *e, ctx_t *c, lumiv_t node, int *moved)
         if (unset >> key_index & 1u) lv_obj_remove_local_style_prop(e->obj, REPAINT_PROPERTY[key_index], LV_PART_MAIN);
     if (unset & REPAINT_TEXT_FOREGROUND) lv_obj_set_style_text_color(e->obj, lumilang_token("fg"), LV_PART_MAIN);
     resolve_node_classes(&r, node);
-    r.text_label = lv_obj_check_type(e->obj, &lv_label_class) && lumiv_vocab(P(&r, node, LUMIK_TYPE)) != LUMIVV_LABEL;   /* @req UI-19 */
+    r.text_label = text_is(e->obj) && lumiv_vocab(P(&r, node, LUMIK_TYPE)) != LUMIVV_LABEL;   /* @req UI-19 */
     lumiv_t opa = lumiv_none();
     for (int i = 0; i < r.n_cls; i++) {
         lumiv_t st = cls_node(&r, i);

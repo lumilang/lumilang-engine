@@ -38,6 +38,13 @@ const char *lumilang_input_text(lv_obj_t *widget, char *out, size_t cap);
 int lumilang_keyboard_keys(lv_obj_t *sheet);
 bool lumilang_keyboard_key(lv_obj_t *sheet, int index, lv_area_t *area, char name[32]);
 
+/* A text node's own object (lumilang_text.inc): whether `object` is one, and its text as drawn (until the next draw), NULL for anything else. */
+bool lumilang_text_is(lv_obj_t *object);
+/* One text's worth of scratch for the LVGL task: a cut text being drawn, or the dump's widget text. */
+#define LUMILANG_TEXT_SCRATCH 260
+extern char lumilang_text_scratch[LUMILANG_TEXT_SCRATCH];
+const char *lumilang_text_shown(lv_obj_t *object);
+
 /* Extra fields appended to every non-template node, set by a tool that links one
  * (tools/lumilangdump); NULL in a shipped image. */
 extern void (*lumilang_dump_extra_fn)(lv_obj_t *obj, const lv_area_t *a, const char *text,

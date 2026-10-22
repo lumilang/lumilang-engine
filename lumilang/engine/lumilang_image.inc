@@ -201,17 +201,17 @@ static void image_placeholder(lv_obj_t *o, lumiv_t altv)
     LUMILOG(D, 96, "image '%s' has no picture yet; placeholder", alt);
     lv_obj_set_style_bg_color(o, lumilang_token("surface_2"), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_t *l = batch_rearm(lv_label_create(o));
-    lv_label_set_text(l, alt);
-    lv_obj_remove_flag(l, LV_OBJ_FLAG_SCROLLABLE);
-    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_t *caption = batch_rearm(text_create(o));
+    text_set(caption, alt);
+    lv_obj_remove_flag(caption, LV_OBJ_FLAG_SCROLLABLE);
+    text_mode_set(caption, LUMIVV_ELLIPSIS);
     const lv_font_t *font = font_role_v(LUMIVV_CAPTION);
-    lv_obj_set_size(l, lv_pct(100), lv_font_get_line_height(font));   /* one line, cut with dots */
-    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-    lv_obj_set_style_text_color(l, lumilang_token("muted"), LV_PART_MAIN);
-    lv_obj_set_style_text_font(l, font, LV_PART_MAIN);
-    lv_obj_center(l);
-    batch_finish(l);
+    lv_obj_set_size(caption, lv_pct(100), lv_font_get_line_height(font));   /* one line, cut with dots */
+    lv_obj_set_style_text_align(caption, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    lv_obj_set_style_text_color(caption, lumilang_token("muted"), LV_PART_MAIN);
+    lv_obj_set_style_text_font(caption, font, LV_PART_MAIN);
+    lv_obj_center(caption);
+    batch_finish(caption);
 }
 
 /* A picture for `v` (an icon's name, a link or `{"data"}`); `*blk` is set when

@@ -103,7 +103,7 @@ static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, lumiv_t st,
     if (lumilang_theme_has_ladder()) return;
     if (bg_vocab == LUMIVV_FREE || bg_vocab == LUMIVV_HEX) return;
     if (bg_vocab == LUMIVV_BG) return;                  /* the page is not a card */
-    if (lv_obj_check_type(o, &lv_label_class)) return;   /* a label node is text, not a card */
+    if (text_is(o)) return;   /* a label node is text, not a card */
     if (lumiv_ok(st) && lumiv_ok(patched_in(c, st, when, LUMIK_BORDER_WIDTH))) return;
     lv_obj_set_style_border_width(o, LUMILANG_PX(1), LV_PART_MAIN);
     lv_obj_set_style_border_color(o, lumilang_token("outline"), LV_PART_MAIN);

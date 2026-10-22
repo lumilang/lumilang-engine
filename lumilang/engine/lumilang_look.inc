@@ -363,29 +363,29 @@ static bool look_paints(lv_obj_t *o, lv_style_prop_t width, lv_style_prop_t opa)
 }
 
 /* A label that paints nothing but its text, in a mode that neither moves nor shortens it. */
+/* @cost O(bytes) per look check; as text_settle */
 static bool look_text_only(lv_obj_t *o)
 {
-    if (!lv_obj_check_type(o, &lv_label_class) || lv_obj_get_child_count(o)) return false;
-    const lv_label_t *l = (const lv_label_t *) o;
-    bool dotless = l->long_mode == LV_LABEL_LONG_MODE_DOTS && l->dot_begin == 0xFFFFFFFFu;   /* lv_label.c's LV_LABEL_DOT_BEGIN_INV */
-    bool still = l->long_mode == LV_LABEL_LONG_MODE_WRAP || l->long_mode == LV_LABEL_LONG_MODE_CLIP || dotless;
-    return still && !l->offset.x && !l->offset.y && !look_paints(o, 0, LV_STYLE_BG_OPA) && !lv_obj_get_style_bg_image_src(o, LV_PART_MAIN)
+    if (!text_is(o) || lv_obj_get_child_count(o)) return false;
+    int32_t width;
+    return text_still(o, &width) && !look_paints(o, 0, LV_STYLE_BG_OPA) && !lv_obj_get_style_bg_image_src(o, LV_PART_MAIN)
            && !look_paints(o, LV_STYLE_BORDER_WIDTH, LV_STYLE_BORDER_OPA) && !look_paints(o, LV_STYLE_OUTLINE_WIDTH, LV_STYLE_OUTLINE_OPA)
            && !look_paints(o, LV_STYLE_SHADOW_WIDTH, LV_STYLE_SHADOW_OPA);
 }
 
 /* Where such a label draws its text: the longest line where its align puts it, widened as LVGL's ext draw size widens a
  * glyph, over its height. */
+/* @cost O(bytes) per look area; as text_settle */
 static void look_text_area(lv_obj_t *o, lv_area_t *a)
 {
-    const lv_label_t *l = (const lv_label_t *) o;
+    int32_t text_width = text_settle(o).x;
     lv_obj_get_content_coords(o, a);
-    int32_t w = lv_area_get_width(a), sx = l->text_size.x;
-    if (sx < w) {
-        lv_text_align_t al = lv_obj_calculate_style_text_align(o, LV_PART_MAIN, l->text);
-        if (al == LV_TEXT_ALIGN_CENTER) a->x1 += (w - sx) / 2;
-        else if (al == LV_TEXT_ALIGN_RIGHT) a->x1 = a->x2 - sx + 1;
-        a->x2 = a->x1 + sx - 1;
+    int32_t width = lv_area_get_width(a);
+    if (text_width < width) {
+        lv_text_align_t align = lv_obj_calculate_style_text_align(o, LV_PART_MAIN, text_get(o));
+        if (align == LV_TEXT_ALIGN_CENTER) a->x1 += (width - text_width) / 2;
+        else if (align == LV_TEXT_ALIGN_RIGHT) a->x1 = a->x2 - text_width + 1;
+        a->x2 = a->x1 + text_width - 1;
     }
     int32_t ext = lv_obj_get_ext_draw_size(o);
     int32_t m = lv_font_get_line_height(lv_obj_get_style_text_font(o, LV_PART_MAIN)) / 4 + 1
@@ -404,6 +404,7 @@ static void look_local(lv_obj_t *o, uint8_t lp, const lv_style_value_t *v, lv_st
 }
 
 /* LVGL repaints a widget's whole box for any style; a label's opacity or text colour repaints only its text. @req UI-92 */
+/* @cost O(bytes) per look property set on a text; as look_text_area */
 static void look_prop(lv_obj_t *o, uint8_t lp, const lv_style_value_t *v, lv_state_t st)
 {
 #ifndef LUMILANG_LVGL_MOCK
@@ -421,12 +422,14 @@ static void look_prop(lv_obj_t *o, uint8_t lp, const lv_style_value_t *v, lv_sta
     look_local(o, lp, v, st);
 }
 
+/* @cost O(bytes) per call on a text; as look_prop */
 static void look_style(lv_obj_t *o, uint8_t lp, lv_style_value_t v, lv_state_t st)
 {
     look_prop(o, lp, &v, st);
     if (lp == LP_SCALE) lv_obj_set_local_style_prop(o, LV_STYLE_TRANSFORM_SCALE_Y, v, LOOK_OF[lp].part | st);
 }
 
+/* @cost O(bytes) per call on a text; as look_prop */
 static void look_unstyle(lv_obj_t *o, uint8_t lp, lv_state_t st)
 {
     look_prop(o, lp, NULL, st);
