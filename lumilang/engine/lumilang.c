@@ -624,7 +624,7 @@ static void patch_line_flow(lumip_entry_t *e, int32_t v, int *moved)
 /* A reading arrives: the trace keeps it and drops its oldest. A repeated
  * value is a real sample, so this does NOT skip an unchanged one - a flat
  * stretch is what "nothing changed" looks like. @req UI-38 */
-/* @cost O(trend) per patch; trend <= 32 */
+/* @cost O(trend + depth x surfs) per patch; trend <= 32, as line_trend_push */
 static void patch_line_trend(lumip_entry_t *e, int32_t v, int *moved)
 {
     line_draw_t *ld = line_draw_of(e->obj);

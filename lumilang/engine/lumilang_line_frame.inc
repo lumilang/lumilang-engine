@@ -251,19 +251,20 @@ static void line_settle(line_draw_t *ld)
 /* One reading arrives: the oldest leaves. A repeated value is a real sample -
  * a flat trace means nothing changed, which is information. Never animated;
  * SPEC 9's `history` role is a step. @req UI-38 */
-/* @cost O(trend) per push; trend = a line's trend points <= 32 */
+/* @cost O(trend + depth x surfs) per push; trend = a line's trend points <= 32, as line_repaint */
 static void line_trend_push(line_draw_t *ld, int32_t v)
 {
     if (!ld->trend_val || ld->x->trend_count < 2) return;
     for (uint8_t i = 1; i < ld->x->trend_count; i++) ld->trend_val[i - 1] = ld->trend_val[i];
     ld->trend_val[ld->x->trend_count - 1] = v;
+    line_was_t was;
+    line_was_take(ld, &was);
     /* Recomputed against the box as it is NOW rather than left for the paint:
      * a reader that asks where the trace runs between a patch and the next
      * frame must not be told where it ran before the sample arrived. */
-    lv_area_t a;
-    lv_obj_get_coords(ld->self, &a);
-    line_trend_points(ld, a.x2 - a.x1, a.y2 - a.y1);
-    lv_obj_invalidate(ld->self);
+    line_trend_points(ld, lv_obj_get_width(ld->self), lv_obj_get_height(ld->self));   /* as line_settle() places them */
+    /* Only where the trace ran and runs now: a box's empty rows above and below it paint nothing new. */
+    line_repaint(ld, &was, was.n != ld->n || memcmp(was.pt, ld->pt, (size_t) ld->n * sizeof ld->pt[0]), NULL);
 }
 
 /* @cost O(ptx) per free; ptx <= 64 */
