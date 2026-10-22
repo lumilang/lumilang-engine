@@ -21,8 +21,9 @@
  * test_theme.py compares the two byte for byte, and C's round() (half away
  * from zero) disagrees with Python's on exactly the values a ramp lands on -
  * 127.5 is not a rare number when you are multiplying a 0..1 float by 255.
- * The ESP32-S3 has no double FPU, so this is software arithmetic; it runs once
- * per theme change, once per token, and costs about a millisecond. */
+ * Neither the ESP32-S3 nor the C3 has a double FPU, so this is software arithmetic, once per theme change: the
+ * default theme cost a C3 49.8 M instructions (QEMU -icount) before its 8-bit channels were looked up in the
+ * generated LUMILANG_SRGB_LIN and LUMILANG_APCA_LIN, the same expressions lumilang/theme.py evaluates. */
 
 static double py_round(double x)
 {
@@ -30,11 +31,6 @@ static double py_round(double x)
     if (d > 0.5) return f + 1;
     if (d < 0.5) return f;
     return (fmod(f, 2.0) == 0.0) ? f : f + 1;
-}
-
-static double srgb_to_lin(double c)
-{
-    return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
 }
 
 static double lin_to_srgb(double c)
@@ -77,9 +73,9 @@ static lab_t lin_to_oklab(double r, double g, double b)
 static uint32_t oklch_to_rgb(double L, double C, double h)
 {
     double r = 0, g = 0, b = 0;
+    double rad = h * LUMILANG_PI / 180.0, ch = cos(rad), sh = sin(rad);   /* the hue does not move in the loop */
     for (int i = 0; i < 40; i++) {
-        double rad = h * LUMILANG_PI / 180.0;
-        lab_t k = {L, C * cos(rad), C * sin(rad)};
+        lab_t k = {L, C * ch, C * sh};
         oklab_to_lin(k, &r, &g, &b);
         if (r >= -0.0005 && r <= 1.0005 && g >= -0.0005 && g <= 1.0005 &&
             b >= -0.0005 && b <= 1.0005) break;
@@ -98,9 +94,8 @@ static uint32_t oklch_to_rgb(double L, double C, double h)
 
 static lch_t rgb_to_oklch(uint32_t rgb)
 {
-    lab_t k = lin_to_oklab(srgb_to_lin(((rgb >> 16) & 0xff) / 255.0),
-                           srgb_to_lin(((rgb >> 8) & 0xff) / 255.0),
-                           srgb_to_lin((rgb & 0xff) / 255.0));
+    lab_t k = lin_to_oklab(LUMILANG_SRGB_LIN[(rgb >> 16) & 0xff], LUMILANG_SRGB_LIN[(rgb >> 8) & 0xff],
+                           LUMILANG_SRGB_LIN[rgb & 0xff]);
     double h = atan2(k.b, k.a) * 180.0 / LUMILANG_PI;
     h = fmod(h, 360.0);
     if (h < 0) h += 360.0;
@@ -113,9 +108,9 @@ static lch_t rgb_to_oklch(uint32_t rgb)
  * be printed rather than silently worked around. */
 static double apca_Y(uint32_t rgb)
 {
-    double r = pow(((rgb >> 16) & 0xff) / 255.0, 2.4);
-    double g = pow(((rgb >> 8) & 0xff) / 255.0, 2.4);
-    double b = pow((rgb & 0xff) / 255.0, 2.4);
+    double r = LUMILANG_APCA_LIN[(rgb >> 16) & 0xff];
+    double g = LUMILANG_APCA_LIN[(rgb >> 8) & 0xff];
+    double b = LUMILANG_APCA_LIN[rgb & 0xff];
     double y = 0.2126729 * r + 0.7151522 * g + 0.0721750 * b;
     return y < 0.022 ? y + pow(0.022 - y, 1.414) : y;
 }
@@ -255,9 +250,9 @@ typedef struct {
  * derivation has to clear the same two floors the check grades against. */
 static double rel_lum(uint32_t c)
 {
-    return 0.2126 * srgb_to_lin(((c >> 16) & 0xff) / 255.0) +
-           0.7152 * srgb_to_lin(((c >> 8) & 0xff) / 255.0) +
-           0.0722 * srgb_to_lin((c & 0xff) / 255.0);
+    return 0.2126 * LUMILANG_SRGB_LIN[(c >> 16) & 0xff] +
+           0.7152 * LUMILANG_SRGB_LIN[(c >> 8) & 0xff] +
+           0.0722 * LUMILANG_SRGB_LIN[c & 0xff];
 }
 
 static double wcag(uint32_t a, uint32_t b)
