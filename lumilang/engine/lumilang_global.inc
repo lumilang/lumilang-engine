@@ -7,7 +7,7 @@
 /* Static: a host feeds these from a timer and must not fail for want of heap. A value is held raw
  * and written out as JSON only when the values tree is parsed again, so a set nothing reads formats
  * nothing; an unchanged number is one compare. */
-#define LUMILANG_GLOBAL_MAX 12
+#define LUMILANG_GLOBAL_MAX 16   /* 40 B of DRAM a slot; 16 is s_g_want's ceiling. @req UI-125 */
 #define LUMILANG_GLOBAL_STR 16   /* a schema string default's 15 bytes and its NUL */
 enum { G_UNSET, G_NUM, G_STR };
 typedef struct {
@@ -163,7 +163,7 @@ bool lumilang_value_set_number(const char *key, double v) { return global_store(
 bool lumilang_value_set_string(const char *key, const char *s) { return s ? global_store(key, G_STR, 0, s) : false; }
 bool lumilang_value_clear(const char *key) { return global_store(key, G_UNSET, 0, NULL); }
 
-/* @cost O(LUMILANG_GLOBAL_MAX) per call; bounded: 12 slots */
+/* @cost O(LUMILANG_GLOBAL_MAX) per call; bounded: 16 slots */
 bool lumilang_value_get(const char *key, double *number, const char **text)
 {
     const global_t *g = key ? global_slot(key, (unsigned) strlen(key)) : NULL;
