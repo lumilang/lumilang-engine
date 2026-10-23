@@ -429,6 +429,7 @@ static void trig_restate(ctx_t base)
 {
     s_trig_fresh = false;
     look_restate(base);
+    luminode_names_release();   /* the state's name index, kept by fast_patch() for the looks */
 }
 
 /* The widgets go: their slots with them. The memory stays for the next build. */

@@ -261,6 +261,9 @@ unsigned luminode_drop(luminode_doc_t *d, const uint8_t *drop);
 bool luminode_same(const luminode_doc_t *a, const luminode_doc_t *b);
 /* Value `first_root` of `first` and `second_root` of `second` the same JSON: types, member names, order and text alike. */
 bool luminode_same_value(const luminode_doc_t *first, uint16_t first_root, const luminode_doc_t *second, uint16_t second_root);
+/* `moved` gets each root member of `now` whose value differs from `was`'s or that only one holds; false (some said) on a reorder or a non-object root. */
+bool luminode_members_moved(const luminode_doc_t *was, const luminode_doc_t *now,
+                         void (*moved)(void *context, const char *name, unsigned length), void *context);
 
 /* Parse caller-owned `text` into a self-contained document. The input is read
  * only during this call and is never modified, retained or freed here. Returns

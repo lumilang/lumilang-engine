@@ -641,6 +641,8 @@ static inline bool ctx_memo_num(const ctx_t *c, const lumis_pm_t *pm, bool local
 #define LUMIP_KEYS_ALL 0x7Fu
 static bool s_rd_on;
 static uint8_t s_rd_keys;
+/* The key_bucket()s written since the last local or server pass, as s_wr_mask reads them: bucket 1, or all for a key made or dropped. */
+static uint8_t s_local_keys;
 
 static inline void rd_bucket(uint8_t bk) { s_rd_keys |= (uint8_t) (bk < KEY_BUCKETS ? 1u << bk : LUMIP_KEYS_ALL); }
 

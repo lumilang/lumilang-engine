@@ -26,8 +26,6 @@ static bool s_local_evicted;   /* the store gave a key way since boot: said once
 static luminode_doc_t *s_local_doc;
 static lv_timer_t *s_settle_timer;
 
-static uint8_t s_local_keys;   /* The key_bucket()s written since the last local pass, as s_wr_mask reads them: bucket 1, or all for a key made or dropped. */
-
 LUMILANG_HOT static local_t *local_find(const char *name, unsigned len)
 {
     for (local_t *l = s_local; l < s_local + s_n_local; l++)

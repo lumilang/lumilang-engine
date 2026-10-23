@@ -426,10 +426,16 @@ static uint8_t s_rd_last = KEY_NO_BUCKET;   /* the bucket lumis_state() last rea
 /* A read key falls in bucket 0 when the device wrote it itself (`v` came from the local document, a finger's among them),
  * and otherwise in a hash of the written-out key `pre` then `name`, so a finger's step reads again only what reads a device
  * key. A key becoming or ceasing to be a device key counts as a write of every bucket (local_put, local_drop). */
-/* @cost O(plen + len) per read; a written-out key */
+/* @cost O(prefix_length + length) per read; a written-out key */
+static inline uint8_t key_hash_bucket(const char *prefix, unsigned prefix_length, const char *name, unsigned length)
+{
+    return (uint8_t) (1 + lumim_fnv(lumim_fnv(LUMIM_FNV0, prefix, prefix_length), name, length) % (KEY_BUCKETS - 1));
+}
+
+/* @cost O(plen + len) per read; as key_hash_bucket */
 static uint8_t key_bucket(lumiv_t state, lumiv_t v, const char *pre, unsigned plen, const char *name, unsigned len)
 {
-    return v.d && v.d != state.d ? 0 : (uint8_t) (1 + lumim_fnv(lumim_fnv(LUMIM_FNV0, pre, plen), name, len) % (KEY_BUCKETS - 1));
+    return v.d && v.d != state.d ? 0 : key_hash_bucket(pre, plen, name, len);
 }
 
 /* The state keys one evaluation has read and what each read, held on its outermost lumiexpr_read_names()'s stack

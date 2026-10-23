@@ -1115,7 +1115,7 @@ static int s_n_dirty;   /* gates lumip_check() marked LUMIP_DIRTY */
 /* @cost O(names + texts + instr) per entry; as entry_holds, O(1) passed over */
 static bool entry_holds_keyed(lumip_entry_t *e, ctx_t *c)
 {
-    if (s_wr_on && e->keys && !(e->keys & s_wr_mask)) {
+    if (s_wr_on && e->keys && !(e->keys & write_mask())) {
         s_keys_skipped++;
         bool h = !s_keys_verify || entry_holds(e, c);
         s_keys_missed += !h;
@@ -1418,13 +1418,13 @@ static bool gate_flip(lumip_entry_t *t, int i, lumiv_t state, int *moved)
     return true;
 }
 
-/* Like patch_one(), but a finger's write skips an entry that read none of the keys it moved, and the keys each entry reads
- * are recorded for the next write. A shapes group sorts its own keys. When verifying (a test), a skipped entry is read
- * anyway and what it moved is counted. @req UI-57 */
+/* Like patch_one(), but a finger's or a server's write skips an entry that read none of the keys it moved, and the keys each
+ * entry reads are recorded for the next write. A shapes group sorts its own keys. When verifying (a test), a skipped entry is
+ * read anyway and what it moved is counted. @req UI-57 */
 /* @cost O(names + shapes x ptx x instr) per entry; as patch_one, O(1) passed over */
 static void patch_keyed(lumip_entry_t *e, ctx_t *c, int *moved)
 {
-    if (s_wr_on && e->keys && !(e->keys & s_wr_mask) && e->kind != LUMIP_SHAPES) {
+    if (s_wr_on && e->keys && !(e->keys & write_mask()) && e->kind != LUMIP_SHAPES && !(s_server_pass && kind_read_by_server(e->kind))) {
         s_keys_skipped++;
         int was = *moved;
         if (s_keys_verify) patch_one(e, c, moved);
@@ -1488,7 +1488,7 @@ static bool fast_patch(luminode_doc_t *state, int *moved, bool flips)
            && lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, false)
            && (!s_n_dirty || lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, true));
     WHY_FALLBACK(ok);
-    luminode_names_release();   /* the state's name index lives for a pass */
+    if (!ok) luminode_names_release();   /* patched, it lives on for trig_restate(), which gives it back */
     percent_settle();   /* the shares it moved, placed with their boxes resolved first (SEC-22) */
     s_state_patching = outer;
     s_patching = patching;
@@ -1684,6 +1684,27 @@ static bool patch_state_read(const char *state_json, luminode_doc_t **out)
     return false;
 }
 
+/* `state` patched in and held; false leaves it the caller's. */
+/* @cost O(fp x names + groups x shapes x ptx x instr) per patch; as lumip_patch */
+static bool server_pass(luminode_doc_t *state, int *moved)
+{
+    s_wr_on = s_server_pass = true;
+    s_wr_mask = state && s_state_owned ? s_local_keys : LUMIP_KEYS_ALL;
+    s_write_was = s_state_owned;
+    s_write_now = state && s_state_owned ? state : NULL;
+    bool patched = s_lumip_describes_screen && fast_patch(state, moved, true);
+    if (patched) {
+        luminode_doc_t *was = s_state_owned;
+        s_state_owned = state;
+        trig_restate(screen_ctx(0));
+        luminode_free(was);   /* only now: a look's write_mask() may still diff it */
+        s_local_keys = 0;
+    }
+    s_write_now = NULL;
+    s_wr_on = s_server_pass = false;
+    return patched;
+}
+
 /* @cost O(fp x names + groups x shapes x ptx x instr) per patch; as lumip_patch */
 static bool patch_screen(const char *state_json, lumilang_report_t *report)
 {
@@ -1700,10 +1721,8 @@ static bool patch_screen(const char *state_json, lumilang_report_t *report)
         return true;
     }
     if (st || !state_json) local_on_server(st);
-    if (s_lumip_describes_screen && (st || !state_json) && fast_patch(st, &moved, true)) {
-        luminode_free(s_state_owned);
-        s_state_owned = st;
-        trig_restate(screen_ctx(0));
+    bool patched = (st || !state_json) && server_pass(st, &moved);
+    if (patched) {
         if (moved) settle_patched();
         *report = s_last_report;
         return true;

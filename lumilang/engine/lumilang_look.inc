@@ -1572,7 +1572,7 @@ static void look_node(ctx_t *c, lv_obj_t *o, lumiv_t node)
 /* @cost O(sets) per entry; bounded: as look_eval, O(1) passed over */
 static bool look_eval_keyed(look_node_t *n, look_entry_t *en, const ctx_t *c, uint32_t now)
 {
-    if (s_wr_on && en->keys && !(en->keys & s_wr_mask)) {
+    if (s_wr_on && en->keys && !(en->keys & write_mask())) {
         s_keys_skipped++;
         if (!s_keys_verify) return false;
         look_entry_t was = *en;

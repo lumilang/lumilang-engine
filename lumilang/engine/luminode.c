@@ -1204,18 +1204,98 @@ static bool name_is(const luminode_doc_t *d, uint16_t k, const char *pre, unsign
     return ks && kl == plen + len && !memcmp(ks, pre, plen) && !memcmp(ks + plen, name, len);
 }
 
+/* An unknown name is read off `*cursor`, which only moves forward: walk members in node order. */
+/* @cost O(1) per member, amortised: the cursor passes each unknown[] entry once a walk */
+static const char *name_at(const luminode_doc_t *doc, const luminode_t *node, uint16_t handle, const luminode_unknown_t **cursor,
+                           unsigned *length)
+{
+    if (luminode_ky(node) != LUMIK_UNKNOWN) return luminode_key_span(doc, handle, length);
+    const luminode_unknown_t *end = doc->unknown + doc->n_unknown;
+    while (*cursor < end && (*cursor)->node < handle) (*cursor)++;
+    bool named = *cursor < end && (*cursor)->node == handle;
+    *length = named ? (*cursor)->len : 0u;
+    return named ? luminode_pool_at(doc, (*cursor)->off) : NULL;
+}
+
+/* luminode_next() off a node already read. */
+static uint16_t member_after(const luminode_t *node, uint16_t handle)
+{
+    unsigned meta = luminode_mt(node);
+    return meta & LUMINODE_F_LAST ? 0u : (uint16_t) (handle + (luminode_container(meta) ? node->pl : meta & LUMINODE_F_WIDE ? 2u : 1u));
+}
+
+/* luminode_same_value() of two same-named members, a leaf compared in place: half its cost on a state's members. */
+/* @cost O(nodes of a container + bytes of a span) per member pair */
+static bool member_same(const luminode_doc_t *was, const luminode_t *was_node, uint16_t was_handle, const luminode_doc_t *now,
+                        const luminode_t *now_node, uint16_t now_handle)
+{
+    unsigned meta = luminode_mt(was_node), type = meta & LUMINODE_TYPE_MASK;
+    if ((meta ^ luminode_mt(now_node)) & (LUMINODE_TYPE_MASK | LUMINODE_F_ESCAPED | LUMINODE_F_WIDE)) return false;   /* ESCAPED is PACKED on an array */
+    if (luminode_container(meta) || (meta & LUMINODE_F_WIDE)) return luminode_same_value(was, was_handle, now, now_handle);
+    if (type == LUMIN_NUMBER || type == LUMIN_STRING || type == LUMINODE_STRING_PX || type == LUMINODE_STRING_MM_SPAN)
+        return !strcmp(luminode_pool_at(was, was_node->pl), luminode_pool_at(now, now_node->pl));   /* pooled spans end in a NUL */
+    return was_node->pl == now_node->pl;
+}
+
+typedef struct {
+    const luminode_doc_t *doc;
+    uint16_t handle;   /* 0 past the last member */
+    const luminode_t *node;
+    const luminode_unknown_t *cursor;
+    const char *name;
+    unsigned length;
+} member_walk_t;
+
+static member_walk_t member_walk(const luminode_doc_t *doc)
+{
+    return (member_walk_t) { doc, luminode_first(doc, luminode_root(doc)), NULL, doc->unknown, NULL, 0 };
+}
+
+/* @cost O(1) per member, amortised, as name_at */
+static bool member_named(member_walk_t *walk)
+{
+    walk->node = luminode_nd(walk->doc, walk->handle);
+    walk->name = name_at(walk->doc, walk->node, walk->handle, &walk->cursor, &walk->length);
+    return walk->name != NULL;
+}
+
+static void member_step(member_walk_t *walk) { walk->handle = member_after(walk->node, walk->handle); }
+
+/* @cost O(members + unknowns + nodes of the containers and bytes of the spans compared) per call */
+bool luminode_members_moved(const luminode_doc_t *was, const luminode_doc_t *now,
+                         void (*moved)(void *context, const char *name, unsigned length), void *context)
+{
+    if (!luminode_root(was) || !luminode_root(now) || luminode_type(was, luminode_root(was)) != LUMIN_OBJECT
+        || luminode_type(now, luminode_root(now)) != LUMIN_OBJECT) return false;
+    member_walk_t old_walk = member_walk(was), new_walk = member_walk(now);
+    for (; old_walk.handle && new_walk.handle; member_step(&old_walk), member_step(&new_walk)) {
+        if (!member_named(&old_walk) || !member_named(&new_walk)
+            || !same_bytes(old_walk.name, old_walk.length, new_walk.name, new_walk.length)) return false;
+        if (!member_same(was, old_walk.node, old_walk.handle, now, new_walk.node, new_walk.handle))
+            moved(context, new_walk.name, new_walk.length);
+    }
+    for (member_walk_t *rest = old_walk.handle ? &old_walk : &new_walk; rest->handle; member_step(rest)) {
+        if (!member_named(rest)) return false;
+        moved(context, rest->name, rest->length);   /* a member only one of them holds */
+    }
+    return true;
+}
+
 /* s_names' `cap` slots, every member of `root` at its name's, a repeated name's first only. */
-/* @cost O(members) once a parse; members <= LUMINODE_MAX_NODES */
+/* @cost O(members + unknowns) once a parse; members <= LUMINODE_MAX_NODES */
 static void names_fill(const luminode_doc_t *d, uint16_t root, unsigned cap)
 {
     memset(s_names.slot, 0, cap * sizeof *s_names.slot);
-    for (uint16_t k = luminode_first(d, root); k; k = luminode_next(d, k)) {
-        unsigned kl = 0;
-        const char *ks = luminode_key_span(d, k, &kl);
-        if (!ks) continue;
-        unsigned i = lumim_fnv(LUMIM_FNV0, ks, kl) & (cap - 1u);
-        while (s_names.slot[i] && !name_is(d, s_names.slot[i], ks, kl, "", 0)) i = (i + 1u) & (cap - 1u);
-        if (!s_names.slot[i]) s_names.slot[i] = k;
+    const luminode_unknown_t *cursor = d->unknown;
+    for (uint16_t member = luminode_first(d, root), next; member; member = next) {
+        const luminode_t *node = luminode_nd(d, member);
+        unsigned key_length = 0;
+        const char *key = name_at(d, node, member, &cursor, &key_length);
+        next = member_after(node, member);
+        if (!key) continue;
+        unsigned slot = lumim_fnv(LUMIM_FNV0, key, key_length) & (cap - 1u);
+        while (s_names.slot[slot] && !name_is(d, s_names.slot[slot], key, key_length, "", 0)) slot = (slot + 1u) & (cap - 1u);
+        if (!s_names.slot[slot]) s_names.slot[slot] = member;
     }
     s_names.cap = (uint16_t) cap;
 }
@@ -1285,10 +1365,7 @@ uint16_t luminode_first(const luminode_doc_t *d, uint16_t h)
 
 uint16_t luminode_next(const luminode_doc_t *d, uint16_t h)
 {
-    const luminode_t *n = luminode_at(d, h);
-    unsigned m = luminode_mt(n);
-    if (m & LUMINODE_F_LAST) return 0u;
-    return (uint16_t) (h + (luminode_container(m) ? n->pl : m & LUMINODE_F_WIDE ? 2u : 1u));
+    return member_after(luminode_at(d, h), h);
 }
 
 unsigned luminode_len(const luminode_doc_t *d, uint16_t h)
