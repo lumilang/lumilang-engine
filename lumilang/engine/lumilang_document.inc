@@ -57,17 +57,27 @@ static uint64_t fingerprint(const char *text, size_t len)
     return fp;
 }
 
+/* fast_patch()'s state until its caller commits it: what it lays out inside reads this, not the old one (#3091). */
+static const luminode_doc_t *s_state_patching;
+static bool s_patching;
+
+/* The screen's live state: the committed one, or fast_patch()'s while it runs. */
+static const luminode_doc_t *live_state_doc(void)
+{
+    return s_patching ? s_state_patching : s_state_owned;
+}
+
 /* A `line`'s tick/resize re-evaluation
- * (lumilang_line_frame.inc) has no ctx_t of its own and reads whatever state last
- * committed instead. Safe: neither runs nested inside fast_patch()'s own
- * synchronous call, so neither observes a state mid-commit. Both triggers
+ * (lumilang_line_frame.inc) has no ctx_t of its own and reads the screen's live
+ * state (live_state_doc()) instead. Both triggers
  * recompute EVERY dynamic run on the line: through a flat state lookup, a
  * binding name read 0 on every frame once another point used `progress` or
  * a geometry name. @req UI-43 @req UI-51 */
 static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
                                       const char *name, unsigned len, bool *found)
 {
-    lumiv_t state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();
+    const luminode_doc_t *live = live_state_doc();
+    lumiv_t state = live ? lumiv_of(live, luminode_root(live)) : lumiv_none();
     bool local = false;
     *found = false;
     if (!s_scopes_owned) return 0.0;   /* no screen: nothing to read */
@@ -81,10 +91,10 @@ static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
     return v;
 }
 
-/* The committed state when `doc` is the screen's document, else `fallback`. */
+/* The live state (live_state_doc()) when `doc` is the screen's document, else `fallback`. */
 static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc_t *fallback)
 {
-    const luminode_doc_t *st = doc == s_doc_owned ? s_state_owned : fallback;
+    const luminode_doc_t *st = doc == s_doc_owned ? live_state_doc() : fallback;
     return st ? lumiv_of(st, luminode_root(st)) : lumiv_none();
 }
 

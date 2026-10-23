@@ -16,7 +16,9 @@ what a fresh build of the last state draws, over the ways a shape reads state:
 `expr`, `$`, a conditional class (one whose branches read a key its points read too, #1648), `hidden`, a repeat's `i` and `binding` array,
 the group's eased `binding`, a component's scoped keys and a `/` key (#1608). NESTED: fixtures/shapes_nested_grid
 draws what its grid written out draws, colour, `at` and `hidden` from both indexes. INREPEAT: a group inside a repeat of cells, hidden by
-the repeat's own binding, draws what its box twin draws, built fresh and patched.
+the repeat's own binding, draws what its box twin draws, built fresh and patched. HUGGED: a group with an `expr` share
+in a hugging box whose other child a `$` hides, the box built again by the patch and laid out before the patch commits
+its state, draws what a fresh build of the new state draws, not the old state's picks (#3091).
 Needs `python3 lumilang/render_harness/build.py`.
 """
 import argparse
@@ -244,6 +246,25 @@ def in_repeat(tmp):
         check(patched is not None and patched == group[1], f"{display}: a patched group inside a repeat draws other than a fresh build")
 
 
+def hugged(tmp):
+    """HUGGED (#3091): a hugging box holding a gate `a` hides and a group whose share is an `expr` is built again by the
+    patch and laid out inside it; the group's `$` pick and `hidden` read the patched state, as a fresh build does."""
+    group = {"type": "shapes", "width": "100%", "height": {"expr": "50%"}, "at": [50, 75], "children": [
+        {"type": "box", "width": "40%", "height": "40%", "at": [30, 50], "class": {"$": "a", "eq": 1, "then": "lit", "else": "dim"}},
+        {"type": "box", "width": "20%", "height": "40%", "at": [75, 50], "class": "lit", "hidden": {"$": "a", "eq": 0}}]}
+    document = {"lumilang": 1, "id": "hugged", "classes": CLASSES, "root": {"type": "box", "width": "fill", "height": "fill", "children": [
+        {"type": "box", "width": "hug", "height": "hug", "at": [50, 50], "children": [
+            {"type": "box", "width": 300, "height": 200},
+            {"type": "box", "class": "lit", "width": "100%", "height": "40%", "at": [50, 20], "hidden": {"$": "a", "eq": 0}},
+            group]}]}}
+    for was, now in ((1, 0), (0, 1)):
+        fresh = render(tmp, f"hugged-{now}", document, {"a": now}, "colour")
+        patched = render(tmp, f"hugged-{was}-{now}", document, [{"a": was}, {"a": now}], "colour")
+        check(fresh is not None and fresh != render(tmp, f"hugged-{was}", document, {"a": was}, "colour"),
+              f"hugged: a = {was} and a = {now} drew one frame")
+        check(patched is not None and patched == fresh, f"hugged: a patch from a = {was} to {now} draws other than a fresh build")
+
+
 def check(ok, msg):
     if not ok:
         FAILS.append(msg)
@@ -299,6 +320,7 @@ def main():
     keyed(tmp, random.Random(1608))
     nested_grid(tmp)
     in_repeat(tmp)
+    hugged(tmp)
     print(f"test_shapes: {len(FAILS)} failure(s)" if FAILS else "test_shapes: ok")
     return 1 if FAILS else 0
 

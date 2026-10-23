@@ -1478,6 +1478,10 @@ static bool fast_patch(luminode_doc_t *state, int *moved, bool flips)
      * safe as a bare index. */
     ctx_t c = { .doc = s_doc_owned, .scopes = s_scopes_owned,
                 .state = state ? lumiv_of(state, luminode_root(state)) : lumiv_none() };
+    const luminode_doc_t *outer = s_state_patching;
+    bool patching = s_patching;
+    s_state_patching = state;   /* what a gate built and laid out in here reads (#3091) */
+    s_patching = true;
     *moved = 0;
     s_n_dirty = 0;
     bool ok = lumip_check(s_fp, s_lumip_scope, s_n_fp, &c) == LUMIPC_OK && (flips || !s_n_dirty)
@@ -1486,6 +1490,8 @@ static bool fast_patch(luminode_doc_t *state, int *moved, bool flips)
     WHY_FALLBACK(ok);
     luminode_names_release();   /* the state's name index lives for a pass */
     percent_settle();   /* the shares it moved, placed with their boxes resolved first (SEC-22) */
+    s_state_patching = outer;
+    s_patching = patching;
     return ok;
 }
 
