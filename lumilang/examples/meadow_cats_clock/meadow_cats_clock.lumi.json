@@ -785,12 +785,13 @@
           {
             "type": "repeat",
             "count": 14,
+            "as": "b",
             "children": [
               {
                 "type": "line",
                 "width": "3%",
                 "height": "7%",
-                "points": [[50, 100], [{ "expr": "50 + (wrap(i * 7, 5) - 2) * 6" }, 0]],
+                "points": [[50, 100], [{ "expr": "50 + (wrap(b * 7, 5) - 2) * 6" }, 0]],
                 "style": {
                   "stroke_color": "#6a9f2a",
                   "stroke_width": "0.5mm",

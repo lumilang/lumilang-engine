@@ -331,8 +331,29 @@ function testStableText() {
   doc.root = { type: "row", on: { tap: { set: { n: { expr: "n + 1" } } } },
     children: [{ type: "label", text: { $: "n" } }, { type: "label", text: "x" }] };
   if (!says(p(), "this number's width changes with its value")) fail("a key a `set` writes a number into is a bound number");
+  // display-fleet#3217: a bound string, or a pick between two written strings, is just as free to
+  // change width as a number - and nothing auto-reserves either the way a number's min/max does.
   doc.root.children[0].text = { $: "name" };
-  if (p().length) fail("a text nothing says is a number must not warn");
+  if (!says(p(), "whose width is not held")) fail("a text nothing says is a number, before a sibling with no width or reserve, must warn");
+  doc.root.children[0].reserve = "Ada Lindstrom";
+  if (p().length) fail("the same string with a `reserve` must not warn");
+  delete doc.root.children[0].reserve;
+  doc.root.children.pop();
+  if (p().length) fail("a bound string with no sibling after it must not warn");
+  doc.root.children.push({ type: "label", text: "x" });
+
+  doc.root.children[0].text = { $: "on", eq: 1, then: "Unlocked", else: "Slide to unlock" };
+  if (!says(p(), "this text picks between 'Unlocked' and 'Slide to unlock'")) fail("a picked string before a sibling, with no width or reserve, must warn and name the longer branch");
+  doc.root.children[0].width = "40mm";
+  if (p().length) fail("the same pick with a definite width must not warn");
+
+  // #3217 follow-up: `laidOut` flattens a `repeat` into count copies of its one child, past the raw
+  // array it came from - a string or a pick inside one is not reachable by path, so it is left
+  // unchecked, same as a repeat-expanded number already was (instrument_ais, instrument_radar).
+  doc.root.children = [{ type: "label", text: "fixed" },
+    { type: "repeat", count: 2, binding: { line: { $: "near_txt" } }, children: [{ type: "label", text: { $: "line" } }] },
+    { type: "label", text: "after" }];
+  if (p().length) fail("a string binding inside a repeat's one child must not warn: not reachable by path");
 }
 
 /* @req UI-19: the grid rules read a node through its classes, including one a `when` swaps in. */

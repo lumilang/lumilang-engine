@@ -8,16 +8,62 @@
     "issue": 2997
    }
   },
+  "lumilang/examples/bar-progress/bar-progress.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 2,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/blackmetal_house/blackmetal_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
   "lumilang/examples/castle_house/castle_house.lumi.json": {
    "copied-subtree": {
     "count": 1,
     "issue": 2999
+   },
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/dali_house/dali_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/diorama_house/diorama_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 2,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/doom_house/doom_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
    }
   },
   "lumilang/examples/energy_house/energy_house.lumi.json": {
    "lumilangcheck:percent-of-hug": {
     "count": 1,
     "issue": 2997
+   }
+  },
+  "lumilang/examples/escher_house/escher_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/espresso/espresso.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
    }
   },
   "lumilang/examples/ha_concepts/ha_concepts-glass-climate.lumi.json": {
@@ -46,8 +92,8 @@
   },
   "lumilang/examples/ha_concepts/ha_concepts-glass-home-800.lumi.json": {
    "lumilangcheck:stable-text": {
-    "count": 3,
-    "issue": 2997
+    "count": 4,
+    "issue": 3217
    }
   },
   "lumilang/examples/ha_concepts/ha_concepts-glass-light-capsule.lumi.json": {
@@ -64,8 +110,8 @@
   },
   "lumilang/examples/ha_concepts/ha_concepts-glass-stack.lumi.json": {
    "lumilangcheck:stable-text": {
-    "count": 1,
-    "issue": 2997
+    "count": 2,
+    "issue": 3217
    }
   },
   "lumilang/examples/ha_concepts/ha_concepts-material-cover.lumi.json": {
@@ -80,14 +126,14 @@
   },
   "lumilang/examples/ha_concepts/ha_concepts-material-energy.lumi.json": {
    "lumilangcheck:stable-text": {
-    "count": 1,
-    "issue": 2997
+    "count": 3,
+    "issue": 3217
    }
   },
   "lumilang/examples/ha_concepts/ha_concepts-material-home-800.lumi.json": {
    "lumilangcheck:stable-text": {
-    "count": 5,
-    "issue": 2997
+    "count": 7,
+    "issue": 3217
    }
   },
   "lumilang/examples/ha_concepts/ha_concepts-material-light-level.lumi.json": {
@@ -128,16 +174,34 @@
     "issue": 2997
    }
   },
+  "lumilang/examples/ha_widgets_header/ha_widgets_header.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
   "lumilang/examples/ha_widgets_history/ha_widgets_history.lumi.json": {
    "lumilangcheck:drag": {
     "count": 1,
     "issue": 2997
    }
   },
+  "lumilang/examples/ha_widgets_lock/ha_widgets_lock.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
   "lumilang/examples/ha_widgets_media/ha_widgets_media.lumi.json": {
    "lumilangcheck:percent-of-hug": {
     "count": 1,
     "issue": 2997
+   }
+  },
+  "lumilang/examples/ha_widgets_nowplaying/ha_widgets_nowplaying.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 2,
+    "issue": 3217
    }
   },
   "lumilang/examples/ha_widgets_sliders/ha_widgets_sliders.lumi.json": {
@@ -150,18 +214,140 @@
    "copied-subtree": {
     "count": 1,
     "issue": 2999
+   },
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/heatpump/heatpump.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 9,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/hokusai_house/hokusai_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/hopper_house/hopper_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/hundertwasser_house/hundertwasser_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
    }
   },
   "lumilang/examples/illuminated_house/illuminated_house.lumi.json": {
    "copied-subtree": {
     "count": 1,
     "issue": 2999
+   },
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/instrument_ais/instrument_ais.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 6,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/instrument_attitude/instrument_attitude.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/instrument_radar/instrument_radar.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/kandinsky_house/kandinsky_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/klimt_house/klimt_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/kusama_house/kusama_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 3,
+    "issue": 3217
    }
   },
   "lumilang/examples/lichtenstein_house/lichtenstein_house.lumi.json": {
    "copied-subtree": {
     "count": 1,
     "issue": 2999
+   }
+  },
+  "lumilang/examples/light_detail/light_detail.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/lowpoly_house/lowpoly_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/magritte_house/magritte_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 3,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/matisse_house/matisse_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/mondrian_house/mondrian_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/monet_house/monet_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/mucha_house/mucha_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/neon_house/neon_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/perspective_house/perspective_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 3,
+    "issue": 3217
    }
   },
   "lumilang/examples/physical_controls/physical_controls-instruments.lumi.json": {
@@ -176,6 +362,24 @@
     "issue": 2997
    }
   },
+  "lumilang/examples/picasso_house/picasso_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 3,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/press_track/press_track-release.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/press_track/press_track.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
   "lumilang/examples/room_pixel/room_pixel.lumi.json": {
    "lumilangcheck:percent-of-hug": {
     "count": 10,
@@ -186,6 +390,30 @@
    "lumilangcheck:percent-of-hug": {
     "count": 3,
     "issue": 2997
+   }
+  },
+  "lumilang/examples/std-instrument/std-instrument-copy.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/std-instrument/std-instrument.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/tapestry_house/tapestry_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/thrash_house/thrash_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
    }
   },
   "lumilang/examples/torture_home/over_budget/torture_home_full.lumi.json": {
@@ -208,6 +436,10 @@
    "lumilangcheck:scroll-id": {
     "count": 1,
     "issue": 2997
+   },
+   "lumilangcheck:stable-text": {
+    "count": 2,
+    "issue": 3217
    }
   },
   "lumilang/examples/torture_home/torture_home.lumi.json": {
@@ -226,6 +458,10 @@
    "lumilangcheck:scroll-id": {
     "count": 1,
     "issue": 2997
+   },
+   "lumilangcheck:stable-text": {
+    "count": 2,
+    "issue": 3217
    }
   },
   "lumilang/examples/touch_arbitration/touch_arbitration.lumi.json": {
@@ -242,24 +478,64 @@
    "copied-subtree": {
     "count": 2,
     "issue": 2999
+   },
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
    }
   },
   "lumilang/examples/turntable_house_3d/turntable_house_3d.lumi.json": {
    "copied-subtree": {
     "count": 2,
     "issue": 2999
+   },
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
    }
   },
   "lumilang/examples/turntable_house_v2/turntable_house_v2.lumi.json": {
    "copied-subtree": {
     "count": 2,
     "issue": 2999
+   },
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/vangogh_house/vangogh_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/voxel_house/voxel_house.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
    }
   },
   "lumilang/examples/warhol_house/warhol_house.lumi.json": {
    "copied-subtree": {
     "count": 1,
     "issue": 2999
+   },
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
+   }
+  },
+  "lumilang/examples/weather-epaper/weather-epaper.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 2,
+    "issue": 3217
+   }
+  },
+  "plugin/plugins/calculator/calculator.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
    }
   },
   "plugin/plugins/clock-faces/classical.lumi.json": {
@@ -302,6 +578,12 @@
    "lumilangcheck:while": {
     "count": 1,
     "issue": 2997
+   }
+  },
+  "plugin/plugins/sonos-remote/sonos.lumi.json": {
+   "lumilangcheck:stable-text": {
+    "count": 1,
+    "issue": 3217
    }
   }
  }
