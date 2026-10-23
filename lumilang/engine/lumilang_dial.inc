@@ -103,7 +103,13 @@ static void apply_scale_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
 static void line_polar_point(int32_t w, int32_t h, int32_t theta_deg,
                              int32_t radius_pct, lv_point_precise_t *out)
 {
-    /* libm's double, not lumilang_math.h's table: a tick's end truncates to a pixel, and the table's 1e-6 moves some. */
+    /* libm's double, and it is free: lumilang_theme.c's OKLab/APCA derivation already links
+     * double sin/cos/atan2/hypot/pow for byte-parity with lumilang/theme.py (UI-45), at the same
+     * cost whether this calls them or not. Measured for #3227: libm's float (sinf/cosf) does
+     * NOT remove that chain - theme.c still needs it - so it only adds a second, float-precision
+     * trig implementation beside the double one (+4.8 KB, esp32c3-4mb ship); lumilang_math.h's own
+     * table reuses already-linked code (-42 B) but, at this radius, moves a tick/hand pixel in a
+     * real document (recede.lumi.json). Double here costs nothing extra and moves nothing. */
     double theta = theta_deg * (3.14159265358979323846 / 180.0);
     int32_t r_px = (box_short_side(w, h) / 2) * radius_pct / 100;
     out->x = (lv_value_precise_t) (w / 2 + (int32_t) (r_px * cos(theta)));
