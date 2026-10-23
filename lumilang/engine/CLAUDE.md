@@ -130,8 +130,8 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `lumilang_caps.h` — generated capability list (`tools/lumilangcaps.py`); not edited by hand.
 - `lumilang_msgs.h` — generated log-message table (`tools/lumilanglog.py`); not edited by hand.
 - `../include/luminode.h` — the flat node array, string pool and stream-parser API; not rendering.
-- `luminode.c` — lwjson's stream to node array, with the limits lwjson lacks (SEC-7); not the renderer's meaning of a node.
-- `luminode_merge.c` — a document written back as JSON and two merged; not parsing, linked only where `plug_doc.c` is.
+- `luminode.c` — lwjson's stream to node array, with the limits lwjson lacks (SEC-7), and a parsed member replayed into that builder; not the renderer's meaning of a node.
+- `luminode_merge.c` — a document written back as JSON, and two merged by replaying their members; not parsing, linked only where `plug_doc.c` is.
 - `luminode_depth_probe.c` — a host test main over the parser's depth counter; not shipped.
 - `generated/lumilang_ids.h` — generated key and value ids (`tools/lumilanggen.py`); not edited by hand.
 - `generated/lumilang_value.c` — generated value lookup; not edited by hand.

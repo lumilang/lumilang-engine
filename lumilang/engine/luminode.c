@@ -236,6 +236,7 @@ struct luminode_stream {
     unsigned       s_len, s_cap;
     int            depth, root_seen, have_key, key_id, key_esc, cur_vkey;
     int            skip;                 /* a `_` member's value: 1 awaited, then 1 + its open containers */
+    bool           replaying;            /* luminode_stream_member(): text a parse checked once, names unique already */
     uint16_t       key_pool, key_len;
     member_t      *members;              /* the names of every open object, innermost last */
     unsigned       n_members, members_cap;
@@ -263,6 +264,7 @@ static luminode_pos_t along(luminode_pos_t pos, long n)
  * no raw newline, so it is on the open quote's line. */
 static int text_ok(luminode_stream_t *b, const char *p, unsigned n)
 {
+    if (b->replaying) return 1;
     unsigned bad = string_bad(p, n);
     return bad == n || fail_at(b, LUMINODE_E_SYNTAX, along(b->str_at, (long) bad + 1));
 }
@@ -713,6 +715,7 @@ static void member_add(luminode_stream_t *b, const char *p, unsigned n)
     }
     member_t m = id != LUMIK_UNKNOWN ? MEMBER_KNOWN | (uint32_t) id : off;
     free(text);
+    if (b->replaying) return;   /* a merge's members come from objects whose names were unique */
     if (grow(b, &b->members, &b->members_cap, b->n_members + 1u, sizeof *b->members)) b->members[b->n_members++] = m;
 }
 
@@ -738,20 +741,26 @@ static void on_end(luminode_stream_t *b)
     pack_points(b, f);
 }
 
-static void on_key(luminode_stream_t *b, const char *p, unsigned n)
+/* Member name `text`, whose id is `id`. */
+static void on_key_id(luminode_stream_t *stream, const char *text, unsigned length, int id)
 {
-    if (!b->depth || !b->st[b->depth - 1].obj || b->have_key) {
-        fail(b, LUMINODE_E_SYNTAX);
+    if (!stream->depth || !stream->st[stream->depth - 1].obj || stream->have_key) {
+        fail(stream, LUMINODE_E_SYNTAX);
         return;
     }
-    if (!text_ok(b, p, n)) return;
-    if (n && p[0] == '_') { b->skip = 1; return; }
-    b->key_id = lumilang_key_id(p, n);
-    b->key_esc = memchr(p, '\\', n) != NULL;
-    b->key_len = (uint16_t) n;
-    if (b->key_id == LUMIK_UNKNOWN && !pool_ref(b, p, n, &b->key_pool)) return;
-    member_add(b, p, n);
-    b->have_key = 1;
+    if (!text_ok(stream, text, length)) return;
+    if (length && text[0] == '_') { stream->skip = 1; return; }
+    stream->key_id = id;
+    stream->key_esc = memchr(text, '\\', length) != NULL;
+    stream->key_len = (uint16_t) length;
+    if (stream->key_id == LUMIK_UNKNOWN && !pool_ref(stream, text, length, &stream->key_pool)) return;
+    member_add(stream, text, length);
+    stream->have_key = 1;
+}
+
+static void on_key(luminode_stream_t *b, const char *p, unsigned n)
+{
+    on_key_id(b, p, n, lumilang_key_id(p, n));
 }
 
 static void on_string(luminode_stream_t *b, const char *p, unsigned n)
@@ -787,6 +796,117 @@ static void on_literal(luminode_stream_t *b, unsigned type)
 {
     uint16_t h = value_begin(b);
     if (h) value_set(b, h, type, 0);
+}
+
+/* --------------------------------------------- a tree fed as its text */
+
+/* The first entry of the sorted `unknown[]` table at or after node `node`: value_begin() appends in preorder. */
+/* @cost O(log names) per call */
+static const luminode_unknown_t *unknown_from(const luminode_doc_t *doc, uint16_t node)
+{
+    unsigned low = 0, high = doc->n_unknown;
+    while (low < high) {
+        unsigned middle = (low + high) / 2u;
+        if (doc->unknown[middle].node < node) low = middle + 1u;
+        else high = middle;
+    }
+    return doc->unknown + low;
+}
+
+/* Leaf `node` of `doc`: the event a parse of luminode_write()'s text for it raises, from its span or, for a value held in
+ * the node, the text luminode_str_copy() spells; an integer is set as on_number() sets one. */
+static void replay_leaf(luminode_stream_t *stream, const luminode_doc_t *doc, uint16_t node)
+{
+    char held[24];
+    unsigned length = 0;
+    int type = luminode_type(doc, node);
+    const char *text = type == LUMIN_STRING || type == LUMIN_NUMBER ? luminode_span(doc, node, &length) : NULL;
+    if (type == LUMIN_STRING && luminode_is_value(doc, node)) {
+        int written = luminode_str_copy(doc, node, held, sizeof held);
+        text = held;
+        length = written < 0 ? 0u : (unsigned) written;
+    }
+    if (type == LUMIN_INT) {
+        uint16_t made = value_begin(stream);
+        if (made) value_set(stream, made, LUMIN_INT, (uint32_t) luminode_int(doc, node));
+    } else if (type == LUMIN_NUMBER) on_number(stream, text, length);
+    else if (type == LUMIN_STRING) on_string(stream, text ? text : "", length);
+    else on_literal(stream, (unsigned) type);
+}
+
+/* A packed `points` array as the pairs luminode_write() spells, in hundredths, packed again as it closes. */
+static void replay_packed(luminode_stream_t *stream, const luminode_doc_t *doc, uint16_t node)
+{
+    on_container(stream, 0);
+    for (unsigned pair = 0; pair < luminode_packed_len(doc, node) && !stream->err; pair++) {
+        uint16_t axis[2];
+        luminode_packed_pair(doc, node, pair, &axis[0], &axis[1]);
+        on_container(stream, 0);
+        for (unsigned which = 0; which < 2u; which++) {
+            char digits[12];
+            unsigned value = axis[which];
+            int written = value % 100u ? snprintf(digits, sizeof digits, "%u.%02u", value / 100u, value % 100u)
+                                       : snprintf(digits, sizeof digits, "%u", value / 100u);
+            on_number(stream, digits, (unsigned) written);
+        }
+        on_end(stream);
+    }
+    on_end(stream);
+}
+
+/* The member name of node `at`, fed by its id; `name` walks the sorted unknown names and is returned moved on. */
+static const luminode_unknown_t *replay_key(luminode_stream_t *stream, const luminode_doc_t *doc, uint16_t at,
+                                         const luminode_unknown_t *name, const luminode_unknown_t *names_end)
+{
+    int key = luminode_key(doc, at);
+    if (key == LUMIK_UNKNOWN) {
+        while (name < names_end && name->node < at) name++;
+        bool found = name < names_end && name->node == at;
+        on_key_id(stream, found ? luminode_pool_at(doc, name->off) : "", found ? name->len : 0u, key);
+    } else if (key != LUMIK_NONE) {
+        const char *text = lumilang_key_name(key);
+        on_key_id(stream, text ? text : "", text ? (unsigned) strlen(text) : 0u, key);
+    }
+    return name;
+}
+
+/* Member `member` of `doc` and its subtree raised in preorder as a parse of its text raises them, so the tree built is
+ * the one that parse builds, node for node and pool byte for pool byte, with no text written or tokenised. */
+/* @cost O(nodes + text) per member; nodes = its subtree's, text = the pool bytes they name, hashed once */
+static void replay(luminode_stream_t *stream, const luminode_doc_t *doc, uint16_t member)
+{
+    uint16_t end[LUMINODE_MAX_DEPTH];
+    unsigned depth = 0;
+    uint16_t stop = luminode_container(luminode_meta(doc, member)) ? (uint16_t) (member + luminode_at(doc, member)->pl)
+                                                              : luminode_step(doc, member);
+    const luminode_unknown_t *name = unknown_from(doc, member), *names_end = doc->unknown + doc->n_unknown;   /* walked along */
+    for (uint16_t at = member; at < stop && !stream->err;) {
+        for (; depth && at >= end[depth - 1u]; depth--) on_end(stream);
+        name = replay_key(stream, doc, at, name, names_end);
+        unsigned meta = luminode_meta(doc, at);
+        if (luminode_container(meta) && !luminode_packed(doc, at)) {
+            on_container(stream, (meta & LUMINODE_TYPE_MASK) == LUMIN_OBJECT);
+            end[depth++] = (uint16_t) (at + luminode_at(doc, at)->pl);
+            at++;
+            continue;
+        }
+        if (luminode_packed(doc, at)) replay_packed(stream, doc, at);
+        else replay_leaf(stream, doc, at);
+        at = luminode_step(doc, at);
+    }
+    for (; depth && !stream->err; depth--) on_end(stream);
+}
+
+bool luminode_stream_member(luminode_stream_t *stream, const luminode_doc_t *doc, uint16_t member)
+{
+    if (stream->err) return false;
+    if (stream->depth != 1 || !stream->st[0].obj || stream->have_key || stream->skip || !doc || !member
+        || luminode_key(doc, member) == LUMIK_NONE)
+        return fail(stream, LUMINODE_E_SYNTAX);
+    stream->replaying = true;
+    replay(stream, doc, member);
+    stream->replaying = false;
+    return !stream->err;
 }
 
 /* ------------------------------------------------------- driving LwJSON */
@@ -1164,14 +1284,8 @@ const char *luminode_span(const luminode_doc_t *d, uint16_t h, unsigned *len)
 /* Member `h`'s entry in the sorted `unknown[]` table, or NULL. */
 static const luminode_unknown_t *unknown_of(const luminode_doc_t *d, uint16_t h)
 {
-    /* conv() appends in preorder, so the table is sorted by node. */
-    unsigned lo = 0, hi = d->n_unknown;
-    while (lo < hi) {
-        unsigned mid = (lo + hi) / 2u;
-        if (d->unknown[mid].node < h) lo = mid + 1u;
-        else hi = mid;
-    }
-    return lo < d->n_unknown && d->unknown[lo].node == h ? &d->unknown[lo] : NULL;
+    const luminode_unknown_t *entry = unknown_from(d, h);
+    return entry < d->unknown + d->n_unknown && entry->node == h ? entry : NULL;
 }
 
 const char *luminode_key_span(const luminode_doc_t *d, uint16_t h, unsigned *len)

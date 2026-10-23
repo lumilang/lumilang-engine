@@ -251,6 +251,9 @@ luminode_doc_t    *luminode_stream_finish(luminode_stream_t *s, luminode_err_t *
 typedef struct { unsigned line, col; size_t offset; } luminode_pos_t;
 luminode_doc_t    *luminode_stream_finish_at(luminode_stream_t *s, luminode_err_t *err, luminode_pos_t *at);
 void            luminode_stream_abort(luminode_stream_t *s);
+/* Member `member` of `doc` (its name and value) into the object `stream` has open at the top, as a parse of its written
+ * text adds it, with no text: between a "{" and its "}" fed as text. False once the document is refused. @req CAP-6 */
+bool            luminode_stream_member(luminode_stream_t *stream, const luminode_doc_t *doc, uint16_t member);
 
 /* The object members whose value node `h` has bit h of `drop` set (byte h / 8; never the root, never an array item),
  * removed with their subtrees and the nodes after them moved down in place: call it before anything keeps a handle.
@@ -280,8 +283,10 @@ bool luminode_write(const luminode_doc_t *d, luminode_sink_fn sink, void *ctx);
 /* `base` with `over`'s top-level members over it, as a new document: a key
  * in both takes `over`'s value where `base` had it, a new one is appended,
  * and a `null` removes the key unless `keep_nulls` (merging two patches).
- * NULL for either is `{}`. Refused (NULL, `err`) when either is not an
- * object, or as a parse of the merged text would be. @req CAP-6 */
+ * NULL for either is `{}`. The tree is the one a parse of the merged text
+ * builds, made from the members with no text (luminode_stream_member()).
+ * Refused (NULL, `err`) when either is not an object, or as that parse
+ * would be. @req CAP-6 */
 luminode_doc_t *luminode_merge(const luminode_doc_t *base, const luminode_doc_t *over, bool keep_nulls,
                          luminode_err_t *err);
 

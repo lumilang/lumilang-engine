@@ -1,7 +1,8 @@
 /*
  * luminode_merge - a document written back as JSON, and two merged, for a state
  * and a patch that arrive as trees. Only luminode.h's public API; linked where
- * plug_doc.c is, so the renderer alone carries none of it.
+ * plug_doc.c is, so the renderer alone carries none of it. A merge replays
+ * members into the parser's builder: no JSON is written or tokenised.
  *
  * @req CAP-6
  */
@@ -157,18 +158,14 @@ static bool is_object(const luminode_doc_t *d)
     return !d || luminode_type(d, luminode_root(d)) == LUMIN_OBJECT;
 }
 
-static bool feed_sink(void *s, const char *p, size_t n) { return luminode_stream_feed(s, p, n); }
-
-static void merged_member(out_t *o, bool *first, const luminode_doc_t *d, uint16_t h, bool keep_nulls)
+static void merged_member(luminode_stream_t *stream, const luminode_doc_t *doc, uint16_t member, bool keep_nulls)
 {
-    if (!keep_nulls && luminode_type(d, h) == LUMIN_NULL) return;
-    if (!*first) out_put(o, ",", 1);
-    *first = false;
-    write_member(o, d, h);
+    if (keep_nulls || luminode_type(doc, member) != LUMIN_NULL) luminode_stream_member(stream, doc, member);
 }
 
-/* Written through the parser, so a merge meets every limit and the reserve a
+/* Built by the parser's builder, so a merge meets every limit and the reserve a
  * parse does, and a refusal frees all it built. @req CAP-6 */
+/* @cost O(base x over + nodes + text); nodes and text the merged tree's, copied once without a parse */
 luminode_doc_t *luminode_merge(const luminode_doc_t *base, const luminode_doc_t *over, bool keep_nulls,
                          luminode_err_t *err)
 {
@@ -177,20 +174,17 @@ luminode_doc_t *luminode_merge(const luminode_doc_t *base, const luminode_doc_t 
     if (!is_object(base) || !is_object(over)) { *err = LUMINODE_E_SYNTAX; return NULL; }
     luminode_stream_t *s = luminode_stream_new();
     if (!s) { *err = LUMINODE_E_NOMEM; return NULL; }
-    out_t o = { feed_sink, s, 1, 0, { 0 } };
-    bool first = true;
-    out_put(&o, "{", 1);
+    luminode_stream_feed(s, "{", 1);
     if (base)
         for (uint16_t h = luminode_first(base, luminode_root(base)); h; h = luminode_next(base, h)) {
             uint16_t k = member_like(over, base, h, 0);
-            if (k) merged_member(&o, &first, over, k, keep_nulls);
-            else merged_member(&o, &first, base, h, true);
+            if (k) merged_member(s, over, k, keep_nulls);
+            else merged_member(s, base, h, true);
         }
     if (over)
         for (uint16_t k = luminode_first(over, luminode_root(over)); k; k = luminode_next(over, k))
             if (!member_like(base, over, k, 0) && !member_like(over, over, k, k))
-                merged_member(&o, &first, over, k, keep_nulls);
-    out_put(&o, "}", 1);
-    out_flush(&o);
+                merged_member(s, over, k, keep_nulls);
+    luminode_stream_feed(s, "}", 1);
     return luminode_stream_finish(s, err);
 }
