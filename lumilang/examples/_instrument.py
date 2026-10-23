@@ -102,7 +102,6 @@ def attitude_children(hide_far_rungs, r=45, p=1.5):
     ground = {"type": "polygon", "class": "ground", "rotate": turn,
               "points": [at(-80, horizon_y), at(80, horizon_y), at(80, 90), at(-80, 90)]}
     line = {"type": "line", "class": "horizon", "rotate": turn, "points": [at(-80, horizon_y), at(80, horizon_y)]}
-    # one line per rung: inside `points`, `i` is the point's own index, so a repeat cannot step them
     ladder = [{"type": "line", "class": "rung", "rotate": turn,
                **({"hidden": {"expr": f"abs(pitch - {v}) > 18"}} if hide_far_rungs else {}),
                "points": [at(-half, f"(pitch - {v})*{p}"), at(half, f"(pitch - {v})*{p}")]}

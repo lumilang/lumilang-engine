@@ -626,10 +626,22 @@ child whose box or paint changed repaints its old and new area, joined into
 at most four areas per group per update: LVGL keeps 32 invalid areas and
 redraws the whole screen past them, so a meter never tips it there.
 
+A repeat in a group may name its index with `as`, read in an expression by
+that name and its count as `<as>_total`. Inside `points`, `i` and `total` are
+the point's own index and count (`UI-43`), so `as` is how a point reads its
+instance. These 12 ticks draw what 12 lines written out with `k` = 0..11 draw:
+
+```json
+{ "type": "repeat", "count": 12, "as": "k", "children": [
+  { "type": "line", "class": "tick", "points": [
+    [{ "expr": "50 + 40 * cos(k * 30)" }, { "expr": "50 + 40 * sin(k * 30)" }],
+    [{ "expr": "50 + 48 * cos(k * 30)" }, { "expr": "50 + 48 * sin(k * 30)" }] ] } ] }
+```
+
 A repeat in a group may hold repeats, one level deep, which makes a grid. The
-outer repeat names its index with `as`, read in an expression by that name
-and its count as `<as>_total`; inside, `i` and `total` are the inner repeat's. Each level
-counts 0 to 16, so 32 rows take two outer repeats:
+outer repeat names its index with `as`; inside, `i` and `total` are the inner
+repeat's, which takes no `as`, so its points cannot read the inner index
+(#3315). Each level counts 0 to 16, so 32 rows take two outer repeats:
 
 ```json
 { "type": "repeat", "count": 16, "as": "row", "children": [
@@ -639,7 +651,7 @@ counts 0 to 16, so 32 rows take two outer repeats:
 ```
 
 `as` is a name no rule binds and no `binding` holds; inside the repeat it
-hides a state key of that name. The outer repeat takes no `binding`, and
+hides a state key of that name. A repeat holding repeats takes no `binding`, and
 nothing under it eases: an ease slot is keyed by the inner index alone. A
 nested grid holds less heap than flat repeats (32x32 cells: 35,082 B against
 39,527), but every state change that re-reads its cells evaluates both
