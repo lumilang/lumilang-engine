@@ -1,5 +1,6 @@
 /* Trig in degrees from one table (5.1e-5), atan2/asin/acos (1e-5 rad), sqrt/hypot single precision; float and double,
- * every result finite (UI-42). Not libm's double: an esp32c3 has no FPU, an esp32s3 single precision only. @req UI-42 */
+ * every result finite (UI-42). Not libm's double: an esp32c3 has no FPU, an esp32s3 single precision only. A
+ * document's decimal (lumilang_imath.h) as the float or double a unit computes in. @req UI-42 */
 #ifndef LUMILANG_MATH_H
 #define LUMILANG_MATH_H
 #include <math.h>
@@ -167,5 +168,41 @@ LUMIM_CALL float fx_hypot_f(float x, float y)
     if (mx > 1e-18f && mx < 1e18f) return sqrtf(ax * ax + ay * ay);   /* no square over- or underflows here */
     float r = mn / mx;
     return mx * sqrtf(1.0f + r * r);
+}
+
+/* ---------------------------------------------------- decimal numbers --- */
+
+/* The leading `D*[.D*]` of [text, end) as whole + frac / 10^digits in double: what lumilang_decimal_parse() refuses. */
+/* @cost O(len) per call; len <= 200 (an expression's source) */
+LUMIM_FN double lumilang_digits_double(const char *text, const char *end)
+{
+    double whole = 0, frac = 0, scale = 1;
+    for (; text < end && *text >= '0' && *text <= '9'; text++) whole = whole * 10 + (*text - '0');
+    if (text < end && *text == '.') {
+        for (text++; text < end && *text >= '0' && *text <= '9'; text++) {
+            frac = frac * 10 + (*text - '0');
+            scale *= 10;
+        }
+    }
+    return whole + frac / scale;
+}
+
+/* lumilang_digits_double() of the same digits, bit for bit: whole and frac are exact below 2^31 either way. */
+LUMIM_FN double lumilang_decimal_double(lumilang_decimal_t number)
+{
+    uint32_t unscaled = (uint32_t) number.unscaled, power = LUMILANG_POWERS_OF_TEN[number.scale];
+    return (double) (unscaled / power) + (double) (unscaled % power) / (double) power;
+}
+
+/* (float) lumilang_decimal_double(number), bit for bit, in no double where it need not be: a whole number rounds once
+ * either way. Under 2^24 over at most 10^8, one float division: below 1 it is the double's one division rounded
+ * again (53 >= 2 * 24 + 2), above 1 the double errs by 2^-28 of a float step and the decimal lies at least 1/(2 * 10^8)
+ * of a step from any midpoint. */
+LUMIM_FN float lumilang_decimal_float(lumilang_decimal_t number)
+{
+    uint32_t unscaled = (uint32_t) number.unscaled, power = LUMILANG_POWERS_OF_TEN[number.scale];
+    if (power == 1u) return (float) unscaled;
+    if (unscaled < (1u << 24) && number.scale <= 8) return (float) unscaled / (float) power;
+    return (float) lumilang_decimal_double(number);
 }
 #endif

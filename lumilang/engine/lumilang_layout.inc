@@ -86,27 +86,16 @@ int lumilang_density(void)
 
 /* LUMIVV_MM means the span already matched the schema's regex, so this reads
  * digits, cannot fail, and needs no strtod() on a span with no NUL. Held in
- * the node it is thousandths; whole + frac / 1000.0 is the same double the
- * digit walk gives, since both round the one exact quotient. */
+ * the node it is thousandths, the same double as its digits (lumilang_math.h). */
 static double mm_of(lumiv_t v)
 {
-    if (luminode_is_value(v.d, v.h)) {
-        uint32_t m = (uint32_t) luminode_int(v.d, v.h);
-        return (double) (m / 1000u) + (double) (m % 1000u) / 1000.0;
-    }
-    unsigned len = 0, i = 0;
-    const char *p = lumiv_span(v, &len);
-    double whole = 0, frac = 0, scale = 1;
-    if (!p) return 0;
-    for (; i < len && p[i] >= '0' && p[i] <= '9'; i++)
-        whole = whole * 10 + (p[i] - '0');
-    if (i < len && p[i] == '.') {
-        for (i++; i < len && p[i] >= '0' && p[i] <= '9'; i++) {
-            frac = frac * 10 + (p[i] - '0');
-            scale *= 10;
-        }
-    }
-    return whole + frac / scale;
+    if (luminode_is_value(v.d, v.h)) return lumilang_decimal_double((lumilang_decimal_t) { (int32_t) luminode_int(v.d, v.h), 3 });
+    unsigned length = 0;
+    const char *text = lumiv_span(v, &length);
+    lumilang_decimal_t number;
+    if (!text) return 0;
+    return lumilang_decimal_parse(text, text + length, &number) ? lumilang_decimal_double(number)
+                                                             : lumilang_digits_double(text, text + length);
 }
 
 /* An LVGL *coordinate*, not a pixel count: LVGL decodes those bits for w/h,

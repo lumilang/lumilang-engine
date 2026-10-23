@@ -51,24 +51,6 @@ static bool lumiexpr_is_space(char c)
     return c == ' ' || c == '\t' || c == '\n' || c == '\r';
 }
 
-/* Manual digit accumulation, the same shape mm_of() (lumilang_layout.inc)
- * already uses - a span from the source string, never NUL-terminated, so
- * strtod() is not an option without a copy this file has no buffer for. */
-/* @cost O(len) per call; len <= 200 (an expression's source) */
-static double lumiexpr_accum(const char *start, const char *stop)
-{
-    double whole = 0, frac = 0, scale = 1;
-    const char *p = start;
-    for (; p < stop && lumiexpr_is_digit(*p); p++) whole = whole * 10 + (*p - '0');
-    if (p < stop && *p == '.') {
-        for (p++; p < stop && lumiexpr_is_digit(*p); p++) {
-            frac = frac * 10 + (*p - '0');
-            scale *= 10;
-        }
-    }
-    return whole + frac / scale;
-}
-
 /* The parser's own working copy, shaped exactly like the pre-UI-44 lumiexpr_t
  * (fixed arrays at the LUMIEXPR_MAX_INSTR/LUMIEXPR_MAX_NAMES scratch bound) -
  * every lumiexpr_reserve()/lumiexpr_intern_name() below is unchanged from before
@@ -196,10 +178,12 @@ static bool lumiexpr_parse_number(lumiexpr_parser_t *ps)
         }
         while (ps->p < ps->end && lumiexpr_is_digit(*ps->p)) ps->p++;
     }
-    double val = lumiexpr_accum(start, ps->p);
+    lumilang_decimal_t number;   /* exact, then the float a literal holds: no double for a whole number */
+    float value = lumilang_decimal_parse(start, ps->p, &number) ? lumilang_decimal_float(number)
+                                                            : (float) lumilang_digits_double(start, ps->p);
     uint8_t op;
     if (!lumiexpr_number_suffix(ps, &op)) return false;
-    return lumiexpr_emit_num(ps, op, (float) val);
+    return lumiexpr_emit_num(ps, op, value);
 }
 
 typedef struct {
