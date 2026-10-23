@@ -961,7 +961,7 @@ static const float RAST_CAP[7][7][2] = {
 
 static inline rast_pt_t rast_fx(float x, float y)
 {
-    return (rast_pt_t) { (int32_t) lroundf(x * RAST_PX), (int32_t) lroundf(y * RAST_PX) };
+    return (rast_pt_t) { lumilang_round_float(x * RAST_PX), lumilang_round_float(y * RAST_PX) };
 }
 
 /* A segment `width` px wide from a to b, round-capped or cut square at its ends, as one outline

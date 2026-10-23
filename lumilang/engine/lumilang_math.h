@@ -1,6 +1,6 @@
 /* Trig in degrees from one table (5.1e-5), atan2/asin/acos (1e-5 rad), sqrt/hypot single precision; float and double,
  * every result finite (UI-42). Not libm's double: an esp32c3 has no FPU, an esp32s3 single precision only. A
- * document's decimal (lumilang_imath.h) as the float or double a unit computes in. @req UI-42 */
+ * document's decimal (lumilang_imath.h) as the float or double a unit computes in; lroundf without libm's call. @req UI-42 */
 #ifndef LUMILANG_MATH_H
 #define LUMILANG_MATH_H
 #include <math.h>
@@ -11,6 +11,23 @@
 
 #define LUMIM_FN static __attribute__((unused))   /* one copy a unit, inlined only where the compiler chooses */
 #define LUMIM_CALL static __attribute__((unused, noinline))   /* one copy a unit: a call costs little beside the work */
+#if defined(__riscv_float_abi_soft) || defined(__XTENSA_SOFT_FLOAT__)
+#define LUMILANG_SOFT_FLOAT 1   /* no FPU: esp32c3, esp32s2 */
+#else
+#define LUMILANG_SOFT_FLOAT 0
+#endif
+
+/* lroundf(value): halves away from zero, never (int)(value + 0.5f), which rounds 0.49999997 up. */
+LUMIM_FN inline int32_t lumilang_round_float(float value)
+{
+#if LUMILANG_SOFT_FLOAT   /* no FPU: libm's is integer code no inline beats */
+    return (int32_t) lroundf(value);
+#else   /* the call first: the other order measured 531 vs 467 per s3 outline */
+    if (!(fabsf(value) < 2147483648.0f)) return (int32_t) lroundf(value);   /* NaN and past int32 */
+    int32_t whole = (int32_t) value;
+    return whole + (int32_t) ((value - (float) whole) * 2.0f);   /* the fraction is exact: +-1 from a half */
+#endif
+}
 
 /* ------------------------------------------------------------ trig --- */
 #define FX_STEPS 4096                               /* interpolation steps a degree */
@@ -49,8 +66,7 @@ LUMIM_CALL double fx_sin_d(double a)
     if (!(a > -1e15 && a < 1e15)) return 0.0;   /* NaN and the infinities: a stated 0, never NaN */
     int32_t u;
     if (a > -2048.0 && a < 2048.0) {
-        float t = (float) a * FX_STEPS;
-        u = (int32_t) (t + (t >= 0.0f ? 0.5f : -0.5f));
+        u = lumilang_round_float((float) a * FX_STEPS);
     } else {
         if (!(a > -262144.0 && a < 262144.0)) a = fmod(a, 360.0);
         double t = a * FX_STEPS;
@@ -63,8 +79,7 @@ LUMIM_CALL double fx_sin_d(double a)
 LUMIM_CALL float fx_sin_f(float a)
 {
     if (!(a > -2048.0f && a < 2048.0f)) return (float) fx_sin_d(a);
-    float t = a * FX_STEPS;
-    return fx_sin_u((int32_t) (t + (t >= 0.0f ? 0.5f : -0.5f)));
+    return fx_sin_u(lumilang_round_float(a * FX_STEPS));
 }
 
 /* sin over cos; 0 where cos is 0, as `/` by zero is. */

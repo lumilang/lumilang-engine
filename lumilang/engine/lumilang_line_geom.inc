@@ -356,9 +356,9 @@ static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
             x = cx + dx * cr - dy * sr;
             y = cy + dx * sr + dy * cr;
         }
-        lv_point_precise_t p = { (lv_value_precise_t) lroundf(x), (lv_value_precise_t) lroundf(y) };
-        if (p.x != ld->pt[k].x || p.y != ld->pt[k].y) moved = true;
-        ld->pt[k] = p;
+        lv_point_precise_t point = { (lv_value_precise_t) lumilang_round_float(x), (lv_value_precise_t) lumilang_round_float(y) };
+        if (point.x != ld->pt[k].x || point.y != ld->pt[k].y) moved = true;
+        ld->pt[k] = point;
     }
     return moved;
 }
