@@ -37,9 +37,12 @@ Usage:
 """
 
 import argparse
+import bisect
 import decimal
+import functools
 import json
 import math
+import struct
 import sys
 from pathlib import Path
 
@@ -59,8 +62,8 @@ def srgb_to_lin(c):
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
 
-def lin_to_srgb(c):
-    return 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
+def lin_to_srgb(linear, power=pow):  # namecheck: ok the name displaysim already calls
+    return 12.92 * linear if linear <= 0.0031308 else 1.055 * power(linear, 1 / 2.4) - 0.055
 
 
 def oklab_to_lin(L, a, b):
@@ -97,7 +100,7 @@ def oklch_to_rgb(L, C, h):
         if all(-0.0005 <= v <= 1.0005 for v in (r, g, bl)):
             break
         C *= 0.92
-    return tuple(round(min(1, max(0, lin_to_srgb(v))) * 255) for v in (r, g, bl))
+    return tuple(bisect.bisect_right(encode_thresholds(), channel) for channel in (r, g, bl))
 
 
 def rgb_to_oklch(rgb):
@@ -710,11 +713,40 @@ def channel_tables(literal):
     contrast_linear = ",".join(literal(exact_power(value / 255, 2.4)) for value in range(256))
     return ["static const double LUMILANG_SRGB_LIN[256] = {%s};" % gamma_linear,
             "static const double LUMILANG_APCA_LIN[256] = {%s};" % contrast_linear,
+            "static const double LUMILANG_SRGB_ENC[255] = {%s};" % ",".join(map(literal, encode_thresholds())),
             ""]
 
 
+def channel_byte(linear, power):
+    return round(min(1, max(0, lin_to_srgb(linear, power))) * 255)
+
+
+@functools.cache
+def encode_thresholds():
+    """Entry n: the least double channel_byte() maps to n + 1 or more under a correctly rounded pow. @req UI-45"""
+    def bits(value):
+        return struct.unpack("<q", struct.pack("<d", value))[0]
+
+    def double(pattern):
+        return struct.unpack("<d", struct.pack("<q", pattern))[0]
+
+    def least(byte, power):
+        low, high = 0, bits(1.0)
+        while low < high:
+            middle = (low + high) // 2
+            low, high = (low, middle) if channel_byte(double(middle), power) >= byte else (middle + 1, high)
+        return low
+    found = []
+    for byte in range(1, 256):
+        pattern = least(byte, math.pow)
+        if not channel_byte(double(pattern), exact_power) >= byte > channel_byte(double(pattern - 1), exact_power):
+            pattern = least(byte, exact_power)   # this host's pow misrounds next to the step
+        found.append(double(pattern))
+    return tuple(found)
+
+
 def header(out=None):
-    """Emit panel/main/theme/lumilang_theme_data.h - the same numbers, in C.
+    """Emit lumilang/engine/theme/lumilang_theme_data.h - the same numbers, in C.
 
     The panel derives rather than carries a table, so what crosses into C is
     the direction constants and not the answers. A table would have been
@@ -955,7 +987,7 @@ def main(argv=None):
 
     s = sub.add_parser("header", help="regenerate lumilang_theme_data.h")
     s.add_argument("out", nargs="?",
-                   default=str(HERE.parent / "panel" / "main" / "theme" / "lumilang_theme_data.h"))
+                   default=str(HERE / "engine" / "theme" / "lumilang_theme_data.h"))
     s.set_defaults(fn=lambda a: header(a.out))
 
     s = sub.add_parser("json", help="every theme as JSON, for a server")

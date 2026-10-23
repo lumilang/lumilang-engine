@@ -23,7 +23,7 @@
  * 127.5 is not a rare number when you are multiplying a 0..1 float by 255.
  * Neither the ESP32-S3 nor the C3 has a double FPU, so this is software arithmetic, once per theme change: the
  * default theme cost a C3 49.8 M instructions (QEMU -icount) before its 8-bit channels were looked up in the
- * generated LUMILANG_SRGB_LIN and LUMILANG_APCA_LIN, the same expressions lumilang/theme.py evaluates. */
+ * generated LUMILANG_SRGB_LIN and LUMILANG_APCA_LIN (and encoded through LUMILANG_SRGB_ENC), the expressions lumilang/theme.py evaluates. */
 
 static double py_round(double x)
 {
@@ -33,9 +33,16 @@ static double py_round(double x)
     return (fmod(f, 2.0) == 0.0) ? f : f + 1;
 }
 
-static double lin_to_srgb(double c)
+/* theme.py's channel_byte(c): the count of LUMILANG_SRGB_ENC thresholds at or below c, so the two cannot round apart. */
+static uint32_t lin_to_byte(double c)
 {
-    return c <= 0.0031308 ? 12.92 * c : 1.055 * pow(c, 1.0 / 2.4) - 0.055;
+    uint32_t lo = 0, hi = 255;
+    while (lo < hi) {
+        uint32_t mid = (lo + hi) / 2;
+        if (c >= LUMILANG_SRGB_ENC[mid]) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo;
 }
 
 typedef struct { double L, a, b; } lab_t;
@@ -80,15 +87,7 @@ static uint32_t oklch_to_rgb_cs(double L, double C, double ch, double sh)   /* c
             b >= -0.0005 && b <= 1.0005) break;
         C *= 0.92;
     }
-    double v[3] = {r, g, b};
-    uint32_t out = 0;
-    for (int i = 0; i < 3; i++) {
-        double s = lin_to_srgb(v[i]);
-        if (s < 0) s = 0;
-        if (s > 1) s = 1;
-        out = (out << 8) | (uint32_t) (long) py_round(s * 255.0);
-    }
-    return out;
+    return (lin_to_byte(r) << 16) | (lin_to_byte(g) << 8) | lin_to_byte(b);
 }
 
 static uint32_t oklch_to_rgb(double L, double C, double h)

@@ -20,8 +20,11 @@ actually show is a figure about nothing.
     python3 lumilang/test_theme.py
 """
 
+import bisect
 import itertools
 import json
+import math
+import random
 import shutil
 import subprocess
 import sys
@@ -357,6 +360,24 @@ class TestRefusalIsVisible(unittest.TestCase):
                 self.assertIn("colour", r.stderr)
         finally:
             T.DATA["ladder"]["colour_dL"] = saved
+
+
+class TestEncodeIsExact(unittest.TestCase):
+    """LUMILANG_SRGB_ENC replaces a pow on both sides, so it is held to the correctly rounded encode it stands for."""
+
+    def test_each_threshold_is_the_step(self):
+        thresholds = T.encode_thresholds()
+        for byte, threshold in enumerate(thresholds, 1):
+            below = math.nextafter(threshold, 0.0)
+            self.assertEqual((T.channel_byte(threshold, T.exact_power), T.channel_byte(below, T.exact_power)),
+                             (byte, byte - 1), f"threshold {byte}")
+
+    def test_random_doubles_encode_alike(self):
+        generator = random.Random(3301)
+        for _ in range(3000):
+            linear = generator.uniform(-0.01, 1.01)
+            self.assertEqual(bisect.bisect_right(T.encode_thresholds(), linear), T.channel_byte(linear, T.exact_power),
+                             repr(linear))
 
 
 if __name__ == "__main__":
