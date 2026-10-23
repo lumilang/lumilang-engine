@@ -1,0 +1,42 @@
+{
+  "params": {
+    "ticks": null,
+    "stroke": 3,
+    "color": "fg",
+    "shade": "bg",
+    "shadow_opacity": 45,
+    "shadow_at": [50.6, 51]
+  },
+  "root": {
+    "type": "box",
+    "children": [
+      {
+        "type": "line",
+        "width": "100%",
+        "height": "100%",
+        "at": { "param": "shadow_at" },
+        "ticks": { "param": "ticks" },
+        "style": {
+          "stroke_color": { "param": "shade" },
+          "stroke_width": { "param": "stroke" },
+          "opacity": { "param": "shadow_opacity" }
+        }
+      },
+      {
+        "type": "line",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "ticks": { "param": "ticks" },
+        "style": { "stroke_color": { "param": "color" }, "stroke_width": { "param": "stroke" } }
+      }
+    ]
+  },
+  "example": {
+    "instance": {
+      "width": 200,
+      "height": 200,
+      "ticks": { "count": 11, "from": 135, "to": 45, "inner": 37.5, "outer": 41.6 }
+    }
+  }
+}

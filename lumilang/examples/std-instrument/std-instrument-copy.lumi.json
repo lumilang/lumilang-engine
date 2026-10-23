@@ -1,0 +1,319 @@
+{
+  "lumilang": 1,
+  "id": "atelier_thermostat",
+  "classes": {
+    "num": { "font": "label", "color": "#ece8df", "text_align": "center" },
+    "cap": { "font": "caption", "color": "#b0b4ba", "text_align": "center" },
+    "ring": { "border_radius": "60mm" }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "background_color": "#111315" },
+    "children": [
+      {
+        "type": "shapes",
+        "id": "case",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "box",
+            "class": "ring",
+            "style": {
+              "background_color": "#dfe2e6",
+              "gradient_to": "#24272b",
+              "gradient_direction": "to_bottom"
+            }
+          },
+          {
+            "type": "box",
+            "class": "ring",
+            "width": "97%",
+            "height": "97%",
+            "style": {
+              "background_color": "#2c2f34",
+              "gradient_to": "#c9cdd2",
+              "gradient_direction": "to_bottom"
+            }
+          },
+          {
+            "type": "box",
+            "class": "ring",
+            "width": "95%",
+            "height": "95%",
+            "style": { "background_color": "#08090a" }
+          },
+          {
+            "type": "box",
+            "class": "ring",
+            "width": "94%",
+            "height": "94%",
+            "style": {
+              "background_color": "#2b2e33",
+              "gradient_to": "#131517",
+              "gradient_direction": "to_bottom"
+            }
+          },
+          {
+            "type": "repeat",
+            "count": 2,
+            "as": "k",
+            "children": [
+              {
+                "type": "repeat",
+                "count": 16,
+                "children": [
+                  {
+                    "type": "polygon",
+                    "points": [[50, 50], [49.4, 3.4], [50.6, 3.4]],
+                    "rotate": { "expr": "(k * 16 + i) * 11.25" },
+                    "style": { "fill_color": "#ffffff", "opacity": 3 }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "class": "ring",
+            "width": "94%",
+            "height": "94%",
+            "style": { "border_color": "#000000", "border_width": "1.2mm", "opacity": 30 }
+          },
+          {
+            "type": "box",
+            "class": "ring",
+            "width": "94%",
+            "height": "94%",
+            "style": { "border_color": "#000000", "border_width": "0.6mm", "opacity": 35 }
+          },
+          {
+            "type": "polygon",
+            "points": [[9, 40], [22, 18], [42, 7], [64, 7], [40, 16], [24, 30], [12, 52]],
+            "style": { "fill_color": "#ffffff", "opacity": 7 }
+          }
+        ]
+      },
+      {
+        "type": "scale",
+        "id": "knurl",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "scale_mode": "round_inner",
+        "min": 0,
+        "max": 120,
+        "scale_ticks": 121,
+        "scale_major_every": 1,
+        "scale_labels": false,
+        "from": 270,
+        "to": 270,
+        "style": {
+          "scale_color": "#000000",
+          "scale_width": 1,
+          "scale_tick_length": "0.5mm",
+          "opacity": 40
+        }
+      },
+      {
+        "type": "arc",
+        "id": "demand",
+        "width": "88%",
+        "height": "88%",
+        "at": [50, 50],
+        "value": { "$": "sp", "min": 10, "max": 30 },
+        "style": {
+          "arc_color": "#7a3418",
+          "track_color": "#000000",
+          "arc_width": "0.3mm",
+          "from": 135,
+          "to": 45,
+          "arc_knob": false
+        }
+      },
+      {
+        "type": "scale",
+        "id": "minor",
+        "width": "83%",
+        "height": "83%",
+        "at": [50, 50],
+        "scale_mode": "round_inner",
+        "min": 10,
+        "max": 30,
+        "scale_ticks": 41,
+        "scale_major_every": 2,
+        "scale_labels": false,
+        "from": 135,
+        "to": 45,
+        "style": { "scale_color": "#8b9097", "scale_width": 1, "scale_tick_length": 6 }
+      },
+      {
+        "type": "line",
+        "id": "bat_sh",
+        "width": "100%",
+        "height": "100%",
+        "at": [50.6, 51],
+        "ticks": { "count": 11, "from": 135, "to": 45, "inner": 37.5, "outer": 41.6 },
+        "style": { "stroke_color": "#000000", "stroke_width": 3, "opacity": 45 }
+      },
+      {
+        "type": "line",
+        "id": "bat",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "ticks": { "count": 11, "from": 135, "to": 45, "inner": 37.5, "outer": 41.6 },
+        "style": { "stroke_color": "#f4f1ea", "stroke_width": 3 }
+      },
+      {
+        "type": "line",
+        "id": "lance_sh",
+        "width": "100%",
+        "height": "100%",
+        "at": [50.7, 51.1],
+        "needle": {
+          "value": { "$": "sp", "min": 10, "max": 30 },
+          "length": 43,
+          "from": 135,
+          "to": 45
+        },
+        "style": { "stroke_color": "#000000", "stroke_width": 5, "opacity": 40 }
+      },
+      {
+        "type": "line",
+        "id": "lance",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "needle": {
+          "value": { "$": "sp", "min": 10, "max": 30 },
+          "length": 43,
+          "from": 135,
+          "to": 45
+        },
+        "style": { "stroke_color": "#ff6a2b", "stroke_width": 5 }
+      },
+      { "type": "label", "class": "num", "at": { "radius": 33.5, "angle": 45 }, "text": "30" },
+      { "type": "label", "class": "num", "at": { "radius": 33.5, "angle": 351 }, "text": "26" },
+      { "type": "label", "class": "num", "at": { "radius": 33.5, "angle": 297 }, "text": "22" },
+      { "type": "label", "class": "num", "at": { "radius": 33.5, "angle": 243 }, "text": "18" },
+      { "type": "label", "class": "num", "at": { "radius": 33.5, "angle": 189 }, "text": "14" },
+      { "type": "label", "class": "num", "at": { "radius": 33.5, "angle": 135 }, "text": "10" },
+      {
+        "type": "box",
+        "id": "dial",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "drag": {
+          "mode": "relative",
+          "slop": "1mm",
+          "zone": { "ring": { "inner": "5mm" } },
+          "angle": {
+            "set": "sp",
+            "min": 10,
+            "max": 30,
+            "step": 0.5,
+            "min_angle": 135,
+            "max_angle": 45
+          }
+        },
+        "on": { "drag_end": "climate.setpoint" }
+      },
+      {
+        "type": "box",
+        "id": "now_pip",
+        "width": "0.9mm",
+        "height": "0.9mm",
+        "at": { "radius": 46.6, "angle": { "expr": "135 + clamp(cur - 10, 0, 20) * 13.5" } },
+        "style": { "background_color": "#ece8df", "border_radius": "60mm" }
+      },
+      {
+        "type": "shapes",
+        "id": "dome",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "box",
+            "class": "ring",
+            "width": "39%",
+            "height": "39%",
+            "at": [50.4, 51.6],
+            "style": { "background_color": "#000000", "opacity": 45 }
+          },
+          {
+            "type": "box",
+            "class": "ring",
+            "width": "38%",
+            "height": "38%",
+            "style": {
+              "background_color": "#dfe2e6",
+              "gradient_to": "#24272b",
+              "gradient_direction": "to_bottom"
+            }
+          },
+          {
+            "type": "box",
+            "class": "ring",
+            "width": "37%",
+            "height": "37%",
+            "style": {
+              "background_color": "#40444a",
+              "gradient_to": "#16181b",
+              "gradient_direction": "to_bottom"
+            }
+          },
+          {
+            "type": "repeat",
+            "count": 8,
+            "children": [
+              {
+                "type": "box",
+                "class": "ring",
+                "width": { "expr": "(34 - i * 4) * 1%" },
+                "height": { "expr": "(34 - i * 4) * 1%" },
+                "style": { "border_color": "#ece8df", "border_width": 1, "opacity": 5 }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "id": "hero",
+        "width": "36%",
+        "height": "36%",
+        "at": [50, 50],
+        "align": "center",
+        "justify": "center",
+        "gap": 0,
+        "on": { "tap": { "set": { "mode": { "expr": "1 - mode" } }, "emit": "climate.mode" } },
+        "style": {
+          "border_radius": "60mm",
+          "while": [{ "state": "pressed", "background_color": "#2b2e33" }]
+        },
+        "children": [
+          {
+            "type": "label",
+            "id": "mode_txt",
+            "style": { "font": "caption", "color": "#ff9a6b", "text_align": "center" },
+            "text": { "$": "mode", "eq": 1, "then": "ECO", "else": "HEATING" }
+          },
+          {
+            "type": "label",
+            "id": "sp_txt",
+            "style": { "font": "numeral", "color": "#ece8df", "text_align": "center" },
+            "text": { "$": "sp", "min": 10, "max": 30, "step": 0.5 }
+          },
+          { "type": "label", "id": "cur_txt", "class": "cap", "text": { "$": "cur_txt" } }
+        ]
+      },
+      { "type": "label", "id": "room", "at": [50, 90], "class": "cap", "text": "LIVING ROOM" }
+    ]
+  }
+}

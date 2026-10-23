@@ -1,0 +1,42 @@
+{
+  "params": { "shade": "bg", "shine": "fg" },
+  "classes": { "ring": { "border_radius": "60mm" } },
+  "root": {
+    "type": "shapes",
+    "children": [
+      {
+        "type": "box",
+        "class": "ring",
+        "width": "86%",
+        "height": "86%",
+        "at": [51.5, 53],
+        "style": { "background_color": { "param": "shade" }, "opacity": 10 }
+      },
+      {
+        "type": "box",
+        "class": "ring",
+        "width": "83%",
+        "height": "83%",
+        "at": [51.5, 53],
+        "style": { "background_color": { "param": "shade" }, "opacity": 14 }
+      },
+      {
+        "type": "box",
+        "class": "ring",
+        "width": "81%",
+        "height": "81%",
+        "at": [51.5, 53],
+        "style": { "background_color": { "param": "shade" }, "opacity": 20 }
+      },
+      {
+        "type": "box",
+        "class": "ring",
+        "width": "81%",
+        "height": "81%",
+        "at": [48.8, 48.4],
+        "style": { "background_color": { "param": "shine" }, "opacity": 6 }
+      }
+    ]
+  },
+  "example": { "instance": { "width": 200, "height": 200 } }
+}

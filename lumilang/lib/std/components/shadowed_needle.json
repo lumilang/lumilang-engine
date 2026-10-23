@@ -1,0 +1,48 @@
+{
+  "params": {
+    "needle": null,
+    "stroke": 5,
+    "color": "accent",
+    "shade": "bg",
+    "shadow_opacity": 40,
+    "shadow_at": [50.7, 51.1]
+  },
+  "root": {
+    "type": "box",
+    "children": [
+      {
+        "type": "line",
+        "width": "100%",
+        "height": "100%",
+        "at": { "param": "shadow_at" },
+        "needle": { "param": "needle" },
+        "style": {
+          "stroke_color": { "param": "shade" },
+          "stroke_width": { "param": "stroke" },
+          "opacity": { "param": "shadow_opacity" }
+        }
+      },
+      {
+        "type": "line",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "needle": { "param": "needle" },
+        "style": { "stroke_color": { "param": "color" }, "stroke_width": { "param": "stroke" } }
+      }
+    ]
+  },
+  "example": {
+    "instance": {
+      "width": 200,
+      "height": 200,
+      "needle": {
+        "value": { "$": "value", "min": 0, "max": 100 },
+        "length": 43,
+        "from": 135,
+        "to": 45
+      }
+    },
+    "state": { "value": 60 }
+  }
+}

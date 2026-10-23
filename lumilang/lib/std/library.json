@@ -1,0 +1,12 @@
+{
+  "lumilang": 1,
+  "lib": "std",
+  "version": "1.0.0",
+  "export": ["bezel", "dome", "shadowed_needle", "shadowed_ticks", "soft_shadow"],
+  "meta": {
+    "license": "UNLICENSED",
+    "author": "display-fleet",
+    "source": "lumilang/lib/std",
+    "forked_from": null
+  }
+}

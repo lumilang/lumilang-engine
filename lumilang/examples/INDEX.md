@@ -248,6 +248,11 @@ this and see what it looks like".
   course, speed and kind arrays drawn as course-turned triangles with
   six-minute vectors, a coastline and rings that one `range` key rescales,
   and one `up` key turning the chart between head-up and north-up.
+- `std-instrument/` — the round cookbook's thermostat I1 written on the
+  `std` library (`"use": {"ui": "std@1"}`): bezel, shadowed batons and
+  lance, and dome are one instance each, their colours passed as parameters;
+  it draws the hand-copied face (`std-instrument-copy.lumi.json`) pixel for
+  pixel on both round boards (`test_identical.py`).
 - `thermostat/` — a thermostat: `drag.angle` over a 270-degree gesture range
   onto 16-30 °C in 0.5 steps, the ring an `arc`, the dot's `at` the inverse
   mapping, a dead zone at the centre; + and - keys whose `set` computes
