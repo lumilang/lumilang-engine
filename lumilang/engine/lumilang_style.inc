@@ -217,18 +217,27 @@ static void apply_paint_in(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
         lv_obj_set_style_arc_color(o, token_of(v), sel);
 }
 
-/* A class's box shape. length_of(): device pixels or millimetres, never a percentage. #65. */
+/* A class's border width, corner radius and gradient; `again` (patch_repaint()): a ramp an inks-only panel drew flat
+ * stays flat, unreported twice. length_of(): device pixels or millimetres, never a percentage. #65. */
 /* @cost O(1) per class; bounded: length_of reads one value */
-static void apply_box_shape(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
+static void apply_shape_in(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when, bool again)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
 {
     lumiv_t value;
     if (lumiv_ok(value = patched_in(c, st, when, LUMIK_BORDER_WIDTH)))
         lv_obj_set_style_border_width(o, length_of(c, value, LUMIK_BORDER_WIDTH, "style", 0), LV_PART_MAIN);
     if (lumiv_ok(value = patched_in(c, st, when, LUMIK_BORDER_RADIUS)))
         lv_obj_set_style_radius(o, length_of(c, value, LUMIK_BORDER_RADIUS, "style", 0), LV_PART_MAIN);
+    if (!again || !lumilang_theme_inks_only()) apply_grad_style(c, o, st, when);
+}
+
+/* A class's box shape. */
+/* @cost O(1) per class; bounded: length_of reads one value */
+static void apply_box_shape(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
+{
+    lumiv_t value;
+    apply_shape_in(c, o, st, when, false);
     if (lumiv_ok(value = patched_in(c, st, when, LUMIK_PADDING)))
         lv_obj_set_style_pad_all(o, length_of(c, value, LUMIK_PADDING, "style", 0), LV_PART_MAIN);
-    apply_grad_style(c, o, st, when);
 }
 
 /* Every read goes through patched(), so a class carries its own breakpoints as
@@ -250,11 +259,9 @@ static void apply_style_obj(ctx_t *c, lv_obj_t *o, lumiv_t st)
 }
 
 static void record_cond_refs(ctx_t *c, lv_obj_t *o, lumiv_t ref, int depth);
-/* Structural, not a value: swapping `lit` for `dim` in place would mean
- * unsetting what the outgoing branch set, and a style does not record that -
- * unless every key a branch sets is set again by a class the node always has, or is
- * a colour the widget held none of before (repaint_pick()): then one LUMIP_REPAINT
- * entry repaints it in place.
+/* Structural, not a value: a style does not record what the outgoing branch set -
+ * unless a class the node always has sets each key again, or repaint_pick() can put
+ * it back or finds it held: then one LUMIP_REPAINT entry repaints it in place.
  * ONCE PER BUILT OBJECT, not inside flatten_ref(), which runs under a memo a
  * build evicts and refills. @req UI-8 @req DEV-3 @req UI-92 */
 /* @cost O(cls x keys) per node; as repaint_pick */

@@ -855,8 +855,24 @@ static bool entry_truthy(const lumip_entry_t *e, ctx_t *c, lumiv_t binding)
  * statement about WHEN a patch is possible rather than a list of every kind
  * that can take one - the list grows with the format. */
 /* @cost O(names + shapes x ptx x instr) per entry; names = state names, shapes for a group's one LUMIP_SHAPES entry */
-/* A paint-only class pick that moved (repaint_pick()): the node's classes painted again, in order, over the same keys,
- * and a look on them rebased there. @req UI-92 */
+/* `context`'s classes written onto `widget` again in order, paint and with `reshape` box keys, the opacity last as apply_styles(). */
+/* @cost O(cls x keys) per call; cls <= 8 (LUMILANG_NODE_CLASSES) */
+static void repaint_classes(ctx_t *context, lv_obj_t *widget, bool reshape)
+{
+    lumiv_t opacity = lumiv_none();
+    for (int class_index = 0; class_index < context->n_cls; class_index++) {
+        lumiv_t style = cls_node(context, class_index);
+        apply_paint_in(context, widget, style, lumiv_get(style, LUMIK_WHEN));
+        if (reshape) apply_shape_in(context, widget, style, lumiv_get(style, LUMIK_WHEN), true);
+        lumiv_t stated = patched(context, style, LUMIK_BACKGROUND_OPACITY);
+        if (lumiv_ok(stated)) opacity = stated;
+    }
+    if (lumiv_ok(opacity) && !context->text_label)
+        lv_obj_set_style_bg_opa(widget, opa_of_percent(lumiv_int(opacity, 100)), LV_PART_MAIN);
+}
+
+/* A class pick that moved only paint or a box's border, corner or gradient (repaint_pick()): the node's classes painted
+ * again, in order, over the same keys, and a look on them rebased there. @req UI-92 */
 /* @cost O(cls x keys) per entry; cls <= 8 (LUMILANG_NODE_CLASSES) */
 static void patch_repaint(lumip_entry_t *e, ctx_t *c, lumiv_t node, int *moved)
 {
@@ -868,19 +884,13 @@ static void patch_repaint(lumip_entry_t *e, ctx_t *c, lumiv_t node, int *moved)
     uint32_t keys = (uint32_t) e->anim_target >> 16 & 0xFFu, unset = (uint32_t) e->anim_target >> 24;
     if (picks == (uint16_t) e->anim_target) return;
     e->anim_target = (int32_t) (unset << 24 | keys << 16 | picks);
-    for (unsigned key_index = 0; key_index < N_REPAINT_KEY; key_index++)   /* as the build left them before the classes */
+    for (unsigned key_index = 0; key_index < REPAINT_PAINT_KEY_COUNT; key_index++)   /* as the build left them before the classes */
         if (unset >> key_index & 1u) lv_obj_remove_local_style_prop(e->obj, REPAINT_PROPERTY[key_index], LV_PART_MAIN);
     if (unset & REPAINT_TEXT_FOREGROUND) lv_obj_set_style_text_color(e->obj, lumilang_token("fg"), LV_PART_MAIN);
+    bool reshape = keys & REPAINT_RESHAPE;
     resolve_node_classes(&r, node);
     r.text_label = text_is(e->obj) && lumiv_vocab(P(&r, node, LUMIK_TYPE)) != LUMIVV_LABEL;   /* @req UI-19 */
-    lumiv_t opa = lumiv_none();
-    for (int i = 0; i < r.n_cls; i++) {
-        lumiv_t st = cls_node(&r, i);
-        apply_paint_in(&r, e->obj, st, lumiv_get(st, LUMIK_WHEN));
-        lumiv_t v = patched(&r, st, LUMIK_BACKGROUND_OPACITY);
-        if (lumiv_ok(v)) opa = v;
-    }
-    if (lumiv_ok(opa) && !r.text_label) lv_obj_set_style_bg_opa(e->obj, opa_of_percent(lumiv_int(opa, 100)), LV_PART_MAIN);   /* as apply_styles() */
+    repaint_classes(&r, e->obj, reshape);
     static const uint8_t LP[] = { LP_BG, LP_BG_OPA, LP_TEXT, LP_TINT, LP_BORDER, LP_OPA };   /* REPAINT_KEY's order */
     keys |= keys & 1u ? 2u : 0u;   /* a background colour writes its opacity too */
     for (unsigned i = 0; i < sizeof LP; i++) {
@@ -888,6 +898,7 @@ static void patch_repaint(lumip_entry_t *e, ctx_t *c, lumiv_t node, int *moved)
         if ((keys >> i & 1u) && lv_obj_get_local_style_prop(e->obj, LOOK_OF[LP[i]].prop, &v, LOOK_OF[LP[i]].part) == LV_STYLE_RES_FOUND)
             look_patched(e->obj, LP[i], v);
     }
+    if (reshape) percent_content_moved(e->obj);   /* a border moves the content box */
     (*moved)++;
 }
 

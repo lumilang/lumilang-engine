@@ -48,6 +48,12 @@ LUMILANG_HOT static bool is_cond_ref(lumiv_t ref)
     return lumiv_is_obj(ref) && (lumiv_ok(lumiv_get(ref, LUMIK__)) || lumiv_is_expr_binding(ref));
 }
 
+/* The class `name` names, in the scope it was written in; out of line, not at each caller. */
+static __attribute__((noinline)) lumiv_t class_named(const ctx_t *context, lumiv_t name)
+{
+    return lumis_style_at(context->scopes, lumiv_scope(name), context->styles, name);
+}
+
 /* Flatten one `class` entry onto `out`, in application order: last named wins. A
  * style name stays a by-name lookup, because the document invents it.
  * @req UI-8 @req UI-19 */
@@ -59,7 +65,7 @@ static void flatten_ref(ctx_t *c, lumiv_t ref, uint16_t *out, int *n, int depth)
     if (lumiv_is_str(ref)) {
         unsigned len = 0;
         const char *nm = lumiv_span(ref, &len);
-        lumiv_t st = lumis_style_at(c->scopes, lumiv_scope(ref), c->styles, ref);
+        lumiv_t st = class_named(c, ref);
         if (!lumiv_ok(st)) {
             LUMILOG(W, 49, "style '%.*s' is not in the document", (int) len, nm);
             return;
@@ -106,53 +112,69 @@ static uint16_t class_picks(ctx_t *c, lumiv_t node)
     return picks_of(c, sref, 1, 0);
 }
 
-/* The paint keys a pick may swap in place (LUMIP_REPAINT), as bits; apply_paint_in() writes each. */
+/* The keys a pick may move in place (LUMIP_REPAINT), as bits: first the paint apply_paint_in() writes, then the box keys
+ * apply_shape_in() writes again, then a font, as one bit per ROLE_LADDER_V role and one for any other. */
 static const unsigned char REPAINT_KEY[] = {
     LUMIK_BACKGROUND_COLOR, LUMIK_BACKGROUND_OPACITY, LUMIK_COLOR, LUMIK_TINT, LUMIK_BORDER_COLOR, LUMIK_OPACITY,
+    LUMIK_BORDER_WIDTH, LUMIK_BORDER_RADIUS, LUMIK_GRADIENT_TO, LUMIK_GRADIENT_DIRECTION, LUMIK_FONT,
 };
+#define REPAINT_PAINT_KEY_COUNT 6
 #define N_REPAINT_KEY (sizeof REPAINT_KEY / sizeof REPAINT_KEY[0])
+#define REPAINT_PAINT_BITS ((1 << REPAINT_PAINT_KEY_COUNT) - 1)
+#define REPAINT_BOX_BITS (0xF << REPAINT_PAINT_KEY_COUNT)
+#define REPAINT_FONT_SHIFT (N_REPAINT_KEY - 1)
+#define REPAINT_FONT_OTHER (1 << (REPAINT_FONT_SHIFT + N_ROLES))   /* not a ladder role: two of them may differ */
+#define REPAINT_FONT_BITS ((REPAINT_FONT_OTHER << 1) - (1 << REPAINT_FONT_SHIFT))
+#define REPAINT_RESHAPE (1 << 7)   /* an LUMIP_REPAINT entry's keys: its classes' box keys written again, its box laid out */
 
 /* The REPAINT_KEY bits `st` states; with `only`, -1 if it states any other key. */
 /* @cost O(keys) per class; keys <= 48 */
 static int repaint_bits(lumiv_t st, bool only)
 {
-    int m = 0;
-    LUMIV_FOREACH(v, st) {
-        int k = lumiv_key(v);
-        unsigned i = 0;
-        while (i < N_REPAINT_KEY && REPAINT_KEY[i] != k) i++;
-        if (i < N_REPAINT_KEY) m |= 1 << i;
+    int bits = 0;
+    LUMIV_FOREACH(value, st) {
+        int key = lumiv_key(value);
+        unsigned key_index = 0, role = 0;
+        while (key_index < N_REPAINT_KEY && REPAINT_KEY[key_index] != key) key_index++;
+        if (key == LUMIK_FONT)
+            while (role < N_ROLES && ROLE_LADDER_V[role] != lumiv_vocab(value)) role++;
+        if (key_index < N_REPAINT_KEY) bits |= 1 << (key_index + role);
         else if (only) return -1;
     }
-    return m;
+    return bits;
 }
 
-/* What every class `ref` can name, down both branches of each condition, states; -1 past paint. */
+/* What every class `reference` can name, down both branches of each condition, states; -1 past paint. `*every`: what
+ * each way it resolves states. */
 /* @cost O(cls) per call; cls <= 8 a node's classes (LUMILANG_NODE_CLASSES), each branch walked once */
-static int pick_bits(ctx_t *c, lumiv_t ref, int depth)
+static int pick_bits(ctx_t *context, lumiv_t reference, int depth, int *every)
 {
+    *every = 0;
     if (depth > LUMILANG_NODE_CLASSES) return -1;
-    ref = lumiv_val(ref);
-    if (lumiv_is_str(ref)) {
-        lumiv_t st = lumis_style_at(c->scopes, lumiv_scope(ref), c->styles, ref);
-        return lumiv_ok(st) ? repaint_bits(st, true) : 0;
+    reference = lumiv_val(reference);
+    if (lumiv_is_str(reference)) {
+        lumiv_t style = class_named(context, reference);
+        return *every = lumiv_ok(style) ? repaint_bits(style, true) : 0;
     }
-    int m = 0;
-    if (lumiv_is_arr(ref)) {
-        LUMIV_FOREACH(r, ref) {
-            int k = pick_bits(c, r, depth + 1);
-            if (k < 0) return -1;
-            m |= k;
+    int bits = 0, each;
+    if (lumiv_is_arr(reference)) {
+        LUMIV_FOREACH(named, reference) {
+            int named_bits = pick_bits(context, named, depth + 1, &each);
+            if (named_bits < 0) return -1;
+            bits |= named_bits;
+            *every |= each;
         }
-    } else if (is_cond_ref(ref)) {
-        for (int b = 0; b < 2; b++) {
-            lumiv_t br = lumiv_get(ref, b ? LUMIK_ELSE : LUMIK_THEN);
-            int k = lumiv_ok(br) ? pick_bits(c, br, depth + 1) : 0;
-            if (k < 0) return -1;
-            m |= k;
+    } else if (is_cond_ref(reference)) {
+        *every = -1;
+        for (int branch = 0; branch < 2; branch++) {
+            lumiv_t chosen = lumiv_get(reference, branch ? LUMIK_ELSE : LUMIK_THEN);
+            int chosen_bits = lumiv_ok(chosen) ? pick_bits(context, chosen, depth + 1, &each) : (each = 0);
+            if (chosen_bits < 0) return -1;
+            bits |= chosen_bits;
+            *every &= each;
         }
     }
-    return m;
+    return bits;
 }
 
 /* The REPAINT_KEY bits a pick may set that no class the node always has sets: a text, tint or border colour, which a
@@ -160,7 +182,7 @@ static int pick_bits(ctx_t *c, lumiv_t ref, int depth)
  * carries), then paints the classes again. Not a fill or an opacity, whose writes reach other properties. */
 #define REPAINT_UNSETTABLE 0x1C
 #define REPAINT_TEXT_FOREGROUND (1 << 6)   /* with the text colour unset: it was the theme's `fg` before the classes */
-static const lv_style_prop_t REPAINT_PROPERTY[] = {
+static const lv_style_prop_t REPAINT_PROPERTY[REPAINT_PAINT_KEY_COUNT] = {
     LV_STYLE_BG_COLOR, LV_STYLE_BG_OPA, LV_STYLE_TEXT_COLOR, LV_STYLE_IMAGE_RECOLOR, LV_STYLE_BORDER_COLOR, LV_STYLE_OPA,
 };
 
@@ -171,11 +193,11 @@ static int repaint_unsettable(const ctx_t *context, lv_obj_t *widget, lumiv_t no
 {
     if (!widget || lumiv_ok(lumiv_get(node, LUMIK_WHILE))) return -1;
     LUMIV_FOREACH(named, lumiv_is_arr(one) ? one : lumiv_none()) {
-        lumiv_t value = lumiv_val(named), style = lumiv_is_str(value) ? lumis_style_at(context->scopes, lumiv_scope(value), context->styles, value) : lumiv_none();
+        lumiv_t value = lumiv_val(named), style = lumiv_is_str(value) ? class_named(context, value) : lumiv_none();
         if (lumiv_ok(lumiv_get(style, LUMIK_WHILE))) return -1;
     }
     lv_style_value_t held;
-    for (unsigned key_index = 0; key_index < N_REPAINT_KEY; key_index++) {
+    for (unsigned key_index = 0; key_index < REPAINT_PAINT_KEY_COUNT; key_index++) {
         if (!(unset >> key_index & 1) || lv_obj_get_local_style_prop(widget, REPAINT_PROPERTY[key_index], &held, LV_PART_MAIN) != LV_STYLE_RES_FOUND)
             continue;
         if (REPAINT_KEY[key_index] != LUMIK_COLOR || !lv_color_eq(held.color, lumilang_token("fg"))) return -1;
@@ -184,41 +206,64 @@ static int repaint_unsettable(const ctx_t *context, lv_obj_t *widget, lumiv_t no
     return unset;
 }
 
+/* Whether the font a pick may name never moves: every way its classes resolve (`every`) names one ladder role, alike
+ * with the classes the node always has, on a widget that takes a font (`texted`); or it names none. */
+static bool repaint_font_held(int picked, int base, int every, bool texted)
+{
+    int fonts = (picked | base) & REPAINT_FONT_BITS;
+    return !(picked & REPAINT_FONT_BITS) || (texted && !(fonts & (fonts - 1)) && !(fonts & (~every | REPAINT_FONT_OTHER)));
+}
+
+/* repaint_pick()'s answer for the keys a pick names (`picked`) over those the node always has (`base`) and those each way
+ * its classes resolve state (`every`): a box key every way states moves in place on a box, row or column, the classes
+ * writing it again; a font only when every way names one ladder role, which a label takes too. */
+/* @cost O(cls) per node; as repaint_unsettable */
+static int repaint_verdict(ctx_t *context, lv_obj_t *widget, lumiv_t node, lumiv_t one, int picked, int base, int every, int *unset)
+{
+    int extra = picked & ~base & REPAINT_PAINT_BITS, rewrite = picked & REPAINT_BOX_BITS;
+    int type = lumiv_vocab(patched(context, node, LUMIK_TYPE));
+    bool boxed = type == LUMIVV_BOX || type == LUMIVV_ROW || type == LUMIVV_COL;   /* nothing else sized off its border */
+    if (!picked || (extra & ~REPAINT_UNSETTABLE) || (rewrite & ~every) || (rewrite && !boxed)
+        || !repaint_font_held(picked, base, every, boxed || type == LUMIVV_LABEL))
+        return 0;
+    int back = extra ? repaint_unsettable(context, widget, node, one, extra) : 0;
+    if (back < 0) return 0;
+    *unset = back;
+    return ((base | extra) & REPAINT_PAINT_BITS) | (rewrite ? REPAINT_RESHAPE : 0);
+}
+
 /* Whether `node`'s conditions only pick paint that a class it always has (or its own `style`) states too, or that
- * `widget` can be put back to (repaint_unsettable()): then a pick is patched in place. The REPAINT_KEY bits it writes, or 0;
- * `*unset` the ones a patch takes off first. */
+ * `widget` can be put back to (repaint_unsettable()), or a box key or font repaint_verdict() admits: then a pick is
+ * patched in place. The REPAINT_KEY bits it writes, or 0; `*unset` the ones a patch takes off first. */
 /* @cost O(cls x keys) per node; cls <= 8 (LUMILANG_NODE_CLASSES), keys <= 48 */
 static int repaint_pick(ctx_t *context, lv_obj_t *widget, lumiv_t node, lumiv_t reference, int *unset)
 {
     *unset = 0;
     if (context->in_repeat || context->template_mode || !lumilang_theme_has_ladder()) return 0;   /* the hairline is not a key */
-    int picked = 0, base = 0;
+    int picked = 0, base = 0, every = 0, each;
     lumiv_t one = lumiv_val(reference);
     bool arr = lumiv_is_arr(one);
     LUMIV_FOREACH(r, arr ? one : lumiv_none()) {
         lumiv_t v = lumiv_val(r);
         if (lumiv_is_str(v)) {
-            lumiv_t style = lumis_style_at(context->scopes, lumiv_scope(v), context->styles, v);
+            lumiv_t style = class_named(context, v);
             if (lumiv_ok(style)) base |= repaint_bits(style, false);
         } else {
-            int bits = pick_bits(context, v, 1);
+            int bits = pick_bits(context, v, 1, &each);
             if (bits < 0) return 0;
             picked |= bits;
+            every |= each;
         }
     }
     if (!arr) {
-        int bits = pick_bits(context, one, 0);
+        int bits = pick_bits(context, one, 0, &each);
         if (bits < 0) return 0;
         picked = bits;
+        every = each;
     }
     lumiv_t own = lumiv_get(node, LUMIK_STYLE);
     if (lumiv_is_obj(own)) base |= repaint_bits(own, false);
-    int extra = picked & ~base;
-    if (!picked || (extra & ~REPAINT_UNSETTABLE)) return 0;
-    int back = extra ? repaint_unsettable(context, widget, node, one, extra) : 0;
-    if (back < 0) return 0;
-    *unset = back;
-    return base | extra;
+    return repaint_verdict(context, widget, node, one, picked, base, every | base, unset);
 }
 
 /* Which layout keys one class states. Inactive `when` patches are left out
