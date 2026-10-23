@@ -36,9 +36,9 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 | 1 | value | `lumilang_expr.inc` `lumilang_expr_num.inc` `lumilang_expr_pool.inc` `lumilang_scope.inc` `lumilang_document.inc` `lumilang_prop.inc` `lumilang_layout.inc` `lumilang_local.inc` `lumilang_global.inc` |
 | 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_icons.inc` `lumilang_text.inc` |
 | 3 | look | `lumilang_style.inc` `lumilang_motion.inc` `lumilang_trigger.inc` `lumilang_look.inc` |
-| 4 | input | `lumilang_press.inc` `lumilang_action.inc` `lumilang_set.inc` `lumilang_hit.inc` `lumilang_zone.inc` `lumilang_drag.inc` `lumilang_python.inc` |
+| 4 | input | `lumilang_press.inc` `lumilang_action.inc` `lumilang_set.inc` `lumilang_hit.inc` `lumilang_zone.inc` `lumilang_drag.inc` |
 | 5 | build | `lumilang_input.inc` `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scene3d.inc` `lumilang_ink.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_budget.inc` `lumilang_focus.inc` `lumilang_layer.inc` `lumilang_screen.inc` |
-| 6 | entry | `lumilang.c` |
+| 6 | entry | `lumilang.c` `lumilang_python.inc` |
 
 ## Files
 

@@ -122,9 +122,80 @@ static void python_event(python_event_t event, const char *verb)
     else python_verb(verb);
 }
 
+#if PANEL_DEV_PYTHON
+/* ------------------------------------------- the dev session's lumilang.render() and lumilang.document() -- @req DEV-49 */
+#include "cap_python_dev.h"
+
+typedef struct { char *out; size_t used, room; } python_doc_sink_t;
+
+static bool python_doc_piece(void *context, const char *piece, size_t length)
+{
+    python_doc_sink_t *sink = context;
+    if (sink->used + length + 1 > sink->room) return false;
+    memcpy(sink->out + sink->used, piece, length);
+    sink->used += length;
+    sink->out[sink->used] = '\0';
+    return true;
+}
+
+/* `tree` as compact JSON in a buffer of luminode_mem's (PSRAM where there is some); NULL for none or no room. */
+static char *python_doc_text(const luminode_doc_t *tree, size_t room)
+{
+    char *text = tree ? luminode_mem(NULL, room, true) : NULL;
+    python_doc_sink_t sink = { text, 0, room };
+    if (text && !luminode_write(tree, python_doc_piece, &sink)) {
+        free(text);
+        text = NULL;
+    }
+    return text;
+}
+
+/* lumilang_load(), as a pushed document takes, held stricter than a push: a node type or a property the renderer does not
+ * know refuses the document too (the panel carries no lumilangcheck; this is the part of it the renderer can tell), and
+ * the screen before it is put back. A document that does not parse is refused before the glass is touched (DEV-9). */
+/* @cost O(len + nodes x (cls x keys + pts x count x instr)) per lumilang.render(); as lumilang_load, twice when the screen before is put back */
+static bool python_dev_load(const char *document, const char *state, char *why, size_t room)
+{
+    char *before = lumilang_doc_id() ? python_doc_text(s_doc_owned, CAP_PYTHON_DEV_DOC_MAX) : NULL;
+    char *before_state = before ? python_doc_text(s_state_owned, CAP_PYTHON_DEV_STATE_MAX) : NULL;
+    lumilang_report_t report;
+    memset(&report, 0, sizeof report);
+    lumilang_err_t loaded = lumilang_load(document, state, &report);
+    bool strict = loaded == LUMILANG_OK && !report.unknown_types && !report.ignored_props;
+    if (loaded != LUMILANG_OK && report.err_line)
+        snprintf(why, room, "lumilang_load refused it (%s) at line %d, column %d", lumilang_err_name(loaded), report.err_line, report.err_col);
+    else if (loaded != LUMILANG_OK)
+        snprintf(why, room, "lumilang_load refused it (%s); the panel log names the rule", lumilang_err_name(loaded));
+    else if (!strict)
+        snprintf(why, room, "%d unknown node type(s) and %d unknown propert(ies), named in the panel log; %s",
+                 report.unknown_types, report.ignored_props,
+                 before ? "the previous screen is back" : "no document was up before it, so it stays");
+    if (loaded == LUMILANG_OK && !strict && before) {
+        lumilang_report_t again;
+        lumilang_load(before, before_state, &again);
+    }
+    free(before);
+    free(before_state);
+    return strict;
+}
+
+/* The retained tree of the document up, as compact JSON. */
+static long python_dev_document(char *out, size_t room)
+{
+    if (!s_doc_owned || !lumilang_doc_id()) return 0;
+    python_doc_sink_t sink = { out, 0, room };
+    return luminode_write(s_doc_owned, python_doc_piece, &sink) ? (long) sink.used : -1;
+}
+
+static const cap_python_dev_renderer_t PYTHON_DEV_RENDERER = { python_dev_load, python_dev_document };
+
+#endif
 /* Before the first announce; false leaves `python` out of it. */
 bool lumilang_python_up(void)
 {
     s_python_hook = python_event;
+#if PANEL_DEV_PYTHON
+    cap_python_dev_renderer(&PYTHON_DEV_RENDERER);
+#endif
     return cap_python_up(&PYTHON_HOST);
 }
