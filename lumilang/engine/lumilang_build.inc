@@ -465,7 +465,7 @@ static void resolve_bound_range(lumiv_t val, int32_t *min, int32_t *max)
 static void apply_flow(ctx_t *c, lv_obj_t *o, line_draw_t *ld, lumiv_t mo, lumilang_display_t disp)
 {
     int32_t cnt = lumiv_int(lumiv_get(mo, LUMIK_COUNT), 3);
-    cnt = cnt < 1 ? 1 : cnt > 8 ? 8 : cnt;
+    cnt = clampi(cnt, 1, LUMILANG_FLOW_COUNT_MAX);
     lumiv_t val = lumiv_get(mo, LUMIK_VALUE);
     int32_t min, max;
     resolve_bound_range(val, &min, &max);

@@ -87,6 +87,7 @@ typedef struct line_ext_s {
      * leaves a trail on any frame LVGL did not paint - the one class of
      * defect that only shows on a real panel. @req UI-36 */
     uint32_t flow_painted_ms;
+    struct flow_kept *flow_kept;   /* the line as last measured (lumilang_flow.inc); NULL for none */
 } line_ext_t;
 
 static const line_ext_t line_ext_none;

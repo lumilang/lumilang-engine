@@ -581,8 +581,9 @@ static void s3_flow_new(s3_t *g, ctx_t *c, lumiv_t k, s3_item_t *it)
     ld->n = ld->n_alloc = it->nv;
     ld->self = g->obj;
     ld->flow_active = true;
-    ld->x->flow_count = (uint8_t) (cnt < 1 ? 1 : cnt > 8 ? 8 : cnt);
+    ld->x->flow_count = (uint8_t) clampi(cnt, 1, LUMILANG_FLOW_COUNT_MAX);
     resolve_bound_range(lumiv_get(mo, LUMIK_VALUE), &ld->x->flow_min, &ld->x->flow_max);
+    line_flow_keep(ld);
     it->flow = true;
     g->flow[g->n_flow++] = (s3_flow_t) { (uint16_t) (it - g->item), ld };
 }
@@ -2115,7 +2116,7 @@ static void scene_layout_changed(s3_t *scene)
     s3_update(scene, s3_state(scene), true);
 }
 
-/* @cost O(scenes) per delete; scenes: those shown, a list */
+/* @cost O(scenes) per delete; scenes: those shown; bounded: an s3 flow line frees no point expressions */
 static void s3_free(s3_t *g)
 {
     if (!g) return;
@@ -2128,8 +2129,7 @@ static void s3_free(s3_t *g)
     lv_async_call_cancel(s3_publish, g);
 #endif
     for (uint16_t f = 0; f < g->n_flow; f++) {
-        lv_anim_delete(g->flow[f].ld, line_flow_anim_exec_cb);
-        free(g->flow[f].ld);
+        line_draw_free(g->flow[f].ld);
     }
     for (s3_t **p = &s_s3; *p; p = &(*p)->next)
         if (*p == g) {
