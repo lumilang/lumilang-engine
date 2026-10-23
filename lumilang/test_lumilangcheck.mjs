@@ -390,6 +390,29 @@ function testLineShapes() {
   if (problems(fc.checkLine, doc).length) fail("a line stating only `points` must not warn");
 }
 
+/* display-fleet#3225: `min`/`max` on `poc_trend.value` is schema-legal (the binding schema allows
+ * them) and silently ignored - the trend reads its own `min`/`max`, beside `value`, so the trace
+ * stays flat at the 0..100 default. The exact shape an author wrote in the AI challenge report. */
+function testTrendValueRange() {
+  const doc = { lumilang: 1, id: "t", root: { type: "line", id: "trace", width: "fill", grow: 1,
+    poc_trend: { value: { $: "rate", min: 0, max: 100 } } } };
+  const found = problems(fc.checkLine, doc);
+  if (!says(found, "min", "warn") || !says(found, "poc_trend", "warn")) {
+    fail(`min/max on poc_trend's value binding must warn and name poc_trend: ${JSON.stringify(found)}`);
+  }
+  // Needle and arc read a bound range off the value binding itself - that is not this mistake.
+  const needle = { lumilang: 1, id: "t", root: { type: "line", id: "n", width: 100, height: 100,
+    needle: { value: { $: "heading", min: 0, max: 359 }, length: 50, from: 0, to: 360 } } };
+  if (problems(fc.checkLine, needle).length) fail("a needle's own value min/max is read; it must not warn");
+  // poc_trend's own min/max, beside value, is exactly where they belong - must not warn.
+  const placed = clone(doc);
+  delete placed.root.poc_trend.value.min;
+  delete placed.root.poc_trend.value.max;
+  placed.root.poc_trend.min = 0;
+  placed.root.poc_trend.max = 100;
+  if (problems(fc.checkLine, placed).length) fail("min/max on poc_trend itself is correct; it must not warn");
+}
+
 /* Each fixture file names its expected verdict; the first kind in `order` found wins. */
 function testCaseFiles() {
   const verdict = (found, order) => order.find((k) => kinds(found).has(k)) || "ok";
@@ -1126,7 +1149,7 @@ function testPoolBudget() {
 }
 
 const tests = [testNotesAreIgnored, testScopedClasses, testImageRules, testIconRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testPressTrackRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testShapesMax, testEachRules,
-  testRepeatRules, testPercentAndGrow, testStableText, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
+  testRepeatRules, testPercentAndGrow, testStableText, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testTrendValueRange, testCaseFiles,
   testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags,
   testStructuredFindings, testExpressionContexts, testNames, testStates, testMotionBudget, testLayerFits, testWhileRules, testPoolBudget, testBareExpr, testAtBoxClassSize, testHitShapes, testPolygonTouch];
 for (const t of tests) {
