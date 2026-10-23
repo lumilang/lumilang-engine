@@ -52,13 +52,17 @@ def build(tmp):
     return exe
 
 
+def probe(executable, direction, seed, mode, display, palette="bwr", given=None):
+    arguments = [f"{name}={colour}" for name, colour in (given or {}).items()]
+    return subprocess.run([str(executable), direction, seed, mode, display, palette, *arguments],
+                          capture_output=True, text=True)
+
+
 def run(exe, direction, seed, mode, display, palette="bwr", given=None):
-    args = [f"{k}={v}" for k, v in (given or {}).items()]
-    r = subprocess.run([str(exe), direction, seed, mode, display, palette, *args],
-                       capture_output=True, text=True)
-    assert r.returncode == 0, f"probe refused {direction} {seed} {mode} {display}: {r.stderr}"
+    result = probe(exe, direction, seed, mode, display, palette, given)
+    assert result.returncode == 0, f"probe refused {direction} {seed} {mode} {display}: {result.stderr}"
     out = {"walked": {}}
-    for line in r.stdout.splitlines():
+    for line in result.stdout.splitlines():
         k, *v = line.split()
         if k == "walked":
             out["walked"][v[0]] = (v[1], v[2])
@@ -147,6 +151,22 @@ class TestSameAnswer(unittest.TestCase):
                 for seed in ("-", "#03a9f4"):
                     bad += self.given_disagree(direction, seed, mode, given)[1]
         self.assertEqual(bad, [], "\n".join(bad[:40]))
+
+    def test_given_colours_refused_alike(self):
+        """A server's colours no lattice point can satisfy walk to the end of 0..1: both refuse, naming the same miss."""
+        bad = []
+        for direction, mode, given in itertools.product(T.DATA["directions"], ("dark", "light"), (
+                {"bg": "#808080", "fg": "#808080"}, {"bg": "#7f7f7f", "surface_1": "#000000"})):
+            result = probe(self.exe, direction, "-", mode, "colour", given=given)
+            panel = result.stderr.strip().removeprefix("refused: ") if result.returncode else None
+            try:
+                T.derive(direction, "", mode, "colour", given={name: T.unhex(colour) for name, colour in given.items()})
+                reference = None
+            except T.Unsatisfiable as refusal:
+                reference = str(refusal)
+            if panel is None or panel != reference:
+                bad.append(f"{direction}/{mode} {given}: C {panel} != py {reference}")
+        self.assertEqual(bad, [], "\n".join(bad))
 
     def test_a_theme_in_another_direction_is_taken_unwalked(self):
         """UI-46: lumilang-theme sends a theme in another direction than the panel's as all its

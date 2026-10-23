@@ -70,10 +70,9 @@ static lab_t lin_to_oklab(double r, double g, double b)
  * touched: it is what the contrast floors are stated in, so a mapper that
  * dimmed a colour to fit would trade a failing check for a passing one by
  * moving the thing being checked. */
-static uint32_t oklch_to_rgb(double L, double C, double h)
+static uint32_t oklch_to_rgb_cs(double L, double C, double ch, double sh)   /* ch, sh: cos and sin of the hue */
 {
     double r = 0, g = 0, b = 0;
-    double rad = h * LUMILANG_PI / 180.0, ch = cos(rad), sh = sin(rad);   /* the hue does not move in the loop */
     for (int i = 0; i < 40; i++) {
         lab_t k = {L, C * ch, C * sh};
         oklab_to_lin(k, &r, &g, &b);
@@ -90,6 +89,12 @@ static uint32_t oklch_to_rgb(double L, double C, double h)
         out = (out << 8) | (uint32_t) (long) py_round(s * 255.0);
     }
     return out;
+}
+
+static uint32_t oklch_to_rgb(double L, double C, double h)
+{
+    double rad = h * LUMILANG_PI / 180.0;
+    return oklch_to_rgb_cs(L, C, cos(rad), sin(rad));
 }
 
 static lch_t rgb_to_oklch(uint32_t rgb)
@@ -227,9 +232,7 @@ static uint32_t snap_palette(uint32_t c, const uint32_t *pal, int n)
  * tolerance, no convergence test, no optimiser: lumilang/theme.py takes exactly
  * this path and lumilang/test_theme.py holds the two to the same byte, which a
  * floating-point solver that converged differently on two compilers would
- * destroy. Cost is one oklch_to_rgb, one snap and at most a handful of APCA
- * evaluations per step; over every direction, mode and seed measured, 0.19 %
- * of token placements walk at all and the worst walks 6 steps.
+ * destroy. Per token: at most 2 * max_steps + 1 oklch_to_rgb, the floors once per point not yet refused.
  */
 
 typedef uint32_t (*lumilang_snap_fn)(uint32_t);
@@ -300,7 +303,8 @@ static bool legible_on(uint32_t accent, double tint, double nh,
 }
 
 /* The first floor this candidate misses, or none. Everything is measured on
- * `c` itself - the snapped colour - and on the snapped partner. */
+ * `c` itself - the snapped colour - and on the snapped partner.
+ * Must stay pure in `c` for one binding set: lattice_walk never re-asks about a point it refused. */
 static bool unmet(uint32_t c, const lumilang_bind_t *b, int nb, lumilang_snap_fn snap,
                   double tint, double nh, const lumilang_bind_t **why)
 {
@@ -338,18 +342,25 @@ static bool lattice_walk(double L0, double C, double h, lumilang_snap_fn snap,
                          const lumilang_bind_t *b, int nb, double tint, double nh,
                          uint32_t *out, int *steps)
 {
-    for (int k = 0; k <= LUMILANG_LATTICE_MAX_STEPS; k++) {
+    double rad = h * LUMILANG_PI / 180.0, ch = cos(rad), sh = sin(rad);
+    uint32_t refused[2] = {UINT32_MAX, UINT32_MAX};   /* no 24-bit colour */
+    bool pinned[2] = {false, false};                  /* at L 0 or 1: repeats to the end */
+    for (int k = 0; k <= LUMILANG_LATTICE_MAX_STEPS && !(pinned[0] && pinned[1]); k++) {
         for (int j = 0; j < (k == 0 ? 1 : 2); j++) {
+            if (pinned[j]) continue;
             int sgn = j == 0 ? 1 : -1;
             double L = L0 + (double) (sgn * k) * LUMILANG_LATTICE_STEP;
             if (L < 0.0) L = 0.0;
             else if (L > 1.0) L = 1.0;
-            uint32_t c = snap(oklch_to_rgb(L, C, h));
+            uint32_t c = snap(oklch_to_rgb_cs(L, C, ch, sh));
+            pinned[j] = sgn > 0 ? L == 1.0 : L == 0.0;
+            if (c == refused[0] || c == refused[1]) continue;
             if (!unmet(c, b, nb, snap, tint, nh, NULL)) {
                 *out = c;
                 *steps = k;
                 return true;
             }
+            refused[j] = c;
         }
     }
     return false;
