@@ -80,6 +80,8 @@ typedef struct {
      * on a named binding's own change vs. genuinely static) needs it without re-walking `instr[]`. @req UI-43 */
     bool          uses_tick : 1;
     bool          lit_inline : 1;     /* `lit` is the owner's: lumiexpr_free() leaves it */
+    bool          exact : 1;          /* integers only, on a soft-float chip: tries the int32 tier first (#3312) */
+    bool          negative_zero : 1;  /* a float could give its result as -0, which the int32 tier cannot */
     uint8_t       n_instr;
     uint8_t       n_names;
     const lumiexpr_instr_t *instr;       /* the template's code, then its n_names name ids */

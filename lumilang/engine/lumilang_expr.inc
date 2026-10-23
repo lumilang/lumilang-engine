@@ -557,6 +557,101 @@ static bool lumiexpr_lits_wide(const float *lit, unsigned n)
     return false;
 }
 
+/* ----------------------------------------------------- integer tier --- */
+/* Only where float is soft (esp32c3): beside an FPU the int32 tier is slower than float (#3312). */
+#ifndef LUMIEXPR_INT_TIER
+#if defined(__riscv_float_abi_soft) && !defined(LUMIEXPR_NUM_DOUBLE)
+#define LUMIEXPR_INT_TIER 1
+#else
+#define LUMIEXPR_INT_TIER 0
+#endif
+#endif
+
+#if LUMIEXPR_INT_TIER
+#define LUMIEXPR_INT_LIMIT 16777216   /* 2^24 */
+
+/* `value`'s integer when it is one under 2^24 in magnitude and not -0, read off its bits. */
+static bool lumiexpr_int_of_float(float value, int32_t *out)
+{
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof bits);
+    int32_t exponent = (int32_t) (bits >> 23 & 0xFFu) - 127;
+    *out = 0;
+    if (exponent < 0 || exponent >= 24) return bits == 0;
+    uint32_t digits = (bits & 0x7FFFFFu) | 0x800000u;
+    if (exponent < 23 && digits << (9 + exponent)) return false;   /* bits below the point; never a shift by 32 */
+    *out = bits >> 31 ? -(int32_t) (digits >> (23 - exponent)) : (int32_t) (digits >> (23 - exponent));
+    return true;
+}
+
+/* lumiexpr_int_of_float() of a name's double. */
+static bool lumiexpr_int_of_double(double value, int32_t *out)
+{
+    uint64_t bits;
+    memcpy(&bits, &value, sizeof bits);
+    int32_t exponent = (int32_t) (bits >> 52 & 0x7FFu) - 1023;
+    *out = 0;
+    if (exponent < 0 || exponent >= 24) return bits == 0;
+    uint64_t digits = (bits & 0xFFFFFFFFFFFFFull) | 1ull << 52;
+    if (digits << (12 + exponent)) return false;
+    *out = bits >> 63 ? -(int32_t) (digits >> (52 - exponent)) : (int32_t) (digits >> (52 - exponent));
+    return true;
+}
+
+/* Per operator: operands popped (low two bits), and which may make a float's result -0; 0: not in the tier. */
+enum {
+    LUMIEXPR_INT_NEVER = 1 << 2, LUMIEXPR_INT_ALWAYS = 2 << 2, LUMIEXPR_INT_FIRST = 3 << 2, LUMIEXPR_INT_ALL = 4 << 2,
+    LUMIEXPR_INT_ANY = 5 << 2, LUMIEXPR_INT_ANY_AFTER = 6 << 2
+};
+static const uint8_t LUMIEXPR_INT_RULE[LUMIEXPR_OP_MAP + 1] = {
+    [LUMIEXPR_OP_LIT_PX] = LUMIEXPR_INT_NEVER, [LUMIEXPR_OP_VAR_I] = LUMIEXPR_INT_NEVER, [LUMIEXPR_OP_VAR_TOTAL] = LUMIEXPR_INT_NEVER,
+    [LUMIEXPR_OP_VAR_NAMED] = LUMIEXPR_INT_NEVER,
+    [LUMIEXPR_OP_ADD] = LUMIEXPR_INT_ALL | 2, [LUMIEXPR_OP_SUB] = LUMIEXPR_INT_FIRST | 2, [LUMIEXPR_OP_MUL] = LUMIEXPR_INT_ALWAYS | 2,
+    [LUMIEXPR_OP_MOD] = LUMIEXPR_INT_ALWAYS | 2, [LUMIEXPR_OP_WRAP] = LUMIEXPR_INT_ALWAYS | 2, [LUMIEXPR_OP_MIN] = LUMIEXPR_INT_ANY | 2,
+    [LUMIEXPR_OP_MAX] = LUMIEXPR_INT_ANY | 2, [LUMIEXPR_OP_EQ] = LUMIEXPR_INT_NEVER | 2, [LUMIEXPR_OP_NE] = LUMIEXPR_INT_NEVER | 2,
+    [LUMIEXPR_OP_LT] = LUMIEXPR_INT_NEVER | 2, [LUMIEXPR_OP_GT] = LUMIEXPR_INT_NEVER | 2, [LUMIEXPR_OP_LE] = LUMIEXPR_INT_NEVER | 2,
+    [LUMIEXPR_OP_GE] = LUMIEXPR_INT_NEVER | 2,
+    [LUMIEXPR_OP_NEG] = LUMIEXPR_INT_ALWAYS | 1, [LUMIEXPR_OP_FLOOR] = LUMIEXPR_INT_FIRST | 1,
+    [LUMIEXPR_OP_CEIL] = LUMIEXPR_INT_FIRST | 1,
+    [LUMIEXPR_OP_ROUND] = LUMIEXPR_INT_NEVER | 1, [LUMIEXPR_OP_ABS] = LUMIEXPR_INT_NEVER | 1, [LUMIEXPR_OP_SIGN] = LUMIEXPR_INT_NEVER | 1,
+    [LUMIEXPR_OP_TERNARY] = LUMIEXPR_INT_ANY_AFTER | 3, [LUMIEXPR_OP_CLAMP] = LUMIEXPR_INT_ANY | 3,
+};
+
+/* Integer px literals and LUMIEXPR_INT_RULE's operators only; `*negative_zero`: a float's result could be -0. */
+/* @cost O(instr) per compile; instr <= 64 (LUMIEXPR_MAX_INSTR); bounded: an operator pops at most 3 operands */
+static bool lumiexpr_int_class(const lumiexpr_scratch_t *scratch, bool *negative_zero)
+{
+    uint64_t maybe_negative = 0;   /* bit per stack slot: a bitmask, as this runs deep in a build (DEV-21) */
+    int depth = 0;
+    for (uint8_t position = 0; position < scratch->n_instr; position++) {
+        const lumiexpr_instr_t *instruction = &scratch->instr[position];
+        uint8_t opcode = instruction->op, rule = opcode <= LUMIEXPR_OP_MAP ? LUMIEXPR_INT_RULE[opcode] : 0, popped = rule & 3;
+        int32_t value;
+        if (!rule) return false;
+        if (opcode == LUMIEXPR_OP_LIT_PX && !lumiexpr_int_of_float(scratch->lit[instruction->arg], &value)) return false;
+        depth -= popped;
+        bool all = popped > 0, any = false;
+        for (uint8_t operand = rule >> 2 == LUMIEXPR_INT_ANY_AFTER >> 2; operand < popped; operand++) {
+            bool slot = maybe_negative >> (depth + operand) & 1;
+            all &= slot;
+            any |= slot;
+        }
+        bool result = maybe_negative >> depth & 1;   /* LUMIEXPR_INT_FIRST keeps its first operand's */
+        switch (rule & ~3) {
+        case LUMIEXPR_INT_ALWAYS: result = true; break;
+        case LUMIEXPR_INT_FIRST:  break;
+        case LUMIEXPR_INT_ALL:    result = all; break;
+        case LUMIEXPR_INT_NEVER:  result = false; break;
+        default:               result = any; break;   /* LUMIEXPR_INT_ANY, LUMIEXPR_INT_ANY_AFTER */
+        }
+        maybe_negative = (maybe_negative & ~(1ull << depth)) | (uint64_t) result << depth;
+        depth++;
+    }
+    *negative_zero = depth > 0 && (maybe_negative >> (depth - 1) & 1);
+    return true;
+}
+#endif
+
 /* `src` parsed into `scratch`: LUMIEXPR_OK, or why not. Touches nothing shared. */
 /* @cost O(len) per compile; len <= 200 */
 static lumiexpr_err_t lumiexpr_parse_src(const char *src, size_t len, lumiexpr_scratch_t *scratch)
@@ -597,6 +692,11 @@ static lumiexpr_err_t lumiexpr_compile_in(const char *src, size_t len, lumiexpr_
     if (lit) memcpy(lit, sc->lit, sc->n_lit * sizeof(float));
     out->uses_tick = sc->uses_tick;
     out->wide = sc->uses_tick || lumiexpr_lits_wide(sc->lit, sc->n_lit);
+#if LUMIEXPR_INT_TIER
+    bool negative_zero = false;
+    out->exact = lumiexpr_int_class(sc, &negative_zero);
+    out->negative_zero = negative_zero;
+#endif
     out->n_instr = sc->n_instr;
     out->n_names = sc->n_names;
     out->instr = (const lumiexpr_instr_t *) (t + 1);
@@ -784,6 +884,99 @@ uint32_t lumilang_expr_debug_trig_runs(void) { return s_fx_trig_runs; }
 #undef FXM
 #endif
 
+#if LUMIEXPR_INT_TIER
+static uint32_t s_lumiexpr_int_runs;   /* test-only: integer-tier results, lumilang_expr_debug_int_runs() */
+static bool s_lumiexpr_int_off;         /* test-only: lumilang_expr_debug_int_tier() */
+uint32_t lumilang_expr_debug_int_runs(void) { return s_lumiexpr_int_runs; }   // namecheck: ok the lumilang_expr_debug_ family
+void lumilang_expr_debug_int_tier(bool on) { s_lumiexpr_int_off = !on; }   // namecheck: ok the lumilang_expr_debug_ family
+
+static int32_t lumiexpr_int_compare(uint8_t opcode, int32_t left, int32_t right)
+{
+    switch (opcode) {
+    case LUMIEXPR_OP_EQ: return left == right;
+    case LUMIEXPR_OP_NE: return left != right;
+    case LUMIEXPR_OP_LT: return left < right;
+    case LUMIEXPR_OP_GT: return left > right;
+    case LUMIEXPR_OP_LE: return left <= right;
+    default:          return left >= right;   /* LUMIEXPR_OP_GE */
+    }
+}
+
+/* One binary operator over operands under 2^24 in magnitude; LUMIEXPR_INT_LIMIT for a product a float may round. */
+static int32_t lumiexpr_int_binary(uint8_t opcode, int32_t left, int32_t right)
+{
+    int64_t product;
+    switch (opcode) {
+    case LUMIEXPR_OP_ADD: return left + right;
+    case LUMIEXPR_OP_SUB: return left - right;
+    case LUMIEXPR_OP_MUL:
+        product = (int64_t) left * right;
+        return product > -LUMIEXPR_INT_LIMIT && product < LUMIEXPR_INT_LIMIT ? (int32_t) product : LUMIEXPR_INT_LIMIT;
+    case LUMIEXPR_OP_MOD: return right ? left % right : 0;   /* truncating, as fmod */
+    case LUMIEXPR_OP_MIN: return left < right ? left : right;
+    case LUMIEXPR_OP_MAX: return left > right ? left : right;
+    case LUMIEXPR_OP_WRAP: {
+        if (right <= 0) return 0;
+        int32_t remainder = left % right;
+        return remainder < 0 ? remainder + right : remainder;
+    }
+    default: return lumiexpr_int_compare(opcode, left, right);   /* EQ..GE */
+    }
+}
+
+/* One unary operator; `round` stops at 2^23, past which a float's x + 0.5 rounds to even. */
+static int32_t lumiexpr_int_one_operand(uint8_t opcode, int32_t operand)
+{
+    switch (opcode) {
+    case LUMIEXPR_OP_NEG:   return -operand;
+    case LUMIEXPR_OP_ROUND: return operand > -LUMIEXPR_INT_LIMIT / 2 && operand < LUMIEXPR_INT_LIMIT / 2 ? operand : LUMIEXPR_INT_LIMIT;
+    case LUMIEXPR_OP_ABS:   return operand < 0 ? -operand : operand;
+    case LUMIEXPR_OP_SIGN:  return (operand > 0) - (operand < 0);
+    default:             return operand;   /* LUMIEXPR_OP_FLOOR, LUMIEXPR_OP_CEIL */
+    }
+}
+
+/* What one instruction of an `exact` expression pushes, from the operands it pops at `operands`. */
+static int32_t lumiexpr_int_step(const lumiexpr_t *expression, const lumiexpr_instr_t *instruction, int32_t index,
+                              int32_t total, const int32_t *names, const int32_t *operands)
+{
+    int32_t result;
+    switch (lumiexpr_op_kind(instruction->op)) {
+    case LUMIEXPR_KIND_LIT:     lumiexpr_int_of_float(expression->lit[instruction->arg], &result); return result;   /* exact: lumiexpr_int_class() */
+    case LUMIEXPR_KIND_VAR:     return instruction->op == LUMIEXPR_OP_VAR_TOTAL ? total : index;
+    case LUMIEXPR_KIND_NAMED:   return names[instruction->arg];
+    case LUMIEXPR_KIND_BINOP:   return lumiexpr_int_binary(instruction->op, operands[0], operands[1]);
+    case LUMIEXPR_KIND_UNOP:    return lumiexpr_int_one_operand(instruction->op, operands[0]);
+    case LUMIEXPR_KIND_TERNARY: return operands[0] ? operands[1] : operands[2];
+    default:   /* LUMIEXPR_KIND_CLAMP */
+        result = operands[0] < operands[1] ? operands[1] : operands[0];
+        return result > operands[2] ? operands[2] : result;
+    }
+}
+
+/* lumiexpr_run_f()'s number in int32, or false (float runs) at 2^24 or a 0 float might give as -0; noinline: one frame. */
+/* @cost O(xnames + instr) per eval; xnames <= 8, instr <= 64 */
+static __attribute__((noinline)) bool lumiexpr_run_int(const lumiexpr_t *expression, int32_t index, int32_t total,
+                                                    const double *named, int32_t *out)
+{
+    if (s_lumiexpr_int_off) return false;
+    int32_t names[LUMIEXPR_MAX_NAMES], stack[LUMIEXPR_MAX_INSTR];
+    for (uint8_t position = 0; position < expression->n_names; position++)
+        if (!lumiexpr_int_of_double(named[position], &names[position])) return false;
+    int depth = 0;
+    for (uint8_t position = 0; position < expression->n_instr; position++) {
+        depth -= LUMIEXPR_INT_RULE[expression->instr[position].op] & 3;
+        int32_t result = lumiexpr_int_step(expression, &expression->instr[position], index, total, names, &stack[depth]);
+        if (result <= -LUMIEXPR_INT_LIMIT || result >= LUMIEXPR_INT_LIMIT) return false;
+        stack[depth++] = result;
+    }
+    *out = depth > 0 ? stack[depth - 1] : 0;
+    if (!*out && expression->negative_zero) return false;
+    s_lumiexpr_int_runs++;
+    return true;
+}
+#endif
+
 /* `e`'s names read into `named`, each once however often it is named; true when the evaluation must be wide. */
 /* @cost O(xnames) per eval; xnames <= 8 (LUMIEXPR_MAX_NAMES) */
 LUMIV_INLINE bool lumiexpr_read_names_in(const lumiexpr_t *e, int32_t i, int32_t total, lumiexpr_lookup_fn lookup, void *user,
@@ -844,6 +1037,10 @@ static double lumiexpr_eval_at(const lumiexpr_t *e, int32_t i, int32_t total, ui
     double named[LUMIEXPR_MAX_NAMES];
     bool wide = lumiexpr_read_names(e, i, total, lookup, user, named) || (memo && s_lumiexpr_wide);   /* UI task's flag */
     if (wide) return lumiexpr_run_d(e, i, total, tick, named, memo);
+#if LUMIEXPR_INT_TIER   /* here, not in lumiexpr_run_narrow(): there it measured ~70 instructions slower on an esp32c3 */
+    int32_t integer;
+    if (e->exact && lumiexpr_run_int(e, i, total, named, &integer)) return integer;
+#endif
     return (double) lumiexpr_run_narrow(e, i, total, tick, named, memo);
 }
 
@@ -862,6 +1059,10 @@ lumiexpr_num_t lumiexpr_eval_num(const lumiexpr_t *e, int32_t i, int32_t total, 
     double named[LUMIEXPR_MAX_NAMES];
     if (lumiexpr_read_names(e, i, total, lookup, user, named))
         return (lumiexpr_num_t) lumiexpr_run_d(e, i, total, tick, named, true);
+#if LUMIEXPR_INT_TIER
+    int32_t integer;
+    if (e->exact && lumiexpr_run_int(e, i, total, named, &integer)) return (lumiexpr_num_t) integer;
+#endif
     return lumiexpr_run_narrow(e, i, total, tick, named, true);
 }
 

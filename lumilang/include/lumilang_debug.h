@@ -33,6 +33,9 @@ uint16_t lumilang_expr_pool_debug_refcount(const char *src, unsigned len);
 void lumilang_expr_debug_counts(int *templates, int *names);
 /* Test-only: trig results computed rather than recalled, an expression's or a shape's turn. */
 uint32_t lumilang_expr_debug_trig_runs(void);
+/* Test-only, in an LUMIEXPR_INT_TIER build: integer-tier results (#3312), and the tier off or on. */
+uint32_t lumilang_expr_debug_int_runs(void);   // namecheck: ok the lumilang_expr_debug_ family
+void lumilang_expr_debug_int_tier(bool on);   // namecheck: ok the lumilang_expr_debug_ family
 
 /* Test-only: how many times a shape or an `at` box has been laid out since
  * boot - one per change of its size, never more (UI-50, UI-51). */
