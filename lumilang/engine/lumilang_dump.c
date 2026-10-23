@@ -37,19 +37,30 @@ static lv_obj_t *text_owner_of(lv_obj_t *obj)
     return NULL;
 }
 
-/* Best-effort text for a widget, via text_owner_of(). Not inlined: the
+/* The font a widget's text is drawn in: its text owner's, else its first run's; NULL with neither. */
+static const lv_font_t *text_font_of(lv_obj_t *widget)
+{
+    lv_obj_t *owner = text_owner_of(widget);
+    if (owner) return lv_obj_get_style_text_font(owner, LV_PART_MAIN);
+    lumilang_text_run_t first;
+    return lumilang_text_run(widget, 0, &first) ? first.font : NULL;
+}
+
+/* Best-effort text for a widget, via text_owner_of(), else its first run; a run's own with `run`. Not inlined: the
  * browser meter counts @@W lines by its calls (tools/wasmsim/wasmmeter.py). */
-__attribute__((noinline)) static const char *widget_text(lv_obj_t *obj)
+__attribute__((noinline)) static const char *widget_text(lv_obj_t *widget, const lumilang_text_run_t *run)
 {
     static char number[12];
-    const char *typed = lumilang_input_text(obj, lumilang_text_scratch, sizeof lumilang_text_scratch);   /* a password's bullets, never its text */
+    if (run) return run->text;
+    const char *typed = lumilang_input_text(widget, lumilang_text_scratch, sizeof lumilang_text_scratch);   /* a password's bullets, never its text */
     if (typed) return typed;
-    if (lv_obj_check_type(obj, &lv_slider_class)) {   /* a slider has no text; its value stands for it */
-        snprintf(number, sizeof number, "%d", (int) lv_slider_get_value(obj));
+    if (lv_obj_check_type(widget, &lv_slider_class)) {   /* a slider has no text; its value stands for it */
+        snprintf(number, sizeof number, "%d", (int) lv_slider_get_value(widget));
         return number;
     }
-    lv_obj_t *owner = text_owner_of(obj);
-    if (!owner) return "";
+    lv_obj_t *owner = text_owner_of(widget);
+    lumilang_text_run_t first;
+    if (!owner) return lumilang_text_run(widget, 0, &first) ? first.text : "";
     const char *text = lumilang_text_shown(owner);   /* as drawn: "..." where it is cut, as lv_label showed it */
     return text ? text : lv_label_get_text(owner);
 }
@@ -66,8 +77,8 @@ __attribute__((noinline)) static const char *widget_text(lv_obj_t *obj)
  * exactly what happened the first time this was fed to uicheck.py. @req UI-2 */
 static const char *s_layer = "screen";
 
-void (*lumilang_dump_extra_fn)(lv_obj_t *obj, const lv_area_t *a, const char *text,
-                            lv_obj_t *owner, FILE *out);
+void (*lumilang_dump_extra_fn)(lv_obj_t *widget, lv_obj_t *parent, const lv_area_t *area, const char *text,   // namecheck: ok the hook's name predates #3183; tools/lumilangdump sets it
+                            const lv_font_t *font, FILE *out);
 
 /* Virtualised containers seen during the walk below, so their templates can
  * be dumped once the walk is done - a `@@TEMPLATE`/`@@TW` block per
@@ -102,42 +113,51 @@ static const char *state_list(lv_obj_t *obj, char *out, size_t cap)
  * axis, left equal when the ground is flat. Resolved here because the dump
  * carries neither the painting ancestor's box nor its stops, so no consumer
  * could. lumilang/TREEDUMP.md. @req UI-40 */
-static void ground_stops(lv_obj_t *ground, lv_obj_t *obj,
+static void ground_stops(lv_obj_t *ground, const lv_area_t *area,
                          lv_color_t *near_c, lv_color_t *far_c)
 {
     lv_grad_dir_t dir = lv_obj_get_style_bg_grad_dir(ground, LV_PART_MAIN);
     bool hor = dir == LV_GRAD_DIR_HOR;
     if (!hor && dir != LV_GRAD_DIR_VER) return;
 
-    lv_area_t g, o;
-    lv_obj_get_coords(ground, &g);
-    lv_obj_get_coords(obj, &o);
-    int32_t lo = hor ? g.x1 : g.y1, hi = hor ? g.x2 : g.y2;
-    int32_t a = hor ? o.x1 : o.y1, b = hor ? o.x2 : o.y2;
-    int32_t span = hi - lo;
+    lv_area_t ground_box, node_box = *area;
+    lv_obj_get_coords(ground, &ground_box);
+    int32_t low = hor ? ground_box.x1 : ground_box.y1, high = hor ? ground_box.x2 : ground_box.y2;
+    int32_t near_end = hor ? node_box.x1 : node_box.y1, far_end = hor ? node_box.x2 : node_box.y2;
+    int32_t span = high - low;
     if (span <= 0) return;
-    if (a < lo) a = lo;
-    if (a > hi) a = hi;
-    if (b < lo) b = lo;
-    if (b > hi) b = hi;
+    if (near_end < low) near_end = low;
+    if (near_end > high) near_end = high;
+    if (far_end < low) far_end = low;
+    if (far_end > high) far_end = high;
 
     lv_color_t c0 = lv_obj_get_style_bg_color(ground, LV_PART_MAIN);
     lv_color_t c1 = lv_obj_get_style_bg_grad_color(ground, LV_PART_MAIN);
-    *near_c = lv_color_mix(c1, c0, (uint8_t) (255 * (a - lo) / span));
-    *far_c  = lv_color_mix(c1, c0, (uint8_t) (255 * (b - lo) / span));
+    *near_c = lv_color_mix(c1, c0, (uint8_t) (255 * (near_end - low) / span));
+    *far_c  = lv_color_mix(c1, c0, (uint8_t) (255 * (far_end - low) / span));
+}
+
+/* The ground under `area`, from `from` up: the nearest ancestor that actually paints, and the two ends of it under the
+ * area; `*near_colour` holds what it was given when none paints. @req UI-11 */
+static void ground_at(lv_obj_t *from, const lv_area_t *area, lv_color_t *near_colour, lv_color_t *far_colour)
+{
+    *far_colour = *near_colour;
+    for (lv_obj_t *ancestor = from; ancestor; ancestor = lv_obj_get_parent(ancestor)) {
+        if (lv_obj_get_style_bg_opa(ancestor, LV_PART_MAIN) < LV_OPA_80) continue;
+        *near_colour = *far_colour = lv_obj_get_style_bg_color(ancestor, LV_PART_MAIN);
+        ground_stops(ancestor, area, near_colour, far_colour);
+        return;
+    }
 }
 
 /* The ground under a node: the nearest ancestor that actually paints, and the
  * two ends of it under this node. @req UI-11 */
 static void ground_of(lv_obj_t *obj, lv_color_t *bg, lv_color_t *bg2)
 {
-    *bg = *bg2 = lv_obj_get_style_bg_color(obj, LV_PART_MAIN);
-    for (lv_obj_t *a = obj; a; a = lv_obj_get_parent(a)) {
-        if (lv_obj_get_style_bg_opa(a, LV_PART_MAIN) < LV_OPA_80) continue;
-        *bg = *bg2 = lv_obj_get_style_bg_color(a, LV_PART_MAIN);
-        ground_stops(a, obj, bg, bg2);
-        return;
-    }
+    *bg = lv_obj_get_style_bg_color(obj, LV_PART_MAIN);
+    lv_area_t area;
+    lv_obj_get_coords(obj, &area);
+    ground_at(obj, &area, bg, bg2);
 }
 
 /* Whether this node was laid out as a grid and how wide its cell is, read
@@ -218,6 +238,15 @@ static void scroll_state(lv_obj_t *obj, const char *scroll, char *out, size_t ca
     snprintf(p, cap - (size_t) (p - out), ",\"settled\":%s", tf(!lv_obj_is_scrolling(obj)));
 }
 
+/* What one @@W line says of a node, gathered by dump_node_body() or dump_run_body() and written by dump_fields(). */
+typedef struct {
+    const lv_area_t *area;
+    const char *type, *tap, *change, *scroll, *snap, *hold, *gesture, *font, *grid, *live, *position;
+    bool hidden, clickable, enabled, scrollbar, drag;
+    lv_color_t foreground, ground, ground_far;
+    char name[64], text[192], note[512];
+} node_fields_t;
+
 /* One node's fields as a JSON object body, written straight to `out` (no
  * surrounding braces, no tag, no trailing newline) - the console `@@W`/
  * `@@TW` line and render_harness's --dump JSON array element are one
@@ -225,39 +254,9 @@ static void scroll_state(lv_obj_t *obj, const char *scroll, char *out, size_t ca
  * apart. A buffer big enough for the worst case (a 512-byte `note` alone)
  * would cost that much stack on every recursion level of a real board's
  * TREE walk; writing straight through costs none. */
-static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, bool tmpl, FILE *out)
+static void dump_fields(const node_fields_t *fields, FILE *out)
 {
-    /* A target is a node the document gave a verb, not merely a clickable
-     * one: LVGL leaves the screen clickable, and it is everything's ancestor. */
-    const char *tap = NULL, *change = NULL;
-    lumilang_node_verbs(obj, &tap, &change);
-
-    const char *scroll = "", *snap = "";
-    bool scrollbar = scroll_of(obj, &scroll, &snap);
-    const char *hold = lumilang_node_hold_verb(obj);
-
-    /* What this node's text is drawn in and ON: the ground is the nearest
-     * painting ancestor, a walk no consumer can do without opacity. @req UI-11 */
-    const char *font = lumilang_font_role(lv_obj_get_style_text_font(obj, LV_PART_MAIN));
-    lv_color_t fg = lv_obj_get_style_text_color(obj, LV_PART_MAIN);
-    lv_color_t bg, bg2;
-    ground_of(obj, &bg, &bg2);
-
-    char grid[24] = "", live[264] = "", pos[112] = "";
-    if (!tmpl) {
-        grid_fields(obj, grid, sizeof grid);
-        live_fields(obj, live, sizeof live);
-        scroll_state(obj, scroll, pos, sizeof pos);
-    }
-    /* Called once: wasmmeter.py counts @@W lines by its calls; lumilang_dump_extra_fn gets this result. */
-    const char *text = widget_text(obj);
-
-    char esc_name[64], esc_text[192], esc_note[512];
-    lumilang_json_escape(esc_name, sizeof esc_name, (const char *) lv_obj_get_user_data(obj));
-    lumilang_json_escape(esc_text, sizeof esc_text, text);
-    /* Rule 17's stated exemption, which UI-2 and TOUCH-20 read. @req UI-5 */
-    lumilang_json_escape(esc_note, sizeof esc_note, lumilang_node_note(obj));
-
+    const lv_area_t *area = fields->area;
     fprintf(out,
            "\"name\":\"%s\",\"type\":\"%s\","
            "\"x\":%d,\"y\":%d,\"w\":%d,\"h\":%d,\"cx\":%d,\"cy\":%d,"
@@ -268,25 +267,76 @@ static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, bool tmpl, FILE *o
            "\"emit_hold\":\"%s\"%s%s,\"fg\":\"#%02x%02x%02x\","
            "\"bg\":\"#%02x%02x%02x\",\"bg2\":\"#%02x%02x%02x\","
            "\"font\":\"%s\"%s%s",
-           esc_name, widget_type(obj),
-           (int) a->x1, (int) a->y1,
-           (int) lv_area_get_width(a), (int) lv_area_get_height(a),
-           (int) ((a->x1 + a->x2) / 2), (int) ((a->y1 + a->y2) / 2),
-           esc_text,
-           tf(lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN)),
-           tf(lv_obj_has_flag(obj, LV_OBJ_FLAG_CLICKABLE)),
-           tf(!lv_obj_has_state(obj, LV_STATE_DISABLED)),
-           tap ? tap : "", change ? change : "",
-           scroll, tf(scrollbar),
-           /* A knowing claim on a gesture strip (USER_1). @req UI-4 */
-           lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_1) ? "exclude" : "",
-           s_layer, esc_note, snap, hold ? hold : "", grid,
+           fields->name, fields->type,
+           (int) area->x1, (int) area->y1,
+           (int) lv_area_get_width(area), (int) lv_area_get_height(area),
+           (int) ((area->x1 + area->x2) / 2), (int) ((area->y1 + area->y2) / 2),
+           fields->text, tf(fields->hidden), tf(fields->clickable), tf(fields->enabled),
+           fields->tap ? fields->tap : "", fields->change ? fields->change : "",
+           fields->scroll, tf(fields->scrollbar), fields->gesture,
+           s_layer, fields->note, fields->snap, fields->hold ? fields->hold : "", fields->grid,
            /* The finger's to drag: an action, not an inert blocker. @req UI-57 */
-           lumilang_node_is_drag(obj) ? ",\"drag\":true" : "",
-           fg.red, fg.green, fg.blue, bg.red, bg.green, bg.blue,
-           bg2.red, bg2.green, bg2.blue, font, live, pos);
+           fields->drag ? ",\"drag\":true" : "",
+           fields->foreground.red, fields->foreground.green, fields->foreground.blue, fields->ground.red, fields->ground.green, fields->ground.blue,
+           fields->ground_far.red, fields->ground_far.green, fields->ground_far.blue, fields->font, fields->live, fields->position);
+}
+
+static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, bool tmpl, FILE *out)
+{
+    node_fields_t fields = { .area = a, .type = widget_type(obj), .scroll = "", .snap = "" };
+    /* A target is a node the document gave a verb, not merely a clickable
+     * one: LVGL leaves the screen clickable, and it is everything's ancestor. */
+    lumilang_node_verbs(obj, &fields.tap, &fields.change);
+    fields.scrollbar = scroll_of(obj, &fields.scroll, &fields.snap);
+    fields.hold = lumilang_node_hold_verb(obj);
+
+    /* What this node's text is drawn in and ON: the ground is the nearest
+     * painting ancestor, a walk no consumer can do without opacity. @req UI-11 */
+    fields.font = lumilang_font_role(lv_obj_get_style_text_font(obj, LV_PART_MAIN));
+    fields.foreground = lv_obj_get_style_text_color(obj, LV_PART_MAIN);
+    ground_of(obj, &fields.ground, &fields.ground_far);
+
+    char grid[24] = "", live[264] = "", pos[112] = "";
+    if (!tmpl) {
+        grid_fields(obj, grid, sizeof grid);
+        live_fields(obj, live, sizeof live);
+        scroll_state(obj, fields.scroll, pos, sizeof pos);
+    }
+    fields.grid = grid;
+    fields.live = live;
+    fields.position = pos;
+    /* Called once: wasmmeter.py counts @@W lines by its calls; lumilang_dump_extra_fn gets this result. */
+    const char *text = widget_text(obj, NULL);
+
+    lumilang_json_escape(fields.name, sizeof fields.name, (const char *) lv_obj_get_user_data(obj));
+    lumilang_json_escape(fields.text, sizeof fields.text, text);
+    /* Rule 17's stated exemption, which UI-2 and TOUCH-20 read. @req UI-5 */
+    lumilang_json_escape(fields.note, sizeof fields.note, lumilang_node_note(obj));
+    fields.hidden = lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN);
+    fields.clickable = lv_obj_has_flag(obj, LV_OBJ_FLAG_CLICKABLE);
+    fields.enabled = !lv_obj_has_state(obj, LV_STATE_DISABLED);
+    /* A knowing claim on a gesture strip (USER_1). @req UI-4 */
+    fields.gesture = lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_1) ? "exclude" : "";
+    fields.drag = lumilang_node_is_drag(obj);
+    dump_fields(&fields, out);
     lumilang_node_hit_json(obj, out);   /* every dump, so uicheck and the MCP grade a shaped node by its shape @req UI-88 */
-    if (!tmpl && lumilang_dump_extra_fn) lumilang_dump_extra_fn(obj, a, text, text_owner_of(obj), out);
+    if (!tmpl && lumilang_dump_extra_fn) lumilang_dump_extra_fn(obj, lv_obj_get_parent(obj), a, text, text_font_of(obj), out);
+}
+
+/* A text run's fields, as dump_node_body() writes the text object the run stands for: a label that takes no press,
+ * drawn in its own font and colour on the ground under it. */
+static void dump_run_body(lv_obj_t *host, const lumilang_text_run_t *run, bool in_template, FILE *out)
+{
+    node_fields_t fields = { .area = &run->area, .type = "label", .scroll = "", .snap = "", .gesture = "", .enabled = true,
+                        .font = lumilang_font_role(run->font), .foreground = run->color,
+                        .ground = lv_style_prop_get_default(LV_STYLE_BG_COLOR).color,
+                        .grid = in_template ? "" : ",\"cols\":0,\"span\":0", .live = in_template ? "" : ",\"state\":[]", .position = "" };
+    ground_at(host, &run->area, &fields.ground, &fields.ground_far);
+    const char *text = widget_text(host, run);
+    lumilang_json_escape(fields.name, sizeof fields.name, run->id);
+    lumilang_json_escape(fields.text, sizeof fields.text, text);
+    dump_fields(&fields, out);
+    if (!in_template && lumilang_dump_extra_fn) lumilang_dump_extra_fn(NULL, host, &run->area, text, run->font, out);
 }
 
 /* lumilang.c's sizer and template holder (see virt_measure()) are not document
@@ -329,6 +379,12 @@ static void dump_node(lv_obj_t *obj, int depth, bool tmpl)
     for (uint32_t i = 0; i < n; i++) {
         dump_node(lv_obj_get_child(obj, i), depth + 1, tmpl);
     }
+    lumilang_text_run_t run;
+    for (int run_index = 0; lumilang_text_run(obj, run_index, &run); run_index++) {
+        printf("%s {", tmpl ? "@@TW" : "@@W");
+        dump_run_body(obj, &run, tmpl, stdout);
+        printf(",\"depth\":%d}\n", depth + 1);
+    }
     for (int key = 0, keys = tmpl ? 0 : lumilang_keyboard_keys(obj); key < keys; key++) {
         printf("@@W {");
         dump_key_body(obj, key, stdout);
@@ -357,6 +413,13 @@ static void dump_node_json(lv_obj_t *obj, int parent, int *n, FILE *out)
     uint32_t k = lv_obj_get_child_count(obj);
     for (uint32_t i = 0; i < k; i++) {
         dump_node_json(lv_obj_get_child(obj, i), me, n, out);
+    }
+    lumilang_text_run_t run;
+    for (int run_index = 0; lumilang_text_run(obj, run_index, &run); run_index++) {
+        fprintf(out, ",{\"parent\":%d,", me);
+        dump_run_body(obj, &run, false, out);
+        fputc('}', out);
+        (*n)++;
     }
     for (int key = 0, keys = lumilang_keyboard_keys(obj); key < keys; key++) {
         fprintf(out, ",{\"parent\":%d,", me);

@@ -30,18 +30,30 @@ static __attribute__((noinline)) bool shapes_ink(const shapes_t *g, const lv_are
     return true;
 }
 
+/* The boxes of a parent's texts inside `in`, as a child's are added. */
+/* @cost O(runs) per call; runs <= TEXT_RUNS_MAX; bounded: dirty_add merges into at most four areas */
+static void runs_ink(const text_runs_t *runs, const lv_area_t *within, shapes_dirty_t *dirty)
+{
+    for (int run_index = 0; runs && run_index < runs->count; run_index++) {
+        lv_area_t box;
+        run_area(runs, &runs->run[run_index], &box);
+        if (line_area_clip(&box, within)) dirty_add(dirty, &box);
+    }
+}
+
 /* Drawn off its box by a transform or a translation: LVGL's transformed area, not what this file can bound. */
 static bool ink_transformed(lv_obj_t *o)
 {
     return transformed(o) || lv_obj_get_style_translate_x(o, LV_PART_MAIN) || lv_obj_get_style_translate_y(o, LV_PART_MAIN);
 }
 
-/* Whether `o` paints anything itself: another class, its style, a draw hook (a group's own is its shapes), a scrollbar. */
+/* Whether `o` paints anything itself: another class, its style, a draw hook (a group's own is its shapes; its texts'
+ * are its runs', subtree_ink() adds them), a scrollbar. */
 static bool ink_paints_self(lv_obj_t *o, const shapes_t *g)
 {
     lv_area_t hor, ver;
     lv_obj_get_scrollbar_area(o, &hor, &ver);
-    return !lv_obj_check_type(o, &lv_obj_class) || style_paints(o) || (!g && draw_hooked(o))
+    return !lv_obj_check_type(o, &lv_obj_class) || style_paints(o) || (!g && draw_hooked_but(o, text_runs_event))
         || lv_area_get_size(&hor) > 0 || lv_area_get_size(&ver) > 0;
 }
 
@@ -68,6 +80,7 @@ static bool subtree_ink(lv_obj_t *o, const lv_area_t *clip, shapes_dirty_t *u)
     if (g && !shapes_ink(g, &in, u)) return false;
     for (uint32_t i = 0, n = lv_obj_get_child_count(o); i < n; i++)
         if (!subtree_ink(lv_obj_get_child(o, (int32_t) i), &in, u)) return false;
+    runs_ink(text_runs_of(o), &in, u);
     return true;
 }
 

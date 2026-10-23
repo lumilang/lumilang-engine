@@ -1338,25 +1338,31 @@ static const char *label_text(const ctx_t *c, lumiv_t v, lumiv_t binding, char *
     return buf;
 }
 
-/* The width a label keeps at every value: `reserve`, else the wider end of a
- * number bound with `min` and `max`. `buf` is free once LVGL copied the text. @req UI-7 */
+/* The width a text keeps at every value: `reserve`, else the wider end of a
+ * number bound with `min` and `max`; -1 for neither. `buf` is scratch. @req UI-7 */
 /* @cost O(1) per node; bounded: at most two ends */
+static int32_t reserve_width(ctx_t *c, lumiv_t node, lumiv_t text, const lv_font_t *font, int32_t letter_space, char *scratch, size_t capacity)   // namecheck: ok lumilang/test_lumilang.py reads P(c, node, ...) in this shape
+{
+    lumiv_t reserve = P(c, node, LUMIK_RESERVE), low = lumiv_get(text, LUMIK_MIN), high = lumiv_get(text, LUMIK_MAX);
+    bool ends = !lumiv_is_str(reserve) && lumiv_is_num(low) && lumiv_is_num(high);
+    if (!lumiv_is_str(reserve) && !ends) return -1;
+    int32_t width = 0;
+    for (int end_index = 0; end_index < (ends ? 2 : 1); end_index++) {
+        if (ends) num_text(lumiv_dbl(end_index ? high : low), step_decimals(text), scratch, capacity);
+        else lumiv_text(reserve, scratch, capacity);
+        lv_point_t size;
+        lv_text_get_size(&size, scratch, font, letter_space, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        if (size.x > width) width = size.x;
+    }
+    return width;
+}
+
+/* @cost O(1) per node; as reserve_width */
 static void label_reserve(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t txt, char *buf, size_t cap)
 {
-    lumiv_t r = P(c, node, LUMIK_RESERVE), lo = lumiv_get(txt, LUMIK_MIN), hi = lumiv_get(txt, LUMIK_MAX);
-    bool ends = !lumiv_is_str(r) && lumiv_is_num(lo) && lumiv_is_num(hi);
-    if (!lumiv_is_str(r) && !ends) return;
-    const lv_font_t *f = lv_obj_get_style_text_font(o, LV_PART_MAIN);
-    int32_t ls = lv_obj_get_style_text_letter_space(o, LV_PART_MAIN);
-    int32_t w = 0;
-    for (int i = 0; i < (ends ? 2 : 1); i++) {
-        if (ends) num_text(lumiv_dbl(i ? hi : lo), step_decimals(txt), buf, cap);
-        else lumiv_text(r, buf, cap);
-        lv_point_t sz;
-        lv_text_get_size(&sz, buf, f, ls, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        if (sz.x > w) w = sz.x;
-    }
-    lv_obj_set_style_min_width(o, w + label_chrome(o, true), LV_PART_MAIN);
+    int32_t width = reserve_width(c, node, txt, lv_obj_get_style_text_font(o, LV_PART_MAIN),
+                              lv_obj_get_style_text_letter_space(o, LV_PART_MAIN), buf, cap);
+    if (width >= 0) lv_obj_set_style_min_width(o, width + label_chrome(o, true), LV_PART_MAIN);
 }
 
 /* @cost O(1) per node; bounded: a node's keys */
@@ -1707,7 +1713,7 @@ static void percent_dirty(lv_obj_t *box)
 /* @cost O(depth) per changed entry */
 static void percent_content_moved(lv_obj_t *widget)
 {
-    for (lv_obj_t *box = lv_obj_get_parent(widget); box; box = lv_obj_get_parent(box)) {
+    for (lv_obj_t *box = text_parent(widget); box; box = lv_obj_get_parent(box)) {
         if ((uintptr_t) event_user_data(box, pct_box_carrier) & 12u) {
             percent_dirty(box);
             return;
@@ -2314,20 +2320,27 @@ static void container_defaults(lv_obj_t *o)
     lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
 }
 
+/* A node's id as the names arena keeps it; NULL with none. */
 /* @cost O(1) per node; bounded: a scoped name */
+static const char *node_id_of(ctx_t *context, lumiv_t node)
+{
+    lumiv_t id_value = P(context, node, LUMIK_ID);
+    const char *root = NULL;
+    if (lumis_is_root(context->scopes, LUMIS_INDEX(node.s), node.h)) {   /* an instance's root: the instance's id, its prefix @req UI-58 */
+        unsigned prefix_length;
+        const char *prefix = lumis_prefix(context->scopes, context->fs, &prefix_length);
+        root = names_printf(context->names, "%.*s", (int) prefix_length - 1, prefix);
+        if (!root) return NULL;
+    } else if (!lumiv_is_str(id_value)) {
+        return NULL;
+    }
+    return instance_id_of(context, id_value, root);
+}
+
+/* @cost O(1) per node; as node_id_of */
 static void apply_id(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
-    lumiv_t idv = P(c, node, LUMIK_ID);
-    const char *root = NULL;
-    if (lumis_is_root(c->scopes, LUMIS_INDEX(node.s), node.h)) {   /* an instance's root: the instance's id, its prefix @req UI-58 */
-        unsigned plen;
-        const char *pre = lumis_prefix(c->scopes, c->fs, &plen);
-        root = names_printf(c->names, "%.*s", (int) plen - 1, pre);
-        if (!root) return;
-    } else if (!lumiv_is_str(idv)) {
-        return;
-    }
-    const char *id = instance_id_of(c, idv, root);
+    const char *id = node_id_of(c, node);
     if (id) lv_obj_set_user_data(o, (void *) id);
 }
 
@@ -2545,6 +2558,159 @@ static void apply_gesture(ctx_t *c, lv_obj_t *o, lumiv_t node)
     c->rep->excluded++;
 }
 
+/* ---- texts a row or col lays out and draws itself (lumilang_text.inc's runs, #3183) ---- */
+#ifndef LUMILANG_LVGL_MOCK
+
+/* Whether every key of `object` is one of `keys`. */
+/* @cost O(keys x n) per object; keys <= 48, n <= 7 */
+static bool keys_within(lumiv_t object, const unsigned char *keys, size_t count)
+{
+    LUMIV_FOREACH(member, object) {
+        int key = lumiv_key(member);
+        if (key != LUMIK_NONE && !key_in(keys, count, key)) return false;
+    }
+    return true;
+}
+
+/* A literal text, or one bound plainly: a state path with at most a step and its ends. */
+/* @cost O(keys) per text; keys <= 4; bounded: a binding holds a few keys */
+static bool run_text_ok(lumiv_t text)
+{
+    static const unsigned char BINDING[] = { LUMIK__, LUMIK_STEP, LUMIK_MIN, LUMIK_MAX };
+    if (lumiv_is_obj(text)) return state_binding(text) && keys_within(text, BINDING, sizeof BINDING);
+    return !lumiv_ok(text) || lumiv_is_str(text) || lumiv_is_num(text);
+}
+
+/* Classes named outright, none a condition picks. */
+/* @cost O(names) per node; names <= 8 */
+static bool run_class_ok(lumiv_t cls)
+{
+    if (!lumiv_is_arr(cls)) return !lumiv_ok(cls) || lumiv_is_str(cls);
+    LUMIV_FOREACH(name, cls) if (!lumiv_is_str(name)) return false;
+    return true;
+}
+
+/* Whether the document draws a route: a route's end finds its element by id among the objects (lumilang_route.inc), so a
+ * text with an id keeps its object there. Read once per document; a packed array's points may read as one, the safe side. */
+/* @cost O(nodes) per document; nodes <= 65535, one key read each */
+static bool doc_routes(const luminode_doc_t *doc)
+{
+    static uint32_t serial;   /* the document's serial + 1; 0: none read */
+    static bool routes;
+    if (serial == doc->serial + 1) return routes;
+    serial = doc->serial + 1;
+    routes = false;
+    for (uint16_t handle = 1; handle < doc->n && !routes; handle++) routes = luminode_key(doc, handle) == LUMIK_ROUTE;
+    return routes;
+}
+
+/* A label a run stands for exactly: no size, place, look, press, motion or condition of its own; a literal or plainly
+ * bound text; classes that only pick its font, colour and alignment. Anything else keeps its object. */
+/* @cost O(cls x keys + scopes) per child; cls <= 8, keys <= 48; bounded: keys_within scans one node's keys */
+static bool run_node_ok(ctx_t *context, lumiv_t child)
+{
+    static const unsigned char NODE[] = { LUMIK_TYPE, LUMIK_TEXT, LUMIK_CLASS, LUMIK_STYLE, LUMIK_ID, LUMIK_TEXT_ALIGN, LUMIK_RESERVE };
+    static const unsigned char PAINT[] = { LUMIK_FONT, LUMIK_COLOR, LUMIK_TEXT_ALIGN };
+    if (!lumiv_is_obj(child) || lumiv_vocab(lumiv_get(child, LUMIK_TYPE)) != LUMIVV_LABEL || !keys_within(child, NODE, sizeof NODE)) return false;
+    if (lumis_find(context->scopes, child.h, LUMIS_INDEX(child.s))) return false;   /* an instance: its definition's root builds */
+    if (!run_text_ok(lumiv_get(child, LUMIK_TEXT)) || !run_class_ok(lumiv_get(child, LUMIK_CLASS))) return false;
+    if (lumiv_ok(P(context, child, LUMIK_ID)) && doc_routes(context->doc)) return false;
+    resolve_node_classes(context, child);
+    for (int class_index = 0; class_index < context->n_cls; class_index++)
+        if (!keys_within(cls_node(context, class_index), PAINT, sizeof PAINT)) return false;
+    return true;
+}
+
+/* Whether `node`, a row or col built as `widget`, lays its children out itself: all plain texts, one track. */
+/* @cost O(children x (cls x keys + scopes)) per container; children <= TEXT_RUNS_MAX */
+static __attribute__((noinline)) bool runs_host_ok(ctx_t *context, lv_obj_t *widget, lumiv_t node, flow_t flow)
+{
+    if ((flow != FLOW_ROW && flow != FLOW_COL) || lv_obj_has_flag(widget, LV_OBJ_FLAG_SCROLLABLE) || lumiv_is_true(P(context, node, LUMIK_WRAP))
+        || lumiv_ok(lumiv_get(node, LUMIK_EACH)) || lumiv_is_true(P(context, node, LUMIK_CACHE)) || lv_obj_get_child_count(widget)) return false;
+    int count = 0;
+    LUMIV_FOREACH(child, lumiv_get(node, LUMIK_CHILDREN)) {
+        if (++count > TEXT_RUNS_MAX || !run_node_ok(context, child)) return false;
+    }
+    return count > 0;
+}
+
+/* apply_style_obj()'s text half for a run, in its order: the last class's font and colour win. */
+/* @cost O(cls) per text; cls <= 8; bounded: a font role resolves from a short table */
+static void run_paint(ctx_t *context, text_run_t *run, lumiv_t node)
+{
+    context->clip_want = context->base_fill = false;   /* as apply_styles() leaves them */
+    resolve_node_classes(context, node);
+    for (int class_index = 0; class_index < context->n_cls; class_index++) {
+        lumiv_t style = cls_node(context, class_index), when = lumiv_get(style, LUMIK_WHEN), value;
+        if (lumiv_ok(value = patched_in(context, style, when, LUMIK_COLOR))) {
+            run->color = token_of(value);
+            run->own |= RUN_COLOR;
+        }
+        const lv_font_t *font = lumiv_ok(value = patched_in(context, style, when, LUMIK_FONT)) ? font_role_v(scaled_role_v(lumiv_vocab(value))) : NULL;
+        if (font) {
+            run->font = font;
+            run->own |= RUN_FONT;
+        }
+    }
+}
+
+/* What build_self() and build_text() make of a label run_node_ok() took, with no object: its id, its classes' font,
+ * colour and alignment, its text and the entry that patches it, the one line it is cut to and its `reserve`. */
+/* @cost O(cls x keys + texts) per text; as build_text */
+static void build_run(ctx_t *context, text_runs_t *runs, lumiv_t node)
+{
+    text_run_t *run = &runs->run[runs->count];
+    *run = (text_run_t) { .marker = &s_run_marker, .index = runs->count, .dots_at = TEXT_DOTS_STALE, .max_height = INT16_MAX, .text_height = -1 };
+    if (s_reach_hook) reach(node);
+    context->rep->nodes++;
+    report_ignored(context, node, LUMIVV_LABEL, "label");
+    run->id = node_id_of(context, node);
+    run_paint(context, run, node);
+    runs->count++;
+    lumiv_t text = P(context, node, LUMIK_TEXT);
+    if (!lumiv_ok(text)) {
+        run->text = lv_strdup("");
+        return;
+    }
+    char scratch[LUMILANG_TEXT_MAX];
+    const char *shown = label_text(context, lumiv_is_obj(text) ? bound(context, text) : text, text, scratch, sizeof scratch);
+    run->text = lv_strdup(shown ? shown : "");
+    if (state_binding(text)) lumip_add(context, (lv_obj_t *) run, text, LUMIP_TEXT, false);
+    const lv_font_t *font = run_font(runs, run);
+    run->max_height = (int16_t) (lv_font_get_line_height(font) + lv_obj_get_style_text_line_space(runs->host, LV_PART_MAIN));
+    lumiv_t text_align = P(context, node, LUMIK_TEXT_ALIGN);
+    if (lumiv_is_str(text_align)) {
+        run->align = lumiv_vocab(text_align) == LUMIVV_CENTER ? LV_TEXT_ALIGN_CENTER : lumiv_vocab(text_align) == LUMIVV_END ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT;
+        run->own |= RUN_ALIGN;
+    }
+    run->min_width = (int16_t) LV_MAX(0, reserve_width(context, node, text, font, lv_obj_get_style_text_letter_space(runs->host, LV_PART_MAIN),
+                                                  scratch, sizeof scratch));
+}
+
+/* `node`'s children built as runs of `widget`, as build() would build each: in its scope, one level down. False when there is
+ * no pool for the block, and the children are built as objects. */
+/* @cost O(children x (cls x keys + texts)) per container; children <= TEXT_RUNS_MAX */
+static __attribute__((noinline)) bool build_runs(ctx_t *context, lv_obj_t *widget, lumiv_t node, flow_t flow)
+{
+    int count = 0;
+    LUMIV_FOREACH(child, lumiv_get(node, LUMIK_CHILDREN)) count++;
+    text_runs_t *runs = text_runs_create(widget, count, flow == FLOW_ROW);
+    if (!runs) return false;
+    uint16_t scope_was = context->fs;
+    context->depth++;
+    LUMIV_FOREACH(child, lumiv_get(node, LUMIK_CHILDREN)) {
+        context->fs = LUMIS_INDEX(child.s);
+        build_run(context, runs, child);
+    }
+    context->depth--;
+    context->fs = scope_was;
+    return true;
+}
+#else   /* the mock's widgets are all objects */
+static bool runs_host_ok(ctx_t *context, lv_obj_t *widget, lumiv_t node, flow_t flow) { (void) context; (void) widget; (void) node; (void) flow; return false; }
+static bool build_runs(ctx_t *context, lv_obj_t *widget, lumiv_t node, flow_t flow) { (void) context; (void) widget; (void) node; (void) flow; return false; }
+#endif
+
 /* An instance: its definition's root, built in the instance's scope;
  * `*was_one` false and nothing built when `node` has no scope. @req UI-58 */
 /* @cost O(scopes) per instance; scopes <= 2047 (lumis_find searches linearly) */
@@ -2681,7 +2847,7 @@ LEVEL_PART lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t
     c->hug_h = b.hug[1];
     c->kids_chain = kids_chain_of(c, o, node, chain);
     gate_swap(c, node, o, b.flow);
-    build_children(c, o, node, b.flow);
+    if (!runs_host_ok(c, o, node, b.flow) || !build_runs(c, o, node, b.flow)) build_children(c, o, node, b.flow);
     c->hug_w = hug_w;
     c->hug_h = hug_h;
     c->kids_chain = chain;

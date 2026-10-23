@@ -45,7 +45,22 @@ bool lumilang_text_is(lv_obj_t *object);
 extern char lumilang_text_scratch[LUMILANG_TEXT_SCRATCH];
 const char *lumilang_text_shown(lv_obj_t *object);
 
+/* Texts a `row` or `col` lays out and draws itself, with no widget each (lumilang_text.inc): one of `host`'s, by index
+ * from 0 (false past the last), with its box, its text as drawn (until the next draw), its id (NULL: none), font and
+ * colour. */
+typedef struct {
+    lv_area_t area;
+    const char *text, *id;
+    const lv_font_t *font;
+    lv_color_t color;
+} lumilang_text_run_t;
+bool lumilang_text_run(lv_obj_t *host, int index, lumilang_text_run_t *out);
+/* The run named `id` (`length` bytes) under `root`: its parent, and its box in `*area`; NULL for none. A tool that finds a
+ * node by id asks this after the widgets, as it asks the keyboard for a key. */
+lv_obj_t *lumilang_text_run_find(lv_obj_t *root, const char *id, size_t length, lv_area_t *area);
+
 /* Extra fields appended to every non-template node, set by a tool that links one
- * (tools/lumilangdump); NULL in a shipped image. */
-extern void (*lumilang_dump_extra_fn)(lv_obj_t *obj, const lv_area_t *a, const char *text,
-                                   lv_obj_t *owner, FILE *out);
+ * (tools/lumilangdump); NULL in a shipped image. `widget` is NULL for a text run, whose widget is `parent`; `font` is what
+ * the node's text is drawn in, NULL with no text. */
+extern void (*lumilang_dump_extra_fn)(lv_obj_t *widget, lv_obj_t *parent, const lv_area_t *area, const char *text,   // namecheck: ok the hook's name predates #3183; tools/lumilangdump sets it
+                                   const lv_font_t *font, FILE *out);

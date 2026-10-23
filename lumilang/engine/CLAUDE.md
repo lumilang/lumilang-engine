@@ -78,7 +78,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `lumilang_line_draw.inc` — a `line`'s fill and stroke pixels, clipping, draw callback and the style that sets them; not layout or repaint marking.
 - `lumilang_image_bin.inc` — an LVGL binary image: its header, the formats taken, the bytes a header promises; not a node or a store.
 - `lumilang_icons.inc` — the icon store a name is asked of, lumilang's own RAM store, reclaim on the UI task; not the `image` node.
-- `lumilang_text.inc` — the object a text node becomes, its size, "..." and drawing, and the text API the renderer calls; not a node's styles.
+- `lumilang_text.inc` — the object a text node becomes, or the run a `row`/`col` of plain texts lays out and draws itself (#3183); its size, "..." and drawing, and the text API the renderer calls; not a node's styles.
 - `lumilang_style.inc` — mixed: split pending
   - what a style class paints onto a widget
   - style-refresh batching a build runs inside

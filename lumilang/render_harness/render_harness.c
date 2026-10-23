@@ -651,9 +651,9 @@ static bool touch_point(const struct touch *touch, lv_point_t *at)
         return true;
     }
     lv_obj_t *node = find_id(lv_screen_active(), touch->id, touch->len);
-    if (!node) return false;
     lv_area_t box;
-    lv_obj_get_coords(node, &box);
+    if (node) lv_obj_get_coords(node, &box);
+    else if (!lumilang_text_run_find(lv_screen_active(), touch->id, touch->len, &box)) return false;   /* a text its parent draws (#3183) */
     *at = (lv_point_t) { (box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2 };
     return true;
 }

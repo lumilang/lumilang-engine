@@ -164,15 +164,21 @@ static bool style_paints(lv_obj_t *p)
         || (lv_obj_get_style_outline_width(p, m) && lv_obj_get_style_outline_opa(p, m) > LV_OPA_MIN);
 }
 
+/* Whether `widget` has a draw hook other than `except` (NULL: none excepted). */
 /* @cost O(1) per call; bounded: a widget's event callbacks, a handful */
-static bool draw_hooked(lv_obj_t *p)
+static bool draw_hooked_but(lv_obj_t *widget, lv_event_cb_t except)
 {
-    for (uint32_t i = 0, n = lv_obj_get_event_count(p); i < n; i++) {
-        uint32_t f = lv_obj_get_event_dsc(p, i)->filter & ~(uint32_t) LV_EVENT_PREPROCESS;
-        if (f == LV_EVENT_ALL || (f >= LV_EVENT_DRAW_MAIN_BEGIN && f <= LV_EVENT_DRAW_MAIN_END)) return true;
+    for (uint32_t handler_index = 0, handlers = lv_obj_get_event_count(widget); handler_index < handlers; handler_index++) {
+        lv_event_dsc_t *handler = lv_obj_get_event_dsc(widget, handler_index);
+        uint32_t filter = handler->filter & ~(uint32_t) LV_EVENT_PREPROCESS;
+        if (handler->cb == except) continue;
+        if (filter == LV_EVENT_ALL || (filter >= LV_EVENT_DRAW_MAIN_BEGIN && filter <= LV_EVENT_DRAW_MAIN_END)) return true;
     }
     return false;
 }
+
+/* @cost O(1) per call; as draw_hooked_but */
+static bool draw_hooked(lv_obj_t *widget) { return draw_hooked_but(widget, NULL); }
 
 /* Whether `p` paints under the surface: its style, another class's drawing or a draw hook. `own`: the surface. */
 /* @cost O(1) per call; bounded: as draw_hooked */
