@@ -652,6 +652,22 @@ static bool lumiexpr_int_class(const lumiexpr_scratch_t *scratch, bool *negative
 }
 #endif
 
+/* Whether `instr` holds an op the g.uptime fast path never serves regardless of its values - trig, pow, sqrt,
+ * log10, atan2, hypot, rand, `mm` - so an expression built only from these skips trying that tier on every eval
+ * (lumiexpr_t.tickq_never); a value-dependent bail (an overflow, say) still costs one attempt. */
+/* @cost O(instr) per compile; instr <= 64 (LUMIEXPR_MAX_INSTR) */
+static bool lumiexpr_tickq_never(const lumiexpr_instr_t *instr, uint8_t n_instr)
+{
+    for (uint8_t k = 0; k < n_instr; k++) {
+        uint8_t op = instr[k].op;
+        if (op == LUMIEXPR_OP_LIT_MM || op == LUMIEXPR_OP_POW || op == LUMIEXPR_OP_ATAN2 || op == LUMIEXPR_OP_HYPOT ||
+            op == LUMIEXPR_OP_SQRT || op == LUMIEXPR_OP_RAND || op == LUMIEXPR_OP_LOG10 ||
+            (op >= LUMIEXPR_OP_COS && op <= LUMIEXPR_OP_ACOS))
+            return true;
+    }
+    return false;
+}
+
 /* `src` parsed into `scratch`: LUMIEXPR_OK, or why not. Touches nothing shared. */
 /* @cost O(len) per compile; len <= 200 */
 static lumiexpr_err_t lumiexpr_parse_src(const char *src, size_t len, lumiexpr_scratch_t *scratch)
@@ -691,6 +707,7 @@ static lumiexpr_err_t lumiexpr_compile_in(const char *src, size_t len, lumiexpr_
     }
     if (lit) memcpy(lit, sc->lit, sc->n_lit * sizeof(float));
     out->uses_tick = sc->uses_tick;
+    out->tickq_never = sc->uses_tick && lumiexpr_tickq_never(sc->instr, sc->n_instr);
     out->wide = sc->uses_tick || lumiexpr_lits_wide(sc->lit, sc->n_lit);
 #if LUMIEXPR_INT_TIER
     bool negative_zero = false;
@@ -976,6 +993,430 @@ static __attribute__((noinline)) bool lumiexpr_run_int(const lumiexpr_t *express
     return true;
 }
 #endif
+/* ------------------------------------------------- g.uptime fast path -----
+ * A `uses_tick` expression runs in one int32 pass, each value INT or Q (FTQ_F fractional bits), wherever every
+ * operator is one native instruction in those types (add/sub/compare/min/max, INT*Q/INT*INT multiply, Q/INT or
+ * INT/INT divide, `%`/wrap, floor(Q)) - else it leaves the tier for lumiexpr_run_d(), the same double as always. */
+#define FTQ_F 16
+#define FTQ_ONE ((int32_t) 1 << FTQ_F)
+#define FTQ_LIM ((int32_t) (INT32_MAX >> FTQ_F))   /* largest integer part a Q holds */
+
+/* `v`'s biased exponent, read off its bits into `*b` for the caller to decode the rest from - the one step
+ * ftq_int_of()/ftq_q_of() share. */
+static inline int32_t ftq_exp(double v, uint64_t *b)
+{
+    memcpy(b, &v, sizeof *b);
+    return (int32_t) (*b >> 52 & 0x7FFu) - 1023;
+}
+
+/* ftq_exp(), off a literal's own float bits: no widening to double first (a soft-float call on its own on a
+ * core like the esp32c3's), for ftq_int_of_f()/ftq_q_of_f(). */
+static inline int32_t ftq_exp_f(float v, uint32_t *b)
+{
+    memcpy(b, &v, sizeof *b);
+    return (int32_t) (*b >> 23 & 0xFFu) - 127;
+}
+
+/* `v`'s int32 when it is an integer in int32 range (no float arithmetic on a soft-float core). */
+static bool ftq_int_of(double v, int32_t *out)
+{
+    uint64_t b;
+    int32_t e = ftq_exp(v, &b);
+    *out = 0;
+    if (e < 0) return (b << 1) == 0;   /* +-0 */
+    if (e >= 31) return false;
+    uint64_t m = (b & 0xFFFFFFFFFFFFFull) | 1ull << 52;
+    if (m << (12 + e)) return false;   /* bits below the point */
+    *out = b >> 63 ? -(int32_t) (m >> (52 - e)) : (int32_t) (m >> (52 - e));
+    return true;
+}
+
+/* ftq_int_of(), off a literal's own float bits - half the shifting/masking, a float's mantissa being 24 bits
+ * rather than 53. */
+static bool ftq_int_of_f(float v, int32_t *out)
+{
+    uint32_t b;
+    int32_t e = ftq_exp_f(v, &b);
+    *out = 0;
+    if (e < 0) return (b << 1) == 0;   /* +-0 */
+    if (e >= 31) return false;
+    uint32_t m = (b & 0x7FFFFFu) | 1u << 23;
+    if (e < 23 && (m & ((1u << (23 - e)) - 1u))) return false;   /* bits below the point */
+    int32_t n = e >= 23 ? (int32_t) (m << (e - 23)) : (int32_t) (m >> (23 - e));
+    *out = b >> 31 ? -n : n;
+    return true;
+}
+
+/* ftq_q_of(), off a literal's own float bits - see ftq_int_of_f(). */
+static bool ftq_q_of_f(float v, int32_t *out)
+{
+    uint32_t b;
+    int32_t e = ftq_exp_f(v, &b);
+    *out = 0;
+    if (e >= 31 - FTQ_F) return false;
+    int32_t sh = 23 - e - FTQ_F;
+    if (sh > 30) return true;   /* rounds to 0 */
+    uint32_t m = (b & 0x7FFFFFu) | 1u << 23;
+    uint32_t r = sh <= 0 ? m << -sh : (m + (1u << (sh - 1))) >> sh;
+    if (r > (uint32_t) INT32_MAX) return false;
+    *out = b >> 31 ? -(int32_t) r : (int32_t) r;
+    return true;
+}
+
+/* `v` rounded to the Q grid (halves away from zero); false past FTQ_LIM. */
+static bool ftq_q_of(double v, int32_t *out)
+{
+    uint64_t b;
+    int32_t e = ftq_exp(v, &b);
+    *out = 0;
+    if (e >= 31 - FTQ_F) return false;
+    int32_t sh = 52 - e - FTQ_F;   /* mantissa >> sh is the raw Q */
+    if (sh > 62) return true;      /* rounds to 0 */
+    uint64_t m = (b & 0xFFFFFFFFFFFFFull) | 1ull << 52;
+    uint64_t r = sh <= 0 ? m << -sh : (m + (1ull << (sh - 1))) >> sh;
+    if (r > (uint64_t) INT32_MAX) return false;
+    *out = b >> 63 ? -(int32_t) r : (int32_t) r;
+    return true;
+}
+
+/* LUMIEXPR_OP_LIT_PCT's `lit`% of the box (s_lumiexpr_pct_full), as `*out` would be from the double path's
+ * `lit / 100 * s_lumiexpr_pct_full` rounded once at the end instead of twice: an integer box and an integer percent
+ * divide out exactly when their product is a multiple of 100, otherwise one round to the Q grid. False past
+ * what either grid holds. */
+static bool ftq_lit_pct(float lit, int32_t *out)
+{
+    int32_t box, n;
+    if (!ftq_int_of(s_lumiexpr_pct_full, &box)) return false;
+    if (!ftq_int_of_f(lit, &n)) return ftq_q_of((double) lit * box / 100.0, out);
+    int64_t p = (int64_t) n * box;
+    if (p % 100 == 0 && p / 100 <= INT32_MAX && p / 100 >= -INT32_MAX) { *out = (int32_t) (p / 100); return true; }
+    int64_t m = p * ((int64_t) 1 << FTQ_F), d = m / 100, rm = m % 100;
+    if (2 * (rm < 0 ? -rm : rm) >= 100) d += m < 0 ? -1 : 1;
+    if (d > INT32_MAX || d < -INT32_MAX) return false;
+    *out = (int32_t) d;
+    return true;
+}
+
+typedef struct { int32_t v[LUMIEXPR_MAX_INSTR]; bool q[LUMIEXPR_MAX_INSTR]; } ftq_stack_t;
+
+/* `v` in Q; false past FTQ_LIM. The cast to unsigned first: left-shifting a negative `int32_t` is undefined in
+ * C regardless of whether the result fits (6.5.7p4) - an unsigned shift is the defined way to the same bits. */
+static inline bool ftq_toq(int32_t v, bool q, int32_t *out)
+{
+    if (q) { *out = v; return true; }
+    if (v > FTQ_LIM || v < -FTQ_LIM) return false;
+    *out = (int32_t) ((uint32_t) v << FTQ_F);
+    return true;
+}
+
+/* `a`, `b` in their common type. */
+static inline bool ftq_common(int32_t *a, bool *qa, int32_t *b, bool *qb)
+{
+    if (*qa == *qb) return true;
+    if (!ftq_toq(*a, *qa, a) || !ftq_toq(*b, *qb, b)) return false;
+    *qa = *qb = true;
+    return true;
+}
+
+/* `a / b`; `*rq` set as ftq_binop() promises. Returns 0 (leaves the tier), 1 (ok) or 2 (ok, and a following
+ * FLOOR fused in - one divide and a sign fix, truncating-then-correcting to floor() exactly). */
+static int ftq_div(int32_t a, int32_t b, bool qa, bool qb, int32_t *r, bool *rq, uint8_t next)
+{
+    *rq = false;
+    if (qb) return 0;   /* dividing by a fraction: not one instruction */
+    if (b == 0) { *r = 0; return 1; }
+    if (!qa && next == LUMIEXPR_OP_FLOOR) {   /* floor(INT / INT): one divide and a sign fix */
+        if (a == INT32_MIN && b == -1) return 0;
+        int32_t d = a / b;
+        if ((a % b != 0) && ((a < 0) != (b < 0))) d--;
+        *r = d;
+        return 2;
+    }
+    if (!qa && !ftq_toq(a, false, &a)) return 0;
+    if (a == INT32_MIN && b == -1) return 0;   /* overflows (a may be Q: e.g. -16384 + -16384) */
+    *rq = true;
+    *r = a / b;   /* truncates; lumiexpr_run_d() rounds to nearest - the boundary the investigation measured
+                   * pixel-identical at FTQ_F=16, since a truncating divide is the one that is one instruction */
+    return 1;
+}
+
+static int ftq_mod(uint8_t op, int32_t a, int32_t b, bool qa, bool qb, int32_t *r, bool *rq)
+{
+    if (!ftq_common(&a, &qa, &b, &qb)) return 0;
+    *rq = qa;
+    if (op == LUMIEXPR_OP_MOD) { *r = b ? (a == INT32_MIN && b == -1 ? 0 : a % b) : 0; return 1; }
+    if (b <= 0) { *r = 0; *rq = false; return 1; }
+    *r = a % b;
+    if (*r < 0) *r += b;
+    return 1;
+}
+
+static bool ftq_cmp(uint8_t op, int32_t a, int32_t b, bool qa, bool qb, int32_t *r)
+{
+    if (!ftq_common(&a, &qa, &b, &qb)) return false;
+    switch (op) {
+    case LUMIEXPR_OP_EQ: *r = a == b; break;
+    case LUMIEXPR_OP_NE: *r = a != b; break;
+    case LUMIEXPR_OP_LT: *r = a < b; break;
+    case LUMIEXPR_OP_GT: *r = a > b; break;
+    case LUMIEXPR_OP_LE: *r = a <= b; break;
+    default:          *r = a >= b; break;   /* LUMIEXPR_OP_GE */
+    }
+    return true;
+}
+
+/* One binary op; `*r`/`*rq` its result. `next` is the following opcode - floor() fuses with an integer divide
+ * into one. Returns 0 (leaves the tier), 1 (ok) or 2 (ok, and `next`, a FLOOR, is already accounted for - the
+ * caller skips it): one fewer parameter than a bool return plus a `bool *fused` out-param for the same thing. */
+static int ftq_addsub(uint8_t op, int32_t a, int32_t b, bool qa, bool qb, int32_t *r, bool *rq)
+{
+    if (!ftq_common(&a, &qa, &b, &qb)) return 0;
+    *rq = qa;
+    return (op == LUMIEXPR_OP_ADD ? __builtin_add_overflow(a, b, r) : __builtin_sub_overflow(a, b, r)) ? 0 : 1;
+}
+
+static int ftq_mul(int32_t a, int32_t b, bool qa, bool qb, int32_t *r, bool *rq)
+{
+    if (qa && qb) return 0;   /* Q x Q: not one instruction */
+    *rq = qa || qb;
+    if (__builtin_mul_overflow(a, b, r)) return 0;
+    return *rq && (*r > INT32_MAX - 1 || *r < -INT32_MAX) ? 0 : 1;
+}
+
+static int ftq_minmax(uint8_t op, int32_t a, int32_t b, bool qa, bool qb, int32_t *r, bool *rq)
+{
+    if (!ftq_common(&a, &qa, &b, &qb)) return 0;
+    *rq = qa;
+    *r = (op == LUMIEXPR_OP_MIN) == (a < b) ? a : b;
+    return 1;
+}
+
+/* The enum's own contiguous ranges (lumiexpr_op_kind()'s own trick, for the same reason): a range check routes a
+ * whole group of opcodes to its helper in one comparison instead of a case label per opcode. */
+static int ftq_binop(uint8_t op, int32_t a, int32_t b, bool qa, bool qb, int32_t *r, bool *rq, uint8_t next)
+{
+    *rq = false;
+    if (op >= LUMIEXPR_OP_EQ && op <= LUMIEXPR_OP_GE) return ftq_cmp(op, a, b, qa, qb, r) ? 1 : 0;
+    if (op == LUMIEXPR_OP_WRAP) return ftq_mod(op, a, b, qa, qb, r, rq);
+    if (op >= LUMIEXPR_OP_MIN) return op <= LUMIEXPR_OP_MAX ? ftq_minmax(op, a, b, qa, qb, r, rq) : 0;   /* else
+        pow/atan2/hypot (WRAP is above, out of enum order) */
+    switch (op) {
+    case LUMIEXPR_OP_ADD: case LUMIEXPR_OP_SUB: return ftq_addsub(op, a, b, qa, qb, r, rq);
+    case LUMIEXPR_OP_MUL:                    return ftq_mul(a, b, qa, qb, r, rq);
+    case LUMIEXPR_OP_DIV:                    return ftq_div(a, b, qa, qb, r, rq, next);
+    default:                              return ftq_mod(op, a, b, qa, qb, r, rq);   /* LUMIEXPR_OP_MOD */
+    }
+}
+
+static bool ftq_unop(uint8_t op, int32_t a, bool qa, int32_t *r, bool *rq)
+{
+    *rq = qa;
+    if (op >= LUMIEXPR_OP_COS && op <= LUMIEXPR_OP_ACOS) return false;
+    switch (op) {
+    case LUMIEXPR_OP_NEG:  if (a == INT32_MIN) return false; *r = -a; return true;
+    case LUMIEXPR_OP_ABS:  if (a == INT32_MIN) return false; *r = a < 0 ? -a : a; return true;
+    case LUMIEXPR_OP_SIGN: *r = (a > 0) - (a < 0); *rq = false; return true;
+    case LUMIEXPR_OP_FLOOR: case LUMIEXPR_OP_CEIL: case LUMIEXPR_OP_ROUND:
+        *rq = false;
+        if (!qa) { *r = a; return true; }   /* already an integer */
+        if (op == LUMIEXPR_OP_FLOOR) { *r = a >> FTQ_F; return true; }   /* arithmetic shift: one instruction */
+        return false;   /* ceil/round of a fraction: not one instruction */
+    default:
+        return false;   /* rand, sqrt, log10 */
+    }
+}
+
+/* `named` read into `nv`/`nq`, exactly as the per-name loop in lumiexpr_run_tickq() used to read it inline. */
+/* @cost O(xnames) per eval; xnames <= 8 (LUMIEXPR_MAX_NAMES) */
+static bool ftq_names(const lumiexpr_t *e, const double *named, int32_t *nv, bool *nq)
+{
+    for (uint8_t k = 0; k < e->n_names; k++) {
+        nq[k] = false;
+        if (ftq_int_of(named[k], &nv[k])) continue;
+        if (!ftq_q_of(named[k], &nv[k])) return false;
+        nq[k] = true;
+    }
+    return true;
+}
+
+/* A LUMIEXPR_KIND_LIT instruction's value. */
+static bool ftq_lit(uint8_t op, float lit, int32_t *r, bool *rq)
+{
+    if (op == LUMIEXPR_OP_LIT_MM) return false;
+    if (op == LUMIEXPR_OP_LIT_PCT) {   /* num% of the box - ftq_lit_pct(), an int32 or Q */
+        *rq = true;
+        return ftq_lit_pct(lit, r);
+    }
+    if (ftq_int_of_f(lit, r)) { *rq = false; return true; }
+    *rq = true;
+    return ftq_q_of_f(lit, r);
+}
+
+/* clamp(x, lo, hi). */
+static bool ftq_clamp(int32_t x, int32_t lo, int32_t hi, bool qx, bool ql, bool qh, int32_t *r, bool *rq)
+{
+    *rq = qx || ql || qh;
+    if (*rq && (!ftq_toq(x, qx, &x) || !ftq_toq(lo, ql, &lo) || !ftq_toq(hi, qh, &hi))) return false;
+    *r = x < lo ? lo : x;
+    if (*r > hi) *r = hi;
+    return true;
+}
+
+/* map(x, a, b, c, d) = c + (x - a) * (d - c) / (b - a), a == b giving c. The `a == b` shortcut only fires for an
+ * all-INT `a`/`b` (`v[1]`/`v[2]`): rounding either to the Q16 grid first could make two distinct doubles collide
+ * and take it where the real divide gives a huge, genuine number instead - an INT round-trip never rounds. */
+static bool ftq_map(const int32_t *v, const bool *q, int32_t *r, bool *rq)
+{
+    if (q[1] || q[2]) return false;
+    int32_t xa, dc, ba, m, dv;
+    bool qm, qxa, qdc, qba, qdv;
+    if (!ftq_binop(LUMIEXPR_OP_EQ, v[1], v[2], q[1], q[2], &m, &qm, 0)) return false;
+    if (m) { *r = v[3]; *rq = q[3]; return true; }
+    if (!ftq_binop(LUMIEXPR_OP_SUB, v[0], v[1], q[0], q[1], &xa, &qxa, 0)) return false;
+    if (!ftq_binop(LUMIEXPR_OP_SUB, v[4], v[3], q[4], q[3], &dc, &qdc, 0)) return false;
+    if (!ftq_binop(LUMIEXPR_OP_SUB, v[2], v[1], q[2], q[1], &ba, &qba, 0)) return false;
+    if (!ftq_binop(LUMIEXPR_OP_MUL, xa, dc, qxa, qdc, &m, &qm, 0)) return false;
+    if (!ftq_binop(LUMIEXPR_OP_DIV, m, ba, qm, qba, &dv, &qdv, 0)) return false;
+    return ftq_binop(LUMIEXPR_OP_ADD, v[3], dv, q[3], qdv, r, rq, 0);
+}
+
+static int32_t ftq_var(uint8_t op, int32_t i, int32_t total, uint32_t tick)
+{
+    if (op == LUMIEXPR_OP_VAR_TICK) return (int32_t) tick;
+    return op == LUMIEXPR_OP_VAR_TOTAL ? total : i;
+}
+
+/* Whether `op` can turn a genuine +0 into an IEEE -0 the way a float path's own arithmetic would. */
+static bool ftq_negz_binop(uint8_t op)
+{
+    return op == LUMIEXPR_OP_MUL || op == LUMIEXPR_OP_MOD || op == LUMIEXPR_OP_WRAP || op == LUMIEXPR_OP_DIV;
+}
+
+/* Instruction `k` of `e`, against the stack at `*s`/`*sp` (pushing its result there) and `*negz`; false the
+ * moment it leaves the tier. `*consumed`: 2 when a following floor() fused into this one (the caller skips
+ * it), else 1. */
+static bool ftq_step(const lumiexpr_t *e, uint8_t k, int32_t i, int32_t total, uint32_t tick, const int32_t *nv,
+                     const bool *nq, ftq_stack_t *s, int *sp, bool *negz, uint8_t *consumed)
+{
+    const lumiexpr_instr_t *ins = &e->instr[k];
+    uint8_t op = ins->op;
+    int32_t r = 0;
+    bool rq = false, ok = true;
+    *consumed = 1;
+    switch (lumiexpr_op_kind(op)) {
+    case LUMIEXPR_KIND_LIT:
+        ok = ftq_lit(op, e->lit[ins->arg], &r, &rq);
+        break;
+    case LUMIEXPR_KIND_VAR:
+        r = ftq_var(op, i, total, tick);
+        break;
+    case LUMIEXPR_KIND_NAMED:
+        r = nv[ins->arg]; rq = nq[ins->arg];
+        break;
+    case LUMIEXPR_KIND_BINOP: {
+        *sp -= 2;
+        uint8_t next = k + 1 < e->n_instr ? e->instr[k + 1].op : 0;
+        if (ftq_negz_binop(op)) *negz = true;
+        int bo = ftq_binop(op, s->v[*sp], s->v[*sp + 1], s->q[*sp], s->q[*sp + 1], &r, &rq, next);
+        ok = bo != 0;
+        if (bo == 2) *consumed = 2;   /* the floor ran inside the divide */
+        break;
+    }
+    case LUMIEXPR_KIND_UNOP:
+        *sp -= 1;
+        if (op == LUMIEXPR_OP_NEG) *negz = true;
+        ok = ftq_unop(op, s->v[*sp], s->q[*sp], &r, &rq);
+        break;
+    case LUMIEXPR_KIND_TERNARY:
+        *sp -= 3;
+        r = s->v[*sp] ? s->v[*sp + 1] : s->v[*sp + 2];
+        rq = s->v[*sp] ? s->q[*sp + 1] : s->q[*sp + 2];
+        break;
+    case LUMIEXPR_KIND_CLAMP:
+        *sp -= 3;
+        ok = ftq_clamp(s->v[*sp], s->v[*sp + 1], s->v[*sp + 2], s->q[*sp], s->q[*sp + 1], s->q[*sp + 2], &r, &rq);
+        break;
+    default:
+        *sp -= 5;
+        *negz = true;
+        ok = ftq_map(&s->v[*sp], &s->q[*sp], &r, &rq);
+        break;
+    }
+    if (!ok) return false;
+    s->v[*sp] = r; s->q[*sp] = rq;
+    (*sp)++;
+    return true;
+}
+
+/* g.uptime fast path's evaluation of a `uses_tick` expression: true with its value in `*out` (Q when `*outq`) when
+ * every operator and value it touches fits the tier; false, `*out`/`*outq` untouched, the moment one does not, so
+ * the caller falls back to lumiexpr_run_d() for exactly the double this expression always computed. Out of line, so
+ * its frame and lumiexpr_run_d()'s are never both live. */
+/* @cost O(xnames + instr) per eval; xnames <= 8, instr <= 64 */
+static __attribute__((noinline)) bool lumiexpr_run_tickq(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick,
+                                                       const double *named, int32_t *out, bool *outq)
+{
+    int32_t nv[LUMIEXPR_MAX_NAMES];
+    bool nq[LUMIEXPR_MAX_NAMES];
+    ftq_stack_t s;
+    int sp = 0;
+    bool negz = false;
+    if (!ftq_names(e, named, nv, nq)) return false;
+    if (tick > (uint32_t) INT32_MAX) return false;
+    for (uint8_t k = 0; k < e->n_instr; k++) {
+        uint8_t consumed;
+        if (!ftq_step(e, k, i, total, tick, nv, nq, &s, &sp, &negz, &consumed)) return false;
+        k += consumed - 1;
+    }
+    if (sp <= 0) { *out = 0; *outq = false; return true; }
+    int32_t v = s.v[sp - 1];
+    /* a double may have made it -0; `negz` is the whole expression's, not this value's - deliberately coarse
+     * (unchanged from the investigation's own spike, measured pixel-identical across both render corpora). */
+    if (v == 0 && negz) return false;
+    *out = v;
+    *outq = s.q[sp - 1];
+    return true;
+}
+
+static uint32_t s_lumiexpr_tickq_runs;   /* test-only: g.uptime fast path results, lumilang_expr_debug_tickq_runs() */
+static bool s_lumiexpr_tickq_off;         /* test-only: lumilang_expr_debug_tickq_tier(false) forces lumiexpr_run_d() */
+uint32_t lumilang_expr_debug_tickq_runs(void) { return s_lumiexpr_tickq_runs; }
+void lumilang_expr_debug_tickq_tier(bool on) { s_lumiexpr_tickq_off = !on; }
+
+/* The tier's number as lumiexpr_num_t: on a soft-float core the int converts and its exponent drops by FTQ_F exactly,
+ * no float multiply or divide; with hardware float (an esp32s3/P4) the compiler's own scale, one FPU instruction. */
+static inline lumiexpr_num_t ftq_to_num(int32_t v, bool q)
+{
+#if defined(__riscv_float_abi_soft) && !defined(LUMIEXPR_NUM_DOUBLE)
+    float f = (float) v;
+    if (q && v) {
+        uint32_t b;
+        memcpy(&b, &f, sizeof b);
+        b -= (uint32_t) FTQ_F << 23;
+        memcpy(&f, &b, sizeof b);
+    }
+    return f;
+#else
+    return q ? (lumiexpr_num_t) v * (lumiexpr_num_t) (1.0 / FTQ_ONE) : (lumiexpr_num_t) v;
+#endif
+}
+
+/* The g.uptime fast path's turn for an expression already known wide: true with `*out` set when it serves the
+ * evaluation, leaving the caller to fall back to lumiexpr_run_d() on false - including every expression this tier
+ * never touches (`!uses_tick`) or never serves regardless of its values (`tickq_never`), so a call site need
+ * not re-check either itself. */
+/* @cost O(xnames + instr) per eval; xnames <= 8, instr <= 64 */
+static inline bool lumiexpr_tickq_try(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick, const double *named,
+                                   lumiexpr_num_t *out)
+{
+    if (!e->uses_tick || e->tickq_never || s_lumiexpr_tickq_off) return false;
+    int32_t v;
+    bool q;
+    if (!lumiexpr_run_tickq(e, i, total, tick, named, &v, &q)) return false;
+    s_lumiexpr_tickq_runs++;
+    *out = ftq_to_num(v, q);
+    return true;
+}
 
 /* `e`'s names read into `named`, each once however often it is named; true when the evaluation must be wide. */
 /* @cost O(xnames) per eval; xnames <= 8 (LUMIEXPR_MAX_NAMES) */
@@ -1036,7 +1477,12 @@ static double lumiexpr_eval_at(const lumiexpr_t *e, int32_t i, int32_t total, ui
     if (!e || !e->valid) return 0.0;
     double named[LUMIEXPR_MAX_NAMES];
     bool wide = lumiexpr_read_names(e, i, total, lookup, user, named) || (memo && s_lumiexpr_wide);   /* UI task's flag */
-    if (wide) return lumiexpr_run_d(e, i, total, tick, named, memo);
+    if (wide) {
+        lumiexpr_num_t tq;
+        /* `s_lumiexpr_wide`: a `set`'s own text wants lumiexpr_run_d()'s double, not this tier's Q approximation. */
+        if (!(memo && s_lumiexpr_wide) && lumiexpr_tickq_try(e, i, total, tick, named, &tq)) return (double) tq;
+        return lumiexpr_run_d(e, i, total, tick, named, memo);
+    }
 #if LUMIEXPR_INT_TIER   /* here, not in lumiexpr_run_narrow(): there it measured ~70 instructions slower on an esp32c3 */
     int32_t integer;
     if (e->exact && lumiexpr_run_int(e, i, total, named, &integer)) return integer;
@@ -1057,8 +1503,11 @@ lumiexpr_num_t lumiexpr_eval_num(const lumiexpr_t *e, int32_t i, int32_t total, 
 {
     if (!e || !e->valid) return 0;
     double named[LUMIEXPR_MAX_NAMES];
-    if (lumiexpr_read_names(e, i, total, lookup, user, named))
+    if (lumiexpr_read_names(e, i, total, lookup, user, named)) {
+        lumiexpr_num_t tq;
+        if (lumiexpr_tickq_try(e, i, total, tick, named, &tq)) return tq;
         return (lumiexpr_num_t) lumiexpr_run_d(e, i, total, tick, named, true);
+    }
 #if LUMIEXPR_INT_TIER
     int32_t integer;
     if (e->exact && lumiexpr_run_int(e, i, total, named, &integer)) return (lumiexpr_num_t) integer;

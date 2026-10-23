@@ -36,6 +36,10 @@ uint32_t lumilang_expr_debug_trig_runs(void);
 /* Test-only, in an LUMIEXPR_INT_TIER build: integer-tier results (#3312), and the tier off or on. */
 uint32_t lumilang_expr_debug_int_runs(void);   // namecheck: ok the lumilang_expr_debug_ family
 void lumilang_expr_debug_int_tier(bool on);   // namecheck: ok the lumilang_expr_debug_ family
+/* Test-only: evaluations the g.uptime fast path served, in int32 instead of double (#3311's follow-up). */
+uint32_t lumilang_expr_debug_tickq_runs(void);
+/* Test-only: off forces every `uses_tick` expression through lumiexpr_run_d(), for a pixel/value A-B compare. */
+void lumilang_expr_debug_tickq_tier(bool on);
 
 /* Test-only: how many times a shape or an `at` box has been laid out since
  * boot - one per change of its size, never more (UI-50, UI-51). */

@@ -82,6 +82,10 @@ typedef struct {
     bool          lit_inline : 1;     /* `lit` is the owner's: lumiexpr_free() leaves it */
     bool          exact : 1;          /* integers only, on a soft-float chip: tries the int32 tier first (#3312) */
     bool          negative_zero : 1;  /* a float could give its result as -0, which the int32 tier cannot */
+    /* `uses_tick` and built entirely from ops the g.uptime fast path never serves (trig, pow, sqrt, log10,
+     * atan2, hypot, rand, `mm`): skip trying it, straight to lumiexpr_run_d(), the same cost as before that tier
+     * existed. False whenever !uses_tick (lumilang_expr.inc's lumiexpr_tickq_never()). */
+    bool          tickq_never : 1;
     uint8_t       n_instr;
     uint8_t       n_names;
     const lumiexpr_instr_t *instr;       /* the template's code, then its n_names name ids */
@@ -129,9 +133,10 @@ typedef float lumiexpr_num_t;
 #endif
 
 /* Evaluate a compiled, `valid` expression in lumiexpr_num_t, or in double when it reads `g.uptime` (`tick`) or a
- * name, `i`, `total` or literal of magnitude 2^24 or more, past which a float skips integers. `tick` is the clock
- * `g.uptime` reads (lv_tick_get()): reduce it with `%` before any trig. Each name resolves once through `lookup`
- * (NULL if none). Never fails: a /0 or unknown name is 0. */
+ * name, `i`, `total` or literal of magnitude 2^24 or more, past which a float skips integers (a `g.uptime` one
+ * mostly still runs narrow, in lumilang_expr.inc's own int32 fast path, same number). `tick` is the clock
+ * `g.uptime` reads (lv_tick_get()): reduce it with `%` before any trig. Each name resolves once through
+ * `lookup` (NULL if none). Never fails: a /0 or unknown name is 0. */
 double lumiexpr_eval(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick,
                   lumiexpr_lookup_fn lookup, void *user);
 
