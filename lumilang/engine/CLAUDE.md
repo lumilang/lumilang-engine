@@ -45,6 +45,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `lumilang.c` — mixed: split pending
   - document parse, adoption, given state
   - screen build/replace and sheet slots: the `lumilang_render*` entry points
+  - the frame hook: once per LVGL refresh, the fresh gates, shapes, caches, routes and line repaints in order (`line_frame_*`)
   - the patch pass: a state change walked into widgets (`patch_*`, `fast_patch`)
   - retheme (`recolour_*`)
   - test-only `lumilang_*_debug` counters
@@ -74,7 +75,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `lumilang_route.inc` — glue between routed lines and `theme/lumilang_route.c`; not the router itself.
 - `lumilang_poly_raster.inc` — a polygon's one-pass fill by covered area, straight into the layer's buffer; not which edges it shares.
 - `lumilang_cache.inc` — `cache`: a surface copied once into PSRAM and blitted, and the copies shapes groups keep; not drawing a node.
-- `lumilang_line_frame.inc` — a `line`'s layout, the repaint it marks, frame hook, settle, trend push and free; not pixels.
+- `lumilang_line_frame.inc` — a `line`'s layout, the repaint it marks, settle, trend push and free; not pixels or the frame hook (`lumilang.c`).
 - `lumilang_line_draw.inc` — a `line`'s fill and stroke pixels, clipping, draw callback and the style that sets them; not layout or repaint marking.
 - `lumilang_image_bin.inc` — an LVGL binary image: its header, the formats taken, the bytes a header promises; not a node or a store.
 - `lumilang_icons.inc` — the icon store a name is asked of, lumilang's own RAM store, reclaim on the UI task; not the `image` node.

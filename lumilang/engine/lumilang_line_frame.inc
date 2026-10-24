@@ -1,5 +1,5 @@
-/* A `line`'s life: layout against the live box, the repaint it marks, the frame
- * hook, settle, trend push and free. A part of lumilang.c. */
+/* A `line`'s life: layout against the live box, the repaint it marks, settle,
+ * trend push and free. A part of lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
 #error "lumilang_line_frame.inc is a part of lumilang.c, not a unit of its own"
 #endif
@@ -131,42 +131,6 @@ static void line_repaint(line_draw_t *ld, const line_was_t *was, bool moved_pts,
     if (!s_n_line_dirty) lv_obj_invalidate_area(lv_screen_active(), &a);
     s_inval_owned = false;
     line_dirty_add(&a);
-}
-
-static void fresh_flush(void);   /* lumilang_ink.inc */
-
-/* Once per frame, before LVGL reads its invalid areas: routes that moved are
- * re-taken, and this frame's moved lines become one invalid area. */
-/* @cost O(routes x pts^2 + groups x shapes x ptx x instr) per frame; routes = connector lines, groups pended this frame */
-static void line_frame_cb(lv_event_t *e)
-{
-    (void) e;
-    fresh_flush();   /* a gate built outside a patch's layout */
-    shapes_snap_release();   /* masks a draw outside a refresh left */
-    cache_refresh_start();
-    lumilang_route_refresh();
-    shapes_flush_pending();
-    line_dirty_flush();
-}
-
-/* @cost O(held) per refresh; as shapes_snap_release */
-static void line_frame_ready_cb(lv_event_t *e)
-{
-    (void) e;
-    shapes_snap_release();
-}
-
-/* Hooked once per render (render_tree()), on the display, which outlives every
- * screen but not always the hook: removing before adding stays idempotent when a
- * new display lands where the old one was. @req UI-37 */
-static void line_frame_hook(void)
-{
-    lv_display_t *disp = lv_display_get_default();
-    if (!disp) return;
-    lv_display_remove_event_cb_with_user_data(disp, line_frame_cb, NULL);
-    lv_display_remove_event_cb_with_user_data(disp, line_frame_ready_cb, NULL);
-    lv_display_add_event_cb(disp, line_frame_cb, LV_EVENT_REFR_START, NULL);
-    lv_display_add_event_cb(disp, line_frame_ready_cb, LV_EVENT_REFR_READY, NULL);
 }
 
 static uint32_t s_layouts;
