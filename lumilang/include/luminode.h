@@ -314,6 +314,11 @@ static inline unsigned luminode_packed_len(const luminode_doc_t *d, uint16_t h) 
 /* The node after `h` in preorder, past a packed array's pairs and a wide value's high half, which are not nodes. */
 static inline uint16_t luminode_step(const luminode_doc_t *d, uint16_t h)
 { return (uint16_t) (h + (luminode_packed(d, h) ? luminode_at(d, h)->pl : luminode_meta(d, h) & LUMINODE_F_WIDE ? 2u : 1u)); }
+/* The handle just past `handle`'s subtree: a container's payload is its size. */
+static inline uint16_t luminode_end(const luminode_doc_t *doc, uint16_t handle)
+{
+    return luminode_container(luminode_meta(doc, handle)) ? (uint16_t) (handle + luminode_at(doc, handle)->pl) : luminode_step(doc, handle);
+}
 /* Pair `k` of a packed array, in hundredths. */
 static inline void luminode_packed_pair(const luminode_doc_t *d, uint16_t h, unsigned k, uint16_t *x, uint16_t *y)
 {

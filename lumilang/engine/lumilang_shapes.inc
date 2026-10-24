@@ -83,7 +83,7 @@ typedef struct { const char *name; uint32_t sig; uint16_t s; uint8_t len; bool l
 struct shapes_s {
     lv_obj_t *obj;
     const luminode_doc_t *doc, *state;   /* `state`: the build's, read only until this is the screen's document */
-    uint16_t node, last;              /* the group and its subtree's last handle */
+    uint16_t node, end;               /* the group and the handle just past its subtree */
     uint16_t n;
     uint8_t n_bind, cap_bind, n_rep;
     bool tick, pending, child_eased, active[N_CLASSES];
@@ -212,16 +212,6 @@ static uint8_t value_reads(const shapes_t *g, lumiv_t v)
     if (e && e->uses_tick) r |= READ_TICK;
     LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS) r |= value_reads(g, k);
     return r;
-}
-
-static uint16_t subtree_last(lumiv_t v)
-{
-    uint16_t last = v.h;
-    LUMIV_FOREACH(k, v) {
-        uint16_t l = subtree_last(k);
-        if (l > last) last = l;
-    }
-    return last;
 }
 
 /* ---------------------------------------------------------- the paint --- */
@@ -1138,7 +1128,7 @@ static void shapes_unpend(shapes_t *g)
 static bool shapes_feeds(lv_obj_t *o, uint16_t binding, uint16_t scope)
 {
     shapes_t *g = shapes_of(o);
-    if (!g || binding <= g->node || binding > g->last || scope != LUMIS_INDEX(g->scope)) return false;
+    if (!g || binding <= g->node || binding >= g->end || scope != LUMIS_INDEX(g->scope)) return false;
     bool named = false;
     for (uint8_t k = 0; k < g->n_bind; k++) named |= g->bind[k].h == binding;
     g->child_eased |= !named;
@@ -1976,30 +1966,36 @@ static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
         return NULL;
     }
     *g = (shapes_t) { .obj = o, .doc = c->doc, .state = c->state.d, .node = node.h,
-                      .last = subtree_last(node), .lay_w = -1, .lay_h = -1,
+                      .end = luminode_end(node.d, node.h), .lay_w = -1, .lay_h = -1,
                       .outline = lumilang_token("outline"), .scope = node.s,
                       .bind = (shapes_bind_t *) ((char *) g + at), .cap_bind = (uint8_t) nb };
     memcpy(g->active, c->active, sizeof g->active);
     return g;
 }
 
+/* Whether expression text `text` names `g.uptime`, `tick` or `progress`. */
+/* @cost O(len) per call; len <= 200 (an expression's text); bounded: one cursor, lumiexpr_name_end() advances it */
+static bool text_reads_tick(lumiv_t text)
+{
+    unsigned len = 0;
+    const char *chars = lumiv_is_str(text) ? lumiv_span(text, &len) : NULL;
+    for (unsigned at = 0; chars && at < len; at++) {   /* only a name's first letter can start one of the three */
+        const char *name = chars + at;
+        if ((*name != 't' && *name != 'p' && *name != 'g') || (at && (lumiexpr_is_alnum(name[-1]) || name[-1] == '.'))) continue;
+        unsigned length = (unsigned) (lumiexpr_name_end(name, chars + len) - name);
+        if ((length == 4 && !memcmp(name, "tick", 4)) || (length == 8 && (!memcmp(name, "progress", 8) || !memcmp(name, "g.uptime", 8))))
+            return true;
+        at += length - 1;
+    }
+    return false;
+}
+
 /* Whether any `expr` under `v`, points included, names `g.uptime`, `tick` or `progress`: known before the children compile. */
-/* @cost O(len) per call; len = the subtree's expression text; bounded: one cursor */
+/* @cost O(nodes + len) per call; nodes = the subtree's, len = its expression text; bounded: one cursor */
 LUMILANG_HOT static bool subtree_reads_tick(lumiv_t v)
 {
-    lumiv_t e = lumiv_get(v, LUMIK_EXPR);
-    if (lumiv_is_str(e)) {
-        unsigned len = 0;
-        const char *s = lumiv_span(e, &len);
-        for (unsigned i = 0; i < len; i++) {   /* only a name's first letter can start one of the three */
-            if ((s[i] != 't' && s[i] != 'p' && s[i] != 'g') || (i && (lumiexpr_is_alnum(s[i - 1]) || s[i - 1] == '.'))) continue;
-            unsigned n = (unsigned) (lumiexpr_name_end(s + i, s + len) - (s + i));
-            if ((n == 4 && !memcmp(s + i, "tick", 4)) || (n == 8 && (!memcmp(s + i, "progress", 8) || !memcmp(s + i, "g.uptime", 8))))
-                return true;
-            i += n - 1;
-        }
-    }
-    LUMIV_FOREACH(k, v) if (subtree_reads_tick(k)) return true;
+    for (uint16_t node = luminode_step(v.d, v.h), end = luminode_end(v.d, v.h); node < end; node = luminode_step(v.d, node))
+        if (luminode_key(v.d, node) == LUMIK_EXPR && text_reads_tick(lumiv_val(lumiv_in(v, node)))) return true;
     return false;
 }
 
