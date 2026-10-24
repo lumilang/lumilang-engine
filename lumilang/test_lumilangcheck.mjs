@@ -1129,7 +1129,8 @@ function testPoolBudget() {
   for (const [col, fcBudget] of [[0, fc.BUDGET_BYTES], [1, fc.BUDGET_BYTES_64]]) {
     const want = { node_max: pair(h, "LUMILANG_NODE_BYTES_MAX")[col], screen: pair(h, "LUMILANG_SCREEN_BYTES")[col],
       reserve: def(h, "LUMILANG_POOL_RESERVE"), grid_cell: def(inc, "LUMILANG_GRID_CELL_BYTES"),
-      binding_text: Number((/lumiv_ok\(text\) \? (\d+) : 0/.exec(inc) || [])[1]) };
+      binding_text: Number((/lumiv_ok\(text\) \? (\d+) : 0/.exec(inc) || [])[1]),
+      at: pair(inc, "LUMILANG_AT_BYTES")[col], at_attribute: pair(inc, "LUMILANG_AT_ATTRIBUTE_BYTES")[col], at_box: pair(inc, "LUMILANG_AT_BOX_BYTES")[col] };
     if (JSON.stringify(fcBudget) !== JSON.stringify(want)) fail(`BUDGET_BYTES[${col}] ${JSON.stringify(fcBudget)} != the panel's ${JSON.stringify(want)}`);
   }
   const tables = [{}, {}], body = /static size_t node_bytes\(int t\)\s*\{([\s\S]*?)\n\}/.exec(inc)[1];
@@ -1167,6 +1168,12 @@ function testPoolBudget() {
   if (bytes(pages) !== fc.BUDGET_BYTES.screen + 2 * fc.NODE_BYTES.col + 3 * fc.NODE_BYTES.spacer) fail("a board's manifest is not charged the 32-bit table");
   const list = (extra, classes) => bytes({ type: "col", each: { $: "xs", limit: 64 }, children: [box], ...extra }, classes);
   if (list({ class: "flow" }, { flow: { wrap: true } }) !== list({ wrap: true })) fail("a class's `wrap` does not keep an each's whole limit");
+  // #3360: `at`, its own or a size class's, costs each widget its carrier and each box one record, as at_bytes() charges it.
+  const B = fc.BUDGET_BYTES, kids = (...list) => bytes({ type: "box", children: list });
+  const label = { type: "label", text: "x" }, held = { type: "box" };
+  if (kids({ ...label, at: [0, 0] }) - kids(label) !== B.at_attribute + B.at_box) fail("a placed label is not charged its spec attr and its box's record");
+  if (kids({ ...held, when: { wide: { at: [50, 50] } } }) - kids(held) !== B.at + B.at_box) fail("a size class's `at` is not charged");
+  if (kids({ ...held, at: [0, 0] }, { ...held, at: [9, 9] }) - kids(held, held) !== 2 * B.at + B.at_box) fail("a box's record is charged more than once");
 }
 
 const tests = [testNotesAreIgnored, testScopedClasses, testImageRules, testIconRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testPressTrackRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testShapesMax, testEachRules,

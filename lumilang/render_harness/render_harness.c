@@ -760,6 +760,7 @@ static void pool_hold(size_t limit)
 {
     lv_mem_monitor_t monitor;
     lv_mem_monitor(&monitor);
+    limit = limit ? (size_t) HOST_POOL_BYTES((uint64_t) limit) : 0;   /* a board's pool, grown as lv_host_pool.h grows it */
     if (!limit || limit >= monitor.total_size) return;
     int ceiling = lumilang_max_nodes();   /* derived from the whole pool, once */
     if (!lv_malloc(monitor.total_size - limit)) {

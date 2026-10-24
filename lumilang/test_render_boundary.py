@@ -277,6 +277,7 @@ PORT = [
     "panel/main/lvhook/lv_pool_alloc.c",
     "plugin/host/board/host_board.c",
     "plugin/host/render/fb_format.h",   # the host renderers' flush and draw buffer, in the board's format
+    "plugin/host/lv_host_pool.h",   # CAP-1: the host LVGL's pool size, as the board's sdkconfig sets the panel's
 ]
 
 # What the port may name, and nothing else. Prefixes for the four families
@@ -309,6 +310,8 @@ PORT_NAMES = {
     "lv_color_format_t", "LV_COLOR_INDEXED_PALETTE_SIZE", "lv_color32_t",
     # lvhook/lv_assert_hook.c: how LVGL dies on a failed assert (restart, not a freeze), the pool it reports.
     "LV_ASSERT_HANDLER", "lv_mem_monitor", "lv_mem_monitor_t",
+    # lv_host_pool.h: the pool a 64-bit host brings LVGL up with, so it admits what a board admits (CAP-1).
+    "LV_MEM_SIZE",
 }
 
 # 3. The double, and the test that asserts against it. lvmock/ carries its

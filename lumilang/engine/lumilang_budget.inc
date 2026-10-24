@@ -199,6 +199,45 @@ static size_t hit_bytes(lumiv_t hit)
     return lumiv_ok(hit) ? LUMILANG_HIT_BYTES_BASE + LUMILANG_HIT_PIECE_BYTES * (lumiv_is_arr(hit) ? lumiv_len(hit) : 1) : 0;
 }
 
+/* `at`: apply_at()'s carrier, an event record, and on a kind built without one the spec attr it allocates; once a
+ * box, the box's resize record. Each the dearest kind measured, plus 1/8 (benchmarks/at-carrier.yml); lumilangcheck
+ * charges the same (#3360). @req CAP-1 */
+#define LUMILANG_AT_BYTES           LUMILANG_BYTES(64, 112)    /* a kind that holds a spec attr already */
+#define LUMILANG_AT_ATTRIBUTE_BYTES LUMILANG_BYTES(128, 224)   /* label, spacer, bar, toggle and any kind not measured */
+#define LUMILANG_AT_BOX_BYTES       LUMILANG_BYTES(80, 96)     /* box_resized on the box, once */
+static bool s_at_box_charged;   /* the box whose children are walked has paid LUMILANG_AT_BOX_BYTES */
+
+/* The box record a walk of copies is about to pay, and once walked, whether it did: the record is paid once, not
+ * once a copy. at_box_paid(at_box_due()) around the copy walked. */
+static size_t at_box_due(void) { return s_at_box_charged ? 0 : LUMILANG_AT_BOX_BYTES; }
+static size_t at_box_paid(size_t due) { return s_at_box_charged ? due : 0; }
+
+/* Whether a kind is built with a spec attr already, so `at` adds its carrier alone. */
+static bool at_kind_holds_attribute(int type)
+{
+    switch (type) {
+    case LUMIVV_BOX: case LUMIVV_ROW: case LUMIVV_COL: case LUMIVV_BUTTON: case LUMIVV_ARC: case LUMIVV_SCALE:
+    case LUMIVV_INPUT: case LUMIVV_SHAPES: case LUMIVV_SLIDER: case LUMIVV_IMAGE:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/* What `at` adds to `node`, placed in any size class: its own, or a `when` patch's (patched_node()). */
+/* @cost O(N_CLASSES) per node; bounded: N_CLASSES is 6 */
+static size_t at_bytes(lumiv_t node, int type)
+{
+    bool placed = lumiv_ok(lumiv_get(node, LUMIK_AT));
+    lumiv_t when = lumiv_get(node, LUMIK_WHEN);
+    for (int class_index = 0; !placed && lumiv_ok(when) && class_index < N_CLASSES; class_index++)
+        placed = lumiv_ok(lumiv_get(lumiv_get(when, LUMIK_CLASS_FIRST + class_index), LUMIK_AT));
+    if (!placed) return 0;
+    size_t bytes = at_box_due();
+    s_at_box_charged = true;
+    return bytes + (at_kind_holds_attribute(type) ? LUMILANG_AT_BYTES : LUMILANG_AT_ATTRIBUTE_BYTES);
+}
+
 static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes);
 
 /* The cells a grid child takes: build places every widget a repeat makes in a
@@ -220,9 +259,11 @@ static size_t cost_repeat(const cost_ctx_t *cc, lumiv_t node, lumiv_t kids, int 
     cost_ctx_t copy = *cc;   /* a repeat of instances: its copies cost as copy 0 does */
     uint16_t c0 = lumis_copy(cc->t, node.h, cc->fs, 0);
     if (c0) copy.fs = c0;
+    size_t box = at_box_due();
     LUMIV_FOREACH(k, kids) each_bytes += cost_walk(&copy, k, &one);
+    box = at_box_paid(box);
     *nodes += one * repeat_count(node);
-    return (size_t) repeat_count(node) * each_bytes;
+    return (size_t) repeat_count(node) * (each_bytes - box) + box;
 }
 
 /* The realised window, not `max`, and IT CANNOT UNDER-ESTIMATE: it cannot be
@@ -316,7 +357,7 @@ static size_t cost_pages(const cost_ctx_t *cc, lumiv_t kids, const page_t *pg, s
 {
     size_t sum = 0, most = 0;
     int sum_n = 0, most_n = 0;
-    bool distinct = true;
+    bool distinct = true, entry_box = s_at_box_charged, any_box = entry_box;
     LUMIV_FOREACH(k, kids) {
         page_t a;
         if (!page_of(k, &a) || !same_key(&a, pg)) continue;
@@ -326,12 +367,15 @@ static size_t cost_pages(const cost_ctx_t *cc, lumiv_t kids, const page_t *pg, s
             if (page_of(j, &b) && same_key(&b, pg) && b.n == a.n) distinct = false;
         }
         int n = 0;
+        s_at_box_charged = entry_box;   /* the dearest page is picked, so each pays the box record itself */
         size_t bytes = cost_kid(cc, k, cell, &n);
+        any_box |= s_at_box_charged;
         sum += bytes;
         sum_n += n;
         if (bytes > most) most = bytes;
         if (n > most_n) most_n = n;
     }
+    s_at_box_charged = any_box;
     *nodes += distinct ? most_n : sum_n;
     return distinct ? most : sum;
 }
@@ -346,10 +390,40 @@ static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
         s_cost_deep = true;
         return 0;
     }
+    if (!s_cost_depth) s_at_box_charged = false;   /* a walk from the top: its box has paid nothing yet */
     if (++s_cost_depth > s_cost_most) s_cost_most = s_cost_depth;
     size_t n = cost_node(cc, node, nodes);
     s_cost_depth--;
     return n;
+}
+
+/* A widget's children: an `each`'s window of its first, or every child, a run of pages as cost_pages() charges it. */
+/* @cost O(subtree) per call; each child walked once by cost_walk() */
+static size_t cost_children(const cost_ctx_t *cc, lumiv_t node, lumiv_t kids, int *nodes)   // namecheck: ok cc, the cost context every cost_* function takes
+{
+    lumiv_t each = lumiv_get(node, LUMIK_EACH);
+    if (lumiv_is_obj(each) && lumiv_is_arr(kids) && lumiv_len(kids)) {
+        int charged = each_charge(cc, node, each);
+        int one = 0;
+        size_t box = at_box_due();
+        size_t each_bytes = cost_walk(cc, lumiv_at(kids, 0), &one);
+        box = at_box_paid(box);
+        if (cost_cols(cc, node))
+            each_bytes += LUMILANG_GRID_CELL_BYTES;
+        *nodes += one * charged;
+        return (size_t) charged * (each_bytes - box) + box;
+    }
+
+    /* Off the document's `columns`, not the resolved size class: a ceiling that
+     * moved with the geometry would not be a ceiling. */
+    size_t cell = cost_cols(cc, node) ? LUMILANG_GRID_CELL_BYTES : 0;
+    size_t bytes = 0;
+    LUMIV_FOREACH(k, kids) {
+        page_t pg;
+        if (!page_of(k, &pg)) bytes += cost_kid(cc, k, cell, nodes);
+        else if (page_first(kids, k, &pg)) bytes += cost_pages(cc, kids, &pg, cell, nodes);
+    }
+    return bytes;
 }
 
 static size_t cost_node(const cost_ctx_t *cc, lumiv_t node, int *nodes)
@@ -369,29 +443,12 @@ static size_t cost_node(const cost_ctx_t *cc, lumiv_t node, int *nodes)
 
     if (type == LUMIVV_REPEAT) return cost_repeat(cc, node, kids, nodes);
 
-    size_t own = own_cost(type, text, nodes) + hit_bytes(lumiv_get(node, LUMIK_HIT));
+    size_t own = own_cost(type, text, nodes) + hit_bytes(lumiv_get(node, LUMIK_HIT)) + at_bytes(node, type);
     if (type == LUMIVV_SHAPES) return own;   /* @req UI-59 */
-
-    lumiv_t each = lumiv_get(node, LUMIK_EACH);
-    if (lumiv_is_obj(each) && lumiv_is_arr(kids) && lumiv_len(kids)) {
-        int charged = each_charge(cc, node, each);
-        int one = 0;
-        size_t each_bytes = cost_walk(cc, lumiv_at(kids, 0), &one);
-        if (cost_cols(cc, node))
-            each_bytes += LUMILANG_GRID_CELL_BYTES;
-        *nodes += one * charged;
-        return own + (size_t) charged * each_bytes;
-    }
-
-    /* Off the document's `columns`, not the resolved size class: a ceiling that
-     * moved with the geometry would not be a ceiling. */
-    size_t cell = cost_cols(cc, node) ? LUMILANG_GRID_CELL_BYTES : 0;
-
-    LUMIV_FOREACH(k, kids) {
-        page_t pg;
-        if (!page_of(k, &pg)) own += cost_kid(cc, k, cell, nodes);
-        else if (page_first(kids, k, &pg)) own += cost_pages(cc, kids, &pg, cell, nodes);
-    }
+    bool outer_box = s_at_box_charged;   /* this node is the box its children's `at` pay a record to */
+    s_at_box_charged = false;
+    own += cost_children(cc, node, kids, nodes);
+    s_at_box_charged = outer_box;
     return own;
 }
 
