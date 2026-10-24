@@ -41,6 +41,7 @@ Not the alternatives it beat. Requirement IDs are fine here.
     node generate.mjs --print      # a ported example's document with its `_comment` notes
     sh ../render.sh <name>         # every geometry in renders.conf
     python3 ../renderlock.py update [name...]  # render.sh, then those examples' renders.lock lines; CI fails a stale PNG
+    python3 check_boards.py --all [--write]   # every example on every board; a refusal on a board is held in boards.json
 
 A document kept past the device's budget on purpose (examples may exceed a
 board to show where the architecture has to grow) goes in the example's
