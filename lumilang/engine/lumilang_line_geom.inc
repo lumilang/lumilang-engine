@@ -283,15 +283,6 @@ static int edge_strips(const lv_area_t *from, const lv_area_t *to, int32_t reach
     return n;
 }
 
-/* cos and sin of a turn in degrees, from the expressions' trig memo: most shapes turn by 0 or by last frame's angle. */
-static void line_turn(float turn, float *cr, float *sr)
-{
-    *cr = 1.0f, *sr = 0.0f;
-    if (turn == 0.0f) return;
-    *cr = (float) lumiexpr_trig_memo_narrow(LUMIEXPR_OP_COS, turn);
-    *sr = (float) lumiexpr_trig_memo_narrow(LUMIEXPR_OP_SIN, turn);
-}
-
 /* `u` hundredths of a percent of `w` px as the double path rounds it (every u, w <= 4096 checked); false at a tie. */
 #define LINE_PX_EXACT 4096
 static inline bool line_px(uint16_t u, int32_t w, int32_t *px)
@@ -302,9 +293,175 @@ static inline bool line_px(uint16_t u, int32_t w, int32_t *px)
 }
 
 /* Whether line_px() places the points: integers are exact and cheaper than an esp32c3's soft float, every band. */
-static bool line_ints(const line_draw_t *ld, float turn, int32_t w, int32_t h)
+static bool line_ints(const line_draw_t *line, bool unturned, int32_t width, int32_t height)
 {
-    return ld->packed && turn == 0.0f && !ld->polar && w >= 0 && h >= 0 && w <= LINE_PX_EXACT && h <= LINE_PX_EXACT;
+    return line->packed && unturned && !line->polar && width >= 0 && height >= 0 && width <= LINE_PX_EXACT
+        && height <= LINE_PX_EXACT;
+}
+
+/* A packed point's pair (`across`, `down` hundredths of a percent), placed exactly by line_px() (a tie as the double
+ * path places it). */
+static lv_point_precise_t line_px_point(uint16_t across, uint16_t down, int32_t width, int32_t height)
+{
+    int32_t px, py;
+    if (!(line_px(across, width, &px) & line_px(down, height, &py))) {   /* a tie rounds as the double path placed it */
+        double xd = across / 100.0 * width / 100.0, yd = down / 100.0 * height / 100.0;
+        double cxd = width / 2.0, cyd = height / 2.0;
+        px = (int32_t) lround(cxd + (xd - cxd));
+        py = (int32_t) lround(cyd + (yd - cyd));
+    }
+    return (lv_point_precise_t) { px, py };
+}
+
+#ifndef LUMILANG_LINE_Q16
+#define LUMILANG_LINE_Q16 LUMILANG_SOFT_FLOAT   /* integer points where float is soft (esp32c3); an FPU keeps float */
+#endif
+
+#if LUMILANG_LINE_Q16
+/* Turned, polar and expression points in integers, no soft float (#3409): pixels in Q16, a percent in Q24, a turn's
+ * cos and sin in Q27 from lumilang_math.h's table at its 1/4096 degree step. Within 2^-16 px of the float path but
+ * for its own rounding, so a point at a rounding tie may land 1 px over. @req UI-50 */
+#define LINE_Q27 (1 << 27)
+#define LINE_BOX_MAX 12800   /* a side past it projects as this: |w| * 2^24 / 100 stays in 32 bits */
+
+/* round(number x 2^bits), halves away from zero, from its bits; NaN reads 0 and a result past 2^31 holds there. */
+static int32_t line_fixed(float number, int bits)
+{
+    uint32_t raw;
+    memcpy(&raw, &number, sizeof raw);
+    uint32_t exponent = raw >> 23 & 0xFFu, mantissa = (raw & 0x7FFFFFu) | 0x800000u;
+    if (exponent == 0xFFu && (raw & 0x7FFFFFu)) return 0;
+    int shift = (int) exponent - 150 + bits;   /* |number| x 2^bits = mantissa x 2^shift */
+    uint32_t magnitude = shift > 7 ? 0x7FFFFFFFu
+                       : shift >= 0 ? mantissa << shift
+                       : shift < -24 || !exponent ? 0 : (mantissa + (1u << (-shift - 1))) >> -shift;
+    return raw >> 31 ? -(int32_t) magnitude : (int32_t) magnitude;
+}
+
+/* sin of `steps` 1/4096 degrees in Q27: fx_sin_u()'s interpolation before its float divide. */
+static int32_t line_sin_q27(int32_t steps)
+{
+    steps %= FX_TURN;
+    if (steps < 0) steps += FX_TURN;
+    int32_t degree = steps / FX_STEPS, fraction = steps % FX_STEPS;
+    int32_t low = fx_sin_deg(degree), high = fx_sin_deg(degree + 1);
+    return low * FX_STEPS + (high - low) * fraction;
+}
+
+/* cos and sin of `degrees` in Q27, at the step fx_sin_d() takes for it; 0 for both past 1e15, as there. */
+/* @cost O(shift) per call; shift <= 38: past 1e15 (2^50 degrees, mantissa x 2^38 steps) it returns first */
+static void line_cos_sin(float degrees, int32_t *cos_q27, int32_t *sin_q27)
+{
+    uint32_t raw;
+    memcpy(&raw, &degrees, sizeof raw);
+    *cos_q27 = *sin_q27 = 0;
+    if ((raw & 0x7FFFFFFFu) > 0x58635FA9u) return;   /* past 1e15f, the infinities, NaN */
+    int shift = (int) (raw >> 23 & 0xFFu) - 150 + 12;
+    int32_t steps;
+    if (shift <= 7) {
+        steps = line_fixed(degrees, 12) % FX_TURN;
+    } else {   /* past 2^18 degrees a float is whole steps, its mantissa x 2^shift: reduced as fmod() reduces it */
+        uint32_t rest = ((raw & 0x7FFFFFu) | 0x800000u) % FX_TURN;
+        while (shift-- > 0) rest = rest * 2u % FX_TURN;
+        steps = raw >> 31 ? -(int32_t) rest : (int32_t) rest;
+    }
+    *sin_q27 = line_sin_q27(steps);
+    *cos_q27 = line_sin_q27(steps + 90 * FX_STEPS);
+}
+
+/* A side's px per percent, Q24: round(|length| x 2^24 / 100) with length's sign. */
+static int32_t line_scale(int32_t length)
+{
+    uint32_t side = (uint32_t) (length < 0 ? -length : length);
+    if (side > LINE_BOX_MAX) side = LINE_BOX_MAX;
+    int32_t scale = (int32_t) (side * 167772u + (side * 16u + 50u) / 100u);   /* 2^24 / 100 = 167772.16 */
+    return length < 0 ? -scale : scale;
+}
+
+/* Q16 px of a percent with `bits` fraction bits along a side scaled by line_scale(). */
+static int64_t line_q16(int32_t percent, int bits, int32_t scale)
+{
+    return ((int64_t) percent * scale + (1ll << (bits + 7))) >> (bits + 8);
+}
+
+/* Q16 px of `hundredths` of a percent of `length` px <= LINE_PX_EXACT: x 65536 / 10000, the multiplier in Q32. */
+static int64_t line_packed_q16(uint16_t hundredths, int32_t length)
+{
+    uint64_t product = (uint64_t) ((uint32_t) hundredths * (uint32_t) length);
+    return (int64_t) ((product * 28147497671ull + (1ull << 31)) >> 32);
+}
+
+/* lroundf() of a Q16 value: halves away from zero. */
+static int32_t line_round_q16(int64_t value)
+{
+    return (int32_t) (value >= 0 ? (value + 32768) >> 16 : -((-value + 32768) >> 16));
+}
+
+/* pt[] from src[]: a polar point measured from the box centre, then every point turned by `rot` about it, in pixels
+ * so a turn is rigid in any box. True if a pixel moved. @req UI-50 */
+/* @cost O(pts) per patch; pts <= 32; bounded: line_cos_sin()'s reduction is at most 38 doublings */
+static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
+{
+    float turn = ld->rot;
+    uint32_t spin;
+    memcpy(&spin, &ld->spin, sizeof spin);
+    if (spin & 0x7FFFFFFFu) turn += ld->spin;   /* a look's turn: one float add, as the float path's */
+    int32_t cos_q27 = LINE_Q27, sin_q27 = 0;
+    uint32_t bits;
+    memcpy(&bits, &turn, sizeof bits);
+    if (bits & 0x7FFFFFFFu) line_cos_sin(turn, &cos_q27, &sin_q27);
+    bool turned = cos_q27 != LINE_Q27 || sin_q27 != 0, moved = false;
+    bool ints = line_ints(ld, !turned, w, h), exact = w >= 0 && h >= 0 && w <= LINE_PX_EXACT && h <= LINE_PX_EXACT;
+    int32_t scale_x = line_scale(w), scale_y = line_scale(h);
+    int64_t centre_x = (int64_t) w << 15, centre_y = (int64_t) h << 15;   /* the box centre, Q16 */
+    const float *src = line_src(ld);
+    for (int index = 0; index < ld->n; index++) {
+        int64_t x, y;
+        if (ld->packed) {
+            uint16_t u = 0, v = 0;
+            luminode_packed_pair(ld->packed_pts.d, ld->packed_pts.h, (unsigned) index, &u, &v);
+            if (ints) {
+                lv_point_precise_t point = line_px_point(u, v, w, h);
+                moved |= point.x != ld->pt[index].x || point.y != ld->pt[index].y;
+                ld->pt[index] = point;
+                continue;
+            }
+            if (exact) {
+                x = line_packed_q16(u, w);
+                y = line_packed_q16(v, h);
+            } else {   /* a side past LINE_PX_EXACT: hundredths of a percent as a Q16 percent, u x 2^16 / 100 */
+                x = line_q16((int32_t) (((uint32_t) u * 16384u + 12u) / 25u), 16, scale_x);
+                y = line_q16((int32_t) (((uint32_t) v * 16384u + 12u) / 25u), 16, scale_y);
+            }
+        } else if (ld->polar >> index & 1u) {
+            int32_t radius = line_fixed(src[2 * index], 24), cos_at, sin_at;   /* 0..50 (line_pt_put()) */
+            line_cos_sin(src[2 * index + 1], &cos_at, &sin_at);
+            int32_t half = 50 << 24;
+            x = line_q16(half + (int32_t) (((int64_t) radius * cos_at + (1 << 26)) >> 27), 24, scale_x);
+            y = line_q16(half + (int32_t) (((int64_t) radius * sin_at + (1 << 26)) >> 27), 24, scale_y);
+        } else {
+            x = line_q16(line_fixed(src[2 * index], 24), 24, scale_x);   /* 0..100 (line_pt_put()) */
+            y = line_q16(line_fixed(src[2 * index + 1], 24), 24, scale_y);
+        }
+        if (turned) {
+            int64_t dx = x - centre_x, dy = y - centre_y;
+            x = centre_x + ((dx * cos_q27 - dy * sin_q27 + (1 << 26)) >> 27);
+            y = centre_y + ((dx * sin_q27 + dy * cos_q27 + (1 << 26)) >> 27);
+        }
+        lv_point_precise_t point = { line_round_q16(x), line_round_q16(y) };
+        moved |= point.x != ld->pt[index].x || point.y != ld->pt[index].y;
+        ld->pt[index] = point;
+    }
+    return moved;
+}
+#else
+/* cos and sin of a turn in degrees, from the expressions' trig memo: most shapes turn by 0 or by last frame's angle. */
+static void line_turn(float turn, float *cr, float *sr)
+{
+    *cr = 1.0f, *sr = 0.0f;
+    if (turn == 0.0f) return;
+    *cr = (float) lumiexpr_trig_memo_narrow(LUMIEXPR_OP_COS, turn);
+    *sr = (float) lumiexpr_trig_memo_narrow(LUMIEXPR_OP_SIN, turn);
 }
 
 /* pt[] from src[]: a polar point measured from the box centre, then every
@@ -318,21 +475,16 @@ static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
     bool turned = cr != 1.0f || sr != 0.0f;
     const float *src = line_src(ld);
     bool moved = false;
-    bool ints = line_ints(ld, turn, w, h);
+    bool ints = line_ints(ld, turn == 0.0f, w, h);
     for (int k = 0; k < ld->n; k++) {
         float a, b, x, y;
         uint16_t u = 0, v = 0;
         if (ld->packed) {
             luminode_packed_pair(ld->packed_pts.d, ld->packed_pts.h, (unsigned) k, &u, &v);
             if (ints) {
-                int32_t px, py;
-                if (!(line_px(u, w, &px) & line_px(v, h, &py))) {   /* a tie rounds as the double path placed it */
-                    double xd = u / 100.0 * w / 100.0, yd = v / 100.0 * h / 100.0, cxd = w / 2.0, cyd = h / 2.0;
-                    px = (int32_t) lround(cxd + (xd - cxd));
-                    py = (int32_t) lround(cyd + (yd - cyd));
-                }
-                moved |= px != ld->pt[k].x || py != ld->pt[k].y;
-                ld->pt[k] = (lv_point_precise_t) { px, py };
+                lv_point_precise_t point = line_px_point(u, v, w, h);
+                moved |= point.x != ld->pt[k].x || point.y != ld->pt[k].y;
+                ld->pt[k] = point;
                 continue;
             }
             a = (float) u / 100.0f;
@@ -362,6 +514,7 @@ static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
     }
     return moved;
 }
+#endif
 
 /* The points' bounding box, inclusive of the last point. */
 /* @cost O(pts) per call; pts <= 32 */
