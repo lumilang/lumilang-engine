@@ -40,6 +40,8 @@ bool lumilang_keyboard_key(lv_obj_t *sheet, int index, lv_area_t *area, char nam
 
 /* A text node's own object (lumilang_text.inc): whether `object` is one, and its text as drawn (until the next draw), NULL for anything else. */
 bool lumilang_text_is(lv_obj_t *object);
+/* An `arc` node's own object (lumilang_arc.inc). @req UI-124 */
+bool lumilang_arc_is(lv_obj_t *object);
 /* One text's worth of scratch for the LVGL task: a cut text being drawn, or the dump's widget text. */
 #define LUMILANG_TEXT_SCRATCH 260
 extern char lumilang_text_scratch[LUMILANG_TEXT_SCRATCH];

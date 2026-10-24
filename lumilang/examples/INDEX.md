@@ -29,6 +29,10 @@ this and see what it looks like".
   and disabled: a class's `while` looks (UI-66) and a bound `checked` (UI-56),
   with the LVGL pool per button measured in `NOTES.md` (#887). The docs
   page lets a reader press both.
+- `arc-native-vs-repeat/` — one value on an `arc` the device draws itself
+  (UI-124) beside the round cookbook's recipe 3: 51 polygons from a `repeat`
+  turned by a `drag.angle` box. Both write `v`; the arc reports through
+  `on.change`, the drag box through `on.drag_end`.
 - `animations/` — every way a look moves (UI-66): a press, a switch whose
   knob slides on an eased `at` (UI-49), `while` entries layered in list order,
   a pulse and a spin while a key holds (the fan finishes its cycle forward, UI-67), a counted entry that holds and runs

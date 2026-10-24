@@ -210,7 +210,7 @@ static void apply_paint_in(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_OPACITY)))
         lv_obj_set_style_opa(o, opa_of_percent(lumiv_int(v, 100)), sel);
     /* Guarded on the class: the label an `arc` centres takes the same class. @req UI-26 */
-    if (!lv_obj_check_type(o, &lv_arc_class)) return;
+    if (!arc_is(o)) return;
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_COLOR)))
         lv_obj_set_style_arc_color(o, token_of(v), LV_PART_INDICATOR);
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_TRACK_COLOR)))

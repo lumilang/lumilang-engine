@@ -1,68 +1,9 @@
 #pragma once
-/* Arcs, scales and needles: a sweep between two angles, its wrap, and tick and
- * needle placement. A part of lumilang.c. */
+/* Scales and needles: a sweep between two angles, its wrap, and tick and needle
+ * placement; an arc's own parts are lumilang_arc.inc. A part of lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
-
-/* ONE SWEEP, not two independent ends, and `from` == `to` is the whole
- * circle. LVGL cannot say that as a pair of background angles - it reads an
- * equal pair as a zero-length arc and draws nothing - so the full ring, the
- * shape v1 could not express at all, is spelled here as a 0..360 sweep
- * rotated to where the document said it starts. Reading the other end back
- * off the widget is what lets one class state `from` and a later one
- * `to`. @req UI-26 */
-static void apply_arc_sweep(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
-{
-    lumiv_t from = patched_in(c, st, when, LUMIK_FROM);
-    lumiv_t to   = patched_in(c, st, when, LUMIK_TO);
-    if (!lumiv_ok(from) && !lumiv_ok(to)) return;
-    int a = lumiv_is_num(from) ? lumiv_int(from, 0)
-                            : (int) lv_arc_get_bg_angle_start(o);
-    int b = lumiv_is_num(to)   ? lumiv_int(to, 0)
-                            : (int) lv_arc_get_bg_angle_end(o);
-    if (a == b) {
-        lv_arc_set_bg_angles(o, 0, 360);
-        lv_arc_set_rotation(o, a);
-    } else {
-        lv_arc_set_bg_angles(o, a, b);
-    }
-}
-
-/* An arc's stroke is not its background: LVGL paints the track into
- * LV_PART_MAIN and the swept part into LV_PART_INDICATOR, and
- * lv_theme_default reaches both directly - which is why build() has to seed
- * them and why a class could not reach them at all until now.
- *
- * GUARDED ON THE CLASS, not skipped when absent: apply_styles() runs the SAME
- * class over the label build() centres inside an `arc` carrying `text`, and
- * an arc property written onto that label would paint nothing and still cost
- * the pool a style property. @req UI-26 */
-static void apply_arc_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
-{
-    if (!lv_obj_check_type(o, &lv_arc_class)) return;
-    lumiv_t v;
-    /* arc_color/track_color: apply_paint_in(), which states share. */
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_WIDTH))) {
-        int32_t aw = length_of(c, v, LUMIK_ARC_WIDTH, "style", 0);
-        lv_obj_set_style_arc_width(o, aw, LV_PART_MAIN);
-        lv_obj_set_style_arc_width(o, aw, LV_PART_INDICATOR);
-    }
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_KNOB)) && !lumiv_is_true(v))
-        lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, LV_PART_KNOB);
-
-    apply_arc_sweep(c, o, st, when);
-
-    /* After the angles: lv_arc_set_mode() recomputes the indicator off the
-     * background sweep it finds, so a mode set first would be set against the
-     * old one. */
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_MODE))) {
-        int m = lumiv_vocab(v);
-        lv_arc_set_mode(o, m == LUMIVV_REVERSE     ? LV_ARC_MODE_REVERSE
-                         : m == LUMIVV_SYMMETRICAL ? LV_ARC_MODE_SYMMETRICAL
-                                                : LV_ARC_MODE_NORMAL);
-    }
-}
 
 /* A scale has no lit/unlit split the way an arc does - it draws ticks, not a
  * swept fill - so one colour and one weight cover the ring and every tick.
@@ -118,7 +59,7 @@ static void line_polar_point(int32_t w, int32_t h, int32_t theta_deg,
 
 /* `from`/`to` wrap the same way arc's own `from`/`to` do (SPEC.md):
  * a 12-o'clock hand states `from`==`to`==270, not a value past 360, the
- * identical case `apply_arc_sweep()` already special-cases for arc. One
+ * identical case `apply_arc_sweep()` (lumilang_arc.inc) special-cases for arc. One
  * mod-360 expression covers both a zero-difference full circle and an
  * ordinary wrap (315 to 45 is 90 degrees across the top) at once. Returns
  * the raw, unmodded degree - line_polar_point() takes cos/sin of it either
@@ -198,22 +139,6 @@ static int32_t shortest_target(int32_t old, int32_t v, int32_t range)
     int32_t fwd = ((v - old) % range + range) % range;
     int32_t bwd = range - fwd;
     return (fwd <= bwd) ? old + fwd : old - bwd;
-}
-
-/* Two getter calls, needed at both ends of the animation - the sweep's
- * shorter-direction choice and the exec_cb's per-frame wrap. One place. */
-static void arc_range(lv_obj_t *obj, int32_t *min, int32_t *range)
-{
-    *min = lv_arc_get_min_value(obj);
-    *range = lv_arc_get_max_value(obj) - *min;
-}
-
-/* A ring (arc_from == arc_to, apply_arc_sweep()), read off the widget: only a
- * ring wraps, a partial arc's short way round crosses its undrawn gap. */
-static bool arc_is_full_circle(lv_obj_t *obj)
-{
-    return (int32_t) lv_arc_get_bg_angle_end(obj)
-         - (int32_t) lv_arc_get_bg_angle_start(obj) == 360;
 }
 
 /* @req UI-30 - a `line` needle's closed loop: `from`==`to`, the convention

@@ -638,7 +638,7 @@ static void part_radii(mask_radii_t *radii, lv_obj_t *widget, lv_part_t part, in
     radius_note(radii, outer - outline);
 }
 
-/* An arc's or scale's part: its two edges and, rounded, its ends. */
+/* A scale's part: its two edges and, rounded, its ends. */
 /* @cost O(MASK_RADII) per call; three radius_note()s */
 static void arc_radii(mask_radii_t *radii, lv_obj_t *widget, lv_part_t part, int32_t radius)
 {
@@ -679,12 +679,17 @@ static lv_obj_tree_walk_res_t widget_radii(lv_obj_t *widget, void *data)
     part_radii(radii, widget, LV_PART_MAIN, half);
     part_radii(radii, widget, LV_PART_INDICATOR, half);
     part_radii(radii, widget, LV_PART_KNOB, half);
-    bool arc = lv_obj_check_type(widget, &lv_arc_class);
-    if (arc || lv_obj_check_type(widget, &lv_scale_class)) {
-        /* arcs sit on the content box; the count of distinct radii matters, not their last pixel */
+    if (arc_is(widget)) {
+        /* lumilang_arc.inc strokes track and swept part on one ring, rounded, and its knob is a disc as wide as the stroke */
+        lv_point_t centre;
+        int32_t radius = arc_centre(widget, &centre), width = ((const lumilang_arc_t *) widget)->width;
+        radius_note(radii, radius);
+        radius_note(radii, radius - width);
+        radius_note(radii, width / 2);
+    } else if (lv_obj_check_type(widget, &lv_scale_class)) {
+        /* a scale sits on the content box; the count of distinct radii matters, not their last pixel */
         int32_t radius = LV_MIN(lv_obj_get_content_width(widget), lv_obj_get_content_height(widget)) / 2;
         arc_radii(radii, widget, LV_PART_MAIN, radius);
-        if (arc) arc_radii(radii, widget, LV_PART_INDICATOR, radius - lv_obj_get_style_pad_left(widget, LV_PART_INDICATOR));
     }
     const shapes_t *group = shapes_of(widget);
     if (group) shapes_radii(radii, group);

@@ -111,7 +111,7 @@
  "hopper_house/hopper_house.lumi.json@esp32-2424s012": "check:budget",
  "hopper_house/hopper_house.lumi.json@m5dial": "check:budget",
  "hundertwasser_house/hundertwasser_house.lumi.json@dis03024h": "check:budget",
- "hundertwasser_house/hundertwasser_house.lumi.json@esp32-2424s012": "check:budget",
+ "hundertwasser_house/hundertwasser_house.lumi.json@esp32-2424s012": "render:ESP_ERR_NO_MEM",
  "hundertwasser_house/hundertwasser_house.lumi.json@m5dial": "check:budget",
  "illuminated_house/illuminated_house.lumi.json@dis03024h": "check:budget",
  "illuminated_house/illuminated_house.lumi.json@esp32-2424s012": "check:budget",

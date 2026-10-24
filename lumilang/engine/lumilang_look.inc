@@ -1282,7 +1282,7 @@ static void look_sets(ctx_t *c, look_node_t *n, look_entry_t *en, lumiv_t obj, u
     for (uint8_t lp = 0; lp < LP__N; lp++) {
         lumiv_t v = lumiv_get(obj, LOOK_OF[lp].key);
         bool drawn = lumiv_ok(v) && (lp != LP_TINT || n->image) &&
-                     ((lp != LP_ARC && lp != LP_TRACK) || lv_obj_check_type(n->obj, &lv_arc_class));
+                     ((lp != LP_ARC && lp != LP_TRACK) || arc_is(n->obj));
         if (drawn && !look_set(c, en, lp, v, in, out, curve)) return;
     }
     /* A fill on a node with none of its own paints opaque, as a class's does. */

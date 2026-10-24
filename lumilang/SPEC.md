@@ -463,6 +463,8 @@ concentric is the only placement that means anything:
 An arc is *not* a container: no cross-axis stretch, no scroll, and `each`
 stays a container's.
 
+The device draws an arc itself, one widget however it is styled: each stroke is a ring sector with round ends, and a finger on the ring turns it as a `drag` angle part does.
+
 ### A scale wraps LVGL's own tick-ring widget directly
 
 A `scale` draws a tick ring or a graduated bar, reusing LVGL's own

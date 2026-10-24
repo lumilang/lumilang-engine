@@ -187,6 +187,7 @@ RENDERER = [
     "lumilang/engine/lumilang_flow.inc",
     "lumilang/engine/lumilang_route.inc",
     "lumilang/engine/lumilang_poly_raster.inc",
+    "lumilang/engine/lumilang_arc.inc",
     "lumilang/engine/lumilang_cache.inc",
     "lumilang/engine/lumilang_line_frame.inc",
     "lumilang/engine/lumilang_line_draw.inc",

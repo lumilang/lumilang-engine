@@ -80,7 +80,7 @@ bool lumilang_node_value(lv_obj_t *o, int32_t *out)
 {
     if (!o) return false;
     if (lv_obj_check_type(o, &lv_slider_class)) { *out = lv_slider_get_value(o); return true; }
-    if (lv_obj_check_type(o, &lv_arc_class))    { *out = lv_arc_get_value(o);    return true; }
+    if (arc_is(o))                              { *out = arc_value(o);           return true; }
     if (lv_obj_check_type(o, &lv_bar_class))    { *out = lv_bar_get_value(o);    return true; }
     return false;
 }

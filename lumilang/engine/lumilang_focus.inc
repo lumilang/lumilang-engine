@@ -392,25 +392,25 @@ void lumilang_focus_group(lv_obj_t *holder)
 
 static bool editable(lv_obj_t *o)
 {
-    return lv_obj_check_type(o, &lv_slider_class) || lv_obj_check_type(o, &lv_arc_class);
+    return lv_obj_check_type(o, &lv_slider_class) || arc_is(o);
 }
 
 static void edit_range(lv_obj_t *o, int32_t *min, int32_t *max)
 {
     bool s = lv_obj_check_type(o, &lv_slider_class);
-    *min = s ? lv_slider_get_min_value(o) : lv_arc_get_min_value(o);
-    *max = s ? lv_slider_get_max_value(o) : lv_arc_get_max_value(o);
+    *min = s ? lv_slider_get_min_value(o) : arc_min(o);
+    *max = s ? lv_slider_get_max_value(o) : arc_max(o);
 }
 
 static int32_t edit_get(lv_obj_t *o)
 {
-    return lv_obj_check_type(o, &lv_slider_class) ? lv_slider_get_value(o) : lv_arc_get_value(o);
+    return lv_obj_check_type(o, &lv_slider_class) ? lv_slider_get_value(o) : arc_value(o);
 }
 
 static void edit_set(lv_obj_t *o, int32_t v)
 {
     if (lv_obj_check_type(o, &lv_slider_class)) lv_slider_set_value(o, v, LV_ANIM_OFF);
-    else lv_arc_set_value(o, v);
+    else arc_value_set(o, v);
 }
 
 /* @req UI-100: a step is a twentieth of the range. */

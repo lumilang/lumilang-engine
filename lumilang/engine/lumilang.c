@@ -83,6 +83,7 @@ LUMILANG_HOT_END
 LUMILANG_HOT_BEGIN
 #include "lumilang_poly_raster.inc"
 LUMILANG_HOT_END
+#include "lumilang_arc.inc"
 #include "lumilang_cache.inc"
 #include "lumilang_line_frame.inc"
 LUMILANG_HOT_BEGIN

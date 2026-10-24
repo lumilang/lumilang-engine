@@ -1,0 +1,102 @@
+{
+  "lumilang": 1,
+  "id": "arc_native_vs_repeat",
+  "classes": {
+    "lit": { "fill_color": "accent" },
+    "dim": { "fill_color": "surface_3" },
+    "caption": { "font": "caption", "color": "muted" }
+  },
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "align": "center",
+    "justify": "center",
+    "children": [
+      {
+        "type": "row",
+        "justify": "center",
+        "gap": "3mm",
+        "children": [
+          {
+            "type": "col",
+            "align": "center",
+            "gap": "1mm",
+            "children": [
+              {
+                "type": "arc",
+                "id": "native",
+                "width": "24mm",
+                "height": "24mm",
+                "value": { "$": "v", "min": 0, "max": 100 },
+                "on": { "change": "demo.native" }
+              },
+              { "type": "label", "class": "caption", "text": "Arc" }
+            ]
+          },
+          {
+            "type": "col",
+            "align": "center",
+            "gap": "1mm",
+            "children": [
+              {
+                "type": "box",
+                "width": "24mm",
+                "height": "24mm",
+                "children": [
+                  {
+                    "type": "shapes",
+                    "id": "repeat",
+                    "width": "100%",
+                    "height": "100%",
+                    "at": [50, 50],
+                    "children": [
+                      {
+                        "type": "repeat",
+                        "count": 4,
+                        "as": "k",
+                        "children": [
+                          {
+                            "type": "repeat",
+                            "count": 13,
+                            "children": [
+                              {
+                                "type": "polygon",
+                                "points": [[49.4, 7.6], [50.2, 7.6], [50.9, 12.6], [50.1, 12.6]],
+                                "class": ["lit", { "expr": "(k * 13 + i) * 2 > v", "then": "dim" }],
+                                "rotate": { "expr": "225 + (k * 13 + i) * 5.4" },
+                                "hidden": { "expr": "k * 13 + i > 50" }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "box",
+                    "id": "turn",
+                    "width": "100%",
+                    "height": "100%",
+                    "at": [50, 50],
+                    "drag": {
+                      "angle": {
+                        "set": "v",
+                        "min": 0,
+                        "max": 100,
+                        "min_angle": 135,
+                        "max_angle": 45
+                      }
+                    },
+                    "on": { "drag_end": "demo.repeat" }
+                  }
+                ]
+              },
+              { "type": "label", "class": "caption", "text": "51 polygons" }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

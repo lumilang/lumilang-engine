@@ -118,7 +118,7 @@ typedef struct line_draw_s {
     bool stroke, projects;
     /* A `needle` line's own closed parameter set, kept so line_layout() and
      * anim_apply() (lumilang_motion.inc) can recompute pt[1] without the
-     * document. cur_value is this line's lv_arc_get_value() equivalent:
+     * document. cur_value is this line's arc_value() equivalent:
      * nothing in LVGL can read a custom draw's own state back, so this is
      * where the sweep's current position actually lives. @req UI-30 */
     bool has_needle;
