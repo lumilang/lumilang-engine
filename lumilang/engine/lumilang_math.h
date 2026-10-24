@@ -220,4 +220,64 @@ LUMIM_FN float lumilang_decimal_float(lumilang_decimal_t number)
     if (unscaled < (1u << 24) && number.scale <= 8) return (float) unscaled / (float) power;
     return (float) lumilang_decimal_double(number);
 }
+
+/* The double nearest the decimal, as a correct strtod() reads its text: both terms are exact doubles (under 2^31 and
+ * 10^9), so IEEE's one division rounds the quotient once (Clinger's fast path). */
+LUMIM_FN double lumilang_decimal_nearest(lumilang_decimal_t number, bool negative)
+{
+    double value = (double) (uint32_t) number.unscaled;
+    if (number.scale) value /= (double) LUMILANG_POWERS_OF_TEN[number.scale];
+    return negative ? -value : value;
+}
+
+/* `fraction` / 2^`shift` (below 1) at `decimals` places onto `*whole`, a tie to even as printf rounds; the digits. */
+/* @cost O(decimals) per call; decimals <= 9 */
+LUMIM_FN LUMIM_LEAN uint32_t lumilang_fraction_digits(uint64_t fraction, unsigned shift, int decimals, uint32_t *whole)
+{
+    uint64_t mask = (1ull << shift) - 1u, half = 1ull << (shift - 1);   /* shift 1..60 */
+    uint32_t digits = 0;
+    for (int place = 0; place < decimals; place++) {
+        fraction *= 10u;   /* below 2^64: fraction < 2^60 */
+        digits = digits * 10u + (uint32_t) (fraction >> shift);
+        fraction &= mask;
+    }
+    if (fraction > half || (fraction == half && ((decimals ? digits : *whole) & 1u))) digits++;
+    if (digits == LUMILANG_POWERS_OF_TEN[decimals]) {
+        digits = 0;
+        ++*whole;
+    }
+    return digits;
+}
+
+/* snprintf("%.*f", decimals, value) bit for bit, a negative zero's sign dropped, from the double's exact binary value
+ * (a tie to even, as printf); false, `buffer` untouched, outside zero and 2^-8 <= |value| < 2^31, 0..9 decimals or a
+ * 22-byte buffer. */
+/* @cost O(decimals) per call; decimals <= 9 */
+LUMIM_FN LUMIM_LEAN bool lumilang_decimal_text(double value, int decimals, char *buffer, size_t capacity)
+{
+    char text[22];   /* '-', 10 digits, '.', 9 decimals */
+    uint64_t bits;
+    memcpy(&bits, &value, sizeof bits);
+    unsigned exponent = (unsigned) (bits >> 52) & 0x7FFu, shift = 1075u - exponent;   /* value = binary / 2^shift */
+    uint64_t binary = (bits & ((1ull << 52) - 1u)) | (1ull << 52);
+    if (!(bits << 1)) {
+        binary = 0;
+        shift = 1;
+    } else if (exponent < 1023u - 8u || exponent >= 1023u + 31u) {
+        return false;
+    }
+    if (decimals < 0 || decimals > LUMILANG_DECIMAL_SCALE_MAX || capacity < sizeof text) return false;
+    uint32_t whole = (uint32_t) (binary >> shift);
+    uint32_t digits = lumilang_fraction_digits(binary & ((1ull << shift) - 1u), shift, decimals, &whole);
+    bool shown = whole || digits;
+    size_t at = sizeof text;
+    for (int place = 0; place < decimals; place++, digits /= 10u) text[--at] = (char) ('0' + digits % 10u);
+    if (decimals) text[--at] = '.';
+    do text[--at] = (char) ('0' + whole % 10u);
+    while (whole /= 10u);
+    if (shown && bits >> 63) text[--at] = '-';
+    memcpy(buffer, text + at, sizeof text - at);
+    buffer[sizeof text - at] = '\0';
+    return true;
+}
 #endif

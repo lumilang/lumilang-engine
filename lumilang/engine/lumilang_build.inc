@@ -1302,14 +1302,22 @@ static void label_max_lines(lv_obj_t *o, int32_t n)
     lv_obj_set_style_max_height(o, n * lh + label_chrome(o, false), LV_PART_MAIN);
 }
 
-/* The decimals a binding's `step` shows (0.5 -> 1, 5 -> 0), or -1 with none. @req UI-7 */
+/* The decimals a binding's `step` shows (0.5 -> 1, 5 -> 0), or -1 with none: the first of up to six that leaves it
+ * whole within 1e-9. @req UI-7 */
 static int step_decimals(lumiv_t binding)
 {
     lumiv_t s = lumiv_get(binding, LUMIK_STEP);
     double st = lumiv_is_num(s) ? lumiv_dbl(s) : 0.0;
     if (!(st > 0.0) || !isfinite(st)) return -1;
     int d = 0;
-    while (d < 6 && fabs(st - round(st)) > 1e-9 * fmax(1.0, st)) { st *= 10.0; d++; }
+    for (; d < 6; d++, st *= 10.0) {
+        double nearest = st;   /* round(st): st is whole from 2^52 on */
+        if (st < 4503599627370496.0) {
+            nearest = (double) (int64_t) st;
+            if (st - nearest >= 0.5) nearest += 1.0;
+        }
+        if (fabs(st - nearest) <= 1e-9 * (st > 1.0 ? st : 1.0)) break;
+    }
     return d;
 }
 
@@ -1317,6 +1325,7 @@ static int step_decimals(lumiv_t binding)
 static void num_text(double v, int dp, char *buf, size_t cap)
 {
     if (dp < 0) { snprintf(buf, cap, "%.6g", v); return; }
+    if (lumilang_decimal_text(v, dp, buf, cap)) return;
     snprintf(buf, cap, "%.*f", dp, v);
     if (buf[0] == '-' && !buf[1 + strspn(buf + 1, "0.")]) memmove(buf, buf + 1, strlen(buf));
 }
@@ -1332,7 +1341,7 @@ static const char *label_text(const ctx_t *c, lumiv_t v, lumiv_t binding, char *
     int dp = step_decimals(binding);
     if (drag_readout(c, binding, d, buf, cap)) {
         if (dp < 0) return buf;
-        d = strtod(buf, NULL);
+        d = text_number(buf, (unsigned) strlen(buf));
     }
     num_text(d, dp, buf, cap);
     return buf;

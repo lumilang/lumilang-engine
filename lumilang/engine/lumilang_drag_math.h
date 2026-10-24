@@ -183,7 +183,7 @@ static inline int drag_slop(float dx, float dy, float slop, int lock)
 static inline float drag_snap(const drag_axis_t *a, float v)
 {
     if (!(a->step > 0.0f)) return v;
-    return drag_keep(a, a->min + round((v - a->min) / a->step) * a->step);
+    return drag_keep(a, a->min + (double) roundf((v - a->min) / a->step) * a->step);   /* roundf(): round() of a float, exactly */
 }
 
 /* A fling's time constant: the finger's speed decays as e^(-t/tau), as a platform scroll's does. @req UI-91 */

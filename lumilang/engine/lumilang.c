@@ -1570,7 +1570,7 @@ void lumilang_budget_debug_estimate(size_t *pool_bytes, int *nodes)   /* @req ME
 uint32_t lumilang_class_debug_count(void) { return s_class_resolves; }
 uint32_t lumilang_class_debug_probes(void) { return s_name_probes; }
 uint32_t lumilang_expr_pool_debug_probes(void) { return s_pool_probes; }
-uint32_t lumilang_eval_debug_parses(void) { return s_num_parses; }
+uint32_t lumilang_eval_debug_parses(void) { return s_number_parses; }
 
 void lumilang_eval_debug_counts(uint32_t *state_reads, uint32_t *point_evals)
 {

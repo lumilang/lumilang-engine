@@ -238,27 +238,35 @@ static const char *lumiv_text(lumiv_t v, char *buf, size_t cap)
     return buf;
 }
 
-/* The one place a double survives: the other side of the comparison is a state
- * value, which has no schema. truthy() is the only caller. */
-/* strtod() of a number's span, the last two answers kept by their text: a drag's key is read by every point that
+/* strtod() of a number's text, bit for bit: an exact decimal in one division, strtod() itself for the rest (an
+ * exponent, past 2^31 or 9 decimals). `text` is NUL-terminated. */
+static LUMIM_LEAN double text_number(const char *text, unsigned length)
+{
+    lumilang_decimal_t number;
+    bool negative;
+    return lumilang_decimal_span(text, length, &number, &negative) ? lumilang_decimal_nearest(number, negative)
+                                                                 : strtod(text, NULL);
+}
+
+/* text_number() of a number's span, the last two answers kept by their text: a drag's key is read by every point that
  * reads it, a thousand and more parses of one span a step. The text is compared, so a reused span cannot hit. @req UI-84 */
-static uint32_t s_num_parses;   /* test-only: strtod() calls, lumilang_eval_debug_parses() */
+static uint32_t s_number_parses;   /* test-only: parses, lumilang_eval_debug_parses() */
 static double num_of(const char *p, unsigned len)
 {
     static struct { const char *p; double v; uint8_t len; char text[23]; } memo[2];
     static uint8_t next;
     for (int k = 0; k < 2; k++)
         if (memo[k].p == p && memo[k].len == len && !memcmp(memo[k].text, p, len)) return memo[k].v;
-    double v = strtod(p, NULL);   /* the pool keeps a span NUL-terminated, whatever its length (LUMINODE_MAX_NUMBER) */
-    s_num_parses++;
+    double value = text_number(p, len);   /* the pool keeps a span NUL-terminated, whatever its length (LUMINODE_MAX_NUMBER) */
+    s_number_parses++;
     if (len <= sizeof memo[0].text) {
         memo[next].p = p;
         memo[next].len = (uint8_t) len;
         memcpy(memo[next].text, p, len);
-        memo[next].v = v;
+        memo[next].v = value;
         next ^= 1;
     }
-    return v;
+    return value;
 }
 
 static double lumiv_dbl(lumiv_t v)

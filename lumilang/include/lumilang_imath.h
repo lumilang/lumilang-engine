@@ -6,6 +6,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef LUMILANG_LEAN   /* lumilang.c on an -O2 board (lumilang_internal.h): code no frame runs is -Os, as past its header */
+#define LUMIM_LEAN __attribute__((optimize("Os")))
+#else
+#define LUMIM_LEAN
+#endif
+
 #define LUMIM_FNV0 2166136261u   /* FNV-1a's offset basis: lumim_fnv()'s first `h` */
 
 /* One FNV-1a step over a whole word: a key folded from numbers, not bytes. */
@@ -71,10 +77,10 @@ static const uint32_t LUMILANG_POWERS_OF_TEN[LUMILANG_DECIMAL_SCALE_MAX + 1] = {
     1u, 10u, 100u, 1000u, 10000u, 100000u, 1000000u, 10000000u, 100000000u, 1000000000u,
 };
 
-/* The leading `D*[.D*]` of [text, end), what every digit walk here reads, as an exact decimal; false past an int32
- * unscaled value or LUMILANG_DECIMAL_SCALE_MAX decimals, where the caller walks them in double (lumilang_digits_double()). */
+/* The leading `D*[.D*]` of [text, end), what every digit walk here reads, as an exact decimal, and where it stopped;
+ * NULL past an int32 unscaled value or LUMILANG_DECIMAL_SCALE_MAX decimals. */
 /* @cost O(len) per call; len <= 200 (an expression's source) */
-static inline bool lumilang_decimal_parse(const char *text, const char *end, lumilang_decimal_t *out)
+static inline const char *lumilang_decimal_read(const char *text, const char *end, lumilang_decimal_t *out)
 {
     uint32_t unscaled = 0;
     unsigned scale = 0;
@@ -86,11 +92,28 @@ static inline bool lumilang_decimal_parse(const char *text, const char *end, lum
         }
         if (*text < '0' || *text > '9') break;
         uint32_t digit = (uint32_t) (*text - '0');
-        if (unscaled > (INT32_MAX - digit) / 10u || (point && ++scale > LUMILANG_DECIMAL_SCALE_MAX)) return false;
+        if (unscaled > (INT32_MAX - digit) / 10u || (point && ++scale > LUMILANG_DECIMAL_SCALE_MAX)) return NULL;
         unscaled = unscaled * 10u + digit;
     }
     *out = (lumilang_decimal_t) { (int32_t) unscaled, (uint8_t) scale };
-    return true;
+    return text;
+}
+
+/* lumilang_decimal_read() as a yes or no; false is where the caller walks the digits in double (lumilang_digits_double()). */
+static inline bool lumilang_decimal_parse(const char *text, const char *end, lumilang_decimal_t *out)
+{
+    return lumilang_decimal_read(text, end, out) != NULL;
+}
+
+/* A span that is all `[-]D*[.D*]`, a digit in it, as an exact decimal and its sign; false for anything else strtod()
+ * would read (an exponent, a space, hex, past lumilang_decimal_read()'s range). */
+/* @cost O(length) per call */
+static inline LUMIM_LEAN bool lumilang_decimal_span(const char *text, unsigned length, lumilang_decimal_t *out, bool *negative)
+{
+    const char *end = text + length;
+    *negative = length && *text == '-';
+    const char *start = text + *negative, *stop = lumilang_decimal_read(start, end, out);
+    return stop == end && (stop - start > 1 || (stop > start && *start != '.'));
 }
 
 #endif
