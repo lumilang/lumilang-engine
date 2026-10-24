@@ -1687,7 +1687,7 @@ static S3_ONCE bool s3_read(s3_t *g, ctx_t *c, uint8_t keys, bool all, bool *mov
 /* A lead's side: where its anchor projects against the camera's vertical axis; a change to publish. */
 static void s3_side(s3_t *g, s3_item_t *it)
 {
-    it->left = ((int32_t) g->sv[it->v0 + it->nv - 1].x << S3_FX) < g->ox;
+    it->left = (int32_t) g->sv[it->v0 + it->nv - 1].x * S3_ONE < g->ox;   /* a multiply: a left shift of a negative x is UB */
     g->pub_due |= !it->pub_ok || it->pub != it->left;
 }
 

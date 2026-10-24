@@ -18,9 +18,11 @@ or state input is its document and its first state part.
 A disagreement: lumilangcheck accepts and the renderer refuses (`accept/refuse`), crashes or runs out of time
 (`accept/crash`), or holds, drops or ignores part of it (`accept/hold`: a lumilang_guard() counter, an unknown type,
 an ignored property, a truncated `each`); or lumilangcheck refuses what the renderer drew whole (`refuse/render`, one
-class per kind of finding). A class is keyed by its direction, the lumilangcheck finding or renderer error, and the
-top frame of the tree's own code; its smallest input is kept. `file` (GITHUB_TOKEN, GITHUB_REPOSITORY) opens an
-issue labelled `fuzz` and `differential` for a class none carries, and exits 1 when it opened one.
+class per kind of finding). A crash is a class whatever lumilangcheck says (`refuse/crash`): a document published to a
+panel's topic reaches the renderer without lumilangcheck. A class is keyed by its direction, the lumilangcheck finding or
+renderer error, and the top frame of the tree's own code; its smallest input is kept. `file` (GITHUB_TOKEN,
+GITHUB_REPOSITORY) opens an issue labelled `fuzz` and `differential` for a class none carries, and exits 1 when it
+opened one.
 """
 import argparse
 import concurrent.futures
@@ -219,6 +221,8 @@ def disagreement(check, answer):
     renderer drew is one class per lumilangcheck rule, the rule's messages its kinds (refusal_kinds())."""
     if check.get("hang"):
         return [(f"hang/{answer['kind']}", answer["code"], "")]
+    if answer["kind"] == "crash":   # a document published to the panel's topic meets no lumilangcheck
+        return [(f"{'accept' if check['accepted'] else 'refuse'}/crash", answer["code"], answer["frame"])]
     if any(rule.startswith("lib-") for rule, _ in check["findings"]):   # `use` is resolved before a document is sent
         return []
     if check["accepted"] and answer["kind"] != "render":
@@ -444,6 +448,8 @@ def body_of(entry, run_url):
         shown += "\n\nState:\n" + report.shown(state.read_bytes())
     what = {"accept/refuse": "lumilangcheck accepts it and the renderer refuses it",
             "accept/crash": "lumilangcheck accepts it and the renderer crashes or runs out of time on it",
+            "refuse/crash": "lumilangcheck refuses it, and the renderer, which a panel's own topic reaches past lumilangcheck, "
+                            "crashes or runs out of time on it",
             "accept/hold": "lumilangcheck accepts it and the renderer holds, drops or ignores part of it",
             "refuse/render": "lumilangcheck refuses it and the renderer draws it whole: check whether the rule is "
                              "justified before changing either"}.get(entry["direction"],
