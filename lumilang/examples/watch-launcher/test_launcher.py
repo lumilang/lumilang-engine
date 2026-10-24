@@ -22,7 +22,7 @@ import uicheck  # noqa: E402
 
 DOC = HERE / "watch-launcher.lumi.json"
 STATE = HERE / "watch-launcher.state.json"
-ROUND = (("240x240", 265), ("466x466", 461))  # TOUCH.md section 13's small and large round
+ROUND = (("240x240", 188), ("466x466", 461))  # TOUCH.md section 13's small and large round
 # The carrier's manifest, not this document, is what TOUCH-14 grades.
 NOT_THE_DOCUMENT = {"TOUCH-14"}
 

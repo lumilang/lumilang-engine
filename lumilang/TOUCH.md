@@ -36,7 +36,7 @@ An earlier draft carried a flat pixel floor, which is wrong on some panels:
 | 320x240 @ 2.4" | 167 | 46 px | 6.7 mm — about right |
 | 480x320 @ 3.5" | 165 | 46 px | 6.8 mm — about right |
 | 800x480 @ 7" | 133 | 37 px | 8.4 mm — generous |
-| 240x240 round @ 1.28" | 265 | 73 px | **4.2 mm — unusable** |
+| 240x240 round @ 1.28" | 188 | 52 px | **5.9 mm — too small** |
 | 466x466 round @ 1.43" | 461 | **127 px** | **2.4 mm — unusable** |
 
 Product corollary: **a 1.43" round panel fits about 3.7 minimum targets
@@ -179,8 +179,9 @@ square one, a factor of two in what a finger needs. Three sources, by trust:
 
 1. **The board file.** `boards/*.yml` carries the physical size under
    `panel:` — `width_mm`/`height_mm` where the active area is published,
-   `diagonal_mm` where only the diagonal is (all three panels here;
-   `dlc35010r.yml` says 88.9). `tools/boardgen.py` generates it, the probe's
+   `diagonal_mm` where only the diagonal is (`dlc35010r.yml` says 88.9). A
+   round panel's size is its diameter: `esp32-2424s012.yml`'s 32.4 mm disc is
+   188 dpi, where 1.28" read as a diagonal gives 265. `tools/boardgen.py` generates it, the probe's
    handover carries it, `panel_config_t` receives it. `HW-11`.
 2. **The flasher.** The bring-up page sends a measured configuration over the
    console after flashing (`WEB-3`); size rides in it as `wmm`, `hmm`, `dmm`,
@@ -202,11 +203,11 @@ on all of these and is *looked at* on the starred ones.
 | | Geometry | Diagonal | dpi | 7 mm | Shape | Where it comes from |
 |---|---|---|---|---|---|---|
 | **★ Bench** | 320x240 | 2.4" | 167 | 46 px | rect | The QEMU machine (`board.h`). Every emulator assertion is at this size. |
-| **★ Small panel** | 320x240 | 2.4" | 167 | 46 px | rect | The 2.4" family (`esp32_2432s024`). Cheapest board, tightest budget. |
+| **★ Small panel** | 320x240 | 2.4" | 167 | 46 px | rect | Elecrow CrowPanel 2.4" (`dis03024h`) turned to landscape. Its published glass, 36.72x48.96 mm, is 166 dpi; the panel stores the 61 mm diagonal. Cheapest board, tightest budget. |
 | **★ Mid panel** | 480x320 | 3.5" | 165 | 46 px | rect | Elecrow CrowPanel 3.5" (`dlc35010r`) — a board this project owns. |
-| Large panel | 800x480 | 7.0" | 133 | 37 px | rect | Elecrow 7" (`esp32_8048s070c`). |
+| Large panel | 800x480 | 7.0" | 133 | 37 px | rect | Elecrow CrowPanel 7.0" (`dis08070h`); its 153.84x85.63 mm glass is 132 dpi across, 142 down. |
 | Square panel | 480x480 | 4.0" | 170 | 47 px | rect | Guition ESP32-4848S040 (`esp32-4848s040c`; dpi from its `boards/esp32-4848s040c.yml`). The `regular` square. |
-| **★ Small round** | 240x240 | 1.28" | 265 | **73 px** | round | GC9A01 1.28". Only ~3 targets across. |
+| **★ Small round** | 240x240 | 1.28" | 188 | **52 px** | round | GC9A01 1.28", a 32.4 mm disc (`esp32-2424s012`, `m5dial`). About 3 targets across its inscribed square. |
 | Large round | 466x466 | 1.43" | 461 | **127 px** | round | AMOLED. Densest panel here by a factor of three. |
 
 The starred rows are rule 16's check set, chosen to be maximally different.
@@ -561,7 +562,7 @@ settings sheet and navigation bar live; that half was missing until each
 boundary got a test, because no document in the tree scrolled.
 
 The scroll threshold is 2 mm, not LVGL's fixed **10 device pixels** — 1.5 mm
-on the bench, 1.9 mm on the 7", 1.0 mm on the 1.28" round, **0.55 mm** on a
+on the bench, 1.9 mm on the 7", 1.35 mm on the 1.28" round, **0.55 mm** on a
 466x466 AMOLED. `lumilang.c` states it in millimetres (`SCROLL_LIMIT_MM`, via
 `lv_indev_set_scroll_limit()`). The opposite failure matters as much: a press
 that wobbles a pixel or two **must still be a tap**; too low a threshold gives

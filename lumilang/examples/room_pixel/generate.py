@@ -25,7 +25,7 @@ X0 = 3                 # the room's left margin: it is drawn 44 wide, centred
 FY = 15                # the floor's back corner row; the walls stand FY rows tall above it
 # p, the art pixel in device pixels, per size class: even, so a centre never falls between two pixels.
 ART_PX = {"compact": 6, "regular": 8, "wide": 12}
-ROUND_PX = "0.18mm"    # doubled, and an expression rounds it up to whole pixels: 4 at 265 dpi, 8 at 461
+ROUND_PX = "0.18mm"    # doubled, and an expression rounds it up to whole pixels: 4 at 188 dpi, 8 at 461
 
 ON = room.ON
 LEVEL, POS, SUN = room.BRIGHTNESS, room.POSITION, room.DAYLIGHT

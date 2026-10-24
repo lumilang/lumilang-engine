@@ -26,7 +26,7 @@ if (!existsSync(wasm)) {
 const DOC = readFileSync(join(HERE, "heatpump_house.lumi.json"));
 const HEATING = JSON.parse(readFileSync(join(HERE, "heatpump_house.state.json"), "utf8"));
 const RECT = { W: 480, H: 320, dpi: 165, shape: "rect" };
-const DISC = { W: 240, H: 240, dpi: 265, shape: "round" };
+const DISC = { W: 240, H: 240, dpi: 188, shape: "round" };
 const enc = new TextEncoder();
 const module = await WebAssembly.compile(readFileSync(wasm));
 const lines = (out, tag) => out.split("\n").filter((l) => l.startsWith(`${tag} `)).map((l) => JSON.parse(l.slice(tag.length + 1)));

@@ -10,7 +10,7 @@ server sets, so a blind moved from elsewhere rolls to its new row.
 - **Chunky pixels that stay crisp.** The room is an art grid 50 x 36 art
   pixels, and one art pixel is a whole, even number of device pixels: 6 on a
   320x240 panel, 8 on 480x320, 12 on 800x480, and on a round panel twice
-  0.18 mm rounded up to whole pixels, 4 at 265 dpi and 8 at 461. Every part
+  0.18 mm rounded up to whole pixels, 4 at 188 dpi and 8 at 461. Every part
   is placed as a fraction of the grid, so each art pixel lands on whole
   pixels and nothing is scaled. The room box hugs one of two invisible
   sizers: a pixel size per size class, or the round panels' millimetre

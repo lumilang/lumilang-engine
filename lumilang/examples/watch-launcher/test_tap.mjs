@@ -1,7 +1,7 @@
 /* A tap on each of watch-launcher's eight buttons emits that instance's verb
  * from `repeat.binding`: real touch samples through render.wasm's resident
  * instance, the same LVGL click path the docs page and the panel use, on a
- * 240x240 round panel at 265 dpi, the state re-sent every frame as the docs
+ * 240x240 round panel at 188 dpi, the state re-sent every frame as the docs
  * page sends it.
  *
  *   node lumilang/examples/watch-launcher/test_tap.mjs [render.wasm]
@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 if (process.argv.includes("--help") || process.argv.includes("-h")) {
   console.log("usage: node lumilang/examples/watch-launcher/test_tap.mjs [render.wasm]\n"
     + "Taps each of the eight buttons through render.wasm's resident instance (240x240 round,\n"
-    + "265 dpi) and checks each emits its own verb from repeat.binding.");
+    + "188 dpi) and checks each emits its own verb from repeat.binding.");
   process.exit(0);
 }
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -35,7 +35,7 @@ const inst = await resident(await WebAssembly.compile(readFileSync(wasm)),
   { env: ["LUMILANG_THEME=hearth-dark"], files: new Map() });
 
 function frame(tick, extra = []) {
-  const argv = ["--size", "240x240", "--dpi", "265", "--shape", "round", "--nav", "gesture",
+  const argv = ["--size", "240x240", "--dpi", "188", "--shape", "round", "--nav", "gesture",
     "--scale", "1", "--tick", String(tick), "--seed", "1", "--doc", "/doc.lumi.json",
     "--state", STATE, "--raw", "/f", ...extra];
   inst.files.set("doc.lumi.json", DOC);

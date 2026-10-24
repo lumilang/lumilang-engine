@@ -21,7 +21,7 @@ import uicheck  # noqa: E402
 
 NAME = HERE.name
 PANELS = (("320x240", 167, "rect"), ("480x320", 165, "rect"), ("800x480", 133, "rect"),
-          ("240x240", 265, "round"), ("466x466", 461, "round"))
+          ("240x240", 188, "round"), ("466x466", 461, "round"))
 DESIGNED_FOR = {"480x320", "800x480"}
 TARGETS = ["blind_d", "blind_w", "lamp1", "lamp2", "lamp3"]
 CARRIER = {"TOUCH-14"}   # the carrier plugin's manifest, not this document

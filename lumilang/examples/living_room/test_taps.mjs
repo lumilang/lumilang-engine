@@ -125,11 +125,11 @@ for (const id of ["blind_w", "blind_d"]) {
 
 /* Two tap areas that overlap: the press goes to the node whose centre is nearest, symmetric about the midpoint, on the boards
  * where the lamps' 7 mm areas overlap as on the ones where they do not. */
-for (const [bw, bh, dpi, shape] of [[480, 320, 165, "rect"], [320, 240, 167, "rect"], [240, 240, 265, "round"]]) {
+for (const [width, height, dpi, shape] of [[480, 320, 165, "rect"], [320, 240, 167, "rect"], [240, 240, 188, "round"]]) {
   const rig = await resident(module, { env: ["LUMILANG_THEME=hearth-dark", "LUMILANG_THEME_DISPLAY=colour"], files: new Map() });
   let up = false;
   const go = (tick, touch) => {
-    const argv = ["--size", `${bw}x${bh}`, "--dpi", String(dpi), "--shape", shape, "--nav", "gesture", "--scale", "1", "--tick", String(tick), "--seed", "1",
+    const argv = ["--size", `${width}x${height}`, "--dpi", String(dpi), "--shape", shape, "--nav", "gesture", "--scale", "1", "--tick", String(tick), "--seed", "1",
       "--doc", "/doc.lumi.json", "--state", JSON.stringify(START), "--raw", "/f"];
     if (up) argv.push("--resume");
     if (touch) argv.push("--touch", touch);
@@ -151,7 +151,7 @@ for (const [bw, bh, dpi, shape] of [[480, 320, 165, "rect"], [320, 240, 167, "re
       wants.push([x, d < 0 ? a : b]);
     }
     const bad = wants.filter(([x, want]) => hit(x, y) !== want);
-    check(wants.length > 0 && !bad.length, `${bw}x${bh} ${shape}: taps around the midpoint of ${a} and ${b} go to the nearer lamp (${wants.length} points${bad.length ? `, wrong at ${JSON.stringify(bad)}` : ""})`);
+    check(wants.length > 0 && !bad.length, `${width}x${height} ${shape}: taps around the midpoint of ${a} and ${b} go to the nearer lamp (${wants.length} points${bad.length ? `, wrong at ${JSON.stringify(bad)}` : ""})`);
   }
 }
 

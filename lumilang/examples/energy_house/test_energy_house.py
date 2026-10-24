@@ -25,7 +25,7 @@ from displaysim import read_png  # noqa: E402
 BIN = ROOT / "lumilang" / "render_harness" / "build" / "render_harness"
 DOC = HERE / "energy_house.lumi.json"
 BOARDS = (("320x240", 167, "rect"), ("480x320", 165, "rect"), ("800x480", 133, "rect"),
-          ("240x240", 265, "round"), ("466x466", 461, "round"))
+          ("240x240", 188, "round"), ("466x466", 461, "round"))
 CASES = {p.name[len("energy_house"):-len(".state.json")].lstrip("-") or "noon": json.loads(p.read_text())
          for p in sorted(HERE.glob("energy_house*.state.json"))}
 NOT_THE_DOCUMENT = {"TOUCH-14"}   # the carrier's manifest, as watch-launcher's test says

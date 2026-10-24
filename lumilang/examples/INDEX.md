@@ -194,7 +194,7 @@ this and see what it looks like".
   verb from string arrays through `repeat.binding` (UI-51). The buttons sit
   under TOUCH.md's 7 mm floor with a stated `note` - eight fit about 4 mm
   each on either round panel. `test_launcher.py` grades it with `uicheck` at
-  240x240/265 dpi and 466x466/461 dpi; `test_tap.mjs` taps every button
+  240x240/188 dpi and 466x466/461 dpi; `test_tap.mjs` taps every button
   through `render.wasm` and checks the verb it emits. A relative `angle`
   drag on the ring spins it (`spin` joins every angle, UI-57), settling one
   app per step, and a tap still opens the app it lands on.

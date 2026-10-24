@@ -299,7 +299,7 @@ def side():
 
 
 # The panel each size class sizes the scene for: width, height, dpi (the five boards; both round ones are square).
-BOARDS = {"regular": (480, 320, 165), "compact": (320, 240, 167), "wide": (800, 480, 133), "round": (240, 240, 265)}
+BOARDS = {"regular": (480, 320, 165), "compact": (320, 240, 167), "wide": (800, 480, 133), "round": (240, 240, 188)}
 PAD_MM = 1.5
 
 
