@@ -78,10 +78,11 @@ def ensure_label(repository, label, description="found by lumilang/fuzz"):
 
 
 def shown(data):
-    """An input for an issue body: as JSON text when it is small UTF-8, else base64."""
+    """An input for an issue body: as JSON text when it is small UTF-8 with no NUL (GitHub drops one, and a seq or
+    state input's parts are NUL-separated: #3287's text did not reproduce), else base64."""
     try:
         text = data.decode("utf-8")
-        if len(data) <= INLINE_MAX and "```" not in text:
+        if len(data) <= INLINE_MAX and "```" not in text and "\0" not in text:
             return f"```json\n{text}\n```"
     except UnicodeDecodeError:
         pass

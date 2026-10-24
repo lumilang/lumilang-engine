@@ -14,7 +14,7 @@ gets one directory per signature: the minimised input, the trace and finding.jso
 
 `file` (GITHUB_TOKEN and GITHUB_REPOSITORY in the environment) looks for an issue, open or closed,
 labelled `fuzz` whose body carries `fuzz-signature: <sig>`, and opens one for a signature none carries, with the
-target, the trace and the input (as text when it is UTF-8 and small, else base64). Exit 1 when a signature
+target, the trace and the input (as text when it is UTF-8, small and NUL-free, else base64). Exit 1 when a signature
 is new, so the nightly job goes red on a new finding and stays green on known ones. The token is read from
 the environment and never printed. When GitHub cannot be reached after sanitizer_report.api()'s retries, every
 signature not yet filed or found known is copied, input and trace, to OUT (default fuzz-unfiled) with a

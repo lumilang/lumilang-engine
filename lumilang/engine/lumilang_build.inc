@@ -1759,6 +1759,20 @@ static int32_t percent_of_hug(lv_obj_t *widget, int32_t size, bool hugs, bool wi
     return 0;
 }
 
+/* A bound `%` whose names are unresolved at build: unmarked, its hugging box would grow with a patch's share until LVGL asserts. */
+/* @cost O(log xrefs + texts) per bound size; as expr_compiled */
+static void percent_unresolved(const ctx_t *context, lv_obj_t *widget, lumiv_t size, bool hugs, bool wide, flow_t parent_flow)
+{
+    lv_obj_t *box = lv_obj_get_parent(widget);
+    if (!hugs || !box || !lumiv_is_expr_binding(size) || event_dsc_of(widget, wide ? w_carrier : h_carrier) ||
+        event_dsc_of(box, wrap_carrier)) return;
+    lumiexpr_t scratch = {0};
+    const lumiexpr_t *expression = expr_compiled(context, size, &scratch);
+    if (expression && lumiexpr_has_pct(expression))
+        percent_mark(box, wide, parent_flow == FLOW_GRID || parent_flow == (wide ? FLOW_ROW : FLOW_COL));
+    lumiexpr_free(&scratch);
+}
+
 /* The EXPR arm, compiled once and read twice - with 100% as 0 px and as
  * 10000 - so a `%` enters as its own part (lumilangcheck refuses one inside a
  * function, where it would not). False on a compile error or an unresolved name. */
@@ -1827,6 +1841,7 @@ static void size_set(lv_obj_t *o, size_val_t s, bool w, int *moved)
     lv_event_cb_t carrier = w ? w_carrier : h_carrier;
     lv_obj_t *box = lv_obj_get_parent(o);
     if (s.pct && box && event_dsc_of(box, wrap_carrier)) return;   /* its own content, as percent_of_hug() set it */
+    bool was_share = event_dsc_of(o, carrier) != NULL;
     if (s.pct) carrier_put(o, carrier, size_pack(s));
     else lv_obj_remove_event_cb(o, carrier);
     floor_bound(o, w, s);
@@ -1834,6 +1849,9 @@ static void size_set(lv_obj_t *o, size_val_t s, bool w, int *moved)
         size_place(o, s, w, moved);
         return;
     }
+    int placed = 0;
+    if (!s.pct) size_place(o, s, w, &placed);   /* px: the pass places only shares */
+    if (!s.pct && !placed && !was_share) return;
     percent_dirty(box);   /* placed with its siblings, its box resolved first */
     if (moved) (*moved)++;
 }
@@ -2506,6 +2524,8 @@ static void apply_size(ctx_t *c, lv_obj_t *o, lumiv_t node, int t, const node_ki
     if (t == LUMIVV_IMAGE) image_build(c, o, node, wv, hv, &w, &h);
     w = percent_of_hug(o, w, c->hug_w, true, pflow);
     h = percent_of_hug(o, h, c->hug_h, false, pflow);
+    percent_unresolved(c, o, wv, c->hug_w, true, pflow);
+    percent_unresolved(c, o, hv, c->hug_h, false, pflow);
     lv_obj_set_size(o, w, h);
     if (is_shape(t)) build_line_shape(c, o, node, t == LUMIVV_POLYGON);
 
