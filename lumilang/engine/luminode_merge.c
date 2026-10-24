@@ -7,6 +7,7 @@
  * @req CAP-6
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "luminode.h"
@@ -144,13 +145,33 @@ static bool same_key(const luminode_doc_t *a, uint16_t h, const luminode_doc_t *
     return la == lb && sa && sb && !memcmp(sa, sb, la);
 }
 
-/* `d`'s top-level member named as `a`'s member `h`, before `stop`; 0 if none. */
-static uint16_t member_like(const luminode_doc_t *d, const luminode_doc_t *a, uint16_t h, uint16_t stop)
+/* One object's members by name: open addressing over a power of two at least twice the members, the first member of
+ * each name kept, and whether a base member took it. */
+typedef struct { uint16_t member; bool taken; } name_slot_t;
+typedef struct { const luminode_doc_t *doc; name_slot_t *slot; uint32_t mask; unsigned count; } member_names_t;
+
+#define MERGE_STACK_SLOTS 16u   /* up to 8 members named on the stack, more in a table from luminode_mem() */
+
+/* @cost O(length) per call; length = an unknown name's bytes, a known key is its id */
+static uint32_t name_hash(const luminode_doc_t *document, uint16_t member)
 {
-    if (!d) return 0;
-    for (uint16_t k = luminode_first(d, luminode_root(d)); k && k != stop; k = luminode_next(d, k))
-        if (same_key(d, k, a, h)) return k;
-    return 0;
+    int key = luminode_key(document, member);
+    if (key != LUMIK_UNKNOWN) return (uint32_t) key * 2654435761u;
+    unsigned length = 0;
+    const char *name = luminode_key_span(document, member, &length);
+    uint32_t hash = 2166136261u;   /* FNV-1a */
+    for (unsigned offset = 0; name && offset < length; offset++) hash = (hash ^ (uint8_t) name[offset]) * 16777619u;
+    return hash;
+}
+
+/* The slot holding the name of `document`'s `member`, else the empty slot it would take. */
+/* @cost O(1) per call; bounded: open addressing, the table at least twice the members it holds */
+static name_slot_t *name_slot(const member_names_t *names, const luminode_doc_t *document, uint16_t member)
+{
+    for (uint32_t at = name_hash(document, member) & names->mask;; at = (at + 1u) & names->mask) {
+        name_slot_t *slot = &names->slot[at];
+        if (!slot->member || same_key(names->doc, slot->member, document, member)) return slot;
+    }
 }
 
 static bool is_object(const luminode_doc_t *d)
@@ -163,28 +184,66 @@ static void merged_member(luminode_stream_t *stream, const luminode_doc_t *doc, 
     if (keep_nulls || luminode_type(doc, member) != LUMIN_NULL) luminode_stream_member(stream, doc, member);
 }
 
+/* `over`'s members by name, on the zeroed `stack_slots` when they fit; false when a larger table finds no room. */
+/* @cost O(over) per call; as name_slot */
+static bool names_of(member_names_t *names, const luminode_doc_t *over, name_slot_t *stack_slots)
+{
+    unsigned slots = MERGE_STACK_SLOTS;
+    names->doc = over;
+    names->count = over ? luminode_len(over, luminode_root(over)) : 0u;
+    while (slots < 2u * names->count) slots *= 2u;
+    names->mask = slots - 1u;
+    names->slot = slots > MERGE_STACK_SLOTS ? luminode_mem_zero(slots, sizeof *names->slot, true) : stack_slots;
+    if (!names->slot) return false;
+    for (uint16_t member = names->count ? luminode_first(over, luminode_root(over)) : 0; member;
+         member = luminode_next(over, member)) {
+        name_slot_t *slot = name_slot(names, over, member);
+        if (!slot->member) slot->member = member;   /* a repeated name keeps its first member */
+    }
+    return true;
+}
+
+/* `base`'s members, one the patch names taking the patch's value, then the patch's members `base` lacks. */
+/* @cost O(base + over) per call; as name_slot */
+static void merged_members(luminode_stream_t *stream, const luminode_doc_t *base, const member_names_t *names,
+                           bool keep_nulls)
+{
+    const luminode_doc_t *over = names->doc;
+    for (uint16_t member = base ? luminode_first(base, luminode_root(base)) : 0; member; member = luminode_next(base, member)) {
+        name_slot_t *slot = names->count ? name_slot(names, base, member) : NULL;
+        if (slot && slot->member) {
+            slot->taken = true;
+            merged_member(stream, over, slot->member, keep_nulls);
+        } else {
+            merged_member(stream, base, member, true);
+        }
+    }
+    for (uint16_t member = names->count ? luminode_first(over, luminode_root(over)) : 0; member;
+         member = luminode_next(over, member)) {
+        const name_slot_t *slot = name_slot(names, over, member);
+        if (slot->member == member && !slot->taken) merged_member(stream, over, member, keep_nulls);
+    }
+}
+
 /* Built by the parser's builder, so a merge meets every limit and the reserve a
  * parse does, and a refusal frees all it built. @req CAP-6 */
-/* @cost O(base x over + nodes + text); nodes and text the merged tree's, copied once without a parse */
+/* @cost O(base + over + nodes + text) per merge; names found by hash, nodes and text the merged tree's, copied once
+ * without a parse */
 luminode_doc_t *luminode_merge(const luminode_doc_t *base, const luminode_doc_t *over, bool keep_nulls,
                          luminode_err_t *err)
 {
     luminode_err_t dummy;
     if (!err) err = &dummy;
     if (!is_object(base) || !is_object(over)) { *err = LUMINODE_E_SYNTAX; return NULL; }
-    luminode_stream_t *s = luminode_stream_new();
-    if (!s) { *err = LUMINODE_E_NOMEM; return NULL; }
-    luminode_stream_feed(s, "{", 1);
-    if (base)
-        for (uint16_t h = luminode_first(base, luminode_root(base)); h; h = luminode_next(base, h)) {
-            uint16_t k = member_like(over, base, h, 0);
-            if (k) merged_member(s, over, k, keep_nulls);
-            else merged_member(s, base, h, true);
-        }
-    if (over)
-        for (uint16_t k = luminode_first(over, luminode_root(over)); k; k = luminode_next(over, k))
-            if (!member_like(base, over, k, 0) && !member_like(over, over, k, k))
-                merged_member(s, over, k, keep_nulls);
-    luminode_stream_feed(s, "}", 1);
-    return luminode_stream_finish(s, err);
+    name_slot_t stack_slots[MERGE_STACK_SLOTS] = { { 0, false } };
+    member_names_t names;
+    luminode_stream_t *stream = names_of(&names, over, stack_slots) ? luminode_stream_new() : NULL;
+    if (stream) {
+        luminode_stream_feed(stream, "{", 1);
+        merged_members(stream, base, &names, keep_nulls);
+        luminode_stream_feed(stream, "}", 1);
+    }
+    if (names.slot != stack_slots) free(names.slot);
+    if (!stream) { *err = LUMINODE_E_NOMEM; return NULL; }
+    return luminode_stream_finish(stream, err);
 }
