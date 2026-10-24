@@ -23,7 +23,7 @@ static __attribute__((noinline)) bool shapes_ink(const shapes_t *g, const lv_are
         shape_t one;
         shape_ld_t b;
         shape_t *sh = shape_load(g, k, &one, &b);
-        if (!(g->ord[k] & ORD_DYN)) shape_place(sh);
+        if (!(g->ord[k] & ORD_DYN)) record_place(g, g->ord[k], sh);
         lv_area_t a;
         if (sh->vis && (a = area_on_screen(&sh->drawn, &cc), line_area_clip(&a, in))) dirty_add(u, &a);
     }

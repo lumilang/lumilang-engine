@@ -107,6 +107,7 @@ struct shapes_s {
     uint32_t *snap;                   /* per shape, the edges a later shape shares: this refresh's, NULL between refreshes */
     uint32_t *mov;                    /* in motion: [0] the last move's tick, then a bit per shape drawn coarse; NULL at rest */
     shapes_look_t *look;              /* during a build or update: look_count paints its templates resolved */
+    uint16_t *turn;                   /* turned records' points as last projected (record_project()); NULL: none */
     uint8_t look_count, next_look;
     uint16_t ord[];
 };
@@ -473,12 +474,96 @@ LUMILANG_HOT static shape_t *shape_load(const shapes_t *g, uint16_t k, shape_t *
     return one;
 }
 
-/* A record's pixels and bounds, from its packed points: what a draw or an update needs before it reads `vis`/`drawn`. */
+/* A turned record's points are kept with the box size and turn they were projected for, so each band, the seam pass
+ * and a patch read them instead of projecting again in soft float (#3205). g->turn[0] is the records it was sized for,
+ * g->turn[1 + record] that record's slot (TURN_NONE: none); a slot is w, h, the turn's bits in two words, then x, y. */
+#define TURN_NONE UINT16_MAX
+#define TURN_HEAD 4u
+
+/* Whether `record` turns: its turn is a literal or reads no state (shape_recordable()), so a zero one never turns. */
+static bool record_turns(const shape_st_t *record)
+{
+    uint32_t bits;
+    memcpy(&bits, &record->l.rot, sizeof bits);
+    return !(record->flags & ST_BOX) && (bits << 1) != 0u;   /* not +-0 */
+}
+
+/* A slot for every record that turns, once its records are built; none when nothing turns or memory is short. */
+/* @cost O(records) per build; records <= 1024 */
+static void shapes_turn_init(shapes_t *group)
+{
+    uint32_t words = 1u + group->n_st;
+    for (uint16_t record = 0; record < group->n_st; record++)
+        if (record_turns(&group->st[record])) words += TURN_HEAD + 2u * group->st[record].l.n;
+    if (words == 1u + group->n_st || words >= TURN_NONE) return;
+    uint16_t *turn = lumilang_malloc(words * sizeof *turn);
+    if (!turn) return;   /* every band projects, as without the cache */
+    turn[0] = group->n_st;
+    uint32_t at = 1u + group->n_st;
+    for (uint16_t record = 0; record < group->n_st; record++) {
+        turn[1 + record] = TURN_NONE;
+        if (!record_turns(&group->st[record])) continue;
+        turn[1 + record] = (uint16_t) at;
+        turn[at] = TURN_NONE;   /* no box yet */
+        at += TURN_HEAD + 2u * group->st[record].l.n;
+    }
+    group->turn = turn;
+}
+
+/* Record `record`'s points for a width x height box: kept ones when they were projected for that box and turn, else
+ * projected and kept. Exact: the projection reads nothing else (a record's points are literals, its turn no state). */
+/* @cost O(pts) per call; pts <= 16 (a record's) */
+static void record_project(const shapes_t *group, uint16_t record, line_draw_t *line, int32_t width, int32_t height)
+{
+    uint16_t at = record < group->turn[0] ? group->turn[1 + record] : TURN_NONE;
+    if (at == TURN_NONE || width < 0 || height < 0 || width > INT16_MAX || height > INT16_MAX) {
+        line_project(line, width, height);
+        return;
+    }
+    uint16_t *slot = group->turn + at, key[TURN_HEAD] = { (uint16_t) width, (uint16_t) height };
+    memcpy(key + 2, &line->rot, sizeof line->rot);
+    int16_t *kept = (int16_t *) slot + TURN_HEAD;
+    if (!memcmp(slot, key, sizeof key)) {
+        for (uint8_t point = 0; point < line->n; point++)
+            line->pt[point] = (lv_point_precise_t) { kept[2 * point], kept[2 * point + 1] };
+        return;
+    }
+    line_project(line, width, height);
+    slot[0] = TURN_NONE;
+    for (uint8_t point = 0; point < line->n; point++) {
+        lv_point_precise_t pixel = line->pt[point];
+        if (pixel.x < INT16_MIN || pixel.x > INT16_MAX || pixel.y < INT16_MIN || pixel.y > INT16_MAX)
+            return;   /* off any glass: not kept */
+        kept[2 * point] = (int16_t) pixel.x;
+        kept[2 * point + 1] = (int16_t) pixel.y;
+    }
+    memcpy(slot, key, sizeof key);
+}
+
+/* A record's pixels and bounds, from its packed points: what a draw or an update needs before it reads `vis`/`drawn`.
+ * In a group with a turned record, shape_place_kept() instead. */
 /* @cost O(pts) per shape; pts <= 32 */
 static void shape_place(shape_t *sh)
 {
     if (sh->ld) line_project(sh->ld, sh->box.x2 - sh->box.x1 + 1, sh->box.y2 - sh->box.y1 + 1);
     shape_bounds(sh);
+}
+
+/* shape_place() for record `record` of a group that keeps turned records' points (group->turn). */
+/* @cost O(pts) per shape; pts <= 32 */
+static void shape_place_kept(const shapes_t *group, uint16_t record, shape_t *shape)
+{
+    lv_area_t box = shape->box;
+    if (shape->ld) record_project(group, record, shape->ld, box.x2 - box.x1 + 1, box.y2 - box.y1 + 1);
+    shape_bounds(shape);
+}
+
+/* The one record `record` of `group` takes. */
+/* @cost O(pts) per shape; pts <= 32 */
+static inline __attribute__((always_inline)) void record_place(const shapes_t *group, uint16_t record, shape_t *shape)
+{
+    if (group->turn) shape_place_kept(group, record, shape);
+    else shape_place(shape);
 }
 
 /* What a record keeps of `sh`, built in repeat entry `rep` (0: none); a box side past +-32767 px is off any glass,
@@ -699,7 +784,7 @@ static void shapes_rest(shapes_t *g, bool repaint)
         shape_t one;
         shape_ld_t b;
         shape_t *sh = shape_load(g, k, &one, &b);
-        if (!(g->ord[k] & ORD_DYN)) shape_place(sh);
+        if (!(g->ord[k] & ORD_DYN)) record_place(g, g->ord[k], sh);
         if (sh->vis) dirty_add(&d, &sh->drawn);
     }
     free(g->mov);
@@ -1007,7 +1092,7 @@ static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame
     shape_ld_t b;
     shape_t *sh = shape_load(g, k, &one, &b);
     if (!shape_due(sh, all, frame, named)) return;
-    if (!is_dyn && !all) shape_place(sh);   /* what it painted, to invalidate */
+    if (!is_dyn && !all) record_place(g, g->ord[k], sh);   /* what it painted, to invalidate */
     bool had = sh->vis;
     lv_area_t before = sh->drawn;
     shape_paint_t paint = sh->paint;
@@ -1344,7 +1429,7 @@ LUMILANG_HOT static shape_t *shape_in(const shapes_t *g, uint16_t k, shape_t *on
                          const lv_area_t *clip)
 {
     shape_t *sh = shape_load(g, k, one, b);
-    if (!(g->ord[k] & ORD_DYN)) shape_place(sh);   /* a record: its pixels from the packed points, in this call's stack */
+    if (!(g->ord[k] & ORD_DYN)) record_place(g, g->ord[k], sh);   /* a record: its pixels, in this call's stack */
     if (!sh->vis) return NULL;
     lv_area_t abs = area_on_screen(&sh->drawn, cc);
     return line_area_clip(&abs, clip) ? sh : NULL;
@@ -1753,6 +1838,7 @@ static void shapes_free(shapes_t *g)
     free(g->key);
     free(g->km);
     free(g->look);
+    free(g->turn);
     shapes_snap_forget(g);
     shapes_rest(g, false);
     free(g);
@@ -2035,6 +2121,7 @@ static __attribute__((noinline)) void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_
     void *t;
     if (g->n_st < g->cap_st && (t = lumilang_trim(g->st, g->n_st * sizeof *g->st))) { g->st = t; g->cap_st = g->n_st; }
     if (g->n_dyn < g->cap_dyn && (t = lumilang_trim(g->dyn, g->n_dyn * sizeof *g->dyn))) { g->dyn = t; g->cap_dyn = g->n_dyn; }
+    shapes_turn_init(g);
     if (dyn) lumip_add(c, o, node, LUMIP_SHAPES, false);
     if (g->tick) anim_every_frame(g, shapes_frame_cb);
     if (!lumiv_is_true(P(c, node, LUMIK_CACHE))) return;
