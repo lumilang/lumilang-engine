@@ -39,6 +39,7 @@
 #include "core/lv_obj_draw_private.h"    /* lv_obj_get_ext_draw_size(): lumilang_cache.inc cache_base(), lumilang_look.inc look_text_area() */
 #include "draw/lv_draw_image_private.h"   /* a scaled image's drawn area: lumilang_cache.inc kept_mask() */
 #include "draw/sw/lv_draw_sw.h"   /* lv_draw_sw_transform(): lumilang_cache.inc kept_mask() */
+#include "core/lv_global.h"   /* the software circle cache: lumilang_budget.inc mask_bytes() */
 #endif
 
 #include "lumilang_fonts.h"
@@ -507,7 +508,8 @@ static lumilang_err_t build_screen_reads(lv_obj_t *scr, const parsed_t *p, lumil
     settle_virt();
     if (s_n_keep) restore_scroll(scr);
     /* The layers and the realised windows count too; the layers are this document's. */
-    if ((err = mem_verdict(mark, report->nodes)) != LUMILANG_OK) layers_clear();
+    if ((err = mem_verdict(mark, report->nodes)) == LUMILANG_OK) err = draw_room(scr, p, report->nodes);
+    if (err != LUMILANG_OK) layers_clear();
     else focus_end(scr, true);   /* after the windows: a list's rows are stops too */
     return err;
 }
@@ -2302,6 +2304,7 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
         lv_obj_update_layout(parent);
         settle_virt();
         err = mem_verdict(mark, report->nodes);
+        if (err == LUMILANG_OK) err = draw_room(parent, p, report->nodes);
         if (err == LUMILANG_OK) focus_end(parent, false);
     }
     if (err != LUMILANG_OK) {

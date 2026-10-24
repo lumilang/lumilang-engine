@@ -1,3 +1,25 @@
 {
-  "F2153-needle-sweep": "#2153"
+  "F2153-needle-sweep": "#2153",
+  "F3360-at-uncharged-32k@dis03024h": "#3360",
+  "F3360-at-uncharged-32k@m5dial": "#3360",
+  "F3361-draw-task-32k@dis03024h": "#3361",
+  "F3361-draw-task-32k@m5dial": "#3361",
+  "F3361-flex-track": "#3361",
+  "F3361-flex-track@dis08070h": "#3361",
+  "F3361-flex-track@dlc35010r": "#3361",
+  "F3361-flex-track@esp32-4848s040c": "#3361",
+  "F3361-flex-track@m5stack-tab5": "#3361",
+  "F3361-flex-track@waveshare-esp32-s3-smart-86-box": "#3361",
+  "F3361-flex-track@waveshare-p4-7b": "#3361",
+  "F3361-obj-class-32k@dis03024h": "#3361",
+  "F3361-obj-class-32k@m5dial": "#3361",
+  "F3361-shapes-draw-tasks": "#3361",
+  "F3361-shapes-draw-tasks@dis08070h": "#3361",
+  "F3361-shapes-draw-tasks@dlc35010r": "#3361",
+  "F3361-shapes-draw-tasks@esp32-4848s040c": "#3361",
+  "F3361-shapes-draw-tasks@m5stack-tab5": "#3361",
+  "F3361-shapes-draw-tasks@waveshare-esp32-s3-smart-86-box": "#3361",
+  "F3361-shapes-draw-tasks@waveshare-p4-7b": "#3361",
+  "F3361-spec-attr-32k@dis03024h": "#3361",
+  "F3361-spec-attr-32k@m5dial": "#3361"
 }

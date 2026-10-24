@@ -101,7 +101,8 @@ measures a fix on every example, pattern and stress document; method: skill `com
 - `fuzz/` — the renderer's libFuzzer targets and triage (CI-32; `seq` runs scripts of state, time, touch and
   keys under rules, CI-35), `measure.py` a campaign's numbers, `differential.py` lumilangcheck against the renderer
   (CI-34), `test_worst.py` the perf fuzzing's worst cases under per-counter bounds (CI-33, MEA-8), `patchperf`
-  a one-key patch doing more work than it changes, filed causes in `patchperf.known` (CI-33); `fuzz/README.md`.
+  a one-key patch doing more work than it changes, filed causes in `patchperf.known` (CI-33), `test_regress.py`
+  each finding at 480x480 and on every board (`tools/fleetboards.py`: a board's screen, dpi and pool); `fuzz/README.md`.
 - `test_render_boundary.py` — UI-20: LVGL is the renderer's dependency, not
   the panel's. Five classes may name an `lv_*` symbol (the renderer, the
   port, the `lvmock` double and its test, generated/vendored code, the
