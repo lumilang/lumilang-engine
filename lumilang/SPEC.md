@@ -554,6 +554,11 @@ Two class keys carry the stroke, the same shape `arc_width`/`arc_color` do:
 | `fill_color` | a polygon's fill. Default `outline`. A line never fills, and `lumilangcheck` warns when this reaches one. |
 | `route_gap` | the clearance between connectors painted side by side (ports on one side, lanes in one channel), edge to edge; set on the container that hosts the routes and inherited by everything inside it. Default 1 mm. |
 
+A class's `opacity` (0-100), and an ancestor's, fades everything a line or
+polygon paints: stroke, fill, ticks, needle and `flow` dots. A polyline's
+segments blend one by one, so where two meet their round caps overlap and
+that spot blends twice; a translucent polyline reads best with few, long segments.
+
 ```json
 { "type": "line", "class": "tick", "width": "2mm", "height": "6mm",
   "points": [[50, 0], [50, 100]] }

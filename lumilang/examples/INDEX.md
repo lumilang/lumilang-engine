@@ -51,6 +51,9 @@ this and see what it looks like".
   scale built from nine `line` nodes through `lumilang/components.py`'s
   `axis()`. `line`'s first shipped use (#333), and deliberately the
   composite case rather than a bare `line` fixture.
+- `line-opacity/` — a dial and a trend whose quieter lines fade by their class's
+  `opacity` (UI-29): shadowed ticks, a ghost needle, faint gridlines and a
+  translucent flow line, nothing pre-mixed against the card beneath.
 - `tank-fill/` — `components.py`'s `tank()` (UI-43, issue #774) on its own:
   a `polygon` (UI-50) mixing two literal corner points with one `repeat`-generated
   wave, filled via `fill_color` (decoupled from the outline's `stroke_color`),

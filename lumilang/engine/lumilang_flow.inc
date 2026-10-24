@@ -280,27 +280,29 @@ static bool line_flow_trail_area(const flow_disc_t *trail, int32_t radius, lv_ar
 }
 
 /* @cost O(dots x pts) per draw; dots <= LUMILANG_FLOW_COUNT_MAX x LUMILANG_FLOW_TRAIL, pts <= n_alloc */
-static void line_flow_draw(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area)
+static void line_flow_draw(line_draw_t *line, lv_layer_t *layer, const lv_area_t *area, lv_opa_t opacity)
 {
     const flow_kept_t *path;
     int32_t r;
     uint8_t n;
-    if (!line_flow_geometry(ld, &path, &r, &n)) return;
-    const flow_disc_t *disc = line_flow_discs(ld, path, r, n, ld->x->flow_phase_ms);
+    if (!line_flow_geometry(line, &path, &r, &n)) return;
+    const flow_disc_t *disc = line_flow_discs(line, path, r, n, line->x->flow_phase_ms);
     lv_draw_rect_dsc_t rdsc;
     lv_draw_rect_dsc_init(&rdsc);
-    rdsc.bg_color = ld->color;
+    rdsc.bg_color = line->color;
     rdsc.radius = LV_RADIUS_CIRCLE;
     for (uint8_t index = 0; index < n * LUMILANG_FLOW_TRAIL; index++) {
-        if (!disc[index].on || disc[index].opacity == 0) continue;
+        /* Mixed only below cover: LV_OPA_MIX2(a, 255) is a - 1. */
+        const lv_opa_t disc_opacity = opacity < LV_OPA_MAX ? LV_OPA_MIX2(disc[index].opacity, opacity) : disc[index].opacity;
+        if (!disc[index].on || disc_opacity == 0) continue;
         lv_area_t place;
         line_flow_disc_area(&disc[index], index % LUMILANG_FLOW_TRAIL, r, &place);
-        rdsc.bg_opa = disc[index].opacity;
+        rdsc.bg_opa = disc_opacity;
         place.x1 += area->x1; place.x2 += area->x1;
         place.y1 += area->y1; place.y2 += area->y1;
         lv_draw_rect(layer, &rdsc, &place);
     }
-    ld->x->flow_painted_ms = ld->x->flow_phase_ms;
+    line->x->flow_painted_ms = line->x->flow_phase_ms;
 }
 
 /* What keeps a copy of what lies under a line whose dots move (lumilang_cache.inc sets it); NULL keeps none. */

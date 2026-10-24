@@ -158,11 +158,7 @@ static void line_draw_cb(lv_event_t *e)
     line_settle(ld);
     if (ld->n < 2) return;
     lv_layer_t *layer = lv_event_get_layer(e);
-    /* lv_draw_line() draws in the LAYER's own coordinates, not the object's
-     * local ones - ld->pt[] is stored local (percentages of the box, the
-     * document's own coordinate system, SPEC.md's "device owns layout"), so
-     * the object's own absolute position is added here, at paint time, the
-     * same fact lv_example_bar_6.c's lv_obj_get_coords() call is for. */
+    /* ld->pt[] is local to the box; a stroke is drawn in the layer's coordinates, so the box's position is added. */
     lv_area_t area;
     lv_obj_get_coords(lv_event_get_target_obj(e), &area);
     /* `points` (and `needle`, always exactly 2) is a connected polyline -
@@ -170,6 +166,9 @@ static void line_draw_cb(lv_event_t *e)
      * 0-1, 2-3, ... - so consecutive marks are never joined into a zigzag.
      * @req UI-32 */
     if (!line_in_pass(ld, layer, &area)) return;
+    /* The node's `opa` and its ancestors', which LVGL applies only to its own draw descriptors. @req UI-29 */
+    const lv_opa_t opacity = layer->opa;
+    if (opacity <= LV_OPA_MIN) return;
     uint8_t step = ld->paired ? 2 : 1;
     lv_color_t track = line_track_color(ld);
     /* Shared by the fill AND the stroke below (@req UI-48) - a segment
@@ -183,9 +182,9 @@ static void line_draw_cb(lv_event_t *e)
     rast_clip_t clip_storage;
     rast_clip_t *clip = line_fill_clip_build(&clip_storage, clip_r, clip_rect);
     /* Fill first, so the stroke draws on top of it. */
-    if (ld->closed) line_fill(ld, layer, &area, clip, LV_OPA_COVER, 0);
-    if (ld->stroke) line_draw_segments(ld, layer, &area, track, LV_OPA_COVER, step, clip);
-    line_flow_draw(ld, layer, &area);
+    if (ld->closed) line_fill(ld, layer, &area, clip, opacity, 0);
+    if (ld->stroke) line_draw_segments(ld, layer, &area, track, opacity, step, clip);
+    line_flow_draw(ld, layer, &area, opacity);
     line_fill_clip_free(clip);
     rast_release();
 }

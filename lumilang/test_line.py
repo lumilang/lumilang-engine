@@ -600,6 +600,60 @@ def test_shape_opacity(tmp):
             fail(f"{half}: drew {part}, not half way from {bg} to {full}: its `opacity` was not honoured")
 
 
+OPACITY_KINDS = {
+    "plain": {"points": [[10, 50], [90, 50]]},
+    "polyline": {"points": [[10, 80], [50, 20], [90, 80]]},
+    "ticks": {"ticks": {"count": 4, "from": 0, "to": 270, "inner": 20, "outer": 45}},
+    "needle": {"needle": {"value": 50, "length": 45, "from": 0, "to": 270}},
+    "flow": {"points": [[10, 50], [90, 50]],
+             "motion": {"kind": "flow", "count": 3, "value": {"$": "power", "min": 0, "max": 100}}},
+    "polygon": {"type": "polygon", "points": [[20, 20], [80, 20], [80, 80], [20, 80]]},
+}
+
+
+def opacity_doc(kind, opacity=None, box_opacity=None, drawn=True):
+    """One line of `kind` in a 100x100 box; `opacity` on its class, `box_opacity` on the box."""
+    paint = {"fill_color": "danger"} if kind == "polygon" else {"stroke_color": "danger", "stroke_width": 12}
+    if opacity is not None:
+        paint["opacity"] = opacity
+    node = dict({"type": "line", "width": 100, "height": 100, "class": "paint"}, **OPACITY_KINDS[kind])
+    box = {"type": "box", "width": 100, "height": 100, "children": [node] if drawn else []}
+    if box_opacity is not None:
+        box["style"] = {"opacity": box_opacity}
+    return {"lumilang": 1, "id": "opacity_probe", "classes": {"paint": paint},
+            "root": {"type": "box", "width": 100, "height": 100, "children": [box]}}
+
+
+def test_line_opacity(scratch):
+    """A line's `opacity`, and its box's, fades all it paints: at 0 nothing, at 100 the line without one, at 40 a
+    blend 40 % of the way from beneath to its colour. @req UI-29"""
+    state = {"power": 80}
+    empty = render(scratch, "opa_empty", opacity_doc("plain", drawn=False))
+    for kind in OPACITY_KINDS:
+        cases = {"full": {}, "100": {"opacity": 100}, "0": {"opacity": 0}, "40": {"opacity": 40},
+                 "box40": {"box_opacity": 40}}
+        drawn = {}
+        for case, args in cases.items():
+            document = opacity_doc(kind, **args)
+            sendable(scratch, f"opa_{kind}_{case}", document)
+            drawn[case] = render(scratch, f"opa_{kind}_{case}", document, state if kind == "flow" else None)
+        if None in drawn.values() or empty is None:
+            continue
+        if drawn["100"] != drawn["full"]:
+            fail(f"{kind}: `opacity: 100` drew differently from no `opacity`")
+        if drawn["0"] != empty:
+            fail(f"{kind}: `opacity: 0` still drew the line")
+        full = solid(scratch, f"opa_{kind}_full")
+        for case in ("40", "box40"):
+            width, _, rows = read_png(scratch / f"opa_{kind}_{case}-{SIZE}.png")
+            pixels = [tuple(row[offset:offset + 3]) for row in rows for offset in range(0, width * 3, 3)]
+            beneath = max(set(pixels), key=pixels.count)
+            part = sorted(set(pixels), key=pixels.count)[-2]
+            want = sum(beneath) * 0.6 + sum(full) * 0.4
+            if part == full or not mixes(part, beneath, full) or abs(sum(part) - want) > 30:
+                fail(f"{kind} {case}: drew {part}, not 40 % of the way from {beneath} to {full}")
+
+
 def test_polar(tmp):
     """{radius, angle} is measured from the box centre, 0 degrees at three
     o'clock and clockwise, and mixes with [x, y] and {x, y}. @req UI-50"""
@@ -864,6 +918,7 @@ def main():
         test_convex_runs(tmp)
         test_packed_tie(tmp)
         test_shape_opacity(tmp)
+        test_line_opacity(tmp)
         test_polar(tmp)
         test_at(tmp)
         test_rotate(tmp)

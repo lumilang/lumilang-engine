@@ -1965,7 +1965,7 @@ static void s3_draw_line(const s3_t *g, lv_layer_t *layer, const lv_area_t *cc, 
     if (!ld) return;
     lv_area_t o;
     lv_obj_get_coords(g->obj, &o);
-    line_flow_draw(ld, layer, &o);
+    line_flow_draw(ld, layer, &o, LV_OPA_COVER);
 }
 
 /* An item's shown faces, when `in` this band. */
