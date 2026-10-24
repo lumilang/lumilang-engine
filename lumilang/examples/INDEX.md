@@ -33,6 +33,10 @@ this and see what it looks like".
   (UI-124) beside the round cookbook's recipe 3: 51 polygons from a `repeat`
   turned by a `drag.angle` box. Both write `v`; the arc reports through
   `on.change`, the drag box through `on.drag_end`.
+- `toggle-settings/` — a settings card of native `toggle`s, on, off and
+  disabled, each `value` bound to state and its `change` only asking: the
+  example the toggle LumiLang draws itself (UI-124) is held to, as no other
+  example draws one.
 - `animations/` — every way a look moves (UI-66): a press, a switch whose
   knob slides on an eased `at` (UI-49), `while` entries layered in list order,
   a pulse and a spin while a key holds (the fan finishes its cycle forward, UI-67), a counted entry that holds and runs

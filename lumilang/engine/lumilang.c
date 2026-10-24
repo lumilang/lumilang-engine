@@ -92,6 +92,7 @@ LUMILANG_HOT_END
 #include "lumilang_image_bin.inc"
 #include "lumilang_icons.inc"
 #include "lumilang_text.inc"
+#include "lumilang_toggle.inc"
 #include "lumilang_style.inc"
 #include "lumilang_action.inc"
 #include "lumilang_trigger.inc"

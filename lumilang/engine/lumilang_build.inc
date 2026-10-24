@@ -2009,7 +2009,7 @@ static const struct {
     { LUMIVV_ARC, NK_HOSTS | NK_VALUE, FLOW_CENTER, arc_create },   /* @req UI-124 */
     { LUMIVV_BAR, NK_VALUE, FLOW_NONE, lv_bar_create },
     { LUMIVV_SLIDER, 0, FLOW_NONE, lv_slider_create },
-    { LUMIVV_TOGGLE, 0, FLOW_NONE, lv_switch_create },
+    { LUMIVV_TOGGLE, 0, FLOW_NONE, toggle_create },   /* @req UI-124 */
     { LUMIVV_SCALE, NK_VALUE, FLOW_NONE, lv_scale_create },
     { LUMIVV_LINE, NK_VALUE, FLOW_NONE, lv_obj_create },
     { LUMIVV_POLYGON, NK_VALUE, FLOW_NONE, lv_obj_create },
@@ -2267,7 +2267,7 @@ static void apply_actions(ctx_t *c, lv_obj_t *o, lumiv_t node)
     if (repeat) lv_obj_add_event_cb(o, on_hold, LV_EVENT_LONG_PRESSED_REPEAT, (void *) repeat);
     if (chg)  lv_obj_add_event_cb(o, on_change, LV_EVENT_VALUE_CHANGED, (void *) chg);
     if (chg && (lv_obj_check_type(o, &lv_slider_class) || arc_is(o)
-                || lv_obj_check_type(o, &lv_switch_class))) {
+                || toggle_is(o))) {
         focus_join(c, o);   /* a control the person sets is a stop whether or not it also has a tap */
     }
 }

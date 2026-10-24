@@ -1,0 +1,116 @@
+{
+  "lumilang": 1,
+  "id": "toggle_settings",
+  "classes": { "detail": { "font": "label", "color": "muted" } },
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "padding": "1.5mm",
+    "gap": "1mm",
+    "children": [
+      { "type": "label", "style": { "font": "title", "color": "fg" }, "text": "Settings" },
+      {
+        "type": "col",
+        "width": "fill",
+        "gap": "1.2mm",
+        "style": { "background_color": "surface_1", "border_radius": "1.5mm", "padding": "1.5mm" },
+        "children": [
+          {
+            "type": "row",
+            "width": "fill",
+            "align": "center",
+            "justify": "space_between",
+            "children": [
+              {
+                "type": "col",
+                "gap": "0.3mm",
+                "align": "start",
+                "children": [
+                  { "type": "label", "text": "Wi-Fi" },
+                  { "type": "label", "class": "detail", "text": "Home network" }
+                ]
+              },
+              {
+                "type": "toggle",
+                "id": "wifi",
+                "value": { "$": "wifi" },
+                "on": { "change": "settings.wifi" }
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "align": "center",
+            "justify": "space_between",
+            "children": [
+              {
+                "type": "col",
+                "gap": "0.3mm",
+                "align": "start",
+                "children": [
+                  { "type": "label", "text": "Bluetooth" },
+                  { "type": "label", "class": "detail", "text": "Off" }
+                ]
+              },
+              {
+                "type": "toggle",
+                "id": "bluetooth",
+                "value": { "$": "bluetooth" },
+                "on": { "change": "settings.bluetooth" }
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "align": "center",
+            "justify": "space_between",
+            "children": [
+              {
+                "type": "col",
+                "gap": "0.3mm",
+                "align": "start",
+                "children": [
+                  { "type": "label", "text": "Night mode" },
+                  { "type": "label", "class": "detail", "text": "From 22:00" }
+                ]
+              },
+              {
+                "type": "toggle",
+                "id": "night",
+                "value": { "$": "night" },
+                "on": { "change": "settings.night" }
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "align": "center",
+            "justify": "space_between",
+            "children": [
+              {
+                "type": "col",
+                "gap": "0.3mm",
+                "align": "start",
+                "children": [
+                  { "type": "label", "text": "Auto update" },
+                  { "type": "label", "class": "detail", "text": "Set by the installer" }
+                ]
+              },
+              {
+                "type": "toggle",
+                "id": "update",
+                "value": { "$": "update" },
+                "on": { "change": "settings.update" },
+                "disabled": true
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

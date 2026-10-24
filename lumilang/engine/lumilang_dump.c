@@ -18,7 +18,7 @@ static const char *widget_type(lv_obj_t *obj)
     if (lv_obj_check_type(obj, &lv_slider_class)) return "slider";
     if (lumilang_arc_is(obj))                         return "arc";   /* @req UI-124 */
     if (lv_obj_check_type(obj, &lv_bar_class))    return "bar";
-    if (lv_obj_check_type(obj, &lv_switch_class)) return "switch";
+    if (lumilang_toggle_is(obj))                      return "toggle";   /* its LumiLang type @req UI-124 */
     if (lv_obj_check_type(obj, &lv_chart_class))  return "chart";
     if (lumilang_input_is(obj))                       return "input";   /* @req UI-106 */
     return "obj";

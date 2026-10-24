@@ -1682,7 +1682,7 @@ def check_designed_for(s, manifest=None):
 # Widgets whose whole interaction is a drag. A tap on any of these is fine
 # anywhere - the strips do not consume taps - so it is only the draggable ones
 # that a strip can take anything from.
-DRAGGABLE = ("slider", "arc", "bar", "switch", "chart")
+DRAGGABLE = ("slider", "arc", "bar", "toggle", "chart")
 
 
 def check_gesture_strips(s):

@@ -30,6 +30,8 @@ void lumilang_dump_panel(void);
  * dependency on ctrl_channel.c or the console framing - a plain lv_obj_t*
  * walk, same as lumilang_dump_tree(). @req UI-27 */
 void lumilang_dump_json(lv_obj_t *root, FILE *out);
+/* A `toggle` node's own object (lumilang_toggle.inc). @req UI-124 */
+bool lumilang_toggle_is(lv_obj_t *object);
 
 /* A text field and the keyboard's keys, which draw themselves and have no widget each: whether `obj` is a field and
  * what it shows (a password's bullets); the keys of the keyboard's sheet, each one's area and name. @req UI-106 */
