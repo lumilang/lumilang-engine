@@ -8,9 +8,13 @@
  * two derivations is checked in a tinylab, on every branch, in under a second.
  *
  *   probe <direction> <seed|-> <mode> <display> <palette> [<token>=<#rrggbb>...]
+ *   probe --sweep <n>
  *
  * prints one "name #rrggbb" line per token, plus the theme id; given colours
  * (UI-61) add a "walked name #given #shown" line for each the floors moved.
+ * --sweep derives n LCG seeds in every direction, mode and display class, each
+ * colour one again with three given colours, one line each: test_theme.py's
+ * sweep() is the same lines from theme.py.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,8 +22,50 @@
 
 #include "lumilang_theme.h"
 
+static void dump(void)
+{
+    for (int i = 0; i < lumilang_theme_count(); i++) printf(" %06x", (unsigned) lumilang_theme_rgb_at(i));
+}
+
+static int sweep(int n)
+{
+    static const char *const DIRS[] = {"hearth", "instrument", "lumen", "enamel", "signal", "lantern"};
+    static const uint32_t GIV[] = {0x000000, 0xffffff, 0x808080, 0x111111, 0xfafafa, 0x03a9f4, 0xff0000, 0x1c1c1c, 0xf0f0f0};
+    uint32_t x = 12345;
+    for (int k = 0; k < n; k++) {
+        x = x * 1103515245u + 12345u;
+        uint32_t seed = (x >> 4) & 0xffffff;
+        for (int d = 0; d < 6; d++)
+            for (int m = 0; m < 3; m++)
+                for (int disp = 0; disp < 4; disp++) {
+                    const char *pal = disp == 3 ? (k & 1 ? "bwr" : "bwry") : NULL;
+                    bool ok = lumilang_theme_set(DIRS[d], seed, (lumilang_mode_t) m, (lumilang_display_t) disp, pal);
+                    printf("T %s %06x %d %d %d", DIRS[d], (unsigned) seed, m, disp, ok);
+                    if (ok) dump(); else printf(" %s", lumilang_theme_error());
+                    printf("\n");
+                    if (!ok || disp != 0) continue;
+                    lumilang_theme_given_t g[3] = {
+                        {0, GIV[k % 9]}, {1, GIV[(k / 9) % 9]},
+                        {(uint8_t) (k % lumilang_theme_count()), (x >> 3) & 0xffffff}};
+                    lumilang_theme_walk_t w[32];
+                    int nw = lumilang_theme_give(seed, (lumilang_mode_t) m, g, 3, w);
+                    printf("G %d", nw);
+                    if (nw >= 0) {
+                        dump();
+                        for (int i = 0; i < nw; i++)
+                            printf(" w%d:%06x>%06x", w[i].tok, (unsigned) w[i].given, (unsigned) w[i].shown);
+                    } else {
+                        printf(" %s", lumilang_theme_error());
+                    }
+                    printf("\n");
+                }
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 3 && !strcmp(argv[1], "--sweep")) return sweep(atoi(argv[2]));
     if (argc < 6) {
         fprintf(stderr, "usage: %s <direction> <seed|-> <mode> <display> <palette>\n", argv[0]);
         return 2;

@@ -10,11 +10,12 @@ in and for the panel it has. That is what makes one document readable on a
 warm OLED at midnight and on a 1-bit e-paper panel in a sunlit kitchen without
 the document knowing either of them exists.
 
-This file is the derivation on a host. `panel/main/theme/lumilang_theme.c` is the
+This file is the derivation on a host. `lumilang/engine/theme/lumilang_theme.c` is the
 same derivation on the panel, in C, and it has to give the same answer down to
 the byte or the whole model is a lie told twice: `lumilang/test_theme.py` compiles
 that file and compares it against this one for every direction, mode, display
-class and a spread of awkward seeds. The two do not share code, on purpose -
+class and a spread of awkward seeds (lumilang-theme's theme.js is a third, held to
+this one by its fixture). They do not share code, on purpose -
 they share `lumilang/theme.json`, which is the numbers, and a test, which is the
 agreement. A shared implementation would have hidden the one bug this
 arrangement is here to catch, which is a device that quietly themes itself
@@ -22,8 +23,7 @@ differently from the server that told it what to look like.
 
 The maths is OKLCH, not HSL and not Material's HCT: perceptual lightness is
 the only thing a contrast floor can be stated in, chroma is the only thing a
-gamut map can shrink without changing the colour a person names, and the whole
-of it fits in sixty lines. Every colour is snapped to what the panel can
+gamut map can shrink without changing the colour a person names. Every colour is snapped to what the panel can
 actually show - RGB565, 4-bit grey, 1 bit, or a fixed e-paper palette - BEFORE
 it is contrast-checked, because the check has to grade the pixels rather than
 the intention.
@@ -53,10 +53,172 @@ MODES = ("dark", "light", "night")
 DISPLAYS = ("colour", "grey", "mono", "palette")
 
 
+# ------------------------------------------------------------- fixed point --
+# The derivation is integer arithmetic, step for step the same in lumilang_theme.c and lumilang-theme's theme.js, so
+# the three agree by construction rather than by rounding alike (#3301, #3302). Lightness, chroma, OKLab and
+# linear light are Q28; a hue is degrees in Q20. C holds a value in int32 (+-8), which CHROMA_MAX keeps it
+# inside. A product rounds once: mul(), dot(). Only the contrast (apca(), wcag()) stays floating point, exactly
+# as uicheck grades it.
+
+Q = 28
+ONE, HALF = 1 << Q, 1 << (Q - 1)
+HQ = 20
+DEG = 1 << HQ
+TURN = 360 << HQ
+
+
+def q(x):
+    """A number as Q28, nearest. No theme.json number or literal here sits on a tie."""
+    return round(x * ONE)
+
+
+def qh(degrees):
+    return round(degrees * DEG)
+
+
+def mul(a, b):
+    return (a * b + HALF) >> Q
+
+
+def dot(*terms):
+    """k0*x0 + k1*x1 + ... of Q28 pairs, rounded once."""
+    return (sum(k * x for k, x in zip(terms[::2], terms[1::2])) + HALF) >> Q
+
+
+def _exact(prec=60):
+    """sin(i degrees) and atan(2^-i) in degrees by their series in Decimal, so the tables are the same on any host."""
+    D = decimal.Decimal
+    with decimal.localcontext() as c:
+        c.prec = prec
+        pi, eps = D("3.14159265358979323846264338327950288419716939937510582097494459"), D(10) ** -(prec + 2)
+
+        def sin(x):
+            total, term, n = D(0), x, 1
+            while abs(term) > eps:
+                total, term, n = total + term, -term * x * x / ((n + 1) * (n + 2)), n + 2
+            return total
+
+        def atan(x):
+            total, power, n = D(0), x, 1
+            while abs(power / n) > eps:
+                total, power, n = total + power / n, -power * x * x, n + 2
+            return total
+        atans = [pi / 4] + [atan(D(2) ** -i) for i in range(1, 40)]
+        return [sin(pi * i / 180) for i in range(91)], [a * 180 / pi for a in atans], pi / 180
+
+
+_SINES, _ATANS, _RAD = _exact()
+SIN = tuple(round(s * ONE) for s in _SINES)                        # sin(i deg), i = 0..90
+ATAN = tuple(t for t in (round(a * DEG) for a in _ATANS) if t)     # atan(2^-i) in degrees: the CORDIC's steps
+DEG2RAD = round(_RAD * ONE)
+
+# Bjorn Ottosson's matrices, unchanged; as Q28 here and in lumilang_theme.c, and a typo in either is what
+# test_theme.py finds.
+OKLAB_LMS = tuple(tuple(map(q, r)) for r in ((0.3963377774, 0.2158037573), (-0.1055613458, -0.0638541728),
+                                             (-0.0894841775, -1.2914855480)))
+LMS_LIN = tuple(tuple(map(q, r)) for r in ((4.0767416621, -3.3077115913, 0.2309699292),
+                                           (-1.2684380046, 2.6097574011, -0.3413193965),
+                                           (-0.0041960863, -0.7034186147, 1.7076147010)))
+LIN_LMS = tuple(tuple(map(q, r)) for r in ((0.4122214708, 0.5363325363, 0.0514459929),
+                                           (0.2119034982, 0.6806995451, 0.1073969566),
+                                           (0.0883024619, 0.2817188376, 0.6299787005)))
+LMS_OKLAB = tuple(tuple(map(q, r)) for r in ((0.2104542553, 0.7936177850, -0.0040720468),
+                                             (1.9779984951, -2.4285922050, 0.4505937099),
+                                             (0.0259040371, 0.7827717662, -0.8086757660)))
+GAMUT_LO, GAMUT_HI, SHRINK = q(-0.0005), q(1.0005), q(0.92)
+# The most chroma the derivation starts a gamut map from (an 8-bit colour has at most ~0.33). It keeps every LMS
+# root under 2 at L = 1, so the root cubed stays inside lumilang_theme.c's int32 Q28; header() refuses a theme.json
+# past it.
+CHROMA_MAX = 0.5
+
+
+def cos_sin(h):
+    """cos and sin of a Q20 hue, Q28: sin at whole degrees from SIN, turned through the fraction by its series."""
+    deg, frac = divmod(h % TURN, DEG)
+    quad, r = divmod(deg, 90)
+    d = (frac * DEG2RAD + (DEG >> 1)) >> HQ        # the fraction of a degree in radians, under 0.0175
+    d2 = mul(d, d)
+    cd, sd = ONE - (d2 >> 1), d - mul(d2, d) // 6   # truncated at d^4/24: under 4e-9
+    s0, c0 = SIN[r], SIN[90 - r]
+    s, c = dot(s0, cd, c0, sd), dot(c0, cd, -s0, sd)
+    return ((c, s), (-s, c), (-c, -s), (s, -c))[quad]
+
+
+def cbrt(x):
+    """The cube root of a Q28 x >= 0: x scaled by 8^k to at least 2^-3, Newton's method from 2 down until it
+    stops falling, and the root scaled back by 2^k, rounded."""
+    if x <= 0:
+        return 0
+    k = max(0, (Q - x.bit_length()) // 3)
+    x <<= 3 * k
+    y = 2 << Q
+    while True:
+        n = (2 * y + (((x << Q) // y << Q) // y)) // 3
+        if n >= y:
+            return (y + (1 << k >> 1)) >> k
+        y = n
+
+
+def hue_of(a, b):
+    """atan2(b, a) as a Q20 hue in [0, 360): CORDIC, vectoring, in the right half-plane."""
+    if a == 0 and b == 0:
+        return 0
+    x, y, z = a << 30, b << 30, 0
+    if x < 0:
+        x, y, z = -x, -y, 180 << HQ
+    for i, t in enumerate(ATAN):
+        if y < 0:
+            x, y, z = x - (y >> i), y + (x >> i), z - t
+        else:
+            x, y, z = x + (y >> i), y - (x >> i), z + t
+    return z % TURN
+
+
+def oklab_to_lin(L, C, cs):
+    """Linear sRGB of (L, C cos h, C sin h), Q28 in and out: mul() and dot() written out, the gamut loop's cost."""
+    a, b = (C * cs[0] + HALF) >> Q, (C * cs[1] + HALF) >> Q
+    (la, lb), (ma, mb), (sa, sb) = OKLAB_LMS
+    l, m, s = (L + ((la * a + lb * b + HALF) >> Q), L + ((ma * a + mb * b + HALF) >> Q),
+               L + ((sa * a + sb * b + HALF) >> Q))
+    l, m, s = (((l * l + HALF) >> Q) * l + HALF) >> Q, (((m * m + HALF) >> Q) * m + HALF) >> Q, \
+        (((s * s + HALF) >> Q) * s + HALF) >> Q
+    (r0, r1, r2), (g0, g1, g2), (b0, b1, b2) = LMS_LIN
+    return ((r0 * l + r1 * m + r2 * s + HALF) >> Q, (g0 * l + g1 * m + g2 * s + HALF) >> Q,
+            (b0 * l + b1 * m + b2 * s + HALF) >> Q)
+
+
+@functools.cache
+def oklab(rgb):
+    """OKLab of an 8-bit colour, Q28."""
+    r, g, b = (LIN_Q[v] for v in rgb)
+    l, m, s = (cbrt(dot(k0, r, k1, g, k2, b)) for k0, k1, k2 in LIN_LMS)
+    return tuple(dot(k0, l, k1, m, k2, s) for k0, k1, k2 in LMS_OKLAB)
+
+
+def oklch(rgb):
+    """(L, C, h) of an 8-bit colour: L and C Q28, h a Q20 hue."""
+    L, a, b = oklab(rgb)
+    return L, math.isqrt(a * a + b * b), hue_of(a, b)
+
+
+def oklch_rgb(L, C, cs):
+    """Gamut map by shrinking chroma until the colour fits sRGB; Q28 L and C, `cs` the hue's cos_sin().
+
+    Lightness is never touched: it is what the contrast floors are stated in,
+    so a mapper that dimmed a colour to fit would trade a failing check for a
+    passing one by moving the thing being checked. Chroma is the property a
+    person is least able to name, so it is the one that gives.
+    """
+    for _ in range(40):
+        lin = oklab_to_lin(L, C, cs)
+        if GAMUT_LO <= lin[0] <= GAMUT_HI and GAMUT_LO <= lin[1] <= GAMUT_HI and GAMUT_LO <= lin[2] <= GAMUT_HI:
+            break
+        C = mul(C, SHRINK)
+    return tuple(bisect.bisect_right(ENC_Q, v) for v in lin)
+
+
 # ------------------------------------------------------------------ colour --
-# sRGB <-> linear <-> OKLab. Bjorn Ottosson's matrices, unchanged; the only
-# thing worth saying about them is that they are the same constants in
-# lumilang_theme.c and a typo in one of them is exactly what test_theme.py finds.
+# The same in floating point, for a caller outside the derivation (displaysim): in and out as floats, through it.
 
 def srgb_to_lin(c):
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
@@ -66,46 +228,13 @@ def lin_to_srgb(linear, power=pow):  # namecheck: ok the name displaysim already
     return 12.92 * linear if linear <= 0.0031308 else 1.055 * power(linear, 1 / 2.4) - 0.055
 
 
-def oklab_to_lin(L, a, b):
-    l_ = L + 0.3963377774 * a + 0.2158037573 * b
-    m_ = L - 0.1055613458 * a - 0.0638541728 * b
-    s_ = L - 0.0894841775 * a - 1.2914855480 * b
-    l, m, s = l_ ** 3, m_ ** 3, s_ ** 3
-    return (4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-            -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-            -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s)
-
-
-def lin_to_oklab(r, g, b):
-    l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b
-    m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b
-    s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b
-    l_, m_, s_ = l ** (1 / 3), m ** (1 / 3), s ** (1 / 3)
-    return (0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_,
-            1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_,
-            0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_)
-
-
 def oklch_to_rgb(L, C, h):
-    """Gamut map by shrinking chroma until the colour fits sRGB.
-
-    Lightness is never touched: it is what the contrast floors are stated in,
-    so a mapper that dimmed a colour to fit would trade a failing check for a
-    passing one by moving the thing being checked. Chroma is the property a
-    person is least able to name, so it is the one that gives.
-    """
-    for _ in range(40):
-        a, b = C * math.cos(math.radians(h)), C * math.sin(math.radians(h))
-        r, g, bl = oklab_to_lin(L, a, b)
-        if all(-0.0005 <= v <= 1.0005 for v in (r, g, bl)):
-            break
-        C *= 0.92
-    return tuple(bisect.bisect_right(encode_thresholds(), channel) for channel in (r, g, bl))
+    return oklch_rgb(q(L), q(C), cos_sin(qh(h)))
 
 
 def rgb_to_oklch(rgb):
-    L, a, b = lin_to_oklab(*[srgb_to_lin(v / 255) for v in rgb])
-    return L, math.hypot(a, b), math.degrees(math.atan2(b, a)) % 360
+    L, C, h = oklch(tuple(rgb))
+    return L / ONE, C / ONE, h / DEG
 
 
 def hexs(rgb):
@@ -162,20 +291,20 @@ def snap_palette(rgb, palette):
     panel's greys by lightness. Chroma below 0.03 is "achromatic" - the same
     threshold the seed uses to decide a user picked a grey.
     """
-    L, C, h = rgb_to_oklch(rgb)
-    chromatic = [p for p in palette if rgb_to_oklch(p)[1] >= 0.03]
-    if C >= 0.03 and chromatic:
+    L, C, h = oklch(rgb)
+    grey_c = q(0.03)
+    chromatic = [p for p in palette if oklch(p)[1] >= grey_c]
+    if C >= grey_c and chromatic:
         def dh(p):
-            ph = rgb_to_oklch(p)[2]
-            return abs(((h - ph + 540) % 360) - 180)
+            return abs((h - oklch(p)[2] + (540 << HQ)) % TURN - (180 << HQ))
         near = min(chromatic, key=dh)
         # More than 60 degrees away and the panel is not carrying that colour,
         # it is carrying a different one with the same name. Better to draw the
         # mark in ink and let the icon say what it is than to call blue yellow.
-        if dh(near) <= 60.0:
+        if dh(near) <= 60 << HQ:
             return near
-    grey = [p for p in palette if rgb_to_oklch(p)[1] < 0.03] or palette
-    return min(grey, key=lambda p: abs(rgb_to_oklch(p)[0] - L))
+    grey = [p for p in palette if oklch(p)[1] < grey_c] or palette
+    return min(grey, key=lambda p: abs(oklch(p)[0] - L))
 
 
 def snapper(display, palette_name):
@@ -235,6 +364,12 @@ def apca(txt, bg):
 # to land clear of a floor.
 
 LAT = DATA["lattice"]
+STEP_Q36 = round(LAT["step_L"] * (1 << 36))   # finer than Q28, so k steps land within one unit of k * step_L
+
+
+def lattice_offset(k):
+    """k steps of the walk, Q28."""
+    return (k * STEP_Q36 + (1 << 7)) >> 8
 SURFACES = ("bg", "surface_1", "surface_2", "surface_3")
 
 
@@ -308,7 +443,7 @@ def _poles(tint):
     """The two colours `on_accent` is chosen between: near-black and
     near-white at the theme's own tint, so the label on a button belongs to
     the same room as the button. The hue is the caller's."""
-    return ((0.16, tint), (0.985, tint * 0.5))
+    return ((q(0.16), tint), (q(0.985), mul(tint, q(0.5))))
 
 
 def _pole_reaches(accent, i, tint, nh, snap, flc, fw):
@@ -321,7 +456,7 @@ def _pole_reaches(accent, i, tint, nh, snap, flc, fw):
     that succeeds, and `accent` can be asked the forward-looking question
     below without nesting one search inside another.
     """
-    c = snap(oklch_to_rgb(0.0 if i == 0 else 1.0, _poles(tint)[i][1], nh))
+    c = snap(oklch_rgb(0 if i == 0 else ONE, _poles(tint)[i][1], cos_sin(nh)))
     return abs(apca(c, accent)) >= flc and wcag(c, accent) >= fw
 
 
@@ -351,8 +486,7 @@ def _unmet(c, bindings, snap):
             # Signed on purpose: the ladder is an ORDER, and a surface that
             # satisfied the step by landing on the wrong side of the one below
             # it would invert the elevation it exists to express.
-            if c == other or sense * (rgb_to_oklch(c)[0] -
-                                      rgb_to_oklch(other)[0]) < flc:
+            if c == other or sense * (oklab(c)[0] - oklab(other)[0]) < q(flc):
                 return label, flc
     return None
 
@@ -372,15 +506,11 @@ def _walk(name, L0, C, h, snap, bindings, display):
     statement about the panel and not about the search. The caller turns that
     into `Unsatisfiable` once it has run out of alternatives to try.
     """
-    step, n = LAT["step_L"], LAT["max_steps"]
-    for k in range(n + 1):
+    cs = cos_sin(h)
+    for k in range(LAT["max_steps"] + 1):
         for sgn in ((0,) if k == 0 else (1, -1)):
-            L = L0 + sgn * k * step
-            if L < 0.0:
-                L = 0.0
-            elif L > 1.0:
-                L = 1.0
-            c = snap(oklch_to_rgb(L, C, h))
+            L = min(ONE, max(0, L0 + sgn * lattice_offset(k)))
+            c = snap(oklch_rgb(L, C, cs))
             if _unmet(c, bindings, snap) is None:
                 return c, k
     return None, -1
@@ -389,7 +519,7 @@ def _walk(name, L0, C, h, snap, bindings, display):
 def _refuse(name, L0, C, h, snap, bindings, display):
     """Say which token, which floor and which display class - the closest miss
     is the one thing that must not be returned."""
-    c = snap(oklch_to_rgb(L0, C, h))
+    c = snap(oklch_rgb(L0, C, cos_sin(h)))
     label, floor = _unmet(c, bindings, snap)
     raise Unsatisfiable(name, label, floor, display, hexs(c))
 
@@ -405,8 +535,13 @@ def _given_spec(spec, given, snap, ladder):
         return spec, snap, ladder
     g, lad = given[name], {k: v for k, v in ladder.items() if k != name}
     if g[0] == g[1] == g[2]:
-        return (name, rgb_to_oklch(g)[0], 0.0, 0.0), snap565_axis if snap is snap565 else snap, lad
-    return (name, *rgb_to_oklch(g)), snap, lad
+        return (name, oklab(g)[0], 0, 0), snap565_axis if snap is snap565 else snap, lad
+    return (name, *oklch(g)), snap, lad
+
+
+def _qramp(ramp):
+    """A ramp of theme.json's lightnesses, in Q28."""
+    return {k: q(v) for k, v in ramp.items()}
 
 
 def _colour_tokens(direction, seed_hex, mode, snap=lambda c: c,
@@ -427,29 +562,29 @@ def _colour_tokens(direction, seed_hex, mode, snap=lambda c: c,
     unbounded derivation: its lattice is the ink set, `snap_palette` its walk.
     """
     d = DATA["directions"][direction]
-    Ls, Cs, hs = rgb_to_oklch(unhex(seed_hex))
-    grey_seed = Cs < DATA["grey_seed_chroma"]
-    hue = d["default_hue"] if grey_seed else hs
-    lo, hi = d["accent_c"]
-    accC = DATA["grey_seed_accent_c"] if grey_seed else min(max(Cs, lo), hi)
+    Ls, Cs, hs = oklch(unhex(seed_hex))
+    grey_seed = Cs < q(DATA["grey_seed_chroma"])
+    hue = qh(d["default_hue"]) if grey_seed else hs
+    lo, hi = map(q, d["accent_c"])
+    accC = q(DATA["grey_seed_accent_c"]) if grey_seed else min(max(Cs, lo), hi)
     if mode == "night":
         n = DATA["night"]
-        r, nh, tint = n["L"], n["hue"], n["tint"]
-        pull = ((hue - nh + 540) % 360) - 180
-        m = n["hue_pull_max"]
-        ah = (nh + max(-m, min(m, pull)) * n["hue_pull_factor"]) % 360
-        muted_k, sem_c = 2.2, n["semantic_chroma"]
-        acc = [("accent", r["accent"], 0.09, ah),
-               ("accent_container", r["acc_c"], 0.05, ah),
-               ("on_accent_container", r["on_acc_c"], 0.06, ah)]
-        fg = ("fg", r["fg"], 0.045, 75.0)
+        r, nh, tint = _qramp(n["L"]), qh(n["hue"]), q(n["tint"])
+        pull = (hue - nh + (540 << HQ)) % TURN - (180 << HQ)
+        m = qh(n["hue_pull_max"])
+        ah = (nh + mul(max(-m, min(m, pull)), q(n["hue_pull_factor"]))) % TURN
+        muted_k, sem_c = q(2.2), q(n["semantic_chroma"])
+        acc = [("accent", r["accent"], q(0.09), ah),
+               ("accent_container", r["acc_c"], q(0.05), ah),
+               ("on_accent_container", r["on_acc_c"], q(0.06), ah)]
+        fg = ("fg", r["fg"], q(0.045), qh(75.0))
     else:
-        r, tint, nh = d[mode], d["tint"], hue
-        muted_k, sem_c = 2.0, 1.0
+        r, tint, nh = _qramp(d[mode]), q(d["tint"]), hue
+        muted_k, sem_c = q(2.0), ONE
         acc = [("accent", r["accent"], accC, hue),
-               ("accent_container", r["acc_c"], accC * 0.5, hue),
-               ("on_accent_container", r["on_acc_c"], accC * 0.6, hue)]
-        fg = ("fg", r["fg"], tint * 0.6, hue)
+               ("accent_container", r["acc_c"], mul(accC, q(0.5)), hue),
+               ("on_accent_container", r["on_acc_c"], mul(accC, q(0.6)), hue)]
+        fg = ("fg", r["fg"], mul(tint, q(0.6)), hue)
 
     # The ladder, as a signed step against the surface below. The floor is the
     # panel's, and the sign comes from the ramp so a solved surface can never
@@ -460,19 +595,19 @@ def _colour_tokens(direction, seed_hex, mode, snap=lambda c: c,
     for prev, cur, pk, ck in (("bg", "surface_1", "bg", "s1"),
                               ("surface_1", "surface_2", "s1", "s2"),
                               ("surface_2", "surface_3", "s2", "s3")):
-        ladder[cur] = (prev, lad_floor, 1.0 if r[ck] >= r[pk] else -1.0)
+        ladder[cur] = (prev, lad_floor, 1 if r[ck] >= r[pk] else -1)
 
     specs = [("bg", r["bg"], tint, nh),
              ("surface_1", r["s1"], tint, nh),
              ("surface_2", r["s2"], tint, nh),
              ("surface_3", r["s3"], tint, nh),
              fg,
-             ("muted", r["muted"], tint * muted_k, nh),
-             ("outline", r["outline"], tint * 1.6, nh),
+             ("muted", r["muted"], mul(tint, muted_k), nh),
+             ("outline", r["outline"], mul(tint, q(1.6)), nh),
              acc[0], None, acc[1], acc[2]]
     for k, sm in DATA["semantic"].items():
         if not k.startswith("_"):
-            specs.append((k, sm["L"][mode], sm["c"] * sem_c, sm["h"]))
+            specs.append((k, q(sm["L"][mode]), mul(q(sm["c"]), sem_c), qh(sm["h"])))
 
     fl = floors_for(mode, display)
     t, steps = {}, {}
@@ -487,8 +622,8 @@ def _colour_tokens(direction, seed_hex, mode, snap=lambda c: c,
             # between two families of representable colours, so both get
             # asked before anything is called impossible.
             poles = _poles(tint)
-            c0 = snap(oklch_to_rgb(poles[0][0], poles[0][1], nh))
-            c1 = snap(oklch_to_rgb(poles[1][0], poles[1][1], nh))
+            c0 = snap(oklch_rgb(poles[0][0], poles[0][1], cos_sin(nh)))
+            c1 = snap(oklch_rgb(poles[1][0], poles[1][1], cos_sin(nh)))
             first = 1 if abs(apca(c1, t["accent"])) > abs(apca(c0, t["accent"])) else 0
             if not constrain:
                 t["on_accent"], steps["on_accent"] = (c1 if first else c0), 0
@@ -506,14 +641,14 @@ def _colour_tokens(direction, seed_hex, mode, snap=lambda c: c,
             continue
         name, L, C, h = spec
         if not constrain:
-            t[name], steps[name] = snap(oklch_to_rgb(L, C, h)), 0
+            t[name], steps[name] = snap(oklch_rgb(L, C, cos_sin(h))), 0
             continue
         bind = _bindings(name, t, fl, lad, (tint, nh))
         c, k = _walk(name, L, C, h, ts, bind, display)
         if c is None:
             _refuse(name, L, C, h, ts, bind, display)
         t[name], steps[name] = c, k
-    return t, dict(hue=round(hue), accent_chroma=round(accC, 3),
+    return t, dict(hue=round(hue / DEG), accent_chroma=round(accC / ONE, 3),
                    grey_seed=grey_seed, walk=steps)
 
 
@@ -535,8 +670,8 @@ def _palette_tokens(direction, seed_hex, palette):
     its accent and `light` may take that ink too.
     """
     pal = [unhex(h) for h in DATA["palettes"][palette]]
-    paper = max(pal, key=lambda c: rgb_to_oklch(c)[0])
-    ink = min(pal, key=lambda c: rgb_to_oklch(c)[0])
+    paper = max(pal, key=lambda c: oklab(c)[0])
+    ink = min(pal, key=lambda c: oklab(c)[0])
     # The base is an intermediate here and nothing else: what the palette
     # path actually needs from it is which hue each mark wants, and
     # `snap_palette` is already a walk onto a lattice - the ink set - chosen
@@ -657,10 +792,10 @@ def check(tok, mode="dark", display="colour"):
     else:
         floor = lad["grey_dL"] if display == "grey" else lad["colour_dL"]
         for a, b in zip(keys, keys[1:]):
-            La, Lb = rgb_to_oklch(tok[a])[0], rgb_to_oklch(tok[b])[0]
-            ladder.append(dict(step=f"{a}->{b}", dL=round(abs(Lb - La), 3),
+            dL = abs(oklab(tok[b])[0] - oklab(tok[a])[0])   # in Q28, as the walk measures it
+            ladder.append(dict(step=f"{a}->{b}", dL=round(dL / ONE, 3),
                                floor=floor,
-                               distinct=tok[a] != tok[b] and abs(Lb - La) >= floor,
+                               distinct=tok[a] != tok[b] and dL >= q(floor),
                                rgb_delta=[tok[b][i] - tok[a][i] for i in range(3)]))
     snap = snapper(display, "bwr")
     bands = set()
@@ -704,16 +839,27 @@ def exact_power(base, exponent):
         return float((decimal.Decimal(base).ln() * decimal.Decimal(exponent)).exp()) if base else 0.0
 
 
+def srgb_linear(value):
+    """srgb_to_lin(value / 255), correctly rounded."""
+    channel = value / 255
+    return channel / 12.92 if channel <= 0.04045 else exact_power((channel + 0.055) / 1.055, 2.4)
+
+
 def channel_tables(literal):
     """Each 8-bit channel's linear value, by the derivation's own expressions (srgb_to_lin(), apca()'s
-    (v / 255) ** 2.4): the panel looks them up rather than run a soft-double pow per channel. @req UI-11"""
-    def linear(channel):
-        return channel / 12.92 if channel <= 0.04045 else exact_power((channel + 0.055) / 1.055, 2.4)
-    gamma_linear = ",".join(literal(linear(value / 255)) for value in range(256))
-    contrast_linear = ",".join(literal(exact_power(value / 255, 2.4)) for value in range(256))
-    return ["static const double LUMILANG_SRGB_LIN[256] = {%s};" % gamma_linear,
-            "static const double LUMILANG_APCA_LIN[256] = {%s};" % contrast_linear,
-            "static const double LUMILANG_SRGB_ENC[255] = {%s};" % ",".join(map(literal, encode_thresholds())),
+    (v / 255) ** 2.4): the panel looks them up rather than run a soft-double pow per channel; and the
+    derivation's integer tables. @req UI-11"""
+    ints = ",".join
+    return ["static const double LUMILANG_SRGB_LIN[256] = {%s};" % ",".join(literal(srgb_linear(v)) for v in range(256)),
+            "static const double LUMILANG_APCA_LIN[256] = {%s};" % ",".join(
+                literal(exact_power(value / 255, 2.4)) for value in range(256)),
+            "/* Q28: each channel's linear light, the least linear value encoding to byte n + 1, sin of each whole",
+            " * degree 0..90, and atan(2^-i) in Q20 degrees (the CORDIC's steps). */",
+            "static const int32_t LUMILANG_LIN_Q[256] = {%s};" % ints(map(str, LIN_Q)),
+            "static const int32_t LUMILANG_ENC_Q[255] = {%s};" % ints(map(str, ENC_Q)),
+            "static const int32_t LUMILANG_SIN_Q[91] = {%s};" % ints(map(str, SIN)),
+            "static const int32_t LUMILANG_ATAN_Q[%d] = {%s};" % (len(ATAN), ints(map(str, ATAN))),
+            "#define LUMILANG_DEG2RAD_Q %d" % DEG2RAD,
             ""]
 
 
@@ -745,6 +891,19 @@ def encode_thresholds():
     return tuple(found)
 
 
+LIN_Q = tuple(q(srgb_linear(v)) for v in range(256))
+ENC_Q = tuple(math.ceil(t * ONE) for t in encode_thresholds())   # Q28 x encodes as the double x / 2^28 does
+
+
+def _chroma_fits():
+    """Refuse a theme.json whose chroma the panel's fixed point would overflow on, where theme.py would not."""
+    d, s = DATA["directions"], DATA["semantic"]
+    chroma = [DATA["grey_seed_accent_c"], 0.09, DATA["night"]["tint"] * 2.2] + [c for x in d.values() for c in
+              (x["accent_c"][1], x["tint"] * 2.2)] + [v["c"] for k, v in s.items() if not k.startswith("_")]
+    if max(chroma) > CHROMA_MAX:
+        raise SystemExit(f"theme.json asks for chroma {max(chroma)}, past CHROMA_MAX {CHROMA_MAX}")
+
+
 def header(out=None):
     """Emit lumilang/engine/theme/lumilang_theme_data.h - the same numbers, in C.
 
@@ -754,6 +913,7 @@ def header(out=None):
     be honoured, which is the entire user-facing promise of the model.
     """
     d, n, s = DATA["directions"], DATA["night"], DATA["semantic"]
+    _chroma_fits()
     L = []
     w = L.append
 
@@ -773,20 +933,27 @@ def header(out=None):
     def u32(h):
         return "((uint32_t)0x%su)" % h.lstrip("#")
     L.extend(HEADER_PREAMBLE)
-    w("typedef struct { float bg, s1, s2, s3, outline, muted, fg, accent, acc_c, on_acc_c; } lumilang_ramp_t;")
-    w("typedef struct { const char *id; float default_hue, tint, accent_c_lo, accent_c_hi;")
+    def fx(x):
+        return str(q(x))
+
+    def hx(degrees):
+        return str(qh(degrees))
+    w("/* The derivation's numbers are integers (theme.py's q() and qh()): lightness and chroma Q28, a hue")
+    w(" * degrees Q20 - the same integers theme.py and lumilang-theme compute with. */")
+    w("typedef struct { int32_t bg, s1, s2, s3, outline, muted, fg, accent, acc_c, on_acc_c; } lumilang_ramp_t;")
+    w("typedef struct { const char *id; int32_t default_hue, tint, accent_c_lo, accent_c_hi;")
     w("                 const char *seed; lumilang_ramp_t dark, light; } lumilang_dir_t;")
-    w("typedef struct { const char *name; float h, c, L_dark, L_light, L_night; } lumilang_sem_t;")
+    w("typedef struct { const char *name; int32_t h, c, L_dark, L_light, L_night; } lumilang_sem_t;")
     w("")
     def ramp(r):
         return "{%s}" % ",".join(
-            dbl(r[k]) for k in ("bg", "s1", "s2", "s3", "outline", "muted",
-                                "fg", "accent", "acc_c", "on_acc_c"))
+            fx(r[k]) for k in ("bg", "s1", "s2", "s3", "outline", "muted",
+                               "fg", "accent", "acc_c", "on_acc_c"))
     w("static const lumilang_dir_t LUMILANG_DIRS[] = {")
     for k, v in d.items():
         w('  {"%s", %s, %s, %s, %s, "%s",' %
-          (k, dbl(v["default_hue"]), dbl(v["tint"]), dbl(v["accent_c"][0]),
-           dbl(v["accent_c"][1]), v["seed"]))
+          (k, hx(v["default_hue"]), fx(v["tint"]), fx(v["accent_c"][0]),
+           fx(v["accent_c"][1]), v["seed"]))
         w("   %s," % ramp(v["dark"]))
         w("   %s}," % ramp(v["light"]))
     w("};")
@@ -794,21 +961,20 @@ def header(out=None):
     w("")
     L.extend(channel_tables(dbl))
     w("static const lumilang_ramp_t LUMILANG_NIGHT = %s;" % ramp(n["L"]))
-    w("#define LUMILANG_NIGHT_HUE %s" % dbl(n["hue"]))
-    w("#define LUMILANG_NIGHT_TINT %s" % dbl(n["tint"]))
-    w("#define LUMILANG_NIGHT_PULL_MAX %s" % dbl(n["hue_pull_max"]))
-    w("#define LUMILANG_NIGHT_PULL_FACTOR %s" % dbl(n["hue_pull_factor"]))
-    w("#define LUMILANG_NIGHT_SEM_C %s" % dbl(n["semantic_chroma"]))
-    w("#define LUMILANG_GREY_SEED_C %s" % dbl(DATA["grey_seed_chroma"]))
-    w("#define LUMILANG_GREY_SEED_ACCENT_C %s" % dbl(DATA["grey_seed_accent_c"]))
+    w("#define LUMILANG_NIGHT_HUE %s" % hx(n["hue"]))
+    w("#define LUMILANG_NIGHT_TINT %s" % fx(n["tint"]))
+    w("#define LUMILANG_NIGHT_PULL_MAX %s" % hx(n["hue_pull_max"]))
+    w("#define LUMILANG_NIGHT_PULL_FACTOR %s" % fx(n["hue_pull_factor"]))
+    w("#define LUMILANG_NIGHT_SEM_C %s" % fx(n["semantic_chroma"]))
+    w("#define LUMILANG_GREY_SEED_C %s" % fx(DATA["grey_seed_chroma"]))
+    w("#define LUMILANG_GREY_SEED_ACCENT_C %s" % fx(DATA["grey_seed_accent_c"]))
     w("")
     w("static const lumilang_sem_t LUMILANG_SEM[] = {")
     for k, v in s.items():
         if k.startswith("_"):
             continue
         w('  {"%s", %s},' % (k, ",".join(
-            dbl(x) for x in (v["h"], v["c"], v["L"]["dark"], v["L"]["light"],
-                             v["L"]["night"]))))
+            [hx(v["h"])] + [fx(x) for x in (v["c"], v["L"]["dark"], v["L"]["light"], v["L"]["night"])])))
     w("};")
     w("#define LUMILANG_N_SEM (sizeof(LUMILANG_SEM) / sizeof(LUMILANG_SEM[0]))")
     w("")
@@ -856,7 +1022,7 @@ def header(out=None):
     w("#define LUMILANG_N_PAIRS (sizeof(LUMILANG_PAIRS) / sizeof(LUMILANG_PAIRS[0]))")
     w("")
     w("typedef struct { const char *id; uint8_t lc[LUMILANG_N_PAIRS];")
-    w("                 float wc[LUMILANG_N_PAIRS]; } lumilang_floors_t;")
+    w("                 double wc[LUMILANG_N_PAIRS]; } lumilang_floors_t;")
     w("static const lumilang_floors_t LUMILANG_FLOORS[] = {")
     classes = ("colour", "night", "grey", "mono", "palette")
     for cls in classes:
@@ -871,10 +1037,12 @@ def header(out=None):
     w("")
     w("/* The walk. Fixed step, fixed count, no tolerance and no convergence")
     w(" * test, so this file and lumilang/theme.py take the same path. */")
-    w("#define LUMILANG_LATTICE_STEP %s" % dbl(DATA["lattice"]["step_L"]))
+    w("#define LUMILANG_LATTICE_STEP_Q36 %dLL" % STEP_Q36)
     w("#define LUMILANG_LATTICE_MAX_STEPS %d" % int(DATA["lattice"]["max_steps"]))
-    w("#define LUMILANG_LADDER_DL %s" % dbl(DATA["ladder"]["colour_dL"]))
-    w("#define LUMILANG_LADDER_GREY_DL %s" % dbl(DATA["ladder"]["grey_dL"]))
+    w("/* A ladder floor: Q28 for the walk, and as theme.json writes it for a refusal's text. */")
+    dl, grey_dl = DATA["ladder"]["colour_dL"], DATA["ladder"]["grey_dL"]
+    L.extend(["#define LUMILANG_LADDER_DL_Q " + fx(dl), "#define LUMILANG_LADDER_DL " + dbl(dl),
+              "#define LUMILANG_LADDER_GREY_DL_Q " + fx(grey_dl), "#define LUMILANG_LADDER_GREY_DL " + dbl(grey_dl)])
     text = "\n".join(L) + "\n"
     if out:
         Path(out).write_text(text)

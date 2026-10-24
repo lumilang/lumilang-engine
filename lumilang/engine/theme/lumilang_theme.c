@@ -10,22 +10,39 @@
 
 #include "theme/lumilang_theme_data.h"
 
-/* math.h only promises M_PI outside strict ISO mode, and the harness compiles
- * with -std=c99. This is the same constant Python's math.radians() uses. */
-#define LUMILANG_PI 3.14159265358979323846
-
 /* ------------------------------------------------------------- arithmetic --
  *
- * Every operation below is double precision and rounds half to even, because
- * lumilang/theme.py is Python and Python does both. That is not a style choice:
- * test_theme.py compares the two byte for byte, and C's round() (half away
- * from zero) disagrees with Python's on exactly the values a ramp lands on -
- * 127.5 is not a rare number when you are multiplying a 0..1 float by 255.
- * Neither the ESP32-S3 nor the C3 has a double FPU, so this is software arithmetic, once per theme change: the
- * default theme cost a C3 49.8 M instructions (QEMU -icount) before its 8-bit channels were looked up in the
- * generated LUMILANG_SRGB_LIN and LUMILANG_APCA_LIN (and encoded through LUMILANG_SRGB_ENC), the expressions lumilang/theme.py evaluates. */
+ * The derivation is integer arithmetic, and lumilang/theme.py takes the same integer steps (its q(), mul(), dot(),
+ * cos_sin(), cbrt(), hue_of()), so the two agree by construction rather than by rounding alike (#3301, #3302).
+ * Lightness, chroma, OKLab and linear light are Q28, products in 64 bits; a hue is degrees in Q20. An LMS root
+ * cubed stays inside int32 (+-8) because theme.py's header() holds theme.json's chroma under CHROMA_MAX. A
+ * right shift of a negative value is arithmetic, as GCC and Clang define it and Python's >> is. Only the contrast,
+ * apca() and wcag(), stays double, because it is what uicheck grades with; their 8-bit channels are looked up in
+ * the generated LUMILANG_APCA_LIN and LUMILANG_SRGB_LIN. */
 
-static double py_round(double x)
+typedef int32_t fx_t;
+#define FX_Q 28
+#define FX_ONE ((fx_t) 1 << FX_Q)
+#define FX_HALF ((int64_t) 1 << (FX_Q - 1))
+#define FX(x) ((fx_t) ((x) * 268435456.0 + ((x) < 0 ? -0.5 : 0.5)))   /* a literal as Q28; q() rounds a tie to even, and no literal is one */
+#define HQ 20
+#define DEG(d) ((fx_t) (d) << HQ)                                     /* whole degrees as a Q20 hue */
+#define TURN DEG(360)
+
+static fx_t mul(fx_t a, fx_t b) { return (fx_t) (((int64_t) a * b + FX_HALF) >> FX_Q); }
+
+static fx_t dot2(fx_t k0, fx_t x0, fx_t k1, fx_t x1)
+{
+    return (fx_t) (((int64_t) k0 * x0 + (int64_t) k1 * x1 + FX_HALF) >> FX_Q);
+}
+
+/* Wider than fx_t: a colour far out of gamut has linear channels past 8. */
+static int64_t dot3(fx_t k0, fx_t x0, fx_t k1, fx_t x1, fx_t k2, fx_t x2)
+{
+    return ((int64_t) k0 * x0 + (int64_t) k1 * x1 + (int64_t) k2 * x2 + FX_HALF) >> FX_Q;
+}
+
+static double py_round(double x)   /* Python's round(): half to even, for snap_grey4 */
 {
     double f = floor(x), d = x - f;
     if (d > 0.5) return f + 1;
@@ -33,42 +50,119 @@ static double py_round(double x)
     return (fmod(f, 2.0) == 0.0) ? f : f + 1;
 }
 
-/* theme.py's channel_byte(c): the count of LUMILANG_SRGB_ENC thresholds at or below c, so the two cannot round apart. */
-static uint32_t lin_to_byte(double c)
+/* theme.py's channel_byte(c): the count of LUMILANG_ENC_Q thresholds at or below c, so the two cannot round apart. */
+static uint32_t lin_to_byte(int64_t c)
 {
     uint32_t lo = 0, hi = 255;
     while (lo < hi) {
         uint32_t mid = (lo + hi) / 2;
-        if (c >= LUMILANG_SRGB_ENC[mid]) lo = mid + 1;
+        if (c >= LUMILANG_ENC_Q[mid]) lo = mid + 1;
         else hi = mid;
     }
     return lo;
 }
 
-typedef struct { double L, a, b; } lab_t;
-typedef struct { double L, C, h; } lch_t;
+typedef struct { fx_t c, s; } fx_cs_t;
 
-static void oklab_to_lin(lab_t k, double *r, double *g, double *b)
+/* The cosine and sine of a hue: sin at its whole degree from LUMILANG_SIN_Q, turned through the fraction by the
+ * fraction's own series, truncated at d^4/24 (under 4e-9). */
+static fx_cs_t cos_sin(fx_t h)
 {
-    double l_ = k.L + 0.3963377774 * k.a + 0.2158037573 * k.b;
-    double m_ = k.L - 0.1055613458 * k.a - 0.0638541728 * k.b;
-    double s_ = k.L - 0.0894841775 * k.a - 1.2914855480 * k.b;
-    double l = l_ * l_ * l_, m = m_ * m_ * m_, s = s_ * s_ * s_;
-    *r = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
-    *g = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
-    *b = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s;
+    h %= TURN;
+    if (h < 0) h += TURN;
+    int32_t deg = h >> HQ, frac = h & ((1 << HQ) - 1), quad = deg / 90, r = deg % 90;
+    fx_t d = (fx_t) (((int64_t) frac * LUMILANG_DEG2RAD_Q + (1 << (HQ - 1))) >> HQ);
+    fx_t d2 = mul(d, d), cd = FX_ONE - (d2 >> 1), sd = d - mul(d2, d) / 6;
+    fx_t s0 = LUMILANG_SIN_Q[r], c0 = LUMILANG_SIN_Q[90 - r];
+    fx_t s = dot2(s0, cd, c0, sd), c = dot2(c0, cd, -s0, sd);
+    fx_cs_t out[4] = {{c, s}, {-s, c}, {-c, -s}, {s, -c}};
+    return out[quad];
 }
 
-static lab_t lin_to_oklab(double r, double g, double b)
+/* The cube root of x >= 0: x scaled by 8^k to at least 2^-3, Newton's method from 2 down until it stops falling,
+ * the root scaled back by 2^k. */
+static fx_t fx_cbrt(fx_t x)
 {
-    double l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b;
-    double m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b;
-    double s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b;
-    double l_ = pow(l, 1.0 / 3.0), m_ = pow(m, 1.0 / 3.0), s_ = pow(s, 1.0 / 3.0);
+    if (x <= 0) return 0;
+    int bits = 32 - __builtin_clz((uint32_t) x);
+    int k = bits < FX_Q ? (FX_Q - bits) / 3 : 0;
+    int64_t v = (int64_t) x << (3 * k), y = (int64_t) 2 << FX_Q;
+    for (;;) {
+        int64_t n = (2 * y + (((v << FX_Q) / y << FX_Q) / y)) / 3;
+        if (n >= y) return (fx_t) ((y + ((1 << k) >> 1)) >> k);
+        y = n;
+    }
+}
+
+static fx_t isqrt64(uint64_t v)   /* floor(sqrt(v)) */
+{
+    uint64_t r = 0, bit = (uint64_t) 1 << 62;
+    while (bit > v) bit >>= 2;
+    for (; bit; bit >>= 2) {
+        if (v >= r + bit) {
+            v -= r + bit;
+            r = (r >> 1) + bit;
+        } else {
+            r >>= 1;
+        }
+    }
+    return (fx_t) r;
+}
+
+/* atan2(b, a) as a hue in [0, 360): CORDIC, vectoring, in the right half-plane. */
+static fx_t hue_of(fx_t a, fx_t b)
+{
+    if (a == 0 && b == 0) return 0;
+    int64_t x = (int64_t) a * (1 << 30), y = (int64_t) b * (1 << 30);
+    fx_t z = 0;
+    if (x < 0) {
+        x = -x;
+        y = -y;
+        z = DEG(180);
+    }
+    for (unsigned i = 0; i < sizeof(LUMILANG_ATAN_Q) / sizeof(LUMILANG_ATAN_Q[0]); i++) {
+        int64_t xs = x >> i, ys = y >> i;
+        if (y < 0) {
+            x -= ys;
+            y += xs;
+            z -= LUMILANG_ATAN_Q[i];
+        } else {
+            x += ys;
+            y -= xs;
+            z += LUMILANG_ATAN_Q[i];
+        }
+    }
+    z %= TURN;
+    return z < 0 ? z + TURN : z;
+}
+
+typedef struct { fx_t L, a, b; } lab_t;
+typedef struct { fx_t L, C, h; } lch_t;
+
+static void oklab_to_lin(fx_t L, fx_t C, fx_cs_t cs, int64_t lin[3])
+{
+    fx_t a = mul(C, cs.c), b = mul(C, cs.s);
+    fx_t l = L + dot2(FX(0.3963377774), a, FX(0.2158037573), b);
+    fx_t m = L + dot2(FX(-0.1055613458), a, FX(-0.0638541728), b);
+    fx_t s = L + dot2(FX(-0.0894841775), a, FX(-1.2914855480), b);
+    l = mul(mul(l, l), l);
+    m = mul(mul(m, m), m);
+    s = mul(mul(s, s), s);
+    lin[0] = dot3(FX(4.0767416621), l, FX(-3.3077115913), m, FX(0.2309699292), s);
+    lin[1] = dot3(FX(-1.2684380046), l, FX(2.6097574011), m, FX(-0.3413193965), s);
+    lin[2] = dot3(FX(-0.0041960863), l, FX(-0.7034186147), m, FX(1.7076147010), s);
+}
+
+static lab_t oklab(uint32_t rgb)
+{
+    fx_t r = LUMILANG_LIN_Q[(rgb >> 16) & 0xff], g = LUMILANG_LIN_Q[(rgb >> 8) & 0xff], b = LUMILANG_LIN_Q[rgb & 0xff];
+    fx_t l = fx_cbrt((fx_t) dot3(FX(0.4122214708), r, FX(0.5363325363), g, FX(0.0514459929), b));
+    fx_t m = fx_cbrt((fx_t) dot3(FX(0.2119034982), r, FX(0.6806995451), g, FX(0.1073969566), b));
+    fx_t s = fx_cbrt((fx_t) dot3(FX(0.0883024619), r, FX(0.2817188376), g, FX(0.6299787005), b));
     lab_t k = {
-        0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_,
-        1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_,
-        0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_,
+        (fx_t) dot3(FX(0.2104542553), l, FX(0.7936177850), m, FX(-0.0040720468), s),
+        (fx_t) dot3(FX(1.9779984951), l, FX(-2.4285922050), m, FX(0.4505937099), s),
+        (fx_t) dot3(FX(0.0259040371), l, FX(0.7827717662), m, FX(-0.8086757660), s),
     };
     return k;
 }
@@ -77,33 +171,22 @@ static lab_t lin_to_oklab(double r, double g, double b)
  * touched: it is what the contrast floors are stated in, so a mapper that
  * dimmed a colour to fit would trade a failing check for a passing one by
  * moving the thing being checked. */
-static uint32_t oklch_to_rgb_cs(double L, double C, double ch, double sh)   /* ch, sh: cos and sin of the hue */
+static uint32_t oklch_rgb(fx_t L, fx_t C, fx_cs_t cs)
 {
-    double r = 0, g = 0, b = 0;
+    int64_t lin[3];
     for (int i = 0; i < 40; i++) {
-        lab_t k = {L, C * ch, C * sh};
-        oklab_to_lin(k, &r, &g, &b);
-        if (r >= -0.0005 && r <= 1.0005 && g >= -0.0005 && g <= 1.0005 &&
-            b >= -0.0005 && b <= 1.0005) break;
-        C *= 0.92;
+        oklab_to_lin(L, C, cs, lin);
+        if (lin[0] >= FX(-0.0005) && lin[0] <= FX(1.0005) && lin[1] >= FX(-0.0005) &&
+            lin[1] <= FX(1.0005) && lin[2] >= FX(-0.0005) && lin[2] <= FX(1.0005)) break;
+        C = mul(C, FX(0.92));
     }
-    return (lin_to_byte(r) << 16) | (lin_to_byte(g) << 8) | lin_to_byte(b);
+    return (lin_to_byte(lin[0]) << 16) | (lin_to_byte(lin[1]) << 8) | lin_to_byte(lin[2]);
 }
 
-static uint32_t oklch_to_rgb(double L, double C, double h)
+static lch_t oklch(uint32_t rgb)
 {
-    double rad = h * LUMILANG_PI / 180.0;
-    return oklch_to_rgb_cs(L, C, cos(rad), sin(rad));
-}
-
-static lch_t rgb_to_oklch(uint32_t rgb)
-{
-    lab_t k = lin_to_oklab(LUMILANG_SRGB_LIN[(rgb >> 16) & 0xff], LUMILANG_SRGB_LIN[(rgb >> 8) & 0xff],
-                           LUMILANG_SRGB_LIN[rgb & 0xff]);
-    double h = atan2(k.b, k.a) * 180.0 / LUMILANG_PI;
-    h = fmod(h, 360.0);
-    if (h < 0) h += 360.0;
-    lch_t c = {k.L, hypot(k.a, k.b), h};
+    lab_t k = oklab(rgb);
+    lch_t c = {k.L, isqrt64((uint64_t) ((int64_t) k.a * k.a + (int64_t) k.b * k.b)), hue_of(k.a, k.b)};
     return c;
 }
 
@@ -177,9 +260,9 @@ static uint32_t snap_mono(uint32_t c)
  * snap_palette below is the walk onto it. */
 static uint32_t snap_none(uint32_t c) { return c; }
 
-static double hue_dist(double a, double b)
+static fx_t hue_dist(fx_t a, fx_t b)   /* two hues in [0, 360) */
 {
-    double d = fmod(a - b + 540.0, 360.0) - 180.0;
+    fx_t d = (a - b + DEG(540)) % TURN - DEG(180);
     return d < 0 ? -d : d;
 }
 
@@ -189,27 +272,29 @@ static double hue_dist(double a, double b)
  * Spectra 6 because mid green sat at the same L. */
 static uint32_t snap_palette(uint32_t c, const uint32_t *pal, int n)
 {
-    lch_t k = rgb_to_oklch(c);
-    if (k.C >= 0.03) {
+    lch_t k = oklch(c);
+    if (k.C >= FX(0.03)) {
         int best = -1;
-        double bd = 0;
+        fx_t bd = 0;
         for (int i = 0; i < n; i++) {
-            if (rgb_to_oklch(pal[i]).C < 0.03) continue;
-            double d = hue_dist(k.h, rgb_to_oklch(pal[i]).h);
+            lch_t p = oklch(pal[i]);
+            if (p.C < FX(0.03)) continue;
+            fx_t d = hue_dist(k.h, p.h);
             if (best < 0 || d < bd) { best = i; bd = d; }
         }
-        if (best >= 0 && bd <= 60.0) return pal[best];
+        if (best >= 0 && bd <= DEG(60)) return pal[best];
     }
     int best = -1;
-    double bd = 0;
+    fx_t bd = 0;
     for (int i = 0; i < n; i++) {
-        if (rgb_to_oklch(pal[i]).C >= 0.03) continue;
-        double d = fabs(rgb_to_oklch(pal[i]).L - k.L);
+        lch_t p = oklch(pal[i]);
+        if (p.C >= FX(0.03)) continue;
+        fx_t d = p.L > k.L ? p.L - k.L : k.L - p.L;
         if (best < 0 || d < bd) { best = i; bd = d; }
     }
     if (best < 0) {                      /* a palette with no greys at all */
         for (int i = 0; i < n; i++) {
-            double d = fabs(rgb_to_oklch(pal[i]).L - k.L);
+            fx_t L = oklab(pal[i]).L, d = L > k.L ? L - k.L : k.L - L;
             if (best < 0 || d < bd) { best = i; bd = d; }
         }
     }
@@ -231,7 +316,7 @@ static uint32_t snap_palette(uint32_t c, const uint32_t *pal, int n)
  * tolerance, no convergence test, no optimiser: lumilang/theme.py takes exactly
  * this path and lumilang/test_theme.py holds the two to the same byte, which a
  * floating-point solver that converged differently on two compilers would
- * destroy. Per token: at most 2 * max_steps + 1 oklch_to_rgb, the floors once per point not yet refused.
+ * destroy. Per token: at most 2 * max_steps + 1 oklch_rgb, the floors once per point not yet refused.
  */
 
 typedef uint32_t (*lumilang_snap_fn)(uint32_t);
@@ -242,8 +327,9 @@ typedef struct {
     int kind;
     int a, b;            /* token indices, so a refusal can name the constraint */
     uint32_t other;      /* the partner, itself already a lattice point */
-    double sense;        /* apca: >0 = the candidate is the text. ladder: sign */
-    double flc, fw;      /* the floors, from LUMILANG_FLOORS */
+    int sense;           /* apca: >0 = the candidate is the text. ladder: sign */
+    double flc, fw;      /* the floors, from LUMILANG_FLOORS; a ladder's as theme.json writes it, for refuse() */
+    fx_t dl, other_L;    /* ladder: the floor, and the partner's L */
 } lumilang_bind_t;
 
 #define LUMILANG_MAX_BINDS 8
@@ -267,10 +353,10 @@ static double wcag(uint32_t a, uint32_t b)
 /* The two colours `on_accent` is chosen between: near-black and near-white at
  * the theme's own tint, so the label on a button belongs to the same room as
  * the button. Index 0 is the dark pole and 1 the light one. */
-static void pole(int i, double tint, double *L, double *C)
+static void pole(int i, fx_t tint, fx_t *L, fx_t *C)
 {
-    *L = i == 0 ? 0.16 : 0.985;
-    *C = i == 0 ? tint : tint * 0.5;
+    *L = i == 0 ? FX(0.16) : FX(0.985);
+    *C = i == 0 ? tint : mul(tint, FX(0.5));
 }
 
 /* Whether pole `i` can reach the floor on this accent AT ALL.
@@ -281,12 +367,12 @@ static void pole(int i, double tint, double *L, double *C)
  * gets walked is chosen by reachability, so the walk that runs is the one that
  * succeeds, and `accent` can be asked the forward-looking question below
  * without nesting one search inside another. */
-static bool pole_reaches(uint32_t accent, int i, double tint, double nh,
+static bool pole_reaches(uint32_t accent, int i, fx_t tint, fx_t nh,
                          lumilang_snap_fn snap, double flc, double fw)
 {
-    double pl, pc;
+    fx_t pl, pc;
     pole(i, tint, &pl, &pc);
-    uint32_t c = snap(oklch_to_rgb(i == 0 ? 0.0 : 1.0, pc, nh));
+    uint32_t c = snap(oklch_rgb(i == 0 ? 0 : FX_ONE, pc, cos_sin(nh)));
     double lc = apca(c, accent);
     if (lc < 0) lc = -lc;
     return lc >= flc && wcag(c, accent) >= fw;
@@ -294,7 +380,7 @@ static bool pole_reaches(uint32_t accent, int i, double tint, double nh,
 
 /* It is not enough for an accent to read against the background: it has to be
  * a colour something can be written ON. */
-static bool legible_on(uint32_t accent, double tint, double nh,
+static bool legible_on(uint32_t accent, fx_t tint, fx_t nh,
                        lumilang_snap_fn snap, double flc, double fw)
 {
     return pole_reaches(accent, 0, tint, nh, snap, flc, fw) ||
@@ -305,7 +391,7 @@ static bool legible_on(uint32_t accent, double tint, double nh,
  * `c` itself - the snapped colour - and on the snapped partner.
  * Must stay pure in `c` for one binding set: lattice_walk never re-asks about a point it refused. */
 static bool unmet(uint32_t c, const lumilang_bind_t *b, int nb, lumilang_snap_fn snap,
-                  double tint, double nh, const lumilang_bind_t **why)
+                  fx_t tint, fx_t nh, const lumilang_bind_t **why)
 {
     for (int i = 0; i < nb; i++) {
         bool bad = false;
@@ -323,8 +409,7 @@ static bool unmet(uint32_t c, const lumilang_bind_t *b, int nb, lumilang_snap_fn
             /* Signed on purpose: the ladder is an ORDER, and a surface that
              * satisfied the step by landing on the wrong side of the one below
              * it would invert the elevation it exists to express. */
-            bad = c == b[i].other ||
-                  b[i].sense * (rgb_to_oklch(c).L - rgb_to_oklch(b[i].other).L) < b[i].flc;
+            bad = c == b[i].other || b[i].sense * (oklab(c).L - b[i].other_L) < b[i].dl;
         }
         if (bad) {
             if (why) *why = &b[i];
@@ -337,22 +422,22 @@ static bool unmet(uint32_t c, const lumilang_bind_t *b, int nb, lumilang_snap_fn
 /* The nearest representable point at (C, h) meeting every binding. Returns
  * false when the walk runs out, which it does only after covering the whole
  * 0..1 range - so a failure here is a statement about the panel. */
-static bool lattice_walk(double L0, double C, double h, lumilang_snap_fn snap,
-                         const lumilang_bind_t *b, int nb, double tint, double nh,
+static bool lattice_walk(fx_t L0, fx_t C, fx_t h, lumilang_snap_fn snap,
+                         const lumilang_bind_t *b, int nb, fx_t tint, fx_t nh,
                          uint32_t *out, int *steps)
 {
-    double rad = h * LUMILANG_PI / 180.0, ch = cos(rad), sh = sin(rad);
+    fx_cs_t cs = cos_sin(h);
     uint32_t refused[2] = {UINT32_MAX, UINT32_MAX};   /* no 24-bit colour */
     bool pinned[2] = {false, false};                  /* at L 0 or 1: repeats to the end */
     for (int k = 0; k <= LUMILANG_LATTICE_MAX_STEPS && !(pinned[0] && pinned[1]); k++) {
         for (int j = 0; j < (k == 0 ? 1 : 2); j++) {
             if (pinned[j]) continue;
             int sgn = j == 0 ? 1 : -1;
-            double L = L0 + (double) (sgn * k) * LUMILANG_LATTICE_STEP;
-            if (L < 0.0) L = 0.0;
-            else if (L > 1.0) L = 1.0;
-            uint32_t c = snap(oklch_to_rgb_cs(L, C, ch, sh));
-            pinned[j] = sgn > 0 ? L == 1.0 : L == 0.0;
+            fx_t L = L0 + sgn * (fx_t) (((int64_t) k * LUMILANG_LATTICE_STEP_Q36 + (1 << 7)) >> 8);
+            if (L < 0) L = 0;
+            else if (L > FX_ONE) L = FX_ONE;
+            uint32_t c = snap(oklch_rgb(L, C, cs));
+            pinned[j] = sgn > 0 ? L == FX_ONE : L == 0;
             if (c == refused[0] || c == refused[1]) continue;
             if (!unmet(c, b, nb, snap, tint, nh, NULL)) {
                 *out = c;
@@ -443,7 +528,7 @@ static int floor_class(lumilang_mode_t mode, lumilang_display_t display)
  * nudged. A refusal that names what could not be satisfied is the difference
  * between "this panel cannot do this" and "this panel is doing something
  * slightly wrong and nobody said". */
-static char s_err[160];
+static char s_err[176];   /* the longest refusal (palette, on_accent_container/accent_container) is under 165 */
 
 const char *lumilang_theme_error(void) { return s_err; }
 
@@ -457,22 +542,22 @@ static const char *const LUMILANG_SURFACES[] = {"bg", "surface_1", "surface_2", 
 
 static int bindings(lumilang_bind_t *b, int idx, const uint32_t *tok,
                     const bool *placed, const lumilang_floors_t *fl,
-                    const int *lad_prev, const double *lad_sign, double lad_dl)
+                    const int *lad_prev, const int *lad_sign, fx_t lad_dl, double lad_floor)
 {
     int n = 0;
     for (unsigned i = 0; i < LUMILANG_N_PAIRS; i++) {
         int pa = LUMILANG_PAIRS[i].a, pb = LUMILANG_PAIRS[i].b;
         if (pa == idx && placed[pb]) {
-            lumilang_bind_t x = {BIND_APCA, pa, pb, tok[pb], 1.0, fl->lc[i], fl->wc[i]};
+            lumilang_bind_t x = {BIND_APCA, pa, pb, tok[pb], 1, fl->lc[i], fl->wc[i], 0, 0};
             b[n++] = x;
         } else if (pb == idx && placed[pa]) {
-            lumilang_bind_t x = {BIND_APCA, pa, pb, tok[pa], -1.0, fl->lc[i], fl->wc[i]};
+            lumilang_bind_t x = {BIND_APCA, pa, pb, tok[pa], -1, fl->lc[i], fl->wc[i], 0, 0};
             b[n++] = x;
         }
     }
     if (lad_prev[idx] >= 0) {
         lumilang_bind_t x = {BIND_LADDER, lad_prev[idx], idx, tok[lad_prev[idx]],
-                          lad_sign[idx], lad_dl, 0.0};
+                          lad_sign[idx], lad_floor, 0.0, lad_dl, oklab(tok[lad_prev[idx]]).L};
         b[n++] = x;
         /* A step against the surface below is not enough on a coarse lattice.
          * The ramp is deliberately not monotone - light mode raises surface_1
@@ -485,7 +570,7 @@ static int bindings(lumilang_bind_t *b, int idx, const uint32_t *tok,
         for (unsigned j = 0; j < LUMILANG_N_SURFACES; j++) {
             int sj = tok_index(LUMILANG_SURFACES[j]);
             if (sj == idx) break;
-            lumilang_bind_t y = {BIND_DISTINCT, sj, idx, tok[sj], 0.0, lad_dl, 0.0};
+            lumilang_bind_t y = {BIND_DISTINCT, sj, idx, tok[sj], 0, lad_floor, 0.0, lad_dl, 0};
             b[n++] = y;
         }
     }
@@ -505,7 +590,7 @@ static void refuse(const lumilang_bind_t *w, int idx, lumilang_display_t display
              (unsigned) miss);
 }
 
-typedef struct { const char *name; double L, C, h; } lumilang_spec_t;
+typedef struct { const char *name; fx_t L, C, h; } lumilang_spec_t;
 
 /* Every token, derived ONTO what the panel can show.
  *
@@ -521,13 +606,13 @@ typedef struct { const char *name; double L, C, h; } lumilang_spec_t;
  * that has to read against them follows. `constrain == false` gives the old
  * unbounded derivation, which is what the palette path wants - there the
  * lattice is the ink set and snap_palette is the walk. */
-/* derive_colour()'s per-token scratch: ~900 bytes, on the heap for the one
+/* derive_colour()'s per-token scratch: ~500 bytes, on the heap for the one
  * derivation in flight rather than on whichever stack first asks for a token
  * - the LVGL task's, possibly at the bottom of a draw. @req DEV-21 */
 typedef struct {
     lumilang_spec_t spec[LUMILANG_N_TOKENS];
     int lad_prev[LUMILANG_N_TOKENS];
-    double lad_sign[LUMILANG_N_TOKENS];
+    int lad_sign[LUMILANG_N_TOKENS];
     bool placed[LUMILANG_N_TOKENS];
 } derive_scratch_t;
 
@@ -553,35 +638,35 @@ static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_
                              bool constrain, lumilang_display_t display,
                              const int32_t *giv, int *steps)
 {
-    lch_t s = rgb_to_oklch(seed);
+    lch_t s = oklch(seed);
     bool grey_seed = s.C < LUMILANG_GREY_SEED_C;
-    double hue = grey_seed ? d->default_hue : s.h;
-    double accC = grey_seed ? LUMILANG_GREY_SEED_ACCENT_C
-                            : (s.C < d->accent_c_lo ? d->accent_c_lo
-                               : s.C > d->accent_c_hi ? d->accent_c_hi : s.C);
+    fx_t hue = grey_seed ? d->default_hue : s.h;
+    fx_t accC = grey_seed ? LUMILANG_GREY_SEED_ACCENT_C
+                          : (s.C < d->accent_c_lo ? d->accent_c_lo
+                             : s.C > d->accent_c_hi ? d->accent_c_hi : s.C);
     const lumilang_ramp_t *r;
-    double nh, tint, muted_k, sem_c, ah = hue;
+    fx_t nh, tint, muted_k, sem_c, ah = hue;
 
     if (mode == LUMILANG_MODE_NIGHT) {
         r = &LUMILANG_NIGHT;
         nh = LUMILANG_NIGHT_HUE;
         tint = LUMILANG_NIGHT_TINT;
-        muted_k = 2.2;
+        muted_k = FX(2.2);
         sem_c = LUMILANG_NIGHT_SEM_C;
         /* Night is not a dark theme with the lights down. A seed that made the
          * room blue at noon must not make it blue at 03:00, so the seed gets
          * to pull the accent hue a little off amber and to do nothing else. */
-        double pull = fmod(hue - LUMILANG_NIGHT_HUE + 540.0, 360.0) - 180.0;
+        fx_t pull = (hue - LUMILANG_NIGHT_HUE + DEG(540)) % TURN - DEG(180);
         if (pull > LUMILANG_NIGHT_PULL_MAX) pull = LUMILANG_NIGHT_PULL_MAX;
         if (pull < -LUMILANG_NIGHT_PULL_MAX) pull = -LUMILANG_NIGHT_PULL_MAX;
-        ah = fmod(LUMILANG_NIGHT_HUE + pull * LUMILANG_NIGHT_PULL_FACTOR, 360.0);
-        if (ah < 0) ah += 360.0;
+        ah = (LUMILANG_NIGHT_HUE + mul(pull, LUMILANG_NIGHT_PULL_FACTOR)) % TURN;
+        if (ah < 0) ah += TURN;
     } else {
         r = mode == LUMILANG_MODE_DARK ? &d->dark : &d->light;
         nh = hue;
         tint = d->tint;
-        muted_k = 2.0;
-        sem_c = 1.0;
+        muted_k = FX(2.0);
+        sem_c = FX_ONE;
     }
 
     lumilang_spec_t *spec = w->spec;
@@ -591,29 +676,29 @@ static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_
     spec[ns].name = "surface_2"; spec[ns].L = r->s2;      spec[ns].C = tint;         spec[ns++].h = nh;
     spec[ns].name = "surface_3"; spec[ns].L = r->s3;      spec[ns].C = tint;         spec[ns++].h = nh;
     if (mode == LUMILANG_MODE_NIGHT) {
-        spec[ns].name = "fg";   spec[ns].L = r->fg;      spec[ns].C = 0.045;        spec[ns++].h = 75.0;
+        spec[ns].name = "fg";   spec[ns].L = r->fg;      spec[ns].C = FX(0.045);        spec[ns++].h = DEG(75);
     } else {
-        spec[ns].name = "fg";   spec[ns].L = r->fg;      spec[ns].C = tint * 0.6;   spec[ns++].h = hue;
+        spec[ns].name = "fg";   spec[ns].L = r->fg;      spec[ns].C = mul(tint, FX(0.6)); spec[ns++].h = hue;
     }
-    spec[ns].name = "muted";    spec[ns].L = r->muted;   spec[ns].C = tint * muted_k; spec[ns++].h = nh;
-    spec[ns].name = "outline";  spec[ns].L = r->outline; spec[ns].C = tint * 1.6;   spec[ns++].h = nh;
+    spec[ns].name = "muted";    spec[ns].L = r->muted;   spec[ns].C = mul(tint, muted_k); spec[ns++].h = nh;
+    spec[ns].name = "outline";  spec[ns].L = r->outline; spec[ns].C = mul(tint, FX(1.6)); spec[ns++].h = nh;
     if (mode == LUMILANG_MODE_NIGHT) {
-        spec[ns].name = "accent";              spec[ns].L = r->accent;   spec[ns].C = 0.09; spec[ns++].h = ah;
-        spec[ns].name = NULL;                  spec[ns].L = 0;           spec[ns].C = 0;    spec[ns++].h = 0;
-        spec[ns].name = "accent_container";    spec[ns].L = r->acc_c;    spec[ns].C = 0.05; spec[ns++].h = ah;
-        spec[ns].name = "on_accent_container"; spec[ns].L = r->on_acc_c; spec[ns].C = 0.06; spec[ns++].h = ah;
+        spec[ns].name = "accent";              spec[ns].L = r->accent;   spec[ns].C = FX(0.09); spec[ns++].h = ah;
+        spec[ns].name = NULL;                  spec[ns].L = 0;           spec[ns].C = 0;        spec[ns++].h = 0;
+        spec[ns].name = "accent_container";    spec[ns].L = r->acc_c;    spec[ns].C = FX(0.05); spec[ns++].h = ah;
+        spec[ns].name = "on_accent_container"; spec[ns].L = r->on_acc_c; spec[ns].C = FX(0.06); spec[ns++].h = ah;
     } else {
-        spec[ns].name = "accent";              spec[ns].L = r->accent;   spec[ns].C = accC;       spec[ns++].h = hue;
-        spec[ns].name = NULL;                  spec[ns].L = 0;           spec[ns].C = 0;          spec[ns++].h = 0;
-        spec[ns].name = "accent_container";    spec[ns].L = r->acc_c;    spec[ns].C = accC * 0.5; spec[ns++].h = hue;
-        spec[ns].name = "on_accent_container"; spec[ns].L = r->on_acc_c; spec[ns].C = accC * 0.6; spec[ns++].h = hue;
+        spec[ns].name = "accent";              spec[ns].L = r->accent;   spec[ns].C = accC;              spec[ns++].h = hue;
+        spec[ns].name = NULL;                  spec[ns].L = 0;           spec[ns].C = 0;                 spec[ns++].h = 0;
+        spec[ns].name = "accent_container";    spec[ns].L = r->acc_c;    spec[ns].C = mul(accC, FX(0.5)); spec[ns++].h = hue;
+        spec[ns].name = "on_accent_container"; spec[ns].L = r->on_acc_c; spec[ns].C = mul(accC, FX(0.6)); spec[ns++].h = hue;
     }
     for (unsigned i = 0; i < LUMILANG_N_SEM; i++) {
         const lumilang_sem_t *e = &LUMILANG_SEM[i];
         spec[ns].name = e->name;
         spec[ns].L = mode == LUMILANG_MODE_DARK ? e->L_dark
                    : mode == LUMILANG_MODE_LIGHT ? e->L_light : e->L_night;
-        spec[ns].C = e->c * sem_c;
+        spec[ns].C = mul(e->c, sem_c);
         spec[ns++].h = e->h;
     }
 
@@ -621,21 +706,21 @@ static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_
      * panel's, and the sign comes from the ramp, so a solved surface can never
      * end up on the wrong side of its neighbour: light mode's s1 sits ABOVE bg
      * and its s3 BELOW s2, and both of those are elevation. */
-    double lad_dl = display == LUMILANG_DISPLAY_GREY ? LUMILANG_LADDER_GREY_DL
-                                                  : LUMILANG_LADDER_DL;
+    fx_t lad_dl = display == LUMILANG_DISPLAY_GREY ? LUMILANG_LADDER_GREY_DL_Q : LUMILANG_LADDER_DL_Q;
+    double lad_floor = display == LUMILANG_DISPLAY_GREY ? LUMILANG_LADDER_GREY_DL : LUMILANG_LADDER_DL;
     int *lad_prev = w->lad_prev;
-    double *lad_sign = w->lad_sign;
+    int *lad_sign = w->lad_sign;
     bool *placed = w->placed;
     for (unsigned i = 0; i < LUMILANG_N_TOKENS; i++) {
         lad_prev[i] = -1;
-        lad_sign[i] = 0.0;
+        lad_sign[i] = 0;
         placed[i] = false;
     }
-    const double rung[LUMILANG_N_SURFACES] = {r->bg, r->s1, r->s2, r->s3};
+    const fx_t rung[LUMILANG_N_SURFACES] = {r->bg, r->s1, r->s2, r->s3};
     for (unsigned i = 1; i < LUMILANG_N_SURFACES; i++) {
         int idx = tok_index(LUMILANG_SURFACES[i]);
         lad_prev[idx] = tok_index(LUMILANG_SURFACES[i - 1]);
-        lad_sign[idx] = rung[i] >= rung[i - 1] ? 1.0 : -1.0;
+        lad_sign[idx] = rung[i] >= rung[i - 1] ? 1 : -1;
     }
 
     /* A given surface is the server's elevation: HA's card is 0.02 L off its page. */
@@ -656,12 +741,12 @@ static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_
         if (giv && giv[gi] >= 0) {
             /* A server's colour is the ideal, walked like a derived one. @req UI-61 */
             uint32_t g = (uint32_t) giv[gi];
-            lch_t k = rgb_to_oklch(g);
+            lch_t k = oklch(g);
             bool grey = ((g >> 16) & 0xff) == (g & 0xff) && ((g >> 8) & 0xff) == (g & 0xff);
             spec[si].name = LUMILANG_TOKENS[gi];
             spec[si].L = k.L;
-            spec[si].C = grey ? 0.0 : k.C;
-            spec[si].h = grey ? 0.0 : k.h;
+            spec[si].C = grey ? 0 : k.C;
+            spec[si].h = grey ? 0 : k.h;
             if (grey && snap == snap565) ts = snap565_axis;
         }
         if (spec[si].name == NULL) {
@@ -671,11 +756,11 @@ static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_
              * outward toward the panel's own black or white. The pole is
              * chosen by reachability first, so the walk that runs is the one
              * that succeeds. */
-            double l0, c0_, l1, c1_;
+            fx_t l0, c0_, l1, c1_;
             pole(0, tint, &l0, &c0_);
             pole(1, tint, &l1, &c1_);
-            uint32_t cd = snap(oklch_to_rgb(l0, c0_, nh));
-            uint32_t cw = snap(oklch_to_rgb(l1, c1_, nh));
+            uint32_t cd = snap(oklch_rgb(l0, c0_, cos_sin(nh)));
+            uint32_t cw = snap(oklch_rgb(l1, c1_, cos_sin(nh)));
             double ad = fabs(apca(cd, tok[i_accent])), aw = fabs(apca(cw, tok[i_accent]));
             int first = aw > ad ? 1 : 0;
             if (!constrain) {
@@ -685,19 +770,19 @@ static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_
             }
             double flc = LUMILANG_FLOORS[fclass].lc[i_oa_pair];
             double fw = LUMILANG_FLOORS[fclass].wc[i_oa_pair];
-            int nb = bindings(b, i_on_accent, tok, placed, fl, lad_prev, lad_sign, lad_dl);
+            int nb = bindings(b, i_on_accent, tok, placed, fl, lad_prev, lad_sign, lad_dl, lad_floor);
             if (!pole_reaches(tok[i_accent], first, tint, nh, snap, flc, fw))
                 first = 1 - first;
             if (!pole_reaches(tok[i_accent], first, tint, nh, snap, flc, fw)) {
-                double pl, pc;
+                fx_t pl, pc;
                 pole(first, tint, &pl, &pc);
-                uint32_t miss = snap(oklch_to_rgb(pl, pc, nh));
+                uint32_t miss = snap(oklch_rgb(pl, pc, cos_sin(nh)));
                 const lumilang_bind_t *why = NULL;
                 unmet(miss, b, nb, snap, tint, nh, &why);
                 if (why) refuse(why, i_on_accent, display, miss);
                 return false;
             }
-            double pl, pc;
+            fx_t pl, pc;
             pole(first, tint, &pl, &pc);
             if (!lattice_walk(pl, pc, nh, snap, b, nb, tint, nh, &tok[i_on_accent],
                               &steps[i_on_accent]))
@@ -707,11 +792,11 @@ static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_
         }
         int idx = gi;
         if (!constrain) {
-            tok[idx] = snap(oklch_to_rgb(spec[si].L, spec[si].C, spec[si].h));
+            tok[idx] = snap(oklch_rgb(spec[si].L, spec[si].C, cos_sin(spec[si].h)));
             placed[idx] = true;
             continue;
         }
-        int nb = bindings(b, idx, tok, placed, fl, lad_prev, lad_sign, lad_dl);
+        int nb = bindings(b, idx, tok, placed, fl, lad_prev, lad_sign, lad_dl, lad_floor);
         if (idx == i_accent) {
             /* The one binding that looks forward rather than back. `on_accent`
              * is placed after `accent`, so without this the accent could
@@ -719,14 +804,14 @@ static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_
              * exactly what Instrument light did at L 0.55 on a yellow-green
              * seed, and was answered by hand-tuning the source constant to
              * 0.52 for every seed. */
-            lumilang_bind_t x = {BIND_LEGIBLE, i_on_accent, i_accent, 0, 0.0,
+            lumilang_bind_t x = {BIND_LEGIBLE, i_on_accent, i_accent, 0, 0,
                               LUMILANG_FLOORS[fclass].lc[i_oa_pair],
-                              LUMILANG_FLOORS[fclass].wc[i_oa_pair]};
+                              LUMILANG_FLOORS[fclass].wc[i_oa_pair], 0, 0};
             b[nb++] = x;
         }
         if (!lattice_walk(spec[si].L, spec[si].C, spec[si].h, ts, b, nb,
                           tint, nh, &tok[idx], &steps[idx])) {
-            uint32_t miss = ts(oklch_to_rgb(spec[si].L, spec[si].C, spec[si].h));
+            uint32_t miss = ts(oklch_rgb(spec[si].L, spec[si].C, cos_sin(spec[si].h)));
             const lumilang_bind_t *why = NULL;
             unmet(miss, b, nb, ts, tint, nh, &why);
             if (why) refuse(why, idx, display, miss);
@@ -778,8 +863,8 @@ static void derive_palette(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed
     int n = LUMILANG_PALETTES[pi].n;
     uint32_t paper = pal[0], ink = pal[0];
     for (int i = 1; i < n; i++) {
-        if (rgb_to_oklch(pal[i]).L > rgb_to_oklch(paper).L) paper = pal[i];
-        if (rgb_to_oklch(pal[i]).L < rgb_to_oklch(ink).L) ink = pal[i];
+        if (oklab(pal[i]).L > oklab(paper).L) paper = pal[i];
+        if (oklab(pal[i]).L < oklab(ink).L) ink = pal[i];
     }
     uint32_t marks[8] = {0};
     int nm = 0;

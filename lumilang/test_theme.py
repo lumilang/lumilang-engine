@@ -21,9 +21,11 @@ actually show is a figure about nothing.
 """
 
 import bisect
+import hashlib
 import itertools
 import json
 import math
+import os
 import random
 import shutil
 import subprocess
@@ -38,7 +40,8 @@ import theme as T                                          # noqa: E402
 
 PANEL = ROOT / "lumilang" / "engine"
 SEEDS = ["-", "#c9743a", "#e8632b", "#5b8def", "#808080", "#ffff00", "#00ffff",
-         "#3cb371", "#ff0000", "#000000", "#ffffff", "#101010", "#7f7f80"]
+         "#3cb371", "#ff0000", "#000000", "#ffffff", "#101010", "#7f7f80",
+         "#4cbd3b", "#638b6a"]   # the last two: the double-precision panel derived them apart from theme.py (#3302)
 
 
 def build(tmp):
@@ -84,6 +87,68 @@ HA_LIGHT = {"bg": "#fafafa", "surface_1": "#ffffff", "surface_2": "#e5e5e5", "fg
             "muted": "#727272", "accent": "#03a9f4", "light": "#ff9800", "cool": "#2b9af9"}
 GIVEN = [("dark", HA_DARK), ("light", HA_LIGHT), ("dark", {"muted": "#444444"}),
          ("light", {"on_accent": "#ffff00", "accent": "#ffeb3b"}), ("night", HA_DARK), ("dark", {})]
+
+
+def sweep(n):
+    """theme.py's answer to `probe --sweep n`, line for line: n LCG seeds in every direction, mode and display
+    class, each colour theme again with three given colours."""
+    dirs, tokens = ["hearth", "instrument", "lumen", "enamel", "signal", "lantern"], T.DATA["tokens"]
+    given_pool = [0x000000, 0xffffff, 0x808080, 0x111111, 0xfafafa, 0x03a9f4, 0xff0000, 0x1c1c1c, 0xf0f0f0]
+    rgb = lambda v: ((v >> 16) & 255, (v >> 8) & 255, v & 255)  # noqa: E731
+    dump = lambda tok: "".join(" %02x%02x%02x" % tok[k] for k in tokens)  # noqa: E731
+    out, x = [], 12345
+    for k in range(n):
+        x = (x * 1103515245 + 12345) & 0xffffffff
+        seed = "#%06x" % ((x >> 4) & 0xffffff)
+        for direction, mode, display in itertools.product(dirs, range(3), range(4)):
+            head = "T %s %s %d %d" % (direction, seed[1:], mode, display)
+            palette = ("bwr" if k & 1 else "bwry") if display == 3 else "bwr"
+            try:
+                out.append(head + " 1" + dump(T.derive(direction, seed, T.MODES[mode], T.DISPLAYS[display], palette)[0]))
+            except T.Unsatisfiable as e:
+                out.append(f"{head} 0 {e}")
+                continue
+            if display:
+                continue
+            given = {}
+            for i, colour in ((0, given_pool[k % 9]), (1, given_pool[(k // 9) % 9]), (k % len(tokens), (x >> 3) & 0xffffff)):
+                given[tokens[i]] = rgb(colour)
+            try:
+                tok, meta = T.derive(direction, seed, T.MODES[mode], "colour", given=given)
+            except T.Unsatisfiable as e:
+                out.append(f"G -1 {e}")
+                continue
+            w = meta["walked"]
+            out.append("G %d%s%s" % (len(w), dump(tok), "".join(
+                " w%d:%s>%s" % (i, w[t][0][1:], w[t][1][1:]) for i, t in enumerate(tokens) if t in w)))
+    return out
+
+
+# The derivation's exact output, pinned (#3301): theme.py's sweep(SWEEP) hashes to this and the panel's is the same
+# lines. Anything that moves a token, a walk or a refusal moves it - if that was meant, say so in the PR and re-pin.
+SWEEP, SWEEP_SHA256 = 12, "17bfbd04d8457142fdad95c40b59b2ea4ad29f5acb3987dc307a204fc5057fb3"
+
+# Each direction's own seed in each mode, as the panel shows it: what a panel nobody themed looks like.
+DEFAULTS = {
+    "hearth-dark": "181008 211c18 312821 423831 5a4942 ceb2a5 f7efef ffa66b 100800 522c10 ffd7bd 6bcb84 ffba42 f76d63 ff965a 52baef 08a6ad 84a200 efb221 ad8ae7",
+    "hearth-light": "ffefe7 ffffff f7e7de e7dbd6 c6b2ad 735d52 211c18 a55510 fffbf7 ffd7bd 4a2000 187d39 b57908 bd3839 ce5908 187dad 085d63 394900 a57908 8c61bd",
+    "hearth-night": "080400 100c00 181408 211c18 393029 8c7d6b e7cfb5 ce966b 100c00 311c08 efcbad 739e7b c69e6b bd716b ce8e6b 6b9ab5 398284 6b7d39 bd9a5a 8c79ad",
+    "instrument-dark": "080400 100c08 181818 292821 423c39 bdb2b5 f7f7f7 ff9a73 080c08 521800 ffdfce 6bcb84 ffba42 f76d63 ff965a 52baef 08a6ad 84a200 efb221 ad8ae7",
+    "instrument-light": "fffbff f7efef e7e3de d6d3d6 adaaad 635d5a 100c08 bd4508 fffbff ffdfd6 4a1400 187d39 b57908 bd3839 ce5908 187dad 085d63 394900 a57908 8c61bd",
+    "instrument-night": "080400 100c00 181408 211c18 393029 8c7d6b e7cfb5 d6966b 100c00 311c08 f7c7ad 739e7b c69e6b bd716b ce8e6b 6b9ab5 398284 6b7d39 bd9a5a 8c79ad",
+    "lumen-dark": "101818 212429 293031 394142 4a515a b5bace eff3f7 a5c7ff 080c10 213c63 d6e7ff 6bcb84 ffba42 f76d63 ff965a 52baef 08a6ad 84a200 efb221 ad8ae7",
+    "lumen-light": "eff3ff ffffff e7ebef d6dbe7 b5bac6 5a6573 212421 3965c6 fffbff d6e3ff 103063 187d39 b57908 bd3839 ce5908 187dad 085d63 394900 a57908 8c61bd",
+    "lumen-night": "080400 100c00 181408 211c18 393029 8c7d6b e7cfb5 d69273 100c00 311c08 f7c7ad 739e7b c69e6b bd716b ce8e6b 6b9ab5 398284 6b7d39 bd9a5a 8c79ad",
+    "enamel-dark": "001c21 002c31 003c42 104d52 08656b 52d3de defbff 52e3ef 001010 18555a b5fbff 6bcb84 ffba42 f76d63 ff965a 52baef 10aaad 84a608 efb221 ad8ae7",
+    "enamel-light": "c6fbff efffff b5ebef a5d7de 63bec6 106d73 001c21 107984 efffff ade7ef 003031 187d39 b57908 bd3839 ce5908 187dad 085d63 394900 a57908 8c61bd",
+    "enamel-night": "080400 100c00 181408 211c18 393029 8c7d6b e7cfb5 bda263 100c00 292000 e7cfa5 739e7b c69e6b bd716b ce8e6b 6b9ab5 398284 6b7d39 bd9a5a 8c79ad",
+    "signal-dark": "080808 181410 212021 313031 4a454a bdb2b5 fff7f7 ff96c6 100c08 ef9abd 100000 6bcb84 ffba42 f76d63 ff965a 52baef 08a6ad 84a200 efb221 ad8ae7",
+    "signal-light": "fffbff f7ebef e7dfe7 d6d3d6 b5aaad 63555a 100c08 b5106b fffbff a55573 fffbff 187d39 b57908 bd3839 ce5908 187dad 085d63 394900 a57908 8c61bd",
+    "signal-night": "080400 100c00 181408 211c18 393029 8c7d6b e7cfb5 d69273 100c00 311c08 f7c7ad 739e7b c69e6b bd716b ce8e6b 6b9ab5 398284 6b7d39 bd9a5a 8c79ad",
+    "lantern-dark": "100c00 211408 292010 393021 5a4931 d6b694 fff3e7 ffc784 100800 735121 ffefde 6bcb84 ffba42 f76d63 ff965a 52baef 08a6ad 84a200 efb221 ad8ae7",
+    "lantern-light": "ffebde ffffff f7e3ce e7d3bd c6ae94 735939 181408 945d00 fffbf7 ffd7ad 392000 187d39 b57908 bd3839 ce5908 187dad 085d63 394900 a57908 8c61bd",
+    "lantern-night": "080400 100c00 181408 211c18 393029 8c7d6b e7cfb5 ce9a63 100c00 311c00 efcba5 739e7b c69e6b bd716b ce8e6b 6b9ab5 398284 6b7d39 bd9a5a 8c79ad",
+}
 
 
 class TestGeneratedHeaderIsCurrent(unittest.TestCase):
@@ -362,6 +427,83 @@ class TestRefusalIsVisible(unittest.TestCase):
             T.DATA["ladder"]["colour_dL"] = saved
 
 
+class TestFixedPoint(unittest.TestCase):
+    """The integer derivation (#3301): its primitives and its output pinned, the panel's output equal to it line
+    for line over a sweep, and the tokens the double-precision panel derived apart from theme.py (#3302)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.exe = build(cls.tmp.name)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_primitives_are_pinned(self):
+        q, qh = T.q, T.qh
+        self.assertEqual((T.cos_sin(qh(40)), T.cos_sin(qh(335.5))),
+                         ((205633489, 172546985), (244265869, -111318369)))
+        self.assertEqual([T.cbrt(x) for x in (0, 1, 81470, 1 << 25, T.ONE)], [0, 416128, 18039555, 134217727, T.ONE])
+        self.assertEqual((T.hue_of(q(0.1), q(-0.05)), T.hue_of(q(-0.1), 0)), (349631885, 188743681))
+        self.assertEqual((T.oklab((201, 116, 58)), T.oklch((201, 116, 58))),
+                         ((172448290, 21080154, 27471667), (172448290, 34627523, 55049687)))
+        self.assertEqual(T.oklch_rgb(q(0.7), q(0.3), T.cos_sin(qh(150))), (37, 188, 93))   # out of gamut: shrunk
+        self.assertEqual((T.ENC_Q[0], T.ENC_Q[-1], T.LIN_Q[-1], T.SIN[90], len(T.ATAN), T.DEG2RAD, T.STEP_Q36),
+                         (40739, 267239644, T.ONE, T.ONE, 27, 4685083, 68719477))
+
+    def test_primitives_hold_their_precision(self):
+        """Within a few units of Q28 (Q20 for a hue) of the real function, over a spread no list of cases chose."""
+        rnd = random.Random(3301)
+        for _ in range(2000):
+            h = rnd.uniform(0, 360)
+            c, s = T.cos_sin(T.qh(h))
+            self.assertLess(max(abs(c / T.ONE - math.cos(math.radians(T.qh(h) / T.DEG))),
+                                abs(s / T.ONE - math.sin(math.radians(T.qh(h) / T.DEG)))), 2e-8, h)
+            x = rnd.randrange(1, 2 * T.ONE)
+            self.assertLessEqual(abs(T.cbrt(x) - round((x / T.ONE) ** (1 / 3) * T.ONE)), 2, x)   # Newton from above stops within 2 units
+            a, b = rnd.randrange(-T.ONE // 2, T.ONE // 2), rnd.randrange(-T.ONE // 2, T.ONE // 2)
+            if math.hypot(a, b) > T.ONE / 1000:
+                exact = math.degrees(math.atan2(b, a)) % 360
+                self.assertLess(abs((T.hue_of(a, b) / T.DEG - exact + 180) % 360 - 180), 1e-5, (a, b))
+
+    def test_the_default_themes_are_pinned(self):
+        for direction, mode in itertools.product(T.DATA["directions"], T.MODES):
+            want = DEFAULTS[f"{direction}-{mode}"].split()
+            c = run(self.exe, direction, "-", mode, "colour")
+            py = T.derive(direction, "", mode)[0]
+            self.assertEqual([T.hexs(py[k])[1:] for k in T.DATA["tokens"]], want, f"theme.py {direction}-{mode}")
+            self.assertEqual([c[k][1:] for k in T.DATA["tokens"]], want, f"panel {direction}-{mode}")
+
+    def test_the_tokens_double_precision_derived_apart(self):
+        """#3302: the double-precision panel read its ramp as float and gave #94c78c and #cee7ce; theme.py, and
+        now the panel, give these."""
+        for direction, seed, token, want in (("signal", "#4cbd3b", "accent_container", "#94cb8c"),
+                                             ("hearth", "#638b6a", "on_accent_container", "#ceebce")):
+            self.assertEqual(T.hexs(T.derive(direction, seed, "dark")[0][token]), want)
+            self.assertEqual(run(self.exe, direction, seed, "dark", "colour")[token], want)
+
+    def test_the_longest_refusal_reaches_the_panel_whole(self):
+        """The panel's refusal text was 160 bytes and cut the last `)` off the longest pair's (the 3000-seed sweep)."""
+        result = probe(self.exe, "signal", "#2dfa7e", "light", "colour")
+        with self.assertRaises(T.Unsatisfiable) as refusal:
+            T.derive("signal", "#2dfa7e", "light", "colour")
+        self.assertEqual(result.stderr.strip().removeprefix("refused: "), str(refusal.exception))
+        self.assertTrue(str(refusal.exception).endswith(")"))
+
+    def test_the_sweep_is_pinned_and_the_panel_agrees(self):
+        """LUMILANG_THEME_SWEEP=3000 widens the sweep; only SWEEP itself is held to the pin."""
+        n = int(os.environ.get("LUMILANG_THEME_SWEEP", SWEEP))
+        reference = sweep(n)
+        panel = subprocess.run([str(self.exe), "--sweep", str(n)], capture_output=True, text=True,
+                               check=True).stdout.splitlines()
+        bad = [f"line {i}:\n  C  {c}\n  py {p}" for i, (c, p) in enumerate(zip(panel, reference)) if c != p]
+        self.assertEqual((len(panel), bad[:5]), (len(reference), []))
+        if n == SWEEP:
+            self.assertEqual(hashlib.sha256("\n".join(reference).encode()).hexdigest(), SWEEP_SHA256,
+                             "theme.py's derivation moved; if that was meant, re-pin SWEEP_SHA256")
+
+
 class TestEncodeIsExact(unittest.TestCase):
     """LUMILANG_SRGB_ENC replaces a pow on both sides, so it is held to the correctly rounded encode it stands for."""
 
@@ -371,6 +513,11 @@ class TestEncodeIsExact(unittest.TestCase):
             below = math.nextafter(threshold, 0.0)
             self.assertEqual((T.channel_byte(threshold, T.exact_power), T.channel_byte(below, T.exact_power)),
                              (byte, byte - 1), f"threshold {byte}")
+
+    def test_the_integer_thresholds_are_the_doubles(self):
+        """ENC_Q[n] is the least Q28 value that is at or past LUMILANG_SRGB_ENC's double threshold n."""
+        for fixed, threshold in zip(T.ENC_Q, T.encode_thresholds()):
+            self.assertTrue((fixed - 1) / T.ONE < threshold <= fixed / T.ONE, threshold)
 
     def test_random_doubles_encode_alike(self):
         generator = random.Random(3301)
