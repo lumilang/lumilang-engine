@@ -542,8 +542,8 @@ static unsigned take_digits(const char *p, unsigned len, unsigned at, unsigned m
     return n;
 }
 
-/* `W.F` or `W.FF` with W at most 100, in hundredths; else -1. */
-static int decimal_hundredths(const char *p, unsigned len)
+/* See luminode.h. */
+int luminode_decimal_hundredths(const char *p, unsigned len)
 {
     unsigned whole = 0, frac = 0, a = take_digits(p, len, 0, 3, &whole), b = 0;
     if (a && a + 2 <= len && p[a] == '.') b = take_digits(p, len, a + 1, 2, &frac);
@@ -572,7 +572,7 @@ static int hundredths(const luminode_doc_t *d, uint16_t h)
     const char *p = luminode_span(d, h, &len);
     int32_t v = luminode_int(d, h);
     if ((luminode_meta(d, h) & LUMINODE_TYPE_MASK) == LUMIN_INT) return v >= 0 && v <= 100 ? v * 100 : -1;
-    return p ? decimal_hundredths(p, len) : -1;
+    return p ? luminode_decimal_hundredths(p, len) : -1;
 }
 
 /* The pairs of `points` array `arr`, every item a literal [x, y]: how many, or 0 if any item is not one. With `store`
@@ -790,7 +790,7 @@ static void on_number(luminode_stream_t *b, const char *p, unsigned n)
     if (!h) return;
     int c;
     if (int_of_span(p, n, &v)) value_set(b, h, LUMIN_INT, (uint32_t) v);
-    else if (in_packable_pair(b) && (c = decimal_hundredths(p, n)) >= 0)
+    else if (in_packable_pair(b) && (c = luminode_decimal_hundredths(p, n)) >= 0)
         value_set(b, h, LUMIN_NUMBER | LUMINODE_F_PENDING, (uint32_t) c | (p[n - 2] == '.' ? PENDING_ONE : 0u));
     else if (pool_ref(b, p, n, &off)) value_set(b, h, LUMIN_NUMBER, off);
 }

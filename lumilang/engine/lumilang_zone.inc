@@ -83,7 +83,7 @@ static zone_kind_t zone_kind(lv_obj_t *o)
     return k;
 }
 
-/* The 7 mm floor in px: mm_to_px() is soft double on a board, so it is kept until the dpi moves. */
+/* The 7 mm floor in px, kept until the dpi moves. */
 /* A new load may have a new dpi: the next press works the floor out again. */
 static void zone_floor_forget(void)
 {
@@ -92,7 +92,7 @@ static void zone_floor_forget(void)
 
 static int32_t zone_floor(void)
 {
-    if (!s_arb.floor) s_arb.floor = (int16_t) mm_to_px(7.0);
+    if (!s_arb.floor) s_arb.floor = (int16_t) mm_milli_px(7000);
     return s_arb.floor;
 }
 

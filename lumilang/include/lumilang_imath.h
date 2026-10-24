@@ -35,6 +35,30 @@ static inline uint32_t lumim_isqrt(uint32_t v)
     return r;
 }
 
+/* `numerator` / `divisor` rounded half away from zero, exactly (lround()'s rule), for `divisor` > 0 and
+ * |numerator| + `divisor` / 2 within int32. */
+static inline int32_t lumim_divide_rounded(int32_t numerator, int32_t divisor)
+{
+    return numerator >= 0 ? (numerator + divisor / 2) / divisor : -((divisor / 2 - numerator) / divisor);
+}
+
+/* `value` x `multiplier` / `divisor` rounded half away from zero, exactly, for `divisor` > 0. The multiplier is split
+ * at the divisor, so only |value| x `divisor` and |value| x (|multiplier| / `divisor`) must stay within int32: both
+ * parts carry the multiplier's sign, so rounding the fraction alone rounds the sum. */
+static inline int32_t lumim_scale_rounded(int32_t value, int32_t multiplier, int32_t divisor)
+{
+    return value * (multiplier / divisor) + lumim_divide_rounded(value * (multiplier % divisor), divisor);
+}
+
+/* `milli` thousandths of a millimetre in px at `dpi`, rounded up past a slack of 1/20 px so a stated floor is never
+ * under it (UI-7), exactly: px is milli x dpi / 25400 and the slack 1270 of those 25400ths. For milli x dpi within
+ * uint32. */
+static inline uint32_t lumim_millimetres_px(uint32_t milli, uint32_t dpi)
+{
+    uint32_t scaled = milli * dpi;
+    return scaled / 25400u + (scaled % 25400u > 1270u);
+}
+
 /* A number as a document writes it, exactly: `unscaled` x 10^-`scale`, BigDecimal's terms. The parser boundary: a
  * unit derives its working number from this with one rounding of its own, never from a float. @req UI-42 */
 typedef struct {

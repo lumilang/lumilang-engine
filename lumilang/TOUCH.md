@@ -563,7 +563,7 @@ boundary got a test, because no document in the tree scrolled.
 
 The scroll threshold is 2 mm, not LVGL's fixed **10 device pixels** — 1.5 mm
 on the bench, 1.9 mm on the 7", 1.35 mm on the 1.28" round, **0.55 mm** on a
-466x466 AMOLED. `lumilang.c` states it in millimetres (`SCROLL_LIMIT_MM`, via
+466x466 AMOLED. `lumilang.c` states it in millimetres (`SCROLL_LIMIT_MILLI`, via
 `lv_indev_set_scroll_limit()`). The opposite failure matters as much: a press
 that wobbles a pixel or two **must still be a tap**; too low a threshold gives
 a panel where half the presses do nothing, and nobody reports that.

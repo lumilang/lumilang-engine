@@ -1173,7 +1173,7 @@ static void build_line_route(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
     int v = lumiv_is_str(sh) ? lumiv_vocab(sh) : LUMIVV_CURVE;
     ld->x->r_shape = v == LUMIVV_ORTHOGONAL ? LUMILANG_ROUTE_ORTHO
                 : v == LUMIVV_STRAIGHT ? LUMILANG_ROUTE_STRAIGHT : LUMILANG_ROUTE_CURVE;
-    ld->x->r_gap = c->route_gap > 0 ? c->route_gap : mm_to_px(LUMILANG_ROUTE_GAP_MM_X100 / 100.0);
+    ld->x->r_gap = c->route_gap > 0 ? c->route_gap : mm_milli_px(LUMILANG_ROUTE_GAP_MM_X100 * 10);
     ld->x->r_slot = -1;
     if (!route_register(ld)) {
         LUMILOG(W, 30, "line: more than %d routes on one screen; not drawn",
@@ -1437,7 +1437,7 @@ static void size_default(lumiv_t wv, lumiv_t hv, int32_t dw, int32_t dh,
 
 /* `at`'s position rides in the user_data of a DELETE handler that does
  * nothing: x and y, each in 1/AT_UNIT of a percent. @req UI-51 */
-#define AT_UNIT 640.0
+#define AT_UNIT 640
 static void at_carrier(lv_event_t *e) { (void) e; }
 
 /* A `%` size's pixel and percent parts ride the same way, one carrier per
@@ -1447,12 +1447,12 @@ static void h_carrier(lv_event_t *e) { (void) e; }
 static void floor_carrier(lv_event_t *e) { (void) e; }   /* a bound `%` stretched into a hugging parent: axis 1 w / 2 h, plus 4 while floored */
 static void wrap_carrier(lv_event_t *e) { (void) e; }   /* on a wrapping flex parent: a `%` in it is its own content */
 
-/* A packed `at` as its offset from the centre of a `w` x `h` content box. */
+/* A packed `at` as its offset from the centre of a `w` x `h` content box, rounded half away from zero exactly. */
 static void at_offset(uintptr_t pos, int32_t w, int32_t h, int32_t *dx, int32_t *dy)
 {
-    double x = (double) (pos >> 16) / AT_UNIT, y = (double) (pos & 0xFFFFu) / AT_UNIT;
-    *dx = (int32_t) lround((x - 50.0) * w / 100.0);
-    *dy = (int32_t) lround((y - 50.0) * h / 100.0);
+    int32_t x = (int32_t) (pos >> 16) - 50 * AT_UNIT, y = (int32_t) (pos & 0xFFFFu) - 50 * AT_UNIT;
+    *dx = lumim_scale_rounded(x, w, 100 * AT_UNIT);
+    *dy = lumim_scale_rounded(y, h, 100 * AT_UNIT);
 }
 
 /* One `at` child's centre at its position of the box's content area, as laid out now. */
@@ -1488,7 +1488,7 @@ static size_val_t carried_size(lv_event_dsc_t *d) { return size_unpack((uintptr_
 /* A bound size in px against a content side `base`. */
 static int32_t size_px(size_val_t s, int32_t base)
 {
-    return s.pct ? LV_MAX(0, s.px + (int32_t) lround((double) s.pct100 * base / 10000.0)) : s.px;
+    return s.pct ? LV_MAX(0, s.px + lumim_scale_rounded(s.pct100, base, 10000)) : s.px;
 }
 
 /* Layout resolution order (SPEC.md): a box that hugs is measured without its `%` children (its shares, written or
@@ -1814,7 +1814,7 @@ static size_val_t size_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total
         lumiv_t n = bound(c, v);
         s.px = lumiv_is_num(n) ? lumiv_int(n, min) : min;
     }
-    s.px = LUMILANG_PX((int32_t) size_in_range(s.px, s.pct ? -LUMILANG_SIZE_MAX : 0));
+    s.px = LUMILANG_PX(size_in_range_int(s.px, s.pct ? -LUMILANG_SIZE_MAX : 0));
     if (!lumiv_eased(v)) return s;
     int32_t *moving = s.pct ? &s.pct100 : &s.px;
     *moving = (int32_t) lround(ease_live(v.h, ease_of(v, i), *moving));
@@ -1973,7 +1973,7 @@ static void kind_size_default(int t, lumiv_t wv, lumiv_t hv, int32_t *w, int32_t
     if ((t == LUMIVV_SLIDER || t == LUMIVV_BAR) && !lumiv_ok(hv)) *h = LUMILANG_PX(14);
     if (t == LUMIVV_TOGGLE) size_default(wv, hv, LUMILANG_PX(52), LUMILANG_PX(28), w, h);
     if (is_shape(t)) size_default(wv, hv, LUMILANG_PX(24), LUMILANG_PX(24), w, h);
-    if (t == LUMIVV_INPUT) size_default(wv, hv, mm_to_px(40), mm_to_px(9), w, h);   /* @req UI-106 */
+    if (t == LUMIVV_INPUT) size_default(wv, hv, mm_milli_px(40000), mm_milli_px(9000), w, h);   /* @req UI-106 */
 }
 
 /* What a node's kind decides at construction: build() reads these after. */
@@ -2096,9 +2096,9 @@ static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
         lv_obj_set_style_border_color(o, lumilang_token("outline"), LV_PART_MAIN);
         lv_obj_set_style_border_width(o, 1, LV_PART_MAIN);
         lv_obj_set_style_border_color(o, lumilang_token("accent"), LV_PART_MAIN | LV_STATE_EDITED);
-        lv_obj_set_style_border_width(o, LV_MAX(2, mm_to_px(0.5)), LV_PART_MAIN | LV_STATE_EDITED);
-        lv_obj_set_style_radius(o, mm_to_px(1), LV_PART_MAIN);
-        lv_obj_set_style_pad_all(o, mm_to_px(1.5), LV_PART_MAIN);
+        lv_obj_set_style_border_width(o, LV_MAX(2, mm_milli_px(500)), LV_PART_MAIN | LV_STATE_EDITED);
+        lv_obj_set_style_radius(o, mm_milli_px(1000), LV_PART_MAIN);
+        lv_obj_set_style_pad_all(o, mm_milli_px(1500), LV_PART_MAIN);
         lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
         lv_obj_set_style_text_font(o, font_role_v(LUMIVV_BODY), LV_PART_MAIN);
         lv_obj_set_style_shadow_width(o, 0, LV_PART_MAIN);
@@ -2158,6 +2158,19 @@ static double at_coord(const ctx_t *c, lumiv_t comp, int32_t i, int32_t total, b
     return lumiv_eased(comp) ? ease_live(comp.h, ease_of(comp, i), v) : v;
 }
 
+/* A written `at` coordinate in 1/AT_UNIT of a percent: a whole number held to 0-100, or a decimal of up to two places
+ * (as lumilangcheck allows) in it, whose 6.4 units a hundredth is never half a unit away from the nearest, so this is
+ * also the double's answer. False for anything else, read in double instead. @req UI-51 */
+static bool at_written_units(lumiv_t comp, int32_t *units)
+{
+    unsigned length = 0;
+    const char *text = lumiv_type(comp) == LUMIN_NUMBER ? luminode_span(comp.d, comp.h, &length) : NULL;
+    int32_t hundredths = lumiv_type(comp) == LUMIN_INT ? clampi(luminode_int(comp.d, comp.h), 0, 100) * 100
+                         : text ? luminode_decimal_hundredths(text, length) : -1;
+    *units = (hundredths * (AT_UNIT / 20) + 2) / 5;   /* x 640 / 100, to the nearest */
+    return hundredths >= 0;
+}
+
 /* `at` as the packed position at_place() reads. @req UI-51 @req UI-55 */
 /* @cost O(texts + instr) per node; bounded: two coordinates */
 static uintptr_t at_pos(const ctx_t *c, lumiv_t at, int32_t i, int32_t total, bool *reads)
@@ -2165,17 +2178,19 @@ static uintptr_t at_pos(const ctx_t *c, lumiv_t at, int32_t i, int32_t total, bo
     lumiv_t comp[2];
     bool polar = line_pt_comps(at, comp);
     double v[2];
+    int32_t units[2];
     for (int k = 0; k < 2; k++) {
+        if (!polar && at_written_units(comp[k], &units[k])) continue;
         v[k] = at_coord(c, comp[k], i, total, reads);
         if (lumiv_eased(comp[k]) && s_ease_mode == EASE_TRACK) ease_track(comp[k].h, ease_of(comp[k], i), v[k], false);
         v[k] = line_pt_clamp(polar, (uint8_t) k, v[k]);
+        if (!polar) units[k] = (int32_t) lround(v[k] * AT_UNIT);
     }
-    double x = v[0], y = v[1];
     if (polar) {
-        x = line_pt_clamp_pct(50.0 + v[0] * fx_sin_d(v[1] + 90.0));
-        y = line_pt_clamp_pct(50.0 + v[0] * fx_sin_d(v[1]));
+        units[0] = (int32_t) lround(line_pt_clamp_pct(50.0 + v[0] * fx_sin_d(v[1] + 90.0)) * AT_UNIT);
+        units[1] = (int32_t) lround(line_pt_clamp_pct(50.0 + v[0] * fx_sin_d(v[1])) * AT_UNIT);
     }
-    return (uintptr_t) lround(x * AT_UNIT) << 16 | (uintptr_t) lround(y * AT_UNIT);
+    return (uintptr_t) units[0] << 16 | (uintptr_t) units[1];
 }
 
 /* `at`: this widget's centre at a position of its parent box, offset from the

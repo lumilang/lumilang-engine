@@ -370,6 +370,9 @@ unsigned luminode_len(const luminode_doc_t *d, uint16_t h);
  * fit or the node is not a string. The ONLY function here that copies. */
 int luminode_str_copy(const luminode_doc_t *d, uint16_t h, char *buf, size_t cap);
 
+/* A number span `W.F` or `W.FF` with W at most 100, in hundredths; else -1: a `points` coordinate and an `at` one. */
+int luminode_decimal_hundredths(const char *p, unsigned len);
+
 /* The name of a member, as the DOCUMENT spelled it. For a known key that is
  * the schema's spelling; for LUMIK_UNKNOWN it is the span the document used,
  * which is what section 10 has to print. */

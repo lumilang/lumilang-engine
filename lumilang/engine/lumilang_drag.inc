@@ -158,7 +158,7 @@ static void drag_ring(lumiv_t cfg, double unit, double *inner, double *outer)
 {
     lumiv_t ring = lumiv_get(lumiv_get(cfg, LUMIK_ZONE), LUMIK_RING);
     *outer = drag_edge(cfg, ring, LUMIK_OUTER, LUMIK_MAX_RADIUS, unit, 50.0);
-    *inner = drag_edge(cfg, ring, LUMIK_INNER, LUMIK_MIN_RADIUS, unit, drag_dead_default(*outer, mm_to_px(3.0) / unit));
+    *inner = drag_edge(cfg, ring, LUMIK_INNER, LUMIK_MIN_RADIUS, unit, drag_dead_default(*outer, mm_milli_px(3000) / unit));
 }
 
 /* What `o`'s drag maps over: its content box, the whole box on an axis padding empties. */
@@ -236,7 +236,7 @@ static bool drag_config(lumiv_t node, lv_obj_t *o)
         s_drag.n++;
     }
     s_drag.lock = s_drag.n == 1 && s_drag.axis[0].kind <= DRAG_Y ? (int8_t) s_drag.axis[0].kind : -1;
-    s_drag.slop = length_of(NULL, lumiv_get(cfg, LUMIK_SLOP), LUMIK_SLOP, "drag", mm_to_px(2.0));
+    s_drag.slop = length_of(NULL, lumiv_get(cfg, LUMIK_SLOP), LUMIK_SLOP, "drag", mm_milli_px(2000));
     drag_ends(cfg);
     return s_drag.n > 0 || s_drag.flag[0];
 }
@@ -604,7 +604,7 @@ static void drag_press(lv_obj_t *o, uint16_t node, uint16_t fs)
     s_drag.dead = true;   /* the first sample anchors: prev is read only after it */
     s_drag.wrote = false;
     if (drag_on_tap()) {   /* a tap's tremor must not hand it over */
-        s_drag.slop = LV_MAX(s_drag.slop, mm_to_px(2.0));
+        s_drag.slop = LV_MAX(s_drag.slop, mm_milli_px(2000));
         s_drag.early = false;
     }
     drag_flag(true);

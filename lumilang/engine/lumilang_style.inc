@@ -14,9 +14,9 @@
 static lv_style_t s_ring, s_ring_edit;
 static bool s_ring_ready, s_ring_seen = true, s_ring_hold;
 
-static int32_t ring_px(double mm)
+static int32_t ring_px(uint32_t milli)
 {
-    int32_t w = mm_to_px(mm);
+    int32_t w = mm_milli_px(milli);
     return w < 2 ? 2 : w;
 }
 
@@ -31,8 +31,8 @@ static void ring_set(lv_style_t *st, int32_t w, lv_color_t c)
 static void ring_values(void)
 {
     lv_color_t fg = lumilang_token("fg");   /* the theme of the document being built */
-    ring_set(&s_ring, ring_px(s_ring_hold ? 1.2 : 0.6), fg);
-    ring_set(&s_ring_edit, ring_px(1.2), fg);
+    ring_set(&s_ring, ring_px(s_ring_hold ? 1200 : 600), fg);
+    ring_set(&s_ring_edit, ring_px(1200), fg);
 }
 
 /* Restyles every node wearing the ring: for a change after the build, not once per node. */

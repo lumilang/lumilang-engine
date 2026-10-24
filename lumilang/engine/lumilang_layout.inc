@@ -55,14 +55,30 @@ static double size_in_range(double v, int32_t lo)
     return held;
 }
 
+/* size_in_range() of a whole number: a double only when it is held. */
+static int32_t size_in_range_int(int32_t v, int32_t lo)
+{
+    return v >= lo && v <= LUMILANG_SIZE_MAX ? v : (int32_t) size_in_range(v, lo);
+}
+
 /* Rounded UP past a slack, so a stated floor is never under it. THE HAZARD IS
- * THE SECOND COPY: uicheck.py's Panel.px rounds the same way, so both can be
- * wrong in the same direction and agree. @req UI-7 */
+ * THE SECOND COPY: uicheck.py's Panel.px rounds the same way, exactly as
+ * mm_milli_px() does, so both can be wrong in the same direction and agree.
+ * In double for an evaluated `mm` and a span the node could not hold; it errs
+ * only where a length lands exactly on the slack. @req UI-7 */
 static int32_t mm_to_px(double mm)
 {
     double px = size_in_range(mm * s_dpi / 25.4, 0);
     int32_t down = (int32_t) px;
     return LUMILANG_PX((px - down <= 0.05) ? down : down + 1);   /* d x the rounded, so d=2 is exactly 2x */
+}
+
+/* mm_to_px() of `milli` thousandths of a millimetre, exactly and in no double. @req UI-7 */
+static int32_t mm_milli_px(uint32_t milli)
+{
+    uint32_t dpi = (uint32_t) s_dpi;
+    if (milli > LUMILANG_SIZE_MAX * 25400u / dpi) return mm_to_px(milli / 1000.0);   /* held, as it says */
+    return LUMILANG_PX((int32_t) lumim_millimetres_px(milli, dpi));
 }
 
 #if LUMILANG_DENSITY
@@ -84,18 +100,18 @@ int lumilang_density(void)
 }
 #endif
 
-/* LUMIVV_MM means the span already matched the schema's regex, so this reads
- * digits, cannot fail, and needs no strtod() on a span with no NUL. Held in
- * the node it is thousandths, the same double as its digits (lumilang_math.h). */
-static double mm_of(lumiv_t v)
+/* An LUMIVV_MM length in px. Held in the node it is thousandths, read exactly; a span the node could not hold (more
+ * than three decimals, or past 4294967 mm) already matched the schema's regex, so it reads digits, cannot fail, and
+ * needs no strtod() on a span with no NUL. */
+static int32_t mm_length_px(lumiv_t v)
 {
-    if (luminode_is_value(v.d, v.h)) return lumilang_decimal_double((lumilang_decimal_t) { (int32_t) luminode_int(v.d, v.h), 3 });
+    if (luminode_is_value(v.d, v.h)) return mm_milli_px((uint32_t) luminode_int(v.d, v.h));
     unsigned length = 0;
     const char *text = lumiv_span(v, &length);
     lumilang_decimal_t number;
     if (!text) return 0;
-    return lumilang_decimal_parse(text, text + length, &number) ? lumilang_decimal_double(number)
-                                                             : lumilang_digits_double(text, text + length);
+    return mm_to_px(lumilang_decimal_parse(text, text + length, &number) ? lumilang_decimal_double(number)
+                                                                      : lumilang_digits_double(text, text + length));
 }
 
 /* An LVGL *coordinate*, not a pixel count: LVGL decodes those bits for w/h,
@@ -103,13 +119,13 @@ static double mm_of(lumiv_t v)
  * takes length_of(). Issue #65. @req UI-7 */
 static int32_t size_of(lumiv_t v, int32_t dflt)
 {
-    if (lumiv_type(v) == LUMIN_INT) return LUMILANG_PX((int32_t) size_in_range(luminode_int(v.d, v.h), 0));   /* px */
+    if (lumiv_type(v) == LUMIN_INT) return LUMILANG_PX(size_in_range_int(luminode_int(v.d, v.h), 0));   /* px */
     if (lumiv_is_str(v)) {
         switch (lumiv_vocab(v)) {
         case LUMIVV_FILL: return lv_pct(100);
         case LUMIVV_HUG:  return LV_SIZE_CONTENT;
         case LUMIVV_PCT:  return lv_pct(luminode_int(v.d, v.h));
-        case LUMIVV_MM:   return mm_to_px(mm_of(v));
+        case LUMIVV_MM:   return mm_length_px(v);
         default: break;
         }
     }
@@ -121,9 +137,9 @@ static int32_t size_of(lumiv_t v, int32_t dflt)
 static int32_t length_of(ctx_t *c, lumiv_t v, int key, const char *what,
                          int32_t dflt)
 {
-    if (lumiv_type(v) == LUMIN_INT) return LUMILANG_PX((int32_t) size_in_range(luminode_int(v.d, v.h), -LUMILANG_SIZE_MAX));   /* px */
+    if (lumiv_type(v) == LUMIN_INT) return LUMILANG_PX(size_in_range_int(luminode_int(v.d, v.h), -LUMILANG_SIZE_MAX));   /* px */
     if (lumiv_is_str(v)) {
-        if (lumiv_vocab(v) == LUMIVV_MM) return mm_to_px(mm_of(v));
+        if (lumiv_vocab(v) == LUMIVV_MM) return mm_length_px(v);
         unsigned len = 0;
         const char *p = lumiv_span(v, &len);
         /* Named, because the alternative is issue #65's silent inset. */
@@ -296,11 +312,11 @@ static lv_grid_align_t grid_cell_align(lumiv_t size, lv_grid_align_t stated)
  * click is suppressed and the button reads as dead. IT DOES NOT ALSO CLEAR THE
  * EDGE GESTURE and cannot, being well under GEST_CLAIM_MM: the strip belongs to
  * ONE recogniser, gest_scroll_allowed(). @req UI-5 */
-#define SCROLL_LIMIT_MM 2.0
+#define SCROLL_LIMIT_MILLI 2000   /* thousandths of a millimetre */
 
 static void apply_scroll_threshold(void)
 {
-    int32_t px = mm_to_px(SCROLL_LIMIT_MM);
+    int32_t px = mm_milli_px(SCROLL_LIMIT_MILLI);
     if (px < 1)   px = 1;
     if (px > 255) px = 255;                 /* LVGL keeps it in a uint8_t */
     lv_indev_t *indev = NULL;
@@ -409,7 +425,7 @@ static void apply_scroll(ctx_t *c, lv_obj_t *o, lumiv_t node)
                           LV_OBJ_FLAG_SCROLL_ELASTIC |
                           LV_OBJ_FLAG_SCROLL_CHAIN);
 
-    int32_t bar = mm_to_px(1.5), clear = mm_to_px(1.0);
+    int32_t bar = mm_milli_px(1500), clear = mm_milli_px(1000);
     lv_obj_set_scrollbar_mode(o, LV_SCROLLBAR_MODE_AUTO);
     lv_obj_set_style_bg_color(o, lumilang_token("muted"), LV_PART_SCROLLBAR);
     /* @req UI-96. A 1-bit panel has no 70 %: there the bar is solid. */

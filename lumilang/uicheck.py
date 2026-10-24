@@ -41,6 +41,7 @@ the whole check off and is never turned back on.
 import json
 import math
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -515,10 +516,13 @@ class Panel:
         two hundredths of a pixel would be arithmetic rather than touch. With
         it, this reproduces TOUCH.md rule 1's table exactly, and
         test_uicheck.py asserts that against the table itself.
+
+        Exact, as lumilang.c's mm_milli_px() is: in floats a length landing on
+        the slack itself (1.27 mm at 61 dpi, 3.05 px) rounded either way.
         """
-        raw = mm * self.dpi / 25.4
+        raw = Fraction(str(mm)) * self.dpi / Fraction("25.4")
         down = int(raw)
-        return down if raw - down <= 0.05 else down + 1
+        return down if raw - down <= Fraction(1, 20) else down + 1
 
     def mm(self, px):
         return px * 25.4 / self.dpi
