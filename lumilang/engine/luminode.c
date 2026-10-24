@@ -17,6 +17,9 @@
 /* LwJSON's stream parser is one file with no other dependency, compiled into
  * this translation unit so a recipe that builds luminode.c needs only its
  * include path (panel/main/deps/lwjson.json, REG-7). */
+
+/* json_stream.c compiles its own lwjson copy (js_lwjson_*): each copy's limits are #defines that size its parser,
+ * and the proof's 450 B heap goal cannot take luminode's (STRING_MAX_LEN 128, 2*LUMINODE_MAX_DEPTH+2). +1,242 B c3 (#3234). */
 #define LWJSON_IGNORE_USER_OPTS
 #define LWJSON_CFG_STREAM_STACK_SIZE        (2 * LUMINODE_MAX_DEPTH + 2)
 #define LWJSON_CFG_STREAM_KEY_MAX_LEN       1   /* names are read from the input, not its stack */
