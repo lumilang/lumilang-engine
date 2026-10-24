@@ -901,11 +901,21 @@ uint32_t lumilang_expr_debug_trig_runs(void) { return s_fx_trig_runs; }
 #undef FXM
 #endif
 
+#if LUMILANG_TEST_HOOKS
+#define LUMIEXPR_TEST_COUNT(counter) ((counter)++)
+#define LUMIEXPR_TEST_OFF(flag) (flag)
+#else
+#define LUMIEXPR_TEST_COUNT(counter) ((void) 0)
+#define LUMIEXPR_TEST_OFF(flag) false
+#endif
+
 #if LUMIEXPR_INT_TIER
-static uint32_t s_lumiexpr_int_runs;   /* test-only: integer-tier results, lumilang_expr_debug_int_runs() */
-static bool s_lumiexpr_int_off;         /* test-only: lumilang_expr_debug_int_tier() */
+#if LUMILANG_TEST_HOOKS
+static uint32_t s_lumiexpr_int_runs;   /* integer-tier results, lumilang_expr_debug_int_runs() */
+static bool s_lumiexpr_int_off;         /* lumilang_expr_debug_int_tier() */
 uint32_t lumilang_expr_debug_int_runs(void) { return s_lumiexpr_int_runs; }   // namecheck: ok the lumilang_expr_debug_ family
 void lumilang_expr_debug_int_tier(bool on) { s_lumiexpr_int_off = !on; }   // namecheck: ok the lumilang_expr_debug_ family
+#endif
 
 static int32_t lumiexpr_int_compare(uint8_t opcode, int32_t left, int32_t right)
 {
@@ -976,7 +986,7 @@ static int32_t lumiexpr_int_step(const lumiexpr_t *expression, const lumiexpr_in
 static __attribute__((noinline)) bool lumiexpr_run_int(const lumiexpr_t *expression, int32_t index, int32_t total,
                                                     const double *named, int32_t *out)
 {
-    if (s_lumiexpr_int_off) return false;
+    if (LUMIEXPR_TEST_OFF(s_lumiexpr_int_off)) return false;
     int32_t names[LUMIEXPR_MAX_NAMES], stack[LUMIEXPR_MAX_INSTR];
     for (uint8_t position = 0; position < expression->n_names; position++)
         if (!lumiexpr_int_of_double(named[position], &names[position])) return false;
@@ -989,7 +999,7 @@ static __attribute__((noinline)) bool lumiexpr_run_int(const lumiexpr_t *express
     }
     *out = depth > 0 ? stack[depth - 1] : 0;
     if (!*out && expression->negative_zero) return false;
-    s_lumiexpr_int_runs++;
+    LUMIEXPR_TEST_COUNT(s_lumiexpr_int_runs);
     return true;
 }
 #endif
@@ -1378,10 +1388,12 @@ static __attribute__((noinline)) bool lumiexpr_run_tickq(const lumiexpr_t *e, in
     return true;
 }
 
-static uint32_t s_lumiexpr_tickq_runs;   /* test-only: g.uptime fast path results, lumilang_expr_debug_tickq_runs() */
-static bool s_lumiexpr_tickq_off;         /* test-only: lumilang_expr_debug_tickq_tier(false) forces lumiexpr_run_d() */
+#if LUMILANG_TEST_HOOKS
+static uint32_t s_lumiexpr_tickq_runs;   /* g.uptime fast path results, lumilang_expr_debug_tickq_runs() */   // namecheck: ok the tickq tier's family
+static bool s_lumiexpr_tickq_off;         /* lumilang_expr_debug_tickq_tier(false) forces lumiexpr_run_d() */   // namecheck: ok the tickq tier's family
 uint32_t lumilang_expr_debug_tickq_runs(void) { return s_lumiexpr_tickq_runs; }
 void lumilang_expr_debug_tickq_tier(bool on) { s_lumiexpr_tickq_off = !on; }
+#endif
 
 /* The tier's number as lumiexpr_num_t: on a soft-float core the int converts and its exponent drops by FTQ_F exactly,
  * no float multiply or divide; with hardware float (an esp32s3/P4) the compiler's own scale, one FPU instruction. */
@@ -1409,11 +1421,11 @@ static inline lumiexpr_num_t ftq_to_num(int32_t v, bool q)
 static inline bool lumiexpr_tickq_try(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick, const double *named,
                                    lumiexpr_num_t *out)
 {
-    if (!e->uses_tick || e->tickq_never || s_lumiexpr_tickq_off) return false;
+    if (!e->uses_tick || e->tickq_never || LUMIEXPR_TEST_OFF(s_lumiexpr_tickq_off)) return false;
     int32_t v;
     bool q;
     if (!lumiexpr_run_tickq(e, i, total, tick, named, &v, &q)) return false;
-    s_lumiexpr_tickq_runs++;
+    LUMIEXPR_TEST_COUNT(s_lumiexpr_tickq_runs);
     *out = ftq_to_num(v, q);
     return true;
 }
