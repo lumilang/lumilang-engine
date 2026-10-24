@@ -39,6 +39,7 @@ Usage:
 import argparse
 import bisect
 import decimal
+import fractions
 import functools
 import json
 import math
@@ -57,8 +58,8 @@ DISPLAYS = ("colour", "grey", "mono", "palette")
 # The derivation is integer arithmetic, step for step the same in lumilang_theme.c and lumilang-theme's theme.js, so
 # the three agree by construction rather than by rounding alike (#3301, #3302). Lightness, chroma, OKLab and
 # linear light are Q28; a hue is degrees in Q20. C holds a value in int32 (+-8), which CHROMA_MAX keeps it
-# inside. A product rounds once: mul(), dot(). Only the contrast (apca(), wcag()) stays floating point, exactly
-# as uicheck grades it.
+# inside. A product rounds once: mul(), dot(). APCA is Q30 integers too (apca_fixed()); only WCAG's ratio stays
+# floating point.
 
 Q = 28
 ONE, HALF = 1 << Q, 1 << (Q - 1)
@@ -331,8 +332,102 @@ def wcag(a, b):
     return (hi + 0.05) / (lo + 0.05)
 
 
+# APCA is integer arithmetic too, Q30, step for step in lumilang_theme.c and theme.js, so the walk, uicheck and
+# lumilang-theme read one Lc and a pair at a floor cannot pass on one and fail on another. A power is
+# 2^(p * log2 x): log2 from a CONTRAST_STEPS-entry table of reciprocals and the series of ln(1 + t), t < 1/32; 2^x
+# from a table of 2^(j/32) and the series of e^u, u < ln2/32. Lc is within 1e-6 of the double formula.
+
+CONTRAST_BITS = 30
+CONTRAST_ONE, CONTRAST_HALF = 1 << CONTRAST_BITS, 1 << (CONTRAST_BITS - 1)
+CONTRAST_STEP_BITS = 5                    # the bits of a mantissa or a fraction that pick the table entry
+CONTRAST_STEPS = 1 << CONTRAST_STEP_BITS
+
+
+def contrast_fixed(x):
+    """A literal as Q30, as lumilang_theme.c's CONTRAST_FIXED() rounds it. No literal here sits on a tie."""
+    return round(x * CONTRAST_ONE)
+
+
+def contrast_multiply(left, right):
+    return (left * right + CONTRAST_HALF) >> CONTRAST_BITS
+
+
+def _contrast_tables():
+    """Each channel's (v / 255) ** 2.4, the reciprocal of each step 1 + i/32 and its log2, and 2 ** (j/32), all
+    Q30 and correctly rounded, so every host writes the same header. @req UI-11"""
+    with decimal.localcontext() as context:
+        context.prec = 60
+        number = decimal.Decimal
+        exact = lambda x: int((x * CONTRAST_ONE).to_integral_value(decimal.ROUND_HALF_EVEN))  # noqa: E731
+        channel = tuple(exact((number(value) / 255) ** number("2.4")) if value else 0 for value in range(256))
+        reciprocal = tuple(round(fractions.Fraction(CONTRAST_ONE * CONTRAST_STEPS, CONTRAST_STEPS + step))
+                           for step in range(CONTRAST_STEPS))
+        log_step = tuple(exact((number(CONTRAST_ONE) / inverse).ln() / number(2).ln()) for inverse in reciprocal)
+        power_step = tuple(exact((number(2).ln() * step / CONTRAST_STEPS).exp()) for step in range(CONTRAST_STEPS))
+    return channel, reciprocal, log_step, power_step
+
+
+APCA_CHANNEL, LOG_RECIPROCAL, LOG_STEP, POWER_STEP = _contrast_tables()
+LOGARITHM_SERIES = tuple(contrast_fixed(1 / power) for power in range(1, 7))            # ln(1 + t) / t: 1, -t/2 ..
+EXPONENTIAL_SERIES = tuple(contrast_fixed(1 / math.factorial(power)) for power in range(5))  # e^u: 1, u .. u^4/24
+NATURAL_TO_BINARY_LOG, BINARY_TO_NATURAL_LOG = contrast_fixed(1.4426950408889634), contrast_fixed(0.6931471805599453)
+APCA_RGB = tuple(map(contrast_fixed, (0.2126729, 0.7151522, 0.0721750)))
+APCA_BLACK, APCA_CLAMP = contrast_fixed(0.022), contrast_fixed(1.414)
+APCA_NORMAL = contrast_fixed(0.56), contrast_fixed(0.57)       # dark text on light: the ground's, the text's exponent
+APCA_REVERSE = contrast_fixed(0.65), contrast_fixed(0.62)      # light text on dark
+APCA_SCALE, APCA_CLIP, APCA_OFFSET = contrast_fixed(1.14), contrast_fixed(0.1), contrast_fixed(0.027)
+
+
+def log2_fixed(value):
+    """log2 of a Q30 value, 0 < value < 2^31, as Q30."""
+    bits = value.bit_length()
+    mantissa = value << (31 - bits)                                   # [1, 2) as Q30
+    step = (mantissa >> (CONTRAST_BITS - CONTRAST_STEP_BITS)) & (CONTRAST_STEPS - 1)
+    rest = ((mantissa * LOG_RECIPROCAL[step] + CONTRAST_HALF) >> CONTRAST_BITS) - CONTRAST_ONE   # under 1/32
+    series = LOGARITHM_SERIES[5]
+    for coefficient in reversed(LOGARITHM_SERIES[:5]):
+        series = coefficient - contrast_multiply(rest, series)
+    return ((bits - 31) << CONTRAST_BITS) + LOG_STEP[step] + contrast_multiply(contrast_multiply(rest, series), NATURAL_TO_BINARY_LOG)
+
+
+def power_of_two_fixed(power):
+    """2 ** power for a Q30 power < 1, as Q30."""
+    whole = power >> CONTRAST_BITS
+    fraction = power - (whole << CONTRAST_BITS)
+    rest = contrast_multiply(fraction & ((1 << (CONTRAST_BITS - CONTRAST_STEP_BITS)) - 1), BINARY_TO_NATURAL_LOG)
+    series = EXPONENTIAL_SERIES[4]
+    for coefficient in reversed(EXPONENTIAL_SERIES[:4]):
+        series = coefficient + contrast_multiply(rest, series)
+    value = contrast_multiply(POWER_STEP[fraction >> (CONTRAST_BITS - CONTRAST_STEP_BITS)], series)
+    return value if whole >= 0 else 0 if whole < -62 else (value + (1 << (-whole - 1))) >> -whole
+
+
+def power_fixed(value, exponent):
+    """value ** exponent, both Q30, value > 0."""
+    log = log2_fixed(value)
+    return power_of_two_fixed(exponent * (log >> CONTRAST_BITS) + contrast_multiply(exponent, log & (CONTRAST_ONE - 1)))
+
+
+@functools.cache
+def apca_luminance(rgb):
+    """APCA's screen luminance Y, Q30, with its soft clamp near black."""
+    red, green, blue = (APCA_CHANNEL[channel] for channel in rgb)
+    y = (APCA_RGB[0] * red + APCA_RGB[1] * green + APCA_RGB[2] * blue + CONTRAST_HALF) >> CONTRAST_BITS
+    return y + power_fixed(APCA_BLACK - y, APCA_CLAMP) if y < APCA_BLACK else y
+
+
+def apca_fixed(text_rgb, ground_rgb):
+    """apca() as the derivation compares it: Lc in Q30."""
+    text, ground = apca_luminance(text_rgb), apca_luminance(ground_rgb)
+    if ground > text:
+        contrast = contrast_multiply(power_fixed(ground, APCA_NORMAL[0]) - power_fixed(text, APCA_NORMAL[1]), APCA_SCALE)
+        return 0 if contrast < APCA_CLIP else (contrast - APCA_OFFSET) * 100
+    contrast = contrast_multiply(power_fixed(ground, APCA_REVERSE[0]) - power_fixed(text, APCA_REVERSE[1]), APCA_SCALE)
+    return 0 if contrast > -APCA_CLIP else (contrast + APCA_OFFSET) * 100
+
+
 def apca(txt, bg):
-    """APCA 0.0.98G-4g, Lc. Signed: negative is light text on a dark ground.
+    """APCA 0.0.98G-4g, Lc. Signed: negative is light text on a dark ground. Exactly apca_fixed() as a float.
 
     WCAG 2's ratio is kept alongside it rather than replaced, because it is
     what an auditor will ask for and because the two disagree in a way that is
@@ -340,16 +435,7 @@ def apca(txt, bg):
     this design language, so a pair that passes WCAG and fails APCA is a pair
     that will read badly at two metres in a lit room.
     """
-    def Y(rgb):
-        r, g, b = [(v / 255) ** 2.4 for v in rgb]
-        y = 0.2126729 * r + 0.7151522 * g + 0.0721750 * b
-        return y + (0.022 - y) ** 1.414 if y < 0.022 else y
-    yt, yb = Y(txt), Y(bg)
-    if yb > yt:
-        s = (yb ** 0.56 - yt ** 0.57) * 1.14
-        return 0 if s < 0.1 else (s - 0.027) * 100
-    s = (yb ** 0.65 - yt ** 0.62) * 1.14
-    return 0 if s > -0.1 else (s + 0.027) * 100
+    return apca_fixed(txt, bg) / CONTRAST_ONE
 
 
 # ---------------------------------------------------------- the lattice ----
@@ -846,13 +932,16 @@ def srgb_linear(value):
 
 
 def channel_tables(literal):
-    """Each 8-bit channel's linear value, by the derivation's own expressions (srgb_to_lin(), apca()'s
-    (v / 255) ** 2.4): the panel looks them up rather than run a soft-double pow per channel; and the
-    derivation's integer tables. @req UI-11"""
+    """Each 8-bit channel's linear value for WCAG, by srgb_to_lin()'s expression: the panel looks them up rather
+    than run a soft-double pow per channel; and the derivation's integer tables. @req UI-11"""
     ints = ",".join
     return ["static const double LUMILANG_SRGB_LIN[256] = {%s};" % ",".join(literal(srgb_linear(v)) for v in range(256)),
-            "static const double LUMILANG_APCA_LIN[256] = {%s};" % ",".join(
-                literal(exact_power(value / 255, 2.4)) for value in range(256)),
+            "/* Q30, apca()'s: each channel's (v / 255)^2.4, the reciprocal of each log2 step 1 + i/32 and log2 of",
+            " * its inverse, and 2^(j/32). */",
+            "static const int32_t LUMILANG_APCA_CHANNEL_Q[256] = {%s};" % ints(map(str, APCA_CHANNEL)),
+            "static const int32_t LUMILANG_LOG_RECIPROCAL_Q[%d] = {%s};" % (CONTRAST_STEPS, ints(map(str, LOG_RECIPROCAL))),
+            "static const int32_t LUMILANG_LOG_STEP_Q[%d] = {%s};" % (CONTRAST_STEPS, ints(map(str, LOG_STEP))),
+            "static const int32_t LUMILANG_POWER_STEP_Q[%d] = {%s};" % (CONTRAST_STEPS, ints(map(str, POWER_STEP))),
             "/* Q28: each channel's linear light, the least linear value encoding to byte n + 1, sin of each whole",
             " * degree 0..90, and atan(2^-i) in Q20 degrees (the CORDIC's steps). */",
             "static const int32_t LUMILANG_LIN_Q[256] = {%s};" % ints(map(str, LIN_Q)),

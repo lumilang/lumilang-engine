@@ -47,7 +47,7 @@ SEEDS = ["-", "#c9743a", "#e8632b", "#5b8def", "#808080", "#ffff00", "#00ffff",
 def build(tmp):
     exe = Path(tmp) / "theme_probe"
     cc = shutil.which("cc") or shutil.which("gcc") or "cc"
-    cmd = [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror",
+    cmd = [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror", "-DLUMILANG_THEME_PROBE",
            "-I", str(PANEL), "-I", str(PANEL.parent / "include"),
            str(PANEL / "theme" / "lumilang_theme.c"),
            str(PANEL / "theme" / "lumilang_theme_probe.c"),
@@ -466,6 +466,51 @@ class TestFixedPoint(unittest.TestCase):
             if math.hypot(a, b) > T.ONE / 1000:
                 exact = math.degrees(math.atan2(b, a)) % 360
                 self.assertLess(abs((T.hue_of(a, b) / T.DEG - exact + 180) % 360 - 180), 1e-5, (a, b))
+
+    def test_apca_is_pinned(self):
+        """Lc in Q30 for the poles, a clipped pair, near black, and a default theme's accent and text pairs."""
+        pairs = [((255, 255, 255), (0, 0, 0)), ((0, 0, 0), (255, 255, 255)), ((5, 5, 5), (28, 28, 28)),
+                 ((201, 116, 58), (24, 16, 8)), ((128, 128, 128), (128, 128, 128)), ((24, 16, 8), (247, 239, 239))]
+        self.assertEqual([T.apca_fixed(text, ground) for text, ground in pairs],
+                         [-115840350300, 113860305900, 0, -42068328600, 0, 103936945200])
+        powers = ((1, T.APCA_CLAMP), (T.CONTRAST_ONE, T.APCA_NORMAL[0]), (T.CONTRAST_ONE // 3, T.APCA_REVERSE[1]),
+                  (4831838, T.APCA_NORMAL[1]))
+        self.assertEqual([T.power_fixed(value, exponent) for value, exponent in powers], [0, 1073741824, 543356282, 49343618])
+        self.assertEqual((T.APCA_CHANNEL[1], T.APCA_CHANNEL[128], T.APCA_CHANNEL[255], T.LOG_RECIPROCAL[31],
+                          T.LOG_STEP[31], T.POWER_STEP[31]),
+                         (1800, 205355985, T.CONTRAST_ONE, 545392673, 1049346326, 2101467502))
+
+    def test_apca_holds_its_precision(self):
+        """Within 1e-6 Lc of the double formula over any pair, and every power within 4 units of Q30."""
+        def double_formula(text_rgb, ground_rgb):
+            def luminance(rgb):
+                y = sum(weight * (channel / 255) ** 2.4
+                        for weight, channel in zip((0.2126729, 0.7151522, 0.0721750), rgb))
+                return y + (0.022 - y) ** 1.414 if y < 0.022 else y
+            text, ground = luminance(text_rgb), luminance(ground_rgb)
+            contrast = (ground ** 0.56 - text ** 0.57) * 1.14 if ground > text else (ground ** 0.65 - text ** 0.62) * 1.14
+            return 0 if abs(contrast) < 0.1 else (contrast - 0.027 if contrast > 0 else contrast + 0.027) * 100
+        generator = random.Random(3411)
+        for _ in range(3000):
+            text, ground = (tuple(generator.randrange(256) for _ in range(3)) for _ in range(2))
+            self.assertLess(abs(T.apca(text, ground) - double_formula(text, ground)), 1e-6, (text, ground))
+            value = generator.randrange(1, T.CONTRAST_ONE + 1)
+            exponent = generator.choice(T.APCA_NORMAL + T.APCA_REVERSE + (T.APCA_CLAMP,))
+            exact = (value / T.CONTRAST_ONE) ** (exponent / T.CONTRAST_ONE) * T.CONTRAST_ONE
+            self.assertLessEqual(abs(T.power_fixed(value, exponent) - exact), 4, (value, exponent))
+
+    def test_the_panel_reads_the_same_lc(self):
+        """lumilang_theme.c's apca() against apca_fixed(), to the last bit: the poles, near black, any pair."""
+        generator = random.Random(3411)
+        edges = [(0, 0, 0), (255, 255, 255), (1, 1, 1), (5, 5, 5), (28, 28, 28), (128, 128, 128), (255, 0, 0)]
+        pairs = [(text, ground) for text in edges for ground in edges] + [
+            tuple(tuple(generator.randrange(256) for _ in range(3)) for _ in range(2)) for _ in range(3000)]
+        lines = "".join("%02x%02x%02x %02x%02x%02x\n" % (text + ground) for text, ground in pairs)
+        panel = subprocess.run([str(self.exe), "--apca"], input=lines, capture_output=True, text=True,
+                               check=True).stdout.split()
+        bad = [(text, ground, int(lc), T.apca_fixed(text, ground)) for (text, ground), lc in zip(pairs, panel)
+               if int(lc) != T.apca_fixed(text, ground)]
+        self.assertEqual((len(panel), bad[:3]), (len(pairs), []))
 
     def test_the_default_themes_are_pinned(self):
         for direction, mode in itertools.product(T.DATA["directions"], T.MODES):

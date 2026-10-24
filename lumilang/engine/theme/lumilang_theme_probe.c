@@ -9,12 +9,14 @@
  *
  *   probe <direction> <seed|-> <mode> <display> <palette> [<token>=<#rrggbb>...]
  *   probe --sweep <n>
+ *   probe --apca          (built with -DLUMILANG_THEME_PROBE)
  *
  * prints one "name #rrggbb" line per token, plus the theme id; given colours
  * (UI-61) add a "walked name #given #shown" line for each the floors moved.
  * --sweep derives n LCG seeds in every direction, mode and display class, each
  * colour one again with three given colours, one line each: test_theme.py's
- * sweep() is the same lines from theme.py.
+ * sweep() is the same lines from theme.py. --apca reads "rrggbb rrggbb" pairs (text, ground) on stdin and
+ * prints each Lc as its Q30 integer, which test_theme.py holds to theme.py's apca_fixed().
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -63,9 +65,24 @@ static int sweep(int n)
     return 0;
 }
 
+#ifdef LUMILANG_THEME_PROBE
+int64_t lumilang_theme_probe_apca(uint32_t txt, uint32_t bg);
+
+static int contrast_lines(void)
+{
+    unsigned text, ground;
+    while (scanf("%6x %6x", &text, &ground) == 2)
+        printf("%lld\n", (long long) lumilang_theme_probe_apca(text, ground));
+    return 0;
+}
+#endif
+
 int main(int argc, char **argv)
 {
     if (argc == 3 && !strcmp(argv[1], "--sweep")) return sweep(atoi(argv[2]));
+#ifdef LUMILANG_THEME_PROBE
+    if (argc == 2 && !strcmp(argv[1], "--apca")) return contrast_lines();
+#endif
     if (argc < 6) {
         fprintf(stderr, "usage: %s <direction> <seed|-> <mode> <display> <palette>\n", argv[0]);
         return 2;

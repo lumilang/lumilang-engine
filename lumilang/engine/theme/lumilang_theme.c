@@ -16,9 +16,9 @@
  * cos_sin(), cbrt(), hue_of()), so the two agree by construction rather than by rounding alike (#3301, #3302).
  * Lightness, chroma, OKLab and linear light are Q28, products in 64 bits; a hue is degrees in Q20. An LMS root
  * cubed stays inside int32 (+-8) because theme.py's header() holds theme.json's chroma under CHROMA_MAX. A
- * right shift of a negative value is arithmetic, as GCC and Clang define it and Python's >> is. Only the contrast,
- * apca() and wcag(), stays double, because it is what uicheck grades with; their 8-bit channels are looked up in
- * the generated LUMILANG_APCA_LIN and LUMILANG_SRGB_LIN. */
+ * right shift of a negative value is arithmetic, as GCC and Clang define it and Python's >> is. APCA is Q30
+ * integers as well (apca() below), so uicheck, which grades with theme.py's, reads the same Lc; only WCAG's ratio
+ * stays double, its channels looked up in the generated LUMILANG_SRGB_LIN. */
 
 typedef int32_t fx_t;
 #define FX_Q 28
@@ -190,28 +190,97 @@ static lch_t oklch(uint32_t rgb)
     return c;
 }
 
-/* APCA 0.0.98G-4g. Only used here to choose between near-black and near-white
- * for `on_accent`; the grading lives in lumilang/uicheck.py, where a failure can
- * be printed rather than silently worked around. */
-static double apca_Y(uint32_t rgb)
+/* ---------------------------------------------------------------- contrast --
+ *
+ * APCA 0.0.98G-4g in Q30, theme.py's apca_fixed() step for step. A power is 2^(p log2 x): log2 from the
+ * LUMILANG_LOG_* table of 32 reciprocals and the series of ln(1 + t), t < 1/32; 2^x from LUMILANG_POWER_STEP_Q and the
+ * series of e^u. Used here to walk tokens onto their floors and to choose between near-black and near-white for
+ * `on_accent`; the grading lives in lumilang/uicheck.py, where a failure can be printed rather than silently
+ * worked around. */
+
+#define CONTRAST_BITS 30
+#define CONTRAST_ONE ((int64_t) 1 << CONTRAST_BITS)
+#define CONTRAST_HALF ((int64_t) 1 << (CONTRAST_BITS - 1))
+#define CONTRAST_FIXED(x) ((int32_t) ((x) * 1073741824.0 + 0.5))   /* a positive literal as Q30: contrast_fixed() */
+#define CONTRAST_STEP_BITS 5                                         /* 32 table steps */
+
+static int32_t contrast_multiply(int32_t left, int32_t right)
 {
-    double r = LUMILANG_APCA_LIN[(rgb >> 16) & 0xff];
-    double g = LUMILANG_APCA_LIN[(rgb >> 8) & 0xff];
-    double b = LUMILANG_APCA_LIN[rgb & 0xff];
-    double y = 0.2126729 * r + 0.7151522 * g + 0.0721750 * b;
-    return y < 0.022 ? y + pow(0.022 - y, 1.414) : y;
+    return (int32_t) (((int64_t) left * right + CONTRAST_HALF) >> CONTRAST_BITS);
 }
 
-static double apca(uint32_t txt, uint32_t bg)
+static int64_t log2_fixed(int32_t value)   /* 0 < value < 2^31 */
 {
-    double yt = apca_Y(txt), yb = apca_Y(bg), s;
-    if (yb > yt) {
-        s = (pow(yb, 0.56) - pow(yt, 0.57)) * 1.14;
-        return s < 0.1 ? 0.0 : (s - 0.027) * 100.0;
-    }
-    s = (pow(yb, 0.65) - pow(yt, 0.62)) * 1.14;
-    return s > -0.1 ? 0.0 : (s + 0.027) * 100.0;
+    int bits = 32 - __builtin_clz((uint32_t) value);
+    uint32_t mantissa = (uint32_t) value << (31 - bits);   /* [1, 2) as Q30 */
+    unsigned step = (mantissa >> (CONTRAST_BITS - CONTRAST_STEP_BITS)) & ((1 << CONTRAST_STEP_BITS) - 1);
+    int32_t rest = (int32_t) (((int64_t) mantissa * LUMILANG_LOG_RECIPROCAL_Q[step] + CONTRAST_HALF) >> CONTRAST_BITS) -
+                   (int32_t) CONTRAST_ONE;   /* mantissa / (1 + step/32) - 1, under 1/32 */
+    int32_t series = CONTRAST_FIXED(1.0 / 6);
+    series = CONTRAST_FIXED(1.0 / 5) - contrast_multiply(rest, series);
+    series = CONTRAST_FIXED(1.0 / 4) - contrast_multiply(rest, series);
+    series = CONTRAST_FIXED(1.0 / 3) - contrast_multiply(rest, series);
+    series = CONTRAST_FIXED(1.0 / 2) - contrast_multiply(rest, series);
+    series = (int32_t) CONTRAST_ONE - contrast_multiply(rest, series);
+    return (int64_t) (bits - 31) * CONTRAST_ONE + LUMILANG_LOG_STEP_Q[step] +
+           contrast_multiply(contrast_multiply(rest, series), CONTRAST_FIXED(1.4426950408889634));
 }
+
+static int32_t power_of_two_fixed(int64_t power)   /* power < 1 */
+{
+    int whole = (int) (power >> CONTRAST_BITS);
+    int32_t fraction = (int32_t) (power - (int64_t) whole * CONTRAST_ONE);
+    int32_t rest = contrast_multiply(fraction & ((1 << (CONTRAST_BITS - CONTRAST_STEP_BITS)) - 1),
+                                     CONTRAST_FIXED(0.6931471805599453));
+    int32_t series = CONTRAST_FIXED(1.0 / 24);
+    series = CONTRAST_FIXED(1.0 / 6) + contrast_multiply(rest, series);
+    series = CONTRAST_FIXED(1.0 / 2) + contrast_multiply(rest, series);
+    series = (int32_t) CONTRAST_ONE + contrast_multiply(rest, series);
+    series = (int32_t) CONTRAST_ONE + contrast_multiply(rest, series);
+    int32_t value = contrast_multiply(LUMILANG_POWER_STEP_Q[fraction >> (CONTRAST_BITS - CONTRAST_STEP_BITS)], series);
+    if (whole >= 0) return value;
+    return whole < -62 ? 0 : (int32_t) (((int64_t) value + ((int64_t) 1 << (-whole - 1))) >> -whole);
+}
+
+static int32_t power_fixed(int32_t value, int32_t exponent)   /* both Q30, value > 0 */
+{
+    int64_t log = log2_fixed(value);
+    return power_of_two_fixed(exponent * (log >> CONTRAST_BITS) +
+                              contrast_multiply(exponent, (int32_t) (log & (CONTRAST_ONE - 1))));
+}
+
+static int32_t apca_luminance(uint32_t rgb)   /* APCA's screen Y, with its soft clamp near black */
+{
+    int32_t y = (int32_t) (((int64_t) CONTRAST_FIXED(0.2126729) * LUMILANG_APCA_CHANNEL_Q[(rgb >> 16) & 0xff] +
+                            (int64_t) CONTRAST_FIXED(0.7151522) * LUMILANG_APCA_CHANNEL_Q[(rgb >> 8) & 0xff] +
+                            (int64_t) CONTRAST_FIXED(0.0721750) * LUMILANG_APCA_CHANNEL_Q[rgb & 0xff] + CONTRAST_HALF) >>
+                           CONTRAST_BITS);
+    return y < CONTRAST_FIXED(0.022) ? y + power_fixed(CONTRAST_FIXED(0.022) - y, CONTRAST_FIXED(1.414)) : y;
+}
+
+static int64_t apca(uint32_t txt, uint32_t bg)   /* Lc in Q30 */
+{
+    int32_t text = apca_luminance(txt), ground = apca_luminance(bg), contrast;
+    if (ground > text) {
+        contrast = contrast_multiply(power_fixed(ground, CONTRAST_FIXED(0.56)) - power_fixed(text, CONTRAST_FIXED(0.57)),
+                                     CONTRAST_FIXED(1.14));
+        return contrast < CONTRAST_FIXED(0.1) ? 0 : (int64_t) (contrast - CONTRAST_FIXED(0.027)) * 100;
+    }
+    contrast = contrast_multiply(power_fixed(ground, CONTRAST_FIXED(0.65)) - power_fixed(text, CONTRAST_FIXED(0.62)),
+                                 CONTRAST_FIXED(1.14));
+    return contrast > -CONTRAST_FIXED(0.1) ? 0 : (int64_t) (contrast + CONTRAST_FIXED(0.027)) * 100;
+}
+
+static bool apca_reaches(uint32_t txt, uint32_t bg, int floor)   /* |Lc| >= floor */
+{
+    int64_t lc = apca(txt, bg);
+    return (lc < 0 ? -lc : lc) >= ((int64_t) floor << CONTRAST_BITS);
+}
+
+#ifdef LUMILANG_THEME_PROBE   /* lumilang_theme_probe.c --apca: test_theme.py holds each Lc to theme.py's */
+int64_t lumilang_theme_probe_apca(uint32_t txt, uint32_t bg);
+int64_t lumilang_theme_probe_apca(uint32_t txt, uint32_t bg) { return apca(txt, bg); }
+#endif
 
 /* ----------------------------------------------------------- quantisation --
  * What the glass can actually show. Every token goes through one of these. */
@@ -328,7 +397,8 @@ typedef struct {
     int a, b;            /* token indices, so a refusal can name the constraint */
     uint32_t other;      /* the partner, itself already a lattice point */
     int sense;           /* apca: >0 = the candidate is the text. ladder: sign */
-    double flc, fw;      /* the floors, from LUMILANG_FLOORS; a ladder's as theme.json writes it, for refuse() */
+    int lc;              /* apca, legible: the Lc floor, from LUMILANG_FLOORS */
+    double fw, fl;       /* the WCAG floor; a ladder's floor as theme.json writes it, for refuse() */
     fx_t dl, other_L;    /* ladder: the floor, and the partner's L */
 } lumilang_bind_t;
 
@@ -368,20 +438,18 @@ static void pole(int i, fx_t tint, fx_t *L, fx_t *C)
  * succeeds, and `accent` can be asked the forward-looking question below
  * without nesting one search inside another. */
 static bool pole_reaches(uint32_t accent, int i, fx_t tint, fx_t nh,
-                         lumilang_snap_fn snap, double flc, double fw)
+                         lumilang_snap_fn snap, int flc, double fw)
 {
     fx_t pl, pc;
     pole(i, tint, &pl, &pc);
     uint32_t c = snap(oklch_rgb(i == 0 ? 0 : FX_ONE, pc, cos_sin(nh)));
-    double lc = apca(c, accent);
-    if (lc < 0) lc = -lc;
-    return lc >= flc && wcag(c, accent) >= fw;
+    return apca_reaches(c, accent, flc) && wcag(c, accent) >= fw;
 }
 
 /* It is not enough for an accent to read against the background: it has to be
  * a colour something can be written ON. */
 static bool legible_on(uint32_t accent, fx_t tint, fx_t nh,
-                       lumilang_snap_fn snap, double flc, double fw)
+                       lumilang_snap_fn snap, int flc, double fw)
 {
     return pole_reaches(accent, 0, tint, nh, snap, flc, fw) ||
            pole_reaches(accent, 1, tint, nh, snap, flc, fw);
@@ -398,13 +466,11 @@ static bool unmet(uint32_t c, const lumilang_bind_t *b, int nb, lumilang_snap_fn
         if (b[i].kind == BIND_APCA) {
             uint32_t txt = b[i].sense > 0 ? c : b[i].other;
             uint32_t bg = b[i].sense > 0 ? b[i].other : c;
-            double lc = apca(txt, bg);
-            if (lc < 0) lc = -lc;
-            bad = lc < b[i].flc || wcag(txt, bg) < b[i].fw;
+            bad = !apca_reaches(txt, bg, b[i].lc) || wcag(txt, bg) < b[i].fw;
         } else if (b[i].kind == BIND_DISTINCT) {
             bad = c == b[i].other;
         } else if (b[i].kind == BIND_LEGIBLE) {
-            bad = !legible_on(c, tint, nh, snap, b[i].flc, b[i].fw);
+            bad = !legible_on(c, tint, nh, snap, b[i].lc, b[i].fw);
         } else {
             /* Signed on purpose: the ladder is an ORDER, and a surface that
              * satisfied the step by landing on the wrong side of the one below
@@ -548,16 +614,16 @@ static int bindings(lumilang_bind_t *b, int idx, const uint32_t *tok,
     for (unsigned i = 0; i < LUMILANG_N_PAIRS; i++) {
         int pa = LUMILANG_PAIRS[i].a, pb = LUMILANG_PAIRS[i].b;
         if (pa == idx && placed[pb]) {
-            lumilang_bind_t x = {BIND_APCA, pa, pb, tok[pb], 1, fl->lc[i], fl->wc[i], 0, 0};
+            lumilang_bind_t x = {BIND_APCA, pa, pb, tok[pb], 1, fl->lc[i], fl->wc[i], 0.0, 0, 0};
             b[n++] = x;
         } else if (pb == idx && placed[pa]) {
-            lumilang_bind_t x = {BIND_APCA, pa, pb, tok[pa], -1, fl->lc[i], fl->wc[i], 0, 0};
+            lumilang_bind_t x = {BIND_APCA, pa, pb, tok[pa], -1, fl->lc[i], fl->wc[i], 0.0, 0, 0};
             b[n++] = x;
         }
     }
     if (lad_prev[idx] >= 0) {
         lumilang_bind_t x = {BIND_LADDER, lad_prev[idx], idx, tok[lad_prev[idx]],
-                          lad_sign[idx], lad_floor, 0.0, lad_dl, oklab(tok[lad_prev[idx]]).L};
+                          lad_sign[idx], 0, 0.0, lad_floor, lad_dl, oklab(tok[lad_prev[idx]]).L};
         b[n++] = x;
         /* A step against the surface below is not enough on a coarse lattice.
          * The ramp is deliberately not monotone - light mode raises surface_1
@@ -570,7 +636,7 @@ static int bindings(lumilang_bind_t *b, int idx, const uint32_t *tok,
         for (unsigned j = 0; j < LUMILANG_N_SURFACES; j++) {
             int sj = tok_index(LUMILANG_SURFACES[j]);
             if (sj == idx) break;
-            lumilang_bind_t y = {BIND_DISTINCT, sj, idx, tok[sj], 0, lad_floor, 0.0, lad_dl, 0};
+            lumilang_bind_t y = {BIND_DISTINCT, sj, idx, tok[sj], 0, 0, 0.0, lad_floor, lad_dl, 0};
             b[n++] = y;
         }
     }
@@ -586,7 +652,8 @@ static void refuse(const lumilang_bind_t *w, int idx, lumilang_display_t display
              "%s: token `%s` cannot be placed - no representable colour "
              "satisfies %s%s%s at floor %g (closest miss #%06x)",
              lumilang_theme_display_name(display), LUMILANG_TOKENS[idx],
-             LUMILANG_TOKENS[w->a], sep, LUMILANG_TOKENS[w->b], w->flc,
+             LUMILANG_TOKENS[w->a], sep, LUMILANG_TOKENS[w->b],
+             w->kind == BIND_APCA || w->kind == BIND_LEGIBLE ? (double) w->lc : w->fl,
              (unsigned) miss);
 }
 
@@ -761,14 +828,14 @@ static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_
             pole(1, tint, &l1, &c1_);
             uint32_t cd = snap(oklch_rgb(l0, c0_, cos_sin(nh)));
             uint32_t cw = snap(oklch_rgb(l1, c1_, cos_sin(nh)));
-            double ad = fabs(apca(cd, tok[i_accent])), aw = fabs(apca(cw, tok[i_accent]));
+            int64_t ad = llabs(apca(cd, tok[i_accent])), aw = llabs(apca(cw, tok[i_accent]));
             int first = aw > ad ? 1 : 0;
             if (!constrain) {
                 tok[i_on_accent] = first ? cw : cd;
                 placed[i_on_accent] = true;
                 continue;
             }
-            double flc = LUMILANG_FLOORS[fclass].lc[i_oa_pair];
+            int flc = LUMILANG_FLOORS[fclass].lc[i_oa_pair];
             double fw = LUMILANG_FLOORS[fclass].wc[i_oa_pair];
             int nb = bindings(b, i_on_accent, tok, placed, fl, lad_prev, lad_sign, lad_dl, lad_floor);
             if (!pole_reaches(tok[i_accent], first, tint, nh, snap, flc, fw))
@@ -806,7 +873,7 @@ static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_
              * 0.52 for every seed. */
             lumilang_bind_t x = {BIND_LEGIBLE, i_on_accent, i_accent, 0, 0,
                               LUMILANG_FLOORS[fclass].lc[i_oa_pair],
-                              LUMILANG_FLOORS[fclass].wc[i_oa_pair], 0, 0};
+                              LUMILANG_FLOORS[fclass].wc[i_oa_pair], 0.0, 0, 0};
             b[nb++] = x;
         }
         if (!lattice_walk(spec[si].L, spec[si].C, spec[si].h, ts, b, nb,
@@ -888,7 +955,7 @@ static void derive_palette(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed
         int k = tok_index(LUMILANG_SEM[i].name);
         if (strcmp(LUMILANG_SEM[i].name, "danger")) tok[k] = snap_palette(base[k], free_, nf);
     }
-    double ap = fabs(apca(paper, T("accent"))), ai = fabs(apca(ink, T("accent")));
+    int64_t ap = llabs(apca(paper, T("accent"))), ai = llabs(apca(ink, T("accent")));
     T("on_accent") = ai > ap ? ink : paper;
     /* A container is the accent itself: a tinted fill needs a tone between
      * paper and ink and there is not one, so an "on" tile is drawn in the ink. */
