@@ -205,10 +205,15 @@ static lumiv_t lumiv_get_ref(lumiv_t obj, lumiv_t name)
         return lumiv_get_name(obj, sp, len);
     if (!lumiv_ok(obj) || luminode_type(obj.d, obj.h) != LUMIN_OBJECT) return lumiv_none();
     int key = lumilang_key_id(sp, len);
+    /* A vocabulary word's span is the word table's, never the pool's: its bytes are compared (#3103). */
+    bool word = (luminode_meta(name.d, name.h) & LUMINODE_TYPE_MASK) == LUMINODE_STRING_WORD;
     for (uint16_t k = luminode_first(obj.d, obj.h); k; k = luminode_next(obj.d, k)) {
         s_name_probes++;
         if (luminode_key(obj.d, k) != key) continue;
-        if (key != LUMIK_UNKNOWN || luminode_key_span(obj.d, k, NULL) == sp) return lumiv_in(obj, k);
+        if (key != LUMIK_UNKNOWN) return lumiv_in(obj, k);
+        unsigned klen = 0;
+        const char *ks = luminode_key_span(obj.d, k, &klen);
+        if (word ? ks && klen == len && !memcmp(ks, sp, len) : ks == sp) return lumiv_in(obj, k);
     }
     return lumiv_none();
 }

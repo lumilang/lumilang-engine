@@ -299,7 +299,7 @@ static lumiv_t class_get(lumiv_t obj, lumiv_t name)
     if (!lumiv_ok(obj) || name.d != obj.d) return lumiv_get_ref(obj, name);
     const cls_ix_t *ix = last && last->obj == obj.h && last->serial == obj.d->serial ? last : (last = cls_ix_of(obj));
     if (!ix->slot) return lumiv_get_ref(obj, name);
-    /* A pooled name's payload is its pool offset; a vocabulary word's is not, and no member name is one. */
+    /* A pooled name's payload is its pool offset; a vocabulary word's is its id, so lumiv_get_ref() walks for its bytes. */
     const luminode_t *n = luminode_at(name.d, name.h);
     bool pooled = lumiv_span(name, NULL) && (luminode_mt(n) & LUMINODE_TYPE_MASK) != LUMINODE_STRING_WORD;
     uint16_t k = pooled && !(luminode_flags(name.d, name.h) & LUMINODE_F_ESCAPED) ? cls_ix_find(ix, obj.d, n->pl) : 0;
