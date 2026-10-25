@@ -1481,6 +1481,24 @@ static lumiexpr_num_t lumiexpr_run_narrow(const lumiexpr_t *e, int32_t i, int32_
 }
 #endif
 
+/* `e` run over `named`, its names read: `wide` when it must run in double. */
+/* @cost O(xnames + instr) per eval; xnames <= 8, instr <= 64 */
+static __attribute__((noinline)) double lumiexpr_run_named(const lumiexpr_t *code, int32_t index, int32_t total, uint32_t tick, const double *named, bool wide,
+                              bool memo)
+{
+    if (wide) {
+        lumiexpr_num_t tq;
+        /* `s_lumiexpr_wide`: a `set`'s own text wants lumiexpr_run_d()'s double, not this tier's Q approximation. */
+        if (!(memo && s_lumiexpr_wide) && lumiexpr_tickq_try(code, index, total, tick, named, &tq)) return (double) tq;
+        return lumiexpr_run_d(code, index, total, tick, named, memo);
+    }
+#if LUMIEXPR_INT_TIER   /* here, not in lumiexpr_run_narrow(): there it measured ~70 instructions slower on an esp32c3 */
+    int32_t integer;
+    if (code->exact && lumiexpr_run_int(code, index, total, named, &integer)) return integer;
+#endif
+    return (double) lumiexpr_run_narrow(code, index, total, tick, named, memo);
+}
+
 /* `memo`: the UI task's own evaluation, which may use the trig memo; constant folding runs on a transport's. */
 /* @cost O(instr) per eval; instr <= 64 (LUMIEXPR_MAX_INSTR) */
 static double lumiexpr_eval_at(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick, lumiexpr_lookup_fn lookup,
@@ -1489,17 +1507,17 @@ static double lumiexpr_eval_at(const lumiexpr_t *e, int32_t i, int32_t total, ui
     if (!e || !e->valid) return 0.0;
     double named[LUMIEXPR_MAX_NAMES];
     bool wide = lumiexpr_read_names(e, i, total, lookup, user, named) || (memo && s_lumiexpr_wide);   /* UI task's flag */
-    if (wide) {
-        lumiexpr_num_t tq;
-        /* `s_lumiexpr_wide`: a `set`'s own text wants lumiexpr_run_d()'s double, not this tier's Q approximation. */
-        if (!(memo && s_lumiexpr_wide) && lumiexpr_tickq_try(e, i, total, tick, named, &tq)) return (double) tq;
-        return lumiexpr_run_d(e, i, total, tick, named, memo);
-    }
-#if LUMIEXPR_INT_TIER   /* here, not in lumiexpr_run_narrow(): there it measured ~70 instructions slower on an esp32c3 */
-    int32_t integer;
-    if (e->exact && lumiexpr_run_int(e, i, total, named, &integer)) return integer;
-#endif
-    return (double) lumiexpr_run_narrow(e, i, total, tick, named, memo);
+    return lumiexpr_run_named(e, i, total, tick, named, wide, memo);
+}
+
+/* `code` evaluated with the value of each of its names given in `named`, as lumiexpr_eval() would read them. */
+/* @cost O(xnames + instr) per eval; xnames <= 8, instr <= 64 */
+double lumiexpr_evaluate_named(const lumiexpr_t *code, int32_t index, int32_t total, uint32_t tick, const double *named)
+{
+    if (!code || !code->valid) return 0.0;
+    bool wide = code->wide || index <= -16777216 || index >= 16777216 || total <= -16777216 || total >= 16777216 || s_lumiexpr_wide;
+    for (uint8_t at = 0; at < code->n_names; at++) wide |= !lumiexpr_narrow(named[at]);
+    return lumiexpr_run_named(code, index, total, tick, named, wide, true);
 }
 
 /* @cost O(instr) per eval; instr <= 64 */
@@ -1544,6 +1562,85 @@ bool lumiexpr_is_const(const lumiexpr_t *e)
         }
     }
     return true;
+}
+
+/* A span of values: multiples of 2^low under 2^high, whether they carry the index; lumiexpr_index_class(). */
+typedef struct { int8_t low, high; bool indexed; } lumiexpr_span_t;
+
+/* The span a float literal holds, false past 2^-60..2^60 or for a denormal, an infinity or a NaN. */
+static bool lumiexpr_span_lit(float lit, lumiexpr_span_t *out)
+{
+    uint32_t bits;
+    memcpy(&bits, &lit, sizeof bits);
+    int exponent = (int) (bits >> 23 & 0xFFu);
+    *out = (lumiexpr_span_t) { 0, 0, false };   /* a zero */
+    if (!(bits << 1)) return true;
+    *out = (lumiexpr_span_t) { (int8_t) (exponent - 150 + __builtin_ctz((bits & 0x7FFFFFu) | 0x800000u)), (int8_t) (exponent - 126), false };
+    return exponent > 67 && exponent < 187;
+}
+
+/* The span an operator over `under` and `top` pushes, and how many operands it pops; false past + - x and a
+ * minus, or where two factors carry the index. */
+static bool lumiexpr_span_combine(uint8_t operator, lumiexpr_span_t under, lumiexpr_span_t top, int *pops, lumiexpr_span_t *out)
+{
+    *pops = 2;
+    switch (operator) {
+    case LUMIEXPR_OP_NEG:  *pops = 1; *out = top; return true;
+    case LUMIEXPR_OP_ADD: case LUMIEXPR_OP_SUB:
+        *out = (lumiexpr_span_t) { under.low < top.low ? under.low : top.low, (int8_t) ((under.high > top.high ? under.high : top.high) + 1), under.indexed || top.indexed };
+        return true;
+    case LUMIEXPR_OP_MUL:
+        *out = (lumiexpr_span_t) { (int8_t) (under.low + top.low), (int8_t) (under.high + top.high), under.indexed || top.indexed };
+        return !(under.indexed && top.indexed) && under.low + top.low > -100 && under.high + top.high < 100;
+    default: return false;
+    }
+}
+
+/* The span instruction `in` pushes over operands `under` and `top`, with `*pops` of them popped. */
+static bool lumiexpr_span_step(const lumiexpr_t *e, const lumiexpr_instr_t *in, lumiexpr_span_t under, lumiexpr_span_t top, uint8_t index,
+                            uint8_t total, int *pops, lumiexpr_span_t *out)
+{
+    *pops = 0;
+    *out = (lumiexpr_span_t) { 0, 8, in->op == LUMIEXPR_OP_VAR_I };   /* an index or a count: 0..255 */
+    switch (in->op) {
+    case LUMIEXPR_OP_LIT_PX:   return lumiexpr_span_lit(e->lit[in->arg], out);
+    case LUMIEXPR_OP_VAR_I: case LUMIEXPR_OP_VAR_TOTAL: return true;
+    case LUMIEXPR_OP_VAR_NAMED: out->indexed = index >> in->arg & 1u; return ((index | total) >> in->arg & 1u) != 0;
+    default: return lumiexpr_span_combine(in->op, under, top, pops, out);
+    }
+}
+
+/* Whether `e` is linear in the index with every step exact: see lumiexpr_index_class(). */
+/* @cost O(instr) per call; instr <= 64 */
+static bool lumiexpr_is_linear(const lumiexpr_t *e, uint8_t index, uint8_t total)
+{
+    lumiexpr_span_t stack[LUMIEXPR_MAX_INSTR];
+    int depth = 0;
+    for (uint8_t k = 0; k < e->n_instr; k++) {
+        lumiexpr_span_t out;
+        int pops;
+        bool ok = lumiexpr_span_step(e, &e->instr[k], depth > 1 ? stack[depth - 2] : (lumiexpr_span_t) { 0 },
+                                  depth > 0 ? stack[depth - 1] : (lumiexpr_span_t) { 0 }, index, total, &pops, &out);
+        depth -= pops;
+        if (!ok || depth < 0 || out.high - out.low > 24) return false;
+        stack[depth++] = out;
+    }
+    return depth == 1 && stack[0].high + 1 - stack[0].low <= 24;   /* a sum of two of its values is exact too */
+}
+
+/* What a run's instances see of `e`: SAME, LINEAR in the index (the value at t is the value at 0 plus t x the step to 1,
+ * to the bit), or VARIES. `index`, `total`: the names (bits of e's) that are the instance's index and its count. LINEAR
+ * needs only + - x and a minus, no two index-bearing factors, and each value a multiple of 2^low under 2^high with
+ * high - low <= 24, so a float holds every step exactly. */
+/* @cost O(instr) per call; instr <= 64 */
+int lumiexpr_index_class(const lumiexpr_t *code, uint8_t index, uint8_t total)
+{
+    if (!code->valid || code->uses_tick) return LUMIEXPR_VARIES;
+    bool same = true;
+    for (uint8_t k = 0; k < code->n_instr; k++)
+        same &= code->instr[k].op != LUMIEXPR_OP_VAR_I && !(code->instr[k].op == LUMIEXPR_OP_VAR_NAMED && (index >> code->instr[k].arg & 1u));
+    if (same) return LUMIEXPR_SAME;
+    return lumiexpr_is_linear(code, index, total) ? LUMIEXPR_LINEAR : LUMIEXPR_VARIES;
 }
 
 /* @cost O(len) per call; len <= 200 */

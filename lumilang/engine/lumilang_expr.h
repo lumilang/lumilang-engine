@@ -112,6 +112,13 @@ void lumiexpr_free(lumiexpr_t *e);
  * `%` literal (dpi, box). Such an expression may be replaced by one lumiexpr_eval() of it. */
 bool lumiexpr_is_const(const lumiexpr_t *e);
 
+/* How `e` varies over a repeat's instances: see lumiexpr_index_class(). */
+enum { LUMIEXPR_VARIES, LUMIEXPR_SAME, LUMIEXPR_LINEAR };
+int lumiexpr_index_class(const lumiexpr_t *code, uint8_t index, uint8_t total);
+
+/* `code` with each of its names' values given, `named[k]` the k-th: lumiexpr_eval() without its lookups. */
+double lumiexpr_evaluate_named(const lumiexpr_t *code, int32_t index, int32_t total, uint32_t tick, const double *named);
+
 /* `src` evaluated, when it is a constant (lumiexpr_is_const()), into `*v`; false when not or when it does not parse.
  * Touches no shared template or name table, so any task may call it (luminode's fold runs on a transport's). */
 bool lumiexpr_constant(const char *src, size_t len, double *v);

@@ -74,6 +74,7 @@ enum { RUN_FLAT = 1, RUN_NESTED = 2 };
  * floats, then (RV_HIDE) a hidden bit each. */
 typedef struct {
     uint8_t varies;   /* RV_* */
+    uint8_t kind;     /* how its instances differ, run_kind(): decided by the document, once */
     int16_t step_x, step_y;
     float turn_step;
     void *per;
@@ -825,27 +826,206 @@ static shape_t *run_open(ctx_t *context, const shapes_t *group, uint16_t shape, 
     return placed;
 }
 
+/* A `class` a condition can change, so a shape's paint is read again on every update. */
+static bool class_is_conditional(lumiv_t ref, int depth)
+{
+    if (is_cond_ref(ref)) return true;
+    if (!lumiv_is_arr(ref) || depth > LUMILANG_NODE_CLASSES) return false;
+    LUMIV_FOREACH(r, ref) if (class_is_conditional(r, depth + 1)) return true;
+    return false;
+}
+
+/* What a run's instances take alike or by a line, so run_tabulate() reads instance 0 and two more, not each: `box` and
+ * `hide` as the record holds them; a `turn` the record's (TURN_SAME) or its plus t x `step` (TURN_LINEAR) from the turns
+ * of instance 1 (`one`) and the first of the second outer index (`far`). `flag`: the hiding reads only the indexes, one
+ * expression run answers it; `fast`: nothing else varies, an instance is not opened. @req UI-59 */
+enum { TURN_EACH, TURN_SAME, TURN_LINEAR };
+typedef struct {
+    bool box, hide, fast, cached;
+    uint8_t turn, index, total;   /* `code`'s names that are the index and the count */
+    const lumiexpr_t *flag;          /* the hiding's code, when it reads only the indexes */
+    lumiexpr_t code;                 /* where `flag` is not kept for the document; freed with lumiexpr_free() */
+    float one, far, step;
+} run_known_t;
+
+/* Instance `instance`, `placed` and in its scope, read for its box and turn, except what `known` has. */
+/* @cost O(instr) per instance; bounded: two expressions */
+static void run_instance_read(ctx_t *context, const shapes_t *group, const shape_st_t *record, shape_t *placed, lumiv_t node,
+                              uint32_t instance, const run_known_t *known)
+{
+    lumiv_t turn = lumiv_get(node, LUMIK_ROTATE);
+    if (!known || !known->box || !instance) shape_box(context, group, node, placed, false, false);
+    if (!placed->ld || placed->ld->n < 2 || !lumiv_ok(turn)) return;
+    if (known && instance && known->turn == TURN_LINEAR) placed->ld->rot = record->l.rot + (float) instance * known->step;
+    else if (!known || !instance || known->turn != TURN_SAME) placed->ld->rot = (float) rotate_value(context, turn, placed->i, placed->total, NULL);
+}
+
 /* What a run's table keeps of instance `instance`: its hiding, box and turn as shape_eval() reads them, not its pixels;
  * with `held`, the table the run had, only its hiding, for a run that reads nothing else. */
 /* @cost O(instr) per instance; bounded: three expressions */
 static shape_t *run_instance_table(ctx_t *context, shapes_t *group, uint16_t shape, uint32_t instance, shape_t *view,
-                                   shape_ld_t *line, const shapes_run_t *held)
+                                   shape_ld_t *line, const shapes_run_t *held, const run_known_t *known)
 {
     shape_t *placed = run_open(context, group, shape, instance, view, line);
     const shape_st_t *record = &group->st[group->ord[shape]];
-    lumiv_t node = lumiv_at_scope(group->doc, placed->node, group->scope), hid = lumiv_get(node, LUMIK_HIDDEN), turn = lumiv_get(node, LUMIK_ROTATE);
+    lumiv_t node = lumiv_at_scope(group->doc, placed->node, group->scope), hid = lumiv_get(node, LUMIK_HIDDEN);
     repeat_scope_t scope = { placed->total > 0, placed->i, placed->total, lumiv_at_scope(group->doc, placed->rbind, group->scope) };
     repeat_scope_swap(context, &scope);
-    placed->hidden = lumiv_ok(hid) && truthy(context, hid);
+    if (!known || !known->hide || !instance) placed->hidden = lumiv_ok(hid) && truthy(context, hid);   /* else the record's */
     if (held) {
         placed->box = run_box(held, record, instance, 0);
         if (placed->ld) placed->ld->rot = run_turn(held, run_instances(&group->rep[placed->rep - 1]), record, instance);
     } else {
-        shape_box(context, group, node, placed, false, false);
-        if (placed->ld && placed->ld->n >= 2 && lumiv_ok(turn)) placed->ld->rot = (float) rotate_value(context, turn, placed->i, placed->total, NULL);
+        run_instance_read(context, group, record, placed, node, instance, known);
     }
     repeat_scope_swap(context, &scope);
     return placed;
+}
+
+/* How the `expr` of `v` varies with the run's instances, LUMIEXPR_SAME when it has none; `as` names the outer index. With
+ * `known`: the code (`scratch` kept for it, if it must be) and the names that are the indexes, if it reads nothing else. */
+/* @cost O(instr) per call; instr <= 64 */
+static int run_class(const ctx_t *context, lumiv_t value, uint16_t as, run_known_t *known)
+{
+    if (!lumiv_is_expr_binding(value)) return LUMIEXPR_SAME;
+    lumiexpr_t scratch = { 0 };
+    const lumiexpr_t *code = expr_compiled(context, value, &scratch);
+    uint8_t index = 0, total = 0;
+    for (uint8_t at = 0; code && at < code->n_names; at++) {
+        unsigned length;
+        bool is_total;
+        const char *name = lumiexpr_name(code, at, &length);
+        if (outer_name(context->doc, as, name, length, &is_total)) *(is_total ? &total : &index) |= (uint8_t) (1u << at);
+    }
+    int kind = code ? lumiexpr_index_class(code, index, total) : LUMIEXPR_VARIES;
+    if (known && code && !code->uses_tick && (uint8_t) (index | total) == (uint8_t) ((1u << code->n_names) - 1u)) {
+        known->code = scratch;
+        known->flag = code == &scratch ? &known->code : code;
+        known->index = index;
+        known->total = total;
+        return kind;
+    }
+    lumiexpr_free(&scratch);
+    return kind;
+}
+
+/* `value`, of a node, with its `$`, `expr` and ease the same on every instance (a run with no `binding` of its own). */
+/* @cost O(keys x instr) per call; bounded: a node's keys */
+static bool run_same(const ctx_t *context, lumiv_t value, uint16_t as)
+{
+    if (!lumiv_is_obj(value) && !lumiv_is_arr(value)) return true;
+    if (lumiv_eased(value) || run_class(context, value, as, NULL) != LUMIEXPR_SAME) return false;
+    LUMIV_FOREACH(part, value) if (!run_same(context, part, as)) return false;
+    return true;
+}
+
+/* Whether `v`, a flag, is an `expr` and nothing else, reading only the indexes: truthy() is its value, not 0. Sets
+ * `known`'s code if so. */
+/* @cost O(keys + instr) per call; bounded: a node's keys */
+static bool run_flag(const ctx_t *context, lumiv_t value, uint16_t as, run_known_t *known)
+{
+    static const int compares[] = { LUMIK_EQ, LUMIK_NE, LUMIK_GT, LUMIK_LT, LUMIK_GE, LUMIK_LE };
+    if (!lumiv_is_expr_binding(value) || state_binding(value) || lumiv_eased(value)) return false;
+    for (unsigned at = 0; at < sizeof compares / sizeof *compares; at++)
+        if (lumiv_ok(lumiv_get(value, compares[at]))) return false;
+    run_class(context, value, as, known);
+    return known->flag != NULL;
+}
+
+/* Instance `instance` of `run`, hidden by the code `known` holds, run with its indexes: truthy()'s answer. */
+/* @cost O(instr) per instance; instr <= 64 */
+static bool run_flag_at(const shapes_rep_t *run, const run_known_t *known, uint32_t instance)
+{
+    bool nested = RUN_KIND(run->run) == RUN_NESTED;
+    double outer = nested ? instance / run->total : instance, named[LUMIEXPR_MAX_NAMES];
+    for (uint8_t at = 0; at < known->flag->n_names; at++) named[at] = known->index >> at & 1u ? outer : run->ot;
+    return lumiexpr_evaluate_named(known->flag, (int32_t) (nested ? instance % run->total : instance), run->total, 0, named) != 0.0;
+}
+
+/* Whether the box of `node` in run `run` is the same on each instance: no `when`, no class a condition swaps, and an
+ * `at` and sides that read nothing of the index. */
+/* @cost O(keys x instr) per call; bounded: a node's keys */
+static bool run_known_box(ctx_t *context, lumiv_t node, const shapes_rep_t *run)
+{
+    return !lumiv_ok(lumiv_get(node, LUMIK_WHEN)) && !class_is_conditional(lumiv_get(node, LUMIK_CLASS), 0) && run_same(context, lumiv_get(node, LUMIK_AT), run->as)
+        && run_same(context, shape_size(context, node, LUMIK_WIDTH), run->as) && run_same(context, shape_size(context, node, LUMIK_HEIGHT), run->as);
+}
+
+/* Run `shape` classified from its document: what its instances take alike or by a line. */
+/* @cost O(keys x instr) per run, once; bounded: a node's keys, three values */
+static void run_classify(ctx_t *context, shapes_t *group, uint16_t shape, run_known_t *known, shape_t *view, shape_ld_t *line)
+{
+    shape_t *placed = run_open(context, group, shape, 0, view, line);
+    const shapes_rep_t *run = &group->rep[placed->rep - 1];
+    lumiv_t node = lumiv_at_scope(group->doc, placed->node, group->scope);
+    repeat_scope_t scope = { placed->total > 0, placed->i, placed->total, lumiv_at_scope(group->doc, placed->rbind, group->scope) };
+    repeat_scope_swap(context, &scope);
+    lumiv_t hid = lumiv_get(node, LUMIK_HIDDEN);
+    known->hide = run_same(context, hid, run->as);
+    known->box = run_known_box(context, node, run);
+    repeat_scope_swap(context, &scope);
+    lumiv_t turn = lumiv_get(node, LUMIK_ROTATE);
+    known->turn = !placed->ld || !lumiv_ok(turn) || run_same(context, turn, run->as) ? TURN_SAME : TURN_EACH;   /* a box does not turn */
+    if (known->turn == TURN_EACH && !state_binding(turn) && !lumiv_eased(turn) && run_class(context, turn, run->as, NULL) == LUMIEXPR_LINEAR)
+        known->turn = TURN_LINEAR;
+    if (!known->hide) run_flag(context, hid, run->as, known);   /* last: the code is kept to the end */
+}
+
+/* run_known_t's classification as the table byte: set when decided, then the box, hiding, flag and turn. */
+static uint8_t run_kind(const run_known_t *known, bool box)
+{
+    return (uint8_t) (1u | box << 1 | known->hide << 2 | (known->flag != NULL) << 3 | known->turn << 4);
+}
+
+/* What run `shape` takes alike on its instances, from the document once and then from `was`, its table; a run with a
+ * `binding` of its own, or of one instance, takes none alike. A turn by a line reads instances 1 and `far` unless
+ * `was` has its step. */
+/* @cost O(keys x instr) per layout, once; a patch reads the table's byte, and a line's two instances */
+static void run_known(ctx_t *context, shapes_t *group, uint16_t shape, uint32_t count, run_known_t *known, shape_t *view,
+                      shape_ld_t *line, const shapes_run_t *was)
+{
+    const shape_st_t *record = &group->st[group->ord[shape]];
+    const shapes_rep_t *run = record_run(group, record);
+    if (run->rbind || count < 2) return;
+    if (!(was->kind & 1u)) {
+        run_classify(context, group, shape, known, view, line);
+    } else {
+        known->box = was->kind >> 1 & 1u;
+        known->hide = was->kind >> 2 & 1u;
+        known->turn = was->kind >> 4 & 3u;
+        if (was->kind >> 3 & 1u) run_flag(context, lumiv_get(lumiv_at_scope(group->doc, record->node, group->scope), LUMIK_HIDDEN), run->as, known);
+        known->cached = true;
+    }
+    if (known->turn != TURN_LINEAR) return;
+    const run_known_t probe = { .box = true, .hide = true };   /* only the turn of an instance is read */
+    known->step = was->turn_step;
+    if (known->cached) return;
+    known->one = run_instance_table(context, group, shape, 1, view, line, NULL, &probe)->ld->rot;
+    if (RUN_KIND(run->run) == RUN_NESTED && run->total > 1 && run->ot > 1)
+        known->far = run_instance_table(context, group, shape, run->total, view, line, NULL, &probe)->ld->rot;
+}
+
+/* Instance 0, `placed`, read: a box the record clamps is read for each instance; a turn by a line has its step, if
+ * the second outer index agrees; what then is left to read is only a hiding that is alike or one expression. */
+static void run_known_settle(run_known_t *known, const shapes_rep_t *run, const shape_t *placed)
+{
+    float turned = placed->ld ? placed->ld->rot : 0.0f;
+    known->box &= !box_clamped(&placed->box);
+    if (known->turn == TURN_LINEAR && !known->cached) {
+        known->step = known->one - turned;
+        if (RUN_KIND(run->run) == RUN_NESTED && run->total > 1 && run->ot > 1 && known->far != turned + (float) run->total * known->step)
+            known->turn = TURN_EACH;
+    }
+    known->fast = known->box && known->turn != TURN_EACH && (known->hide || known->flag);
+}
+
+/* Instance `instance` of a `fast` run over instance 0's `placed`: its hiding and turn, nothing else varies. */
+/* @cost O(instr) per instance; bounded: one expression */
+static void run_instance_fast(const shapes_rep_t *run, const run_known_t *known, const shape_st_t *record,
+                              shape_t *placed, uint32_t instance)
+{
+    if (known->flag) placed->hidden = run_flag_at(run, known, instance);
+    if (placed->ld && known->turn == TURN_LINEAR) placed->ld->rot = record->l.rot + (float) instance * known->step;
 }
 
 /* Instance `instance` of run `shape`, placed from its template in `context`: read with its indexes, and its pixels. */
@@ -853,7 +1033,7 @@ static shape_t *run_instance_table(ctx_t *context, shapes_t *group, uint16_t sha
 static shape_t *run_instance(ctx_t *context, const shapes_t *group, uint16_t shape, uint32_t instance, shape_t *view,
                              shape_ld_t *line)
 {
-    shape_t *placed = run_instance_table(context, (shapes_t *) group, shape, instance, view, line, NULL);
+    shape_t *placed = run_instance_table(context, (shapes_t *) group, shape, instance, view, line, NULL, NULL);
     shape_place(placed);
     return placed;
 }
@@ -881,6 +1061,16 @@ static bool run_read(const shape_st_t *record, const shape_t *placed, uint32_t i
     return true;
 }
 
+/* run_read() of an instance of a `fast` run: its place is the record's and its turn the line known, so only its
+ * hiding is noted; instance 1 sets `made`'s steps. */
+static bool run_read_fast(const run_known_t *known, const shape_t *placed, uint32_t instance, shapes_run_t *made, run_read_t *read)
+{
+    if (instance == 1) *made = (shapes_run_t) { .turn_step = known->turn == TURN_LINEAR ? known->step : 0.0f };
+    read->hide[instance / 32u] |= (uint32_t) placed->hidden << (instance % 32u);
+    read->hides |= placed->hidden;
+    return true;
+}
+
 /* What `read` (in block `per`) holds that does not step, packed to the block's front and cut to it, into `made`; false
  * without memory, `per` freed. */
 static bool run_keep(char *per, uint32_t count, const run_read_t *read, shapes_run_t *made)
@@ -903,23 +1093,33 @@ static bool run_keep(char *per, uint32_t count, const run_read_t *read, shapes_r
 static void run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape, shapes_run_t *table, const shapes_run_t *held)
 {
     shape_st_t *record = &group->st[group->ord[shape]];
-    shapes_run_t made = { 0 };
+    shapes_run_t made = { 0 }, was = *table;
     uint32_t count = run_instances(record_run(group, record)), places = count * 2u * sizeof(int16_t);
     *table = (shapes_run_t) { .varies = RV_LOOSE };
     char *per = lumilang_calloc(1, places + count * sizeof(float) + run_words(count) * sizeof(uint32_t));
     run_read_t read = { (int16_t *) per, (float *) (per + places), (uint32_t *) (per + places + count * sizeof(float)), true, true, false };
+    run_known_t known = { 0 };
+    shape_t view;
+    shape_ld_t line;
+    if (!held) run_known(context, group, shape, count, &known, &view, &line, &was);
+    bool classified_box = known.box;   /* a clamped box is for this layout alone */
     for (uint32_t instance = 0; instance < count; instance++) {
-        shape_t view;
-        shape_ld_t line;
-        shape_t *placed = run_instance_table(context, group, shape, instance, &view, &line, held);
-        if (!instance) shape_keep(record, placed, record->c.rep);
-        if (per && !run_read(record, placed, instance, &made, &read)) {
+        shape_t *placed = &view;
+        if (known.fast && instance) run_instance_fast(record_run(group, record), &known, record, placed, instance);
+        else placed = run_instance_table(context, group, shape, instance, &view, &line, held, &known);
+        if (!instance) {
+            shape_keep(record, placed, record->c.rep);
+            run_known_settle(&known, record_run(group, record), placed);
+        }
+        if (per && !(known.fast && instance ? run_read_fast(&known, placed, instance, &made, &read) : run_read(record, placed, instance, &made, &read))) {
             free(per);   /* read per frame */
             per = NULL;
         }
-        if (!per) return;
+        if (!per) break;
     }
-    if (run_keep(per, count, &read, &made)) *table = made;   /* instance 0's values are the record's own */
+    lumiexpr_free(&known.code);
+    made.kind = held ? was.kind : run_kind(&known, classified_box);
+    if (per && run_keep(per, count, &read, &made)) *table = made;   /* instance 0's values are the record's own */
 }
 
 /* ------------------------------------------------------- invalidation --- */
@@ -1507,7 +1707,7 @@ static void run_update(ctx_t *context, shapes_t *group, uint16_t shape, bool all
     shape_st_t *record = &group->st[group->ord[shape]];
     uint8_t reads = record->reads & 3u;
     if (!all && !(reads && (!frame || named || (reads & READ_TICK)))) return;
-    shapes_run_t *table = run_table(group, record_run(group, record)), before = *table, now;
+    shapes_run_t *table = run_table(group, record_run(group, record)), before = *table, now = before;
     shape_st_t was = *record;
     s_trace_key_read = shapes_trace;
     s_tr_g = frame ? NULL : group;
@@ -2547,15 +2747,6 @@ static shapes_t *shapes_of(lv_obj_t *o)
 }
 
 /* ----------------------------------------------------------- building --- */
-
-/* A `class` a condition can change, so a shape's paint is read again on every update. */
-static bool class_is_conditional(lumiv_t ref, int depth)
-{
-    if (is_cond_ref(ref)) return true;
-    if (!lumiv_is_arr(ref) || depth > LUMILANG_NODE_CLASSES) return false;
-    LUMIV_FOREACH(r, ref) if (class_is_conditional(r, depth + 1)) return true;
-    return false;
-}
 
 /* Whether a class a condition swaps in states a size, so the shape's box moves with it. */
 /* @cost O(1) per call; bounded: class_get is indexed */
