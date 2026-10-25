@@ -61,7 +61,24 @@ static inline uint8_t st_points(const shape_st_t *t) { return (uint8_t) (t->l.bi
 
 /* A repeat that shapes were built in: its `binding` and count, and its outer repeat's `as`, index and count, what
  * shape_eval() re-reads them with. */
-typedef struct { uint16_t rbind; uint8_t total, oi; uint16_t as; uint8_t ot; } shapes_rep_t;
+typedef struct { uint16_t rbind; uint8_t total, oi; uint16_t as; uint8_t ot, run; } shapes_rep_t;
+/* `run`: its one record is a template every instance is drawn from (shapes_run()), RUN_FLAT over `total` instances or
+ * RUN_NESTED over `ot` x `total`, the outer index read by `as`; 0: its records are its instances. */
+enum { RUN_FLAT = 1, RUN_NESTED = 2 };
+#define RUN_KIND(run) ((run) & 3u)
+#define RUN_SLOT(run) ((run) >> 2)   /* its group_runs() entry */
+#define RUNS_MAX 63u
+
+/* What a run's instances take from their indexes, laid out once at each layout (run_tabulate()): instance t's place
+ * and turn are its record's plus t x step, or kept in `per`: (RV_PLACE) places as int16 x, y, then (RV_TURN) turns as
+ * floats, then (RV_HIDE) a hidden bit each. */
+typedef struct {
+    uint8_t varies;   /* RV_* */
+    int16_t step_x, step_y;
+    float turn_step;
+    void *per;
+} shapes_run_t;
+enum { RV_PLACE = 1, RV_TURN = 2, RV_HIDE = 4, RV_LOOSE = 8 };   /* RV_LOOSE: read per frame, as built */
 #define SHAPES_REPS_MAX 255
 
 /* g->ord[k]: the k-th shape is g->st[ord] or, with ORD_DYN, g->dyn[ord & ~ORD_DYN]. */
@@ -98,7 +115,8 @@ struct shapes_s {
     struct shapes_s *next;            /* the groups an ease frame moved, updated once at refresh start */
     int32_t lay_w, lay_h;
     lv_color_t outline;
-    shapes_bind_t *bind;              /* cap_bind slots, in this block after sh[] */
+    uint8_t cap_runs;                 /* runs' tables, after bind[] in this block (group_runs()): in padding */
+    uint16_t *ord;                    /* cap_order, in this block until it grows; a run of a repeat's instances one shape */
     shape_st_t *st;                   /* the static shapes, then the ones that read something */
     shapes_rep_t *rep;                /* n_rep repeats the records were built in */
     shape_t *dyn;
@@ -111,6 +129,7 @@ struct shapes_s {
     uint8_t n_key;
     bool fickle;                      /* a shape reads `tick` or a name a frame moves: what it reads moves between patches */
     bool pre_moved;                   /* this update moved one of [0, pre): drawn directly till they rest */
+    bool order_own;                   /* ord grew out of this block into its own (order_room()): in padding */
     uint32_t *snap;                   /* per shape, the edges a later shape shares: this refresh's, NULL between refreshes */
     uint32_t *mov;                    /* in motion: [0] the last move's tick, then a bit per shape drawn coarse; NULL at rest */
     shapes_look_t *look;              /* during a build or update: look_count paints its templates resolved */
@@ -119,9 +138,35 @@ struct shapes_s {
     uint16_t text_used;
     uint8_t look_count, next_look;
     uint8_t kinds;                    /* ST_KIND_*: the record kinds the draw and update loops look out for */
-    uint16_t ord[];
+    uint8_t run_count;
+    uint16_t cap_order;               /* where main's ord[] began: shapes_t keeps its size */
 };
 typedef struct shapes_s shapes_t;
+
+
+
+/* A run's instance as this refresh placed it: what it paints in the group's content box (x2 < x1: nothing), its box,
+ * and its pixels at px[at]. */
+typedef struct { int16_t x1, y1, x2, y2; } area16_t;
+typedef struct { area16_t drawn, box; uint16_t at; } frame_place_t;
+struct shapes_frame { frame_place_t *place; uint16_t *slot; int16_t px[]; };   /* slot[run]: its first place */
+
+/* The group's cap_bind `binding` slots, right after it in its block; a group with runs keeps after them its frame's
+ * slot (shapes_frame(), NULL between refreshes) and cap_runs runs' tables. */
+static inline shapes_bind_t *group_bind(const shapes_t *group)
+{
+    size_t at = (sizeof(shapes_t) + _Alignof(shapes_bind_t) - 1u) / _Alignof(shapes_bind_t) * _Alignof(shapes_bind_t);
+    return (shapes_bind_t *) ((char *) group + at);
+}
+
+static inline char *group_runs_base(const shapes_t *group)
+{
+    uintptr_t at = (uintptr_t) (group_bind(group) + group->cap_bind), align = _Alignof(shapes_run_t);
+    return (char *) ((at + align - 1u) / align * align);
+}
+static inline struct shapes_frame **group_frame_slot(const shapes_t *group) { return (struct shapes_frame **) group_runs_base(group); }
+static inline struct shapes_frame *group_frame(const shapes_t *group) { return group->cap_runs ? *group_frame_slot(group) : NULL; }
+static inline shapes_run_t *group_runs(const shapes_t *group) { return (shapes_run_t *) group_runs_base(group) + 1; }
 
 static uint8_t s_tr_bits;   /* what the shape being read read, SHAPES_KEY_* */
 static uint8_t s_names_read;  /* which of its group's `binding` names it read, a bit each (0xFF: unknown) */
@@ -133,8 +178,8 @@ static lumiv_t s_tr_state;
 LUMILANG_HOT static bool shapes_bind_lookup(const shapes_t *g, const char *name, unsigned len, double *v)
 {
     for (uint8_t k = 0; k < g->n_bind; k++) {
-        if (g->bind[k].len == len && !memcmp(g->bind[k].name, name, len)) {
-            *v = g->bind[k].v;
+        if (group_bind(g)[k].len == len && !memcmp(group_bind(g)[k].name, name, len)) {
+            *v = group_bind(g)[k].v;
             if (s_tr_g == g) {
                 s_tr_bits |= SHAPES_KEY_BIND;
                 s_names_read |= bind_bit(k);
@@ -164,22 +209,6 @@ static void shapes_track(const ctx_t *c, lumiv_t v, double now)
 
 static bool is_repeat(lumiv_t v) { return lumiv_vocab(lumiv_get(v, LUMIK_TYPE)) == LUMIVV_REPEAT; }
 
-/* Shapes once every repeat is expanded, as lumilangcheck's shapesIn() counts them; `*reps` (top level only) at most the
- * g->rep entries they take: one per repeat, or with `as` one per instance of each repeat or run of shapes inside. */
-static unsigned shapes_count(lumiv_t kids, unsigned *reps)
-{
-    unsigned n = 0;
-    LUMIV_FOREACH(k, kids) {
-        if (!is_repeat(k)) { n++; continue; }
-        n += (unsigned) repeat_count(k) * shapes_count(lumiv_get(k, LUMIK_CHILDREN), NULL);
-        if (!reps) continue;
-        unsigned parts = 0;
-        bool shapes = false;
-        LUMIV_FOREACH(s, lumiv_get(k, LUMIK_CHILDREN)) is_repeat(s) ? parts++ : (shapes = true);
-        *reps += (lumiv_ok(lumiv_get(k, LUMIK_AS)) ? (unsigned) repeat_count(k) : 1u) * (parts + shapes);
-    }
-    return n;
-}
 
 /* Every `expr` under `v`, compiled once for the group's updates; `points` stay the line's. */
 /* @cost O(texts + len) per expression; texts as expr_compiled, len <= 200 */
@@ -197,6 +226,7 @@ static void shapes_compile(shapes_t *g, lumiv_t v, bool *reads)
     LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS) shapes_compile(g, k, reads);
 }
 
+static uint8_t s_build_run;   /* RUN_*: instance 0 of a run is being built (shapes_run()) */
 static uint16_t s_build_as;   /* the outer repeat's `as` node while a group builds: its names are no state */
 
 /* Whether `e` names anything but the outer repeat's index and count. */
@@ -214,14 +244,14 @@ static bool names_state(const luminode_doc_t *d, const lumiexpr_t *e)
 
 /* What a value's bindings read: a `$` or an expression naming anything is state; `tick` is the clock. */
 /* @cost O(xnames x names) per call; xnames <= 8, names = state names */
-static uint8_t value_reads(const shapes_t *g, lumiv_t v)
+static uint8_t value_reads(const luminode_doc_t *doc, lumiv_t v)
 {
     uint8_t r = 0;
     if (lumiv_is_obj(v) && lumiv_ok(lumiv_get(v, LUMIK__))) r |= READ_STATE;
-    const lumiexpr_t *e = lumiv_is_obj(v) ? shapes_expr(g, v.h) : NULL;
-    if (e && names_state(g->doc, e)) r |= READ_STATE;
+    const lumiexpr_t *e = lumiv_is_obj(v) && lumiv_is_str(lumiv_get(v, LUMIK_EXPR)) ? lumis_expr_compile(lumis_table_of(doc), v) : NULL;
+    if (e && names_state(doc, e)) r |= READ_STATE;
     if (e && e->uses_tick) r |= READ_TICK;
-    LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS) r |= value_reads(g, k);
+    LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS) r |= value_reads(doc, k);
     return r;
 }
 
@@ -451,6 +481,15 @@ LUMILANG_HOT static void shape_bounds(shape_t *sh)
     line_paint_box(sh->ld, &sh->box, &sh->drawn, false);
 }
 
+/* A record's or a run instance's pixels and bounds, from its packed points: what a draw or an update needs before it
+ * reads `vis`/`drawn`. In a group with a turned record, shape_place_kept() instead. */
+/* @cost O(pts) per shape; pts <= 32 */
+static void shape_place(shape_t *sh)
+{
+    if (sh->ld) line_project(sh->ld, sh->box.x2 - sh->box.x1 + 1, sh->box.y2 - sh->box.y1 + 1);
+    shape_bounds(sh);
+}
+
 /* A static shape as a shape_t over a line_draw_t, for one layout or draw: `one` and `b` are the caller's. */
 LUMILANG_HOT static shape_t *shape_load(const shapes_t *g, uint16_t k, shape_t *one, shape_ld_t *b)
 {
@@ -472,7 +511,7 @@ LUMILANG_HOT static shape_t *shape_load(const shapes_t *g, uint16_t k, shape_t *
     }
     one->paint.opa = t->l.opa;
     line_draw_t *ld = &b->ld;
-    memset(b, 0, sizeof *b);
+    memset(ld, 0, sizeof *ld);   /* pt[] after it: the projection writes its n entries */
     ld->n = ld->n_alloc = st_points(t);
     ld->color = t->l.color;
     ld->fill_color = t->l.fill;
@@ -486,6 +525,52 @@ LUMILANG_HOT static shape_t *shape_load(const shapes_t *g, uint16_t k, shape_t *
     ld->lay_w = ld->lay_h = -1;
     one->ld = ld;
     return one;
+}
+
+/* Record `record`'s run entry when it is a run's template; NULL for one instance's record. */
+static inline const shapes_rep_t *record_run(const shapes_t *g, const shape_st_t *record)
+{
+    const shapes_rep_t *entry = record->c.rep ? &g->rep[record->c.rep - 1] : NULL;
+    return entry && entry->run ? entry : NULL;
+}
+
+/* How many instances a run draws. */
+static inline uint32_t run_instances(const shapes_rep_t *run)
+{
+    return RUN_KIND(run->run) == RUN_NESTED ? (uint32_t) run->ot * run->total : run->total;
+}
+
+static inline shapes_run_t *run_table(const shapes_t *group, const shapes_rep_t *run) { return &group_runs(group)[RUN_SLOT(run->run)]; }
+
+static inline bool run_bit(const uint32_t *bits, uint32_t instance) { return bits[instance / 32u] >> (instance % 32u) & 1u; }
+
+static inline uint32_t run_words(uint32_t count) { return (count + 31u) / 32u; }
+
+/* Instance `instance`'s box from its run's table, grown by `grow` on every side. */
+static inline lv_area_t run_box(const shapes_run_t *table, const shape_st_t *record, uint32_t instance, int32_t grow)
+{
+    const int16_t *places = (table->varies & RV_PLACE) ? (const int16_t *) table->per : NULL;
+    int32_t dx = places ? places[2u * instance] : (int32_t) instance * table->step_x;
+    int32_t dy = places ? places[2u * instance + 1u] : (int32_t) instance * table->step_y;
+    return (lv_area_t) { record->x1 + dx - grow, record->y1 + dy - grow, record->x2 + dx + grow, record->y2 + dy + grow };
+}
+
+/* Instance `instance` placed from its run's table over `placed`, the template shape_load()ed; false where the run is
+ * read per frame (RV_LOOSE), for run_instance(). */
+/* @cost O(pts) per instance; pts <= 16 */
+static bool run_place(const shapes_t *group, const shapes_rep_t *run, const shape_st_t *record, shape_t *placed, uint32_t instance)
+{
+    const shapes_run_t *table = run_table(group, run);
+    if (table->varies & RV_LOOSE) return false;
+    uint32_t count = run_instances(run);
+    const char *per = (const char *) table->per + ((table->varies & RV_PLACE) ? count * 2u * sizeof(int16_t) : 0u);
+    const float *turns = (table->varies & RV_TURN) ? (const float *) per : NULL;
+    per += turns ? count * sizeof(float) : 0u;
+    placed->hidden = (table->varies & RV_HIDE) && run_bit((const uint32_t *) per, instance);
+    placed->box = run_box(table, record, instance, 0);
+    if (placed->ld) placed->ld->rot = turns ? turns[instance] : record->l.rot + (float) instance * table->turn_step;
+    shape_place(placed);
+    return true;
 }
 
 /* A turned record's points are kept with the box size and turn they were projected for, so each band, the seam pass
@@ -508,7 +593,7 @@ static void shapes_turn_init(shapes_t *group)
 {
     uint32_t words = 1u + group->n_st;
     for (uint16_t record = 0; record < group->n_st; record++)
-        if (record_turns(&group->st[record])) words += TURN_HEAD + 2u * st_points(&group->st[record]);
+        if (record_turns(&group->st[record]) && !record_run(group, &group->st[record])) words += TURN_HEAD + 2u * st_points(&group->st[record]);
     if (words == 1u + group->n_st || words >= TURN_NONE) return;
     uint16_t *turn = lumilang_malloc(words * sizeof *turn);
     if (!turn) return;   /* every band projects, as without the cache */
@@ -516,7 +601,7 @@ static void shapes_turn_init(shapes_t *group)
     uint32_t at = 1u + group->n_st;
     for (uint16_t record = 0; record < group->n_st; record++) {
         turn[1 + record] = TURN_NONE;
-        if (!record_turns(&group->st[record])) continue;
+        if (!record_turns(&group->st[record]) || record_run(group, &group->st[record])) continue;
         turn[1 + record] = (uint16_t) at;
         turn[at] = TURN_NONE;   /* no box yet */
         at += TURN_HEAD + 2u * st_points(&group->st[record]);
@@ -554,14 +639,6 @@ static void record_project(const shapes_t *group, uint16_t record, line_draw_t *
     memcpy(slot, key, sizeof key);
 }
 
-/* A record's pixels and bounds, from its packed points: what a draw or an update needs before it reads `vis`/`drawn`.
- * In a group with a turned record, shape_place_kept() instead. */
-/* @cost O(pts) per shape; pts <= 32 */
-static void shape_place(shape_t *sh)
-{
-    if (sh->ld) line_project(sh->ld, sh->box.x2 - sh->box.x1 + 1, sh->box.y2 - sh->box.y1 + 1);
-    shape_bounds(sh);
-}
 
 /* shape_place() for record `record` of a group that keeps turned records' points (group->turn). */
 /* @cost O(pts) per shape; pts <= 32 */
@@ -690,15 +767,14 @@ static bool box_due(const shape_t *sh, bool all, bool dyn, bool was_hidden)
     return all || (sh->box_dyn && (!(sh->box_dyn & BOX_STILL) || (dyn && was_hidden)));
 }
 
-/* One shape evaluated in its instance, only the parts that read something unless `all`; true if what it paints changed.
- * `keys`: the keys a patch moved, so a class reading none of them is not resolved again; NULL resolves it. `frame`: only
+/* One shape evaluated in its instance, its outer index already in `c` (shape_outer()), only the parts that read
+ * something unless `all`; true if what it paints changed. `keys`: the keys a patch moved, so a class reading none of them is not resolved again; NULL resolves it. `frame`: only
  * `tick` moved since the last read. */
 static bool shape_eval(ctx_t *c, shapes_t *g, shape_t *sh, bool all, bool dyn, const uint8_t *keys, bool frame)
 {
     lumiv_t node = lumiv_at_scope(g->doc, sh->node, g->scope);
     repeat_scope_t rs = { sh->total > 0, sh->i, sh->total, lumiv_at_scope(g->doc, sh->rbind, g->scope) };
     repeat_scope_swap(c, &rs);
-    shape_outer(c, g, sh);
     shape_t was = *sh;
     ink_t ink = ink_of(sh->ld);
     if (all || sh->box_dyn) {
@@ -718,6 +794,85 @@ static bool shape_eval(ctx_t *c, shapes_t *g, shape_t *sh, bool all, bool dyn, c
     repeat_scope_swap(c, &rs);
     shape_bounds(sh);
     return moved || shape_changed(&was, sh, &ink);
+}
+
+/* Instance `instance` of run `shape`, placed from its template in `context` (a shapes ctx): read with its indexes as
+ * shape_eval() reads an instance's record. */
+/* @cost O(pts + instr) per instance; bounded: shape_eval reads one shape */
+static shape_t *run_instance(ctx_t *context, const shapes_t *group, uint16_t shape, uint32_t instance, shape_t *view,
+                             shape_ld_t *line)
+{
+    shape_t *placed = shape_load(group, shape, view, line);
+    const shapes_rep_t *run = &group->rep[placed->rep - 1];
+    bool nested = RUN_KIND(run->run) == RUN_NESTED;
+    placed->i = (uint8_t) (nested ? instance % run->total : instance);
+    context->outer_as = run->as;
+    context->outer_i = (uint8_t) (nested ? instance / run->total : run->as ? instance : run->oi);
+    context->outer_total = run->ot;
+    shape_eval(context, (shapes_t *) group, placed, true, false, NULL, false);   /* a hidden one's box too: it steps with the rest */
+    return placed;
+}
+
+/* What run_tabulate() reads per instance: places against the record, turns, hidden bits; which of them step evenly. */
+typedef struct { int16_t *place; float *turn; uint32_t *hide; bool even, turns, hides; } run_read_t;
+
+/* Instance `instance`, `placed`, noted in `read` against `record`, instance 1 setting `made`'s steps; false where its
+ * box's size is not the record's or its place leaves int16. */
+static bool run_read(const shape_st_t *record, const shape_t *placed, uint32_t instance, shapes_run_t *made, run_read_t *read)
+{
+    int32_t dx = placed->box.x1 - record->x1, dy = placed->box.y1 - record->y1;
+    float base = placed->ld ? record->l.rot : 0.0f, turn = placed->ld ? placed->ld->rot : 0.0f;
+    if (instance == 1) *made = (shapes_run_t) { .step_x = (int16_t) dx, .step_y = (int16_t) dy, .turn_step = turn - base };
+    if (dx != (int16_t) dx || dy != (int16_t) dy || placed->box.x2 - placed->box.x1 != record->x2 - record->x1
+        || placed->box.y2 - placed->box.y1 != record->y2 - record->y1)
+        return false;
+    read->even &= dx == (int32_t) instance * made->step_x && dy == (int32_t) instance * made->step_y;
+    read->turns &= turn == base + (float) instance * made->turn_step;
+    read->place[2u * instance] = (int16_t) dx;
+    read->place[2u * instance + 1u] = (int16_t) dy;
+    read->turn[instance] = turn;
+    read->hide[instance / 32u] |= (uint32_t) placed->hidden << (instance % 32u);
+    read->hides |= placed->hidden;
+    return true;
+}
+
+/* What `read` (in block `per`) holds that does not step, packed to the block's front and cut to it, into `made`; false
+ * without memory, `per` freed. */
+static bool run_keep(char *per, uint32_t count, const run_read_t *read, shapes_run_t *made)
+{
+    size_t places = read->even ? 0u : count * 2u * sizeof(int16_t), turns = read->turns ? 0u : count * sizeof(float);
+    size_t hide = read->hides ? run_words(count) * sizeof(uint32_t) : 0u;
+    memmove(per + places, read->turn, turns);
+    memmove(per + places + turns, read->hide, hide);
+    made->per = places + turns + hide ? lumilang_realloc(per, places + turns + hide) : NULL;
+    if (!made->per) free(per);
+    made->varies = (uint8_t) ((places ? RV_PLACE : 0) | (turns ? RV_TURN : 0) | (hide ? RV_HIDE : 0));
+    return made->per || !(places + turns + hide);
+}
+
+/* Every instance of run `shape` read once with its indexes into its table, so a band places them without reading an
+ * expression; read per frame (RV_LOOSE) where a box's size is not the record's, a place leaves int16, or memory is
+ * short. @req UI-59 */
+/* @cost O(instances x instr) per layout; instances <= 255 */
+static void run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape)
+{
+    const shape_st_t *record = &group->st[group->ord[shape]];
+    shapes_run_t *table = run_table(group, record_run(group, record)), made = { 0 };
+    uint32_t count = run_instances(record_run(group, record)), places = count * 2u * sizeof(int16_t);
+    free(table->per);
+    *table = (shapes_run_t) { .varies = RV_LOOSE };
+    char *per = lumilang_calloc(1, places + count * sizeof(float) + run_words(count) * sizeof(uint32_t));
+    if (!per) return;
+    run_read_t read = { (int16_t *) per, (float *) (per + places), (uint32_t *) (per + places + count * sizeof(float)), true, true, false };
+    for (uint32_t instance = 0; instance < count; instance++) {
+        shape_t view;
+        shape_ld_t line;
+        if (!run_read(record, run_instance(context, group, shape, instance, &view, &line), instance, &made, &read)) {
+            free(per);   /* read per frame */
+            return;
+        }
+    }
+    if (run_keep(per, count, &read, &made)) *table = made;   /* instance 0's values are the record's own */
 }
 
 /* ------------------------------------------------------- invalidation --- */
@@ -909,7 +1064,7 @@ static uint8_t shapes_bindings(ctx_t *context, shapes_t *group)
     uint8_t moved = 0;
     context->group_own = true;
     for (uint8_t index = 0; index < group->n_bind; index++) {
-        shapes_bind_t *named = &group->bind[index];
+        shapes_bind_t *named = &group_bind(group)[index];
         lumiv_t value = lumiv_val(lumiv_at_scope(group->doc, named->h, group->scope));   /* a param binding reads its value */
         double raw = 0.0;
         lumiv_t number = lumiv_is_expr_binding(value) ? lumiv_none() : bound(context, value);
@@ -1034,7 +1189,7 @@ static bool binding_frames(const shapes_t *g)
 {
     if (g->tick) return true;
     for (uint8_t k = 0; k < g->n_bind; k++)
-        if (g->bind[k].ease.self || lumiv_eased(lumiv_val(lumiv_at_scope(g->doc, g->bind[k].h, g->scope)))) return true;
+        if (group_bind(g)[k].ease.self || lumiv_eased(lumiv_val(lumiv_at_scope(g->doc, group_bind(g)[k].h, g->scope)))) return true;
     return false;
 }
 
@@ -1233,6 +1388,17 @@ static inline bool shape_is_text(const shapes_t *g, uint16_t k)
     return g->kinds && !(g->ord[k] & ORD_DYN) && st_text(&g->st[g->ord[k]]);
 }
 
+/* What record `shape` keeps of `placed`; a run's table read again after a layout (`all`). */
+/* @cost O(instances x instr) per layout; instances <= 255, only for a run */
+static void record_keep(ctx_t *context, shapes_t *group, uint16_t shape, const shape_t *placed, bool all)
+{
+    shape_st_t *record = &group->st[group->ord[shape]];
+    shape_keep(record, placed, record->c.rep);
+    if (all && record_run(group, record)) run_tabulate(context, group, shape);
+}
+
+static void shapes_snap_forget(shapes_t *g);
+
 /* Shape `k` re-read if what it reads moved (everything, after a resize), the areas it left and took added to `d`. */
 static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame, bool named, const uint8_t *keys,
                          shapes_dirty_t *d)
@@ -1256,10 +1422,11 @@ static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame
     s_tr_state = c->state;
     s_tr_bits = 0;
     s_names_read = 0;
+    shape_outer(c, g, sh);
     bool moved = shape_eval(c, g, sh, all, is_dyn, frame ? NULL : keys, tick_only(frame, named, all));
     s_tr_g = NULL;
     if (!frame) shape_traced(g, k, sh);
-    if (!is_dyn) shape_keep(&g->st[g->ord[k]], sh, g->st[g->ord[k]].c.rep);
+    if (!is_dyn) record_keep(c, g, k, sh, all);
     shapes_cache_moved(g, k, moved, all);
     if (!moved || all) return;
     shape_moving(g, k, sh);
@@ -1282,6 +1449,7 @@ static bool shape_keyed(const shapes_t *group, uint16_t shape, uint8_t moved, ui
 LUMILANG_HOT static int shapes_update(shapes_t *g, lumiv_t state, bool all, bool frame, bool keyed)
 {
     if (g->lay_w < 0) return 0;
+    if (group_frame(g)) shapes_snap_forget(g);   /* records it placed may move */
     ctx_t c;
     shapes_ctx(g, state, &c);
     uint8_t names = shapes_bindings(&c, g);
@@ -1370,7 +1538,7 @@ static bool shapes_feeds(lv_obj_t *o, uint16_t binding, uint16_t scope)
     shapes_t *g = shapes_of(o);
     if (!g || binding <= g->node || binding >= g->end || scope != LUMIS_INDEX(g->scope)) return false;
     bool named = false;
-    for (uint8_t k = 0; k < g->n_bind; k++) named |= g->bind[k].h == binding;
+    for (uint8_t k = 0; k < g->n_bind; k++) named |= group_bind(g)[k].h == binding;
     g->child_eased |= !named;
     return true;
 }
@@ -1670,8 +1838,121 @@ LUMILANG_HOT static uint8_t shape_poly_n(const shapes_t *g, uint16_t k)
     return (t->flags & (ST_BOX | ST_CLOSED)) == ST_CLOSED ? st_points(t) : 0;
 }
 
-static shapes_t **s_snap_held;   /* the groups holding masks this refresh */
+static shapes_t **s_snap_held;   /* the groups holding masks or a frame this refresh */
 static uint16_t s_n_held, s_cap_held;
+
+/* `group` among the groups whose masks and frame go at the refresh's end; false if it cannot be noted (then it holds
+ * none). */
+static bool shapes_hold(shapes_t *group)
+{
+    if (group->snap || group_frame(group)) return true;
+    if (s_n_held == s_cap_held) {
+        uint16_t cap = s_cap_held ? 2 * s_cap_held : 4;
+        shapes_t **held = realloc(s_snap_held, cap * sizeof *held);
+        if (!held) return false;
+        s_snap_held = held;
+        s_cap_held = cap;
+    }
+    s_snap_held[s_n_held++] = group;
+    return true;
+}
+
+#define FRAME_BYTES_MAX 16384u   /* past it a refresh places each instance per band, as with no frame */
+
+static area16_t area16(const lv_area_t *area) { return (area16_t) { (int16_t) area->x1, (int16_t) area->y1, (int16_t) area->x2, (int16_t) area->y2 }; }
+
+static bool fits16_area(const lv_area_t *area)
+{
+    return area->x1 >= INT16_MIN && area->y1 >= INT16_MIN && area->x2 <= INT16_MAX && area->y2 <= INT16_MAX;
+}
+
+/* `placed` noted in `place`, its pixels from px[*at] on; false where a place or pixel leaves int16. */
+/* @cost O(pts) per instance; pts <= 16 */
+static bool frame_note(struct shapes_frame *frame, frame_place_t *place, const shape_t *placed, uint16_t *at)
+{
+    *place = (frame_place_t) { { 0, 0, -1, -1 }, { 0, 0, -1, -1 }, *at };
+    if (!placed->vis) return true;
+    if (!fits16_area(&placed->drawn) || !fits16_area(&placed->box)) return false;
+    for (uint8_t point = 0; placed->ld && point < placed->ld->n; point++) {
+        lv_point_precise_t pixel = placed->ld->pt[point];
+        if (pixel.x < INT16_MIN || pixel.x > INT16_MAX || pixel.y < INT16_MIN || pixel.y > INT16_MAX) return false;
+        frame->px[(*at)++] = (int16_t) pixel.x;
+        frame->px[(*at)++] = (int16_t) pixel.y;
+    }
+    place->drawn = area16(&placed->drawn);
+    place->box = area16(&placed->box);
+    return true;
+}
+
+/* A frame's bytes for every run instance of `group`: places, pixel words and a slot a run; 0 past FRAME_BYTES_MAX or
+ * what its uint16 indexes reach. */
+/* @cost O(records) per refresh; records <= 1024 */
+static size_t frame_bytes(const shapes_t *group, uint32_t *words, uint32_t *places)
+{
+    *words = *places = 0;
+    for (uint16_t record = 0; record < group->n_st; record++) {
+        const shapes_rep_t *run = record_run(group, &group->st[record]);
+        uint32_t count = run ? run_instances(run) : 0u;
+        *places += count;
+        *words += group->st[record].flags & ST_BOX ? 0u : count * 2u * st_points(&group->st[record]);
+    }
+    size_t bytes = sizeof(struct shapes_frame) + *words * sizeof(int16_t) + *places * sizeof(frame_place_t)
+                 + group->run_count * sizeof(uint16_t);
+    return bytes > FRAME_BYTES_MAX || *words > UINT16_MAX || *places > UINT16_MAX ? 0u : bytes;
+}
+
+/* Every run instance of `group` placed once for this refresh, so each band reads where they paint instead of placing
+ * them again; none past FRAME_BYTES_MAX, past int16 or without memory, and then they are placed per band. */
+/* @cost O(instances x (pts + instr)) per refresh; instances <= 1024, pts <= 16; bounded: placing one loops its <= 16 points */
+static void shapes_frame(shapes_t *group)
+{
+    uint32_t words, places;
+    size_t bytes = !group->run_count || group_frame(group) ? 0u : frame_bytes(group, &words, &places);   /* runs only: no peak elsewhere */
+    struct shapes_frame *frame = bytes ? malloc(bytes) : NULL;
+    if (!frame) return;
+    frame->place = (frame_place_t *) ((char *) frame + sizeof *frame + words * sizeof(int16_t));
+    frame->slot = (uint16_t *) (frame->place + places);
+    ctx_t context;
+    shapes_ctx(group, shapes_state(group), &context);
+    uint16_t pixels = 0, place = 0;
+    bool fits = true;
+    for (uint16_t shape = 0; fits && shape < group->n; shape++) {
+        const shapes_rep_t *run = group->ord[shape] & ORD_DYN ? NULL : record_run(group, &group->st[group->ord[shape]]);
+        if (!run) continue;
+        frame->slot[RUN_SLOT(run->run)] = place;
+        shape_t view;
+        shape_ld_t line;
+        shape_t *placed = shape_load(group, shape, &view, &line);
+        for (uint32_t instance = 0, count = run_instances(run); fits && instance < count; instance++) {
+            if (!run_place(group, run, &group->st[group->ord[shape]], placed, instance))
+                placed = run_instance(&context, group, shape, instance, &view, &line);
+            fits = frame_note(frame, &frame->place[place++], placed, &pixels);
+        }
+    }
+    if (fits && shapes_hold(group)) *group_frame_slot(group) = frame;
+    else free(frame);
+}
+
+/* The instance `place` notes, over its template shape_load()ed into `view`, if it paints inside `clip`. */
+/* @cost O(pts) per instance; pts <= 16 */
+LUMILANG_HOT static shape_t *frame_in(const shapes_t *group, const struct shapes_frame *frame, const frame_place_t *place,
+                                   uint16_t shape, shape_t *view, shape_ld_t *line, const lv_area_t *content,
+                                   const lv_area_t *clip)
+{
+    if (place->drawn.x2 < place->drawn.x1) return NULL;
+    lv_area_t drawn = { place->drawn.x1, place->drawn.y1, place->drawn.x2, place->drawn.y2 };
+    lv_area_t on_screen = area_on_screen(&drawn, content);
+    if (!line_area_clip(&on_screen, clip)) return NULL;
+    shape_t *placed = shape_load(group, shape, view, line);
+    const int16_t *pixels = frame->px + place->at;
+    for (uint8_t point = 0; placed->ld && point < placed->ld->n; point++)
+        placed->ld->pt[point] = (lv_point_precise_t) { pixels[2u * point], pixels[2u * point + 1u] };
+    placed->box = (lv_area_t) { place->box.x1, place->box.y1, place->box.x2, place->box.y2 };
+    placed->hidden = false;
+    placed->vis = true;
+    placed->drawn = drawn;
+    return placed;
+}
 
 /* Every polygon this refresh draws, placed once: each edge noted in `t` as drawn last by it, its slots in `slot`, and
  * where they start and how many in g->snap[k] until snap_read() turns that into its mask. */
@@ -1717,17 +1998,9 @@ static void snap_read(shapes_t *g, const shared_edges_t *t, const uint16_t *slot
 /* @cost O(shapes x pts) per refresh; shapes <= 1024, pts <= 32, as snap_note and snap_read */
 static void shapes_snap(shapes_t *g, const lv_area_t *cc)
 {
-    if (g->snap) return;
-    if (s_n_held == s_cap_held) {
-        uint16_t cap = s_cap_held ? 2 * s_cap_held : 4;
-        shapes_t **held = realloc(s_snap_held, cap * sizeof *held);
-        if (!held) return;
-        s_snap_held = held;
-        s_cap_held = cap;
-    }
+    if (g->snap || !shapes_hold(g)) return;
     g->snap = calloc(g->n, sizeof *g->snap);
     if (!g->snap) return;
-    s_snap_held[s_n_held++] = g;
     uint32_t n = 0;
     for (uint16_t k = 0; k < g->n; k++) n += shape_poly_n(g, k);
     shared_edges_t t;
@@ -1738,6 +2011,13 @@ static void shapes_snap(shapes_t *g, const lv_area_t *cc)
     free(slot);
     free(t.e);
 }
+static void shapes_frame_free(shapes_t *group)
+{
+    if (!group->cap_runs) return;
+    free(*group_frame_slot(group));
+    *group_frame_slot(group) = NULL;
+}
+
 /* At LV_EVENT_REFR_READY: masks live for the bands of one refresh, never between refreshes. */
 /* @cost O(held) per refresh; held = groups holding masks this refresh */
 static void shapes_snap_release(void)
@@ -1745,6 +2025,7 @@ static void shapes_snap_release(void)
     for (uint16_t i = 0; i < s_n_held; i++) {
         free(s_snap_held[i]->snap);
         s_snap_held[i]->snap = NULL;
+        shapes_frame_free(s_snap_held[i]);
     }
     free(s_snap_held);
     s_snap_held = NULL;
@@ -1755,11 +2036,12 @@ static void shapes_snap_release(void)
 /* @cost O(held) per relayout or delete; held as shapes_snap_release */
 static void shapes_snap_forget(shapes_t *g)
 {
-    if (!g->snap) return;
+    if (!g->snap && !group_frame(g)) return;
     for (uint16_t i = 0; i < s_n_held; i++)
         if (s_snap_held[i] == g) s_snap_held[i] = s_snap_held[--s_n_held];
     free(g->snap);
     g->snap = NULL;
+    shapes_frame_free(g);
 }
 
 /* A fill held back so that the next drawn, of its colour and opacity and running one of its edges backwards, joins it:
@@ -1868,7 +2150,33 @@ static bool held_take(held_fill_t *h, const shape_t *sh, lv_layer_t *layer, cons
     (void) h; (void) sh; (void) layer; (void) cc; (void) snap;
     return false;
 }
+static void shapes_frame(shapes_t *group) { (void) group; }   /* lvmock: every band places its shapes */
+LUMILANG_HOT static shape_t *frame_in(const shapes_t *group, const struct shapes_frame *frame, const frame_place_t *place,
+                                   uint16_t shape, shape_t *view, shape_ld_t *line, const lv_area_t *content,
+                                   const lv_area_t *clip)
+{
+    (void) group, (void) frame, (void) place, (void) shape, (void) view, (void) line, (void) content, (void) clip;
+    return NULL;
+}
 #endif
+
+/* Instance `instance` of run `shape` if it paints inside `clip`: as the refresh placed it, or placed now without a
+ * frame. */
+/* @cost O(pts + instr) per instance; pts <= 16 */
+LUMILANG_HOT static shape_t *run_in(const shapes_t *group, const struct shapes_frame *frame, const frame_place_t *places,
+                                 uint16_t shape, uint32_t instance, shape_t *view, shape_ld_t *line, const lv_area_t *content,
+                                 const lv_area_t *clip)
+{
+    if (frame) return frame_in(group, frame, &places[instance], shape, view, line, content, clip);
+    shape_t *placed = shape_load(group, shape, view, line);
+    if (!run_place(group, record_run(group, &group->st[group->ord[shape]]), &group->st[group->ord[shape]], placed, instance)) {
+        ctx_t context;
+        shapes_ctx(group, shapes_state(group), &context);
+        placed = run_instance(&context, group, shape, instance, view, line);
+    }
+    lv_area_t on_screen = area_on_screen(&placed->drawn, content);
+    return placed->vis && line_area_clip(&on_screen, clip) ? placed : NULL;
+}
 
 /* run_draw() of a text record, with lv_obj_init_draw_label_dsc()'s reads made on the group, where its text object
  * would inherit them. */
@@ -1908,27 +2216,55 @@ static __attribute__((noinline)) void shape_text_draw(const shapes_t *group, con
 #endif
 }
 
-/* @cost O(shapes x pts x rows x w) per draw; shapes <= 1024, the rest as shape_draw */
+/* Placed shape `placed`, the group's `shape`-th, drawn into `layer`, or held to join the next fill. */
+/* @cost O(pts x rows x w) per shape; as shape_draw */
+LUMILANG_HOT static __attribute__((noinline)) void shape_drawn(shapes_t *group, uint16_t shape, shape_t *placed, lv_layer_t *layer,
+                                                            const lv_area_t *content, held_fill_t *held)
+{
+    bool fills = placed->ld && placed->ld->closed;
+    if (fills) shapes_snap(group, content);   /* once a refresh, and only once a band fills a polygon */
+    uint32_t snap = fills && group->snap ? group->snap[shape] : 0;
+    bool coarse = shape_coarse(group, shape);
+    if (coarse != s_rast_coarse) { held_draw(held, layer); s_rast_coarse = coarse; }   /* a held outline draws in its own edge quality */
+    if (!held_take(held, placed, layer, content, snap)) shape_draw(placed, layer, content, snap);
+    lumilang_shapes_drawn++;
+}
+
+/* Run `shape`'s instances that paint inside the layer's clip, from the refresh's frame or, without one, placed here. */
+/* @cost O(instances x pts x rows x w) per band; instances <= 255 */
+static __attribute__((noinline)) void shape_run_draw(shapes_t *group, uint16_t shape, const shapes_rep_t *run, lv_layer_t *layer,
+                                                     const lv_area_t *content, held_fill_t *held)
+{
+    const struct shapes_frame *frame = group_frame(group);
+    const frame_place_t *places = frame ? &frame->place[frame->slot[RUN_SLOT(run->run)]] : NULL;
+    for (uint32_t instance = 0, count = run_instances(run); instance < count; instance++) {
+        shape_t view;
+        shape_ld_t line;
+        shape_t *placed = run_in(group, frame, places, shape, instance, &view, &line, content, &layer->_clip_area);
+        if (placed) shape_drawn(group, shape, placed, layer, content, held);
+    }
+}
+
+/* @cost O(shapes x pts x rows x w) per draw; shapes <= 1024, the rest as shape_draw; bounded: a run's instances count among the 1024 */
 LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16_t from, uint16_t to)
 {
     held_fill_t held = { .n = 0 };
+    shapes_frame(g);   /* once a refresh */
     for (uint16_t k = from; k < to; k++) {
         if (shape_is_text(g, k)) {
             held_draw(&held, layer);   /* what lies under it first */
             shape_text_draw(g, &g->st[g->ord[k]], layer, cc);
             continue;
         }
+        const shapes_rep_t *run = g->run_count && !(g->ord[k] & ORD_DYN) ? record_run(g, &g->st[g->ord[k]]) : NULL;
+        if (run) {
+            shape_run_draw(g, k, run, layer, cc, &held);
+            continue;
+        }
         shape_t one;
         shape_ld_t b;
         shape_t *sh = shape_in(g, k, &one, &b, cc, &layer->_clip_area);
-        if (!sh) continue;
-        bool fills = sh->ld && sh->ld->closed;
-        if (fills) shapes_snap(g, cc);   /* once a refresh, and only once a band fills a polygon */
-        uint32_t snap = fills && g->snap ? g->snap[k] : 0;
-        bool coarse = shape_coarse(g, k);
-        if (coarse != s_rast_coarse) { held_draw(&held, layer); s_rast_coarse = coarse; }   /* a held outline draws in its own edge quality */
-        if (!held_take(&held, sh, layer, cc, snap)) shape_draw(sh, layer, cc, snap);
-        lumilang_shapes_drawn++;
+        if (sh) shape_drawn(g, k, sh, layer, cc, &held);
     }
     held_draw(&held, layer);
     s_rast_coarse = false;
@@ -2038,6 +2374,8 @@ static void shapes_free(shapes_t *g)
     free(g->look);
     free(g->turn);
     free(g->text);
+    if (g->order_own) free(g->ord);
+    for (uint8_t run = 0; run < g->run_count; run++) free(group_runs(g)[run].per);
     shapes_snap_forget(g);
     shapes_rest(g, false);
     free(g);
@@ -2091,7 +2429,22 @@ static bool swaps_size(ctx_t *c, lumiv_t ref, bool branch, int depth)
     return false;
 }
 
+/* Room for one more shape in group->ord, which shapes_count() sized for a run as one shape. */
+static bool order_room(shapes_t *group)
+{
+    if (group->n < group->cap_order) return true;
+    size_t bytes = ((size_t) group->cap_order + 16u) * sizeof *group->ord;
+    uint16_t *grown = group->order_own ? lumilang_realloc(group->ord, bytes) : lumilang_malloc(bytes);
+    if (!grown) return false;
+    if (!group->order_own) memcpy(grown, group->ord, group->cap_order * sizeof *grown);
+    group->ord = grown;
+    group->order_own = true;
+    group->cap_order = (uint16_t) (group->cap_order + 16u);
+    return true;
+}
+
 /* Room for one more of `size` bytes in `*arr`, grown eight at a time and cut back when the group is built. */
+
 static bool shape_room(void **arr, uint16_t *cap, uint16_t n, size_t size)
 {
     if (n < *cap) return true;
@@ -2107,10 +2460,11 @@ static bool shape_room(void **arr, uint16_t *cap, uint16_t n, size_t size)
 static uint8_t shapes_rep_of(shapes_t *g, const shape_t *sh, const ctx_t *c)
 {
     if (!sh->total) return 0;
-    shapes_rep_t e = { sh->rbind, sh->total, c->outer_i, c->outer_as, c->outer_total };
+    shapes_rep_t e = { sh->rbind, sh->total, c->outer_i, c->outer_as, c->outer_total, s_build_run };
     for (uint8_t k = 0; k < g->n_rep; k++) {
         const shapes_rep_t *r = &g->rep[k];
-        if (r->rbind == e.rbind && r->total == e.total && r->oi == e.oi && r->as == e.as && r->ot == e.ot) return (uint8_t) (k + 1u);
+        if (r->rbind == e.rbind && r->total == e.total && r->oi == e.oi && r->as == e.as && r->ot == e.ot && r->run == e.run)
+            return (uint8_t) (k + 1u);
     }
     if (g->n_rep == SHAPES_REPS_MAX) return 0;
     shapes_rep_t *t = lumilang_realloc(g->rep, (g->n_rep + 1u) * sizeof *g->rep);
@@ -2134,7 +2488,7 @@ static void shape_store(ctx_t *c, shapes_t *g, shape_t *sh)
     bool recordable = shape_recordable(sh);
     uint8_t rep = sh->rep = recordable || c->outer_as ? shapes_rep_of(g, sh, c) : 0;   /* a shape_t holds its own i, total */
     bool fixed = recordable && (!sh->total || rep);
-    bool room = (rep || !c->outer_as) && (fixed ? shape_room((void **) &g->st, &g->cap_st, g->n_st, sizeof *g->st)
+    bool room = (rep || !c->outer_as) && order_room(g) && (fixed ? shape_room((void **) &g->st, &g->cap_st, g->n_st, sizeof *g->st)
                                                 : shape_room((void **) &g->dyn, &g->cap_dyn, g->n_dyn, sizeof *g->dyn));
     if (!room) {
         shape_refused(c);
@@ -2156,9 +2510,9 @@ static void shape_store(ctx_t *c, shapes_t *g, shape_t *sh)
 static void shape_box_reads(ctx_t *c, const shapes_t *g, lumiv_t node, shape_t *sh, const lumiv_t *sides)
 {
     lumiv_t cls = lumiv_get(node, LUMIK_CLASS);
-    uint8_t geometry = value_reads(g, lumiv_get(node, LUMIK_AT)) | value_reads(g, sides[0]) | value_reads(g, sides[1]);
-    sh->box_dyn = geometry | value_reads(g, lumiv_get(node, LUMIK_HIDDEN));
-    sh->paint_dyn = class_is_conditional(cls, 0) ? value_reads(g, cls) : 0;
+    uint8_t geometry = value_reads(g->doc, lumiv_get(node, LUMIK_AT)) | value_reads(g->doc, sides[0]) | value_reads(g->doc, sides[1]);
+    sh->box_dyn = geometry | value_reads(g->doc, lumiv_get(node, LUMIK_HIDDEN));
+    sh->paint_dyn = class_is_conditional(cls, 0) ? value_reads(g->doc, cls) : 0;
     if (swaps_size(c, cls, false, 0)) geometry = sh->box_dyn |= sh->paint_dyn;
     if (sh->box_dyn && !geometry) sh->box_dyn |= BOX_STILL;
 }
@@ -2170,12 +2524,12 @@ static __attribute__((noinline)) void shape_text_init(ctx_t *context, shapes_t *
     bool reads = false;
     shapes_compile(group, node, &reads);
     lumiv_t cls = lumiv_get(node, LUMIK_CLASS);
-    uint8_t box = value_reads(group, lumiv_get(node, LUMIK_AT)) | value_reads(group, lumiv_get(node, LUMIK_HIDDEN))
-                | value_reads(group, lumiv_get(node, LUMIK_TEXT));
-    uint8_t paint = class_is_conditional(cls, 0) ? value_reads(group, cls) : 0;
+    uint8_t box = value_reads(group->doc, lumiv_get(node, LUMIK_AT)) | value_reads(group->doc, lumiv_get(node, LUMIK_HIDDEN))
+                | value_reads(group->doc, lumiv_get(node, LUMIK_TEXT));
+    uint8_t paint = class_is_conditional(cls, 0) ? value_reads(group->doc, cls) : 0;
     shape_t probe = { .total = (uint8_t) repeat_total_of(context), .rbind = context->in_repeat ? context->repeat_binding.h : 0 };
     uint8_t rep = shapes_rep_of(group, &probe, context);
-    if ((probe.total && !rep) || !shape_room((void **) &group->st, &group->cap_st, group->n_st, sizeof *group->st)) {
+    if ((probe.total && !rep) || !order_room(group) || !shape_room((void **) &group->st, &group->cap_st, group->n_st, sizeof *group->st)) {
         shape_refused(context);
         return;
     }
@@ -2183,7 +2537,7 @@ static __attribute__((noinline)) void shape_text_init(ctx_t *context, shapes_t *
     *record = (shape_st_t) { .node = node.h, .flags = ST_TEXT, .reads = (uint8_t) ((box & 3u) | (paint & 3u) << 2),
                              .i = (uint8_t) repeat_i_of(context) };
     record->t.rep = rep;
-    record->t.bits = box && !value_reads(group, lumiv_get(node, LUMIK_AT)) && !value_reads(group, lumiv_get(node, LUMIK_TEXT)) ? ST_STILL : 0u;
+    record->t.bits = box && !value_reads(group->doc, lumiv_get(node, LUMIK_AT)) && !value_reads(group->doc, lumiv_get(node, LUMIK_TEXT)) ? ST_STILL : 0u;
     group->kinds |= ST_KIND_TEXT;
     lumiv_t hidden = lumiv_get(node, LUMIK_HIDDEN);
     if (lumiv_ok(hidden) && truthy(context, hidden)) record->flags |= ST_HIDDEN;
@@ -2217,7 +2571,7 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
     if (sh->ld) {
         build_line_points(c, g->obj, node, sh->ld);
         g->tick |= sh->ld->pt_expr_tick;
-        sh->pts_dyn = value_reads(g, lumiv_get(node, LUMIK_ROTATE)) | (sh->ld->n_pt_expr ? READ_STATE : 0)
+        sh->pts_dyn = value_reads(g->doc, lumiv_get(node, LUMIK_ROTATE)) | (sh->ld->n_pt_expr ? READ_STATE : 0)
                     | (sh->ld->pt_expr_tick ? READ_TICK : 0);
     }
     shape_paint_looked(c, g, node, sh, sh->total ? held_picks(c, node) : 0);
@@ -2231,10 +2585,78 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
     shape_store(c, g, sh);
 }
 
-/* A repeat's instances; inside a top-level one (`depth` 0) a repeat nests, its index read by the outer's `as`. */
+
+/* The one child of `repeat` when it has one and no `binding`; else none. */
+static lumiv_t run_only(lumiv_t repeat)
+{
+    lumiv_t only = lumiv_none();
+    unsigned children = 0;
+    if (lumiv_ok(lumiv_get(repeat, LUMIK_BINDING))) return lumiv_none();
+    LUMIV_FOREACH(child, lumiv_get(repeat, LUMIK_CHILDREN)) if (children++ == 0) only = child;
+    return children == 1 ? only : lumiv_none();
+}
+
+/* Whether `repeat` reads nothing but its indexes, as value_reads() finds with its `as` the outer one, and its `leaf`'s
+ * points are pairs the parser packed, as a record's are. */
+/* @cost O(nodes x xnames x names) per repeat; as value_reads */
+static bool run_reads_indexes(lumiv_t repeat, lumiv_t leaf)
+{
+    uint16_t outer = s_build_as;
+    lumiv_t as = lumiv_get(repeat, LUMIK_AS), points = lumiv_get(leaf, LUMIK_POINTS);
+    s_build_as = lumiv_is_str(as) ? as.h : 0;
+    uint8_t reads = value_reads(repeat.d, repeat);
+    s_build_as = outer;
+    return !reads && (!lumiv_ok(points) || lumiv_packed_len(points));
+}
+
+/* The line or box a top-level `repeat` repeats, when it can be one template record: the repeat (and the one it nests,
+ * if any) has that one child and no `binding`, its class takes no condition and it reads only its indexes; else none.
+ * shapes_run() confirms it on instance 0. */
+/* @cost O(nodes x xnames x names) per repeat; as run_reads_indexes */
+static lumiv_t run_leaf(lumiv_t repeat, bool *nested)
+{
+    lumiv_t leaf = run_only(repeat);
+    *nested = lumiv_ok(leaf) && is_repeat(leaf);
+    if (*nested) leaf = run_only(leaf);
+    if (!lumiv_ok(leaf) || is_repeat(leaf)) return lumiv_none();
+    if (repeat_count(repeat) * (*nested ? repeat_count(lumiv_at(lumiv_get(repeat, LUMIK_CHILDREN), 0)) : 1) < 4) return lumiv_none();   /* under 4 its table, frame slot and kept values can outweigh the records it spares */
+    int type = lumiv_vocab(lumiv_get(leaf, LUMIK_TYPE));
+    if (type != LUMIVV_LINE && type != LUMIVV_BOX) return lumiv_none();
+    return class_is_conditional(lumiv_get(leaf, LUMIK_CLASS), 0) || !run_reads_indexes(repeat, leaf) ? lumiv_none() : leaf;
+}
+
+/* Shapes once every repeat is expanded, as lumilangcheck's shapesIn() counts them; `*reps` (top level only) at most the
+ * g->rep entries they take: one per repeat, or with `as` one per instance of each repeat or run of shapes inside;
+ * `*spared` the shapes the `*templates` runs (shapes_run()) likely to be built stand for beyond their one each. */
+/* @cost O(nodes x xnames x names) per build; nodes = the group's subtree, each repeat's read once (run_leaf) */
+static unsigned shapes_count(lumiv_t kids, unsigned *reps, unsigned *spared, unsigned *templates)
+{
+    unsigned n = 0;
+    LUMIV_FOREACH(k, kids) {
+        if (!is_repeat(k)) { n++; continue; }
+        unsigned grown = (unsigned) repeat_count(k) * shapes_count(lumiv_get(k, LUMIK_CHILDREN), NULL, NULL, NULL);
+        bool nested;
+        if (spared && grown && lumiv_ok(run_leaf(k, &nested))) {   /* one template; order_room() grows past it */
+            *spared += grown - 1u;
+            ++*templates;
+        }
+        n += grown;
+        if (!reps) continue;
+        unsigned parts = 0;
+        bool shapes = false;
+        LUMIV_FOREACH(s, lumiv_get(k, LUMIK_CHILDREN)) is_repeat(s) ? parts++ : (shapes = true);
+        *reps += (lumiv_ok(lumiv_get(k, LUMIK_AS)) ? (unsigned) repeat_count(k) : 1u) * (parts + shapes);
+    }
+    return n;
+}
+
+/* A repeat's instances; inside a top-level one (`depth` 0) a repeat nests, its index read by the outer's `as`. `depth`
+ * -1: instance 0 alone, of a top-level one and of the one it nests (shapes_run()). */
 /* @cost O(reps x (pts x count x instr + ptx x len)) per build; reps <= 255 */
 static void shapes_repeat(ctx_t *c, shapes_t *g, lumiv_t k, int depth)
 {
+    bool first = depth < 0;
+    if (first) depth = c->in_repeat ? 1 : 0;
     repeat_scope_t rs = { true, 0, repeat_count(k), lumiv_get(k, LUMIK_BINDING) };
     rs.binding.s = c->fs;
     lumiv_t as = depth ? lumiv_none() : lumiv_get(k, LUMIK_AS);
@@ -2243,12 +2665,12 @@ static void shapes_repeat(ctx_t *c, shapes_t *g, lumiv_t k, int depth)
         s_build_as = c->outer_as = as.h;
         c->outer_total = (uint8_t) c->repeat_total;
     }
-    for (int32_t i = 0; i < c->repeat_total; i++) {
+    for (int32_t i = 0; i < (first ? 1 : c->repeat_total); i++) {
         c->repeat_i = i;
         if (lumiv_is_str(as)) c->outer_i = (uint8_t) i;
         LUMIV_FOREACH(s, lumiv_get(k, LUMIK_CHILDREN)) {
             if (!is_repeat(s)) shape_init(c, g, s);
-            else if (!depth) shapes_repeat(c, g, s, 1);
+            else if (!depth) shapes_repeat(c, g, s, first ? -1 : 1);
             else if (!c->repeat_i && !c->outer_i) {   /* once, not per instance */
                 LUMILOG(W, 112, "a repeat nests one level deep in a shapes group; this one is not drawn");
                 c->rep->ignored_props++;
@@ -2259,16 +2681,53 @@ static void shapes_repeat(ctx_t *c, shapes_t *g, lumiv_t k, int depth)
     if (lumiv_is_str(as)) s_build_as = c->outer_as = c->outer_i = c->outer_total = 0;
 }
 
+/* Whether the shape built last, group->ord[from], is a template a run draws every instance from: a record reading
+ * nothing, neither a text nor closed, in its run's own repeat entry. */
+static bool run_record(const shapes_t *group, uint16_t from)
+{
+    if (group->n != from + 1u || (group->ord[from] & ORD_DYN)) return false;
+    const shape_st_t *record = &group->st[group->ord[from]];
+    return !record->reads && record->c.rep && group->rep[record->c.rep - 1].run && !(record->flags & ST_CLOSED);
+}
+
+/* A top-level repeat of one line or box reading only its indexes, built as one template record (instance 0): its
+ * build is one instance's, whatever its count, and its instances are placed from it when drawn. False, building
+ * nothing, where it is not such a repeat. @req UI-59 */
+/* @cost O(pts + ptx x len) per repeat; as one shape_init(); bounded: shapes_repeat() builds instance 0 alone */
+static bool shapes_run(ctx_t *context, shapes_t *group, lumiv_t repeat)
+{
+    bool nested;
+    if (!lumiv_ok(run_leaf(repeat, &nested)) || group->run_count >= group->cap_runs) return false;
+    uint16_t from = group->n, records = group->n_st, dynamic = group->n_dyn;
+    uint8_t entries = group->n_rep;   /* the run entry goes too: SHAPES_REPS_MAX counts what is kept */
+    s_build_run = (uint8_t) ((nested ? RUN_NESTED : RUN_FLAT) | group->run_count << 2);
+    shapes_repeat(context, group, repeat, -1);   /* instance 0 */
+    s_build_run = 0;
+    if (run_record(group, from)) {
+        group_runs(group)[group->run_count++] = (shapes_run_t) { .varies = RV_LOOSE };   /* read at the first layout */
+        return true;
+    }
+    for (uint16_t shape = dynamic; shape < group->n_dyn; shape++) line_draw_free(group->dyn[shape].ld);
+    group->n = from;
+    group->n_st = records;
+    group->n_dyn = dynamic;
+    group->n_rep = entries;
+    return false;
+}
+
 /* @cost O(shapes x (pts x count x instr + ptx x len)) per build; shapes <= 1024 */
 static void shapes_children(ctx_t *c, shapes_t *g, lumiv_t kids)
 {
-    LUMIV_FOREACH(k, kids) is_repeat(k) ? shapes_repeat(c, g, k, 0) : shape_init(c, g, k);
+    LUMIV_FOREACH(kid, kids) {
+        if (!is_repeat(kid)) shape_init(c, g, kid);
+        else if (!shapes_run(c, g, kid)) shapes_repeat(c, g, kid, 0);
+    }
 }
 
 /* @cost O(1) per build; bounded: a node's keys */
 static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
-    unsigned reps = 0, n = shapes_count(lumiv_get(node, LUMIK_CHILDREN), &reps), nb = 0;
+    unsigned reps = 0, spared = 0, templates = 0, n = shapes_count(lumiv_get(node, LUMIK_CHILDREN), &reps, &spared, &templates), nb = 0;
     LUMIV_FOREACH(b, lumiv_get(node, LUMIK_BINDING)) if (nb < LUMILANG_SHAPES_BINDINGS) nb++;
     if (n > LUMILANG_SHAPES_MAX) {
         LUMILOG(E, 102, "a shapes group of %u shapes is past the limit of %u; nothing inside it is drawn", n, (unsigned) LUMILANG_SHAPES_MAX);
@@ -2280,9 +2739,13 @@ static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
         c->rep->ignored_props++;
         return NULL;
     }
-    size_t at = sizeof(shapes_t) + n * sizeof(uint16_t), al = _Alignof(shapes_bind_t);
+    templates = templates < RUNS_MAX ? templates : RUNS_MAX;
+    size_t at = sizeof(shapes_t), al = _Alignof(shapes_bind_t), runs_at, order_at;
     at = (at + al - 1) / al * al;
-    shapes_t *g = lumilang_calloc(1, at + nb * sizeof(shapes_bind_t));
+    runs_at = at + nb * sizeof(shapes_bind_t);
+    runs_at = (runs_at + _Alignof(shapes_run_t) - 1) / _Alignof(shapes_run_t) * _Alignof(shapes_run_t);
+    order_at = runs_at + (templates ? (1u + templates) * sizeof(shapes_run_t) : 0u);   /* bind[], frame, runs[], ord[]: one block */
+    shapes_t *g = lumilang_calloc(1, order_at + (n - spared) * sizeof(uint16_t));
     if (!g) {
         LUMILOG(W, 91, "no memory for a shapes group of %u shapes; the document is refused", n);
         c->rep->ignored_props++;
@@ -2291,7 +2754,9 @@ static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
     *g = (shapes_t) { .obj = o, .doc = c->doc, .state = c->state.d, .node = node.h,
                       .end = luminode_end(node.d, node.h), .lay_w = -1, .lay_h = -1,
                       .outline = lumilang_token("outline"), .scope = node.s,
-                      .bind = (shapes_bind_t *) ((char *) g + at), .cap_bind = (uint8_t) nb };
+                      .cap_bind = (uint8_t) nb,
+                      .cap_runs = (uint8_t) templates,
+                      .ord = (uint16_t *) ((char *) g + order_at), .cap_order = (uint16_t) (n - spared) };
     memcpy(g->active, c->active, sizeof g->active);
     return g;
 }
@@ -2336,11 +2801,11 @@ static __attribute__((noinline)) void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_
         unsigned len = 0;
         const char *name = luminode_key_span(b.d, b.h, &len);
         if (name && len <= UINT8_MAX && g->n_bind < g->cap_bind)
-            g->bind[g->n_bind++] = (shapes_bind_t) { .name = name, .len = (uint8_t) len, .h = b.h };
+            group_bind(g)[g->n_bind++] = (shapes_bind_t) { .name = name, .len = (uint8_t) len, .h = b.h };
         shapes_compile(g, lumiv_val(b), &reads);
     }
     g->tick = subtree_reads_tick(node);
-    for (shapes_bind_t *b = g->bind; b < g->bind + g->n_bind; b++)
+    for (shapes_bind_t *b = group_bind(g); b < group_bind(g) + g->n_bind; b++)
         b->ease.self = shapes_eases_itself(g, lumiv_val(lumiv_at_scope(g->doc, b->h, g->scope)));
     const shapes_t *outer = c->shapes;
     uint32_t tick = c->tick;
