@@ -121,6 +121,17 @@ measures a fix on every example, pattern and stress document; method: skill `com
   `examples/lumilangcheck_server.mjs`, and refuses if the index drifts from
   the directories on disk.
 
+## Every drag in the examples reaches both ends (CI-44)
+
+`node panel/test/test_interaction.mjs` (from the root, after `python3 tools/wasmsim/wasmsim.py build`) sweeps every
+drag part, and every arc or slider with an `on`, in every example document to both ends through render.wasm, on the
+five boards and the docs page's geometry, and judges the D, R and A invariants of `INTERACTION.md` (UI-129). The
+strokes come from the control's own range, step, direction, mode, travel and angle range, so a new example or
+control is covered with nothing to write. `--examples NAME --verbose` prints one example's strokes and reports; each
+failure prints its rerun line. `panel/test/interaction-known.json` holds today's failures, each under its open
+issue: a new one fails the check, and so do a held one that passes, one with no issue and, in CI (`--issues`), one
+whose issue is closed. `--record` rewrites the entries the run covered; give each new one its issue.
+
 ## Words: ingredient, recipe, cookbook
 
 One meaning each, here, in the docs and in the MCP guide (full text:
