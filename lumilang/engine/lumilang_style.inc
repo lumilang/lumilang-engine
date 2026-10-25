@@ -164,8 +164,8 @@ static void apply_grad_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
         return;
     }
 
-    lv_style_selector_t part = (lv_obj_check_type(o, &lv_bar_class) ||
-                                lv_obj_check_type(o, &lv_slider_class))
+    lv_style_selector_t part = (bar_is(o) ||
+                                slider_is(o))
                                ? LV_PART_INDICATOR : LV_PART_MAIN;
     lumiv_t ax = patched_in(c, st, when, LUMIK_GRADIENT_DIRECTION);
     lv_obj_set_style_bg_grad_color(o, token_of(v), part);

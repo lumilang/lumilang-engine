@@ -203,8 +203,10 @@ RENDERER = [
     "lumilang/engine/lumilang_scene3d.inc",
     "lumilang/engine/lumilang_ink.inc",
     "lumilang/engine/lumilang_image_bin.inc",
+    "lumilang/engine/lumilang_bar.inc",
     "lumilang/include/lumilang_icons.h",
     "lumilang/engine/lumilang_icons.inc",
+    "lumilang/engine/lumilang_slider.inc",
     "lumilang/engine/lumilang_image.inc",
     "lumilang/engine/lumilang_input.inc",
     # The icons compiled in, as the store lumilang_icons.h describes (UI-71), and

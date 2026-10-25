@@ -33,6 +33,7 @@
 #include "core/lv_refr_private.h"   /* the display refreshing and its invalid areas: lumilang_shapes.inc refresh_area() */
 #include "display/lv_display_private.h"
 #include "core/lv_obj_event_private.h"   /* LV_EVENT_HIT_TEST's lv_hit_test_info_t: lumilang_hit.inc */
+#include "indev/lv_indev_private.h"   /* a pointer's scroll limit, which a slider's drag waits out: lumilang_slider.inc */
 #include "core/lv_obj_class_private.h"   /* lumilang_text_class: lumilang_text.inc */
 #include "misc/lv_text_private.h"   /* lv_text_get_size_attributes(): lumilang_text.inc */
 #include "misc/lv_area_private.h"   /* lv_area_intersect(): lumilang_text.inc */
@@ -90,7 +91,9 @@ LUMILANG_HOT_BEGIN
 #include "lumilang_line_draw.inc"
 LUMILANG_HOT_END
 #include "lumilang_image_bin.inc"
+#include "lumilang_bar.inc"
 #include "lumilang_icons.inc"
+#include "lumilang_slider.inc"
 #include "lumilang_text.inc"
 #include "lumilang_toggle.inc"
 #include "lumilang_style.inc"
@@ -697,16 +700,16 @@ static void patch_line_points_expr(lumip_entry_t *e, ctx_t *c, int *moved)
 
 static void patch_bar_value(lumip_entry_t *e, int32_t v, int *moved)
 {
-    if (lv_bar_get_value(e->obj) != v) {
-        lv_bar_set_value(e->obj, v, LV_ANIM_OFF);
+    if (bar_value(e->obj) != v) {
+        bar_value_set(e->obj, v);
         (*moved)++;
     }
 }
 
 static void patch_slider_value(lumip_entry_t *e, int32_t v, int *moved)
 {
-    if (lv_slider_get_value(e->obj) != v) {
-        lv_slider_set_value(e->obj, v, LV_ANIM_OFF);
+    if (slider_value(e->obj) != v) {
+        slider_value_set(e->obj, v);
         (*moved)++;
     }
 }

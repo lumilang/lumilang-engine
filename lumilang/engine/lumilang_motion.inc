@@ -158,8 +158,8 @@ static int32_t entry_live(const lumip_entry_t *e)
     if (a) return a->current_value;
     switch (e->kind) {
     case LUMIP_VALUE_ARC:    return arc_value(e->obj);
-    case LUMIP_VALUE_BAR:    return lv_bar_get_value(e->obj);
-    case LUMIP_VALUE_SLIDER: return lv_slider_get_value(e->obj);
+    case LUMIP_VALUE_BAR:    return bar_value(e->obj);
+    case LUMIP_VALUE_SLIDER: return slider_value(e->obj);
     case LUMIP_VALUE_LINE_NEEDLE: {
         const line_draw_t *ld = entry_line(e);
         return ld ? ld->x->cur_value : e->anim_target;
@@ -185,8 +185,8 @@ static void anim_apply(lumip_entry_t *e, int32_t v)
         lv_obj_invalidate(ld->self);
         break;
     }
-    case LUMIP_VALUE_BAR:    lv_bar_set_value(e->obj, out, LV_ANIM_OFF);    break;
-    case LUMIP_VALUE_SLIDER: lv_slider_set_value(e->obj, out, LV_ANIM_OFF); break;
+    case LUMIP_VALUE_BAR:    bar_value_set(e->obj, out);                     break;
+    case LUMIP_VALUE_SLIDER: slider_value_set(e->obj, out);                  break;
     default:
         break;
     }

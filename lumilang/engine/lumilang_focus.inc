@@ -392,24 +392,24 @@ void lumilang_focus_group(lv_obj_t *holder)
 
 static bool editable(lv_obj_t *o)
 {
-    return lv_obj_check_type(o, &lv_slider_class) || arc_is(o);
+    return slider_is(o) || arc_is(o);
 }
 
 static void edit_range(lv_obj_t *o, int32_t *min, int32_t *max)
 {
-    bool s = lv_obj_check_type(o, &lv_slider_class);
-    *min = s ? lv_slider_get_min_value(o) : arc_min(o);
-    *max = s ? lv_slider_get_max_value(o) : arc_max(o);
+    bool s = slider_is(o);
+    *min = s ? slider_min(o) : arc_min(o);
+    *max = s ? slider_max(o) : arc_max(o);
 }
 
 static int32_t edit_get(lv_obj_t *o)
 {
-    return lv_obj_check_type(o, &lv_slider_class) ? lv_slider_get_value(o) : arc_value(o);
+    return slider_is(o) ? slider_value(o) : arc_value(o);
 }
 
 static void edit_set(lv_obj_t *o, int32_t v)
 {
-    if (lv_obj_check_type(o, &lv_slider_class)) lv_slider_set_value(o, v, LV_ANIM_OFF);
+    if (slider_is(o)) slider_value_set(o, v);
     else arc_value_set(o, v);
 }
 

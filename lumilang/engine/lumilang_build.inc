@@ -2007,8 +2007,8 @@ static const struct {
     { LUMIVV_LABEL, 0, FLOW_NONE, text_create },
     { LUMIVV_BUTTON, NK_CONTAINER | NK_HOSTS, FLOW_NONE, lv_button_create },
     { LUMIVV_ARC, NK_HOSTS | NK_VALUE, FLOW_CENTER, arc_create },   /* @req UI-124 */
-    { LUMIVV_BAR, NK_VALUE, FLOW_NONE, lv_bar_create },
-    { LUMIVV_SLIDER, 0, FLOW_NONE, lv_slider_create },
+    { LUMIVV_BAR, NK_VALUE, FLOW_NONE, bar_create },   /* @req UI-124 */
+    { LUMIVV_SLIDER, 0, FLOW_NONE, slider_create },   /* @req UI-124 */
     { LUMIVV_TOGGLE, 0, FLOW_NONE, toggle_create },   /* @req UI-124 */
     { LUMIVV_SCALE, NK_VALUE, FLOW_NONE, lv_scale_create },
     { LUMIVV_LINE, NK_VALUE, FLOW_NONE, lv_obj_create },
@@ -2131,9 +2131,9 @@ static void apply_bound_value(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
     resolve_bound_range(val, &min, &max);
     int32_t v = lumiv_is_num(n) ? lumiv_int(n, min) : min;
     lumip_kind_t k = 0;
-    if (t == LUMIVV_ARC)    { arc_range_set(o, min, max);       arc_value_set(o, v); k = LUMIP_VALUE_ARC; }
-    if (t == LUMIVV_BAR)    { lv_bar_set_range(o, min, max);    lv_bar_set_value(o, v, LV_ANIM_OFF); k = LUMIP_VALUE_BAR; }
-    if (t == LUMIVV_SLIDER) { lv_slider_set_range(o, min, max); lv_slider_set_value(o, v, LV_ANIM_OFF); k = LUMIP_VALUE_SLIDER; }
+    if (t == LUMIVV_ARC)    { arc_range_set(o, min, max);       arc_value_set(o, v);                 k = LUMIP_VALUE_ARC; }
+    if (t == LUMIVV_BAR)    { bar_range_set(o, min, max);       bar_value_set(o, v);                 k = LUMIP_VALUE_BAR; }
+    if (t == LUMIVV_SLIDER) { slider_range_set(o, min, max);    slider_value_set(o, v);              k = LUMIP_VALUE_SLIDER; }
     if (t == LUMIVV_TOGGLE) { if (v) lv_obj_add_state(o, LV_STATE_CHECKED); k = LUMIP_VALUE_TOGGLE; }
     /* Only when a widget actually took the number. The range is the
      * document's and does not move, so the patch re-sets the value alone.
@@ -2266,8 +2266,7 @@ static void apply_actions(ctx_t *c, lv_obj_t *o, lumiv_t node)
     if (hold) lv_obj_add_event_cb(o, on_hold, LV_EVENT_LONG_PRESSED, (void *) hold);
     if (repeat) lv_obj_add_event_cb(o, on_hold, LV_EVENT_LONG_PRESSED_REPEAT, (void *) repeat);
     if (chg)  lv_obj_add_event_cb(o, on_change, LV_EVENT_VALUE_CHANGED, (void *) chg);
-    if (chg && (lv_obj_check_type(o, &lv_slider_class) || arc_is(o)
-                || toggle_is(o))) {
+    if (chg && (slider_is(o) || arc_is(o) || toggle_is(o))) {
         focus_join(c, o);   /* a control the person sets is a stop whether or not it also has a tap */
     }
 }

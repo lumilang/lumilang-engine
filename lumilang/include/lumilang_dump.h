@@ -23,6 +23,8 @@ void lumilang_dump_tree(lv_obj_t *root);
 /* The @@PANEL line on its own, for a producer that dumps a panel description
  * without a tree. */
 void lumilang_dump_panel(void);
+/* A `bar` node's own object (lumilang_bar.inc). @req UI-124 */
+bool lumilang_bar_is(lv_obj_t *object);
 
 /* `root`'s tree as one JSON document on `out`: a flat array of nodes with a
  * `parent` index in place of console dump's `depth`, meant for an LLM's
@@ -39,6 +41,9 @@ bool lumilang_input_is(lv_obj_t *widget);
 const char *lumilang_input_text(lv_obj_t *widget, char *out, size_t cap);
 int lumilang_keyboard_keys(lv_obj_t *sheet);
 bool lumilang_keyboard_key(lv_obj_t *sheet, int index, lv_area_t *area, char name[32]);
+/* A `slider` node's own object, and its value (lumilang_slider.inc). @req UI-124 */
+bool lumilang_slider_is(lv_obj_t *object);
+int32_t lumilang_slider_value(lv_obj_t *object);
 
 /* A text node's own object (lumilang_text.inc): whether `object` is one, and its text as drawn (until the next draw), NULL for anything else. */
 bool lumilang_text_is(lv_obj_t *object);
