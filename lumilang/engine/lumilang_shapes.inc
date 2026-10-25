@@ -2950,6 +2950,22 @@ static void run_turn_reads(shape_t *shape)
     shape->pts_dyn = 0;
 }
 
+/* Seeds the ease slots a later update reads, at_pos() its own. The first layout places every shape, so a coordinate
+ * or side with no `ease` is not read here (#3511). */
+/* @cost O(texts + instr) per eased value; bounded: two coordinates and two sides */
+static void shape_seed_eases(const ctx_t *c, lumiv_t at, const lumiv_t sides[2], const shape_t *sh)
+{
+    lumiv_t comp[2];
+    bool reads = false;
+    if (lumiv_ok(at) && (line_pt_comps(at, comp), lumiv_eased(comp[0]) || lumiv_eased(comp[1])))
+        at_pos(c, at, sh->i, sh->total, &reads);
+    for (int k = 0; k < 2; k++) {
+        if (!lumiv_is_obj(sides[k]) || !lumiv_eased(sides[k])) continue;
+        size_val_t s = size_value(c, sides[k], sh->i, sh->total);
+        shapes_track(c, sides[k], s.pct ? s.pct100 : s.px);
+    }
+}
+
 /* @cost O(pts x count x instr + ptx x len) per shape; pts <= 32, ptx <= 64, len <= 200 */
 static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
 {
@@ -2981,13 +2997,7 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
         run_turn_reads(sh);
     }
     shape_paint_looked(c, g, node, sh, sh->total ? held_picks(c, node) : 0);
-    /* Seeds the ease slots a later update reads: at_pos() seeds its own. */
-    if (lumiv_ok(at)) at_pos(c, at, sh->i, sh->total, &reads);
-    for (int k = 0; k < 2; k++) {
-        if (!lumiv_is_obj(sides[k])) continue;
-        size_val_t s = size_value(c, sides[k], sh->i, sh->total);
-        shapes_track(c, sides[k], s.pct ? s.pct100 : s.px);
-    }
+    shape_seed_eases(c, at, sides, sh);
     shape_store(c, g, sh);
 }
 
