@@ -2791,7 +2791,7 @@ static lumiv_t run_leaf(lumiv_t repeat, bool *nested)
     *nested = lumiv_ok(leaf) && is_repeat(leaf);
     if (*nested) leaf = run_only(leaf);
     if (!lumiv_ok(leaf) || is_repeat(leaf)) return lumiv_none();
-    if (repeat_count(repeat) * (*nested ? repeat_count(lumiv_at(lumiv_get(repeat, LUMIK_CHILDREN), 0)) : 1) < 4) return lumiv_none();   /* under 4 its table, frame slot and kept values can outweigh the records it spares */
+    if (repeat_count(repeat) * (*nested ? repeat_count(lumiv_at(lumiv_get(repeat, LUMIK_CHILDREN), 0)) : 1) < 1) return lumiv_none();   /* no instance: nothing to template */
     int type = lumiv_vocab(lumiv_get(leaf, LUMIK_TYPE));
     if (type != LUMIVV_LINE && type != LUMIVV_BOX) return lumiv_none();
     return class_is_conditional(lumiv_get(leaf, LUMIK_CLASS), 0) || !run_reads_boxes(repeat, leaf) ? lumiv_none() : leaf;
