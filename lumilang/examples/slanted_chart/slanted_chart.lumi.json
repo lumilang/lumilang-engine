@@ -1,0 +1,1651 @@
+{
+  "lumilang": 1,
+  "id": "slanted_chart",
+  "classes": {
+    "tile_day": { "fill_color": "surface_3" },
+    "tile_night": { "fill_color": "surface_1" },
+    "tile_hot": { "fill_color": "outline" },
+    "grid": { "stroke_color": "outline", "stroke_width": 1 },
+    "axis": { "font": "caption", "color": "muted" },
+    "tag": { "font": "label", "color": "fg" },
+    "bar0": { "fill_color": "#12394d" },
+    "bar1": { "fill_color": "#1b5a78" },
+    "bar2": { "fill_color": "#2a7fa3" },
+    "bar3": { "fill_color": "#4fa8c9" },
+    "bar4": { "fill_color": "#8fd3ea" },
+    "hot0": { "fill_color": "#6b3a0a" },
+    "hot1": { "fill_color": "#a8590f" },
+    "hot2": { "fill_color": "#e07b14" },
+    "hot3": { "fill_color": "#ffa73d" },
+    "hot4": { "fill_color": "#ffd08a" },
+    "pick": { "background_opacity": 0, "while": [{ "state": "pressed", "background_opacity": 0 }] }
+  },
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "gap": "1mm",
+    "align": "center",
+    "style": { "background_color": "bg", "padding": "2mm" },
+    "when": { "round": { "padding": "1.5mm" } },
+    "children": [
+      {
+        "type": "row",
+        "gap": "1mm",
+        "align": "end",
+        "justify": "start",
+        "when": { "round": { "justify": "center", "padding": "3mm" } },
+        "children": [
+          {
+            "type": "label",
+            "style": { "font": "title", "color": "fg" },
+            "text": { "$": "total", "min": 0, "max": 99.9, "step": 0.1 }
+          },
+          { "type": "label", "style": { "font": "label", "color": "muted" }, "text": "kWh today" }
+        ]
+      },
+      {
+        "type": "row",
+        "width": "fill",
+        "height": "fill",
+        "grow": 1,
+        "gap": 0,
+        "children": [
+          { "type": "spacer", "grow": 1, "when": { "round": { "hidden": true } } },
+          {
+            "type": "box",
+            "width": "fill",
+            "height": "fill",
+            "grow": 7,
+            "children": [
+              {
+                "type": "shapes",
+                "id": "chart",
+                "width": "100%",
+                "height": "100%",
+                "camera": {
+                  "angle": 30,
+                  "pitch": 38,
+                  "scale": [3.73, 4.86],
+                  "at": [50, 69.86],
+                  "light": [-0.45, 0.4, 0.8],
+                  "levels": [-0.1, 0.2, 0.45, 0.7]
+                },
+                "children": [
+                  {
+                    "type": "face",
+                    "points": [
+                      [-12, -0.85, 9.6],
+                      [12, -0.85, 9.6],
+                      [12, -0.85, 0],
+                      [-12, -0.85, 0]
+                    ],
+                    "style": { "fill_color": "surface_1" }
+                  },
+                  {
+                    "type": "face",
+                    "points": [[12, -0.85, 9.6], [12, 0.85, 9.6], [12, 0.85, 0], [12, -0.85, 0]],
+                    "style": { "fill_color": "surface_2" }
+                  },
+                  {
+                    "type": "face",
+                    "points": [[-12, -0.85, 0], [-11, -0.85, 0], [-11, 0.85, 0], [-12, 0.85, 0]],
+                    "class": { "expr": "sel == 0", "then": "tile_hot", "else": "tile_night" },
+                    "id": "slot0"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[-11, -0.85, 0], [-10, -0.85, 0], [-10, 0.85, 0], [-11, 0.85, 0]],
+                    "class": { "expr": "sel == 1", "then": "tile_hot", "else": "tile_night" },
+                    "id": "slot1"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[-10, -0.85, 0], [-9, -0.85, 0], [-9, 0.85, 0], [-10, 0.85, 0]],
+                    "class": { "expr": "sel == 2", "then": "tile_hot", "else": "tile_night" },
+                    "id": "slot2"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[-9, -0.85, 0], [-8, -0.85, 0], [-8, 0.85, 0], [-9, 0.85, 0]],
+                    "class": { "expr": "sel == 3", "then": "tile_hot", "else": "tile_night" },
+                    "id": "slot3"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[-8, -0.85, 0], [-7, -0.85, 0], [-7, 0.85, 0], [-8, 0.85, 0]],
+                    "class": { "expr": "sel == 4", "then": "tile_hot", "else": "tile_night" },
+                    "id": "slot4"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[-7, -0.85, 0], [-6, -0.85, 0], [-6, 0.85, 0], [-7, 0.85, 0]],
+                    "class": { "expr": "sel == 5", "then": "tile_hot", "else": "tile_night" },
+                    "id": "slot5"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[-6, -0.85, 0], [-5, -0.85, 0], [-5, 0.85, 0], [-6, 0.85, 0]],
+                    "class": { "expr": "sel == 6", "then": "tile_hot", "else": "tile_day" },
+                    "id": "slot6"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[-5, -0.85, 0], [-4, -0.85, 0], [-4, 0.85, 0], [-5, 0.85, 0]],
+                    "class": { "expr": "sel == 7", "then": "tile_hot", "else": "tile_day" },
+                    "id": "slot7"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[-4, -0.85, 0], [-3, -0.85, 0], [-3, 0.85, 0], [-4, 0.85, 0]],
+                    "class": { "expr": "sel == 8", "then": "tile_hot", "else": "tile_day" },
+                    "id": "slot8"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[-3, -0.85, 0], [-2, -0.85, 0], [-2, 0.85, 0], [-3, 0.85, 0]],
+                    "class": { "expr": "sel == 9", "then": "tile_hot", "else": "tile_day" },
+                    "id": "slot9"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[-2, -0.85, 0], [-1, -0.85, 0], [-1, 0.85, 0], [-2, 0.85, 0]],
+                    "class": { "expr": "sel == 10", "then": "tile_hot", "else": "tile_day" },
+                    "id": "slot10"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[-1, -0.85, 0], [0, -0.85, 0], [0, 0.85, 0], [-1, 0.85, 0]],
+                    "class": { "expr": "sel == 11", "then": "tile_hot", "else": "tile_day" },
+                    "id": "slot11"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[0, -0.85, 0], [1, -0.85, 0], [1, 0.85, 0], [0, 0.85, 0]],
+                    "class": { "expr": "sel == 12", "then": "tile_hot", "else": "tile_day" },
+                    "id": "slot12"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[1, -0.85, 0], [2, -0.85, 0], [2, 0.85, 0], [1, 0.85, 0]],
+                    "class": { "expr": "sel == 13", "then": "tile_hot", "else": "tile_day" },
+                    "id": "slot13"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[2, -0.85, 0], [3, -0.85, 0], [3, 0.85, 0], [2, 0.85, 0]],
+                    "class": { "expr": "sel == 14", "then": "tile_hot", "else": "tile_day" },
+                    "id": "slot14"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[3, -0.85, 0], [4, -0.85, 0], [4, 0.85, 0], [3, 0.85, 0]],
+                    "class": { "expr": "sel == 15", "then": "tile_hot", "else": "tile_day" },
+                    "id": "slot15"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[4, -0.85, 0], [5, -0.85, 0], [5, 0.85, 0], [4, 0.85, 0]],
+                    "class": { "expr": "sel == 16", "then": "tile_hot", "else": "tile_day" },
+                    "id": "slot16"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[5, -0.85, 0], [6, -0.85, 0], [6, 0.85, 0], [5, 0.85, 0]],
+                    "class": { "expr": "sel == 17", "then": "tile_hot", "else": "tile_day" },
+                    "id": "slot17"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[6, -0.85, 0], [7, -0.85, 0], [7, 0.85, 0], [6, 0.85, 0]],
+                    "class": { "expr": "sel == 18", "then": "tile_hot", "else": "tile_day" },
+                    "id": "slot18"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[7, -0.85, 0], [8, -0.85, 0], [8, 0.85, 0], [7, 0.85, 0]],
+                    "class": { "expr": "sel == 19", "then": "tile_hot", "else": "tile_day" },
+                    "id": "slot19"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[8, -0.85, 0], [9, -0.85, 0], [9, 0.85, 0], [8, 0.85, 0]],
+                    "class": { "expr": "sel == 20", "then": "tile_hot", "else": "tile_day" },
+                    "id": "slot20"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[9, -0.85, 0], [10, -0.85, 0], [10, 0.85, 0], [9, 0.85, 0]],
+                    "class": { "expr": "sel == 21", "then": "tile_hot", "else": "tile_night" },
+                    "id": "slot21"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[10, -0.85, 0], [11, -0.85, 0], [11, 0.85, 0], [10, 0.85, 0]],
+                    "class": { "expr": "sel == 22", "then": "tile_hot", "else": "tile_night" },
+                    "id": "slot22"
+                  },
+                  {
+                    "type": "face",
+                    "points": [[11, -0.85, 0], [12, -0.85, 0], [12, 0.85, 0], [11, 0.85, 0]],
+                    "class": { "expr": "sel == 23", "then": "tile_hot", "else": "tile_night" },
+                    "id": "slot23"
+                  },
+                  {
+                    "type": "polyline",
+                    "class": "grid",
+                    "points": [[-12, -0.85, 2.4], [12, -0.85, 2.4], [12, 0.85, 2.4]]
+                  },
+                  {
+                    "type": "polyline",
+                    "class": "grid",
+                    "points": [[-12, -0.85, 4.8], [12, -0.85, 4.8], [12, 0.85, 4.8]]
+                  },
+                  {
+                    "type": "polyline",
+                    "class": "grid",
+                    "points": [
+                      [-12, -0.85, 7.199999999999999],
+                      [12, -0.85, 7.199999999999999],
+                      [12, 0.85, 7.199999999999999]
+                    ]
+                  },
+                  {
+                    "type": "polyline",
+                    "class": "grid",
+                    "points": [[-12, -0.85, 9.6], [12, -0.85, 9.6], [12, 0.85, 9.6]]
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-11.86, 0.36, { "expr": "kw0 * 2.4" }],
+                      [-11.14, 0.36, { "expr": "kw0 * 2.4" }],
+                      [-11.14, 0.36, 0],
+                      [-11.86, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 0", "then": "hot", "else": "bar" },
+                    "id": "front0"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-11.86, -0.36, { "expr": "kw0 * 2.4" }],
+                      [-11.86, 0.36, { "expr": "kw0 * 2.4" }],
+                      [-11.86, 0.36, 0],
+                      [-11.86, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 0", "then": "hot", "else": "bar" },
+                    "id": "side0"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-11.86, -0.36, { "expr": "kw0 * 2.4" }],
+                      [-11.14, -0.36, { "expr": "kw0 * 2.4" }],
+                      [-11.14, 0.36, { "expr": "kw0 * 2.4" }],
+                      [-11.86, 0.36, { "expr": "kw0 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 0", "then": "hot", "else": "bar" },
+                    "id": "cap0"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-10.86, 0.36, { "expr": "kw1 * 2.4" }],
+                      [-10.14, 0.36, { "expr": "kw1 * 2.4" }],
+                      [-10.14, 0.36, 0],
+                      [-10.86, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 1", "then": "hot", "else": "bar" },
+                    "id": "front1"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-10.86, -0.36, { "expr": "kw1 * 2.4" }],
+                      [-10.86, 0.36, { "expr": "kw1 * 2.4" }],
+                      [-10.86, 0.36, 0],
+                      [-10.86, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 1", "then": "hot", "else": "bar" },
+                    "id": "side1"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-10.86, -0.36, { "expr": "kw1 * 2.4" }],
+                      [-10.14, -0.36, { "expr": "kw1 * 2.4" }],
+                      [-10.14, 0.36, { "expr": "kw1 * 2.4" }],
+                      [-10.86, 0.36, { "expr": "kw1 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 1", "then": "hot", "else": "bar" },
+                    "id": "cap1"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-9.86, 0.36, { "expr": "kw2 * 2.4" }],
+                      [-9.14, 0.36, { "expr": "kw2 * 2.4" }],
+                      [-9.14, 0.36, 0],
+                      [-9.86, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 2", "then": "hot", "else": "bar" },
+                    "id": "front2"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-9.86, -0.36, { "expr": "kw2 * 2.4" }],
+                      [-9.86, 0.36, { "expr": "kw2 * 2.4" }],
+                      [-9.86, 0.36, 0],
+                      [-9.86, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 2", "then": "hot", "else": "bar" },
+                    "id": "side2"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-9.86, -0.36, { "expr": "kw2 * 2.4" }],
+                      [-9.14, -0.36, { "expr": "kw2 * 2.4" }],
+                      [-9.14, 0.36, { "expr": "kw2 * 2.4" }],
+                      [-9.86, 0.36, { "expr": "kw2 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 2", "then": "hot", "else": "bar" },
+                    "id": "cap2"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-8.86, 0.36, { "expr": "kw3 * 2.4" }],
+                      [-8.14, 0.36, { "expr": "kw3 * 2.4" }],
+                      [-8.14, 0.36, 0],
+                      [-8.86, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 3", "then": "hot", "else": "bar" },
+                    "id": "front3"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-8.86, -0.36, { "expr": "kw3 * 2.4" }],
+                      [-8.86, 0.36, { "expr": "kw3 * 2.4" }],
+                      [-8.86, 0.36, 0],
+                      [-8.86, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 3", "then": "hot", "else": "bar" },
+                    "id": "side3"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-8.86, -0.36, { "expr": "kw3 * 2.4" }],
+                      [-8.14, -0.36, { "expr": "kw3 * 2.4" }],
+                      [-8.14, 0.36, { "expr": "kw3 * 2.4" }],
+                      [-8.86, 0.36, { "expr": "kw3 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 3", "then": "hot", "else": "bar" },
+                    "id": "cap3"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-7.86, 0.36, { "expr": "kw4 * 2.4" }],
+                      [-7.14, 0.36, { "expr": "kw4 * 2.4" }],
+                      [-7.14, 0.36, 0],
+                      [-7.86, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 4", "then": "hot", "else": "bar" },
+                    "id": "front4"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-7.86, -0.36, { "expr": "kw4 * 2.4" }],
+                      [-7.86, 0.36, { "expr": "kw4 * 2.4" }],
+                      [-7.86, 0.36, 0],
+                      [-7.86, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 4", "then": "hot", "else": "bar" },
+                    "id": "side4"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-7.86, -0.36, { "expr": "kw4 * 2.4" }],
+                      [-7.14, -0.36, { "expr": "kw4 * 2.4" }],
+                      [-7.14, 0.36, { "expr": "kw4 * 2.4" }],
+                      [-7.86, 0.36, { "expr": "kw4 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 4", "then": "hot", "else": "bar" },
+                    "id": "cap4"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-6.86, 0.36, { "expr": "kw5 * 2.4" }],
+                      [-6.14, 0.36, { "expr": "kw5 * 2.4" }],
+                      [-6.14, 0.36, 0],
+                      [-6.86, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 5", "then": "hot", "else": "bar" },
+                    "id": "front5"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-6.86, -0.36, { "expr": "kw5 * 2.4" }],
+                      [-6.86, 0.36, { "expr": "kw5 * 2.4" }],
+                      [-6.86, 0.36, 0],
+                      [-6.86, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 5", "then": "hot", "else": "bar" },
+                    "id": "side5"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-6.86, -0.36, { "expr": "kw5 * 2.4" }],
+                      [-6.14, -0.36, { "expr": "kw5 * 2.4" }],
+                      [-6.14, 0.36, { "expr": "kw5 * 2.4" }],
+                      [-6.86, 0.36, { "expr": "kw5 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 5", "then": "hot", "else": "bar" },
+                    "id": "cap5"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-5.86, 0.36, { "expr": "kw6 * 2.4" }],
+                      [-5.14, 0.36, { "expr": "kw6 * 2.4" }],
+                      [-5.14, 0.36, 0],
+                      [-5.86, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 6", "then": "hot", "else": "bar" },
+                    "id": "front6"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-5.86, -0.36, { "expr": "kw6 * 2.4" }],
+                      [-5.86, 0.36, { "expr": "kw6 * 2.4" }],
+                      [-5.86, 0.36, 0],
+                      [-5.86, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 6", "then": "hot", "else": "bar" },
+                    "id": "side6"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-5.86, -0.36, { "expr": "kw6 * 2.4" }],
+                      [-5.14, -0.36, { "expr": "kw6 * 2.4" }],
+                      [-5.14, 0.36, { "expr": "kw6 * 2.4" }],
+                      [-5.86, 0.36, { "expr": "kw6 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 6", "then": "hot", "else": "bar" },
+                    "id": "cap6"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-4.86, 0.36, { "expr": "kw7 * 2.4" }],
+                      [-4.14, 0.36, { "expr": "kw7 * 2.4" }],
+                      [-4.14, 0.36, 0],
+                      [-4.86, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 7", "then": "hot", "else": "bar" },
+                    "id": "front7"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-4.86, -0.36, { "expr": "kw7 * 2.4" }],
+                      [-4.86, 0.36, { "expr": "kw7 * 2.4" }],
+                      [-4.86, 0.36, 0],
+                      [-4.86, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 7", "then": "hot", "else": "bar" },
+                    "id": "side7"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-4.86, -0.36, { "expr": "kw7 * 2.4" }],
+                      [-4.14, -0.36, { "expr": "kw7 * 2.4" }],
+                      [-4.14, 0.36, { "expr": "kw7 * 2.4" }],
+                      [-4.86, 0.36, { "expr": "kw7 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 7", "then": "hot", "else": "bar" },
+                    "id": "cap7"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-3.86, 0.36, { "expr": "kw8 * 2.4" }],
+                      [-3.14, 0.36, { "expr": "kw8 * 2.4" }],
+                      [-3.14, 0.36, 0],
+                      [-3.86, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 8", "then": "hot", "else": "bar" },
+                    "id": "front8"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-3.86, -0.36, { "expr": "kw8 * 2.4" }],
+                      [-3.86, 0.36, { "expr": "kw8 * 2.4" }],
+                      [-3.86, 0.36, 0],
+                      [-3.86, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 8", "then": "hot", "else": "bar" },
+                    "id": "side8"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-3.86, -0.36, { "expr": "kw8 * 2.4" }],
+                      [-3.14, -0.36, { "expr": "kw8 * 2.4" }],
+                      [-3.14, 0.36, { "expr": "kw8 * 2.4" }],
+                      [-3.86, 0.36, { "expr": "kw8 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 8", "then": "hot", "else": "bar" },
+                    "id": "cap8"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-2.86, 0.36, { "expr": "kw9 * 2.4" }],
+                      [-2.14, 0.36, { "expr": "kw9 * 2.4" }],
+                      [-2.14, 0.36, 0],
+                      [-2.86, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 9", "then": "hot", "else": "bar" },
+                    "id": "front9"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-2.86, -0.36, { "expr": "kw9 * 2.4" }],
+                      [-2.86, 0.36, { "expr": "kw9 * 2.4" }],
+                      [-2.86, 0.36, 0],
+                      [-2.86, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 9", "then": "hot", "else": "bar" },
+                    "id": "side9"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-2.86, -0.36, { "expr": "kw9 * 2.4" }],
+                      [-2.14, -0.36, { "expr": "kw9 * 2.4" }],
+                      [-2.14, 0.36, { "expr": "kw9 * 2.4" }],
+                      [-2.86, 0.36, { "expr": "kw9 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 9", "then": "hot", "else": "bar" },
+                    "id": "cap9"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-1.86, 0.36, { "expr": "kw10 * 2.4" }],
+                      [-1.14, 0.36, { "expr": "kw10 * 2.4" }],
+                      [-1.14, 0.36, 0],
+                      [-1.86, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 10", "then": "hot", "else": "bar" },
+                    "id": "front10"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-1.86, -0.36, { "expr": "kw10 * 2.4" }],
+                      [-1.86, 0.36, { "expr": "kw10 * 2.4" }],
+                      [-1.86, 0.36, 0],
+                      [-1.86, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 10", "then": "hot", "else": "bar" },
+                    "id": "side10"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-1.86, -0.36, { "expr": "kw10 * 2.4" }],
+                      [-1.14, -0.36, { "expr": "kw10 * 2.4" }],
+                      [-1.14, 0.36, { "expr": "kw10 * 2.4" }],
+                      [-1.86, 0.36, { "expr": "kw10 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 10", "then": "hot", "else": "bar" },
+                    "id": "cap10"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-0.86, 0.36, { "expr": "kw11 * 2.4" }],
+                      [-0.14, 0.36, { "expr": "kw11 * 2.4" }],
+                      [-0.14, 0.36, 0],
+                      [-0.86, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 11", "then": "hot", "else": "bar" },
+                    "id": "front11"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-0.86, -0.36, { "expr": "kw11 * 2.4" }],
+                      [-0.86, 0.36, { "expr": "kw11 * 2.4" }],
+                      [-0.86, 0.36, 0],
+                      [-0.86, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 11", "then": "hot", "else": "bar" },
+                    "id": "side11"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [-0.86, -0.36, { "expr": "kw11 * 2.4" }],
+                      [-0.14, -0.36, { "expr": "kw11 * 2.4" }],
+                      [-0.14, 0.36, { "expr": "kw11 * 2.4" }],
+                      [-0.86, 0.36, { "expr": "kw11 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 11", "then": "hot", "else": "bar" },
+                    "id": "cap11"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [0.14, 0.36, { "expr": "kw12 * 2.4" }],
+                      [0.86, 0.36, { "expr": "kw12 * 2.4" }],
+                      [0.86, 0.36, 0],
+                      [0.14, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 12", "then": "hot", "else": "bar" },
+                    "id": "front12"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [0.14, -0.36, { "expr": "kw12 * 2.4" }],
+                      [0.14, 0.36, { "expr": "kw12 * 2.4" }],
+                      [0.14, 0.36, 0],
+                      [0.14, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 12", "then": "hot", "else": "bar" },
+                    "id": "side12"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [0.14, -0.36, { "expr": "kw12 * 2.4" }],
+                      [0.86, -0.36, { "expr": "kw12 * 2.4" }],
+                      [0.86, 0.36, { "expr": "kw12 * 2.4" }],
+                      [0.14, 0.36, { "expr": "kw12 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 12", "then": "hot", "else": "bar" },
+                    "id": "cap12"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [1.14, 0.36, { "expr": "kw13 * 2.4" }],
+                      [1.86, 0.36, { "expr": "kw13 * 2.4" }],
+                      [1.86, 0.36, 0],
+                      [1.14, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 13", "then": "hot", "else": "bar" },
+                    "id": "front13"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [1.14, -0.36, { "expr": "kw13 * 2.4" }],
+                      [1.14, 0.36, { "expr": "kw13 * 2.4" }],
+                      [1.14, 0.36, 0],
+                      [1.14, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 13", "then": "hot", "else": "bar" },
+                    "id": "side13"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [1.14, -0.36, { "expr": "kw13 * 2.4" }],
+                      [1.86, -0.36, { "expr": "kw13 * 2.4" }],
+                      [1.86, 0.36, { "expr": "kw13 * 2.4" }],
+                      [1.14, 0.36, { "expr": "kw13 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 13", "then": "hot", "else": "bar" },
+                    "id": "cap13"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [2.14, 0.36, { "expr": "kw14 * 2.4" }],
+                      [2.86, 0.36, { "expr": "kw14 * 2.4" }],
+                      [2.86, 0.36, 0],
+                      [2.14, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 14", "then": "hot", "else": "bar" },
+                    "id": "front14"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [2.14, -0.36, { "expr": "kw14 * 2.4" }],
+                      [2.14, 0.36, { "expr": "kw14 * 2.4" }],
+                      [2.14, 0.36, 0],
+                      [2.14, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 14", "then": "hot", "else": "bar" },
+                    "id": "side14"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [2.14, -0.36, { "expr": "kw14 * 2.4" }],
+                      [2.86, -0.36, { "expr": "kw14 * 2.4" }],
+                      [2.86, 0.36, { "expr": "kw14 * 2.4" }],
+                      [2.14, 0.36, { "expr": "kw14 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 14", "then": "hot", "else": "bar" },
+                    "id": "cap14"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [3.14, 0.36, { "expr": "kw15 * 2.4" }],
+                      [3.86, 0.36, { "expr": "kw15 * 2.4" }],
+                      [3.86, 0.36, 0],
+                      [3.14, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 15", "then": "hot", "else": "bar" },
+                    "id": "front15"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [3.14, -0.36, { "expr": "kw15 * 2.4" }],
+                      [3.14, 0.36, { "expr": "kw15 * 2.4" }],
+                      [3.14, 0.36, 0],
+                      [3.14, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 15", "then": "hot", "else": "bar" },
+                    "id": "side15"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [3.14, -0.36, { "expr": "kw15 * 2.4" }],
+                      [3.86, -0.36, { "expr": "kw15 * 2.4" }],
+                      [3.86, 0.36, { "expr": "kw15 * 2.4" }],
+                      [3.14, 0.36, { "expr": "kw15 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 15", "then": "hot", "else": "bar" },
+                    "id": "cap15"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [4.14, 0.36, { "expr": "kw16 * 2.4" }],
+                      [4.86, 0.36, { "expr": "kw16 * 2.4" }],
+                      [4.86, 0.36, 0],
+                      [4.14, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 16", "then": "hot", "else": "bar" },
+                    "id": "front16"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [4.14, -0.36, { "expr": "kw16 * 2.4" }],
+                      [4.14, 0.36, { "expr": "kw16 * 2.4" }],
+                      [4.14, 0.36, 0],
+                      [4.14, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 16", "then": "hot", "else": "bar" },
+                    "id": "side16"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [4.14, -0.36, { "expr": "kw16 * 2.4" }],
+                      [4.86, -0.36, { "expr": "kw16 * 2.4" }],
+                      [4.86, 0.36, { "expr": "kw16 * 2.4" }],
+                      [4.14, 0.36, { "expr": "kw16 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 16", "then": "hot", "else": "bar" },
+                    "id": "cap16"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [5.14, 0.36, { "expr": "kw17 * 2.4" }],
+                      [5.86, 0.36, { "expr": "kw17 * 2.4" }],
+                      [5.86, 0.36, 0],
+                      [5.14, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 17", "then": "hot", "else": "bar" },
+                    "id": "front17"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [5.14, -0.36, { "expr": "kw17 * 2.4" }],
+                      [5.14, 0.36, { "expr": "kw17 * 2.4" }],
+                      [5.14, 0.36, 0],
+                      [5.14, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 17", "then": "hot", "else": "bar" },
+                    "id": "side17"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [5.14, -0.36, { "expr": "kw17 * 2.4" }],
+                      [5.86, -0.36, { "expr": "kw17 * 2.4" }],
+                      [5.86, 0.36, { "expr": "kw17 * 2.4" }],
+                      [5.14, 0.36, { "expr": "kw17 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 17", "then": "hot", "else": "bar" },
+                    "id": "cap17"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [6.14, 0.36, { "expr": "kw18 * 2.4" }],
+                      [6.86, 0.36, { "expr": "kw18 * 2.4" }],
+                      [6.86, 0.36, 0],
+                      [6.14, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 18", "then": "hot", "else": "bar" },
+                    "id": "front18"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [6.14, -0.36, { "expr": "kw18 * 2.4" }],
+                      [6.14, 0.36, { "expr": "kw18 * 2.4" }],
+                      [6.14, 0.36, 0],
+                      [6.14, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 18", "then": "hot", "else": "bar" },
+                    "id": "side18"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [6.14, -0.36, { "expr": "kw18 * 2.4" }],
+                      [6.86, -0.36, { "expr": "kw18 * 2.4" }],
+                      [6.86, 0.36, { "expr": "kw18 * 2.4" }],
+                      [6.14, 0.36, { "expr": "kw18 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 18", "then": "hot", "else": "bar" },
+                    "id": "cap18"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [7.14, 0.36, { "expr": "kw19 * 2.4" }],
+                      [7.86, 0.36, { "expr": "kw19 * 2.4" }],
+                      [7.86, 0.36, 0],
+                      [7.14, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 19", "then": "hot", "else": "bar" },
+                    "id": "front19"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [7.14, -0.36, { "expr": "kw19 * 2.4" }],
+                      [7.14, 0.36, { "expr": "kw19 * 2.4" }],
+                      [7.14, 0.36, 0],
+                      [7.14, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 19", "then": "hot", "else": "bar" },
+                    "id": "side19"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [7.14, -0.36, { "expr": "kw19 * 2.4" }],
+                      [7.86, -0.36, { "expr": "kw19 * 2.4" }],
+                      [7.86, 0.36, { "expr": "kw19 * 2.4" }],
+                      [7.14, 0.36, { "expr": "kw19 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 19", "then": "hot", "else": "bar" },
+                    "id": "cap19"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [8.14, 0.36, { "expr": "kw20 * 2.4" }],
+                      [8.86, 0.36, { "expr": "kw20 * 2.4" }],
+                      [8.86, 0.36, 0],
+                      [8.14, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 20", "then": "hot", "else": "bar" },
+                    "id": "front20"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [8.14, -0.36, { "expr": "kw20 * 2.4" }],
+                      [8.14, 0.36, { "expr": "kw20 * 2.4" }],
+                      [8.14, 0.36, 0],
+                      [8.14, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 20", "then": "hot", "else": "bar" },
+                    "id": "side20"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [8.14, -0.36, { "expr": "kw20 * 2.4" }],
+                      [8.86, -0.36, { "expr": "kw20 * 2.4" }],
+                      [8.86, 0.36, { "expr": "kw20 * 2.4" }],
+                      [8.14, 0.36, { "expr": "kw20 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 20", "then": "hot", "else": "bar" },
+                    "id": "cap20"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [9.14, 0.36, { "expr": "kw21 * 2.4" }],
+                      [9.86, 0.36, { "expr": "kw21 * 2.4" }],
+                      [9.86, 0.36, 0],
+                      [9.14, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 21", "then": "hot", "else": "bar" },
+                    "id": "front21"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [9.14, -0.36, { "expr": "kw21 * 2.4" }],
+                      [9.14, 0.36, { "expr": "kw21 * 2.4" }],
+                      [9.14, 0.36, 0],
+                      [9.14, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 21", "then": "hot", "else": "bar" },
+                    "id": "side21"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [9.14, -0.36, { "expr": "kw21 * 2.4" }],
+                      [9.86, -0.36, { "expr": "kw21 * 2.4" }],
+                      [9.86, 0.36, { "expr": "kw21 * 2.4" }],
+                      [9.14, 0.36, { "expr": "kw21 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 21", "then": "hot", "else": "bar" },
+                    "id": "cap21"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [10.14, 0.36, { "expr": "kw22 * 2.4" }],
+                      [10.86, 0.36, { "expr": "kw22 * 2.4" }],
+                      [10.86, 0.36, 0],
+                      [10.14, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 22", "then": "hot", "else": "bar" },
+                    "id": "front22"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [10.14, -0.36, { "expr": "kw22 * 2.4" }],
+                      [10.14, 0.36, { "expr": "kw22 * 2.4" }],
+                      [10.14, 0.36, 0],
+                      [10.14, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 22", "then": "hot", "else": "bar" },
+                    "id": "side22"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [10.14, -0.36, { "expr": "kw22 * 2.4" }],
+                      [10.86, -0.36, { "expr": "kw22 * 2.4" }],
+                      [10.86, 0.36, { "expr": "kw22 * 2.4" }],
+                      [10.14, 0.36, { "expr": "kw22 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 22", "then": "hot", "else": "bar" },
+                    "id": "cap22"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [11.14, 0.36, { "expr": "kw23 * 2.4" }],
+                      [11.86, 0.36, { "expr": "kw23 * 2.4" }],
+                      [11.86, 0.36, 0],
+                      [11.14, 0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 23", "then": "hot", "else": "bar" },
+                    "id": "front23"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [11.14, -0.36, { "expr": "kw23 * 2.4" }],
+                      [11.14, 0.36, { "expr": "kw23 * 2.4" }],
+                      [11.14, 0.36, 0],
+                      [11.14, -0.36, 0]
+                    ],
+                    "class": { "expr": "sel == 23", "then": "hot", "else": "bar" },
+                    "id": "side23"
+                  },
+                  {
+                    "type": "face",
+                    "points": [
+                      [11.14, -0.36, { "expr": "kw23 * 2.4" }],
+                      [11.86, -0.36, { "expr": "kw23 * 2.4" }],
+                      [11.86, 0.36, { "expr": "kw23 * 2.4" }],
+                      [11.14, 0.36, { "expr": "kw23 * 2.4" }]
+                    ],
+                    "class": { "expr": "sel == 23", "then": "hot", "else": "bar" },
+                    "id": "cap23"
+                  }
+                ]
+              },
+              {
+                "type": "shapes",
+                "width": "100%",
+                "height": "100%",
+                "children": [
+                  { "type": "label", "class": "axis", "text": "0", "at": [6.6, 85.6] },
+                  { "type": "label", "class": "axis", "text": "1", "at": [6.6, 76.42] },
+                  { "type": "label", "class": "axis", "text": "2", "at": [6.6, 67.23] },
+                  { "type": "label", "class": "axis", "text": "3", "at": [6.6, 58.05] },
+                  { "type": "label", "class": "axis", "text": "4", "at": [6.6, 48.87] },
+                  { "type": "label", "class": "axis", "text": "00", "at": [14.39, 94.25] },
+                  { "type": "label", "class": "axis", "text": "06", "at": [33.8, 85.29] },
+                  { "type": "label", "class": "axis", "text": "12", "at": [53.2, 76.32] },
+                  { "type": "label", "class": "axis", "text": "18", "at": [72.61, 67.35] },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw0", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 0" },
+                    "at": { "x": 12.8, "y": { "expr": "80.55 - kw0 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "00:00",
+                    "hidden": { "expr": "sel != 0" },
+                    "at": { "x": 12.8, "y": { "expr": "74.55 - kw0 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw1", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 1" },
+                    "at": { "x": 16.04, "y": { "expr": "79.06 - kw1 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "01:00",
+                    "hidden": { "expr": "sel != 1" },
+                    "at": { "x": 16.04, "y": { "expr": "73.06 - kw1 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw2", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 2" },
+                    "at": { "x": 19.27, "y": { "expr": "77.56 - kw2 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "02:00",
+                    "hidden": { "expr": "sel != 2" },
+                    "at": { "x": 19.27, "y": { "expr": "71.56 - kw2 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw3", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 3" },
+                    "at": { "x": 22.51, "y": { "expr": "76.07 - kw3 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "03:00",
+                    "hidden": { "expr": "sel != 3" },
+                    "at": { "x": 22.51, "y": { "expr": "70.07 - kw3 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw4", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 4" },
+                    "at": { "x": 25.74, "y": { "expr": "74.57 - kw4 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "04:00",
+                    "hidden": { "expr": "sel != 4" },
+                    "at": { "x": 25.74, "y": { "expr": "68.57 - kw4 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw5", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 5" },
+                    "at": { "x": 28.98, "y": { "expr": "73.08 - kw5 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "05:00",
+                    "hidden": { "expr": "sel != 5" },
+                    "at": { "x": 28.98, "y": { "expr": "67.08 - kw5 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw6", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 6" },
+                    "at": { "x": 32.21, "y": { "expr": "71.58 - kw6 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "06:00",
+                    "hidden": { "expr": "sel != 6" },
+                    "at": { "x": 32.21, "y": { "expr": "65.58 - kw6 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw7", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 7" },
+                    "at": { "x": 35.45, "y": { "expr": "70.09 - kw7 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "07:00",
+                    "hidden": { "expr": "sel != 7" },
+                    "at": { "x": 35.45, "y": { "expr": "64.09 - kw7 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw8", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 8" },
+                    "at": { "x": 38.68, "y": { "expr": "68.6 - kw8 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "08:00",
+                    "hidden": { "expr": "sel != 8" },
+                    "at": { "x": 38.68, "y": { "expr": "62.6 - kw8 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw9", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 9" },
+                    "at": { "x": 41.91, "y": { "expr": "67.1 - kw9 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "09:00",
+                    "hidden": { "expr": "sel != 9" },
+                    "at": { "x": 41.91, "y": { "expr": "61.1 - kw9 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw10", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 10" },
+                    "at": { "x": 45.15, "y": { "expr": "65.61 - kw10 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "10:00",
+                    "hidden": { "expr": "sel != 10" },
+                    "at": { "x": 45.15, "y": { "expr": "59.61 - kw10 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw11", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 11" },
+                    "at": { "x": 48.38, "y": { "expr": "64.11 - kw11 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "11:00",
+                    "hidden": { "expr": "sel != 11" },
+                    "at": { "x": 48.38, "y": { "expr": "58.11 - kw11 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw12", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 12" },
+                    "at": { "x": 51.62, "y": { "expr": "62.62 - kw12 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "12:00",
+                    "hidden": { "expr": "sel != 12" },
+                    "at": { "x": 51.62, "y": { "expr": "56.62 - kw12 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw13", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 13" },
+                    "at": { "x": 54.85, "y": { "expr": "61.12 - kw13 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "13:00",
+                    "hidden": { "expr": "sel != 13" },
+                    "at": { "x": 54.85, "y": { "expr": "55.12 - kw13 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw14", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 14" },
+                    "at": { "x": 58.09, "y": { "expr": "59.63 - kw14 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "14:00",
+                    "hidden": { "expr": "sel != 14" },
+                    "at": { "x": 58.09, "y": { "expr": "53.63 - kw14 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw15", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 15" },
+                    "at": { "x": 61.32, "y": { "expr": "58.13 - kw15 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "15:00",
+                    "hidden": { "expr": "sel != 15" },
+                    "at": { "x": 61.32, "y": { "expr": "52.13 - kw15 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw16", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 16" },
+                    "at": { "x": 64.55, "y": { "expr": "56.64 - kw16 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "16:00",
+                    "hidden": { "expr": "sel != 16" },
+                    "at": { "x": 64.55, "y": { "expr": "50.64 - kw16 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw17", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 17" },
+                    "at": { "x": 67.79, "y": { "expr": "55.14 - kw17 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "17:00",
+                    "hidden": { "expr": "sel != 17" },
+                    "at": { "x": 67.79, "y": { "expr": "49.14 - kw17 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw18", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 18" },
+                    "at": { "x": 71.02, "y": { "expr": "53.65 - kw18 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "18:00",
+                    "hidden": { "expr": "sel != 18" },
+                    "at": { "x": 71.02, "y": { "expr": "47.65 - kw18 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw19", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 19" },
+                    "at": { "x": 74.26, "y": { "expr": "52.16 - kw19 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "19:00",
+                    "hidden": { "expr": "sel != 19" },
+                    "at": { "x": 74.26, "y": { "expr": "46.16 - kw19 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw20", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 20" },
+                    "at": { "x": 77.49, "y": { "expr": "50.66 - kw20 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "20:00",
+                    "hidden": { "expr": "sel != 20" },
+                    "at": { "x": 77.49, "y": { "expr": "44.66 - kw20 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw21", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 21" },
+                    "at": { "x": 80.73, "y": { "expr": "49.17 - kw21 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "21:00",
+                    "hidden": { "expr": "sel != 21" },
+                    "at": { "x": 80.73, "y": { "expr": "43.17 - kw21 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw22", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 22" },
+                    "at": { "x": 83.96, "y": { "expr": "47.67 - kw22 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "22:00",
+                    "hidden": { "expr": "sel != 22" },
+                    "at": { "x": 83.96, "y": { "expr": "41.67 - kw22 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "tag",
+                    "text": { "$": "kw23", "min": 0, "max": 9.9, "step": 0.1 },
+                    "hidden": { "expr": "sel != 23" },
+                    "at": { "x": 87.2, "y": { "expr": "46.18 - kw23 * 9.18" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "axis",
+                    "text": "23:00",
+                    "hidden": { "expr": "sel != 23" },
+                    "at": { "x": 87.2, "y": { "expr": "40.18 - kw23 * 9.18" } }
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "id": "pick0",
+                "class": "pick",
+                "at": [12.8, 68.69],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot0", "front0", "side0", "cap0"],
+                "on": { "tap": { "set": { "sel": 0 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick1",
+                "class": "pick",
+                "at": [16.04, 67.19],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot1", "front1", "side1", "cap1"],
+                "on": { "tap": { "set": { "sel": 1 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick2",
+                "class": "pick",
+                "at": [19.27, 65.7],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot2", "front2", "side2", "cap2"],
+                "on": { "tap": { "set": { "sel": 2 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick3",
+                "class": "pick",
+                "at": [22.51, 64.2],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot3", "front3", "side3", "cap3"],
+                "on": { "tap": { "set": { "sel": 3 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick4",
+                "class": "pick",
+                "at": [25.74, 62.71],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot4", "front4", "side4", "cap4"],
+                "on": { "tap": { "set": { "sel": 4 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick5",
+                "class": "pick",
+                "at": [28.98, 61.21],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot5", "front5", "side5", "cap5"],
+                "on": { "tap": { "set": { "sel": 5 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick6",
+                "class": "pick",
+                "at": [32.21, 59.72],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot6", "front6", "side6", "cap6"],
+                "on": { "tap": { "set": { "sel": 6 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick7",
+                "class": "pick",
+                "at": [35.45, 58.23],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot7", "front7", "side7", "cap7"],
+                "on": { "tap": { "set": { "sel": 7 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick8",
+                "class": "pick",
+                "at": [38.68, 56.73],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot8", "front8", "side8", "cap8"],
+                "on": { "tap": { "set": { "sel": 8 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick9",
+                "class": "pick",
+                "at": [41.91, 55.24],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot9", "front9", "side9", "cap9"],
+                "on": { "tap": { "set": { "sel": 9 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick10",
+                "class": "pick",
+                "at": [45.15, 53.74],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot10", "front10", "side10", "cap10"],
+                "on": { "tap": { "set": { "sel": 10 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick11",
+                "class": "pick",
+                "at": [48.38, 52.25],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot11", "front11", "side11", "cap11"],
+                "on": { "tap": { "set": { "sel": 11 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick12",
+                "class": "pick",
+                "at": [51.62, 50.75],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot12", "front12", "side12", "cap12"],
+                "on": { "tap": { "set": { "sel": 12 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick13",
+                "class": "pick",
+                "at": [54.85, 49.26],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot13", "front13", "side13", "cap13"],
+                "on": { "tap": { "set": { "sel": 13 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick14",
+                "class": "pick",
+                "at": [58.09, 47.76],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot14", "front14", "side14", "cap14"],
+                "on": { "tap": { "set": { "sel": 14 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick15",
+                "class": "pick",
+                "at": [61.32, 46.27],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot15", "front15", "side15", "cap15"],
+                "on": { "tap": { "set": { "sel": 15 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick16",
+                "class": "pick",
+                "at": [64.55, 44.77],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot16", "front16", "side16", "cap16"],
+                "on": { "tap": { "set": { "sel": 16 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick17",
+                "class": "pick",
+                "at": [67.79, 43.28],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot17", "front17", "side17", "cap17"],
+                "on": { "tap": { "set": { "sel": 17 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick18",
+                "class": "pick",
+                "at": [71.02, 41.79],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot18", "front18", "side18", "cap18"],
+                "on": { "tap": { "set": { "sel": 18 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick19",
+                "class": "pick",
+                "at": [74.26, 40.29],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot19", "front19", "side19", "cap19"],
+                "on": { "tap": { "set": { "sel": 19 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick20",
+                "class": "pick",
+                "at": [77.49, 38.8],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot20", "front20", "side20", "cap20"],
+                "on": { "tap": { "set": { "sel": 20 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick21",
+                "class": "pick",
+                "at": [80.73, 37.3],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot21", "front21", "side21", "cap21"],
+                "on": { "tap": { "set": { "sel": 21 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick22",
+                "class": "pick",
+                "at": [83.96, 35.81],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot22", "front22", "side22", "cap22"],
+                "on": { "tap": { "set": { "sel": 22 } } }
+              },
+              {
+                "type": "box",
+                "id": "pick23",
+                "class": "pick",
+                "at": [87.2, 34.31],
+                "width": "7%",
+                "height": "43%",
+                "hit_items": ["slot23", "front23", "side23", "cap23"],
+                "on": { "tap": { "set": { "sel": 23 } } }
+              }
+            ]
+          },
+          { "type": "spacer", "grow": 1, "when": { "round": { "hidden": true } } }
+        ]
+      }
+    ]
+  }
+}
