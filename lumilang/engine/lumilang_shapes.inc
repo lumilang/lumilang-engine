@@ -70,8 +70,8 @@ enum { RUN_FLAT = 1, RUN_NESTED = 2 };
 #define RUNS_MAX 63u
 
 /* What a run's instances take from their indexes, laid out once at each layout (run_tabulate()): instance t's place
- * and turn are its record's plus t x step, or kept in `per`: (RV_PLACE) places as int16 x, y, then (RV_TURN) turns as
- * floats, then (RV_HIDE) a hidden bit each. */
+ * and turn are its record's plus t x step, or kept in `per`: (RV_PLACE) places as int16 x, y, then (RV_SIZE) the box's
+ * size less the record's as int16 w, h, then (RV_TURN) turns as floats, then (RV_HIDE) a hidden bit each. */
 typedef struct {
     uint8_t varies;   /* RV_* */
     uint8_t kind;     /* how its instances differ, run_kind(): decided by the document, once */
@@ -79,7 +79,7 @@ typedef struct {
     float turn_step;
     void *per;
 } shapes_run_t;
-enum { RV_PLACE = 1, RV_TURN = 2, RV_HIDE = 4, RV_LOOSE = 8 };   /* RV_LOOSE: read per frame, as built */
+enum { RV_PLACE = 1, RV_TURN = 2, RV_HIDE = 4, RV_LOOSE = 8, RV_SIZE = 16 };   /* RV_LOOSE: read per frame, as built */
 #define SHAPES_REPS_MAX 255
 
 /* g->ord[k]: the k-th shape is g->st[ord] or, with ORD_DYN, g->dyn[ord & ~ORD_DYN]. */
@@ -547,26 +547,38 @@ static inline bool run_bit(const uint32_t *bits, uint32_t instance) { return bit
 
 static inline uint32_t run_words(uint32_t count) { return (count + 31u) / 32u; }
 
-/* Instance `instance`'s box from its run's table, grown by `grow` on every side. */
-static inline lv_area_t run_box(const shapes_run_t *table, const shape_st_t *record, uint32_t instance, int32_t grow)
+/* Where run table `table` of `count` instances keeps its `part` (one RV_PLACE, RV_SIZE, RV_TURN or RV_HIDE), in the
+ * order they are named there. */
+static inline const void *run_part(const shapes_run_t *table, uint32_t count, uint8_t part)
 {
-    const int16_t *places = (table->varies & RV_PLACE) ? (const int16_t *) table->per : NULL;
+    size_t at = 0;
+    if (part != RV_PLACE && (table->varies & RV_PLACE)) at += count * 2u * sizeof(int16_t);
+    if ((part == RV_TURN || part == RV_HIDE) && (table->varies & RV_SIZE)) at += count * 2u * sizeof(int16_t);
+    if (part == RV_HIDE && (table->varies & RV_TURN)) at += count * sizeof(float);
+    return (const char *) table->per + at;
+}
+
+/* Instance `instance`'s box from its run's table of `count`, grown by `grow` on every side. */
+static inline lv_area_t run_box(const shapes_run_t *table, uint32_t count, const shape_st_t *record, uint32_t instance, int32_t grow)
+{
+    const int16_t *places = (table->varies & RV_PLACE) ? (const int16_t *) run_part(table, count, RV_PLACE) : NULL;
+    const int16_t *sizes = (table->varies & RV_SIZE) ? (const int16_t *) run_part(table, count, RV_SIZE) : NULL;
     int32_t dx = places ? places[2u * instance] : (int32_t) instance * table->step_x;
     int32_t dy = places ? places[2u * instance + 1u] : (int32_t) instance * table->step_y;
-    return (lv_area_t) { record->x1 + dx - grow, record->y1 + dy - grow, record->x2 + dx + grow, record->y2 + dy + grow };
+    int32_t wider = sizes ? sizes[2u * instance] : 0, taller = sizes ? sizes[2u * instance + 1u] : 0;
+    return (lv_area_t) { record->x1 + dx - grow, record->y1 + dy - grow, record->x2 + dx + wider + grow, record->y2 + dy + taller + grow };
 }
 
 /* What a run's table holds for instance `instance` of `count`: whether it is hidden, and its turn (a line's). */
 static inline bool run_hidden(const shapes_run_t *table, uint32_t count, uint32_t instance)
 {
-    size_t at = ((table->varies & RV_PLACE) ? count * 2u * sizeof(int16_t) : 0u) + ((table->varies & RV_TURN) ? count * sizeof(float) : 0u);
-    return (table->varies & RV_HIDE) && run_bit((const uint32_t *) ((const char *) table->per + at), instance);
+    return (table->varies & RV_HIDE) && run_bit((const uint32_t *) run_part(table, count, RV_HIDE), instance);
 }
 
 static inline float run_turn(const shapes_run_t *table, uint32_t count, const shape_st_t *record, uint32_t instance)
 {
-    const float *turns = (const float *) ((const char *) table->per + ((table->varies & RV_PLACE) ? count * 2u * sizeof(int16_t) : 0u));
-    return (table->varies & RV_TURN) ? turns[instance] : record->l.rot + (float) instance * table->turn_step;
+    return (table->varies & RV_TURN) ? ((const float *) run_part(table, count, RV_TURN))[instance]
+                                     : record->l.rot + (float) instance * table->turn_step;
 }
 
 /* Instance `instance` of a run of `count` placed from `table` against `record` over `placed`, the template
@@ -577,7 +589,7 @@ static bool run_place_at(const shapes_run_t *table, uint32_t count, const shape_
 {
     if (table->varies & RV_LOOSE) return false;
     placed->hidden = run_hidden(table, count, instance);
-    placed->box = run_box(table, record, instance, 0);
+    placed->box = run_box(table, count, record, instance, 0);
     if (placed->ld) placed->ld->rot = run_turn(table, count, record, instance);
     shape_place(placed);
     return true;
@@ -873,7 +885,7 @@ static shape_t *run_instance_table(ctx_t *context, shapes_t *group, uint16_t sha
     repeat_scope_swap(context, &scope);
     if (!known || !known->hide || !instance) placed->hidden = lumiv_ok(hid) && truthy(context, hid);   /* else the record's */
     if (held) {
-        placed->box = run_box(held, record, instance, 0);
+        placed->box = run_box(held, run_instances(&group->rep[placed->rep - 1]), record, instance, 0);
         if (placed->ld) placed->ld->rot = run_turn(held, run_instances(&group->rep[placed->rep - 1]), record, instance);
     } else {
         run_instance_read(context, group, record, placed, node, instance, known);
@@ -1039,7 +1051,7 @@ static shape_t *run_instance(ctx_t *context, const shapes_t *group, uint16_t sha
 }
 
 /* What run_tabulate() reads per instance: places against the record, turns, hidden bits; which of them step evenly. */
-typedef struct { int16_t *place; float *turn; uint32_t *hide; bool even, turns, hides; } run_read_t;
+typedef struct { int16_t *place, *size; float *turn; uint32_t *hide; bool even, turns, hides, sizes; } run_read_t;
 
 /* Instance `instance`, `placed`, noted in `read` against `record`, instance 1 setting `made`'s steps; false where its
  * box's size is not the record's or its place leaves int16. */
@@ -1048,13 +1060,15 @@ static bool run_read(const shape_st_t *record, const shape_t *placed, uint32_t i
     int32_t dx = placed->box.x1 - record->x1, dy = placed->box.y1 - record->y1;
     float base = placed->ld ? record->l.rot : 0.0f, turn = placed->ld ? placed->ld->rot : 0.0f;
     if (instance == 1) *made = (shapes_run_t) { .step_x = (int16_t) dx, .step_y = (int16_t) dy, .turn_step = turn - base };
-    if (dx != (int16_t) dx || dy != (int16_t) dy || placed->box.x2 - placed->box.x1 != record->x2 - record->x1
-        || placed->box.y2 - placed->box.y1 != record->y2 - record->y1)
-        return false;
+    int32_t wider = placed->box.x2 - placed->box.x1 - (record->x2 - record->x1), taller = placed->box.y2 - placed->box.y1 - (record->y2 - record->y1);
+    if (dx != (int16_t) dx || dy != (int16_t) dy || wider != (int16_t) wider || taller != (int16_t) taller) return false;
     read->even &= dx == (int32_t) instance * made->step_x && dy == (int32_t) instance * made->step_y;
     read->turns &= turn == base + (float) instance * made->turn_step;
     read->place[2u * instance] = (int16_t) dx;
     read->place[2u * instance + 1u] = (int16_t) dy;
+    read->size[2u * instance] = (int16_t) wider;
+    read->size[2u * instance + 1u] = (int16_t) taller;
+    read->sizes |= wider || taller;
     read->turn[instance] = turn;
     read->hide[instance / 32u] |= (uint32_t) placed->hidden << (instance % 32u);
     read->hides |= placed->hidden;
@@ -1075,14 +1089,15 @@ static bool run_read_fast(const run_known_t *known, const shape_t *placed, uint3
  * without memory, `per` freed. */
 static bool run_keep(char *per, uint32_t count, const run_read_t *read, shapes_run_t *made)
 {
-    size_t places = read->even ? 0u : count * 2u * sizeof(int16_t), turns = read->turns ? 0u : count * sizeof(float);
-    size_t hide = read->hides ? run_words(count) * sizeof(uint32_t) : 0u;
-    memmove(per + places, read->turn, turns);
-    memmove(per + places + turns, read->hide, hide);
-    made->per = places + turns + hide ? lumilang_realloc(per, places + turns + hide) : NULL;
+    size_t places = read->even ? 0u : count * 2u * sizeof(int16_t), sizes = read->sizes ? count * 2u * sizeof(int16_t) : 0u;
+    size_t turns = read->turns ? 0u : count * sizeof(float), hide = read->hides ? run_words(count) * sizeof(uint32_t) : 0u;
+    memmove(per + places, read->size, sizes);
+    memmove(per + places + sizes, read->turn, turns);
+    memmove(per + places + sizes + turns, read->hide, hide);
+    made->per = places + sizes + turns + hide ? lumilang_realloc(per, places + sizes + turns + hide) : NULL;
     if (!made->per) free(per);
-    made->varies = (uint8_t) ((places ? RV_PLACE : 0) | (turns ? RV_TURN : 0) | (hide ? RV_HIDE : 0));
-    return made->per || !(places + turns + hide);
+    made->varies = (uint8_t) ((places ? RV_PLACE : 0) | (sizes ? RV_SIZE : 0) | (turns ? RV_TURN : 0) | (hide ? RV_HIDE : 0));
+    return made->per || !(places + sizes + turns + hide);
 }
 
 /* Every instance of run `shape` read once with its indexes into the table `made`, so a band places them without reading
@@ -1096,8 +1111,9 @@ static void run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape, shapes
     shapes_run_t made = { 0 }, was = *table;
     uint32_t count = run_instances(record_run(group, record)), places = count * 2u * sizeof(int16_t);
     *table = (shapes_run_t) { .varies = RV_LOOSE };
-    char *per = lumilang_calloc(1, places + count * sizeof(float) + run_words(count) * sizeof(uint32_t));
-    run_read_t read = { (int16_t *) per, (float *) (per + places), (uint32_t *) (per + places + count * sizeof(float)), true, true, false };
+    char *per = lumilang_calloc(1, 2u * places + count * sizeof(float) + run_words(count) * sizeof(uint32_t));
+    run_read_t read = { (int16_t *) per, (int16_t *) (per + places), (float *) (per + 2u * places), (uint32_t *) (per + 2u * places + count * sizeof(float)),
+                        true, true, false, false };
     run_known_t known = { 0 };
     shape_t view;
     shape_ld_t line;
@@ -1644,7 +1660,7 @@ static bool run_repaint(const shapes_t *group, uint16_t shape, const shape_st_t 
     const shape_st_t *record = &group->st[group->ord[shape]];
     uint32_t count = run_instances(record_run(group, record));
     bool line = !(record->flags & ST_BOX);
-    lv_area_t left = run_box(before, was, instance, 0), took = run_box(now, record, instance, 0);
+    lv_area_t left = run_box(before, count, was, instance, 0), took = run_box(now, count, record, instance, 0);
     bool box_same = !memcmp(&left, &took, sizeof left), hidden_was = run_hidden(before, count, instance);
     bool in_place = box_same && (!line || run_turn(before, count, was, instance) == run_turn(now, count, record, instance));
     bool hidden_now = run_hidden(now, count, instance);
@@ -2976,17 +2992,20 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
 }
 
 
-/* The one child of `repeat` when it has one and no `binding`; else none. */
-static lumiv_t run_only(lumiv_t repeat)
+/* The one child of `repeat` when it has one, and a `binding` only if `bound` and none of its names eases (an eased
+ * name has a slot an instance); else none. */
+static lumiv_t run_only(lumiv_t repeat, bool bound)
 {
-    lumiv_t only = lumiv_none();
+    lumiv_t only = lumiv_none(), binding = lumiv_get(repeat, LUMIK_BINDING);
     unsigned children = 0;
-    if (lumiv_ok(lumiv_get(repeat, LUMIK_BINDING))) return lumiv_none();
+    if (lumiv_ok(binding) && !bound) return lumiv_none();
+    LUMIV_FOREACH(name, binding) if (lumiv_eased(name)) return lumiv_none();
     LUMIV_FOREACH(child, lumiv_get(repeat, LUMIK_CHILDREN)) if (children++ == 0) only = child;
     return children == 1 ? only : lumiv_none();
 }
 
-/* What `node` of a run's repeat chain reads outside the `leaf`'s `at`, `hidden` and `rotate`. */
+/* What `node` of a run's repeat chain reads outside the `leaf`'s `at`, `hidden`, `rotate` and sides, and the `binding`
+ * of the repeat. */
 /* @cost O(nodes x xnames x names) per repeat; as value_reads */
 static uint8_t run_other_reads(lumiv_t node, lumiv_t leaf)
 {
@@ -2995,17 +3014,17 @@ static uint8_t run_other_reads(lumiv_t node, lumiv_t leaf)
         uint16_t key = lumiv_key(part);
         if (node.h != leaf.h && key == LUMIK_CHILDREN) {
             LUMIV_FOREACH(child, part) reads |= run_other_reads(child, leaf);
-        } else if (node.h != leaf.h || (key != LUMIK_AT && key != LUMIK_HIDDEN && key != LUMIK_ROTATE)) {
+        } else if (node.h != leaf.h ? key != LUMIK_BINDING : (key != LUMIK_AT && key != LUMIK_HIDDEN && key != LUMIK_ROTATE && key != LUMIK_WIDTH && key != LUMIK_HEIGHT)) {
             reads |= value_reads(node.d, part);
         }
     }
     return reads;
 }
 
-/* Whether `repeat` reads state only in its `leaf`'s `at`, `hidden` and `rotate`, which a run's table keeps for each
- * instance and reads again when a key moves (run_update()), and elsewhere reads nothing but its indexes, as value_reads()
- * finds with its `as` the outer one; and whose `leaf` has packed points, as a record's are. A size, a paint or a point
- * that reads is kept per instance in a shape_t, and an eased value has a slot an instance. */
+/* Whether `repeat` reads state only in its `leaf`'s `at`, sides, `hidden` and `rotate` and in its own `binding`, which a
+ * run's table keeps for each instance and reads again when a key moves (run_update()), and elsewhere reads nothing but
+ * its indexes, as value_reads() finds with its `as` the outer one; and whose `leaf` has packed points, as a record's are.
+ * A paint or a point that reads is kept per instance in a shape_t, and an eased value has a slot an instance. */
 /* @cost O(nodes x xnames x names) per repeat; as value_reads */
 static bool run_reads_boxes(lumiv_t repeat, lumiv_t leaf)
 {
@@ -3013,21 +3032,22 @@ static bool run_reads_boxes(lumiv_t repeat, lumiv_t leaf)
     lumiv_t as = lumiv_get(repeat, LUMIK_AS), points = lumiv_get(leaf, LUMIK_POINTS);
     s_build_as = lumiv_is_str(as) ? as.h : 0;
     bool eased = false;
-    LUMIV_FOREACH(part, leaf) eased |= (lumiv_key(part) == LUMIK_AT || lumiv_key(part) == LUMIK_HIDDEN || lumiv_key(part) == LUMIK_ROTATE) && lumiv_eased(part);
+    LUMIV_FOREACH(part, leaf) eased |= (lumiv_key(part) == LUMIK_AT || lumiv_key(part) == LUMIK_HIDDEN || lumiv_key(part) == LUMIK_ROTATE
+                                     || lumiv_key(part) == LUMIK_WIDTH || lumiv_key(part) == LUMIK_HEIGHT) && lumiv_eased(part);
     bool fits = !run_other_reads(repeat, leaf) && !(eased && value_reads(repeat.d, repeat));
     s_build_as = outer;
     return fits && (!lumiv_ok(points) || lumiv_packed_len(points));
 }
 
 /* The line, polygon or box a top-level `repeat` repeats, when it can be one template record: the repeat (and the one it nests,
- * if any) has that one child and no `binding`, its class takes no condition and it reads state only where
- * run_reads_boxes() allows; else none. shapes_run() confirms it on instance 0. */
+ * if any) has that one child and, flat, a `binding` none of whose names eases, its class takes no condition and it reads
+ * state only where run_reads_boxes() allows; else none. shapes_run() confirms it on instance 0. */
 /* @cost O(nodes x xnames x names) per repeat; as run_reads_boxes */
 static lumiv_t run_leaf(lumiv_t repeat, bool *nested)
 {
-    lumiv_t leaf = run_only(repeat);
+    lumiv_t leaf = run_only(repeat, true);
     *nested = lumiv_ok(leaf) && is_repeat(leaf);
-    if (*nested) leaf = run_only(leaf);
+    if (*nested) leaf = lumiv_ok(lumiv_get(repeat, LUMIK_BINDING)) ? lumiv_none() : run_only(leaf, false);
     if (!lumiv_ok(leaf) || is_repeat(leaf)) return lumiv_none();
     if (repeat_count(repeat) * (*nested ? repeat_count(lumiv_at(lumiv_get(repeat, LUMIK_CHILDREN), 0)) : 1) < 1) return lumiv_none();   /* no instance: nothing to template */
     int type = lumiv_vocab(lumiv_get(leaf, LUMIK_TYPE));
