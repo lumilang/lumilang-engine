@@ -6,14 +6,14 @@
 
 SAME: each group draws the framebuffer of its twin, a `box` holding the same
 children as widgets, in colour and mono - LED cells lit and dimmed by a
-conditional class, a bordered, rounded, gradient and faded box, and rotated
-polygon petals with a stroked line. DIFFERENT: a state that relights cells
+conditional class, a bordered, rounded, gradient and faded box, rotated
+polygon petals with a stroked line, and labels: classed, bound, faded, turned by `at` and hidden. DIFFERENT: a state that relights cells
 changes the frame, so SAME cannot pass on a group that ignores its state.
 MOVING: a level read from `tick`, and one eased between two states, each
 draws at a given tick what a fixed level draws. KEYS: random state sequences
 patched in, each moving a few keys (read ones and one nothing reads), draw
 what a fresh build of the last state draws, over the ways a shape reads state:
-`expr`, `$`, a conditional class (one whose branches read a key its points read too, #1648), `hidden`, a repeat's `i` and `binding` array,
+`expr`, `$`, a conditional class (one whose branches read a key its points read too, #1648), `hidden`, a label's text, a repeat's `i` and `binding` array,
 the group's eased `binding`, a component's scoped keys and a `/` key (#1608). NESTED: fixtures/shapes_nested_grid
 draws what its grid written out draws, colour, `at` and `hidden` from both indexes. INREPEAT: a group inside a repeat of cells, hidden by
 the repeat's own binding, draws what its box twin draws, built fresh and patched. HUGGED: a group with an `expr` share
@@ -45,6 +45,8 @@ CLASSES = {
     "faint": {"background_color": "danger", "opacity": 40},
     "petal": {"fill_color": "accent"},
     "rim": {"stroke_color": "fg", "stroke_width": "0.5mm"},
+    "tag": {"font": "caption", "color": "accent"},
+    "ghost": {"font": "title", "color": "danger", "opacity": 40},
 }
 
 CELL = {"type": "box", "width": "2.2mm", "height": "1.2mm",
@@ -62,11 +64,18 @@ PANELS = [
     ("petals", [{"type": "repeat", "count": 8, "children": [PETAL]},
                 {"type": "line", "class": "rim", "width": "100%", "height": "100%",
                  "points": [[10, 90], [50, 10], [90, 90]]}]),
+    ("texts", [{"type": "box", "class": "card", "width": "80%", "height": "20%", "at": [50, 15]},
+               {"type": "label", "class": "tag", "text": "Kitchen", "at": [50, 15]},
+               {"type": "label", "text": {"$": "word"}, "at": [40, 40]},
+               {"type": "repeat", "count": 3, "children": [
+                   {"type": "label", "class": "ghost", "text": "88", "at": {"radius": 30, "angle": {"expr": "i * 120 + spin"}}}]},
+               {"type": "label", "text": "shown", "hidden": {"expr": "lvl < 5"}, "at": [50, 90]}]),
 ]
 
 
 KEY_CLASSES = {"lit": {"background_color": "ok"}, "dim": {"background_color": "surface_3"},
-               "p": {"fill_color": "accent"}, "s": {"stroke_color": "fg", "stroke_width": 2}, "q": {"fill_color": "danger"}}
+               "p": {"fill_color": "accent"}, "s": {"stroke_color": "fg", "stroke_width": 2}, "q": {"fill_color": "danger"},
+               "hot": {"color": "danger", "font": "title"}, "cold": {"color": "accent"}}
 DIAL = {"root": {"type": "shapes", "width": 60, "height": 60, "binding": {"turn": {"expr": "v * 10"}}, "children": [
     {"type": "box", "width": 8, "height": 8, "class": {"expr": "turn > 50", "then": "lit", "else": "dim"},
      "at": {"x": {"expr": "turn / 4"}, "y": {"expr": "/g * 10"}}},
@@ -83,6 +92,8 @@ MIXED = {"lumilang": 1, "id": "keys", "classes": KEY_CLASSES, "components": {"di
                   "hidden": {"$": "hb", "eq": 1}, "points": [[60, 20], [80, {"expr": "20 + b * 5"}], [100, 20]]},
                  {"type": "line", "class": "s", "width": "100%", "height": "100%",
                   "points": [[{"expr": "c * 5"}, 90], [{"expr": "c * 5 + 30"}, 100]]},
+                 {"type": "label", "text": {"$": "a"}, "hidden": {"$": "hb", "eq": 1},
+                  "class": {"expr": "c > 10", "then": "hot", "else": "cold"}, "at": {"x": {"expr": "a * 10 + 20"}, "y": 30}},
                  {"type": "polygon", "width": "100%", "height": "100%",
                   "class": ["p", {"expr": "a > 3", "then": "q"}, {"expr": "c > 10", "then": "s"}],
                   "points": [[{"expr": "c * 4"}, 60], [{"expr": "c * 4 + 20"}, 60], [{"expr": "c * 4 + 10"}, 75]]}]},
@@ -281,9 +292,9 @@ def main():
     tmp = Path(args.keep or tempfile.mkdtemp())
     tmp.mkdir(parents=True, exist_ok=True)
     for display in ("colour", "mono"):
-        a = render(tmp, "group", doc(True), {"lvl": 9, "spin": 10}, display)
-        b = render(tmp, "widgets", doc(False), {"lvl": 9, "spin": 10}, display)
-        c = render(tmp, "group-relit", doc(True), {"lvl": 4, "spin": 10}, display)
+        a = render(tmp, "group", doc(True), {"lvl": 9, "spin": 10, "word": "Hallo"}, display)
+        b = render(tmp, "widgets", doc(False), {"lvl": 9, "spin": 10, "word": "Hallo"}, display)
+        c = render(tmp, "group-relit", doc(True), {"lvl": 4, "spin": 10, "word": "Hallo"}, display)
         check(a is not None and a == b, f"{display}: a group draws other than its widget twin")
         check(a is not None and a != c, f"{display}: relighting the group's cells changed nothing")
     at = ("--tick", "650")

@@ -69,7 +69,7 @@ Core types in v1:
 | `polygon` | A closed, filled shape through its own `points` (§5), the last point joined back to the first; its outline strokes only when a class states one. |
 | `image` | A picture in the panel's own pixel format, blitted as it is, or a placeholder naming `alt` while it is not there (§5). |
 | `repeat` | Draws nothing: its children are built `count` times in its place (§6). |
-| `shapes` | One widget that draws its `box`, `polygon`, `line` and `repeat` children itself, or with a `camera` a 3D scene; none of them is a widget (§5). |
+| `shapes` | One widget that draws its `box`, `polygon`, `line`, `label` and `repeat` children itself, or with a `camera` a 3D scene; none of them is a widget (§5). |
 | `input` | A single line of text the panel's own keyboard types into: text, password or PIN (§7, Text entry). |
 
 A device declares the types it understands in its capability manifest; the
@@ -601,7 +601,7 @@ area a shape covers, not its number of points. The docs site's polygons page
 ### A group draws many shapes as one widget
 
 A `shapes` node is one widget. It draws its children itself, in document
-order: rectangles, polygons and lines that take no touch and join no layout.
+order: rectangles, polygons, lines and texts that take no touch and join no layout.
 A later child paints over an earlier one, as a box's children do, so a scene
 is built back to front: wall and floor, what lies on the floor, then a
 translucent overlay (light, shadow, a reflection) on that surface, then what
@@ -619,13 +619,14 @@ A meter's cells cost the pool one object rather than one each (`UI-59`):
 
 | | |
 |---|---|
-| Children | `box`, a filled rectangle painted by its class (background, gradient, border, radius, `opacity`); `polygon` and `line` with `points` and `rotate`, filled and stroked at their class's `opacity`; `repeat` of these, and of repeats one level deep (below). |
+| Children | `box`, a filled rectangle painted by its class (background, gradient, border, radius, `opacity`); `polygon` and `line` with `points` and `rotate`, filled and stroked at their class's `opacity`; `label`, a line of text (below); `repeat` of these, and of repeats one level deep (below). |
 | Box | `at`, the child's centre in the group (default `[50, 50]`), and `width`/`height` in pixels, millimetres, `%` of the group or `fill`, also from a class, default 100%. Any of them may be a binding. |
 | Paint | Only through `class` and `style`, conditions included; `hidden` hides a child. |
+| Label | A `label` child is one line of text: `text` a string or a `$` reading, its box the text's size, centred on `at`; font, `color` and `opacity` from its class. It takes no size, pick, alignment or overflow, and costs a 28-byte record and its text, not a widget. |
 | `binding` | Named values computed once per update and read by name in every expression inside, a `$` or an `expr`, each with its own `ease`. A repeat's own `binding` name wins. |
 | `g.uptime` | Any expression inside may read it; the group then updates every frame. |
 | Size | At most 1024 shapes once every repeat, nested ones included, is expanded; a shape's storage is sized to the document, not to a fixed table. The schema's `children` cap is the same 1024, and lumilangcheck's count (repeats expanded) is the verdict past it; the device, which draws none of it, logs F102. A group also takes at most 255 repeat entries, one per repeat or, with `as`, one per outer instance of each inner repeat or run of shapes; past them both refuse it alike (F113). |
-| Refused | An `id` on a child outside a camera group, `on` or `drag` on a child, text, controls, rows, a nested group, a group inside an `each`, a repeat three deep (F112: not drawn), a repeat holding one without `as` or with a `binding`, an `ease` under one, and a class on a child that states `while`, `padding` or a layout key other than `width`/`height`. |
+| Refused | An `id` on a child outside a camera group, `on` or `drag` on a child, controls, rows, a nested group, a group inside an `each`, a repeat three deep (F112: not drawn), a repeat holding one without `as` or with a `binding`, an `ease` under one, and a class on a child that states `while`, `padding` or a layout key other than `width`/`height`. |
 | In a repeat | A group may sit inside a `repeat` of boxes (one group per copy, built only while shown), reading that repeat's `binding` names in its own shapes: a `hidden` of `code != 3` hides the group. A repeat or `binding` of the group itself cannot read the outer repeat's names (lumilangcheck refuses it). |
 
 A state change, an ease frame or a frame of `g.uptime` re-reads what moves. A

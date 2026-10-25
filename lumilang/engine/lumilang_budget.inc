@@ -718,7 +718,7 @@ static void shapes_radii(mask_radii_t *radii, const shapes_t *group)
             box = shape->box, radius = shape->paint.radius, border = shape->paint.border_w;
         } else {
             const shape_st_t *shape = &group->st[group->ord[order]];
-            if (!(shape->flags & ST_BOX) || (shape->flags & ST_HIDDEN)) continue;
+            if (!st_box(shape) || (shape->flags & ST_HIDDEN)) continue;
             box = (lv_area_t) { shape->x1, shape->y1, shape->x2, shape->y2 }, radius = shape->b.radius, border = shape->b.border_w;
         }
         box_radii(radii, radius, LV_MIN(lv_area_get_width(&box), lv_area_get_height(&box)) / 2, border);

@@ -137,7 +137,89 @@
   "expect": "ok"
  },
  {
-  "name": "a label inside a group",
+  "name": "a label inside a group, bound, classed and placed",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "classes": {
+    "lit": {
+     "background_color": "ok"
+    },
+    "dim": {
+     "background_color": "ok",
+     "background_opacity": 25
+    },
+    "tag": {
+     "font": "caption",
+     "color": "accent",
+     "opacity": 60
+    }
+   },
+   "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+     {
+      "type": "shapes",
+      "id": "g",
+      "width": "10mm",
+      "height": "20mm",
+      "binding": {
+       "level": {
+        "expr": "clamp(lvl + 2 * sin(g.uptime / 4), 0, 14)",
+        "ease": "follow"
+       }
+      },
+      "children": [
+       {
+        "type": "label",
+        "text": "x"
+       },
+       {
+        "type": "label",
+        "text": {
+         "$": "lvl"
+        },
+        "class": "tag",
+        "at": {
+         "radius": 40,
+         "angle": {
+          "expr": "level * 10"
+         }
+        },
+        "hidden": {
+         "expr": "lvl > 9"
+        }
+       },
+       {
+        "type": "repeat",
+        "count": 3,
+        "children": [
+         {
+          "type": "label",
+          "text": "o",
+          "at": {
+           "x": {
+            "expr": "i * 30 + 20"
+           },
+           "y": 50
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "lvl": 5
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "a label inside a group that states its own width",
   "doc": {
    "lumilang": 1,
    "id": "s",
@@ -169,6 +251,102 @@
       "children": [
        {
         "type": "label",
+        "text": "x",
+        "width": "40%"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "lvl": 5
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "a label inside a group whose text is a pick",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "classes": {
+    "lit": {
+     "background_color": "ok"
+    },
+    "dim": {
+     "background_color": "ok",
+     "background_opacity": 25
+    }
+   },
+   "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+     {
+      "type": "shapes",
+      "id": "g",
+      "width": "10mm",
+      "height": "20mm",
+      "binding": {
+       "level": {
+        "expr": "clamp(lvl + 2 * sin(g.uptime / 4), 0, 14)",
+        "ease": "follow"
+       }
+      },
+      "children": [
+       {
+        "type": "label",
+        "text": {
+         "$": "lvl",
+         "gt": 3,
+         "then": "hi",
+         "else": "lo"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "lvl": 5
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "a button inside a group",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "classes": {
+    "lit": {
+     "background_color": "ok"
+    },
+    "dim": {
+     "background_color": "ok",
+     "background_opacity": 25
+    }
+   },
+   "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+     {
+      "type": "shapes",
+      "id": "g",
+      "width": "10mm",
+      "height": "20mm",
+      "binding": {
+       "level": {
+        "expr": "clamp(lvl + 2 * sin(g.uptime / 4), 0, 14)",
+        "ease": "follow"
+       }
+      },
+      "children": [
+       {
+        "type": "button",
         "text": "x"
        }
       ]

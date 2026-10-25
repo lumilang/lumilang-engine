@@ -51,6 +51,10 @@ this and see what it looks like".
   (`plugin/plugins/clock-faces/greenglow.lumi.json`) is the first, round
   and needle-bound; this one is linear and needle-free, the primitive's
   other real shape.
+- `scale-repeat/` — a 270-degree dial of 41 ticks and nine numbers, drawn by
+  one `shapes` group: the ticks as repeats of `line`, the numbers as `label`
+  records the group draws itself (UI-128), and a needle on top. The repeat
+  twin of an `lv_scale` dial that `benchmarks/arc-scale` measures.
 - `line-gauge/` — a tank-level gauge: a `bar` and, under it, a tick-mark
   scale built from nine `line` nodes through `lumilang/components.py`'s
   `axis()`. `line`'s first shipped use (#333), and deliberately the
