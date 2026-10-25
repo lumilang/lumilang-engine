@@ -6,11 +6,12 @@
 #define TEXT_DOTS_STALE 0xFFFEu   /* text, style or size moved since "..." was placed */
 #define TEXT_DOT_COUNT  3         /* lv_label's LV_LABEL_DOT_NUM */
 
-#ifndef LUMILANG_LVGL_MOCK   /* lvmock has no object classes: there a text is the mock's label, which keeps its text */
-
 _Static_assert(LUMILANG_TEXT_SCRATCH >= LUMILANG_TEXT_MAX + TEXT_DOT_COUNT, "a cut text and its dots");
-/* A cut text as drawn, shared with the dump's field text: all run on the LVGL task, and lv_draw_label copies it (text_local). */
+/* A cut text as drawn, shared with the dump's field text and a formatted text: all run on the LVGL task, and
+ * lv_draw_label copies it (text_local). */
 char lumilang_text_scratch[LUMILANG_TEXT_SCRATCH];
+
+#ifndef LUMILANG_LVGL_MOCK   /* lvmock has no object classes: there a text is the mock's label, which keeps its text */
 
 typedef struct {
     lv_obj_t base;
@@ -709,3 +710,23 @@ static void text_patch(lv_obj_t *object, const char *text) { lv_label_set_text(o
 static lv_obj_t *text_parent(lv_obj_t *handle) { return lv_obj_get_parent(handle); }
 
 #endif
+
+/* ---- the text object the panel's own screens draw with (lumilang.h) ---- */
+
+lv_obj_t *lumilang_text_create(lv_obj_t *parent) { return text_create(parent); }
+void lumilang_text_set(lv_obj_t *text, const char *string) { text_set(text, string); }
+const char *lumilang_text_get(lv_obj_t *text) { return text_get(text); }
+
+void lumilang_text_format(lv_obj_t *text, const char *format, ...)
+{
+    va_list arguments;
+    va_start(arguments, format);
+    vsnprintf(lumilang_text_scratch, LUMILANG_TEXT_MAX + 1, format, arguments);
+    va_end(arguments);
+    text_set(text, lumilang_text_scratch);
+}
+
+void lumilang_text_set_mode(lv_obj_t *text, lumilang_text_mode_t mode)
+{
+    text_mode_set(text, mode == LUMILANG_TEXT_CLIP ? LUMIVV_CLIP : mode == LUMILANG_TEXT_ELLIPSIS ? LUMIVV_ELLIPSIS : LUMIVV_WRAP);
+}

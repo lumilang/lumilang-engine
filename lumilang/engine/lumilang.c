@@ -605,8 +605,7 @@ const char *lumilang_err_name(lumilang_err_t code)
 static lv_obj_t *ground_label(lv_obj_t *screen)
 {
     style_ground(screen);
-    lv_obj_t *label = lv_label_create(screen);
-    lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
+    lv_obj_t *label = text_create(screen);
     lv_obj_set_width(label, LV_PCT(90));
     lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_obj_center(label);
@@ -621,8 +620,8 @@ static void reason_screen(lv_obj_t *screen, lumilang_err_t refused, lumilang_err
 {
     lv_obj_clean(screen);
     layers_clear();
-    lv_label_set_text_fmt(ground_label(screen), "Screen refused: %s\nPrevious screen not restored: %s",
-                          lumilang_err_name(refused), lumilang_err_name(restore));
+    lumilang_text_format(ground_label(screen), "Screen refused: %s\nPrevious screen not restored: %s",
+                      lumilang_err_name(refused), lumilang_err_name(restore));
 }
 
 /* Exactly as build() computes it. The range is the document's and does not
@@ -2226,7 +2225,7 @@ void lumilang_unload(void)
 void lumilang_unload_notice(const char *notice)
 {
     lv_obj_t *label = s_unloaded ? lv_obj_get_child(lv_screen_active(), 0) : NULL;
-    if (label && strcmp(lv_label_get_text(label), notice)) lv_label_set_text(label, notice);
+    if (label && strcmp(text_get(label), notice)) text_set(label, notice);
 }
 
 void lumilang_resume(void)

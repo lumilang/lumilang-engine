@@ -6,6 +6,7 @@
  * signature per root cause: one patchperf.known names passes, any other aborts as `lumilang-patchperf: SIGNATURE`.
  */
 #include <execinfo.h>
+#include "lumilang_dump.h"
 #include "luminode.h"
 
 #define SETTLE_FRAMES_MAX      60    /* the survey's: frames until four in a row draw nothing, at most 60 */
@@ -195,8 +196,8 @@ static void describe(lv_obj_t *widget, descriptions_t *out)
     lv_obj_get_coords(widget, &box);
     uint64_t hash = mixed(14695981039346656037ULL, (uint64_t) (uintptr_t) lv_obj_get_class(widget));
     hash = mixed(mixed(mixed(mixed(hash, (uint64_t) box.x1), (uint64_t) box.y1), (uint64_t) box.x2), (uint64_t) box.y2);
-    if (lv_obj_check_type(widget, &lv_label_class))
-        for (const char *character = lv_label_get_text(widget); character && *character; character++)
+    if (lumilang_text_is(widget))
+        for (const char *character = lumilang_text_get(widget); character && *character; character++)
             hash = mixed(hash, (uint8_t) *character);
     if (out->count == out->capacity) {
         out->capacity = out->capacity ? out->capacity * 2 : 256;

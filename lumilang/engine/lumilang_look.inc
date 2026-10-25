@@ -600,7 +600,7 @@ static bool look_frame(look_node_t *n, look_track_t *t, uint32_t now)
         t->flags &= (uint8_t) ~(LT_DRAWN | LT_HELD);
         return false;
     }
-    if (!(t->flags & LT_DRAWN) || !look_shown_same(n, t->lp, v, t->drawn)) {
+    if (!(t->flags & LT_DRAWN) || (t->flags & LT_HELD) || !look_shown_same(n, t->lp, v, t->drawn)) {   /* held: `drawn` is where the move began, not what the glass shows */
         look_put(n, t, v, false);
         t->drawn = v;
         t->flags = (uint8_t) ((t->flags | LT_DRAWN) & ~LT_HELD);

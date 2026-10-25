@@ -119,7 +119,6 @@
 #include <sys/socket.h>
 
 #include "lvgl.h"
-#include "lv_sysmon_neutralize.h"
 #include "images/icons_compiled.h"
 #include "misc/cache/instance/lv_image_cache.h"          /* lv_image_cache_drop() */
 #include "misc/cache/instance/lv_image_header_cache.h"   /* lv_image_header_cache_drop() */
@@ -193,11 +192,6 @@ static void display_open(int w, int h, int dpi, const char *shape)
     lv_display_set_buffers(s_disp, s_buf, s_buf2, (uint32_t) bytes,
                            s_partial ? LV_DISPLAY_RENDER_MODE_PARTIAL : LV_DISPLAY_RENDER_MODE_FULL);
     lv_display_set_default(s_disp);
-    /* lv_display_create() auto-shows lv_sysmon's own label whenever
-     * LV_USE_PERF_MONITOR is on (lv_sysmon_neutralize.h, @req UI-33) - a
-     * stray corner label would otherwise reach a design-sketch PNG this
-     * tool exists to produce. */
-    lv_sysmon_neutralize(s_disp);
     lumilang_icons_set(&icons_compiled);
     lumilang_set_dpi(dpi);
     lumilang_set_shape(shape ? shape : "rect");

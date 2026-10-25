@@ -158,6 +158,33 @@ static void dither_ramp(uint8_t *rgb, lv_color_t c1, lv_color_t c2, int h, int o
 
 /* ------------------------------------------------------------- translucency */
 
+/* A text drawn by lv_draw_label on a plain object, its string static: no image links lv_label (CAP-1). */
+static void text_draw(lv_event_t *event)
+{
+    lv_obj_t *object = lv_event_get_current_target(event);
+    lv_draw_label_dsc_t text;
+    lv_draw_label_dsc_init(&text);
+    lv_obj_init_draw_label_dsc(object, LV_PART_MAIN, &text);
+    text.text = lv_obj_get_user_data(object);
+    text.text_static = 1;
+    lv_area_t area;
+    lv_obj_get_coords(object, &area);
+    lv_draw_label(lv_event_get_layer(event), &text, &area);
+}
+
+static void label(lv_obj_t *parent, int x, int y, lv_color_t color, const char *string)
+{
+    lv_obj_t *object = lv_obj_create(parent);
+    lv_obj_remove_style_all(object);
+    lv_obj_set_style_text_color(object, color, 0);
+    lv_point_t size;
+    lv_text_get_size(&size, string, lv_obj_get_style_text_font(object, 0), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    lv_obj_set_pos(object, x, y);
+    lv_obj_set_size(object, size.x, size.y);
+    lv_obj_set_user_data(object, (void *) string);
+    lv_obj_add_event_cb(object, text_draw, LV_EVENT_DRAW_MAIN, NULL);
+}
+
 static void alpha_case(lv_obj_t *par, const char *how, lv_color_t bgc,
                        lv_color_t pane, int opa)
 {
@@ -191,12 +218,7 @@ static void alpha_case(lv_obj_t *par, const char *how, lv_color_t bgc,
     (void)bgc;
 
     /* children, so the container case really is a container */
-    for (int i = 0; i < 4; i++) {
-        lv_obj_t *l = lv_label_create(card);
-        lv_label_set_text(l, "21.5\xc2\xb0");
-        lv_obj_set_pos(l, 16, 16 + i * 44);
-        lv_obj_set_style_text_color(l, lv_color_hex(0xffffff), 0);
-    }
+    for (int row = 0; row < 4; row++) label(card, 16, 16 + row * 44, lv_color_hex(0xffffff), "21.5\xc2\xb0");
 }
 
 
@@ -218,14 +240,6 @@ static lv_obj_t *box(lv_obj_t *par, int x, int y, int w, int h, lv_color_t c,
     lv_obj_set_style_radius(o, radius, 0);
     lv_obj_set_scrollbar_mode(o, LV_SCROLLBAR_MODE_OFF);
     return o;
-}
-
-static void label(lv_obj_t *par, int x, int y, lv_color_t c, const char *t)
-{
-    lv_obj_t *l = lv_label_create(par);
-    lv_obj_set_pos(l, x, y);
-    lv_label_set_text(l, t);
-    lv_obj_set_style_text_color(l, c, 0);
 }
 
 static void effects_card(char **t)

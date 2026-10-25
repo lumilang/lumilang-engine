@@ -369,13 +369,14 @@ def tap_fracs(r, c, doc, *touch):
 
 
 def check_min_tap(r, c, show):
-    """A 30 ms tap drives a longer press look: `duration` [in, out] and `min` play the whole way in, then out."""
+    """A 30 ms tap drives a longer press look: `duration` [in, out] and `min` play the whole way in, then out.
+    The release waits for the next heartbeat (one 48 ms step here), so the bounds allow that frame."""
     doc = press_doc([80, 300], 80)
     tap = ("--down", "b@100", "--up", "b@130")
     got = tap_fracs(r, c, doc, *tap)
     if show:
         print(f"  30 ms tap, [80, 300] min 80: {got}")
-    if got[180] < 0.95 or not 0.2 < got[330] < 0.6 or got[490] > 0.05 or not got[130] < got[150] < got[180]:
+    if got[180] < 0.95 or not 0.2 < got[330] < 0.7 or got[490] > 0.05 or not got[130] < got[150] < got[180]:
         fail(f"min tap: in over 80 ms to `to` though the finger left at 30, then out over 300 ms: {got}")
     sym = tap_fracs(r, c, press_doc(200), *tap)
     if not 0.05 < sym[130] < 0.3 or sym[180] > 0.05:
@@ -391,7 +392,7 @@ def check_min_held(r, c, doc, tap):
     if held[1090] < 0.95 or not 0.3 < held[1250] < 0.7 or held[1410] > 0.05:
         fail(f"min tap: a 1 s press holds `to`, then eases out over 300 ms: {held}")
     again = at((245, 262, 340), *tap, "--down", "b@250")
-    if not 0.55 < again[245] < 0.9 or again[262] < again[245] or again[340] < 0.95:
+    if not 0.55 < again[245] < 0.95 or again[262] < again[245] or again[340] < 0.95:
         fail(f"min tap: pressed again mid-release it moves forward from where it is: {again}")
 
 

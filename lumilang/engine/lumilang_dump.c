@@ -13,7 +13,7 @@
 
 static const char *widget_type(lv_obj_t *obj)
 {
-    if (lv_obj_check_type(obj, &lv_label_class) || lumilang_text_is(obj)) return "label";
+    if (lumilang_text_is(obj))                        return "label";
     if (lv_obj_check_type(obj, &lv_button_class)) return "button";
     if (lumilang_slider_is(obj))                      return "slider";   /* @req UI-124 */
     if (lumilang_arc_is(obj))                         return "arc";   /* @req UI-124 */
@@ -28,11 +28,11 @@ static const char *widget_type(lv_obj_t *obj)
  * child (how a button carries its caption) - NULL for a node with neither. */
 static lv_obj_t *text_owner_of(lv_obj_t *obj)
 {
-    if (lv_obj_check_type(obj, &lv_label_class) || lumilang_text_is(obj)) return obj;
+    if (lumilang_text_is(obj)) return obj;
     uint32_t n = lv_obj_get_child_count(obj);
     for (uint32_t i = 0; i < n; i++) {
         lv_obj_t *child = lv_obj_get_child(obj, i);
-        if (lv_obj_check_type(child, &lv_label_class) || lumilang_text_is(child)) return child;
+        if (lumilang_text_is(child)) return child;
     }
     return NULL;
 }
@@ -61,8 +61,7 @@ __attribute__((noinline)) static const char *widget_text(lv_obj_t *widget, const
     lv_obj_t *owner = text_owner_of(widget);
     lumilang_text_run_t first;
     if (!owner) return lumilang_text_run(widget, 0, &first) ? first.text : "";
-    const char *text = lumilang_text_shown(owner);   /* as drawn: "..." where it is cut, as lv_label showed it */
-    return text ? text : lv_label_get_text(owner);
+    return lumilang_text_shown(owner);   /* as drawn: "..." where it is cut */
 }
 
 /* Which plane the current walk is on. A dump that stopped at the active

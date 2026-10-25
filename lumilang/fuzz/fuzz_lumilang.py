@@ -108,12 +108,10 @@ def clang():
 
 
 def lv_config():
-    """lv_target_config.h with LVGL's allocator made lv_mem_core_fuzz.c's and its on-screen monitor off."""
+    """lv_target_config.h with LVGL's allocator made lv_mem_core_fuzz.c's."""
     out = BUILD / "lv_fuzz_config.h"
     keep = [l for l in (harness.HOST / "lv_target_config.h").read_text().splitlines()
-            if not l.startswith(("#define CONFIG_LV_USE_STDLIB_MALLOC ", "#define CONFIG_LV_USE_BUILTIN_MALLOC",
-                                 "#define CONFIG_LV_USE_SYSMON", "#define CONFIG_LV_USE_PERF_MONITOR",
-                                 "#define CONFIG_LV_PERF_MONITOR"))]
+            if not l.startswith(("#define CONFIG_LV_USE_STDLIB_MALLOC ", "#define CONFIG_LV_USE_BUILTIN_MALLOC"))]
     text = "\n".join(keep + ["/* lumilang/fuzz: lv_mem_core_fuzz.c */", "#define CONFIG_LV_USE_STDLIB_MALLOC 255",
                              "#define CONFIG_LV_USE_CUSTOM_MALLOC 1", ""])
     BUILD.mkdir(parents=True, exist_ok=True)
