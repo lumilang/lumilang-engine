@@ -111,7 +111,7 @@ static void trig_land(trig_slot_t *s)
 {
     if (s->swapped) return;
     s->swapped = true;
-    if (s->swap_pic) lv_image_set_src(s->obj, s->swap_pic);
+    if (s->swap_pic) picture_set_source(s->obj, s->swap_pic);
     else if (s->swap_text) text_set(s->obj, s->swap_text);
 }
 
@@ -252,7 +252,7 @@ static bool lumiv_is_pick(lumiv_t v)
 static bool trig_pick_fades(lv_obj_t *o, lumiv_t pick)
 {
     lumiv_t b[2] = { lumiv_get(pick, LUMIK_THEN), lumiv_get(pick, LUMIK_ELSE) };
-    bool image = lv_obj_check_type(o, &lv_image_class);
+    bool image = picture_is(o);
     for (int i = 0; i < 2; i++)
         if (!lumiv_is_str(b[i]) || (image && !image_icon_static(b[i]))) return false;
     return image || text_is(o);
@@ -264,7 +264,7 @@ static void trig_swap_to(trig_slot_t *s, lv_obj_t *o, lumiv_t to)
     free(s->swap_text);
     s->swap_text = NULL;
     s->swap_pic = NULL;
-    if (lv_obj_check_type(o, &lv_image_class)) {
+    if (picture_is(o)) {
         s->prop = LV_STYLE_IMAGE_OPA;
         s->swap_pic = image_icon_static(to);
     } else {
@@ -402,10 +402,10 @@ static bool trig_swap_image(lv_obj_t *o, lumiv_t src)
     }
     if (running) {
         s->swap_pic = pic;
-        if (s->swapped) lv_image_set_src(o, pic);
+        if (s->swapped) picture_set_source(o, pic);
         return true;
     }
-    if (!image_shows_static(o) || lv_image_get_src(o) == pic) return false;
+    if (!image_shows_static(o) || picture_source(o) == pic) return false;
     if (!s) {
         m = trig_mem((uint32_t) (uintptr_t) o * 2654435761u | TRIG_PICK, true);
         s = trig_swap_slot(o, m, src);

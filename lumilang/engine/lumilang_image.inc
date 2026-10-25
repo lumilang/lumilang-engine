@@ -178,7 +178,7 @@ static void icon_hold(lv_obj_t *o, lumilang_icon_t h)
 /* Whether `o` shows such an icon: a picture, and neither a block nor a hold behind it. */
 static bool image_shows_static(lv_obj_t *o)
 {
-    return lv_image_get_src(o) && !event_user_data(o, image_block_free) && !event_user_data(o, icon_hold_free);
+    return picture_source(o) && !event_user_data(o, image_block_free) && !event_user_data(o, icon_hold_free);
 }
 
 /* An icon by name; `sha256:` is not delivered (PLG-95) and draws its placeholder quietly. */
@@ -236,9 +236,9 @@ static const lv_image_dsc_t *image_resolve(lumiv_t v, image_block_t *had, image_
 static void image_attach(lv_obj_t *o, const lv_image_dsc_t *pic, image_block_t *had, image_block_t *blk,
                          lumiv_t altv)
 {
-    const void *shown = lv_image_get_src(o);
+    const void *shown = picture_source(o);
     bool was_placeholder = lv_obj_get_child_count(o) > 0;
-    if (pic || shown) lv_image_set_src(o, pic);
+    if (pic || shown) picture_set_source(o, pic);
     if (blk != had) {
         if (had) lv_obj_remove_event_cb(o, image_block_free);
         if (blk) lv_obj_add_event_cb(o, image_block_free, LV_EVENT_DELETE, blk);
@@ -261,7 +261,7 @@ static const lv_image_dsc_t *image_show(lv_obj_t *o, lumiv_t v, lumiv_t altv)
     image_slot_set(o, s, len);
     lumilang_icon_t held;
     const lv_image_dsc_t *pic = image_resolve(v, had, &blk, &held);
-    if (pic && pic == lv_image_get_src(o)) {
+    if (pic && pic == picture_source(o)) {
         icon_release(held);   /* `o` holds it already */
         return pic;
     }
@@ -372,10 +372,10 @@ static void image_fit(ctx_t *c, lv_obj_t *img, lumiv_t node)
 {
     lumiv_t fit = P(c, node, LUMIK_FIT), corner = P(c, node, LUMIK_RADIUS);
     int voc = lumiv_ok(fit) ? lumiv_vocab(fit) : LUMIVV_CONTAIN;
-    lv_image_set_inner_align(img, voc == LUMIVV_COVER ? LV_IMAGE_ALIGN_COVER
-                                : voc == LUMIVV_FILL ? LV_IMAGE_ALIGN_STRETCH
-                                : voc == LUMIVV_NONE ? LV_IMAGE_ALIGN_CENTER
-                                : LV_IMAGE_ALIGN_CONTAIN);
+    picture_set_align(img, voc == LUMIVV_COVER ? LV_IMAGE_ALIGN_COVER
+                           : voc == LUMIVV_FILL ? LV_IMAGE_ALIGN_STRETCH
+                           : voc == LUMIVV_NONE ? LV_IMAGE_ALIGN_CENTER
+                           : LV_IMAGE_ALIGN_CONTAIN);
     int32_t r = lumiv_ok(corner) ? length_of(c, corner, LUMIK_RADIUS, "image", 0) : 0;
     if (r) lv_obj_set_style_radius(img, r, LV_PART_MAIN);
 }
@@ -462,6 +462,6 @@ static void image_build(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t wv, lumiv_t
 /* 1 if the picture changed. */
 static int image_patch(lv_obj_t *img, lumiv_t now, lumiv_t alt)
 {
-    const void *was = lv_image_get_src(img);
+    const void *was = picture_source(img);
     return image_show(img, now, alt) != was;
 }

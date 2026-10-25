@@ -96,6 +96,7 @@ LUMILANG_HOT_END
 #include "lumilang_slider.inc"
 #include "lumilang_text.inc"
 #include "lumilang_toggle.inc"
+#include "lumilang_image_object.inc"
 #include "lumilang_style.inc"
 #include "lumilang_action.inc"
 #include "lumilang_trigger.inc"
@@ -858,7 +859,7 @@ static void patch_pick(lumip_entry_t *e, ctx_t *c, lumiv_t pick, int *moved)
     bool now = truthy(c, pick);
     lumiv_t want = lumiv_get(pick, now ? LUMIK_THEN : LUMIK_ELSE);
     int r = trig_pick_patch(e->obj, pick, now, want);
-    if (r < 0 && lv_obj_check_type(e->obj, &lv_image_class)) {
+    if (r < 0 && picture_is(e->obj)) {
         *moved += image_patch(e->obj, image_src(c, want), lumiv_none());
     } else if (r < 0) {
         char tb[LUMILANG_TEXT_MAX];

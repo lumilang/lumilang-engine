@@ -205,7 +205,7 @@ static void apply_paint_in(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_COLOR)))
         lv_obj_set_style_text_color(o, token_of(v), sel);
     /* An image's only: a label sharing the class would carry a property it never draws. @req UI-60 */
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_TINT)) && lv_obj_check_type(o, &lv_image_class))
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_TINT)) && picture_is(o))
         lv_obj_set_style_image_recolor(o, token_of(v), sel);
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_OPACITY)))
         lv_obj_set_style_opa(o, opa_of_percent(lumiv_int(v, 100)), sel);

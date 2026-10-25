@@ -2013,7 +2013,7 @@ static const struct {
     { LUMIVV_SCALE, NK_VALUE, FLOW_NONE, lv_scale_create },
     { LUMIVV_LINE, NK_VALUE, FLOW_NONE, lv_obj_create },
     { LUMIVV_POLYGON, NK_VALUE, FLOW_NONE, lv_obj_create },
-    { LUMIVV_IMAGE, NK_VALUE, FLOW_NONE, lv_image_create },   /* @req UI-60 */
+    { LUMIVV_IMAGE, NK_VALUE, FLOW_NONE, picture_create },   /* @req UI-60 @req UI-124 */
     { LUMIVV_SHAPES, NK_CONTAINER | NK_HOSTS, FLOW_SHAPES, lv_obj_create },
     { LUMIVV_INPUT, 0, FLOW_NONE, lv_obj_create },   /* @req UI-106 */
 };

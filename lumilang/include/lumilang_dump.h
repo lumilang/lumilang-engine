@@ -49,6 +49,11 @@ int32_t lumilang_slider_value(lv_obj_t *object);
 bool lumilang_text_is(lv_obj_t *object);
 /* An `arc` node's own object (lumilang_arc.inc). @req UI-124 */
 bool lumilang_arc_is(lv_obj_t *object);
+/* An `image` node's own object (lumilang_image_object.inc), and the turn (0.1 degree) and scale (of 256) a look sets on it. @req UI-124 */
+bool lumilang_image_is(lv_obj_t *object);
+void lumilang_image_set_rotation(lv_obj_t *image, int32_t rotation);
+void lumilang_image_set_scale(lv_obj_t *image, int32_t scale);
+int32_t lumilang_image_get_scale(lv_obj_t *image);
 /* One text's worth of scratch for the LVGL task: a cut text being drawn, or the dump's widget text. */
 #define LUMILANG_TEXT_SCRATCH 260
 extern char lumilang_text_scratch[LUMILANG_TEXT_SCRATCH];

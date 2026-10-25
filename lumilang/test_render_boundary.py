@@ -193,6 +193,7 @@ RENDERER = [
     "lumilang/engine/lumilang_line_draw.inc",
     "lumilang/engine/lumilang_text.inc",
     "lumilang/engine/lumilang_toggle.inc",
+    "lumilang/engine/lumilang_image_object.inc",
     "lumilang/engine/lumilang_style.inc",
     "lumilang/engine/lumilang_action.inc",
     "lumilang/engine/lumilang_trigger.inc",

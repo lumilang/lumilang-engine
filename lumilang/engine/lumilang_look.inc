@@ -269,7 +269,7 @@ static void look_read_base(look_node_t *n, look_track_t *t)
         return;
     }
     if (n->image && (t->lp == LP_ROTATE || t->lp == LP_SCALE)) {
-        t->base.num = t->lp == LP_ROTATE ? lv_image_get_rotation(n->obj) : LV_SCALE_NONE;   /* a scale is of its fitted size */
+        t->base.num = t->lp == LP_ROTATE ? picture_rotation(n->obj) : LV_SCALE_NONE;   /* a scale is of its fitted size */
         return;
     }
     if (lv_obj_get_local_style_prop(n->obj, LOOK_OF[t->lp].prop, &t->paint, LOOK_OF[t->lp].part) == LV_STYLE_RES_FOUND)
@@ -286,7 +286,6 @@ static void look_image_fit(const look_node_t *n, int32_t w, int32_t h, int32_t i
     case LV_IMAGE_ALIGN_STRETCH: *fx = sx; *fy = sy; break;
     case LV_IMAGE_ALIGN_COVER: *fx = *fy = LV_MAX(sx, sy); break;
     case LV_IMAGE_ALIGN_CONTAIN: *fx = *fy = LV_MIN(sx, sy); break;
-    case LV_IMAGE_ALIGN_CONTAIN_DOWNSCALE: *fx = *fy = LV_MIN(LV_MIN(sx, sy), LV_SCALE_NONE); break;
     default: *fx = *fy = LV_SCALE_NONE; break;
     }
 }
@@ -296,25 +295,27 @@ static void look_image_fit(const look_node_t *n, int32_t w, int32_t h, int32_t i
  * it misses, turned and scaled - on a small icon fitted large that half pixel is several on the glass. */
 static void look_image_place(look_node_t *n, int32_t scale)
 {
-    lv_obj_t *o = n->obj;
-    int32_t w = lv_obj_get_width(o), h = lv_obj_get_height(o), iw = lv_image_get_src_width(o), ih = lv_image_get_src_height(o);
-    if (w <= 0 || h <= 0 || iw <= 0 || ih <= 0) return;   /* placed once it is laid out (look_image_resized) */
-    int32_t fx, fy;
-    look_image_fit(n, w, h, iw, ih, &fx, &fy);
+    lv_obj_t *object = n->obj;
+    int32_t width = lv_obj_get_width(object), height = lv_obj_get_height(object);
+    int32_t source_width = picture_source_width(object), source_height = picture_source_height(object);
+    if (width <= 0 || height <= 0 || source_width <= 0 || source_height <= 0) return;   /* placed once it is laid out (look_image_resized) */
+    int32_t fit_x, fit_y;
+    look_image_fit(n, width, height, source_width, source_height, &fit_x, &fit_y);
     /* where the fit drew the source's centre: LVGL's own offset, then the centre pixel scaled from the corner */
-    double cx = (w - iw * fx / LV_SCALE_NONE) / 2 + (iw - 1) / 2.0 * fx / LV_SCALE_NONE;
-    double cy = (h - ih * fy / LV_SCALE_NONE) / 2 + (ih - 1) / 2.0 * fy / LV_SCALE_NONE;
-    int64_t s = (int64_t) scale * trig_dip_of(o) / LV_SCALE_NONE;
-    fx = (int32_t) (s * fx / LV_SCALE_NONE);
-    fy = (int32_t) (s * fy / LV_SCALE_NONE);
-    int32_t px = (iw - 1) / 2, py = (ih - 1) / 2;
-    double dx = ((iw - 1) / 2.0 - px) * fx / LV_SCALE_NONE, dy = ((ih - 1) / 2.0 - py) * fy / LV_SCALE_NONE;
-    double a = lv_image_get_rotation(o) / 10.0, c = fx_sin_d(a + 90.0), sn = fx_sin_d(a);
-    lv_image_set_pivot(o, px, py);
-    lv_image_set_scale_x(o, (uint32_t) fx);
-    lv_image_set_scale_y(o, (uint32_t) fy);
-    lv_image_set_offset_x(o, (int32_t) lround(cx - px - (dx * c - dy * sn)));
-    lv_image_set_offset_y(o, (int32_t) lround(cy - py - (dx * sn + dy * c)));
+    double centre_x = (width - source_width * fit_x / LV_SCALE_NONE) / 2 + (source_width - 1) / 2.0 * fit_x / LV_SCALE_NONE;
+    double centre_y = (height - source_height * fit_y / LV_SCALE_NONE) / 2 + (source_height - 1) / 2.0 * fit_y / LV_SCALE_NONE;
+    int64_t dipped = (int64_t) scale * trig_dip_of(object) / LV_SCALE_NONE;   // namecheck: ok lumilang_trigger.inc's name, held by tools/loopscan-baseline.txt
+    fit_x = (int32_t) (dipped * fit_x / LV_SCALE_NONE);
+    fit_y = (int32_t) (dipped * fit_y / LV_SCALE_NONE);
+    int32_t pivot_x = (source_width - 1) / 2, pivot_y = (source_height - 1) / 2;
+    double missed_x = ((source_width - 1) / 2.0 - pivot_x) * fit_x / LV_SCALE_NONE;
+    double missed_y = ((source_height - 1) / 2.0 - pivot_y) * fit_y / LV_SCALE_NONE;
+    double angle = picture_rotation(object) / 10.0, cosine = fx_sin_d(angle + 90.0), sine = fx_sin_d(angle);
+    picture_set_pivot(object, pivot_x, pivot_y);
+    picture_set_scale_x(object, fit_x);
+    picture_set_scale_y(object, fit_y);
+    picture_set_offset_x(object, (int32_t) lround(centre_x - pivot_x - (missed_x * cosine - missed_y * sine)));
+    picture_set_offset_y(object, (int32_t) lround(centre_y - pivot_y - (missed_x * sine + missed_y * cosine)));
 }
 
 static look_node_t *look_node_of(lv_obj_t *o)
@@ -335,12 +336,12 @@ static void look_image_resized(lv_event_t *e)
 static void look_image_free(look_node_t *n, bool free_it)
 {
     if (!n->image || free_it == n->image_fit_saved) return;
-    if (free_it) n->image_align = (uint8_t) lv_image_get_inner_align(n->obj);
-    lv_image_set_inner_align(n->obj, free_it ? LV_IMAGE_ALIGN_TOP_LEFT : (lv_image_align_t) n->image_align);
+    if (free_it) n->image_align = (uint8_t) picture_align(n->obj);
+    picture_set_align(n->obj, free_it ? LV_IMAGE_ALIGN_TOP_LEFT : (lv_image_align_t) n->image_align);
     n->image_fit_saved = free_it;
     if (!free_it) {
-        lv_image_set_offset_x(n->obj, 0);
-        lv_image_set_offset_y(n->obj, 0);
+        picture_set_offset_x(n->obj, 0);
+        picture_set_offset_y(n->obj, 0);
         return;
     }
     if (!n->image_sized) lv_obj_add_event_cb(n->obj, look_image_resized, LV_EVENT_SIZE_CHANGED, NULL);
@@ -353,7 +354,7 @@ static void look_image_scale(lv_obj_t *o, int32_t scale)
 {
     look_node_t *n = look_node_of(o);
     if (n && n->image_fit_saved) look_image_place(n, scale);
-    else lv_image_set_scale(o, (uint32_t) (scale * trig_dip_of(o) / LV_SCALE_NONE));
+    else picture_set_scale(o, scale * trig_dip_of(o) / LV_SCALE_NONE);   // namecheck: ok lumilang_trigger.inc's name, held by tools/loopscan-baseline.txt
 }
 
 #ifndef LUMILANG_LVGL_MOCK   /* lvmock keeps no label text and no invalidation */
@@ -461,7 +462,7 @@ static bool look_put_own(look_node_t *n, uint8_t lp, lv_style_value_t v, bool se
     if (!n->image || (lp != LP_ROTATE && lp != LP_SCALE)) return false;
     look_image_free(n, !settled);
     if (lp == LP_ROTATE) {
-        lv_image_set_rotation(n->obj, v.num);
+        picture_set_rotation(n->obj, v.num);
         if (n->image_fit_saved) look_image_place(n, look_scale_of(n->obj));
     } else {
         look_image_scale(n->obj, v.num);   /* a pick's fade dips it */
@@ -1543,7 +1544,7 @@ static void look_node(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     if (c->template_mode) return;   /* the hidden template item a virtual list measures, never seen */
     line_draw_t *ld = line_draw_of(o);
-    look_node_t one = { .obj = o, .shape = ld && ld->projects ? ld : NULL, .image = lv_obj_check_type(o, &lv_image_class),
+    look_node_t one = { .obj = o, .shape = ld && ld->projects ? ld : NULL, .image = picture_is(o),
                         .control = look_control(o), .key = c->record || c->keyed ? node_key(c, node, 0) | 1u : 0,
                         .own_state = !c->record };
     s_n_scr_entry = s_n_scr_set = 0;

@@ -28,7 +28,6 @@ void lumilang_get_cache_policy(lumilang_cache_policy_t *policy)
 }
 
 #ifndef LUMILANG_LVGL_MOCK   /* lvmock has no draw buffers or image draw: its surfaces draw directly */
-#include "widgets/image/lv_image_private.h"   /* what lv_image draws: scaled_draw() */
 /* An RGB565 copy of what a surface draws; its pixels follow it in the same PSRAM block. */
 struct cache_px_s {
     lv_draw_buf_t buf;
@@ -204,7 +203,7 @@ static bool lower_sibling_over(lv_obj_t *parent, lv_obj_t *child, const lv_area_
     for (uint32_t i = 0, n = lv_obj_get_child_count(parent); i < n; i++) {
         lv_obj_t *s = lv_obj_get_child(parent, (int32_t) i);
         if (s == child) return false;
-        if (lv_obj_has_flag(s, LV_OBJ_FLAG_HIDDEN)) continue;
+        if (lv_obj_is_hidden(s)) continue;
         lv_area_t c;
         lv_obj_get_coords(s, &c);
         int32_t e = lv_obj_get_ext_draw_size(s);
@@ -426,9 +425,9 @@ static bool bd_area(lv_obj_t *n, lv_area_t *at)
     obj_draw_area(n, at);
     for (lv_obj_t *p = lv_obj_get_parent(n); p; p = lv_obj_get_parent(p)) {
         lv_area_t c;
-        if (lv_obj_has_flag(p, LV_OBJ_FLAG_OVERFLOW_VISIBLE)) obj_draw_area(p, &c);
+        if (lv_obj_is_overflow_visible(p)) obj_draw_area(p, &c);
         else lv_obj_get_coords(p, &c);
-        if (composited(p) || lv_obj_has_flag(p, LV_OBJ_FLAG_HIDDEN) || !line_area_clip(at, &c)
+        if (composited(p) || lv_obj_is_hidden(p) || !line_area_clip(at, &c)
             || (lv_obj_get_style_clip_corner(p, LV_PART_MAIN) && lv_obj_get_style_radius(p, LV_PART_MAIN))) return false;
     }
     lv_display_t *d = lv_obj_get_display(n);
@@ -451,7 +450,7 @@ static void bd_under_in(lv_layer_t *layer, lv_obj_t *a)
         lv_obj_send_event(a, LV_EVENT_DRAW_MAIN_BEGIN, layer);
         lv_obj_send_event(a, LV_EVENT_DRAW_MAIN, layer);
         lv_obj_send_event(a, LV_EVENT_DRAW_MAIN_END, layer);
-        if (!lv_obj_has_flag(a, LV_OBJ_FLAG_OVERFLOW_VISIBLE)) lv_obj_get_coords(a, &c);
+        if (!lv_obj_is_overflow_visible(a)) lv_obj_get_coords(a, &c);
         if (!line_area_clip(&layer->_clip_area, &c) || layer->opa <= LV_OPA_MIN) break;
         lv_obj_t *in = NULL;
         for (uint32_t i = 0, k = lv_obj_get_child_count(a); i < k && !in; i++) {
@@ -797,9 +796,8 @@ static void scaled_drop(const void *data)
 }
 
 /* @cost O(pictures) per deleted image node; as scaled_drop */
-static void scaled_forget(lv_event_t *event)
+static void scaled_forget(lv_obj_t *object)
 {
-    lv_obj_t *object = lv_event_get_current_target(event);
     for (scaled_t **link = &s_scaled; *link; link = &(*link)->next) {
         if ((*link)->object != object) continue;
         scaled_t *entry = *link;
@@ -808,26 +806,6 @@ static void scaled_forget(lv_event_t *event)
         free(entry);
         return;
     }
-}
-
-/* Whether lv_image would transform this widget's picture: scaled, unrotated, untiled, unmasked. */
-static bool scaled_widget(const lv_image_t *image)
-{
-    if (image->src_type != LV_IMAGE_SRC_VARIABLE || !image->src || image->rotation || image->bitmap_mask_src) return false;
-    if (image->align == LV_IMAGE_ALIGN_TILE || !image->w || !image->h || !image->scale_x || !image->scale_y) return false;
-    return image->scale_x != LV_SCALE_NONE || image->scale_y != LV_SCALE_NONE;
-}
-
-/* The picture LVGL would transform here, or NULL: as scaled_widget(), and uncompressed A8, RGB565 or RGB565A8.
- * Widget fields only: an unscaled picture costs no style lookup. */
-static const lv_image_dsc_t *scaled_source(const lv_image_t *image)
-{
-    if (!scaled_widget(image)) return NULL;
-    const lv_image_dsc_t *src = image->src;
-    lv_color_format_t format = src->header.cf;
-    if (!src->data || (src->header.flags & LV_IMAGE_FLAGS_COMPRESSED)) return NULL;
-    return format == LV_COLOR_FORMAT_A8 || format == LV_COLOR_FORMAT_RGB565 || format == LV_COLOR_FORMAT_RGB565A8
-               ? src : NULL;
 }
 
 /* A new source (pixels, or the picture) for `entry`: one within SCALED_STEADY_MS of the last is unsteady, counted. */
@@ -919,33 +897,6 @@ static bool scaled_ready(scaled_t *entry, const lv_image_dsc_t *src, const lv_dr
     return scaled_make(entry, src, draw, width, height);
 }
 
-/* What lv_image.c's DRAW_MAIN draws `object` with, into `draw`; false: a rounded clip or a recoloured colour picture, left
- * to LVGL. */
-static bool scaled_descriptor(lv_obj_t *object, const lv_image_t *image, const lv_image_dsc_t *src, lv_layer_t *layer,
-                       lv_draw_image_dsc_t *draw)
-{
-    lv_draw_image_dsc_init(draw);
-    draw->base.layer = layer;
-    lv_obj_init_draw_image_dsc(object, LV_PART_MAIN, draw);
-    draw->clip_radius = lv_obj_get_style_radius(object, LV_PART_MAIN);
-    if (draw->clip_radius || (src->header.cf != LV_COLOR_FORMAT_A8 && draw->recolor_opa > LV_OPA_MIN)) return false;
-    lv_image_get_pivot(object, &draw->pivot);
-    draw->scale_x = image->scale_x;
-    draw->scale_y = image->scale_y;
-    draw->antialias = image->antialias;
-    draw->blend_mode = image->blend_mode;
-    lv_area_set(&draw->image_area, object->coords.x1, object->coords.y1, object->coords.x1 + image->w - 1, object->coords.y1 + image->h - 1);
-    if (image->align < _LV_IMAGE_ALIGN_AUTO_TRANSFORM) {
-        lv_area_align(&object->coords, &draw->image_area, image->align, image->offset.x, image->offset.y);
-    } else if (image->align == LV_IMAGE_ALIGN_CONTAIN || image->align == LV_IMAGE_ALIGN_COVER
-               || image->align == LV_IMAGE_ALIGN_CONTAIN_DOWNSCALE) {
-        int32_t scale = lv_image_get_scale(object);
-        lv_area_move(&draw->image_area, (lv_obj_get_width(object) - image->w * scale / LV_SCALE_NONE) / 2 + image->offset.x,
-                     (lv_obj_get_height(object) - image->h * scale / LV_SCALE_NONE) / 2 + image->offset.y);
-    }
-    return true;
-}
-
 /* `object`'s entry, made on its first scaled draw; NULL with no memory. */
 /* @cost O(pictures) per call; pictures = scaled image nodes shown */
 static scaled_t *scaled_of(lv_obj_t *object)
@@ -958,33 +909,20 @@ static scaled_t *scaled_of(lv_obj_t *object)
     return entry;
 }
 
-/* An image node's DRAW_MAIN, before LVGL's: what lv_image draws, with the scaled copy at 1:1 in place of the transform
- * where it has one; otherwise LVGL's own draw goes on. */
-/* @cost O(pictures) per draw; bounded: scaled_of()'s lookup, then the blit of the copy's visible part */
-static void scaled_draw(lv_event_t *event)
+/* `draw` of a `width` x `height` picture turned onto its scaled copy, drawn 1:1 into `*area`; false leaves it to LVGL's
+ * transform: a rounded clip, a recoloured colour picture, or no copy this draw (scaled_ready()). */
+/* @cost O(pictures + width x height) per draw; width x height only when scaled_ready() makes a copy */
+static bool scaled_copy(lv_obj_t *object, lv_draw_image_dsc_t *draw, int32_t width, int32_t height, lv_area_t *area)
 {
-    lv_obj_t *object = lv_event_get_current_target(event);
-    lv_image_t *image = (lv_image_t *) object;
-    lv_layer_t *layer = lv_event_get_layer(event);
-    const lv_image_dsc_t *src = s_surf_filling || !cache_policy()->enabled ? NULL : scaled_source(image);
-    lv_draw_image_dsc_t draw;
-    if (!src || !scaled_descriptor(object, image, src, layer, &draw)) return;
+    const lv_image_dsc_t *src = draw->src;
+    if (draw->clip_radius || (src->header.cf != LV_COLOR_FORMAT_A8 && draw->recolor_opa > LV_OPA_MIN)) return false;
     scaled_t *entry = scaled_of(object);
-    if (!entry || !scaled_ready(entry, src, &draw, image->w, image->h)) return;
-    if (lv_obj_event_base(&lv_image_class, event) != LV_RESULT_OK) return;   /* the widget's own background, as lv_image */
-    lv_area_t at = entry->area;
-    lv_area_move(&at, draw.image_area.x1, draw.image_area.y1);
-    draw.src = entry->copy;
-    draw.scale_x = draw.scale_y = LV_SCALE_NONE;
-    lv_draw_image(layer, &draw, &at);
-    lv_event_stop_processing(event);
-}
-
-/* An image node image_may_scale() passed: its scaled draws kept. */
-static void scaled_watch(lv_obj_t *object)
-{
-    lv_obj_add_event_cb(object, scaled_draw, (lv_event_code_t) (LV_EVENT_DRAW_MAIN | LV_EVENT_PREPROCESS), NULL);
-    lv_obj_add_event_cb(object, scaled_forget, LV_EVENT_DELETE, NULL);
+    if (!entry || !scaled_ready(entry, src, draw, width, height)) return false;
+    *area = entry->area;
+    lv_area_move(area, draw->image_area.x1, draw->image_area.y1);
+    draw->src = entry->copy;
+    draw->scale_x = draw->scale_y = LV_SCALE_NONE;
+    return true;
 }
 
 void lumilang_scaled_stats(lumilang_scaled_stats_t *stats)

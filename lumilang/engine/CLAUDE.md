@@ -34,7 +34,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 |---|---|---|
 | 0 | base | `lumilang_theme.inc` `lumilang_line_geom.inc` `lumilang_image_bin.inc` `lumilang_stamp.inc` |
 | 1 | value | `lumilang_expr.inc` `lumilang_expr_num.inc` `lumilang_expr_pool.inc` `lumilang_scope.inc` `lumilang_document.inc` `lumilang_prop.inc` `lumilang_layout.inc` `lumilang_local.inc` `lumilang_global.inc` |
-| 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_arc.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_bar.inc` `lumilang_icons.inc` `lumilang_slider.inc` `lumilang_text.inc` `lumilang_toggle.inc` |
+| 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_arc.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_bar.inc` `lumilang_icons.inc` `lumilang_slider.inc` `lumilang_text.inc` `lumilang_toggle.inc` `lumilang_image_object.inc` |
 | 3 | look | `lumilang_style.inc` `lumilang_motion.inc` `lumilang_trigger.inc` `lumilang_look.inc` |
 | 4 | input | `lumilang_press.inc` `lumilang_action.inc` `lumilang_set.inc` `lumilang_hit.inc` `lumilang_zone.inc` `lumilang_drag.inc` |
 | 5 | build | `lumilang_input.inc` `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scene3d.inc` `lumilang_ink.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_budget.inc` `lumilang_focus.inc` `lumilang_layer.inc` `lumilang_screen.inc` |
@@ -84,6 +84,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `lumilang_slider.inc` — the object a `slider` becomes: a bar with a knob, the finger dragging it and the knob's repaint; not a key's step (`lumilang_focus.inc`) or an eased value (`lumilang_motion.inc`).
 - `lumilang_text.inc` — the object a text node becomes, or the run a `row`/`col` of plain texts lays out and draws itself (#3183); its size, "..." and drawing, the text API the renderer calls, and `lumilang_text_*` (lumilang.h) the panel's own screens draw with; not a node's styles.
 - `lumilang_toggle.inc` — the object a `toggle` becomes: its track and knob drawn, the knob's slide, the theme's look it took from lv_switch; not what a tap reports (`lumilang_action.inc`) or the checked state's patch (`lumilang.c`).
+- `lumilang_image_object.inc` — the object an `image` becomes: lv_image's fit, turn, scale and draw on a plain object, and the scaled copy drawn in place; not where a picture comes from (`lumilang_image.inc`).
 - `lumilang_style.inc` — mixed: split pending
   - what a style class paints onto a widget
   - style-refresh batching a build runs inside
