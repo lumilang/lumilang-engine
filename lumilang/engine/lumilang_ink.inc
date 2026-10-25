@@ -12,7 +12,7 @@ static lv_obj_t *s_fresh[FRESH_MAX];
 static uint8_t s_n_fresh;
 
 /* What a laid-out group's shapes paint inside `in`, on the screen, as up to four areas; false before its first layout. */
-/* @cost O(shapes x pts) per call; shapes <= 1024, pts <= 32 */
+/* @cost O(shapes x pts) per call; shapes <= 1024, pts <= 32; bounded: a run's instances count among the 1024 */
 /* Out of line: its shape_t and points would otherwise ride every level of subtree_ink()'s recursion. */
 static __attribute__((noinline)) bool shapes_ink(const shapes_t *g, const lv_area_t *in, shapes_dirty_t *u)
 {
@@ -20,12 +20,16 @@ static __attribute__((noinline)) bool shapes_ink(const shapes_t *g, const lv_are
     lv_area_t cc;
     lv_obj_get_content_coords(g->obj, &cc);
     for (uint16_t k = 0; k < g->n; k++) {
-        shape_t one;
-        shape_ld_t b;
-        shape_t *sh = shape_load(g, k, &one, &b);
-        if (!(g->ord[k] & ORD_DYN)) record_place(g, g->ord[k], sh);
-        lv_area_t a;
-        if (sh->vis && (a = area_on_screen(&sh->drawn, &cc), line_area_clip(&a, in))) dirty_add(u, &a);
+        const shapes_rep_t *run = g->run_count && !(g->ord[k] & ORD_DYN) ? record_run(g, &g->st[g->ord[k]]) : NULL;
+        for (uint32_t instance = 0, count = run ? run_instances(run) : 1u; instance < count; instance++) {   /* a run: each of its instances */
+            shape_t one;
+            shape_ld_t b;
+            shape_t *sh = shape_load(g, k, &one, &b);
+            if (run && !run_place(g, run, &g->st[g->ord[k]], sh, instance)) return false;   /* read per frame: not known */
+            if (!run && !(g->ord[k] & ORD_DYN)) record_place(g, g->ord[k], sh);
+            lv_area_t a;
+            if (sh->vis && (a = area_on_screen(&sh->drawn, &cc), line_area_clip(&a, in))) dirty_add(u, &a);
+        }
     }
     return true;
 }
