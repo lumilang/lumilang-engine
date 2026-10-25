@@ -240,6 +240,7 @@ struct luminode_stream {
     int            depth, root_seen, have_key, key_id, key_esc, cur_vkey;
     int            skip;                 /* a `_` member's value: 1 awaited, then 1 + its open containers */
     bool           replaying;            /* luminode_stream_member(): text a parse checked once, names unique already */
+    bool           plain;                /* every byte of the open key or string came through string_run() */
     uint16_t       key_pool, key_len;
     member_t      *members;              /* the names of every open object, innermost last */
     unsigned       n_members, members_cap;
@@ -267,7 +268,7 @@ static luminode_pos_t along(luminode_pos_t pos, long n)
  * no raw newline, so it is on the open quote's line. */
 static int text_ok(luminode_stream_t *b, const char *p, unsigned n)
 {
-    if (b->replaying) return 1;
+    if (b->replaying || b->plain) return 1;   /* string_run() let through no byte string_bad() refuses */
     unsigned bad = string_bad(p, n);
     return bad == n || fail_at(b, LUMINODE_E_SYNTAX, along(b->str_at, (long) bad + 1));
 }
@@ -975,6 +976,7 @@ static void on_text(luminode_stream_t *b, const lwjson_stream_parser_t *jsp, int
     if (b->skip) in_note(b, key ? LWJSON_STREAM_TYPE_KEY : LWJSON_STREAM_TYPE_STRING, n, p);
     else if (key) on_key(b, p, n);
     else on_string(b, p, n);
+    b->plain = false;
 }
 
 static void on_event(lwjson_stream_parser_t *jsp, lwjson_stream_type_t type)
@@ -1036,18 +1038,46 @@ luminode_stream_t *luminode_stream_new(void)
     return b;
 }
 
+/* The printable ASCII bytes that start `p` inside a key or string, put in LwJSON's buffer as lwjson_stream_parse() puts
+ * them one at a time. A quote, a backslash, a byte under 0x20 or past 0x7E, an escaped byte and the byte that fills the
+ * buffer stay LwJSON's. About half of a document's bytes are such runs; a text made of them alone needs no SEC-7 check. */
+/* @cost O(n) per call; n = the run, at most the buffer's 128 bytes */
+static size_t string_run(lwjson_stream_parser_t *parser, const char *bytes, size_t count)
+{
+    if (parser->parse_state != LWJSON_STREAM_STATE_PARSING_STRING || parser->is_escaped) return 0;
+    size_t room = sizeof parser->data.str.buff - 2u - parser->data.str.buff_pos, run = 0;
+    if (count > room) count = room;
+    while (run < count && bytes[run] >= 0x20 && bytes[run] < 0x7F && bytes[run] != '"' && bytes[run] != '\\') run++;
+    memcpy(parser->data.str.buff + parser->data.str.buff_pos, bytes, run);
+    parser->data.str.buff_pos += run;
+    parser->data.str.buff_total_pos += run;
+    return run;
+}
+
+/* Whether LwJSON took the byte: still parsing, done, or still waiting for the document's first byte. */
+static inline bool stream_took(lwjsonr_t result)
+{
+    return result == lwjsonSTREAMINPROG || result == lwjsonSTREAMDONE || result == lwjsonSTREAMWAITFIRSTCHAR;
+}
+
 /* Refuses as early as the bytes allow: a limit, a syntax error or a SEC-7
  * refusal stops the feed, and every later call returns false at once. */
 bool luminode_stream_feed(luminode_stream_t *b, const char *p, size_t n)
 {
     if (b->err) return false;
     for (size_t i = 0; i < n && !b->err; i++) {
+        size_t run = string_run(&b->jsp, p + i, n - i);
+        if (run) {
+            b->at = along(b->at, (long) run);
+            i += run - 1u;
+            continue;
+        }
         bool in_str = b->jsp.parse_state == LWJSON_STREAM_STATE_PARSING_STRING;
+        if (in_str && (p[i] != '"' || b->jsp.is_escaped)) b->plain = false;   /* a text's open quote marks it plain */
         if (!in_str && !between_tokens_ok(p[i], &b->last)) return fail(b, LUMINODE_E_SYNTAX);
-        if (!in_str && p[i] == '"') b->str_at = b->at;
+        if (!in_str && p[i] == '"') { b->str_at = b->at; b->plain = true; }
         lwjsonr_t r = lwjson_stream_parse(&b->jsp, p[i]);
-        if (r != lwjsonSTREAMINPROG && r != lwjsonSTREAMDONE && r != lwjsonSTREAMWAITFIRSTCHAR)
-            fail(b, stream_error(&b->jsp, r));
+        if (!stream_took(r)) fail(b, stream_error(&b->jsp, r));
         b->at = p[i] == '\n' ? (luminode_pos_t) { b->at.line + 1, 1, b->at.offset + 1 } : along(b->at, 1);
     }
     return !b->err;
