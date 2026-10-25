@@ -2297,63 +2297,6 @@ LUMILANG_HOT static shape_t *frame_in(const shapes_t *group, const struct shapes
     return placed;
 }
 
-/* Every polygon this refresh draws, placed once: each edge noted in `t` as drawn last by it, its slots in `slot`, and
- * where they start and how many in g->snap[k] until snap_read() turns that into its mask. */
-/* @cost O(shapes x pts) per draw; shapes <= 1024, pts <= 32; bounded: edge_slot is a hash probe */
-static void snap_note(shapes_t *g, const lv_area_t *cc, shared_edges_t *t, uint16_t *slot)
-{
-    lv_area_t clip = refresh_area();
-    uint32_t used = 0;
-    for (uint16_t k = 0; k < g->n; k++) {
-        shape_t one;
-        shape_ld_t b;
-        shape_t *sh = shape_poly_n(g, k) ? shape_in(g, k, &one, &b, cc, &clip) : NULL;
-        if (!sh || !sh->ld || !sh->ld->closed || sh->paint.opa < LV_OPA_MAX) continue;   /* a translucent edge stays soft */
-        g->snap[k] = used | (uint32_t) sh->ld->n << 24;
-        for (uint8_t i = 0; i < sh->ld->n; i++) {
-            uint16_t e = edge_slot(t, shape_pt(sh, i), shape_pt(sh, i + 1));
-            if (e != EDGE_NONE) t->e[e].last = k;
-            slot[used++] = e;
-        }
-    }
-}
-
-/* Whether `last`, the last shape with an edge of `k`, blends over it: a cached shape only under another cached one,
- * since a moving one over the cache may have left that edge by the time it draws. */
-static bool shares_later(const shapes_t *g, uint16_t k, uint16_t last)
-{
-    return last > k && (k >= g->pre || last < g->pre);
-}
-
-/* Each polygon's mask: its edges a later shape drew last. */
-/* @cost O(shapes x pts) per draw; shapes <= 1024, pts <= 32 */
-static void snap_read(shapes_t *g, const shared_edges_t *t, const uint16_t *slot)
-{
-    for (uint16_t k = 0; k < g->n; k++) {
-        uint32_t at = g->snap[k] & 0xFFFFFFu, m = 0;
-        for (uint8_t i = 0; i < g->snap[k] >> 24; i++)
-            if (slot[at + i] != EDGE_NONE && shares_later(g, k, t->e[slot[at + i]].last)) m |= 1u << i;
-        g->snap[k] = m;
-    }
-}
-
-/* Each shape's shared edges, once a refresh for every band, in a table at most three quarters full. */
-/* @cost O(shapes x pts) per refresh; shapes <= 1024, pts <= 32, as snap_note and snap_read */
-static void shapes_snap(shapes_t *g, const lv_area_t *cc)
-{
-    if (g->snap || !shapes_hold(g)) return;
-    g->snap = calloc(g->n, sizeof *g->snap);
-    if (!g->snap) return;
-    uint32_t n = 0;
-    for (uint16_t k = 0; k < g->n; k++) n += shape_poly_n(g, k);
-    shared_edges_t t;
-    uint16_t *slot;
-    if (!shared_edges_new(&t, &slot, n)) return;
-    snap_note(g, cc, &t, slot);
-    snap_read(g, &t, slot);
-    free(slot);
-    free(t.e);
-}
 static void shapes_frame_free(shapes_t *group)
 {
     if (!group->cap_runs) return;
@@ -2521,6 +2464,110 @@ LUMILANG_HOT static shape_t *run_in(const shapes_t *group, const struct shapes_f
     return placed->vis && line_area_clip(&on_screen, clip) ? placed : NULL;
 }
 
+/* Where polygon `instance` of `shape` keeps its mask: its shape's entry, or its run's after the shapes'. */
+static inline uint32_t snap_slot(const shapes_t *group, uint16_t shape, const shapes_rep_t *run, uint32_t instance)
+{
+    return run ? group->snap[shape] + instance : shape;
+}
+
+#ifndef LUMILANG_LVGL_MOCK
+/* The run of `shape` when it is a template, else NULL. */
+static inline const shapes_rep_t *shape_run_of(const shapes_t *group, uint16_t shape)
+{
+    return group->run_count && !(group->ord[shape] & ORD_DYN) ? record_run(group, &group->st[group->ord[shape]]) : NULL;
+}
+
+/* The polygons `shape` draws: its run's instances, else one for a polygon and none for anything else. */
+static uint32_t snap_polygons(const shapes_t *group, uint16_t shape, const shapes_rep_t *run)
+{
+    return !shape_poly_n(group, shape) ? 0u : run ? run_instances(run) : 1u;
+}
+
+/* A walk over the polygons in draw order: `tail` where the next run's masks start in g->snap, past the shapes' own;
+ * `at` the next polygon's place in that order, `moving` that of the group's first moving shape. */
+typedef struct { uint32_t tail; uint16_t at, moving; } snap_walk_t;
+
+/* Every polygon this refresh draws, placed once: each edge noted in `table` as drawn last by it, its slots in `slot`, and
+ * where they start and how many in its mask until snap_read() turns that into the mask. A run's instances take masks
+ * after the shapes', from the start g->snap[shape] holds. */
+/* @cost O(shapes x pts) per draw; shapes <= 1024, pts <= 32; bounded: a run's instances count among the 1024, edge_slot is a hash probe */
+static void snap_note(shapes_t *group, const lv_area_t *content, shared_edges_t *table, uint16_t *slot)
+{
+    lv_area_t clip = refresh_area();
+    const struct shapes_frame *frame = group_frame(group);
+    uint32_t used = 0;
+    snap_walk_t walk = { group->n, 0, 0 };
+    for (uint16_t shape = 0; shape < group->n; shape++) {
+        const shapes_rep_t *run = shape_run_of(group, shape);
+        uint32_t count = snap_polygons(group, shape, run);
+        const frame_place_t *places = run && frame ? &frame->place[frame->slot[RUN_SLOT(run->run)]] : NULL;
+        if (shape == group->pre) walk.moving = walk.at;
+        if (run) { group->snap[shape] = walk.tail; walk.tail += count; }
+        for (uint32_t instance = 0; instance < count; instance++, walk.at++) {
+            shape_t one;
+            shape_ld_t points;
+            shape_t *placed = run ? run_in(group, frame, places, shape, instance, &one, &points, content, &clip)
+                                  : shape_in(group, shape, &one, &points, content, &clip);
+            if (!placed || !placed->ld || !placed->ld->closed || placed->paint.opa < LV_OPA_MAX) continue;   /* a translucent edge stays soft */
+            group->snap[snap_slot(group, shape, run, instance)] = used | (uint32_t) placed->ld->n << 24;
+            for (uint8_t point = 0; point < placed->ld->n; point++) {
+                uint16_t edge = edge_slot(table, shape_pt(placed, point), shape_pt(placed, point + 1));
+                if (edge != EDGE_NONE) table->e[edge].last = walk.at;
+                slot[used++] = edge;
+            }
+        }
+    }
+}
+
+/* Whether `last`, the place of the last polygon with an edge of the one at `at`, blends over it: a cached shape only
+ * under another cached one, since a moving one over the cache may have left that edge by the time it draws. */
+static bool shares_later(uint16_t moving, uint16_t at, uint16_t last)
+{
+    return last > at && (at >= moving || last < moving);
+}
+
+/* Each polygon's mask: its edges a later polygon drew last. */
+/* @cost O(shapes x pts) per draw; shapes <= 1024, pts <= 32; bounded: a run's instances count among the 1024 */
+static void snap_read(shapes_t *group, const shared_edges_t *table, const uint16_t *slot)
+{
+    snap_walk_t walk = { group->n, 0, 0 };
+    for (uint16_t shape = 0; shape < group->n; shape++) {
+        const shapes_rep_t *run = shape_run_of(group, shape);
+        uint32_t count = snap_polygons(group, shape, run);
+        if (shape == group->pre) walk.moving = walk.at;
+        for (uint32_t instance = 0; instance < count; instance++, walk.at++) {
+            uint32_t *entry = &group->snap[snap_slot(group, shape, run, instance)], from = *entry & 0xFFFFFFu, mask = 0;
+            for (uint8_t point = 0; point < *entry >> 24; point++)
+                if (slot[from + point] != EDGE_NONE && shares_later(walk.moving, walk.at, table->e[slot[from + point]].last)) mask |= 1u << point;
+            *entry = mask;
+        }
+    }
+}
+
+/* Each shape's shared edges, once a refresh for every band, in a table at most three quarters full. */
+/* @cost O(shapes x pts) per refresh; shapes <= 1024, pts <= 32, as snap_note and snap_read */
+static void shapes_snap(shapes_t *group, const lv_area_t *content)
+{
+    if (group->snap || !shapes_hold(group)) return;
+    uint32_t edges = 0, masks = group->n;
+    for (uint16_t shape = 0; shape < group->n; shape++) {
+        const shapes_rep_t *run = shape_run_of(group, shape);
+        uint32_t count = snap_polygons(group, shape, run);
+        edges += shape_poly_n(group, shape) * count;
+        masks += run ? count : 0u;
+    }
+    group->snap = calloc(masks, sizeof *group->snap);
+    if (!group->snap) return;
+    shared_edges_t table;
+    uint16_t *slot;
+    if (!shared_edges_new(&table, &slot, edges)) return;
+    snap_note(group, content, &table, slot);
+    snap_read(group, &table, slot);
+    free(slot);
+    free(table.e);
+}
+#endif
+
 /* run_draw() of a text record, with lv_obj_init_draw_label_dsc()'s reads made on the group, where its text object
  * would inherit them. */
 /* @cost O(bytes) per draw of a text; as lv_draw_label */
@@ -2561,12 +2608,12 @@ static __attribute__((noinline)) void shape_text_draw(const shapes_t *group, con
 
 /* Placed shape `placed`, the group's `shape`-th, drawn into `layer`, or held to join the next fill. */
 /* @cost O(pts x rows x w) per shape; as shape_draw */
-LUMILANG_HOT static __attribute__((noinline)) void shape_drawn(shapes_t *group, uint16_t shape, shape_t *placed, lv_layer_t *layer,
-                                                            const lv_area_t *content, held_fill_t *held)
+LUMILANG_HOT static __attribute__((noinline)) void shape_drawn(shapes_t *group, uint16_t shape, const shapes_rep_t *run, uint32_t instance,
+                                                            shape_t *placed, lv_layer_t *layer, const lv_area_t *content, held_fill_t *held)
 {
     bool fills = placed->ld && placed->ld->closed;
     if (fills) shapes_snap(group, content);   /* once a refresh, and only once a band fills a polygon */
-    uint32_t snap = fills && group->snap ? group->snap[shape] : 0;
+    uint32_t snap = fills && group->snap ? group->snap[snap_slot(group, shape, run, instance)] : 0;
     bool coarse = shape_coarse(group, shape);
     if (coarse != s_rast_coarse) { held_draw(held, layer); s_rast_coarse = coarse; }   /* a held outline draws in its own edge quality */
     if (!held_take(held, placed, layer, content, snap)) shape_draw(placed, layer, content, snap);
@@ -2584,7 +2631,7 @@ static __attribute__((noinline)) void shape_run_draw(shapes_t *group, uint16_t s
         shape_t view;
         shape_ld_t line;
         shape_t *placed = run_in(group, frame, places, shape, instance, &view, &line, content, &layer->_clip_area);
-        if (placed) shape_drawn(group, shape, placed, layer, content, held);
+        if (placed) shape_drawn(group, shape, run, instance, placed, layer, content, held);
     }
 }
 
@@ -2607,7 +2654,7 @@ LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const
         shape_t one;
         shape_ld_t b;
         shape_t *sh = shape_in(g, k, &one, &b, cc, &layer->_clip_area);
-        if (sh) shape_drawn(g, k, sh, layer, cc, &held);
+        if (sh) shape_drawn(g, k, NULL, 0, sh, layer, cc, &held);
     }
     held_draw(&held, layer);
     s_rast_coarse = false;
@@ -2972,7 +3019,7 @@ static bool run_reads_boxes(lumiv_t repeat, lumiv_t leaf)
     return fits && (!lumiv_ok(points) || lumiv_packed_len(points));
 }
 
-/* The line or box a top-level `repeat` repeats, when it can be one template record: the repeat (and the one it nests,
+/* The line, polygon or box a top-level `repeat` repeats, when it can be one template record: the repeat (and the one it nests,
  * if any) has that one child and no `binding`, its class takes no condition and it reads state only where
  * run_reads_boxes() allows; else none. shapes_run() confirms it on instance 0. */
 /* @cost O(nodes x xnames x names) per repeat; as run_reads_boxes */
@@ -2984,7 +3031,7 @@ static lumiv_t run_leaf(lumiv_t repeat, bool *nested)
     if (!lumiv_ok(leaf) || is_repeat(leaf)) return lumiv_none();
     if (repeat_count(repeat) * (*nested ? repeat_count(lumiv_at(lumiv_get(repeat, LUMIK_CHILDREN), 0)) : 1) < 1) return lumiv_none();   /* no instance: nothing to template */
     int type = lumiv_vocab(lumiv_get(leaf, LUMIK_TYPE));
-    if (type != LUMIVV_LINE && type != LUMIVV_BOX) return lumiv_none();
+    if (type != LUMIVV_LINE && type != LUMIVV_POLYGON && type != LUMIVV_BOX) return lumiv_none();
     return class_is_conditional(lumiv_get(leaf, LUMIK_CLASS), 0) || !run_reads_boxes(repeat, leaf) ? lumiv_none() : leaf;
 }
 
@@ -3045,15 +3092,15 @@ static void shapes_repeat(ctx_t *c, shapes_t *g, lumiv_t k, int depth)
 }
 
 /* Whether the shape built last, group->ord[from], is a template a run draws every instance from: a record reading
- * no paint, neither a text nor closed, in its run's own repeat entry. */
+ * no paint, not a text, in its run's own repeat entry. */
 static bool run_record(const shapes_t *group, uint16_t from)
 {
     if (group->n != from + 1u || (group->ord[from] & ORD_DYN)) return false;
     const shape_st_t *record = &group->st[group->ord[from]];
-    return !(record->reads >> 2) && record->c.rep && group->rep[record->c.rep - 1].run && !(record->flags & ST_CLOSED);
+    return !(record->reads >> 2) && record->c.rep && group->rep[record->c.rep - 1].run && (record->flags & ST_TEXT) != ST_TEXT;
 }
 
-/* A top-level repeat of one line or box reading only its indexes, built as one template record (instance 0): its
+/* A top-level repeat of one line, polygon or box reading only its indexes, built as one template record (instance 0): its
  * build is one instance's, whatever its count, and its instances are placed from it when drawn. False, building
  * nothing, where it is not such a repeat. @req UI-59 */
 /* @cost O(pts + ptx x len) per repeat; as one shape_init(); bounded: shapes_repeat() builds instance 0 alone */

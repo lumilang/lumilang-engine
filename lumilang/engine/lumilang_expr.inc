@@ -1597,29 +1597,29 @@ static bool lumiexpr_span_combine(uint8_t operator, lumiexpr_span_t under, lumie
 }
 
 /* The span instruction `in` pushes over operands `under` and `top`, with `*pops` of them popped. */
-static bool lumiexpr_span_step(const lumiexpr_t *e, const lumiexpr_instr_t *in, lumiexpr_span_t under, lumiexpr_span_t top, uint8_t index,
+static bool lumiexpr_span_step(const lumiexpr_t *code, const lumiexpr_instr_t *in, lumiexpr_span_t under, lumiexpr_span_t top, uint8_t index,
                             uint8_t total, int *pops, lumiexpr_span_t *out)
 {
     *pops = 0;
     *out = (lumiexpr_span_t) { 0, 8, in->op == LUMIEXPR_OP_VAR_I };   /* an index or a count: 0..255 */
     switch (in->op) {
-    case LUMIEXPR_OP_LIT_PX:   return lumiexpr_span_lit(e->lit[in->arg], out);
+    case LUMIEXPR_OP_LIT_PX:   return lumiexpr_span_lit(code->lit[in->arg], out);
     case LUMIEXPR_OP_VAR_I: case LUMIEXPR_OP_VAR_TOTAL: return true;
     case LUMIEXPR_OP_VAR_NAMED: out->indexed = index >> in->arg & 1u; return ((index | total) >> in->arg & 1u) != 0;
     default: return lumiexpr_span_combine(in->op, under, top, pops, out);
     }
 }
 
-/* Whether `e` is linear in the index with every step exact: see lumiexpr_index_class(). */
+/* Whether `code` is linear in the index with every step exact: see lumiexpr_index_class(). */
 /* @cost O(instr) per call; instr <= 64 */
-static bool lumiexpr_is_linear(const lumiexpr_t *e, uint8_t index, uint8_t total)
+static bool lumiexpr_is_linear(const lumiexpr_t *code, uint8_t index, uint8_t total)
 {
     lumiexpr_span_t stack[LUMIEXPR_MAX_INSTR];
     int depth = 0;
-    for (uint8_t k = 0; k < e->n_instr; k++) {
+    for (uint8_t at = 0; at < code->n_instr; at++) {
         lumiexpr_span_t out;
         int pops;
-        bool ok = lumiexpr_span_step(e, &e->instr[k], depth > 1 ? stack[depth - 2] : (lumiexpr_span_t) { 0 },
+        bool ok = lumiexpr_span_step(code, &code->instr[at], depth > 1 ? stack[depth - 2] : (lumiexpr_span_t) { 0 },
                                   depth > 0 ? stack[depth - 1] : (lumiexpr_span_t) { 0 }, index, total, &pops, &out);
         depth -= pops;
         if (!ok || depth < 0 || out.high - out.low > 24) return false;
@@ -1628,8 +1628,8 @@ static bool lumiexpr_is_linear(const lumiexpr_t *e, uint8_t index, uint8_t total
     return depth == 1 && stack[0].high + 1 - stack[0].low <= 24;   /* a sum of two of its values is exact too */
 }
 
-/* What a run's instances see of `e`: SAME, LINEAR in the index (the value at t is the value at 0 plus t x the step to 1,
- * to the bit), or VARIES. `index`, `total`: the names (bits of e's) that are the instance's index and its count. LINEAR
+/* What a run's instances see of `code`: SAME, LINEAR in the index (the value at t is the value at 0 plus t x the step to 1,
+ * to the bit), or VARIES. `index`, `total`: the names (bits of code's) that are the instance's index and its count. LINEAR
  * needs only + - x and a minus, no two index-bearing factors, and each value a multiple of 2^low under 2^high with
  * high - low <= 24, so a float holds every step exactly. */
 /* @cost O(instr) per call; instr <= 64 */
