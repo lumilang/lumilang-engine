@@ -1,0 +1,102 @@
+{
+  "lumilang": 1,
+  "id": "backdrop_hatch",
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "cache": true,
+        "style": { "background_color": "bg" },
+        "children": [
+          {
+            "type": "shapes",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "repeat",
+                "count": 16,
+                "children": [
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "style": { "stroke_color": "fg", "stroke_width": 1 },
+                    "points": [
+                      [
+                        { "expr": "max(0, (0 + k) * 6.25 - 100)" },
+                        { "expr": "max(0, 100 - (0 + k) * 6.25)" }
+                      ],
+                      [
+                        { "expr": "min(100, (0 + k) * 6.25)" },
+                        { "expr": "min(100, 200 - (0 + k) * 6.25)" }
+                      ]
+                    ]
+                  }
+                ],
+                "as": "k"
+              },
+              {
+                "type": "repeat",
+                "count": 16,
+                "children": [
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "style": { "stroke_color": "fg", "stroke_width": 1 },
+                    "points": [
+                      [
+                        { "expr": "max(0, (16 + k) * 6.25 - 100)" },
+                        { "expr": "max(0, 100 - (16 + k) * 6.25)" }
+                      ],
+                      [
+                        { "expr": "min(100, (16 + k) * 6.25)" },
+                        { "expr": "min(100, 200 - (16 + k) * 6.25)" }
+                      ]
+                    ]
+                  }
+                ],
+                "as": "k"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "at": [50, 50],
+        "width": "62%",
+        "height": "26%",
+        "style": {
+          "background_color": "surface_1",
+          "gradient_to": "bg",
+          "gradient_direction": "to_bottom",
+          "background_opacity": 95,
+          "border_width": 1,
+          "border_color": "outline",
+          "border_radius": "3mm"
+        },
+        "padding": 0,
+        "children": [
+          { "type": "label", "text": "Living room", "at": [50, 34], "style": { "color": "muted" } },
+          {
+            "type": "label",
+            "text": { "$": "living" },
+            "at": [50, 68],
+            "style": { "color": "fg" }
+          }
+        ]
+      }
+    ]
+  }
+}

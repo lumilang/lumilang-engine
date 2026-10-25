@@ -1,0 +1,129 @@
+{
+  "lumilang": 1,
+  "id": "backdrop_guilloche",
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "cache": true,
+        "style": {
+          "background_color": "accent_container",
+          "gradient_to": "bg",
+          "gradient_direction": "to_bottom"
+        },
+        "children": [
+          {
+            "type": "shapes",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "repeat",
+                "count": 16,
+                "children": [
+                  {
+                    "type": "box",
+                    "at": {
+                      "x": { "expr": "50 + 16 * cos(k * 22.5 + 0)" },
+                      "y": { "expr": "50 + 16 * sin(k * 22.5 + 0)" }
+                    },
+                    "width": "56%",
+                    "height": "56%",
+                    "style": {
+                      "border_color": "on_accent_container",
+                      "border_width": 1,
+                      "border_radius": "60mm",
+                      "background_opacity": 0,
+                      "opacity": 22
+                    }
+                  }
+                ],
+                "as": "k"
+              },
+              {
+                "type": "repeat",
+                "count": 16,
+                "children": [
+                  {
+                    "type": "box",
+                    "at": {
+                      "x": { "expr": "50 + 30 * cos(k * 22.5 + 0)" },
+                      "y": { "expr": "50 + 30 * sin(k * 22.5 + 0)" }
+                    },
+                    "width": "34%",
+                    "height": "34%",
+                    "style": {
+                      "border_color": "on_accent_container",
+                      "border_width": 1,
+                      "border_radius": "60mm",
+                      "background_opacity": 0,
+                      "opacity": 16
+                    }
+                  }
+                ],
+                "as": "k"
+              },
+              {
+                "type": "repeat",
+                "count": 16,
+                "children": [
+                  {
+                    "type": "box",
+                    "at": {
+                      "x": { "expr": "50 + 16 * cos(k * 22.5 + 11.25)" },
+                      "y": { "expr": "50 + 16 * sin(k * 22.5 + 11.25)" }
+                    },
+                    "width": "56%",
+                    "height": "56%",
+                    "style": {
+                      "border_color": "on_accent_container",
+                      "border_width": 1,
+                      "border_radius": "60mm",
+                      "background_opacity": 0,
+                      "opacity": 22
+                    }
+                  }
+                ],
+                "as": "k"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "at": [50, 50],
+        "width": "62%",
+        "height": "26%",
+        "style": {
+          "background_color": "surface_1",
+          "gradient_to": "bg",
+          "gradient_direction": "to_bottom",
+          "background_opacity": 85,
+          "border_width": 1,
+          "border_color": "outline",
+          "border_radius": "3mm"
+        },
+        "padding": 0,
+        "children": [
+          { "type": "label", "text": "Living room", "at": [50, 34], "style": { "color": "muted" } },
+          {
+            "type": "label",
+            "text": { "$": "living" },
+            "at": [50, 68],
+            "style": { "color": "fg" }
+          }
+        ]
+      }
+    ]
+  }
+}
