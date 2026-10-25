@@ -29,7 +29,7 @@ static inline float drag_min(float a, float b)
 
 static inline float drag_wrap360(float a)
 {
-    a = fmod(a, 360.0f);
+    a = fmodf(a, 360.0f);
     return a < 0 ? a + 360.0f : a;
 }
 
@@ -63,8 +63,8 @@ static inline float drag_fold(const drag_axis_t *a, float v, bool wrap)
     float span = a->max - a->min;
     if (!(span > 0.0f)) return a->min;
     if (!wrap) return drag_clamp(v, a->min, a->max);
-    float m = fmod(v - a->min, span);
-    return a->min + (m < 0 ? m + span : m);
+    float offset = fmodf(v - a->min, span);
+    return a->min + (offset < 0 ? offset + span : offset);
 }
 
 static inline float drag_keep(const drag_axis_t *a, float v)
@@ -145,11 +145,12 @@ static inline float drag_rise(float up_px, float travel_px)
     return travel_px > 0.0f ? up_px / travel_px : 0.0f;
 }
 
-/* A sample's move as a fraction of the range: w * turn + (1 - w) * rise, an increment, so a change of w moves nothing. `turn` degrees, `up_px` the finger's rise. */
+/* A sample's move as a fraction of the range: w * turn + (1 - w) * rise, an increment, so a change of w moves nothing. While the turn leads (w >= 1/2) a rise against it is dropped: summed, a finger circling just outside the ring stalls short of an end where turning and rising disagree. `turn` degrees, `up_px` the finger's rise. @req UI-68 */
 static inline float drag_blend(const drag_axis_t *a, float rho, float turn, float up_px, float diam, float centre_y, float display_h)
 {
-    float w = drag_turn_weight(rho);
-    return drag_frac(a, w * turn) + (1.0f - w) * drag_rise(up_px, drag_vertical_travel(drag_travel(a), diam, centre_y, display_h));
+    float weight = drag_turn_weight(rho), rise = drag_rise(up_px, drag_vertical_travel(drag_travel(a), diam, centre_y, display_h));
+    if (weight >= 0.5f && drag_frac(a, turn) * rise < 0.0f) return drag_frac(a, turn);
+    return drag_frac(a, weight * turn) + (1.0f - weight) * rise;
 }
 
 /* One angle-part sample at radius `r`: the running value `v` moved by `frac`. Inside the dead zone it holds; the first sample out (`was_dead`) re-anchors: a relative part holds what it wrote, an absolute one lands on the finger. */
