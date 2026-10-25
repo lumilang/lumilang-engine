@@ -18,38 +18,16 @@ typedef struct {
  * LumiLang sets, the knob's padding and the slide's time, kept as constants. One transition serves both track states. */
 enum { TOGGLE_SLIDE_MS = 120 };   /* the theme's anim_fast */
 
-static const lv_style_prop_t TOGGLE_EASED[] = {   /* the theme's trans_props */
-    LV_STYLE_BG_OPA, LV_STYLE_BG_COLOR, LV_STYLE_TRANSFORM_WIDTH, LV_STYLE_TRANSFORM_HEIGHT, LV_STYLE_TRANSLATE_Y,
-    LV_STYLE_TRANSLATE_X, LV_STYLE_TRANSFORM_ROTATION, LV_STYLE_TRANSFORM_SCALE_X, LV_STYLE_TRANSFORM_SCALE_Y,
-    LV_STYLE_RECOLOR_OPA, LV_STYLE_RECOLOR, 0,
-};
-static const lv_style_transition_dsc_t TOGGLE_EASE = {   /* transition_normal */
-    .props = TOGGLE_EASED, .path_xcb = lv_anim_path_linear, .time = LV_THEME_DEFAULT_TRANSITION_TIME,
-};
-
 static const lv_style_const_prop_t TOGGLE_ROUND_FILLED[] = {   /* bg_color_grey and circle; knob and bg_color_white */
     LV_STYLE_CONST_BG_OPA(LV_OPA_COVER), LV_STYLE_CONST_RADIUS(LV_RADIUS_CIRCLE), LV_STYLE_CONST_PROPS_END,
-};
-static const lv_style_const_prop_t TOGGLE_DISABLED[] = {   /* disabled: GREY lightened (darkened, dark theme) by 2 */
-#if LV_THEME_DEFAULT_DARK
-    LV_STYLE_CONST_RECOLOR(LV_COLOR_MAKE(0x61, 0x61, 0x61)),
-#else
-    LV_STYLE_CONST_RECOLOR(LV_COLOR_MAKE(0xE0, 0xE0, 0xE0)),
-#endif
-    LV_STYLE_CONST_RECOLOR_OPA(LV_OPA_50), LV_STYLE_CONST_PROPS_END,
 };
 static const lv_style_const_prop_t TOGGLE_TRACK_ON[] = {   /* bg_color_primary */
     LV_STYLE_CONST_BG_OPA(LV_OPA_COVER), LV_STYLE_CONST_PROPS_END,
 };
 static const lv_style_const_prop_t TOGGLE_TRACK[] = {   /* circle and transition_normal */
-    LV_STYLE_CONST_RADIUS(LV_RADIUS_CIRCLE),
-#if LV_THEME_DEFAULT_TRANSITION_TIME
-    LV_STYLE_CONST_TRANSITION(&TOGGLE_EASE),
-#endif
-    LV_STYLE_CONST_PROPS_END,
+    LV_STYLE_CONST_RADIUS(LV_RADIUS_CIRCLE), LV_STYLE_CONST_TRANSITION(&NATIVE_EASE), LV_STYLE_CONST_PROPS_END,
 };
 static LV_STYLE_CONST_INIT(s_toggle_round_filled, TOGGLE_ROUND_FILLED);
-static LV_STYLE_CONST_INIT(s_toggle_disabled, TOGGLE_DISABLED);
 static LV_STYLE_CONST_INIT(s_toggle_track_on, TOGGLE_TRACK_ON);
 static LV_STYLE_CONST_INIT(s_toggle_track, TOGGLE_TRACK);
 
@@ -104,11 +82,7 @@ static void toggle_slid(void *var, int32_t travel)
     lumilang_toggle_t *toggle = var;
     lv_area_t was = toggle_knob_area(object, toggle->travel);
     toggle->travel = travel;
-    lv_area_t now = toggle_knob_area(object, travel);
-    int32_t edge = lv_obj_calculate_ext_draw_size(object, LV_PART_KNOB);
-    lv_area_t moved = { LV_MIN(was.x1, now.x1) - edge, LV_MIN(was.y1, now.y1) - edge,
-                        LV_MAX(was.x2, now.x2) + edge, LV_MAX(was.y2, now.y2) + edge };
-    lv_obj_invalidate_area(object, &moved);
+    native_repaint(object, was, toggle_knob_area(object, travel), lv_obj_calculate_ext_draw_size(object, LV_PART_KNOB));
 }
 
 static void toggle_landed(lv_anim_t *slide)
@@ -140,7 +114,7 @@ static void toggle_init(const lv_obj_class_t *object_class, lv_obj_t *object)
     (void) object_class;
     ((lumilang_toggle_t *) object)->travel = TOGGLE_AT_REST;
     lv_obj_add_style(object, &s_toggle_round_filled, 0);
-    lv_obj_add_style(object, &s_toggle_disabled, LV_STATE_DISABLED);
+    lv_obj_add_style(object, &s_native_disabled, LV_STATE_DISABLED);
     lv_obj_add_style(object, &s_toggle_track_on, LV_PART_INDICATOR | LV_STATE_CHECKED);
     lv_obj_add_style(object, &s_toggle_track, LV_PART_INDICATOR);
     lv_obj_add_style(object, &s_toggle_round_filled, LV_PART_KNOB);
@@ -155,11 +129,9 @@ static void toggle_release(const lv_obj_class_t *object_class, lv_obj_t *object)
     lv_anim_delete(object, NULL);
 }
 
-static void toggle_event(const lv_obj_class_t *object_class, lv_event_t *event)
+static void toggle_event(lv_obj_t *object, lv_event_t *event)
 {
-    if (lv_obj_event_base(object_class, event) != LV_RESULT_OK) return;
     lv_event_code_t code = lv_event_get_code(event);
-    lv_obj_t *object = lv_event_get_current_target(event);
     if (code == LV_EVENT_REFR_EXT_DRAW_SIZE) {   /* the knob past the track, as lv_switch reserves it */
         int32_t *size = lv_event_get_param(event);
         *size = LV_MAX(*size, toggle_knob_pad() + 2 + lv_obj_calculate_ext_draw_size(object, LV_PART_KNOB));   /* lv_switch's +2 */
@@ -169,31 +141,27 @@ static void toggle_event(const lv_obj_class_t *object_class, lv_event_t *event)
             toggle_slide(object);
             lv_obj_invalidate(object);
         }
-    } else if (code == LV_EVENT_DRAW_MAIN) {
-        toggle_draw(object, lv_event_get_layer(event));
     }
 }
 
-static const lv_obj_class_t lumilang_toggle_class = {
-    .base_class = &lv_obj_class,
-    .constructor_cb = toggle_init,
-    .destructor_cb = toggle_release,
-    .event_cb = toggle_event,
-    .width_def = (4 * LV_DPI_DEF) / 10,
-    .height_def = (4 * LV_DPI_DEF) / 17,
-    .group_def = LV_OBJ_CLASS_GROUP_DEF_TRUE,
-    .instance_size = sizeof(lumilang_toggle_t),
-    .name = "lumilang_toggle",
+static const native_kind_t lumilang_toggle_kind = {
+    .object_class = {
+        .base_class = &lv_obj_class,
+        .constructor_cb = toggle_init,
+        .destructor_cb = toggle_release,
+        .event_cb = native_event,
+        .width_def = (4 * LV_DPI_DEF) / 10,
+        .height_def = (4 * LV_DPI_DEF) / 17,
+        .group_def = LV_OBJ_CLASS_GROUP_DEF_TRUE,
+        .instance_size = sizeof(lumilang_toggle_t),
+        .name = "toggle",
+    },
+    .draw = toggle_draw,
+    .event = toggle_event,
 };
 
-static bool toggle_is(const lv_obj_t *object) { return object && lv_obj_check_type(object, &lumilang_toggle_class); }
-
-static lv_obj_t *toggle_create(lv_obj_t *parent)
-{
-    lv_obj_t *object = lv_obj_class_create_obj(&lumilang_toggle_class, parent);
-    lv_obj_class_init_obj(object);
-    return object;
-}
+static bool toggle_is(const lv_obj_t *object) { return native_is(object, &lumilang_toggle_kind); }
+static lv_obj_t *toggle_create(lv_obj_t *parent) { return native_create(&lumilang_toggle_kind, parent); }
 
 #else
 
@@ -202,4 +170,3 @@ static lv_obj_t *toggle_create(lv_obj_t *parent) { return lv_switch_create(paren
 
 #endif
 
-bool lumilang_toggle_is(lv_obj_t *object) { return toggle_is(object); }

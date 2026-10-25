@@ -75,14 +75,12 @@ static void on_tap(lv_event_t *e)
 }
 
 
-/* @req PLG-92 - one accessor per kind; LVGL has no common one. */
+/* @req PLG-92 - the value of a native kind that holds one. */
 bool lumilang_node_value(lv_obj_t *o, int32_t *out)
 {
-    if (!o) return false;
-    if (slider_is(o))                           { *out = slider_value(o);        return true; }
-    if (arc_is(o))                              { *out = arc_value(o);           return true; }
-    if (bar_is(o))                              { *out = bar_value(o);           return true; }
-    return false;
+    if (!native_holds_value(o)) return false;
+    *out = native_value(o);
+    return true;
 }
 
 /* @cost O(depth x sheets) per change; as lumiev_report */

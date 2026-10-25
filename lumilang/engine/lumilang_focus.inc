@@ -390,41 +390,18 @@ void lumilang_focus_group(lv_obj_t *holder)
 
 /* ------------------------------------------------------------ edit mode */
 
-static bool editable(lv_obj_t *o)
-{
-    return slider_is(o) || arc_is(o);
-}
-
-static void edit_range(lv_obj_t *o, int32_t *min, int32_t *max)
-{
-    bool s = slider_is(o);
-    *min = s ? slider_min(o) : arc_min(o);
-    *max = s ? slider_max(o) : arc_max(o);
-}
-
-static int32_t edit_get(lv_obj_t *o)
-{
-    return slider_is(o) ? slider_value(o) : arc_value(o);
-}
-
-static void edit_set(lv_obj_t *o, int32_t v)
-{
-    if (slider_is(o)) slider_value_set(o, v);
-    else arc_value_set(o, v);
-}
-
 /* @req UI-100: a step is a twentieth of the range. */
 static int32_t edit_step_of(lv_obj_t *o)
 {
     int32_t min, max;
-    edit_range(o, &min, &max);
+    native_range(o, &min, &max);
     return LV_MAX(1, (max - min) / 20);
 }
 
 static void edit_enter(lv_obj_t *o)
 {
     s_edit.o = o;
-    s_edit.entry = edit_get(o);
+    s_edit.entry = native_value(o);
     s_edit.step = edit_step_of(o);
     lv_obj_add_state(o, LV_STATE_EDITED);
 }
@@ -435,8 +412,8 @@ static void edit_end(bool commit)
     lv_obj_t *o = s_edit.o;
     s_edit.o = NULL;
     lv_obj_remove_state(o, LV_STATE_EDITED);
-    if (!commit) edit_set(o, s_edit.entry);
-    else if (edit_get(o) != s_edit.entry) lv_obj_send_event(o, LV_EVENT_VALUE_CHANGED, NULL);
+    if (!commit) native_value_set(o, s_edit.entry);
+    else if (native_value(o) != s_edit.entry) lv_obj_send_event(o, LV_EVENT_VALUE_CHANGED, NULL);
 }
 
 void lumilang_focus_cancel_edit(void)
@@ -456,12 +433,12 @@ static void edit_key(lumilang_key_role_t r)
 {
     int dir = edit_dir(r);
     if (!dir) return;
-    int32_t min, max, v = edit_get(s_edit.o);
-    edit_range(s_edit.o, &min, &max);
+    int32_t min, max, v = native_value(s_edit.o);
+    native_range(s_edit.o, &min, &max);
     int32_t to = v + dir * s_edit.step * (r == LUMILANG_KEY_JUMP_NEXT || r == LUMILANG_KEY_JUMP_PREV ? 5 : 1);
     if (to > max) to = !s_can_back && v == max ? min : max;
     if (to < min) to = min;
-    edit_set(s_edit.o, to);
+    native_value_set(s_edit.o, to);
 }
 
 /* ------------------------------------------------------------------ keys */
@@ -521,7 +498,7 @@ static uint32_t act_on(lv_obj_t *f)
         if (to && to != f) focus_move(to);
         return 0;
     }
-    if (editable(f)) {
+    if (native_editable(f)) {
         edit_enter(f);
         return 0;
     }

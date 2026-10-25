@@ -185,11 +185,9 @@ static void bar_init(const lv_obj_class_t *object_class, lv_obj_t *object)
     lv_obj_set_scrollable(object, false);
 }
 
-static void bar_event(const lv_obj_class_t *object_class, lv_event_t *event)
+static void bar_event(lv_obj_t *object, lv_event_t *event)
 {
-    if (lv_obj_event_base(object_class, event) != LV_RESULT_OK) return;
     lv_event_code_t code = lv_event_get_code(event);
-    lv_obj_t *object = lv_event_get_current_target(event);
     if (code == LV_EVENT_REFR_EXT_DRAW_SIZE) {   /* the fill's own reach, and a track padded outwards */
         int32_t *size = lv_event_get_param(event);
         *size = LV_MAX(*size, lv_obj_calculate_ext_draw_size(object, LV_PART_INDICATOR));
@@ -198,28 +196,7 @@ static void bar_event(const lv_obj_class_t *object_class, lv_event_t *event)
         if (pad < 0) *size -= pad;
     } else if (code == LV_EVENT_PRESSED || code == LV_EVENT_RELEASED) {
         lv_obj_invalidate_area(object, &((lumilang_bar_t *) object)->fill);
-    } else if (code == LV_EVENT_DRAW_MAIN) {
-        bar_draw(object, lv_event_get_layer(event));
     }
-}
-
-static const lv_obj_class_t lumilang_bar_class = {   /* also the slider's base class (lumilang_slider.inc) */
-    .base_class = &lv_obj_class,
-    .constructor_cb = bar_init,
-    .event_cb = bar_event,
-    .width_def = LV_DPI_DEF * 2,
-    .height_def = LV_DPI_DEF / 10,
-    .instance_size = sizeof(lumilang_bar_t),
-    .name = "lumilang_bar",
-};
-
-static bool bar_is(const lv_obj_t *object) { return object && lv_obj_check_type(object, &lumilang_bar_class); }
-
-static lv_obj_t *bar_create(lv_obj_t *parent)
-{
-    lv_obj_t *object = lv_obj_class_create_obj(&lumilang_bar_class, parent);
-    lv_obj_class_init_obj(object);
-    return object;
 }
 
 static int32_t bar_value(lv_obj_t *object) { return ((lumilang_bar_t *) object)->value; }
@@ -235,6 +212,14 @@ static void bar_value_set(lv_obj_t *object, int32_t value)
     bar_repaint(object, was);
 }
 
+/* As lv_bar_get_min_value() and _max_value(): a range given high to low reads back that way. */
+static void bar_bounds(lv_obj_t *object, int32_t *min, int32_t *max)
+{
+    lumilang_bar_t *bar = (lumilang_bar_t *) object;
+    *min = bar->reversed ? bar->max : bar->min;
+    *max = bar->reversed ? bar->min : bar->max;
+}
+
 /* As lv_bar_set_range(): a range given high to low fills from the other end. */
 static void bar_range_set(lv_obj_t *object, int32_t min, int32_t max)
 {
@@ -248,14 +233,34 @@ static void bar_range_set(lv_obj_t *object, int32_t min, int32_t max)
     lv_obj_invalidate(object);
 }
 
+static const native_kind_t lumilang_bar_kind = {   /* also the slider's base class (lumilang_slider.inc) */
+    .object_class = {
+        .base_class = &lv_obj_class,
+        .constructor_cb = bar_init,
+        .event_cb = native_event,
+        .width_def = LV_DPI_DEF * 2,
+        .height_def = LV_DPI_DEF / 10,
+        .instance_size = sizeof(lumilang_bar_t),
+        .name = "bar",
+    },
+    .draw = bar_draw,
+    .event = bar_event,
+    .value = bar_value,
+    .value_set = bar_value_set,
+    .range = bar_bounds,
+    .range_set = bar_range_set,
+};
+
+/* A bar or a slider, which is one. */
+static bool bar_is(const lv_obj_t *object) { return object && lv_obj_has_class(object, &lumilang_bar_kind.object_class); }
+static lv_obj_t *bar_create(lv_obj_t *parent) { return native_create(&lumilang_bar_kind, parent); }
+
 #else
 
-static bool bar_is(const lv_obj_t *object) { return object && lv_obj_check_type(object, &lv_bar_class); }
+static bool bar_is(const lv_obj_t *object)
+{
+    return object && (lv_obj_check_type(object, &lv_bar_class) || lv_obj_check_type(object, &lv_slider_class));
+}
 static lv_obj_t *bar_create(lv_obj_t *parent) { return lv_bar_create(parent); }
-static int32_t bar_value(lv_obj_t *object) { return lv_bar_get_value(object); }
-static void bar_value_set(lv_obj_t *object, int32_t value) { lv_bar_set_value(object, value, LV_ANIM_OFF); }
-static void bar_range_set(lv_obj_t *object, int32_t min, int32_t max) { lv_bar_set_range(object, min, max); }
 
 #endif
-
-bool lumilang_bar_is(lv_obj_t *object) { return bar_is(object); }

@@ -14,11 +14,8 @@
 static const char *widget_type(lv_obj_t *obj)
 {
     if (lumilang_text_is(obj))                        return "label";
-    if (lv_obj_check_type(obj, &lv_button_class)) return "button";
-    if (lumilang_slider_is(obj))                      return "slider";   /* @req UI-124 */
-    if (lumilang_arc_is(obj))                         return "arc";   /* @req UI-124 */
-    if (lumilang_bar_is(obj))                         return "bar";   /* @req UI-124 */
-    if (lumilang_toggle_is(obj))                      return "toggle";   /* its LumiLang type @req UI-124 */
+    const char *native = lumilang_native_type(obj);   /* its LumiLang type @req UI-124 */
+    if (native) return native;
     if (lumilang_image_is(obj))                       return "image";   /* @req UI-124 */
     if (lv_obj_check_type(obj, &lv_chart_class))  return "chart";
     if (lumilang_input_is(obj))                       return "input";   /* @req UI-106 */
@@ -55,8 +52,10 @@ __attribute__((noinline)) static const char *widget_text(lv_obj_t *widget, const
     if (run) return run->text;
     const char *typed = lumilang_input_text(widget, lumilang_text_scratch, sizeof lumilang_text_scratch);   /* a password's bullets, never its text */
     if (typed) return typed;
-    if (lumilang_slider_is(widget)) {   /* a slider has no text; its value stands for it */
-        snprintf(number, sizeof number, "%d", (int) lumilang_slider_value(widget));
+    int32_t value;
+    const char *native = lumilang_native_type(widget);
+    if (native && !strcmp(native, "slider") && lumilang_node_value(widget, &value)) {   /* its value stands for its text */
+        snprintf(number, sizeof number, "%d", (int) value);
         return number;
     }
     lv_obj_t *owner = text_owner_of(widget);

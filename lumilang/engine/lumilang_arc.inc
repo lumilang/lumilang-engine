@@ -160,10 +160,8 @@ static void arc_repaint(lv_obj_t *object, int32_t was_from, int32_t was_to)
         lv_obj_invalidate_area(object, &swept);
     }
     if (!arc->knob) return;
-    lv_area_t was = arc_knob_area(arc, centre, radius, arc_knob_angle(arc, was_from, was_to));
-    lv_area_t now = arc_knob_area(arc, centre, radius, arc_knob_angle(arc, from, to));
-    lv_obj_invalidate_area(object, &was);
-    lv_obj_invalidate_area(object, &now);
+    native_repaint(object, arc_knob_area(arc, centre, radius, arc_knob_angle(arc, was_from, was_to)),
+                   arc_knob_area(arc, centre, radius, arc_knob_angle(arc, from, to)), 0);
 }
 
 /* The gesture range of the ring's turn: the track, rotation included; reversed where the value runs back. */
@@ -237,11 +235,9 @@ static void arc_release(const lv_obj_class_t *object_class, lv_obj_t *object)
     if (s_arc_turn.object == object) s_arc_turn.object = NULL;
 }
 
-static void arc_event(const lv_obj_class_t *object_class, lv_event_t *event)
+static void arc_event(lv_obj_t *object, lv_event_t *event)
 {
-    if (lv_obj_event_base(object_class, event) != LV_RESULT_OK) return;
     lv_event_code_t code = lv_event_get_code(event);
-    lv_obj_t *object = lv_event_get_current_target(event);
     if (code == LV_EVENT_PRESSING) {
         arc_turn(object);
     } else if (code == LV_EVENT_PRESSED || code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
@@ -251,31 +247,10 @@ static void arc_event(const lv_obj_class_t *object_class, lv_event_t *event)
         int32_t pad = LV_MAX(LV_MAX(lv_obj_get_style_pad_left(object, LV_PART_MAIN), lv_obj_get_style_pad_right(object, LV_PART_MAIN)),
                              LV_MAX(lv_obj_get_style_pad_top(object, LV_PART_MAIN), lv_obj_get_style_pad_bottom(object, LV_PART_MAIN)));
         *size = LV_MAX(*size, 2 - pad);
-    } else if (code == LV_EVENT_DRAW_MAIN) {
-        arc_draw(object, lv_event_get_layer(event));
     }
 }
 
-static const lv_obj_class_t lumilang_arc_class = {
-    .base_class = &lv_obj_class,
-    .constructor_cb = arc_init,
-    .destructor_cb = arc_release,
-    .event_cb = arc_event,
-    .instance_size = sizeof(lumilang_arc_t),
-    .editable = LV_OBJ_CLASS_EDITABLE_TRUE,
-    .name = "lumilang_arc",
-};
-
 /* ---- the arc API the renderer calls ---- */
-
-static bool arc_is(const lv_obj_t *object) { return object && lv_obj_check_type(object, &lumilang_arc_class); }
-
-static lv_obj_t *arc_create(lv_obj_t *parent)
-{
-    lv_obj_t *object = lv_obj_class_create_obj(&lumilang_arc_class, parent);
-    lv_obj_class_init_obj(object);
-    return object;
-}
 
 static int32_t arc_value(lv_obj_t *object) { return ((lumilang_arc_t *) object)->value; }
 static int32_t arc_min(lv_obj_t *object) { return ((lumilang_arc_t *) object)->min; }
@@ -288,6 +263,12 @@ static void arc_value_set(lv_obj_t *object, int32_t value)
     if (((lumilang_arc_t *) object)->value != value) arc_value_put(object, value);
 }
 
+static void arc_bounds(lv_obj_t *object, int32_t *min, int32_t *max)
+{
+    *min = arc_min(object);
+    *max = arc_max(object);
+}
+
 static void arc_range_set(lv_obj_t *object, int32_t min, int32_t max)
 {
     lumilang_arc_t *arc = (lumilang_arc_t *) object;
@@ -297,6 +278,27 @@ static void arc_range_set(lv_obj_t *object, int32_t min, int32_t max)
     if (arc->value < min || arc->value > max) arc->value = arc->value < min ? min : max;
     lv_obj_invalidate(object);
 }
+
+static const native_kind_t lumilang_arc_kind = {
+    .object_class = {
+        .base_class = &lv_obj_class,
+        .constructor_cb = arc_init,
+        .destructor_cb = arc_release,
+        .event_cb = native_event,
+        .instance_size = sizeof(lumilang_arc_t),
+        .editable = LV_OBJ_CLASS_EDITABLE_TRUE,
+        .name = "arc",
+    },
+    .draw = arc_draw,
+    .event = arc_event,
+    .value = arc_value,
+    .value_set = arc_value_set,
+    .range = arc_bounds,
+    .range_set = arc_range_set,
+};
+
+static bool arc_is(const lv_obj_t *object) { return native_is(object, &lumilang_arc_kind); }
+static lv_obj_t *arc_create(lv_obj_t *parent) { return native_create(&lumilang_arc_kind, parent); }
 
 /* The track, `start` to `end`; 0 to 360 is the whole ring. */
 static void arc_track_set(lv_obj_t *object, int32_t start, int32_t end)
@@ -335,25 +337,19 @@ static void arc_knob_set(lv_obj_t *object, bool shown)
     lv_obj_invalidate(object);
 }
 
-bool lumilang_arc_is(lv_obj_t *object) { return arc_is(object); }
-
 #else
 
 static bool arc_is(const lv_obj_t *object) { return object && lv_obj_check_type(object, &lv_arc_class); }
 static lv_obj_t *arc_create(lv_obj_t *parent) { return lv_arc_create(parent); }
-static int32_t arc_value(lv_obj_t *object) { return lv_arc_get_value(object); }
 static int32_t arc_min(lv_obj_t *object) { return lv_arc_get_min_value(object); }
 static int32_t arc_max(lv_obj_t *object) { return lv_arc_get_max_value(object); }
 static int32_t arc_track_start(lv_obj_t *object) { return lv_arc_get_bg_angle_start(object); }
 static int32_t arc_track_end(lv_obj_t *object) { return lv_arc_get_bg_angle_end(object); }
-static void arc_value_set(lv_obj_t *object, int32_t value) { lv_arc_set_value(object, value); }
-static void arc_range_set(lv_obj_t *object, int32_t min, int32_t max) { lv_arc_set_range(object, min, max); }
 static void arc_track_set(lv_obj_t *object, int32_t start, int32_t end) { lv_arc_set_bg_angles(object, start, end); }
 static void arc_rotation_set(lv_obj_t *object, int32_t rotation) { lv_arc_set_rotation(object, rotation); }
 static void arc_mode_set(lv_obj_t *object, int mode) { lv_arc_set_mode(object, (lv_arc_mode_t) mode); }
 static void arc_width_set(lv_obj_t *object, int32_t width) { (void) object; (void) width; }
 static void arc_knob_set(lv_obj_t *object, bool shown) { (void) object; (void) shown; }
-bool lumilang_arc_is(lv_obj_t *object) { return arc_is(object); }
 
 #endif
 

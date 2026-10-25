@@ -157,9 +157,8 @@ static int32_t entry_live(const lumip_entry_t *e)
     lv_anim_t *a = lv_anim_get((void *) e, anim_exec_cb);
     if (a) return a->current_value;
     switch (e->kind) {
-    case LUMIP_VALUE_ARC:    return arc_value(e->obj);
-    case LUMIP_VALUE_BAR:    return bar_value(e->obj);
-    case LUMIP_VALUE_SLIDER: return slider_value(e->obj);
+    case LUMIP_VALUE_ARC: case LUMIP_VALUE_BAR: case LUMIP_VALUE_SLIDER:
+        return native_value(e->obj);
     case LUMIP_VALUE_LINE_NEEDLE: {
         const line_draw_t *ld = entry_line(e);
         return ld ? ld->x->cur_value : e->anim_target;
@@ -172,8 +171,8 @@ static void anim_apply(lumip_entry_t *e, int32_t v)
 {
     int32_t out = entry_wrap(e, v);
     switch (e->kind) {
-    case LUMIP_VALUE_ARC:
-        arc_value_set(e->obj, out);   /* holds an equal value: most frames of a slow sweep round to it (research/arc-glow-options.md 5) */
+    case LUMIP_VALUE_ARC: case LUMIP_VALUE_BAR: case LUMIP_VALUE_SLIDER:
+        native_value_set(e->obj, out);   /* holds an equal value: most frames of a slow sweep round to it (research/arc-glow-options.md 5) */
         break;
     case LUMIP_VALUE_LINE_NEEDLE: {
         line_draw_t *ld = entry_line(e);
@@ -185,8 +184,6 @@ static void anim_apply(lumip_entry_t *e, int32_t v)
         lv_obj_invalidate(ld->self);
         break;
     }
-    case LUMIP_VALUE_BAR:    bar_value_set(e->obj, out);                     break;
-    case LUMIP_VALUE_SLIDER: slider_value_set(e->obj, out);                  break;
     default:
         break;
     }

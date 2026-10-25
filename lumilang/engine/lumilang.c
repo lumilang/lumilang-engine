@@ -84,6 +84,7 @@ LUMILANG_HOT_END
 LUMILANG_HOT_BEGIN
 #include "lumilang_poly_raster.inc"
 LUMILANG_HOT_END
+#include "lumilang_native.inc"
 #include "lumilang_arc.inc"
 #include "lumilang_cache.inc"
 #include "lumilang_line_frame.inc"
@@ -96,6 +97,7 @@ LUMILANG_HOT_END
 #include "lumilang_slider.inc"
 #include "lumilang_text.inc"
 #include "lumilang_toggle.inc"
+#include "lumilang_button.inc"
 #include "lumilang_image_object.inc"
 #include "lumilang_style.inc"
 #include "lumilang_action.inc"
@@ -698,18 +700,10 @@ static void patch_line_points_expr(lumip_entry_t *e, ctx_t *c, int *moved)
     line_repaint(ld, &was, moved_pts, moved);
 }
 
-static void patch_bar_value(lumip_entry_t *e, int32_t v, int *moved)
+static void patch_native_value(lumip_entry_t *entry, int32_t value, int *moved)
 {
-    if (bar_value(e->obj) != v) {
-        bar_value_set(e->obj, v);
-        (*moved)++;
-    }
-}
-
-static void patch_slider_value(lumip_entry_t *e, int32_t v, int *moved)
-{
-    if (slider_value(e->obj) != v) {
-        slider_value_set(e->obj, v);
+    if (native_value(entry->obj) != value) {
+        native_value_set(entry->obj, value);
         (*moved)++;
     }
 }
@@ -1006,10 +1000,8 @@ LUMILANG_HOT static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
         patch_animated_value(e, bound_value(c, binding), moved);
         break;
     case LUMIP_VALUE_BAR:
-        patch_bar_value(e, bound_value(c, binding), moved);
-        break;
     case LUMIP_VALUE_SLIDER:
-        patch_slider_value(e, bound_value(c, binding), moved);
+        patch_native_value(e, bound_value(c, binding), moved);
         break;
     case LUMIP_VALUE_LINE_FLOW:
         patch_line_flow(e, bound_value(c, binding), moved);

@@ -15,53 +15,13 @@ typedef struct {
 } lumilang_slider_t;
 
 /* lv_theme_default's slider look beyond the bar's: a round knob, grown while pressed and eased both ways, and the
- * red outline while edited, as added styles in its order. Not here: colours LumiLang sets locally, the FOCUS_KEY outline
- * the focus ring outranks, and the knob's padding, which nothing in LumiLang sets: slider_knob_pad(). */
-static const lv_style_prop_t SLIDER_EASED[] = {   /* the theme's trans_props */
-    LV_STYLE_BG_OPA, LV_STYLE_BG_COLOR, LV_STYLE_TRANSFORM_WIDTH, LV_STYLE_TRANSFORM_HEIGHT, LV_STYLE_TRANSLATE_Y,
-    LV_STYLE_TRANSLATE_X, LV_STYLE_TRANSFORM_ROTATION, LV_STYLE_TRANSFORM_SCALE_X, LV_STYLE_TRANSFORM_SCALE_Y,
-    LV_STYLE_RECOLOR_OPA, LV_STYLE_RECOLOR, 0,
-};
-static const lv_style_transition_dsc_t SLIDER_EASE_BACK = {   /* transition_delayed */
-    .props = SLIDER_EASED, .path_xcb = lv_anim_path_linear, .time = LV_THEME_DEFAULT_TRANSITION_TIME, .delay = 70,
-};
-static const lv_style_transition_dsc_t SLIDER_EASE = {   /* transition_normal */
-    .props = SLIDER_EASED, .path_xcb = lv_anim_path_linear, .time = LV_THEME_DEFAULT_TRANSITION_TIME,
-};
+ * red outline while edited, as added styles in its order (the grow and the outline are the native look's). Not here:
+ * colours LumiLang sets locally, the FOCUS_KEY outline the focus ring outranks, and the knob's padding, which nothing in
+ * LumiLang sets: slider_knob_pad(). */
 static const lv_style_const_prop_t SLIDER_KNOB[] = {   /* knob's rounding; transition_delayed */
-    LV_STYLE_CONST_RADIUS(LV_RADIUS_CIRCLE), LV_STYLE_CONST_TRANSITION(&SLIDER_EASE_BACK), LV_STYLE_CONST_PROPS_END,
+    LV_STYLE_CONST_RADIUS(LV_RADIUS_CIRCLE), LV_STYLE_CONST_TRANSITION(&NATIVE_EASE_BACK), LV_STYLE_CONST_PROPS_END,
 };
 static LV_STYLE_CONST_INIT(s_slider_knob, SLIDER_KNOB);
-
-static struct {
-    lv_style_t edited;   /* outline_secondary: seen while a key edits a slider focused other than by a key */
-    lv_style_t grow;     /* grow and transition_normal, while pressed */
-    int32_t key;         /* the scale they were made at: lv_dpx(100) x lumilang_density() */
-} s_slider_look;
-
-/* The theme's lengths at this display's dpi, doubled where the host draws at density 2 (density_theme.c's twin). */
-static void slider_look_made(void)
-{
-    int32_t key = lv_dpx(100) * lumilang_density();
-    if (s_slider_look.key == key) return;
-    bool again = s_slider_look.key != 0;
-    s_slider_look.key = key;
-    if (again) {
-        lv_style_reset(&s_slider_look.edited);
-        lv_style_reset(&s_slider_look.grow);
-    }
-    lv_style_init(&s_slider_look.edited);
-    lv_style_set_outline_color(&s_slider_look.edited, lv_palette_main(LV_PALETTE_RED));
-    lv_style_set_outline_width(&s_slider_look.edited, LUMILANG_PX(lv_dpx(3)));
-    lv_style_set_outline_opa(&s_slider_look.edited, LV_OPA_50);
-    lv_style_init(&s_slider_look.grow);
-#if LV_THEME_DEFAULT_GROW
-    lv_style_set_transform_width(&s_slider_look.grow, LUMILANG_PX(lv_dpx(3)));
-    lv_style_set_transform_height(&s_slider_look.grow, LUMILANG_PX(lv_dpx(3)));
-#endif
-    lv_style_set_transition(&s_slider_look.grow, &SLIDER_EASE);
-    if (again) lv_obj_report_style_change(NULL);
-}
 
 /* The knob's padding, the theme's knob: it stands this far past the track. */
 static int32_t slider_knob_pad(void)
@@ -102,18 +62,13 @@ static lv_area_t slider_knob_at(lv_obj_t *object, const lv_area_t *fill)
     return knob;
 }
 
-/* A value moved from `was`: the bar repaints its fill (bar_repaint()); this, the knob's way from one end to the other. */
+/* A value moved from `was`: the bar repaints its fill (bar_repaint()); this, the knob where it was and where it is. */
 static void slider_knob_repaint(lv_obj_t *object, int32_t was)
 {
     bool along;
     lv_area_t before = bar_fill_at(object, was, &along), after = bar_fill_at(object, bar_value(object), &along);
-    before = slider_knob_at(object, &before);
-    after = slider_knob_at(object, &after);
-    lv_area_t moved;
-    lv_area_join(&moved, &before, &after);
-    int32_t edge = lv_obj_calculate_ext_draw_size(object, LV_PART_KNOB);
-    lv_area_increase(&moved, edge, edge);
-    lv_obj_invalidate_area(object, &moved);
+    native_repaint(object, slider_knob_at(object, &before), slider_knob_at(object, &after),
+                   lv_obj_calculate_ext_draw_size(object, LV_PART_KNOB));
 }
 
 /* The value a finger at `at` asks for, as lv_slider's update_knob_pos() reads it off the track. */
@@ -184,10 +139,10 @@ static void slider_chain(lv_obj_t *object)
 static void slider_init(const lv_obj_class_t *object_class, lv_obj_t *object)
 {
     (void) object_class;
-    slider_look_made();
-    lv_obj_add_style(object, &s_slider_look.edited, LV_STATE_EDITED);
+    native_look_made();
+    lv_obj_add_style(object, &s_native_look.edited, LV_STATE_EDITED);
     lv_obj_add_style(object, &s_slider_knob, LV_PART_KNOB);
-    lv_obj_add_style(object, &s_slider_look.grow, LV_PART_KNOB | LV_STATE_PRESSED);
+    lv_obj_add_style(object, &s_native_look.grow, LV_PART_KNOB | LV_STATE_PRESSED);
     lv_obj_set_scroll_chain_hor(object, false);
     lv_obj_set_scrollable(object, false);
     lv_obj_set_scroll_on_focus(object, true);
@@ -196,11 +151,9 @@ static void slider_init(const lv_obj_class_t *object_class, lv_obj_t *object)
 
 /* No LV_EVENT_KEY or _ROTARY, which lv_slider steps on: LumiLang's keys edit a slider themselves (lumilang_focus.inc) and
  * hand LVGL nothing but ENTER for a node that is not editable, and no board has an encoder. */
-static void slider_event(const lv_obj_class_t *object_class, lv_event_t *event)
+static void slider_event(lv_obj_t *object, lv_event_t *event)
 {
-    if (lv_obj_event_base(object_class, event) != LV_RESULT_OK) return;   /* the bar's track and fill first */
     lv_event_code_t code = lv_event_get_code(event);
-    lv_obj_t *object = lv_event_get_current_target(event);
     lumilang_slider_t *slider = (lumilang_slider_t *) object;
     if (code == LV_EVENT_HIT_TEST) {   /* the knob only, with the click area round it */
         lv_hit_test_info_t *info = lv_event_get_param(event);
@@ -234,43 +187,7 @@ static void slider_event(const lv_obj_class_t *object_class, lv_event_t *event)
                         + slider_knob_pad() + 2 + lv_obj_calculate_ext_draw_size(object, LV_PART_KNOB);
         int32_t *size = lv_event_get_param(event);
         *size = LV_MAX(*size, reach);
-    } else if (code == LV_EVENT_DRAW_MAIN) {
-        slider_draw_knob(object, lv_event_get_layer(event));
     }
-}
-
-static const lv_obj_class_t lumilang_slider_class = {
-    .base_class = &lumilang_bar_class,
-    .constructor_cb = slider_init,
-    .event_cb = slider_event,
-    .editable = LV_OBJ_CLASS_EDITABLE_TRUE,
-    .group_def = LV_OBJ_CLASS_GROUP_DEF_TRUE,
-    .instance_size = sizeof(lumilang_slider_t),
-    .name = "lumilang_slider",
-};
-
-static bool slider_is(const lv_obj_t *object) { return object && lv_obj_check_type(object, &lumilang_slider_class); }
-
-static lv_obj_t *slider_create(lv_obj_t *parent)
-{
-    lv_obj_t *object = lv_obj_class_create_obj(&lumilang_slider_class, parent);
-    lv_obj_class_init_obj(object);
-    return object;
-}
-
-static int32_t slider_value(lv_obj_t *object) { return bar_value(object); }
-
-/* As lv_slider_get_min_value() and _max_value(): a range given high to low reads back that way. */
-static int32_t slider_min(lv_obj_t *object)
-{
-    lumilang_bar_t *bar = (lumilang_bar_t *) object;
-    return bar->reversed ? bar->max : bar->min;
-}
-
-static int32_t slider_max(lv_obj_t *object)
-{
-    lumilang_bar_t *bar = (lumilang_bar_t *) object;
-    return bar->reversed ? bar->min : bar->max;
 }
 
 static void slider_value_set(lv_obj_t *object, int32_t value)
@@ -280,19 +197,28 @@ static void slider_value_set(lv_obj_t *object, int32_t value)
     if (bar_value(object) != was) slider_knob_repaint(object, was);
 }
 
-static void slider_range_set(lv_obj_t *object, int32_t min, int32_t max) { bar_range_set(object, min, max); }
+static const native_kind_t lumilang_slider_kind = {   /* the bar's track and fill first, through its base class */
+    .object_class = {
+        .base_class = &lumilang_bar_kind.object_class,
+        .constructor_cb = slider_init,
+        .event_cb = native_event,
+        .editable = LV_OBJ_CLASS_EDITABLE_TRUE,
+        .group_def = LV_OBJ_CLASS_GROUP_DEF_TRUE,
+        .instance_size = sizeof(lumilang_slider_t),
+        .name = "slider",
+    },
+    .draw = slider_draw_knob,
+    .event = slider_event,
+    .value = bar_value,
+    .value_set = slider_value_set,
+    .range = bar_bounds,
+    .range_set = bar_range_set,
+};
+
+static lv_obj_t *slider_create(lv_obj_t *parent) { return native_create(&lumilang_slider_kind, parent); }
 
 #else
 
-static bool slider_is(const lv_obj_t *object) { return object && lv_obj_check_type(object, &lv_slider_class); }
 static lv_obj_t *slider_create(lv_obj_t *parent) { return lv_slider_create(parent); }
-static int32_t slider_value(lv_obj_t *object) { return lv_slider_get_value(object); }
-static int32_t slider_min(lv_obj_t *object) { return lv_slider_get_min_value(object); }
-static int32_t slider_max(lv_obj_t *object) { return lv_slider_get_max_value(object); }
-static void slider_value_set(lv_obj_t *object, int32_t value) { lv_slider_set_value(object, value, LV_ANIM_OFF); }
-static void slider_range_set(lv_obj_t *object, int32_t min, int32_t max) { lv_slider_set_range(object, min, max); }
 
 #endif
-
-bool lumilang_slider_is(lv_obj_t *object) { return slider_is(object); }
-int32_t lumilang_slider_value(lv_obj_t *object) { return slider_value(object); }

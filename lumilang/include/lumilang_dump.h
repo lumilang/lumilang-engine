@@ -23,8 +23,8 @@ void lumilang_dump_tree(lv_obj_t *root);
 /* The @@PANEL line on its own, for a producer that dumps a panel description
  * without a tree. */
 void lumilang_dump_panel(void);
-/* A `bar` node's own object (lumilang_bar.inc). @req UI-124 */
-bool lumilang_bar_is(lv_obj_t *object);
+/* The LumiLang type of an object the native base made (lumilang_native.inc), NULL for any other. @req UI-124 */
+const char *lumilang_native_type(lv_obj_t *object);
 
 /* `root`'s tree as one JSON document on `out`: a flat array of nodes with a
  * `parent` index in place of console dump's `depth`, meant for an LLM's
@@ -32,8 +32,6 @@ bool lumilang_bar_is(lv_obj_t *object);
  * dependency on ctrl_channel.c or the console framing - a plain lv_obj_t*
  * walk, same as lumilang_dump_tree(). @req UI-27 */
 void lumilang_dump_json(lv_obj_t *root, FILE *out);
-/* A `toggle` node's own object (lumilang_toggle.inc). @req UI-124 */
-bool lumilang_toggle_is(lv_obj_t *object);
 
 /* A text field and the keyboard's keys, which draw themselves and have no widget each: whether `obj` is a field and
  * what it shows (a password's bullets); the keys of the keyboard's sheet, each one's area and name. @req UI-106 */
@@ -41,14 +39,9 @@ bool lumilang_input_is(lv_obj_t *widget);
 const char *lumilang_input_text(lv_obj_t *widget, char *out, size_t cap);
 int lumilang_keyboard_keys(lv_obj_t *sheet);
 bool lumilang_keyboard_key(lv_obj_t *sheet, int index, lv_area_t *area, char name[32]);
-/* A `slider` node's own object, and its value (lumilang_slider.inc). @req UI-124 */
-bool lumilang_slider_is(lv_obj_t *object);
-int32_t lumilang_slider_value(lv_obj_t *object);
 
 /* A text node's own object (lumilang_text.inc): whether `object` is one, and its text as drawn (until the next draw), NULL for anything else. */
 bool lumilang_text_is(lv_obj_t *object);
-/* An `arc` node's own object (lumilang_arc.inc). @req UI-124 */
-bool lumilang_arc_is(lv_obj_t *object);
 /* An `image` node's own object (lumilang_image_object.inc), and the turn (0.1 degree) and scale (of 256) a look sets on it. @req UI-124 */
 bool lumilang_image_is(lv_obj_t *object);
 void lumilang_image_set_rotation(lv_obj_t *image, int32_t rotation);
