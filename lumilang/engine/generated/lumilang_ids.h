@@ -206,7 +206,8 @@ enum lumilang_key {
     LUMIK_OPTIONS                   = 192,   /* "options" */
     LUMIK_LABEL                     = 193,   /* "label" */
     LUMIK_PATTERN                   = 194,   /* "pattern" */
-    LUMIK__COUNT = 195,
+    LUMIK_DIGITS                    = 195,   /* "digits" */
+    LUMIK__COUNT = 196,
 };
 
 /* A value drawn from a closed vocabulary the schema states, or
@@ -377,7 +378,7 @@ enum lumilang_value {
 
 /* What the generator found in the schema. A test asserts these, so
  * a schema that grows a key without a regeneration is caught. */
-#define LUMILANG_N_KEYS      193
+#define LUMILANG_N_KEYS      194
 #define LUMILANG_N_VALUES    143
 #define LUMILANG_N_PATTERNS  7
 #define LUMILANG_N_VOCABS    34

@@ -1,0 +1,82 @@
+{
+ "count": {
+  "text": "home 2 of 4 home",
+  "pixels": "85b74dadb913125c"
+ },
+ "clock": {
+  "text": "07:05",
+  "pixels": "c3e80e81331df907"
+ },
+ "clock_midnight": {
+  "text": "00:00",
+  "pixels": "8fe8d32e7fb28f9c"
+ },
+ "clock_wide": {
+  "text": "23:59",
+  "pixels": "422b55fdb1cacf1e"
+ },
+ "clock_negative": {
+  "text": "-01:59",
+  "pixels": "46aaaae1ecb2f4f1"
+ },
+ "unit": {
+  "text": "12 kg",
+  "pixels": "daf7f4bd0a52e6ca"
+ },
+ "step": {
+  "text": "Temp 21.0 °C",
+  "pixels": "c16781a152edee8f"
+ },
+ "step_even": {
+  "text": "7.2",
+  "pixels": "b29d4f762881df8c"
+ },
+ "step_expr": {
+  "text": "1.23 kW",
+  "pixels": "aa765ba2d234d344"
+ },
+ "digits_negative": {
+  "text": "-007",
+  "pixels": "2fbded5ed6978f39"
+ },
+ "digits_wider": {
+  "text": "123",
+  "pixels": "7801491d038408f8"
+ },
+ "digits_step": {
+  "text": "07.0",
+  "pixels": "d76b549c3e44eee1"
+ },
+ "string": {
+  "text": "Hi Küche!",
+  "pixels": "3ac47aa195342b99"
+ },
+ "string_digits": {
+  "text": "ab",
+  "pixels": "b65a5899f915797f"
+ },
+ "missing": {
+  "text": "abc",
+  "pixels": "40573ea27830f445"
+ },
+ "escape": {
+  "text": "tab\t1",
+  "pixels": "18dec5054a1ea133"
+ },
+ "cut_whole_characters": {
+  "text": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+  "pixels": "8f22c4f5c147b9e3"
+ },
+ "cut_after_literal": {
+  "text": "xxxxxxxxxxxxxxxxxxxxéééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+  "pixels": "74255aff9195c5de"
+ },
+ "left_out_when_longer_than_the_room": {
+  "text": "xy",
+  "pixels": "a0dbacf23fe7c5e5"
+ },
+ "ninth_part_dropped": {
+  "text": "01234567",
+  "pixels": "8e57ff35d5c35f3f"
+ }
+}

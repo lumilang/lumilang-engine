@@ -162,6 +162,7 @@ One meaning each, here, in the docs and in the MCP guide (full text:
     python3 test_inline_style.py           # UI-52; needs render_harness/build.py first
     python3 test_focus_mono.py             # UI-101; needs render_harness/build.py first
     python3 test_image.py                  # UI-60; needs render_harness/build.py first
+    python3 test_text_list.py              # UI-132; a text list joined, in a label, a group and a run; needs render_harness/build.py first
     python3 examples/check_examples.py     # every lumilang/examples/ generate.py / generate.mjs --check
     python3 glyphcheck.py                  # every document, OS screen, manifest icon; needs LVGL
 

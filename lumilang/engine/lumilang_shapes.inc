@@ -1712,7 +1712,7 @@ static bool shape_text_read(ctx_t *context, shapes_t *group, lumiv_t node, shape
     shape_text_paint(context, group, node, record);
     lumiv_t text = P(context, node, LUMIK_TEXT);
     char scratch[LUMILANG_TEXT_MAX];
-    const char *shown = lumiv_ok(text) ? label_text(context, lumiv_is_obj(text) ? bound(context, text) : text, text, scratch, sizeof scratch) : NULL;
+    const char *shown = lumiv_ok(text) ? label_text(context, lumiv_is_obj(text) ? bound(context, text) : text, text, scratch, sizeof scratch, NULL) : NULL;
     bool changed = shape_text_keep(group, record, shown ? shown : "", fresh);
     lv_point_t size = { 0, 0 };
 #ifndef LUMILANG_LVGL_MOCK

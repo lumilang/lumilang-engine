@@ -110,7 +110,7 @@ def known_kinds_body(src):
 
 
 def renderer_node_props(src):
-    out = set(re.findall(r'P\(c, node, (LUMIK_[A-Z0-9_]+)\)', src))
+    out = set(re.findall(r'P\(\w+, node, (LUMIK_[A-Z0-9_]+)\)', src))
     out |= set(re.findall(r'lumiv_get\(node, (LUMIK_[A-Z0-9_]+)\)', src))
     # KNOWN_KINDS is the renderer's own statement of what it reads; a key in
     # it that no read backs is caught here as much as a read the table lacks.

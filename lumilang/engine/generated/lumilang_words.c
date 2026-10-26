@@ -247,7 +247,7 @@ static const uint8_t lumilang_word_key[N_WORDS] = {
     LUMIK_UNKNOWN,
     LUMIK_CYCLIC,
     LUMIK_UNKNOWN,
-    LUMIK_UNKNOWN,
+    LUMIK_DIGITS,
     LUMIK_UNKNOWN,
     LUMIK_UNKNOWN,
     LUMIK_HEIGHT,
@@ -1223,6 +1223,7 @@ static const uint16_t lumilang_key_word[LUMIK__COUNT] = {
     [LUMIK_OPTIONS] = 196,
     [LUMIK_LABEL] = 107,
     [LUMIK_PATTERN] = 200,
+    [LUMIK_DIGITS] = 146,
 };
 
 static const uint16_t lumilang_value_word[LUMIVV__COUNT] = {

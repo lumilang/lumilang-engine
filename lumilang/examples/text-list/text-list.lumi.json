@@ -1,0 +1,87 @@
+{
+  "lumilang": 1,
+  "id": "text_list",
+  "classes": { "muted": { "font": "label", "color": "muted" } },
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "padding": "5mm",
+    "gap": "1.5mm",
+    "align": "center",
+    "justify": "center",
+    "children": [
+      {
+        "type": "label",
+        "id": "home",
+        "class": "muted",
+        "reserve": "00 of 00 home",
+        "text": [{ "$": "home" }, " of ", { "$": "people" }, " home"]
+      },
+      {
+        "type": "label",
+        "id": "start",
+        "style": { "font": "numeral" },
+        "reserve": "00:00",
+        "text": [
+          { "expr": "floor(start / 60)", "digits": 2 },
+          ":",
+          { "expr": "wrap(start, 60)", "digits": 2 }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "lane",
+        "style": { "background_color": "surface_2", "border_radius": "2mm" },
+        "width": "fill",
+        "max_width": "70mm",
+        "height": "9mm",
+        "padding": "3mm",
+        "drag": { "x": { "set": "start", "min": 0, "max": 1425, "step": 15 } },
+        "on": { "drag_end": "start.set" },
+        "children": [
+          {
+            "type": "box",
+            "id": "knob",
+            "style": {
+              "background_color": "accent",
+              "border_radius": "2mm",
+              "while": [{ "state": "dragging", "background_color": "accent_container" }]
+            },
+            "width": "3mm",
+            "height": "6mm",
+            "at": { "x": { "expr": "start / 14.25" }, "y": 50 }
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "id": "readings",
+        "gap": "0.5mm",
+        "align": "center",
+        "children": [
+          {
+            "type": "label",
+            "id": "left",
+            "class": "muted",
+            "reserve": "00 min left",
+            "text": [{ "$": "left" }, " min left"]
+          },
+          {
+            "type": "label",
+            "id": "energy",
+            "class": "muted",
+            "reserve": "0.00 kWh",
+            "text": [{ "$": "energy", "step": 0.01 }, " kWh"]
+          },
+          {
+            "type": "label",
+            "id": "temp",
+            "class": "muted",
+            "text": [{ "$": "temp", "step": 0.1 }, " °C"]
+          }
+        ]
+      }
+    ]
+  }
+}

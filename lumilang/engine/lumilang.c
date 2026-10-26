@@ -810,7 +810,7 @@ static void patch_geometry(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *mov
 /* @cost O(nodes + shapes x pts) per hide; as ink_set_hidden */
 static bool text_sub_hidden(const lumip_entry_t *e, lumiv_t v, int *moved)
 {
-    bool hide = !lumiv_is_str(v);
+    bool hide = !lumiv_is_str(v) && !lumiv_is_arr(v);
     if (hide != lv_obj_has_flag(e->obj, LV_OBJ_FLAG_HIDDEN)) {
         ink_set_hidden(e->obj, hide);   /* its ink, not its box */
         (*moved)++;
@@ -838,10 +838,10 @@ static void patch_text_value(lumip_entry_t *e, const ctx_t *c, lumiv_t v, int *m
 {
     if (e->kind == LUMIP_TEXT_SUB && text_sub_hidden(e, v, moved)) return;
     char tb[LUMILANG_TEXT_MAX];
-    const char *str = label_text(c, v, lumiv_at_scope(s_doc_owned, e->binding, lumip_scope_of(e)), tb, sizeof tb);
-    if (!str) str = "";
-    if (strcmp(text_get(e->obj), str)) {
-        text_patch(e->obj, str);
+    const char *shown = label_text(c, v, lumiv_at_scope(s_doc_owned, e->binding, lumip_scope_of(e)), tb, sizeof tb, NULL);
+    if (!shown) shown = "";
+    if (strcmp(text_get(e->obj), shown)) {
+        text_patch(e->obj, shown);
         (*moved)++;
     }
 }
@@ -857,9 +857,9 @@ static void patch_pick(lumip_entry_t *e, ctx_t *c, lumiv_t pick, int *moved)
         *moved += image_patch(e->obj, image_src(c, want), lumiv_none());
     } else if (r < 0) {
         char tb[LUMILANG_TEXT_MAX];
-        const char *str = label_text(c, want, lumiv_none(), tb, sizeof tb);
-        if (str && strcmp(text_get(e->obj), str)) {
-            text_set(e->obj, str);
+        const char *shown = label_text(c, want, lumiv_none(), tb, sizeof tb, NULL);
+        if (shown && strcmp(text_get(e->obj), shown)) {
+            text_set(e->obj, shown);
             (*moved)++;
         }
     }

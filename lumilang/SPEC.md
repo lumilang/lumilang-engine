@@ -622,7 +622,7 @@ A meter's cells cost the pool one object rather than one each (`UI-59`):
 | Children | `box`, a filled rectangle painted by its class (background, gradient, border, radius, `opacity`); `polygon` and `line` with `points` and `rotate`, filled and stroked at their class's `opacity`; `label`, a line of text (below); `repeat` of these, and of repeats one level deep (below). |
 | Box | `at`, the child's centre in the group (default `[50, 50]`), and `width`/`height` in pixels, millimetres, `%` of the group or `fill`, also from a class, default 100%. Any of them may be a binding. |
 | Paint | Only through `class` and `style`, conditions included; `hidden` hides a child. |
-| Label | A `label` child is one line of text: `text` a string or a `$` reading, its box the text's size, centred on `at`; font, `color` and `opacity` from its class. It takes no size, pick, alignment or overflow, and costs a 28-byte record and its text, not a widget. |
+| Label | A `label` child is one line of text: `text` a string, a `$` reading or a list of parts, its box the text's size, centred on `at`; font, `color` and `opacity` from its class. It takes no size, pick, alignment or overflow, and costs a 28-byte record and its text, not a widget. |
 | `binding` | Named values computed once per update and read by name in every expression inside, a `$` or an `expr`, each with its own `ease`. A repeat's own `binding` name wins. |
 | `g.uptime` | Any expression inside may read it; the group then updates every frame. |
 | Size | At most 1024 shapes once every repeat, nested ones included, is expanded; a shape's storage is sized to the document, not to a fixed table. The schema's `children` cap is the same 1024, and lumilangcheck's count (repeats expanded) is the verdict past it; the device, which draws none of it, logs F102. A group also takes at most 255 repeat entries, one per repeat or, with `as`, one per outer instance of each inner repeat or run of shapes; past them both refuse it alike (F113). |
@@ -1100,6 +1100,33 @@ a number and reserve its width (§2). Comparison forms `eq`, `ne`, `gt`, `lt`, `
 produce a boolean, for `hidden`, `disabled` and `checked`, which also take an
 expression: `"hidden": {"expr": "open == 0"}`. A bound `value`, `width`, `height`, `at` coordinate or
 `rotate`, or a repeat's `binding` entry, may also carry `ease` (§9).
+
+**A text joined from parts** (UI-132). A `label`'s, `button`'s or `arc`'s `text` may be a list of 1 to 8 parts, read
+in order and joined on the device:
+
+```json
+{ "type": "label", "text": ["home ", { "$": "home" }, " of ", { "$": "people" }, " home"] }
+{ "type": "label", "text": [{ "expr": "floor(t / 60)", "digits": 2 }, ":", { "expr": "wrap(t, 60)", "digits": 2 }] }
+{ "type": "label", "text": ["Temp ", { "$": "temp", "step": 0.1 }, " °C"] }
+```
+
+A part is a string as written; `{"$": key}`, a number or a string shown as a bare `$` text shows it; or `{"expr": "..."}`,
+a number (an expression, below). There is no operator, no format string and no string function: the list is the join.
+**Precision is per part.** `step` shows the decimals of that step at every value (0.1 one decimal, 0.01 two, up to six);
+without it a number shows six significant digits, as a bare `$` does (a million reads `1e+06`: give it `step` 1). Numbers round as `printf`
+does, half to even on the exact binary value (`7.25` at `step` 0.1 reads `7.2`); write `round()` in the `expr` for
+half up. `digits` (1 to 10) zero-fills the whole-number part (`7` reads `07`, `-7` reads `-07`) and never cuts a wider
+number. A string value takes neither. A unit is a literal part (`" kg"`); there is no thousands separator or locale.
+A part that names no value (an absent key, an unresolved name, a number that is not finite) prints nothing.
+
+The label reads again only when a key one of its parts reads moved, as a bound label does, so a drag that writes the
+key updates it under the finger, in a `repeat`, a `shapes` group (the label is a record there) and a `row` or `col` of
+plain texts alike. `min`/`max` do not apply (the parts' widths vary): give the label `reserve`, the widest line, when
+something sits beside it. **Bounds, none silent.** The literal parts hold at most 96 bytes together (lumilangcheck
+refuses more) and the joined line at most 128 bytes: a value that does not fit is cut on a whole character, one decoding
+to more than the room left in the 256-byte line buffer is left out, a ninth part is dropped, and the device logs F166. A list is
+charged its literal bytes, 64 for each key and 20 for each expression, at most 129. It is not a pick:
+`then` and `else` stay plain strings.
 
 **`checked`** is a flag like `disabled` on any node but `toggle` (whose `value`
 is its checked): while true, a `{"state": "checked"}` look shows (§5).

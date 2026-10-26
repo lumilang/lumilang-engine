@@ -768,6 +768,15 @@ static bool repeat_bound(const ctx_t *c, lumiv_t v)
     return lumiv_ok(entry);
 }
 
+/* repeat_bound() of a recorded binding: a text list reads a repeat's index or `binding` when a part does. @req UI-132 */
+/* @cost O(parts) per call; parts <= TEXT_LIST_PARTS */
+static bool binding_in_repeat(const ctx_t *context, lumiv_t binding, lumip_kind_t kind)
+{
+    if (!lumiv_is_arr(binding) || (kind != LUMIP_TEXT && kind != LUMIP_TEXT_SUB)) return repeat_bound(context, binding);
+    LUMIV_FOREACH(part, binding) if (repeat_bound(context, part)) return true;
+    return false;
+}
+
 /* A `$` naming the shapes group's `binding`, which bound() cannot return; a repeat's own name wins. @req UI-59 */
 /* @cost O(binds) per call; binds = a group's bindings (heatpump 10) */
 LUMILANG_HOT static bool bound_group(const ctx_t *c, lumiv_t v, double *out)
@@ -896,7 +905,7 @@ static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_ki
                           bool built_as)
 {
     if (!c->record || s_lumip_unpatchable) return NULL;
-    bool scoped = repeat_bound(c, binding);
+    bool scoped = binding_in_repeat(c, binding, kind);
     /* A value kind's anim_target holds its sweep, not the instance a patch must read in. */
     if (scoped && !lumip_kind_scoped(kind) && !lumip_kind_in_scope(kind)) {
         lumip_stop_recording();

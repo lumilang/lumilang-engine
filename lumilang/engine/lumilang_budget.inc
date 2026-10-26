@@ -43,10 +43,31 @@ static size_t node_bytes(int t)
     }
 }
 
+/* A text list is charged its literals, a key a line's worth and an expression a number's, at most its longest line and
+ * its end (TEXT_LIST_MAX); lumilangcheck's listBytes() charges the same. @req CAP-1 @req UI-132 */
+#define LUMILANG_TEXT_EXPRESSION_BYTES 20
+#define LUMILANG_TEXT_LIST_MAX_BYTES 129
+_Static_assert(LUMILANG_TEXT_LIST_MAX_BYTES == TEXT_LIST_MAX + 1, "a text list is charged its longest line and its end");
+/* @cost O(parts) per list; parts <= TEXT_LIST_PARTS */
+static size_t text_list_bytes(lumiv_t list)
+{
+    size_t bytes = 1;
+    int parts = 0;
+    LUMIV_FOREACH(part, list) {
+        unsigned length = 0;
+        if (++parts > TEXT_LIST_PARTS) break;
+        if (lumiv_is_str(part)) { lumiv_span(part, &length); bytes += length; }
+        else if (lumiv_is_expr_binding(part)) bytes += LUMILANG_TEXT_EXPRESSION_BYTES;
+        else if (lumiv_is_obj(part)) bytes += 64;
+    }
+    return bytes < LUMILANG_TEXT_LIST_MAX_BYTES ? bytes : LUMILANG_TEXT_LIST_MAX_BYTES;
+}
+
 /* A label copies its text into the pool. A binding is charged a line's worth,
  * because its value is not known until the state arrives. The span's length
  * over-estimates a string carrying escapes, which is the direction CAP-1
  * requires. */
+/* @cost O(parts) per text; as text_list_bytes */
 static size_t text_bytes(lumiv_t text)
 {
     if (lumiv_is_str(text)) {
@@ -54,6 +75,7 @@ static size_t text_bytes(lumiv_t text)
         lumiv_span(text, &len);
         return (size_t) len + 1;
     }
+    if (lumiv_is_arr(text)) return text_list_bytes(text);
     return lumiv_ok(text) ? 64 : 0;
 }
 
@@ -179,6 +201,7 @@ static bool each_may_wrap(const cost_ctx_t *cc, lumiv_t node)
 /* One node's own widgets and bytes. A `button` or an `arc` carrying `text`
  * is TWO widgets: build() centres a label inside it and the pool pays for
  * both, even when the text is a binding that may resolve to nothing. */
+/* @cost O(parts) per node; as text_bytes */
 static size_t own_cost(int type, lumiv_t text, int *nodes)
 {
     *nodes += 1;

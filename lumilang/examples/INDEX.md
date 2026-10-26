@@ -242,6 +242,10 @@ this and see what it looks like".
   a network name bound to state, a password drawn as bullets and refused a
   `value`, a door code from the number pad that keeps its leading zero;
   `min_length` holds enter back, `on.submit` reports the text.
+- `text-list/` — a `text` that is a list of parts (UI-132): a start time dragged
+  along a lane reads `07:45` from the minutes the finger writes, a count reads
+  `2 of 4 home`, and `step` and `digits` fix the decimals and the zero-fill of a
+  number in a line (`1.20 kWh`, `21.5 °C`), each one label.
 - `choice-fields/` — a `select` (the mode: a list the field opens, two
   columns for six options) and a `segmented` row (the fan, picked in place);
   each reports the option's value, shows its label.

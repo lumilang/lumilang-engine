@@ -1330,21 +1330,117 @@ static void num_text(double v, int dp, char *buf, size_t cap)
     if (buf[0] == '-' && !buf[1 + strspn(buf + 1, "0.")]) memmove(buf, buf + 1, strlen(buf));
 }
 
+/* A text list's longest line and part count: past either, the rest is dropped and logged, never silent. @req UI-132 */
+#define TEXT_LIST_MAX   128
+#define TEXT_LIST_PARTS 8
+
+/* A number at its binding's `step`; a dragged value reads snapped while the finger is down. @req UI-57 */
+/* @cost O(1) per call; bounded: the drag's axes */
+static const char *number_text(const ctx_t *context, double value, lumiv_t binding, char *number, size_t capacity)
+{
+    int decimals = step_decimals(binding);
+    if (drag_readout(context, binding, value, number, capacity)) {
+        if (decimals < 0) return number;
+        value = text_number(number, (unsigned) strlen(number));
+    }
+    num_text(value, decimals, number, capacity);
+    return number;
+}
+
+/* `digits` zero-fills the whole-number part of the number in `number` to that many. */
+static void list_digits(char *number, size_t capacity, int digits)
+{
+    char *whole = number + (number[0] == '-');
+    size_t run = strspn(whole, "0123456789"), length = strlen(number);
+    if (digits <= (int) run || length + (size_t) digits - run >= capacity) return;
+    memmove(whole + digits - (int) run, whole, length - (size_t) (whole - number) + 1);
+    memset(whole, '0', (size_t) digits - run);
+}
+
+/* A part's number as text in `number`, or NULL; a state string is left where it is, in `*string`. */
+/* @cost O(texts + instr) per part; as expr_binding_eval */
+static const char *list_part_number(const ctx_t *context, lumiv_t part, char *number, size_t capacity, bool *reads, lumiv_t *string)
+{
+    double value = 0;
+    bool known = false;
+    if (lumiv_is_expr_binding(part)) {
+        bool computed = false;
+        known = expr_binding_eval(context, part, repeat_i_of(context), repeat_total_of(context), &value, &computed);
+        *reads |= computed;
+    } else {
+        *reads |= state_binding(part);
+        known = bound_group(context, part, &value);
+        lumiv_t read = known ? lumiv_none() : bound(context, part);
+        if (lumiv_is_str(read)) *string = read;
+        if (lumiv_is_num(read)) return number_text(context, lumiv_dbl(read), part, number, capacity);
+    }
+    if (!known || !isfinite(value)) return NULL;
+    num_text(value, step_decimals(part), number, capacity);
+    return number;
+}
+
+/* A text list joined: its strings, and its keys and expressions as a bound number or string reads, in at most
+ * TEXT_LIST_MAX bytes; `reads` is set when a part reads state. A value is cut on a whole character, one that does not
+ * decode into the caller's spare room is left out, and either is logged. @req UI-132 */
+/* @cost O(parts x (texts + instr)) per call; parts <= TEXT_LIST_PARTS, bytes <= TEXT_LIST_MAX */
+static const char *joined_text(const ctx_t *context, lumiv_t list, char *line, size_t capacity, bool *reads)
+{
+    bool ignored = false, cut = false;
+    size_t used = 0;
+    int parts = 0;
+    bool kept = s_keep_compile;
+    if (!reads) reads = &ignored;
+    if (capacity <= TEXT_LIST_MAX) return "";
+    line[0] = '\0';
+    s_keep_compile = true;
+    LUMIV_FOREACH(part, list) {
+        char number[24];
+        lumiv_t string = lumiv_is_str(part) ? part : lumiv_none();
+        const char *shown = NULL;
+        int length = 0;
+        if (++parts > TEXT_LIST_PARTS) { cut = true; break; }
+        if (lumiv_is_obj(part)) {
+            shown = list_part_number(context, part, number, sizeof number, reads, &string);
+            if (shown) list_digits(number, sizeof number, clampi(lumiv_int(lumiv_get(part, LUMIK_DIGITS), 0), 0, 10));
+        }
+        if (lumiv_is_str(string)) {
+            length = luminode_str_copy(string.d, string.h, line + used, capacity - used);
+        } else if (shown) {
+            length = (int) strlen(shown);
+            memcpy(line + used, shown, (size_t) length + 1);
+        }
+        if (length < 0) {
+            length = 0;
+            cut = true;
+        } else if (used + (size_t) length > TEXT_LIST_MAX) {
+            length = (int) (TEXT_LIST_MAX - used);
+            while (length && ((unsigned char) line[used + (size_t) length] & 0xC0) == 0x80) length--;
+            cut = true;
+        }
+        used += (size_t) length;
+        line[used] = '\0';
+    }
+    s_keep_compile = kept;
+    if (cut) LUMILOG(W, 166, "a text list holds at most %d parts and %d bytes: the rest is dropped", TEXT_LIST_PARTS, TEXT_LIST_MAX);
+    return line;
+}
+
 /* A label's bound text: a string as it is, a number at its binding's `step` -
  * a dragged value reads snapped while the finger is down. @req UI-7 @req UI-57 */
 /* @cost O(1) per node; bounded: a node's keys */
-static const char *label_text(const ctx_t *c, lumiv_t v, lumiv_t binding, char *buf, size_t cap)
+static const char *label_text(const ctx_t *context, lumiv_t value, lumiv_t binding, char *line, size_t capacity, bool *reads)
 {
-    if (lumiv_is_str(v)) return lumiv_text(v, buf, cap);
-    if (!lumiv_is_num(v)) return NULL;
-    double d = lumiv_dbl(v);
-    int dp = step_decimals(binding);
-    if (drag_readout(c, binding, d, buf, cap)) {
-        if (dp < 0) return buf;
-        d = text_number(buf, (unsigned) strlen(buf));
-    }
-    num_text(d, dp, buf, cap);
-    return buf;
+    if (lumiv_is_str(value)) return lumiv_text(value, line, capacity);
+    if (lumiv_is_arr(value)) return joined_text(context, value, line, capacity, reads);
+    return lumiv_is_num(value) ? number_text(context, lumiv_dbl(value), binding, line, capacity) : NULL;
+}
+
+/* What a node's text shows: a label's whole bound text, a button's or an arc's only a string or a list. */
+/* @cost O(1) per node; as label_text */
+static const char *node_text(const ctx_t *context, int type, lumiv_t value, lumiv_t binding, char *line, size_t capacity, bool *reads)
+{
+    bool shows = type == LUMIVV_LABEL || lumiv_is_str(value) || lumiv_is_arr(value);
+    return shows ? label_text(context, value, binding, line, capacity, reads) : NULL;
 }
 
 /* The width a text keeps at every value: `reserve`, else the wider end of a
@@ -1375,28 +1471,28 @@ static void label_reserve(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t txt, char
 }
 
 /* @cost O(1) per node; bounded: a node's keys */
-static void build_label_text(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t txt, const char *str)
+static void build_label_text(ctx_t *context, lv_obj_t *label, lumiv_t node, lumiv_t text, const char *shown, bool patched)
 {
-    text_set(o, str ? str : "");
+    text_set(label, shown ? shown : "");
     /* A label always exists whatever the state resolves to, so this is
      * a value entry with no condition on it. */
-    if (state_binding(txt)) lumip_add(c, o, txt, LUMIP_TEXT, false);
+    if (patched) lumip_add(context, label, text, LUMIP_TEXT, false);
 
     /* LVGL's default is to wrap forever, drawing the second line over
      * the row below. `max_lines` is expressed as a HEIGHT because LVGL has
      * no line count: DOTS truncates to the height the object has, so a
      * max height of N lines is exactly "N lines, then dots". */
-    lumiv_t ov = P(c, node, LUMIK_TEXT_OVERFLOW), ln = P(c, node, LUMIK_MAX_LINES);
-    int lines = label_lines_of(ln);
-    int mode = lumiv_is_str(ov) ? lumiv_vocab(ov)
+    lumiv_t overflow = P(context, node, LUMIK_TEXT_OVERFLOW), max_lines = P(context, node, LUMIK_MAX_LINES);
+    int lines = label_lines_of(max_lines);
+    int mode = lumiv_is_str(overflow) ? lumiv_vocab(overflow)
              : (lines > 1 ? (int) LUMIVV_WRAP : (int) LUMIVV_ELLIPSIS);
-    text_mode_set(o, mode == LUMIVV_CLIP || mode == LUMIVV_WRAP ? mode : LUMIVV_ELLIPSIS);
-    if (lines > 0 || mode != LUMIVV_WRAP) label_max_lines(o, lines > 0 ? lines : 1);
-    lumiv_t ta = P(c, node, LUMIK_TEXT_ALIGN);
-    if (lumiv_is_str(ta)) {
-        lv_obj_set_style_text_align(o,
-            lumiv_vocab(ta) == LUMIVV_CENTER ? LV_TEXT_ALIGN_CENTER
-          : lumiv_vocab(ta) == LUMIVV_END    ? LV_TEXT_ALIGN_RIGHT
+    text_mode_set(label, mode == LUMIVV_CLIP || mode == LUMIVV_WRAP ? mode : LUMIVV_ELLIPSIS);
+    if (lines > 0 || mode != LUMIVV_WRAP) label_max_lines(label, lines > 0 ? lines : 1);
+    lumiv_t text_alignment = P(context, node, LUMIK_TEXT_ALIGN);
+    if (lumiv_is_str(text_alignment)) {
+        lv_obj_set_style_text_align(label,
+            lumiv_vocab(text_alignment) == LUMIVV_CENTER ? LV_TEXT_ALIGN_CENTER
+          : lumiv_vocab(text_alignment) == LUMIVV_END    ? LV_TEXT_ALIGN_RIGHT
           : LV_TEXT_ALIGN_LEFT, LV_PART_MAIN);
     }
 }
@@ -1411,27 +1507,27 @@ static void build_text(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
     if (!lumiv_ok(txt)) return;
     if (lumiv_is_pick(txt)) txt = trig_pick(c, o, node, txt, t == LUMIVV_LABEL);   /* @req UI-66 */
     lumiv_t sv = lumiv_is_obj(txt) ? bound(c, txt) : txt;
-    bool has_str = lumiv_is_str(sv);
+    bool reads = false;
     /* LVGL copies the text, so a stack buffer is its whole lifetime. */
     char tb[LUMILANG_TEXT_MAX];
-    const char *str = has_str ? lumiv_text(sv, tb, sizeof tb) : NULL;
+    const char *shown = node_text(c, t, sv, txt, tb, sizeof tb, &reads);
+    bool patched = state_binding(txt) || reads;   /* @req UI-132 */
     if (t == LUMIVV_LABEL) {
-        str = label_text(c, sv, txt, tb, sizeof tb);
-        build_label_text(c, o, node, txt, str);
+        build_label_text(c, o, node, txt, shown, patched);
         label_reserve(c, o, node, txt, tb, sizeof tb);
-    } else if (str || (state_binding(txt) && c->record && !s_lumip_unpatchable)) {
+    } else if (shown || (patched && c->record && !s_lumip_unpatchable)) {
         /* The one place a child is positioned rather than flowed. A bound text that is no string is a hidden caption,
          * so the patch shows it when one comes (#3139): LVGL lays out and draws a hidden child as none. */
         lv_obj_t *caption = batch_rearm(text_create(o));
-        text_set(caption, str ? str : "");
-        if (!str) lv_obj_add_flag(caption, LV_OBJ_FLAG_HIDDEN);
+        text_set(caption, shown ? shown : "");
+        if (!shown) lv_obj_add_flag(caption, LV_OBJ_FLAG_HIDDEN);
         lv_obj_center(caption);
         c->text_label = true;
         apply_styles(c, caption, node);
         c->text_label = false;
         batch_finish(caption);
         c->rep->nodes++;
-        if (state_binding(txt)) lumip_add(c, caption, txt, LUMIP_TEXT_SUB, true);
+        if (patched) lumip_add(c, caption, txt, LUMIP_TEXT_SUB, true);
     }
 }
 
@@ -2615,7 +2711,12 @@ static bool keys_within(lumiv_t object, const unsigned char *keys, size_t count)
 /* @cost O(keys) per text; keys <= 4; bounded: a binding holds a few keys */
 static bool run_text_ok(lumiv_t text)
 {
-    static const unsigned char BINDING[] = { LUMIK__, LUMIK_STEP, LUMIK_MIN, LUMIK_MAX };
+    static const unsigned char BINDING[] = { LUMIK__, LUMIK_STEP, LUMIK_MIN, LUMIK_MAX }, PART[] = { LUMIK__, LUMIK_EXPR, LUMIK_STEP, LUMIK_DIGITS };
+    if (lumiv_is_arr(text)) {   /* a text list: strings, and keys and expressions plainly bound (UI-132) */
+        LUMIV_FOREACH(part, text)
+            if (!lumiv_is_str(part) && !(lumiv_is_obj(part) && (state_binding(part) || lumiv_is_expr_binding(part)) && keys_within(part, PART, sizeof PART))) return false;
+        return true;
+    }
     if (lumiv_is_obj(text)) return state_binding(text) && keys_within(text, BINDING, sizeof BINDING);
     return !lumiv_ok(text) || lumiv_is_str(text) || lumiv_is_num(text);
 }
@@ -2712,9 +2813,10 @@ static void build_run(ctx_t *context, text_runs_t *runs, lumiv_t node)
         return;
     }
     char scratch[LUMILANG_TEXT_MAX];
-    const char *shown = label_text(context, lumiv_is_obj(text) ? bound(context, text) : text, text, scratch, sizeof scratch);
+    bool reads = false;
+    const char *shown = label_text(context, lumiv_is_obj(text) ? bound(context, text) : text, text, scratch, sizeof scratch, &reads);
     run->text = lv_strdup(shown ? shown : "");
-    if (state_binding(text)) lumip_add(context, (lv_obj_t *) run, text, LUMIP_TEXT, false);
+    if (state_binding(text) || reads) lumip_add(context, (lv_obj_t *) run, text, LUMIP_TEXT, false);
     const lv_font_t *font = run_font(runs, run);
     run->max_height = (int16_t) (lv_font_get_line_height(font) + lv_obj_get_style_text_line_space(runs->host, LV_PART_MAIN));
     lumiv_t text_align = P(context, node, LUMIK_TEXT_ALIGN);

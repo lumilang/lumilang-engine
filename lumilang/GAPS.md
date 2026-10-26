@@ -125,6 +125,12 @@ single-DPI limitation. POC (lumilang/CLAUDE.md's FMT-3): espresso's tank and
 `lumilang/examples/tank-fill/` are the only real callers of `tank()`, `each`
 on `points`, `fill_color` and the box-aware unit suffixes.
 
+**Text beyond a list of parts** (UI-132). A `text` list joins strings, keys and numbers, each with its own `step` and
+`digits`. Not built: a template string (`"{h:02}:{m:02}"`: arithmetic still needs an `expr` inside the braces, and a second
+grammar would need a parser in the expander, the key reads, the LSP and the device), decimals read from a state key,
+thousands separators and locale, an array element in a part (#3116), a pick or a list inside a part (#1509), and
+a time zone. A template may later desugar to the list in `lumilang-format` when texts are translated.
+
 ## Intentionally excluded, non-resource reasons
 
 **`tileview`** (swipeable tile grid). Still excluded, but the reason

@@ -750,6 +750,9 @@ static double expr_binding_lookup(void *user, const char *name, unsigned len, bo
     return v;
 }
 
+/* A text list's expressions are kept from the build: every patch reads them again, and a build that dropped them compiles each twice. @req UI-132 */
+static bool s_keep_compile;
+
 /* A binding's `expr`: the group's compile when it holds one, else compiled
  * into `scratch`, which the caller frees; NULL on a compile error. @req UI-59 */
 /* READ_STATE | READ_TICK for `x` read in scope `s`: a param that is a number
@@ -766,7 +769,7 @@ static const lumiexpr_t *expr_compiled(const ctx_t *c, lumiv_t v, lumiexpr_t *sc
 {
     /* Kept where it is read again: a group every frame, a patch, an ease or a drag step each time (and its names'
      * memo with it); a build reads most expressions once. */
-    bool keep = c->shapes || c->doc != s_doc_building;
+    bool keep = c->shapes || c->doc != s_doc_building || s_keep_compile;
     const lumiexpr_t *hit = keep ? lumis_expr_compile(c->scopes, v) : NULL;
     if (hit) return hit->valid ? hit : NULL;
     unsigned len = 0;
