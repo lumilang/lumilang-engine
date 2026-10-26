@@ -651,7 +651,7 @@
   "expect": "schema"
  },
  {
-  "name": "a repeat count past 16",
+  "name": "a repeat count past 127",
   "doc": {
    "lumilang": 1,
    "id": "s",
@@ -662,7 +662,7 @@
     "children": [
      {
       "type": "repeat",
-      "count": 17,
+      "count": 128,
       "children": [
        {
         "type": "box",

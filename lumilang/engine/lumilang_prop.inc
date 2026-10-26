@@ -552,8 +552,9 @@ typedef struct {
 _Static_assert(LUMIP_LIST < 32 && LUMIP_DIRTY < 16, "a kind fits 5 bits, the flags 4");
 _Static_assert(sizeof(void *) != 4 || sizeof(lumip_entry_t) == 12, "an entry is 12 B on a 32-bit target");
 
-/* `i` and `total` fit a byte each ($defs/node_repeat caps count at 16); the
+/* `i` and `total` fit a byte each ($defs/node_repeat caps count at LUMILANG_REPEAT_MAX_COUNT); the
  * binding handle takes the top half. @req UI-49 @req UI-51 */
+_Static_assert(LUMILANG_REPEAT_MAX_COUNT <= UINT8_MAX, "lumip_repeat_pack() packs total into a uint8_t");
 static inline int32_t lumip_repeat_pack(int32_t i, int32_t total, uint16_t binding)
 {
     return (int32_t) ((uint32_t) (uint8_t) i | (uint32_t) (uint8_t) total << 8

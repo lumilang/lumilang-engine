@@ -116,7 +116,7 @@ def cases():
                     ("int-max-plus-1", b"2147483648"), ("int-min-minus-1", b"-2147483649"), ("u32-max-plus-1", b"4294967296"),
                     ("2e19", b"20000000000000000000"), ("minus-zero", b"-0.0")):
         found[f"number-{name}"] = (numbers(literal), None)
-    for name, literal in (("17", b"17"), ("1e9", b"1000000000"), ("-1", b"-1"), ("1.5", b"1.5"), ("string", b'"16"'),
+    for name, literal in (("128", b"128"), ("1e9", b"1000000000"), ("-1", b"-1"), ("1.5", b"1.5"), ("string", b'"16"'),
                     ("null", b"null"), ("true", b"true"), ("array", b"[16]"), ("object", b"{}")):
         found[f"repeat-count-{name}"] = (repeat(literal), None)
     each = bound({"type": "repeat", "each": {"$": "items"}, "children": [{"type": "label", "text": {"$": ".n"}}]})

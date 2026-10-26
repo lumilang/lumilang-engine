@@ -649,7 +649,7 @@ instance. These 12 ticks draw what 12 lines written out with `k` = 0..11 draw:
 A repeat in a group may hold repeats, one level deep, which makes a grid. The
 outer repeat names its index with `as`; inside, `i` and `total` are the inner
 repeat's, which takes no `as`, so its points cannot read the inner index
-(#3315). Each level counts 0 to 16, so 32 rows take two outer repeats:
+(#3315). Each level counts 0 to 127:
 
 ```json
 { "type": "repeat", "count": 16, "as": "row", "children": [
@@ -1391,7 +1391,7 @@ its place, as siblings in its parent (`UI-51`):
 { "type": "repeat", "count": 9, "children": [ { "type": "box", "height": { "expr": "..." } } ] }
 ```
 
-`count` is 0 to 16, a literal integer so a document's node budget stays
+`count` is 0 to 127, a literal integer so a document's node budget stays
 countable without evaluating anything. Building one instance binds `i`
 (0-indexed) and `total` (`== count`) into every expression anywhere in the
 repeat's subtree. `binding` names arrays of the state, of any type and one
@@ -1706,7 +1706,7 @@ with anything its writes start.
   `swipe`, `dismiss`, a drag's own events, `threshold`, and a control's own `on.change`. A clock
   (`g.uptime`, a repeating look, an `ease`) and a watched `on.change` (`$` or `expr`) move paint only; an
   action beside a watched change is refused.
-- **Every iteration is capped before it runs.** A `repeat` count is a literal 0-16, an `each` its `limit`,
+- **Every iteration is capped before it runs.** A `repeat` count is a literal 0-127, an `each` its `limit`,
   components never recurse, and a held `repeat` runs at the device's rate, at most 50 steps, while the
   finger stays down.
 
