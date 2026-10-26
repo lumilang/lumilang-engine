@@ -71,7 +71,8 @@ enum { RUN_FLAT = 1, RUN_NESTED = 2 };
 
 /* What a run's instances take from their indexes, laid out once per layout (run_tabulate()): instance t's place and turn
  * are its record's plus t x step, or kept in `per`, after a RUN_HEADER header (run_part()) if any part past the places
- * is kept: places (int16 x, y), sizes less the record's, turns (floats), a hidden bit each, a paint index each, the paints. */
+ * is kept: places (int16 x, y), sizes less the record's, turns (floats), a hidden bit each, a paint index each, the paints,
+ * then (RV_TEXT) a text's start for each instance (uint16) and the texts, each NUL-terminated, equal neighbours shared. */
 typedef struct {
     uint8_t varies;   /* RV_* */
     uint8_t kind;     /* how its instances differ, run_kind(): decided by the document, once */
@@ -79,7 +80,8 @@ typedef struct {
     float turn_step;
     void *per;
 } shapes_run_t;
-enum { RV_PLACE = 1, RV_TURN = 2, RV_HIDE = 4, RV_LOOSE = 8, RV_SIZE = 16, RV_PAINT = 32 };   /* RV_LOOSE: read per frame, as built */
+enum { RV_PLACE = 1, RV_TURN = 2, RV_HIDE = 4, RV_LOOSE = 8, RV_SIZE = 16, RV_PAINT = 32, RV_TEXT = 64 };   /* RV_LOOSE: read per frame, as built */
+#define RUN_TEXTS_MAX 240u   /* a text run's instances: their texts stay within the table's 16-bit starts */
 #define RUN_LOOKS 8u   /* more paints than this read per frame */
 #define SHAPES_REPS_MAX 255
 
@@ -560,7 +562,14 @@ static inline const void *run_part(const shapes_run_t *table, unsigned part)
 
 static inline uint8_t run_looks(const shapes_run_t *table) { return ((const uint8_t *) table->per)[RUN_HEADER_LOOKS]; }
 
-static inline bool run_headed(unsigned varies) { return varies & (RV_SIZE | RV_TURN | RV_HIDE | RV_PAINT); }
+static inline bool run_headed(unsigned varies) { return varies & (RV_SIZE | RV_TURN | RV_HIDE | RV_PAINT | RV_TEXT); }
+
+/* Instance `instance`'s text in `table` of `count` instances: after the paints, their starts then the texts. */
+static inline const char *run_text_at(const shapes_run_t *table, uint32_t count, uint32_t instance)
+{
+    const char *starts = (const char *) run_part(table, PART_LOOKS) + run_looks(table) * sizeof(shapes_look_t);
+    return starts + count * sizeof(uint16_t) + ((const uint16_t *) starts)[instance];
+}
 
 static inline const int16_t *run_places(const shapes_run_t *table)
 {
@@ -906,6 +915,7 @@ typedef struct {
     const lumiexpr_t *flag;          /* the hiding's code, when it reads only the indexes */
     lumiexpr_t code;                 /* where `flag` is not kept for the document; freed with lumiexpr_free() */
     float one, far, step;
+    char *text;                   /* a text run's scratch for an instance's text, LUMILANG_TEXT_MAX bytes; NULL: not a text run */
 } run_known_t;
 
 /* `placed`'s paint as its class's conditions take it in this instance. */
@@ -928,6 +938,38 @@ static void run_instance_read(ctx_t *context, const shapes_t *group, const shape
     else if (!known || !instance || known->turn != TURN_SAME) placed->ld->rot = (float) rotate_value(context, turn, placed->i, placed->total, NULL);
 }
 
+static inline const lv_font_t *shape_text_font(const shapes_t *group, uint16_t role)
+{
+    return role ? font_role_v(role) : lv_obj_get_style_text_font(group->obj, LV_PART_MAIN);
+}
+
+/* Instance `placed` of a text run, in its scope: its text into `text` (LUMILANG_TEXT_MAX bytes, a scratch of its own where
+ * NULL) and its box, the text's size centred on its `at`, as shape_text_read() and shape_text_place() make a record's. */
+/* @cost O(bytes + at) per instance; as text_read */
+static __attribute__((noinline)) void run_instance_text(ctx_t *context, const shapes_t *group, const shape_st_t *record, shape_t *placed, lumiv_t node, char *text)
+{
+    char own[LUMILANG_TEXT_MAX];
+    if (!text) text = own;
+    lumiv_t value = P(context, node, LUMIK_TEXT);
+    const char *shown = lumiv_ok(value) ? label_text(context, lumiv_is_obj(value) ? bound(context, value) : value, value, text, LUMILANG_TEXT_MAX, NULL) : NULL;
+    size_t length = shown ? strnlen(shown, UINT8_MAX) : 0u;
+    if (shown != text) memmove(text, shown ? shown : "", length);
+    text[length] = '\0';
+    lv_point_t size = { 0, 0 };
+#ifndef LUMILANG_LVGL_MOCK
+    lv_text_get_size(&size, text, shape_text_font(group, record->t.role), lv_obj_get_style_text_letter_space(group->obj, LV_PART_MAIN),
+                     lv_obj_get_style_text_line_space(group->obj, LV_PART_MAIN), LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+#else
+    (void) record;
+#endif
+    int32_t dx = 0, dy = 0;
+    lumiv_t at = lumiv_get(node, LUMIK_AT);
+    bool reads = false;
+    if (lumiv_ok(at)) at_offset(at_pos(context, at, placed->i, placed->total, &reads), group->lay_w, group->lay_h, &dx, &dy);
+    int32_t x = group->lay_w / 2 - size.x / 2 + dx, y = group->lay_h / 2 - size.y / 2 + dy;
+    placed->box = (lv_area_t) { x, y, x + size.x - 1, y + size.y - 1 };
+}
+
 /* What a run's table keeps of instance `instance`: its hiding, box and turn as shape_eval() reads them, not its pixels;
  * with `held`, the table the run had, only its hiding, for a run that reads nothing else. */
 /* @cost O(instr) per instance; bounded: three expressions */
@@ -945,6 +987,8 @@ static shape_t *run_instance_table(ctx_t *context, shapes_t *group, uint16_t sha
         placed->box = run_box(held, record, instance, 0);
         if (placed->ld) placed->ld->rot = run_turn(held, record, instance);
         if (known && known->painted) run_instance_paint(context, group, node, placed);
+    } else if (st_text(record)) {   /* a text: its text and its box the text's size on `at`, no paint or turn of its own */
+        run_instance_text(context, group, record, placed, node, known ? known->text : NULL);
     } else {
         run_instance_read(context, group, record, placed, node, instance, known);
     }
@@ -1046,7 +1090,7 @@ static void run_classify(ctx_t *context, shapes_t *group, uint16_t shape, run_kn
     repeat_scope_swap(context, &scope);
     lumiv_t hid = lumiv_get(node, LUMIK_HIDDEN);
     known->hide = run_same(context, hid, run->as);
-    known->box = run_known_box(context, node, run);
+    known->box = !known->text && run_known_box(context, node, run);   /* a text's box is its text's size */
     repeat_scope_swap(context, &scope);
     lumiv_t turn = lumiv_get(node, LUMIK_ROTATE);
     known->turn = !placed->ld || !lumiv_ok(turn) || run_same(context, turn, run->as) ? TURN_SAME : TURN_EACH;   /* a box does not turn */
@@ -1131,6 +1175,8 @@ typedef struct {
     shapes_look_t looks[RUN_LOOKS];
     uint8_t look_count;
     bool even, turns, hides, sizes, paints;
+    char *texts;                /* a text run's: each instance's start (uint16), then the texts, as the table keeps them */
+    uint32_t used, room;        /* the texts' bytes after the starts, and what `texts` holds of them */
 } run_read_t;
 
 /* Instance `instance`, `placed`, noted in `read` against `record`, instance 1 setting `made`'s steps; false where its
@@ -1178,14 +1224,15 @@ static bool run_keep(char *per, uint32_t count, const run_read_t *read, shapes_r
     size_t places = run_section(!read->even, count * 2u * sizeof(int16_t)), sizes = run_section(read->sizes, count * 2u * sizeof(int16_t));
     size_t turns = run_section(!read->turns, count * sizeof(float)), hide = run_section(read->hides, run_words(count) * sizeof(uint32_t));
     size_t paint = run_section(read->paints, count), front = places + sizes + turns + hide, total = front + paint;
+    size_t texts = run_section(read->texts != NULL, count * sizeof(uint16_t) + read->used);
     memmove(per + places, read->size, sizes);
     memmove(per + places + sizes, read->turn, turns);
     memmove(per + places + sizes + turns, read->hide, hide);
     memmove(per + front, read->paint, paint);
-    size_t header = run_headed(run_section(sizes, RV_SIZE) | run_section(turns, RV_TURN) | run_section(hide, RV_HIDE) | run_section(paint, RV_PAINT)) ? RUN_HEADER : 0u;
-    size_t looks_at = (total + 3u) & ~3u;
-    if (paint) total = looks_at + read->look_count * sizeof(shapes_look_t);
-    total += header;
+    size_t header = run_headed(run_section(sizes, RV_SIZE) | run_section(turns, RV_TURN) | run_section(hide, RV_HIDE) | run_section(paint, RV_PAINT)
+                               | run_section(texts, RV_TEXT)) ? RUN_HEADER : 0u;
+    size_t looks_at = (total + 3u) & ~3u, text_at = looks_at + (paint ? read->look_count * sizeof(shapes_look_t) : 0u);
+    total = (paint || texts ? text_at : total) + texts + header;
     if (total > UINT16_MAX) {   /* past what the parts' starts hold: read per frame */
         free(per);
         return false;
@@ -1193,7 +1240,7 @@ static bool run_keep(char *per, uint32_t count, const run_read_t *read, shapes_r
     made->per = total ? lumilang_realloc(per, total) : NULL;
     if (!made->per) free(per);
     made->varies = (uint8_t) (run_section(places, RV_PLACE) | run_section(sizes, RV_SIZE) | run_section(turns, RV_TURN) | run_section(hide, RV_HIDE)
-                              | run_section(paint, RV_PAINT));
+                              | run_section(paint, RV_PAINT) | run_section(texts, RV_TEXT));
     if (made->per && header) {
         char *at = made->per;
         uint16_t part[5] = { (uint16_t) (header + places), (uint16_t) (header + places + sizes), (uint16_t) (header + places + sizes + turns),
@@ -1202,6 +1249,7 @@ static bool run_keep(char *per, uint32_t count, const run_read_t *read, shapes_r
         memcpy(at, part, sizeof part);
         at[RUN_HEADER_LOOKS] = (char) (paint ? read->look_count : 0);
         if (paint) memcpy(at + header + looks_at, read->looks, read->look_count * sizeof(shapes_look_t));
+        if (texts) memcpy(at + header + text_at, read->texts, texts);
     }
     return made->per || !total;
 }
@@ -1237,6 +1285,76 @@ static bool run_read_paint(run_read_t *read, bool painted, const shape_t *placed
     return true;
 }
 
+/* The start of instance `instance`'s text among `read`'s texts. */
+static inline uint16_t *run_text_start(const run_read_t *read, uint32_t instance) { return (uint16_t *) read->texts + instance; }
+
+/* Instance `instance`'s text, `known`'s scratch or the `held` table's, noted in `read`, an equal neighbour kept once; false
+ * where the texts outgrow a table's 16-bit starts or memory is short. */
+/* @cost O(bytes) per instance; bytes <= LUMILANG_TEXT_MAX */
+static bool run_read_text(run_read_t *read, const run_known_t *known, const shapes_run_t *held, uint32_t count, uint32_t instance)
+{
+    const char *text = held ? run_text_at(held, count, instance) : known->text;
+    char *arena = read->texts + count * sizeof(uint16_t);
+    size_t length = strlen(text) + 1u;
+    if (instance && !strcmp(text, arena + *run_text_start(read, instance - 1u))) {
+        *run_text_start(read, instance) = *run_text_start(read, instance - 1u);
+        return true;
+    }
+    if (count * sizeof(uint16_t) + read->used + length > UINT16_MAX) return false;
+    if (read->used + length > read->room) {
+        size_t grown = LV_MAX(2u * read->room, read->used + length + 32u);
+        char *block = lumilang_realloc(read->texts, count * sizeof(uint16_t) + grown);
+        if (!block) return false;
+        read->texts = block;
+        read->room = (uint32_t) grown;
+        arena = block + count * sizeof(uint16_t);
+    }
+    memcpy(arena + read->used, text, length);
+    *run_text_start(read, instance) = (uint16_t) read->used;
+    read->used += (uint32_t) length;
+    return true;
+}
+
+/* A text run's scratch for an instance's text and `read`'s texts, one start for each instance; false without memory. */
+static bool run_text_open(const shape_st_t *record, run_read_t *read, run_known_t *known, uint32_t count)
+{
+    if (!st_text(record)) return true;
+    known->text = lumilang_malloc(LUMILANG_TEXT_MAX);
+    read->texts = lumilang_calloc(1, count * sizeof(uint16_t));
+    return known->text && read->texts;
+}
+
+/* Instance `instance`, `placed`, noted in `read` beyond its box: its paint, and in a text run its text. */
+/* @cost O(looks + bytes) per instance; looks <= RUN_LOOKS, bytes <= LUMILANG_TEXT_MAX */
+static bool run_read_more(run_read_t *read, const run_known_t *known, const shapes_run_t *held, uint32_t count, bool painted,
+                          const shape_t *placed, uint32_t instance)
+{
+    return run_read_paint(read, painted, placed, instance) && (!read->texts || run_read_text(read, known, held, count, instance));
+}
+
+/* Instance `instance`, `placed`, noted in `read` entire: its box, paint and text; false where the table is read per frame. */
+/* @cost O(looks + bytes) per instance; as run_read_more */
+static bool run_read_all(const shape_st_t *record, const run_known_t *known, const shapes_run_t *held, uint32_t count,
+                         const shape_t *placed, uint32_t instance, shapes_run_t *made, run_read_t *read)
+{
+    return run_read_any(record, known, placed, instance, made, read)
+        && run_read_more(read, known, held, count, known->painted, placed, instance);
+}
+
+/* Instance 0, `placed`, kept as the run's record: all of it but a text's, which is its paint and takes the box and hiding. */
+static void run_record_keep(shape_st_t *record, const shape_t *placed)
+{
+    if (!st_text(record)) {
+        shape_keep(record, placed, record->c.rep);
+        return;
+    }
+    record->x1 = to_i16(placed->box.x1);
+    record->y1 = to_i16(placed->box.y1);
+    record->x2 = to_i16(placed->box.x2);
+    record->y2 = to_i16(placed->box.y2);
+    record->flags = (uint8_t) ((record->flags & ~ST_HIDDEN) | (placed->hidden ? ST_HIDDEN : 0));
+}
+
 /* Every instance of run `shape` read once with its indexes into the table `made`, so a band places them without reading
  * an expression; instance 0 first, into the run's record, which the places are taken against. `made` is read per frame
  * (RV_LOOSE) where a box's size is not the record's, a place leaves int16, or memory is short. `held`: the run's table
@@ -1255,6 +1373,10 @@ static void run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape, shapes
     read.even = read.turns = true;
     bool painted = run_painted(group, record);
     run_known_t known = { .painted = painted, .kept = held && !(record->reads & 3u) };
+    if (!run_text_open(record, &read, &known, count)) {
+        free(per);   /* read per frame */
+        per = NULL;
+    }
     shape_t view;
     shape_ld_t line;
     if (!held) run_known(context, group, shape, count, &known, &view, &line, &was);
@@ -1264,13 +1386,12 @@ static void run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape, shapes
         if (known.fast && instance) run_instance_fast(record_run(group, record), &known, record, placed, instance);
         else placed = run_instance_table(context, group, shape, instance, &view, &line, held, &known);
         if (!instance) {
-            shape_keep(record, placed, record->c.rep);
+            run_record_keep(record, placed);
             run_known_settle(&known, record_run(group, record), placed);
             known.fast &= !painted;   /* a paint is read for each instance */
         }
-        bool kept = per && run_read_any(record, &known, placed, instance, &made, &read);
-        if (per && !(kept && run_read_paint(&read, painted, placed, instance))) {
-            free(per);   /* read per frame: a box or place past int16, or more paints than a table names */
+        if (per && !run_read_all(record, &known, held, count, placed, instance, &made, &read)) {
+            free(per);   /* read per frame: a box or place past int16, more paints than a table names, or texts past its starts */
             per = NULL;
         }
         if (!per) break;
@@ -1278,6 +1399,8 @@ static void run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape, shapes
     lumiexpr_free(&known.code);
     made.kind = held ? was.kind : run_kind(&known, classified_box);
     if (per && run_keep(per, count, &read, &made)) *table = made;   /* instance 0's values are the record's own */
+    free(read.texts);
+    free(known.text);
 }
 
 /* ------------------------------------------------------- invalidation --- */
@@ -1660,11 +1783,6 @@ static void shape_dirty(shapes_dirty_t *d, const shape_t *sh, bool had, const lv
 /* A `label` in a group is a record: its text in g->text, its box the text's size centred on `at`, drawn with
  * lv_draw_label as a text object of that size placed by `at` in a box of the group's size draws it. @req UI-128 */
 
-static inline const lv_font_t *shape_text_font(const shapes_t *group, uint16_t role)
-{
-    return role ? font_role_v(role) : lv_obj_get_style_text_font(group->obj, LV_PART_MAIN);
-}
-
 /* apply_style_obj()'s text half, in its order: the last class's colour, font and opacity win. */
 /* @cost O(cls x keys) per text; cls <= 8, keys a style's <= 48 */
 static void shape_text_paint(ctx_t *context, const shapes_t *group, lumiv_t node, shape_st_t *record)
@@ -1790,7 +1908,7 @@ static __attribute__((noinline)) void shape_text_update(ctx_t *context, shapes_t
 /* Whether shape `k` of `g` is a text record: only a group holding one looks. */
 static inline bool shape_is_text(const shapes_t *g, uint16_t k)
 {
-    return g->kinds && !(g->ord[k] & ORD_DYN) && st_text(&g->st[g->ord[k]]);
+    return g->kinds && !(g->ord[k] & ORD_DYN) && st_text(&g->st[g->ord[k]]) && !record_run(g, &g->st[g->ord[k]]);
 }
 
 /* Instance `instance`'s paint in `table` of `count`, or its `record`'s where the table names none. */
@@ -1834,6 +1952,21 @@ static bool run_paint_same(const shapes_run_t *before, const shape_st_t *was, co
     return run_look_same(earlier, look, !(record->flags & ST_BOX));
 }
 
+/* run_repaint() of a text instance of `count`: it paints differently where its box, its text, its font or its colour changed. */
+/* @cost O(bytes) per instance; bytes <= LUMILANG_TEXT_MAX */
+static bool run_repaint_text(const shape_st_t *was, const shapes_run_t *before, const shape_st_t *record, const shapes_run_t *now,
+                             uint32_t count, uint32_t instance, shapes_dirty_t *dirty)
+{
+    lv_area_t left = run_box(before, was, instance, 0), took = run_box(now, record, instance, 0);
+    bool hidden_was = run_hidden(before, instance), hidden_now = run_hidden(now, instance);
+    bool same = !memcmp(&left, &took, sizeof left) && !strcmp(run_text_at(before, count, instance), run_text_at(now, count, instance))
+             && was->t.role == record->t.role && lv_color_eq(was->t.color, record->t.color) && was->t.opa == record->t.opa;
+    if (run_unseen(hidden_was, hidden_now, same)) return false;   /* nothing painted changes */
+    if (!hidden_was && left.x2 >= left.x1 && left.y2 >= left.y1) dirty_add(dirty, &left);
+    if (!hidden_now && took.x2 >= took.x1 && took.y2 >= took.y1) dirty_add(dirty, &took);
+    return true;
+}
+
 /* Instance `instance` of run `shape`, painted as `before` (its table, with its record `was`) and as `now`: the areas it
  * left and took are added to `dirty`. True if it paints differently. */
 /* @cost O(pts) per instance; pts <= 16 */
@@ -1841,6 +1974,7 @@ static bool run_repaint(const shapes_t *group, uint16_t shape, const shape_st_t 
                         const shapes_run_t *now, uint32_t instance, shapes_dirty_t *dirty)
 {
     const shape_st_t *record = &group->st[group->ord[shape]];
+    if (st_text(record)) return run_repaint_text(was, before, record, now, run_instances(record_run(group, record)), instance, dirty);
     bool line = !(record->flags & ST_BOX);
     lv_area_t left = run_box(before, was, instance, 0), took = run_box(now, record, instance, 0);
     bool box_same = !memcmp(&left, &took, sizeof left), hidden_was = run_hidden(before, instance);
@@ -2772,13 +2906,14 @@ static void shapes_snap(shapes_t *group, const lv_area_t *content)
 #endif
 
 /* run_draw() of a text record, with lv_obj_init_draw_label_dsc()'s reads made on the group, where its text object
- * would inherit them. */
+ * would inherit them; its `text` (NULL: none to draw), which stays where it is until the refresh is drawn if `kept`, else
+ * is copied. */
 /* @cost O(bytes) per draw of a text; as lv_draw_label */
-static __attribute__((noinline)) void shape_text_draw(const shapes_t *group, const shape_st_t *record, lv_layer_t *layer, const lv_area_t *content)
+static __attribute__((noinline)) void shape_text_draw(const shapes_t *group, const shape_st_t *record, const char *text, bool kept, lv_layer_t *layer, const lv_area_t *content)
 {
 #ifndef LUMILANG_LVGL_MOCK
     lv_area_t box = { record->x1 + content->x1, record->y1 + content->y1, record->x2 + content->x1, record->y2 + content->y1 }, clip;
-    if ((record->flags & ST_HIDDEN) || !group->text || !lv_area_intersect(&clip, &box, &layer->_clip_area)) return;
+    if ((record->flags & ST_HIDDEN) || !text || !lv_area_intersect(&clip, &box, &layer->_clip_area)) return;
     lv_obj_t *host = group->obj;
     lv_draw_label_dsc_t label;
     lv_draw_label_dsc_init(&label);
@@ -2797,15 +2932,11 @@ static __attribute__((noinline)) void shape_text_draw(const shapes_t *group, con
     label.decor = lv_obj_get_style_text_decor(host, LV_PART_MAIN);
     label.font = shape_text_font(group, record->t.role);
     label.align = LV_TEXT_ALIGN_LEFT;
-    label.text = group->text + record->t.text;
-    label.text_static = 1;   /* the room moves only in an update, never while a refresh draws */
-    lv_bidi_calculate_align(&label.align, &label.bidi_dir, label.text);
-    const lv_area_t clip_was = layer->_clip_area;
-    layer->_clip_area = clip;
-    lv_draw_label(layer, &label, &box);
-    layer->_clip_area = clip_was;
+    label.text = text;
+    label.text_static = kept;   /* a room moves only in an update, never while a refresh draws */
+    draw_label_clipped(layer, &label, &box, &clip);
 #else
-    (void) group, (void) record, (void) layer, (void) content;
+    (void) group, (void) record, (void) text, (void) kept, (void) layer, (void) content;
 #endif
 }
 
@@ -2823,11 +2954,64 @@ LUMILANG_HOT static __attribute__((noinline)) void shape_drawn(shapes_t *group, 
     lumilang_shapes_drawn++;
 }
 
+/* Text instance `instance` of a run read per frame (RV_LOOSE), drawn as `one`'s record at the box it reads now. */
+/* @cost O(instr + bytes) per instance; bounded: three expressions and one text */
+static __attribute__((noinline)) void run_text_loose(shapes_t *group, uint16_t shape, uint32_t instance, shape_st_t *one,
+                                                    lv_layer_t *layer, const lv_area_t *content)
+{
+    char text[LUMILANG_TEXT_MAX];
+    ctx_t context;
+    shape_t view;
+    shape_ld_t line;
+    run_known_t probe = { .text = text };
+    shapes_ctx(group, shapes_state(group), &context);
+    shape_t *placed = run_instance_table(&context, group, shape, instance, &view, &line, NULL, &probe);
+    one->x1 = to_i16(placed->box.x1);
+    one->y1 = to_i16(placed->box.y1);
+    one->x2 = to_i16(placed->box.x2);
+    one->y2 = to_i16(placed->box.y2);
+    one->flags = (uint8_t) ((one->flags & ~ST_HIDDEN) | (placed->hidden ? ST_HIDDEN : 0));
+    shape_text_draw(group, one, text, false, layer, content);   /* a stack's text: copied */
+}
+
+/* Run `shape`'s texts that paint inside the layer's clip, each at the box its table holds, over its record's font and colour. */
+/* @cost O(instances x rows x w + instances x bytes) per band; instances <= 240; bounded: held_draw() fills a held outline once */
+static __attribute__((noinline)) void run_text_draw(shapes_t *group, uint16_t shape, const shapes_rep_t *run, lv_layer_t *layer,
+                                                    const lv_area_t *content, held_fill_t *held)
+{
+    const struct shapes_frame *frame = group_frame(group);
+    const frame_place_t *places = frame ? &frame->place[frame->slot[RUN_SLOT(run->run)]] : NULL;
+    const shapes_run_t *table = run_table(group, run);
+    uint32_t count = run_instances(run);
+    for (uint32_t instance = 0; instance < count; instance++) {
+        shape_t view;
+        shape_ld_t line;
+        shape_t *placed = run_in(group, frame, places, shape, instance, &view, &line, content, &layer->_clip_area);
+        if (!placed) continue;
+        held_draw(held, layer);   /* what lies under it first */
+        shape_st_t one = group->st[group->ord[shape]];
+        if (table->varies & RV_LOOSE) {
+            run_text_loose(group, shape, instance, &one, layer, content);
+            continue;
+        }
+        one.x1 = to_i16(placed->box.x1);
+        one.y1 = to_i16(placed->box.y1);
+        one.x2 = to_i16(placed->box.x2);
+        one.y2 = to_i16(placed->box.y2);
+        one.flags &= (uint8_t) ~ST_HIDDEN;
+        shape_text_draw(group, &one, run_text_at(table, count, instance), true, layer, content);
+    }
+}
+
 /* Run `shape`'s instances that paint inside the layer's clip, from the refresh's frame or, without one, placed here. */
 /* @cost O(instances x pts x rows x w) per band; instances <= 255 */
 static __attribute__((noinline)) void shape_run_draw(shapes_t *group, uint16_t shape, const shapes_rep_t *run, lv_layer_t *layer,
                                                      const lv_area_t *content, held_fill_t *held)
 {
+    if (st_text(&group->st[group->ord[shape]])) {
+        run_text_draw(group, shape, run, layer, content, held);
+        return;
+    }
     const struct shapes_frame *frame = group_frame(group);
     const frame_place_t *places = frame ? &frame->place[frame->slot[RUN_SLOT(run->run)]] : NULL;
     for (uint32_t instance = 0, count = run_instances(run); instance < count; instance++) {
@@ -2846,7 +3030,7 @@ LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const
     for (uint16_t k = from; k < to; k++) {
         if (shape_is_text(g, k)) {
             held_draw(&held, layer);   /* what lies under it first */
-            shape_text_draw(g, &g->st[g->ord[k]], layer, cc);
+            shape_text_draw(g, &g->st[g->ord[k]], g->text ? g->text + g->st[g->ord[k]].t.text : NULL, true, layer, cc);
             continue;
         }
         const shapes_rep_t *run = g->run_count && !(g->ord[k] & ORD_DYN) ? record_run(g, &g->st[g->ord[k]]) : NULL;
@@ -3111,7 +3295,8 @@ static __attribute__((noinline)) void shape_text_init(ctx_t *context, shapes_t *
     group->kinds |= ST_KIND_TEXT;
     lumiv_t hidden = lumiv_get(node, LUMIK_HIDDEN);
     if (lumiv_ok(hidden) && truthy(context, hidden)) record->flags |= ST_HIDDEN;
-    shape_text_read(context, group, node, record, true);
+    if (s_build_run) shape_text_paint(context, group, node, record);   /* a run's texts and boxes are its table's, at the first layout */
+    else shape_text_read(context, group, node, record, true);
     group->ord[group->n++] = group->n_st++;
 }
 
@@ -3187,8 +3372,8 @@ static lumiv_t run_only(lumiv_t repeat, bool bound)
     return children == 1 ? only : lumiv_none();
 }
 
-/* What `node` of a run's repeat chain reads outside the `leaf`'s `at`, `hidden`, `rotate` and sides, and the `binding`
- * of the repeat. */
+/* What `node` of a run's repeat chain reads outside the `leaf`'s `at`, `hidden`, `rotate`, `text` and sides, and the
+ * `binding` of the repeat. */
 /* @cost O(nodes x xnames x names) per repeat; as value_reads */
 static uint8_t run_other_reads(lumiv_t node, lumiv_t leaf)
 {
@@ -3197,7 +3382,7 @@ static uint8_t run_other_reads(lumiv_t node, lumiv_t leaf)
         uint16_t key = lumiv_key(part);
         if (node.h != leaf.h && key == LUMIK_CHILDREN) {
             LUMIV_FOREACH(child, part) reads |= run_other_reads(child, leaf);
-        } else if (node.h != leaf.h ? key != LUMIK_BINDING : (key != LUMIK_AT && key != LUMIK_HIDDEN && key != LUMIK_ROTATE && key != LUMIK_WIDTH && key != LUMIK_HEIGHT && key != LUMIK_CLASS)) {
+        } else if (node.h != leaf.h ? key != LUMIK_BINDING : (key != LUMIK_AT && key != LUMIK_HIDDEN && key != LUMIK_ROTATE && key != LUMIK_WIDTH && key != LUMIK_HEIGHT && key != LUMIK_CLASS && key != LUMIK_TEXT)) {
             reads |= value_reads(node.d, part);
         }
     }
@@ -3222,7 +3407,16 @@ static bool run_reads_boxes(lumiv_t repeat, lumiv_t leaf)
     return fits && (!lumiv_ok(points) || lumiv_packed_len(points));
 }
 
-/* The line, polygon or box a top-level `repeat` repeats, when it can be one template record: the repeat (and the one it nests,
+/* Whether `leaf` is a kind a run draws: a line, polygon or box, or a label whose paint is its record's (no class condition)
+ * and whose `instances` texts stay within a table's 16-bit starts. */
+static bool run_leaf_kind(lumiv_t leaf, int instances)
+{
+    int type = lumiv_vocab(lumiv_get(leaf, LUMIK_TYPE));
+    if (type == LUMIVV_LABEL) return !class_is_conditional(lumiv_get(leaf, LUMIK_CLASS), 0) && instances <= (int) RUN_TEXTS_MAX;
+    return type == LUMIVV_LINE || type == LUMIVV_POLYGON || type == LUMIVV_BOX;
+}
+
+/* The line, polygon, box or label a top-level `repeat` repeats, when it can be one template record: the repeat (and the one it nests,
  * if any) has that one child and, flat, a `binding` none of whose names eases, its class takes no condition and it reads
  * state only where run_reads_boxes() allows; else none. shapes_run() confirms it on instance 0. */
 /* @cost O(nodes x xnames x names) per repeat; as run_reads_boxes */
@@ -3232,9 +3426,9 @@ static lumiv_t run_leaf(lumiv_t repeat, bool *nested)
     *nested = lumiv_ok(leaf) && is_repeat(leaf);
     if (*nested) leaf = lumiv_ok(lumiv_get(repeat, LUMIK_BINDING)) ? lumiv_none() : run_only(leaf, false);
     if (!lumiv_ok(leaf) || is_repeat(leaf)) return lumiv_none();
-    if (repeat_count(repeat) * (*nested ? repeat_count(lumiv_at(lumiv_get(repeat, LUMIK_CHILDREN), 0)) : 1) < 1) return lumiv_none();   /* no instance: nothing to template */
-    int type = lumiv_vocab(lumiv_get(leaf, LUMIK_TYPE));
-    if (type != LUMIVV_LINE && type != LUMIVV_POLYGON && type != LUMIVV_BOX) return lumiv_none();
+    int instances = repeat_count(repeat) * (*nested ? repeat_count(lumiv_at(lumiv_get(repeat, LUMIK_CHILDREN), 0)) : 1);
+    if (instances < 1) return lumiv_none();   /* no instance: nothing to template */
+    if (!run_leaf_kind(leaf, instances)) return lumiv_none();
     return (value_reads(leaf.d, lumiv_get(leaf, LUMIK_CLASS)) & READ_TICK) || !run_reads_boxes(repeat, leaf) ? lumiv_none() : leaf;
 }
 
@@ -3300,7 +3494,7 @@ static bool run_record(const shapes_t *group, uint16_t from)
 {
     if (group->n != from + 1u || (group->ord[from] & ORD_DYN)) return false;
     const shape_st_t *record = &group->st[group->ord[from]];
-    return record->c.rep && group->rep[record->c.rep - 1].run && (record->flags & ST_TEXT) != ST_TEXT;
+    return record->c.rep && group->rep[record->c.rep - 1].run;
 }
 
 /* A top-level repeat of one line, polygon or box reading only its indexes, built as one template record (instance 0): its

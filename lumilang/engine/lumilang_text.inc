@@ -458,6 +458,17 @@ static void runs_self_size(text_runs_t *runs, lv_point_t *self)
     self->y = LV_MAX(self->y, runs->row ? across : along);
 }
 
+/* `label` drawn into `box` with the layer clipped to `clip`, its text's alignment taken from its bidi direction. */
+/* @cost O(bytes) per draw; as lv_draw_label */
+static void draw_label_clipped(lv_layer_t *layer, lv_draw_label_dsc_t *label, const lv_area_t *box, const lv_area_t *clip)
+{
+    lv_bidi_calculate_align(&label->align, &label->bidi_dir, label->text);
+    const lv_area_t clip_was = layer->_clip_area;
+    layer->_clip_area = *clip;
+    lv_draw_label(layer, label, box);
+    layer->_clip_area = clip_was;
+}
+
 /* text_draw() of the object the run stands for, with lv_obj_init_draw_label_dsc()'s reads made on the parent, where the
  * object inherited them; the object had no opacity, recolour, filter or shadow of its own. */
 /* @cost O(bytes) per draw of a run; as lv_draw_label */
@@ -488,11 +499,7 @@ static void run_draw(text_runs_t *runs, text_run_t *run, lv_layer_t *layer, cons
     label.text = text_cut(run_text(run), run->dots_at);
     if (label.text == lumilang_text_scratch) label.text_local = 1;   /* the draw task outlives the next cut text */
     else label.text_static = 1;
-    lv_bidi_calculate_align(&label.align, &label.bidi_dir, label.text);
-    const lv_area_t clip_was = layer->_clip_area;
-    layer->_clip_area = clip;
-    lv_draw_label(layer, &label, &box);
-    layer->_clip_area = clip_was;
+    draw_label_clipped(layer, &label, &box, &clip);
 }
 
 /* Where lv_obj_redraw() draws a child: after the parent's main draw, clipped to its box, skipped when it is see-through. */
