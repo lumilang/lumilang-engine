@@ -397,6 +397,33 @@ static int32_t line_round_q16(int64_t value)
     return (int32_t) (value >= 0 ? (value + 32768) >> 16 : -((-value + 32768) >> 16));
 }
 
+/* Point `index`'s own x/y in Q16, before rotation: packed non-integer, polar, or cartesian source. */
+/* @cost O(1) per point; bounded: line_cos_sin()'s reduction is at most 38 doublings */
+static void line_point_q16(const line_draw_t *ld, int32_t w, int32_t h, int index,   // namecheck: ok ld, w, h: line_project's own parameter names
+                            const float *src, bool exact, int32_t scale_x, int32_t scale_y, int64_t *x, int64_t *y)
+{
+    if (ld->packed) {
+        uint16_t u = 0, v = 0;   // namecheck: ok u, v: line_project's own packed-coordinate names
+        luminode_packed_pair(ld->packed_pts.d, ld->packed_pts.h, (unsigned) index, &u, &v);
+        if (exact) {
+            *x = line_packed_q16(u, w);
+            *y = line_packed_q16(v, h);
+        } else {   /* a side past LINE_PX_EXACT: hundredths of a percent as a Q16 percent, u x 2^16 / 100 */
+            *x = line_q16((int32_t) (((uint32_t) u * 16384u + 12u) / 25u), 16, scale_x);
+            *y = line_q16((int32_t) (((uint32_t) v * 16384u + 12u) / 25u), 16, scale_y);
+        }
+    } else if (ld->polar >> index & 1u) {
+        int32_t radius = line_fixed(src[2 * index], 24), cos_at, sin_at;   /* 0..50 (line_pt_put()) */
+        line_cos_sin(src[2 * index + 1], &cos_at, &sin_at);
+        int32_t half = 50 << 24;
+        *x = line_q16(half + (int32_t) (((int64_t) radius * cos_at + (1 << 26)) >> 27), 24, scale_x);
+        *y = line_q16(half + (int32_t) (((int64_t) radius * sin_at + (1 << 26)) >> 27), 24, scale_y);
+    } else {
+        *x = line_q16(line_fixed(src[2 * index], 24), 24, scale_x);   /* 0..100 (line_pt_put()) */
+        *y = line_q16(line_fixed(src[2 * index + 1], 24), 24, scale_y);
+    }
+}
+
 /* pt[] from src[]: a polar point measured from the box centre, then every point turned by `rot` about it, in pixels
  * so a turn is rigid in any box. True if a pixel moved. @req UI-50 */
 /* @cost O(pts) per patch; pts <= 32; bounded: line_cos_sin()'s reduction is at most 38 doublings */
@@ -416,33 +443,16 @@ static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
     int64_t centre_x = (int64_t) w << 15, centre_y = (int64_t) h << 15;   /* the box centre, Q16 */
     const float *src = line_src(ld);
     for (int index = 0; index < ld->n; index++) {
-        int64_t x, y;
-        if (ld->packed) {
+        if (ld->packed && ints) {
             uint16_t u = 0, v = 0;
             luminode_packed_pair(ld->packed_pts.d, ld->packed_pts.h, (unsigned) index, &u, &v);
-            if (ints) {
-                lv_point_precise_t point = line_px_point(u, v, w, h);
-                moved |= point.x != ld->pt[index].x || point.y != ld->pt[index].y;
-                ld->pt[index] = point;
-                continue;
-            }
-            if (exact) {
-                x = line_packed_q16(u, w);
-                y = line_packed_q16(v, h);
-            } else {   /* a side past LINE_PX_EXACT: hundredths of a percent as a Q16 percent, u x 2^16 / 100 */
-                x = line_q16((int32_t) (((uint32_t) u * 16384u + 12u) / 25u), 16, scale_x);
-                y = line_q16((int32_t) (((uint32_t) v * 16384u + 12u) / 25u), 16, scale_y);
-            }
-        } else if (ld->polar >> index & 1u) {
-            int32_t radius = line_fixed(src[2 * index], 24), cos_at, sin_at;   /* 0..50 (line_pt_put()) */
-            line_cos_sin(src[2 * index + 1], &cos_at, &sin_at);
-            int32_t half = 50 << 24;
-            x = line_q16(half + (int32_t) (((int64_t) radius * cos_at + (1 << 26)) >> 27), 24, scale_x);
-            y = line_q16(half + (int32_t) (((int64_t) radius * sin_at + (1 << 26)) >> 27), 24, scale_y);
-        } else {
-            x = line_q16(line_fixed(src[2 * index], 24), 24, scale_x);   /* 0..100 (line_pt_put()) */
-            y = line_q16(line_fixed(src[2 * index + 1], 24), 24, scale_y);
+            lv_point_precise_t point = line_px_point(u, v, w, h);
+            moved |= point.x != ld->pt[index].x || point.y != ld->pt[index].y;
+            ld->pt[index] = point;
+            continue;
         }
+        int64_t x, y;
+        line_point_q16(ld, w, h, index, src, exact, scale_x, scale_y, &x, &y);
         if (turned) {
             int64_t dx = x - centre_x, dy = y - centre_y;
             x = centre_x + ((dx * cos_q27 - dy * sin_q27 + (1 << 26)) >> 27);
