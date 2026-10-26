@@ -1,0 +1,225 @@
+{
+  "lumilang": 1,
+  "id": "backdrop_surfaces",
+  "classes": {
+    "platter_off": {
+      "background_color": "surface_2",
+      "gradient_to": "surface_1",
+      "fill_dither": true,
+      "gradient_direction": "to_bottom",
+      "border_radius": "2mm",
+      "border_width": 1,
+      "border_color": "outline",
+      "color": "fg",
+      "while": [{ "state": "pressed", "opacity": 60, "border_color": "fg" }]
+    },
+    "platter_on": {
+      "background_color": "accent",
+      "fill_grain": 2,
+      "fill_seed": 7,
+      "border_radius": "2mm",
+      "border_width": 1,
+      "border_color": "accent",
+      "color": "on_accent",
+      "while": [{ "state": "pressed", "opacity": 60, "border_color": "fg" }]
+    },
+    "level_ok": {
+      "background_color": "muted",
+      "gradient_to": "outline",
+      "fill_dither": true,
+      "background_opacity": 100,
+      "gradient_direction": "to_bottom",
+      "gradient_via": "muted",
+      "gradient_via_at": 70
+    },
+    "level_warn": {
+      "background_color": "warn",
+      "gradient_to": "outline",
+      "fill_dither": true,
+      "background_opacity": 100,
+      "gradient_direction": "to_bottom",
+      "gradient_via": "warn",
+      "gradient_via_at": 70
+    },
+    "level_danger": {
+      "background_color": "danger",
+      "gradient_to": "outline",
+      "fill_dither": true,
+      "background_opacity": 100,
+      "gradient_direction": "to_bottom",
+      "gradient_via": "danger",
+      "gradient_via_at": 70
+    },
+    "ring_ok": {
+      "track_color": "surface_3",
+      "arc_width": "2mm",
+      "arc_knob": false,
+      "from": 270,
+      "to": 270,
+      "color": "fg",
+      "arc_color": "fg",
+      "border_radius": "60mm"
+    },
+    "ring_warn": {
+      "track_color": "surface_3",
+      "arc_width": "2mm",
+      "arc_knob": false,
+      "from": 270,
+      "to": 270,
+      "color": "fg",
+      "arc_color": "warn",
+      "background_color": "warn",
+      "gradient_to": "surface_1",
+      "fill_dither": true,
+      "background_opacity": 30,
+      "gradient_shape": "radial",
+      "border_radius": "60mm"
+    },
+    "ring_danger": {
+      "track_color": "surface_3",
+      "arc_width": "2mm",
+      "arc_knob": false,
+      "from": 270,
+      "to": 270,
+      "color": "fg",
+      "arc_color": "danger",
+      "background_color": "danger",
+      "gradient_to": "surface_1",
+      "fill_dither": true,
+      "background_opacity": 42,
+      "gradient_shape": "radial",
+      "border_radius": "60mm"
+    }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "cache": true,
+        "style": {
+          "background_color": "surface_1",
+          "gradient_to": "bg",
+          "fill_dither": true,
+          "gradient_shape": "radial",
+          "fill_grain": 2,
+          "fill_seed": 7
+        },
+        "children": []
+      },
+      {
+        "type": "col",
+        "width": "fill",
+        "height": "fill",
+        "padding": "3mm",
+        "gap": "2mm",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "row",
+            "width": "fill",
+            "height": "fill",
+            "gap": "2mm",
+            "align": "center",
+            "children": [
+              {
+                "type": "arc",
+                "id": "signal_ring",
+                "class": {
+                  "$": "signal",
+                  "lt": 15,
+                  "then": "ring_danger",
+                  "else": { "$": "signal", "lt": 30, "then": "ring_warn", "else": "ring_ok" }
+                },
+                "width": "18mm",
+                "height": "18mm",
+                "value": { "$": "signal", "min": 0, "max": 100 },
+                "text": { "$": "signal_txt" }
+              },
+              {
+                "type": "col",
+                "width": "8mm",
+                "height": "fill",
+                "gap": "1mm",
+                "align": "center",
+                "children": [
+                  {
+                    "type": "col",
+                    "id": "signal_level",
+                    "width": "fill",
+                    "height": "fill",
+                    "justify": "end",
+                    "children": [
+                      {
+                        "type": "box",
+                        "width": "fill",
+                        "height": { "expr": "signal * 1%" },
+                        "class": {
+                          "$": "signal",
+                          "lt": 15,
+                          "then": "level_danger",
+                          "else": {
+                            "$": "signal",
+                            "lt": 30,
+                            "then": "level_warn",
+                            "else": "level_ok"
+                          }
+                        },
+                        "style": { "border_radius": "1.5mm" },
+                        "hidden": { "$": "signal", "le": 0 }
+                      }
+                    ],
+                    "style": {
+                      "background_color": "surface_2",
+                      "border_width": 1,
+                      "border_color": "outline",
+                      "border_radius": "1.5mm"
+                    }
+                  },
+                  {
+                    "type": "label",
+                    "text": "Signal",
+                    "style": { "font": "caption", "color": "muted" }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "height": "10mm",
+            "gap": "2mm",
+            "children": [
+              {
+                "type": "button",
+                "id": "pump",
+                "width": "fill",
+                "height": "fill",
+                "text": "Pump",
+                "class": { "$": "pump_on", "then": "platter_on", "else": "platter_off" },
+                "on": { "tap": "pump.toggle" }
+              },
+              {
+                "type": "button",
+                "id": "heater",
+                "width": "fill",
+                "height": "fill",
+                "text": "Heater",
+                "class": { "$": "heater_on", "then": "platter_on", "else": "platter_off" },
+                "on": { "tap": "heater.toggle" }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

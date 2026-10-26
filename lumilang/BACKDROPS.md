@@ -1,118 +1,147 @@
-# Backdrops and surfaces: what exists, which to use
+# Backdrops and surfaces: one material system, five places to put it
 
-A backdrop is what a scene's controls sit on: a ramp, a glow, a metal, a grille. LumiLang has no blur, tile or
-texture primitive, so each look is built from boxes, polygons, lines, `scale` and a few inline images, and its price is
-heap and redraw work, not pixels. `lumilang/examples/_surfaces.py` is the shared generator (one function per recipe),
-`lumilang/examples/backdrops/` one rendered document per recipe, with `NOTES.md` carrying each one's cost (UI-131).
-Research and gap list: #3546.
+A backdrop is what a scene's controls sit on. LumiLang paints a node's fill from each pixel's place in its box (UI-134:
+ramps, dither, grain, marks), so a surface is a **material** (a class body of fill keys) placed on a **surface** (the
+wall, a plate, a button's platter, a level bar's column, the box behind an arc). `lumilang/examples/_surfaces.py` is the
+library: one function per material, one per surface, one per gallery recipe; `lumilang/examples/backdrops/` renders each
+recipe on four geometries, `NOTES.md` carries the costs. The first round of this library (#3554) was built from stacked
+shapes before the kernel existed; this one replaces it.
 
-**Tiers.** Host = x86-64 callgrind instructions through `tools/lumilangcompare.py` (the real renderer); memory = wasm32
-at target pointer sizes; esp32c3 = QEMU `-icount` retired instructions on the real image. **1 frame = 2.5 M
-instructions** is an assumption, not a measurement, and a host instruction is not a target one: host frames rank
-recipes, only esp32c3 rows are a budget. No recipe was measured on an esp32s3 (`lumilangcompare` boots the esp32c3
-image only); the s3 figures below are older measurements of whole screens. Nothing ran on glass.
+**Tiers.** Host = x86-64 callgrind instructions through `tools/lumilangcompare.py` (the real renderer); memory = wasm32 at
+target pointer sizes; esp32c3 = QEMU `-icount` retired instructions on the real image, `PANEL_FILL` 1 (ramps, no
+mark). **1 frame = 2.5 M instructions** is an assumption; host frames rank, esp32c3 rows budget. Nothing ran on glass.
 
-## 1. How today's looks are built
+## 1. What the library is drawn from
 
-| look | built from | document | cost (frames, 1 = 2.5 M) | RAM | mono / e-paper |
-|---|---|---|---|---|---|
-| **glass wall** (`glass_wall`, HA Glass, `room_glass`) | a `box` with a 2-stop ramp (`accent_container` to `bg`) marked `cache`, holding 3 `image` instances of one 64x64 A8 disc blurred offline (erfc), tinted by tokens, `fit: fill`; cards are translucent ramps with a 1 px rim | 7.7 KB wire | esp32c3 first draw 15.9 M (6.3), label step 0.58 M (0.23); host cached step 0.24 M; s3 with PSRAM, ha_concepts Glass toggle 10.9 M (4.4), 99.6 M (40) without | heap 20.9 KB (4.1 KB per decoded disc copy); PSRAM copy 115 KB at 240x240, 307 KB at 480x320 | dithered blobs, text collides with them |
-| **I1 brushed-metal watchface** (research trial; in the repo as `examples/std-instrument/`) | 4 concentric ring boxes with opposed ramps (steel), 32 low-opacity wedge polygons (2x16 nested repeat; the sunray), a `scale` of 121 ticks (the knurl), 8 border rings at 5 % (cotes), one 7 % highlight polygon | 5.6 KB wire | host first draw 14.0 M (5.6); one setpoint step 27.7 M (11.1): the arc and lance invalidate all 57,600 px for 698 changed | heap 5.2 KB, pool 6.5 KB | no: translucency is lost |
-| **enamel / lumen themes** | no shapes: the theme's `bg` and surface ladder; enamel tints the neutrals, lumen is the glass look | 0 | a plain page: `blank`, esp32c3 first draw 0.87 M (0.35) with the card | 0.3 KB | surfaces become outlines |
-| **bezels** (std `bezel`, `dome`, `soft_shadow`; `machined_bezel`) | stacked ring boxes with 2-stop ramps; soft shadow = 4 discs at 6 to 20 %; knurl = a `scale` | 0.7 to 2 KB each | `bezel` esp32c3 first draw 7.3 M (2.9), label step 0.48 M (0.19) | 1.1 KB | a ring survives |
-| **glow and outline keys** (#3236, #3237) | not built: today a glow or shadow outside a box is the stacked discs above, or LVGL's box shadow for one node | 4 shapes | steps show on a 466 panel | 0 | no |
-| **hatch** (`hatch`; the fill is #3123) | 32 parallel `line`s at 45 degrees clipped by min/max in their points | 1.4 KB wire | esp32c3 first draw 3.7 M (1.5), step 0.33 M (0.13) | heap 10 KB (312 B a line) | yes, in ink |
+| reference | what it taught the library |
+|---|---|
+| watch dials: sunray and guilloché faces, côtes de Genève | texture lives on the dial, inside a rehaut, read as light on metal: thin marks at low alpha, never under the numerals |
+| automotive clusters, the Nest thermostat | a dark neutral ground lit from the centre; colour appears only as a wash behind the hero reading, in the state's own colour |
+| marine and aviation instruments (chartplotters, EFIS) | a flat matte ground with nothing under data; the bezel is the only frame, and it is around the glass, not on it |
+| hi-fi and lab faceplates | brushing runs along the plate and stops at its edge; a grille sits where the speaker is |
+| print | a halftone screen is a tone, not a motif; paper grain is barely there |
+| Material 3 tonal surfaces | depth is one tonal step per level; no texture carries hierarchy |
 
-## 2. The library
+From which the rules in section 5: the ground is one tonal step; texture lives on a part; marks stay under 25 % alpha;
+colour is state; one material per screen.
 
-`lumilang/examples/_surfaces.py`. Each recipe returns a `Recipe(wall, classes, components)`; `document(name, recipe,
-*foreground)` puts the wall under a foreground; `reading_card()` is the legible text over any of them. Theme tokens
-only, one `cache` box for the static part (`backdrops/generate.py --check` holds both, and a row here and in `NOTES.md`).
-Measured on the 240 round, esp32c3: first draw and label step in M instructions (frames).
+## 2. Materials and surfaces
 
-| recipe | call | node types | heap | first draw | label step | on mono | for |
+Materials (each returns a class body; a ramp alone is fill level 1, every chip; a `fill_pattern` is level 2, every chip
+but the esp32c3):
+
+| material | call | what it paints | fill level |
+|---|---|---|---|
+| lit face | `lift(top, bottom, shape, grain)` | one tonal step from the centre (`radial`) or the top edge, dithered, grain 0-3 | 1 |
+| wash | `wash(tint, level, shape, to, hold)` | state colour: a dome (`radial`), a band from an edge, or a column solid to `hold` % then shading to `to` | 1 |
+| brushed | `brushed(along, light, depth, grain)` | streaks of a hashed intensity per row over a one-step ramp | 2 |
+| engraved | `engraved(marks, ink, alpha, level, pitch, count)` | `rings`, `spokes` or `lines` in thin ink at low alpha over a radial lift | 2 |
+| grille | `grille(ink, pitch, level, alpha)` | round holes on a pitch, darker than the plate | 2 |
+| screen | `screen(ink, level, alpha)` | a halftone: tone made of ink | 2 |
+| hatched | `hatched(ink, alpha, level, pitch, angle)` | diagonal lines | 2 |
+
+Surfaces (where a material goes), and what the engine lets each do today:
+
+| surface | call | how | reach today |
+|---|---|---|---|
+| wall | `wall(children, style=material)` | one 100 % box marked `cache`; the material is its style | any material. A box past 100 % of its parent draws nothing, so the lift's centre is the screen's |
+| plate, band | `plate(material, at, size)`, `band(material, side, mm)` | a confined box in millimetres (a disc on any panel), a strip centred on an edge | any material; the plate's children (a rehaut hairline) draw over it |
+| platter | `platter(material, lit)` | two classes, `platter_off`/`platter_on`, swapped by a class condition; the press is `opacity` 60 + an `fg` rim | any material, but a `while` look's `background_color` is invisible on a painted fill and a look cannot name a fill key, so the lit state is a class, never a look |
+| level | `level(key, id, fill_class)` | a `col` trough packing one box at its base, height `key %`, its class a band | `wash(tint, 100, "to_bottom", to="outline", hold=70)`; a native `bar`'s indicator takes LVGL's two-stop ramp only, and a fill key on a `bar` paints its trough |
+| ring face | `ring_face(material, ring)` | the arc's own box carries the material, `border_radius` a circle | `wash(tint, level, "radial", to=<the ground under it>)`; the arc's stroke is a flat `arc_color` |
+
+`bands(key, worst_first)` turns one severity ladder into the class condition every surface shares, so a reading colours
+its dome, its ring, its level and its platter from one rule.
+
+**Where it does not translate.** The arc's stroke cannot carry a ramp or a mark: `lv_draw_arc` takes one colour and
+the kernel paints boxes (a gap: a ring-masked conic in the kernel, not filed). A `bar`'s indicator cannot carry the
+kernel (SPEC.md says so); use `level()`. A `while` look cannot change a fill (motion.json's look props have no fill
+key), so a pressed platter dims. A 1-bit panel draws a ramped platter as dither under its label; keep lit platters
+flat. The esp32c3 draws no mark: on it the library is `lift`, `wash`, `blank`, `bezel` and `hatch`.
+
+## 3. The recipes
+
+Measured on the 240 round, esp32c3: first draw and label step in M instructions (frames); heap wasm32.
+
+| recipe | call | nodes | heap | first draw | label step | on mono | for |
 |---|---|---|---:|---|---|---|---|
-| `blank` | `blank()` | none (the page `bg`) | 0.3 KB | 0.87 (0.35) | 0.17 (0.07) | yes | any text screen |
-| `glass` | `glass_wall()` | box ramp, `image` x3 via a component, translucent cards | 20.9 KB | 15.85 (6.3) | 0.58 (0.23) | blobs, text collides | a soft coloured room, PSRAM boards |
-| `guilloche` | `guilloche()` | 3 repeats of 16 ring boxes in a shapes group | 1.8 KB | 15.95 (6.4) | 1.41 (0.56) | faint dither | dials, rounds |
-| `cotes` | `cotes()` | 2x16 nested repeat of ring boxes | 2.0 KB | 16.55 (6.6) | 1.38 (0.55) | faint dither | dials, rounds |
-| `perforation` | `dot_grid("perforation")` | 16x16 nested repeat of one box | 2.1 KB | 7.03 (2.8) | 0.43 (0.17) | rings | a grille |
-| `checker` | `dot_grid("checker")` | 16x16 repeat, alternate cells `hidden` | 2.2 KB | 1.85 (0.74) | 0.28 (0.11) | grid outline | tiles, cheap texture |
-| `halftone` | `dot_grid("halftone")` | 16x16 repeat, dot size by row | 3.2 KB | 3.75 (1.5) | 0.33 (0.13) | yes, ink | a grey made of ink |
-| `vignette` | `vignette()` | 10 ring boxes of growing border | 1.4 KB | 12.88 (5.2) | 0.48 (0.19) | gone | lifts a flat ground |
-| `bezel` | `machined_bezel()` | 4 ring boxes, a `scale` of 121 ticks | 1.1 KB | 7.32 (2.9) | 0.48 (0.19) | a ring | a watch rim |
-| `sunray` | `sunray()` | 12 discs, 120 index-driven wedge polygons | 26.9 KB | 16.95 (6.8) | 1.40 (0.56) | dither | a brushed dial, PSRAM boards |
-| `hatch` | `hatch()` | 32 index-driven `line`s | 10 KB | 3.66 (1.5) | 0.33 (0.13) | yes, ink | e-paper, categories |
+| `blank` | `blank()` | none | 0.5 KB | 0.87 (0.35) | 0.18 (0.07) | yes | any text screen |
+| `lift` | `lift_wall()` | 1 fill box | 0.6 KB | 10.10 (4.0) | 0.34 (0.14) | flat | the default ground: a lit face, no band, no step |
+| `glass` | `glass_wall()` | wall + 1 radial disc | 1.5 KB | 12.69 (5.1) | 0.43 (0.17) | flat | a mood: one cool light, frosted cards |
+| `dial` | `dial_face()` | wall + 30 mm disc + rehaut | 0.8 KB | 15.83 (6.3) * | 0.56 (0.22) * | dots | an engraved dial under a reading |
+| `sunray` | `dial_face("spokes", count=96)` | the same | 0.8 KB | 15.84 (6.3) * | 0.56 (0.22) * | dots | a sunray dial |
+| `brushed` | `brushed_plate()` | wall + 44 x 26 mm plate + rim | 0.8 KB | 15.43 (6.2) * | 0.49 (0.20) * | flat | a faceplate behind a control group |
+| `grille` | `grille_bezel(margin_mm)` | wall + 4 strips | 1.0 KB | 11.05 (4.4) * | 0.32 (0.13) * | outlines | a frame around flush glass, an enclosure |
+| `screen` | `screen_band()` | wall + 1 strip | 0.7 KB | 10.79 (4.3) * | 0.32 (0.13) * | yes, ink | a tinted header; grey on e-paper |
+| `hatch` | `hatch()` | 32 index-driven `line`s | 9.8 KB | 3.66 (1.5) | 0.34 (0.14) | yes, ink | e-paper, category areas; never under text in colour |
+| `bezel` | `machined_bezel()` | 4 ring boxes, a 121-tick `scale` | 1.3 KB | 7.29 (2.9) | 0.49 (0.20) | a ring | a watch rim; round panels only |
+| `state_dome` | `state_dome(key, bands, at, size)` | wall + 1 disc per band | 1.1 KB | 17.12 (6.8) | band flip 13.99 (5.6) | flat | one hero reading that needs eyes on it |
+| `surfaces` | `platter()`, `level()`, `ring_face()` | see section 2 | 2.4 KB | 12.78 (5.1) | band flip 7.70 (3.1) | ring and bar; flat platters | the same wash on a button, a bar, an arc |
 
-Host figures for 480x480 and 320x240, the uncached step and the wire sizes are in `backdrops/NOTES.md`.
-The label step is paid in full on a board with no PSRAM; with PSRAM and `cache` it is the plain page's 0.19 M host.
+\* the esp32c3 row is the ramp with the mark left out; its manifest refuses the document first. Wire sizes, host
+figures and the esp32c3 build cost are in `backdrops/NOTES.md`. With PSRAM and `cache`, a label step over any of
+them is the plain page's.
 
-**Waiting on the engine, deliberately not built:** brushed aluminium (63 KB heap), linen (59 KB), carbon fibre
-(78 KB, build 34.5 M host), wood (20 KB) and a hex mosaic (54 KB) render well today, but their lines, polygons and
-class picks read the repeat index, so each instance is stored at ~220-300 B where a templated box costs 8 B. They wait
-for #3478 (templates for index-driven shapes; #3300, #3315). Also waiting: smooth radial and conic ramps, dither, grain
-and a hatch fill as one rasteriser paint (#3542; #3108, #3146, #3123, #48); a cache without PSRAM (#3543);
-one decoded copy per inline image (#3544); `fit: tile` (#3545).
+**Retired from #3554, and why.** `vignette` (ten stacked rings: a visible hard disc edge, a stadium on a rectangle)
+is `lift`. `glass` with three saturated discs (busy, competed with the cards, 21 KB of decoded masks) is one disc of
+the kernel. `guilloche` and `cotes` (48 hairline circles over the whole screen, 1.4 M a label step) are `dial`.
+`sunray` as 120 polygons (27 KB, a starburst) is the `spokes` mark on a disc. `perforation` full-bleed is `grille`
+in strips. `checker` (a transparency checkerboard; no reference domain uses one as a ground) and `halftone` as 16
+rows of growing dots (a motif) are gone; `screen` is the tone they were for. `hatch` and `bezel` stay.
 
-**Pitfalls of what exists.** The glass wall holds one decoded copy of its disc per instance (4.1 KB each), and a
-scaled glow that moves is re-transformed every frame it moves; its translucent layers cost ~30 instructions a pixel
-over 4 to 5 of them. The I1 face stores each wedge at ~220 B and repaints whole under its arc. Stacked-disc shadows and
-bezels show 4 to 5 px steps on a 466 panel. A `line` whose points read the index is stored per instance (`hatch`: 312 B).
+## 4. I want X: which recipe, on which board
 
-## 3. I want X: which recipe, on which board
-
-Board classes: **C** = no PSRAM, 240 round (esp32c3, M5Dial): internal RAM 36-47 KB free, no cache. **P** = PSRAM
-(esp32s3 with PSRAM, esp32p4): the cache holds. **E** = e-paper, 1-bit or grey.
+Board classes: **C** = no PSRAM, 240 round, esp32c3 (fill level 1: no mark): internal RAM 36-47 KB free, no cache.
+**P** = PSRAM (esp32s3, esp32p4): the cache holds, every mark draws. **E** = e-paper, 1-bit or grey.
 
 | I want | use | C | P | E |
 |---|---|---|---|---|
 | no backdrop | `blank` | 0.35 frame | same | same |
-| soft glowing glass | `glass_wall` | static screens only: 6.3 frames to draw, 21 KB heap, 0.23 per label change | yes: drawn once, 115 KB PSRAM at 240 | no: use cards as outlines and a hatch |
-| an engraved dial | `guilloche`, `cotes` | each label change under it 0.55 frame: only where nothing changes | yes | no: dither |
-| a speaker grille or tiles | `dot_grid` perforation or checker | yes: 0.11-0.17 frame a change, 2 KB | yes | outlines |
-| a grey made of ink | `dot_grid` halftone | yes: 0.13 | yes | yes |
-| a darkened edge | `vignette` | yes: 0.19, 5.2 frames once | yes | no: flat |
-| a watch bezel | `machined_bezel` | yes: 0.19 | yes | a ring |
-| a brushed dial | `sunray` | no: 27 KB of 36-47 | yes | no |
-| hatching, categories | `hatch` | with `lines=16` (6 KB, 0.10 frame a change) | yes | yes: the one that is ink by nature |
-| brushed metal, linen, carbon, wood, hex | none yet | no | after #3478 | no |
-| a soft shadow or glow of a node | std `soft_shadow` (4 discs) | yes | yes | no |
-| frosted glass over live content | not possible (#1695: +67 % instructions, a seam at every 40-line band) | no | no | no |
-| a photo or a tiled bitmap | an `image` (RGB565 115 KB at 240); no tiling (#3545); JPEG on the P4 is not wired to the image node (#3449) | no | yes | no |
+| a ground that is not a hole | `lift` | yes: 4.0 frames once, 0.14 a label change | yes, drawn once | no: flat |
+| attention on one reading | `state_dome`, or `ring_face` inside its arc | yes: a band flip is 5.6 frames, once per alarm | yes | no: flat; colour the ring |
+| the same colour on a button, a bar, an arc | `bands()` + `platter`/`level`/`ring_face` | yes (ramps) | yes | flat platters, ink bar |
+| an engraved or sunray dial | `dial_face` | no mark: `lift` | yes, under a round reading | dots: use `screen` |
+| brushed metal | `brushed_plate` | no mark: `lift` | yes, on a plate | no |
+| a frame, an enclosure | `grille_bezel` | no mark: `lift` | yes, on a rectangle | outlines |
+| a tinted band, grey on e-paper | `screen_band` | no mark: `lift` | yes | yes: the one grey a 1-bit panel has |
+| hatching, categories | `hatch` | yes: 10 KB heap | yes | yes, ink |
+| a watch rim | `machined_bezel` | yes | yes | a ring |
+| a mood, a soft coloured room | `glass_wall` | yes: 5.1 frames once | yes | no |
+| a ramp along an arc's stroke, a mark on a bar's indicator | not drawable (section 2) | - | - | - |
+| frosted glass over live content | not possible (#1695) | no | no | no |
+| a photo or a tiled bitmap | an `image` (RGB565 115 KB at 240); no tiling (#3545) | no | yes | no |
 
-## 4. Rules
+## 5. Rules
 
-1. **Draw a static backdrop once.** One opaque `box` marked `cache` holds the whole static backdrop; what moves
-   sits above it, never inside, since a change inside stales the copy. Host, one label over `guilloche`:
-   0.19 M cached against 1.36 M uncached (7x); over a plain page 0.19 M. A sibling group left outside the cache is
-   redrawn under every change. A copy is taken only over an opaque surface or one plain colour.
-2. **On a board without PSRAM every change repaints the backdrop under it.** Keep to the recipes with a label step
-   of 0.2 frame or less and a heap of 8 KB or less (`dot_grid`, `vignette`, `machined_bezel`, `hatch` at 16 lines). A
-   full redraw costs the first draw again, 2.8 to 6.8 frames for a rich one: a page change or an arc step is a stall.
-3. **Never animate per frame what costs more than a fraction of a frame.** A moving node repaints what lies under it
-   each frame: the research's shimmer band over brushed metal cost 3.2 M host (1.3 frames) a frame. Keep the moving area small
-   and the backdrop under it cached; what invalidates the screen decides how often a backdrop is paid
-   (I1's setpoint step: 698 changed pixels, 57,600 invalidated, 11 frames).
-4. **Colours are tokens and classes, never hex,** so one document is dark, light, and every direction. The
-   recipes render in `lumen-dark` and `lumen-light`.
-5. **Text and targets stay readable over any backdrop.** Put them on a `surface_1` card, at least 85 % opaque (75 %
-   over a strong glow, 95 % over ink): measured behind the text, `fg` stays above 12:1 and `muted` above 4.6:1 on
-   every recipe in both themes; a bare frosted card at 16 % over a bright glow gives `fg` 2.4:1. Textures stay
-   translucent or thin (`TOUCH.md` sizes the targets); a check that reads the render under each label is #3548.
-6. **Blank is a legitimate backdrop.** `blank` is the page `bg` with no node and no cache: 0.35 frame to draw
-   on an esp32c3, readable at every contrast the theme guarantees. Choose texture for a reason, not by default.
-7. **Hairlines in millimetres on a dense panel.** 1 px is 0.096 mm on the 240 round and 0.055 mm on a 466: brushing
-   that reads on the first nearly vanishes on the second. `stroke_width` takes mm.
-8. **Rings and dots are ellipses on a wide panel** (percent geometry); lay them under a round or square one.
-9. **A 1-bit panel needs ink, not opacity.** Under the mono theme `hatch` and `halftone` keep their pattern,
-   `perforation` and `checker` become outlines, `bezel` a ring; `guilloche`, `cotes`, `sunray` and the glass wall come out
-   as dither and `vignette` disappears. E-paper boots light: author the ink dark on paper.
+1. **The ground is one tonal step.** `lift`: `surface_1` to `bg`, dithered, grain at most 3. Depth is that step; a
+   hue on a ground is a wash, and a wash is a state.
+2. **Texture lives on a part.** A dial, a plate, a band, a platter: millimetres, so it is a disc on any panel; never
+   full-bleed under text. Marks at most 25 % alpha and 25 % level on a colour panel; ink at 100 % only for e-paper.
+3. **Colour is state, from one rule.** `bands()` once; `wash` in a condition token (`danger`, `warn`, `ok`) or
+   `accent`; a whisper is 8-12 %, a wash the eye catches from across a room 35-45 %. One material per screen.
+4. **A glow is a ramp.** A dithered radial disc whose far stop is the ground's own colour tapers in with no rim; a
+   stretched A8 mask shows rings on a 16-bit panel and costs 4 KB a copy. Keep a dome within a third of the lift's
+   centre, where the ground is still `surface_1`.
+5. **Draw a static backdrop once.** One opaque `box` marked `cache` holds the wall and its parts; what moves sits
+   above it. A band's `hidden` flip inside the cache repaints it once per flip (5.6 frames on a C board).
+6. **Without PSRAM every change repaints the backdrop under it.** The kernel repaints the pixels under the change,
+   not the node: 0.13-0.22 frame a label step here. A full redraw is the first draw again, 4-7 frames: a page change
+   is a stall. Keep a C board to `lift`, `wash`, `blank`, `bezel`, `hatch`.
+7. **Colours are tokens and classes, never hex.** The recipes render in `lumen-dark` and `lumen-light`.
+8. **Text stays readable over any backdrop.** On a `surface_1` card at 85 % (75 % frosted): measured behind the text
+   as drawn, `fg` stays at 7.0:1 or better in dark and 4.9:1 in light, every recipe. `uicheck` grades `muted` on
+   `surface_1` (Lc 63) and `on_accent` on `accent` (Lc 73) below its 75 body floor though both are theme pairs at
+   floor 60: a caption in `muted` is a secondary role, not body.
+9. **A 1-bit panel needs ink, not opacity.** `hatch` and `screen` keep their pattern, the dial's rings dither,
+   `grille` becomes a frame, `bezel` a ring; `lift`, every wash and a ramped platter collapse, so keep lit platters
+   flat. E-paper boots light: author the ink dark on paper.
 
-## 5. Evidence
+## 6. Evidence
 
-Re-run for this page, esp32c3 QEMU and host, against the research (`~/research/backdrops-and-surfaces-2026-10/`):
-`guilloche` first draw 15.22 M and label step 1.24 M (research: 15.31, 1.24); `vignette` 12.48 M and 0.35 M (12.48,
-0.36); the I1 trial on host 14.02 M first draw and 27.66 M for the step (14.02, 27.66). The shipped recipes are these
-re-written in tokens and measured again with `lumilangcompare` (state `living`, step 21.5 to 22.0, 240 round); the mono
-and contrast statements come from `render_harness --theme-display mono` and a pixel read behind the text, not from a
-board. Rules and ratios beyond these are inferred from the esp32c3 and host rows, not seen on glass.
+`tools/lumilangcompare.py run` over the twelve documents, `--board 240-round --tiers host,c3`, state `living` 21.5°
+and `signal` 72, events `living` 22.0° (the label step) then `signal` 9 (the band flip), image `f61f4c67b57f` of
+the tree; `NOTES.md` holds the table. Mono statements from `render_harness --theme-display mono --color i1`; the
+contrast figures from a pixel read of each label's box against its drawn ground; `uicheck` on the host dumps. Before
+this round the same card over the shipped `vignette` cost 12.88 M (5.2 frames) to draw and 0.48 M a label step, the
+glass wall 15.85 M and 20.9 KB of heap; the reworked ground costs 10.10 M and the glass 12.69 M at 1.5 KB.
+Nothing ran on glass; the emulator shows no contrast, flicker or colour order.

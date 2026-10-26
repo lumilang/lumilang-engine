@@ -1,4 +1,8 @@
 {
   "living": "21.5°",
-  "kitchen": "19.0°"
+  "kitchen": "19.0°",
+  "signal": 72,
+  "signal_txt": "72%",
+  "pump_on": 1,
+  "heater_on": 0
 }
