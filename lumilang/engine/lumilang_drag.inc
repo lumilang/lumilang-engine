@@ -45,7 +45,15 @@ typedef struct {
     double      emitted[2];
 } drag_live_t;
 static drag_live_t s_drag;
-static void drag_put_back(const char *key, const char *before);
+/* `key` back to `before`, the local value the press replaced; "" drops it, so the server's or the default shows. */
+/* @cost O(locals) per key; locals <= LUMILANG_LOCAL_MAX, local_find then local_put's reparse */
+static void drag_put_back(const char *key, const char *before)
+{
+    unsigned len = (unsigned) strlen(key);
+    local_t *l = local_find(key, len);
+    if (before[0]) local_put(key, len, before, false);
+    else if (l) local_drop(l);
+}
 enum { DRAG_KEEP, DRAG_RESTORE, DRAG_CLEAR, DRAG_SPRING, DRAG_FLING };
 
 static lv_obj_t *drag_obj(void) { return s_drag.obj; }
@@ -100,6 +108,7 @@ void lumilang_set_drag_probe(lumilang_drag_probe_t probe)
  * drag node and everything in it while the finger moves it, so a thumb's own
  * `states.dragging` body styles it. Only this state reaches the children;
  * `pressed` stays the node's own (UI-54). @req UI-57 */
+/* @cost O(nodes) per press or lift; nodes = the widgets under the drag node, each set once */
 static void drag_state_tree(lv_obj_t *o, bool on)
 {
     lv_obj_set_state(o, LUMILANG_STATE_DRAGGING, on);
@@ -107,6 +116,7 @@ static void drag_state_tree(lv_obj_t *o, bool on)
         drag_state_tree(lv_obj_get_child(o, (int32_t) k), on);
 }
 
+/* @cost O(nodes) per press or lift; as drag_state_tree */
 static void drag_state(bool on)
 {
     if (s_drag.obj) drag_state_tree(s_drag.obj, on);
@@ -287,6 +297,7 @@ static lumiv_t drag_node(void)
 }
 
 /* The node's `on.<which>` as a verb, or NULL: an emit, literal or short. */
+/* @cost O(strings) per verb; strings = the names arena's kept strings, which names_keep scans */
 static const char *drag_verb(lumiv_t node, int which)
 {
     lumiv_t act = lumiv_get(lumiv_get(node, LUMIK_ON), which);
@@ -302,6 +313,7 @@ static void drag_report(const char *verb, const char *key, double v)
     if (verb) lumiev_report(NULL, verb, key, &v);
 }
 
+/* @cost O(parts x locals + fp x names + groups x shapes x ptx x instr) per sample; parts <= 2, locals <= LUMILANG_LOCAL_MAX; the patch term as local_patch */
 static void drag_write(bool held)
 {
     for (int k = 0; k < s_drag.n; k++) local_put_num(s_drag.key[k], s_drag.v[k], held);
@@ -317,6 +329,7 @@ static void drag_anchor(const drag_pt_t *f)
 }
 
 /* A move's values and time, the last four kept for a fling's speed. */
+/* @cost O(parts) per move; parts <= 2 */
 static void drag_history(void)
 {
     if (s_drag.hist_n == 4) {
@@ -330,6 +343,7 @@ static void drag_history(void)
 }
 
 /* Part `k`'s speed over the moves of the last 100 ms, value units a millisecond; 0 for a finger that stopped. */
+/* @cost O(moves) per part per lift; moves <= 4, the history ring */
 static double drag_speed(int k)
 {
     if (s_drag.hist_n < 2) return 0.0;
@@ -340,6 +354,7 @@ static double drag_speed(int k)
 }
 
 /* `past`: 1 while the threshold part is past it, back to what it was otherwise. */
+/* @cost O(locals) per move; as drag_put_back */
 static void drag_past(bool on)
 {
     if (!s_drag.past[0] || on == s_drag.past_on) return;
@@ -355,6 +370,7 @@ static void drag_past(bool on)
 }
 
 /* `on.threshold`, once a gesture: a `set` written, and an `emit` reporting it, or the verb alone `from` the part's key. */
+/* @cost O(keys + entries x names x instr + depth x sheets) per gesture; as set_write and one report, fired once on the crossing */
 static void drag_threshold_fire(void)
 {
     lumiv_t node = drag_node();
@@ -366,6 +382,7 @@ static void drag_threshold_fire(void)
 }
 
 /* The threshold part passing its threshold from the press's side fires once; `past` follows it both ways. @req UI-91 */
+/* @cost O(locals + entries x names x instr) per move; drag_past each move, drag_threshold_fire once a gesture */
 static void drag_crossing(void)
 {
     if (s_drag.thr_part < 0) return;
@@ -377,6 +394,7 @@ static void drag_crossing(void)
 }
 
 /* A move: every part follows the finger; `on.drag` at most every 250 ms. */
+/* @cost O(parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per move; parts <= 2, locals <= LUMILANG_LOCAL_MAX; on.drag at most every 250 ms, drag_crossing's set_write once a gesture; the patch term as local_patch */
 static void drag_track(void)
 {
     drag_pt_t f = drag_point(s_drag.obj);
@@ -408,6 +426,7 @@ static void drag_track(void)
 }
 
 /* One part at the press: its value now, held, and what it replaced. */
+/* @cost O(locals) per part per press; locals <= LUMILANG_LOCAL_MAX, local_find then local_put's reparse */
 static void drag_part_start(int k, const ctx_t *c)
 {
     const drag_axis_t *a = &s_drag.axis[k];
@@ -420,38 +439,8 @@ static void drag_part_start(int k, const ctx_t *c)
     local_put_num(s_drag.key[k], s_drag.v[k], true);
 }
 
-/* An eased release: the value sweeps from where the finger left it to the
- * step, the short way round a wrapping part. */
-static void drag_landed(void);
-
-static void drag_ease_cb(void *var, int32_t p)
-{
-    (void) var;
-    for (int k = 0; k < s_drag.n; k++) {
-        const drag_axis_t *a = &s_drag.axis[k];
-        double v = s_drag.v0[k] + (s_drag.to[k] - s_drag.v0[k]) * p / 1024.0;
-        s_drag.cur[k] = drag_keep(a, v);
-        local_put_num(s_drag.key[k], s_drag.cur[k], false);
-    }
-    if (p >= 1024) drag_landed();
-    local_repaint(true, true);
-}
-
-/* A fling `t` ms after the lift, on its friction decay; the last frame lands on the step. @req UI-91 */
-static void drag_fling_cb(void *var, int32_t t)
-{
-    if (t >= s_drag.fling_ms) {
-        drag_ease_cb(var, 1024);
-        return;
-    }
-    for (int k = 0; k < s_drag.n; k++) {
-        s_drag.cur[k] = drag_keep(&s_drag.axis[k], drag_fling_at((float) s_drag.v0[k], (float) s_drag.to[k], (float) t, (float) s_drag.fling_ms));
-        local_put_num(s_drag.key[k], s_drag.cur[k], false);
-    }
-    local_repaint(true, true);
-}
-
 /* A spring that went back to the press's values puts the local ones back; a fling reports where it rests. @req UI-91 */
+/* @cost O(parts x locals + parts x depth x sheets) per sweep end; parts <= 2, locals <= LUMILANG_LOCAL_MAX; a fling reports each part */
 static void drag_landed(void)
 {
     for (int k = 0; k < s_drag.n && s_drag.spring_back; k++)   /* a part with a `rest` keeps it */
@@ -467,6 +456,37 @@ static void drag_landed(void)
     s_drag.spring_back = s_drag.flinging = false;
 }
 
+/* An eased release: the value sweeps from where the finger left it to the
+ * step, the short way round a wrapping part. */
+/* @cost O(parts x locals + fp x names + groups x shapes x ptx x instr) per frame; parts <= 2, locals <= LUMILANG_LOCAL_MAX; the last frame adds drag_landed; the patch term as local_patch */
+static void drag_ease_cb(void *var, int32_t p)
+{
+    (void) var;
+    for (int k = 0; k < s_drag.n; k++) {
+        const drag_axis_t *a = &s_drag.axis[k];
+        double v = s_drag.v0[k] + (s_drag.to[k] - s_drag.v0[k]) * p / 1024.0;
+        s_drag.cur[k] = drag_keep(a, v);
+        local_put_num(s_drag.key[k], s_drag.cur[k], false);
+    }
+    if (p >= 1024) drag_landed();
+    local_repaint(true, true);
+}
+
+/* A fling `t` ms after the lift, on its friction decay; the last frame lands on the step. @req UI-91 */
+/* @cost O(parts x locals + fp x names + groups x shapes x ptx x instr) per frame; as drag_ease_cb */
+static void drag_fling_cb(void *var, int32_t t)
+{
+    if (t >= s_drag.fling_ms) {
+        drag_ease_cb(var, 1024);
+        return;
+    }
+    for (int k = 0; k < s_drag.n; k++) {
+        s_drag.cur[k] = drag_keep(&s_drag.axis[k], drag_fling_at((float) s_drag.v0[k], (float) s_drag.to[k], (float) t, (float) s_drag.fling_ms));
+        local_put_num(s_drag.key[k], s_drag.cur[k], false);
+    }
+    local_repaint(true, true);
+}
+
 /* Ends a release sweep where it stands. */
 static void drag_stop(void)
 {
@@ -475,6 +495,7 @@ static void drag_stop(void)
 }
 
 /* A new press ends a release sweep still running: its targets land first; a fling stops where it stands. */
+/* @cost O(parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per press; a sweep still running lands first, as drag_landed; the patch term as local_patch */
 static void drag_settle(void)
 {
     if (!lv_anim_get(&s_drag_anim_var, drag_ease_cb) && !lv_anim_get(&s_drag_anim_var, drag_fling_cb)) return;
@@ -486,6 +507,7 @@ static void drag_settle(void)
 }
 
 /* The gesture is over; the press's claim ends with this release's CLICKED. */
+/* @cost O(nodes) per lift; as drag_state_tree */
 static void drag_let_go(bool was_dragging)
 {
     if (was_dragging) drag_state(false);
@@ -495,16 +517,8 @@ static void drag_let_go(bool was_dragging)
     press_unclaim_later();
 }
 
-/* `key` back to `before`, the local value the press replaced; "" drops it, so the server's or the default shows. */
-static void drag_put_back(const char *key, const char *before)
-{
-    unsigned len = (unsigned) strlen(key);
-    local_t *l = local_find(key, len);
-    if (before[0]) local_put(key, len, before, false);
-    else if (l) local_drop(l);
-}
-
 /* The `pressed` flag: 1 from touch-down, back to what it was when the press ends. @req UI-91 */
+/* @cost O(locals) per press or lift; as drag_put_back */
 static void drag_flag(bool down)
 {
     if (!s_drag.flag[0]) return;
@@ -533,6 +547,7 @@ static void drag_undo(bool report)
 
 /* Taken away - a scroll, a system gesture, a rebuild: the value goes back, redrawn unless the node is going.
  * Unreported: a deletion, or a press that never became a drag. */
+/* @cost O(parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per cancel; as drag_undo and one local_repaint; the patch term as local_patch */
 static void drag_cancel(bool report, bool redraw)
 {
     drag_undo(report);
@@ -565,6 +580,7 @@ static void drag_yield(void)
  * zone: relative, the travel counts from the press, the slop's too; absolute,
  * the value goes to the finger. Handed over, the tap node stops looking
  * pressed, as under an LVGL scroll. */
+/* @cost O(parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per claim; one drag_track; the patch term as local_patch */
 static void drag_claim(void)
 {
     drag_pt_t f = drag_point(s_drag.obj);
@@ -580,22 +596,20 @@ static void drag_claim(void)
     if (drag_on_tap()) lv_obj_remove_state(lv_indev_get_active_obj(), LV_STATE_PRESSED);
 }
 
-static void drag_press(lv_obj_t *o, uint16_t node, uint16_t fs)
+/* A configured press starts clean: each part holds its value now, the first sample anchors. */
+/* @cost O(parts x locals) per press; parts <= 2, locals <= LUMILANG_LOCAL_MAX; one drag_part_start a part */
+static void drag_begin(lv_obj_t *object, uint16_t node)
 {
-    drag_settle();
-    press_claim(false);
-    s_drag.fs = fs;
-    if (!s_doc_owned || !drag_config(lumiv_at_scope(s_doc_owned, node, fs), o)) return;
-    s_drag.obj = o;
+    s_drag.obj = object;
     s_drag.node = node;
     s_drag.claimed = s_drag.yielded = false;
     s_drag.chain[0] = 0;
     s_drag.live = drag_animates() && s_lumip_describes_screen;
     s_drag.emitted_ms = 0;
     ctx_t c = screen_ctx(0);   /* the keys are composed already */
-    drag_pt_t f = drag_point(o);
-    s_drag.px0 = f.px;
-    s_drag.py0 = f.py;
+    drag_pt_t point = drag_point(object);
+    s_drag.px0 = point.px;
+    s_drag.py0 = point.py;
     s_drag.centred = false;
     for (int k = 0; k < s_drag.n; k++) drag_part_start(k, &c);
     s_drag.crossed = s_drag.past_on = false;
@@ -603,6 +617,16 @@ static void drag_press(lv_obj_t *o, uint16_t node, uint16_t fs)
     if (s_drag.thr_part >= 0) s_drag.thr_side = s_drag.threshold >= s_drag.v[s_drag.thr_part] ? 1 : -1;
     s_drag.dead = true;   /* the first sample anchors: prev is read only after it */
     s_drag.wrote = false;
+}
+
+/* @cost O(parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per press; drag_settle, one drag_part_start a part, at most one claim; the patch term as local_patch */
+static void drag_press(lv_obj_t *o, uint16_t node, uint16_t fs)
+{
+    drag_settle();
+    press_claim(false);
+    s_drag.fs = fs;
+    if (!s_doc_owned || !drag_config(lumiv_at_scope(s_doc_owned, node, fs), o)) return;
+    drag_begin(o, node);
     if (drag_on_tap()) {   /* a tap's tremor must not hand it over */
         s_drag.slop = LV_MAX(s_drag.slop, mm_milli_px(2000));
         s_drag.early = false;
@@ -617,6 +641,7 @@ static void drag_press(lv_obj_t *o, uint16_t node, uint16_t fs)
 
 /* Below the slop the press is a tap and moves nothing; past it the press is
  * the drag's, or - a 1-D slider moved across its axis - the scroll's. */
+/* @cost O(parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per move; as drag_track, a claim or a yield once; the patch term as local_patch */
 static void drag_move(void)
 {
     if (s_drag.claimed && !s_drag.early) {
@@ -655,6 +680,7 @@ static lumilang_motion_t drag_release_motion(lumiv_t node)
 
 /* A release that sweeps on its own: a spring back to rest, reporting nothing, or a fling on with the finger's
  * speed, reporting where it lands. Without motion the spring lands at once. @req UI-91 */
+/* @cost O(parts x moves + parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per lift; parts <= 2, moves <= 4; one frame at once or one animation started; the patch term as local_patch */
 static void drag_sweep_off(void)
 {
     bool spring = s_drag.release == DRAG_SPRING;
@@ -686,6 +712,7 @@ static void drag_sweep_off(void)
 }
 
 /* A release that keeps nothing: every key goes back, nothing is reported. @req UI-91 */
+/* @cost O(parts x locals + fp x names + groups x shapes x ptx x instr) per lift; parts <= 2, locals <= LUMILANG_LOCAL_MAX; one local_repaint; the patch term as local_patch */
 static void drag_put_all_back(void)
 {
     for (int k = 0; k < s_drag.n; k++)
@@ -696,26 +723,23 @@ static void drag_put_all_back(void)
     local_repaint(false, true);
 }
 
-static void drag_release(void)
+/* A lift of a press no move claimed: a tap on a slider takes it, so the value goes there; false when it moves nothing. */
+/* @cost O(parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per lift; a refused tap is one drag_cancel; the patch term as local_patch */
+static bool drag_lift_claims(void)
 {
-    if (!s_drag.claimed) {
-        if (!s_drag.n || s_drag.relative || s_drag.axis[0].kind > DRAG_Y || drag_on_tap()) {   /* a tap on a knob, or on a tap in or over the drag, moves nothing */
-            drag_cancel(false, s_drag.wrote);
-            return;
-        }
-        drag_own_press();   /* a tap on a slider: the value goes there */
+    if (s_drag.claimed) return true;
+    if (!s_drag.n || s_drag.relative || s_drag.axis[0].kind > DRAG_Y || drag_on_tap()) {   /* a tap on a knob, or on a tap in or over the drag, moves nothing */
+        drag_cancel(false, s_drag.wrote);
+        return false;
     }
-    if (s_drag.release == DRAG_RESTORE || s_drag.release == DRAG_CLEAR || !s_drag.n) {
-        drag_put_all_back();
-        return;
-    }
-    s_drag.emitted_ms = lv_tick_get();   /* the release sample is reported once, by on.drag_end */
-    drag_track();   /* read where the finger left: a flick's last move may be in this sample alone */
-    drag_past(false);
-    if (s_drag.release == DRAG_SPRING || (s_drag.release == DRAG_FLING && s_drag.live)) {
-        drag_sweep_off();
-        return;
-    }
+    drag_own_press();
+    return true;
+}
+
+/* A release that keeps the value: snapped to its step, reported once and eased there. */
+/* @cost O(parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per lift; parts <= 2, locals <= LUMILANG_LOCAL_MAX; the reports, then one local_repaint; the patch term as local_patch */
+static void drag_snap_off(void)
+{
     lumiv_t node = drag_node();
     const char *verb = drag_verb(node, LUMIK_DRAG_END);
     lumilang_motion_t m = drag_release_motion(node);
@@ -737,6 +761,24 @@ static void drag_release(void)
     drag_write(false);
 }
 
+/* @cost O(parts x moves + parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per lift; one drag_track, then a sweep or the snap's reports and one write; the patch term as local_patch */
+static void drag_release(void)
+{
+    if (!drag_lift_claims()) return;
+    if (s_drag.release == DRAG_RESTORE || s_drag.release == DRAG_CLEAR || !s_drag.n) {
+        drag_put_all_back();
+        return;
+    }
+    s_drag.emitted_ms = lv_tick_get();   /* the release sample is reported once, by on.drag_end */
+    drag_track();   /* read where the finger left: a flick's last move may be in this sample alone */
+    drag_past(false);
+    if (s_drag.release == DRAG_SPRING || (s_drag.release == DRAG_FLING && s_drag.live)) {
+        drag_sweep_off();
+        return;
+    }
+    drag_snap_off();
+}
+
 /* A yielded press ends with the lift, whoever took it. */
 /* @cost O(1) per event; bounded: drag_let_go, as a cancel's */
 static void drag_yielded_on(lv_event_code_t code)
@@ -744,9 +786,18 @@ static void drag_yielded_on(lv_event_code_t code)
     if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST || code == LV_EVENT_DELETE) drag_let_go(false);
 }
 
+/* A scroll took the stroke: LVGL goes on sending PRESSING, not PRESS_LOST. */
+static lv_event_code_t drag_scroll_lost(lv_event_code_t code)
+{
+    lv_indev_t *indev = lv_indev_active();
+    bool scrolled = indev && lv_indev_get_scroll_obj(indev);
+    return scrolled && (code == LV_EVENT_PRESSING || code == LV_EVENT_RELEASED) ? LV_EVENT_PRESS_LOST : code;
+}
+
 /* One callback per drag node, its document handle the user_data: the
  * configuration is read from the held document at event time. A child's
  * press bubbles here (apply_drag() marks the subtree). @req UI-57 */
+/* @cost O(parts x moves + parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per event; its worst branch is drag_release; the patch term as local_patch */
 static void drag_on(lv_obj_t *o, lv_event_code_t code, void *ud)
 {
     if (code == LV_EVENT_DELETE && o == s_ho.target) s_ho.target = NULL;
@@ -759,15 +810,14 @@ static void drag_on(lv_obj_t *o, lv_event_code_t code, void *ud)
         drag_yielded_on(code);
         return;
     }
-    /* A scroll took the stroke: LVGL goes on sending PRESSING, not PRESS_LOST. */
-    bool scrolled = lv_indev_active() && lv_indev_get_scroll_obj(lv_indev_active());
-    if (scrolled && (code == LV_EVENT_PRESSING || code == LV_EVENT_RELEASED)) code = LV_EVENT_PRESS_LOST;
+    code = drag_scroll_lost(code);
     if (code == LV_EVENT_PRESSING) drag_move();
     else if (code == LV_EVENT_RELEASED) drag_release();
     else if (code == LV_EVENT_PRESS_LOST) drag_cancel(s_drag.claimed, s_drag.claimed || s_drag.wrote);
     else if (code == LV_EVENT_DELETE) drag_cancel(false, false);
 }
 
+/* @cost O(parts x moves + parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per event; as drag_on */
 static void drag_cb(lv_event_t *e)
 {
     drag_on(lv_event_get_current_target_obj(e), lv_event_get_code(e), lv_event_get_user_data(e));
@@ -804,6 +854,7 @@ static bool apply_drag(ctx_t *c, lv_obj_t *o, lumiv_t node)
 }
 
 /* `tap`'s press events, forwarded to the drag under it. Not lv_indev_wait_release(): LVGL would stop sending PRESSING. */
+/* @cost O(parts x moves + parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per event; as drag_on, for the four press events only */
 static void drag_handover_cb(lv_event_t *e)
 {
     lv_event_code_t code = lv_event_get_code(e);
@@ -849,6 +900,7 @@ int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap)
 
 /* A label bound to a key the finger is dragging reads the value a release
  * would report, snapped, while the positions bound to it move smoothly. @req UI-57 */
+/* @cost O(parts x key) per bound label read; parts <= 2, key < LUMILANG_LOCAL_KEY */
 static bool drag_readout(const ctx_t *c, lumiv_t binding, double v, char *buf, size_t cap)
 {
     unsigned len = 0;
