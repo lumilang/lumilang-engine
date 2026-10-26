@@ -310,7 +310,8 @@ static void apply_style_ctx(ctx_t *c, lumiv_t st)
 }
 
 /* Application order here so the last class named wins the paint, and in reverse
- * in P() so the same class wins a property. @req UI-8 @req UI-19 */
+ * in P() so the same class wins a property. @req UI-8 @req UI-19
+ * @cost O(cls x keys) per node; cls <= 8 (LUMILANG_NODE_CLASSES), keys <= 48 (apply_style_obj, apply_style_ctx) */
 static void apply_styles(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     /* Fresh per node, THIS node's own classes only - apply_style_ctx() may
@@ -334,8 +335,35 @@ static void apply_styles(ctx_t *c, lv_obj_t *o, lumiv_t node)
     if (!c->text_label) paint_settle(c, o, lumiv_ok(opa) ? opa_of_percent(lumiv_int(opa, 100)) : LV_OPA_COVER);
 }
 
+/* One key already past the `when`/`while` special cases: counted into the mask
+ * when it should read, or logged once as unread. @req FMT-1 @req UI-19
+ * @cost O(1) per key; bounded: is_style_paint_key walks two short fixed lists */
+static void classify_style_key(ctx_t *c, lumiv_t v, int key, const char *name,
+                                int namelen, bool in_when, bool active,
+                                uint32_t *mask)
+{
+    int idx = class_key_index(key);
+    bool known = idx >= 0;
+    if (known) {
+        /* A key inside an INACTIVE `when` counts as read - this panel is
+         * simply not in that class - but must not enter the mask, which
+         * describes what P()'s walk would find. */
+        if (mask && !(in_when && !active)) *mask |= 1u << idx;
+    } else {
+        known = is_style_paint_key(key);
+    }
+    if (!known) {
+        unsigned klen = 0;
+        const char *ks = luminode_key_span(v.d, v.h, &klen);
+        c->rep->ignored_props++;
+        LUMILOG(W, 57, "'%.*s' in style '%.*s' is not read here",
+                 (int) klen, ks ? ks : "", namelen, name);
+    }
+}
+
 /* A class is where an unread key is least visible: nothing in the schema stands
- * between a typo and a screen that ignores it. @req FMT-1 @req UI-19 */
+ * between a typo and a screen that ignores it. @req FMT-1 @req UI-19
+ * @cost O(keys) per style; keys <= 48 (schema $defs/style), one `when` level */
 static void count_ignored_style_body(ctx_t *c, lumiv_t body, const char *name,
                                      int namelen, bool in_when, bool active,
                                      uint32_t *mask)
@@ -369,28 +397,13 @@ static void count_ignored_style_body(ctx_t *c, lumiv_t body, const char *name,
             LUMILOG(W, 59, "style '%.*s': `while` inside a `when` is not read", namelen, name);
             continue;
         }
-        int idx = class_key_index(key);
-        bool known = idx >= 0;
-        if (known) {
-            /* A key inside an INACTIVE `when` counts as read - this panel is
-             * simply not in that class - but must not enter the mask, which
-             * describes what P()'s walk would find. */
-            if (mask && !(in_when && !active)) *mask |= 1u << idx;
-        } else {
-            known = is_style_paint_key(key);
-        }
-        if (!known) {
-            unsigned klen = 0;
-            const char *ks = luminode_key_span(v.d, v.h, &klen);
-            c->rep->ignored_props++;
-            LUMILOG(W, 57, "'%.*s' in style '%.*s' is not read here",
-                     (int) klen, ks ? ks : "", namelen, name);
-        }
+        classify_style_key(c, v, key, name, namelen, in_when, active, mask);
     }
 }
 
 /* Both questions ask the same thing of the same key, so they are asked together
- * and the mask is kept for the render. @req UI-19 @req CAP-3 */
+ * and the mask is kept for the render. @req UI-19 @req CAP-3
+ * @cost O(classes x keys) per build; classes <= ~130 (measured, kusama_house), keys <= 48 */
 static void count_ignored_styles(ctx_t *c, lumiv_t styles)
 {
     LUMIV_FOREACH(st, styles) {
@@ -408,7 +421,8 @@ static void count_ignored_styles(ctx_t *c, lumiv_t styles)
     }
 }
 
-/* `styles`, then each component's own `classes`, which the document as sent still holds. @req UI-69 */
+/* `styles`, then each component's own `classes`, which the document as sent still holds. @req UI-69
+ * @cost O(comps x classes x keys) per build; comps = a document's component definitions */
 static void count_ignored_all(ctx_t *c, lumiv_t styles)
 {
     count_ignored_styles(c, styles);
