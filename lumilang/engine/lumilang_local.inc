@@ -109,12 +109,13 @@ static bool local_put(const char *key, unsigned klen, const char *lit, bool held
         l->server = server_sig(l->key);
         s_local_keys = LUMIP_KEYS_ALL;
     }
-    if (strcmp(l->val, lit)) s_local_keys |= 1;
+    bool same = !strcmp(l->val, lit);
+    if (!same) s_local_keys |= 1;
     snprintf(l->val, sizeof l->val, "%s", lit);
     l->held = held;
     l->moved = false;
     l->wrote = lv_tick_get();
-    local_reparse();
+    if (!same) local_reparse();   /* the same value again: the parsed state already says it */
     return true;
 }
 
@@ -161,6 +162,7 @@ static bool local_due(const local_t *l, uint32_t now)
 static bool local_patch(bool finger, bool flips)
 {
     int moved = 0;
+    if (finger && !s_local_keys) return true;   /* a finger's write that moved no key: nothing to read again */
     s_local_pass = true;
     s_local_finger = finger;
     s_wr_on = finger;   /* Only the keys a finger moved need reading in its pass. */
