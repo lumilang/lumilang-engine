@@ -2125,6 +2125,21 @@ static bool recolour_runs(lv_obj_t *widget, const recolour_t *colours)
     return moved;
 }
 
+/* The paints a shapes group's runs keep for their instances. */
+/* @cost O(runs x looks x colours) per group; runs <= 63, looks <= RUN_LOOKS; bounded: five colours a look, recolour() walks the theme's few tokens */
+static bool recolour_run_looks(const shapes_t *group, const recolour_t *colours)
+{
+    bool moved = false;
+    for (uint8_t run = 0; run < group->run_count; run++) {
+        const shapes_run_t *table = &group_runs(group)[run];
+        shapes_look_t *looks = (table->varies & RV_PAINT) ? (shapes_look_t *) run_part(table, PART_LOOKS) : NULL;
+        for (uint8_t look = 0; looks && look < run_looks(table); look++)
+            moved |= recolour(colours, &looks[look].paint.bg) | recolour(colours, &looks[look].paint.grad) | recolour(colours, &looks[look].paint.border)
+                   | recolour(colours, &looks[look].color) | recolour(colours, &looks[look].fill);
+    }
+    return moved;
+}
+
 /* What a line or a shapes group paints from its own copy, and every child. */
 static void recolour_tree(lv_obj_t *o, const recolour_t *r)
 {
@@ -2143,6 +2158,7 @@ static void recolour_tree(lv_obj_t *o, const recolour_t *r)
         if (sh->ld) moved |= recolour(r, &sh->ld->color) | recolour(r, &sh->ld->fill_color);
     }
     if (g) moved |= recolour(r, &g->outline);
+    if (g) moved |= recolour_run_looks(g, r);
     moved |= recolour_runs(o, r);
     if (!g && s_scene_retheme) moved |= s_scene_retheme(o);
     if (moved) lv_obj_invalidate(o);
