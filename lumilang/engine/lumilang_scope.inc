@@ -20,8 +20,7 @@ typedef struct {                  /* 16 B; index 0 is the document scope */
     uint8_t  depth : 4;           /* <= XP_DEPTH */
     uint8_t  bare : 1;            /* made inside a param's default: its caller reads no param */
 } lumilang_scope_t;
-_Static_assert(sizeof(lumilang_scope_t) == 16, "lumilang_scope_t is 16 B on every target");
-_Static_assert(LUMILANG_REPEAT_MAX_COUNT <= INT8_MAX, "lumilang_scope_t.sub/.total (a repeat of component instances) pack a count into an int8_t");
+_Static_assert(sizeof(lumilang_scope_t) == 16, "lumilang_scope_t is 16 B on every target");  /* LUMILANG_REPEAT_MAX_COUNT's int8_t fit is asserted once, at its #define (lumilang_internal.h) */
 
 /* An `expr` compiled once per distinct text of the document - its pool offset `off`, as luminode interns equal strings -
  * and read by every template node with that text and every instance; its literals in its own block. */

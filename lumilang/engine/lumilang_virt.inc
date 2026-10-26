@@ -618,7 +618,7 @@ static bool stretches_into(ctx_t *c, lumiv_t k, int key)
 }
 
 /* stretches_into() of `child`; a repeat of instances is the copies build_copies() unrolls it into (UI-58). */
-/* @cost O(copies x kids x scopes) per repeat of instances, as stretches_into otherwise; copies <= 16, scopes <= 2047 */
+/* @cost O(copies x kids x scopes) per repeat of instances, as stretches_into otherwise; copies <= 127, scopes <= 2047 */
 static bool child_stretches_into(ctx_t *context, lumiv_t child, int key)
 {
     uint16_t at = LUMIS_INDEX(child.s);
@@ -637,7 +637,7 @@ static bool child_stretches_into(ctx_t *context, lumiv_t child, int key)
 /* What `o`, built for `node`, is to its children (ctx_t kids_chain): sized by itself, or, when `chain` says so of its
  * parent, by children none of which can stretch on an axis it hugs. LVGL measures a box its children size from them
  * as last laid out, so a stretch would hold it at a size a build would not give it once a gate changed what it holds. */
-/* @cost O(children x (cls + scopes)) per box its children size, O(1) otherwise; bounded: a repeat of instances is <= 16 copies */
+/* @cost O(children x (cls + scopes)) per box its children size, O(1) otherwise; bounded: a repeat of instances is <= 127 copies */
 static bool kids_chain_of(ctx_t *c, const lv_obj_t *o, lumiv_t node, bool chain)
 {
     bool hw = hugs_axis_of(o, true), hh = hugs_axis_of(o, false);

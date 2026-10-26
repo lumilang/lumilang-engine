@@ -30,8 +30,7 @@ typedef struct {
     lv_area_t box, drawn;       /* in the group's content box; `drawn` what it paints, when `vis` */
     shape_paint_t paint;
     line_draw_t *ld;            /* a polygon's or line's points; NULL for a box */
-} shape_t;
-_Static_assert(LUMILANG_REPEAT_MAX_COUNT <= UINT8_MAX, "shape_t.total packs a repeat's total into a uint8_t");
+} shape_t;  /* .total's uint8_t fit is covered by LUMILANG_REPEAT_MAX_COUNT's tighter int8_t assert at its #define */
 
 /* A shape kept as what it paints, in place of its shape_t (72 B) and line_draw_t: packed literal points, a box with no
  * gradient, or a text. `reads`: its box's READ_*, the paint's shifted by 2; one that reads is evaluated through a stack

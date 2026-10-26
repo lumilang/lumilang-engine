@@ -177,7 +177,7 @@ static unsigned decimal_digits(int32_t v)
 
 /* The arena room instance_id_of() can take under `node`: inside `mult`
  * instances (0 outside any), every `id` numbered 0..mult-1, `*left` ids at most. */
-/* @cost O(mult) per call; mult = a repeat's count (<= 255) */
+/* @cost O(mult) per call; mult = a repeat's count (<= 127) */
 static size_t numbered_walk(lumiv_t node, int32_t mult, int *left)
 {
     size_t n = 0;
@@ -218,7 +218,7 @@ static size_t numbered_needed(lumiv_t doc, const lumilang_scopes_t *t)
 typedef struct { repeat_scope_t rs; lumiv_t kids; uint32_t seed, outer; } repeat_walk_t;
 
 /* The child after `k` to build, instance by instance; none once `c` holds what it held before. */
-/* @cost O(count) per call; count <= 16 (LUMILANG_REPEAT_MAX_COUNT), the instances with no children it steps over */
+/* @cost O(count) per call; count <= 127 (LUMILANG_REPEAT_MAX_COUNT), the instances with no children it steps over */
 static __attribute__((noinline)) lumiv_t repeat_next(ctx_t *c, repeat_walk_t *w, lumiv_t k)
 {
     for (k = lumiv_next(k); !lumiv_ok(k); k = lumiv_first(w->kids)) {
@@ -233,7 +233,7 @@ static __attribute__((noinline)) lumiv_t repeat_next(ctx_t *c, repeat_walk_t *w,
 }
 
 /* Repeat `node`'s walk begun, its first instance swapped into `c`; its first child to build. */
-/* @cost O(count) per repeat; count <= 16, as repeat_next */
+/* @cost O(count) per repeat; count <= 127, as repeat_next */
 static __attribute__((noinline)) lumiv_t repeat_first(ctx_t *c, lumiv_t node, repeat_walk_t *w)
 {
     w->rs = (repeat_scope_t) { true, -1, repeat_count(node), lumiv_get(node, LUMIK_BINDING) };
@@ -248,7 +248,7 @@ static __attribute__((noinline)) lumiv_t repeat_first(ctx_t *c, lumiv_t node, re
 /* A `repeat` node draws nothing: its children are built `count` times into
  * its parent `o`, each instance's `i`/`total`/`binding` swapped into `c`. The
  * walk's state is one record, so this frame is the loop's alone. @req UI-51 */
-/* @cost O(count x kids) per build; count <= 16 (LUMILANG_REPEAT_MAX_COUNT), kids = the repeat's children */
+/* @cost O(count x kids) per build; count <= 127 (LUMILANG_REPEAT_MAX_COUNT), kids = the repeat's children */
 static __attribute__((noinline)) void build_repeat(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow)
 {
     repeat_walk_t w;
@@ -1333,6 +1333,11 @@ static void num_text(double v, int dp, char *buf, size_t cap)
 /* A text list's longest line and part count: past either, the rest is dropped and logged, never silent. @req UI-132 */
 #define TEXT_LIST_MAX   128
 #define TEXT_LIST_PARTS 8
+#define TEXT_LIST_NUMBER_MAX 24   /* one formatted number's scratch, below */
+/* joined_text()'s memcpy of a formatted number is unchecked against `capacity`, trusting this margin;
+ * every caller passes LUMILANG_TEXT_MAX (lumilang_internal.h) as capacity. */
+_Static_assert(LUMILANG_TEXT_MAX >= TEXT_LIST_MAX + TEXT_LIST_NUMBER_MAX,
+               "joined_text()'s unchecked memcpy of one number can write past a caller's LUMILANG_TEXT_MAX buffer");
 
 /* A number at its binding's `step`; a dragged value reads snapped while the finger is down. @req UI-57 */
 /* @cost O(1) per call; bounded: the drag's axes */
@@ -1394,7 +1399,7 @@ static const char *joined_text(const ctx_t *context, lumiv_t list, char *line, s
     line[0] = '\0';
     s_keep_compile = true;
     LUMIV_FOREACH(part, list) {
-        char number[24];
+        char number[TEXT_LIST_NUMBER_MAX];
         lumiv_t string = lumiv_is_str(part) ? part : lumiv_none();
         const char *shown = NULL;
         int length = 0;
