@@ -165,6 +165,7 @@ static lv_indev_t *s_pointer;   /* --tap/--hold's finger, below */
 static void pointer_open(void);
 static void *s_buf, *s_buf2;
 static bool s_partial;      /* --partial: the board's two 40-line bands (panel_display.c DRAW_BUFFER_LINES), not one full buffer */
+static int s_band = 40;     /* --band LINES: partial, with bands this tall */
 
 /* A fresh display of this size, every render: a render harness is asked for
  * many different documents in one server process and a document that
@@ -180,7 +181,7 @@ static void display_open(int w, int h, int dpi, const char *shape)
     s_w = w;
     s_h = h;
     s_rgb = calloc((size_t) w * h, 3);
-    size_t bytes = fb_band_bytes(s_cf, w, s_partial ? 40 : h);
+    size_t bytes = fb_band_bytes(s_cf, w, s_partial ? s_band : h);
     s_buf = malloc(bytes);
     s_buf2 = s_partial ? malloc(bytes) : NULL;
 
@@ -856,6 +857,7 @@ static void usage(void)
         "                      [--counters]  (@@COUNTERS on stderr: pixels, pool and engine counts, MEA-8)\n"
         "                      [--epoch MS]  (the ms tick starts at MS: 4294966296 is 1 s short of its wrap)\n"
         "                      [--partial]  (the board's two 40-line bands, RENDER_MODE_PARTIAL)\n"
+        "                      [--band LINES]  (--partial with bands LINES tall)\n"
         "                      [--release MS]  (the pressed ids let go at MS)\n"
         "                      [--tap ID@MS[,...]] [--hold ID@MS[,...]]  (a click / long press at MS; ID or X:Y in px)\n"
         "                      [--down ID@MS]  (a finger down at MS and kept there: a live press after the build)\n"
@@ -1305,6 +1307,7 @@ static int parse_arg_touch(const char *a, int i, int argc, char **argv)
 {
     if (!strcmp(a, "--builds"))                  { s_builds = true; return i; }
     if (!strcmp(a, "--partial"))                 { s_partial = true; return i; }
+    if (!strcmp(a, "--band") && i + 1 < argc)    { s_partial = true; s_band = atoi(argv[i + 1]) > 0 ? atoi(argv[i + 1]) : 1; return i + 1; }
     if (!strcmp(a, "--looks"))                   { s_looks = true; return i; }
     if (!strcmp(a, "--counters"))                { s_counters = true; return i; }
     if (!strcmp(a, "--epoch") && i + 1 < argc)   { s_epoch_ms = (uint32_t) strtoul(argv[i + 1], NULL, 0); return i + 1; }

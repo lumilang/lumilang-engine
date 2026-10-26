@@ -159,6 +159,7 @@ One meaning each, here, in the docs and in the MCP guide (full text:
     python3 test_layout.py && python3 test_displaysim.py
     python3 test_arc.py                    # UI-26; needs LVGL, as test_layout does
     python3 test_line.py                   # UI-29; needs LVGL, as test_arc does
+    python3 test_paint.py                  # UI-134; needs render_harness/build.py first; the fill kernel's golden, bands, ground and ink
     python3 test_render_boundary.py        # from the repo root, or anywhere
     python3 test_inline_style.py           # UI-52; needs render_harness/build.py first
     python3 test_focus_mono.py             # UI-101; needs render_harness/build.py first

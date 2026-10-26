@@ -83,6 +83,7 @@ LUMILANG_HOT_END
 #include "lumilang_route.inc"
 LUMILANG_HOT_BEGIN
 #include "lumilang_poly_raster.inc"
+#include "lumilang_paint.inc"
 LUMILANG_HOT_END
 #include "lumilang_native.inc"
 #include "lumilang_arc.inc"
@@ -904,6 +905,7 @@ static void repaint_classes(ctx_t *context, lv_obj_t *widget, bool reshape)
     }
     if (lumiv_ok(opacity) && !context->text_label)
         lv_obj_set_style_bg_opa(widget, opa_of_percent(lumiv_int(opacity, 100)), LV_PART_MAIN);
+    if (paint_of(widget)) lv_obj_set_style_bg_opa(widget, LV_OPA_TRANSP, LV_PART_MAIN);   /* a fill's node has no background (UI-134) */
 }
 
 /* A class pick that moved only paint or a box's border, corner or gradient (repaint_pick()): the node's classes painted
@@ -2125,6 +2127,21 @@ static bool recolour_runs(lv_obj_t *widget, const recolour_t *colours)
     return moved;
 }
 
+/* A fill's stops and ink, from their tokens' new colours. */
+/* @cost O(1) per widget; bounded: three stops */
+static void paint_recolour(lv_obj_t *widget, const recolour_t *colours)
+{
+#if LUMILANG_FILL
+    paint_t *paint = paint_of(widget);
+    if (!paint) return;
+    bool moved = recolour(colours, &paint->ink);
+    for (int stop = 0; stop < 3; stop++) moved |= recolour(colours, &paint->stop[stop]);
+    if (moved) lv_obj_invalidate(widget);
+#else
+    (void) widget; (void) colours;
+#endif
+}
+
 /* The paints a shapes group's runs keep for their instances. */
 /* @cost O(runs x looks x colours) per group; runs <= 63, looks <= RUN_LOOKS; bounded: five colours a look, recolour() walks the theme's few tokens */
 static bool recolour_run_looks(const shapes_t *group, const recolour_t *colours)
@@ -2144,6 +2161,7 @@ static bool recolour_run_looks(const shapes_t *group, const recolour_t *colours)
 static void recolour_tree(lv_obj_t *o, const recolour_t *r)
 {
     recolour_styles(o, r);
+    paint_recolour(o, r);
     line_draw_t *ld = line_draw_of(o);
     shapes_t *g = shapes_of(o);
     bool moved = ld && (recolour(r, &ld->color) | recolour(r, &ld->fill_color));
@@ -2509,9 +2527,23 @@ lumilang_screen_t lumilang_screen(void)
 const char *lumilang_capabilities(void)
 {
 #if PANEL_PYTHON
-    if (lumilang_python_ready()) return LUMILANG_CAPS_PANEL_PYTHON;   /* @req PLG-102 */
+    if (lumilang_python_ready()) {   /* @req PLG-102 */
+#if LUMILANG_FILL >= 2
+        return LUMILANG_CAPS_LUMILANG_FILL_FULL_PANEL_PYTHON;
+#elif LUMILANG_FILL == 1
+        return LUMILANG_CAPS_LUMILANG_FILL_RAMP_PANEL_PYTHON;
+#else
+        return LUMILANG_CAPS_PANEL_PYTHON;
 #endif
+    }
+#endif
+#if LUMILANG_FILL >= 2
+    return LUMILANG_CAPS_LUMILANG_FILL_FULL;   /* @req UI-134 */
+#elif LUMILANG_FILL == 1
+    return LUMILANG_CAPS_LUMILANG_FILL_RAMP;
+#else
     return LUMILANG_CAPS;
+#endif
 }
 
 #if PANEL_PYTHON

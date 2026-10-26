@@ -1,0 +1,355 @@
+#pragma once
+/* A node's fill painted from its place in the box: ramps, grain and marks, drawn straight into the layer's buffer
+ * beneath the node's own border and children. A part of lumilang.c. @req UI-134
+ * @lumilang-cap fill_ramp if LUMILANG_FILL_RAMP @lumilang-cap fill_ramp if LUMILANG_FILL_FULL @lumilang-cap fill_pattern if LUMILANG_FILL_FULL */
+#ifndef LUMILANG_AMALGAMATION
+#error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
+#endif
+
+/* What this image carries of it: 0 no fill, 1 ramps (radial, a middle stop, dither, grain), 2 also the conic ramp and every
+ * pattern. PANEL_FILL sets it (lumilang/ports/esp-idf); a host and the browser build 2. A document asking for more is
+ * refused by lumilangcheck against the announced caps; a renderer without the kind leaves it out and counts it. */
+#ifndef LUMILANG_FILL
+#define LUMILANG_FILL 2
+#endif
+#ifdef LUMILANG_LVGL_MOCK
+#undef LUMILANG_FILL
+#define LUMILANG_FILL 0   /* the mock has no draw events: lumilang.c's decisions are tested without a fill */
+#endif
+#if LUMILANG_FILL < 2
+#define PAINT_WITH_CONIC 0
+#define PAINT_WITH_LINES 0
+#define PAINT_WITH_STREAKS 0
+#define PAINT_WITH_RINGS 0
+#define PAINT_WITH_SPOKES 0
+#define PAINT_WITH_DOTS 0
+#endif
+#ifdef LUMILANG_FILL_INKS
+#define PAINT_WITH_INKS LUMILANG_FILL_INKS
+#endif
+
+#if LUMILANG_FILL
+#include "lumilang_paint_math.h"
+
+/* What a node that states a fill keeps: 28 B on a 32-bit target, and two event records. */
+typedef struct {
+    paint_recipe_t recipe;
+    lv_color_t stop[3], ink;   /* near, middle, far */
+    lv_opa_t opacity;              /* the fill's: the node's `background_opacity` */
+} paint_t;
+
+_Static_assert(LUMIK_FILL_COUNT == LUMIK_GRADIENT_SHAPE + 12, "a fill's keys are the schema's last thirteen, in a row");
+
+#ifndef LUMILANG_LVGL_MOCK
+/* A colour LVGL draws from an RGB565 pixel. */
+static lv_color_t paint_color_of(uint16_t pixel)
+{
+    uint8_t red = (uint8_t) (pixel >> 11), green = (uint8_t) ((pixel >> 5) & 63), blue = (uint8_t) (pixel & 31);
+    return lv_color_make((uint8_t) (red << 3 | red >> 2), (uint8_t) (green << 2 | green >> 4), (uint8_t) (blue << 3 | blue >> 2));
+}
+
+/* `fresh` mixed into `destination` at each pixel's coverage under the node's opacity; `cover` NULL is whole. */
+/* @cost O(count) per call; count <= PAINT_CHUNK */
+static void paint_blend(uint16_t *destination, const uint16_t *fresh, const lv_opa_t *cover, int32_t count, lv_opa_t opacity, bool swap)
+{
+    for (int32_t index = 0; index < count; index++) {
+        lv_opa_t alpha = cover ? LV_OPA_MIX2(cover[index], opacity) : opacity;
+        if (alpha <= LV_OPA_MIN) continue;
+        uint16_t under = swap ? (uint16_t) ((destination[index] >> 8) | (destination[index] << 8)) : destination[index];
+        uint16_t mixed = alpha >= LV_OPA_MAX ? fresh[index] : rast_mix565(fresh[index], under, alpha);
+        destination[index] = swap ? (uint16_t) ((mixed >> 8) | (mixed << 8)) : mixed;
+    }
+}
+
+/* Row `y` of a layer LVGL will not let us write: runs of one colour and coverage, each one `lv_draw_rect()`. */
+/* @cost O(w) per row, one LVGL task a run; w <= 800; bounded: the run scan shares the row's one sweep */
+static void paint_row_runs(lv_layer_t *layer, const paint_frame_t *frame, const lv_area_t *box, int32_t x, int32_t y,
+                           int32_t count, const lv_opa_t *cover, lv_opa_t opacity)
+{
+    uint16_t *pixels = lv_malloc((size_t) count * sizeof *pixels);
+    if (!pixels) return;
+    paint_row(frame, x - box->x1, y - box->y1, count, pixels);
+    for (int32_t start = 0, end; start < count; start = end) {
+        lv_opa_t alpha = cover ? LV_OPA_MIX2(cover[start], opacity) : opacity;
+        for (end = start + 1; end < count && pixels[end] == pixels[start] && (!cover || cover[end] == cover[start]); end++) {}
+        if (alpha <= LV_OPA_MIN) continue;
+        lv_draw_rect_dsc_t rectangle_style;
+        lv_draw_rect_dsc_init(&rectangle_style);
+        rectangle_style.bg_color = paint_color_of(pixels[start]);
+        rectangle_style.bg_opa = alpha;
+        lv_area_t run = { x + start, y, x + end - 1, y };
+        lv_draw_rect(layer, &rectangle_style, &run);
+    }
+    lv_free(pixels);
+}
+
+/* One row of the clip written into an RGB565 buffer: whole where the corner mask leaves it so. */
+/* @cost O(w) per row; w <= 800; bounded: the chunk loop is the row's one sweep */
+static void paint_row_direct(const paint_frame_t *frame, const rast_target_t *target, const lv_area_t *box, int32_t y,
+                             const lv_opa_t *cover, lv_opa_t opacity)
+{
+    int32_t x = target->clip.x1, count = target->clip.x2 - x + 1;
+    uint16_t *destination = (uint16_t *) (target->base + (size_t) (y - target->clip.y1) * (size_t) target->stride);
+    bool swap = target->cf == LV_COLOR_FORMAT_RGB565_SWAPPED;
+    if (!cover && opacity >= LV_OPA_MAX && !swap) {
+        paint_row(frame, x - box->x1, y - box->y1, count, destination);
+        return;
+    }
+    uint16_t fresh[PAINT_CHUNK];
+    for (int32_t done = 0; done < count; done += PAINT_CHUNK) {
+        int32_t span = count - done < PAINT_CHUNK ? count - done : PAINT_CHUNK;
+        paint_row(frame, x + done - box->x1, y - box->y1, span, fresh);
+        paint_blend(destination + done, fresh, cover ? cover + done : NULL, span, opacity, swap);
+    }
+}
+
+/* The colours a draw paints with: the node's stops as RGB565, the ink last. */
+static void paint_frame_open(paint_frame_t *frame, paint_recipe_t *recipe, const paint_t *paint, const lv_area_t *box)
+{
+    uint16_t stop[3] = { lv_color_to_u16(paint->stop[0]), lv_color_to_u16(paint->stop[1]), lv_color_to_u16(paint->stop[2]) };
+    *recipe = paint->recipe;
+    if (lumilang_theme_inks_only()) recipe->flags |= PAINT_INKS;
+    paint_frame_make(frame, recipe, stop, lv_color_to_u16(paint->ink), lv_area_get_width(box), lv_area_get_height(box));
+}
+#endif
+
+/* The node's box painted, in the band the layer holds; rounded under LVGL's own corner mask. Drawn before the node's
+ * border and children, so they lie over it. */
+/* @cost O(w x h) per draw; the clip's pixels, w <= 800, h <= 40 a band */
+static void paint_draw_callback(lv_event_t *event)
+{
+#ifndef LUMILANG_LVGL_MOCK
+    const paint_t *paint = lv_event_get_user_data(event);
+    lv_obj_t *widget = lv_event_get_target_obj(event);
+    lv_layer_t *layer = lv_event_get_layer(event);
+    if (!paint) return;
+    lv_opa_t opacity = LV_OPA_MIX2(layer->opa, paint->opacity);
+    if (opacity <= LV_OPA_MIN) return;
+    lv_area_t box;
+    lv_obj_get_coords(widget, &box);
+    rast_target_t target;
+    rast_clip_t clip_storage;
+    rast_clip_t *clip = line_fill_clip_build(&clip_storage, lv_obj_get_style_radius(widget, LV_PART_MAIN), &box);
+    if (rast_target(layer, &box, paint->stop[0], opacity, NULL, &target)) {
+        paint_recipe_t recipe;
+        paint_frame_t frame;
+        paint_frame_open(&frame, &recipe, paint, &box);
+        bool direct = target.base && target.bpp == 2
+                      && (target.cf == LV_COLOR_FORMAT_RGB565 || target.cf == LV_COLOR_FORMAT_RGB565_SWAPPED);
+        for (int32_t y = target.clip.y1; y <= target.clip.y2; y++) {
+            int32_t x = target.clip.x1, count = target.clip.x2 - x + 1;
+            const lv_opa_t *cover = NULL;
+            if (clip && (y < clip->rect.y1 + clip->rout || y > clip->rect.y2 - clip->rout)) {
+                memset(clip->buf, LV_OPA_COVER, (size_t) count);
+                lv_draw_sw_mask_res_t result = lv_draw_sw_mask_apply(clip->masks, clip->buf, x, y, count);
+                if (result == LV_DRAW_SW_MASK_RES_TRANSP) continue;
+                if (result == LV_DRAW_SW_MASK_RES_CHANGED) cover = clip->buf;
+            }
+            if (direct) paint_row_direct(&frame, &target, &box, y, cover, opacity);
+            else paint_row_runs(layer, &frame, &box, x, y, count, cover, opacity);
+        }
+    }
+    line_fill_clip_free(clip);
+#else
+    (void) event;
+#endif
+}
+
+static paint_t *paint_of(lv_obj_t *widget) { return event_user_data(widget, paint_draw_callback); }
+
+/* Whether the fill covers every pixel of its square box: then what lies under it never shows. */
+static bool paint_opaque(lv_obj_t *widget)
+{
+    const paint_t *paint = paint_of(widget);
+    return paint->opacity >= LV_OPA_MAX && !lv_obj_get_style_radius(widget, LV_PART_MAIN) && !lv_obj_get_ext_draw_size(widget);
+}
+
+static void paint_delete_callback(lv_event_t *event)
+{
+    free(lv_event_get_user_data(event));
+}
+
+/* ----------------------------------------------------- the node's keys --- */
+
+/* Whether a class body states any of the fill's keys. */
+static bool fill_stated(lumiv_t body)
+{
+    LUMIV_FOREACH(value, body) {
+        int key = lumiv_key(value);
+        if (key >= LUMIK_GRADIENT_SHAPE && key <= LUMIK_FILL_COUNT) return true;
+    }
+    return false;
+}
+
+/* Whether a class, or any size class's patch of it, states a fill key: the node then paints itself. */
+/* @cost O(keys) per class; keys <= 48, six patches */
+static bool fill_states(lumiv_t style)
+{
+    lumiv_t when = lumiv_get(style, LUMIK_WHEN);
+    if (fill_stated(style)) return true;
+    for (int size_class = 0; lumiv_ok(when) && size_class < N_CLASSES; size_class++)
+        if (fill_stated(lumiv_get(when, LUMIK_CLASS_FIRST + size_class))) return true;
+    return false;
+}
+
+static paint_t *paint_make(lv_obj_t *widget)
+{
+    paint_t *paint = paint_of(widget);
+    if (paint) return paint;
+    paint = lumilang_calloc(1, sizeof *paint);
+    if (!paint) return NULL;
+    paint->recipe = (paint_recipe_t) { .stops = 1, .level = 25, .pitch = 6, .angle_step = 1, .alpha = 100, .count = 16, .via_at = 50,
+                                   .flags = PAINT_DITHER };
+    paint->stop[0] = paint->stop[1] = paint->stop[2] = lumilang_token("bg");
+    paint->ink = lumilang_token("outline");
+    paint->opacity = LV_OPA_COVER;
+    lv_obj_add_event_cb(widget, paint_draw_callback, LV_EVENT_DRAW_MAIN_BEGIN, paint);
+    lv_obj_add_event_cb(widget, paint_delete_callback, LV_EVENT_DELETE, paint);
+    return paint;
+}
+
+static int32_t fill_number(lumiv_t value, int32_t fallback, int32_t low, int32_t high)
+{
+    int32_t number = lumiv_ok(value) ? lumiv_int(value, fallback) : fallback;
+    return number < low ? low : number > high ? high : number;
+}
+
+#if LUMILANG_FILL < 2
+/* A kind this image does not carry: the ramp or mark is left out and counted; lumilangcheck refuses it against the caps. */
+static void fill_left_out(ctx_t *context)
+{
+    LUMILOG(W, 167, "fill: this image draws ramps only; the conic ramp or pattern is dropped");
+    context->rep->ignored_props++;
+}
+#endif
+
+/* A class's stops and ink onto the node's paint, a later class's over an earlier one's. */
+/* @cost O(1) per class; bounded: five keys read */
+static void apply_fill_stops(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
+{
+    paint_t *paint = paint_of(o);
+    lumiv_t value;
+    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_BACKGROUND_COLOR))) paint->stop[0] = token_of(value);
+    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_GRADIENT_TO))) {
+        paint->stop[2] = token_of(value);
+        paint->recipe.stops = 2;
+    }
+    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_GRADIENT_VIA))) {
+        paint->stop[1] = token_of(value);
+        paint->recipe.stops = 3;
+    }
+    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_FILL_COLOR))) paint->ink = token_of(value);
+    paint->recipe.via_at = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_GRADIENT_VIA_AT), paint->recipe.via_at, 1, 99);
+}
+
+/* The ramp's axis and shape, and its dither. */
+/* @cost O(1) per class; bounded: four keys read */
+static void apply_fill_ramp(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
+{
+    paint_recipe_t *recipe = &paint_of(o)->recipe;
+    lumiv_t value;
+    bool axis_stated = lumiv_ok(value = patched_in(c, st, when, LUMIK_GRADIENT_DIRECTION));
+    if (axis_stated) recipe->ramp = lumiv_vocab(value) == LUMIVV_TO_BOTTOM ? PAINT_RAMP_LINEAR_Y : PAINT_RAMP_LINEAR_X;
+    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_GRADIENT_SHAPE))) {
+        int shape = lumiv_vocab(value);
+        if (shape == LUMIVV_RADIAL) recipe->ramp = PAINT_RAMP_RADIAL;
+#if PAINT_WITH_CONIC
+        else if (shape == LUMIVV_CONIC) recipe->ramp = PAINT_RAMP_CONIC;
+#else
+        else if (shape == LUMIVV_CONIC) fill_left_out(c);
+#endif
+        else if (!axis_stated && recipe->ramp > PAINT_RAMP_LINEAR_Y) recipe->ramp = PAINT_RAMP_LINEAR_X;
+    }
+    if (recipe->stops < 2) recipe->ramp = PAINT_RAMP_FLAT;
+    else if (recipe->ramp == PAINT_RAMP_FLAT) recipe->ramp = PAINT_RAMP_LINEAR_X;
+    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_FILL_DITHER)))
+        recipe->flags = lumiv_is_true(value) ? (uint8_t) (recipe->flags | PAINT_DITHER) : (uint8_t) (recipe->flags & ~PAINT_DITHER);
+}
+
+/* The mark named by `fill_pattern`; an image without it counts it left out. */
+static void fill_mark_named(ctx_t *context, paint_recipe_t *recipe, lumiv_t value)
+{
+#if LUMILANG_FILL >= 2
+    static const struct { int keyword; uint8_t mark; } MARKS[] = {
+        { LUMIVV_LINES, PAINT_MARK_LINES }, { LUMIVV_GRID, PAINT_MARK_GRID }, { LUMIVV_STREAKS, PAINT_MARK_STREAKS },
+        { LUMIVV_RINGS, PAINT_MARK_RINGS }, { LUMIVV_SPOKES, PAINT_MARK_SPOKES }, { LUMIVV_DOTS, PAINT_MARK_DOTS },
+        { LUMIVV_DITHER, PAINT_MARK_DITHER },
+    };
+    int pattern = lumiv_vocab(value);
+    (void) context;
+    for (unsigned index = 0; index < sizeof MARKS / sizeof MARKS[0]; index++)
+        if (MARKS[index].keyword == pattern) recipe->mark = MARKS[index].mark;
+#else
+    (void) recipe; (void) value;
+    fill_left_out(context);
+#endif
+}
+
+/* Grain and the marks: how many, how wide, which way, how far apart. */
+/* @cost O(1) per class; bounded: ten keys read */
+static void apply_fill_marks(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
+{
+    paint_recipe_t *recipe = &paint_of(o)->recipe;
+    lumiv_t value;
+    recipe->grain = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_GRAIN), recipe->grain, 0, 20);
+    recipe->seed = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_SEED), recipe->seed, 0, 255);
+    recipe->level = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_LEVEL), recipe->level, 1, 99);
+    recipe->alpha = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_ALPHA), recipe->alpha, 1, 100);
+    recipe->jitter = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_JITTER), recipe->jitter, 0, 100);
+    recipe->count = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_COUNT), recipe->count, 2, 128);
+    recipe->angle_step = (uint8_t) (fill_number(patched_in(c, st, when, LUMIK_FILL_ANGLE), recipe->angle_step * 45, 0, 135) / 45);
+    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_FILL_PITCH))) {
+        int32_t pitch = length_of(c, value, LUMIK_FILL_PITCH, "style", recipe->pitch);
+        recipe->pitch = (uint8_t) (pitch < 2 ? 2 : pitch > 64 ? 64 : pitch);
+    }
+    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_FILL_PATTERN))) fill_mark_named(c, recipe, value);
+}
+
+/* A class's fill keys onto the node's paint. */
+static void apply_fill(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
+{
+    if (!paint_make(o)) return;
+    apply_fill_stops(c, o, st, when);
+    apply_fill_ramp(c, o, st, when);
+    apply_fill_marks(c, o, st, when);
+}
+
+/* After every class: LVGL's own background would draw over the paint's edge and opacity, so the node has none and the
+ * paint keeps the opacity. */
+static void paint_settle(ctx_t *context, lv_obj_t *widget, lv_opa_t opacity)
+{
+    paint_t *paint = paint_of(widget);
+    if (!paint) return;
+    paint->opacity = opacity;
+    if (lumilang_theme_inks_only() && paint->recipe.stops > 2) {
+        LUMILOG(W, 168, "fill: this panel has two inks; the middle stop is dropped");
+        context->rep->ignored_props++;
+    }
+    lv_obj_set_style_bg_opa(widget, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(widget, paint->stop[0], LV_PART_MAIN);
+}
+
+/* The ground a node's fill gives text over it: its two end stops; false when it is not a fill that hides what is under. */
+bool lumilang_node_fill_ends(lv_obj_t *node, lv_color_t *near_stop, lv_color_t *far_stop)
+{
+    const paint_t *paint = paint_of(node);
+    if (!paint || paint->opacity < LV_OPA_80) return false;
+    *near_stop = paint->stop[0];
+    *far_stop = paint->recipe.stops > 1 ? paint->stop[2] : paint->stop[0];
+    return true;
+}
+
+#else   /* an image without fills: the keys are known and drawn as nothing */
+typedef struct paint_s paint_t;
+
+static paint_t *paint_of(lv_obj_t *widget) { (void) widget; return NULL; }
+static inline bool paint_opaque(lv_obj_t *widget) { (void) widget; return false; }
+static bool fill_states(lumiv_t style) { (void) style; return false; }
+static void apply_fill(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when) { (void) c; (void) o; (void) st; (void) when; }   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
+static void paint_settle(ctx_t *context, lv_obj_t *widget, lv_opa_t opacity) { (void) context; (void) widget; (void) opacity; }
+bool lumilang_node_fill_ends(lv_obj_t *node, lv_color_t *near_stop, lv_color_t *far_stop)
+{
+    (void) node; (void) near_stop; (void) far_stop;
+    return false;
+}
+#endif

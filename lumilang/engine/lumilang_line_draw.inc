@@ -4,32 +4,6 @@
 #error "lumilang_line_draw.inc is a part of lumilang.c, not a unit of its own"
 #endif
 
-/* A box's `clip` for one draw of its line, into `storage`; NULL when it has none or no row buffer (drawn unclipped). @req UI-48 */
-static rast_clip_t *line_fill_clip_build(rast_clip_t *storage, int32_t clip_r, const lv_area_t *clip_rect)
-{
-    if (clip_r <= 0 || !clip_rect) return NULL;
-    int32_t cw = clip_rect->x2 - clip_rect->x1 + 1;
-    int32_t ch = clip_rect->y2 - clip_rect->y1 + 1;
-    int32_t short_side = box_short_side(cw, ch);
-    int32_t rout = clip_r > short_side / 2 ? short_side / 2 : clip_r;
-    if (rout <= 0 || cw <= 0) return NULL;
-    storage->buf = lv_malloc((size_t) cw);
-    if (!storage->buf) return NULL;
-    storage->rect = *clip_rect;
-    storage->rout = rout;
-    lv_draw_sw_mask_radius_init(&storage->mp, clip_rect, rout, false);
-    storage->masks[0] = &storage->mp;
-    storage->masks[1] = NULL;
-    return storage;
-}
-
-static void line_fill_clip_free(rast_clip_t *clip)
-{
-    if (!clip) return;
-    lv_draw_sw_mask_free_param(&clip->mp);
-    lv_free(clip->buf);
-}
-
 /* `clip` lives on the PARENT box (LV_OBJ_FLAG_USER_3, set_clip_flag()) -
  * read here, the one place a fill is drawn, not relayed as ambient state.
  * `*rect_ptr`/`*out_area`: the PARENT's own absolute area, not assumed

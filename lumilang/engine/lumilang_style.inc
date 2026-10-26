@@ -121,6 +121,8 @@ static const unsigned char STYLE_PAINT_ID[] = {
     LUMIK_ARC_MODE,
     LUMIK_SCALE_COLOR, LUMIK_SCALE_WIDTH, LUMIK_SCALE_TICK_LENGTH,
     LUMIK_STROKE_COLOR, LUMIK_STROKE_WIDTH, LUMIK_FILL_COLOR,
+    LUMIK_GRADIENT_SHAPE, LUMIK_GRADIENT_VIA, LUMIK_GRADIENT_VIA_AT, LUMIK_FILL_DITHER, LUMIK_FILL_GRAIN, LUMIK_FILL_SEED, LUMIK_FILL_PATTERN,
+    LUMIK_FILL_LEVEL, LUMIK_FILL_PITCH, LUMIK_FILL_ANGLE, LUMIK_FILL_JITTER, LUMIK_FILL_ALPHA, LUMIK_FILL_COUNT,
 };
 #define N_STYLE_PAINT (sizeof(STYLE_PAINT_ID) / sizeof(STYLE_PAINT_ID[0]))
 
@@ -225,7 +227,8 @@ static void apply_shape_in(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when, bool
         lv_obj_set_style_border_width(o, length_of(c, value, LUMIK_BORDER_WIDTH, "style", 0), LV_PART_MAIN);
     if (lumiv_ok(value = patched_in(c, st, when, LUMIK_BORDER_RADIUS)))
         lv_obj_set_style_radius(o, length_of(c, value, LUMIK_BORDER_RADIUS, "style", 0), LV_PART_MAIN);
-    if (!again || !lumilang_theme_inks_only()) apply_grad_style(c, o, st, when);
+    if (fill_states(st)) apply_fill(c, o, st, when);   /* UI-134: the node paints its own ramp */
+    else if (!again || !lumilang_theme_inks_only()) apply_grad_style(c, o, st, when);
 }
 
 /* A class's box shape. */
@@ -328,6 +331,7 @@ static void apply_styles(ctx_t *c, lv_obj_t *o, lumiv_t node)
     }
     /* A later class's background_color paints opaque; an earlier opacity still holds. @req UI-54 */
     if (lumiv_ok(opa) && !c->text_label) lv_obj_set_style_bg_opa(o, opa_of_percent(lumiv_int(opa, 100)), LV_PART_MAIN);
+    if (!c->text_label) paint_settle(c, o, lumiv_ok(opa) ? opa_of_percent(lumiv_int(opa, 100)) : LV_OPA_COVER);
 }
 
 /* A class is where an unread key is least visible: nothing in the schema stands

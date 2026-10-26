@@ -1,0 +1,271 @@
+{
+  "lumilang": 1,
+  "id": "procedural_fills",
+  "root": {
+    "type": "row",
+    "width": "fill",
+    "height": "fill",
+    "columns": 3,
+    "gap": 4,
+    "padding": 4,
+    "children": [
+      {
+        "type": "box",
+        "id": "fill_ramp",
+        "width": "fill",
+        "height": "fill",
+        "style": {
+          "background_color": "#141b2b",
+          "gradient_to": "#7c93c4",
+          "gradient_direction": "to_bottom",
+          "fill_dither": true
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "ramp",
+            "at": [50, 82],
+            "style": { "font": "caption", "color": "#ffffff" }
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "fill_glow",
+        "width": "fill",
+        "height": "fill",
+        "style": {
+          "background_color": "#8a5d1c",
+          "gradient_to": "#12141f",
+          "gradient_shape": "radial",
+          "border_radius": "2mm"
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "glow",
+            "at": [50, 82],
+            "style": { "font": "caption", "color": "#ffffff" }
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "fill_sweep",
+        "width": "fill",
+        "height": "fill",
+        "style": {
+          "background_color": "#d63a3a",
+          "gradient_via": "#e8d84a",
+          "gradient_to": "#3a4fd6",
+          "gradient_shape": "conic",
+          "fill_grain": 4,
+          "fill_seed": 2
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "sweep",
+            "at": [50, 82],
+            "style": { "font": "caption", "color": "#ffffff" }
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "fill_grain",
+        "width": "fill",
+        "height": "fill",
+        "style": { "background_color": "#5a6070", "fill_grain": 14, "fill_seed": 3 },
+        "children": [
+          {
+            "type": "label",
+            "text": "grain",
+            "at": [50, 82],
+            "style": { "font": "caption", "color": "#ffffff" }
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "fill_lines",
+        "width": "fill",
+        "height": "fill",
+        "style": {
+          "background_color": "#1a2230",
+          "fill_pattern": "lines",
+          "fill_color": "#9fb0d0",
+          "fill_pitch": 5,
+          "fill_level": 30,
+          "fill_angle": 45,
+          "fill_jitter": 25
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "lines",
+            "at": [50, 82],
+            "style": { "font": "caption", "color": "#ffffff" }
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "fill_grid",
+        "width": "fill",
+        "height": "fill",
+        "style": {
+          "background_color": "#1a2230",
+          "fill_pattern": "grid",
+          "fill_color": "#9fb0d0",
+          "fill_pitch": 8,
+          "fill_level": 12,
+          "fill_angle": 0
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "grid",
+            "at": [50, 82],
+            "style": { "font": "caption", "color": "#ffffff" }
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "fill_metal",
+        "width": "fill",
+        "height": "fill",
+        "style": {
+          "background_color": "#8a8e92",
+          "gradient_to": "#c4c8cc",
+          "fill_pattern": "streaks",
+          "fill_color": "#ffffff",
+          "fill_pitch": 2,
+          "fill_level": 55,
+          "fill_angle": 0,
+          "fill_seed": 7,
+          "fill_grain": 3
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "metal",
+            "at": [50, 82],
+            "style": { "font": "caption", "color": "#ffffff" }
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "fill_rings",
+        "width": "fill",
+        "height": "fill",
+        "style": {
+          "background_color": "#2a3446",
+          "gradient_to": "#10141c",
+          "gradient_shape": "radial",
+          "fill_pattern": "rings",
+          "fill_color": "#dfe8f5",
+          "fill_pitch": 6,
+          "fill_level": 18,
+          "fill_alpha": 70,
+          "fill_jitter": 15
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "rings",
+            "at": [50, 82],
+            "style": { "font": "caption", "color": "#ffffff" }
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "fill_spokes",
+        "width": "fill",
+        "height": "fill",
+        "style": {
+          "background_color": "#181a26",
+          "fill_pattern": "spokes",
+          "fill_color": "#f2c14e",
+          "fill_count": 20,
+          "fill_level": 35
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "spokes",
+            "at": [50, 82],
+            "style": { "font": "caption", "color": "#ffffff" }
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "fill_dots",
+        "width": "fill",
+        "height": "fill",
+        "style": {
+          "background_color": "#1b3a30",
+          "fill_pattern": "dots",
+          "fill_color": "#bfe8d0",
+          "fill_pitch": 7,
+          "fill_level": 35
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "dots",
+            "at": [50, 82],
+            "style": { "font": "caption", "color": "#ffffff" }
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "fill_dither",
+        "width": "fill",
+        "height": "fill",
+        "style": {
+          "background_color": "#101010",
+          "fill_pattern": "dither",
+          "fill_color": "#e8e8e8",
+          "fill_level": 40
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "dither",
+            "at": [50, 82],
+            "style": { "font": "caption", "color": "#ffffff" }
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "fill_rounded",
+        "width": "fill",
+        "height": "fill",
+        "style": {
+          "background_color": "#d63a3a",
+          "gradient_to": "#3a4fd6",
+          "gradient_shape": "conic",
+          "background_opacity": 55,
+          "border_radius": "4mm",
+          "border_width": 2,
+          "border_color": "#ffffff"
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "rounded",
+            "at": [50, 82],
+            "style": { "font": "caption", "color": "#ffffff" }
+          }
+        ]
+      }
+    ]
+  }
+}

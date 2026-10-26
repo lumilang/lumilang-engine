@@ -28,6 +28,20 @@ else()
     set_source_files_properties("${LUMILANG_ENGINE_DIR}/lumilang.c" PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
 endif()
 
+# @req UI-134. What an image draws of a fill: PANEL_FILL 0 none, 1 ramps (radial, a middle stop, dither, grain), 2 also the
+# conic ramp and the patterns. An esp32c3 builds 1; the announce's caps say which, and lumilangcheck refuses what is missing.
+if(DEFINED ENV{PANEL_FILL})
+    set(lumilang_fill "$ENV{PANEL_FILL}")
+elseif(IDF_TARGET STREQUAL "esp32c3")
+    set(lumilang_fill 1)
+else()
+    set(lumilang_fill 2)
+endif()
+if(NOT lumilang_fill MATCHES "^[012]$")
+    message(FATAL_ERROR "lumilang: PANEL_FILL=${lumilang_fill} is none of 0 1 2")
+endif()
+target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_FILL=${lumilang_fill})
+
 # tools/lumilangdump's seams (UI-65), only where plugc passes -DPANEL_DEBUG_DUMP=ON: never a production image.
 if(PANEL_DEBUG_DUMP)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_DEBUG_HOOKS=1)

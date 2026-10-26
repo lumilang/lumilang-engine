@@ -164,7 +164,8 @@ for the full set and current status of each.
 `gradient_to`/`gradient_direction`, with the espresso example's `ml` bar as the first user.
 Three things were considered beside it and not built.
 
-*More than two stops, and radial or conical.* Not a scoping preference: the
+*More than two stops, and radial or conical* are no longer a gap: LumiLang's own kernel paints them, with dither, grain and marks (`SPEC.md` §5, UI-134), at the price below.
+The reasoning that kept them out of LVGL stands. Not a scoping preference: the
 panel's LVGL is built with `LV_GRADIENT_MAX_STOPS` 2 and
 `LV_USE_DRAW_SW_COMPLEX_GRADIENTS` 0, so a third stop or a second axis is not
 a bigger version of this feature, it is a different LVGL build. Turning the

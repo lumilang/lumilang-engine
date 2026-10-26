@@ -828,8 +828,8 @@ becomes a ramp between them:
 | `gradient_to` | the **far** stop. The near stop is the fill's own colour: `background_color` on a box, and the device's `accent` on a `bar` or `slider`, where the fill that carries the value is the indicator rather than the box behind it. |
 | `gradient_direction` | `to_right` across the fill (the default) or `to_bottom` down it. |
 
-Two stops and one axis is the whole of it, and that is not a rationing of the
-idea: the panel's LVGL is built with `LV_GRADIENT_MAX_STOPS` 2 and
+Two stops and one axis is the whole of what LVGL draws, and that is not a rationing of the
+idea (a longer or non-linear ramp is painted by LumiLang's own kernel, below): the panel's LVGL is built with `LV_GRADIENT_MAX_STOPS` 2 and
 `LV_USE_DRAW_SW_COMPLEX_GRADIENTS` off, so two stops on one axis is every
 gradient the device can draw. Expressed that way it also costs an object
 **16 bytes** — two style properties — rather than the descriptor a longer or
@@ -850,6 +850,38 @@ display class's own.
 both ends of each node's own extent, not at one end, and reports the worse —
 and separately reports a ramp that passes *through* the text's own luminance,
 where the contrast reaches zero however well the two ends grade.
+
+### A fill may be painted from its place
+
+A node whose class states any key below paints its own box in LumiLang's kernel instead of LVGL's gradient, so a glow, a
+sweep, grain, brushed metal or a ring pattern is **one node**, not one node per line. Every pixel is a function of its
+place in the node's box and of these keys alone: the same document draws the same pixels whole, in bands, redrawn over a
+changed label or on another panel of the same colour depth. A node that states none of them draws as before.
+
+| key | means |
+|---|---|
+| `background_color`, `gradient_to` | the near and far stop, as for a two-stop ramp. With neither far stop nor mark the fill is flat. |
+| `gradient_shape` | `linear` (the default, along `gradient_direction`), `radial` (out from the centre, `gradient_to` at the nearer side) or `conic` (one turn clockwise from twelve o'clock). |
+| `gradient_via`, `gradient_via_at` | a middle stop at 1-99 % (default 50). |
+| `fill_dither` | `false` leaves the 16-bit bands; otherwise a ramp is dithered with a 4x4 ordered matrix. |
+| `fill_grain` (0-20), `fill_seed` (0-255) | luminance noise of that many percent, from a hash of the pixel's place and the seed. |
+| `fill_pattern` | marks over the fill, in `fill_color` (default `outline`): `lines`, `grid` (lines and the set 90 degrees on), `streaks` (each row, or column at 90 degrees, takes an intensity from a hash of its place: brushed metal), `rings` and `spokes` about the centre, `dots`, `dither` (a halftone). |
+| `fill_level` (1-99), `fill_alpha` (1-100) | how much of the fill the marks cover (a line's width, a dot's area, a halftone's density, a streak's depth), and how opaque they are. |
+| `fill_pitch` (2-64 px or mm), `fill_angle` (0, 45, 90, 135), `fill_jitter` (0-100 %), `fill_count` (2-128) | the marks' spacing, direction, stray from their even place, and how many rays `spokes` draws. |
+
+The fill lies under the node's border and children and takes its `border_radius` and `background_opacity`. Its colours
+follow the theme. **A 1-bit panel** has two inks: a ramp is an ordered dither of `background_color` and `gradient_to`,
+grain speckles the other ink, a mark is the ink where its alpha passes the matrix, and the middle stop is dropped, named
+in the report. `uicheck` grades text over a fill against its near and far stop, not against the marks. **Cost** is per pixel drawn, whatever the number of marks: a ramp, `dither` or a mark is a few dozen
+instructions a pixel and `radial`, `conic`, `rings` and `spokes` a few dozen more. Under a `cache` surface it is drawn once;
+elsewhere it is drawn again for each area LVGL repaints, which is the pixels that changed over it, not the node. A node
+that states a fill costs 2 events and 28 bytes more than a plain box. It does not reach a `bar`'s or `slider`'s
+indicator, a polygon's fill or a `shapes` group's children, which keep their own.
+
+**What an image draws.** An image is built with `PANEL_FILL` 0 (no fill), 1 (ramps: `linear`, `radial`, `gradient_via`,
+`fill_dither`, `fill_grain`) or 2 (also `conic` and every `fill_pattern`); an esp32c3 builds 1, every other chip 2. The
+announce's `caps` say so, as `fill_ramp` and `fill_pattern`, and lumilangcheck refuses a class that wants more than the panel's
+`features` list. An image that is handed one anyway leaves the kind out, draws the ramp it can, and counts it in the report.
 
 ### An image is pixels the panel already speaks
 

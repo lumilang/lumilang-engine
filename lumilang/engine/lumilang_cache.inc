@@ -157,7 +157,7 @@ static void cache_tell_base(lv_obj_t *o)
 static bool style_paints(lv_obj_t *p)
 {
     const lv_part_t m = LV_PART_MAIN;
-    return lv_obj_get_style_bg_opa(p, m) > LV_OPA_MIN || lv_obj_get_style_bg_image_src(p, m)
+    return paint_of(p) || lv_obj_get_style_bg_opa(p, m) > LV_OPA_MIN || lv_obj_get_style_bg_image_src(p, m)
         || (lv_obj_get_style_border_width(p, m) && lv_obj_get_style_border_opa(p, m) > LV_OPA_MIN)
         || (lv_obj_get_style_shadow_width(p, m) && lv_obj_get_style_shadow_opa(p, m) > LV_OPA_MIN)
         || (lv_obj_get_style_outline_width(p, m) && lv_obj_get_style_outline_opa(p, m) > LV_OPA_MIN);
@@ -246,6 +246,7 @@ static bool cache_base(lv_obj_t *p, lv_obj_t *child, const lv_area_t *a, lv_colo
 static bool cache_opaque(lv_obj_t *o)
 {
     const lv_part_t m = LV_PART_MAIN;
+    if (paint_of(o)) return paint_opaque(o);   /* UI-134 */
     return lv_obj_get_style_bg_opa(o, m) >= LV_OPA_MAX && lv_obj_get_style_bg_main_opa(o, m) >= LV_OPA_MAX
         && (lv_obj_get_style_bg_grad_dir(o, m) == LV_GRAD_DIR_NONE || lv_obj_get_style_bg_grad_opa(o, m) >= LV_OPA_MAX)
         && !lv_obj_get_style_radius(o, m) && !lv_obj_get_ext_draw_size(o);

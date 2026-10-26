@@ -142,6 +142,7 @@ static void ground_at(lv_obj_t *from, const lv_area_t *area, lv_color_t *near_co
 {
     *far_colour = *near_colour;
     for (lv_obj_t *ancestor = from; ancestor; ancestor = lv_obj_get_parent(ancestor)) {
+        if (lumilang_node_fill_ends(ancestor, near_colour, far_colour)) return;   /* UI-134: its own ramp ends */
         if (lv_obj_get_style_bg_opa(ancestor, LV_PART_MAIN) < LV_OPA_80) continue;
         *near_colour = *far_colour = lv_obj_get_style_bg_color(ancestor, LV_PART_MAIN);
         ground_stops(ancestor, area, near_colour, far_colour);

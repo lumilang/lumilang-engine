@@ -186,6 +186,9 @@ this and see what it looks like".
   time. Proved on a real QEMU drag, not a single frame: `NOTES.md` has the
   before/after `tree` dump showing the view settle on a card boundary
   rather than the arbitrary point the finger let go at.
+- `procedural-fills/` — twelve tiles, each ONE `box` whose fill LumiLang's kernel paints from its place in the box
+  (UI-134): a dithered ramp, a radial glow, a conic sweep, grain, and the marks `lines`, `grid`, `streaks` (brushed
+  metal), `rings`, `spokes`, `dots` and a `dither` halftone, the last tile rounded and half transparent. No `repeat`.
 - `sunburst/` — a sun/flower disc: `N_PETALS` trapezoid petals, each a
   4-point `polygon` of polar points turned into place by `rotate`
   (UI-50), plus a plain `box` disc drawn after them so its z-order covers
