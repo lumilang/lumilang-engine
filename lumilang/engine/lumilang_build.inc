@@ -1334,10 +1334,9 @@ static void num_text(double v, int dp, char *buf, size_t cap)
 #define TEXT_LIST_MAX   128
 #define TEXT_LIST_PARTS 8
 #define TEXT_LIST_NUMBER_MAX 24   /* one formatted number's scratch, below */
-/* joined_text()'s memcpy of a formatted number is unchecked against `capacity`, trusting this margin;
- * every caller passes LUMILANG_TEXT_MAX (lumilang_internal.h) as capacity. */
+/* joined_text() refuses a buffer under this, since a number copies in past TEXT_LIST_MAX bytes; callers pass LUMILANG_TEXT_MAX. */
 _Static_assert(LUMILANG_TEXT_MAX >= TEXT_LIST_MAX + TEXT_LIST_NUMBER_MAX,
-               "joined_text()'s unchecked memcpy of one number can write past a caller's LUMILANG_TEXT_MAX buffer");
+               "LUMILANG_TEXT_MAX is under the room joined_text() needs, so every text list would read empty");
 
 /* A number at its binding's `step`; a dragged value reads snapped while the finger is down. @req UI-57 */
 /* @cost O(1) per call; bounded: the drag's axes */
@@ -1395,7 +1394,7 @@ static const char *joined_text(const ctx_t *context, lumiv_t list, char *line, s
     int parts = 0;
     bool kept = s_keep_compile;
     if (!reads) reads = &ignored;
-    if (capacity <= TEXT_LIST_MAX) return "";
+    if (capacity < TEXT_LIST_MAX + TEXT_LIST_NUMBER_MAX) return "";
     line[0] = '\0';
     s_keep_compile = true;
     LUMIV_FOREACH(part, list) {
