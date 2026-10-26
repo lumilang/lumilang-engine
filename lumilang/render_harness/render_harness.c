@@ -786,11 +786,47 @@ static esp_err_t load_document(const char *doc_json, lumilang_report_t *report, 
  * transition a document may declare (SPEC.md section 9 caps `ms` at 1000;
  * a binding's `ease` can run 2000 ms after a --state step) - with a fixed seed, exactly as host_render.c's own default does, so an
  * ambient `motion` draws the same frame every time. */
+/* DEC-234/244: a fill_* or gradient_* or background_opacity key never binds to state; lumilangcheck refuses an object value
+ * there, but this schema-less tool's lumiv_int() just falls back to the key's default with no warning - a brace scan
+ * for the mistake, as split_state_array() above scans for its own shape, never a refusal (this tool's whole point
+ * is to render what lumilangcheck would not let a device see). */
+static bool is_paint_only_key(const char *key, size_t key_length)
+{
+    static const char *const PREFIX[] = { "fill_", "gradient_" };
+    if (key_length == strlen("background_opacity") && !strncmp(key, "background_opacity", key_length)) return true;
+    for (size_t prefix_index = 0; prefix_index < sizeof PREFIX / sizeof PREFIX[0]; prefix_index++) {
+        size_t prefix_length = strlen(PREFIX[prefix_index]);
+        if (key_length > prefix_length && !strncmp(key, PREFIX[prefix_index], prefix_length)) return true;
+    }
+    return false;
+}
+
+static void warn_unbindable_paint_keys(const char *json)
+{
+    for (const char *cursor = json; (cursor = strchr(cursor, '"')) != NULL; cursor = cursor + 1) {
+        const char *key_start = cursor + 1;
+        const char *key_end = strchr(key_start, '"');
+        if (!key_end) break;
+        size_t key_length = (size_t) (key_end - key_start);
+        const char *after = key_end + 1;
+        while (*after == ' ' || *after == '\t' || *after == '\n' || *after == '\r' || *after == ':') after++;
+        if (*after == '{' && is_paint_only_key(key_start, key_length)) {
+            fprintf(stderr, "render_harness: warning: \"%.*s\" is a fill-kernel paint key (fill_*/gradient_*/"
+                            "background_opacity) and never binds to state (DEC-234/244); lumilangcheck refuses this "
+                            "document, render_harness instead renders it with that key's plain default\n",
+                            (int) key_length, key_start);
+        }
+        cursor = key_end;
+    }
+}
+
 static bool render_document(const char *doc_json, int w, int h, int dpi,
                             const char *shape, const char *display,
                             const char *assets_dir, const char *out_path,
                             uint8_t **png_bytes, size_t *png_len)
 {
+    warn_unbindable_paint_keys(doc_json);
+
     /* Before display_open() deletes the previous display and screen (if
      * any) out from under them: see clear_images()'s own comment for why
      * this has to happen here and not after this call's own draw. */

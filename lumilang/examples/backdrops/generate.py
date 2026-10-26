@@ -3,7 +3,9 @@
 
 The glass wall is the main document; every other recipe is the same reading card over a different backdrop, so the
 renders differ in the backdrop alone. `surfaces` is the one document with no wall recipe: the same materials and the
-same band rule on a button's platter, a level bar's column and the box behind an arc. `--check` also holds each
+same band rule on a button's platter, a level bar's column and the box behind an arc. `ambient_dot` and
+`ambient_sweep` add one `g.uptime`-driven sibling (`_surfaces.drift_dot()`/`radar_sweep()`) beside the card, over
+the same `lift` ground as every other reading, so the renders differ in the accent alone. `--check` also holds each
 recipe to the library's rules: theme tokens only, the static part under one `cache` box, no hue on a ground but a
 state wash, and a row in lumilang/BACKDROPS.md and in NOTES.md.
 """
@@ -36,6 +38,8 @@ RECIPES = {
     "hatch": _surfaces.hatch,
     "bezel": _surfaces.machined_bezel,
     "state_dome": lambda: _surfaces.state_dome("signal", DOME_BANDS, at=(50, 36)),
+    "ambient_dot": _surfaces.lift_wall,
+    "ambient_sweep": _surfaces.lift_wall,
     "blank": _surfaces.blank,
 }
 INK = ("hatch",)   # full-strength ink under the card: it needs a more opaque one to keep its text legible
@@ -93,6 +97,12 @@ def build(name):
         cards = [_surfaces.reading_card(50, 72, 58, 22, "Signal", "signal_txt", opacity=85)]
     elif name in ("dial", "sunray"):
         cards = [_surfaces.reading_card(50, 50, 50, 22, "Living room", "living", opacity=85)]
+    elif name == "ambient_dot":
+        cards = [_surfaces.reading_card(50, 50, 62, 26, "Living room", "living", opacity=85),
+                 _surfaces.drift_dot(at=(20, 20), box="30%")]
+    elif name == "ambient_sweep":
+        cards = [_surfaces.reading_card(50, 50, 62, 26, "Living room", "living", opacity=85),
+                 _surfaces.radar_sweep(at=(20, 20), box="30%")]
     else:
         cards = [_surfaces.reading_card(50, 50, 62, 26, "Living room", "living", opacity=95 if name in INK else 85)]
     doc = _surfaces.document(name, recipe, *cards)
@@ -114,7 +124,7 @@ def check_rules():
             sys.exit(f"{name}: a hex colour; name a theme token")
         if name != "blank" and text.count('"cache": true') != 1:
             sys.exit(f"{name}: the static part belongs under exactly one cache box")
-        if name not in ("glass", "surfaces", "state_dome"):
+        if name not in ("glass", "surfaces", "state_dome", "ambient_dot", "ambient_sweep"):
             for node in _walk(doc["root"]):
                 fill = node.get("style", {}).get("background_color")
                 if fill in HUE:

@@ -5,7 +5,8 @@ ramps, dither, grain, marks), so a surface is a **material** (a class body of fi
 wall, a plate, a button's platter, a level bar's column, the box behind an arc). `lumilang/examples/_surfaces.py` is the
 library: one function per material, one per surface, one per gallery recipe; `lumilang/examples/backdrops/` renders each
 recipe on four geometries, `NOTES.md` carries the costs. The first round of this library (#3554) was built from stacked
-shapes before the kernel existed; this one replaces it.
+shapes before the kernel existed; this one replaces it. Past the five surfaces, an **ambient accent** (section 2a) is
+a sixth, different thing: not a material, a tiny sibling that moves to look alive.
 
 **Tiers.** Host = x86-64 callgrind instructions through `tools/lumilangcompare.py` (the real renderer); memory = wasm32 at
 target pointer sizes; esp32c3 = QEMU `-icount` retired instructions on the real image, `PANEL_FILL` 1 (ramps, no
@@ -59,6 +60,46 @@ kernel (SPEC.md says so); use `level()`. A `while` look cannot change a fill (mo
 key), so a pressed platter dims. A 1-bit panel draws a ramped platter as dither under its label; keep lit platters
 flat. The esp32c3 draws no mark: on it the library is `lift`, `wash`, `blank`, `bezel` and `hatch`.
 
+## 2a. Ambient accents: a sixth place, past the five surfaces
+
+A still backdrop reads as dead glass once the eye notices nothing in it ever changes. An **ambient accent** is a tiny
+sibling that moves on its own, not bound to any state key, so the screen reads as alive without a reading to make it
+so (DEC-244). It is not a material: no fill key binds to state (DEC-234), so "alive" is `at`, `rotate`, `hidden` or
+`class` on a small shape, never a wash whose opacity drifts.
+
+| recipe | call | what it draws | fill level |
+|---|---|---|---|
+| `ambient_dot` | `drift_dot(radius, period_ms, size, color, phase_ms)` | a small dot orbiting a point, `period_ms` a lap | none - a flat `background_color`, no kernel key |
+| `ambient_sweep` | `radar_sweep(reach, period_ms, stroke, color, alpha, phase_ms)` | a thin highlight line turning like a radar beam | none - `line` stroke keys, no kernel key |
+
+**Why a `shapes` group, and why outside the wall's `cache`.** `g.uptime` (the panel's own uptime, no document declares
+it) is readable from any bound key, but a plain sibling node's `at`/`rotate` only re-reads a bound value when a state
+patch arrives - a `shapes` group reading `g.uptime` is the one place in the engine that re-reads it every frame
+(confirmed against `instrument_radar`'s beam, the same construction, section 6). So both accents return one `shapes`
+group of a single moving child, called as `document()`'s extra foreground, beside the reading card: `document(name,
+recipe, card, _surfaces.drift_dot())`. Never pass it to `wall()`'s own `children`: measured on esp32s3 QEMU (PSRAM,
+section 6), a forced redraw of the backdrop's own area costs 0.82 M with the accent correctly outside the cache (the
+cache still blits; only the tiny accent group draws fresh) against 9.41 M with it nested inside - indistinguishable
+from the 9.36-9.39 M first draw. Nested, the cache draws once and then never again: every later redraw of that area
+is paid in full, which is not a percentage tax, it is the entire benefit of `cache` gone. Section 6 has the table.
+
+**What it costs**, `lift` plus one reading card as the ground, so the figure is the accent's own marginal cost (`lumilang/examples/backdrops/backdrops-ambient_dot.lumi.json` and `-ambient_sweep.lumi.json`):
+
+| accent | heap (marginal) | esp32c3 idle frame (one tick) | esp32c3 first draw (marginal) | host steady frame (one tick) |
+|---|---:|---|---|---|
+| `drift_dot` | +464 B [meas, QEMU] | 0.14 M (0.06 frame) | +0.09 M (0.04 frame) | 72.9 k (0.03 frame) |
+| `radar_sweep` | +604 B [meas, QEMU] | 0.25 M (0.10 frame) | +0.12 M (0.05 frame) | 0.12 M (0.05 frame) |
+
+Both are `PANEL_FILL` level 0: neither uses a kernel key (`drift_dot`'s box is a flat `background_color`, `radar_sweep`
+is a `line`'s native stroke), so unlike `dial`/`sunray`/`brushed`/`grille`/`screen` an esp32c3 manifest never refuses
+either. A board with no PSRAM pays the idle frame every tick (no cache to blit); a board with PSRAM pays it too, since
+the accent's own `shapes` group is never cached - the point of keeping it outside `wall()`. **Use when** a screen
+would otherwise sit dead for minutes (a scene with no live reading, a kiosk idle page); pick `drift_dot` for the
+cheaper of the two, `radar_sweep` where "scanning" reads better than "orbiting". **Do not use** over e-paper (G2/G3 in
+`~/research/backdrops-and-surfaces-2026-10.md`'s catalogue: dynamic, never static, and a 1-bit panel's refresh is the
+one budget an ambient accent is not worth spending) or layered with more than one accent on a small board (each is its
+own `shapes` group and its own per-frame cost; two is twice the idle-frame tax for one "alive" impression).
+
 ## 3. The recipes
 
 Measured on the 240 round, esp32c3: first draw and label step in M instructions (frames); heap wasm32.
@@ -107,6 +148,8 @@ Board classes: **C** = no PSRAM, 240 round, esp32c3 (fill level 1: no mark): int
 | hatching, categories | `hatch` | yes: 10 KB heap | yes | yes, ink |
 | a watch rim | `machined_bezel` | yes | yes | a ring |
 | a mood, a soft coloured room | `glass_wall` | yes: 5.1 frames once | yes | no |
+| a sign the screen is alive, nothing to read | `drift_dot` | yes: 0.06 frame a tick | yes, same (never cached) | no: animation is a refresh budget E has none of |
+| the same, read as "scanning" rather than "orbiting" | `radar_sweep` | yes: 0.10 frame a tick | yes, same | no |
 | a ramp along an arc's stroke, a mark on a bar's indicator | not drawable (section 2) | - | - | - |
 | frosted glass over live content | not possible (#1695) | no | no | no |
 | a photo or a tiled bitmap | an `image` (RGB565 115 KB at 240); no tiling (#3545) | no | yes | no |
@@ -135,6 +178,9 @@ Board classes: **C** = no PSRAM, 240 round, esp32c3 (fill level 1: no mark): int
 9. **A 1-bit panel needs ink, not opacity.** `hatch` and `screen` keep their pattern, the dial's rings dither,
    `grille` becomes a frame, `bezel` a ring; `lift`, every wash and a ramped platter collapse, so keep lit platters
    flat. E-paper boots light: author the ink dark on paper.
+10. **An ambient accent is a `shapes` group, called beside the card, never inside `wall()`'s `children`.** Nesting it
+    in the cache stales the whole backdrop every tick it moves (rule 5's opposite); it never binds a fill/gradient/
+    opacity key either way (DEC-234). One accent per screen: each is its own per-tick cost (section 2a).
 
 ## 6. Evidence
 
@@ -145,3 +191,18 @@ contrast figures from a pixel read of each label's box against its drawn ground;
 this round the same card over the shipped `vignette` cost 12.88 M (5.2 frames) to draw and 0.48 M a label step, the
 glass wall 15.85 M and 20.9 KB of heap; the reworked ground costs 10.10 M and the glass 12.69 M at 1.5 KB.
 Nothing ran on glass; the emulator shows no contrast, flicker or colour order.
+
+**The ambient accents (section 2a)** are measured the same way, `tools/lumilangcompare.py run base=backdrops-lift.lumi.json
+dot=backdrops-ambient_dot.lumi.json sweep=backdrops-ambient_sweep.lumi.json dot_in_cache=<held, not shipped> --board
+240-round --tiers host,c3`, and separately `--tiers s3` (esp32s3, quad PSRAM, cache on), state `{}` (nothing bound,
+`g.uptime` alone), no event: build `2904a1445+dirty`, c3 image `00500293c349`, s3 image `bf1e742773b5`. `dot_in_cache`
+is `drift_dot()`'s own `shapes` group passed to `wall()`'s `children` instead of beside the card - the misuse rule 10
+refuses, held only for this measurement, never shipped. Closes DEC-244's own gap (its esp32c3 figures were
+`[inferred]` from this guide's host-to-c3 ratio; these are `[meas, QEMU]`, real `-icount`, DEC-245): on the esp32c3
+`dot`'s idle frame is 0.14 M against `dot_in_cache`'s 0.11 M - no tax at all on this tier, since a no-PSRAM board
+never allocates the cache either placement would pay (`lumilang_cache.inc`); DEC-244's 35-55 % host-tier figure is real
+(confirmed here: host steady frame 72.9 k `dot` against 110 k `dot_in_cache`, +51 %) but is a host-harness artifact,
+not something a no-PSRAM board pays. The esp32s3 row is where nesting genuinely costs: `dot`'s box redraw is 0.82 M,
+`dot_in_cache`'s is 9.41 M (11.5x) - indistinguishable from a full first draw (9.36-9.39 M), the cache gone past its
+first paint. Full tables: `lumilangcompare`'s own JSON kept with this PR's measurement, not committed (one-off, over a
+held control document).

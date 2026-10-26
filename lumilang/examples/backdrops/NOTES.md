@@ -1,11 +1,12 @@
 # backdrops
 
-Twelve documents from one library. Eleven put the same reading card (a caption
+Fourteen documents from one library. Eleven put the same reading card (a caption
 and a bound value on a translucent `surface_1` card) over a different
-backdrop, so the renders differ in the backdrop alone; the twelfth,
-`surfaces`, puts the same materials on a button, a level bar and the box
-behind an arc. The glass wall is the page's main document; the others are
-`backdrops-<name>`. Each is a function of the shared generator
+backdrop, so the renders differ in the backdrop alone; `ambient_dot` and
+`ambient_sweep` put the same card over `lift`, so the renders differ in the
+accent alone; `surfaces` puts the same materials on a button, a level bar and
+the box behind an arc. The glass wall is the page's main document; the others
+are `backdrops-<name>`. Each is a function of the shared generator
 `_surfaces.py`, so a scene calls `lift()` or `dial_face()` instead of copying
 shapes.
 
@@ -55,6 +56,11 @@ shapes.
   platter dithers under its label, which is why the lit platter is flat.
 - **Blank is a choice.** `blank` is the page colour and nothing else: no
   node, no cache. It is the cheapest backdrop.
+- **An ambient accent is a sixth thing, not a material.** `ambient_dot` and `ambient_sweep` add one `shapes` group
+  that reads `g.uptime` beside the card, outside `lift`'s own `cache` box: a drifting dot and a turning highlight
+  line, the same construction as `instrument_radar`'s beam. Neither binds a fill, gradient or opacity key (DEC-234);
+  neither touches the fill kernel at all (`PANEL_FILL` level 0), so neither is ever refused on the esp32c3 the way
+  `dial`, `sunray`, `brushed`, `grille` and `screen` are.
 
 ## The recipes
 
@@ -72,6 +78,8 @@ shapes.
 | `state_dome` | a 34 mm dithered radial disc behind the reading, tint and strength stepping with `signal` |
 | `surfaces` | a platter (button), a level (bar) and a ring face (arc) under one band rule |
 | `blank` | the page colour |
+| `ambient_dot` | `lift`, plus a small `accent` dot drifting on a 32 %-radius circle, one lap every 6 s |
+| `ambient_sweep` | `lift`, plus a thin `accent` highlight line turning like a radar beam, one turn every 3 s |
 
 ## What it costs
 
@@ -109,6 +117,50 @@ A box that states a fill costs two event records and 28 B more than a plain
 box; the esp32c3 draws ramps and grain but no mark, so `dial`, `sunray`,
 `brushed`, `grille` and `screen` are refused there and `lift`, `glass`,
 `state_dome` and `surfaces` draw.
+
+## What the ambient accents cost
+
+`ambient_dot` and `ambient_sweep` are `lift` plus one accent, so the figure below is the accent's own marginal cost
+over `lift` (`base` in `tools/lumilangcompare.py run`'s own table), one document per tier/MEA-1, positive and restore
+controls both run: `dot`/`sweep` (the accent as a sibling of `wall()`, the shipped placement) and `dot_in_cache`
+(the same `drift_dot()` group passed to `wall()`'s own `children` instead - a misuse, not shipped, held only to
+measure the cache-placement finding). 240 round, `--board 240-round --frames 30`, state `{}` (no bound reading: the
+accents read `g.uptime` alone), no `--event` (there is nothing to patch).
+
+| | heap (marginal) | esp32c3 build (marginal) | esp32c3 first draw (marginal) | esp32c3 idle frame (one tick) | host steady frame (one tick) |
+|---|---:|---|---|---|---|
+| `drift_dot` | +464 B [meas, QEMU] | +0.22 M | +0.09 M (0.04 frame) | 0.14 M (0.06 frame) [meas, QEMU] | 72.9 k (0.03 frame) [meas, host] |
+| `radar_sweep` | +604 B [meas, QEMU] | +0.22 M | +0.12 M (0.05 frame) | 0.25 M (0.10 frame) [meas, QEMU] | 0.12 M (0.05 frame) [meas, host] |
+| `drift_dot`, misplaced inside `wall()`'s `cache` (not shipped) | +492 B [meas, QEMU] | +0.24 M | +0.09 M | 0.11 M (0.04 frame) [meas, QEMU] | 0.11 M (0.04 frame) [meas, host] |
+
+Both accents are `PANEL_FILL` level 0 (no gradient/fill_pattern key at all: the dot is a flat `background_color`, the
+sweep a `line`'s native stroke), so the esp32c3's manifest never refuses either, unlike five of the twelve recipes
+above. `base`'s own idle frame is 188 c3 instructions - the backdrop underneath costs nothing per tick on its own;
+every figure above is close to the whole per-tick cost of having an accent at all.
+
+**The cache-placement finding (DEC-244), measured for real (DEC-245), is tier-dependent - the real cost is on a PSRAM
+board, not the one DEC-244 measured.** The same four documents, `--tiers s3` (esp32s3, quad PSRAM, cache on), `--box`
+the whole screen (the default):
+
+| | esp32s3 idle frame (one tick) | esp32s3 box redraw |
+|---|---|---|
+| `base` (no accent) | 203 [meas, QEMU] | 0.75 M (0.30 frame) [meas, QEMU] |
+| `drift_dot` | 76.6 k (0.03 frame) [meas, QEMU] | 0.82 M (0.33 frame) [meas, QEMU] |
+| `drift_dot`, misplaced inside `wall()`'s `cache` | 97.9 k (0.04 frame) [meas, QEMU] | **9.41 M (3.76 frame)** [meas, QEMU] |
+
+On host Ir the misplaced control's *steady* per-tick cost is 51 % more than the shipped placement (110 k against
+72.9 k) - the same direction DEC-244's spike reported (35-55 % on its own host measurement) and still the reason
+rule 10 exists. On the real esp32c3 QEMU image that per-tick tax is not there at all: the control's idle frame
+measures *cheaper* (0.11 M against 0.14 M), because a no-PSRAM board never allocates the cache either placement
+would pay (`lumilang_cache.inc`, rule 6) - the host tier's extra cost is its own cache bookkeeping, not something a
+no-PSRAM board pays, and DEC-244's esp32c3 number (inferred from this guide's host-to-c3 ratio) does not hold as
+measured. **What is real, on the board where the cache is real:** the esp32s3 table above shows the misplaced
+accent's own per-tick cost stays the same order (0.10 M either way - the moving group draws itself fresh regardless
+of nesting), but a full redraw of the backdrop's area afterwards costs 9.41 M misplaced against 0.82 M correct
+(11.5x) - indistinguishable from `base`'s own first draw (9.36-9.39 M, BACKDROPS.md section 6). The cache drew once,
+then never again: on a PSRAM board rule 10 is not a percentage, it is the entire benefit of `cache` traded away for
+every later redraw of that area, triggered by anything that invalidates it (a page shown again, a sibling resize)
+for as long as the misplaced accent keeps moving.
 
 ## Look at
 

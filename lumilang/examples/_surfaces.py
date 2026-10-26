@@ -5,8 +5,10 @@ A **material** is a class body for LumiLang's fill kernel (UI-134): a ramp, a wa
 a grille, a halftone screen. One node paints it, whatever the number of marks, so it goes on any box-shaped node: the
 wall, a plate, a button's platter, a level bar's column, the box behind an arc. A **surface** is where a material is
 placed: `wall()` (the whole page, cached), `plate()` and `band()` (a confined region), `platter()` (a button), `level()`
-(a bar as a column of liquid) and `ring_face()` (the arc's own box). A **recipe** returns a `Recipe(wall, classes,
-components)` for `document()`.
+(a bar as a column of liquid) and `ring_face()` (the arc's own box). An **ambient accent** (`drift_dot()`,
+`radar_sweep()`) is a sixth, different thing: a tiny sibling that reads `g.uptime` to look alive, never a material
+and never inside a `wall()`'s cache (DEC-244). A **recipe** returns a `Recipe(wall, classes, components)` for
+`document()`.
 
 The references the library is drawn from: watch dials (sunray, guilloché and côtes are confined to the dial face,
 read by light, never under the numerals), automotive clusters and the Nest thermostat (a dark neutral ground lit
@@ -199,6 +201,37 @@ def ring_face(material, ring):
     """An arc whose own box carries a material: the dome sits inside the ring, confined by its box, the arc's stroke
     over it. The arc's stroke itself takes a flat `arc_color` only (SPEC.md): a ramp along the sweep is not drawable."""
     return {**ring, **material, "border_radius": CIRCLE}
+
+
+# ---------------------------------------------------------------- ambient accents --------------------------------
+# A sixth place, past the five surfaces: a tiny sibling `shapes` group (the one place `g.uptime` re-reads every
+# frame, not just on a state patch) that moves to look alive, never a material. Call beside the card, never inside
+# `wall()`'s own children: that nests it in the cache, which BACKDROPS.md section 2a explains and measures (DEC-244).
+
+def _turn_angle(period_ms, phase_ms):
+    """One pass 0..360 every `period_ms` of `g.uptime`, offset by `phase_ms` so two accents never lock in step."""
+    return {"expr": f"(g.uptime + {phase_ms}) % {period_ms} / {period_ms} * 360"}
+
+
+def drift_dot(radius=32, period_ms=6000, size="2.4mm", color="accent", phase_ms=0, at=(50, 50), box="100%"):
+    """A small dot drifting on a circle: the cheapest "alive" accent, read as motion rather than as a value. `radius`
+    is the orbit's radius, percent of its own group (50 reaches the group's own edge); `period_ms` is one full lap;
+    `color` a theme token, never hex. `at`/`box` place and size the group itself (library rule 2's "never full-bleed
+    under text" applies here too: `at`/`radius`/`box` default to the whole page centred, so keep a card clear of them
+    (the backdrops gallery places its demo in a corner, `at=(20, 20), box="30%"`)."""
+    dot = {"type": "box", "at": {"radius": radius, "angle": _turn_angle(period_ms, phase_ms)}, "width": size, "height": size,
+           "style": {"background_color": color, "border_radius": CIRCLE}}
+    return group([dot], id="accent_dot", at=list(at), width=box, height=box)
+
+
+def radar_sweep(reach=40, period_ms=3000, stroke="1.4mm", color="accent", alpha=35, phase_ms=0, at=(50, 50), box="100%"):
+    """A thin highlight line turning about its own group's centre like a radar sweep (`instrument_radar`'s beam, over
+    a backdrop rather than a scope). `reach` is the line's length, percent of its own group (50 reaches the group's
+    own edge); `period_ms` one full turn; `alpha` keeps it a highlight, not a spoke (compare `fill_pattern: "spokes"`,
+    a static mark, never a moving one). `at`/`box` as `drift_dot`."""
+    sweep = {"type": "line", "points": [[50, 50], [50, 50 - reach]], "rotate": _turn_angle(period_ms, phase_ms),
+             "style": {"stroke_color": color, "stroke_width": stroke, "opacity": alpha}}
+    return group([sweep], id="accent_sweep", at=list(at), width=box, height=box)
 
 
 # ---------------------------------------------------------------- foreground -------------------------------------
