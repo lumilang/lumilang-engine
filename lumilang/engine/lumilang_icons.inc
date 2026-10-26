@@ -23,6 +23,7 @@ static ram_icon_t *s_ram_icons;
 static lumilang_icon_t s_ram_ids;
 static uint32_t s_ram_clock;
 
+/* @cost O(icons) per call; icons = entries held, one per name; no cap but the heap */
 static ram_icon_t *ram_icon_of(lumilang_icon_t h)
 {
     ram_icon_t *e = s_ram_icons;
@@ -30,6 +31,7 @@ static ram_icon_t *ram_icon_of(lumilang_icon_t h)
     return e;
 }
 
+/* @cost O(icons) per call; as ram_icon_of */
 static size_t ram_icon_free(ram_icon_t *e)
 {
     ram_icon_t **at = &s_ram_icons;
@@ -42,12 +44,14 @@ static size_t ram_icon_free(ram_icon_t *e)
 }
 
 /* The entry `h` is still being put into, or NULL. */
+/* @cost O(icons) per call; as ram_icon_of */
 static ram_icon_t *ram_put_of(lumilang_icon_t h)
 {
     ram_icon_t *e = ram_icon_of(h);
     return e && !e->whole ? e : NULL;
 }
 
+/* @cost O(icons x name) per get; name = a key's bytes; icons as ram_icon_of */
 static const lv_image_dsc_t *ram_get(const char *name, size_t n, lumilang_icon_t *held)
 {
     for (ram_icon_t *e = s_ram_icons; e; e = e->next) {
@@ -73,6 +77,7 @@ static lumilang_icon_t ram_put_begin(const char *name, size_t n, size_t len, uns
     return e->id;
 }
 
+/* @cost O(icons + n) per chunk; n = the chunk's bytes; icons as ram_icon_of */
 static bool ram_put_write(lumilang_icon_t h, const uint8_t *chunk, size_t n)
 {
     ram_icon_t *put = ram_put_of(h);
@@ -82,6 +87,7 @@ static bool ram_put_write(lumilang_icon_t h, const uint8_t *chunk, size_t n)
     return fits;
 }
 
+/* @cost O(icons) per call; as ram_icon_free */
 static void ram_put_abort(lumilang_icon_t h)
 {
     ram_icon_t *put = ram_put_of(h);
@@ -89,6 +95,7 @@ static void ram_put_abort(lumilang_icon_t h)
 }
 
 /* Whole, and the header promises exactly the bytes put: filed; else aborted. */
+/* @cost O(icons) per call; as ram_put_of */
 static bool ram_put_end(lumilang_icon_t h)
 {
     ram_icon_t *put = ram_put_of(h);
@@ -104,6 +111,7 @@ static bool ram_put_end(lumilang_icon_t h)
 }
 
 /* Unheld, it stays until reclaimed; a pinned one was its holder's alone and goes now. */
+/* @cost O(icons) per release; as ram_icon_of */
 static void ram_release(lumilang_icon_t h)
 {
     ram_icon_t *e = ram_icon_of(h);
@@ -112,6 +120,7 @@ static void ram_release(lumilang_icon_t h)
     else e->idle_since = ++s_ram_clock;
 }
 
+/* @cost O(icons^2) per reclaim; each pass scans the list for the oldest idle entry and frees it */
 static size_t ram_reclaim(size_t need)
 {
     size_t freed = 0;
@@ -136,6 +145,7 @@ const lumilang_icon_store_t lumilang_icons_ram = {
 static const lumilang_icon_store_t *s_icons = &lumilang_icons_ram;
 
 /* `{"expr": S}` under `at` with S a number or arithmetic on numbers: set with the icons, before any document is read. */
+/* @cost O(len) per call; len <= 200 (expr.maxLength) */
 static bool plain_decimal(const char *src, unsigned len)
 {
     unsigned i = 0, dots = 0;
@@ -143,6 +153,7 @@ static bool plain_decimal(const char *src, unsigned len)
     return i == len && dots && len < 24 && src[0] != '.' && src[len - 1] != '.';   /* lumiv_dbl() reads 31 characters */
 }
 
+/* @cost O(len) per call; as plain_decimal */
 static int fold_at_expr(const char *src, unsigned len, int32_t *iv)
 {
     if (plain_decimal(src, len)) return 2;

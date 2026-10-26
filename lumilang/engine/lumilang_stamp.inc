@@ -40,6 +40,7 @@ static bool stamp_same(stamp_t s, uint32_t rec)
     return (rec & STAMP_HAS) && s.n == (uint16_t) rec && s.o == (char) ((rec >> 16) & 0xffu);
 }
 
+/* @cost O(1) per call; bounded: a failed compare-and-swap retries once per racing writer */
 static void clock_see(uint16_t n)
 {
     uint32_t c = atomic_load(&s_clock);
@@ -55,6 +56,7 @@ static uint16_t clock_tick(void)
     return n ? n : (uint16_t) (atomic_fetch_add(&s_clock, 1u) + 1u);   /* 0 means "no stamp" on the wire */
 }
 
+/* @cost O(keys) per call; keys <= LUMILANG_SHARED_MAX */
 static int shared_index(const char *name, unsigned len)
 {
     uint32_t h = lumim_fnv(LUMIM_FNV0, name, len);
@@ -65,6 +67,7 @@ static int shared_index(const char *name, unsigned len)
 }
 
 /* A new document: its `shared` array is the list, and every record starts empty. */
+/* @cost O(entries^2) per document; entries <= 4 (schema maxItems), lumiv_at walks i siblings */
 static void shared_set(lumiv_t arr)
 {
     atomic_store(&s_n_shared, 0);
@@ -82,6 +85,7 @@ static void shared_set(lumiv_t arr)
 }
 
 /* "p41": an origin and a counter, as a state names each shared key's own stamp. */
+/* @cost O(1) per call; bounded: len <= 6 */
 static stamp_t stamp_of_text(lumiv_t v)
 {
     unsigned len = 0;
@@ -96,6 +100,7 @@ static stamp_t stamp_of_text(lumiv_t v)
 }
 
 /* `~o` and `~n`: the message's own stamp. */
+/* @cost O(members) per message; members = the message's, lumiv_get_name walks them */
 static stamp_t stamp_of_message(lumiv_t root)
 {
     lumiv_t o = lumiv_get_name(root, "~o", 2), n = lumiv_get_name(root, "~n", 2);
@@ -108,6 +113,7 @@ static stamp_t stamp_of_message(lumiv_t root)
 /* Whether to apply a dn/ state or patch, on the network task, before it is folded into the one the UI takes.
  * A message naming a shared key older than the record is dropped whole (patches hold shared keys only;
  * a state's other keys come again with the next message). An unstamped one is first, as of now. */
+/* @cost O(members x keys) per message; members = the message's, keys <= LUMILANG_SHARED_MAX */
 bool lumilang_stamp_admit(const luminode_doc_t *d)
 {
     if (!d) return true;
@@ -140,6 +146,7 @@ bool lumilang_stamp_admit(const luminode_doc_t *d)
 }
 
 /* A gesture wrote `from`: the counter for the emit that reports it, or 0 when `from` is no shared key. */
+/* @cost O(keys) per emit; as shared_index */
 unsigned lumilang_stamp_emit(const char *from, char *origin)
 {
     int i = from ? shared_index(from, (unsigned) strlen(from)) : -1;
@@ -151,6 +158,7 @@ unsigned lumilang_stamp_emit(const char *from, char *origin)
 }
 
 /* An admitted remote change is waiting for the next state: an identical one is not a skip then. */
+/* @cost O(keys) per call; keys <= LUMILANG_SHARED_MAX */
 static bool shared_pending(void)
 {
     unsigned cnt = atomic_load(&s_n_shared);
@@ -160,6 +168,7 @@ static bool shared_pending(void)
 }
 
 /* The admitted remote changes since the last state: bit i for shared key i, and cleared. */
+/* @cost O(keys) per call; keys <= LUMILANG_SHARED_MAX */
 static uint32_t shared_adopted(void)
 {
     uint32_t bits = 0;

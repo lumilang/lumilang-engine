@@ -26,6 +26,7 @@ static int      s_g_patches;          /* lumilang_values_debug() */
 
 _Static_assert(LUMILANG_GLOBAL_MAX <= 16, "s_g_want is one bit per slot");
 
+/* @cost O(slots) per call; slots <= LUMILANG_GLOBAL_MAX */
 static global_t *global_slot(const char *key, unsigned len)
 {
     for (global_t *g = s_global; g < s_global + s_n_global; g++)
@@ -34,11 +35,13 @@ static global_t *global_slot(const char *key, unsigned len)
 }
 
 /* The member of a document's `globals` (`decl`) naming `name`: a declared global, read from the host. */
+/* @cost O(keys) per call; bounded: the keys of a `globals` object */
 static lumiv_t global_decl(lumiv_t decl, const char *name, unsigned len)
 {
     return lumiv_ok(decl) ? lumiv_get_name(decl, name, len) : lumiv_none();
 }
 
+/* @cost O(slots x keys) per screen build; slots <= LUMILANG_GLOBAL_MAX, keys as global_decl */
 static uint16_t global_want_of(lumiv_t decl)
 {
     uint16_t m = 0;
@@ -65,6 +68,7 @@ static int global_member(char *out, size_t cap, const global_t *g, bool first)
 }
 
 /* The values tree, parsed again when a value moved; never mid-read: only here and before a build. */
+/* @cost O(slots x len) per refresh; slots <= LUMILANG_GLOBAL_MAX, len <= LUMILANG_GLOBAL_STR; as global_member */
 static void global_refresh(void)
 {
     if (!s_g_stale) return;
@@ -83,6 +87,7 @@ static void global_refresh(void)
 }
 
 /* A name a document declares in `globals`: the host's value, else the declared default. */
+/* @cost O(keys) per call; as global_decl */
 static bool global_of(lumiv_t decl, const char *name, unsigned len, lumiv_t *out)
 {
     lumiv_t d = global_decl(decl, name, len);
@@ -92,6 +97,7 @@ static bool global_of(lumiv_t decl, const char *name, unsigned len, lumiv_t *out
     return true;
 }
 
+/* @cost O(keys) per call; as global_decl */
 static bool global_is(lumiv_t decl, const char *name, unsigned len)
 {
     return lumiv_ok(global_decl(decl, name, len));
@@ -99,6 +105,7 @@ static bool global_is(lumiv_t decl, const char *name, unsigned len)
 
 /* Before a screen build reads anything: the host hears what the document wants first, so the
  * build reads values fed for it rather than a second pass patching them in. */
+/* @cost O(slots x keys + members x slots) per screen build; members = a document's `globals`; as global_want_of, global_slot */
 static void global_before_build(lumiv_t decl, uint64_t fp, bool screen)
 {
     global_refresh();
@@ -122,6 +129,7 @@ static void global_before_build(lumiv_t decl, uint64_t fp, bool screen)
 }
 
 /* The key's slot, made on first use; NULL (logged) when it does not fit. */
+/* @cost O(slots + keys) per call; as global_slot, global_decl */
 static global_t *global_take(const char *key)
 {
     size_t len = key ? strlen(key) : 0;
@@ -141,6 +149,7 @@ static global_t *global_take(const char *key)
 }
 
 /* `key` holds `kind` (`num` or `str`) from now: the tree is behind, and a wanted one is due a patch. */
+/* @cost O(slots) per call; as global_take */
 static bool global_store(const char *key, uint8_t kind, double num, const char *str)
 {
     global_t *g = global_take(key);
@@ -159,8 +168,11 @@ static bool global_store(const char *key, uint8_t kind, double num, const char *
     return true;
 }
 
+/* @cost O(slots) per call; as global_store */
 bool lumilang_value_set_number(const char *key, double v) { return global_store(key, G_NUM, v, NULL); }
+/* @cost O(slots) per call; as global_store */
 bool lumilang_value_set_string(const char *key, const char *s) { return s ? global_store(key, G_STR, 0, s) : false; }
+/* @cost O(slots) per call; as global_store */
 bool lumilang_value_clear(const char *key) { return global_store(key, G_UNSET, 0, NULL); }
 
 /* @cost O(LUMILANG_GLOBAL_MAX) per call; bounded: 16 slots */
@@ -173,6 +185,7 @@ bool lumilang_value_get(const char *key, double *number, const char **text)
     return true;
 }
 
+/* @cost O(slots) per call; as global_slot */
 bool lumilang_value_wanted(const char *key)
 {
     global_t *g = key ? global_slot(key, (unsigned) strlen(key)) : NULL;
@@ -181,6 +194,7 @@ bool lumilang_value_wanted(const char *key)
 
 void lumilang_values_on_want(void (*cb)(void)) { s_g_want_cb = cb; }
 
+/* @cost O(fp x names + groups x shapes x ptx x instr) per host feed; as fast_patch */
 int lumilang_values_apply(void)
 {
     if (!s_g_moved) return 0;
@@ -199,6 +213,7 @@ int lumilang_values_apply(void)
     return 2;
 }
 
+/* @cost O(members x slots + len) per call; members = the object's keys, slots <= LUMILANG_GLOBAL_MAX, len = the JSON's bytes */
 int lumilang_values_set_json(const char *json)
 {
     luminode_doc_t *d = json ? luminode_parse(json, strlen(json), NULL) : NULL;

@@ -7,10 +7,7 @@
 
 /* ------------------------------------------------------------- entry ------ */
 
-/* A size class is a PHYSICAL size, in units of TOUCH.md rule 1's 7 mm floor.
- * UI-5's `need` is the argument and is worth reading before moving a boundary.
- * A panel told no density is graded against lumilang.h's default.
- * @req UI-5 @req UI-7 */
+/* A size class is a physical size in units of TOUCH.md rule 1's 7 mm floor (UI-5 `need`); a panel told no density gets lumilang.h's default. @req UI-5 @req UI-7 */
 #define CLASS_COMPACT_MM  42.0
 #define CLASS_WIDE_MM    100.0
 
@@ -18,9 +15,7 @@
 static void classes_of(int32_t w, int32_t h, bool active[N_CLASSES])
 {
     int32_t lo = LUMILANG_UNPX(w < h ? w : h), hi = LUMILANG_UNPX(w > h ? w : h);
-    /* `round` is the one class that is not a function of the resolution, and
-     * for a long time nothing set it: a 466x466 round panel came out
-     * regular,landscape. */
+    /* `round` is not a function of the resolution: the panel tells it, or a 466x466 round one comes out regular,landscape. */
     active[0] = s_round;                     /* round    */
     double lo_mm = lo * 25.4 / s_dpi, hi_mm = hi * 25.4 / s_dpi;
     active[1] = lo_mm < CLASS_COMPACT_MM;                     /* compact  */
@@ -73,6 +68,7 @@ static uint32_t scroll_key(lv_obj_t *o, uint32_t up, uint32_t at)
 }
 
 /* A list item's `key`, else `id`, in state; 0 for none. */
+/* @cost O(keys) per call; bounded: an item's keys */
 static uint32_t virt_key_at(lumiv_t item)
 {
     lumiv_t k = lumiv_get_name(item, "key", 3);
@@ -95,6 +91,7 @@ static bool keeps(lv_obj_t *o)
 }
 
 /* The first child in view along the axis, its place and how far the view starts into it. */
+/* @cost O(children) per call; children = a container's */
 static lv_obj_t *first_in_view(lv_obj_t *o, bool x, uint32_t *at, int32_t *off)
 {
     lv_area_t view, a;
@@ -117,6 +114,7 @@ static lv_obj_t *first_in_view(lv_obj_t *o, bool x, uint32_t *at, int32_t *off)
 }
 
 /* A list's item in view is its own logical one, not what its window's coordinates say (#186). */
+/* @cost O(items) per call; items = the list's, lumiv_at walks view_first siblings */
 static void keep_virt(const lumilang_virt_state_t *vt, scroll_pos_t *k)
 {
     int32_t px = vt->scroll_x ? k->x : k->y;
@@ -126,6 +124,7 @@ static void keep_virt(const lumilang_virt_state_t *vt, scroll_pos_t *k)
     k->item = s ? s : KEY_BY_INDEX;
 }
 
+/* @cost O(children + items) per scroller; as first_in_view, keep_virt */
 static void keep_one(lv_obj_t *o, uint32_t key)
 {
     if (!lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) || s_n_keep >= LUMILANG_MAX_SCROLL_KEEP) return;
@@ -144,6 +143,7 @@ static void keep_one(lv_obj_t *o, uint32_t key)
 }
 
 /* Where the kept item starts now, as this container's scroll offset. */
+/* @cost O(children + items x keys) per scroller; items = the list's, keys as virt_key_at */
 static bool anchor_px(lv_obj_t *o, const scroll_pos_t *k, bool x, int32_t *px)
 {
     const lumilang_virt_state_t *vt = event_user_data(o, virt_scroll_cb);
@@ -173,6 +173,7 @@ static bool anchor_px(lv_obj_t *o, const scroll_pos_t *k, bool x, int32_t *px)
     return false;
 }
 
+/* @cost O(children + items x keys) per scroller; as anchor_px; bounded: s_keep holds <= LUMILANG_MAX_SCROLL_KEEP */
 static void restore_one(lv_obj_t *o, uint32_t key)
 {
     if (!lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE)) return;
@@ -193,6 +194,7 @@ static void restore_one(lv_obj_t *o, uint32_t key)
 }
 
 /* `fn` on `o` and every node under it, each with its key. */
+/* @cost O(nodes) per screen replace, plus fn at each node (a pointer, not scanned): keep_one, restore_one */
 static void walk_keys(lv_obj_t *o, uint32_t key, void (*fn)(lv_obj_t *, uint32_t))
 {
     fn(o, key);
@@ -203,19 +205,14 @@ static void walk_keys(lv_obj_t *o, uint32_t key, void (*fn)(lv_obj_t *, uint32_t
     }
 }
 
+/* @cost O(nodes) per screen replace; as walk_keys */
 static void collect_scroll(lv_obj_t *scr) { walk_keys(scr, 0, keep_one); }
+/* @cost O(nodes) per screen replace; as walk_keys */
 static void restore_scroll(lv_obj_t *scr) { walk_keys(scr, 0, restore_one); }
 
 /* ------------------------------------- a refresh that changed nothing ----- */
 
-/* What produced the screen that is up, so rendering it again can be nothing.
- *
- * A rebuild landing between a press and its release LOSES THE TAP: the object
- * the press went to is gone when the release arrives, which presents as "the
- * button did nothing" while the screen looks correct.
- *
- * The retained parsed document has a second job: DEV-9 rebuilds directly from
- * it after a refused replacement. */
+/* What produced the screen that is up, so rendering it again is nothing: a rebuild between a press and its release loses the tap; DEV-9 rebuilds from the retained document. */
 static lv_obj_t *s_tracked_scr;        /* NULL when this file has no screen */
 static int32_t s_key_w, s_key_h, s_key_bar;
 static int s_key_dpi;
@@ -226,14 +223,7 @@ static void layers_clear(void);
 
 static void forget_document(void);
 
-/* The tracked screen was deleted by somebody who is not lumilang_load(); a
- * render never reaches this body, because both orderings clear s_tracked_scr
- * before deleting the old screen.
- *
- * Releasing the retained set here is safe because nothing that outlives this
- * callback points into it: every LV_EVENT_DELETE callback this file installs
- * was read and none reads the document, so LVGL's callback ordering does not
- * matter. s_last_report is NOT cleared - it holds no pointer into it. */
+/* A tracked screen deleted by somebody but lumilang_load() (a render clears s_tracked_scr first): no DELETE callback reads the document, so freeing it is safe; s_last_report stays. */
 static void on_screen_deleted(lv_event_t *e)
 {
     if (lv_event_get_target(e) == s_tracked_scr) {
@@ -245,8 +235,7 @@ static void on_screen_deleted(lv_event_t *e)
     }
 }
 
-/* A copy and not the caller's pointer: the caller owns a stack variable, gone
- * by the time a dump is taken. */
+/* A copy, not the caller's pointer: that is a stack variable, gone by the time a dump is taken. */
 static lumilang_report_t s_last_report;
 static bool s_have_last_report;
 
@@ -277,8 +266,7 @@ int lumilang_bar_inset(void)
     return (int) s_bar_inset;
 }
 
-/* Told, like the shape: the renderer cannot derive it and a checker has to know
- * whether the bottom of the glass is a bar, a pill or strips. */
+/* Told, like the shape: the renderer cannot derive whether the bottom of the glass is a bar, a pill or strips. */
 static const char *const NAV_MODES[] = { "gesture", "buttons", "edge" };
 static uint8_t s_nav;
 
