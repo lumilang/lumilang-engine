@@ -198,29 +198,32 @@ enum lumilang_key {
     LUMIK_LEAD                      = 184,   /* "lead" */
     LUMIK_SIDE                      = 185,   /* "side" */
     LUMIK_HIT_ITEMS                 = 186,   /* "hit_items" */
-    LUMIK_PLACEHOLDER               = 187,   /* "placeholder" */
-    LUMIK_MAX_LENGTH                = 188,   /* "max_length" */
-    LUMIK_MIN_LENGTH                = 189,   /* "min_length" */
-    LUMIK_SUBMIT                    = 190,   /* "submit" */
-    LUMIK_DECIMALS                  = 191,   /* "decimals" */
-    LUMIK_OPTIONS                   = 192,   /* "options" */
-    LUMIK_LABEL                     = 193,   /* "label" */
-    LUMIK_PATTERN                   = 194,   /* "pattern" */
-    LUMIK_DIGITS                    = 195,   /* "digits" */
-    LUMIK_GRADIENT_SHAPE            = 196,   /* "gradient_shape" */
-    LUMIK_GRADIENT_VIA              = 197,   /* "gradient_via" */
-    LUMIK_GRADIENT_VIA_AT           = 198,   /* "gradient_via_at" */
-    LUMIK_FILL_DITHER               = 199,   /* "fill_dither" */
-    LUMIK_FILL_GRAIN                = 200,   /* "fill_grain" */
-    LUMIK_FILL_SEED                 = 201,   /* "fill_seed" */
-    LUMIK_FILL_PATTERN              = 202,   /* "fill_pattern" */
-    LUMIK_FILL_LEVEL                = 203,   /* "fill_level" */
-    LUMIK_FILL_PITCH                = 204,   /* "fill_pitch" */
-    LUMIK_FILL_ANGLE                = 205,   /* "fill_angle" */
-    LUMIK_FILL_JITTER               = 206,   /* "fill_jitter" */
-    LUMIK_FILL_ALPHA                = 207,   /* "fill_alpha" */
-    LUMIK_FILL_COUNT                = 208,   /* "fill_count" */
-    LUMIK__COUNT = 209,
+    LUMIK_LIE                       = 187,   /* "lie" */
+    LUMIK_PLACEHOLDER               = 188,   /* "placeholder" */
+    LUMIK_MAX_LENGTH                = 189,   /* "max_length" */
+    LUMIK_MIN_LENGTH                = 190,   /* "min_length" */
+    LUMIK_SUBMIT                    = 191,   /* "submit" */
+    LUMIK_DECIMALS                  = 192,   /* "decimals" */
+    LUMIK_OPTIONS                   = 193,   /* "options" */
+    LUMIK_LABEL                     = 194,   /* "label" */
+    LUMIK_PATTERN                   = 195,   /* "pattern" */
+    LUMIK_DIGITS                    = 196,   /* "digits" */
+    LUMIK_GRADIENT_SHAPE            = 197,   /* "gradient_shape" */
+    LUMIK_GRADIENT_VIA              = 198,   /* "gradient_via" */
+    LUMIK_GRADIENT_VIA_AT           = 199,   /* "gradient_via_at" */
+    LUMIK_FILL_DITHER               = 200,   /* "fill_dither" */
+    LUMIK_FILL_GRAIN                = 201,   /* "fill_grain" */
+    LUMIK_FILL_SEED                 = 202,   /* "fill_seed" */
+    LUMIK_FILL_PATTERN              = 203,   /* "fill_pattern" */
+    LUMIK_FILL_LEVEL                = 204,   /* "fill_level" */
+    LUMIK_FILL_PITCH                = 205,   /* "fill_pitch" */
+    LUMIK_FILL_ANGLE                = 206,   /* "fill_angle" */
+    LUMIK_FILL_JITTER               = 207,   /* "fill_jitter" */
+    LUMIK_FILL_ALPHA                = 208,   /* "fill_alpha" */
+    LUMIK_FILL_COUNT                = 209,   /* "fill_count" */
+    LUMIK_FILL_GLOW                 = 210,   /* "fill_glow" */
+    LUMIK_FILL_BLUR                 = 211,   /* "fill_blur" */
+    LUMIK__COUNT = 212,
 };
 
 /* A value drawn from a closed vocabulary the schema states, or
@@ -400,7 +403,7 @@ enum lumilang_value {
 
 /* What the generator found in the schema. A test asserts these, so
  * a schema that grows a key without a regeneration is caught. */
-#define LUMILANG_N_KEYS      207
+#define LUMILANG_N_KEYS      210
 #define LUMILANG_N_VALUES    152
 #define LUMILANG_N_PATTERNS  7
 #define LUMILANG_N_VOCABS    36

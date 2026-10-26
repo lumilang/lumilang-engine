@@ -41,6 +41,8 @@ typedef struct {
     uint8_t grain, seed, level, pitch;   /* grain 0-20 %, level 1-99 %, pitch 2-64 px */
     uint8_t angle_step, jitter, alpha, count;   /* angle 0-3 (x 45 degrees), jitter 0-100 %, alpha 1-100 %, spokes 2-128 */
     uint8_t via_at;                      /* the middle stop's place, 1-99 % */
+    uint8_t glow;                        /* fill_glow: 0-100 %, 0 off - a radial alpha halo, independent of ramp or mark */
+    uint8_t blur;                        /* fill_blur: 0-100 %, 0 off - softens a mark's own edge (lines, grid, rings, spokes) */
 } paint_recipe_t;
 
 #define PAINT_CHUNK 32
@@ -56,6 +58,7 @@ typedef struct {
     int32_t step_x, step_y;           /* linear: the parameter per pixel, in Q12 */
     int32_t reach, step_r;            /* radial: the half-pixel radius that ends the ramp, and the parameter per unit */
     int32_t period, mark_width, offset_max, dot_radius2, streak_gain, ink_alpha, level16;
+    int32_t blur_soft;                /* fill_blur in phase units: 0 keeps the hard step */
 } paint_frame_t;
 
 static const uint8_t PAINT_BAYER[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
@@ -130,6 +133,8 @@ static void paint_frame_make(paint_frame_t *frame, const paint_recipe_t *recipe,
     frame->ink_alpha = recipe->alpha * 255 / 100;
     frame->streak_gain = recipe->level * recipe->alpha * 256 / 10000;
     frame->level16 = (recipe->level * 16 + 50) / 100;
+    frame->blur_soft = recipe->blur ? (frame->period * recipe->blur) / 200 : 0;
+    if (recipe->blur && frame->blur_soft < 1) frame->blur_soft = 1;
 }
 
 /* The ramp's colour at parameter `parameter`, each channel in 5-6-5 units with eight fraction bits. */
@@ -165,6 +170,31 @@ static void paint_radius_run(const paint_frame_t *frame, int32_t column, int32_t
         square += 4 * dx + 4;
         while ((root + 1) * (root + 1) <= square) root++;
         while (root * root > square) root--;
+    }
+}
+
+/* `count` pixels of row `row`'s glow coverage from column `column`, as a fraction of the node's own opacity (0..255):
+ * 255 at the box's centre, fading by `glow` percent of the way to 0 at `reach` (half the shorter side) - the same
+ * radius sweep a radial ramp's colour already runs, reused for alpha instead. 255 everywhere (a no-op multiplier)
+ * when the fill states no glow, so an unchanged document costs exactly what it did before this existed. */
+/* @cost O(count) per call; count <= 800, the same sweep as paint_radius_run's own */
+static void paint_glow_row(const paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint8_t *out)
+{
+    int32_t radius[PAINT_CHUNK];
+    int32_t glow = frame->recipe->glow;
+    if (!glow) {
+        memset(out, 255, (size_t) count);
+        return;
+    }
+    for (int32_t done = 0; done < count; done += PAINT_CHUNK) {
+        int32_t length = count - done < PAINT_CHUNK ? count - done : PAINT_CHUNK, at = column + done;
+        paint_radius_run(frame, at, row, length, radius);
+        for (int32_t index = 0; index < length; index++) {
+            int32_t r = radius[index] > frame->reach ? frame->reach : radius[index];
+            int32_t parameter = (r * frame->step_r) >> 12;          /* 0..4095, a radial ramp's own scale */
+            int32_t fade = 255 - (parameter * glow * 255) / (4095 * 100);
+            out[done + index] = (uint8_t) (fade < 0 ? 0 : fade > 255 ? 255 : fade);
+        }
     }
 }
 
@@ -204,7 +234,10 @@ static inline int32_t paint_line_key(const paint_frame_t *frame, int32_t index)
     return (int32_t) ((paint_hash(index, 3, recipe->seed) >> 16) * (uint32_t) (frame->offset_max + 1) >> 16);
 }
 
-/* How opaque the mark is `phase` into a line whose key is `key`; 0 off it. */
+/* How opaque the mark is `phase` into a line whose key is `key`; 0 off it, `ink_alpha` dead centre.
+ * `fill_blur` (frame->blur_soft > 0) turns the mark's two edges - the step up at phase 0 and the step down at
+ * mark_width - from a hard line into a linear fade of that many phase units each side, the cheap stand-in for a
+ * real per-pixel blur (no neighbour pixel is read, cost stays O(1) here). 0 keeps today's hard step exactly. */
 static inline int32_t paint_line_alpha(const paint_frame_t *frame, int32_t key, int32_t phase)
 {
 #if PAINT_WITH_STREAKS
@@ -212,7 +245,13 @@ static inline int32_t paint_line_alpha(const paint_frame_t *frame, int32_t key, 
 #endif
     phase -= key;
     if (phase < 0) phase += frame->period;
-    return phase < frame->mark_width ? frame->ink_alpha : 0;
+    int32_t soft = frame->blur_soft;
+    if (!soft) return phase < frame->mark_width ? frame->ink_alpha : 0;
+    int32_t inside = phase < frame->mark_width;
+    int32_t near_a = inside ? phase : phase - frame->mark_width, near_b = inside ? frame->mark_width - phase : frame->period - phase;
+    int32_t distance = (inside ? 1 : -1) * (near_a < near_b ? near_a : near_b);
+    int32_t alpha = frame->ink_alpha / 2 + (distance * frame->ink_alpha) / (2 * soft);
+    return alpha < 0 ? 0 : alpha > frame->ink_alpha ? frame->ink_alpha : alpha;
 }
 
 /* One line's key held while the index stays: a row of streaks takes one hash, not one a pixel. */

@@ -1026,6 +1026,8 @@
     "fill_jitter",
     "fill_alpha",
     "fill_count",
+    "fill_glow",
+    "fill_blur",
     "color",
     "tint",
     "border_color",

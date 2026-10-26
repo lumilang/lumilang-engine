@@ -38,7 +38,7 @@ typedef struct {
     lv_opa_t opacity;              /* the fill's: the node's `background_opacity` */
 } paint_t;
 
-_Static_assert(LUMIK_FILL_COUNT == LUMIK_GRADIENT_SHAPE + 12, "a fill's keys are the schema's last thirteen, in a row");
+_Static_assert(LUMIK_FILL_BLUR == LUMIK_GRADIENT_SHAPE + 14, "a fill's keys are the schema's last fifteen, in a row");
 
 #ifndef LUMILANG_LVGL_MOCK
 /* A colour LVGL draws from an RGB565 pixel. */
@@ -113,6 +113,29 @@ static void paint_frame_open(paint_frame_t *frame, paint_recipe_t *recipe, const
 }
 #endif
 
+/* The row's coverage: LVGL's own corner mask where the row crosses it, folded with fill_glow's own alpha when the
+ * fill states one - one combined array either way, so the caller's blend path never sees which gave it. `glow_buf`
+ * NULL (the fill states no glow) costs this nothing beyond the mask it already paid for. False (nothing in `*cover`)
+ * when the mask leaves the row fully transparent: the caller draws nothing. */
+/* @cost O(w) per row; w <= 800; the mask's own cost plus, with glow, paint_glow_row's (same order as a radial ramp's) */
+static bool paint_row_cover(const paint_frame_t *frame, const lv_area_t *box, rast_clip_t *clip, lv_opa_t *glow_buf,
+                            int32_t x, int32_t y, int32_t count, const lv_opa_t **cover)
+{
+    *cover = NULL;
+    if (clip && (y < clip->rect.y1 + clip->rout || y > clip->rect.y2 - clip->rout)) {
+        memset(clip->buf, LV_OPA_COVER, (size_t) count);
+        lv_draw_sw_mask_res_t result = lv_draw_sw_mask_apply(clip->masks, clip->buf, x, y, count);
+        if (result == LV_DRAW_SW_MASK_RES_TRANSP) return false;
+        if (result == LV_DRAW_SW_MASK_RES_CHANGED) *cover = clip->buf;
+    }
+    if (glow_buf) {
+        paint_glow_row(frame, x - box->x1, y - box->y1, count, glow_buf);
+        if (*cover) for (int32_t index = 0; index < count; index++) glow_buf[index] = LV_OPA_MIX2((*cover)[index], glow_buf[index]);
+        *cover = glow_buf;
+    }
+    return true;
+}
+
 /* The node's box painted, in the band the layer holds; rounded under LVGL's own corner mask. Drawn before the node's
  * border and children, so they lie over it. */
 /* @cost O(w x h) per draw; the clip's pixels, w <= 800, h <= 40 a band */
@@ -136,18 +159,16 @@ static void paint_draw_callback(lv_event_t *event)
         paint_frame_open(&frame, &recipe, paint, &box);
         bool direct = target.base && target.bpp == 2
                       && (target.cf == LV_COLOR_FORMAT_RGB565 || target.cf == LV_COLOR_FORMAT_RGB565_SWAPPED);
+        int32_t full_count = target.clip.x2 - target.clip.x1 + 1;
+        lv_opa_t *glow_buf = recipe.glow ? lv_malloc((size_t) full_count) : NULL;
         for (int32_t y = target.clip.y1; y <= target.clip.y2; y++) {
             int32_t x = target.clip.x1, count = target.clip.x2 - x + 1;
-            const lv_opa_t *cover = NULL;
-            if (clip && (y < clip->rect.y1 + clip->rout || y > clip->rect.y2 - clip->rout)) {
-                memset(clip->buf, LV_OPA_COVER, (size_t) count);
-                lv_draw_sw_mask_res_t result = lv_draw_sw_mask_apply(clip->masks, clip->buf, x, y, count);
-                if (result == LV_DRAW_SW_MASK_RES_TRANSP) continue;
-                if (result == LV_DRAW_SW_MASK_RES_CHANGED) cover = clip->buf;
-            }
+            const lv_opa_t *cover;
+            if (!paint_row_cover(&frame, &box, clip, glow_buf, x, y, count, &cover)) continue;
             if (direct) paint_row_direct(&frame, &target, &box, y, cover, opacity);
             else paint_row_runs(layer, &frame, &box, x, y, count, cover, opacity);
         }
+        if (glow_buf) lv_free(glow_buf);
     }
     line_fill_clip_free(clip);
 #else
@@ -176,7 +197,7 @@ static bool fill_stated(lumiv_t body)
 {
     LUMIV_FOREACH(value, body) {
         int key = lumiv_key(value);
-        if (key >= LUMIK_GRADIENT_SHAPE && key <= LUMIK_FILL_COUNT) return true;
+        if (key >= LUMIK_GRADIENT_SHAPE && key <= LUMIK_FILL_BLUR) return true;
     }
     return false;
 }
@@ -240,6 +261,7 @@ static void apply_fill_stops(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   
     }
     if (lumiv_ok(value = patched_in(c, st, when, LUMIK_FILL_COLOR))) paint->ink = token_of(value);
     paint->recipe.via_at = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_GRADIENT_VIA_AT), paint->recipe.via_at, 1, 99);
+    paint->recipe.glow = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_GLOW), paint->recipe.glow, 0, 100);
 }
 
 /* The ramp's axis and shape, and its dither. */
@@ -298,6 +320,7 @@ static void apply_fill_marks(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   
     recipe->jitter = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_JITTER), recipe->jitter, 0, 100);
     recipe->count = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_COUNT), recipe->count, 2, 128);
     recipe->angle_step = (uint8_t) (fill_number(patched_in(c, st, when, LUMIK_FILL_ANGLE), recipe->angle_step * 45, 0, 135) / 45);
+    recipe->blur = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_BLUR), recipe->blur, 0, 100);
     if (lumiv_ok(value = patched_in(c, st, when, LUMIK_FILL_PITCH))) {
         int32_t pitch = length_of(c, value, LUMIK_FILL_PITCH, "style", recipe->pitch);
         recipe->pitch = (uint8_t) (pitch < 2 ? 2 : pitch > 64 ? 64 : pitch);

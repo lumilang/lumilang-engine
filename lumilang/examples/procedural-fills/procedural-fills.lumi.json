@@ -245,6 +245,46 @@
       },
       {
         "type": "box",
+        "id": "fill_halo",
+        "width": "fill",
+        "height": "fill",
+        "style": { "background_color": "#8a5d1c", "fill_glow": 85 },
+        "children": [
+          {
+            "type": "label",
+            "text": "halo",
+            "at": [50, 82],
+            "style": { "font": "caption", "color": "#ffffff" }
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "fill_soft_rings",
+        "width": "fill",
+        "height": "fill",
+        "style": {
+          "background_color": "#2a3446",
+          "gradient_to": "#10141c",
+          "gradient_shape": "radial",
+          "fill_pattern": "rings",
+          "fill_color": "#dfe8f5",
+          "fill_pitch": 6,
+          "fill_level": 18,
+          "fill_alpha": 70,
+          "fill_blur": 70
+        },
+        "children": [
+          {
+            "type": "label",
+            "text": "soft_rings",
+            "at": [50, 82],
+            "style": { "font": "caption", "color": "#ffffff" }
+          }
+        ]
+      },
+      {
+        "type": "box",
         "id": "fill_rounded",
         "width": "fill",
         "height": "fill",

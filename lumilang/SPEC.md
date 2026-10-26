@@ -868,12 +868,23 @@ changed label or on another panel of the same colour depth. A node that states n
 | `fill_pattern` | marks over the fill, in `fill_color` (default `outline`): `lines`, `grid` (lines and the set 90 degrees on), `streaks` (each row, or column at 90 degrees, takes an intensity from a hash of its place: brushed metal), `rings` and `spokes` about the centre, `dots`, `dither` (a halftone). |
 | `fill_level` (1-99), `fill_alpha` (1-100) | how much of the fill the marks cover (a line's width, a dot's area, a halftone's density, a streak's depth), and how opaque they are. |
 | `fill_pitch` (2-64 px or mm), `fill_angle` (0, 45, 90, 135), `fill_jitter` (0-100 %), `fill_count` (2-128) | the marks' spacing, direction, stray from their even place, and how many rays `spokes` draws. |
+| `fill_glow` (0-100, default 0) | a radial soft halo: this percentage of the fill's own opacity fades out from the box's centre to its `reach` (half the shorter side), so the box's own edge is never a hard line. Independent of `gradient_shape` - a flat fill glows as a soft disc, a ramp glows through its own colours - and of the fill tier: LumiLang's kernel reuses a radial ramp's own distance sweep for the alpha instead of the colour, so it needs no mark and runs where `fill_ramp` does (an esp32c3's `PANEL_FILL 1`, not only `PANEL_FILL 2`). |
+| `fill_blur` (0-100, default 0) | softens `fill_pattern`'s own edge: this percentage of a mark's own period is a linear fade straddling each edge instead of a hard step, for `lines`, `grid`, `rings` and `spokes` (one shared edge function); `streaks` has no edge to soften and `dots`/`dither` keep theirs. Needs `fill_pattern`, so it needs `PANEL_FILL 2` as every pattern does - nothing on an esp32c3. The cheap stand-in for a real per-pixel blur: a procedural kernel with no neighbour-pixel access cannot afford one (`research/arc-glow-options.md` priced a real blur at 10-20x budget and rejected it). |
 
 The fill lies under the node's border and children and takes its `border_radius` and `background_opacity`. Its colours
 follow the theme. **A 1-bit panel** has two inks: a ramp is an ordered dither of `background_color` and `gradient_to`,
 grain speckles the other ink, a mark is the ink where its alpha passes the matrix, and the middle stop is dropped, named
 in the report. `uicheck` grades text over a fill against its near and far stop, not against the marks. **Cost** is per pixel drawn, whatever the number of marks: a ramp, `dither` or a mark is a few dozen
-instructions a pixel and `radial`, `conic`, `rings` and `spokes` a few dozen more. Under a `cache` surface it is drawn once;
+instructions a pixel and `radial`, `conic`, `rings` and `spokes` a few dozen more. `fill_glow` is in the `radial` class
+(it reuses the same distance sweep) and forces every pixel of the box through the blended path rather than the flat
+fast copy a `background_opacity`-free box otherwise takes: a 240x240 round box's full `fill_glow` over a flat colour
+measured 12.11 M c3 / 10.64 M s3 retired instructions (`-icount`, 4.84 / 4.26 frames at 2.5 M/frame) against 0.34 M /
+0.25 M (0.14 / 0.10 frame) flat, or +47 % / +41 % over an equal-size radial ramp alone (8.25 M c3 / 7.57 M s3). A
+static `fill_glow` or `fill_blur` costs this once a draw, like any other fill; it is not bindable to state (no `fill_*`
+key is, DEC-234) and adds nothing to a steady frame unless something else animates over it. `fill_blur` reuses the
+same per-pixel mark loop (no new sweep): +14 % over the same pattern's own cost without it (12.00 M vs 10.48 M s3);
+zero cost and zero effect on an esp32c3, which never builds `fill_pattern` at all (`PANEL_FILL 1`). Under a `cache`
+surface it is drawn once;
 elsewhere it is drawn again for each area LVGL repaints, which is the pixels that changed over it, not the node. A node
 that states a fill costs 2 events and 28 bytes more than a plain box. It does not reach a `bar`'s or `slider`'s
 indicator, a polygon's fill or a `shapes` group's children, which keep their own.

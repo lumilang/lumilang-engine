@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Generate procedural-fills.lumi.json - twelve tiles, each ONE `box` whose fill LumiLang's kernel paints from its place
-in the box (UI-134): a dithered ramp, a radial glow, a conic sweep, grain, and the marks `lines`, `grid`, `streaks`,
-`rings`, `spokes`, `dots` and `dither`. No `repeat`, no stack of shapes. See NOTES.md."""
+"""Generate procedural-fills.lumi.json - fourteen tiles, each ONE `box` whose fill LumiLang's kernel paints from its
+place in the box (UI-134): a dithered ramp, a radial glow, a conic sweep, grain, the marks `lines`, `grid`,
+`streaks`, `rings`, `spokes`, `dots` and `dither`, a true `fill_glow` halo and a `fill_blur` soft edge. No `repeat`,
+no stack of shapes. See NOTES.md."""
 import sys
 from pathlib import Path
 
@@ -27,6 +28,11 @@ TILES = [
     ("spokes", {"background_color": "#181a26", "fill_pattern": "spokes", "fill_color": "#f2c14e", "fill_count": 20, "fill_level": 35}),
     ("dots", {"background_color": "#1b3a30", "fill_pattern": "dots", "fill_color": "#bfe8d0", "fill_pitch": 7, "fill_level": 35}),
     ("dither", {"background_color": "#101010", "fill_pattern": "dither", "fill_color": "#e8e8e8", "fill_level": 40}),
+    # a true fill_glow: a radial alpha halo, fading to whatever lies under the box - not a colour ramp
+    ("halo", {"background_color": "#8a5d1c", "fill_glow": 85}),
+    # the same rings as above, fill_blur softening their edge: the cheap stand-in for a real per-pixel blur
+    ("soft_rings", {"background_color": "#2a3446", "gradient_to": "#10141c", "gradient_shape": "radial", "fill_pattern": "rings",
+                     "fill_color": "#dfe8f5", "fill_pitch": 6, "fill_level": 18, "fill_alpha": 70, "fill_blur": 70}),
     # translucent and rounded: the paint takes the corner and the opacity, and the ground shows through
     ("rounded", {"background_color": "#d63a3a", "gradient_to": "#3a4fd6", "gradient_shape": "conic", "background_opacity": 55,
                  "border_radius": "4mm", "border_width": 2, "border_color": "#ffffff"}),
