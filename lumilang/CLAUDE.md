@@ -3,6 +3,7 @@
 LumiLang describes what a panel shows, not where pixels go; the device owns
 layout. `SPEC.md` is the format — the one place saying what a document may
 contain; `TOUCH.md` the finger-imposed design rules, as checkable numbers;
+`INTERACTION.md` what every control must let a finger reach, and the check that holds it (UI-129);
 `BUDGET.md` what a document costs and which costs `lumilangcheck` decides (for
 whoever writes a `.lumi.json`, generators included). `BACKDROPS.md` which backdrop suits which board, and its cost. The schema
 (`lumilang.schema.json`), `names.json` (every word the format defines,
