@@ -19,15 +19,12 @@
 extern "C" {
 #endif
 
-/* Grammar: `+ - * / %`, `== != < > <= >=`, a right-associative `? :` at
- * the lowest precedence with mod/comparison beneath it, `cos`/`sin`/`atan2` in
- * degrees, `min`/`max`/`clamp`/`floor`/`ceil`/`round`/`abs`/`pow`/`hypot`/
- * `sqrt`/`sign`/`wrap`/`map`/`log10`, and a deterministic
- * `rand(seed)`. Out of a function's domain the result is a stated finite number
- * (UI-42), never NaN or infinity. A numeric literal may carry this schema's
- * `mm`/`%` size suffixes: `mm` resolves via `mm_to_px()` at eval time;
- * `%` becomes a plain fraction. See the PR description for the
- * unit-literal rationale. */
+/* Grammar, loosest first: `? :` (right-associative), `||`, `&&`, `== !=`, `< > <= >=`, `+ -`, `* / %`. `a || b`
+ * is `a` unless it is 0, `a && b` is `a` when it is 0, else `b`; both sides always run. Functions: `cos`/`sin`/
+ * `tan`/`asin`/`acos`/`atan2` in degrees, `min`/`max`/`clamp`/`floor`/`ceil`/`round`/`abs`/`pow`/`hypot`/`sqrt`/
+ * `sign`/`wrap`/`map`/`log10`, and a deterministic `rand(seed)`. Out of a function's domain the result is a stated
+ * finite number (UI-42), never NaN or infinity. A literal may carry `mm` (via `mm_to_px()` at eval time) or `%`
+ * (a plain fraction). */
 
 /* Compile-time bound only, since UI-44: the scratch buffer lumiexpr_compile()
  * parses into before right-sizing the real allocation, and the refusal

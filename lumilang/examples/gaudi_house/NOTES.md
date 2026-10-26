@@ -37,11 +37,11 @@ one large reading sits over both.
   width, and each is shown only in its own band. A flow under 0.05 kW is
   hidden. The battery and grid vines have a head at both ends, and a
   direction key picks which one shows.
-- **Either is a sum, both is a product.** Expressions have no `||`. A
-  `hidden` that should hold when either of two things is true adds two
-  0/1 terms: `(ev_kw < 0.05) + (ev_plugged < 1)` is non-zero when either
-  one is. One that needs both multiplies them: `ev_present * ev_plugged < 1`
-  hides the cable unless a car is there and plugged in.
+- **Either is a sum, both is a product.** A `hidden` that should hold when
+  either of two things is true adds two 0/1 terms: `(ev_kw < 0.05) + (ev_plugged < 1)`
+  is non-zero when either one is, which `||` also says. One that needs both
+  multiplies them: `ev_present * ev_plugged < 1` hides the cable unless a car is
+  there and plugged in.
 
 ## State
 

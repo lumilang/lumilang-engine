@@ -86,9 +86,9 @@ round panels the drawing is smaller in millimetres and the grips crowd.
 - **The drawing is in percent of the scene box,** drawn for 480x320. On
   800x480 the box is a little wider for its height, so the machine stretches
   slightly sideways.
-- **An expression has no `||`.** An "or" is a sum of comparisons tested
-  against zero, `(pilot_bar < 30) + (pilot_bar > 45) > 0`, and an "and" a
-  product. A condition is at most 200 characters and reads at most 8 keys,
+- **An "or" is written as a sum here.** `(pilot_bar < 30) + (pilot_bar > 45) > 0`
+  says what `pilot_bar < 30 || pilot_bar > 45` says in one operator, and an
+  "and" is a product or `&&`. A condition is at most 200 characters and reads at most 8 keys,
   so the status bar's "any warning" is several conditions, each a sum of a
   few readings, all applying the same class.
 

@@ -317,7 +317,7 @@ def arrow(tip, frm, size):
     return [tip, (bx - uy * size * 0.75, by + ux * size * 0.75), (bx + uy * size * 0.75, by - ux * size * 0.75)]
 
 
-# One arrowhead per vine thickness, each shown only in its band: expressions have no `||`, so hidden adds 0/1 terms.
+# One arrowhead per vine thickness, each shown only in its band: hidden adds 0/1 terms, as `||` would.
 SIZES = ((5.0, "{k} >= 2"), (7.0, "({k} < 2) + ({k} > 6)"), (10.0, "{k} <= 6"))
 
 
@@ -458,7 +458,7 @@ def tile_strip():
 
 
 def car_reading():
-    """The car's charge and what it is doing; expressions have no `||`, so each hidden adds 0/1 terms."""
+    """The car's charge and what it is doing; each hidden adds 0/1 terms, as `||` would."""
     charging = hid("(ev_kw < 0.05) + (ev_plugged < 1)")
     return over(CAVE, reading("r_ev", 409, 172, [
         pair(num("ev_soc", 100, 1, "v_num", id="soc_v"), txt("%", "v_unit")),

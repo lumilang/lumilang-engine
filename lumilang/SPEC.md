@@ -1143,7 +1143,7 @@ that box when it resizes; `%` inside a function is refused (`UI-55`):
 { "type": "box", "height": "fill", "width": { "expr": "vol * 1%" } }
 ```
 
-A small arithmetic grammar (`+ - * / %`, comparisons, `? :`,
+A small arithmetic grammar (`+ - * / %`, comparisons, `&&`, `||`, `? :`,
 `min`/`max`/`clamp`/`floor`/`ceil`/`round`/`abs`/`pow`, `cos`/`sin`/`tan`/`atan2`/`asin`/`acos`
 in degrees, `hypot`/`sqrt`/`sign`/`wrap`/`map`/`log10`) re-evaluates it
 whenever a name it reads changes. Out of its domain a function gives a
@@ -1165,6 +1165,16 @@ except under a `repeat` node — see below. An expression nests at most 8 deep (
 parenthesis, a function's argument or a ternary's middle each add one, and
 in `points` so does each `mm`/`%`/`vw`/`vh` literal, read as `(n*unit)`) and
 compiles to at most 64 nodes; deeper or larger is refused.
+
+`a || b` is `a` unless `a` is 0, and then `b`; `a && b` is `a` when `a` is 0, and otherwise `b`. A comparison is 1
+or 0, so between comparisons they are or and and. Both sides always evaluate, which cannot matter: an expression is
+pure. A key reads its declared default until the server sends one, so `level || 50` shows 50 while `level` is
+declared 0, and a real reading of 0 takes the fallback too: keep it with a second key saying a reading exists.
+State has no null, only that default, so there is no `??`. A key read without a declaration is refused by lumilangcheck
+given the state; a panel sent such a document anyway gives the whole binding its own `min`, as without `||`.
+Precedence is JavaScript's: `||` is below `&&`, which is below `==` and `!=`, then `<` `>` `<=` `>=`, `+ -` and
+`* / %`; `? :` is below all of them, and `a || b || c` is the first of the three that is not 0. There is no `!`, `|`
+or `&`: write `x == 0` for not `x`; lumilangcheck says so. A string never takes part in an `expr`.
 
 ### Drag
 

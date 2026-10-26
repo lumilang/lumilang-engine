@@ -20,6 +20,7 @@ enum {
     LUMIEXPR_OP_VAR_NAMED,
     LUMIEXPR_OP_ADD, LUMIEXPR_OP_SUB, LUMIEXPR_OP_MUL, LUMIEXPR_OP_DIV, LUMIEXPR_OP_MOD,
     LUMIEXPR_OP_EQ, LUMIEXPR_OP_NE, LUMIEXPR_OP_LT, LUMIEXPR_OP_GT, LUMIEXPR_OP_LE, LUMIEXPR_OP_GE,
+    LUMIEXPR_OP_OR, LUMIEXPR_OP_AND,                                     /* the operand that decides, not a 1 or 0 */
     LUMIEXPR_OP_MIN, LUMIEXPR_OP_MAX, LUMIEXPR_OP_POW,
     LUMIEXPR_OP_ATAN2, LUMIEXPR_OP_HYPOT, LUMIEXPR_OP_WRAP,                 /* binary range */
     LUMIEXPR_OP_NEG, LUMIEXPR_OP_COS, LUMIEXPR_OP_SIN, LUMIEXPR_OP_TAN, LUMIEXPR_OP_ASIN, LUMIEXPR_OP_ACOS,   /* the trig, COS..ACOS */
@@ -329,17 +330,18 @@ static bool lumiexpr_parse_primary(lumiexpr_parser_t *ps)
     return false;
 }
 
-/* The binary operators, two-character tokens first so "<=" wins over "<". `prec`: 1 equality, 2 relational,
- * 3 additive, 4 multiplicative, all left-associative. */
+/* The binary operators, two-character tokens first so "<=" wins over "<". `prec`: 1 `||`, 2 `&&`, 3 equality,
+ * 4 relational, 5 additive, 6 multiplicative, all left-associative. @req UI-133 */
 typedef struct {
     const char *tok;
     uint8_t     len, op, prec;
 } lumiexpr_infix_t;
 
 static const lumiexpr_infix_t LUMIEXPR_INFIX[] = {
-    { "<=", 2, LUMIEXPR_OP_LE, 2 }, { ">=", 2, LUMIEXPR_OP_GE, 2 }, { "==", 2, LUMIEXPR_OP_EQ, 1 }, { "!=", 2, LUMIEXPR_OP_NE, 1 },
-    { "*", 1, LUMIEXPR_OP_MUL, 4 }, { "/", 1, LUMIEXPR_OP_DIV, 4 }, { "%", 1, LUMIEXPR_OP_MOD, 4 },
-    { "+", 1, LUMIEXPR_OP_ADD, 3 }, { "-", 1, LUMIEXPR_OP_SUB, 3 }, { "<", 1, LUMIEXPR_OP_LT, 2 }, { ">", 1, LUMIEXPR_OP_GT, 2 },
+    { "<=", 2, LUMIEXPR_OP_LE, 4 }, { ">=", 2, LUMIEXPR_OP_GE, 4 }, { "==", 2, LUMIEXPR_OP_EQ, 3 }, { "!=", 2, LUMIEXPR_OP_NE, 3 },
+    { "||", 2, LUMIEXPR_OP_OR, 1 }, { "&&", 2, LUMIEXPR_OP_AND, 2 },
+    { "*", 1, LUMIEXPR_OP_MUL, 6 }, { "/", 1, LUMIEXPR_OP_DIV, 6 }, { "%", 1, LUMIEXPR_OP_MOD, 6 },
+    { "+", 1, LUMIEXPR_OP_ADD, 5 }, { "-", 1, LUMIEXPR_OP_SUB, 5 }, { "<", 1, LUMIEXPR_OP_LT, 4 }, { ">", 1, LUMIEXPR_OP_GT, 4 },
 };
 
 /* @cost O(len) per call; len <= 200; bounded: the infix table is fixed */
@@ -365,11 +367,11 @@ static bool lumiexpr_parse_unary(lumiexpr_parser_t *ps)
 }
 
 /* Every binary level at once, by operator precedence: the pending operators rise strictly in `prec`, so at most
- * four wait. The same postfix the four-level recursive descent wrote, with no recursion. */
-/* @cost O(len) per compile; len <= 200; bounded: operands and the operator stack (<= 8) share one cursor */
+ * six wait. The postfix a recursive descent per level would write, with no recursion. */
+/* @cost O(len) per compile; len <= 200; bounded: operands and the operator stack (<= 6) share one cursor */
 static bool lumiexpr_parse_binary(lumiexpr_parser_t *ps)
 {
-    const lumiexpr_infix_t *wait[4];
+    const lumiexpr_infix_t *wait[6];
     unsigned n = 0;
     if (!lumiexpr_parse_unary(ps)) return false;
     for (;;) {
@@ -610,7 +612,7 @@ static const uint8_t LUMIEXPR_INT_RULE[LUMIEXPR_OP_MAP + 1] = {
     [LUMIEXPR_OP_MOD] = LUMIEXPR_INT_ALWAYS | 2, [LUMIEXPR_OP_WRAP] = LUMIEXPR_INT_ALWAYS | 2, [LUMIEXPR_OP_MIN] = LUMIEXPR_INT_ANY | 2,
     [LUMIEXPR_OP_MAX] = LUMIEXPR_INT_ANY | 2, [LUMIEXPR_OP_EQ] = LUMIEXPR_INT_NEVER | 2, [LUMIEXPR_OP_NE] = LUMIEXPR_INT_NEVER | 2,
     [LUMIEXPR_OP_LT] = LUMIEXPR_INT_NEVER | 2, [LUMIEXPR_OP_GT] = LUMIEXPR_INT_NEVER | 2, [LUMIEXPR_OP_LE] = LUMIEXPR_INT_NEVER | 2,
-    [LUMIEXPR_OP_GE] = LUMIEXPR_INT_NEVER | 2,
+    [LUMIEXPR_OP_GE] = LUMIEXPR_INT_NEVER | 2, [LUMIEXPR_OP_OR] = LUMIEXPR_INT_ANY | 2, [LUMIEXPR_OP_AND] = LUMIEXPR_INT_ANY | 2,
     [LUMIEXPR_OP_NEG] = LUMIEXPR_INT_ALWAYS | 1, [LUMIEXPR_OP_FLOOR] = LUMIEXPR_INT_FIRST | 1,
     [LUMIEXPR_OP_CEIL] = LUMIEXPR_INT_FIRST | 1,
     [LUMIEXPR_OP_ROUND] = LUMIEXPR_INT_NEVER | 1, [LUMIEXPR_OP_ABS] = LUMIEXPR_INT_NEVER | 1, [LUMIEXPR_OP_SIGN] = LUMIEXPR_INT_NEVER | 1,
@@ -917,7 +919,7 @@ uint32_t lumilang_expr_debug_int_runs(void) { return s_lumiexpr_int_runs; }   //
 void lumilang_expr_debug_int_tier(bool on) { s_lumiexpr_int_off = !on; }   // namecheck: ok the lumilang_expr_debug_ family
 #endif
 
-static int32_t lumiexpr_int_compare(uint8_t opcode, int32_t left, int32_t right)
+static int32_t lumiexpr_int_logic(uint8_t opcode, int32_t left, int32_t right)
 {
     switch (opcode) {
     case LUMIEXPR_OP_EQ: return left == right;
@@ -925,6 +927,7 @@ static int32_t lumiexpr_int_compare(uint8_t opcode, int32_t left, int32_t right)
     case LUMIEXPR_OP_LT: return left < right;
     case LUMIEXPR_OP_GT: return left > right;
     case LUMIEXPR_OP_LE: return left <= right;
+    case LUMIEXPR_OP_OR: case LUMIEXPR_OP_AND: return (opcode == LUMIEXPR_OP_OR) == (left != 0) ? left : right;   /* the one that decides */
     default:          return left >= right;   /* LUMIEXPR_OP_GE */
     }
 }
@@ -947,7 +950,7 @@ static int32_t lumiexpr_int_binary(uint8_t opcode, int32_t left, int32_t right)
         int32_t remainder = left % right;
         return remainder < 0 ? remainder + right : remainder;
     }
-    default: return lumiexpr_int_compare(opcode, left, right);   /* EQ..GE */
+    default: return lumiexpr_int_logic(opcode, left, right);   /* EQ..AND */
     }
 }
 
@@ -1207,6 +1210,12 @@ static int ftq_binop(uint8_t op, int32_t a, int32_t b, bool qa, bool qb, int32_t
 {
     *rq = false;
     if (op >= LUMIEXPR_OP_EQ && op <= LUMIEXPR_OP_GE) return ftq_cmp(op, a, b, qa, qb, r) ? 1 : 0;
+    if (op == LUMIEXPR_OP_OR || op == LUMIEXPR_OP_AND) {   /* the operand that decides, with its own type */
+        bool first = (op == LUMIEXPR_OP_OR) == (a != 0);
+        *r = first ? a : b;
+        *rq = first ? qa : qb;
+        return 1;
+    }
     if (op == LUMIEXPR_OP_WRAP) return ftq_mod(op, a, b, qa, qb, r, rq);
     if (op >= LUMIEXPR_OP_MIN) return op <= LUMIEXPR_OP_MAX ? ftq_minmax(op, a, b, qa, qb, r, rq) : 0;   /* else
         pow/atan2/hypot (WRAP is above, out of enum order) */

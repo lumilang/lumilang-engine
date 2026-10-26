@@ -228,6 +228,9 @@ this and see what it looks like".
   is only the paint.
 - `level/` — a vertical tank level: `drag.y` growing `to_top`, the water a
   percentage height stood on the floor with `at`.
+- `coalesce/` — `||` and `&&` in an expression: a bar that shows half until a
+  reading arrives (`level || 50`), and two pills lit by `door || window` and
+  `door && window`.
 - `touch_arbitration/` — tap over drag over scroll, live: a register of
   taps, drag values and `pressed` flags on local state beside a scroller
   holding a blind with a tap inside it, a slider, a tap tile and Home

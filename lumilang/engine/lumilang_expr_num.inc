@@ -69,6 +69,7 @@ static FXN FXN_(lumiexpr_binop)(uint8_t op, FXN a, FXN b)
     case LUMIEXPR_OP_SUB: return a - b;
     case LUMIEXPR_OP_MUL: return a * b;
     case LUMIEXPR_OP_DIV: return (b != 0) ? a / b : 0;
+    case LUMIEXPR_OP_OR: case LUMIEXPR_OP_AND: return (op == LUMIEXPR_OP_OR) == (a != 0) ? a : b;   /* both sides ran: pure */
     case LUMIEXPR_OP_MOD: return (b != 0) ? FXM(fmod)(a, b) : 0;
     default:           return FXN_(lumiexpr_binop_cmp)(op, a, b);   /* EQ..GE */
     }

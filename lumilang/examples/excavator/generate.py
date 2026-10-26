@@ -219,7 +219,7 @@ def cylinder(base, rod_end, barrel, rod):
             look(barrel, {"type": "line", "points": [base.xy(), [end(0), end(1)]]})]
 
 
-# ---- thresholds: (warn, alarm) per reading; a sum of comparisons is how an "or" is written (no `||`)
+# ---- thresholds: (warn, alarm) per reading; a sum of comparisons is how an "or" is written here (`||` says the same)
 THR = {
     "coolant_c": ("coolant_c > 102", "coolant_c > 105"),
     "eng_oil_bar": ("(eng_oil_bar < 2) * (eng_rpm > 1400)", "eng_oil_bar < 1"),
