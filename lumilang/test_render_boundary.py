@@ -319,6 +319,8 @@ PORT_NAMES = {
     "LV_ASSERT_HANDLER", "lv_mem_monitor", "lv_mem_monitor_t",
     # lv_host_pool.h: the pool a 64-bit host brings LVGL up with, so it admits what a board admits (CAP-1).
     "LV_MEM_SIZE",
+    # UI-127 (patch 0019). How many pixels a join may add to save a band: the board's bus and CPU price it, a port fact.
+    "lv_refr_join_slack_px",
 }
 
 # 3. The double, and the test that asserts against it. lvmock/ carries its
