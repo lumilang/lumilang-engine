@@ -291,7 +291,7 @@ this and see what it looks like".
   a heat or cool halo, a media controller's brushed faceplate and a speaker grille that lights while it plays, a lock's
   brushed backplate with a knurled thumb-turn and a state ring, a washing machine's chrome door ring around a glass
   whose mark follows the cycle, a battery ring beside hourly columns hatched where forecast, and a weather card whose
-  sky, precipitation mark and icon follow one condition. Each draws on a round 240, a 480x320 and a 1-bit panel, text
+  sky, precipitation mark and icon follow one condition. Each draws on a round 240 and a 480x320, text
   only on the ground or a flat chip, and has a `-c3` twin without marks for the esp32c3; `NOTES.md` gives each layer's
   reason and cost.
 - `metal/` — six metal finishes from `_metal.py`, each on one control: a brushed steel faceplate (the highlight a

@@ -230,8 +230,8 @@ The documents are drawn in millimetres and read the panel's size class, so one f
 - **480x320 with PSRAM (dlc35010r), 480x480 (esp32-4848s040c, the 86 Box), 800x480 (dis08070h):** the documents,
   looked at on the first three of these; the layouts keep their size in millimetres, so a larger panel shows
   the scene smaller and centred. The 1024x600 and 1280x720 panels accept them too and were not looked at.
-- **One-bit paper (nm-epd-420 at 400x300, trmnl-og-75 at 800x480):** the documents; looked at closely on the
-  400x300 only, and the 800x480 was not examined beyond a glance.
+- **One-bit paper (nm-epd-420 at 400x300, trmnl-og-75 at 800x480):** the documents are accepted; no one-bit render is
+  committed or on the contact sheet.
 - **Not fitted: the portrait 240x320 (dis03024h).** The rectangle layouts are landscape; on a portrait panel the
   scene is cut at the edge, the board's check still accepts it (the check asks whether a panel can draw a file, not
   whether the scene fits), and a portrait patch (a column of the parts) is the work to do before it ships there.
@@ -256,9 +256,6 @@ between it and the mark, and the generator's check refuses a label whose holder 
 
 - **Layout and inside-the-glass:** no label, key or chip crosses the round 240's circle in either reading, and every
   key stays at its stated size and gap. (The emulator's render is the board's own paint, so this is geometry.)
-- **One-bit:** on a 1-bit paper panel every label has nothing but paper behind it, in both readings; the washer's
-  glass and the weather's sky dither as ink dots, the lit face and the halo vanish, and the state is carried by the
-  stroke, the icon and the words.
 - **A flip repaints only the part:** on the round 240 and the 480x320 alike, every pixel that changes between the two
   readings lies inside a part, a chip or a label box; the wall is unchanged, except the weather card, whose sky is the
   state and changes over half the glass.
@@ -279,5 +276,6 @@ base it draws on or it cannot be seen.
 
 Open `composites-<name>.lumi.json` beside its `-c3` twin: the diff is the marks, the lit face and the tonal ramps.
 Flip `composites.state.json` to `composites-b.state.json` and watch only the part change. The contact sheet,
-`research/composite-backdrops/contact-sheet.png`, shows the six on a round 240 in both readings, a 480x320, the one-bit
-paper panel and the esp32c3's twin.
+`research/composite-backdrops/contact-sheet.png`, shows the composites on a round 240 in both readings, a 480x320 in both and the
+esp32c3's twin; its blank cells are the thermostat on the round 240, the weather card's first reading
+on the round 240 and the weather card's twin.
