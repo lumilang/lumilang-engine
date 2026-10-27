@@ -127,6 +127,7 @@ static void trig_dip(trig_slot_t *s, int32_t dip)
 }
 
 /* The fade's dip on `o`, of LV_SCALE_NONE: none when no fade runs on it. */
+/* @cost O(slots) per call; slots = s_n_trig, a slot per running swap or pick */
 static int32_t trig_dip_of(lv_obj_t *o)
 {
     for (uint16_t i = 0; i < s_n_trig; i++)
