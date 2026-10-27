@@ -1058,43 +1058,47 @@ def check_reachable(s):
         hit = s.resolve(*w.anchor(s.panel))
         if hit is w:
             continue
-        if hit is None:
-            out.append(Finding("error", "TOUCH-2", w.name or "?",
-                               "a press at its own centre reaches nothing"))
-        elif not hit.target:
-            out.append(Finding("error", "TOUCH-2", w.name or "?",
-                               f"{hit.name or hit.type} is clickable, has no "
-                               f"action of its own, and sits in front of this: "
-                               f"the press lands, the widget highlights, and "
-                               f"nothing happens"))
-        elif hit.chrome and not w.chrome:
-            # The system's navigation sits in front of it. The bar is opaque
-            # and never moves; the pill is small, but what is under it is
-            # under it in every document on the panel. Either way the fix is
-            # in the app's layout, and check_covered_by_chrome says which
-            # mode did it.
-            out.append(Finding("error", "TOUCH-22", w.name or "?",
-                               f"covered by the system navigation "
-                               f"({hit.name}) in `{s.panel.nav}` mode: a press "
-                               f"at its centre goes to the system, not the app"))
-        elif hit.overlay and not w.overlay:
-            # A layer is up and this is under it. That is the layer working:
-            # a modal's scrim exists to take these presses. Advice, so the
-            # reviewer sees what the layer blocks; not an error, because the
-            # same document with the layer hidden has no finding here.
-            out.append(Finding("advice", "TOUCH-2", w.name or "?",
-                               f"blocked while the overlay ({hit.holder.name or 'layer'}) "
-                               f"is up: a press at its centre reaches the scrim"))
-        elif hit.hands_drag_to(w):
-            # UI-57: a drag from there is handed to it; only a tap at its centre is the other node's.
-            out.append(Finding("advice", "TOUCH-2", w.name or "?",
-                               f"a tap at its own centre operates {hit.name or hit.type}, drawn over it; "
-                               f"a press that moves from there is handed to this drag"))
-        else:
-            out.append(Finding("error", "TOUCH-2", w.name or "?",
-                               f"a press at its own centre operates "
-                               f"{hit.name or hit.type}, not it"))
+        out.append(_blocked_finding(s, w, hit))
     return out
+
+
+def _blocked_finding(screen, widget, hit):
+    """Why a press at the centre of `widget` reaches `hit` (or nothing) and not `widget`."""
+    name = widget.name or "?"
+    if hit is None:
+        return Finding("error", "TOUCH-2", name, "a press at its own centre reaches nothing")
+    if not hit.target:
+        return Finding("error", "TOUCH-2", name,
+                       f"{hit.name or hit.type} is clickable, has no "
+                       f"action of its own, and sits in front of this: "
+                       f"the press lands, the widget highlights, and "
+                       f"nothing happens")
+    if hit.chrome and not widget.chrome:
+        # The system's navigation sits in front of it. The bar is opaque
+        # and never moves; the pill is small, but what is under it is
+        # under it in every document on the panel. Either way the fix is
+        # in the app's layout, and check_covered_by_chrome says which
+        # mode did it.
+        return Finding("error", "TOUCH-22", name,
+                       f"covered by the system navigation "
+                       f"({hit.name}) in `{screen.panel.nav}` mode: a press "
+                       f"at its centre goes to the system, not the app")
+    if hit.overlay and not widget.overlay:
+        # A layer is up and this is under it. That is the layer working:
+        # a modal's scrim exists to take these presses. Advice, so the
+        # reviewer sees what the layer blocks; not an error, because the
+        # same document with the layer hidden has no finding here.
+        return Finding("advice", "TOUCH-2", name,
+                       f"blocked while the overlay ({hit.holder.name or 'layer'}) "
+                       f"is up: a press at its centre reaches the scrim")
+    if hit.hands_drag_to(widget):
+        # UI-57: a drag from there is handed to it; only a tap at its centre is the other node's.
+        return Finding("advice", "TOUCH-2", name,
+                       f"a tap at its own centre operates {hit.name or hit.type}, drawn over it; "
+                       f"a press that moves from there is handed to this drag")
+    return Finding("error", "TOUCH-2", name,
+                   f"a press at its own centre operates "
+                   f"{hit.name or hit.type}, not it")
 
 
 def check_covered_by_chrome(s):
@@ -1226,64 +1230,10 @@ def check_hit_spread(s, finger_mm=8.0, misfire_frac=0.05, miss_advice=0.34):
         if vw <= 0 or vh <= 0:
             continue
         pts = _disc(*w.anchor(s.panel), r)
-        wrong, miss = {}, 0
-        for (px_, py_) in pts:
-            hit = s.resolve(px_, py_)
-            if hit is w:
-                continue
-            if hit is not None and (hit.chrome or hit.overlay) != (w.chrome or w.overlay):
-                # Across the layer boundary: the system's bar or a modal's
-                # scrim in the spread of an app target, or the app showing
-                # through beside a bar key. The bar covering an app target is
-                # TOUCH-22's finding and a scrim covering one is the modal
-                # doing its job; either counted here would put a second
-                # finding, in the wrong words, on every screen in buttons
-                # mode. Neither wrong nor a miss: not this check's.
-                continue
-            if hit is not None and hit.hands_drag_to(w):
-                # A tap-only node drawn over a drag node hands the drag it was aimed with to it (UI-57): the aim
-                # is not a misfire, and check_overlap says the two share pixels.
-                continue
-            if hit is None or hit.is_ancestor_of(w) or not hit.target:
-                # Falling through to the container the target sits in — or to
-                # the screen, which LVGL leaves clickable — is a miss and not a
-                # wrong action. Counting those as misfires made every target on
-                # every screen fail the first time these ran, which is exactly
-                # how a required check gets switched off.
-                miss += 1
-            else:
-                k = hit.name or hit.type
-                wrong[k] = wrong.get(k, 0) + 1
+        wrong, miss = _spread_outcome(s, w, pts)
         n = len(pts)
         if wrong:
-            worst = max(wrong.values()) / n
-            who = ", ".join(f"{k} ({v * 100 // n}% of the spread)"
-                            for k, v in sorted(wrong.items(), key=lambda kv: -kv[1]))
-            msg = (f"an {finger_mm:.0f} mm contact aimed at its centre also "
-                   f"reaches {who}: a mis-aim does the wrong thing, not nothing")
-            level = "error" if worst >= misfire_frac else "advice"
-            if level == "error" and w.scrolled_under() is not None:
-                # A row straddling a fold is a sliver, and a contact aimed at
-                # the middle of a sliver reaches its neighbour. That is true,
-                # and it is not a fault in the document: how much of the row
-                # is showing depends on where the list happens to be scrolled,
-                # which is the person's business and changes with every drag.
-                # A gate that fires on a transient scroll offset is a gate
-                # that fails a correct screen, and this file's whole argument
-                # is that such a check gets switched off and takes the useful
-                # ones with it. So it is said, and it does not gate.
-                #
-                # It is worth saying because it is the real cost of scrolling
-                # on a panel with a 7 mm floor: the fold manufactures targets
-                # below the floor out of rows that meet it, and the defence is
-                # to scroll before tapping rather than to tap what is half
-                # there.
-                level = "advice"
-                msg += (" — a row straddling the fold: a sliver of a target "
-                        "that is the right size when it is scrolled into view")
-            if level == "error" and _excused(w, "TOUCH-3"):
-                level, msg = "advice", msg + f" — excused: {w.note}"
-            out.append(Finding(level, "TOUCH-3", w.name or "?", msg))
+            out.append(_misfire_finding(w, wrong, n, finger_mm, misfire_frac))
         frac = miss / n
         reached = s.resolve(*w.anchor(s.panel)) is w
         if frac > miss_advice and not wrong and reached:
@@ -1291,6 +1241,57 @@ def check_hit_spread(s, finger_mm=8.0, misfire_frac=0.05, miss_advice=0.34):
                                f"{frac:.0%} of an {finger_mm:.0f} mm contact "
                                f"falls outside it; a mis-aim costs a repeat"))
     return out
+
+
+def _spread_outcome(screen, widget, points):
+    """What each aim in `points` reaches instead of `widget`: ({name: count} of the wrong targets, count of misses)."""
+    wrong, miss = {}, 0
+    for (point_x, point_y) in points:
+        hit = screen.resolve(point_x, point_y)
+        if hit is widget:
+            continue
+        if hit is not None and (hit.chrome or hit.overlay) != (widget.chrome or widget.overlay):
+            # Across the layer boundary: the system's bar or a modal's
+            # scrim in the spread of an app target, or the app showing
+            # through beside a bar key. The bar covering an app target is
+            # TOUCH-22's finding and a scrim covering one is the modal
+            # doing its job; either counted here would put a second
+            # finding, in the wrong words, on every screen in buttons
+            # mode. Neither wrong nor a miss: not this check's.
+            continue
+        if hit is not None and hit.hands_drag_to(widget):
+            # A tap-only node drawn over a drag node hands the drag it was aimed with to it (UI-57): the aim
+            # is not a misfire, and check_overlap says the two share pixels.
+            continue
+        if hit is None or hit.is_ancestor_of(widget) or not hit.target:
+            # Falling through to the container the target sits in — or to
+            # the screen, which LVGL leaves clickable — is a miss and not a
+            # wrong action. Counting those as misfires made every target on
+            # every screen fail the first time these ran, which is exactly
+            # how a required check gets switched off.
+            miss += 1
+        else:
+            name = hit.name or hit.type
+            wrong[name] = wrong.get(name, 0) + 1
+    return wrong, miss
+
+
+def _misfire_finding(widget, wrong, total, finger_millimetres, misfire_fraction):
+    """The finding for an aim at the centre of `widget` that also reaches other targets."""
+    worst = max(wrong.values()) / total
+    who = ", ".join(f"{name} ({count * 100 // total}% of the spread)"
+                    for name, count in sorted(wrong.items(), key=lambda item: -item[1]))
+    message = (f"an {finger_millimetres:.0f} mm contact aimed at its centre also "
+               f"reaches {who}: a mis-aim does the wrong thing, not nothing")
+    level = "error" if worst >= misfire_fraction else "advice"
+    if level == "error" and widget.scrolled_under() is not None:
+        # A sliver at a fold depends on the scroll offset, not the document: said, never a gate.
+        level = "advice"
+        message += (" — a row straddling the fold: a sliver of a target "
+                    "that is the right size when it is scrolled into view")
+    if level == "error" and _excused(widget, "TOUCH-3"):
+        level, message = "advice", message + f" — excused: {widget.note}"
+    return Finding(level, "TOUCH-3", widget.name or "?", message)
 
 
 def check_routes(s):
@@ -1893,21 +1894,7 @@ def check_contrast(s):
     out = []
     if _theme is None:
         return out
-    # The theme's own answers, so a colour in the dump can be recognised as the
-    # token it came from. Two tokens can share a colour after quantisation; the
-    # first name wins, which is the order they are declared in.
-    names, floors = {}, {}
-    parts = (s.panel.theme or "").split("-")
-    if parts and parts[0] in _theme.DATA["directions"]:
-        try:
-            mode = s.panel.mode or "dark"
-            display = s.panel.display or "colour"
-            tok, _m = _theme.derive(parts[0], s.panel.seed, mode, display)
-            for k in _theme.DATA["tokens"]:
-                names.setdefault(_theme.hexs(tok[k]), k)
-            floors = _theme.floors_for(_m["mode"], display)
-        except Exception:                            # pragma: no cover
-            names, floors = {}, {}
+    names, floors = _theme_token_names(s.panel)
     for w in s.widgets:
         if w.hidden or not w.text.strip():
             continue
@@ -1917,18 +1904,7 @@ def check_contrast(s):
         if not fg or not bg:
             continue
         ground, lc, crossed = _worst_ground(w, fg, bg)
-        mm = s.panel.mm(w.h)
-        if w.font in ROLE_FLOORS:
-            floor, what = ROLE_FLOORS[w.font], f"the {w.font} role"
-        else:
-            floor = next(f for lim, f in TEXT_FLOORS if mm < lim)
-            what = f"text {mm:.1f} mm tall"
-        fgt, bgt = names.get(w.fg.lower()), names.get(ground.lower())
-        if fgt in TEXT_TOKENS and bgt:
-            stated = floors.get(f"{fgt}/{bgt}") or floors.get("*")
-            if stated:
-                floor = stated[0]
-                what = f"{fgt} on {bgt}, which {s.panel.theme} states at Lc {floor}"
+        floor, what = _contrast_floor(s.panel, w, ground, names, floors)
         if not crossed and abs(lc) >= floor:
             continue
         where = w.name or (w.text[:18] if w.text else f"#{w.index}")
@@ -1938,6 +1914,44 @@ def check_contrast(s):
         else:
             out.append(Finding("error", "UI-11", where, msg))
     return out
+
+
+def _theme_token_names(panel):
+    """The theme's own answers, so a colour in the dump can be recognised as the token it came from.
+
+    Two tokens can share a colour after quantisation; the first name wins, which is the order they are
+    declared in. Returns ({colour: token name}, the theme's stated floors).
+    """
+    names, floors = {}, {}
+    parts = (panel.theme or "").split("-")
+    if parts and parts[0] in _theme.DATA["directions"]:
+        try:
+            mode = panel.mode or "dark"
+            display = panel.display or "colour"
+            tokens, meta = _theme.derive(parts[0], panel.seed, mode, display)
+            for k in _theme.DATA["tokens"]:
+                names.setdefault(_theme.hexs(tokens[k]), k)
+            floors = _theme.floors_for(meta["mode"], display)
+        except Exception:                            # pragma: no cover
+            names, floors = {}, {}
+    return names, floors
+
+
+def _contrast_floor(panel, widget, ground, names, floors):
+    """The Lc a text node has to reach, and the words for where that floor came from."""
+    height_millimetres = panel.mm(widget.h)
+    if widget.font in ROLE_FLOORS:
+        floor, what = ROLE_FLOORS[widget.font], f"the {widget.font} role"
+    else:
+        floor = next(minimum for limit, minimum in TEXT_FLOORS if height_millimetres < limit)
+        what = f"text {height_millimetres:.1f} mm tall"
+    foreground_token, ground_token = names.get(widget.fg.lower()), names.get(ground.lower())
+    if foreground_token in TEXT_TOKENS and ground_token:
+        stated = floors.get(f"{foreground_token}/{ground_token}") or floors.get("*")
+        if stated:
+            floor = stated[0]
+            what = f"{foreground_token} on {ground_token}, which {panel.theme} states at Lc {floor}"
+    return floor, what
 
 
 def check_theme(s):

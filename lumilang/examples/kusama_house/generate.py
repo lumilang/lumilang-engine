@@ -105,77 +105,74 @@ TANK = (57, 68, 61.5, 85)
 def in_any(x, y, boxes):
     return any(a <= x <= c and b <= y <= d for a, b, c, d in boxes)
 
-def art(W, H, s, tag):
-    px = lambda p: p * s                     # base px -> this board's px
-    fx = lambda p: p * s / W * 100           # px -> percent of width
-    fy = lambda p: p * s / H * 100
-    rnd = random.Random(7)
-    out = []
-
-    # --- sky: an infinity net of small loops, with a few mirror-room glints
+def art_sky(tag, width, height, scale, board_px, dice):
+    """An infinity net of small loops, with a few mirror-room glints."""
     net = []
-    sp = 17 * s
+    spacing = 17 * scale
     covered = [(HOUSE[0] - 1, HOUSE[1] - 1, HOUSE[2] + 1, 100), (14, 23.5, 68, 43),
                (GAR_ROOF[0] - 1, GAR_ROOF[1] - 1, 100, 100), (63.5, 46, 70, 100)]
     row = 0
-    y = sp / 2
-    while y < GROUND / 100 * H - 2:
-        x = (sp / 2 if row % 2 else 0) + 2
-        while x < W:
-            X, Y = x / W * 100, y / H * 100
+    y = spacing / 2
+    while y < GROUND / 100 * height - 2:
+        x = (spacing / 2 if row % 2 else 0) + 2
+        while x < width:
+            X, Y = x / width * 100, y / height * 100
             if not in_any(X, Y, covered):
-                d = px(rnd.choice((6, 7, 7, 8)))
-                net.append(dot(X, Y, d, "c_net"))
-                net.append(dot(X, Y, d - px(3), "c_bg"))
-            x += sp
-        y += sp * 0.87
+                diameter = board_px(dice.choice((6, 7, 7, 8)))
+                net.append(dot(X, Y, diameter, "c_net"))
+                net.append(dot(X, Y, diameter - board_px(3), "c_bg"))
+            x += spacing
+        y += spacing * 0.87
         row += 1
     glints = []
     for _ in range(26):
-        X, Y = rnd.uniform(1, 99), rnd.uniform(2, 80)
+        X, Y = dice.uniform(1, 99), dice.uniform(2, 80)
         if not in_any(X, Y, covered):
-            glints.append(dot(X, Y, px(rnd.choice((2, 3, 3, 4))), rnd.choice(("c_glint", "c_fg", "c_yel"))))
-    out += chunked(f"{tag}_net", net + glints)
+            glints.append(dot(X, Y, board_px(dice.choice((2, 3, 3, 4))), dice.choice(("c_glint", "c_fg", "c_yel"))))
+    return chunked(f"{tag}_net", net + glints)
 
-    # --- ground: red with white polka dots
+def art_ground(tag, board_px, percent_of_width, percent_of_height):
+    """Red with white polka dots."""
     gnd = [rect(0, GROUND, 100, 100, "c_red")]
-    gy = [GROUND + fy(11), GROUND + fy(31)]
-    for j, yy in enumerate(gy):
-        k = 0
-        x = fx(9) if j % 2 else fx(20)
+    dot_rows = [GROUND + percent_of_height(11), GROUND + percent_of_height(31)]
+    for row_index, row_y in enumerate(dot_rows):
+        dot_index = 0
+        x = percent_of_width(9) if row_index % 2 else percent_of_width(20)
         while x < 100:
-            gnd.append(dot(x, yy, px(9 if (k + j) % 3 else 6), "c_fg"))
-            x += fx(23); k += 1
-    out += chunked(f"{tag}_gnd", gnd)
+            gnd.append(dot(x, row_y, board_px(9 if (dot_index + row_index) % 3 else 6), "c_fg"))
+            x += percent_of_width(23); dot_index += 1
+    return chunked(f"{tag}_gnd", gnd)
 
-    # --- grid pole: a column of red and white dots, white insulators on a crossbar
-    pole = [rect(POLE_X - fx(1.5), 34, POLE_X + fx(1.5), GROUND, dev(0, "c_bg", "c_q"))]
+def art_pole(tag, board_px, percent_of_width, percent_of_height):
+    """The grid pole: a column of red and white dots, white insulators on a crossbar."""
+    pole = [rect(POLE_X - percent_of_width(1.5), 34, POLE_X + percent_of_width(1.5), GROUND, dev(0, "c_bg", "c_q"))]
     y = 36.5
-    k = 0
+    dot_index = 0
     while y < GROUND - 1:
-        pole.append(dot(POLE_X, y, px(10), dev(0, "c_red" if k % 2 == 0 else "c_fg", "c_q" if k % 2 == 0 else "c_qd")))
-        y += fy(11); k += 1
-    pole.append(rect(POLE_X - fx(12), 33.5, POLE_X + fx(12), 33.5 + fy(4), dev(0, "c_fg", "c_q")))
+        pole.append(dot(POLE_X, y, board_px(10), dev(0, "c_red" if dot_index % 2 == 0 else "c_fg", "c_q" if dot_index % 2 == 0 else "c_qd")))
+        y += percent_of_height(11); dot_index += 1
+    pole.append(rect(POLE_X - percent_of_width(12), 33.5, POLE_X + percent_of_width(12), 33.5 + percent_of_height(4), dev(0, "c_fg", "c_q")))
     for dx in (-10, 0, 10):
-        pole.append(dot(POLE_X + fx(dx), 32.5, px(7), dev(0, "c_yel", "c_qd")))
-    pole.append({"type": "line", "points": [[0, 31], [r2(POLE_X + fx(10)), 32.5]], "class": "l_wire"})
-    out += chunked(f"{tag}_pole", pole)
+        pole.append(dot(POLE_X + percent_of_width(dx), 32.5, board_px(7), dev(0, "c_yel", "c_qd")))
+    pole.append({"type": "line", "points": [[0, 31], [r2(POLE_X + percent_of_width(10)), 32.5]], "class": "l_wire"})
+    return chunked(f"{tag}_pole", pole)
 
-    # --- house: white walls covered in coloured stickers (an obliterated room)
+def art_house(tag, board_px, percent_of_height, dice):
+    """White walls covered in coloured stickers (an obliterated room)."""
     x0, y0, x1, y1 = HOUSE
     house = [rect(x0, y0, x1, y1, "c_fg"),
-             rect(x0, FLOOR - fy(1.5), x1, FLOOR + fy(1.5), "c_bg")]
+             rect(x0, FLOOR - percent_of_height(1.5), x1, FLOOR + percent_of_height(1.5), "c_bg")]
     sticker_free = [(29, 46, 45, 59), (21, 68, 55, 80)]          # reading zones stay calm
     cols = ("c_red", "c_yel", "c_blue", "c_red", "c_grass", "c_shade")
     for _ in range(230):
-        X, Y = rnd.uniform(x0 + 0.8, x1 - 0.8), rnd.uniform(y0 + 1, y1 - 1)
+        X, Y = dice.uniform(x0 + 0.8, x1 - 0.8), dice.uniform(y0 + 1, y1 - 1)
         if abs(Y - FLOOR) < 2.5 or in_any(X, Y, sticker_free):
             continue
-        house.append(dot(X, Y, px(rnd.choice((4, 5, 6, 8, 10))), rnd.choice(cols)))
-    # a round window on the upper floor
-    out += chunked(f"{tag}_house", house)
+        house.append(dot(X, Y, board_px(dice.choice((4, 5, 6, 8, 10))), dice.choice(cols)))
+    return chunked(f"{tag}_house", house)
 
-    # --- roof: red with white dots, two black solar panels freckled with yellow cells
+def art_roof(tag, board_px, percent_of_width):
+    """Red with white dots, two black solar panels freckled with yellow cells."""
     roof = [{"type": "polygon", "points": [[r2(a), r2(b)] for a, b in ROOF], "class": "p_red"}]
     for j, yy in enumerate((27.3, 33.3, 39.3)):
         x = 20 + j * 2.4 + (0 if j % 2 else 1.6)
@@ -183,55 +180,58 @@ def art(W, H, s, tag):
             lo = 24 - (yy - 24.5) * 9 / 17.5 + 1.5
             hi = 58 + (yy - 24.5) * 9 / 17.5 - 1.5
             if lo < x < hi and not in_any(x, yy, [(p[0] - 1, p[1] - 1, p[2] + 1, p[3] + 1) for p in PANELS]):
-                roof.append(dot(x, yy, px(5), "c_fg"))
-            x += fx(13)
+                roof.append(dot(x, yy, board_px(5), "c_fg"))
+            x += percent_of_width(13)
     for (a, b, c, d) in PANELS:
         roof.append(rect(a, b, c, d, dev(0, "c_bg", "c_q")))
         for i in range(4):
             for j in range(3):
-                roof.append(dot(a + (c - a) * (i + 0.5) / 4, b + (d - b) * (j + 0.5) / 3, px(7),
+                roof.append(dot(a + (c - a) * (i + 0.5) / 4, b + (d - b) * (j + 0.5) / 3, board_px(7),
                                 dev(0, "c_yel", "c_qd")))
-    out += chunked(f"{tag}_roof", roof)
+    return chunked(f"{tag}_roof", roof)
 
-    # --- garage: red dotted roof slab, white back wall with red dots
+def art_garage(tag, board_px, percent_of_width):
+    """A red dotted roof slab over a white back wall with red dots."""
     gar = [rect(*GAR, "c_fg"), rect(*GAR_ROOF, "c_red")]
     for j, yy in enumerate((GAR[1] + 4, GAR[1] + 12, GAR[1] + 20, GAR[1] + 28)):
         x = GAR[0] + 2 + (2.2 if j % 2 else 0)
         while x < 99.5:
             if not in_any(x, yy, [(WBOX[0] - 1.5, WBOX[1] - 2, WBOX[2] + 1.5, WBOX[3] + 2)]):
-                gar.append(dot(x, yy, px(6), "c_red"))
+                gar.append(dot(x, yy, board_px(6), "c_red"))
             x += 4.4
     x = GAR_ROOF[0] + 1.6
     while x < 100:
-        gar.append(dot(x, (GAR_ROOF[1] + GAR_ROOF[3]) / 2, px(7), "c_fg"))
-        x += fx(16)
-    out += chunked(f"{tag}_gar", gar)
+        gar.append(dot(x, (GAR_ROOF[1] + GAR_ROOF[3]) / 2, board_px(7), "c_fg"))
+        x += percent_of_width(16)
+    return chunked(f"{tag}_gar", gar)
 
-    # --- inverter: a black cabinet with a white net; battery: a red capsule that fills yellow
+def art_devices(tag, board_px, percent_of_width, percent_of_height):
+    """Inverter: a black cabinet with a white net; battery: a red capsule that fills yellow; wallbox."""
     a, b, c, d = INV
     inv = [rect(a, b, c, d, dev(0, "c_bg", "c_q"), radius=True)]
     for i in range(2):
         for j in range(3):
-            inv.append(dot(a + (c - a) * (i + 0.5) / 2, b + (d - b) * (j + 0.5) / 3, px(6), dev(0, "c_fg", "c_qd")))
+            inv.append(dot(a + (c - a) * (i + 0.5) / 2, b + (d - b) * (j + 0.5) / 3, board_px(6), dev(0, "c_fg", "c_qd")))
     a, b, c, d = BAT
-    bat_h = d - b - fy(8)
+    battery_height = d - b - percent_of_height(8)
     inv += [rect(a, b, c, d, dev(0, "c_red", "c_q"), radius=True),
-            rect(a + fx(4), b + fy(4), c - fx(4), d - fy(4), dev(0, "c_bg", "c_qd"), radius=True),
+            rect(a + percent_of_width(4), b + percent_of_height(4), c - percent_of_width(4), d - percent_of_height(4), dev(0, "c_bg", "c_qd"), radius=True),
             {"type": "box", "class": ["rd", dev(0, "c_yel", "c_q")],
-             "at": [r2((a + c) / 2), {"expr": f"{r2(d - fy(4))} - bat_pct * {r2(bat_h / 200)}"}],
-             "width": f"{round(c - a - fx(8))}%" if c - a - fx(8) >= 1 else 1,
-             "height": {"expr": f"bat_pct * {r2(bat_h / 100)} * 1%"}}]
+             "at": [r2((a + c) / 2), {"expr": f"{r2(d - percent_of_height(4))} - bat_pct * {r2(battery_height / 200)}"}],
+             "width": f"{round(c - a - percent_of_width(8))}%" if c - a - percent_of_width(8) >= 1 else 1,
+             "height": {"expr": f"bat_pct * {r2(battery_height / 100)} * 1%"}}]
     for j in range(4):
-        inv.append(dot((a + c) / 2, d - fy(4) - bat_h * (j + 0.5) / 4, px(5), dev(0, "c_bg", "c_q"),
+        inv.append(dot((a + c) / 2, d - percent_of_height(4) - battery_height * (j + 0.5) / 4, board_px(5), dev(0, "c_bg", "c_q"),
                        hidden={"expr": f"bat_pct < {(j + 0.5) * 25}"}))
     # wallbox: a yellow capsule with a black dot face
     a, b, c, d = WBOX
     inv += [rect(a, b, c, d, dev(0, "c_yel", "c_q"), radius=True),
-            dot((a + c) / 2, b + (d - b) * 0.35, px(8), dev(0, "c_bg", "c_qd")),
-            dot((a + c) / 2, b + (d - b) * 0.72, px(4), dev(0, "c_bg", "c_qd"))]
-    out += chunked(f"{tag}_dev", inv)
+            dot((a + c) / 2, b + (d - b) * 0.35, board_px(8), dev(0, "c_bg", "c_qd")),
+            dot((a + c) / 2, b + (d - b) * 0.72, board_px(4), dev(0, "c_bg", "c_qd"))]
+    return chunked(f"{tag}_dev", inv)
 
-    # --- heat pump: a dotted pumpkin
+def art_pump(tag, board_px, percent_of_width):
+    """The heat pump: a dotted pumpkin."""
     a, b, c, d = PUMP
     cx = (a + c) / 2
     pump = [rect(a, b + 2, c, d, dev(1, "c_bg", "c_q"), radius=True)]
@@ -247,21 +247,23 @@ def art(W, H, s, tag):
         n = 4 if hh > 0.9 else 3
         for j in range(n):
             yy = top + (d - top) * (j + 0.6) / (n + 0.3)
-            pump.append(dot(lx, yy, px(5.5 if abs(off) < 0.1 else 4.5), dev(1, "c_bg", "c_qd")))
-    pump.append(rect(cx - fx(2.5), b - 0.5, cx + fx(2.5), b + 3, dev(1, "c_grass", "c_q")))
-    out += chunked(f"{tag}_pump", pump)
+            pump.append(dot(lx, yy, board_px(5.5 if abs(off) < 0.1 else 4.5), dev(1, "c_bg", "c_qd")))
+    pump.append(rect(cx - percent_of_width(2.5), b - 0.5, cx + percent_of_width(2.5), b + 3, dev(1, "c_grass", "c_q")))
+    return chunked(f"{tag}_pump", pump)
 
-    # --- hot-water tank: a white capsule with red dots
+def art_tank(tag, board_px, percent_of_width, percent_of_height):
+    """The hot-water tank: a white capsule with red dots."""
     a, b, c, d = TANK
-    tank = [rect(a - fx(1.5), b - fy(1.5), c + fx(1.5), d + fy(1.5), dev(1, "c_bg", "c_q"), radius=True),
+    tank = [rect(a - percent_of_width(1.5), b - percent_of_height(1.5), c + percent_of_width(1.5), d + percent_of_height(1.5), dev(1, "c_bg", "c_q"), radius=True),
             rect(a, b, c, d, dev(1, "c_fg", "c_q"), radius=True)]
     for j in range(5):
         for i in (0, 1):
             tank.append(dot(a + (c - a) * (0.3 + 0.4 * i), b + (d - b) * (j + 0.5) / 5 + (1 if i else 0),
-                            px(5), dev(1, "c_red", "c_qd")))
-    out += chunked(f"{tag}_tank", tank)
+                            board_px(5), dev(1, "c_red", "c_qd")))
+    return chunked(f"{tag}_tank", tank)
 
-    # --- car: red with white polka dots; parking spot outlined in dots when empty
+def art_car(tag, board_px):
+    """The car: red with white polka dots; the parking spot outlined in dots when empty."""
     a, b, c, d = CAR
     car = [rect(a + 3, b, c - 5, b + 9, dev(0, "c_red", "c_q"), radius=True),
            rect(a, b + 6, c, d - 4, dev(0, "c_red", "c_q"), radius=True),
@@ -269,24 +271,40 @@ def art(W, H, s, tag):
            rect(a + 9.5, b + 2, c - 6.5, b + 7, dev(0, "c_bg", "c_qd"), radius=True)]
     for (xx, yy, dd) in ((a + 2.5, b + 10.5, 6), (a + 7, b + 12.5, 7), (a + 11, b + 10, 5),
                          (a + 14.5, b + 12.5, 7), (c - 2, b + 10.5, 5)):
-        car.append(dot(xx, yy, px(dd), dev(0, "c_fg", "c_qd")))
+        car.append(dot(xx, yy, board_px(dd), dev(0, "c_fg", "c_qd")))
     for xx in (a + 4.5, c - 4.5):
-        car.append(dot(xx, d - 3.5, px(17), "c_bg"))
-        car.append(dot(xx, d - 3.5, px(7), dev(0, "c_fg", "c_qd")))
-    out += chunked(f"{tag}_car", car, hidden={"$": "ev_present", "eq": 0})
+        car.append(dot(xx, d - 3.5, board_px(17), "c_bg"))
+        car.append(dot(xx, d - 3.5, board_px(7), dev(0, "c_fg", "c_qd")))
+    out = chunked(f"{tag}_car", car, hidden={"$": "ev_present", "eq": 0})
     spot = []
     for i in range(9):
         xx = a + (c - a) * i / 8
-        spot += [dot(xx, b + 2, px(4), "c_red"), dot(xx, d - 1, px(4), "c_red")]
+        spot += [dot(xx, b + 2, board_px(4), "c_red"), dot(xx, d - 1, board_px(4), "c_red")]
     for j in range(1, 5):
         yy = b + 2 + (d - 3 - b) * j / 5
-        spot += [dot(a, yy, px(4), "c_red"), dot(c, yy, px(4), "c_red")]
+        spot += [dot(a, yy, board_px(4), "c_red"), dot(c, yy, board_px(4), "c_red")]
     out += chunked(f"{tag}_spot", spot, hidden={"$": "ev_present", "eq": 1})
     # charging cable (plugged in)
     out.append(shapes(f"{tag}_cable", [{"type": "line", "points": CABLE, "class": "l_cable",
-                                        "style": {"stroke_width": max(2, round(px(3)))}}],
+                                        "style": {"stroke_width": max(2, round(board_px(3)))}}],
                       hidden={"expr": "ev_present * ev_plugged < 1"}))
     return out
+
+def art(width, height, scale, tag):
+    board_px = lambda value: value * scale                          # base px -> this board's px
+    percent_of_width = lambda value: value * scale / width * 100    # px -> percent of width
+    percent_of_height = lambda value: value * scale / height * 100
+    dice = random.Random(7)                   # sky then house draw from it: their order is the picture
+    return (art_sky(tag, width, height, scale, board_px, dice)
+            + art_ground(tag, board_px, percent_of_width, percent_of_height)
+            + art_pole(tag, board_px, percent_of_width, percent_of_height)
+            + art_house(tag, board_px, percent_of_height, dice)
+            + art_roof(tag, board_px, percent_of_width)
+            + art_garage(tag, board_px, percent_of_width)
+            + art_devices(tag, board_px, percent_of_width, percent_of_height)
+            + art_pump(tag, board_px, percent_of_width)
+            + art_tank(tag, board_px, percent_of_width, percent_of_height)
+            + art_car(tag, board_px))
 
 WX = (WBOX[0] + WBOX[2]) / 2
 CABLE = [[r2(WX), WBOX[3]], [r2(WX), 79], [CAR[0] + 1, 79]]

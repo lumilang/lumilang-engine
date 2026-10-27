@@ -1060,6 +1060,90 @@ def cmd_still(a):
     return 0
 
 
+def _load_targets(sources, panel_profile, snap):
+    """The run's images as panel frames, all one size."""
+    width = height = None
+    targets = []
+    for src in sources:
+        image_width, image_height, rows = read_png(src)
+        if width is None:
+            width, height = image_width, image_height
+        elif (image_width, image_height) != (width, height):
+            raise SystemExit(f"{src} is {image_width}x{image_height}, not {width}x{height}")
+        targets.append(to_frame(rows, image_width, image_height, panel_profile, snap))
+    return width, height, targets
+
+
+def _refuses_partial(arguments, panel_profile):
+    """Whether the class has no partial mode: says so, and refuses `--mode partial` on it."""
+    if panel_profile["partial_s"] is not None:
+        return False
+    if arguments.mode == "partial":
+        raise SystemExit(f"{arguments.cls}: {panel_profile['partial_note']}")
+    print(f"note: {arguments.cls} has no partial mode, so every update below is a "
+          f"full refresh.\n  {panel_profile['partial_note']}\n")
+    return True
+
+
+def _partial_box(mode, before, target, width, height):
+    """The window a partial update drives: what changed, or the whole screen when nothing did."""
+    if mode != "partial":
+        return None
+    box = changed_box(before, target, width, height)
+    return (0, 0, width, height) if box is None else box
+
+
+def _ghost_residue(shown, target, width, height, threshold):
+    """How wrong the glass is once settled, as (peak, area in px, sum of squares).
+
+    The peak does not grow with partials (D = T + r(D_prev-T)); the area is what accumulates, so the peak alone teaches the wrong lesson.
+    """
+    peak, area, squared_sum = 0.0, 0, 0.0
+    for y in range(height):
+        shown_row, target_row = shown[y], target[y]
+        for x in range(width):
+            delta = max(abs(shown_row[x * 3 + channel] - target_row[x * 3 + channel]) for channel in range(3))
+            squared_sum += delta * delta
+            if delta > peak:
+                peak = delta
+            if delta > threshold:
+                area += 1
+    return peak, area, squared_sum
+
+
+def _ghost_map_rows(shown, target, width, height, band, magnify):
+    """The ghost amplified until it is visible: a MAGNIFICATION, so quote the table's figures and not these pixels."""
+    rows = []
+    for y in range(height):
+        shown_row, target_row, line = shown[y], target[y], bytearray(width * 3)
+        for index in range(width * 3):
+            level = 1.0 - min(1.0, abs(shown_row[index] - target_row[index]) * magnify / band)
+            line[index] = round(level * 255)
+        rows.append(line)
+    return rows
+
+
+def _print_sequence_summary(out, panel_profile, timeline, update_count, frame_count, animation_ms, panel_seconds):
+    print(f"{out}/sequence.png  {frame_count} frames, "
+          f"{animation_ms / 1000:.2f} s of animation")
+    full_count = sum(1 for update in timeline if update["mode"] == "full")
+    partial_count = len(timeline) - full_count
+    partial_text = ("" if not partial_count
+                    else f", {partial_count} partial @ {panel_profile['partial_s']:.2f} s")
+    print(f"panel time for {update_count} update(s): {panel_seconds:.2f} s "
+          f"({full_count} full @ {panel_profile['full_s']:.2f} s{partial_text})")
+    print(f"{'upd':>3} {'mode':<8} {'panel s':>8} {'box px':>8} "
+          f"{'peak':>7} {'peak%':>7} {'ghosted':>8} {'of screen':>10}")
+    for update in timeline:
+        print(f"{update['update']:>3} {update['mode']:<8} {update['panel_seconds']:>8.2f} "
+              f"{update['box_px']:>8} {update['ghost_peak_reflectance']:>7.4f} "
+              f"{update['ghost_peak_pct_of_band']:>6.1f}% "
+              f"{update['ghost_area_px']:>8} {update['ghost_area_pct']:>9.2f}%")
+    print("peak is how dark the worst ghost is and does not grow; ghosted is "
+          "how much of\nthe screen carries one, and that is what a full "
+          "refresh resets.")
+
+
 def cmd_seq(a):
     """What the update looks like, at the panel's own speed.
 
@@ -1076,99 +1160,50 @@ def cmd_seq(a):
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     snap = None if a.no_snap else snapper_for(prof, a.display)
 
-    w = h = None
-    targets = []
-    for src in a.src:
-        iw, ih, rows = read_png(src)
-        if w is None:
-            w, h = iw, ih
-        elif (iw, ih) != (w, h):
-            raise SystemExit(f"{src} is {iw}x{ih}, not {w}x{h}")
-        targets.append(to_frame(rows, iw, ih, prof, snap))
+    width, height, targets = _load_targets(a.src, prof, snap)
 
-    grain = None if a.no_grain else grain_field(w, h, prof, dpi_for(prof, a.dpi))
+    grain = None if a.no_grain else grain_field(width, height, prof, dpi_for(prof, a.dpi))
     # A panel that has just been powered up and cleared: uniform white state.
-    shown = blank(w, h, prof["white_r"])
+    shown = blank(width, height, prof["white_r"])
     anim, timeline, t_ms, panel_s = [], [], 0.0, 0.0
 
-    no_partial = prof["partial_s"] is None
-    if no_partial:
-        if a.mode == "partial":
-            raise SystemExit(f"{a.cls}: {prof['partial_note']}")
-        print(f"note: {a.cls} has no partial mode, so every update below is a "
-              f"full refresh.\n  {prof['partial_note']}\n")
+    no_partial = _refuses_partial(a, prof)
 
     for i, target in enumerate(targets):
         mode = a.mode or ("full" if i % a.full_every == 0 else "partial")
         if no_partial:
             mode = "full"
-        box = None
-        if mode == "partial":
-            box = changed_box(targets[i - 1] if i else shown, target, w, h)
-            if box is None:
-                box = (0, 0, w, h)
+        box = _partial_box(mode, targets[i - 1] if i else shown, target, width, height)
         frames, shown, secs = update_frames(
             shown, target, prof, mode, box, a.steps, a.hold)
         panel_s += secs
-        # How wrong the glass is once it has settled. Two numbers, because
-        # one of them alone is misleading:
-        #
-        #   PEAK is how dark the strongest ghost is. It does NOT grow with the
-        #   number of partials and it is not supposed to: D = T + r(D_prev-T)
-        #   puts r of the last frame on the glass whatever came before.
-        #   AREA is how much of the screen carries a ghost at all, and that is
-        #   what accumulates - each partial leaves r of the previous frame
-        #   plus r^2 of the one before it, and a region the renderer stopped
-        #   repainting keeps whatever it was left with until a full refresh.
-        #   Watching the peak alone would say "ghosting does not accumulate",
-        #   which is the wrong lesson from the right model.
         band = prof["white_r"] - prof["dark_r"]
-        thresh = 0.01 * band
-        err, area, sq = 0.0, 0, 0.0
-        for y in range(h):
-            rs, rt = shown[y], target[y]
-            for x in range(w):
-                d = max(abs(rs[x * 3 + c] - rt[x * 3 + c]) for c in range(3))
-                sq += d * d
-                if d > err:
-                    err = d
-                if d > thresh:
-                    area += 1
+        peak, area, squared_sum = _ghost_residue(shown, target, width, height, 0.01 * band)
         timeline.append(dict(
             update=i, mode=mode, source=str(a.src[i]),
             panel_seconds=round(secs, 3),
             box=list(box) if box else None,
-            box_px=(box[2] - box[0]) * (box[3] - box[1]) if box else w * h,
-            ghost_peak_reflectance=round(err, 4),
-            ghost_peak_pct_of_band=round(100.0 * err / band, 1),
+            box_px=(box[2] - box[0]) * (box[3] - box[1]) if box else width * height,
+            ghost_peak_reflectance=round(peak, 4),
+            ghost_peak_pct_of_band=round(100.0 * peak / band, 1),
             ghost_area_px=area,
-            ghost_area_pct=round(100.0 * area / (w * h), 2),
+            ghost_area_pct=round(100.0 * area / (width * height), 2),
             ghost_rms_pct_of_band=round(
-                100.0 * math.sqrt(sq / (w * h * 3)) / band, 3),
+                100.0 * math.sqrt(squared_sum / (width * height * 3)) / band, 3),
             anim_start_ms=round(t_ms, 1),
             real_cadence_s=a.cadence))
         for f, ms in frames:
             anim.append((to_rows(f, prof, a.ambient, grain), ms))
             t_ms += ms
-        write_png(out / f"update-{i:02d}-{mode}.png", w, h,
+        write_png(out / f"update-{i:02d}-{mode}.png", width, height,
                   to_rows(shown, prof, a.ambient, grain))
         if a.ghost_map:
-            # The ghost, amplified until it is visible. At 7 % of the
-            # reflectance band a residue is about eight sRGB levels, which is
-            # real and is exactly the sort of thing a screenshot loses; x{g}
-            # here is a MAGNIFICATION and the figure to quote is the table.
-            gm = []
-            for y in range(h):
-                rs, rt, line = shown[y], target[y], bytearray(w * 3)
-                for k in range(w * 3):
-                    v = 1.0 - min(1.0, abs(rs[k] - rt[k]) * a.ghost_map / band)
-                    line[k] = round(v * 255)
-                gm.append(line)
-            write_png(out / f"ghost-{i:02d}-{mode}.png", w, h, gm)
+            write_png(out / f"ghost-{i:02d}-{mode}.png", width, height,
+                      _ghost_map_rows(shown, target, width, height, band, a.ghost_map))
 
-    write_apng(out / "sequence.png", w, h, anim)
+    write_apng(out / "sequence.png", width, height, anim)
     meta = dict(
-        display_class=a.cls, panel=prof["panel"], size=[w, h],
+        display_class=a.cls, panel=prof["panel"], size=[width, height],
         dpi=dpi_for(prof, a.dpi), ambient=a.ambient,
         full_every=a.full_every, mode=a.mode,
         partial_s=prof["partial_s"], full_s=prof["full_s"],
@@ -1182,24 +1217,7 @@ def cmd_seq(a):
         updates=timeline)
     (out / "timeline.json").write_text(json.dumps(meta, indent=2) + "\n")
 
-    print(f"{out}/sequence.png  {len(anim)} frames, "
-          f"{t_ms / 1000:.2f} s of animation")
-    nf = sum(1 for u in timeline if u["mode"] == "full")
-    npar = len(timeline) - nf
-    par = ("" if not npar
-           else f", {npar} partial @ {prof['partial_s']:.2f} s")
-    print(f"panel time for {len(targets)} update(s): {panel_s:.2f} s "
-          f"({nf} full @ {prof['full_s']:.2f} s{par})")
-    print(f"{'upd':>3} {'mode':<8} {'panel s':>8} {'box px':>8} "
-          f"{'peak':>7} {'peak%':>7} {'ghosted':>8} {'of screen':>10}")
-    for u in timeline:
-        print(f"{u['update']:>3} {u['mode']:<8} {u['panel_seconds']:>8.2f} "
-              f"{u['box_px']:>8} {u['ghost_peak_reflectance']:>7.4f} "
-              f"{u['ghost_peak_pct_of_band']:>6.1f}% "
-              f"{u['ghost_area_px']:>8} {u['ghost_area_pct']:>9.2f}%")
-    print("peak is how dark the worst ghost is and does not grow; ghosted is "
-          "how much of\nthe screen carries one, and that is what a full "
-          "refresh resets.")
+    _print_sequence_summary(out, prof, timeline, len(targets), len(anim), t_ms, panel_s)
     return 0
 
 

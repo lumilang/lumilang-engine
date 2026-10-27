@@ -641,64 +641,38 @@ def lvgl_use(f):
     return heads, syms
 
 
-def check(fail):
-    renderer, port, double, generated, benchmark = [], [], [], [], []
-    allowed = {MIGRATE: {}, DELETE: {}}
-    seen_allow = set()
+def port_names_outside_surface(relative_path, symbols, fail):
+    loose = sorted(symbol for symbol in symbols
+                   if not symbol.startswith(PORT_PREFIXES)
+                   and symbol not in PORT_NAMES)
+    if loose:
+        fail(f"{relative_path} is the port and names {loose}. Bringing LVGL up "
+             f"is a display, an input device, a tick and the timer "
+             f"loop, and that list is at the top of this file. "
+             f"Anything else belongs behind lumilang, or the port's "
+             f"surface grows here first - an exception with no width "
+             f"is not a boundary.")
 
-    for f in sources():
-        rel = f.relative_to(ROOT).as_posix()
-        heads, syms = lvgl_use(f)
-        if not heads and not syms:
-            continue
 
-        if rel in RENDERER:
-            renderer.append(rel)
-        elif rel in PORT:
-            port.append(rel)
-            loose = sorted(s for s in syms
-                           if not s.startswith(PORT_PREFIXES)
-                           and s not in PORT_NAMES)
-            if loose:
-                fail(f"{rel} is the port and names {loose}. Bringing LVGL up "
-                     f"is a display, an input device, a tick and the timer "
-                     f"loop, and that list is at the top of this file. "
-                     f"Anything else belongs behind lumilang, or the port's "
-                     f"surface grows here first - an exception with no width "
-                     f"is not a boundary.")
-        elif under(rel, DOUBLE):
-            double.append(rel)
-        elif rel in BENCHMARK:
-            benchmark.append(rel)
-        elif under(rel, VENDORED) or GENERATED_MARK in f.read_text(
-                errors="replace")[:4096]:
-            generated.append(rel)
-        elif rel in ALLOW:
-            allowed[ALLOW[rel][0]][rel] = len(syms)
-            seen_allow.add(rel)
-        else:
-            what = (f"includes {heads[0]}" if heads
-                    else f"names {sorted(syms)[:4]}")
-            fail(f"{rel} {what}. LVGL is the renderer's dependency, not the "
-                 f"panel's: a document arrives, lumilang lays it out, and "
-                 f"nothing above lumilang needs lv_obj_create() to exist "
-                 f"(UI-20). Render it from a lumilang document, or ask lumilang.h "
-                 f"for what you need. If it is genuinely the port, the "
-                 f"double, or generated, say which at the top of this file; "
-                 f"if it is none of those, it is a new exception and goes in "
-                 f"ALLOW with its reason and the count raised - which is a "
-                 f"diff that says the fleet's rendering boundary got wider.")
+def unlisted_lvgl_use(relative_path, heads, symbols, fail):
+    what = (f"includes {heads[0]}" if heads
+            else f"names {sorted(symbols)[:4]}")
+    fail(f"{relative_path} {what}. LVGL is the renderer's dependency, not the "
+         f"panel's: a document arrives, lumilang lays it out, and "
+         f"nothing above lumilang needs lv_obj_create() to exist "
+         f"(UI-20). Render it from a lumilang document, or ask lumilang.h "
+         f"for what you need. If it is genuinely the port, the "
+         f"double, or generated, say which at the top of this file; "
+         f"if it is none of those, it is a new exception and goes in "
+         f"ALLOW with its reason and the count raised - which is a "
+         f"diff that says the fleet's rendering boundary got wider.")
 
-    # An entry that is no longer true. This is what makes the list a ratchet
-    # rather than a permit: the day a file stops naming LVGL, the check goes
-    # red until somebody deletes its line and lowers the number.
-    #
-    # With one deliberate exception, and it is the whole difference between
-    # the two routes: a `delete` entry whose file is gone has *succeeded*.
-    # Failing there would go red for the outcome the line asked for, and
-    # would make the day lumilang finally covers something the day CI breaks.
-    # It is reported instead, and it grants nothing while it waits, because
-    # there is no file left for it to cover.
+
+def stale_allow_entries(seen_allow, fail):
+    """An ALLOW entry that is no longer true fails, so the list ratchets down instead of permitting.
+
+    A `delete` entry whose file is gone has succeeded: it is returned as retired, not failed, and grants nothing.
+    """
     retired = []
     for rel in sorted(set(ALLOW) - seen_allow):
         route, _ = ALLOW[rel]
@@ -719,7 +693,10 @@ def check(fail):
                  f"the line and set {name} to {expected - 1}. A stale "
                  f"exception is worse than none, because it is the reason "
                  f"nobody looks again.")
+    return retired
 
+
+def allow_counts_match(fail):
     listed = {r: sum(1 for route, _ in ALLOW.values() if route == r)
               for r in (MIGRATE, DELETE)}
     for route, expect, name in ((MIGRATE, EXPECTED_MIGRATE, "EXPECTED_MIGRATE"),
@@ -731,6 +708,8 @@ def check(fail):
                  f"boundary really has to widen, raise it and say why in the "
                  f"commit.")
 
+
+def named_classes_exist(fail):
     for rel in RENDERER + PORT + BENCHMARK + [d for d in DOUBLE
                                               if not d.endswith("/")]:
         if not (ROOT / rel).exists():
@@ -740,6 +719,40 @@ def check(fail):
             fail(f"{rel} is named as the {which} and is not in this tree. A "
                  f"class with no file behind it is an argument nobody can "
                  f"check.")
+
+
+def check(fail):
+    renderer, port, double, generated, benchmark = [], [], [], [], []
+    allowed = {MIGRATE: {}, DELETE: {}}
+    seen_allow = set()
+
+    for f in sources():
+        rel = f.relative_to(ROOT).as_posix()
+        heads, syms = lvgl_use(f)
+        if not heads and not syms:
+            continue
+
+        if rel in RENDERER:
+            renderer.append(rel)
+        elif rel in PORT:
+            port.append(rel)
+            port_names_outside_surface(rel, syms, fail)
+        elif under(rel, DOUBLE):
+            double.append(rel)
+        elif rel in BENCHMARK:
+            benchmark.append(rel)
+        elif under(rel, VENDORED) or GENERATED_MARK in f.read_text(
+                errors="replace")[:4096]:
+            generated.append(rel)
+        elif rel in ALLOW:
+            allowed[ALLOW[rel][0]][rel] = len(syms)
+            seen_allow.add(rel)
+        else:
+            unlisted_lvgl_use(rel, heads, syms, fail)
+
+    retired = stale_allow_entries(seen_allow, fail)
+    allow_counts_match(fail)
+    named_classes_exist(fail)
 
     print(f"render boundary: {len(renderer)} renderer file(s), {len(port)} "
           f"port file(s), {len(double)} double, {len(generated)} generated or "
