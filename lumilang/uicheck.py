@@ -1409,6 +1409,22 @@ def check_below_fold(s):
     return out
 
 
+def _overflow_exempt(widget, parent):
+    """Whether `widget`, in `parent`, is left out of the content-overflow grade."""
+    if parent is None or parent.parent is None or widget.hidden or widget.chrome or widget.overlay:
+        return True
+    if widget.realiser is not None:
+        return True        # graded once against the template. @req UI-15
+    return bool(widget.target or parent.scroll or widget.w <= 0 or widget.h <= 0)
+
+
+def _runs_past(widget, parent):
+    """Whether `widget` reaches outside its `parent`'s box on either axis."""
+    over_x = widget.x < parent.x or widget.x + widget.w > parent.x + parent.w
+    over_y = widget.y < parent.y or widget.y + widget.h > parent.y + parent.h
+    return over_x or over_y
+
+
 def check_content_overflow(s):
     """SPEC.md section 3's percent rule, seen from the pixels.
 
@@ -1428,15 +1444,7 @@ def check_content_overflow(s):
     out = []
     for w in s.widgets:
         a = w.parent
-        if a is None or a.parent is None or w.hidden or w.chrome or w.overlay:
-            continue
-        if w.realiser is not None:
-            continue        # graded once against the template. @req UI-15
-        if w.target or a.scroll or w.w <= 0 or w.h <= 0:
-            continue
-        over_x = w.x < a.x or w.x + w.w > a.x + a.w
-        over_y = w.y < a.y or w.y + w.h > a.y + a.h
-        if not (over_x or over_y):
+        if _overflow_exempt(w, a) or not _runs_past(w, a):
             continue
         # A clipped label is the usual tell; a container carrying targets
         # that are themselves fine is not worth a line of its own.

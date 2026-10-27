@@ -16,42 +16,62 @@ through a four-pixel window is closer to what an eye does at arm's length.
 """
 import struct, zlib, sys, json
 
+def png_chunks(data):
+    """(kind, body) of each chunk of a PNG, up to its IEND."""
+    offset = 8
+    while offset < len(data):
+        length = struct.unpack(">I", data[offset:offset+4])[0]
+        kind = data[offset+4:offset+8]
+        yield kind, data[offset+8:offset+8+length]
+        if kind == b"IEND": break
+        offset += 12 + length
+
+def png_inflate(data):
+    """(width, height, the filtered scanlines) of an 8-bit RGB PNG."""
+    width = height = None
+    image_data = b""
+    for kind, body in png_chunks(data):
+        if kind == b"IHDR":
+            width, height, depth, colour_type = struct.unpack(">IIBB", body[:10]); assert depth == 8 and colour_type == 2
+        elif kind == b"IDAT": image_data += body
+    raw = zlib.decompress(image_data)
+    return width, height, raw
+
+def unfilter_sub(line, above, stride):
+    for x in range(3, stride): line[x] = (line[x] + line[x-3]) & 255
+
+def unfilter_up(line, above, stride):
+    for x in range(stride): line[x] = (line[x] + above[x]) & 255
+
+def unfilter_average(line, above, stride):
+    for x in range(stride):
+        left = line[x-3] if x >= 3 else 0
+        line[x] = (line[x] + ((left + above[x]) >> 1)) & 255
+
+def unfilter_nearest(line, above, stride):
+    """Each byte plus whichever of left, up and up-left is nearest left + up - up-left."""
+    for x in range(stride):
+        left = line[x-3] if x >= 3 else 0
+        up = above[x]; up_left = above[x-3] if x >= 3 else 0
+        estimate = left + up - up_left
+        gaps = (abs(estimate-left), abs(estimate-up), abs(estimate-up_left))
+        nearest = left if (gaps[0] <= gaps[1] and gaps[0] <= gaps[2]) else (up if gaps[1] <= gaps[2] else up_left)
+        line[x] = (line[x] + nearest) & 255
+
+UNFILTERS = {1: unfilter_sub, 2: unfilter_up, 3: unfilter_average, 4: unfilter_nearest}
+
 def read_png(path):
-    d = open(path, "rb").read()
-    assert d[:8] == b"\x89PNG\r\n\x1a\n"
-    i, idat, w = 8, b"", None
-    while i < len(d):
-        ln = struct.unpack(">I", d[i:i+4])[0]; typ = d[i+4:i+8]
-        body = d[i+8:i+8+ln]
-        if typ == b"IHDR":
-            w, h, bd, ct = struct.unpack(">IIBB", body[:10]); assert bd == 8 and ct == 2
-        elif typ == b"IDAT": idat += body
-        elif typ == b"IEND": break
-        i += 12 + ln
-    raw = zlib.decompress(idat)
-    rows, stride, prev = [], w*3, bytearray(w*3)
-    p = 0
-    for _y in range(h):
-        f = raw[p]; p += 1
-        line = bytearray(raw[p:p+stride]); p += stride
-        if f == 1:
-            for x in range(3, stride): line[x] = (line[x] + line[x-3]) & 255
-        elif f == 2:
-            for x in range(stride): line[x] = (line[x] + prev[x]) & 255
-        elif f == 3:
-            for x in range(stride):
-                a = line[x-3] if x >= 3 else 0
-                line[x] = (line[x] + ((a + prev[x]) >> 1)) & 255
-        elif f == 4:
-            for x in range(stride):
-                a = line[x-3] if x >= 3 else 0
-                b = prev[x]; c = prev[x-3] if x >= 3 else 0
-                pp = a + b - c
-                pa, pb, pc = abs(pp-a), abs(pp-b), abs(pp-c)
-                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
-                line[x] = (line[x] + pr) & 255
-        rows.append(bytes(line)); prev = line
-    return w, h, rows
+    data = open(path, "rb").read()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n"
+    width, height, raw = png_inflate(data)
+    rows, stride, above = [], width*3, bytearray(width*3)
+    offset = 0
+    for _y in range(height):
+        filter_type = raw[offset]; offset += 1
+        line = bytearray(raw[offset:offset+stride]); offset += stride
+        if filter_type in UNFILTERS: UNFILTERS[filter_type](line, above, stride)
+        rows.append(bytes(line)); above = line
+    return width, height, rows
 
 def px(rows, x, y):
     r = rows[y]; return (r[x*3], r[x*3+1], r[x*3+2])

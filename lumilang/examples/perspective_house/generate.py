@@ -142,28 +142,38 @@ def clip_seg(a, b):
     if t0 > t1: return None
     return ((a[0] + dx * t0, a[1] + dy * t0), (a[0] + dx * t1, a[1] + dy * t1))
 
+def near_clipped(start, end):
+    """Camera-space segment start-end with what lies behind the NEAR plane cut off; None when none of it is in front."""
+    if start[2] < NEAR and end[2] < NEAR: return None
+    if start[2] < NEAR: along = (NEAR - start[2]) / (end[2] - start[2]); start = tuple(start[axis] + (end[axis] - start[axis]) * along for axis in range(3))
+    if end[2] < NEAR: along = (NEAR - end[2]) / (start[2] - end[2]); end = tuple(end[axis] + (start[axis] - end[axis]) * along for axis in range(3))
+    return start, end
+
+def join_segments(segments):
+    """Screen segments whose start meets the previous end (0.05 px) as polylines of two points or more."""
+    lines, current = [], []
+    for start, end in segments:
+        if current and abs(current[-1][0] - start[0]) < 0.05 and abs(current[-1][1] - start[1]) < 0.05: current.append(end)
+        else:
+            if len(current) > 1: lines.append(current)
+            current = [start, end]
+    if len(current) > 1: lines.append(current)
+    return lines
+
 def screen_line(P3):
     """3D polyline -> list of screen polylines (percent), near-clipped and screen-clipped."""
     cs = [tocam(p) for p in P3]
-    segs = []
+    segments = []
     for a, b in zip(cs, cs[1:]):
-        if a[2] < NEAR and b[2] < NEAR: continue
-        if a[2] < NEAR: t = (NEAR - a[2]) / (b[2] - a[2]); a = tuple(a[k] + (b[k] - a[k]) * t for k in range(3))
-        if b[2] < NEAR: t = (NEAR - b[2]) / (a[2] - b[2]); b = tuple(b[k] + (a[k] - b[k]) * t for k in range(3))
-        s = clip_seg(proj_c(a), proj_c(b))
-        if s: segs.append(s)
-    lines, cur = [], []
-    for a, b in segs:
-        if cur and abs(cur[-1][0] - a[0]) < 0.05 and abs(cur[-1][1] - a[1]) < 0.05: cur.append(b)
-        else:
-            if len(cur) > 1: lines.append(cur)
-            cur = [a, b]
-    if len(cur) > 1: lines.append(cur)
+        clipped = near_clipped(a, b)
+        if clipped is None: continue
+        screen_segment = clip_seg(proj_c(clipped[0]), proj_c(clipped[1]))
+        if screen_segment: segments.append(screen_segment)
     out = []
-    for l in lines:
-        pts = [pct(p) for p in l]
-        d = [pts[0]] + [p for i, p in enumerate(pts[1:]) if p != pts[i]]
-        if len(d) > 1: out.append(d)
+    for line in join_segments(segments):
+        points = [pct(point) for point in line]
+        distinct = [points[0]] + [point for index, point in enumerate(points[1:]) if point != points[index]]
+        if len(distinct) > 1: out.append(distinct)
     return out
 
 def facing(P, n):

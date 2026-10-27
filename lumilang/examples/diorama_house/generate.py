@@ -196,50 +196,51 @@ def tree(s, x, y, h, r):
     else:
         sphere(s, x, y, h * 0.55 + 0.05, r, LEAF2)
 
-def scenery_back():
-    s = Sink(CLASSES, "bk")
-    # slab: under-shadow on the backdrop (translucent stadium boxes), soil strata, grass top
-    l, r_, _f = proj((0, SY, -ST)), proj((SX, 0, -ST)), proj((SX, SY, -ST))
-    cx = (l[0] + r_[0]) / 2
-
+def soil_slab(sink):
     zs = [0, -0.24, -0.85, -ST]
     for (za, zb), col in zip(zip(zs, zs[1:]), [GRASS_LIP, SOIL, SOIL2]):
-        s.face([(0, SY, za), (SX, SY, za), (SX, SY, zb), (0, SY, zb)], lit(col, (0, 1, 0)))
-        s.face([(SX, 0, za), (SX, SY, za), (SX, SY, zb), (SX, 0, zb)], lit(col, (1, 0, 0)))
+        sink.face([(0, SY, za), (SX, SY, za), (SX, SY, zb), (0, SY, zb)], lit(col, (0, 1, 0)))
+        sink.face([(SX, 0, za), (SX, SY, za), (SX, SY, zb), (SX, 0, zb)], lit(col, (1, 0, 0)))
     # pebbles in the soil face, for scale
     for x, z in ((2.5, -1.05), (6.8, -0.6), (11.2, -1.2), (15.5, -0.75)):
-        s.face(ellipse_pts(x, SY + 0.01, z, 0.22, "y", 10, rz=0.12), lit(SOIL, (0, 1, 0.5)))
+        sink.face(ellipse_pts(x, SY + 0.01, z, 0.22, "y", 10, rz=0.12), lit(SOIL, (0, 1, 0.5)))
     for y, z in ((3.0, -1.1), (8.4, -0.62)):
-        s.face(ellipse_pts(SX + 0.01, y, z, 0.22, "x", 10, rz=0.12), lit(SOIL, (1, 0, 0.5)))
-    s.face([(0, 0, 0), (SX, 0, 0), (SX, SY, 0), (0, SY, 0)], lit(GRASS, (0, 0, 1)))
+        sink.face(ellipse_pts(SX + 0.01, y, z, 0.22, "x", 10, rz=0.12), lit(SOIL, (1, 0, 0.5)))
+
+def paving(sink):
+    sink.face([(0, 0, 0), (SX, 0, 0), (SX, SY, 0), (0, SY, 0)], lit(GRASS, (0, 0, 1)))
     for poly, col in PAVES:
-        s.face([(x, y, 0) for x, y in poly], lit(col, (0, 0, 1)))
+        sink.face([(x, y, 0) for x, y in poly], lit(col, (0, 0, 1)))
     # paving joints on the driveway and path
     for y in (7.4, 8.8, 10.2, 11.4):
-        s.line([(CARB[0] - 0.55, y, 0), (CARB[1] + 0.6, y, 0)], mix(PAVE, SHADE_TINT, 0.15), 1)
+        sink.line([(CARB[0] - 0.55, y, 0), (CARB[1] + 0.6, y, 0)], mix(PAVE, SHADE_TINT, 0.15), 1)
     for y in (7.2, 8.4, 9.6, 10.8):
-        s.line([(DOORX[0] - 0.05, y, 0), (DOORX[1] + 0.05, y, 0)], mix(PAVE, SHADE_TINT, 0.15), 1)
+        sink.line([(DOORX[0] - 0.05, y, 0), (DOORX[1] + 0.05, y, 0)], mix(PAVE, SHADE_TINT, 0.15), 1)
     # pad edge (raised a little)
     x0, x1, y0, y1 = PAVES[2][0][0][0], PAVES[2][0][1][0], PAVES[2][0][0][1], PAVES[2][0][2][1]
-    cuboid(s, x0, x1, y0, y1, 0, 0.12, PAD, bevel=True)
+    cuboid(sink, x0, x1, y0, y1, 0, 0.12, PAD, bevel=True)
+
+def ground_shadows(sink):
     # every cast shadow on the ground (the car's follows ev_present)
-    cast(s, box_pts(HX0, HX1, HY0, HY1, 0, HZ) + [(HX0, HYM, HZR), (HX1, HYM, HZR)])
-    cast(s, box_pts(GX0, GX1, GY0, GY1, 0, GZ))
-    cast(s, box_pts(POLE_X - 0.15, POLE_X + 0.15, POLE_Y - 1, POLE_Y + 1, POLE_H - 0.6, POLE_H) + [(POLE_X, POLE_Y, 0)])
-    cast(s, box_pts(POLE_X - 0.1, POLE_X + 0.1, POLE_Y - 0.2, POLE_Y + 1.5, POLE_H - 0.75, POLE_H - 0.55) + [(POLE_X, POLE_Y, 0)])
-    for t in TREES_BACK + TREES_FRONT:
-        cast(s, tree_pts(*t))
-    cast(s, box_pts(*BATB), receivers_y=[(HY1, 0, 0, 0)])
-    cast(s, box_pts(HPB[0], HPB[1], HPB[2], HPB[3], 0, HPB[5]))
+    cast(sink, box_pts(HX0, HX1, HY0, HY1, 0, HZ) + [(HX0, HYM, HZR), (HX1, HYM, HZR)])
+    cast(sink, box_pts(GX0, GX1, GY0, GY1, 0, GZ))
+    cast(sink, box_pts(POLE_X - 0.15, POLE_X + 0.15, POLE_Y - 1, POLE_Y + 1, POLE_H - 0.6, POLE_H) + [(POLE_X, POLE_Y, 0)])
+    cast(sink, box_pts(POLE_X - 0.1, POLE_X + 0.1, POLE_Y - 0.2, POLE_Y + 1.5, POLE_H - 0.75, POLE_H - 0.55) + [(POLE_X, POLE_Y, 0)])
+    for placement in TREES_BACK + TREES_FRONT:
+        cast(sink, tree_pts(*placement))
+    cast(sink, box_pts(*BATB), receivers_y=[(HY1, 0, 0, 0)])
+    cast(sink, box_pts(HPB[0], HPB[1], HPB[2], HPB[3], 0, HPB[5]))
     cx, cy, r, h = TANKC
-    cast(s, [(cx + r * math.cos(a), cy + r * math.sin(a), z) for a in [i * math.pi / 6 for i in range(12)] for z in (0, h)])
-    cast(s, box_pts(CARB[0], CARB[1], CARB[2], CARB[3], 0, 1.6), EV_CAR, receivers_y=[(GY1, 0, 0, 0)])
+    cast(sink, [(cx + r * math.cos(angle), cy + r * math.sin(angle), z) for angle in [step * math.pi / 6 for step in range(12)] for z in (0, h)])
+    cast(sink, box_pts(CARB[0], CARB[1], CARB[2], CARB[3], 0, 1.6), EV_CAR, receivers_y=[(GY1, 0, 0, 0)])
     # contact shadows
-    ao_box(s, HX0, HX1, HY0, HY1)
-    ao_box(s, GX0, GX1, GY0, GY1)
-    ao_box(s, BATB[0], BATB[1], BATB[2], BATB[3], w=0.22)
-    ao_box(s, HPB[0], HPB[1], HPB[2], HPB[3], ground=PAD, w=0.22)
-    ao_box(s, CARB[0], CARB[1], CARB[2] + 0.2, CARB[3] - 0.2, EV_CAR, ground=PAVE, w=0.25)
+    ao_box(sink, HX0, HX1, HY0, HY1)
+    ao_box(sink, GX0, GX1, GY0, GY1)
+    ao_box(sink, BATB[0], BATB[1], BATB[2], BATB[3], w=0.22)
+    ao_box(sink, HPB[0], HPB[1], HPB[2], HPB[3], ground=PAD, w=0.22)
+    ao_box(sink, CARB[0], CARB[1], CARB[2] + 0.2, CARB[3] - 0.2, EV_CAR, ground=PAVE, w=0.25)
+
+def parking_outline(sink):
     # no-car parking outline (dashes) on the driveway
     x0, x1, y0, y1 = CARB[0] - 0.1, CARB[1] + 0.1, CARB[2], CARB[3]
     dash = mix(PAVE, "#ffffff", 0.7)
@@ -247,74 +248,92 @@ def scenery_back():
         n = 6
         for i in range(n):
             t0, t1 = i / n, (i + 0.55) / n
-            s.line([(a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0, 0), (a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1, 0)], dash, 2, EV_NOCAR)
-    # back trees
-    for t in TREES_BACK: tree(s, *t)
+            sink.line([(a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0, 0), (a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1, 0)], dash, 2, EV_NOCAR)
+
+def grid_pole(sink):
     # ---- grid pole: round pole, cross-arm, insulators, cable to the gable
-    cylinder(s, POLE_X, POLE_Y, 0, POLE_H, 0.17, POLE, bands=3)
-    cuboid(s, POLE_X - 0.1, POLE_X + 0.1, POLE_Y - 0.2, POLE_Y + 1.5, POLE_H - 0.75, POLE_H - 0.55, POLE)
+    cylinder(sink, POLE_X, POLE_Y, 0, POLE_H, 0.17, POLE, bands=3)
+    cuboid(sink, POLE_X - 0.1, POLE_X + 0.1, POLE_Y - 0.2, POLE_Y + 1.5, POLE_H - 0.75, POLE_H - 0.55, POLE)
     for dy in (0.0, 0.7, 1.35):
-        cylinder(s, POLE_X, POLE_Y + dy, POLE_H - 0.55, POLE_H - 0.3, 0.08, "#e9e4dc", bands=2)
-    s.line(CABLE, "#5b5560", 2)
-    # ---- house
+        cylinder(sink, POLE_X, POLE_Y + dy, POLE_H - 0.55, POLE_H - 0.3, 0.08, "#e9e4dc", bands=2)
+    sink.line(CABLE, "#5b5560", 2)
+
+def house_walls(sink):
     walls = [
         ([(HX0, HY1, 0), (HX1, HY1, 0), (HX1, HY1, HZ), (HX0, HY1, HZ)], (0, 1, 0)),
         ([(HX1, HY0, 0), (HX1, HY1, 0), (HX1, HY1, HZ), (HX1, HYM, HZR), (HX1, HY0, HZ)], (1, 0, 0)),
     ]
-    solid(s, walls, WALL)
+    solid(sink, walls, WALL)
     # ambient occlusion at the wall foot and the floor line
-    s.face([(HX0, HY1, 0), (HX1, HY1, 0), (HX1, HY1, 0.35), (HX0, HY1, 0.35)], mix(lit(WALL, (0, 1, 0)), SHADE_TINT, 0.12))
-    s.face([(HX1, HY0, 0), (HX1, HY1, 0), (HX1, HY1, 0.35), (HX1, HY0, 0.35)], mix(lit(WALL, (1, 0, 0)), SHADE_TINT, 0.12))
-    s.line([(HX0, HY1, FL), (HX1, HY1, FL)], mix(lit(WALL, (0, 1, 0)), SHADE_TINT, 0.10), 1)
-    s.line([(HX1, HY0, FL), (HX1, HY1, FL)], mix(lit(WALL, (1, 0, 0)), SHADE_TINT, 0.10), 1)
+    sink.face([(HX0, HY1, 0), (HX1, HY1, 0), (HX1, HY1, 0.35), (HX0, HY1, 0.35)], mix(lit(WALL, (0, 1, 0)), SHADE_TINT, 0.12))
+    sink.face([(HX1, HY0, 0), (HX1, HY1, 0), (HX1, HY1, 0.35), (HX1, HY0, 0.35)], mix(lit(WALL, (1, 0, 0)), SHADE_TINT, 0.12))
+    sink.line([(HX0, HY1, FL), (HX1, HY1, FL)], mix(lit(WALL, (0, 1, 0)), SHADE_TINT, 0.10), 1)
+    sink.line([(HX1, HY0, FL), (HX1, HY1, FL)], mix(lit(WALL, (1, 0, 0)), SHADE_TINT, 0.10), 1)
     # eave shadow on the lit wall (overhang 0.4, light 35 deg from the wall)
     sh = OVH * geo.LIGHT[2] / geo.LIGHT[1]
-    s.face([(HX0, HY1, HZ - sh), (HX1, HY1, HZ - sh), (HX1, HY1, HZ), (HX0, HY1, HZ)], shadow_of(lit(WALL, (0, 1, 0)), 0.28))
+    sink.face([(HX0, HY1, HZ - sh), (HX1, HY1, HZ - sh), (HX1, HY1, HZ), (HX0, HY1, HZ)], shadow_of(lit(WALL, (0, 1, 0)), 0.28))
     # windows and door
-    for x0, x1 in WIN_Y_UP: window_y(s, x0, x1, 3.05, 4.1)
-    for x0, x1 in WIN_Y_GND: window_y(s, x0, x1, 0.85, 1.9)
+    for x0, x1 in WIN_Y_UP: window_y(sink, x0, x1, 3.05, 4.1)
+    for x0, x1 in WIN_Y_GND: window_y(sink, x0, x1, 0.85, 1.9)
     for y0, y1 in WIN_X:
-        window_x(s, y0, y1, 0.85, 1.9)
-        window_x(s, y0, y1, 3.05, 4.1)
-    window_x(s, 3.2, 3.9, 5.15, 5.85)
+        window_x(sink, y0, y1, 0.85, 1.9)
+        window_x(sink, y0, y1, 3.05, 4.1)
+    window_x(sink, 3.2, 3.9, 5.15, 5.85)
     x0, x1 = DOORX
-    s.face([(x0 - 0.12, HY1, 0), (x1 + 0.12, HY1, 0), (x1 + 0.12, HY1, 2.17), (x0 - 0.12, HY1, 2.17)], lit(TRIM, (0, 1, 0)))
-    s.face([(x0, HY1, 0), (x1, HY1, 0), (x1, HY1, 2.05), (x0, HY1, 2.05)], lit(DOOR, (0, 1, 0)))
-    s.face([(x0, HY1, 0), (x0 + 0.16, HY1, 0.1), (x0 + 0.16, HY1, 2.05), (x0, HY1, 2.05)], lit(DOOR, (1, 0, 0)))
-    s.face([(x0, HY1, 2.05), (x1, HY1, 2.05), (x1, HY1, 1.9), (x0 + 0.16, HY1, 1.9)], mix(lit(DOOR, (0, 1, 0)), SHADE_TINT, 0.4))
-    cuboid(s, x0 - 0.2, x1 + 0.2, HY1, HY1 + 0.45, 0, 0.14, PAD)          # door step
-    s.face(ellipse_pts(x1 - 0.18, HY1 + 0.01, 1.1, 0.07, "y", 8), "#e8c25a")
+    sink.face([(x0 - 0.12, HY1, 0), (x1 + 0.12, HY1, 0), (x1 + 0.12, HY1, 2.17), (x0 - 0.12, HY1, 2.17)], lit(TRIM, (0, 1, 0)))
+    sink.face([(x0, HY1, 0), (x1, HY1, 0), (x1, HY1, 2.05), (x0, HY1, 2.05)], lit(DOOR, (0, 1, 0)))
+    sink.face([(x0, HY1, 0), (x0 + 0.16, HY1, 0.1), (x0 + 0.16, HY1, 2.05), (x0, HY1, 2.05)], lit(DOOR, (1, 0, 0)))
+    sink.face([(x0, HY1, 2.05), (x1, HY1, 2.05), (x1, HY1, 1.9), (x0 + 0.16, HY1, 1.9)], mix(lit(DOOR, (0, 1, 0)), SHADE_TINT, 0.4))
+    cuboid(sink, x0 - 0.2, x1 + 0.2, HY1, HY1 + 0.45, 0, 0.14, PAD)          # door step
+    sink.face(ellipse_pts(x1 - 0.18, HY1 + 0.01, 1.1, 0.07, "y", 8), "#e8c25a")
+
+def house_roof(sink):
     # roof
     slope = (HZR - HZ) / (HY1 - HYM)
     ex0, ex1 = HX0 - OVH, HX1 + OVH
     eyF, ezF = HY1 + OVH, HZ - slope * OVH
     eyB, ezB = HY0 - OVH, HZ - slope * OVH
-    solid(s, [([(ex0, HYM, HZR), (ex1, HYM, HZR), (ex1, eyF, ezF), (ex0, eyF, ezF)], ROOF_N)], ROOF)
+    solid(sink, [([(ex0, HYM, HZR), (ex1, HYM, HZR), (ex1, eyF, ezF), (ex0, eyF, ezF)], ROOF_N)], ROOF)
     # roof tiles: courses as lines down the slope
     for v in (0.2, 0.4, 0.6, 0.8):
         a, b = roof_pt(ex0, v), roof_pt(ex1, v)
-        s.line([a, b], mix(lit(ROOF, ROOF_N), SHADE_TINT, 0.12), 1)
+        sink.line([a, b], mix(lit(ROOF, ROOF_N), SHADE_TINT, 0.12), 1)
     th = 0.24
-    s.face([(ex1, eyB, ezB), (ex1, HYM, HZR), (ex1, eyF, ezF), (ex1, eyF, ezF - th), (ex1, HYM, HZR - th), (ex1, eyB, ezB - th)], lit(ROOF, (1, 0, 0)))
-    s.face([(ex0, eyF, ezF), (ex1, eyF, ezF), (ex1, eyF, ezF - th), (ex0, eyF, ezF - th)], lit(ROOF, (0, 1, 0)))
-    s.line([(ex0, HYM, HZR + 0.02), (ex1, HYM, HZR + 0.02)], mix(lit(ROOF, (0, 0, 1)), "#ffffff", 0.25), 2)   # ridge cap
+    sink.face([(ex1, eyB, ezB), (ex1, HYM, HZR), (ex1, eyF, ezF), (ex1, eyF, ezF - th), (ex1, HYM, HZR - th), (ex1, eyB, ezB - th)], lit(ROOF, (1, 0, 0)))
+    sink.face([(ex0, eyF, ezF), (ex1, eyF, ezF), (ex1, eyF, ezF - th), (ex0, eyF, ezF - th)], lit(ROOF, (0, 1, 0)))
+    sink.line([(ex0, HYM, HZR + 0.02), (ex1, HYM, HZR + 0.02)], mix(lit(ROOF, (0, 0, 1)), "#ffffff", 0.25), 2)   # ridge cap
+
+def garage(sink):
     # ---- garage: walls, recessed flat roof, sectional door
-    cuboid(s, GX0, GX1, GY0, GY1, 0, GZ, GARAGE, bevel=True)
+    cuboid(sink, GX0, GX1, GY0, GY1, 0, GZ, GARAGE, bevel=True)
     p = 0.28
-    s.face([(GX0 + p, GY0 + p, GZ), (GX0 + p, GY1 - p, GZ), (GX1 - p, GY1 - p, GZ), (GX1 - p, GY0 + p, GZ)], mix(lit(GARAGE, (0, 0, 1)), SHADE_TINT, 0.16))
-    s.face([(GX0 + p, GY0 + p, GZ), (GX1 - p, GY0 + p, GZ), (GX1 - p, GY0 + p + 0.18, GZ), (GX0 + p + 0.18, GY0 + p + 0.18, GZ)], lit(GARAGE, (0, 1, 0)))
-    s.face([(GX0 + p, GY0 + p, GZ), (GX0 + p + 0.18, GY0 + p + 0.18, GZ), (GX0 + p + 0.18, GY1 - p, GZ), (GX0 + p, GY1 - p, GZ)], lit(GARAGE, (1, 0, 0)))
-    s.face([(GX0, GY1, 0), (GX1, GY1, 0), (GX1, GY1, 0.3), (GX0, GY1, 0.3)], mix(lit(GARAGE, (0, 1, 0)), SHADE_TINT, 0.12))
+    sink.face([(GX0 + p, GY0 + p, GZ), (GX0 + p, GY1 - p, GZ), (GX1 - p, GY1 - p, GZ), (GX1 - p, GY0 + p, GZ)], mix(lit(GARAGE, (0, 0, 1)), SHADE_TINT, 0.16))
+    sink.face([(GX0 + p, GY0 + p, GZ), (GX1 - p, GY0 + p, GZ), (GX1 - p, GY0 + p + 0.18, GZ), (GX0 + p + 0.18, GY0 + p + 0.18, GZ)], lit(GARAGE, (0, 1, 0)))
+    sink.face([(GX0 + p, GY0 + p, GZ), (GX0 + p + 0.18, GY0 + p + 0.18, GZ), (GX0 + p + 0.18, GY1 - p, GZ), (GX0 + p, GY1 - p, GZ)], lit(GARAGE, (1, 0, 0)))
+    sink.face([(GX0, GY1, 0), (GX1, GY1, 0), (GX1, GY1, 0.3), (GX0, GY1, 0.3)], mix(lit(GARAGE, (0, 1, 0)), SHADE_TINT, 0.12))
     dx0, dx1, dz = 12.65, 15.45, 2.45
-    s.face([(dx0 - 0.12, GY1, 0), (dx1 + 0.12, GY1, 0), (dx1 + 0.12, GY1, dz + 0.12), (dx0 - 0.12, GY1, dz + 0.12)], lit(TRIM, (0, 1, 0)))
-    s.face([(dx0, GY1, 0), (dx1, GY1, 0), (dx1, GY1, dz), (dx0, GY1, dz)], lit(GDOOR, (0, 1, 0)))
-    s.face([(dx0, GY1, 0), (dx0 + 0.16, GY1, 0.1), (dx0 + 0.16, GY1, dz), (dx0, GY1, dz)], lit(GDOOR, (1, 0, 0)))
-    s.face([(dx0, GY1, dz), (dx1, GY1, dz), (dx1, GY1, dz - 0.15), (dx0 + 0.16, GY1, dz - 0.15)], mix(lit(GDOOR, (0, 1, 0)), SHADE_TINT, 0.4))
+    sink.face([(dx0 - 0.12, GY1, 0), (dx1 + 0.12, GY1, 0), (dx1 + 0.12, GY1, dz + 0.12), (dx0 - 0.12, GY1, dz + 0.12)], lit(TRIM, (0, 1, 0)))
+    sink.face([(dx0, GY1, 0), (dx1, GY1, 0), (dx1, GY1, dz), (dx0, GY1, dz)], lit(GDOOR, (0, 1, 0)))
+    sink.face([(dx0, GY1, 0), (dx0 + 0.16, GY1, 0.1), (dx0 + 0.16, GY1, dz), (dx0, GY1, dz)], lit(GDOOR, (1, 0, 0)))
+    sink.face([(dx0, GY1, dz), (dx1, GY1, dz), (dx1, GY1, dz - 0.15), (dx0 + 0.16, GY1, dz - 0.15)], mix(lit(GDOOR, (0, 1, 0)), SHADE_TINT, 0.4))
     for z in (0.5, 1.0, 1.5, 2.0):
-        s.line([(dx0 + 0.16, GY1, z), (dx1, GY1, z)], mix(lit(GDOOR, (0, 1, 0)), SHADE_TINT, 0.22), 1)
+        sink.line([(dx0 + 0.16, GY1, z), (dx1, GY1, z)], mix(lit(GDOOR, (0, 1, 0)), SHADE_TINT, 0.22), 1)
     # side window on the garage's shaded wall
-    window_x(s, 2.2, 3.6, 1.3, 2.2, wx=GX1)
-    return s
+    window_x(sink, 2.2, 3.6, 1.3, 2.2, wx=GX1)
+
+def scenery_back():
+    sink = Sink(CLASSES, "bk")
+    soil_slab(sink)
+    paving(sink)
+    ground_shadows(sink)
+    parking_outline(sink)
+    # back trees
+    for placement in TREES_BACK: tree(sink, *placement)
+    grid_pole(sink)
+    house_walls(sink)
+    house_roof(sink)
+    garage(sink)
+    return sink
 
 def wall_shadows():
     """Devices standing in front of the walls throw shadows up the walls (shared by both views)."""

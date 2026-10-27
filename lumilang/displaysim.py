@@ -542,46 +542,60 @@ CLASSES = {k: _runtime(k, v) for k, v in EVIDENCE.items()}
 # Hand-rolled because the lab has no Pillow and this is 60 lines. Read is
 # 8-bit RGB only, which is what `harness.py render` writes.
 
-def read_png(path):
-    d = Path(path).read_bytes()
-    i, idat = 8, b""
-    while i < len(d):
-        ln = struct.unpack(">I", d[i:i + 4])[0]
-        typ = d[i + 4:i + 8]
-        body = d[i + 8:i + 8 + ln]
-        if typ == b"IHDR":
-            w, h, bd, ct = struct.unpack(">IIBB", body[:10])
-            assert bd == 8 and ct == 2, "8-bit RGB only"
-        elif typ == b"IDAT":
-            idat += body
-        elif typ == b"IEND":
+def _png_inflate(data):
+    """(width, height, the filtered scanlines) of an 8-bit RGB PNG held in `data`."""
+    offset, image_data = 8, b""
+    while offset < len(data):
+        length = struct.unpack(">I", data[offset:offset + 4])[0]
+        kind = data[offset + 4:offset + 8]
+        body = data[offset + 8:offset + 8 + length]
+        if kind == b"IHDR":
+            width, height, depth, colour_type = struct.unpack(">IIBB", body[:10])
+            assert depth == 8 and colour_type == 2, "8-bit RGB only"
+        elif kind == b"IDAT":
+            image_data += body
+        elif kind == b"IEND":
             break
-        i += 12 + ln
-    raw = zlib.decompress(idat)
-    stride, rows, prev, p = w * 3, [], bytearray(w * 3), 0
-    for _ in range(h):
-        f = raw[p]; p += 1
-        line = bytearray(raw[p:p + stride]); p += stride
-        if f == 1:
-            for x in range(3, stride):
-                line[x] = (line[x] + line[x - 3]) & 255
-        elif f == 2:
-            for x in range(stride):
-                line[x] = (line[x] + prev[x]) & 255
-        elif f == 3:
-            for x in range(stride):
-                a = line[x - 3] if x >= 3 else 0
-                line[x] = (line[x] + ((a + prev[x]) >> 1)) & 255
-        elif f == 4:
-            for x in range(stride):
-                a = line[x - 3] if x >= 3 else 0
-                b_, c = prev[x], (prev[x - 3] if x >= 3 else 0)
-                pp = a + b_ - c
-                pa, pb, pc = abs(pp - a), abs(pp - b_), abs(pp - c)
-                pr = a if (pa <= pb and pa <= pc) else (b_ if pb <= pc else c)
-                line[x] = (line[x] + pr) & 255
-        rows.append(bytearray(line)); prev = line
-    return w, h, rows
+        offset += 12 + length
+    raw = zlib.decompress(image_data)
+    return width, height, raw
+
+
+def _nearest(left, up, up_left):
+    """PNG's Paeth predictor: whichever neighbour lies nearest left + up - up_left."""
+    estimate = left + up - up_left
+    distance_left, distance_up, distance_corner = abs(estimate - left), abs(estimate - up), abs(estimate - up_left)
+    return left if (distance_left <= distance_up and distance_left <= distance_corner) else (up if distance_up <= distance_corner else up_left)
+
+
+def _unfilter_row(filter_type, line, above, stride):
+    """`line` with PNG filter `filter_type` undone, in place, against the row `above`."""
+    if filter_type == 1:
+        for x in range(3, stride):
+            line[x] = (line[x] + line[x - 3]) & 255
+    elif filter_type == 2:
+        for x in range(stride):
+            line[x] = (line[x] + above[x]) & 255
+    elif filter_type == 3:
+        for x in range(stride):
+            left = line[x - 3] if x >= 3 else 0
+            line[x] = (line[x] + ((left + above[x]) >> 1)) & 255
+    elif filter_type == 4:
+        for x in range(stride):
+            left = line[x - 3] if x >= 3 else 0
+            up_left = above[x - 3] if x >= 3 else 0
+            line[x] = (line[x] + _nearest(left, above[x], up_left)) & 255
+
+
+def read_png(path):
+    width, height, raw = _png_inflate(Path(path).read_bytes())
+    stride, rows, above, offset = width * 3, [], bytearray(width * 3), 0
+    for _ in range(height):
+        filter_type = raw[offset]; offset += 1
+        line = bytearray(raw[offset:offset + stride]); offset += stride
+        _unfilter_row(filter_type, line, above, stride)
+        rows.append(bytearray(line)); above = line
+    return width, height, rows
 
 
 def _chunk(t, b):
