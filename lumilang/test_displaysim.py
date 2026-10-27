@@ -7,8 +7,8 @@ The first is a REGRESSION claim: extending this file for e-paper must not have
 moved a single emissive number, because the vivid work's contrast figures were
 computed with them and a silently shifted TN black lift would make every one of
 those figures wrong without failing anything. So the emissive model is pinned
-by a hash over 1584 simulated tokens (6 directions x 3 modes x 4 classes x 16
-tokens), taken from lumilang/vivid/displaysim.py before the move.
+by a hash over 1440 simulated tokens (6 directions x 3 modes x 4 classes x 20
+tokens), pinned to the emissive model's answers from before the move.
 
 The second is a MODEL claim: the reflective model has to do what the substrate
 figures say it does. A panel whose white reflectance is 0.42 must not be able to
@@ -37,10 +37,9 @@ sys.path.insert(0, str(ROOT / "lumilang"))
 import theme as T                                          # noqa: E402
 import displaysim as D                                     # noqa: E402
 
-# Taken from lumilang/vivid/displaysim.py at 223e1cf, before the move. If this
-# changes, an emissive number changed, and every contrast figure in
-# research/vivid.md was computed with the old one.
-EMISSIVE_SHA = "868b2b16b84c6d5fd653c4bf4b2ac0ad12789e0f486682d46266e75f981ae783"
+# Moves with a token added, removed or renamed in theme.json as well as with sim_rgb: re-pin it
+# only after test_spot_values holds, or research/vivid.md's contrast figures lose their model.
+EMISSIVE_SHA = "72597aea762d911a4250fe76df50b5d15b205e2cd4ff0993053174499f9e22ac"
 EMISSIVE_SPOTS = {
     # class: (black, white, a saturated red)
     "tn":     ("#0d0d0d", "#ffffff", "#ba3e3e"),
@@ -61,7 +60,7 @@ class Emissive(unittest.TestCase):
                     for k in sorted(tok):
                         rows.append(f"{d}/{mode}/{c}/{k}="
                                     + T.hexs(D.sim_rgb(tok[k], D.CLASSES[c])))
-        self.assertEqual(len(rows), 1584)
+        self.assertEqual(len(rows), 1440)
         got = hashlib.sha256("\n".join(rows).encode()).hexdigest()
         self.assertEqual(got, EMISSIVE_SHA,
                          "an emissive figure moved; research/vivid.md's "

@@ -119,10 +119,7 @@ def test_hit_shapes(fail):
     test_hit_outline(fail)
 
 
-def test_press_ownership(fail):
-    """A tap node over a drag node hands a moving press down and is advice; a drag node over a tap node is an error; the nearer centre owns a press on two taps. @req UI-57"""
-    blind = _target("blind", 20, 20, 150, 150, drag=True, emit="")
-    lamp = _target("lamp", 90, 30, 56, 56)
+def _press_tap_over_drag(fail, blind, lamp):
     over = _shaped([blind, lamp])
     found = [f for f in uicheck.run(over) if f.rule == "TOUCH-2"]
     if uicheck.errors(found) or len(found) != 1 or "handed" not in found[0].message:
@@ -131,16 +128,35 @@ def test_press_ownership(fail):
         fail(f"a blind whose centre is under a lamp is not a misfire for the drag it was aimed with: {_errs(over)}")
     if over.resolve(110, 50) is not over.widgets[2] or over.resolve(30, 150) is not over.widgets[1]:
         fail("a press on the lamp is the lamp's, one on the blind outside it is the blind's")
+
+
+def _press_drag_centre_covered(fail, blind):
     centre = _shaped([blind, _target("lamp", 70, 70, 50, 50)])
     got = [f for f in uicheck.run(centre) if f.rule == "TOUCH-2" and f.where == "blind"]
     if not got or uicheck.errors(got):
         fail(f"a drag node whose centre is under a tap node drawn over it is reachable by its drag, so advice: {[str(f) for f in got]}")
+
+
+def _press_drag_over_tap(fail, blind, lamp):
     under = _shaped([lamp, blind])
     if ("TOUCH-2", "lamp") not in _errs(under) and ("TOUCH-2", "blind") not in _errs(under):
         fail("a drag node drawn over a tap node keeps every press there: an error")
+
+
+def _press_two_taps(fail):
     two = _shaped([_target("a", 20, 20, 100, 60), _target("b", 100, 20, 100, 60)])
     if uicheck.errors([f for f in uicheck.run(two) if f.rule == "TOUCH-2"]) or two.resolve(108, 50) is not two.widgets[1] or two.resolve(112, 50) is not two.widgets[2]:
         fail("two overlapping taps: the press goes to the nearer centre (a at 108, b at 112), later one on a tie, and it is advice")
+
+
+def test_press_ownership(fail):
+    """A tap node over a drag node hands a moving press down and is advice; a drag node over a tap node is an error; the nearer centre owns a press on two taps. @req UI-57"""
+    blind = _target("blind", 20, 20, 150, 150, drag=True, emit="")
+    lamp = _target("lamp", 90, 30, 56, 56)
+    _press_tap_over_drag(fail, blind, lamp)
+    _press_drag_centre_covered(fail, blind)
+    _press_drag_over_tap(fail, blind, lamp)
+    _press_two_taps(fail)
 
 
 def test_hit_neighbours(fail):

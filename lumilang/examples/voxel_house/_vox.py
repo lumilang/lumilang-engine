@@ -111,34 +111,45 @@ class Box:
                     pts.append(m(c, e) if axis == "a" else m(e, c))
             self.deco_line(pts, cls)
 
+def screen_bounds(box):
+    """The box's outline on screen: (left, top, right, bottom)."""
+    x0, y0, z0, x1, y1, z1 = box.b
+    corners = [S(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
+    return (min(corner[0] for corner in corners), min(corner[1] for corner in corners),
+            max(corner[0] for corner in corners), max(corner[1] for corner in corners))
+
+def plane_behind(behind, ahead):
+    """True when a plane along one axis puts cuboid `behind` wholly before `ahead`."""
+    epsilon = 1e-6
+    return (behind[3] <= ahead[0] + epsilon or behind[4] <= ahead[1] + epsilon
+            or behind[5] <= ahead[2] + epsilon)
+
+def must_follow(boxes):
+    """Per box index, the indices of the boxes it has to be drawn after."""
+    bounds = [screen_bounds(box) for box in boxes]
+    after = {index: set() for index in range(len(boxes))}
+    for first in range(len(boxes)):
+        for second in range(first + 1, len(boxes)):
+            left, right = bounds[first], bounds[second]
+            if left[2] <= right[0] or right[2] <= left[0] or left[3] <= right[1] or right[3] <= left[1]:
+                continue
+            first_behind = plane_behind(boxes[first].b, boxes[second].b)
+            second_behind = plane_behind(boxes[second].b, boxes[first].b)
+            if first_behind and not second_behind: after[second].add(first)
+            elif second_behind and not first_behind: after[first].add(second)
+    return after
+
 def depth_sort(boxes):
     """Painter order: A before B when a separating plane puts A behind B."""
-    n = len(boxes)
-    def scr(b):
-        x0, y0, z0, x1, y1, z1 = b.b
-        xs = [S(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
-        return (min(p[0] for p in xs), min(p[1] for p in xs), max(p[0] for p in xs), max(p[1] for p in xs))
-    bb = [scr(b) for b in boxes]
-    after = {i: set() for i in range(n)}   # i must come after these
-    for i in range(n):
-        for j in range(i + 1, n):
-            a, c = bb[i], bb[j]
-            if a[2] <= c[0] or c[2] <= a[0] or a[3] <= c[1] or c[3] <= a[1]:
-                continue
-            A, B = boxes[i].b, boxes[j].b
-            e = 1e-6
-            a_behind = A[3] <= B[0] + e or A[4] <= B[1] + e or A[5] <= B[2] + e
-            b_behind = B[3] <= A[0] + e or B[4] <= A[1] + e or B[5] <= A[2] + e
-            if a_behind and not b_behind: after[j].add(i)
-            elif b_behind and not a_behind: after[i].add(j)
-    key = lambda i: sum(boxes[i].b[:3]) + sum(boxes[i].b[3:])
+    after = must_follow(boxes)
+    key = lambda index: sum(boxes[index].b[:3]) + sum(boxes[index].b[3:])
     done, order = set(), []
-    while len(order) < n:
-        ready = [i for i in range(n) if i not in done and after[i] <= done]
+    while len(order) < len(boxes):
+        ready = [index for index in range(len(boxes)) if index not in done and after[index] <= done]
         if not ready:  # cycle: break it by depth
-            ready = [min((i for i in range(n) if i not in done), key=key)]
-        i = min(ready, key=key)
-        done.add(i); order.append(boxes[i])
+            ready = [min((index for index in range(len(boxes)) if index not in done), key=key)]
+        chosen = min(ready, key=key)
+        done.add(chosen); order.append(boxes[chosen])
     return order
 
 # ------------------------------------------------------------------ shadows

@@ -993,6 +993,146 @@ def _chroma_fits():
         raise SystemExit(f"theme.json asks for chroma {max(chroma)}, past CHROMA_MAX {CHROMA_MAX}")
 
 
+HEADER_TYPES = [
+    "/* The derivation's numbers are integers (theme.py's q() and qh()): lightness and chroma Q28, a hue",
+    " * degrees Q20 - the same integers theme.py and lumilang-theme compute with. */",
+    "typedef struct { int32_t bg, s1, s2, s3, outline, muted, fg, accent, acc_c, on_acc_c; } lumilang_ramp_t;",
+    "typedef struct { const char *id; int32_t default_hue, tint, accent_c_lo, accent_c_hi;",
+    "                 const char *seed; lumilang_ramp_t dark, light; } lumilang_dir_t;",
+    "typedef struct { const char *name; int32_t h, c, L_dark, L_light, L_night; } lumilang_sem_t;",
+    "",
+]
+
+
+def _double_literal(value):
+    """A C literal that reads as a double: `%.17g` of 68.0 is `68`, an int macro whose type depends on where it lands."""
+    text = "%.17g" % value
+    return text if ("." in text or "e" in text or "E" in text) else text + ".0"
+
+
+def _uint32_literal(colour):
+    return "((uint32_t)0x%su)" % colour.lstrip("#")
+
+
+def _fixed_text(value):
+    return str(q(value))
+
+
+def _hue_text(degrees):
+    return str(qh(degrees))
+
+
+def _ramp_literal(ramp):
+    return "{%s}" % ",".join(_fixed_text(ramp[field]) for field in (
+        "bg", "s1", "s2", "s3", "outline", "muted", "fg", "accent", "acc_c", "on_acc_c"))
+
+
+def _header_directions():
+    lines = ["static const lumilang_dir_t LUMILANG_DIRS[] = {"]
+    for name, direction in DATA["directions"].items():
+        lines.append('  {"%s", %s, %s, %s, %s, "%s",' % (
+            name, _hue_text(direction["default_hue"]), _fixed_text(direction["tint"]),
+            _fixed_text(direction["accent_c"][0]), _fixed_text(direction["accent_c"][1]), direction["seed"]))
+        lines.append("   %s," % _ramp_literal(direction["dark"]))
+        lines.append("   %s}," % _ramp_literal(direction["light"]))
+    return lines + ["};", "#define LUMILANG_N_DIRS (sizeof(LUMILANG_DIRS) / sizeof(LUMILANG_DIRS[0]))", ""]
+
+
+def _header_night():
+    night = DATA["night"]
+    return ["static const lumilang_ramp_t LUMILANG_NIGHT = %s;" % _ramp_literal(night["L"]),
+            "#define LUMILANG_NIGHT_HUE %s" % _hue_text(night["hue"]),
+            "#define LUMILANG_NIGHT_TINT %s" % _fixed_text(night["tint"]),
+            "#define LUMILANG_NIGHT_PULL_MAX %s" % _hue_text(night["hue_pull_max"]),
+            "#define LUMILANG_NIGHT_PULL_FACTOR %s" % _fixed_text(night["hue_pull_factor"]),
+            "#define LUMILANG_NIGHT_SEM_C %s" % _fixed_text(night["semantic_chroma"]),
+            "#define LUMILANG_GREY_SEED_C %s" % _fixed_text(DATA["grey_seed_chroma"]),
+            "#define LUMILANG_GREY_SEED_ACCENT_C %s" % _fixed_text(DATA["grey_seed_accent_c"]),
+            ""]
+
+
+def _header_semantics():
+    lines = ["static const lumilang_sem_t LUMILANG_SEM[] = {"]
+    for name, semantic in DATA["semantic"].items():
+        if name.startswith("_"):
+            continue
+        levels = [semantic["c"]] + [semantic["L"][mode] for mode in ("dark", "light", "night")]
+        lines.append('  {"%s", %s},' % (name, ",".join([_hue_text(semantic["h"])] + [_fixed_text(x) for x in levels])))
+    return lines + ["};", "#define LUMILANG_N_SEM (sizeof(LUMILANG_SEM) / sizeof(LUMILANG_SEM[0]))", ""]
+
+
+def _header_tokens():
+    return (["/* The closed set. A name not here is not a token, and lumilang_token()",
+             " * says so rather than guessing. Order is the lookup order and index 6",
+             " * is `fg`, which is what an unknown name falls back to. */",
+             "static const char *const LUMILANG_TOKENS[] = {"]
+            + ['  "%s",' % token for token in DATA["tokens"]]
+            + ["};", "#define LUMILANG_N_TOKENS (sizeof(LUMILANG_TOKENS) / sizeof(LUMILANG_TOKENS[0]))", ""])
+
+
+def _header_grey_and_mono():
+    tokens, mono = DATA["tokens"], DATA["mono"]
+    lines = ["/* 4-bit grey and 1-bit: not derived, chosen. See theme.json. */"]
+    for polarity in ("light", "dark"):
+        lines.append("static const uint8_t LUMILANG_GREY_%s[LUMILANG_N_TOKENS] = {%s};" % (
+            polarity.upper(), ",".join(str(DATA["grey"][polarity][token]) for token in tokens)))
+    for polarity in ("light", "dark"):
+        bits = ["1" if token in mono["ink_tokens"] else "0" for token in tokens]
+        lines.append("static const uint8_t LUMILANG_MONO_INK_%s[LUMILANG_N_TOKENS] = {%s};" % (
+            polarity.upper(), ",".join(bits)))
+    for polarity in ("light", "dark"):
+        for part in ("ink", "paper"):
+            lines.append("#define LUMILANG_MONO_%s_%s %s" % (
+                polarity.upper(), part.upper(), _uint32_literal(mono[polarity][part])))
+    return lines + [""]
+
+
+def _header_palettes():
+    lines = ["static const struct { const char *name; int n; uint32_t c[8]; } LUMILANG_PALETTES[] = {"]
+    for name, colours in DATA["palettes"].items():
+        if name.startswith("_"):
+            continue
+        lines.append('  {"%s", %d, {%s}},' % (name, len(colours), ",".join(_uint32_literal(colour) for colour in colours)))
+    return lines + ["};", "#define LUMILANG_N_PALETTES (sizeof(LUMILANG_PALETTES) / sizeof(LUMILANG_PALETTES[0]))", ""]
+
+
+def _header_floors():
+    lines = ["/* The floors, as the DERIVATION reads them and not only the check.",
+             " * A token is placed on the lattice by walking until the representable",
+             " * value clears its floor, so the two implementations and the checker",
+             " * all have to be reading one table - which is this one, generated from",
+             " * lumilang/theme.json, with the `*` fallback already resolved per pair so",
+             " * the panel carries no lookup logic of its own. */",
+             "typedef struct { uint8_t a, b; } lumilang_pair_t;"]
+    token_index = {token: index for index, token in enumerate(DATA["tokens"])}
+    lines.append("static const lumilang_pair_t LUMILANG_PAIRS[] = {%s};" % ",".join(
+        "{%d,%d}" % (token_index[first], token_index[second]) for first, second in DATA["pairs"]))
+    lines += ["#define LUMILANG_N_PAIRS (sizeof(LUMILANG_PAIRS) / sizeof(LUMILANG_PAIRS[0]))", "",
+              "typedef struct { const char *id; uint8_t lc[LUMILANG_N_PAIRS];",
+              "                 double wc[LUMILANG_N_PAIRS]; } lumilang_floors_t;",
+              "static const lumilang_floors_t LUMILANG_FLOORS[] = {"]
+    classes = ("colour", "night", "grey", "mono", "palette")
+    for name in classes:
+        floors = DATA["floors"][name]
+        rows = [floors.get("%s/%s" % (first, second), floors.get("*", (30, 3.0))) for first, second in DATA["pairs"]]
+        lines.append('  {"%s", {%s},' % (name, ",".join(str(int(row[0])) for row in rows)))
+        lines.append("   {%s}}," % ",".join(_double_literal(float(row[1])) for row in rows))
+    lines.append("};")
+    lines += ["#define LUMILANG_FLOOR_%s %d" % (name.upper(), index) for index, name in enumerate(classes)]
+    return lines + [""]
+
+
+def _header_walk():
+    colour_step, grey_step = DATA["ladder"]["colour_dL"], DATA["ladder"]["grey_dL"]
+    return ["/* The walk. Fixed step, fixed count, no tolerance and no convergence",
+            " * test, so this file and lumilang/theme.py take the same path. */",
+            "#define LUMILANG_LATTICE_STEP_Q36 %dLL" % STEP_Q36,
+            "#define LUMILANG_LATTICE_MAX_STEPS %d" % int(DATA["lattice"]["max_steps"]),
+            "/* A ladder floor: Q28 for the walk, and as theme.json writes it for a refusal's text. */",
+            "#define LUMILANG_LADDER_DL_Q " + _fixed_text(colour_step), "#define LUMILANG_LADDER_DL " + _double_literal(colour_step),
+            "#define LUMILANG_LADDER_GREY_DL_Q " + _fixed_text(grey_step), "#define LUMILANG_LADDER_GREY_DL " + _double_literal(grey_step)]
+
+
 def header(out=None):
     """Emit lumilang/engine/theme/lumilang_theme_data.h - the same numbers, in C.
 
@@ -1001,138 +1141,11 @@ def header(out=None):
     smaller; it would also have meant a seed the server never sent could not
     be honoured, which is the entire user-facing promise of the model.
     """
-    d, n, s = DATA["directions"], DATA["night"], DATA["semantic"]
     _chroma_fits()
-    L = []
-    w = L.append
-
-    def dbl(x):
-        """A literal C will read as a double.
-
-        `%.17g` of 68.0 is `68`, and `#define LUMILANG_NIGHT_HUE 68` is an int
-        macro whose type depends on where it lands - the same class of defect
-        as LUMILANG_PALETTES being `unsigned int` (24f08f4): fine on the host,
-        fine here by promotion, and a trap the day somebody writes integer
-        arithmetic with it. A generated declaration should be typed by its
-        declaration and never by its literal.
-        """
-        t = "%.17g" % x
-        return t if ("." in t or "e" in t or "E" in t) else t + ".0"
-
-    def u32(h):
-        return "((uint32_t)0x%su)" % h.lstrip("#")
-    L.extend(HEADER_PREAMBLE)
-    def fx(x):
-        return str(q(x))
-
-    def hx(degrees):
-        return str(qh(degrees))
-    w("/* The derivation's numbers are integers (theme.py's q() and qh()): lightness and chroma Q28, a hue")
-    w(" * degrees Q20 - the same integers theme.py and lumilang-theme compute with. */")
-    w("typedef struct { int32_t bg, s1, s2, s3, outline, muted, fg, accent, acc_c, on_acc_c; } lumilang_ramp_t;")
-    w("typedef struct { const char *id; int32_t default_hue, tint, accent_c_lo, accent_c_hi;")
-    w("                 const char *seed; lumilang_ramp_t dark, light; } lumilang_dir_t;")
-    w("typedef struct { const char *name; int32_t h, c, L_dark, L_light, L_night; } lumilang_sem_t;")
-    w("")
-    def ramp(r):
-        return "{%s}" % ",".join(
-            fx(r[k]) for k in ("bg", "s1", "s2", "s3", "outline", "muted",
-                               "fg", "accent", "acc_c", "on_acc_c"))
-    w("static const lumilang_dir_t LUMILANG_DIRS[] = {")
-    for k, v in d.items():
-        w('  {"%s", %s, %s, %s, %s, "%s",' %
-          (k, hx(v["default_hue"]), fx(v["tint"]), fx(v["accent_c"][0]),
-           fx(v["accent_c"][1]), v["seed"]))
-        w("   %s," % ramp(v["dark"]))
-        w("   %s}," % ramp(v["light"]))
-    w("};")
-    w("#define LUMILANG_N_DIRS (sizeof(LUMILANG_DIRS) / sizeof(LUMILANG_DIRS[0]))")
-    w("")
-    L.extend(channel_tables(dbl))
-    w("static const lumilang_ramp_t LUMILANG_NIGHT = %s;" % ramp(n["L"]))
-    w("#define LUMILANG_NIGHT_HUE %s" % hx(n["hue"]))
-    w("#define LUMILANG_NIGHT_TINT %s" % fx(n["tint"]))
-    w("#define LUMILANG_NIGHT_PULL_MAX %s" % hx(n["hue_pull_max"]))
-    w("#define LUMILANG_NIGHT_PULL_FACTOR %s" % fx(n["hue_pull_factor"]))
-    w("#define LUMILANG_NIGHT_SEM_C %s" % fx(n["semantic_chroma"]))
-    w("#define LUMILANG_GREY_SEED_C %s" % fx(DATA["grey_seed_chroma"]))
-    w("#define LUMILANG_GREY_SEED_ACCENT_C %s" % fx(DATA["grey_seed_accent_c"]))
-    w("")
-    w("static const lumilang_sem_t LUMILANG_SEM[] = {")
-    for k, v in s.items():
-        if k.startswith("_"):
-            continue
-        w('  {"%s", %s},' % (k, ",".join(
-            [hx(v["h"])] + [fx(x) for x in (v["c"], v["L"]["dark"], v["L"]["light"], v["L"]["night"])])))
-    w("};")
-    w("#define LUMILANG_N_SEM (sizeof(LUMILANG_SEM) / sizeof(LUMILANG_SEM[0]))")
-    w("")
-    w("/* The closed set. A name not here is not a token, and lumilang_token()")
-    w(" * says so rather than guessing. Order is the lookup order and index 6")
-    w(" * is `fg`, which is what an unknown name falls back to. */")
-    w("static const char *const LUMILANG_TOKENS[] = {")
-    for t in DATA["tokens"]:
-        w('  "%s",' % t)
-    w("};")
-    w("#define LUMILANG_N_TOKENS (sizeof(LUMILANG_TOKENS) / sizeof(LUMILANG_TOKENS[0]))")
-    w("")
-    w("/* 4-bit grey and 1-bit: not derived, chosen. See theme.json. */")
-    for pol in ("light", "dark"):
-        w("static const uint8_t LUMILANG_GREY_%s[LUMILANG_N_TOKENS] = {%s};" %
-          (pol.upper(), ",".join(str(DATA["grey"][pol][t]) for t in DATA["tokens"])))
-    m = DATA["mono"]
-    for pol in ("light", "dark"):
-        bits = ["1" if t in m["ink_tokens"] else "0" for t in DATA["tokens"]]
-        w("static const uint8_t LUMILANG_MONO_INK_%s[LUMILANG_N_TOKENS] = {%s};" %
-          (pol.upper(), ",".join(bits)))
-    w("#define LUMILANG_MONO_LIGHT_INK %s" % u32(m["light"]["ink"]))
-    w("#define LUMILANG_MONO_LIGHT_PAPER %s" % u32(m["light"]["paper"]))
-    w("#define LUMILANG_MONO_DARK_INK %s" % u32(m["dark"]["ink"]))
-    w("#define LUMILANG_MONO_DARK_PAPER %s" % u32(m["dark"]["paper"]))
-    w("")
-    w("static const struct { const char *name; int n; uint32_t c[8]; } LUMILANG_PALETTES[] = {")
-    for k, v in DATA["palettes"].items():
-        if k.startswith("_"):
-            continue
-        w('  {"%s", %d, {%s}},' % (k, len(v), ",".join(u32(h) for h in v)))
-    w("};")
-    w("#define LUMILANG_N_PALETTES (sizeof(LUMILANG_PALETTES) / sizeof(LUMILANG_PALETTES[0]))")
-    w("")
-    w("/* The floors, as the DERIVATION reads them and not only the check.")
-    w(" * A token is placed on the lattice by walking until the representable")
-    w(" * value clears its floor, so the two implementations and the checker")
-    w(" * all have to be reading one table - which is this one, generated from")
-    w(" * lumilang/theme.json, with the `*` fallback already resolved per pair so")
-    w(" * the panel carries no lookup logic of its own. */")
-    w("typedef struct { uint8_t a, b; } lumilang_pair_t;")
-    idx = {t: i for i, t in enumerate(DATA["tokens"])}
-    w("static const lumilang_pair_t LUMILANG_PAIRS[] = {%s};" %
-      ",".join("{%d,%d}" % (idx[a_], idx[b_]) for a_, b_ in DATA["pairs"]))
-    w("#define LUMILANG_N_PAIRS (sizeof(LUMILANG_PAIRS) / sizeof(LUMILANG_PAIRS[0]))")
-    w("")
-    w("typedef struct { const char *id; uint8_t lc[LUMILANG_N_PAIRS];")
-    w("                 double wc[LUMILANG_N_PAIRS]; } lumilang_floors_t;")
-    w("static const lumilang_floors_t LUMILANG_FLOORS[] = {")
-    classes = ("colour", "night", "grey", "mono", "palette")
-    for cls in classes:
-        fl = DATA["floors"][cls]
-        res = [fl.get("%s/%s" % (a_, b_), fl.get("*", (30, 3.0)))
-               for a_, b_ in DATA["pairs"]]
-        w('  {"%s", {%s},' % (cls, ",".join(str(int(r[0])) for r in res)))
-        w("   {%s}}," % ",".join(dbl(float(r[1])) for r in res))
-    w("};")
-    for i, cls in enumerate(classes):
-        w("#define LUMILANG_FLOOR_%s %d" % (cls.upper(), i))
-    w("")
-    w("/* The walk. Fixed step, fixed count, no tolerance and no convergence")
-    w(" * test, so this file and lumilang/theme.py take the same path. */")
-    w("#define LUMILANG_LATTICE_STEP_Q36 %dLL" % STEP_Q36)
-    w("#define LUMILANG_LATTICE_MAX_STEPS %d" % int(DATA["lattice"]["max_steps"]))
-    w("/* A ladder floor: Q28 for the walk, and as theme.json writes it for a refusal's text. */")
-    dl, grey_dl = DATA["ladder"]["colour_dL"], DATA["ladder"]["grey_dL"]
-    L.extend(["#define LUMILANG_LADDER_DL_Q " + fx(dl), "#define LUMILANG_LADDER_DL " + dbl(dl),
-              "#define LUMILANG_LADDER_GREY_DL_Q " + fx(grey_dl), "#define LUMILANG_LADDER_GREY_DL " + dbl(grey_dl)])
-    text = "\n".join(L) + "\n"
+    lines = [*HEADER_PREAMBLE, *HEADER_TYPES, *_header_directions(), *channel_tables(_double_literal),
+             *_header_night(), *_header_semantics(), *_header_tokens(), *_header_grey_and_mono(),
+             *_header_palettes(), *_header_floors(), *_header_walk()]
+    text = "\n".join(lines) + "\n"
     if out:
         Path(out).write_text(text)
         print(f"wrote {out} ({len(text)} bytes)")

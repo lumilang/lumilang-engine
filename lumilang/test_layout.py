@@ -324,46 +324,60 @@ def label(n, i):
     return n["name"] or f"<{n['type']} #{i}>"
 
 
+def node_change(wanted, got_node, index):
+    """One matched node's moved line, and whether it moved and resized; None if unchanged."""
+    deltas = [f"{key} {wanted[key]} -> {got_node[key]} ({got_node[key] - wanted[key]:+d})"
+              for key in GEOM_KEYS if wanted[key] != got_node[key]]
+    # `.get`, not `[key]`: an expected dump committed before a
+    # field existed has no key for it, and the run that adds one
+    # should print a diff rather than a KeyError.
+    other = [f"{key} {wanted.get(key)!r} -> {got_node.get(key)!r}" for key in NODE_KEYS
+             if key not in GEOM_KEYS and key not in ("depth", "type", "name")
+             and wanted.get(key) != got_node.get(key)]
+    if not (deltas or other):
+        return None
+    line = (f"    {label(wanted, index)}  ({wanted['type']}, depth "
+            f"{wanted['depth']})  " + "; ".join(deltas + other))
+    return (line, any(delta.startswith(("x ", "y ")) for delta in deltas),
+            any(delta.startswith(("w ", "h ")) for delta in deltas))
+
+
+def node_lines(want, got):
+    """The moved-node lines of two dumps, and how many nodes moved and resized."""
+    lines = []
+    moved = resized = 0
+    matcher = difflib.SequenceMatcher(a=[ident(node) for node in want],
+                                      b=[ident(node) for node in got], autojunk=False)
+    for tag, want_start, want_end, got_start, got_end in matcher.get_opcodes():
+        if tag == "equal":
+            for want_index, got_index in zip(range(want_start, want_end),
+                                             range(got_start, got_end)):
+                change = node_change(want[want_index], got[got_index], want_index)
+                if change:
+                    line, did_move, did_resize = change
+                    lines.append(line)
+                    moved += did_move
+                    resized += did_resize
+            continue
+        for want_index in range(want_start, want_end):
+            lines.append(f"    - {label(want[want_index], want_index)}  "
+                         f"({want[want_index]['type']}, depth "
+                         f"{want[want_index]['depth']})  gone")
+        for got_index in range(got_start, got_end):
+            lines.append(f"    + {label(got[got_index], got_index)}  "
+                         f"({got[got_index]['type']}, depth "
+                         f"{got[got_index]['depth']})  new, at "
+                         f"x={got[got_index]['x']} y={got[got_index]['y']} "
+                         f"w={got[got_index]['w']} h={got[got_index]['h']}")
+    return lines, moved, resized
+
+
 def compare(want_panel, want, got_panel, got):
     """The moved-node table, as lines. Empty means identical."""
-    lines = []
-    for k in PANEL_KEYS:
-        if want_panel.get(k) != got_panel.get(k):
-            lines.append(f"    panel.{k}: {want_panel.get(k)!r} -> "
-                         f"{got_panel.get(k)!r}")
-
-    sm = difflib.SequenceMatcher(a=[ident(n) for n in want],
-                                 b=[ident(n) for n in got], autojunk=False)
-    moved = resized = 0
-    for tag, i1, i2, j1, j2 in sm.get_opcodes():
-        if tag == "equal":
-            for i, j in zip(range(i1, i2), range(j1, j2)):
-                a, b = want[i], got[j]
-                deltas = [f"{k} {a[k]} -> {b[k]} ({b[k] - a[k]:+d})"
-                          for k in GEOM_KEYS if a[k] != b[k]]
-                # `.get`, not `[k]`: an expected dump committed before a
-                # field existed has no key for it, and the run that adds one
-                # should print a diff rather than a KeyError.
-                other = [f"{k} {a.get(k)!r} -> {b.get(k)!r}" for k in NODE_KEYS
-                         if k not in GEOM_KEYS and k not in ("depth", "type",
-                                                             "name")
-                         and a.get(k) != b.get(k)]
-                if deltas or other:
-                    if any(d.startswith(("x ", "y ")) for d in deltas):
-                        moved += 1
-                    if any(d.startswith(("w ", "h ")) for d in deltas):
-                        resized += 1
-                    lines.append(f"    {label(a, i)}  ({a['type']}, depth "
-                                 f"{a['depth']})  " + "; ".join(deltas + other))
-            continue
-        for i in range(i1, i2):
-            lines.append(f"    - {label(want[i], i)}  ({want[i]['type']}, "
-                         f"depth {want[i]['depth']})  gone")
-        for j in range(j1, j2):
-            lines.append(f"    + {label(got[j], j)}  ({got[j]['type']}, "
-                         f"depth {got[j]['depth']})  new, at "
-                         f"x={got[j]['x']} y={got[j]['y']} "
-                         f"w={got[j]['w']} h={got[j]['h']}")
+    lines = [f"    panel.{key}: {want_panel.get(key)!r} -> {got_panel.get(key)!r}"
+             for key in PANEL_KEYS if want_panel.get(key) != got_panel.get(key)]
+    changes, moved, resized = node_lines(want, got)
+    lines.extend(changes)
     if lines:
         tail = f"  {moved} node(s) moved, {resized} resized"
         if len(want) != len(got):
