@@ -1,5 +1,6 @@
 #pragma once
 /* A drag's arithmetic, LVGL-free: positions are 0-100 of the content box; a polar drag reads a radius (50 = the edge of the shorter side) and an angle in degrees, 0 at three o'clock, clockwise. Single precision: the S3's FPU does it, double is soft-float. @req UI-57 */
+#include <float.h>
 #include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -188,9 +189,12 @@ static inline float drag_snap(const drag_axis_t *a, float v)
 }
 
 /* A fling's time constant: the finger's speed decays as e^(-t/tau), as a platform scroll's does. @req UI-91 */
-#define DRAG_FLING_TAU_MS 325.0f
+#define DRAG_FLING_TAU_MS 325
 /* The fastest fling, in ranges a second: 2.5 carries a part at most 0.81 of its range on. */
 #define DRAG_FLING_RANGES_PER_S 2.5f
+/* log2(e) / tau x 2^40, and the half-life tau ln(2) x 2^24: the decay and the length in integers, folded by the compiler. */
+#define DRAG_FLING_DECAY_Q40 ((int64_t) (1.4426950408889634 * 1099511627776.0 / DRAG_FLING_TAU_MS + 0.5))
+#define DRAG_FLING_HALF_LIFE_Q24 ((int64_t) (DRAG_FLING_TAU_MS * 0.6931471805599453 * 16777216.0 + 0.5))
 
 /* The speed a fling starts at, capped (value units a millisecond). */
 static inline float drag_fling_speed(const drag_axis_t *a, float vel)
@@ -208,22 +212,48 @@ static inline float drag_fling_target(const drag_axis_t *a, float v, float vel)
     return a->wrap ? t : drag_clamp(t, a->min, a->max);
 }
 
-/* The fling at `t` of its `len` ms: the friction decay 1 - e^(-t/tau), rescaled to reach `to` exactly at `len`, so
- * every frame moves a fixed fraction less than the last and the final one is no jump. */
-static inline float drag_fling_at(float v, float to, float t, float len)
+/* e^(-elapsed/tau) x 2^30 for `elapsed` ms (0 or more), as 2^(14 - elapsed log2(e)/tau) in Q16: within 2^-24 relative; 0 past 64 tau. */
+static inline int64_t drag_fling_decay_q30(int32_t elapsed)
 {
-    if (!(t < len)) return to;
-    return v + (to - v) * (1.0f - expf(-t / DRAG_FLING_TAU_MS)) / (1.0f - expf(-len / DRAG_FLING_TAU_MS));
+    if (elapsed > 64 * DRAG_FLING_TAU_MS) return 0;
+    return fixed_power_of_two_q16(((int64_t) 14 << 32) - q16_shift_round(DRAG_FLING_DECAY_Q40 * (int64_t) elapsed, 8));
+}
+
+/* The fling `elapsed` ms into its `length`: the friction decay 1 - e^(-t/tau), rescaled to reach `to` exactly at `length`,
+ * so every frame moves a fixed fraction less than the last and the final one is no jump. The fraction is Q30, rounded
+ * once; only the move along the part's own float range stays float. */
+static inline float drag_fling_at(float start, float to, int32_t elapsed, int32_t length)
+{
+    if (!(elapsed < length)) return to;
+    if (elapsed <= 0) return start;
+    int64_t one = (int64_t) 1 << 30, gone = one - drag_fling_decay_q30(elapsed), whole = one - drag_fling_decay_q30(length);
+    int32_t fraction = (int32_t) q16_divide_round(gone << 30, whole);   /* 0 .. 2^30: elapsed < length */
+    return start + (to - start) * ((float) fraction * 0x1p-30f);
+}
+
+/* log2 of a positive finite float x 2^32, from its bits: its mantissa's log2 (within 2^-26), then its exponent. */
+static inline int64_t drag_log_base_two_q32(float value)
+{
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof bits);
+    int32_t exponent = (int32_t) (bits >> 23 & 0xFF);
+    uint32_t mantissa = (bits & 0x7FFFFFu) | (exponent ? 0x800000u : 0);   /* a subnormal has no leading 1 */
+    return fixed_log_base_two_q32(mantissa) + (int64_t) ((exponent ? exponent : 1) - 127 - 23 + 16) * ((int64_t) 1 << 32);
 }
 
 /* How long it runs: until what is left is a fiftieth of a step (a thousandth of the range when continuous),
- * at least one tau and at most five, when the last move left is under 0.7 % of the fling. */
-static inline float drag_fling_ms(const drag_axis_t *a, float v, float to)
+ * at least one tau and at most five, when the last move left is under 0.7 % of the fling. In whole ms:
+ * floor(tau ln(distance / tolerance)), within 2^-15 ms of the exact value. */
+static inline int32_t drag_fling_ms(const drag_axis_t *axis, float start, float to)
 {
-    float d = to > v ? to - v : v - to;
-    float eps = a->step > 0.0f ? a->step / 50.0f : (a->max - a->min) / 1000.0f;
-    if (!(d > eps) || !(eps > 0.0f)) return 0.0f;
-    return DRAG_FLING_TAU_MS * drag_clamp(logf(d / eps), 1.0f, 5.0f);
+    float distance = to > start ? to - start : start - to;
+    float tolerance = axis->step > 0.0f ? axis->step / 50.0f : (axis->max - axis->min) / 1000.0f;
+    if (!(distance > tolerance) || !(tolerance > 0.0f)) return 0;
+    if (!(distance <= FLT_MAX)) return 5 * DRAG_FLING_TAU_MS;
+    int64_t ratio = drag_log_base_two_q32(distance) - drag_log_base_two_q32(tolerance);   /* log2(distance / tolerance) x 2^32 */
+    if (ratio > (int64_t) 8 << 32) ratio = (int64_t) 8 << 32;   /* past 5 tau's 7.21: held by the clamp below */
+    int64_t ms = (ratio >> 8) * DRAG_FLING_HALF_LIFE_Q24 >> 48;
+    return ms < DRAG_FLING_TAU_MS ? DRAG_FLING_TAU_MS : ms > 5 * DRAG_FLING_TAU_MS ? 5 * DRAG_FLING_TAU_MS : (int32_t) ms;
 }
 
 /* Where an ease from `live` to a snapped `to` should aim, so a wrapping part

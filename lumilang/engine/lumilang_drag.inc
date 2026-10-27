@@ -481,7 +481,7 @@ static void drag_fling_cb(void *var, int32_t t)
         return;
     }
     for (int k = 0; k < s_drag.n; k++) {
-        s_drag.cur[k] = drag_keep(&s_drag.axis[k], drag_fling_at((float) s_drag.v0[k], (float) s_drag.to[k], (float) t, (float) s_drag.fling_ms));
+        s_drag.cur[k] = drag_keep(&s_drag.axis[k], drag_fling_at((float) s_drag.v0[k], (float) s_drag.to[k], t, s_drag.fling_ms));
         local_put_num(s_drag.key[k], s_drag.cur[k], false);
     }
     local_repaint(true, true);
@@ -687,7 +687,7 @@ static void drag_sweep_off(void)
     lumiv_t node = drag_node();
     lumilang_motion_t m = drag_release_motion(node);
     if (spring && !m.ms) m = lumilang_motion_eased(lumilang_theme_cfg()->display, LUMILANG_ROLE_VALUE_CURVE, LUMILANG_ROLE_VALUE_MS);
-    float ms = 0.0f;
+    int32_t ms = 0;
     for (int k = 0; k < s_drag.n; k++) {
         const drag_axis_t *a = &s_drag.axis[k];
         double vel = drag_speed(k);
