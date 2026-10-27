@@ -177,9 +177,22 @@ static unsigned decimal_digits(int32_t v)
 }
 
 /* Nested repeats multiply past 2^32 widgets: a count is held here and refused, never wrapped and admitted. @req CAP-1 */
-#define LUMILANG_COUNT_HELD (1 << 23)
+#define LUMILANG_COUNT_HELD (1 << 22)   /* 2^23 times a 255 repeat's 257 overflows int32 */
 _Static_assert(LUMILANG_COUNT_HELD <= INT32_MAX / (LUMILANG_REPEAT_MAX_COUNT + 2), "a count plus a held count times a repeat's must fit int32");
 _Static_assert(LUMILANG_EACH_LIMIT_MAX <= LUMILANG_REPEAT_MAX_COUNT, "a held count times an each's must fit int32");
+
+/* repeat_count() of a repeat in the document, counted in sizes_clamped and logged when its written count is past the
+ * schema's cap and so held there: numbered_walk() meets each repeat once per load. @req CAP-1 @req SEC-22 */
+static int32_t repeat_count_reported(lumiv_t node)
+{
+    int32_t written = lumiv_int(lumiv_get(node, LUMIK_COUNT), 0);
+    if (written > LUMILANG_REPEAT_MAX_COUNT) {
+        s_guard.sizes_clamped++;
+        LUMILOG(W, 171, "a repeat count of %d is past %d: %d copies are built, the rest dropped", written,
+             LUMILANG_REPEAT_MAX_COUNT, LUMILANG_REPEAT_MAX_COUNT);
+    }
+    return repeat_count(node);
+}
 
 /* The arena room instance_id_of() can take under `node`: inside `mult`
  * instances (0 outside any), every `id` numbered 0..mult-1, `*left` ids at most. */
@@ -200,7 +213,7 @@ static size_t numbered_walk(lumiv_t node, int32_t mult, int *left)
         int margin;
         own = each_params(each, &paged, &margin);
     } else if (lumiv_vocab(lumiv_get(node, LUMIK_TYPE)) == LUMIVV_REPEAT) {
-        own = repeat_count(node);
+        own = repeat_count_reported(node);
     }
     below = own ? below * own : mult;
     if (below > LUMILANG_COUNT_HELD) below = LUMILANG_COUNT_HELD;
@@ -217,7 +230,7 @@ static size_t numbered_needed(lumiv_t doc, const lumilang_scopes_t *t)
     size_t n = numbered_walk(lumiv_get(doc, LUMIK_ROOT), 0, &left);
     LUMIV_FOREACH(l, lumiv_get(doc, LUMIK_LAYERS)) n += numbered_walk(lumiv_get(l, LUMIK_ROOT), 0, &left);
     for (uint16_t s = 1; s < t->n; s++)
-        if (t->s[s].sub < 0) n += numbered_walk(lumiv_of(doc.d, t->s[s].def), 0, &left);
+        if (!t->s[s].copy) n += numbered_walk(lumiv_of(doc.d, t->s[s].def), 0, &left);
     return n;
 }
 
@@ -225,7 +238,7 @@ static size_t numbered_needed(lumiv_t doc, const lumilang_scopes_t *t)
 typedef struct { repeat_scope_t rs; lumiv_t kids; uint32_t seed, outer; } repeat_walk_t;
 
 /* The child after `k` to build, instance by instance; none once `c` holds what it held before. */
-/* @cost O(count) per call; count <= 127 (LUMILANG_REPEAT_MAX_COUNT), the instances with no children it steps over */
+/* @cost O(count) per call; count <= 255 (LUMILANG_REPEAT_MAX_COUNT), the instances with no children it steps over */
 static __attribute__((noinline)) lumiv_t repeat_next(ctx_t *c, repeat_walk_t *w, lumiv_t k)
 {
     for (k = lumiv_next(k); !lumiv_ok(k); k = lumiv_first(w->kids)) {
@@ -240,7 +253,7 @@ static __attribute__((noinline)) lumiv_t repeat_next(ctx_t *c, repeat_walk_t *w,
 }
 
 /* Repeat `node`'s walk begun, its first instance swapped into `c`; its first child to build. */
-/* @cost O(count) per repeat; count <= 127, as repeat_next */
+/* @cost O(count) per repeat; count <= 255, as repeat_next */
 static __attribute__((noinline)) lumiv_t repeat_first(ctx_t *c, lumiv_t node, repeat_walk_t *w)
 {
     w->rs = (repeat_scope_t) { true, -1, repeat_count(node), lumiv_get(node, LUMIK_BINDING) };
@@ -255,7 +268,7 @@ static __attribute__((noinline)) lumiv_t repeat_first(ctx_t *c, lumiv_t node, re
 /* A `repeat` node draws nothing: its children are built `count` times into
  * its parent `o`, each instance's `i`/`total`/`binding` swapped into `c`. The
  * walk's state is one record, so this frame is the loop's alone. @req UI-51 */
-/* @cost O(count x kids) per build; count <= 127 (LUMILANG_REPEAT_MAX_COUNT), kids = the repeat's children */
+/* @cost O(count x kids) per build; count <= 255 (LUMILANG_REPEAT_MAX_COUNT), kids = the repeat's children */
 static __attribute__((noinline)) void build_repeat(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow)
 {
     repeat_walk_t w;

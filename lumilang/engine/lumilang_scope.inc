@@ -16,11 +16,12 @@ typedef struct {                  /* 16 B; index 0 is the document scope */
     uint16_t classes;             /* its definition's `classes`, 0 none @req UI-69 */
     uint16_t caller, pre;         /* the enclosing scope; the prefix's offset in the table's text */
     uint8_t  plen;                /* < XP_PREFIX */
-    int8_t   sub, total;          /* an unrolled copy and its count; sub -1 outside one */
+    uint8_t  sub, total;          /* an unrolled copy's index and count, valid only while `copy` */
     uint8_t  depth : 4;           /* <= XP_DEPTH */
     uint8_t  bare : 1;            /* made inside a param's default: its caller reads no param */
+    uint8_t  copy : 1;            /* `sub`/`total` hold a repeat-of-instances' own copy: no sign bit is left to say so */
 } lumilang_scope_t;
-_Static_assert(sizeof(lumilang_scope_t) == 16, "lumilang_scope_t is 16 B on every target");  /* LUMILANG_REPEAT_MAX_COUNT's int8_t fit is asserted once, at its #define (lumilang_internal.h) */
+_Static_assert(sizeof(lumilang_scope_t) == 16, "lumilang_scope_t is 16 B on every target");  /* LUMILANG_REPEAT_MAX_COUNT's uint8_t fit is asserted once, at its #define (lumilang_internal.h) */
 
 /* An `expr` compiled once per distinct text of the document - its pool offset `off`, as luminode interns equal strings -
  * and read by every template node with that text and every instance; its literals in its own block. */
@@ -222,7 +223,7 @@ static lumis_pm_t *lumis_pm_slot(const lumilang_scopes_t *ct, const lumiexpr_t *
 /* The instance scope a copy was unrolled in, where its params are read; copies never nest. */
 static uint16_t lumis_owner(const lumilang_scope_t *s, uint16_t at)
 {
-    return at && s[at].sub >= 0 ? s[at].caller : at;
+    return at && s[at].copy ? s[at].caller : at;
 }
 
 /* Param `p` of the instance owning scope `at`, and the scope it is read in:
@@ -329,7 +330,7 @@ LUMILANG_HOT static const char *lumis_prefix(const lumilang_scopes_t *t, uint16_
 static __attribute__((noinline)) uint16_t lumis_find(const lumilang_scopes_t *t, uint16_t node, uint16_t caller)
 {
     for (uint16_t i = 1; i < t->n; i++)
-        if (t->s[i].node == node && t->s[i].caller == caller && t->s[i].sub < 0) return i;
+        if (t->s[i].node == node && t->s[i].caller == caller && !t->s[i].copy) return i;
     return 0;
 }
 
@@ -338,14 +339,14 @@ static __attribute__((noinline)) uint16_t lumis_find(const lumilang_scopes_t *t,
 static __attribute__((noinline)) uint16_t lumis_copy(const lumilang_scopes_t *t, uint16_t rep, uint16_t caller, int32_t i)
 {
     for (uint16_t k = 1; k < t->n; k++)
-        if (t->s[k].node == rep && t->s[k].caller == caller && t->s[k].sub == i) return k;
+        if (t->s[k].copy && t->s[k].node == rep && t->s[k].caller == caller && t->s[k].sub == i) return k;
     return 0;
 }
 
 /* Whether `s` is an unrolled copy, whose `i` and `total` are its own numbers. */
 LUMILANG_HOT static bool lumis_counted(const lumilang_scopes_t *t, uint16_t s, int32_t *i, int32_t *total)
 {
-    if (!s || t->s[s].sub < 0) return false;
+    if (!s || !t->s[s].copy) return false;
     *i = t->s[s].sub;
     *total = t->s[s].total;
     return true;
@@ -391,7 +392,7 @@ static int lumis_compose(const lumilang_scopes_t *t, uint16_t s, lumis_kind_t ki
     unsigned plen;
     const char *pre = lumis_prefix(t, s, &plen);
     int w = snprintf(out, cap, "%.*s%.*s", (int) plen, pre, (int) n, sp);
-    if (kind == LUMIS_ID && s && t->s[s].sub >= 0 && w >= 0 && (size_t) w < cap)
+    if (kind == LUMIS_ID && s && t->s[s].copy && w >= 0 && (size_t) w < cap)
         w += snprintf(out + w, cap - (size_t) w, "_%d", t->s[s].sub);
     return w >= 0 && (size_t) w < cap ? w : -1;
 }
@@ -605,7 +606,7 @@ static __attribute__((noinline)) bool lumis_is_param_ref_out(lumiv_t v) { return
 /* Whether `node` is the definition root instance scope `s` builds: it takes the instance's id. */
 static bool lumis_is_root(const lumilang_scopes_t *t, uint16_t s, uint16_t node)
 {
-    return s && t->s[s].sub < 0 && t->s[s].def == node;
+    return s && !t->s[s].copy && t->s[s].def == node;
 }
 
 /* An instance's keys that place its root rather than name a param. */
@@ -798,29 +799,29 @@ static void lumis_count_names(const luminode_doc_t *d, uint16_t h, int pk, bool 
     }
 }
 
-/* Scope `sc`, just appended, adds the names it composes to the arena's need. */
-static void lumis_room(lumis_builder_t *b, const lumilang_scope_t *sc)
+/* The scope just appended adds the names it composes to the arena's need. */
+static void lumis_room(lumis_builder_t *builder, const lumilang_scope_t *scope)
 {
-    uint16_t h = sc->sub < 0 ? sc->def : sc->node;
-    lumis_room_t *r = NULL;
-    for (unsigned i = 0; i < b->n_room && !r; i++)
-        if (b->room_of[i].h == h) r = &b->room_of[i];
-    if (!r) {
-        if (b->n_room == b->cap_room) {
-            lumis_room_t *rs = lumilang_realloc(b->room_of, (b->cap_room + 8) * sizeof *rs);
-            if (!rs) { b->err = LUMINODE_E_NOMEM; return; }
-            b->room_of = rs;
-            b->cap_room += 8;
+    uint16_t head = scope->copy ? scope->node : scope->def;
+    lumis_room_t *room = NULL;
+    for (unsigned index = 0; index < builder->n_room && !room; index++)
+        if (builder->room_of[index].h == head) room = &builder->room_of[index];
+    if (!room) {
+        if (builder->n_room == builder->cap_room) {
+            lumis_room_t *grown = lumilang_realloc(builder->room_of, (builder->cap_room + 8) * sizeof *grown);
+            if (!grown) { builder->err = LUMINODE_E_NOMEM; return; }
+            builder->room_of = grown;
+            builder->cap_room += 8;
         }
-        lumis_room_t one = { h, 0, 0 };
-        lumis_count_names(b->d, h, LUMIK_NONE, false, &one);
-        lumis_count_names(b->d, sc->params, LUMIK_NONE, true, &one);
-        r = &b->room_of[b->n_room++];
-        *r = one;
+        lumis_room_t one = { head, 0, 0 };
+        lumis_count_names(builder->d, head, LUMIK_NONE, false, &one);
+        lumis_count_names(builder->d, scope->params, LUMIK_NONE, true, &one);
+        room = &builder->room_of[builder->n_room++];
+        *room = one;
     }
     lumis_room_t own = { 0, 0, 0 };
-    if (sc->sub < 0) lumis_count_names(b->d, sc->node, LUMIK_NONE, true, &own);   /* a string param can name a verb, an id or a `nav` target wherever it lands */
-    b->names += sc->plen + 1u + (size_t) (r->n + own.n) * (sc->plen + 6u) + r->bytes + own.bytes;
+    if (!scope->copy) lumis_count_names(builder->d, scope->node, LUMIK_NONE, true, &own);   /* a string param can name a verb, an id or a `nav` target wherever it lands */
+    builder->names += scope->plen + 1u + (size_t) (room->n + own.n) * (scope->plen + 6u) + room->bytes + own.bytes;
 }
 
 /* A scope appended, `seg` (`id` or `id_2`, or none for a copy) and a dot after its caller's prefix. */
@@ -886,10 +887,10 @@ static __attribute__((noinline)) bool lumis_instance_scope(lumis_builder_t *b, l
     if (up.plen + idn + 5u >= XP_PREFIX) { b->err = LUMINODE_E_TOO_BIG; return true; }
     char *seg = b->seg;
     int sn = snprintf(seg, sizeof b->seg, "%.*s", (int) idn, ids);
-    if (up.sub >= 0) sn += snprintf(seg + sn, sizeof b->seg - (size_t) sn, "_%d", up.sub);
+    if (up.copy) sn += snprintf(seg + sn, sizeof b->seg - (size_t) sn, "_%d", up.sub);
     lumilang_scope_t sc = { .node = v.h, .def = root->h, .params = lumiv_get(def, LUMIK_PARAMS).h,
                          .classes = lumiv_get(def, LUMIK_CLASSES).h, .caller = at.s,
-                         .sub = -1, .depth = (uint8_t) (up.depth + 1), .bare = at.bare };
+                         .depth = (uint8_t) (up.depth + 1), .bare = at.bare };
     *in = (lumis_at_t) { lumis_push(b, sc, seg, (unsigned) sn), false };
     return true;
 }
@@ -921,9 +922,9 @@ static __attribute__((noinline)) bool lumis_copy_scope(lumis_builder_t *b, lumis
 {
     int32_t total = repeat_count(rep);
     if (i >= total || b->err) return false;
-    lumilang_scope_t sc = { .node = rep.h, .caller = at->s, .sub = (int8_t) i, .total = (int8_t) total,
-                         .depth = b->s[at->s].depth };
-    *at = (lumis_at_t) { lumis_push(b, sc, NULL, 0), at->bare };
+    lumilang_scope_t scope = { .node = rep.h, .caller = at->s, .sub = (uint8_t) i, .total = (uint8_t) total, .copy = true,
+                            .depth = b->s[at->s].depth };
+    *at = (lumis_at_t) { lumis_push(b, scope, NULL, 0), at->bare };
     *kids = b->err ? lumiv_none() : lumiv_get(rep, LUMIK_CHILDREN);
     return true;
 }
@@ -943,7 +944,7 @@ static __attribute__((noinline)) void lumis_unroll(lumis_builder_t *b, lumis_at_
 /* @cost O(nodes) per repeat; nodes = the repeat's subtree, which lumis_holds() searches for an instance */
 static __attribute__((noinline)) bool lumis_unrolls(const lumis_builder_t *b, lumis_at_t at, lumiv_t e)
 {
-    return b->s[at.s].sub < 0 && lumiv_vocab(lumiv_get(e, LUMIK_TYPE)) == LUMIVV_REPEAT && lumis_holds(b->comps, lumiv_get(e, LUMIK_CHILDREN));
+    return !b->s[at.s].copy && lumiv_vocab(lumiv_get(e, LUMIK_TYPE)) == LUMIVV_REPEAT && lumis_holds(b->comps, lumiv_get(e, LUMIK_CHILDREN));
 }
 
 /* An array under `key`: a repeat of instances among children unrolls, outside a copy only. */
@@ -1004,7 +1005,7 @@ static int lumis_build(const luminode_doc_t *d, lumilang_scopes_t **t, unsigned 
     b.s = lumilang_malloc(16 * sizeof *b.s);
     if (!b.s) return LUMINODE_E_NOMEM;
     b.cap = 16;
-    b.s[b.n++] = (lumilang_scope_t) { .sub = -1 };
+    b.s[b.n++] = (lumilang_scope_t) { 0 };
     if (lumiv_ok(b.comps)) LUMIV_FOREACH(m, doc) if (lumiv_key(m) != LUMIK_COMPONENTS) lumis_visit(&b, (lumis_at_t) { 0, false }, m, LUMIK_NONE);
     size_t text = sizeof(lumilang_scopes_t) + b.n * sizeof *b.s;
     lumilang_scopes_t *blk = b.err ? NULL : lumilang_malloc(text + b.used);
@@ -1056,7 +1057,7 @@ int lumilang_scope_debug(const luminode_doc_t *d, const luminode_doc_t *state, u
         unsigned plen;
         const char *pre = lumis_prefix(t, (uint16_t) i, &plen);
         const lumilang_scope_t *s = &t->s[i];
-        w += snprintf(out + w, cap - (size_t) w, "%c %u %d %d %u %.*s\n", s->sub >= 0 ? 'C' : 'I',
+        w += snprintf(out + w, cap - (size_t) w, "%c %u %d %d %u %.*s\n", s->copy ? 'C' : 'I',
                       s->caller, s->sub, s->total, (unsigned) s->depth, (int) plen, pre);
     }
     lumis_free(&t);

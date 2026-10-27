@@ -276,8 +276,8 @@ function testRepeatRules() {
   const ok = repeatDoc(3);
   if (problems(fc.checkSchema, ok).length) fail(`a repeat.count of 3 must not be refused: ${JSON.stringify(problems(fc.checkSchema, ok))}`);
   if (problems(fc.checkRepeat, ok).length) fail("a single, unnested repeat must not be refused");
-  if (!kinds(fc.check(repeatDoc(128))).has("schema")) fail("a repeat's count over the schema's cap (127) must be refused");
-  if (problems(fc.checkSchema, repeatDoc(127)).length) fail(`a repeat.count of 127 must not be refused: ${JSON.stringify(problems(fc.checkSchema, repeatDoc(127)))}`);
+  if (!kinds(fc.check(repeatDoc(256))).has("schema")) fail("a repeat's count over the schema's cap (255) must be refused");
+  if (problems(fc.checkSchema, repeatDoc(255)).length) fail(`a repeat.count of 255 must not be refused: ${JSON.stringify(problems(fc.checkSchema, repeatDoc(255)))}`);
   if (!kinds(fc.check(repeatDoc("three"))).has("schema")) fail("a non-integer repeat count must be refused");
   const inner = { type: "repeat", count: 2, children: [{ type: "box", width: 10, height: 5 }] };
   const nested = { lumilang: 1, id: "t", root: { type: "col", children: [{ type: "repeat", count: 2, children: [{ type: "col", children: [inner] }] }] } };

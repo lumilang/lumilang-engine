@@ -296,12 +296,12 @@ static int32_t clampi(int32_t v, int32_t lo, int32_t hi)
 }
 
 /* $defs/node_repeat's and $defs/shape_repeat's `count` maximum, restated: a build does not trust that
- * every document it is handed passed lumilangcheck. 127, not 255: lumip_repeat_pack() (lumilang_prop.inc) and
- * shape_t.total (lumilang_shapes.inc) would fit a uint8_t at 255, but lumilang_scope_t.sub/.total
- * (lumilang_scope.inc, a repeat of component instances, UI-58) are int8_t - the one assert below, the
- * tighter bound, catches a raise past what any of the three fits. @req UI-51 @req UI-58 @req UI-59 */
-#define LUMILANG_REPEAT_MAX_COUNT 127
-_Static_assert(LUMILANG_REPEAT_MAX_COUNT <= INT8_MAX, "lumilang_scope_t.sub/.total (a repeat of component instances) are int8_t - widen them before raising this");
+ * every document it is handed passed lumilangcheck. 255: lumip_repeat_pack() (lumilang_prop.inc), shape_t.total
+ * (lumilang_shapes.inc) and lumilang_scope_t.sub/.total (lumilang_scope.inc, a repeat of component instances,
+ * UI-58, whose `copy` bit replaced a sign) all fit a uint8_t - the one assert below catches a raise
+ * past it. @req UI-51 @req UI-58 @req UI-59 */
+#define LUMILANG_REPEAT_MAX_COUNT 255
+_Static_assert(LUMILANG_REPEAT_MAX_COUNT <= UINT8_MAX, "lumip_repeat_pack(), shape_t.total and lumilang_scope_t.sub/.total pack a count into a uint8_t - widen them before raising this");
 
 /* A `repeat` node's literal `count`, clamped into [0, LUMILANG_REPEAT_MAX_COUNT]:
  * the build, the budget and the scopes read one count. @req UI-51 @req UI-75 */

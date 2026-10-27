@@ -8,12 +8,14 @@
 
 lumilang/fuzz/worst/NAME.doc.json is drawn once by render_harness --counters at 480x480 in the board's two bands
 (MEA-8); worst.json names, per case, the counters it bounds: {"NAME": {"layouts": 40}}. A count over its bound
-fails. The counts are equal on every run, so a bound moves only with the engine: raise one with --write in the
+fails. The counts are equal on every run (at a fixed address layout), so a bound moves only with the engine: raise one with --write in the
 change that explains why. render_harness is a gcc build without the fuzz build's edge counter, so work units
 are bounded nightly (triage.py perf), not here.
 """
 import json
 import math
+import platform
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -27,9 +29,18 @@ MARGIN = 1.10   # room for an engine change that costs a little; a regression co
 TIMEOUT = 30
 
 
+def fixed_layout():
+    """`setarch -R` (no address randomisation) where the kernel allows it: expr_pool_probes counts the collisions of a
+    hash of heap addresses, 172 to 205 from run to run when they move, 180 every time when they do not."""
+    tool = shutil.which("setarch")
+    if tool and subprocess.run([tool, platform.machine(), "-R", "true"], capture_output=True).returncode == 0:
+        return [tool, platform.machine(), "-R"]
+    return []
+
+
 def measure(case):
     """The case's counts, from a process of its own."""
-    result = subprocess.run([str(BINARY), "--doc", str(case), "--size", "480x480", "--dpi", "160", "--partial",
+    result = subprocess.run([*fixed_layout(), str(BINARY), "--doc", str(case), "--size", "480x480", "--dpi", "160", "--partial",
                              "--counters", "--out", "/dev/null"], capture_output=True, text=True, errors="replace",
                             timeout=TIMEOUT)
     line = next((line for line in result.stderr.splitlines() if line.startswith("@@COUNTERS ")), None)
