@@ -176,9 +176,14 @@ static unsigned decimal_digits(int32_t v)
     return d;
 }
 
+/* Nested repeats multiply past 2^32 widgets: a count is held here and refused, never wrapped and admitted. @req CAP-1 */
+#define LUMILANG_COUNT_HELD (1 << 23)
+_Static_assert(LUMILANG_COUNT_HELD <= INT32_MAX / (LUMILANG_REPEAT_MAX_COUNT + 2), "a count plus a held count times a repeat's must fit int32");
+_Static_assert(LUMILANG_EACH_LIMIT_MAX <= LUMILANG_REPEAT_MAX_COUNT, "a held count times an each's must fit int32");
+
 /* The arena room instance_id_of() can take under `node`: inside `mult`
  * instances (0 outside any), every `id` numbered 0..mult-1, `*left` ids at most. */
-/* @cost O(mult) per call; mult = a repeat's count (<= 127) */
+/* @cost O(subtree + ids) per call; ids <= LUMILANG_INSTANCE_IDS, counted down in *left */
 static size_t numbered_walk(lumiv_t node, int32_t mult, int *left)
 {
     size_t n = 0;
@@ -198,13 +203,14 @@ static size_t numbered_walk(lumiv_t node, int32_t mult, int *left)
         own = repeat_count(node);
     }
     below = own ? below * own : mult;
+    if (below > LUMILANG_COUNT_HELD) below = LUMILANG_COUNT_HELD;
     LUMIV_FOREACH(k, lumiv_get(node, LUMIK_CHILDREN)) n += numbered_walk(k, below, left);
     return n;
 }
 
 /* Room for every numbered id a render of `doc` can make, however it scrolls;
  * each instance numbers its definition's own. */
-/* @cost O(scopes x mult) per build; scopes <= 2047, mult <= 255 */
+/* @cost O(scopes x definition) per build; scopes <= 2047, each walking its definition once */
 static size_t numbered_needed(lumiv_t doc, const lumilang_scopes_t *t)
 {
     int left = LUMILANG_INSTANCE_IDS;

@@ -980,6 +980,12 @@ static bool s3_view(s3_t *g, ctx_t *c)
     return changed;
 }
 
+/* A shadow's offset per unit of height: +-255 keeps s3_project()'s int16 height times it in int32. */
+static __attribute__((noinline)) int32_t scene_shadow_offset(float slope)
+{
+    return s3_fix((float) s3_held(slope, -255, 255, "shadow reach"), S3_ONE);
+}
+
 /* The camera's fixed parts: light, levels, the shadow's direction; its pitch, scale and at as they read now. */
 /* @cost O(levels) per build; levels <= 7 */
 static void s3_camera(s3_t *g, ctx_t *c, lumiv_t cam)
@@ -995,8 +1001,8 @@ static void s3_camera(s3_t *g, ctx_t *c, lumiv_t cam)
     g->ld = s3_fix(light[1] / length, SCENE_NORMAL_ONE);
     g->lz = s3_fix(light[2] / length, SCENE_NORMAL_ONE);
     float shadow = lumiv_ok(lumiv_get(cam, LUMIK_SHADOW)) ? (float) lumiv_dbl(lumiv_get(cam, LUMIK_SHADOW)) : 0;
-    g->su = light[2] > 0 ? s3_fix(-light[0] / light[2] * shadow, S3_ONE) : 0;
-    g->sd = light[2] > 0 ? s3_fix(-light[1] / light[2] * shadow, S3_ONE) : 0;
+    g->su = light[2] > 0 ? scene_shadow_offset(-light[0] / light[2] * shadow) : 0;
+    g->sd = light[2] > 0 ? scene_shadow_offset(-light[1] / light[2] * shadow) : 0;
     LUMIV_FOREACH(t, lumiv_get(cam, LUMIK_LEVELS)) if (g->nl < S3_STEPS - 1) g->lv[g->nl++] = scene_level(t);
     g->turn = INT32_MIN;
 }
@@ -1047,6 +1053,13 @@ static void s3_project(s3_t *g, int32_t cs, int32_t sn)
     }
 }
 
+/* Twice the signed area of origin, first, second: int16 points differ by up to 65535, so the products are 64-bit. */
+static __attribute__((noinline)) int64_t scene_hull_cross(const s3_pt_t *points, uint8_t origin, uint8_t first, uint8_t second)
+{
+    const s3_pt_t base = points[origin], one = points[first], other = points[second];
+    return (int64_t) (one.x - base.x) * (other.y - base.y) - (int64_t) (one.y - base.y) * (other.x - base.x);
+}
+
 /* Indices of the convex hull of `p`, counter-clockwise; its count. */
 /* @cost O(n^2) per hull; n <= 16, an insertion sort */
 static S3_ONCE uint8_t s3_hull(const s3_pt_t *p, uint8_t n, uint8_t *out)
@@ -1057,16 +1070,14 @@ static S3_ONCE uint8_t s3_hull(const s3_pt_t *p, uint8_t n, uint8_t *out)
         while (slot > 0 && (p[order[slot - 1]].x > p[point].x || (p[order[slot - 1]].x == p[point].x && p[order[slot - 1]].y > p[point].y))) { order[slot] = order[slot - 1]; slot--; }
         order[slot] = point;
     }
-#define S3_CROSS(a, b, c) ((int32_t) (p[b].x - p[a].x) * (p[c].y - p[a].y) - (int32_t) (p[b].y - p[a].y) * (p[c].x - p[a].x))
     for (uint8_t point = 0; point < n; point++) {
-        while (count >= 2 && S3_CROSS(hull[count - 2], hull[count - 1], order[point]) <= 0) count--;
+        while (count >= 2 && scene_hull_cross(p, hull[count - 2], hull[count - 1], order[point]) <= 0) count--;
         hull[count++] = order[point];
     }
     for (int point = n - 2, lower = count + 1; point >= 0; point--) {
-        while (count >= lower && S3_CROSS(hull[count - 2], hull[count - 1], order[point]) <= 0) count--;
+        while (count >= lower && scene_hull_cross(p, hull[count - 2], hull[count - 1], order[point]) <= 0) count--;
         hull[count++] = order[point];
     }
-#undef S3_CROSS
     if (count > 1) count--;
     memcpy(out, hull, count);
     return count;

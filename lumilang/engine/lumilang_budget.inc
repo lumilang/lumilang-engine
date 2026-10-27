@@ -290,7 +290,7 @@ static size_t cost_repeat(const cost_ctx_t *cc, lumiv_t node, lumiv_t kids, int 
     LUMIV_FOREACH(k, kids) each_bytes += cost_walk(&copy, k, &one);
     box = at_box_paid(box);
     *nodes += one * repeat_count(node);
-    return (size_t) repeat_count(node) * (each_bytes - box) + box;
+    return (size_t) repeat_count(node) * (each_bytes - box) + box;   /* wraps a 32-bit size_t only past lumilang_max_nodes(), refused first */
 }
 
 /* The realised window, not `max`, and IT CANNOT UNDER-ESTIMATE: it cannot be
@@ -399,6 +399,7 @@ static size_t cost_pages(const cost_ctx_t *cc, lumiv_t kids, const page_t *pg, s
         any_box |= s_at_box_charged;
         sum += bytes;
         sum_n += n;
+        if (sum_n > LUMILANG_COUNT_HELD) sum_n = LUMILANG_COUNT_HELD;
         if (bytes > most) most = bytes;
         if (n > most_n) most_n = n;
     }
@@ -420,6 +421,7 @@ static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
     if (!s_cost_depth) s_at_box_charged = false;   /* a walk from the top: its box has paid nothing yet */
     if (++s_cost_depth > s_cost_most) s_cost_most = s_cost_depth;
     size_t n = cost_node(cc, node, nodes);
+    if (*nodes > LUMILANG_COUNT_HELD) *nodes = LUMILANG_COUNT_HELD;   /* so a parent's count times its own fits int32 */
     s_cost_depth--;
     return n;
 }
@@ -513,7 +515,7 @@ static int s_max_nodes;
 
 void lumilang_set_max_nodes(int n)
 {
-    s_max_nodes = n > 0 ? n : 0;
+    s_max_nodes = clampi(n, 0, LUMILANG_COUNT_HELD - 1);   /* a held count stays over it */
 }
 
 int lumilang_max_nodes(void)

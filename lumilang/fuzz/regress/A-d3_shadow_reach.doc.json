@@ -1,0 +1,46 @@
+{
+ "lumilang": 1,
+ "id": "s3",
+ "root": {
+  "type": "box",
+  "width": "fill",
+  "height": "fill",
+  "children": [
+   {
+    "type": "shapes",
+    "width": "fill",
+    "height": "fill",
+    "camera": {
+     "angle": 30.0,
+     "pitch": 30,
+     "scale": [
+      1000.0,
+      1000.0
+     ],
+     "light": [
+      -0.6,
+      0.5,
+      0.3
+     ],
+     "shadow": 255.0
+    },
+    "children": [
+     {
+      "type": "cuboid",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "size": [
+       400.0,
+       400.0,
+       400.0
+      ],
+      "cast": true
+     }
+    ]
+   }
+  ]
+ }
+}
