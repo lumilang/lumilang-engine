@@ -287,6 +287,10 @@ this and see what it looks like".
   `cache`. Theme tokens only, the static part in one `cache` box, each recipe's
   cost in frames on an esp32c3 in `NOTES.md`; `lumilang/BACKDROPS.md` says which to
   use where.
+- `metal/` — six metal finishes from `_metal.py`, each on one control: a brushed steel faceplate (the highlight a
+  band across the grain), a turned aluminium knob, a chrome bezel with a hard horizon, a bead-blasted key with a
+  mitred chamfer, brass and copper pushbuttons, a polished level column whose glint rides the reading. A ladder of
+  theme tokens per theme, the static metal in one `cache` box, each finish's cost in frames in `NOTES.md`.
 - `thermostat/` — a thermostat: `drag.angle` over a 270-degree gesture range
   onto 16-30 °C in 0.5 steps, the ring an `arc`, the dot's `at` the inverse
   mapping, a dead zone at the centre; + and - keys whose `set` computes

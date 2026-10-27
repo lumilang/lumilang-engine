@@ -1,0 +1,193 @@
+{
+  "lumilang": 1,
+  "id": "metal_bevel_light",
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "cache": true,
+        "style": {
+          "background_color": "surface_1",
+          "gradient_to": "bg",
+          "fill_dither": true,
+          "gradient_shape": "radial",
+          "fill_grain": 2,
+          "fill_seed": 7
+        },
+        "children": []
+      },
+      {
+        "type": "col",
+        "at": [50, 50],
+        "width": "22mm",
+        "height": "21.5mm",
+        "gap": "2.5mm",
+        "padding": 0,
+        "children": [
+          {
+            "type": "box",
+            "width": "22mm",
+            "height": "9.5mm",
+            "padding": 0,
+            "style": {
+              "background_color": "surface_2",
+              "gradient_via": "surface_3",
+              "gradient_via_at": 55,
+              "gradient_to": "surface_3",
+              "gradient_direction": "to_bottom",
+              "fill_dither": true,
+              "fill_grain": 6,
+              "fill_seed": 11,
+              "clip": true,
+              "border_radius": "1.8mm",
+              "while": [{ "state": "pressed", "opacity": 82 }]
+            },
+            "id": "key_pump",
+            "on": { "tap": "key_pump.press" },
+            "children": [
+              { "type": "label", "text": "Pump", "at": [50, 50], "style": { "color": "fg" } },
+              {
+                "type": "polygon",
+                "points": [
+                  [0, 0],
+                  [100, 0],
+                  [94.55, 12.63],
+                  [5.45, 12.63],
+                  [5.45, 87.37],
+                  [0, 100]
+                ],
+                "width": "100%",
+                "height": "100%",
+                "at": [50, 50],
+                "style": {
+                  "fill_color": "surface_1",
+                  "opacity": 70,
+                  "while": [{ "state": "pressed", "opacity": 0 }]
+                }
+              },
+              {
+                "type": "polygon",
+                "points": [
+                  [100, 0],
+                  [100, 100],
+                  [0, 100],
+                  [5.45, 87.37],
+                  [94.55, 87.37],
+                  [94.55, 12.63]
+                ],
+                "width": "100%",
+                "height": "100%",
+                "at": [50, 50],
+                "style": {
+                  "fill_color": "muted",
+                  "opacity": 65,
+                  "while": [{ "state": "pressed", "opacity": 0 }]
+                }
+              },
+              {
+                "type": "polygon",
+                "points": [
+                  [0, 0],
+                  [100, 0],
+                  [94.55, 12.63],
+                  [5.45, 12.63],
+                  [5.45, 87.37],
+                  [0, 100]
+                ],
+                "width": "100%",
+                "height": "100%",
+                "at": [50, 50],
+                "style": {
+                  "fill_color": "muted",
+                  "opacity": 0,
+                  "while": [{ "state": "pressed", "opacity": 85 }]
+                }
+              },
+              {
+                "type": "polygon",
+                "points": [
+                  [100, 0],
+                  [100, 100],
+                  [0, 100],
+                  [5.45, 87.37],
+                  [94.55, 87.37],
+                  [94.55, 12.63]
+                ],
+                "width": "100%",
+                "height": "100%",
+                "at": [50, 50],
+                "style": {
+                  "fill_color": "surface_1",
+                  "opacity": 0,
+                  "while": [{ "state": "pressed", "opacity": 85 }]
+                }
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "width": "22mm",
+            "height": "9.5mm",
+            "padding": 0,
+            "style": {
+              "background_color": "surface_2",
+              "gradient_via": "surface_3",
+              "gradient_via_at": 55,
+              "gradient_to": "surface_3",
+              "gradient_direction": "to_bottom",
+              "fill_dither": true,
+              "fill_grain": 6,
+              "fill_seed": 11,
+              "clip": true,
+              "border_radius": "1.8mm",
+              "while": [{ "state": "pressed", "opacity": 82 }]
+            },
+            "id": "key_valve",
+            "on": { "tap": "key_valve.press" },
+            "children": [
+              { "type": "label", "text": "Valve", "at": [50, 50], "style": { "color": "fg" } },
+              {
+                "type": "polygon",
+                "points": [
+                  [0, 0],
+                  [100, 0],
+                  [94.55, 12.63],
+                  [5.45, 12.63],
+                  [5.45, 87.37],
+                  [0, 100]
+                ],
+                "width": "100%",
+                "height": "100%",
+                "at": [50, 50],
+                "style": { "fill_color": "surface_1", "opacity": 70 }
+              },
+              {
+                "type": "polygon",
+                "points": [
+                  [100, 0],
+                  [100, 100],
+                  [0, 100],
+                  [5.45, 87.37],
+                  [94.55, 87.37],
+                  [94.55, 12.63]
+                ],
+                "width": "100%",
+                "height": "100%",
+                "at": [50, 50],
+                "style": { "fill_color": "muted", "opacity": 65 }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

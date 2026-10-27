@@ -1,0 +1,98 @@
+{
+  "lumilang": 1,
+  "id": "metal_level",
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "cache": true,
+        "style": {
+          "background_color": "surface_1",
+          "gradient_to": "bg",
+          "fill_dither": true,
+          "gradient_shape": "radial",
+          "fill_grain": 2,
+          "fill_seed": 7
+        },
+        "children": []
+      },
+      {
+        "type": "col",
+        "id": "tank_tube",
+        "at": [40, 50],
+        "width": "7.2mm",
+        "height": "24mm",
+        "padding": "0.8mm",
+        "justify": "end",
+        "style": {
+          "background_color": "bg",
+          "gradient_via": "surface_1",
+          "gradient_via_at": 50,
+          "gradient_to": "bg",
+          "gradient_direction": "to_right",
+          "fill_dither": true,
+          "border_radius": "3.6mm",
+          "border_width": 1,
+          "border_color": "outline"
+        },
+        "drag": { "y": { "set": "tank", "min": 0, "max": 100, "direction": "to_top" } },
+        "children": [
+          {
+            "type": "box",
+            "width": "fill",
+            "height": { "expr": "tank * 1%" },
+            "style": {
+              "background_color": "outline",
+              "gradient_via": "fg",
+              "gradient_via_at": 34,
+              "gradient_to": "bg",
+              "gradient_direction": "to_right",
+              "fill_dither": true,
+              "fill_grain": 2,
+              "border_radius": "2.8mm"
+            },
+            "hidden": { "$": "tank", "le": 0 },
+            "children": [
+              {
+                "type": "box",
+                "width": "12%",
+                "height": "92%",
+                "padding": 0,
+                "at": [30, 50],
+                "style": { "background_color": "fg", "opacity": 50, "border_radius": "0.5mm" }
+              },
+              {
+                "type": "box",
+                "width": "6.84mm",
+                "height": "6.84mm",
+                "padding": 0,
+                "at": [50, 3],
+                "style": {
+                  "background_color": "fg",
+                  "fill_glow": 100,
+                  "background_opacity": 60,
+                  "while": [{ "state": "dragging", "opacity": 100 }]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "label",
+        "text": "Tank",
+        "at": [68, 40],
+        "style": { "font": "caption", "color": "fg" }
+      },
+      { "type": "label", "text": { "$": "tank_txt" }, "at": [68, 54], "style": { "color": "fg" } }
+    ]
+  }
+}

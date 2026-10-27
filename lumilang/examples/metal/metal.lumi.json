@@ -1,0 +1,193 @@
+{
+  "lumilang": 1,
+  "id": "metal_steel",
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "cache": true,
+        "style": {
+          "background_color": "surface_1",
+          "gradient_to": "bg",
+          "fill_dither": true,
+          "gradient_shape": "radial",
+          "fill_grain": 2,
+          "fill_seed": 7
+        },
+        "children": [
+          {
+            "type": "box",
+            "at": [50, 50],
+            "width": "26mm",
+            "height": "14mm",
+            "padding": 0,
+            "style": {
+              "background_color": "surface_3",
+              "gradient_via": "muted",
+              "gradient_via_at": 30,
+              "gradient_to": "surface_1",
+              "gradient_direction": "to_right",
+              "fill_dither": true,
+              "fill_grain": 3,
+              "fill_seed": 7,
+              "fill_pattern": "streaks",
+              "fill_color": "fg",
+              "fill_pitch": 2,
+              "fill_level": 11,
+              "fill_angle": 0,
+              "border_radius": "2mm"
+            },
+            "children": [
+              {
+                "type": "box",
+                "width": "94%",
+                "height": 1,
+                "padding": 0,
+                "at": [50, 0],
+                "style": { "background_color": "fg", "opacity": 45 }
+              },
+              {
+                "type": "box",
+                "width": "15mm",
+                "height": "9mm",
+                "padding": 0,
+                "at": [50, 50],
+                "style": {
+                  "background_color": "surface_1",
+                  "background_opacity": 92,
+                  "border_width": 1,
+                  "border_color": "surface_1",
+                  "border_radius": "1mm"
+                }
+              },
+              {
+                "type": "box",
+                "width": "2.6mm",
+                "height": "2.6mm",
+                "padding": 0,
+                "at": [10, 50],
+                "style": {
+                  "background_color": "muted",
+                  "gradient_to": "surface_1",
+                  "gradient_shape": "radial",
+                  "fill_dither": true,
+                  "border_radius": "60mm"
+                },
+                "children": [
+                  {
+                    "type": "shapes",
+                    "width": "100%",
+                    "height": "100%",
+                    "at": [50, 50],
+                    "children": [
+                      {
+                        "type": "line",
+                        "points": [[18, 50], [82, 50]],
+                        "rotate": 32,
+                        "style": { "stroke_color": "bg", "stroke_width": 1, "opacity": 80 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "width": "2.6mm",
+                "height": "2.6mm",
+                "padding": 0,
+                "at": [90, 50],
+                "style": {
+                  "background_color": "muted",
+                  "gradient_to": "surface_1",
+                  "gradient_shape": "radial",
+                  "fill_dither": true,
+                  "border_radius": "60mm"
+                },
+                "children": [
+                  {
+                    "type": "shapes",
+                    "width": "100%",
+                    "height": "100%",
+                    "at": [50, 50],
+                    "children": [
+                      {
+                        "type": "line",
+                        "points": [[18, 50], [82, 50]],
+                        "rotate": -20,
+                        "style": { "stroke_color": "bg", "stroke_width": 1, "opacity": 80 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "width": "100%",
+                "height": "100%",
+                "padding": 0,
+                "at": [50, 50],
+                "style": {
+                  "background_opacity": 0,
+                  "border_width": 1,
+                  "border_color": "outline",
+                  "border_radius": "2mm"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "width": "26mm",
+        "height": "14mm",
+        "padding": 0,
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "label",
+            "text": "Living room",
+            "at": [50, 30],
+            "style": { "font": "caption", "color": "fg" }
+          },
+          {
+            "type": "label",
+            "text": { "$": "living" },
+            "at": [50, 66],
+            "style": { "color": "fg" }
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "width": "26mm",
+        "height": "14mm",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [
+              [{ "expr": "(g.uptime % 7000) / 1960 * 150 - 25 + 0" }, 0],
+              [{ "expr": "(g.uptime % 7000) / 1960 * 150 - 25 + 14" }, 0],
+              [{ "expr": "(g.uptime % 7000) / 1960 * 150 - 25 + -12.92" }, 100],
+              [{ "expr": "(g.uptime % 7000) / 1960 * 150 - 25 + -26.92" }, 100]
+            ],
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "style": { "fill_color": "fg", "opacity": 14 }
+          }
+        ],
+        "id": "shine"
+      }
+    ]
+  }
+}

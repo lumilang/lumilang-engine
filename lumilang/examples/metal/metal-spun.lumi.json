@@ -1,0 +1,147 @@
+{
+  "lumilang": 1,
+  "id": "metal_spun",
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "cache": true,
+        "style": {
+          "background_color": "surface_1",
+          "gradient_to": "bg",
+          "fill_dither": true,
+          "gradient_shape": "radial",
+          "fill_grain": 2,
+          "fill_seed": 7
+        },
+        "children": [
+          {
+            "type": "box",
+            "width": "22.4mm",
+            "height": "22.4mm",
+            "padding": 0,
+            "at": [50, 44],
+            "children": [
+              {
+                "type": "box",
+                "width": "21.2mm",
+                "height": "21.2mm",
+                "padding": 0,
+                "at": [50, 53],
+                "style": { "background_color": "bg", "opacity": 45, "border_radius": "60mm" }
+              },
+              {
+                "type": "box",
+                "width": "20mm",
+                "height": "20mm",
+                "padding": 0,
+                "at": [50, 50],
+                "style": {
+                  "background_color": "fg",
+                  "gradient_via": "bg",
+                  "gradient_via_at": 50,
+                  "gradient_to": "fg",
+                  "gradient_shape": "conic",
+                  "fill_dither": true,
+                  "border_radius": "60mm"
+                }
+              },
+              {
+                "type": "box",
+                "width": "17.2mm",
+                "height": "17.2mm",
+                "padding": 0,
+                "at": [50, 50],
+                "style": {
+                  "background_color": "muted",
+                  "gradient_via": "surface_1",
+                  "gradient_via_at": 50,
+                  "gradient_to": "muted",
+                  "gradient_shape": "conic",
+                  "fill_dither": true,
+                  "fill_pattern": "rings",
+                  "fill_color": "fg",
+                  "fill_alpha": 3,
+                  "fill_pitch": 2,
+                  "fill_level": 50,
+                  "fill_jitter": 100,
+                  "border_radius": "60mm"
+                }
+              },
+              {
+                "type": "box",
+                "width": "6.0mm",
+                "height": "6.0mm",
+                "padding": 0,
+                "at": [50, 50],
+                "style": {
+                  "background_color": "surface_1",
+                  "gradient_to": "outline",
+                  "gradient_shape": "radial",
+                  "fill_dither": true,
+                  "border_radius": "60mm",
+                  "border_width": 1,
+                  "border_color": "bg"
+                }
+              },
+              {
+                "type": "box",
+                "width": "6.0mm",
+                "height": "6.0mm",
+                "padding": 0,
+                "at": [50, 15.18],
+                "style": { "background_color": "fg", "fill_glow": 100, "background_opacity": 60 }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "width": "22.4mm",
+        "height": "22.4mm",
+        "padding": 0,
+        "at": [50, 44],
+        "id": "vol_knob",
+        "drag": {
+          "mode": "relative",
+          "slop": "2mm",
+          "zone": { "pad": "2mm" },
+          "y": {
+            "set": "vol",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "direction": "to_top",
+            "travel": "30mm"
+          }
+        },
+        "children": [
+          {
+            "type": "shapes",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[50, 27.68], [50, 8.93]],
+                "rotate": { "expr": "(vol - 50) * 2.7" },
+                "style": { "stroke_color": "accent", "stroke_width": "1.4mm" }
+              }
+            ]
+          }
+        ]
+      },
+      { "type": "label", "text": { "$": "vol_txt" }, "at": [50, 82], "style": { "color": "fg" } }
+    ]
+  }
+}

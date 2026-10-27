@@ -1,0 +1,10 @@
+{
+  "living": "21.5°",
+  "vol": 62,
+  "vol_txt": "62%",
+  "signal_txt": "72%",
+  "pump_on": 1,
+  "heater_on": 0,
+  "tank": 62,
+  "tank_txt": "62%"
+}
