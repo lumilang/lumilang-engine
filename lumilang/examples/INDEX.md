@@ -287,6 +287,13 @@ this and see what it looks like".
   `cache`. Theme tokens only, the static part in one `cache` box, each recipe's
   cost in frames on an esp32c3 in `NOTES.md`; `lumilang/BACKDROPS.md` says which to
   use where.
+- `composites/` — six scenes that layer two or three backdrop materials under a reading: an engraved thermostat dial under
+  a heat or cool halo, a media controller's brushed faceplate and a speaker grille that lights while it plays, a lock's
+  brushed backplate with a knurled thumb-turn and a state ring, a washing machine's chrome door ring around a glass
+  whose mark follows the cycle, a battery ring beside hourly columns hatched where forecast, and a weather card whose
+  sky, precipitation mark and icon follow one condition. Each draws on a round 240, a 480x320 and a 1-bit panel, text
+  only on the ground or a flat chip, and has a `-c3` twin without marks for the esp32c3; `NOTES.md` gives each layer's
+  reason and cost.
 - `metal/` — six metal finishes from `_metal.py`, each on one control: a brushed steel faceplate (the highlight a
   band across the grain), a turned aluminium knob, a chrome bezel with a hard horizon, a bead-blasted key with a
   mitred chamfer, brass and copper pushbuttons, a polished level column whose glint rides the reading. A ladder of

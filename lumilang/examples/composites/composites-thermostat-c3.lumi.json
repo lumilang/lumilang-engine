@@ -1,0 +1,240 @@
+{
+  "lumilang": 1,
+  "id": "composite_thermostat_c3",
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "cache": true,
+        "style": { "background_color": "bg" },
+        "children": []
+      },
+      {
+        "type": "row",
+        "id": "layout",
+        "width": "fill",
+        "height": "fill",
+        "align": "center",
+        "justify": "center",
+        "gap": "3mm",
+        "padding": "2mm",
+        "children": [
+          {
+            "type": "box",
+            "width": "32mm",
+            "height": "32mm",
+            "padding": 0,
+            "style": { "background_color": "surface_2", "border_radius": "60mm" },
+            "children": [
+              {
+                "type": "arc",
+                "id": "setpoint_ring",
+                "class": {
+                  "$": "hvac",
+                  "gt": 0,
+                  "then": "ring_heat",
+                  "else": { "$": "hvac", "lt": 0, "then": "ring_cool", "else": "ring_idle" }
+                },
+                "at": [50, 50],
+                "width": "92%",
+                "height": "92%",
+                "value": { "$": "setpoint", "min": 16, "max": 30 },
+                "children": [
+                  {
+                    "type": "col",
+                    "width": "18mm",
+                    "height": "18mm",
+                    "align": "center",
+                    "justify": "center",
+                    "gap": 0,
+                    "style": {
+                      "background_color": "surface_1",
+                      "border_radius": "60mm",
+                      "border_width": 1,
+                      "border_color": "outline"
+                    },
+                    "children": [
+                      {
+                        "type": "label",
+                        "text": { "$": "caption" },
+                        "style": { "font": "caption", "color": "muted" },
+                        "reserve": "Cooling to",
+                        "text_align": "center"
+                      },
+                      {
+                        "type": "label",
+                        "text": { "$": "setpoint", "min": 16, "max": 30, "step": 0.5 },
+                        "style": { "font": "numeral", "color": "fg" }
+                      },
+                      {
+                        "type": "label",
+                        "text": { "$": "now_text" },
+                        "style": { "font": "caption", "color": "muted" },
+                        "reserve": "now 26.1°",
+                        "text_align": "center"
+                      }
+                    ],
+                    "id": "reading"
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "padding": 0,
+                "style": {
+                  "background_opacity": 0,
+                  "border_width": 1,
+                  "border_color": "outline",
+                  "border_radius": "60mm",
+                  "opacity": 60
+                }
+              }
+            ],
+            "id": "dial",
+            "when": { "round": { "width": "30mm", "height": "30mm" } },
+            "drag": {
+              "zone": { "ring": { "inner": "5mm" } },
+              "angle": {
+                "set": "setpoint",
+                "min": 16,
+                "max": 30,
+                "step": 0.5,
+                "min_angle": 135,
+                "max_angle": 45
+              }
+            },
+            "on": { "drag_end": "thermostat.setpoint" }
+          },
+          {
+            "type": "col",
+            "id": "keys",
+            "height": "fill",
+            "gap": "3mm",
+            "align": "center",
+            "justify": "center",
+            "children": [
+              {
+                "type": "label",
+                "text": "Living room",
+                "style": { "font": "label", "color": "muted" }
+              },
+              {
+                "type": "row",
+                "gap": "3mm",
+                "children": [
+                  {
+                    "type": "row",
+                    "id": "down",
+                    "width": "12mm",
+                    "height": "12mm",
+                    "class": "platter_off",
+                    "on": {
+                      "tap": {
+                        "set": { "setpoint": { "expr": "clamp(setpoint - 0.5, 16, 30)" } },
+                        "emit": "thermostat.setpoint"
+                      }
+                    },
+                    "children": [
+                      { "type": "label", "text": "-", "style": { "font": "title", "color": "fg" } }
+                    ]
+                  },
+                  {
+                    "type": "row",
+                    "id": "up",
+                    "width": "12mm",
+                    "height": "12mm",
+                    "class": "platter_off",
+                    "on": {
+                      "tap": {
+                        "set": { "setpoint": { "expr": "clamp(setpoint + 0.5, 16, 30)" } },
+                        "emit": "thermostat.setpoint"
+                      }
+                    },
+                    "children": [
+                      { "type": "label", "text": "+", "style": { "font": "title", "color": "fg" } }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "label",
+                "text": { "$": "mode_text" },
+                "style": { "font": "caption", "color": "muted" },
+                "reserve": "Cool, auto",
+                "text_align": "center"
+              }
+            ],
+            "when": { "round": { "hidden": true } }
+          }
+        ]
+      }
+    ]
+  },
+  "classes": {
+    "platter_off": {
+      "background_color": "surface_2",
+      "border_radius": "3mm",
+      "border_width": 1,
+      "border_color": "outline",
+      "color": "fg",
+      "while": [{ "state": "pressed", "opacity": 60, "border_color": "fg" }],
+      "align": "center",
+      "justify": "center"
+    },
+    "ring_idle": {
+      "track_color": "surface_3",
+      "arc_width": "1.2mm",
+      "arc_knob": false,
+      "from": 135,
+      "to": 45,
+      "color": "fg",
+      "arc_color": "muted",
+      "border_radius": "60mm"
+    },
+    "ring_heat": {
+      "track_color": "surface_3",
+      "arc_width": "1.2mm",
+      "arc_knob": false,
+      "from": 135,
+      "to": 45,
+      "color": "fg",
+      "arc_color": "heat",
+      "background_color": "surface_1",
+      "gradient_via": "heat",
+      "gradient_via_at": 70,
+      "gradient_to": "surface_1",
+      "gradient_shape": "radial",
+      "fill_dither": true,
+      "background_opacity": 45,
+      "border_radius": "60mm"
+    },
+    "ring_cool": {
+      "track_color": "surface_3",
+      "arc_width": "1.2mm",
+      "arc_knob": false,
+      "from": 135,
+      "to": 45,
+      "color": "fg",
+      "arc_color": "cool",
+      "background_color": "surface_1",
+      "gradient_via": "cool",
+      "gradient_via_at": 70,
+      "gradient_to": "surface_1",
+      "gradient_shape": "radial",
+      "fill_dither": true,
+      "background_opacity": 45,
+      "border_radius": "60mm"
+    }
+  }
+}

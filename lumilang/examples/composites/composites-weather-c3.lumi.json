@@ -1,0 +1,274 @@
+{
+  "lumilang": 1,
+  "id": "composite_weather_c3",
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "cache": true,
+        "children": [],
+        "class": {
+          "$": "sky",
+          "eq": 0,
+          "then": "sky_clear",
+          "else": {
+            "$": "sky",
+            "eq": 1,
+            "then": "sky_cloud",
+            "else": {
+              "$": "sky",
+              "eq": 2,
+              "then": "sky_rain",
+              "else": {
+                "$": "sky",
+                "eq": 3,
+                "then": "sky_snow",
+                "else": { "$": "sky", "eq": 4, "then": "sky_fog", "else": "sky_clear" }
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "box",
+        "id": "precipitation",
+        "at": [50, 0],
+        "width": "100%",
+        "height": "16mm",
+        "padding": 0,
+        "class": {
+          "$": "sky",
+          "eq": 2,
+          "then": "deck_rain",
+          "else": {
+            "$": "sky",
+            "eq": 3,
+            "then": "deck_snow",
+            "else": { "$": "sky", "eq": 4, "then": "deck_fog", "else": "deck_dry" }
+          }
+        },
+        "when": { "round": { "height": "14mm" } }
+      },
+      {
+        "type": "row",
+        "id": "layout",
+        "width": "fill",
+        "height": "fill",
+        "align": "center",
+        "justify": "center",
+        "gap": "3mm",
+        "padding": "2mm",
+        "children": [
+          {
+            "type": "col",
+            "width": "34mm",
+            "height": "32mm",
+            "align": "center",
+            "justify": "center",
+            "gap": 0,
+            "style": {
+              "background_color": "surface_1",
+              "border_radius": "8mm",
+              "border_width": 1,
+              "border_color": "outline"
+            },
+            "children": [
+              {
+                "type": "image",
+                "src": { "$": "sky_icon" },
+                "alt": "weather",
+                "tint": { "$": "sky", "eq": 0, "then": "light", "else": "fg" }
+              },
+              {
+                "type": "row",
+                "gap": "0.5mm",
+                "align": "start",
+                "justify": "center",
+                "width": "fill",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": { "$": "temp_text" },
+                    "style": { "font": "display", "color": "fg" },
+                    "reserve": "-88°",
+                    "text_align": "center"
+                  }
+                ]
+              },
+              {
+                "type": "label",
+                "text": { "$": "sky_text" },
+                "style": { "font": "title", "color": "fg" },
+                "reserve": "Light rain",
+                "text_align": "center"
+              },
+              {
+                "type": "label",
+                "text": { "$": "range_text" },
+                "style": { "font": "caption", "color": "muted" },
+                "reserve": "H 16°  L 9°",
+                "text_align": "center",
+                "when": { "round": { "hidden": true } }
+              }
+            ],
+            "id": "now",
+            "when": { "round": { "width": "22mm", "height": "22mm" } }
+          },
+          {
+            "type": "col",
+            "id": "next_hours",
+            "height": "fill",
+            "gap": "2mm",
+            "align": "center",
+            "justify": "center",
+            "children": [
+              {
+                "type": "col",
+                "width": "20mm",
+                "height": "10mm",
+                "align": "center",
+                "justify": "center",
+                "gap": 0,
+                "style": {
+                  "background_color": "surface_1",
+                  "border_radius": "2mm",
+                  "border_width": 1,
+                  "border_color": "outline"
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "text": { "$": "h0_hour" },
+                    "style": { "font": "caption", "color": "muted" },
+                    "reserve": "14h",
+                    "text_align": "center"
+                  },
+                  {
+                    "type": "label",
+                    "text": { "$": "h0_temp" },
+                    "style": { "font": "label", "color": "fg" },
+                    "reserve": "14°",
+                    "text_align": "center"
+                  }
+                ],
+                "id": "hour_0"
+              },
+              {
+                "type": "col",
+                "width": "20mm",
+                "height": "10mm",
+                "align": "center",
+                "justify": "center",
+                "gap": 0,
+                "style": {
+                  "background_color": "surface_1",
+                  "border_radius": "2mm",
+                  "border_width": 1,
+                  "border_color": "outline"
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "text": { "$": "h1_hour" },
+                    "style": { "font": "caption", "color": "muted" },
+                    "reserve": "14h",
+                    "text_align": "center"
+                  },
+                  {
+                    "type": "label",
+                    "text": { "$": "h1_temp" },
+                    "style": { "font": "label", "color": "fg" },
+                    "reserve": "14°",
+                    "text_align": "center"
+                  }
+                ],
+                "id": "hour_1"
+              },
+              {
+                "type": "col",
+                "width": "20mm",
+                "height": "10mm",
+                "align": "center",
+                "justify": "center",
+                "gap": 0,
+                "style": {
+                  "background_color": "surface_1",
+                  "border_radius": "2mm",
+                  "border_width": 1,
+                  "border_color": "outline"
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "text": { "$": "h2_hour" },
+                    "style": { "font": "caption", "color": "muted" },
+                    "reserve": "14h",
+                    "text_align": "center"
+                  },
+                  {
+                    "type": "label",
+                    "text": { "$": "h2_temp" },
+                    "style": { "font": "label", "color": "fg" },
+                    "reserve": "14°",
+                    "text_align": "center"
+                  }
+                ],
+                "id": "hour_2"
+              }
+            ],
+            "when": { "round": { "hidden": true } }
+          }
+        ]
+      }
+    ]
+  },
+  "classes": {
+    "sky_clear": {
+      "background_color": "cool",
+      "gradient_to": "bg",
+      "fill_dither": false,
+      "background_opacity": 52,
+      "gradient_direction": "to_bottom"
+    },
+    "sky_cloud": {
+      "background_color": "muted",
+      "gradient_to": "bg",
+      "fill_dither": false,
+      "background_opacity": 52,
+      "gradient_direction": "to_bottom"
+    },
+    "sky_rain": {
+      "background_color": "water",
+      "gradient_to": "bg",
+      "fill_dither": false,
+      "background_opacity": 52,
+      "gradient_direction": "to_bottom"
+    },
+    "sky_snow": {
+      "background_color": "fg",
+      "gradient_to": "bg",
+      "fill_dither": false,
+      "background_opacity": 30,
+      "gradient_direction": "to_bottom"
+    },
+    "sky_fog": {
+      "background_color": "muted",
+      "gradient_to": "bg",
+      "fill_dither": false,
+      "background_opacity": 52,
+      "gradient_direction": "to_bottom"
+    },
+    "deck_rain": { "background_color": "water", "background_opacity": 24 },
+    "deck_snow": { "background_color": "fg", "background_opacity": 24 },
+    "deck_fog": { "background_color": "muted", "background_opacity": 24 },
+    "deck_dry": { "background_opacity": 0 }
+  }
+}

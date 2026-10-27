@@ -1,0 +1,269 @@
+{
+  "lumilang": 1,
+  "id": "composite_media_c3",
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "cache": true,
+        "style": { "background_color": "bg" },
+        "children": []
+      },
+      {
+        "type": "box",
+        "id": "speaker_side",
+        "at": [0, 50],
+        "width": "40mm",
+        "height": "100%",
+        "padding": 0,
+        "class": { "$": "playing", "eq": 1, "then": "speaker_lit", "else": "speaker_idle" },
+        "when": { "round": { "hidden": true } }
+      },
+      {
+        "type": "box",
+        "id": "speaker_floor",
+        "at": [50, 100],
+        "width": "100%",
+        "height": "14mm",
+        "padding": 0,
+        "class": { "$": "playing", "eq": 1, "then": "speaker_lit", "else": "speaker_idle" },
+        "hidden": true,
+        "when": { "round": { "hidden": false } }
+      },
+      {
+        "type": "row",
+        "id": "layout",
+        "width": "fill",
+        "height": "fill",
+        "align": "center",
+        "justify": "center",
+        "gap": "3mm",
+        "padding": "2mm",
+        "children": [
+          {
+            "type": "box",
+            "id": "speaker_room",
+            "width": "14mm",
+            "height": "10mm",
+            "padding": 0,
+            "when": { "round": { "hidden": true } }
+          },
+          {
+            "type": "col",
+            "id": "title_round",
+            "gap": 0,
+            "align": "center",
+            "children": [
+              {
+                "type": "label",
+                "text": { "$": "title" },
+                "style": { "font": "label", "color": "fg" },
+                "reserve": "Blue in Green",
+                "text_align": "center"
+              },
+              {
+                "type": "label",
+                "text": { "$": "artist" },
+                "style": { "font": "caption", "color": "muted" },
+                "reserve": "Miles Davis",
+                "text_align": "center"
+              }
+            ],
+            "hidden": true,
+            "when": { "round": { "hidden": false } }
+          },
+          {
+            "type": "box",
+            "width": "46mm",
+            "height": "30mm",
+            "padding": 0,
+            "style": { "background_color": "surface_1", "border_radius": "4mm" },
+            "children": [
+              {
+                "type": "col",
+                "id": "faceplate_content",
+                "width": "100%",
+                "height": "100%",
+                "at": [50, 50],
+                "gap": "3mm",
+                "align": "center",
+                "justify": "center",
+                "children": [
+                  {
+                    "type": "col",
+                    "width": "33mm",
+                    "height": "10mm",
+                    "align": "center",
+                    "justify": "center",
+                    "gap": 0,
+                    "style": {
+                      "background_color": "surface_1",
+                      "border_radius": "2mm",
+                      "border_width": 1,
+                      "border_color": "outline"
+                    },
+                    "children": [
+                      {
+                        "type": "label",
+                        "text": { "$": "title" },
+                        "style": { "font": "label", "color": "fg" },
+                        "reserve": "Blue in Green",
+                        "text_align": "center"
+                      },
+                      {
+                        "type": "label",
+                        "text": { "$": "artist" },
+                        "style": { "font": "caption", "color": "muted" },
+                        "reserve": "Miles Davis",
+                        "text_align": "center"
+                      }
+                    ],
+                    "id": "now_playing",
+                    "when": { "round": { "hidden": true } }
+                  },
+                  {
+                    "type": "row",
+                    "id": "transport",
+                    "gap": "3mm",
+                    "align": "center",
+                    "justify": "center",
+                    "when": { "round": { "gap": "2mm" } },
+                    "children": [
+                      {
+                        "type": "row",
+                        "id": "previous",
+                        "width": "10mm",
+                        "height": "10mm",
+                        "class": "platter_off",
+                        "when": { "round": { "width": "7.5mm", "height": "7.5mm" } },
+                        "on": { "tap": { "emit": "media.previous" } },
+                        "children": [
+                          {
+                            "type": "image",
+                            "src": "mdi:skip-previous",
+                            "alt": "skip-previous",
+                            "tint": "fg"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "row",
+                        "id": "play",
+                        "width": "12mm",
+                        "height": "12mm",
+                        "class": {
+                          "$": "playing",
+                          "eq": 1,
+                          "then": "platter_on",
+                          "else": "platter_off"
+                        },
+                        "when": { "round": { "width": "9mm", "height": "9mm" } },
+                        "on": { "tap": { "emit": "media.play" } },
+                        "children": [
+                          {
+                            "type": "image",
+                            "src": {
+                              "$": "playing",
+                              "eq": 1,
+                              "then": "mdi:pause",
+                              "else": "mdi:play"
+                            },
+                            "alt": "play or pause",
+                            "tint": { "$": "playing", "eq": 1, "then": "on_accent", "else": "fg" }
+                          }
+                        ]
+                      },
+                      {
+                        "type": "row",
+                        "id": "next",
+                        "width": "10mm",
+                        "height": "10mm",
+                        "class": "platter_off",
+                        "when": { "round": { "width": "7.5mm", "height": "7.5mm" } },
+                        "on": { "tap": { "emit": "media.next" } },
+                        "children": [
+                          {
+                            "type": "image",
+                            "src": "mdi:skip-next",
+                            "alt": "skip-next",
+                            "tint": "fg"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "padding": 0,
+                "style": {
+                  "background_opacity": 0,
+                  "border_width": 1,
+                  "border_color": "outline",
+                  "border_radius": "4mm",
+                  "opacity": 70
+                }
+              }
+            ],
+            "id": "faceplate",
+            "when": { "round": { "width": "31mm", "height": "13mm" } }
+          },
+          {
+            "type": "box",
+            "id": "floor_room",
+            "width": "10mm",
+            "height": "6mm",
+            "padding": 0,
+            "hidden": true,
+            "when": { "round": { "hidden": false } }
+          }
+        ],
+        "when": { "round": { "type": "col", "gap": "2mm" } }
+      }
+    ]
+  },
+  "classes": {
+    "platter_off": {
+      "background_color": "surface_2",
+      "border_radius": "3.5mm",
+      "border_width": 1,
+      "border_color": "outline",
+      "color": "fg",
+      "while": [{ "state": "pressed", "opacity": 60, "border_color": "fg" }],
+      "align": "center",
+      "justify": "center"
+    },
+    "platter_on": {
+      "background_color": "accent",
+      "border_radius": "3.5mm",
+      "border_width": 1,
+      "border_color": "accent",
+      "color": "on_accent",
+      "while": [{ "state": "pressed", "opacity": 60, "border_color": "fg" }],
+      "align": "center",
+      "justify": "center"
+    },
+    "speaker_idle": {
+      "background_color": "surface_2",
+      "border_width": 1,
+      "border_color": "outline"
+    },
+    "speaker_lit": {
+      "background_color": "surface_2",
+      "border_width": 1,
+      "border_color": "outline"
+    }
+  }
+}
