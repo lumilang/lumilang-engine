@@ -283,34 +283,19 @@ static int edge_strips(const lv_area_t *from, const lv_area_t *to, int32_t reach
     return n;
 }
 
-/* `u` hundredths of a percent of `w` px as the double path rounds it (every u, w <= 4096 checked); false at a tie. */
-#define LINE_PX_EXACT 4096
-static inline bool line_px(uint16_t u, int32_t w, int32_t *px)
-{
-    uint32_t m = (uint32_t) u * (uint32_t) w;
-    *px = (int32_t) ((m + 5000u) / 10000u);
-    return m % 10000u != 5000u;
-}
+#define LINE_PX_EXACT FIXED_PERCENT_LENGTH_MAX
 
-/* Whether line_px() places the points: integers are exact and cheaper than an esp32c3's soft float, every band. */
+/* Whether fixed_percent_pixels() places the points: integers are exact and cheaper than an esp32c3's soft float, every band. */
 static bool line_ints(const line_draw_t *line, bool unturned, int32_t width, int32_t height)
 {
     return line->packed && unturned && !line->polar && width >= 0 && height >= 0 && width <= LINE_PX_EXACT
         && height <= LINE_PX_EXACT;
 }
 
-/* A packed point's pair (`across`, `down` hundredths of a percent), placed exactly by line_px() (a tie as the double
- * path places it). */
+/* A packed point's pair (`across`, `down` hundredths of a percent) placed by fixed_percent_pixels(). */
 static lv_point_precise_t line_px_point(uint16_t across, uint16_t down, int32_t width, int32_t height)
 {
-    int32_t px, py;
-    if (!(line_px(across, width, &px) & line_px(down, height, &py))) {   /* a tie rounds as the double path placed it */
-        double xd = across / 100.0 * width / 100.0, yd = down / 100.0 * height / 100.0;
-        double cxd = width / 2.0, cyd = height / 2.0;
-        px = (int32_t) lround(cxd + (xd - cxd));
-        py = (int32_t) lround(cyd + (yd - cyd));
-    }
-    return (lv_point_precise_t) { px, py };
+    return (lv_point_precise_t) { fixed_percent_pixels(across, width), fixed_percent_pixels(down, height) };
 }
 
 #ifndef LUMILANG_LINE_Q16

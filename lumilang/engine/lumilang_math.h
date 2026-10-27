@@ -1,7 +1,7 @@
 /* Trig in degrees from one table (5.1e-5), as the Q16 fixed point the expression evaluator computes in (UI-42) and as
  * the float or double a line, a dial or a drag computes in: atan2, asin, acos, sqrt, hypot, log2 and exp2 in Q16, and
  * float's atan2/hypot for a drag. Not libm: an esp32c3 has no FPU, an esp32s3 single precision only, and a fixed-point
- * result is the same bits on every target. A document's decimal (lumilang_imath.h) as Q16; lroundf without libm's call.
+ * result is the same bits on every target. A packed line point's percent of a box in integers; a document's decimal (lumilang_imath.h) as Q16; lroundf without libm's call.
  * @req UI-42 */
 #ifndef LUMILANG_MATH_H
 #define LUMILANG_MATH_H
@@ -328,6 +328,30 @@ LUMIM_CALL q16_t fixed_power_of_two_q16(int64_t exponent)
     int shift = whole + 16 - 30;
     if (shift >= 0) return (q16_t) (power << shift);
     return shift < -40 ? 0 : q16_shift_round((int64_t) power, (unsigned) -shift);
+}
+
+/* ------------------------------------------------ percent of a length --- */
+/* Whether a tie rounds one pixel below half-up, as the double chain hundredths / 100.0 * length / 100.0 placed it: the
+ * exact product is whole + 1/2, so the chain falls below only if hundredths / 100 rounded down (`rest` of 25 ulp) by
+ * more than half an ulp of the product once times length, and its difference from the centre is exact. */
+LUMIM_CALL bool fixed_percent_tie_rounds_down(uint32_t hundredths, uint32_t length, uint32_t whole)
+{
+    static const uint8_t powers[3] = { 14, 7, 16 };   /* 2^(50 - exponent) mod 25 */
+    if (length > 2 * whole + (2u << (whole ? 32 - __builtin_clz(whole) : 0))) return false;   /* the difference is inexact */
+    unsigned exponent = 4 + (hundredths >= 3200) + (hundredths >= 6400);   /* floor(log2(hundredths / 100)) */
+    unsigned rest = (hundredths % 25) * powers[exponent - 4] % 25;   /* hundredths / 100 = (25 m + rest) / 25 ulp */
+    if (rest - 1u > 11u) return false;   /* exact, or rounded up */
+    return 2 * rest * length > (25u << (31 - __builtin_clz(hundredths * length / 100) - exponent));   /* half the product's ulp */
+}
+
+#define FIXED_PERCENT_LENGTH_MAX 4096
+/* `hundredths` of a percent of `length` px as the double chain placed it, in integers; always inline, -Os would call it per axis.
+ * @accepts hundredths <= 10000 (a packed coordinate) and 0 <= length <= FIXED_PERCENT_LENGTH_MAX; a line sends a wider box to the float path */
+static inline __attribute__((always_inline, unused)) int32_t fixed_percent_pixels(uint16_t hundredths, int32_t length)
+{
+    uint32_t product = (uint32_t) hundredths * (uint32_t) length, pixels = (product + 5000u) / 10000u;
+    if (product % 10000u == 5000u && fixed_percent_tie_rounds_down(hundredths, (uint32_t) length, product / 10000u)) pixels--;
+    return (int32_t) pixels;
 }
 
 /* ---------------------------------------------------- decimal numbers --- */
