@@ -1,180 +1,312 @@
-/* The evaluator's arithmetic in one number type, FXN, #included by lumilang_expr.inc once per type: float (narrow)
- * and double (wide). Every name it defines is FXN_(name); FXM(f) is libm's f for FXN. @req UI-42 */
+/* The evaluator's arithmetic in Q16 fixed point (q16_t, lumilang_math.h): the same bits on every target. A result past
+ * +-2^46 is held there (q16_hold(), lumilang_expr.inc); nothing is ever NaN or infinite. @req UI-42 */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
-#ifndef FXN
-#error "lumilang_expr_num.inc is #included by lumilang_expr.inc with FXN, FXN_ and FXM defined"
-#endif
 
-static FXN FXN_(lumiexpr_lit_value)(uint8_t op, float num)
+/* A magnitude below 2^63 with a sign as a held q16_t. */
+static q16_t q16_signed(uint64_t magnitude, bool negative)
 {
-    switch (op) {
-    case LUMIEXPR_OP_LIT_MM:  return (FXN) LUMILANG_UNPX(mm_to_px((double) num));   /* its destination scales */
-    case LUMIEXPR_OP_LIT_PCT: return (FXN) num / (FXN) 100 * (FXN) s_lumiexpr_pct_full;
-    default:               return (FXN) num;   /* LUMIEXPR_OP_LIT_PX */
+    if (magnitude > (uint64_t) Q16_MAX) return q16_hold(negative ? INT64_MIN : INT64_MAX);
+    return negative ? -(q16_t) magnitude : (q16_t) magnitude;
+}
+
+static uint64_t q16_magnitude(q16_t value) { return value < 0 ? 0 - (uint64_t) value : (uint64_t) value; }
+
+/* `left` x `right` as 128 bits, from 32-bit halves: no __int128 on a 32-bit core. */
+static void q16_multiply_wide(uint64_t left, uint64_t right, uint64_t *high, uint64_t *low)
+{
+    uint64_t left_low = (uint32_t) left, left_high = left >> 32, right_low = (uint32_t) right, right_high = right >> 32;
+    uint64_t low_low = left_low * right_low, low_high = left_low * right_high, high_low = left_high * right_low;
+    uint64_t middle = (low_low >> 32) + (uint32_t) low_high + (uint32_t) high_low;
+    *low = middle << 32 | (uint32_t) low_low;
+    *high = left_high * right_high + (low_high >> 32) + (high_low >> 32) + (middle >> 32);
+}
+
+/* (high:low) / divisor rounded to nearest, ties to even, as a held magnitude; a quotient past 2^63 is held. */
+/* @cost O(1) per call; 64 steps only for a numerator past 2^64 */
+static q16_t q16_divide_wide(uint64_t high, uint64_t low, uint64_t divisor, bool negative)
+{
+    uint64_t quotient, rest;
+    if (!high) {
+        quotient = low / divisor;
+        rest = low - quotient * divisor;
+    } else {
+        if (high >= divisor >> 1) return q16_signed(UINT64_MAX >> 1, negative);   /* quotient at least 2^63 */
+        quotient = 0;
+        rest = high;
+        for (int bit = 63; bit >= 0; bit--) {   /* rest < divisor < 2^63, so rest << 1 never carries out */
+            rest = rest << 1 | (low >> bit & 1);
+            quotient <<= 1;
+            if (rest >= divisor) {
+                rest -= divisor;
+                quotient |= 1;
+            }
+        }
+    }
+    quotient += rest > divisor - rest || (rest == divisor - rest && (quotient & 1));
+    return q16_signed(quotient, negative);
+}
+
+/* (high:low) >> shift (1..63), rounded to nearest, ties to even, as a held signed number. */
+static q16_t q16_shift_wide(uint64_t high, uint64_t low, unsigned shift, bool negative)
+{
+    if (high >> (shift - 1)) return q16_signed(UINT64_MAX >> 1, negative);   /* at least 2^63 */
+    uint64_t quotient = high << (64 - shift) | low >> shift, rest = low & ((((uint64_t) 1) << shift) - 1);
+    uint64_t half = (uint64_t) 1 << (shift - 1);
+    quotient += rest > half || (rest == half && (quotient & 1));
+    return q16_signed(quotient, negative);
+}
+
+static __attribute__((noinline)) q16_t q16_multiply_large(q16_t left, q16_t right)
+{
+    uint64_t high, low;
+    q16_multiply_wide(q16_magnitude(left), q16_magnitude(right), &high, &low);
+    return q16_shift_wide(high, low, 16, (left < 0) != (right < 0));
+}
+
+/* left x right, rounded once. */
+static q16_t q16_multiply(q16_t left, q16_t right)
+{
+    if (left == (int32_t) left && right == (int32_t) right) return q16_shift_round((int64_t) (int32_t) left * (int32_t) right, 16);
+    return q16_multiply_large(left, right);
+}
+
+/* left x right / divisor, rounded once; 0 when `divisor` is 0, as `/` by zero is. */
+static q16_t q16_multiply_divide(q16_t left, q16_t right, q16_t divisor)
+{
+    if (!divisor) return 0;
+    uint64_t high, low;
+    q16_multiply_wide(q16_magnitude(left), q16_magnitude(right), &high, &low);
+    return q16_divide_wide(high, low, q16_magnitude(divisor), ((left < 0) != (right < 0)) != (divisor < 0));
+}
+
+/* left / right, rounded once; 0 for a 0 `right`. */
+static q16_t q16_divide(q16_t left, q16_t right)
+{
+    if (!right) return 0;
+    uint64_t top = q16_magnitude(left);
+    return q16_divide_wide(top >> 48, top << 16, q16_magnitude(right), (left < 0) != (right < 0));
+}
+
+/* `left` mod `right`, truncating as fmod: exact on the grid; 0 for a 0 `right`. */
+static q16_t q16_remainder(q16_t left, q16_t right)
+{
+    if (!right) return 0;
+    if (left == (int32_t) left && right == (int32_t) right) return (int32_t) left % (int32_t) right;
+    return left % right;
+}
+
+static q16_t lumiexpr_lit_value(uint8_t op, q16_t number)
+{
+    switch ((op - LUMIEXPR_OP_LIT_PX) % 3) {
+    case 1:  return q16_of_double(LUMILANG_UNPX(mm_to_px((double) number / Q16_ONE)));   /* LUMIEXPR_OP_LIT_MM: its destination scales */
+    case 2:  return q16_multiply_divide(number, (q16_t) s_lumiexpr_pct_full * Q16_ONE, 100 * Q16_ONE);   /* LUMIEXPR_OP_LIT_PCT */
+    default: return number;                                                         /* LUMIEXPR_OP_LIT_PX */
     }
 }
 
-static FXN FXN_(lumiexpr_var_value)(uint8_t op, int32_t i, int32_t total, uint32_t tick)
+static q16_t lumiexpr_var_value(uint8_t op, int32_t i, int32_t total, uint32_t tick)
 {
     switch (op) {
-    case LUMIEXPR_OP_VAR_TOTAL: return (FXN) total;
-    case LUMIEXPR_OP_VAR_TICK:  return (FXN) tick;   /* exact in double, the only width that reads it (lumiexpr_t.wide) */
-    default:                 return (FXN) i;      /* LUMIEXPR_OP_VAR_I */
+    case LUMIEXPR_OP_VAR_TOTAL: return (q16_t) total * Q16_ONE;
+    case LUMIEXPR_OP_VAR_TICK:  return (q16_t) tick * Q16_ONE;
+    default:                 return (q16_t) i * Q16_ONE;   /* LUMIEXPR_OP_VAR_I */
     }
 }
 
-static FXN FXN_(lumiexpr_binop_cmp)(uint8_t op, FXN a, FXN b)
+static q16_t lumiexpr_binop_cmp(uint8_t op, q16_t a, q16_t b)
 {
+    bool r;
     switch (op) {
-    case LUMIEXPR_OP_EQ: return a == b;
-    case LUMIEXPR_OP_NE: return a != b;
-    case LUMIEXPR_OP_LT: return a <  b;
-    case LUMIEXPR_OP_GT: return a >  b;
-    case LUMIEXPR_OP_LE: return a <= b;
-    default:          return a >= b;   /* LUMIEXPR_OP_GE */
+    case LUMIEXPR_OP_EQ: r = a == b; break;
+    case LUMIEXPR_OP_NE: r = a != b; break;
+    case LUMIEXPR_OP_LT: r = a <  b; break;
+    case LUMIEXPR_OP_GT: r = a >  b; break;
+    case LUMIEXPR_OP_LE: r = a <= b; break;
+    default:          r = a >= b; break;   /* LUMIEXPR_OP_GE */
     }
+    return r ? Q16_ONE : 0;
 }
 
-/* `x` mod `n` in [0, n); 0 for `n <= 0`, as `%` by zero is. */
-static FXN FXN_(lumiexpr_wrap)(FXN x, FXN n)
+/* `x` mod `n` in [0, n); 0 for `n <= 0`, as `%` by zero is. Exact. */
+static q16_t lumiexpr_wrap(q16_t x, q16_t n)
 {
-    if (!(n > 0)) return 0;
-    FXN r = FXM(fmod)(x, n);
-    if (r < 0) r += n;
-    return r < n ? r : 0;   /* a tiny negative `r` plus `n` can round up to `n` */
+    if (n <= 0) return 0;
+    q16_t r = q16_remainder(x, n);
+    return r < 0 ? r + n : r;
 }
 
-/* NaN or an infinity as 0: no non-finite number leaves pow() or the evaluator (UI-42). */
-static FXN FXN_(lumiexpr_finite)(FXN v) { return isfinite(v) ? v : 0; }
+/* An integer exponent of an integer base: exact while it fits, by squaring. */
+/* @cost O(log exponent) per call; exponent < 2^46; bounded: the exponent halves each pass, 46 at most */
+static q16_t lumiexpr_power_whole(q16_t base, uint64_t exponent)
+{
+    q16_t result = Q16_ONE;
+    while (exponent) {
+        if (exponent & 1) result = q16_hold(q16_multiply(result, base));
+        exponent >>= 1;
+        if (exponent) base = q16_hold(q16_multiply(base, base));
+    }
+    return result;
+}
 
-static FXN FXN_(lumiexpr_binop_fn)(uint8_t op, FXN a, FXN b)
+/* |a|^b for a non-zero |a| as 2^(b log2 |a|), within (|b| + 1) x 2^-24 relative; 0 under the grid. */
+static q16_t lumiexpr_power_real(q16_t magnitude, q16_t b)
+{
+    uint64_t high, low;
+    int64_t log2 = fixed_log_base_two_q32((uint64_t) magnitude);
+    q16_multiply_wide(q16_magnitude(log2), q16_magnitude(b), &high, &low);   /* Q48 */
+    bool negative = (log2 < 0) != (b < 0);
+    if (high >> 15 || (high << 16 | low >> 48) >= 46) return negative ? 0 : q16_hold(INT64_MAX);   /* past 2^46, or under the grid */
+    int64_t exponent = (int64_t) (high << 48 | low >> 16);   /* Q32 */
+    return fixed_power_of_two_q16(negative ? -exponent : exponent);
+}
+
+/* pow(): sqrt for 1/2, exact for an integer base and exponent, else lumiexpr_power_real(). 0 where the real result is
+ * not a number (pow(-8, 1/3), pow(0, -1)). */
+static q16_t lumiexpr_power(q16_t a, q16_t b)
+{
+    if (!b) return Q16_ONE;
+    if (b == Q16_ONE / 2) return fixed_square_root_q16(a);
+    bool whole_exponent = !(b & (Q16_ONE - 1));
+    if (a <= 0 && (!a || !whole_exponent)) return 0;
+    q16_t magnitude = a < 0 ? -a : a, result;
+    if (!whole_exponent || (magnitude & (Q16_ONE - 1))) {
+        result = lumiexpr_power_real(magnitude, b);
+    } else {
+        result = lumiexpr_power_whole(magnitude, q16_magnitude(b) >> 16);
+        if (b < 0) result = q16_divide(Q16_ONE, result);
+    }
+    return a < 0 && (b >> 16 & 1) ? -result : result;   /* a negative base: b is whole here */
+}
+
+static q16_t lumiexpr_binop_fn(uint8_t op, q16_t a, q16_t b)
 {
     switch (op) {
     case LUMIEXPR_OP_MIN:   return (a < b) ? a : b;
     case LUMIEXPR_OP_MAX:   return (a > b) ? a : b;
-    case LUMIEXPR_OP_POW:   return FXN_(lumiexpr_finite)(FXM(pow)(a, b));   /* pow(-8, 1/3), pow(0, -1), an overflow: 0 */
-    case LUMIEXPR_OP_ATAN2: return FXN_(fx_atan2)(a, b);
-    case LUMIEXPR_OP_HYPOT: return FXN_(fx_hypot)(a, b);
-    default:             return FXN_(lumiexpr_wrap)(a, b);   /* LUMIEXPR_OP_WRAP */
+    case LUMIEXPR_OP_POW:   return lumiexpr_power(a, b);
+    case LUMIEXPR_OP_ATAN2: return fixed_arctangent_two_q16(a, b);
+    case LUMIEXPR_OP_HYPOT: return q16_hold(fixed_hypotenuse_q16(a, b));
+    default:             return lumiexpr_wrap(a, b);   /* LUMIEXPR_OP_WRAP */
     }
 }
 
-static FXN FXN_(lumiexpr_binop)(uint8_t op, FXN a, FXN b)
+static q16_t lumiexpr_binop(uint8_t op, q16_t a, q16_t b)
 {
-    if (op >= LUMIEXPR_OP_MIN) return FXN_(lumiexpr_binop_fn)(op, a, b);
+    if (op >= LUMIEXPR_OP_MIN) return lumiexpr_binop_fn(op, a, b);
     switch (op) {
-    case LUMIEXPR_OP_ADD: return a + b;
-    case LUMIEXPR_OP_SUB: return a - b;
-    case LUMIEXPR_OP_MUL: return a * b;
-    case LUMIEXPR_OP_DIV: return (b != 0) ? a / b : 0;
+    case LUMIEXPR_OP_ADD: return q16_hold(a + b);
+    case LUMIEXPR_OP_SUB: return q16_hold(a - b);
+    case LUMIEXPR_OP_MUL: return q16_multiply(a, b);
+    case LUMIEXPR_OP_DIV: return q16_divide(a, b);
     case LUMIEXPR_OP_OR: case LUMIEXPR_OP_AND: return (op == LUMIEXPR_OP_OR) == (a != 0) ? a : b;   /* both sides ran: pure */
-    case LUMIEXPR_OP_MOD: return (b != 0) ? FXM(fmod)(a, b) : 0;
-    default:           return FXN_(lumiexpr_binop_cmp)(op, a, b);   /* EQ..GE */
+    case LUMIEXPR_OP_MOD: return q16_remainder(a, b);
+    default:           return lumiexpr_binop_cmp(op, a, b);   /* EQ..GE */
     }
 }
 
-static FXN FXN_(lumiexpr_trig)(uint8_t op, FXN a)
+static q16_t lumiexpr_trig(uint8_t op, q16_t a)
 {
-    switch (op) {
-    case LUMIEXPR_OP_COS:   return FXN_(fx_sin)(a + 90);
-    case LUMIEXPR_OP_SIN:   return FXN_(fx_sin)(a);
-    case LUMIEXPR_OP_TAN:   return FXN_(fx_tan)(a);
-    case LUMIEXPR_OP_ASIN:  return FXN_(fx_asin)(a);
-    default:             return FXN_(fx_acos)(a);   /* LUMIEXPR_OP_ACOS */
-    }
-}
-
-/* Recent trig results by function and operand bits; the key is the whole input, so never stale. @req UI-42 */
-typedef struct { FXN a, v; uint8_t op; } FXN_(fx_memo_t);
-static FXN_(fx_memo_t) FXN_(s_fx_memo)[1u << FX_MEMO_BITS];
-
-static FXN FXN_(lumiexpr_trig_memo)(uint8_t op, FXN a)
-{
-    uint32_t w[sizeof(FXN) / sizeof(uint32_t)], h = op;
-    memcpy(w, &a, sizeof w);
-    for (unsigned k = 0; k < sizeof w / sizeof w[0]; k++) h ^= w[k];
-    FXN_(fx_memo_t) *m = &FXN_(s_fx_memo)[(h * 2654435761u) >> (32 - FX_MEMO_BITS)];
-    if (m->op == op && !memcmp(&m->a, &a, sizeof a)) return m->v;   /* op 0 is no function: an empty entry */
     s_fx_trig_runs++;
-    *m = (FXN_(fx_memo_t)) { a, FXN_(lumiexpr_trig)(op, a), op };
-    return m->v;
+    switch (op) {
+    case LUMIEXPR_OP_COS:   return fixed_sine_q16(a + 90 * Q16_ONE);
+    case LUMIEXPR_OP_SIN:   return fixed_sine_q16(a);
+    case LUMIEXPR_OP_TAN:   return q16_hold(fixed_tangent_q16(a));
+    case LUMIEXPR_OP_ASIN:  return fixed_arcsine_q16(a, false);
+    default:             return fixed_arcsine_q16(a, true);   /* LUMIEXPR_OP_ACOS */
+    }
 }
 
-/* `memo`: the UI task's own evaluation, which may use the trig memo. */
-static FXN FXN_(lumiexpr_unop)(uint8_t op, FXN a, bool memo)
+/* log10 of a positive number: log2 x log10(2), both x 2^32, to Q16. 0 for 0 or less. */
+static q16_t lumiexpr_log10(q16_t a)
 {
-    if (op >= LUMIEXPR_OP_COS && op <= LUMIEXPR_OP_ACOS) return memo ? FXN_(lumiexpr_trig_memo)(op, a) : FXN_(lumiexpr_trig)(op, a);
+    if (a <= 0) return 0;
+    int64_t log2 = fixed_log_base_two_q32((uint64_t) a);
+    uint64_t high, low;
+    q16_multiply_wide(q16_magnitude(log2), 1292913986u, &high, &low);   /* log10(2) x 2^32 */
+    return q16_shift_wide(high, low, 48, log2 < 0);
+}
+
+/* rand(seed): the seed's floor, mod 2^32, hashed; [0, 1) truncated to the grid. */
+static q16_t lumiexpr_rand(q16_t seed) { return lumiexpr_hash_u32((uint32_t) (uint64_t) (seed >> 16)) >> 16; }
+
+static q16_t lumiexpr_unop(uint8_t op, q16_t a)
+{
+    if (op >= LUMIEXPR_OP_COS && op <= LUMIEXPR_OP_ACOS) return lumiexpr_trig(op, a);
     switch (op) {
     case LUMIEXPR_OP_NEG:   return -a;
-    case LUMIEXPR_OP_FLOOR: return FXM(floor)(a);
-    case LUMIEXPR_OP_CEIL:  return FXM(ceil)(a);
-    case LUMIEXPR_OP_ROUND: return FXM(floor)(a + (FXN) 0.5);
-    case LUMIEXPR_OP_ABS:   return FXM(fabs)(a);
-    /* Out of the domain a stated 0, never NaN or -inf (UI-42). */
-    case LUMIEXPR_OP_SQRT:  return FXN_(fx_sqrt)(a);
-    case LUMIEXPR_OP_SIGN:  return (a > 0) - (a < 0);
-    case LUMIEXPR_OP_LOG10: return a > 0 ? FXM(log10)(a) : 0;
-    default:             return (FXN) lumiexpr_rand01((double) a);   /* LUMIEXPR_OP_RAND: the seed's integer bits whatever FXN is */
+    case LUMIEXPR_OP_FLOOR: return a & ~(Q16_ONE - 1);
+    case LUMIEXPR_OP_CEIL:  return -(-a & ~(Q16_ONE - 1));
+    case LUMIEXPR_OP_ROUND: return q16_hold((a + Q16_ONE / 2) & ~(Q16_ONE - 1));
+    case LUMIEXPR_OP_ABS:   return a < 0 ? -a : a;
+    /* Out of the domain a stated 0 (UI-42). */
+    case LUMIEXPR_OP_SQRT:  return fixed_square_root_q16(a);
+    case LUMIEXPR_OP_SIGN:  return a > 0 ? Q16_ONE : a < 0 ? -Q16_ONE : 0;
+    case LUMIEXPR_OP_LOG10: return lumiexpr_log10(a);
+    default:             return lumiexpr_rand(a);   /* LUMIEXPR_OP_RAND */
     }
 }
 
 /* `x` clamped to `[lo, hi]`; `lo > hi` lands on `hi`, a stated, tested behaviour. */
-static FXN FXN_(lumiexpr_clamp)(FXN x, FXN lo, FXN hi)
+static q16_t lumiexpr_clamp(q16_t x, q16_t lo, q16_t hi)
 {
     if (x < lo) x = lo;
     if (x > hi) x = hi;
     return x;
 }
 
+/* A literal slot pair's wide number: low word first. */
+static q16_t lumiexpr_lit_wide(const lumiexpr_lit_t *slot) { return (q16_t) ((uint64_t) (uint32_t) slot[1] << 32 | (uint32_t) slot[0]); }
+
 /* `e`'s instructions over its names' values `named` (lumiexpr_eval() read each once). */
 /* @cost O(instr) per eval; instr <= 64 (LUMIEXPR_MAX_INSTR) */
-static FXN FXN_(lumiexpr_run)(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick, const FXN *named, bool memo)
+static q16_t lumiexpr_run(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick, const q16_t *named)
 {
-    const float *lit = e->lit;
-    FXN stack[LUMIEXPR_MAX_INSTR];
+    const lumiexpr_lit_t *lit = e->lit;
+    q16_t stack[LUMIEXPR_MAX_INSTR];
     int sp = 0;
     for (uint8_t k = 0; k < e->n_instr; k++) {
         const lumiexpr_instr_t *ins = &e->instr[k];
         uint8_t op = ins->op;
         switch (lumiexpr_op_kind(op)) {
-        case LUMIEXPR_KIND_LIT:
-            stack[sp++] = FXN_(lumiexpr_lit_value)(op, lit[ins->arg]);
+        case LUMIEXPR_KIND_LIT:   /* a plain one-slot number first: most literals */
+            stack[sp++] = op == LUMIEXPR_OP_LIT_PX ? lit[ins->arg]
+                        : lumiexpr_lit_value(op, op >= LUMIEXPR_OP_LIT_WIDE_PX ? lumiexpr_lit_wide(&lit[ins->arg]) : lit[ins->arg]);
             break;
         case LUMIEXPR_KIND_VAR:
-            stack[sp++] = FXN_(lumiexpr_var_value)(op, i, total, tick);
+            stack[sp++] = lumiexpr_var_value(op, i, total, tick);
             break;
         case LUMIEXPR_KIND_NAMED:
             stack[sp++] = named[ins->arg];
             break;
         case LUMIEXPR_KIND_BINOP: {
-            FXN b = stack[--sp], a = stack[--sp];
-            stack[sp++] = FXN_(lumiexpr_binop)(op, a, b);
+            q16_t b = stack[--sp], a = stack[--sp];
+            stack[sp++] = lumiexpr_binop(op, a, b);
             break;
         }
         case LUMIEXPR_KIND_UNOP: {
-            FXN a = stack[--sp];
-            stack[sp++] = FXN_(lumiexpr_unop)(op, a, memo);
+            q16_t a = stack[--sp];
+            stack[sp++] = lumiexpr_unop(op, a);
             break;
         }
         case LUMIEXPR_KIND_TERNARY: {
-            FXN f = stack[--sp], t = stack[--sp], c = stack[--sp];
-            stack[sp++] = (c != 0) ? t : f;
+            q16_t f = stack[--sp], t = stack[--sp], c = stack[--sp];
+            stack[sp++] = c ? t : f;
             break;
         }
         case LUMIEXPR_KIND_CLAMP: {
-            FXN hi = stack[--sp], lo = stack[--sp], x = stack[--sp];
-            stack[sp++] = FXN_(lumiexpr_clamp)(x, lo, hi);
+            q16_t hi = stack[--sp], lo = stack[--sp], x = stack[--sp];
+            stack[sp++] = lumiexpr_clamp(x, lo, hi);
             break;
         }
-        case LUMIEXPR_KIND_MAP: {   /* c + (x-a)*(d-c)/(b-a), unclamped; `/` by zero is 0, so a == b gives c */
+        case LUMIEXPR_KIND_MAP: {   /* c + (x-a)*(d-c)/(b-a), unclamped, rounded once; a == b gives c */
             sp -= 5;
-            const FXN *v = &stack[sp];
-            stack[sp++] = v[1] == v[2] ? v[3] : v[3] + (v[0] - v[1]) * (v[4] - v[3]) / (v[2] - v[1]);
+            const q16_t *v = &stack[sp];
+            stack[sp++] = v[1] == v[2] ? v[3] : q16_hold(v[3] + q16_multiply_divide(v[0] - v[1], v[4] - v[3], v[2] - v[1]));
             break;
         }
         }
     }
-    return sp > 0 ? FXN_(lumiexpr_finite)(stack[sp - 1]) : 0;   /* an overflow of + - * on huge state values */
+    return sp > 0 ? stack[sp - 1] : 0;
 }

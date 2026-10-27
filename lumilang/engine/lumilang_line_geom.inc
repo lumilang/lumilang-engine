@@ -338,14 +338,11 @@ static int32_t line_fixed(float number, int bits)
     return raw >> 31 ? -(int32_t) magnitude : (int32_t) magnitude;
 }
 
-/* sin of `steps` 1/4096 degrees in Q27: fx_sin_u()'s interpolation before its float divide. */
+/* sin of `steps` 1/4096 degrees, any `steps`, in Q27: lumilang_math.h's interpolation, the evaluator's own. */
 static int32_t line_sin_q27(int32_t steps)
 {
     steps %= FX_TURN;
-    if (steps < 0) steps += FX_TURN;
-    int32_t degree = steps / FX_STEPS, fraction = steps % FX_STEPS;
-    int32_t low = fx_sin_deg(degree), high = fx_sin_deg(degree + 1);
-    return low * FX_STEPS + (high - low) * fraction;
+    return fixed_sine_q27(steps < 0 ? steps + FX_TURN : steps);
 }
 
 /* cos and sin of `degrees` in Q27, at the step fx_sin_d() takes for it; 0 for both past 1e15, as there. */
@@ -465,13 +462,22 @@ static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
     return moved;
 }
 #else
-/* cos and sin of a turn in degrees, from the expressions' trig memo: most shapes turn by 0 or by last frame's angle. */
+/* cos and sin of a turn in degrees from the table; most shapes turn by 0 or by the last shape's angle, kept. */
 static void line_turn(float turn, float *cr, float *sr)
 {
-    *cr = 1.0f, *sr = 0.0f;
-    if (turn == 0.0f) return;
-    *cr = (float) lumiexpr_trig_memo_narrow(LUMIEXPR_OP_COS, turn);
-    *sr = (float) lumiexpr_trig_memo_narrow(LUMIEXPR_OP_SIN, turn);
+    static float s_turn, s_cos = 1.0f, s_sin;
+    if (turn == 0.0f) {
+        *cr = 1.0f, *sr = 0.0f;
+        return;
+    }
+    if (turn != s_turn) {
+        s_turn = turn;
+        s_cos = fx_sin_f(turn + 90.0f);
+        s_sin = fx_sin_f(turn);
+        s_fx_trig_runs += 2;
+    }
+    *cr = s_cos;
+    *sr = s_sin;
 }
 
 /* pt[] from src[]: a polar point measured from the box centre, then every

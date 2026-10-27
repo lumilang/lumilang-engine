@@ -12,7 +12,7 @@ typedef struct expr_pool_entry_s {
     uint32_t    serial;    /* a parse's serial, never a pointer: unique per parse, so a freed document cannot match */
     uint16_t    off, refcount;
     lumiexpr_t     expr;      /* its code a shared template, its literals in `lit` */
-    float       lit[];
+    lumiexpr_lit_t lit[];
 } expr_pool_entry_t;
 
 /* Two tables of mask + 1 buckets each, about two entries a bucket; freed when the last entry goes. */
@@ -136,7 +136,7 @@ static expr_pool_entry_t *expr_pool_intern(uint32_t serial, uint16_t off, const 
         lumiexpr_free(&x);
         e->refcount++;
         at_unlink(e);
-    } else if (pool_room() && (e = lumilang_calloc(1, sizeof *e + lumiexpr_n_lit(&x) * sizeof(float)))) {
+    } else if (pool_room() && (e = lumilang_calloc(1, sizeof *e + lumiexpr_n_lit(&x) * sizeof(lumiexpr_lit_t)))) {
         e->expr = x;
         lumiexpr_lit_inline(&e->expr, e->lit);
         e->refcount = 1;

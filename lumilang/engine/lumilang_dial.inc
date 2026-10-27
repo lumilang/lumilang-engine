@@ -44,17 +44,11 @@ static void apply_scale_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
 static void line_polar_point(int32_t w, int32_t h, int32_t theta_deg,
                              int32_t radius_pct, lv_point_precise_t *out)
 {
-    /* libm's double, and it is free: lumilang_theme.c's OKLab/APCA derivation already links
-     * double sin/cos/atan2/hypot/pow for byte-parity with lumilang/theme.py (UI-45), at the same
-     * cost whether this calls them or not. Measured for #3227: libm's float (sinf/cosf) does
-     * NOT remove that chain - theme.c still needs it - so it only adds a second, float-precision
-     * trig implementation beside the double one (+4.8 KB, esp32c3-4mb ship); lumilang_math.h's own
-     * table reuses already-linked code (-42 B) but, at this radius, moves a tick/hand pixel in a
-     * real document (recede.lumi.json). Double here costs nothing extra and moves nothing. */
-    double theta = theta_deg * (3.14159265358979323846 / 180.0);
-    int32_t r_px = (box_short_side(w, h) / 2) * radius_pct / 100;
-    out->x = (lv_value_precise_t) (w / 2 + (int32_t) (r_px * cos(theta)));
-    out->y = (lv_value_precise_t) (h / 2 + (int32_t) (r_px * sin(theta)));
+    /* lumilang_math.h's whole-degree table, as the evaluator's trig: exact, truncated toward zero; no libm. */
+    int32_t degrees = theta_deg % 360, r_px = (box_short_side(w, h) / 2) * radius_pct / 100;
+    if (degrees < 0) degrees += 360;
+    out->x = (lv_value_precise_t) (w / 2 + fixed_sine_offset(r_px, degrees < 270 ? degrees + 90 : degrees - 270));
+    out->y = (lv_value_precise_t) (h / 2 + fixed_sine_offset(r_px, degrees));
 }
 
 /* `from`/`to` wrap the same way arc's own `from`/`to` do (SPEC.md):
@@ -86,7 +80,7 @@ static void line_needle_point(int32_t w, int32_t h, int32_t min, int32_t max,
                               int32_t v, lv_point_precise_t *pivot,
                               lv_point_precise_t *tip)
 {
-    line_polar_point(w, h, 0, 0, pivot);
+    *pivot = (lv_point_precise_t) { (lv_value_precise_t) (w / 2), (lv_value_precise_t) (h / 2) };   /* r = 0 */
     line_polar_point(w, h, line_sweep_angle(min, max, from, to, v),
                      length_pct, tip);
 }

@@ -5,6 +5,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "lumilang_imath.h"
+
 /* Each kind is flash a board that never draws it can leave out: a build defines PAINT_WITH_x to 0. @req UI-134 */
 #ifndef PAINT_WITH_CONIC
 #define PAINT_WITH_CONIC 1     /* the conic ramp */
@@ -70,22 +72,6 @@ static inline uint32_t paint_hash(int32_t first, int32_t second, int32_t seed)
     hashed *= 0x2c1b3c6dU;
     hashed ^= hashed >> 12;
     return hashed;
-}
-
-/* @cost O(1) per call; bounded: 16 rounds */
-static uint32_t paint_integer_root(uint32_t value)
-{
-    uint32_t root = 0, bit = 1u << 30;
-    while (bit > value) bit >>= 2;
-    for (; bit; bit >>= 2) {
-        if (value >= root + bit) {
-            value -= root + bit;
-            root = (root >> 1) + bit;
-        } else {
-            root >>= 1;
-        }
-    }
-    return root;
 }
 
 /* The turn clockwise from twelve o'clock to (dx, dy), screen y down, in 1/1024 turns: atan(x) as x (1 + 0.348 (1 - x)),
@@ -164,7 +150,7 @@ static void paint_linear_run(const paint_frame_t *frame, int32_t column, int32_t
 static void paint_radius_run(const paint_frame_t *frame, int32_t column, int32_t row, int32_t count, int32_t *out)
 {
     int32_t dy = 2 * row - (frame->height - 1), dx = 2 * column - (frame->width - 1);
-    int32_t square = dx * dx + dy * dy, root = (int32_t) paint_integer_root((uint32_t) square);
+    int32_t square = dx * dx + dy * dy, root = (int32_t) lumim_isqrt((uint32_t) square);
     for (int32_t index = 0; index < count; index++, dx += 2) {
         out[index] = root;
         square += 4 * dx + 4;

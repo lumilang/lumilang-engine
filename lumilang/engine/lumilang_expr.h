@@ -19,6 +19,8 @@
 extern "C" {
 #endif
 
+/* Numbers are Q16 fixed point: value x 2^16 in an int64, the same bits on every target, held at +-2^46. */
+
 /* Grammar, loosest first: `? :` (right-associative), `||`, `&&`, `== !=`, `< > <= >=`, `+ -`, `* / %`. `a || b`
  * is `a` unless it is 0, `a && b` is `a` when it is 0, else `b`; both sides always run. Functions: `cos`/`sin`/
  * `tan`/`asin`/`acos`/`atan2` in degrees, `min`/`max`/`clamp`/`floor`/`ceil`/`round`/`abs`/`pow`/`hypot`/`sqrt`/
@@ -67,26 +69,22 @@ typedef struct {
     uint8_t arg;
 } lumiexpr_instr_t;
 
+/* One literal slot: a Q16 number, or half of one past +-2^15 (two slots, low word first). */
+typedef int32_t lumiexpr_lit_t;
+
 /* A compiled expression: a refcounted template (code, then name ids) shared by every expression differing only in
  * literals, and its own literals (`lit_inline`: in its owner's block). Zero-init safe; of a by-value copy, exactly
  * one may be freed. @req UI-44 */
 typedef struct {
     bool          valid : 1;          /* false: compile failed, do not eval */
-    bool          wide : 1;           /* reads `tick` or a literal past 2^24: evaluates in double (lumiexpr_eval()) */
     /* Set at compile time: a caller classifying a compiled expression (continuous per-frame re-evaluation vs. only
      * on a named binding's own change vs. genuinely static) needs it without re-walking `instr[]`. @req UI-43 */
     bool          uses_tick : 1;
     bool          lit_inline : 1;     /* `lit` is the owner's: lumiexpr_free() leaves it */
-    bool          exact : 1;          /* integers only, on a soft-float chip: tries the int32 tier first (#3312) */
-    bool          negative_zero : 1;  /* a float could give its result as -0, which the int32 tier cannot */
-    /* `uses_tick` and built entirely from ops the g.uptime fast path never serves (trig, pow, sqrt, log10,
-     * atan2, hypot, rand, `mm`): skip trying it, straight to lumiexpr_run_d(), the same cost as before that tier
-     * existed. False whenever !uses_tick (lumilang_expr.inc's lumiexpr_tickq_never()). */
-    bool          tickq_never : 1;
     uint8_t       n_instr;
     uint8_t       n_names;
     const lumiexpr_instr_t *instr;       /* the template's code, then its n_names name ids */
-    const float   *lit;               /* this expression's literals, NULL for none */
+    const lumiexpr_lit_t *lit;           /* this expression's literals, NULL for none */
 } lumiexpr_t;
 
 /* Name `k` of `e` (< n_names), NUL-terminated, and its length; the pointer stays put while any expression names it. */
@@ -128,23 +126,16 @@ bool lumiexpr_constant(const char *src, size_t len, double *v);
 typedef double (*lumiexpr_lookup_fn)(void *user, const char *name, unsigned len,
                                   bool *found);
 
-/* The number an expression computes in: float on every tier, so a host render is a board's, and an esp32s3 does
- * it in hardware. -DFEXPR_NUM_DOUBLE makes every evaluation double. @req UI-42 */
-#ifdef LUMIEXPR_NUM_DOUBLE
-typedef double lumiexpr_num_t;
-#else
+/* The number a line's point keeps an expression's result in. @req UI-42 */
 typedef float lumiexpr_num_t;
-#endif
 
-/* Evaluate a compiled, `valid` expression in lumiexpr_num_t, or in double when it reads `g.uptime` (`tick`) or a
- * name, `i`, `total` or literal of magnitude 2^24 or more, past which a float skips integers (a `g.uptime` one
- * mostly still runs narrow, in lumilang_expr.inc's own int32 fast path, same number). `tick` is the clock
- * `g.uptime` reads (lv_tick_get()): reduce it with `%` before any trig. Each name resolves once through
- * `lookup` (NULL if none). Never fails: a /0 or unknown name is 0. */
+/* Evaluate a compiled, `valid` expression in Q16 and return it exactly (every Q16 number below 2^37 is a double).
+ * `tick` is the clock `g.uptime` reads (lv_tick_get()). Each name resolves once through `lookup` (NULL if none),
+ * rounded once to the grid. Never fails: a /0 or unknown name is 0. */
 double lumiexpr_eval(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick,
                   lumiexpr_lookup_fn lookup, void *user);
 
-/* lumiexpr_eval() for a caller that keeps an lumiexpr_num_t (a point): no round trip through double. */
+/* lumiexpr_eval() for a caller that keeps an lumiexpr_num_t (a point): rounded once to it, no double. */
 lumiexpr_num_t lumiexpr_eval_num(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick,
                            lumiexpr_lookup_fn lookup, void *user);
 

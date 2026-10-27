@@ -187,7 +187,7 @@ typedef struct {
     unsigned states_refused;       /* a state over LUMILANG_STATE_MAX_BYTES, refused whole (SEC-22) */
     unsigned duplicate_keys;    /* a document or state with a member name twice in one object (SEC-7) */
     unsigned sizes_clamped;        /* a size, length or line count outside the schema's range, held at its edge (SEC-22) */
-    unsigned seeds_held;           /* a rand() seed that is not a finite number, read as 0 (SEC-22) */
+    unsigned numbers_held;         /* an expression's number past +-2^46, held at that edge, logged at the 1st, 2nd, 4th... (UI-42, SEC-22) */
 } lumilang_guard_t;
 lumilang_guard_t lumilang_guard(void);
 

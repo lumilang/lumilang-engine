@@ -2450,7 +2450,7 @@ lumilang_guard_t lumilang_guard(void)
 {
     lumilang_guard_t guard = s_guard;
     guard.duplicate_keys = __atomic_load_n(&luminode_duplicates_refused, __ATOMIC_RELAXED);
-    guard.seeds_held = lumiexpr_seeds_held;
+    guard.numbers_held = __atomic_load_n(&lumiexpr_numbers_held, __ATOMIC_RELAXED);
     return guard;
 }
 

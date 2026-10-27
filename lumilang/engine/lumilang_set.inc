@@ -30,9 +30,9 @@ static bool set_key(uint16_t fs, const char *k, unsigned klen, char *out, size_t
 static bool set_value(lumiv_t value, uint16_t fs, double *number)
 {
     ctx_t context = screen_ctx(fs);
-    s_lumiexpr_wide = true;   /* float's cancellation would print: 299.4 - 300 reads -0.600006 */
     bool known = expr_binding_eval(&context, value, 0, 0, number, NULL);
-    s_lumiexpr_wide = false;
+    if (known && *number > -1e9 && *number < 1e9)   /* to 4 decimals: the Q16 step 299.4 - 300 lands on prints as -0.6 */
+        *number = (*number < 0 ? -floor(-*number * 10000.0 + 0.5) : floor(*number * 10000.0 + 0.5)) / 10000.0;   /* llround() without its libm member */
     return known && isfinite(*number);
 }
 

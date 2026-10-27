@@ -742,12 +742,12 @@ static void verdict_print(esp_err_t result, const lumilang_report_t *report, con
     fprintf(stderr,
             "@@VERDICT {\"result\":\"%s\",\"parsed\":%s,\"nodes\":%d,\"unknown_types\":%d,\"ignored_props\":%d,"
             "\"truncated\":%d,\"percent_of_content\":%u,\"states_refused\":%u,\"duplicate_keys\":%u,"
-            "\"sizes_clamped\":%u,\"seeds_held\":%u,\"max_nodes\":%d,\"pool_free\":%zu,\"pointer_bytes\":%d}\n",
+            "\"sizes_clamped\":%u,\"numbers_held\":%u,\"max_nodes\":%d,\"pool_free\":%zu,\"pointer_bytes\":%d}\n",
             esp_err_to_name(result), report->err_line || report->err_col ? "false" : "true", report->nodes,
             report->unknown_types, report->ignored_props, report->truncated,
             after.percent_of_content - before->percent_of_content, after.states_refused - before->states_refused,
             after.duplicate_keys - before->duplicate_keys, after.sizes_clamped - before->sizes_clamped,
-            after.seeds_held - before->seeds_held, lumilang_max_nodes(), pool_free, (int) sizeof(void *));
+            after.numbers_held - before->numbers_held, lumilang_max_nodes(), pool_free, (int) sizeof(void *));
 }
 
 /* The pool cut to `limit` bytes as a board with that pool has it: the rest held, the node ceiling scaled alike. */

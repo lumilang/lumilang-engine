@@ -62,7 +62,7 @@ BOARDS = {
     "dis03024h": {"size": "320x240", "dpi": 167, "shape": "rect", "sdkconfig": "panel/sdkconfig.esp32-4mb"},
 }
 HELD = ("unknown_types", "ignored_props", "truncated", "percent_of_content", "states_refused", "duplicate_keys",
-        "sizes_clamped", "seeds_held")
+        "sizes_clamped", "numbers_held")
 FINDING = re.compile(r"^\[ FAIL \] (\S+)\s+(.*?): (.*)$")
 QUOTED = re.compile(r"`[^`]*`|'[^']*'|\"[^\"]*\"")
 NODE_WORD = re.compile(r"\b(of|in) an? \w+")

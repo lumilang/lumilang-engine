@@ -25,7 +25,7 @@ _Static_assert(sizeof(lumilang_scope_t) == 16, "lumilang_scope_t is 16 B on ever
 /* An `expr` compiled once per distinct text of the document - its pool offset `off`, as luminode interns equal strings -
  * and read by every template node with that text and every instance; its literals in its own block. */
 #define LUMIS_TEXT_NONE 0xFFFFu   /* a text held in its node, not the pool: compiled for its node alone */
-typedef struct { uint16_t off; lumiexpr_t e; float lit[]; } lumis_expr_t;
+typedef struct { uint16_t off; lumiexpr_t e; lumiexpr_lit_t lit[]; } lumis_expr_t;
 typedef struct { uint16_t h, k; } lumis_xref_t;   /* template node `h` reads compile `k`; sorted by `h` */
 
 /* What a name read in a scope resolved to, kept once per (scope, name id) for every table expression that reads it:
@@ -120,7 +120,7 @@ static uint16_t lumis_text_compile(lumilang_scopes_t *t, uint16_t off, const cha
     if (!lumis_grow((void **) &t->u, t->n_u, sizeof *t->u, 4)) return t->n_u;
     lumiexpr_t x;
     lumiexpr_compile(src, len, &x);   /* a failed compile is kept as such: its text is not compiled again */
-    lumis_expr_t *e = lumilang_calloc(1, sizeof *e + lumiexpr_n_lit(&x) * sizeof(float));
+    lumis_expr_t *e = lumilang_calloc(1, sizeof *e + lumiexpr_n_lit(&x) * sizeof(lumiexpr_lit_t));
     if (!e) { lumiexpr_free(&x); return t->n_u; }
     e->off = off;
     e->e = x;

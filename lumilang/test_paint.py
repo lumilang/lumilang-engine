@@ -35,7 +35,7 @@ def fail(message):
 
 def kernel(write):
     executable = Path(tempfile.mkdtemp()) / "paint_kernel"
-    built = subprocess.run(["cc", "-O2", "-Wall", "-Wextra", "-Werror", "-I", str(HERE / "engine"), str(HERE / "test_paint_kernel.c"), "-o", str(executable)],
+    built = subprocess.run(["cc", "-O2", "-Wall", "-Wextra", "-Werror", "-I", str(HERE / "engine"), "-I", str(HERE / "include"), str(HERE / "test_paint_kernel.c"), "-o", str(executable)],
                         capture_output=True, text=True)
     if built.returncode:
         return fail(f"test_paint_kernel.c does not compile:\n{built.stderr[-600:]}")

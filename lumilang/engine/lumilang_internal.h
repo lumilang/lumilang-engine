@@ -467,7 +467,7 @@ static void lumiexpr_name_drop(uint16_t id);
 static lumis_pm_t *lumis_pm_slot(const struct lumilang_scopes_s *t, const lumiexpr_t *x, uint16_t s, const char *name);
 /* Defined in lumilang_expr.inc: an expression's literals kept in its owner's block. */
 static unsigned lumiexpr_n_lit(const lumiexpr_t *e);
-static void lumiexpr_lit_inline(lumiexpr_t *e, float *room);
+static void lumiexpr_lit_inline(lumiexpr_t *e, lumiexpr_lit_t *room);
 static uint16_t lumiexpr_name_id(const lumiexpr_t *e, unsigned k);
 static bool lumis_state_num(lumiv_t state, const struct lumilang_scopes_s *t, uint16_t s, const char *name, unsigned len,
                          bool local, lumis_pm_t *pm, double *v);
