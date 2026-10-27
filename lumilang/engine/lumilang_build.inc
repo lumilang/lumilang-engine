@@ -15,6 +15,8 @@
 #define LUMILANG_SCALE_MAX_TICKS 121
 
 #define LUMILANG_EACH_DEFAULT_MAX 16   /* an `each` without a `limit` */
+#define LUMILANG_EACH_LIMIT_MAX 64     /* the schema's `limit` and `overscan` maxima, restated: virt_window()'s sum cannot overflow @req UI-15 */
+#define LUMILANG_EACH_MARGIN_MAX 8
 
 /* The three knobs on the `each` object itself. None goes through P(): they
  * describe how the list behaves, not a per-class presentation choice, so a
@@ -25,10 +27,9 @@ static int each_params(lumiv_t each, bool *paged, int *margin)
     lumiv_t ov = lumiv_get(each, LUMIK_OVERFLOW);
     *paged = lumiv_is_str(ov) && lumiv_vocab(ov) == LUMIVV_PAGE;
     lumiv_t mg = lumiv_get(each, LUMIK_OVERSCAN);
-    *margin = lumiv_is_num(mg) ? lumiv_int(mg, 0)
+    *margin = lumiv_is_num(mg) ? held_count(mg, 0, LUMILANG_EACH_MARGIN_MAX)
             : (*paged ? 0 : LUMILANG_LAZY_MARGIN_ROWS);
-    return lumiv_is_num(mx) ? lumiv_int(mx, LUMILANG_EACH_DEFAULT_MAX)
-                         : LUMILANG_EACH_DEFAULT_MAX;
+    return lumiv_is_num(mx) ? held_count(mx, LUMILANG_EACH_DEFAULT_MAX, LUMILANG_EACH_LIMIT_MAX) : LUMILANG_EACH_DEFAULT_MAX;
 }
 
 /* Whether an `each` is virtualised: only a row or col that scrolls along the axis its items line up on, the
@@ -451,8 +452,8 @@ static void resolve_bound_range(lumiv_t val, int32_t *min, int32_t *max)
     *min = 0; *max = 100;
     if (lumiv_is_obj(val)) {
         lumiv_t a = lumiv_get(val, LUMIK_MIN), b = lumiv_get(val, LUMIK_MAX);
-        if (lumiv_ok(a)) *min = lumiv_int(a, 0);
-        if (lumiv_ok(b)) *max = lumiv_int(b, 100);
+        if (lumiv_ok(a)) *min = held_int(a, 0, LUMILANG_BOUND_MAX);
+        if (lumiv_ok(b)) *max = held_int(b, 100, LUMILANG_BOUND_MAX);
     }
 }
 
@@ -472,11 +473,11 @@ static void apply_flow(ctx_t *c, lv_obj_t *o, line_draw_t *ld, lumiv_t mo, lumil
     lumiv_t n = lumiv_ok(val) ? bound(c, val) : lumiv_none();
     if (lumiv_ok(val) && !lumiv_is_num(n))
         LUMILOG(W, 21, "flow: bound value is not a number; drawn at rest");
-    int32_t v = lumiv_ok(val) ? (lumiv_is_num(n) ? lumiv_int(n, min) : min) : max;
+    int32_t reading = lumiv_ok(val) ? (lumiv_is_num(n) ? held_int(n, min, LUMILANG_BOUND_MAX) : min) : max;
     c->rep->motion_declared++;
     if (!lumilang_motion_draws(disp, "flow")) return;
-    line_flow_init(ld, (uint8_t) cnt, min, max, v);
-    if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_FLOW, v);
+    line_flow_init(ld, (uint8_t) cnt, min, max, reading);
+    if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_FLOW, reading);
 }
 
 /* `motion: none` opts a value out; any other kind is ambient - drawn only
@@ -1036,10 +1037,10 @@ static void build_line_needle_value(ctx_t *c, line_draw_t *ld, lumiv_t needle, l
     lumiv_t val = lumiv_get(needle, LUMIK_VALUE);
     resolve_bound_range(val, &ld->x->n_min, &ld->x->n_max);
     lumiv_t resolved = bound(c, val);
-    int32_t v = lumiv_is_num(resolved) ? lumiv_int(resolved, ld->x->n_min) : ld->x->n_min;
-    ld->x->cur_value = v;
+    int32_t reading = lumiv_is_num(resolved) ? held_int(resolved, ld->x->n_min, LUMILANG_BOUND_MAX) : ld->x->n_min;
+    ld->x->cur_value = reading;
     ld->n = 2;
-    if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_NEEDLE, v);
+    if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_NEEDLE, reading);
 }
 
 /* @cost O(names) per node; as build_line_needle_value */
@@ -1051,9 +1052,9 @@ static void build_line_needle(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
     lumiv_t fromv = lumiv_get(needle, LUMIK_FROM), tov = lumiv_get(needle, LUMIK_TO);
     ld->has_needle = true;
     /* Radius units (50 reaches the edge); n_length is lv_scale's percent. */
-    ld->x->n_length = lumiv_is_num(lenv) ? (int32_t) lround(lumiv_dbl(lenv) * 2) : 0;
-    ld->x->n_from = lumiv_is_num(fromv) ? lumiv_int(fromv, 0) : 0;
-    ld->x->n_to = lumiv_is_num(tov) ? lumiv_int(tov, 360) : 360;
+    ld->x->n_length = lumiv_is_num(lenv) ? held_doubled(lenv, LUMILANG_RADIUS_MAX) : 0;
+    ld->x->n_from = lumiv_is_num(fromv) ? held_int(fromv, 0, LUMILANG_ANGLE_MAX) : 0;
+    ld->x->n_to = lumiv_is_num(tov) ? held_int(tov, 360, LUMILANG_ANGLE_MAX) : 360;
     build_line_needle_value(c, ld, needle, o);
 }
 
@@ -1073,16 +1074,16 @@ static void build_line_ticks(ctx_t *c, lumiv_t node, line_draw_t *ld)
     /* Against ld->n_alloc, not LUMILANG_LINE_MAX_POINTS - line_points_needed()
      * already sized `pt[]` to this same count*2 for a valid document; this
      * is the defensive floor for a malformed one. @req UI-32 */
-    if (count < 2 || count * 2 > ld->n_alloc) {
+    if (count < 2 || count > ld->n_alloc / 2) {
         LUMILOG(W, 26, "line: 'ticks.count' %d outside 2..%d; not drawn",
                  (int) count, ld->n_alloc / 2);
         c->rep->ignored_props++;
         return;
     }
-    ld->x->n_from = lumiv_is_num(fromv) ? lumiv_int(fromv, 0) : 0;
-    ld->x->n_to = lumiv_is_num(tov) ? lumiv_int(tov, 360) : 360;
-    ld->x->n_min = lumiv_is_num(innerv) ? (int32_t) lround(lumiv_dbl(innerv) * 2) : 0;
-    ld->x->n_max = lumiv_is_num(outerv) ? (int32_t) lround(lumiv_dbl(outerv) * 2) : 0;
+    ld->x->n_from = lumiv_is_num(fromv) ? held_int(fromv, 0, LUMILANG_ANGLE_MAX) : 0;
+    ld->x->n_to = lumiv_is_num(tov) ? held_int(tov, 360, LUMILANG_ANGLE_MAX) : 360;
+    ld->x->n_min = lumiv_is_num(innerv) ? held_doubled(innerv, LUMILANG_RADIUS_MAX) : 0;
+    ld->x->n_max = lumiv_is_num(outerv) ? held_doubled(outerv, LUMILANG_RADIUS_MAX) : 0;
     ld->paired = true;
     ld->n = (uint8_t) (count * 2);
 }
@@ -1118,8 +1119,8 @@ static void build_line_trend(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
         c->rep->ignored_props++;
         return;
     }
-    ld->x->trend_min = lumiv_int(lumiv_get(trend, LUMIK_MIN), 0);
-    ld->x->trend_max = lumiv_int(lumiv_get(trend, LUMIK_MAX), 100);
+    ld->x->trend_min = held_int(lumiv_get(trend, LUMIK_MIN), 0, LUMILANG_BOUND_MAX);
+    ld->x->trend_max = held_int(lumiv_get(trend, LUMIK_MAX), 100, LUMILANG_BOUND_MAX);
     lumiv_t val = lumiv_get(trend, LUMIK_VALUE);
     lumiv_t now = bound(c, val);
     int32_t v0 = lumiv_is_num(now) ? lumiv_int(now, 0) : (ld->x->trend_min + ld->x->trend_max) / 2;
@@ -1263,8 +1264,8 @@ static void build_scale(ctx_t *c, lv_obj_t *o, lumiv_t node)
               || mode == LV_SCALE_MODE_ROUND_OUTER;
     if (round) {
         /* `to` equal to `from` (its default) is the full circle, as on an arc. */
-        int32_t from = lumiv_int(P(c, node, LUMIK_FROM), 270);
-        int32_t span = (lumiv_int(P(c, node, LUMIK_TO), from) - from + 360) % 360;
+        int32_t from = held_int(P(c, node, LUMIK_FROM), 270, LUMILANG_ANGLE_MAX);
+        int32_t span = ((held_int(P(c, node, LUMIK_TO), from, LUMILANG_ANGLE_MAX) - from) % 360 + 360) % 360;
         lv_scale_set_angle_range(o, (uint32_t) (span ? span : 360));
         lv_scale_set_rotation(o, from);
     }
@@ -2224,18 +2225,18 @@ static void apply_bound_value(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
     lumiv_t n = bound(c, val);
     int32_t min, max;
     resolve_bound_range(val, &min, &max);
-    int32_t v = lumiv_is_num(n) ? lumiv_int(n, min) : min;
+    int32_t reading = lumiv_is_num(n) ? held_int(n, min, LUMILANG_BOUND_MAX) : min;
     lumip_kind_t k = 0;
     if (t == LUMIVV_ARC || t == LUMIVV_BAR || t == LUMIVV_SLIDER) {
         native_range_set(o, min, max);
-        native_value_set(o, v);
+        native_value_set(o, reading);
         k = t == LUMIVV_ARC ? LUMIP_VALUE_ARC : t == LUMIVV_BAR ? LUMIP_VALUE_BAR : LUMIP_VALUE_SLIDER;
     }
-    if (t == LUMIVV_TOGGLE) { if (v) lv_obj_add_state(o, LV_STATE_CHECKED); k = LUMIP_VALUE_TOGGLE; }
+    if (t == LUMIVV_TOGGLE) { if (reading) lv_obj_add_state(o, LV_STATE_CHECKED); k = LUMIP_VALUE_TOGGLE; }
     /* Only when a widget actually took the number. The range is the
      * document's and does not move, so the patch re-sets the value alone.
      */
-    if (k && state_binding(val)) lumip_add_value(c, o, val, k, v);
+    if (k && state_binding(val)) lumip_add_value(c, o, val, k, reading);
 }
 
 /* One coordinate of `at`: a number, a `$` or an `expr`, through its own

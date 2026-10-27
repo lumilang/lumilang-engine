@@ -571,14 +571,14 @@ static bool line_area_clip(lv_area_t *a, const lv_area_t *b)
 /* @cost O(trend) per call; trend <= 32 */
 static void line_trend_points(line_draw_t *ld, int32_t w, int32_t h)
 {
-    int32_t range = ld->x->trend_max - ld->x->trend_min;
+    int64_t range = (int64_t) ld->x->trend_max - ld->x->trend_min;   /* 2^30 wide, times a height of thousands: 64 bits */
     if (range == 0) range = 1;
     for (uint8_t i = 0; i < ld->x->trend_count; i++) {
         int32_t v = ld->trend_val[i];
         if (v < ld->x->trend_min) v = ld->x->trend_min;
         if (v > ld->x->trend_max) v = ld->x->trend_max;
         ld->pt[i].x = (lv_value_precise_t) (i * w / (ld->x->trend_count - 1));
-        ld->pt[i].y = (lv_value_precise_t) (h - (v - ld->x->trend_min) * h / range);
+        ld->pt[i].y = (lv_value_precise_t) (h - (int32_t) ((int64_t) (v - ld->x->trend_min) * h / range));
     }
     ld->n = ld->x->trend_count;
 }

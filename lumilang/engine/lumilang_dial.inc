@@ -66,7 +66,7 @@ static int32_t line_sweep_angle(int32_t min, int32_t max, int32_t from,
     int32_t angle_range = diff == 0 ? 360 : diff;
     int32_t angle = 0;
     if (range != 0) {
-        angle = angle_range * (v - min) / range;
+        angle = (int32_t) ((int64_t) angle_range * (v - min) / range);   /* 360 x a range of 2^30 is past int32 */
         if (angle < 0) angle = 0;
         if (angle > angle_range) angle = angle_range;
     }

@@ -754,7 +754,7 @@ static void shapes_radii(mask_radii_t *radii, const shapes_t *group)
 }
 
 /* One widget's radii, for lv_obj_tree_walk(): a hidden one draws nothing, nor does what it holds. */
-/* @cost O((1 + shapes) x MASK_RADII) per widget; bounded: MASK_RADII is 16 */
+/* @cost O(shapes x MASK_RADII) per widget; bounded: MASK_RADII is 16 */
 static lv_obj_tree_walk_res_t widget_radii(lv_obj_t *widget, void *data)
 {
     if (lv_obj_is_hidden(widget)) return LV_OBJ_TREE_WALK_SKIP_CHILDREN;
@@ -782,7 +782,7 @@ static lv_obj_tree_walk_res_t widget_radii(lv_obj_t *widget, void *data)
 }
 
 /* The pool drawing the tree under `screen` takes for its masks: the cache entries it lacks, and the largest circle's computation. */
-/* @cost O((widgets + shapes) x MASK_RADII) per build; bounded: MASK_RADII and the cache's entries are 16 each */
+/* @cost O(widgets x MASK_RADII + shapes x MASK_RADII) per build; bounded: MASK_RADII and the cache's entries are 16 each */
 static size_t mask_bytes(lv_obj_t *screen)
 {
     mask_radii_t radii = { .count = 0 };
@@ -802,7 +802,7 @@ static size_t mask_bytes(lv_obj_t *screen) { (void) screen; return 0; }
 
 /* The laid-out tree under `screen` refused when its masks would cut into LUMILANG_POOL_RESERVE; a radius a later state
  * patch grows is not seen. @req CAP-1 */
-/* @cost O((widgets + shapes) x MASK_RADII) per build; as mask_bytes() */
+/* @cost O(widgets x MASK_RADII + shapes x MASK_RADII) per build; as mask_bytes() */
 static lumilang_err_t draw_room(lv_obj_t *screen, const parsed_t *parsed, int nodes)
 {
     size_t masks = mask_bytes(screen);

@@ -61,6 +61,40 @@ static int32_t size_in_range_int(int32_t v, int32_t lo)
     return v >= lo && v <= LUMILANG_SIZE_MAX ? v : (int32_t) size_in_range(v, lo);
 }
 
+/* Limits on a whole number a document or its state states, past which the arithmetic over it overflows int32: a bound
+ * value's end (wrap_into_range() adds two spans of its range), an angle in degrees (a turn adds nothing past it) and a
+ * dial radius (50 reaches the edge). @req SEC-22 @req UI-30 */
+#define LUMILANG_BOUND_MAX 536870911
+#define LUMILANG_ANGLE_MAX 100000
+#define LUMILANG_RADIUS_MAX 500
+
+/* `number` held to [low, high], counted in sizes_clamped when it had to be. */
+static int32_t held_between(int32_t number, int32_t low, int32_t high)
+{
+    if (number >= low && number <= high) return number;
+    s_guard.sizes_clamped++;
+    return number < low ? low : high;
+}
+
+/* `value` as a whole number held to +-limit, and held_count() to 0..high. */
+static int32_t held_int(lumiv_t value, int32_t fallback, int32_t limit)
+{
+    return held_between(lumiv_int(value, fallback), -limit, limit);
+}
+
+static int32_t held_count(lumiv_t value, int32_t fallback, int32_t high)
+{
+    return held_between(lumiv_int(value, fallback), 0, high);
+}
+
+/* `value` held to +-limit by its whole part, doubled and rounded: a dial states its radii in units where 50 reaches the
+ * edge, and LVGL's scale takes percent. */
+static int32_t held_doubled(lumiv_t value, int32_t limit)
+{
+    int32_t whole = lumiv_int(value, 0), held = held_between(whole, -limit, limit);
+    return held == whole ? (int32_t) lround(lumiv_dbl(value) * 2) : 2 * held;
+}
+
 /* Rounded UP past a slack, so a stated floor is never under it. THE HAZARD IS
  * THE SECOND COPY: uicheck.py's Panel.px rounds the same way, exactly as
  * mm_milli_px() does, so both can be wrong in the same direction and agree.

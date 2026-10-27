@@ -239,7 +239,7 @@ static bool rast_edge_init(rast_edge_t *e, rast_pt_t p, rast_pt_t q, int32_t row
     int32_t dx = q.x - p.x;
     bool narrow = dx > -RAST_EDGE_32 && dx < RAST_EDGE_32 && e->dy < RAST_EDGE_32;
     e->q = narrow ? rast_floordiv32(dx * RAST_PX, e->dy) : (int32_t) rast_floordiv((int64_t) dx * RAST_PX, e->dy);
-    e->r = dx * RAST_PX - e->q * e->dy;
+    e->r = (int32_t) ((uint32_t) dx * RAST_PX - (uint32_t) e->q * (uint32_t) e->dy);   /* the remainder, exact modulo 2^32 where the products are not */
     e->kind = RAST_SOFT;
     if (narrow) {
         rast_edge_stand(e, dx, row);
@@ -718,7 +718,7 @@ static void rast_edge_at(rast_row_t *r, rast_edge_t *k, int32_t y, int8_t in)
 {
     int32_t xt = k->x, xb = rast_edge_step(k), h = RAST_PX;
     if (y == k->row0 || y + 1 >= k->row1) {   /* its first or last row: it may start or end inside it, elsewhere the row is whole */
-        int32_t top = y << RAST_FX, ya = LV_MAX(top, k->y0), yb = LV_MIN(top + RAST_PX, k->y1);
+        int32_t top = y * RAST_PX, ya = LV_MAX(top, k->y0), yb = LV_MIN(top + RAST_PX, k->y1);
         if (ya == k->y0) xt = k->x0;
         if (yb == k->y1) xb = k->x1;
         h = yb - ya;
@@ -827,7 +827,7 @@ static uint8_t rast_whole_edges(const rast_target_t *t, const rast_pt_t *pt, uin
         int32_t dx = q.x - p.x;
         edge->dy = q.y - p.y;
         if (dx > -RAST_EDGE_32 && dx < RAST_EDGE_32 && edge->dy < RAST_EDGE_32) {   /* as rast_edge_stand(): no 64-bit divide */
-            int32_t lead = dx * ((first << RAST_FX) + RAST_PX / 2 - p.y), whole = rast_floordiv32(lead, edge->dy);
+            int32_t lead = dx * (first * RAST_PX + RAST_PX / 2 - p.y), whole = rast_floordiv32(lead, edge->dy);
             edge->dq = rast_floordiv32(dx * RAST_PX, edge->dy);
             edge->dr = dx * RAST_PX - edge->dq * edge->dy;
             int32_t rows = edge->y0 - first, rest = lead - whole * edge->dy + rows * edge->dr;
@@ -835,12 +835,12 @@ static uint8_t rast_whole_edges(const rast_target_t *t, const rast_pt_t *pt, uin
             edge->rem = rest % edge->dy;
             continue;
         }
-        int64_t num = (int64_t) dx * ((edge->y0 << RAST_FX) + RAST_PX / 2 - p.y), step = (int64_t) dx * RAST_PX;
-        int64_t f = rast_floordiv(num, edge->dy), fs = rast_floordiv(step, edge->dy);
-        edge->x = p.x + (int32_t) f;
-        edge->rem = (int32_t) (num - f * edge->dy);
-        edge->dq = (int32_t) fs;
-        edge->dr = (int32_t) (step - fs * edge->dy);
+        int64_t numerator = (int64_t) dx * (edge->y0 * RAST_PX + RAST_PX / 2 - p.y), step = (int64_t) dx * RAST_PX;   // namecheck: ok RAST_PX is the rasteriser's existing macro
+        int64_t whole = rast_floordiv(numerator, edge->dy), whole_step = rast_floordiv(step, edge->dy);
+        edge->x = p.x + (int32_t) whole;
+        edge->rem = (int32_t) (numerator - whole * edge->dy);
+        edge->dq = (int32_t) whole_step;
+        edge->dr = (int32_t) (step - whole_step * edge->dy);
     }
     return live;
 }

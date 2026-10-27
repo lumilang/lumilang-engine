@@ -635,9 +635,9 @@ static void reason_screen(lv_obj_t *screen, lumilang_err_t refused, lumilang_err
 static int32_t bound_value(const ctx_t *c, lumiv_t val)
 {
     lumiv_t a = lumiv_get(val, LUMIK_MIN);
-    int32_t min = lumiv_ok(a) ? lumiv_int(a, 0) : 0;
+    int32_t min = lumiv_ok(a) ? held_int(a, 0, LUMILANG_BOUND_MAX) : 0;
     lumiv_t n = bound(c, val);
-    int32_t raw = lumiv_is_num(n) ? lumiv_int(n, min) : min;
+    int32_t raw = lumiv_is_num(n) ? held_int(n, min, LUMILANG_BOUND_MAX) : min;
     return lumiv_eased(val) ? (int32_t) lround(ease_live(val.h, ease_of(val, 0), raw)) : raw;
 }
 
