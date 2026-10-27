@@ -471,7 +471,7 @@ static void lumiexpr_lit_inline(lumiexpr_t *e, lumiexpr_lit_t *room);
 static uint16_t lumiexpr_name_id(const lumiexpr_t *e, unsigned k);
 static bool lumis_state_num(lumiv_t state, const struct lumilang_scopes_s *t, uint16_t s, const char *name, unsigned len,
                          bool local, lumis_pm_t *pm, double *v);
-/* Defined in lumilang.c: the screen's or a sheet's table, by its document. */
+/* Defined in lumilang_document.inc: the screen's or a sheet's table, by its document. */
 static const struct lumilang_scopes_s *lumis_table_of(const luminode_doc_t *doc);
 /* Defined in lumilang_shapes.inc. */
 static uint16_t shapes_scope_of(const struct shapes_s *g);

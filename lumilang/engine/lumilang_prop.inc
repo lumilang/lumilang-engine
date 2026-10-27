@@ -468,6 +468,30 @@ static bool expr_reads(const ctx_t *c, lumiv_t v)
     return reads;
 }
 
+/* A `line`'s tick/resize re-evaluation
+ * (lumilang_line_frame.inc) has no ctx_t of its own and reads the screen's live
+ * state (live_state_doc()) instead. Both triggers
+ * recompute EVERY dynamic run on the line: through a flat state lookup, a
+ * binding name read 0 on every frame once another point used `progress` or
+ * a geometry name. @req UI-43 @req UI-51 */
+static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
+                                      const char *name, unsigned len, bool *found)
+{
+    const luminode_doc_t *live = live_state_doc();
+    lumiv_t state = live ? lumiv_of(live, luminode_root(live)) : lumiv_none();
+    bool local = false;
+    *found = false;
+    if (!s_scopes_owned) return 0.0;   /* no screen: nothing to read */
+    if (lumiv_ok(binding)) {
+        double v = repeat_binding_lookup(binding, repeat_i, state, s_scopes_owned, name, len, found);
+        if (*found) return v;
+        local = lumiv_ok(lumiv_get_name(binding, name, len));
+    }
+    double v;
+    *found = lumis_state_num(state, s_scopes_owned, binding.s, name, len, local, NULL, &v);
+    return v;
+}
+
 /* ----------------------------------------- a state change, patched in ----- */
 
 /* A state change patches the widgets it moved instead of rebuilding the tree.

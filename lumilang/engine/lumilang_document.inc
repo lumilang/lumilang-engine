@@ -38,8 +38,8 @@ static const lumilang_scopes_t *s_scopes_building;
 static luminode_doc_t *s_doc_owned, *s_state_owned;
 static names_t *s_names_owned;   /* one lifetime with the trees: parsed_t */
 static lumilang_scopes_t *s_scopes_owned;
-/* The globals the document on the glass declares (UI-89). */
-static lumiv_t owned_globals(void) { return lumis_globals(s_scopes_owned); }
+/* The globals the document on the glass declares (UI-89); a field read, so this part calls nothing of lumilang_scope.inc. */
+LUMIV_INLINE lumiv_t owned_globals(void) { return s_scopes_owned ? s_scopes_owned->globals : lumiv_none(); }
 static size_t s_pool_bytes;
 static int s_node_count;
 static uint64_t s_doc_fingerprint;
@@ -65,30 +65,6 @@ static bool s_patching;
 static const luminode_doc_t *live_state_doc(void)
 {
     return s_patching ? s_state_patching : s_state_owned;
-}
-
-/* A `line`'s tick/resize re-evaluation
- * (lumilang_line_frame.inc) has no ctx_t of its own and reads the screen's live
- * state (live_state_doc()) instead. Both triggers
- * recompute EVERY dynamic run on the line: through a flat state lookup, a
- * binding name read 0 on every frame once another point used `progress` or
- * a geometry name. @req UI-43 @req UI-51 */
-static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
-                                      const char *name, unsigned len, bool *found)
-{
-    const luminode_doc_t *live = live_state_doc();
-    lumiv_t state = live ? lumiv_of(live, luminode_root(live)) : lumiv_none();
-    bool local = false;
-    *found = false;
-    if (!s_scopes_owned) return 0.0;   /* no screen: nothing to read */
-    if (lumiv_ok(binding)) {
-        double v = repeat_binding_lookup(binding, repeat_i, state, s_scopes_owned, name, len, found);
-        if (*found) return v;
-        local = lumiv_ok(lumiv_get_name(binding, name, len));
-    }
-    double v;
-    *found = lumis_state_num(state, s_scopes_owned, binding.s, name, len, local, NULL, &v);
-    return v;
 }
 
 /* The live state (live_state_doc()) when `doc` is the screen's document, else `fallback`. */
