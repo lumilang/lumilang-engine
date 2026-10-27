@@ -430,6 +430,8 @@ static void rast_span_slow(const rast_target_t *t, int32_t x, int32_t y, int32_t
 
 #ifndef LUMILANG_LVGL_MOCK
 /* Whether `t` is plain RGB565 (either byte order) in the layer's buffer at full opacity: rows written through t->row565. */
+/* Forced inline: a third caller (a lying label) outlined it, and every fill in every scene then paid the call. */
+__attribute__((always_inline))
 static inline bool rast_plain(const rast_target_t *t)
 {
     return t->bpp == 2 && (t->cf == LV_COLOR_FORMAT_RGB565 || t->cf == LV_COLOR_FORMAT_RGB565_SWAPPED) && t->opa >= LV_OPA_MAX;
@@ -519,8 +521,9 @@ static bool rast_direct(lv_layer_t *layer, rast_target_t *t)
 #endif
 }
 
-/* `box` in this pass and under `mask`'s rect; false: nothing of it is. */
+/* `box` in this pass and under `mask`'s rect; false: nothing of it is. Forced inline, as rast_plain. */
 /* @cost O(tasks) per fill; tasks = draw tasks queued on the layer this band */
+inline __attribute__((always_inline))
 static bool rast_target(lv_layer_t *layer, const lv_area_t *box, lv_color_t color, lv_opa_t opa, rast_clip_t *mask,
                         rast_target_t *t)
 {

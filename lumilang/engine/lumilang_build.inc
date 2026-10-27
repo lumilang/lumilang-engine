@@ -1493,12 +1493,7 @@ static void build_label_text(ctx_t *context, lv_obj_t *label, lumiv_t node, lumi
     text_mode_set(label, mode == LUMIVV_CLIP || mode == LUMIVV_WRAP ? mode : LUMIVV_ELLIPSIS);
     if (lines > 0 || mode != LUMIVV_WRAP) label_max_lines(label, lines > 0 ? lines : 1);
     lumiv_t text_alignment = P(context, node, LUMIK_TEXT_ALIGN);
-    if (lumiv_is_str(text_alignment)) {
-        lv_obj_set_style_text_align(label,
-            lumiv_vocab(text_alignment) == LUMIVV_CENTER ? LV_TEXT_ALIGN_CENTER
-          : lumiv_vocab(text_alignment) == LUMIVV_END    ? LV_TEXT_ALIGN_RIGHT
-          : LV_TEXT_ALIGN_LEFT, LV_PART_MAIN);
-    }
+    if (lumiv_is_str(text_alignment)) lv_obj_set_style_text_align(label, text_align_of(text_alignment), LV_PART_MAIN);
 }
 
 /* --- value and text --- everything build()'s own dispatch does with a
@@ -2825,7 +2820,7 @@ static void build_run(ctx_t *context, text_runs_t *runs, lumiv_t node)
     run->max_height = (int16_t) (lv_font_get_line_height(font) + lv_obj_get_style_text_line_space(runs->host, LV_PART_MAIN));
     lumiv_t text_align = P(context, node, LUMIK_TEXT_ALIGN);
     if (lumiv_is_str(text_align)) {
-        run->align = lumiv_vocab(text_align) == LUMIVV_CENTER ? LV_TEXT_ALIGN_CENTER : lumiv_vocab(text_align) == LUMIVV_END ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT;
+        run->align = text_align_of(text_align);
         run->own |= RUN_ALIGN;
     }
     run->min_width = (int16_t) LV_MAX(0, reserve_width(context, node, text, font, lv_obj_get_style_text_letter_space(runs->host, LV_PART_MAIN),

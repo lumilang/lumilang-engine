@@ -546,6 +546,7 @@ painter's own builder.
 - `turntable_house_v2/` — the same turntable written down to cost less: one shapes group per quarter of the turn holds only the faces that quarter sees, already back to front, so the panel decides almost nothing while it turns.
 - `turntable_house_3d/` — the same turntable as a 3D scene (UI-104): one `shapes` group with a `camera` holds the house as solids, faces and polylines in world units, and the panel turns, culls, shades and sorts them itself; chips follow leads to points it projects.
 - `slanted_chart/` — 3D: 24 hourly bars on a pitched floor, each a front, a side and a top face whose height reads a state key and that the panel shades by its light; a tap on a bar or its floor tile selects it. The same chart as a camera-less `repeat` document (`slanted_chart-repeat`) draws from one fixed view.
+- `scene3d_text/` — 3D: a sign lying flat on a house wall, sheared into the wall's own plane as the camera turns (UI-135): a `label` with `on_face` and `lie` reads its quad from the solid's own face, no points written.
 - `excavator_hokusai/` — an excavator's telemetry over a woodblock wave:
   boom, arm and bucket posed by expressions of three angle keys, each a
   relative drag on a handle at its joint.

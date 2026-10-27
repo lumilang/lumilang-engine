@@ -39,7 +39,7 @@
 #define S3_IDX_MAX 65535         /* face corner indices */
 
 enum { S3_SOLID, S3_FACE, S3_LINE, S3_BILL, S3_CAST };
-enum { S3T_NONE, S3T_BOX, S3T_PRISM, S3T_EXTRUDE, S3T_FACE, S3T_LINE, S3T_BILL };
+enum { S3T_NONE, S3T_BOX, S3T_PRISM, S3T_EXTRUDE, S3T_FACE, S3T_LINE, S3T_BILL, S3T_TEXT };
 
 enum { S3F_OPEN = 1, S3F_VIS = 2, S3F_UNDER = 4 };   /* UNDER: a decal covers all of it, so it is not filled */
 
@@ -68,7 +68,8 @@ typedef struct {
     uint16_t parent;               /* a decal's item, S3_NONE at the top */
     uint8_t nv, nf, kind, ramp;    /* ramp: 1 + its shade ramp, 0 a flat colour */
     int8_t on;                     /* a decal's face of its parent, -1 none */
-    bool hidden : 1, dyn_hidden : 1, dyn_class : 1, dyn_size : 1;   /* dyn_size: a box's width or height reads state */
+    bool hidden : 1, dyn_hidden : 1, dyn_class : 1, dyn_size : 1;   /* dyn_size: a box's width or height reads state;
+                                                                      dyn_class: also a lying label's bound `text` */
     bool dyn_pts : 1;              /* a point reads state: its bounds, centre and normal follow it */
     bool lead : 1, left : 1, pub : 1, pub_ok : 1;   /* a lead; its anchor projects left of the camera; that side published */
     bool flow : 1;                 /* dots ride it (`motion: {kind: flow}`) */
@@ -98,6 +99,28 @@ typedef struct {
     int32_t kn[S3_STEPS];       /* where each colour is reached, normal·light Q28: the middle of its level's span */
 } s3_ramp_t;
 
+#define SCENE_TEXT_MAX 32          /* bytes a label holds, with its end; a longer one is cut at a letter */
+#define SCENE_TEXT_FRACTION 16         /* the map's fixed point: pixels and texels in 1/65536 */
+#define SCENE_TEXT_EDGE_MAX (1 << 21)   /* a face edge past 8192 px (Q8) is not drawn: the draw's sums stay in 32 bits */
+_Static_assert(LV_TEXT_ALIGN_CENTER == LV_TEXT_ALIGN_LEFT + 1 && LV_TEXT_ALIGN_RIGHT == LV_TEXT_ALIGN_LEFT + 2, "the slack's share is the alignment's step from left");
+#define SCENE_TEXT_AREA_MIN 42949673   /* |area scale| below 0.01 px^2 per texel^2 (Q32): an edge-on face is not drawn */
+
+/* One label lying in its parent's face (UI-135): what it says, in what colour and font, and this update's map. Its
+ * quad is its parent's own face, not points of its own. */
+typedef struct {
+    uint8_t length, align;         /* align: LV_TEXT_ALIGN_LEFT, _CENTER, _RIGHT */
+    bool plain;                 /* every glyph readable where it lies, and some has ink */
+    bool drawn;                 /* the map is valid: not edge-on */
+    lv_color_t color;
+    const lv_font_t *font;
+    int16_t width, ink, rise;   /* in font px: the advances' sum; the letters' ink from lowest to highest; that top above the baseline */
+    /* this update's map, Q16 px (the content box): text pixel (u, v) lands at anchor + map[0] u + map[1] v; inverse: its inverse */
+    int32_t anchor[2];          /* anchor and map are one run of bytes: the signature takes them whole */
+    int32_t map[2][2];
+    int32_t inverse[4];        /* texels per px: u = inverse[0] dx + inverse[1] dy, v = inverse[2] dx + inverse[3] dy */
+    char text[SCENE_TEXT_MAX];
+} scene_text_t;
+
 typedef struct s3_s {
     lv_obj_t *obj;
     const luminode_doc_t *doc, *state;
@@ -115,6 +138,8 @@ typedef struct s3_s {
     s3_bill_t *bill;
     s3_flow_t *flow;
     uint16_t n_flow;
+    scene_text_t *texts;               /* labels lying on a face (UI-135), one entry per `item.bill` */
+    uint16_t text_count;
     s3_ramp_t ramp[S3_RAMPS];
     uint8_t n_ramp, n_flat, cam_km, view_km;   /* the keys the angle, and pitch, scale and at, read */
     struct { const char *name; uint8_t len; } flat[S3_RAMPS * 2];   /* names known to be no ramp */
@@ -248,6 +273,88 @@ static const char *s3_last_name(ctx_t *c, lumiv_t ref, unsigned *len, int depth)
     return out;
 }
 
+/* Whether every glyph of the text can be read in place (lv_font_conv's plain table at 1, 2, 4 or 8 bpp), and what it
+ * measures: the advances, and the ink's own height above the baseline - a letter may come from a fallback font, so
+ * the primary font's line says nothing of where it lies. The mock has no glyph-bitmap API at all (scene_text_draw,
+ * the only reader of this answer, is real-LVGL only), so there width is a rough estimate: no shape runs through it. */
+/* @cost O(bytes) per text change; bytes < SCENE_TEXT_MAX */
+static bool scene_text_measure(scene_text_t *x)
+{
+#ifdef LUMILANG_LVGL_MOCK
+    x->width = (int16_t) (strlen(x->text) * lv_font_get_line_height(x->font) / 2);
+    x->ink = x->rise = (int16_t) lv_font_get_line_height(x->font);
+    return x->width > 0;
+#else
+    uint32_t at = 0, letter, next;
+    int32_t width = 0, top = INT16_MIN, bottom = INT16_MAX;
+    while (x->text[at]) {
+        lv_text_encoded_letter_next_2(x->text, &letter, &next, &at);
+        lv_font_glyph_dsc_t glyph;
+        if (!lv_font_get_glyph_dsc(x->font, &glyph, letter, next)) return false;   /* LVGL's placeholder box */
+        width += glyph.adv_w;
+        if (!glyph.box_w || !glyph.box_h) continue;
+        top = LV_MAX(top, glyph.ofs_y + glyph.box_h);
+        bottom = LV_MIN(bottom, glyph.ofs_y);
+        const lv_font_t *face = glyph.resolved_font;
+        const lv_font_fmt_txt_dsc_t *table = face ? face->dsc : NULL;
+        if (!table || face->get_glyph_bitmap != lv_font_get_bitmap_fmt_txt || table->bitmap_format != LV_FONT_FMT_TXT_PLAIN
+            || !(table->bpp == 1 || table->bpp == 2 || table->bpp == 4 || table->bpp == 8)) return false;
+    }
+    x->width = (int16_t) width;
+    x->ink = (int16_t) (top - bottom);
+    x->rise = (int16_t) top;
+    return top > bottom && width > 0;   /* a text of spaces has no ink to lay out */
+#endif
+}
+
+/* A lying label's colour (the last class stating one wins), its text cut at a letter to SCENE_TEXT_MAX, and what that
+ * measures. Its font is always the title role: the quad fits any size, a small table magnified blurs, and the display
+ * and numeral roles carry digits only. */
+/* @cost O(cls + bytes) per read; cls <= 8, bytes < SCENE_TEXT_MAX */
+static void scene_text_read(s3_t *scene, ctx_t *context, s3_item_t *it, lumiv_t node)
+{
+    scene_text_t *x = &scene->texts[it->bill];
+    context->cls_valid = false;
+    resolve_node_classes(context, node);
+    x->color = lumilang_token("fg");
+    for (int index = 0; index < context->n_cls; index++) {
+        lumiv_t color = patched(context, cls_node(context, index), LUMIK_COLOR);
+        if (lumiv_ok(color)) x->color = token_of(color);
+    }
+    lumiv_t given = lumiv_get(node, LUMIK_TEXT);
+    char buffer[LUMILANG_TEXT_MAX];
+    const char *text = label_text(context, lumiv_is_obj(given) ? bound(context, given) : given, given, buffer, sizeof buffer, NULL);
+    if (!text) text = "";
+    size_t length = strlen(text);
+    if (length >= SCENE_TEXT_MAX) {
+        length = SCENE_TEXT_MAX - 1;
+        while (length && ((uint8_t) text[length] & 0xC0) == 0x80) length--;   /* a letter's first byte */
+    }
+    memcpy(x->text, text, length);
+    x->text[length] = 0;
+    x->length = (uint8_t) length;
+    x->align = text_align_of(lumiv_get(node, LUMIK_TEXT_ALIGN));   /* LEFT absent or unrecognised, as a 2D label's own default is */
+    x->font = font_role_v(LUMIVV_TITLE);
+    x->plain = x->font && scene_text_measure(x);
+}
+
+/* A lying label's quad: its parent's own face of its `on_face` index, exactly 4 corners (a cuboid's, a prism's, or
+ * an extrusion's side; never an end cap past 4 profile points, which lumilangcheck already refuses). */
+/* @cost O(1) per text; bounded: one solid's face lookup */
+static void scene_text_new(s3_t *scene, ctx_t *context, lumiv_t node, s3_item_t *it)
+{
+    it->kind = S3_FACE;
+    const s3_item_t *owner = it->parent == S3_NONE ? NULL : &scene->item[it->parent];
+    const s3_face_t *face = owner && owner->kind == S3_SOLID && it->on >= 0 && it->on < owner->nf ? &scene->face[owner->f0 + it->on] : NULL;
+    if (!face || face->n != 4) {
+        LUMILOG(W, 169, "a label with `lie` needs a solid's own face of 4 corners; it is not drawn");
+        return;
+    }
+    it->bill = scene->text_count++;
+    it->dyn_class = lumiv_is_obj(lumiv_get(node, LUMIK_TEXT));   /* a bound text is read again each update, as a conditional class is */
+    scene_text_read(scene, context, it, node);
+}
+
 /* An item's paint: the ramp its last class names, else its classes' fill (a face) or stroke (a line); a box's as a 2D box. */
 /* @cost O(cls x keys) per item; cls <= 8, keys <= 48 */
 static void s3_paint(s3_t *g, ctx_t *c, s3_item_t *it)
@@ -262,6 +369,10 @@ static void s3_paint(s3_t *g, ctx_t *c, s3_item_t *it)
         b->paint = sh.paint;
         b->w = (int16_t) shape_side(c, shape_size(c, node, LUMIK_WIDTH), g->lay_w, 0, 0);
         b->h = (int16_t) shape_side(c, shape_size(c, node, LUMIK_HEIGHT), g->lay_h, 0, 0);
+        return;
+    }
+    if (it->bill != S3_NONE) {   /* a label lying on its parent's face (UI-135): S3_BILL returned above, a line never sets `bill` */
+        scene_text_read(g, c, it, node);
         return;
     }
     unsigned len = 0;
@@ -297,6 +408,7 @@ static int s3_type(lumiv_t k)
     case LUMIVV_FACE: return S3T_FACE;
     case LUMIVV_POLYLINE: return S3T_LINE;
     case LUMIVV_BOX: return S3T_BILL;
+    case LUMIVV_LABEL: return lumiv_is_true(lumiv_get(k, LUMIK_LIE)) ? S3T_TEXT : S3T_NONE;
     default: return S3T_NONE;
     }
 }
@@ -328,7 +440,7 @@ static void s3_profile_at(lumiv_t pr, unsigned i, float *y, float *z)
     *z = (float) lumiv_dbl(lumiv_at(q, 1));
 }
 
-enum { S3N_ITEMS, S3N_VERTS, S3N_FACES, S3N_IDX, S3N_BILLS, S3N_TOPS, S3N_DYN, S3N_FLOWS, S3N_ALL };
+enum { S3N_ITEMS, S3N_VERTS, S3N_FACES, S3N_IDX, S3N_BILLS, S3N_TOPS, S3N_DYN, S3N_FLOWS, S3N_TEXTS, S3N_ALL };
 
 /* Whether line `k` states `motion: {kind: flow}`. */
 static bool s3_is_flow(lumiv_t k)
@@ -361,6 +473,7 @@ static void s3_count(lumiv_t k, unsigned n[S3N_ALL])
     unsigned v, f, i;
     s3_count_own(k, t, &v, &f, &i);
     n[S3N_BILLS] += t == S3T_BILL;
+    n[S3N_TEXTS] += t == S3T_TEXT;
     if (t == S3T_LINE && lumiv_ok(lumiv_get(k, LUMIK_LEAD))) v += 2;   /* a lead's two screen ends */
     n[S3N_FLOWS] += t == S3T_LINE && s3_is_flow(k);
     if (t == S3T_FACE || t == S3T_LINE) {
@@ -743,6 +856,8 @@ static void s3_child(s3_t *g, ctx_t *c, lumiv_t k, uint16_t parent)
         s3_flat(g, c, k, it, t);
     } else if (t == S3T_BILL) {
         s3_bill(g, c, k, it);
+    } else if (t == S3T_TEXT) {
+        scene_text_new(g, c, k, it);
     } else {
         LUMILOG(W, 116, "a 3D scene draws cuboid, prism, extrusion, face, polyline and box; a child is not drawn");
         c->rep->ignored_props++;
@@ -752,7 +867,7 @@ static void s3_child(s3_t *g, ctx_t *c, lumiv_t k, uint16_t parent)
     g->n_vert = (uint16_t) (g->n_vert + it->nv);
     lumiv_t h = lumiv_get(k, LUMIK_HIDDEN);
     it->dyn_hidden = lumiv_is_obj(h);
-    it->dyn_class = class_is_conditional(lumiv_get(k, LUMIK_CLASS), 0);
+    it->dyn_class |= class_is_conditional(lumiv_get(k, LUMIK_CLASS), 0);
     it->hidden = truthy(c, h);
     it->name = it->lead ? scoped_name(c, P(c, lumiv_get(k, LUMIK_SIDE), LUMIK_SET), LUMIS_KEY) : name_of(c, P(c, k, LUMIK_ID));
     if (it->flow) s3_flow_tune(g, c, self, k);   /* its dots start with the build, as a line's do */
@@ -897,14 +1012,22 @@ static S3_ONCE int32_t s3_turn(const s3_t *g, ctx_t *c)
     return s3_fix(fmodf((float) s3_number(c, g->angle, 0), 360.0f), FX_STEPS);
 }
 
+/* World (x, y, z)'s point at turn (cosine, sine), Q8 px from `base`, unrounded: the camera's `position` from the scene's origin, then a label's corners. */
+/* 64-bit: a far `position` or vertex times a wide layout's scale passes int32 (A-crafted F6, fuzz #2037) */
+static __attribute__((noinline)) void scene_point(const s3_t *scene, const int32_t world[3], int32_t cosine, int32_t sine, const int64_t base[2], int64_t out[2])
+{
+    int64_t right = ((int64_t) world[0] * cosine + (int64_t) world[1] * sine) >> 15, depth = ((int64_t) world[1] * cosine - (int64_t) world[0] * sine) >> 15;
+    out[0] = base[0] + ((right * scene->kx) >> S3_FX);
+    out[1] = base[1] + ((depth * scene->kd - (int64_t) world[2] * scene->kz) >> S3_FX);
+}
+
 /* Every vertex's pixel at turn (cs, sn); a shadow's moved along the light by its height. */
 /* @cost O(verts) per update; verts <= 4096; bounded: the inner loop walks one item's own vertices */
 static void s3_project(s3_t *g, int32_t cs, int32_t sn)
 {
-    const int32_t *w = g->shift;   /* the camera's `position`: one offset for the whole scene */
-    /* 64-bit: a far `position` or vertex times a wide layout's scale passes int32 (A-crafted F6, fuzz #2037) */
-    int64_t su = ((int64_t) w[0] * cs + (int64_t) w[1] * sn) >> 15, sd = ((int64_t) w[1] * cs - (int64_t) w[0] * sn) >> 15;
-    int64_t ox = g->ox + ((su * g->kx) >> S3_FX), oy = g->oy + ((sd * g->kd - (int64_t) w[2] * g->kz) >> S3_FX);
+    int64_t origin[2];
+    scene_point(g, g->shift, cs, sn, (const int64_t[2]) { g->ox, g->oy }, origin);
+    const int64_t origin_x = origin[0], origin_y = origin[1];
     for (uint16_t k = 0; k < g->n_item; k++) {
         const s3_item_t *it = &g->item[k];
         bool cast = it->kind == S3_CAST;
@@ -916,7 +1039,7 @@ static void s3_project(s3_t *g, int32_t cs, int32_t sn)
                 d += (z * g->sd) >> S3_FX;
                 z = 0;
             }
-            int64_t px = ox + (((int64_t) u * g->kx) >> S3_FX), py = oy + (((int64_t) d * g->kd - (int64_t) z * g->kz) >> S3_FX);
+            int64_t px = origin_x + (((int64_t) u * g->kx) >> S3_FX), py = origin_y + (((int64_t) d * g->kd - (int64_t) z * g->kz) >> S3_FX);
             px = (px + S3_ONE / 2) >> S3_FX;
             py = (py + S3_ONE / 2) >> S3_FX;
             g->sv[i] = (s3_pt_t) { (int16_t) LV_MAX(INT16_MIN, LV_MIN(px, INT16_MAX)), (int16_t) LV_MAX(INT16_MIN, LV_MIN(py, INT16_MAX)) };   /* off any glass */
@@ -1040,6 +1163,70 @@ static void s3_frame_faces(s3_t *g, const s3_item_t *it, const s3_face_t *pf, in
     if (box->x2 >= box->x1) *box = (lv_area_t) { box->x1 - 1, box->y1 - 1, box->x2 + 1, box->y2 + 1 };   /* a soft edge's last pixel */
 }
 
+/* The straight length, 1/256 unit, from world vertex `from` to `to`; past 256 units it stops there. */
+/* @cost O(1) per call; bounded: one 32-bit square root */
+static LUMIM_LEAN uint32_t scene_text_length(const int16_t *from, const int16_t *to)
+{
+    uint64_t sum = 0;
+    for (int axis = 0; axis < 3; axis++) {
+        int32_t step = to[axis] - from[axis];
+        uint32_t span = (uint32_t) (step < 0 ? -step : step);
+        sum += (uint64_t) span * span;
+    }
+    return lumim_isqrt(sum > UINT32_MAX ? UINT32_MAX : (uint32_t) sum);
+}
+
+/* A lying label's map and box. Laid out as tall as its face's quad, shrunk to fit its width and aligned across, its
+ * pixel (u, v) lands at anchor + map[0] u + map[1] v: exact, the scene being orthographic. Corner 0 to 1 reads a viewer's
+ * left to right on a box's faces and 1 to 0 on a roof's, so the screen turn of corners (0, 1, 3) picks the corners. */
+/* @cost O(1) per text; bounded: three points, eight 64-bit divisions and four for the inverse */
+static S3_ONCE LUMIM_LEAN void scene_text_frame(s3_t *scene, const s3_item_t *it, const s3_face_t *parent_face, int32_t cosine, int32_t sine, uint32_t *signature, lv_area_t *box)
+{
+    scene_text_t *x = &scene->texts[it->bill];
+    x->drawn = false;
+    *signature = lumim_fnv_word(*signature, lumim_fnv(LUMIM_FNV0, x->text, x->length) ^ (uint32_t) lv_color_to_u16(x->color) << 16 ^ (uint32_t) (uintptr_t) x->font);
+    if (!x->plain) return;
+    const uint16_t *corner = &scene->idx[parent_face->i0];
+    for (uint8_t entry = 0; entry < 4; entry++) scene_take_point(&scene->sv[corner[entry]], box, signature);
+    *box = (lv_area_t) { box->x1 - 1, box->y1 - 1, box->x2 + 1, box->y2 + 1 };   /* a soft edge's last pixel */
+    const s3_pt_t *first = &scene->sv[corner[0]], *second = &scene->sv[corner[1]], *fourth = &scene->sv[corner[3]];
+    bool flip = (int32_t) ((uint32_t) (second->x - first->x) * (uint32_t) (fourth->y - first->y) - (uint32_t) (second->y - first->y) * (uint32_t) (fourth->x - first->x)) > 0;
+    const uint16_t vertex[3] = { corner[flip], corner[!flip], corner[flip ? 2 : 3] };   /* its origin, across, up */
+    int64_t origin[2], point[3][2], edge[2][2];   /* Q8 px */
+    scene_point(scene, scene->shift, cosine, sine, (const int64_t[2]) { scene->ox, scene->oy }, origin);
+    for (int entry = 0; entry < 3; entry++) {
+        const int32_t world[3] = { scene->wv[vertex[entry]][0], scene->wv[vertex[entry]][1], scene->wv[vertex[entry]][2] };
+        scene_point(scene, world, cosine, sine, origin, point[entry]);
+    }
+    uint32_t length[2] = { scene_text_length(scene->wv[vertex[0]], scene->wv[vertex[1]]), scene_text_length(scene->wv[vertex[0]], scene->wv[vertex[2]]) };
+    if (!length[0] || !length[1]) return;
+    uint32_t pad = LV_MIN(length[0], length[1]) >> 4;   /* a margin of 1/16 of the shorter side kept clear all round */
+    uint32_t inner = (length[0] - 2 * pad) << SCENE_TEXT_FRACTION;                    /* across, Q16 world */
+    uint32_t scale = ((length[1] - 2 * pad) << SCENE_TEXT_FRACTION) / (uint32_t) x->ink;   /* world per font px, Q16 */
+    scale = LV_MIN(scale, inner / (uint32_t) x->width);                        /* shrunk to its width */
+    uint32_t slack = inner - (uint32_t) x->width * scale;
+    uint32_t lead = (pad << SCENE_TEXT_FRACTION) + (uint32_t) ((uint64_t) slack * (uint32_t) (x->align - LV_TEXT_ALIGN_LEFT) / 2);   /* none, half, all of the slack */
+    uint32_t up = (length[1] << (SCENE_TEXT_FRACTION - 1)) + ((uint32_t) x->ink * scale >> 1);   /* the ink's top from the bottom */
+    const int64_t per_edge[2] = { scale, -(int64_t) scale }, place[2] = { lead, up };
+    for (int axis = 0; axis < 2; axis++) {   /* Q8 px x (Q16 world / 1/256-unit world) = Q24 px; >> 8 = Q16 */
+        int64_t anchor = point[0][axis] * 256;
+        for (int side = 0; side < 2; side++) {
+            edge[side][axis] = point[side + 1][axis] - point[0][axis];
+            if (edge[side][axis] > SCENE_TEXT_EDGE_MAX || edge[side][axis] < -SCENE_TEXT_EDGE_MAX) return;
+            x->map[side][axis] = (int32_t) ((edge[side][axis] * per_edge[side] / length[side]) >> 8);
+            anchor += (edge[side][axis] * place[side] / length[side]) >> 8;
+        }
+        if (anchor != (int32_t) anchor) return;   /* a corner past 32768 px */
+        x->anchor[axis] = (int32_t) anchor;
+    }
+    int64_t area_scale = (int64_t) x->map[0][0] * x->map[1][1] - (int64_t) x->map[0][1] * x->map[1][0];   /* Q32 px^2 per texel^2 */
+    if ((area_scale < 0 ? -area_scale : area_scale) < SCENE_TEXT_AREA_MIN) return;
+    const int64_t numerator[4] = { x->map[1][1], -(int64_t) x->map[1][0], -(int64_t) x->map[0][1], x->map[0][0] };
+    for (int entry = 0; entry < 4; entry++) x->inverse[entry] = (int32_t) (numerator[entry] * ((int64_t) 1 << 32) / area_scale);   /* Q16 texels per px */
+    x->drawn = true;
+    *signature = lumim_fnv(*signature, x->anchor, sizeof x->anchor + sizeof x->map);
+}
+
 /* An item's faces shaded and its bounds and signature taken; a decal shows only with its solid's face. */
 /* @cost O(faces x pts) per item; as s3_frame_faces and s3_frame_hull */
 static void s3_item_frame(s3_t *g, uint16_t k, bool parent_hidden, int32_t cs, int32_t sn, uint32_t *sig, lv_area_t *box)
@@ -1055,6 +1242,7 @@ static void s3_item_frame(s3_t *g, uint16_t k, bool parent_hidden, int32_t cs, i
     }
     if (it->kind == S3_CAST) s3_frame_hull(g, it, sig, box);
     else if (it->kind == S3_LINE || it->kind == S3_BILL) s3_frame_points(g, it, sig, box);
+    else if (it->bill != S3_NONE) scene_text_frame(g, it, pf, cs, sn, sig, box);
     else s3_frame_faces(g, it, pf, cs, sn, sig, box);
     *sig = lumim_fnv_word(*sig, (uint32_t) lv_color_to_u16(it->col) ^ (uint32_t) it->ramp << 16 ^ (uint32_t) it->width << 24);
 }
@@ -1976,6 +2164,141 @@ static void s3_fill_faces(s3_t *g, lv_layer_t *layer, const lv_area_t *cc, const
         if (g->face[it->f0 + fi].flags & S3F_VIS) s3_fill(g, layer, cc, it, &g->face[it->f0 + fi]);
 }
 
+typedef struct {
+    const uint8_t *bits;
+    int32_t box_width, box_height;
+    uint32_t bits_per_pixel, row_bits;
+    uint32_t gain;              /* lv_font_conv's alpha of a `bpp` bit value is v * 255 / (2^bpp - 1): 255 divides by 1, 3, 15 and 255 */
+} scene_bitmap_t;
+
+/* The texel (column, row) of a glyph as an alpha; outside its box, 0. */
+static inline uint32_t scene_bitmap_alpha(const scene_bitmap_t *bitmap, int32_t column, int32_t row)
+{
+    if ((uint32_t) column >= (uint32_t) bitmap->box_width || (uint32_t) row >= (uint32_t) bitmap->box_height) return 0;
+    uint32_t bit = (uint32_t) row * bitmap->row_bits + (uint32_t) column * bitmap->bits_per_pixel;
+    return ((bitmap->bits[bit >> 3] >> (8 - bitmap->bits_per_pixel - (bit & 7))) & ((1u << bitmap->bits_per_pixel) - 1)) * bitmap->gain;
+}
+
+/* What one lying label's glyphs share: the target, the map, and the edge quality `mode` (RAST_*). At RAST_FULL a pixel
+ * averages 2 x 2 taps, quarter pixels either side of its centre (in texels); at CHEAP and WHOLE it reads its centre. */
+typedef struct {
+    rast_target_t target;
+    const scene_text_t *text;
+    int32_t anchor[2];          /* the map's origin in the layer's px, Q16 */
+    int32_t tap_along[4], tap_down[4], reach;
+    uint8_t mode, taps;   /* taps: 4 at RAST_FULL, else 1 */
+    bool plain;
+} scene_ink_t;
+
+/* One pixel's alpha at texel (along, down), Q16: the mean of 4 taps at RAST_FULL, else the centre's own texel. */
+/* @cost O(1) per pixel; 4 texel reads at RAST_FULL, one else */
+static inline uint32_t scene_ink_alpha(const scene_bitmap_t *tx, uint8_t taps, uint8_t mode, const int32_t tap_along[4], const int32_t tap_down[4], int32_t along, int32_t down)
+{
+    uint32_t alpha = 0;
+    if (taps == 1) {
+        alpha = scene_bitmap_alpha(tx, along >> SCENE_TEXT_FRACTION, down >> SCENE_TEXT_FRACTION);
+        return mode == RAST_WHOLE ? (alpha >= 128 ? 255 : 0) : alpha;
+    }
+    for (uint8_t tap = 0; tap < 4; tap++) alpha += scene_bitmap_alpha(tx, (along + tap_along[tap]) >> SCENE_TEXT_FRACTION, (down + tap_down[tap]) >> SCENE_TEXT_FRACTION);
+    return (alpha + 2) >> 2;
+}
+
+/* A glyph's top left at text pixel (glyph_x, glyph_y) as Q16 layer px `at`, and the whole pixels its parallelogram spans from it. */
+/* The sums wrap (unsigned) rather than overflow: a face within SCENE_TEXT_EDGE_MAX keeps them in 32 bits, a crafted one only garbles. */
+/* @cost O(1) per glyph; bounded: two axes */
+static void scene_ink_box(const scene_ink_t *ink, const lv_font_glyph_dsc_t *glyph, int32_t glyph_x, int32_t glyph_y, int32_t at[2], lv_area_t *box)
+{
+    const scene_text_t *x = ink->text;
+    int32_t low[2], high[2];
+    for (int axis = 0; axis < 2; axis++) {   /* the corner at (glyph_x, glyph_y) and the two edges, whichever way they run */
+        int32_t across = (int32_t) ((uint32_t) x->map[0][axis] * (uint32_t) glyph->box_w), down = (int32_t) ((uint32_t) x->map[1][axis] * (uint32_t) glyph->box_h);
+        uint32_t corner = (uint32_t) ink->anchor[axis] + (uint32_t) x->map[0][axis] * (uint32_t) glyph_x + (uint32_t) x->map[1][axis] * (uint32_t) glyph_y;
+        at[axis] = (int32_t) corner;
+        low[axis] = (int32_t) (corner + (uint32_t) LV_MIN(across, 0) + (uint32_t) LV_MIN(down, 0)) >> SCENE_TEXT_FRACTION;
+        high[axis] = (int32_t) (corner + (uint32_t) LV_MAX(across, 0) + (uint32_t) LV_MAX(down, 0)) >> SCENE_TEXT_FRACTION;
+    }
+    *box = (lv_area_t) { low[0], low[1], high[0], high[1] };
+}
+
+/* One glyph whose box has its top left at text pixel (glyph_x, glyph_y): each pixel of its parallelogram through the inverse map. */
+/* @cost O(bbox px) per glyph; the parallelogram's box, 2 x 2 taps a px at RAST_FULL; bounded: one pixel a span */
+static void scene_text_glyph(scene_ink_t *ink, const lv_font_glyph_dsc_t *glyph, int32_t glyph_x, int32_t glyph_y)
+{
+    const scene_text_t *x = ink->text;
+    rast_target_t *target = &ink->target;
+    const lv_font_fmt_txt_dsc_t *table = glyph->resolved_font->dsc;
+    scene_bitmap_t tx = { &table->glyph_bitmap[table->glyph_dsc[glyph->gid.index].bitmap_index], glyph->box_w, glyph->box_h, table->bpp,
+                       glyph->stride ? (uint32_t) glyph->stride * 8u : (uint32_t) glyph->box_w * table->bpp, 255u / ((1u << table->bpp) - 1) };
+    int32_t at[2];
+    lv_area_t box;
+    scene_ink_box(ink, glyph, glyph_x, glyph_y, at, &box);
+    if (!lv_area_intersect(&box, &box, &target->clip)) return;
+    const uint8_t taps = ink->taps, mode = ink->mode;
+    int32_t tap_along[4], tap_down[4];
+    memcpy(tap_along, ink->tap_along, sizeof tap_along);
+    memcpy(tap_down, ink->tap_down, sizeof tap_down);
+    const int32_t along_low = -ink->reach, along_high = (glyph->box_w << SCENE_TEXT_FRACTION) + ink->reach;
+    const int32_t down_low = -ink->reach, down_high = (glyph->box_h << SCENE_TEXT_FRACTION) + ink->reach;
+    const int32_t dy = (int32_t) (((uint32_t) box.y1 << SCENE_TEXT_FRACTION) + (1u << (SCENE_TEXT_FRACTION - 1)) - (uint32_t) at[1]);
+    const int32_t dx = (int32_t) (((uint32_t) box.x1 << SCENE_TEXT_FRACTION) + (1u << (SCENE_TEXT_FRACTION - 1)) - (uint32_t) at[0]);
+    int32_t row_along = (int32_t) (((int64_t) x->inverse[0] * dx + (int64_t) x->inverse[1] * dy) >> SCENE_TEXT_FRACTION), row_down = (int32_t) (((int64_t) x->inverse[2] * dx + (int64_t) x->inverse[3] * dy) >> SCENE_TEXT_FRACTION);
+    for (int32_t y = box.y1; y <= box.y2; y++, row_along += x->inverse[1], row_down += x->inverse[3]) {   /* a row down adds inverse[1], inverse[3] whole */
+        int32_t along = row_along, down = row_down;
+        if (ink->plain) rast_row_at(target, y);
+        for (int32_t px = box.x1; px <= box.x2; px++, along += x->inverse[0], down += x->inverse[2]) {
+            if (along < along_low || along >= along_high || down < down_low || down >= down_high) continue;
+            uint32_t alpha = scene_ink_alpha(&tx, taps, mode, tap_along, tap_down, along, down);
+            if (alpha <= LV_OPA_MIN) continue;
+            if (ink->plain) rast_span_plain(target, px - target->clip.x1, 1, (lv_opa_t) alpha);
+            else rast_span_slow(target, px, y, 1, (lv_opa_t) alpha);
+        }
+    }
+}
+
+/* The target for a text drawn into `clip`, its taps and its origin in the layer; false: nothing of it is drawn. */
+/* @cost O(1) per text; bounded: four taps */
+static bool scene_ink_open(scene_ink_t *ink, lv_layer_t *layer, const lv_area_t *clip, const lv_area_t *content, struct rast_pend *pending)
+{
+    const scene_text_t *x = ink->text;
+    if (!rast_target(layer, clip, x->color, LV_OPA_COVER, NULL, &ink->target)) return false;
+    ink->target.pend = pending;   /* rast_target() leaves this unset; a target with no direct buffer (an e-paper board) needs it */
+    if (ink->mode == RAST_FULL && lumilang_theme_inks_only()) ink->mode = RAST_WHOLE;   /* a palette's inks have no blend */
+    ink->plain = rast_plain(&ink->target);
+    ink->taps = ink->mode == RAST_FULL ? 4 : 1;
+    for (int tap = 0; tap < 4 && ink->taps == 4; tap++) {
+        int32_t step_x = (tap & 1) ? 1 : -1, step_y = (tap & 2) ? 1 : -1;
+        ink->tap_along[tap] = (x->inverse[0] * step_x + x->inverse[1] * step_y) / 4;
+        ink->tap_down[tap] = (x->inverse[2] * step_x + x->inverse[3] * step_y) / 4;
+        ink->reach = LV_MAX(ink->reach, LV_MAX(LV_ABS(ink->tap_along[tap]), LV_ABS(ink->tap_down[tap])));
+    }
+    ink->anchor[0] = (int32_t) ((uint32_t) x->anchor[0] + ((uint32_t) content->x1 << SCENE_TEXT_FRACTION));
+    ink->anchor[1] = (int32_t) ((uint32_t) x->anchor[1] + ((uint32_t) content->y1 << SCENE_TEXT_FRACTION));
+    return true;
+}
+
+/* A lying label drawn into this band, letter by letter, through its parent's own face. Out of line: inlined, it tripled s3_draw_item's frame. */
+/* @cost O(letters x bbox px) per text; as scene_text_glyph */
+static __attribute__((noinline)) void scene_text_draw(s3_t *scene, lv_layer_t *layer, const lv_area_t *content, const s3_item_t *it, bool in)
+{
+    const scene_text_t *x = &scene->texts[it->bill];
+    const s3_item_t *owner = &scene->item[it->parent];
+    if (!in || !x->drawn || !(scene->face[owner->f0 + it->on].flags & S3F_VIS)) return;
+    lv_area_t clip = area_on_screen(&it->drawn, content);
+    scene_ink_t ink = { .text = x, .mode = s3_whole(scene) };
+    struct rast_pend pending = { 0 };
+    if (!line_area_clip(&clip, &layer->_clip_area) || !scene_ink_open(&ink, layer, &clip, content, &pending)) return;
+    int32_t advance = 0;
+    uint32_t at = 0, letter, next;
+    while (x->text[at]) {
+        lv_text_encoded_letter_next_2(x->text, &letter, &next, &at);
+        lv_font_glyph_dsc_t glyph;
+        lv_font_get_glyph_dsc(x->font, &glyph, letter, next);
+        if (glyph.box_w && glyph.box_h && glyph.resolved_font) scene_text_glyph(&ink, &glyph, advance + glyph.ofs_x, x->rise - glyph.box_h - glyph.ofs_y);
+        advance += glyph.adv_w;
+    }
+    if (!ink.target.bpp) rast_pend_flush(&ink.target);
+}
+
 /* @cost O(kids x faces x pts x rows x w) per item; as s3_fill */
 static void s3_draw_item(s3_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16_t k)
 {
@@ -1991,6 +2314,10 @@ static void s3_draw_item(s3_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16
         lv_area_t box = area_on_screen(&it->drawn, cc);
         if (in) shape_draw_box(layer, &g->bill[it->bill].paint, &box);
         for (uint16_t d = s3_next_kid(g, k, k, -1); d; d = s3_next_kid(g, k, d, -1)) s3_draw_item(g, layer, cc, d);
+        return;
+    }
+    if (it->bill != S3_NONE) {   /* a label lying on its parent's face: no fill of its own (S3_LINE, S3_BILL returned above) */
+        scene_text_draw(g, layer, cc, it, in);
         return;
     }
     if (!it->kids) {   /* no decals to place between its faces */
@@ -2184,7 +2511,8 @@ static s3_t *s3_new(const unsigned n[S3N_ALL])
     const size_t sz[] = { sizeof(s3_t), sizeof(shapes_t), n[S3N_ITEMS] * sizeof(s3_item_t), n[S3N_VERTS] * sizeof(int16_t[3]),
                           n[S3N_VERTS] * sizeof(s3_pt_t), n[S3N_FACES] * sizeof(s3_face_t), n[S3N_IDX] * sizeof(uint16_t),
                           n[S3N_TOPS] * sizeof(uint16_t), n[S3N_DYN] * sizeof(s3_dyn_t), n[S3N_BILLS] * sizeof(s3_bill_t),
-                          n[S3N_FLOWS] * sizeof(s3_flow_t), n[S3N_TOPS] * sizeof(s3_box_t), n[S3N_TOPS] * sizeof(uint16_t) };
+                          n[S3N_FLOWS] * sizeof(s3_flow_t), n[S3N_TOPS] * sizeof(s3_box_t), n[S3N_TOPS] * sizeof(uint16_t),
+                          n[S3N_TEXTS] * sizeof(scene_text_t) };
     size_t off[sizeof sz / sizeof sz[0]], at = 0;
     for (unsigned i = 0; i < sizeof sz / sizeof sz[0]; i++) {
         off[i] = at;
@@ -2205,6 +2533,7 @@ static s3_t *s3_new(const unsigned n[S3N_ALL])
     g->flow = (s3_flow_t *) (b + off[10]);
     g->reach = (s3_box_t *) (b + off[11]);
     g->sort_tmp = (uint16_t *) (b + off[12]);
+    g->texts = (scene_text_t *) (b + off[13]);
     return g;
 }
 

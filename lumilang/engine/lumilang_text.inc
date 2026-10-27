@@ -11,6 +11,13 @@ _Static_assert(LUMILANG_TEXT_SCRATCH >= LUMILANG_TEXT_MAX + TEXT_DOT_COUNT, "a c
  * lv_draw_label copies it (text_local). */
 char lumilang_text_scratch[LUMILANG_TEXT_SCRATCH];
 
+/* A `text_align` word as LVGL's alignment: `center` centred, `end` right, anything else (or none) left. */
+static lv_text_align_t text_align_of(lumiv_t value)
+{
+    int word = lumiv_vocab(value);
+    return word == LUMIVV_CENTER ? LV_TEXT_ALIGN_CENTER : word == LUMIVV_END ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT;
+}
+
 #ifndef LUMILANG_LVGL_MOCK   /* lvmock has no object classes: there a text is the mock's label, which keeps its text */
 
 typedef struct {
