@@ -2023,123 +2023,127 @@ def check_virtualised(s):
             out.append(Finding("error", "UI-15/dump", t.of,
                                "a template for a container that is not in the "
                                "dump, or is not marked `virt`"))
-    for b in boxes:
-        w = b.name or f"{b.type}@{b.x},{b.y}"
-        if b.virt not in ("scroll", "page"):
-            out.append(Finding("error", "UI-15/dump", w,
-                               f"`virt` is {b.virt!r}; it says what the "
-                               f"viewport does, and it is `scroll` or `page`"))
-        # A template is one item laid out on its own, and `item` in the block
-        # is always 0 - so a list with no items has no item 0 and there is
-        # nothing to lay out. lumilang.c's virt_measure() builds one only when
-        # the bound array is non-empty, and that is right: a template built
-        # with no item bound would carry whatever the unbound `{"$": ".verb"}`
-        # and `{"$": ".label"}` resolve to, which is nothing, and grading it
-        # would report a row with no verb and no caption - a false failure on
-        # a screen that is behaving. Nothing goes ungraded either: with no
-        # items there are no realised copies for the per-item rules to have
-        # skipped.  @req UI-15
-        if b.items > 0 and b.name not in have:
-            out.append(Finding("error", "UI-15/dump", w,
-                               "virtualised with no item template, so no "
-                               "per-item rule can grade it. Dump the template "
-                               "(lumilang/TREEDUMP.md)."))
-        if not b.items_stated:
-            out.append(Finding("error", "UI-15/dump", w,
-                               "virtualised without an item count, so short, "
-                               "long and empty lists read alike. Dump `items`, "
-                               "0 included."))
-        elif b.items < 0:
-            out.append(Finding("error", "UI-15/dump", w,
-                               f"says it has {b.items} items: a count is what "
-                               f"the window is measured against, and this one "
-                               f"cannot be"))
-        if b.offset is None or b.offset_max is None:
-            out.append(Finding("error", "UI-15/det", w,
-                               "virtualised and does not report its offset: "
-                               "which items are realised depends on it, so a "
-                               "dump without it is a picture nobody can "
-                               "reproduce. SPEC.md section 9"))
-        # The window must name items the list actually has.
-        if b.items > 0 and (b.real_first < 0
-                            or b.real_first + b.real_n > b.items
-                            or b.real_n < 0):
-            out.append(Finding("error", "UI-15/window", w,
-                               f"realises items [{b.real_first}, "
-                               f"{b.real_first + b.real_n}) of {b.items}"))
-        if b.view_n > 0 and (b.view_first < b.real_first
-                             or b.view_first + b.view_n
-                             > b.real_first + b.real_n):
-            out.append(Finding("error", "UI-15/window", w,
-                               f"shows items [{b.view_first}, "
-                               f"{b.view_first + b.view_n}) and realises only "
-                               f"[{b.real_first}, {b.real_first + b.real_n}): "
-                               f"the viewport is showing something that was "
-                               f"never built"))
-        # The whole point of the issue, stated as a rule rather than as a
-        # measurement: what is built is the viewport plus a margin either
-        # side, and nothing is proportional to N.
-        ceiling = b.view_n + 2 * b.margin
-        if b.view_n > 0 and b.real_n > ceiling:
-            out.append(Finding("error", "UI-15/window", w,
-                               f"realises {b.real_n} items for a viewport "
-                               f"showing {b.view_n} with a margin of "
-                               f"{b.margin}: at most {ceiling}. Widget count "
-                               f"has to be proportional to the viewport, not "
-                               f"to the {b.items} items"))
-        # Every realised item root says which item it is, by logical index -
-        # never the slot it was built in. Three ways a renderer could lie
-        # about that and still pass everything above: say nothing (caught
-        # above), name an item outside the list or outside the window it
-        # just claimed to realise, or name the same item twice - the tell
-        # for a recycled object rebound without its old copy being deleted.
-        seen_items = {}
-        for k in s.children(b):
-            if k.item is None:
-                out.append(Finding("error", "UI-15/id", k.name or k.type,
-                                   f"a realised child of {w} that does not say "
-                                   f"which item it is: an @@FEV naming it "
-                                   f"cannot be tied to a list position"))
-                continue
-            if k.item < 0 or k.item >= b.items or not (
-                    b.real_first <= k.item < b.real_first + b.real_n):
-                out.append(Finding("error", "UI-15/id", k.name or k.type,
-                                   f"item {k.item} is outside {w}'s {b.items} "
-                                   f"items or its window [{b.real_first}, "
-                                   f"{b.real_first + b.real_n}): a slot number, "
-                                   f"or a wrong window."))
-            if k.item in seen_items:
-                out.append(Finding("error", "UI-15/id", k.name or k.type,
-                                   f"item {k.item} realised twice in {w} "
-                                   f"({seen_items[k.item]} and "
-                                   f"{k.name or k.type}): a recycled object "
-                                   f"was not deleted before its replacement"))
-            else:
-                seen_items[k.item] = k.name or k.type
-        out.extend(_check_recycling(s, b, w))
+    for box in boxes:
+        label = box.name or f"{box.type}@{box.x},{box.y}"
+        out.extend(_virtual_declaration(box, label, box.name in have))
+        out.extend(_virtual_window(box, label))
+        out.extend(_virtual_item_identities(s, box, label))
+        out.extend(_check_recycling(s, box, label))
     return out
 
 
-def _check_recycling(s, b, w):
+def _virtual_declaration(box, label, has_template):
+    """What the dump says about the list itself: kind, template, count, offset.  @req UI-15"""
+    out = []
+    if box.virt not in ("scroll", "page"):
+        out.append(Finding("error", "UI-15/dump", label,
+                           f"`virt` is {box.virt!r}; it says what the "
+                           f"viewport does, and it is `scroll` or `page`"))
+    # No items means no item 0 to build a template from, and an unbound one grades as a false failure.
+    if box.items > 0 and not has_template:
+        out.append(Finding("error", "UI-15/dump", label,
+                           "virtualised with no item template, so no "
+                           "per-item rule can grade it. Dump the template "
+                           "(lumilang/TREEDUMP.md)."))
+    if not box.items_stated:
+        out.append(Finding("error", "UI-15/dump", label,
+                           "virtualised without an item count, so short, "
+                           "long and empty lists read alike. Dump `items`, "
+                           "0 included."))
+    elif box.items < 0:
+        out.append(Finding("error", "UI-15/dump", label,
+                           f"says it has {box.items} items: a count is what "
+                           f"the window is measured against, and this one "
+                           f"cannot be"))
+    if box.offset is None or box.offset_max is None:
+        out.append(Finding("error", "UI-15/det", label,
+                           "virtualised and does not report its offset: "
+                           "which items are realised depends on it, so a "
+                           "dump without it is a picture nobody can "
+                           "reproduce. SPEC.md section 9"))
+    return out
+
+
+def _virtual_window(box, label):
+    """The realised window names items the list has, and is viewport-sized, not N-sized.  @req UI-15"""
+    out = []
+    real_end = box.real_first + box.real_n
+    if box.items > 0 and (box.real_first < 0 or real_end > box.items
+                          or box.real_n < 0):
+        out.append(Finding("error", "UI-15/window", label,
+                           f"realises items [{box.real_first}, {real_end}) "
+                           f"of {box.items}"))
+    if box.view_n > 0 and (box.view_first < box.real_first
+                           or box.view_first + box.view_n > real_end):
+        out.append(Finding("error", "UI-15/window", label,
+                           f"shows items [{box.view_first}, "
+                           f"{box.view_first + box.view_n}) and realises only "
+                           f"[{box.real_first}, {real_end}): "
+                           f"the viewport is showing something that was "
+                           f"never built"))
+    ceiling = box.view_n + 2 * box.margin
+    if box.view_n > 0 and box.real_n > ceiling:
+        out.append(Finding("error", "UI-15/window", label,
+                           f"realises {box.real_n} items for a viewport "
+                           f"showing {box.view_n} with a margin of "
+                           f"{box.margin}: at most {ceiling}. Widget count "
+                           f"has to be proportional to the viewport, not "
+                           f"to the {box.items} items"))
+    return out
+
+
+def _virtual_item_identities(screen, box, label):
+    """Every realised item root says which item it is, by logical index, once.  @req UI-15"""
+    # A duplicate index is the tell for a recycled object rebound without its old copy deleted.
+    out = []
+    seen_items = {}
+    for child in screen.children(box):
+        child_name = child.name or child.type
+        if child.item is None:
+            out.append(Finding("error", "UI-15/id", child_name,
+                               f"a realised child of {label} that does not say "
+                               f"which item it is: an @@FEV naming it "
+                               f"cannot be tied to a list position"))
+            continue
+        if child.item < 0 or child.item >= box.items or not (
+                box.real_first <= child.item < box.real_first + box.real_n):
+            out.append(Finding("error", "UI-15/id", child_name,
+                               f"item {child.item} is outside {label}'s {box.items} "
+                               f"items or its window [{box.real_first}, "
+                               f"{box.real_first + box.real_n}): a slot number, "
+                               f"or a wrong window."))
+        if child.item in seen_items:
+            out.append(Finding("error", "UI-15/id", child_name,
+                               f"item {child.item} realised twice in {label} "
+                               f"({seen_items[child.item]} and "
+                               f"{child_name}): a recycled object "
+                               f"was not deleted before its replacement"))
+        else:
+            seen_items[child.item] = child_name
+    return out
+
+
+def _check_recycling(screen, box, label):
     """Identity must not travel with a recycled object.  @req UI-15"""
     out = []
-    kids = [k for k in s.children(b) if k.item is not None]
-    focused = [k for k in kids if "focused" in k.state]
+    children = [child for child in screen.children(box) if child.item is not None]
+    focused = [child for child in children if "focused" in child.state]
     if len(focused) > 1:
-        out.append(Finding("error", "UI-15/identity", w,
+        out.append(Finding("error", "UI-15/identity", label,
                            f"{len(focused)} realised items are focused at once "
-                           f"({', '.join(k.name or '?' for k in focused)}): a "
+                           f"({', '.join(child.name or '?' for child in focused)}): a "
                            f"row has handed its focus to whatever occupied its "
                            f"object next"))
-    shown = range(b.view_first, b.view_first + b.view_n)
-    for k in kids:
-        if "pressed" in k.state and k.item not in shown:
-            out.append(Finding("error", "UI-15/identity", k.name or "?",
-                               f"item {k.item} is realised ahead of the "
+    shown = range(box.view_first, box.view_first + box.view_n)
+    for child in children:
+        if "pressed" in child.state and child.item not in shown:
+            out.append(Finding("error", "UI-15/identity", child.name or "?",
+                               f"item {child.item} is realised ahead of the "
                                f"viewport and reads as pressed; nobody has "
                                f"touched it. A recycled object is reset to the "
                                f"template before it is rebound"))
     return out
+
 
 REQUIRED = [check_dump_fields, check_ids, check_reachable, check_covered_by_chrome, check_inert_clickable, check_hit_spread,
             check_overlap, check_onscreen, check_size_floor, check_round,
@@ -2238,6 +2242,16 @@ def run_extremes(screens, manifest=None):
         return [Finding("error", "UI-15/extremes", "",
                         "a virtualised screen is graded at both ends of its "
                         "travel or not at all; one dump is one window")]
+    out = _template_drift(screens) + _stated_policy_drift(screens) + _extremes_missing(screens)
+    out.extend(run(screens[0], manifest=manifest))
+    for screen in screens[1:]:
+        for check in REQUIRED + OPTIONAL:
+            out.extend(check(screen))
+    return _dedupe(out)
+
+
+def _template_drift(screens):
+    """The item template is laid out at its own origin, so every offset's copy is byte-identical.  @req UI-15"""
     out = []
     for name, blocks in _templates_by_container(screens).items():
         first = json.dumps(blocks[0], sort_keys=True)
@@ -2248,20 +2262,18 @@ def run_extremes(screens, manifest=None):
                     "the item template changes with the scroll offset, so "
                     "items are not laid out alike. Lay it out at its own origin."))
                 break
-    # `items` is the logical count after `each.max` - a property of the list,
-    # not of where it happens to be scrolled. Comparing it across the two
-    # dumps is the only check this file can make of "items is the count
-    # after max" without the state JSON in hand: it cannot know the true
-    # count, but it can catch a renderer that answers the same question two
-    # different ways, which is the shape every other bug in this window has
-    # taken. `margin` and `virt` are the container's own stated policy and
-    # are checked alongside it for the same reason. @req UI-15
+    return out
+
+
+def _stated_policy_drift(screens):
+    """`items` (the count after `each.max`), `margin` and `virt` are the list's own, not the offset's.  @req UI-15"""
+    out = []
     facts = {}
-    for s in screens:
-        for b in s.widgets:
-            if b.virt:
-                facts.setdefault(b.name, set()).add(
-                    (b.items, b.margin, b.virt))
+    for screen in screens:
+        for box in screen.widgets:
+            if box.virt:
+                facts.setdefault(box.name, set()).add(
+                    (box.items, box.margin, box.virt))
     for name, seen in facts.items():
         if len(seen) > 1:
             out.append(Finding(
@@ -2269,28 +2281,28 @@ def run_extremes(screens, manifest=None):
                 f"reports (items, margin, virt) as {sorted(seen)} across the "
                 f"two offsets: none of the three can depend on where the "
                 f"list is scrolled"))
+    return out
+
+
+def _extremes_missing(screens):
+    """Offset 0 and the last offset must both have been dumped.  @req UI-15"""
+    out = []
     ends = {}
-    for s in screens:
-        for b in s.widgets:
-            if b.virt and b.offset is not None:
-                ends.setdefault(b.name, set()).add(
-                    (b.offset, b.offset_max))
+    for screen in screens:
+        for box in screen.widgets:
+            if box.virt and box.offset is not None:
+                ends.setdefault(box.name, set()).add(
+                    (box.offset, box.offset_max))
     for name, seen in ends.items():
-        offs = {o for o, _ in seen}
-        maxes = {m for _, m in seen if m is not None}
-        top = 0 in offs
-        end = bool(maxes & offs)
-        if not (top and end):
+        offsets = {offset for offset, _ in seen}
+        maxima = {maximum for _, maximum in seen if maximum is not None}
+        if not (0 in offsets and maxima & offsets):
             out.append(Finding(
                 "error", "UI-15/extremes", name,
-                f"graded at offset(s) {sorted(offs)} of "
-                f"{sorted(maxes) or ['?']}, so one end goes unchecked. Grade "
+                f"graded at offset(s) {sorted(offsets)} of "
+                f"{sorted(maxima) or ['?']}, so one end goes unchecked. Grade "
                 f"offset 0 and the last offset."))
-    out.extend(run(screens[0], manifest=manifest))
-    for s in screens[1:]:
-        for c in REQUIRED + OPTIONAL:
-            out.extend(c(s))
-    return _dedupe(out)
+    return out
 
 
 def _templates_by_container(screens):
