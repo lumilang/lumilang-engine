@@ -166,6 +166,8 @@ One meaning each, here, in the docs and in the MCP guide (full text:
     python3 test_image.py                  # UI-60; needs render_harness/build.py first
     python3 test_text_list.py              # UI-132; a text list joined, in a label, a group and a run; needs render_harness/build.py first
     python3 examples/check_examples.py     # every lumilang/examples/ generate.py / generate.mjs --check
+    python3 ../tools/keywordcheck.py check # FMT-22; every key and pair in an example and a test, gaps baselined
+    python3 test_vocabulary_refusal.py     # FMT-22; a closed vocabulary refuses a word it does not define
     python3 glyphcheck.py                  # every document, OS screen, manifest icon; needs LVGL
 
 `test_lumilang.py` keeps schema, renderer reads and manifest from drifting
