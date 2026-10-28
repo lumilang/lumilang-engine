@@ -2463,13 +2463,25 @@ static void report_ignored(ctx_t *c, lumiv_t node, int t, const char *tstr)
     if (lumiv_is_obj(own)) count_ignored_style_body(c, own, "(inline)", 8, false, true, NULL);
 }
 
+/* A widget build just made, not drawn yet, loses SCROLLABLE. lv_obj_set_scrollable() first measures and invalidates
+ * its scrollbars' area (lv_obj_get_scrollbar_area(), most of what the flag costs a widget) to repaint pixels nothing
+ * has drawn: the widget's whole box is invalid from its creation anyway. */
+static void fresh_unscrollable(lv_obj_t *widget)
+{
+#ifdef LUMILANG_LVGL_MOCK
+    lv_obj_remove_flag(widget, LV_OBJ_FLAG_SCROLLABLE);
+#else
+    widget->scrollable = 0;
+#endif
+}
+
 /* LVGL's container default is a scrollable, clickable, theme-grey card. */
 static void container_defaults(lv_obj_t *o)
 {
     no_card(o);
     lv_obj_set_style_pad_all(o, 0, LV_PART_MAIN);
     lv_obj_set_style_radius(o, 0, LV_PART_MAIN);
-    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    fresh_unscrollable(o);
     /* LVGL hit-tests the TOPMOST clickable object, so a row inside a button ate
      * the tap; apply_actions() puts CLICKABLE back where it was asked for. */
     lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
@@ -2948,7 +2960,7 @@ static __attribute__((noinline)) lv_obj_t *build_self(ctx_t *c, lv_obj_t *parent
 
     /* LVGL sets SCROLLABLE in the base constructor, so every leaf reported
      * `"scroll":"xy"` to the dump. @req UI-5 */
-    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    fresh_unscrollable(o);
     if (k.container) container_defaults(o);
     apply_id(c, o, node);
 
