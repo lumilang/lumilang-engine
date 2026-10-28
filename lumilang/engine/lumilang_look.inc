@@ -1298,7 +1298,7 @@ static bool look_state_of(ctx_t *c, look_entry_t *en, lumiv_t obj)
 }
 
 /* An entry's state, passes and direction; false: not an entry. A key it does not read is named. */
-/* @cost O(keys) per entry; keys <= 48 (luminode_get's bound), each tested against LP__N + 18 names */
+/* @cost O(keys) per entry; keys <= 48 (luminode_get's bound), each tested against LP__N + 18 names; bounded: LP__N is 11 looks */
 static bool look_kind(ctx_t *c, look_entry_t *en, lumiv_t obj)
 {
     if (en->cond == LC_STATE && !look_state_of(c, en, obj)) return false;

@@ -187,7 +187,7 @@ static bool layers_back(void)
 }
 
 /* @req UI-8 */
-/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; layers <= 4 (LUMILANG_MAX_LAYERS) */
+/* @cost O(4 x nodes x (cls x keys + pts x count x instr)) per build; layers <= 4 (LUMILANG_MAX_LAYERS); bounded: build_layer() of each is the one priced above, past the 4th it returns at once */
 static void build_layers(ctx_t *c, lumiv_t doc, int32_t disp_w, int32_t disp_h)
 {
     lumiv_t layers = lumiv_get(doc, LUMIK_LAYERS);

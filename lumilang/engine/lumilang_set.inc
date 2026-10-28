@@ -49,7 +49,7 @@ static uint32_t s_set_writes;
 uint32_t lumilang_set_debug_writes(void) { return s_set_writes; }
 
 /* Each expression of `set` read into s_set_before, all against the state before the action. */
-/* @cost O(keys) per action; keys <= LUMILANG_LOCAL_MAX */
+/* @cost O(keys x instr) per action; keys <= LUMILANG_LOCAL_MAX, instr <= 64 (set_value() evaluates each) */
 static void set_read_before(lumiv_t set, uint16_t fs)
 {
     s_set_before.known = 0;

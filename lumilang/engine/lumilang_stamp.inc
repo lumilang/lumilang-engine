@@ -110,6 +110,26 @@ static stamp_t stamp_of_message(lumiv_t root)
     return (stamp_t) { true, s[0], (uint16_t) (long) lumiv_dbl(n) };
 }
 
+typedef struct { int index; stamp_t stamp; } stamp_hit_t;
+
+/* The stamp a shared key's change carries: its own under `~s`, else the message's, else the clock's, as of now. */
+/* @cost O(members) per key; members = the `~s` object's, as lumiv_get_name */
+static stamp_t stamp_carried(lumiv_t per, stamp_t message, const char *key, unsigned length)
+{
+    stamp_t stamp = stamp_of_text(lumiv_get_name(per, key, length));
+    if (!stamp.ok) stamp = message;
+    return stamp.ok ? stamp : (stamp_t) { true, 'h', clock_tick() };
+}
+
+/* The admitted changes' stamps recorded, each key's record taking the origin and counter and the one-shot adopt flag. */
+/* @cost O(keys) per message; keys <= LUMILANG_SHARED_MAX */
+static void stamp_record(const stamp_hit_t *hit, unsigned count)
+{
+    for (unsigned at = 0; at < count; at++)
+        atomic_store(&s_shared[hit[at].index].rec,
+                     STAMP_HAS | STAMP_ADOPT | ((uint32_t) (unsigned char) hit[at].stamp.o << 16) | hit[at].stamp.n);
+}
+
 /* Whether to apply a dn/ state or patch, on the network task, before it is folded into the one the UI takes.
  * A message naming a shared key older than the record is dropped whole (patches hold shared keys only;
  * a state's other keys come again with the next message). An unstamped one is first, as of now. */
@@ -123,25 +143,21 @@ bool lumilang_stamp_admit(const luminode_doc_t *d)
     if (msg.ok) clock_see(msg.n);
     if (!atomic_load(&s_n_shared)) return true;
     lumiv_t per = lumiv_get_name(root, "~s", 2);
-    struct { int i; stamp_t st; } hit[LUMILANG_SHARED_MAX];
+    stamp_hit_t hit[LUMILANG_SHARED_MAX];
     unsigned nh = 0;
     for (lumiv_t m = lumiv_first(root); lumiv_ok(m) && nh < LUMILANG_SHARED_MAX; m = lumiv_next(m)) {
         unsigned len = 0;
         const char *k = luminode_key_span(m.d, m.h, &len);
         int i = k && k[0] != '~' ? shared_index(k, len) : -1;
         if (i < 0) continue;
-        stamp_t st = stamp_of_text(lumiv_get_name(per, k, len));
-        if (!st.ok) st = msg;
-        if (!st.ok) st = (stamp_t) { true, 'h', clock_tick() };
+        stamp_t carried = stamp_carried(per, msg, k, len);
         uint32_t rec = atomic_load(&s_shared[i].rec);
-        if (stamp_same(st, rec)) continue;   /* the value this panel already holds */
-        if (!stamp_beats(st, rec)) return false;
-        hit[nh].i = i;
-        hit[nh++].st = st;
+        if (stamp_same(carried, rec)) continue;   /* the value this panel already holds */
+        if (!stamp_beats(carried, rec)) return false;
+        hit[nh].index = i;
+        hit[nh++].stamp = carried;
     }
-    for (unsigned j = 0; j < nh; j++)
-        atomic_store(&s_shared[hit[j].i].rec,
-                     STAMP_HAS | STAMP_ADOPT | ((uint32_t) (unsigned char) hit[j].st.o << 16) | hit[j].st.n);
+    stamp_record(hit, nh);
     return true;
 }
 

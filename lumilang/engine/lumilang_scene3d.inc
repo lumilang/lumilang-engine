@@ -465,7 +465,7 @@ static void s3_count_own(lumiv_t k, int t, unsigned *v, unsigned *f, unsigned *i
 }
 
 /* What one child (and its decals) adds to each of the scene's arrays (S3N_*): what s3_new() sizes them by. */
-/* @cost O(kids x pts) per child; kids <= 64, pts <= 16 */
+/* @cost O(kids x pts) per child; kids < S3_ITEMS_MAX (4096; 23 at most in the examples), pts <= 16 */
 static void s3_count(lumiv_t k, unsigned n[S3N_ALL])
 {
     int t = s3_type(k);
@@ -604,7 +604,7 @@ SCENE_INLINE void scene_centre_at(s3_item_t *item, const float mean[3])
 }
 
 /* A solid's corners about its `position` (axis-aligned: no document turns one), and its faces; a shadow's one hull face. */
-/* @cost O(pts) per solid; pts <= 32 */
+/* @cost O(corners + open + faces x pts) per solid; corners <= 32 (SCENE_CORNERS_MAX), faces <= S3_PTS + 2, pts <= 16 a face (s3_normal), open = its `open` list */
 static void s3_solid(s3_t *g, lumiv_t k, s3_item_t *it, int t)
 {
     float at[3], local[SCENE_CORNERS_MAX][3], mean[3] = { 0, 0, 0 };
@@ -814,7 +814,7 @@ static bool s3_decal_is_face(const s3_t *g, const s3_item_t *d, const s3_face_t 
 }
 
 /* A solid's face a decal covers whole is not filled: it would fringe the decal's soft edge in its own colour. */
-/* @cost O(kids x pts^2) per solid; kids <= 64, pts <= 16 */
+/* @cost O(kids x pts^2) per solid; kids < S3_ITEMS_MAX (4096; 23 at most in the examples), pts <= 16 */
 static void s3_cover_faces(s3_t *g, uint16_t self)
 {
     s3_item_t *it = &g->item[self];
@@ -826,7 +826,7 @@ static void s3_cover_faces(s3_t *g, uint16_t self)
 }
 
 /* Whether item `self`'s decals are fixed faces within its world box: they draw nowhere it does not. */
-/* @cost O(kids) per item; kids <= 64; bounded: three axes */
+/* @cost O(kids) per item; kids < S3_ITEMS_MAX (4096; 23 at most in the examples); bounded: three axes */
 static bool scene_decals_inside(const s3_t *scene, uint16_t self)
 {
     const s3_item_t *item = &scene->item[self];
@@ -839,7 +839,7 @@ static bool scene_decals_inside(const s3_t *scene, uint16_t self)
     return true;
 }
 
-/* @cost O(kids x pts x pts) per child; kids <= 64, pts <= 32: a decal is matched corner by corner to the face it names */
+/* @cost O(kids x pts x pts) per child; kids < S3_ITEMS_MAX (4096; 23 at most in the examples), pts <= 32: a decal is matched corner by corner to the face it names; a scene's sum is items x depth x pts x pts, depth <= LUMINODE_MAX_DEPTH (32); measured linear in decals and in depth (3.8 k Ir a level a child) */
 static void s3_child(s3_t *g, ctx_t *c, lumiv_t k, uint16_t parent)
 {
     int t = s3_type(k);
@@ -1313,7 +1313,7 @@ static int s3_box_order(const s3_item_t *a, const s3_item_t *b, const int32_t v[
 }
 
 /* Item `k`'s and its decals' screen points projected on the normal of edge (start, end): their least and greatest. */
-/* @cost O(kids x pts) per call; kids <= 64, pts <= 32 */
+/* @cost O(kids x pts) per call; kids < S3_ITEMS_MAX (4096; 23 at most in the examples), pts <= 32 */
 static void s3_span(const s3_t *g, uint16_t k, s3_pt_t start, s3_pt_t end, int64_t *least, int64_t *greatest)
 {
     *least = INT64_MAX;
@@ -1330,7 +1330,7 @@ static void s3_span(const s3_t *g, uint16_t k, s3_pt_t start, s3_pt_t end, int64
 /* Whether faces `a` and `b` cover no pixel in common though their screen boxes may: an edge of either is a line on
  * screen with all of one on its one side and all of the other beyond it. Any edge that separates is proof, so a
  * concave face or a decal does no harm. */
-/* @cost O(pts x kids x pts) per pair; pts <= 16, kids <= 64 */
+/* @cost O(pts x kids x pts) per pair; pts <= 16, kids < S3_ITEMS_MAX (4096; 23 at most in the examples) */
 static bool s3_faces_apart(const s3_t *g, const s3_item_t *a, const s3_item_t *b)
 {
     if (a->kind != S3_FACE || b->kind != S3_FACE || !a->nf || !b->nf) return false;
@@ -1382,7 +1382,7 @@ static bool s3_farther(const s3_t *g, uint16_t a, uint16_t b)
 static int64_t s3_depth_key(const s3_t *scene, uint16_t item) { return (int64_t) scene->item[item].depth * 65536 + item; }
 
 /* The pixels item `k` and its decals may cover, as a box. */
-/* @cost O(kids x pts) per item; kids <= 64, pts <= 32 */
+/* @cost O(kids x pts) per item; kids < S3_ITEMS_MAX (4096; 23 at most in the examples), pts <= 32 */
 static S3_ONCE lv_area_t s3_screen_box(const s3_t *g, uint16_t k)
 {
     lv_area_t a = { 0, 0, -1, -1 };
@@ -1534,7 +1534,7 @@ static S3_ONCE uint16_t s3_take_deep(s3_t *g, uint16_t a, uint16_t b, const int3
 
 /* Whether `it` (screen box `here`) must follow one of `moving`'s `count` items; `meeting`: one whose pixels it may share. */
 /* @cost O(S3_RUN x pts^2) per call; S3_RUN movers; bounded: s3_sep per mover, and s3_faces_apart (pts <= 16,
- * kids <= 64) only when meeting */
+ * kids < S3_ITEMS_MAX (4096; 23 at most in the examples)) only when meeting */
 static bool s3_follows_one(const s3_t *g, const uint16_t *moving, uint16_t count, const s3_item_t *it, lv_area_t here,
                            const int32_t v[3], bool meeting)
 {
@@ -1792,7 +1792,7 @@ static void s3_snaps(s3_t *g)
 }
 
 /* Item `k`'s next decal after `d` on its face `fi` (-1: on none of them), 0 past the last: paint and press walk alike. */
-/* @cost O(kids) per call; kids <= 64 */
+/* @cost O(kids) per call; kids < S3_ITEMS_MAX (4096; 23 at most in the examples) */
 static uint16_t s3_next_kid(const s3_t *g, uint16_t k, uint16_t d, int fi)
 {
     const s3_item_t *it = &g->item[k];
@@ -1852,43 +1852,56 @@ static bool scene_read_points(s3_t *scene, ctx_t *context, uint8_t keys, bool al
     return points;
 }
 
+/* The camera's turn and view read again where a key they read moved, the keys each read kept. */
+/* @cost O(items + instr) per update; items <= 4096 (s3_layout), instr <= 64, as s3_turn and s3_view */
+SCENE_INLINE void scene_read_camera(s3_t *scene, ctx_t *context, uint8_t keys, bool all, bool *moved)
+{
+    if (all || (scene->cam_km & keys)) {
+        s_tr_bits = 0;
+        int32_t turn = s3_turn(scene, context);
+        scene->cam_km = s_tr_bits;
+        *moved |= turn != scene->turn;
+        scene->turn = turn;
+    }
+    if (all || (scene->view_km & keys)) {   /* a new pitch, scale, at or position: laid out once, not each turn */
+        s_tr_bits = 0;
+        if (s3_view(scene, context)) {
+            s3_layout(scene);
+            *moved = true;
+        }
+        scene->view_km = s_tr_bits;
+    }
+}
+
+/* One item's `hidden`, picked classes and flow read again where a key it read moved; whether any of it changed. */
+/* @cost O(cls x keys + flows + instr) per item; cls <= 8, keys <= 48 (s3_paint), flows = the scene's, as s3_flow_tune and truthy */
+SCENE_INLINE bool scene_read_item(s3_t *scene, ctx_t *context, uint16_t item_index, uint8_t keys, bool all)
+{
+    s3_item_t *item = &scene->item[item_index];
+    if (!all && !(item->km & keys)) return false;
+    lumiv_t node = lumiv_at_scope(scene->doc, item->node, scene->scope);
+    s_tr_bits = 0;
+    bool hidden = (all || item->dyn_hidden) ? truthy(context, lumiv_get(node, LUMIK_HIDDEN)) : item->hidden;
+    bool changed = hidden != item->hidden;
+    item->hidden = hidden;
+    if (all || item->dyn_class || item->dyn_size) {
+        s3_paint(scene, context, item);
+        changed = true;
+    }
+    if (item->flow) changed |= s3_flow_tune(scene, context, item_index, node);
+    item->km = s_tr_bits;
+    return changed;
+}
+
 /* The bindings a moved key reaches read again, with the keys each read kept: the camera, bound points, `hidden` and
  * picked classes. Whether the scene moved (`*moved`: the camera or a point) or changed at all. */
 /* @cost O(items x (cls + instr)) per update; items <= 4096; bounded: an item re-reads only when a key it read moved */
 static S3_ONCE bool s3_read(s3_t *g, ctx_t *c, uint8_t keys, bool all, bool *moved)
 {
-    if (all || (g->cam_km & keys)) {
-        s_tr_bits = 0;
-        int32_t turn = s3_turn(g, c);
-        g->cam_km = s_tr_bits;
-        *moved |= turn != g->turn;
-        g->turn = turn;
-    }
-    if (all || (g->view_km & keys)) {   /* a new pitch, scale, at or position: laid out once, not each turn */
-        s_tr_bits = 0;
-        if (s3_view(g, c)) {
-            s3_layout(g);
-            *moved = true;
-        }
-        g->view_km = s_tr_bits;
-    }
+    scene_read_camera(g, c, keys, all, moved);
     *moved |= scene_read_points(g, c, keys, all);
     bool changed = *moved;
-    for (uint16_t k = 0; k < g->n_item; k++) {
-        s3_item_t *it = &g->item[k];
-        if (!all && !(it->km & keys)) continue;
-        lumiv_t node = lumiv_at_scope(g->doc, it->node, g->scope);
-        s_tr_bits = 0;
-        bool h = (all || it->dyn_hidden) ? truthy(c, lumiv_get(node, LUMIK_HIDDEN)) : it->hidden;
-        changed |= h != it->hidden;
-        it->hidden = h;
-        if (all || it->dyn_class || it->dyn_size) {
-            s3_paint(g, c, it);
-            changed = true;
-        }
-        if (it->flow) changed |= s3_flow_tune(g, c, k, node);
-        it->km = s_tr_bits;
-    }
+    for (uint16_t item_index = 0; item_index < g->n_item; item_index++) changed |= scene_read_item(g, c, item_index, keys, all);
     return changed;
 }
 
@@ -2568,7 +2581,7 @@ static void scene_sizes(lumiv_t node, unsigned counts[S3N_ALL])
 }
 
 /* The scene's and its host group's fields, then its camera and its children, the top-level ones into `ord`. */
-/* @cost O(children x kids x pts + items x cls) per build; as s3_child */
+/* @cost O(items x depth x pts x pts + items x cls) per build; as s3_child over every item, depth <= LUMINODE_MAX_DEPTH (32) */
 static void scene_set_up(s3_t *scene, ctx_t *context, lv_obj_t *object, lumiv_t node)
 {
     *scene->host = (shapes_t) { .obj = object, .doc = context->doc, .state = context->state.d, .node = node.h,
@@ -2592,7 +2605,7 @@ static void scene_set_up(s3_t *scene, ctx_t *context, lv_obj_t *object, lumiv_t 
     context->shapes = outer;
 }
 
-/* @cost O(children x kids x pts + items x cls) per build; children <= 1024 */
+/* @cost O(items x depth x pts x pts + items x cls) per build; items <= S3_ITEMS_MAX (4096), depth <= LUMINODE_MAX_DEPTH (32); as scene_set_up */
 static __attribute__((noinline)) void s3_build(ctx_t *context, lv_obj_t *object, lumiv_t node)   // namecheck: ok declared in lumilang_internal.h
 {
     unsigned counts[S3N_ALL] = { 0 };

@@ -107,6 +107,7 @@ int lumilang_node_item(lv_obj_t *obj)
 }
 
 /* The context item `i` of the list builds in: the list's own, as build_each() left it. */
+/* @cost O(i) per item; i = the item's index, lumiv_at() walking i siblings of the list's array */
 static void virt_ctx(ctx_t *c, lumilang_virt_state_t *vt, int i)
 {
     *c = (ctx_t) { .doc = vt->doc, .styles = lumiv_of(vt->doc, vt->styles), .scopes = lumis_table_of(vt->doc),
@@ -119,6 +120,7 @@ static void virt_ctx(ctx_t *c, lumilang_virt_state_t *vt, int i)
 }
 
 /* `at` built into `parent` as build() first would have, the rest of `c` the caller's. */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per item; nodes = the template's subtree, each built as build() */
 static lv_obj_t *later_build(ctx_t *c, const later_t *at, lv_obj_t *parent)
 {
     c->depth = at->depth;
@@ -138,6 +140,7 @@ static later_t later_of(const ctx_t *c, lumiv_t node, flow_t flow)
 }
 
 /* `i` is the item's LOGICAL index, never the slot. */
+/* @cost O(i + nodes x (cls x keys + pts x count x instr)) per item; as virt_ctx and later_build */
 static lv_obj_t *virt_build_item(lumilang_virt_state_t *vt, lv_obj_t *parent, int i)
 {
     ctx_t c;
@@ -175,6 +178,7 @@ static lv_obj_t *virt_holder(lv_obj_t *o)
 
 /* Item 0, built in the holder. The batch closes BEFORE the caller's layout: a
  * style write with refreshing suppressed does not mark the layout dirty. */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per list; item 0 built once, nodes = the template's subtree */
 static lv_obj_t *virt_template(lumilang_virt_state_t *vt, lv_obj_t *holder)
 {
     if (lumiv_len(vt->arr) == 0) return NULL;
@@ -228,6 +232,7 @@ static void virt_item_size(lv_obj_t *item, bool row, int32_t *main, int32_t *cro
 }
 
 /* A virtualised row has no size until one copy is laid out, so one is. */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per list; as virt_template, once a list */
 static void virt_measure(lv_obj_t *o, lumilang_virt_state_t *vt)
 {
     vt->holder = virt_holder(o);
@@ -331,6 +336,7 @@ static int32_t virt_lead(const lumilang_virt_state_t *vt, int anchor, int first)
  * as the items not realised before it (#186). Nested inside render_tree()'s
  * batch when a scroll fires from a build; the depth counter stops this
  * batch_end() un-suppressing that one. @req UI-15 */
+/* @cost O(rows x (i + nodes x (cls x keys + pts x count x instr))) per list; rows = the window (real_n, <= each.limit), as virt_build_item */
 static void virt_rebuild(lv_obj_t *o, lumilang_virt_state_t *vt, int anchor, int real_first, int real_n)
 {
     uint32_t n = lv_obj_get_child_count(o);
@@ -357,6 +363,7 @@ static void virt_rebuild(lv_obj_t *o, lumilang_virt_state_t *vt, int anchor, int
 /* An item outside the window has no LVGL object at all, not a hidden one, so
  * deleting it is what returns its widgets to the pool. Rebuilding also keeps
  * "no state travels" true: a fresh object has no press and no focus. */
+/* @cost O(rows x (i + nodes x (cls x keys + pts x count x instr))) per scroll; as virt_rebuild, after virt_measure once */
 static void virt_resync(lv_obj_t *o, lumilang_virt_state_t *vt)
 {
     if (!vt->measured) virt_measure(o, vt);
@@ -558,6 +565,7 @@ static bool gate_has_list(const lumip_entry_t *entries, int count)
 
 /* After the whole tree has one layout pass, so every virtualised container's
  * own box is a real number, and before any remembered scroll is restored. */
+/* @cost O(nodes x (cls x keys + pts x count x instr) + rows x i) per build; nodes = the realised rows' nodes over its lists (<= LUMILANG_VIRT_MAX, 8); bounded: virt_resync()'s rows x template nodes, summed over the lists, is nodes */
 static void settle_virt(void)
 {
     for (int i = 0; i < s_n_virt; i++) {
@@ -668,6 +676,7 @@ static __attribute__((noinline)) bool gate_open(const ctx_t *c, lv_obj_t *parent
 static gate_mark_t *s_mark;   /* build()'s for the node build_node() is building */
 
 /* Whether a child under `node` has a `hidden` or a `class` that can be a condition: one its CONDs may come from. */
+/* @cost O(nodes) per gate; nodes = the node's subtree, each child once */
 static bool conds_below(lumiv_t node)
 {
     LUMIV_FOREACH(k, lumiv_get(node, LUMIK_CHILDREN)) {
@@ -685,6 +694,7 @@ static bool gate_flat(const ctx_t *c, const lv_obj_t *o, flow_t flow)
 }
 
 /* `c->kids_chain` already says what `o` is to its children. */
+/* @cost O(entries + nodes) per gate; entries <= LUMILANG_FAST_ENTRIES (256), nodes = conds_below()'s walk of the node's subtree */
 static __attribute__((noinline)) void gate_swap(const ctx_t *c, lumiv_t node, const lv_obj_t *o, flow_t flow)
 {
     gate_mark_t *m = s_mark;
@@ -724,6 +734,7 @@ static gate_t *gate_unswap(const gate_mark_t *m, int *n)
 }
 
 /* A block that is no gate: its `n` entries appended to the table recording resumed in, as if never apart. */
+/* @cost O(entries) per gate; entries <= LUMILANG_FAST_ENTRIES (256), the grow loop adding LUMILANG_FAST_GROW a pass */
 static void gate_hand_back(gate_t *g, int n)
 {
     uint16_t *sc = (uint16_t *) (g->e + g->n);
@@ -746,6 +757,7 @@ static void gate_hand_back(gate_t *g, int n)
 }
 
 /* `g`'s own `n` entries, the anchor `a` taken out, the scopes kept beside them only when one is set, no slack. */
+/* @cost O(entries) per gate; entries <= LUMILANG_FAST_ENTRIES (256) */
 static gate_t *gate_fit(gate_t *g, int n, int a, lumip_entry_t *anchor, uint16_t *anchor_scope)
 {
     uint16_t *sc = (uint16_t *) (g->e + g->n);
@@ -765,6 +777,7 @@ static gate_t *gate_fit(gate_t *g, int n, int a, lumip_entry_t *anchor, uint16_t
 }
 
 /* Gates in `t` built into `parent`: the siblings before one, as entries precede it. */
+/* @cost O(entries) per gate; entries = the table's, <= LUMILANG_FAST_ENTRIES (256) */
 static uint32_t gate_built_before(const lumip_entry_t *t, int n, const lv_obj_t *parent)
 {
     uint32_t k = 0;
@@ -773,6 +786,7 @@ static uint32_t gate_built_before(const lumip_entry_t *t, int n, const lv_obj_t 
 }
 
 /* The entries [`from`, `to`) of the table but `skip`, into `e` and (when there are scopes) after it. */
+/* @cost O(entries) per gate; entries <= LUMILANG_FAST_ENTRIES (256) */
 static void gate_take(lumip_entry_t *e, uint16_t *scope, int from, int to, int skip)
 {
     for (int i = from, k = 0; i < to; i++) {
@@ -782,6 +796,7 @@ static void gate_take(lumip_entry_t *e, uint16_t *scope, int from, int to, int s
     }
 }
 
+/* @cost O(entries) per gate; as gate_built_before */
 static void gate_head(const ctx_t *c, const gate_mark_t *m, gate_t *g, lv_obj_t *parent, lumiv_t node, flow_t pflow, lv_obj_t *o)
 {
     g->obj = o ? o : parent;
@@ -809,6 +824,7 @@ static void gate_anchor(const gate_mark_t *m, gate_t *g, lumip_entry_t anchor, u
 }
 
 /* After build() of `node`: what it recorded becomes a gate when a COND no gate below took is among it. */
+/* @cost O(entries) per gate; entries = the gate's own, <= LUMILANG_FAST_ENTRIES (256), the rest as gate_fit */
 static void gate_close_swapped(const ctx_t *c, const gate_mark_t *m, lv_obj_t *parent, lumiv_t node, flow_t pflow, lv_obj_t *o)
 {
     int n, a = 0;
@@ -846,6 +862,7 @@ static void gate_close_swapped(const ctx_t *c, const gate_mark_t *m, lv_obj_t *p
     gate_anchor(m, g, anchor, anchor_scope);
 }
 
+/* @cost O(entries) per gate; entries = the gate's own, <= LUMILANG_FAST_ENTRIES (256), the anchor searched once */
 static __attribute__((noinline)) void gate_close(const ctx_t *c, const gate_mark_t *m, lv_obj_t *parent, lumiv_t node, flow_t pflow, lv_obj_t *o)
 {
     if (m->swapped) {

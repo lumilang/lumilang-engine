@@ -268,6 +268,7 @@ static int repaint_pick(ctx_t *context, lv_obj_t *widget, lumiv_t node, lumiv_t 
 
 /* Which layout keys one class states. Inactive `when` patches are left out
  * because P() would not read them either. @req UI-19 */
+/* @cost O(keys) per class; keys <= 48 over its body and its active `when` patches (<= N_CLASSES, 6), each read once */
 static uint32_t class_key_mask(const ctx_t *c, lumiv_t st)
 {
     uint32_t m = 0;
@@ -793,7 +794,7 @@ static bool repeat_bound(const ctx_t *c, lumiv_t v)
 }
 
 /* repeat_bound() of a recorded binding: a text list reads a repeat's index or `binding` when a part does. @req UI-132 */
-/* @cost O(parts) per call; parts <= TEXT_LIST_PARTS */
+/* @cost O(8 x keys) per call; parts <= TEXT_LIST_PARTS (8), keys <= 48 (repeat_bound's); bounded: a constant number of parts, repeat_bound() reads one name each */
 static bool binding_in_repeat(const ctx_t *context, lumiv_t binding, lumip_kind_t kind)
 {
     if (!lumiv_is_arr(binding) || (kind != LUMIP_TEXT && kind != LUMIP_TEXT_SUB)) return repeat_bound(context, binding);

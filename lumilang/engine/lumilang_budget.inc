@@ -91,6 +91,7 @@ static size_t text_bytes(lumiv_t text)
  * the document, not the panel. Reading the patches is a DELIBERATE behaviour
  * change - a `columns` under a breakpoint used to buy its cells for nothing - so
  * some documents cost more and none costs less. @req CAP-1 */
+/* @cost O(patches) per node; patches <= 48 (a node's `when` keys) */
 static bool states_cols(lumiv_t obj)
 {
     if (lumiv_is_num(lumiv_get(obj, LUMIK_COLUMNS))) return true;
@@ -103,6 +104,7 @@ static bool states_cols(lumiv_t obj)
 /* `true` and not mere presence: a document writing `wrap: false` says it does
  * not wrap, and charging it `max` would refuse long lists for nothing.
  * @req CAP-1 @req UI-15 */
+/* @cost O(patches) per node; patches <= 48 (a node's `when` keys) */
 static bool states_wrap(lumiv_t obj)
 {
     if (lumiv_is_true(lumiv_get(obj, LUMIK_WRAP))) return true;
@@ -127,6 +129,7 @@ typedef struct {
 /* EVERY branch of a conditional reference, not the one the state picks: a
  * ceiling that depended on the state would not be a ceiling.
  * @req CAP-1 @req UI-19 */
+/* @cost O(refs) per node; refs <= LUMILANG_NODE_CLASSES (8), depth <= 8; pred reads one class body, as states_cols */
 static bool any_class_named_by(const cost_ctx_t *cc, lumiv_t ref, int depth,
                                bool (*pred)(lumiv_t))
 {
@@ -152,6 +155,7 @@ static bool any_class_named_by(const cost_ctx_t *cc, lumiv_t ref, int depth,
  * moment a document moved `columns` into a class - CAP-1's two counts diverging
  * toward admitting a document the pool cannot hold. `any` false skips the class
  * walk; an inline style is read regardless. @req CAP-1 @req UI-19 @req UI-52 */
+/* @cost O(patches x refs) per node; patches <= 48, refs <= 8; as any_class_named_by */
 static bool node_or_class_states(const cost_ctx_t *cc, bool any, lumiv_t node,
                                  bool (*pred)(lumiv_t))
 {
@@ -165,6 +169,7 @@ static bool node_or_class_states(const cost_ctx_t *cc, bool any, lumiv_t node,
     return false;
 }
 
+/* @cost O(classes) per document; classes = its `classes` (voxel 130); pred reads one class body, as states_cols */
 static bool any_class_states(lumiv_t styles, bool (*pred)(lumiv_t))
 {
     LUMIV_FOREACH(st, styles)
@@ -173,6 +178,7 @@ static bool any_class_states(lumiv_t styles, bool (*pred)(lumiv_t))
 }
 
 /* A component's own classes count too: its body reads them. @req UI-69 */
+/* @cost O(components x classes) per document; classes = one component's own, as any_class_states */
 static bool any_component_class_states(lumiv_t doc, bool (*pred)(lumiv_t))
 {
     LUMIV_FOREACH(comp, lumiv_get(doc, LUMIK_COMPONENTS))
@@ -180,6 +186,7 @@ static bool any_component_class_states(lumiv_t doc, bool (*pred)(lumiv_t))
     return false;
 }
 
+/* @cost O(classes + components x classes) per document; as any_class_states and any_component_class_states, for three predicates */
 static void cost_ctx_init(cost_ctx_t *cc, lumiv_t doc)
 {
     cc->styles = lumiv_get(doc, LUMIK_CLASSES);
@@ -188,6 +195,7 @@ static void cost_ctx_init(cost_ctx_t *cc, lumiv_t doc)
     cc->any_fill = any_class_states(cc->styles, fill_states) || any_component_class_states(doc, fill_states);
 }
 
+/* @cost O(patches x refs) per node; as node_or_class_states */
 static bool cost_cols(const cost_ctx_t *cc, lumiv_t node)
 {
     return node_or_class_states(cc, cc->any_cols, node, states_cols);
@@ -197,6 +205,7 @@ static bool cost_cols(const cost_ctx_t *cc, lumiv_t node)
  * case it keeps the `max` charge. Counts the branch NOT taken, the safe
  * direction here. (Contrast `type`, where reading the document rather than the
  * patch under-charges.) @req UI-15 @req CAP-1 @req UI-19 */
+/* @cost O(patches x refs) per node; as node_or_class_states */
 static bool each_may_wrap(const cost_ctx_t *cc, lumiv_t node)
 {
     return node_or_class_states(cc, cc->any_wrap, node, states_wrap);
@@ -269,6 +278,7 @@ static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes);
 
 /* The cells a grid child takes: build places every widget a repeat makes in a
  * cell of its own, so a repeat takes count x its children's. @req CAP-1 */
+/* @cost O(subtree) per grid child; the repeats under it, each child once */
 static size_t grid_cells(lumiv_t node)
 {
     lumiv_t t = lumiv_get(node, LUMIK_TYPE);
@@ -297,6 +307,7 @@ static size_t cost_repeat(const cost_ctx_t *cc, lumiv_t node, lumiv_t kids, int 
  * measured before a build, and a low bound admits a document that exhausts the
  * pool while drawing. DECLARED by virt_window(), ENFORCED by virt_resync().
  * @req UI-15 @req CAP-1 */
+/* @cost O(patches x refs) per each; as each_may_wrap */
 static int each_charge(const cost_ctx_t *cc, lumiv_t node, lumiv_t each)
 {
     bool paged;
@@ -344,6 +355,7 @@ static lumiv_t page_expr(lumiv_t node)
     return lumis_expr_src(lumiv_get(node, LUMIK_HIDDEN));
 }
 
+/* @cost O(len) per call; len <= 200 (a `hidden` expression's text) */
 static bool page_of(lumiv_t node, page_t *pg)
 {
     lumiv_t e = page_expr(node);
@@ -363,12 +375,14 @@ static bool same_key(const page_t *a, const page_t *b)
     return a->len == b->len && !memcmp(a->key, b->key, a->len);
 }
 
+/* @cost O(subtree) per child; as cost_walk() and grid_cells() */
 static size_t cost_kid(const cost_ctx_t *cc, lumiv_t k, size_t cell, int *nodes)
 {
     return cost_walk(cc, k, nodes) + cell * grid_cells(k);
 }
 
 /* Whether `k` is the first of `kids` that is a page on pg's KEY. */
+/* @cost O(kids x len) per page child; kids = its siblings up to itself, len <= 200, as page_of */
 static bool page_first(lumiv_t kids, lumiv_t k, const page_t *pg)
 {
     LUMIV_FOREACH(j, kids) {
@@ -427,7 +441,7 @@ static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
 }
 
 /* A widget's children: an `each`'s window of its first, or every child, a run of pages as cost_pages() charges it. */
-/* @cost O(subtree) per call; each child walked once by cost_walk() */
+/* @cost O(subtree + pages x kids x len) per call; each child walked once by cost_walk(), a page child asks page_first() for its siblings up to itself, len <= 200 */
 static size_t cost_children(const cost_ctx_t *cc, lumiv_t node, lumiv_t kids, int *nodes)   // namecheck: ok cc, the cost context every cost_* function takes
 {
     lumiv_t each = lumiv_get(node, LUMIK_EACH);
@@ -482,6 +496,7 @@ static size_t cost_node(const cost_ctx_t *cc, lumiv_t node, int *nodes)
     return own;
 }
 
+/* @cost O(subtree + classes + components x classes) per document; the screen's and each layer's subtree walked once by cost_walk(), the rest as cost_ctx_init */
 static size_t cost_doc(lumiv_t doc, const lumilang_scopes_t *t, int *nodes)
 {
     *nodes = 0;

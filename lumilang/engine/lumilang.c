@@ -1241,6 +1241,7 @@ static void let_go_within(lv_obj_t *o)
 }
 
 /* The pool a hidden `g`'s subtree costs, as budget_check() charges a document, is free beside what is up. @req CAP-1 */
+/* @cost O(subtree + classes + components x classes) per gate; as cost_doc, over the gate's subtree */
 static bool gate_fits(const gate_t *g)
 {
     cost_ctx_t cc = { .t = s_scopes_owned, .fs = LUMIS_INDEX(g->fs) };

@@ -363,7 +363,7 @@ static void classify_style_key(ctx_t *c, lumiv_t v, int key, const char *name,
 
 /* A class is where an unread key is least visible: nothing in the schema stands
  * between a typo and a screen that ignores it. @req FMT-1 @req UI-19
- * @cost O(keys) per style; keys <= 48 (schema $defs/style), one `when` level */
+ * @cost O(keys) per style; keys <= 48 (schema $defs/style), one `when` level; bounded: the patch loop runs for the one `when` member and its patches' keys are counted in keys */
 static void count_ignored_style_body(ctx_t *c, lumiv_t body, const char *name,
                                      int namelen, bool in_when, bool active,
                                      uint32_t *mask)

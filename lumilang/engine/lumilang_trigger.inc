@@ -76,6 +76,7 @@ static bool trig_grow(void **arr, uint16_t *cap, uint16_t n, size_t each, uint16
     return true;
 }
 
+/* @cost O(memories) per call; memories = s_n_trig_mem, one per picked content of the document */
 static trig_mem_t *trig_mem(uint32_t key, bool make)
 {
     for (uint16_t i = 0; i < s_n_trig_mem; i++)
@@ -120,6 +121,7 @@ static int32_t look_scale_of(lv_obj_t *o);
 static void look_image_scale(lv_obj_t *o, int32_t scale);
 
 /* An image's scale in a fade: the dip times the node's own `scale` look, never one written over the other. */
+/* @cost O(looks + slots) per call; as look_image_scale */
 static void trig_dip(trig_slot_t *s, int32_t dip)
 {
     s->dip = dip;
@@ -135,6 +137,7 @@ static int32_t trig_dip_of(lv_obj_t *o)
     return LV_SCALE_NONE;
 }
 
+/* @cost O(looks + slots) per frame; as trig_dip, which only an image's swap calls */
 static int trig_swap_frame(trig_slot_t *s, uint32_t e, lv_style_value_t *v)
 {
     uint32_t half = s->ms / 2;
@@ -152,6 +155,7 @@ static int trig_swap_frame(trig_slot_t *s, uint32_t e, lv_style_value_t *v)
 }
 
 /* Settled: the object's own opacity back, and an image its own scale. */
+/* @cost O(looks + slots) per call; as trig_dip */
 static void trig_settle(trig_slot_t *s, trig_mem_t *m)
 {
     m->phase = TM_IDLE;
@@ -161,6 +165,7 @@ static void trig_settle(trig_slot_t *s, trig_mem_t *m)
 }
 
 /* The swap's frame at `now`, set only when it differs from the last one set: a set invalidates, and an invalidated screen is redrawn. */
+/* @cost O(looks + slots) per frame; as trig_swap_frame */
 static int trig_apply(trig_slot_t *s, trig_mem_t *m, uint32_t now)
 {
     if (!s->have_base) {
@@ -201,6 +206,7 @@ static void trig_run(void)
 }
 
 /* A swap starting now. Outside a build it is drawn now, so a finger sees its first frame; inside one the first frame draws it, once the styles are on. */
+/* @cost O(looks + slots) per swap start; as trig_apply */
 static void trig_start(trig_slot_t *s, trig_mem_t *m, uint32_t now)
 {
     m->phase = TM_PLAY;
@@ -210,6 +216,7 @@ static void trig_start(trig_slot_t *s, trig_mem_t *m, uint32_t now)
 }
 
 /* Every swap and every look at `now`; whether any still moves. */
+/* @cost O(slots x looks + slots x slots + moving x entries x tracks x node_sets) per frame; slots = s_n_trig, a slot per running swap, the last term as look_draw */
 static bool trig_draw(uint32_t now)
 {
     bool moving = false;
@@ -221,12 +228,14 @@ static bool trig_draw(uint32_t now)
 }
 
 /* The heartbeat: LVGL stops refreshing a screen nothing invalidated. */
+/* @cost O(slots x looks + slots x slots + moving x entries x tracks x node_sets) per frame; as trig_draw */
 static void trig_tick_cb(lv_timer_t *t)
 {
     if (!trig_draw(lv_tick_get())) lv_timer_pause(t);
 }
 
 /* And every frame drawn is the frame at the tick it is drawn at. */
+/* @cost O(slots x looks + slots x slots + moving x entries x tracks x node_sets + looks x looks x looks x depth) per frame; as trig_draw and look_layer_guard */
 static void trig_frame_cb(lv_event_t *e)
 {
     (void) e;
@@ -302,6 +311,7 @@ static void trig_pick_turn(trig_mem_t *m, lv_obj_t *o, lumiv_t pick, bool now, u
 }
 
 /* `o` is going: its swaps go, and a pick's memory lets go of it as trig_begin() does, keeping its phase. */
+/* @cost O(slots + memories) per widget deleted; slots = s_n_trig, memories = s_n_trig_mem */
 static void trig_let_go(const lv_obj_t *o)
 {
     for (uint16_t i = s_n_trig; i-- > 0;) {
@@ -313,6 +323,7 @@ static void trig_let_go(const lv_obj_t *o)
 }
 
 /* A pick's memory, where its swaps are drawn: the screen's own label or image. */
+/* @cost O(memories) per node; as trig_mem */
 static trig_mem_t *trig_pick_mem(const ctx_t *c, lumiv_t node, bool swaps)
 {
     return swaps && c->record && !c->template_mode ? trig_mem(node_key(c, node, TRIG_PICK), true) : NULL;
@@ -333,6 +344,7 @@ static lumiv_t trig_pick_resume(trig_mem_t *m, lv_obj_t *o, lumiv_t pick, lumiv_
     return s->swapped ? want : lumiv_get(pick, m->from_branch ? LUMIK_THEN : LUMIK_ELSE);
 }
 
+/* @cost O(texts + instr + memories) per node; truthy() as expr_compiled, trig_pick_mem() as trig_mem */
 static lumiv_t trig_pick(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t pick, bool swaps)
 {
     bool now = truthy(c, pick);
@@ -350,6 +362,7 @@ static lumiv_t trig_pick(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t pick, bool
 }
 
 /* A swap already on `o`, or NULL. */
+/* @cost O(slots) per call; slots = s_n_trig */
 static trig_slot_t *trig_swap_of(lv_obj_t *o)
 {
     for (uint16_t i = 0; i < s_n_trig; i++)
@@ -358,6 +371,7 @@ static trig_slot_t *trig_swap_of(lv_obj_t *o)
 }
 
 /* A pick that flipped on a patch, on the object built for it: `want`, the branch now, fades in where both branches fade, retargeting a swap in flight. 1: a swap runs; 0: nothing moved; -1: it cuts, and the caller sets `want`. */
+/* @cost O(memories + slots) per patch; memories = s_n_trig_mem, then trig_swap_of() once */
 static int trig_pick_patch(lv_obj_t *o, lumiv_t pick, bool now, lumiv_t want)
 {
     trig_mem_t *m = NULL;
@@ -391,6 +405,7 @@ static const lv_image_dsc_t *trig_swap_pic(lumiv_t src)
 }
 
 /* An image's bound `src` on a patch: a fade-through from the static icon on glass to another, retargeted by every later patch - to a new one it lands instead, to anything else it stops and the caller cuts. False: cut. */
+/* @cost O(slots + memories) per patch; as trig_swap_of and trig_mem */
 static bool trig_swap_image(lv_obj_t *o, lumiv_t src)
 {
     trig_slot_t *s = trig_swap_of(o);
@@ -426,6 +441,7 @@ static void look_begin(bool fresh);
 static void look_forget(void);
 
 /* After a patch: the same reads a build makes, in each entry's own scope and instance. */
+/* @cost O(looks x node_sets x node_sets) per patch; as look_restate */
 static void trig_restate(ctx_t base)
 {
     s_trig_fresh = false;
@@ -434,6 +450,7 @@ static void trig_restate(ctx_t base)
 }
 
 /* The widgets go: their slots with them. The memory stays for the next build. */
+/* @cost O(slots) per screen build; each slot's swap text freed once */
 static void trig_stop(void)
 {
     for (uint16_t i = 0; i < s_n_trig; i++) free(s_trig[i].swap_text);
@@ -445,6 +462,7 @@ static void trig_stop(void)
 }
 
 /* Before a screen build, with no slot alive: a new document starts fresh; the same one keeps what the last build reached. */
+/* @cost O(slots + memories + looks + carry) per screen build; as trig_stop and look_begin */
 static void trig_begin(uint64_t doc)
 {
     trig_stop();
@@ -469,6 +487,7 @@ static void trig_end(void)
     s_trig_building = false;
 }
 
+/* @cost O(slots + carry) per document; as trig_stop and look_forget */
 static void trig_forget(void)
 {
     trig_stop();

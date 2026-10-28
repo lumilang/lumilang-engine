@@ -907,6 +907,7 @@ static shape_t *run_open(ctx_t *context, const shapes_t *group, uint16_t shape, 
 }
 
 /* A `class` a condition can change, so a shape's paint is read again on every update. */
+/* @cost O(refs) per class reference; refs <= LUMILANG_NODE_CLASSES (8), depth <= 8 */
 static bool class_is_conditional(lumiv_t ref, int depth)
 {
     if (is_cond_ref(ref)) return true;
@@ -1266,6 +1267,7 @@ static bool run_keep(char *per, uint32_t count, const run_read_t *read, shapes_r
 }
 
 /* Whether `record`'s instances may paint differently: its class holds a condition. */
+/* @cost O(refs) per run; as class_is_conditional */
 static bool run_painted(const shapes_t *group, const shape_st_t *record)
 {
     return class_is_conditional(lumiv_get(lumiv_at_scope(group->doc, record->node, group->scope), LUMIK_CLASS), 0);
@@ -3486,6 +3488,7 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
 
 /* The one child of `repeat` when it has one, and a `binding` only if `bound` and none of its names eases (an eased
  * name has a slot an instance); else none. */
+/* @cost O(names + children) per repeat; names = its `binding`'s, children = its own */
 static lumiv_t run_only(lumiv_t repeat, bool bound)
 {
     lumiv_t only = lumiv_none(), binding = lumiv_get(repeat, LUMIK_BINDING);
@@ -3533,6 +3536,7 @@ static bool run_reads_boxes(lumiv_t repeat, lumiv_t leaf)
 
 /* Whether `leaf` is a kind a run draws: a line, polygon or box, or a label whose paint is its record's (no class condition)
  * and whose `instances` texts stay within a table's 16-bit starts. */
+/* @cost O(refs) per run; as class_is_conditional */
 static bool run_leaf_kind(lumiv_t leaf, int instances)
 {
     int type = lumiv_vocab(lumiv_get(leaf, LUMIK_TYPE));

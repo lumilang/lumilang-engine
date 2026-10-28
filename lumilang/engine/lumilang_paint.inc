@@ -193,6 +193,7 @@ static void paint_delete_callback(lv_event_t *event)
 /* ----------------------------------------------------- the node's keys --- */
 
 /* Whether a class body states any of the fill's keys. */
+/* @cost O(keys) per class; keys <= 48 (schema $defs/style) */
 static bool fill_stated(lumiv_t body)
 {
     LUMIV_FOREACH(value, body) {

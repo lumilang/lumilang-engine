@@ -859,6 +859,7 @@ static uint16_t lumis_push(lumis_builder_t *b, lumilang_scope_t sc, const char *
 }
 
 /* Member `m` of an object under `pk`; a `set` action's keys are names, its values values. */
+/* @cost O(members) per object; members = a `set` action's keys, each value read once by lumis_value() */
 static __attribute__((noinline)) void lumis_visit(lumis_builder_t *b, lumis_at_t at, lumiv_t m, int pk)
 {
     if (lumiv_key(m) == LUMIK_SET && lumiv_is_obj(m) && !lumis_is_param_ref_out(m)) {
@@ -997,6 +998,7 @@ static void lumis_value(lumis_builder_t *b, lumis_at_t at, lumiv_t v, int key, i
 /* The scopes of `d` into `*t`, one block: the document's, then an instance's
  * and a copy's; a document with no `components` has the first alone, its names
  * read as written. LUMINODE_OK, or the refusal: too deep, too long a prefix, no memory. */
+/* @cost O(nodes + instances x defs x nodes) per document; nodes = the document's, each visited once by lumis_visit(), instances <= 2047 (LUMIS_MAX), the rest as lumis_instance_scope */
 static int lumis_build(const luminode_doc_t *d, lumilang_scopes_t **t, unsigned *deepest)
 {
     *t = NULL;

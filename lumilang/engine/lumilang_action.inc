@@ -425,6 +425,7 @@ static void swipes_adopt(lumiv_t doc, names_t *names, const lumilang_scopes_t *s
 
 /* KNOWN_KINDS and kind_of() (generated/lumilang_tables.h) say which node kinds
  * read a key: `wrap` once sat in the schema with no renderer reading it. @req FMT-1 */
+/* @cost O(keys) per object; keys <= 48 (schema $defs/style) */
 static void count_ignored(ctx_t *c, lumiv_t obj, unsigned kind, const char *t)
 {
     LUMIV_FOREACH(v, obj) {

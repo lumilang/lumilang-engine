@@ -576,6 +576,7 @@ static unsigned line_pt_item_count_clamped(lumiv_t item, unsigned seen, unsigned
  * expanded and literal entries counted 1 each - mirrors lumilangcheck.js's
  * count so a document that passes the checker allocates exactly what it is
  * given. @req UI-43 */
+/* @cost O(items) per line; items = one `points` array's entries, the walk stopping at LUMILANG_POINTS_MAX_EXPANDED points */
 static unsigned line_pt_expand_count(lumiv_t pts)
 {
     unsigned seen = 0;
@@ -595,6 +596,7 @@ static unsigned line_pt_expand_count(lumiv_t pts)
  * every writer (build_line_points/ticks/trend, route_take) clamps against
  * ld->n_alloc, the real allocated count, so a mismatch here truncates a
  * render rather than overflowing the allocation. @req UI-32 */
+/* @cost O(items) per line; as line_pt_expand_count */
 static unsigned line_points_needed(ctx_t *c, lumiv_t node, bool closed)
 {
     lumiv_t pts = P(c, node, LUMIK_POINTS);
@@ -632,6 +634,7 @@ static unsigned line_points_needed(ctx_t *c, lumiv_t node, bool closed)
  * line_points_needed()'s estimate; `ld` never moves after (no realloc),
  * so LVGL's event descriptors and a route/flow sibling's own reference to
  * it stay valid. @req UI-32 */
+/* @cost O(items) per line; as line_points_needed */
 static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, lv_obj_t *o, bool closed)
 {
     unsigned n_alloc = line_points_needed(c, node, closed);
@@ -662,6 +665,7 @@ static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, lv_obj_t *o, bool cl
     return ld;
 }
 
+/* @cost O(items) per line; as line_draw_alloc */
 static line_draw_t *line_draw_init(ctx_t *c, lumiv_t node, lv_obj_t *o, bool closed)
 {
     line_draw_t *ld = line_draw_alloc(c, node, o, closed);
@@ -763,7 +767,7 @@ static uint8_t line_pt_classify_repeat_axis(ctx_t *c, lumiv_t rep, int key, bool
 /* Pass 1 of build_line_points(): how many dynamic runs the expanded points need (one per
  * dynamic axis; a `repeat` block's x or y counts 1 whatever its `count`, UI-43.md) and whether
  * any references `tick`, so the caller knows which trigger to wire. @req UI-43 */
-/* @cost O(len) per point; len <= 200 */
+/* @cost O(items x len) per line; items = the points array's entries, the walk stopping at the expanded count, len <= 200 (a coordinate's text, interned once) */
 static uint8_t line_pt_classify(ctx_t *c, lumiv_t pts, unsigned n_expanded, bool *any_tick)
 {
     uint8_t n_dyn = 0;
@@ -917,7 +921,7 @@ static uint8_t line_pt_seed_repeat(ctx_t *c, line_draw_t *ld, lumiv_t rep, unsig
  * `line_pt_seed_literal()`/`_repeat()` do the two item shapes. Returns how
  * many runs it actually stored - matches `n_dyn` unless `ld->pt_expr` is
  * NULL (the allocation failed). @req UI-43 */
-/* @cost O(count x instr + xnames x names) per point; as its two seeds */
+/* @cost O(points x instr + items x xnames x names) per line; as its two seeds, the items' counts summing to points <= LUMILANG_POINTS_MAX_EXPANDED */
 static uint8_t line_pt_seed(ctx_t *c, line_draw_t *ld, lumiv_t pts, unsigned n_expanded,
                             uint8_t n_dyn)
 {
@@ -2054,7 +2058,7 @@ static void set_clip_flag(lv_obj_t *o, bool hosts_children, bool want)
     else lv_obj_remove_flag(o, LV_OBJ_FLAG_USER_3);
 }
 
-/* @cost O(rows) per node; rows <= 16 (LUMILANG_GRID_MAX_ROWS) */
+/* @cost O(children x (texts + instr)) per node; as grid_row_count, which counts the node's children (or its `each` items) before rows <= 16 (LUMILANG_GRID_MAX_ROWS) is judged */
 static void apply_cols(ctx_t *c, lumiv_t node, const char *tname, unsigned tlen,
                         flow_t *flow, int *grid_cols, int *grid_rows)
 {
@@ -2166,6 +2170,7 @@ static void no_card(lv_obj_t *obj)
  * lv_theme_default reaches directly - styling the container does not touch
  * them; an arc's track and swept part are the parts lumilang_arc.inc draws.
  * apply_style_obj() runs after this, from build(). @req UI-11 */
+/* @cost O(items) per node; a shape's line_draw_init(), as line_draw_alloc, the other kinds O(1) */
 static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
 {
     if (t == LUMIVV_ARC) {
@@ -2446,7 +2451,7 @@ static lv_obj_t *build_placeholder(ctx_t *c, lv_obj_t *parent, const char *tname
 
 /* Before anything else, so the log reads top-down like the document; a key
  * nobody reads is as unread inside a `when` patch. */
-/* @cost O(keys) per node; keys <= 48 */
+/* @cost O(patches x keys) per node; keys, patches <= 48 (schema $defs/style, a node's `when`) */
 static void report_ignored(ctx_t *c, lumiv_t node, int t, const char *tstr)
 {
     unsigned kind = kind_of(t);

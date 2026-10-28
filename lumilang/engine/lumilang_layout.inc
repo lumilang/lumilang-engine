@@ -271,7 +271,7 @@ static bool line_is_route(ctx_t *c, lumiv_t node)
 /* Counted the same way build() will place them - hidden children and a route
  * take no cell, an `each` counts once per item, at most `each_room` - or the last row lands in a
  * track that is not there. @req UI-16 */
-/* @cost O(children) per grid; children = the node's, or its `each` items <= each_room */
+/* @cost O(children x (texts + instr)) per grid; children = the node's, or its `each` items <= each_room; truthy() of each child's `hidden`, as truthy */
 static int grid_row_count(ctx_t *context, lumiv_t node, int columns, int each_room)
 {
     lumiv_t kids = lumiv_get(node, LUMIK_CHILDREN);
