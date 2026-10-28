@@ -103,7 +103,17 @@ typedef struct { shape_paint_t paint; lv_color_t color, fill; int32_t width; uin
 typedef struct { float from, to; uint32_t start, last_ms, ms; uint16_t interval; uint8_t curve; bool self, seeded; } shapes_ease_t;
 
 /* One named value of the group's `binding`: the node, its name, its value this update and its ease. */
-typedef struct { double v; shapes_ease_t ease; const char *name; uint16_t h; uint8_t len; } shapes_bind_t;
+/* `raw`: an eased value's target as the last update that read the state found it, at the ease's own float precision;
+ * a frame reads the state again only in a group reading `tick`. `read` and `raw` sit in what was tail padding. */
+typedef struct {
+    double v;        // namecheck: ok the existing field
+    shapes_ease_t ease;
+    const char *name;
+    uint16_t h;      // namecheck: ok the existing field
+    uint8_t len;     // namecheck: ok the existing field
+    bool read;
+    float raw;
+} shapes_bind_t;
 
 /* A state key a shape of the group read, as the key reader reads it, and a hash of the value the group last saw. @req UI-59 */
 typedef struct { const char *name; uint32_t sig; uint16_t s; uint8_t len; bool local; } shapes_key_t;
@@ -1465,6 +1475,7 @@ static void shapes_box(const shapes_t *group, lv_area_t *box)
 /* @cost O(areas) per patch; areas <= 4 (LUMILANG_SHAPES_DIRTY) */
 static void dirty_flush(const shapes_t *g, const shapes_dirty_t *d)
 {
+    if (!d->n) return;   /* an update that moved nothing: no style walk for the content box */
     lv_area_t cc;
     shapes_box(g, &cc);
     for (int k = 0; k < d->n; k++) {
@@ -1616,18 +1627,22 @@ static double shapes_eased(shapes_ease_t *e, lumiv_t spec, double raw, uint32_t 
 
 /* The group's named values, once per update, each through its own `ease`; the ones that moved, a bit each. */
 /* @cost O(binds x (texts + instr)) per patch; binds <= 8; bounded: binds <= 8 by the schema */
-static uint8_t shapes_bindings(ctx_t *context, shapes_t *group)
+static uint8_t shapes_bindings(ctx_t *context, shapes_t *group, bool frame)
 {
     uint8_t moved = 0;
     context->group_own = true;
     for (uint8_t index = 0; index < group->n_bind; index++) {
         shapes_bind_t *named = &group_bind(group)[index];
         lumiv_t value = lumiv_val(lumiv_at_scope(group->doc, named->h, group->scope));   /* a param binding reads its value */
-        double raw = 0.0;
-        lumiv_t number = lumiv_is_expr_binding(value) ? lumiv_none() : bound(context, value);
-        bool ok = lumiv_is_expr_binding(value) ? expr_binding_eval(context, value, 0, 0, &raw, NULL) : lumiv_is_num(number);
-        if (lumiv_is_num(number)) raw = lumiv_dbl(number);
-        if (!ok) raw = lumiv_int(lumiv_get(value, LUMIK_MIN), 0);
+        double raw = named->ease.self || lumiv_eased(value) ? named->raw : named->v;   /* no ease: its value is what it read */
+        if (!frame || group->tick || !named->read) {   /* a frame moved no state: only an ease or `tick` moves */
+            lumiv_t number = lumiv_is_expr_binding(value) ? lumiv_none() : bound(context, value);
+            bool ok = lumiv_is_expr_binding(value) ? expr_binding_eval(context, value, 0, 0, &raw, NULL) : lumiv_is_num(number);
+            if (lumiv_is_num(number)) raw = lumiv_dbl(number);
+            if (!ok) raw = lumiv_int(lumiv_get(value, LUMIK_MIN), 0);
+            named->raw = (float) raw;
+            named->read = true;
+        }
         double now = raw;
         if (named->ease.self) {
             now = shapes_eased(&named->ease, lumiv_get(value, LUMIK_EASE), raw, context->tick);
@@ -2159,7 +2174,7 @@ LUMILANG_HOT static int shapes_update(shapes_t *g, lumiv_t state, bool all, bool
     if (group_frame(g)) shapes_snap_forget(g);   /* records it placed may move */
     ctx_t c;
     shapes_ctx(g, state, &c);
-    uint8_t names = shapes_bindings(&c, g);
+    uint8_t names = shapes_bindings(&c, g, frame);   /* a frame is never keyed nor a relayout */
     bool named = names;
     g->pre_moved = false;
     uint8_t moved = keyed ? (uint8_t) (shapes_moved_keys(g, state) | (named || g->fickle ? SHAPES_KEY_BIND : 0u)) : 0xFF;
@@ -3801,7 +3816,7 @@ static __attribute__((noinline)) shapes_t *shapes_make(ctx_t *context, lv_obj_t 
     uint32_t tick = context->tick;
     context->shapes = group;
     context->tick = lv_tick_get();
-    shapes_bindings(context, group);
+    shapes_bindings(context, group, false);
     shapes_children(context, group, lumiv_get(node, LUMIK_CHILDREN));
     shapes_looks_drop(group);
     shapes_name_masks(group);
