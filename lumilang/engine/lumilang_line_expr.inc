@@ -3,14 +3,19 @@
 #error "lumilang_line_expr.inc is a part of lumilang.c, not a unit of its own"
 #endif
 
-/* The names one line_pt_expr_apply() pass resolved: its points read them through one lookup, so a name is classified
- * and resolved once a line, not once a point. Keyed by lumiexpr_name()'s pointer, one per name id. */
-#define PT_NAMES_MEMO 8   /* names a line reads: 1-3 on 1,022 example lines, 8 at most (instrument_ais); past it, per point */
+/* Names an expression resolves itself, checked before any state key. The first four read the
+ * box (a resize re-evaluates); `progress` reads the tick (every frame). @req UI-43 @req UI-44 */
+enum { PT_VW, PT_VH, PT_MM, PT_PCT, PT_PROGRESS, PT_N_RESERVED };
+static const char *const PT_EXPR_RESERVED[PT_N_RESERVED] = { "vw", "vh", "mm", "pct", "progress" };
+
+/* The names one line_pt_expr_apply() pass read, as the Q16 numbers the evaluator runs on: a name is classified and read
+ * once a line (a box name once an axis), not once a point. Keyed by lumiexpr_name()'s pointer, one per name id. */
+#define POINT_NAMES_MEMO 8   /* names a line reads: 1-3 on 1,022 example lines, 8 at most (instrument_ais); past it, per expression */
+#define POINT_ANY_AXIS 2     /* an entry both axes read: a state key or `pct` */
 typedef struct {
-    const char *nm[PT_NAMES_MEMO];
-    double v[PT_NAMES_MEMO];
-    int8_t res[PT_NAMES_MEMO];   /* its reserved name (PT_VW..), read per point; -1: resolved, in v[] */
-    bool found[PT_NAMES_MEMO];
+    const char *nm[POINT_NAMES_MEMO];
+    q16_t raw[POINT_NAMES_MEMO];      /* a state key absent is 0 */
+    uint8_t axis[POINT_NAMES_MEMO];   /* the axis a box name was read for, or POINT_ANY_AXIS */
     uint8_t n;
 } pt_names_t;
 
@@ -22,13 +27,7 @@ typedef struct {
     lumiexpr_lookup_fn inner;
     void *inner_user;
     const lumiexpr_t *tx;         /* the expression being evaluated: a ctx_t lookup memoises its names through it */
-    pt_names_t *names;         /* this pass's resolved names, NULL for none */
 } pt_expr_lookup_ctx_t;
-
-/* Names an expression resolves itself, checked before any state key. The first four read the
- * box (a resize re-evaluates); `progress` reads the tick (every frame). @req UI-43 @req UI-44 */
-enum { PT_VW, PT_VH, PT_MM, PT_PCT, PT_PROGRESS, PT_N_RESERVED };
-static const char *const PT_EXPR_RESERVED[PT_N_RESERVED] = { "vw", "vh", "mm", "pct", "progress" };
 
 /* @cost O(1) per call; bounded: the reserved-name table is fixed */
 static int pt_expr_reserved(const char *name, unsigned len)
@@ -38,20 +37,30 @@ static int pt_expr_reserved(const char *name, unsigned len)
     return k;
 }
 
-_Static_assert(PT_VW == 0 && PT_VH == 1, "pt_expr_reserved_value() compares PT_VW/PT_VH with the axis (0 = x, 1 = y)");
+_Static_assert(PT_VW == 0 && PT_VH == 1, "reserved_name_number() compares PT_VW/PT_VH with the axis (0 = x, 1 = y)");
 
-static double pt_expr_reserved_value(int k, const pt_expr_lookup_ctx_t *lc)
+/* A reserved name's number in Q16: its exact quotient rounded once by the evaluator's own `/`, to nearest and ties to
+ * even, as q16_of_double() rounded the double the name was before. */
+/* @cost O(1) per call */
+static q16_t reserved_name_number(int reserved, const pt_expr_lookup_ctx_t *context)
 {
-    int32_t own = lc->axis ? lc->box_h : lc->box_w;
-    switch (k) {
+    int64_t numerator, divisor = context->axis ? context->box_h : context->box_w;
+    switch (reserved) {
     case PT_VW:
     case PT_VH:  /* the other axis's size as percent of this one; 1 on its own axis */
-        if (k == lc->axis) return 1.0;
-        return own > 0 ? (double) (k ? lc->box_h : lc->box_w) / own : 0.0;
-    case PT_MM:  return own > 0 ? (double) mm_milli_px(1000) * 100.0 / own : 0.0;
-    case PT_PCT: return 1.0;  /* `N%` is N itself, not UI-42's global n/100 */
-    default:     return lc->period_ms > 0 ? (double) (lc->tick % lc->period_ms) / (double) lc->period_ms : 0.0;
+        if (reserved == context->axis) return Q16_ONE;
+        numerator = reserved ? context->box_h : context->box_w;
+        break;
+    case PT_MM:  numerator = (int64_t) mm_milli_px(1000) * 100; break;
+    case PT_PCT: return Q16_ONE;  /* `N%` is N itself, not UI-42's global n/100 */
+    default:
+        divisor = context->period_ms;
+        numerator = divisor ? context->tick % context->period_ms : 0;
+        break;
     }
+    /* q16_divide() written out: a third caller of it makes -Os outline it from lumiexpr_run() */
+    uint64_t top = q16_magnitude(numerator) << 16;
+    return divisor > 0 ? q16_divide_wide(top >> 48, top << 16, (uint64_t) divisor << 16, numerator < 0) : 0;
 }
 
 /* The names `e` mentions: bit k for reserved name k, bit PT_N_RESERVED for a state key. */
@@ -174,34 +183,61 @@ static double pt_expr_inner(const pt_expr_lookup_ctx_t *lc, const char *name, un
     return 0.0;
 }
 
-/* @cost O(1) per lookup; bounded: the reserved-name table and PT_NAMES_MEMO are fixed */
+/* A point expression's name at a build: a reserved name's Q16 number, else the caller's own lookup. */
+/* @cost O(1) per lookup; bounded: the reserved-name table is fixed */
 static double pt_expr_lookup(void *user, const char *name, unsigned len, bool *found)
 {
     const pt_expr_lookup_ctx_t *lc = user;
-    pt_names_t *m = lc->names;
-    uint8_t k = 0;
-    while (m && k < m->n && m->nm[k] != name) k++;
-    bool hit = m && k < m->n;
-    int r = hit ? m->res[k] : pt_expr_reserved(name, len);
-    if (hit && r < 0) {
-        *found = m->found[k];
-        return m->v[k];
+    int reserved = pt_expr_reserved(name, len);
+    if (reserved < 0) return pt_expr_inner(lc, name, len, found);
+    *found = true;
+    return q16_to_double(reserved_name_number(reserved, lc));
+}
+
+/* Name `name_index` of `expression` as the evaluator reads it, in Q16: a reserved name from the box or the tick, else a
+ * state key through the caller's lookup, absent as 0; kept in `memo` but for `progress`, whose period is its own. */
+/* @cost O(1) per call; bounded: POINT_NAMES_MEMO and the reserved-name table are fixed */
+static q16_t point_name_number(const lumiexpr_t *expression, uint8_t name_index, const pt_expr_lookup_ctx_t *context,
+                               pt_names_t *memo)
+{
+    unsigned length = 0;
+    const char *name = lumiexpr_name(expression, name_index, &length);
+    for (uint8_t at = 0; at < memo->n; at++)
+        if (memo->nm[at] == name && (memo->axis[at] == POINT_ANY_AXIS || memo->axis[at] == context->axis))
+            return memo->raw[at];
+    int reserved = pt_expr_reserved(name, length);
+    bool found = reserved >= 0;
+    q16_t raw = found ? reserved_name_number(reserved, context) : q16_of_double(pt_expr_inner(context, name, length, &found));
+    if (!found) raw = 0;
+    if (reserved != PT_PROGRESS && memo->n < POINT_NAMES_MEMO) {
+        memo->nm[memo->n] = name;
+        memo->raw[memo->n] = raw;
+        memo->axis[memo->n++] = reserved >= 0 && reserved < PT_PCT ? context->axis : POINT_ANY_AXIS;
     }
-    double v;
-    if (r >= 0) {
-        *found = true;
-        v = pt_expr_reserved_value(r, lc);
-    } else {
-        v = pt_expr_inner(lc, name, len, found);
-    }
-    if (m && !hit && k < PT_NAMES_MEMO) {
-        m->nm[k] = name;
-        m->res[k] = (int8_t) r;
-        m->v[k] = v;
-        m->found[k] = *found;
-        m->n++;
-    }
-    return v;
+    return raw;
+}
+
+/* `expression`'s names into `named`. */
+/* @cost O(xnames) per expression; xnames <= 8 (LUMIEXPR_MAX_NAMES) */
+static void point_names_read(const lumiexpr_t *expression, const pt_expr_lookup_ctx_t *context, pt_names_t *memo,
+                             q16_t *named)
+{
+    for (uint8_t name_index = 0; name_index < expression->n_names; name_index++)
+        named[name_index] = point_name_number(expression, name_index, context, memo);
+}
+
+/* The outermost read, as lumiexpr_read_names_outer(): it holds the state keys read, so each is read once. Out of line,
+ * so line_pt_expr_apply()'s frame does not carry them. @req UI-58 */
+/* @cost O(xnames) per expression; xnames <= 8 (LUMIEXPR_MAX_NAMES) */
+static __attribute__((noinline)) void point_names_read_outermost(const lumiexpr_t *expression,
+                                                                 const pt_expr_lookup_ctx_t *context, pt_names_t *memo,
+                                                                 q16_t *named)
+{
+    lumis_xr_t keys_read;
+    keys_read.n = keys_read.used = 0;
+    s_xr = &keys_read;
+    point_names_read(expression, context, memo, named);
+    s_xr = NULL;
 }
 
 /* Clamped into its coordinate's range: 0-100, a polar radius 0-50, an angle only finite. */
@@ -210,6 +246,13 @@ static double line_pt_clamp(bool polar, uint8_t coord, double v)
     if (polar && coord) return isfinite(v) ? v : 0.0;
     v = line_pt_clamp_pct(v);
     return polar && v > 50.0 ? 50.0 : v;
+}
+
+/* Coordinate `at` of src[], already clamped. Out of line: a third caller of line_src() made -Os outline it from
+ * line_project(), every line's projection. */
+static __attribute__((noinline)) void line_point_set(line_draw_t *line, unsigned at, float value)
+{
+    line_src(line)[at] = value;
 }
 
 /* One coordinate of point `idx` into src[], clamped as line_pt_clamp() does (src[] is float, so clamping it is the
@@ -221,7 +264,19 @@ static void line_pt_put(line_draw_t *ld, uint8_t idx, uint8_t coord, lumiexpr_nu
         v = !(v >= 0) ? 0 : !(v <= 100) ? 100 : v;
         if (polar && v > 50) v = 50;
     }
-    line_src(ld)[2 * idx + coord] = isfinite(v) ? (float) v : 0.0f;
+    line_point_set(ld, 2u * idx + coord, isfinite(v) ? (float) v : 0.0f);
+}
+
+/* line_pt_put() of an evaluation's Q16 number: the clamp is made on the integer (0-100 and 50 are exact in float), then one
+ * conversion. */
+static void line_point_put_q16(line_draw_t *line, uint8_t point, uint8_t coordinate, q16_t raw)
+{
+    bool polar = line->polar >> point & 1u;
+    if (!(polar && coordinate)) {
+        raw = raw < 0 ? 0 : raw > 100 * Q16_ONE ? 100 * Q16_ONE : raw;
+        if (polar && raw > 50 * Q16_ONE) raw = 50 * Q16_ONE;
+    }
+    line_point_set(line, 2u * point + coordinate, lumiexpr_number_of_raw(raw));
 }
 
 /* line_pt_expr_apply()'s lookup for the tick and resize triggers: `ld`'s repeat identity stands in for the ctx_t. */
@@ -253,14 +308,20 @@ static bool line_pt_expr_apply(line_draw_t *ld, int32_t w, int32_t h,
         if (eased_only && !pe->eased) continue;
         pt_expr_lookup_ctx_t lc = { .box_w = w, .box_h = h, .axis = pe->coord,
                                     .tick = tick, .period_ms = pe->period_ms, .inner = lookup,
-                                    .inner_user = user, .tx = &pe->pool->expr, .names = &names };
+                                    .inner_user = user, .tx = &pe->pool->expr };
+        const lumiexpr_t *expression = &pe->pool->expr;
+        q16_t named[LUMIEXPR_MAX_NAMES];
+        if (expression->valid && expression->n_names) {
+            if (s_xr) point_names_read(expression, &lc, &names, named);
+            else point_names_read_outermost(expression, &lc, &names, named);
+        }
         uint8_t n = pe->count ? pe->count : 1;
         for (uint8_t j = 0; j < n; j++) {
             int32_t i = (n == 1) ? pe->pt_idx : j;
             int32_t total = (n == 1) ? ld->n : n;
-            lumiexpr_num_t v = lumiexpr_eval_num(&pe->pool->expr, i, total, tick, pt_expr_lookup, &lc);
             s_point_evals++;
-            line_pt_put(ld, (uint8_t) (pe->pt_idx + j), pe->coord, v);
+            q16_t raw = expression->valid ? lumiexpr_run(expression, i, total, tick, named) : 0;
+            line_point_put_q16(ld, (uint8_t) (pe->pt_idx + j), pe->coord, raw);
         }
     }
     /* Every point, as the box stands now - not only the ones whose source moved. */

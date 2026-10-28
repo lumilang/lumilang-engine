@@ -845,16 +845,21 @@ double lumiexpr_eval(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tic
     return q16_to_double(lumiexpr_evaluate_q16(e, i, total, tick, lookup, user));
 }
 
-/* @cost O(instr) per eval; instr <= 64 */
-lumiexpr_num_t lumiexpr_eval_num(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick,
-                           lumiexpr_lookup_fn lookup, void *user)
+/* `raw` as the float a line's point keeps: rounded once. */
+static lumiexpr_num_t lumiexpr_number_of_raw(q16_t raw)
 {
-    q16_t raw = lumiexpr_evaluate_q16(e, i, total, tick, lookup, user);
 #if defined(__riscv) && !defined(__riscv_flen)   /* no FPU (c3) */
     return q16_to_float(raw);
 #else   /* an int32 converts in one FPU instruction; the scale is exact, a power of two */
     return (raw == (int32_t) raw ? (lumiexpr_num_t) (int32_t) raw : (lumiexpr_num_t) raw) * (1.0f / Q16_ONE);
 #endif
+}
+
+/* @cost O(instr) per eval; instr <= 64 */
+lumiexpr_num_t lumiexpr_eval_num(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick,
+                           lumiexpr_lookup_fn lookup, void *user)
+{
+    return lumiexpr_number_of_raw(lumiexpr_evaluate_q16(e, i, total, tick, lookup, user));
 }
 
 /* @cost O(xnames + instr) per eval; xnames <= 8, instr <= 64 */
