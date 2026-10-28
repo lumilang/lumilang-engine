@@ -186,6 +186,45 @@ static bool image_shows_static(lv_obj_t *o)
     return picture_source(o) && !event_user_data(o, image_block_free) && !event_user_data(o, icon_hold_free);
 }
 
+/* The static icon a patch's `src` names, where a swap may land it: NULL cuts. */
+static const lv_image_dsc_t *trig_swap_pic(lumiv_t src)
+{
+    unsigned len = 0;
+    const char *str = lumiv_is_str(src) ? lumiv_span(src, &len) : NULL;
+    bool fades = str && !image_is_link(str, len) && !s_local_pass && trig_state_motion().ms > 1;
+    return fades ? image_icon_static(src) : NULL;
+}
+
+/* An image's bound `src` on a patch: a fade-through from the static icon on glass to another, retargeted by every later patch - to a new one it lands instead, to anything else it stops and the caller cuts. False: cut. */
+/* @cost O(slots + memories) per patch; as trig_swap_of and trig_mem */
+static bool trig_swap_image(lv_obj_t *o, lumiv_t src)
+{
+    trig_slot_t *s = trig_swap_of(o);
+    trig_mem_t *m = s ? slot_mem(s) : NULL;
+    bool running = m && m->phase == TM_PLAY;
+    const lv_image_dsc_t *pic = trig_swap_pic(src);
+    if (!pic) {
+        if (running) trig_settle(s, m);
+        return false;
+    }
+    if (running) {
+        s->swap_pic = pic;
+        if (s->swapped) picture_set_source(o, pic);
+        return true;
+    }
+    if (!image_shows_static(o) || picture_source(o) == pic) return false;
+    if (!s) {
+        m = trig_mem((uint32_t) (uintptr_t) o * 2654435761u | TRIG_PICK, true);
+        s = trig_swap_slot(o, m, src);
+        if (!s) return false;
+    }
+    s->swap_pic = pic;
+    s->swapped = false;
+    m->flags |= MEM_SEEN;
+    trig_start(s, m, lv_tick_get());
+    return true;
+}
+
 /* An icon by name; `sha256:` is not delivered (PLG-95) and draws its placeholder quietly. */
 static const lv_image_dsc_t *image_icon(lumiv_t v, lumilang_icon_t *held)
 {

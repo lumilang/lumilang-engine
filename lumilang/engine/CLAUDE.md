@@ -110,7 +110,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `lumilang_shapes.inc` — a `shapes` group drawing its children itself; not a `line`.
 - `lumilang_scale.inc` — a `scale` written as a `shapes` group over its own document: its ticks and numbers as repeats for its box and look, written again when either moves, its ring or line, how far it paints past its box; not a needle (`lumilang_dial.inc`) or how a group draws (`lumilang_shapes.inc`).
 - `lumilang_ink.inc` — what a subtree paints, invalidated when a gate tears it down or builds it; not drawing it.
-- `lumilang_image.inc` — the `image` node: blocks, inline images, icons by name, link slots, tint; not where an icon's bytes live.
+- `lumilang_image.inc` — the `image` node: blocks, inline images, icons by name, link slots, tint, and the fade-through of a patched `src`; not where an icon's bytes live.
 - `lumilang_screen.inc` — mixed: split pending
   - size classes a resolution resolves to; what survives a screen replacement
   - screen chrome settings: safe and bar inset, nav mode, last report
