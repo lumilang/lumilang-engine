@@ -150,6 +150,8 @@ typedef struct line_draw_s {
         lumiv_t repeat_binding;
         lumiv_t packed_pts;   /* `packed`: the literal pairs are read from this document node, which outlives the line (widgets
                             * go before the tree, adopt_screen()); such a line has no expressions, so no repeat_binding */
+        struct { const luminode_doc_t *none; const uint16_t *pairs; } kept;   /* `packed` with no document: pairs a
+                                                                             * shapes group keeps (shape_load()) */
     };
     bool packed;
     uint8_t repeat_i;
@@ -181,6 +183,17 @@ typedef struct line_draw_s {
 static inline float *line_src(const line_draw_t *ld)
 {
     return ld->projects && !ld->packed ? (float *) (ld->pt + ld->n_alloc) : NULL;
+}
+
+/* Pair `index` of a packed line, from its document node or, with none, from the pairs its group keeps. */
+static inline void line_packed_pair(const line_draw_t *line, unsigned index, uint16_t *across, uint16_t *down)
+{
+    if (line->kept.none) {
+        luminode_packed_pair(line->packed_pts.d, line->packed_pts.h, index, across, down);
+        return;
+    }
+    *across = line->kept.pairs[2u * index];
+    *down = line->kept.pairs[2u * index + 1u];
 }
 
 /* The shorter side, which a polar point's radius and a clip's corner (line_fill_clip_build()) are clamped by. */
@@ -386,7 +399,7 @@ static void line_point_q16(const line_draw_t *ld, int32_t w, int32_t h, int inde
 {
     if (ld->packed) {
         uint16_t u = 0, v = 0;   // namecheck: ok u, v: line_project's own packed-coordinate names
-        luminode_packed_pair(ld->packed_pts.d, ld->packed_pts.h, (unsigned) index, &u, &v);
+        line_packed_pair(ld, (unsigned) index, &u, &v);
         if (exact) {
             *x = line_packed_q16(u, w);
             *y = line_packed_q16(v, h);
@@ -427,7 +440,7 @@ static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
     for (int index = 0; index < ld->n; index++) {
         if (ld->packed && ints) {
             uint16_t u = 0, v = 0;
-            luminode_packed_pair(ld->packed_pts.d, ld->packed_pts.h, (unsigned) index, &u, &v);
+            line_packed_pair(ld, (unsigned) index, &u, &v);
             lv_point_precise_t point = line_px_point(u, v, w, h);
             moved |= point.x != ld->pt[index].x || point.y != ld->pt[index].y;
             ld->pt[index] = point;
@@ -481,7 +494,7 @@ static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
         float a, b, x, y;
         uint16_t u = 0, v = 0;
         if (ld->packed) {
-            luminode_packed_pair(ld->packed_pts.d, ld->packed_pts.h, (unsigned) k, &u, &v);
+            line_packed_pair(ld, (unsigned) k, &u, &v);
             if (ints) {
                 lv_point_precise_t point = line_px_point(u, v, w, h);
                 moved |= point.x != ld->pt[k].x || point.y != ld->pt[k].y;
@@ -498,8 +511,8 @@ static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
             x = (50.0f + a * fx_sin_f(b + 90.0f)) * (float) w / 100.0f;
             y = (50.0f + a * fx_sin_f(b)) * (float) h / 100.0f;
         } else if (ld->packed) {   /* hundredths of a percent: an exact product, one rounding */
-            x = (float) ((int32_t) u * w) / 10000.0f;
-            y = (float) ((int32_t) v * h) / 10000.0f;
+            x = (float) ((int64_t) u * w) / 10000.0f;   /* 64-bit: a box past 214748 px must not overflow */
+            y = (float) ((int64_t) v * h) / 10000.0f;
         } else {
             x = a * (float) w / 100.0f;
             y = b * (float) h / 100.0f;
