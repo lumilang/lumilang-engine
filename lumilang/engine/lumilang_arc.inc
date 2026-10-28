@@ -201,7 +201,7 @@ static void arc_turn(lv_obj_t *object)
         s_arc_turn.object = object;
     }
     if (dx == 0 && dy == 0) return;
-    float angle = drag_wrap360(fx_atan2_f((float) dy, (float) dx));
+    float angle = drag_angle(dx, dy);
     drag_axis_t axis = arc_axis(arc);
     s_arc_turn.run = landing ? drag_land(&axis, angle)
                              : drag_step(&axis, s_arc_turn.run, drag_frac(&axis, drag_turn(s_arc_turn.angle, angle)));

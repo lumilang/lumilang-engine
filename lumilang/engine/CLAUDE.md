@@ -127,12 +127,12 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `lumilang_drag.inc` — the drag gesture: press, move, release, its ease and readout; not a grab area or local storage.
 - `lumilang_scene3d.inc` — a `shapes` group with a `camera`: its 3D items projected, culled, shaded, sorted, drawn and pressed on the panel, and the scene limits; not a 2D shape.
 - `lumilang_python.inc` — a document's `script` (PLG-102, only under PANEL_PYTHON): its start, stop, frame timer and the state it reads and writes; not the interpreter (`plugin/caps/cap_python`).
-- `lumilang_drag_math.h` — a drag's arithmetic, LVGL-free; not gesture state or a grab area.
+- `lumilang_drag_math.h` — a drag's arithmetic, LVGL-free, its polar read in integers from the pixel offsets; not gesture state or a grab area.
 - `lumilang_zone_math.h` — a grab area's geometry, LVGL-free; not a drag's value.
 - `lumilang_keyboard_math.h` — the keyboard's model, LVGL-free: layouts per language, pages, key geometry, multi-tap, the UTF-8 edits a key makes; not drawing or pressing.
 - `lumilang_hit_math.h` — a hit shape's integer arithmetic (convexity, point in a union), LVGL-free; not the document's syntax.
 - `lumilang_expr.h` — the expression evaluator's public API and ownership rule; not its opcodes.
-- `lumilang_math.h` — the sine table and trig, roots, log2 and exp2 in Q16 fixed point, a decimal on the Q16 grid, a packed line point's percent of a box in integers, the float trig a line and a drag use, lroundf inline, fmodf, roundf and a turn's steps from the float's bits; LVGL-free, one copy for every caller; not a memo or the theme's colour maths.
+- `lumilang_math.h` — the sine table and trig, roots, log2 and exp2 in Q16 fixed point, a decimal on the Q16 grid, a packed line point's percent of a box in integers, a drag's angle from pixel offsets, the float sine a line uses, lroundf inline, fmodf, roundf and a turn's steps from the float's bits; LVGL-free, one copy for every caller; not a memo or the theme's colour maths.
 - `../include/lumilang_imath.h` — integer maths (square root) for units that take no float; nothing with floating point.
 - `../include/lumilang_icons.h` — the icon store a firmware sets: get, streamed put, release, hint, reclaim; not an icon.
 - `lumilang_dump.c` — the widget tree as one JSON line per widget; not rendering.

@@ -19,7 +19,7 @@ Counts are instances in `lumilang/examples` (143 documents on 2026-10-25) after
 
 | Kind | Engine | Spec | Instances | Tested today by |
 |---|---|---|---|---|
-| `drag.x`/`drag.y` absolute | `lumilang_drag.inc` `drag_value_at` (272), `lumilang_drag_math.h` `drag_coords` (260) | SPEC §6 Drag, UI-57 | x 13, y 4 | `test_drag_gesture.mjs` on a hand-made 200 px slider |
+| `drag.x`/`drag.y` absolute | `lumilang_drag.inc` `drag_value_at` (272), `lumilang_drag_math.h` `drag_coordinates` (302) | SPEC §6 Drag, UI-57 | x 13, y 4 | `test_drag_gesture.mjs` on a hand-made 200 px slider |
 | `drag.x`/`drag.y` relative, `travel` | `drag_relative`, `drag_written` | UI-57 | x 7, y 23; 26 with `travel` | same |
 | `drag.angle` absolute, limited sweep | `drag_angle_step` (156), `drag_land` (89), `drag_blend` (149) | UI-57, UI-68 | 6 | `test_lumilang_drag.c` synthetic paths |
 | `drag.angle` relative / full turn / `cyclic` | same | UI-57 | 9 / 2 / 3 | same |

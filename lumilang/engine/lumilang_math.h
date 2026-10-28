@@ -1,6 +1,6 @@
 /* Trig in degrees from one table (5.1e-5), as the Q16 fixed point the expression evaluator computes in (UI-42) and as
- * the float or double a line, a dial or a drag computes in: atan2, asin, acos, sqrt, hypot, log2 and exp2 in Q16, float's
- * atan2/hypot for a drag. Not libm: an esp32c3 has no FPU, an esp32s3 single precision only, and fixed point gives the
+ * the float or double a line or a dial computes in: atan2, asin, acos, sqrt, hypot, log2 and exp2 in Q16, atan2 in degrees
+ * x 2^24 for a drag's angle. Not libm: an esp32c3 has no FPU, an esp32s3 single precision only, and fixed point gives the
  * same bits on every target. A packed line point's percent of a box, a document's decimal as Q16, libm's rounding and
  * remainder in integers.
  * @req UI-42 */
@@ -173,38 +173,6 @@ LUMIM_CALL float fx_sin_f(float a)
     return fx_sin_u(lumilang_round_float(a * FX_STEPS));
 }
 
-/* atan(t) for t in [0, 1], radians: Cephes' atanf, one reduction about tan(pi/8). */
-LUMIM_FN float fx_atan01(float t)
-{
-    float base = 0.0f;
-    if (t > 0.41421356f) {
-        base = 0.78539816f;
-        t = (t - 1.0f) / (t + 1.0f);
-    }
-    float z = t * t;
-    return base + (((8.05374449538e-2f * z - 1.38776856032e-1f) * z + 1.99777106478e-1f) * z - 3.33329491539e-1f) * z * t + t;
-}
-
-LUMIM_CALL float fx_atan2_f(float y, float x)
-{
-    if (y != y || x != x || (y == 0.0f && x == 0.0f)) return 0.0f;
-    float ay = fabsf(y), ax = fabsf(x), mx = ay > ax ? ay : ax, mn = ay > ax ? ax : ay;
-    float deg = fx_atan01(isinf(mx) ? (isinf(mn) ? 1.0f : 0.0f) : mn / mx) * 57.2957795f;
-    if (ay > ax) deg = 90.0f - deg;
-    if (x < 0.0f) deg = 180.0f - deg;
-    return y < 0.0f ? -deg : deg;
-}
-
-LUMIM_CALL float fx_hypot_f(float x, float y)
-{
-    float ax = fabsf(x), ay = fabsf(y), mx = ax > ay ? ax : ay, mn = ax > ay ? ay : ax;
-    if (!(mx > 0.0f)) return 0.0f;
-    if (isinf(mx)) return mx;
-    if (mx > 1e-18f && mx < 1e18f) return sqrtf(ax * ax + ay * ay);   /* no square over- or underflows here */
-    float r = mn / mx;
-    return mx * sqrtf(1.0f + r * r);
-}
-
 /* ------------------------------------------------------ Q16 fixed point --- */
 /* A number as value x 2^16 in an int64 (its `raw`): the expression evaluator's (UI-42). Every rounding to the grid
  * is to nearest, ties to even. A caller keeps |raw| <= 2^62, so a sum or a rounding step never overflows. */
@@ -230,13 +198,13 @@ LUMIM_FN double q16_to_double(int64_t raw)
     return value;
 }
 
-/* raw / 2^16 as a float, rounded to nearest, ties to even, as (float) raw / 65536 is: from its bits, for a target
- * without an FPU (c3), where the conversion and the multiply are soft-float calls. */
-LUMIM_FN float q16_to_float(int64_t raw)
+/* raw / 2^`fraction` as a float, rounded to nearest, ties to even, as (float) raw / 2^fraction is: from its bits, for a
+ * target without an FPU (c3), where the conversion and the multiply are soft-float calls. fraction 0..62. */
+LUMIM_FN float fixed_to_float(int64_t raw, int fraction)
 {
     uint64_t magnitude = raw < 0 ? 0 - (uint64_t) raw : (uint64_t) raw;
     if (!magnitude) return 0.0f;
-    int top = 63 - __builtin_clzll(magnitude), exponent = top - 16 + 127;   /* top 0..63: a normal float */
+    int top = 63 - __builtin_clzll(magnitude), exponent = top - fraction + 127;   /* a normal float */
     uint32_t mantissa, bits;
     if (top <= 23) {
         mantissa = (uint32_t) magnitude << (23 - top);
@@ -255,6 +223,9 @@ LUMIM_FN float q16_to_float(int64_t raw)
     memcpy(&value, &bits, sizeof value);
     return value;
 }
+
+/* raw / 2^16 as a float: (float) raw / 65536 without the soft-float calls. */
+LUMIM_FN float q16_to_float(int64_t raw) { return fixed_to_float(raw, 16); }
 
 /* `numerator` / `divisor` rounded to nearest, ties to even; `divisor` not 0, |numerator| < 2^63. */
 LUMIM_FN int64_t q16_divide_round(int64_t numerator, int64_t divisor)
@@ -291,17 +262,17 @@ static const int32_t FIXED_ARCTANGENT_STEPS[28] = {
     469367, 234684, 117342, 58671, 29335, 14668, 7334, 3667, 1833, 917, 458, 229, 115, 57, 29, 14, 7,
 };
 
-/* The angle of (y, x) in degrees, Q16, in (-180, 180]; 0 at the origin. `y` and `x` share any scale. CORDIC over
- * 29 significant bits: within 1.2e-5 degrees, no division. */
-LUMIM_CALL q16_t fixed_arctangent_two_q16(int64_t y, int64_t x)
+/* The angle of (y, x) in degrees x 2^24, in (-180, 180]; 0 at the origin. `y` and `x` share any scale. CORDIC over
+ * 29 significant bits: within 2e-6 degrees, no division. */
+LUMIM_CALL int64_t fixed_arctangent_two_q24(int64_t y, int64_t x)
 {
     uint64_t up = y < 0 ? 0 - (uint64_t) y : (uint64_t) y, across = x < 0 ? 0 - (uint64_t) x : (uint64_t) x;
     if (!up && !across) return 0;
-    q16_t degrees;
+    int64_t degrees;
     if (!up) {
         degrees = 0;
     } else if (!across) {
-        degrees = 90 * Q16_ONE;
+        degrees = (int64_t) 90 << 24;
     } else {
         int shift = 63 - __builtin_clzll(up > across ? up : across) - 28;   /* the larger in [2^28, 2^29) */
         int32_t vector_x = (int32_t) (shift > 0 ? across >> shift : across << -shift);
@@ -318,11 +289,14 @@ LUMIM_CALL q16_t fixed_arctangent_two_q16(int64_t y, int64_t x)
                 angle -= FIXED_ARCTANGENT_STEPS[step];
             }
         }
-        degrees = q16_shift_round(angle, 8);
+        degrees = angle;
     }
-    if (x < 0) degrees = 180 * Q16_ONE - degrees;
+    if (x < 0) degrees = ((int64_t) 180 << 24) - degrees;
     return y < 0 ? -degrees : degrees;
 }
+
+/* fixed_arctangent_two_q24() in Q16, rounded to nearest, ties to even. */
+LUMIM_CALL q16_t fixed_arctangent_two_q16(int64_t y, int64_t x) { return q16_shift_round(fixed_arctangent_two_q24(y, x), 8); }
 
 /* round(sqrt(value)), bit by bit: no division. */
 LUMIM_FN uint64_t integer_square_root_64(uint64_t value)

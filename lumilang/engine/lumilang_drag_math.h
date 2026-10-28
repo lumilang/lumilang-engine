@@ -1,5 +1,5 @@
 #pragma once
-/* A drag's arithmetic, LVGL-free: positions are 0-100 of the content box; a polar drag reads a radius (50 = the edge of the shorter side) and an angle in degrees, 0 at three o'clock, clockwise. Single precision: the S3's FPU does it, double is soft-float. @req UI-57 */
+/* A drag's arithmetic, LVGL-free: positions are 0-100 of the content box; a polar drag reads a radius (50 = the edge of the shorter side) and an angle in degrees, 0 at three o'clock, clockwise. A value is single precision (the S3's FPU does it, double is soft-float); the finger's polar read is integers, from its pixel offsets. @req UI-57 */
 #include <float.h>
 #include <math.h>
 #include <stdbool.h>
@@ -92,12 +92,6 @@ static inline float drag_land(const drag_axis_t *a, float angle)
     float sweep = drag_sweep(a), t = drag_wrap360(angle - a->min_angle);
     if (t >= (sweep + 360.0f) / 2.0f) t -= 360.0f;
     return drag_from_frac(a, t / sweep);
-}
-
-/* A finger `radius` (0-100, 50 the content box's shorter side `diam` px) out, in radii of the touch area: the `box` px across grown by `pad` px on every side, which is the knob's own, so the turn owns all of it. */
-static inline float drag_rho(float radius, float diam, float box, float pad)
-{
-    return (radius / 50.0f * diam - 2.0f * pad) / box;
 }
 
 /* Turn's share by `rho` radii from the centre: 1 inside, 0 from 2 out, (u^2 + u^3) / 2 between: the height wins from 1.25 radii (#1268), and a finger just outside the ring still mostly turns. @req UI-68 */
@@ -268,11 +262,23 @@ static inline float drag_ease_target(const drag_axis_t *a, float live, float to)
     return to;
 }
 
-/* A finger's offset (dx, dy) px from a knob's centre, `diam` px across: its radius (50 = the rim) and angle. */
-static inline void drag_polar(float dx, float dy, float diam, float *r, float *angle)
+/* A finger `dx`, `dy` half px from a knob's centre (any common scale for an angle): its angle in degrees, 0 at three o'clock, clockwise, [0, 360). */
+static inline float drag_angle(int32_t dx, int32_t dy)
 {
-    *r = fx_hypot_f(dx, dy) * 100.0f / diam;
-    *angle = drag_wrap360(fx_atan2_f(dy, dx));
+    int64_t degrees = fixed_arctangent_two_q24(dy, dx);
+    return fixed_to_float(degrees < 0 ? degrees + ((int64_t) 360 << 24) : degrees, 24);
+}
+
+/* A finger `dx`, `dy` half px (each under 2^30) out, in integers and then rounded once to float: its `radius` (50 = the
+ * rim of a knob `diameter` px across), and `touch_radii` (rho, unless NULL), its distance in radii of the touch area: the `box` px across
+ * grown by `pad` px on every side, which is the knob's own, so the turn owns all of it. */
+static inline void drag_reach(int32_t dx, int32_t dy, int32_t diameter, int32_t box, int32_t pad, float *radius, float *touch_radii)
+{
+    uint64_t sum = (uint64_t) ((int64_t) dx * dx) + (uint64_t) ((int64_t) dy * dy);
+    int scale = sum ? (61 - (63 - __builtin_clzll(sum))) / 2 : 30;   /* sum << 2 scale is in [2^60, 2^62) */
+    int64_t root = (int64_t) integer_square_root_64(sum << (2 * scale));   /* the distance x 2^scale, in half px */
+    *radius = fixed_to_float(q16_divide_round(root * 50 * 256, diameter), scale + 8);
+    if (touch_radii) *touch_radii = fixed_to_float(q16_divide_round((root - ((int64_t) 2 * pad << scale)) * 256, box), scale + 8);
 }
 
 #include "lumilang_zone_math.h"
@@ -287,14 +293,31 @@ static inline drag_box_t drag_area(drag_box_t content, drag_box_t box)
     return content;
 }
 
-/* The pointer at (px, py) over `a`: `c` by DRAG_X..DRAG_RADIUS (0-100 of the box; the radius and angle about its centre), and the shorter side and centre height in px. An empty box is all centre. */
-static inline void drag_coords(drag_box_t a, int32_t px, int32_t py, float c[4], float *diam, float *cy)
+/* The pointer: its coordinates by DRAG_X..DRAG_RADIUS (0-100 of the content box; the angle and the radius, 50 the shorter side's edge, about its centre), in px, the box's shorter side and centre height, and `rho`: its distance in radii of the whole box grown by its grab pad (the knob's own touch circle). */
+typedef struct { float c[4], diam, cy, rho; int32_t px, py; } drag_pt_t;
+#define DRAG_PART(kind) (1u << (kind))
+
+/* The pointer at (x, y) over `area`, read for the part kinds `parts` (an OR of DRAG_PART) and no more: the rest of `c` is 0, and
+ * diam, cy and rho are read with an angle. `box` px is the whole box's shorter side, `pad` px its grab pad. An empty box is all centre. */
+static inline drag_pt_t drag_coordinates(drag_box_t area, int32_t x, int32_t y, unsigned parts, int32_t box, int32_t pad)
 {
-    int32_t w = a.x2 - a.x1 + 1, h = a.y2 - a.y1 + 1;
-    *diam = w < h ? (w > 1 ? (float) w : 1.0f) : (h > 1 ? (float) h : 1.0f);
-    *cy = a.y1 + h / 2.0f;
-    c[DRAG_X] = (px - a.x1) * 100.0f / (w > 1 ? (float) w : 1.0f);
-    c[DRAG_Y] = (py - a.y1) * 100.0f / (h > 1 ? (float) h : 1.0f);
-    drag_polar(px - (a.x1 + w / 2.0f), py - *cy, *diam, &c[DRAG_RADIUS], &c[DRAG_ANGLE]);
-    if (w <= 0 || h <= 0) c[DRAG_X] = c[DRAG_Y] = 50, c[DRAG_RADIUS] = 0;
+    int32_t width = area.x2 - area.x1 + 1, height = area.y2 - area.y1 + 1;
+    bool empty = width <= 0 || height <= 0;
+    drag_pt_t pointer = { .px = x, .py = y };
+    if (empty) {
+        pointer.c[DRAG_X] = pointer.c[DRAG_Y] = 50;
+    } else {
+        if (parts & DRAG_PART(DRAG_X)) pointer.c[DRAG_X] = (x - area.x1) * 100.0f / (width > 1 ? (float) width : 1.0f);
+        if (parts & DRAG_PART(DRAG_Y)) pointer.c[DRAG_Y] = (y - area.y1) * 100.0f / (height > 1 ? (float) height : 1.0f);
+    }
+    if (!(parts & (DRAG_PART(DRAG_ANGLE) | DRAG_PART(DRAG_RADIUS)))) return pointer;
+    int32_t dx = 2 * x - (area.x1 + area.x2 + 1), dy = 2 * y - (area.y1 + area.y2 + 1), side = width < height ? width : height;   /* half px from the centre */
+    side = side > 1 ? side : 1;
+    drag_reach(empty ? 0 : dx, empty ? 0 : dy, side, box, pad, &pointer.c[DRAG_RADIUS], parts & DRAG_PART(DRAG_ANGLE) ? &pointer.rho : NULL);
+    if (parts & DRAG_PART(DRAG_ANGLE)) {
+        pointer.c[DRAG_ANGLE] = drag_angle(dx, dy);
+        pointer.diam = (float) side;
+        pointer.cy = fixed_to_float(area.y1 + area.y2 + 1, 1);
+    }
+    return pointer;
 }

@@ -21,6 +21,7 @@ typedef struct {
     bool        yielded;    /* moved across its axis: the press is the scroll's or nobody's, and still no tap's */
     uint8_t     chain[2];   /* while claimed: the scroll-chain flags taken off the node and off a tap over it */
     uint8_t     release;    /* DRAG_KEEP .. DRAG_FLING */
+    uint8_t     parts;      /* DRAG_PART of each part's kind: what a pointer read must give */
     int32_t     fling_ms;   /* the fling's length */
     bool        spring_back, flinging;   /* a sweep in flight: puts the press's values back / reports where it lands */
     bool        has_rest[2], crossed;
@@ -226,6 +227,7 @@ static bool drag_config(lumiv_t node, lv_obj_t *o)
     double inner, outer;
     drag_ring(cfg, LV_MIN(w, h) / 100.0, &inner, &outer);
     s_drag.n = 0;
+    s_drag.parts = 0;
     s_drag.thr_part = -1;
     for (size_t i = 0; i < sizeof PARTS / sizeof PARTS[0] && s_drag.n < 2; i++) {
         lumiv_t part = lumiv_get(cfg, PARTS[i].key);
@@ -243,6 +245,7 @@ static bool drag_config(lumiv_t node, lv_obj_t *o)
         }
         s_drag.key[s_drag.n] = s_drag.keys[s_drag.n];
         drag_part_ends(part, s_drag.n);
+        s_drag.parts |= DRAG_PART(PARTS[i].kind);
         s_drag.n++;
     }
     s_drag.lock = s_drag.n == 1 && s_drag.axis[0].kind <= DRAG_Y ? (int8_t) s_drag.axis[0].kind : -1;
@@ -257,17 +260,12 @@ static bool drag_animates(void)
     return lumilang_motion_for(LUMILANG_MOTION_VALUE, lumilang_theme_cfg()->display, 0).ms > 0;
 }
 
-/* The pointer: its coordinates by DRAG_X..DRAG_RADIUS (0-100 of the content box; the angle and the radius, 50 the shorter side's edge, about its centre), in px, the box's shorter side and centre height, and `rho`: its distance in radii of the whole box grown by its grab pad (the knob's own touch circle). */
-typedef struct { float c[4], diam, cy, rho; int32_t px, py; } drag_pt_t;
-
 static drag_pt_t drag_point_at(lv_obj_t *o, lv_point_t p)
 {
-    drag_pt_t f = { .px = p.x, .py = p.y };
-    drag_coords(drag_area_of(o), p.x, p.y, f.c, &f.diam, &f.cy);
     lv_area_t box;
     lv_obj_get_coords(o, &box);
-    f.rho = drag_rho(f.c[DRAG_RADIUS], f.diam, LV_MAX(LV_MIN(lv_area_get_width(&box), lv_area_get_height(&box)), 1), zone_pad(o));
-    return f;
+    int32_t side = LV_MAX(LV_MIN(lv_area_get_width(&box), lv_area_get_height(&box)), 1);
+    return drag_coordinates(drag_area_of(o), p.x, p.y, s_drag.parts, side, s_drag.parts & DRAG_PART(DRAG_ANGLE) ? zone_pad(o) : 0);
 }
 
 static drag_pt_t drag_point(lv_obj_t *o)
