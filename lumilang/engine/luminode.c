@@ -1607,6 +1607,37 @@ static int utf8(unsigned cp, char *o)
     return 4;
 }
 
+/* The character `\<escape>` stands for, or -1 (`u` is escape_hex's). */
+static int escape_simple(char escape)
+{
+    switch (escape) {
+    case '"':  return '"';
+    case '\\': return '\\';
+    case '/':  return '/';
+    case 'b':  return '\b';
+    case 'f':  return '\f';
+    case 'n':  return '\n';
+    case 'r':  return '\r';
+    case 't':  return '\t';
+    default:   return -1;
+    }
+}
+
+/* The `\u` escape's digits at `text` (`left` bytes to the end; a high surrogate takes a following low one) as UTF-8 in `utf`:
+ * the bytes made, 0 refused, and the input taken in `*used`. */
+static int escape_hex(const char *text, unsigned left, unsigned *used, char *utf)
+{
+    unsigned point, low;
+    if (left < 4 || !hex4(text, &point)) return 0;
+    *used = 4;
+    if (point >= 0xD800 && point <= 0xDBFF && left >= 10 && text[4] == '\\' && text[5] == 'u'
+        && hex4(text + 6, &low) && low >= 0xDC00 && low <= 0xDFFF) {   /* surrogate pair */
+        point = 0x10000u + ((point - 0xD800u) << 10) + (low - 0xDC00u);
+        *used = 10;
+    }
+    return utf8(point, utf);
+}
+
 static int decode(const char *p, unsigned len, char *buf, size_t cap)
 {
     unsigned i = 0;
@@ -1622,39 +1653,19 @@ static int decode(const char *p, unsigned len, char *buf, size_t cap)
         if (i + 1 >= len) return -1;
         char e = p[i + 1];
         i += 2;
-        char c;
-        switch (e) {
-        case '"':  c = '"';  break;
-        case '\\': c = '\\'; break;
-        case '/':  c = '/';  break;
-        case 'b':  c = '\b'; break;
-        case 'f':  c = '\f'; break;
-        case 'n':  c = '\n'; break;
-        case 'r':  c = '\r'; break;
-        case 't':  c = '\t'; break;
-        case 'u': {
-            unsigned cp;
-            if (i + 4 > len || !hex4(p + i, &cp)) return -1;
-            i += 4;
-            if (cp >= 0xD800 && cp <= 0xDBFF) {          /* surrogate pair */
-                unsigned lo;
-                if (i + 6 <= len && p[i] == '\\' && p[i + 1] == 'u'
-                    && hex4(p + i + 2, &lo) && lo >= 0xDC00 && lo <= 0xDFFF) {
-                    cp = 0x10000u + ((cp - 0xD800u) << 10) + (lo - 0xDC00u);
-                    i += 6;
-                }
-            }
-            char tmp[4];
-            int nb = utf8(cp, tmp);
-            if (o + (size_t) nb >= cap) return -1;
-            memcpy(buf + o, tmp, (size_t) nb);
-            o += (size_t) nb;
+        if (e == 'u') {
+            char utf[4];
+            unsigned used = 0;
+            int made = escape_hex(p + i, len - i, &used, utf);
+            if (!made || o + (size_t) made >= cap) return -1;
+            memcpy(buf + o, utf, (size_t) made);
+            o += (size_t) made;
+            i += used;
             continue;
         }
-        default: return -1;
-        }
-        if (o + 1 >= cap) return -1;
-        buf[o++] = c;
+        int literal = escape_simple(e);
+        if (literal < 0 || o + 1 >= cap) return -1;
+        buf[o++] = (char) literal;
     }
     buf[o] = 0;
     return (int) o;

@@ -53,6 +53,7 @@ typedef struct lumilang_scopes_s {
     lumilang_scope_t s[];
 } lumilang_scopes_t;
 
+/* @cost O(compiles x tmpls + memos) per document; compiles = a table's compiled texts (turntable <= 4065), tmpls as lumiexpr_free (<= 1033), memos = the name memo's entries; bounded: the template list is walked only when a template's last reference goes */
 static void lumis_free(lumilang_scopes_t **t)
 {
     for (uint16_t i = 0; *t && i < (*t)->n_u; i++) {
@@ -770,6 +771,7 @@ static bool lumis_spelled(int key, int pk)
 /* The names under `h` (a string member of a param object counts as one, a `nav.` verb at most). A loop with
  * its own stack: the parser held the document to LUMINODE_MAX_DEPTH levels, and this runs at the bottom of
  * lumis_value()'s (DEV-21). */
+/* @cost O(nodes) per call; nodes = the subtree under h; bounded: the inner loop advances the one cursor k, a stack of LUMINODE_MAX_DEPTH levels */
 static void lumis_count_names(const luminode_doc_t *d, uint16_t h, int pk, bool params, lumis_room_t *r)
 {
     struct { uint16_t k; int16_t pk; } up[LUMINODE_MAX_DEPTH];
@@ -800,6 +802,7 @@ static void lumis_count_names(const luminode_doc_t *d, uint16_t h, int pk, bool 
 }
 
 /* The scope just appended adds the names it composes to the arena's need. */
+/* @cost O(defs + nodes) per scope; defs = the heads searched (<= LUMIS_MAX, 2047), nodes = one head's subtree, counted once per head by lumis_count_names */
 static void lumis_room(lumis_builder_t *builder, const lumilang_scope_t *scope)
 {
     uint16_t head = scope->copy ? scope->node : scope->def;
@@ -825,6 +828,7 @@ static void lumis_room(lumis_builder_t *builder, const lumilang_scope_t *scope)
 }
 
 /* A scope appended, `seg` (`id` or `id_2`, or none for a copy) and a dot after its caller's prefix. */
+/* @cost O(defs + nodes) per scope; as lumis_room */
 static uint16_t lumis_push(lumis_builder_t *b, lumilang_scope_t sc, const char *seg, unsigned sn)
 {
     unsigned cpre = b->s[sc.caller].pre, cplen = b->s[sc.caller].plen;
@@ -904,6 +908,7 @@ static __attribute__((noinline)) bool lumis_root_member(lumiv_t v, lumiv_t m)
 }
 
 /* An instance: its definition's root walked in a scope of its own, its placement in the caller's. */
+/* @cost O(members + defs x nodes) per instance; members = the instance's and its definition root's, each read once, defs x nodes as lumis_instance_scope */
 static __attribute__((noinline)) void lumis_instance(lumis_builder_t *b, lumis_at_t at, lumiv_t v, lumiv_t def)
 {
     lumiv_t root;
@@ -931,6 +936,7 @@ static __attribute__((noinline)) bool lumis_copy_scope(lumis_builder_t *b, lumis
 }
 
 /* A repeat of instances: a copy scope per `i`, its instances' ids ending `_<i>`. */
+/* @cost O(count x (kids + defs x nodes)) per repeat; count <= 255 (LUMILANG_REPEAT_MAX_COUNT), kids = the repeat's children, each walked by lumis_value, defs x nodes as lumis_copy_scope */
 static __attribute__((noinline)) void lumis_unroll(lumis_builder_t *b, lumis_at_t at, lumiv_t rep)
 {
     lumiv_t kids;
@@ -949,6 +955,7 @@ static __attribute__((noinline)) bool lumis_unrolls(const lumis_builder_t *b, lu
 }
 
 /* An array under `key`: a repeat of instances among children unrolls, outside a copy only. */
+/* @cost O(elements x nodes) per array; nodes = a repeat's subtree, which lumis_unrolls() searches once per element; the unroll itself is lumis_unroll's */
 LEVEL_PART void lumis_array(lumis_builder_t *b, lumis_at_t at, lumiv_t v, int key, int pk)
 {
     LEVEL_FOREACH(e, v) {
@@ -969,6 +976,7 @@ static __attribute__((noinline)) lumiv_t lumis_param_value(lumis_builder_t *b, l
 }
 
 /* `v` under member `key` of an object under `pk`. */
+/* @cost O(written) per document; written = the nodes of the document written out, a definition's once per instance (as lumis_build); bounded: a param chain is <= XP_DEPTH (8) links */
 static void lumis_value(lumis_builder_t *b, lumis_at_t at, lumiv_t v, int key, int pk)
 {
     lumiv_t def;
@@ -1030,6 +1038,7 @@ static int lumis_build(const luminode_doc_t *d, lumilang_scopes_t **t, unsigned 
 
 /* Test-only (test_lumilang_scope): the JSON depth of `d` written out, as lumis_build() walks it, or minus its
  * refusal; 1 when `d` has no components, which lumis_build() does not walk. No production caller. @req DEV-21 */
+/* @cost O(nodes + instances x defs x nodes) per call; as lumis_build; test-only */
 int lumilang_scope_depth(const luminode_doc_t *d)
 {
     lumilang_scopes_t *t;
@@ -1044,6 +1053,7 @@ int lumilang_scope_depth(const luminode_doc_t *d)
  * "<I|C> <caller> <sub> <total> <depth> <prefix>"; with `name`, only the value
  * `name` reads in scope `at` (lumis_name, then lumis_state). Returns the bytes written,
  * or minus lumis_build()'s refusal. No production caller. */
+/* @cost O(nodes + instances x defs x nodes + scopes) per call; as lumis_build, then a line per scope (<= 2047); test-only */
 int lumilang_scope_debug(const luminode_doc_t *d, const luminode_doc_t *state, unsigned at,
                       const char *name, char *out, size_t cap)
 {

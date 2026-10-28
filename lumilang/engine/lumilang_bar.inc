@@ -148,6 +148,16 @@ static int32_t bar_round_of(lv_obj_t *object, const lv_area_t *fill)
                   LV_MIN(lv_area_get_width(fill), lv_area_get_height(fill)) >> 1);
 }
 
+/* `moved`, two fills that keep their rounding, cut to the stretch between the ends that differ, widened by `radius`. */
+static void bar_far_ends(lv_area_t *moved, const lv_area_t *before, const lv_area_t *after, bool horizontal, int32_t radius)
+{
+    int32_t *low = horizontal ? &moved->x1 : &moved->y1, *high = horizontal ? &moved->x2 : &moved->y2;
+    int32_t before_low = horizontal ? before->x1 : before->y1, before_high = horizontal ? before->x2 : before->y2;
+    int32_t after_low = horizontal ? after->x1 : after->y1, after_high = horizontal ? after->x2 : after->y2;
+    *low = (before_low != after_low ? LV_MIN(before_low, after_low) : LV_MIN(before_high, after_high)) - radius;
+    *high = (before_low != after_low ? LV_MAX(before_low, after_low) : LV_MAX(before_high, after_high)) + radius;
+}
+
 /* What a moved value repaints: the stretch between the fill's two ends, widened by its rounding and what it draws
  * past itself; the whole of both fills where one is too short to keep its rounding, which then changes all along. */
 static void bar_repaint(lv_obj_t *object, int32_t was)
@@ -161,13 +171,7 @@ static void bar_repaint(lv_obj_t *object, int32_t was)
     lv_area_t moved = long_before > 1 ? before : after;
     if (long_before > 1 && long_after > 1) {
         lv_area_join(&moved, &before, &after);
-        if (bar_round_of(object, &before) == radius) {   /* both keep their rounding: only the far ends moved */
-            int32_t *lo = hor ? &moved.x1 : &moved.y1, *hi = hor ? &moved.x2 : &moved.y2;
-            int32_t b1 = hor ? before.x1 : before.y1, b2 = hor ? before.x2 : before.y2;
-            int32_t a1 = hor ? after.x1 : after.y1, a2 = hor ? after.x2 : after.y2;
-            *lo = (b1 != a1 ? LV_MIN(b1, a1) : LV_MIN(b2, a2)) - radius;
-            *hi = (b1 != a1 ? LV_MAX(b1, a1) : LV_MAX(b2, a2)) + radius;
-        }
+        if (bar_round_of(object, &before) == radius) bar_far_ends(&moved, &before, &after, hor, radius);   /* both keep their rounding: only the far ends moved */
     }
     int32_t edge = lv_obj_calculate_ext_draw_size(object, LV_PART_INDICATOR);
     lv_area_increase(&moved, edge, edge);

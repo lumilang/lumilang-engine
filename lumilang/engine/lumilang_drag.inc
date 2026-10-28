@@ -368,7 +368,7 @@ static void drag_past(bool on)
 }
 
 /* `on.threshold`, once a gesture: a `set` written, and an `emit` reporting it, or the verb alone `from` the part's key. */
-/* @cost O(keys + entries x names x instr + depth x sheets) per gesture; as set_write and one report, fired once on the crossing */
+/* @cost O(keys + fp x names + groups x shapes x ptx x instr + depth x sheets) per gesture; as set_write and one report, fired once on the crossing */
 static void drag_threshold_fire(void)
 {
     lumiv_t node = drag_node();
@@ -380,7 +380,7 @@ static void drag_threshold_fire(void)
 }
 
 /* The threshold part passing its threshold from the press's side fires once; `past` follows it both ways. @req UI-91 */
-/* @cost O(locals + entries x names x instr) per move; drag_past each move, drag_threshold_fire once a gesture */
+/* @cost O(locals + fp x names + groups x shapes x ptx x instr) per move; drag_past each move, drag_threshold_fire once a gesture */
 static void drag_crossing(void)
 {
     if (s_drag.thr_part < 0) return;

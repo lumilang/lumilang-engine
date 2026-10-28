@@ -106,6 +106,7 @@ LUMILANG_HOT static uint16_t picks_of(ctx_t *c, lumiv_t ref, uint16_t sig, int d
 }
 
 /* resolve_node_classes()'s `class`, as picks_of() answers it. */
+/* @cost O(texts + instr) per node; as picks_of */
 static uint16_t class_picks(ctx_t *c, lumiv_t node)
 {
     lumiv_t sref = lumiv_ok(c->styles) || c->scopes->rewrites ? patched(c, node, LUMIK_CLASS) : lumiv_none();
@@ -475,6 +476,7 @@ static bool expr_reads(const ctx_t *c, lumiv_t v)
  * recompute EVERY dynamic run on the line: through a flat state lookup, a
  * binding name read 0 on every frame once another point used `progress` or
  * a geometry name. @req UI-43 @req UI-51 */
+/* @cost O(names) per read; names = state names (turntable 22), as lumiv_get_name and lumis_state_num */
 static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
                                       const char *name, unsigned len, bool *found)
 {
@@ -925,7 +927,14 @@ static void lumip_fit(void)
     }
 }
 
+/* Whether one more entry fits: under the cap, in the table (grown when full) and, for a scoped binding, in the scope table. */
+static bool patch_entry_room(lumiv_t binding)
+{
+    return s_lumip_live < LUMILANG_FAST_ENTRIES && (s_n_fp != s_cap_fp || lumip_grow()) && (!binding.s || lumip_scoped());
+}
+
 /* NULL when this build records nothing - do not write past a refusal. */
+/* @cost O(keys) per entry; keys <= 48, as binding_in_repeat */
 static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_kind_t kind,
                           bool built_as)
 {
@@ -936,7 +945,7 @@ static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_ki
         lumip_stop_recording();
         return NULL;
     }
-    if (s_lumip_live >= LUMILANG_FAST_ENTRIES || (s_n_fp == s_cap_fp && !lumip_grow()) || (binding.s && !lumip_scoped())) {
+    if (!patch_entry_room(binding)) {
         LUMILOG(W, 52, "no room to record past %d bound properties (the cap, or no heap): this document rebuilds",
              s_lumip_live);
         lumip_stop_recording();

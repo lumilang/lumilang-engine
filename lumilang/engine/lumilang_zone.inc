@@ -287,17 +287,25 @@ static void zone_suppress(lv_obj_t *o)
 
 static void drag_handover_arm(lv_obj_t *tap, lv_obj_t *target);
 
-/* The press's candidates, gathered in the top-level node LVGL found (a sheet keeps its own), or on the screen; a screen of
- * one child that does not answer gathers the same either way, so it skips LVGL's search. */
+/* The top-level node LVGL found at `point` (a sheet keeps its own), or on the screen; a screen of one child that does not
+ * answer gathers the same either way, so it skips LVGL's search. */
+/* @cost O(depth) per press; depth <= LUMILANG_MAX_DEPTH, the found node's ancestors */
+static lv_obj_t *zone_root_at(lv_point_t point)
+{
+    lv_obj_t *screen = lv_screen_active();
+    lv_obj_t *found = lv_indev_search_obj(lv_layer_top(), &point);
+    if (!found && screen && (lv_obj_get_child_count(screen) > 1 || zone_kind(screen).answers)) found = lv_indev_search_obj(screen, &point);
+    lv_obj_t *root = found ? found : screen;
+    while (root && lv_obj_get_parent(root) && lv_obj_get_parent(lv_obj_get_parent(root))) root = lv_obj_get_parent(root);
+    return root;
+}
+
+/* The press's candidates, gathered in the node zone_root_at() found. */
 /* @cost O(depth) per press; depth <= LUMILANG_MAX_DEPTH, a node's ancestors, then zone_walk's own walk */
 static void zone_gather(lv_point_t p)
 {
     s_poly_pad = NULL;
-    lv_obj_t *screen = lv_screen_active();
-    lv_obj_t *found = lv_indev_search_obj(lv_layer_top(), &p);
-    if (!found && screen && (lv_obj_get_child_count(screen) > 1 || zone_kind(screen).answers)) found = lv_indev_search_obj(screen, &p);
-    lv_obj_t *root = found ? found : screen;
-    while (root && lv_obj_get_parent(root) && lv_obj_get_parent(lv_obj_get_parent(root))) root = lv_obj_get_parent(root);
+    lv_obj_t *root = zone_root_at(p);
     s_arb.n = 0;
     s_arb.full = false;
     s_arb.p = p;

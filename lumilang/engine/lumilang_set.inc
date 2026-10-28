@@ -73,7 +73,7 @@ static bool set_text(lumiv_t value, int index, char *out, size_t cap)
 
 /* Each key of the screen document's `set` at `h`, scope `fs`, written locally from the state before the action, the
  * screen redrawn. @req FMT-16 */
-/* @cost O(keys + entries x names x instr) per action; keys <= LUMILANG_LOCAL_MAX, past them dropped; then local_repaint()'s patch */
+/* @cost O(keys + fp x names + groups x shapes x ptx x instr) per action; keys <= LUMILANG_LOCAL_MAX, past them dropped; then local_repaint()'s patch, as local_patch */
 static lumiv_t set_write(uint16_t h, uint16_t fs)
 {
     lumiv_t set = lumiv_at_scope(s_doc_owned, h, fs);
@@ -100,7 +100,7 @@ static lumiv_t set_write(uint16_t h, uint16_t fs)
 
 /* A tap's `set`. The object's handle rides in the user_data; it is the
  * screen document's. @req UI-57 */
-/* @cost O(keys + entries x names x instr) per tap; as set_write */
+/* @cost O(keys + fp x names + groups x shapes x ptx x instr) per tap; as set_write */
 static void on_set(lv_event_t *e)
 {
     bool mine = press_answer(e);
@@ -144,7 +144,7 @@ static bool set_report(lv_obj_t *obj, lv_event_code_t code, const char *verb)
 /* A claimed swipe's `set` (packed as on_set()'s user_data), written as a
  * tap's, once per committed stroke and never queued; true when `verb`
  * reported what it wrote. @req UI-53 @lumilang-cap swipe_set */
-/* @cost O(keys + entries x names x instr) per stroke; as set_write, set_reported */
+/* @cost O(keys + fp x names + groups x shapes x ptx x instr) per stroke; as set_write, set_reported */
 static bool swipe_set(uintptr_t ud, const char *verb)
 {
     uint16_t fs = (uint16_t) (ud >> 16);

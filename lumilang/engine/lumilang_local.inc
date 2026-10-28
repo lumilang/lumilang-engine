@@ -26,6 +26,7 @@ static bool s_local_evicted;   /* the store gave a key way since boot: said once
 static luminode_doc_t *s_local_doc;
 static lv_timer_t *s_settle_timer;
 
+/* @cost O(keys) per call; keys <= LUMILANG_LOCAL_MAX (16) */
 LUMILANG_HOT static local_t *local_find(const char *name, unsigned len)
 {
     for (local_t *l = s_local; l < s_local + s_n_local; l++)
@@ -37,12 +38,14 @@ LUMILANG_HOT static local_t *local_find(const char *name, unsigned len)
 static const luminode_doc_t *local_doc(void) { return s_local_doc; }
 #endif
 
+/* @cost O(keys + names) per read; keys <= LUMILANG_LOCAL_MAX (16) as local_find, names = the local tree's members (<= 16) as lumiv_get_name */
 LUMILANG_HOT static lumiv_t local_get(const char *name, unsigned len)
 {
     if (!s_local_doc || !local_find(name, len)) return lumiv_none();
     return lumiv_get_name(lumiv_of(s_local_doc, luminode_root(s_local_doc)), name, len);
 }
 
+/* @cost O(keys) per write; keys <= LUMILANG_LOCAL_MAX (16), then one luminode_parse of their text */
 static void local_reparse(void)
 {
     char buf[LUMILANG_LOCAL_MAX * (LUMILANG_LOCAL_KEY + LUMILANG_LOCAL_VAL + 4) + 2];
@@ -69,6 +72,7 @@ static uint32_t local_sig(lumiv_t v)
     return lumim_fnv(lumiv_is_true(v) ? 3u : 5u, s, s ? len : 0) | 1u;
 }
 
+/* @cost O(names) per call; names = the server state's members, as lumiv_get_name */
 static uint32_t server_sig(const char *key)
 {
     if (!s_state_owned) return 0;
@@ -76,6 +80,7 @@ static uint32_t server_sig(const char *key)
 }
 
 /* A slot for a new key: a free one, else the oldest released key's, else NULL (every slot is a finger's). */
+/* @cost O(keys) per call; keys <= LUMILANG_LOCAL_MAX (16) */
 static local_t *local_room(void)
 {
     if (s_n_local < LUMILANG_LOCAL_MAX) return &s_local[s_n_local++];
@@ -89,6 +94,7 @@ static local_t *local_room(void)
 }
 
 /* False when the key is too long, every slot is a finger's or it names a global: the write is dropped. */
+/* @cost O(keys + names + globals) per write; keys <= LUMILANG_LOCAL_MAX (16) as local_find, local_room and local_reparse, names as server_sig, globals as global_is */
 static bool local_put(const char *key, unsigned klen, const char *lit, bool held)
 {
     if (global_is(owned_globals(), key, klen)) {
@@ -119,6 +125,7 @@ static bool local_put(const char *key, unsigned klen, const char *lit, bool held
     return true;
 }
 
+/* @cost O(keys) per drop; keys <= LUMILANG_LOCAL_MAX (16), as local_reparse */
 static void local_drop(local_t *l)
 {
     s_local_keys = LUMIP_KEYS_ALL;
@@ -127,6 +134,7 @@ static void local_drop(local_t *l)
 }
 
 /* A document going: its keys go; the caller has stopped any sweep still writing them (drag_stop()). */
+/* @cost O(keys) per document; as local_drop */
 static void local_clear(void)
 {
     s_n_local = 0;
@@ -159,6 +167,7 @@ static bool local_due(const local_t *l, uint32_t now)
 }
 
 /* The patch pass over what local state moved; a gate built in place only with `flips`. */
+/* @cost O(fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per local write; as fast_patch, fresh_flush and trig_restate */
 static bool local_patch(bool finger, bool flips)
 {
     int moved = 0;
@@ -180,6 +189,7 @@ static bool local_patch(bool finger, bool flips)
 }
 
 /* Out of the event that wrote it: the gates the write flipped built in place, else the screen. */
+/* @cost O(nodes x (cls x keys + pts x count x instr) + fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per local write; as local_rebuild after local_patch */
 static void local_flip(void *unused)
 {
     (void) unused;
@@ -191,6 +201,7 @@ static void local_flip(void *unused)
  * in place, or the rest deferred out of the event. A finger's value snaps (an
  * eased value restarting its sweep on every move trails the finger); a tap's
  * `set` lands past any role but keeps its `ease`. @req UI-15 */
+/* @cost O(fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per local write; as local_patch */
 static void local_repaint(bool live, bool finger)
 {
     if (!s_doc_owned || !s_tracked_scr || s_tracked_scr != lv_screen_active()) return;
@@ -198,6 +209,7 @@ static void local_repaint(bool live, bool finger)
 }
 
 /* A released key waits on a server that has moved: the settle timer has work. */
+/* @cost O(keys) per call; keys <= LUMILANG_LOCAL_MAX (16) */
 static bool local_waiting(void)
 {
     const local_t *l = s_local, *end = s_local + s_n_local;
@@ -206,6 +218,7 @@ static bool local_waiting(void)
 }
 
 /* With no new server message: a due key gives way and the server's value is drawn. UI task. */
+/* @cost O(keys x keys + fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per settle tick; keys <= LUMILANG_LOCAL_MAX (16), each drop as local_drop, then one local_repaint */
 static void local_settle_cb(lv_timer_t *t)
 {
     uint8_t had = s_n_local;
@@ -217,6 +230,7 @@ static void local_settle_cb(lv_timer_t *t)
 }
 
 /* The settle timer runs while a released key waits; it pauses itself after. */
+/* @cost O(keys) per call; keys <= LUMILANG_LOCAL_MAX (16), as local_waiting */
 static void local_settle_arm(void)
 {
     if (!local_waiting()) return;
@@ -227,6 +241,7 @@ static void local_settle_arm(void)
 /* A new server state arrives: a held key keeps its local value and notes what the server said;
  * a released one gives way once the server reaches it, or when it is due; a shared one once a newer
  * stamp is admitted. @req UI-57 @req PRO-7 */
+/* @cost O(keys x (names + keys)) per state; keys <= LUMILANG_LOCAL_MAX (16), names = the state's members (turntable 22), as lumiv_get_name, local_get and local_drop */
 static void local_on_server(const luminode_doc_t *st)
 {
     lumiv_t root = st ? lumiv_of(st, luminode_root(st)) : lumiv_none();
@@ -250,6 +265,7 @@ static void local_on_server(const luminode_doc_t *st)
     local_settle_arm();
 }
 
+/* @cost O(keys + names + globals) per write; as local_put */
 static void local_put_num(const char *key, double v, bool held)
 {
     char lit[LUMILANG_LOCAL_VAL];
