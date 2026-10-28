@@ -14,64 +14,17 @@ through a four-pixel window is closer to what an eye does at arm's length.
 
     analyse.py <png> <v|h> <x0> <y0> <x1> <y1> [smooth]
 """
-import struct, zlib, sys, json
+import sys, json
+from pathlib import Path
 
-def png_chunks(data):
-    """(kind, body) of each chunk of a PNG, up to its IEND."""
-    offset = 8
-    while offset < len(data):
-        length = struct.unpack(">I", data[offset:offset+4])[0]
-        kind = data[offset+4:offset+8]
-        yield kind, data[offset+8:offset+8+length]
-        if kind == b"IEND": break
-        offset += 12 + length
-
-def png_inflate(data):
-    """(width, height, the filtered scanlines) of an 8-bit RGB PNG."""
-    width = height = None
-    image_data = b""
-    for kind, body in png_chunks(data):
-        if kind == b"IHDR":
-            width, height, depth, colour_type = struct.unpack(">IIBB", body[:10]); assert depth == 8 and colour_type == 2
-        elif kind == b"IDAT": image_data += body
-    raw = zlib.decompress(image_data)
-    return width, height, raw
-
-def unfilter_sub(line, above, stride):
-    for x in range(3, stride): line[x] = (line[x] + line[x-3]) & 255
-
-def unfilter_up(line, above, stride):
-    for x in range(stride): line[x] = (line[x] + above[x]) & 255
-
-def unfilter_average(line, above, stride):
-    for x in range(stride):
-        left = line[x-3] if x >= 3 else 0
-        line[x] = (line[x] + ((left + above[x]) >> 1)) & 255
-
-def unfilter_nearest(line, above, stride):
-    """Each byte plus whichever of left, up and up-left is nearest left + up - up-left."""
-    for x in range(stride):
-        left = line[x-3] if x >= 3 else 0
-        up = above[x]; up_left = above[x-3] if x >= 3 else 0
-        estimate = left + up - up_left
-        gaps = (abs(estimate-left), abs(estimate-up), abs(estimate-up_left))
-        nearest = left if (gaps[0] <= gaps[1] and gaps[0] <= gaps[2]) else (up if gaps[1] <= gaps[2] else up_left)
-        line[x] = (line[x] + nearest) & 255
-
-UNFILTERS = {1: unfilter_sub, 2: unfilter_up, 3: unfilter_average, 4: unfilter_nearest}
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from pngread import decode_png  # noqa: E402
 
 def read_png(path):
     data = open(path, "rb").read()
     assert data[:8] == b"\x89PNG\r\n\x1a\n"
-    width, height, raw = png_inflate(data)
-    rows, stride, above = [], width*3, bytearray(width*3)
-    offset = 0
-    for _y in range(height):
-        filter_type = raw[offset]; offset += 1
-        line = bytearray(raw[offset:offset+stride]); offset += stride
-        if filter_type in UNFILTERS: UNFILTERS[filter_type](line, above, stride)
-        rows.append(bytes(line)); above = line
-    return width, height, rows
+    width, height, rows = decode_png(data)
+    return width, height, [bytes(row) for row in rows]
 
 def px(rows, x, y):
     r = rows[y]; return (r[x*3], r[x*3+1], r[x*3+2])

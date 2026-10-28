@@ -630,6 +630,78 @@ def _qramp(ramp):
     return {k: q(v) for k, v in ramp.items()}
 
 
+def _ideal_colours(direction_data, mode, hue, accent_chroma):
+    """(ramp, tint, neutral hue, ideals) of one mode: each ideal is the (name, L, C, h)
+    a token walks from, in placement order, `None` standing for on_accent."""
+    if mode == "night":
+        night = DATA["night"]
+        ramp, neutral_hue, tint = _qramp(night["L"]), qh(night["hue"]), q(night["tint"])
+        pull = (hue - neutral_hue + (540 << HQ)) % TURN - (180 << HQ)
+        pull_max = qh(night["hue_pull_max"])
+        accent_hue = (neutral_hue + mul(max(-pull_max, min(pull_max, pull)), q(night["hue_pull_factor"]))) % TURN
+        muted_factor, semantic_chroma = q(2.2), q(night["semantic_chroma"])
+        accents = [("accent", ramp["accent"], q(0.09), accent_hue),
+                   ("accent_container", ramp["acc_c"], q(0.05), accent_hue),
+                   ("on_accent_container", ramp["on_acc_c"], q(0.06), accent_hue)]
+        foreground = ("fg", ramp["fg"], q(0.045), qh(75.0))
+    else:
+        ramp, tint, neutral_hue = _qramp(direction_data[mode]), q(direction_data["tint"]), hue
+        muted_factor, semantic_chroma = q(2.0), ONE
+        accents = [("accent", ramp["accent"], accent_chroma, hue),
+                   ("accent_container", ramp["acc_c"], mul(accent_chroma, q(0.5)), hue),
+                   ("on_accent_container", ramp["on_acc_c"], mul(accent_chroma, q(0.6)), hue)]
+        foreground = ("fg", ramp["fg"], mul(tint, q(0.6)), hue)
+    ideals = [("bg", ramp["bg"], tint, neutral_hue),
+              ("surface_1", ramp["s1"], tint, neutral_hue),
+              ("surface_2", ramp["s2"], tint, neutral_hue),
+              ("surface_3", ramp["s3"], tint, neutral_hue),
+              foreground,
+              ("muted", ramp["muted"], mul(tint, muted_factor), neutral_hue),
+              ("outline", ramp["outline"], mul(tint, q(1.6)), neutral_hue),
+              accents[0], None, accents[1], accents[2]]
+    for key, semantic in DATA["semantic"].items():
+        if not key.startswith("_"):
+            ideals.append((key, q(semantic["L"][mode]), mul(q(semantic["c"]), semantic_chroma), qh(semantic["h"])))
+    return ramp, tint, neutral_hue, ideals
+
+
+def _ladder_steps(ramp, display):
+    """The ladder, as a signed step against the surface below. The floor is the
+    panel's, and the sign comes from the ramp so a solved surface can never
+    end up on the wrong side of its neighbour: light mode's s1 sits ABOVE
+    bg and its s3 BELOW s2, and both of those are elevation."""
+    floor = DATA["ladder"]["grey_dL" if display == "grey" else "colour_dL"]
+    ladder = {}
+    for below, surface, below_key, surface_key in (("bg", "surface_1", "bg", "s1"),
+                                                   ("surface_1", "surface_2", "s1", "s2"),
+                                                   ("surface_2", "surface_3", "s2", "s3")):
+        ladder[surface] = (below, floor, 1 if ramp[surface_key] >= ramp[below_key] else -1)
+    return ladder
+
+
+def _place_on_accent(placed, tint, neutral_hue, snap, floors, ladder, constrain, display):
+    """(colour, steps) of on_accent, which is DECIDED, not fixed: whichever of
+    near-black and near-white has the larger |Lc| on the accent the panel will
+    SHOW, not on the one that was meant. Then it walks that pole outward toward
+    the panel's own black or white, and if that pole cannot reach the floor the
+    other one is tried - the choice is between two families of representable
+    colours, so both get asked before anything is called impossible."""
+    poles = _poles(tint)
+    hue_cos_sin = cos_sin(neutral_hue)
+    black = snap(oklch_rgb(poles[0][0], poles[0][1], hue_cos_sin))
+    white = snap(oklch_rgb(poles[1][0], poles[1][1], hue_cos_sin))
+    first = 1 if abs(apca(white, placed["accent"])) > abs(apca(black, placed["accent"])) else 0
+    if not constrain:
+        return (white if first else black), 0
+    bindings = _bindings("on_accent", placed, floors, ladder)
+    lightness_floor, ratio_floor = _pair_floor(floors, "on_accent", "accent")
+    if not _pole_reaches(placed["accent"], first, tint, neutral_hue, snap, lightness_floor, ratio_floor):
+        first = 1 - first
+    if not _pole_reaches(placed["accent"], first, tint, neutral_hue, snap, lightness_floor, ratio_floor):
+        _refuse("on_accent", poles[first][0], poles[first][1], neutral_hue, snap, bindings, display)
+    return _walk("on_accent", poles[first][0], poles[first][1], neutral_hue, snap, bindings, display)
+
+
 def _colour_tokens(direction, seed_hex, mode, snap=lambda c: c,
                    display="colour", constrain=True, given=()):
     """Every token, derived ONTO what the panel can show.
@@ -647,95 +719,33 @@ def _colour_tokens(direction, seed_hex, mode, snap=lambda c: c,
     read against them follows. `constrain=False` is the palette path's
     unbounded derivation: its lattice is the ink set, `snap_palette` its walk.
     """
-    d = DATA["directions"][direction]
-    Ls, Cs, hs = oklch(unhex(seed_hex))
-    grey_seed = Cs < q(DATA["grey_seed_chroma"])
-    hue = qh(d["default_hue"]) if grey_seed else hs
-    lo, hi = map(q, d["accent_c"])
-    accC = q(DATA["grey_seed_accent_c"]) if grey_seed else min(max(Cs, lo), hi)
-    if mode == "night":
-        n = DATA["night"]
-        r, nh, tint = _qramp(n["L"]), qh(n["hue"]), q(n["tint"])
-        pull = (hue - nh + (540 << HQ)) % TURN - (180 << HQ)
-        m = qh(n["hue_pull_max"])
-        ah = (nh + mul(max(-m, min(m, pull)), q(n["hue_pull_factor"]))) % TURN
-        muted_k, sem_c = q(2.2), q(n["semantic_chroma"])
-        acc = [("accent", r["accent"], q(0.09), ah),
-               ("accent_container", r["acc_c"], q(0.05), ah),
-               ("on_accent_container", r["on_acc_c"], q(0.06), ah)]
-        fg = ("fg", r["fg"], q(0.045), qh(75.0))
-    else:
-        r, tint, nh = _qramp(d[mode]), q(d["tint"]), hue
-        muted_k, sem_c = q(2.0), ONE
-        acc = [("accent", r["accent"], accC, hue),
-               ("accent_container", r["acc_c"], mul(accC, q(0.5)), hue),
-               ("on_accent_container", r["on_acc_c"], mul(accC, q(0.6)), hue)]
-        fg = ("fg", r["fg"], mul(tint, q(0.6)), hue)
-
-    # The ladder, as a signed step against the surface below. The floor is the
-    # panel's, and the sign comes from the ramp so a solved surface can never
-    # end up on the wrong side of its neighbour: light mode's s1 sits ABOVE
-    # bg and its s3 BELOW s2, and both of those are elevation.
-    lad_floor = DATA["ladder"]["grey_dL" if display == "grey" else "colour_dL"]
-    ladder = {}
-    for prev, cur, pk, ck in (("bg", "surface_1", "bg", "s1"),
-                              ("surface_1", "surface_2", "s1", "s2"),
-                              ("surface_2", "surface_3", "s2", "s3")):
-        ladder[cur] = (prev, lad_floor, 1 if r[ck] >= r[pk] else -1)
-
-    specs = [("bg", r["bg"], tint, nh),
-             ("surface_1", r["s1"], tint, nh),
-             ("surface_2", r["s2"], tint, nh),
-             ("surface_3", r["s3"], tint, nh),
-             fg,
-             ("muted", r["muted"], mul(tint, muted_k), nh),
-             ("outline", r["outline"], mul(tint, q(1.6)), nh),
-             acc[0], None, acc[1], acc[2]]
-    for k, sm in DATA["semantic"].items():
-        if not k.startswith("_"):
-            specs.append((k, q(sm["L"][mode]), mul(q(sm["c"]), sem_c), qh(sm["h"])))
-
-    fl = floors_for(mode, display)
-    t, steps = {}, {}
-    for spec in specs:
-        spec, ts, lad = _given_spec(spec, given, snap, ladder)
-        if spec is None:
-            # on_accent is DECIDED, not fixed: whichever of near-black and
-            # near-white has the larger |Lc| on the accent the panel will
-            # SHOW, not on the one that was meant. Then it walks that pole
-            # outward toward the panel's own black or white, and if that pole
-            # cannot reach the floor the other one is tried - the choice is
-            # between two families of representable colours, so both get
-            # asked before anything is called impossible.
-            poles = _poles(tint)
-            c0 = snap(oklch_rgb(poles[0][0], poles[0][1], cos_sin(nh)))
-            c1 = snap(oklch_rgb(poles[1][0], poles[1][1], cos_sin(nh)))
-            first = 1 if abs(apca(c1, t["accent"])) > abs(apca(c0, t["accent"])) else 0
-            if not constrain:
-                t["on_accent"], steps["on_accent"] = (c1 if first else c0), 0
-                continue
-            bind = _bindings("on_accent", t, fl, ladder)
-            flc, fw = _pair_floor(fl, "on_accent", "accent")
-            if not _pole_reaches(t["accent"], first, tint, nh, snap, flc, fw):
-                first = 1 - first
-            if not _pole_reaches(t["accent"], first, tint, nh, snap, flc, fw):
-                _refuse("on_accent", poles[first][0], poles[first][1], nh, snap,
-                        bind, display)
-            c, k = _walk("on_accent", poles[first][0], poles[first][1], nh,
-                         snap, bind, display)
-            t["on_accent"], steps["on_accent"] = c, k
+    direction_data = DATA["directions"][direction]
+    _, seed_chroma, seed_hue = oklch(unhex(seed_hex))
+    grey_seed = seed_chroma < q(DATA["grey_seed_chroma"])
+    hue = qh(direction_data["default_hue"]) if grey_seed else seed_hue
+    low, high = map(q, direction_data["accent_c"])
+    accent_chroma = q(DATA["grey_seed_accent_c"]) if grey_seed else min(max(seed_chroma, low), high)
+    ramp, tint, neutral_hue, ideals = _ideal_colours(direction_data, mode, hue, accent_chroma)
+    ladder = _ladder_steps(ramp, display)
+    floors = floors_for(mode, display)
+    tokens, steps = {}, {}
+    for ideal in ideals:
+        ideal, token_snap, token_ladder = _given_spec(ideal, given, snap, ladder)
+        if ideal is None:
+            tokens["on_accent"], steps["on_accent"] = _place_on_accent(
+                tokens, tint, neutral_hue, snap, floors, ladder, constrain, display)
             continue
-        name, L, C, h = spec
+        name, lightness, chroma, token_hue = ideal
         if not constrain:
-            t[name], steps[name] = snap(oklch_rgb(L, C, cos_sin(h))), 0
+            tokens[name], steps[name] = snap(oklch_rgb(lightness, chroma, cos_sin(token_hue))), 0
             continue
-        bind = _bindings(name, t, fl, lad, (tint, nh))
-        c, k = _walk(name, L, C, h, ts, bind, display)
-        if c is None:
-            _refuse(name, L, C, h, ts, bind, display)
-        t[name], steps[name] = c, k
-    return t, dict(hue=round(hue / DEG), accent_chroma=round(accC / ONE, 3),
-                   grey_seed=grey_seed, walk=steps)
+        bindings = _bindings(name, tokens, floors, token_ladder, (tint, neutral_hue))
+        colour, step = _walk(name, lightness, chroma, token_hue, token_snap, bindings, display)
+        if colour is None:
+            _refuse(name, lightness, chroma, token_hue, token_snap, bindings, display)
+        tokens[name], steps[name] = colour, step
+    return tokens, dict(hue=round(hue / DEG), accent_chroma=round(accent_chroma / ONE, 3),
+                        grey_seed=grey_seed, walk=steps)
 
 
 def _palette_tokens(direction, seed_hex, palette):
@@ -1184,6 +1194,25 @@ def cmd_tokens(a):
     return 1 if g["fails"] else 0
 
 
+def _print_check(graded_theme):
+    """One line for a graded theme - FAIL with its failing pairs, or ok with its tightest pair - and its failure count."""
+    failures = graded_theme["fails"]
+    tag = f"{graded_theme['id']:<28} seed={graded_theme['meta']['seed'] or 'default':<8}"
+    if failures:
+        print(f"FAIL {tag} {[failure.get('pair') or failure.get('step') for failure in failures]}")
+        for failure in failures:
+            print(f"       {failure}")
+    else:
+        ladder = " ".join(str(step.get("dL") if step.get("dL") is not None else step["lc"])
+                          for step in graded_theme["ladder"])
+        tight = min((row for row in graded_theme["contrast"] if row["floor_lc"] > 0),
+                    key=lambda row: abs(row["lc"]) - row["floor_lc"])
+        print(f"ok   {tag} tightest {tight['pair']} Lc {tight['lc']} "
+              f"(floor {tight['floor_lc']})  ladder {ladder}  "
+              f"bands {graded_theme['gradient_565_steps_240px']}")
+    return len(failures)
+
+
 def cmd_check(a):
     seeds = a.seed or [""]
     bad = 0
@@ -1192,23 +1221,8 @@ def cmd_check(a):
             for mode in MODES:
                 if effective_mode(mode, display) != mode:
                     continue
-                for s in seeds:
-                    g = graded(direction, s, mode, display, a.palette)
-                    f = g["fails"]
-                    bad += len(f)
-                    tag = f"{g['id']:<28} seed={g['meta']['seed'] or 'default':<8}"
-                    if f:
-                        print(f"FAIL {tag} {[x.get('pair') or x.get('step') for x in f]}")
-                        for x in f:
-                            print(f"       {x}")
-                    else:
-                        lad = " ".join(str(l.get("dL") if l.get("dL") is not None else l["lc"])
-                                       for l in g["ladder"])
-                        tight = min((r for r in g["contrast"] if r["floor_lc"] > 0),
-                                    key=lambda r: abs(r["lc"]) - r["floor_lc"])
-                        print(f"ok   {tag} tightest {tight['pair']} Lc {tight['lc']} "
-                              f"(floor {tight['floor_lc']})  ladder {lad}  "
-                              f"bands {g['gradient_565_steps_240px']}")
+                for seed in seeds:
+                    bad += _print_check(graded(direction, seed, mode, display, a.palette))
     print(f"\n{'FAILED' if bad else 'all pass'}: {bad} failing check(s)")
     return 1 if bad else 0
 

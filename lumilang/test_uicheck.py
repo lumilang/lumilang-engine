@@ -315,6 +315,21 @@ def uihit_contains(hit, w, h, px, py):
     return uicheck.uihit.contains(hit, w, h, px, py)
 
 
+def _overlapping_siblings(fail):
+    """Two overlapping siblings: later in the dump means drawn later means on
+    top. Without this case a hit model that searched children in document
+    order instead of reverse passed every other test in this file, which is
+    exactly the kind of hole that makes a green suite worthless."""
+    overlapping = load("overlapping.json")
+    if (overlapping.resolve(110, 120) or overlapping).name != "btn_b":
+        fail("where two targets overlap, the later sibling is on top and takes "
+             "the press; document order decides, which is rule 2's complaint "
+             "about overlap in the first place")
+    if (overlapping.resolve(40, 120) or overlapping).name != "btn_a":
+        fail("outside the overlap the earlier sibling still takes its own "
+             "presses")
+
+
 def test_hit_model(fail):
     """resolve() must agree with LVGL's search: topmost clickable, and a
     subtree with nothing clickable in it does not consume the press."""
@@ -332,18 +347,7 @@ def test_hit_model(fail):
         fail("a press on nothing must fall through to the screen, which LVGL "
              "leaves clickable — pretending otherwise would hide the case "
              "check_hit_spread has to treat as a miss rather than a misfire")
-    # Two overlapping siblings: later in the dump means drawn later means on
-    # top. Without this case a hit model that searched children in document
-    # order instead of reverse passed every other test in this file, which is
-    # exactly the kind of hole that makes a green suite worthless.
-    ov = load("overlapping.json")
-    if (ov.resolve(110, 120) or ov).name != "btn_b":
-        fail("where two targets overlap, the later sibling is on top and takes "
-             "the press; document order decides, which is rule 2's complaint "
-             "about overlap in the first place")
-    if (ov.resolve(40, 120) or ov).name != "btn_a":
-        fail("outside the overlap the earlier sibling still takes its own "
-             "presses")
+    _overlapping_siblings(fail)
 
     if btn.target is not True or row.target is not False:
         fail("a widget with an emit is a target and a clickable container "
@@ -676,6 +680,81 @@ def _contrast_screen(fg, bg, h=20, note="", font="body", bg2=None):
         ]})
 
 
+def _night_screen(text_colour, ground_colour, font="label"):
+    """One label on a stated ground in hearth-night, for the contrast checks."""
+    return uicheck.load({
+        "panel": {"w": 240, "h": 320, "dpi": 167, "shape": "rect",
+                  "classes": [], "theme": "hearth-night", "mode": "night",
+                  "display": "colour", "seed": "#c9743a"},
+        "widgets": [
+            {"name": "root", "type": "obj", "depth": 0, "x": 0, "y": 0,
+             "w": 240, "h": 320, "clickable": True, "emit": "home"},
+            {"name": "line", "type": "label", "depth": 1, "x": 0, "y": 0,
+             "w": 100, "h": 18, "clickable": False, "emit": "",
+             "text": "no time source", "fg": text_colour, "bg": ground_colour, "font": font},
+        ]})
+
+
+def _contrast_pairs(fail):
+    """A readable pair passes, a pair the theme does not offer fails, a stated
+    reason demotes the failure, and the display role has its own floor."""
+    good = uicheck.check_contrast(_contrast_screen("#f7efef", "#181008"))
+    if good:
+        fail(f"fg on bg is Lc 98 in hearth-dark and must pass; got {good}")
+
+    bad = uicheck.check_contrast(_contrast_screen("#5a4942", "#181008"))
+    if not any(finding.where == "line" and finding.level == "error" for finding in bad):
+        fail("outline on bg is Lc 12 - a hairline colour used as body text - "
+             "and check_contrast must call it an error")
+
+    # Rule 17's exemption: a stated reason demotes it, exactly as everywhere
+    # else in this file. A colour check with no escape hatch is a colour check
+    # somebody deletes.
+    excused = uicheck.check_contrast(_contrast_screen("#5a4942", "#181008", note="decorative watermark"))
+    if any(finding.level == "error" for finding in excused):
+        fail("a node carrying a note must be advice, not an error")
+
+    # The same pair, at display size. APCA's floor moves with the text, and a
+    # checker that graded a 62 px numeral by the body floor would be wrong in
+    # the direction that makes people stop reading it.
+    big = uicheck.check_contrast(_contrast_screen("#ceb2a5", "#181008", h=80, font="display"))
+    if any(finding.level == "error" for finding in big):
+        fail("muted in the display role is Lc 63, over that role's floor of 45")
+    small = uicheck.check_contrast(_contrast_screen("#8c7d6b", "#181008", h=18, font="body"))
+    if not any(finding.where == "line" for finding in small):
+        fail("night's muted on dark's bg is Lc 43 as body text and must fail")
+
+
+def _contrast_night(fail):
+    """A token whose job is text is graded by the model's own floor for the
+    pair, which moves with the mode. hearth-night's muted on its bg is Lc
+    34 and the night table asks 30 of it, so it passes at night and would
+    not in daylight - which is the point of the table being per mode."""
+    if uicheck.check_contrast(_night_screen("#8c7d6b", "#080400")):
+        fail("muted on bg at night is Lc 34 and hearth-night asks 30 of it")
+    marks = uicheck.check_contrast(_night_screen("#ce966b", "#100c00", font="title"))
+    if not any(finding.level == "error" for finding in marks):
+        fail("accent is a mark, not text: used as a title it is Lc 52 against "
+             "the title role's floor of 60 and must be reported")
+
+
+def _contrast_accent_roles(fail):
+    """The same pair in the title role passes, and that is the whole reason the
+    role is in the dump: the box height cannot tell 17 px from 22 px."""
+    accent_title = uicheck.check_contrast(_contrast_screen("#ffa66b", "#211c18", h=26, font="title"))
+    if any(finding.level == "error" for finding in accent_title):
+        fail("accent on surface_1 is Lc 64, which passes the title floor of 60")
+    accent_body = uicheck.check_contrast(_contrast_screen("#ffa66b", "#211c18", h=26, font="body"))
+    if not any(finding.where == "line" for finding in accent_body):
+        fail("the same Lc 64 pair as *body* text is under 75 and must fail")
+
+    old = uicheck.load(TREES / "derived_calculator_320x240.json")
+    if uicheck.check_contrast(old):
+        fail("a dump with no fg/bg must produce no contrast findings")
+    if uicheck.check_theme(old):
+        fail("a dump with no theme must produce no theme findings")
+
+
 def test_contrast(fail):
     """The colour half of "can this screen be used".
 
@@ -684,68 +763,9 @@ def test_contrast(fail):
     and once with a pair the theme does not offer. A fixture would have hidden
     that behind a diff of two whole trees. @req UI-11
     """
-    good = uicheck.check_contrast(_contrast_screen("#f7efef", "#181008"))
-    if good:
-        fail(f"fg on bg is Lc 98 in hearth-dark and must pass; got {good}")
-
-    bad_ = uicheck.check_contrast(_contrast_screen("#5a4942", "#181008"))
-    if not any(f.where == "line" and f.level == "error" for f in bad_):
-        fail("outline on bg is Lc 12 - a hairline colour used as body text - "
-             "and check_contrast must call it an error")
-
-    # Rule 17's exemption: a stated reason demotes it, exactly as everywhere
-    # else in this file. A colour check with no escape hatch is a colour check
-    # somebody deletes.
-    excused = uicheck.check_contrast(_contrast_screen("#5a4942", "#181008", note="decorative watermark"))
-    if any(f.level == "error" for f in excused):
-        fail("a node carrying a note must be advice, not an error")
-
-    # The same pair, at display size. APCA's floor moves with the text, and a
-    # checker that graded a 62 px numeral by the body floor would be wrong in
-    # the direction that makes people stop reading it.
-    big = uicheck.check_contrast(_contrast_screen("#ceb2a5", "#181008", h=80, font="display"))
-    if any(f.level == "error" for f in big):
-        fail("muted in the display role is Lc 63, over that role's floor of 45")
-    small = uicheck.check_contrast(_contrast_screen("#8c7d6b", "#181008", h=18, font="body"))
-    if not any(f.where == "line" for f in small):
-        fail("night's muted on dark's bg is Lc 43 as body text and must fail")
-
-    # A token whose job is text is graded by the model's own floor for the
-    # pair, which moves with the mode. hearth-night's muted on its bg is Lc
-    # 34 and the night table asks 30 of it, so it passes at night and would
-    # not in daylight - which is the point of the table being per mode.
-    def night(fg, bg, font="label"):
-        return uicheck.load({
-            "panel": {"w": 240, "h": 320, "dpi": 167, "shape": "rect",
-                      "classes": [], "theme": "hearth-night", "mode": "night",
-                      "display": "colour", "seed": "#c9743a"},
-            "widgets": [
-                {"name": "root", "type": "obj", "depth": 0, "x": 0, "y": 0,
-                 "w": 240, "h": 320, "clickable": True, "emit": "home"},
-                {"name": "line", "type": "label", "depth": 1, "x": 0, "y": 0,
-                 "w": 100, "h": 18, "clickable": False, "emit": "",
-                 "text": "no time source", "fg": fg, "bg": bg, "font": font},
-            ]})
-    if uicheck.check_contrast(night("#8c7d6b", "#080400")):
-        fail("muted on bg at night is Lc 34 and hearth-night asks 30 of it")
-    marks = uicheck.check_contrast(night("#ce966b", "#100c00", font="title"))
-    if not any(f.level == "error" for f in marks):
-        fail("accent is a mark, not text: used as a title it is Lc 52 against "
-             "the title role's floor of 60 and must be reported")
-    # The same pair in the title role passes, and that is the whole reason the
-    # role is in the dump: the box height cannot tell 17 px from 22 px.
-    accent_title = uicheck.check_contrast(_contrast_screen("#ffa66b", "#211c18", h=26, font="title"))
-    if any(f.level == "error" for f in accent_title):
-        fail("accent on surface_1 is Lc 64, which passes the title floor of 60")
-    accent_body = uicheck.check_contrast(_contrast_screen("#ffa66b", "#211c18", h=26, font="body"))
-    if not any(f.where == "line" for f in accent_body):
-        fail("the same Lc 64 pair as *body* text is under 75 and must fail")
-
-    old = uicheck.load(TREES / "derived_calculator_320x240.json")
-    if uicheck.check_contrast(old):
-        fail("a dump with no fg/bg must produce no contrast findings")
-    if uicheck.check_theme(old):
-        fail("a dump with no theme must produce no theme findings")
+    _contrast_pairs(fail)
+    _contrast_night(fail)
+    _contrast_accent_roles(fail)
 
 
 def test_theme_grading(fail):
@@ -802,31 +822,43 @@ def test_virtualised(fail):
           "bottom of the container and 2 mm clear of the bar's first button.")
 
     top, end = load("virt_rooms_top.json"), load("virt_rooms_end.json")
-    box = next(w for w in top.widgets if w.name == "rooms")
+    _virtualised_counts(fail, top)
+    _virtualised_window(fail, top, end)
+    _last_row_only_at_the_end(fail, top, end)
+
+
+def _virtualised_counts(fail, top):
+    """The dump says how many items the list has and realises no more than a window."""
+    box = next(widget for widget in top.widgets if widget.name == "rooms")
     if box.items != 40:
         fail("the dump must say how many items the list has, or a reader "
              "cannot tell a short list from a long one scrolled to the top")
     if box.real_n > box.view_n + 2 * box.margin:
         fail("more items realised than the viewport plus its margin")
 
-    # The number the whole issue is about: widgets proportional to the
-    # viewport, not to N. Forty items, four realised, at both ends.
-    for s, name in ((top, "top"), (end, "end")):
-        b = next(w for w in s.widgets if w.name == "rooms")
-        built = len([w for w in s.widgets if w.item_root is w and w.parent is b])
-        if built != b.real_n:
+
+def _virtualised_window(fail, top, end):
+    """The number the whole issue is about: widgets proportional to the
+    viewport, not to N. Forty items, four realised, at both ends."""
+    for screen, name in ((top, "top"), (end, "end")):
+        rooms = next(widget for widget in screen.widgets if widget.name == "rooms")
+        built = len([widget for widget in screen.widgets
+                     if widget.item_root is widget and widget.parent is rooms])
+        if built != rooms.real_n:
             fail(f"{name}: {built} realised item roots for a window of "
-                 f"{b.real_n}")
-        if b.real_n >= b.items:
-            fail(f"{name}: {b.real_n} of {b.items} items realised — that is "
+                 f"{rooms.real_n}")
+        if rooms.real_n >= rooms.items:
+            fail(f"{name}: {rooms.real_n} of {rooms.items} items realised — that is "
                  f"not virtualisation, it is a list with a scrollbar")
 
-    # `room_39` is the row a person scrolling to the end stops on, and it does
-    # not exist in the offset-0 dump. That is the entire argument for grading
-    # the end, stated as an assertion rather than as a paragraph.
-    if any(w.name == "room_39" for w in top.widgets):
+
+def _last_row_only_at_the_end(fail, top, end):
+    """`room_39` is the row a person scrolling to the end stops on, and it does
+    not exist in the offset-0 dump. That is the entire argument for grading
+    the end, stated as an assertion rather than as a paragraph."""
+    if any(widget.name == "room_39" for widget in top.widgets):
         fail("room_39 is realised at offset 0: the fixture is not virtualised")
-    if not any(w.name == "room_39" for w in end.widgets):
+    if not any(widget.name == "room_39" for widget in end.widgets):
         fail("room_39 must be realised at the end of the travel")
 
 

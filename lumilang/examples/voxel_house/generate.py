@@ -367,6 +367,41 @@ def arrow3(tip, frm, n, cls_side, cls_top, hidden, L=1.05, hw=0.7, th=0.25):
         out.append(node)
     return out
 
+def flow_rails(path, key, kind):
+    """The cable: three weights by power."""
+    return [{"type": "line", "points": P(path), "class": f"rail_{kind}", "style": {"stroke_width": width},
+             "hidden": {"expr": hidden}}
+            for width, hidden in ((2, f"{key} >= 2"), (3, f"({key} < 2) + ({key} >= 6)"), (5, f"{key} < 6"))]
+
+def cube_at(start, end, phase, forward_expression):
+    """The `at` of one cube on a segment from `start` to `end` (screen points): a moving axis steps with `phase`."""
+    at = {}
+    for axis, name in ((0, "x"), (1, "y")):
+        delta = r2(end[axis] - start[axis])
+        if forward_expression is None:
+            at[name] = {"expr": f"{start[axis]} + {delta} * {phase}"} if abs(delta) >= 0.01 else start[axis]
+        else:
+            at[name] = ({"expr": f"{start[axis]} + {delta} * (1 - {forward_expression}) + {delta} * (2 * {forward_expression} - 1) * {phase}"}
+                        if abs(delta) >= 0.01 else start[axis])
+    return at
+
+def flow_cubes(path, key, kind, forward_expression, base):
+    """One train of cubes per straight segment (an expression holds at most 200 characters)."""
+    cubes = []
+    for start, end in zip(path, path[1:]):
+        length = plen(start, end)
+        if length < 7: continue
+        screen_start, screen_end = pc(proj(start)), pc(proj(end))
+        period = max(4, round(length / STEP_PX))
+        count = max(1, round(length / GAP_PX))
+        for cube in range(count):
+            offset = round(cube * period / count)
+            at = cube_at(screen_start, screen_end, f"(({TK} + {offset}) % {period}) / {period}", forward_expression)
+            for points, face in ((CUBE_T, "t"), (CUBE_L, "l"), (CUBE_R, "r")):
+                cubes.append({"type": "polygon", "points": points, "class": f"fl_{kind}_{face}", "at": at,
+                              "width": size_expr(key, base, "w"), "height": size_expr(key, base, "h")})
+    return cubes
+
 def flow(fid, path, key, kind, gate, normals, fwd=None, back=None, dirx=None, base=0.42):
     """A cable (three weights by power) with a train of cubes stepping along it every
     150 ms, and 3D arrowheads. `normals` = surface normal at the start and the end.
@@ -375,37 +410,13 @@ def flow(fid, path, key, kind, gate, normals, fwd=None, back=None, dirx=None, ba
     p = path
     if fwd is not None: p = trim3(p, 0.8)
     if back is not None: p = trim3(p, 0.8, end=False)
-    ch = []
-    for wdt, hid in ((2, f"{key} >= 2"), (3, f"({key} < 2) + ({key} >= 6)"), (5, f"{key} < 6")):
-        ch.append({"type": "line", "points": P(p), "class": f"rail_{kind}", "style": {"stroke_width": wdt},
-                   "hidden": {"expr": hid}})
-    # cubes: one train per straight segment (an expression holds at most 200 characters)
-    for a, b in zip(p, p[1:]):
-        L = plen(a, b)
-        if L < 7: continue
-        pa, pb = pc(proj(a)), pc(proj(b))
-        M = max(4, round(L / STEP_PX))
-        N = max(1, round(L / GAP_PX))
-        for k in range(N):
-            off = round(k * M / N)
-            g = f"(({TK} + {off}) % {M}) / {M}"
-            at = {}
-            for ax, nm in ((0, "x"), (1, "y")):
-                d = r2(pb[ax] - pa[ax])
-                if dirx is None:
-                    at[nm] = {"expr": f"{pa[ax]} + {d} * {g}"} if abs(d) >= 0.01 else pa[ax]
-                else:
-                    at[nm] = ({"expr": f"{pa[ax]} + {d} * (1 - {dirx}) + {d} * (2 * {dirx} - 1) * {g}"}
-                              if abs(d) >= 0.01 else pa[ax])
-            for fp, f in ((CUBE_T, "t"), (CUBE_L, "l"), (CUBE_R, "r")):
-                ch.append({"type": "polygon", "points": fp, "class": f"fl_{kind}_{f}", "at": at,
-                           "width": size_expr(key, base, "w"), "height": size_expr(key, base, "h")})
+    children = flow_rails(p, key, kind) + flow_cubes(p, key, kind, dirx, base)
     if fwd is not None:
-        ch += arrow3(path[-1], path[-2], normals[1], f"hd_{kind}", f"hdc_{kind}", fwd)
+        children += arrow3(path[-1], path[-2], normals[1], f"hd_{kind}", f"hdc_{kind}", fwd)
     if back is not None:
-        ch += arrow3(path[0], path[1], normals[0], f"hd_{kind}", f"hdc_{kind}", back)
-    groups = [ch[i:i + _art.SHAPES_MAX] for i in range(0, len(ch), _art.SHAPES_MAX)]
-    return [shapes(f"{fid}{i}" if i else fid, g, {"expr": gate}) for i, g in enumerate(groups)]
+        children += arrow3(path[0], path[1], normals[0], f"hd_{kind}", f"hdc_{kind}", back)
+    groups = [children[start:start + _art.SHAPES_MAX] for start in range(0, len(children), _art.SHAPES_MAX)]
+    return [shapes(f"{fid}{index}" if index else fid, group, {"expr": gate}) for index, group in enumerate(groups)]
 
 def shapes(sid, ch, hidden=None):
     n = {"type": "shapes", "id": sid, "width": "100%", "height": "100%", "at": [50, 50], "children": ch}

@@ -220,7 +220,7 @@ def paving(sink):
     x0, x1, y0, y1 = PAVES[2][0][0][0], PAVES[2][0][1][0], PAVES[2][0][0][1], PAVES[2][0][2][1]
     cuboid(sink, x0, x1, y0, y1, 0, 0.12, PAD, bevel=True)
 
-def ground_shadows(sink):
+def shade_ground(sink):
     # every cast shadow on the ground (the car's follows ev_present)
     cast(sink, box_pts(HX0, HX1, HY0, HY1, 0, HZ) + [(HX0, HYM, HZR), (HX1, HYM, HZR)])
     cast(sink, box_pts(GX0, GX1, GY0, GY1, 0, GZ))
@@ -325,7 +325,7 @@ def scenery_back():
     sink = Sink(CLASSES, "bk")
     soil_slab(sink)
     paving(sink)
-    ground_shadows(sink)
+    shade_ground(sink)
     parking_outline(sink)
     # back trees
     for placement in TREES_BACK: tree(sink, *placement)
@@ -351,26 +351,33 @@ def cable_line():
     return s
 
 # ------------------------------------------------------------------ devices (colour or silhouette)
+def raised(points, up):
+    """`points` lifted by `up`, a panel's thickness."""
+    return [tuple(point[axis] + up[axis] for axis in range(3)) for point in points]
+
+def solar_panel(sink, silhouette, colour, rim, x0, x1, row_start, row_end, up):
+    lower_left, lower_right, upper_right, upper_left = roof_pt(x0, row_start), roof_pt(x1, row_start), roof_pt(x1, row_end), roof_pt(x0, row_end)
+    top_lower_left, top_lower_right, top_upper_right, top_upper_left = raised((lower_left, lower_right, upper_right, upper_left), up)
+    sink.face([upper_left, upper_right, top_upper_right, top_upper_left], lit(rim, (0, 1, 0)))                 # lower edge thickness
+    sink.face([top_lower_left, top_lower_right, top_upper_right, top_upper_left], lit(rim, ROOF_N))
+    margin = 0.08
+    inner = [roof_pt(x0 + margin, row_start + 0.03), roof_pt(x1 - margin, row_start + 0.03), roof_pt(x1 - margin, row_end - 0.03), roof_pt(x0 + margin, row_end - 0.03)]
+    sink.face(raised(inner, up), lit(colour, ROOF_N))
+    if not silhouette:
+        glint_start, glint_end = x0 + (x1 - x0) * 0.25, x0 + (x1 - x0) * 0.42
+        glint = [roof_pt(glint_start, row_end - 0.04), roof_pt(glint_start + 0.35, row_end - 0.04), roof_pt(glint_end + 0.35, row_start + 0.04), roof_pt(glint_end, row_start + 0.04)]
+        sink.face(raised(glint, up), mix(lit(colour, ROOF_N), "#ffffff", 0.22))
+        middle = x0 + (x1 - x0) / 2
+        sink.line(raised((roof_pt(middle, row_start + 0.03), roof_pt(middle, row_end - 0.03)), up), mix(lit(colour, ROOF_N), "#ffffff", 0.12), 1)
+
 def solar(s, sil):
-    col = SIL if sil else PANEL
+    colour = SIL if sil else PANEL
     rim = mix(SIL, "#ffffff", 0.3) if sil else "#e9edf2"
     xs = [(1.55, 3.65), (3.8, 5.9), (6.05, 8.15)]
-    for v0, v1 in ((0.14, 0.47), (0.52, 0.86)):
+    up = tuple(0.09 * v / math.sqrt(sum(w * w for w in ROOF_N)) for v in ROOF_N)
+    for row_start, row_end in ((0.14, 0.47), (0.52, 0.86)):
         for x0, x1 in xs:
-            a, b, c, d = roof_pt(x0, v0), roof_pt(x1, v0), roof_pt(x1, v1), roof_pt(x0, v1)
-            up = tuple(0.09 * v / math.sqrt(sum(w * w for w in ROOF_N)) for v in ROOF_N)
-            A, B, C, D = [tuple(p[i] + up[i] for i in range(3)) for p in (a, b, c, d)]
-            s.face([d, c, C, D], lit(rim, (0, 1, 0)))                 # lower edge thickness
-            s.face([A, B, C, D], lit(rim, ROOF_N))
-            m = 0.08
-            ia, ib, ic, id_ = roof_pt(x0 + m, v0 + 0.03), roof_pt(x1 - m, v0 + 0.03), roof_pt(x1 - m, v1 - 0.03), roof_pt(x0 + m, v1 - 0.03)
-            s.face([tuple(p[i] + up[i] for i in range(3)) for p in (ia, ib, ic, id_)], lit(col, ROOF_N))
-            if not sil:
-                g0, g1 = x0 + (x1 - x0) * 0.25, x0 + (x1 - x0) * 0.42
-                q = [roof_pt(g0, v1 - 0.04), roof_pt(g0 + 0.35, v1 - 0.04), roof_pt(g1 + 0.35, v0 + 0.04), roof_pt(g1, v0 + 0.04)]
-                s.face([tuple(p[i] + up[i] for i in range(3)) for p in q], mix(lit(col, ROOF_N), "#ffffff", 0.22))
-                mid = x0 + (x1 - x0) / 2
-                s.line([tuple(p[i] + up[i] for i in range(3)) for p in (roof_pt(mid, v0 + 0.03), roof_pt(mid, v1 - 0.03))], mix(lit(col, ROOF_N), "#ffffff", 0.12), 1)
+            solar_panel(s, sil, colour, rim, x0, x1, row_start, row_end, up)
 
 def inverter(s, sil):
     x0, x1, y0, y1, z0, z1 = INVB

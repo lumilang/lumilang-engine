@@ -333,38 +333,53 @@ def hill_y(x):
     return 64
 
 
+def lattice_ends(slope, offset, x0, x1, y0, y1):
+    """The two ends of y = slope*x + offset clipped to the rectangle, or None when it leaves less than a visible stroke."""
+    points = []
+    for x in (x0, x1):
+        y = slope * x + offset
+        if y0 <= y <= y1:
+            points.append((x, y))
+    for y in (y0, y1):
+        x = (y - offset) * slope
+        if x0 <= x <= x1:
+            points.append((x, y))
+    points = sorted(set((round(x, 2), round(y, 2)) for x, y in points))
+    if len(points) < 2:
+        return None
+    (first_x, first_y), (last_x, last_y) = points[0], points[-1]
+    return ((first_x, first_y), (last_x, last_y)) if abs(first_x - last_x) + abs(first_y - last_y) > 3 else None
+
+
+def diaper_lines(x0, x1, y0, y1, spacing):
+    lines = []
+    for slope in (1, -1):
+        first_step = math.floor(((y0 - slope * x1) if slope == 1 else (y0 + x0)) / spacing) - 1
+        for step in range(int(first_step), int(first_step) + 60):
+            ends = lattice_ends(slope, step * spacing, x0, x1, y0, y1)
+            if ends:
+                (first_x, first_y), (last_x, last_y) = ends
+                lines.append(ln([(first_x / PXX, first_y / PXY), (last_x / PXX, last_y / PXY)], "lat"))
+    return lines
+
+
+def diaper_dots(x0, x1, y0, y1, spacing):
+    dots = []
+    for column in range(-30, 60):
+        for row in range(-30, 60):
+            left, right = (column + 0.5) * spacing, (row + 0.5) * spacing
+            x, y = (right - left) / 2, (right + left) / 2
+            if x0 + 4 < x < x1 - 4 and y0 + 4 < y < y1 - 4 and (column + row) % 2 == 0:
+                if y / PXY < hill_y(x / PXX) - 1.5:
+                    dots.append(dot(x / PXX, y / PXY, 3, "bez"))
+    return dots
+
+
 def diaper():
     """Ultramarine ground with a lozenge lattice and gold bezants (the classic Gothic diaper)."""
     x0, x1, y0, y1 = IX0 * PXX, IX1 * PXX, IY0 * PXY, 66 * PXY
-    s = 22.0
-    lines, dots = [], []
-    for sgn in (1, -1):
-        k0 = math.floor(((y0 - sgn * x1) if sgn == 1 else (y0 + x0)) / s) - 1
-        for k in range(int(k0), int(k0) + 60):
-            c = k * s
-            pts = []
-            # y = sgn*x + c, clipped to the rectangle
-            for x in (x0, x1):
-                y = sgn * x + c
-                if y0 <= y <= y1:
-                    pts.append((x, y))
-            for y in (y0, y1):
-                x = (y - c) * sgn
-                if x0 <= x <= x1:
-                    pts.append((x, y))
-            pts = sorted(set((round(a, 2), round(b, 2)) for a, b in pts))
-            if len(pts) >= 2:
-                (a, b), (cc, d) = pts[0], pts[-1]
-                if abs(a - cc) + abs(b - d) > 3:
-                    lines.append(ln([(a / PXX, b / PXY), (cc / PXX, d / PXY)], "lat"))
-    for i in range(-30, 60):
-        for j in range(-30, 60):
-            c1, c2 = (i + 0.5) * s, (j + 0.5) * s
-            x, y = (c2 - c1) / 2, (c2 + c1) / 2
-            if x0 + 4 < x < x1 - 4 and y0 + 4 < y < y1 - 4 and (i + j) % 2 == 0:
-                if y / PXY < hill_y(x / PXX) - 1.5:
-                    dots.append(dot(x / PXX, y / PXY, 3, "bez"))
-    return lines, dots
+    spacing = 22.0
+    return diaper_lines(x0, x1, y0, y1, spacing), diaper_dots(x0, x1, y0, y1, spacing)
 
 
 def sun(cx, cy):

@@ -235,9 +235,8 @@ def common_classes(core_col, flowname):
     return cl
 
 # ---------------------------------------------------------------- energy screen
-def energy():
-    ev_charging_hidden = {"expr": "ev_present * ev_plugged * ev_kw < 0.05"}
-    devices = group("devices", [
+def energy_devices():
+    return group("devices", [
         # solar array on spindly stilts above the roof
         line([(27, 19), (27, 39)], style={"stroke_color": C["stilt"], "stroke_width": 1}),
         line([(34, 19), (34, 32)], style={"stroke_color": C["stilt"], "stroke_width": 1}),
@@ -274,6 +273,9 @@ def energy():
         rect(72, 72, 89, 87, style={"border_color": C["tag"], "border_width": 1, "border_radius": 3},
              hidden={"$": "ev_present", "eq": 1}),
     ])
+
+
+def energy_car():
     car = group("car", [
         poly([(71.6, 85), (71.6, 79.5), (74, 77.6), (76.5, 72.6), (85, 72.6), (87.6, 77.4), (89.4, 78.6), (89.4, 85)],
              style={"fill_color": C["car"]}),
@@ -286,48 +288,54 @@ def energy():
              hidden={"expr": "ev_plugged < 1"}),
     ])
     car["hidden"] = {"$": "ev_present", "eq": 0}
+    return car
 
-    fl = []
+
+def energy_flows(vehicle_charging_hidden):
+    flow_lines = []
     heads = []
     # PV -> inverter
-    a, b, h = flow([(23, 15.5), (19.75, 15.5), (19.75, 55)], "pv_kw", "fe", head="d",
-                   hidden={"expr": "pv_kw < 0.05"})
-    fl += [a, b]; heads += h
+    casing, core, arrow_heads = flow([(23, 15.5), (19.75, 15.5), (19.75, 55)], "pv_kw", "fe", head="d",
+                                     hidden={"expr": "pv_kw < 0.05"})
+    flow_lines += [casing, core]; heads += arrow_heads
     # grid <-> inverter (tail arrow = export to the pylon, head = import)
-    a, b, h = flow([(9.5, 35), (13, 35), (13, 60), (17.5, 60)], "grid_kw", "fe", hidden={"expr": "grid_kw < 0.05"},
-                   mids=[(13, 48.5, "d", {"expr": "grid_kw * (grid_dir > 0) < 0.05"}),
-                         (13, 46.5, "u", {"expr": "grid_kw * (grid_dir < 0) < 0.05"})])
-    fl += [a, b]; heads += h
+    casing, core, arrow_heads = flow([(9.5, 35), (13, 35), (13, 60), (17.5, 60)], "grid_kw", "fe", hidden={"expr": "grid_kw < 0.05"},
+                                     mids=[(13, 48.5, "d", {"expr": "grid_kw * (grid_dir > 0) < 0.05"}),
+                                           (13, 46.5, "u", {"expr": "grid_kw * (grid_dir < 0) < 0.05"})])
+    flow_lines += [casing, core]; heads += arrow_heads
     # inverter <-> battery (head into battery = charging)
-    a, b, h = flow([(19, 65), (19, 74)], "bat_kw", "fe", hidden={"expr": "bat_kw < 0.05"},
-                   mids=[(19, 71, "d", {"expr": "bat_kw * (bat_dir > 0) < 0.05"}),
-                         (19, 68, "u", {"expr": "bat_kw * (bat_dir < 0) < 0.05"})])
-    fl += [a, b]; heads += h
+    casing, core, arrow_heads = flow([(19, 65), (19, 74)], "bat_kw", "fe", hidden={"expr": "bat_kw < 0.05"},
+                                     mids=[(19, 71, "d", {"expr": "bat_kw * (bat_dir > 0) < 0.05"}),
+                                           (19, 68, "u", {"expr": "bat_kw * (bat_dir < 0) < 0.05"})])
+    flow_lines += [casing, core]; heads += arrow_heads
     # house -> wallbox, only while charging
-    a, b, h = flow([(50, 74), (66.6, 74)], "ev_kw", "fe", head="r", hidden=ev_charging_hidden)
-    fl += [a, b]; heads += h
-    flows = group("flows", fl + heads)
+    casing, core, arrow_heads = flow([(50, 74), (66.6, 74)], "ev_kw", "fe", head="r", hidden=vehicle_charging_hidden)
+    flow_lines += [casing, core]; heads += arrow_heads
+    return group("flows", flow_lines + heads)
 
 
+def energy_battery():
     # battery liquid: a soft watch face with its level as the liquid inside
-    battery = {"type": "box", "id": "bat", "at": [17, 78], "width": "7%", "height": "8%",
-               "style": {"background_color": C["face"], "border_color": C["watch"], "border_width": 3,
-                         "border_radius": 9, "padding": 0},
-               "children": [{"type": "box", "id": "bat_liq", "width": "100%",
-                             "height": {"expr": "clamp(bat_pct, 4, 100) * 1%"},
-                             "at": {"x": 50, "y": {"expr": "100 - clamp(bat_pct, 4, 100) / 2"}},
-                             "style": {"background_color": C["liquid"], "border_radius": 6}}]}
+    return {"type": "box", "id": "bat", "at": [17, 78], "width": "7%", "height": "8%",
+            "style": {"background_color": C["face"], "border_color": C["watch"], "border_width": 3,
+                      "border_radius": 9, "padding": 0},
+            "children": [{"type": "box", "id": "bat_liq", "width": "100%",
+                          "height": {"expr": "clamp(bat_pct, 4, 100) * 1%"},
+                          "at": {"x": 50, "y": {"expr": "100 - clamp(bat_pct, 4, 100) / 2"}},
+                          "style": {"background_color": C["liquid"], "border_radius": 6}}]}
 
-    tags = [
+
+def energy_tags(vehicle_charging_hidden):
+    return [
         tag("tg_pv", 54, 15.5, [(num("pv_kw", 0, 99.9), "v"), ("kW solar", "u")]),
         tag("tg_inv", 35, 61, [(num("inv_kw", 0, 99.9), "v"), ("kW inverter", "u")]),
         tag("tg_bat", 15, 94.5, [(num("bat_pct", 0, 100, 1), "v"), ("%", "u"), (num("bat_kw", 0, 99.9), "v"), ("kW", "u")]),
         tag("tg_home", 32, 76, [(num("home_kw", 0, 99.9), "v"), ("kW home", "u")]),
         tag("tg_ev", 80, 52, [
-            (num("ev_kw", 0, 22), "v", ev_charging_hidden),
-            ("kW ·", "u", ev_charging_hidden),
+            (num("ev_kw", 0, 22), "v", vehicle_charging_hidden),
+            ("kW ·", "u", vehicle_charging_hidden),
             (num("ev_soc", 0, 100, 1), "v"), ("%", "u"),
-            ("charging", "u", ev_charging_hidden),
+            ("charging", "u", vehicle_charging_hidden),
             ("plugged in", "u", {"expr": "ev_plugged - ev_kw * 100 < 0.5"}),
             ("not plugged", "u", {"expr": "ev_present - ev_plugged < 0.5"}),
         ], hidden={"$": "ev_present", "eq": 0}),
@@ -335,7 +343,9 @@ def energy():
          "style": {"color": C["tag"]}, "hidden": {"$": "ev_present", "eq": 1}},
     ]
 
-    hero = {"type": "row", "id": "hero", "gap": 4, "align": "center", "children": [
+
+def energy_hero():
+    return {"type": "row", "id": "hero", "gap": 4, "align": "center", "children": [
         {"type": "col", "gap": 0, "align": "end", "children": [
             {"type": "label", "id": "hero_w", "class": ["hero_w", {"$": "grid_dir", "eq": 1, "then": "imp", "else": "exp"}],
              "text": {"$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting"}},
@@ -345,6 +355,16 @@ def energy():
          "text": num("grid_kw", 0, 99.9)},
         {"type": "label", "class": ["hero_w", {"$": "grid_dir", "eq": 1, "then": "imp", "else": "exp"}], "text": "kW"},
     ]}
+
+
+def energy():
+    vehicle_charging_hidden = {"expr": "ev_present * ev_plugged * ev_kw < 0.05"}
+    devices = energy_devices()
+    car = energy_car()
+    flows = energy_flows(vehicle_charging_hidden)
+    battery = energy_battery()
+    tags = energy_tags(vehicle_charging_hidden)
+    hero = energy_hero()
     head = header("energy")
     head["children"].append(hero)
 
