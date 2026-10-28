@@ -79,13 +79,100 @@ static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc
 #define LUMILANG_SHEETS 3
 static struct { lv_obj_t *at; parsed_t p; } s_sheets[LUMILANG_SHEETS];
 
-/* The table that indexes `doc`: the screen's, or a sheet's. @req UI-58 */
+/* A document a widget writes for itself and builds from, and its table: a scale's ticks and numbers (lumilang_scale.inc).
+ * One for every widget that wrote the same text, its compiled expressions with it; freed with the last. @req UI-31 */
+typedef struct lumilang_fragment_entry {
+    luminode_doc_t *doc;
+    lumilang_scopes_t *scopes;
+    struct lumilang_fragment_entry *next;
+    uint64_t print;                /* the text's fingerprint() */
+    uint32_t length;               /* and its length */
+    uint16_t holders;
+} lumilang_fragment_t;
+static lumilang_fragment_t *s_fragments;
+
+#ifndef LUMILANG_LVGL_MOCK   /* lvmock writes no scale */
+/* The document already made of a text of fingerprint() `print`, `len` bytes long, held once more; NULL if none. */
+/* @cost O(fragments) per call; fragments = the distinct scales on screen, a linked list */
+static lumilang_fragment_t *fragment_find(uint64_t print, size_t length)
+{
+    for (lumilang_fragment_t *fragment = s_fragments; fragment; fragment = fragment->next) {
+        if (fragment->print != print || fragment->length != length || fragment->holders == UINT16_MAX) continue;
+        fragment->holders++;
+        return fragment;
+    }
+    return NULL;
+}
+
+/* `doc` made of a text of fingerprint() `print` and its table, held by one; NULL when memory is short, and the caller
+ * frees them. */
+static lumilang_fragment_t *fragment_hold(luminode_doc_t *doc, lumilang_scopes_t *scopes, uint64_t print, size_t length)
+{
+    lumilang_fragment_t *fragment = lumilang_calloc(1, sizeof *fragment);
+    if (!fragment) return NULL;
+    *fragment = (lumilang_fragment_t) { .doc = doc, .scopes = scopes, .next = s_fragments, .print = print,
+                             .length = (uint32_t) length, .holders = 1 };
+    s_fragments = fragment;
+    return fragment;
+}
+
+/* The fragment made of `text`: one already made, held once more, or parsed and indexed now; NULL with `*err` why. */
+/* @cost O(len + lumis_build) per call; bounded: the text, parsed and indexed once for every scale that writes it */
+static lumilang_fragment_t *fragment_make(const char *text, size_t length, luminode_err_t *error)
+{
+    uint64_t print = fingerprint(text, length);
+    lumilang_fragment_t *fragment = fragment_find(print, length);
+    if (fragment) return fragment;
+    luminode_doc_t *doc = luminode_parse(text, length, error);
+    lumilang_scopes_t *scopes = NULL;
+    if (doc && (*error = lumis_build(doc, &scopes, NULL)) == LUMINODE_OK && !(fragment = fragment_hold(doc, scopes, print, length)))
+        *error = LUMINODE_E_NOMEM;
+    if (!fragment) {
+        lumis_free(&scopes);
+        luminode_free(doc);
+    }
+    return fragment;
+}
+
+/* A build context over `fragment`'s document and table, with no state; returns its root object. */
+static lumiv_t fragment_context(const lumilang_fragment_t *fragment, ctx_t *context)
+{
+    memset(context, 0, sizeof *context);
+    lumiv_t top = lumiv_of(fragment->doc, luminode_root(fragment->doc));
+    context->doc = fragment->doc;
+    context->styles = lumiv_get(top, LUMIK_CLASSES);
+    context->state = lumiv_none();
+    context->scopes = fragment->scopes;
+    context->tick = lv_tick_get();
+    return top;
+}
+
+/* One holder fewer: the last frees the document and its table. */
+/* @cost O(fragments + lumis_free) per call; bounded: the last holder frees the table once, at lumis_free()'s cost */
+static void fragment_drop(lumilang_fragment_t *fragment)
+{
+    if (--fragment->holders) return;
+    for (lumilang_fragment_t **at = &s_fragments; *at; at = &(*at)->next) {
+        if (*at != fragment) continue;
+        *at = fragment->next;
+        break;
+    }
+    lumis_free(&fragment->scopes);
+    luminode_free(fragment->doc);
+    free(fragment);
+}
+#endif
+
+/* The table that indexes `doc`: the screen's, a sheet's, or a widget's own document's. @req UI-58 */
+/* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets, then one fragment per distinct scale on the screen (fragment_find()) */
 static const lumilang_scopes_t *lumis_table_of(const luminode_doc_t *doc)
 {
     if (doc == s_doc_owned) return s_scopes_owned;
     if (doc == s_doc_building) return s_scopes_building;
     for (int i = 0; i < LUMILANG_SHEETS; i++)
         if (s_sheets[i].at && s_sheets[i].p.doc == doc) return s_sheets[i].p.scopes;
+    for (const lumilang_fragment_t *fragment = s_fragments; fragment; fragment = fragment->next)
+        if (fragment->doc == doc) return fragment->scopes;
     return NULL;
 }
 

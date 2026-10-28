@@ -37,7 +37,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 | 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_paint.inc` `lumilang_native.inc` `lumilang_arc.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_bar.inc` `lumilang_icons.inc` `lumilang_slider.inc` `lumilang_text.inc` `lumilang_toggle.inc` `lumilang_button.inc` `lumilang_image_object.inc` |
 | 3 | look | `lumilang_style.inc` `lumilang_motion.inc` `lumilang_trigger.inc` `lumilang_look.inc` |
 | 4 | input | `lumilang_press.inc` `lumilang_action.inc` `lumilang_set.inc` `lumilang_hit.inc` `lumilang_zone.inc` `lumilang_drag.inc` |
-| 5 | build | `lumilang_input.inc` `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scene3d.inc` `lumilang_ink.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_budget.inc` `lumilang_focus.inc` `lumilang_layer.inc` `lumilang_screen.inc` |
+| 5 | build | `lumilang_input.inc` `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scale.inc` `lumilang_scene3d.inc` `lumilang_ink.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_budget.inc` `lumilang_focus.inc` `lumilang_layer.inc` `lumilang_screen.inc` |
 | 6 | entry | `lumilang.c` `lumilang_python.inc` |
 
 ## Files
@@ -108,6 +108,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
   - label and text construction
   - transitions, reveal, ambient motion and press motion
 - `lumilang_shapes.inc` — a `shapes` group drawing its children itself; not a `line`.
+- `lumilang_scale.inc` — a `scale` written as a `shapes` group over its own document: its ticks and numbers as repeats for its box and look, written again when either moves, its ring or line, how far it paints past its box; not a needle (`lumilang_dial.inc`) or how a group draws (`lumilang_shapes.inc`).
 - `lumilang_ink.inc` — what a subtree paints, invalidated when a gate tears it down or builds it; not drawing it.
 - `lumilang_image.inc` — the `image` node: blocks, inline images, icons by name, link slots, tint; not where an icon's bytes live.
 - `lumilang_screen.inc` — mixed: split pending

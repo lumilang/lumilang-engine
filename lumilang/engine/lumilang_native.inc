@@ -137,11 +137,11 @@ static void native_look_made(void)
     if (again) lv_obj_report_style_change(NULL);
 }
 
-/* The LumiLang type of a native object, as the tree dump names it; NULL for any other object. */
+/* The LumiLang type of a native object or a scale's (lumilang_dial.inc), as the tree dump names it; NULL for any other. */
 const char *lumilang_native_type(lv_obj_t *object)
 {
     const native_kind_t *kind = native_kind_of(object);
-    return kind ? kind->object_class.name : NULL;
+    return kind ? kind->object_class.name : scale_is(object) ? lumilang_scale_class.name : NULL;
 }
 
 #else

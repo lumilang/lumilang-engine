@@ -64,7 +64,7 @@ Core types in v1:
 | `arc` | A value display, and the one leaf that hosts children: they are centred on it, which is what makes concentric rings (§5). |
 | `bar`, `slider` | Value displays; `slider` is also an input. |
 | `toggle` | Boolean input. |
-| `scale` | A tick ring or graduated bar wrapping LVGL's own `lv_scale`, with any number of value-bound needles as flat parameters, not children (§5). |
+| `scale` | A tick ring or graduated bar, written as one `shapes` group of repeats however many ticks; a hand is a separate `line.needle` beside it (§5). |
 | `line` | An open stroke through its own `points` (§5). A primitive, not a canvas: a document states vertices relative to its own box, never a device pixel, and composes it into a higher-level shape — a gauge's ticks, a chart's gridlines — rather than drawing one bare. `lumilang/components.py` is where that composition lives. |
 | `polygon` | A closed, filled shape through its own `points` (§5), the last point joined back to the first; its outline strokes only when a class states one. |
 | `image` | A picture in the panel's own pixel format, blitted as it is, or a placeholder naming `alt` while it is not there (§5). |
@@ -465,20 +465,25 @@ stays a container's.
 
 The device draws an arc itself, one widget however it is styled: each stroke is a ring sector with round ends, and a finger on the ring turns it as a `drag` angle part does.
 
-### A scale wraps LVGL's own tick-ring widget directly
+### A scale is a group of repeats written from its parameters
 
-A `scale` draws a tick ring or a graduated bar, reusing LVGL's own
-`lv_scale` rather than building either out of nested nodes. Ticks cost no
-incremental widget however many there are, computed in the widget's own
-draw event - the whole ring is one object regardless of `scale_ticks`.
-`scale` carries no needle of its own: a hand is a separate `line.needle`
-node (below) composed beside it, sharing the scale's own box centre, the
-same primitive every other hand in the format uses. @req UI-31
+A `scale` draws a tick ring or a graduated bar as one object holding one
+`shapes` group (above) it writes for itself from its parameters, its box
+and its look: its minor ticks one `repeat`, its major ticks another, its
+numbers a third, so a 6-tick and a 121-tick scale cost the same one object
+and the same few records. It is written again when its box or its look moves.
+A dial's tick is round at its free end, as a `shapes` repeat of lines draws
+one, starts inside its ring and meets the ring's outer edge on the ring's
+own centre and angle; a bar's ticks and line are square-ended. Its numbers
+sit where LVGL's `lv_scale` put them, and the device no longer links
+`lv_scale`. `scale` carries no needle of its own: a hand is a separate
+`line.needle` node (below) composed beside it, sharing the scale's own box
+centre, the same primitive every other hand in the format uses. @req UI-31
 
 | property | means |
 |---|---|
 | `scale_mode` | `round_inner`, `round_outer` (a dial), or `horizontal_top`, `horizontal_bottom`, `vertical_left`, `vertical_right` (a graduated bar). Default `round_inner`. |
-| `scale_labels` | draw LVGL's own auto-numbered label at every major tick. LVGL's own default is `true`; a round dial usually wants `false`, a linear gauge usually wants the default left alone. |
+| `scale_labels` | draw an auto-numbered label at every major tick. The default is `true`; a round dial usually wants `false`, a linear gauge usually wants the default left alone. |
 | `min`, `max` | the range every tick is measured against. Default 0, 100. |
 | `scale_ticks` | total tick count. Default 6. |
 | `scale_major_every` | every Nth tick draws major. `scale_ticks: 61, scale_major_every: 5` is a clock's hour-and-5-minute marks in one pair. Default 1. |

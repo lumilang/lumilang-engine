@@ -5,15 +5,86 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
+/* A `scale` is a plain object of its own class: what its document says, and the `shapes` group of repeats its ticks
+ * and numbers are written as (lumilang_scale.inc). Its parts carry its look as lv_scale's did: MAIN the ring or line,
+ * INDICATOR the major ticks and numbers, ITEMS the minor ticks. @req UI-31 @req UI-124 */
+enum { SCALE_ROUND_INNER, SCALE_ROUND_OUTER, SCALE_HORIZONTAL_TOP, SCALE_HORIZONTAL_BOTTOM, SCALE_VERTICAL_LEFT,
+       SCALE_VERTICAL_RIGHT };
+
+typedef struct {
+    int32_t min, max;
+    int16_t rotation;      /* a dial's tick 0, degrees clockwise from three o'clock, 0..359 */
+    uint16_t range;        /* a dial's degrees from tick 0 to the last, 1..360 */
+    uint8_t ticks;         /* 2..LUMILANG_SCALE_MAX_TICKS */
+    uint8_t major_every;   /* 1..255: past the last tick only tick 0 is major, as any larger number */
+    uint8_t mode;          /* SCALE_* */
+    bool labels;
+} scale_params_t;
+
+static bool scale_round(uint8_t mode) { return mode == SCALE_ROUND_INNER || mode == SCALE_ROUND_OUTER; }
+
+#ifndef LUMILANG_LVGL_MOCK   /* lvmock's lv_obj_t is opaque: no class of LumiLang's own */
+typedef struct lumilang_scale_object {
+    lv_obj_t base;
+    scale_params_t params;
+    struct shapes_s *group;        /* its ticks and numbers, written for its box and look */
+    lumilang_fragment_t *fragment;    /* the document the group reads, written by scale_write(), shared with any scale
+                                    * that wrote the same */
+    uint32_t look;                 /* the look the group was written in (scale_look_key()) */
+    struct lumilang_scale_object *next;    /* scales whose look moved, written again at the next refresh's start */
+    int16_t label_width, label_height;   /* its widest and tallest number */
+    bool pending;                  /* on that list */
+} lumilang_scale_t;
+
+static const lv_obj_class_t lumilang_scale_class = {
+    .base_class = &lv_obj_class,
+    .instance_size = sizeof(lumilang_scale_t),
+    .name = "scale",
+};
+
+static bool scale_is(const lv_obj_t *object) { return object && lv_obj_check_type(object, &lumilang_scale_class); }
+
+/* lv_theme_default's scale look, which an object of LumiLang's own class does not get from the theme: a 2 dp line and arc
+ * and 6 dp ticks on every part, at this display's dpi and density. One style shared by every scale. */
+static struct { lv_style_t look; int32_t key; } s_scale_look;
+
+static lv_style_t *scale_look(void)
+{
+    int32_t key = lv_dpx(100) * lumilang_density();
+    if (s_scale_look.key == key) return &s_scale_look.look;
+    if (s_scale_look.key) lv_style_reset(&s_scale_look.look);
+    s_scale_look.key = key;
+    lv_style_init(&s_scale_look.look);
+    lv_style_set_line_width(&s_scale_look.look, LUMILANG_PX(lv_dpx(2)));
+    lv_style_set_arc_width(&s_scale_look.look, LUMILANG_PX(lv_dpx(2)));
+    lv_style_set_length(&s_scale_look.look, LUMILANG_PX(lv_dpx(6)));
+    return &s_scale_look.look;
+}
+
+static lv_obj_t *scale_create(lv_obj_t *parent)
+{
+    lv_obj_t *object = lv_obj_class_create_obj(&lumilang_scale_class, parent);
+    lv_obj_class_init_obj(object);
+    lv_style_t *look = scale_look();
+    lv_obj_add_style(object, look, LV_PART_MAIN);
+    lv_obj_add_style(object, look, LV_PART_INDICATOR);
+    lv_obj_add_style(object, look, LV_PART_ITEMS);
+    object->scrollable = 0;   /* never drawn yet: no scrollbar to repaint, which lv_obj_remove_flag() would measure */
+    return object;
+}
+#else
+static bool scale_is(const lv_obj_t *object) { (void) object; return false; }
+static lv_obj_t *scale_create(lv_obj_t *parent) { return lv_obj_create(parent); }   /* lvmock: no classes, no draw */
+#endif
+
 /* A scale has no lit/unlit split the way an arc does - it draws ticks, not a
  * swept fill - so one colour and one weight cover the ring and every tick.
  * LV_PART_MAIN reads `stroke_color`/`line_width` in a linear mode and
- * `arc_color`/`arc_width` in a round one (lv_scale.c's own draw code, read
- * at the vendored commit); both are set so the property means the same
+ * `arc_color`/`arc_width` in a round one, as lv_scale's did; both are set so the property means the same
  * thing whichever `scale_mode` the node picked. @req UI-31 */
 static void apply_scale_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
 {
-    if (!lv_obj_check_type(o, &lv_scale_class)) return;
+    if (!scale_is(o)) return;
     lumiv_t v;
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_SCALE_COLOR))) {
         lv_color_t col = token_of(v);

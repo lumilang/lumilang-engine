@@ -16,9 +16,9 @@ static uint8_t s_n_fresh;
 /* Out of line: its shape_t and points would otherwise ride every level of subtree_ink()'s recursion. */
 static __attribute__((noinline)) bool shapes_ink(const shapes_t *g, const lv_area_t *in, shapes_dirty_t *u)
 {
-    if (g->lay_w < 0) return false;
+    if (g->layout_width < 0) return false;
     lv_area_t cc;
-    lv_obj_get_content_coords(g->obj, &cc);
+    shapes_box(g, &cc);
     for (uint16_t k = 0; k < g->n; k++) {
         const shapes_rep_t *run = g->run_count && !(g->ord[k] & ORD_DYN) ? record_run(g, &g->st[g->ord[k]]) : NULL;
         for (uint32_t instance = 0, count = run ? run_instances(run) : 1u; instance < count; instance++) {   /* a run: each of its instances */

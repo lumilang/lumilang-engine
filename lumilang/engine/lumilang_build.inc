@@ -10,8 +10,9 @@
  * (lumilang.schema.json), restated here because the firmware parses the wire
  * document itself and does not re-run jsonschema against it - a build must
  * not trust that every document it is handed already passed lumilangcheck.
- * Ticks cost no extra widget regardless of count (computed in lv_scale's
- * own draw event), so this bound is a sanity ceiling, not a budget one. */
+ * Ticks cost no extra widget regardless of count (repeats of one shape in
+ * the scale's own group, lumilang_scale.inc), so this bound is a sanity
+ * ceiling, not a budget one; it keeps a run inside a repeat's 127. */
 #define LUMILANG_SCALE_MAX_TICKS 121
 
 #define LUMILANG_EACH_DEFAULT_MAX 16   /* an `each` without a `limit` */
@@ -1237,63 +1238,6 @@ static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, bool closed)
  * knob, a line's own percentage-of-box shape) - factored out of build()
  * itself so each one costs this function one call, not three branches
  * (tools/complexcheck.py's own gate on build()). */
-/* @req UI-31 - the `mode` string to LVGL's enum, split out of build_scale()
- * so the switch's five case labels are not also build()'s own CCN by way of
- * build_scale(). */
-static lv_scale_mode_t scale_mode_of(lumiv_t mode_v)
-{
-    if (!lumiv_is_str(mode_v)) return LV_SCALE_MODE_ROUND_INNER;
-    switch (lumiv_vocab(mode_v)) {
-    case LUMIVV_ROUND_OUTER:       return LV_SCALE_MODE_ROUND_OUTER;
-    case LUMIVV_HORIZONTAL_TOP:    return LV_SCALE_MODE_HORIZONTAL_TOP;
-    case LUMIVV_HORIZONTAL_BOTTOM: return LV_SCALE_MODE_HORIZONTAL_BOTTOM;
-    case LUMIVV_VERTICAL_LEFT:     return LV_SCALE_MODE_VERTICAL_LEFT;
-    case LUMIVV_VERTICAL_RIGHT:    return LV_SCALE_MODE_VERTICAL_RIGHT;
-    default:                    return LV_SCALE_MODE_ROUND_INNER;
-    }
-}
-
-/* @req UI-31. `scale` carries no single `value` of its own - a dial has a
- * RANGE, not one number - so it takes this block instead of build()'s
- * generic `value` handling above it. Split out of build() itself
- * (lumilang_build.inc's own CCN gate - the same reasoning `value_display`
- * above already follows) once the scale+line merge pushed build() over the
- * complexity gate. */
-static void build_scale(ctx_t *c, lv_obj_t *o, lumiv_t node)
-{
-    lumiv_t mode_v = P(c, node, LUMIK_SCALE_MODE);
-    lv_scale_mode_t mode = scale_mode_of(mode_v);
-    lv_scale_set_mode(o, mode);
-    /* LVGL's own default is `true` (lv_scale_constructor()) - a round
-     * dial usually wants it off, a linear gauge usually wants it left
-     * alone, so this reads the document rather than picking one. */
-    lumiv_t labels_v = P(c, node, LUMIK_SCALE_LABELS);
-    if (lumiv_ok(labels_v))
-        lv_scale_set_label_show(o, lumiv_is_true(labels_v));
-
-    int32_t smin = lumiv_int(P(c, node, LUMIK_MIN), 0);
-    int32_t smax = lumiv_int(P(c, node, LUMIK_MAX), 100);
-    lv_scale_set_range(o, smin, smax);
-
-    int32_t ticks = lumiv_int(P(c, node, LUMIK_SCALE_TICKS), 6);
-    if (ticks < 2) ticks = 2;
-    if (ticks > LUMILANG_SCALE_MAX_TICKS) ticks = LUMILANG_SCALE_MAX_TICKS;
-    lv_scale_set_total_tick_count(o, ticks);
-
-    int32_t major = lumiv_int(P(c, node, LUMIK_SCALE_MAJOR_EVERY), 1);
-    lv_scale_set_major_tick_every(o, major < 1 ? 1 : major);
-
-    bool round = mode == LV_SCALE_MODE_ROUND_INNER
-              || mode == LV_SCALE_MODE_ROUND_OUTER;
-    if (round) {
-        /* `to` equal to `from` (its default) is the full circle, as on an arc. */
-        int32_t from = held_int(P(c, node, LUMIK_FROM), 270, LUMILANG_ANGLE_MAX);
-        int32_t span = ((held_int(P(c, node, LUMIK_TO), from, LUMILANG_ANGLE_MAX) - from) % 360 + 360) % 360;
-        lv_scale_set_angle_range(o, (uint32_t) (span ? span : 360));
-        lv_scale_set_rotation(o, from);
-    }
-}
-
 /* A label's own long-mode/line-clamp/align handling - split out of
  * build_text() below (lumilang_build.inc's own CCN gate). */
 /* A label's padding and border across one axis, which its text does not fill. */
@@ -1522,7 +1466,7 @@ static void build_label_text(ctx_t *context, lv_obj_t *label, lumiv_t node, lumi
 
 /* --- value and text --- everything build()'s own dispatch does with a
  * document's `text` property, split out of build() itself (its own CCN
- * gate, the same reasoning build_scale() above already follows). */
+ * gate). */
 /* @cost O(cls x keys) per node; cls <= 8, keys <= 48, apply_styles */
 static void build_text(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
 {
@@ -2113,8 +2057,7 @@ typedef struct {
 
 enum { NK_CONTAINER = 1, NK_HOSTS = 2, NK_SPACER = 4, NK_VALUE = 8 };
 
-/* No lv_line_create(): a shape draws itself onto a plain lv_obj, the primitive
- * lv_scale.c's ticks use. @req UI-29 */
+/* No lv_line_create(): a shape draws itself onto a plain lv_obj. @req UI-29 */
 static const struct {
     uint8_t t, flags, flow;
     lv_obj_t *(*create)(lv_obj_t *parent);
@@ -2129,7 +2072,7 @@ static const struct {
     { LUMIVV_BAR, NK_VALUE, FLOW_NONE, bar_create },   /* @req UI-124 */
     { LUMIVV_SLIDER, 0, FLOW_NONE, slider_create },   /* @req UI-124 */
     { LUMIVV_TOGGLE, 0, FLOW_NONE, toggle_create },   /* @req UI-124 */
-    { LUMIVV_SCALE, NK_VALUE, FLOW_NONE, lv_scale_create },
+    { LUMIVV_SCALE, NK_VALUE, FLOW_NONE, scale_create },   /* @req UI-31 @req UI-124 */
     { LUMIVV_LINE, NK_VALUE, FLOW_NONE, lv_obj_create },
     { LUMIVV_POLYGON, NK_VALUE, FLOW_NONE, lv_obj_create },
     { LUMIVV_IMAGE, NK_VALUE, FLOW_NONE, picture_create },   /* @req UI-60 @req UI-124 */
@@ -2239,7 +2182,7 @@ static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
 }
 
 /* SPEC.md section 2 gives arc/bar/slider/toggle one generic bound `value` -
- * `scale` is the one exception (build_scale(), called from build() - a dial
+ * `scale` is the one exception (scale_build(), called from build() - a dial
  * has a RANGE, not one number). @req UI-31 */
 /* @cost O(names) per node; names = state names */
 static void apply_bound_value(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
@@ -2979,7 +2922,7 @@ static __attribute__((noinline)) lv_obj_t *build_self(ctx_t *c, lv_obj_t *parent
 
     apply_bound_value(c, o, node, t);
     /* A dial has a RANGE, not one `value`. @req UI-31 */
-    if (t == LUMIVV_SCALE) build_scale(c, o, node);
+    if (t == LUMIVV_SCALE) scale_build(c, o, node);   /* lumilang_scale.inc */
     build_text(c, o, node, t);
 
     apply_actions(c, o, node);

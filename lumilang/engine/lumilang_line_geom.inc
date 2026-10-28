@@ -315,10 +315,10 @@ static lv_point_precise_t line_px_point(uint16_t across, uint16_t down, int32_t 
 #define LUMILANG_LINE_Q16 LUMILANG_SOFT_FLOAT   /* integer points where float is soft (esp32c3); an FPU keeps float */
 #endif
 
-#if LUMILANG_LINE_Q16
 /* Turned, polar and expression points in integers, no soft float (#3409): pixels in Q16, a percent in Q24, a turn's
  * cos and sin in Q27 from lumilang_math.h's table at its 1/4096 degree step. Within 2^-16 px of the float path but
- * for its own rounding, so a point at a rounding tie may land 1 px over. @req UI-50 */
+ * for its own rounding, so a point at a rounding tie may land 1 px over. line_project() takes them where
+ * LUMILANG_LINE_Q16 is set, line_project_fine() on every chip. @req UI-50 */
 #define LINE_Q27 (1 << 27)
 #define LINE_BOX_MAX 12800   /* a side past it projects as this: |w| * 2^24 / 100 stays in 32 bits */
 
@@ -386,12 +386,6 @@ static int64_t line_packed_q16(uint16_t hundredths, int32_t length)
     return (int64_t) ((product * 28147497671ull + (1ull << 31)) >> 32);
 }
 
-/* lroundf() of a Q16 value: halves away from zero. */
-static int32_t line_round_q16(int64_t value)
-{
-    return (int32_t) (value >= 0 ? (value + 32768) >> 16 : -((-value + 32768) >> 16));
-}
-
 /* Point `index`'s own x/y in Q16, before rotation: packed non-integer, polar, or cartesian source. */
 /* @cost O(1) per point; bounded: line_cos_sin()'s reduction is at most 38 doublings */
 static void line_point_q16(const line_draw_t *ld, int32_t w, int32_t h, int index,   // namecheck: ok ld, w, h: line_project's own parameter names
@@ -419,24 +413,84 @@ static void line_point_q16(const line_draw_t *ld, int32_t w, int32_t h, int inde
     }
 }
 
+/* `rot` and a look's turn added as cos and sin in Q27; true unless they turn nothing. */
+/* @cost O(1) per call; bounded: line_cos_sin()'s reduction is at most 38 doublings */
+static bool line_turn_q27(const line_draw_t *draw, int32_t *cos_q27, int32_t *sin_q27)
+{
+    float turn = draw->rot;
+    uint32_t spin;
+    memcpy(&spin, &draw->spin, sizeof spin);
+    if (spin & 0x7FFFFFFFu) turn += draw->spin;   /* a look's turn: one float add, as the float path's */
+    *cos_q27 = LINE_Q27;
+    *sin_q27 = 0;
+    uint32_t bits;
+    memcpy(&bits, &turn, sizeof bits);
+    if (bits & 0x7FFFFFFFu) line_cos_sin(turn, cos_q27, sin_q27);
+    return *cos_q27 != LINE_Q27 || *sin_q27 != 0;
+}
+
+/* What placing pt[] in a `w` x `h` box reads once for every point: its turn, the box's scale and its centre in Q16. */
+typedef struct {
+    int32_t width, height, cos_q27, sin_q27, scale_x, scale_y;
+    int64_t centre_x, centre_y;
+    const float *src;
+    bool turned, exact;
+} line_frame_q16_t;
+
+/* @cost O(1) per call; bounded: as line_turn_q27 */
+static line_frame_q16_t line_frame_q16(const line_draw_t *draw, int32_t width, int32_t height)
+{
+    line_frame_q16_t frame = { .width = width, .height = height, .scale_x = line_scale(width), .scale_y = line_scale(height),
+                               .centre_x = (int64_t) width << 15, .centre_y = (int64_t) height << 15, .src = line_src(draw),
+                               .exact = width >= 0 && height >= 0 && width <= LINE_PX_EXACT && height <= LINE_PX_EXACT };
+    frame.turned = line_turn_q27(draw, &frame.cos_q27, &frame.sin_q27);
+    return frame;
+}
+
+/* Point `index` in Q16 pixels, turned about the box centre. */
+static void line_place_q16(const line_draw_t *draw, const line_frame_q16_t *frame, int index, int64_t *x, int64_t *y)
+{
+    line_point_q16(draw, frame->width, frame->height, index, frame->src, frame->exact, frame->scale_x, frame->scale_y, x, y);
+    if (!frame->turned) return;
+    int64_t dx = *x - frame->centre_x, dy = *y - frame->centre_y;
+    *x = frame->centre_x + ((dx * frame->cos_q27 - dy * frame->sin_q27 + (1 << 26)) >> 27);
+    *y = frame->centre_y + ((dx * frame->sin_q27 + dy * frame->cos_q27 + (1 << 26)) >> 27);
+}
+
+/* A Q16 value in 1/256 px, halves away from zero. */
+static int32_t line_fine_q16(int64_t value)
+{
+    return (int32_t) (value >= 0 ? (value + 128) >> 8 : -((-value + 128) >> 8));
+}
+
+/* pt[]'s points as line_project() places them before it rounds them to pixels, in 1/256 px (x, y pairs into `fine`): a
+ * turned outline filled where its turn puts it (shape_fine()). @req UI-50 @req UI-31 */
+/* @cost O(pts) per call; pts <= 32; bounded: as line_project */
+static void line_project_fine(const line_draw_t *draw, int32_t width, int32_t height, int32_t *fine)
+{
+    line_frame_q16_t frame = line_frame_q16(draw, width, height);
+    for (int index = 0; index < draw->n; index++) {
+        int64_t x, y;
+        line_place_q16(draw, &frame, index, &x, &y);
+        fine[2 * index] = line_fine_q16(x);
+        fine[2 * index + 1] = line_fine_q16(y);
+    }
+}
+
+#if LUMILANG_LINE_Q16
+/* lroundf() of a Q16 value: halves away from zero. */
+static int32_t line_round_q16(int64_t value)
+{
+    return (int32_t) (value >= 0 ? (value + 32768) >> 16 : -((-value + 32768) >> 16));
+}
+
 /* pt[] from src[]: a polar point measured from the box centre, then every point turned by `rot` about it, in pixels
  * so a turn is rigid in any box. True if a pixel moved. @req UI-50 */
 /* @cost O(pts) per patch; pts <= 32; bounded: line_cos_sin()'s reduction is at most 38 doublings */
 static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
 {
-    float turn = ld->rot;
-    uint32_t spin;
-    memcpy(&spin, &ld->spin, sizeof spin);
-    if (spin & 0x7FFFFFFFu) turn += ld->spin;   /* a look's turn: one float add, as the float path's */
-    int32_t cos_q27 = LINE_Q27, sin_q27 = 0;
-    uint32_t bits;
-    memcpy(&bits, &turn, sizeof bits);
-    if (bits & 0x7FFFFFFFu) line_cos_sin(turn, &cos_q27, &sin_q27);
-    bool turned = cos_q27 != LINE_Q27 || sin_q27 != 0, moved = false;
-    bool ints = line_ints(ld, !turned, w, h), exact = w >= 0 && h >= 0 && w <= LINE_PX_EXACT && h <= LINE_PX_EXACT;
-    int32_t scale_x = line_scale(w), scale_y = line_scale(h);
-    int64_t centre_x = (int64_t) w << 15, centre_y = (int64_t) h << 15;   /* the box centre, Q16 */
-    const float *src = line_src(ld);
+    line_frame_q16_t frame = line_frame_q16(ld, w, h);
+    bool ints = line_ints(ld, !frame.turned, w, h), moved = false;
     for (int index = 0; index < ld->n; index++) {
         if (ld->packed && ints) {
             uint16_t u = 0, v = 0;
@@ -447,12 +501,7 @@ static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
             continue;
         }
         int64_t x, y;
-        line_point_q16(ld, w, h, index, src, exact, scale_x, scale_y, &x, &y);
-        if (turned) {
-            int64_t dx = x - centre_x, dy = y - centre_y;
-            x = centre_x + ((dx * cos_q27 - dy * sin_q27 + (1 << 26)) >> 27);
-            y = centre_y + ((dx * sin_q27 + dy * cos_q27 + (1 << 26)) >> 27);
-        }
+        line_place_q16(ld, &frame, index, &x, &y);
         lv_point_precise_t point = { line_round_q16(x), line_round_q16(y) };
         moved |= point.x != ld->pt[index].x || point.y != ld->pt[index].y;
         ld->pt[index] = point;

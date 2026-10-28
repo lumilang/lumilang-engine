@@ -788,7 +788,7 @@ static lv_obj_tree_walk_res_t widget_radii(lv_obj_t *widget, void *data)
         radius_note(radii, radius);
         radius_note(radii, radius - width);
         radius_note(radii, width / 2);
-    } else if (lv_obj_check_type(widget, &lv_scale_class)) {
+    } else if (scale_is(widget)) {
         /* a scale sits on the content box; the count of distinct radii matters, not their last pixel */
         int32_t radius = LV_MIN(lv_obj_get_content_width(widget), lv_obj_get_content_height(widget)) / 2;
         arc_radii(radii, widget, LV_PART_MAIN, radius);

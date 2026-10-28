@@ -110,6 +110,7 @@ static int s_screen_builds;   /* lumilang_builds_debug() */
 #include "lumilang_virt.inc"
 #include "lumilang_build.inc"
 #include "lumilang_shapes.inc"
+#include "lumilang_scale.inc"
 #include "lumilang_ink.inc"
 #include "lumilang_image.inc"
 #include "lumilang_screen.inc"
@@ -339,6 +340,7 @@ static void line_frame_cb(lv_event_t *e)
     cache_refresh_start();
     lumilang_route_refresh();
     shapes_flush_pending();
+    scale_flush_pending();   /* a scale whose look moved */
     line_dirty_flush();
 }
 
