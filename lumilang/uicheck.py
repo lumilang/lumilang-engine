@@ -473,15 +473,12 @@ class Panel:
         # check_gesture_strips has nothing to say about them rather than
         # failing them all. @req UI-4
         self.safe = int(d.get("safe", 0))
-        # The navigation setting the dump was made under, and what it costs
-        # in pixels: `buttons` puts an opaque bar across the bottom and every
-        # document is inset by it; `edge` puts one pill at the bottom edge
-        # and insets nothing; `gesture` draws nothing. Both bar and pill are
-        # in the dump as top-layer widgets under a `sys_nav` root, so the hit
-        # model covers what they cover without a rule of its own. What the
-        # numbers are for is the viewport: a target in the bar's rectangle is
-        # not clipped, it is behind a button, and the fold of a scrolling
-        # view is above the bar, not at the glass's edge.
+        # The navigation setting the dump was made under: `buttons` puts an opaque
+        # bar across the bottom and insets every document by it; `edge` puts one
+        # pill at the bottom edge and insets nothing; `gesture` draws nothing. Bar
+        # and pill are top-layer widgets under a `sys_nav` root, so the hit model
+        # covers what they cover. A target in the bar's rectangle is not clipped,
+        # it is behind a button, and the fold of a scrolling view is above the bar.
         self.nav = d.get("nav", "gesture")
         self.bar = int(d.get("bar", 0))
         # Which of the token model's answers these pixels came out of. The same
@@ -531,22 +528,12 @@ class Panel:
 
 
 # How many items either side of the viewport a virtualised container realises,
-# so that a row is built before it is needed rather than during the frame that
-# reveals it. Building a row while the finger is moving is the moment the panel
-# can least afford it.
-#
-# One row, and it is a named constant rather than a literal because the number
-# is a measurement and the measurement belongs beside it:
-#
-#   realisation cost, one row of `fixtures/each.lumi.json` ... not yet measured
-#   frame budget at 30 fps ................................... 33 ms
-#
-# The figure comes from the renderer half of UI-15 (issue #52), which is what
-# can time a realisation; until it lands this is a stated starting point and
-# not a justified one. `lumilang/engine/lumilang.c` must define
-# LUMILANG_LAZY_MARGIN_ROWS to the same number, and `lumilang.schema.json`'s default
-# for `each.margin` is asserted equal to it in `test_uicheck.py` so the two
-# copies cannot drift.  @req UI-15
+# so a row is built before the frame that reveals it. One row, a named constant
+# because the number is a measurement and belongs beside it: realisation cost is
+# not yet measured (the renderer half of UI-15, issue #52, can time it), so this
+# is a stated starting point, not a justified one. `lumilang/engine/lumilang.c` must
+# define LUMILANG_LAZY_MARGIN_ROWS to the same number, and `lumilang.schema.json`'s
+# default for `each.margin` is asserted equal to it in `test_uicheck.py`.  @req UI-15
 LAZY_MARGIN_ROWS = 1
 
 
@@ -1782,23 +1769,14 @@ def check_nested_actionable(s):
     return out
 
 
-# The set every plugin must pass, and the set a plugin may opt into. The
-# division is not about which rules matter — they all do — but about which ones
-# can fail a correct screen. A required check that cries wolf gets disabled,
-# and the checks that mattered go out with it.
+# The set every plugin must pass, and the set a plugin may opt into: a required
+# check that cries wolf gets disabled, and the checks that mattered go out with it.
 # ------------------------------------------------------- rules about colour
 #
-# Everything above this line is about where things are. These two are about
-# whether they can be read, which is the other half of "can this screen be
-# used" and the half that has never been checked here: TOUCH.md sizes a target
-# for a finger, and nothing sized the text for an eye.
-#
-# APCA (Lc) rather than WCAG 2's ratio, and both are computed. WCAG 2 is
-# generous to light text on a dark ground, which is most of this design
-# language, so a pair that passes WCAG and fails APCA is exactly the pair that
-# reads badly at two metres in a lit room - which is where these panels are.
-# theme.py carries the maths; it is imported rather than copied so the figure
-# in a uicheck finding and the figure in `theme.py check` cannot drift.
+# These two ask whether text can be read. APCA (Lc) rather than WCAG 2's ratio:
+# WCAG 2 is generous to light text on a dark ground, so a pair that passes WCAG
+# and fails APCA reads badly in a lit room. theme.py carries the maths,
+# imported so a finding and `theme.py check` cannot drift.
 # @req UI-11
 
 try:
@@ -1828,20 +1806,13 @@ ROLE_FLOORS = {"caption": 75, "label": 75, "body": 75,
                "title": 60, "numeral": 60, "display": 45,
                "icon": 45, "icon_fill": 45}
 
-# Four of the sixteen tokens exist to be read. `fg` is body text, `muted` is
-# the secondary line under it, and `on_accent` / `on_accent_container` are what
-# goes on a filled control. The model already states a floor for each of them
-# against each ground, per mode - `muted/bg` is Lc 60 in daylight and 30 at
-# night, because night is less light on purpose - so those pairs are graded by
-# the model's own number rather than by a second one invented here. A checker
-# arguing with the model it is checking is a checker somebody turns off.
-#
-# The other twelve are *marks*. `accent`, `danger`, `heat`, `outline` are
-# promised to read as a coloured shape on a surface (Lc 45), and a document
-# that sets them as a label's colour is asking for something the model never
-# promised. Those get the role's APCA floor with no relief, which is how the
-# calculator's operator keys turn out to be unreadable at night while looking
-# fine in dark - the exact failure this check exists to find. @req UI-11
+# Four of the sixteen tokens exist to be read: `fg`, `muted`, `on_accent` and
+# `on_accent_container`. The model states a floor for each against each ground,
+# per mode (`muted/bg` is Lc 60 in daylight and 30 at night), so those pairs are
+# graded by the model's own number: a checker arguing with the model it checks
+# gets turned off. The other twelve are *marks* (Lc 45); set as a label's colour
+# they get the role's APCA floor with no relief, which is how the calculator's
+# operator keys turn out unreadable at night.  @req UI-11
 TEXT_TOKENS = ("fg", "muted", "on_accent", "on_accent_container")
 
 # What to do when the dump does not say. Box height in millimetres, which is
@@ -2178,18 +2149,12 @@ OPTIONAL = [check_routes, check_separation, check_bottom_edge, check_nested_acti
 ALL = {f.__name__: f for f in REQUIRED + REQUIRED_APP + OPTIONAL}
 
 
-# The per-item rules: the ones whose answer is a property of the item template
-# and not of where the item ended up. They are graded once, against the
-# template, and *not* against each realised copy - grading forty copies of one
-# template establishes the same thing forty times, and on a virtualised screen
-# there are not forty copies to grade anyway.
-#
-# What is deliberately not here is everything position-dependent: clipping, the
-# safe inset, the system bar, the curve of a round panel, the hit spread. Those
-# are graded on the realised window at scroll 0 and at scroll max, which is
-# where an item can be somewhere it should not be - and the case that motivated
-# the split is a key at the end of a list sitting under the bottom bar, which
-# no amount of template grading would ever see.  @req UI-15
+# The per-item rules: those whose answer belongs to the item template, not to
+# where the item ended up. They are graded once against the template, not against
+# each realised copy. Everything position-dependent (clipping, the safe inset,
+# the system bar, a round panel's curve, the hit spread) is graded on the realised
+# window at scroll 0 and at scroll max: a key at the end of a list can sit under
+# the bottom bar, which template grading would never see.  @req UI-15
 TEMPLATE = [check_size_floor, check_contrast, check_content_overflow,
             check_inert_clickable]
 

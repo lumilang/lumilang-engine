@@ -147,20 +147,10 @@ GEOM_KEYS = ("x", "y", "w", "h")
 
 # Pairs of documents that must draw the same screen: the shipped one, and the
 # same screen with its repeated geometry hoisted into a style class (UI-19).
-#
-# This is the check the committed dumps above cannot be. They project a node
-# down to its geometry on purpose - colour and font are the theme's business
-# and including them would make every palette change a layout failure - but a
-# class carries paint as well as shape, and hoisting geometry into a class
-# moves a node's paint and its geometry through the same resolution of the
-# same `s` list. So the pair is compared on the *whole* dump, colour and font
-# included, which is sound here because both arms are rendered by the same
-# binary in the same run: a theme change moves both and the comparison says
-# nothing about it.
-#
-# The flat arm is the real shipped document rather than a fixture, so what is
-# proved is that this document, the one on the panel, is unchanged by the
-# transform - not that two fixtures agree with each other.
+# Unlike the committed dumps above, which project a node down to its geometry,
+# the pair is compared on the whole dump, colour and font included: a class
+# carries paint as well as shape. Both arms render in the same run, so a theme
+# change moves both. The flat arm is the real shipped document.
 EQUIVALENT = (
     (ROOT / "plugin" / "plugins" / "samsung-tv" / "samsung_tv_keys.lumi.json",
      FIXTURES / "samsung_keys_hoisted.lumi.json"),

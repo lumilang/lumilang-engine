@@ -440,14 +440,11 @@ def apca(txt, bg):
 
 # ---------------------------------------------------------- the lattice ----
 #
-# The panel cannot show anything but a lattice point. There is no "intended
-# colour" that differs from the one on the glass, so the ideal OKLCH value is
-# an intermediate and not the answer: a constraint is evaluated on the
-# REPRESENTABLE value, and the token walks until the representable value
-# satisfies it. Snapping afterwards and checking that nothing broke is the
-# same work in the wrong order, and the record of what that cost is in
-# ~/research/hearth.md - two source constants hand-tuned until a snap happened
-# to land clear of a floor.
+# The panel cannot show anything but a lattice point, so the ideal OKLCH value is
+# an intermediate: a constraint is evaluated on the REPRESENTABLE value and the
+# token walks until that satisfies it. Snapping afterwards and checking that
+# nothing broke is the same work in the wrong order (~/research/hearth.md: two
+# constants hand-tuned until a snap landed clear of a floor).
 
 LAT = DATA["lattice"]
 STEP_Q36 = round(LAT["step_L"] * (1 << 36))   # finer than Q28, so k steps land within one unit of k * step_L
@@ -501,14 +498,12 @@ def _bindings(name, placed, fl, ladder, tint=None):
     if name in ladder:
         prev, floor, sign = ladder[name]
         out.append(("ladder", f"{prev}->{name}", placed[prev], sign, floor, None))
-        # A step against the surface below is not enough on a coarse lattice.
-        # The ramp is deliberately not monotone - light mode raises surface_1
-        # ABOVE the page and sends surface_2 and surface_3 below it - so three
-        # consecutive steps can be satisfied by a ladder that folds back onto
-        # itself. On 565 the tint keeps the two apart; on a 16-level grey
-        # panel there is no tint, and the first derived light ladder put
-        # surface_2 on exactly the level bg was already using. A card that is
-        # the same colour as the page is not an elevation.
+        # A step against the surface below is not enough on a coarse lattice:
+        # the ramp is not monotone (light mode raises surface_1 ABOVE the page and
+        # sends surface_2 and surface_3 below it), so three consecutive steps can
+        # be met by a ladder that folds back onto itself. A 16-level grey panel
+        # has no tint to keep them apart, and a card the colour of the page is
+        # not an elevation.
         for other in SURFACES:
             if other == name:
                 break
