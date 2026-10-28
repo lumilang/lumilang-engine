@@ -282,6 +282,79 @@ static void mem(const char *tag)
            (unsigned)m.total_size);
 }
 
+static void bench_gradient(char **argv, int argc)
+{
+    display_open(0);
+    int height = argc > 6 ? atoi(argv[6]) : H;
+    lv_obj_t *screen = plain_screen(hexc(argv[4]));
+    grad_box(screen, argv[3], hexc(argv[4]), hexc(argv[5]), 0, 0, W, height);
+    lv_refr_now(s_disp);
+    png_write_rgb(argv[2], s_rgb, W, H);
+    printf("@@OK {\"complex\":%d}\n", LV_USE_DRAW_SW_COMPLEX_GRADIENTS);
+}
+
+static void bench_dither(char **argv, int argc)
+{
+    display_open(0);
+    int height = argc > 6 ? atoi(argv[6]) : H;
+    /* No LVGL here on purpose: its software renderer cannot dither, so
+     * what is being priced is the alternative - compute the ramp into a
+     * buffer and blit it - and the cost of that is the arithmetic, not
+     * anything LVGL does with the result. */
+    double start_ms = now_ms();
+    for (int pass = 0; pass < 100; pass++)
+        dither_ramp(s_rgb, hexc(argv[3]), hexc(argv[4]), height, !strcmp(argv[5], "on"));
+    double end_ms = now_ms();
+    png_write_rgb(argv[2], s_rgb, W, H);
+    printf("@@DITH {\"fill_ms\":%.4f,\"buffer_bytes\":%d,\"dither\":\"%s\"}\n", (end_ms - start_ms) / 100.0, W * height * 2, argv[5]);
+    mem("dither");
+}
+
+static void bench_alpha(char **argv)
+{
+    display_open(0);
+    lv_obj_t *screen = plain_screen(hexc(argv[4]));
+    alpha_case(screen, argv[3], hexc(argv[4]), hexc(argv[5]), atoi(argv[6]));
+    lv_refr_now(s_disp);
+    png_write_rgb(argv[2], s_rgb, W, H);
+}
+
+static void bench_card(char **argv)
+{
+    display_open(0);
+    effects_card(&argv[3]);
+    lv_refr_now(s_disp);
+    png_write_rgb(argv[2], s_rgb, W, H);
+}
+
+static void bench_time(char **argv)
+{
+    int iterations = atoi(argv[3]), rows = atoi(argv[4]);
+    display_open(rows);
+    lv_obj_t *screen = plain_screen(lv_color_hex(0x101418));
+    if (!strcmp(argv[2], "grad"))
+        grad_box(screen, "ver", lv_color_hex(0x18555a), lv_color_hex(0x52e3ef), 20, 60, 200, 200);
+    else if (strcmp(argv[2], "flat"))
+        alpha_case(screen, argv[2], lv_color_hex(0x101418), lv_color_hex(0x52e3ef), 140);
+    lv_refr_now(s_disp);
+    lv_mem_monitor_t before;
+    lv_mem_monitor(&before);
+    double start_ms = now_ms();
+    for (int iteration = 0; iteration < iterations; iteration++) {
+        lv_obj_invalidate(lv_screen_active());
+        lv_refr_now(s_disp);
+    }
+    double end_ms = now_ms();
+    lv_mem_monitor_t after;
+    lv_mem_monitor(&after);
+    printf("@@TIME {\"case\":\"%s\",\"iters\":%d,\"partial_rows\":%d,"
+           "\"ms_total\":%.3f,\"ms_frame\":%.4f,"
+           "\"max_used_before\":%u,\"max_used_after\":%u,\"lv_total\":%u}\n",
+           argv[2], iterations, rows, end_ms - start_ms, (end_ms - start_ms) / iterations,
+           (unsigned)before.max_used, (unsigned)after.max_used,
+           (unsigned)after.total_size);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) {
@@ -299,74 +372,19 @@ int main(int argc, char **argv)
 
     const char *cmd = argv[1];
 
-    if (!strcmp(cmd, "grad") && argc >= 6) {
-        display_open(0);
-        int h = argc > 6 ? atoi(argv[6]) : H;
-        lv_obj_t *scr = plain_screen(hexc(argv[4]));
-        grad_box(scr, argv[3], hexc(argv[4]), hexc(argv[5]), 0, 0, W, h);
-        lv_refr_now(s_disp);
-        png_write_rgb(argv[2], s_rgb, W, H);
-        printf("@@OK {\"complex\":%d}\n", LV_USE_DRAW_SW_COMPLEX_GRADIENTS);
-        return 0;
+    if (!strcmp(cmd, "grad") && argc >= 6)
+        bench_gradient(argv, argc);
+    else if (!strcmp(cmd, "dith") && argc >= 6)
+        bench_dither(argv, argc);
+    else if (!strcmp(cmd, "alpha") && argc >= 7)
+        bench_alpha(argv);
+    else if (!strcmp(cmd, "card") && argc >= 13)
+        bench_card(argv);
+    else if (!strcmp(cmd, "time") && argc >= 5)
+        bench_time(argv);
+    else {
+        fprintf(stderr, "bad arguments\n");
+        return 2;
     }
-    if (!strcmp(cmd, "dith") && argc >= 6) {
-        display_open(0);
-        int h = argc > 6 ? atoi(argv[6]) : H;
-        /* No LVGL here on purpose: its software renderer cannot dither, so
-         * what is being priced is the alternative - compute the ramp into a
-         * buffer and blit it - and the cost of that is the arithmetic, not
-         * anything LVGL does with the result. */
-        double t0 = now_ms();
-        for (int r = 0; r < 100; r++)
-            dither_ramp(s_rgb, hexc(argv[3]), hexc(argv[4]), h, !strcmp(argv[5], "on"));
-        double t1 = now_ms();
-        png_write_rgb(argv[2], s_rgb, W, H);
-        printf("@@DITH {\"fill_ms\":%.4f,\"buffer_bytes\":%d,\"dither\":\"%s\"}\n", (t1 - t0) / 100.0, W * h * 2, argv[5]);
-        mem("dither");
-        return 0;
-    }
-    if (!strcmp(cmd, "alpha") && argc >= 7) {
-        display_open(0);
-        lv_obj_t *scr = plain_screen(hexc(argv[4]));
-        alpha_case(scr, argv[3], hexc(argv[4]), hexc(argv[5]), atoi(argv[6]));
-        lv_refr_now(s_disp);
-        png_write_rgb(argv[2], s_rgb, W, H);
-        return 0;
-    }
-    if (!strcmp(cmd, "card") && argc >= 13) {
-        display_open(0);
-        effects_card(&argv[3]);
-        lv_refr_now(s_disp);
-        png_write_rgb(argv[2], s_rgb, W, H);
-        return 0;
-    }
-    if (!strcmp(cmd, "time") && argc >= 5) {
-        int iters = atoi(argv[3]), rows = atoi(argv[4]);
-        display_open(rows);
-        lv_obj_t *scr = plain_screen(lv_color_hex(0x101418));
-        if (!strcmp(argv[2], "grad"))
-            grad_box(scr, "ver", lv_color_hex(0x18555a), lv_color_hex(0x52e3ef), 20, 60, 200, 200);
-        else if (strcmp(argv[2], "flat"))
-            alpha_case(scr, argv[2], lv_color_hex(0x101418), lv_color_hex(0x52e3ef), 140);
-        lv_refr_now(s_disp);
-        lv_mem_monitor_t before;
-        lv_mem_monitor(&before);
-        double t0 = now_ms();
-        for (int i = 0; i < iters; i++) {
-            lv_obj_invalidate(lv_screen_active());
-            lv_refr_now(s_disp);
-        }
-        double t1 = now_ms();
-        lv_mem_monitor_t after;
-        lv_mem_monitor(&after);
-        printf("@@TIME {\"case\":\"%s\",\"iters\":%d,\"partial_rows\":%d,"
-               "\"ms_total\":%.3f,\"ms_frame\":%.4f,"
-               "\"max_used_before\":%u,\"max_used_after\":%u,\"lv_total\":%u}\n",
-               argv[2], iters, rows, t1 - t0, (t1 - t0) / iters,
-               (unsigned)before.max_used, (unsigned)after.max_used,
-               (unsigned)after.total_size);
-        return 0;
-    }
-    fprintf(stderr, "bad arguments\n");
-    return 2;
+    return 0;
 }

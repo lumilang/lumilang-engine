@@ -107,32 +107,13 @@ def est(lo, hi, why, value=None):
 
 
 # ------------------------------------------------------------- profiles -----
-# A profile is A PANEL SOMEBODY SELLS, not an average of a display class. That
-# is deliberate: "e-paper" has no datasheet, an Inkplate 6 does, and a figure
-# that belongs to a named part can be checked by anyone who buys one. Where the
-# named part's vendor publishes nothing - which is most of the optics - the
-# figure says NOT VERIFIED and carries the range instead.
+# A profile is a panel somebody sells, not a class average: a figure that
+# belongs to a named part can be checked by anyone who buys one. Where the
+# vendor publishes nothing, the figure says NOT VERIFIED and carries a range.
 #
-# What could not be sourced, after a full pass over E Ink's own brand pages,
-# Good Display's product pages, Waveshare's wikis, Soldered's product pages,
-# the Nature paper the whole technology comes from, GxEPD2, epdiy and ESPHome:
-#
-#   * ANY reflectance percentage, for any generation, mono or colour. E Ink's
-#     public pages carry no percentage at all; a regex over the Carta,
-#     Spectra 6, Gallery and Kaleido brand pages returns nothing.
-#   * A contrast ratio for any MONO generation. The "15:1 for Carta" that this
-#     project and issue #53 both quote could not be traced to a primary source.
-#     The only contrast ratio E Ink publishes anywhere is 30:1, and it is for a
-#     COLOUR panel - see epaper_spectra6's note, because that is backwards from
-#     what everyone expects and it is not this file's job to hide it.
-#   * Any numeric ghost residual. Not one vendor, library or paper puts a
-#     number on it; they all describe it and then tell you to full-refresh.
-#   * Any mottle / non-uniformity figure.
-#   * The phase count of a full-refresh waveform for any named controller.
-#
-# So the substrate optics here are almost entirely unverified, and the timings
-# are almost entirely verified. That asymmetry is the honest state of the
-# evidence and the report says so rather than smoothing it over.
+# No source gives a reflectance percentage, a mono contrast ratio (the "15:1
+# for Carta" has no primary source; E Ink's only ratio, 30:1, is for a colour
+# panel), a ghost residual, a mottle figure or a full-refresh phase count.
 
 _PAPER = ("A white sheet's diffuse reflectance is conventionally 0.80-0.90; "
           "the user's statement in issue #53 is that e-paper white is "
@@ -182,10 +163,83 @@ _GHOST = ("NO SOURCE PUTS A NUMBER ON THIS. Waveshare's e-Paper wiki FAQ "
           "lower. This is the single number a measurement would most improve.")
 
 
-def _profiles():
-    P = {}
+_SIX_INK_WHITE_NOTE = (
+    "Lower than mono's range and for a stated reason: E Ink's "
+    "Gallery page says the colour is made 'using only four "
+    "colored particles' with no colour filter array, so the "
+    "white state is a pigment stack rather than a "
+    "two-particle one and cannot return more light than the "
+    "mono film it is built from. No figure is published for "
+    "any colour generation. The top of this range is the "
+    "bottom of mono's; the bottom is a guess.")
 
-    P["ips"] = dict(
+_SIX_INK_CONTRAST_NOTE = (
+    "READ THIS BEFORE QUOTING IT. This is the ONLY "
+    "contrast ratio E Ink publishes anywhere, and it "
+    "is for a colour panel, while they publish nothing "
+    "at all for mono. Taken at face value it makes "
+    "this profile's black DARKER than the mono "
+    "profile's, which nobody believes and which this "
+    "file does not attempt to fix by moving the "
+    "published number. What makes colour e-paper look "
+    "the way it looks here is chroma_keep and the "
+    "white_r ceiling, not this; and the honest summary "
+    "is that the mono figure is the one that is "
+    "missing, not that this one is wrong.")
+
+_SIX_INK_CHROMA_KEEP = (
+    "How much of the asked-for chroma a subtractive "
+    "pigment stack behind a reflector actually returns. "
+    "NOT PUBLISHED IN ANY FORM. E Ink advertises a "
+    "'60,000 color gamut' "
+    "(eink.com/brand/detail/Spectra6) - a count of "
+    "addressable combinations, not a gamut area: no "
+    "%sRGB, no %NTSC, no L*a*b* primaries. Note that "
+    "most of the paleness in this profile's output comes "
+    "from the reflectance ceiling above, which is "
+    "geometry, not from this constant; turning it to 1.0 "
+    "changes the result much less than it looks like it "
+    "should, which is the point.")
+
+_SIX_INK_CAPSULE_NOTE = (
+    "+/- 10 um in the source; the "
+    "figure is for the 1998 mono "
+    "film, and a four-particle "
+    "capsule is not obviously the "
+    "same size. Unverified for "
+    "colour.")
+
+_SIX_INK_PARTIAL_NOTE = (
+    "THIS PANEL HAS NO PARTIAL UPDATE, and that is a product fact, "
+    "not a missing measurement. Waveshare's spec table for the 7.3\" "
+    "(E) lists 'Grey scale 2' and one refresh time and no partial "
+    "mode. Soldered advertise a 'Sparkle' partial on the Inkplate 13 "
+    "Spectra and publish no duration for it, so this file refuses to "
+    "invent one. Consequence: on this panel every change - a clock's "
+    "minute included - costs a full refresh.")
+
+_SIX_INK_FULL_NOTE = (
+    "Independently, Soldered publish 'A full-screen "
+    "refresh takes around 19 seconds' for the Inkplate 13 "
+    "Spectra (13.3\", also Spectra 6). So Spectra 6 is "
+    "19-25 s - TWICE the ~12 s that "
+    "research/display-landscape/04-eink-dashboards.md "
+    "carries for seven-colour, which is the older ACeP "
+    "part. The record's 12 s is not the worst case.")
+
+_SIX_INK_FLASH_PHASES = (
+    "As mono, and weaker: a six-ink waveform is not a "
+    "black/white inversion at all, it cycles pigments. "
+    "Modelled as inversions because that is what a "
+    "viewer sees and because no phase structure is "
+    "published for any colour controller. The 25 s is "
+    "the part to trust.")
+
+
+def _emissive_profiles():
+    profiles = {}
+
+    profiles["ips"] = dict(
         _title="a good backlit panel, as the reference",
         kind="emissive",
         black=fig(0.0010, "Carried unchanged from lumilang/vivid/displaysim.py "
@@ -197,7 +251,7 @@ def _profiles():
                       "definition, because it is what the others lose "
                       "chroma against."))
 
-    P["tn"] = dict(
+    profiles["tn"] = dict(
         _title="a cheap TN panel, the bottom of the backlit fleet",
         kind="emissive",
         black=fig(0.0040, "Carried unchanged from lumilang/vivid/displaysim.py "
@@ -208,7 +262,7 @@ def _profiles():
         sat=fig(0.80, "As above, and for the same reason: moving it "
                       "invalidates research/vivid.md's published figures."))
 
-    P["tn_bad"] = dict(
+    profiles["tn_bad"] = dict(
         _title="the bad end of the same TN part",
         kind="emissive",
         black=fig(0.0050, "The top of the 0.3-0.5 % range in "
@@ -216,7 +270,7 @@ def _profiles():
                           "unchanged."),
         sat=fig(0.72, "Carried unchanged from 223e1cf."))
 
-    P["amoled"] = dict(
+    profiles["amoled"] = dict(
         _title="AMOLED: a pixel that is off is off",
         kind="emissive",
         black=fig(0.0000, "Carried unchanged from 223e1cf. An unlit OLED "
@@ -224,9 +278,14 @@ def _profiles():
                           "this table that needs no datasheet."),
         sat=fig(1.00, "Carried unchanged from 223e1cf."))
 
-    # ---------------------------------------------------------- reflective --
+    return profiles
 
-    P["epaper_mono"] = dict(
+
+# ---------------------------------------------------------- reflective --
+
+
+def _profile_epaper_mono():
+    return dict(
         _title="Soldered Inkplate 6 - 6\", 800x600, 1-bit mono",
         _panel="Soldered Inkplate 6 (soldered.com/products/inkplate-6)",
         kind="reflective", theme_display="mono",
@@ -300,7 +359,9 @@ def _profiles():
                         "top of the range it is 18 % and it would not be.",
                         value=0.01))
 
-    P["epaper_grey"] = dict(
+
+def _profile_epaper_grey():
+    return dict(
         _title="Good Display GDEY042T81 - 4.2\", 400x300, 4-level grey",
         _panel="Good Display GDEY042T81 (good-display.com/product/386.html)",
         kind="reflective", theme_display="grey",
@@ -342,60 +403,26 @@ def _profiles():
                         "every 24 hours' regardless of content, with no "
                         "magnitude published anywhere.", value=0.01))
 
-    P["epaper_spectra6"] = dict(
+
+def _profile_epaper_six_inks():
+    return dict(
         _title="Waveshare 7.3\" e-Paper HAT (E) - Spectra 6, 800x480, 6 inks",
         _panel="Waveshare 7.3inch e-Paper HAT (E) "
                "(waveshare.com/wiki/7.3inch_e-Paper_HAT_(E)_Manual)",
         kind="reflective", theme_display="palette", theme_palette="spectra6",
-        white_r=est(0.20, 0.35,
-                    "Lower than mono's range and for a stated reason: E Ink's "
-                    "Gallery page says the colour is made 'using only four "
-                    "colored particles' with no colour filter array, so the "
-                    "white state is a pigment stack rather than a "
-                    "two-particle one and cannot return more light than the "
-                    "mono film it is built from. No figure is published for "
-                    "any colour generation. The top of this range is the "
-                    "bottom of mono's; the bottom is a guess."),
+        white_r=est(0.20, 0.35, _SIX_INK_WHITE_NOTE),
         contrast=fig(30.0, "eink.com/brand/detail/Spectra6: 'Typical "
                            "contrast ratio: 30:1 (Depending on panel size)', "
                            "repeated in eink.com's Display Week 2024 press "
                            "release.",
-                     note="READ THIS BEFORE QUOTING IT. This is the ONLY "
-                          "contrast ratio E Ink publishes anywhere, and it "
-                          "is for a colour panel, while they publish nothing "
-                          "at all for mono. Taken at face value it makes "
-                          "this profile's black DARKER than the mono "
-                          "profile's, which nobody believes and which this "
-                          "file does not attempt to fix by moving the "
-                          "published number. What makes colour e-paper look "
-                          "the way it looks here is chroma_keep and the "
-                          "white_r ceiling, not this; and the honest summary "
-                          "is that the mono figure is the one that is "
-                          "missing, not that this one is wrong."),
-        chroma_keep=est(0.35, 0.65,
-                        "How much of the asked-for chroma a subtractive "
-                        "pigment stack behind a reflector actually returns. "
-                        "NOT PUBLISHED IN ANY FORM. E Ink advertises a "
-                        "'60,000 color gamut' "
-                        "(eink.com/brand/detail/Spectra6) - a count of "
-                        "addressable combinations, not a gamut area: no "
-                        "%sRGB, no %NTSC, no L*a*b* primaries. Note that "
-                        "most of the paleness in this profile's output comes "
-                        "from the reflectance ceiling above, which is "
-                        "geometry, not from this constant; turning it to 1.0 "
-                        "changes the result much less than it looks like it "
-                        "should, which is the point."),
+                     note=_SIX_INK_CONTRAST_NOTE),
+        chroma_keep=est(0.35, 0.65, _SIX_INK_CHROMA_KEEP),
         warm=est(0.04, 0.16, "The user's 'light warm grey' in issue #53; no "
                              "published white point for any EPD film, colour "
                              "or mono. Weaker here than on a mono panel, "
                              "because a coloured ink layer has its own cast "
                              "and nothing is published about that either."),
-        capsule_um=fig(40.0, _LAMBERT, note="+/- 10 um in the source; the "
-                                            "figure is for the 1998 mono "
-                                            "film, and a four-particle "
-                                            "capsule is not obviously the "
-                                            "same size. Unverified for "
-                                            "colour."),
+        capsule_um=fig(40.0, _LAMBERT, note=_SIX_INK_CAPSULE_NOTE),
         capsule_sigma=est(0.03, 0.15, "Per-capsule reflectance spread; nothing "
                                       "published for mono and less than "
                                       "nothing for colour, where even the "
@@ -405,33 +432,14 @@ def _profiles():
                        "E Ink quotes 'Up to 200 pixels per inch' for the "
                        "Spectra 6 film, so denser parts exist."),
         partial_s=None,
-        _partial_note=(
-            "THIS PANEL HAS NO PARTIAL UPDATE, and that is a product fact, "
-            "not a missing measurement. Waveshare's spec table for the 7.3\" "
-            "(E) lists 'Grey scale 2' and one refresh time and no partial "
-            "mode. Soldered advertise a 'Sparkle' partial on the Inkplate 13 "
-            "Spectra and publish no duration for it, so this file refuses to "
-            "invent one. Consequence: on this panel every change - a clock's "
-            "minute included - costs a full refresh."),
+        _partial_note=_SIX_INK_PARTIAL_NOTE,
         full_s=fig(25.0, "waveshare.com/wiki/7.3inch_e-Paper_HAT_(E)_Manual "
                          "spec table: 'Refresh time 25 s', with the page's "
                          "own caveat that 'the refresh time is the "
                          "experimental results, the actual refresh time will "
                          "have errors'.",
-                   note="Independently, Soldered publish 'A full-screen "
-                        "refresh takes around 19 seconds' for the Inkplate 13 "
-                        "Spectra (13.3\", also Spectra 6). So Spectra 6 is "
-                        "19-25 s - TWICE the ~12 s that "
-                        "research/display-landscape/04-eink-dashboards.md "
-                        "carries for seven-colour, which is the older ACeP "
-                        "part. The record's 12 s is not the worst case."),
-        flash_phases=est(2, 6,
-                         "As mono, and weaker: a six-ink waveform is not a "
-                         "black/white inversion at all, it cycles pigments. "
-                         "Modelled as inversions because that is what a "
-                         "viewer sees and because no phase structure is "
-                         "published for any colour controller. The 25 s is "
-                         "the part to trust.", value=4),
+                   note=_SIX_INK_FULL_NOTE),
+        flash_phases=est(2, 6, _SIX_INK_FLASH_PHASES, value=4),
         ghost_retain=est(0.02, 0.12, _GHOST + " Unused while this panel has "
                                               "no partial mode; kept so the "
                                               "profile shape is uniform.",
@@ -443,7 +451,9 @@ def _profiles():
                         "every reflective profile has the same shape.",
                         value=0.01))
 
-    P["epaper_acep7"] = dict(
+
+def _profile_epaper_seven_inks():
+    return dict(
         _title="Soldered Inkplate 6COLOR - ACeP, 600x448, 7 inks",
         _panel="Soldered Inkplate 6COLOR "
                "(soldered.com/products/inkplate-6color)",
@@ -504,7 +514,14 @@ def _profiles():
                         "every reflective profile has the same shape.",
                         value=0.01))
 
-    return P
+
+def _profiles():
+    profiles = _emissive_profiles()
+    profiles["epaper_mono"] = _profile_epaper_mono()
+    profiles["epaper_grey"] = _profile_epaper_grey()
+    profiles["epaper_spectra6"] = _profile_epaper_six_inks()
+    profiles["epaper_acep7"] = _profile_epaper_seven_inks()
+    return profiles
 
 
 EVIDENCE = _profiles()
@@ -961,38 +978,54 @@ def cmd_tokens(a):
     adapt = 1.0 / prof["white_r"] if refl else 1.0
     sim = {k: sim_rgb(v, prof, adapt) for k, v in tok.items()}
     room = {k: sim_rgb(v, prof) for k, v in tok.items()} if refl else None
-    if refl:
-        print(f"{a.direction}-{a.mode} on class {a.cls} "
-              f"(white {prof['white_r']:.3f} / dark {prof['dark_r']:.3f} "
-              f"= {prof['white_r'] / prof['dark_r']:.0f}:1, "
-              f"chroma x{prof['chroma_keep']})")
+    _print_tokens_header(a, prof)
+    fails = 0
+    for first, second in T.DATA["pairs"]:
+        fails += _print_token_pair(a, display, (tok, sim, room), first, second)
+    _print_token_ladder(tok, sim)
+    return 1 if (fails and a.strict) else 0
+
+
+def _print_tokens_header(arguments, panel_profile):
+    if panel_profile["kind"] == "reflective":
+        print(f"{arguments.direction}-{arguments.mode} on class {arguments.cls} "
+              f"(white {panel_profile['white_r']:.3f} / dark {panel_profile['dark_r']:.3f} "
+              f"= {panel_profile['white_r'] / panel_profile['dark_r']:.0f}:1, "
+              f"chroma x{panel_profile['chroma_keep']})")
         print("pair                                  ideal     room  adapted"
               "    loss")
     else:
-        print(f"{a.direction}-{a.mode} on class {a.cls} "
-              f"(black {prof['black'] * 100:.2f}% of white, chroma x{prof['sat']})")
+        print(f"{arguments.direction}-{arguments.mode} on class {arguments.cls} "
+              f"(black {panel_profile['black'] * 100:.2f}% of white, chroma x{panel_profile['sat']})")
         print("pair                                  ideal    simulated   loss")
-    fails = 0
-    for x, y in T.DATA["pairs"]:
-        i, s_ = abs(T.apca(tok[x], tok[y])), abs(T.apca(sim[x], sim[y]))
-        fl = T.floors_for(a.mode, display).get(f"{x}/{y}",
-             T.floors_for(a.mode, display).get("*", (30, 3.0)))[0]
-        mark = "  FAIL" if s_ < fl else ""
-        fails += 1 if mark else 0
-        if refl:
-            r = abs(T.apca(room[x], room[y]))
-            print(f"  {x + '/' + y:<34} {i:6.1f}  {r:6.1f}  {s_:6.1f}"
-                  f"  {s_ - i:+6.1f}  floor {fl}{mark}")
-        else:
-            print(f"  {x + '/' + y:<34} {i:6.1f}   {s_:6.1f}   {s_ - i:+6.1f}"
-                  f"  floor {fl}{mark}")
+
+
+def _print_token_pair(arguments, display, colours, first, second):
+    """One pair's row of the token table; 1 if it falls under its floor, else 0."""
+    tokens, simulated_tokens, room_tokens = colours
+    ideal = abs(T.apca(tokens[first], tokens[second]))
+    simulated = abs(T.apca(simulated_tokens[first], simulated_tokens[second]))
+    floors = T.floors_for(arguments.mode, display)
+    floor = floors.get(f"{first}/{second}", floors.get("*", (30, 3.0)))[0]
+    mark = "  FAIL" if simulated < floor else ""
+    pair = first + "/" + second
+    if room_tokens is not None:
+        in_room = abs(T.apca(room_tokens[first], room_tokens[second]))
+        print(f"  {pair:<34} {ideal:6.1f}  {in_room:6.1f}  {simulated:6.1f}"
+              f"  {simulated - ideal:+6.1f}  floor {floor}{mark}")
+    else:
+        print(f"  {pair:<34} {ideal:6.1f}   {simulated:6.1f}   {simulated - ideal:+6.1f}"
+              f"  floor {floor}{mark}")
+    return 1 if mark else 0
+
+
+def _print_token_ladder(tokens, simulated_tokens):
     keys = ["bg", "surface_1", "surface_2", "surface_3"]
-    for p_, q in zip(keys, keys[1:]):
-        di = abs(T.rgb_to_oklch(tok[q])[0] - T.rgb_to_oklch(tok[p_])[0])
-        ds = abs(T.rgb_to_oklch(sim[q])[0] - T.rgb_to_oklch(sim[p_])[0])
-        print(f"  ladder {p_}->{q:<10} dL {di:.3f} -> {ds:.3f}"
-              f"{'  UNDER 0.030' if ds < 0.030 else ''}")
-    return 1 if (fails and a.strict) else 0
+    for lower, upper in zip(keys, keys[1:]):
+        ideal = abs(T.rgb_to_oklch(tokens[upper])[0] - T.rgb_to_oklch(tokens[lower])[0])
+        simulated = abs(T.rgb_to_oklch(simulated_tokens[upper])[0] - T.rgb_to_oklch(simulated_tokens[lower])[0])
+        print(f"  ladder {lower}->{upper:<10} dL {ideal:.3f} -> {simulated:.3f}"
+              f"{'  UNDER 0.030' if simulated < 0.030 else ''}")
 
 
 def cmd_still(a):

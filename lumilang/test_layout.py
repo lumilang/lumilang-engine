@@ -520,48 +520,29 @@ def main(argv=None):
     t0 = time.time()
     with tempfile.TemporaryDirectory() as tmp:
         rendered, bad = render(docs, tmp)
-        # Only on a full run: `test_layout.py align` is somebody narrowing to
-        # one document, and a pair check that ran anyway would make the narrow
-        # run slower than the whole suite.
-        if a.pattern:
-            (n_eq, eq_bad), (n_each, each_bad), (n_stable, stable_bad) = (0, []), (0, []), (0, [])
-        else:
-            (n_eq, eq_bad), (n_each, each_bad), (n_stable, stable_bad) = \
-                check_equivalence(tmp), check_scrolled_each(), check_stable_text()
+        (pair_renders, pair_bad), (scrolled_renders, scrolled_bad), (sweep_renders, sweep_bad) = \
+            pair_checks(a.pattern, tmp)
     took = time.time() - t0
     changed, missing, report = compare_all(docs, rendered)
 
     n = len(rendered)
     print(f"layout: {len(docs)} document(s) x {len(GEOMETRIES)} geometries "
           f"= {n} render(s), {sum(len(v[1]) for v in rendered.values())} "
-          f"nodes, {len(EQUIVALENT) if n_eq else 0} hoisted pair(s) over "
-          f"{n_eq} geometry render(s), {n_each} scrolled each render(s), "
-          f"{n_stable} stable-text sweep render(s), "
+          f"nodes, {len(EQUIVALENT) if pair_renders else 0} hoisted pair(s) over "
+          f"{pair_renders} geometry render(s), {scrolled_renders} scrolled each render(s), "
+          f"{sweep_renders} stable-text sweep render(s), "
           f"{took:.1f}s")
 
     if a.regen:
-        EXPECTED.mkdir(exist_ok=True)
-        for line in report:
-            print("\n" + line)
-        wrote = 0
-        for (doc, g), (panel, nodes) in rendered.items():
-            p = expected_path(doc, g)
-            text = serialise(panel, nodes)
-            if not p.exists() or p.read_text() != text:
-                p.write_text(text)
-                wrote += 1
-        print(f"\nregenerated: {wrote} of {n} expected dump(s) rewritten "
-              f"under {EXPECTED.relative_to(ROOT)}")
-        print("commit them beside the change that moved them.")
-        return 1 if bad else 0
+        return regenerate(rendered, report, bad)
 
-    for line in report + bad + eq_bad + each_bad + stable_bad:
+    for line in report + bad + pair_bad + scrolled_bad + sweep_bad:
         print("\nFAIL " + line)
-    if changed or missing or bad or eq_bad or each_bad or stable_bad:
+    if changed or missing or bad or pair_bad or scrolled_bad or sweep_bad:
         print(f"\n{changed} dump(s) differ, {missing} not committed, "
-              f"{len(bad)} render(s) failed, {len(eq_bad)} hoisted-pair "
-              f"difference(s), {len(each_bad)} scrolled-each fault(s), "
-              f"{len(stable_bad)} stable-text fault(s). If the "
+              f"{len(bad)} render(s) failed, {len(pair_bad)} hoisted-pair "
+              f"difference(s), {len(scrolled_bad)} scrolled-each fault(s), "
+              f"{len(sweep_bad)} stable-text fault(s). If the "
               f"move is intended, `python3 lumilang/test_layout.py --regen` and "
               f"commit the diff — but a hoisted pair that differs is never "
               f"intended (the two documents are meant to be the same screen), "
@@ -569,6 +550,33 @@ def main(argv=None):
               f"it is a row that lost what its document gave it.")
         return 1
     return 0
+
+
+def pair_checks(pattern, scratch):
+    """The three whole-suite checks, as (count, failures) each; none on a narrowed run.
+
+    `test_layout.py align` is somebody narrowing to one document, and a pair
+    check that ran anyway would make the narrow run slower than the whole suite."""
+    if pattern:
+        return (0, []), (0, []), (0, [])
+    return check_equivalence(scratch), check_scrolled_each(), check_stable_text()
+
+
+def regenerate(rendered, report, bad):
+    EXPECTED.mkdir(exist_ok=True)
+    for line in report:
+        print("\n" + line)
+    wrote = 0
+    for (doc, g), (panel, nodes) in rendered.items():
+        p = expected_path(doc, g)
+        text = serialise(panel, nodes)
+        if not p.exists() or p.read_text() != text:
+            p.write_text(text)
+            wrote += 1
+    print(f"\nregenerated: {wrote} of {len(rendered)} expected dump(s) rewritten "
+          f"under {EXPECTED.relative_to(ROOT)}")
+    print("commit them beside the change that moved them.")
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":

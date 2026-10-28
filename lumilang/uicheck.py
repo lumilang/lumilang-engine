@@ -74,46 +74,58 @@ class Widget:
 
     def __init__(self, d, index):
         self.index = index
-        self.name = d.get("name", "")
-        self.type = d.get("type", "obj")
-        self.depth = int(d.get("depth", 0))
-        self.x, self.y, self.w, self.h = int(d["x"]), int(d["y"]), int(d["w"]), int(d["h"])
-        self.text = d.get("text", "")
-        self.hidden = bool(d.get("hidden", False))
+        self._read_box(d)
+        self._read_touch(d)
+        self._read_look(d)
+        self._read_virtual(d)
+        self.has = set(d.keys())
+        self.parent = None
+
+    def _read_box(self, fields):
+        self.name = fields.get("name", "")
+        self.type = fields.get("type", "obj")
+        self.depth = int(fields.get("depth", 0))
+        self.x, self.y, self.w, self.h = int(fields["x"]), int(fields["y"]), int(fields["w"]), int(fields["h"])  # namecheck: ok dump field, TREEDUMP.md
+        self.text = fields.get("text", "")
+        self.hidden = bool(fields.get("hidden", False))
+
+    def _read_touch(self, fields):
         # The fields today's @@W line does not carry. Their defaults are chosen
         # so that a dump without them degrades to "nothing is actionable"
         # rather than to a screen that silently passes every check: a checker
         # that reports all-clear on a dump it cannot read is worse than one
         # that reports nothing at all.
-        self.clickable = bool(d.get("clickable", False))
+        self.clickable = bool(fields.get("clickable", False))
         # "exclude" where the document claimed its rectangle back from the
         # system gesture strips. @req UI-4
-        self.gesture = d.get("gesture", "")
-        self.enabled = bool(d.get("enabled", True))
-        self.emit = d.get("emit") or ""
-        self.emit_change = d.get("emit_change") or ""
-        self.note = d.get("note") or ""
+        self.gesture = fields.get("gesture", "")
+        self.enabled = bool(fields.get("enabled", True))
+        self.emit = fields.get("emit") or ""
+        self.emit_change = fields.get("emit_change") or ""
+        self.note = fields.get("note") or ""
         # "" | "x" | "y" | "xy": which way this node moves, the one fact no
         # geometry carries - outside a pinned container is clipped, outside a
         # scrolling one below the fold. Absent in older dumps: pinned. @req UI-5
-        self.scroll = d.get("scroll") or ""
-        self.scrollbar = bool(d.get("scrollbar", False))
-        self.scroll_x, self.scroll_x_max = d.get("scroll_x"), d.get("scroll_x_max")   # None: absent, not 0 (scrolled to the start) @req UI-5
-        self.scroll_y, self.scroll_y_max = d.get("scroll_y"), d.get("scroll_y_max")
-        self.settled = d.get("settled")   # False while a finger or animation still moves it
+        self.scroll = fields.get("scroll") or ""
+        self.scrollbar = bool(fields.get("scrollbar", False))
+        self.scroll_x, self.scroll_x_max = fields.get("scroll_x"), fields.get("scroll_x_max")   # None: absent, not 0 (scrolled to the start) @req UI-5
+        self.scroll_y, self.scroll_y_max = fields.get("scroll_y"), fields.get("scroll_y_max")
+        self.settled = fields.get("settled")   # False while a finger or animation still moves it
         # A long press is a target's action as much as a tap is; the edge
         # pill's whole second function is one. Absent from older dumps, and
         # absent means none.
-        self.emit_hold = d.get("emit_hold") or ""
-        self.drag = bool(d.get("drag"))   # its action is the finger's (UI-57)
+        self.emit_hold = fields.get("emit_hold") or ""
+        self.drag = bool(fields.get("drag"))   # its action is the finger's (UI-57)
         # "child" for a scrolling container that settles on a child boundary.
-        self.snap = d.get("snap") or ""
+        self.snap = fields.get("snap") or ""
         # "screen" or "top": which of the display's layers this widget is on.
         # The top layer holds the system chrome and a document's overlays;
         # everything on it is in front of everything on the screen, which
         # the hit model already knew from root order. What it did not know is
         # *whose* widget it hit - see `chrome` and `overlay`.
-        self.layer = d.get("layer") or "screen"
+        self.layer = fields.get("layer") or "screen"
+
+    def _read_look(self, fields):
         # What this node's text is drawn in and what it is drawn ON, as
         # "#rrggbb". The second is not a property of the node - LVGL's
         # background is transparent by default, so the ground under a label is
@@ -122,69 +134,59 @@ class Widget:
         # from before the token model carries neither, and check_contrast has
         # nothing to say about it rather than failing every old fixture.
         # @req UI-11
-        self.fg, self.bg = d.get("fg") or "", d.get("bg") or ""
-        self.bg2 = d.get("bg2", "")   # far end of a `bg_to` ramp, "" if flat
+        self.fg, self.bg = fields.get("fg") or "", fields.get("bg") or ""  # namecheck: ok dump field, TREEDUMP.md
+        self.bg2 = fields.get("bg2", "")   # far end of a `bg_to` ramp, "" if flat  # namecheck: ok dump field, TREEDUMP.md
         # Which of the six type roles this node's text is in. Reported rather
         # than inferred from the box: a contrast floor is stated per role and
         # the boundary between "body" and "large" is a font size, which no
         # laid-out rectangle carries. "" for a dump that predates the roles,
         # and check_contrast falls back to the box height for those.
-        self.font = d.get("font") or ""
+        self.font = fields.get("font") or ""
+
+    def _read_virtual(self, fields):
         # --- lazy realisation ------------------------------------ @req UI-15
         # A virtualised container builds the items its viewport shows plus a
         # margin, and rebinds them as the viewport moves. Everything below is
-        # "" or 0 for a node that is not one, which is every node in every
-        # dump written before this existed - so a pinned dump computes exactly
-        # what it computed before, and `virt` is the one field that switches
-        # any of it on.
-        #
-        # `virt` is about what the viewport *shows*, not about how it moves:
-        # "scroll" slides and "page" jumps, and the realisation rule is the
-        # same one. That is why there is one field with two values rather than
-        # a scroll feature with pagination bolted to it.
-        self.virt = d.get("virt") or ""            # "" | "scroll" | "page"
-        # N, the logical item count - and whether the producer said it at all,
-        # which is a different fact from what it said. `items: 0` is a list
-        # with nothing in it, an ordinary and correct state of the network
-        # picker before the first scan answers; no `items` key is a producer
-        # that did not disclose, and only the second is a fault. Collapsing
-        # the two into one integer failed every empty list with the message
-        # "does not say how many items it has", which was not true of it.
-        # `offset` below has always drawn this distinction; `items` now does
-        # too.  @req UI-15
-        self.items_stated = d.get("items") is not None
-        self.items = int(d.get("items", 0))
+        # "" or 0 for a node that is not one, so a pinned dump computes what
+        # it always did and `virt` is the one field that switches any of it on.
+        # `virt` is about what the viewport *shows*, not how it moves: "scroll"
+        # slides and "page" jumps, under one realisation rule.
+        self.virt = fields.get("virt") or ""            # "" | "scroll" | "page"  # namecheck: ok dump field, TREEDUMP.md
+        # N, the logical item count, and whether the producer said it at all:
+        # `items: 0` is an empty list, an ordinary state before the first scan
+        # answers; no `items` key is a producer that did not disclose, and only
+        # that is a fault. `offset` below draws the same distinction. @req UI-15
+        self.items_stated = fields.get("items") is not None
+        self.items = int(fields.get("items", 0))
         # The realised window: items [real_first, real_first + real_n).
         # Two scalars rather than a pair, because every off-by-one this format
         # could have is an argument about whether a range's end is inclusive.
-        self.real_first = int(d.get("real_first", 0))
-        self.real_n = int(d.get("real_n", 0))
+        self.real_first = int(fields.get("real_first", 0))
+        self.real_n = int(fields.get("real_n", 0))  # namecheck: ok dump field, TREEDUMP.md
         # What the viewport actually shows. Not derivable from the window and
         # the margin at the two ends - at offset 0 there is no margin above -
         # and the two ends are exactly what gets graded, so it is reported.
-        self.view_first = int(d.get("view_first", 0))
-        self.view_n = int(d.get("view_n", 0))
+        self.view_first = int(fields.get("view_first", 0))
+        self.view_n = int(fields.get("view_n", 0))  # namecheck: ok dump field, TREEDUMP.md
         # Items realised either side of the viewport so that a row is built
         # before it is needed rather than during the frame that reveals it.
-        self.margin = int(d.get("margin", 0))
+        self.margin = int(fields.get("margin", 0))
         # Where the viewport is, and how far it goes: pixels for "scroll",
         # page index for "page". `None` means the producer did not say, which
         # `check_virtualised` reports - a dump that cannot state its own
         # offset describes a picture nobody can reproduce.
-        self.offset = d.get("offset", None)
-        self.offset_max = d.get("offset_max", None)
+        self.offset = fields.get("offset", None)
+        self.offset_max = fields.get("offset_max", None)
         # On a realised item's root: which logical item it is showing. The
         # *logical* index, never the slot - a recycled object changes item and
         # its name changes with it, or an @@FEV names a row that has moved.
-        self.item = d.get("item", None)
+        self.item = fields.get("item", None)
         # The LVGL states this node is in: "pressed", "focused", "checked".
         # Absent means none, which is what every older dump means. It is here
         # for one reason: the failure mode of recycling is a row that comes
         # back still looking pressed, or a focus ring left on whatever took
         # the object next, and neither is visible in any coordinate.
-        self.state = list(d.get("state") or [])
-        self.has = set(d.keys())
-        self.parent = None
+        self.state = list(fields.get("state") or [])
 
     @property
     def root(self):
@@ -1697,66 +1699,63 @@ DRAGGABLE = ("slider", "arc", "bar", "toggle", "chart")
 def check_gesture_strips(s):
     """Rule 20: nothing draggable in the system gesture strips. @req UI-4
 
-    This is the check that makes the strips visible to something other than a
-    reviewer, and the shape of it follows from what a strip actually is.
+    A strip is a motion filter, not a touch surface: a press inside one goes
+    to the app, and the stroke is claimed only after the finger has travelled
+    inward past a threshold. So a *button* at the edge is fine and is
+    deliberately not reported; a check that cries wolf gets switched off.
 
-    A strip is a motion filter, not a touch surface: a press inside one goes to
-    the app, and the stroke is claimed only after the finger has travelled
-    inward past a threshold. So a *button* at the edge of the panel is fine and
-    is deliberately not reported - reporting it would put a finding on almost
-    every screen in the fleet for a conflict that does not exist, and a check
-    that cries wolf is a check somebody switches off.
+    What a strip takes is a drag: a slider or an arc with part of itself
+    inside one works when grabbed in the middle and does nothing at the end.
 
-    What a strip does take is a drag. A slider or an arc with part of itself
-    inside a strip loses exactly the interaction it exists for, and only when
-    dragged from that part, which is the worst way for it to fail: it works
-    when you grab the middle and does nothing when you grab the end.
-
-    A node may say `"gesture": "exclude"` and keep its drag - on every strip
-    but the top (UI-57). The top carries settings, gesture.c ignores an
-    exclusion there, and a document claiming it is stating something untrue
-    about its own behaviour. That is an error even though nothing unsafe
-    happens, because a claim the runtime silently drops is how a plugin
-    author comes to believe a thing that is not so.
+    `"gesture": "exclude"` keeps the drag on every strip but the top (UI-57).
+    gesture.c ignores an exclusion there, so a document claiming it states
+    something untrue about the runtime: an error, though nothing unsafe happens.
     """
     if not s.panel.safe:
         return []
-    out = []
-    k = s.panel.safe
-    strips = {
-        "left":   (0, 0, k, s.panel.h),
-        "right":  (s.panel.w - k, 0, k, s.panel.h),
-        "top":    (0, 0, s.panel.w, k),
-        "bottom": (0, s.panel.h - k, s.panel.w, k),
+    strips = _gesture_strips(s.panel)
+    findings = (_strip_finding(s.panel, widget, strips) for widget in s.widgets if not widget.hidden)
+    return [finding for finding in findings if finding is not None]
+
+
+CLAIMABLE_STRIPS = ("left", "right", "bottom")
+
+
+def _gesture_strips(panel):
+    inset = panel.safe
+    return {
+        "left":   (0, 0, inset, panel.h),
+        "right":  (panel.w - inset, 0, inset, panel.h),
+        "top":    (0, 0, panel.w, inset),
+        "bottom": (0, panel.h - inset, panel.w, inset),
     }
-    claimable = ("left", "right", "bottom")
 
-    for w in s.widgets:
-        if w.hidden:
-            continue
-        hit = [name for name, r in strips.items()
-               if _inter((w.x, w.y, w.w, w.h), r) > 0]
-        if not hit:
-            continue
 
-        if w.gesture == "exclude":
-            forbidden = [n for n in hit if n not in claimable]
-            if forbidden:
-                out.append(Finding(
-                    "error", "TOUCH-21", w.name or w.type,
-                    f"claims the {'/'.join(sorted(forbidden))} gesture strip, "
-                    f"which the runtime ignores: the top carries settings. "
-                    f"Claim only left, right or bottom."))
-            continue
+def _strip_finding(panel, widget, strips):
+    """The finding a widget's overlap of the strips earns, or None."""
+    hit = [name for name, strip in strips.items()
+           if _inter((widget.x, widget.y, widget.w, widget.h), strip) > 0]
+    if not hit:
+        return None
 
-        if w.type in DRAGGABLE or w.emit_change:
-            level = "advice" if _excused(w, "TOUCH-21") else "error"
-            out.append(Finding(
-                level, "TOUCH-21", w.name or w.type,
-                f"is dragged, and overlaps the {'/'.join(sorted(hit))} gesture "
-                f"strip ({k} px, {s.panel.mm(k):.1f} mm), where the system "
-                f"takes the drag. Move it inside, or claim a side strip."))
-    return out
+    if widget.gesture == "exclude":
+        forbidden = [name for name in hit if name not in CLAIMABLE_STRIPS]
+        if not forbidden:
+            return None
+        return Finding(
+            "error", "TOUCH-21", widget.name or widget.type,
+            f"claims the {'/'.join(sorted(forbidden))} gesture strip, "
+            f"which the runtime ignores: the top carries settings. "
+            f"Claim only left, right or bottom.")
+
+    if widget.type in DRAGGABLE or widget.emit_change:
+        level = "advice" if _excused(widget, "TOUCH-21") else "error"
+        return Finding(
+            level, "TOUCH-21", widget.name or widget.type,
+            f"is dragged, and overlaps the {'/'.join(sorted(hit))} gesture "
+            f"strip ({panel.safe} px, {panel.mm(panel.safe):.1f} mm), where the system "
+            f"takes the drag. Move it inside, or claim a side strip.")
+    return None
 
 
 def check_nested_actionable(s):
@@ -2367,34 +2366,42 @@ def main(argv):
         print("       uicheck.py --extremes <at-0.json> <at-max.json>"
               "   (a virtualised document, both ends)")
         return 2
-    bad = 0
-    args = [a for a in argv[1:] if not a.startswith("--")]
-    mf = [a.split("=", 1)[1] for a in argv[1:] if a.startswith("--manifest=")]
-    manifest = json.loads(Path(mf[0]).read_text()) if mf else None
+    paths = [argument for argument in argv[1:] if not argument.startswith("--")]
+    manifest_paths = [argument.split("=", 1)[1] for argument in argv[1:] if argument.startswith("--manifest=")]
+    manifest = json.loads(Path(manifest_paths[0]).read_text()) if manifest_paths else None
     # One screen at two offsets, rather than two screens: the dumps of a
     # virtualised document at each end of its travel are graded together,
     # because neither of them on its own is a statement about the list.
     if "--extremes" in argv[1:]:
-        screens = [load(a) for a in args]
-        found = run_extremes(screens, manifest=manifest)
-        s = screens[0]
+        return _report_extremes(paths, manifest)
+    return _report_screens(paths, manifest)
+
+
+def _report_extremes(paths, manifest):
+    screens = [load(path) for path in paths]
+    found = run_extremes(screens, manifest=manifest)
+    screen = screens[0]
+    errs = errors(found)
+    print(f"{screen.doc or 'extremes'}: {len(screens)} offset(s), "
+          f"{len(screen.templates)} item template(s), "
+          f"{len(errs)} error(s), {len(found) - len(errs)} advice")
+    for finding in found:
+        print("  " + str(finding))
+    return 1 if errs else 0
+
+
+def _report_screens(paths, manifest):
+    bad = 0
+    for path in paths:
+        screen = load(path)
+        found = run(screen, manifest=manifest)
+        name = screen.doc or Path(path).name
         errs = errors(found)
-        print(f"{s.doc or 'extremes'}: {len(screens)} offset(s), "
-              f"{len(s.templates)} item template(s), "
+        print(f"{name}: {screen.panel.w}x{screen.panel.h} @ {screen.panel.dpi} dpi "
+              f"({screen.panel.shape}), {len(screen.targets)} touch target(s), "
               f"{len(errs)} error(s), {len(found) - len(errs)} advice")
-        for f in found:
-            print("  " + str(f))
-        return 1 if errs else 0
-    for path in args:
-        s = load(path)
-        found = run(s, manifest=manifest)
-        name = s.doc or Path(path).name
-        errs = errors(found)
-        print(f"{name}: {s.panel.w}x{s.panel.h} @ {s.panel.dpi} dpi "
-              f"({s.panel.shape}), {len(s.targets)} touch target(s), "
-              f"{len(errs)} error(s), {len(found) - len(errs)} advice")
-        for f in found:
-            print("  " + str(f))
+        for finding in found:
+            print("  " + str(finding))
         bad += len(errs)
     return 1 if bad else 0
 
