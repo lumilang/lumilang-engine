@@ -682,7 +682,7 @@ static bool lumis_expr_param(const lumilang_scopes_t *t, const luminode_doc_t *d
         return true;
     }
     bool is = lumis_expr_param_at(t, d, s, name, len, out);
-    if (pm) { pm->st = is ? 1 : 2; pm->h = out->h; pm->s = out->s; }
+    if (pm) { pm->st = !is ? 2 : out->h && luminode_type(d, out->h) == LUMIN_INT ? 3 : 1; pm->h = out->h; pm->s = out->s; }
     return is;
 }
 
@@ -695,6 +695,11 @@ static bool expr_param(const ctx_t *c, uint16_t s, const char *name, unsigned le
 {
     static uint8_t depth;
     lumiv_t pv;
+    if (depth < LUMIS_EXPR_DEPTH && pm && pm->st == 3) {   /* a whole number: no key, no nested read */
+        *v = (double) luminode_int(c->doc, pm->h);
+        *found = true;
+        return true;
+    }
     if (depth >= LUMIS_EXPR_DEPTH || !lumis_expr_param(c->scopes, c->doc, s, name, len, &pv, pm)) return false;
     *v = 0.0;
     *found = true;
