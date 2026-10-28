@@ -271,6 +271,7 @@ static bool line_is_route(ctx_t *c, lumiv_t node)
 /* Counted the same way build() will place them - hidden children and a route
  * take no cell, an `each` counts once per item, at most `each_room` - or the last row lands in a
  * track that is not there. @req UI-16 */
+/* @cost O(children) per grid; children = the node's, or its `each` items <= each_room */
 static int grid_row_count(ctx_t *context, lumiv_t node, int columns, int each_room)
 {
     lumiv_t kids = lumiv_get(node, LUMIK_CHILDREN);
@@ -348,6 +349,7 @@ static lv_grid_align_t grid_cell_align(lumiv_t size, lv_grid_align_t stated)
  * ONE recogniser, gest_scroll_allowed(). @req UI-5 */
 #define SCROLL_LIMIT_MILLI 2000   /* thousandths of a millimetre */
 
+/* @cost O(devices) per scroll node; devices: LVGL's input devices, a handful */
 static void apply_scroll_threshold(void)
 {
     int32_t px = mm_milli_px(SCROLL_LIMIT_MILLI);
@@ -439,6 +441,7 @@ static void snap_drag_event(lv_event_t *event)
  * scrollbar's lane is RESERVED out of the padding, and momentum, elastic and
  * chaining go together - without that there is no settled state to screenshot.
  * @req UI-5 @req UI-9 */
+/* @cost O(devices) per scroll node; as apply_scroll_threshold */
 static void apply_scroll(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     lumiv_t v = P(c, node, LUMIK_SCROLL);

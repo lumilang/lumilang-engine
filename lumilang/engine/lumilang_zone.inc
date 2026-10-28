@@ -132,6 +132,7 @@ static bool zone_on3d(const zone_kind_t *k, lv_point_t p)
 
 /* A drawn area holds p: `vis` (the box `a` cut by every ancestor's clip) and a 3D item where it shows, the hit shape's
  * pieces or a polygon target's outline. */
+/* @cost O(pts) per candidate; as polygon_covers, pts <= LUMILANG_LINE_MAX_POINTS */
 static bool zone_exact(lv_obj_t *o, const zone_kind_t *k, const lv_area_t *a, const lv_area_t *vis, lv_point_t p, bool on3d)
 {
     bool in = zone_holds(zone_box(vis), 0, p.x, p.y);
@@ -216,6 +217,7 @@ static void zone_walk(lv_obj_t *o, const zone_press_t *press, const zone_box_t *
     for (uint32_t index = 0; index < count; index++) zone_walk(zone_child(o, index), press, cut ? &inside : NULL);
 }
 
+/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH, a node's ancestors */
 static bool zone_is_above(lv_obj_t *anc, lv_obj_t *o)
 {
     for (o = lv_obj_get_parent(o); o; o = lv_obj_get_parent(o))
@@ -224,6 +226,7 @@ static bool zone_is_above(lv_obj_t *anc, lv_obj_t *o)
 }
 
 /* Candidate `a` holds another one of its kind (`drag` -1: any) with this `exact`: the inner one competes, not `a`. */
+/* @cost O(cands x depth) per candidate; cands <= ARB_MAX, depth as zone_is_above */
 static bool zone_holds_one(const arb_t *a, bool exact, int drag)
 {
     for (int j = 0; j < s_arb.n; j++) {
@@ -235,6 +238,7 @@ static bool zone_holds_one(const arb_t *a, bool exact, int drag)
 
 /* The candidate that gets the press among those with this `exact` and `drag` (-1: any), skipping `except`'s ancestors and any
  * that holds another such candidate: nearest centre (the box's, also for a shaped node), a tie to the one drawn above. @req UI-57 */
+/* @cost O(cands x cands x depth) per press; cands <= ARB_MAX, depth as zone_is_above */
 static const arb_t *zone_pick(bool exact, int drag, lv_obj_t *except)
 {
     const arb_t *best = NULL;
@@ -254,6 +258,7 @@ static const arb_t *zone_pick(bool exact, int drag, lv_obj_t *except)
     return best;
 }
 
+/* @cost O(losers) per deleted node; losers <= ARB_MAX */
 static void zone_gone_cb(lv_event_t *e)
 {
     lv_obj_t *o = lv_event_get_target_obj(e);
@@ -262,6 +267,7 @@ static void zone_gone_cb(lv_event_t *e)
 }
 
 /* The losers of the last press get their touch back. */
+/* @cost O(losers) per release; losers <= ARB_MAX */
 static void zone_restore(void)
 {
     for (int i = 0; i < s_arb.nsup; i++) {
@@ -283,6 +289,7 @@ static void drag_handover_arm(lv_obj_t *tap, lv_obj_t *target);
 
 /* The press's candidates, gathered in the top-level node LVGL found (a sheet keeps its own), or on the screen; a screen of
  * one child that does not answer gathers the same either way, so it skips LVGL's search. */
+/* @cost O(depth) per press; depth <= LUMILANG_MAX_DEPTH, a node's ancestors, then zone_walk's own walk */
 static void zone_gather(lv_point_t p)
 {
     s_poly_pad = NULL;
@@ -307,6 +314,7 @@ static void zone_gather(lv_point_t p)
 
 /* A drawn-area owner: the other drawn candidates lose the press until release, and a tap owner arms the handover to a drag
  * drawn under it. @req UI-57 */
+/* @cost O(cands x cands x depth) per press; as zone_pick, zone_is_above */
 static void zone_own(const arb_t *own)
 {
     for (int i = 0; i < s_arb.n; i++)
@@ -332,6 +340,7 @@ static lv_point_t zone_pad_win(lv_obj_t *won, lv_point_t at)
 /* The move that puts a press at p on its node. Drawn areas first: the nearest centre among the topmost one's kind (tap or
  * drag) owns it and the other drawn ones lose it until release; else the nearest grab pad, the press moved into its box.
  * A tap owner hands a moving press to a drag drawn under it. @req UI-57 @req UI-64 */
+/* @cost O(cands x cands x depth) per press; as zone_pick */
 static lv_point_t zone_shift(lv_point_t p)
 {
     zone_gather(p);
@@ -354,6 +363,7 @@ static bool s_zone_down;
 
 static void drag_handover_off(void);
 
+/* @cost O(cands x cands x depth) per input read; as zone_shift, once a press */
 static void zone_read(lv_indev_t *in, lv_indev_data_t *d)
 {
     s_zone_inner(in, d);
@@ -377,6 +387,7 @@ static void zone_read(lv_indev_t *in, lv_indev_data_t *d)
 }
 
 /* Wraps the first pointer's read once, outermost of whatever wrapped it before. */
+/* @cost O(devices) per load; devices: LVGL's input devices, a handful */
 static void zone_install(void)
 {
     zone_floor_forget();

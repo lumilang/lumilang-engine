@@ -71,11 +71,13 @@ static void slider_knob_repaint(lv_obj_t *object, int32_t was)
                    lv_obj_calculate_ext_draw_size(object, LV_PART_KNOB));
 }
 
-/* The value a finger at `at` asks for, as lv_slider's update_knob_pos() reads it off the track. */
+/* The value a finger at `at` asks for, as lv_slider's update_knob_pos() reads it off the track, held to the range in 64
+ * bits: a finger far past a short track times a wide range overflows int32. */
 static int32_t slider_value_under(lv_obj_t *object, lv_point_t at)
 {
     lumilang_bar_t *bar = (lumilang_bar_t *) object;
-    int32_t range = bar->max - bar->min, reach, length;
+    int64_t range = (int64_t) bar->max - bar->min;
+    int32_t reach, length;
     bool backwards = slider_backwards(object);
     if (slider_across(object)) {
         int32_t left = lv_obj_get_style_pad_left(object, LV_PART_MAIN), right = lv_obj_get_style_pad_right(object, LV_PART_MAIN);
@@ -86,8 +88,8 @@ static int32_t slider_value_under(lv_obj_t *object, lv_point_t at)
         length = lv_obj_get_height(object) - top - bottom;
         reach = backwards ? at.y - (object->coords.y1 + top) : (object->coords.y2 + bottom) - at.y;   /* lv_slider's own + */
     }
-    if (!length) return reach;
-    return (int32_t) (((int64_t) reach * range + length / 2) / length) + bar->min;
+    int64_t value = length ? (reach * range + length / 2) / length + bar->min : reach;
+    return (int32_t) LV_CLAMP((int64_t) bar->min, value, (int64_t) bar->max);
 }
 
 /* A finger on the slider: nothing until it has moved the scroll limit along the axis (unless `now`), then the value
@@ -106,7 +108,7 @@ static void slider_follow(lv_obj_t *object, bool now)
         LV_ABS(across ? at.x - slider->pressed_at.x : at.y - slider->pressed_at.y) < indev->scroll_limit) return;
     slider->dragging = true;
     lumilang_bar_t *bar = &slider->bar;
-    int32_t value = LV_CLAMP(bar->min, slider_value_under(object, at), bar->max);
+    int32_t value = slider_value_under(object, at);
     if (value == bar->value) return;
     int32_t was = bar->value;
     bar->value = value;

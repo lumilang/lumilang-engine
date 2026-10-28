@@ -61,6 +61,7 @@ static int b64_val(unsigned char ch)
 }
 
 /* Padded base64 into exactly `cap` bytes; false for any other length or a stray character. */
+/* @cost O(len) per image; len = the base64 text, <= the document's bytes (16 for the header check) */
 static bool b64_exact(const char *in, unsigned len, uint8_t *out, size_t cap)
 {
     unsigned pad = (len > 0 && in[len - 1] == '=') + (len > 1 && in[len - 1] == '=' && in[len - 2] == '=');
@@ -93,6 +94,7 @@ static image_block_t *block_new(size_t bytes)
 }
 
 /* Checked against its header before anything is allocated; NULL holds nothing. */
+/* @cost O(len) per image; as b64_exact and fingerprint */
 static image_block_t *image_inline(lumiv_t data, image_block_t *have)
 {
     uint8_t hd[IMAGE_HEADER];
@@ -124,6 +126,7 @@ static image_block_t *image_inline(lumiv_t data, image_block_t *have)
     return blk;
 }
 
+/* @cost O(slots) per image node; slots = the link images shown, <= the document's nodes */
 static void image_slot_drop(image_slot_t *slot)
 {
     image_slot_t **at = &s_slots;
@@ -132,12 +135,14 @@ static void image_slot_drop(image_slot_t *slot)
     free(slot);
 }
 
+/* @cost O(slots) per deleted image node; as image_slot_drop */
 static void image_slot_free(lv_event_t *e)
 {
     image_slot_drop(lv_event_get_user_data(e));
 }
 
 /* `o`'s slot now names `src`, or has none when `src` is not a link. */
+/* @cost O(slots) per image build; as image_slot_drop */
 static void image_slot_set(lv_obj_t *o, const char *src, unsigned len)
 {
     image_slot_t *had = event_user_data(o, image_slot_free);
@@ -216,6 +221,7 @@ static void image_placeholder(lv_obj_t *o, lumiv_t altv)
 
 /* A picture for `v` (an icon's name, a link or `{"data"}`); `*blk` is set when
  * it is held: inline, or the last frame a link's slot was given; `*held` for a held icon. */
+/* @cost O(len) per image; as image_inline */
 static const lv_image_dsc_t *image_resolve(lumiv_t v, image_block_t *had, image_block_t **blk, lumilang_icon_t *held)
 {
     *blk = NULL;
@@ -253,6 +259,7 @@ static void image_attach(lv_obj_t *o, const lv_image_dsc_t *pic, image_block_t *
 }
 
 /* NULL when it drew the placeholder. */
+/* @cost O(slots + len) per image; as image_slot_set, image_resolve */
 static const lv_image_dsc_t *image_show(lv_obj_t *o, lumiv_t v, lumiv_t altv)
 {
     image_block_t *had = event_user_data(o, image_block_free), *blk;
@@ -272,6 +279,7 @@ static const lv_image_dsc_t *image_show(lv_obj_t *o, lumiv_t v, lumiv_t altv)
 
 /* ---------------------------------------------------- delivery (PLG-95) --- */
 
+/* @cost O(slots) per call; as image_slot_drop, the host asks index by index */
 bool lumilang_image_want(size_t i, lumilang_image_want_t *out)
 {
     image_slot_t *slot = s_slots;
@@ -295,6 +303,7 @@ static image_block_t *block_of(void *image)
     return image ? (image_block_t *) ((uint8_t *) image - offsetof(image_block_t, px)) : NULL;
 }
 
+/* @cost O(slots) per call; as image_slot_drop */
 static image_slot_t *slot_of(uint32_t slot)
 {
     image_slot_t *s = s_slots;
@@ -307,6 +316,7 @@ static image_block_t *shown_of(const image_slot_t *s)
     return s ? event_user_data(s->obj, image_block_free) : NULL;
 }
 
+/* @cost O(slots) per frame; as slot_of */
 void *lumilang_image_lend(uint32_t slot, size_t *bytes)
 {
     image_slot_t *s = slot_of(slot);
@@ -337,6 +347,7 @@ static bool image_put_in_place(image_slot_t *s, image_block_t *blk, size_t bytes
     return same;
 }
 
+/* @cost O(slots) per frame; as slot_of */
 bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
 {
     image_slot_t *s = slot_of(slot);
@@ -362,6 +373,7 @@ bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
 }
 
 /* What `src` names now: a binding's value, or itself. */
+/* @cost O(keys) per call; as bound */
 static lumiv_t image_src(const ctx_t *c, lumiv_t src)
 {
     return lumiv_ok(lumiv_get(src, LUMIK__)) ? bound(c, src) : src;
@@ -381,6 +393,7 @@ static void image_fit(ctx_t *c, lv_obj_t *img, lumiv_t node)
 }
 
 /* A `tint`'s colour now: a condition's branch, else the literal or the bound value. */
+/* @cost O(texts + instr) per call; as bound and truthy */
 static lumiv_t tint_value(ctx_t *c, lumiv_t tint)
 {
     if (lumiv_is_pick(tint)) return lumiv_get(tint, truthy(c, tint) ? LUMIK_THEN : LUMIK_ELSE);
@@ -388,6 +401,7 @@ static lumiv_t tint_value(ctx_t *c, lumiv_t tint)
 }
 
 /* 1 if the colour changed; an absent value keeps the last one. @req UI-60 */
+/* @cost O(texts + instr) per call; as tint_value */
 static int tint_set(ctx_t *c, lv_obj_t *o, lumiv_t tint)
 {
     lumiv_t v = tint_value(c, tint);
@@ -404,6 +418,7 @@ static int tint_set(ctx_t *c, lv_obj_t *o, lumiv_t tint)
 
 /* After the classes, so the node's own `tint` beats theirs; a state read is patched.
  * @req UI-60 @lumilang-cap tint_state */
+/* @cost O(texts + instr) per node; as expr_reads, tint_set and lumip_add */
 static bool image_tint(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     lumiv_t tint = P(c, node, LUMIK_TINT);
@@ -437,6 +452,7 @@ static bool image_may_scale(ctx_t *context, lumiv_t node, lumiv_t width_value, l
     return picture && (width != (int32_t) picture->header.w || height != (int32_t) picture->header.h);
 }
 
+/* @cost O(slots + len + texts + instr) per image build; as image_show, image_tint */
 static void image_build(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t wv, lumiv_t hv, int32_t *w, int32_t *h)
 {
     lumiv_t altv = P(c, node, LUMIK_ALT), src = P(c, node, LUMIK_SRC);
@@ -460,6 +476,7 @@ static void image_build(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t wv, lumiv_t
 }
 
 /* 1 if the picture changed. */
+/* @cost O(slots + len) per patch; as image_show */
 static int image_patch(lv_obj_t *img, lumiv_t now, lumiv_t alt)
 {
     const void *was = picture_source(img);

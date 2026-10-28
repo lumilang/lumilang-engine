@@ -29,6 +29,7 @@ bool lumilang_token_known(const char *name)
 
 /* Truncates on a WHOLE escape: half a six-character \u sequence is a document
  * that does not parse, which is the failure this exists to prevent. */
+/* @cost O(n) per call; n = out's size, the copy stops on a whole escape that no longer fits */
 void lumilang_json_escape(char *out, size_t n, const char *in)
 {
     size_t at = 0;
@@ -50,6 +51,7 @@ void lumilang_json_escape(char *out, size_t n, const char *in)
     out[at] = '\0';
 }
 
+/* @cost O(devices) per call; devices: LVGL's input devices, a handful */
 bool lumilang_touch_down(void)
 {
     for (lv_indev_t *d = lv_indev_get_next(NULL); d; d = lv_indev_get_next(d)) {
@@ -159,6 +161,7 @@ static const unsigned char ROLE_LADDER_V[] = {
 };
 #define N_ROLES (sizeof ROLE_LADDER_V)
 
+/* @cost O(roles) per call; roles = the six rungs of ROLE_LADDER_V, the scale (0.5 - 2) steps at most 3 times */
 static int scaled_role_v(int voc)
 {
     if (s_scale == 1.0f) return voc;

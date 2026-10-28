@@ -22,6 +22,7 @@ static void hit_cb(lv_event_t *e)
 
 /* A polygon that takes a press is touchable where it is drawn (UI-88): its own laid-out points, even-odd, and the pad
  * around the outline when the pad redirect chose it for this press. Points and the pixel are doubled, so a pixel is its centre. */
+/* @cost O(pts) per press; pts <= LUMILANG_LINE_MAX_POINTS */
 static bool polygon_covers(lv_obj_t *o, int32_t x, int32_t y, int32_t pad)
 {
     const line_draw_t *ld = line_draw_of(o);
@@ -31,6 +32,7 @@ static bool polygon_covers(lv_obj_t *o, int32_t x, int32_t y, int32_t pad)
     return n >= 3 && hit_outline(p, n, (hit_pt_t) { 2 * x + 1, 2 * y + 1 }, 2 * pad);
 }
 
+/* @cost O(pts) per hit test; as polygon_covers */
 static void polygon_hit_cb(lv_event_t *e)
 {
     lv_obj_t *o = lv_event_get_current_target_obj(e);
@@ -53,6 +55,7 @@ static void polygon_pad_for(lv_obj_t *o)
 }
 
 /* A polygon target: its outline in px of its box, and the pad round it. */
+/* @cost O(pts) per dump; pts <= LUMILANG_LINE_MAX_POINTS */
 static void outline_json(lv_obj_t *obj, const line_draw_t *ld, FILE *out)
 {
     fprintf(out, ",\"outline\":[");
@@ -101,6 +104,7 @@ static int hit_fail(hit_fault_t *f, int code, int piece)
 }
 
 /* A poly into w[]: its points, which lumilangcheck holds convex; the words it took, or 0 with the fault set. */
+/* @cost O(pts^2) per piece; pts <= HIT_MAX_VERTS, lumiv_at walks i siblings */
 static int hit_poly(lumiv_t sh, int idx, int16_t *w, hit_fault_t *f)
 {
     lumiv_t pts = lumiv_get(sh, LUMIK_POINTS);
@@ -133,6 +137,7 @@ static int hit_conic(lumiv_t sh, bool circle, int idx, int16_t *w, hit_fault_t *
 }
 
 /* `hit`'s blob in w[HIT_WORDS_MAX]: the words it took, or 0 with the fault set. */
+/* @cost O(pieces x pts^2) per build; pieces <= HIT_MAX_PIECES, pts as hit_poly */
 static int hit_compile(lumiv_t hit, int16_t *w, hit_fault_t *f)
 {
     unsigned n = lumiv_is_arr(hit) ? lumiv_len(hit) : 1;
@@ -159,20 +164,26 @@ static void s3_hit_cb(lv_event_t *e)
     lv_hit_test_info_t *info = lv_event_get_param(e);
     info->res = s_scene_hit && s_scene_hit(*(lumiv_t *) lv_event_get_user_data(e), info->point->x, info->point->y);
 }
+
+/* `hit_items`: pressed where a named 3D item shows; false when the node states none or does not answer a press. */
+static bool hit_items_attach(lv_obj_t *object, lumiv_t node)
+{
+    lumiv_t items = lumiv_get(node, LUMIK_HIT_ITEMS), *keep = (lumiv_is_str(items) || lumiv_is_arr(items)) && press_answers(object) ? lv_malloc(sizeof *keep) : NULL;
+    if (!keep) return false;
+    *keep = items;
+    lv_obj_add_flag(object, LV_OBJ_FLAG_ADV_HITTEST);
+    lv_obj_add_event_cb(object, s3_hit_cb, LV_EVENT_HIT_TEST, keep);
+    lv_obj_add_event_cb(object, hit_free_cb, LV_EVENT_DELETE, keep);
+    return true;
+}
 #endif
 
+/* @cost O(pieces x pts^2) per node build; as hit_compile */
 static void apply_hit(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     lumiv_t hit = lumiv_get(node, LUMIK_HIT);
 #ifndef LUMILANG_LVGL_MOCK
-    lumiv_t items = lumiv_get(node, LUMIK_HIT_ITEMS), *keep = (lumiv_is_str(items) || lumiv_is_arr(items)) && press_answers(o) ? lv_malloc(sizeof *keep) : NULL;
-    if (keep) {   /* `hit_items`: pressed where a named 3D item shows */
-        *keep = items;
-        lv_obj_add_flag(o, LV_OBJ_FLAG_ADV_HITTEST);
-        lv_obj_add_event_cb(o, s3_hit_cb, LV_EVENT_HIT_TEST, keep);
-        lv_obj_add_event_cb(o, hit_free_cb, LV_EVENT_DELETE, keep);
-        return;
-    }
+    if (hit_items_attach(o, node)) return;
 #endif
     if (!lumiv_ok(hit)) {
         if (lumiv_vocab(lumiv_get(node, LUMIK_TYPE)) == LUMIVV_POLYGON && press_answers(o) && line_draw_of(o)) {
@@ -199,6 +210,7 @@ static void apply_hit(ctx_t *c, lv_obj_t *o, lumiv_t node)
 }
 
 /* A shaped node's pieces for the tree dump, in box units: [{"poly":[x,y,...]},{"circle":[cx,cy,r]},{"ellipse":[cx,cy,rx,ry]}]. */
+/* @cost O(pieces x pts) per dump; pieces <= HIT_MAX_PIECES, pts <= HIT_MAX_VERTS */
 void lumilang_node_hit_json(lv_obj_t *obj, FILE *out)
 {
     const int16_t *q = hit_blob_of(obj);

@@ -1187,10 +1187,41 @@ static LUMIM_LEAN uint32_t scene_text_length(const int16_t *from, const int16_t 
     return lumim_isqrt(sum > UINT32_MAX ? UINT32_MAX : (uint32_t) sum);
 }
 
+/* A text's map from its texels to the screen, its anchor and the inverse of the map, from three screen points (its
+ * origin, across, up) and its two side lengths; false, and the text not drawn, where a corner or the area is out of range. */
+/* @cost O(1) per text; bounded: eight 64-bit divisions and four for the inverse */
+static S3_ONCE LUMIM_LEAN bool scene_text_map(scene_text_t *x, const uint32_t length[2], int64_t point[3][2])
+{
+    uint32_t pad = LV_MIN(length[0], length[1]) >> 4;   /* a margin of 1/16 of the shorter side kept clear all round */
+    uint32_t inner = (length[0] - 2 * pad) << SCENE_TEXT_FRACTION;                    /* across, Q16 world */
+    uint32_t scale = ((length[1] - 2 * pad) << SCENE_TEXT_FRACTION) / (uint32_t) x->ink;   /* world per font px, Q16 */
+    scale = LV_MIN(scale, inner / (uint32_t) x->width);                        /* shrunk to its width */
+    uint32_t slack = inner - (uint32_t) x->width * scale;
+    uint32_t lead = (pad << SCENE_TEXT_FRACTION) + (uint32_t) ((uint64_t) slack * (uint32_t) (x->align - LV_TEXT_ALIGN_LEFT) / 2);   /* none, half, all of the slack */
+    uint32_t up = (length[1] << (SCENE_TEXT_FRACTION - 1)) + ((uint32_t) x->ink * scale >> 1);   /* the ink's top from the bottom */
+    const int64_t per_edge[2] = { scale, -(int64_t) scale }, place[2] = { lead, up };
+    for (int axis = 0; axis < 2; axis++) {   /* Q8 px x (Q16 world / 1/256-unit world) = Q24 px; >> 8 = Q16 */
+        int64_t anchor = point[0][axis] * 256;
+        for (int side = 0; side < 2; side++) {
+            int64_t edge = point[side + 1][axis] - point[0][axis];
+            if (edge > SCENE_TEXT_EDGE_MAX || edge < -SCENE_TEXT_EDGE_MAX) return false;
+            x->map[side][axis] = (int32_t) ((edge * per_edge[side] / length[side]) >> 8);
+            anchor += (edge * place[side] / length[side]) >> 8;
+        }
+        if (anchor != (int32_t) anchor) return false;   /* a corner past 32768 px */
+        x->anchor[axis] = (int32_t) anchor;
+    }
+    int64_t area_scale = (int64_t) x->map[0][0] * x->map[1][1] - (int64_t) x->map[0][1] * x->map[1][0];   /* Q32 px^2 per texel^2 */
+    if ((area_scale < 0 ? -area_scale : area_scale) < SCENE_TEXT_AREA_MIN) return false;
+    const int64_t numerator[4] = { x->map[1][1], -(int64_t) x->map[1][0], -(int64_t) x->map[0][1], x->map[0][0] };
+    for (int entry = 0; entry < 4; entry++) x->inverse[entry] = (int32_t) (numerator[entry] * ((int64_t) 1 << 32) / area_scale);   /* Q16 texels per px */
+    return true;
+}
+
 /* A lying label's map and box. Laid out as tall as its face's quad, shrunk to fit its width and aligned across, its
  * pixel (u, v) lands at anchor + map[0] u + map[1] v: exact, the scene being orthographic. Corner 0 to 1 reads a viewer's
  * left to right on a box's faces and 1 to 0 on a roof's, so the screen turn of corners (0, 1, 3) picks the corners. */
-/* @cost O(1) per text; bounded: three points, eight 64-bit divisions and four for the inverse */
+/* @cost O(1) per text; bounded: three points, and scene_text_map's twelve 64-bit divisions */
 static S3_ONCE LUMIM_LEAN void scene_text_frame(s3_t *scene, const s3_item_t *it, const s3_face_t *parent_face, int32_t cosine, int32_t sine, uint32_t *signature, lv_area_t *box)
 {
     scene_text_t *x = &scene->texts[it->bill];
@@ -1203,7 +1234,7 @@ static S3_ONCE LUMIM_LEAN void scene_text_frame(s3_t *scene, const s3_item_t *it
     const s3_pt_t *first = &scene->sv[corner[0]], *second = &scene->sv[corner[1]], *fourth = &scene->sv[corner[3]];
     bool flip = (int32_t) ((uint32_t) (second->x - first->x) * (uint32_t) (fourth->y - first->y) - (uint32_t) (second->y - first->y) * (uint32_t) (fourth->x - first->x)) > 0;
     const uint16_t vertex[3] = { corner[flip], corner[!flip], corner[flip ? 2 : 3] };   /* its origin, across, up */
-    int64_t origin[2], point[3][2], edge[2][2];   /* Q8 px */
+    int64_t origin[2], point[3][2];   /* Q8 px */
     scene_point(scene, scene->shift, cosine, sine, (const int64_t[2]) { scene->ox, scene->oy }, origin);
     for (int entry = 0; entry < 3; entry++) {
         const int32_t world[3] = { scene->wv[vertex[entry]][0], scene->wv[vertex[entry]][1], scene->wv[vertex[entry]][2] };
@@ -1211,29 +1242,7 @@ static S3_ONCE LUMIM_LEAN void scene_text_frame(s3_t *scene, const s3_item_t *it
     }
     uint32_t length[2] = { scene_text_length(scene->wv[vertex[0]], scene->wv[vertex[1]]), scene_text_length(scene->wv[vertex[0]], scene->wv[vertex[2]]) };
     if (!length[0] || !length[1]) return;
-    uint32_t pad = LV_MIN(length[0], length[1]) >> 4;   /* a margin of 1/16 of the shorter side kept clear all round */
-    uint32_t inner = (length[0] - 2 * pad) << SCENE_TEXT_FRACTION;                    /* across, Q16 world */
-    uint32_t scale = ((length[1] - 2 * pad) << SCENE_TEXT_FRACTION) / (uint32_t) x->ink;   /* world per font px, Q16 */
-    scale = LV_MIN(scale, inner / (uint32_t) x->width);                        /* shrunk to its width */
-    uint32_t slack = inner - (uint32_t) x->width * scale;
-    uint32_t lead = (pad << SCENE_TEXT_FRACTION) + (uint32_t) ((uint64_t) slack * (uint32_t) (x->align - LV_TEXT_ALIGN_LEFT) / 2);   /* none, half, all of the slack */
-    uint32_t up = (length[1] << (SCENE_TEXT_FRACTION - 1)) + ((uint32_t) x->ink * scale >> 1);   /* the ink's top from the bottom */
-    const int64_t per_edge[2] = { scale, -(int64_t) scale }, place[2] = { lead, up };
-    for (int axis = 0; axis < 2; axis++) {   /* Q8 px x (Q16 world / 1/256-unit world) = Q24 px; >> 8 = Q16 */
-        int64_t anchor = point[0][axis] * 256;
-        for (int side = 0; side < 2; side++) {
-            edge[side][axis] = point[side + 1][axis] - point[0][axis];
-            if (edge[side][axis] > SCENE_TEXT_EDGE_MAX || edge[side][axis] < -SCENE_TEXT_EDGE_MAX) return;
-            x->map[side][axis] = (int32_t) ((edge[side][axis] * per_edge[side] / length[side]) >> 8);
-            anchor += (edge[side][axis] * place[side] / length[side]) >> 8;
-        }
-        if (anchor != (int32_t) anchor) return;   /* a corner past 32768 px */
-        x->anchor[axis] = (int32_t) anchor;
-    }
-    int64_t area_scale = (int64_t) x->map[0][0] * x->map[1][1] - (int64_t) x->map[0][1] * x->map[1][0];   /* Q32 px^2 per texel^2 */
-    if ((area_scale < 0 ? -area_scale : area_scale) < SCENE_TEXT_AREA_MIN) return;
-    const int64_t numerator[4] = { x->map[1][1], -(int64_t) x->map[1][0], -(int64_t) x->map[0][1], x->map[0][0] };
-    for (int entry = 0; entry < 4; entry++) x->inverse[entry] = (int32_t) (numerator[entry] * ((int64_t) 1 << 32) / area_scale);   /* Q16 texels per px */
+    if (!scene_text_map(x, length, point)) return;
     x->drawn = true;
     *signature = lumim_fnv(*signature, x->anchor, sizeof x->anchor + sizeof x->map);
 }

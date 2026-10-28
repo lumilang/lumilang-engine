@@ -61,7 +61,7 @@ static const char *node_id(lv_obj_t *obj)
 
 /* A node with `checked` reports the value it asks for, !checked, and
  * leaves the flip to the server's next state. @req UI-56 */
-/* @cost O(depth x sheets) per tap; as lumiev_report */
+/* @cost O(keys x depth x sheets) per tap; as set_report, keys <= LUMILANG_LOCAL_MAX written; a plain tap is as lumiev_report */
 static void on_tap(lv_event_t *e)
 {
     bool clicked = lv_event_get_code(e) == LV_EVENT_CLICKED;
@@ -83,7 +83,7 @@ bool lumilang_node_value(lv_obj_t *o, int32_t *out)
     return true;
 }
 
-/* @cost O(depth x sheets) per change; as lumiev_report */
+/* @cost O(keys x depth x sheets) per change; as on_tap */
 static void on_change(lv_event_t *e)
 {
     int32_t v;
@@ -99,7 +99,7 @@ static void on_change(lv_event_t *e)
 
 /* One registration, because a document cannot say how often it wants to be
  * told. panel/test/test_lumilang_action.c is where that is held. */
-/* @cost O(depth x sheets) per hold; as on_tap */
+/* @cost O(keys x depth x sheets) per hold; as on_tap */
 static void on_hold(lv_event_t *e)
 {
     on_tap(e);
@@ -175,6 +175,7 @@ void lumilang_node_verbs(lv_obj_t *obj, const char **tap, const char **change)
 /* A layer's id, as its scrim and sheet ids carry it. */
 #define LUMILANG_LAYER_ID_KEEP 25
 
+/* @cost O(nodes) per document; nodes = the document's, walked once */
 static size_t names_needed(const luminode_doc_t *d)
 {
     size_t n = 0;
@@ -230,6 +231,7 @@ static const char *names_take(names_t *n, size_t w)
 }
 
 /* An equal string already in the arena, or NULL. */
+/* @cost O(bytes) per call; bytes = the arena's, <= names_needed() */
 static const char *names_find(const names_t *n, const char *s)
 {
     for (size_t at = 0; n->buf && at < n->at; at += strlen(n->buf + at) + 1)
@@ -248,6 +250,7 @@ static const char *names_append(names_t *n, const char *s)
 
 /* An equal string already in the arena, else `s` appended; found before any
  * room is asked for, so a rebuild into a full arena finds what the first build kept. */
+/* @cost O(bytes) per call; as names_find */
 static const char *names_keep(names_t *n, const char *s)
 {
     const char *same = n && n->buf ? names_find(n, s) : NULL;
@@ -255,6 +258,7 @@ static const char *names_keep(names_t *n, const char *s)
 }
 
 /* A formatted string into the arena, or NULL when it does not fit. */
+/* @cost O(bytes) per call; as names_keep */
 static const char *names_printf(names_t *n, const char *fmt, ...)
 {
     char s[LUMILANG_TEXT_MAX];
@@ -269,6 +273,7 @@ static const char *names_printf(names_t *n, const char *fmt, ...)
  * arena's end and kept only when no equal one is there, which keeps the
  * one-walk sizing right: virt_build_item() re-enters build() over the same
  * template on every window move. */
+/* @cost O(bytes) per call; as names_keep */
 static const char *name_of(ctx_t *c, lumiv_t v)
 {
     if (!lumiv_is_str(v)) return NULL;
@@ -297,6 +302,7 @@ static bool as_written(const ctx_t *c, uint16_t s, const char *sp, unsigned n, l
 
 /* name_of() for a string read in the scope `c` builds: composed into the
  * arena where the written-out document would spell it otherwise. @req UI-58 */
+/* @cost O(bytes) per call; as name_of */
 static const char *scoped_name(ctx_t *c, lumiv_t v, lumis_kind_t kind)
 {
     unsigned n = 0;
@@ -319,29 +325,35 @@ static void free_verb(lv_event_t *e)
     free(lv_event_get_user_data(e));
 }
 
+/* The verb an `emit` names: a document literal as its scoped name, a bound one copied and hung on `object`. */
+/* @cost O(keys + bytes) per node; as bound, scoped_name */
+static const char *emit_verb(ctx_t *context, lv_obj_t *object, lumiv_t emit)
+{
+    lumiv_t named = bound(context, emit);
+    unsigned len = 0;
+    const char *text = lumiv_is_str(named) ? lumiv_span(named, &len) : NULL;
+    if (text && len) {
+        if (named.d == context->doc) return scoped_name(context, named, LUMIS_VERB);   /* a document literal */
+        char *own = lumilang_malloc((size_t) len + 1);      /* the state, or an item */
+        if (!own) return NULL;
+        memcpy(own, text, len);
+        own[len] = '\0';
+        if (object) lv_obj_add_event_cb(object, free_verb, LV_EVENT_DELETE, own);
+        /* The callback keeps this copy: a state that moves the verb rebuilds. */
+        if (context->record && state_binding(emit) && (!object || !lumip_add(context, object, emit, LUMIP_VERB, false))) lumip_stop_recording();
+        return own;
+    }
+    LUMILOG(W, 9, "emit resolves to no verb");
+    context->rep->ignored_props++;
+    return NULL;
+}
+
+/* @cost O(keys + bytes) per node; as emit_verb, names_printf */
 static const char *object_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
 {
     if (!lumiv_is_obj(act)) return NULL;
     lumiv_t emit = lumiv_get(act, LUMIK_EMIT);
-    if (lumiv_ok(emit)) {
-        lumiv_t v = bound(c, emit);
-        unsigned len = 0;
-        const char *sp = lumiv_is_str(v) ? lumiv_span(v, &len) : NULL;
-        if (sp && len) {
-            if (v.d == c->doc) return scoped_name(c, v, LUMIS_VERB);   /* a document literal */
-            char *own = lumilang_malloc((size_t) len + 1);      /* the state, or an item */
-            if (!own) return NULL;
-            memcpy(own, sp, len);
-            own[len] = '\0';
-            if (o) lv_obj_add_event_cb(o, free_verb, LV_EVENT_DELETE, own);
-            /* The callback keeps this copy: a state that moves the verb rebuilds. */
-            if (c->record && state_binding(emit) && (!o || !lumip_add(c, o, emit, LUMIP_VERB, false))) lumip_stop_recording();
-            return own;
-        }
-        LUMILOG(W, 9, "emit resolves to no verb");
-        c->rep->ignored_props++;
-        return NULL;
-    }
+    if (lumiv_ok(emit)) return emit_verb(c, o, emit);
     lumiv_t nav = lumiv_get(act, LUMIK_NAV);
     if (lumiv_is_str(nav)) {
         unsigned len = 0;
@@ -358,6 +370,7 @@ static const char *object_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
 }
 
 /* A string in place of the action object is `{"emit": string}`. */
+/* @cost O(keys + bytes) per node; as object_verb, scoped_name */
 static const char *action_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
 {
     unsigned len = 0;
@@ -397,6 +410,7 @@ bool lumilang_swipe(const char *travel)
     return true;
 }
 
+/* @cost O(bytes) per document; three directions, as scoped_name */
 static void swipes_adopt(lumiv_t doc, names_t *names, const lumilang_scopes_t *scopes)
 {
     static const int DIRS[3] = { LUMIK_LEFT, LUMIK_RIGHT, LUMIK_UP };
