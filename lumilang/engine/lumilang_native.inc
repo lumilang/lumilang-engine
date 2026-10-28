@@ -63,6 +63,16 @@ static bool native_editable(lv_obj_t *object)
     return native_holds_value(object) && lv_obj_is_editable(object);
 }
 
+/* lv_map() with its difference and product in 64 bits: its (value - in_min) * (out_max - out_min) wraps int32 past a few million. @req SEC-22 */
+static int32_t native_value_map(int32_t value, int32_t in_min, int32_t in_max, int32_t out_min, int32_t out_max)
+{
+    if (in_max == in_min) return out_min;
+    bool rising = in_max > in_min;
+    if (rising ? value >= in_max : value <= in_max) return out_max;
+    if (rising ? value <= in_min : value >= in_min) return out_min;
+    return (int32_t) (((int64_t) value - in_min) * ((int64_t) out_max - out_min) / ((int64_t) in_max - in_min) + out_min);
+}
+
 /* The four below take only an object native_holds_value() said yes to. */
 static int32_t native_value(lv_obj_t *object) { return native_kind_of(object)->value(object); }
 static void native_value_set(lv_obj_t *object, int32_t value) { native_kind_of(object)->value_set(object, value); }

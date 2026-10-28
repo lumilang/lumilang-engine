@@ -41,16 +41,16 @@ static void arc_sweep_of(const lumilang_arc_t *arc, int32_t *from, int32_t *to)
     if (arc->mode == ARC_SYMMETRICAL) {
         int32_t middle = (arc->start + end) / 2, value_middle = (arc->min + arc->max) / 2;
         bool low = arc->value < value_middle;
-        int32_t angle = low ? lv_map(arc->value, arc->min, value_middle, arc->start, middle)
-                            : lv_map(arc->value, value_middle, arc->max, middle, end);
+        int32_t angle = low ? native_value_map(arc->value, arc->min, value_middle, arc->start, middle)
+                            : native_value_map(arc->value, value_middle, arc->max, middle, end);
         *from = low ? angle : middle;
         *to = low ? middle : angle;
     } else if (arc->mode == ARC_REVERSE) {
-        *from = lv_map(arc->value, arc->min, arc->max, end, arc->start);
+        *from = native_value_map(arc->value, arc->min, arc->max, end, arc->start);
         *to = arc->end;
     } else {
         *from = arc->start;
-        *to = lv_map(arc->value, arc->min, arc->max, arc->start, end);
+        *to = native_value_map(arc->value, arc->min, arc->max, arc->start, end);
     }
     *from = arc_angle_norm(*from);
     *to = arc_angle_norm(*to);

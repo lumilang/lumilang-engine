@@ -47,7 +47,7 @@ static scale_params_t scale_params(ctx_t *context, lumiv_t node)
 /* Tick `index`'s number, as lv_scale printed it. */
 static void scale_text(const scale_params_t *params, uint32_t index, char *text)
 {
-    lv_snprintf(text, SCALE_TEXT_MAX, "%" LV_PRId32, lv_map((int32_t) index, 0, params->ticks - 1, params->min, params->max));
+    lv_snprintf(text, SCALE_TEXT_MAX, "%" LV_PRId32, native_value_map((int32_t) index, 0, params->ticks - 1, params->min, params->max));
 }
 
 static uint32_t scale_majors(const scale_params_t *params) { return (params->ticks - 1u) / params->major_every + 1u; }

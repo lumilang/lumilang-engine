@@ -4,7 +4,8 @@ never handed sizes that ask for each other: the B-F03 corpus documents, which ma
 (a restart on the panel), render through render_harness (real lumilang.c, real LVGL, sanitised) at 480x480 and 320x240,
 two 50% boxes in a hugging col are 0/0 alone and 50/50 beside a 100 px sibling, two bound 60% ones beside a
 20 px one are 12/12, where they grew without end, and a `min_height` or a grid leaves such a share a share, and a slider
-of the widest range, tapped far past either end of its short track, reports that end (not the other).
+of the widest range, tapped far past either end of its short track, reports that end (not the other), and an arc or a
+scale over a range of millions draws what the same range scaled down draws.
 
     python3 lumilang/test_hostile_render.py      (`python3 lumilang/render_harness/build.py` first)
 
@@ -26,9 +27,9 @@ SANITIZER = ("ERROR: AddressSanitizer", "runtime error:", "ERROR: LeakSanitizer"
 fails = []
 
 
-def renders(doc, size, dump=None, extra=()):
+def renders(doc, size, dump=None, extra=(), keep=None):
     with tempfile.TemporaryDirectory() as tmp:
-        out = Path(tmp) / "o.png"
+        out = keep or Path(tmp) / "o.png"
         more = ["--dump", str(dump)] if dump else []
         more += extra
         r = subprocess.run([str(BIN), "--doc", str(doc), "--size", size, "--dpi", "163", "--out", str(out), *more],
@@ -67,6 +68,33 @@ def slider_value(x):
     return float(reported[1]) if reported else None
 
 
+def drawn(text, state=None):
+    """The PNG bytes and the tree dump of `text` drawn at 480x480 on `state` (a JSON text), each empty after a failure."""
+    with tempfile.TemporaryDirectory() as folder:
+        doc, out, dump, state_file = (Path(folder) / name for name in ("doc.lumi.json", "o.png", "tree.json", "state.json"))
+        doc.write_text(text)
+        more = ()
+        if state:
+            state_file.write_text(state)
+            more = ("--state", str(state_file))
+        renders(doc, "480x480", dump, more, out)
+        return (out.read_bytes() if out.exists() else b""), (dump.read_text() if dump.exists() else "")
+
+
+def arc_text(top, mode):
+    return ('{"lumilang":1,"classes":{"m":{"arc_mode":"%s"}},"root":{"type":"col","width":"fill","height":"fill","justify":"center",'
+            '"align":"center","children":[{"type":"arc","id":"a","class":"m","width":200,"height":200,'
+            '"value":{"$":"v","min":0,"max":%d}}]}}' % (mode, top))
+
+
+def scale_width(ticks):
+    """The width of a hugging vertical scale over 0..99,999,999 in `ticks`: its numbers' widest."""
+    text = ('{"lumilang":1,"root":{"type":"col","width":"fill","height":"fill","children":[{"type":"scale","id":"s","height":200,'
+            '"scale_mode":"vertical_left","min":0,"max":99999999,"scale_ticks":%d,"scale_major_every":1}]}}' % ticks)
+    found = re.search(r'"name":"s","type":"scale","x":-?\d+,"y":-?\d+,"w":(\d+)', drawn(text)[1])
+    return int(found[1]) if found else None
+
+
 # SPEC.md "Layout resolution order": the parent is measured without its % children, then they take their share.
 SHARES = (
     ("two 50% boxes in a hugging col", "ab", [0, 0],
@@ -85,6 +113,17 @@ SHARES = (
 )
 
 
+def wide_range_fails():
+    # lv_map's (value - min) * angles wrapped int32: 400 M of 500 M swept nothing, where 200 of 250 sweeps four fifths.
+    for mode in ("normal", "reverse", "symmetrical"):
+        wide, narrow = drawn(arc_text(500000000, mode), '{"v":400000000}')[0], drawn(arc_text(250, mode), '{"v":200}')[0]
+        if not wide or wide != narrow:
+            fails.append(f"the {mode} arc over 0..500,000,000 at 400,000,000 does not draw what one over 0..250 at 200 draws")
+    # The same wrap printed a vertical scale's numbers: 121 ticks over 0..99,999,999 gave negatives, wider than any.
+    if (many := scale_width(121)) is None or many != scale_width(2):
+        fails.append(f"a vertical scale of 121 ticks over 0..99,999,999 is {many} px wide, not as wide as one of 2 ticks")
+
+
 def main():
     if not BIN.exists():
         print(f"test_hostile_render: {BIN} is not built; run python3 lumilang/render_harness/build.py", file=sys.stderr)
@@ -101,9 +140,10 @@ def main():
     for x, want in ((100, -WIDEST), (380, WIDEST)):
         if (got := slider_value(x)) is None or abs(got - want) > 1e3:
             fails.append(f"a tap at x={x} on a slider of range +-{WIDEST} reports {got}, not {want}")
+    wide_range_fails()
     for f in fails:
         print(f"FAIL  {f}")
-    print(f"test_hostile_render: {5 + len(SHARES)} renders, {len(fails)} failure(s)")
+    print(f"test_hostile_render: {13 + len(SHARES)} renders, {len(fails)} failure(s)")
     return 1 if fails else 0
 
 

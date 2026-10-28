@@ -76,7 +76,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `lumilang_poly_raster.inc` — a polygon's one-pass fill by covered area, straight into the layer's buffer; not which edges it shares.
 - `lumilang_paint.inc` — a node's own fill: the keys a class states for it, its draw before the node's border and children, and what retheme and the dump read of it; not the pixel arithmetic (`lumilang_paint_math.h`) or a polygon's fill. `LUMILANG_FILL` 0/1/2 leaves the whole fill, the conic ramp and patterns out of an image (stubs at 0).
 - `lumilang_paint_math.h` — a fill's pixel as a function of its place in the box, in 32-bit integers, LVGL-free; not where the pixel goes.
-- `lumilang_native.inc` — the base every kind LumiLang draws itself is made from: the kind record its class heads, one event route, one value interface, the repaint of what moved, the eases and press look the kinds share; not a kind's own drawing or input.
+- `lumilang_native.inc` — the base every kind LumiLang draws itself is made from: the kind record its class heads, one event route, one value interface and its map to a range in 64 bits, the repaint of what moved, the eases and press look the kinds share; not a kind's own drawing or input.
 - `lumilang_arc.inc` — the object an `arc` becomes: its value, track, drawing, the finger turning it, and what a class says of it; not a key's step (`lumilang_focus.inc`) or an eased value (`lumilang_motion.inc`).
 - `lumilang_cache.inc` — `cache`: a surface copied once into PSRAM and blitted, and the copies shapes groups keep; not drawing a node.
 - `lumilang_line_frame.inc` — a `line`'s layout, the repaint it marks, settle, trend push and free; not pixels or the frame hook (`lumilang.c`).
