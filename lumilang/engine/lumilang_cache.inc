@@ -268,7 +268,10 @@ static bool s_surf_filling;  /* a surface's copy is being drawn: it and what cha
 extern bool (*lv_obj_redraw_hook)(lv_layer_t *layer, lv_obj_t *obj);   /* patches/lvgl/0003: asked by lv_obj_refr() */
 extern bool (*lv_obj_invalidate_hook)(const lv_obj_t *obj);   /* false drops the invalidation */
 static bool s_cache_heard;          /* a surface or backdrop hears every invalidation */
-static void inval_hook_set(void);   /* lumilang_ink.inc */
+/* The gates built this patch and not yet laid out (lumilang_ink.inc keeps them): what they invalidate is dropped. */
+#define FRESH_MAX 16
+static lv_obj_t *s_fresh[FRESH_MAX];
+static uint8_t s_n_fresh;
 
 /* @cost O(surfs) per call; surfs = cached surfaces, a linked list (one per `cache` group) */
 static surf_t *surf_of(const lv_obj_t *o)
@@ -577,12 +580,34 @@ static void cache_inval(const lv_obj_t *o)
     bd_touch(o, &a);
 }
 
+/* @cost O(fresh x depth) per invalidation while a gate built this patch awaits its layout; fresh <= 16 */
+static bool in_fresh(const lv_obj_t *object)
+{
+    for (; object; object = lv_obj_get_parent(object))
+        for (uint8_t slot = 0; slot < s_n_fresh; slot++)
+            if (s_fresh[slot] == object) return true;
+    return false;
+}
+
+/* patches/lvgl/0003's hook: what a cache hears, and an invalidation inside a fresh gate dropped. */
+/* @cost O(depth x surfs + fresh x depth) per invalidation; as cache_inval and in_fresh */
+static bool invalidation_hook(const lv_obj_t *object)
+{
+    if (s_cache_heard) cache_inval(object);
+    return !s_n_fresh || !in_fresh(object);
+}
+
+static void invalidation_hook_set(void)
+{
+    lv_obj_invalidate_hook = s_cache_heard || s_n_fresh ? invalidation_hook : NULL;
+}
+
 static void surf_hooks(void)
 {
     bool any = s_surfs || s_bds;
     lv_obj_redraw_hook = s_surfs ? surf_redraw : NULL;
     s_cache_heard = any;
-    inval_hook_set();
+    invalidation_hook_set();
     lv_refr_top_hook = s_bds ? bd_top : NULL;
 }
 

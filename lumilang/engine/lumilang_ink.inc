@@ -6,11 +6,6 @@
 #endif
 
 #ifndef LUMILANG_LVGL_MOCK
-/* The gates built this patch and not yet laid out: what they invalidate is dropped, and their ink told once laid out. */
-#define FRESH_MAX 16
-static lv_obj_t *s_fresh[FRESH_MAX];
-static uint8_t s_n_fresh;
-
 /* What a laid-out group's shapes paint inside `in`, on the screen, as up to four areas; false before its first layout. */
 /* @cost O(shapes x pts) per call; shapes <= 1024, pts <= 32; bounded: a run's instances count among the 1024 */
 /* Out of line: its shape_t and points would otherwise ride every level of subtree_ink()'s recursion. */
@@ -105,28 +100,6 @@ static void ink_tell(lv_obj_t *parent, const shapes_dirty_t *u)
     for (int k = 0; k < u->n; k++) lv_obj_invalidate_area(parent, &u->a[k]);
 }
 
-/* @cost O(fresh x depth) per invalidation while a gate built this patch awaits its layout; fresh <= 16 */
-static bool in_fresh(const lv_obj_t *o)
-{
-    for (; o; o = lv_obj_get_parent(o))
-        for (uint8_t i = 0; i < s_n_fresh; i++)
-            if (s_fresh[i] == o) return true;
-    return false;
-}
-
-/* patches/lvgl/0003's hook: what a cache hears, and an invalidation inside a fresh gate dropped. */
-/* @cost O(depth x surfs + fresh x depth) per invalidation; as cache_inval and in_fresh */
-static bool inval_hook(const lv_obj_t *o)
-{
-    if (s_cache_heard) cache_inval(o);
-    return !s_n_fresh || !in_fresh(o);
-}
-
-static void inval_hook_set(void)
-{
-    lv_obj_invalidate_hook = s_cache_heard || s_n_fresh ? inval_hook : NULL;
-}
-
 static void fresh_gone_cb(lv_event_t *e);
 
 /* Entry `i` forgotten; `told`: its object is being deleted, and LVGL drops its callbacks itself. */
@@ -134,7 +107,7 @@ static void fresh_drop(uint8_t i, bool told)
 {
     if (!told) lv_obj_remove_event_cb_with_user_data(s_fresh[i], fresh_gone_cb, &s_fresh[0]);
     s_fresh[i] = s_fresh[--s_n_fresh];
-    inval_hook_set();
+    invalidation_hook_set();
 }
 
 /* A fresh gate deleted before its layout: forgotten, it never drew. */
@@ -154,7 +127,7 @@ static void fresh_add(lv_obj_t *o)
         return;
     }
     s_fresh[s_n_fresh++] = o;
-    inval_hook_set();
+    invalidation_hook_set();
     lv_display_t *d = lv_obj_get_display(o);
     if (d) lv_display_send_event(d, LV_EVENT_REFR_REQUEST, NULL);   /* nothing else may wake the paused refresh timer */
 }

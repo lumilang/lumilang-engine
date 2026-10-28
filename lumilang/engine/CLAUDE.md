@@ -78,7 +78,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `lumilang_paint_math.h` — a fill's pixel as a function of its place in the box, in 32-bit integers, LVGL-free; not where the pixel goes.
 - `lumilang_native.inc` — the base every kind LumiLang draws itself is made from: the kind record its class heads, one event route, one value interface and its map to a range in 64 bits, the repaint of what moved, the eases and press look the kinds share; not a kind's own drawing or input.
 - `lumilang_arc.inc` — the object an `arc` becomes: its value, track, drawing, the finger turning it, and what a class says of it; not a key's step (`lumilang_focus.inc`) or an eased value (`lumilang_motion.inc`).
-- `lumilang_cache.inc` — `cache`: a surface copied once into PSRAM and blitted, and the copies shapes groups keep; not drawing a node.
+- `lumilang_cache.inc` — `cache`: a surface copied once into PSRAM and blitted, and the copies shapes groups keep; the invalidation hook LVGL calls, which also drops what a fresh gate invalidates; not drawing a node.
 - `lumilang_line_frame.inc` — a `line`'s layout, the repaint it marks, settle, trend push and free; not pixels or the frame hook (`lumilang.c`).
 - `lumilang_line_draw.inc` — a `line`'s fill and stroke pixels, clipping, draw callback and the style that sets them; not layout or repaint marking.
 - `lumilang_image_bin.inc` — an LVGL binary image: its header, the formats taken, the bytes a header promises; not a node or a store.
