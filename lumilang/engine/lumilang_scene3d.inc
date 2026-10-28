@@ -1011,11 +1011,11 @@ LUMILANG_HOT_BEGIN   /* what a drag step runs: -O2 on a LUMILANG_LEAN board, the
 static void s3_pub_arm(s3_t *g);   /* also ends the marker for tools that read declarations */
 /* ------------------------------------------------------------ an update --- */
 
-/* The camera's turn, 1/4096 degree. */
-/* @cost O(instr) per update; instr <= 64, as expr_binding_eval */
+/* The camera's turn, 1/4096 degree: fmodf(angle, 360) rounded, from the float's bits (a NaN or infinity reads 0). */
+/* @cost O(instr) per update; instr <= 64, as expr_binding_eval; the reduction's loops are bounded (53 bits, 88 doublings) */
 static S3_ONCE int32_t s3_turn(const s3_t *g, ctx_t *c)
 {
-    return s3_fix(fmodf((float) s3_number(c, g->angle, 0), 360.0f), FX_STEPS);
+    return fixed_turn_steps_double((float) s3_number(c, g->angle, 0));
 }
 
 /* World (x, y, z)'s point at turn (cosine, sine), Q8 px from `base`, unrounded: the camera's `position` from the scene's origin, then a label's corners. */

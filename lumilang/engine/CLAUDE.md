@@ -132,7 +132,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `lumilang_keyboard_math.h` — the keyboard's model, LVGL-free: layouts per language, pages, key geometry, multi-tap, the UTF-8 edits a key makes; not drawing or pressing.
 - `lumilang_hit_math.h` — a hit shape's integer arithmetic (convexity, point in a union), LVGL-free; not the document's syntax.
 - `lumilang_expr.h` — the expression evaluator's public API and ownership rule; not its opcodes.
-- `lumilang_math.h` — the sine table and trig, roots, log2 and exp2 in Q16 fixed point, a decimal on the Q16 grid, a packed line point's percent of a box in integers, the float trig a line and a drag use, lroundf inline; LVGL-free, one copy for every caller; not a memo or the theme's colour maths.
+- `lumilang_math.h` — the sine table and trig, roots, log2 and exp2 in Q16 fixed point, a decimal on the Q16 grid, a packed line point's percent of a box in integers, the float trig a line and a drag use, lroundf inline, fmodf, roundf and a turn's steps from the float's bits; LVGL-free, one copy for every caller; not a memo or the theme's colour maths.
 - `../include/lumilang_imath.h` — integer maths (square root) for units that take no float; nothing with floating point.
 - `../include/lumilang_icons.h` — the icon store a firmware sets: get, streamed put, release, hint, reclaim; not an icon.
 - `lumilang_dump.c` — the widget tree as one JSON line per widget; not rendering.

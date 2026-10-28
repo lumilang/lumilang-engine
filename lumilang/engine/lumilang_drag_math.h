@@ -30,7 +30,7 @@ static inline float drag_min(float a, float b)
 
 static inline float drag_wrap360(float a)
 {
-    a = fmodf(a, 360.0f);
+    a = lumilang_remainder_float(a, 360.0f);
     return a < 0 ? a + 360.0f : a;
 }
 
@@ -64,7 +64,7 @@ static inline float drag_fold(const drag_axis_t *a, float v, bool wrap)
     float span = a->max - a->min;
     if (!(span > 0.0f)) return a->min;
     if (!wrap) return drag_clamp(v, a->min, a->max);
-    float offset = fmodf(v - a->min, span);
+    float offset = lumilang_remainder_float(v - a->min, span);
     return a->min + (offset < 0 ? offset + span : offset);
 }
 
@@ -185,7 +185,7 @@ static inline int drag_slop(float dx, float dy, float slop, int lock)
 static inline float drag_snap(const drag_axis_t *a, float v)
 {
     if (!(a->step > 0.0f)) return v;
-    return drag_keep(a, a->min + (double) roundf((v - a->min) / a->step) * a->step);   /* roundf(): round() of a float, exactly */
+    return drag_keep(a, a->min + (double) lumilang_round_float_whole((v - a->min) / a->step) * a->step);
 }
 
 /* A fling's time constant: the finger's speed decays as e^(-t/tau), as a platform scroll's does. @req UI-91 */
@@ -208,7 +208,7 @@ static inline float drag_fling_speed(const drag_axis_t *a, float vel)
 static inline float drag_fling_target(const drag_axis_t *a, float v, float vel)
 {
     float t = v + drag_fling_speed(a, vel) * DRAG_FLING_TAU_MS;
-    if (a->step > 0.0f) t = a->min + roundf((t - a->min) / a->step) * a->step;
+    if (a->step > 0.0f) t = a->min + lumilang_round_float_whole((t - a->min) / a->step) * a->step;
     return a->wrap ? t : drag_clamp(t, a->min, a->max);
 }
 

@@ -47,7 +47,7 @@ static double py_round(double x)   /* Python's round(): half to even, for snap_g
     double f = floor(x), d = x - f;
     if (d > 0.5) return f + 1;
     if (d < 0.5) return f;
-    return (fmod(f, 2.0) == 0.0) ? f : f + 1;
+    return ((int32_t) f & 1) == 0 ? f : f + 1;   /* f is whole, from 0 to the 255 of a luma: even or odd */
 }
 
 /* theme.py's channel_byte(c): the count of LUMILANG_ENC_Q thresholds at or below c, so the two cannot round apart. */

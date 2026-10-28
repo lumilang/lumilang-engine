@@ -1,7 +1,8 @@
 /* Trig in degrees from one table (5.1e-5), as the Q16 fixed point the expression evaluator computes in (UI-42) and as
- * the float or double a line, a dial or a drag computes in: atan2, asin, acos, sqrt, hypot, log2 and exp2 in Q16, and
- * float's atan2/hypot for a drag. Not libm: an esp32c3 has no FPU, an esp32s3 single precision only, and a fixed-point
- * result is the same bits on every target. A packed line point's percent of a box in integers; a document's decimal (lumilang_imath.h) as Q16; lroundf without libm's call.
+ * the float or double a line, a dial or a drag computes in: atan2, asin, acos, sqrt, hypot, log2 and exp2 in Q16, float's
+ * atan2/hypot for a drag. Not libm: an esp32c3 has no FPU, an esp32s3 single precision only, and fixed point gives the
+ * same bits on every target. A packed line point's percent of a box, a document's decimal as Q16, libm's rounding and
+ * remainder in integers.
  * @req UI-42 */
 #ifndef LUMILANG_MATH_H
 #define LUMILANG_MATH_H
@@ -14,10 +15,12 @@
 
 #define LUMIM_FN static __attribute__((unused))   /* one copy a unit, inlined only where the compiler chooses */
 #define LUMIM_CALL static __attribute__((unused, noinline))   /* one copy a unit: a call costs little beside the work */
+#ifndef LUMILANG_SOFT_FLOAT   /* a host test may set it, to run the no-FPU code */
 #if defined(__riscv_float_abi_soft) || defined(__XTENSA_SOFT_FLOAT__)
 #define LUMILANG_SOFT_FLOAT 1   /* no FPU: esp32c3, esp32s2 */
 #else
 #define LUMILANG_SOFT_FLOAT 0
+#endif
 #endif
 
 /* lroundf(value): halves away from zero, never (int)(value + 0.5f), which rounds 0.49999997 up. */
@@ -29,6 +32,63 @@ LUMIM_FN inline int32_t lumilang_round_float(float value)
     if (!(fabsf(value) < 2147483648.0f)) return (int32_t) lroundf(value);   /* NaN and past int32 */
     int32_t whole = (int32_t) value;
     return whole + (int32_t) ((value - (float) whole) * 2.0f);   /* the fraction is exact: +-1 from a half */
+#endif
+}
+
+/* roundf(value) from its bits, as libm does it: halves away from zero, a float already whole (2^23 on, an infinity, a NaN) as it is, a zero its sign. */
+LUMIM_CALL float lumilang_round_float_whole(float value)
+{
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof bits);
+    int exponent = (int) (bits >> 23 & 0xFF) - 127;
+    if (exponent >= 23) return value;
+    if (exponent < 0) {   /* under 1: a zero, or one from a half up */
+        bits &= 0x80000000u;
+        if (exponent == -1) bits |= 0x3F800000u;
+    } else {
+        uint32_t fraction = 0x7FFFFFu >> exponent;
+        if (!(bits & fraction)) return value;
+        bits = (bits + (0x400000u >> exponent)) & ~fraction;
+    }
+    memcpy(&value, &bits, sizeof value);
+    return value;
+}
+
+/* fmodf(x, y) from the bits, libm's bit for bit (a NaN where libm's is one). @cost O(exponent difference) <= 253 per call; bounded: a drag's value is a few binary orders from its span */
+LUMIM_CALL float fixed_remainder_float(float x, float y)
+{
+    uint32_t x_bits, y_bits;
+    memcpy(&x_bits, &x, sizeof x_bits);
+    memcpy(&y_bits, &y, sizeof y_bits);
+    uint32_t sign = x_bits & 0x80000000u, x_size = x_bits ^ sign, y_size = y_bits & 0x7FFFFFFFu;
+    if (!y_size || x_size >= 0x7F800000u || y_size > 0x7F800000u) return NAN;   /* y 0, x an infinity or NaN, y NaN */
+    if (x_size < y_size) return x;
+    int x_exponent = (int) (x_size >> 23), y_exponent = (int) (y_size >> 23);
+    uint32_t x_mantissa = (x_size & 0x7FFFFFu) | (x_exponent ? 0x800000u : 0), y_mantissa = (y_size & 0x7FFFFFu) | (y_exponent ? 0x800000u : 0);
+    x_exponent += !x_exponent;   /* a subnormal's exponent is the least normal one's */
+    y_exponent += !y_exponent;
+    uint32_t rest = x_mantissa % y_mantissa;
+    for (int doublings = x_exponent - y_exponent; doublings > 0; doublings--) {
+        rest <<= 1;
+        if (rest >= y_mantissa) rest -= y_mantissa;
+    }
+    uint32_t bits = sign;   /* the rest is a multiple of y's last bit: rest x 2^(y_exponent - 150) */
+    if (rest) {
+        int lead = __builtin_clz(rest) - 8, exponent = y_exponent - lead;
+        bits |= exponent >= 1 ? (uint32_t) exponent << 23 | ((rest << lead) & 0x7FFFFFu) : rest << (y_exponent - 1);
+    }
+    float value;
+    memcpy(&value, &bits, sizeof value);
+    return value;
+}
+
+/* fmodf(x, y) with no libm member where there is no FPU (esp32c3), and libm's where MicroPython and WAMR link it anyway. */
+LUMIM_FN float lumilang_remainder_float(float x, float y)
+{
+#if LUMILANG_SOFT_FLOAT
+    return fixed_remainder_float(x, y);
+#else
+    return fmodf(x, y);
 #endif
 }
 
@@ -70,8 +130,30 @@ LUMIM_FN float fx_sin_u(int32_t u)
     return (float) fixed_sine_q27(u) * (1.0f / (32768.0f * FX_STEPS));
 }
 
-/* sin of `a` degrees: single precision below 2048 degrees, where it holds a 1/4096 step exactly, double up to 2^18,
- * and past that (a `tick` not reduced first) the turn reduced in double first. */
+/* round(fmod(degrees, 360) x 4096), halves away from zero, in -FX_TURN..FX_TURN, exactly, from the double's bits (a float's degrees
+ * are a double's); NaN and the infinities read 0. @cost O(shift / 32) per call; shift <= 88, a float's 2^128 degrees: bounded */
+LUMIM_CALL int32_t fixed_turn_steps_double(double degrees)
+{
+    uint64_t bits;
+    memcpy(&bits, &degrees, sizeof bits);
+    int exponent = (int) (bits >> 52 & 0x7FF);
+    if (exponent == 0x7FF) return 0;
+    uint64_t mantissa = (bits & (((uint64_t) 1 << 52) - 1)) | (exponent ? (uint64_t) 1 << 52 : 0), magnitude = 0;
+    int shift = (exponent ? exponent : 1) - 1075 + 12;   /* |degrees| x 4096 = mantissa x 2^shift */
+    if (shift >= 0) {   /* whole steps: the mantissa's remainder, doubled up 32 bits at a time */
+        magnitude = mantissa % FX_TURN;
+        for (; shift > 0; shift -= 32) magnitude = (magnitude << (shift < 32 ? shift : 32)) % FX_TURN;
+    } else if (shift >= -53) {   /* `fraction` bits of a step: one turn's worth of it, rounded half up once; under half a step is 0 */
+        int fraction = -shift;
+        uint64_t period = (uint64_t) FX_TURN << (fraction < 32 ? fraction : 32);   /* from 33 bits, more than any mantissa */
+        if (fraction <= 32 && mantissa >= period) mantissa %= period;
+        magnitude = (mantissa + ((uint64_t) 1 << (fraction - 1))) >> fraction;
+    }
+    return bits >> 63 ? -(int32_t) magnitude : (int32_t) magnitude;
+}
+
+/* sin of `a` degrees: single precision below 2048 degrees, where it holds a 1/4096 step exactly, and from there the
+ * turn's steps from the double's bits. */
 LUMIM_CALL double fx_sin_d(double a)
 {
     if (!(a > -1e15 && a < 1e15)) return 0.0;   /* NaN and the infinities: a stated 0, never NaN */
@@ -79,9 +161,7 @@ LUMIM_CALL double fx_sin_d(double a)
     if (a > -2048.0 && a < 2048.0) {
         u = lumilang_round_float((float) a * FX_STEPS);
     } else {
-        if (!(a > -262144.0 && a < 262144.0)) a = fmod(a, 360.0);
-        double t = a * FX_STEPS;
-        u = (int32_t) (t + (t >= 0.0 ? 0.5 : -0.5));
+        u = fixed_turn_steps_double(a);
     }
     return (double) fx_sin_u(u);
 }
