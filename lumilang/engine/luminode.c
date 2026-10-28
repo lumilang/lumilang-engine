@@ -25,7 +25,30 @@
 #define LWJSON_CFG_STREAM_KEY_MAX_LEN       1   /* names are read from the input, not its stack */
 #define LWJSON_CFG_STREAM_STRING_MAX_LEN    128
 #define LWJSON_CFG_STREAM_PRIMITIVE_MAX_LEN LUMINODE_MAX_NUMBER
+#include "lwjson/lwjson.h"
+
+/* LwJSON zeroes its 130 B buffer at every string, key and number, and every read of one is by its length: only the
+ * counters restart (a ROM memset of it was 6 % of a c3 parse). Its one clear of the whole parser stays a memset. */
+#define STREAM_PARSER_OF(part) ((lwjson_stream_parser_t *) ((char *) (part) - offsetof(lwjson_stream_parser_t, data)))
+static inline void stream_clear(void *part, int value, size_t length)
+{
+    if (length == sizeof(((lwjson_stream_parser_t *) 0)->data.str)) {
+        STREAM_PARSER_OF(part)->data.str.buff_pos = 0;
+        STREAM_PARSER_OF(part)->data.str.buff_total_pos = 0;
+        STREAM_PARSER_OF(part)->data.str.is_last = 0;
+    } else if (length == sizeof(((lwjson_stream_parser_t *) 0)->data.prim)) {
+        STREAM_PARSER_OF(part)->data.prim.buff_pos = 0;
+    } else {
+        memset(part, value, length);   /* the whole parser, and any clear a LwJSON bump adds */
+    }
+}
+#undef LWJSON_MEMSET
+#define LWJSON_MEMSET(destination, value, length) stream_clear((destination), (value), (length))   // namecheck: ok LwJSON's own macro
 #include "../lwjson/lwjson_stream.c"
+_Static_assert(sizeof(((lwjson_stream_parser_t *) 0)->data.str) != sizeof(((lwjson_stream_parser_t *) 0)->data.prim)
+               && sizeof(((lwjson_stream_parser_t *) 0)->data.str) != sizeof(lwjson_stream_parser_t)
+               && sizeof(((lwjson_stream_parser_t *) 0)->data.prim) != sizeof(lwjson_stream_parser_t),
+               "stream_clear() tells LwJSON's three clears apart by size");
 
 /* The generated header sizes `key` and `vocab` at one byte each. If the schema
  * ever outgrows that, this fails at compile time rather than silently
