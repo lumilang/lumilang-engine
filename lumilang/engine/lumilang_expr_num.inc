@@ -177,9 +177,16 @@ static q16_t q16_remainder(q16_t left, q16_t right)
     return left % right;
 }
 
-static q16_t lumiexpr_lit_value(uint8_t op, q16_t number)
+/* `chosen` when `condition` is non-zero, else `otherwise`. */
+LUMIV_INLINE q16_t lumiexpr_select(q16_t condition, q16_t chosen, q16_t otherwise) { return condition ? chosen : otherwise; }
+
+/* A literal slot pair's wide number: low word first. */
+static q16_t lumiexpr_lit_wide(const lumiexpr_lit_t *slot) { return (q16_t) ((uint64_t) (uint32_t) slot[1] << 32 | (uint32_t) slot[0]); }
+
+static q16_t lumiexpr_lit_value(uint8_t opcode, const lumiexpr_lit_t *slot)
 {
-    switch ((op - LUMIEXPR_OP_LIT_PX) % 3) {
+    q16_t number = opcode >= LUMIEXPR_OP_LIT_WIDE_PX ? lumiexpr_lit_wide(slot) : slot[0];
+    switch ((opcode - LUMIEXPR_OP_LIT_PX) % 3) {
     case 1:  return q16_of_double(LUMILANG_UNPX(mm_to_px((double) number / Q16_ONE)));   /* LUMIEXPR_OP_LIT_MM: its destination scales */
     case 2:  return q16_multiply_divide(number, (q16_t) s_lumiexpr_pct_full * Q16_ONE, 100 * Q16_ONE);   /* LUMIEXPR_OP_LIT_PCT */
     default: return number;                                                         /* LUMIEXPR_OP_LIT_PX */
@@ -336,8 +343,12 @@ static q16_t lumiexpr_clamp(q16_t x, q16_t lo, q16_t hi)
     return x;
 }
 
-/* A literal slot pair's wide number: low word first. */
-static q16_t lumiexpr_lit_wide(const lumiexpr_lit_t *slot) { return (q16_t) ((uint64_t) (uint32_t) slot[1] << 32 | (uint32_t) slot[0]); }
+/* c + (x-a)*(d-c)/(b-a) over the five values x, a, b, c, d: unclamped, rounded once; a == b gives c. */
+LUMIV_INLINE q16_t lumiexpr_map(const q16_t *values)
+{
+    return values[1] == values[2] ? values[3]
+         : q16_hold(values[3] + q16_multiply_divide(values[0] - values[1], values[4] - values[3], values[2] - values[1]));
+}
 
 /* `e`'s instructions over its names' values `named` (lumiexpr_eval() read each once). */
 /* @cost O(instr) per eval; instr <= 64 (LUMIEXPR_MAX_INSTR) */
@@ -351,8 +362,7 @@ static q16_t lumiexpr_run(const lumiexpr_t *e, int32_t i, int32_t total, uint32_
         uint8_t op = ins->op;
         switch (lumiexpr_op_kind(op)) {
         case LUMIEXPR_KIND_LIT:   /* a plain one-slot number first: most literals */
-            stack[sp++] = op == LUMIEXPR_OP_LIT_PX ? lit[ins->arg]
-                        : lumiexpr_lit_value(op, op >= LUMIEXPR_OP_LIT_WIDE_PX ? lumiexpr_lit_wide(&lit[ins->arg]) : lit[ins->arg]);
+            stack[sp++] = op == LUMIEXPR_OP_LIT_PX ? lit[ins->arg] : lumiexpr_lit_value(op, &lit[ins->arg]);
             break;
         case LUMIEXPR_KIND_VAR:
             stack[sp++] = lumiexpr_var_value(op, i, total, tick);
@@ -372,7 +382,7 @@ static q16_t lumiexpr_run(const lumiexpr_t *e, int32_t i, int32_t total, uint32_
         }
         case LUMIEXPR_KIND_TERNARY: {
             q16_t f = stack[--sp], t = stack[--sp], c = stack[--sp];
-            stack[sp++] = c ? t : f;
+            stack[sp++] = lumiexpr_select(c, t, f);
             break;
         }
         case LUMIEXPR_KIND_CLAMP: {
@@ -380,10 +390,10 @@ static q16_t lumiexpr_run(const lumiexpr_t *e, int32_t i, int32_t total, uint32_
             stack[sp++] = lumiexpr_clamp(x, lo, hi);
             break;
         }
-        case LUMIEXPR_KIND_MAP: {   /* c + (x-a)*(d-c)/(b-a), unclamped, rounded once; a == b gives c */
+        case LUMIEXPR_KIND_MAP: {
             sp -= 5;
             const q16_t *v = &stack[sp];
-            stack[sp++] = v[1] == v[2] ? v[3] : q16_hold(v[3] + q16_multiply_divide(v[0] - v[1], v[4] - v[3], v[2] - v[1]));
+            stack[sp++] = lumiexpr_map(v);
             break;
         }
         }
