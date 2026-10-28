@@ -2207,7 +2207,7 @@ static void apply_bound_value(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
 }
 
 /* One coordinate of `at`: a number, a `$` or an `expr`, through its own
- * `ease`; `*reads` is set when a state change must place it again. @req UI-55 */
+ * `ease`; `*reads` (NULL: not asked) is set when a state change must place it again. @req UI-55 */
 /* @cost O(texts + instr) per coordinate; as expr_binding_eval */
 static double at_coord(const ctx_t *c, lumiv_t comp, int32_t i, int32_t total, bool *reads)
 {
@@ -2215,12 +2215,12 @@ static double at_coord(const ctx_t *c, lumiv_t comp, int32_t i, int32_t total, b
     if (lumiv_is_num(comp)) return lumiv_dbl(comp);
     if (lumiv_is_expr_binding(comp)) {
         bool r = false;
-        expr_binding_eval(c, comp, i, total, &v, &r);
-        *reads = *reads || r;
+        expr_binding_eval(c, comp, i, total, &v, reads ? &r : NULL);   /* what it reads is a walk of its names: asked once, at build */
+        if (reads) *reads = *reads || r;
     } else if (lumiv_is_obj(comp)) {
         lumiv_t n = bound(c, comp);
         v = lumiv_is_num(n) ? lumiv_dbl(n) : 0.0;
-        *reads = true;
+        if (reads) *reads = true;
     }
     bound_group(c, comp, &v);
     return lumiv_eased(comp) ? ease_live(comp.h, ease_of(comp, i), v) : v;

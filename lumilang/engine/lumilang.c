@@ -766,12 +766,11 @@ static void patch_size(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 static void patch_at(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 {
     repeat_scope_t rs = entry_enter(e, c);
-    bool reads = false;
-    uintptr_t pos = at_pos(c, binding, c->repeat_i, c->repeat_total, &reads);
+    uintptr_t position = at_pos(c, binding, c->repeat_i, c->repeat_total, NULL);
     repeat_scope_swap(c, &rs);
-    if ((uintptr_t) event_user_data(e->obj, at_carrier) == pos) return;
-    carrier_put(e->obj, at_carrier, pos);
-    at_place(e->obj, lv_obj_get_parent(e->obj), pos);
+    if ((uintptr_t) event_user_data(e->obj, at_carrier) == position) return;
+    carrier_put(e->obj, at_carrier, position);
+    at_place(e->obj, lv_obj_get_parent(e->obj), position);
     (*moved)++;
 }
 

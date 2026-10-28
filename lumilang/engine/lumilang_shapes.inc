@@ -473,8 +473,7 @@ static void shape_box(ctx_t *c, const shapes_t *g, lumiv_t node, shape_t *sh, bo
     }
     int32_t dx = 0, dy = 0;
     lumiv_t at = lumiv_get(node, LUMIK_AT);
-    bool reads = false;
-    if (lumiv_ok(at)) at_offset(at_pos(c, at, sh->i, sh->total, &reads), g->layout_width, g->layout_height, &dx, &dy);
+    if (lumiv_ok(at)) at_offset(at_pos(c, at, sh->i, sh->total, NULL), g->layout_width, g->layout_height, &dx, &dy);
     int32_t x = g->layout_width / 2 - w / 2 + dx, y = g->layout_height / 2 - h / 2 + dy;
     sh->box = (lv_area_t) { x, y, x + w - 1, y + h - 1 };
 }
@@ -989,8 +988,7 @@ static __attribute__((noinline)) void run_instance_text(ctx_t *context, const sh
 #endif
     int32_t dx = 0, dy = 0;
     lumiv_t at = lumiv_get(node, LUMIK_AT);
-    bool reads = false;
-    if (lumiv_ok(at)) at_offset(at_pos(context, at, placed->i, placed->total, &reads), group->layout_width, group->layout_height, &dx, &dy);
+    if (lumiv_ok(at)) at_offset(at_pos(context, at, placed->i, placed->total, NULL), group->layout_width, group->layout_height, &dx, &dy);
     int32_t x = group->layout_width / 2 - size.x / 2 + dx, y = group->layout_height / 2 - size.y / 2 + dy;
     placed->box = (lv_area_t) { x, y, x + size.x - 1, y + size.y - 1 };
 }
@@ -1894,8 +1892,7 @@ static void shape_text_place(ctx_t *context, const shapes_t *group, lumiv_t node
 {
     int32_t width = record->x2 - record->x1 + 1, height = record->y2 - record->y1 + 1, dx = 0, dy = 0;
     lumiv_t at = lumiv_get(node, LUMIK_AT);
-    bool reads = false;
-    if (lumiv_ok(at)) at_offset(at_pos(context, at, record->i, repeat_total_of(context), &reads), group->layout_width, group->layout_height, &dx, &dy);
+    if (lumiv_ok(at)) at_offset(at_pos(context, at, record->i, repeat_total_of(context), NULL), group->layout_width, group->layout_height, &dx, &dy);
     int32_t x = group->layout_width / 2 - width / 2 + dx, y = group->layout_height / 2 - height / 2 + dy;
     *record = (shape_st_t) { .node = record->node, .x1 = to_i16(x), .y1 = to_i16(y), .x2 = to_i16(x + width - 1),
                              .y2 = to_i16(y + height - 1), .flags = record->flags, .reads = record->reads, .i = record->i,
@@ -3509,9 +3506,8 @@ static void run_turn_reads(shape_t *shape)
 static void shape_seed_eases(const ctx_t *c, lumiv_t at, const lumiv_t sides[2], const shape_t *sh)
 {
     lumiv_t comp[2];
-    bool reads = false;
     if (lumiv_ok(at) && (line_pt_comps(at, comp), lumiv_eased(comp[0]) || lumiv_eased(comp[1])))
-        at_pos(c, at, sh->i, sh->total, &reads);
+        at_pos(c, at, sh->i, sh->total, NULL);
     for (int k = 0; k < 2; k++) {
         if (!lumiv_is_obj(sides[k]) || !lumiv_eased(sides[k])) continue;
         size_val_t s = size_value(c, sides[k], sh->i, sh->total);
