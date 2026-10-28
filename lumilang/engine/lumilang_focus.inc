@@ -560,18 +560,27 @@ static void focus_begin(lv_obj_t *parent, uint64_t fp, bool record)
     focus_want(parent, fp, record);
 }
 
+typedef struct { bool layer, onscreen; lv_obj_t *holder; const char *id; } focus_was_t;
+
+/* What focus is on, or was when a rebuild deleted it (s_lost). */
+/* @cost O(depth) per render; depth <= LUMILANG_MAX_DEPTH */
+static focus_was_t focus_was(void)
+{
+    if (s_lost.valid) return (focus_was_t) { s_lost.layer, !s_lost.layer, s_lost.holder, s_lost.id };
+    lv_obj_t *focused = s_focus ? lv_group_get_focused(s_focus) : NULL;
+    if (!focused) return (focus_was_t) { false, false, NULL, "" };
+    lv_obj_t *holder = layer_holder(focused);
+    return (focus_was_t) { holder && !is_group_holder(holder), lv_obj_get_screen(focused) == lv_screen_active(), holder, node_id(focused) };
+}
+
 /* What focus was on, kept in s_fb.want when this build is where it may return. */
 /* @cost O(depth) per render; depth <= LUMILANG_MAX_DEPTH */
 static void focus_want(lv_obj_t *parent, uint64_t fp, bool record)
 {
-    lv_obj_t *f = s_focus ? lv_group_get_focused(s_focus) : NULL;
-    bool layer = s_lost.valid ? s_lost.layer : f && layer_holder(f) && !is_group_holder(layer_holder(f));
-    lv_obj_t *holder = s_lost.valid ? s_lost.holder : f ? layer_holder(f) : NULL;
-    const char *id = s_lost.valid ? s_lost.id : f ? node_id(f) : "";
-    s_fb.was_layer = layer;
-    bool onscreen = s_lost.valid ? !layer : f && lv_obj_get_screen(f) == lv_screen_active();
-    if (record ? lumilang_doc_id() == fp && (onscreen || layer) : holder == parent) {
-        strlcpy(s_fb.want, id, sizeof s_fb.want);
+    focus_was_t was = focus_was();
+    s_fb.was_layer = was.layer;
+    if (record ? lumilang_doc_id() == fp && (was.onscreen || was.layer) : was.holder == parent) {
+        strlcpy(s_fb.want, was.id, sizeof s_fb.want);
     }
 }
 

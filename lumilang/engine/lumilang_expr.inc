@@ -557,7 +557,7 @@ static lumiexpr_tmpl_t *lumiexpr_tmpl_of(const lumiexpr_instr_t *instr)
 
 /* The template holding `code`/`bytes` (its last `n_names` 16-bit words ids it holds a reference to each), made or
  * shared; NULL when there is no memory. A shared one keeps its own references, so the caller's are dropped. */
-/* @cost O(tmpls) per compile; tmpls = distinct compiled expressions live, a linked list (turntable <= 1033); bounded: the name loop runs once, on the match */
+/* @cost O(tmpls) per compile; tmpls = distinct compiled expressions live, a linked list (turntable_house 66, the most of 222 documents); bounded: the name loop runs once, on the match */
 static lumiexpr_tmpl_t *lumiexpr_tmpl_intern(const void *code, size_t bytes, uint8_t n_names, uint8_t n_lit)
 {
     const uint16_t *ids = (const uint16_t *) ((const char *) code + bytes) - n_names;
@@ -576,7 +576,7 @@ static lumiexpr_tmpl_t *lumiexpr_tmpl_intern(const void *code, size_t bytes, uin
     return t;
 }
 
-/* @cost O(tmpls) per release; tmpls = distinct compiled expressions live, a linked list */
+/* @cost O(tmpls) per release; tmpls = distinct compiled expressions live, a linked list walked from the head, only when the last reference goes (66 at most in 222 documents) */
 static void lumiexpr_tmpl_release(const lumiexpr_instr_t *instr)
 {
     if (!instr) return;
@@ -612,7 +612,7 @@ static lumiexpr_err_t lumiexpr_parse_src(const char *src, size_t len, lumiexpr_s
 /* Parses into a fixed-size scratch, then keeps the code and names in a shared template and the literals in a
  * right-sized block of this expression's own (UI-44). `out` is `memset` to all-zero on every path, so it is always
  * safe to `lumiexpr_free()` regardless of the return value; a failure holds nothing. */
-/* @cost O(tmpls + names) per compile; tmpls <= 1033, names <= 18 on turntable; bounded: xnames <= 8 takes of O(names) each */
+/* @cost O(tmpls + names) per compile; tmpls <= 66, names <= 18 on turntable_house; bounded: xnames <= 8 takes of O(names) each */
 static lumiexpr_err_t lumiexpr_compile_in(const char *src, size_t len, lumiexpr_t *out, lumiexpr_scratch_t **scratch)
 {
     lumiexpr_err_t perr = lumiexpr_parse_src(src, len, scratch);
@@ -645,7 +645,7 @@ static lumiexpr_err_t lumiexpr_compile_in(const char *src, size_t len, lumiexpr_
 
 /* The scratch is heap for the call: a compile can run at the bottom of a deep build on the LVGL task (DEV-21).
  * `out` is zeroed on every path, so it is always safe to `lumiexpr_free()`. */
-/* @cost O(tmpls + names) per compile; tmpls <= 1033, names <= 18 on turntable */
+/* @cost O(tmpls + names) per compile; tmpls <= 66, names <= 18 on turntable_house */
 lumiexpr_err_t lumiexpr_compile(const char *src, size_t len, lumiexpr_t *out)
 {
     memset(out, 0, sizeof(*out));
@@ -683,7 +683,7 @@ static void lumiexpr_lit_inline(lumiexpr_t *e, lumiexpr_lit_t *room)
     e->lit_inline = true;
 }
 
-/* @cost O(tmpls) per free; tmpls <= 1033 on turntable */
+/* @cost O(tmpls) per free; tmpls <= 66 on turntable_house */
 void lumiexpr_free(lumiexpr_t *e)
 {
     if (!e) return;

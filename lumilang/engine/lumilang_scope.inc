@@ -53,7 +53,7 @@ typedef struct lumilang_scopes_s {
     lumilang_scope_t s[];
 } lumilang_scopes_t;
 
-/* @cost O(compiles x tmpls + memos) per document; compiles = a table's compiled texts (turntable <= 4065), tmpls as lumiexpr_free (<= 1033), memos = the name memo's entries; bounded: the template list is walked only when a template's last reference goes */
+/* @cost O(compiles x tmpls + memos) per document; compiles = a table's compiled texts (turntable_house 124, 256 in the largest pattern), tmpls as lumiexpr_free (66 at most in 222 documents), memos = the name memo's entries; bounded: the template list is walked only when a template's last reference goes: 45 k instructions on turntable_house (0.02 frame), 3.7 M (1.5 frames) for 1,024 distinct expressions */
 static void lumis_free(lumilang_scopes_t **t)
 {
     for (uint16_t i = 0; *t && i < (*t)->n_u; i++) {
@@ -113,7 +113,7 @@ static bool lumis_grow(void **arr, uint16_t n, size_t size, uint16_t step)
 }
 
 /* The compile of text `src` at pool offset `off`, made if this table has none; its index, or n_u when memory is short. */
-/* @cost O(texts) per call; texts = a scope table's compiled texts, a linear search (turntable <= 4065 expr sites) */
+/* @cost O(texts) per call; texts = a scope table's compiled texts, a linear search (turntable_house 124) */
 static uint16_t lumis_text_compile(lumilang_scopes_t *t, uint16_t off, const char *src, unsigned len)
 {
     uint16_t k = 0;

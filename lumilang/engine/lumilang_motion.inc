@@ -5,6 +5,7 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
+/* @cost O(eases) per call; eases <= 16 (LUMILANG_EASE_SLOTS) */
 static ease_slot_t *ease_find(uint16_t binding, int32_t inst)
 {
     for (int slot = 0; slot < s_n_ease; slot++) {   /* indexed: s_ease is NULL while none is held */
@@ -14,6 +15,7 @@ static ease_slot_t *ease_find(uint16_t binding, int32_t inst)
     return NULL;
 }
 
+/* @cost O(eases) per tracked binding; as ease_find */
 static void ease_track(uint16_t binding, int32_t inst, double v, bool name)
 {
     if (ease_find(binding, inst)) return;
@@ -79,6 +81,7 @@ static void ease_retarget(ease_slot_t *s, double to)
     if (m.ms) anim_run(s, ease_exec_cb, 0, EASE_SPAN, m, 0);
 }
 
+/* @cost O(eases) per eased value; as ease_find */
 static double ease_live(uint16_t binding, int32_t inst, double raw)
 {
     ease_slot_t *s = s_ease_mode == EASE_OFF ? NULL : ease_find(binding, inst);
@@ -91,6 +94,7 @@ static double ease_live(uint16_t binding, int32_t inst, double raw)
 }
 
 /* An eased frame runs between patches, so the slot's target is `el` already. */
+/* @cost O(eases) per eased name; as ease_find */
 static double ease_name(uint16_t entry, int32_t inst, lumiv_t el)
 {
     if (s_ease_mode == EASE_FRAME) {
@@ -167,6 +171,7 @@ static int32_t entry_live(const lumip_entry_t *e)
     }
 }
 
+/* @cost O(ptx x instr) per frame; as line_layout */
 static void anim_apply(lumip_entry_t *e, int32_t v)
 {
     int32_t out = entry_wrap(e, v);
@@ -189,6 +194,7 @@ static void anim_apply(lumip_entry_t *e, int32_t v)
     }
 }
 
+/* @cost O(ptx x instr) per frame; as anim_apply */
 static void anim_exec_cb(void *var, int32_t v)
 {
     anim_apply((lumip_entry_t *) var, v);
@@ -221,6 +227,7 @@ static uint32_t follow_period_of(const lumip_entry_t *e)
     return follow_step(&s_follow[slot].last_ms, &s_follow[slot].interval_ms);
 }
 
+/* @cost O(ptx x instr) per patch; as anim_apply, one lv_anim_delete */
 static void anim_retarget(lumip_entry_t *e, int32_t v)
 {
     int32_t old = entry_wrap(e, entry_live(e));
@@ -239,6 +246,7 @@ static void anim_retarget(lumip_entry_t *e, int32_t v)
 /* The var is the entry, not the widget, so LVGL does not stop these when a
  * widget goes: stop them before a rebuild can free what a frame would touch.
  * Every gate under `t` goes too; its widgets are the caller's. */
+/* @cost O(fp) per drop; fp <= 256 (LUMILANG_FAST_ENTRIES, every gate's counted); one lv_anim_delete an entry, over the few running animations */
 static void lumip_drop(lumip_entry_t *t, int n)
 {
     for (int at = 0; at < n; at++) {   /* indexed: `t` is NULL when there are none */
@@ -251,6 +259,7 @@ static void lumip_drop(lumip_entry_t *t, int n)
     }
 }
 
+/* @cost O(fp + eases) per document; as lumip_drop, eases <= 16 (LUMILANG_EASE_SLOTS) */
 static void lumip_anims_stop(void)
 {
     lumip_drop(s_fp, s_n_fp);

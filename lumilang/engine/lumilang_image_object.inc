@@ -232,12 +232,18 @@ static void picture_describe(lv_obj_t *object, lv_layer_t *layer, lv_draw_image_
     *drawn = draw->image_area;
 }
 
+/* Whether `image` is a picture drawn unturned and at a scale other than 1. */
+static bool picture_scaled(const lumilang_image_t *image)
+{
+    if (!image->scaled || !image->source || image->rotation || !image->width || !image->height) return false;
+    return image->scale_x && image->scale_y && (image->scale_x != LV_SCALE_NONE || image->scale_y != LV_SCALE_NONE);
+}
+
 /* The picture lumilang_cache.inc may keep scaled: unturned, scaled, uncompressed A8, RGB565 or RGB565A8; no style read. */
 static const lv_image_dsc_t *picture_cache_source(const lumilang_image_t *image)
 {
+    if (!picture_scaled(image)) return NULL;
     const lv_image_dsc_t *source = image->source;
-    if (!image->scaled || !source || image->rotation || !image->width || !image->height) return NULL;
-    if (!image->scale_x || !image->scale_y || (image->scale_x == LV_SCALE_NONE && image->scale_y == LV_SCALE_NONE)) return NULL;
     lv_color_format_t format = source->header.cf;
     if (!source->data || (source->header.flags & LV_IMAGE_FLAGS_COMPRESSED)) return NULL;
     return format == LV_COLOR_FORMAT_A8 || format == LV_COLOR_FORMAT_RGB565 || format == LV_COLOR_FORMAT_RGB565A8

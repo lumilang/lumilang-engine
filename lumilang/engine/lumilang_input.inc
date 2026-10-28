@@ -460,16 +460,22 @@ static void keyboard_invalidate_preview(void)
     if (s_kb.field) lv_obj_invalidate(s_kb.field);
 }
 
+/* A key's face token: accent while lit, surface_3 for a special key, surface_2 for a character; shift shows once and locked. */
+static const char *key_token(const keyboard_key_t *key, bool lit)
+{
+    if (key->action == KEY_SHIFT && s_live->shift) return s_live->shift == 2 ? "accent" : "surface_2";
+    if (lit) return "accent";
+    bool special = key->action != KEY_TYPE && key->action != KEY_CYCLE && key->action != KEY_SPACE;
+    return special ? "surface_3" : "surface_2";
+}
+
 /* A key's face: accent while pressed (never on paper) and for enter; shift shows once and locked; the ring. */
 static bool key_face(int index, const keyboard_key_t *key, bool paper, bool chosen, lv_draw_rect_dsc_t *face)
 {
     bool lit = (index == s_live->pressed || key->action == KEY_ENTER || chosen) && !paper;
-    bool special = key->action != KEY_TYPE && key->action != KEY_CYCLE && key->action != KEY_SPACE;
     lv_draw_rect_dsc_init(face);
     face->radius = mm_milli_px(800);
-    const char *token = lit ? "accent" : special ? "surface_3" : "surface_2";
-    if (key->action == KEY_SHIFT && s_live->shift) token = s_live->shift == 2 ? "accent" : "surface_2";
-    face->bg_color = lumilang_token(paper ? "bg" : token);
+    face->bg_color = lumilang_token(paper ? "bg" : key_token(key, lit));
     face->border_color = lumilang_token("fg");
     face->border_width = index == s_live->cursor ? LV_MAX(2, mm_milli_px(paper ? 1200 : 600)) : paper ? 1 : 0;
     return lit;
@@ -770,6 +776,30 @@ static int keyboard_point_key(void)
     return keyboard_key_at(&s_live->plan, x, y, mm_milli_px(3000));
 }
 
+/* Shift and delete held down repeat until the finger lifts. */
+/* @cost O(options x chars) per key; as keyboard_act */
+static void keyboard_held(void)
+{
+    int key = s_live->pressed;
+    if (key < 0 || key >= s_live->plan.count) return;
+    uint8_t action = s_live->plan.keys[key].key.action;
+    if (action != KEY_SHIFT && action != KEY_DELETE) return;
+    s_live->held = true;
+    keyboard_act(key, true);
+}
+
+/* A lifted or lost finger: the key it was on is acted, the close key closes, and a held key already acted. */
+/* @cost O(options x chars) per key; as keyboard_act */
+static void keyboard_lifted(lv_event_code_t code)
+{
+    int key = s_live->pressed;
+    s_live->pressed = -1;
+    keyboard_invalidate_key(key);
+    if (code != LV_EVENT_RELEASED) return;
+    if (key == KEYBOARD_CLOSE_KEY) keyboard_close();
+    else if (!s_live->held) keyboard_act(key, false);
+}
+
 /* @cost O(options x chars) per key; as keyboard_act */
 static void keyboard_pressed(lv_event_t *e)
 {
@@ -780,17 +810,9 @@ static void keyboard_pressed(lv_event_t *e)
         s_live->pressed = (int8_t) keyboard_point_key();
         keyboard_invalidate_key(s_live->pressed);
     } else if (code == LV_EVENT_LONG_PRESSED) {
-        int key = s_live->pressed;
-        if (key >= 0 && key < s_live->plan.count && (s_live->plan.keys[key].key.action == KEY_SHIFT || s_live->plan.keys[key].key.action == KEY_DELETE)) {
-            s_live->held = true;
-            keyboard_act(key, true);
-        }
+        keyboard_held();
     } else if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
-        int key = s_live->pressed;
-        s_live->pressed = -1;
-        keyboard_invalidate_key(key);
-        if (code == LV_EVENT_RELEASED && key == KEYBOARD_CLOSE_KEY) keyboard_close();
-        else if (code == LV_EVENT_RELEASED && !s_live->held) keyboard_act(key, false);
+        keyboard_lifted(code);
     }
 }
 

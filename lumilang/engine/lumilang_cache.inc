@@ -519,6 +519,14 @@ static bool bd_fill(bd_t *b)
     return true;
 }
 
+/* Whether `backdrop`'s copy lies whole in the band, under `top`, and over the copy `chosen` already holds. */
+/* @cost O(depth + siblings) per call; as drawn_before */
+static bool backdrop_candidate(const lv_layer_t *layer, const lv_obj_t *top, const bd_t *backdrop, const bd_t *chosen)
+{
+    return !backdrop->off && area_in(&layer->_clip_area, &backdrop->at) && top != backdrop->obj && drawn_before(top, backdrop->obj)
+           && !(chosen && drawn_before(backdrop->obj, chosen->obj));
+}
+
 /* LVGL's question each band (patches/lvgl/0006): the band started above a copy of what lies under a moving node, the
  * latest such node drawn over `top` whose copy holds the whole band. A copy stale since the last refresh is not drawn
  * again till it rests, as a surface's. */
@@ -528,9 +536,7 @@ static lv_obj_t *bd_top(lv_layer_t *layer, lv_obj_t *top)
     if (layer->color_format != LV_COLOR_FORMAT_RGB565) return top;
     bd_t *use = NULL;
     for (bd_t *b = s_bds; b; b = b->next) {
-        if (b->off || !area_in(&layer->_clip_area, &b->at) || top == b->obj || !drawn_before(top, b->obj)
-            || (use && drawn_before(b->obj, use->obj)))
-            continue;
+        if (!backdrop_candidate(layer, top, b, use)) continue;
         if (!(b->px && b->px->ok) && (b->dirty_at + 1 >= s_refr || !bd_fill(b))) continue;
         if (area_in(&layer->_clip_area, &b->at)) use = b;   /* the fill cut its area to the ancestors' */
     }
