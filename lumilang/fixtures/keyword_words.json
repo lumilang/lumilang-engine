@@ -1,0 +1,449 @@
+{
+ "_": "Words no other test names, each in the smallest document that uses it. test_keyword_words.mjs holds every one accepted (FMT-22); the keyword gate reads this file as a test document.",
+ "cases": [
+  {
+   "case": "a drag that starts after slop, tracks the finger absolutely and ends leftward; a radial drag inward and one outward inside a bounded ring",
+   "doc": {
+    "lumilang": 1,
+    "id": "w_drag",
+    "root": {
+     "type": "col",
+     "width": "fill",
+     "height": "fill",
+     "children": [
+      {
+       "type": "box",
+       "width": "fill",
+       "height": "20mm",
+       "id": "g1",
+       "drag": {
+        "mode": "absolute",
+        "start": "slop",
+        "x": {
+         "set": "a",
+         "min": 0,
+         "max": 10,
+         "step": 1,
+         "direction": "to_left"
+        }
+       }
+      },
+      {
+       "type": "box",
+       "width": "fill",
+       "height": "20mm",
+       "id": "g2",
+       "drag": {
+        "radius": {
+         "set": "b",
+         "min": 0,
+         "max": 10,
+         "step": 1,
+         "direction": "inward"
+        },
+        "min_radius": 5,
+        "max_radius": 50
+       }
+      },
+      {
+       "type": "box",
+       "width": "fill",
+       "height": "20mm",
+       "id": "g3",
+       "drag": {
+        "radius": {
+         "set": "c",
+         "min": 0,
+         "max": 10,
+         "step": 1,
+         "direction": "outward"
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "case": "a number watch that reacts to a fall",
+   "doc": {
+    "lumilang": 1,
+    "id": "w_change",
+    "root": {
+     "type": "box",
+     "width": "fill",
+     "height": "fill",
+     "id": "n",
+     "on": {
+      "change": {
+       "$": "cnt",
+       "direction": "down",
+       "background_color": "danger",
+       "duration": 250
+      }
+     }
+    }
+   }
+  },
+  {
+   "case": "the five scale modes no other test names",
+   "doc": {
+    "lumilang": 1,
+    "id": "w_scale",
+    "root": {
+     "type": "col",
+     "width": "fill",
+     "height": "fill",
+     "children": [
+      {
+       "type": "scale",
+       "scale_mode": "horizontal_bottom",
+       "min": 0,
+       "max": 10
+      },
+      {
+       "type": "scale",
+       "scale_mode": "horizontal_top",
+       "min": 0,
+       "max": 10
+      },
+      {
+       "type": "scale",
+       "scale_mode": "round_inner",
+       "min": 0,
+       "max": 10
+      },
+      {
+       "type": "scale",
+       "scale_mode": "round_outer",
+       "min": 0,
+       "max": 10
+      },
+      {
+       "type": "scale",
+       "scale_mode": "vertical_right",
+       "min": 0,
+       "max": 10
+      }
+     ]
+    }
+   }
+  },
+  {
+   "case": "a motion on each paint property no other test names",
+   "doc": {
+    "lumilang": 1,
+    "id": "w_transition",
+    "root": {
+     "type": "col",
+     "width": "fill",
+     "height": "fill",
+     "children": [
+      {
+       "type": "box",
+       "width": "fill",
+       "height": "8mm",
+       "transition_property": "background_opacity",
+       "transition_duration": 200
+      },
+      {
+       "type": "box",
+       "width": "fill",
+       "height": "8mm",
+       "transition_property": "border_color",
+       "transition_duration": 200
+      },
+      {
+       "type": "box",
+       "width": "fill",
+       "height": "8mm",
+       "transition_property": "border_radius",
+       "transition_duration": 200
+      },
+      {
+       "type": "box",
+       "width": "fill",
+       "height": "8mm",
+       "transition_property": "color",
+       "transition_duration": 200
+      },
+      {
+       "type": "box",
+       "width": "fill",
+       "height": "8mm",
+       "transition_property": "stroke_color",
+       "transition_duration": 200
+      },
+      {
+       "type": "box",
+       "width": "fill",
+       "height": "8mm",
+       "transition_property": "stroke_width",
+       "transition_duration": 200
+      }
+     ]
+    }
+   }
+  },
+  {
+   "case": "a text field of kind text, and the two patterns no other test names",
+   "doc": {
+    "lumilang": 1,
+    "id": "w_input",
+    "root": {
+     "type": "col",
+     "width": "fill",
+     "height": "fill",
+     "children": [
+      {
+       "type": "input",
+       "id": "i1",
+       "kind": "text",
+       "pattern": "hexadecimal"
+      },
+      {
+       "type": "input",
+       "id": "i2",
+       "pattern": "hostname"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "case": "a box that opts out of the panel's touch actions, soft fill edges and a halo, a linear ramp, wrapped text, both-way scrolling and an each that scrolls",
+   "doc": {
+    "lumilang": 1,
+    "id": "w_style",
+    "root": {
+     "type": "col",
+     "width": "fill",
+     "height": "fill",
+     "children": [
+      {
+       "type": "box",
+       "width": "fill",
+       "height": "20mm",
+       "touch_action": "none",
+       "style": {
+        "background_color": "accent",
+        "fill_pattern": "lines",
+        "fill_blur": 100,
+        "fill_glow": 100,
+        "gradient_to": "bg",
+        "gradient_shape": "linear"
+       }
+      },
+      {
+       "type": "label",
+       "text": "a long text wrapped over lines",
+       "width": "20mm",
+       "text_overflow": "wrap",
+       "style": {
+        "font": "icon_fill"
+       }
+      },
+      {
+       "type": "col",
+       "id": "sc",
+       "width": "fill",
+       "height": "20mm",
+       "scroll": "both",
+       "children": [
+        {
+         "type": "label",
+         "text": "x"
+        }
+       ]
+      },
+      {
+       "type": "col",
+       "width": "fill",
+       "height": "20mm",
+       "each": {
+        "$": "rows",
+        "overflow": "scroll"
+       },
+       "children": [
+        {
+         "type": "label",
+         "text": {
+          "$": ".name"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "case": "overlays that fill the viewport and hug its top edge",
+   "doc": {
+    "lumilang": 1,
+    "id": "w_layers",
+    "layers": [
+     {
+      "id": "full",
+      "anchor": "fill",
+      "on": {
+       "dismiss": {
+        "emit": "full_close"
+       }
+      },
+      "root": {
+       "type": "box",
+       "width": "fill",
+       "height": "fill"
+      }
+     },
+     {
+      "id": "bar",
+      "anchor": "top",
+      "on": {
+       "dismiss": {
+        "emit": "bar_close"
+       }
+      },
+      "root": {
+       "type": "box",
+       "width": "fill",
+       "height": "20mm"
+      }
+     }
+    ],
+    "root": {
+     "type": "box",
+     "width": "fill",
+     "height": "fill"
+    }
+   }
+  },
+  {
+   "case": "a line routed in right angles between two boxes",
+   "doc": {
+    "lumilang": 1,
+    "id": "w_route",
+    "classes": {},
+    "root": {
+     "type": "row",
+     "width": "fill",
+     "height": "fill",
+     "padding": "4mm",
+     "align": "center",
+     "justify": "space_between",
+     "children": [
+      {
+       "type": "line",
+       "id": "ab",
+       "route": {
+        "from": "a.e",
+        "to": "b.w",
+        "shape": "orthogonal"
+       }
+      },
+      {
+       "type": "box",
+       "width": "12mm",
+       "height": "12mm",
+       "id": "a"
+      },
+      {
+       "type": "box",
+       "width": "12mm",
+       "height": "12mm",
+       "id": "b"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "case": "a 3D scene whose own shade ramp names its levels",
+   "doc": {
+    "lumilang": 1,
+    "id": "w_ramps",
+    "classes": {
+     "wall0": {
+      "fill_color": "#404040"
+     },
+     "wall1": {
+      "fill_color": "#808080"
+     }
+    },
+    "root": {
+     "type": "box",
+     "width": "fill",
+     "height": "fill",
+     "children": [
+      {
+       "type": "shapes",
+       "width": "fill",
+       "height": "fill",
+       "camera": {
+        "angle": {
+         "$": "yaw"
+        },
+        "pitch": 30,
+        "scale": [
+         3,
+         4
+        ],
+        "at": [
+         50,
+         60
+        ],
+        "light": [
+         -0.3,
+         0.55,
+         0.78
+        ],
+        "ramps": {
+         "wall": [
+          0.3,
+          0.6
+         ]
+        }
+       },
+       "children": [
+        {
+         "type": "cuboid",
+         "class": "wall",
+         "position": [
+          0,
+          0,
+          0
+         ],
+         "size": [
+          8,
+          6,
+          4
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "case": "an arc that fills from its middle",
+   "doc": {
+    "lumilang": 1,
+    "id": "w_arc",
+    "root": {
+     "type": "arc",
+     "id": "ar",
+     "width": "20mm",
+     "height": "20mm",
+     "value": {
+      "$": "v"
+     },
+     "style": {
+      "arc_mode": "symmetrical"
+     }
+    }
+   }
+  }
+ ]
+}

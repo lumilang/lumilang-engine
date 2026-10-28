@@ -4,10 +4,10 @@
 
     python3 lumilang/test_vocabulary_refusal.py [--selftest]
 
-For every key whose slot holds a closed list of words, an example document that uses it holds one of
-them; the same document with that word swapped for one the schema does not define must be refused by
-lumilangcheck, and the document as written must not be. A key no example uses is exempt only while
-tools/keyword-baseline.json lists `key:<key>:example` (tools/keywordcheck.py, TESTED).
+For every key whose slot holds a closed list of words, a document of lumilang/examples or a case of
+lumilang/fixtures/keyword_words.json that uses it holds one of them; the same document with that word swapped
+for one the schema does not define must be refused by lumilangcheck, and the document as written must not be.
+A key neither uses is exempt only while tools/keyword-baseline.json lists `key:<key>:example`.
 """
 import contextlib
 import copy
@@ -54,19 +54,27 @@ def swapped(document, path):
     return mutated
 
 
+def documents():
+    """(name, document) for each example document and each keyword_words.json case, smallest first (they check fast)."""
+    found = []
+    for path in keywordcheck.example_documents():
+        if path.name.endswith(".lumi.json") and "lumilang/examples/" in path.as_posix():
+            found.append((path.relative_to(ROOT).as_posix(), json.loads(path.read_text())))
+    for case in json.loads((HERE / "fixtures" / "keyword_words.json").read_text())["cases"]:
+        found.append(("keyword_words.json " + case["doc"]["id"], case["doc"]))
+    return sorted(found, key=lambda entry: len(json.dumps(entry[1])))
+
+
 def candidates(vocabulary, swap):
-    """{key: [(file, base document, mutated document)]}, up to DOCUMENTS_PER_KEY documents a key."""
+    """{key: [(name, base document, mutated document)]}, up to DOCUMENTS_PER_KEY documents a key."""
     found = {}
-    for path in sorted(keywordcheck.example_documents(), key=lambda path: path.stat().st_size):   # small ones check fast
-        if not path.name.endswith(".lumi.json") or "lumilang/examples/" not in path.as_posix():
-            continue
-        document = json.loads(path.read_text())
+    for name, document in documents():
         if "use" in document:
             continue    # resolved against a library, which this test does not load
-        for key in {name for _, name in occurrences(document, vocabulary)}:
+        for key in {word for _, word in occurrences(document, vocabulary)}:
             if len(found.setdefault(key, [])) < DOCUMENTS_PER_KEY:
-                first = next(location for location, name in occurrences(document, vocabulary) if name == key)
-                found[key].append((path.relative_to(ROOT).as_posix(), document, swap(document, first)))
+                first = next(location for location, word in occurrences(document, vocabulary) if word == key)
+                found[key].append((name, document, swap(document, first)))
     return found
 
 
@@ -91,13 +99,8 @@ def judge(key, found, exempt, usable):
     return None
 
 
-def main(swap=swapped):
-    vocabulary = keywordcheck.closed_vocabularies()
-    exempt = {gap.split(":")[1] for gap in keywordcheck.load_baseline() or ()
-              if gap.startswith("key:") and gap.endswith(":example")}
-    found = candidates(vocabulary, swap)
-    probes = [(key, name, base, mutated) for key, listed in sorted(found.items()) for name, base, mutated in listed]
-    answers = ask_lumilangcheck(probes)
+def judge_all(vocabulary, found, exempt, probes, answers):
+    """The failure of every closed-vocabulary key, in order."""
     failures = []
     for key in sorted(vocabulary):
         usable = [(name, answer) for (probe_key, name, _, _), answer in zip(probes, answers)
@@ -105,10 +108,21 @@ def main(swap=swapped):
         failure = judge(key, found, exempt, usable)
         if failure:
             failures.append(failure)
+    return failures
+
+
+def main(swap=swapped):
+    vocabulary = keywordcheck.closed_vocabularies()
+    exempt = {gap.split(":")[1] for gap in keywordcheck.load_baseline() or ()
+              if gap.startswith("key:") and gap.endswith(":example")}
+    found = candidates(vocabulary, swap)
+    probes = [(key, name, base, mutated) for key, listed in sorted(found.items()) for name, base, mutated in listed]
+    failures = judge_all(vocabulary, found, exempt, probes, ask_lumilangcheck(probes))
     for failure in failures:
         print("test_vocabulary_refusal: FAIL " + failure)
-    print("test_vocabulary_refusal: %s (%d closed-vocabulary keys, %d exempt, %d failure(s))"
-          % ("FAIL" if failures else "ok", len(vocabulary), len(exempt & set(vocabulary)), len(failures)))
+    skipped = [key for key in sorted(vocabulary) if key not in found and key in exempt]
+    print("test_vocabulary_refusal: %s (%d closed-vocabulary keys, %d skipped as baselined with no document, %d failure(s))"
+          % ("FAIL" if failures else "ok", len(vocabulary), len(skipped), len(failures)))
     return 1 if failures else 0
 
 
