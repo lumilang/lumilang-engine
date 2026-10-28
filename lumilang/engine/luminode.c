@@ -693,9 +693,13 @@ static const char *member_text(const luminode_doc_t *d, const member_t *m)
     return *m & MEMBER_KNOWN ? lumilang_key_name((int) (*m & 0xFFFFu)) : luminode_pool_at(d, (uint16_t) *m);
 }
 
+/* A total order: the known names by id, then the unknown ones by text. Comparing a known name by its text against an unknown
+ * one, and two known ones by id, is no order at all, and a heapsort under it leaves equal names apart. @req SEC-7 */
 static int member_order(const luminode_doc_t *d, const member_t *a, const member_t *b)
 {
-    if ((*a & MEMBER_KNOWN) && (*b & MEMBER_KNOWN)) return *a < *b ? -1 : *a > *b;
+    bool known = *a & MEMBER_KNOWN;
+    if (known != (bool) (*b & MEMBER_KNOWN)) return known ? -1 : 1;
+    if (known) return *a < *b ? -1 : *a > *b;
     return strcmp(member_text(d, a), member_text(d, b));
 }
 
@@ -746,12 +750,29 @@ static void member_add(luminode_stream_t *b, const char *p, unsigned n)
     if (grow(b, &b->members, &b->members_cap, b->n_members + 1u, sizeof *b->members)) b->members[b->n_members++] = m;
 }
 
+#define MEMBERS_FEW 8u   /* an object of at most this many names is checked pair by pair; a larger one is heapsorted */
+
+/* Whether no two of the `count` names are equal: a known name is its id, an unknown one equals another only in text. */
+/* @cost O(n^2) per object; n <= MEMBERS_FEW */
+static bool members_unique_few(const luminode_doc_t *document, const member_t *names, unsigned count)
+{
+    for (unsigned first = 0; first + 1u < count; first++) {
+        for (unsigned second = first + 1u; second < count; second++) {
+            if (names[first] == names[second]) return false;
+            if (!((names[first] | names[second]) & MEMBER_KNOWN) && !strcmp(member_text(document, &names[first]), member_text(document, &names[second])))
+                return false;
+        }
+    }
+    return true;
+}
+
 /* An object's names checked as it closes, then let go. */
 static void members_close(luminode_stream_t *b, const frame_t *f)
 {
     unsigned n = b->n_members - f->base;
     b->n_members = f->base;
-    if (n < 2u || members_unique(b->doc, b->members + f->base, n)) return;
+    member_t *names = b->members + f->base;
+    if (n < 2u || (n <= MEMBERS_FEW ? members_unique_few(b->doc, names, n) : members_unique(b->doc, names, n))) return;
     __atomic_add_fetch(&luminode_duplicates_refused, 1u, __ATOMIC_RELAXED);
     fail(b, LUMINODE_E_DUPLICATE);
 }
