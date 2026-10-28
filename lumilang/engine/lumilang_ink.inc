@@ -18,7 +18,7 @@ static __attribute__((noinline)) bool shapes_ink(const shapes_t *g, const lv_are
 {
     if (g->layout_width < 0) return false;
     lv_area_t cc;
-    shapes_box(g, &cc);
+    shapes_kept_box(g, &cc);
     for (uint16_t k = 0; k < g->n; k++) {
         const shapes_rep_t *run = g->run_count && !(g->ord[k] & ORD_DYN) ? record_run(g, &g->st[g->ord[k]]) : NULL;
         for (uint32_t instance = 0, count = run ? run_instances(run) : 1u; instance < count; instance++) {   /* a run: each of its instances */

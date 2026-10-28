@@ -132,6 +132,7 @@ struct shapes_s {
     uint16_t scope;                   /* the component scope it was built in, UI-58: in padding */
     struct shapes_s *next;            /* the groups an ease frame moved, updated once at refresh start */
     int16_t layout_width, layout_height;   /* the box it was laid out in (shapes_box()); -1 before its first layout */
+    int16_t inset_x, inset_y;         /* that box's top left from the object's, as the last layout found it */
     uint16_t ring;                    /* 0: its content box; else a dial's square, ring - 1 px past the circle
                                        * at its content box's top left, its fills at 1/256 px (lumilang_scale.inc,
                                        * shape_fine()). In padding */
@@ -1470,12 +1471,27 @@ static void shapes_box(const shapes_t *group, lv_area_t *box)
     *box = (lv_area_t) { box->x1 - past, box->y1 - past, box->x1 + side - 1, box->y1 + side - 1 };
 }
 
+/* shapes_box() from the inset the last layout kept: no style walk. A style change between invalidates the whole object,
+ * and LVGL clips the draw to it, so an area placed on a stale inset is redrawn anyway. */
+static void shapes_kept_box(const shapes_t *group, lv_area_t *box)
+{
+    if (group->layout_width < 0) {
+        shapes_box(group, box);
+        return;
+    }
+    lv_obj_get_coords(group->obj, box);
+    box->x1 += group->inset_x;
+    box->y1 += group->inset_y;
+    box->x2 = box->x1 + group->layout_width - 1;
+    box->y2 = box->y1 + group->layout_height - 1;
+}
+
 /* @cost O(areas) per patch; areas <= 4 (LUMILANG_SHAPES_DIRTY) */
 static void dirty_flush(const shapes_t *g, const shapes_dirty_t *d)
 {
     if (!d->n) return;   /* an update that moved nothing: no style walk for the content box */
     lv_area_t cc;
-    shapes_box(g, &cc);
+    shapes_kept_box(g, &cc);
     for (int k = 0; k < d->n; k++) {
         lv_area_t a = area_on_screen(&d->a[k], &cc);
         lv_obj_invalidate_area(g->obj, &a);
@@ -2433,8 +2449,11 @@ static bool shapes_resized(lv_obj_t *o, int32_t *lay_w, int32_t *lay_h)
 /* @cost O(shapes x ptx x instr) per layout; shapes <= 1024 */
 static bool shapes_layout(shapes_t *g)
 {
-    lv_area_t box;
+    lv_area_t box, coords;
     shapes_box(g, &box);
+    lv_obj_get_coords(g->obj, &coords);
+    g->inset_x = (int16_t) (box.x1 - coords.x1);
+    g->inset_y = (int16_t) (box.y1 - coords.y1);
     int32_t width = lv_area_get_width(&box), height = lv_area_get_height(&box);
     if (width == g->layout_width && height == g->layout_height) return false;
     g->layout_width = (int16_t) clampi(width, 0, INT16_MAX);
@@ -3235,7 +3254,7 @@ static uint16_t shapes_cached(shapes_t *g, lv_layer_t *layer, const lv_area_t *c
 static void shapes_draw(shapes_t *g, lv_layer_t *layer)
 {
     lv_area_t cc;
-    shapes_box(g, &cc);
+    shapes_kept_box(g, &cc);   /* shapes_layout() just kept it */
     shapes_draw_range(g, layer, &cc, shapes_cached(g, layer, &cc), g->n);
 }
 
