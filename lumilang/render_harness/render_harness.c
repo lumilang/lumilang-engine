@@ -1,106 +1,15 @@
 /* @req UI-27
  *
- * A genuinely tiny render harness for static LumiLang documents.
+ * A tiny render harness for static documents, built once by build.py.
+ * One shot to a PNG, or --serve PORT answering POST /render on 127.0.0.1.
  *
- * The spec: a render harness smaller than the host harness that renders static
- * documents with the given parameters and no compilation, once from the CLI or
- * as a server that takes JSON over HTTP and answers with a PNG.
+ * Both modes call render_document(), which reads no clock and keeps no state,
+ * so their PNGs are byte-identical.
  *
- * WHAT THIS IS NOT: plugin/host/harness.py's `render` command already draws
- * an arbitrary document (`--doc`) - it was never "can it render arbitrary
- * JSON" that was missing. What it does on every single invocation is a real
- * `cc` compile_all()/link() against a freshly composed plugin set, because it
- * is built to test real plugin C code with real event handling. This tool
- * has no plugin, no lifecycle, no `hostplug.h`, no capability fakes and no
- * event handling - it only ever calls luminode_parse() (inside lumilang_load())
- * -> lumilang_load() -> screenshot -> PNG, and it is compiled and linked
- * exactly ONCE, by lumilang/render_harness/build.py. Every later invocation, in
- * either mode below, only changes the input data (the document, the assets
- * directory, the geometry) and never triggers a rebuild.
- *
- * WHERE THIS LIVES AND WHY: lumilang/, sibling to displaysim.py and uicheck.py,
- * not nested under plugin/host/. This tool has no dependency on plugc's
- * plugin-set composition machinery - it links three things that already
- * exist independent of any plugin (lumilang.c, the real host LVGL, png_write.c)
- * plus this file and dither.c, and belongs with the format's other
- * standalone tools rather than with the harness that composes plugin sets.
- *
- * TWO MODES, ONE BINARY:
- *
- *   render_harness --doc FILE|- --size WxH [--dpi N] [--shape rect|round]
- *                   [--display colour|grey|mono|palette] [--assets DIR]
- *                   --out FILE.png
- *
- *       One shot. Reads the document from FILE, or from stdin if FILE is
- *       "-" or --doc is omitted, and writes one PNG.
- *
- *   render_harness --serve PORT [--assets DIR]
- *
- *       Binds 127.0.0.1:PORT (a local dev tool, not a public service) and
- *       answers POST requests in a blocking accept loop - no framework,
- *       one connection at a time, which is what "small" means here and
- *       matches this project's stated preference for direct tools over
- *       dependencies. One route:
- *
- *           POST /render?w=320&h=240&dpi=150&shape=rect&display=grey&assets=/path
- *           body: the LumiLang document, raw JSON - the same bytes --doc reads
- *
- *       200 with `Content-Type: image/png` and the PNG bytes on success; a
- *       4xx/5xx with a short plain-text reason otherwise. Query params
- *       (rather than a JSON envelope) because the body is then exactly the
- *       same bytes the CLI's --doc file holds - one thing to keep in sync
- *       between the two entry points, not two. `--assets` on the command
- *       line is the server's default assets directory when a request's own
- *       `assets` param is absent.
- *
- * DETERMINISM: CLI and server call the identical render_document() below,
- * which touches no wall clock, no environment-derived randomness and no
- * per-process state that survives between calls other than what LVGL itself
- * needs to draw a screen - so the same document, size and display class
- * produce byte-identical PNGs whichever mode asked for them. This is also
- * why dither.c's grain is a pure function of pixel position rather than a
- * seeded PRNG: a server that answered the same request differently twice
- * would be exactly the nondeterminism this property depends on.
- *
- * THE COLOUR RENDER: LVGL configured from plugin/host/lv_target_config.h
- * (LV_COLOR_DEPTH=16), drawing in the board's colour format - RGB565, or
- * `--color i1|l8` - and flushed through host_render.c's own fb_format.h.
- *
- * DISPLAY-CLASS POST-PROCESS: an illustration, not a board (`--color i1` is the
- * e-paper board's own pixels). Rendering only, not authoring. dither.c takes
- * the already-drawn, already-RGB565-accurate colour image and approximates
- * grey/mono/palette e-paper on the *output pixels* - it never drives a
- * `when: {display: ...}` branch inside the document and never selects a
- * different theme. That mechanism does not exist in this tool on purpose;
- * building it was explicitly out of scope for this work.
- *
- * RUNTIME IMAGE LOADING: LumiLang has an `image` node (UI-60: `src` names a
- * bitmap the panel compiled in or was pushed, SPEC.md). This tool does not
- * use it for arbitrary files; it keeps the older convention below, so a
- * designer can preview any PNG without it being built into a panel.
- *
- * A designer places an
- * ordinary `box` node whose `id` names an asset file - `{"t":"box","id":
- * "logo.png"}` - which is already a legal `id` today: lumilang.schema.json's
- * `name` pattern (`^[a-z][a-z0-9_.]{0,31}$`) already permits dots and never
- * permits `/`, so there is no path-traversal surface to close. After
- * lumilang_load() lays the document out, overlay_images() below walks the
- * built tree exactly the way host_render.c's own find_by_id() already does
- * for `--scroll`, and for every node whose id names a file that exists in
- * `--assets`/`?assets=`, decodes it and drops a real LVGL image object in as
- * a child, sized and centred on that box. Nothing compiled into any panel
- * changes; the convention lives entirely in this tool. Any PNG the designer
- * points at is loadable this way - this is deliberately NOT limited to
- * whatever small, fixed icon/glyph set production firmware compiles in
- * (flash is scarce on a real board; this tool has no such constraint and
- * does not inherit it). PNG only, via LVGL's own vendored lodepng (decoded,
- * then converted to a raw `lv_image_dsc_t` in LV_COLOR_FORMAT_RGB565A8 -
- * LVGL's own "RGB565 plus a separate alpha plane" format, already enabled
- * in plugin/host/lv_target_config.h for arc masking, so this needed no
- * change there); another format is a decoder away, and load_image()'s own
- * header has the detail on what decoding straight to that struct actually
- * took, which was not nothing.
- */
+ * --display dithers the finished pixels only; it never selects a `when:
+ * {display: ...}` branch or a theme. A box whose `id` names a PNG in --assets
+ * is overlaid by overlay_images(). LV_USE_LODEPNG is a per-file -D (build.py):
+ * lv_target_config.h must follow the target's sdkconfig (PLG-21). */
 #define _POSIX_C_SOURCE 200809L
 #define LV_USE_LODEPNG 1
 
