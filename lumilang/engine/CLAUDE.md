@@ -66,7 +66,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
   - lengths and mm, flex, grid tracks and cells, scroll limit
   - display shape and dpi settings
 - `lumilang_expr.inc` — the expression evaluator `lumilang_expr.h` describes; not property lookup, any widget, or the maths (`lumilang_math.h`).
-- `lumilang_expr_num.inc` — the evaluator's arithmetic in Q16 fixed point: rounding, holding at 2^46, the operators and functions; not parsing.
+- `lumilang_expr_num.inc` — the evaluator's arithmetic in Q16 fixed point: rounding, holding at 2^46, the operators and functions, the opcode kinds and rand's hash, included by `lumilang_expr.inc` after its opcode enum; not parsing.
 - `lumilang_expr_pool.inc` — the interning pool a line's point expressions share; not their desugar or evaluation.
 - `lumilang_line_geom.inc` — a `line`'s state, points, box and projection; not point expressions or painting.
 - `lumilang_line_expr.inc` — a `line`'s point expressions: unit desugar, name classes, lookup, apply; not the pool.

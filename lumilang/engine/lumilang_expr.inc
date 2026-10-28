@@ -10,19 +10,6 @@
 
 #define Q16_MAX (((q16_t) 1 << 62) - 1)   /* 2^46 - 2^-16, where a number is held: a sum of two never overflows int64 */
 
-static unsigned lumiexpr_numbers_held;   /* lumilang_guard().numbers_held */
-
-/* `value` held to +-Q16_MAX, counted when it was past, and logged at the 1st, 2nd, 4th, 8th, ... hold. */
-static q16_t q16_hold(q16_t value)
-{
-    if ((uint64_t) value + Q16_MAX > 2 * (uint64_t) Q16_MAX) {   /* outside [-Q16_MAX, Q16_MAX], in one compare */
-        unsigned held = __atomic_add_fetch(&lumiexpr_numbers_held, 1u, __ATOMIC_RELAXED);   /* a transport task folds constants too */
-        if (!(held & (held - 1))) LUMILOG(W, 170, "an expression made a number past +-2^46: held there (%u so far)", held);
-        return value > 0 ? Q16_MAX : -Q16_MAX;
-    }
-    return value;
-}
-
 /* --------------------------------------------------------- opcodes ----- */
 
 /* Internal to this file: lumiexpr_instr_t.op is a plain uint8_t in the public
@@ -46,6 +33,8 @@ enum {
     LUMIEXPR_OP_CLAMP,
     LUMIEXPR_OP_MAP,
 };
+
+#include "lumilang_expr_num.inc"
 
 /* ------------------------------------------------------- tokenizing ----- */
 
@@ -713,52 +702,10 @@ const char *lumiexpr_strerror(lumiexpr_err_t e)
     return "unknown expression error";
 }
 
-/* ------------------------------------------------------------ rand() -----
- *
- * Chris Wellons' "triple32" finalizer (public domain): a few multiply/xor
- * rounds, not a sin-based shader trick (known banding/correlation
- * artifacts) - pure integer arithmetic, so the same seed always hashes to
- * the same bits on any target. */
-static uint32_t lumiexpr_hash_u32(uint32_t x)
-{
-    x ^= x >> 16;
-    x *= 0x7feb352dU;
-    x ^= x >> 15;
-    x *= 0x846ca68bU;
-    x ^= x >> 16;
-    return x;
-}
-
 /* ---------------------------------------------------------- evaluating ---
  *
  * One instruction, one stack effect, dispatched by the CONTIGUOUS opcode ranges the enum above declares into small
  * per-arity helpers (lumilang_expr_num.inc), so no one function's complexity scales with the operator count. */
-
-/* What 100% is: 1 (a plain fraction), except while a `width`/`height`
- * expression is read against its parent's content box. @req UI-55 */
-static int32_t s_lumiexpr_pct_full = 1;
-
-/* `value` on the Q16 grid, rounded once from its bits (no float arithmetic: a soft-float core pays none); NaN is 0,
- * past +-2^46 held. */
-static q16_t q16_of_double(double value)
-{
-    uint64_t bits;
-    memcpy(&bits, &value, sizeof bits);
-    int exponent = (int) (bits >> 52 & 0x7FFu) - 1023;
-    bool negative = bits >> 63;
-    if (exponent >= 46) return exponent == 1024 && (bits << 12) ? 0 : q16_hold(negative ? INT64_MIN : INT64_MAX);
-    if (exponent < -18) return 0;   /* under half a step */
-    uint64_t mantissa = (bits & 0xFFFFFFFFFFFFFull) | 1ull << 52, raw;
-    int shift = 36 - exponent;   /* raw = mantissa x 2^-shift, shift in [-9, 54] */
-    if (shift <= 0) {
-        raw = mantissa << -shift;
-    } else {
-        uint64_t half = (uint64_t) 1 << (shift - 1), rest = mantissa & ((half << 1) - 1);
-        raw = mantissa >> shift;
-        raw += rest > half || (rest == half && (raw & 1));
-    }
-    return negative ? -(q16_t) raw : (q16_t) raw;
-}
 
 /* @cost O(instr) per call; instr <= 64 (LUMIEXPR_MAX_INSTR) */
 static bool lumiexpr_has_pct(const lumiexpr_t *e)
@@ -778,33 +725,6 @@ static double lumiexpr_named_value(const lumiexpr_t *e, uint8_t name_idx,
     if (lookup) v = lookup(user, nm, len, &found);
     return found ? v : 0.0;
 }
-
-/* Which of the enum's contiguous ranges (above) `op` falls in - split out
- * so the evaluator dispatches on a plain small-int switch instead of
- * a chain of compound range comparisons. Order-dependent on the enum's own
- * declaration order: a new opcode MUST be added inside its group's range,
- * never after MAP - this cascade does not re-check a lower bound, so a
- * misplaced one is silently reclassified rather than a compile error. */
-typedef enum {
-    LUMIEXPR_KIND_LIT, LUMIEXPR_KIND_VAR, LUMIEXPR_KIND_NAMED,
-    LUMIEXPR_KIND_BINOP, LUMIEXPR_KIND_UNOP, LUMIEXPR_KIND_TERNARY, LUMIEXPR_KIND_CLAMP, LUMIEXPR_KIND_MAP,
-} lumiexpr_kind_t;
-
-static lumiexpr_kind_t lumiexpr_op_kind(uint8_t op)
-{
-    if (op <= LUMIEXPR_OP_LIT_WIDE_PCT) return LUMIEXPR_KIND_LIT;
-    if (op <= LUMIEXPR_OP_VAR_TICK) return LUMIEXPR_KIND_VAR;
-    if (op == LUMIEXPR_OP_VAR_NAMED) return LUMIEXPR_KIND_NAMED;
-    if (op <= LUMIEXPR_OP_WRAP) return LUMIEXPR_KIND_BINOP;
-    if (op <= LUMIEXPR_OP_RAND) return LUMIEXPR_KIND_UNOP;
-    if (op == LUMIEXPR_OP_TERNARY) return LUMIEXPR_KIND_TERNARY;
-    return (op == LUMIEXPR_OP_CLAMP) ? LUMIEXPR_KIND_CLAMP : LUMIEXPR_KIND_MAP;
-}
-
-static uint32_t s_fx_trig_runs;   /* test-only: trig results computed, lumilang_expr_debug_trig_runs() */
-uint32_t lumilang_expr_debug_trig_runs(void) { return s_fx_trig_runs; }
-
-#include "lumilang_expr_num.inc"
 
 /* `e`'s names read into `named`, each once however often it is named. */
 /* @cost O(xnames) per eval; xnames <= 8 (LUMIEXPR_MAX_NAMES) */
