@@ -151,7 +151,8 @@ typedef struct line_draw_s {
         lumiv_t packed_pts;   /* `packed`: the literal pairs are read from this document node, which outlives the line (widgets
                             * go before the tree, adopt_screen()); such a line has no expressions, so no repeat_binding */
         struct { const luminode_doc_t *none; const uint16_t *pairs; } kept;   /* `packed` with no document: pairs a
-                                                                             * shapes group keeps (shape_load()) */
+                                                                             * shapes group keeps (shape_load()), or
+                                                                             * with LINE_KEPT_FLOATS its floats */
     };
     bool packed;
     uint8_t repeat_i;
@@ -178,11 +179,16 @@ typedef struct line_draw_s {
     lv_point_precise_t pt[];
 } line_draw_t;
 
+/* A shapes record's `kept.none` when its points are the floats at `kept.pairs`, two each, and not packed: no line_draw_t byte for it. */
+static const char line_kept_floats;
+#define LINE_KEPT_FLOATS ((const luminode_doc_t *) &line_kept_floats)
+
 /* The points before projection, two floats each (x/y, or radius/angle for a
  * `polar` bit), in the same block after pt[n_alloc]; NULL unless `projects`. */
 static inline float *line_src(const line_draw_t *ld)
 {
-    return ld->projects && !ld->packed ? (float *) (ld->pt + ld->n_alloc) : NULL;
+    if (!ld->projects || ld->packed) return NULL;
+    return ld->kept.none == LINE_KEPT_FLOATS ? (float *) ld->kept.pairs : (float *) (ld->pt + ld->n_alloc);
 }
 
 /* Pair `index` of a packed line, from its document node or, with none, from the pairs its group keeps. */

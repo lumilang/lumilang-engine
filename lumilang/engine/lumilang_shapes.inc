@@ -55,12 +55,15 @@ enum { ST_CLOSED = 1, ST_STROKE = 2, ST_HIDDEN = 4, ST_BOX = 8 };
 #define BOX_STILL 4u   /* in box_dyn: only `hidden` reads; `at`, `width` and `height` read nothing, so the box holds */
 #define ST_STILL 1u    /* in a record's bits: BOX_STILL */
 #define ST_KEPT 0x80u  /* in a line record's bits: its `pts` is a pair's index in group_kept() */
+#define KEPT_FINE 0x8000u   /* in such a `pts`: the points are two floats each (two pairs), not hundredths of a percent */
+#define KEPT_AT_MAX 0x7FFFu   /* the last pair a record's `pts` can index */
 #define ST_KIND_TEXT 1u   /* in a group's `kinds`: it holds a text record */
 
 static inline bool st_text(const shape_st_t *t) { return (t->flags & ST_TEXT) == ST_TEXT; }
 static inline bool st_box(const shape_st_t *t) { return (t->flags & ST_TEXT) == ST_BOX; }
 static inline uint8_t st_points(const shape_st_t *record) { return (uint8_t) (record->l.bits >> 1 & 0x3Fu); }
-/* The first of a record's pairs in group_kept(), or -1 if its points are a document node's (or it is a box or a text). */
+/* The first of a record's pairs in group_kept(), KEPT_FINE set for floats, or -1 if its points are a document node's (or it
+ * is a box or a text). */
 static int32_t record_kept_at(const shape_st_t *record) { return !(record->flags & ST_BOX) && (record->l.bits & ST_KEPT) ? record->l.pts : -1; }
 
 /* A repeat that shapes were built in: its `binding` and count, and its outer repeat's `as`, index and count, what
@@ -543,8 +546,15 @@ LUMILANG_HOT static shape_t *shape_load(const shapes_t *g, uint16_t k, shape_t *
     ld->closed = t->flags & ST_CLOSED;
     ld->stroke = t->flags & ST_STROKE;
     ld->projects = ld->packed = true;
-    if (t->l.bits & ST_KEPT) ld->kept.pairs = group_kept(g) + 2u * t->l.pts;   /* kept.none stays NULL */
-    else ld->packed_pts = lumiv_at_scope(g->doc, t->l.pts, g->scope);
+    if (t->l.bits & ST_KEPT) {
+        ld->kept.pairs = group_kept(g) + 2u * (t->l.pts & KEPT_AT_MAX);   /* kept.none stays NULL */
+        if (t->l.pts & KEPT_FINE) {   /* floats are read as src[], pairs in place */
+            ld->packed = false;
+            ld->kept.none = LINE_KEPT_FLOATS;
+        }
+    } else {
+        ld->packed_pts = lumiv_at_scope(g->doc, t->l.pts, g->scope);
+    }
     ld->rot = t->l.rot;
     ld->x = (line_ext_t *) &line_ext_none;
     ld->lay_w = ld->lay_h = -1;
@@ -2490,28 +2500,51 @@ static void shapes_prefix(shapes_t *g)
     g->pre = g->tick && k < g->n ? k : 0;
 }
 
-/* True if a kept, unturned record paints nothing in `clip`: its points' bounds, from the pairs it keeps, grown by
- * line_paint_box()'s margin and a pixel for rounding, so a band it misses never loads it. */
-/* @cost O(pts) per record; pts <= 63 */
+#define KEPT_FINE_SHIFT 7   /* a float's bounds in 1/128 %, a unit either side of it */
+#define KEPT_FINE_REACH (1 << 17)   /* past 1024 % or 8192 px a record is not culled: the products stay in 32 bits */
+
+/* A kept record's points' bounds, [axis] 0 across, 1 down, in `unit`ths of its box, the `slack` wider each way; false if they
+ * are not bounded (a float far off the box). */
+typedef struct { int32_t low[2], high[2], unit, slack; } kept_bounds_t;
+
+/* @cost O(pts) per record; pts <= 32 */
+static bool kept_bounds(const uint16_t *pairs, unsigned points, bool fine, kept_bounds_t *bounds)
+{
+    *bounds = (kept_bounds_t) { { INT32_MAX, INT32_MAX }, { INT32_MIN, INT32_MIN }, fine ? 100 << KEPT_FINE_SHIFT : 10000, fine };
+    for (unsigned at = 0; at < 2u * points; at++) {   /* x, y, x, y ... either way */
+        int32_t value = fine ? line_fixed(((const float *) pairs)[at], KEPT_FINE_SHIFT) : pairs[at];
+        if (LV_ABS(value) > KEPT_FINE_REACH) return false;
+        bounds->low[at & 1u] = LV_MIN(bounds->low[at & 1u], value - bounds->slack);
+        bounds->high[at & 1u] = LV_MAX(bounds->high[at & 1u], value + bounds->slack);
+    }
+    return true;
+}
+
+/* True if kept record `record`, at pair `at` of its group's, is unturned and paints nothing in `clip`: its points' bounds grown
+ * by line_paint_box()'s margin and a pixel for rounding (two for floats), so a band it misses never loads it. */
+/* @cost O(pts) per record; pts <= 32 */
+static bool kept_outside(const shapes_t *group, const shape_st_t *record, int32_t at, const lv_area_t *content, const lv_area_t *clip)
+{
+    int32_t width = record->x2 - record->x1 + 1, height = record->y2 - record->y1 + 1;
+    uint32_t turn;
+    memcpy(&turn, &record->l.rot, sizeof turn);
+    if ((turn & 0x7FFFFFFFu) || width <= 0 || height <= 0 || !st_points(record)) return false;
+    bool fine = (at & KEPT_FINE) != 0;
+    kept_bounds_t within;
+    if ((fine && (width > 8192 || height > 8192))
+        || !kept_bounds(group_kept(group) + 2u * (uint32_t) (at & KEPT_AT_MAX), st_points(record), fine, &within)) return false;
+    int32_t margin = LV_MAX(LUMILANG_LINE_EXT_DRAW, record->l.width / 2 + 2) + 1 + fine;
+    int32_t x = content->x1 + record->x1, y = content->y1 + record->y1, unit = within.unit;
+    return x + within.low[0] * width / unit - margin > clip->x2 || x + within.high[0] * width / unit + margin < clip->x1
+        || y + within.low[1] * height / unit - margin > clip->y2 || y + within.high[1] * height / unit + margin < clip->y1;
+}
+
+/* @cost O(pts) per record; pts <= 32 */
 static inline bool record_kept_outside(const shapes_t *group, const shape_st_t *record, const lv_area_t *content,
                                        const lv_area_t *clip)
 {
-    int32_t at = record_kept_at(record), width = record->x2 - record->x1 + 1, height = record->y2 - record->y1 + 1;
-    uint32_t turn;
-    memcpy(&turn, &record->l.rot, sizeof turn);
-    if (at < 0 || (turn & 0x7FFFFFFFu) || width <= 0 || height <= 0) return false;
-    const uint16_t *pair = group_kept(group) + 2u * (uint32_t) at;
-    int32_t left = 10000, right = 0, top = 10000, bottom = 0;
-    for (unsigned point = 0; point < st_points(record); point++, pair += 2) {
-        left = LV_MIN(left, pair[0]);
-        right = LV_MAX(right, pair[0]);
-        top = LV_MIN(top, pair[1]);
-        bottom = LV_MAX(bottom, pair[1]);
-    }
-    int32_t margin = LV_MAX(LUMILANG_LINE_EXT_DRAW, record->l.width / 2 + 2) + 1;
-    int32_t x = content->x1 + record->x1, y = content->y1 + record->y1;
-    return x + left * width / 10000 - margin > clip->x2 || x + right * width / 10000 + margin < clip->x1
-        || y + top * height / 10000 - margin > clip->y2 || y + bottom * height / 10000 + margin < clip->y1;
+    int32_t at = record_kept_at(record);
+    return at >= 0 && kept_outside(group, record, at, content, clip);
 }
 
 /* Shape `k` placed, if it paints inside `clip` (screen coordinates). */
@@ -3373,12 +3406,12 @@ static bool shape_points_packed(const line_draw_t *line, uint16_t *pairs)
 static uint16_t *s_kept_pairs;        /* the building group's kept pairs, placed after its records once it is built */
 static uint16_t s_kept_pair_count;
 
-/* `count` pairs appended to the building group's kept ones; false with no memory or past a record's 16-bit index. */
+/* `count` pairs appended to the building group's kept ones; false with no memory or past a record's 15-bit index. */
 /* @cost O(pts) per shape, amortised; pts <= 32 */
 static bool shape_points_keep(const uint16_t *pairs, uint8_t count)
 {
     uint32_t used = s_kept_pair_count, room = (used + KEPT_STEP - 1u) / KEPT_STEP * KEPT_STEP;
-    if (used + count > UINT16_MAX) return false;
+    if (used + count > KEPT_AT_MAX) return false;
     if (!s_kept_pairs || used + count > room) {
         size_t bytes = (used + count + KEPT_STEP - 1u) / KEPT_STEP * KEPT_STEP * 2u * sizeof *s_kept_pairs;
         uint16_t *grown = lumilang_realloc(s_kept_pairs, bytes);
@@ -3390,15 +3423,21 @@ static bool shape_points_keep(const uint16_t *pairs, uint8_t count)
     return true;
 }
 
-/* Whether `shape` becomes a record; `*kept`: its computed points were appended to the build's kept pairs for it. */
+/* Whether `shape` becomes a record; `*kept`: how many pairs of its computed points were appended to the build's kept ones
+ * for it, `n` on the grid, else `2n` for its floats as they are (KEPT_FINE); 0 for none. */
 /* @cost O(pts) per shape; pts <= 32 */
-static bool shape_records(const shape_t *shape, bool *kept)
+static bool shape_records(const shape_t *shape, uint8_t *kept)
 {
     uint16_t pairs[2 * LUMILANG_LINE_MAX_POINTS];
-    *kept = false;
+    *kept = 0;
     if (shape_recordable(shape, false)) return true;
-    if (!shape_recordable(shape, true) || !shape_points_packed(shape->ld, pairs)) return false;   /* a box: the first answer */
-    return *kept = shape_points_keep(pairs, shape->ld->n);
+    const line_draw_t *line = shape->ld;
+    if (!shape_recordable(shape, true) || !line_src(line) || line->polar || line->n > LUMILANG_POINTS_MAX_EXPANDED) return false;   /* a box: the first answer */
+    bool grid = shape_points_packed(line, pairs);
+    uint8_t count = grid ? line->n : (uint8_t) (2u * line->n);
+    if (!shape_points_keep(grid ? pairs : (const uint16_t *) line_src(line), count)) return false;
+    *kept = count;
+    return true;
 }
 
 /* A shape the group has no room for is left out, reported once. */
@@ -3430,23 +3469,30 @@ static void shapes_records_fit(ctx_t *context, shapes_t *group)
     s_kept_pair_count = 0;
 }
 
+/* Where a record of `shape` keeps its points, its last `slots` pairs of the build's (KEPT_FINE set for floats); -1: none kept. */
+static int32_t kept_index(const shape_t *shape, uint8_t slots)
+{
+    return slots ? (int32_t) ((s_kept_pair_count - slots) | (slots > shape->ld->n ? KEPT_FINE : 0u)) : -1;
+}
+
 /* Where a built shape lives: a record if what it reads fits one, else a shape_t; one that lost its outer index, nowhere. */
 /* @cost O(ptx) per shape; ptx <= 64 */
 static void shape_store(ctx_t *c, shapes_t *g, shape_t *sh)
 {
-    bool kept, recordable = shape_records(sh, &kept);
+    uint8_t kept;
+    bool recordable = shape_records(sh, &kept);
     uint8_t rep = sh->rep = recordable || c->outer_as ? shapes_rep_of(g, sh, c) : 0;   /* a shape_t holds its own i, total */
     bool fixed = recordable && (!sh->total || rep);
     bool room = (rep || !c->outer_as) && order_room(g) && (fixed ? shape_room((void **) &g->st, &g->cap_st, g->n_st, sizeof *g->st)
                                                 : shape_room((void **) &g->dyn, &g->cap_dyn, g->n_dyn, sizeof *g->dyn));
-    if (kept && !(room && fixed)) s_kept_pair_count = (uint16_t) (s_kept_pair_count - sh->ld->n);   /* no record uses them */
+    if (kept && !(room && fixed)) s_kept_pair_count = (uint16_t) (s_kept_pair_count - kept);   /* no record uses them */
     if (!room) {
         shape_refused(c);
         line_draw_free(sh->ld);
         return;
     }
     if (fixed) {
-        shape_keep(&g->st[g->n_st], sh, rep, kept ? s_kept_pair_count - sh->ld->n : -1);
+        shape_keep(&g->st[g->n_st], sh, rep, kept_index(sh, kept));
         line_draw_free(sh->ld);
         g->ord[g->n++] = g->n_st++;
     } else {
