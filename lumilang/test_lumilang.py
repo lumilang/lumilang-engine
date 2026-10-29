@@ -445,6 +445,20 @@ def test_shapes_max(fail):
     lumilangcheck_holds_define(fail, "LUMILANG_SHAPES_MAX", "SHAPES_MAX")
 
 
+def test_set_keys_max(fail):
+    """FMT-16 - lumilangcheck.js refuses a `set` past the keys the renderer's local store writes in one action."""
+    lumilangcheck_holds_define(fail, "LUMILANG_LOCAL_MAX", "SET_KEYS_MAX")
+
+
+def test_repeat_count_max(fail):
+    """UI-51 - lumilangcheck.js, the schema and the renderer agree on the most copies a `repeat` builds."""
+    lumilangcheck_holds_define(fail, "LUMILANG_REPEAT_MAX_COUNT", "REPEAT_COUNT_MAX")
+    count = json.loads(SCHEMA.read_text())["$defs"]["node_repeat"]["properties"]["count"]
+    renderer = int(re.search(r"#define\s+LUMILANG_REPEAT_MAX_COUNT\s+(\d+)", (ENGINE / "lumilang_internal.h").read_text())[1])
+    if (count["minimum"], count["maximum"]) != (0, renderer):
+        fail(f"the schema's repeat count is {count['minimum']} to {count['maximum']}, the renderer's 0 to {renderer}")
+
+
 def test_look_faces(fail):
     """UI-66 - the glyph sizes lumilangcheck costs a turn by are the panel's faces."""
     fonts = ROOT / "lumilang" / "include" / "lumilang_fonts.h"
@@ -586,7 +600,7 @@ def main():
              test_node_union_is_disjoint, test_style_ref_union_is_disjoint,
              test_line_point_unions_are_disjoint, test_images_agree, test_icons_agree, test_looks_agree,
              test_manifest_motion_kinds_follow_the_model, test_depth_rule,
-             test_ease_slots, test_shapes_max, test_log_numbers,
+             test_ease_slots, test_shapes_max, test_set_keys_max, test_repeat_count_max, test_log_numbers,
              test_missing_library_refused)
     for t in tests:
         t(fail)
