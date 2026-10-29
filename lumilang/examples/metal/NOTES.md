@@ -1,115 +1,136 @@
 # metal
 
-Six metal finishes from one library, `_metal.py`, each on the control it belongs on: a brushed steel faceplate, a
-turned aluminium knob, a chrome bezel, a bead-blasted key, brass and copper pushbuttons, a polished level column.
-Every document is drawn on the round 240 twice: from the dark ladder in the dark theme, from the light ladder in the
-light theme (`metal-<finish>-r240.png`, `metal-<finish>-light.png`); `metal-gallery` puts the six dark ones on one page
-(`metal-sheet.png`).
+Two metal finishes from one library, `_metal.py`: a brushed steel faceplate and a turned aluminium knob. They are shown
+as a hi-fi amplifier front on one metal wall, in both themes (the picture, `metal-amp.png`, is the dark one), and side by side on
+a two-up sheet (`metal-sheet.png`). Every edge on either finish is a slope, not a cut.
 
 ## What this demonstrates
 
-- **Metal is read from a few cues, and each is a few boxes.** The kernel paints one ramp and one mark a node, so a
-  finish is the smallest stack that carries its cue, not a picture of the metal.
+- **Metal is read from a few cues, and each is a few boxes.** The kernel paints one ramp and one mark a node, so a finish
+  is the smallest stack that carries its cue, not a picture of the metal.
 - **Brushed steel: the highlight is stretched across the grain.** The grooves run along the plate and scatter light
   across it, so the light is a band (a three-stop ramp along the plate) and the grooves that catch it are rows of a
-  hashed intensity (`streaks`). One node. Without the mark the band alone is satin steel, which every chip draws.
-- **Turned aluminium: one lobe, seamless.** A conic ramp whose near and far stops are the same tone closes with no seam
-  and gives one lobe of light, brightest at twelve o'clock; pitch-2 `rings` are the lathe's grooves. Two lobes would
-  need a second period the kernel's ramp does not have (two conic nodes sum to one lobe), and `spokes` as lobes band
-  because a mark is not dithered. The pointer turns; the reflection does not, as a real one does not.
-- **Chrome: a hard horizon no ramp can draw.** The sky is a ramp from `cool` to the brightest tone; the ground is
-  polygons, because a box's `clip` cuts its polygons to its own radius, so a disc gets a circular horizon. The ground
-  is eight strips, each one blend over the glare: stacked translucent layers drift in hue on 5-6-5 pixels, so no pixel
-  takes more than one. A thin dark line under the horizon and a bright rim at the floor are what make it a mirror.
-- **A chamfer is two planes.** Mitred L-shaped polygons, the top and left faces lit and the bottom and right fallen
-  away, on a bead-blasted face (a ramp and grain only: soft sheen, no hard edge, every chip). A press turns the
-  chamfer over (a second pair, shown by an `opacity` look: a look cannot change a polygon's colour) and dims the face.
-- **Warm metals take the metal's colour in the highlight.** Brass is `bg` to `warn` to `bg` under `light` streaks;
-  copper is `heat`; the shadow is the theme's own dark, so the warm tint is a condition token, never a hex. A domed
-  cap is one radial ramp; a lit cap swaps its class and shows a halo of `fill_glow`.
-- **A polished column is shaded across its width.** The ramp runs across, so the column's height never changes it;
-  a streak runs up it and a glint rides its top, where the meniscus catches light. Dragging the groove sets the value
-  and lights the glint.
-- **The light is a ladder of tones, one per theme.** `Tones` names deep, low, body, high, sheen and glint once. The
-  neutral tokens reverse between themes, so a dark ladder in the light theme is the same metal in negative (a dark
-  reflection on pale steel); the light ladder puts the bright side back where the light is, and `warn`, `heat` and
-  `light` keep their metal while the shadow becomes the theme's `fg`.
-- **Text never sits on the grain.** A band's bright centre and its dark ends are both under one line of text, and a
-  line of white on brushed steel measured 1.6:1 at the band. The faceplate carries a reading window in the theme's own
-  card colour; the other finishes keep their labels on the ground or on a flat dial.
-- **The light moves in four ways, none of them the fill.** No fill key binds to state, so a moving reflection is a
-  small box beside the cache: a glint that crosses the faceplate every seven seconds (`g.uptime`), a glint that rides
-  the level's top, a chamfer that turns over under a finger, a lit cap with a halo.
+  hashed intensity (`streaks`). The rows are finer than they were (depth 6, with 4 of grain, from 11 and 3), so they read
+  as one grain and not as stripes of different greys. Without the mark the band alone is satin steel, which every chip
+  draws.
+- **The glint is a lobe, and it stops at the glass.** It crosses the plate every seven seconds as seven strips side by
+  side, brightest in the middle and none more than 40 % of the peak above its neighbour, each strip one blend a pixel
+  (stacked translucent layers drift in hue on 5-6-5 pixels). The reading window is above it, so the glint passes under
+  the window and never through the reading. A single polygon, which it was, has two straight edges and no way to fade.
+- **A screw is a dome with a cut in it.** A lit spot toward the light, a dark slot and, under it, the lit wall of the
+  cut that faces the light.
+- **Turned aluminium: one lobe, seamless, no crease.** A conic ramp whose near and far stops are the same tone closes
+  with no seam and gives one lobe of light, brightest at twelve o'clock; pitch-2 `rings` are the lathe's grooves. The
+  lobe's dark point is the face's own `body` tone, not its darkest, so the crease the ramp makes at six o'clock is a
+  step of a few levels, and a soft glint at the lit rim covers the crest at twelve. The pointer turns; the reflection
+  does not, as a real one does not.
+- **The knob steps down through a slope, not a ring.** The rim is the lobe at full contrast, the face at about half, and
+  between them a ring of the lobe at half strength over the rim. The edge between rim and face is two steps of a few
+  levels, a bevel, where it was one. The cap is a dish and not a ball: a wall ramped from dark at its
+  top to light at its foot, the way a hollow cut in a lit face shades, under a 1 px lip, and a flat floor a step in. No halo,
+  no hot spot; a bright ball in a dark glow reads as a bearing in a pit.
+- **A reading window is a cut with glass in it.** The bezel is a frame a step off the plate with a dark lip along its top and
+  left and a lit one along its lower and right edges, the way a cut in a plate faces the light; it is static, so it goes in
+  the wall's cache. The glass is a flat pane with a sheen over its upper half that is lighter at the top and falls to the
+  pane's own tone (a light ramp, not a step) and one soft glare strip leaning across its left third, clear of the reading.
+  The sheen and the glare are siblings of the text, so the ground the text is read against is the flat pane. A level bar
+  of ten cells under the reading is lit up to the volume, one `repeat` of a single cell bound to `vol`, so the window shows
+  the value twice, as a number and as a length.
+- **Print, not text laid on grain.** Text never sits on the grain: a band's bright centre and its dark ends are both
+  under a line of it, and a line of white on brushed steel measured 1.6:1 at the band. Readings sit in a window in the
+  glass's own ink (a dark pane, in either theme), and the legends are printed on the graphite plate (dark theme) or the
+  silver one (light theme), whose ladder keeps the whole panel a step or two from the ink. A second, lit copy of each
+  legend under it, for an engraved look, was tried and dropped: a label that is the colour of its ground cannot be
+  read, and nothing that grades text can tell it from a mistake.
+- **The light is a ladder of tones, one per theme.** `Tones` names deep, low, body, high, sheen, glint and scratch once. The
+  neutral tokens reverse between themes, so a dark ladder in the light theme is the same metal in negative; each theme
+  draws the ladder made for it. The plate behind the amplifier is `graphite`: dark with a band of `surface_3` in the dark
+  theme, pale silver in the light one.
+- **One light, from the upper left.** The band is at a quarter of the plate, the knob's lobe and glint are at twelve
+  o'clock, the screws' lit spots are upper left, the knob's shadow falls lower right.
 
-## The finishes
+## The documents
 
 | name | call | what it draws | fill level | for |
 |---|---|---|---|---|
-| `steel` | `steel_plate(width, height, tones, window)` + `shine()` | band-and-streaks plate, lit edge, rim, two screws, a reading window; a glint sweeping across | 2 (1 without the streaks) | a faceplate behind a reading |
-| `spun` | `turned_knob(key, size, tones)` | shadow, conic rim, conic face with rings, cap, glint; a pointer turned by `key`, a drag turns it | 2 (1: vertical ramps) | a knob |
-| `chrome` | `chrome_bezel(size, ring, tones)` | sky ramp, hard horizon, ground in strips, streaks, groove, dial | 1 (a ramp and polygons) | a bezel round a dial |
-| `bevel` | `edged_key(id, width, height, label, tones, invert)` | bead-blasted face, two-plane chamfer, a turned chamfer while held | 1 | a key |
-| `brass` | `pushbutton(...)` on `plate_of(brushed_steel(brass))` | brushed brass plate, a brass and a copper domed cap, a lit state with a halo | 2 for the plate, 1 for the caps | a pushbutton |
-| `level` | `tube_level(key, id, width, height, tones)` | groove, polished column shaded across, streak, a glint that rides the top | 1 | a level |
-| `gallery` | `gallery()` | the six finishes, each in a cell of its own, under one wall | 2 | seeing them together |
+| `steel` | `steel_plate(width, height, tones)` + `shine()` + `reading_window()` | band-and-streaks plate, lit edge, rim, two screws; a window the reading sits in; a feathered glint under it | 2 (1 without the streaks and the glint) | a faceplate behind a reading |
+| `spun` | `turned_knob(key, size, tones)` | shadow, conic rim, a slope ring, conic face with rings, a dished cap, a glint; a pointer turned by `key`, a drag turns it | 2 (1: vertical ramps) | a knob |
+| `amp` | `amplifier()` in `generate.py` | a graphite wall, four screws, a window (Master 62 %, a ten-cell level bar), the knob inside a printed scale of eleven ticks, four legends on a grid | 2 (1: the wall without streaks, the knob without conics) | the two finishes as one product |
+| `gallery` | `gallery()` | the faceplate and the knob side by side, each in a cell of its own, on the lit face | 2 | seeing them together |
 
 Fill level 1 is what an esp32c3 draws (ramps, grain, glow); level 2 adds the conic ramp and every mark. `tier` 1 is the
-documents an esp32c3 is sent, with the marks and the conic ramp left out and the shine dropped; `tier` 0 is a 1-bit
-panel's, with no glow either and the warm metals as steel. On two inks every finish reads as a shaded object: a
-dithered plate, a hollow ring with a black floor, keys with a black lower edge.
+document an esp32c3 is sent, with the marks, the conic ramp and the glint left out; `tier` 0 is a 1-bit panel's, with no
+glow either. The 1-bit tier was held to its rule (no glow) and not drawn again for this change.
 
 ## What it costs
 
 On the 240 round, emulated: an esp32c3 (no PSRAM) and an esp32s3 (PSRAM, the wall cached), retired instructions in
 millions, frames in brackets at 2.5 M a frame. First draw is the finish's own marginal cost over the bare lit face
 (9.57 M on the esp32c3, 9.02 M on the esp32s3); it is paid once on a board with PSRAM and again at every full redraw
-without. The figures are the document as sent: the esp32c3 columns draw it without its marks.
+without. The esp32c3 columns are the document as sent (no marks, no conic, no glint). Each cell is before the softening,
+then after.
 
-| finish | esp32c3 first draw | esp32c3 step | esp32s3 first draw | esp32s3 full redraw | esp32s3 step | heap | pool |
-|---|---|---|---|---|---|---:|---:|
-| `steel`, still | +2.31 (0.92) | label 0.44 (0.18) | +2.47 (0.99) | 0.51 (0.20) | label 0.14 (0.06) | 1.5 KB | 3.2 KB |
-| `steel`, with the shine | +2.76 (1.1) | **idle 1.12 (0.45) a frame; a sweep 2.1 (0.85) a frame** | +2.70 (1.1) | 0.64 (0.26) | idle 0.15 (0.06); sweep 0.27 (0.11) | 2.6 KB | 3.9 KB |
-| `spun` | +4.98 (2.0) | pointer 1.64 (0.66) | +5.51 (2.2) | 0.62 (0.25) | pointer 0.21 (0.08) | 1.7 KB | 3.0 KB |
-| `chrome` | +9.86 (3.9) | none: the reading is a label | +7.57 (3.0) | 2.80 (1.1) | none | 3.1 KB | 5.6 KB |
-| `bevel` (two keys) | +2.89 (1.2) | none | +2.62 (1.05) | 3.03 (1.2) | none | 3.3 KB | 3.7 KB |
-| `brass` | +5.85 (2.3) | lit to unlit 4.14 (1.7) | +5.86 (2.3) | 4.19 (1.7) | lit to unlit 1.83 (0.73) | 2.4 KB | 4.5 KB |
-| `level` | +1.67 (0.67) | drain 1.37 (0.55) | +1.53 (0.61) | 1.94 (0.78) | drain 0.88 (0.35) | 1.1 KB | 2.1 KB |
+| finish | esp32c3 first draw | esp32c3 step | esp32s3 first draw | esp32s3 step | wire | heap | pool |
+|---|---|---|---|---|---:|---:|---:|
+| `steel`, still | +2.57 (1.03), +2.70 (1.08) | label 0.48 (0.19), 0.48 (0.19) | +2.54 (1.02), +2.67 (1.07) | label 0.13 (0.05), 0.15 (0.06) | 2.3 KB, 3.1 KB | 1.5 KB, 2.0 KB | 3.9 KB, 5.0 KB |
+| `steel`, with the glint | not drawn | not drawn | +2.69 (1.08), +3.16 (1.26) | **idle 0.14 (0.06), 0.46 (0.18); sweep 0.44 (0.18), 0.92 (0.37) a frame** | 2.7 KB, 4.7 KB | 2.5 KB, 5.1 KB | 4.3 KB, 5.4 KB |
+| `spun` | +4.89 (1.96), +7.21 (2.88) | pointer 1.61 (0.64), 2.06 (0.82) | +5.51 (2.20), +7.88 (3.15) | pointer 0.19 (0.08), 0.20 (0.08) | 2.1 KB, 2.5 KB | 1.7 KB, 1.8 KB | 3.4 KB, 4.0 KB |
 
-Heap and pool are the document's, after the build, on the esp32c3 (the esp32s3 agrees to 3 %); a wall cached on a
-board with PSRAM is one 240 x 240 x 2 B copy, 115 KB, 460 KB at 480. The build, once: 0.6 to 1.5 frames.
+Each document's own cost, on the glass it is for, after the change: the wall is a full-page brushed fill, so it is most of
+the cost, and the marginal figure is over that bare wall.
+
+| document | glass | first draw, esp32s3 | first draw, esp32c3 (as sent) | step | wire | heap | pool |
+|---|---|---:|---:|---|---:|---:|---:|
+| `amp` | 480 x 320 | 38.4 M (15.4), host first draw +3.0 M, not re-measured on the emulated chip | 34.4 M (13.8), +13.5 over the wall | pointer 0.23 (0.09) on the esp32s3, 2.26 (0.90) on the esp32c3; no idle cost | 9.9 KB | 7.5 KB | 13.6 KB |
+| `gallery` | 640 x 320 | 52.4 M (20.9), +21.2 | 51.4 M (20.6), +18.4 (the esp32s3 without the glint: 47.1 M) | idle 0.75 (0.30), the glint crossing 1.3 (0.5) a frame | 7.3 KB | 6.7 KB | 9.9 KB |
+
+**What the softening costs.** The knob is the one that grows at the first draw: the slope ring is a second conic ramp of
+nearly the rim's size, 2.55 M at 20 mm, and the cap's seat a 0.53 M glow, so the knob costs 2.4 M more (0.95 frame) at
+the first draw on either chip and 0.4 M more (0.18 frame) a turn on the esp32c3, which redraws the kernel fill under the
+pointer; on the esp32s3 a turn is the same. The faceplate costs 0.13 M more at the first draw (the finer rows and the
+window above the glint). The glint is the expensive part and the only one that is paid again every frame: seven
+strips with four expressions each are 28 expressions read every frame, against 4, so a board with PSRAM pays 0.18 frame
+a frame while it idles (0.06 before) and 0.37 while the glint crosses (0.18 before), and 2.6 KB of heap more. It is the
+same kind of cost as before and scales with the strips: it belongs on a plate, which is why the amplifier does not carry
+one and the gallery's faceplate does, and why the esp32c3 document leaves it out. The wire grows by 2 KB with the strips'
+expressions.
+
+**What the window and the cap cost.** On the esp32c3 as sent the amplifier's first draw grows from 31.3 M to 34.4 M (12.5 to
+13.8 frames, +1.24) and a turn of the knob with its reading stays 2.7 M (1.07 frame); an idle frame is still 188
+instructions. The window adds a bezel of three boxes, a sheen ramp over half the pane, five glare strips, ten cells and a
+caption (nine nodes more than before, 1.8 KB of wire, 1.9 KB of heap, 2.6 KB of pool); the cap's two ramps cover
+about half the pixels of the seat's glow and the ball they replace. The cells are one `repeat`: ten separate boxes did not fit the 36 KB pool of the
+two small round boards.
 
 **Which layers are cheap as separate boxes.** A kernel fill costs by pixel, about 160 to 220 host instructions a pixel
-for a dithered ramp, 280 to 370 for a conic ramp with rings, about 270 for a glow: so a box under 30 mm square is 0.3 to 1
-frame once, drawn into the cache. Ranked by what a layer adds to the first draw (host, millions):
+for a dithered ramp, 280 to 370 for a conic ramp with rings, about 270 for a glow. Ranked by what a layer adds to the
+first draw (host, millions), before the softening where there is a figure and after:
 
 | layer | adds | what that is |
 |---|---:|---|
 | a faceplate's ramp, 26 x 14 mm | 2.06 | the one big box |
-| its streaks, its window, screws and rim | 0.60, 0.46 | a mark is about a quarter of its ramp |
-| the knob's conic rim, its conic face with rings | 3.12, 2.97 | a conic is 1.5 to 2 times a ramp |
-| its cap, glint and pointer | 0.59, 0.13 | small boxes: noise |
-| the chrome's sky ramp, 28 mm disc | 4.13 | the dearest layer of the six |
-| its ground: base, eight strips, line, rim, two streaks | 0.31, 0.77, 1.12 | polygons by area, 30 to 70 an area pixel |
-| eight strips against four | 0 | the strips' count costs wire and heap, not pixels |
-| a key's face, its chamfer, its turned chamfer | 1.22, 0.27, 0.09 | a key is a ramp |
-| a brass plate, a cap, the lit halo, a second cap | 2.54, 1.42, 2.16, 1.40 | the halo is a 17 mm glow |
-| a level's groove, fill, streak, glint | 0.98, 0.46, 0.04, 0.18 | a column is cheap |
+| its streaks | 0.59 (0.60) | a mark is about a quarter of its ramp, and the finer rows cost no more |
+| its screws and rim | 0.32 | small boxes |
+| its window | 0.29 (0.46 with screws and rim) | a card and two hairlines |
+| its glint, seven strips | 0.28 | one blend a pixel; the cost is the frames, not the first draw |
+| the knob's conic rim, 20 mm | 2.71 (3.12) | a conic is 1.5 to 2 times a ramp |
+| the slope ring | 2.55 (none) | the price of a bevel that is a slope |
+| its conic face with rings | 2.87 (2.97) | |
+| its dished cap, glint and pointer | the cap: about half the pixels of the seat and ball it replaces; 0.28, 0.13 | small boxes |
 
-Not cheap: a layer that is redrawn. A key, a pushbutton or a level cannot sit in the cache, so its ramp is drawn again
-at every full redraw (the "full redraw" column), and on an esp32c3 a step under a moving thing repaints the kernel fill
-under it: the knob's pointer costs 0.66 frame a turn there, so a dial turned every frame needs a PSRAM board. The shine
-is the same case at its worst: on an esp32c3 it needs the plate's kernel fill redrawn under the band each frame, 0.85
-frame, and it never idles below 0.45, so it is a PSRAM-board accent and the esp32c3 document leaves it out.
+Not cheap: a layer that is redrawn. On an esp32c3 a step under a moving thing repaints the kernel fill under it: the
+knob's pointer costs 0.82 frame a turn there, so a dial turned every frame needs a PSRAM board.
 
-Text over each finish, measured behind the glyphs against the colour drawn (WCAG, worst pixel of the label's box):
-7.2:1 or better in both themes, 14:1 on the flat dials and the lit ground. The two rows near the floor are the keys
-(7.2:1 dark, 10.2:1 light, Lc 84 and 75) and the faceplate window (8.3:1 dark).
+Text over each document, measured behind the glyphs against the colour drawn (worst pixel of the label's box):
+8.2:1 or better in both themes, 87 and above in APCA Lc in the dark theme and 75.6 and above in the light one. The
+tightest are the legends on the graphite plate (8.2:1, Lc 87) and the scale's "10" on the silver one (10.2:1, Lc 75.6).
+The readings sit on the glass at 13.5:1 in the dark theme and 10:1 in the light one.
 
 ## Look at
 
-A dark faceplate of brushed steel with a bright band stretched up its left third, two slotted screws and a dark reading
-window; a hi-fi knob with a lit top and a darker lower rim and a blue pointer; a ring of chrome, blue sky over a hard
-horizon and a grey floor, round a dark dial; two graphite keys with a bright upper-left edge; a gold plate with a lit
-and an unlit domed button, copper beside brass; a steel tube in a groove with a bright glint on the column's top. In
-the light theme the same six are pale: a silver plate, a silver knob, a chrome ring with a darker sky, pale keys with a
-dark lower edge, a dark brass plate, a bright tube in a dark groove.
+A dark plate of brushed graphite, finely grained, with a display window at the upper left, set in a bezel that is lit along its
+lower edge, a glassy dark pane in it (Master, 62 % large, a ten-cell level bar lit to six cells, a faint glare at its left),
+a turned-aluminium knob at the right whose lobe of light fades at twelve o'clock and whose rim slopes into its face to a dished cap at its centre, a
+blue pointer, a printed scale of eleven ticks round it with 0 and 10 at its ends, and legends beneath; four screws in the
+corners. The light theme is the same on pale silver with a dark display. On the sheet, a steel faceplate with a soft glare
+at its upper right that fades out under the window, and the knob beside it.

@@ -294,10 +294,10 @@ this and see what it looks like".
   sky, precipitation mark and icon follow one condition. Each draws on a round 240 and a 480x320, text
   only on the ground or a flat chip, and has a `-c3` twin without marks for the esp32c3; `NOTES.md` gives each layer's
   reason and cost.
-- `metal/` — six metal finishes from `_metal.py`, each on one control: a brushed steel faceplate (the highlight a
-  band across the grain), a turned aluminium knob, a chrome bezel with a hard horizon, a bead-blasted key with a
-  mitred chamfer, brass and copper pushbuttons, a polished level column whose glint rides the reading. A ladder of
-  theme tokens per theme, the static metal in one `cache` box, each finish's cost in frames in `NOTES.md`.
+- `metal/` — two metal finishes from `_metal.py`: a brushed steel faceplate (the highlight a band across the grain, a
+  glint that fades out under the reading window, a bezelled window with a level bar) and a turned aluminium knob (a lobe of light, a rim that slopes into
+  the face, a dished cap). Shown as a hi-fi amplifier front on one metal wall, in both themes, and as a two-up sheet. A ladder of theme
+  tokens per theme, the static metal in one `cache` box, each finish's cost in frames in `NOTES.md`.
 - `thermostat/` — a thermostat: `drag.angle` over a 270-degree gesture range
   onto 16-30 °C in 0.5 steps, the ring an `arc`, the dot's `at` the inverse
   mapping, a dead zone at the centre; + and - keys whose `set` computes
