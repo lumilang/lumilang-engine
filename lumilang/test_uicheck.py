@@ -485,6 +485,29 @@ def test_exemptions(fail):
              "that disappears from the output is an exemption nobody reviews")
 
 
+def test_touch_numbers(fail):
+    """The 7 mm, the 2 mm and the rounding slack are lumilang-tools' touch.json, the file lumilangcheck reads: changing it changes this checker. @req UI-2"""
+    nine = _shaped([_target("nine", 20, 20, 59, 59)])         # 9 mm at 167 dpi
+    apart = _shaped([_target("left", 20, 20, 59, 59), _target("right", 99, 20, 59, 59)])   # 3 mm between them
+    def seen(screen, rule):
+        return any(finding.rule == rule for finding in uicheck.run(screen))
+    if seen(nine, "TOUCH-1") or seen(apart, "TOUCH-3"):
+        fail("a 9 mm target 3 mm from its neighbour is inside the floors in touch.json")
+    saved = dict(uicheck.TOUCH)
+    try:
+        uicheck.TOUCH["min_target_mm"] = 10
+        uicheck.TOUCH["min_gap_mm"] = 4
+        if not (seen(nine, "TOUCH-1") and seen(apart, "TOUCH-3")):
+            fail("raising min_target_mm and min_gap_mm in touch.json must raise TOUCH-1 and TOUCH-3: the checker kept its own numbers")
+        uicheck.TOUCH.update(saved)
+        uicheck.TOUCH["round_slack_px"] = 0
+        if uicheck.Panel({"w": 320, "h": 240, "dpi": 167}).px(7) != 47:
+            fail("round_slack_px in touch.json must decide how 7 mm at 167 dpi (46.02 px) rounds")
+    finally:
+        uicheck.TOUCH.clear()
+        uicheck.TOUCH.update(saved)
+
+
 def test_exit_rule(fail):
     """Rule 18, inverted: the exit is the system's and an app must not draw
     one. `back` and `close` stay the app's."""
@@ -1090,7 +1113,7 @@ def main():
         bad.append(msg)
 
     for t in (test_hit_model, test_hit_shapes, test_geometry, test_clipping, test_fixtures,
-              test_exemptions, test_exit_rule, test_swipe_claims,
+              test_exemptions, test_exit_rule, test_touch_numbers, test_swipe_claims,
               test_scrolling,
               test_scroll_state,
               test_millimetres_agree, test_derived_documents,

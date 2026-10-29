@@ -47,6 +47,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import uihit   # a hit shape's pixel test and geometry (UI-88)
 
+# The touch floors and the rounding of a millimetre length are lumilang-tools' touch.json, which lumilangcheck reads too.
+TOUCH = json.loads((Path(__file__).resolve().parent.parent / "lumilang-tools/packages/lumilangcheck/touch.json").read_text())
+
 # --------------------------------------------------------------------- model
 
 
@@ -521,7 +524,7 @@ class Panel:
         """
         raw = Fraction(str(mm)) * self.dpi / Fraction("25.4")
         down = int(raw)
-        return down if raw - down <= Fraction(1, 20) else down + 1
+        return down if raw - down <= Fraction(str(TOUCH["round_slack_px"])) else down + 1
 
     def mm(self, px):
         return px * 25.4 / self.dpi
@@ -916,38 +919,39 @@ def check_ids(s):
     return out
 
 
-def check_size_floor(s, floor_mm=7.0):
-    """TOUCH.md rule 1: a target is at least 7 mm on the glass."""
+def check_size_floor(screen, floor_millimetres=None):
+    """TOUCH.md rule 1: a target is at least touch.json's min_target_mm (7) on the glass."""
+    floor_millimetres = float(TOUCH["min_target_mm"]) if floor_millimetres is None else floor_millimetres
     out = []
-    floor = s.panel.px(floor_mm)
-    for w in s.targets:
-        if w.realiser is not None:
+    floor = screen.panel.px(floor_millimetres)
+    for target in screen.targets:
+        if target.realiser is not None:
             continue        # graded once against the template. @req UI-15
         # The rect a drag can bring onto the glass, not the rect on it now.
         # Inside a scrolling container these differ, and grading the second
         # fails a correct row for being scrolled halfway past.
-        _, _, vw, vh = w.reachable_rect(s.panel)
+        _, _, visible_width, visible_height = target.reachable_rect(screen.panel)
         # A shaped target is measured by the widest disc it holds (UI-88): the same number as the short side of a
         # rectangle, and a star's thin arm adds nothing to it.
-        small = w.pole(s.panel)[2] if w.shaped else min(vw, vh)
+        small = target.pole(screen.panel)[2] if target.shaped else min(visible_width, visible_height)
         if small >= floor:
             continue
-        got = s.panel.mm(small)
-        msg = (f"{vw}x{vh} px is {got:.1f} mm on its short side; the floor is "
-               f"{floor_mm} mm ({floor} px at {s.panel.dpi} dpi)")
-        if w.shaped:
-            msg = (f"the widest disc its hit shape holds is {small:.0f} px, {got:.1f} mm; the floor is "
-                   f"{floor_mm} mm ({floor} px at {s.panel.dpi} dpi)")
-        if w.outline:
+        got = screen.panel.mm(small)
+        message = (f"{visible_width}x{visible_height} px is {got:.1f} mm on its short side; the floor is "
+               f"{floor_millimetres} mm ({floor} px at {screen.panel.dpi} dpi)")
+        if target.shaped:
+            message = (f"the widest disc its hit shape holds is {small:.0f} px, {got:.1f} mm; the floor is "
+                   f"{floor_millimetres} mm ({floor} px at {screen.panel.dpi} dpi)")
+        if target.outline:
             # A polygon has no default pad (UI-88): a warning that names the size and the way out, not an error.
-            out.append(Finding("advice", "TOUCH-1", w.name,
-                               msg.replace("hit shape", "outline") + "; give it `zone.pad` (`drag.zone.pad` on a drag) to grow it"))
+            out.append(Finding("advice", "TOUCH-1", target.name,
+                               message.replace("hit shape", "outline") + "; give it `zone.pad` (`drag.zone.pad` on a drag) to grow it"))
             continue
-        if _excused(w, "TOUCH-1"):
-            out.append(Finding("advice", "TOUCH-1", w.name,
-                               msg + f" — excused: {w.note}"))
+        if _excused(target, "TOUCH-1"):
+            out.append(Finding("advice", "TOUCH-1", target.name,
+                               message + f" — excused: {target.note}"))
         else:
-            out.append(Finding("error", "TOUCH-1", w.name, msg))
+            out.append(Finding("error", "TOUCH-1", target.name, message))
     return out
 
 
@@ -1298,7 +1302,7 @@ def check_routes(s):
     return out
 
 
-def check_separation(s, gap_mm=2.0):
+def check_separation(screen, gap_millimetres=None):
     """TOUCH.md rule 3: at least 2 mm between two tappable edges.
 
     Two targets each comfortably over the floor, flush against each other,
@@ -1311,29 +1315,30 @@ def check_separation(s, gap_mm=2.0):
     findings for one design decision, and forty-four findings about one thing
     is a checker nobody reads to the end of.
     """
+    gap_millimetres = float(TOUCH["min_gap_mm"]) if gap_millimetres is None else gap_millimetres
     out = []
-    need = s.panel.px(gap_mm)
-    acts = s.on_glass
+    need = screen.panel.px(gap_millimetres)
+    acts = screen.on_glass
     close = []
-    for i, a in enumerate(acts):
-        for b in acts[i + 1:]:
-            if a.is_ancestor_of(b) or b.is_ancestor_of(a):
+    for index, first in enumerate(acts):
+        for second in acts[index + 1:]:
+            if first.is_ancestor_of(second) or second.is_ancestor_of(first):
                 continue
-            if _shared(s, a, b) > 0:
+            if _shared(screen, first, second) > 0:
                 continue                      # check_overlap owns this one
-            d = _distance(s, a, b)
-            if d < need:
-                close.append((d, a, b))
+            distance = _distance(screen, first, second)
+            if distance < need:
+                close.append((distance, first, second))
     if not close:
         return out
     close.sort(key=lambda c: c[0])
-    d, a, b = close[0]
+    distance, first, second = close[0]
     excused = all(_excused(x, "TOUCH-3") for _, x, _ in close)
     out.append(Finding("advice" if excused else "error", "TOUCH-3", "",
                        f"{len(close)} pair(s) of targets are closer than "
-                       f"{gap_mm} mm ({need} px); the tightest is "
-                       f"{a.name or '?'}/{b.name or '?'} at {d:.0f} px "
-                       f"({s.panel.mm(d):.1f} mm)"))
+                       f"{gap_millimetres} mm ({need} px); the tightest is "
+                       f"{first.name or '?'}/{second.name or '?'} at {distance:.0f} px "
+                       f"({screen.panel.mm(distance):.1f} mm)"))
     return out
 
 
