@@ -123,8 +123,8 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `lumilang_global.inc` — keys the host feeds (`s_global`), read where a document declares them in `globals`, and the patch a moved one triggers; not a key a document writes.
 - `lumilang_press.inc` — press ownership: which one gesture a press is (a drag's, a hold's, a tap's) and which nodes answer one; not the drag, the tap or the grab area.
 - `lumilang_set.inc` — the `set` action a tap fires and the `emit` that reports it; not a drag.
-- `lumilang_hit.inc` — a node's `hit` shape: the pieces compiled once into a blob, `LV_EVENT_HIT_TEST` answering from it, the dump's `hit`; not a grab pad (a shaped node takes none).
-- `lumilang_zone.inc` — a widget's pressable area: `grab`, `zone.pad`, exclusions, the pad redirect; not the drag itself.
+- `lumilang_hit.inc` — a node's `hit` shape: the pieces compiled once into a blob, `LV_EVENT_HIT_TEST` answering from it; not a grab pad (a shaped node takes none).
+- `lumilang_zone.inc` — a widget's pressable area: `grab`, `zone.pad`, exclusions, the pad redirect, the dump's `hit` and `pad`; not the drag itself.
 - `lumilang_drag.inc` — the drag gesture: press, move, release, its ease and readout; not a grab area or local storage.
 - `lumilang_scene3d.inc` — a `shapes` group with a `camera`: its 3D items projected, culled, shaded, sorted, drawn and pressed on the panel, and the scene limits; not a 2D shape.
 - `lumilang_python.inc` — a document's `script` (PLG-102, only under PANEL_PYTHON): its start, stop, frame timer and the state it reads and writes; not the interpreter (`plugin/caps/cap_python`).

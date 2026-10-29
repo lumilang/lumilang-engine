@@ -119,6 +119,34 @@ bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad)
     return true;
 }
 
+/* A polygon target: its outline in px of its box, and the pad round it. */
+/* @cost O(pts) per dump; pts <= LUMILANG_LINE_MAX_POINTS */
+static void outline_json(lv_obj_t *obj, const line_draw_t *ld, FILE *out)
+{
+    fprintf(out, ",\"outline\":[");
+    for (int i = 0; i < ld->n; i++) fprintf(out, "%s%d,%d", i ? "," : "", (int) ld->pt[i].x, (int) ld->pt[i].y);
+    fprintf(out, "],\"pad\":%d", (int) zone_pad(obj));
+}
+
+/* A shaped node's pieces for the tree dump, in box units: [{"poly":[x,y,...]},{"circle":[cx,cy,r]},{"ellipse":[cx,cy,rx,ry]}]. */
+/* @cost O(pieces x pts) per dump; pieces <= HIT_MAX_PIECES, pts <= HIT_MAX_VERTS */
+void lumilang_node_hit_json(lv_obj_t *obj, FILE *out)
+{
+    const int16_t *q = hit_blob_of(obj);
+    const line_draw_t *ld = hit_is_polygon(obj) ? line_draw_of(obj) : NULL;
+    if (ld) outline_json(obj, ld, out);
+    if (ld || !q) return;
+    fputs(",\"hit\":[", out);
+    for (int k = 0, left = *q++; k < left; k++) {
+        int kind = q[0] & 15, n = q[0] >> 4, len = kind == HIT_POLY ? 2 * n : kind == HIT_CIRCLE ? 3 : 4;
+        fprintf(out, "%s{\"%s\":[", k ? "," : "", kind == HIT_POLY ? "poly" : kind == HIT_CIRCLE ? "circle" : "ellipse");
+        for (int i = 0; i < len; i++) fprintf(out, "%s%d", i ? "," : "", q[1 + i]);
+        fputs("]}", out);
+        q += 1 + len;
+    }
+    fputc(']', out);
+}
+
 /* Whether a 3D item's target shows its item at p. */
 static bool zone_on3d(const zone_kind_t *k, lv_point_t p)
 {
@@ -182,8 +210,8 @@ static zone_box_t zone_clip(lv_obj_t *o) { (void) o; return (zone_box_t) { 0, 0,
 /* One press's walk: the point, the 7 mm floor, and the pad no target exceeds (the largest stated one, or the floor). */
 typedef struct { lv_point_t p; int32_t floor, span; } zone_press_t;
 
-/* @cost O(pieces x vertices) per candidate; <= HIT_MAX_PIECES x HIT_MAX_VERTS, or a polygon target's points */
 /* o, which answers a press, joins the candidates if its drawn area or grab pad holds p; `cut` as zone_walk()'s. */
+/* @cost O(pieces x vertices) per candidate; <= HIT_MAX_PIECES x HIT_MAX_VERTS, or a polygon target's points */
 static void zone_consider(lv_obj_t *o, const zone_kind_t *k, lv_point_t p, int32_t floor, const zone_box_t *cut)
 {
     lv_area_t area, vis;
@@ -285,7 +313,9 @@ static void zone_suppress(lv_obj_t *o)
     s_arb.sup[s_arb.nsup++] = o;
 }
 
+/* lumilang_drag.inc's: a tap's press handed to the drag drawn under it. */
 static void drag_handover_arm(lv_obj_t *tap, lv_obj_t *target);
+static void drag_handover_off(void);
 
 /* The top-level node LVGL found at `point` (a sheet keeps its own), or on the screen; a screen of one child that does not
  * answer gathers the same either way, so it skips LVGL's search. */
@@ -304,7 +334,7 @@ static lv_obj_t *zone_root_at(lv_point_t point)
 /* @cost O(depth) per press; depth <= LUMILANG_MAX_DEPTH, a node's ancestors, then zone_walk's own walk */
 static void zone_gather(lv_point_t p)
 {
-    s_poly_pad = NULL;
+    s_padded_polygon = NULL;
     lv_obj_t *root = zone_root_at(p);
     s_arb.n = 0;
     s_arb.full = false;
@@ -336,7 +366,7 @@ static lv_point_t zone_pad_win(lv_obj_t *won, lv_point_t at)
 {
     lv_point_t q = at;
     if (hit_is_polygon(won)) {
-        polygon_pad_for(won);
+        polygon_pad_for(won, zone_pad(won));
     } else {
         lv_area_t box;
         lv_obj_get_coords(won, &box);
@@ -369,8 +399,6 @@ static lv_indev_read_cb_t s_zone_inner;
 static lv_point_t s_zone_move;
 static bool s_zone_down;
 
-static void drag_handover_off(void);
-
 /* @cost O(cands x cands x depth) per input read; as zone_shift, once a press */
 static void zone_read(lv_indev_t *in, lv_indev_data_t *d)
 {
@@ -381,7 +409,7 @@ static void zone_read(lv_indev_t *in, lv_indev_data_t *d)
         drag_handover_off();
         s_zone_move = zone_shift(d->point);
     }
-    if (!down) s_poly_pad = NULL;
+    if (!down) s_padded_polygon = NULL;
     if (down || s_zone_down) {
         d->point.x += s_zone_move.x;
         d->point.y += s_zone_move.y;

@@ -6,7 +6,8 @@
 
 #include "lumilang_hit_math.h"
 
-static lv_obj_t *s_poly_pad;   /* the polygon the pad redirect chose for this press (lumilang_zone.inc) */
+static lv_obj_t *s_padded_polygon;   /* the polygon the pad redirect chose for this press (lumilang_zone.inc) */
+static int32_t s_padded_polygon_pixels;   /* and the pad it was handed */
 
 #define HIT_WORDS_MAX (1 + HIT_MAX_PIECES * (1 + 2 * HIT_MAX_VERTS))
 
@@ -39,7 +40,7 @@ static void polygon_hit_cb(lv_event_t *e)
     lv_hit_test_info_t *info = lv_event_get_param(e);
     lv_area_t a;
     lv_obj_get_coords(o, &a);
-    info->res = polygon_covers(o, info->point->x - a.x1, info->point->y - a.y1, o == s_poly_pad ? zone_pad(o) : 0);
+    info->res = polygon_covers(o, info->point->x - a.x1, info->point->y - a.y1, o == s_padded_polygon ? s_padded_polygon_pixels : 0);
 }
 
 static bool hit_is_polygon(lv_obj_t *o)
@@ -47,20 +48,12 @@ static bool hit_is_polygon(lv_obj_t *o)
     return event_dsc_of(o, polygon_hit_cb) != NULL;
 }
 
-/* The pad redirect chose o for this press: its pad ring is now part of the click area. */
-static void polygon_pad_for(lv_obj_t *o)
+/* The pad redirect chose `polygon` for this press: its pad ring, `pad` px, is now part of the click area. */
+static void polygon_pad_for(lv_obj_t *polygon, int32_t pad)
 {
-    s_poly_pad = o;
-    lv_obj_set_ext_click_area(o, zone_pad(o));
-}
-
-/* A polygon target: its outline in px of its box, and the pad round it. */
-/* @cost O(pts) per dump; pts <= LUMILANG_LINE_MAX_POINTS */
-static void outline_json(lv_obj_t *obj, const line_draw_t *ld, FILE *out)
-{
-    fprintf(out, ",\"outline\":[");
-    for (int i = 0; i < ld->n; i++) fprintf(out, "%s%d,%d", i ? "," : "", (int) ld->pt[i].x, (int) ld->pt[i].y);
-    fprintf(out, "],\"pad\":%d", (int) zone_pad(obj));
+    s_padded_polygon = polygon;
+    s_padded_polygon_pixels = pad;
+    lv_obj_set_ext_click_area(polygon, pad);
 }
 
 static void hit_free_cb(lv_event_t *e)
@@ -207,23 +200,4 @@ static void apply_hit(ctx_t *c, lv_obj_t *o, lumiv_t node)
     lv_obj_add_flag(o, LV_OBJ_FLAG_ADV_HITTEST);
     lv_obj_add_event_cb(o, hit_cb, LV_EVENT_HIT_TEST, blob);
     lv_obj_add_event_cb(o, hit_free_cb, LV_EVENT_DELETE, blob);
-}
-
-/* A shaped node's pieces for the tree dump, in box units: [{"poly":[x,y,...]},{"circle":[cx,cy,r]},{"ellipse":[cx,cy,rx,ry]}]. */
-/* @cost O(pieces x pts) per dump; pieces <= HIT_MAX_PIECES, pts <= HIT_MAX_VERTS */
-void lumilang_node_hit_json(lv_obj_t *obj, FILE *out)
-{
-    const int16_t *q = hit_blob_of(obj);
-    const line_draw_t *ld = hit_is_polygon(obj) ? line_draw_of(obj) : NULL;
-    if (ld) outline_json(obj, ld, out);
-    if (ld || !q) return;
-    fputs(",\"hit\":[", out);
-    for (int k = 0, left = *q++; k < left; k++) {
-        int kind = q[0] & 15, n = q[0] >> 4, len = kind == HIT_POLY ? 2 * n : kind == HIT_CIRCLE ? 3 : 4;
-        fprintf(out, "%s{\"%s\":[", k ? "," : "", kind == HIT_POLY ? "poly" : kind == HIT_CIRCLE ? "circle" : "ellipse");
-        for (int i = 0; i < len; i++) fprintf(out, "%s%d", i ? "," : "", q[1 + i]);
-        fputs("]}", out);
-        q += 1 + len;
-    }
-    fputc(']', out);
 }
