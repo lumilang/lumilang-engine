@@ -5,7 +5,8 @@ never handed sizes that ask for each other: the B-F03 corpus documents, which ma
 two 50% boxes in a hugging col are 0/0 alone and 50/50 beside a 100 px sibling, two bound 60% ones beside a
 20 px one are 12/12, where they grew without end, and a `min_height` or a grid leaves such a share a share, and a slider
 of the widest range, tapped far past either end of its short track, reports that end (not the other), and an arc or a
-scale over a range of millions draws what the same range scaled down draws.
+scale over a range of millions draws what the same range scaled down draws, and an arc, bar, slider or needle that
+eases across a jump of millions settles on the value it was given.
 
     python3 lumilang/test_hostile_render.py      (`python3 lumilang/render_harness/build.py` first)
 
@@ -124,6 +125,36 @@ def wide_range_fails():
         fails.append(f"a vertical scale of 121 ticks over 0..99,999,999 is {many} px wide, not as wide as one of 2 ticks")
 
 
+def jump_text(top):
+    """An arc, a bar, a slider and a needle on one value over 0..`top`."""
+    value = '{"$":"v","min":0,"max":%d}' % top
+    return ('{"lumilang":1,"root":{"type":"col","width":"fill","height":"fill","justify":"center","align":"center","children":['
+            '{"type":"arc","id":"a","width":160,"height":160,"value":%s},{"type":"bar","id":"b","width":300,"height":20,"value":%s},'
+            '{"type":"slider","id":"s","width":300,"height":20,"value":%s},{"type":"line","id":"n","width":120,"height":120,'
+            '"needle":{"value":%s,"length":45,"from":0,"to":270}}]}}' % ((value,) * 4))
+
+
+def settled(text, values):
+    """The PNG of `text` once it went through the bound values `values` in turn, 100 ms apart, and the last ease ran out."""
+    with tempfile.TemporaryDirectory() as folder:
+        doc, out, states = (Path(folder) / name for name in ("doc.lumi.json", "o.png", "states.json"))
+        doc.write_text(text)
+        states.write_text("[" + ",".join('{"v":%d}' % value for value in values) + "]")
+        renders(doc, "480x480", None, ("--state", str(states), "--step-ms", "100", "--tick", "5000"), out)
+        return out.read_bytes() if out.exists() else b""
+
+
+def eased_jump_fails():
+    # LVGL's animation paths multiply step * (end - start) in int32: a jump of 2^21 or more settled on a wrong value (#3657).
+    for top in (4000, 4000000, 500000000):
+        text, high = jump_text(top), top * 3 // 4
+        # Three retargets 100 ms apart make a steady period: the follow role's curve, not the value role's.
+        for name, path, loaded in (("up", (0, high), (high,)), ("down", (high, 0), (0,)),
+                                   ("up in steps", (0, high // 3, high // 3 * 2, high), (high,))):
+            if not (eased := settled(text, path)) or eased != settled(text, loaded):
+                fails.append(f"the arc, bar, slider and needle over 0..{top:,} eased {name} across a jump of {high:,} do not settle where a load of it draws")
+
+
 def main():
     if not BIN.exists():
         print(f"test_hostile_render: {BIN} is not built; run python3 lumilang/render_harness/build.py", file=sys.stderr)
@@ -141,9 +172,10 @@ def main():
         if (got := slider_value(x)) is None or abs(got - want) > 1e3:
             fails.append(f"a tap at x={x} on a slider of range +-{WIDEST} reports {got}, not {want}")
     wide_range_fails()
+    eased_jump_fails()
     for f in fails:
         print(f"FAIL  {f}")
-    print(f"test_hostile_render: {13 + len(SHARES)} renders, {len(fails)} failure(s)")
+    print(f"test_hostile_render: {31 + len(SHARES)} renders, {len(fails)} failure(s)")
     return 1 if fails else 0
 
 

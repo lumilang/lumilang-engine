@@ -631,9 +631,42 @@ static uint32_t follow_step(uint32_t *last_ms, uint16_t *interval_ms)
     return period;
 }
 
+/* LVGL's paths multiply step * jump in int32 and wrap from a jump of 2^21 (#3657): from 2^20 the curve is asked on a 2^20 unit. @req SEC-22 */
+#define ANIMATION_WIDE_SHIFT 20
+
+static int32_t animation_wide(const lv_anim_t *animation, lv_anim_path_cb_t path)
+{
+    lv_anim_t unit = *animation;
+    unit.start_value = 0;
+    unit.end_value = 1 << ANIMATION_WIDE_SHIFT;
+    int64_t along = path(&unit);
+    int64_t jump = (int64_t) animation->end_value - animation->start_value;
+    return (int32_t) (animation->start_value + ((along * jump) >> ANIMATION_WIDE_SHIFT));
+}
+
+static int32_t animation_wide_value(const lv_anim_t *animation)
+{
+    return animation_wide(animation, LUMILANG_LV_PATH(LUMILANG_ROLE_VALUE_CURVE));
+}
+
+static int32_t animation_wide_follow(const lv_anim_t *animation)
+{
+    return animation_wide(animation, LUMILANG_LV_PATH(LUMILANG_ROLE_FOLLOW_CURVE));
+}
+
+/* Only a bound value's sweep spans millions, and it runs the value or the follow role's curve; any other keeps LVGL's path. */
+static lv_anim_path_cb_t animation_wide_path_of(lumilang_curve_t curve)
+{
+    if (curve == LUMILANG_ROLE_FOLLOW_CURVE) return animation_wide_follow;
+    return curve == LUMILANG_ROLE_VALUE_CURVE ? animation_wide_value : NULL;
+}
+
 static void anim_run(void *var, lv_anim_exec_xcb_t cb, int32_t from, int32_t to,
                      lumilang_motion_t m, uint32_t delay_ms)
 {
+    int64_t jump = (int64_t) to - from;
+    bool millions = jump >= 1 << ANIMATION_WIDE_SHIFT || jump <= -(1 << ANIMATION_WIDE_SHIFT);
+    lv_anim_path_cb_t wide = millions ? animation_wide_path_of(m.curve) : NULL;
     lv_anim_t a;
     lv_anim_init(&a);
     lv_anim_set_var(&a, var);
@@ -641,7 +674,7 @@ static void anim_run(void *var, lv_anim_exec_xcb_t cb, int32_t from, int32_t to,
     lv_anim_set_values(&a, from, to);
     lv_anim_set_duration(&a, m.ms);
     lv_anim_set_delay(&a, delay_ms);
-    lv_anim_set_path_cb(&a, anim_path_of(m.curve));
+    lv_anim_set_path_cb(&a, wide ? wide : anim_path_of(m.curve));
     lv_anim_start(&a);
 }
 
