@@ -18,7 +18,9 @@ the group's eased `binding`, a component's scoped keys and a `/` key (#1608). NE
 draws what its grid written out draws, colour, `at` and `hidden` from both indexes. INREPEAT: a group inside a repeat of cells, hidden by
 the repeat's own binding, draws what its box twin draws, built fresh and patched. HUGGED: a group with an `expr` share
 in a hugging box whose other child a `$` hides, the box built again by the patch and laid out before the patch commits
-its state, draws what a fresh build of the new state draws, not the old state's picks (#3091).
+its state, draws what a fresh build of the new state draws, not the old state's picks (#3091). AS: an `as` repeat of 100
+instances holding three children (one a repeat) draws its 500 shapes written out, which the 255 entries of a group's repeat
+table allow only if each instance's children find their instance's entry, and two such repeats of one name and count in a group do the same.
 Needs `python3 lumilang/render_harness/build.py`.
 """
 import argparse
@@ -257,6 +259,29 @@ def in_repeat(tmp):
         check(patched is not None and patched == group[1], f"{display}: a patched group inside a repeat draws other than a fresh build")
 
 
+def as_repeat(directory):
+    """AS: instance b of an `as` repeat holds a line, a repeat of three lines and a line; its entry in the group's repeat
+    table (255 at most) is found by the children after the first, so 100 instances draw 500 shapes, as written out do."""
+    def tick(x, y0, y1, at=None):
+        return dict({"type": "line", "class": "rim", "points": [[{"expr": x}, y0], [{"expr": x}, y1]]}, **({"at": at} if at else {}))
+    def instance(base):
+        return [tick(f"b + {base + 0.5}", 5, 30), {"type": "repeat", "count": 3, "children": [tick(f"b + {base + 0.2}", 35, 60, {"x": {"expr": "i * 0.2"}, "y": 0})]},
+                tick(f"b + {base + 0.1}", 65, 95)]
+    def document_of(siblings):
+        kids = [{"type": "repeat", "count": 100 // siblings, "as": "b", "children": instance(100 // siblings * sibling)}
+                for sibling in range(siblings)]
+        return {"lumilang": 1, "id": "as_repeat", "classes": CLASSES, "root": {"type": "box", "width": "fill", "height": "fill", "children": [
+            {"type": "shapes", "width": "fill", "height": "fill", "children": kids}]}}
+    for siblings in (1, 2):
+        grouped = document_of(siblings)
+        flat = written_out(grouped)
+        check(len(flat["root"]["children"][0]["children"]) == 500, "the `as` repeats did not write out to 500 lines")
+        for display in ("colour", "mono"):
+            drawn = render(directory, f"as-{siblings}", grouped, {}, display)
+            check(drawn is not None and drawn == render(directory, f"as-{siblings}-written", flat, {}, display),
+                  f"{display}: {siblings} `as` repeat(s) of three children draw other than their lines written out")
+
+
 def hugged(tmp):
     """HUGGED (#3091): a hugging box holding a gate `a` hides and a group whose share is an `expr` is built again by the
     patch and laid out inside it; the group's `$` pick and `hidden` read the patched state, as a fresh build does."""
@@ -331,6 +356,7 @@ def main():
     keyed(tmp, random.Random(1608))
     nested_grid(tmp)
     in_repeat(tmp)
+    as_repeat(tmp)
     hugged(tmp)
     print(f"test_shapes: {len(FAILS)} failure(s)" if FAILS else "test_shapes: ok")
     return 1 if FAILS else 0

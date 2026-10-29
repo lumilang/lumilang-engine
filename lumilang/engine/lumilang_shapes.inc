@@ -138,6 +138,7 @@ struct shapes_s {
                                        * shape_fine()). In padding */
     lv_color_t outline;
     uint8_t cap_runs;                 /* runs' tables, after bind[] in this block (group_runs()): in padding */
+    uint8_t repeat_from;              /* shapes_rep_of() reads rep[] from here: an `as` repeat's instance has none before it. In padding */
     uint16_t *ord;                    /* cap_order, in this block until it grows; a run of a repeat's instances one shape */
     shape_st_t *st;                   /* the static shapes, then the ones that read something */
     shapes_rep_t *rep;                /* n_rep repeats the records were built in */
@@ -3334,15 +3335,15 @@ static bool shape_room(void **arr, uint16_t *cap, uint16_t n, size_t size)
 }
 
 /* 1 + the entry of `sh`'s repeat in g->rep, added if new; 0 if it is in none, or with no room for one. */
-/* @cost O(reps) per call; reps = a group's repeat records (<= 255 entries each) */
+/* @cost O(entries) per call; entries = one `as` instance's (g->repeat_from), else a group's repeat records (<= 255) */
 static uint8_t shapes_rep_of(shapes_t *g, const shape_t *sh, const ctx_t *c)
 {
     if (!sh->total) return 0;
     shapes_rep_t e = { sh->rbind, sh->total, c->outer_i, c->outer_as, c->outer_total, s_build_run };
-    for (uint8_t k = 0; k < g->n_rep; k++) {
-        const shapes_rep_t *r = &g->rep[k];
-        if (r->rbind == e.rbind && r->total == e.total && r->oi == e.oi && r->as == e.as && r->ot == e.ot && r->run == e.run)
-            return (uint8_t) (k + 1u);
+    for (uint8_t entry = g->repeat_from; entry < g->n_rep; entry++) {
+        const shapes_rep_t *known = &g->rep[entry];
+        if (known->rbind == e.rbind && known->total == e.total && known->oi == e.oi && known->as == e.as && known->ot == e.ot && known->run == e.run)
+            return (uint8_t) (entry + 1u);
     }
     if (g->n_rep == SHAPES_REPS_MAX) return 0;
     shapes_rep_t *t = lumilang_realloc(g->rep, (g->n_rep + 1u) * sizeof *g->rep);
@@ -3670,6 +3671,16 @@ static unsigned shapes_count(lumiv_t kids, unsigned *reps, unsigned *spared, uns
     return n;
 }
 
+/* Whether no entry of g->rep stands for an `as` repeat of this name and count: all of its instances' entries are then its own,
+ * one index each, so a lookup need read only the entries made since its instance began. */
+/* @cost O(reps) per repeat; reps <= 255 */
+static bool repeat_unshared(const shapes_t *group, uint16_t as, uint8_t total)
+{
+    for (uint8_t entry = 0; entry < group->n_rep; entry++)
+        if (group->rep[entry].as == as && group->rep[entry].ot == total) return false;
+    return true;
+}
+
 /* A repeat's instances; inside a top-level one (`depth` 0) a repeat nests, its index read by the outer's `as`. `depth`
  * -1: instance 0 alone, of a top-level one and of the one it nests (shapes_run()). */
 /* @cost O(reps x (pts x count x instr + ptx x len)) per build; reps <= 255 */
@@ -3681,13 +3692,18 @@ static void shapes_repeat(ctx_t *c, shapes_t *g, lumiv_t k, int depth)
     rs.binding.s = c->fs;
     lumiv_t as = depth ? lumiv_none() : lumiv_get(k, LUMIK_AS);
     repeat_scope_swap(c, &rs);
+    bool unshared = false;
     if (lumiv_is_str(as)) {
         s_build_as = c->outer_as = as.h;
         c->outer_total = (uint8_t) c->repeat_total;
+        unshared = repeat_unshared(g, as.h, c->outer_total);
     }
     for (int32_t i = 0; i < (first ? 1 : c->repeat_total); i++) {
         c->repeat_i = i;
-        if (lumiv_is_str(as)) c->outer_i = (uint8_t) i;
+        if (lumiv_is_str(as)) {
+            c->outer_i = (uint8_t) i;
+            g->repeat_from = unshared ? g->n_rep : 0;
+        }
         LUMIV_FOREACH(s, lumiv_get(k, LUMIK_CHILDREN)) {
             if (!is_repeat(s)) shape_init(c, g, s);
             else if (!depth) shapes_repeat(c, g, s, first ? -1 : 1);
@@ -3698,7 +3714,10 @@ static void shapes_repeat(ctx_t *c, shapes_t *g, lumiv_t k, int depth)
         }
     }
     repeat_scope_swap(c, &rs);
-    if (lumiv_is_str(as)) s_build_as = c->outer_as = c->outer_i = c->outer_total = 0;
+    if (lumiv_is_str(as)) {
+        s_build_as = c->outer_as = c->outer_i = c->outer_total = 0;
+        g->repeat_from = 0;
+    }
 }
 
 /* Whether the shape built last, group->ord[from], is a template a run draws every instance from: a record reading
