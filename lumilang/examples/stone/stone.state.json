@@ -1,0 +1,44 @@
+{
+  "scene": 1,
+  "top": [
+    "Morning",
+    "Cinema",
+    "Dinner"
+  ],
+  "bottom": [
+    "Away",
+    "Night",
+    "Wake"
+  ],
+  "top_verbs": [
+    "scene.morning",
+    "scene.cinema",
+    "scene.dinner"
+  ],
+  "bottom_verbs": [
+    "scene.away",
+    "scene.night",
+    "scene.wake"
+  ],
+  "names": [
+    "Pasta",
+    "Oven",
+    "Eggs"
+  ],
+  "lefts": [
+    522,
+    1500,
+    190
+  ],
+  "runs": [
+    1,
+    0,
+    1
+  ],
+  "sp": 22.5,
+  "room": 20.5,
+  "sun_az": 140,
+  "sun_el": 28,
+  "rise": "06:42",
+  "set": "19:51"
+}

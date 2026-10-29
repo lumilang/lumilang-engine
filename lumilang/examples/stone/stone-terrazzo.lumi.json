@@ -1,0 +1,996 @@
+{
+  "lumilang": 1,
+  "id": "stone_kitchen",
+  "classes": {
+    "cap": { "font": "caption", "color": "muted" },
+    "chip_a": {
+      "background_color": "fg",
+      "fill_color": "fg",
+      "opacity": 62,
+      "border_radius": "0.3mm"
+    },
+    "chip_b": {
+      "background_color": "muted",
+      "fill_color": "muted",
+      "opacity": 70,
+      "border_radius": "0.3mm"
+    },
+    "chip_c": {
+      "background_color": "bg",
+      "fill_color": "bg",
+      "opacity": 60,
+      "border_radius": "0.3mm"
+    },
+    "chip_d": {
+      "background_color": "heat",
+      "fill_color": "heat",
+      "opacity": 55,
+      "border_radius": "0.3mm"
+    },
+    "brass": { "stroke_color": "light", "stroke_width": "0.7mm", "opacity": 75 },
+    "brass_lit": { "stroke_color": "fg", "stroke_width": "0.2mm", "opacity": 35 },
+    "brass_shade": { "stroke_color": "bg", "stroke_width": "0.3mm", "opacity": 45 },
+    "well_floor": {
+      "background_color": "bg",
+      "gradient_to": "surface_2",
+      "gradient_direction": "to_bottom",
+      "border_radius": "0.4mm",
+      "fill_grain": 4,
+      "fill_seed": 3
+    },
+    "well_shade": { "background_color": "bg", "opacity": 55 },
+    "well_lip": { "background_color": "fg", "opacity": 30 },
+    "well_haze": { "background_color": "bg", "opacity": 16 },
+    "cut_label_fg": { "font": "label", "color": "fg" },
+    "echo_label": { "font": "label", "color": "fg", "opacity": 28 }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "padding": 0,
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "cache": true,
+        "style": { "background_color": "surface_3", "fill_grain": 9, "fill_seed": 5 },
+        "children": [
+          {
+            "type": "shapes",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "repeat",
+                "count": 120,
+                "as": "k",
+                "children": [
+                  {
+                    "type": "box",
+                    "class": {
+                      "expr": "rand(k * 19 + 5) < 0.34",
+                      "then": "chip_a",
+                      "else": {
+                        "expr": "rand(k * 19 + 5) < 0.62",
+                        "then": "chip_b",
+                        "else": {
+                          "expr": "rand(k * 19 + 5) < 0.86",
+                          "then": "chip_c",
+                          "else": "chip_d"
+                        }
+                      }
+                    },
+                    "at": {
+                      "x": { "expr": "1 + 98 * rand(k * 59 + 5)" },
+                      "y": { "expr": "1 + 98 * rand(k * 65 + 5)" }
+                    },
+                    "width": { "expr": "(0.8 + 1.5 * rand(k * 31 + 5)) * 1mm" },
+                    "height": { "expr": "(0.7 + 1.3 * rand(k * 37 + 5)) * 1mm" }
+                  }
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_c",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [60.9, 70.4],
+                  [62.7, 71.3],
+                  [63.1, 72.8],
+                  [63.5, 75.7],
+                  [62.3, 75.8],
+                  [61.1, 76.5],
+                  [60.3, 73.6]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_c",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [16, 79.9],
+                  [16.1, 78],
+                  [16.5, 77.9],
+                  [17.2, 78.1],
+                  [17.4, 79.4],
+                  [17.3, 80.2],
+                  [16.2, 80.4]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_c",
+                "width": "100%",
+                "height": "100%",
+                "points": [[30.2, 38.7], [29.1, 36.8], [29.6, 35.4], [30.9, 35.2], [31.4, 36.9]]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_a",
+                "width": "100%",
+                "height": "100%",
+                "points": [[71.8, 5.6], [71.4, 9.2], [69, 10.2], [68.1, 5.3], [70, 1.8]]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_a",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [72.3, 91.9],
+                  [74.2, 88.8],
+                  [76.5, 89.6],
+                  [76.8, 92.4],
+                  [76.3, 94.5],
+                  [73.9, 94.6]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_b",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [33.8, 88.6],
+                  [35.4, 89.1],
+                  [35.6, 91.9],
+                  [35, 93.1],
+                  [33.3, 94.4],
+                  [33.4, 91.2]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_b",
+                "width": "100%",
+                "height": "100%",
+                "points": [[83.5, 45.3], [82.5, 47.3], [80.6, 47.4], [81.1, 44.2], [82.2, 44]]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_a",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [16.8, 83.1],
+                  [16.7, 85.3],
+                  [15.6, 85.6],
+                  [14.7, 84.7],
+                  [14.2, 83],
+                  [15.7, 81.7]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_b",
+                "width": "100%",
+                "height": "100%",
+                "points": [[61.1, 50], [62, 48.6], [63.7, 48.7], [63.6, 50.7], [62.2, 52.1]]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_c",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [82.1, 30.8],
+                  [80.8, 27.8],
+                  [80.9, 25.6],
+                  [82.4, 23.6],
+                  [84.6, 24],
+                  [85.5, 27.1],
+                  [84.2, 30.4]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_c",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [33.6, 84.5],
+                  [34.1, 81.1],
+                  [35.2, 80.7],
+                  [37.1, 81.7],
+                  [36.6, 84.1],
+                  [36.2, 86.7],
+                  [34.4, 86.7]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_b",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [30.4, 52.9],
+                  [32.1, 52.8],
+                  [32.1, 56.5],
+                  [31.1, 57.2],
+                  [29.2, 56.9],
+                  [29.5, 54.5]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_a",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [94.5, 48.9],
+                  [94.7, 46.8],
+                  [96.5, 46.8],
+                  [97.3, 47.8],
+                  [96.8, 49.6],
+                  [95.3, 50.5]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_a",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [54.2, 33],
+                  [53.3, 30.8],
+                  [53.8, 28.9],
+                  [55, 29.1],
+                  [56, 29.4],
+                  [56.5, 31.5],
+                  [55.3, 32.3]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_c",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [39.8, 36.4],
+                  [38, 36.1],
+                  [37, 34.2],
+                  [35.9, 31.7],
+                  [37.8, 28.5],
+                  [39.8, 30.8],
+                  [41.3, 32.9]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_c",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [3.4, 95.5],
+                  [2.3, 95.2],
+                  [2.2, 93.8],
+                  [2.2, 92],
+                  [3.4, 92.1],
+                  [4.2, 93.4]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_b",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [24.3, 16.3],
+                  [25.7, 12.3],
+                  [28.5, 14.3],
+                  [28.7, 16],
+                  [28.6, 19.4],
+                  [26.1, 18.1]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_c",
+                "width": "100%",
+                "height": "100%",
+                "points": [[38.1, 74.1], [36.7, 77], [35.4, 75.5], [34.8, 72.3], [37, 70.5]]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_b",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [85.8, 81.8],
+                  [87, 83.4],
+                  [86.4, 85.6],
+                  [84.9, 85.4],
+                  [83.5, 85],
+                  [84.2, 82.5],
+                  [84.8, 81.1]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_a",
+                "width": "100%",
+                "height": "100%",
+                "points": [[54.8, 44.1], [53.5, 45.6], [52.8, 43.3], [52.7, 39.5], [54.9, 41.5]]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_c",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [24.8, 61.8],
+                  [24.4, 64.9],
+                  [23.1, 68.2],
+                  [21.9, 66.6],
+                  [20.4, 65.1],
+                  [20.6, 62.5],
+                  [22.5, 61.9]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_a",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [86.5, 12.3],
+                  [88, 11.6],
+                  [88.1, 14.4],
+                  [87.7, 16.7],
+                  [86.4, 16.8],
+                  [85.6, 13.9]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_b",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [57.3, 25.3],
+                  [56.4, 27.8],
+                  [55, 27.7],
+                  [53.8, 27.7],
+                  [54, 24.8],
+                  [54.4, 23.2],
+                  [55.9, 23.4]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_b",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [12.6, 54.2],
+                  [11.9, 55],
+                  [10.7, 55.4],
+                  [9.9, 51.9],
+                  [11.3, 50.2],
+                  [12.6, 51.7]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_a",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [93.8, 72.8],
+                  [91.4, 72.9],
+                  [89.8, 70.7],
+                  [90.9, 67.6],
+                  [92.9, 67.4],
+                  [93.4, 69.8]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_b",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [20.2, 45.7],
+                  [22.4, 46.9],
+                  [22, 50],
+                  [20.7, 51.3],
+                  [19.4, 51.7],
+                  [18.3, 49.7],
+                  [19.1, 47.2]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_b",
+                "width": "100%",
+                "height": "100%",
+                "points": [[80.2, 75], [80.6, 71], [82.7, 72.3], [82.7, 76.5], [81, 77.7]]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_c",
+                "width": "100%",
+                "height": "100%",
+                "points": [[45.9, 27.1], [44.4, 26.4], [43.1, 22.6], [46, 21.2], [47.2, 24.5]]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_b",
+                "width": "100%",
+                "height": "100%",
+                "points": [[16, 21.4], [17.6, 23.1], [19, 25.3], [17, 27.6], [14.7, 25.5]]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_d",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [94, 72.5],
+                  [93, 73.2],
+                  [91.8, 71.8],
+                  [91.8, 70.2],
+                  [93.1, 68.7],
+                  [94.5, 70.6]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_a",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [64, 16.8],
+                  [64.6, 19.1],
+                  [64.8, 20.9],
+                  [63.5, 21.1],
+                  [62.7, 20.1],
+                  [62.9, 18.5]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_d",
+                "width": "100%",
+                "height": "100%",
+                "points": [[89.5, 30.4], [90.5, 29.2], [91.7, 30.7], [91.3, 33.1], [89.5, 33.5]]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_a",
+                "width": "100%",
+                "height": "100%",
+                "points": [[67.4, 28.6], [66.3, 29.7], [65, 28.7], [65.2, 25.9], [67.4, 25.7]]
+              },
+              {
+                "type": "polygon",
+                "class": "chip_a",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [57.5, 42.4],
+                  [58.9, 43.4],
+                  [59.5, 45.7],
+                  [57.7, 46.9],
+                  [56.5, 46.9],
+                  [55.7, 44.4],
+                  [56.1, 41.4]
+                ]
+              },
+              {
+                "type": "line",
+                "class": "brass",
+                "width": "100%",
+                "height": "100%",
+                "points": [[33, 0], [33, 100]]
+              },
+              {
+                "type": "line",
+                "class": "brass_lit",
+                "width": "100%",
+                "height": "100%",
+                "points": [[33, 0], [33, 99.3]]
+              },
+              {
+                "type": "line",
+                "class": "brass_shade",
+                "width": "100%",
+                "height": "100%",
+                "points": [[33, 0.7], [33, 100]]
+              },
+              {
+                "type": "line",
+                "class": "brass",
+                "width": "100%",
+                "height": "100%",
+                "points": [[66, 0], [66, 100]]
+              },
+              {
+                "type": "line",
+                "class": "brass_lit",
+                "width": "100%",
+                "height": "100%",
+                "points": [[66, 0], [66, 99.3]]
+              },
+              {
+                "type": "line",
+                "class": "brass_shade",
+                "width": "100%",
+                "height": "100%",
+                "points": [[66, 0.7], [66, 100]]
+              },
+              {
+                "type": "line",
+                "class": "brass",
+                "width": "100%",
+                "height": "100%",
+                "points": [[0, 50], [100, 50]]
+              },
+              {
+                "type": "line",
+                "class": "brass_lit",
+                "width": "100%",
+                "height": "100%",
+                "points": [[0, 49.3], [100, 49.3]]
+              },
+              {
+                "type": "line",
+                "class": "brass_shade",
+                "width": "100%",
+                "height": "100%",
+                "points": [[0, 50.7], [100, 50.7]]
+              },
+              {
+                "type": "polygon",
+                "width": "100%",
+                "height": "100%",
+                "points": [[0, 41], [100, 41], [100, 15], [0, 15]],
+                "style": { "fill_color": "fg", "opacity": 5 }
+              },
+              {
+                "type": "polygon",
+                "width": "100%",
+                "height": "100%",
+                "points": [[0, 31], [100, 31], [100, 25], [0, 25]],
+                "style": { "fill_color": "fg", "opacity": 4 }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "width": "fill",
+        "height": "fill",
+        "padding": 0,
+        "children": [
+          {
+            "type": "row",
+            "width": "fill",
+            "height": "fill",
+            "children": [
+              {
+                "type": "repeat",
+                "count": 3,
+                "binding": {
+                  "name": { "$": "names" },
+                  "left": { "$": "lefts" },
+                  "run": { "$": "runs" }
+                },
+                "children": [
+                  {
+                    "type": "col",
+                    "width": "fill",
+                    "height": "fill",
+                    "padding": "7mm",
+                    "gap": "11mm",
+                    "align": "center",
+                    "children": [
+                      {
+                        "type": "box",
+                        "width": "36mm",
+                        "height": "27mm",
+                        "padding": 0,
+                        "children": [
+                          {
+                            "type": "shapes",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "children": [
+                              {
+                                "type": "box",
+                                "class": "well_floor",
+                                "at": [50, 50],
+                                "width": "100%",
+                                "height": "100%"
+                              },
+                              {
+                                "type": "box",
+                                "class": "well_haze",
+                                "at": [97.33, 50],
+                                "width": "1.92mm",
+                                "height": "100%"
+                              },
+                              {
+                                "type": "box",
+                                "class": "well_haze",
+                                "at": [50, 3.56],
+                                "width": "100%",
+                                "height": "1.92mm"
+                              },
+                              {
+                                "type": "box",
+                                "class": "well_shade",
+                                "at": [98.89, 50],
+                                "width": "0.8mm",
+                                "height": "100%"
+                              },
+                              {
+                                "type": "box",
+                                "class": "well_shade",
+                                "at": [50, 1.48],
+                                "width": "100%",
+                                "height": "0.8mm"
+                              },
+                              {
+                                "type": "box",
+                                "class": "well_lip",
+                                "at": [0.67, 50],
+                                "width": "0.48mm",
+                                "height": "100%"
+                              },
+                              {
+                                "type": "box",
+                                "class": "well_lip",
+                                "at": [50, 99.11],
+                                "width": "100%",
+                                "height": "0.48mm"
+                              }
+                            ]
+                          },
+                          {
+                            "at": [50, 50],
+                            "width": "100%",
+                            "height": "100%",
+                            "padding": 0,
+                            "type": "col",
+                            "align": "center",
+                            "justify": "center",
+                            "children": [
+                              {
+                                "type": "col",
+                                "align": "center",
+                                "justify": "center",
+                                "gap": "1mm",
+                                "children": [
+                                  {
+                                    "type": "label",
+                                    "class": "cap",
+                                    "text": { "$": "name" },
+                                    "reserve": "Pasta"
+                                  },
+                                  {
+                                    "type": "box",
+                                    "width": "32mm",
+                                    "height": "11mm",
+                                    "padding": 0,
+                                    "children": [
+                                      {
+                                        "type": "label",
+                                        "text": [
+                                          { "expr": "floor(left / 60)", "digits": 2 },
+                                          ":",
+                                          { "expr": "wrap(left, 60)", "digits": 2 }
+                                        ],
+                                        "at": [50, 52.27],
+                                        "style": {
+                                          "font": "display",
+                                          "color": "fg",
+                                          "opacity": 28
+                                        }
+                                      },
+                                      {
+                                        "type": "label",
+                                        "text": [
+                                          { "expr": "floor(left / 60)", "digits": 2 },
+                                          ":",
+                                          { "expr": "wrap(left, 60)", "digits": 2 }
+                                        ],
+                                        "at": [50, 50],
+                                        "style": { "font": "display", "color": "fg" }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "label",
+                                    "class": "cap",
+                                    "text": { "$": "run", "then": "running", "else": "paused" },
+                                    "reserve": "running"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "box",
+                        "width": "36mm",
+                        "height": "14mm",
+                        "padding": 0,
+                        "children": [
+                          {
+                            "type": "box",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "padding": 0,
+                            "hidden": { "expr": "(run == 1) != 0" },
+                            "children": [
+                              {
+                                "type": "box",
+                                "at": [50, 50],
+                                "width": "36mm",
+                                "height": "14mm",
+                                "style": {
+                                  "background_color": "bg",
+                                  "opacity": 16,
+                                  "border_radius": "0.4mm",
+                                  "while": [{ "state": "pressed", "opacity": 0 }]
+                                }
+                              },
+                              {
+                                "type": "box",
+                                "at": [50, 50.71],
+                                "width": "35.1mm",
+                                "height": "13.1mm",
+                                "style": {
+                                  "background_color": "bg",
+                                  "opacity": 45,
+                                  "border_radius": "0.4mm",
+                                  "while": [{ "state": "pressed", "opacity": 0 }]
+                                }
+                              },
+                              {
+                                "type": "box",
+                                "at": [50, 50.71],
+                                "width": "35.1mm",
+                                "height": "13.1mm",
+                                "style": {
+                                  "background_color": "surface_1",
+                                  "border_radius": "0.4mm",
+                                  "while": [{ "state": "pressed", "background_color": "muted" }]
+                                }
+                              },
+                              {
+                                "type": "box",
+                                "at": [50, 46.07],
+                                "width": "34.8mm",
+                                "height": "12.8mm",
+                                "style": {
+                                  "background_color": "muted",
+                                  "border_radius": "0.4mm",
+                                  "while": [
+                                    { "state": "pressed", "background_color": "surface_1" }
+                                  ]
+                                }
+                              },
+                              {
+                                "type": "box",
+                                "at": [50, 48.93],
+                                "width": "34.6mm",
+                                "height": "12.6mm",
+                                "style": {
+                                  "gradient_to": "surface_2",
+                                  "background_color": "surface_3",
+                                  "gradient_direction": "to_bottom",
+                                  "border_radius": "0.4mm",
+                                  "while": [
+                                    { "state": "pressed", "background_color": "surface_2" }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "box",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "padding": 0,
+                            "hidden": { "expr": "(run == 1) == 0" },
+                            "children": [
+                              {
+                                "type": "box",
+                                "at": [50, 50.71],
+                                "width": "35.1mm",
+                                "height": "13.1mm",
+                                "style": { "background_color": "muted", "border_radius": "0.4mm" }
+                              },
+                              {
+                                "type": "box",
+                                "at": [50, 46.07],
+                                "width": "34.8mm",
+                                "height": "12.8mm",
+                                "style": {
+                                  "background_color": "surface_1",
+                                  "border_radius": "0.4mm"
+                                }
+                              },
+                              {
+                                "type": "box",
+                                "at": [50, 48.93],
+                                "width": "34.6mm",
+                                "height": "12.6mm",
+                                "style": {
+                                  "background_color": "surface_2",
+                                  "border_radius": "0.4mm",
+                                  "fill_grain": 4,
+                                  "fill_seed": 3
+                                }
+                              },
+                              {
+                                "type": "box",
+                                "at": [50, 85],
+                                "width": "12.29mm",
+                                "height": "0.5mm",
+                                "style": { "background_color": "light", "border_radius": 256 }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "box",
+                            "width": "34.1mm",
+                            "height": "4mm",
+                            "padding": 0,
+                            "children": [
+                              {
+                                "type": "label",
+                                "class": "echo_label",
+                                "text": { "$": "run", "then": "Pause", "else": "Start" },
+                                "at": [50, 56.25]
+                              },
+                              {
+                                "type": "label",
+                                "class": "cut_label_fg",
+                                "text": { "$": "run", "then": "Pause", "else": "Start" },
+                                "at": [50, 50]
+                              }
+                            ],
+                            "at": [50, 48.93]
+                          }
+                        ],
+                        "id": "timer",
+                        "on": { "tap": "timer.toggle" }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "width": "36mm",
+            "height": "9mm",
+            "padding": 0,
+            "children": [
+              {
+                "type": "shapes",
+                "width": "100%",
+                "height": "100%",
+                "at": [50, 50],
+                "children": [
+                  {
+                    "type": "box",
+                    "class": "well_floor",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%"
+                  },
+                  {
+                    "type": "box",
+                    "class": "well_haze",
+                    "at": [97.33, 50],
+                    "width": "1.92mm",
+                    "height": "100%"
+                  },
+                  {
+                    "type": "box",
+                    "class": "well_haze",
+                    "at": [50, 10.67],
+                    "width": "100%",
+                    "height": "1.92mm"
+                  },
+                  {
+                    "type": "box",
+                    "class": "well_shade",
+                    "at": [98.89, 50],
+                    "width": "0.8mm",
+                    "height": "100%"
+                  },
+                  {
+                    "type": "box",
+                    "class": "well_shade",
+                    "at": [50, 4.44],
+                    "width": "100%",
+                    "height": "0.8mm"
+                  },
+                  {
+                    "type": "box",
+                    "class": "well_lip",
+                    "at": [0.67, 50],
+                    "width": "0.48mm",
+                    "height": "100%"
+                  },
+                  {
+                    "type": "box",
+                    "class": "well_lip",
+                    "at": [50, 97.33],
+                    "width": "100%",
+                    "height": "0.48mm"
+                  }
+                ]
+              },
+              {
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "padding": 0,
+                "type": "col",
+                "align": "center",
+                "justify": "center",
+                "children": [
+                  {
+                    "type": "box",
+                    "width": "30mm",
+                    "height": "5mm",
+                    "padding": 0,
+                    "children": [
+                      { "type": "label", "class": "echo_label", "text": "Kitchen", "at": [50, 55] },
+                      {
+                        "type": "label",
+                        "class": "cut_label_fg",
+                        "text": "Kitchen",
+                        "at": [50, 50]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "at": [50, 91]
+          }
+        ]
+      }
+    ]
+  }
+}
