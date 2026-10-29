@@ -221,6 +221,33 @@ static void s3_knots(const s3_t *g, s3_ramp_t *r)
     }
 }
 
+/* A ramp made from `name0`, `name1`... when `name0` is a class; -1 when it is none, or past S3_RAMPS (F118). */
+/* @cost O(steps x keys) per ramp; steps <= 8 */
+static int scene_ramp_make(s3_t *scene, const ctx_t *context, const char *name, unsigned length)
+{
+    char step_name[32];
+    if (length >= sizeof step_name - 1 || scene->n_ramp == S3_RAMPS) {
+        if (!scene->ramp_full) LUMILOG(W, 118, "a 3D scene names more than %d shade ramps; the rest draw flat", S3_RAMPS);
+        scene->ramp_full = true;
+        return -1;
+    }
+    memcpy(step_name, name, length);
+    s3_ramp_t ramp = { .name = name, .len = (uint8_t) length };
+    for (int step = 0; step < S3_STEPS; step++) {
+        step_name[length] = (char) ('0' + step);
+        lumiv_t style = lumiv_get_name(context->styles, step_name, length + 1);
+        if (!lumiv_ok(style)) break;
+        ramp.col[ramp.n++] = token_of(lumiv_get(style, LUMIK_FILL_COLOR));
+    }
+    if (!ramp.n) {
+        if (scene->n_flat < S3_RAMPS * 2) scene->flat[scene->n_flat++] = (typeof(scene->flat[0])) { name, (uint8_t) length };
+        return -1;
+    }
+    s3_knots(scene, &ramp);
+    scene->ramp[scene->n_ramp] = ramp;
+    return scene->n_ramp++;
+}
+
 /* The ramp named `name`, made on first use when `name0` is a class; -1 when it is no ramp. */
 /* @cost O(ramps + steps x keys) per call; ramps <= 16, steps <= 8 */
 static int s3_ramp_of(s3_t *g, const ctx_t *c, const char *name, unsigned len)
@@ -229,27 +256,7 @@ static int s3_ramp_of(s3_t *g, const ctx_t *c, const char *name, unsigned len)
         if (g->ramp[k].len == len && !memcmp(g->ramp[k].name, name, len)) return k;
     for (int k = 0; k < g->n_flat; k++)
         if (g->flat[k].len == len && !memcmp(g->flat[k].name, name, len)) return -1;
-    char step_name[32];
-    if (len >= sizeof step_name - 1 || g->n_ramp == S3_RAMPS) {
-        if (!g->ramp_full) LUMILOG(W, 118, "a 3D scene names more than %d shade ramps; the rest draw flat", S3_RAMPS);
-        g->ramp_full = true;
-        return -1;
-    }
-    memcpy(step_name, name, len);
-    s3_ramp_t r = { .name = name, .len = (uint8_t) len };
-    for (int s = 0; s < S3_STEPS; s++) {
-        step_name[len] = (char) ('0' + s);
-        lumiv_t style = lumiv_get_name(c->styles, step_name, len + 1);
-        if (!lumiv_ok(style)) break;
-        r.col[r.n++] = token_of(lumiv_get(style, LUMIK_FILL_COLOR));
-    }
-    if (!r.n) {
-        if (g->n_flat < S3_RAMPS * 2) g->flat[g->n_flat++] = (typeof(g->flat[0])) { name, (uint8_t) len };
-        return -1;
-    }
-    s3_knots(g, &r);
-    g->ramp[g->n_ramp] = r;
-    return g->n_ramp++;
+    return scene_ramp_make(g, c, name, len);
 }
 
 /* The last class name `ref` resolves to, conditions taken, as a span; NULL for none. */
@@ -1763,6 +1770,29 @@ static uint32_t s3_face_line_edges(const s3_t *g, uint16_t k, uint8_t fi, s3_lin
     return count;
 }
 
+/* The edges the solids' faces can give, four a face. */
+/* @cost O(items) per build; items <= 4096 */
+static uint32_t scene_tee_room(const s3_t *scene)
+{
+    uint32_t room = 0;
+    for (uint16_t item = 0; item < scene->n_item; item++)
+        if (scene->item[item].kind == S3_SOLID) room += 4u * scene->item[item].nf;
+    return room;
+}
+
+/* The edges of every shown solid's faces into `list`, how many. */
+/* @cost O(items x faces) per build; items <= 4096, faces <= 18 a solid; bounded: four edges a face */
+static uint32_t scene_tee_collect(const s3_t *scene, s3_line_edge_t *list)
+{
+    uint32_t count = 0;
+    for (uint16_t index = 0; index < scene->n_item; index++) {
+        const s3_item_t *item = &scene->item[index];
+        for (uint8_t face = 0; item->kind == S3_SOLID && !item->hidden && !item->dyn_hidden && face < item->nf; face++)
+            count += s3_face_line_edges(scene, index, face, &list[count]);
+    }
+    return count;
+}
+
 /* At the build, the seam rule where solids meet in a T: an edge of a solid's face that other faces' edges on its world line cover
  * between them, faces of other solids in its face's plane (boxes in a row on a long one), is filled hard, whichever
  * draws first. Corners round to whole pixels each on its own, so without it the line between them cracks; a hard edge
@@ -1770,16 +1800,10 @@ static uint32_t s3_face_line_edges(const s3_t *g, uint16_t k, uint8_t fi, s3_lin
 /* @cost O(edges log edges + edges x line^2) per build; edges <= 4 x 4096 solid faces; bounded: lines are short */
 static void s3_tee_edges(s3_t *g)
 {
-    uint32_t n = 0, count = 0;
-    for (uint16_t k = 0; k < g->n_item; k++)
-        if (g->item[k].kind == S3_SOLID) n += 4u * g->item[k].nf;
-    s3_line_edge_t *list = n ? malloc(n * sizeof *list) : NULL;
+    uint32_t room = scene_tee_room(g);
+    s3_line_edge_t *list = room ? malloc(room * sizeof *list) : NULL;
     if (!list) return;
-    for (uint16_t k = 0; k < g->n_item; k++) {
-        const s3_item_t *it = &g->item[k];
-        for (uint8_t fi = 0; it->kind == S3_SOLID && !it->hidden && !it->dyn_hidden && fi < it->nf; fi++)
-            count += s3_face_line_edges(g, k, fi, &list[count]);
-    }
+    uint32_t count = scene_tee_collect(g, list);
     qsort(list, count, sizeof *list, s3_line_order);
     for (uint32_t first = 0, last; first < count; first = last) {
         last = s3_line_end(list, first, count);
@@ -2133,36 +2157,44 @@ static void s3_turned(s3_t *g)
 #endif
 }
 
+/* Reads what the state moved into the scene: whether anything changed, `*moved` whether a point or the turn did, `*turned` whether a patch turned it. */
+/* @cost O(items x cls + verts) per update; items, verts <= 4096; bounded: as s3_read */
+static bool scene_reread(s3_t *scene, lumiv_t state, bool all, bool *moved, bool *turned)
+{
+    if (scene->lay_w < 0) return false;
+    ctx_t c;
+    shapes_ctx(scene->host, state, &c);
+    uint8_t keys = all ? 0xFF : shapes_moved_keys(scene->host, state);
+    if (!keys) return false;
+    s_trace_key_read = shapes_trace;   /* set here too: a document may hold no 2D group to set it */
+    s_tr_g = scene->host;   /* each read keeps the keys it read: a patch re-reads only what its keys reach (#1665) */
+    s_tr_state = state;
+    int32_t turn = scene->turn;
+    *moved = all;
+    bool changed = s3_read(scene, &c, keys, all, moved);
+    s_tr_g = NULL;
+    *turned = !all && turn != scene->turn;
+    return changed;
+}
+
 /* Re-reads what the state moves and repaints what changed: the turn, hidden flags, picked classes, bound points. */
-/* @cost O(items x (cls + faces) + verts + faces x pts) per update; items, verts, faces <= 4096; bounded: as s3_read and s3_frame_all */
+/* @cost O(items x (cls + faces) + verts + faces x pts) per update; items, verts, faces <= 4096; bounded: as scene_reread and s3_frame_all */
 static int s3_update(s3_t *g, lumiv_t state, bool all)
 {
-    if (g->lay_w < 0) return 0;
-    ctx_t c;
-    shapes_ctx(g->host, state, &c);
-    uint8_t keys = all ? 0xFF : shapes_moved_keys(g->host, state);
-    if (!keys) return 0;
-    s_trace_key_read = shapes_trace;   /* set here too: a document may hold no 2D group to set it */
-    s_tr_g = g->host;   /* each read keeps the keys it read: a patch re-reads only what its keys reach (#1665) */
-    s_tr_state = state;
-    int32_t turn = g->turn;
-    bool moved = all, changed = s3_read(g, &c, keys, all, &moved);
-    s_tr_g = NULL;
-    if (!changed) return 0;
+    bool moved, turned;
+    if (!scene_reread(g, state, all, &moved, &turned)) return 0;
     int32_t cs = scene_cosine(g->turn), sn = s3_sin(g->turn);
     if (moved) {
         s3_project(g, cs, sn);
         s3_sort(g, cs, sn);
     }
     if (moved || all) s3_flow_pts(g);
-    s3_under(g, !all && turn != g->turn);
-    if (!all && turn != g->turn) s3_turned(g);
+    s3_under(g, turned);
+    if (turned) s3_turned(g);
     shapes_dirty_t dirty = { .n = 0 };
     s3_frame_all(g, all, cs, sn, &dirty);
     if (g->pub_due) s3_pub_arm(g);
-    if (all || dirty.n) {   /* the seams only a repaint reads */
-        s3_snaps(g);
-    }
+    if (all || dirty.n) s3_snaps(g);   /* the seams only a repaint reads */
     dirty_flush(g->host, &dirty);
     return dirty.n;
 }
@@ -2435,17 +2467,30 @@ static bool s3_box_holds(const s3_item_t *it, hit_pt_t u)
     return it->kind == S3_BILL && u.x >= 2 * b->x1 && u.x <= 2 * b->x2 + 1 && u.y >= 2 * b->y1 && u.y <= 2 * b->y2 + 1;
 }
 
+/* Whether `item` is drawn where a press can land: lines and shadows take none. */
+static bool scene_item_shows(const s3_item_t *item)
+{
+    return !item->hidden && item->drawn.x2 >= item->drawn.x1 && item->kind != S3_LINE && item->kind != S3_CAST;
+}
+
+/* Whether face `face` of `item` is shown and holds `point`. */
+/* @cost O(pts) per face; pts <= 32 */
+static bool scene_face_shown(const s3_t *scene, const s3_item_t *item, int face, hit_pt_t point)
+{
+    return (scene->face[item->f0 + face].flags & S3F_VIS) && s3_face_holds(scene, &scene->face[item->f0 + face], point);
+}
+
 /* In s3_draw_item()'s order, `*top` becomes each of item `k` and its decals whose fill holds `u`; lines and shadows take none. */
 /* @cost O(kids x faces x pts) per item; as s3_draw_item */
 static void s3_item_at(const s3_t *g, uint16_t k, hit_pt_t u, int *top)
 {
     const s3_item_t *it = &g->item[k];
-    if (it->hidden || it->drawn.x2 < it->drawn.x1 || it->kind == S3_LINE || it->kind == S3_CAST) return;
+    if (!scene_item_shows(it)) return;
     if (s3_box_holds(it, u)) *top = k;
     for (int fi = it->kind == S3_BILL ? it->nf : 0; fi <= it->nf; fi++) {   /* each face, then its decals; last, the rest */
-        if (fi < it->nf && (g->face[it->f0 + fi].flags & S3F_VIS) && s3_face_holds(g, &g->face[it->f0 + fi], u)) *top = k;
-        for (uint16_t d = s3_next_kid(g, k, k, fi < it->nf ? fi : -1); d; d = s3_next_kid(g, k, d, fi < it->nf ? fi : -1))
-            s3_item_at(g, d, u, top);
+        int decal_face = fi < it->nf ? fi : -1;
+        if (decal_face >= 0 && scene_face_shown(g, it, fi, u)) *top = k;
+        for (uint16_t decal = s3_next_kid(g, k, k, decal_face); decal; decal = s3_next_kid(g, k, decal, decal_face)) s3_item_at(g, decal, u, top);
     }
 }
 

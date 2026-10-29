@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# @req UI-59
+# @req UI-59 @req UI-104
 """A `shapes` group draws what its children draw as ordinary widgets.
 
     python3 lumilang/test_shapes.py [--keep DIR]
@@ -23,6 +23,9 @@ instances holding three children (one a repeat) draws its 500 shapes written out
 table allow only if each instance's children find their instance's entry, and two such repeats of one name and count in a group do the same.
 POINTS: a repeat of lines and polygons whose points are literals and expressions of the repeat's index, of state, of the box and of
 `tick`, in polar form, over eight points, refused and nested, draws what its instances written out draw, built fresh and patched (UI-43).
+SCENE: a camera group (a solid with a decal and a cast shadow, a box with a box of its own, a polyline) draws as a fresh build
+what random state sequences patch it to; a tap reaches the `hit_items` target of the item it lands on, its decals and boxes
+of its own included, and no target on a polyline, a cast shadow or off the scene; the 17th shade ramp draws flat and is logged (UI-104).
 Needs `python3 lumilang/render_harness/build.py`.
 """
 import argparse
@@ -336,6 +339,109 @@ def hugged(tmp):
               f"hugged: a = {was} and a = {now} drew one frame")
         check(patched is not None and patched == fresh, f"hugged: a patch from a = {was} to {now} draws other than a fresh build")
 
+SCENE_CLASSES = {"slab0": {"fill_color": "#305030"}, "slab1": {"fill_color": "#60c060"}, "dim0": {"fill_color": "#503030"},
+                 "dim1": {"fill_color": "#c06060"}, "sign": {"background_color": "#c02020"}, "tag": {"background_color": "#2040d0"},
+                 "wire": {"stroke_color": "#f0f000", "stroke_width": "0.6mm"}, "decal": {"fill_color": "#ffffff"}, "shade": {"fill_color": "#ff8000"}}
+SCENE_KEYS = {"yaw": lambda dice: dice.choice([0, 20, 45, 90, 135]), "slide": lambda dice: dice.choice([-2, 0, 1, 2.5]),
+              "rise": lambda dice: dice.choice([0, 1, 3]), "gone": lambda dice: dice.randint(0, 1), "lit": lambda dice: dice.randint(0, 1)}
+SCENE_STATE = {"yaw": 20, "slide": 1, "rise": 1, "gone": 0, "lit": 1}
+
+
+def scene_doc(targets=()):
+    """One camera group, and a full-size `hit_items` box over it for each of `targets`, each tapping `<item>.tap`."""
+    stage = {"type": "shapes", "id": "stage", "width": "100%", "height": "100%",
+             "camera": {"angle": {"expr": "yaw"}, "pitch": 30, "scale": [3, 4], "at": [50, 60], "light": [-0.3, 0.55, 0.78], "levels": [0.3], "shadow": 0.5},
+             "children": [
+                 {"type": "cuboid", "id": "ghost", "class": "shade", "cast": True, "position": [-6, -2, 0], "size": [2, 2, 3]},
+                 {"type": "cuboid", "id": "slab", "class": {"expr": "lit == 1", "then": "slab", "else": "dim"}, "position": [0, 0, 0],
+                  "size": [8, 6, 2], "children": [
+                      {"type": "face", "id": "mark", "class": "decal", "on_face": 4,
+                       "points": [[-2, -1, 2], [2, -1, 2], [2, 1, 2], [-2, 1, 2]]}]},
+                 {"type": "box", "id": "sign", "class": "sign", "position": [{"expr": "slide"}, 0, 4], "width": "8mm", "height": "5mm",
+                  "hidden": {"expr": "gone == 1"}, "children": [
+                      {"type": "box", "id": "tag", "class": "tag", "position": [{"expr": "slide"}, 0, 5], "width": "3mm", "height": "3mm"}]},
+                 {"type": "polyline", "id": "path", "class": "wire",
+                  "points": [[-4, -3, 0], [{"expr": "slide"}, 2, {"expr": "rise"}], [4, 3, 0]]}]}
+    over = [{"type": "box", "id": f"hit_{name}", "hit_items": name, "at": [50, 50], "width": "100%", "height": "100%",
+             "on": {"tap": f"{name}.tap"}} for name in targets]
+    return {"lumilang": 1, "id": "scene_twin", "classes": SCENE_CLASSES,
+            "root": {"type": "box", "width": "fill", "height": "fill", "children": [stage, *over]}}
+
+
+def scene_spot(png, colour, slack=24):
+    """The pixel nearest the middle of those within `slack` of `colour`; one with four such neighbours 3 px off when it has them."""
+    from displaysim import read_png
+    width, height, rows = read_png(png)
+    near = lambda x, y: all(abs(rows[y][3 * x + channel] - colour[channel]) < slack for channel in range(3))
+    hits = [(x, y) for y in range(3, height - 3) for x in range(3, width - 3) if near(x, y)]
+    inside = [at for at in hits if all(near(at[0] + step_x, at[1] + step_y) for step_x, step_y in ((3, 0), (-3, 0), (0, 3), (0, -3)))]
+    pool = inside or hits
+    if not pool:
+        return None
+    middle = (sum(at[0] for at in pool) / len(pool), sum(at[1] for at in pool) / len(pool))
+    return min(pool, key=lambda at: (at[0] - middle[0]) ** 2 + (at[1] - middle[1]) ** 2)
+
+
+def scene_patched(directory, generator, runs=12):
+    """SCENE: each random sequence of states, patched in, draws the fresh build of its last state, and the states differ."""
+    document, same, frames = scene_doc(), 0, set()
+    for run in range(runs):
+        steps = sequence(generator, SCENE_KEYS, 6)
+        patched = render(directory, f"scene-{run}-p", document, steps, "colour", ("--step-ms", "100", "--tick", "800"))
+        fresh = render(directory, f"scene-{run}-f", document, steps[-1], "colour")
+        same += patched is not None and patched == fresh
+        frames.add(fresh)
+    check(same == runs, f"scene: {runs - same} of {runs} patched sequences draw other than the fresh build")
+    check(len(frames) > 1, "scene: every state drew one frame")
+
+
+def scene_log(argv, what):
+    """What render_harness printed for `argv`; a refusal is a failure, not an empty log."""
+    run = subprocess.run([str(BIN), *map(str, argv)], capture_output=True, text=True)
+    check(run.returncode == 0, f"scene: render_harness refused {what}: {run.stderr.strip()[-200:]}")
+    return run.stdout + run.stderr
+
+
+def scene_press(directory):
+    """SCENE: what a tap on each part of the scene reaches, one `hit_items` target at a time."""
+    render(directory, "scene-bare", scene_doc(), SCENE_STATE, "colour")
+    bare = directory / "scene-bare-colour.png"
+    spots = {"sign": scene_spot(bare, (192, 32, 32)), "tag": scene_spot(bare, (32, 64, 208)), "mark": scene_spot(bare, (255, 255, 255)),
+             "slab": scene_spot(bare, (96, 192, 96), 60), "path": scene_spot(bare, (240, 240, 0), 40), "shadow": scene_spot(bare, (255, 128, 0)), "floor": (5, 5)}
+    check(all(spots.values()), f"scene: no pixel found for {[name for name, at in spots.items() if not at]}")
+    reaches = {"slab": {"slab", "mark", "path"}, "sign": {"sign", "tag"}, "tag": {"tag"}, "mark": {"mark"}, "path": set(), "ghost": set()}
+    for target, wanted in reaches.items():
+        source, state_file = directory / f"scene-{target}.lumi.json", directory / "scene-press.state.json"
+        source.write_text(json.dumps(scene_doc([target])))
+        state_file.write_text(json.dumps(SCENE_STATE))
+        for part, at in spots.items():
+            if at:
+                log = scene_log(["--doc", source, "--state", state_file, "--size", "480x320", "--dpi", "150", "--tick", "600",
+                                 "--tap", f"{at[0]}:{at[1]}@100", "--out", directory / "scene-tap.png"], f"a tap on {part} over {target}")
+                check((f"{target}.tap" in log) == (part in wanted),
+                      f"scene: a tap on {part} {'misses' if part in wanted else 'reaches'} the {target} target")
+
+
+def scene_ramps(directory):
+    """SCENE: 17 solids each of a class with its own shade ramp: the 16 ramps are used, and the 17th, past them, draws its flat class fill."""
+    classes, solids = {}, []
+    for number, letter in enumerate("abcdefghijklmnopq"):
+        classes.update({f"{letter}ramp0": {"fill_color": "#203020"}, f"{letter}ramp1": {"fill_color": "#80c080"},
+                        f"{letter}ramp": {"fill_color": "#ff00ff"}})
+        solids.append({"type": "cuboid", "class": f"{letter}ramp", "size": [2, 2, 1], "position": [number % 6 * 3 - 7, number // 6 * 3 - 3, 0]})
+    document = {"lumilang": 1, "id": "scene_ramps", "classes": classes, "root": {"type": "box", "width": "fill", "height": "fill", "children": [
+        {"type": "shapes", "width": "100%", "height": "100%", "children": solids,
+         "camera": {"angle": 0, "pitch": 60, "scale": [6, 8], "at": [50, 50], "light": [0, 0.3, 0.9], "levels": [0.3]}}]}}
+    (directory / "scene-ramps.lumi.json").write_text(json.dumps(document))
+    log = scene_log(["--doc", directory / "scene-ramps.lumi.json", "--size", "480x320", "--dpi", "150", "--out", directory / "scene-ramps.png"],
+                    "17 shade ramps")
+    check("more than 16 shade ramps" in log, "scene: a 17th shade ramp was not logged")
+    from displaysim import read_png
+    width, height, rows = read_png(directory / "scene-ramps.png")
+    flat = [(x, y) for y in range(height) for x in range(width) if rows[y][3 * x] > 200 and rows[y][3 * x + 1] < 60 and rows[y][3 * x + 2] > 200]
+    reach = [max(at[axis] for at in flat) - min(at[axis] for at in flat) for axis in (0, 1)] if flat else [width, height]
+    check(max(reach) < 70, f"scene: the solids drawn flat spread over {reach} px, not the 17th's one 58 px square")
+
 
 def check(ok, msg):
     if not ok:
@@ -395,6 +501,9 @@ def main():
     as_repeat(tmp)
     as_points(tmp)
     hugged(tmp)
+    scene_patched(tmp, random.Random(104))
+    scene_press(tmp)
+    scene_ramps(tmp)
     print(f"test_shapes: {len(FAILS)} failure(s)" if FAILS else "test_shapes: ok")
     return 1 if FAILS else 0
 
