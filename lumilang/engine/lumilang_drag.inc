@@ -12,6 +12,8 @@
 typedef struct {
     lv_obj_t   *obj;
     uint16_t    node, fs;   /* the drag node and the component scope it was built in */
+    int32_t     fling_ms;   /* the fling's length */
+    int32_t     slop;       /* px the finger travels before the press is the drag's */
     uint8_t     n;
     int8_t      lock;       /* the one linear axis a 1-D drag reads, else -1 */
     bool        relative, claimed, live, dead;   /* dead: the last sample gave no anchor: pressed, or in the centre */
@@ -22,15 +24,14 @@ typedef struct {
     uint8_t     chain[2];   /* while claimed: the scroll-chain flags taken off the node and off a tap over it */
     uint8_t     release;    /* DRAG_KEEP .. DRAG_FLING */
     uint8_t     parts;      /* DRAG_PART of each part's kind: what a pointer read must give */
-    int32_t     fling_ms;   /* the fling's length */
     bool        spring_back, flinging;   /* a sweep in flight: puts the press's values back / reports where it lands */
     bool        has_rest[2], crossed;
     int8_t      thr_part, thr_side;   /* the part with a threshold, else -1; the side the press began on */
+    uint8_t     hist_n;
+    bool        past_on;
     double      rest[2], threshold, cur[2];   /* cur: where a release sweep stands */
     uint32_t    hist_ms[4];   /* the last moves, for a fling's speed */
     float       hist[4][2];
-    uint8_t     hist_n;
-    int32_t     slop;       /* px the finger travels before the press is the drag's */
     drag_axis_t axis[2];
     const char *key[2];
     char        keys[2][LUMILANG_LOCAL_KEY];   /* `key`, composed in `fs` when it has a prefix @req UI-58 */
@@ -39,7 +40,6 @@ typedef struct {
     char        before[2][LUMILANG_LOCAL_VAL];   /* a local value the press replaced, "" none */
     char        flag[LUMILANG_LOCAL_KEY], flag_before[LUMILANG_LOCAL_VAL];   /* `pressed`, composed, "" none; and what it replaced */
     char        past[LUMILANG_LOCAL_KEY], past_before[LUMILANG_LOCAL_VAL];   /* `past`, the same */
-    bool        past_on;
     float       prev[4];             /* the last sample's coordinates, by DRAG_X..DRAG_RADIUS */
     int32_t     px0, py0, py_prev;   /* px: where the press began; the finger's last height */
     uint32_t    emitted_ms;
@@ -58,9 +58,6 @@ static void drag_put_back(const char *key, const char *before)
 enum { DRAG_KEEP, DRAG_RESTORE, DRAG_CLEAR, DRAG_SPRING, DRAG_FLING };
 
 static lv_obj_t *drag_obj(void) { return s_drag.obj; }
-/* A press on tap-only `tap` over `target`'s drawn area: `tap`'s press events reach `target`'s drag as a container's child's reach
- * it by bubbling, and the drag's claim silences `tap`'s click and hold (press_answer). @req UI-57 */
-static struct { lv_obj_t *tap, *target; } s_ho;
 static char s_drag_anim_var;   /* the release sweep's lv_anim var */
 
 /* The press landed on a tap inside or over the drag, not on the drag itself. */
@@ -88,7 +85,7 @@ static void chain_give(lv_obj_t *o, uint8_t had)
  * (which reaches the drag) or a tap over it. `pressed` alone claims nothing. @req UI-57 */
 static void drag_pin(bool on)
 {
-    lv_obj_t *tap = s_drag.obj == s_ho.target ? s_ho.tap : NULL;
+    lv_obj_t *tap = s_drag.obj == s_handover.target ? s_handover.tap : NULL;
     if (on && s_drag.n) {
         s_drag.chain[0] = (uint8_t) (chain_take(s_drag.obj) | 4);
         s_drag.chain[1] = tap ? chain_take(tap) : 0;
@@ -798,7 +795,7 @@ static lv_event_code_t drag_scroll_lost(lv_event_code_t code)
 /* @cost O(parts x moves + parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per event; its worst branch is drag_release; the patch term as local_patch */
 static void drag_on(lv_obj_t *o, lv_event_code_t code, void *ud)
 {
-    if (code == LV_EVENT_DELETE && o == s_ho.target) s_ho.target = NULL;
+    if (code == LV_EVENT_DELETE && o == s_handover.target) s_handover.target = NULL;
     if (code == LV_EVENT_PRESSED) {
         drag_press(o, (uint16_t) (uintptr_t) ud, (uint16_t) ((uintptr_t) ud >> 16));
         return;
@@ -845,35 +842,10 @@ static bool apply_drag(ctx_t *c, lv_obj_t *o, lumiv_t node)
     bool polar = lumiv_ok(lumiv_get(cfg, LUMIK_ANGLE)) || lumiv_ok(lumiv_get(cfg, LUMIK_RADIUS));   /* `pressed` alone: the page still scrolls under it */
     if (xs || polar) lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
     if (ys || polar) lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
-    press_add_drag(o, (void *) (uintptr_t) (node.h | (uint32_t) node.s << 16), drag_cb);
+    press_add_drag(o, (void *) (uintptr_t) (node.h | (uint32_t) node.s << 16), drag_cb, drag_on);
     ++c->rep->excluded;
     c->in_drag = true;
     return outer;
-}
-
-/* `tap`'s press events, forwarded to the drag under it. Not lv_indev_wait_release(): LVGL would stop sending PRESSING. */
-/* @cost O(parts x moves + parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per event; as drag_on, for the four press events only */
-static void drag_handover_cb(lv_event_t *e)
-{
-    lv_event_code_t code = lv_event_get_code(e);
-    lv_event_dsc_t *d = s_ho.target ? event_dsc_of(s_ho.target, drag_cb) : NULL;
-    if (code == LV_EVENT_DELETE) s_ho.tap = NULL;
-    if (d && (code == LV_EVENT_PRESSED || code == LV_EVENT_PRESSING || code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST))
-        drag_on(s_ho.target, code, lv_event_dsc_get_user_data(d));
-}
-
-/* Called from the indev read, before LVGL dispatches the press. */
-static void drag_handover_arm(lv_obj_t *tap, lv_obj_t *target)
-{
-    s_ho.tap = tap;
-    s_ho.target = target;
-    lv_obj_add_event_cb(tap, drag_handover_cb, LV_EVENT_ALL, NULL);
-}
-
-static void drag_handover_off(void)
-{
-    if (s_ho.tap) lv_obj_remove_event_cb(s_ho.tap, drag_handover_cb);
-    s_ho.tap = s_ho.target = NULL;
 }
 
 bool lumilang_node_is_drag(lv_obj_t *obj)
