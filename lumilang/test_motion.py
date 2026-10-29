@@ -6,6 +6,7 @@ first (a stale header fails for a reason that has nothing to do with either
 derivation), then the panel's own deriver is compiled into a probe and asked
 every role x display class the host deriver is asked."""
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -140,6 +141,22 @@ class TestSameAnswer(unittest.TestCase):
         for a, b in ((1000, 1000), (1000, 1050), (1000, 1200), (3000, 3000), (0, 500)):
             self.assertEqual(int(probe(self.exe, "follow", a, b)[0]),
                              M.follow_period(a, b), (a, b))
+
+
+class TestWhileTimes(unittest.TestCase):
+    def test_while_times_match(self):
+        """A look's `duration` and `min` have one number each in motion.json, held by the schema, the header and SPEC.md."""
+        look = SCHEMA["$defs"]["look_duration"]["anyOf"]
+        self.assertEqual({(bound.get("items") or bound)["maximum"] for bound in look}, {M.EASE_CAP_MS})
+        self.assertEqual(SCHEMA["$defs"]["while_min"]["maximum"], M.CAP_MS)
+        language_text = (HERE / "SPEC.md").read_text()
+        said = lambda pattern: {int(number) for number in re.findall(pattern, language_text)}
+        self.assertEqual(said(r"`duration` is\s+0-(\d+) ms"), {M.EASE_CAP_MS})
+        self.assertEqual(said(r"`duration` \(ms, 0 to (\d+),"), {M.EASE_CAP_MS})
+        self.assertEqual(said(r"`min` \(ms, 0 to (\d+)\)"), {M.CAP_MS})
+        header = (HERE / "engine" / "theme" / "lumilang_motion_data.h").read_text()
+        self.assertIn(f"#define LUMILANG_EASE_CAP_MS {M.EASE_CAP_MS}", header)
+        self.assertIn(f"#define LUMILANG_TRANSITION_CAP_MS {M.CAP_MS}", header)
 
 
 if __name__ == "__main__":

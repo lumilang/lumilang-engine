@@ -51,8 +51,11 @@ int lumilang_motion_kinds(lumilang_display_t display, const char *const **kinds)
 /* `magnitude_x1000` is a bound value normalised to 0..1000; 0 draws still. */
 uint32_t lumilang_motion_flow_loop_ms(lumilang_display_t display, uint32_t magnitude_x1000);
 
-/* The most a document's `transition.ms` may ask for. */
+/* The most a document's `transition.ms` or a `while` entry's `min` may ask for. */
 uint32_t lumilang_motion_cap_ms(void);
+
+/* The most a binding's `ease` or a `while` look's `duration` may ask for: motion.json's ease_cap_ms. */
+uint32_t lumilang_motion_ease_cap_ms(void);
 
 /* One stagger step per sibling; 0 on a class that does not animate. */
 uint32_t lumilang_motion_reveal_delay_ms(lumilang_display_t display, uint32_t index);

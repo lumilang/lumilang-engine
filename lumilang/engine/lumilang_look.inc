@@ -1196,7 +1196,7 @@ static void look_patched(lv_obj_t *o, uint8_t lp, lv_style_value_t v)
 
 /* -------------------------------------------------------------- build --- */
 
-#define LOOK_ROTATE_MAX 100000   /* degrees; hazard: look_back_ms multiplies a gap by a pass of up to 1000 ms in 32 bits */
+#define LOOK_ROTATE_MAX 100000   /* degrees; hazard: look_back_ms multiplies a gap by a pass of up to LUMILANG_EASE_CAP_MS in 32 bits */
 #define LOOK_SCALE_MAX 400000    /* percent; the same gap bound in 256ths, and 256 x it fits int32 */
 
 /* A document's value in LVGL's units: tenths of a degree for a turn, a share of 256 for a scale. */
@@ -1211,20 +1211,41 @@ static lv_style_value_t look_value(ctx_t *c, uint8_t lp, lumiv_t v)
     return out;
 }
 
-static uint16_t look_ms(lumiv_t v, uint16_t dflt)
+/* Counts one held look value; true at the 1st, 2nd, 4th, 8th. */
+static bool look_counted(void)
 {
-    int32_t ms = lumiv_is_num(v) ? lumiv_int(v, dflt) : dflt;
-    uint32_t cap = lumilang_motion_cap_ms();
-    return (uint16_t) (ms < 0 ? 0 : (uint32_t) ms > cap ? cap : (uint32_t) ms);
+    uint32_t count = ++s_guard.sizes_clamped;
+    return (count & (count - 1)) == 0;
 }
+
+/* A look's ms held to [0, cap], a non-number read as its default; each is counted in sizes_clamped, logged at the 1st, 2nd, 4th. @req SEC-22 */
+static uint16_t look_ms(lumiv_t value, uint16_t fallback, uint32_t cap, const char *key)
+{
+    if (!lumiv_ok(value)) return fallback;
+    if (!lumiv_is_num(value)) {
+        if (look_counted())
+            LUMILOG(W, 173, "a look's %s is not a whole number of ms: %u ms used", key, (unsigned) fallback);
+        return fallback;
+    }
+    int32_t ms = lumiv_int(value, fallback);
+    if (ms >= 0 && (uint32_t) ms <= cap) return (uint16_t) ms;
+    if (look_counted())
+        LUMILOG(W, 174, "a look's %s of %d ms is outside 0..%u: %u ms used", key, (int) ms, (unsigned) cap, ms < 0 ? 0u : (unsigned) cap);
+    return (uint16_t) (ms < 0 ? 0 : cap);
+}
+
+/* look_back_ms() multiplies a pass by the gap between two looks (each end up to the LOOK_*_MAX, so twice it) in uint32. */
+_Static_assert((uint64_t) LUMILANG_EASE_CAP_MS * 2 * (LOOK_SCALE_MAX * 256 / 100) <= UINT32_MAX, "a look's pass times its gap must fit uint32");
+_Static_assert((uint64_t) LUMILANG_EASE_CAP_MS * 2 * (LOOK_ROTATE_MAX * 10) <= UINT32_MAX, "a look's pass times its turn must fit uint32");
 
 /* A `duration`: one time for both ways, or [in, out]; true for the pair. */
 /* @cost O(1) per call; bounded: lumiv_at reads index 0 and 1 of a two-element array */
 static bool look_ms_pair(lumiv_t v, uint16_t dflt, uint16_t *in, uint16_t *out)
 {
     bool pair = lumiv_is_arr(v) && lumiv_len(v) == 2;
-    *in = look_ms(pair ? lumiv_at(v, 0) : v, dflt);
-    *out = pair ? look_ms(lumiv_at(v, 1), dflt) : *in;
+    uint32_t cap = lumilang_motion_ease_cap_ms();
+    *in = look_ms(pair ? lumiv_at(v, 0) : v, dflt, cap, "duration");
+    *out = pair ? look_ms(lumiv_at(v, 1), dflt, cap, "duration") : *in;
     return pair;
 }
 
@@ -1333,7 +1354,7 @@ static void look_timing(look_entry_t *en, lumiv_t obj, uint16_t *in, uint16_t *o
     if (lumiv_ok(d)) en->split = look_ms_pair(d, (uint16_t) st.ms, in, out);
     *curve = look_curve(lumiv_get(obj, LUMIK_TIMING_FUNCTION), (uint8_t) (press ? LUMILANG_ROLE_PRESS_UP_CURVE : st.curve));
     en->ms = lumiv_ok(d) ? *in : LUMILANG_ROLE_VALUE_MS;
-    en->min = lumiv_ok(lumiv_get(obj, LUMIK_MIN)) ? look_ms(lumiv_get(obj, LUMIK_MIN), 0) : 0;
+    en->min = lumiv_ok(lumiv_get(obj, LUMIK_MIN)) ? look_ms(lumiv_get(obj, LUMIK_MIN), 0, lumilang_motion_cap_ms(), "min") : 0;
     if (en->repeat && !en->ms) en->repeat = 0;
 }
 

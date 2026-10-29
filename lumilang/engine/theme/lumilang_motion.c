@@ -100,6 +100,11 @@ uint32_t lumilang_motion_cap_ms(void)
     return LUMILANG_TRANSITION_CAP_MS;
 }
 
+uint32_t lumilang_motion_ease_cap_ms(void)
+{
+    return LUMILANG_EASE_CAP_MS;
+}
+
 uint32_t lumilang_motion_reveal_delay_ms(lumilang_display_t display, uint32_t index)
 {
     if (!animates(display)) {

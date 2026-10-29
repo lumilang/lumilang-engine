@@ -15,6 +15,7 @@ per-frame visits (@@LOOKS), idle against moving; held transforms at the pool's e
 Needs `python3 lumilang/render_harness/build.py` (and `--sanitize` for --san).
 """
 import argparse
+import json
 import re
 import sys
 import tempfile
@@ -345,6 +346,69 @@ def check_states_named(r):
     if len(named) < 2:
         fail(f"states: a class's and an inline style's `states` are each named, not read: {named}")
 
+def duration_doc(duration):
+    return box_doc([{"$": "on", "background_color": "danger", "duration": duration, "timing_function": "linear"}])
+
+
+def clamped_count(run):
+    """The load's sizes_clamped, off the harness's verdict line."""
+    match = re.search(r'"sizes_clamped":(\d+)', run.err)
+    return int(match.group(1)) if match else None
+
+
+def duration_fraction(run, duration, tick, *extra):
+    """How far a `$ on` colour look of `duration` has moved at `tick`, its state flipping on at 100 ms."""
+    flip = run.state("dur-on", [{"on": 0}, {"on": 1}])
+    return run.px(duration_doc(duration), "--state", flip, "--step-ms", 100, "--tick", tick, *extra, at=tw.PX)
+
+
+def check_duration_edges(run, fills):
+    """A look's `duration` plays as written up to motion.json's ease_cap_ms, the number the schema, SPEC and checker state."""
+    cap = json.loads((tw.ROOT / "lumilang-tools" / "packages" / "lumilangcheck" / "motion.json").read_text())["ease_cap_ms"]
+    base, red = fills["surface_2"], fills["danger"]
+    for ms in (1, 999, 1000, 1001, 1500, cap):
+        half, done = duration_fraction(run, ms, 100 + ms // 2), duration_fraction(run, ms, 200 + ms)
+        duration_fraction(run, ms, 0, "--verdict")
+        if ms > 1 and abs(frac(half, base, red) - 0.5) > 0.15:
+            fail(f"duration {ms}: half way {ms // 2} ms in, as written: {half}")
+        if not near(done, red, 8):
+            fail(f"duration {ms}: complete 100 ms after its end: {done}")
+        if clamped_count(run) != 0:
+            fail(f"duration {ms}: in range, so nothing is counted as held: sizes_clamped {clamped_count(run)}")
+    pair = run.px(box_doc([{"$": "on", "background_color": "danger", "duration": [1500, 200], "timing_function": "linear"}]),
+                  "--state", run.state("dur-on", [{"on": 0}, {"on": 1}]), "--step-ms", 100, "--tick", 850)
+    if abs(frac(pair, base, red) - 0.5) > 0.15:
+        fail(f"duration [1500, 200]: the way in takes 1500 ms, half way at 750: {pair}")
+    check_duration_held(run, fills, cap)
+
+
+def check_duration_held(run, fills, cap):
+    """Past its range a time is held at the cap and counted and logged, a non-number plays as the default, reported alike."""
+    base, red = fills["surface_2"], fills["danger"]
+    for over in (cap + 1, 65536 + 500, 70000):   # past a uint16: held, never wrapped to 500 ms
+        got = duration_fraction(run, over, 100 + cap // 2)
+        duration_fraction(run, over, 0, "--verdict")
+        if abs(frac(got, base, red) - 0.5) > 0.15 or clamped_count(run) != 1 or "duration" not in run.log:
+            fail(f"duration {over}: held at {cap} (half way at {cap // 2}), counted once and logged: {got} sizes_clamped {clamped_count(run)}")
+    duration_fraction(run, [cap + 1, 5000], 0, "--verdict")   # both ends of an [in, out] are held and counted
+    if clamped_count(run) != 2:
+        fail(f"duration [{cap + 1}, 5000]: both times are held and counted: sizes_clamped {clamped_count(run)}")
+    run.png(box_doc([{"$": "on", "background_color": {"to": "danger", "duration": 70000}}]), "--state", run.state("dur-on", {"on": 1}), "--verdict")
+    if clamped_count(run) != 1:
+        fail(f"a property's own duration of 70000 is held and counted once: sizes_clamped {clamped_count(run)}")
+    five = box_doc(children=[
+        {"type": "repeat", "count": 5, "children": [{"type": "box", "width": "4mm", "height": "4mm", "class": "slow"}]}])
+    five["classes"] = {"slow": {"while": [{"$": "on", "background_color": "danger", "duration": 3000}]}}
+    run.png(five, "--state", run.state("dur-on", {"on": 1}), "--verdict")
+    said = len(re.findall(r"outside 0\.\.2000", run.log))
+    if clamped_count(run) != 5 or not 1 <= said <= 3:
+        fail(f"one class used by five boxes: five counted, logged at the 1st, 2nd and 4th, not each: sizes_clamped {clamped_count(run)}, {said} lines")
+    for bad in ({"expr": "1500"}, {"$": "ms"}, [1500], "1500"):
+        duration_fraction(run, bad, 0, "--verdict")
+        if clamped_count(run) != 1 or "duration" not in run.log:
+            fail(f"duration {bad!r} is not a number of ms: the default is used, counted and logged: sizes_clamped {clamped_count(run)}")
+
+
 def check_caps():
     """The panel announces `while`: display-fleet-ha sends a `while` look only to a panel that draws it."""
     root = tw.ROOT
@@ -471,6 +535,7 @@ def main():
     check_from_boundary(r, c)
     check_pick_scale(r)
     check_class_swap(r, c)
+    check_duration_edges(r, c)
     check_caps()
     check_states_named(r)
     check_min_tap(r, c, args.print)

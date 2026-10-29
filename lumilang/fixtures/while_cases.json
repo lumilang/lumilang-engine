@@ -1552,5 +1552,347 @@
    "v": 1,
    "n": 0
   }
+ },
+ {
+  "name": "a duration of exactly ease_cap_ms",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "color": "fg",
+        "duration": 2000
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a duration of 1001, past the old engine cut and inside the cap",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "color": "fg",
+        "duration": 1001
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a duration of 1",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "color": "fg",
+        "duration": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a negative duration",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "color": "fg",
+        "duration": -1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a pair with one time past ease_cap_ms",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "color": "fg",
+        "duration": [
+         2000,
+         2001
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a pair at ease_cap_ms",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "color": "fg",
+        "duration": [
+         2000,
+         2000
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a duration that is an expression",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "color": "fg",
+        "duration": {
+         "expr": "1500"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a duration that is a binding",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "color": "fg",
+        "duration": {
+         "$": "n"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a min of 1000",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "color": "fg",
+        "min": 1000,
+        "duration": 100
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a min of 1001",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "color": "fg",
+        "min": 1001,
+        "duration": 100
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
  }
 ]

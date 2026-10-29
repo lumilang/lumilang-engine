@@ -2090,14 +2090,15 @@ change. An `each` item's and a sheet's looks are drawn with the item or sheet.
 { "type": "row", "on": { "change": { "$": "page", "direction": "up", "background_color": "accent" } } }
 ```
 
-An entry's timing is `duration` (ms, 0 snaps, capped as `ease` is) and
+An entry's timing is `duration` (ms, 0 to 2000, `ease`'s own cap, motion.json's `ease_cap_ms`; 0 snaps) and
 `timing_function`, the `state` role's when it names none - a `pressed` look's
 `press_down` in and `press_up` out. `duration` may be `[in, out]`, timing the
-way in and the way back apart (a plain number times both). `min` (ms) keeps a
+way in and the way back apart (a plain number times both). `min` (ms, 0 to 1000) keeps a
 `state`, `$` or `expr` entry on at least that long once it matched, or until
 its way in has played if that is longer, so a 30 ms tap plays the whole press;
 the condition back inside it simply keeps it on, and a class that does not
-animate keeps nothing. A property may carry its own:
+animate keeps nothing. lumilangcheck refuses a time outside its range; a document that skipped lumilangcheck is held at the nearest end, counted in
+`lumilang_guard().sizes_clamped` and logged, and a time that is no number (an `expr`, a binding) reads as the default the same way. A property may carry its own:
 `{"to": v, "from"?: v, "duration"?: ms, "timing_function"?: c}`, so a scale
 can snap while a colour fades. An entry with `repeat` plays passes instead of
 holding: an integer 1-100 plays that many, then holds where its last pass
