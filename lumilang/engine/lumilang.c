@@ -101,6 +101,7 @@ LUMILANG_HOT_END
 #include "lumilang_button.inc"
 #include "lumilang_image_object.inc"
 #include "lumilang_style.inc"
+#include "lumilang_report.inc"
 #include "lumilang_action.inc"
 #include "lumilang_trigger.inc"
 #include "lumilang_look.inc"

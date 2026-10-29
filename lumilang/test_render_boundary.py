@@ -199,6 +199,7 @@ RENDERER = [
     "lumilang/engine/lumilang_button.inc",
     "lumilang/engine/lumilang_image_object.inc",
     "lumilang/engine/lumilang_style.inc",
+    "lumilang/engine/lumilang_report.inc",
     "lumilang/engine/lumilang_action.inc",
     "lumilang/engine/lumilang_trigger.inc",
     "lumilang/engine/lumilang_look.inc",

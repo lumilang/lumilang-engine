@@ -36,7 +36,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 | 1 | value | `lumilang_expr.inc` `lumilang_expr_num.inc` `lumilang_expr_pool.inc` `lumilang_scope.inc` `lumilang_document.inc` `lumilang_prop.inc` `lumilang_layout.inc` `lumilang_local.inc` `lumilang_global.inc` |
 | 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_paint.inc` `lumilang_native.inc` `lumilang_arc.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_bar.inc` `lumilang_icons.inc` `lumilang_slider.inc` `lumilang_text.inc` `lumilang_toggle.inc` `lumilang_button.inc` `lumilang_image_object.inc` |
 | 3 | look | `lumilang_style.inc` `lumilang_motion.inc` `lumilang_trigger.inc` `lumilang_look.inc` |
-| 4 | input | `lumilang_press.inc` `lumilang_action.inc` `lumilang_set.inc` `lumilang_hit.inc` `lumilang_zone.inc` `lumilang_drag.inc` |
+| 4 | input | `lumilang_press.inc` `lumilang_report.inc` `lumilang_action.inc` `lumilang_set.inc` `lumilang_hit.inc` `lumilang_zone.inc` `lumilang_drag.inc` |
 | 5 | build | `lumilang_input.inc` `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scale.inc` `lumilang_scene3d.inc` `lumilang_ink.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_budget.inc` `lumilang_focus.inc` `lumilang_layer.inc` `lumilang_screen.inc` |
 | 6 | entry | `lumilang.c` `lumilang_python.inc` |
 
@@ -92,6 +92,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `lumilang_style.inc` — mixed: split pending
   - what a style class paints onto a widget
   - style-refresh batching a build runs inside
+- `lumilang_report.inc` — the report of an event to the host: its listener (`lumilang_on_event`), whether the document it came from shipped with the host, and the one function every verb and value goes through; not what makes an event (`lumilang_action.inc`, `lumilang_set.inc`, `lumilang_drag.inc`).
 - `lumilang_action.inc` — mixed: split pending
   - the LVGL callbacks a verb becomes; emit and value callbacks; swipes
   - the names arena ids, notes and verbs are copied into
