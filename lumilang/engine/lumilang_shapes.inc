@@ -3467,20 +3467,138 @@ static void shape_box_reads(ctx_t *c, const shapes_t *g, lumiv_t node, shape_t *
     if (sh->box_dyn && !geometry) sh->box_dyn |= BOX_STILL;
 }
 
-/* Point expressions naming nothing but the outer repeat's index and count hold one value an instance, which the build
- * seeded: they are dropped, so a patch no longer evaluates them. */
+/* Whether the point expressions of `line` name nothing but the outer repeat's index and count: each holds one value an instance. */
 /* @cost O(ptx x xnames x names) per shape; ptx <= 64, xnames <= 8, names = state names; as names_state */
-static void shape_points_fix(const shapes_t *group, line_draw_t *line)
+LUMIV_INLINE bool shape_points_fixed(const shapes_t *group, const line_draw_t *line)
 {
-    if (!line->n_pt_expr || line->pt_expr_tick || line->pt_expr_resize) return;
+    if (!line->n_pt_expr || line->pt_expr_tick || line->pt_expr_resize) return false;
     for (uint8_t run = 0; run < line->n_pt_expr; run++) {
         const lumiexpr_t *expression = &line->pt_expr[run].pool->expr;
-        if (expression->uses_tick || names_state(group->doc, expression)) return;
+        if (expression->uses_tick || names_state(group->doc, expression)) return false;
     }
+    return true;
+}
+
+/* Point expressions naming nothing but the outer repeat's index and count hold one value an instance, which the build
+ * seeded: they are dropped, so a patch no longer evaluates them. */
+/* @cost O(ptx x xnames x names) per shape; as shape_points_fixed */
+static void shape_points_fix(const shapes_t *group, line_draw_t *line)
+{
+    if (!shape_points_fixed(group, line)) return;
     for (uint8_t run = 0; run < line->n_pt_expr; run++) expr_pool_release(line->pt_expr[run].pool);
     free(line->pt_expr);
     line->pt_expr = NULL;
     line->n_pt_expr = 0;
+}
+
+/* A repeat's line, its points resolved once: what the first instance's build_line_points() found, which every instance
+ * after it takes whole - its literal coordinates as they stand, each expression's compile and what it names - and
+ * only evaluates. Held while the top-level repeat of a group builds. A line it cannot hold (a `repeat` block among the
+ * points, over LINE_TEMPLATE_POINTS points, a refused expression) has an entry that is not `usable`: it builds in full. */
+#define LINE_TEMPLATE_POINTS 8u
+#define LINE_TEMPLATES 4u   /* lines of one repeat that hold one; past it the rest build in full */
+typedef struct line_template_node {
+    struct line_template_node *next;
+    uint16_t node;      /* the line's document node */
+    uint16_t polar;     /* line_draw_t.polar */
+    uint8_t points, runs;   /* points; dynamic coordinates */
+    bool usable, fixed, tick, resize;   /* fixed: shape_points_fixed(); tick, resize: line_draw_t.pt_expr_tick, pt_expr_resize */
+    float source[2 * LINE_TEMPLATE_POINTS];   /* the line's src[] as the first instance built it: the dynamic ones are overwritten */
+    line_pt_expr_t run[];   /* `runs` of them, in the line's order: each `pool` a reference the template holds */
+} line_template_t;
+static line_template_t *s_line_templates;   /* newest first */
+static bool s_line_templates_open;   /* the top-level repeat of a group is building: its lines may hold templates */
+
+/* @cost O(templates) per line; templates <= LINE_TEMPLATES */
+static line_template_t *line_template_find(uint16_t node)
+{
+    line_template_t *found = s_line_templates;
+    while (found && found->node != node) found = found->next;
+    return found;
+}
+
+/* Every template and the references it held. */
+/* @cost O(templates x runs) per repeat; templates <= LINE_TEMPLATES, runs <= 2 x LINE_TEMPLATE_POINTS */
+static void line_templates_drop(void)
+{
+    while (s_line_templates) {
+        line_template_t *template = s_line_templates;
+        s_line_templates = template->next;
+        for (uint8_t run = 0; run < template->runs; run++) expr_pool_release(template->run[run].pool);
+        free(template);
+    }
+    s_line_templates_open = false;
+}
+
+/* Whether every item of `node`'s points is a position, and how many of them there are. */
+/* @cost O(items) per line; as line_pt_expand_count */
+static bool line_template_positions(ctx_t *context, lumiv_t node, unsigned *count)
+{
+    *count = 0;
+    LUMIV_FOREACH(item, P(context, node, LUMIK_POINTS)) {
+        if (!line_pt_is_position(item)) return false;
+        ++*count;
+    }
+    return true;
+}
+
+/* An entry for `node` after its first instance built `line` (before shape_points_fix()); `clean`: that build refused nothing. */
+/* @cost O(items + ptx x xnames x names) per line; as line_template_positions and shape_points_fixed */
+static void line_template_record(ctx_t *context, const shapes_t *group, lumiv_t node, const line_draw_t *line, bool clean)
+{
+    unsigned templates = 0, positions;
+    if (line->packed) return;   /* literal pairs read in place: nothing to resolve */
+    for (const line_template_t *held = s_line_templates; held; held = held->next) templates++;
+    if (templates >= LINE_TEMPLATES) return;
+    line_template_t *template = lumilang_calloc(1, sizeof *template + line->n_pt_expr * sizeof *template->run);
+    if (!template) return;
+    template->next = s_line_templates;
+    s_line_templates = template;
+    template->node = node.h;
+    template->usable = clean && line->projects && !line->packed && line->n >= 2 && line->n <= LINE_TEMPLATE_POINTS
+                    && line_template_positions(context, node, &positions) && positions == line->n;
+    for (uint8_t run = 0; template->usable && run < line->n_pt_expr; run++)
+        template->usable = line->pt_expr[run].pool->refcount < UINT16_MAX;
+    if (!template->usable) return;
+    for (uint8_t run = 0; run < line->n_pt_expr; run++) {
+        template->run[run] = line->pt_expr[run];
+        template->run[run].pool->refcount++;
+    }
+    template->runs = line->n_pt_expr;
+    template->points = line->n;
+    template->polar = line->polar;
+    template->fixed = shape_points_fixed(group, line);
+    template->tick = line->pt_expr_tick;
+    template->resize = line->pt_expr_resize;
+    memcpy(template->source, line_src(line), 2u * line->n * sizeof *template->source);
+}
+
+/* `line` built from `template` as build_line_points() and shape_points_fix() build it: the same points and runs, with
+ * each expression evaluated once and nothing classified, looked up or named. False, nothing done, with no memory. */
+/* @cost O(ptx x instr) per line; ptx <= 2 x LINE_TEMPLATE_POINTS, instr <= 64 */
+static bool line_template_apply(ctx_t *context, shapes_t *group, lumiv_t node, line_draw_t *line, const line_template_t *template)
+{
+    bool keep = template->runs && !template->fixed;   /* a run a patch evaluates stays with the line */
+    for (uint8_t run = 0; keep && run < template->runs; run++)
+        if (template->run[run].pool->refcount > UINT16_MAX - template->runs) return false;
+    if (keep && !(line->pt_expr = lumilang_calloc(template->runs, sizeof *line->pt_expr))) return false;
+    build_line_rotate(context, group->obj, node, line);
+    line->n = template->points;
+    line->polar = template->polar;
+    memcpy(line_src(line), template->source, 2u * template->points * sizeof *template->source);
+    for (uint8_t run = 0; run < template->runs; run++) {
+        const line_pt_expr_t *dynamic = &template->run[run];
+        uint32_t tick = lv_tick_get();
+        pt_expr_lookup_ctx_t lookup = { .axis = dynamic->coord, .tick = tick, .period_ms = 0, .inner = ctx_expr_lookup, .inner_user = context };
+        line_pt_put(line, dynamic->pt_idx, dynamic->coord, lumiexpr_eval_num(&dynamic->pool->expr, dynamic->pt_idx, template->points, tick, pt_expr_lookup, &lookup));
+        if (!keep) continue;
+        line->pt_expr[run] = *dynamic;
+        dynamic->pool->refcount++;
+    }
+    line->n_pt_expr = keep ? template->runs : 0;
+    line->pt_expr_tick = template->tick;
+    line->pt_expr_resize = template->resize;
+    return true;
 }
 
 /* A `label` built as a text record: what it reads, its paint, text and size; placed at the group's first layout. */
@@ -3535,6 +3653,19 @@ static void shape_seed_eases(const ctx_t *c, lumiv_t at, const lumiv_t sides[2],
     }
 }
 
+/* The points of a line in an open repeat: from its template where it holds a usable one, else in full, and the first
+ * instance then leaves a template for the rest. */
+/* @cost O(pts x count x instr + ptx x len) per shape; as shape_init */
+static __attribute__((noinline)) void shape_line_points(ctx_t *context, shapes_t *group, lumiv_t node, line_draw_t *line)
+{
+    line_template_t *template = line_template_find(node.h);
+    if (template && template->usable && line_template_apply(context, group, node, line, template)) return;
+    int refused = context->rep->ignored_props;
+    build_line_points(context, group->obj, node, line);
+    if (!template) line_template_record(context, group, node, line, context->rep->ignored_props == refused);
+    shape_points_fix(group, line);
+}
+
 /* @cost O(pts x count x instr + ptx x len) per shape; pts <= 32, ptx <= 64, len <= 200 */
 static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
 {
@@ -3559,8 +3690,12 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
     if (t != LUMIVV_BOX && !(sh->ld = line_draw_alloc(c, node, g->obj, t == LUMIVV_POLYGON)))
         LUMILOG(W, 101, "no memory for a shape's points; it is not drawn");
     if (sh->ld) {
-        build_line_points(c, g->obj, node, sh->ld);
-        shape_points_fix(g, sh->ld);
+        if (s_line_templates_open) {
+            shape_line_points(c, g, node, sh->ld);
+        } else {
+            build_line_points(c, g->obj, node, sh->ld);
+            shape_points_fix(g, sh->ld);
+        }
         g->tick |= sh->ld->pt_expr_tick;
         sh->pts_dyn = value_reads(g->doc, lumiv_get(node, LUMIK_ROTATE)) | (sh->ld->n_pt_expr ? READ_STATE : 0)
                     | (sh->ld->pt_expr_tick ? READ_TICK : 0);
@@ -3681,6 +3816,28 @@ static bool repeat_unshared(const shapes_t *group, uint16_t as, uint8_t total)
     return true;
 }
 
+/* What a top-level repeat's build sets up for its instances: its `as` for the names they read (and whether its instances'
+ * table entries are all its own, repeat_unshared()) and, past one instance, room for its lines' templates. */
+/* @cost O(reps) per repeat; reps <= 255 */
+static bool shapes_repeat_begin(ctx_t *context, shapes_t *group, lumiv_t as, bool top)
+{
+    if (top) s_line_templates_open = context->repeat_total > 1;
+    if (!lumiv_is_str(as)) return false;
+    s_build_as = context->outer_as = as.h;
+    context->outer_total = (uint8_t) context->repeat_total;
+    return repeat_unshared(group, as.h, context->outer_total);
+}
+
+/* shapes_repeat_begin()'s state, put back; the lines' templates go with the repeat. */
+/* @cost O(templates x runs) per repeat; as line_templates_drop */
+static void shapes_repeat_end(ctx_t *context, shapes_t *group, lumiv_t as, bool top)
+{
+    if (top) line_templates_drop();
+    if (!lumiv_is_str(as)) return;
+    s_build_as = context->outer_as = context->outer_i = context->outer_total = 0;
+    group->repeat_from = 0;
+}
+
 /* A repeat's instances; inside a top-level one (`depth` 0) a repeat nests, its index read by the outer's `as`. `depth`
  * -1: instance 0 alone, of a top-level one and of the one it nests (shapes_run()). */
 /* @cost O(reps x (pts x count x instr + ptx x len)) per build; reps <= 255 */
@@ -3692,12 +3849,7 @@ static void shapes_repeat(ctx_t *c, shapes_t *g, lumiv_t k, int depth)
     rs.binding.s = c->fs;
     lumiv_t as = depth ? lumiv_none() : lumiv_get(k, LUMIK_AS);
     repeat_scope_swap(c, &rs);
-    bool unshared = false;
-    if (lumiv_is_str(as)) {
-        s_build_as = c->outer_as = as.h;
-        c->outer_total = (uint8_t) c->repeat_total;
-        unshared = repeat_unshared(g, as.h, c->outer_total);
-    }
+    bool top = !depth && !first, unshared = shapes_repeat_begin(c, g, as, top);
     for (int32_t i = 0; i < (first ? 1 : c->repeat_total); i++) {
         c->repeat_i = i;
         if (lumiv_is_str(as)) {
@@ -3714,10 +3866,7 @@ static void shapes_repeat(ctx_t *c, shapes_t *g, lumiv_t k, int depth)
         }
     }
     repeat_scope_swap(c, &rs);
-    if (lumiv_is_str(as)) {
-        s_build_as = c->outer_as = c->outer_i = c->outer_total = 0;
-        g->repeat_from = 0;
-    }
+    shapes_repeat_end(c, g, as, top);
 }
 
 /* Whether the shape built last, group->ord[from], is a template a run draws every instance from: a record reading

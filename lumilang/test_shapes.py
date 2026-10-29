@@ -21,6 +21,8 @@ in a hugging box whose other child a `$` hides, the box built again by the patch
 its state, draws what a fresh build of the new state draws, not the old state's picks (#3091). AS: an `as` repeat of 100
 instances holding three children (one a repeat) draws its 500 shapes written out, which the 255 entries of a group's repeat
 table allow only if each instance's children find their instance's entry, and two such repeats of one name and count in a group do the same.
+POINTS: a repeat of lines and polygons whose points are literals and expressions of the repeat's index, of state, of the box and of
+`tick`, in polar form, over eight points, refused and nested, draws what its instances written out draw, built fresh and patched (UI-43).
 Needs `python3 lumilang/render_harness/build.py`.
 """
 import argparse
@@ -282,6 +284,40 @@ def as_repeat(directory):
                   f"{display}: {siblings} `as` repeat(s) of three children draw other than their lines written out")
 
 
+def as_points(directory):
+    """POINTS: one `as` repeat of every kind of line a repeat's first instance can leave a template for, and some it cannot, draws its
+    instances written out; with `tick` read once, and without it patched from one state to another as a fresh build of that state."""
+    def line(points, kind="line", **more):
+        return dict({"type": kind, "class": "rim" if kind == "line" else "petal", "points": points}, **more)
+    def lines(with_tick):
+        kids = [line([[{"expr": "b * 8 + 2"}, 90], [{"expr": "30 + (wrap(b * 7, 5) - 2) * 6 + v"}, 10]]),
+                line([[{"expr": "b * 8 + 4"}, 80], [{"expr": "b * 8 + 6"}, 20]]),
+                line([[{"expr": "b * 8"}, 20], [{"expr": "b * 8 + 6"}, {"expr": "20 + vw / 10"}], [{"expr": "b * 8 + 3"}, 40]], "polygon"),
+                line([{"radius": 20, "angle": {"expr": "b * 30"}}, {"radius": {"expr": "15 + b"}, "angle": 100}, {"radius": 25, "angle": 200}], "polygon"),
+                line([[{"expr": f"b * 8 + {step}"}, 5 + 8 * step] if step % 3 else [step * 9, 50] for step in range(10)]),
+                line([[{"expr": "b +"}, 10], [50, 20]]),
+                {"type": "repeat", "count": 2, "children": [line([[{"expr": "b * 8 + 1"}, {"expr": "10 + b"}], [{"expr": "b * 8 + 3"}, 30]])]}]
+        if with_tick:
+            kids.append(line([[{"expr": "b * 8 + tick / 1000"}, 60], [{"expr": "b * 8 + 5"}, 70]]))
+        return kids
+    def document_of(with_tick, count=12):
+        return {"lumilang": 1, "id": "as_points", "classes": CLASSES, "root": {"type": "box", "width": "fill", "height": "fill", "children": [
+            {"type": "shapes", "width": "fill", "height": "fill", "children": [
+                {"type": "repeat", "count": count, "as": "b", "children": lines(with_tick)}]}]}}
+    for display in ("colour", "mono"):
+        ticked, still = document_of(True), document_of(False)
+        at = ("--tick", "650")
+        drawn = render(directory, "points-tick", ticked, {"v": 25}, display, at)
+        check(drawn is not None and drawn == render(directory, "points-tick-written", written_out(ticked), {"v": 25}, display, at),
+              f"{display}: a repeat of lines with point expressions draws other than its instances written out")
+        fresh = render(directory, "points", still, {"v": 25}, display)
+        check(fresh is not None and fresh == render(directory, "points-written", written_out(still), {"v": 25}, display),
+              f"{display}: a repeat of lines with point expressions draws other than its instances written out, with no tick")
+        patched = render(directory, "points-patched", still, [{"v": 0}, {"v": 25}], display, ("--step-ms", "100", "--tick", "800"))
+        check(patched is not None and patched == fresh, f"{display}: a patched repeat of lines draws other than a fresh build of the state")
+        check(fresh != render(directory, "points-v0", still, {"v": 0}, display), f"{display}: a repeat's lines ignored the state their tips read")
+
+
 def hugged(tmp):
     """HUGGED (#3091): a hugging box holding a gate `a` hides and a group whose share is an `expr` is built again by the
     patch and laid out inside it; the group's `$` pick and `hidden` read the patched state, as a fresh build does."""
@@ -357,6 +393,7 @@ def main():
     nested_grid(tmp)
     in_repeat(tmp)
     as_repeat(tmp)
+    as_points(tmp)
     hugged(tmp)
     print(f"test_shapes: {len(FAILS)} failure(s)" if FAILS else "test_shapes: ok")
     return 1 if FAILS else 0
