@@ -265,24 +265,30 @@ static void apply_fill_stops(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   
     paint->recipe.glow = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_GLOW), paint->recipe.glow, 0, 100);
 }
 
+/* A stated `gradient_shape`: radial or conic, else back to a plain ramp from one an earlier class gave. */
+static void fill_ramp_shape(ctx_t *context, paint_recipe_t *recipe, int shape)
+{
+#if PAINT_WITH_CONIC
+    (void) context;
+#endif
+    if (shape == LUMIVV_RADIAL) recipe->ramp = PAINT_RAMP_RADIAL;
+#if PAINT_WITH_CONIC
+    else if (shape == LUMIVV_CONIC) recipe->ramp = PAINT_RAMP_CONIC;
+#else
+    else if (shape == LUMIVV_CONIC) fill_left_out(context);
+#endif
+    else if (recipe->ramp > PAINT_RAMP_LINEAR_Y) recipe->ramp = PAINT_RAMP_LINEAR_X;
+}
+
 /* The ramp's axis and shape, and its dither. */
 /* @cost O(1) per class; bounded: four keys read */
 static void apply_fill_ramp(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
 {
     paint_recipe_t *recipe = &paint_of(o)->recipe;
     lumiv_t value;
-    bool axis_stated = lumiv_ok(value = patched_in(c, st, when, LUMIK_GRADIENT_DIRECTION));
-    if (axis_stated) recipe->ramp = lumiv_vocab(value) == LUMIVV_TO_BOTTOM ? PAINT_RAMP_LINEAR_Y : PAINT_RAMP_LINEAR_X;
-    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_GRADIENT_SHAPE))) {
-        int shape = lumiv_vocab(value);
-        if (shape == LUMIVV_RADIAL) recipe->ramp = PAINT_RAMP_RADIAL;
-#if PAINT_WITH_CONIC
-        else if (shape == LUMIVV_CONIC) recipe->ramp = PAINT_RAMP_CONIC;
-#else
-        else if (shape == LUMIVV_CONIC) fill_left_out(c);
-#endif
-        else if (!axis_stated && recipe->ramp > PAINT_RAMP_LINEAR_Y) recipe->ramp = PAINT_RAMP_LINEAR_X;
-    }
+    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_GRADIENT_DIRECTION)))
+        recipe->ramp = lumiv_vocab(value) == LUMIVV_TO_BOTTOM ? PAINT_RAMP_LINEAR_Y : PAINT_RAMP_LINEAR_X;
+    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_GRADIENT_SHAPE))) fill_ramp_shape(c, recipe, lumiv_vocab(value));
     if (recipe->stops < 2) recipe->ramp = PAINT_RAMP_FLAT;
     else if (recipe->ramp == PAINT_RAMP_FLAT) recipe->ramp = PAINT_RAMP_LINEAR_X;
     if (lumiv_ok(value = patched_in(c, st, when, LUMIK_FILL_DITHER)))

@@ -587,17 +587,22 @@ static void focus_want(lv_obj_t *parent, uint64_t fp, bool record)
     }
 }
 
+/* Notes `stop`, a stop of a sheet, as the sheet's first and, where focus was in a sheet, as the one it was on. */
+static void focus_note_sheet(lv_obj_t *stop, const char *id)
+{
+    if (!s_fb.lay_first) s_fb.lay_first = stop;
+    if (s_fb.was_layer && !s_fb.lay_match && !strcmp(id, s_fb.want)) s_fb.lay_match = stop;
+}
+
 /* Notes `o` as a candidate to take focus back. */
 /* @cost O(depth) per node built; depth <= LUMILANG_MAX_DEPTH */
 static void focus_note(lv_obj_t *o)
 {
     lv_obj_t *h = layer_holder(o);
-    bool sheet = h && !is_group_holder(h);
     const char *id = node_id(o);
     if (!s_fb.first) s_fb.first = o;
     if (!s_fb.match && s_fb.want[0] && !strcmp(id, s_fb.want)) s_fb.match = o;
-    if (sheet && !s_fb.lay_first) s_fb.lay_first = o;
-    if (sheet && s_fb.was_layer && !s_fb.lay_match && !strcmp(id, s_fb.want)) s_fb.lay_match = o;
+    if (h && !is_group_holder(h)) focus_note_sheet(o, id);
     if (!s_fb.op_match && !strcmp(id, s_opener)) s_fb.op_match = o;
 }
 
@@ -623,18 +628,26 @@ static lv_obj_t *kept(lv_obj_t *node)
     return NULL;
 }
 
-/* A built screen takes focus and drops the old screen's nodes, so they never churn focus as they are deleted.
- * A sheet that is up takes it (the one that had it, else its first stop); one that closed gives it back to its opener. */
+/* The stop a built screen hands focus to: the one it had, else its first; a sheet that is up takes it (the one that had it, else its first
+ * stop), and one that closed gives it back to its opener. */
 /* @cost O(group^2) per screen build: by-index reads; a group of a few dozen */
+static lv_obj_t *focus_end_target(bool record)
+{
+    lv_obj_t *match = kept(s_fb.match), *lay_first = kept(s_fb.lay_first), *op_match = kept(s_fb.op_match);
+    lv_obj_t *to = match ? match : kept(s_fb.first);
+    if (record && lay_first) to = kept(s_fb.lay_match) ? s_fb.lay_match : lay_first;
+    else if (record && s_fb.was_layer && op_match) to = op_match;
+    return to;
+}
+
+/* A built screen takes focus and drops the old screen's nodes, so they never churn focus as they are deleted. */
+/* @cost O(group^2) per screen build; as focus_end_target */
 static void focus_end(lv_obj_t *parent, bool record)
 {
     s_lost.valid = false;
     if (!s_fb.placing) return;
     s_fb.placing = false;
-    lv_obj_t *match = kept(s_fb.match), *lay_first = kept(s_fb.lay_first), *op_match = kept(s_fb.op_match);
-    lv_obj_t *to = match ? match : kept(s_fb.first);
-    if (record && lay_first) to = kept(s_fb.lay_match) ? s_fb.lay_match : lay_first;
-    else if (record && s_fb.was_layer && op_match) to = op_match;
+    lv_obj_t *to = focus_end_target(record);
     if (to && (s_fb.want[0] || !is_group_holder(parent))) focus_on(to);   /* the bar drawn again takes focus only to give it back */
     else if (lv_group_get_focused(s_focus)) focus_move(lv_group_get_focused(s_focus));
     if (record) focus_prune(parent);

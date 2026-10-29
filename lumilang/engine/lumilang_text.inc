@@ -83,25 +83,36 @@ typedef struct {
     lv_text_align_t align;    /* resolved: no AUTO */
 } text_box_t;
 
+/* The line of the box's text that height `at_y` falls in: where it ends, and where it starts in `*line_start`. */
+/* @cost O(bytes) per cut; bytes = the text length, as lv_label get_letter_on */
+static uint32_t text_line_on(const text_box_t *box, lv_text_attributes_t *attributes, int32_t at_y, uint32_t *line_start)
+{
+    const char *text = box->text;
+    const lv_font_t *font = box->font;
+    int32_t letter = lv_font_get_line_height(font), y = 0;
+    uint32_t start = 0, next_line = 0;
+    while (text[start] != '\0') {
+        if (y + letter + attributes->line_space + letter > box->height) attributes->text_flags |= LV_TEXT_FLAG_BREAK_ALL;
+        next_line += lv_text_get_next_line(&text[start], LV_TEXT_LEN_MAX, font, NULL, attributes);
+        if (at_y <= y + letter) {
+            uint32_t back = next_line;
+            if (lv_text_encoded_prev(text, &back) != '\n' && text[next_line] == '\0') next_line++;
+            break;
+        }
+        y += letter + attributes->line_space;
+        start = next_line;
+    }
+    *line_start = start;
+    return next_line;
+}
+
 /* lv_label_get_letter_on() with no bidi or recolor: the byte under `at`, relative to the content box. */
 /* @cost O(bytes) per cut; bytes = the text length, as lv_label get_letter_on */
 static uint32_t text_letter_on(const text_box_t *box, lv_text_attributes_t *attributes, lv_point_t at)
 {
     const char *text = box->text;
     const lv_font_t *font = box->font;
-    int32_t letter = lv_font_get_line_height(font), y = 0;
-    uint32_t line_start = 0, next_line = 0;
-    while (text[line_start] != '\0') {
-        if (y + letter + attributes->line_space + letter > box->height) attributes->text_flags |= LV_TEXT_FLAG_BREAK_ALL;
-        next_line += lv_text_get_next_line(&text[line_start], LV_TEXT_LEN_MAX, font, NULL, attributes);
-        if (at.y <= y + letter) {
-            uint32_t back = next_line;
-            if (lv_text_encoded_prev(text, &back) != '\n' && text[next_line] == '\0') next_line++;
-            break;
-        }
-        y += letter + attributes->line_space;
-        line_start = next_line;
-    }
+    uint32_t line_start, next_line = text_line_on(box, attributes, at.y, &line_start);
     int32_t x = 0;
     if (box->align == LV_TEXT_ALIGN_CENTER || box->align == LV_TEXT_ALIGN_RIGHT) {
         int32_t line = lv_text_get_line_width(&text[line_start], next_line - line_start, font, attributes);

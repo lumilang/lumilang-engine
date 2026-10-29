@@ -102,6 +102,13 @@ typedef struct {
     uint8_t shift;
 } bound_range_t;
 
+/* A number written with an exponent on the Q16 grid, through the double that parsed it, held to +-limit. */
+static q16_t number_q16_exponent(lumiv_t value, q16_t limit)
+{
+    int64_t scaled = q16_round_double(lumiv_dbl(value));
+    return scaled >= limit ? limit : scaled <= -(int64_t) limit ? -limit : (q16_t) scaled;
+}
+
 /* A document number on the Q16 grid, exactly rounded once, held to +-limit (a number written with an exponent reads
  * through the double that parsed it); `fallback` for no number. */
 /* @cost O(len) per call; len <= 64, a number's text */
@@ -114,11 +121,8 @@ static q16_t number_q16(lumiv_t value, q16_t fallback, q16_t limit)
     }
     unsigned length = 0;
     const char *text = luminode_span(value.d, value.h, &length), *end = text + length;
-    for (const char *at = text; at < end; at++) {
-        if (*at != 'e' && *at != 'E') continue;
-        int64_t scaled = q16_round_double(lumiv_dbl(value));
-        return scaled >= limit ? limit : scaled <= -(int64_t) limit ? -limit : (q16_t) scaled;
-    }
+    for (const char *at = text; at < end; at++)
+        if (*at == 'e' || *at == 'E') return number_q16_exponent(value, limit);
     bool negative = text < end && *text == '-';
     q16_t magnitude = lumilang_digits_q16(text + (negative || (text < end && *text == '+')), end, limit);
     return negative ? -magnitude : magnitude;

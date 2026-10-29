@@ -6,7 +6,8 @@
 
 BANDS: six scales, one per `scale_mode`, with numbers, odd and even widths, numbers past the box and an opacity, render to the
 same PNG whole and in draw buffers of 1, 7 and 40 lines: each band places and draws only what falls in it.
-ONE: the tree dump holds one object for a 6-tick and for a 121-tick scale, named `scale`. PAINT: a class's
+MODES: each of the six scale_mode words draws pixels no other does, and a min or max written with an exponent draws as the
+number written out. ONE: the tree dump holds one object for a 6-tick and for a 121-tick scale, named `scale`. PAINT: a class's
 `scale_color` moves pixels (the draw reads its paint), and `scale_labels: false` draws fewer. REFUSE: lumilangcheck
 accepts every document drawn here. ALIGN: on round 480, 466 and 240 boards and a 480x320 rectangle, each tick of a
 41-tick dial and of a 121-tick knurl, measured from its antialiased pixels against the ring its scale draws, is
@@ -70,7 +71,7 @@ def six(cls_extra=None, labels=True):
 
 def draw(scratch, doc, name, *extra):
     """The PNG render_harness draws of `doc` at 320x240, or b"" after a failure named."""
-    (scratch / f"{name}.lumi.json").write_text(json.dumps(doc))
+    (scratch / f"{name}.lumi.json").write_text(doc if isinstance(doc, str) else json.dumps(doc))
     out = scratch / f"{name}.png"
     command = [str(HARNESS), "--doc", str(scratch / f"{name}.lumi.json"), "--size", "320x240", "--dpi", "150"]
     run = subprocess.run(command + ["--out", str(out), *extra], capture_output=True, text=True)
@@ -122,6 +123,29 @@ def paint(scratch):
     if plain and draw(scratch, six(labels=False), "bare") == plain:
         fail("scale_labels: false drew the same pixels as true")
     print("paint: scale_color and scale_labels reach the pixels")
+
+
+def modes(scratch):
+    """Each scale_mode draws pixels no other does, and a bound written with an exponent draws as the number written out."""
+    seen = {}
+    for mode in ("round_inner", "round_outer", "horizontal_top", "horizontal_bottom", "vertical_left", "vertical_right"):
+        doc = {"lumilang": 1, "id": "mode", "classes": CLASSES,
+               "root": {"type": "col", "width": "fill", "height": "fill", "children": [scale("thin", mode, 100, 100, ticks=11, every=5)]}}
+        png = draw(scratch, doc, f"mode-{mode}")
+        twin = next((other for other, drawn in seen.items() if drawn == png), None)
+        if png and twin:
+            fail(f"scale_mode {mode} draws the pixels of {twin}")
+        seen[mode] = png
+    doc = {"lumilang": 1, "id": "bounds", "classes": CLASSES,
+           "root": {"type": "col", "width": "fill", "height": "fill",
+                    "children": [scale("thin", "round_inner", 120, 120, ticks=11, every=5, **{"min": -10, "max": 250})]}}
+    written = json.dumps(doc)
+    plain = draw(scratch, written, "bounds-plain")
+    for low, high in (("-1E1", "2.5E2"), ("-1e+1", "2.5e2"), ("-100e-1", "250e0")):
+        text = written.replace('"min": -10', f'"min": {low}').replace('"max": 250', f'"max": {high}')
+        if text == written or draw(scratch, text, "bounds-exponent") != plain:
+            fail(f"a scale bound written {low} .. {high} does not draw as -10 .. 250")
+    print(f"modes: six scale_mode words draw {len(set(seen.values()))} different pictures; exponent bounds draw as written out")
 
 
 def sendable(scratch):
@@ -354,6 +378,7 @@ def main():
             bands(scratch)
             one_object(scratch)
             paint(scratch)
+            modes(scratch)
             sendable(scratch)
         align(scratch, harness)
     print(f"{len(FAILS)} failures" if FAILS else "test_scale: ok")

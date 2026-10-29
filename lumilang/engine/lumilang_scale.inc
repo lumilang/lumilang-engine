@@ -29,22 +29,25 @@ static uint8_t scale_decimals(const scale_params_t *params)
     return SCALE_DECIMALS_MAX;
 }
 
+/* A scale's `mode`: the dial's ticks inside its ring unless it names another. */
+static uint8_t scale_mode_of(lumiv_t mode)
+{
+    if (!lumiv_is_str(mode)) return SCALE_ROUND_INNER;
+    switch (lumiv_vocab(mode)) {
+    case LUMIVV_ROUND_OUTER:       return SCALE_ROUND_OUTER;
+    case LUMIVV_HORIZONTAL_TOP:    return SCALE_HORIZONTAL_TOP;
+    case LUMIVV_HORIZONTAL_BOTTOM: return SCALE_HORIZONTAL_BOTTOM;
+    case LUMIVV_VERTICAL_LEFT:     return SCALE_VERTICAL_LEFT;
+    case LUMIVV_VERTICAL_RIGHT:    return SCALE_VERTICAL_RIGHT;
+    default:                    return SCALE_ROUND_INNER;
+    }
+}
+
 /* What the document says of a scale, read once at build: its look stays on its parts, where a class patches it. */
 /* @cost O(ticks x decimals) per scale; as scale_decimals */
 static scale_params_t scale_params(ctx_t *context, lumiv_t node)
 {
-    scale_params_t params = { .rotation = 0, .range = 360, .major_every = 1, .mode = SCALE_ROUND_INNER, .labels = true };
-    lumiv_t mode = P(context, node, LUMIK_SCALE_MODE);
-    if (lumiv_is_str(mode)) {
-        switch (lumiv_vocab(mode)) {
-        case LUMIVV_ROUND_OUTER:       params.mode = SCALE_ROUND_OUTER; break;
-        case LUMIVV_HORIZONTAL_TOP:    params.mode = SCALE_HORIZONTAL_TOP; break;
-        case LUMIVV_HORIZONTAL_BOTTOM: params.mode = SCALE_HORIZONTAL_BOTTOM; break;
-        case LUMIVV_VERTICAL_LEFT:     params.mode = SCALE_VERTICAL_LEFT; break;
-        case LUMIVV_VERTICAL_RIGHT:    params.mode = SCALE_VERTICAL_RIGHT; break;
-        default:                    break;
-        }
-    }
+    scale_params_t params = { .rotation = 0, .range = 360, .major_every = 1, .mode = scale_mode_of(P(context, node, LUMIK_SCALE_MODE)), .labels = true };
     lumiv_t labels = P(context, node, LUMIK_SCALE_LABELS);   /* lv_scale's default is true: a linear gauge usually leaves it */
     if (lumiv_ok(labels)) params.labels = lumiv_is_true(labels);
     const q16_t limit = (q16_t) LUMILANG_BOUND_MAX * Q16_ONE;

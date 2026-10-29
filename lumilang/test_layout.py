@@ -437,6 +437,50 @@ def check_scrolled_each():
             if w["note"] != want_note:
                 report.append(f"each_names @ scroll {px}: row {w['name']} has "
                               f"note {w['note']!r}, wanted {want_note!r}")
+    kept_runs, kept_report = check_scroll_kept()
+    return runs + kept_runs, report + kept_report
+
+
+# A scrolled list under a replaced screen: every row stays where it was drawn, found by its key (also with rows put
+# above it) or by its index, and by how far into its row the view started. @req UI-12
+REBUILD_SCROLL = 810   # not a whole number of rows
+
+
+def rows_drawn(doc, state, *extra):
+    """{text: y} of the list's rows in the last render, or the failure text."""
+    run = bench_render(doc, state, "--scroll", f"lst={REBUILD_SCROLL}", *extra)
+    if run.returncode != 0:
+        return run.stderr.strip()[-400:]
+    nodes = [json.loads(line[4:]) for line in run.stdout.splitlines() if line.startswith("@@W ")]
+    return {node["text"]: node["y"] for node in nodes if node["type"] == "button"}
+
+
+def check_scroll_kept():
+    """After the screen is replaced, each row is where the first render put it. (runs, report)"""
+    report, runs = [], 0
+    keyed = [{"key": f"key{index}", "name": f"row{index}"} for index in range(40)]
+    states = {"unkeyed": [{"name": f"row{index}"} for index in range(40)], "keyed": keyed,
+              "keyed, rows put above": [{"key": f"new{index}", "name": f"new{index}"} for index in range(3)] + keyed}
+    with tempfile.TemporaryDirectory() as scratch:
+        folder = Path(scratch)
+        doc = json.loads(EACH_DOC.read_text())
+        (folder / "first.json").write_text(json.dumps(doc))
+        (folder / "second.json").write_text(json.dumps(dict(doc, id=doc["id"] + "_replaced")))
+        for name, rooms in states.items():
+            (folder / f"{name}.json").write_text(json.dumps({"rooms": rooms}))
+        for before, after in (("unkeyed", "unkeyed"), ("keyed", "keyed"), ("keyed", "keyed, rows put above")):
+            state = (folder / f"{before}.json").read_text()
+            first = rows_drawn(folder / "first.json", state)
+            second = rows_drawn(folder / "first.json", state, "--again", "--again-doc", str(folder / "second.json"),
+                                "--again-state", str(folder / f"{after}.json"))
+            runs += 2
+            if isinstance(first, str) or isinstance(second, str):
+                report.append(f"scroll kept ({before} -> {after}): render failed: {first if isinstance(first, str) else second}")
+                continue
+            moved = {text: (first[text], second[text]) for text in first if text in second and first[text] != second[text]}
+            if not set(first) & set(second) or moved:
+                report.append(f"scroll kept ({before} -> {after}): rows share {len(set(first) & set(second))}, "
+                              f"off their place (y before, after): {moved}")
     return runs, report
 
 

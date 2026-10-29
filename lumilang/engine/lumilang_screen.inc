@@ -142,24 +142,36 @@ static void keep_one(lv_obj_t *o, uint32_t key)
     if (ch) k->item = scroll_key(ch, key, at);
 }
 
+/* Where a list's kept item sits now: by its key, else the index it had (negative: none). */
+/* @cost O(items x keys) per call; items = the list's, keys as virt_key_at */
+static int list_anchor_index(const lumilang_virt_state_t *list, const scroll_pos_t *keep)
+{
+    int position = 0;
+    if (keep->item != KEY_BY_INDEX)
+        LUMIV_FOREACH(item, list->arr) {
+            if (virt_key_at(item) == keep->item) return position;
+            position++;
+        }
+    return keep->idx;
+}
+
+/* Where a list's kept item starts now; false before the list measured, or when the item is gone. */
+/* @cost O(items x keys) per call; as list_anchor_index */
+static bool list_anchor_px(const lumilang_virt_state_t *list, const scroll_pos_t *keep, int32_t *px)
+{
+    int index = list_anchor_index(list, keep);
+    if (index < 0 || index >= list->pub.items || !list->measured) return false;
+    *px = list->pub.paged ? (list->page_items ? index / list->page_items : 0) * list->viewport
+                          : index / list->items_per_line * list->pitch + keep->off;
+    return true;
+}
+
 /* Where the kept item starts now, as this container's scroll offset. */
 /* @cost O(children + items x keys) per scroller; items = the list's, keys as virt_key_at */
 static bool anchor_px(lv_obj_t *o, const scroll_pos_t *k, bool x, int32_t *px)
 {
     const lumilang_virt_state_t *vt = event_user_data(o, virt_scroll_cb);
-    if (vt) {
-        int i = -1, j = 0;
-        if (k->item != KEY_BY_INDEX)
-            LUMIV_FOREACH(it, vt->arr) {
-                if (virt_key_at(it) == k->item) { i = j; break; }
-                j++;
-            }
-        if (i < 0) i = k->idx;
-        if (i < 0 || i >= vt->pub.items || !vt->measured) return false;
-        *px = vt->pub.paged ? (vt->page_items ? i / vt->page_items : 0) * vt->viewport
-                            : i / vt->items_per_line * vt->pitch + k->off;
-        return true;
-    }
+    if (vt) return list_anchor_px(vt, k, px);
     lv_area_t view, a;
     lv_obj_get_content_coords(o, &view);
     uint32_t n = lv_obj_get_child_count(o);

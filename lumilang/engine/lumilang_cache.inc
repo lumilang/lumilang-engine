@@ -733,6 +733,33 @@ static void kept_drop(const void *src)
     }
 }
 
+/* The mask kept of the width x height picture `src` as `draw` scales it, or NULL. */
+/* @cost O(masks) per call; masks as kept_drop */
+static kept_t *kept_find(const lv_draw_image_dsc_t *draw, const void *src, int32_t width, int32_t height)
+{
+    kept_t *mask = s_kept;
+    while (mask && !(mask->src == src && mask->w == width && mask->h == height && mask->sx == draw->scale_x && mask->sy == draw->scale_y
+                     && mask->pivot.x == draw->pivot.x && mask->pivot.y == draw->pivot.y && mask->aa == (bool) draw->antialias)) mask = mask->next;
+    return mask;
+}
+
+/* A new mask of `src`, kept; NULL when the cache's cap refuses its bytes. */
+/* @cost O(width x height) per mask: one lv_draw_sw_transform() */
+static kept_t *kept_make(const lv_draw_image_dsc_t *draw, const void *src, int32_t width, int32_t height, int32_t stride)
+{
+    lv_area_t rel;
+    lv_image_buf_get_transformed_area(&rel, width, height, 0, draw->scale_x, draw->scale_y, &draw->pivot);
+    size_t bytes = sizeof(kept_t) + (size_t) lv_area_get_width(&rel) * (size_t) lv_area_get_height(&rel);
+    kept_t *mask = cache_mem(bytes);
+    if (!mask) return NULL;
+    *mask = (kept_t) { .next = s_kept, .src = src, .w = width, .h = height, .pivot = draw->pivot, .sx = (uint16_t) draw->scale_x,
+                      .sy = (uint16_t) draw->scale_y, .aa = draw->antialias, .rel = rel, .bytes = bytes };
+    lv_draw_sw_transform(&rel, src, width, height, stride, draw, NULL, LV_COLOR_FORMAT_A8, mask->px);
+    s_kept = mask;
+    lumilang_kept_masks++;
+    return mask;
+}
+
 /* The mask lv_draw_sw_transform() makes of `src` scaled by `d`, kept in PSRAM under the cache's cap; NULL transforms as
  * ever. The transform is exact whatever part it renders, so the mask holds what each repaint would compute. @req UI-94 */
 /* @cost O(masks + w x h) per draw; the w x h transform once per picture and scale, then the lookup */
@@ -741,23 +768,12 @@ static const uint8_t *kept_mask(const lv_draw_image_dsc_t *d, const lv_area_t *i
 {
     if (d->rotation || s_surf_filling) return NULL;   /* a surface's copy holds it already */
     int32_t w = lv_area_get_width(img), h = lv_area_get_height(img);
-    kept_t *k = s_kept;
-    while (k && !(k->src == src && k->w == w && k->h == h && k->sx == d->scale_x && k->sy == d->scale_y
-                  && k->pivot.x == d->pivot.x && k->pivot.y == d->pivot.y && k->aa == (bool) d->antialias)) k = k->next;
-    if (!k) {
-        lv_area_t rel;
-        lv_image_buf_get_transformed_area(&rel, w, h, 0, d->scale_x, d->scale_y, &d->pivot);
-        size_t n = sizeof *k + (size_t) lv_area_get_width(&rel) * (size_t) lv_area_get_height(&rel);
-        if (!(k = cache_mem(n))) return NULL;
-        *k = (kept_t) { .next = s_kept, .src = src, .w = w, .h = h, .pivot = d->pivot, .sx = (uint16_t) d->scale_x,
-                        .sy = (uint16_t) d->scale_y, .aa = d->antialias, .rel = rel, .bytes = n };
-        lv_draw_sw_transform(&rel, src, w, h, stride, d, NULL, LV_COLOR_FORMAT_A8, k->px);
-        s_kept = k;
-        lumilang_kept_masks++;
-    }
-    *out = k->rel;
+    kept_t *mask = kept_find(d, src, w, h);
+    if (!mask) mask = kept_make(d, src, w, h, stride);
+    if (!mask) return NULL;
+    *out = mask->rel;
     lv_area_move(out, img->x1, img->y1);
-    return k->px;
+    return mask->px;
 }
 
 /* ------------------------------------------------ scaled pictures --- */
