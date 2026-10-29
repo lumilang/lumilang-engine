@@ -80,7 +80,44 @@ function testExpr() {
   if (mapped?.at !== 6 || mapped.end !== 7 || mapped.code !== "char") fail(`a points error is at the typed offset: ${JSON.stringify(mapped)}`);
 }
 
-try { testExpr(); } catch (e) { fail(`testExpr threw: ${e.stack || e.message}`); }
+/* @req UI-42: the checker's operators equal LUMIEXPR_INFIX, and SPEC.md and the register state them, order included. */
+const OPERATOR_CANDIDATES = ["+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">=", "&&", "||", "&", "|", "??", "**", "^"];
+const PRECEDENCE_GROUPS = [["||"], ["&&"], ["==", "!="], ["<", ">", "<=", ">="], ["+", "-"], ["*", "/", "%"]];
+const joined = (items) => [...items].sort().join(" ");
+/* `%` is also the percent unit, which `lumiexpr_is_const()` rightly lacks, so a denial of it is not read as one of the operator. */
+const DENIAL = /\b(?:no|never|lacks?|cannot|can't|does not|doesn't|omits?)\b([^.:;]*)/gi;
+function testOperators() {
+  const takes = (source) => !scanExpr(source).error;
+  const accepted = new Set(OPERATOR_CANDIDATES.filter((operator) => takes(`a ${operator} b`)));
+  const refused = new Set([...OPERATOR_CANDIDATES.filter((operator) => !accepted.has(operator)), ...(takes("!a") ? [] : ["!"])]);
+  const source = fs.readFileSync(`${ROOT}/lumilang/engine/lumilang_expr.inc`, "utf8");
+  const rows = [...source.matchAll(/\{\s*"([^"\w]+)",\s*\d+,\s*LUMIEXPR_OP_\w+,\s*(\d+)\s*\}/g)].map((m) => [m[1], Number(m[2])]);
+  if (!takes("a ? b : c")) fail("the checker refuses a ternary");
+  if (joined(accepted) !== joined(rows.map(([operator]) => operator))) fail(`the checker takes ${joined(accepted)} but lumilang_expr.inc's LUMIEXPR_INFIX has ${joined(rows.map(([operator]) => operator))}`);
+  const rank = (group) => new Set(group.map((operator) => rows.find(([tok]) => tok === operator)?.[1]));
+  PRECEDENCE_GROUPS.forEach((group, index) => {
+    if (rank(group).size !== 1) fail(`LUMIEXPR_INFIX gives ${group.join(" ")} different precedences, SPEC.md says one`);
+    if (index && Math.min(...rank(group)) <= Math.max(...rank(PRECEDENCE_GROUPS[index - 1]))) fail(`LUMIEXPR_INFIX binds ${group.join(" ")} no tighter than ${PRECEDENCE_GROUPS[index - 1].join(" ")}, SPEC.md says tighter`);
+  });
+  const named = (text) => [...text.matchAll(/`([^`\s]+(?: [^`\s]+)*)`/g)].flatMap((m) => m[1].split(" ")).filter((t) => accepted.has(t) || refused.has(t));
+  const prose = Object.fromEntries(["lumilang/SPEC.md", "requirements/UI-42.md", "lumilang/GAPS.md", "lumilang/THEME.md"].map((file) => [file, fs.readFileSync(`${ROOT}/${file}`, "utf8")]));
+  const specification = prose["lumilang/SPEC.md"];
+  const grammar = specification.match(/A small arithmetic grammar \(([^)]*)\)/)?.[1] ?? "";
+  for (const operator of accepted) if (!named(grammar).includes(operator) && !(/^[=!<>]=?$/.test(operator) && /comparisons/.test(grammar))) fail(`SPEC.md's grammar sentence omits ${operator}, which the checker takes`);
+  for (const operator of named(grammar)) if (!accepted.has(operator)) fail(`SPEC.md's grammar sentence lists ${operator}, which the checker refuses`);
+  const lacking = specification.match(/There is no (`!`[^:]*):/)?.[1] ?? "";
+  if (joined(named(lacking)) !== joined(["!", "&", "|"])) fail(`SPEC.md's "There is no ..." sentence names ${named(lacking)}, want ! & |`);
+  for (const [file, text] of Object.entries(prose)) {
+    for (const paragraph of text.split(/\n\s*\n|\n(?=\s*- )/).map((block) => block.replace(/\s*\n\s*/g, " ")).filter((block) => /`expr`|expression/i.test(block))) {
+      for (const claim of paragraph.matchAll(DENIAL)) for (const operator of named(claim[1])) if (accepted.has(operator) && operator !== "%") fail(`${file} says ${operator} is missing, the checker takes it: ${paragraph.slice(0, 100)}`);
+    }
+  }
+  const bullet = prose["requirements/UI-42.md"].match(/^- Grammar:[\s\S]*?(?=\n- |\n\n)/m)?.[0].replace(/\s*\n\s*/g, " ") ?? "";
+  for (const operator of accepted) if (!named(bullet).includes(operator) && !(/^[=!<>]=?$/.test(operator) && named(bullet).includes("==") && named(bullet).includes("<"))) fail(`requirements/UI-42.md's Grammar bullet omits ${operator}`);
+}
+
+try { testExpr(); } catch (error) { fail(`testExpr threw: ${error.stack || error.message}`); }
+try { testOperators(); } catch (error) { fail(`testOperators threw: ${error.stack || error.message}`); }
 console.log(`lumiexpr: ${PARITY.length} parity and ${POINTS_PARITY.length} points-expr fixture(s), EXPR_MAX_NODES=${EXPR_MAX_NODES}`);
 for (const m of bad) console.log(`\nFAIL ${m}`);
 process.exitCode = bad.length ? 1 : 0;
