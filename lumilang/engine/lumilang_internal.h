@@ -551,8 +551,7 @@ void lumilang_read_trace(const char *pre, unsigned plen, const char *name, unsig
 /* A binding carrying its own `ease` (UI-49). */
 static inline bool lumiv_eased(lumiv_t v) { return lumiv_ok(lumiv_get(v, LUMIK_EASE)); }
 
-/* Defined in lumilang.c: an eased binding's value now, retargeted on a new `raw`. @req UI-49 */
-static void ease_track(uint16_t binding, int32_t inst, double v, bool name);
+/* Defined in lumilang_motion.inc: an eased binding's value now, retargeted on a new `raw`. @req UI-49 */
 static double ease_live(uint16_t binding, int32_t inst, double raw);
 static double ease_name(uint16_t entry, int32_t inst, lumiv_t el);
 

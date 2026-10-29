@@ -769,6 +769,41 @@ static uint8_t s_n_ease;
 enum { EASE_READ, EASE_TRACK, EASE_OFF, EASE_FRAME };
 static uint8_t s_ease_mode;
 static bool s_ease_missed;   /* an eased binding a build could not track */
+
+/* @cost O(eases) per call; eases <= 16 (LUMILANG_EASE_SLOTS) */
+static ease_slot_t *ease_find(uint16_t binding, int32_t inst)
+{
+    for (int slot = 0; slot < s_n_ease; slot++) {   /* indexed: s_ease is NULL while none is held */
+        ease_slot_t *s = &s_ease[slot];
+        if (s->binding == binding && (s->inst & ~EASE_NAME) == (uint16_t) inst) return s;
+    }
+    return NULL;
+}
+
+/* @cost O(eases) per tracked binding; as ease_find */
+static void ease_track(uint16_t binding, int32_t inst, double v, bool name)
+{
+    if (ease_find(binding, inst)) return;
+    if (s_n_ease >= LUMILANG_EASE_SLOTS) {
+        LUMILOG(D, 47, "more than %d eased bindings: the rest snap", LUMILANG_EASE_SLOTS);
+        return;
+    }
+    /* Moves every slot, an animation's var: only a recording build, after lumip_anims_stop(). */
+    if (s_ease_mode != EASE_TRACK) {
+        s_ease_missed = true;   /* a gate built in a patch cannot have it: gate_flip() refuses */
+        return;
+    }
+    ease_slot_t *grown = lumilang_realloc(s_ease, (s_n_ease + 1u) * sizeof *s_ease);
+    if (!grown) {
+        LUMILOG(W, 48, "no memory for an eased binding: it snaps");
+        return;
+    }
+    s_ease = grown;
+    s_ease[s_n_ease++] = (ease_slot_t) {
+        .from = (float) v, .to = (float) v, .last_ms = lv_tick_get(),
+        .binding = binding, .p = EASE_SPAN, .inst = (uint16_t) ((uint32_t) inst | (name ? EASE_NAME : 0u)) };
+}
+
 /* A patch for a value the device wrote itself (a drag, a `set`): what it moves lands now, past any role. @req UI-57 */
 static bool s_local_pass;
 /* ... and past an `ease` too when a finger writes it; a tap's `set` is timed by the `ease` it names. */
@@ -935,30 +970,8 @@ static bool lumip_scoped(void)
     return s_lumip_scope != NULL;
 }
 
+/* Defined in lumilang_motion.inc: a patch table's animations stopped, before a rebuild frees what they touch. */
 static void lumip_drop(lumip_entry_t *t, int n);
-
-/* The built screen keeps what it recorded and no slack; a refused recording keeps nothing. */
-/* @cost O(fp) per call; fp = patch entries (one per bound property) */
-static void lumip_fit(void)
-{
-    if (s_lumip_unpatchable) {
-        lumip_drop(s_fp, s_n_fp);
-        s_n_fp = 0;
-    }
-    if (s_n_fp == s_cap_fp) return;
-    lumip_entry_t *fit = s_n_fp ? lumilang_trim(s_fp, (size_t) s_n_fp * sizeof *fit) : NULL;
-    if (s_n_fp && !fit) return;
-    if (!s_n_fp) free(s_fp);
-    s_fp = fit;
-    s_cap_fp = s_n_fp;
-    uint16_t *sc = s_n_fp && s_lumip_scope ? lumilang_trim(s_lumip_scope, (size_t) s_n_fp * sizeof *sc) : NULL;
-    if (!s_n_fp) {
-        free(s_lumip_scope);
-        s_lumip_scope = NULL;
-    } else if (sc) {
-        s_lumip_scope = sc;
-    }
-}
 
 /* Whether one more entry fits: under the cap, in the table (grown when full) and, for a scoped binding, in the scope table. */
 static bool patch_entry_room(lumiv_t binding)

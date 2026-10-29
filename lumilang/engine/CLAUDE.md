@@ -62,6 +62,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
   - property lookup: size-class cascade, `P()`, `bound()`, `truthy()`
   - the table a state change is patched from (`fp_*`)
   - animation runner and curve choice (`anim_run`, `anim_path_of`)
+  - the ease slots: their store, find and track
 - `lumilang_layout.inc` — mixed: split pending
   - lengths and mm, flex, grid tracks and cells, scroll limit
   - display shape and dpi settings
@@ -118,7 +119,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `lumilang_layer.inc` — a document's overlays: sheet and scrim on the top layer; not a screen.
 - `lumilang_focus.inc` — the keypad's focus: stops, tree order, sheet and group confinement, scroll into view, slider edit mode, a key role's move; not the ring's paint (`lumilang_style.inc`) or the keys' scheme (`keyscheme.c`).
 - `lumilang_budget.inc` — what a document costs before it is built and what an over-budget pool does; not building.
-- `lumilang_motion.inc` — eased bindings and animated values (ease slots); not looks.
+- `lumilang_motion.inc` — eased bindings and animated values (the ease slots' sweeps), and the patch table's animations stopped and its table fitted; not looks.
 - `lumilang_stamp.inc` — the stamp rule for a document's `shared` keys (PRO-7): the clock, one record per key, `lumilang_stamp_admit` / `lumilang_stamp_emit`; not the local store, which it tells when to give way.
 - `lumilang_local.inc` — keys the device wrote itself (`s_local`), read before the server's state; not the `set` action or a gesture.
 - `lumilang_global.inc` — keys the host feeds (`s_global`), read where a document declares them in `globals`, and the patch a moved one triggers; not a key a document writes.
