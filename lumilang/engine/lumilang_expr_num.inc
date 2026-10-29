@@ -21,26 +21,10 @@ static q16_t q16_hold(q16_t value)
  * expression is read against its parent's content box. @req UI-55 */
 static int32_t s_lumiexpr_pct_full = 1;
 
-/* `value` on the Q16 grid, rounded once from its bits (no float arithmetic: a soft-float core pays none); NaN is 0,
- * past +-2^46 held. */
+/* `value` on the Q16 grid (q16_round_double()), held to +-Q16_MAX and counted when it was past. */
 static q16_t q16_of_double(double value)
 {
-    uint64_t bits;
-    memcpy(&bits, &value, sizeof bits);
-    int exponent = (int) (bits >> 52 & 0x7FFu) - 1023;
-    bool negative = bits >> 63;
-    if (exponent >= 46) return exponent == 1024 && (bits << 12) ? 0 : q16_hold(negative ? INT64_MIN : INT64_MAX);
-    if (exponent < -18) return 0;   /* under half a step */
-    uint64_t mantissa = (bits & 0xFFFFFFFFFFFFFull) | 1ull << 52, raw;
-    int shift = 36 - exponent;   /* raw = mantissa x 2^-shift, shift in [-9, 54] */
-    if (shift <= 0) {
-        raw = mantissa << -shift;
-    } else {
-        uint64_t half = (uint64_t) 1 << (shift - 1), rest = mantissa & ((half << 1) - 1);
-        raw = mantissa >> shift;
-        raw += rest > half || (rest == half && (raw & 1));
-    }
-    return negative ? -(q16_t) raw : (q16_t) raw;
+    return q16_hold(q16_round_double(value));
 }
 
 /* ------------------------------------------------------------ rand() -----

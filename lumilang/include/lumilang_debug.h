@@ -79,6 +79,8 @@ typedef struct {
 int lumilang_route_short(lumilang_route_short_t *out, int cap);
 /* A value-bearing widget's current value: arc, bar, slider. False otherwise. */
 bool lumilang_node_value(lv_obj_t *obj, int32_t *out);
+/* The same as the number it stands for in the document's unit (0.5 on a 0..1 slider), or false for a kind with none. */
+bool lumilang_node_number(lv_obj_t *object, double *out);
 
 /* The verbs a node emits, or NULL for a node that emits nothing.
  *

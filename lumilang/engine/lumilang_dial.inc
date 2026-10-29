@@ -12,7 +12,8 @@ enum { SCALE_ROUND_INNER, SCALE_ROUND_OUTER, SCALE_HORIZONTAL_TOP, SCALE_HORIZON
        SCALE_VERTICAL_RIGHT };
 
 typedef struct {
-    int32_t min, max;
+    bound_range_t bounds;  /* the numbers' range, in steps of 2^-bounds.shift (lumilang_layout.inc) */
+    uint8_t decimals;      /* the decimals every major number is written with: the fewest that write each exactly, else two figures to the step */
     int16_t rotation;      /* a dial's tick 0, degrees clockwise from three o'clock, 0..359 */
     uint16_t range;        /* a dial's degrees from tick 0 to the last, 1..360 */
     uint8_t ticks;         /* 2..LUMILANG_SCALE_MAX_TICKS */

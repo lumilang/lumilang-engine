@@ -11,7 +11,8 @@ enum { BAR_THINNEST = 4 };   /* lv_bar's LV_BAR_SIZE_MIN: a fill drawn at least 
 
 typedef struct {
     lv_obj_t base;
-    int32_t value, min, max;   /* min <= max; `reversed` keeps a range given high to low */
+    int32_t value, min, max;   /* min <= max, in steps of 2^-shift of the document's unit; `reversed` keeps a range given high to low */
+    uint8_t shift;
     lv_area_t fill;            /* the fill as last drawn */
     bool reversed;
 } lumilang_bar_t;
@@ -224,15 +225,18 @@ static void bar_bounds(lv_obj_t *object, int32_t *min, int32_t *max)
     *max = bar->reversed ? bar->min : bar->max;
 }
 
+static uint8_t bar_shift(lv_obj_t *object) { return ((lumilang_bar_t *) object)->shift; }
+
 /* As lv_bar_set_range(): a range given high to low fills from the other end. */
-static void bar_range_set(lv_obj_t *object, int32_t min, int32_t max)
+static void bar_range_set(lv_obj_t *object, bound_range_t range)
 {
     lumilang_bar_t *bar = (lumilang_bar_t *) object;
-    bar->reversed = min > max;
-    int32_t low = LV_MIN(min, max), high = LV_MAX(min, max);
-    if (bar->min == low && bar->max == high) return;
+    bar->reversed = range.min > range.max;
+    int32_t low = LV_MIN(range.min, range.max), high = LV_MAX(range.min, range.max);
+    if (bar->min == low && bar->max == high && bar->shift == range.shift) return;
     bar->min = low;
     bar->max = high;
+    bar->shift = range.shift;
     bar->value = LV_CLAMP(low, bar->value, high);
     lv_obj_invalidate(object);
 }
@@ -253,6 +257,7 @@ static const native_kind_t lumilang_bar_kind = {   /* also the slider's base cla
     .value_set = bar_value_set,
     .range = bar_bounds,
     .range_set = bar_range_set,
+    .shift = bar_shift,
 };
 
 /* A bar or a slider, which is one. */

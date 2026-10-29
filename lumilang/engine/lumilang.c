@@ -645,13 +645,31 @@ static void reason_screen(lv_obj_t *screen, lumilang_err_t refused, lumilang_err
  * move between two renders of the same text, so the patch never re-sets it.
  * A bound size's expression arm is size_value()'s (lumilang_build.inc). @req UI-41 */
 /* @cost O(names) per entry; names = state names */
-static int32_t bound_value(const ctx_t *c, lumiv_t val)
+static int32_t bound_value(const ctx_t *context, lumiv_t value, bound_range_t range)
 {
-    lumiv_t a = lumiv_get(val, LUMIK_MIN);
-    int32_t min = lumiv_ok(a) ? held_int(a, 0, LUMILANG_BOUND_MAX) : 0;
-    lumiv_t n = bound(c, val);
-    int32_t raw = lumiv_is_num(n) ? held_int(n, min, LUMILANG_BOUND_MAX) : min;
-    return lumiv_eased(val) ? (int32_t) lround(ease_live(val.h, ease_of(val, 0), raw)) : raw;
+    int32_t raw = bound_reading(bound(context, value), range, range.min);
+    return lumiv_eased(value) ? (int32_t) lround(ease_live(value.h, ease_of(value, 0), raw)) : raw;
+}
+
+/* The range and grid of the bound value an entry patches: what its build kept on the widget or the line. */
+/* @cost O(1) per entry; bounded: reads the kept fields */
+static bound_range_t entry_range(const lumip_entry_t *entry, lumiv_t binding)
+{
+    if (entry->kind == LUMIP_VALUE_ARC || entry->kind == LUMIP_VALUE_BAR || entry->kind == LUMIP_VALUE_SLIDER) {
+#ifdef LUMILANG_LVGL_MOCK   /* lvmock's bar and slider keep no range: read the document's, whole numbers */
+        return bound_range_of(binding);
+#else
+        (void) binding;
+        bound_range_t range = { 0, 0, native_shift(entry->obj) };
+        native_range(entry->obj, &range.min, &range.max);
+        return range;
+#endif
+    }
+    const line_draw_t *line = line_draw_of(entry->obj);
+    if (!line) return (bound_range_t) { 0, 0, 0 };
+    if (entry->kind == LUMIP_VALUE_LINE_NEEDLE) return (bound_range_t) { line->x->n_min, line->x->n_max, line->x->needle_shift };
+    if (entry->kind == LUMIP_VALUE_LINE_FLOW) return (bound_range_t) { line->x->flow_min, line->x->flow_max, line->x->flow_shift };
+    return (bound_range_t) { line->x->trend_min, line->x->trend_max, line->x->trend_shift };
 }
 
 /* anim_target is the last value asked for, so an unrelated field patching
@@ -1011,23 +1029,23 @@ LUMILANG_HOT static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
         break;
     case LUMIP_VALUE_ARC:
     case LUMIP_VALUE_LINE_NEEDLE:
-        patch_animated_value(e, bound_value(c, binding), moved);
+        patch_animated_value(e, bound_value(c, binding, entry_range(e, binding)), moved);
         break;
     case LUMIP_VALUE_BAR:
     case LUMIP_VALUE_SLIDER:
-        patch_native_value(e, bound_value(c, binding), moved);
+        patch_native_value(e, bound_value(c, binding, entry_range(e, binding)), moved);
         break;
     case LUMIP_VALUE_LINE_FLOW:
-        patch_line_flow(e, bound_value(c, binding), moved);
+        patch_line_flow(e, bound_value(c, binding, entry_range(e, binding)), moved);
         break;
     case LUMIP_VALUE_LINE_TREND:
-        patch_line_trend(e, bound_value(c, binding), moved);
+        patch_line_trend(e, bound_value(c, binding, entry_range(e, binding)), moved);
         break;
     case LUMIP_VALUE_LINE_POINTS:
         patch_line_points_expr(e, c, moved);
         break;
     case LUMIP_VALUE_TOGGLE:
-        patch_toggle_value(e, bound_value(c, binding), moved);
+        patch_toggle_value(e, bound_toggle(bound(c, binding)), moved);
         break;
 
     case LUMIP_VALUE_LINE_ROTATE:

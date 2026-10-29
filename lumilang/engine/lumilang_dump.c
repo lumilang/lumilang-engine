@@ -48,14 +48,16 @@ static const lv_font_t *text_font_of(lv_obj_t *widget)
  * browser meter counts @@W lines by its calls (tools/wasmsim/wasmmeter.py). */
 __attribute__((noinline)) static const char *widget_text(lv_obj_t *widget, const lumilang_text_run_t *run)
 {
-    static char number[12];
+    static char number[13];   /* "-1.23457e+09" */
     if (run) return run->text;
     const char *typed = lumilang_input_text(widget, lumilang_text_scratch, sizeof lumilang_text_scratch);   /* a password's bullets, never its text */
     if (typed) return typed;
-    int32_t value;
+    double value;
     const char *native = lumilang_native_type(widget);
-    if (native && !strcmp(native, "slider") && lumilang_node_value(widget, &value)) {   /* its value stands for its text */
-        snprintf(number, sizeof number, "%d", (int) value);
+    if (native && !strcmp(native, "slider") && lumilang_node_number(widget, &value)) {   /* its value stands for its text */
+        bool whole = value > -1e9 && value < 1e9 && value == (double) (int) value;
+        if (whole) snprintf(number, sizeof number, "%d", (int) value);
+        else snprintf(number, sizeof number, "%.6g", value);
         return number;
     }
     lv_obj_t *owner = text_owner_of(widget);

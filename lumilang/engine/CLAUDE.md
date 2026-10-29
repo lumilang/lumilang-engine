@@ -65,6 +65,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
   - the ease slots: their store, find and track
 - `lumilang_layout.inc` — mixed: split pending
   - lengths and mm, flex, grid tracks and cells, scroll limit
+  - the grid a bound value and its range keep (`bound_range_of`, `bound_reading`, 2^-shift of a unit)
   - display shape and dpi settings
 - `lumilang_expr.inc` — the expression evaluator `lumilang_expr.h` describes; not property lookup, any widget, or the maths (`lumilang_math.h`).
 - `lumilang_expr_num.inc` — the evaluator's arithmetic in Q16 fixed point: rounding, holding at 2^46, the operators and functions, the opcode kinds and rand's hash, included by `lumilang_expr.inc` after its opcode enum; not parsing.

@@ -379,6 +379,28 @@ static bool s_builds;   /* --builds: say on stderr how many times the screen was
 size_t lumilang_looks_debug(int *nodes, int *moving, uint32_t *frames, uint32_t *visits, int *carried);
 static bool s_looks;    /* --looks: the looks' heap and frame work on stderr */
 static bool s_counters; /* --counters: @@COUNTERS, cost_probe.h's render cost, on stderr */
+static bool s_events;   /* --events: @@EVENT, what the document reports, on stderr */
+
+/* @@EVENT <kind> <verb> <from> <value>: a tap's verb, or a change's number in the document's own unit. */
+static void event_print(const lumilang_event_t *event)
+{
+    if (event->kind == LUMILANG_EVENT_VALUE) fprintf(stderr, "@@EVENT value %s %s %.9g\n", event->verb ? event->verb : "", event->from ? event->from : "", event->value);
+    else fprintf(stderr, "@@EVENT verb %s %s\n", event->verb ? event->verb : "", event->from ? event->from : "");
+}
+bool lumilang_scale_text_debug(lv_obj_t *object, uint32_t index, char *text, size_t capacity);
+static bool s_scale_text;   /* --scale-text: @@SCALE, each scale's numbers, on stderr */
+
+/* @@SCALE <n> <number>,<number>...: the numbers each scale writes at its major ticks, in tree order. */
+static void scale_text_report(lv_obj_t *object, int *seen)
+{
+    char text[32];
+    if (lumilang_scale_text_debug(object, 0, text, sizeof text)) {
+        fprintf(stderr, "@@SCALE %d", (*seen)++);
+        for (uint32_t index = 0; lumilang_scale_text_debug(object, index, text, sizeof text); index++) fprintf(stderr, "%s%s", index ? "," : " ", text);
+        fputc('\n', stderr);
+    }
+    for (uint32_t child = 0; child < lv_obj_get_child_count(object); child++) scale_text_report(lv_obj_get_child(object, child), seen);
+}
 
 /* @@LOOKS: the looks' heap and nodes, and what the frames since `mark` visited. @req UI-66 */
 static void looks_report(uint32_t frames0, uint32_t visits0)
@@ -747,6 +769,7 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
 
     lumilang_report_t rep;
     int64_t now = 0;
+    if (s_events) lumilang_on_event(event_print);
     counters_start();
     esp_err_t result = load_document(doc_json, &rep, &now);
     if (result != ESP_OK) {
@@ -768,6 +791,10 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
     if (s_split) split_report();
     if (s_looks) looks_report(frames0, visits0);
     counters_report(rep.nodes);
+    if (s_scale_text) {
+        int seen = 0;
+        scale_text_report(lv_screen_active(), &seen);
+    }
 
     dither_apply(s_rgb, w, h, display);
 
@@ -800,6 +827,8 @@ static void usage(void)
         "                      [--builds]  (@@BUILDS n on stderr: screen builds, a patch is none)\n"
         "                      [--looks]  (@@LOOKS on stderr: the looks' heap, nodes, and the frames' visits)\n"
         "                      [--counters]  (@@COUNTERS on stderr: pixels, pool and engine counts, MEA-8)\n"
+        "                      [--scale-text]  (@@SCALE on stderr: the numbers each scale writes)\n"
+        "                      [--events]  (@@EVENT on stderr: what the document reports, a change with its number)\n"
         "                      [--epoch MS]  (the ms tick starts at MS: 4294966296 is 1 s short of its wrap)\n"
         "                      [--partial]  (the board's two 40-line bands, RENDER_MODE_PARTIAL)\n"
         "                      [--band LINES]  (--partial with bands LINES tall)\n"
@@ -1255,6 +1284,8 @@ static int parse_arg_touch(const char *a, int i, int argc, char **argv)
     if (!strcmp(a, "--band") && i + 1 < argc)    { s_partial = true; s_band = atoi(argv[i + 1]) > 0 ? atoi(argv[i + 1]) : 1; return i + 1; }
     if (!strcmp(a, "--looks"))                   { s_looks = true; return i; }
     if (!strcmp(a, "--counters"))                { s_counters = true; return i; }
+    if (!strcmp(a, "--scale-text"))              { s_scale_text = true; return i; }
+    if (!strcmp(a, "--events"))                  { s_events = true; return i; }
     if (!strcmp(a, "--epoch") && i + 1 < argc)   { s_epoch_ms = (uint32_t) strtoul(argv[i + 1], NULL, 0); return i + 1; }
     static const struct { const char *name; lv_event_code_t code; } touches[] = {
         { "--tap", LV_EVENT_CLICKED }, { "--hold", LV_EVENT_LONG_PRESSED }, { "--down", LV_EVENT_PRESSED },

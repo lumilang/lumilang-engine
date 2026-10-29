@@ -87,6 +87,136 @@ static int32_t held_count(lumiv_t value, int32_t fallback, int32_t high)
     return held_between(lumiv_int(value, fallback), 0, high);
 }
 
+/* A bound value and its range are whole steps of 2^-shift of the unit, the finest the range allows: under 2^BOUND_STEPS_BITS
+ * steps (lv_anim multiplies a step span by 1024 in int32), ends under 2^29, at most Q16. lvmock keeps whole numbers. @req UI-30 @req SEC-22 */
+#define BOUND_STEPS_BITS 18
+#ifdef LUMILANG_LVGL_MOCK
+#define BOUND_SHIFT_MAX 0
+#else
+#define BOUND_SHIFT_MAX 16
+#endif
+
+/* A bound value's range on its grid: `shift`, and the ends in steps. */
+typedef struct {
+    int32_t min, max;
+    uint8_t shift;
+} bound_range_t;
+
+/* A document number on the Q16 grid, exactly rounded once, held to +-limit (a number written with an exponent reads
+ * through the double that parsed it); `fallback` for no number. */
+/* @cost O(len) per call; len <= 64, a number's text */
+static q16_t number_q16(lumiv_t value, q16_t fallback, q16_t limit)
+{
+    if (!lumiv_is_num(value)) return fallback;
+    if (luminode_type(value.d, value.h) == LUMIN_INT) {
+        int64_t whole = luminode_int(value.d, value.h);
+        return whole > (limit >> 16) ? limit : whole < -(limit >> 16) ? -limit : (q16_t) (whole * Q16_ONE);
+    }
+    unsigned length = 0;
+    const char *text = luminode_span(value.d, value.h, &length), *end = text + length;
+    for (const char *at = text; at < end; at++) {
+        if (*at != 'e' && *at != 'E') continue;
+        int64_t scaled = q16_round_double(lumiv_dbl(value));
+        return scaled >= limit ? limit : scaled <= -(int64_t) limit ? -limit : (q16_t) scaled;
+    }
+    bool negative = text < end && *text == '-';
+    q16_t magnitude = lumilang_digits_q16(text + (negative || (text < end && *text == '+')), end, limit);
+    return negative ? -magnitude : magnitude;
+}
+
+/* The grid a range [low, high] (Q16) keeps: see above. */
+static uint8_t bound_shift_of(q16_t low, q16_t high)
+{
+    uint64_t span = (uint64_t) (high > low ? high - low : low - high);
+    uint64_t reach = (uint64_t) LV_MAX(low < 0 ? -low : low, high < 0 ? -high : high);
+    int drop = LV_MAX(64 - __builtin_clzll(span | 1) - BOUND_STEPS_BITS, 64 - __builtin_clzll(reach | 1) - 29);   /* bits to give up */
+    int shift = 16 - LV_MAX(drop, 0);
+    return (uint8_t) (shift < 0 ? 0 : shift > BOUND_SHIFT_MAX ? BOUND_SHIFT_MAX : shift);
+}
+
+/* A Q16 number in steps of 2^-shift, to the nearest, ties up. */
+static int32_t bound_steps(q16_t number, uint8_t shift)
+{
+    unsigned drop = 16 - shift;
+    int64_t steps = drop ? (number + ((int64_t) 1 << (drop - 1))) >> drop : number;
+    return (int32_t) (steps < -((int64_t) 1 << 30) ? -((int64_t) 1 << 30) : steps > ((int64_t) 1 << 30) ? ((int64_t) 1 << 30) : steps);
+}
+
+/* A range end that is no number (an `expr`, a binding: the schema takes a number only) reads as its default, counted and logged. */
+static void bound_end_unread(const char *key, int default_end)
+{
+    s_guard.sizes_clamped++;
+    LUMILOG(W, 175, "a bound value's %s is not a number: %d used", key, default_end);
+}
+
+/* A bound value's range, 0..100 where it states none, held to +-LUMILANG_BOUND_MAX (counted when it had to be). Read at a build only:
+ * a patch takes the range the widget kept. */
+/* @cost O(len) per call; as number_q16 */
+static bound_range_t bound_range_of(lumiv_t value)
+{
+    q16_t low = 0, high = (q16_t) 100 * Q16_ONE;
+    if (lumiv_is_obj(value)) {
+        const q16_t limit = (q16_t) LUMILANG_BOUND_MAX * Q16_ONE;
+        lumiv_t low_end = lumiv_get(value, LUMIK_MIN), high_end = lumiv_get(value, LUMIK_MAX);
+        if (lumiv_ok(low_end) && !lumiv_is_num(low_end)) bound_end_unread("min", 0);
+        if (lumiv_ok(high_end) && !lumiv_is_num(high_end)) bound_end_unread("max", 100);
+        if (lumiv_ok(low_end)) low = number_q16(low_end, 0, limit);
+        if (lumiv_ok(high_end)) high = number_q16(high_end, high, limit);
+        if (low == limit || low == -limit || high == limit || high == -limit) s_guard.sizes_clamped++;
+    }
+    uint8_t shift = bound_shift_of(low, high);
+    return (bound_range_t) { bound_steps(low, shift), bound_steps(high, shift), shift };
+}
+
+/* A reading `n` on `range`'s grid: a number held to a span past either end of the range (so no sweep between two readings
+ * is longer than lv_anim's int32 path allows), else `fallback` steps. */
+/* @cost O(len) per call; as number_q16 */
+static int32_t bound_reading(lumiv_t number, bound_range_t range, int32_t fallback)
+{
+    if (!lumiv_is_num(number)) return fallback;
+    const q16_t limit = (q16_t) LUMILANG_BOUND_MAX * Q16_ONE;
+    int64_t span = (int64_t) range.max - range.min, steps = bound_steps(number_q16(number, 0, limit), range.shift);
+    span = span < 0 ? -span : span;
+    int64_t low = LV_MIN(range.min, range.max) - span, high = LV_MAX(range.min, range.max) + span;
+    low = low < -((int64_t) 1 << 29) ? -((int64_t) 1 << 29) : low;   /* wrap_into_range() and shortest_target() subtract two readings in int32 */
+    high = high > ((int64_t) 1 << 29) ? ((int64_t) 1 << 29) : high;
+    if (steps < low || steps > high) s_guard.sizes_clamped++;
+    return (int32_t) (steps < low ? low : steps > high ? high : steps);
+}
+
+/* A range of whole numbers at least two wide (its ends stand on whole units): what a finger or a key leaves is a whole one
+ * too, as lv_slider and lv_arc keep it; on any other range, a unit wide included, any step of the grid. */
+static bool bound_is_whole(bound_range_t range)
+{
+    int32_t unit = 1 << range.shift;
+    return !((range.min | range.max) & (unit - 1)) && (range.max > range.min ? range.max - range.min : range.min - range.max) >= 2 * unit;
+}
+
+/* A key's step on a range of whole numbers lands on a whole one, the step before it rounded to a unit (ties up). */
+static int32_t bound_snap(int32_t steps, bound_range_t range)
+{
+    return bound_is_whole(range) ? (int32_t) ((((int64_t) steps + ((int64_t) 1 << range.shift >> 1)) >> range.shift) << range.shift) : steps;
+}
+
+/* A toggle is on for any number but 0, as a flag always was; a value that is no number is off. */
+/* @cost O(len) per call; len <= 64, a number's text */
+static int32_t bound_toggle(lumiv_t number)
+{
+    if (!lumiv_is_num(number)) return 0;
+    if (luminode_type(number.d, number.h) == LUMIN_INT) return luminode_int(number.d, number.h) != 0;
+    unsigned length = 0;
+    const char *at = luminode_span(number.d, number.h, &length), *end = at + length;
+    for (; at < end && *at != 'e' && *at != 'E'; at++) if (*at >= '1' && *at <= '9') return 1;
+    return 0;
+}
+
+/* A reading in the document's unit, as a number a report carries; and rounded to a whole unit. */
+static double bound_number(int32_t steps, uint8_t shift) { return q16_to_double((int64_t) steps * (Q16_ONE >> shift)); }
+static int32_t bound_whole(int32_t steps, uint8_t shift)
+{
+    return (int32_t) (((int64_t) steps + (((int64_t) 1 << shift) >> 1)) >> shift);
+}
+
 /* `value` held to +-limit by its whole part, doubled and rounded: a dial states its radii in units where 50 reaches the
  * edge, and LVGL's scale takes percent. */
 static int32_t held_doubled(lumiv_t value, int32_t limit)

@@ -26,25 +26,32 @@ static void on_tap(lv_event_t *e)
     lumiev_report(obj, emit ? emit : "", node_id(obj), asks ? &want : NULL);
 }
 
-/* @req PLG-92 - the value of a native kind that holds one. */
+/* @req PLG-92 - the value of a native kind that holds one, rounded to a whole number of its unit. */
 bool lumilang_node_value(lv_obj_t *o, int32_t *out)
 {
     if (!native_holds_value(o)) return false;
-    *out = native_value(o);
+    *out = bound_whole(native_value(o), native_shift(o));
+    return true;
+}
+
+/* The same value as the number it stands for in the document's unit: 0.5 on a 0..1 slider. */
+bool lumilang_node_number(lv_obj_t *object, double *out)
+{
+    if (!native_holds_value(object)) return false;
+    *out = native_number(object);
     return true;
 }
 
 /* @cost O(keys x depth x sheets) per change; as on_tap */
 static void on_change(lv_event_t *e)
 {
-    int32_t v;
     lv_obj_t *obj = lv_event_get_target_obj(e);
-    if (!lumilang_node_value(obj, &v)) {
+    if (!native_holds_value(obj)) {
         on_tap(e);
         return;
     }
     const char *emit = lv_event_get_user_data(e);
-    double value = v;
+    double value = native_number(obj);
     lumiev_report(obj, emit ? emit : "", node_id(obj), &value);
 }
 

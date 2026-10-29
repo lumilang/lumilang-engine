@@ -55,6 +55,7 @@ typedef struct line_ext_s {
         struct {   /* `ticks` keeps its from/to in n_from/n_to and inner/outer in n_min/n_max. */
             int32_t n_min, n_max, n_length, n_from, n_to;
             int32_t cur_value;
+            uint8_t needle_shift;   /* n_min, n_max and cur_value in steps of 2^-needle_shift (lumilang_layout.inc) */
         };
         struct {   /* `route` (UI-37): the two ends as spans into the document's own text, their ports, the shape, and the elements once found. */
             int8_t r_slot;
@@ -65,14 +66,14 @@ typedef struct line_ext_s {
             struct line_draw_s *r_next;   /* the screen's routed lines, by id */
         };
         struct {   /* `trend` */
-            uint8_t trend_count;
+            uint8_t trend_count, trend_shift;
             int32_t trend_min, trend_max;
         };
     };
     /* `motion: {kind: flow}` @req UI-36 - one infinite lv_anim drives
      * flow_phase_ms around flow_loop_ms; the paint callback places the
      * dots from it, reading the box live. */
-    uint8_t flow_count;
+    uint8_t flow_count, flow_shift;   /* flow_min and flow_max in steps of 2^-flow_shift */
     /* The bound value's own position in its range, 0..1000, kept because the
      * paint reads it: the particle count follows the magnitude, and 0 is a
      * resting track with nothing on it. Sits in this struct's existing

@@ -390,12 +390,14 @@ void lumilang_focus_group(lv_obj_t *holder)
 
 /* ------------------------------------------------------------ edit mode */
 
-/* @req UI-100: a step is a twentieth of the range. */
+/* @req UI-100: a step is a twentieth of the range; on whole numbers a whole number of units, at least one. */
 static int32_t edit_step_of(lv_obj_t *o)
 {
     int32_t min, max;
     native_range(o, &min, &max);
-    return LV_MAX(1, (max - min) / 20);
+    bound_range_t range = { min, max, native_shift(o) };
+    int32_t unit = 1 << range.shift;
+    return bound_is_whole(range) ? LV_MAX(1, (max - min) / unit / 20) * unit : LV_MAX(1, (max - min) / 20);
 }
 
 static void edit_enter(lv_obj_t *o)
@@ -436,6 +438,7 @@ static void edit_key(lumilang_key_role_t r)
     int32_t min, max, v = native_value(s_edit.o);
     native_range(s_edit.o, &min, &max);
     int32_t to = v + dir * s_edit.step * (r == LUMILANG_KEY_JUMP_NEXT || r == LUMILANG_KEY_JUMP_PREV ? 5 : 1);
+    to = bound_snap(to, (bound_range_t) { min, max, native_shift(s_edit.o) });
     if (to > max) to = !s_can_back && v == max ? min : max;
     if (to < min) to = min;
     native_value_set(s_edit.o, to);

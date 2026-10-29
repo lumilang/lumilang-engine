@@ -465,18 +465,6 @@ static void reveal_start(lv_obj_t *o, lumilang_display_t disp)
              lumilang_motion_reveal_delay_ms(disp, lv_obj_get_index(o)));
 }
 
-/* Shared with apply_bound_value() (lumilang_build.inc, below build()): a bound
- * value's own declared range, defaulting 0-100 when `val` states none. */
-static void resolve_bound_range(lumiv_t val, int32_t *min, int32_t *max)
-{
-    *min = 0; *max = 100;
-    if (lumiv_is_obj(val)) {
-        lumiv_t a = lumiv_get(val, LUMIK_MIN), b = lumiv_get(val, LUMIK_MAX);
-        if (lumiv_ok(a)) *min = held_int(a, 0, LUMILANG_BOUND_MAX);
-        if (lumiv_ok(b)) *max = held_int(b, 100, LUMILANG_BOUND_MAX);
-    }
-}
-
 /* @req UI-36 - `flow` on a `line`: `count` particles, the loop period from
  * the bound `value` through the model. Declared is counted; drawn only where
  * the class draws it. A stated `value` that will not read as a number falls
@@ -488,15 +476,14 @@ static void apply_flow(ctx_t *c, lv_obj_t *o, line_draw_t *ld, lumiv_t mo, lumil
     int32_t cnt = lumiv_int(lumiv_get(mo, LUMIK_COUNT), 3);
     cnt = clampi(cnt, 1, LUMILANG_FLOW_COUNT_MAX);
     lumiv_t val = lumiv_get(mo, LUMIK_VALUE);
-    int32_t min, max;
-    resolve_bound_range(val, &min, &max);
+    bound_range_t range = bound_range_of(val);
     lumiv_t n = lumiv_ok(val) ? bound(c, val) : lumiv_none();
     if (lumiv_ok(val) && !lumiv_is_num(n))
         LUMILOG(W, 21, "flow: bound value is not a number; drawn at rest");
-    int32_t reading = lumiv_ok(val) ? (lumiv_is_num(n) ? held_int(n, min, LUMILANG_BOUND_MAX) : min) : max;
+    int32_t reading = lumiv_ok(val) ? bound_reading(n, range, range.min) : range.max;
     c->rep->motion_declared++;
     if (!lumilang_motion_draws(disp, "flow")) return;
-    line_flow_init(ld, (uint8_t) cnt, min, max, reading);
+    line_flow_init(ld, (uint8_t) cnt, range, reading);
     if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_FLOW, reading);
 }
 
@@ -1059,9 +1046,11 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
 static void build_line_needle_value(ctx_t *c, line_draw_t *ld, lumiv_t needle, lv_obj_t *o)
 {
     lumiv_t val = lumiv_get(needle, LUMIK_VALUE);
-    resolve_bound_range(val, &ld->x->n_min, &ld->x->n_max);
-    lumiv_t resolved = bound(c, val);
-    int32_t reading = lumiv_is_num(resolved) ? held_int(resolved, ld->x->n_min, LUMILANG_BOUND_MAX) : ld->x->n_min;
+    bound_range_t range = bound_range_of(val);
+    ld->x->n_min = range.min;
+    ld->x->n_max = range.max;
+    ld->x->needle_shift = range.shift;
+    int32_t reading = bound_reading(bound(c, val), range, range.min);
     ld->x->cur_value = reading;
     ld->n = 2;
     if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_NEEDLE, reading);
@@ -1143,15 +1132,16 @@ static void build_line_trend(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
         c->rep->ignored_props++;
         return;
     }
-    ld->x->trend_min = held_int(lumiv_get(trend, LUMIK_MIN), 0, LUMILANG_BOUND_MAX);
-    ld->x->trend_max = held_int(lumiv_get(trend, LUMIK_MAX), 100, LUMILANG_BOUND_MAX);
+    bound_range_t range = bound_range_of(trend);
+    ld->x->trend_min = range.min;
+    ld->x->trend_max = range.max;
+    ld->x->trend_shift = range.shift;
     lumiv_t val = lumiv_get(trend, LUMIK_VALUE);
-    lumiv_t now = bound(c, val);
-    int32_t v0 = lumiv_is_num(now) ? lumiv_int(now, 0) : (ld->x->trend_min + ld->x->trend_max) / 2;
+    int32_t first_reading = bound_reading(bound(c, val), range, (range.min + range.max) / 2);
     ld->x->trend_count = (uint8_t) count;
-    for (int32_t i = 0; i < count; i++) ld->trend_val[i] = v0;
+    for (int32_t index = 0; index < count; index++) ld->trend_val[index] = first_reading;
     ld->n = (uint8_t) count;
-    if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_TREND, v0);
+    if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_TREND, first_reading);
 }
 
 /* `house.n` -> the id span and a port; `house` alone -> the id and ANY; in a
@@ -2189,13 +2179,12 @@ static void apply_bound_value(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
 {
     lumiv_t val = P(c, node, LUMIK_VALUE);
     if (!lumiv_ok(val)) return;
-    lumiv_t n = bound(c, val);
-    int32_t min, max;
-    resolve_bound_range(val, &min, &max);
-    int32_t reading = lumiv_is_num(n) ? held_int(n, min, LUMILANG_BOUND_MAX) : min;
+    lumiv_t number = bound(c, val);
+    bound_range_t range = t == LUMIVV_TOGGLE ? (bound_range_t) { 0, 0, 0 } : bound_range_of(val);
+    int32_t reading = t == LUMIVV_TOGGLE ? bound_toggle(number) : bound_reading(number, range, range.min);
     lumip_kind_t k = 0;
     if (t == LUMIVV_ARC || t == LUMIVV_BAR || t == LUMIVV_SLIDER) {
-        native_range_set(o, min, max);
+        native_range_set(o, range);
         native_value_set(o, reading);
         k = t == LUMIVV_ARC ? LUMIP_VALUE_ARC : t == LUMIVV_BAR ? LUMIP_VALUE_BAR : LUMIP_VALUE_SLIDER;
     }

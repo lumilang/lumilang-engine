@@ -185,6 +185,28 @@ LUMIM_FN inline int64_t q16_shift_round(int64_t value, unsigned shift)
     return (value + (((int64_t) 1 << (shift - 1)) - 1) + ((value >> shift) & 1)) >> shift;
 }
 
+/* `value` on the Q16 grid, rounded once from its bits (no float arithmetic: a soft-float core pays none); NaN is 0, and
+ * past +-2^46 it is INT64_MIN or INT64_MAX for the caller to hold. */
+__attribute__((noinline)) LUMIM_FN int64_t q16_round_double(double value)   /* hazard: inlined at each caller it costs ~300 B a chip */
+{
+    uint64_t bits;
+    memcpy(&bits, &value, sizeof bits);
+    int exponent = (int) (bits >> 52 & 0x7FFu) - 1023;
+    bool negative = bits >> 63;
+    if (exponent >= 46) return exponent == 1024 && (bits << 12) ? 0 : negative ? INT64_MIN : INT64_MAX;
+    if (exponent < -18) return 0;   /* under half a step */
+    uint64_t mantissa = (bits & 0xFFFFFFFFFFFFFull) | 1ull << 52, raw;
+    int shift = 36 - exponent;   /* raw = mantissa x 2^-shift, shift in [-9, 54] */
+    if (shift <= 0) {
+        raw = mantissa << -shift;
+    } else {
+        uint64_t half = (uint64_t) 1 << (shift - 1), rest = mantissa & ((half << 1) - 1);
+        raw = mantissa >> shift;
+        raw += rest > half || (rest == half && (raw & 1));
+    }
+    return negative ? -(int64_t) raw : (int64_t) raw;
+}
+
 /* raw / 2^16 as a double, built from its bits: exact below 2^53 raw (every value under 2^37); past it the conversion
  * rounds once. No target here has a double FPU, and libgcc's int64 conversion and multiply are soft-double calls. */
 LUMIM_FN double q16_to_double(int64_t raw)

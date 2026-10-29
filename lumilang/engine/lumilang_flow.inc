@@ -394,12 +394,13 @@ static uint32_t line_flow_loop_for(line_draw_t *ld, int32_t v)
          : lumilang_motion_flow_loop_ms(lumilang_theme_cfg()->display, ld->x->flow_mag);
 }
 
-static void line_flow_init(line_draw_t *ld, uint8_t count, int32_t min, int32_t max, int32_t v)
+static void line_flow_init(line_draw_t *line, uint8_t count, bound_range_t range, int32_t reading)
 {
-    ld->flow_active = true;
-    ld->x->flow_count = count;
-    ld->x->flow_min = min;
-    ld->x->flow_max = max;
-    line_flow_keep(ld);
-    line_flow_run(ld, line_flow_loop_for(ld, v));
+    line->flow_active = true;
+    line->x->flow_count = count;
+    line->x->flow_min = range.min;
+    line->x->flow_max = range.max;
+    line->x->flow_shift = range.shift;
+    line_flow_keep(line);
+    line_flow_run(line, line_flow_loop_for(line, reading));
 }

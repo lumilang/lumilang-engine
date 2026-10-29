@@ -89,9 +89,10 @@ def arc_text(top, mode):
 
 
 def scale_width(ticks):
-    """The width of a hugging vertical scale over 0..99,999,999 in `ticks`: its numbers' widest."""
+    """The width of a hugging vertical scale over 0..99,999,999 in `ticks`: its numbers' widest, the first and last (every
+    number between is a decimal, which is wider and is not what this holds)."""
     text = ('{"lumilang":1,"root":{"type":"col","width":"fill","height":"fill","children":[{"type":"scale","id":"s","height":200,'
-            '"scale_mode":"vertical_left","min":0,"max":99999999,"scale_ticks":%d,"scale_major_every":1}]}}' % ticks)
+            '"scale_mode":"vertical_left","min":0,"max":99999999,"scale_ticks":%d,"scale_major_every":%d}]}}' % (ticks, ticks - 1))
     found = re.search(r'"name":"s","type":"scale","x":-?\d+,"y":-?\d+,"w":(\d+)', drawn(text)[1])
     return int(found[1]) if found else None
 

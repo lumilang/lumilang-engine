@@ -1739,7 +1739,7 @@ static uint8_t shapes_bindings(ctx_t *context, shapes_t *group, bool frame)
             lumiv_t number = lumiv_is_expr_binding(value) ? lumiv_none() : bound(context, value);
             bool ok = lumiv_is_expr_binding(value) ? expr_binding_eval(context, value, 0, 0, &raw, NULL) : lumiv_is_num(number);
             if (lumiv_is_num(number)) raw = lumiv_dbl(number);
-            if (!ok) raw = lumiv_int(lumiv_get(value, LUMIK_MIN), 0);
+            if (!ok) raw = lumiv_is_num(lumiv_get(value, LUMIK_MIN)) ? lumiv_dbl(lumiv_get(value, LUMIK_MIN)) : 0.0;
             named->raw = (float) raw;
             named->read = true;
         }

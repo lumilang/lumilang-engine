@@ -8,9 +8,29 @@
 #endif
 
 #define SCALE_LABEL_GAP 15   /* lv_scale's LV_SCALE_DEFAULT_LABEL_GAP: a dial's number this far past its major tick */
-#define SCALE_TEXT_MAX 12    /* "-2147483648" and its NUL */
+#define SCALE_TEXT_MAX 24    /* "-536870911.9999" and its NUL */
+#define SCALE_DECIMALS_MAX 4
+static const int64_t SCALE_TENS[] = { 1, 10, 100, 1000, 10000 };
+
+/* The fewest decimals (up to SCALE_DECIMALS_MAX) that write every major number exactly, else two figures to the step between: lv_scale printed whole numbers
+ * and cut the rest, which is right only where every number is whole. Number `index` is min + index x span / (ticks - 1). */
+/* @cost O(ticks x decimals) per scale; ticks <= LUMILANG_SCALE_MAX_TICKS, decimals <= SCALE_DECIMALS_MAX */
+static uint8_t scale_decimals(const scale_params_t *params)
+{
+    int64_t last = params->ticks - 1, span = (int64_t) params->bounds.max - params->bounds.min, whole = (int64_t) last << params->bounds.shift;
+    for (uint8_t decimals = 0; decimals <= SCALE_DECIMALS_MAX; decimals++) {
+        bool exact = true;
+        for (int64_t index = 0; exact && index <= last; index += params->major_every)
+            exact = ((params->bounds.min * last + index * span) * SCALE_TENS[decimals]) % whole == 0;
+        if (exact) return decimals;
+    }
+    for (uint8_t decimals = 1; decimals < SCALE_DECIMALS_MAX; decimals++)   /* two figures to a step between numbers */
+        if ((span < 0 ? -span : span) * params->major_every * SCALE_TENS[decimals] >= 10 * whole) return decimals;
+    return SCALE_DECIMALS_MAX;
+}
 
 /* What the document says of a scale, read once at build: its look stays on its parts, where a class patches it. */
+/* @cost O(ticks x decimals) per scale; as scale_decimals */
 static scale_params_t scale_params(ctx_t *context, lumiv_t node)
 {
     scale_params_t params = { .rotation = 0, .range = 360, .major_every = 1, .mode = SCALE_ROUND_INNER, .labels = true };
@@ -27,8 +47,10 @@ static scale_params_t scale_params(ctx_t *context, lumiv_t node)
     }
     lumiv_t labels = P(context, node, LUMIK_SCALE_LABELS);   /* lv_scale's default is true: a linear gauge usually leaves it */
     if (lumiv_ok(labels)) params.labels = lumiv_is_true(labels);
-    params.min = lumiv_int(P(context, node, LUMIK_MIN), 0);
-    params.max = lumiv_int(P(context, node, LUMIK_MAX), 100);
+    const q16_t limit = (q16_t) LUMILANG_BOUND_MAX * Q16_ONE;
+    q16_t low = number_q16(P(context, node, LUMIK_MIN), 0, limit), high = number_q16(P(context, node, LUMIK_MAX), (q16_t) 100 * Q16_ONE, limit);
+    uint8_t shift = bound_shift_of(low, high);
+    params.bounds = (bound_range_t) { bound_steps(low, shift), bound_steps(high, shift), shift };
     int32_t ticks = lumiv_int(P(context, node, LUMIK_SCALE_TICKS), 6);
     params.ticks = (uint8_t) (ticks < 2 ? 2 : ticks > LUMILANG_SCALE_MAX_TICKS ? LUMILANG_SCALE_MAX_TICKS : ticks);
     int32_t every = lumiv_int(P(context, node, LUMIK_SCALE_MAJOR_EVERY), 1);
@@ -39,15 +61,22 @@ static scale_params_t scale_params(ctx_t *context, lumiv_t node)
         params.range = (uint16_t) (span ? span : 360);
         params.rotation = (int16_t) ((from % 360 + 360) % 360);
     }
+    params.decimals = scale_decimals(&params);
     return params;
 }
 
 #ifndef LUMILANG_LVGL_MOCK
 
-/* Tick `index`'s number, as lv_scale printed it. */
-static void scale_text(const scale_params_t *params, uint32_t index, char *text)
+/* Tick `index`'s number written at the decimals the scale's numbers need, rounded half away from zero; no sign on a zero. */
+static void scale_number_text(const scale_params_t *params, uint32_t index, char *text)
 {
-    lv_snprintf(text, SCALE_TEXT_MAX, "%" LV_PRId32, native_value_map((int32_t) index, 0, params->ticks - 1, params->min, params->max));
+    int64_t last = params->ticks - 1, denominator = last << params->bounds.shift;
+    int64_t numerator = (int64_t) params->bounds.min * last + (int64_t) index * ((int64_t) params->bounds.max - params->bounds.min);
+    int64_t scaled = ((numerator < 0 ? -numerator : numerator) * SCALE_TENS[params->decimals] + denominator / 2) / denominator;
+    int64_t whole = scaled / SCALE_TENS[params->decimals], fraction = scaled % SCALE_TENS[params->decimals];
+    const char *sign = numerator < 0 && scaled ? "-" : "";
+    if (params->decimals) lv_snprintf(text, SCALE_TEXT_MAX, "%s%" LV_PRId32 ".%0*" LV_PRId32, sign, (int32_t) whole, params->decimals, (int32_t) fraction);
+    else lv_snprintf(text, SCALE_TEXT_MAX, "%s%" LV_PRId32, sign, (int32_t) whole);
 }
 
 static uint32_t scale_majors(const scale_params_t *params) { return (params->ticks - 1u) / params->major_every + 1u; }
@@ -68,7 +97,7 @@ static void scale_measure(lumilang_scale_t *scale)
     int32_t width = 0, height = 0;
     char text[SCALE_TEXT_MAX];
     for (uint32_t index = 0; scale->params.labels && index < scale->params.ticks; index += scale->params.major_every) {
-        scale_text(&scale->params, index, text);
+        scale_number_text(&scale->params, index, text);
         lv_point_t size = scale_text_size(&scale->base, text);
         width = LV_MAX(width, size.x);
         height = LV_MAX(height, size.y);
@@ -335,16 +364,26 @@ static void scale_doc_dial_run(scale_doc_t *doc, const scale_dial_t *dial, const
     if (run) scale_doc_print(doc, "]}");
 }
 
-/* The text of label `i`, tick `every` x i: lv_map()'s, truncating toward zero. */
+/* The text of label `i`, tick `every` x i: a whole number where every number is whole, else min + i x step at the decimals needed. */
 static void scale_doc_label_text(scale_doc_t *doc, const scale_params_t *params, uint32_t every)
 {
-    int64_t span = (int64_t) params->max - params->min, per = span * every, ticks = params->ticks - 1;
+    int64_t unit = (int64_t) 1 << params->bounds.shift, ticks = params->ticks - 1;
+    if (params->decimals) {   /* min + i x (every x span / ticks), in millionths, and `step` the decimals written */
+        int64_t span = (int64_t) params->bounds.max - params->bounds.min;
+        scale_doc_print(doc, "\"text\":[{\"expr\":\"");
+        scale_doc_fixed(doc, scale_quotient_rounded((int64_t) params->bounds.min * 1000000, unit), 6);
+        scale_doc_term(doc, scale_quotient_rounded(span * every * 1000000, ticks * unit));
+        scale_doc_print(doc, " * i\",\"step\":0.%0*d}]", params->decimals, 1);
+        return;
+    }
+    int64_t min = params->bounds.min / unit, span = ((int64_t) params->bounds.max - params->bounds.min) / unit;
+    int64_t per = ((int64_t) params->bounds.max - params->bounds.min) * every;   /* in steps: whole numbers all, so it divides */
     scale_doc_print(doc, "\"text\":[{\"expr\":\"");
-    if (per % ticks == 0) {
-        if (params->min) scale_doc_print(doc, "%ld + ", (long) params->min);
-        scale_doc_print(doc, "i * %lld", (long long) (per / ticks));
-    } else {   /* floor((a + 0.5) / b) is a / b's whole quotient however the division rounds its last bit */
-        scale_doc_print(doc, "%ld %c floor((i * %lld + 0.5) / %lld)", (long) params->min, span < 0 ? '-' : '+', (long long) (per < 0 ? -per : per),
+    if (per % (ticks * unit) == 0) {
+        if (min) scale_doc_print(doc, "%ld + ", (long) min);
+        scale_doc_print(doc, "i * %lld", (long long) (per / (ticks * unit)));
+    } else {   /* one number only (the division is exact otherwise): floor((a + 0.5) / b) is a / b's whole quotient however it rounds */
+        scale_doc_print(doc, "%ld %c floor((i * %lld + 0.5) / %lld)", (long) min, span < 0 ? '-' : '+', (long long) (span < 0 ? -span : span) * every,
            (long long) ticks);
     }
     scale_doc_print(doc, "\",\"step\":1}]");
@@ -479,7 +518,7 @@ static void scale_doc_bar_labels(scale_doc_t *doc, const scale_bar_t *bar, const
     int32_t end = bar->across - major;
     char text[SCALE_TEXT_MAX];
     for (uint32_t index = 0; index < params->ticks; index += params->major_every) {
-        scale_text(params, index, text);
+        scale_number_text(params, index, text);
         lv_point_t size = scale_text_size(object, text);
         int32_t left = params->mode == SCALE_VERTICAL_LEFT ? end - lv_obj_get_style_pad_left(object, LV_PART_INDICATOR) - size.x
                                                        : end + lv_obj_get_style_pad_right(object, LV_PART_INDICATOR);
@@ -760,3 +799,20 @@ static void scale_build(ctx_t *context, lv_obj_t *object, lumiv_t node)
 #ifdef LUMILANG_LVGL_MOCK
 static void scale_flush_pending(void) {}
 #endif
+
+/* Test-only (render_harness --scale-text): the number a scale writes at tick `index`; false for any other object or past its last tick. */
+bool lumilang_scale_text_debug(lv_obj_t *object, uint32_t index, char *text, size_t capacity)
+{
+#ifndef LUMILANG_LVGL_MOCK
+    if (!scale_is(object)) return false;
+    const scale_params_t *params = &((lumilang_scale_t *) object)->params;
+    char shown[SCALE_TEXT_MAX];
+    if (index >= params->ticks || !params->labels) return false;
+    scale_number_text(params, index, shown);
+    snprintf(text, capacity, "%s", shown);
+    return true;
+#else
+    (void) object, (void) index, (void) text, (void) capacity;
+    return false;
+#endif
+}
