@@ -3513,28 +3513,38 @@ static void shape_box_reads(ctx_t *c, const shapes_t *g, lumiv_t node, shape_t *
     if (sh->box_dyn && !geometry) sh->box_dyn |= BOX_STILL;
 }
 
-/* Whether the point expressions of `line` name nothing but the outer repeat's index and count: each holds one value an instance. */
-/* @cost O(ptx x xnames x names) per shape; ptx <= 64, xnames <= 8, names = state names; as names_state */
-LUMIV_INLINE bool shape_points_fixed(const shapes_t *group, const line_draw_t *line)
+/* Whether point expression `expression` names nothing but the outer repeat's index and count: it holds one value an instance. */
+/* @cost O(xnames x names) per expression; xnames <= 8, names = state names; as names_state */
+LUMIV_INLINE bool shape_run_fixed(const shapes_t *group, const lumiexpr_t *expression)
 {
-    if (!line->n_pt_expr || line->pt_expr_tick || line->pt_expr_resize) return false;
-    for (uint8_t run = 0; run < line->n_pt_expr; run++) {
-        const lumiexpr_t *expression = &line->pt_expr[run].pool->expr;
-        if (expression->uses_tick || names_state(group->doc, expression)) return false;
-    }
-    return true;
+    return !expression->uses_tick && !names_state(group->doc, expression);
 }
 
 /* Point expressions naming nothing but the outer repeat's index and count hold one value an instance, which the build
- * seeded: they are dropped, so a patch no longer evaluates them. */
-/* @cost O(ptx x xnames x names) per shape; as shape_points_fixed */
+ * seeded: each is dropped, so a patch no longer evaluates it and the line holds only the runs that read. */
+/* @cost O(ptx x xnames x names) per shape; as shape_run_fixed */
 static void shape_points_fix(const shapes_t *group, line_draw_t *line)
 {
-    if (!shape_points_fixed(group, line)) return;
-    for (uint8_t run = 0; run < line->n_pt_expr; run++) expr_pool_release(line->pt_expr[run].pool);
-    free(line->pt_expr);
-    line->pt_expr = NULL;
-    line->n_pt_expr = 0;
+    uint8_t kept = 0;
+    for (uint8_t run = 0; run < line->n_pt_expr; run++) {
+        if (shape_run_fixed(group, &line->pt_expr[run].pool->expr)) expr_pool_release(line->pt_expr[run].pool);
+        else line->pt_expr[kept++] = line->pt_expr[run];
+    }
+    if (kept == line->n_pt_expr) return;
+    line_pt_expr_t *fitted = kept ? lumilang_trim(line->pt_expr, kept * sizeof *line->pt_expr) : NULL;
+    if (!kept) free(line->pt_expr);
+    line->pt_expr = kept ? (fitted ? fitted : line->pt_expr) : NULL;
+    line->n_pt_expr = kept;
+}
+
+/* Bit k set: run k of `line` is shape_run_fixed(). */
+/* @cost O(ptx x xnames x names) per line; as shape_run_fixed */
+static uint16_t line_runs_fixed(const shapes_t *group, const line_draw_t *line)
+{
+    uint16_t fixed = 0;
+    for (uint8_t run = 0; run < line->n_pt_expr; run++)
+        fixed |= (uint16_t) (shape_run_fixed(group, &line->pt_expr[run].pool->expr) << run);
+    return fixed;
 }
 
 /* A repeat's line, its points resolved once: what the first instance's build_line_points() found, which every instance
@@ -3548,7 +3558,8 @@ typedef struct line_template_node {
     uint16_t node;      /* the line's document node */
     uint16_t polar;     /* line_draw_t.polar */
     uint8_t points, runs;   /* points; dynamic coordinates */
-    bool usable, fixed, tick, resize;   /* fixed: shape_points_fixed(); tick, resize: line_draw_t.pt_expr_tick, pt_expr_resize */
+    bool usable, tick, resize;   /* tick, resize: line_draw_t.pt_expr_tick, pt_expr_resize */
+    uint16_t fixed;     /* bit k: run k is shape_run_fixed(): evaluated for each instance, not kept */
     float source[2 * LINE_TEMPLATE_POINTS];   /* the line's src[] as the first instance built it: the dynamic ones are overwritten */
     line_pt_expr_t run[];   /* `runs` of them, in the line's order: each `pool` a reference the template holds */
 } line_template_t;
@@ -3613,7 +3624,7 @@ static void line_template_record(ctx_t *context, const shapes_t *group, lumiv_t 
     template->runs = line->n_pt_expr;
     template->points = line->n;
     template->polar = line->polar;
-    template->fixed = shape_points_fixed(group, line);
+    template->fixed = line_runs_fixed(group, line);
     template->tick = line->pt_expr_tick;
     template->resize = line->pt_expr_resize;
     memcpy(template->source, line_src(line), 2u * line->n * sizeof *template->source);
@@ -3624,10 +3635,11 @@ static void line_template_record(ctx_t *context, const shapes_t *group, lumiv_t 
 /* @cost O(ptx x instr) per line; ptx <= 2 x LINE_TEMPLATE_POINTS, instr <= 64 */
 static bool line_template_apply(ctx_t *context, shapes_t *group, lumiv_t node, line_draw_t *line, const line_template_t *template)
 {
-    bool keep = template->runs && !template->fixed;   /* a run a patch evaluates stays with the line */
-    for (uint8_t run = 0; keep && run < template->runs; run++)
+    uint8_t kept = 0;   /* the runs a patch evaluates stay with the line */
+    for (uint8_t run = 0; run < template->runs; run++) kept += !(template->fixed >> run & 1u);
+    for (uint8_t run = 0; kept && run < template->runs; run++)
         if (template->run[run].pool->refcount > UINT16_MAX - template->runs) return false;
-    if (keep && !(line->pt_expr = lumilang_calloc(template->runs, sizeof *line->pt_expr))) return false;
+    if (kept && !(line->pt_expr = lumilang_calloc(kept, sizeof *line->pt_expr))) return false;
     build_line_rotate(context, group->obj, node, line);
     line->n = template->points;
     line->polar = template->polar;
@@ -3637,11 +3649,10 @@ static bool line_template_apply(ctx_t *context, shapes_t *group, lumiv_t node, l
         uint32_t tick = lv_tick_get();
         pt_expr_lookup_ctx_t lookup = { .axis = dynamic->coord, .tick = tick, .period_ms = 0, .inner = ctx_expr_lookup, .inner_user = context };
         line_pt_put(line, dynamic->pt_idx, dynamic->coord, lumiexpr_eval_num(&dynamic->pool->expr, dynamic->pt_idx, template->points, tick, pt_expr_lookup, &lookup));
-        if (!keep) continue;
-        line->pt_expr[run] = *dynamic;
+        if (template->fixed >> run & 1u) continue;
+        line->pt_expr[line->n_pt_expr++] = *dynamic;
         dynamic->pool->refcount++;
     }
-    line->n_pt_expr = keep ? template->runs : 0;
     line->pt_expr_tick = template->tick;
     line->pt_expr_resize = template->resize;
     return true;
