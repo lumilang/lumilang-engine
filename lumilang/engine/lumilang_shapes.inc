@@ -129,6 +129,20 @@ typedef struct { const char *name; uint32_t sig; uint16_t s; uint8_t len; bool l
 #define SHAPES_KEY_BIND  0x80u      /* it read a name of the group's `binding` */
 #define SHAPES_KEYS_MAX  UINT8_MAX
 
+/* The point expressions a repeat's line evaluates, held once for every instance kept as a record whose points read
+ * (shape_records_points()): a patch hands them to the record's stack line (#3678). */
+typedef struct point_runs {
+    struct point_runs *next;
+    uint16_t node;          /* the line's document node */
+    uint8_t count;
+    bool usable;            /* false: its instances stay shape_t */
+    line_pt_expr_t run[];   /* each `pool` a reference this holds */
+} point_runs_t;
+
+/* A group's turn cache, one block: the point runs its records evaluate, then record_slot()'s words. */
+typedef struct { point_runs_t *runs; uint16_t word[]; } turn_cache_t;
+static point_runs_t *s_point_runs;   /* the runs of the group being built, until shapes_turn_init() hands them over */
+
 struct shapes_s {
     lv_obj_t *obj;
     const luminode_doc_t *doc, *state;   /* `state`: the build's, read only until this is the screen's document */
@@ -163,7 +177,7 @@ struct shapes_s {
     uint32_t *snap;                   /* per shape, the edges a later shape shares: this refresh's, NULL between refreshes */
     uint32_t *mov;                    /* in motion: [0] the last move's tick, then a bit per shape drawn coarse; NULL at rest */
     shapes_look_t *look;              /* during a build or update: look_count paints its templates resolved */
-    uint16_t *turn;                   /* turned records' points as last projected (record_project()); NULL: none */
+    turn_cache_t *turn;               /* records' points as last projected (record_project()), and their point runs; NULL: none */
     char *text;                       /* the text records' texts, each NUL-terminated in its record's room */
     uint16_t text_used;
     uint8_t look_count, next_look;
@@ -774,10 +788,13 @@ static bool run_place(const shapes_t *group, const shapes_rep_t *run, const shap
 }
 
 /* A turned record's points are kept with the box size and turn they were projected for, so each band, the seam pass
- * and a patch read them instead of projecting again in soft float (#3205). g->turn[0] is the records it was sized for,
- * g->turn[1 + record] that record's slot (TURN_NONE: none); a slot is w, h, the turn's bits in two words, then x, y. */
+ * and a patch read them instead of projecting again in soft float (#3205); so are the points of a record whose points
+ * read (#3678), which a patch keeps again with its paint's picks and reads after them (SLOT_PAINT). word[0] is the
+ * records it was sized for, word[1 + record] that record's slot (TURN_NONE: none); a slot is w, h, the turn's bits
+ * in two words, then x, y. */
 #define TURN_NONE UINT16_MAX
 #define TURN_HEAD 4u
+#define SLOT_PAINT 2u
 
 /* Whether `record` turns: its turn is a literal or reads no state (shape_recordable()), so a zero one never turns. */
 static bool record_turns(const shape_st_t *record)
@@ -787,60 +804,167 @@ static bool record_turns(const shape_st_t *record)
     return !(record->flags & ST_BOX) && (bits << 1) != 0u;   /* not +-0 */
 }
 
-/* A slot for every record that turns, once its records are built; none when nothing turns or memory is short. */
-/* @cost O(records) per build; records <= 1024 */
+/* The group's point runs: its build's until its cache holds them. */
+static inline point_runs_t *point_runs_head(const shapes_t *group) { return group->turn ? group->turn->runs : s_point_runs; }
+
+/* @cost O(templates) per call; templates = the group's lines whose points read, a few */
+static point_runs_t *point_runs_find(const shapes_t *group, uint16_t node)
+{
+    point_runs_t *held = point_runs_head(group);
+    while (held && held->node != node) held = held->next;
+    return held;
+}
+
+/* The runs `record` evaluates when its points read: a line kept as floats whose node holds usable ones; else NULL. */
+/* @cost O(templates) per call; as point_runs_find */
+static point_runs_t *record_point_runs(const shapes_t *group, const shape_st_t *record)
+{
+    int32_t kept = point_runs_head(group) ? record_kept_at(record) : -1;
+    point_runs_t *runs = kept >= 0 && (kept & KEPT_FINE) ? point_runs_find(group, record->node) : NULL;
+    return runs && runs->usable ? runs : NULL;
+}
+
+/* Whether `line`'s kept runs are those `held` holds: each the same expression on the same coordinates. */
+/* @cost O(ptx) per line; ptx <= 2 x LUMILANG_POINTS_MAX_EXPANDED */
+static bool point_runs_same(const point_runs_t *held, const line_draw_t *line)
+{
+    if (held->count != line->n_pt_expr) return false;
+    for (uint8_t run = 0; run < held->count; run++) {
+        const line_pt_expr_t *mine = &held->run[run], *its = &line->pt_expr[run];
+        if (mine->pool != its->pool || mine->pt_idx != its->pt_idx || mine->count != its->count || mine->coord != its->coord
+            || mine->eased != its->eased || mine->period_ms != its->period_ms) return false;
+    }
+    return true;
+}
+
+/* An entry for node `node` from its first instance's `line`: usable unless its stroke is `wide`, a run eases (not shown
+ * equal to the shape_t it would replace) or a reference cannot be taken. NULL without memory. */
+/* @cost O(ptx) per line; as point_runs_same */
+static point_runs_t *point_runs_make(uint16_t node, const line_draw_t *line, bool wide)
+{
+    point_runs_t *held = lumilang_malloc(sizeof *held + line->n_pt_expr * sizeof *held->run);
+    if (!held) return NULL;
+    *held = (point_runs_t) { .next = s_point_runs, .node = node, .usable = !wide };
+    s_point_runs = held;
+    for (uint8_t run = 0; run < line->n_pt_expr; run++)
+        held->usable &= !line->pt_expr[run].eased && line->pt_expr[run].pool->refcount < UINT16_MAX;
+    for (uint8_t run = 0; held->usable && run < line->n_pt_expr; run++) {
+        held->run[held->count++] = line->pt_expr[run];
+        line->pt_expr[run].pool->refcount++;
+    }
+    return held;
+}
+
+/* Every entry and the references it holds. */
+/* @cost O(templates x ptx) per group; as point_runs_same */
+static void point_runs_drop(point_runs_t **head)
+{
+    while (*head) {
+        point_runs_t *held = *head;
+        *head = held->next;
+        for (uint8_t run = 0; run < held->count; run++) expr_pool_release(held->run[run].pool);
+        free(held);
+    }
+}
+
+/* The words `record` holds in the turn cache: a turned or reading record's key and pixels, a reading one's paint too. */
+/* @cost O(templates) per call; as point_runs_find */
+static uint32_t record_slot_words(const shapes_t *group, uint16_t record)
+{
+    const shape_st_t *kept = &group->st[record];
+    if (record_run(group, kept)) return 0u;
+    if (record_point_runs(group, kept)) return TURN_HEAD + 2u * st_points(kept) + SLOT_PAINT;
+    return record_turns(kept) ? TURN_HEAD + 2u * st_points(kept) : 0u;
+}
+
+/* A slot for every record that turns or reads its points, once its records are built, and the build's point runs handed
+ * to the cache; none when there is none or memory is short. */
+/* @cost O(records x templates) per build; records <= 1024, templates as point_runs_find */
 static void shapes_turn_init(shapes_t *group)
 {
     uint32_t words = 1u + group->n_st;
-    for (uint16_t record = 0; record < group->n_st; record++)
-        if (record_turns(&group->st[record]) && !record_run(group, &group->st[record])) words += TURN_HEAD + 2u * st_points(&group->st[record]);
-    if (words == 1u + group->n_st || words >= TURN_NONE) return;
-    uint16_t *turn = lumilang_malloc(words * sizeof *turn);
-    if (!turn) return;   /* every band projects, as without the cache */
-    turn[0] = group->n_st;
+    for (uint16_t record = 0; record < group->n_st; record++) words += record_slot_words(group, record);
+    bool needed = words > 1u + group->n_st && words < TURN_NONE;
+    turn_cache_t *turn = needed ? lumilang_calloc(1, sizeof *turn + words * sizeof *turn->word) : NULL;
+    if (!turn) {   /* a NULL after a need is counted by lumilang_mem(): the build is refused whole */
+        point_runs_drop(&s_point_runs);
+        return;
+    }
+    turn->word[0] = group->n_st;
     uint32_t at = 1u + group->n_st;
     for (uint16_t record = 0; record < group->n_st; record++) {
-        turn[1 + record] = TURN_NONE;
-        if (!record_turns(&group->st[record]) || record_run(group, &group->st[record])) continue;
-        turn[1 + record] = (uint16_t) at;
-        turn[at] = TURN_NONE;   /* no box yet */
-        at += TURN_HEAD + 2u * st_points(&group->st[record]);
+        uint32_t slot = record_slot_words(group, record);
+        turn->word[1 + record] = slot ? (uint16_t) at : TURN_NONE;
+        if (slot) turn->word[at] = TURN_NONE;   /* no box yet */
+        at += slot;
     }
+    turn->runs = s_point_runs;
+    s_point_runs = NULL;
     group->turn = turn;
 }
 
+/* Record `record`'s slot in the turn cache; NULL for none. */
+static inline uint16_t *record_slot(const shapes_t *group, uint16_t record)
+{
+    uint16_t at = group->turn && record < group->turn->word[0] ? group->turn->word[1 + record] : TURN_NONE;
+    return at == TURN_NONE ? NULL : group->turn->word + at;
+}
+
+/* A slot's first TURN_HEAD words: the box size and turn its pixels were kept for. */
+typedef struct { uint32_t size, turn; } slot_key_t;
+_Static_assert(sizeof(slot_key_t) == TURN_HEAD * sizeof(uint16_t), "a slot key is its head");
+
+/* The key of a width x height box turned by `turn`; one no slot holds past 0..INT16_MAX (TURN_NONE heads a slot kept for none). */
+static inline slot_key_t slot_key(int32_t width, int32_t height, float turn)
+{
+    bool fits = width >= 0 && height >= 0 && width <= INT16_MAX && height <= INT16_MAX;
+    slot_key_t key = { fits ? (uint32_t) width | (uint32_t) height << 16 : UINT32_MAX, 0u };
+    memcpy(&key.turn, &turn, sizeof key.turn);
+    return key;
+}
+
+static inline bool slot_keyed(const uint16_t *slot, slot_key_t key)
+{
+    slot_key_t kept;
+    memcpy(&kept, slot, sizeof kept);
+    return kept.size == key.size && kept.turn == key.turn;
+}
+
+/* `line`'s pixels, just projected for a width x height box, kept in `slot` with that box and its turn; none off any glass. */
+/* @cost O(pts) per call; pts <= 16 (a record's) */
+static void record_pixels_keep(uint16_t *slot, const line_draw_t *line, int32_t width, int32_t height)
+{
+    slot[0] = TURN_NONE;
+    if (width < 0 || height < 0 || width > INT16_MAX || height > INT16_MAX) return;
+    int16_t *kept = (int16_t *) slot + TURN_HEAD;
+    for (uint8_t point = 0; point < line->n; point++) {
+        lv_point_precise_t pixel = line->pt[point];
+        if (pixel.x < INT16_MIN || pixel.x > INT16_MAX || pixel.y < INT16_MIN || pixel.y > INT16_MAX) return;
+        kept[2 * point] = (int16_t) pixel.x;
+        kept[2 * point + 1] = (int16_t) pixel.y;
+    }
+    slot_key_t key = slot_key(width, height, line->rot);
+    memcpy(slot, &key, sizeof key);
+}
+
 /* Record `record`'s points for a width x height box: kept ones when they were projected for that box and turn, else
- * projected and kept. Exact: the projection reads nothing else (a record's points are literals, its turn no state). */
+ * projected and kept. Exact: the projection reads nothing else, and a record whose points read keeps them again
+ * whenever a patch moves them (record_points_keep()). */
 /* @cost O(pts) per call; pts <= 16 (a record's) */
 static void record_project(const shapes_t *group, uint16_t record, line_draw_t *line, int32_t width, int32_t height)
 {
-    uint16_t at = record < group->turn[0] ? group->turn[1 + record] : TURN_NONE;
-    if (at == TURN_NONE || width < 0 || height < 0 || width > INT16_MAX || height > INT16_MAX) {
-        line_project(line, width, height);
-        return;
-    }
-    uint16_t *slot = group->turn + at, key[TURN_HEAD] = { (uint16_t) width, (uint16_t) height };
-    memcpy(key + 2, &line->rot, sizeof line->rot);
-    int16_t *kept = (int16_t *) slot + TURN_HEAD;
-    if (!memcmp(slot, key, sizeof key)) {
+    uint16_t *slot = record_slot(group, record);
+    if (slot && slot_keyed(slot, slot_key(width, height, line->rot))) {
+        const int16_t *kept = (const int16_t *) slot + TURN_HEAD;
         for (uint8_t point = 0; point < line->n; point++)
             line->pt[point] = (lv_point_precise_t) { kept[2 * point], kept[2 * point + 1] };
         return;
     }
     line_project(line, width, height);
-    slot[0] = TURN_NONE;
-    for (uint8_t point = 0; point < line->n; point++) {
-        lv_point_precise_t pixel = line->pt[point];
-        if (pixel.x < INT16_MIN || pixel.x > INT16_MAX || pixel.y < INT16_MIN || pixel.y > INT16_MAX)
-            return;   /* off any glass: not kept */
-        kept[2 * point] = (int16_t) pixel.x;
-        kept[2 * point + 1] = (int16_t) pixel.y;
-    }
-    memcpy(slot, key, sizeof key);
+    if (slot) record_pixels_keep(slot, line, width, height);
 }
 
-
-/* shape_place() for record `record` of a group that keeps turned records' points (group->turn). */
+/* shape_place() for record `record` of a group that keeps records' points (group->turn). */
 /* @cost O(pts) per shape; pts <= 32 */
 static void shape_place_kept(const shapes_t *group, uint16_t record, shape_t *shape)
 {
@@ -892,14 +1016,19 @@ static void shape_keep(shape_st_t *record, const shape_t *shape, uint8_t entry, 
     record->l.rot = line->rot;
 }
 
+/* Whether a record holds `line`'s frame and paint: two points or more, no motion, an 8-bit stroke. */
+static bool line_record_fits(const line_draw_t *line)
+{
+    return line->n >= 2 && line->x == &line_ext_none && line->width >= 0 && line->width <= UINT8_MAX;
+}
+
 /* Whether `shape` can be kept as a record: its points (a line's) read nothing and its paint fits one; `kept`: as if
  * its points were packed (shape_points_packed()). */
 static bool shape_recordable(const shape_t *shape, bool kept)
 {
     const line_draw_t *line = shape->ld;
     if (shape->pts_dyn || shape->paint.shadow) return false;   /* a shadow is kept in the shape's paint, which no record holds */
-    if (line) return (line->packed || kept) && line->n >= 2 && !line->n_pt_expr && line->x == &line_ext_none
-                  && line->width >= 0 && line->width <= UINT8_MAX;
+    if (line) return (line->packed || kept) && !line->n_pt_expr && line_record_fits(line);
     const shape_paint_t *paint = &shape->paint;   /* a box: a class a condition swaps could bring a gradient, which no record holds, but a run keeps its paints apart */
     return (!shape->paint_dyn || s_build_run) && paint->grad_dir == LV_GRAD_DIR_NONE;
 }
@@ -1166,18 +1295,45 @@ static bool run_flag_at(const shapes_rep_t *run, const run_known_t *known, uint3
     return lumiexpr_evaluate_named(known->flag, (int32_t) (nested ? instance % run->total : instance), run->total, 0, named) != 0.0;
 }
 
-/* @cost O(1) per call; bounded: class_get is indexed */
-static bool swaps_size(ctx_t *c, lumiv_t ref, bool branch, int depth)
+/* A class's test: `style`, named in a condition's branch if `branch`. */
+typedef bool class_test_fn(ctx_t *context, lumiv_t style, bool branch);
+
+/* Whether `test` holds for a class `ref` names, a condition's branches included. */
+/* @cost O(refs) per class reference; refs <= LUMILANG_NODE_CLASSES (8), depth <= 8; bounded: class_get is indexed */
+static bool class_any(ctx_t *context, lumiv_t reference, bool branch, int depth, class_test_fn *test)
 {
     if (depth > LUMILANG_NODE_CLASSES) return false;
-    if (lumiv_is_str(ref)) {
-        lumiv_t st = class_named(c, ref);
-        return branch && (lumiv_ok(patched(c, st, LUMIK_WIDTH)) || lumiv_ok(patched(c, st, LUMIK_HEIGHT)));
-    }
-    if (is_cond_ref(ref))
-        return swaps_size(c, lumiv_get(ref, LUMIK_THEN), true, depth + 1) || swaps_size(c, lumiv_get(ref, LUMIK_ELSE), true, depth + 1);
-    LUMIV_FOREACH(r, lumiv_is_arr(ref) ? ref : lumiv_none()) if (swaps_size(c, r, branch, depth + 1)) return true;
+    if (lumiv_is_str(reference)) return test(context, class_named(context, reference), branch);
+    if (is_cond_ref(reference))
+        return class_any(context, lumiv_get(reference, LUMIK_THEN), true, depth + 1, test)
+            || class_any(context, lumiv_get(reference, LUMIK_ELSE), true, depth + 1, test);
+    LUMIV_FOREACH(item, lumiv_is_arr(reference) ? reference : lumiv_none()) if (class_any(context, item, branch, depth + 1, test)) return true;
     return false;
+}
+
+static bool style_sizes_branch(ctx_t *context, lumiv_t style, bool branch)
+{
+    return branch && (lumiv_ok(patched(context, style, LUMIK_WIDTH)) || lumiv_ok(patched(context, style, LUMIK_HEIGHT)));
+}
+
+/* Whether a class a condition swaps in states a size, so the shape's box moves with it. */
+/* @cost O(refs) per class reference; as class_any */
+static bool swaps_size(ctx_t *context, lumiv_t reference) { return class_any(context, reference, false, 0, style_sizes_branch); }
+
+/* A stroke a record's 8-bit width cannot hold (shape_keep()). */
+static bool style_strokes_wide(ctx_t *context, lumiv_t style, bool branch)
+{
+    (void) branch;
+    lumiv_t width = patched(context, style, LUMIK_STROKE_WIDTH);
+    int32_t pixels = lumiv_ok(width) ? length_of(NULL, width, LUMIK_STROKE_WIDTH, "style", 0) : 0;
+    return pixels < 0 || pixels > UINT8_MAX;
+}
+
+/* Whether a paint `node` may resolve to, in any branch of its classes or its own style, strokes past a record's width. */
+/* @cost O(refs) per node; as class_any */
+static bool strokes_wide(ctx_t *context, lumiv_t node)
+{
+    return style_strokes_wide(context, lumiv_get(node, LUMIK_STYLE), false) || class_any(context, lumiv_get(node, LUMIK_CLASS), false, 0, style_strokes_wide);
 }
 
 /* Whether the box of `node` in run `run` is the same on each instance: no `when`, no class a condition swaps, and an
@@ -1185,7 +1341,7 @@ static bool swaps_size(ctx_t *c, lumiv_t ref, bool branch, int depth)
 /* @cost O(keys x instr) per call; bounded: a node's keys */
 static bool run_known_box(ctx_t *context, lumiv_t node, const shapes_rep_t *run)
 {
-    return !lumiv_ok(lumiv_get(node, LUMIK_WHEN)) && !swaps_size(context, lumiv_get(node, LUMIK_CLASS), false, 0) && run_same(context, lumiv_get(node, LUMIK_AT), run->as)
+    return !lumiv_ok(lumiv_get(node, LUMIK_WHEN)) && !swaps_size(context, lumiv_get(node, LUMIK_CLASS)) && run_same(context, lumiv_get(node, LUMIK_AT), run->as)
         && run_same(context, shape_size(context, node, LUMIK_WIDTH), run->as) && run_same(context, shape_size(context, node, LUMIK_HEIGHT), run->as);
 }
 
@@ -2223,6 +2379,39 @@ static bool shape_update_kept(ctx_t *context, shapes_t *group, uint16_t shape, b
     return true;
 }
 
+/* Shape `position`, loaded into `shape` for a patch, as the shape_t it stands for when it is a record whose points read: its
+ * node's runs on its stack line, its points due on what its box reads, and the picks and reads its paint resolved with.
+ * Those runs; NULL for any other shape. */
+/* @cost O(templates) per call; as point_runs_find */
+static point_runs_t *record_points_open(const shapes_t *group, uint16_t position, shape_t *shape)
+{
+    if (group->ord[position] & ORD_DYN) return NULL;
+    uint16_t record = group->ord[position];
+    point_runs_t *runs = record_point_runs(group, &group->st[record]);
+    if (!runs) return NULL;
+    shape->ld->pt_expr = runs->run;   /* read, never released: the stack line is not freed */
+    shape->ld->n_pt_expr = runs->count;
+    shape->pts_dyn = shape->box_dyn & 3u;
+    const uint16_t *slot = record_slot(group, record);
+    if (slot) {
+        shape->paint.picks = slot[TURN_HEAD + 2u * shape->ld->n];
+        shape->paint.reads = (uint8_t) slot[TURN_HEAD + 2u * shape->ld->n + 1u];
+    }
+    return runs;
+}
+
+/* Record `record` after a patch, if record_points_open() gave `runs`: the pixels shape_eval() projected unless it stayed
+ * hidden, and its paint's picks. */
+/* @cost O(pts) per record; pts <= 16 */
+static void record_points_keep(const shapes_t *group, uint16_t record, const point_runs_t *runs, const shape_t *shape)
+{
+    uint16_t *slot = runs ? record_slot(group, record) : NULL;
+    if (!slot) return;
+    if (!shape->hidden) record_pixels_keep(slot, shape->ld, shape->box.x2 - shape->box.x1 + 1, shape->box.y2 - shape->box.y1 + 1);
+    slot[TURN_HEAD + 2u * shape->ld->n] = shape->paint.picks;
+    slot[TURN_HEAD + 2u * shape->ld->n + 1u] = shape->paint.reads;
+}
+
 /* Shape `k` re-read if what it reads moved (everything, after a resize), the areas it left and took added to `d`. */
 static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame, bool named, const uint8_t *keys,
                          shapes_dirty_t *d)
@@ -2233,6 +2422,7 @@ static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame
     shape_t one;
     shape_ld_t b;
     shape_t *sh = shape_load(g, k, &one, &b);
+    point_runs_t *runs = record_points_open(g, k, sh);
     if (!shape_due(sh, all, frame, named)) return;
     if (!is_dyn && !all) record_place(g, g->ord[k], sh);   /* what it painted, to invalidate */
     bool had = sh->vis;
@@ -2244,10 +2434,11 @@ static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame
     s_tr_bits = 0;
     s_names_read = 0;
     shape_outer(c, g, sh);
-    bool moved = shape_eval(c, g, sh, all, is_dyn, frame ? NULL : keys, tick_only(frame, named, all));
+    bool moved = shape_eval(c, g, sh, all, is_dyn || runs, frame ? NULL : keys, tick_only(frame, named, all));
     s_tr_g = NULL;
     if (!frame) shape_traced(g, k, sh);
     if (!is_dyn) shape_keep(&g->st[g->ord[k]], sh, g->st[g->ord[k]].c.rep, record_kept_at(&g->st[g->ord[k]]));
+    record_points_keep(g, g->ord[k], runs, sh);
     shapes_cache_moved(g, k, moved, all);
     if (!moved || all) return;
     shape_moving(g, k, sh);
@@ -2614,10 +2805,35 @@ static bool kept_outside(const shapes_t *group, const shape_st_t *record, int32_
         || y + within.low[1] * height / unit - margin > clip->y2 || y + within.high[1] * height / unit + margin < clip->y1;
 }
 
+/* The box in `record`'s own pixels its slot's points span, when they were kept for its box and turn; false if not. */
+/* @cost O(pts) per record; pts <= 16 (a record's) */
+static bool record_pixels_span(const shape_st_t *record, const uint16_t *slot, lv_area_t *span)
+{
+    if (!slot_keyed(slot, slot_key(record->x2 - record->x1 + 1, record->y2 - record->y1 + 1, record->l.rot))) return false;
+    const int16_t *kept = (const int16_t *) slot + TURN_HEAD;
+    *span = (lv_area_t) { INT16_MAX, INT16_MAX, INT16_MIN, INT16_MIN };
+    for (uint8_t point = 0; point < st_points(record); point++) {
+        span->x1 = LV_MIN(span->x1, kept[2 * point]);
+        span->x2 = LV_MAX(span->x2, kept[2 * point]);
+        span->y1 = LV_MIN(span->y1, kept[2 * point + 1]);
+        span->y2 = LV_MAX(span->y2, kept[2 * point + 1]);
+    }
+    return true;
+}
+
+/* True if `record` paints nothing in `clip`: by the pixels its slot keeps, else by its kept points (kept_outside()). */
 /* @cost O(pts) per record; pts <= 32 */
 static inline bool record_kept_outside(const shapes_t *group, const shape_st_t *record, const lv_area_t *content,
                                        const lv_area_t *clip)
 {
+    const uint16_t *slot = record_slot(group, (uint16_t) (record - group->st));
+    lv_area_t span;
+    if (slot && record_pixels_span(record, slot, &span)) {
+        int32_t margin = LV_MAX(LUMILANG_LINE_EXT_DRAW, record->l.width / 2 + 2) + 1;   /* line_paint_box()'s, and rounding */
+        int32_t x = content->x1 + record->x1, y = content->y1 + record->y1;
+        return x + span.x1 - margin > clip->x2 || x + span.x2 + margin < clip->x1 || y + span.y1 - margin > clip->y2
+            || y + span.y2 + margin < clip->y1;
+    }
     int32_t at = record_kept_at(record);
     return at >= 0 && kept_outside(group, record, at, content, clip);
 }
@@ -3405,6 +3621,7 @@ static void shapes_free(shapes_t *g)
 #if LUMILANG_SHADOW
     group_shadows_free(g);
 #endif
+    if (g->turn) point_runs_drop(&g->turn->runs);
     free(g->turn);
     free(g->text);
     if (g->order_own) free(g->ord);
@@ -3439,7 +3656,6 @@ static shapes_t *shapes_of(lv_obj_t *o)
 
 /* ----------------------------------------------------------- building --- */
 
-/* Whether a class a condition swaps in states a size, so the shape's box moves with it. */
 /* Room for one more shape in group->ord, which shapes_count() sized for a run as one shape. */
 static bool order_room(shapes_t *group)
 {
@@ -3455,7 +3671,6 @@ static bool order_room(shapes_t *group)
 }
 
 /* Room for one more of `size` bytes in `*arr`, grown eight at a time and cut back when the group is built. */
-
 static bool shape_room(void **arr, uint16_t *cap, uint16_t n, size_t size)
 {
     if (n < *cap) return true;
@@ -3539,6 +3754,41 @@ static bool shape_records(const shape_t *shape, uint8_t *kept)
     return true;
 }
 
+/* Whether `shape`, an instance of document node `node` whose points read, may be a record: its node's entry, made by its
+ * first instance, is usable and holds its runs; a class branch stroking wider than a record's 8-bit width (shape_keep())
+ * makes it unusable. */
+/* @cost O(templates + ptx + refs) per line; as point_runs_find, point_runs_same and class_any */
+static bool point_runs_hold(ctx_t *context, shapes_t *group, const shape_t *shape, lumiv_t node)
+{
+    point_runs_t *held = point_runs_find(group, shape->node);
+    if (!held) held = point_runs_make(shape->node, shape->ld, shape->paint_dyn && strokes_wide(context, node));
+    return held && held->usable && point_runs_same(held, shape->ld);
+}
+
+/* Whether `shape`, a repeat's line whose points or turn read, becomes a record (#3678): its points kept as floats a patch
+ * evaluates into, its node's runs held once (point_runs_hold()); `*kept` as shape_records()'s. A polar or packed line,
+ * one past LUMILANG_POINTS_MAX_EXPANDED points or whose runs are not its node's keeps its shape_t. */
+/* @cost O(pts + templates + ptx) per shape; pts <= 16, as point_runs_hold */
+static bool shape_records_points(ctx_t *context, shapes_t *group, const shape_t *shape, lumiv_t node, uint8_t *kept)
+{
+    const line_draw_t *line = shape->ld;
+    *kept = 0;
+    if (!line || !shape->pts_dyn || shape->paint.shadow || shape->total < 2 || s_build_run || !line_src(line) || line->polar
+        || line->n > LUMILANG_POINTS_MAX_EXPANDED || !line_record_fits(line) || !point_runs_hold(context, group, shape, node))
+        return false;
+    uint8_t count = (uint8_t) (2u * line->n);
+    if (!shape_points_keep((const uint16_t *) line_src(line), count)) return false;
+    *kept = count;
+    return true;
+}
+
+/* A record whose points or turn read: what they read is its box's, which holds still unless its geometry reads. */
+static void shape_points_read(shape_t *shape)
+{
+    bool geometry = (shape->box_dyn & 3u) && !(shape->box_dyn & BOX_STILL);
+    shape->box_dyn = (uint8_t) (((shape->box_dyn | shape->pts_dyn) & 3u) | (geometry ? 0u : BOX_STILL));
+}
+
 /* A shape the group has no room for is left out, reported once. */
 static void shape_refused(ctx_t *c)
 {
@@ -3574,29 +3824,42 @@ static int32_t kept_index(const shape_t *shape, uint8_t slots)
     return slots ? (int32_t) ((s_kept_pair_count - slots) | (slots > shape->ld->n ? KEPT_FINE : 0u)) : -1;
 }
 
-/* Where a built shape lives: a record if what it reads fits one, else a shape_t; one that lost its outer index, nowhere. */
-/* @cost O(ptx) per shape; ptx <= 64 */
-static void shape_store(ctx_t *c, shapes_t *g, shape_t *sh)
+/* Whether `shape` fits a record, `*kept` as shape_records()'s and `*points` set for one whose points read
+ * (shape_records_points()). */
+/* @cost O(ptx + refs) per shape; ptx <= 64, refs as point_runs_hold */
+static bool shape_record_choice(ctx_t *context, shapes_t *group, const shape_t *shape, lumiv_t node, uint8_t *kept, bool *points)
 {
-    uint8_t kept;
-    bool recordable = shape_records(sh, &kept);
-    uint8_t rep = sh->rep = recordable || c->outer_as ? shapes_rep_of(g, sh, c) : 0;   /* a shape_t holds its own i, total */
-    bool fixed = recordable && (!sh->total || rep);
-    bool room = (rep || !c->outer_as) && order_room(g) && (fixed ? shape_room((void **) &g->st, &g->cap_st, g->n_st, sizeof *g->st)
-                                                : shape_room((void **) &g->dyn, &g->cap_dyn, g->n_dyn, sizeof *g->dyn));
+    if (shape_records(shape, kept)) return true;
+    *points = shape_records_points(context, group, shape, node, kept);
+    return *points;
+}
+
+/* Where a built shape lives: a record if what it reads fits one, else a shape_t; one that lost its outer index, nowhere. */
+/* @cost O(ptx + refs) per shape; as shape_record_choice */
+static void shape_store(ctx_t *context, shapes_t *group, shape_t *shape, lumiv_t node)
+{
+    uint8_t kept = 0;
+    bool points = false;
+    bool recordable = shape_record_choice(context, group, shape, node, &kept, &points);
+    uint8_t entry = shape->rep = recordable || context->outer_as ? shapes_rep_of(group, shape, context) : 0;   /* a shape_t holds its own i, total */
+    bool fixed = recordable && (!shape->total || entry);
+    bool room = (entry || !context->outer_as) && order_room(group)
+             && (fixed ? shape_room((void **) &group->st, &group->cap_st, group->n_st, sizeof *group->st)
+                       : shape_room((void **) &group->dyn, &group->cap_dyn, group->n_dyn, sizeof *group->dyn));
     if (kept && !(room && fixed)) s_kept_pair_count = (uint16_t) (s_kept_pair_count - kept);   /* no record uses them */
     if (!room) {
-        shape_refused(c);
-        line_draw_free(sh->ld);
+        shape_refused(context);
+        line_draw_free(shape->ld);
         return;
     }
     if (fixed) {
-        shape_keep(&g->st[g->n_st], sh, rep, kept_index(sh, kept));
-        line_draw_free(sh->ld);
-        g->ord[g->n++] = g->n_st++;
+        if (points) shape_points_read(shape);
+        shape_keep(&group->st[group->n_st], shape, entry, kept_index(shape, kept));
+        line_draw_free(shape->ld);
+        group->ord[group->n++] = group->n_st++;
     } else {
-        g->dyn[g->n_dyn] = *sh;
-        g->ord[g->n++] = (uint16_t) (ORD_DYN | g->n_dyn++);
+        group->dyn[group->n_dyn] = *shape;
+        group->ord[group->n++] = (uint16_t) (ORD_DYN | group->n_dyn++);
     }
 }
 
@@ -3608,7 +3871,7 @@ static void shape_box_reads(ctx_t *c, const shapes_t *g, lumiv_t node, shape_t *
     uint8_t geometry = value_reads(g->doc, lumiv_get(node, LUMIK_AT)) | value_reads(g->doc, sides[0]) | value_reads(g->doc, sides[1]);
     sh->box_dyn = geometry | value_reads(g->doc, lumiv_get(node, LUMIK_HIDDEN));
     sh->paint_dyn = class_is_conditional(cls, 0) ? value_reads(g->doc, cls) : 0;
-    if (swaps_size(c, cls, false, 0)) geometry = sh->box_dyn |= sh->paint_dyn;
+    if (swaps_size(c, cls)) geometry = sh->box_dyn |= sh->paint_dyn;
     if (sh->box_dyn && !geometry) sh->box_dyn |= BOX_STILL;
 }
 
@@ -3859,7 +4122,7 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
     }
     shape_paint_looked(c, g, node, sh, sh->total ? held_picks(c, node) : 0);
     shape_seed_eases(c, at, sides, sh);
-    shape_store(c, g, sh);
+    shape_store(c, g, sh, node);
 }
 
 
