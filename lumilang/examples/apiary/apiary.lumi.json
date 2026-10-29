@@ -1,0 +1,241 @@
+{
+  "lumilang": 1,
+  "id": "apiary",
+  "_design": {
+    "backdrop": "none",
+    "why": "a compact landscape panel with the comb as its one picture; the frame is a surface_2 card and the readings sit on bg",
+    "press": "the button flips to the container colour",
+    "focal": "the weight; the comb is the stores reading drawn as a frame"
+  },
+  "classes": {
+    "cell_capped": { "fill_color": "light" },
+    "cell_open": { "fill_color": "surface_1", "stroke_color": "outline", "stroke_width": 1 },
+    "ring_ok": {
+      "arc_color": "ok",
+      "track_color": "surface_3",
+      "arc_width": "1.5mm",
+      "arc_knob": false
+    },
+    "ring_cold": {
+      "arc_color": "cool",
+      "track_color": "surface_3",
+      "arc_width": "1.5mm",
+      "arc_knob": false
+    },
+    "ring_hot": {
+      "arc_color": "danger",
+      "track_color": "surface_3",
+      "arc_width": "1.5mm",
+      "arc_knob": false
+    },
+    "body": { "font": "body", "color": "fg" },
+    "cap": { "font": "caption", "color": "muted" }
+  },
+  "root": {
+    "type": "row",
+    "width": "fill",
+    "height": "fill",
+    "padding": "3mm",
+    "gap": "3mm",
+    "align": "start",
+    "style": { "background_color": "bg" },
+    "children": [
+      {
+        "type": "box",
+        "width": "54%",
+        "height": "fill",
+        "padding": "2mm",
+        "children": [
+          {
+            "type": "shapes",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "repeat",
+                "count": 15,
+                "children": [
+                  {
+                    "type": "repeat",
+                    "count": 12,
+                    "children": [
+                      {
+                        "type": "polygon",
+                        "points": [[50, 0], [100, 25], [100, 75], [50, 100], [0, 75], [0, 25]],
+                        "width": { "expr": "7.36 * 1%" },
+                        "height": { "expr": "8.00 * 1%" },
+                        "class": {
+                          "expr": "rand(i * 131 + row * 17 + hive * 7919) < (stores / 100 * (1.4 - row * 0.05))",
+                          "then": "cell_capped",
+                          "else": "cell_open"
+                        },
+                        "at": {
+                          "x": { "expr": "(i + 0.5 + wrap(row, 2) * 0.5) * 8.0000" },
+                          "y": { "expr": "(0.5 + 0.75 * row) * 8.6957" }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "as": "row"
+              }
+            ]
+          }
+        ],
+        "style": {
+          "background_color": "surface_2",
+          "border_width": 1,
+          "border_color": "outline",
+          "border_radius": "1.5mm"
+        }
+      },
+      {
+        "type": "col",
+        "width": "fill",
+        "height": "fill",
+        "gap": "2mm",
+        "align": "start",
+        "justify": "space_between",
+        "children": [
+          {
+            "type": "col",
+            "gap": "0.5mm",
+            "align": "start",
+            "children": [
+              {
+                "type": "label",
+                "text": [{ "$": "weight", "step": 0.1 }, " kg"],
+                "reserve": "000.0 kg",
+                "style": { "font": "numeral", "color": "fg" }
+              },
+              {
+                "type": "row",
+                "gap": "1mm",
+                "align": "center",
+                "children": [
+                  { "type": "label", "text": "today", "class": "cap" },
+                  {
+                    "type": "label",
+                    "text": ["+", { "$": "delta", "step": 0.1 }, " kg"],
+                    "class": "cap",
+                    "reserve": "+0.0 kg",
+                    "hidden": { "$": "delta", "lt": 0 }
+                  },
+                  {
+                    "type": "label",
+                    "text": [{ "$": "delta", "step": 0.1 }, " kg"],
+                    "class": "cap",
+                    "reserve": "-0.0 kg",
+                    "hidden": { "$": "delta", "ge": 0 }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "gap": "2mm",
+            "align": "center",
+            "children": [
+              {
+                "type": "arc",
+                "class": {
+                  "$": "brood_t",
+                  "lt": 33,
+                  "then": "ring_cold",
+                  "else": { "$": "brood_t", "gt": 36.5, "then": "ring_hot", "else": "ring_ok" }
+                },
+                "width": "14mm",
+                "height": "14mm",
+                "value": { "$": "brood_t", "min": 25, "max": 40 },
+                "children": [
+                  {
+                    "type": "label",
+                    "text": [{ "$": "brood_t", "step": 1 }, "°"],
+                    "class": "body"
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "gap": "0.5mm",
+                "align": "start",
+                "children": [
+                  { "type": "label", "text": "brood", "class": "cap" },
+                  {
+                    "type": "label",
+                    "text": "cold",
+                    "class": "body",
+                    "reserve": "healthy",
+                    "hidden": { "$": "brood_t", "ge": 33 }
+                  },
+                  {
+                    "type": "label",
+                    "text": "healthy",
+                    "class": "body",
+                    "reserve": "healthy",
+                    "hidden": { "expr": "brood_t < 33 || brood_t > 36.5" }
+                  },
+                  {
+                    "type": "label",
+                    "text": "hot",
+                    "class": "body",
+                    "reserve": "healthy",
+                    "hidden": { "$": "brood_t", "le": 36.5 }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "col",
+            "gap": "0.5mm",
+            "align": "start",
+            "children": [
+              {
+                "type": "label",
+                "text": [{ "$": "stores", "step": 1 }, " % capped stores"],
+                "class": "cap",
+                "reserve": "00 % capped stores"
+              },
+              {
+                "type": "label",
+                "text": [{ "$": "humidity", "step": 1 }, " % RH"],
+                "class": "cap",
+                "reserve": "00 % RH"
+              },
+              {
+                "type": "label",
+                "text": ["inspected ", { "$": "days", "step": 1 }, " d ago"],
+                "class": "cap"
+              }
+            ]
+          },
+          {
+            "type": "button",
+            "id": "inspect",
+            "text": "Log inspection",
+            "width": "fill",
+            "height": "9mm",
+            "on": { "tap": { "emit": "inspection.log" } },
+            "style": {
+              "background_color": "accent",
+              "color": "on_accent",
+              "border_radius": "2mm",
+              "font": "body",
+              "while": [
+                {
+                  "state": "pressed",
+                  "background_color": "accent_container",
+                  "color": "on_accent_container"
+                },
+                { "state": "disabled", "background_color": "surface_2", "color": "muted" }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

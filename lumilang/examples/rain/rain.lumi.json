@@ -1,0 +1,344 @@
+{
+  "lumilang": 1,
+  "id": "rain",
+  "_design": {
+    "backdrop": "lift (linear, grain) as the sky, cached; the ground is flat surface_1",
+    "why": "a drop field is a motif (121 lines, at/size/rotate path) over a ramp; its density is the rate",
+    "press": "the one button dims to surface_3 with an fg rim",
+    "focal": "the rate numeral; the field is the same reading as weather"
+  },
+  "classes": {
+    "drop_near": { "stroke_color": "water", "stroke_width": "0.4mm", "opacity": 85 },
+    "drop_mid": { "stroke_color": "water", "stroke_width": "0.3mm", "opacity": 55 },
+    "drop_far": { "stroke_color": "water", "stroke_width": "0.25mm", "opacity": 30 },
+    "cap": { "font": "caption", "color": "muted" },
+    "body": { "font": "body", "color": "fg" },
+    "word": { "font": "body", "color": "muted" }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "padding": 0,
+    "style": { "background_color": "bg" },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "cache": true,
+        "style": { "background_color": "surface_1" },
+        "children": [
+          {
+            "type": "box",
+            "at": [50, 31],
+            "width": "100%",
+            "height": "62%",
+            "padding": 0,
+            "style": {
+              "background_color": "surface_2",
+              "gradient_to": "bg",
+              "gradient_direction": "to_bottom",
+              "fill_dither": true,
+              "fill_grain": 2,
+              "fill_seed": 3
+            }
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "width": "100%",
+        "height": "62%",
+        "at": [50, 31],
+        "children": [
+          {
+            "type": "repeat",
+            "count": 11,
+            "children": [
+              {
+                "type": "repeat",
+                "count": 11,
+                "children": [
+                  {
+                    "type": "line",
+                    "points": [[50, 0], [50, 100]],
+                    "width": "1mm",
+                    "height": { "expr": "(3 + 4 * rand(i * 53 + row * 61 + frame * 7919)) * 1mm" },
+                    "class": {
+                      "expr": "rand(i * 17 + row * 89 + frame * 7919) < 0.3",
+                      "then": "drop_near",
+                      "else": {
+                        "expr": "rand(i * 17 + row * 89 + frame * 7919) < 0.65",
+                        "then": "drop_mid",
+                        "else": "drop_far"
+                      }
+                    },
+                    "hidden": { "expr": "rand(i * 31 + row * 7 + frame * 7919) * 8 >= rate" },
+                    "rotate": { "expr": "sin(wind_direction) * min(wind_kmh, 45)" },
+                    "at": {
+                      "x": {
+                        "expr": "(i + 0.5) * 100 / total + (rand(i * 97 + row * 13 + frame * 7919) - 0.5) * 9"
+                      },
+                      "y": {
+                        "expr": "(row + 0.5) * 100 / row_total + (rand(i * 193 + row * 251 + frame * 7919) - 0.5) * 9"
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "as": "row"
+          }
+        ]
+      },
+      {
+        "type": "row",
+        "at": [50, 81],
+        "width": "100%",
+        "height": "38%",
+        "padding": "6mm",
+        "gap": "6mm",
+        "align": "center",
+        "justify": "space_between",
+        "children": [
+          {
+            "type": "col",
+            "gap": "3mm",
+            "align": "start",
+            "children": [
+              {
+                "type": "col",
+                "align": "start",
+                "gap": "0mm",
+                "children": [
+                  {
+                    "type": "row",
+                    "align": "end",
+                    "gap": "2mm",
+                    "children": [
+                      {
+                        "type": "label",
+                        "text": [{ "$": "rate", "step": 0.1 }],
+                        "style": { "font": "display", "color": "fg" },
+                        "reserve": "00.0"
+                      },
+                      { "type": "label", "text": "mm/h", "class": "body" }
+                    ]
+                  },
+                  {
+                    "type": "row",
+                    "gap": "3mm",
+                    "align": "center",
+                    "children": [
+                      {
+                        "type": "label",
+                        "text": "dry",
+                        "class": "word",
+                        "hidden": { "expr": "rate >= 0.1" }
+                      },
+                      {
+                        "type": "label",
+                        "text": "drizzle",
+                        "class": "word",
+                        "hidden": { "expr": "rate < 0.1 || rate >= 1" }
+                      },
+                      {
+                        "type": "label",
+                        "text": "rain",
+                        "class": "word",
+                        "hidden": { "expr": "rate < 1 || rate >= 6" }
+                      },
+                      {
+                        "type": "label",
+                        "text": "heavy rain",
+                        "class": "word",
+                        "hidden": { "expr": "rate < 6" }
+                      },
+                      { "type": "label", "text": "·", "class": "word" },
+                      {
+                        "type": "label",
+                        "text": [{ "$": "last_hour", "step": 0.1 }, " mm last hour"],
+                        "class": "word"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "row",
+                "gap": "2mm",
+                "align": "center",
+                "children": [
+                  {
+                    "type": "box",
+                    "width": "5mm",
+                    "height": "5mm",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "shapes",
+                        "width": "100%",
+                        "height": "100%",
+                        "at": [50, 50],
+                        "children": [
+                          {
+                            "type": "polygon",
+                            "points": [[50, 0], [80, 100], [50, 75], [20, 100]],
+                            "width": "4mm",
+                            "height": "4mm",
+                            "style": { "fill_color": "muted" },
+                            "rotate": { "expr": "wind_direction + 180" }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "label",
+                    "text": "N",
+                    "class": "body",
+                    "hidden": { "expr": "wind_direction >= 22.5 && wind_direction < 337.5" }
+                  },
+                  {
+                    "type": "label",
+                    "text": "NE",
+                    "class": "body",
+                    "hidden": { "expr": "wind_direction < 22.5 || wind_direction >= 67.5" }
+                  },
+                  {
+                    "type": "label",
+                    "text": "E",
+                    "class": "body",
+                    "hidden": { "expr": "wind_direction < 67.5 || wind_direction >= 112.5" }
+                  },
+                  {
+                    "type": "label",
+                    "text": "SE",
+                    "class": "body",
+                    "hidden": { "expr": "wind_direction < 112.5 || wind_direction >= 157.5" }
+                  },
+                  {
+                    "type": "label",
+                    "text": "S",
+                    "class": "body",
+                    "hidden": { "expr": "wind_direction < 157.5 || wind_direction >= 202.5" }
+                  },
+                  {
+                    "type": "label",
+                    "text": "SW",
+                    "class": "body",
+                    "hidden": { "expr": "wind_direction < 202.5 || wind_direction >= 247.5" }
+                  },
+                  {
+                    "type": "label",
+                    "text": "W",
+                    "class": "body",
+                    "hidden": { "expr": "wind_direction < 247.5 || wind_direction >= 292.5" }
+                  },
+                  {
+                    "type": "label",
+                    "text": "NW",
+                    "class": "body",
+                    "hidden": { "expr": "wind_direction < 292.5 || wind_direction >= 337.5" }
+                  },
+                  {
+                    "type": "label",
+                    "text": [{ "$": "wind_kmh", "step": 1 }, " km/h"],
+                    "class": "body"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "col",
+            "gap": "1mm",
+            "align": "start",
+            "children": [
+              { "type": "label", "text": "next 2 h, mm/h", "class": "cap" },
+              {
+                "type": "row",
+                "gap": "1.2mm",
+                "height": "22mm",
+                "align": "end",
+                "children": [
+                  {
+                    "type": "repeat",
+                    "count": 12,
+                    "children": [
+                      {
+                        "type": "box",
+                        "width": "3.2mm",
+                        "height": "fill",
+                        "padding": 0,
+                        "children": [
+                          {
+                            "type": "col",
+                            "id": "bar",
+                            "width": "fill",
+                            "height": "fill",
+                            "justify": "end",
+                            "children": [
+                              {
+                                "type": "box",
+                                "width": "fill",
+                                "height": { "expr": "clamp(v, 0, 8) * 12.5%" },
+                                "style": {
+                                  "background_color": "water",
+                                  "gradient_to": "outline",
+                                  "fill_dither": true,
+                                  "gradient_direction": "to_bottom",
+                                  "gradient_via": "water",
+                                  "gradient_via_at": 70,
+                                  "border_radius": "1.5mm"
+                                },
+                                "hidden": { "$": "v", "le": 0 }
+                              }
+                            ],
+                            "style": { "background_color": "surface_2", "border_radius": "1mm" }
+                          }
+                        ]
+                      }
+                    ],
+                    "binding": { "v": { "$": "nowcast" } }
+                  }
+                ]
+              },
+              {
+                "type": "row",
+                "width": "fill",
+                "justify": "space_between",
+                "children": [
+                  { "type": "label", "text": "now", "class": "cap" },
+                  { "type": "label", "text": "+1 h", "class": "cap" },
+                  { "type": "label", "text": "+2 h", "class": "cap" }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "button",
+            "id": "forecast",
+            "text": "Forecast",
+            "width": "28mm",
+            "height": "10mm",
+            "on": { "tap": { "emit": "forecast.show" } },
+            "style": {
+              "background_color": "surface_2",
+              "color": "fg",
+              "border_radius": "2mm",
+              "font": "body",
+              "while": [
+                { "state": "pressed", "background_color": "surface_3", "border_color": "fg" },
+                { "state": "disabled", "background_opacity": 40, "color": "muted" }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

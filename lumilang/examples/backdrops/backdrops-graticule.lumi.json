@@ -1,0 +1,137 @@
+{
+  "lumilang": 1,
+  "id": "backdrop_graticule",
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "cache": true,
+        "style": {
+          "background_color": "surface_1",
+          "gradient_to": "bg",
+          "fill_dither": true,
+          "gradient_shape": "radial",
+          "fill_grain": 2,
+          "fill_seed": 7
+        },
+        "children": [
+          {
+            "type": "box",
+            "at": [50, 58],
+            "width": "25.0mm",
+            "height": "20.0mm",
+            "padding": 0,
+            "style": {
+              "background_color": "surface_1",
+              "border_width": 1,
+              "border_color": "outline",
+              "border_radius": "1mm"
+            },
+            "children": [
+              {
+                "type": "shapes",
+                "width": "100%",
+                "height": "100%",
+                "at": [50, 50],
+                "children": [
+                  {
+                    "type": "repeat",
+                    "count": 9,
+                    "children": [
+                      {
+                        "type": "box",
+                        "at": { "x": { "expr": "(k + 1) * 10" }, "y": 50 },
+                        "width": 1,
+                        "height": "100%",
+                        "style": { "background_color": "outline", "opacity": 45 }
+                      }
+                    ],
+                    "as": "k"
+                  },
+                  {
+                    "type": "repeat",
+                    "count": 7,
+                    "children": [
+                      {
+                        "type": "box",
+                        "at": { "x": 50, "y": { "expr": "(k + 1) * 12.5" } },
+                        "width": "100%",
+                        "height": 1,
+                        "style": { "background_color": "outline", "opacity": 45 }
+                      }
+                    ],
+                    "as": "k"
+                  },
+                  {
+                    "type": "box",
+                    "at": { "x": 50, "y": 50 },
+                    "width": 1,
+                    "height": "100%",
+                    "style": { "background_color": "muted", "opacity": 70 }
+                  },
+                  {
+                    "type": "box",
+                    "at": { "x": 50, "y": 50 },
+                    "width": "100%",
+                    "height": 1,
+                    "style": { "background_color": "muted", "opacity": 70 }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "width": "100%",
+                "height": "100%",
+                "at": [50, 50],
+                "points": [
+                  [0, 72],
+                  [14, 58],
+                  [28, 64],
+                  [42, 34],
+                  [57, 41],
+                  [71, 22],
+                  [85, 30],
+                  [100, 18]
+                ],
+                "style": { "stroke_color": "accent", "stroke_width": 2 }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "at": [50, 22],
+        "width": "58%",
+        "height": "20%",
+        "style": {
+          "background_color": "surface_1",
+          "gradient_to": "bg",
+          "gradient_direction": "to_bottom",
+          "background_opacity": 85,
+          "border_width": 1,
+          "border_color": "outline",
+          "border_radius": "3mm"
+        },
+        "padding": 0,
+        "children": [
+          { "type": "label", "text": "Living room", "at": [50, 34], "style": { "color": "muted" } },
+          {
+            "type": "label",
+            "text": { "$": "living" },
+            "at": [50, 68],
+            "style": { "color": "fg" }
+          }
+        ]
+      }
+    ]
+  }
+}

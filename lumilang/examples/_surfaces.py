@@ -129,6 +129,42 @@ def hatched(ink="fg", alpha=20, level=25, pitch="2.4mm", angle=45, base="bg"):
             "fill_level": level, "fill_alpha": alpha, "fill_angle": angle}
 
 
+def dotted(ink="muted", alpha=30, pitch="5mm", level=1, base=None):
+    """A stationery dot grid, the one mark made to sit under writing: a dot every `pitch` (5 mm, as a dotted
+    notebook), a tenth of the pitch across (`level` 1), in `muted` at 30 % so the writing wins. Over the lit face
+    unless `base` is another ramp; a page's cards and labels snap to it."""
+    style = dict(base) if base else lift()
+    style.update(fill_pattern="dots", fill_color=ink, fill_pitch=pitch, fill_level=level, fill_alpha=alpha)
+    return style
+
+
+def spun(base="surface_1", light="surface_3", ink="fg", alpha=4, pitch=2, jitter=100):
+    """Lathe-spun metal, a hi-fi knob's face: circular brushing (rings a pixel wide, each straying from its pitch by a
+    hash) under one highlight lobe at twelve o'clock, lit from above. The lobe is a conic ramp whose near and far
+    stops are the same `light`, so the turn closes with no seam, through `base` at six o'clock. One node."""
+    return {"background_color": light, "gradient_to": light, "gradient_via": base, "gradient_via_at": 50,
+            "gradient_shape": "conic", "fill_dither": True, "fill_pattern": "rings", "fill_color": ink,
+            "fill_alpha": alpha, "fill_pitch": pitch, "fill_level": 50, "fill_jitter": jitter}
+
+
+TINCTURES = {"danger": ("lines", 90), "warn": ("dots", None)}   # gules: vertical lines; or: dots; argent (ok): plain
+
+
+def tinctured(material, band, ink="fg", alpha=22, pitch="2.4mm"):
+    """A state band coded by a mark as well as its tint, so a two-ink panel and an eye that does not tell the hues
+    apart still read it: the heraldic hatching system (Petra Sancta, 1638) on today's rule that colour is never the
+    only cue. `danger` is vertical lines, `warn` dots, `ok` plain. At 22 % the mark is a texture on a colour panel;
+    `alpha` 100 is ink for a two-ink panel, where 22 % thresholds to a few pixels."""
+    if band not in TINCTURES:
+        return dict(material)
+    pattern, angle = TINCTURES[band]
+    style = {**material, "fill_pattern": pattern, "fill_color": ink, "fill_alpha": alpha, "fill_pitch": pitch,
+             "fill_level": 8}
+    if angle is not None:
+        style["fill_angle"] = angle
+    return style
+
+
 # ---------------------------------------------------------------- state ----------------------------------------
 
 def bands(key, worst_first):
@@ -163,6 +199,15 @@ def plate(material, at=(50, 50), size="30mm", radius=CIRCLE, children=(), **more
         node["children"] = list(children)
     node.update(more)
     return node
+
+
+def rehaut(radius=CIRCLE, opacity=60):
+    """A hairline rim on a plate's edge, over its material: a dial's rehaut, a faceplate's rim. `opacity` None is
+    the full `outline` tone."""
+    style = {"background_opacity": 0, "border_width": 1, "border_color": "outline", "border_radius": radius}
+    if opacity is not None:
+        style["opacity"] = opacity
+    return {"type": "box", "at": [50, 50], "width": "100%", "height": "100%", "padding": 0, "style": style}
 
 
 def band(material, side, thickness):
@@ -290,18 +335,14 @@ def dial_face(marks="rings", size="30mm", count=None, pitch="0.7mm", alpha=10, l
     """An engraved dial: côtes (`rings`) or a sunray (`spokes`) in thin ink on a disc, with a hairline rehaut, over the
     lit face. The texture stops at the rehaut, so text outside the dial sits on plain ground."""
     face = plate(engraved(marks, alpha=alpha, level=level, pitch=pitch, count=count, jitter=jitter), size=size,
-                 children=[{"type": "box", "at": [50, 50], "width": "100%", "height": "100%", "padding": 0,
-                            "style": {"background_opacity": 0, "border_width": 1, "border_color": "outline",
-                                      "border_radius": CIRCLE, "opacity": 60}}])
+                 children=[rehaut()])
     return Recipe(wall([face], style=lift(grain=2)))
 
 
 def brushed_plate(size=("44mm", "26mm"), along="to_right"):
     """A brushed faceplate: the brushing runs along the plate and stops at its edge, a hairline rim, on the lit face."""
     face = plate(brushed(along), size=size, radius="2mm",
-                 children=[{"type": "box", "at": [50, 50], "width": "100%", "height": "100%", "padding": 0,
-                            "style": {"background_opacity": 0, "border_width": 1, "border_color": "outline",
-                                      "border_radius": "2mm"}}])
+                 children=[rehaut("2mm", opacity=None)])
     return Recipe(wall([face], style=lift(grain=2)))
 
 
@@ -363,6 +404,82 @@ def state_dome(key, worst_first, at=(50, 50), size="34mm"):
         domes.append(plate(wash(tint, strength, "radial", to="surface_1"), at=at, size=size, id=f"dome_{index}",
                            **({"hidden": hidden} if hidden else {})))
     return Recipe(wall(domes, style=lift(grain=2)))
+
+
+def dot_grid_wall(pitch="5mm", alpha=30):
+    """A page that carries writing: the lit face with a stationery dot grid, the ground of a layout whose cards sit
+    on the grid. The one full-bleed mark under text, because that is what it was drawn for."""
+    return Recipe(wall([], style=dotted(pitch=pitch, alpha=alpha)))
+
+
+def hairline(across, at_percent, colour="outline", opacity=45):
+    """A one-pixel rule across a shapes group: `across` is `x` (a vertical rule at `at_percent` of the width) or `y`."""
+    at = {"x": at_percent, "y": 50} if across == "x" else {"x": 50, "y": at_percent}
+    node = {"type": "box", "at": at, "width": "100%" if across == "y" else 1, "height": 1 if across == "y" else "100%",
+            "style": {"background_color": colour, "opacity": opacity}}
+    return node
+
+
+def chart_graticule(divisions=(10, 8), division="2.5mm", at=(50, 58), data=None):
+    """The ground under a plot: an oscilloscope's graticule, ten by eight divisions with the centre lines heavier,
+    on a plate with a hairline rim. The rules are one-pixel boxes placed by a repeat, not the kernel's `grid`: a
+    plate of eighteen rules is sparse, so shapes draw it for less than the kernel's per-pixel sweep and the divisions
+    land on the rim exactly, which a pitch rounded to whole pixels does not. `data` is a polyline over it."""
+    columns, rows = divisions
+    size = (f"{round_to(columns * float(division[:-2]))}mm", f"{round_to(rows * float(division[:-2]))}mm")
+    rules = [repeat(columns - 1, [hairline("x", {"expr": f"(k + 1) * {100 / columns:g}"})], "k"),
+             repeat(rows - 1, [hairline("y", {"expr": f"(k + 1) * {100 / rows:g}"})], "k"),
+             hairline("x", 50, "muted", 70), hairline("y", 50, "muted", 70)]
+    children = [group(rules)]
+    if data:
+        children.append({"type": "line", "width": "100%", "height": "100%", "at": [50, 50], "points": data,
+                         "style": {"stroke_color": "accent", "stroke_width": 2}})
+    face = plate({"background_color": "surface_1", "border_width": 1, "border_color": "outline"}, at=at, size=size,
+                 radius="1mm", children=children)
+    return Recipe(wall([face], style=lift(grain=2)))
+
+
+def polar_graticule(rings=4, bearings=12, reach=84, hub=26):
+    """A polar graticule for an arc's face: range rings and bearing lines, as a radar scope or polar graph paper
+    draws them under the trace, the cardinal pair heavier, and a hub disc `hub` percent wide where the bearings
+    would meet, for the reading. Returns the arc's children: a shapes group `reach` percent of the arc, so the
+    outermost ring stays inside the stroke. Shapes, not the kernel's `rings` and `spokes`: a dozen rules are sparse,
+    and a kernel spoke is at least a hundredth of a turn wide, a wedge on a bearing line. The rules are `outline` at
+    full opacity, the quiet tone a border has, and solid ink on a two-ink panel. The arc's own `text` draws under its
+    children, so the reading is a `label` child after the hub, not the arc's `text`."""
+    ring = {"type": "box", "at": [50, 50], "width": {"expr": f"(k + 1) * {100 / rings:g}"},
+            "height": {"expr": f"(k + 1) * {100 / rings:g}"},
+            "style": {"background_opacity": 0, "border_width": 1, "border_color": "outline", "border_radius": CIRCLE}}
+    def bearing(turn, width):
+        return {"type": "line", "width": "100%", "height": "100%", "points": [[50, 0], [50, 100]], "rotate": turn,
+                "style": {"stroke_color": "outline", "stroke_width": width}}
+    lines = [repeat(bearings // 2, [bearing({"expr": f"k * {360 / bearings:g}"}, 1)], "k"), bearing(0, 2), bearing(90, 2)]
+    hub_disc = shape_box(50, 50, hub, hub, {"background_color": "surface_1", "border_radius": CIRCLE})
+    face = {**group([repeat(rings, [ring], "k"), *lines, hub_disc]), "width": f"{reach}%", "height": f"{reach}%"}
+    del face["at"]   # an arc centres its children; `at` is for a box
+    return [face]
+
+
+def spun_dial(size="28mm", at=(50, 42)):
+    """A spun-metal dial with a hairline rehaut over the lit face, as a lathe-turned knob face; the same material
+    goes on a round platter (`platter(spun(), ...)`), the hi-fi knob."""
+    face = plate(spun(), at=at, size=size,
+                 children=[rehaut()])
+    return Recipe(wall([face], style=lift(grain=2)))
+
+
+def graduated_level(key, node_id, fill_class, ticks=10, trough_class="trough", radius="1.5mm", opacity=55):
+    """`level()` in a graduated tube: a trough whose glass carries the graduations of laboratory glassware, a short
+    tick every tenth and a longer one every fifth, as hairline boxes placed by one repeat (sparse: nine rules). The
+    liquid draws over them, so the empty part of the tube reads as a scale of what is left. `opacity` is the ticks'
+    (a shape's opacity is one integer, so length alone tells a long tick from a short); 100 is ink on a two-ink panel."""
+    tick = {"type": "box", "at": {"x": {"expr": "((k % 2) * 20 + 30) / 2"}, "y": {"expr": f"(k + 1) * {100 / ticks:g}"}},
+            "width": {"expr": "((k % 2) * 20 + 30) * 1%"}, "height": 1,
+            "style": {"background_color": "muted", "opacity": opacity}}
+    scale = {**group([repeat(ticks - 1, [tick], "k")]), "at": [50, 50]}
+    liquid = level(key, node_id, fill_class, trough_class=None, radius=radius)
+    del liquid["class"]
+    return {"type": "box", "width": "fill", "height": "fill", "padding": 0, "class": trough_class, "children": [scale, liquid]}
 
 
 def _relation(condition):

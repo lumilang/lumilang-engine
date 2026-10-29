@@ -1,0 +1,188 @@
+{
+  "lumilang": 1,
+  "id": "backdrop_tincture",
+  "classes": {
+    "ring_ok": {
+      "track_color": "surface_3",
+      "arc_width": "2mm",
+      "arc_knob": false,
+      "from": 270,
+      "to": 270,
+      "color": "fg",
+      "arc_color": "fg",
+      "background_color": "surface_1",
+      "border_radius": "60mm"
+    },
+    "ring_warn": {
+      "track_color": "surface_3",
+      "arc_width": "2mm",
+      "arc_knob": false,
+      "from": 270,
+      "to": 270,
+      "color": "fg",
+      "arc_color": "warn",
+      "background_color": "warn",
+      "gradient_to": "surface_1",
+      "fill_dither": true,
+      "background_opacity": 30,
+      "gradient_shape": "radial",
+      "fill_pattern": "dots",
+      "fill_color": "fg",
+      "fill_alpha": 22,
+      "fill_pitch": "2.4mm",
+      "fill_level": 8,
+      "border_radius": "60mm"
+    },
+    "ring_danger": {
+      "track_color": "surface_3",
+      "arc_width": "2mm",
+      "arc_knob": false,
+      "from": 270,
+      "to": 270,
+      "color": "fg",
+      "arc_color": "danger",
+      "background_color": "danger",
+      "gradient_to": "surface_1",
+      "fill_dither": true,
+      "background_opacity": 42,
+      "gradient_shape": "radial",
+      "fill_pattern": "lines",
+      "fill_color": "fg",
+      "fill_alpha": 22,
+      "fill_pitch": "2.4mm",
+      "fill_level": 8,
+      "fill_angle": 90,
+      "border_radius": "60mm"
+    },
+    "level_ok": {
+      "background_color": "muted",
+      "gradient_to": "outline",
+      "fill_dither": true,
+      "background_opacity": 100,
+      "gradient_direction": "to_bottom",
+      "gradient_via": "muted",
+      "gradient_via_at": 70
+    },
+    "level_warn": {
+      "background_color": "warn",
+      "gradient_to": "outline",
+      "fill_dither": true,
+      "background_opacity": 100,
+      "gradient_direction": "to_bottom",
+      "gradient_via": "warn",
+      "gradient_via_at": 70,
+      "fill_pattern": "dots",
+      "fill_color": "fg",
+      "fill_alpha": 22,
+      "fill_pitch": "2.4mm",
+      "fill_level": 8
+    },
+    "level_danger": {
+      "background_color": "danger",
+      "gradient_to": "outline",
+      "fill_dither": true,
+      "background_opacity": 100,
+      "gradient_direction": "to_bottom",
+      "gradient_via": "danger",
+      "gradient_via_at": 70,
+      "fill_pattern": "lines",
+      "fill_color": "fg",
+      "fill_alpha": 22,
+      "fill_pitch": "2.4mm",
+      "fill_level": 8,
+      "fill_angle": 90
+    }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "cache": true,
+        "style": {
+          "background_color": "surface_1",
+          "gradient_to": "bg",
+          "fill_dither": true,
+          "gradient_shape": "radial",
+          "fill_grain": 2,
+          "fill_seed": 7
+        },
+        "children": []
+      },
+      {
+        "type": "row",
+        "at": [50, 50],
+        "width": "34mm",
+        "height": "22mm",
+        "gap": "3mm",
+        "align": "center",
+        "justify": "center",
+        "children": [
+          {
+            "type": "arc",
+            "id": "signal_ring",
+            "width": "20mm",
+            "height": "20mm",
+            "class": {
+              "$": "signal",
+              "lt": 15,
+              "then": "ring_danger",
+              "else": { "$": "signal", "lt": 30, "then": "ring_warn", "else": "ring_ok" }
+            },
+            "value": { "$": "signal", "min": 0, "max": 100 },
+            "text": { "$": "signal_txt" }
+          },
+          {
+            "type": "col",
+            "width": "8mm",
+            "height": "fill",
+            "gap": "1mm",
+            "align": "center",
+            "children": [
+              {
+                "type": "col",
+                "id": "signal_level",
+                "width": "fill",
+                "height": "fill",
+                "justify": "end",
+                "children": [
+                  {
+                    "type": "box",
+                    "width": "fill",
+                    "height": { "expr": "signal * 1%" },
+                    "class": {
+                      "$": "signal",
+                      "lt": 15,
+                      "then": "level_danger",
+                      "else": { "$": "signal", "lt": 30, "then": "level_warn", "else": "level_ok" }
+                    },
+                    "style": { "border_radius": "1.5mm" },
+                    "hidden": { "$": "signal", "le": 0 }
+                  }
+                ],
+                "style": {
+                  "background_color": "surface_2",
+                  "border_width": 1,
+                  "border_color": "outline",
+                  "border_radius": "1.5mm"
+                }
+              },
+              {
+                "type": "label",
+                "text": "Signal",
+                "style": { "font": "caption", "color": "muted" }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

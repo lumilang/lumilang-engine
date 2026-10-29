@@ -1,12 +1,14 @@
 # backdrops
 
-Fourteen documents from one library. Eleven put the same reading card (a caption
+Twenty-one documents from one library. Most put the same reading card (a caption
 and a bound value on a translucent `surface_1` card) over a different
 backdrop, so the renders differ in the backdrop alone; `ambient_dot` and
 `ambient_sweep` put the same card over `lift`, so the renders differ in the
 accent alone; `surfaces` puts the same materials on a button, a level bar and
-the box behind an arc. The glass wall is the page's main document; the others
-are `backdrops-<name>`. Each is a function of the shared generator
+the box behind an arc, and `polar`, `tincture` and `graduated` put a scale, a
+state code and a graduation on those same surfaces. The glass wall is the
+page's main document; the others are `backdrops-<name>`. Each is a function
+of the shared generator
 `_surfaces.py`, so a scene calls `lift()` or `dial_face()` instead of copying
 shapes.
 
@@ -49,13 +51,42 @@ shapes.
   a 16-bit panel: an image is not dithered, a fill is.
 - **Tokens only.** No document names a hex colour, so one document draws
   dark, light and every theme direction. The renders are `lumen-dark`, and
-  the round 240 again in `lumen-light`.
+  the round 240 again in `lumen-light`; the seven newest documents are drawn once, on the round 240.
 - **Ink survives a one-bit panel.** `hatch` is ink lines and stays so;
   `screen` stays a dotted tone; the dial's rings dither to dots; `grille`
   becomes a frame of outlines; `lift` and every wash disappear, and a ramped
   platter dithers under its label, which is why the lit platter is flat.
 - **Blank is a choice.** `blank` is the page colour and nothing else: no
   node, no cache. It is the cheapest backdrop.
+- **A page can carry writing.** `dotgrid` is the one full-bleed mark under
+  text: a stationery dot grid, a dot every 5 mm and a tenth of that across,
+  `muted` at 30 %, on the lit face in the same node as the ramp. A layout's
+  cards sit on the grid, as writing sits on a dotted page.
+- **A dozen rules are shapes, a texture is the kernel.** The graticule's
+  eighteen rules, the polar face's rings and bearings and the tube's nine
+  ticks are one-pixel boxes and lines placed by a `repeat`, not a `grid` or
+  `rings` fill: the fill pays for every pixel of its box on every draw and a
+  repeat only for the pixels its rules touch, so under a few dozen rules the
+  repeat draws for less, lands each rule on the rim exactly (a pitch in
+  millimetres rounds to whole pixels; ten divisions of a 25 mm plate end 4 px
+  short as a `grid`), and draws on a chip and a panel that have no mark. The
+  dot grid and the spun rings are dense, so they are the kernel's.
+- **A reading over a face is a label after it.** An arc draws its own `text`
+  under its children, so `polar` puts its reading in a `label` child after the
+  graticule, on a hub disc where the bearings would meet.
+- **One lobe, no seam.** `spun` is a conic ramp whose near and far stops are
+  the same tone, so the turn closes without a seam, through a darker stop at
+  six o'clock: one highlight lobe at twelve, lit from above, under rings a
+  pixel wide at a hashed stray that read as circular brushing. The same
+  material is the round "Heat" platter; the lit "Pump" platter stays flat.
+- **On two inks a pattern is state.** `tincture` gives each band of the
+  ladder a mark as well as its wash: danger vertical lines, warn dots, ok
+  plain, the heraldic hatching code on the rule that colour is never the only
+  cue. On a colour panel the mark is a second cue at 22 %; `tincture_ink` is
+  the document a two-ink panel is sent, marks at full strength and no wash.
+- **The glass carries the scale.** `graduated` is the level in a tube whose
+  trough carries nine ticks, a longer one every fifth, read on the empty part
+  as a burette's are; the liquid draws over them.
 - **An ambient accent is a sixth thing, not a material.** `ambient_dot` and `ambient_sweep` add one `shapes` group
   that reads `g.uptime` beside the card, outside `lift`'s own `cache` box: a drifting dot and a turning highlight
   line, the same construction as `instrument_radar`'s beam. Neither binds a fill, gradient or opacity key (DEC-234);
@@ -77,6 +108,12 @@ shapes.
 | `bezel` | two opposed steel ramps, a groove and a 121-tick knurl |
 | `state_dome` | a 34 mm dithered radial disc behind the reading, tint and strength stepping with `signal` |
 | `surfaces` | a platter (button), a level (bar) and a ring face (arc) under one band rule |
+| `dotgrid` | a stationery dot grid, 5 mm, on the lit face |
+| `graticule` | a 25 x 20 mm plate ruled ten by eight, the centre lines heavier, a plot over it |
+| `polar` | an arc whose face carries four range rings, twelve bearings and a hub, the reading on the hub |
+| `spun` | a 28 mm spun-metal dial with a rehaut, and two round knobs, one lit |
+| `tincture` | the ring face and the level coded by mark as well as tint; `tincture_ink` the two-ink variant |
+| `graduated` | the level in a graduated tube, nine ticks on its glass |
 | `blank` | the page colour |
 | `ambient_dot` | `lift`, plus a small `accent` dot drifting on a 32 %-radius circle, one lap every 6 s |
 | `ambient_sweep` | `lift`, plus a thin `accent` highlight line turning like a radar beam, one turn every 3 s |
@@ -107,16 +144,29 @@ are millions, frames in brackets.
 | `bezel` | 1,652 | 1.3 | 1.51 (0.60) | 7.29 (2.9) | 0.49 (0.20) | - | 3.7 (1.5) | 0.20 (0.08) |
 | `state_dome` | 1,652 | 1.1 | 1.39 (0.56) | 17.12 (6.8) | - | 13.99 (5.6) | 18.8 (7.5) | - |
 | `surfaces` | 3,626 | 2.4 | 3.15 (1.3) | 12.78 (5.1) | - | 7.70 (3.1) | 14.0 (5.6) | - |
+| `dotgrid` | 834 | 0.6 | 0.98 (0.39) | 8.96 (3.6) * | 0.32 (0.13) * | - | 10.6 (4.3) | 0.22 (0.09) |
+| `graticule` | 1,821 | 1.7 | 1.83 (0.73) | 10.70 (4.3) | 0.36 (0.14) | - | 11.6 (4.6) | 0.25 (0.10) |
+| `polar` | 2,445 | 1.9 | 1.91 (0.76) | 11.88 (4.8) | - | 6.65 (2.7) | 13.0 (5.2) | - |
+| `spun` | 2,168 | 1.7 | 2.06 (0.82) | 15.72 (6.3) * | 0.54 (0.22) * | - | 20.8 (8.3) | 0.26 (0.10) |
+| `tincture` | 3,039 | 1.5 | 1.98 (0.79) | 11.17 (4.5) * | - | 7.34 (2.9) * | 12.4 (4.9) | - |
+| `graduated` | 2,360 | 1.8 | 2.52 (1.0) | 10.94 (4.4) | - | 1.48 (0.59) | 12.2 (4.9) | - |
 
 \* the emulated esp32c3 draws ramps and no mark: these rows are the lift and the plate's own ramp with the
 pattern left out, which is what a device of that class would draw if it were sent one; its manifest refuses it
 first. A band step repaints the whole disc and the ground under it, once per state flip.
 
+On an emulated esp32s3 (PSRAM, so the cache holds and every mark draws) the six newest cost, first draw then the
+step that applies: `dotgrid` 8.72 M (3.5 frames) and a label step 0.16 M; `graticule` 9.65 M and 0.19 M; `polar`
+11.29 M and a band flip 2.41 M; `spun` 17.05 M (6.8 frames, the dearest face here) and 0.19 M; `tincture` 10.59 M
+and a band flip 3.84 M; `graduated` 10.19 M and 0.59 M. Drawn as kernel patterns instead, the graticule's plate
+costs 12.00 M and the polar face 14.72 M there, so the sparse rules stay shapes.
+
 The cached copy of a 240x240 backdrop is 115 KB of PSRAM, 460 KB at 480x480.
 A box that states a fill costs two event records and 28 B more than a plain
 box; the esp32c3 draws ramps and grain but no mark, so `dial`, `sunray`,
 `brushed`, `grille` and `screen` are refused there and `lift`, `glass`,
-`state_dome` and `surfaces` draw.
+`state_dome`, `surfaces`, `graticule`, `polar` and `graduated` draw, and `dotgrid`, `spun` and `tincture` draw their
+ramps with the mark left out.
 
 ## What the ambient accents cost
 
@@ -163,6 +213,14 @@ every later redraw of that area, triggered by anything that invalidates it (a pa
 for as long as the misplaced accent keeps moving.
 
 ## Look at
+
+`dotgrid`: a dark face with a faint dot every 5 mm, the card over it. `graticule`: a dark plate ruled like a scope
+screen with a blue trace rising across it, the card above. `polar`: a white ring with a grey polar grid inside it and
+"72%" on a small dark hub. `spun`: a dark disc lighter at the top with faint concentric brushing, the card on it, a
+blue "Pump" knob and a dark brushed "Heat" knob below. `tincture`: a ring and a grey column; in the danger state the
+ring's face is a red dome crossed by faint vertical lines and the column's red sliver is lined too; on paper the
+lines are ink. `graduated`: a tube with short and long ticks above a grey liquid; at 9 % the whole scale shows over
+a red sliver.
 
 The glass wall: a deep blue ground with one soft pale light high on the left
 and two frosted cards each holding a room name and a temperature. Every other

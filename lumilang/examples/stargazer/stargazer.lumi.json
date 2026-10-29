@@ -1,0 +1,150 @@
+{
+  "lumilang": 1,
+  "id": "stargazer",
+  "_design": {
+    "backdrop": "lift, inverted (bg overhead, surface_1 at the rim: the horizon glow), no grain under the stars",
+    "why": "board class C: a level-1 radial lift is the one material it draws; the star field is a motif on it (at/size/class path, 2-38 B an instance), seeded by the night",
+    "press": "none: a glance screen",
+    "focal": "time to sunrise; the sky is the mood and the cloud reading"
+  },
+  "classes": {
+    "star_bright": { "background_color": "fg", "border_radius": 256 },
+    "star_mid": { "background_color": "muted", "border_radius": 256 },
+    "star_faint": { "background_color": "muted", "opacity": 45, "border_radius": 256 },
+    "cap": { "font": "caption", "color": "muted" },
+    "word": { "font": "caption", "color": "fg" }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "padding": 0,
+    "style": { "background_color": "bg" },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "cache": true,
+        "style": {
+          "background_color": "bg",
+          "gradient_to": "surface_1",
+          "fill_dither": true,
+          "gradient_shape": "radial"
+        },
+        "children": [
+          {
+            "type": "shapes",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "repeat",
+                "count": 11,
+                "children": [
+                  {
+                    "type": "repeat",
+                    "count": 11,
+                    "children": [
+                      {
+                        "type": "box",
+                        "class": {
+                          "expr": "rand(i * 53 + row * 61 + night * 7919) < 0.12",
+                          "then": "star_bright",
+                          "else": {
+                            "expr": "rand(i * 53 + row * 61 + night * 7919) < 0.45",
+                            "then": "star_mid",
+                            "else": "star_faint"
+                          }
+                        },
+                        "width": { "expr": "1.5 + 2 * rand(i * 31 + row * 7 + night * 7919)" },
+                        "height": { "expr": "1.5 + 2 * rand(i * 31 + row * 7 + night * 7919)" },
+                        "hidden": {
+                          "expr": "rand(i * 17 + row * 89 + night * 7919) * 100 < cloud"
+                        },
+                        "at": {
+                          "x": {
+                            "expr": "(i + 0.5) * 100 / total + (rand(i * 97 + row * 13 + night * 7919) - 0.5) * 9"
+                          },
+                          "y": {
+                            "expr": "(row + 0.5) * 100 / row_total + (rand(i * 193 + row * 251 + night * 7919) - 0.5) * 9"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "as": "row"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "arc",
+        "width": "94%",
+        "height": "94%",
+        "at": [50, 50],
+        "value": { "$": "night_pct", "min": 0, "max": 100 },
+        "style": {
+          "arc_color": "accent",
+          "track_color": "surface_3",
+          "arc_width": "1mm",
+          "from": 135,
+          "to": 45,
+          "arc_knob": false
+        }
+      },
+      {
+        "type": "image",
+        "src": "mdi:weather-night",
+        "alt": "moon",
+        "tint": "muted",
+        "width": "6mm",
+        "height": "6mm",
+        "at": [50, 23]
+      },
+      {
+        "type": "label",
+        "text": [
+          { "expr": "floor(dawn_min / 60)" },
+          ":",
+          { "expr": "wrap(dawn_min, 60)", "digits": 2 }
+        ],
+        "at": [50, 46],
+        "style": { "font": "numeral", "color": "fg" }
+      },
+      { "type": "label", "text": "to sunrise", "at": [50, 59], "class": "cap" },
+      {
+        "type": "label",
+        "text": "clear",
+        "at": [50, 71],
+        "class": "word",
+        "hidden": { "expr": "cloud >= 25" }
+      },
+      {
+        "type": "label",
+        "text": "some cloud",
+        "at": [50, 71],
+        "class": "word",
+        "hidden": { "expr": "cloud < 25 || cloud >= 70" }
+      },
+      {
+        "type": "label",
+        "text": "overcast",
+        "at": [50, 71],
+        "class": "word",
+        "hidden": { "expr": "cloud < 70" }
+      },
+      {
+        "type": "label",
+        "text": [{ "$": "moon_illum", "step": 1 }, " % moon"],
+        "at": [50, 80],
+        "class": "cap"
+      }
+    ]
+  }
+}

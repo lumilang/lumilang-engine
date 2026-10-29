@@ -1,0 +1,155 @@
+{
+  "lumilang": 1,
+  "id": "backdrop_graduated",
+  "classes": {
+    "level_ok": {
+      "background_color": "muted",
+      "gradient_to": "outline",
+      "fill_dither": true,
+      "background_opacity": 100,
+      "gradient_direction": "to_bottom",
+      "gradient_via": "muted",
+      "gradient_via_at": 70
+    },
+    "level_warn": {
+      "background_color": "warn",
+      "gradient_to": "outline",
+      "fill_dither": true,
+      "background_opacity": 100,
+      "gradient_direction": "to_bottom",
+      "gradient_via": "warn",
+      "gradient_via_at": 70
+    },
+    "level_danger": {
+      "background_color": "danger",
+      "gradient_to": "outline",
+      "fill_dither": true,
+      "background_opacity": 100,
+      "gradient_direction": "to_bottom",
+      "gradient_via": "danger",
+      "gradient_via_at": 70
+    }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "cache": true,
+        "style": {
+          "background_color": "surface_1",
+          "gradient_to": "bg",
+          "fill_dither": true,
+          "gradient_shape": "radial",
+          "fill_grain": 2,
+          "fill_seed": 7
+        },
+        "children": []
+      },
+      {
+        "type": "box",
+        "at": [50, 26],
+        "width": "58%",
+        "height": "20%",
+        "style": {
+          "background_color": "surface_1",
+          "gradient_to": "bg",
+          "gradient_direction": "to_bottom",
+          "background_opacity": 85,
+          "border_width": 1,
+          "border_color": "outline",
+          "border_radius": "3mm"
+        },
+        "padding": 0,
+        "children": [
+          { "type": "label", "text": "Signal", "at": [50, 34], "style": { "color": "muted" } },
+          {
+            "type": "label",
+            "text": { "$": "signal_txt" },
+            "at": [50, 68],
+            "style": { "color": "fg" }
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "at": [50, 66],
+        "width": "8mm",
+        "height": "25mm",
+        "gap": "1mm",
+        "align": "center",
+        "children": [
+          {
+            "type": "box",
+            "width": "fill",
+            "height": "fill",
+            "padding": 0,
+            "children": [
+              {
+                "type": "shapes",
+                "width": "100%",
+                "height": "100%",
+                "at": [50, 50],
+                "children": [
+                  {
+                    "type": "repeat",
+                    "count": 9,
+                    "children": [
+                      {
+                        "type": "box",
+                        "at": {
+                          "x": { "expr": "((k % 2) * 20 + 30) / 2" },
+                          "y": { "expr": "(k + 1) * 10" }
+                        },
+                        "width": { "expr": "((k % 2) * 20 + 30) * 1%" },
+                        "height": 1,
+                        "style": { "background_color": "muted", "opacity": 55 }
+                      }
+                    ],
+                    "as": "k"
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "id": "signal_level",
+                "width": "fill",
+                "height": "fill",
+                "justify": "end",
+                "children": [
+                  {
+                    "type": "box",
+                    "width": "fill",
+                    "height": { "expr": "signal * 1%" },
+                    "class": {
+                      "$": "signal",
+                      "lt": 15,
+                      "then": "level_danger",
+                      "else": { "$": "signal", "lt": 30, "then": "level_warn", "else": "level_ok" }
+                    },
+                    "style": { "border_radius": "1.5mm" },
+                    "hidden": { "$": "signal", "le": 0 }
+                  }
+                ]
+              }
+            ],
+            "style": {
+              "background_color": "surface_2",
+              "border_width": 1,
+              "border_color": "outline",
+              "border_radius": "1.5mm"
+            }
+          },
+          { "type": "label", "text": "Signal", "style": { "font": "caption", "color": "muted" } }
+        ]
+      }
+    ]
+  }
+}

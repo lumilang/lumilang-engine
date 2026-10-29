@@ -279,7 +279,7 @@ this and see what it looks like".
   lance, and dome are one instance each, their colours passed as parameters;
   it draws the hand-copied face (`std-instrument-copy.lumi.json`) pixel for
   pixel on both round boards (`test_identical.py`).
-- `backdrops/` — fourteen documents from the shared `_surfaces.py`: materials
+- `backdrops/` — twenty-one documents from the shared `_surfaces.py`: materials
   the panel paints from each pixel's place (a lit face, a state wash, brushed,
   engraved, grille, halftone) on the wall, a confined plate or band, a
   button's platter, a level bar's column and the box behind an arc; plus the
@@ -288,6 +288,20 @@ this and see what it looks like".
   `cache`. Theme tokens only, the static part in one `cache` box, each recipe's
   cost in frames on an esp32c3 in `NOTES.md`; `lumilang/BACKDROPS.md` says which to
   use where.
+- `rain/` — a precipitation now-cast: 121 candidate streaks over a cached
+  sky, each shown only while its own hash, scaled to 8 mm/h, clears the
+  live rate, so the field's own density is the reading; every streak leans
+  by one bound wind expression, never per-streak noise. The rain-streak
+  recipe (`lumilang/RECIPES.md`): density-gated visibility by rand().
+- `apiary/` — a hive monitor: 180 hexagons, every one drawn, each hashed
+  against the stores reading (weighted heavier near the top of the frame)
+  to pick its fill, so the capped fraction across the whole comb IS the
+  stores percentage. The capped-fraction recipe (`lumilang/RECIPES.md`):
+  threshold-gated class by rand(), the honeycomb flagship.
+- `stargazer/` — tonight's sky on a round panel: 121 candidate stars
+  placed, sized and classed by three independent hashes so none correlate
+  into a lattice, thinned as cloud cover rises - the mirror image of the
+  rain-streak recipe (`lumilang/RECIPES.md`'s `hidden_above`).
 - `composites/` — six scenes that layer two or three backdrop materials under a reading: an engraved thermostat dial under
   a heat or cool halo, a media controller's brushed faceplate and a speaker grille that lights while it plays, a lock's
   brushed backplate with a knurled thumb-turn and a state ring, a washing machine's chrome door ring around a glass
