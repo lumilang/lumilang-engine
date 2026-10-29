@@ -899,6 +899,57 @@ indicator, a polygon's fill or a `shapes` group's children, which keep their own
 announce's `caps` say so, as `fill_ramp` and `fill_pattern`, and lumilangcheck refuses a class that wants more than the panel's
 `features` list. An image that is handed one anyway leaves the kind out, draws the ramp it can, and counts it in the report.
 
+### A node may cast a soft shadow or glow
+
+A node whose class states any `shadow_*` key casts a shadow outside its box, drawn by LumiLang's kernel from the node's own
+shape and under what the node paints. It is one node, not a stack of offset copies at falling opacity, and every pixel is a
+function of its place and of these keys alone: the same pixels whole, in strips, redrawn over, or on another panel of the
+same colour depth. A node that states none draws as before and costs nothing.
+
+| key | means |
+|---|---|
+| `shadow_x`, `shadow_y` (-64 to 64 px, default 0) | how far right and down the shadow falls; negative is left and up. |
+| `shadow_blur` (0 to 64 px or mm, default 0) | CSS's blur radius: the alpha falls from full to nothing over twice this, centred on the shadow's edge. 0 is an edge a pixel wide. |
+| `shadow_spread` (-32 to 32 px, default 0) | how far the shadow's shape grows past the node's; negative shrinks it. |
+| `shadow_color` (default black) | a token follows the theme. |
+| `shadow_opacity` (0 to 100 %, default 40 once any `shadow_*` key is stated) | the alpha where the shadow is densest; 0 draws none. |
+
+**A glow is a shadow with no offset**: its own colour, a `shadow_spread` and a wide `shadow_blur`.
+
+**The shape is the node's.** A `box`, `button` or `row` casts its rounded rectangle (`border_radius`, held to half the shorter
+side, so a radius of half is a disc or a pill); a `line` of two points and a `needle` cast the capsule their stroke draws; a
+`polygon` casts the convex hull of its points (a concave outline's shadow is its hull's, said once). Shapes in a `shapes`
+group cast from the group's classes, at most six different shadows to a group, the rest named and not drawn. A `line` of more
+than two points and `ticks` cast none, and lumilangcheck refuses them; a label's, arc's, image's or scale's shadow is its box's,
+not its glyphs' or outline's. The shadow is never drawn under the node's own pixels, so a translucent node over its own
+shadow shows the page, as in CSS, and it is clipped to the node's parent like every child: leave the room in the parent.
+
+**Blur is not promised beyond this.** `shadow_blur` softens the shadow's own edge. There is no `blur`, `filter` or
+`backdrop_filter`: nothing in LVGL's software renderer reads back what is drawn behind a node, so a frosted pane or a blurred
+child is refused and the schema's message names the key that does the nearest thing. A blur larger than half the shape's
+smaller side draws a lighter, creased middle, where the distance field's medial axis shows. Inside a node, `fill_glow` and
+`fill_blur` soften its own fill and marks. On RGB565 the steps between two levels are one 565 level wide: the widest equal
+band of a shadow over a light page is 2 px at blur 10 and 10 px at blur 64.
+
+**Cost** is per pixel the shadow covers outside the node's box, a few dozen to a couple of hundred instructions each, so the
+area the offset, spread and blur reach is what counts. Measured on QEMU `-icount` (a frame is 2.5 M instructions), a 20 mm
+card (118 px, `shadow_blur` 10, `shadow_y` 6) on a 240 round board adds 0.45 M (0.18 frame, +94 %) to its first draw on
+esp32c3 and 0.29 M (0.12 frame, +77 %) on esp32s3, against 0.76 M and 0.53 M for three stacked copies; dragged, a step costs
+0.76 M c3 / 0.56 M s3 (0.30 / 0.22 frame) against 0.22 M / 0.20 M bare, because the repaint grows with the reach (24,624 px
+flushed for 4,716 changed). A 40 px lamp's glow adds 0.43 M c3 / 0.26 M s3 to its first draw, 0.58 M / 0.40 M a drag step.
+A hand's shadow on the watch_braid face costs +12 % per second tick over seven stacked polygons on c3 and +19 % on s3 (6.07
+against 5.42 M, 1.34 against 1.12 M): the extra is the repainted area, not the kernel. A static shadow costs this once a
+draw; it is not bindable to state (no shadow key is, DEC-234), though a state-picked `class` swaps one. Under a `cache`
+surface a shadowed node inside is drawn into the copy once; a surface that casts one itself paints past its box, is drawn
+directly and says so once. A node that states a shadow costs 28 to 56 bytes of pool and 52 to 60 of heap more than a plain
+box, one event and no widget (three stacked copies: 804 B of pool, 252 B of heap, three widgets).
+
+**What an image draws.** `PANEL_SHADOW` 1 builds the shadow, 0 leaves its code and tables out of the image. An image class
+whose app slot would keep under 128 KiB free with it (`esp32s3-4mb`, `esp32s3-4mb-quad`, `esp32p4`) builds 0, the rest 1;
+the shell's `PANEL_SHADOW` overrides either. An image with shadows lists `shadow` in its announce's `caps`. One without
+refuses a whole document that states any `shadow_*` key, and lumilangcheck refuses it first against the panel's `features`;
+nothing is dropped quietly. A 1-bit panel has two inks: a shadow is the ink where its alpha passes a 4x4 ordered matrix.
+
 ### An image is pixels the panel already speaks
 
 ```json
@@ -2121,8 +2172,8 @@ it is a per-board display-class decision, budgeted by the device and verified
 from a screenshot at a tick (`TOUCH.md`, and the design language's own notes).
 What the format can express is a separate question, and section 5's `gradient_to`
 answers it for a two-stop fill: a document may ask, every class decides what
-it draws, and `mono` says what it dropped. Shadow and blur remain unaskable —
-`GAPS.md`.
+it draws, and `mono` says what it dropped. A shadow is askable (`shadow_*`,
+section 5); a blur of what lies behind a node remains unaskable — `GAPS.md`.
 
 ## 10. Forward compatibility
 

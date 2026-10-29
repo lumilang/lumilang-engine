@@ -243,6 +243,22 @@ setting away** from the 14-px fallback. Nothing shipped calls
 `lumilang_set_scale()` yet; `UI-7` says it will. The device decides, not the
 document.
 
+## Rule 8 — a shadow costs the area it reaches, and a moving one repaints that area again
+
+**A 20 mm card's shadow (`shadow_blur` 10, `shadow_y` 6) adds 0.44 M instructions to its first draw on esp32c3 and 0.29 M on
+esp32s3, +93 % and +77 %** `[QEMU -icount, 240 round]`; the same look from three stacked boxes adds 0.76 M and 0.53 M and
+804 B of pool where the shadow adds 28 to 56. Dragged, the card's step costs 0.75 M on c3 against 0.22 M bare: the repaint is
+the old and new reach, 24,624 px flushed for 4,716 changed. The cost follows the reach (offset + spread + blur), so shorten
+the blur before the node count.
+
+**When not to apply it.** A hand that moves every second on a board with no `cache` under it: a tick of the watch_braid face
+costs 6.07 M on c3 (2.4 frames) with three shadowed hands, 5.42 M with seven stacked polygons and 3.64 M with none, which is
+811 to 896 instructions per repainted pixel of what lies under the hand. There the stacked polygons are 12 % cheaper and the
+shadow is 1.5 KB of heap lighter.
+
+*Enforced, partly.* `lumilangcheck` refuses a shadow on `ticks` and on a polyline, and charges 56 B of pool a shadowed node; it
+does not price the reach.
+
 ## What no check can decide
 
 So the absence of a warning is not read as approval:

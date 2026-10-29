@@ -223,7 +223,13 @@ enum lumilang_key {
     LUMIK_FILL_COUNT                = 209,   /* "fill_count" */
     LUMIK_FILL_GLOW                 = 210,   /* "fill_glow" */
     LUMIK_FILL_BLUR                 = 211,   /* "fill_blur" */
-    LUMIK__COUNT = 212,
+    LUMIK_SHADOW_X                  = 212,   /* "shadow_x" */
+    LUMIK_SHADOW_Y                  = 213,   /* "shadow_y" */
+    LUMIK_SHADOW_BLUR               = 214,   /* "shadow_blur" */
+    LUMIK_SHADOW_SPREAD             = 215,   /* "shadow_spread" */
+    LUMIK_SHADOW_COLOR              = 216,   /* "shadow_color" */
+    LUMIK_SHADOW_OPACITY            = 217,   /* "shadow_opacity" */
+    LUMIK__COUNT = 218,
 };
 
 /* A value drawn from a closed vocabulary the schema states, or
@@ -403,7 +409,7 @@ enum lumilang_value {
 
 /* What the generator found in the schema. A test asserts these, so
  * a schema that grows a key without a regeneration is caught. */
-#define LUMILANG_N_KEYS      210
+#define LUMILANG_N_KEYS      216
 #define LUMILANG_N_VALUES    152
 #define LUMILANG_N_PATTERNS  7
 #define LUMILANG_N_VOCABS    36

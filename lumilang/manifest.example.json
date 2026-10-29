@@ -59,7 +59,8 @@
     "scene3d",
     "text_input",
     "fill_ramp",
-    "fill_pattern"
+    "fill_pattern",
+    "shadow"
   ],
   "fonts": [
     "caption",
@@ -1028,6 +1029,12 @@
     "fill_count",
     "fill_glow",
     "fill_blur",
+    "shadow_x",
+    "shadow_y",
+    "shadow_blur",
+    "shadow_spread",
+    "shadow_color",
+    "shadow_opacity",
     "color",
     "tint",
     "border_color",

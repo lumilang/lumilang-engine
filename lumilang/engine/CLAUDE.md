@@ -34,7 +34,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 |---|---|---|
 | 0 | base | `lumilang_theme.inc` `lumilang_line_geom.inc` `lumilang_image_bin.inc` `lumilang_stamp.inc` |
 | 1 | value | `lumilang_expr.inc` `lumilang_expr_num.inc` `lumilang_expr_pool.inc` `lumilang_scope.inc` `lumilang_document.inc` `lumilang_prop.inc` `lumilang_layout.inc` `lumilang_local.inc` `lumilang_global.inc` |
-| 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_paint.inc` `lumilang_native.inc` `lumilang_arc.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_bar.inc` `lumilang_icons.inc` `lumilang_slider.inc` `lumilang_text.inc` `lumilang_toggle.inc` `lumilang_button.inc` `lumilang_image_object.inc` |
+| 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_paint.inc` `lumilang_native.inc` `lumilang_arc.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_shadow.inc` `lumilang_bar.inc` `lumilang_icons.inc` `lumilang_slider.inc` `lumilang_text.inc` `lumilang_toggle.inc` `lumilang_button.inc` `lumilang_image_object.inc` |
 | 3 | look | `lumilang_style.inc` `lumilang_motion.inc` `lumilang_trigger.inc` `lumilang_look.inc` |
 | 4 | input | `lumilang_press.inc` `lumilang_report.inc` `lumilang_action.inc` `lumilang_set.inc` `lumilang_hit.inc` `lumilang_zone.inc` `lumilang_drag.inc` |
 | 5 | build | `lumilang_input.inc` `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scale.inc` `lumilang_scene3d.inc` `lumilang_ink.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_budget.inc` `lumilang_focus.inc` `lumilang_layer.inc` `lumilang_screen.inc` |
@@ -82,6 +82,8 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `lumilang_cache.inc` — `cache`: a surface copied once into PSRAM and blitted, and the copies shapes groups keep; the invalidation hook LVGL calls, which also drops what a fresh gate invalidates; not drawing a node.
 - `lumilang_line_frame.inc` — a `line`'s layout, the repaint it marks, settle, trend push and free; not pixels or the frame hook (`lumilang.c`).
 - `lumilang_line_draw.inc` — a `line`'s fill and stroke pixels, clipping, draw callback and the style that sets them; not layout or repaint marking.
+- `lumilang_shadow.inc` — a node's soft shadow or glow outside its box: the keys a class states, its draw beneath the node's own pixels (a box's, a line's capsule, an outline's hull), the room it asks for and its repaint; not the arithmetic (`lumilang_shadow_math.h`). `LUMILANG_SHADOW` 0 leaves it out.
+- `lumilang_shadow_math.h` — a shadow's alpha as a function of its place and the shape's distance, in 32-bit integers, LVGL-free; not where the pixel goes.
 - `lumilang_image_bin.inc` — an LVGL binary image: its header, the formats taken, the bytes a header promises; not a node or a store.
 - `lumilang_bar.inc` — the object a `bar` becomes: its value and range, the fill drawn and clipped as lv_bar drew it, the span a moved value repaints; not an eased value (`lumilang_motion.inc`) or a class's gradient (`lumilang_style.inc`).
 - `lumilang_icons.inc` — the icon store a name is asked of, lumilang's own RAM store, reclaim on the UI task; not the `image` node.

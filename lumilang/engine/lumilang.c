@@ -91,6 +91,7 @@ LUMILANG_HOT_END
 #include "lumilang_line_frame.inc"
 LUMILANG_HOT_BEGIN
 #include "lumilang_line_draw.inc"
+#include "lumilang_shadow.inc"
 LUMILANG_HOT_END
 #include "lumilang_image_bin.inc"
 #include "lumilang_bar.inc"
@@ -235,6 +236,15 @@ static lumilang_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
         return LUMILANG_ERR_NOT_SUPPORTED;
     }
 
+#ifdef SHADOW_REFUSED
+    unsigned shadow_keys = shadow_keys_in(p->doc);   /* @req UI-137: lumilangcheck refuses it against the announced caps too */
+    if (shadow_keys) {
+        LUMILOG(E, 182, "refusing the document: it states %u shadow key(s) and this image is built without shadows. "
+                     "Nothing was drawn and the screen that is up stays up.", shadow_keys);
+        parsed_free(p);
+        return LUMILANG_ERR_NOT_SUPPORTED;
+    }
+#endif
     p->pool_bytes = cost_doc(doc, p->scopes, &p->node_count);
     p->depth = s_cost_most;
     if (s_cost_deep) {
@@ -2145,6 +2155,23 @@ static void paint_recolour(lv_obj_t *widget, const recolour_t *colours)
 #endif
 }
 
+/* A node's shadow colour and its shapes group's, from their tokens' new colours. */
+/* @cost O(SHAPES_SHADOWS + groups) per widget; bounded: six entries, group_shadows, recolour() walks the theme's few tokens */
+static bool shadow_recolour(lv_obj_t *widget, const shapes_t *group, const recolour_t *colours)
+{
+#if LUMILANG_SHADOW
+    shadow_t *shadow = shadow_of(widget);
+    bool moved = shadow && recolour(colours, &shadow->color);
+    shadow_t *table = group ? group_shadows(group) : NULL;
+    for (uint8_t at = 0; table && at < SHAPES_SHADOWS; at++)
+        if (table[at].opacity) moved |= recolour(colours, &table[at].color);
+    return moved;
+#else
+    (void) widget; (void) group; (void) colours;
+    return false;
+#endif
+}
+
 /* The paints a shapes group's runs keep for their instances. */
 /* @cost O(runs x looks x colours) per group; runs <= 63, looks <= RUN_LOOKS; bounded: five colours a look, recolour() walks the theme's few tokens */
 static bool recolour_run_looks(const shapes_t *group, const recolour_t *colours)
@@ -2168,6 +2195,7 @@ static void recolour_tree(lv_obj_t *o, const recolour_t *r)
     line_draw_t *ld = line_draw_of(o);
     shapes_t *g = shapes_of(o);
     bool moved = ld && (recolour(r, &ld->color) | recolour(r, &ld->fill_color));
+    moved |= shadow_recolour(o, g, r);
     for (uint16_t i = 0; g && i < g->n_st; i++) {
         shape_st_t *s = &g->st[i];
         moved |= st_text(s) ? recolour(r, &s->t.color)
@@ -2527,26 +2555,28 @@ lumilang_screen_t lumilang_screen(void)
                                .safe_inset = lumilang_safe_inset(), .bar_inset = lumilang_bar_inset(), .nav = lumilang_nav() };
 }
 
+/* LUMILANG_CAPS_<macros>: the generated name for the macros this image defines, in lumilangcaps.py's sorted order. */
+#if LUMILANG_FILL >= 2
+#define CAPS_FILL _LUMILANG_FILL_FULL   /* @req UI-134 */
+#elif LUMILANG_FILL == 1
+#define CAPS_FILL _LUMILANG_FILL_RAMP
+#else
+#define CAPS_FILL
+#endif
+#if LUMILANG_SHADOW
+#define CAPS_SHADOW _LUMILANG_SHADOW   /* @req UI-137 */
+#else
+#define CAPS_SHADOW
+#endif
+#define CAPS_PASTE(fill, shadow, python) LUMILANG_CAPS##fill##shadow##python
+#define CAPS_NAMED(fill, shadow, python) CAPS_PASTE(fill, shadow, python)
+
 const char *lumilang_capabilities(void)
 {
 #if PANEL_PYTHON
-    if (lumilang_python_ready()) {   /* @req PLG-102 */
-#if LUMILANG_FILL >= 2
-        return LUMILANG_CAPS_LUMILANG_FILL_FULL_PANEL_PYTHON;
-#elif LUMILANG_FILL == 1
-        return LUMILANG_CAPS_LUMILANG_FILL_RAMP_PANEL_PYTHON;
-#else
-        return LUMILANG_CAPS_PANEL_PYTHON;
+    if (lumilang_python_ready()) return CAPS_NAMED(CAPS_FILL, CAPS_SHADOW, _PANEL_PYTHON);   /* @req PLG-102 */
 #endif
-    }
-#endif
-#if LUMILANG_FILL >= 2
-    return LUMILANG_CAPS_LUMILANG_FILL_FULL;   /* @req UI-134 */
-#elif LUMILANG_FILL == 1
-    return LUMILANG_CAPS_LUMILANG_FILL_RAMP;
-#else
-    return LUMILANG_CAPS;
-#endif
+    return CAPS_NAMED(CAPS_FILL, CAPS_SHADOW, );
 }
 
 #if PANEL_PYTHON

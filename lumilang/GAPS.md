@@ -28,10 +28,13 @@ confirms from the measurement side that nothing in the tree gives a draw a
 read of what is already behind it, which a partial-buffer device does not
 have anyway. This is the one exclusion in the whole review that is a
 physical impossibility on the target hardware, not a cost being used as an
-excuse. Authors who want "make this glow/soften" are pointed at the
-`shadow_*` style keys (issue #332's sibling work, #338 in the landing
-order) instead — a box-shadow "glow" is a real Gaussian corner blur on a
-small element, just not a general-purpose one.
+excuse. Authors who want "make this glow/soften" use the `shadow_*` style
+keys (UI-137, SPEC.md section 5): an outside shadow or glow drawn from the
+node's own shape, a soft edge that is a smoothstep within a few percent of a
+Gaussian's, on a box, a disc, a line's capsule or a polygon's hull. It softens
+the shadow's own edge only; nothing blurs what is behind a node or its
+children, and a feathered edge for a node's own fill is not built (DEC records
+what it needs).
 
 ## Deferred / low priority
 

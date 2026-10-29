@@ -189,6 +189,9 @@ this and see what it looks like".
 - `procedural-fills/` — twelve tiles, each ONE `box` whose fill LumiLang's kernel paints from its place in the box
   (UI-134): a dithered ramp, a radial glow, a conic sweep, grain, and the marks `lines`, `grid`, `streaks` (brushed
   metal), `rings`, `spokes`, `dots` and a `dither` halftone, the last tile rounded and half transparent. No `repeat`.
+- `shadows/` — nine tiles, each a node that casts its own soft shadow or glow from its shape (UI-137): a card, a disc, a
+  pill, a lamp's glow (a shadow with no offset), a hard offset, a button, a two-point line, a needle and a polygon hand.
+  No stacked copies; a one-bit render dithers the shadow between its two inks.
 - `stone/` — five stone surfaces lit from one stated direction, each carrying an application cut into it or raised from it by that same light (a scene board on slate, timers on terrazzo, a bathroom control on marble, a house number and bell on granite, a sundial in a limestone floor driven by `sun_az`/`sun_el`): recesses with an inset shadow, raised keys with a close contact shadow that sink when pressed, engraved lettering, an e-paper twin and a measured cost each; recipes in `_stone.py`, controls in `_stone_ui.py`.
 - `sunburst/` — a sun/flower disc: `N_PETALS` trapezoid petals, each a
   4-point `polygon` of polar points turned into place by `rotate`

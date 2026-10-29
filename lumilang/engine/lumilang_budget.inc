@@ -86,6 +86,8 @@ static size_t text_bytes(lumiv_t text)
 #define LUMILANG_GRID_CELL_BYTES 64
 /* A node that states a fill: 32-40 B measured on QEMU c3 and s3; the host column is inferred, not measured. @req UI-134 */
 #define LUMILANG_FILL_BYTES LUMILANG_BYTES(40, 64)
+/* A node that states a shadow: one event in the pool, 28 to 56 B measured on QEMU c3 (the order of the pool's allocations moves it); the host column is inferred. @req UI-137 */
+#define LUMILANG_SHADOW_BYTES LUMILANG_BYTES(56, 96)
 
 /* Its own property or any `when` patch, whatever size class: the budget counts
  * the document, not the panel. Reading the patches is a DELIBERATE behaviour
@@ -121,7 +123,7 @@ static bool states_wrap(lumiv_t obj)
 typedef struct {
     lumiv_t styles;
     bool any_cols, any_wrap;
-    bool any_fill;
+    bool any_fill, any_shadow;
     const lumilang_scopes_t *t;   /* the scope an instance is costed in, as written out @req UI-58 */
     uint16_t fs;
 } cost_ctx_t;
@@ -193,6 +195,15 @@ static void cost_ctx_init(cost_ctx_t *cc, lumiv_t doc)
     cc->any_cols = any_class_states(cc->styles, states_cols) || any_component_class_states(doc, states_cols);
     cc->any_wrap = any_class_states(cc->styles, states_wrap) || any_component_class_states(doc, states_wrap);
     cc->any_fill = any_class_states(cc->styles, fill_states) || any_component_class_states(doc, fill_states);
+    cc->any_shadow = any_class_states(cc->styles, shadow_states) || any_component_class_states(doc, shadow_states);
+}
+
+/* Whether a node draws a shadow: the keys live in a style, so a document no class states one in asks only the node's own. */
+/* @cost O(classes x keys) per node; classes <= 8 a node names, keys <= 48 a style; as node_or_class_states */
+static bool cost_shadow(const cost_ctx_t *costs, lumiv_t node)
+{
+    if (!costs->any_shadow) return shadow_states(lumiv_get(node, LUMIK_STYLE));
+    return node_or_class_states(costs, true, node, shadow_states);
 }
 
 /* @cost O(patches x refs) per node; as node_or_class_states */
@@ -488,6 +499,7 @@ static size_t cost_node(const cost_ctx_t *cc, lumiv_t node, int *nodes)
 
     size_t own = own_cost(type, text, nodes) + hit_bytes(lumiv_get(node, LUMIK_HIT)) + at_bytes(node, type);
     if (node_or_class_states(cc, cc->any_fill, node, fill_states)) own += LUMILANG_FILL_BYTES;
+    if (cost_shadow(cc, node)) own += LUMILANG_SHADOW_BYTES;
     if (type == LUMIVV_SHAPES) return own;   /* @req UI-59 */
     bool outer_box = s_at_box_charged;   /* this node is the box its children's `at` pay a record to */
     s_at_box_charged = false;

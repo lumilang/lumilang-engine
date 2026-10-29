@@ -33,19 +33,19 @@ def fail(message):
     print(f"FAIL  {message}")
 
 
-def kernel(write):
-    executable = Path(tempfile.mkdtemp()) / "paint_kernel"
-    built = subprocess.run(["cc", "-O2", "-Wall", "-Wextra", "-Werror", "-I", str(HERE / "engine"), "-I", str(HERE / "include"), str(HERE / "test_paint_kernel.c"), "-o", str(executable)],
+def kernel(write, source="test_paint_kernel.c", golden=GOLDEN, build=("-I", str(HERE / "engine"), "-I", str(HERE / "include")), libraries=()):
+    executable = Path(tempfile.mkdtemp()) / "kernel"
+    built = subprocess.run(["cc", "-O2", "-Wall", "-Wextra", "-Werror", *build, str(HERE / source), "-o", str(executable), *libraries],
                         capture_output=True, text=True)
     if built.returncode:
-        return fail(f"test_paint_kernel.c does not compile:\n{built.stderr[-600:]}")
+        return fail(f"{source} does not compile:\n{built.stderr[-600:]}")
     run = subprocess.run([str(executable)], capture_output=True, text=True)
     if run.returncode:
         fail(f"the kernel draws a row differently from another column:\n{run.stderr[-600:]}")
     if write:
-        GOLDEN.write_text(run.stdout)
-        return print(f"wrote {GOLDEN}")
-    want = dict(line.rsplit(" ", 1) for line in GOLDEN.read_text().splitlines())
+        golden.write_text(run.stdout)
+        return print(f"wrote {golden}")
+    want = dict(line.rsplit(" ", 1) for line in golden.read_text().splitlines())
     got = dict(line.rsplit(" ", 1) for line in run.stdout.splitlines())
     for key in sorted(set(want) | set(got)):
         if want.get(key) != got.get(key):
@@ -200,13 +200,16 @@ def levels(scratch):
         fail("the fill levels draw the same")
 
 
-def mono(scratch):
-    doc = every_kind()
+def inks_of(scratch, doc):
     out = draw(scratch, doc, "mono", "240x240", "--theme-display", "mono", "--color", "i1")
     rgb = png_rgb(scratch / "mono.png", 240, 240)
     inks = {rgb[start:start + 3] for start in range(0, len(rgb), 3)}
     if not out or len(inks) > 2:
         fail(f"a 1-bit render holds {len(inks)} colours")
+
+
+def mono(scratch):
+    inks_of(scratch, every_kind())
 
 
 def ground(scratch):
@@ -233,20 +236,20 @@ def refused(scratch):
         fail("lumilangcheck refuses fill_grain 8")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def main(name="test_paint", steps=None, kernel_step=None, doc=__doc__):
+    parser = argparse.ArgumentParser(description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--keep")
     parser.add_argument("--write", action="store_true", help="replace the kernel golden")
     args = parser.parse_args()
     if not HARNESS.exists():
         sys.exit(f"{HARNESS} is not built: python3 lumilang/render_harness/build.py")
-    kernel(args.write)
+    (kernel_step or kernel)(args.write)
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(args.keep or scratch)
         scratch.mkdir(exist_ok=True)
-        for step in (bands, patched, ground, ramp_bands, levels, mono, refused):
+        for step in steps or (bands, patched, ground, ramp_bands, levels, mono, refused):
             step(scratch)
-    print("test_paint:", "FAILED" if FAILS else "ok")
+    print(f"{name}:", "FAILED" if FAILS else "ok")
     return 1 if FAILS else 0
 
 

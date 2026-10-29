@@ -1132,7 +1132,8 @@ function testPoolBudget() {
       reserve: def(h, "LUMILANG_POOL_RESERVE"), grid_cell: def(inc, "LUMILANG_GRID_CELL_BYTES"),
       binding_text: Number((/lumiv_ok\(text\) \? (\d+) : 0/.exec(inc) || [])[1]),
       expr_text: def(inc, "LUMILANG_TEXT_EXPRESSION_BYTES"), list_text_max: def(inc, "LUMILANG_TEXT_LIST_MAX_BYTES"),
-      at: pair(inc, "LUMILANG_AT_BYTES")[col], at_attribute: pair(inc, "LUMILANG_AT_ATTRIBUTE_BYTES")[col], at_box: pair(inc, "LUMILANG_AT_BOX_BYTES")[col], fill: pair(inc, "LUMILANG_FILL_BYTES")[col] };
+      at: pair(inc, "LUMILANG_AT_BYTES")[col], at_attribute: pair(inc, "LUMILANG_AT_ATTRIBUTE_BYTES")[col], at_box: pair(inc, "LUMILANG_AT_BOX_BYTES")[col], fill: pair(inc, "LUMILANG_FILL_BYTES")[col],
+      shadow: pair(inc, "LUMILANG_SHADOW_BYTES")[col] };
     if (JSON.stringify(fcBudget) !== JSON.stringify(want)) fail(`BUDGET_BYTES[${col}] ${JSON.stringify(fcBudget)} != the panel's ${JSON.stringify(want)}`);
   }
   const tables = [{}, {}], body = /static size_t node_bytes\(int t\)\s*\{([\s\S]*?)\n\}/.exec(inc)[1];

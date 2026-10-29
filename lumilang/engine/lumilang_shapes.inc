@@ -18,7 +18,10 @@ typedef struct {
     uint8_t grad_dir;
     uint8_t reads;     /* while `picks` is known, the keys its classes read (SHAPES_KEY_*); not what it paints */
     uint16_t picks;    /* the branches its classes' conditions took (class_picks()), 0 unknown */
-    int32_t border_w, radius;
+    int16_t border_w, radius;   /* a record's width already: no screen is 32 K px, so lengths clamp (shape_paint_class()) */   // namecheck: ok existing name, only narrowed
+    uint8_t shadow;           /* 1 + the group's shadow[] entry its classes state (shapes_shadow()), 0 none */
+    int8_t shadow_x, shadow_y;   /* that shadow's offset, and how far past it reaches: what shape_bounds() grows `drawn` by */
+    uint8_t shadow_grow;
 } shape_paint_t;
 
 typedef struct {
@@ -101,6 +104,7 @@ typedef union { line_draw_t ld; char room[sizeof(line_draw_t) + LUMILANG_POINTS_
  * of the group, so a group at rest holds none (a record keeps its branches, so a later patch resolves only what flips). */
 typedef struct { shape_paint_t paint; lv_color_t color, fill; int32_t width; uint16_t node, picks; bool stroke; } shapes_look_t;
 #define SHAPES_LOOKS 8
+#define SHAPES_SHADOWS 6   /* distinct shadows one group's shapes state */
 
 /* A group reading `tick` eases a named value itself off lv_tick: an lv_anim slot retargeted every frame drifts. @req UI-59 */
 typedef struct { float from, to; uint32_t start, last_ms, ms; uint16_t interval; uint8_t curve; bool self, seeded; } shapes_ease_t;
@@ -307,13 +311,69 @@ static void shape_paint_class(ctx_t *c, lumiv_t st, lumiv_t when, shape_paint_t 
     }
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_COLOR))) p->border = token_of(v);
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_OPACITY))) p->opa = opa_of_percent(lumiv_int(v, 100));
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_WIDTH))) p->border_w = length_of(c, v, LUMIK_BORDER_WIDTH, "style", 0);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_RADIUS))) p->radius = length_of(c, v, LUMIK_BORDER_RADIUS, "style", 0);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_WIDTH))) p->border_w = to_i16(length_of(c, v, LUMIK_BORDER_WIDTH, "style", 0));
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_RADIUS))) p->radius = to_i16(length_of(c, v, LUMIK_BORDER_RADIUS, "style", 0));
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_GRADIENT_TO)) && !lumilang_theme_inks_only()) {
         lumiv_t ax = patched_in(c, st, when, LUMIK_GRADIENT_DIRECTION);
         p->grad = token_of(v);
         p->grad_dir = lumiv_ok(ax) && lumiv_vocab(ax) == LUMIVV_TO_BOTTOM ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR;
     }
+}
+
+#if LUMILANG_SHADOW
+/* The groups whose shapes cast a shadow, each with its SHAPES_SHADOWS shadows (an entry of opacity 0 is free): kept
+ * beside the groups, so a group that casts none carries no field for it. */
+typedef struct group_shadow_list { const shapes_t *group; struct group_shadow_list *next; shadow_t table[SHAPES_SHADOWS]; } group_shadows_t;
+static group_shadows_t *s_group_shadows;
+
+/* `group`'s shadows; NULL: it casts none. */
+/* @cost O(groups) per call; bounded: the groups of the screen that cast a shadow */
+static shadow_t *group_shadows(const shapes_t *group)
+{
+    for (group_shadows_t *entry = s_group_shadows; entry; entry = entry->next)
+        if (entry->group == group) return entry->table;
+    return NULL;
+}
+
+/* `group`'s shadows gone with it. */
+/* @cost O(groups) per call; as group_shadows */
+static void group_shadows_free(const shapes_t *group)
+{
+    for (group_shadows_t **link = &s_group_shadows; *link; link = &(*link)->next) {
+        if ((*link)->group != group) continue;
+        group_shadows_t *gone = *link;
+        *link = gone->next;
+        free(gone);
+        return;
+    }
+}
+#endif
+
+/* The group's one copy of a shadow, shared by every shape that states it: its 1-based place in the table; 0, named, past
+ * SHAPES_SHADOWS of them or with a shadow of opacity 0 (stated off). */
+/* @cost O(SHAPES_SHADOWS + groups) per call; bounded: six entries, as group_shadows */
+static uint8_t shapes_shadow(ctx_t *context, shapes_t *group, const shadow_t *want)
+{
+#if LUMILANG_SHADOW
+    if (!want->opacity) return 0;
+    shadow_t *table = group_shadows(group);
+    if (!table) {
+        group_shadows_t *entry = lumilang_calloc(1, sizeof *entry);
+        if (!entry) return 0;   /* lumilang_calloc counted it: the build is refused for memory */
+        *entry = (group_shadows_t) { .group = group, .next = s_group_shadows };
+        s_group_shadows = entry;
+        table = entry->table;
+    }
+    for (uint8_t at = 0; at < SHAPES_SHADOWS; at++) {
+        if (!table[at].opacity) table[at] = *want;
+        if (!memcmp(&table[at], want, sizeof *want)) return (uint8_t) (at + 1);
+    }
+    LUMILOG(W, 183, "shadow: a shapes group holds %d different shadows; the rest are not drawn", SHAPES_SHADOWS);
+    context->rep->ignored_props++;
+#else
+    (void) context; (void) group; (void) want;
+#endif
+    return 0;
 }
 
 /* apply_styles()'s answer, as values: the last `background_opacity` any class states holds. */
@@ -334,13 +394,24 @@ static void shape_paint(ctx_t *c, lumiv_t node, shape_t *sh)
     c->cls_valid = false;
     resolve_node_classes(c, node);
     lumiv_t opa = lumiv_none();
+    shadow_t shadow;
+    bool shadowed = false;
+    shadow_default(&shadow);
     for (int k = 0; k < c->n_cls; k++) {
         lumiv_t st = cls_node(c, k), when = lumiv_get(st, LUMIK_WHEN), v;
         shape_paint_class(c, st, when, p);
         if (ld) apply_line_style_ld(c, ld, st, when);
         if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BACKGROUND_OPACITY))) opa = v;
+        if (shadow_states(st)) {
+            apply_shadow_keys(c, st, when, &shadow);
+            shadowed = true;
+        }
     }
     if (lumiv_ok(opa)) p->bg_opa = opa_of_percent(lumiv_int(opa, 100));
+    if (shadowed) {   /* the group's own table, filled as a class states a shadow */
+        p->shadow = shapes_shadow(c, (shapes_t *) c->shapes, &shadow);
+        shadow_reach_of(&shadow, p->shadow != 0, &p->shadow_x, &p->shadow_y, &p->shadow_grow);
+    }
 }
 
 /* class_picks() of `node`, from the resolution a size read already made in this instance if it did; what it read is
@@ -503,9 +574,13 @@ LUMILANG_HOT static void shape_bounds(shape_t *sh)
     sh->vis = !sh->hidden && (sh->ld ? sh->ld->n >= 2 : sh->box.x2 >= sh->box.x1 && sh->box.y2 >= sh->box.y1);
     if (!sh->vis) return;
     sh->drawn = sh->box;
-    if (!sh->ld) return;
-    sh->drawn = line_bounds(sh->ld);
-    line_paint_box(sh->ld, &sh->box, &sh->drawn, false);
+    if (sh->ld) {
+        sh->drawn = line_bounds(sh->ld);
+        line_paint_box(sh->ld, &sh->box, &sh->drawn, false);
+    }
+#if LUMILANG_SHADOW
+    if (sh->paint.shadow) shadow_area(sh->paint.shadow_x, sh->paint.shadow_y, sh->paint.shadow_grow, &sh->drawn, sh->ld && !sh->ld->closed ? sh->ld->width / 2 : 0);
+#endif
 }
 
 /* A record's or a run instance's pixels and bounds, from its packed points: what a draw or an update needs before it
@@ -666,7 +741,7 @@ static void run_look_apply(shape_t *placed, const shapes_look_t *look)
 static bool run_look_same(const shapes_look_t *first, const shapes_look_t *second, bool line)
 {
     if (!line) return !paint_differs(first->paint, &second->paint);
-    return first->paint.opa == second->paint.opa && lv_color_eq(first->color, second->color) && lv_color_eq(first->fill, second->fill)
+    return first->paint.opa == second->paint.opa && first->paint.shadow == second->paint.shadow && lv_color_eq(first->color, second->color) && lv_color_eq(first->fill, second->fill)
         && first->width == second->width && first->stroke == second->stroke;
 }
 
@@ -796,8 +871,8 @@ static void shape_keep(shape_st_t *record, const shape_t *shape, uint8_t entry, 
         record->b.bits = (shape->box_dyn & BOX_STILL) ? ST_STILL : 0u;
         const shape_paint_t *paint = &shape->paint;
         record->flags |= ST_BOX;
-        record->b.border_w = (int16_t) paint->border_w;
-        record->b.radius = (int16_t) paint->radius;
+        record->b.border_w = paint->border_w;
+        record->b.radius = paint->radius;
         record->b.bg = paint->bg;
         record->b.border = paint->border;
         record->b.bg_opa = paint->bg_opa;
@@ -822,12 +897,11 @@ static void shape_keep(shape_st_t *record, const shape_t *shape, uint8_t entry, 
 static bool shape_recordable(const shape_t *shape, bool kept)
 {
     const line_draw_t *line = shape->ld;
-    if (shape->pts_dyn) return false;
+    if (shape->pts_dyn || shape->paint.shadow) return false;   /* a shadow is kept in the shape's paint, which no record holds */
     if (line) return (line->packed || kept) && line->n >= 2 && !line->n_pt_expr && line->x == &line_ext_none
                   && line->width >= 0 && line->width <= UINT8_MAX;
     const shape_paint_t *paint = &shape->paint;   /* a box: a class a condition swaps could bring a gradient, which no record holds, but a run keeps its paints apart */
-    return (!shape->paint_dyn || s_build_run) && paint->grad_dir == LV_GRAD_DIR_NONE && paint->border_w >= INT16_MIN
-        && paint->border_w <= INT16_MAX && paint->radius >= INT16_MIN && paint->radius <= INT16_MAX;
+    return (!shape->paint_dyn || s_build_run) && paint->grad_dir == LV_GRAD_DIR_NONE;
 }
 
 /* A line's own paint, as shape_eval() compares it. */
@@ -846,6 +920,7 @@ static bool shape_changed(const shape_t *was, const shape_t *sh, const ink_t *in
 {
     ink_t now = ink_of(sh->ld);
     return was->hidden != sh->hidden || memcmp(&was->box, &sh->box, sizeof was->box) || was->paint.opa != sh->paint.opa
+        || was->paint.shadow != sh->paint.shadow
         || (!sh->ld && paint_differs(was->paint, &sh->paint)) || memcmp(ink, &now, sizeof now);   /* a line paints its ink */
 }
 
@@ -1828,7 +1903,7 @@ static void shapes_cache_moved(shapes_t *g, uint16_t k, bool moved, bool all)
 /* @cost O(areas) per call; areas <= 4 (LUMILANG_SHAPES_DIRTY); bounded: four strips, one dirty_add() each */
 static bool box_reshaped(shapes_dirty_t *d, const shape_t *sh, const lv_area_t *before, const shape_paint_t *paint)
 {
-    if (sh->ld || paint->opa != sh->paint.opa || paint_differs(*paint, &sh->paint)
+    if (sh->ld || sh->paint.shadow || paint->opa != sh->paint.opa || paint_differs(*paint, &sh->paint)
         || !grad_holds(sh->paint.grad_dir, before, &sh->drawn)) return false;
     int32_t r = held_radius(sh->paint.radius, before, &sh->drawn);
     if (r < 0) return false;
@@ -3067,6 +3142,23 @@ static __attribute__((noinline)) void shape_text_draw(const shapes_t *group, con
 #endif
 }
 
+/* The shadow `shape` states, in the layer: a box's rounded rectangle, a line's capsule or an outline's hull. */
+/* @cost O(w x h) per draw; as shadow_rows */
+static void shape_shadow(const shapes_t *group, const shape_t *shape, lv_layer_t *layer, const lv_area_t *content)
+{
+#if LUMILANG_SHADOW
+    lv_area_t box = area_on_screen(&shape->box, content);
+    const shadow_t *table = group_shadows(group);
+    if (!table) return;
+    shadow_t shadow = table[shape->paint.shadow - 1];
+    if (shape->paint.opa < LV_OPA_MAX) shadow.opacity = LV_OPA_MIX2(shadow.opacity, shape->paint.opa);   /* fades with its shape */
+    if (shape->ld) shadow_draw_line(layer, &shadow, &box, shape->ld);
+    else shadow_draw_box(layer, &shadow, &box, shape->paint.radius);
+#else
+    (void) group; (void) shape; (void) layer; (void) content;
+#endif
+}
+
 /* Whether `placed` fills where its points lie rather than at the pixels they round to: a fill of a dial's group
  * (shapes_t.ring), opaque, with no edge a later polygon shares (`snap` 0), so no join or seam reads its pixels. A
  * dial's tick stays on its ring's centre and its angle to 1/256 px, turned or not. @req UI-31 */
@@ -3102,6 +3194,10 @@ LUMILANG_HOT static __attribute__((noinline)) void shape_drawn(shapes_t *group, 
     uint32_t snap = fills && group->snap ? group->snap[snap_slot(group, shape, run, instance)] : 0;
     bool coarse = shape_coarse(group, shape);
     if (coarse != s_rast_coarse) { held_draw(held, layer); s_rast_coarse = coarse; }   /* a held outline draws in its own edge quality */
+    if (placed->paint.shadow) {   /* under the shape, and under what lies held for it */
+        held_draw(held, layer);
+        shape_shadow(group, placed, layer, content);
+    }
     if (fills && shape_fine(group, run, placed, snap)) {
         held_draw(held, layer);   /* what lies under it first */
         shape_fill_fine(placed, layer, content);
@@ -3306,6 +3402,9 @@ static void shapes_free(shapes_t *g)
     free(g->key);
     free(g->km);
     free(g->look);
+#if LUMILANG_SHADOW
+    group_shadows_free(g);
+#endif
     free(g->turn);
     free(g->text);
     if (g->order_own) free(g->ord);

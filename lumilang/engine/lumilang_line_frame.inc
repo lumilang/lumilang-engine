@@ -9,6 +9,7 @@ static void line_paint_box(const line_draw_t *ld, const lv_area_t *box, lv_area_
 {
     int32_t m = fill_edge ? 2 : LV_MAX(LUMILANG_LINE_EXT_DRAW, ld->width / 2 + 2);
     if (ld->flow_active) m = LV_MAX(m, line_flow_dot_r(ld) + 2);
+    m = LV_MAX(m, ld->shadow_reach);
     b->x1 += box->x1 - m;
     b->x2 += box->x1 + m;
     b->y1 += box->y1 - m;
@@ -94,7 +95,7 @@ static bool line_edge_moved(const line_draw_t *ld, const line_was_t *w, uint8_t 
 /* @cost O(pts) per call; pts <= 32 */
 static bool line_moved_box(const line_draw_t *ld, const line_was_t *w, lv_area_t *a)
 {
-    if (w->n != ld->n || ld->n < 2 || ld->flow_active) return false;
+    if (w->n != ld->n || ld->n < 2 || ld->flow_active || ld->shadow_reach) return false;   /* a shadow moves with every edge */
     uint8_t n = ld->n, edges = ld->paired ? n / 2 : ld->closed ? n : n - 1;
     bool any = false, fill = ld->closed && !ld->stroke;
     for (uint8_t e = 0; e < edges; e++) {

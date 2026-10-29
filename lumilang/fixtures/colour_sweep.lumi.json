@@ -11,6 +11,7 @@
    "gradient_to": "accent",
    "gradient_via": "accent",
    "scale_color": "accent",
+   "shadow_color": "accent",
    "stroke_color": "accent",
    "tint": "accent",
    "track_color": "accent"
@@ -24,6 +25,7 @@
    "gradient_to": "accent_container",
    "gradient_via": "accent_container",
    "scale_color": "accent_container",
+   "shadow_color": "accent_container",
    "stroke_color": "accent_container",
    "tint": "accent_container",
    "track_color": "accent_container"
@@ -37,6 +39,7 @@
    "gradient_to": "bg",
    "gradient_via": "bg",
    "scale_color": "bg",
+   "shadow_color": "bg",
    "stroke_color": "bg",
    "tint": "bg",
    "track_color": "bg"
@@ -50,6 +53,7 @@
    "gradient_to": "cool",
    "gradient_via": "cool",
    "scale_color": "cool",
+   "shadow_color": "cool",
    "stroke_color": "cool",
    "tint": "cool",
    "track_color": "cool"
@@ -63,6 +67,7 @@
    "gradient_to": "danger",
    "gradient_via": "danger",
    "scale_color": "danger",
+   "shadow_color": "danger",
    "stroke_color": "danger",
    "tint": "danger",
    "track_color": "danger"
@@ -76,6 +81,7 @@
    "gradient_to": "fg",
    "gradient_via": "fg",
    "scale_color": "fg",
+   "shadow_color": "fg",
    "stroke_color": "fg",
    "tint": "fg",
    "track_color": "fg"
@@ -89,6 +95,7 @@
    "gradient_to": "grass",
    "gradient_via": "grass",
    "scale_color": "grass",
+   "shadow_color": "grass",
    "stroke_color": "grass",
    "tint": "grass",
    "track_color": "grass"
@@ -102,6 +109,7 @@
    "gradient_to": "heat",
    "gradient_via": "heat",
    "scale_color": "heat",
+   "shadow_color": "heat",
    "stroke_color": "heat",
    "tint": "heat",
    "track_color": "heat"
@@ -115,6 +123,7 @@
    "gradient_to": "light",
    "gradient_via": "light",
    "scale_color": "light",
+   "shadow_color": "light",
    "stroke_color": "light",
    "tint": "light",
    "track_color": "light"
@@ -128,6 +137,7 @@
    "gradient_to": "muted",
    "gradient_via": "muted",
    "scale_color": "muted",
+   "shadow_color": "muted",
    "stroke_color": "muted",
    "tint": "muted",
    "track_color": "muted"
@@ -141,6 +151,7 @@
    "gradient_to": "ok",
    "gradient_via": "ok",
    "scale_color": "ok",
+   "shadow_color": "ok",
    "stroke_color": "ok",
    "tint": "ok",
    "track_color": "ok"
@@ -154,6 +165,7 @@
    "gradient_to": "on_accent",
    "gradient_via": "on_accent",
    "scale_color": "on_accent",
+   "shadow_color": "on_accent",
    "stroke_color": "on_accent",
    "tint": "on_accent",
    "track_color": "on_accent"
@@ -167,6 +179,7 @@
    "gradient_to": "on_accent_container",
    "gradient_via": "on_accent_container",
    "scale_color": "on_accent_container",
+   "shadow_color": "on_accent_container",
    "stroke_color": "on_accent_container",
    "tint": "on_accent_container",
    "track_color": "on_accent_container"
@@ -180,6 +193,7 @@
    "gradient_to": "outline",
    "gradient_via": "outline",
    "scale_color": "outline",
+   "shadow_color": "outline",
    "stroke_color": "outline",
    "tint": "outline",
    "track_color": "outline"
@@ -193,6 +207,7 @@
    "gradient_to": "shade",
    "gradient_via": "shade",
    "scale_color": "shade",
+   "shadow_color": "shade",
    "stroke_color": "shade",
    "tint": "shade",
    "track_color": "shade"
@@ -206,6 +221,7 @@
    "gradient_to": "surface_1",
    "gradient_via": "surface_1",
    "scale_color": "surface_1",
+   "shadow_color": "surface_1",
    "stroke_color": "surface_1",
    "tint": "surface_1",
    "track_color": "surface_1"
@@ -219,6 +235,7 @@
    "gradient_to": "surface_2",
    "gradient_via": "surface_2",
    "scale_color": "surface_2",
+   "shadow_color": "surface_2",
    "stroke_color": "surface_2",
    "tint": "surface_2",
    "track_color": "surface_2"
@@ -232,6 +249,7 @@
    "gradient_to": "surface_3",
    "gradient_via": "surface_3",
    "scale_color": "surface_3",
+   "shadow_color": "surface_3",
    "stroke_color": "surface_3",
    "tint": "surface_3",
    "track_color": "surface_3"
@@ -245,6 +263,7 @@
    "gradient_to": "warn",
    "gradient_via": "warn",
    "scale_color": "warn",
+   "shadow_color": "warn",
    "stroke_color": "warn",
    "tint": "warn",
    "track_color": "warn"
@@ -258,6 +277,7 @@
    "gradient_to": "water",
    "gradient_via": "water",
    "scale_color": "water",
+   "shadow_color": "water",
    "stroke_color": "water",
    "tint": "water",
    "track_color": "water"

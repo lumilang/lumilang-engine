@@ -211,7 +211,7 @@ def renderer_style_keys(src):
         assert m, f"{name}() is not in lumilang.c in the shape this reads"
         keys |= set(re.findall(r'patched_in\(c, st, when, (LUMIK_[A-Z0-9_]+)\)',
                                m.group(0)))
-        todo += re.findall(r"\b(apply_\w+)\(c, \w+, st, when[,)]", m.group(0))
+        todo += re.findall(r"\b(apply_\w+)\(c, (?:\w+, )?st, when[,)]", m.group(0))
     # @req UI-66 - a class's `while` is read off the class alone, by lumilang_look.inc, not the paint path.
     if re.search(r"lumiv_get\(cls_node\(c, i\), LUMIK_WHILE\)", src):
         keys.add("LUMIK_WHILE")

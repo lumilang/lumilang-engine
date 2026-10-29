@@ -42,6 +42,20 @@ if(NOT lumilang_fill MATCHES "^[012]$")
 endif()
 target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_FILL=${lumilang_fill})
 
+# @req UI-137. Whether an image draws shadows: PANEL_SHADOW 1 yes, 0 no shadow code, and a document stating one is
+# refused. The shell's PANEL_SHADOW wins over the image class's (plugin/targets.json `defines`); else 1.
+if(DEFINED ENV{PANEL_SHADOW})
+    set(lumilang_shadow "$ENV{PANEL_SHADOW}")
+elseif(DEFINED PANEL_SHADOW)
+    set(lumilang_shadow "${PANEL_SHADOW}")
+else()
+    set(lumilang_shadow 1)
+endif()
+if(NOT lumilang_shadow MATCHES "^[01]$")
+    message(FATAL_ERROR "lumilang: PANEL_SHADOW=${lumilang_shadow} is neither 0 nor 1")
+endif()
+target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_SHADOW=${lumilang_shadow})
+
 # tools/lumilangdump's seams (UI-65), only where plugc passes -DPANEL_DEBUG_DUMP=ON: never a production image.
 if(PANEL_DEBUG_DUMP)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_DEBUG_HOOKS=1)

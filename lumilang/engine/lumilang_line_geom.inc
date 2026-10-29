@@ -143,6 +143,7 @@ typedef struct line_draw_s {
      * owner, no other lifetime (#739/#742). */
     line_pt_expr_t *pt_expr;
     uint8_t n_pt_expr;
+    uint8_t shadow_reach;   /* px a shadow reaches past its points and stroke: 0 none (shadow_settle()) */
     /* The `repeat` instance this line was built in (lumiv_none() outside one):
      * a later tick, resize or patch reads its binding names in that
      * instance's slot. @req UI-51 */

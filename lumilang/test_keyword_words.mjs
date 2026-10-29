@@ -22,7 +22,7 @@ for (const { case: what, doc } of cases) {
   const found = errors(doc);
   if (found.length) bad.push(`${doc.id} is refused (${what}): ${found.map(fc.line).join("; ")}`);
 }
-if (cases.length !== 10) bad.push(`${cases.length} cases, not the 10 the file holds`);
+if (cases.length !== 11) bad.push(`${cases.length} cases, not the 11 the file holds`);
 
 const dragOf = (doc) => doc.root.children[1].drag;
 refused(withDoc("w_drag", (copy) => { dragOf(copy).min_radius = 40; dragOf(copy).max_radius = 40; }), "drag", "a drag whose min_radius is not below its max_radius");
