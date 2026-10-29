@@ -530,6 +530,18 @@ static __attribute__((noinline)) lumiv_t lumis_state_kept(lumiv_t state, const l
     return pre ? lumis_xr_put(pre, plen, nm, nlen, v) : v;
 }
 
+#ifndef LUMILANG_READ_TRACE
+/* The memo slot keeps `node`, read at `epoch`, and the bucket the last state read noted for it. */
+LUMIV_INLINE void lumis_memo_keep(lumis_pm_t *memo, lumiv_t state, lumiv_t node, uint32_t epoch, bool local)
+{
+    memo->ep = epoch;
+    memo->loc = local;
+    memo->bk = s_rd_last;
+    memo->inl = lumiv_ok(node) && node.d != state.d;
+    memo->sh = lumiv_ok(node) ? node.h : 0;
+}
+#endif
+
 /* The state key read as a number for an expression: `*v` is 0.0 and false when it is not one. Through the
  * memo slot `pm` (NULL: none), the key's node is kept until another state or device-key parse is read; not
  * for a global, nor in a host test tracing reads. @req UI-84 */
@@ -545,19 +557,13 @@ LUMILANG_HOT static bool lumis_state_num(lumiv_t state, const lumilang_scopes_t 
     if (memo && pm->ep == ep && pm->loc == local) {
         if (s_tr_g) s_trace_key_read(s, name, len, local);   /* a memo hit reads no key */
         if (s_rd_on) rd_bucket(pm->bk);
-        n = pm->sh ? lumiv_of(pm->inl ? ld : state.d, pm->sh) : lumiv_none();
+        n = lumis_memo_node(pm, state, ld);
     } else
 #endif
     {
         n = lumis_state_kept(state, t, s, name, len, local);
 #ifndef LUMILANG_READ_TRACE
-        if (memo) {
-            pm->ep = ep;
-            pm->loc = local;
-            pm->bk = s_rd_last;
-            pm->inl = lumiv_ok(n) && n.d != state.d;
-            pm->sh = lumiv_ok(n) ? n.h : 0;
-        }
+        if (memo) lumis_memo_keep(pm, state, n, ep, local);
 #else
         (void) pm;
 #endif

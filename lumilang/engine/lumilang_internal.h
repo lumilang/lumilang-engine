@@ -632,6 +632,12 @@ static inline uint32_t lumis_read_epoch(const luminode_doc_t *state, const lumin
 }
 #endif
 
+/* The node a memo slot kept: held inline in the device-key parse, else in `state`; none when it kept none. */
+LUMIV_INLINE lumiv_t lumis_memo_node(const lumis_pm_t *memo, lumiv_t state, const luminode_doc_t *device_keys)
+{
+    return memo->sh ? lumiv_of(memo->inl ? device_keys : state.d, memo->sh) : lumiv_none();
+}
+
 /* A state name's memoised number, read in line (the hit of lumis_state_num), or false when the memo cannot say. @req UI-84 */
 static inline bool ctx_memo_num(const ctx_t *c, const lumis_pm_t *pm, bool local, bool *found, double *v)
 {
@@ -641,9 +647,9 @@ static inline bool ctx_memo_num(const ctx_t *c, const lumis_pm_t *pm, bool local
 #else
     const luminode_doc_t *ld = local_doc();
     if (!pm || !lumiv_ok(c->state) || pm->ep != lumis_read_epoch(c->state.d, ld) || pm->loc != local) return false;
-    lumiv_t n = pm->sh ? lumiv_of(pm->inl ? ld : c->state.d, pm->sh) : lumiv_none();
-    *found = lumiv_is_num(n);
-    *v = *found ? lumiv_dbl(n) : 0.0;
+    lumiv_t node = lumis_memo_node(pm, c->state, ld);
+    *found = lumiv_is_num(node);
+    *v = *found ? lumiv_dbl(node) : 0.0;
     return true;
 #endif
 }

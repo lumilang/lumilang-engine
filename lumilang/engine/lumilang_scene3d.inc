@@ -273,6 +273,17 @@ static const char *s3_last_name(ctx_t *c, lumiv_t ref, unsigned *len, int depth)
     return out;
 }
 
+#ifndef LUMILANG_LVGL_MOCK
+/* Whether the glyph's bitmap is lv_font_conv's plain table at 1, 2, 4 or 8 bpp, which scene_text_draw reads in place. */
+static bool scene_glyph_plain(const lv_font_glyph_dsc_t *glyph)
+{
+    const lv_font_t *face = glyph->resolved_font;
+    const lv_font_fmt_txt_dsc_t *table = face ? face->dsc : NULL;
+    return table && face->get_glyph_bitmap == lv_font_get_bitmap_fmt_txt && table->bitmap_format == LV_FONT_FMT_TXT_PLAIN
+        && (table->bpp == 1 || table->bpp == 2 || table->bpp == 4 || table->bpp == 8);
+}
+#endif
+
 /* Whether every glyph of the text can be read in place (lv_font_conv's plain table at 1, 2, 4 or 8 bpp), and what it
  * measures: the advances, and the ink's own height above the baseline - a letter may come from a fallback font, so
  * the primary font's line says nothing of where it lies. The mock has no glyph-bitmap API at all (scene_text_draw,
@@ -295,10 +306,7 @@ static bool scene_text_measure(scene_text_t *x)
         if (!glyph.box_w || !glyph.box_h) continue;
         top = LV_MAX(top, glyph.ofs_y + glyph.box_h);
         bottom = LV_MIN(bottom, glyph.ofs_y);
-        const lv_font_t *face = glyph.resolved_font;
-        const lv_font_fmt_txt_dsc_t *table = face ? face->dsc : NULL;
-        if (!table || face->get_glyph_bitmap != lv_font_get_bitmap_fmt_txt || table->bitmap_format != LV_FONT_FMT_TXT_PLAIN
-            || !(table->bpp == 1 || table->bpp == 2 || table->bpp == 4 || table->bpp == 8)) return false;
+        if (!scene_glyph_plain(&glyph)) return false;
     }
     x->width = (int16_t) width;
     x->ink = (int16_t) (top - bottom);
@@ -338,14 +346,20 @@ static void scene_text_read(s3_t *scene, ctx_t *context, s3_item_t *it, lumiv_t 
     x->plain = x->font && scene_text_measure(x);
 }
 
+/* The face of `item`'s parent solid that `item` lies on; NULL for an item on no solid's face. */
+LUMIV_INLINE const s3_face_t *scene_parent_face(const s3_t *scene, const s3_item_t *item)
+{
+    const s3_item_t *owner = item->parent == S3_NONE ? NULL : &scene->item[item->parent];
+    return owner && owner->kind == S3_SOLID && item->on >= 0 && item->on < owner->nf ? &scene->face[owner->f0 + item->on] : NULL;
+}
+
 /* A lying label's quad: its parent's own face of its `on_face` index, exactly 4 corners (a cuboid's, a prism's, or
  * an extrusion's side; never an end cap past 4 profile points, which lumilangcheck already refuses). */
 /* @cost O(1) per text; bounded: one solid's face lookup */
 static void scene_text_new(s3_t *scene, ctx_t *context, lumiv_t node, s3_item_t *it)
 {
     it->kind = S3_FACE;
-    const s3_item_t *owner = it->parent == S3_NONE ? NULL : &scene->item[it->parent];
-    const s3_face_t *face = owner && owner->kind == S3_SOLID && it->on >= 0 && it->on < owner->nf ? &scene->face[owner->f0 + it->on] : NULL;
+    const s3_face_t *face = scene_parent_face(scene, it);
     if (!face || face->n != 4) {
         LUMILOG(W, 169, "a label with `lie` needs a solid's own face of 4 corners; it is not drawn");
         return;
@@ -1254,16 +1268,15 @@ static void s3_item_frame(s3_t *g, uint16_t k, bool parent_hidden, int32_t cs, i
     s3_item_t *it = &g->item[k];
     *box = (lv_area_t) { 0, 0, -1, -1 };
     *sig = LUMIM_FNV0;
-    const s3_item_t *par = it->parent == S3_NONE ? NULL : &g->item[it->parent];
-    const s3_face_t *pf = par && par->kind == S3_SOLID && it->on >= 0 && it->on < par->nf ? &g->face[par->f0 + it->on] : NULL;
-    if (it->hidden || parent_hidden || (pf && !(pf->flags & S3F_VIS))) {
+    const s3_face_t *parent_face = scene_parent_face(g, it);
+    if (it->hidden || parent_hidden || (parent_face && !(parent_face->flags & S3F_VIS))) {
         for (uint8_t fi = 0; fi < it->nf; fi++) g->face[it->f0 + fi].flags &= (uint8_t) ~S3F_VIS;
         return;
     }
     if (it->kind == S3_CAST) s3_frame_hull(g, it, sig, box);
     else if (it->kind == S3_LINE || it->kind == S3_BILL) s3_frame_points(g, it, sig, box);
-    else if (it->bill != S3_NONE) scene_text_frame(g, it, pf, cs, sn, sig, box);
-    else s3_frame_faces(g, it, pf, cs, sn, sig, box);
+    else if (it->bill != S3_NONE) scene_text_frame(g, it, parent_face, cs, sn, sig, box);
+    else s3_frame_faces(g, it, parent_face, cs, sn, sig, box);
     *sig = lumim_fnv_word(*sig, (uint32_t) lv_color_to_u16(it->col) ^ (uint32_t) it->ramp << 16 ^ (uint32_t) it->width << 24);
 }
 
@@ -2332,6 +2345,29 @@ static __attribute__((noinline)) void scene_text_draw(s3_t *scene, lv_layer_t *l
     if (!ink.target.bpp) rast_pend_flush(&ink.target);
 }
 
+/* What an item draws of itself, when `in` this band: a line, a box, a label's letters, or a solid or face with no decal
+ * to place between its faces. True when its faces and its decals still follow; a box has no face, only decals. */
+/* @cost O(faces x pts x rows x w) per item; as s3_fill */
+static bool scene_draw_own(s3_t *scene, lv_layer_t *layer, const lv_area_t *content, const s3_item_t *item, bool in)
+{
+    if (item->kind == S3_LINE) {
+        if (in) s3_draw_line(scene, layer, content, item);
+        return false;
+    }
+    if (item->kind == S3_BILL) {
+        lv_area_t box = area_on_screen(&item->drawn, content);
+        if (in) shape_draw_box(layer, &scene->bill[item->bill].paint, &box);
+        return true;
+    }
+    if (item->bill != S3_NONE) {   /* a label lying on its parent's face: no fill of its own */
+        scene_text_draw(scene, layer, content, item, in);
+        return false;
+    }
+    if (item->kids) return true;
+    s3_fill_faces(scene, layer, content, item, in);
+    return false;
+}
+
 /* @cost O(kids x faces x pts x rows x w) per item; as s3_fill */
 static void s3_draw_item(s3_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16_t k)
 {
@@ -2339,24 +2375,7 @@ static void s3_draw_item(s3_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16
     if (it->hidden || it->drawn.x2 < it->drawn.x1) return;
     lv_area_t a = area_on_screen(&it->drawn, cc);
     bool in = line_area_clip(&a, &layer->_clip_area);
-    if (it->kind == S3_LINE) {
-        if (in) s3_draw_line(g, layer, cc, it);
-        return;
-    }
-    if (it->kind == S3_BILL) {
-        lv_area_t box = area_on_screen(&it->drawn, cc);
-        if (in) shape_draw_box(layer, &g->bill[it->bill].paint, &box);
-        for (uint16_t d = s3_next_kid(g, k, k, -1); d; d = s3_next_kid(g, k, d, -1)) s3_draw_item(g, layer, cc, d);
-        return;
-    }
-    if (it->bill != S3_NONE) {   /* a label lying on its parent's face: no fill of its own (S3_LINE, S3_BILL returned above) */
-        scene_text_draw(g, layer, cc, it, in);
-        return;
-    }
-    if (!it->kids) {   /* no decals to place between its faces */
-        s3_fill_faces(g, layer, cc, it, in);
-        return;
-    }
+    if (!scene_draw_own(g, layer, cc, it, in)) return;
     for (uint8_t fi = 0; fi < it->nf; fi++) {
         if (in && s3_filled(&g->face[it->f0 + fi])) s3_fill(g, layer, cc, it, &g->face[it->f0 + fi]);
         for (uint16_t d = s3_next_kid(g, k, k, fi); d; d = s3_next_kid(g, k, d, fi)) s3_draw_item(g, layer, cc, d);
