@@ -1147,7 +1147,7 @@ hero_h = {"type": "row", "id": "hero_h", "class": "hero", "gap": "2.5mm", "align
 header = {"type": "row", "id": "header", "width": "fill", "height": "hug", "padding": "1.5mm",
           "gap": "1.5mm", "align": "start", "children": [
               tab("tab_e", "Energy", 0, 12), tab("tab_h", "Heat pump", 1, 17),
-              {"type": "spacer", "width": "fill"}, hero_e, hero_h]}
+              {"type": "spacer"}, hero_e, hero_h]}
 
 energy = {"type": "box", "id": "energy", "at": [50, 50], "width": "100%", "height": "100%", "padding": 0,
           "hidden": {"$": "view", "ne": 0},

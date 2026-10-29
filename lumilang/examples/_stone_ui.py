@@ -60,7 +60,7 @@ class Kit:
         total = (width, height)
         depth = self.depth
         near = (depth / 2 if self.toward[0] < 0 else width - depth / 2, depth / 2 if self.toward[1] < 0 else height - depth / 2)
-        self.classes["well_floor"] = {**self.floor_look, "border_radius": self.radius, "fill_grain": 4, "fill_seed": 3} if not self.ink else {
+        self.classes["well_floor"] = {**self.floor_look, "border_radius": self.radius} if not self.ink else {
             "background_color": "surface_1", "border_radius": self.radius, "border_width": 1, "border_color": "fg"}
         shapes = [put("well_floor", width / 2, height / 2, "100%", "100%", total)]
         if self.ink:   # paper in an ink edge: the shadowed edges thicken
@@ -89,7 +89,7 @@ class Kit:
         depth = self.depth
         self.classes["basin_lip"] = {"background_color": self.lit, "opacity": 30, "border_radius": 256}
         self.classes["basin_shade"] = {"background_color": self.shade, "opacity": 55, "border_radius": 256}
-        self.classes["basin_floor"] = {**({key: value for key, value in self.floor_look.items() if key != "opacity"}), "border_radius": 256, "fill_grain": 4, "fill_seed": 3} if not self.ink else {"background_color": "surface_1", "border_radius": 256}
+        self.classes["basin_floor"] = {**({key: value for key, value in self.floor_look.items() if key != "opacity"}), "border_radius": 256} if not self.ink else {"background_color": "surface_1", "border_radius": 256}
         centre = diameter / 2
         shapes = [put("basin_shade", centre, centre, diameter, diameter, total),
                   put("basin_floor", centre + away[0] * depth / 2, centre + away[1] * depth / 2, diameter - depth, diameter - depth, total)]

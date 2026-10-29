@@ -1373,9 +1373,7 @@
                       "background_color": "outline",
                       "gradient_to": "surface_2",
                       "gradient_direction": "to_bottom",
-                      "border_radius": "0.4mm",
-                      "fill_grain": 4,
-                      "fill_seed": 3
+                      "border_radius": "0.4mm"
                     }
                   },
                   {
@@ -1490,9 +1488,7 @@
                       "background_color": "outline",
                       "gradient_to": "surface_2",
                       "gradient_direction": "to_bottom",
-                      "border_radius": 256,
-                      "fill_grain": 4,
-                      "fill_seed": 3
+                      "border_radius": 256
                     }
                   }
                 ]

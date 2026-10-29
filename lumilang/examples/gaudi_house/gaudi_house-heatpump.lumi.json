@@ -57,7 +57,7 @@
               }
             ]
           },
-          { "type": "spacer", "width": "fill" },
+          { "type": "spacer" },
           {
             "type": "row",
             "id": "hero",

@@ -233,7 +233,7 @@ def page(chart_children, classes):
         {"type": "label", "style": {"font": "title", "color": "fg"}, "text": {"$": "total", "min": 0, "max": 99.9, "step": 0.1}},
         {"type": "label", "style": {"font": "label", "color": "muted"}, "text": "kWh today"}]}
     chart = {"type": "box", "width": "fill", "height": "fill", "grow": 7, "children": chart_children}
-    side_spacer = {"type": "spacer", "grow": 1, "when": {"round": {"hidden": True}}}   # a wide board keeps the chart at the aspect it is fitted for
+    side_spacer = {"type": "spacer", "when": {"round": {"hidden": True}}}   # a wide board keeps the chart at the aspect it is fitted for
     return {"lumilang": 1, "id": "slanted_chart", "classes": {
         "tile_day": {"fill_color": "surface_3"}, "tile_night": {"fill_color": "surface_1"}, "tile_hot": {"fill_color": "outline"},
         "grid": {"stroke_color": "outline", "stroke_width": 1},

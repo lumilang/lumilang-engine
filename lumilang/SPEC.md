@@ -58,7 +58,7 @@ Core types in v1:
 |---|---|
 | `box` | A container. No layout of its own. |
 | `row`, `col` | Flex containers. The only way to arrange children. |
-| `spacer` | Consumes free space. `{"type":"spacer"}` is how you push things apart. |
+| `spacer` | Consumes free space: it grows, and takes no size of its own; `max_width` or `max_height` caps the growth. `{"type":"spacer"}` is how you push things apart. |
 | `label` | Text. |
 | `button` | Tappable. Children are its content. |
 | `arc` | A value display, and the one leaf that hosts children: they are centred on it, which is what makes concentric rings (§5). |
@@ -264,8 +264,9 @@ opaque surface or one plain colour; otherwise the surface draws directly and
 the panel logs why once (F114, F115). Pixels are the same either way. @req UI-94
 
 `grow` weights how `fill` siblings divide space (default `1`). `gap` spaces
-children; `padding` insets them. `align` (cross axis) and `justify` (main axis)
-take `start` / `center` / `end` / `space_between`.
+children; `padding` insets them. `align` (cross axis) takes `start` / `center` /
+`end`; `justify` (main axis) takes those and `space_between`. A `box` places
+its children by `at` and takes neither, nor `gap` or `wrap` (FMT-24).
 
 **`align` aligns the whole block, not only the items in it** — CSS
 `align-items` and `align-content` moving together. `"align": "center"` on a

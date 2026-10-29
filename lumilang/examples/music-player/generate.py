@@ -101,7 +101,7 @@ def build_doc():
             "align": "center", "children": [
                 {"type": "box", "grow": 1,
                  "style": {"background_color": "#ffffff", "opacity": 92, "border_radius": "5mm",
-                           "padding": "4mm", "gap": "2mm"},
+                           "padding": "4mm"},
                  "children": [
                     _row([_left_col(), _disc()], width="fill"),
                 ]},

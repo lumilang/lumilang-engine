@@ -534,6 +534,168 @@
     ]
    },
    {
+    "type": "row",
+    "gap": "1mm",
+    "children": [
+     {
+      "type": "arc",
+      "width": "8mm",
+      "height": "8mm",
+      "value": 50,
+      "class": [
+       "c_accent",
+       "c_accent_container",
+       "c_bg",
+       "c_cool",
+       "c_danger",
+       "c_fg",
+       "c_grass",
+       "c_heat"
+      ]
+     },
+     {
+      "type": "scale",
+      "width": "8mm",
+      "height": "8mm",
+      "class": [
+       "c_accent",
+       "c_accent_container",
+       "c_bg",
+       "c_cool",
+       "c_danger",
+       "c_fg",
+       "c_grass",
+       "c_heat"
+      ]
+     },
+     {
+      "type": "line",
+      "width": "8mm",
+      "height": "4mm",
+      "points": [
+       [
+        0,
+        0
+       ],
+       [
+        100,
+        100
+       ]
+      ],
+      "class": [
+       "c_accent",
+       "c_accent_container",
+       "c_bg",
+       "c_cool",
+       "c_danger",
+       "c_fg",
+       "c_grass",
+       "c_heat"
+      ]
+     },
+     {
+      "type": "arc",
+      "width": "8mm",
+      "height": "8mm",
+      "value": 50,
+      "class": [
+       "c_light",
+       "c_muted",
+       "c_ok",
+       "c_on_accent",
+       "c_on_accent_container",
+       "c_outline",
+       "c_shade",
+       "c_surface_1"
+      ]
+     },
+     {
+      "type": "scale",
+      "width": "8mm",
+      "height": "8mm",
+      "class": [
+       "c_light",
+       "c_muted",
+       "c_ok",
+       "c_on_accent",
+       "c_on_accent_container",
+       "c_outline",
+       "c_shade",
+       "c_surface_1"
+      ]
+     },
+     {
+      "type": "line",
+      "width": "8mm",
+      "height": "4mm",
+      "points": [
+       [
+        0,
+        0
+       ],
+       [
+        100,
+        100
+       ]
+      ],
+      "class": [
+       "c_light",
+       "c_muted",
+       "c_ok",
+       "c_on_accent",
+       "c_on_accent_container",
+       "c_outline",
+       "c_shade",
+       "c_surface_1"
+      ]
+     },
+     {
+      "type": "arc",
+      "width": "8mm",
+      "height": "8mm",
+      "value": 50,
+      "class": [
+       "c_surface_2",
+       "c_surface_3",
+       "c_warn",
+       "c_water"
+      ]
+     },
+     {
+      "type": "scale",
+      "width": "8mm",
+      "height": "8mm",
+      "class": [
+       "c_surface_2",
+       "c_surface_3",
+       "c_warn",
+       "c_water"
+      ]
+     },
+     {
+      "type": "line",
+      "width": "8mm",
+      "height": "4mm",
+      "points": [
+       [
+        0,
+        0
+       ],
+       [
+        100,
+        100
+       ]
+      ],
+      "class": [
+       "c_surface_2",
+       "c_surface_3",
+       "c_warn",
+       "c_water"
+      ]
+     }
+    ]
+   },
+   {
     "type": "box",
     "id": "fade0",
     "width": "fill",

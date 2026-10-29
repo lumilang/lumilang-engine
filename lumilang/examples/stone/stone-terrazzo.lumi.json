@@ -34,9 +34,7 @@
       "background_color": "bg",
       "gradient_to": "surface_2",
       "gradient_direction": "to_bottom",
-      "border_radius": "0.4mm",
-      "fill_grain": 4,
-      "fill_seed": 3
+      "border_radius": "0.4mm"
     },
     "well_shade": { "background_color": "bg", "opacity": 55 },
     "well_lip": { "background_color": "fg", "opacity": 30 },

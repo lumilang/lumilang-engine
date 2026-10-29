@@ -131,11 +131,19 @@ static inline bool lumiv_is_num(lumiv_t v)  { int t = lumiv_type(v); return t ==
 static inline int  lumiv_vocab(lumiv_t v)   { return lumiv_ok(v) ? luminode_vocab(v.d, v.h) : (int) LUMIVV_FREE; }
 static inline int  lumiv_key(lumiv_t v)     { return lumiv_ok(v) ? luminode_key(v.d, v.h) : (int) LUMIK_NONE; }
 
+#ifdef LUMILANG_KEY_TRACE
+/* Host only (render_harness-trace): told of every member lumiv_get() finds; no image defines it. @req FMT-24 */
+void lumilang_key_trace(int key);
+#endif
+
 static inline lumiv_t lumiv_get(lumiv_t obj, int key)
 {
     if (!lumiv_ok(obj)) return lumiv_none();
     uint16_t h = luminode_get(obj.d, obj.h, key);
     if (!h) return lumiv_none();
+#ifdef LUMILANG_KEY_TRACE
+    lumilang_key_trace(key);
+#endif
     lumiv_t v = { obj.d, h, obj.s };
     /* in a component scope the member inherits it, and a param reads as its value */
     return obj.s && luminode_type(obj.d, h) == LUMIN_OBJECT ? lumis_param(v) : v;

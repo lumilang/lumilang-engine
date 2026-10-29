@@ -138,6 +138,12 @@ def test_paint(tmp):
         if not same and digest == base:
             fail(f"{name}: {style} drew the bare arc's framebuffer, so the "
                  f"renderer did not read it")
+    # @req FMT-24 - a later class wins: a knob a class turns off and the next turns on is the bare arc's.
+    later = doc(arc={"class": ["off", "on"]})
+    later["classes"] = {"off": {"arc_knob": False}, "on": {"arc_knob": True}}
+    digest, _ = render(tmp, "knob_later", later)
+    if digest is not None and digest != base:
+        fail(f"knob_later: the second class's arc_knob true drew {digest}, not the bare arc's {base}")
     # Two weights of the same stroke are not the same picture, and neither is
     # a ring that starts at the top the same as one that starts at 135.
     for a, b in (("width_hair", "width_tube"), ("angles_ring", "angles_top"),

@@ -7,8 +7,9 @@
 
 The colour keys share one vocabulary, so a pair (key, token) is the same acceptance twenty times over; a
 document that names each one is cheaper than a hand-written case per pair. Each token gets a class naming it
-under every style colour key, an image whose tint is a condition choosing it (`then`, `else`), and a `while`
-repeating entry that fades from and to it (`from`, `to`). A token added to the schema adds a row here when this is run, and
+under every style colour key, named by an image and by an arc, a scale and a line that read the keys an image does
+not (FMT-24), an image whose tint is a condition choosing it (`then`, `else`), and a `while` repeating entry that
+fades from and to it (`from`, `to`). A token added to the schema adds a row here when this is run, and
 tools/keywordcheck.py fails until it is.
 """
 import json
@@ -21,6 +22,10 @@ import keywordcheck  # noqa: E402
 
 OUT = HERE / "colour_sweep.lumi.json"
 WHILE_ENTRIES = 16   # `while`'s own maxItems; lumilangcheck refuses more
+CLASSES_PER_NODE = 8   # the classes a node may name
+READERS = [{"type": "arc", "width": "8mm", "height": "8mm", "value": 50},   # arc_color, track_color
+           {"type": "scale", "width": "8mm", "height": "8mm"},              # scale_color
+           {"type": "line", "width": "8mm", "height": "4mm", "points": [[0, 0], [100, 100]]}]   # stroke_color
 
 
 def document():
@@ -31,12 +36,16 @@ def document():
     images = [{"type": "image", "src": "play", "alt": token, "class": "c_" + token,
                "tint": {"$": "on", "gt": 0, "then": token, "else": token}} for token in tokens]
     fades = [{"$": "f_" + token, "repeat": 2, "background_color": {"from": token, "to": token}} for token in tokens]
+    names = ["c_" + token for token in tokens]
+    readers = [{**reader, "class": names[start:start + CLASSES_PER_NODE]}
+               for start in range(0, len(names), CLASSES_PER_NODE) for reader in READERS]
     boxes = [{"type": "box", "id": "fade%d" % number, "width": "fill", "height": "4mm",
               "while": fades[start:start + WHILE_ENTRIES]}
              for number, start in enumerate(range(0, len(fades), WHILE_ENTRIES))]
     return {"lumilang": 1, "id": "fx_colour_sweep", "classes": classes,
             "root": {"type": "col", "gap": "1mm",
-                     "children": [{"type": "row", "gap": "1mm", "children": images}] + boxes}}
+                     "children": [{"type": "row", "gap": "1mm", "children": images},
+                                  {"type": "row", "gap": "1mm", "children": readers}] + boxes}}
 
 
 def main():

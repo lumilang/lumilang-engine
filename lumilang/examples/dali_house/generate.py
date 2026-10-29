@@ -212,7 +212,7 @@ def header(active):
     ]}
     return {"type": "row", "id": "head", "width": "fill", "height": 56, "align": "center", "gap": "2mm",
             "style": {"background_color": C["head"], "padding": 4},
-            "children": [tabs, {"type": "spacer", "width": "fill"}]}
+            "children": [tabs, {"type": "spacer"}]}
 
 def common_classes(core_col, flowname):
     cl = {

@@ -2,33 +2,33 @@
   "lumilang": 1,
   "id": "hopper_house",
   "classes": {
-    "f_tower": { "background_color": "#263b3c", "fill_color": "#263b3c" },
-    "f_gshade": { "background_color": "#454730", "fill_color": "#454730" },
-    "f_spill": { "background_color": "#b4a259", "fill_color": "#b4a259" },
-    "f_sleeper": { "background_color": "#382e22", "fill_color": "#382e22" },
-    "f_trim": { "background_color": "#eee2bd", "fill_color": "#eee2bd" },
-    "f_eave": { "background_color": "#8d7a4f", "fill_color": "#8d7a4f" },
-    "f_frame": { "background_color": "#3a3326", "fill_color": "#3a3326" },
-    "f_pane": { "background_color": "#f2cd66", "fill_color": "#f2cd66" },
-    "f_pane2": { "background_color": "#f9e2a0", "fill_color": "#f9e2a0" },
-    "f_panedim": { "background_color": "#9aa58c", "fill_color": "#9aa58c" },
-    "f_paneheat": { "background_color": "#f4b44e", "fill_color": "#f4b44e" },
+    "f_tower": { "fill_color": "#263b3c" },
+    "f_gshade": { "fill_color": "#454730" },
+    "f_spill": { "fill_color": "#b4a259" },
+    "f_sleeper": { "fill_color": "#382e22" },
+    "f_trim": { "fill_color": "#eee2bd" },
+    "f_eave": { "fill_color": "#8d7a4f" },
+    "f_frame": { "fill_color": "#3a3326" },
+    "f_pane": { "fill_color": "#f2cd66" },
+    "f_pane2": { "fill_color": "#f9e2a0" },
+    "f_panedim": { "fill_color": "#9aa58c" },
+    "f_paneheat": { "fill_color": "#f4b44e" },
     "f_dev": { "background_color": "#cfc9ab", "fill_color": "#cfc9ab" },
     "f_devdk": { "background_color": "#59605a", "fill_color": "#59605a" },
-    "f_led": { "background_color": "#86c96e", "fill_color": "#86c96e" },
+    "f_led": { "background_color": "#86c96e" },
     "f_batfill": { "background_color": "#86c96e", "fill_color": "#86c96e" },
-    "f_gwall": { "background_color": "#2e4c3c", "fill_color": "#2e4c3c" },
-    "f_gwall2": { "background_color": "#23392e", "fill_color": "#23392e" },
-    "f_sign": { "background_color": "#ebdfb6", "fill_color": "#ebdfb6" },
-    "f_car": { "background_color": "#8e3a2c", "fill_color": "#8e3a2c" },
-    "f_carhi": { "background_color": "#a9503d", "fill_color": "#a9503d" },
-    "f_carwin": { "background_color": "#2a3936", "fill_color": "#2a3936" },
-    "f_tyre": { "background_color": "#1d1c19", "fill_color": "#1d1c19" },
-    "f_tank": { "background_color": "#b0683a", "fill_color": "#b0683a" },
-    "f_pv": { "background_color": "#2c3c52", "fill_color": "#2c3c52" },
-    "f_pole": { "background_color": "#4a3a2a", "fill_color": "#4a3a2a" },
-    "f_flow": { "background_color": "#f6cf55", "fill_color": "#f6cf55" },
-    "f_heat": { "background_color": "#e8743c", "fill_color": "#e8743c" },
+    "f_gwall": { "fill_color": "#2e4c3c" },
+    "f_gwall2": { "fill_color": "#23392e" },
+    "f_sign": { "fill_color": "#ebdfb6" },
+    "f_car": { "fill_color": "#8e3a2c" },
+    "f_carhi": { "fill_color": "#a9503d" },
+    "f_carwin": { "fill_color": "#2a3936" },
+    "f_tyre": { "background_color": "#1d1c19" },
+    "f_tank": { "fill_color": "#b0683a" },
+    "f_pv": { "fill_color": "#2c3c52" },
+    "f_pole": { "fill_color": "#4a3a2a" },
+    "f_flow": { "fill_color": "#f6cf55" },
+    "f_heat": { "fill_color": "#e8743c" },
     "f_quiet": { "background_color": "#5a665d", "fill_color": "#5a665d" },
     "s_tower": { "stroke_color": "#263b3c" },
     "s_flow": { "stroke_color": "#f6cf55" },
@@ -105,7 +105,7 @@
               [100, 64],
               [100, 86]
             ],
-            "style": { "background_color": "#22382c", "fill_color": "#22382c" }
+            "style": { "fill_color": "#22382c" }
           },
           {
             "type": "polygon",
@@ -120,12 +120,12 @@
               [100, 72],
               [100, 86]
             ],
-            "style": { "background_color": "#2c4532", "fill_color": "#2c4532" }
+            "style": { "fill_color": "#2c4532" }
           },
           {
             "type": "polygon",
             "points": [[0, 84], [100, 84], [100, 100], [0, 100]],
-            "style": { "background_color": "#74703f", "fill_color": "#74703f" }
+            "style": { "fill_color": "#74703f" }
           },
           {
             "type": "polygon",
@@ -145,7 +145,7 @@
           {
             "type": "polygon",
             "points": [[71, 85.2], [98, 85.2], [100, 92.6], [73, 92.6]],
-            "style": { "background_color": "#9fa778", "fill_color": "#9fa778" }
+            "style": { "fill_color": "#9fa778" }
           },
           {
             "type": "polygon",
@@ -189,7 +189,7 @@
           {
             "type": "polygon",
             "points": [[0, 92.6], [100, 92.6], [100, 100], [0, 100]],
-            "style": { "background_color": "#5b5140", "fill_color": "#5b5140" }
+            "style": { "fill_color": "#5b5140" }
           },
           {
             "type": "polygon",
@@ -369,7 +369,7 @@
           {
             "type": "polygon",
             "points": [[41, 21.6], [44.2, 21.6], [44.2, 27], [41, 27]],
-            "style": { "background_color": "#8a4a36", "fill_color": "#8a4a36" }
+            "style": { "fill_color": "#8a4a36" }
           },
           {
             "type": "polygon",
@@ -379,7 +379,7 @@
           {
             "type": "polygon",
             "points": [[16, 42.2], [17.6, 27.4], [19, 25.6], [46, 25.6], [47.4, 27.4], [49, 42.2]],
-            "style": { "background_color": "#434e4b", "fill_color": "#434e4b" }
+            "style": { "fill_color": "#434e4b" }
           },
           {
             "type": "polygon",
@@ -391,7 +391,7 @@
               [18.4, 27.6],
               [17.2, 42.2]
             ],
-            "style": { "background_color": "#6b7772", "fill_color": "#6b7772" }
+            "style": { "fill_color": "#6b7772" }
           },
           {
             "type": "polygon",
@@ -401,7 +401,7 @@
           {
             "type": "polygon",
             "points": [[17, 44.2], [48, 44.2], [48, 85], [17, 85]],
-            "style": { "background_color": "#d6bf86", "fill_color": "#d6bf86" }
+            "style": { "fill_color": "#d6bf86" }
           },
           {
             "type": "polygon",
@@ -516,20 +516,20 @@
           {
             "type": "polygon",
             "points": [[41.4, 59], [41.8, 54.2], [43, 52.8], [44.2, 54.2], [44.8, 59]],
-            "style": { "background_color": "#8e3a2c", "fill_color": "#8e3a2c" }
+            "style": { "fill_color": "#8e3a2c" }
           },
           {
             "type": "box",
             "at": [43, 51.2],
             "width": "2.3mm",
             "height": "2.3mm",
-            "style": { "background_color": "#6b4a35", "fill_color": "#6b4a35" },
+            "style": { "background_color": "#6b4a35" },
             "class": "round"
           },
           {
             "type": "polygon",
             "points": [[42, 50.4], [42.8, 49.2], [44, 49.6], [44, 50.8], [42.6, 51.4]],
-            "style": { "background_color": "#3c2c22", "fill_color": "#3c2c22" }
+            "style": { "fill_color": "#3c2c22" }
           }
         ]
       },
@@ -667,12 +667,12 @@
           {
             "type": "polygon",
             "points": [[48, 52.6], [64.6, 56.6], [64.6, 85], [48, 85]],
-            "style": { "background_color": "#665638", "fill_color": "#665638" }
+            "style": { "fill_color": "#665638" }
           },
           {
             "type": "polygon",
             "points": [[47.4, 51.2], [65.2, 55.4], [65.2, 56.8], [47.4, 52.6]],
-            "style": { "background_color": "#363f3b", "fill_color": "#363f3b" }
+            "style": { "fill_color": "#363f3b" }
           },
           {
             "type": "polygon",
@@ -738,12 +738,12 @@
           {
             "type": "polygon",
             "points": [[71, 58.2], [98.2, 58.2], [98.2, 84.2], [71, 84.2]],
-            "style": { "background_color": "#e6e4ad", "fill_color": "#e6e4ad" }
+            "style": { "fill_color": "#e6e4ad" }
           },
           {
             "type": "polygon",
             "points": [[71, 58.2], [98.2, 58.2], [98.2, 63], [71, 61]],
-            "style": { "background_color": "#c4cf96", "fill_color": "#c4cf96" }
+            "style": { "fill_color": "#c4cf96" }
           },
           {
             "type": "polygon",
@@ -753,7 +753,7 @@
           {
             "type": "polygon",
             "points": [[71, 82.6], [98.2, 82.6], [98.2, 84.2], [71, 84.2]],
-            "style": { "background_color": "#56604a", "fill_color": "#56604a" }
+            "style": { "fill_color": "#56604a" }
           },
           {
             "type": "polygon",
@@ -909,12 +909,12 @@
           {
             "type": "polygon",
             "points": [[0, 0], [100, 0], [100, 19.4], [0, 19.4]],
-            "style": { "background_color": "#14221d", "fill_color": "#14221d" }
+            "style": { "fill_color": "#14221d" }
           },
           {
             "type": "polygon",
             "points": [[0, 19.4], [100, 19.4], [100, 20], [0, 20]],
-            "style": { "background_color": "#c9a24a", "fill_color": "#c9a24a" }
+            "style": { "fill_color": "#c9a24a" }
           }
         ]
       },

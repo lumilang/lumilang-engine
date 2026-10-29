@@ -46,7 +46,7 @@
         "grow": 1,
         "gap": 0,
         "children": [
-          { "type": "spacer", "grow": 1, "when": { "round": { "hidden": true } } },
+          { "type": "spacer", "when": { "round": { "hidden": true } } },
           {
             "type": "box",
             "width": "fill",
@@ -405,7 +405,7 @@
               }
             ]
           },
-          { "type": "spacer", "grow": 1, "when": { "round": { "hidden": true } } }
+          { "type": "spacer", "when": { "round": { "hidden": true } } }
         ]
       }
     ]

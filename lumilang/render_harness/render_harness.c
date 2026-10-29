@@ -42,6 +42,7 @@
 #include "lumilang_icons.h"
 #include "lumilang_input.h"
 #include "lumilang_dump.h"
+#include "lumilang_imath.h"   /* lumim_fnv(): the probe's hashes */
 #include "lumibundle.h"
 #include "lumilazy.h"
 #include "png_write.h"
@@ -841,7 +842,8 @@ static void usage(void)
         "                      [--split [--lazy] [--budget BYTES]]  (--doc is a split bundle: lumilazy.h)\n"
         "                      [--verdict]  (@@VERDICT {...} on stderr: the load's result, report and guard counts)\n"
         "                      [--pool BYTES]  (an LVGL pool of BYTES, as a board with that pool has, e.g. 32768)\n"
-        "       render_harness --serve PORT [--assets DIR]\n");
+        "       render_harness --serve PORT [--assets DIR]\n"
+        "       render_harness --probe FILE [--size WxH]  (one document a line; @@PROBE hashes, ignored_props, reads)\n");
 }
 
 /* --dump's own write, kept out of run_cli() so a failure there (a bad path,
@@ -878,6 +880,58 @@ static int run_cli(const char *doc_path, const char *size, int dpi,
     if (ok) fprintf(stderr, "render_harness: wrote %s\n", out);
     if (ok && dump_path) ok = write_dump(dump_path);
     return ok ? 0 : 3;
+}
+
+/* ---------------------------------------------------------------- probe -- */
+/* --probe: per document line, the pixels' and tree's hashes, ignored_props and (-trace) each key's reads. @req FMT-24 */
+#define PROBE_KEYS 512
+static uint32_t s_reads[PROBE_KEYS];
+
+#ifdef LUMILANG_KEY_TRACE
+void lumilang_key_trace(int key)
+{
+    if (key >= 0 && key < PROBE_KEYS) s_reads[key]++;
+}
+#endif
+
+static uint32_t dump_hash(void)
+{
+    char *text = NULL;
+    size_t length = 0;
+    FILE *stream = open_memstream(&text, &length);
+    if (!stream) return 0;
+    lumilang_dump_json(lv_screen_active(), stream);
+    fclose(stream);
+    uint32_t hash = lumim_fnv(LUMIM_FNV0, text, length);
+    free(text);
+    return hash;
+}
+
+static int run_probe(const char *probe_path, const char *size, int dpi, const char *shape)
+{
+    int width = 0, height = 0;
+    if (sscanf(size, "%dx%d", &width, &height) != 2) { fprintf(stderr, "render_harness: --probe needs --size\n"); return 2; }
+    FILE *probes = fopen(probe_path, "rb");
+    if (!probes) { fprintf(stderr, "render_harness: cannot read %s\n", probe_path); return 2; }
+    char *line = NULL;
+    size_t cap = 0;
+    ssize_t length;
+    for (int index = 0; (length = getline(&line, &cap, probes)) > 0; index++) {
+        if (line[length - 1] == '\n') line[length - 1] = '\0';
+        memset(s_reads, 0, sizeof s_reads);
+        bool ok = render_document(line, width, height, dpi, shape, NULL, NULL, NULL, NULL, NULL);
+        const lumilang_report_t *report = lumilang_last_report();
+        printf("@@PROBE %d %s %08x %08x %d", index, ok ? "ok" : "failed",
+               (unsigned) (ok ? lumim_fnv(LUMIM_FNV0, s_rgb, (size_t) width * height * 3) : 0),
+               (unsigned) (ok ? dump_hash() : 0), report ? report->ignored_props : -1);
+        for (int key = 0; key < PROBE_KEYS; key++)
+            if (s_reads[key]) printf(" %d:%u", key, (unsigned) s_reads[key]);
+        printf("\n");
+        fflush(stdout);
+    }
+    free(line);
+    fclose(probes);
+    return 0;
 }
 
 /* --------------------------------------------------------------- server -- */
@@ -1127,7 +1181,7 @@ static int run_server(int port, const char *default_assets)
 /* ------------------------------------------------------------------ main -- */
 
 struct cli_args {
-    const char *doc, *size, *shape, *display, *assets, *out, *dump;
+    const char *doc, *size, *shape, *display, *assets, *out, *dump, *probe;
     int dpi, serve_port, cycle;
 };
 
@@ -1257,6 +1311,12 @@ static int run_cycle(int n, const char *docs, const char *size, int dpi, const c
 }
 
 /* @req UI-27 - the board's colour format: fb_format.h. */
+static int parse_arg_probe(const char *a, int i, int argc, char **argv, struct cli_args *o)   // namecheck: ok the parse_arg_* signature
+{
+    if (!strcmp(a, "--probe") && i + 1 < argc) { o->probe = argv[i + 1]; return i + 1; }
+    return -1;
+}
+
 static int parse_arg_color(const char *a, int i, int argc, char **argv)
 {
     if (strcmp(a, "--color") || i + 1 >= argc) return -1;
@@ -1343,6 +1403,7 @@ int main(int argc, char **argv)
         const char *a = argv[i];
         int j = parse_arg_group1(a, i, argc, argv, &args);
         if (j < 0) j = parse_arg_group2(a, i, argc, argv, &args);
+        if (j < 0) j = parse_arg_probe(a, i, argc, argv, &args);
         if (j < 0) j = parse_arg_touch(a, i, argc, argv);
         if (j < 0) j = parse_arg_color(a, i, argc, argv);
         if (j < 0) j = parse_arg_theme(a, i, argc, argv);
@@ -1360,6 +1421,7 @@ int main(int argc, char **argv)
 
     if (args.cycle > 0) return run_cycle(args.cycle, args.doc, args.size, args.dpi, args.shape);
     if (args.serve_port >= 0) return run_server(args.serve_port, args.assets);
+    if (args.probe) return run_probe(args.probe, args.size, args.dpi, args.shape);
     return run_cli(args.doc, args.size, args.dpi, args.shape, args.display,
                    args.assets, args.out, args.dump);
 }

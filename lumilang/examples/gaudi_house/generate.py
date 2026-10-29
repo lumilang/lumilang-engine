@@ -446,7 +446,7 @@ def header(heat):
     edge = {"type": "box", "width": "1mm", "height": 1}
     return {"type": "row", "id": "header", "width": "fill", "height": 52, "padding": 0, "gap": 0, "align": "center",
             "class": "hdr", "when": {"wide": {"height": 56}},
-            "children": [edge, tabs, {"type": "spacer", "width": "fill"}, hero, dict(edge)]}
+            "children": [edge, tabs, {"type": "spacer"}, hero, dict(edge)]}
 
 
 def tile_strip():

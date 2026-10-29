@@ -44,7 +44,7 @@ spec.loader.exec_module(harness)
 BUILD = HERE / "build"
 
 
-def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shadow=None):   # namecheck: ok `sanitize` is the existing parameter, `fill` and `shadow` the ones added
+def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shadow=None, trace=False):   # namecheck: ok `sanitize` is the existing parameter
     """Build render_harness, or - with `depth` - its full-colour-depth
     twin: the identical sources, LVGL configured at LV_COLOR_DEPTH=`depth`
     instead of the real panel's 16 (harness.ref_lv_config()), into its own
@@ -54,7 +54,8 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     anything a board would show - lumilang/vivid's banding measurements are
     the worked example.
     """
-    suffix = harness.depth_suffix(depth) + ("-san" if sanitize else "") + variant + ("" if fill is None else f"-fill{fill}") + ("" if shadow is None else f"-shadow{shadow}")
+    suffix = (harness.depth_suffix(depth) + ("-san" if sanitize else "") + variant + ("" if fill is None else f"-fill{fill}")
+              + ("" if shadow is None else f"-shadow{shadow}") + ("-trace" if trace else ""))
     # float-cast-overflow: gcc's undefined leaves it out, and a cast past an int's range is UB all the same (B-F04/B-F05)
     san = ["-fsanitize=address,undefined,float-cast-overflow", "-fno-omit-frame-pointer"] if sanitize else []
     exe = BUILD / f"render_harness{suffix}"
@@ -84,9 +85,10 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
            harness.LVGL / "src" / "libs" / "lodepng"]
     flags = ([harness.OPT, "-std=gnu17", "-g"] + harness.WARN
             + [f"-I{p}" for p in incs] + harness.lv_flags(depth) + san
-            + (["-DLUMILANG_DEBUG_HOOKS=1"] if extra_srcs else [])
-            + ([] if fill is None else [f"-DLUMILANG_FILL={fill}"])
-            + ([] if shadow is None else [f"-DLUMILANG_SHADOW={shadow}"]))   # an image built without shadows (UI-137)   # an image built with fewer fills (UI-134)   # an internal tool's seams (WEB-22)
+            + (["-DLUMILANG_DEBUG_HOOKS=1"] if extra_srcs else [])   # an internal tool's seams (WEB-22)
+            + ([] if fill is None else [f"-DLUMILANG_FILL={fill}"])   # an image built with fewer fills (UI-134)
+            + ([] if shadow is None else [f"-DLUMILANG_SHADOW={shadow}"])   # an image built without shadows (UI-137)
+            + (["-DLUMILANG_KEY_TRACE=1"] if trace else []))   # every key lumiv_get() finds, counted for --probe (FMT-24)
 
     # lodepng.c and render_harness.c are the only sources that read
     # LV_USE_LODEPNG - see render_harness.c's header for why this is a
@@ -119,5 +121,7 @@ if __name__ == "__main__":
                     help="build render_harness-fillN, an image that draws no fills (0), ramps only (1) or all (2)")
     ap.add_argument("--shadow", type=int, choices=(0, 1), default=None,
                     help="build render_harness-shadowN, an image built without shadows (0) or with them (1)")
+    ap.add_argument("--trace", action="store_true",
+                    help="build render_harness-trace, whose --probe also counts the keys the renderer reads")
     a = ap.parse_args()
-    sys.exit(main(a.depth, a.sanitize, fill=a.fill, shadow=a.shadow))
+    sys.exit(main(a.depth, a.sanitize, fill=a.fill, shadow=a.shadow, trace=a.trace))

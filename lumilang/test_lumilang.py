@@ -44,6 +44,7 @@ PANEL_MAIN = ROOT / "panel" / "main"
 ENGINE = ROOT / "lumilang" / "engine"
 sys.path.insert(0, str(ROOT / "tools"))
 import fetchdep  # noqa: E402
+import lumilanggen  # noqa: E402
 LUMILANG_C = ROOT / "lumilang" / "engine" / "lumilang.c"
 # lumilang.c is an amalgamation: it #includes lumilang/engine/lumilang_*.inc, and most of
 # what this test greps for - apply_style_obj(), the two paint tables, CLASS_IDX1
@@ -122,13 +123,8 @@ def renderer_node_props(src):
 K_BITS = {k: int(v, 16) for k, v in re.findall(r"^\s+(K_[A-Z]+) = (0x[0-9a-f]+),", TABLES_H.read_text(), re.M)}
 K_BITS["K_ANY"] = 0xFFFF
 
-NODE_BRANCH_KIND = {
-    "node_box": "K_BOX", "node_row": "K_BOX", "node_col": "K_BOX",
-    "node_spacer": "K_SPACER", "node_label": "K_LABEL",
-    "node_button": "K_BUTTON", "node_arc": "K_ARC", "node_bar": "K_BAR",
-    "node_slider": "K_SLIDER", "node_toggle": "K_TOGGLE",
-    "node_scale": "K_SCALE", "node_line": "K_LINE", "node_polygon": "K_POLYGON",
-}
+NODE_BRANCH_KIND = {f"node_{kind}": "K_" + lumilanggen.KIND_GROUP.get(kind, kind).upper() for kind in (
+    "box", "row", "col", "spacer", "label", "button", "arc", "bar", "slider", "toggle", "scale", "line", "polygon")}
 
 
 @functools.lru_cache(maxsize=1)
@@ -168,16 +164,18 @@ def known_kinds_masks(src):
 
 
 def test_node_kind_gating(fail):
-    """Each node_* branch's own declared properties against what
-    KNOWN_KINDS says that kind may read, both directions."""
+    """Each node_* branch's own declared properties, less those kind-keys.json finds the kind never reads (FMT-24),
+    against what KNOWN_KINDS says that kind may read, both directions."""
     src, defs = lumilang_src_and_schema()
     masks = known_kinds_masks(src)
+    table = json.loads(lumilanggen.KIND_KEYS.read_text())
     # cols is row-only (build()'s own flow == FLOW_ROW check); narrower
-    # than KNOWN_KINDS' box/row/col grouping, deliberately.
-    NARROWER = {("node_box", "columns"), ("node_col", "columns")}
+    # than KNOWN_KINDS' row/col grouping, deliberately.
+    NARROWER = {("node_col", "columns")}
     for branch, kind_name in NODE_BRANCH_KIND.items():
         bit = K_BITS[kind_name]
-        declared = set(defs[branch]["properties"])
+        kind = branch[len("node_"):]
+        declared = lumilanggen.used_on_node(table, kind, defs[branch]["properties"])
         for fk, mask in masks.items():
             name = FK.get(fk)
             if not name:

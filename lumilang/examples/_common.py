@@ -20,6 +20,10 @@ from check_examples import _class_uses, _refs
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 # FMT-5: lumilangcheck resolves a document's `use` against lumilang/lib/, once it exists.
+# Which keys each node kind reads (FMT-24), the table lumilangcheck's kind-key holds a document to.
+sys.path.insert(0, str(ROOT / "tools"))
+import lumilanggen  # noqa: E402
+KIND_KEYS = json.loads(lumilanggen.KIND_KEYS.read_text())
 LIBS = ["--lib", str(ROOT / "lumilang" / "lib")] if (ROOT / "lumilang" / "lib").is_dir() else []
 
 
@@ -168,9 +172,41 @@ def _inline(classes, name, node):
     return True
 
 
+def _kinds(node, in_group=False):
+    """(node, its kind as KIND_KEYS names it) for `node` and every node under it; a 3D item, an instance or any
+    node the table does not name is a kind that reads every key."""
+    kind = node.get("type")
+    yield node, f"shapes/{kind}" if in_group and kind else kind
+    for child in node.get("children") or []:
+        if "camera" in node:
+            yield from ((item, f"camera/{item.get('type')}") for item, _ in _kinds(child))
+        else:
+            yield from _kinds(child, in_group or kind == "shapes")
+
+
+def _reads(kind, key):
+    """Whether a `kind` reads `key` from a class; a kind the table does not name reads every key."""
+    return kind not in KIND_KEYS["reads"] or lumilanggen.table_uses(KIND_KEYS, kind, "class", key)
+
+
+def _trim(doc):
+    """Drops from each class the keys no node naming it reads (FMT-24), so one palette class may hold a box's
+    `background_color` and a group polygon's `fill_color`."""
+    users = {}
+    for node, kind in _kinds(doc["root"]):
+        named = [node.get("class"), *[patch.get("class") for patch in (node.get("when") or {}).values()]]
+        for name, _ in (use for each in named for use in _refs(each)):
+            users.setdefault(name, set()).add(kind)
+    for name, kinds in users.items():
+        if name in doc["classes"]:   # a copy: a generator may share one class body between documents
+            doc["classes"][name] = {key: value for key, value in doc["classes"][name].items()
+                                    if key == "when" or any(_reads(kind, key) for kind in kinds)}
+
+
 def tidy(doc):
-    """Drops the classes nothing names and writes a class one node names plainly
-    into that node's `style` (UI-52), so a generator may name classes freely."""
+    """Drops the classes nothing names and the keys no node naming a class reads, and writes a class one node
+    names plainly into that node's `style` (UI-52), so a generator may name classes freely."""
+    _trim(doc)
     classes = doc["classes"]
     uses, held = _class_uses([doc["root"]])
     for name in [n for n in classes if n not in held and len(uses.get(n, [])) < 2]:
