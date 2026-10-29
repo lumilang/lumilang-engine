@@ -575,7 +575,7 @@ static void scale_write(lumilang_scale_t *scale)
     scale_doc_t text = { 0 };
     scale_doc_group(&text, scale, width, height);
     luminode_err_t error = LUMINODE_E_NOMEM;
-    lumilang_fragment_t *fragment = text.full ? NULL : fragment_make(text.at, text.used, &error);   /* a scale like another: one document */
+    lumilang_fragment_t *fragment = text.full ? NULL : fragment_make(text.at, text.used, fingerprint(text.at, text.used), &error);   /* a scale like another: one document */
     free(text.at);
     if (!fragment) {
         LUMILOG(W, 172, "a scale of %u ticks drew none: its group was not written (%s)", (unsigned) scale->params.ticks, luminode_strerror(error));

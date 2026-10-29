@@ -52,7 +52,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `../include/lumilang.h` — the public surface of the renderer and nothing internal; not a declaration only `lumilang.c` needs.
 - `lumilang_internal.h` — types shared by the parts (`lumiv_t`, `ctx_t`, patch-entry and scope types, `LUMILOG`) and the checked allocator they all use (`lumilang_malloc`); not public API.
 - `generated/lumilang_tables.h` — generated key/class tables; not edited by hand (`tools/lumilanggen.py`).
-- `lumilang_scope.inc` — component scopes: building an instance from its definition and reading a name through its scope; not a widget.
+- `lumilang_scope.inc` — component scopes: building an instance from its definition and reading a name through its scope, and the fragment (a widget's own document with its table) one scale writes, made once for every scale of the same text; not a widget.
 - `lumilang_document.inc` — the documents held: the screen's with its state and scopes, the one being built, a sheet's, and `parsed_t`; the live-state reads over them and the document fingerprint; not building or patching one.
 - `lumilang_theme.inc` — mixed: split pending
   - colour token, font role, display scale
