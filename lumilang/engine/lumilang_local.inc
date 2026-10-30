@@ -166,36 +166,13 @@ static bool local_due(const local_t *l, uint32_t now)
     return !l->held && l->moved && now - l->wrote >= LUMILANG_SETTLE_MS;
 }
 
-/* The patch pass over what local state moved; a gate built in place only with `flips`. */
-/* @cost O(fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per local write; as fast_patch, fresh_flush and trig_restate */
-static bool local_patch(bool finger, bool flips)
-{
-    int moved = 0;
-    if (finger && !s_local_keys) return true;   /* a finger's write that moved no key: nothing to read again */
-    s_local_pass = true;
-    s_local_finger = finger;
-    s_wr_on = finger;   /* Only the keys a finger moved need reading in its pass. */
-    s_wr_mask = s_local_keys;
-    bool patched = s_lumip_describes_screen && fast_patch(s_state_owned, &moved, flips);
-    s_local_pass = s_local_finger = false;
-    if (patched) {
-        if (moved) lv_obj_update_layout(s_tracked_scr);
-        fresh_flush();
-        trig_restate(screen_ctx(0));
-        s_local_keys = 0;
-    }
-    s_wr_on = false;
-    return patched;
-}
+/* The patch pass over what local state moved (patch_local() in lumilang.c); a gate built in place only with `flips`. */
+/* @cost O(fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per local write; as patch_local */
+static bool local_patch(bool finger, bool flips) { return s_patch_hooks.local_patch(finger, flips); }
 
-/* Out of the event that wrote it: the gates the write flipped built in place, else the screen. */
-/* @cost O(nodes x (cls x keys + pts x count x instr) + fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per local write; as local_rebuild after local_patch */
-static void local_flip(void *unused)
-{
-    (void) unused;
-    if (s_doc_owned && s_tracked_scr && s_tracked_scr == lv_screen_active() && !local_patch(false, true))
-        local_rebuild(NULL);
-}
+/* Out of the event that wrote it: the gates the write flipped built in place, else the screen (patch_flip() in lumilang.c). */
+/* @cost O(nodes x (cls x keys + pts x count x instr) + fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per local write; as patch_flip */
+static void local_flip(void *unused) { s_patch_hooks.local_flip(unused); }
 
 /* Redraw what local state moved: the patch pass, a held finger's gates built
  * in place, or the rest deferred out of the event. A finger's value snaps (an

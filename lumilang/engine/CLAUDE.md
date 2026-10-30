@@ -29,6 +29,7 @@ A part calls its own layer and the ones above this table's rows (lower numbers).
 upward and needs a forward declaration; `python3 tools/partgraph.py check` holds the upward calls and every
 forward declaration of a part's static function to `tools/partgraph-baseline.txt`, which only shrinks (CI-31).
 `partgraph.py layers|show` prints the map and the upward calls. A new part is added to a row here in its commit.
+A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lumilang_internal.h`), a const table `lumilang.c` fills; `partgraph.py` does not see a call through it.
 
 | # | layer | parts |
 |---|---|---|
@@ -46,7 +47,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
   - document parse, adoption, given state
   - screen build/replace and sheet slots: the `lumilang_render*` entry points; the held document released when its screen is deleted
   - the frame hook: once per LVGL refresh, the fresh gates, shapes, caches, routes and line repaints in order (`line_frame_*`)
-  - the patch pass: a state change walked into widgets (`patch_*`, `fast_patch`), and the host's feed patched in (`lumilang_values_apply`)
+  - the patch pass: a state change walked into widgets (`patch_*`, `fast_patch`), what a local write and an eased frame patch (`s_patch_hooks`), and the host's feed patched in (`lumilang_values_apply`)
   - the python capability's ready answer (`lumilang_python_ready`) and the capability list
   - retheme (`recolour_*`)
   - test-only `lumilang_*_debug` counters

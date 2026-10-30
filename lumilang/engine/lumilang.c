@@ -2144,6 +2144,46 @@ static void local_rebuild(void *unused)
     track_screen(scr, &report);
 }
 
+/* After a patch that followed: its layout, the gates it built flushed, the looks read again. */
+/* @cost O(fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per patch; as fresh_flush and trig_restate */
+static void patch_finish(int moved)
+{
+    if (moved) lv_obj_update_layout(s_tracked_scr);
+    fresh_flush();
+    trig_restate(screen_ctx(0));
+}
+
+/* The patch pass over what local state moved; a gate built in place only with `flips`. */
+/* @cost O(fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per local write; as fast_patch and patch_finish */
+static bool patch_local(bool finger, bool flips)
+{
+    int moved = 0;
+    if (finger && !s_local_keys) return true;   /* a finger's write that moved no key: nothing to read again */
+    s_local_pass = true;
+    s_local_finger = finger;
+    s_wr_on = finger;   /* Only the keys a finger moved need reading in its pass. */
+    s_wr_mask = s_local_keys;
+    bool patched = s_lumip_describes_screen && fast_patch(s_state_owned, &moved, flips);
+    s_local_pass = s_local_finger = false;   /* cleared before the finish: its layout and looks run outside the pass */
+    if (patched) {
+        patch_finish(moved);
+        s_local_keys = 0;
+    }
+    s_wr_on = false;
+    return patched;
+}
+
+/* Out of the event that wrote it: the gates the write flipped built in place, else the screen. */
+/* @cost O(nodes x (cls x keys + pts x count x instr) + fp x names + groups x shapes x ptx x instr + fresh x (nodes + shapes x pts) + looks x node_sets x node_sets) per local write; as local_rebuild after patch_local */
+static void patch_flip(void *unused)
+{
+    (void) unused;
+    if (s_doc_owned && s_tracked_scr && s_tracked_scr == lv_screen_active() && !patch_local(false, true))
+        local_rebuild(NULL);
+}
+
+static const patch_hooks_t s_patch_hooks = { .local_patch = patch_local, .local_flip = patch_flip, .ease_frame = ease_exec_cb };
+
 /* ------------------------------------------------------------- retheme --- */
 
 typedef struct { const uint32_t *from, *to; int n; } recolour_t;
@@ -2615,9 +2655,7 @@ int lumilang_values_apply(void)
     int moved = 0;
     if (s_lumip_describes_screen && fast_patch(s_state_owned, &moved, true)) {
         s_g_patches++;
-        if (moved) lv_obj_update_layout(s_tracked_scr);
-        fresh_flush();
-        trig_restate(screen_ctx(0));
+        patch_finish(moved);
         return 1;
     }
     lv_async_call(local_rebuild, NULL);   /* the retained document built again, not under the host's timer */

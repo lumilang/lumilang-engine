@@ -40,11 +40,11 @@ static void ease_retarget(ease_slot_t *s, double to)
 {
     double from = ease_now(s);
     lumilang_motion_t m = ease_motion(s);
-    lv_anim_delete(s, ease_exec_cb);
+    lv_anim_delete(s, s_patch_hooks.ease_frame);
     s->from = (float) from;
     s->to = (float) to;
     s->p = m.ms ? 0 : EASE_SPAN;
-    if (m.ms) anim_run(s, ease_exec_cb, 0, EASE_SPAN, m, 0);
+    if (m.ms) anim_run(s, s_patch_hooks.ease_frame, 0, EASE_SPAN, m, 0);
 }
 
 /* @cost O(eases) per eased value; as ease_find */
@@ -52,7 +52,7 @@ static double ease_live(uint16_t binding, int32_t inst, double raw)
 {
     ease_slot_t *s = s_ease_mode == EASE_OFF ? NULL : ease_find(binding, inst);
     if (s && (float) raw != s->to && s_local_finger) {
-        lv_anim_delete(s, ease_exec_cb);
+        lv_anim_delete(s, s_patch_hooks.ease_frame);
         s->from = s->to = (float) raw;
         s->p = EASE_SPAN;
     } else if (s && (float) raw != s->to) ease_retarget(s, raw);
@@ -258,7 +258,7 @@ static void lumip_anims_stop(void)
     s_lumip_scope = NULL;
     s_n_fp = s_cap_fp = s_n_cond = s_lumip_live = 0;
     s_park_short = false;
-    for (int i = 0; i < s_n_ease; i++) lv_anim_delete(&s_ease[i], ease_exec_cb);
+    for (int ease_index = 0; ease_index < s_n_ease; ease_index++) lv_anim_delete(&s_ease[ease_index], s_patch_hooks.ease_frame);
     free(s_ease);
     s_ease = NULL;
     s_n_ease = 0;

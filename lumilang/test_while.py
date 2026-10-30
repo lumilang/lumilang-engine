@@ -245,6 +245,21 @@ def check_rebuild(r):
         fail(f"rebuild: a look moving in when the screen is built again goes on from where it was: {a} {b}")
 
 
+def check_tap_gate(harness):
+    """A tap's `set` that flips a label's `hidden` builds and removes that label alone, out of the tap's event, and the glass is a fresh build's."""
+    column = {"type": "col", "width": "fill", "height": "fill", "gap": 4, "children": [
+        {"type": "button", "id": "b", "text": "go", "width": "20mm", "height": "10mm", "on": {"tap": {"set": {"gone": 1}}}},
+        {"type": "label", "id": "in", "text": "hello", "hidden": {"$": "gone", "eq": 0}},
+        {"type": "label", "id": "out", "text": "bye", "hidden": {"$": "gone", "eq": 1}}]}
+    doc = {"lumilang": 1, "id": "tap_gate", "root": column}
+    before, after = harness.state("tg0", [{"gone": 0}]), harness.state("tg1", [{"gone": 1}])
+    if harness.builds(doc, "--state", before, "--tap", "b@100", "--tick", 400) != 1:
+        fail("tap gate: a tap's `set` that flips a `hidden` built the screen again, not the label alone")
+    tapped, fresh = harness.png(doc, "--state", before, "--tap", "b@100", "--tick", 400), harness.png(doc, "--state", after, "--tick", 400)
+    if tapped and fresh and tapped.read_bytes() != fresh.read_bytes():
+        fail("tap gate: the glass after the tap is not the fresh build of the state it wrote")
+
+
 def check_counted(r, c, show):
     """A count plays its passes, then holds where the last ended; a return mid-revert goes on forward."""
     base, red = c["surface_2"], c["danger"]
@@ -637,6 +652,7 @@ def main():
     check_layers(r, c, args.print)
     check_loop(r, c, args.print)
     check_rebuild(r)
+    check_tap_gate(r)
     check_counted(r, c, args.print)
     check_per_property(r, c)
     check_pressed(r, c)

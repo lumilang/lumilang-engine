@@ -2079,6 +2079,7 @@ static void s3_sides_now(s3_t *g, ctx_t *c)
     s3_publish_keys(g);
 }
 
+/* @cost O(items x local + fp) per arm; as s3_publish, which only the mocked build runs here (lv_async_call defers it otherwise) */
 static void s3_pub_arm(s3_t *g)
 {
 #ifndef LUMILANG_LVGL_MOCK

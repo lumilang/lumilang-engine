@@ -518,6 +518,13 @@ static const luminode_doc_t *local_doc(void);   /* the device's own keys as one 
 #endif
 static void local_clear(void);
 static void local_on_server(const luminode_doc_t *st);
+/* What the parts below ask of lumilang.c's patch pass: lumilang.c fills the table, so none of them calls up into it. @req CI-31 */
+typedef struct {
+    bool (*local_patch)(bool finger, bool flips);   /* patch_local() */
+    void (*local_flip)(void *unused);               /* patch_flip() */
+    void (*ease_frame)(void *slot, int32_t eased);  /* ease_exec_cb() */
+} patch_hooks_t;
+static const patch_hooks_t s_patch_hooks;   /* defined in lumilang.c, once its functions are */
 /* Defined in lumilang_stamp.inc: the `shared` keys of the document on the glass and what was admitted for them. @req PRO-7 */
 static void shared_set(lumiv_t arr);
 static bool shared_pending(void);

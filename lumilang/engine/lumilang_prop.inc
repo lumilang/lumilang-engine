@@ -820,7 +820,6 @@ static bool s_keys_verify;                       /* test-only: lumilang_keys_deb
 static bool s_lumip_unpatchable;
 static bool s_lumip_describes_screen;
 static void lumip_anims_stop(void);
-static void ease_exec_cb(void *var, int32_t p);
 
 /* Whether `v` reads the STATE rather than a literal or a `.item`. The one
  * predicate deciding what is recorded, and the same question bound() asks. */
