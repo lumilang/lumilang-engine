@@ -113,6 +113,5 @@ check(one(rd, "living.set_temperature") && rd[0].value > HEATING.living_target,
 
 if (fail.length) {
   console.error(`\ntest_taps: ${fail.length} failure(s)`);
-  process.exit(1);
-}
-console.log("\ntest_taps: all pass");
+  process.exitCode = 1;
+} else console.log("\ntest_taps: all pass");

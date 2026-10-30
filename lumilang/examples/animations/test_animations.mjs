@@ -239,4 +239,4 @@ check(!/symmetry/.test(DOC.toString()), "the fan's rotate declares nothing but i
 }
 
 console.log(`animations: ${fail.length} failure(s)`);
-process.exit(fail.length ? 1 : 0);
+process.exitCode = fail.length ? 1 : 0;

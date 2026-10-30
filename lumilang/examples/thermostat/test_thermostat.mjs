@@ -80,4 +80,4 @@ for (const [start, id, end] of [[29.5, "up", 30], [16.5, "down", 16]]) {
 }
 
 console.log(`thermostat keys: ${fail.length} failure(s)`);
-process.exit(fail.length ? 1 : 0);
+process.exitCode = fail.length ? 1 : 0;

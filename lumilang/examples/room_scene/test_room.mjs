@@ -142,6 +142,5 @@ check(gd.fev.length === 1 && gd.fev[0].verb === "cover.set", `on grey the drag r
 
 if (fail.length) {
   console.error(`\ntest_room: ${fail.length} failure(s)`);
-  process.exit(1);
-}
-console.log("\ntest_room: all pass");
+  process.exitCode = 1;
+} else console.log("\ntest_room: all pass");

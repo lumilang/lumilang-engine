@@ -157,6 +157,5 @@ for (const [width, height, dpi, shape] of [[480, 320, 165, "rect"], [320, 240, 1
 
 if (fail.length) {
   console.error(`\ntest_taps: ${fail.length} failure(s)`);
-  process.exit(1);
-}
-console.log("\ntest_taps: all pass");
+  process.exitCode = 1;
+} else console.log("\ntest_taps: all pass");

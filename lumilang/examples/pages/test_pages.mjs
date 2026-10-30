@@ -169,6 +169,5 @@ for (const name of ["pages_overview", "pages_drill"]) {
 
 if (fail.length) {
   console.error(`\ntest_pages: ${fail.length} failure(s)`);
-  process.exit(1);
-}
-console.log("\ntest_pages: all pass");
+  process.exitCode = 1;
+} else console.log("\ntest_pages: all pass");
