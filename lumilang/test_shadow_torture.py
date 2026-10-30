@@ -10,7 +10,7 @@ plain one) and judged by these invariants: RUN the render finishes, with no sani
 BANDS the same bytes whole and in draw buffers of 1, 7, 24, 51 and 80 lines; STEPS a patched sequence equals the frame built fresh, at every step; TICKS the
 same at 30 fps clock ticks; PLAIN the picture differs from the unshadowed document only where the shadow asks to show; REACH only within the shadow's
 declared reach and its parent's box; KNOCK a translucent node shows the page, not its own shadow; SYMMETRY a centred shape is its own mirror image; MONO a
-1-bit render holds two inks; BLEND the picture of an overlap scene equals the one composited in Python from the kernel's alpha planes in draw order (the reference never sees the renderer); DRIFT, RANGE and SILENT lumilangcheck's verdict against the engine's. Beside the cases: KERNEL lumilang_shadow_math.h's properties
+1-bit render holds two inks; BLEND the picture of an overlap scene equals the one composited in Python from the kernel's alpha planes in draw order (the reference never sees the renderer); TABLE a judged case states no node key its kind never reads (lumilangcheck's kind-keys.json), so what lumilangcheck refuses is the shadow's keys; DRIFT, RANGE and SILENT lumilangcheck's verdict against the engine's. Beside the cases: KERNEL lumilang_shadow_math.h's properties
 over seeded shapes, and a broken kernel caught; POOL, EXHAUST and LEAK memory against the charges; CACHE, FINGER, DENSITY and IMAGE the tier-2 renders and an
 image without shadows. A finding already filed is `KNOWN`: it must still fail (XFAIL) and a case in `STRICT` that stops failing is an error, so the list only
 shrinks. Needs `python3 lumilang/render_harness/build.py` (and `--sanitize` for ASan and UBSan), `npm ci`.
@@ -68,7 +68,7 @@ def finish(case, report):
 def steps_beside_the_cases(session, scratch, args, report):
     """The steps that are not one case: kernel, memory, the tier-2 renders, an image without shadows."""
     failures = sweeps.resources(session, scratch, args.full, report)
-    failures += sweeps.cache(scratch, args.full) + sweeps.finger(scratch, args.full)
+    failures += sweeps.table_guard(session, scratch) + sweeps.cache(scratch, args.full) + sweeps.finger(scratch, args.full)
     if args.full:   # the 2x tier-2 render and the image without shadows are builds of 80 s and 3 min
         failures += sweeps.density(scratch, args.full) + sweeps.without_shadows(scratch, args.full, session)
     return failures

@@ -11,6 +11,9 @@ there is no watcher and no implicit rebuild, on purpose: a render tool that
 silently recompiled on every request is the "even tinier... without
 compilation" ask, defeated quietly.
 
+CI runs this step only when a change touches what it reads, and otherwise restores the last build from the runner's ci-trees: a runner with none (github-runner-ubuntu-cp-0
+in October 2026) fails every host-renderer step after it with "render_harness is not built".
+
 Reuses, rather than reinvents, the two things plugin/host/harness.py already
 gets right for a host-tier LVGL build: build_lvgl() (the real host LVGL,
 compiled once into one .so, configured from plugin/host/lv_target_config.h -

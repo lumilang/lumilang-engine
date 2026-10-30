@@ -17,6 +17,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+import kind_table
+
 PAGE, CARD, INK, LIT = "#c8ccd4", "#f4f6fa", "#1c2433", "#ffb84a"
 BANDS = (1, 7, 24, 51, 80)   # draw-buffer lines: 1 and 7 odd, 24 the 240 round board's, 51 the 480x320's, 80 two of 40
 # board: harness size, shape, dpi, extra harness arguments (the 1-bit board draws FULL: no bands)
@@ -77,9 +79,7 @@ def card(width=60, height=60, radius=14, at=(50, 50), kind="box", **keys):
     node = {"type": kind, "id": "s", "class": "f", "width": width, "height": height, "at": list(at)}
     if kind == "button":
         node["text"] = "OK"
-    elif kind == "spacer":
-        del node["width"], node["height"]   # a spacer takes no size of its own, and lumilangcheck refuses one
-    return page([node], {"f": body})
+    return page([kind_table.tidy_node(node, kind)], {"f": body})
 
 
 def plain(doc):
@@ -227,7 +227,7 @@ def box_shapes(full):
         doc = card(60, 36, 10, **glow, kind=kind) if kind not in ("label", "row", "col") else card(60, 36, 10, **glow)
         case = Case(f"kind_{kind}", "shapes", doc, full=kind not in ("button", "label", "arc"))
         if kind == "label":
-            case.doc["root"]["children"][0].pop("width")
+            case.doc["root"]["children"][0].pop("width")   # content-sized, as in drift: the case under test
             case.doc["root"]["children"][0].pop("height")
             case.doc["root"]["children"][0].update({"type": "label", "text": "Shadow"})
         elif kind in ("row", "col"):
@@ -572,17 +572,16 @@ def drift(count, seed=3608):
         body = {"background_color": CARD, "border_radius": random_source.choice([0, 4, 12, 30]), "fill_color": CARD, "stroke_color": CARD, "stroke_width": 3, **keys}
         if kind in ("line", "polygon"):
             node["points"] = [[10, 10], [90, 40], [30, 90]] if kind == "polygon" else [[10, 10], [90, 90]]
-        elif kind in ("label", "spacer"):
-            node.pop("width")   # neither takes a size: lumilangcheck refuses one on a spacer
+        elif kind == "label":
+            node.pop("width")   # a content-sized label is the case under test (the table lets a label read a size)
             node.pop("height")
-            if kind == "label":
-                node["text"] = "ab"
+            node["text"] = "ab"
         elif kind == "button":
             node["text"] = "OK"
         elif kind == "image":
             node.update(src="play", alt="play")
         board = random_source.choice(FIXED_BOARDS)
-        case = Case(f"drift_{index:03d}_{kind}", "drift", page([node], {"f": body}), board=board, bands=(7,), full=index >= 24, reach=False)
+        case = Case(f"drift_{index:03d}_{kind}", "drift", page([kind_table.tidy_node(node, kind)], {"f": body}), board=board, bands=(7,), full=index >= 24, reach=False)
         case.accept = within_ranges(keys, BOARDS[board][2])
         case.quiet = True   # which key an engine reads out of a malformed value is not the finding: that it does not crash is
         yield case

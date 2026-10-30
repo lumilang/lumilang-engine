@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import generate
+import kind_table
 import shadow_measure as measure
 import runner
 from render_test_util import clock_faces_render_binary, render_binary
@@ -262,3 +263,14 @@ def image_failures(case, scratch, session, reference, lacking_path):
     elif bare.rgb != full_image.rgb:
         found.append("the image without shadows draws a document with none other than the full image does")
     return [("IMAGE", f"{case.name}: {message}") for message in found]
+
+
+def table_guard(session, scratch):
+    """The TABLE invariant fires: lumilangcheck refuses a spacer that states a size with the table's rule, and the generator's tidy takes that size out."""
+    stated = generate.page([{"type": "spacer", "id": "s", "width": 20, "height": 20}])
+    path = Path(scratch) / "table_guard.lumi.json"
+    path.write_text(json.dumps(stated))
+    rules = {rule for rule, _ in session.lumilangcheck(path, "rect320").get("findings", [])}
+    failures = [] if "kind-key" in rules else [("TABLE", f"lumilangcheck did not refuse a spacer's size with rule kind-key (it said {sorted(rules)}): the guard would pass every document")]
+    tidy = kind_table.tidy_node({"type": "spacer", "id": "s", "width": 20, "height": 20}, "spacer")
+    return failures if "width" not in tidy and "height" not in tidy else failures + [("TABLE", "tidy_node left a spacer its size")]

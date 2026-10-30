@@ -90,6 +90,7 @@ class Judge:
             self.fail("RUN", "lumilangcheck gave no answer (hang or a dead server): its verdict below is not one")
         if not check["accepted"]:
             self.report["lumilangcheck_says"] = [message for _, message in check.get("findings", [])][:3]
+        self.table(check)
         whole = self.render("whole", dump=True)
         self.report["engine"] = whole.kind
         self.report["engine_said"] = [line for line in whole.text.splitlines() if line.startswith(("W (", "E ("))][:3]
@@ -109,6 +110,12 @@ class Judge:
             self.blend(whole)
         self.report["seconds"] = round(time.monotonic() - started, 2)
         return self.report
+
+    def table(self, check):
+        """TABLE: lumilangcheck's key table refuses none of a judged document's own node keys, so what it refuses is the shadow's keys alone; a case that states a key its kind never reads fails here, named."""
+        found = [message for rule, message in check.get("findings", []) if rule in ("kind-key", "patch-key")]
+        if self.case.check and found:
+            self.fail("TABLE", f"the case states a key its kind never reads (kind-keys.json): {'; '.join(found[:3])}")
 
     def crashed(self, whole):
         same = self.render("plain", document=self.twin).crash
