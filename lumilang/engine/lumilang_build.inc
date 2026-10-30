@@ -15,24 +15,6 @@
  * ceiling, not a budget one; it keeps a run inside a repeat's 127. */
 #define LUMILANG_SCALE_MAX_TICKS 121
 
-#define LUMILANG_EACH_DEFAULT_MAX 16   /* an `each` without a `limit` */
-#define LUMILANG_EACH_LIMIT_MAX 64     /* the schema's `limit` and `overscan` maxima, restated: virt_window()'s sum cannot overflow @req UI-15 */
-#define LUMILANG_EACH_MARGIN_MAX 8
-
-/* The three knobs on the `each` object itself. None goes through P(): they
- * describe how the list behaves, not a per-class presentation choice, so a
- * class cannot patch them. @req UI-15 */
-static int each_params(lumiv_t each, bool *paged, int *margin)
-{
-    lumiv_t mx = lumiv_get(each, LUMIK_LIMIT);
-    lumiv_t ov = lumiv_get(each, LUMIK_OVERFLOW);
-    *paged = lumiv_is_str(ov) && lumiv_vocab(ov) == LUMIVV_PAGE;
-    lumiv_t mg = lumiv_get(each, LUMIK_OVERSCAN);
-    *margin = lumiv_is_num(mg) ? held_count(mg, 0, LUMILANG_EACH_MARGIN_MAX)
-            : (*paged ? 0 : LUMILANG_LAZY_MARGIN_ROWS);
-    return lumiv_is_num(mx) ? held_count(mx, LUMILANG_EACH_DEFAULT_MAX, LUMILANG_EACH_LIMIT_MAX) : LUMILANG_EACH_DEFAULT_MAX;
-}
-
 /* Whether an `each` is virtualised: only a row or col that scrolls along the axis its items line up on, the
  * one virt_measure() lays out; any other list builds in place. @req UI-15 */
 static bool each_scrolls_along(ctx_t *context, lumiv_t node, flow_t flow, bool wrap)
@@ -1486,13 +1468,6 @@ static void build_text(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
         c->rep->nodes++;
         if (patched) lumip_add(c, caption, txt, LUMIP_TEXT_SUB, true);
     }
-}
-
-static void size_default(lumiv_t wv, lumiv_t hv, int32_t dw, int32_t dh,
-                         int32_t *w, int32_t *h)
-{
-    if (!lumiv_ok(wv)) *w = dw;
-    if (!lumiv_ok(hv)) *h = dh;
 }
 
 /* ------------------------------ what a box re-places when it resizes -- */

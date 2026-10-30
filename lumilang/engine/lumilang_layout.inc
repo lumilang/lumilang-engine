@@ -300,6 +300,13 @@ static int32_t size_of(lumiv_t v, int32_t dflt)
     return dflt;
 }
 
+static void size_default(lumiv_t wv, lumiv_t hv, int32_t dw, int32_t dh,
+                         int32_t *w, int32_t *h)
+{
+    if (!lumiv_ok(wv)) *w = dw;
+    if (!lumiv_ok(hv)) *h = dh;
+}
+
 /* A LENGTH: pixels or millimetres. Every caller whose destination is a raw
  * int32_t takes this one, never size_of(). @req UI-7 */
 static int32_t length_of(ctx_t *c, lumiv_t v, int key, const char *what,

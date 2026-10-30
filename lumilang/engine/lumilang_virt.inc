@@ -67,6 +67,24 @@ static int virt_window(int margin)
     return LUMILANG_VIRT_VIEW_LINES + 1 + 2 * margin;
 }
 
+#define LUMILANG_EACH_DEFAULT_MAX 16   /* an `each` without a `limit` */
+#define LUMILANG_EACH_LIMIT_MAX 64     /* the schema's `limit` and `overscan` maxima, restated: virt_window()'s sum cannot overflow @req UI-15 */
+#define LUMILANG_EACH_MARGIN_MAX 8
+
+/* The three knobs on the `each` object itself. None goes through P(): they
+ * describe how the list behaves, not a per-class presentation choice, so a
+ * class cannot patch them. @req UI-15 */
+static int each_params(lumiv_t each, bool *paged, int *margin)
+{
+    lumiv_t mx = lumiv_get(each, LUMIK_LIMIT);
+    lumiv_t ov = lumiv_get(each, LUMIK_OVERFLOW);
+    *paged = lumiv_is_str(ov) && lumiv_vocab(ov) == LUMIVV_PAGE;
+    lumiv_t mg = lumiv_get(each, LUMIK_OVERSCAN);
+    *margin = lumiv_is_num(mg) ? held_count(mg, 0, LUMILANG_EACH_MARGIN_MAX)
+            : (*paged ? 0 : LUMILANG_LAZY_MARGIN_ROWS);
+    return held_count(mx, LUMILANG_EACH_DEFAULT_MAX, LUMILANG_EACH_LIMIT_MAX);
+}
+
 #define LUMILANG_VIRT_MAX 8
 static lv_obj_t          *s_virt_objs[LUMILANG_VIRT_MAX];
 static lumilang_virt_state_t *s_virt_states[LUMILANG_VIRT_MAX];

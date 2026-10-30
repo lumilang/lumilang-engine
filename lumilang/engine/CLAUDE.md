@@ -64,7 +64,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
   - animation runner and curve choice (`anim_run`, `anim_path_of`)
   - the ease slots: their store, find and track
 - `lumilang_layout.inc` — mixed: split pending
-  - lengths and mm, flex, grid tracks and cells, scroll limit
+  - lengths and mm, the default for a side a document leaves unstated, flex, grid tracks and cells, scroll limit
   - the grid a bound value and its range keep (`bound_range_of`, `bound_reading`, 2^-shift of a unit)
   - display shape and dpi settings
 - `lumilang_expr.inc` — the expression evaluator `lumilang_expr.h` describes; not property lookup, any widget, or the maths (`lumilang_math.h`).
@@ -105,7 +105,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
   - the clock every look runs on and `lumilang_look.inc`'s build hooks
 - `lumilang_look.inc` — `while` looks layered in list order and `on` motions; not a style class or the drag gesture.
 - `lumilang_input.inc` — a text field (`input`) and the system keyboard it opens: the field's text, mask and caret, which field the keys type into, the keyboard's draw, press and key roles, submit; not the layouts or UTF-8 edits (`lumilang_keyboard_math.h`).
-- `lumilang_virt.inc` — what is built after the screen: a list's viewport, and a gate (a subtree its own condition builds or removes); not a static `each`.
+- `lumilang_virt.inc` — what is built after the screen: a list's viewport and the knobs on its `each` that size it, and a gate (a subtree its own condition builds or removes); not a static `each`.
 - `lumilang_build.inc` — mixed: split pending
   - one widget per node: children, `each`, `repeat`
   - size, `at` and cell placement
