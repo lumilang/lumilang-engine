@@ -231,22 +231,6 @@ static int s_key_dpi;
 static float s_key_scale;
 static bool s_key_round;
 
-static void layers_clear(void);
-
-static void forget_document(void);
-
-/* A tracked screen deleted by somebody but lumilang_load() (a render clears s_tracked_scr first): no DELETE callback reads the document, so freeing it is safe; s_last_report stays. */
-static void on_screen_deleted(lv_event_t *e)
-{
-    if (lv_event_get_target(e) == s_tracked_scr) {
-        s_tracked_scr = NULL;
-        /* A layer left on the top layer over a screen the core loaded would be
-         * an overlay with nothing under it. */
-        layers_clear();
-        forget_document();
-    }
-}
-
 /* A copy, not the caller's pointer: that is a stack variable, gone by the time a dump is taken. */
 static lumilang_report_t s_last_report;
 static bool s_have_last_report;

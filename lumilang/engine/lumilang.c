@@ -491,8 +491,8 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
 /* Ease slots and animated values: after the retained document ease_motion() reads. */
 #include "lumilang_motion.inc"
 
-/* on_screen_deleted() is the only caller and carries the argument for why each
- * of these is safe to let go there. */
+/* Where the screen is gone or unbuildable; on_screen_deleted() carries the argument for why each of these is safe to let go. */
+/* @cost O(fp + eases + keys + compiles x tmpls + memos) per document; as lumip_anims_stop, trig_forget, local_clear and lumis_free */
 static void forget_document(void)
 {
     lumip_anims_stop();
@@ -513,6 +513,19 @@ static void forget_document(void)
     s_doc_len = 0;
     s_lumip_describes_screen = false;
     memset(s_swipe, 0, sizeof(s_swipe));
+}
+
+/* A tracked screen deleted by somebody but lumilang_load() (a render clears s_tracked_scr first): no DELETE callback reads the document, so freeing it is safe; s_last_report stays. */
+/* @cost O(fp + eases + keys + compiles x tmpls + memos) per deleted screen; as forget_document */
+static void on_screen_deleted(lv_event_t *e)
+{
+    if (lv_event_get_target(e) == s_tracked_scr) {
+        s_tracked_scr = NULL;
+        /* A layer left on the top layer over a screen the core loaded would be
+         * an overlay with nothing under it. */
+        layers_clear();
+        forget_document();
+    }
 }
 
 /* The screen is the caller's - loaded or not, kept or deleted - and on failure

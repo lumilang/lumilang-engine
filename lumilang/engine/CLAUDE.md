@@ -44,7 +44,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 
 - `lumilang.c` — mixed: split pending
   - document parse, adoption, given state
-  - screen build/replace and sheet slots: the `lumilang_render*` entry points
+  - screen build/replace and sheet slots: the `lumilang_render*` entry points; the held document released when its screen is deleted
   - the frame hook: once per LVGL refresh, the fresh gates, shapes, caches, routes and line repaints in order (`line_frame_*`)
   - the patch pass: a state change walked into widgets (`patch_*`, `fast_patch`)
   - retheme (`recolour_*`)
