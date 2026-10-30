@@ -6,8 +6,6 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-#include "cap_python.h"
-
 static lv_timer_t *s_python_timer;
 
 /* A top-level key as the script reads it: the device's own value first, then the server's. */
@@ -60,11 +58,6 @@ static uint32_t python_now(void)
 }
 
 static const cap_python_host_t PYTHON_HOST = { python_get, python_set, python_redraw, python_emit, python_now };
-
-bool lumilang_python_ready(void)
-{
-    return cap_python_ready();
-}
 
 static void python_tick(lv_timer_t *timer)
 {

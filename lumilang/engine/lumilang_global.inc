@@ -194,25 +194,6 @@ bool lumilang_value_wanted(const char *key)
 
 void lumilang_values_on_want(void (*cb)(void)) { s_g_want_cb = cb; }
 
-/* @cost O(fp x names + groups x shapes x ptx x instr) per host feed; as fast_patch */
-int lumilang_values_apply(void)
-{
-    if (!s_g_moved) return 0;
-    s_g_moved = false;
-    global_refresh();
-    if (!s_doc_owned || !s_tracked_scr || s_tracked_scr != lv_screen_active()) return 0;
-    int moved = 0;
-    if (s_lumip_describes_screen && fast_patch(s_state_owned, &moved, true)) {
-        s_g_patches++;
-        if (moved) lv_obj_update_layout(s_tracked_scr);
-        fresh_flush();
-        trig_restate(screen_ctx(0));
-        return 1;
-    }
-    lv_async_call(local_rebuild, NULL);   /* the retained document built again, not under the host's timer */
-    return 2;
-}
-
 /* @cost O(members x slots + len) per call; members = the object's keys, slots <= LUMILANG_GLOBAL_MAX, len = the JSON's bytes */
 int lumilang_values_set_json(const char *json)
 {

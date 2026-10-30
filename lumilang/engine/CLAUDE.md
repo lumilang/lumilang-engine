@@ -46,7 +46,8 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
   - document parse, adoption, given state
   - screen build/replace and sheet slots: the `lumilang_render*` entry points; the held document released when its screen is deleted
   - the frame hook: once per LVGL refresh, the fresh gates, shapes, caches, routes and line repaints in order (`line_frame_*`)
-  - the patch pass: a state change walked into widgets (`patch_*`, `fast_patch`)
+  - the patch pass: a state change walked into widgets (`patch_*`, `fast_patch`), and the host's feed patched in (`lumilang_values_apply`)
+  - the python capability's ready answer (`lumilang_python_ready`) and the capability list
   - retheme (`recolour_*`)
   - test-only `lumilang_*_debug` counters
 - `../include/lumilang.h` — the public surface of the renderer and nothing internal; not a declaration only `lumilang.c` needs.
@@ -126,7 +127,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `lumilang_motion.inc` — eased bindings and animated values (the ease slots' sweeps), and the patch table's animations stopped and its table fitted; not looks.
 - `lumilang_stamp.inc` — the stamp rule for a document's `shared` keys (PRO-7): the clock, one record per key, `lumilang_stamp_admit` / `lumilang_stamp_emit`; not the local store, which it tells when to give way.
 - `lumilang_local.inc` — keys the device wrote itself (`s_local`), read before the server's state; not the `set` action or a gesture.
-- `lumilang_global.inc` — keys the host feeds (`s_global`), read where a document declares them in `globals`, and the patch a moved one triggers; not a key a document writes.
+- `lumilang_global.inc` — keys the host feeds (`s_global`), read where a document declares them in `globals`; not the patch a moved one triggers (`lumilang_values_apply`, in `lumilang.c`) and not a key a document writes.
 - `lumilang_press.inc` — press ownership: which one gesture a press is (a drag's, a hold's, a tap's), the handler every drag node carries and which nodes answer one; not the drag, the tap or the grab area.
 - `lumilang_set.inc` — the `set` action a tap fires and the `emit` that reports it; not a drag.
 - `lumilang_hit.inc` — a node's `hit` shape: the pieces compiled once into a blob, `LV_EVENT_HIT_TEST` answering from it; not a grab pad (a shaped node takes none).

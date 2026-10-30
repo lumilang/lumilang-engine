@@ -14,6 +14,9 @@
 #include <strings.h>
 
 #include "luminode.h"
+#if PANEL_PYTHON
+#include "cap_python.h"   /* lumilang_python_ready(), and lumilang_python.inc's host */
+#endif
 
 /* `clip`'s own masked fill (lumilang_line_draw.inc's line_fill_span_clipped(),
  * @req UI-48) reaches past LVGL's public draw headers into its software
@@ -123,6 +126,7 @@ static int s_screen_builds;   /* lumilang_builds_debug() */
 
 
 
+/* @cost O(compiles x tmpls + memos) per document; as lumis_free */
 static void parsed_free(parsed_t *p)
 {
     if (p->doc && p->doc == s_doc_building) {
@@ -570,6 +574,7 @@ void (*lumilang_built_hook)(void) = NULL;
  * THE DOCUMENT MUST OUTLIVE THE CALL - freeing it at the end of the render
  * leaves those dangling, and it reads fine until something else allocates in
  * between: `espsim tree` reported names like "$E?$E?tle". */
+/* @cost O(fp) per screen build; as lumip_fit */
 static void track_screen(lv_obj_t *scr, const lumilang_report_t *report)
 {
     lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
@@ -594,6 +599,7 @@ static void track_screen(lv_obj_t *scr, const lumilang_report_t *report)
 #endif
 }
 
+/* @cost O(compiles x tmpls + memos + bytes + fp) per screen build; as lumis_free, swipes_adopt and track_screen, once each */
 static void adopt_screen(lv_obj_t *scr, parsed_t *p, const lumilang_report_t *report)
 {
     /* Tree and names move across together: ONE LIFETIME, see parsed_t. */
@@ -1307,6 +1313,7 @@ static bool gate_fits(const gate_t *g)
 }
 
 /* `g`'s widgets, entries and the picks and looks that name them let go of, as a screen build does; returns where it stood. */
+/* @cost O(nodes + fp + shapes x pts) per gate; nodes = the screen walked once by collect_scroll, the rest as let_go_within, lumip_drop and ink_delete */
 static int32_t gate_unbuild(lumip_entry_t *t, int i, gate_t *g)
 {
     if (!(g->bits & GATE_UP)) return (int32_t) g->base + (int32_t) gate_built_before(t, i, g->obj);
@@ -1603,6 +1610,7 @@ int lumilang_expr_pool_debug_count(void)
     return count;
 }
 
+/* @cost O(len) per call; test-only, len <= 200: one desugar, one compile, one pool lookup */
 uint16_t lumilang_expr_pool_debug_refcount(const char *src, unsigned len)
 {
     char buf[800];
@@ -1656,6 +1664,7 @@ void lumilang_scope_debug_compiles(int *texts, int *nodes)
     *nodes = s_scopes_owned ? s_scopes_owned->n_x : 0;
 }
 
+/* @cost O(ptx x instr + pts) per call; test-only, as line_settle and line_flow_point */
 bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t *y)
 {
     lv_point_precise_t p;
@@ -1691,6 +1700,7 @@ int lumilang_fast_debug(int *eases)
 }
 
 /* Test-only (test_lumilang_algo): the tick the first running look's timeline started at, and whether a build is open; -1 with none. @req UI-66 */
+/* @cost O(looks x entries) per call; test-only, entries = one look node's */
 int32_t lumilang_trig_debug(bool *building)
 {
     *building = s_trig_building;
@@ -1701,6 +1711,7 @@ int32_t lumilang_trig_debug(bool *building)
 }
 
 /* Test-only (render_harness --looks): the looks' heap in bytes, their nodes, those moving, the frames drawn and nodes visited, the carry. @req UI-66 */
+/* @cost O(looks) per call; test-only, looks = nodes with a look */
 size_t lumilang_looks_debug(int *nodes, int *moving, uint32_t *frames, uint32_t *visits, int *carried)
 {
     *nodes = *moving = 0;
@@ -2137,6 +2148,7 @@ static void local_rebuild(void *unused)
 
 typedef struct { const uint32_t *from, *to; int n; } recolour_t;
 
+/* @cost O(tokens) per colour; tokens = the theme's colour tokens */
 static bool recolour(const recolour_t *r, lv_color_t *c)
 {
     uint32_t v = lv_color_to_u32(*c) & 0xFFFFFFu;
@@ -2160,6 +2172,7 @@ static const lv_part_t RETHEME_PART[] = {
     LV_PART_MAIN, LV_PART_INDICATOR, LV_PART_KNOB, LV_PART_SCROLLBAR, LV_PART_ITEMS,
 };
 
+/* @cost O(tokens) per widget; bounded: 5 parts x 3 states x 9 colour properties = 135 local-style reads, recolour() walks the theme's few tokens */
 static void recolour_styles(lv_obj_t *o, const recolour_t *r)
 {
     for (unsigned p = 0; p < sizeof RETHEME_PART / sizeof RETHEME_PART[0]; p++) {
@@ -2255,7 +2268,7 @@ static bool recolour_dynamic(shape_t *shape, const recolour_t *colours)
 }
 
 /* What a line or a shapes group paints from its own copy, and every child. */
-/* @cost O(widgets x (shapes + runs x looks)) per retheme; widgets = the tree under o, a recursive walk */
+/* @cost O(widgets x (shapes + runs x looks)) per retheme; widgets = the tree under o, a recursive walk; bounded: recolour_styles is 135 style reads a widget */
 static void recolour_tree(lv_obj_t *o, const recolour_t *r)
 {
     recolour_styles(o, r);
@@ -2275,6 +2288,7 @@ static void recolour_tree(lv_obj_t *o, const recolour_t *r)
 }
 
 /* A look's colours - what it moves to, from, and what it drew - as the glass's. @req UI-66 */
+/* @cost O(looks x (entries x sets + tracks) x tokens) per retheme; bounded: recolour() walks the theme's few tokens */
 static void recolour_looks(const recolour_t *r)
 {
     for (look_node_t *n = s_looks; n; n = n->next) {
@@ -2297,6 +2311,7 @@ static void recolour_looks(const recolour_t *r)
     }
 }
 
+/* @cost O(tokens^2 + widgets x (shapes + runs x looks) + looks x (entries x sets + tracks)) per retheme; tokens = n, widgets as recolour_tree, the look terms as recolour_looks and look_rewrite */
 bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 {
     if (!memcmp(from, to, (size_t) n * sizeof *from)) return false;   /* a theme sent again: nothing to recolour or draw */
@@ -2355,6 +2370,7 @@ void lumilang_resume(void)
 
 bool lumilang_unloaded(void) { return s_unloaded; }
 
+/* @cost O(compiles x tmpls + memos) per deleted sheet; bounded: LUMILANG_SHEETS slots, only the one holding it frees, as parsed_free */
 static void on_sheet_deleted(lv_event_t *e)
 {
     lv_obj_t *o = lv_event_get_target_obj(e);
@@ -2368,6 +2384,7 @@ static void on_sheet_deleted(lv_event_t *e)
 
 static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *report);
 
+/* @cost O(len + nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load */
 lumilang_err_t lumilang_load_into(lv_obj_t *parent, const char *doc_json,
                             const char *state_json, lumilang_report_t *report)
 {
@@ -2397,6 +2414,7 @@ lumilang_err_t lumilang_load_into(lv_obj_t *parent, const char *doc_json,
 
 /* As lumilang_load_into(), for a tree parsed as it arrived; `doc` is taken.
  * @req CAP-6 */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
 lumilang_err_t lumilang_load_parsed_into(lv_obj_t *parent, luminode_doc_t *doc, uint64_t fp, size_t len,
                                 const char *state_json, lumilang_report_t *report)
 {
@@ -2417,6 +2435,7 @@ lumilang_err_t lumilang_load_parsed_into(lv_obj_t *parent, luminode_doc_t *doc, 
 }
 
 /* `p` built into `parent` and kept against it as a sheet; freed if refused. */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
 static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *report)
 {
     unsigned mark = s_mem_refused;
@@ -2586,6 +2605,25 @@ void lumilang_reach_hook(bool (*reached)(const char *id, unsigned len), void (*a
 #include "lumilang_drag.inc"
 #include "lumilang_scene3d.inc"   /* after lumilang_local.inc, whose keys a lead writes; lumilang_build.inc and the patch pass reach it through lumilang_internal.h */
 
+/* @cost O(fp x names + groups x shapes x ptx x instr) per host feed; as fast_patch */
+int lumilang_values_apply(void)
+{
+    if (!s_g_moved) return 0;
+    s_g_moved = false;
+    global_refresh();
+    if (!s_doc_owned || !s_tracked_scr || s_tracked_scr != lv_screen_active()) return 0;
+    int moved = 0;
+    if (s_lumip_describes_screen && fast_patch(s_state_owned, &moved, true)) {
+        s_g_patches++;
+        if (moved) lv_obj_update_layout(s_tracked_scr);
+        fresh_flush();
+        trig_restate(screen_ctx(0));
+        return 1;
+    }
+    lv_async_call(local_rebuild, NULL);   /* the retained document built again, not under the host's timer */
+    return 2;
+}
+
 lumilang_err_t lumilang_init(const lumilang_config_t *config)
 {
     if (!config) return LUMILANG_ERR_INVALID_ARG;
@@ -2630,6 +2668,10 @@ lumilang_screen_t lumilang_screen(void)
 #endif
 #define CAPS_PASTE(fill, shadow, python) LUMILANG_CAPS##fill##shadow##python
 #define CAPS_NAMED(fill, shadow, python) CAPS_PASTE(fill, shadow, python)
+
+#if PANEL_PYTHON
+bool lumilang_python_ready(void) { return cap_python_ready(); }
+#endif
 
 const char *lumilang_capabilities(void)
 {
