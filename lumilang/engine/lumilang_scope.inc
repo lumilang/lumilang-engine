@@ -779,6 +779,15 @@ static bool lumis_spelled(int key, int pk)
         || (pk == LUMIK_ROUTE && (key == LUMIK_FROM || key == LUMIK_TO));
 }
 
+/* One string member counted as a name, with the `nav.` it may gain. */
+static void lumis_count_one(const luminode_doc_t *document, uint16_t member, int key, int parent_key, bool params, lumis_room_t *room)
+{
+    unsigned len = 0;
+    if (luminode_type(document, member) != LUMIN_STRING || !(params || lumis_spelled(key, parent_key)) || !luminode_span(document, member, &len)) return;
+    room->n++;
+    room->bytes += len + (params ? sizeof "nav." : 0);
+}
+
 /* The names under `h` (a string member of a param object counts as one, a `nav.` verb at most). A loop with
  * its own stack: the parser held the document to LUMINODE_MAX_DEPTH levels, and this runs at the bottom of
  * lumis_value()'s (DEV-21). */
@@ -791,11 +800,7 @@ static void lumis_count_names(const luminode_doc_t *d, uint16_t h, int pk, bool 
     for (;;) {
         for (; k; k = luminode_next(d, k)) {
             int key = luminode_key(d, k);
-            unsigned len = 0;
-            if (luminode_type(d, k) == LUMIN_STRING && (params || lumis_spelled(key, pk)) && luminode_span(d, k, &len)) {
-                r->n++;
-                r->bytes += len + (params ? sizeof "nav." : 0);
-            }
+            lumis_count_one(d, k, key, pk, params, r);
             uint16_t in = params ? 0 : luminode_first(d, k);
             if (in && sp < LUMINODE_MAX_DEPTH) {
                 up[sp].k = luminode_next(d, k);

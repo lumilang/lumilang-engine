@@ -287,6 +287,21 @@ static double line_pt_expr_tick_lookup(void *user, const char *name, unsigned le
     return lumilang_live_state_lookup(ld->repeat_binding, ld->repeat_i, name, len, found);
 }
 
+/* One point expression's points, each as the expression stands over the names already read. */
+/* @cost O(count x instr) per expression; count <= 255, instr <= 64 */
+static void line_expression_points(line_draw_t *line, const line_pt_expr_t *entry, uint32_t tick, const q16_t *named)
+{
+    const lumiexpr_t *expression = &entry->pool->expr;
+    uint8_t count = entry->count ? entry->count : 1;
+    for (uint8_t point = 0; point < count; point++) {
+        int32_t index = (count == 1) ? entry->pt_idx : point;
+        int32_t total = (count == 1) ? line->n : count;
+        s_point_evals++;
+        q16_t raw = expression->valid ? lumiexpr_run(expression, index, total, tick, named) : 0;
+        line_point_put_q16(line, (uint8_t) (entry->pt_idx + point), entry->coord, raw);
+    }
+}
+
 /* Recompute every dynamic point run this line has, into `ld->pt[]` - the
  * same array line_draw_cb() strokes/fills. `count == 1`: `i`/`total` are
  * the point's own absolute index/`ld->n` (UI-41's window-blinds
@@ -315,14 +330,7 @@ static bool line_pt_expr_apply(line_draw_t *ld, int32_t w, int32_t h,
             if (s_xr) point_names_read(expression, &lc, &names, named);
             else point_names_read_outermost(expression, &lc, &names, named);
         }
-        uint8_t n = pe->count ? pe->count : 1;
-        for (uint8_t j = 0; j < n; j++) {
-            int32_t i = (n == 1) ? pe->pt_idx : j;
-            int32_t total = (n == 1) ? ld->n : n;
-            s_point_evals++;
-            q16_t raw = expression->valid ? lumiexpr_run(expression, i, total, tick, named) : 0;
-            line_point_put_q16(ld, (uint8_t) (pe->pt_idx + j), pe->coord, raw);
-        }
+        line_expression_points(ld, pe, tick, named);
     }
     /* Every point, as the box stands now - not only the ones whose source moved. */
     return line_project(ld, w, h);

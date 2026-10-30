@@ -292,6 +292,24 @@ def test_points_repeat(tmp):
              "framebuffer; the renderer is not expanding the repeat block")
 
 
+def test_point_index(scratch):
+    """A point's own expression, patched by a state change, reads its absolute index as `i` and the line's point
+    count as `total`: the middle of a bent line from `i * 40 + level` or `total * 10 + level` once `level` is 10 is the line
+    with 50 or 40 written. @req UI-43"""
+    def bent(middle):
+        return box_doc({"type": "line", "id": "ln", "width": 60, "height": 60,
+                        "points": [[0, 0], [middle, 100], [100, 0]]}, "pi_probe", w=60, h=60)
+    drawn = {number: render(scratch, f"pi_{number}", bent(number)) for number in (30, 40, 50)}
+    if None in drawn.values():
+        return
+    if len(set(drawn.values())) != 3:
+        fail("point index: the middle of the bent line at 30, 40 and 50 must draw three pictures")
+    for name, expression, number in (("i", "i * 40 + level", 50), ("total", "total * 10 + level", 40)):
+        got = render(scratch, f"pi_{name}", bent({"expr": expression}), state={"level": 0}, again={"level": 10})
+        if got != drawn[number]:
+            fail(f"point index: `{expression}` patched to level 10 did not draw the middle at {number}")
+
+
 def doc_fill(points, fill_color="danger", line_color="outline", w=80, h=80):
     node = {"type": "polygon", "id": "ln", "width": w, "height": h, "points": points, "class": "probe"}
     style = {"stroke_color": line_color}
@@ -904,6 +922,7 @@ def main():
         test_trend(tmp)
         test_route(tmp)
         test_points_repeat(tmp)
+        test_point_index(tmp)
         test_fill_general(tmp)
         test_fill_decoupled_color(tmp)
         test_no_default_unit(tmp)

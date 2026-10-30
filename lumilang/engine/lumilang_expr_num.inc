@@ -302,6 +302,17 @@ static q16_t lumiexpr_log10(q16_t a)
 /* rand(seed): the seed's floor, mod 2^32, hashed; [0, 1) truncated to the grid. */
 static q16_t lumiexpr_rand(q16_t seed) { return lumiexpr_hash_u32((uint32_t) (uint64_t) (seed >> 16)) >> 16; }
 
+static q16_t lumiexpr_number_function(uint8_t opcode, q16_t value)
+{
+    switch (opcode) {
+    /* Out of the domain a stated 0 (UI-42). */
+    case LUMIEXPR_OP_SQRT:  return fixed_square_root_q16(value);
+    case LUMIEXPR_OP_SIGN:  return value > 0 ? Q16_ONE : value < 0 ? -Q16_ONE : 0;
+    case LUMIEXPR_OP_LOG10: return lumiexpr_log10(value);
+    default:             return lumiexpr_rand(value);   /* LUMIEXPR_OP_RAND */
+    }
+}
+
 static q16_t lumiexpr_unop(uint8_t op, q16_t a)
 {
     if (op >= LUMIEXPR_OP_COS && op <= LUMIEXPR_OP_ACOS) return lumiexpr_trig(op, a);
@@ -311,11 +322,7 @@ static q16_t lumiexpr_unop(uint8_t op, q16_t a)
     case LUMIEXPR_OP_CEIL:  return -(-a & ~(Q16_ONE - 1));
     case LUMIEXPR_OP_ROUND: return q16_hold((a + Q16_ONE / 2) & ~(Q16_ONE - 1));
     case LUMIEXPR_OP_ABS:   return a < 0 ? -a : a;
-    /* Out of the domain a stated 0 (UI-42). */
-    case LUMIEXPR_OP_SQRT:  return fixed_square_root_q16(a);
-    case LUMIEXPR_OP_SIGN:  return a > 0 ? Q16_ONE : a < 0 ? -Q16_ONE : 0;
-    case LUMIEXPR_OP_LOG10: return lumiexpr_log10(a);
-    default:             return lumiexpr_rand(a);   /* LUMIEXPR_OP_RAND */
+    default:             return lumiexpr_number_function(op, a);
     }
 }
 

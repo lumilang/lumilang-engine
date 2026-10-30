@@ -566,6 +566,24 @@ def check_swap(r, show):
          "a pick whose branch is a binding: cuts")
 
 
+def check_fill_opaque(run, colours):
+    """A look's fill on a node with no paint of its own is opaque; one stating its opacity, or a node with a fill, keeps that."""
+    def bare(look, style=None):
+        node = {"type": "box", "id": "b", "width": "20mm", "height": "20mm", "while": [dict({"$": "on", "background_color": "danger"}, **look)]}
+        return one(dict(node, style=style) if style else node)
+    on = run.state("fo-on", {"on": 1})
+    page = run.px(one({"type": "box", "id": "b", "width": "20mm", "height": "20mm"}))
+    solid = run.px(bare({}), "--state", on)
+    half = run.px(bare({"background_opacity": 50}), "--state", on)
+    kept = run.px(bare({}, {"background_color": "surface_2", "background_opacity": 50}), "--state", on)
+    if not near(solid, colours["danger"]):
+        fail(f"fill: a look's fill on a node with none of its own is opaque: {solid}")
+    if not between(half, page, colours["danger"]):
+        fail(f"fill: a look that states its opacity keeps it: {half}")
+    if not near(kept, half, 8):
+        fail(f"fill: a node with a fill keeps its own opacity under a look's colour: {kept} against {half}")
+
+
 def check_grey(show):
     sys.path.insert(0, str(ROOT / "plugin" / "host" / "render"))
     from render_test_util import clock_faces_render_binary, render_raw  # noqa: E402
@@ -628,6 +646,7 @@ def main():
     check_unknown_repeat(r, c)
     check_transform(r)
     check_swap(r, args.print)
+    check_fill_opaque(r, c)
     check_grey(args.print)
     print(f"test_while: {'FAIL' if FAILS else 'ok'} ({len(FAILS)} failure(s))")
     return 1 if FAILS else 0

@@ -678,28 +678,36 @@ static inline __attribute__((always_inline)) int32_t rast_walk(rast_row_t *r, co
     return rast_walk_in(r, t, y, j0, j1, sum, false);
 }
 
+/* Row y when each run is at most two cells: the cells are read straight from the accumulator, no walk; the sum the right run ends on. */
+/* @cost O(1) per row; bounded: at most two leaving cells and a right run of two, one pixel each */
+static int32_t coarse_runs_flush(rast_row_t *row, const rast_target_t *target, int32_t y)
+{
+    int32_t left_first = row->run[0][0], left_last = row->run[0][1], right_first = row->run[1][0], right_last = row->run[1][1];
+    int32_t *accumulator = row->acc, from = LV_MAX(left_first, 1), sum = accumulator[left_first];
+    accumulator[left_first] = 0;
+    if (left_last > left_first) {
+        if (left_first) rast_span(target, row->lo + left_first - 1, y, 1, rast_opa(sum));
+        sum += accumulator[left_last];
+        accumulator[left_last] = 0;
+        from = left_last;
+    }
+    rast_span(target, row->lo + from - 1, y, right_first - from, rast_opa(sum));
+    for (int32_t cell = right_first; cell <= right_last; cell++) {
+        sum += accumulator[cell];
+        accumulator[cell] = 0;
+        rast_span(target, row->lo + cell - 1, y, 1, rast_opa(sum));
+    }
+    return sum;
+}
+
 /* Row y of a convex outline: the entering run, the inside at one coverage, the leaving run, and a sum the clip cut
  * open to its end; runs that meet (a row through a vertex) are read as one. */
-/* @cost O(w) per row; w <= 800 px; bounded: the coarse path spans at most two leaving cells, one pixel each */
+/* @cost O(w) per row; w <= 800 px; as coarse_runs_flush and rast_walk */
 static void rast_flush_runs(rast_row_t *r, const rast_target_t *t, int32_t y)
 {
     int32_t n = r->hi - r->lo + 1, la = r->run[0][0], lb = r->run[0][1], ra = r->run[1][0], rb = r->run[1][1], sum;
     if (r->coarse && lb >= 0 && rb >= 0 && lb - la <= 1 && rb - ra <= 1 && lb < ra) {   /* two cells a side at most: no walk */
-        int32_t *acc = r->acc, from = LV_MAX(la, 1);
-        sum = acc[la];
-        acc[la] = 0;
-        if (lb > la) {
-            if (la) rast_span(t, r->lo + la - 1, y, 1, rast_opa(sum));
-            sum += acc[lb];
-            acc[lb] = 0;
-            from = lb;
-        }
-        rast_span(t, r->lo + from - 1, y, ra - from, rast_opa(sum));
-        for (int32_t j = ra; j <= rb; j++) {
-            sum += acc[j];
-            acc[j] = 0;
-            rast_span(t, r->lo + j - 1, y, 1, rast_opa(sum));
-        }
+        sum = coarse_runs_flush(r, t, y);
     } else if (lb >= 0 && rb >= 0 && lb < ra) {
         sum = rast_walk(r, t, y, la, lb, 0);
         rast_span(t, r->lo + lb, y, ra - lb - 1, rast_opa(sum));

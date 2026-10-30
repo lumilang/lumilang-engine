@@ -1209,6 +1209,15 @@ static bool entry_holds_keyed(lumip_entry_t *e, ctx_t *c)
     return h;
 }
 
+/* The first COND of this table's own, outside every gate, that no longer holds. */
+/* @cost O(fp x (names + texts + instr)) per patch; as entry_holds_keyed */
+static lumip_entry_t *flipped_condition(lumip_entry_t *table, int count, ctx_t *context)
+{
+    for (int at = 0; at < count; at++)   /* indexed: `table` is NULL when there are none */
+        if (table[at].kind == LUMIP_COND && !lumip_gated(&table[at]) && !entry_holds_keyed(&table[at], context)) return &table[at];
+    return NULL;
+}
+
 /* Pass one: LUMIPC_FLIP when a COND of this table's own moved, LUMIPC_REBUILD when an entry of its own no longer holds; dirty gates
  * marked, a gate whose entry no longer holds among them (#3139). */
 /* @cost O(fp x (names + texts + instr)) per patch; fp = patch entries */
@@ -1216,11 +1225,11 @@ static int lumip_check(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c)
 {
     lumip_walk_t was = lumip_walk(t, scope);
     int r = LUMIPC_OK;
-    for (int at = 0; r == LUMIPC_OK && at < n; at++)   /* indexed: `t` is NULL when there are none */
-        if (t[at].kind == LUMIP_COND && !lumip_gated(&t[at]) && !entry_holds_keyed(&t[at], c)) {
-            r = LUMIPC_FLIP;
-            WHY_FLIPPED(t, &t[at]);
-        }
+    lumip_entry_t *flipped = flipped_condition(t, n, c);
+    if (flipped) {
+        r = LUMIPC_FLIP;
+        WHY_FLIPPED(t, flipped);
+    }
     for (int at = 0; r == LUMIPC_OK && at < n; at++) {
         lumip_entry_t *e = &t[at];
         if (!lumip_gated(e)) {
@@ -1782,6 +1791,13 @@ static bool server_pass(luminode_doc_t *state, int *moved)
     return patched;
 }
 
+/* The state the server sent is the one already patched in, and no shared key waits to be sent. */
+/* @cost O(keys) per patch; as shared_pending */
+static bool state_unchanged(const luminode_doc_t *state)
+{
+    return state && s_state_owned && same_state(state, s_state_owned) && !shared_pending();
+}
+
 /* @cost O(fp x names + groups x shapes x ptx x instr) per patch; as lumip_patch */
 static bool patch_screen(const char *state_json, lumilang_report_t *report)
 {
@@ -1792,13 +1808,14 @@ static bool patch_screen(const char *state_json, lumilang_report_t *report)
         return false;
     }
     int moved = 0;
-    if (st && s_state_owned && same_state(st, s_state_owned) && !shared_pending()) {
+    if (state_unchanged(st)) {
         luminode_free(st);
         *report = s_last_report;
         return true;
     }
-    if (st || !state_json) local_on_server(st);
-    bool patched = (st || !state_json) && server_pass(st, &moved);
+    bool fed = st || !state_json;
+    if (fed) local_on_server(st);
+    bool patched = fed && server_pass(st, &moved);
     if (patched) {
         if (moved) settle_patched();
         *report = s_last_report;
@@ -2205,7 +2222,26 @@ static bool recolour_run_looks(const shapes_t *group, const recolour_t *colours)
     return moved;
 }
 
+/* A static shape's own colours, whichever kind it is. */
+/* @cost O(colours x tokens) per shape; bounded: five colours a shape, recolour() walks the theme's few tokens */
+static bool recolour_fixed(shape_st_t *shape, const recolour_t *colours)
+{
+    return st_text(shape) ? recolour(colours, &shape->t.color)
+         : shape->flags & ST_BOX ? recolour(colours, &shape->b.bg) | recolour(colours, &shape->b.border)
+         : recolour(colours, &shape->l.color) | recolour(colours, &shape->l.fill);
+}
+
+/* A dynamic shape's own colours and its line's. */
+/* @cost O(colours x tokens) per shape; bounded: five colours a shape, recolour() walks the theme's few tokens */
+static bool recolour_dynamic(shape_t *shape, const recolour_t *colours)
+{
+    bool moved = recolour(colours, &shape->paint.bg) | recolour(colours, &shape->paint.grad) | recolour(colours, &shape->paint.border);
+    if (shape->ld) moved |= recolour(colours, &shape->ld->color) | recolour(colours, &shape->ld->fill_color);
+    return moved;
+}
+
 /* What a line or a shapes group paints from its own copy, and every child. */
+/* @cost O(widgets x (shapes + runs x looks)) per retheme; widgets = the tree under o, a recursive walk */
 static void recolour_tree(lv_obj_t *o, const recolour_t *r)
 {
     recolour_styles(o, r);
@@ -2214,16 +2250,8 @@ static void recolour_tree(lv_obj_t *o, const recolour_t *r)
     shapes_t *g = shapes_of(o);
     bool moved = ld && (recolour(r, &ld->color) | recolour(r, &ld->fill_color));
     moved |= shadow_recolour(o, g, r);
-    for (uint16_t i = 0; g && i < g->n_st; i++) {
-        shape_st_t *s = &g->st[i];
-        moved |= st_text(s) ? recolour(r, &s->t.color)
-               : s->flags & ST_BOX ? recolour(r, &s->b.bg) | recolour(r, &s->b.border) : recolour(r, &s->l.color) | recolour(r, &s->l.fill);
-    }
-    for (uint16_t i = 0; g && i < g->n_dyn; i++) {
-        shape_t *sh = &g->dyn[i];
-        moved |= recolour(r, &sh->paint.bg) | recolour(r, &sh->paint.grad) | recolour(r, &sh->paint.border);
-        if (sh->ld) moved |= recolour(r, &sh->ld->color) | recolour(r, &sh->ld->fill_color);
-    }
+    for (uint16_t fixed = 0; g && fixed < g->n_st; fixed++) moved |= recolour_fixed(&g->st[fixed], r);
+    for (uint16_t dynamic = 0; g && dynamic < g->n_dyn; dynamic++) moved |= recolour_dynamic(&g->dyn[dynamic], r);
     if (g) moved |= recolour(r, &g->outline);
     if (g) moved |= recolour_run_looks(g, r);
     moved |= recolour_runs(o, r);

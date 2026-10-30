@@ -518,6 +518,15 @@ static lv_style_value_t look_layer_value(look_node_t *n, look_track_t *t, lv_sty
     return n->unlayered ? t->base : v;
 }
 
+/* A rotate or scale turns about the node's middle, set once. */
+static void look_pivot_centre(look_node_t *node, uint8_t property)
+{
+    if ((property != LP_ROTATE && property != LP_SCALE) || node->pivoted) return;
+    lv_obj_set_style_transform_pivot_x(node->obj, lv_pct(50), LV_PART_MAIN);
+    lv_obj_set_style_transform_pivot_y(node->obj, lv_pct(50), LV_PART_MAIN);
+    node->pivoted = true;
+}
+
 /* A look on the glass: at rest, and under the node's current state too, so no state selector (a native button's pressed surface) hides it. */
 /* @cost O(ptx x instr + depth x surfs + looks + slots + bytes + tracks) per write; as look_put_own, look_style and look_filter */
 static void look_put(look_node_t *n, look_track_t *t, lv_style_value_t v, bool settled)
@@ -525,11 +534,7 @@ static void look_put(look_node_t *n, look_track_t *t, lv_style_value_t v, bool s
     uint8_t lp = t->lp;
     v = look_layer_value(n, t, v);
     if (look_put_own(n, lp, v, settled)) return;
-    if ((lp == LP_ROTATE || lp == LP_SCALE) && !n->pivoted) {
-        lv_obj_set_style_transform_pivot_x(n->obj, lv_pct(50), LV_PART_MAIN);
-        lv_obj_set_style_transform_pivot_y(n->obj, lv_pct(50), LV_PART_MAIN);
-        n->pivoted = true;
-    }
+    look_pivot_centre(n, lp);
     look_style(n->obj, lp, v, LV_STATE_DEFAULT);
     if ((t->flags & LT_EXACT) && (settled || n->exact == LV_STATE_DEFAULT)) look_unstyle(n->obj, lp, n->exact);
     if (!settled && n->exact != LV_STATE_DEFAULT) look_style(n->obj, lp, v, n->exact);
@@ -1159,6 +1164,13 @@ static bool look_read_value(const ctx_t *c, lumiv_t binding, double *out)
     return true;
 }
 
+/* Whether a watched value moved the way its entry watches: up, down or either; never on a document's first read. */
+static bool look_watch_moved(const look_entry_t *entry, double value)
+{
+    return entry->has_last && value != entry->last && !s_trig_fresh &&
+           (entry->dir == DIR_ANY || (entry->dir == DIR_UP ? value > entry->last : value < entry->last));
+}
+
 /* A data condition, or a watched change, read against `c`; true when it turned. */
 /* @cost O(sets x node_sets + backdrops + texts + instr + keys + len) per condition read; as look_want, truthy and bound */
 static bool look_eval(look_node_t *n, look_entry_t *en, const ctx_t *c, uint32_t now)
@@ -1169,11 +1181,10 @@ static bool look_eval(look_node_t *n, look_entry_t *en, const ctx_t *c, uint32_t
     if (en->cond != LC_CHANGE || !en->repeat || !is_cond_ref(en->en)) return false;
     double v;
     if (!look_read_value(c, en->en, &v)) return false;
-    bool moved = en->has_last && v != en->last && !s_trig_fresh;
-    bool fits = en->dir == DIR_ANY || (en->dir == DIR_UP ? v > en->last : v < en->last);
+    bool turned = look_watch_moved(en, v);
     en->last = v;
     en->has_last = true;
-    if (!moved || !fits || en->tl.phase == LE_ON || !look_animates()) return false;
+    if (!turned || en->tl.phase == LE_ON || !look_animates()) return false;
     en->tl = (look_time_t) { .t0 = now, .phase = LE_ON };
     en->holds = true;
     return true;
@@ -1358,6 +1369,19 @@ static void look_timing(look_entry_t *en, lumiv_t obj, uint16_t *in, uint16_t *o
     if (en->repeat && !en->ms) en->repeat = 0;
 }
 
+/* A fill on a node with none of its own paints opaque, as a class's does. */
+/* @cost O(sets) per entry; sets <= LP__N */
+static void look_fill_opaque(ctx_t *context, look_entry_t *entry, uint16_t in, uint16_t out, uint8_t curve)
+{
+    bool fill = false, opacity = false;
+    for (uint8_t set = 0; set < entry->n_sets; set++) {
+        fill |= s_scr_set[entry->first_set + set].lp == LP_BG;
+        opacity |= s_scr_set[entry->first_set + set].lp == LP_BG_OPA;
+    }
+    look_set_t *opaque = fill && !opacity && !context->base_fill ? look_set(context, entry, LP_BG_OPA, lumiv_none(), in, out, curve) : NULL;
+    if (opaque) opaque->to.num = LV_OPA_COVER;
+}
+
 /* The properties `obj` names that this node draws. */
 /* @cost O(props + sets) per entry; props and sets <= LP__N */
 static void look_sets(ctx_t *c, look_node_t *n, look_entry_t *en, lumiv_t obj, uint16_t in, uint16_t out, uint8_t curve)
@@ -1368,14 +1392,7 @@ static void look_sets(ctx_t *c, look_node_t *n, look_entry_t *en, lumiv_t obj, u
                      ((lp != LP_ARC && lp != LP_TRACK) || arc_is(n->obj));
         if (drawn && !look_set(c, en, lp, v, in, out, curve)) return;
     }
-    /* A fill on a node with none of its own paints opaque, as a class's does. */
-    bool fill = false, opa = false;
-    for (uint8_t i = 0; i < en->n_sets; i++) {
-        fill |= s_scr_set[en->first_set + i].lp == LP_BG;
-        opa |= s_scr_set[en->first_set + i].lp == LP_BG_OPA;
-    }
-    look_set_t *s = fill && !opa && !c->base_fill ? look_set(c, en, LP_BG_OPA, lumiv_none(), in, out, curve) : NULL;
-    if (s) s->to.num = LV_OPA_COVER;
+    look_fill_opaque(c, en, in, out, curve);
 }
 
 /* An entry of the node being collected, from `obj`: a `while` entry, or an `on` trigger's motion. */
@@ -1526,27 +1543,37 @@ static void look_listen_obj(look_node_t *n, bool stateful)
     if (n->layered) lv_obj_add_event_cb(n->obj, look_on_resize, LV_EVENT_SIZE_CHANGED, NULL);
 }
 
-/* Where a trigger reaches the node: its state, its control's, and its taps. */
+typedef struct { bool state, tap, hold, change; } look_triggers_t;
+
+/* The triggers a node's entries read: a state, a tap, a hold, a watched value of its own. */
 /* @cost O(entries) per node; entries <= LOOK_NODE_ENTRIES */
+static look_triggers_t look_triggers(const look_node_t *node)
+{
+    look_triggers_t on = { false, false, false, false };
+    for (uint8_t entry = 0; entry < node->n; entry++) {
+        on.state |= node->entry[entry].cond == LC_STATE;
+        on.tap |= node->entry[entry].cond == LC_TAP;
+        on.hold |= node->entry[entry].cond == LC_HOLD;
+        on.change |= node->entry[entry].cond == LC_CHANGE && !is_cond_ref(node->entry[entry].en);
+    }
+    return on;
+}
+
+/* Where a trigger reaches the node: its state, its control's, and its taps. */
+/* @cost O(entries) per node; as look_triggers */
 static void look_listen(look_node_t *n, bool stateful)
 {
-    bool state = false, tap = false, hold = false, change = false;
-    for (uint8_t k = 0; k < n->n; k++) {
-        state |= n->entry[k].cond == LC_STATE;
-        tap |= n->entry[k].cond == LC_TAP;
-        hold |= n->entry[k].cond == LC_HOLD;
-        change |= n->entry[k].cond == LC_CHANGE && !is_cond_ref(n->entry[k].en);
-    }
-    look_listen_obj(n, state || stateful);
-    if ((tap || hold) && !n->control) {
+    look_triggers_t on = look_triggers(n);
+    look_listen_obj(n, on.state || stateful);
+    if ((on.tap || on.hold) && !n->control) {
         lv_obj_add_flag(n->obj, LV_OBJ_FLAG_CLICKABLE);
         n->control = n->obj;
     }
     lv_obj_t *t = n->control ? n->control : n->obj;
-    if (tap) lv_obj_add_event_cb(t, look_on_event, LV_EVENT_CLICKED, n);
-    if (hold) lv_obj_add_event_cb(t, look_on_event, LV_EVENT_LONG_PRESSED, n);
-    if (change) lv_obj_add_event_cb(n->obj, look_on_event, LV_EVENT_VALUE_CHANGED, n);
-    if (state && n->control && n->control != n->obj) look_on_control_join(n);
+    if (on.tap) lv_obj_add_event_cb(t, look_on_event, LV_EVENT_CLICKED, n);
+    if (on.hold) lv_obj_add_event_cb(t, look_on_event, LV_EVENT_LONG_PRESSED, n);
+    if (on.change) lv_obj_add_event_cb(n->obj, look_on_event, LV_EVENT_VALUE_CHANGED, n);
+    if (on.state && n->control && n->control != n->obj) look_on_control_join(n);
 }
 
 /* The node's block, its entries, sets and one track per property they name. */
