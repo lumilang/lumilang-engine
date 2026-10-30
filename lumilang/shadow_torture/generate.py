@@ -77,6 +77,8 @@ def card(width=60, height=60, radius=14, at=(50, 50), kind="box", **keys):
     node = {"type": kind, "id": "s", "class": "f", "width": width, "height": height, "at": list(at)}
     if kind == "button":
         node["text"] = "OK"
+    elif kind == "spacer":
+        del node["width"], node["height"]   # a spacer takes no size of its own, and lumilangcheck refuses one
     return page([node], {"f": body})
 
 
@@ -538,8 +540,6 @@ def mutations(count, seed=137):
                         child.pop("points")
             if kind in ("label", "button"):
                 node["text"] = "ab"
-            if kind == "scale":
-                pass
             if random_source.random() < 0.5:
                 node["at"] = [random_source.randint(0, 100), random_source.randint(0, 100)]
             if random_source.random() < 0.1:
@@ -572,10 +572,11 @@ def drift(count, seed=3608):
         body = {"background_color": CARD, "border_radius": random_source.choice([0, 4, 12, 30]), "fill_color": CARD, "stroke_color": CARD, "stroke_width": 3, **keys}
         if kind in ("line", "polygon"):
             node["points"] = [[10, 10], [90, 40], [30, 90]] if kind == "polygon" else [[10, 10], [90, 90]]
-        elif kind == "label":
-            node.update(text="ab")
-            node.pop("width")
+        elif kind in ("label", "spacer"):
+            node.pop("width")   # neither takes a size: lumilangcheck refuses one on a spacer
             node.pop("height")
+            if kind == "label":
+                node["text"] = "ab"
         elif kind == "button":
             node["text"] = "OK"
         elif kind == "image":
