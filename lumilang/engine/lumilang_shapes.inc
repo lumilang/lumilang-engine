@@ -2498,7 +2498,6 @@ static void shapes_pend(shapes_t *g)
 /* @cost O(shapes x ptx x instr) per patch; shapes <= 1024, only those whose keys moved (#1665) */
 static void shapes_patch(lv_obj_t *o, lumiv_t state, int *moved)
 {
-    if (s3_patch(o, state, moved)) return;
     shapes_t *g = shapes_of(o);
     if (g && s_ease_mode == EASE_FRAME) shapes_pend(g);
     else if (g && shapes_update(g, state, false, false, true) && moved) (*moved)++;
@@ -4438,7 +4437,6 @@ static __attribute__((noinline)) shapes_t *shapes_make(ctx_t *context, lv_obj_t 
 /* @cost O(shapes x (pts x count x instr + ptx x len) + binds x (texts + instr)) per build; as shapes_make */
 static __attribute__((noinline)) void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
-    if (lumiv_ok(lumiv_get(node, LUMIK_CAMERA))) { s3_build(c, o, node); return; }
     bool dynamic = false;
     shapes_t *group = shapes_make(c, o, node, &dynamic);
     if (!group) return;

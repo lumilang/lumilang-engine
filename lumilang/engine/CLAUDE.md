@@ -37,7 +37,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 | 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_paint.inc` `lumilang_native.inc` `lumilang_arc.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_shadow.inc` `lumilang_bar.inc` `lumilang_icons.inc` `lumilang_slider.inc` `lumilang_text.inc` `lumilang_toggle.inc` `lumilang_button.inc` `lumilang_image_object.inc` |
 | 3 | look | `lumilang_style.inc` `lumilang_motion.inc` `lumilang_trigger.inc` `lumilang_look.inc` |
 | 4 | input | `lumilang_press.inc` `lumilang_report.inc` `lumilang_action.inc` `lumilang_set.inc` `lumilang_hit.inc` `lumilang_zone.inc` `lumilang_drag.inc` |
-| 5 | build | `lumilang_input.inc` `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scale.inc` `lumilang_scene3d.inc` `lumilang_ink.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_budget.inc` `lumilang_focus.inc` `lumilang_layer.inc` `lumilang_screen.inc` |
+| 5 | build | `lumilang_input.inc` `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scale.inc` `lumilang_scene3d.inc` `lumilang_ink.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_text_value.inc` `lumilang_budget.inc` `lumilang_focus.inc` `lumilang_layer.inc` `lumilang_screen.inc` |
 | 6 | entry | `lumilang.c` `lumilang_python.inc` |
 
 ## Files
@@ -106,6 +106,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `lumilang_look.inc` — `while` looks layered in list order and `on` motions; not a style class or the drag gesture.
 - `lumilang_input.inc` — a text field (`input`) and the system keyboard it opens: the field's text, mask and caret, which field the keys type into, the keyboard's draw, press and key roles, submit; not the layouts or UTF-8 edits (`lumilang_keyboard_math.h`).
 - `lumilang_virt.inc` — what is built after the screen: a list's viewport and the knobs on its `each` that size it, and a gate (a subtree its own condition builds or removes); not a static `each`.
+- `lumilang_text_value.inc` — the text a bound value shows: a string, a number at its binding's `step` (a dragged value snapped), a text list joined, and a label's bound text; not the label or text object (`lumilang_text.inc`) or a node's size.
 - `lumilang_build.inc` — mixed: split pending
   - one widget per node: children, `each`, `repeat`
   - size, `at` and cell placement

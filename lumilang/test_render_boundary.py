@@ -205,6 +205,7 @@ RENDERER = [
     "lumilang/engine/lumilang_trigger.inc",
     "lumilang/engine/lumilang_look.inc",
     "lumilang/engine/lumilang_virt.inc",
+    "lumilang/engine/lumilang_text_value.inc",
     "lumilang/engine/lumilang_build.inc",
     "lumilang/engine/lumilang_shapes.inc",
     "lumilang/engine/lumilang_scene3d.inc",

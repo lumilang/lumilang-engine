@@ -110,6 +110,7 @@ LUMILANG_HOT_END
 static int s_screen_builds;   /* lumilang_builds_debug() */
 #include "lumilang_input.inc"
 #include "lumilang_virt.inc"
+#include "lumilang_text_value.inc"
 #include "lumilang_build.inc"
 #include "lumilang_shapes.inc"
 #include "lumilang_scale.inc"
@@ -847,7 +848,7 @@ static void patch_geometry(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *mov
     if (e->kind == LUMIP_IMAGE || e->kind == LUMIP_TINT) patch_picture(e, c, binding, moved);
     else if (e->kind == LUMIP_AT) patch_at(e, c, binding, moved);
     else if (e->kind == LUMIP_WIDTH || e->kind == LUMIP_HEIGHT) patch_size(e, c, binding, moved);
-    else if (e->kind == LUMIP_SHAPES) shapes_patch(e->obj, c->state, moved);
+    else if (e->kind == LUMIP_SHAPES && !s3_patch(e->obj, c->state, moved)) shapes_patch(e->obj, c->state, moved);
 }
 
 /* A button's or arc's bound text that is no string: its label hidden, as build_text() leaves it; whether it is. @req DEV-3 */
@@ -2583,7 +2584,7 @@ void lumilang_reach_hook(bool (*reached)(const char *id, unsigned len), void (*a
 #include "lumilang_hit.inc"
 #include "lumilang_zone.inc"
 #include "lumilang_drag.inc"
-#include "lumilang_scene3d.inc"   /* after lumilang_local.inc, whose keys a lead writes; lumilang_shapes.inc reaches it through lumilang_internal.h */
+#include "lumilang_scene3d.inc"   /* after lumilang_local.inc, whose keys a lead writes; lumilang_build.inc and the patch pass reach it through lumilang_internal.h */
 
 lumilang_err_t lumilang_init(const lumilang_config_t *config)
 {
