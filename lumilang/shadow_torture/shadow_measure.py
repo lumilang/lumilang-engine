@@ -54,10 +54,18 @@ def charge(session, doc, name, pointer_bytes):
     return int(found.group(1)) if found else None
 
 
+def holds_record(doc):
+    """`clip` makes a bare box hold LVGL's per-object record, which a shadow's event would otherwise allocate: the difference is then the shadow alone."""
+    doc["classes"]["f"]["clip"] = True
+    return doc
+
+
 def pool_rows(session, counts=(1, 2, 4, 8, 16, 32, 64, 100, 126)):
     """For each way of writing N shadowed nodes: the real pool, the engine's charge and lumilangcheck's, each less the same document with no shadow."""
     rows = []
-    makers = {"written out": generate.distinct_nodes, "repeat": generate.many_nodes, "shapes group": generate.group_shapes}
+    makers = {"written out": lambda count, shadowed: holds_record(generate.distinct_nodes(count, shadowed=shadowed)),
+              "repeat": lambda count, shadowed: holds_record(generate.many_nodes(count, shadowed=shadowed)),
+              "shapes group": lambda count, shadowed: generate.group_shapes(count, shadowed=shadowed)}
     for kind, make in makers.items():
         for count in counts:
             if kind == "written out" and count > 100:

@@ -1820,18 +1820,11 @@ static const char *instance_id_of(ctx_t *c, lumiv_t idv, const char *root)
     return out;
 }
 
-/* Split out of build() itself (tools/complexcheck.py's own CCN gate,
- * `hosts_children`'s own branch included) - the box-side half of `clip`
- * (@req UI-48, ctx_t's own `clip_want` comment): a plain per-object marker,
- * real LVGL's own free-for-use flag, checked by a `line` child's own draw
- * callback directly off its real parent object - nothing to compute or
- * relay here beyond the one bit, and no-op on a node with no children to
- * ever check it. */
+/* The box-side half of `clip` (@req UI-48): a `line` child's draw callback reads this flag off its parent. */
 static void set_clip_flag(lv_obj_t *o, bool hosts_children, bool want)
 {
-    if (!hosts_children) return;
-    if (want) lv_obj_add_flag(o, LV_OBJ_FLAG_USER_3);
-    else lv_obj_remove_flag(o, LV_OBJ_FLAG_USER_3);
+    /* Set only: the object is new, so the flag is clear, and clearing it allocates LVGL's per-object record. */
+    if (hosts_children && want) lv_obj_add_flag(o, LV_OBJ_FLAG_USER_3);
 }
 
 /* @cost O(children x (texts + instr)) per node; as grid_row_count, which counts the node's children (or its `each` items) before rows <= 16 (LUMILANG_GRID_MAX_ROWS) is judged */
