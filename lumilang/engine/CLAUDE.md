@@ -33,7 +33,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 
 | # | layer | parts |
 |---|---|---|
-| 0 | base | `lumilang_theme.inc` `lumilang_line_geom.inc` `lumilang_image_bin.inc` `lumilang_stamp.inc` |
+| 0 | base | `lumilang_display.inc` `lumilang_theme.inc` `lumilang_line_geom.inc` `lumilang_image_bin.inc` `lumilang_stamp.inc` |
 | 1 | value | `lumilang_expr.inc` `lumilang_expr_num.inc` `lumilang_expr_pool.inc` `lumilang_scope.inc` `lumilang_document.inc` `lumilang_prop.inc` `lumilang_layout.inc` `lumilang_local.inc` `lumilang_global.inc` |
 | 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_paint.inc` `lumilang_native.inc` `lumilang_arc.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_shadow.inc` `lumilang_bar.inc` `lumilang_icons.inc` `lumilang_slider.inc` `lumilang_text.inc` `lumilang_toggle.inc` `lumilang_button.inc` `lumilang_image_object.inc` |
 | 3 | look | `lumilang_style.inc` `lumilang_motion.inc` `lumilang_trigger.inc` `lumilang_look.inc` |
@@ -54,6 +54,10 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `../include/lumilang.h` — the public surface of the renderer and nothing internal; not a declaration only `lumilang.c` needs.
 - `lumilang_internal.h` — types shared by the parts (`lumiv_t`, `ctx_t`, patch-entry and scope types, a shapes group's named values, `LUMILOG`) and the checked allocator they all use (`lumilang_malloc`); not public API.
 - `generated/lumilang_tables.h` — generated key/class tables; not edited by hand (`tools/lumilanggen.py`).
+- `lumilang_display.inc` — the display's shape, dpi and density, a millimetre in pixels (`mm_to_px`), the range a size is held to and the counters of what was held (`s_guard`); not a length read from a node (`lumilang_layout.inc`).
+- `lumilang_expr.inc` — the expression evaluator `lumilang_expr.h` describes, and the keys one evaluation has read (`s_xr`), which `lumilang_scope.inc`'s lookup fills; not property lookup, any widget, or the maths (`lumilang_math.h`).
+- `lumilang_expr_num.inc` — the evaluator's arithmetic in Q16 fixed point: rounding, holding at 2^46, the operators and functions, the opcode kinds and rand's hash, included by `lumilang_expr.inc` after its opcode enum; not parsing.
+- `lumilang_expr_pool.inc` — the interning pool a line's point expressions share; not their desugar or evaluation.
 - `lumilang_scope.inc` — component scopes: building an instance from its definition and reading a name through its scope, and the fragment (a widget's own document with its table) one scale writes, made once for every scale of the same text; not a widget.
 - `lumilang_document.inc` — the documents held: the screen's with its state and scopes, the one being built, a sheet's, and `parsed_t`; the live-state reads over them and the document fingerprint; not building or patching one.
 - `lumilang_theme.inc` — mixed: split pending
@@ -66,12 +70,8 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
   - animation runner and curve choice (`anim_run`, `anim_path_of`)
   - the ease slots: their store, find and track
 - `lumilang_layout.inc` — mixed: split pending
-  - lengths and mm, the default for a side a document leaves unstated, flex, grid tracks and cells, scroll limit
+  - lengths, the default for a side a document leaves unstated, flex, grid tracks and cells, scroll limit
   - the grid a bound value and its range keep (`bound_range_of`, `bound_reading`, 2^-shift of a unit)
-  - display shape and dpi settings
-- `lumilang_expr.inc` — the expression evaluator `lumilang_expr.h` describes; not property lookup, any widget, or the maths (`lumilang_math.h`).
-- `lumilang_expr_num.inc` — the evaluator's arithmetic in Q16 fixed point: rounding, holding at 2^46, the operators and functions, the opcode kinds and rand's hash, included by `lumilang_expr.inc` after its opcode enum; not parsing.
-- `lumilang_expr_pool.inc` — the interning pool a line's point expressions share; not their desugar or evaluation.
 - `lumilang_line_geom.inc` — a `line`'s state, points, box and projection; not point expressions or painting.
 - `lumilang_line_expr.inc` — a `line`'s point expressions: unit desugar, name classes, lookup, apply; not the pool.
 - `lumilang_dial.inc` — scale ticks, needle placement and a loop's wrap; not an arc or painting a line.

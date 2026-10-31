@@ -491,13 +491,7 @@ static const lumiexpr_t *lumis_expr_compile(const struct lumilang_scopes_s *ct, 
  * (lumis_read_epoch()), in the state document or, with `inl`, in the device keys' document. */
 typedef struct { uint32_t ep; uint16_t h, s, sh; uint8_t st; uint8_t loc : 1, inl : 1, bk : 3; } lumis_pm_t;   /* bk: key_bucket(), KEY_NO_BUCKET unknown */
 _Static_assert(sizeof(lumis_pm_t) == 12, "a memo slot is 12 B");
-static bool lumiexpr_name_hold(uint16_t id);   /* lumilang_expr.inc: one more reference to a name's id */
-static void lumiexpr_name_drop(uint16_t id);
 static lumis_pm_t *lumis_pm_slot(const struct lumilang_scopes_s *t, const lumiexpr_t *x, uint16_t s, const char *name);
-/* Defined in lumilang_expr.inc: an expression's literals kept in its owner's block. */
-static unsigned lumiexpr_n_lit(const lumiexpr_t *e);
-static void lumiexpr_lit_inline(lumiexpr_t *e, lumiexpr_lit_t *room);
-static uint16_t lumiexpr_name_id(const lumiexpr_t *e, unsigned k);
 static bool lumis_state_num(lumiv_t state, const struct lumilang_scopes_s *t, uint16_t s, const char *name, unsigned len,
                          bool local, lumis_pm_t *pm, double *v);
 /* Defined in lumilang_document.inc: the screen's or a sheet's table, by its document. */

@@ -46,8 +46,6 @@ static uint64_t s_doc_fingerprint;
 static size_t s_doc_len;
 /* The screen's document shipped with the host, and so does the one being loaded now. @req SEC-20 */
 static bool s_doc_local, s_loading_local;
-/* What the renderer refused or held of a document since boot (lumilang_guard()). */
-static lumilang_guard_t s_guard;
 
 /* @cost O(len) per document; len = the document's bytes (kusama 498,713) */
 static uint64_t fingerprint(const char *text, size_t len)

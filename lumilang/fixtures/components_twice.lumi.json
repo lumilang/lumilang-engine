@@ -1,0 +1,34 @@
+{
+  "lumilang": 1,
+  "id": "components_twice",
+  "components": {
+    "pair": {
+      "params": {
+        "p0": {
+          "$": "n"
+        },
+        "p1": {
+          "$": "m"
+        }
+      },
+      "root": {
+        "type": "box",
+        "width": {
+          "expr": "p0 + n + p1 + m"
+        },
+        "height": 8
+      }
+    }
+  },
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+      {
+        "type": "pair",
+        "id": "a"
+      }
+    ]
+  }
+}

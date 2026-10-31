@@ -1,6 +1,6 @@
 #pragma once
-/* The arithmetic-expression evaluator lumilang_expr.h describes. A part of
- * lumilang.c, after lumilang_layout.inc: an `mm` literal resolves through mm_to_px(). @req UI-42 */
+/* The arithmetic-expression evaluator lumilang_expr.h describes. A part of lumilang.c, after lumilang_display.inc (an `mm` literal
+ * resolves through mm_to_px()) and before lumilang_scope.inc, whose lookup reads its key memo. @req UI-42 */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -732,6 +732,17 @@ LUMIV_INLINE void lumiexpr_read_names_in(const lumiexpr_t *e, lumiexpr_lookup_fn
 {
     for (uint8_t k = 0; k < e->n_names; k++) named[k] = q16_of_double(lumiexpr_named_value(e, k, lookup, user));
 }
+
+/* The state keys one evaluation has read and what each read, held on its outermost lumiexpr_read_names_outer()'s stack
+ * while it reads its names, a param's own expression's among them; lumilang_scope.inc's lookup reads and fills it. NULL
+ * outside one, and on any task but the UI's (a constant reads no name). A template can name one key twice where its
+ * written-out text names it once (`p0 + n`, p0 `$n`, is `i7.n + i7.n`): each is read once, as the written-out one
+ * reads it. @req UI-58 */
+#define LUMIS_XR_KEYS LUMIEXPR_MAX_NAMES   /* the written-out expression's own bound */
+#define LUMIS_XR_BYTES 160               /* the keys' text, copied: a param's expression frees its names before the
+                                       * evaluation ends; a key past it is read again */
+typedef struct { uint8_t n, used, off[LUMIS_XR_KEYS], len[LUMIS_XR_KEYS]; lumiv_t v[LUMIS_XR_KEYS]; char buf[LUMIS_XR_BYTES]; } lumis_xr_t;
+static lumis_xr_t *s_xr;
 
 /* The outermost evaluation's: it holds the keys read (s_xr), so each state key is read once. Out of line, so a
  * nested one's frame does not carry them. @req UI-58 */

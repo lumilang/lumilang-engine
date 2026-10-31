@@ -67,16 +67,16 @@ static const char *TAG = "lumilang";
 #ifdef LUMILANG_LEAN   /* -Os from here on, but for LUMILANG_HOT (lumilang_internal.h) */
 #pragma GCC optimize("Os")
 #endif
-#include "lumilang_scope.inc"
-#include "lumilang_document.inc"
-
-#include "lumilang_theme.inc"
-#include "lumilang_prop.inc"
-#include "lumilang_layout.inc"
+#include "lumilang_display.inc"
 LUMILANG_HOT_BEGIN
 #include "lumilang_expr.inc"
 LUMILANG_HOT_END
 #include "lumilang_expr_pool.inc"
+#include "lumilang_scope.inc"
+#include "lumilang_document.inc"
+#include "lumilang_theme.inc"
+#include "lumilang_prop.inc"
+#include "lumilang_layout.inc"
 LUMILANG_HOT_BEGIN
 #include "lumilang_line_geom.inc"
 #include "lumilang_line_expr.inc"

@@ -440,16 +440,6 @@ static uint8_t key_bucket(lumiv_t state, lumiv_t v, const char *pre, unsigned pl
     return v.d && v.d != state.d ? 0 : key_hash_bucket(pre, plen, name, len);
 }
 
-/* The state keys one evaluation has read and what each read, held on its outermost lumiexpr_read_names()'s stack
- * (lumilang_expr.inc) while it reads its names, a param's own expression's among them; NULL outside one, and on any
- * task but the UI's (a constant reads no name). A template can name one key twice where its written-out text names
- * it once (`p0 + n`, p0 `$n`, is `i7.n + i7.n`): each is read once, as the written-out one reads it. @req UI-58 */
-#define LUMIS_XR_KEYS LUMIEXPR_MAX_NAMES   /* the written-out expression's own bound */
-#define LUMIS_XR_BYTES 160               /* the keys' text, copied: a param's expression frees its names before the
-                                       * evaluation ends; a key past it is read again */
-typedef struct { uint8_t n, used, off[LUMIS_XR_KEYS], len[LUMIS_XR_KEYS]; lumiv_t v[LUMIS_XR_KEYS]; char buf[LUMIS_XR_BYTES]; } lumis_xr_t;
-static lumis_xr_t *s_xr;
-
 /* The key `pre` then `name` as this evaluation already read it, into `*v`; false when it has not. */
 /* @cost O(keys x key) per read; keys <= 8 (LUMIS_XR_KEYS), a written-out key */
 static bool lumis_xr_get(const char *pre, unsigned plen, const char *name, unsigned len, lumiv_t *v)
