@@ -26,6 +26,7 @@ POINTS: a repeat of lines and polygons whose points are literals and expressions
 SCENE: a camera group (a solid with a decal and a cast shadow, a box with a box of its own, a polyline) draws as a fresh build
 what random state sequences patch it to; a tap reaches the `hit_items` target of the item it lands on, its decals and boxes
 of its own included, and no target on a polyline, a cast shadow or off the scene; the 17th shade ramp draws flat and is logged (UI-104).
+NAMES: in a component, a group's `binding` name is its own only to what is built in the group: a flag the enclosing component passes in and a label built after the group read the state key of that name.
 Needs `python3 lumilang/render_harness/build.py`.
 """
 import argparse
@@ -443,6 +444,33 @@ def scene_ramps(directory):
     check(max(reach) < 70, f"scene: the solids drawn flat spread over {reach} px, not the 17th's one 58 px square")
 
 
+def group_names(directory):
+    """NAMES: inside a component, a group's binding `level` is read by what is built in the group's own scope, and by nothing built outside it."""
+    cell = {"type": "box", "width": 20, "height": 20, "at": [50, 50]}
+    group = {"type": "shapes", "width": 40, "height": 40, "binding": {"level": {"expr": "0"}}}
+    gauge = {"params": {"off": False}, "root": dict(group, children=[dict(cell, **{"class": "lit", "hidden": {"param": "off"}})])}
+
+    def nested(argument):
+        """The gauge in a pane: `argument` is read in the pane's scope, while the gauge's group is being built."""
+        return {"lumilang": 1, "id": "named", "classes": KEY_CLASSES, "components": {"gauge": gauge, "pane": {"root": {"type": "col", "children": [
+                    {"type": "gauge", "id": "g", "off": argument}]}}},
+                "root": {"type": "pane", "id": "p"}}
+
+    state = {"p.level": 9, "level": 0}
+    shown = render(directory, "named-shown", nested({"$": "level", "eq": 0}), state, "colour")
+    check(shown is not None and shown == render(directory, "named-visible", nested(False), state, "colour"),
+          "a flag read in the pane's scope took the gauge group's binding `level` (0), not the pane's key (9)")
+    check(shown != render(directory, "named-hidden", nested(True), state, "colour"), "a shown gauge and a hidden one drew the same frame")
+    pane = {"type": "pane", "id": "p"}
+    after = {"lumilang": 1, "id": "after", "classes": KEY_CLASSES, "components": {"pane": {"root": {"type": "col", "children": [
+                dict(group, children=[dict(cell, **{"class": "lit"})]), {"type": "label", "id": "after", "text": {"$": "level"}}]}}},
+             "root": pane}
+    dump = directory / "after.tree.json"
+    render(directory, "after", after, state, "colour", ("--dump", str(dump)))
+    texts = [node["text"] for node in json.loads(dump.read_text())["nodes"] if node["name"] == "p.after"]
+    check(texts == ["9"], f"a label built after a group read the group's binding `level` and not the pane's key: {texts}")
+
+
 def check(ok, msg):
     if not ok:
         FAILS.append(msg)
@@ -501,6 +529,7 @@ def main():
     as_repeat(tmp)
     as_points(tmp)
     hugged(tmp)
+    group_names(tmp)
     scene_patched(tmp, random.Random(104))
     scene_press(tmp)
     scene_ramps(tmp)

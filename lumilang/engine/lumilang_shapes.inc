@@ -106,27 +106,10 @@ typedef struct { shape_paint_t paint; lv_color_t color, fill; int32_t width; uin
 #define SHAPES_LOOKS 8
 #define SHAPES_SHADOWS 6   /* distinct shadows one group's shapes state */
 
-/* A group reading `tick` eases a named value itself off lv_tick: an lv_anim slot retargeted every frame drifts. @req UI-59 */
-typedef struct { float from, to; uint32_t start, last_ms, ms; uint16_t interval; uint8_t curve; bool self, seeded; } shapes_ease_t;
-
-/* One named value of the group's `binding`: the node, its name, its value this update and its ease. */
-/* `raw`: an eased value's target as the last update that read the state found it, at the ease's own float precision;
- * a frame reads the state again only in a group reading `tick`. `read` and `raw` sit in what was tail padding. */
-typedef struct {
-    double v;        // namecheck: ok the existing field
-    shapes_ease_t ease;
-    const char *name;
-    uint16_t h;      // namecheck: ok the existing field
-    uint8_t len;     // namecheck: ok the existing field
-    bool read;
-    float raw;
-} shapes_bind_t;
-
 /* A state key a shape of the group read, as the key reader reads it, and a hash of the value the group last saw. @req UI-59 */
 typedef struct { const char *name; uint32_t sig; uint16_t s; uint8_t len; bool local; } shapes_key_t;
 #define SHAPES_KEY_EXACT 6          /* keys 0..5 a bit each in a shape's mask; the rest share bit 6 */
-#define SHAPES_KEY_REST  (1u << SHAPES_KEY_EXACT)
-#define SHAPES_KEY_BIND  0x80u      /* it read a name of the group's `binding` */
+#define SHAPES_KEY_REST  (1u << SHAPES_KEY_EXACT)   /* bit 7, SHAPES_KEY_BIND, is in lumilang_internal.h */
 #define SHAPES_KEYS_MAX  UINT8_MAX
 
 /* The point expressions a repeat's line evaluates, held once for every instance kept as a record whose points read
@@ -214,29 +197,14 @@ static inline shapes_run_t *group_runs(const shapes_t *group) { return (shapes_r
 /* The kept pairs, after the group's n_st records in their block (shapes_records_fit()). */
 static inline const uint16_t *group_kept(const shapes_t *group) { return (const uint16_t *) (group->st + group->n_st); }
 
-static uint8_t s_tr_bits;   /* what the shape being read read, SHAPES_KEY_* */
-static uint8_t s_names_read;  /* which of its group's `binding` names it read, a bit each (0xFF: unknown) */
-
-static uint8_t bind_bit(uint8_t index) { return index < 8 ? (uint8_t) (1u << index) : 0xFFu; }
 static lumiv_t s_tr_state;
 
-/* @cost O(binds) per lookup; binds <= 8 (the schema's shapes binding maxProperties) */
-LUMILANG_HOT static bool shapes_bind_lookup(const shapes_t *g, const char *name, unsigned len, double *v)
+/* `context` reads for `group` (NULL: none) from here on, with the names a lower part looks up in it; the one place either is set. A host with no names has no slots to point at. */
+static void context_group_set(ctx_t *context, const shapes_t *group)
 {
-    for (uint8_t k = 0; k < g->n_bind; k++) {
-        if (group_bind(g)[k].len == len && !memcmp(group_bind(g)[k].name, name, len)) {
-            *v = group_bind(g)[k].v;
-            if (s_tr_g == g) {
-                s_tr_bits |= SHAPES_KEY_BIND;
-                s_names_read |= bind_bit(k);
-            }
-            return true;
-        }
-    }
-    return false;
+    context->shapes = group;
+    context->group_names = group ? (shapes_names_t) { .bind = group->n_bind ? group_bind(group) : NULL, .scope = LUMIS_INDEX(group->scope), .count = group->n_bind } : (shapes_names_t) { 0 };
 }
-
-static uint16_t shapes_scope_of(const shapes_t *g) { return LUMIS_INDEX(g->scope); }
 
 /* @cost O(log xrefs) per call; binary search */
 static const lumiexpr_t *shapes_expr(const shapes_t *g, uint16_t h)
@@ -1834,7 +1802,7 @@ static void shapes_ctx(const shapes_t *g, lumiv_t state, ctx_t *c)
     c->styles = lumiv_get(lumiv_of(g->doc, luminode_root(g->doc)), LUMIK_CLASSES);
     c->state = state;
     c->rep = &s_shapes_scratch;
-    c->shapes = g;
+    context_group_set(c, g);
     c->scopes = lumis_table_of(g->doc);
     c->fs = LUMIS_INDEX(g->scope);
     c->tick = lv_tick_get();
@@ -4415,13 +4383,13 @@ static __attribute__((noinline)) shapes_t *shapes_make(ctx_t *context, lv_obj_t 
         binding->ease.self = shapes_eases_itself(group, lumiv_val(lumiv_at_scope(group->doc, binding->h, group->scope)));
     const shapes_t *outer = context->shapes;
     uint32_t tick = context->tick;
-    context->shapes = group;
+    context_group_set(context, group);
     context->tick = lv_tick_get();
     shapes_bindings(context, group, false);
     shapes_children(context, group, lumiv_get(node, LUMIK_CHILDREN));
     shapes_looks_drop(group);
     shapes_name_masks(group);
-    context->shapes = outer;
+    context_group_set(context, outer);
     context->tick = tick;
     *dynamic = reads;
     for (uint16_t dynamic_index = 0; dynamic_index < group->n_dyn; dynamic_index++)

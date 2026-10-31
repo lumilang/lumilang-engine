@@ -2665,13 +2665,13 @@ static void scene_set_up(s3_t *scene, ctx_t *context, lv_obj_t *object, lumiv_t 
     scene->lay_w = scene->lay_h = -1;
     s3_camera(scene, context, lumiv_get(node, LUMIK_CAMERA));
     const shapes_t *outer = context->shapes;
-    context->shapes = scene->host;
+    context_group_set(context, scene->host);
     LUMIV_FOREACH(child, lumiv_get(node, LUMIK_CHILDREN)) {
         uint16_t at = scene->n_item;
         s3_child(scene, context, child, S3_NONE);
         if (scene->n_item > at) scene->ord[scene->n_ord++] = at;
     }
-    context->shapes = outer;
+    context_group_set(context, outer);
 }
 
 /* @cost O(items x depth x pts x pts + items x cls) per build; items <= S3_ITEMS_MAX (4096), depth <= LUMINODE_MAX_DEPTH (32); as scene_set_up */

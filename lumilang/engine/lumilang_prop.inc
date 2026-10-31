@@ -428,9 +428,9 @@ static lumiv_t bound(const ctx_t *c, lumiv_t v)
         return lumiv_get_name(c->scope, k + 1, len - 1);
     }
     lumiv_t entry, el = ctx_binding_el(c, k, len, &entry);
-    double g;
+    double bound_value;
     if (lumiv_ok(entry)) return el;   /* absent -> caller keeps its default */
-    return lumis_state(c->state, c->scopes, v.s, k, len, ctx_group_local(c, v.s) && shapes_bind_lookup(c->shapes, k, len, &g));
+    return lumis_state(c->state, c->scopes, v.s, k, len, ctx_group_local(c, v.s) && group_bind_lookup(c, k, len, &bound_value));
 }
 
 /* A flag's value: a `$` binding or an `expr`, then its comparison if it has one. */
@@ -877,7 +877,7 @@ LUMILANG_HOT static bool bound_group(const ctx_t *c, lumiv_t v, double *out)
 {
     unsigned glen = 0;
     const char *name = state_binding(v) && ctx_group_local(c, v.s) && !repeat_bound(c, v) ? binding_key(v, &glen) : NULL;
-    return name && shapes_bind_lookup(c->shapes, name, glen, out);
+    return name && group_bind_lookup(c, name, glen, out);
 }
 
 /* The kinds whose anim_target packs their repeat instance instead of a sweep. */

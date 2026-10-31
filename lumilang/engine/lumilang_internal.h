@@ -342,6 +342,26 @@ _Static_assert(LUMIK_LANDSCAPE - LUMIK_ROUND == N_CLASSES - 1,
 struct shapes_s;
 struct lumilang_scopes_s;
 
+/* A group reading `tick` eases a named value itself off lv_tick: an lv_anim slot retargeted every frame drifts. @req UI-59 */
+typedef struct { float from, to; uint32_t start, last_ms, ms; uint16_t interval; uint8_t curve; bool self, seeded; } shapes_ease_t;
+
+/* One named value of the group's `binding`: the node, its name, its value this update and its ease. */
+/* `raw`: an eased value's target as the last update that read the state found it, at the ease's own float precision;
+ * a frame reads the state again only in a group reading `tick`. `read` and `raw` sit in what was tail padding. */
+typedef struct {
+    double v;        // namecheck: ok the existing field
+    shapes_ease_t ease;
+    const char *name;
+    uint16_t h;      // namecheck: ok the existing field
+    uint8_t len;     // namecheck: ok the existing field
+    bool read;
+    float raw;
+} shapes_bind_t;
+
+/* The names of the shapes group a context reads for, as a lower part looks them up: its component scope and its
+ * `binding` slots, which sit in the group's block (context_group_set(), lumilang_shapes.inc). */
+typedef struct { const shapes_bind_t *bind; uint16_t scope; uint8_t count; } shapes_names_t;
+
 typedef struct {
     /* Every bare handle in this struct indexes it. */
     const luminode_doc_t *doc;
@@ -432,6 +452,7 @@ typedef struct {
     bool in_drag;
     /* The `shapes` group being built or updated: its named values and compiled expressions. @req UI-59 */
     const struct shapes_s *shapes;
+    shapes_names_t group_names;   /* the names of `shapes`; context_group_set() writes both */
     /* `tick` for a binding's expression: the frame's clock inside a group, else 0. @req UI-59 */
     uint32_t tick;
 } ctx_t;
@@ -447,7 +468,6 @@ int lumilang_fast_debug(int *eases);
 int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap);
 
 /* Defined in lumilang_shapes.inc. @req UI-59 */
-static bool shapes_bind_lookup(const struct shapes_s *g, const char *name, unsigned len, double *v);
 static void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node);
 static void s3_build(ctx_t *c, lv_obj_t *o, lumiv_t node);   /* lumilang_scene3d.inc: a group with a `camera` */
 static void scale_build(ctx_t *context, lv_obj_t *object, lumiv_t node);   /* lumilang_scale.inc: a `scale` written as a group */
@@ -482,8 +502,6 @@ static bool lumis_state_num(lumiv_t state, const struct lumilang_scopes_s *t, ui
                          bool local, lumis_pm_t *pm, double *v);
 /* Defined in lumilang_document.inc: the screen's or a sheet's table, by its document. */
 static const struct lumilang_scopes_s *lumis_table_of(const luminode_doc_t *doc);
-/* Defined in lumilang_shapes.inc. */
-static uint16_t shapes_scope_of(const struct shapes_s *g);
 
 /* An ease slot's key: the scope, then the repeat instance. @req UI-49 @req UI-58 */
 static inline int32_t ease_key(uint16_t s, int32_t i) { return (int32_t) ((uint32_t) s << 4 | ((uint32_t) i & 15u)); }
@@ -619,7 +637,7 @@ static lumiv_t ctx_binding_el(const ctx_t *c, const char *name, unsigned len, lu
  * scope, and in its own `binding` only where that scope has no prefix. @req UI-58 @req UI-59 */
 static inline bool ctx_group_local(const ctx_t *c, uint16_t s)
 {
-    if (!c->shapes || shapes_scope_of(c->shapes) != LUMIS_INDEX(s)) return false;
+    if (!c->shapes || c->group_names.scope != LUMIS_INDEX(s)) return false;
     unsigned plen;
     lumis_prefix(c->scopes, LUMIS_INDEX(s), &plen);
     return !(c->group_own && plen);
@@ -686,6 +704,30 @@ static struct shapes_s *s_tr_g;
 /* How a key read notes itself into s_tr_g: set by the shapes part, which this layer may not call (a read of the key
  * it hashes is the cycle this breaks). @req CI-31 */
 static void (*s_trace_key_read)(uint16_t s, const char *name, unsigned len, bool local);
+static uint8_t s_tr_bits;   /* what the shape being read read, SHAPES_KEY_* */
+#define SHAPES_KEY_BIND  0x80u      /* it read a name of the group's `binding` */
+static uint8_t s_names_read;  /* which of its group's `binding` names it read, a bit each (0xFF: unknown) */
+
+static uint8_t bind_bit(uint8_t index) { return index < 8 ? (uint8_t) (1u << index) : 0xFFu; }
+
+/* The value of the group's `binding` named `name`, noting the read when the group is the one traced. @req UI-59 */
+/* @cost O(binds) per lookup; binds <= 8 (the schema's shapes binding maxProperties) */
+LUMILANG_HOT static bool group_bind_lookup(const ctx_t *context, const char *name, unsigned length, double *value)
+{
+    const shapes_names_t *names = &context->group_names;
+    for (uint8_t slot = 0; slot < names->count; slot++) {
+        if (names->bind[slot].len == length && !memcmp(names->bind[slot].name, name, length)) {
+            *value = names->bind[slot].v;
+            if (s_tr_g == context->shapes) {
+                s_tr_bits |= SHAPES_KEY_BIND;
+                s_names_read |= bind_bit(slot);
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
 /* Whether `name` is `<as>` or (`*total`) `<as>_total` of the outer repeat whose `as` is node `as`. @req UI-59 */
 static bool outer_name(const luminode_doc_t *d, uint16_t as, const char *name, unsigned len, bool *total)
 {
@@ -720,7 +762,7 @@ static double ctx_lookup_in(const ctx_t *c, uint16_t s, const char *name, unsign
         local = lumiv_ok(lumiv_get_name(c->repeat_binding, name, len));
     }
     double v;
-    if (ctx_group_local(c, s) && (*found = shapes_bind_lookup(c->shapes, name, len, &v))) return v;
+    if (ctx_group_local(c, s) && (*found = group_bind_lookup(c, name, len, &v))) return v;
     if (ctx_memo_num(c, pm, local, found, &v)) {
         if (s_tr_g) s_trace_key_read(s, name, len, local);   /* answered without a key read */
         if (s_rd_on) rd_bucket(pm->bk);
