@@ -57,6 +57,12 @@ _Static_assert(sizeof(((lwjson_stream_parser_t *) 0)->data.str) != sizeof(((lwjs
 #error "lumilang_ids.h has outgrown luminode_t's one-byte key/vocab fields"
 #endif
 
+uint64_t lumilang_fnv64(uint64_t hash, const void *bytes, size_t length)
+{
+    for (size_t index = 0; index < length; index++) hash = (hash ^ ((const uint8_t *) bytes)[index]) * 1099511628211ULL;
+    return hash;
+}
+
 const char *luminode_strerror(luminode_err_t e)
 {
     switch (e) {

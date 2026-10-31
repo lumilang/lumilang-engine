@@ -109,9 +109,7 @@ static bool s_doc_local, s_loading_local;
 /* @cost O(len) per document; len = the document's bytes (kusama 498,713) */
 static uint64_t fingerprint(const char *text, size_t len)
 {
-    uint64_t fp = 1469598103934665603ULL;
-    for (size_t i = 0; i < len; i++) fp = (fp ^ (unsigned char) text[i]) * 1099511628211ULL;
-    return fp;
+    return lumilang_fnv64(LUMILANG_FNV64_BASIS, text, len);
 }
 
 /* fast_patch()'s state until its caller commits it: what it lays out inside reads this, not the old one (#3091). */

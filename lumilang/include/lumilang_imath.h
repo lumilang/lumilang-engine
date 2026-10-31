@@ -25,6 +25,12 @@ static inline uint32_t lumim_fnv(uint32_t h, const void *p, size_t n)
     return h;
 }
 
+#define LUMILANG_FNV64_BASIS 14695981039346656037ULL   /* FNV-1a 64's standard offset basis (0xCBF29CE484222325) */
+
+/* FNV-1a, 64 bits, over `n` bytes from `h`: a document's identity (lumilang.c's fingerprint, the plug_doc.c reader that
+ * must arrive at the same value, the boot document's id and the bench's id). */
+uint64_t lumilang_fnv64(uint64_t hash, const void *bytes, size_t length);   /* one copy, in luminode.c: four callers, no inlined loops */
+
 /* floor(sqrt(v)), bit by bit: no division, no 64 bits. */
 static inline uint32_t lumim_isqrt(uint32_t v)
 {
