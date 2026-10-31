@@ -23,7 +23,6 @@ typedef struct {
 static local_t s_local[LUMILANG_LOCAL_MAX];
 static uint8_t s_n_local;
 static bool s_local_evicted;   /* the store gave a key way since boot: said once */
-static luminode_doc_t *s_local_doc;
 static lv_timer_t *s_settle_timer;
 
 /* @cost O(keys) per call; keys <= LUMILANG_LOCAL_MAX (16) */
@@ -33,10 +32,6 @@ LUMILANG_HOT static local_t *local_find(const char *name, unsigned len)
         if (strlen(l->key) == len && !memcmp(l->key, name, len)) return l;
     return NULL;
 }
-
-#ifndef LUMILANG_READ_TRACE
-static const luminode_doc_t *local_doc(void) { return s_local_doc; }
-#endif
 
 /* @cost O(keys + names) per read; keys <= LUMILANG_LOCAL_MAX (16) as local_find, names = the local tree's members (<= 16) as lumiv_get_name */
 LUMILANG_HOT static lumiv_t local_get(const char *name, unsigned len)

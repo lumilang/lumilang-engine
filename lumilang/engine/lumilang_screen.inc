@@ -225,7 +225,6 @@ static void restore_scroll(lv_obj_t *scr) { walk_keys(scr, 0, restore_one); }
 /* ------------------------------------- a refresh that changed nothing ----- */
 
 /* What produced the screen that is up, so rendering it again is nothing: a rebuild between a press and its release loses the tap; DEV-9 rebuilds from the retained document. */
-static lv_obj_t *s_tracked_scr;        /* NULL when this file has no screen */
 static int32_t s_key_w, s_key_h, s_key_bar;
 static int s_key_dpi;
 static float s_key_scale;

@@ -477,9 +477,6 @@ static __attribute__((unused)) bool (*s_scene_hit)(lumiv_t names, int32_t x, int
 static bool (*s_scene_retheme)(lv_obj_t *o);
 static bool s3_patch(lv_obj_t *o, lumiv_t state, int *moved);
 static void shapes_track(const ctx_t *c, lumiv_t v, double now);
-/* Defined in lumilang_motion.inc: a binding's `ease` as a motion, its follow period stepped. @req UI-49 */
-static lumilang_motion_t ease_motion_of(lumiv_t spec, uint32_t *last_ms, uint16_t *interval_ms);
-static lumilang_curve_t ease_curve_of(lumiv_t spec);
 static void shapes_snap_forget(struct shapes_s *g);
 
 /* Defined in lumilang_scope.inc: a name read in a component scope. @req UI-58 */
@@ -494,8 +491,6 @@ _Static_assert(sizeof(lumis_pm_t) == 12, "a memo slot is 12 B");
 static lumis_pm_t *lumis_pm_slot(const struct lumilang_scopes_s *t, const lumiexpr_t *x, uint16_t s, const char *name);
 static bool lumis_state_num(lumiv_t state, const struct lumilang_scopes_s *t, uint16_t s, const char *name, unsigned len,
                          bool local, lumis_pm_t *pm, double *v);
-/* Defined in lumilang_document.inc: the screen's or a sheet's table, by its document. */
-static const struct lumilang_scopes_s *lumis_table_of(const luminode_doc_t *doc);
 
 /* An ease slot's key: the scope, then the repeat instance. @req UI-49 @req UI-58 */
 static inline int32_t ease_key(uint16_t s, int32_t i) { return (int32_t) ((uint32_t) s << 4 | ((uint32_t) i & 15u)); }
@@ -522,14 +517,6 @@ LUMIV_INLINE lumiv_t cls_node(const ctx_t *c, int i)
 
 /* The `dragging` interaction state: LVGL's first user state. @req UI-57 */
 #define LUMILANG_STATE_DRAGGING LV_STATE_USER_1
-/* Defined in lumilang_local.inc: a key the device wrote itself, read before the
- * server's state. @req UI-57 */
-static lumiv_t local_get(const char *name, unsigned len);
-#ifndef LUMILANG_READ_TRACE
-static const luminode_doc_t *local_doc(void);   /* the device's own keys as one document, NULL with none */
-#endif
-static void local_clear(void);
-static void local_on_server(const luminode_doc_t *st);
 /* What the parts below ask of lumilang.c's patch pass: lumilang.c fills the table, so none of them calls up into it. @req CI-31 */
 typedef struct {
     bool (*local_patch)(bool finger, bool flips);   /* patch_local() */
@@ -537,13 +524,6 @@ typedef struct {
     void (*ease_frame)(void *slot, int32_t eased);  /* ease_exec_cb() */
 } patch_hooks_t;
 static const patch_hooks_t s_patch_hooks;   /* defined in lumilang.c, once its functions are */
-/* Defined in lumilang_stamp.inc: the `shared` keys of the document on the glass and what was admitted for them. @req PRO-7 */
-static void shared_set(lumiv_t arr);
-static bool shared_pending(void);
-/* Defined in lumilang_global.inc: a name a document declares in `globals`, read from the host. @req UI-89 */
-static bool global_of(lumiv_t decl, const char *name, unsigned len, lumiv_t *out);
-static bool global_is(lumiv_t decl, const char *name, unsigned len);
-static void global_before_build(lumiv_t decl, uint64_t fp, bool screen);
 #if PANEL_PYTHON
 /* The document's `script` (lumilang_python.inc), passed in by lumilang_python_up(); NULL until then. @req PLG-102 */
 typedef enum { PYTHON_STOP, PYTHON_START, PYTHON_VERB } python_event_t;
@@ -551,21 +531,6 @@ static void (*s_python_hook)(python_event_t event, const char *verb);
 static bool s_python_emitting;   /* a script's own emit: never dispatched back to it */
 static bool s_python_pending;    /* a new document is going up: its script starts once it is adopted */
 #endif
-/* Defined in lumilang_set.inc. @req UI-57 */
-static void on_set(lv_event_t *e);
-static bool set_report(lv_obj_t *obj, lv_event_code_t code, const char *verb);
-static bool swipe_set(uintptr_t ud, const char *verb);
-/* Defined in lumilang_drag.inc. */
-static void drag_stop(void);
-static bool apply_drag(ctx_t *c, lv_obj_t *o, lumiv_t node);
-static bool drag_readout(const ctx_t *c, lumiv_t binding, double v, char *buf, size_t cap);
-/* Defined in lumilang_hit.inc. @req UI-88 */
-static void apply_hit(ctx_t *c, lv_obj_t *o, lumiv_t node);
-/* Defined in lumilang_zone.inc. */
-static void apply_zone(ctx_t *c, lv_obj_t *o, lumiv_t zone);
-static void zone_install(void);
-/* Defined in lumilang_press.inc. */
-static bool press_answer(lv_event_t *e);
 
 /* A host test's record of every state key read, prefix then name; nothing else defines it. @req UI-58 */
 #ifdef LUMILANG_READ_TRACE
@@ -578,8 +543,7 @@ void lumilang_read_trace(const char *pre, unsigned plen, const char *name, unsig
 /* A binding carrying its own `ease` (UI-49). */
 static inline bool lumiv_eased(lumiv_t v) { return lumiv_ok(lumiv_get(v, LUMIK_EASE)); }
 
-/* Defined in lumilang_motion.inc: an eased binding's value now, retargeted on a new `raw`. @req UI-49 */
-static double ease_live(uint16_t binding, int32_t inst, double raw);
+/* Defined in lumilang_motion.inc: an eased binding's value now. @req UI-49 */
 static double ease_name(uint16_t entry, int32_t inst, lumiv_t el);
 
 /* The state key a `$` binding names, else NULL with `*len` 0. */
@@ -643,6 +607,12 @@ static bool expr_param(const ctx_t *c, uint16_t s, const char *name, unsigned le
 /* Defined in lumilang_scope.inc: an unrolled copy's numbers. */
 static bool lumis_counted(const struct lumilang_scopes_s *t, uint16_t s, int32_t *i, int32_t *total);
 #define LUMIS_EXPR_DEPTH 8   /* params within params, as components nest */
+
+/* The keys the device wrote itself, held as one document, NULL with none (lumilang_local.inc): a memoised read compares against it. @req UI-57 */
+static luminode_doc_t *s_local_doc;
+#ifndef LUMILANG_READ_TRACE
+static const luminode_doc_t *local_doc(void) { return s_local_doc; }
+#endif
 
 #ifndef LUMILANG_READ_TRACE
 /* One number per run of reads against the same state and device-key parses: a new one whenever either changes. */

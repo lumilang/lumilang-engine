@@ -13,6 +13,64 @@
  * arena. @req CAP-5 */
 typedef struct names_s { char *buf; size_t cap, at; unsigned numbered; } names_t;
 
+#define XP_DEPTH  8     /* SPEC: components nest at most 8 deep */
+#define XP_PREFIX 96    /* the longest scope prefix, "ch1.eq.lo." */
+#define LUMIS_MAX    2047  /* an ease slot keys a scope in 11 bits */
+
+typedef struct {                  /* 16 B; index 0 is the document scope */
+    uint16_t node, def, params;   /* instance node, its definition's root and `params`; a copy: its repeat, 0, 0 */
+    uint16_t classes;             /* its definition's `classes`, 0 none @req UI-69 */
+    uint16_t caller, pre;         /* the enclosing scope; the prefix's offset in the table's text */
+    uint8_t  plen;                /* < XP_PREFIX */
+    uint8_t  sub, total;          /* an unrolled copy's index and count, valid only while `copy` */
+    uint8_t  depth : 4;           /* <= XP_DEPTH */
+    uint8_t  bare : 1;            /* made inside a param's default: its caller reads no param */
+    uint8_t  copy : 1;            /* `sub`/`total` hold a repeat-of-instances' own copy: no sign bit is left to say so */
+} lumilang_scope_t;
+_Static_assert(sizeof(lumilang_scope_t) == 16, "lumilang_scope_t is 16 B on every target");  /* LUMILANG_REPEAT_MAX_COUNT's uint8_t fit is asserted once, at its #define (lumilang_internal.h) */
+
+/* An `expr` compiled once per distinct text of the document - its pool offset `off`, as luminode interns equal strings -
+ * and read by every template node with that text and every instance; its literals in its own block. */
+#define LUMIS_TEXT_NONE 0xFFFFu   /* a text held in its node, not the pool: compiled for its node alone */
+typedef struct { uint16_t off; lumiexpr_t e; lumiexpr_lit_t lit[]; } lumis_expr_t;
+typedef struct { uint16_t h, k; } lumis_xref_t;   /* template node `h` reads compile `k`; sorted by `h` */
+
+/* What a name read in a scope resolved to, kept once per (scope, name id) for every table expression that reads it:
+ * a resolution depends on nothing else. Entries live in chunks that never move, so a slot handed out stays put across
+ * a nested lookup that adds one; `idx` is an open-addressed index of entry number + 1. Every id here is held by a
+ * template of this table's expressions, which the table outlives none of. @req UI-84 */
+#define LUMIS_MEMO_CHUNK 4
+typedef struct { lumis_pm_t pm; uint16_t s, id; } lumis_memo_t;
+typedef struct { uint16_t n, n_chunk, cap; uint16_t *idx; lumis_memo_t **chunk; } lumis_memos_t;
+
+/* One heap block per document: `n` scopes, then their prefixes from byte `text`;
+ * `x` the expressions a shapes group compiled, shared by its instances (grown on
+ * use, the one mutable part). `rewrites`: the document has `components`, so its
+ * names are spelled by their scopes; else scope 0 alone and names read as written. */
+typedef struct lumilang_scopes_s {
+    uint16_t n, text, n_x, n_u;   /* x and u hold n_x and n_u rounded up to their step (lumis_grow()) */
+    bool rewrites;
+    bool sizes_own;               /* proven: no class of the document states a size (shapes_drop_defaults()) */
+    uint32_t names;               /* the arena bytes the names its scopes compose take */
+    lumiv_t globals;                 /* the document's `globals`: the host keys it reads (UI-89) */
+    lumis_xref_t *x;                 /* node -> compile, n_x of them, by node */
+    lumis_expr_t **u;                /* the compiles, n_u of them; each its own block: an eval in flight holds a pointer across a compile */
+    lumis_memos_t *memo;             /* the name memo, made on first use */
+    lumilang_scope_t s[];
+} lumilang_scopes_t;
+
+/* A document a widget writes for itself and builds from, and its table: a scale's ticks and numbers (lumilang_scale.inc).
+ * One for every widget that wrote the same text, its compiled expressions with it; freed with the last. @req UI-31 */
+typedef struct lumilang_fragment_entry {
+    luminode_doc_t *doc;
+    lumilang_scopes_t *scopes;
+    struct lumilang_fragment_entry *next;
+    uint64_t print;                /* the text's fingerprint() */
+    uint32_t length;               /* and its length */
+    uint16_t holders;
+} lumilang_fragment_t;
+static lumilang_fragment_t *s_fragments;
+
 /* An luminode document owns its compact strings, so a parsed_t is self-contained.
  * Everything that can refuse a document without looking at the pool happens in
  * adopt_doc(), because lumilang_load() has to know before it has given anything
@@ -36,6 +94,7 @@ static const lumilang_scopes_t *s_scopes_building;
 /* A verb bound from an each item points into the state, so the state lives as
  * long as the widgets that can emit it. */
 static luminode_doc_t *s_doc_owned, *s_state_owned;
+static lv_obj_t *s_tracked_scr;   // namecheck: ok moved from lumilang_screen.inc with its uses; the screen the held document built, NULL with none
 static names_t *s_names_owned;   /* one lifetime with the trees: parsed_t */
 static lumilang_scopes_t *s_scopes_owned;
 /* The globals the document on the glass declares (UI-89); a field read, so this part calls nothing of lumilang_scope.inc. */

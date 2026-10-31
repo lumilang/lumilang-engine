@@ -819,7 +819,6 @@ static uint32_t s_keys_skipped, s_keys_missed;   /* test-only: lumilang_keys_deb
 static bool s_keys_verify;                       /* test-only: lumilang_keys_debug_verify() */
 static bool s_lumip_unpatchable;
 static bool s_lumip_describes_screen;
-static void lumip_anims_stop(void);
 
 /* Whether `v` reads the STATE rather than a literal or a `.item`. The one
  * predicate deciding what is recorded, and the same question bound() asks. */
@@ -968,9 +967,6 @@ static bool lumip_scoped(void)
     s_lumip_scope = lumilang_calloc((size_t) s_cap_fp, sizeof *s_lumip_scope);
     return s_lumip_scope != NULL;
 }
-
-/* Defined in lumilang_motion.inc: a patch table's animations stopped, before a rebuild frees what they touch. */
-static void lumip_drop(lumip_entry_t *t, int n);
 
 /* Whether one more entry fits: under the cap, in the table (grown when full) and, for a scoped binding, in the scope table. */
 static bool patch_entry_room(lumiv_t binding)

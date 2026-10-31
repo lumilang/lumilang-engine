@@ -72,8 +72,12 @@ LUMILANG_HOT_BEGIN
 #include "lumilang_expr.inc"
 LUMILANG_HOT_END
 #include "lumilang_expr_pool.inc"
-#include "lumilang_scope.inc"
 #include "lumilang_document.inc"
+#include "lumilang_claim.inc"
+#include "lumilang_stamp.inc"
+#include "lumilang_global.inc"
+#include "lumilang_local.inc"
+#include "lumilang_scope.inc"
 #include "lumilang_theme.inc"
 #include "lumilang_prop.inc"
 #include "lumilang_layout.inc"
@@ -104,9 +108,15 @@ LUMILANG_HOT_END
 #include "lumilang_toggle.inc"
 #include "lumilang_button.inc"
 #include "lumilang_image_object.inc"
+#include "lumilang_motion.inc"
 #include "lumilang_style.inc"
 #include "lumilang_report.inc"
+#include "lumilang_set.inc"
 #include "lumilang_action.inc"
+#include "lumilang_press.inc"
+#include "lumilang_hit.inc"
+#include "lumilang_zone.inc"
+#include "lumilang_drag.inc"
 #include "lumilang_trigger.inc"
 #include "lumilang_look.inc"
 
@@ -490,11 +500,6 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     look_stop();
     return LUMILANG_OK;
 }
-
-
-
-/* Ease slots and animated values: after the retained document ease_motion() reads. */
-#include "lumilang_motion.inc"
 
 /* Where the screen is gone or unbuildable; on_screen_deleted() carries the argument for why each of these is safe to let go. */
 /* @cost O(fp + eases + keys + compiles x tmpls + memos) per document; as lumip_anims_stop, trig_forget, local_clear and lumis_free */
@@ -1270,8 +1275,6 @@ static int lumip_check(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c)
     lumip_walk_end(was);
     return r;
 }
-
-static lv_obj_t *drag_obj(void);
 
 /* A widget under `o` that a finger holds (pressed) or whose event is running: removing it is a rebuild's call. */
 /* @cost O(widgets) per call; widgets under one gate, a recursive walk */
@@ -2634,16 +2637,8 @@ void lumilang_reach_hook(bool (*reached)(const char *id, unsigned len), void (*a
     s_reach_after = after;
 }
 
-/* Last, in this order: they drive the patch pass defined above; a call to a later part goes through lumilang_internal.h. */
-#include "lumilang_stamp.inc"
-#include "lumilang_local.inc"
-#include "lumilang_global.inc"
-#include "lumilang_press.inc"
-#include "lumilang_set.inc"
-#include "lumilang_hit.inc"
-#include "lumilang_zone.inc"
-#include "lumilang_drag.inc"
-#include "lumilang_scene3d.inc"   /* after lumilang_local.inc, whose keys a lead writes; lumilang_build.inc and the patch pass reach it through lumilang_internal.h */
+/* Last: it drives the patch pass defined above; an earlier part reaches it through lumilang_internal.h. */
+#include "lumilang_scene3d.inc"
 
 /* @cost O(fp x names + groups x shapes x ptx x instr) per host feed; as fast_patch */
 int lumilang_values_apply(void)

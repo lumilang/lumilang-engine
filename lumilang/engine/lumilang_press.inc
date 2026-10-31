@@ -7,37 +7,9 @@
 typedef void (*press_drag_run_t)(lv_obj_t *drag, lv_event_code_t code, void *handle);
 
 static struct {
-    bool claimed;                /* this press became a drag: a child's click is not a tap */
     lv_event_cb_t drag_callback; /* the handler press_add_drag() registered; NULL until a drag is built */
     press_drag_run_t drag_run;   /* the body of the drag callback, which a handed-over tap's press runs without an event */
 } s_press;
-
-static void press_claim(bool on)
-{
-    s_press.claimed = on;
-}
-
-static void press_unclaim_cb(void *unused)
-{
-    (void) unused;
-    press_claim(false);
-}
-
-/* The claim outlives the release by one timer pass, which is when LVGL delivers that release's CLICKED. */
-static void press_unclaim_later(void)
-{
-    lv_async_call(press_unclaim_cb, NULL);
-}
-
-/* Asked by each tap and hold listener (any other event is its own): silent under a drag that claimed the press; a hold that answers ends it, so LVGL sends no CLICKED and a drag under it gets PRESS_LOST. */
-static bool press_answer(lv_event_t *e)
-{
-    lv_indev_t *in = lv_indev_active();
-    lv_event_code_t code = lv_event_get_code(e);
-    bool mine = !s_press.claimed || (code != LV_EVENT_CLICKED && code != LV_EVENT_LONG_PRESSED);
-    if (mine && code == LV_EVENT_LONG_PRESSED && in) lv_indev_wait_release(in);
-    return mine;
-}
 
 /* `callback` becomes `object`'s drag handler, the one press_answers() looks for; `run` is its body. */
 static void press_add_drag(lv_obj_t *object, void *user_data, lv_event_cb_t callback, press_drag_run_t run)

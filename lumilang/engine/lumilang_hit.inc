@@ -172,7 +172,8 @@ static bool hit_items_attach(lv_obj_t *object, lumiv_t node)
 #endif
 
 /* @cost O(pieces x pts^2) per node build; as hit_compile */
-static void apply_hit(ctx_t *c, lv_obj_t *o, lumiv_t node)
+/* Forced into build_self(): the inliner leaves it out of line when this part precedes the build part, 0.3 KB of xtensa text. */
+static inline __attribute__((always_inline)) void apply_hit(ctx_t *c, lv_obj_t *o, lumiv_t node)   // namecheck: ok the signature's own parameter names
 {
     lumiv_t hit = lumiv_get(node, LUMIK_HIT);
 #ifndef LUMILANG_LVGL_MOCK

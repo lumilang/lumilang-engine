@@ -13,7 +13,7 @@ edit its entry in the same commit.
 
 - `lumilang.c` is one translation unit: the `.inc` parts are `#include`d in
   roughly dependency order (a use before its definition has a forward declaration, see Layers),
-  `lumilang.c`'s own entry points come after them, `lumilang_motion.inc` mid-file, the input parts and `lumilang_scene3d.inc` last.
+  `lumilang.c`'s own entry points come after them and `lumilang_scene3d.inc` last.
 - A document goes `luminode` (parse) → `lumilang_scope` (components)
   → `lumilang_build` (widgets) → the patch pass in `lumilang.c` (state to widgets);
   `lumilang_look`, `lumilang_trigger`, `lumilang_motion`, `lumilang_drag` animate what it built;
@@ -33,11 +33,11 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 
 | # | layer | parts |
 |---|---|---|
-| 0 | base | `lumilang_display.inc` `lumilang_theme.inc` `lumilang_line_geom.inc` `lumilang_image_bin.inc` `lumilang_stamp.inc` |
+| 0 | base | `lumilang_display.inc` `lumilang_theme.inc` `lumilang_line_geom.inc` `lumilang_image_bin.inc` `lumilang_claim.inc` `lumilang_stamp.inc` |
 | 1 | value | `lumilang_expr.inc` `lumilang_expr_num.inc` `lumilang_expr_pool.inc` `lumilang_scope.inc` `lumilang_document.inc` `lumilang_prop.inc` `lumilang_layout.inc` `lumilang_local.inc` `lumilang_global.inc` |
 | 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_paint.inc` `lumilang_native.inc` `lumilang_arc.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_shadow.inc` `lumilang_bar.inc` `lumilang_icons.inc` `lumilang_slider.inc` `lumilang_text.inc` `lumilang_toggle.inc` `lumilang_button.inc` `lumilang_image_object.inc` |
 | 3 | look | `lumilang_style.inc` `lumilang_motion.inc` `lumilang_trigger.inc` `lumilang_look.inc` |
-| 4 | input | `lumilang_press.inc` `lumilang_report.inc` `lumilang_action.inc` `lumilang_set.inc` `lumilang_hit.inc` `lumilang_zone.inc` `lumilang_drag.inc` |
+| 4 | input | `lumilang_report.inc` `lumilang_set.inc` `lumilang_action.inc` `lumilang_press.inc` `lumilang_hit.inc` `lumilang_zone.inc` `lumilang_drag.inc` |
 | 5 | build | `lumilang_input.inc` `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scale.inc` `lumilang_scene3d.inc` `lumilang_ink.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_text_value.inc` `lumilang_budget.inc` `lumilang_focus.inc` `lumilang_layer.inc` `lumilang_screen.inc` |
 | 6 | entry | `lumilang.c` `lumilang_python.inc` |
 
@@ -58,8 +58,12 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_expr.inc` — the expression evaluator `lumilang_expr.h` describes, and the keys one evaluation has read (`s_xr`), which `lumilang_scope.inc`'s lookup fills; not property lookup, any widget, or the maths (`lumilang_math.h`).
 - `lumilang_expr_num.inc` — the evaluator's arithmetic in Q16 fixed point: rounding, holding at 2^46, the operators and functions, the opcode kinds and rand's hash, included by `lumilang_expr.inc` after its opcode enum; not parsing.
 - `lumilang_expr_pool.inc` — the interning pool a line's point expressions share; not their desugar or evaluation.
-- `lumilang_scope.inc` — component scopes: building an instance from its definition and reading a name through its scope, and the fragment (a widget's own document with its table) one scale writes, made once for every scale of the same text; not a widget.
-- `lumilang_document.inc` — the documents held: the screen's with its state and scopes, the one being built, a sheet's, and `parsed_t`; the live-state reads over them and the document fingerprint; not building or patching one.
+- `lumilang_document.inc` — the documents held: the screen's with its state and scopes, the one being built, a sheet's, and `parsed_t`; the scope table's and the fragment's types and the screen they built (`s_tracked_scr`); the live-state reads over them and the document fingerprint; not building or patching one.
+- `lumilang_claim.inc` — a press that became a drag: the claim, its release one timer pass late, and `press_answer`, which a tap or hold asks before it answers; not which nodes answer a press (`lumilang_press.inc`).
+- `lumilang_stamp.inc` — the stamp rule for a document's `shared` keys (PRO-7): the clock, one record per key, `lumilang_stamp_admit` / `lumilang_stamp_emit`; not the local store, which it tells when to give way.
+- `lumilang_global.inc` — keys the host feeds (`s_global`), read where a document declares them in `globals`; not the patch a moved one triggers (`lumilang_values_apply`, in `lumilang.c`) and not a key a document writes.
+- `lumilang_local.inc` — keys the device wrote itself (`s_local`), read before the server's state; not the `set` action or a gesture.
+- `lumilang_scope.inc` — component scopes: building an instance from its definition and reading a name through its scope, and the fragment (a widget's own document with its table) one scale writes, made once for every scale of the same text; not their table's types (`lumilang_document.inc`) or a widget.
 - `lumilang_theme.inc` — mixed: split pending
   - colour token, font role, display scale
   - per-device seed and its random source
@@ -75,18 +79,18 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_line_geom.inc` — a `line`'s state, points, box and projection; not point expressions or painting.
 - `lumilang_line_expr.inc` — a `line`'s point expressions: unit desugar, name classes, lookup, apply; not the pool.
 - `lumilang_dial.inc` — scale ticks, needle placement and a loop's wrap; not an arc or painting a line.
+- `lumilang_paint_math.h` — a fill's pixel as a function of its place in the box, in 32-bit integers, LVGL-free; not where the pixel goes.
 - `lumilang_flow.inc` — `flow` particles along a line; not the line's own stroke.
 - `lumilang_route.inc` — glue between routed lines and `theme/lumilang_route.c`; not the router itself.
 - `lumilang_poly_raster.inc` — a polygon's one-pass fill by covered area, straight into the layer's buffer; not which edges it shares.
 - `lumilang_paint.inc` — a node's own fill: the keys a class states for it, its draw before the node's border and children, and what retheme and the dump read of it; not the pixel arithmetic (`lumilang_paint_math.h`) or a polygon's fill. `LUMILANG_FILL` 0/1/2 leaves the whole fill, the conic ramp and patterns out of an image (stubs at 0).
-- `lumilang_paint_math.h` — a fill's pixel as a function of its place in the box, in 32-bit integers, LVGL-free; not where the pixel goes.
 - `lumilang_native.inc` — the base every kind LumiLang draws itself is made from: the kind record its class heads, one event route, one value interface and its map to a range in 64 bits, the repaint of what moved, the eases and press look the kinds share; not a kind's own drawing or input.
 - `lumilang_arc.inc` — the object an `arc` becomes: its value, track, drawing, the finger turning it, and what a class says of it; not a key's step (`lumilang_focus.inc`) or an eased value (`lumilang_motion.inc`).
+- `lumilang_shadow_math.h` — a shadow's alpha as a function of its place and the shape's distance, in 32-bit integers, LVGL-free; not where the pixel goes.
 - `lumilang_cache.inc` — `cache`: a surface copied once into PSRAM and blitted, and the copies shapes groups keep; the invalidation hook LVGL calls, which also drops what a fresh gate invalidates; not drawing a node.
 - `lumilang_line_frame.inc` — a `line`'s layout, the repaint it marks, settle, trend push and free; not pixels or the frame hook (`lumilang.c`).
 - `lumilang_line_draw.inc` — a `line`'s fill and stroke pixels, clipping, draw callback and the style that sets them; not layout or repaint marking.
 - `lumilang_shadow.inc` — a node's soft shadow or glow outside its box: the keys a class states, its draw beneath the node's own pixels (a box's, a line's capsule, an outline's hull), the room it asks for and its repaint; not the arithmetic (`lumilang_shadow_math.h`). `LUMILANG_SHADOW` 0 leaves it out.
-- `lumilang_shadow_math.h` — a shadow's alpha as a function of its place and the shape's distance, in 32-bit integers, LVGL-free; not where the pixel goes.
 - `lumilang_image_bin.inc` — an LVGL binary image: its header, the formats taken, the bytes a header promises; not a node or a store.
 - `lumilang_bar.inc` — the object a `bar` becomes: its value and range, the fill drawn and clipped as lv_bar drew it, the span a moved value repaints; not an eased value (`lumilang_motion.inc`) or a class's gradient (`lumilang_style.inc`).
 - `lumilang_icons.inc` — the icon store a name is asked of, lumilang's own RAM store, reclaim on the UI task; not the `image` node.
@@ -95,13 +99,19 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_toggle.inc` — the object a `toggle` becomes: its track and knob drawn, the knob's slide, the look it took from lv_switch; not what a tap reports (`lumilang_action.inc`) or the checked state's patch (`lumilang.c`).
 - `lumilang_button.inc` — the object a `button` becomes: a host for its children with LumiLang's press look; not what a tap reports (`lumilang_action.inc`) or its colours (`lumilang_build.inc`).
 - `lumilang_image_object.inc` — the object an `image` becomes: lv_image's fit, turn, scale and draw on a plain object, and the scaled copy drawn in place; not where a picture comes from (`lumilang_image.inc`).
+- `lumilang_motion.inc` — eased bindings and animated values (the ease slots' sweeps), and the patch table's animations stopped and its table fitted; not looks.
 - `lumilang_style.inc` — mixed: split pending
   - what a style class paints onto a widget
   - style-refresh batching a build runs inside
 - `lumilang_report.inc` — the report of an event to the host: its listener (`lumilang_on_event`), whether the document it came from shipped with the host, and the one function every verb and value goes through; not what makes an event (`lumilang_action.inc`, `lumilang_set.inc`, `lumilang_drag.inc`).
+- `lumilang_set.inc` — the `set` action a tap fires and the `emit` that reports it; not a drag.
 - `lumilang_action.inc` — mixed: split pending
   - the LVGL callbacks a verb becomes; emit and value callbacks; swipes
   - the names arena ids, notes and verbs are copied into
+- `lumilang_press.inc` — which nodes answer a press (a drag's, a hold's, a tap's, a `set`) and the handler every drag node carries; not the claim a drag makes (`lumilang_claim.inc`), the drag, the tap or the grab area.
+- `lumilang_hit.inc` — a node's `hit` shape: the pieces compiled once into a blob, `LV_EVENT_HIT_TEST` answering from it; not a grab pad (a shaped node takes none).
+- `lumilang_zone.inc` — a widget's pressable area: `grab`, `zone.pad`, exclusions, the pad redirect, a tap's press handed to the drag under it, the dump's `hit` and `pad`; not the drag itself.
+- `lumilang_drag.inc` — the drag gesture: press, move, release, its ease and readout; not a grab area or local storage.
 - `lumilang_trigger.inc` — mixed: split pending
   - fade-through of picked content (`pick`, swap)
   - the clock every look runs on and `lumilang_look.inc`'s build hooks
@@ -125,15 +135,6 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_layer.inc` — a document's overlays: sheet and scrim on the top layer; not a screen.
 - `lumilang_focus.inc` — the keypad's focus: stops, tree order, sheet and group confinement, scroll into view, slider edit mode, a key role's move; not the ring's paint (`lumilang_style.inc`) or the keys' scheme (`keyscheme.c`).
 - `lumilang_budget.inc` — what a document costs before it is built and what an over-budget pool does; not building.
-- `lumilang_motion.inc` — eased bindings and animated values (the ease slots' sweeps), and the patch table's animations stopped and its table fitted; not looks.
-- `lumilang_stamp.inc` — the stamp rule for a document's `shared` keys (PRO-7): the clock, one record per key, `lumilang_stamp_admit` / `lumilang_stamp_emit`; not the local store, which it tells when to give way.
-- `lumilang_local.inc` — keys the device wrote itself (`s_local`), read before the server's state; not the `set` action or a gesture.
-- `lumilang_global.inc` — keys the host feeds (`s_global`), read where a document declares them in `globals`; not the patch a moved one triggers (`lumilang_values_apply`, in `lumilang.c`) and not a key a document writes.
-- `lumilang_press.inc` — press ownership: which one gesture a press is (a drag's, a hold's, a tap's), the handler every drag node carries and which nodes answer one; not the drag, the tap or the grab area.
-- `lumilang_set.inc` — the `set` action a tap fires and the `emit` that reports it; not a drag.
-- `lumilang_hit.inc` — a node's `hit` shape: the pieces compiled once into a blob, `LV_EVENT_HIT_TEST` answering from it; not a grab pad (a shaped node takes none).
-- `lumilang_zone.inc` — a widget's pressable area: `grab`, `zone.pad`, exclusions, the pad redirect, a tap's press handed to the drag under it, the dump's `hit` and `pad`; not the drag itself.
-- `lumilang_drag.inc` — the drag gesture: press, move, release, its ease and readout; not a grab area or local storage.
 - `lumilang_scene3d.inc` — a `shapes` group with a `camera`: its 3D items projected, culled, shaded, sorted, drawn and pressed on the panel, and the scene limits; not a 2D shape.
 - `lumilang_python.inc` — a document's `script` (PLG-102, only under PANEL_PYTHON): its start, stop, frame timer and the state it reads and writes; not the interpreter (`plugin/caps/cap_python`).
 - `lumilang_drag_math.h` — a drag's arithmetic, LVGL-free, its polar read in integers from the pixel offsets; not gesture state or a grab area.

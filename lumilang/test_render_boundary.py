@@ -232,6 +232,7 @@ RENDERER = [
     "lumilang/engine/lumilang_motion.inc",
     "lumilang/engine/lumilang_local.inc",
     "lumilang/engine/lumilang_global.inc",
+    "lumilang/engine/lumilang_claim.inc",
     "lumilang/engine/lumilang_press.inc",
     "lumilang/engine/lumilang_set.inc",
     "lumilang/engine/lumilang_drag.inc",
