@@ -397,6 +397,7 @@ DOUBLE = [
     "panel/test/test_ota_screen.c",  # OTA-14: the same fake-LVGL class, the notice read off the faked tree
     "panel/test/test_lumilang_line_points.c",  # UI-50: test_lumilang_action.c's class, a line's drawn points read off the faked draw
     "panel/test/test_lumilang_input.c",  # UI-106: test_lumilang_swipe.c's class, a field tapped and its keyboard read off the faked tree
+    "panel/test/test_lumilang_ease.c",  # UI-49: test_lumilang_swipe.c's class, an eased binding's frames read off the faked tree
     # DEV-49: test_lumilang_action.c's class again. lumilang.render()/lumilang.document() from a dev Python session are asked
     # "is the document I rendered on the tree, and only it" - the probe is the same lv_obj_get_user_data() walked over
     # lv_obj_get_child() that lumilang_dump.c and every checker above it use to find a widget, over panel/test's faked
