@@ -116,11 +116,6 @@ uint32_t lumilang_motion_reveal_delay_ms(lumilang_display_t display, uint32_t in
     return d > latest ? latest : d;
 }
 
-const char *lumilang_motion_role_name(lumilang_motion_role_t role)
-{
-    return (unsigned) role < LUMILANG_MOTION_ROLE_COUNT ? LUMILANG_MOTION_ROLES[role].name : "?";
-}
-
 bool lumilang_motion_role_from(const char *s, lumilang_motion_role_t *out)
 {
     for (unsigned i = 0; i < LUMILANG_MOTION_ROLE_COUNT; i++) {

@@ -66,16 +66,6 @@ typedef struct {
     const char *nav;
 } lumilang_screen_t;
 
-/* Once, before the first load: the screen, the random seed (0 is 1), the widget ceiling (0: derived from the LVGL
- * pool), and device pixels per document pixel (1 or 2, honoured where LUMILANG_DENSITY is built). */
-typedef struct {
-    lumilang_screen_t screen;
-    uint32_t seed;
-    int max_nodes;
-    int density;
-} lumilang_config_t;
-
-lumilang_err_t lumilang_init(const lumilang_config_t *config);
 /* A change of screen at runtime, as lumilang_screen() with fields changed; the next load lays out for it. */
 void lumilang_set_screen(const lumilang_screen_t *screen);
 lumilang_screen_t lumilang_screen(void);

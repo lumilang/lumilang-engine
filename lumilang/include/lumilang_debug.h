@@ -146,7 +146,7 @@ lv_obj_t *lumilang_node_template(lv_obj_t *obj);
  * role rather than guessed from a box height. @req UI-11 */
 const char *lumilang_font_role(const lv_font_t *f);
 
-/* lumilang_screen_t's fields and lumilang_init()'s one at a time, as the harness's flags set them. */
+/* lumilang_screen_t's fields one at a time, as the harness's flags set them. */
 void lumilang_set_dpi(int dpi);
 int  lumilang_dpi(void);
 void lumilang_set_shape(const char *shape);
@@ -164,7 +164,7 @@ void lumilang_set_seed(uint32_t seed);
 void lumilang_set_density(int d);
 #endif
 
-/* The renderer's one random source, seeded by lumilang_init(): the picture at tick N the same picture twice. */
+/* The renderer's one random source, seeded by lumilang_set_seed(): the picture at tick N the same picture twice. */
 uint32_t lumilang_seed(void);
 uint32_t lumilang_rand(void);
 /* Test-only: patches lumilang_values_apply() made, and the keys registered. */

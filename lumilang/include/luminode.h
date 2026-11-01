@@ -250,7 +250,6 @@ luminode_doc_t    *luminode_stream_finish(luminode_stream_t *s, luminode_err_t *
  * the end of the input for one that ran out. All 0 when accepted. */
 typedef struct { unsigned line, col; size_t offset; } luminode_pos_t;
 luminode_doc_t    *luminode_stream_finish_at(luminode_stream_t *s, luminode_err_t *err, luminode_pos_t *at);
-void            luminode_stream_abort(luminode_stream_t *s);
 /* Member `member` of `doc` (its name and value) into the object `stream` has open at the top, as a parse of its written
  * text adds it, with no text: between a "{" and its "}" fed as text. False once the document is refused. @req CAP-6 */
 bool            luminode_stream_member(luminode_stream_t *stream, const luminode_doc_t *doc, uint16_t member);

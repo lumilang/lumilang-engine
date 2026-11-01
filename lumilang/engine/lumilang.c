@@ -2644,18 +2644,6 @@ int lumilang_values_apply(void)
     return 2;
 }
 
-lumilang_err_t lumilang_init(const lumilang_config_t *config)
-{
-    if (!config) return LUMILANG_ERR_INVALID_ARG;
-    lumilang_set_screen(&config->screen);
-    lumilang_set_seed(config->seed);
-    lumilang_set_max_nodes(config->max_nodes);
-#if LUMILANG_DENSITY
-    lumilang_set_density(config->density);
-#endif
-    return LUMILANG_OK;
-}
-
 void lumilang_set_screen(const lumilang_screen_t *screen)
 {
     if (!screen) return;

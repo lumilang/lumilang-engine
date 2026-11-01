@@ -1186,12 +1186,6 @@ luminode_doc_t *luminode_stream_finish(luminode_stream_t *b, luminode_err_t *err
     return luminode_stream_finish_at(b, err, NULL);
 }
 
-void luminode_stream_abort(luminode_stream_t *b)
-{
-    luminode_err_t ignored;
-    if (b) { fail(b, LUMINODE_E_SYNTAX); luminode_stream_finish(b, &ignored); }
-}
-
 /* The stream parser fed the whole text in one piece. The input may leave as
  * soon as this returns. @req FMT-2 @req CAP-3 @req CAP-5 */
 luminode_doc_t *luminode_parse_at(const char *text, size_t len, luminode_err_t *err, luminode_pos_t *at)

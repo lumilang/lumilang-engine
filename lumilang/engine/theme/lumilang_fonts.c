@@ -113,12 +113,9 @@ static const lv_font_t *const MONO[LUMILANG_MONO_N][6] = {
 #endif
 };
 
+#if LUMILANG_MONO_ALL
 static const char *const MONO_TAG[LUMILANG_MONO_N] = { "T", "D" };
-
-const char *lumilang_mono_tag(int opt)
-{
-    return opt >= 0 && opt < LUMILANG_MONO_N ? MONO_TAG[opt] : "?";
-}
+#endif
 
 static const void *glyph_mono(lv_font_glyph_dsc_t *g, lv_draw_buf_t *buf)
 {

@@ -67,4 +67,3 @@ LV_FONT_DECLARE(mono_d_caption_12)
 /* Fills `out` with option `opt`'s face for CHAIN role `role` (0 display .. 5
  * caption, 6/7 icons), its fallback cut too; false for an index out of range. */
 bool lumilang_mono_face(lv_font_t *out, int opt, int role);
-const char *lumilang_mono_tag(int opt);
