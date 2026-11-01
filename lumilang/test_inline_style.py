@@ -17,10 +17,13 @@ import hashlib
 import json
 import subprocess
 import sys
+import shutil
 import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import panelformat  # noqa: E402
 BIN = HERE / "render_harness" / "build" / "render_harness"
 LUMILANGCHECK = ["node", "--no-warnings", str(HERE.parent / "node_modules" / ".bin" / "lumilangcheck"), "SRC",
               "--manifest", str(HERE / "manifest.example.json")]
@@ -99,6 +102,42 @@ def on_the_node(directory, name, document):
     return json.loads(migrated), json.loads(emitted)
 
 
+def png_hash(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def tooling_draws_panel_format(tmp, migrated, wire):
+    """The example tooling converts a kebab-case document before drawing it (FMT-25): `render.sh` and panelformat give the wire twin's pixels."""
+    src = tmp / "kebab.lumi.json"
+    src.write_text(json.dumps(migrated))
+    drawn = panelformat.emitted(src)
+    if drawn == src:
+        fail("panelformat leaves a kebab-case document as written")
+        return
+    twin = tmp / "wire.lumi.json"
+    twin.write_text(json.dumps(wire))
+    args = ["--size", "320x240", "--dpi", "150", "--shape", "rect", "--display", "colour", "--tick", "0"]
+    want = tmp / "want.png"
+    subprocess.run([str(BIN), "--doc", str(twin), *args, "--out", str(want)], check=True, capture_output=True)
+    root = tmp / "tree"   # render.sh finds the examples, the harness and the checker from its own place
+    (root / "lumilang" / "examples" / "kebab").mkdir(parents=True)
+    shutil.copy(HERE / "examples" / "render.sh", root / "lumilang" / "examples" / "render.sh")
+    shutil.copy(src, root / "lumilang" / "examples" / "kebab" / "kebab.lumi.json")
+    (root / "lumilang" / "examples" / "kebab" / "renders.conf").write_text("320x240 colour 0\n")
+    (root / "lumilang" / "render_harness").symlink_to(HERE / "render_harness")
+    (root / "node_modules").symlink_to(HERE.parent / "node_modules")
+    done = subprocess.run(["sh", str(root / "lumilang" / "examples" / "render.sh"), "kebab"], capture_output=True, text=True)
+    got = root / "lumilang" / "examples" / "kebab" / "kebab.png"
+    if done.returncode or not got.exists():
+        fail(f"render.sh did not draw a kebab-case document: {done.stderr.strip()}")
+    elif png_hash(got) != png_hash(want):
+        fail("render.sh draws a kebab-case document other than its wire twin")
+    direct = tmp / "direct.png"
+    subprocess.run([str(BIN), "--doc", str(src), *args, "--out", str(direct)], check=True, capture_output=True)
+    if png_hash(direct) == png_hash(want):
+        fail("the renderer reads kebab-case itself: the tooling's conversion proves nothing")
+
+
 def sendable(tmp, name, document, want=0):
     r = run(tmp, name, document, LUMILANGCHECK)
     if r.returncode != want:
@@ -139,6 +178,8 @@ def main():
                 fail(f"{name} {display}: paint written on the node draws other than its style")
             if "style" in migrated["root"] or render(tmp, f"{name}-inline", inline, display) == render(tmp, f"{name}-direct", migrated, display):
                 fail(f"{name} {display}: the panel reads paint on a node without the checker's move")
+    migrated, _ = on_the_node(tmp, "tooling", pairs[0][1])
+    tooling_draws_panel_format(tmp, migrated, pairs[0][1])
     bad = copy.deepcopy(doc(True))
     bad["root"]["children"][0]["style"] = {"background_color": "surface_3", "type": "row"}
     sendable(tmp, "refused", bad, want=1)

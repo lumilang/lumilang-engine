@@ -19,7 +19,8 @@ fi
 
 [ $# -gt 0 ] || set -- $(cd "$ROOT/lumilang/examples" && ls */renders.conf | cut -d/ -f1)
 inlined=$(mktemp)
-trap 'rm -f "$inlined"' EXIT
+emitted=$(mktemp)
+trap 'rm -f "$inlined" "$emitted"' EXIT
 
 for name in "$@"; do
     dir=$ROOT/lumilang/examples/$name
@@ -48,6 +49,12 @@ for name in "$@"; do
                 node "$ROOT/node_modules/.bin/lumilanglib" resolve "$doc" --lib "$ROOT/lumilang/lib" \
                     | node "$ROOT/node_modules/.bin/lumilang-format" --stdin json > "$inlined"
                 doc=$inlined
+            fi
+            # A kebab-case key or value is the checker's to convert (FMT-25): draw the panel's format. The renderer reads only that.
+            if grep -Eq '"[A-Za-z0-9]+(-[A-Za-z0-9]+)+"[[:space:]]*:|:[[:space:]]*"[a-z0-9]+(-[a-z0-9]+)+"' "$doc"; then
+                node --no-warnings "$ROOT/node_modules/.bin/lumilangcheck" "$doc" --emit > "$emitted" || {
+                    echo "render.sh: lumilangcheck refuses $src; fix it before drawing it" >&2; exit 1; }
+                doc=$emitted
             fi
         fi
         # A trailing `r` on the size is a round panel. That is a different

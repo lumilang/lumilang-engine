@@ -38,6 +38,8 @@ sys.path.insert(0, str(ROOT / "lumilang" / "fuzz"))
 import fleetboards  # noqa: E402
 from check_examples import chosen, example_dirs, scope_parser  # noqa: E402
 from differential import LumiLangcheck, findings  # noqa: E402
+sys.path.insert(0, str(ROOT / "lumilang"))
+import panelformat  # noqa: E402
 
 RENDERER = ROOT / "lumilang" / "render_harness" / "build" / "render_harness-san"
 EXPECT = HERE / "boards.json"
@@ -55,7 +57,7 @@ def environment():
 
 def render(board, document, state=None):
     """("built" | "refused" | "crash", the verdict or what broke) for one document on one board."""
-    command = [str(RENDERER), "--doc", str(document), *fleetboards.harness_args(board), "--out", os.devnull,
+    command = [str(RENDERER), "--doc", str(panelformat.emitted(document)), *fleetboards.harness_args(board), "--out", os.devnull,
                "--verdict"] + (["--state", str(state)] if state else [])
     try:
         done = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=TIMEOUT,

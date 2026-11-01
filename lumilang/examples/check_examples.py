@@ -126,7 +126,7 @@ def _strays(styles, trees, where):
 # all an --all run opened (traced 2026-10-05, Python and node); ci_classes holds every lumilang/ module a generator imports here.
 # "lumilang-tools/", not the bare path: a bumped submodule pointer is smoked on the representative examples; the daily run takes all.
 SHARED = ("lumilang-tools/", "package.json", "package-lock.json", "lumilang/lib/", "lumilang/manifest.example.json",
-          "lumilang/state.example.json", "lumilang/theme.json", "lumilang/theme.py", "lumilang/components.py")
+          "lumilang/state.example.json", "lumilang/theme.json", "lumilang/theme.py", "lumilang/components.py", "lumilang/panelformat.py")
 
 
 def moved(ref):

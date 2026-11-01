@@ -175,7 +175,6 @@
  "sonos_mixer/sonos_mixer.lumi.json@dis03024h": "check:budget",
  "sonos_mixer/sonos_mixer.lumi.json@esp32-2424s012": "check:budget",
  "sonos_mixer/sonos_mixer.lumi.json@m5dial": "check:budget",
- "stone/stone-marble.lumi.json@m5dial": "render:ESP_ERR_NO_MEM",
  "stone/stone-slate-ink.lumi.json@dis03024h": "check:budget",
  "stone/stone-slate-ink.lumi.json@m5dial": "check:budget",
  "stone/stone-terrazzo-ink.lumi.json@dis03024h": "check:budget",
