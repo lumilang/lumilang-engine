@@ -777,8 +777,9 @@ static void members_close(luminode_stream_t *b, const frame_t *f)
 {
     unsigned n = b->n_members - f->base;
     b->n_members = f->base;
+    if (n < 2u) return;   /* before the pointer is formed: `{}` leaves b->members NULL, and NULL + 0 is undefined (UBSan, the nightly fuzz) */
     member_t *names = b->members + f->base;
-    if (n < 2u || (n <= MEMBERS_FEW ? members_unique_few(b->doc, names, n) : members_unique(b->doc, names, n))) return;
+    if (n <= MEMBERS_FEW ? members_unique_few(b->doc, names, n) : members_unique(b->doc, names, n)) return;
     __atomic_add_fetch(&luminode_duplicates_refused, 1u, __ATOMIC_RELAXED);
     fail(b, LUMINODE_E_DUPLICATE);
 }
