@@ -372,6 +372,16 @@ class's keys, its own `when` included:
 It applies after every class the node's `class` names, including one a `when` patch swaps in,
 so it beats them; a `when` patch cannot set `style` itself. @req UI-52
 
+**Keys are kebab-case, and paint may be written on the node.** A key the language defines that has an underscore
+on the wire (`background_color`, `text_align`, `margin_left`, `scale_mode` ...) is written in kebab-case
+(`background-color`, `text-align`, `margin-left`, `scale-mode`), and `lumilangcheck` reads it as the wire key, so the panel
+and the word table are unchanged; names the author chooses (state keys, parameters, classes, components, ids) and
+enum values with an underscore (`surface_2`, `on_accent`, `space_between`, `to_right`, `ease_in_out`, `tap_outside` ...) are kebab-case too, where the schema gives that key the enum; other values keep their spelling, and snake_case is still read, with a note, until the engine revision. `lumilangcheck` also reads a style key no node kind takes as a property
+(`background-color`, `color`, `border-radius`, `font`, `arc-color` ...) written on a node, or in one of its `when` patches, as that node's `style`,
+and `lumilangcheck --emit` prints the document that way; the panel itself reads only `style`. A key a kind takes itself
+(`width`, `gap`, `padding`, `text-align`, `tint` on an image, `from` on a scale) is written on the node as always, and `from` and `to` on an arc are paint. Said on the node and in
+its `style` both, a key is refused. @req FMT-25
+
 ### A class carries shape as well as look
 
 Besides paint, a style entry may carry the **layout subset** of a `when`

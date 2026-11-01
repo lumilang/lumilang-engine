@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-# @req UI-52
+# @req UI-52 @req FMT-25
 """A node's inline `style` is a nameless class applied after its `class` classes.
 
     python3 lumilang/test_inline_style.py [--keep DIR]
 
 SAME: each document draws the framebuffer of its twin that names the same
-body as a class `x` appended to `class`, in colour and mono. DIFFERENT: dropping
+body as a class `x` appended to `class`, and of its twin with the paint written
+on the node (`lumilangcheck --fix`, then `--emit`; FMT-25), in colour and mono. DIFFERENT: dropping
 the inline style changes the frame, so SAME cannot pass on a renderer that
 ignores `style`. lumilangcheck accepts every document and refuses an inline key
 a class would be refused. Needs `python3 lumilang/render_harness/build.py`.
@@ -23,6 +24,7 @@ HERE = Path(__file__).resolve().parent
 BIN = HERE / "render_harness" / "build" / "render_harness"
 LUMILANGCHECK = ["node", "--no-warnings", str(HERE.parent / "node_modules" / ".bin" / "lumilangcheck"), "SRC",
               "--manifest", str(HERE / "manifest.example.json")]
+LUMILANGCHECK_BIN = LUMILANGCHECK[:3]
 EVERY = ["round", "compact", "regular", "wide", "portrait", "landscape"]
 INLINE = {"background_color": "surface_3", "border_radius": "2mm", "border_color": "accent", "border_width": 2,
           "width": "30mm", "when": {c: {"height": "9mm"} for c in EVERY}}
@@ -87,6 +89,16 @@ def render(tmp, name, document, display):
     return hashlib.sha256(png.read_bytes()).hexdigest()
 
 
+def on_the_node(directory, name, document):
+    """`document` migrated by `lumilangcheck --fix`: (the file's text, what `--emit` prints of it)."""
+    src = directory / f"{name}.lumi.json"
+    src.write_text(json.dumps(document))
+    subprocess.run([*LUMILANGCHECK_BIN, str(src), "--fix"], capture_output=True, text=True)
+    migrated = src.read_text()
+    emitted = subprocess.run([*LUMILANGCHECK_BIN, str(src), "--emit"], capture_output=True, text=True, check=True).stdout
+    return json.loads(migrated), json.loads(emitted)
+
+
 def sendable(tmp, name, document, want=0):
     r = run(tmp, name, document, LUMILANGCHECK)
     if r.returncode != want:
@@ -117,6 +129,16 @@ def main():
                 fail(f"{name} {display}: inline style draws other than its named twin")
             if a == c:
                 fail(f"{name} {display}: inline style changes nothing")
+        migrated, emitted = on_the_node(tmp, f"{name}-node", inline)
+        text = json.dumps(migrated)
+        if "background-color" not in text or "background_color" in text:
+            fail(f"{name}: --fix does not write the keys in kebab-case")
+        sendable(tmp, f"{name}-kebab", migrated)
+        for display in ("colour", "mono"):
+            if render(tmp, f"{name}-inline", inline, display) != render(tmp, f"{name}-emitted", emitted, display):
+                fail(f"{name} {display}: paint written on the node draws other than its style")
+            if "style" in migrated["root"] or render(tmp, f"{name}-inline", inline, display) == render(tmp, f"{name}-direct", migrated, display):
+                fail(f"{name} {display}: the panel reads paint on a node without the checker's move")
     bad = copy.deepcopy(doc(True))
     bad["root"]["children"][0]["style"] = {"background_color": "surface_3", "type": "row"}
     sendable(tmp, "refused", bad, want=1)
