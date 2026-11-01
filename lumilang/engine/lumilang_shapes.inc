@@ -595,9 +595,8 @@ LUMILANG_HOT static shape_t *shape_load(const shapes_t *g, uint16_t k, shape_t *
     }
     one->paint.opa = t->l.opa;
     line_draw_t *ld = &b->ld;
-    uint8_t points = st_points(t);
-    memset(ld, 0, sizeof *ld + points * sizeof ld->pt[0]);   /* pt[] too: the first projection compares with it, as with a calloc'd line's */
-    ld->n = ld->n_alloc = points;
+    memset(ld, 0, sizeof *ld);   /* pt[] after it: the projection writes its n entries */
+    ld->n = ld->n_alloc = st_points(t);
     ld->color = t->l.color;
     ld->fill_color = t->l.fill;
     ld->width = t->l.width;
@@ -2187,19 +2186,19 @@ static void run_look_of(shapes_look_t *look, const shapes_run_t *table, const sh
         *look = *kept;
         return;
     }
-    shape_t as_record;
-    line_draw_t line_room;
+    shape_t as_record = { .ld = NULL };
+    shape_ld_t line_room;
     memset(&as_record, 0, sizeof as_record);
     if (record->flags & ST_BOX) {
         as_record.paint = (shape_paint_t) { .bg = record->b.bg, .border = record->b.border, .bg_opa = record->b.bg_opa, .border_opa = record->b.border_opa,
                                             .opa = record->b.opa, .border_w = record->b.border_w, .radius = record->b.radius };
     } else {
         memset(&line_room, 0, sizeof line_room);
-        line_room.color = record->l.color;
-        line_room.fill_color = record->l.fill;
-        line_room.width = record->l.width;
-        line_room.stroke = record->flags & ST_STROKE;
-        as_record.ld = &line_room;
+        line_room.ld.color = record->l.color;
+        line_room.ld.fill_color = record->l.fill;
+        line_room.ld.width = record->l.width;
+        line_room.ld.stroke = record->flags & ST_STROKE;
+        as_record.ld = &line_room.ld;
         as_record.paint.opa = record->l.opa;
     }
     run_look_make(look, &as_record);
