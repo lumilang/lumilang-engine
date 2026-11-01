@@ -92,6 +92,9 @@
                     {"type": "box", "id": "gr_when_4", "class": "cell"}
                   ] }
             ] }
+        ] },
+      { "type": "row", "id": "gr_repeat", "width": 80, "height": 40, "columns": 2, "padding": 0, "gap": 0, "children": [
+          { "type": "repeat", "count": 4, "children": [ {"type": "box", "id": "gr_repeat_cell", "class": "cell"} ] }
         ] }
     ] }
 }

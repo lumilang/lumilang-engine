@@ -260,10 +260,19 @@ static bool line_is_route(ctx_t *c, lumiv_t node)
         && !lumiv_ok(P(c, node, LUMIK_POINTS)) && !lumiv_ok(P(c, node, LUMIK_NEEDLE)) && !lumiv_ok(P(c, node, LUMIK_TICKS));
 }
 
+/* Each instance's children take cells, as build_repeat() places them. */
+/* @cost O(count x kids) per repeat; count <= 255, kids = the repeat's children */
+static void grid_place_repeat(ctx_t *context, lumiv_t repeat, int columns, int *row, int *column)
+{
+    int placed_row, placed_col;
+    for (int instance = repeat_count(repeat); instance > 0; instance--)
+        LUMIV_FOREACH(part, lumiv_get(repeat, LUMIK_CHILDREN)) grid_place(row, column, grid_span_of(context, part, columns), columns, &placed_row, &placed_col);
+}
+
 /* Counted the same way build() will place them - hidden children and a route
  * take no cell, an `each` counts once per item, at most `each_room` - or the last row lands in a
  * track that is not there. @req UI-16 */
-/* @cost O(children x (texts + instr)) per grid; children = the node's, or its `each` items <= each_room; truthy() of each child's `hidden`, as truthy */
+/* @cost O(children x (texts + instr)) per grid; children = the node's, or its `each` items <= each_room; truthy() of each child's `hidden`, as truthy; bounded: a repeat places count x its children, count <= 255 */
 static int grid_row_count(ctx_t *context, lumiv_t node, int columns, int each_room)
 {
     lumiv_t kids = lumiv_get(node, LUMIK_CHILDREN);
@@ -280,6 +289,10 @@ static int grid_row_count(ctx_t *context, lumiv_t node, int columns, int each_ro
         for (int _ = 0; _ < count; _++) grid_place(&row, &col, span, columns, &ar, &ac);
     } else {
         LUMIV_FOREACH(k, kids) {
+            if (lumiv_vocab(lumiv_get(k, LUMIK_TYPE)) == LUMIVV_REPEAT) {
+                grid_place_repeat(context, k, columns, &row, &col);
+                continue;
+            }
             lumiv_t hid = P(context, k, LUMIK_HIDDEN);
             if ((lumiv_ok(hid) && (lumiv_is_true(hid) || truthy(context, hid))) || line_is_route(context, k)) continue;
             grid_place(&row, &col, grid_span_of(context, k, columns), columns, &ar, &ac);
