@@ -9,7 +9,6 @@
 enum { ARC_NORMAL, ARC_SYMMETRICAL, ARC_REVERSE };   /* lv_arc_mode_t's order */
 #define ARC_UNSET INT32_MIN   /* lv_arc's VALUE_UNSET: until a value, the swept part is 135 to 270 */
 
-#ifndef LUMILANG_LVGL_MOCK   /* lvmock has no object classes: there an arc is the mock's, which keeps its numbers */
 
 typedef struct {
     lv_obj_t base;
@@ -339,21 +338,6 @@ static void arc_knob_set(lv_obj_t *object, bool shown)
     lv_obj_invalidate(object);
 }
 
-#else
-
-static bool arc_is(const lv_obj_t *object) { return object && lv_obj_check_type(object, &lv_arc_class); }
-static lv_obj_t *arc_create(lv_obj_t *parent) { return lv_arc_create(parent); }
-static int32_t arc_min(lv_obj_t *object) { return lv_arc_get_min_value(object); }
-static int32_t arc_max(lv_obj_t *object) { return lv_arc_get_max_value(object); }
-static int32_t arc_track_start(lv_obj_t *object) { return lv_arc_get_bg_angle_start(object); }
-static int32_t arc_track_end(lv_obj_t *object) { return lv_arc_get_bg_angle_end(object); }
-static void arc_track_set(lv_obj_t *object, int32_t start, int32_t end) { lv_arc_set_bg_angles(object, start, end); }
-static void arc_rotation_set(lv_obj_t *object, int32_t rotation) { lv_arc_set_rotation(object, rotation); }
-static void arc_mode_set(lv_obj_t *object, int mode) { lv_arc_set_mode(object, (lv_arc_mode_t) mode); }
-static void arc_width_set(lv_obj_t *object, int32_t width) { (void) object; (void) width; }
-static void arc_knob_set(lv_obj_t *object, bool shown) { (void) object; (void) shown; }
-
-#endif
 
 /* ---- what a document says of an arc ---- */
 
