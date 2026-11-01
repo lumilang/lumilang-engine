@@ -4,8 +4,6 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-#ifndef LUMILANG_LVGL_MOCK   /* lvmock has no object classes: there a toggle is the mock's switch */
-
 enum { TOGGLE_AT_REST = -1, TOGGLE_TRAVEL = 256 };   /* lv_switch's anim_state: none running, and its end */
 
 typedef struct {
@@ -162,11 +160,3 @@ static const native_kind_t lumilang_toggle_kind = {
 
 static bool toggle_is(const lv_obj_t *object) { return native_is(object, &lumilang_toggle_kind); }
 static lv_obj_t *toggle_create(lv_obj_t *parent) { return native_create(&lumilang_toggle_kind, parent); }
-
-#else
-
-static bool toggle_is(const lv_obj_t *object) { return object && lv_obj_check_type(object, &lv_switch_class); }
-static lv_obj_t *toggle_create(lv_obj_t *parent) { return lv_switch_create(parent); }
-
-#endif
-
