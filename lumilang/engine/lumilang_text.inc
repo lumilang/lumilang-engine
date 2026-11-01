@@ -18,7 +18,6 @@ static lv_text_align_t text_align_of(lumiv_t value)
     return word == LUMIVV_CENTER ? LV_TEXT_ALIGN_CENTER : word == LUMIVV_END ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT;
 }
 
-#ifndef LUMILANG_LVGL_MOCK   /* lvmock has no object classes: there a text is the mock's label, which keeps its text */
 
 typedef struct {
     lv_obj_t base;
@@ -28,6 +27,8 @@ typedef struct {
     uint16_t dots_at;         /* the byte "..." replaces from, or TEXT_DOTS_NONE / TEXT_DOTS_STALE */
     uint8_t mode;             /* LUMIVV_WRAP, LUMIVV_CLIP or LUMIVV_ELLIPSIS */
 } lumilang_text_t;
+
+_Static_assert(offsetof(lumilang_text_t, text) == sizeof(lv_obj_t), "lvmock's lv_label_get_text() reads the string that follows the lv_obj_t");
 
 static void text_init(const lv_obj_class_t *object_class, lv_obj_t *object)
 {
@@ -575,6 +576,7 @@ static void text_runs_event(lv_event_t *event)
 
 static text_runs_t *text_runs_of(lv_obj_t *host) { return host ? event_user_data(host, text_runs_event) : NULL; }
 
+#ifndef LUMILANG_LVGL_MOCK   /* its caller, build_run(), is part of the run build the mock leaves out */
 /* `count` runs on `host`, filled by lumilang_build.inc's build_runs(); NULL with no pool, and the parent keeps its objects. */
 static text_runs_t *text_runs_create(lv_obj_t *host, int count, bool row)
 {
@@ -587,6 +589,7 @@ static text_runs_t *text_runs_create(lv_obj_t *host, int count, bool row)
     lv_free(runs);   /* no pool for the callback either: the texts are built as objects */
     return NULL;
 }
+#endif
 
 /* A run's text moved: repainted where it was, measured, the parent sized and the runs placed again. */
 /* @cost O(runs + bytes) per text patch; runs <= TEXT_RUNS_MAX */
@@ -672,6 +675,7 @@ static void text_mode_set(lv_obj_t *object, int mode)
     text_changed(object);
 }
 
+#ifndef LUMILANG_LVGL_MOCK   /* its callers are the shapes and look parts' text, which the mock leaves out */
 /* Whether a text sits still - no "..." cut into it - and the width its text measured. */
 /* @cost O(bytes) per call; as text_settle */
 static bool text_still(lv_obj_t *object, int32_t *width)
@@ -679,6 +683,7 @@ static bool text_still(lv_obj_t *object, int32_t *width)
     *width = text_settle(object).x;
     return ((lumilang_text_t *) object)->dots_at == TEXT_DOTS_NONE;
 }
+#endif
 
 bool lumilang_text_is(lv_obj_t *object) { return text_is(object); }
 
@@ -724,17 +729,6 @@ lv_obj_t *lumilang_text_run_find(lv_obj_t *root, const char *id, size_t length, 
     return NULL;
 }
 
-#else
-
-static bool text_is(const lv_obj_t *object) { return object && lv_obj_check_type(object, &lv_label_class); }
-static lv_obj_t *text_create(lv_obj_t *parent) { return lv_label_create(parent); }
-static const char *text_get(lv_obj_t *object) { return lv_label_get_text(object); }
-static void text_set(lv_obj_t *object, const char *text) { lv_label_set_text(object, text); }
-static void text_mode_set(lv_obj_t *object, int mode) { (void) object; (void) mode; }
-static void text_patch(lv_obj_t *object, const char *text) { lv_label_set_text(object, text); }
-static lv_obj_t *text_parent(lv_obj_t *handle) { return lv_obj_get_parent(handle); }
-
-#endif
 
 /* ---- the text object the panel's own screens draw with (lumilang.h) ---- */
 
