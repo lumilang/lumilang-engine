@@ -12,8 +12,6 @@ enum {
     NATIVE_DARKEN = 35,           /* pressed: black over the object and its children */
 };
 
-#ifndef LUMILANG_LVGL_MOCK   /* lvmock has no object classes: there the kinds are the mock's widgets */
-
 typedef struct {
     lv_obj_class_t object_class;   /* first: an object's class is its kind */
     void (*draw)(lv_obj_t *object, lv_layer_t *layer);
@@ -39,6 +37,8 @@ static lv_obj_t *native_create(const native_kind_t *kind, lv_obj_t *parent)
     lv_obj_class_init_obj(object);
     return object;
 }
+
+#ifndef LUMILANG_LVGL_MOCK   /* the kinds' own value interface and repaint; lvmock's bar, slider and arc are its widgets, read by class */
 
 static bool native_is(const lv_obj_t *object, const native_kind_t *kind)
 {
@@ -93,6 +93,8 @@ static void native_repaint(lv_obj_t *object, lv_area_t was, lv_area_t now, int32
     lv_obj_invalidate_area(object, &now);
 }
 
+#endif
+
 static const lv_style_prop_t NATIVE_EASED[] = {   /* what the eases move */
     LV_STYLE_BG_OPA, LV_STYLE_BG_COLOR, LV_STYLE_TRANSFORM_WIDTH, LV_STYLE_TRANSFORM_HEIGHT, LV_STYLE_TRANSLATE_Y,
     LV_STYLE_TRANSLATE_X, LV_STYLE_TRANSFORM_ROTATION, LV_STYLE_TRANSFORM_SCALE_X, LV_STYLE_TRANSFORM_SCALE_Y,
@@ -143,6 +145,8 @@ static void native_look_made(void)
     lv_style_set_outline_opa(&s_native_look.edited, LV_OPA_50);
     if (again) lv_obj_report_style_change(NULL);
 }
+
+#ifndef LUMILANG_LVGL_MOCK
 
 /* The LumiLang type of a native object or a scale's (lumilang_dial.inc), as the tree dump names it; NULL for any other. */
 const char *lumilang_native_type(lv_obj_t *object)

@@ -4,8 +4,6 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-#ifndef LUMILANG_LVGL_MOCK   /* lvmock has no object classes: there a button is the mock's */
-
 static const lv_style_const_prop_t BUTTON_CHECKED[] = {   /* the secondary colour, white text */
     LV_STYLE_CONST_BG_COLOR(LV_COLOR_MAKE(0xF4, 0x43, 0x36)), LV_STYLE_CONST_TEXT_COLOR(LV_COLOR_MAKE(0xFF, 0xFF, 0xFF)),
     LV_STYLE_CONST_BG_OPA(LV_OPA_COVER), LV_STYLE_CONST_PROPS_END,
@@ -40,9 +38,3 @@ static const native_kind_t lumilang_button_kind = {
 };
 
 static lv_obj_t *button_create(lv_obj_t *parent) { return native_create(&lumilang_button_kind, parent); }
-
-#else
-
-static lv_obj_t *button_create(lv_obj_t *parent) { return lv_button_create(parent); }
-
-#endif
