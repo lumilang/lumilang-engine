@@ -42,7 +42,6 @@ static scale_params_t scale_params(ctx_t *context, lumiv_t node)
     return params;
 }
 
-#ifndef LUMILANG_LVGL_MOCK
 
 /* Tick `index`'s number, as lv_scale printed it. */
 static void scale_text(const scale_params_t *params, uint32_t index, char *text)
@@ -736,14 +735,12 @@ static void scale_on_event(lv_event_t *event)
     }
 }
 
-#endif
 
 /* A `scale` node: its parameters kept on its object, its group written once it is laid out. @req UI-31 */
 /* @cost O(majors x bytes) per build; as scale_measure */
 static void scale_build(ctx_t *context, lv_obj_t *object, lumiv_t node)
 {
     scale_params_t params = scale_params(context, node);
-#ifndef LUMILANG_LVGL_MOCK
     if (!scale_is(object)) return;
     lumilang_scale_t *scale = (lumilang_scale_t *) object;
     scale->params = params;
@@ -752,19 +749,12 @@ static void scale_build(ctx_t *context, lv_obj_t *object, lumiv_t node)
     lv_obj_add_event_cb(object, scale_on_event, LV_EVENT_ALL, NULL);
     lv_obj_refresh_ext_draw_size(object);
     if (!scale_round(params.mode)) lv_obj_refresh_self_size(object);
-#else
-    (void) object, (void) params;
-#endif
 }
 
-#ifdef LUMILANG_LVGL_MOCK
-static void scale_flush_pending(void) {}
-#endif
 
 /* Test-only (render_harness --scale-text): the number a scale writes at tick `index`; false for any other object or past its last tick. */
 bool lumilang_scale_text_debug(lv_obj_t *object, uint32_t index, char *text, size_t capacity)
 {
-#ifndef LUMILANG_LVGL_MOCK
     if (!scale_is(object)) return false;
     const scale_params_t *params = &((lumilang_scale_t *) object)->params;
     if (index >= params->ticks || !params->labels) return false;
@@ -772,8 +762,4 @@ bool lumilang_scale_text_debug(lv_obj_t *object, uint32_t index, char *text, siz
     scale_text(params, index, shown);
     snprintf(text, capacity, "%s", shown);
     return true;
-#else
-    (void) object, (void) index, (void) text, (void) capacity;
-    return false;
-#endif
 }

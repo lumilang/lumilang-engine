@@ -369,7 +369,6 @@ static void look_image_scale(lv_obj_t *o, int32_t scale)
     else picture_set_scale(o, scale * trig_dip_of(o) / LV_SCALE_NONE);   // namecheck: ok trig_ is lumilang_trigger.inc's prefix, renamed with that file
 }
 
-#ifndef LUMILANG_LVGL_MOCK   /* lvmock keeps no label text and no invalidation */
 static bool look_paints(lv_obj_t *o, lv_style_prop_t width, lv_style_prop_t opa)
 {
     return (!width || lv_obj_get_style_prop(o, LV_PART_MAIN, width).num) && lv_obj_get_style_prop(o, LV_PART_MAIN, opa).num;
@@ -408,7 +407,6 @@ static void look_text_area(lv_obj_t *o, lv_area_t *a)
     a->y1 = o->coords.y1 - ext;
     a->y2 = o->coords.y2 + ext;
 }
-#endif
 
 static void look_local(lv_obj_t *o, uint8_t lp, const lv_style_value_t *v, lv_state_t st)
 {
@@ -420,7 +418,6 @@ static void look_local(lv_obj_t *o, uint8_t lp, const lv_style_value_t *v, lv_st
 /* @cost O(bytes) per look property set on a text; as look_text_area */
 static void look_prop(lv_obj_t *o, uint8_t lp, const lv_style_value_t *v, lv_state_t st)
 {
-#ifndef LUMILANG_LVGL_MOCK
     lv_display_t *d = lv_obj_get_display(o);
     if ((lp == LP_OPA || lp == LP_TEXT) && d && lv_display_is_invalidation_enabled(d) && look_text_only(o)) {
         lv_area_t a;
@@ -431,7 +428,6 @@ static void look_prop(lv_obj_t *o, uint8_t lp, const lv_style_value_t *v, lv_sta
         lv_obj_invalidate_area(o, &a);
         return;
     }
-#endif
     look_local(o, lp, v, st);
 }
 

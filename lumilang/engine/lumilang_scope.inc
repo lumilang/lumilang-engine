@@ -996,7 +996,6 @@ static int lumis_build(const luminode_doc_t *d, lumilang_scopes_t **t, unsigned 
     return b.err;
 }
 
-#ifndef LUMILANG_LVGL_MOCK   /* lvmock writes no scale */
 /* The document already made of a text of fingerprint() `print`, `length` bytes long, held once more; NULL if none. */
 /* @cost O(fragments) per call; fragments = the distinct scales on screen, a linked list */
 static lumilang_fragment_t *fragment_find(uint64_t print, size_t length)
@@ -1052,7 +1051,6 @@ static void fragment_drop(lumilang_fragment_t *fragment)
     luminode_free(fragment->doc);
     free(fragment);
 }
-#endif
 
 /* Test-only (test_lumilang_scope): the JSON depth of `d` written out, as lumis_build() walks it, or minus its
  * refusal; 1 when `d` has no components, which lumis_build() does not walk. No production caller. @req DEV-21 */

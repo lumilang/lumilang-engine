@@ -23,7 +23,6 @@ typedef struct {
 
 static bool scale_round(uint8_t mode) { return mode == SCALE_ROUND_INNER || mode == SCALE_ROUND_OUTER; }
 
-#ifndef LUMILANG_LVGL_MOCK   /* lvmock's lv_obj_t is opaque: no class of LumiLang's own */
 typedef struct lumilang_scale_object {
     lv_obj_t base;
     scale_params_t params;
@@ -72,10 +71,6 @@ static lv_obj_t *scale_create(lv_obj_t *parent)
     object->scrollable = 0;   /* never drawn yet: no scrollbar to repaint, which lv_obj_remove_flag() would measure */
     return object;
 }
-#else
-static bool scale_is(const lv_obj_t *object) { (void) object; return false; }
-static lv_obj_t *scale_create(lv_obj_t *parent) { return lv_obj_create(parent); }   /* lvmock: no classes, no draw */
-#endif
 
 /* A scale has no lit/unlit split the way an arc does - it draws ticks, not a
  * swept fill - so one colour and one weight cover the ring and every tick.

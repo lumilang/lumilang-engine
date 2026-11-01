@@ -134,7 +134,6 @@ static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc
 #define LUMILANG_SHEETS 3
 static struct { lv_obj_t *at; parsed_t p; } s_sheets[LUMILANG_SHEETS];
 
-#ifndef LUMILANG_LVGL_MOCK   /* lvmock writes no scale */
 /* A build context over `fragment`'s document and table, with no state; returns its root object. */
 static lumiv_t fragment_context(const lumilang_fragment_t *fragment, ctx_t *context)
 {
@@ -147,7 +146,6 @@ static lumiv_t fragment_context(const lumilang_fragment_t *fragment, ctx_t *cont
     context->tick = lv_tick_get();
     return top;
 }
-#endif
 
 /* The table that indexes `doc`: the screen's, a sheet's, or a widget's own document's. @req UI-58 */
 /* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets, then one fragment per distinct scale on the screen (fragment_find()) */
