@@ -1001,7 +1001,13 @@ size_t lumilang_cache_debug_bytes(void) { return s_cache_bytes; }
 #else
 static void image_dropped(const lv_image_dsc_t *dsc) { lv_image_cache_drop(dsc); }
 static void images_drop_all(void) { lv_image_cache_drop(NULL); }
-static void scaled_watch(lv_obj_t *object) { (void) object; }
+static bool scaled_copy(lv_obj_t *object, lv_draw_image_dsc_t *draw, int32_t width, int32_t height, lv_area_t *area)
+{
+    (void) object; (void) draw; (void) width; (void) height; (void) area;
+    return false;
+}
+static void scaled_forget(lv_obj_t *object) { (void) object; }
+static bool s_surf_filling;
 void lumilang_scaled_stats(lumilang_scaled_stats_t *stats) { memset(stats, 0, sizeof *stats); }
 static void scaled_drop(const void *data) { (void) data; }
 static size_t s_scaled_bytes;

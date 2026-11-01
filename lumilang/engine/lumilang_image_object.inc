@@ -6,7 +6,6 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-#ifndef LUMILANG_LVGL_MOCK   /* lvmock has no object classes: there a picture is the mock's lv_image */
 
 typedef struct {
     lv_obj_t base;
@@ -19,6 +18,8 @@ typedef struct {
     uint8_t align;             /* lv_image_align_t */
     bool scaled;               /* its draws are kept scaled (scaled_watch()) */
 } lumilang_image_t;
+
+_Static_assert(offsetof(lumilang_image_t, source) == sizeof(lv_obj_t), "lvmock's lv_image_get_src() reads the source that follows the lv_obj_t");
 
 #define PICTURE_ANTIALIAS (LV_COLOR_DEPTH > 8)   /* lv_image's default, which LumiLang never changes */
 
@@ -371,27 +372,6 @@ static int32_t picture_scale(lv_obj_t *object) { return ((lumilang_image_t *) ob
 /* A node image_may_scale() passed: its draws at a scale are kept scaled. @req UI-94 */
 static void scaled_watch(lv_obj_t *object) { ((lumilang_image_t *) object)->scaled = true; }
 
-#else
-
-static bool picture_is(const lv_obj_t *object) { return object && lv_obj_check_type(object, &lv_image_class); }
-static lv_obj_t *picture_create(lv_obj_t *parent) { return lv_image_create(parent); }
-static int32_t picture_scale(lv_obj_t *object) { (void) object; return LV_SCALE_NONE; }
-#define picture_set_source lv_image_set_src
-#define picture_source lv_image_get_src
-#define picture_set_rotation lv_image_set_rotation
-#define picture_rotation lv_image_get_rotation
-#define picture_set_pivot lv_image_set_pivot
-#define picture_set_scale lv_image_set_scale
-#define picture_set_scale_x lv_image_set_scale_x
-#define picture_set_scale_y lv_image_set_scale_y
-#define picture_set_offset_x lv_image_set_offset_x
-#define picture_set_offset_y lv_image_set_offset_y
-#define picture_set_align lv_image_set_inner_align
-#define picture_align lv_image_get_inner_align
-#define picture_source_width lv_image_get_src_width
-#define picture_source_height lv_image_get_src_height
-
-#endif
 
 bool lumilang_image_is(lv_obj_t *object) { return picture_is(object); }
 void lumilang_image_set_rotation(lv_obj_t *image, int32_t rotation) { picture_set_rotation(image, rotation); }
