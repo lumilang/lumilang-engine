@@ -251,8 +251,8 @@ and no elastic overscroll (§9: a view still moving after the finger has gone
 has no state to render from), no chaining to a parent, and a drag-versus-tap
 threshold of 2 mm rather than LVGL's fixed 10 pixels. `TOUCH.md` rule 20 is
 the design side. **`"scroll_snap": "child"`** aligns the child nearest the
-container's start to it when the finger lifts, immediately; the dump reports
-`scroll_snap` per widget.
+container's start to it when the finger lifts, immediately; one swipe moves at
+most one page, however fast; the dump reports `scroll_snap` per widget.
 
 **`"cache": true`** on a `box`, `row`, `col` or `shapes` group asks the panel to
 draw it and its subtree once into a copy in PSRAM and blit that copy, so a still
