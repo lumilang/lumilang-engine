@@ -88,8 +88,7 @@ static int32_t slider_value_under(lv_obj_t *object, lv_point_t at)
         length = lv_obj_get_height(object) - top - bottom;
         reach = backwards ? at.y - (object->coords.y1 + top) : (object->coords.y2 + bottom) - at.y;   /* lv_slider's own + */
     }
-    int64_t quantum = bound_is_whole((bound_range_t) { bar->min, bar->max, bar->shift }) ? (int64_t) 1 << bar->shift : 1;   /* a whole unit, or a step */
-    int64_t value = length ? ((reach * (range / quantum) + length / 2) / length) * quantum + bar->min : reach;
+    int64_t value = length ? (reach * range + length / 2) / length + bar->min : reach;
     return (int32_t) LV_CLAMP((int64_t) bar->min, value, (int64_t) bar->max);
 }
 
@@ -216,7 +215,6 @@ static const native_kind_t lumilang_slider_kind = {   /* the bar's track and fil
     .value_set = slider_value_set,
     .range = bar_bounds,
     .range_set = bar_range_set,
-    .shift = bar_shift,
 };
 
 static lv_obj_t *slider_create(lv_obj_t *parent) { return native_create(&lumilang_slider_kind, parent); }

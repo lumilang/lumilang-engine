@@ -720,7 +720,6 @@ static void s3_flow_new(s3_t *g, ctx_t *c, lumiv_t k, s3_item_t *it)
     bound_range_t range = bound_range_of(lumiv_get(mo, LUMIK_VALUE));
     ld->x->flow_min = range.min;
     ld->x->flow_max = range.max;
-    ld->x->flow_shift = range.shift;
     line_flow_keep(ld);
     it->flow = true;
     g->flow[g->n_flow++] = (s3_flow_t) { (uint16_t) (it - g->item), ld };
@@ -742,7 +741,7 @@ static bool s3_flow_tune(s3_t *g, ctx_t *c, uint16_t k, lumiv_t node)
     line_draw_t *ld = s3_flow_of(g, k);
     if (!ld) return false;
     lumiv_t val = lumiv_get(lumiv_get(node, LUMIK_MOTION), LUMIK_VALUE), n = lumiv_ok(val) ? bound(c, val) : lumiv_none();
-    int32_t reading = !lumiv_ok(val) ? ld->x->flow_max : bound_reading(n, (bound_range_t) { ld->x->flow_min, ld->x->flow_max, ld->x->flow_shift }, ld->x->flow_min);
+    int32_t reading = !lumiv_ok(val) ? ld->x->flow_max : bound_reading(n, bound_range_of(val), ld->x->flow_min);
     uint32_t was = ld->x->flow_loop_ms;
     uint16_t mag = ld->x->flow_mag;
     uint32_t loop = line_flow_loop_for(ld, reading);

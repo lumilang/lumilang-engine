@@ -34,24 +34,17 @@ bool lumilang_node_value(lv_obj_t *o, int32_t *out)
     return true;
 }
 
-/* The same value as the number it stands for in the document's unit: 0.5 on a 0..1 slider. */
-bool lumilang_node_number(lv_obj_t *object, double *out)
-{
-    if (!native_holds_value(object)) return false;
-    *out = native_number(object);
-    return true;
-}
-
 /* @cost O(keys x depth x sheets) per change; as on_tap */
 static void on_change(lv_event_t *e)
 {
+    int32_t reading;
     lv_obj_t *obj = lv_event_get_target_obj(e);
-    if (!native_holds_value(obj)) {
+    if (!lumilang_node_value(obj, &reading)) {
         on_tap(e);
         return;
     }
     const char *emit = lv_event_get_user_data(e);
-    double value = native_number(obj);
+    double value = reading;
     lumiev_report(obj, emit ? emit : "", node_id(obj), &value);
 }
 

@@ -185,23 +185,23 @@ LUMIM_FN inline int64_t q16_shift_round(int64_t value, unsigned shift)
     return (value + (((int64_t) 1 << (shift - 1)) - 1) + ((value >> shift) & 1)) >> shift;
 }
 
-/* `value` on the Q16 grid, rounded once from its bits (no float arithmetic: a soft-float core pays none); NaN is 0, and
- * past +-2^46 it is INT64_MIN or INT64_MAX for the caller to hold. */
-__attribute__((noinline)) LUMIM_FN int64_t q16_round_double(double value)   /* hazard: inlined at each caller it costs ~300 B a chip */
+/* `value` on a grid of 2^-shift (Q16 at 16), rounded once from its bits (no float arithmetic: a soft-float core pays none); NaN
+ * is 0, and past 2^62 steps it is INT64_MIN or INT64_MAX for the caller to hold. */
+__attribute__((noinline)) LUMIM_FN int64_t double_steps(double value, unsigned shift)   /* hazard: inlined at each caller it costs ~300 B a chip */
 {
     uint64_t bits;
     memcpy(&bits, &value, sizeof bits);
-    int exponent = (int) (bits >> 52 & 0x7FFu) - 1023;
+    int exponent = (int) (bits >> 52 & 0x7FFu) - 1023 + (int) shift;
     bool negative = bits >> 63;
-    if (exponent >= 46) return exponent == 1024 && (bits << 12) ? 0 : negative ? INT64_MIN : INT64_MAX;
-    if (exponent < -18) return 0;   /* under half a step */
+    if (exponent >= 62) return exponent - (int) shift == 1024 && (bits << 12) ? 0 : negative ? INT64_MIN : INT64_MAX;
+    if (exponent < -2) return 0;   /* under half a step */
     uint64_t mantissa = (bits & 0xFFFFFFFFFFFFFull) | 1ull << 52, raw;
-    int shift = 36 - exponent;   /* raw = mantissa x 2^-shift, shift in [-9, 54] */
-    if (shift <= 0) {
-        raw = mantissa << -shift;
+    int drop = 52 - exponent;   /* raw = mantissa x 2^-drop, drop in [-9, 54] */
+    if (drop <= 0) {
+        raw = mantissa << -drop;
     } else {
-        uint64_t half = (uint64_t) 1 << (shift - 1), rest = mantissa & ((half << 1) - 1);
-        raw = mantissa >> shift;
+        uint64_t half = (uint64_t) 1 << (drop - 1), rest = mantissa & ((half << 1) - 1);
+        raw = mantissa >> drop;
         raw += rest > half || (rest == half && (raw & 1));
     }
     return negative ? -(int64_t) raw : (int64_t) raw;

@@ -1035,7 +1035,6 @@ static void build_line_needle_value(ctx_t *c, line_draw_t *ld, lumiv_t needle, l
     bound_range_t range = bound_range_of(val);
     ld->x->n_min = range.min;
     ld->x->n_max = range.max;
-    ld->x->needle_shift = range.shift;
     int32_t reading = bound_reading(bound(c, val), range, range.min);
     ld->x->cur_value = reading;
     ld->n = 2;
@@ -2015,15 +2014,23 @@ static void apply_bound_value(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
     lumiv_t val = P(c, node, LUMIK_VALUE);
     if (!lumiv_ok(val)) return;
     lumiv_t number = bound(c, val);
-    bound_range_t range = t == LUMIVV_TOGGLE ? (bound_range_t) { 0, 0, 0 } : bound_range_of(val);
-    int32_t reading = t == LUMIVV_TOGGLE ? bound_toggle(number) : bound_reading(number, range, range.min);
+    int32_t reading = 0;
     lumip_kind_t k = 0;
-    if (t == LUMIVV_ARC || t == LUMIVV_BAR || t == LUMIVV_SLIDER) {
+    if (t == LUMIVV_TOGGLE) {
+        reading = lumiv_int(number, 0) != 0;
+        if (reading) lv_obj_add_state(o, LV_STATE_CHECKED);
+        k = LUMIP_VALUE_TOGGLE;
+    } else if (t == LUMIVV_ARC || t == LUMIVV_BAR || t == LUMIVV_SLIDER) {
+        bound_range_t range = bound_range_of(val);
+        reading = bound_reading(number, range, range.min);
+        if ((t == LUMIVV_ARC || t == LUMIVV_SLIDER) && !bound_is_whole(range)) {   /* a finger moves it in steps, but it reports the nearest whole number */
+            unsigned counted = ++s_guard.sizes_clamped;
+            if (!(counted & (counted - 1))) LUMILOG(W, 176, "an arc or slider over a range of fractions or one unit reports whole numbers");
+        }
         native_range_set(o, range);
         native_value_set(o, reading);
         k = t == LUMIVV_ARC ? LUMIP_VALUE_ARC : t == LUMIVV_BAR ? LUMIP_VALUE_BAR : LUMIP_VALUE_SLIDER;
     }
-    if (t == LUMIVV_TOGGLE) { if (reading) lv_obj_add_state(o, LV_STATE_CHECKED); k = LUMIP_VALUE_TOGGLE; }
     /* Only when a widget actually took the number. The range is the
      * document's and does not move, so the patch re-sets the value alone.
      */

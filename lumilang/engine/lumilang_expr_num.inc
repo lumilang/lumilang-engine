@@ -21,10 +21,10 @@ static q16_t q16_hold(q16_t value)
  * expression is read against its parent's content box. @req UI-55 */
 static int32_t s_lumiexpr_pct_full = 1;
 
-/* `value` on the Q16 grid (q16_round_double()), held to +-Q16_MAX and counted when it was past. */
+/* `value` on the Q16 grid (double_steps()), held to +-Q16_MAX and counted when it was past. */
 static q16_t q16_of_double(double value)
 {
-    return q16_hold(q16_round_double(value));
+    return q16_hold(double_steps(value, 16));
 }
 
 /* ------------------------------------------------------------ rand() -----

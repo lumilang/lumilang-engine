@@ -1202,17 +1202,16 @@ expression: `"hidden": {"expr": "open == 0"}`. A bound `value`, `width`, `height
 `rotate`, or a repeat's `binding` entry, may also carry `ease` (§9).
 
 **Range and reading.** An `arc`, `bar`, `slider`, `needle`, `flow` and `trend` keep a bound value and its `min`/`max` as
-whole steps of 2^-n of the document's unit, so `{"$": "v", "min": 0, "max": 1}` holds 0.5 as half of the range and a
-reading of 21.5 on 10..30 stands at 21.5. The numbers are read exactly from their decimal text and rounded once to a
-step; n is the finest the range allows, at most 16 (the grid expressions compute on, 1.5e-5 of a unit): the range
-keeps under 2^18 steps (262,144) and its ends under 2^29, so 0..1 has 65,536 steps, 0..100 has 204,800 (n = 11),
-0..100000 has 200,000 (n = 1) and a range of 131,072 units or more has whole units. A reading more than a range's width
-past either end reads as that far. A bar's or slider's fill is a whole number of pixels, floor(width x fraction), and an arc's sweep and a
-needle's angle a whole number of degrees, truncated as lv_arc and lv_scale do, so a drawing is within a pixel or a degree
-of the exact value; where a decimal falls just short of a whole pixel or degree on the grid it is one under (`0.9` of
-270 degrees is 242.998, so 242). A finger or a key on a range of whole numbers at least two wide leaves a whole number,
-as always; on any other range, any step. A change reports the reading as a number of the unit, not a step count (0.5; a decimal comes back as its nearest step, 0.1 on 0..1 as 0.100006). A `toggle` is on for any number but 0. A `min` or `max`
-that is no number (an `expr`, a binding) reads as 0 or 100 and is counted in `lumilang_guard().sizes_clamped` and logged.
+whole steps of 2^-n of the document's unit, so `{"$": "v", "min": 0, "max": 1}` draws 0.5 as half of the range and a
+reading of 21.5 on 10..30 stands at 21.5. The numbers are rounded once to a step; n is the finest the range allows, at most 16: the
+range keeps under 2^18 steps and its ends under 2^29, so 0..1 has 65,536 steps, 0..100 has 204,800 (n = 11), 0..100000 has
+200,000 (n = 1) and a range of 131,072 units or more has whole units. A reading or an end past 2^29 steps is held there and
+counted in `lumilang_guard().sizes_clamped`. A bar's or slider's fill is a whole number of pixels, floor(width x fraction), and
+an arc's sweep and a needle's angle a whole number of degrees, truncated as lv_arc and lv_scale do. This is for drawing only:
+a finger or a key moves an `arc` or `slider` in steps and a change reports the nearest whole number, so an `arc` or `slider`
+over a range with fractional ends, or one unit wide, is counted in `sizes_clamped` and logged (F176) at the 1st, 2nd and
+4th. A `toggle` is on for any whole number but 0 (a fraction reads off), and a `scale` prints whole numbers. A `min` or `max`
+that is no number (an `expr`, a binding) reads as 0 or 100 and is counted and logged (F175).
 
 **A text joined from parts** (UI-132). A `label`'s, `button`'s or `arc`'s `text` may be a list of 1 to 8 parts, read
 in order and joined on the device:

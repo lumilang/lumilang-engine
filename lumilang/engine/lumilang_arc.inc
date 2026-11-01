@@ -13,11 +13,11 @@ enum { ARC_NORMAL, ARC_SYMMETRICAL, ARC_REVERSE };   /* lv_arc_mode_t's order */
 
 typedef struct {
     lv_obj_t base;
-    int32_t min, max, value;        /* in steps of 2^-shift of the document's unit (lumilang_layout.inc) */
+    int32_t value, min, max;        /* in steps of 2^-shift of the document's unit (lumilang_layout.inc) */
+    uint8_t shift;                  /* where lumilang_bar_t keeps it: native_shift() reads either */
     int16_t start, end, rotation;   /* the track, degrees clockwise from three o'clock, and the turn of all of it */
     int16_t width;                  /* the track's and the swept part's stroke */
     uint8_t mode;                   /* ARC_NORMAL, ARC_REVERSE or ARC_SYMMETRICAL */
-    uint8_t shift;
     bool knob;
 } lumilang_arc_t;
 
@@ -207,7 +207,7 @@ static void arc_turn(lv_obj_t *object)
     s_arc_turn.run = landing ? drag_land(&axis, angle)
                              : drag_step(&axis, s_arc_turn.run, drag_frac(&axis, drag_turn(s_arc_turn.angle, angle)));
     s_arc_turn.angle = angle;
-    int32_t value = bound_snap((int32_t) lroundf(drag_written(&axis, false, s_arc_turn.run)), (bound_range_t) { arc->min, arc->max, arc->shift });   /* a whole range keeps whole units, as lv_arc */
+    int32_t value = (int32_t) lroundf(drag_written(&axis, false, s_arc_turn.run));
     if (value == arc->value) return;
     arc_value_put(object, value);
     lv_obj_send_event(object, LV_EVENT_VALUE_CHANGED, NULL);
@@ -281,8 +281,6 @@ static void arc_range_set(lv_obj_t *object, bound_range_t range)
     lv_obj_invalidate(object);
 }
 
-static uint8_t arc_shift(lv_obj_t *object) { return ((lumilang_arc_t *) object)->shift; }
-
 static const native_kind_t lumilang_arc_kind = {
     .object_class = {
         .base_class = &lv_obj_class,
@@ -299,7 +297,6 @@ static const native_kind_t lumilang_arc_kind = {
     .value_set = arc_value_set,
     .range = arc_bounds,
     .range_set = arc_range_set,
-    .shift = arc_shift,
 };
 
 static bool arc_is(const lv_obj_t *object) { return native_is(object, &lumilang_arc_kind); }

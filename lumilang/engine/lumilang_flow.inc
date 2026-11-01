@@ -400,7 +400,6 @@ static void line_flow_init(line_draw_t *line, uint8_t count, bound_range_t range
     line->x->flow_count = count;
     line->x->flow_min = range.min;
     line->x->flow_max = range.max;
-    line->x->flow_shift = range.shift;
     line_flow_keep(line);
     line_flow_run(line, line_flow_loop_for(line, reading));
 }

@@ -17,6 +17,11 @@ typedef struct {
     bool reversed;
 } lumilang_bar_t;
 
+_Static_assert(offsetof(lumilang_arc_t, shift) == offsetof(lumilang_bar_t, shift) && offsetof(lumilang_arc_t, max) == offsetof(lumilang_bar_t, max), "an arc and a bar keep their grid in one place");
+
+/* The grid of an arc, a bar or a slider (a bar), and its value in the document's unit, for a report. */
+static uint8_t native_shift(lv_obj_t *object) { return ((lumilang_bar_t *) object)->shift; }
+
 /* lv_theme_default's bar look that LumiLang does not override: a round track and fill, an added (not local) style, so
  * a class or `while` look still outranks it. Not here: colours LumiLang sets locally, and the FOCUS_KEY and EDITED
  * outlines, which the focus ring outranks. */
@@ -225,8 +230,6 @@ static void bar_bounds(lv_obj_t *object, int32_t *min, int32_t *max)
     *max = bar->reversed ? bar->min : bar->max;
 }
 
-static uint8_t bar_shift(lv_obj_t *object) { return ((lumilang_bar_t *) object)->shift; }
-
 /* As lv_bar_set_range(): a range given high to low fills from the other end. */
 static void bar_range_set(lv_obj_t *object, bound_range_t range)
 {
@@ -257,7 +260,6 @@ static const native_kind_t lumilang_bar_kind = {   /* also the slider's base cla
     .value_set = bar_value_set,
     .range = bar_bounds,
     .range_set = bar_range_set,
-    .shift = bar_shift,
 };
 
 /* A bar or a slider, which is one. */
