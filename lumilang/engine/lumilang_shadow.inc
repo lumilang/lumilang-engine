@@ -207,9 +207,9 @@ static void shadow_draw_line(lv_layer_t *layer, const shadow_t *shadow, const lv
 {
     static bool told;
     bool capsule = !line->closed;
-    if (line->n < 2 || line->paired || (capsule && line->n > 2) || line->n > SHADOW_POINTS_MAX) {
+    if (line->n < 2 || (capsule && line->n > 2) || line->n > SHADOW_POINTS_MAX) {
         if (!told && line->n >= 2) LUMILOG(W, 181, "shadow: a line or outline of %d points, or ticks, draws none; use two points or a polygon", (int) line->n);
-        told = told || line->n >= 2;
+        told |= line->n >= 2;
         return;
     }
     lv_area_t area;
@@ -230,7 +230,7 @@ static void shadow_draw_line(lv_layer_t *layer, const shadow_t *shadow, const lv
                          (area.x2 + grow) / SHADOW_UNIT + 1, (area.y2 + grow) / SHADOW_UNIT + 1 };
     if (capsule) {
         int32_t across = points[1].x - points[0].x, down = points[1].y - points[0].y;
-        int32_t length = (int32_t) shadow_integer_root((uint32_t) (across * across + down * down));
+        int32_t length = (int32_t) shadow_integer_root(shadow_square_sum(across, down));
         shadow_round_t shape;
         shadow_round_make(&shape, (points[0].x + points[1].x) / 2, (points[0].y + points[1].y) / 2, length / 2 + half_width, half_width,
                           half_width, length ? across * SHADOW_TURN_ONE / length : SHADOW_TURN_ONE, length ? down * SHADOW_TURN_ONE / length : 0, &fall);

@@ -66,6 +66,12 @@ static inline int32_t shadow_root_pair(int32_t across, int32_t down, int32_t squ
 
 static inline int32_t shadow_absolute(int32_t value) { return value < 0 ? -value : value; }
 
+/* The square of a vector of units, unsigned: a 4096 px box's diagonal is 2^31 of them, one past a signed int. */
+static inline uint32_t shadow_square_sum(int32_t across, int32_t down)
+{
+    return (uint32_t) across * (uint32_t) across + (uint32_t) down * (uint32_t) down;
+}
+
 /* ------------------------------------------------------ a rounded rectangle --- */
 
 /* A rounded rectangle turned by (cosine, sine): a box (turn 0), a disc (no straight run) or a capsule (a line's half
@@ -220,7 +226,7 @@ typedef struct {
     int32_t offset;               /* normal . a vertex, Q14 units */
     int32_t start_x, start_y;     /* the edge's first vertex, units */
     int32_t edge_x, edge_y;       /* to its second */
-    int32_t edge_square;
+    uint32_t edge_square;
 } shadow_edge_t;
 
 typedef struct {
@@ -288,7 +294,7 @@ static bool shadow_polygon_make(shadow_polygon_t *polygon, shadow_point_t *point
     for (int32_t at = 0; at < size; at++) {   /* the chain runs counter-clockwise for a y-up page: on the screen, the outward side is right of the edge */
         shadow_point_t start = hull[at], end = hull[(at + 1) % size];
         int32_t edge_x = end.x - start.x, edge_y = end.y - start.y;
-        int32_t length = (int32_t) shadow_integer_root((uint32_t) (edge_x * edge_x + edge_y * edge_y));
+        int32_t length = (int32_t) shadow_integer_root(shadow_square_sum(edge_x, edge_y));
         if (length < 1) return false;
         shadow_edge_t *edge = &polygon->edge[at];
         edge->normal_x = (int32_t) (((int64_t) edge_y * SHADOW_TURN_ONE) / length);
@@ -298,7 +304,7 @@ static bool shadow_polygon_make(shadow_polygon_t *polygon, shadow_point_t *point
         edge->start_y = start.y;
         edge->edge_x = edge_x;
         edge->edge_y = edge_y;
-        edge->edge_square = edge_x * edge_x + edge_y * edge_y;
+        edge->edge_square = shadow_square_sum(edge_x, edge_y);
     }
     return true;
 }
@@ -343,7 +349,7 @@ static int32_t shadow_polygon_outside(const shadow_polygon_t *polygon, int32_t a
         if (side <= 0) continue;
         int32_t from_x = across - edge->start_x, from_y = down - edge->start_y;
         int32_t along = from_x * edge->edge_x + from_y * edge->edge_y;
-        if (along > 0 && along < edge->edge_square) {
+        if (along > 0 && (uint32_t) along < edge->edge_square) {
             if ((side >> 14) < perpendicular) perpendicular = side >> 14;
             continue;
         }

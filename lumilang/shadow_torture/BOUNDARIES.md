@@ -22,7 +22,7 @@ frame a card on the c3, 0.070 on the s3), and a move costs by what its dirty box
 
 | what breaks | where | how it ends |
 |---|---|---|
-| two signed overflows | a line or polygon spanning 5,793 px or more, which only a 4096 x 4096 box reaches | wraps to the right answer; UBSan reports (#3680) |
+| a polygon with points several box sizes outside its box | `shadow_polygon_outside` multiplies past 2^31 | wraps; UBSan reports (#3860) |
 | density 2 (the web preview) | blur or offset past 32 document px | held to 32 with a log; the panel draws the full shadow (#3681) |
 | a shapes group of 896 or more shadowed shapes | esp32c3, 70 B of heap a shape that nothing charges | `lumilang_load` returns `ESP_ERR_NO_MEM`, the screen stays (#3690) |
 
@@ -222,7 +222,7 @@ them. Every disagreement is one of these classes, each filed:
   undefined behaviour, the same bytes in bands.
 - 5,000 seeded random documents (2,500 mutated, 2,500 with random keys): none crashes, hangs or differs by band. A 1-bit render holds two inks in every case.
 - 1,000 more seeded random overlap scenes (3,258 renders, 8 min): each equal to its reference, none crashes or reports to a sanitizer.
-- The whole run is on `render_harness-san` (ASan, UBSan): the two overflow sites are all it reports.
+- The whole run is on `render_harness-san` (ASan, UBSan): it reports nothing for a line or polygon within a 4096 x 4096 box; points several box sizes outside it still do (#3860).
 
 ## One look
 

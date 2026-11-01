@@ -364,8 +364,8 @@ static double hull_distance(const shadow_point_t *hull, int size, double point_x
     return inside > 0 ? nearest : inside;
 }
 
-/* MODEL: the first plane against the exact hull in doubles, every third pixel. */
-static void check_polygon_model(void)
+/* MODEL: the first plane, its corner at pixel (x0, y0), against the exact hull in doubles, every third pixel. */
+static void check_polygon_model(int x0, int y0)
 {
     shadow_point_t hull[SHADOW_POINTS_MAX], points[SHADOW_POINTS_MAX];
     memcpy(points, POLYGON_RUN.outline.point, sizeof points);
@@ -373,14 +373,14 @@ static void check_polygon_model(void)
     PROPERTY[MODEL].checked++;
     for (int row = 0; row < POLYGON_WINDOW; row += 3)
         for (int index = 0; index < POLYGON_WINDOW; index += 3) {
-            double distance = hull_distance(hull, size, index * 8.0 + 4, row * 8.0 + 4);
+            double distance = hull_distance(hull, size, (x0 + index) * 8.0 + 4, (y0 + row) * 8.0 + 4);
             double expect = model_alpha(&POLYGON_RUN.fall, distance);
             double allowed = 3 + POLYGON_RUN.fall.opacity / 128.0 + POLYGON_RUN.fall.opacity * 1.5 / (2.0 * POLYGON_RUN.fall.half) * (0.0025 * fabs(distance) + 1.5);
             double gap = fabs(expect - POLYGON_RUN.first[row][index]);
             if (gap / allowed > model_headroom) model_headroom = gap / allowed;
             if (gap > allowed) {
                 char detail[96];
-                snprintf(detail, sizeof detail, "at %d,%d alpha %d, model %.1f", index, row, POLYGON_RUN.first[row][index], expect);
+                snprintf(detail, sizeof detail, "at %d,%d alpha %d, model %.1f", x0 + index, y0 + row, POLYGON_RUN.first[row][index], expect);
                 violate(MODEL, gap - allowed, "polygon", POLYGON_RUN.parameters, detail);
                 return;
             }
@@ -397,7 +397,22 @@ static void check_polygon(void)
     check_polygon_bounds(spans_ok);
     check_polygon_order();
     check_polygon_extra();
-    check_polygon_model();
+    check_polygon_model(0, 0);
+}
+
+/* A thin triangle with an edge of a 4096 px box's diagonal, 2^31 units squared: the pixels beside that edge are the exact hull's. */
+static void check_long_edge(void)
+{
+    int made, spans_ok;
+    POLYGON_RUN.outline = (polygon_points_t) { .count = 3, .blur = 20, .spread = 0, .opacity = 255 };
+    POLYGON_RUN.outline.point[0] = (shadow_point_t) { 0, 0 };
+    POLYGON_RUN.outline.point[1] = (shadow_point_t) { 4096 * 8, 4096 * 8 };
+    POLYGON_RUN.outline.point[2] = (shadow_point_t) { 4096 * 8, 4014 * 8 };
+    describe_polygon(&POLYGON_RUN.outline, POLYGON_RUN.parameters, sizeof POLYGON_RUN.parameters);
+    polygon_plane(&POLYGON_RUN.outline, 1000, 1000, POLYGON_WINDOW, POLYGON_WINDOW, POLYGON_RUN.first, &POLYGON_RUN.fall, &made, &spans_ok);
+    PROPERTY[MODEL].checked++;
+    if (!made) violate(MODEL, 1, "polygon", POLYGON_RUN.parameters, "a thin triangle of a box's diagonal has no hull");
+    else check_polygon_model(1000, 1000);
 }
 
 /* A rectangle as a polygon and as a box of radius 0: the same shadow within a few levels. */
@@ -502,6 +517,7 @@ int main(int argc, char **argv)
         else check_box(&box, run & 1, 0);
     }
     for (int run = 0; run < (full ? 6000 : 150); run++) check_polygon();
+    check_long_edge();
     for (int run = 0; run < (full ? 2000 : 150); run++) check_rectangle();
     check_root();
     printf("MODEL headroom: the worst pixel used %.0f %% of the error it was allowed\n", model_headroom * 100);

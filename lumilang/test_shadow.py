@@ -9,16 +9,19 @@ KERNEL: lumilang_shadow_math.h's alpha planes, drawn whole, from other columns a
 capsule, a needle, a polygon's hull, shapes in a group, a label that states one) renders to the same PNG in bands of 1, 7, 80 lines
 and whole, and a patch that moves a shadowed node, or swaps its class, equals the frame built fresh. DEFAULT: a shadow of opacity 0 is the picture with no
 shadow key, and a stated one is not. MONO: a 1-bit render holds two inks. REFUSE: lumilangcheck refuses a
-shadow on ticks and a key out of range. WITHOUT: an image built with LUMILANG_SHADOW 0 draws a document of no shadow the same
+shadow on ticks and a key out of range. LINES: a line's capsule is the same across and down, ticks and a polyline cast none
+and say so once. WITHOUT: an image built with LUMILANG_SHADOW 0 draws a document of no shadow the same
 and refuses a shadowed one. Needs `python3 lumilang/render_harness/build.py`.
 """
 from pathlib import Path
 import json
+import math
 import sys
 import subprocess
 
 import test_paint as paint
 from test_paint import box, draw, fail, inks_of
+from render_test_util import png_rgb
 
 HERE = Path(__file__).resolve().parent
 HARNESS = paint.HARNESS
@@ -146,6 +149,45 @@ def refused(scratch):
         fail("lumilangcheck refuses shadow_blur 9")
 
 
+def lines(scratch):
+    """A line casts the capsule of its two points, as much sideways as down; ticks and a polyline cast none, said once; an outline of 16 points casts."""
+    shadow = {"shadow_blur": 6, "shadow_color": "#000000", "shadow_opacity": 100}
+    page = {"stroke_color": "#ffffff", "stroke_width": 4}
+
+    def line_doc(extra, shadowed=True):
+        node = {"type": "line", "class": "f", "width": 100, "height": 100, "at": [50, 50], **extra}
+        return {"lumilang": 1, "id": "l", "classes": {"f": {**page, **shadow} if shadowed else page}, "root": {"type": "box", "width": "fill", "height": "fill", "children": [node]}}
+
+    def rgb(name, points, shadowed=True):
+        draw(scratch, line_doc({"points": points}, shadowed), name, "240x240")
+        return png_rgb(scratch / f"{name}.png", 240, 240)
+
+    forward = rgb("l_forward", [[20, 30], [80, 70]])
+    if forward == rgb("l_plain", [[20, 30], [80, 70]], False):
+        fail("a two-point line casts no shadow")
+    across, down = rgb("l_across", [[20, 50], [80, 50]]), rgb("l_down", [[50, 20], [50, 80]])
+    transposed = max(abs(across[(y * 240 + x) * 3 + channel] - down[(x * 240 + y) * 3 + channel]) for y in range(240) for x in range(240) for channel in range(3))
+    if transposed > 3:   # the row kernels round alike to a few levels, not to the byte
+        fail(f"a line across and the same line down are not each other's transpose (worst channel {transposed})")
+    forms = {"ticks": {"ticks": {"count": 8, "inner": 30, "outer": 45}}, "polyline": {"points": [[10, 80], [50, 20], [90, 80]]}}
+    for name, extra in forms.items():
+        if draw(scratch, line_doc(extra), f"l_{name}", "240x240") != draw(scratch, line_doc(extra, False), f"l_{name}_plain", "240x240"):
+            fail(f"a line of {name} casts a shadow")
+    ring = [[50 + round(40 * math.cos(angle * math.pi / 8), 1), 50 + round(40 * math.sin(angle * math.pi / 8), 1)] for angle in range(16)]
+    outline = line_doc({})
+    outline["root"]["children"] = [{"type": "polygon", "class": "f", "width": 100, "height": 100, "at": [50, 50], "points": ring}]
+    unshadowed = json.loads(json.dumps(outline))
+    unshadowed["classes"]["f"] = page
+    if draw(scratch, outline, "l_ring", "240x240") == draw(scratch, unshadowed, "l_ring_plain", "240x240"):
+        fail("an outline of 16 points casts no shadow")
+    (scratch / "l_said.lumi.json").write_text(json.dumps(line_doc(forms["polyline"])))
+    said = subprocess.run([str(HARNESS), "--doc", str(scratch / "l_said.lumi.json"), "--size", "240x240", "--dpi", "150", "--band", "7", "--out", str(scratch / "l_said.png")],
+                          capture_output=True, text=True)
+    count = (said.stdout + said.stderr).count("draws none")
+    if said.returncode or count != 1:
+        fail(f"a polyline's shadow draw exits {said.returncode} and names it {count} times in bands, not once")
+
+
 def without(scratch):
     """An image built without shadows draws a document of none as the full one does and refuses one stating any."""
     executable = HERE / "render_harness" / "build" / "render_harness-shadow0"
@@ -165,7 +207,7 @@ def without(scratch):
 
 
 def main():
-    return paint.main("test_shadow", (bands, patched, swapped, defaults, mono, refused, without), kernel, __doc__)
+    return paint.main("test_shadow", (bands, patched, swapped, defaults, mono, refused, lines, without), kernel, __doc__)
 
 
 if __name__ == "__main__":

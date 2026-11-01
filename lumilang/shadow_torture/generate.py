@@ -255,10 +255,10 @@ def lines_and_polygons(full):
     out.append(Case("line_same_two", "shapes", line([[50, 50], [50, 50]]), full=True))
     out.append(Case("line_horizontal", "shapes", line([[0, 50], [100, 50]]), full=True))
     out.append(Case("line_vertical", "shapes", line([[50, 0], [50, 100]]), full=True))
-    out.append(Case("line_diagonal_4096", "shapes", line([[0, 0], [100, 100]], 4096, 4096), full=True))
+    out.append(Case("line_diagonal_4096", "shapes", line([[0, 0], [100, 100]], 4096, 4096)))
     out.append(Case("line_4096_horizontal", "shapes", line([[0, 50], [100, 50]], 4096, 8), full=True))
     out.append(Case("polygon_4096", "shapes", polygon([[0, 0], [100, 30], [60, 100]], 4096, 4096), full=True))
-    out.append(Case("polygon_4096_thin", "shapes", polygon([[0, 0], [100, 100], [100, 98]], 4096, 4096), full=True))
+    out.append(Case("polygon_4096_thin", "shapes", polygon([[0, 0], [100, 100], [100, 98]], 4096, 4096)))
     out.append(Case("line_wide_stroke", "shapes", page([{"type": "line", "id": "s", "class": "f", "width": 200, "height": 100, "at": [50, 50], "points": [[10, 50], [90, 50]]}],
                                                           {"f": {**stroke, "stroke_width": 60}}), full=True))
     out.append(Case("line_three_refused", "shapes", line([[10, 80], [50, 20], [90, 80]]), accept=False, note="a polyline casts none: lumilangcheck refuses"))

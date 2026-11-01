@@ -19,6 +19,7 @@ LUMILANG = Path(__file__).resolve().parent.parent
 ROOT = LUMILANG.parent
 KERNEL = Path(__file__).resolve().parent / "kernel_sweep.c"
 MUTANTS = {   # a broken kernel the sweep must see: the text, its replacement, the property that catches it
+    "a signed edge square": ("(uint32_t) along < edge->edge_square", "(int32_t) along < (int32_t) edge->edge_square", "MODEL"),
     "the quick root's guess": ("(big * 31 + small * 13) >> 5", "(big * 31 + small * 5) >> 5", "MODEL"),
     "a span one unit short": ("(shape->straight_x + reach) * SHADOW_TURN_ONE", "(shape->straight_x + reach - SHADOW_UNIT) * SHADOW_TURN_ONE", "SPAN"),
     "the smoothstep": ("768 - 2 * ramp", "760 - 2 * ramp", "MODEL"),
@@ -70,7 +71,7 @@ def kernel(scratch, full, report):
     run = subprocess.run([str(binary), "full" if full else "ci"], capture_output=True, text=True, env=environment, timeout=1800)
     report["kernel"] = run.stdout.splitlines()[-30:]
     failures = sweep_failures(run.stdout, run.stderr, run.returncode)
-    for name, (old, new, property_name) in list(MUTANTS.items())[: len(MUTANTS) if full else 3]:
+    for name, (old, new, property_name) in list(MUTANTS.items())[: len(MUTANTS) if full else 4]:
         missed = caught(scratch, name, old, new, property_name)
         if missed:
             failures.append(("KERNEL", missed))

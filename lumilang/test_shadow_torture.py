@@ -41,14 +41,13 @@ def blur_in_millimetres(case):
 
 # Findings already filed: (invariant, what a case and its message must say, the issue). A finding it matches is XFAIL.
 KNOWN = (
-    ("UB", lambda case, message: "lumilang_shadow" in message and "signed integer overflow" in message, "#3680"),
     ("DRIFT", lambda case, message: blur_in_millimetres(case) and "shadow_blur" in message, "#3682"),
     ("RANGE", lambda case, message: blur_in_millimetres(case), "#3682"),
     ("SILENT", lambda case, message: case.name.endswith(("opacity_101", "opacity_200", "opacity_-1", "opacity_1000", "bound_shadow_opacity", "bound_shadow_color")), "#3683"),
     ("SILENT", lambda case, message: case.axis == "drift" or case.name.startswith("soak_drift"), "#3683"),
     ("DRIFT", lambda case, message: "6 different shadows" in message, "#3684"),
 )
-STRICT = {("line_diagonal_4096", "UB"), ("polygon_4096_thin", "UB"), ("blur_20mm_rect320", "DRIFT"), ("blur_20mm_rect320", "RANGE"), ("opacity_101", "SILENT"),
+STRICT = {("blur_20mm_rect320", "DRIFT"), ("blur_20mm_rect320", "RANGE"), ("opacity_101", "SILENT"),
           ("bound_shadow_opacity", "SILENT"), ("group_distinct_7", "DRIFT")}
 GLOBAL_KNOWN = {"DENSITY": "#3681"}   # a finding of a step that has no case
 
