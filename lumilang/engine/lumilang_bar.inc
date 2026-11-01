@@ -5,8 +5,6 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-#ifndef LUMILANG_LVGL_MOCK   /* lvmock has no object classes: there a bar is the mock's */
-
 enum { BAR_THINNEST = 4 };   /* lv_bar's LV_BAR_SIZE_MIN: a fill drawn at least this thick */
 
 typedef struct {
@@ -17,10 +15,17 @@ typedef struct {
     bool reversed;
 } lumilang_bar_t;
 
+_Static_assert(offsetof(lumilang_bar_t, value) == sizeof(lv_obj_t), "lvmock's lv_bar_get_value() reads the value that follows the lv_obj_t");
+
+#ifndef LUMILANG_LVGL_MOCK
 _Static_assert(offsetof(lumilang_arc_t, shift) == offsetof(lumilang_bar_t, shift) && offsetof(lumilang_arc_t, max) == offsetof(lumilang_bar_t, max), "an arc and a bar keep their grid in one place");
 
 /* The grid of an arc, a bar or a slider (a bar), and its value in the document's unit, for a report. */
 static uint8_t native_shift(lv_obj_t *object) { return ((lumilang_bar_t *) object)->shift; }
+#else
+/* Only a bar is LumiLang's here: the mock's arc and slider keep no grid. */
+static uint8_t native_shift(lv_obj_t *object) { return native_kind_of(object) ? ((lumilang_bar_t *) object)->shift : 0; }
+#endif
 
 /* lv_theme_default's bar look that LumiLang does not override: a round track and fill, an added (not local) style, so
  * a class or `while` look still outranks it. Not here: colours LumiLang sets locally, and the FOCUS_KEY and EDITED
@@ -266,12 +271,3 @@ static const native_kind_t lumilang_bar_kind = {   /* also the slider's base cla
 static bool bar_is(const lv_obj_t *object) { return object && lv_obj_has_class(object, &lumilang_bar_kind.object_class); }
 static lv_obj_t *bar_create(lv_obj_t *parent) { return native_create(&lumilang_bar_kind, parent); }
 
-#else
-
-static bool bar_is(const lv_obj_t *object)
-{
-    return object && (lv_obj_check_type(object, &lv_bar_class) || lv_obj_check_type(object, &lv_slider_class));
-}
-static lv_obj_t *bar_create(lv_obj_t *parent) { return lv_bar_create(parent); }
-
-#endif

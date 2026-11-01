@@ -57,13 +57,13 @@ static void native_repaint(lv_obj_t *object, lv_area_t was, lv_area_t now, int32
     lv_obj_invalidate_area(object, &now);
 }
 
-#ifndef LUMILANG_LVGL_MOCK   /* the kinds' own value interface and repaint; lvmock's bar, slider and arc are its widgets, read by class */
-
 static const native_kind_t *native_kind_of(const lv_obj_t *object)
 {
     const lv_obj_class_t *object_class = object ? lv_obj_get_class(object) : NULL;
     return object_class && object_class->event_cb == native_event ? (const native_kind_t *) object_class : NULL;
 }
+
+#ifndef LUMILANG_LVGL_MOCK   /* the kinds' own value interface and repaint; lvmock's bar, slider and arc are its widgets, read by class */
 
 static bool native_holds_value(const lv_obj_t *object)
 {
@@ -159,30 +159,38 @@ const char *lumilang_native_type(lv_obj_t *object)
 
 static bool native_holds_value(const lv_obj_t *object)
 {
+    if (native_kind_of(object)) return native_kind_of(object)->value;
     return object && (lv_obj_check_type(object, &lv_slider_class) || lv_obj_check_type(object, &lv_arc_class) ||
                       lv_obj_check_type(object, &lv_bar_class));
 }
 
 static bool native_editable(lv_obj_t *object)
 {
+    if (native_kind_of(object)) return native_kind_of(object)->value && lv_obj_is_editable(object);
     return object && (lv_obj_check_type(object, &lv_slider_class) || lv_obj_check_type(object, &lv_arc_class));
 }
 
 static int32_t native_value(lv_obj_t *object)
 {
+    if (native_kind_of(object)) return native_kind_of(object)->value(object);
     if (lv_obj_check_type(object, &lv_slider_class)) return lv_slider_get_value(object);
     return lv_obj_check_type(object, &lv_arc_class) ? lv_arc_get_value(object) : lv_bar_get_value(object);
 }
 
 static void native_value_set(lv_obj_t *object, int32_t value)
 {
-    if (lv_obj_check_type(object, &lv_slider_class)) lv_slider_set_value(object, value, LV_ANIM_OFF);
+    if (native_kind_of(object)) native_kind_of(object)->value_set(object, value);
+    else if (lv_obj_check_type(object, &lv_slider_class)) lv_slider_set_value(object, value, LV_ANIM_OFF);
     else if (lv_obj_check_type(object, &lv_arc_class)) lv_arc_set_value(object, value);
     else lv_bar_set_value(object, value, LV_ANIM_OFF);
 }
 
 static void native_range(lv_obj_t *object, int32_t *min, int32_t *max)
 {
+    if (native_kind_of(object)) {
+        native_kind_of(object)->range(object, min, max);
+        return;
+    }
     bool slider = lv_obj_check_type(object, &lv_slider_class);
     *min = slider ? lv_slider_get_min_value(object) : lv_arc_get_min_value(object);
     *max = slider ? lv_slider_get_max_value(object) : lv_arc_get_max_value(object);
@@ -190,16 +198,10 @@ static void native_range(lv_obj_t *object, int32_t *min, int32_t *max)
 
 static void native_range_set(lv_obj_t *object, bound_range_t range)
 {
-    if (lv_obj_check_type(object, &lv_slider_class)) lv_slider_set_range(object, range.min, range.max);
+    if (native_kind_of(object)) native_kind_of(object)->range_set(object, range);
+    else if (lv_obj_check_type(object, &lv_slider_class)) lv_slider_set_range(object, range.min, range.max);
     else if (lv_obj_check_type(object, &lv_arc_class)) lv_arc_set_range(object, range.min, range.max);
     else lv_bar_set_range(object, range.min, range.max);
 }
-
-static uint8_t native_shift(lv_obj_t *object)
-{
-    (void) object;
-    return 0;
-}
-
 
 #endif
