@@ -22,11 +22,6 @@ lv_color_t lumilang_token(const char *name)
     return lv_color_hex(lumilang_theme_rgb(name));
 }
 
-bool lumilang_token_known(const char *name)
-{
-    return name && (name[0] == '#' || lumilang_theme_is_token(name));
-}
-
 /* Truncates on a WHOLE escape: half a six-character \u sequence is a document
  * that does not parse, which is the failure this exists to prevent. */
 /* @cost O(n) per call; n = out's size, the copy stops on a whole escape that no longer fits */

@@ -1153,11 +1153,6 @@ bool lumilang_theme_has_ladder(void)
     return s_cfg.display == LUMILANG_DISPLAY_COLOUR || s_cfg.display == LUMILANG_DISPLAY_GREY;
 }
 
-bool lumilang_theme_is_token(const char *name)
-{
-    return name && tok_index(name) >= 0;
-}
-
 uint32_t lumilang_theme_rgb(const char *name)
 {
     lumilang_theme_init();

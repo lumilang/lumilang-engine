@@ -175,16 +175,6 @@ bool lumilang_value_set_string(const char *key, const char *s) { return s ? glob
 /* @cost O(slots) per call; as global_store */
 bool lumilang_value_clear(const char *key) { return global_store(key, G_UNSET, 0, NULL); }
 
-/* @cost O(LUMILANG_GLOBAL_MAX) per call; bounded: 16 slots */
-bool lumilang_value_get(const char *key, double *number, const char **text)
-{
-    const global_t *g = key ? global_slot(key, (unsigned) strlen(key)) : NULL;
-    if (!g || g->kind == G_UNSET) return false;
-    if (number) *number = g->kind == G_NUM ? g->v.num : 0;
-    if (text) *text = g->kind == G_STR ? g->v.str : NULL;
-    return true;
-}
-
 /* @cost O(slots) per call; as global_slot */
 bool lumilang_value_wanted(const char *key)
 {

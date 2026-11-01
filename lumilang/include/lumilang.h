@@ -211,8 +211,6 @@ uint64_t lumilang_doc_id(void);
 bool lumilang_value_set_number(const char *key, double value);
 bool lumilang_value_set_string(const char *key, const char *text);
 bool lumilang_value_clear(const char *key);
-/* The value a key holds now: true with `number` or `text` (the other NULL), false when it holds none. */
-bool lumilang_value_get(const char *key, double *number, const char **text);
 /* 0: nothing wanted moved; 1: patched in place; 2: a rebuild is queued. */
 int  lumilang_values_apply(void);
 /* The document on the glass declares `key`: the host feeds only what this says. */

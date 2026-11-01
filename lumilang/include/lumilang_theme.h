@@ -122,8 +122,6 @@ const char *lumilang_theme_id(void);
  * an invisible one, and lumilangcheck.js is where the name is caught. */
 uint32_t lumilang_theme_rgb(const char *name);
 
-bool lumilang_theme_is_token(const char *name);
-
 /* Whether the active theme has a surface ladder at all.
  *
  * On a 565 or 4-bit grey panel a card is a tint: bg -> surface_1 -> surface_2 ->
