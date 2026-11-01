@@ -542,6 +542,7 @@ static void keypad_read(lv_indev_t *indev, lv_indev_data_t *data)
     if (s_key_pending < 0) return;
     int role = s_key_pending;
     s_key_pending = -1;
+    if (role == LUMILANG_KEY_BACK && lumilang_focus_back()) return;   /* as panel_keys.c does: edit mode, a group, a keyboard first */
     lumilang_focus_key((lumilang_key_role_t) role);
 }
 
