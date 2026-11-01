@@ -1252,6 +1252,6 @@
   "state": {
    "lvl": 5
   },
-  "expect": "warn"
+  "expect": "shapes"
  }
 ]

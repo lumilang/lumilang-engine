@@ -136,7 +136,7 @@ _Static_assert(LUMILANG_N_SYNTAXES == 4 && LUMIVV_PX + 3 == LUMIVV_HEX,
  *   LUMINODE_STRING_WORD     payload = LUMIVV_* id
  *   LUMINODE_STRING_MM       payload = thousandths of a mm (<= 3 decimals), wide past 65535
  *   LUMINODE_STRING_MM_SPAN  as LUMIN_STRING: millimetres past three decimals
- *   LUMINODE_STRING_PCT      payload = the percentage, 1..100
+ *   LUMINODE_STRING_PCT      payload = hundredths, 1..10000
  *   LUMINODE_STRING_HEX      payload = 0xRRGGBB, wide past 0xFFFF
  *   LUMINODE_STRING_PX       as LUMIN_STRING: a bare integer string
  *   LUMIN_ARRAY/LUMIN_OBJECT    payload = subtree size: the first child is the next node, the next sibling of any
@@ -340,7 +340,7 @@ static inline int luminode_vocab(const luminode_doc_t *d, uint16_t h)
   if (type == LUMINODE_STRING_HEX) return LUMIVV_HEX;
   return LUMIVV_FREE; }
 /* A length, percentage or colour held in the node rather than the pool:
- * luminode_int() is thousandths of a millimetre, the percentage, or 0xRRGGBB. */
+ * luminode_int() is thousandths of a millimetre, hundredths of a percent, or 0xRRGGBB. */
 static inline bool luminode_is_value(const luminode_doc_t *d, uint16_t h)
 { unsigned type = luminode_meta(d, h) & LUMINODE_TYPE_MASK;
   return type == LUMINODE_STRING_MM || type == LUMINODE_STRING_PCT || type == LUMINODE_STRING_HEX; }
@@ -369,7 +369,7 @@ unsigned luminode_len(const luminode_doc_t *d, uint16_t h);
  * fit or the node is not a string. The ONLY function here that copies. */
 int luminode_str_copy(const luminode_doc_t *d, uint16_t h, char *buf, size_t cap);
 
-/* A number span `W.F` or `W.FF` with W at most 100, in hundredths; else -1: a `points` coordinate and an `at` one. */
+/* A number span `W`, `W.F` or `W.FF` at most 100, in hundredths; else -1: a `points` or `at` coordinate, a percent. */
 int luminode_decimal_hundredths(const char *p, unsigned len);
 
 /* The name of a member, as the DOCUMENT spelled it. For a known key that is

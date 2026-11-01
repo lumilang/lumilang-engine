@@ -239,14 +239,15 @@ static lv_obj_t *virt_sizer(lv_obj_t *o, const lumilang_virt_state_t *vt)
     return sizer;
 }
 
-/* The template's extent along and across the flow, at least a pixel each. */
+/* The template's extent along and across the flow with its margin, as the flow spaces it, at least a pixel each. */
 static void virt_item_size(lv_obj_t *item, bool row, int32_t *main, int32_t *cross)
 {
-    int32_t w = item ? lv_obj_get_width(item) : 1, h = item ? lv_obj_get_height(item) : 1;
-    if (w < 1) w = 1;
-    if (h < 1) h = 1;
-    *main = row ? w : h;
-    *cross = row ? h : w;
+    int32_t width = item ? lv_obj_get_width(item) + lv_obj_get_style_margin_left(item, LV_PART_MAIN) + lv_obj_get_style_margin_right(item, LV_PART_MAIN) : 1;
+    int32_t height = item ? lv_obj_get_height(item) + lv_obj_get_style_margin_top(item, LV_PART_MAIN) + lv_obj_get_style_margin_bottom(item, LV_PART_MAIN) : 1;
+    if (width < 1) width = 1;
+    if (height < 1) height = 1;
+    *main = row ? width : height;
+    *cross = row ? height : width;
 }
 
 /* A virtualised row has no size until one copy is laid out, so one is. */

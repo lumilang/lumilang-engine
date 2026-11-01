@@ -1426,11 +1426,16 @@ static bool percent_box_of(lv_obj_t *box, bool w)
     return box && ((uintptr_t) event_user_data(box, pct_box_carrier) & (w ? 1u : 2u));
 }
 
+/* `s` in px against the content of `o`'s box as it stands; 0 of a box not sized yet, whose SIZE_CHANGED comes later. */
+static int32_t size_in_box(lv_obj_t *o, size_val_t s, bool w)
+{
+    lv_obj_t *box = lv_obj_get_parent(o);
+    return s.pct && box ? size_px(s, w ? lv_obj_get_content_width(box) : lv_obj_get_content_height(box)) : s.px;
+}
+
 static void size_place(lv_obj_t *o, size_val_t s, bool w, int *moved)
 {
-    int32_t px = s.px;
-    lv_obj_t *box = lv_obj_get_parent(o);
-    if (s.pct && box) px = size_px(s, w ? lv_obj_get_content_width(box) : lv_obj_get_content_height(box));
+    int32_t px = size_in_box(o, s, w);
     int32_t now = w ? lv_obj_get_style_width(o, LV_PART_MAIN) : lv_obj_get_style_height(o, LV_PART_MAIN);
     if (now == px) return;
     if (w) lv_obj_set_width(o, px);
@@ -1766,11 +1771,17 @@ static void size_set(lv_obj_t *o, size_val_t s, bool w, int *moved)
 /* @cost O(texts + instr) per size; as size_value */
 static int32_t resolve_size(ctx_t *c, lv_obj_t *o, lumiv_t v, bool w, bool fill_flex, int32_t dflt)
 {
-    if (!h_binding(v)) return fill_flex ? LV_SIZE_CONTENT : size_of(v, dflt);
-    size_val_t s = size_value(c, v, repeat_i_of(c), repeat_total_of(c));
-    lumip_add_scoped(c, o, v, w ? LUMIP_WIDTH : LUMIP_HEIGHT, s.pct ? s.pct100 : s.px);
+    size_val_t s;
+    if (h_binding(v)) {
+        s = size_value(c, v, repeat_i_of(c), repeat_total_of(c));
+        lumip_add_scoped(c, o, v, w ? LUMIP_WIDTH : LUMIP_HEIGHT, s.pct ? s.pct100 : s.px);
+    } else {
+        if (fill_flex) return LV_SIZE_CONTENT;
+        s = (size_val_t) { 0, 0, true };
+        if (lumiv_vocab(v) != LUMIVV_PCT || (s.pct100 = (int32_t) luminode_int(v.d, v.h)) % 100 == 0) return size_of(v, dflt);   /* LVGL holds whole percents only */
+    }
     if (s.pct) carrier_put(o, w ? w_carrier : h_carrier, size_pack(s));
-    return s.px;
+    return size_in_box(o, s, w);   /* a box already sized sends no SIZE_CHANGED: the screen, under a root */
 }
 
 /* `idv`'s own name, numbered `<id>_<n>` when this build is one instance of
@@ -1874,12 +1885,12 @@ static void kind_size_default(int t, lumiv_t wv, lumiv_t hv, int32_t *w, int32_t
 
 /* What a node's kind decides at construction: build() reads these after. */
 typedef struct {
-    bool container, hosts_children, is_spacer, value_display;
+    bool container, hosts_children, value_display;
     flow_t flow;
     int grid_cols, grid_rows;
 } node_kind_t;
 
-enum { NK_CONTAINER = 1, NK_HOSTS = 2, NK_SPACER = 4, NK_VALUE = 8 };
+enum { NK_CONTAINER = 1, NK_HOSTS = 2, NK_VALUE = 4 };
 
 /* No lv_line_create(): a shape draws itself onto a plain lv_obj. @req UI-29 */
 static const struct {
@@ -1889,7 +1900,6 @@ static const struct {
     { LUMIVV_ROW, NK_CONTAINER | NK_HOSTS, FLOW_ROW, lv_obj_create },
     { LUMIVV_COL, NK_CONTAINER | NK_HOSTS, FLOW_COL, lv_obj_create },
     { LUMIVV_BOX, NK_CONTAINER | NK_HOSTS, FLOW_NONE, lv_obj_create },
-    { LUMIVV_SPACER, NK_CONTAINER | NK_SPACER, FLOW_NONE, lv_obj_create },
     { LUMIVV_LABEL, 0, FLOW_NONE, text_create },
     { LUMIVV_BUTTON, NK_CONTAINER | NK_HOSTS, FLOW_NONE, button_create },   /* @req UI-124 */
     { LUMIVV_ARC, NK_HOSTS | NK_VALUE, FLOW_CENTER, arc_create },   /* @req UI-124 */
@@ -1911,12 +1921,11 @@ static lv_obj_t *create_node_obj(ctx_t *c, lv_obj_t *parent, lumiv_t node, int t
                                   const char *tname, unsigned tlen, node_kind_t *k)
 {
     for (size_t i = 0; i < sizeof NODE_KINDS / sizeof NODE_KINDS[0]; i++) {
-        if (NODE_KINDS[i].t != t) continue;
+        if (NODE_KINDS[i].t != (t == LUMIVV_SPACER ? LUMIVV_BOX : t)) continue;   /* a spacer is a box: spacer_defaults() */
         unsigned f = NODE_KINDS[i].flags;
         lv_obj_t *o = NODE_KINDS[i].create(parent);
         k->container = f & NK_CONTAINER;
-        k->hosts_children = f & NK_HOSTS;
-        k->is_spacer = f & NK_SPACER;
+        k->hosts_children = (f & NK_HOSTS) && t != LUMIVV_SPACER;   /* set_clip_flag() on a host allocates LVGL's per-object record */
         k->value_display = f & NK_VALUE;
         k->flow = (flow_t) NODE_KINDS[i].flow;
         if (t == LUMIVV_ROW || t == LUMIVV_COL || t == LUMIVV_BOX)
@@ -2369,12 +2378,24 @@ static void apply_min_max(ctx_t *c, lv_obj_t *o, lumiv_t node)
     if (lumiv_ok(max_h)) lv_obj_set_style_max_height(o, size_of(max_h, LV_COORD_MAX), LV_PART_MAIN);
 }
 
-static void apply_grow(ctx_t *c, lv_obj_t *o, lumiv_t node, bool from_fill, bool spacer)
+/* A spacer is a box that takes the free space: an axis with no size is 1 px, and with no size along its flow it grows; whether it does. @req UI-7 */
+static bool spacer_defaults(ctx_t *context, lv_obj_t *widget, lumiv_t node, flow_t parent_flow)
 {
-    lumiv_t grow = P(c, node, LUMIK_GROW);
-    if (lumiv_ok(grow)) lv_obj_set_flex_grow(o, (uint8_t) lumiv_int(grow, 0));
-    else if (from_fill) lv_obj_set_flex_grow(o, 1);
-    if (spacer) { lv_obj_set_flex_grow(o, 1); lv_obj_set_size(o, LUMILANG_PX(1), LUMILANG_PX(1)); }
+    lumiv_t width = P(context, node, LUMIK_WIDTH), height = P(context, node, LUMIK_HEIGHT);
+    if (!lumiv_ok(width)) lv_obj_set_width(widget, LUMILANG_PX(1));
+    if (!lumiv_ok(height)) lv_obj_set_height(widget, LUMILANG_PX(1));
+    bool grows = !lumiv_ok(parent_flow == FLOW_ROW ? width : height);
+    if (grows) lv_obj_set_flex_grow(widget, 1);
+    return grows;
+}
+
+/* Whether the node takes a share of its row's or col's free space. */
+static bool apply_grow(ctx_t *context, lv_obj_t *widget, lumiv_t node, bool from_fill, bool spacer, flow_t parent_flow)
+{
+    lumiv_t grow = P(context, node, LUMIK_GROW);
+    uint8_t share = lumiv_ok(grow) ? (uint8_t) lumiv_int(grow, 0) : from_fill;
+    if (lumiv_ok(grow) || from_fill) lv_obj_set_flex_grow(widget, share);
+    return (spacer && spacer_defaults(context, widget, node, parent_flow)) || share;
 }
 
 /* Cross axis: containers stretch, leaves hug. Main axis: `fill` is flex-grow,
@@ -2427,7 +2448,8 @@ static void hug_of(ctx_t *c, lumiv_t node, flow_t pflow, int32_t w, int32_t h, b
 }
 
 /* @cost O(pts x (count x instr + xnames x names)) per node; a line's points, else O(1) */
-static void apply_size(ctx_t *c, lv_obj_t *o, lumiv_t node, int t, const node_kind_t *k, flow_t pflow, bool hug[2])
+/* Whether the node grows along its parent's main axis. */
+static bool apply_size(ctx_t *c, lv_obj_t *o, lumiv_t node, int t, const node_kind_t *k, flow_t pflow, bool hug[2])
 {
     lumiv_t wv = P(c, node, LUMIK_WIDTH), hv = P(c, node, LUMIK_HEIGHT);
     bool w_is_main = (pflow == FLOW_ROW), h_is_main = (pflow == FLOW_COL);
@@ -2456,8 +2478,50 @@ static void apply_size(ctx_t *c, lv_obj_t *o, lumiv_t node, int t, const node_ki
 
     floor_stretch(c, o, node, pflow, w, h);
     apply_min_max(c, o, node);
-    apply_grow(c, o, node, grow_from_fill, k->is_spacer);
+    bool grows = apply_grow(c, o, node, grow_from_fill, t == LUMIVV_SPACER, pflow);
     hug_of(c, node, pflow, hug_size(o, w_carrier, w), hug_size(o, h_carrier, h), w_fill, h_fill, grow_from_fill, hug);
+    return grows;
+}
+
+/* `margin` and its sides: room outside the box that a row, col or grid keeps beside its `gap`; a press lands on the box
+ * alone, and a side of 0 sets no style. LVGL's flex gives a growing child its share before its main-axis margin, which
+ * would push the line past its end: that margin is refused (lumilangcheck's rule `margin`). @req UI-7 */
+static void (*const MARGIN_SETTERS[4])(lv_obj_t *, int32_t, lv_style_selector_t) = {
+    lv_obj_set_style_margin_top, lv_obj_set_style_margin_right, lv_obj_set_style_margin_bottom, lv_obj_set_style_margin_left };
+
+/* Each side's length, its own key beating `margin`; whether any is not 0. */
+/* @cost O(1) per node; bounded: five keys */
+static bool margin_sides(ctx_t *context, lumiv_t node, const char *type_name, int32_t side[4])
+{
+    lumiv_t every = P(context, node, LUMIK_MARGIN);
+    lumiv_t own[4] = { P(context, node, LUMIK_MARGIN_TOP), P(context, node, LUMIK_MARGIN_RIGHT), P(context, node, LUMIK_MARGIN_BOTTOM), P(context, node, LUMIK_MARGIN_LEFT) };
+    bool any = false;
+    for (int side_index = 0; side_index < 4; side_index++) {
+        lumiv_t stated = lumiv_ok(own[side_index]) ? own[side_index] : every;
+        side[side_index] = lumiv_ok(stated) ? length_of(context, stated, LUMIK_MARGIN, type_name, 0) : 0;
+        any |= side[side_index] != 0;
+    }
+    return any;
+}
+
+/* @cost O(1) per node; bounded: five keys */
+static void apply_margin(ctx_t *context, lv_obj_t *widget, lumiv_t node, const char *type_name, flow_t parent_flow, bool grows)
+{
+    int32_t side[4];
+    if (!margin_sides(context, node, type_name, side)) return;
+    if (parent_flow != FLOW_ROW && parent_flow != FLOW_COL && parent_flow != FLOW_GRID) {
+        LUMILOG(W, 184, "'margin' on a %s outside a row, col or grid: nothing keeps room for it", type_name);
+        context->rep->ignored_props++;
+        return;
+    }
+    int start = parent_flow == FLOW_ROW ? 3 : 0, end = parent_flow == FLOW_ROW ? 1 : 2;
+    if (parent_flow != FLOW_GRID && grows && (side[start] || side[end])) {
+        LUMILOG(W, 185, "'margin' along a growing %s's main axis: its share leaves no room for it", type_name);
+        context->rep->ignored_props++;
+        side[start] = side[end] = 0;
+    }
+    for (int side_index = 0; side_index < 4; side_index++)
+        if (side[side_index]) MARGIN_SETTERS[side_index](widget, side[side_index], LV_PART_MAIN);
 }
 
 /* lv_obj_set_grid_cell() writes six local style properties and creates
@@ -2746,10 +2810,11 @@ static __attribute__((noinline)) lv_obj_t *build_self(ctx_t *c, lv_obj_t *parent
 
     apply_layout(c, o, node, &k, pflow);
     apply_spacing(c, o, node, tstr);
-    apply_size(c, o, node, t, &k, pflow, b->hug);
+    bool grows = apply_size(c, o, node, t, &k, pflow, b->hug);
+    apply_margin(c, o, node, tstr, pflow, grows);
     apply_cell(c, o, node, pflow);
     /* After `padding`: the lane is added to the document's padding, not instead. */
-    if (k.container && !k.is_spacer) apply_scroll(c, o, node);
+    if (k.container && t != LUMIVV_SPACER) apply_scroll(c, o, node);
 
     apply_bound_value(c, o, node, t);
     /* A dial has a RANGE, not one `value`. @req UI-31 */

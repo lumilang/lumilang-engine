@@ -58,7 +58,7 @@ Core types in v1:
 |---|---|
 | `box` | A container. No layout of its own. |
 | `row`, `col` | Flex containers. The only way to arrange children. |
-| `spacer` | Consumes free space: it grows, and takes no size of its own; `max_width` or `max_height` caps the growth. `{"type":"spacer"}` is how you push things apart. |
+| `spacer` | A box that consumes free space: with no size along its flow it grows, and `max_width` or `max_height` caps the growth. A written `width` or `height` is an ordinary box size, so a `width` in a row is a fixed gap of that length. It never scrolls. `{"type":"spacer"}` is how you push things apart. A fixed room beside one node is its `margin` (§3). |
 | `label` | Text. |
 | `button` | Tappable. Children are its content. |
 | `arc` | A value display, and the one leaf that hosts children: they are centred on it, which is what makes concentric rings (§5). |
@@ -115,7 +115,7 @@ from tree place and sizing.
 | `"hug"` | Exactly as large as the content needs |
 | `"7mm"` | Fixed, in millimetres of glass — the preferred fixed unit |
 | *number* | Fixed, in device pixels — the escape hatch |
-| `"50%"` | A share of the parent's content box |
+| `"50%"` | A share of the parent's content box: above 0, at most 100, up to two decimals (`"1.5%"`) |
 
 **Millimetres for anything a finger meets or an eye measures.** 44 px is
 6.7 mm on the 2.4" board and 2.4 mm on the 1.43" round panel (`TOUCH.md`
@@ -264,7 +264,14 @@ opaque surface or one plain colour; otherwise the surface draws directly and
 the panel logs why once (F114, F115). Pixels are the same either way. @req UI-94
 
 `grow` weights how `fill` siblings divide space (default `1`). `gap` spaces
-children; `padding` insets them. `align` (cross axis) takes `start` / `center` /
+children; `padding` insets them; `margin` is room outside one child, added to
+the `gap` on its side. `margin` takes every side, `margin_top`, `margin_right`,
+`margin_bottom` and `margin_left` one each (a side beats `margin`), as lengths
+like `gap`. Only a row, col or grid keeps it; along the main axis of a child
+that grows it is refused, since the share leaves no room. A margin is never
+where a press lands (the touch-gap check counts it as room between targets),
+it does not follow a size class that turns a row into a col (`when` patches
+it), and a list measures its items with it. `align` (cross axis) takes `start` / `center` /
 `end`; `justify` (main axis) takes those and `space_between`. A `box` places
 its children by `at` and takes neither, nor `gap` or `wrap` (FMT-24).
 

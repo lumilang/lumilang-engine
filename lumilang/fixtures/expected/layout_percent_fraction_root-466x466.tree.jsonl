@@ -1,0 +1,5 @@
+{"panel":{"w":466,"h":466,"dpi":461,"shape":"round","classes":["round","compact","landscape"],"safe":0,"nav":"gesture","bar":0}}
+{"depth":0,"type":"obj","name":"","x":0,"y":0,"w":466,"h":466,"hidden":false,"clickable":true,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
+{"depth":1,"type":"obj","name":"pfr_root","x":0,"y":0,"w":156,"h":235,"hidden":false,"clickable":false,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
+{"depth":2,"type":"obj","name":"pfr_fill","x":0,"y":0,"w":156,"h":235,"hidden":false,"clickable":false,"scroll":"","scrollbar":false,"gesture":"","layer":"screen","cols":0,"span":0}
+{"depth":0,"type":"obj","name":"","x":0,"y":0,"w":466,"h":466,"hidden":false,"clickable":false,"scroll":"xy","scrollbar":false,"gesture":"","layer":"top","cols":0,"span":0}

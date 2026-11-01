@@ -1133,7 +1133,7 @@ function testPoolBudget() {
       binding_text: Number((/lumiv_ok\(text\) \? (\d+) : 0/.exec(inc) || [])[1]),
       expr_text: def(inc, "LUMILANG_TEXT_EXPRESSION_BYTES"), list_text_max: def(inc, "LUMILANG_TEXT_LIST_MAX_BYTES"),
       at: pair(inc, "LUMILANG_AT_BYTES")[col], at_attribute: pair(inc, "LUMILANG_AT_ATTRIBUTE_BYTES")[col], at_box: pair(inc, "LUMILANG_AT_BOX_BYTES")[col], fill: pair(inc, "LUMILANG_FILL_BYTES")[col],
-      shadow: pair(inc, "LUMILANG_SHADOW_BYTES")[col] };
+      shadow: pair(inc, "LUMILANG_SHADOW_BYTES")[col], fraction: pair(inc, "LUMILANG_FRACTION_BYTES")[col] };
     if (JSON.stringify(fcBudget) !== JSON.stringify(want)) fail(`BUDGET_BYTES[${col}] ${JSON.stringify(fcBudget)} != the panel's ${JSON.stringify(want)}`);
   }
   const tables = [{}, {}], body = /static size_t node_bytes\(int t\)\s*\{([\s\S]*?)\n\}/.exec(inc)[1];
@@ -1177,6 +1177,8 @@ function testPoolBudget() {
   if (kids({ ...label, at: [0, 0] }) - kids(label) !== B.at_attribute + B.at_box) fail("a placed label is not charged its spec attr and its box's record");
   if (kids({ ...held, when: { wide: { at: [50, 50] } } }) - kids(held) !== B.at + B.at_box) fail("a size class's `at` is not charged");
   if (kids({ ...held, at: [0, 0] }, { ...held, at: [9, 9] }) - kids(held, held) !== 2 * B.at + B.at_box) fail("a box's record is charged more than once");
+  if (kids({ ...held, width: "50.5%" }) - kids({ ...held, width: "50%" }) !== B.fraction + B.at_box) fail("a fractional size is not charged its carriers and its box's record");
+  if (kids({ ...held, width: "50.5%", at: [0, 0] }) - kids({ ...held, width: "50%", at: [0, 0] }) !== B.fraction) fail("a placed fractional size pays its box's record twice");
 }
 
 const tests = [testNotesAreIgnored, testScopedClasses, testImageRules, testIconRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testPressTrackRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testShapesMax, testEachRules,

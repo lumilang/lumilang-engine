@@ -221,9 +221,9 @@ static int held_in_node(int vkey, const char *p, unsigned len, unsigned *type, u
     if (vocab > LUMIVV_FREE && vocab < LUMIVV_PX) { *v = (uint32_t) vocab; *type = LUMINODE_STRING_WORD; return 1; }
     if (vocab == LUMIVV_MM && mm_milli(p, len - 2, v)) { *type = LUMINODE_STRING_MM; return 1; }
     if (vocab == LUMIVV_PCT) {
-        for (unsigned i = 0; i + 1 < len; i++) *v = *v * 10u + (unsigned) (p[i] - '0');
-        *type = LUMINODE_STRING_PCT;
-        return 1;
+        int hundredths = luminode_decimal_hundredths(p, len - 1);
+        *v = (uint32_t) hundredths;
+        if (hundredths > 0) { *type = LUMINODE_STRING_PCT; return 1; }
     }
     if (vocab == LUMIVV_HEX) {
         for (unsigned i = 1; i < len; i++) *v = (*v << 4) | hex_digit(p[i]);
@@ -564,8 +564,8 @@ static void drop_chunks(luminode_doc_t *d)
     while (d->node_chunks > 1 && ((unsigned) (d->node_chunks - 1) << LUMINODE_NODE_SHIFT) >= d->n) free(d->node[--d->node_chunks]);
 }
 
-/* Up to `max` digits of p[at..len) added to *v: how many. */
-static unsigned take_digits(const char *p, unsigned len, unsigned at, unsigned max, unsigned *v)
+/* Up to `max` digits of p[at..len) added to *v: how many. Out of line: inlined at both calls it costs the S3 69 B. */
+__attribute__((noinline)) static unsigned take_digits(const char *p, unsigned len, unsigned at, unsigned max, unsigned *v)
 {
     unsigned n = 0;
     for (; n < max && at + n < len && p[at + n] >= '0' && p[at + n] <= '9'; n++) *v = *v * 10 + (unsigned) (p[at + n] - '0');
@@ -577,7 +577,7 @@ int luminode_decimal_hundredths(const char *p, unsigned len)
 {
     unsigned whole = 0, frac = 0, a = take_digits(p, len, 0, 3, &whole), b = 0;
     if (a && a + 2 <= len && p[a] == '.') b = take_digits(p, len, a + 1, 2, &frac);
-    if (!b || a + 1 + b != len || whole > 100) return -1;
+    if ((b ? a + 1 + b : a) != len || whole > 100) return -1;
     frac = whole * 100 + frac * (b == 1 ? 10u : 1u);
     return frac > 10000 ? -1 : (int) frac;
 }
@@ -601,8 +601,9 @@ static int hundredths(const luminode_doc_t *d, uint16_t h)
     unsigned len = 0;
     const char *p = luminode_span(d, h, &len);
     int32_t v = luminode_int(d, h);
-    if ((luminode_meta(d, h) & LUMINODE_TYPE_MASK) == LUMIN_INT) return v >= 0 && v <= 100 ? v * 100 : -1;
-    return p ? luminode_decimal_hundredths(p, len) : -1;
+    unsigned type = luminode_meta(d, h) & LUMINODE_TYPE_MASK;
+    if (type == LUMIN_INT) return v >= 0 && v <= 100 ? v * 100 : -1;
+    return p && type == LUMIN_NUMBER ? luminode_decimal_hundredths(p, len) : -1;
 }
 
 /* The pairs of `points` array `arr`, every item a literal [x, y]: how many, or 0 if any item is not one. With `store`
@@ -1689,20 +1690,20 @@ static int decode(const char *p, unsigned len, char *buf, size_t cap)
 static int value_copy(const luminode_doc_t *d, uint16_t h, char *buf, size_t cap)
 {
     uint32_t v = (uint32_t) luminode_int(d, h);
+    unsigned type = luminode_meta(d, h) & LUMINODE_TYPE_MASK;
+    const char *unit = "mm";
     int n;
-    switch (luminode_meta(d, h) & LUMINODE_TYPE_MASK) {
-    case LUMINODE_STRING_PCT: n = snprintf(buf, cap, "%u%%", (unsigned) v); break;
-    case LUMINODE_STRING_HEX: n = snprintf(buf, cap, "#%06x", (unsigned) v); break;
-    default: {
+    if (type == LUMINODE_STRING_HEX) {
+        n = snprintf(buf, cap, "#%06x", (unsigned) v);
+    } else {
         char frac[8] = "";
+        if (type == LUMINODE_STRING_PCT) { v *= 10u; unit = "%"; }   /* hundredths, as thousandths */
         unsigned f = (unsigned) (v % 1000u);
         if (f) {
             snprintf(frac, sizeof frac, ".%03u", f);
             for (size_t e = strlen(frac) - 1; frac[e] == '0'; e--) frac[e] = '\0';
         }
-        n = snprintf(buf, cap, "%u%smm", (unsigned) (v / 1000u), frac);
-        break;
-    }
+        n = snprintf(buf, cap, "%u%s%s", (unsigned) (v / 1000u), frac, unit);
     }
     return (n < 0 || (size_t) n >= cap) ? -1 : n;
 }

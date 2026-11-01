@@ -220,6 +220,8 @@ this and see what it looks like".
   through `render.wasm` and checks the verb it emits. A relative `angle`
   drag on the ring spins it (`spin` joins every angle, UI-57), settling one
   app per step, and a tap still opens the app it lands on.
+- `margin/` — room outside one child: `margin` and its sides add to the
+  parent's `gap` beside that node alone, with no node of their own.
 - `slider/` — a volume slider from three boxes: `drag.x` on the track
   writes `vol` on the panel as the finger moves (UI-57), a fill sized
   `vol * 1%` (UI-55) and a thumb placed with `at` follow, the thumb lights

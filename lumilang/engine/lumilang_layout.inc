@@ -143,7 +143,7 @@ static int32_t size_of(lumiv_t v, int32_t dflt)
         switch (lumiv_vocab(v)) {
         case LUMIVV_FILL: return lv_pct(100);
         case LUMIVV_HUG:  return LV_SIZE_CONTENT;
-        case LUMIVV_PCT:  return lv_pct(luminode_int(v.d, v.h));
+        case LUMIVV_PCT:  return lv_pct(luminode_int(v.d, v.h) / 100);   /* hundredths; only a whole one comes here (resolve_size()) */
         case LUMIVV_MM:   return mm_length_px(v);
         default: break;
         }

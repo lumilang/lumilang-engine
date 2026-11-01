@@ -280,9 +280,40 @@ static size_t at_bytes(lumiv_t node, int type)
     for (int class_index = 0; !placed && lumiv_ok(when) && class_index < N_CLASSES; class_index++)
         placed = lumiv_ok(lumiv_get(lumiv_get(when, LUMIK_CLASS_FIRST + class_index), LUMIK_AT));
     if (!placed) return 0;
-    size_t bytes = at_box_due();
+    return at_kind_holds_attribute(type) ? LUMILANG_AT_BYTES : LUMILANG_AT_ATTRIBUTE_BYTES;
+}
+
+/* A fractional `%` size: LVGL holds whole percents only, so it rides carriers. Its node pays for two axes and each box
+ * its resize record, the dearest kind measured plus 1/8 (benchmarks/fraction-carrier.yml); lumilangcheck charges the same. */
+#define LUMILANG_FRACTION_BYTES LUMILANG_BYTES(128, 208)
+/* @cost O(1) per style; bounded: two keys */
+__attribute__((noinline)) static bool sizes_fractional(lumiv_t style)
+{
+    for (int key = LUMIK_WIDTH;; key = LUMIK_HEIGHT) {
+        lumiv_t size = lumiv_get(style, key);
+        if (lumiv_vocab(size) == LUMIVV_PCT && luminode_int(size.d, size.h) % 100) return true;
+        if (key == LUMIK_HEIGHT) return false;
+    }
+}
+
+/* @cost O(patches) per style; patches <= 48 */
+static bool fraction_states(lumiv_t style)
+{
+    if (sizes_fractional(style)) return true;
+    LUMIV_FOREACH(patch, lumiv_get(style, LUMIK_WHEN))
+        if (sizes_fractional(patch)) return true;
+    return false;
+}
+
+/* @cost O(classes x keys) per node; as node_or_class_states */
+/* What at_bytes() found plus a fraction's, and the box's record once if either is due. */
+static size_t box_charged_bytes(const cost_ctx_t *cc, lumiv_t node, size_t bytes)
+{
+    if (node_or_class_states(cc, true, node, fraction_states)) bytes += LUMILANG_FRACTION_BYTES;
+    if (!bytes) return 0;
+    bytes += at_box_due();
     s_at_box_charged = true;
-    return bytes + (at_kind_holds_attribute(type) ? LUMILANG_AT_BYTES : LUMILANG_AT_ATTRIBUTE_BYTES);
+    return bytes;
 }
 
 static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes);
@@ -502,7 +533,7 @@ static size_t cost_node(const cost_ctx_t *cc, lumiv_t node, int *nodes)
 
     if (type == LUMIVV_REPEAT) return cost_repeat(cc, node, kids, nodes);
 
-    size_t own = own_cost(type, text, nodes) + hit_bytes(lumiv_get(node, LUMIK_HIT)) + at_bytes(node, type);
+    size_t own = own_cost(type, text, nodes) + hit_bytes(lumiv_get(node, LUMIK_HIT)) + box_charged_bytes(cc, node, at_bytes(node, type));
     if (node_or_class_states(cc, cc->any_fill, node, fill_states)) own += LUMILANG_FILL_BYTES;
     if (cost_shadow(cc, node)) own += LUMILANG_SHADOW_BYTES;
     if (type == LUMIVV_SHAPES) return own;   /* @req UI-59 */

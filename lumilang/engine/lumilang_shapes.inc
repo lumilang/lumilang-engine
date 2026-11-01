@@ -485,7 +485,7 @@ static int32_t shape_side(ctx_t *c, lumiv_t v, int32_t full, int32_t i, int32_t 
         LUMILOG(W, 132, "a shape's size is 'hug', which a shape cannot take: %d px used", (int) full);
         return full;
     }
-    if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_PCT) return full * luminode_int(v.d, v.h) / 100;
+    if (lumiv_vocab(v) == LUMIVV_PCT) return full * luminode_int(v.d, v.h) / 10000;   /* hundredths of a percent */
     if (!lumiv_is_obj(v)) return size_of(v, full);
     return size_px(size_value(c, v, i, total), full);
 }
@@ -2556,7 +2556,7 @@ static bool at_centre(const luminode_doc_t *d, uint16_t at)
 static bool side_full(const luminode_doc_t *d, uint16_t v)
 {
     int vv = v ? luminode_vocab(d, v) : LUMIVV_FREE;
-    return (vv == LUMIVV_PCT && luminode_int(d, v) == 100) || vv == LUMIVV_FILL;
+    return (vv == LUMIVV_PCT && luminode_int(d, v) == 10000) || vv == LUMIVV_FILL;
 }
 
 /* What shape `s` keeps no node for: `at` [50, 50], and a full `width`/`height` unless a class or its own style could

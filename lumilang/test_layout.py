@@ -21,7 +21,7 @@ documentation, then a foundation.
 
 ## What this is
 
-Eight documents under `fixtures/layout_*.lumi.json`, each rendered at every
+Documents under `fixtures/layout_*.lumi.json`, each rendered at every
 geometry in GEOMETRIES, against a committed dump of where every node landed.
 The documents are chosen to exercise the engine, not to look like screens:
 
@@ -38,10 +38,16 @@ The documents are chosen to exercise the engine, not to look like screens:
     layout_percent        `%` against fill, against padding, nested, mixed
                           with `fill` and pixels, and on the cross axis -
                           each with and without a gap
+    layout_percent_fraction  `%` in hundredths: thirds with a gap, under
+                          1%, nested, mixed with `fill`, on a col
+    layout_percent_fraction_root  a fractional root: the screen sends no
+                          SIZE_CHANGED, so the build itself places it
     layout_mm             millimetres for size, gap, padding and fractions,
                           which is why GEOMETRIES carries four densities
     layout_classes        one box per size class, a row that becomes a col on
                           a round panel, a patched pad and gap
+    layout_spacer         a spacer that grows, one capped by max_width, one with
+                          a written width or height, in a row and a col
 
 There are no labels and no text anywhere in them. A label hugs its glyphs, so
 a font change in `lumilang/theme.json` would move one, and this suite would then
