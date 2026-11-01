@@ -282,7 +282,7 @@ static const char *s_assets_dir;
 
 static void overlay_images(lv_obj_t *o)
 {
-    const char *id = (const char *) lv_obj_get_user_data(o);
+    const char *id = lumilang_obj_id(o);
     if (id && *id && !strchr(id, '/') && s_assets_dir && s_n_images < MAX_IMAGES) {
         char path[1024];
         snprintf(path, sizeof(path), "%s/%s", s_assets_dir, id);
@@ -450,7 +450,7 @@ static bool id_listed(const char *list, const char *id)
 
 static void press_nodes(lv_obj_t *o, bool down)
 {
-    const char *id = (const char *) lv_obj_get_user_data(o);
+    const char *id = lumilang_obj_id(o);
     if (id && *id && id_listed(s_press_ids, id)) lv_obj_set_state(o, LV_STATE_PRESSED, down);
     uint32_t n = lv_obj_get_child_count(o);
     for (uint32_t i = 0; i < n; i++) press_nodes(lv_obj_get_child(o, i), down);
@@ -489,7 +489,7 @@ static void touch_parse(const char *spec, lv_event_code_t code)
 
 static lv_obj_t *find_id(lv_obj_t *o, const char *id, size_t len)
 {
-    const char *have = (const char *) lv_obj_get_user_data(o);
+    const char *have = lumilang_obj_id(o);
     if (have && strlen(have) == len && !strncmp(have, id, len)) return o;
     for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
         lv_obj_t *f = find_id(lv_obj_get_child(o, i), id, len);

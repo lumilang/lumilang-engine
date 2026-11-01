@@ -1338,15 +1338,15 @@ static void build_text(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
 
 /* ------------------------------ what a box re-places when it resizes -- */
 
-/* `at`'s position rides in the user_data of a DELETE handler that does
- * nothing: x and y, each in 1/AT_UNIT of a percent. @req UI-51 */
+/* `at`'s x and y, each in 1/AT_UNIT of a percent. @req UI-51 */
 #define AT_UNIT 640
-static void at_carrier(lv_event_t *e) { (void) e; }
 
-/* A `%` size's pixel and percent parts ride the same way, one carrier per
- * axis, so the parent's resize re-sizes it with no state read. @req UI-55 */
-static void w_carrier(lv_event_t *e) { (void) e; }
-static void h_carrier(lv_event_t *e) { (void) e; }
+static void hold_drop(lv_obj_t *o, int slot)
+{
+    hold_t *h = hold_of(o);
+    if (h) h->v[slot] = HOLD_NONE;
+}
+
 static void floor_carrier(lv_event_t *e) { (void) e; }   /* a bound `%` stretched into a hugging parent: axis 1 w / 2 h, plus 4 while floored */
 static void wrap_carrier(lv_event_t *e) { (void) e; }   /* on a wrapping flex parent: a `%` in it is its own content */
 
@@ -1386,7 +1386,13 @@ static size_val_t size_unpack(uintptr_t u)
     return (size_val_t) { (int16_t) (uint16_t) (u >> 16), (int16_t) (uint16_t) (u & 0xFFFFu), true };
 }
 
-static size_val_t carried_size(lv_event_dsc_t *d) { return size_unpack((uintptr_t) lv_event_dsc_get_user_data(d)); }
+static bool carried(const lv_obj_t *o, bool w, size_val_t *s)
+{
+    uint32_t v;
+    if (!hold_get(o, w ? HOLD_W : HOLD_H, &v)) return false;
+    *s = size_unpack(v);
+    return true;
+}
 
 /* A bound size in px against a content side `base`. */
 static int32_t size_px(size_val_t s, int32_t base)
@@ -1413,9 +1419,7 @@ static bool share_of(size_val_t s, lv_obj_t *box, bool main)
 /* `o`'s size on one axis, as carried, when it is a share of `box`. */
 static bool share_in(lv_obj_t *o, lv_obj_t *box, bool w, size_val_t *s)
 {
-    lv_event_dsc_t *d = event_dsc_of(o, w ? w_carrier : h_carrier);
-    if (!d) return false;
-    *s = carried_size(d);
+    if (!carried(o, w, s)) return false;
     uintptr_t m = (uintptr_t) event_user_data(box, pct_box_carrier);
     return share_of(*s, box, m & (w ? 32u : 64u));
 }
@@ -1453,13 +1457,13 @@ static void size_place_px(lv_obj_t *o, int32_t px, bool w)
 /* `o`'s `at` and `%` sizes against its box as it is now. */
 static void box_child_placed(lv_obj_t *o, lv_obj_t *box)
 {
-    lv_event_dsc_t *d = event_dsc_of(o, at_carrier);
-    if (d) at_place(o, box, (uintptr_t) lv_event_dsc_get_user_data(d));
-    size_val_t s;
-    if ((d = event_dsc_of(o, w_carrier)) && !(percent_box_of(box, true) && share_in(o, box, true, &s)))
-        size_place(o, carried_size(d), true, NULL);
-    if ((d = event_dsc_of(o, h_carrier)) && !(percent_box_of(box, false) && share_in(o, box, false, &s)))
-        size_place(o, carried_size(d), false, NULL);
+    uint32_t at;
+    if (hold_get(o, HOLD_AT, &at)) at_place(o, box, at);
+    size_val_t s, held;
+    if (carried(o, true, &held) && !(percent_box_of(box, true) && share_in(o, box, true, &s)))
+        size_place(o, held, true, NULL);
+    if (carried(o, false, &held) && !(percent_box_of(box, false) && share_in(o, box, false, &s)))
+        size_place(o, held, false, NULL);
 }
 
 /* A box's SIZE_CHANGED: its `at` children and `%` sizes move before LVGL lays
@@ -1474,6 +1478,24 @@ static void box_resized(lv_event_t *e)
     for (uint32_t k = 0; k < lv_obj_get_child_count(box); k++) box_child_placed(lv_obj_get_child(box, (int32_t) k), box);
 }
 
+/* A value held for a box to place `o` by: the box answers its resizes from here on. */
+/* @cost O(objects) per full block; O(1) per put else, as hold_put */
+static void held_put(lv_obj_t *o, int slot, uint32_t v)
+{
+    hold_put(o, slot, v);
+    lv_obj_t *box = lv_obj_get_parent(o);
+    if (box && !event_dsc_of(box, box_resized))
+        lv_obj_add_event_cb(box, box_resized, LV_EVENT_SIZE_CHANGED, NULL);
+}
+
+/* -1 px and -0.01% as a pack is HOLD_NONE: the next value down keeps it held. */
+/* @cost O(objects) per full block; O(1) per put else, as held_put */
+static void size_put(lv_obj_t *o, bool w, size_val_t s)
+{
+    uint32_t v = (uint32_t) size_pack(s);
+    held_put(o, w ? HOLD_W : HOLD_H, v == HOLD_NONE ? v - 1 : v);
+}
+
 /* A carrier's value, replaced: LVGL publishes no setter for a descriptor's
  * user_data, and removing one keeps the list's capacity. */
 static void carrier_put(lv_obj_t *o, lv_event_cb_t cb, uintptr_t v)
@@ -1482,9 +1504,6 @@ static void carrier_put(lv_obj_t *o, lv_event_cb_t cb, uintptr_t v)
     if (d && (uintptr_t) lv_event_dsc_get_user_data(d) == v) return;
     if (d) lv_obj_remove_event_cb(o, cb);
     lv_obj_add_event_cb(o, cb, LV_EVENT_DELETE, (void *) v);
-    lv_obj_t *box = lv_obj_get_parent(o);
-    if (box && !event_dsc_of(box, box_resized))
-        lv_obj_add_event_cb(box, box_resized, LV_EVENT_SIZE_CHANGED, NULL);
 }
 
 static int s_n_percent;        /* shares made by this build, for its log line */
@@ -1552,8 +1571,8 @@ static void percent_box(lv_obj_t *box, bool w, bool hugs)
     if (base < 0 || LV_COORD_IS_SPEC(base)) base = 0;
     for (uint32_t k = 0; k < lv_obj_get_child_count(box); k++) {
         lv_obj_t *o = lv_obj_get_child(box, (int32_t) k);
-        lv_event_dsc_t *d = event_dsc_of(o, w ? w_carrier : h_carrier);
-        if (d) size_place_px(o, size_px(carried_size(d), base), w);
+        size_val_t s;
+        if (carried(o, w, &s)) size_place_px(o, size_px(s, base), w);
     }
 }
 
@@ -1632,11 +1651,12 @@ static void percent_content_moved(lv_obj_t *widget)
 /* `v` as a size that asks for a part of its parent, written (lv_pct()) or as `o` carries it bound; false when neither. */
 static bool percent_asked(lv_obj_t *o, int32_t v, bool w, size_val_t *s)
 {
-    lv_event_dsc_t *d = event_dsc_of(o, w ? w_carrier : h_carrier);   /* a bound `%`, as resolve_size() left it */
+    size_val_t held;
+    bool bound = carried(o, w, &held);   /* a bound `%`, as resolve_size() left it */
     int32_t plain = v & ~LV_COORD_TYPE_SPEC;
     if (LV_COORD_IS_SPEC(v) && plain <= 2000 && v != LV_SIZE_CONTENT)
         *s = (size_val_t) { 0, to_i16((plain > 1000 ? 1000 - plain : plain) * 100), true };
-    else if (d) *s = carried_size(d);
+    else if (bound) *s = held;
     else return false;
     return true;
 }
@@ -1644,22 +1664,22 @@ static bool percent_asked(lv_obj_t *o, int32_t v, bool w, size_val_t *s)
 /* A `%` size, written or bound, of a parent that hugs it on this axis (`hugs`): a share, 0 until the pass places it,
  * the parent marked and the share counted; in a wrapping parent, whose lines it would otherwise size (B-F03b), its own
  * content. Any other size comes back as it went in. A grid stretches nothing, so 100% asks along both axes. */
+/* @cost O(objects) per full block; O(1) per put else, as hold_put */
 static int32_t percent_of_hug(lv_obj_t *widget, int32_t size, bool hugs, bool wide, flow_t parent_flow)
 {
     bool main = parent_flow == FLOW_GRID || parent_flow == (wide ? FLOW_ROW : FLOW_COL);
     lv_obj_t *box = lv_obj_get_parent(widget);
-    lv_event_cb_t carrier = wide ? w_carrier : h_carrier;
-    bool bound = event_dsc_of(widget, carrier) != NULL;
     size_val_t s;
+    bool bound = carried(widget, wide, &s);
     if (!hugs || !box || !percent_asked(widget, size, wide, &s)) return size;
     if (event_dsc_of(box, wrap_carrier)) {
-        lv_obj_remove_event_cb(widget, carrier);   /* size_set() keeps it content */
+        hold_drop(widget, wide ? HOLD_W : HOLD_H);   /* size_set() keeps it content */
         s_guard.percent_of_content++;
         return LV_SIZE_CONTENT;
     }
     if (bound) percent_mark(box, wide, main);   /* a bound one may become a share at a patch */
     if (!share_of(s, box, main)) return size;
-    if (!bound) carrier_put(widget, carrier, size_pack(s));
+    if (!bound) size_put(widget, wide, s);
     percent_mark(box, wide, main);
     s_guard.percent_of_content++;
     s_n_percent++;
@@ -1672,7 +1692,7 @@ static int32_t percent_of_hug(lv_obj_t *widget, int32_t size, bool hugs, bool wi
 static void percent_unresolved(const ctx_t *context, lv_obj_t *widget, lumiv_t size, bool hugs, bool wide, flow_t parent_flow)
 {
     lv_obj_t *box = lv_obj_get_parent(widget);
-    if (!hugs || !box || !lumiv_is_expr_binding(size) || event_dsc_of(widget, wide ? w_carrier : h_carrier) ||
+    if (!hugs || !box || !lumiv_is_expr_binding(size) || carried(widget, wide, &(size_val_t) {0}) ||
         event_dsc_of(box, wrap_carrier)) return;
     lumiexpr_t scratch = {0};
     const lumiexpr_t *expression = expr_compiled(context, size, &scratch);
@@ -1744,14 +1764,15 @@ static void floor_bound(lv_obj_t *o, bool w, size_val_t s)
 
 /* A bound size, set; one naming `%` also carries its parts for the resize,
  * and one that fell back to its `min` drops them. */
+/* @cost O(objects) per full block; O(1) per put else, as hold_put */
 static void size_set(lv_obj_t *o, size_val_t s, bool w, int *moved)
 {
-    lv_event_cb_t carrier = w ? w_carrier : h_carrier;
     lv_obj_t *box = lv_obj_get_parent(o);
     if (s.pct && box && event_dsc_of(box, wrap_carrier)) return;   /* its own content, as percent_of_hug() set it */
-    bool was_share = event_dsc_of(o, carrier) != NULL;
-    if (s.pct) carrier_put(o, carrier, size_pack(s));
-    else lv_obj_remove_event_cb(o, carrier);
+    size_val_t held;
+    bool was_share = carried(o, w, &held);
+    if (s.pct) size_put(o, w, s);
+    else hold_drop(o, w ? HOLD_W : HOLD_H);
     floor_bound(o, w, s);
     if (!percent_box_of(box, w)) {
         size_place(o, s, w, moved);
@@ -1780,7 +1801,7 @@ static int32_t resolve_size(ctx_t *c, lv_obj_t *o, lumiv_t v, bool w, bool fill_
         s = (size_val_t) { 0, 0, true };
         if (lumiv_vocab(v) != LUMIVV_PCT || (s.pct100 = (int32_t) luminode_int(v.d, v.h)) % 100 == 0) return size_of(v, dflt);   /* LVGL holds whole percents only */
     }
-    if (s.pct) carrier_put(o, w ? w_carrier : h_carrier, size_pack(s));
+    if (s.pct) size_put(o, w, s);
     return size_in_box(o, s, w);   /* a box already sized sends no SIZE_CHANGED: the screen, under a root */
 }
 
@@ -2118,7 +2139,7 @@ static void apply_at(ctx_t *c, lv_obj_t *o, lumiv_t node, lv_obj_t *parent, flow
     bool reads = false;
     uintptr_t pos = at_pos(c, at, repeat_i_of(c), repeat_total_of(c), &reads);
     lv_obj_add_flag(o, LV_OBJ_FLAG_FLOATING);
-    carrier_put(o, at_carrier, pos);
+    held_put(o, HOLD_AT, (uint32_t) pos);
     if (reads) lumip_add_in_scope(c, o, at, LUMIP_AT);
     at_place(o, parent, pos);
 }
@@ -2293,7 +2314,7 @@ static const char *node_id_of(ctx_t *context, lumiv_t node)
 static void apply_id(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     const char *id = node_id_of(c, node);
-    if (id) lv_obj_set_user_data(o, (void *) id);
+    if (id) lumilang_obj_set_id(o, id);
 }
 
 /* The dump reports `enabled:false`, so uicheck can tell a control that is off
@@ -2415,18 +2436,19 @@ static bool hugs_axis(int32_t size, bool shares, bool parent_hugs)
 static void floor_axis(ctx_t *c, lv_obj_t *o, lumiv_t node, bool hugs, int32_t v, bool w)
 {
     if (!hugs) return;
-    lv_event_dsc_t *d = event_dsc_of(o, w ? w_carrier : h_carrier);
-    if ((!d && v != lv_pct(100)) || lumiv_ok(P(c, node, w ? LUMIK_MIN_WIDTH : LUMIK_MIN_HEIGHT))) return;
-    if (d) {
+    size_val_t held;
+    bool bound = carried(o, w, &held);
+    if ((!bound && v != lv_pct(100)) || lumiv_ok(P(c, node, w ? LUMIK_MIN_WIDTH : LUMIK_MIN_HEIGHT))) return;
+    if (bound) {
         carrier_put(o, floor_carrier, w ? 1 : 2);
-        floor_bound(o, w, carried_size(d));
+        floor_bound(o, w, held);
     } else {
         min_axis(o, LV_SIZE_CONTENT, w);
     }
 }
 
 /* What a node's children read as its size: a bound `%` is a percent, as a written one is. */
-static int32_t hug_size(lv_obj_t *o, lv_event_cb_t carrier, int32_t v) { return event_dsc_of(o, carrier) ? lv_pct(100) : v; }
+static int32_t hug_size(lv_obj_t *o, bool w, int32_t v) { size_val_t held; return carried(o, w, &held) ? lv_pct(100) : v; }
 
 static void floor_stretch(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t pflow, int32_t w, int32_t h)
 {
@@ -2479,7 +2501,7 @@ static bool apply_size(ctx_t *c, lv_obj_t *o, lumiv_t node, int t, const node_ki
     floor_stretch(c, o, node, pflow, w, h);
     apply_min_max(c, o, node);
     bool grows = apply_grow(c, o, node, grow_from_fill, t == LUMIVV_SPACER, pflow);
-    hug_of(c, node, pflow, hug_size(o, w_carrier, w), hug_size(o, h_carrier, h), w_fill, h_fill, grow_from_fill, hug);
+    hug_of(c, node, pflow, hug_size(o, true, w), hug_size(o, false, h), w_fill, h_fill, grow_from_fill, hug);
     return grows;
 }
 

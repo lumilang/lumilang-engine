@@ -7,7 +7,7 @@
 
 static const char *node_id(lv_obj_t *obj)
 {
-    const char *id = lv_obj_get_user_data(obj);
+    const char *id = lumilang_obj_id(obj);
     return id ? id : "";
 }
 

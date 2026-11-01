@@ -73,6 +73,7 @@ LUMILANG_HOT_BEGIN
 LUMILANG_HOT_END
 #include "lumilang_expr_pool.inc"
 #include "lumilang_document.inc"
+#include "lumilang_hold.inc"
 #include "lumilang_claim.inc"
 #include "lumilang_stamp.inc"
 #include "lumilang_global.inc"
@@ -809,8 +810,9 @@ static void patch_at(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
     repeat_scope_t rs = entry_enter(e, c);
     uintptr_t position = at_pos(c, binding, c->repeat_i, c->repeat_total, NULL);
     repeat_scope_swap(c, &rs);
-    if ((uintptr_t) event_user_data(e->obj, at_carrier) == position) return;
-    carrier_put(e->obj, at_carrier, position);
+    uint32_t held;
+    if (hold_get(e->obj, HOLD_AT, &held) && held == position) return;
+    held_put(e->obj, HOLD_AT, (uint32_t) position);
     at_place(e->obj, lv_obj_get_parent(e->obj), position);
     (*moved)++;
 }
@@ -2375,6 +2377,7 @@ void lumilang_unload(void)
     if (old) lv_obj_delete(old);   /* ours: on_screen_deleted() forgets the document */
     if (s_tracked_scr) lv_obj_delete(s_tracked_scr);   /* ours, not up: nothing can show it again */
     layers_clear();
+    hold_compact(0);
     lumilang_state_give(NULL);
     if (s_icons->reclaim) s_icons->reclaim(SIZE_MAX);
     images_drop_all();

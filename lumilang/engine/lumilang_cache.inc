@@ -138,7 +138,7 @@ static void cache_blit(lv_layer_t *layer, const cache_px_t *px, const lv_area_t 
 
 static const char *cache_name(lv_obj_t *o)
 {
-    const char *id = lv_obj_get_user_data(o);
+    const char *id = lumilang_obj_id(o);
     return id ? id : "(no id)";
 }
 

@@ -6,6 +6,7 @@ builds, one widget past it is refused rather than halting in LV_ASSERT_MALLOC, a
 Pool 32 KB, the smallest a board has; each size is its own document on render_harness. benchmarks/fraction-carrier.yml
 holds the figures the charge rests on. Needs lumilang/render_harness/build/render_harness (build.py)."""
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -46,6 +47,17 @@ def limit(widget, folder, **top):
     return count
 
 
+def cycled(folder):
+    """Rebuilt many times, a document's records are reused, not stacked: the heap settles."""
+    path = Path(folder) / "doc.json"
+    path.write_text(json.dumps(document(40, {"width": "50.5%", "height": "50.5%"})))
+    run = subprocess.run([str(HARNESS), "--doc", str(path), "--size", "320x240", "--dpi", "160", "--shape", "rect",
+                          "--cycle", "40", "--out", str(Path(folder) / "out.png")], capture_output=True, text=True, timeout=120)
+    used = {cycle: bytes_used for cycle, bytes_used in re.findall(r"cycle=(\d+) stage=clear .*libc_used=(\d+)", run.stdout + run.stderr)}
+    if run.returncode or used.get("20") != used.get("40") or not used:
+        sys.exit(f"FAIL cycled {run.returncode}: heap at cycle 20 {used.get('20')}, at cycle 40 {used.get('40')}\n{run.stderr[-400:]}")
+
+
 def main():
     size = {"width": "50.5%", "height": "50.5%"}
     whole = {"width": "50%", "height": "50%"}
@@ -63,6 +75,9 @@ def main():
         patched = dict(whole, when={"compact": size})
         if built(document(most + 1, patched), folder):
             sys.exit("FAIL a `when` patch's fractional size is not charged")
+        cycled(folder)
+        bound = {"width": {"expr": "50.5%"}, "height": {"expr": "50.5%"}}
+        limit(bound, folder)   # a bound percent reaches the limit refused, not asserting
     print("fraction budget: ok")
 
 

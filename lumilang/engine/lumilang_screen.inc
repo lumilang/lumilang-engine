@@ -61,7 +61,7 @@ static int s_n_keep;
 /* A node's id, else its place `at` under the parent keyed `up`, with its type. */
 static uint32_t scroll_key(lv_obj_t *o, uint32_t up, uint32_t at)
 {
-    const char *id = (const char *) lv_obj_get_user_data(o);
+    const char *id = lumilang_obj_id(o);
     if (id && *id) return lumim_fnv(LUMIM_FNV0, id, strlen(id));
     const lv_obj_class_t *cls = lv_obj_get_class(o);
     return lumim_fnv(lumim_fnv(up, &at, sizeof at), &cls, sizeof cls);

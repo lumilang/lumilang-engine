@@ -367,7 +367,7 @@ static void targets_collect(lv_obj_t *widget, targets_t *targets)
 
 static lv_obj_t *widget_named(lv_obj_t *widget, const char *name, size_t length)
 {
-    const char *id = widget ? lv_obj_get_user_data(widget) : NULL;
+    const char *id = widget ? lumilang_obj_id(widget) : NULL;
     if (id && !strncmp(id, name, length) && !id[length]) return widget;
     for (uint32_t child = 0; widget && child < lv_obj_get_child_count(widget); child++) {
         lv_obj_t *found = widget_named(lv_obj_get_child(widget, (int32_t) child), name, length);

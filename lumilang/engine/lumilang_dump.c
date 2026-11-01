@@ -308,7 +308,7 @@ static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, bool tmpl, FILE *o
     /* Called once: wasmmeter.py counts @@W lines by its calls; lumilang_dump_extra_fn gets this result. */
     const char *text = widget_text(obj, NULL);
 
-    lumilang_json_escape(fields.name, sizeof fields.name, (const char *) lv_obj_get_user_data(obj));
+    lumilang_json_escape(fields.name, sizeof fields.name, lumilang_obj_id(obj));
     lumilang_json_escape(fields.text, sizeof fields.text, text);
     /* Rule 17's stated exemption, which UI-2 and TOUCH-20 read. @req UI-5 */
     lumilang_json_escape(fields.note, sizeof fields.note, lumilang_node_note(obj));
@@ -533,7 +533,7 @@ void lumilang_dump_tree(lv_obj_t *root)
         lv_obj_t *container = s_dump_virt[i];
         lv_obj_t *tmpl_root = lumilang_node_template(container);
         if (!tmpl_root) continue;
-        const char *of = (const char *) lv_obj_get_user_data(container);
+        const char *of = lumilang_obj_id(container);
         char esc_of[64];
         lumilang_json_escape(esc_of, sizeof esc_of, of);
         printf("@@TEMPLATE {\"of\":\"%s\",\"item\":0}\n", esc_of);

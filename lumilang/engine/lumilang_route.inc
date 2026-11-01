@@ -58,7 +58,7 @@ static void route_unregister(line_draw_t *ld)
 
 static const char *route_id(const line_draw_t *ld)
 {
-    const char *id = lv_obj_get_user_data(ld->self);
+    const char *id = lumilang_obj_id(ld->self);
     return id ? id : "";
 }
 
@@ -82,7 +82,7 @@ static bool route_register(line_draw_t *ld)
 /* @cost O(widgets) per call; widgets on the screen (kusama 2301 nodes), a recursive search */
 static lv_obj_t *find_by_id(lv_obj_t *o, const char *id, unsigned len)
 {
-    const char *mine = lv_obj_get_user_data(o);
+    const char *mine = lumilang_obj_id(o);
     if (mine && strlen(mine) == len && !memcmp(mine, id, len)) return o;
     uint32_t n = lv_obj_get_child_count(o);
     for (uint32_t i = 0; i < n; i++) {
@@ -239,7 +239,7 @@ static void route_gather(route_input_t *g)
  * as an index into the anchors this run gathered. */
 static const char *route_short_id(int i)
 {
-    const char *id = lv_obj_get_user_data(s_rt->g.objs[s_rt->out.finding[i].anchor]);
+    const char *id = lumilang_obj_id(s_rt->g.objs[s_rt->out.finding[i].anchor]);
     return id ? id : "?";
 }
 
