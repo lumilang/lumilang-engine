@@ -300,6 +300,7 @@ static size_t grid_cells(lumiv_t node)
 }
 
 /* A `repeat` is no widget: its children, `count` times. @req UI-51 */
+/* @cost O(subtree) per repeat; its children walked once by cost_walk(), the count multiplies and walks nothing */
 static size_t cost_repeat(const cost_ctx_t *cc, lumiv_t node, lumiv_t kids, int *nodes)
 {
     int one = 0;
@@ -337,6 +338,7 @@ static size_t cost_node(const cost_ctx_t *cc, lumiv_t node, int *nodes);
 static bool is_digit(char ch) { return ch >= '0' && ch <= '9'; }
 static bool is_word(char ch) { return is_digit(ch) || ch == '_' || ch == '.' || ((ch | 32) >= 'a' && (ch | 32) <= 'z'); }
 
+/* @cost O(len) per call; len <= 200 (a `hidden` expression's text) */
 static const char *spaces(const char *s, const char *end)
 {
     while (s < end && *s == ' ') s++;
@@ -344,6 +346,7 @@ static const char *spaces(const char *s, const char *end)
 }
 
 /* `[-]digits` to the end, at most six digits. */
+/* @cost O(len) per call; at most six digits, then spaces() over the rest, len <= 200 */
 static bool page_n(const char *s, const char *end, long *out)
 {
     bool neg = s < end && *s == '-';
@@ -405,6 +408,7 @@ static bool page_first(lumiv_t kids, lumiv_t k, const page_t *pg)
 }
 
 /* The pages of `kids` on pg's KEY: the dearest, in widgets and in bytes, or every one when two share an N. */
+/* @cost O(kids^2 x len + subtree) per page group; kids = the parent's children, each page asks page_of() of every sibling before it, len <= 200 */
 static size_t cost_pages(const cost_ctx_t *cc, lumiv_t kids, const page_t *pg, size_t cell, int *nodes)
 {
     size_t sum = 0, most = 0;
@@ -480,6 +484,7 @@ static size_t cost_children(const cost_ctx_t *cc, lumiv_t node, lumiv_t kids, in
     return bytes;
 }
 
+/* @cost O(patches x refs + subtree) per node; its own charge as node_or_class_states, its children walked once by cost_children() */
 static size_t cost_node(const cost_ctx_t *cc, lumiv_t node, int *nodes)
 {
     if (!lumiv_is_obj(node)) return 0;
@@ -528,6 +533,7 @@ static size_t cost_doc(lumiv_t doc, const lumilang_scopes_t *t, int *nodes)
 
 /* Test-only (test_lumilang_scope): the widget levels `d` nests as cost_walk() counts them, an instance one,
  * or minus lumis_build()'s refusal. No production caller. @req DEV-21 */
+/* @cost O(nodes + instances x defs x nodes) per call; as lumis_build, test-only */
 int lumilang_doc_depth(const luminode_doc_t *d)
 {
     lumilang_scopes_t *t;
@@ -582,6 +588,7 @@ int lumilang_fit_nodes(void)
 static struct { const char *name; void (*evict)(void); } s_evictable[LUMILANG_EVICTABLE_MAX];
 static int s_n_evictable;
 
+/* @cost O(evictables) per registration; evictables <= LUMILANG_EVICTABLE_MAX (4) */
 void lumilang_register_evictable(const char *name, void (*evict)(void))
 {
     if (!evict) return;
@@ -614,12 +621,14 @@ static bool s_all_pages_fit;
 static size_t s_all_pages_bytes;
 static int s_all_pages_nodes;
 
+/* @cost O(texts + instr) per call; as truthy */
 static bool page_shown(ctx_t *c, lumiv_t node)
 {
     lumiv_t hid = P(c, node, LUMIK_HIDDEN);
     return !lumiv_is_true(hid) && !truthy(c, hid);
 }
 
+/* @cost O(kids x len + kids x instr) per shown page; kids = its siblings before the first shown page on its KEY, len <= 200, instr <= 64 as truthy; nothing when every page fits */
 __attribute__((noinline)) static bool page_room(ctx_t *c, lumiv_t kids, lumiv_t k)
 {
     page_t pg, b;
@@ -657,6 +666,7 @@ static bool refused_again(uint64_t fingerprint)
  * THE RESERVE IS NOT PADDING: this returns with the widgets built and the frame
  * not yet drawn, so a document admitted with nothing to spare would build and
  * then halt in the draw. @req CAP-1 */
+/* @cost O(subtree + components x classes) per document; the second cost_doc() pass with every page charged, as cost_doc, evictors <= 4 */
 static lumilang_err_t budget_check(const parsed_t *p)
 {
     int nodes = p->node_count;

@@ -475,6 +475,7 @@ LUMILANG_HOT static lumiv_t shape_size(ctx_t *c, lumiv_t node, int key)
 
 /* A side of a shape's box in px: its `width`/`height` against the group's content side `full`. `hug` is held at `full`:
  * size_of() would hand back LVGL's content code, 2^30 - 1 read as pixels (fuzz #2095). @req SEC-22 */
+/* @cost O(texts + instr) per side; as size_value */
 static int32_t shape_side(ctx_t *c, lumiv_t v, int32_t full, int32_t i, int32_t total)
 {
     if (!lumiv_ok(v)) return full;
@@ -1033,6 +1034,7 @@ static void shape_outer(ctx_t *c, const shapes_t *g, const shape_t *sh)
 
 /* A conditional class resolved again unless a patch moved no key it read (`keys`, NULL: any) or its conditions take the
  * branches the held paint was resolved with; a resolution records both. @req UI-59 */
+/* @cost O(texts + instr) per shape; as class_picks, a changed pick in shape_paint_looked() */
 static void shape_paint_due(ctx_t *c, shapes_t *g, lumiv_t node, shape_t *sh, bool all, const uint8_t *keys)
 {
     shape_paint_t *p = &sh->paint;
@@ -1064,6 +1066,7 @@ static bool box_due(const shape_t *sh, bool all, bool dyn, bool was_hidden)
 /* One shape evaluated in its instance, its outer index already in `c` (shape_outer()), only the parts that read
  * something unless `all`; true if what it paints changed. `keys`: the keys a patch moved, so a class reading none of them is not resolved again; NULL resolves it. `frame`: only
  * `tick` moved since the last read. */
+/* @cost O(ptx x instr) per shape; as shape_points, its class and `hidden` reads O(texts + instr) */
 static bool shape_eval(ctx_t *c, shapes_t *g, shape_t *sh, bool all, bool dyn, const uint8_t *keys, bool frame)
 {
     lumiv_t node = lumiv_at_scope(g->doc, sh->node, g->scope);
@@ -2146,8 +2149,7 @@ static __attribute__((noinline)) void shape_text_update(ctx_t *context, shapes_t
     uint8_t reads = (uint8_t) ((record->reads & 3u) | record->reads >> 2);
     if (!all && !(reads && (!frame || named || (reads & READ_TICK)))) return;
     shape_t view;
-    shape_ld_t unused;
-    shape_place(shape_load(group, k, &view, &unused));
+    shape_place(shape_load(group, k, &view, NULL));   /* a text record is a box: no line room is written */
     bool had = view.vis;
     lv_area_t before = view.drawn;
     lumiv_t node = lumiv_at_scope(group->doc, record->node, group->scope);
@@ -2164,7 +2166,7 @@ static __attribute__((noinline)) void shape_text_update(ctx_t *context, shapes_t
     s_tr_g = NULL;
     repeat_scope_swap(context, &scope);
     shape_t now;
-    shape_place(shape_load(group, k, &now, &unused));
+    shape_place(shape_load(group, k, &now, NULL));
     if (!frame) shape_traced(group, k, &now);
     moved |= memcmp(&before, &now.drawn, sizeof before) != 0;
     shapes_cache_moved(group, k, moved, all);
@@ -2382,6 +2384,7 @@ static void record_points_keep(const shapes_t *group, uint16_t record, const poi
 }
 
 /* Shape `k` re-read if what it reads moved (everything, after a resize), the areas it left and took added to `d`. */
+/* @cost O(instances x instr + ptx x instr) per shape; a run as shape_update_kept, a record as shape_eval */
 static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame, bool named, const uint8_t *keys,
                          shapes_dirty_t *d)
 {

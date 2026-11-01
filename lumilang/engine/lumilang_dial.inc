@@ -169,6 +169,7 @@ static int32_t line_tick_angle(int32_t from, int32_t to, int32_t count,
 }
 
 /* `ticks`' segments, from its closed set, in a `width` x `height` box. @req UI-32 */
+/* @cost O(ticks) per layout; ticks <= 16, build_line_ticks() refusing a count line_points_needed() did not size */
 static void line_ticks_place(line_draw_t *ld, int32_t w, int32_t h)
 {
     int32_t count = ld->n / 2;

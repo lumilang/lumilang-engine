@@ -135,6 +135,7 @@ static const unsigned char STYLE_CTX_ID[] = {
 };
 #define N_STYLE_CTX (sizeof(STYLE_CTX_ID) / sizeof(STYLE_CTX_ID[0]))
 
+/* @cost O(ids) per call; ids <= 48, the longest list passed (STYLE_PAINT_ID is 47) */
 static bool key_in(const unsigned char *ids, size_t n, int key)
 {
     for (size_t i = 0; i < n; i++)
@@ -142,6 +143,7 @@ static bool key_in(const unsigned char *ids, size_t n, int key)
     return false;
 }
 
+/* @cost O(ids) per call; two fixed lists, 47 and 2 ids, as key_in */
 static bool is_style_paint_key(int key)
 {
     return key_in(STYLE_PAINT_ID, N_STYLE_PAINT, key) || key_in(STYLE_CTX_ID, N_STYLE_CTX, key);
@@ -246,6 +248,7 @@ static void apply_box_shape(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   /
 /* Every read goes through patched(), so a class carries its own breakpoints as
  * a node does. The LAYOUT half of a class reaches the object through P()
  * instead. @req UI-19 */
+/* @cost O(roles) per class applied; as scaled_role_v */
 static void apply_style_obj(ctx_t *c, lv_obj_t *o, lumiv_t st)
 {
     lumiv_t when = lumiv_get(st, LUMIK_WHEN);
@@ -281,6 +284,7 @@ static void record_class_pick(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t ref)
     if (e) e->anim_target = (int32_t) ((uint32_t) unset << 24 | (uint32_t) keys << 16 | picks);
 }
 
+/* @cost O(refs x (texts + instr)) per class list; refs = its entries, each visited once, nested at most LUMILANG_NODE_CLASSES deep, truthy as O(texts + instr) */
 static void record_cond_refs(ctx_t *c, lv_obj_t *o, lumiv_t ref, int depth)
 {
     if (!lumiv_ok(ref) || depth > LUMILANG_NODE_CLASSES) return;
@@ -548,6 +552,7 @@ static void batch_end(void)
 static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow);
 
 /* A sheet's container is themed exactly like a screen. */
+/* @cost O(roles) per screen or sheet built; as scaled_role_v */
 static void style_ground(lv_obj_t *o)
 {
     lv_obj_set_style_bg_color(o, lumilang_token("bg"), LV_PART_MAIN);
