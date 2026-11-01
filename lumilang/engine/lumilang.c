@@ -2367,7 +2367,7 @@ bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 static bool s_hid_top;   /* lumilang_unload() hid the top layer, so lumilang_resume() shows it */
 
 /* @req OTA-14 */
-/* @cost O(icons + masks + evictables) per update; each as its own reclaim, images_drop_all and evictables_run */
+/* @cost O(icons + masks) per update; each as its own reclaim and images_drop_all */
 void lumilang_unload(void)
 {
     lv_obj_t *old = lv_screen_active(), *screen = lv_obj_create(NULL);   /* within LUMILANG_POOL_RESERVE */
@@ -2378,7 +2378,6 @@ void lumilang_unload(void)
     lumilang_state_give(NULL);
     if (s_icons->reclaim) s_icons->reclaim(SIZE_MAX);
     images_drop_all();
-    evictables_run();
     s_hid_top = !lv_obj_has_flag(lv_layer_top(), LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(lv_layer_top(), LV_OBJ_FLAG_HIDDEN);
     ground_label(screen);   /* after the document's widgets went, so not between them in the pool */

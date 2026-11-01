@@ -579,38 +579,6 @@ int lumilang_fit_nodes(void)
     return (int) (free_now / LUMILANG_NODE_BYTES_TYPICAL);
 }
 
-/* plug.c and lumilang_load() leave nothing cached; the exception is a container
- * a screen builds once and only ever HIDES, a real resident cost this file has
- * no business naming. A screen that owns one registers an evictor here. The
- * callback must free only what it can without disturbing a view in front of the
- * user, which is why ui_settings.c's acts only while its sheet is hidden. */
-#define LUMILANG_EVICTABLE_MAX 4
-static struct { const char *name; void (*evict)(void); } s_evictable[LUMILANG_EVICTABLE_MAX];
-static int s_n_evictable;
-
-/* @cost O(evictables) per registration; evictables <= LUMILANG_EVICTABLE_MAX (4) */
-void lumilang_register_evictable(const char *name, void (*evict)(void))
-{
-    if (!evict) return;
-    for (int i = 0; i < s_n_evictable; i++) {
-        if (s_evictable[i].evict == evict) return;   /* already registered */
-    }
-    if (s_n_evictable >= LUMILANG_EVICTABLE_MAX) {
-        LUMILOG(E, 13, "no evictable slot left for %s; %d is the bound",
-                 name ? name : "?", LUMILANG_EVICTABLE_MAX);
-        return;
-    }
-    s_evictable[s_n_evictable].name = name;
-    s_evictable[s_n_evictable].evict = evict;
-    s_n_evictable++;
-}
-
-/* @cost O(evictables) per call; evictables <= LUMILANG_EVICTABLE_MAX (4) */
-static void evictables_run(void)
-{
-    for (int slot = 0; slot < s_n_evictable; slot++) s_evictable[slot].evict();
-}
-
 /* A build about to show `k`, a page, when an earlier sibling page on its KEY shows too (KEY absent or
  * not a number): the pages are not exclusive, so the document gets the verdict budget_check() gave it
  * charged every page, and short of that the build is refused whole and the previous screen goes back.
@@ -654,8 +622,7 @@ static size_t s_admitted_free;   /* the pool budget_check() last admitted a docu
 
 static bool refused_again(uint64_t fingerprint)
 {
-    /* An evictor may free a sheet hidden since the refusal; only budget_check() asks it. */
-    if (!fingerprint || fingerprint != s_refused_fingerprint || s_n_evictable) return false;
+    if (!fingerprint || fingerprint != s_refused_fingerprint) return false;
     lv_mem_monitor_t memory;
     lv_mem_monitor(&memory);
     return memory.free_size < s_refused_want;
@@ -666,7 +633,7 @@ static bool refused_again(uint64_t fingerprint)
  * THE RESERVE IS NOT PADDING: this returns with the widgets built and the frame
  * not yet drawn, so a document admitted with nothing to spare would build and
  * then halt in the draw. @req CAP-1 */
-/* @cost O(subtree + components x classes) per document; the second cost_doc() pass with every page charged, as cost_doc, evictors <= 4 */
+/* @cost O(subtree + components x classes) per document; the second cost_doc() pass with every page charged, as cost_doc */
 static lumilang_err_t budget_check(const parsed_t *p)
 {
     int nodes = p->node_count;
@@ -676,19 +643,6 @@ static lumilang_err_t budget_check(const parsed_t *p)
     lv_mem_monitor(&m);
     /* Frees pool only where the icon store keeps its bytes in it. @req UI-71 */
     if (want > m.free_size && icons_reclaim(want - m.free_size)) lv_mem_monitor(&m);
-    bool evicted = false;
-    if (want > m.free_size && s_n_evictable > 0) {
-        /* Measured again ONCE, not in a loop: an evictor that cannot help this
-         * document will not start on a second call. */
-        LUMILOG(W, 14, "tight on pool for a %d-node document (%u needed, "
-                      "%u free): trying %d registered evictor(s) before "
-                      "refusing",
-                 nodes, (unsigned) need, (unsigned) m.free_size,
-                 s_n_evictable);
-        evictables_run();
-        lv_mem_monitor(&m);
-        evicted = true;
-    }
     if (want > m.free_size) {
         LUMILOG(E, 15, "refusing a %d-node document: needs %u B of pool, %u B "
                       "free (%u%% used, largest block %u B, %u B reserved). "
@@ -707,10 +661,6 @@ static lumilang_err_t budget_check(const parsed_t *p)
     s_all_pages_bytes = cost_doc(lumiv_of(p->doc, luminode_root(p->doc)), p->scopes, &s_all_pages_nodes);
     s_cost_summed = false;
     s_all_pages_fit = s_all_pages_bytes + LUMILANG_POOL_RESERVE <= m.free_size && s_all_pages_nodes <= lumilang_max_nodes();
-    if (evicted) {
-        LUMILOG(I, 16, "eviction freed enough pool for the %d-node document: "
-                      "%u now free", nodes, (unsigned) m.free_size);
-    }
     return LUMILANG_OK;
 }
 

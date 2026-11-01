@@ -854,7 +854,7 @@ static void reset_to_blank(void)
         render(WARM, NULL);
         warmed = true;
     }
-    lumilang_unload();   /* the device's own reset: icons, images and evictable caches go */
+    lumilang_unload();   /* the device's own reset: icons, images and caches go */
     lumilang_resume();
     render("{\"lumilang\":1,\"root\":{\"type\":\"col\"}}", NULL);
 }

@@ -315,13 +315,6 @@ void lumilang_set_max_nodes(int n);
 int  lumilang_max_nodes(void);
 int  lumilang_fit_nodes(void);
 
-/* A screen that keeps a widget tree resident across navigation registers an
- * evict callback (none does today). A document refused for want of free pool
- * calls each once and measures again; a callback must not disturb a view on
- * screen and must be safe with nothing to give back. A name past the small
- * fixed bound is logged and dropped. */
-void lumilang_register_evictable(const char *name, void (*evict)(void));
-
 /* An update about to write (OTA-14): the screen and everything retained for documents go, one label (set by
  * lumilang_unload_notice()) is the screen, the top layer hides, and every load is refused until lumilang_resume(). */
 void lumilang_unload(void);
