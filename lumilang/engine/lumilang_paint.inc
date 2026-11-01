@@ -24,9 +24,6 @@
 #define PAINT_WITH_SPOKES 0
 #define PAINT_WITH_DOTS 0
 #endif
-#ifdef LUMILANG_FILL_INKS
-#define PAINT_WITH_INKS LUMILANG_FILL_INKS
-#endif
 
 #if LUMILANG_FILL
 #include "lumilang_paint_math.h"
