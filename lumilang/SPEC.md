@@ -4,7 +4,7 @@
 
 A LumiLang document describes *what a panel shows*, not where its pixels go:
 the device owns layout, the server owns intent, so one document renders on a
-240×240 round watch face and an 800×480 dashboard. Three constraints:
+240×240 round watch face and an 800×480 dashboard. Four constraints:
 
 1. **Responsive** — the fleet is not one panel size.
 2. **Validatable before it is sent** — this stack has already produced three
@@ -12,6 +12,10 @@ the device owns layout, the server owns intent, so one document renders on a
    without error, an ACL denying silently). Nothing else may join them.
 3. **Survives a frozen device** — firmware cannot be reflashed; an old device
    meeting a new document degrades *visibly and reportably*, never silently.
+4. **Intuitive to an LLM** — a model with no LumiLang knowledge should write a
+   working document at the first try, so a language change is judged by what
+   models write and read correctly, not only by what is cleaner on paper
+   (FMT-26, #3815, epic #3709). <!-- @req FMT-26 -->
 
 Not the LVGL XML Specification (its licence forbids distributing tools that
 read or write it); LumiLang maps onto LVGL's MIT-licensed C API and could map
