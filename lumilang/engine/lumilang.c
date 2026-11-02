@@ -398,15 +398,12 @@ static void lvgl_hooks(void)
     reshape_hook();
 }
 
-/* The parsed document stays the CALLER's: the widgets point into it for their
- * ids, so on success the caller keeps it alive as long as they are. */
-/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; nodes = the document's nodes (kusama 2301) */
-static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
-                             lumilang_report_t *report,
-                             bool with_layers, bool record)
+/* What a render clears of the last one's: its report, memos, registries and frame hooks, and on the screen path its eases and patch recording. */
+/* @cost O(fp + eases) per build; as lumip_anims_stop */
+static void render_begin(lumilang_report_t *report, const parsed_t *parsed, bool record)
 {
     memset(report, 0, sizeof(*report));
-    report->depth = p->depth;
+    report->depth = parsed->depth;
     icons_on_ui_task();
     s_n_virt = 0;
     /* The memo still holds the handle it answered for the PREVIOUS render's
@@ -423,6 +420,16 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
         lumip_anims_stop();
         s_lumip_unpatchable = false;
     }
+}
+
+/* The parsed document stays the CALLER's: the widgets point into it for their
+ * ids, so on success the caller keeps it alive as long as they are. */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; nodes = the document's nodes (kusama 2301) */
+static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
+                             lumilang_report_t *report,
+                             bool with_layers, bool record)
+{
+    render_begin(report, p, record);
 
     int32_t disp_w = lv_display_get_horizontal_resolution(NULL);
     int32_t disp_h = lv_display_get_vertical_resolution(NULL);
