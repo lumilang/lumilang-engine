@@ -532,6 +532,7 @@ static const char *const s_key_roles[] = {
 };
 static lv_indev_t *s_keypad;
 
+static bool s_key_down;   /* keypad_read() pressed a key: key_one() reads again to lift it */
 static int s_key_pending = -1;   /* the role keypad_read() delivers on the next read, as a board's key driver does */
 
 /* LVGL marks a focus move a key's (FOCUS_KEY, which the ring is styled on) only while an indev is reading. */
@@ -542,8 +543,17 @@ static void keypad_read(lv_indev_t *indev, lv_indev_data_t *data)
     if (s_key_pending < 0) return;
     int role = s_key_pending;
     s_key_pending = -1;
-    if (role == LUMILANG_KEY_BACK && lumilang_focus_back()) return;   /* as panel_keys.c does: edit mode, a group, a keyboard first */
-    lumilang_focus_key((lumilang_key_role_t) role);
+    if (role == LUMILANG_KEY_BACK) {   /* as panel_keys.c does: edit mode, a group, a layer, a keyboard first, then the app's */
+        if (lumilang_focus_back()) return;
+        if (s_events) fprintf(stderr, "@@EVENT app back\n");
+        return;
+    }
+    uint32_t out = lumilang_focus_key((lumilang_key_role_t) role);
+    if (out) {   /* an act on a plain stop: the key LVGL presses on the focused node, lifted by the next read */
+        data->key = out;
+        data->state = LV_INDEV_STATE_PRESSED;
+        s_key_down = true;
+    }
 }
 
 static void keypad_open(void)
@@ -563,6 +573,10 @@ static int64_t key_one(int64_t now, const struct touch *key)
         if (strlen(s_key_roles[role]) == key->len && !strncmp(s_key_roles[role], key->id, key->len)) {
             s_key_pending = role;
             lv_indev_read(s_keypad);
+            if (s_key_down) {
+                s_key_down = false;
+                lv_indev_read(s_keypad);
+            }
             return now;
         }
     }

@@ -584,10 +584,14 @@ static void focus_want(lv_obj_t *parent, uint64_t fp, bool record)
     }
 }
 
-/* Notes `stop`, a stop of a sheet, as the sheet's first and, where focus was in a sheet, as the one it was on. */
+/* Notes `stop`, a stop of a sheet, as the top sheet's first and, where focus was in a sheet, as the one it was on. */
+/* @cost O(depth) per stop of a sheet built; depth <= LUMILANG_MAX_DEPTH, layer_holder's walk */
 static void focus_note_sheet(lv_obj_t *stop, const char *id)
 {
-    if (!s_fb.lay_first) s_fb.lay_first = stop;
+    if (!s_fb.lay_first || layer_holder(s_fb.lay_first) != layer_holder(stop)) {   /* a later sheet is on top of the one before: it confines */
+        s_fb.lay_first = stop;
+        s_fb.lay_match = NULL;
+    }
     if (s_fb.was_layer && !s_fb.lay_match && !strcmp(id, s_fb.want)) s_fb.lay_match = stop;
 }
 
