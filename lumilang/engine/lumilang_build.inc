@@ -2509,7 +2509,8 @@ static bool apply_size(ctx_t *c, lv_obj_t *o, lumiv_t node, int t, const node_ki
     h = percent_of_hug(o, h, c->hug_h, false, pflow);
     percent_unresolved(c, o, wv, c->hug_w, true, pflow);
     percent_unresolved(c, o, hv, c->hug_h, false, pflow);
-    lv_obj_set_size(o, w, h);
+    size_place_px(o, w, true);
+    size_place_px(o, h, false);
     if (is_shape(t)) build_line_shape(c, o, node, t == LUMIVV_POLYGON);
 
     floor_stretch(c, o, node, pflow, w, h);
