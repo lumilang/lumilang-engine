@@ -336,7 +336,7 @@ static void apply_styles(ctx_t *c, lv_obj_t *o, lumiv_t node)
         if (lumiv_ok(v)) opa = v;
         c->base_fill |= lumiv_ok(v) || lumiv_ok(patched(c, st, LUMIK_BACKGROUND_COLOR));
     }
-    /* A later class's background_color paints opaque; an earlier opacity still holds. @req UI-54 */
+    /* A later class's background-color paints opaque; an earlier opacity still holds. @req UI-54 */
     if (lumiv_ok(opa) && !c->text_label) lv_obj_set_style_bg_opa(o, opa_of_percent(lumiv_int(opa, 100)), LV_PART_MAIN);
     if (!c->text_label) paint_settle(c, o, lumiv_ok(opa) ? opa_of_percent(lumiv_int(opa, 100)) : LV_OPA_COVER);
     if (!c->text_label) shadow_settle(o);

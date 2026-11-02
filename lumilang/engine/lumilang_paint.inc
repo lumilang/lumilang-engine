@@ -110,7 +110,7 @@ static void paint_frame_open(paint_frame_t *frame, paint_recipe_t *recipe, const
 }
 #endif
 
-/* The row's coverage: LVGL's own corner mask where the row crosses it, folded with fill_glow's own alpha when the
+/* The row's coverage: LVGL's own corner mask where the row crosses it, folded with fill-glow's own alpha when the
  * fill states one - one combined array either way, so the caller's blend path never sees which gave it. `glow_buf`
  * NULL (the fill states no glow) costs this nothing beyond the mask it already paid for. False (nothing in `*cover`)
  * when the mask leaves the row fully transparent: the caller draws nothing. */

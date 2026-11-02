@@ -363,7 +363,7 @@ static void apply_arc_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
 {
     if (!arc_is(o)) return;
     lumiv_t v;
-    /* arc_color/track_color: apply_paint_in(), which states share. */
+    /* arc-color/track-color: apply_paint_in(), which states share. */
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_WIDTH))) arc_width_set(o, length_of(c, v, LUMIK_ARC_WIDTH, "style", 0));
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_KNOB))) arc_knob_set(o, lumiv_is_true(v));
     apply_arc_sweep(c, o, st, when);

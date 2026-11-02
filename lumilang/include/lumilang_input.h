@@ -20,7 +20,7 @@ uint32_t lumilang_focus_key(lumilang_key_role_t role);
 /* BACK's first rungs: the keyboard, slider edit mode (restoring the value), a focus group, then the topmost layer
  * shown when its `dismiss` is `tap-outside`. False: the system's back. */
 bool lumilang_focus_back(void);
-/* A touch panel's back gesture, first: the keyboard closes, else the topmost tap_outside layer is dismissed as a tap
+/* A touch panel's back gesture, first: the keyboard closes, else the topmost tap-outside layer is dismissed as a tap
  * on its scrim. False: the app's back. @req UI-111 */
 bool lumilang_back(void);
 /* A slider or arc being edited goes back to its value; the panel calls this as it goes off. */

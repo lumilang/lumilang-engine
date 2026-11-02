@@ -764,7 +764,7 @@ static void drag_release(void)
         drag_put_all_back();
         return;
     }
-    s_drag.emitted_ms = lv_tick_get();   /* the release sample is reported once, by on.drag_end */
+    s_drag.emitted_ms = lv_tick_get();   /* the release sample is reported once, by on.drag-end */
     drag_track();   /* read where the finger left: a flick's last move may be in this sample alone */
     drag_past(false);
     if (s_drag.release == DRAG_SPRING || (s_drag.release == DRAG_FLING && s_drag.live)) {

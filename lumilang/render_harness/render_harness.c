@@ -733,7 +733,7 @@ static esp_err_t load_document(const char *doc_json, lumilang_report_t *report, 
  * transition a document may declare (SPEC.md section 9 caps `ms` at 1000;
  * a binding's `ease` can run 2000 ms after a --state step) - with a fixed seed, exactly as host_render.c's own default does, so an
  * ambient `motion` draws the same frame every time. */
-/* DEC-234/244: a fill_* or gradient_* or background_opacity key never binds to state; lumilangcheck refuses an object value
+/* DEC-234/244: a fill-* or gradient-* or background-opacity key never binds to state; lumilangcheck refuses an object value
  * there, but this schema-less tool's lumiv_int() just falls back to the key's default with no warning - a brace scan
  * for the mistake, as split_state_array() above scans for its own shape, never a refusal (this tool's whole point
  * is to render what lumilangcheck would not let a device see). */

@@ -43,8 +43,8 @@ typedef struct {
     uint8_t grain, seed, level, pitch;   /* grain 0-20 %, level 1-99 %, pitch 2-64 px */
     uint8_t angle_step, jitter, alpha, count;   /* angle 0-3 (x 45 degrees), jitter 0-100 %, alpha 1-100 %, spokes 2-128 */
     uint8_t via_at;                      /* the middle stop's place, 1-99 % */
-    uint8_t glow;                        /* fill_glow: 0-100 %, 0 off - a radial alpha halo, independent of ramp or mark */
-    uint8_t blur;                        /* fill_blur: 0-100 %, 0 off - softens a mark's own edge (lines, grid, rings, spokes) */
+    uint8_t glow;                        /* fill-glow: 0-100 %, 0 off - a radial alpha halo, independent of ramp or mark */
+    uint8_t blur;                        /* fill-blur: 0-100 %, 0 off - softens a mark's own edge (lines, grid, rings, spokes) */
 } paint_recipe_t;
 
 #define PAINT_CHUNK 32
@@ -60,7 +60,7 @@ typedef struct {
     int32_t step_x, step_y;           /* linear: the parameter per pixel, in Q12 */
     int32_t reach, step_r;            /* radial: the half-pixel radius that ends the ramp, and the parameter per unit */
     int32_t period, mark_width, offset_max, dot_radius2, streak_gain, ink_alpha, level16;
-    int32_t blur_soft;                /* fill_blur in phase units: 0 keeps the hard step */
+    int32_t blur_soft;                /* fill-blur in phase units: 0 keeps the hard step */
 } paint_frame_t;
 
 static const uint8_t PAINT_BAYER[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };

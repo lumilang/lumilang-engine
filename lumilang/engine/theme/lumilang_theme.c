@@ -594,7 +594,7 @@ static int floor_class(lumilang_mode_t mode, lumilang_display_t display)
  * nudged. A refusal that names what could not be satisfied is the difference
  * between "this panel cannot do this" and "this panel is doing something
  * slightly wrong and nobody said". */
-static char s_err[176];   /* the longest refusal (palette, on_accent_container/accent_container) is under 165 */
+static char s_err[176];   /* the longest refusal (palette, on-accent-container/accent-container) is under 165 */
 
 const char *lumilang_theme_error(void) { return s_err; }
 
@@ -626,12 +626,12 @@ static int bindings(lumilang_bind_t *b, int idx, const uint32_t *tok,
                           lad_sign[idx], 0, 0.0, lad_floor, lad_dl, oklab(tok[lad_prev[idx]]).L};
         b[n++] = x;
         /* A step against the surface below is not enough on a coarse lattice.
-         * The ramp is deliberately not monotone - light mode raises surface_1
-         * ABOVE the page and sends surface_2 and surface_3 below it - so three
+         * The ramp is deliberately not monotone - light mode raises surface-1
+         * ABOVE the page and sends surface-2 and surface-3 below it - so three
          * consecutive steps can be satisfied by a ladder that folds back onto
          * itself. On 565 the tint keeps the two apart; on a 16-level grey
          * panel there is no tint, and the first derived light ladder put
-         * surface_2 on exactly the level bg was already using. A card the same
+         * surface-2 on exactly the level bg was already using. A card the same
          * colour as the page is not an elevation. */
         for (unsigned j = 0; j < LUMILANG_N_SURFACES; j++) {
             int sj = tok_index(LUMILANG_SURFACES[j]);
@@ -817,7 +817,7 @@ static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_
             if (grey && snap == snap565) ts = snap565_axis;
         }
         if (spec[si].name == NULL) {
-            /* on_accent is DECIDED, not fixed: whichever of near-black and
+            /* on-accent is DECIDED, not fixed: whichever of near-black and
              * near-white has the larger |Lc| on the accent the panel will
              * SHOW, not on the one that was meant. Then it walks that pole
              * outward toward the panel's own black or white. The pole is

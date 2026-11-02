@@ -124,8 +124,8 @@ uint32_t lumilang_theme_rgb(const char *name);
 
 /* Whether the active theme has a surface ladder at all.
  *
- * On a 565 or 4-bit grey panel a card is a tint: bg -> surface_1 -> surface_2 ->
- * surface_3, each a measurable step of lightness, and that is the whole depth
+ * On a 565 or 4-bit grey panel a card is a tint: bg -> surface-1 -> surface-2 ->
+ * surface-3, each a measurable step of lightness, and that is the whole depth
  * model. On a 1-bit or fixed-palette panel there are no intermediate tones, so
  * every surface is the paper and a filled card is invisible. Elevation there
  * is a hairline, and this is what the renderer asks before deciding which of

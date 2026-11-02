@@ -8,10 +8,10 @@
 
 #include "lumilang_keyboard_math.h"
 
-#define LUMILANG_INPUT_CHARS     64                                   /* $defs/node_input max_length's maximum */
+#define LUMILANG_INPUT_CHARS     64                                   /* $defs/node_input max-length's maximum */
 #define LUMILANG_INPUT_BYTES     (LUMILANG_INPUT_CHARS * KEYBOARD_CHAR_MAX + 1)
 #define LUMILANG_INPUT_DEFAULT   32
-#define LUMILANG_NUMBER_DEFAULT  12                                   /* a number field's characters unless max_length says */
+#define LUMILANG_NUMBER_DEFAULT  12                                   /* a number field's characters unless max-length says */
 #define LUMILANG_PLACEHOLDER_MAX 48
 
 #define LUMILANG_CHOICES_MAX     12                                   /* $defs/node_input options' maxItems */
@@ -330,7 +330,7 @@ static void input_deleted(lv_event_t *e)
 }
 
 /* A server's text as the field may hold it, in place: cleaned of what no keyboard types, a pin's digits only, cut
- * at max_length; each said, never silently. */
+ * at max-length; each said, never silently. */
 /* @cost O(chars) per call; chars <= LUMILANG_INPUT_CHARS */
 static void input_clean(const input_field_t *field, char *text)
 {
@@ -460,7 +460,7 @@ static void keyboard_invalidate_preview(void)
     if (s_kb.field) lv_obj_invalidate(s_kb.field);
 }
 
-/* A key's face token: accent while lit, surface_3 for a special key, surface_2 for a character; shift shows once and locked. */
+/* A key's face token: accent while lit, surface-3 for a special key, surface-2 for a character; shift shows once and locked. */
 static const char *key_token(const keyboard_key_t *key, bool lit)
 {
     if (key->action == KEY_SHIFT && s_live->shift) return s_live->shift == 2 ? "accent" : "surface-2";

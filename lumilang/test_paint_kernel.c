@@ -31,7 +31,7 @@ static const kernel_case_t CASES[] = {
     { "mono_ramp", { PAINT_RAMP_LINEAR_X, 0, 2, DITHER | PAINT_INKS, 0, 0, 25, 6, 1, 0, 100, 16, 50, 0, 0 }, { 0x0000, 0, 0xffff }, 0xffff },
     { "mono_lines", { PAINT_RAMP_FLAT, PAINT_MARK_LINES, 1, PAINT_INKS, 0, 0, 25, 6, 1, 0, 100, 16, 50, 0, 0 }, { 0xffff, 0, 0xffff }, 0x0000 },
     { "mono_grain", { PAINT_RAMP_FLAT, 0, 1, PAINT_INKS, 10, 2, 25, 6, 1, 0, 100, 16, 50, 0, 0 }, { 0xffff, 0, 0xffff }, 0x0000 },
-    /* fill_glow and fill_blur (UI-134's spike): glow is a radial alpha, read regardless of `recipe`; blur softens
+    /* fill-glow and fill-blur (UI-134's spike): glow is a radial alpha, read regardless of `recipe`; blur softens
      * lines/grid/rings/spokes' shared edge function. Both default 0, proven a no-op by every case above still
      * hashing unchanged; these four exercise the new code paths themselves. */
     { "glow_flat", { PAINT_RAMP_FLAT, 0, 1, 0, 0, 0, 25, 6, 1, 0, 100, 16, 50, 60, 0 }, { rgb565(250, 180, 60), 0, rgb565(250, 180, 60) }, 0 },

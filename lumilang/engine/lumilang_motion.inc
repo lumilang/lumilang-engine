@@ -19,7 +19,7 @@ static lumilang_curve_t ease_curve_of(lumiv_t spec)
     return curve;
 }
 
-/* `"follow"` is the follow role; an object's timing_function and duration default to the value role's. */
+/* `"follow"` is the follow role; an object's timing-function and duration default to the value role's. */
 static lumilang_motion_t ease_motion_of(lumiv_t spec, uint32_t *last_ms, uint16_t *interval_ms)
 {
     lumilang_display_t d = lumilang_theme_cfg()->display;
