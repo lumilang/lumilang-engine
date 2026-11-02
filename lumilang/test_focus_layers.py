@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# @req UI-100
 # @req UI-111
 """Keys and a layer: focus is confined to the top layer and returns to its opener; back dismisses only a `tap-outside` one.
 
@@ -20,6 +21,8 @@ from pathlib import Path
 HARNESS = Path(__file__).resolve().parent / "render_harness" / "build" / "render_harness"
 BIN = Path(__import__("os").environ.get("LUMILANG_RENDER_HARNESS", HARNESS))
 FAILS = []
+KNOWN = {"a top layer with no stop leaves the page unreachable": "#3883: keys reach the page through a layer that holds no stop",
+         "closing a layer opened from a layer gives focus back to its opener": "#3885: it goes to the lower layer's first stop"}
 
 
 def button(name, emit, more=None):
@@ -31,22 +34,24 @@ DOCUMENT = {"lumilang": 1, "id": "focus_layers", "root": {"type": "col", "width"
     "layers": [
         {"id": "sheet", "anchor": "bottom", "dismiss": "tap-outside", "hidden": {"$": "sheet_open", "eq": 0},
          "on": {"dismiss": {"emit": "sheet.close"}},
-         "root": {"type": "col", "children": [button("in1", "in1.tap"), button("in2", "in2.tap"),
+         "root": {"type": "col", "children": [button("in1", "in1.tap"), button("in2", "in2.tap", {"set": {"asking": 1}}),
                                               button("done", "done.tap", {"set": {"sheet_open": 0}})]}},
         {"id": "confirm", "anchor": "center", "dismiss": "button", "hidden": {"$": "asking", "eq": 0},
          "root": {"type": "col", "children": [button("yes", "yes.tap", {"set": {"asking": 0}})]}},
+        {"id": "notice", "anchor": "center", "dismiss": "none", "hidden": {"$": "notice", "eq": 0},
+         "root": {"type": "col", "children": [{"type": "text", "text": "Pairing code 1234"}]}},
     ]}
 
 
 def run(folder, state, keys):
     """The names of what the document reported, in order."""
-    doc, state_file = Path(folder) / "doc.json", Path(folder) / "state.json"
-    doc.write_text(json.dumps(DOCUMENT))
+    document_file, state_file = Path(folder) / "doc.json", Path(folder) / "state.json"
+    document_file.write_text(json.dumps(DOCUMENT))
     state_file.write_text(json.dumps(state))
-    done = subprocess.run([str(BIN), "--size", "320x240", "--doc", str(doc), "--state", str(state_file), "--key", keys, "--events",
-                           "--tick", "800", "--out", str(Path(folder) / "frame.png")], capture_output=True, text=True, check=True)
-    return re.findall(r"@@EVENT (?:verb|value) (\S+)|@@EVENT (app back)", done.stderr) and \
-        [one or two for one, two in re.findall(r"@@EVENT (?:verb|value) (\S+)|@@EVENT (app back)", done.stderr)]
+    done = subprocess.run([str(BIN), "--size", "320x240", "--doc", str(document_file), "--state", str(state_file), "--key", keys,
+                           "--events", "--tick", "800", "--out", str(Path(folder) / "frame.png")],
+                          capture_output=True, text=True, check=True)
+    return [verb or back for verb, back in re.findall(r"@@EVENT (?:verb|value) (\S+)|@@EVENT (app back)", done.stderr)]
 
 
 def keys(*steps):
@@ -55,7 +60,13 @@ def keys(*steps):
 
 def check(folder, name, state, key_list, want):
     got = run(folder, state, key_list)
-    if got == want:
+    if name in KNOWN:
+        if got == want:
+            FAILS.append(name)
+            print(f"FAIL  {name}: passes now; take it out of KNOWN")
+        else:
+            print(f"XFAIL {name}: reported {got}, SPEC says {want} ({KNOWN[name]})")
+    elif got == want:
         print(f"ok    {name}")
     else:
         FAILS.append(name)
@@ -65,7 +76,8 @@ def check(folder, name, state, key_list, want):
 def main():
     if not BIN.exists():
         sys.exit(f"{BIN} is not built: python3 lumilang/render_harness/build.py")
-    closed, sheet, both = {"sheet_open": 0, "asking": 0}, {"sheet_open": 1, "asking": 0}, {"sheet_open": 1, "asking": 1}
+    closed, sheet, both = ({"sheet_open": 0, "asking": 0, "notice": 0}, {"sheet_open": 1, "asking": 0, "notice": 0},
+                           {"sheet_open": 1, "asking": 1, "notice": 0})
     with tempfile.TemporaryDirectory() as folder:
         check(folder, "a layer up at load takes focus: act presses its first stop", sheet, keys("act"), ["in1.tap"])
         check(folder, "next stays in the layer", sheet, keys("next", "act"), ["in2.tap"])
@@ -75,10 +87,14 @@ def main():
         check(folder, "a layer opened by a stop takes focus", closed, keys("next", "next", "act", "act"), ["open.tap", "in1.tap"])
         check(folder, "back dismisses a tap-outside layer: its on.dismiss, once", sheet, keys("back"), ["sheet.close"])
         check(folder, "back with nothing up goes on to the app", closed, keys("back"), ["app back"])
-        check(folder, "back does not close a `button` layer: it goes on to the app", {"sheet_open": 0, "asking": 1}, keys("back"), ["app back"])
+        check(folder, "back does not close a `button` layer: it goes on to the app", {**closed, "asking": 1}, keys("back"), ["app back"])
         check(folder, "nor the tap-outside layer beneath it", both, keys("back"), ["app back"])
         check(folder, "the top layer of two holds focus", both, keys("act"), ["yes.tap"])
         check(folder, "and the first key of any kind lands on it", both, keys("next", "act"), ["yes.tap"])
+        check(folder, "a layer opened from inside a layer takes focus from it", sheet, keys("next", "act", "act"), ["in2.tap", "yes.tap"])
+        check(folder, "closing a layer opened from a layer gives focus back to its opener", sheet, keys("next", "act", "act", "act"),
+              ["in2.tap", "yes.tap", "in2.tap"])
+        check(folder, "a top layer with no stop leaves the page unreachable", {**closed, "notice": 1}, keys("act"), [])
         check(folder, "closing a layer gives focus back to the stop that opened it",
               closed, keys("next", "act", "act", "act"), ["ask.tap", "yes.tap", "ask.tap"])
         check(folder, "and not to the first stop or the neighbour: the last of the page's, a sheet's own button closes it",
