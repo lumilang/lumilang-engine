@@ -54,15 +54,15 @@ def heights(text, names):
 
 WIDEST = 536870911   # LUMILANG_BOUND_MAX, the end of a bound range
 SLIDER = ('{"lumilang":1,"root":{"type":"col","width":"fill","height":"fill","justify":"center","align":"center","children":'
-          '[{"type":"slider","id":"s","width":300,"height":60,"padding":140,'
-          '"value":{"$":"v","min":-%d,"max":%d},"on":{"change":{"emit":"s.set"}}}]}}' % (WIDEST, WIDEST))
+          '[{"type":"slider","id":"s","width":300,"height":60,"padding":%d,'
+          '"value":{"$":"v","min":-%d,"max":%d},"on":{"change":{"emit":"s.set"}}}]}}')
 
 
-def slider_value(x):
-    """What the slider (x 90..390, value 0) reports for a tap at `x`, 240 px down: its value, or None."""
+def slider_value(x, padding=140):
+    """What the slider (x 90..390, value 0, `padding` on each side) reports for a tap at `x`, 240 px down: its value, or None."""
     with tempfile.TemporaryDirectory() as folder:
         doc, state = Path(folder) / "doc.lumi.json", Path(folder) / "state.json"
-        doc.write_text(SLIDER)
+        doc.write_text(SLIDER % (padding, WIDEST, WIDEST))
         state.write_text('{"v":0}')
         said = renders(doc, "480x480", extra=("--state", str(state), "--tap", f"{x}:240@100"))
     reported = re.search(r'"verb":"s.set","from":"s","value":(-?[0-9.e+]+)', said)
@@ -168,10 +168,12 @@ def main():
     # The same through the bound arm: two {"expr": "60%"} boxes beside a 20 px one grew without end (B-F03c).
     if (got := heights((CORPUS / "bf03c_bound_loop.lumi.json").read_text(), "abs")) != [12, 12, 20]:
         fails.append(f"two bound 60% boxes beside 20 px in a hugging col: {got}, not [12, 12, 20]")
-    # A tap 20 px past the 290 px track, times a range of 2^30, overflowed int32: the two ends swapped.
-    for x, want in ((100, -WIDEST), (380, WIDEST)):
-        if (got := slider_value(x)) is None or abs(got - want) > 1e3:
-            fails.append(f"a tap at x={x} on a slider of range +-{WIDEST} reports {got}, not {want}")
+    # A tap 20 px past the 290 px track, times a range of 2^30, overflowed int32: the two ends swapped. A track its padding
+    # leaves no length (150) or less than none (160, 200) reports the end a tap lands on too.
+    for padding in (140, 150, 160, 200):
+        for x, want in ((100, -WIDEST), (380, WIDEST)):
+            if (got := slider_value(x, padding)) is None or abs(got - want) > 1e3:
+                fails.append(f"a tap at x={x} on a slider of range +-{WIDEST}, padding {padding} on a 300 px track, reports {got}, not {want}")
     wide_range_fails()
     eased_jump_fails()
     for f in fails:

@@ -72,7 +72,8 @@ static void slider_knob_repaint(lv_obj_t *object, int32_t was)
 }
 
 /* The value a finger at `at` asks for, as lv_slider's update_knob_pos() reads it off the track, held to the range in 64
- * bits: a finger far past a short track times a wide range overflows int32. */
+ * bits: a finger far past a short track times a wide range overflows int32. A track its padding leaves no length counts
+ * as one pixel, so the finger still reports the end it is past. */
 static int32_t slider_value_under(lv_obj_t *object, lv_point_t at)
 {
     lumilang_bar_t *bar = (lumilang_bar_t *) object;
@@ -88,7 +89,8 @@ static int32_t slider_value_under(lv_obj_t *object, lv_point_t at)
         length = lv_obj_get_height(object) - top - bottom;
         reach = backwards ? at.y - (object->coords.y1 + top) : (object->coords.y2 + bottom) - at.y;   /* lv_slider's own + */
     }
-    int64_t value = length ? (reach * range + length / 2) / length + bar->min : reach;
+    length = LV_MAX(length, 1);
+    int64_t value = (reach * range + length / 2) / length + bar->min;
     return (int32_t) LV_CLAMP((int64_t) bar->min, value, (int64_t) bar->max);
 }
 
