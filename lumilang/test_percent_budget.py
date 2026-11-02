@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # @req CAP-1
-"""A fractional `%` size rides carriers the pool has to hold, so the budget charges it: at the limit a document of them
-builds, one widget past it is refused rather than halting in LV_ASSERT_MALLOC, and whole percents are charged nothing.
-
-Pool 32 KB, the smallest a board has; each size is its own document on render_harness. benchmarks/fraction-carrier.yml
-holds the figures the charge rests on. Needs lumilang/render_harness/build/render_harness (build.py)."""
+"""A `%` size LVGL cannot hold (fractional or an expression's) and `at` are charged at least the pool they take: each
+case built beside the same document without it, the charge's difference never below the pool's, at one copy and at
+sixteen. Past a 32 KB pool rows of them are refused, never halted in LV_ASSERT_MALLOC, and fractional rows fit as many
+as whole ones. 64-bit render_harness; esp32c3's figures are benchmarks/object-record.yml.
+Needs lumilang/render_harness/build/render_harness (build.py)."""
 import json
 import re
 import subprocess
@@ -16,31 +16,104 @@ HERE = Path(__file__).resolve().parent
 HARNESS = HERE / "render_harness" / "build" / "render_harness"
 POOL = "32768"
 REFUSED = 3   # ESP_ERR_NO_MEM, render_harness's exit for a refused document
+KINDS = ("box", "row", "label", "button", "toggle", "input")
+WHOLE = {"width": "50%", "height": "50%"}
+PLACED = {"width": 20, "height": 20}
+FEATURES = {   # name: (with it, the same without it)
+    "one fractional axis": ({"width": "50.5%", "height": "50%"}, WHOLE),
+    "two fractional axes": ({"width": "50.5%", "height": "50.5%"}, WHOLE),
+    "a bound percent": ({"width": {"expr": "50.5%"}, "height": "50%"}, WHOLE),
+    "two bound percents": ({"width": {"expr": "50.5%"}, "height": {"expr": "50%"}}, WHOLE),
+    "at": (dict(PLACED, at=[25, 75]), PLACED),
+}
 
 
-def document(count, widget, **top):
-    """`count` rows of `widget` in one box, the dearest kind measured; `top` beside the root."""
-    rows = [{"type": "row", "id": f"r{index}", **widget} for index in range(count)]
-    box = {"type": "box", "id": "holder", "width": "fill", "height": "fill", "children": rows}
-    return {"lumilang": 1, "id": "fraction_budget", **top, "root": {"type": "col", "width": "fill", "height": "fill", "children": [box]}}
+def widget(kind, keys, index):
+    node = {"type": kind, "id": f"w{index}", **keys}
+    return dict(node, text="x") if kind == "label" else node
+
+
+def document(children, holder="box", **top):
+    """`children` in one box that does not hug them, beside `top`."""
+    box = {"type": holder, "id": "holder", "width": "fill", "height": "fill", "children": children}
+    return {"lumilang": 1, "id": "held_budget", **top, "root": {"type": "col", "width": "fill", "height": "fill", "children": [box]}}
+
+
+def copies(kind, keys, count):
+    return [widget(kind, keys, index) for index in range(count)]
+
+
+def run(doc, folder, *flags):
+    path = Path(folder) / "doc.json"
+    path.write_text(json.dumps(doc))
+    return subprocess.run([str(HARNESS), "--doc", str(path), "--size", "320x240", "--dpi", "160", "--shape", "rect",
+                           *flags, "--out", str(Path(folder) / "out.png")], capture_output=True, text=True, timeout=120)
+
+
+def pool(doc, folder):
+    """The pool the build keeps, before a draw (whose circle masks draw_room() refuses apart), and what the budget charged it."""
+    result = run(doc, folder, "--counters")
+    line = next((line for line in result.stderr.splitlines() if line.startswith("@@COUNTERS ")), None)
+    built = run(doc, folder, "--cycle", "1")
+    kept = re.search(r"cycle=1 stage=doc0 lv_used=(\d+)", built.stdout)
+    if result.returncode or not line or built.returncode or not kept:
+        sys.exit(f"FAIL exit {result.returncode}/{built.returncode}, no counters or no build:\n{result.stderr[-600:]}")
+    return int(kept.group(1)), json.loads(line[len("@@COUNTERS "):])["pool_estimate"]
+
+
+def cases():
+    """(name, document with it, document without it) for every kind and feature, then each way a size reaches a node."""
+    for name, (with_it, without) in FEATURES.items():
+        for kind in KINDS:
+            for count in (1, 16):
+                yield f"{kind} x{count}, {name}", document(copies(kind, with_it, count)), document(copies(kind, without, count))
+    held, whole = FEATURES["two fractional axes"]
+    cell = {"cell": {"root": {"type": "box", "children": [{"type": "box", "id": "inner", "width": "fill"}]}}}
+    placed_component = {"dot": {"root": {"type": "box", **PLACED, "at": [25, 75]}}}
+    for count in (1, 16):
+        yield f"repeat x{count}", document(repeated(held, count)), document(repeated(whole, count))
+        yield f"class x{count}", document(copies("box", {"class": "share"}, count), classes={"share": held}), \
+            document(copies("box", {"class": "share"}, count), classes={"share": whole})
+        yield f"when x{count}", document(copies("box", dict(whole, when={"compact": held}), count)), document(copies("box", whole, count))
+        yield f"component x{count}", document(instances(held, count), components=cell), document(instances(whole, count), components=cell)
+        yield f"placed instance x{count}", document(instances(dict(PLACED, at=[25, 75]), count), components=cell), \
+            document(instances(PLACED, count), components=cell)
+        yield f"hugging row x{count}", document(copies("box", held, count), holder="row"), document(copies("box", whole, count), holder="row")
+        yield f"placed component x{count}", document([{"type": "dot", "id": f"d{index}"} for index in range(count)], components=placed_component), \
+            document(copies("box", PLACED, count))
+
+
+def repeated(keys, count):
+    return [{"type": "repeat", "count": count, "children": [{"type": "box", **keys}]}]
+
+
+def instances(keys, count):
+    return [{"type": "cell", "id": f"c{index}", **keys} for index in range(count)]
+
+
+def charged_enough(folder):
+    """Every case: what the budget adds for the feature is at least what the pool keeps for it."""
+    under = []
+    for name, with_it, without in cases():
+        (built, charged), (built_before, charged_before) = pool(with_it, folder), pool(without, folder)
+        if charged - charged_before < built - built_before:
+            under.append(f"{name}: pool +{built - built_before} B, charged +{charged - charged_before} B")
+    if under:
+        sys.exit("FAIL under-charged, a board would halt in LV_ASSERT_MALLOC:\n  " + "\n  ".join(under))
 
 
 def built(doc, folder):
     """True for a build, False for a refusal; anything else, an assert above all, stops the test."""
-    path = Path(folder) / "doc.json"
-    path.write_text(json.dumps(doc))
-    run = subprocess.run([str(HARNESS), "--doc", str(path), "--size", "320x240", "--dpi", "160", "--shape", "rect",
-                          "--pool", POOL, "--verdict", "--out", str(Path(folder) / "out.png")],
-                         capture_output=True, text=True, timeout=120)
-    if run.returncode not in (0, REFUSED):
-        sys.exit(f"FAIL exit {run.returncode}, neither a build nor a refusal:\n{run.stderr[-600:]}")
-    return run.returncode == 0
+    result = run(doc, folder, "--pool", POOL, "--verdict")
+    if result.returncode not in (0, REFUSED):
+        sys.exit(f"FAIL exit {result.returncode}, neither a build nor a refusal:\n{result.stderr[-600:]}")
+    return result.returncode == 0
 
 
-def limit(widget, folder, **top):
+def limit(keys, folder, **top):
     """The most rows that build, walking up one at a time past the point the pool must refuse."""
     count = 1
-    while built(document(count + 1, widget, **top), folder):
+    while built(document([{"type": "row", "id": f"r{index}", **keys} for index in range(count + 1)], **top), folder):
         count += 1
         if count > 200:
             sys.exit("FAIL 200 rows built: the pool held by --pool did not bind")
@@ -49,36 +122,24 @@ def limit(widget, folder, **top):
 
 def cycled(folder):
     """Rebuilt many times, a document's records are reused, not stacked: the heap settles."""
-    path = Path(folder) / "doc.json"
-    path.write_text(json.dumps(document(40, {"width": "50.5%", "height": "50.5%"})))
-    run = subprocess.run([str(HARNESS), "--doc", str(path), "--size", "320x240", "--dpi", "160", "--shape", "rect",
-                          "--cycle", "40", "--out", str(Path(folder) / "out.png")], capture_output=True, text=True, timeout=120)
-    used = {cycle: bytes_used for cycle, bytes_used in re.findall(r"cycle=(\d+) stage=clear .*libc_used=(\d+)", run.stdout + run.stderr)}
-    if run.returncode or used.get("20") != used.get("40") or not used:
-        sys.exit(f"FAIL cycled {run.returncode}: heap at cycle 20 {used.get('20')}, at cycle 40 {used.get('40')}\n{run.stderr[-400:]}")
+    result = run(document(copies("row", FEATURES["two fractional axes"][0], 40)), folder, "--cycle", "40")
+    used = dict(re.findall(r"cycle=(\d+) stage=clear .*libc_used=(\d+)", result.stdout + result.stderr))
+    if result.returncode or not used or used.get("20") != used.get("40"):
+        sys.exit(f"FAIL cycled {result.returncode}: heap at cycle 20 {used.get('20')}, at cycle 40 {used.get('40')}\n{result.stderr[-400:]}")
 
 
 def main():
-    size = {"width": "50.5%", "height": "50.5%"}
-    whole = {"width": "50%", "height": "50%"}
     with tempfile.TemporaryDirectory() as folder:
-        most = limit(size, folder)
-        print(f"fractional rows: {most} build, {most + 1} refused")
-        if not built(document(most + 1, whole), folder):
-            sys.exit("FAIL whole percents are charged: the same count is refused")
-        one_axis = dict(size, height="50%")
-        if built(document(most + 1, one_axis), folder):
-            sys.exit("FAIL one fractional axis is not charged")
-        by_class = {"class": "share"}
-        if limit(by_class, folder, classes={"share": size}) != most:
-            sys.exit("FAIL a class's fractional size is charged differently")
-        patched = dict(whole, when={"compact": size})
-        if built(document(most + 1, patched), folder):
-            sys.exit("FAIL a `when` patch's fractional size is not charged")
+        charged_enough(folder)
+        whole = limit(WHOLE, folder)
+        fractional = limit(FEATURES["two fractional axes"][0], folder)
+        print(f"rows at {POOL} B: whole percents {whole}, fractional {fractional}")
+        if fractional < whole - 1:
+            sys.exit("FAIL fractional rows are refused before whole ones: charged for pool they do not take")
+        limit(FEATURES["two bound percents"][0], folder)   # refused, not asserting
+        limit(FEATURES["at"][0], folder)
         cycled(folder)
-        bound = {"width": {"expr": "50.5%"}, "height": {"expr": "50.5%"}}
-        limit(bound, folder)   # a bound percent reaches the limit refused, not asserting
-    print("fraction budget: ok")
+    print("held sizes and at budget: ok")
 
 
 if __name__ == "__main__":

@@ -279,6 +279,16 @@ function testRepeatRules() {
   if (!kinds(fc.check(repeatDoc(256))).has("schema")) fail("a repeat's count over the schema's cap (255) must be refused");
   if (problems(fc.checkSchema, repeatDoc(255)).length) fail(`a repeat.count of 255 must not be refused: ${JSON.stringify(problems(fc.checkSchema, repeatDoc(255)))}`);
   if (!kinds(fc.check(repeatDoc("three"))).has("schema")) fail("a non-integer repeat count must be refused");
+  // The counts no shipped document may carry (kept out of lumilang/fixtures, which the corpus checks whole): each refused in the schema's words.
+  const cell = (id) => ({ type: "cell", id, label: "n" });
+  const badCounts = fc.check({ lumilang: 1, id: "t", components: { cell: { params: { label: "" }, root: { type: "label", text: { param: "label" } } } },
+    root: { type: "col", width: "fill", children: [
+      { type: "repeat", children: [cell("neg")], count: -1 },
+      { type: "repeat", children: [cell("none")] },
+      { type: "repeat", children: [cell("text")], count: "3" }] } });
+  for (const text of ["-1 is below the least value, 0", "undefined is not a whole number", '"3" is not a whole number']) {
+    if (!says(badCounts, text, "schema")) fail(`a repeat count the schema refuses must say why: ${text}`);
+  }
   const inner = { type: "repeat", count: 2, children: [{ type: "box", width: 10, height: 5 }] };
   const nested = { lumilang: 1, id: "t", root: { type: "col", children: [{ type: "repeat", count: 2, children: [{ type: "col", children: [inner] }] }] } };
   if (!says(problems(fc.checkRepeat, nested), "this repeat is inside another repeat")) fail("a `repeat` inside another `repeat` must be refused by name");
@@ -1131,8 +1141,8 @@ function testPoolBudget() {
       reserve: def(h, "LUMILANG_POOL_RESERVE"), grid_cell: def(inc, "LUMILANG_GRID_CELL_BYTES"),
       binding_text: Number((/lumiv_ok\(text\) \? (\d+) : 0/.exec(inc) || [])[1]),
       expr_text: def(inc, "LUMILANG_TEXT_EXPRESSION_BYTES"), list_text_max: def(inc, "LUMILANG_TEXT_LIST_MAX_BYTES"),
-      at: pair(inc, "LUMILANG_AT_BYTES")[col], at_attribute: pair(inc, "LUMILANG_AT_ATTRIBUTE_BYTES")[col], at_box: pair(inc, "LUMILANG_AT_BOX_BYTES")[col], fill: pair(inc, "LUMILANG_FILL_BYTES")[col],
-      shadow: pair(inc, "LUMILANG_SHADOW_BYTES")[col], fraction: pair(inc, "LUMILANG_FRACTION_BYTES")[col] };
+      at: pair(inc, "LUMILANG_AT_BYTES")[col], at_box: pair(inc, "LUMILANG_AT_BOX_BYTES")[col], fill: pair(inc, "LUMILANG_FILL_BYTES")[col],
+      shadow: pair(inc, "LUMILANG_SHADOW_BYTES")[col] };
     if (JSON.stringify(fcBudget) !== JSON.stringify(want)) fail(`BUDGET_BYTES[${col}] ${JSON.stringify(fcBudget)} != the panel's ${JSON.stringify(want)}`);
   }
   const tables = [{}, {}], body = /static size_t node_bytes\(int t\)\s*\{([\s\S]*?)\n\}/.exec(inc)[1];
@@ -1170,14 +1180,15 @@ function testPoolBudget() {
   if (bytes(pages) !== fc.BUDGET_BYTES.screen + 2 * fc.NODE_BYTES.col + 3 * fc.NODE_BYTES.spacer) fail("a board's manifest is not charged the 32-bit table");
   const list = (extra, classes) => bytes({ type: "col", each: { $: "xs", limit: 64 }, children: [box], ...extra }, classes);
   if (list({ class: "flow" }, { flow: { wrap: true } }) !== list({ wrap: true })) fail("a class's `wrap` does not keep an each's whole limit");
-  // #3360: `at`, its own or a size class's, costs each widget its carrier and each box one record, as at_bytes() charges it.
+  // #3360: `at`, its own or a size class's, costs each widget its align, x and y and each box one hook, as box_charged_bytes() charges it.
   const B = fc.BUDGET_BYTES, kids = (...list) => bytes({ type: "box", children: list });
   const label = { type: "label", text: "x" }, held = { type: "box" };
-  if (kids({ ...label, at: [0, 0] }) - kids(label) !== B.at_attribute + B.at_box) fail("a placed label is not charged its spec attr and its box's record");
+  if (kids({ ...label, at: [0, 0] }) - kids(label) !== B.at + B.at_box) fail("a placed label is not charged as a box is");
   if (kids({ ...held, when: { wide: { at: [50, 50] } } }) - kids(held) !== B.at + B.at_box) fail("a size class's `at` is not charged");
   if (kids({ ...held, at: [0, 0] }, { ...held, at: [9, 9] }) - kids(held, held) !== 2 * B.at + B.at_box) fail("a box's record is charged more than once");
-  if (kids({ ...held, width: "50.5%" }) - kids({ ...held, width: "50%" }) !== B.fraction + B.at_box) fail("a fractional size is not charged its carriers and its box's record");
-  if (kids({ ...held, width: "50.5%", at: [0, 0] }) - kids({ ...held, width: "50%", at: [0, 0] }) !== B.fraction) fail("a placed fractional size pays its box's record twice");
+  if (kids({ ...held, width: "50.5%" }) - kids({ ...held, width: "50%" }) !== B.at_box) fail("a fractional size is not charged its box's hook alone");
+  if (kids({ ...held, width: { expr: "50.5%" } }) - kids({ ...held, width: "50%" }) !== B.at_box) fail("a bound percent is not charged its box's hook");
+  if (kids({ ...held, width: "50.5%", at: [0, 0] }) !== kids({ ...held, width: "50%", at: [0, 0] })) fail("a placed fractional size pays its box's hook twice");
 }
 
 const tests = [testNotesAreIgnored, testScopedClasses, testImageRules, testIconRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testPressTrackRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testShapesMax, testEachRules,

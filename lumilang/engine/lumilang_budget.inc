@@ -246,12 +246,11 @@ static size_t hit_bytes(lumiv_t hit)
     return lumiv_ok(hit) ? LUMILANG_HIT_BYTES_BASE + LUMILANG_HIT_PIECE_BYTES * (lumiv_is_arr(hit) ? lumiv_len(hit) : 1) : 0;
 }
 
-/* `at`: apply_at()'s carrier, an event record, and on a kind built without one the spec attr it allocates; once a
- * box, the box's resize record. Each the dearest kind measured, plus 1/8 (benchmarks/at-carrier.yml); lumilangcheck
- * charges the same (#3360). @req CAP-1 */
-#define LUMILANG_AT_BYTES           LUMILANG_BYTES(64, 112)    /* a kind that holds a spec attr already */
-#define LUMILANG_AT_ATTRIBUTE_BYTES LUMILANG_BYTES(128, 224)   /* label, spacer, bar, toggle and any kind not measured */
-#define LUMILANG_AT_BOX_BYTES       LUMILANG_BYTES(80, 96)     /* box_resized on the box, once */
+/* `at`: lv_obj_align()'s align, x and y in the widget's local style, and once a box, its resize hook; the record the
+ * box places it by is LumiLang's heap, refused there (lumilang_mem()). The dearest kind measured, plus 1/8
+ * (benchmarks/object-record.yml); lumilangcheck charges the same (#3360). @req CAP-1 */
+#define LUMILANG_AT_BYTES     LUMILANG_BYTES(24, 48)
+#define LUMILANG_AT_BOX_BYTES LUMILANG_BYTES(104, 112)   /* box_resized on the box, once */
 static bool s_at_box_charged;   /* the box whose children are walked has paid LUMILANG_AT_BOX_BYTES */
 
 /* The box record a walk of copies is about to pay, and once walked, whether it did: the record is paid once, not
@@ -259,58 +258,46 @@ static bool s_at_box_charged;   /* the box whose children are walked has paid LU
 static size_t at_box_due(void) { return s_at_box_charged ? 0 : LUMILANG_AT_BOX_BYTES; }
 static size_t at_box_paid(size_t due) { return s_at_box_charged ? due : 0; }
 
-/* Whether a kind is built with a spec attr already, so `at` adds its carrier alone. */
-static bool at_kind_holds_attribute(int type)
-{
-    switch (type) {
-    case LUMIVV_BOX: case LUMIVV_ROW: case LUMIVV_COL: case LUMIVV_BUTTON: case LUMIVV_ARC: case LUMIVV_SCALE:
-    case LUMIVV_INPUT: case LUMIVV_SHAPES: case LUMIVV_SLIDER: case LUMIVV_IMAGE:
-        return true;
-    default:
-        return false;
-    }
-}
-
-/* What `at` adds to `node`, placed in any size class: its own, or a `when` patch's (patched_node()). */
+/* Whether `node` is placed with `at` in any size class: its own, or a `when` patch's (patched_node()). */
 /* @cost O(N_CLASSES) per node; bounded: N_CLASSES is 6 */
-static size_t at_bytes(lumiv_t node, int type)
+static bool at_placed(lumiv_t node)
 {
     bool placed = lumiv_ok(lumiv_get(node, LUMIK_AT));
     lumiv_t when = lumiv_get(node, LUMIK_WHEN);
     for (int class_index = 0; !placed && lumiv_ok(when) && class_index < N_CLASSES; class_index++)
         placed = lumiv_ok(lumiv_get(lumiv_get(when, LUMIK_CLASS_FIRST + class_index), LUMIK_AT));
-    if (!placed) return 0;
-    return at_kind_holds_attribute(type) ? LUMILANG_AT_BYTES : LUMILANG_AT_ATTRIBUTE_BYTES;
+    return placed;
 }
 
-/* A fractional `%` size: LVGL holds whole percents only, so it rides carriers. Its node pays for two axes and each box
- * its resize record, the dearest kind measured plus 1/8 (benchmarks/fraction-carrier.yml); lumilangcheck charges the same. */
-#define LUMILANG_FRACTION_BYTES LUMILANG_BYTES(128, 208)
-/* @cost O(1) per style; bounded: two keys */
-__attribute__((noinline)) static bool sizes_fractional(lumiv_t style)
+/* A `%` size LVGL cannot hold, fractional or an expression's, is held in the record: the pool pays its box's hook alone. */
+/* @cost O(len) per style; two keys, len <= 200 (an expression's text) */
+__attribute__((noinline)) static bool sizes_held(lumiv_t style)
 {
     for (int key = LUMIK_WIDTH;; key = LUMIK_HEIGHT) {
         lumiv_t size = lumiv_get(style, key);
+        unsigned length = 0;
+        const char *text = lumiv_span(lumis_expr_src(size), &length);
+        if (text && memchr(text, '%', length)) return true;   /* "50 % 3" too: never less */
         if (lumiv_vocab(size) == LUMIVV_PCT && luminode_int(size.d, size.h) % 100) return true;
         if (key == LUMIK_HEIGHT) return false;
     }
 }
 
-/* @cost O(patches) per style; patches <= 48 */
-static bool fraction_states(lumiv_t style)
+/* @cost O(patches x len) per style; patches <= 48, as sizes_held */
+static bool held_states(lumiv_t style)
 {
-    if (sizes_fractional(style)) return true;
+    if (sizes_held(style)) return true;
     LUMIV_FOREACH(patch, lumiv_get(style, LUMIK_WHEN))
-        if (sizes_fractional(patch)) return true;
+        if (sizes_held(patch)) return true;
     return false;
 }
 
 /* @cost O(classes x keys) per node; as node_or_class_states */
-/* What at_bytes() found plus a fraction's, and the box's record once if either is due. */
-static size_t box_charged_bytes(const cost_ctx_t *cc, lumiv_t node, size_t bytes)
+/* `at`'s bytes, and the box's hook once if `at` or a held size is due. */
+static size_t box_charged_bytes(const cost_ctx_t *cc, lumiv_t node)   // namecheck: ok cc, the cost context every cost_* function takes
 {
-    if (node_or_class_states(cc, true, node, fraction_states)) bytes += LUMILANG_FRACTION_BYTES;
-    if (!bytes) return 0;
+    size_t bytes = at_placed(node) ? LUMILANG_AT_BYTES : 0;
+    if (!bytes && !node_or_class_states(cc, true, node, held_states)) return 0;
     bytes += at_box_due();
     s_at_box_charged = true;
     return bytes;
@@ -520,10 +507,11 @@ static size_t cost_node(const cost_ctx_t *cc, lumiv_t node, int *nodes)
 {
     if (!lumiv_is_obj(node)) return 0;
     uint16_t s = lumis_find(cc->t, node.h, cc->fs);
-    if (s) {   /* an instance costs what its definition's root does, in its scope @req UI-58 */
+    if (s) {   /* an instance costs what its definition's root does, in its scope, and what its own `at` or size adds @req UI-58 */
         cost_ctx_t in = *cc;
         in.fs = s;
-        return cost_walk(&in, lumiv_of(node.d, cc->t->s[s].def), nodes);
+        size_t placed = box_charged_bytes(cc, node);
+        return placed + cost_walk(&in, lumiv_of(node.d, cc->t->s[s].def), nodes);
     }
     lumiv_t t = lumiv_get(node, LUMIK_TYPE);
     int type = lumiv_is_str(t) ? lumiv_vocab(t) : -1;
@@ -533,7 +521,7 @@ static size_t cost_node(const cost_ctx_t *cc, lumiv_t node, int *nodes)
 
     if (type == LUMIVV_REPEAT) return cost_repeat(cc, node, kids, nodes);
 
-    size_t own = own_cost(type, text, nodes) + hit_bytes(lumiv_get(node, LUMIK_HIT)) + box_charged_bytes(cc, node, at_bytes(node, type));
+    size_t own = own_cost(type, text, nodes) + hit_bytes(lumiv_get(node, LUMIK_HIT)) + box_charged_bytes(cc, node);
     if (node_or_class_states(cc, cc->any_fill, node, fill_states)) own += LUMILANG_FILL_BYTES;
     if (cost_shadow(cc, node)) own += LUMILANG_SHADOW_BYTES;
     if (type == LUMIVV_SHAPES) return own;   /* @req UI-59 */
