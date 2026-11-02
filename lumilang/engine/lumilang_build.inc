@@ -930,7 +930,7 @@ static double rotate_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, 
         if (!expr_binding_eval(c, v, i, total, &raw, reads)) raw = 0.0;
     } else {
         lumiv_t n = bound(c, v);
-        raw = lumiv_is_num(n) ? lumiv_dbl(n) : 0.0;
+        raw = read_as_number(n) ? lumiv_dbl(n) : 0.0;
     }
     bound_group(c, v, &raw);
     return lumiv_eased(v) ? ease_live(v.h, ease_of(v, i), raw) : raw;
@@ -1740,7 +1740,7 @@ static size_val_t size_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total
         if (!size_expr_eval(c, v, i, total, &s)) s = (size_val_t) { min, 0, false };
     } else {
         lumiv_t n = bound(c, v);
-        s.px = lumiv_is_num(n) ? lumiv_int(n, min) : min;
+        s.px = read_as_number(n) ? lumiv_int(n, min) : min;
     }
     s.px = LUMILANG_PX(size_in_range_int(s.px, s.pct ? -LUMILANG_SIZE_MAX : 0));
     if (!lumiv_eased(v)) return s;
@@ -2048,6 +2048,7 @@ static void apply_bound_value(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
     lumip_kind_t k = 0;
     if (t == LUMIVV_TOGGLE) {
         reading = lumiv_int(number, 0) != 0;
+        read_as_number(number);   /* a value of another kind is off, counted */
         if (reading) lv_obj_add_state(o, LV_STATE_CHECKED);
         k = LUMIP_VALUE_TOGGLE;
     } else if (t == LUMIVV_ARC || t == LUMIVV_BAR || t == LUMIVV_SLIDER) {
@@ -2093,7 +2094,7 @@ static double at_coord(const ctx_t *c, lumiv_t comp, int32_t i, int32_t total, b
         if (reads) *reads = *reads || r;
     } else if (lumiv_is_obj(comp)) {
         lumiv_t n = bound(c, comp);
-        v = lumiv_is_num(n) ? lumiv_dbl(n) : 0.0;
+        v = read_as_number(n) ? lumiv_dbl(n) : 0.0;
         if (reads) *reads = true;
     }
     bound_group(c, comp, &v);

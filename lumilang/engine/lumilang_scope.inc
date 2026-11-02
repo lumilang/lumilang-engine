@@ -512,8 +512,9 @@ LUMILANG_HOT static bool lumis_state_num(lumiv_t state, const lumilang_scopes_t 
         (void) pm;
 #endif
     }
-    *v = lumiv_is_num(n) ? lumiv_dbl(n) : 0.0;
-    return lumiv_is_num(n);
+    bool number = read_as_number(n);
+    *v = number ? lumiv_dbl(n) : 0.0;
+    return number;
 }
 
 /* --------------------------------------------------- what an instance is -- */

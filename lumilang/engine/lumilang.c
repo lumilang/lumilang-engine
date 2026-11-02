@@ -1065,9 +1065,12 @@ LUMILANG_HOT static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
     case LUMIP_VALUE_LINE_POINTS:
         patch_line_points_expr(e, c, moved);
         break;
-    case LUMIP_VALUE_TOGGLE:
-        patch_toggle_value(e, lumiv_int(bound(c, binding), 0) != 0, moved);
+    case LUMIP_VALUE_TOGGLE: {
+        lumiv_t reading = bound(c, binding);
+        read_as_number(reading);   /* a value of another kind is off, counted */
+        patch_toggle_value(e, lumiv_int(reading, 0) != 0, moved);
         break;
+    }
 
     case LUMIP_VALUE_LINE_ROTATE:
         patch_line_rotate(e, c, binding, moved);

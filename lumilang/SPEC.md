@@ -1283,6 +1283,13 @@ State keys are declared by the server with a type and a default. **A restored
 document with no fresh state shows declared defaults, never a stale reading
 and never a placeholder** (`DEV-7`).
 
+**A value is read as the kind its place takes.** A `width`, `height`, flag (`hidden`, `disabled`, `checked`), bound `value`, `rotate`,
+`at` coordinate and every name in an `expr` take a number (a flag is off at 0); an image's `src` takes a name or a picture. A string is
+never a number, nor is a boolean, a null, a list or an object, and `lumilangcheck` refuses a declared value of another kind. A panel sent one
+anyway reads that place's default (a size its `min`, a flag off, a bar its minimum, a rotation or coordinate 0, an image its
+placeholder), counts it in `lumilang_guard().kinds_refused` and logs it at the 1st, 2nd, 4th. A key the state does not hold is no such
+value: it keeps the default quietly, as state arrives in pieces. @req UI-142
+
 ### Geometry
 
 `width` and `height` of a `box`, `row` or `col` may also be a binding, in

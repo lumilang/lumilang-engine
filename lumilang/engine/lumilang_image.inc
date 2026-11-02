@@ -273,6 +273,7 @@ static const lv_image_dsc_t *image_resolve(lumiv_t v, image_block_t *had, image_
     }
     if (s) return image_icon(v, held);
     if (lumiv_is_obj(v)) *blk = image_inline(lumiv_get(v, LUMIK_DATA), had);
+    else if (lumiv_ok(v)) kind_refused();
     return *blk ? &(*blk)->dsc : NULL;
 }
 

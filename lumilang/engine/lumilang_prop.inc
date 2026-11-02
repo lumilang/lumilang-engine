@@ -445,7 +445,7 @@ LUMILANG_HOT static bool truthy(const ctx_t *c, lumiv_t v)
         known = expr_binding_eval(c, v, repeat_i_of(c), repeat_total_of(c), &n, NULL);
     } else {
         lumiv_t val = bound(c, v);
-        known = lumiv_is_num(val);
+        known = read_as_number(val);
         n = known ? lumiv_dbl(val) : 0;
     }
     if (bound_group(c, v, &n)) known = true;

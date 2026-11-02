@@ -41,6 +41,21 @@ int lumilang_dpi(void)
 /* What the renderer refused or held of a document since boot (lumilang_guard()). */
 static lumilang_guard_t s_guard;
 
+/* A state value of another kind than its place reads (a string for a number): the place reads its default; counted, logged at the 1st, 2nd, 4th... @req UI-142 */
+static void kind_refused(void)
+{
+    unsigned counted = ++s_guard.kinds_refused;
+    if (!(counted & (counted - 1))) LUMILOG(W, 187, "a state value is not the kind its place reads: it reads the default (%u so far)", counted);
+}
+
+/* Whether `value` is a number, for a read that wants one: a node that is there and is none is counted, an absent one is not (state arrives in pieces). */
+static inline bool read_as_number(lumiv_t value)
+{
+    if (lumiv_is_num(value)) return true;
+    if (lumiv_ok(value)) kind_refused();
+    return false;
+}
+
 /* The schema's `size` maximum, restated: a bound or computed size, a millimetre count, or a document that skipped
  * lumilangcheck may say anything, and LUMILANG_PX's multiply must never overflow. @req SEC-22 */
 #define LUMILANG_SIZE_MAX 4096

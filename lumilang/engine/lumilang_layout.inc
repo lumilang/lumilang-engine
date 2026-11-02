@@ -98,7 +98,7 @@ static bound_range_t bound_range_of(lumiv_t value)
 /* @cost O(len) per call; as bound_range_between */
 static int32_t bound_reading(lumiv_t number, bound_range_t range, int32_t fallback)
 {
-    return lumiv_is_num(number) ? bound_hold(double_steps(lumiv_dbl(number), range.shift), -BOUND_END_STEPS, BOUND_END_STEPS) : fallback;
+    return read_as_number(number) ? bound_hold(double_steps(lumiv_dbl(number), range.shift), -BOUND_END_STEPS, BOUND_END_STEPS) : fallback;
 }
 
 /* A range of whole numbers at least two wide (its ends stand on whole units): over any other range an arc or slider reports whole numbers, which is counted and logged. */

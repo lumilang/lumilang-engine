@@ -183,6 +183,7 @@ typedef struct {
     unsigned sizes_clamped;        /* a size, length or line count outside the schema's range, held at its edge (SEC-22) */
     unsigned numbers_held;         /* an expression's number past +-2^46, held at that edge, logged at the 1st, 2nd, 4th... (UI-42, SEC-22) */
     unsigned units_refused;        /* a `%` or `mm` read in a key that takes none (`at`): the coordinate reads 0, logged at the 1st, 2nd, 4th... (UI-139) */
+    unsigned kinds_refused;        /* a state value of another kind than its place reads (a string for a number, a number for an image's name): the place's default, logged at the 1st, 2nd, 4th... (UI-142) */
 } lumilang_guard_t;
 lumilang_guard_t lumilang_guard(void);
 
