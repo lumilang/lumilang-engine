@@ -45,7 +45,7 @@ SOLO = ("wall_side", "floor")   # one node paints each: its own style, not a cla
 
 
 def paint(name):
-    # border_width 0: a 1-bit panel would otherwise outline every surface-coloured pixel
+    # border-width 0: a 1-bit panel would otherwise outline every surface-coloured pixel
     return {"background-color": INK[name], "border-width": 0}
 
 
@@ -258,7 +258,7 @@ def lamp():
 
 def tv():
     """A set on a sideboard against the right wall, its face stepping with the wall; three pixels play on it."""
-    # step_end holds a pixel lit or dark for a whole period: a pixel animation, not a fade
+    # step-end holds a pixel lit or dark for a whole period: a pixel animation, not a fade
     def blink(ms):
         return [{"$": TV_ON, "eq": 1, "opacity": {"from": 0, "to": 100}, "duration": ms,
                  "timing-function": "step-end", "repeat": -1}]

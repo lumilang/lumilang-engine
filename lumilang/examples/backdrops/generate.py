@@ -63,7 +63,7 @@ def level_classes():
 
 def surfaces_doc():
     """The three non-wall surfaces under one band rule: a platter (button), a level (bar) and a ring face (arc)."""
-    # the lit platter is flat accent with grain: a ramp to accent_container left on_accent unreadable at its far end
+    # the lit platter is flat accent with grain: a ramp to accent-container left on-accent unreadable at its far end
     looks = _surfaces.platter(_surfaces.lift("surface-2", "surface-1", "to-bottom"),
                               {"background-color": "accent", "fill-grain": 2, "fill-seed": 7})
     classes = {**looks, **level_classes()}

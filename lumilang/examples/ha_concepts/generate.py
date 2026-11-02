@@ -125,7 +125,7 @@ def off(k):
 
 # ---------------------------------------------------------------- Material (enamel)
 M_CLASSES = {
-    # tonal elevation: surface_1 at rest, surface_2 lit; shape as state: 3 mm square-ish off, 8 mm soft on
+    # tonal elevation: surface-1 at rest, surface-2 lit; shape as state: 3 mm square-ish off, 8 mm soft on
     "m_tile": {"background-color": "surface-1", "border-radius": "3mm",
                "while": [{"state": "checked", "background-color": "surface-2", "border-radius": "8mm", "duration": 250},
                          {"state": "pressed", "background-color": "surface-3"}]},

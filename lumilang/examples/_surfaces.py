@@ -98,7 +98,7 @@ def brushed(along="to-right", light="fg", depth=9, grain=4, base=("surface-1", "
             "fill-seed": seed, "fill-grain": grain}
 
 
-def engraved(marks="rings", ink="fg", alpha=10, level=12, pitch="0.7mm", jitter=0, count=None, base=("surface-2", "surface-1")):   # namecheck: ok jitter is the schema's fill_jitter
+def engraved(marks="rings", ink="fg", alpha=10, level=12, pitch="0.7mm", jitter=0, count=None, base=("surface-2", "surface-1")):   # namecheck: ok jitter is the schema's fill-jitter
     """An engraved dial face: `rings` (côtes), `spokes` (a sunray) or `lines` (a hatched chapter) in thin ink at low
     alpha over a radial lift, so the marks read as light on metal, not as drawing. `count` is the number of spokes."""
     style = {"background-color": base[0], "gradient-to": base[1], "gradient-shape": "radial", "fill-dither": True,
@@ -331,7 +331,7 @@ def glass_wall(tint="accent", level=45, size="70mm"):
     return Recipe(wall([light], "accent-container"))
 
 
-def dial_face(marks="rings", size="30mm", count=None, pitch="0.7mm", alpha=10, level=12, jitter=0):   # namecheck: ok jitter is the schema's fill_jitter
+def dial_face(marks="rings", size="30mm", count=None, pitch="0.7mm", alpha=10, level=12, jitter=0):   # namecheck: ok jitter is the schema's fill-jitter
     """An engraved dial: côtes (`rings`) or a sunray (`spokes`) in thin ink on a disc, with a hairline rehaut, over the
     lit face. The texture stops at the rehaut, so text outside the dial sits on plain ground."""
     face = plate(engraved(marks, alpha=alpha, level=level, pitch=pitch, count=count, jitter=jitter), size=size,

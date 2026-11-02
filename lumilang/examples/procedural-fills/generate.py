@@ -28,9 +28,9 @@ TILES = [
     ("spokes", {"background-color": "#181a26", "fill-pattern": "spokes", "fill-color": "#f2c14e", "fill-count": 20, "fill-level": 35}),
     ("dots", {"background-color": "#1b3a30", "fill-pattern": "dots", "fill-color": "#bfe8d0", "fill-pitch": 7, "fill-level": 35}),
     ("dither", {"background-color": "#101010", "fill-pattern": "dither", "fill-color": "#e8e8e8", "fill-level": 40}),
-    # a true fill_glow: a radial alpha halo, fading to whatever lies under the box - not a colour ramp
+    # a true fill-glow: a radial alpha halo, fading to whatever lies under the box - not a colour ramp
     ("halo", {"background-color": "#8a5d1c", "fill-glow": 85}),
-    # the same rings as above, fill_blur softening their edge: the cheap stand-in for a real per-pixel blur
+    # the same rings as above, fill-blur softening their edge: the cheap stand-in for a real per-pixel blur
     ("soft_rings", {"background-color": "#2a3446", "gradient-to": "#10141c", "gradient-shape": "radial", "fill-pattern": "rings",
                      "fill-color": "#dfe8f5", "fill-pitch": 6, "fill-level": 18, "fill-alpha": 70, "fill-blur": 70}),
     # translucent and rounded: the paint takes the corner and the opacity, and the ground shows through

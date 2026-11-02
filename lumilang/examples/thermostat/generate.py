@@ -16,7 +16,7 @@ VERB = "heat.setpoint"
 
 
 def key(node_id, text, delta):
-    # icon glyphs: Phosphor `plus` and `minus`; `set` steps the value on the device in the tap's frame; the `emit` beside it reports it as drag_end does
+    # icon glyphs: Phosphor `plus` and `minus`; `set` steps the value on the device in the tap's frame; the `emit` beside it reports it as drag-end does
     return {"type": "row", "id": node_id, "class": "step",
             "on": {"tap": {"set": {"sp": {"expr": f"clamp(sp {delta}, {LO}, {HI})"}}, "emit": VERB}},
             "children": [{"type": "label", "class": "glyph", "text": text}]}

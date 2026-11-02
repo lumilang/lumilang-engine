@@ -110,7 +110,7 @@ def _styles():
         "num": {"color": "fg", "font": "title",
                 "when": {"compact": {"font": "label"}}},
         # `surface-2`, not `surface-3`: the shot card under it is `surface-3`, so
-        # a surface_3 chip was invisible whenever it was not brewing - and
+        # a surface-3 chip was invisible whenever it was not brewing - and
         # `transition` eased it politely into nothing. uicheck grades text
         # against its ground, never a ground against a ground, so nothing
         # would have caught it. Named, not inline: `pill_on` after it must win.

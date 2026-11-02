@@ -51,7 +51,7 @@ def build_doc():
     return {
         "lumilang": 1, "id": "energy_flow", "classes": styles,
         "root": {
-            # route_gap set once, inherited by everything inside.
+            # route-gap set once, inherited by everything inside.
             "type": "col", "width": "fill", "height": "fill",
             "style": {"route-gap": "2.5mm", "padding": "3mm", "gap": "3mm"},
             "justify": "space-between", "align": "center",

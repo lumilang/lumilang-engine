@@ -499,8 +499,8 @@ def _bindings(name, placed, fl, ladder, tint=None):
         prev, floor, sign = ladder[name]
         out.append(("ladder", f"{prev}->{name}", placed[prev], sign, floor, None))
         # A step against the surface below is not enough on a coarse lattice:
-        # the ramp is not monotone (light mode raises surface_1 ABOVE the page and
-        # sends surface_2 and surface_3 below it), so three consecutive steps can
+        # the ramp is not monotone (light mode raises surface-1 ABOVE the page and
+        # sends surface-2 and surface-3 below it), so three consecutive steps can
         # be met by a ladder that folds back onto itself. A 16-level grey panel
         # has no tint to keep them apart, and a card the colour of the page is
         # not an elevation.

@@ -24,8 +24,8 @@ OUT = HERE / "colour_sweep.lumi.json"
 WHILE_ENTRIES = 16   # `while`'s own maxItems; lumilangcheck refuses more
 CLASSES_PER_NODE = 8   # the classes a node may name
 READERS = [{"type": "arc", "width": "8mm", "height": "8mm", "value": 50},   # arc-color, track-color
-           {"type": "scale", "width": "8mm", "height": "8mm"},              # scale_color
-           {"type": "line", "width": "8mm", "height": "4mm", "points": [[0, 0], [100, 100]]}]   # stroke_color
+           {"type": "scale", "width": "8mm", "height": "8mm"},              # scale-color
+           {"type": "line", "width": "8mm", "height": "4mm", "points": [[0, 0], [100, 100]]}]   # stroke-color
 
 
 def document():

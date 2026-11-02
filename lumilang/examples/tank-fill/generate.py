@@ -27,7 +27,7 @@ def build_doc():
     # The tank's outline: a bordered box, not a separate stroked shape
     # (components.tank()'s own docstring).
     body["style"] = {"border-width": 1, "border-color": "outline", "border-radius": "1mm"}
-    # line_color is the meniscus highlight; fill_color the body -
+    # line_color is the meniscus highlight; fill-color the body -
     # decoupled colours, UI-43's own point.
     body["children"][0]["style"] = {"stroke-color": "water", "fill-color": "water"}
     return {

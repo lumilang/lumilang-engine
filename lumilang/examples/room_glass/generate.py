@@ -24,7 +24,7 @@ TX, TW = 93.5, 5.5             # the TV: centre and half its width
 EASE = {"duration": 600}   # a blind moved elsewhere glides; under a finger it lands at once (SPEC 9)
 COMPACT_HIDES, ROUND_HIDES = _room.hides("compact"), _room.hides("round")
 RIM = {"border-width": 1, "border-color": "outline"}   # the glass edge: lighter than the pane in dark, darker in light
-# frosted glass: lighter at its top edge in both modes (surface_1 over bg is the lighter in dark and in light)
+# frosted glass: lighter at its top edge in both modes (surface-1 over bg is the lighter in dark and in light)
 FROST = {"background-color": "surface-1", "gradient-to": "bg", "gradient-direction": "to-bottom"}
 
 
