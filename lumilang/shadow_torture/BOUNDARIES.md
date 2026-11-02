@@ -8,7 +8,7 @@ MEASURING.md); sizes are host unless a row says c3.
 
 No crash, hang, memory error or wrong pixel was found. A shadow is the same bytes in every draw buffer size, after a patch, a finger
 or a clock tick, inside a `cache` surface, on every board class; it paints nothing past its declared reach and nothing under its
-node. What the sweep found is at the edges: one kind of undefined behaviour, a density bug in the web preview, four places where
+node. What the sweep found is at the edges: a density bug in the web preview, four places where
 lumilangcheck and the engine disagree, a heap bill nothing charges, and the cost. One shadow stays under a frame until it paints
 about 22,000 pixels; a group of a few hundred shadowed shapes does not.
 
@@ -22,7 +22,6 @@ frame a card on the c3, 0.070 on the s3), and a move costs by what its dirty box
 
 | what breaks | where | how it ends |
 |---|---|---|
-| a polygon with points several box sizes outside its box | `shadow_polygon_outside` multiplies past 2^31 | wraps; UBSan reports (#3860) |
 | density 2 (the web preview) | blur or offset past 32 document px | held to 32 with a log; the panel draws the full shadow (#3681) |
 | a shapes group of 896 or more shadowed shapes | esp32c3, 70 B of heap a shape that nothing charges | `lumilang_load` returns `ESP_ERR_NO_MEM`, the screen stays (#3690) |
 
@@ -216,13 +215,13 @@ them. Every disagreement is one of these classes, each filed:
   pixel; a row cut at another column and the level path equal the general one; a centred shape mirrors and a square transposes; alpha never
   rises outward; the vertex order and an added collinear or repeated point change nothing; 424 million pixels sit within the allowed error of
   the exact shape (the worst used 77 % of it); no violation and no sanitizer report. The quick root is within 1/8 px up to 62 px from a corner's centre, 0.65 px at
-  500 px, 2.6 px at 2000. Seven broken kernels (the root, a span, the smoothstep, the level path, a polygon's span, the centre, the hull) are each caught.
+  500 px, 2.6 px at 2000. Ten broken kernels (the root, a span, the smoothstep, the level path, a polygon's span, the centre, the hull, an edge's foot, its middle and a signed vertex square) are each caught.
 - The repo's fuzz corpus (131 documents) and its examples (131) each drawn three ways, with shadow keys on every class and node: at opacity 0
   (the bytes of the original in every document that states no shadow itself), as a shadow and at the maximum (blur 64, spread 32, offset 64). No crash, no new
   undefined behaviour, the same bytes in bands.
 - 5,000 seeded random documents (2,500 mutated, 2,500 with random keys): none crashes, hangs or differs by band. A 1-bit render holds two inks in every case.
 - 1,000 more seeded random overlap scenes (3,258 renders, 8 min): each equal to its reference, none crashes or reports to a sanitizer.
-- The whole run is on `render_harness-san` (ASan, UBSan): it reports nothing for a line or polygon within a 4096 x 4096 box; points several box sizes outside it still do (#3860).
+- The whole run is on `render_harness-san` (ASan, UBSan): it reports nothing for a line or polygon within a 4096 x 4096 box, a turned one (its points are held to the box, so they stay inside its circle), or a sliver along that circle's diameter.
 
 ## One look
 

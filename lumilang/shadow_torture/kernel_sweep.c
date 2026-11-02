@@ -11,6 +11,7 @@
 #endif
 #include SHADOW_MATH_HEADER
 
+#define COUNT(list) ((int) (sizeof(list) / sizeof((list)[0])))
 #define WINDOW 288   /* the widest layer a shape is read over, pixels */
 
 typedef struct { const char *name; long checked, violations; double worst; } property_t;
@@ -400,19 +401,27 @@ static void check_polygon(void)
     check_polygon_model(0, 0);
 }
 
-/* A thin triangle with an edge of a 4096 px box's diagonal, 2^31 units squared: the pixels beside that edge are the exact hull's. */
-static void check_long_edge(void)
+/* Triangles with an edge as long as a 4096 px box holds, each read where a pixel is longest from a vertex; the last is a sliver whose short edge runs along its long ones. */
+static const struct { shadow_point_t point[3]; int blur, spread, x0, y0; } LONG_EDGES[] = {
+    { { { 0, 0 }, { 4096 * 8, 4096 * 8 }, { 4096 * 8, 4014 * 8 } }, 20, 0, 1000, 1000 },
+    { { { 0, 0 }, { 4096 * 8, 4096 * 8 }, { 4096 * 8, 4014 * 8 } }, 20, 0, 3950, 3950 },
+    { { { -848 * 8, 2048 * 8 }, { 4944 * 8, 2048 * 8 }, { 2048 * 8, 4944 * 8 } }, 20, 0, 4900, 1950 },
+    { { { -848 * 8, 2048 * 8 }, { 4944 * 8, 2048 * 8 }, { 2048 * 8, 4944 * 8 } }, 20, 0, -1040, 1950 },
+    { { { 37689, 25484 }, { -4991, 7583 }, { -4401, 7833 } }, 64, 32, 4712, 3186 },
+};
+
+static void check_long_edges(void)
 {
-    int made, spans_ok;
-    POLYGON_RUN.outline = (polygon_points_t) { .count = 3, .blur = 20, .spread = 0, .opacity = 255 };
-    POLYGON_RUN.outline.point[0] = (shadow_point_t) { 0, 0 };
-    POLYGON_RUN.outline.point[1] = (shadow_point_t) { 4096 * 8, 4096 * 8 };
-    POLYGON_RUN.outline.point[2] = (shadow_point_t) { 4096 * 8, 4014 * 8 };
-    describe_polygon(&POLYGON_RUN.outline, POLYGON_RUN.parameters, sizeof POLYGON_RUN.parameters);
-    polygon_plane(&POLYGON_RUN.outline, 1000, 1000, POLYGON_WINDOW, POLYGON_WINDOW, POLYGON_RUN.first, &POLYGON_RUN.fall, &made, &spans_ok);
-    PROPERTY[MODEL].checked++;
-    if (!made) violate(MODEL, 1, "polygon", POLYGON_RUN.parameters, "a thin triangle of a box's diagonal has no hull");
-    else check_polygon_model(1000, 1000);
+    for (int run = 0; run < COUNT(LONG_EDGES); run++) {
+        int made, spans_ok;
+        POLYGON_RUN.outline = (polygon_points_t) { .count = 3, .blur = LONG_EDGES[run].blur, .spread = LONG_EDGES[run].spread, .opacity = 255 };
+        memcpy(POLYGON_RUN.outline.point, LONG_EDGES[run].point, sizeof LONG_EDGES[run].point);
+        describe_polygon(&POLYGON_RUN.outline, POLYGON_RUN.parameters, sizeof POLYGON_RUN.parameters);
+        polygon_plane(&POLYGON_RUN.outline, LONG_EDGES[run].x0, LONG_EDGES[run].y0, POLYGON_WINDOW, POLYGON_WINDOW, POLYGON_RUN.first, &POLYGON_RUN.fall, &made, &spans_ok);
+        PROPERTY[MODEL].checked++;
+        if (!made) violate(MODEL, 1, "polygon", POLYGON_RUN.parameters, "a triangle of a box's diagonal has no hull");
+        else check_polygon_model(LONG_EDGES[run].x0, LONG_EDGES[run].y0);
+    }
 }
 
 /* A rectangle as a polygon and as a box of radius 0: the same shadow within a few levels. */
@@ -448,8 +457,6 @@ static void check_rectangle(void)
     if (worst > PROPERTY[AGAINST_BOX].worst) PROPERTY[AGAINST_BOX].worst = worst;
     if (!made || worst > 4) violate(AGAINST_BOX, worst, "rectangle", parameters, "a rectangle's polygon shadow is not its box's");
 }
-
-#define COUNT(list) ((int) (sizeof(list) / sizeof((list)[0])))
 
 /* The `run`th box: sizes, radii, blurs and spreads at the edges that matter, every seventh with odd sides. */
 static box_t random_box(int run)
@@ -517,7 +524,7 @@ int main(int argc, char **argv)
         else check_box(&box, run & 1, 0);
     }
     for (int run = 0; run < (full ? 6000 : 150); run++) check_polygon();
-    check_long_edge();
+    check_long_edges();
     for (int run = 0; run < (full ? 2000 : 150); run++) check_rectangle();
     check_root();
     printf("MODEL headroom: the worst pixel used %.0f %% of the error it was allowed\n", model_headroom * 100);

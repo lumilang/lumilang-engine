@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "lumilang_imath.h"
 #include "lumilang_math.h"
 
 #define SHADOW_UNIT 8                 /* a pixel is 8 units: places and distances are 1/8 px, a pixel's centre 8x + 4 */
@@ -43,14 +44,6 @@ static inline int32_t shadow_alpha(const shadow_fall_t *fall, int32_t distance)
     int32_t ramp = (across * fall->scale) >> 12;                  /* 0..256 */
     int32_t soft = (ramp * ramp * (768 - 2 * ramp)) >> 16;        /* 3r^2 - 2r^3, 0..256 */
     return (soft * fall->opacity) >> 8;
-}
-
-/* floor(sqrt(value)): lumilang_math.h rounds, so step down when the root's square is past the value. */
-/* @cost O(1) per call; bounded: 32 rounds of the shared root */
-static uint32_t shadow_integer_root(uint32_t value)
-{
-    uint64_t root = integer_square_root_64(value);
-    return (uint32_t) (root - (root * root > value));
 }
 
 /* The root of dx^2 + dy^2 = `square`: the larger side and a little under half the smaller as a guess (within 6 %), then one
@@ -224,9 +217,9 @@ static bool shadow_round_axis(const shadow_round_t *shape, const uint8_t *profil
 typedef struct {
     int32_t normal_x, normal_y;   /* the outward unit normal, Q14 */
     int32_t offset;               /* normal . a vertex, Q14 units */
-    int32_t start_x, start_y;     /* the edge's first vertex, units */
-    int32_t edge_x, edge_y;       /* to its second */
-    uint32_t edge_square;
+    int32_t middle_x, middle_y;   /* the edge's first vertex and half the edge (rounded down), units */
+    int32_t edge_x, edge_y;       /* from the first vertex to the second */
+    int32_t before, past;         /* a pixel's offset from the middle dotted with the edge lies between them when its foot is on the edge */
 } shadow_edge_t;
 
 typedef struct {
@@ -294,17 +287,19 @@ static bool shadow_polygon_make(shadow_polygon_t *polygon, shadow_point_t *point
     for (int32_t at = 0; at < size; at++) {   /* the chain runs counter-clockwise for a y-up page: on the screen, the outward side is right of the edge */
         shadow_point_t start = hull[at], end = hull[(at + 1) % size];
         int32_t edge_x = end.x - start.x, edge_y = end.y - start.y;
-        int32_t length = (int32_t) shadow_integer_root(shadow_square_sum(edge_x, edge_y));
+        int32_t length = (int32_t) lumim_isqrt(shadow_square_sum(edge_x, edge_y));
         if (length < 1) return false;
         shadow_edge_t *edge = &polygon->edge[at];
-        edge->normal_x = (int32_t) (((int64_t) edge_y * SHADOW_TURN_ONE) / length);
-        edge->normal_y = (int32_t) (((int64_t) -edge_x * SHADOW_TURN_ONE) / length);
+        edge->normal_x = edge_y * SHADOW_TURN_ONE / length;   /* an edge of a 4096 px box is under 2^16 units: the product fits 31 bits */
+        edge->normal_y = -edge_x * SHADOW_TURN_ONE / length;
         edge->offset = edge->normal_x * start.x + edge->normal_y * start.y;
-        edge->start_x = start.x;
-        edge->start_y = start.y;
+        const int32_t half_dot = (edge_x >> 1) * edge_x + (edge_y >> 1) * edge_y;   /* about half the edge's square */
+        edge->middle_x = start.x + (edge_x >> 1);
+        edge->middle_y = start.y + (edge_y >> 1);
         edge->edge_x = edge_x;
         edge->edge_y = edge_y;
-        edge->edge_square = shadow_square_sum(edge_x, edge_y);
+        edge->before = -half_dot;
+        edge->past = (int32_t) (shadow_square_sum(edge_x, edge_y) - (uint32_t) half_dot);
     }
     return true;
 }
@@ -342,30 +337,33 @@ static bool shadow_polygon_span(const shadow_polygon_t *polygon, int32_t x, int3
 /* @cost O(edges) per pixel; edges <= 16 */
 static int32_t shadow_polygon_outside(const shadow_polygon_t *polygon, int32_t across, int32_t down, const int32_t *held)
 {
-    int32_t perpendicular = INT32_MAX, end_square = INT32_MAX, end_x = 0, end_y = 0;
+    int32_t perpendicular = INT32_MAX, end_x = 0, end_y = 0;
+    uint32_t end_square = UINT32_MAX;
     for (int32_t at = 0; at < polygon->count; at++) {
         const shadow_edge_t *edge = &polygon->edge[at];
         int32_t side = held[at] - SHADOW_UNIT * edge->normal_x;
         if (side <= 0) continue;
-        int32_t from_x = across - edge->start_x, from_y = down - edge->start_y;
-        int32_t along = from_x * edge->edge_x + from_y * edge->edge_y;
-        if (along > 0 && (uint32_t) along < edge->edge_square) {
+        int32_t from_x = across - edge->middle_x, from_y = down - edge->middle_y;
+        int32_t along = from_x * edge->edge_x + from_y * edge->edge_y;   /* from the middle, under 2^31 for the longest edge a 4096 px box holds */
+        if (along > edge->before && along < edge->past) {
             if ((side >> 14) < perpendicular) perpendicular = side >> 14;
             continue;
         }
-        if (along > 0) {
+        from_x += edge->edge_x >> 1;
+        from_y += edge->edge_y >> 1;
+        if (along >= edge->past) {
             from_x -= edge->edge_x;
             from_y -= edge->edge_y;
         }
-        int32_t square = from_x * from_x + from_y * from_y;
+        uint32_t square = shadow_square_sum(from_x, from_y);
         if (square < end_square) {
             end_square = square;
             end_x = from_x;
             end_y = from_y;
         }
     }
-    if (end_square == INT32_MAX) return perpendicular;
-    int32_t end = shadow_root_pair(end_x, end_y, end_square);
+    if (end_square > INT32_MAX) return perpendicular;   /* no vertex, or one 46,000 units off: past any reach, and a negative square for the root */
+    int32_t end = shadow_root_pair(end_x, end_y, (int32_t) end_square);
     return end < perpendicular ? end : perpendicular;
 }
 

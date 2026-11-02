@@ -18,8 +18,9 @@ from runner import Session, differing
 LUMILANG = Path(__file__).resolve().parent.parent
 ROOT = LUMILANG.parent
 KERNEL = Path(__file__).resolve().parent / "kernel_sweep.c"
-MUTANTS = {   # a broken kernel the sweep must see: the text, its replacement, the property that catches it
-    "a signed edge square": ("(uint32_t) along < edge->edge_square", "(int32_t) along < (int32_t) edge->edge_square", "MODEL"),
+MUTANTS = {   # a broken kernel the sweep must see: the text, its replacement, the property that catches it ("UB": a signed overflow report)
+    "an interior test with no lower bound": ("along > edge->before &&", "along > 0 &&", "MODEL"),
+    "a signed vertex square": ("uint32_t square = shadow_square_sum(from_x, from_y);", "int32_t square = from_x * from_x + from_y * from_y;", "UB"),
     "the quick root's guess": ("(big * 31 + small * 13) >> 5", "(big * 31 + small * 5) >> 5", "MODEL"),
     "a span one unit short": ("(shape->straight_x + reach) * SHADOW_TURN_ONE", "(shape->straight_x + reach - SHADOW_UNIT) * SHADOW_TURN_ONE", "SPAN"),
     "the smoothstep": ("768 - 2 * ramp", "760 - 2 * ramp", "MODEL"),
@@ -27,6 +28,7 @@ MUTANTS = {   # a broken kernel the sweep must see: the text, its replacement, t
     "a polygon's span": ("polygon->fall.reach * SHADOW_TURN_ONE + edge->offset", "(polygon->fall.reach - 8) * SHADOW_TURN_ONE + edge->offset", "SPAN"),
     "a shape's centre": ("shape->centre_x = centre_x;", "shape->centre_x = centre_x + 1;", "MIRROR"),
     "the hull's collinear point": ("<= 0) size--;", "< 0) size--;", "EXTRA"),
+    "an edge's middle at its start": ("edge->middle_x = start.x + (edge_x >> 1);", "edge->middle_x = start.x;", "MODEL"),
 }
 
 
@@ -47,7 +49,8 @@ def caught(scratch, name, old, new, property_name):
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copy(LUMILANG / "engine" / "lumilang_math.h", folder / "lumilang_math.h")
     (folder / "lumilang_shadow_math.h").write_text(source.replace(old, new, 1))
-    built = subprocess.run(["cc", "-O1", "-I", str(scratch / "mutant"), "-I", str(LUMILANG / "include"), str(KERNEL), "-o", str(scratch / "kernel_mutant"), "-lm"], capture_output=True, text=True)
+    built = subprocess.run(["cc", "-O1", "-fsanitize=signed-integer-overflow", "-I", str(scratch / "mutant"), "-I", str(LUMILANG / "include"), str(KERNEL), "-o", str(scratch / "kernel_mutant"), "-lm"],
+                           capture_output=True, text=True)
     if source.count(old) == 0 or built.returncode:
         return f"the mutant '{name}' cannot be built: its text is gone from lumilang_shadow_math.h or does not compile"
     try:
@@ -56,7 +59,7 @@ def caught(scratch, name, old, new, property_name):
         return f"the kernel with {name} broken did not finish in 900 s"
     if ran.returncode < 0:
         return f"the kernel with {name} broken was killed by signal {-ran.returncode}"
-    quiet = not any(line.startswith(f"PROPERTY {property_name} ") and int(line.split()[5]) for line in ran.stdout.splitlines())
+    quiet = "runtime error" not in ran.stderr if property_name == "UB" else not any(line.startswith(f"PROPERTY {property_name} ") and int(line.split()[5]) for line in ran.stdout.splitlines())
     return f"the sweep does not see a kernel with {name} broken ({property_name} stays quiet)" if quiet else None
 
 

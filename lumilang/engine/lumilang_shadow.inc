@@ -55,7 +55,7 @@ static bool shadow_knock_span(const shadow_knock_t *knock, int32_t y, int32_t *f
     int32_t inset = 0, edge = y - box->y1 < box->y2 - y ? y - box->y1 : box->y2 - y;   /* rows in from the nearer edge */
     if (edge < knock->radius) {
         int32_t radius = knock->radius * SHADOW_UNIT, up = radius - (edge * SHADOW_UNIT + SHADOW_UNIT / 2);
-        int32_t root = (int32_t) shadow_integer_root((uint32_t) (radius * radius - up * up));
+        int32_t root = (int32_t) lumim_isqrt((uint32_t) (radius * radius - up * up));
         inset = (radius - root + SHADOW_UNIT - 1) / SHADOW_UNIT;
     }
     *from = box->x1 + inset + 1;
@@ -215,7 +215,7 @@ static void shadow_draw_line(lv_layer_t *layer, const shadow_t *shadow, const lv
     lv_area_t area;
     shadow_fall_t fall;
     shadow_fall_make(&fall, shadow->blur, shadow->spread, LV_OPA_MIX2(layer->opa, shadow->opacity));
-    shadow_point_t points[SHADOW_POINTS_MAX] = { { 0, 0 } };
+    shadow_point_t points[SHADOW_POINTS_MAX];
     area = (lv_area_t) { INT32_MAX, INT32_MAX, INT32_MIN, INT32_MIN };
     for (uint8_t at = 0; at < line->n; at++) {
         points[at] = shadow_point_at(box, line->pt[at], shadow);
@@ -230,7 +230,7 @@ static void shadow_draw_line(lv_layer_t *layer, const shadow_t *shadow, const lv
                          (area.x2 + grow) / SHADOW_UNIT + 1, (area.y2 + grow) / SHADOW_UNIT + 1 };
     if (capsule) {
         int32_t across = points[1].x - points[0].x, down = points[1].y - points[0].y;
-        int32_t length = (int32_t) shadow_integer_root(shadow_square_sum(across, down));
+        int32_t length = (int32_t) lumim_isqrt(shadow_square_sum(across, down));
         shadow_round_t shape;
         shadow_round_make(&shape, (points[0].x + points[1].x) / 2, (points[0].y + points[1].y) / 2, length / 2 + half_width, half_width,
                           half_width, length ? across * SHADOW_TURN_ONE / length : SHADOW_TURN_ONE, length ? down * SHADOW_TURN_ONE / length : 0, &fall);
