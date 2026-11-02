@@ -841,8 +841,11 @@ function testComponentRules() {
   const bad = doc(use(), { strip: { ...strip, root: { ...strip.root, children: [{ type: "label", text: "x", on: { tap: { nav: 3 } } }] } } });
   const f = errors(bad)[0];
   if (!f || !f.path.startsWith("components/strip/root") || !f.where.includes("(in ch1)")) fail(`a body's finding is placed on its definition: ${JSON.stringify(f)}`);
-  const warns = fc.check(doc(use({ top: "tall" })), { manifest: MANIFEST }).filter((x) => x.severity === "warning");
-  if (!warns.some((x) => fc.line(x).includes("is a string here and a number by default"))) fail("a param of the wrong kind warns");
+  refused(doc(use({ top: "tall" })), "`top` of 'strip' ch1 is \"tall\", which an expression in the component reads as a number", "a param an expression reads, passed a string");
+  refused(doc(use({ label: 5 })), "`label` of 'strip' ch1 is 5, which `text` in the component does not take", "a param a text reads, passed a number");
+  const spare = { params: { n: 0 }, root: { type: "box", width: 10, height: 10 } };
+  const unread = fc.check(doc({ type: "spare", id: "sp", n: "x" }, { spare }), { manifest: MANIFEST });
+  if (unread.some((x) => x.severity === "error") || !unread.some((x) => fc.line(x).includes("is a string here and a number by default"))) fail("a param of the wrong kind that no place reads only warns");
 }
 
 /* @req UI-69 - a component owns its `classes`: qualified on expansion, only its body sees them, use elsewhere is refused. */

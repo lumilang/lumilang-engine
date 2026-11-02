@@ -1635,7 +1635,9 @@ name:
   required. `{"param": "label"}` stands for its value anywhere in the body,
   and a bare parameter name in an `expr` reads it. A parameter's value is
   read in the *instance's* scope, so `"master": {"$": "master"}` passes a
-  global key in.
+  global key in. A value the place it fills does not take (a string for a
+  `width`, a number for a `text`, anything but a number, a state key or an
+  `expr` where an expression reads it) is refused, naming the instance and the parameter.
 - **An instance** needs an `id`. `width`, `height`, `min-*`, `max-*`, `grow`,
   `span`, `at`, `hidden` and `when` place its root; every other key is a
   parameter. A component is not named like a core type.

@@ -637,9 +637,7 @@ static bool lumis_expr_param(const lumilang_scopes_t *t, const luminode_doc_t *d
     return is;
 }
 
-/* A param an expression names in scope `s`, as the written-out text spells it:
- * a number, a state key, a nested expression read in its own scope, else 0.
- * False when `name` is no param the definition declares. @req UI-58 */
+/* A param an expression names in scope `s`: a number, a state key or an expression, else 0 (counted); false if undeclared. @req UI-58 @req UI-142 */
 /* @cost O(texts + instr) per call; texts as expr_compiled, instr <= 64 */
 static bool expr_param(const ctx_t *c, uint16_t s, const char *name, unsigned len, double *v, bool *found,
                        lumis_pm_t *pm)
@@ -666,6 +664,8 @@ static bool expr_param(const ctx_t *c, uint16_t s, const char *name, unsigned le
         depth++;
         *found = expr_binding_eval(c, pv, i, total, v, NULL);
         depth--;
+    } else if (lumiv_ok(pv)) {
+        kind_refused();   /* a string, flag, list or plain object is no number */
     }
     return true;
 }
