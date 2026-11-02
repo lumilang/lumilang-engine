@@ -90,7 +90,7 @@
                 "$": "triggered",
                 "color": "danger",
                 "duration": 600,
-                "timing_function": "ease_in_out",
+                "timing-function": "ease-in-out",
                 "repeat": -1
               }
             ]
@@ -114,7 +114,7 @@
                 ]
               }
             ],
-            "max_width": "40mm"
+            "max-width": "40mm"
           }
         ]
       },
@@ -123,7 +123,7 @@
         "id": "pad",
         "width": "fill",
         "height": "fill",
-        "min_height": "35mm",
+        "min-height": "35mm",
         "columns": 3,
         "gap": "2mm",
         "children": [
@@ -316,7 +316,7 @@
             "when": { "round": { "height": "7mm" } }
           }
         ],
-        "when": { "round": { "columns": 2, "height": "hug", "min_height": "0mm" } }
+        "when": { "round": { "columns": 2, "height": "hug", "min-height": "0mm" } }
       }
     ]
   },

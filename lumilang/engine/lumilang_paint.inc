@@ -32,7 +32,7 @@
 typedef struct {
     paint_recipe_t recipe;
     lv_color_t stop[3], ink;   /* near, middle, far */
-    lv_opa_t opacity;              /* the fill's: the node's `background_opacity` */
+    lv_opa_t opacity;              /* the fill's: the node's `background-opacity` */
 } paint_t;
 
 _Static_assert(LUMIK_FILL_BLUR == LUMIK_GRADIENT_SHAPE + 14, "a fill's keys are the schema's last fifteen, in a row");
@@ -262,7 +262,7 @@ static void apply_fill_stops(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   
     paint->recipe.glow = (uint8_t) fill_number(patched_in(c, st, when, LUMIK_FILL_GLOW), paint->recipe.glow, 0, 100);
 }
 
-/* A stated `gradient_shape`: radial or conic, else back to a plain ramp from one an earlier class gave. */
+/* A stated `gradient-shape`: radial or conic, else back to a plain ramp from one an earlier class gave. */
 static void fill_ramp_shape(ctx_t *context, paint_recipe_t *recipe, int shape)
 {
 #if PAINT_WITH_CONIC
@@ -292,7 +292,7 @@ static void apply_fill_ramp(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   /
         recipe->flags = lumiv_is_true(value) ? (uint8_t) (recipe->flags | PAINT_DITHER) : (uint8_t) (recipe->flags & ~PAINT_DITHER);
 }
 
-/* The mark named by `fill_pattern`; an image without it counts it left out. */
+/* The mark named by `fill-pattern`; an image without it counts it left out. */
 static void fill_mark_named(ctx_t *context, paint_recipe_t *recipe, lumiv_t value)
 {
 #if LUMILANG_FILL >= 2

@@ -3,8 +3,8 @@
   "id": "heatpump",
   "classes": {
     "card": {
-      "background_color": "surface_2",
-      "border_radius": "2mm",
+      "background-color": "surface-2",
+      "border-radius": "2mm",
       "padding": "0.5mm",
       "gap": "0.4mm",
       "when": {
@@ -18,17 +18,17 @@
     "c_heat": { "color": "heat" },
     "c_accent": { "color": "accent" },
     "c_fg": { "color": "fg" },
-    "a_cool": { "arc_color": "cool" },
-    "a_heat": { "arc_color": "heat" },
-    "a_accent": { "arc_color": "accent" },
-    "a_muted": { "arc_color": "muted" },
+    "a_cool": { "arc-color": "cool" },
+    "a_heat": { "arc-color": "heat" },
+    "a_accent": { "arc-color": "accent" },
+    "a_muted": { "arc-color": "muted" },
     "headline": { "font": "title", "when": { "wide": { "font": "display" } } },
     "rowlabel": { "font": "label", "color": "fg", "width": "11mm" },
     "rowvalue": {
       "font": "label",
       "color": "fg",
       "width": "15mm",
-      "text_align": "end",
+      "text-align": "end",
       "when": { "regular": { "font": "title" }, "wide": { "font": "title" } }
     },
     "dashcol": {
@@ -39,18 +39,18 @@
       "width": "fill",
       "grow": 1,
       "height": "2.6mm",
-      "gradient_to": "heat",
-      "gradient_direction": "to_right",
+      "gradient-to": "heat",
+      "gradient-direction": "to-right",
       "when": { "wide": { "height": "3mm" } }
     },
     "ctrl": {
       "height": "7mm",
-      "border_radius": "2mm",
+      "border-radius": "2mm",
       "font": "label",
       "when": { "regular": { "height": "8mm" }, "wide": { "height": "10mm" } }
     },
-    "ctrl_primary": { "background_color": "accent", "color": "on_accent" },
-    "boosting": { "background_color": "accent_container", "color": "on_accent_container" }
+    "ctrl_primary": { "background-color": "accent", "color": "on-accent" },
+    "boosting": { "background-color": "accent-container", "color": "on-accent-container" }
   },
   "root": {
     "type": "col",
@@ -92,7 +92,7 @@
                     "class": "c_cool",
                     "text": { "$": "outside_txt" },
                     "reserve": "-88.8°",
-                    "text_align": "end"
+                    "text-align": "end"
                   }
                 ]
               },
@@ -108,7 +108,7 @@
                     "class": "cap",
                     "text": { "$": "inside_txt" },
                     "reserve": "88.8°",
-                    "text_align": "end"
+                    "text-align": "end"
                   }
                 ],
                 "when": {
@@ -275,7 +275,7 @@
                       {
                         "type": "row",
                         "height": "hug",
-                        "justify": "space_between",
+                        "justify": "space-between",
                         "when": {
                           "compact": { "hidden": true },
                           "regular": { "hidden": true },
@@ -382,12 +382,12 @@
                         "type": "line",
                         "width": "58mm",
                         "height": "26mm",
-                        "style": { "stroke_color": "accent", "stroke_width": "0.6mm" },
+                        "style": { "stroke-color": "accent", "stroke-width": "0.6mm" },
                         "points": [[0, 22], [19, 31], [38, 40], [57, 53], [76, 66], [100, 79]]
                       },
                       {
                         "type": "row",
-                        "justify": "space_between",
+                        "justify": "space-between",
                         "children": [
                           { "type": "label", "class": "cap", "text": "-10° out" },
                           { "type": "label", "class": "cap", "text": "+16° out" }
@@ -395,7 +395,7 @@
                       },
                       {
                         "type": "row",
-                        "justify": "space_between",
+                        "justify": "space-between",
                         "children": [
                           { "type": "label", "class": "cap", "text": { "$": "wants_txt" } },
                           { "type": "label", "class": "c_heat", "text": { "$": "running_txt" } }
@@ -458,7 +458,7 @@
                       {
                         "type": "row",
                         "height": "hug",
-                        "justify": "space_between",
+                        "justify": "space-between",
                         "hidden": true,
                         "when": { "wide": { "hidden": false } },
                         "children": [
@@ -522,11 +522,11 @@
                       }
                     },
                     "style": {
-                      "track_color": "surface_3",
-                      "arc_width": "2.4mm",
+                      "track-color": "surface-3",
+                      "arc-width": "2.4mm",
                       "from": 135,
                       "to": 45,
-                      "arc_knob": false
+                      "arc-knob": false
                     },
                     "width": "44mm",
                     "height": "44mm",
@@ -538,12 +538,12 @@
                         "style": {
                           "width": "84%",
                           "height": "84%",
-                          "track_color": "surface_2",
-                          "arc_color": "warn",
-                          "arc_width": "1.4mm",
+                          "track-color": "surface-2",
+                          "arc-color": "warn",
+                          "arc-width": "1.4mm",
                           "from": 270,
                           "to": 270,
-                          "arc_knob": false
+                          "arc-knob": false
                         },
                         "value": { "$": "defrost_pct", "min": 0, "max": 100 },
                         "hidden": { "$": "mode", "ne": 2 }
@@ -553,7 +553,7 @@
                   {
                     "type": "line",
                     "id": "target_notch",
-                    "style": { "stroke_color": "fg", "stroke_width": "0.6mm" },
+                    "style": { "stroke-color": "fg", "stroke-width": "0.6mm" },
                     "width": "44mm",
                     "height": "44mm",
                     "needle": {
@@ -598,8 +598,8 @@
               {
                 "type": "label",
                 "class": "cap",
-                "max_lines": 2,
-                "text_align": "center",
+                "max-lines": 2,
+                "text-align": "center",
                 "text": { "$": "state_sub_txt" }
               },
               {
@@ -671,7 +671,7 @@
                 "hidden": { "$": "boost_active", "eq": 1 },
                 "on": { "tap": { "emit": "boost.on" } },
                 "width": "hug",
-                "min_width": "26mm"
+                "min-width": "26mm"
               },
               {
                 "type": "button",
@@ -681,7 +681,7 @@
                 "hidden": { "$": "boost_active", "eq": 0 },
                 "on": { "tap": { "emit": "boost.off" } },
                 "width": "hug",
-                "min_width": "26mm"
+                "min-width": "26mm"
               }
             ]
           }

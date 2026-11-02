@@ -3,56 +3,56 @@
   "id": "living_room",
   "classes": {
     "hit": {
-      "background_color": "fg",
-      "background_opacity": 0,
-      "border_width": 0,
-      "border_radius": "1.5mm",
-      "while": [{ "state": "pressed", "background_opacity": 18, "duration": [0, 120] }]
+      "background-color": "fg",
+      "background-opacity": 0,
+      "border-width": 0,
+      "border-radius": "1.5mm",
+      "while": [{ "state": "pressed", "background-opacity": 18, "duration": [0, 120] }]
     },
     "chip": {
-      "background_color": "bg",
-      "background_opacity": 70,
-      "border_radius": "1mm",
-      "border_width": 0
+      "background-color": "bg",
+      "background-opacity": 70,
+      "border-radius": "1mm",
+      "border-width": 0
     },
     "chip_txt": { "font": "caption", "color": "fg" },
-    "wall_side": { "fill_color": "surface_2" },
-    "frame": { "fill_color": "muted" },
-    "glass": { "fill_color": "cool" },
-    "garden": { "fill_color": "grass" },
-    "frame_bar": { "stroke_color": "muted", "stroke_width": 3 },
-    "cloth": { "fill_color": "on_accent_container" },
-    "rail": { "stroke_color": "outline", "stroke_width": 2 },
-    "roller": { "fill_color": "fg" },
-    "leaf": { "background_color": "grass", "border_width": 0, "border_radius": 256 },
-    "pot_a": { "background_color": "danger", "border_width": 0, "border_radius": "0.5mm" },
-    "pot_b": { "background_color": "muted", "border_width": 0, "border_radius": "0.5mm" },
-    "rad_rib": { "stroke_color": "outline", "stroke_width": 1 },
-    "rug_mark": { "fill_color": "muted" },
-    "sofa": { "fill_color": "surface_1", "stroke_color": "outline", "stroke_width": 1 },
-    "leg": { "fill_color": "bg" },
-    "basket": { "fill_color": "muted", "stroke_color": "outline", "stroke_width": 1 },
-    "cord": { "stroke_color": "bg", "stroke_width": 1 },
-    "cage_off": { "fill_color": "accent_container", "stroke_color": "accent", "stroke_width": 1 },
-    "cage_on": { "fill_color": "light", "stroke_color": "warn", "stroke_width": 1 },
-    "wire_off": { "stroke_color": "accent", "stroke_width": 1 },
-    "wire_on": { "stroke_color": "warn", "stroke_width": 1 },
-    "bulb_off": { "background_color": "outline", "border_width": 0, "border_radius": 256 },
-    "bulb_on": { "background_color": "fg", "border_width": 0, "border_radius": 256 },
+    "wall_side": { "fill-color": "surface-2" },
+    "frame": { "fill-color": "muted" },
+    "glass": { "fill-color": "cool" },
+    "garden": { "fill-color": "grass" },
+    "frame_bar": { "stroke-color": "muted", "stroke-width": 3 },
+    "cloth": { "fill-color": "on-accent-container" },
+    "rail": { "stroke-color": "outline", "stroke-width": 2 },
+    "roller": { "fill-color": "fg" },
+    "leaf": { "background-color": "grass", "border-width": 0, "border-radius": 256 },
+    "pot_a": { "background-color": "danger", "border-width": 0, "border-radius": "0.5mm" },
+    "pot_b": { "background-color": "muted", "border-width": 0, "border-radius": "0.5mm" },
+    "rad_rib": { "stroke-color": "outline", "stroke-width": 1 },
+    "rug_mark": { "fill-color": "muted" },
+    "sofa": { "fill-color": "surface-1", "stroke-color": "outline", "stroke-width": 1 },
+    "leg": { "fill-color": "bg" },
+    "basket": { "fill-color": "muted", "stroke-color": "outline", "stroke-width": 1 },
+    "cord": { "stroke-color": "bg", "stroke-width": 1 },
+    "cage_off": { "fill-color": "accent-container", "stroke-color": "accent", "stroke-width": 1 },
+    "cage_on": { "fill-color": "light", "stroke-color": "warn", "stroke-width": 1 },
+    "wire_off": { "stroke-color": "accent", "stroke-width": 1 },
+    "wire_on": { "stroke-color": "warn", "stroke-width": 1 },
+    "bulb_off": { "background-color": "outline", "border-width": 0, "border-radius": 256 },
+    "bulb_on": { "background-color": "fg", "border-width": 0, "border-radius": 256 },
     "glow_far": {
-      "background_color": "light",
-      "border_width": 0,
-      "border_radius": 256,
-      "background_opacity": 10
+      "background-color": "light",
+      "border-width": 0,
+      "border-radius": 256,
+      "background-opacity": 10
     },
     "glow_near": {
-      "background_color": "light",
-      "border_width": 0,
-      "border_radius": 256,
-      "background_opacity": 22
+      "background-color": "light",
+      "border-width": 0,
+      "border-radius": 256,
+      "background-opacity": 22
     },
-    "toy_warn": { "background_color": "warn", "border_width": 0, "border_radius": "1mm" },
-    "toy_water": { "background_color": "water", "border_width": 0, "border_radius": "1mm" }
+    "toy_warn": { "background-color": "warn", "border-width": 0, "border-radius": "1mm" },
+    "toy_water": { "background-color": "water", "border-width": 0, "border-radius": "1mm" }
   },
   "root": {
     "type": "box",
@@ -74,12 +74,12 @@
             "children": [
               {
                 "type": "polygon",
-                "style": { "fill_color": "surface_2" },
+                "style": { "fill-color": "surface-2" },
                 "points": [[0, 0], [100, 0], [100, 8], [0, 8]]
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "surface_3" },
+                "style": { "fill-color": "surface-3" },
                 "points": [[0, 7], [100, 7], [100, 56], [0, 56]]
               },
               {
@@ -94,12 +94,12 @@
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "accent_container" },
+                "style": { "fill-color": "accent-container" },
                 "points": [[0, 55], [82, 55], [100, 72], [100, 100], [0, 100]]
               },
               {
                 "type": "line",
-                "style": { "stroke_color": "outline", "stroke_width": 1 },
+                "style": { "stroke-color": "outline", "stroke-width": 1 },
                 "points": [[4.5, 55.3], [82, 55.3]]
               },
               {
@@ -127,7 +127,7 @@
               },
               {
                 "type": "line",
-                "style": { "stroke_color": "muted", "stroke_width": 2 },
+                "style": { "stroke-color": "muted", "stroke-width": 2 },
                 "points": [[21.4, 13.7], [21.4, 39]]
               },
               { "type": "box", "class": "leaf", "at": [12, 36.1], "width": "3%", "height": "6%" },
@@ -162,12 +162,12 @@
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "muted" },
+                "style": { "fill-color": "muted" },
                 "points": [[8.5, 39], [34.3, 39], [34.3, 40.6], [8.5, 40.6]]
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "muted" },
+                "style": { "fill-color": "muted" },
                 "points": [[16, 42.2], [31, 42.2], [31, 49.6], [16, 49.6]]
               },
               { "type": "line", "class": "rad_rib", "points": [[17.5, 42.8], [17.5, 49]] },
@@ -182,10 +182,10 @@
               {
                 "type": "box",
                 "style": {
-                  "background_color": "fg",
-                  "border_width": 2,
-                  "border_radius": 256,
-                  "border_color": "bg"
+                  "background-color": "fg",
+                  "border-width": 2,
+                  "border-radius": 256,
+                  "border-color": "bg"
                 },
                 "at": [38.4, 16.4],
                 "width": "4%",
@@ -193,17 +193,17 @@
               },
               {
                 "type": "line",
-                "style": { "stroke_color": "bg", "stroke_width": 1 },
+                "style": { "stroke-color": "bg", "stroke-width": 1 },
                 "points": [[38.4, 14.6], [38.4, 16.4], [39.4, 17.2]]
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "warn" },
+                "style": { "fill-color": "warn" },
                 "points": [[35.9, 23.5], [41.9, 23.5], [41.9, 46], [35.9, 46]]
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "surface_2" },
+                "style": { "fill-color": "surface-2" },
                 "points": [[36.7, 24.6], [41.1, 24.6], [41.1, 44.9], [36.7, 44.9]]
               },
               {
@@ -271,22 +271,22 @@
               },
               {
                 "type": "line",
-                "style": { "stroke_color": "bg", "stroke_width": 2 },
+                "style": { "stroke-color": "bg", "stroke-width": 2 },
                 "points": [[26, 25], [26, 52]]
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "bg" },
+                "style": { "fill-color": "bg" },
                 "points": [[24.5, 51.6], [27.5, 51.6], [27.5, 52.6], [24.5, 52.6]]
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "outline", "stroke_color": "bg", "stroke_width": 1 },
+                "style": { "fill-color": "outline", "stroke-color": "bg", "stroke-width": 1 },
                 "points": [[25.4, 18.5], [27.6, 18.5], [29.6, 25], [23.6, 25]]
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "outline" },
+                "style": { "fill-color": "outline" },
                 "points": [[0, 54], [24, 54], [30, 77], [0, 77]]
               },
               { "type": "polygon", "class": "rug_mark", "points": [[2, 74], [4.5, 70], [7, 74]] },
@@ -313,12 +313,12 @@
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "water" },
+                "style": { "fill-color": "water" },
                 "points": [[4, 38.5], [8, 34], [12, 37], [11, 43], [5, 43]]
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "bg", "stroke_color": "outline", "stroke_width": 1 },
+                "style": { "fill-color": "bg", "stroke-color": "outline", "stroke-width": 1 },
                 "points": [[0, 46], [23, 46], [23, 51.5], [0, 54]]
               },
               {
@@ -328,7 +328,7 @@
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "accent" },
+                "style": { "fill-color": "accent" },
                 "points": [[5, 49.7], [22.7, 49.7], [22.7, 52], [5, 52]]
               },
               {
@@ -343,15 +343,15 @@
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "bg" },
+                "style": { "fill-color": "bg" },
                 "points": [[6, 61], [21.5, 61], [21.5, 62.4], [6, 62.4]]
               },
               {
                 "type": "box",
                 "style": {
-                  "background_color": "danger",
-                  "border_width": 0,
-                  "border_radius": "0.5mm"
+                  "background-color": "danger",
+                  "border-width": 0,
+                  "border-radius": "0.5mm"
                 },
                 "at": [9, 51.6],
                 "width": "4%",
@@ -359,12 +359,12 @@
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "surface_2", "stroke_color": "bg", "stroke_width": 1 },
+                "style": { "fill-color": "surface-2", "stroke-color": "bg", "stroke-width": 1 },
                 "points": [[30.5, 52], [46, 52.5], [46, 61], [31, 60]]
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "outline" },
+                "style": { "fill-color": "outline" },
                 "points": [[33, 52.6], [44.5, 53], [44.5, 55.6], [33.2, 55.2]]
               },
               {
@@ -388,7 +388,7 @@
               },
               {
                 "type": "box",
-                "style": { "background_color": "heat", "border_width": 0, "border_radius": "1mm" },
+                "style": { "background-color": "heat", "border-width": 0, "border-radius": "1mm" },
                 "at": [87, 47.9],
                 "width": "9%",
                 "height": "3%"
@@ -402,7 +402,7 @@
               },
               {
                 "type": "box",
-                "style": { "background_color": "grass", "border_width": 0, "border_radius": "1mm" },
+                "style": { "background-color": "grass", "border-width": 0, "border-radius": "1mm" },
                 "at": [87, 54.3],
                 "width": "9%",
                 "height": "3%"
@@ -417,9 +417,9 @@
               {
                 "type": "box",
                 "style": {
-                  "background_color": "danger",
-                  "border_width": 0,
-                  "border_radius": "1mm"
+                  "background-color": "danger",
+                  "border-width": 0,
+                  "border-radius": "1mm"
                 },
                 "at": [87, 60.7],
                 "width": "9%",
@@ -427,27 +427,27 @@
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "muted" },
+                "style": { "fill-color": "muted" },
                 "points": [[84, 59], [100, 59], [100, 63], [84, 63]]
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "heat", "stroke_color": "bg", "stroke_width": 1 },
+                "style": { "fill-color": "heat", "stroke-color": "bg", "stroke-width": 1 },
                 "points": [[50.5, 54], [52, 52], [62, 52], [64, 54.5], [64, 63], [50, 63]]
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "outline", "stroke_color": "bg", "stroke_width": 1 },
+                "style": { "fill-color": "outline", "stroke-color": "bg", "stroke-width": 1 },
                 "points": [[70, 59.5], [72, 57.5], [83, 57.8], [85, 60], [85, 64], [70, 64]]
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "accent", "stroke_color": "bg", "stroke_width": 1 },
+                "style": { "fill-color": "accent", "stroke-color": "bg", "stroke-width": 1 },
                 "points": [[39.5, 61.4], [78, 62.5], [100, 67.5], [100, 95.5], [27.8, 83.1]]
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "heat" },
+                "style": { "fill-color": "heat" },
                 "points": [[27.8, 83.1], [100, 95.5], [100, 98.2], [28.2, 85.6]]
               },
               {
@@ -467,20 +467,20 @@
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "fg" },
+                "style": { "fill-color": "fg" },
                 "points": [[67.6, 59], [69.6, 59], [69.6, 67.6], [67.6, 67.6]]
               },
               {
                 "type": "polygon",
-                "style": { "fill_color": "surface_1" },
+                "style": { "fill-color": "surface-1" },
                 "points": [[24, 64], [29.5, 62], [33, 72], [35, 100], [27, 100], [26, 80]]
               },
               {
                 "type": "polygon",
                 "style": {
-                  "fill_color": "on_accent_container",
-                  "stroke_color": "bg",
-                  "stroke_width": 1
+                  "fill-color": "on-accent-container",
+                  "stroke-color": "bg",
+                  "stroke-width": 1
                 },
                 "points": [
                   [19, 70],
@@ -613,11 +613,11 @@
                 "min": 0,
                 "max": 100,
                 "step": 1,
-                "direction": "to_bottom",
+                "direction": "to-bottom",
                 "travel": "25mm"
               }
             },
-            "on": { "drag_end": "cover.set" }
+            "on": { "drag-end": "cover.set" }
           },
           {
             "type": "box",
@@ -634,11 +634,11 @@
                 "min": 0,
                 "max": 100,
                 "step": 1,
-                "direction": "to_bottom",
+                "direction": "to-bottom",
                 "travel": "25mm"
               }
             },
-            "on": { "drag_end": "cover.set" }
+            "on": { "drag-end": "cover.set" }
           },
           {
             "type": "box",

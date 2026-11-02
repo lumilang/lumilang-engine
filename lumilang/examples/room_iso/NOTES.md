@@ -9,8 +9,8 @@ picture are what a finger touches, and what a server's state moves.
 - **A projection in the generator, not in the document.** Every point is a
   world coordinate (floor 10 x 10, walls 7 high) put through one 2:1
   isometric projection and written as a position of the scene box. Faces are
-  painted by the way they point: the floor `surface_3`, the two walls
-  `surface_1` and `surface_2`, the walls' cut tops `outline`, each polygon
+  painted by the way they point: the floor `surface-3`, the two walls
+  `surface-1` and `surface-2`, the walls' cut tops `outline`, each polygon
   edged in `outline` so a 1-bit panel, where every surface is paper, still
   draws the room as lines.
 - **One widget for the whole drawing.** Slab, walls, rug, sofa, window,

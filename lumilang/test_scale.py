@@ -4,11 +4,11 @@
 
     python3 lumilang/test_scale.py [--keep DIR]
 
-BANDS: six scales, one per `scale_mode`, with numbers, odd and even widths, numbers past the box and an opacity, render to the
+BANDS: six scales, one per `scale-mode`, with numbers, odd and even widths, numbers past the box and an opacity, render to the
 same PNG whole and in draw buffers of 1, 7 and 40 lines: each band places and draws only what falls in it.
-MODES: each of the six scale_mode words draws pixels no other does, and a min or max written with an exponent draws as the
+MODES: each of the six scale-mode words draws pixels no other does, and a min or max written with an exponent draws as the
 number written out. ONE: the tree dump holds one object for a 6-tick and for a 121-tick scale, named `scale`. PAINT: a class's
-`scale_color` moves pixels (the draw reads its paint), and `scale_labels: false` draws fewer. REFUSE: lumilangcheck
+`scale-color` moves pixels (the draw reads its paint), and `scale-labels: false` draws fewer. REFUSE: lumilangcheck
 accepts every document drawn here. ALIGN: on round 480, 466 and 240 boards and a 480x320 rectangle, each tick of a
 41-tick dial and of a 121-tick knurl, measured from its antialiased pixels against the ring its scale draws, is
 centred on the ring and on its angle within 0.15 px, and within 0.4 px of its length and of the ring: no background
@@ -39,17 +39,17 @@ def fail(message):
 
 
 CLASSES = {
-    "dial": {"scale_width": 4, "scale_tick_length": 24},
-    "thin": {"scale_width": 1, "scale_tick_length": 9, "scale_color": "#d0c8b0"},
-    "bar": {"scale_width": 3, "scale_tick_length": 10},
-    "faint": {"scale_width": 2, "scale_tick_length": 7, "opacity": 55},
-    "red": {"scale_color": "#e04040"},
+    "dial": {"scale-width": 4, "scale-tick-length": 24},
+    "thin": {"scale-width": 1, "scale-tick-length": 9, "scale-color": "#d0c8b0"},
+    "bar": {"scale-width": 3, "scale-tick-length": 10},
+    "faint": {"scale-width": 2, "scale-tick-length": 7, "opacity": 55},
+    "red": {"scale-color": "#e04040"},
 }
 
 
 def scale(cls, mode, width, height, ticks=41, every=5, labels=True, **more):
-    node = {"type": "scale", "class": cls, "scale_mode": mode, "width": width, "height": height,
-            "scale_ticks": ticks, "scale_major_every": every, "scale_labels": labels, "min": 0, "max": 80}
+    node = {"type": "scale", "class": cls, "scale-mode": mode, "width": width, "height": height,
+            "scale-ticks": ticks, "scale-major-every": every, "scale-labels": labels, "min": 0, "max": 80}
     node.update(more)
     return node
 
@@ -57,12 +57,12 @@ def scale(cls, mode, width, height, ticks=41, every=5, labels=True, **more):
 def six(cls_extra=None, labels=True):
     def cls(name):
         return [name, cls_extra] if cls_extra else name
-    top = [scale(cls("dial"), "round_inner", 110, 110, labels=labels, **{"from": 135, "to": 45}),
-           scale(cls("thin"), "round_outer", 70, 70, ticks=121, every=10, labels=labels),
-           scale(cls("faint"), "vertical_left", 40, 110, ticks=11, labels=labels)]
-    bottom = [scale(cls("bar"), "horizontal_bottom", 120, 40, ticks=21, labels=labels),
-              scale(cls("bar"), "horizontal_top", 120, 40, ticks=21, labels=labels),
-              scale(cls("thin"), "vertical_right", 40, 100, ticks=6, every=1, labels=labels)]
+    top = [scale(cls("dial"), "round-inner", 110, 110, labels=labels, **{"from": 135, "to": 45}),
+           scale(cls("thin"), "round-outer", 70, 70, ticks=121, every=10, labels=labels),
+           scale(cls("faint"), "vertical-left", 40, 110, ticks=11, labels=labels)]
+    bottom = [scale(cls("bar"), "horizontal-bottom", 120, 40, ticks=21, labels=labels),
+              scale(cls("bar"), "horizontal-top", 120, 40, ticks=21, labels=labels),
+              scale(cls("thin"), "vertical-right", 40, 100, ticks=6, every=1, labels=labels)]
     rows = [{"type": "row", "width": "fill", "height": 120, "gap": 6, "children": top},
             {"type": "row", "width": "fill", "height": 110, "gap": 6, "children": bottom}]
     return {"lumilang": 1, "id": "scales", "classes": CLASSES,
@@ -96,7 +96,7 @@ def one_object(scratch):
     for ticks in (6, 121):
         doc = {"lumilang": 1, "id": "one", "classes": CLASSES,
                "root": {"type": "col", "width": "fill", "height": "fill",
-                        "children": [scale("dial", "round_inner", 160, 160, ticks=ticks, id="s")]}}
+                        "children": [scale("dial", "round-inner", 160, 160, ticks=ticks, id="s")]}}
         src = scratch / f"one{ticks}.lumi.json"
         src.write_text(json.dumps(doc))
         dump = scratch / f"one{ticks}.json"
@@ -119,33 +119,33 @@ def one_object(scratch):
 def paint(scratch):
     plain = draw(scratch, six(), "plain")
     if plain and draw(scratch, six("red"), "red") == plain:
-        fail("a class's scale_color moved no pixel")
+        fail("a class's scale-color moved no pixel")
     if plain and draw(scratch, six(labels=False), "bare") == plain:
-        fail("scale_labels: false drew the same pixels as true")
-    print("paint: scale_color and scale_labels reach the pixels")
+        fail("scale-labels: false drew the same pixels as true")
+    print("paint: scale-color and scale-labels reach the pixels")
 
 
 def modes(scratch):
-    """Each scale_mode draws pixels no other does, and a bound written with an exponent draws as the number written out."""
+    """Each scale-mode draws pixels no other does, and a bound written with an exponent draws as the number written out."""
     seen = {}
-    for mode in ("round_inner", "round_outer", "horizontal_top", "horizontal_bottom", "vertical_left", "vertical_right"):
+    for mode in ("round-inner", "round-outer", "horizontal-top", "horizontal-bottom", "vertical-left", "vertical-right"):
         doc = {"lumilang": 1, "id": "mode", "classes": CLASSES,
                "root": {"type": "col", "width": "fill", "height": "fill", "children": [scale("thin", mode, 100, 100, ticks=11, every=5)]}}
         png = draw(scratch, doc, f"mode-{mode}")
         twin = next((other for other, drawn in seen.items() if drawn == png), None)
         if png and twin:
-            fail(f"scale_mode {mode} draws the pixels of {twin}")
+            fail(f"scale-mode {mode} draws the pixels of {twin}")
         seen[mode] = png
     doc = {"lumilang": 1, "id": "bounds", "classes": CLASSES,
            "root": {"type": "col", "width": "fill", "height": "fill",
-                    "children": [scale("thin", "round_inner", 120, 120, ticks=11, every=5, **{"min": -10, "max": 250})]}}
+                    "children": [scale("thin", "round-inner", 120, 120, ticks=11, every=5, **{"min": -10, "max": 250})]}}
     written = json.dumps(doc)
     plain = draw(scratch, written, "bounds-plain")
     for low, high in (("-1E1", "2.5E2"), ("-1e+1", "2.5e2"), ("-100e-1", "250e0")):
         text = written.replace('"min": -10', f'"min": {low}').replace('"max": 250', f'"max": {high}')
         if text == written or draw(scratch, text, "bounds-exponent") != plain:
             fail(f"a scale bound written {low} .. {high} does not draw as -10 .. 250")
-    print(f"modes: six scale_mode words draw {len(set(seen.values()))} different pictures; exponent bounds draw as written out")
+    print(f"modes: six scale-mode words draw {len(set(seen.values()))} different pictures; exponent bounds draw as written out")
 
 
 def sendable(scratch):
@@ -306,8 +306,8 @@ class Dial:
 def align_render(scratch, harness, name, board, ticks, every, tick_width, tick_length, start, sweep):
     """`board`'s dial of `ticks` ticks in white on its own screen, as coverage; None after a failure named."""
     _, screen_width, screen_height, shape, dpi, dial, _, _ = board
-    cls = {"scale_width": tick_width, "scale_tick_length": tick_length, "scale_color": "#ffffff"}
-    node = scale("align", "round_inner", dial, dial, ticks=ticks, every=every, labels=False, at=[50, 50],
+    cls = {"scale-width": tick_width, "scale-tick-length": tick_length, "scale-color": "#ffffff"}
+    node = scale("align", "round-inner", dial, dial, ticks=ticks, every=every, labels=False, at=[50, 50],
                  **{"min": 0, "max": ticks - 1, "from": start, "to": (start + sweep) % 360})
     doc = {"lumilang": 1, "id": "align", "classes": {"align": cls},
            "root": {"type": "box", "width": "fill", "height": "fill", "children": [node]}}

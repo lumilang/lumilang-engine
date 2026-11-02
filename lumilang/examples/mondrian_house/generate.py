@@ -58,7 +58,7 @@ def flow(fid, path, key, heads, line_cls, sq_cls, gate, step=26):
     for w, hid in (("0.45mm", f"{key} >= 2"), ("0.8mm", f"({key} < 2) + ({key} >= 6)"),
                    ("1.25mm", f"{key} < 6")):
         ch.append({"type": "line", "points": pts, "class": line_cls,
-                   "style": {"stroke_width": w}, "hidden": {"expr": hid}})
+                   "style": {"stroke-width": w}, "hidden": {"expr": hid}})
     for i, (x, y) in enumerate(along(path, step)):
         ch.append(sq(x, y, sq_cls[i % len(sq_cls)]))
     ch += heads
@@ -93,29 +93,29 @@ def dev(on_view, colour):
     return [{"$": "view", "eq": on_view, "then": colour, "else": "quiet"}]
 
 CLASSES = {
-    "white": {"background_color": "fg"},
-    "off": {"background_color": "fg", "opacity": 92},
-    "red": {"background_color": "danger"},
-    "blue": {"background_color": "cool"},
-    "yellow": {"background_color": "light"},
-    "black": {"background_color": "bg"},
-    "quiet": {"background_color": "muted", "opacity": 55},
-    "hero_ok": {"background_color": "ok"},
-    "hero_bad": {"background_color": "danger"},
-        "fl_e": {"stroke_color": "light"},
-    "fl_h": {"stroke_color": "danger"},
-    "cable": {"stroke_color": "fg", "stroke_width": 2},
-    "hd_e": {"fill_color": "light"},
-    "hd_h": {"fill_color": "danger"},
-    "bay": {"border_color": "bg", "border_width": 2, "background_color": "fg"},
-    "val": {"font": "label", "color": "on_accent"},
-    "cap": {"font": "caption", "color": "on_accent"},
-    "hnum": {"font": "numeral", "color": "on_accent"},
-    "htit": {"font": "title", "color": "on_accent"},
-    "tabt": {"font": "body", "color": "on_accent"},
-    "tab": {"background_color": "fg",
-            "while": [{"state": "pressed", "background_color": "light"}]},
-    "tab_on": {"background_color": "light"},
+    "white": {"background-color": "fg"},
+    "off": {"background-color": "fg", "opacity": 92},
+    "red": {"background-color": "danger"},
+    "blue": {"background-color": "cool"},
+    "yellow": {"background-color": "light"},
+    "black": {"background-color": "bg"},
+    "quiet": {"background-color": "muted", "opacity": 55},
+    "hero_ok": {"background-color": "ok"},
+    "hero_bad": {"background-color": "danger"},
+        "fl_e": {"stroke-color": "light"},
+    "fl_h": {"stroke-color": "danger"},
+    "cable": {"stroke-color": "fg", "stroke-width": 2},
+    "hd_e": {"fill-color": "light"},
+    "hd_h": {"fill-color": "danger"},
+    "bay": {"border-color": "bg", "border-width": 2, "background-color": "fg"},
+    "val": {"font": "label", "color": "on-accent"},
+    "cap": {"font": "caption", "color": "on-accent"},
+    "hnum": {"font": "numeral", "color": "on-accent"},
+    "htit": {"font": "title", "color": "on-accent"},
+    "tabt": {"font": "body", "color": "on-accent"},
+    "tab": {"background-color": "fg",
+            "while": [{"state": "pressed", "background-color": "light"}]},
+    "tab_on": {"background-color": "light"},
 }
 
 # ---------------------------------------------------------------- composition
@@ -174,8 +174,8 @@ nocar = [
 # ---------------------------------------------------------------- flows
 SQ_E = ["sq_r", "sq_b", "sq_w"]
 SQ_H = ["sq_y", "sq_b", "sq_w"]
-CLASSES.update({"sq_r": {"background_color": "danger"}, "sq_b": {"background_color": "cool"},
-                "sq_w": {"background_color": "fg"}, "sq_y": {"background_color": "light"}})
+CLASSES.update({"sq_r": {"background-color": "danger"}, "sq_b": {"background-color": "cool"},
+                "sq_w": {"background-color": "fg"}, "sq_y": {"background-color": "light"}})
 
 f_pv = flow("f_pv", [(34, 30.5), (61.5, 30.5)], "pv_kw",
             [head((61.5, 33), "d", "hd_e")], "fl_e", SQ_E, "pv_kw < 0.05")
@@ -305,7 +305,7 @@ root_children = [
 
 doc = {"lumilang": 1, "id": "mondrian_house", "classes": CLASSES,
        "root": {"type": "box", "id": "scene", "width": "fill", "height": "fill", "padding": 0,
-                "style": {"background_color": "bg"}, "children": root_children}}
+                "style": {"background-color": "bg"}, "children": root_children}}
 
 def strip_none(o):
     if isinstance(o, dict):

@@ -29,7 +29,7 @@ onto something else.
 {
   "lumilang": 1,
   "id": "home",
-  "classes": { "card": { "background_color": "surface_2", "border_radius": "1.5mm", "padding": "1mm" } },
+  "classes": { "card": { "background-color": "surface-2", "border-radius": "1.5mm", "padding": "1mm" } },
   "root": { "type": "col", "children": [] }
 }
 ```
@@ -62,7 +62,7 @@ Core types in v1:
 |---|---|
 | `box` | A container. No layout of its own. |
 | `row`, `col` | Flex containers. The only way to arrange children. |
-| `spacer` | A box that consumes free space: with no size along its flow it grows, and `max_width` or `max_height` caps the growth. A written `width` or `height` is an ordinary box size, so a `width` in a row is a fixed gap of that length. It never scrolls. `{"type":"spacer"}` is how you push things apart. A fixed room beside one node is its `margin` (§3). |
+| `spacer` | A box that consumes free space: with no size along its flow it grows, and `max-width` or `max-height` caps the growth. A written `width` or `height` is an ordinary box size, so a `width` in a row is a fixed gap of that length. It never scrolls. `{"type":"spacer"}` is how you push things apart. A fixed room beside one node is its `margin` (§3). |
 | `label` | Text. |
 | `button` | Tappable. Children are its content. |
 | `arc` | A value display, and the one leaf that hosts children: they are centred on it, which is what makes concentric rings (§5). |
@@ -86,12 +86,12 @@ otherwise:
 
 | Property | Values | Meaning |
 |---|---|---|
-| `text_overflow` | `ellipsis` (default), `clip`, `wrap` | What happens past the box |
-| `max_lines` | 1..16, default 1 | Lines the label may take; more than one wraps |
-| `text_align` | `start` (default), `center`, `end` | Where the text sits in its box |
+| `text-overflow` | `ellipsis` (default), `clip`, `wrap` | What happens past the box |
+| `max-lines` | 1..16, default 1 | Lines the label may take; more than one wraps |
+| `text-align` | `start` (default), `center`, `end` | Where the text sits in its box |
 | `reserve` | text, up to 32 characters | The box is at least as wide as this text, e.g. `"-88.8 °C"` |
 
-`max_lines` alone turns wrapping on; the box is capped at `max_lines` line-heights
+`max-lines` alone turns wrapping on; the box is capped at `max-lines` line-heights
 plus padding, so a bound string that grows never pushes siblings off the
 panel (a track title did). A `button` carries `text` too, centred; anything
 richer is children. An `arc` carries both: `text` centres in the ring,
@@ -105,7 +105,7 @@ alignment nor its siblings move; a value past the reserve widens the box
 rather than losing a digit. @req UI-7
 
 ```json
-{ "type": "label", "text_align": "end", "text": { "$": "sp", "min": 16, "max": 30, "step": 0.5 } }
+{ "type": "label", "text-align": "end", "text": { "$": "sp", "min": 16, "max": 30, "step": 0.5 } }
 ```
 
 ## 3. Layout — how responsiveness actually works
@@ -123,8 +123,8 @@ from tree place and sizing.
 
 **Millimetres for anything a finger meets or an eye measures.** 44 px is
 6.7 mm on the 2.4" board and 2.4 mm on the 1.43" round panel (`TOUCH.md`
-rule 1). `width`, `height`, `min_*`, `max_*`, `padding`, `gap` and the style keys `border_radius`
-and `border_width` accept `"Nmm"`, converted with the panel's declared density and
+rule 1). `width`, `height`, `min-*`, `max-*`, `padding`, `gap` and the style keys `border-radius`
+and `border-width` accept `"Nmm"`, converted with the panel's declared density and
 rounded *up* (a 7 mm floor rounded down is 6.9 mm). Pixels are for genuine
 pixels: a 1 px rule, a 10 px bar, a value read off a screenshot. The rounding
 is one function in `lumilang.c` and one in `uicheck.py`, held equal by a test.
@@ -145,7 +145,7 @@ document survive that:
   column into a thin strip). Into a parent that hugs that axis, a stretch
   takes its siblings' size and never less than its own content, as CSS's
   `stretch` does: never zero, never cut to a narrower sibling. A parent with
-  a stated length does not hug, `grow` or not, and a `max_width`, a scroll or
+  a stated length does not hug, `grow` or not, and a `max-width`, a scroll or
   a bound `%` at 100% stretches the same way, built or patched.
 
 **`grow`/`fill` divides a container's own size; it never gives the container
@@ -161,8 +161,8 @@ container hands its children, not what gives an unsized one a size.
 `lumilangcheck` warns when a container's `grow`-ing child can only ever get a
 share of nothing (UI-7).
 
-`min_width` / `min_height` / `max_width` / `max_height` bound the result. `{"height": "fill",
-"min_height": "7mm"}` is "share the space, never smaller than a finger", which
+`min-width` / `min-height` / `max-width` / `max-height` bound the result. `{"height": "fill",
+"min-height": "7mm"}` is "share the space, never smaller than a finger", which
 neither `fill` nor a fixed size says alone (`TOUCH.md` rule 1).
 
 **Percent is of the content box; gaps are added after it.** Two `50%`
@@ -173,7 +173,7 @@ when siblings' percentages plus a gap exceed the box.
 
 **Wrapping.** `"wrap": true` on a `row` or `col` lets children that do not
 fit start a new line; without it what does not fit is not shown. For things
-whose count varies — chips, a keypad — not for text, which has `max_lines`.
+whose count varies — chips, a keypad — not for text, which has `max-lines`.
 
 **Grids: `"columns": 4` on a `row`, when the count is the point.** Wrapping
 takes the column count from the glass, which for a keypad is wrong: the
@@ -205,7 +205,7 @@ Grid rules:
 - **`fill` means "fill your cell"** — the one place "containers stretch,
   leaves hug" does not hold. A child stretches to its cell unless it states a
   size on that axis; one that does sits in the cell, centred, `justify`
-  horizontal and `align` vertical. `justify: "space_between"` is refused (the
+  horizontal and `align` vertical. `justify: "space-between"` is refused (the
   columns are already even). Hug would put the size back in every child —
   sixteen `when` blocks on a keypad.
 - **Row heights follow `height`.** A definite height (`fill`, `%`, mm, px, or
@@ -216,7 +216,7 @@ Grid rules:
   keeps 7 mm rows on a panel too short for four (the bench at 320x240 under
   a button bar). A row never grows to rescue a too-tall cell: equal rows
   clip; content rows grow and the nearest definite-height ancestor clips.
-- **`min_width` / `min_height` on a stretched child do nothing** — the cell sets the
+- **`min-width` / `min-height` on a stretched child do nothing** — the cell sets the
   rectangle outright. Put the floor on the grid, state a size on the child,
   or (usually) let `when` state a smaller count. A grid fails by a cell that
   **shrinks**, which `uicheck` reports as a rule 1 finding; a wrapping row
@@ -254,9 +254,9 @@ Guaranteed for a scrolling node: a visible scrollbar sized in mm, no momentum
 and no elastic overscroll (§9: a view still moving after the finger has gone
 has no state to render from), no chaining to a parent, and a drag-versus-tap
 threshold of 2 mm rather than LVGL's fixed 10 pixels. `TOUCH.md` rule 20 is
-the design side. **`"scroll_snap": "child"`** aligns the child nearest the
+the design side. **`"scroll-snap": "child"`** aligns the child nearest the
 container's start to it when the finger lifts, immediately; one swipe moves at
-most one page, however fast; the dump reports `scroll_snap` per widget.
+most one page, however fast; the dump reports `scroll-snap` per widget.
 
 **`"cache": true`** on a `box`, `row`, `col` or `shapes` group asks the panel to
 draw it and its subtree once into a copy in PSRAM and blit that copy, so a still
@@ -269,14 +269,14 @@ the panel logs why once (F114, F115). Pixels are the same either way. @req UI-94
 
 `grow` weights how `fill` siblings divide space (default `1`). `gap` spaces
 children; `padding` insets them; `margin` is room outside one child, added to
-the `gap` on its side. `margin` takes every side, `margin_top`, `margin_right`,
-`margin_bottom` and `margin_left` one each (a side beats `margin`), as lengths
+the `gap` on its side. `margin` takes every side, `margin-top`, `margin-right`,
+`margin-bottom` and `margin-left` one each (a side beats `margin`), as lengths
 like `gap`. Only a row, col or grid keeps it; along the main axis of a child
 that grows it is refused, since the share leaves no room. A margin is never
 where a press lands (the touch-gap check counts it as room between targets),
 it does not follow a size class that turns a row into a col (`when` patches
 it), and a list measures its items with it. `align` (cross axis) takes `start` / `center` /
-`end`; `justify` (main axis) takes those and `space_between`. A `box` places
+`end`; `justify` (main axis) takes those and `space-between`. A `box` places
 its children by `at` and takes neither, nor `gap` or `wrap` (FMT-24).
 
 **`align` aligns the whole block, not only the items in it** — CSS
@@ -306,7 +306,7 @@ fixed, and then each `%` child takes its share of it. Nothing flows back, so
 a layout can never ask for itself; a patch that resizes anything in such a
 parent (a text that grows, at any depth) resolves it again the same way. Two `"50%"` boxes alone in a hugging
 `col` are 0 px high; beside a 100 px sibling they are 50 px each (and
-overflow the col, which stays 100 px). A parent hugs an axis whenever its size there is its content's: a `min_*` or `max_*` only bounds the size it is measured at. A grid stretches nothing, so in a grid that hugs a `100%` is a share like any `%`, whatever its `span`. A bound `%` (`{"expr": "60%"}`) is
+overflow the col, which stays 100 px). A parent hugs an axis whenever its size there is its content's: a `min-*` or `max-*` only bounds the size it is measured at. A grid stretches nothing, so in a grid that hugs a `100%` is a share like any `%`, whatever its `span`. A bound `%` (`{"expr": "60%"}`) is
 such a share too, at every value a patch gives it, built before its name had one or not (its `min` until then). In a wrapping row or col
 that hugs, a `%` child - `"fill"` across its lines among them - is its own
 content instead: its lines are what the parent is measured by. lumilangcheck warns on a `%` child of a hugging
@@ -349,7 +349,7 @@ only properties vary, which keeps review and validation mechanical.
 ## 5. Styles and tokens
 
 ```json
-"classes": { "card": { "background_color": "surface_2", "border_radius": "1.5mm", "padding": "1mm" } }
+"classes": { "card": { "background-color": "surface-2", "border-radius": "1.5mm", "padding": "1mm" } }
 ```
 
 referenced as `"class": "card"` or `"class": ["card", "raised"]`, later wins.
@@ -370,21 +370,21 @@ A node may carry one **nameless class** of its own, `style`, taking exactly a
 class's keys, its own `when` included:
 
 ```json
-{ "type": "box", "class": "card", "style": { "background_color": "surface_3", "border_radius": "2mm" } }
+{ "type": "box", "class": "card", "style": { "background-color": "surface-3", "border-radius": "2mm" } }
 ```
 
 It applies after every class the node's `class` names, including one a `when` patch swaps in,
 so it beats them; a `when` patch cannot set `style` itself. @req UI-52
 
-**Keys are kebab-case, and paint may be written on the node.** A key the language defines that has an underscore
-on the wire (`background_color`, `text_align`, `margin_left`, `scale_mode` ...) is written in kebab-case
-(`background-color`, `text-align`, `margin-left`, `scale-mode`), and `lumilangcheck` reads it as the wire key, so the panel
-and the word table are unchanged; names the author chooses (state keys, parameters, classes, components, ids) and
-enum values with an underscore (`surface_2`, `on_accent`, `space_between`, `to_right`, `ease_in_out`, `tap_outside` ...) are kebab-case too, where the schema gives that key the enum; other values keep their spelling, and snake_case is still read, with a note, until the engine revision. `lumilangcheck` also reads a style key no node kind takes as a property
-(`background-color`, `color`, `border-radius`, `font`, `arc-color` ...) written on a node, or in one of its `when` patches, as that node's `style`,
-and `lumilangcheck --emit` prints the document that way; the panel itself reads only `style`. A key a kind takes itself
-(`width`, `gap`, `padding`, `text-align`, `tint` on an image, `from` on a scale) is written on the node as always, and `from` and `to` on an arc are paint. Said on the node and in
-its `style` both, a key is refused. @req FMT-25
+**Keys are kebab-case, and paint may be written on the node.** Every word the language defines is kebab-case, keys
+(`background-color`, `text-align`, `margin-left`, `scale-mode`) and closed values alike (`surface-2`, `on-accent`,
+`space-between`, `to-right`, `ease-in-out`, `tap-outside`); the panel reads exactly that. Names the author chooses (state
+keys, parameters, classes, components, ids) and free text are never renamed. `lumilangcheck --fix` corrects snake_case and
+camelCase. `lumilangcheck` reads a key no kind takes itself (`background-color`, `color`, `border-radius`, `font`, `arc-color` ...)
+written on a node, or in one of its `when` patches, as that node's `style`, and `lumilangcheck --emit` prints the document
+that way; the panel itself reads only `style`. A key a kind takes itself (`width`, `gap`, `padding`, `text-align`, `tint` on
+an image, `from` on a scale) is written on the node as always, and `from` and `to` on an arc are paint. Said on the node
+and in its `style` both, a key is refused. @req FMT-25
 
 ### A class carries shape as well as look
 
@@ -392,17 +392,17 @@ Besides paint, a style entry may carry the **layout subset** of a `when`
 patch (§4):
 
 ```
-width  height  min_width  min_height  max_width  max_height  grow  span
+width  height  min-width  min-height  max-width  max-height  grow  span
 gap  align  justify  wrap  columns
-max_lines  text_align  text_overflow  reserve  scroll  scroll_snap
+max-lines  text-align  text-overflow  reserve  scroll  scroll-snap
 ```
 
 and its own `when`, so a class carries its own breakpoints:
 
 ```json
 "classes": {
-  "key": { "background_color": "surface_1", "color": "fg", "font": "body",
-           "width": "14mm", "height": "7mm", "min_width": "7mm", "min_height": "7mm",
+  "key": { "background-color": "surface-1", "color": "fg", "font": "body",
+           "width": "14mm", "height": "7mm", "min-width": "7mm", "min-height": "7mm",
            "when": { "regular": { "width": "12mm" }, "wide": { "width": "18mm" } } }
 }
 ```
@@ -454,12 +454,12 @@ a document could reach neither. Seven class keys (paint is class):
 
 | key | means |
 |---|---|
-| `arc_color` | the **lit** stroke, the part `value` has swept. Default `accent`. |
-| `track_color` | the **unlit** stroke, the rest of the sweep. Default `surface_3`. Not the same thing as `background_color`, which fills the widget's box *behind* the ring. |
-| `arc_width` | the weight of both strokes, pixels or millimetres. Default is the device's. |
+| `arc-color` | the **lit** stroke, the part `value` has swept. Default `accent`. |
+| `track-color` | the **unlit** stroke, the rest of the sweep. Default `surface-3`. Not the same thing as `background-color`, which fills the widget's box *behind* the ring. |
+| `arc-width` | the weight of both strokes, pixels or millimetres. Default is the device's. |
 | `from`, `to` | where the sweep starts and ends, in degrees clockwise from three o'clock. Default 135 and 45 — the 270° gauge with the gap at the bottom. |
-| `arc_knob` | whether the dot at the leading end is drawn. Default `true`. |
-| `arc_mode` | `normal` (default), `reverse`, `symmetrical`. |
+| `arc-knob` | whether the dot at the leading end is drawn. Default `true`. |
+| `arc-mode` | `normal` (default), `reverse`, `symmetrical`. |
 
 **`from` equal to `to` is the full circle**, starting there (two
 angles cannot otherwise say "all of it"). `to` below `from` wraps
@@ -468,9 +468,9 @@ leaves the other at the device default; `lumilangcheck` warns.
 
 ```json
 "classes": {
-  "halo": { "arc_color": "accent", "track_color": "accent_container",
-            "arc_width": "1.5mm", "from": 270, "to": 270,
-            "arc_knob": false }
+  "halo": { "arc-color": "accent", "track-color": "accent-container",
+            "arc-width": "1.5mm", "from": 270, "to": 270,
+            "arc-knob": false }
 }
 ```
 
@@ -504,21 +504,21 @@ centre, the same primitive every other hand in the format uses. @req UI-31
 
 | property | means |
 |---|---|
-| `scale_mode` | `round_inner`, `round_outer` (a dial), or `horizontal_top`, `horizontal_bottom`, `vertical_left`, `vertical_right` (a graduated bar). Default `round_inner`. |
-| `scale_labels` | draw an auto-numbered label at every major tick. The default is `true`; a round dial usually wants `false`, a linear gauge usually wants the default left alone. |
+| `scale-mode` | `round-inner`, `round-outer` (a dial), or `horizontal-top`, `horizontal-bottom`, `vertical-left`, `vertical-right` (a graduated bar). Default `round-inner`. |
+| `scale-labels` | draw an auto-numbered label at every major tick. The default is `true`; a round dial usually wants `false`, a linear gauge usually wants the default left alone. |
 | `min`, `max` | the range every tick is measured against, and the numbers' own: any numbers, written with the fewest decimals (at most four) that write each major number exactly, else with two figures to the step between them (`0..1` in six ticks reads 0.0 0.2 ... 1.0, `0..100` in six reads 0 20 ... 100). Default 0, 100. |
-| `scale_ticks` | total tick count. Default 6. |
-| `scale_major_every` | every Nth tick draws major. `scale_ticks: 61, scale_major_every: 5` is a clock's hour-and-5-minute marks in one pair. Default 1. |
-| `from`, `to` | where a round scale's ticks start and end, degrees clockwise from three o'clock, as on an arc: equal is the full circle. Read on `round_inner`/`round_outer` only. Default 270 for both (a full dial starting at twelve o'clock). |
+| `scale-ticks` | total tick count. Default 6. |
+| `scale-major-every` | every Nth tick draws major. `scale-ticks: 61, scale-major-every: 5` is a clock's hour-and-5-minute marks in one pair. Default 1. |
+| `from`, `to` | where a round scale's ticks start and end, degrees clockwise from three o'clock, as on an arc: equal is the full circle. Read on `round-inner`/`round-outer` only. Default 270 for both (a full dial starting at twelve o'clock). |
 
 ```json
 { "type": "scale", "class": "dial",
-  "scale_mode": "round_inner", "min": 0, "max": 60,
-  "scale_ticks": 61, "scale_major_every": 5 }
+  "scale-mode": "round-inner", "min": 0, "max": 60,
+  "scale-ticks": 61, "scale-major-every": 5 }
 ```
 
-The ring and every tick share one paint class key each — `scale_color`,
-`scale_width`, `scale_tick_length` — because a scale has no lit/unlit split the way
+The ring and every tick share one paint class key each — `scale-color`,
+`scale-width`, `scale-tick-length` — because a scale has no lit/unlit split the way
 an arc's swept value does.
 
 ### Coordinates
@@ -572,14 +572,14 @@ a class's.** `points` is a node's own vertices, because — unlike an arc's
 `from`/`to`, which several nodes commonly share as one reusable
 gauge look — a line's shape is normally unique to that line (one tick mark,
 one gridline segment) and gains nothing from being named in a shared class.
-Two class keys carry the stroke, the same shape `arc_width`/`arc_color` do:
+Two class keys carry the stroke, the same shape `arc-width`/`arc-color` do:
 
 | key | means |
 |---|---|
-| `stroke_color` | the stroke's colour. Default `outline`. |
-| `stroke_width` | the stroke weight, pixels or millimetres. Default 2px. |
-| `fill_color` | a polygon's fill. Default `outline`. A line never fills, and `lumilangcheck` warns when this reaches one. |
-| `route_gap` | the clearance between connectors painted side by side (ports on one side, lanes in one channel), edge to edge; set on the container that hosts the routes and inherited by everything inside it. Default 1 mm. |
+| `stroke-color` | the stroke's colour. Default `outline`. |
+| `stroke-width` | the stroke weight, pixels or millimetres. Default 2px. |
+| `fill-color` | a polygon's fill. Default `outline`. A line never fills, and `lumilangcheck` warns when this reaches one. |
+| `route-gap` | the clearance between connectors painted side by side (ports on one side, lanes in one channel), edge to edge; set on the container that hosts the routes and inherited by everything inside it. Default 1 mm. |
 
 A class's `opacity` (0-100), and an ancestor's, fades everything a line or
 polygon paints: stroke, fill, ticks, needle and `flow` dots. A polyline's
@@ -602,7 +602,7 @@ laid out and again whenever its size changes.
 
 A `polygon` takes the same `points`, at least three, joins the last back to
 the first and fills; it strokes that closed outline only when its class
-states `stroke_color` or `stroke_width`:
+states `stroke-color` or `stroke-width`:
 
 ```json
 { "type": "polygon", "class": "petal", "width": "100%", "height": "100%",
@@ -705,7 +705,7 @@ document states a house once and the panel turns it (feature `scene3d`).
               "light": [-0.3, 0.55, 0.78], "levels": [0.3, 0.6], "shadow": 0.5 },
   "children": [
     { "type": "cuboid", "id": "walls", "class": "wall", "position": [0, 0, 0], "size": [8, 6, 4], "children": [
-      { "type": "face", "class": "door", "on_face": 1, "points": [[-1, 3, 0], [1, 3, 0], [1, 3, 2], [-1, 3, 2]] } ] },
+      { "type": "face", "class": "door", "on-face": 1, "points": [[-1, 3, 0], [1, 3, 0], [1, 3, 2], [-1, 3, 2]] } ] },
     { "type": "prism", "class": "roof", "position": [0, 0, 4], "size": [8, 6, 4, 6, 0.5] } ] }
 ```
 
@@ -713,11 +713,11 @@ document states a house once and the panel turns it (feature `scene3d`).
 |---|---|
 | Camera | `angle` (degrees about z), `pitch` (degrees above the ground, 0 to 90, default 30), `scale` (% of the group's width and height one unit spans, 0 to 1000), `at` (where the origin lands, % of the group, -1000 to 1000; a bound one outside these is held at the edge and counted), `position` (the whole scene moved by [x, y, z] units: a floor raised); each a number or a binding, and a new pitch, scale, at or position lays the scene out once; `light` toward the light in the camera's frame, `levels` a ramp's thresholds, `ramps` a ramp's own, `shadow` a cast shadow's length per unit of height. Orthographic. |
 | Solids | `cuboid` [width, depth, height, top width, top depth] at `position`, its bottom centre; `prism`, a gable roof along x [length, depth, eave, ridge, overhang]; `extrusion`, a `points` profile of (y, z) pairs along x [length]. Axis-aligned. `open` leaves faces undrawn (a cuboid's -y, +y, -x, +x, top); `cast` draws only the solid's shadow. A solid's back faces are not drawn; cuboids that meet draw as one solid (a side lying wholly against others is not drawn, an edge they cover in a T is filled hard), and a decal covering its whole face replaces it. |
-| Faces and polylines | `face` and `polyline` through world `points`, each coordinate a number or a binding. As a solid's child with `on_face`, drawn just after that face and only while it shows. A polyline may carry `motion: {kind: flow}` (§9), and a `lead`: a line on from its last point to a screen point, % of the group, the one on the side that point projects to ([left, right]), that side written to its `side.set` key (1 left) for a label to read. |
+| Faces and polylines | `face` and `polyline` through world `points`, each coordinate a number or a binding. As a solid's child with `on-face`, drawn just after that face and only while it shows. A polyline may carry `motion: {kind: flow}` (§9), and a `lead`: a line on from its last point to a screen point, % of the group, the one on the side that point projects to ([left, right]), that side written to its `side.set` key (1 left) for a label to read. |
 | Boxes | A `box` with `position` is centred on that projected world point (a coordinate may be a binding) at its own pixel size; its child boxes draw right after it, each at its own `position`. |
 | Shade | A class `wall` with classes `wall0`..`wall7` is a ramp: each face blends between them by its normal against the light. Any other class paints flat. |
 | Order | Top-level solids, faces and boxes draw back to front by a plane between their world boxes, else by a face's own plane when the other lies wholly on one side, else by centroid depth, and never a pair that two planes put each on the viewer's side (they cannot overlap); a run past 32 is ordered in windows, its items deeper than a window placed against all of it (after every item a plane says each must follow, the ones it must precede moved after it, with every item between that must follow one of them, unless such an item must precede it); two faces in one axis-aligned plane, and polylines and shadows, in document order; children in document order after their parent. |
-| Press | A node with `hit_items` (an id or a list) takes a press only where a named solid, face or box (or a face on it) is what shows. |
+| Press | A node with `hit-items` (an id or a list) takes a press only where a named solid, face or box (or a face on it) is what shows. |
 | Limits | 4096 items, 32,768 corners and 18,432 faces; 16 ramps; 16 points a face; past a limit the panel draws none of the scene (F117) or draws the extra ramps flat (F118), and lumilangcheck refuses the document. |
 
 A turn re-reads the camera alone; a state change re-reads only the items whose
@@ -728,7 +728,7 @@ floor, each with `hidden` and a bound `position`, shows or raises a floor.
 
 ```json
 { "type": "line", "class": "trace", "width": "fill", "grow": 1,
-  "poc_trend": { "value": {"$": "shot_ml"}, "count": 16, "min": 0, "max": 60 } }
+  "poc-trend": { "value": {"$": "shot_ml"}, "count": 16, "min": 0, "max": 60 } }
 ```
 
 The document names **one** ordinary scalar - the newest reading - and the
@@ -770,7 +770,7 @@ orthogonal edge style, d3-shape's link curve.
   segment shares a channel get parallel lanes), or `straight`.
 - Several routes meeting one side are spread along it, ordered by where
   their far ends are so they never cross each other at the port; the
-  spacing keeps `route_gap` between painted edges, so a thicker stroke - or
+  spacing keeps `route-gap` between painted edges, so a thicker stroke - or
   a `flow`'s dots - keeps the same daylight. A side too short for its
   connectors distributes them evenly, touching, and the renderer says so
   (`@@ROUTE` in a dump, `uicheck` grades it).
@@ -843,17 +843,17 @@ the same point.
 
 ### A fill may run between two colours
 
-`background_color` fills a box with one colour. `gradient_to` gives it a second, and the fill
+`background-color` fills a box with one colour. `gradient-to` gives it a second, and the fill
 becomes a ramp between them:
 
 ```json
-"classes": { "shot": { "gradient_to": "heat", "gradient_direction": "to_right" } }
+"classes": { "shot": { "gradient-to": "heat", "gradient-direction": "to-right" } }
 ```
 
 | key | means |
 |---|---|
-| `gradient_to` | the **far** stop. The near stop is the fill's own colour: `background_color` on a box, and the device's `accent` on a `bar` or `slider`, where the fill that carries the value is the indicator rather than the box behind it. |
-| `gradient_direction` | `to_right` across the fill (the default) or `to_bottom` down it. |
+| `gradient-to` | the **far** stop. The near stop is the fill's own colour: `background-color` on a box, and the device's `accent` on a `bar` or `slider`, where the fill that carries the value is the indicator rather than the box behind it. |
+| `gradient-direction` | `to-right` across the fill (the default) or `to-bottom` down it. |
 
 Two stops and one axis is the whole of what LVGL draws, and that is not a rationing of the
 idea (a longer or non-linear ramp is painted by LumiLang's own kernel, below): the panel's LVGL is built with `LV_GRADIENT_MAX_STOPS` 2 and
@@ -863,8 +863,8 @@ gradient the device can draw. Expressed that way it also costs an object
 non-linear ramp would make LVGL own. While the fill is being drawn it takes a
 further **4 bytes per pixel of the ramp's extent**, released when the frame is.
 
-`gradient_direction` without `gradient_to` names an axis for a ramp with no far end, and
-`gradient_to` without `background_color` on anything but a `bar` or `slider` is a ramp with one
+`gradient-direction` without `gradient-to` names an axis for a ramp with no far end, and
+`gradient-to` without `background-color` on anything but a `bar` or `slider` is a ramp with one
 end; `lumilangcheck` warns about both.
 
 **A 1-bit class collapses it, and says so.** `mono` has no value between its
@@ -887,58 +887,58 @@ changed label or on another panel of the same colour depth. A node that states n
 
 | key | means |
 |---|---|
-| `background_color`, `gradient_to` | the near and far stop, as for a two-stop ramp. With neither far stop nor mark the fill is flat. |
-| `gradient_shape` | `linear` (the default, along `gradient_direction`), `radial` (out from the centre, `gradient_to` at the nearer side) or `conic` (one turn clockwise from twelve o'clock). |
-| `gradient_via`, `gradient_via_at` | a middle stop at 1-99 % (default 50). |
-| `fill_dither` | `false` leaves the 16-bit bands; otherwise a ramp is dithered with a 4x4 ordered matrix. |
-| `fill_grain` (0-20), `fill_seed` (0-255) | luminance noise of that many percent, from a hash of the pixel's place and the seed. |
-| `fill_pattern` | marks over the fill, in `fill_color` (default `outline`): `lines`, `grid` (lines and the set 90 degrees on), `streaks` (each row, or column at 90 degrees, takes an intensity from a hash of its place: brushed metal), `rings` and `spokes` about the centre, `dots`, `dither` (a halftone). |
-| `fill_level` (1-99), `fill_alpha` (1-100) | how much of the fill the marks cover (a line's width, a dot's area, a halftone's density, a streak's depth), and how opaque they are. |
-| `fill_pitch` (2-64 px or mm), `fill_angle` (0, 45, 90, 135), `fill_jitter` (0-100 %), `fill_count` (2-128) | the marks' spacing, direction, stray from their even place, and how many rays `spokes` draws. |
-| `fill_glow` (0-100, default 0) | a radial soft halo: this percentage of the fill's own opacity fades out from the box's centre to its `reach` (half the shorter side), so the box's own edge is never a hard line. Independent of `gradient_shape` - a flat fill glows as a soft disc, a ramp glows through its own colours - and of the fill tier: LumiLang's kernel reuses a radial ramp's own distance sweep for the alpha instead of the colour, so it needs no mark and runs where `fill_ramp` does (an esp32c3's `PANEL_FILL 1`, not only `PANEL_FILL 2`). |
-| `fill_blur` (0-100, default 0) | softens `fill_pattern`'s own edge: this percentage of a mark's own period is a linear fade straddling each edge instead of a hard step, for `lines`, `grid`, `rings` and `spokes` (one shared edge function); `streaks` has no edge to soften and `dots`/`dither` keep theirs. Needs `fill_pattern`, so it needs `PANEL_FILL 2` as every pattern does - nothing on an esp32c3. The cheap stand-in for a real per-pixel blur: a procedural kernel with no neighbour-pixel access cannot afford one (`research/arc-glow-options.md` priced a real blur at 10-20x budget and rejected it). |
+| `background-color`, `gradient-to` | the near and far stop, as for a two-stop ramp. With neither far stop nor mark the fill is flat. |
+| `gradient-shape` | `linear` (the default, along `gradient-direction`), `radial` (out from the centre, `gradient-to` at the nearer side) or `conic` (one turn clockwise from twelve o'clock). |
+| `gradient-via`, `gradient-via-at` | a middle stop at 1-99 % (default 50). |
+| `fill-dither` | `false` leaves the 16-bit bands; otherwise a ramp is dithered with a 4x4 ordered matrix. |
+| `fill-grain` (0-20), `fill-seed` (0-255) | luminance noise of that many percent, from a hash of the pixel's place and the seed. |
+| `fill-pattern` | marks over the fill, in `fill-color` (default `outline`): `lines`, `grid` (lines and the set 90 degrees on), `streaks` (each row, or column at 90 degrees, takes an intensity from a hash of its place: brushed metal), `rings` and `spokes` about the centre, `dots`, `dither` (a halftone). |
+| `fill-level` (1-99), `fill-alpha` (1-100) | how much of the fill the marks cover (a line's width, a dot's area, a halftone's density, a streak's depth), and how opaque they are. |
+| `fill-pitch` (2-64 px or mm), `fill-angle` (0, 45, 90, 135), `fill-jitter` (0-100 %), `fill-count` (2-128) | the marks' spacing, direction, stray from their even place, and how many rays `spokes` draws. |
+| `fill-glow` (0-100, default 0) | a radial soft halo: this percentage of the fill's own opacity fades out from the box's centre to its `reach` (half the shorter side), so the box's own edge is never a hard line. Independent of `gradient-shape` - a flat fill glows as a soft disc, a ramp glows through its own colours - and of the fill tier: LumiLang's kernel reuses a radial ramp's own distance sweep for the alpha instead of the colour, so it needs no mark and runs where `fill_ramp` does (an esp32c3's `PANEL_FILL 1`, not only `PANEL_FILL 2`). |
+| `fill-blur` (0-100, default 0) | softens `fill-pattern`'s own edge: this percentage of a mark's own period is a linear fade straddling each edge instead of a hard step, for `lines`, `grid`, `rings` and `spokes` (one shared edge function); `streaks` has no edge to soften and `dots`/`dither` keep theirs. Needs `fill-pattern`, so it needs `PANEL_FILL 2` as every pattern does - nothing on an esp32c3. The cheap stand-in for a real per-pixel blur: a procedural kernel with no neighbour-pixel access cannot afford one (`research/arc-glow-options.md` priced a real blur at 10-20x budget and rejected it). |
 
-The fill lies under the node's border and children and takes its `border_radius` and `background_opacity`. Its colours
-follow the theme. **A 1-bit panel** has two inks: a ramp is an ordered dither of `background_color` and `gradient_to`,
+The fill lies under the node's border and children and takes its `border-radius` and `background-opacity`. Its colours
+follow the theme. **A 1-bit panel** has two inks: a ramp is an ordered dither of `background-color` and `gradient-to`,
 grain speckles the other ink, a mark is the ink where its alpha passes the matrix, and the middle stop is dropped, named
 in the report. `uicheck` grades text over a fill against its near and far stop, not against the marks. **Cost** is per pixel drawn, whatever the number of marks: a ramp, `dither` or a mark is a few dozen
-instructions a pixel and `radial`, `conic`, `rings` and `spokes` a few dozen more. `fill_glow` is in the `radial` class
+instructions a pixel and `radial`, `conic`, `rings` and `spokes` a few dozen more. `fill-glow` is in the `radial` class
 (it reuses the same distance sweep) and forces every pixel of the box through the blended path rather than the flat
-fast copy a `background_opacity`-free box otherwise takes: a 240x240 round box's full `fill_glow` over a flat colour
+fast copy a `background-opacity`-free box otherwise takes: a 240x240 round box's full `fill-glow` over a flat colour
 measured 12.11 M c3 / 10.64 M s3 retired instructions (`-icount`, 4.84 / 4.26 frames at 2.5 M/frame) against 0.34 M /
 0.25 M (0.14 / 0.10 frame) flat, or +47 % / +41 % over an equal-size radial ramp alone (8.25 M c3 / 7.57 M s3). A
-static `fill_glow` or `fill_blur` costs this once a draw, like any other fill; it is not bindable to state (no `fill_*`
-key is, DEC-234) and adds nothing to a steady frame unless something else animates over it. `fill_blur` reuses the
+static `fill-glow` or `fill-blur` costs this once a draw, like any other fill; it is not bindable to state (no `fill-*`
+key is, DEC-234) and adds nothing to a steady frame unless something else animates over it. `fill-blur` reuses the
 same per-pixel mark loop (no new sweep): +14 % over the same pattern's own cost without it (12.00 M vs 10.48 M s3);
-zero cost and zero effect on an esp32c3, which never builds `fill_pattern` at all (`PANEL_FILL 1`). Under a `cache`
+zero cost and zero effect on an esp32c3, which never builds `fill-pattern` at all (`PANEL_FILL 1`). Under a `cache`
 surface it is drawn once;
 elsewhere it is drawn again for each area LVGL repaints, which is the pixels that changed over it, not the node. A node
 that states a fill costs 2 events and 28 bytes more than a plain box. It does not reach a `bar`'s or `slider`'s
 indicator, a polygon's fill or a `shapes` group's children, which keep their own.
 
-**What an image draws.** An image is built with `PANEL_FILL` 0 (no fill), 1 (ramps: `linear`, `radial`, `gradient_via`,
-`fill_dither`, `fill_grain`) or 2 (also `conic` and every `fill_pattern`); an esp32c3 builds 1, every other chip 2. The
-announce's `caps` say so, as `fill_ramp` and `fill_pattern`, and lumilangcheck refuses a class that wants more than the panel's
+**What an image draws.** An image is built with `PANEL_FILL` 0 (no fill), 1 (ramps: `linear`, `radial`, `gradient-via`,
+`fill-dither`, `fill-grain`) or 2 (also `conic` and every `fill-pattern`); an esp32c3 builds 1, every other chip 2. The
+announce's `caps` say so, as `fill_ramp` and `fill-pattern`, and lumilangcheck refuses a class that wants more than the panel's
 `features` list. An image that is handed one anyway leaves the kind out, draws the ramp it can, and counts it in the report.
 
 ### A node may cast a soft shadow or glow
 
-A node whose class states any `shadow_*` key casts a shadow outside its box, drawn by LumiLang's kernel from the node's own
+A node whose class states any `shadow-*` key casts a shadow outside its box, drawn by LumiLang's kernel from the node's own
 shape and under what the node paints. It is one node, not a stack of offset copies at falling opacity, and every pixel is a
 function of its place and of these keys alone: the same pixels whole, in strips, redrawn over, or on another panel of the
 same colour depth. A node that states none draws as before and costs nothing.
 
 | key | means |
 |---|---|
-| `shadow_x`, `shadow_y` (-64 to 64 px, default 0) | how far right and down the shadow falls; negative is left and up. |
-| `shadow_blur` (0 to 64 px or mm, default 0) | CSS's blur radius: the alpha falls from full to nothing over twice this, centred on the shadow's edge. 0 is an edge a pixel wide. |
-| `shadow_spread` (-32 to 32 px, default 0) | how far the shadow's shape grows past the node's; negative shrinks it. |
-| `shadow_color` (default black) | a token follows the theme. |
-| `shadow_opacity` (0 to 100 %, default 40 once any `shadow_*` key is stated) | the alpha where the shadow is densest; 0 draws none. |
+| `shadow-x`, `shadow-y` (-64 to 64 px, default 0) | how far right and down the shadow falls; negative is left and up. |
+| `shadow-blur` (0 to 64 px or mm, default 0) | CSS's blur radius: the alpha falls from full to nothing over twice this, centred on the shadow's edge. 0 is an edge a pixel wide. |
+| `shadow-spread` (-32 to 32 px, default 0) | how far the shadow's shape grows past the node's; negative shrinks it. |
+| `shadow-color` (default black) | a token follows the theme. |
+| `shadow-opacity` (0 to 100 %, default 40 once any `shadow-*` key is stated) | the alpha where the shadow is densest; 0 draws none. |
 
-**A glow is a shadow with no offset**: its own colour, a `shadow_spread` and a wide `shadow_blur`.
+**A glow is a shadow with no offset**: its own colour, a `shadow-spread` and a wide `shadow-blur`.
 
-**The shape is the node's.** A `box`, `button` or `row` casts its rounded rectangle (`border_radius`, held to half the shorter
+**The shape is the node's.** A `box`, `button` or `row` casts its rounded rectangle (`border-radius`, held to half the shorter
 side, so a radius of half is a disc or a pill); a `line` of two points and a `needle` cast the capsule their stroke draws; a
 `polygon` casts the convex hull of its points (a concave outline's shadow is its hull's, said once). Shapes in a `shapes`
 group cast from the group's classes, at most six different shadows to a group, the rest named and not drawn. A `line` of more
@@ -946,16 +946,16 @@ than two points and `ticks` cast none, and lumilangcheck refuses them; a label's
 not its glyphs' or outline's. The shadow is never drawn under the node's own pixels, so a translucent node over its own
 shadow shows the page, as in CSS, and it is clipped to the node's parent like every child: leave the room in the parent.
 
-**Blur is not promised beyond this.** `shadow_blur` softens the shadow's own edge. There is no `blur`, `filter` or
+**Blur is not promised beyond this.** `shadow-blur` softens the shadow's own edge. There is no `blur`, `filter` or
 `backdrop_filter`: nothing in LVGL's software renderer reads back what is drawn behind a node, so a frosted pane or a blurred
 child is refused and the schema's message names the key that does the nearest thing. A blur larger than half the shape's
-smaller side draws a lighter, creased middle, where the distance field's medial axis shows. Inside a node, `fill_glow` and
-`fill_blur` soften its own fill and marks. On RGB565 the steps between two levels are one 565 level wide: the widest equal
+smaller side draws a lighter, creased middle, where the distance field's medial axis shows. Inside a node, `fill-glow` and
+`fill-blur` soften its own fill and marks. On RGB565 the steps between two levels are one 565 level wide: the widest equal
 band of a shadow over a light page is 2 px at blur 10 and 10 px at blur 64.
 
 **Cost** is per pixel the shadow covers outside the node's box, a few dozen to a couple of hundred instructions each, so the
 area the offset, spread and blur reach is what counts. Measured on QEMU `-icount` (a frame is 2.5 M instructions), a 20 mm
-card (118 px, `shadow_blur` 10, `shadow_y` 6) on a 240 round board adds 0.45 M (0.18 frame, +94 %) to its first draw on
+card (118 px, `shadow-blur` 10, `shadow-y` 6) on a 240 round board adds 0.45 M (0.18 frame, +94 %) to its first draw on
 esp32c3 and 0.29 M (0.12 frame, +77 %) on esp32s3, against 0.76 M and 0.53 M for three stacked copies; dragged, a step costs
 0.76 M c3 / 0.56 M s3 (0.30 / 0.22 frame) against 0.22 M / 0.20 M bare, because the repaint grows with the reach (24,624 px
 flushed for 4,716 changed). A 40 px lamp's glow adds 0.43 M c3 / 0.26 M s3 to its first draw, 0.58 M / 0.40 M a drag step.
@@ -969,7 +969,7 @@ box, one event and no widget (three stacked copies: 804 B of pool, 252 B of heap
 **What an image draws.** `PANEL_SHADOW` 1 builds the shadow, 0 leaves its code and tables out of the image. An image class
 whose app slot would keep under 128 KiB free with it (`esp32s3-4mb`, `esp32s3-4mb-quad`, `esp32p4`) builds 0, the rest 1;
 the shell's `PANEL_SHADOW` overrides either. An image with shadows lists `shadow` in its announce's `caps`. One without
-refuses a whole document that states any `shadow_*` key, and lumilangcheck refuses it first against the panel's `features`;
+refuses a whole document that states any `shadow-*` key, and lumilangcheck refuses it first against the panel's `features`;
 nothing is dropped quietly. A 1-bit panel has two inks: a shadow is the ink where its alpha passes a 4x4 ordered matrix.
 
 ### An image is pixels the panel already speaks
@@ -984,7 +984,7 @@ nothing is dropped quietly. A 1-bit panel has two inks: a shadow is the ink wher
 | `alt` | what the picture shows, in words; the placeholder draws it and the log names it. Required. |
 | `fit` | `contain` (the default: all of it, letterboxed), `cover` (all of the box, cropped), `fill` (stretched) or `none` (its own size, centred). |
 | `tint` | a colour for an `A8` image, which is a mask; `fg` when unstated. Any other format is refused a `tint`. It is paint, as `color` is a label's: a class and a `while` look (`checked`, `pressed`, ...) may set it, and the node's own beats its classes'. On the node it may be a binding (`{"$": "t0.tint"}`) or a condition (`{"$": "on", "eq": 1, "then": "light", "else": "muted"}`, `expr` in place of `$`), repainted in place when the state changes (UI-60). |
-| `radius` | rounds the corners, clipping the picture, as `border_radius` rounds a box. |
+| `radius` | rounds the corners, clipping the picture, as `border-radius` rounds a box. |
 
 The panel decodes nothing: a server converts to the size and format the
 manifest's `image_formats` lists (`RGB565`, `RGB565A8`, `A8`, `I1`, `I2`, `I4`,
@@ -1000,7 +1000,7 @@ document's own bytes plus that copy, so it suits icons, not photographs.
 **The box never moves.** A side the node does not state takes the picture's
 own size when the source is there as the node is built, and 48 px when it is
 not; either way the box is fixed then. A picture that is absent, not yet
-delivered or refused draws a `surface_2` box of that size with `alt` in it and
+delivered or refused draws a `surface-2` box of that size with `alt` in it and
 is counted in the report's `image_placeholders`; its arrival swaps the pixels
 in and moves no sibling. A `sha256:` source is not delivered (PLG-95) and draws the placeholder.
 
@@ -1061,23 +1061,23 @@ condition - the way CSS has `:active`, `:checked`, `:disabled` and `:focus` -
 and state data is another:
 
 ```json
-"classes": { "key": { "background_color": "surface_2", "color": "fg", "border_radius": "1mm",
-  "while": [ { "state": "checked",  "background_color": "accent", "color": "on_accent" },
-             { "state": "pressed",  "scale": { "to": 92, "duration": 0 }, "background_color": "surface_3" },
-             { "state": "disabled", "background_opacity": 40, "color": "muted" } ] } }
+"classes": { "key": { "background-color": "surface-2", "color": "fg", "border-radius": "1mm",
+  "while": [ { "state": "checked",  "background-color": "accent", "color": "on-accent" },
+             { "state": "pressed",  "scale": { "to": 92, "duration": 0 }, "background-color": "surface-3" },
+             { "state": "disabled", "background-opacity": 40, "color": "muted" } ] } }
 ```
 
 | | |
 |---|---|
 | Condition | Exactly one: `{"state": ...}` - `pressed` (a finger holds the node's control: itself, or its nearest tappable ancestor; a scrolling container, clickable only to scroll, is no node's control), `checked`, `disabled` (the node's `disabled` is true), `focused` (keypad or encoder focus, §12 Keys; never on a touch-only panel), `edited` (a text field while its keyboard is up, §7 Text entry; a slider in key edit mode, §12 Keys), `dragging` (a finger moves the drag node it sits in, §6 Drag), each LVGL's own state - or `{"$": key}` or `{"expr": ...}`, with `eq`/`ne`/`gt`/`lt`/`ge`/`le` as a flag takes them. |
-| Look | **Paint and layout-free properties**: `background_color`, `background_opacity`, `color`, `tint`, `border_color`, `border_radius`, `opacity`, `arc_color`, `track_color`, `rotate`, `scale` (motion.json `while.props`). A size, padding, gap or border width would reflow the siblings under a finger and is refused. An entry holds at least one. `rotate` and `scale` pivot on the node's centre, and an image keeps its `fit`: `scale: 90` is 90% of the fitted picture, still centred in its box. |
+| Look | **Paint and layout-free properties**: `background-color`, `background-opacity`, `color`, `tint`, `border-color`, `border-radius`, `opacity`, `arc-color`, `track-color`, `rotate`, `scale` (motion.json `while.props`). A size, padding, gap or border width would reflow the siblings under a finger and is refused. An entry holds at least one. `rotate` and `scale` pivot on the node's centre, and an image keeps its `fit`: `scale: 90` is 90% of the fitted picture, still centred in its box. |
 | Layering | Every entry whose condition holds applies, in list order - a class's entries first, in `class` order, then the node's own: a later entry overrides an earlier one only on the properties it names. No kind of condition ranks above another; the author orders them. So in the example a disabled key is muted even while pressed, and a pressed one dims its checked fill. |
 | Where | A class's top level, a `style`, or a node - never inside `when`. |
 | Children | A look is the node's own, except `dragging`, which every node inside the drag shares, so a thumb styles itself. A `label` with no `color` of its own inherits its row's, so a composed button puts its colours on the row. |
 
-How a look moves in and out is §9. `background_opacity` (0–100, default 100)
+How a look moves in and out is §9. `background-opacity` (0–100, default 100)
 is also a plain class key: it fades the fill alone, and a later class's
-`background_color` or a look's keeps it. Whole-node `opacity` draws no layer.
+`background-color` or a look's keeps it. Whole-node `opacity` draws no layer.
 `scale` or `rotate` on a node that is neither an image nor a shape draws the
 node through a transform layer, which LVGL allocates whole from its pool
 whenever the node is drawn, held or moving - a tile's is 40-100 KB - so
@@ -1118,16 +1118,16 @@ _display-fleet-panel v2, generated from theme-contract.json by `python3 lumilang
 | token | type | kind | default | |
 |---|---|---|---|---|
 | `bg` | color | neutral | `#181008` | firmware |
-| `surface_1` | color | neutral | `#211c18` |  |
-| `surface_2` | color | neutral | `#312821` | firmware |
-| `surface_3` | color | neutral | `#423831` | firmware |
+| `surface-1` | color | neutral | `#211c18` |  |
+| `surface-2` | color | neutral | `#312821` | firmware |
+| `surface-3` | color | neutral | `#423831` | firmware |
 | `outline` | color | neutral | `#5a4942` | firmware |
 | `muted` | color | neutral | `#ceb2a5` | text, firmware |
 | `fg` | color | neutral | `#f7efef` | text, firmware |
 | `accent` | color | accent | `#ffa66b` | firmware |
-| `on_accent` | color | accent | `#100800` | text, firmware |
-| `accent_container` | color | accent | `#522c10` |  |
-| `on_accent_container` | color | accent | `#ffd7bd` | text |
+| `on-accent` | color | accent | `#100800` | text, firmware |
+| `accent-container` | color | accent | `#522c10` |  |
+| `on-accent-container` | color | accent | `#ffd7bd` | text |
 | `ok` | color | condition | `#6bcb84` |  |
 | `warn` | color | condition | `#ffba42` |  |
 | `danger` | color | condition | `#f76d63` | firmware |
@@ -1144,7 +1144,7 @@ _display-fleet-panel v2, generated from theme-contract.json by `python3 lumilang
 | `numeral` | font | role | `44 px` |  |
 | `display` | font | role | `62 px` |  |
 | `icon` | font | icon | `24 px` |  |
-| `icon_fill` | font | icon | `24 px` |  |
+| `icon-fill` | font | icon | `24 px` |  |
 <!-- theme-contract:end -->
 
 A `text` token is read, the rest are marks; `firmware` ones the renderer
@@ -1202,7 +1202,7 @@ clock twitches once a minute). Text with no style takes `fg` and `body`.
 Larger text is a device setting: `lumilang_set_scale()` steps every role up or
 down the ladder (1.25 per step, so 1.25 reads `body` as `title`, 0.8 as
 `label`). Millimetre sizes are not scaled — a bigger-text preference is not a
-bigger thumb. Size boxes in `max_lines` and `min_height`, not pixels: a box sized in
+bigger thumb. Size boxes in `max-lines` and `min-height`, not pixels: a box sized in
 pixels to fit `body` will not fit `title`.
 
 ## 6. State binding
@@ -1351,7 +1351,7 @@ bindings of that key:
 ```json
 { "type": "box", "id": "vol", "width": "fill", "height": "7mm",
   "drag": { "x": { "set": "vol", "min": 0, "max": 100, "step": 1 } },
-  "on": { "drag_end": "vol.set" }, "children": [
+  "on": { "drag-end": "vol.set" }, "children": [
   { "type": "box", "height": "fill", "width": { "expr": "vol * 1%" } },
   { "type": "box", "width": "5mm", "height": "5mm", "at": { "x": { "expr": "vol" }, "y": 50 } } ] }
 ```
@@ -1361,16 +1361,16 @@ bindings of that key:
 | `x`, `y` / `angle`, `radius` | `drag` | the parts: one or both of a pair, never both pairs. Linear parts read the travel across the content box; polar ones the angle round its centre and the distance from it, in the Coordinates' units |
 | `set` | part | the state key it writes, the same local state the `set` action writes |
 | `min`, `max`, `step` | part | the value range; `step` snaps on release, the live value is continuous |
-| `direction` | part | where the value grows: `to_right`/`to_left`, `to_bottom`/`to_top`, `clockwise`/`counter_clockwise`, `outward`/`inward`; the first is the default |
-| `min_angle`, `max_angle` | `angle` | the gesture range, travelled clockwise; omitted, a full turn. A finger that goes on into the gap stays at the end |
+| `direction` | part | where the value grows: `to-right`/`to-left`, `to-bottom`/`to-top`, `clockwise`/`counter-clockwise`, `outward`/`inward`; the first is the default |
+| `min-angle`, `max-angle` | `angle` | the gesture range, travelled clockwise; omitted, a full turn. A finger that goes on into the gap stays at the end |
 | `cyclic` | part | the value runs from max back to min instead of stopping |
 | `ease` | part | the release snap sweeps with it; never during the drag |
-| `mode` | `drag` | `absolute` (the value jumps to the finger) or `relative` (it moves by the travel, never jumping: the whole gesture range is `max - min`, an `angle` part's 270 degrees unless `min_angle`/`max_angle` state its own) |
+| `mode` | `drag` | `absolute` (the value jumps to the finger) or `relative` (it moves by the travel, never jumping: the whole gesture range is `max - min`, an `angle` part's 270 degrees unless `min-angle`/`max-angle` state its own) |
 | `travel` | `x`, `y` | a length, `relative` only: the finger distance that moves the value from min to max, whatever the node's size; the finger keeps the drag past the node's edge |
 | `slop` | `drag` | a length: until the finger has travelled this far no value moves, and a release is a tap; past it a relative part counts the whole travel from the press. A drag with one linear part whose first travel runs along the other axis gives the press to the parent scroll |
 | `zone.pad` | `drag` | a length the grab area grows by beyond the drawn box, on every side; hit test only, nothing moves; the same as a tappable node's `zone.pad` (§7) |
 | `zone.ring.inner`, `.outer` | `drag` | lengths, polar only: the centre dead zone's radius and the ring's outer edge. Inside `inner` the value holds, and leaving it re-anchors the angle - a relative part moves only by the turn after it, an absolute one reads the finger afresh |
-| `min_radius`, `max_radius` | `drag` | `inner` and `outer` in the Coordinates' units (50 reaches the shorter side's edge), never beside `zone.ring` |
+| `min-radius`, `max-radius` | `drag` | `inner` and `outer` in the Coordinates' units (50 reaches the shorter side's edge), never beside `zone.ring` |
 | `start` | `drag` | `slop` or `press`: when the parts start writing (below) |
 | `pressed` | `drag` | a state key that is 1 while the finger is down; with no parts, the drag is this flag alone |
 | `release` | `drag` | `keep`, `restore`, `clear`, `spring` or `fling`: what the parts' keys do once the finger lifts (below) |
@@ -1394,8 +1394,8 @@ and 0 turns a length off:
 | `release` | `keep` |
 
 `on.drag` reports while dragging, at most every 250 ms and only when the
-snapped value moved; `on.drag_end` reports the snapped absolute value on
-release, at the point the finger lifted, the one the server acts on; `on.drag_cancel` reports the value
+snapped value moved; `on.drag-end` reports the snapped absolute value on
+release, at the point the finger lifted, the one the server acts on; `on.drag-cancel` reports the value
 restored when the drag is taken away (a scroll, a system gesture, a
 rebuild). Each report's `from` is the part's `set` key and its value the
 document's own number. While the finger moves, a label bound to the key
@@ -1415,7 +1415,7 @@ cyclic part has no end. The node is in the `dragging` interaction state
 while the finger moves it. A reflective or 1-bit panel computes the value
 and writes it once, on release. A press released below the slop is a tap. On a
 tappable node inside or over the drag it fires that node and moves nothing; on an
-absolute `x`/`y` drag it sets the value where it landed and `on.drag_end`
+absolute `x`/`y` drag it sets the value where it landed and `on.drag-end`
 reports it; on an angle, radius or relative drag nothing moves or is
 reported. Past the slop the drag keeps the press to the lift, a later
 travel across its axis included, and no tap under it fires (`TOUCH.md` §23). A drag inside a drag, a list,
@@ -1430,7 +1430,7 @@ names a key the device sets to 1 from touch-down until the finger lifts or
 the gesture is taken away, then back to what it was; a drag with `pressed`
 and no parts is a peek, and the page still scrolls under it. `release` says
 what the parts' keys hold afterwards: `keep` the drag's own snapped value and
-`on.drag_end` report; `restore` the value the press replaced (an earlier
+`on.drag-end` report; `restore` the value the press replaced (an earlier
 drag's pending one, else none); `clear` none, so the server's value or the
 declared default shows. `restore` and `clear` are the panel's alone: no
 `on.drag*` beside them, and nothing is reported. `on.hold` beside `start:
@@ -1471,7 +1471,7 @@ value comes to rest `speed x 325 ms` further on. That rest, snapped to `step`,
 is chosen when the finger lifts, and the decay is rescaled to land on it, so
 every frame moves less than the last and nothing stops abruptly; an end stop is
 eased into the same way (a `cyclic` part runs round). A finger that stopped
-before lifting stays where it lifted. `on.drag_end` reports
+before lifting stays where it lifted. `on.drag-end` reports
 where it lands, once; a touch stops it where it stands, snapped, and reports
 that. A panel that draws no motion springs and lands at once. @req UI-91
 
@@ -1543,7 +1543,7 @@ pushes on a value change, not nine.
 A container may be built once per item of a state array:
 
 ```json
-{ "type": "col", "id": "rooms", "scroll": "y", "scroll_snap": "child",
+{ "type": "col", "id": "rooms", "scroll": "y", "scroll-snap": "child",
   "each": { "$": "rooms", "limit": 8 },
   "children": [
     { "type": "button", "class": ["row", { "$": ".on", "eq": 1, "then": "lit", "else": "dim" }],
@@ -1613,8 +1613,8 @@ name:
   "root": { "type": "col", "children": [
     { "type": "label", "text": { "param": "label" } },
     { "type": "box", "id": "fader", "height": "fill",
-      "drag": { "y": { "set": "gain", "max": { "param": "range" }, "direction": "to_top" } },
-      "on": { "drag_end": "gain.set" },
+      "drag": { "y": { "set": "gain", "max": { "param": "range" }, "direction": "to-top" } },
+      "on": { "drag-end": "gain.set" },
       "children": [ { "type": "box", "height": { "expr": "gain / range * 100%" } } ] } ] } } },
 "root": { "type": "row", "children": [
   { "type": "channel_strip", "id": "ch1", "label": "CH 1", "grow": 1 },
@@ -1626,7 +1626,7 @@ name:
   and a bare parameter name in an `expr` reads it. A parameter's value is
   read in the *instance's* scope, so `"master": {"$": "master"}` passes a
   global key in.
-- **An instance** needs an `id`. `width`, `height`, `min_*`, `max_*`, `grow`,
+- **An instance** needs an `id`. `width`, `height`, `min-*`, `max-*`, `grow`,
   `span`, `at`, `hidden` and `when` place its root; every other key is a
   parameter. A component is not named like a core type.
 - **Every name reaching state or the server is scoped `<id>.`**: inside
@@ -1752,11 +1752,11 @@ then all its keys are written together (`FMT-16`), so key order means nothing:
 most 16 keys, as many as the device's local store holds; a key past them is
 dropped and logged. `set` and `emit` may share one action. The emit's verb is
 the one built, and once every key is written the emit reports each number the
-set wrote, `from` its key, as `on.drag_end` does. Every number is reported,
+set wrote, `from` its key, as `on.drag-end` does. Every number is reported,
 scratch keys included, so a value the server needs belongs in a key of its own.
 `hold` — `"on": {"hold": {"emit": ...}}` — is delivered on a long press; a
-node with only `hold` is still a target. `drag`, `drag_end` and
-`drag_cancel` are a drag node's own (§6, Drag).
+node with only `hold` is still a target. `drag`, `drag-end` and
+`drag-cancel` are a drag node's own (§6, Drag).
 
 `repeat` (`UI-108`) is a stepper's run: while the node is held past a long
 press, its action again every 200 ms (600 ms on e-paper), at most 50 times a
@@ -1884,7 +1884,7 @@ the window polygon the `on` or `drag`, not a box over it.
 { "type": "polygon", "id": "window", "width": 63, "height": 83,
   "points": [[100, 0], [1, 44], [1, 99], [100, 56]],
   "drag": { "y": { "set": "blind", "min": 0, "max": 100, "step": 5 }, "zone": { "pad": "1.5mm" } },
-  "on": { "drag_end": "blind.set" } }
+  "on": { "drag-end": "blind.set" } }
 ```
 
 - **The outline is the laid-out points,** rotated, eased or bound as they are drawn, so the
@@ -1928,7 +1928,7 @@ keyboard is up (§5 Looks).
 
 ```json
 { "type": "input", "id": "ssid", "placeholder": "Network name", "value": { "$": "ssid" },
-  "max_length": 32, "on": { "submit": "wifi.ssid" } }
+  "max-length": 32, "on": { "submit": "wifi.ssid" } }
 ```
 
 | Property | Values | Meaning |
@@ -1937,8 +1937,8 @@ keyboard is up (§5 Looks).
 | `kind` | `text` (default), `password`, `pin`, `number`, `select`, `segmented`, `multiselect` | `password` and `pin` draw a bullet a character and are reported as secret; `pin` types from a number pad and is text, so `0420` keeps its zero; `number` and the choice kinds are below |
 | `value` | text up to 64, or a `$` key | Shown until someone types; a server change shows again after enter. Refused on a `password` |
 | `placeholder` | text up to 48 | Shown, muted, while the field is empty |
-| `max_length` | 1..64, default 32 | Characters it holds; a key past it does nothing and the keyboard's count says so |
-| `min_length` | 0..64, default 0 | Characters enter needs; short of it, enter does nothing and the count turns `danger` |
+| `max-length` | 1..64, default 32 | Characters it holds; a key past it does nothing and the keyboard's count says so |
+| `min-length` | 0..64, default 0 | Characters enter needs; short of it, enter does nothing and the count turns `danger` |
 | `on.submit` | action | An `emit` reports the verb with `value` the text, a JSON string; `nav` navigates; a `set` of literals writes locally. `set` with `emit` is refused |
 | `pattern` | `email`, `digits`, `hostname`, `hexadecimal` | A `text` field's shape, checked before enter (`UI-112`): short of it, enter does nothing and the keyboard's top line shows the shape (`name@host.tld`, `0-9`, `a-z 0-9 . -`, `0-9 a-f`) in `danger`. A closed set, not a regular expression |
 | `min`, `max` | numbers, default 0 and 100 | A `number` field's range: enter outside it does nothing and the keyboard shows the range in `danger` |
@@ -1978,7 +1978,7 @@ bottom, above a navigation bar, 7 to 10 mm tall; on a round panel the keyboard f
 inscribed square. Its top line shows the field's text, a close key and the count.
 
 **Limits, said.** The field holds at most 64 characters; a server value is cut at
-`max_length` and cleaned of control characters, each logged. A document holds at most 8
+`max-length` and cleaned of control characters, each logged. A document holds at most 8
 fields. The text is never part of a verb, a state key or an expression. A password's or
 PIN's text is reported once, with `secret`, is printed nowhere (`@@FEV` gives its length),
 draws as bullets in every dump, and is wiped from the panel after enter and when its
@@ -2054,7 +2054,7 @@ binding's own `ease`, below:
 |---|---|---|---|
 | `value` | a bound arc or needle value | 300 ms ease-out | snap |
 | `follow` | that value, once retargets arrive at a steady period (a seconds ring) | one period, linear, capped 1 s | snap |
-| `state` | a conditional style flipping `background_color`, `color`, `opacity`, `border_color` | 180 ms ease-out | snap |
+| `state` | a conditional style flipping `background-color`, `color`, `opacity`, `border-color` | 180 ms ease-out | snap |
 | `press_down` / `press_up` | the pressed state of a `button`, and of any node with `on.tap`/`on.hold` and a `pressed` look (`TOUCH.md` §6: acknowledged inside 100 ms) | 0 / 120 ms | snap |
 | `reveal` | an element's first appearance: opacity in, element *i* among its siblings starting 40 ms × *i* later, everything in by 600 ms | 300 ms ease-out | drawn settled |
 | `history` | a trend's newest sample | step | step |
@@ -2066,14 +2066,14 @@ impossible. The device advertises the kinds its class draws (`motion_kinds`);
 a document naming a kind the device lacks renders still and is reported, a
 kind on a class that draws none is refused by `lumilangcheck`.
 
-Three author-facing words remain. `"transition_property": "background_color"` keeps the
+Three author-facing words remain. `"transition-property": "background-color"` keeps the
 finite class — a paint property eases to its new value and is then settled.
-`transition_property` is any property LVGL repaints without a layout pass: `background_color`,
-`background_opacity`, `color`, `opacity`, `border_color`, `border_radius`, `stroke_color`, `stroke_width` (`lumilang-tools/packages/lumilangcheck/motion.json`);
-`width`, `height`, `padding`, `gap` and `border_width` relayout every frame and are not
-transitionable, `arc_color`/`arc_width` live on the indicator part and are not
+`transition-property` is any property LVGL repaints without a layout pass: `background-color`,
+`background-opacity`, `color`, `opacity`, `border-color`, `border-radius`, `stroke-color`, `stroke-width` (`lumilang-tools/packages/lumilangcheck/motion.json`);
+`width`, `height`, `padding`, `gap` and `border-width` relayout every frame and are not
+transitionable, `arc-color`/`arc-width` live on the indicator part and are not
 either. A `pressed` look is timed by its own `while` entry, not by
-`transition_property`. `transition_duration` (ms) overrides the `state` role, capped at 1000;
+`transition-property`. `transition-duration` (ms) overrides the `state` role, capped at 1000;
 without it the role's duration holds. A value the device writes itself (a
 drag, a `set`) lands in the frame it is written, past any role: the finger
 is the motion. A drag lands past an `ease` too; a tap's `set` is timed by
@@ -2083,14 +2083,14 @@ an `ease` it moves, so a switch's eased knob slides. `"motion": {"kind": "none"}
 A binding may **ease** its own value (`UI-49`):
 
 ```json
-{ "type": "bar", "value": { "$": "level", "ease": { "timing_function": "bounce", "duration": 600 } } }
+{ "type": "bar", "value": { "$": "level", "ease": { "timing-function": "bounce", "duration": 600 } } }
 { "type": "repeat", "count": 16, "binding": { "value": { "$": "levels", "ease": "follow" } }, "children": [] }
 ```
 
 `ease` sits on a `value`, a `width`, a `height`, an `at` coordinate or a `rotate` (either arm) or a repeat's
 `binding` entry; every expression and `points` coordinate reading that
-entry's name reads the eased value. `timing_function` is one of `linear`, `ease_in`, `ease_out`,
-`ease_in_out`, `overshoot`, `bounce`, `step_end` (default `ease_out`), `duration` is
+entry's name reads the eased value. `timing-function` is one of `linear`, `ease-in`, `ease-out`,
+`ease-in-out`, `overshoot`, `bounce`, `step-end` (default `ease-out`), `duration` is
 0-2000 ms (default 300), and `"follow"` sweeps for one update interval (the
 `follow` role). Without `ease` a bar, a slider, a size, a position, a `rotate` or a name snaps; an
 arc or a needle keeps its role, which `ease` overrides. A reflective or
@@ -2113,19 +2113,19 @@ change. An `each` item's and a sheet's looks are drawn with the item or sheet.
 
 ```json
 { "type": "box", "while": [
-  { "$": "armed", "background_color": "danger", "duration": 300 },
+  { "$": "armed", "background-color": "danger", "duration": 300 },
   { "$": "triggered", "opacity": 40, "repeat": -1, "duration": 600 },
-  { "state": "pressed", "scale": { "to": 92, "duration": 0 }, "background_color": "surface_3",
+  { "state": "pressed", "scale": { "to": 92, "duration": 0 }, "background-color": "surface-3",
     "duration": [80, 300], "min": 80 } ] }
 { "type": "image", "src": "fan", "alt": "Fan",
   "while": [ { "$": "fan.on", "rotate": { "from": 0, "to": 90 }, "duration": 250,
-               "timing_function": "linear", "repeat": -1, "alternate": false } ] }
+               "timing-function": "linear", "repeat": -1, "alternate": false } ] }
 { "type": "box", "on": { "tap": { "emit": "b.go", "scale": 92, "duration": 120 } } }
-{ "type": "row", "on": { "change": { "$": "page", "direction": "up", "background_color": "accent" } } }
+{ "type": "row", "on": { "change": { "$": "page", "direction": "up", "background-color": "accent" } } }
 ```
 
 An entry's timing is `duration` (ms, 0 to 2000, `ease`'s own cap, motion.json's `ease_cap_ms`; 0 snaps) and
-`timing_function`, the `state` role's when it names none - a `pressed` look's
+`timing-function`, the `state` role's when it names none - a `pressed` look's
 `press_down` in and `press_up` out. `duration` may be `[in, out]`, timing the
 way in and the way back apart (a plain number times both). `min` (ms, 0 to 1000) keeps a
 `state`, `$` or `expr` entry on at least that long once it matched, or until
@@ -2133,7 +2133,7 @@ its way in has played if that is longer, so a 30 ms tap plays the whole press;
 the condition back inside it simply keeps it on, and a class that does not
 animate keeps nothing. lumilangcheck refuses a time outside its range; a document that skipped lumilangcheck is held at the nearest end, counted in
 `lumilang_guard().sizes_clamped` and logged, and a time that is no number (an `expr`, a binding) reads as the default the same way. A property may carry its own:
-`{"to": v, "from"?: v, "duration"?: ms, "timing_function"?: c}`, so a scale
+`{"to": v, "from"?: v, "duration"?: ms, "timing-function"?: c}`, so a scale
 can snap while a colour fades. An entry with `repeat` plays passes instead of
 holding: an integer 1-100 plays that many, then holds where its last pass
 ended; `-1` plays for as long as its condition holds. `alternate` steers the
@@ -2143,7 +2143,7 @@ A pass runs from `from`, by default the look beneath, to `to`. A condition that
 drops mid-pass runs back to the start of that pass over the time it had run
 (with `[in, out]`, that share of `out`); a one-way loop (`repeat: -1`,
 `alternate: false`) has no way back, so it goes on the same way instead, slowing
-(`ease_out`) to `to` over the time its pass had left, and the look ends there (the node
+(`ease-out`) to `to` over the time its pass had left, and the look ends there (the node
 then shows the look beneath, on any property): it rests within one pass, and a pass is whatever the author writes - a fan is
 `rotate` 0 to 90 over 250 ms, which a four-bladed fan shows as a turn and
 finishes within a quarter turn; 0 to 360 finishes the whole turn; an icon that
@@ -2205,9 +2205,9 @@ what `uicheck` grades.
 Whether a gradient, a shadow or a blur is *worth drawing* is not a spec rule:
 it is a per-board display-class decision, budgeted by the device and verified
 from a screenshot at a tick (`TOUCH.md`, and the design language's own notes).
-What the format can express is a separate question, and section 5's `gradient_to`
+What the format can express is a separate question, and section 5's `gradient-to`
 answers it for a two-stop fill: a document may ask, every class decides what
-it draws, and `mono` says what it dropped. A shadow is askable (`shadow_*`,
+it draws, and `mono` says what it dropped. A shadow is askable (`shadow-*`,
 section 5); a blur of what lies behind a node remains unaskable — `GAPS.md`.
 
 ## 10. Forward compatibility
@@ -2232,7 +2232,7 @@ Overlays — a confirmation, a bottom sheet — without coordinates:
 
 ```json
 "layers": [
-  { "id": "sheet", "anchor": "bottom", "dismiss": "tap_outside",
+  { "id": "sheet", "anchor": "bottom", "dismiss": "tap-outside",
     "hidden": { "$": "sheet_open", "eq": 0 },
     "on": { "dismiss": { "emit": "sheet.close" } },
     "root": { "type": "col", "class": "card", "children": [ ... ] } },
@@ -2246,7 +2246,7 @@ Overlays — a confirmation, a bottom sheet — without coordinates:
 | Field | Values | Meaning |
 |---|---|---|
 | `anchor` | `top`, `bottom`, `center`, `fill` | Where the sheet sits; it spans the width at top and bottom, takes 80% centred, or everything |
-| `dismiss` | `tap_outside`, `button`, `none` | How it goes away: a tap on the scrim emits `on.dismiss`; a button inside the sheet; or only a state change |
+| `dismiss` | `tap-outside`, `button`, `none` | How it goes away: a tap on the scrim emits `on.dismiss`; a button inside the sheet; or only a state change |
 | `hidden` | binding | Whether it is up — a state key, so showing it is a state update |
 
 A layer is built on the display's top layer over a clickable **scrim**: it is
@@ -2254,14 +2254,14 @@ modal, a press outside the sheet stops at the scrim, and the app beneath is
 untouched. Layers stack in document order (at most `max_layers`, 4), later on
 top. The sheet is clickable too, so a press on its padding stays in the
 sheet. The sheet paints nothing: the `root` carries the layer's fill, radius
-and edge, so a root with no `background_color` sits straight on the scrim.
+and edge, so a root with no `background-color` sits straight on the scrim.
 `dismiss: none` is for a state the app must resolve — a pairing code — and
 traps nobody: the system gestures (§12) work over every layer, and a
 modal cannot stop `back` or `home`.
 
 **Back on a layer** (`UI-111`): system back - the gesture on a touch panel,
 the key on a key board - dismisses the topmost layer shown when its
-`dismiss` is `tap_outside`, exactly as a tap on its scrim would: `on.dismiss`
+`dismiss` is `tap-outside`, exactly as a tap on its scrim would: `on.dismiss`
 is reported and the state hides it. A `button` or `none` layer is not back's
 to close; back goes on to the app, as it always could. An open keyboard
 (§7, Text entry) closes before any of this.
@@ -2269,7 +2269,7 @@ to close; back goes on to the app, as it always could. An open keyboard
 The tree dump names `<id>`, `<id>.scrim` and `<id>.sheet`, so `uicheck`
 hit-tests overlays like anything else; an app target under a scrim is
 *blocked while the layer is up*, not a fault. `lumilangcheck` insists on the way
-out: `button` needs a tap inside the sheet, `tap_outside` needs an
+out: `button` needs a tap inside the sheet, `tap-outside` needs an
 `on.dismiss`.
 
 ## 12. Navigation and the system chrome
@@ -2283,7 +2283,7 @@ it when the stack is empty; system home pops everything and stops the app
 (`cap_keep` state persists); system settings opens over whatever is showing.
 The runtime exposes `plug_back_consumed` so an app can answer a back it
 handled. A document may claim the back and home *swipes* (`on.swipe`, §7),
-and a node its rectangle of the side and bottom strips (`touch_action`, or
+and a node its rectangle of the side and bottom strips (`touch-action`, or
 being a drag), never the pull-down, so the settings sheet carries a Home
 control: home is always one pull-down and one tap away.
 
@@ -2292,7 +2292,7 @@ settings sheet:
 
 | Mode | What is drawn | Inset on every document |
 |---|---|---|
-| `gesture` (default) | nothing; the edge strips of `TOUCH.md` rule 21 | none - a document draws under them; a node may claim one back with `"touch_action": "none"` |
+| `gesture` (default) | nothing; the edge strips of `TOUCH.md` rule 21 | none - a document draws under them; a node may claim one back with `"touch-action": "none"` |
 | `buttons` | an opaque bar across the bottom: back, home, settings, each 7 mm | the bar's height, 8 mm |
 | `edge` | one pill hugging the bottom edge, 12 x 7 mm, centred | none |
 
@@ -2304,7 +2304,7 @@ choice or 4 s. Gestures work in every mode. In `edge` mode nothing is inset
 so the pill covers whatever sits at the bottom centre and `uicheck` reports
 an app target under it as covered (`TOUCH-22`, an error when the centre is
 gone). A document is checked in every mode a device can be in; one that only
-fits `touch_action` is a finding. On a round panel `buttons` becomes `edge` (a bar
+fits `touch-action` is a finding. On a round panel `buttons` becomes `edge` (a bar
 across a chord leaves a crescent that is neither content nor bar). The dump's
 `@@PANEL` line carries `nav` and `bar` so a checker grades clipping and the
 fold against the viewport the document actually got.

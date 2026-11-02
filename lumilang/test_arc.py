@@ -17,7 +17,7 @@ without observing what it claimed, and this is the one that observes.
     SAME       a class stating the property's DOCUMENTED DEFAULT must draw
                the same framebuffer as no class at all. This is what "every
                existing document renders byte-identically" means, checked
-               rather than promised: `arc_color: accent` is `accent` because
+               rather than promised: `arc-color: accent` is `accent` because
                that is what build() has always hard-wired into
                LV_PART_INDICATOR, and if somebody changes one of them this
                fails and names which.
@@ -29,7 +29,7 @@ Run against the renderer before UI-26 landed, every DIFFERENT case fails
 and every SAME case passes for the wrong reason. That is the red this suite
 was written to produce.
 
-`arc_width` has no SAME case: its default is `lv_theme_default`'s, which no
+`arc-width` has no SAME case: its default is `lv_theme_default`'s, which no
 document can state and no number here should hard-code.
 
 ## Children
@@ -102,20 +102,20 @@ def render(tmp, name, document, dump=False):
 
 # (name, style class, SAME as the bare arc?)
 CASES = [
-    ("color_default",  {"arc_color": "accent"},        True),
-    ("color_changed",  {"arc_color": "danger"},        False),
-    ("bg_default",     {"track_color": "surface_3"},         True),
-    ("bg_changed",     {"track_color": "accent_container"},  False),
-    ("width_hair",     {"arc_width": 2},                   False),
-    ("width_tube",     {"arc_width": 20},                  False),
+    ("color_default",  {"arc-color": "accent"},        True),
+    ("color_changed",  {"arc-color": "danger"},        False),
+    ("bg_default",     {"track-color": "surface-3"},         True),
+    ("bg_changed",     {"track-color": "accent-container"},  False),
+    ("width_hair",     {"arc-width": 2},                   False),
+    ("width_tube",     {"arc-width": 20},                  False),
     ("angles_default", {"from": 135, "to": 45}, True),
     ("angles_ring",    {"from": 0, "to": 0},   False),
     ("angles_top",     {"from": 315, "to": 45}, False),
-    ("knob_default",   {"arc_knob": True},             True),
-    ("knob_off",       {"arc_knob": False},            False),
-    ("mode_default",   {"arc_mode": "normal"},         True),
-    ("mode_reverse",   {"arc_mode": "reverse"},        False),
-    ("mode_symmetric", {"arc_mode": "symmetrical"},    False),
+    ("knob_default",   {"arc-knob": True},             True),
+    ("knob_off",       {"arc-knob": False},            False),
+    ("mode_default",   {"arc-mode": "normal"},         True),
+    ("mode_reverse",   {"arc-mode": "reverse"},        False),
+    ("mode_symmetric", {"arc-mode": "symmetrical"},    False),
 ]
 
 
@@ -140,10 +140,10 @@ def test_paint(tmp):
                  f"renderer did not read it")
     # @req FMT-24 - a later class wins: a knob a class turns off and the next turns on is the bare arc's.
     later = doc(arc={"class": ["off", "on"]})
-    later["classes"] = {"off": {"arc_knob": False}, "on": {"arc_knob": True}}
+    later["classes"] = {"off": {"arc-knob": False}, "on": {"arc-knob": True}}
     digest, _ = render(tmp, "knob_later", later)
     if digest is not None and digest != base:
-        fail(f"knob_later: the second class's arc_knob true drew {digest}, not the bare arc's {base}")
+        fail(f"knob_later: the second class's arc-knob true drew {digest}, not the bare arc's {base}")
     # Two weights of the same stroke are not the same picture, and neither is
     # a ring that starts at the top the same as one that starts at 135.
     for a, b in (("width_hair", "width_tube"), ("angles_ring", "angles_top"),

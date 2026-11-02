@@ -7,7 +7,7 @@ contain; `TOUCH.md` the finger-imposed design rules, as checkable numbers;
 `BUDGET.md` what a document costs and which costs `lumilangcheck` decides (for
 whoever writes a `.lumi.json`, generators included). `BACKDROPS.md` which backdrop suits which board, and its cost. The schema
 (`lumilang.schema.json`), `names.json` (every word the format defines,
-snake_case, which `tools/lumilanggen.py` builds the firmware word table from
+kebab-case, which `tools/lumilanggen.py` builds the firmware word table from
 and holds the schema to, FMT-4), `motion.json` and `route.json` live in
 `../lumilang-tools/packages/lumilangcheck/`, the `@lumilang/check`
 package (WEB-15) - a git submodule, `git submodule update --init lumilang-tools` after a clone, done by every lab at start; `tools/lumilang_rename.py` rewrites a document from the old

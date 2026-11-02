@@ -53,13 +53,13 @@ def card_node(name, left, top, mover, size=CARD_SIZE, grown=0, layer=None):
 
 def classes_for(kind, name, colour, mover, radius=14, blur=10):
     """The class of one card: with its shadow keys (native) or without; the mover's variants through `mode` (blur, opacity, colour)."""
-    body = {"background_color": colour, "border_radius": radius}
-    native = {f"shadow_{key}": value for key, value in {**BASE, "blur": blur}.items()} if kind == "native" else {}
+    body = {"background-color": colour, "border-radius": radius}
+    native = {f"shadow-{key}": value for key, value in {**BASE, "blur": blur}.items()} if kind == "native" else {}
     out = {name: {**body, **native}}
     if mover:
-        out[f"{name}_blur"] = {**body, **{key: (blur * 2 if key == "shadow_blur" else value) for key, value in native.items()}}
-        out[f"{name}_opac"] = {**body, **{key: (90 if key == "shadow_opacity" else value) for key, value in native.items()}}
-        out[f"{name}_col"] = {**body, **{key: ("#7a1c1c" if key == "shadow_color" else value) for key, value in native.items()}}
+        out[f"{name}_blur"] = {**body, **{key: (blur * 2 if key == "shadow-blur" else value) for key, value in native.items()}}
+        out[f"{name}_opac"] = {**body, **{key: (90 if key == "shadow-opacity" else value) for key, value in native.items()}}
+        out[f"{name}_col"] = {**body, **{key: ("#7a1c1c" if key == "shadow-color" else value) for key, value in native.items()}}
     return out
 
 
@@ -77,13 +77,13 @@ def document(kind, cards, mover, blur=10):
         if kind == "stacked":   # three boxes of falling opacity under the card, each a class of its own, drawn first
             for number, (grown, level) in enumerate(LAYERS):
                 layer = f"{name}_s{number}"
-                classes[layer] = {"background_color": INK, "background_opacity": level, "border_radius": 14 + grown}
+                classes[layer] = {"background-color": INK, "background-opacity": level, "border-radius": 14 + grown}
                 kids.append({**card_node(layer, left, top, moves, grown=grown, layer=True), "class": layer})
         classes.update(classes_for(kind, name, colour, moves, blur=blur))
         kids.append({**card_node(name, left, top, moves), "class": picker(name) if moves and kind != "stacked" else name})
     classes["clock"] = {"color": "#e8ecf4"}
     kids.append({"type": "label", "id": "clk", "text": {"$": "t"}, "reserve": "00", "class": "clock", "at": [50, 6]})
-    return {"lumilang": 1, "id": f"repaint_{kind}", "classes": classes, "root": {"type": "box", "id": "p", "width": "fill", "height": "fill", "style": {"background_color": PAGE}, "children": kids}}
+    return {"lumilang": 1, "id": f"repaint_{kind}", "classes": classes, "root": {"type": "box", "id": "p", "width": "fill", "height": "fill", "style": {"background-color": PAGE}, "children": kids}}
 
 
 def pile_cards(count, step=7):

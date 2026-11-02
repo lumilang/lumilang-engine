@@ -11,7 +11,7 @@ _Static_assert(LUMILANG_TEXT_SCRATCH >= LUMILANG_TEXT_MAX + TEXT_DOT_COUNT, "a c
  * lv_draw_label copies it (text_local). */
 char lumilang_text_scratch[LUMILANG_TEXT_SCRATCH];
 
-/* A `text_align` word as LVGL's alignment: `center` centred, `end` right, anything else (or none) left. */
+/* A `text-align` word as LVGL's alignment: `center` centred, `end` right, anything else (or none) left. */
 static lv_text_align_t text_align_of(lumiv_t value)
 {
     int word = lumiv_vocab(value);

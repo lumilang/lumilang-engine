@@ -69,7 +69,7 @@ const char *lumilang_font_role(const lv_font_t *f)
     if (f == &lumilang_label_14)     return "label";
     if (f == &lumilang_caption_12)   return "caption";
     if (f == &lumilang_icon_24)      return "icon";
-    if (f == &lumilang_icon_fill_24) return "icon_fill";
+    if (f == &lumilang_icon_fill_24) return "icon-fill";
     return "";
 }
 

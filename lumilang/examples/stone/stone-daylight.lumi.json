@@ -4,33 +4,33 @@
   "classes": {
     "cap": { "font": "caption", "color": "muted" },
     "ground_east": {
-      "background_color": "outline",
-      "gradient_to": "surface_3",
-      "fill_grain": 7,
-      "fill_seed": 17,
-      "gradient_direction": "to_right"
+      "background-color": "outline",
+      "gradient-to": "surface-3",
+      "fill-grain": 7,
+      "fill-seed": 17,
+      "gradient-direction": "to-right"
     },
     "ground_south": {
-      "background_color": "outline",
-      "gradient_to": "surface_3",
-      "fill_grain": 7,
-      "fill_seed": 17,
-      "gradient_direction": "to_bottom"
+      "background-color": "outline",
+      "gradient-to": "surface-3",
+      "fill-grain": 7,
+      "fill-seed": 17,
+      "gradient-direction": "to-bottom"
     },
     "ground_west": {
-      "background_color": "surface_3",
-      "gradient_to": "outline",
-      "fill_grain": 7,
-      "fill_seed": 17,
-      "gradient_direction": "to_right"
+      "background-color": "surface-3",
+      "gradient-to": "outline",
+      "fill-grain": 7,
+      "fill-seed": 17,
+      "gradient-direction": "to-right"
     },
-    "flag_lit": { "background_color": "fg", "opacity": 5 },
-    "flag_shade": { "background_color": "bg", "opacity": 9 },
-    "joint": { "background_color": "bg", "opacity": 60 },
-    "well_shade": { "background_color": "bg", "opacity": 55 },
-    "well_lip": { "background_color": "fg", "opacity": 30 },
-    "well_haze": { "background_color": "bg", "opacity": 16 },
-    "tick": { "stroke_color": "muted", "stroke_width": "0.3mm" }
+    "flag_lit": { "background-color": "fg", "opacity": 5 },
+    "flag_shade": { "background-color": "bg", "opacity": 9 },
+    "joint": { "background-color": "bg", "opacity": 60 },
+    "well_shade": { "background-color": "bg", "opacity": 55 },
+    "well_lip": { "background-color": "fg", "opacity": 30 },
+    "well_haze": { "background-color": "bg", "opacity": 16 },
+    "tick": { "stroke-color": "muted", "stroke-width": "0.3mm" }
   },
   "root": {
     "type": "box",
@@ -126,7 +126,7 @@
                     },
                     "width": { "expr": "(0.5 + 1.1 * rand(k * 71 + 17)) * 2mm" },
                     "height": { "expr": "(0.5 + 1.1 * rand(k * 71 + 17)) * 2mm" },
-                    "style": { "background_color": "fg", "opacity": 14, "border_radius": 256 }
+                    "style": { "background-color": "fg", "opacity": 14, "border-radius": 256 }
                   },
                   {
                     "type": "box",
@@ -140,7 +140,7 @@
                     },
                     "width": { "expr": "(0.5 + 1.1 * rand(k * 71 + 17)) * 1.6mm" },
                     "height": { "expr": "(0.5 + 1.1 * rand(k * 71 + 17)) * 1.6mm" },
-                    "style": { "background_color": "bg", "opacity": 40, "border_radius": 256 }
+                    "style": { "background-color": "bg", "opacity": 40, "border-radius": 256 }
                   }
                 ]
               }
@@ -173,7 +173,7 @@
                 "at": [50, 50],
                 "width": "32.0mm",
                 "height": "32.0mm",
-                "style": { "border_width": 2, "border_color": "light", "border_radius": 256 }
+                "style": { "border-width": 2, "border-color": "light", "border-radius": 256 }
               },
               {
                 "type": "box",
@@ -192,14 +192,14 @@
                         "at": [50, 51.29],
                         "width": "28mm",
                         "height": "28mm",
-                        "style": { "background_color": "fg", "opacity": 30, "border_radius": 256 }
+                        "style": { "background-color": "fg", "opacity": 30, "border-radius": 256 }
                       },
                       {
                         "type": "box",
                         "at": [50, 50],
                         "width": "28mm",
                         "height": "28mm",
-                        "style": { "background_color": "bg", "opacity": 55, "border_radius": 256 }
+                        "style": { "background-color": "bg", "opacity": 55, "border-radius": 256 }
                       },
                       {
                         "type": "box",
@@ -207,10 +207,10 @@
                         "width": "27.4mm",
                         "height": "27.4mm",
                         "style": {
-                          "background_color": "bg",
-                          "gradient_to": "surface_2",
-                          "gradient_direction": "to_bottom",
-                          "border_radius": 256
+                          "background-color": "bg",
+                          "gradient-to": "surface-2",
+                          "gradient-direction": "to-bottom",
+                          "border-radius": 256
                         }
                       }
                     ]
@@ -320,7 +320,7 @@
                             }
                           ]
                         ],
-                        "style": { "stroke_color": "light", "stroke_width": "0.3mm" }
+                        "style": { "stroke-color": "light", "stroke-width": "0.3mm" }
                       },
                       {
                         "type": "box",
@@ -334,7 +334,7 @@
                             "expr": "50 + (38 * (90 - clamp(sun_el, 0, 90)) / 90) * cos(sun_az)"
                           }
                         },
-                        "style": { "background_color": "light", "border_radius": 256 }
+                        "style": { "background-color": "light", "border-radius": 256 }
                       }
                     ]
                   },
@@ -365,10 +365,10 @@
                     "width": "100%",
                     "height": "100%",
                     "style": {
-                      "background_color": "bg",
-                      "gradient_to": "surface_2",
-                      "gradient_direction": "to_bottom",
-                      "border_radius": "0.4mm"
+                      "background-color": "bg",
+                      "gradient-to": "surface-2",
+                      "gradient-direction": "to-bottom",
+                      "border-radius": "0.4mm"
                     }
                   },
                   {

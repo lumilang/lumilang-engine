@@ -29,7 +29,7 @@ LUMILANGCHECK = ["node", "--no-warnings", str(HERE.parent / "node_modules" / ".b
               "--manifest", str(HERE / "manifest.example.json")]
 LUMILANGCHECK_BIN = LUMILANGCHECK[:3]
 EVERY = ["round", "compact", "regular", "wide", "portrait", "landscape"]
-INLINE = {"background_color": "surface_3", "border_radius": "2mm", "border_color": "accent", "border_width": 2,
+INLINE = {"background-color": "surface-3", "border-radius": "2mm", "border-color": "accent", "border-width": 2,
           "width": "30mm", "when": {c: {"height": "9mm"} for c in EVERY}}
 FAILS = []
 
@@ -45,14 +45,14 @@ def doc(inline, styles=True):
     nodes = [
         {"type": "box", "class": "card", "height": "8mm", "style": INLINE},
         {"type": "box", "class": "card", "width": "20mm", "height": "8mm",
-         "style": {"width": "40mm", "background_color": "accent"}},
+         "style": {"width": "40mm", "background-color": "accent"}},
         {"type": "box", "class": "card", "width": "20mm", "height": "8mm",
          "when": {c: {"class": "alt"} for c in EVERY},
-         "style": {"background_color": "danger", "padding": 0}},
+         "style": {"background-color": "danger", "padding": 0}},
     ]
     d = {"lumilang": 1, "id": "inline_style",
-         "classes": {"card": {"background_color": "surface_2", "border_radius": "1mm", "padding": "1mm"},
-                    "alt": {"background_color": "ok", "border_radius": 0}},
+         "classes": {"card": {"background-color": "surface-2", "border-radius": "1mm", "padding": "1mm"},
+                    "alt": {"background-color": "ok", "border-radius": 0}},
          "root": {"type": "col", "width": "fill", "height": "fill", "gap": "2mm",
                   "padding": "2mm", "children": nodes}}
     if inline is None:
@@ -106,36 +106,37 @@ def png_hash(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def tooling_draws_panel_format(tmp, migrated, wire):
-    """The example tooling converts a kebab-case document before drawing it (FMT-25): `render.sh` and panelformat give the wire twin's pixels."""
-    src = tmp / "kebab.lumi.json"
+def tooling_draws_panel_format(scratch, migrated, styled):
+    """The example tooling moves paint on a node into `style` before drawing (FMT-25): `render.sh` and panelformat give the styled twin's pixels."""
+    src = scratch / "kebab.lumi.json"
     src.write_text(json.dumps(migrated))
     drawn = panelformat.emitted(src)
     if drawn == src:
-        fail("panelformat leaves a kebab-case document as written")
+        fail("panelformat leaves paint on a node as written")
         return
-    twin = tmp / "wire.lumi.json"
-    twin.write_text(json.dumps(wire))
+    twin = scratch / "styled.lumi.json"
+    twin.write_text(json.dumps(styled))
     args = ["--size", "320x240", "--dpi", "150", "--shape", "rect", "--display", "colour", "--tick", "0"]
-    want = tmp / "want.png"
+    want = scratch / "want.png"
     subprocess.run([str(BIN), "--doc", str(twin), *args, "--out", str(want)], check=True, capture_output=True)
-    root = tmp / "tree"   # render.sh finds the examples, the harness and the checker from its own place
+    root = scratch / "tree"   # render.sh finds the examples, the harness and the checker from its own place
     (root / "lumilang" / "examples" / "kebab").mkdir(parents=True)
     shutil.copy(HERE / "examples" / "render.sh", root / "lumilang" / "examples" / "render.sh")
     shutil.copy(src, root / "lumilang" / "examples" / "kebab" / "kebab.lumi.json")
     (root / "lumilang" / "examples" / "kebab" / "renders.conf").write_text("320x240 colour 0\n")
     (root / "lumilang" / "render_harness").symlink_to(HERE / "render_harness")
+    (root / "lumilang" / "panelformat.py").symlink_to(HERE / "panelformat.py")
     (root / "node_modules").symlink_to(HERE.parent / "node_modules")
     done = subprocess.run(["sh", str(root / "lumilang" / "examples" / "render.sh"), "kebab"], capture_output=True, text=True)
     got = root / "lumilang" / "examples" / "kebab" / "kebab.png"
     if done.returncode or not got.exists():
-        fail(f"render.sh did not draw a kebab-case document: {done.stderr.strip()}")
+        fail(f"render.sh did not draw paint on a node: {done.stderr.strip()}")
     elif png_hash(got) != png_hash(want):
-        fail("render.sh draws a kebab-case document other than its wire twin")
-    direct = tmp / "direct.png"
+        fail("render.sh draws paint on a node other than its styled twin")
+    direct = scratch / "direct.png"
     subprocess.run([str(BIN), "--doc", str(src), *args, "--out", str(direct)], check=True, capture_output=True)
     if png_hash(direct) == png_hash(want):
-        fail("the renderer reads kebab-case itself: the tooling's conversion proves nothing")
+        fail("the renderer reads paint on a node itself: the tooling's move proves nothing")
 
 
 def sendable(tmp, name, document, want=0):
@@ -181,7 +182,7 @@ def main():
     migrated, _ = on_the_node(tmp, "tooling", pairs[0][1])
     tooling_draws_panel_format(tmp, migrated, pairs[0][1])
     bad = copy.deepcopy(doc(True))
-    bad["root"]["children"][0]["style"] = {"background_color": "surface_3", "type": "row"}
+    bad["root"]["children"][0]["style"] = {"background-color": "surface-3", "type": "row"}
     sendable(tmp, "refused", bad, want=1)
     print(f"test_inline_style: {len(FAILS)} failure(s)" if FAILS else "test_inline_style: ok")
     return 1 if FAILS else 0

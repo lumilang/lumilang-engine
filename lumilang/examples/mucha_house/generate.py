@@ -29,45 +29,45 @@ C = dict(
 )
 CL = {}
 def fill(name, col, **kw):
-    CL[name] = {"fill_color": col, **kw}; return name
+    CL[name] = {"fill-color": col, **kw}; return name
 def bgc(name, col, **kw):
-    CL[name] = {"background_color": col, **kw}; return name
+    CL[name] = {"background-color": col, **kw}; return name
 def stroke(name, col, **kw):
-    CL[name] = {"stroke_color": col, **kw}; return name
+    CL[name] = {"stroke-color": col, **kw}; return name
 
 # polygon fills
 for k in ["parch", "cream", "parch2", "gold", "gold_l", "gold_d", "brown", "auburn", "rose", "rose_l",
           "rose_d", "sage", "sage_l", "sage_d", "lav", "lav_l", "sky", "coral", "quiet", "quiet_d", "ink2"]:
     fill("f_" + k, C[k])
-CL["f_roof"] = {"fill_color": C["rose_d"], "stroke_color": C["brown"], "stroke_width": 2}
-CL["f_wall"] = {"fill_color": C["cream"], "stroke_color": C["brown"], "stroke_width": 2}
-CL["f_garage"] = {"fill_color": C["parch2"], "stroke_color": C["brown"], "stroke_width": 2}
-CL["f_leaf"] = {"fill_color": C["sage"], "stroke_color": C["sage_d"], "stroke_width": 1}
-CL["f_petal_r"] = {"fill_color": C["rose_l"], "stroke_color": C["rose_d"], "stroke_width": 1}
-CL["f_petal_l"] = {"fill_color": C["lav_l"], "stroke_color": C["lav"], "stroke_width": 1}
-CL["f_petal_g"] = {"fill_color": C["gold_l"], "stroke_color": C["gold_d"], "stroke_width": 1}
-CL["f_pv"] = {"fill_color": "#5d6f86", "stroke_color": C["gold"], "stroke_width": 1}
-CL["f_pvq"] = {"fill_color": C["quiet_d"], "stroke_color": C["quiet_d"], "stroke_width": 1}
-CL["f_car"] = {"fill_color": C["lav"], "stroke_color": C["brown"], "stroke_width": 2}
-CL["f_carq"] = {"fill_color": C["quiet"], "stroke_color": C["quiet_d"], "stroke_width": 2}
-CL["f_hp"] = {"fill_color": C["sage_l"], "stroke_color": C["brown"], "stroke_width": 2}
-CL["f_hpq"] = {"fill_color": C["quiet"], "stroke_color": C["quiet_d"], "stroke_width": 2}
-CL["f_inv"] = {"fill_color": C["sage_l"], "stroke_color": C["brown"], "stroke_width": 2}
-CL["f_invq"] = {"fill_color": C["quiet"], "stroke_color": C["quiet_d"], "stroke_width": 2}
-CL["f_win"] = {"fill_color": C["sky"], "stroke_color": C["gold_d"], "stroke_width": 1}
-CL["f_win_warm"] = {"fill_color": C["gold_l"], "stroke_color": C["gold_d"], "stroke_width": 1}
+CL["f_roof"] = {"fill-color": C["rose_d"], "stroke-color": C["brown"], "stroke-width": 2}
+CL["f_wall"] = {"fill-color": C["cream"], "stroke-color": C["brown"], "stroke-width": 2}
+CL["f_garage"] = {"fill-color": C["parch2"], "stroke-color": C["brown"], "stroke-width": 2}
+CL["f_leaf"] = {"fill-color": C["sage"], "stroke-color": C["sage_d"], "stroke-width": 1}
+CL["f_petal_r"] = {"fill-color": C["rose_l"], "stroke-color": C["rose_d"], "stroke-width": 1}
+CL["f_petal_l"] = {"fill-color": C["lav_l"], "stroke-color": C["lav"], "stroke-width": 1}
+CL["f_petal_g"] = {"fill-color": C["gold_l"], "stroke-color": C["gold_d"], "stroke-width": 1}
+CL["f_pv"] = {"fill-color": "#5d6f86", "stroke-color": C["gold"], "stroke-width": 1}
+CL["f_pvq"] = {"fill-color": C["quiet_d"], "stroke-color": C["quiet_d"], "stroke-width": 1}
+CL["f_car"] = {"fill-color": C["lav"], "stroke-color": C["brown"], "stroke-width": 2}
+CL["f_carq"] = {"fill-color": C["quiet"], "stroke-color": C["quiet_d"], "stroke-width": 2}
+CL["f_hp"] = {"fill-color": C["sage_l"], "stroke-color": C["brown"], "stroke-width": 2}
+CL["f_hpq"] = {"fill-color": C["quiet"], "stroke-color": C["quiet_d"], "stroke-width": 2}
+CL["f_inv"] = {"fill-color": C["sage_l"], "stroke-color": C["brown"], "stroke-width": 2}
+CL["f_invq"] = {"fill-color": C["quiet"], "stroke-color": C["quiet_d"], "stroke-width": 2}
+CL["f_win"] = {"fill-color": C["sky"], "stroke-color": C["gold_d"], "stroke-width": 1}
+CL["f_win_warm"] = {"fill-color": C["gold_l"], "stroke-color": C["gold_d"], "stroke-width": 1}
 # box fills
 for k in ["parch", "cream", "gold", "gold_l", "gold_d", "brown", "rose", "rose_l", "rose_d", "sage",
           "sage_l", "sage_d", "lav", "lav_l", "sky", "quiet", "quiet_d", "auburn", "coral", "ink2"]:
     bgc("b_" + k, C[k])
-CL["round"] = {"border_radius": 512}
-CL["ring_gold"] = {"background_color": C["gold_l"], "border_color": C["brown"], "border_width": 2, "border_radius": 512}
-CL["ring_cream"] = {"background_color": C["cream"], "border_color": C["gold_d"], "border_width": 1, "border_radius": 512}
-CL["ring_in"] = {"background_color": C["sky"], "border_color": C["gold"], "border_width": 2, "border_radius": 512}
-CL["dot_g"] = {"background_color": C["gold_d"], "border_radius": 512}
-CL["dot_r"] = {"background_color": C["rose_d"], "border_radius": 512}
-CL["dot_s"] = {"background_color": C["sage_d"], "border_radius": 512}
-CL["dot_c"] = {"background_color": C["cream"], "border_color": C["gold_d"], "border_width": 1, "border_radius": 512}
+CL["round"] = {"border-radius": 512}
+CL["ring_gold"] = {"background-color": C["gold_l"], "border-color": C["brown"], "border-width": 2, "border-radius": 512}
+CL["ring_cream"] = {"background-color": C["cream"], "border-color": C["gold_d"], "border-width": 1, "border-radius": 512}
+CL["ring_in"] = {"background-color": C["sky"], "border-color": C["gold"], "border-width": 2, "border-radius": 512}
+CL["dot_g"] = {"background-color": C["gold_d"], "border-radius": 512}
+CL["dot_r"] = {"background-color": C["rose_d"], "border-radius": 512}
+CL["dot_s"] = {"background-color": C["sage_d"], "border-radius": 512}
+CL["dot_c"] = {"background-color": C["cream"], "border-color": C["gold_d"], "border-width": 1, "border-radius": 512}
 # lines
 stroke("l_brown", C["brown"]); stroke("l_gold", C["gold"]); stroke("l_gold_d", C["gold_d"])
 stroke("l_auburn", C["auburn"]); stroke("l_sage", C["sage_d"]); stroke("l_rose", C["rose_d"])
@@ -84,15 +84,15 @@ CL["t_znum"] = {"font": "numeral", "color": C["ink"]}
 CL["t_zcap"] = {"font": "caption", "color": C["ink2"]}
 CL["t_zun"] = {"font": "title", "color": C["ink"]}
 # cartouches (reading plates) and header pieces
-CL["plate"] = {"background_color": C["cream"], "border_color": C["gold"], "border_width": 1,
-               "border_radius": 6, "padding": "0.6mm"}
-CL["tab"] = {"background_color": C["cream"], "border_color": C["gold"], "border_width": 2, "border_radius": 22,
-             "while": [{"state": "pressed", "background_color": C["rose_l"]}]}
-CL["tab_on"] = {"background_color": C["gold_l"], "border_color": C["brown"]}
-CL["hero_ok"] = {"background_color": C["exp"], "border_color": C["gold_l"], "border_width": 2, "border_radius": 22}
-CL["hero_bad"] = {"background_color": C["imp"], "border_color": C["gold_l"], "border_width": 2, "border_radius": 22}
-CL["medal"] = {"background_color": C["cream"], "border_color": C["gold"], "border_width": 2, "border_radius": 22}
-CL["bay"] = {"border_color": C["ink2"], "border_width": 1, "border_radius": 4}
+CL["plate"] = {"background-color": C["cream"], "border-color": C["gold"], "border-width": 1,
+               "border-radius": 6, "padding": "0.6mm"}
+CL["tab"] = {"background-color": C["cream"], "border-color": C["gold"], "border-width": 2, "border-radius": 22,
+             "while": [{"state": "pressed", "background-color": C["rose_l"]}]}
+CL["tab_on"] = {"background-color": C["gold_l"], "border-color": C["brown"]}
+CL["hero_ok"] = {"background-color": C["exp"], "border-color": C["gold_l"], "border-width": 2, "border-radius": 22}
+CL["hero_bad"] = {"background-color": C["imp"], "border-color": C["gold_l"], "border-width": 2, "border-radius": 22}
+CL["medal"] = {"background-color": C["cream"], "border-color": C["gold"], "border-width": 2, "border-radius": 22}
+CL["bay"] = {"border-color": C["ink2"], "border-width": 1, "border-radius": 4}
 
 
 def view_cls(v, on, off):
@@ -105,9 +105,9 @@ def poly(p, cls, hidden=None):
     return n
 
 def line(p, cls, w, hidden=None):
-    n = {"type": "line", "points": pts(p), "class": cls, "style": {"stroke_width": w}}
-    if hidden is not None: n["hidden"] = hidden
-    return n
+    line_node = {"type": "line", "points": pts(p), "class": cls, "style": {"stroke-width": w}}
+    if hidden is not None: line_node["hidden"] = hidden
+    return line_node
 
 def rbox(x0, y0, x1, y1, cls, hidden=None):
     """Axis box in px on the base board, sized in whole percent (scales with the board)."""
@@ -212,7 +212,7 @@ for i in range(20):        # gold beads in the outer band
 halo2 = []
 for i in range(24):        # spokes in the cream band, Mucha's segmented nimbus
     a = math.radians(i * 15)
-    halo2.append({"type": "line", "class": "l_gold", "style": {"stroke_width": 1},
+    halo2.append({"type": "line", "class": "l_gold", "style": {"stroke-width": 1},
                   "points": [lp(50 + 34 * math.cos(a), 50 + 34 * math.sin(a)),
                              lp(50 + 43 * math.cos(a), 50 + 43 * math.sin(a))]})
 halo3 = [circ(50, 50, 52, "ring_cream"), circ(50, 50, 40, "ring_in")]
@@ -224,9 +224,9 @@ HALO = [sq_group("halo_a", *HALO_C, HALO_D, halo), sq_group("halo_b", *HALO_C, H
 
 # ------------------------------------------------------------------ flowing hair: whiplash strands around the nimbus
 HAIR_S = 280            # square group around the nimbus centre, px on the base board
-CL["f_hair_a"] = {"fill_color": "#a3593a"}
-CL["f_hair_b"] = {"fill_color": "#c4844c"}
-CL["f_hair_c"] = {"fill_color": "#8a4630"}
+CL["f_hair_a"] = {"fill-color": "#a3593a"}
+CL["f_hair_b"] = {"fill-color": "#c4844c"}
+CL["f_hair_c"] = {"fill-color": "#8a4630"}
 def strand(a0, a1, r0, r1, waves, cls, w, curl=8, amp=5, n=8):
     """A strand of hair around the nimbus, a0 -> a1 degrees, radius r0 -> r1 with a whiplash wave,
     ending in a spiral curl of radius `curl` that turns outward."""
@@ -250,12 +250,12 @@ def strand(a0, a1, r0, r1, waves, cls, w, curl=8, amp=5, n=8):
             rr = curl * (1 - k / 10)
             xy.append((cx_ + rr * math.cos(ang), cy_ + rr * math.sin(ang)))
     pts_ = [lp(50 + x * 100 / HAIR_S, 50 + y * 100 / HAIR_S) for x, y in xy]
-    return {"type": "line", "class": cls, "style": {"stroke_width": w}, "points": pts_}
+    return {"type": "line", "class": cls, "style": {"stroke-width": w}, "points": pts_}
 
 # left: a long fall of hair from the crown down the left of the nimbus, strands of
 # auburn, honey and brown flowing together and flicking out into curls at different heights
-CL["l_hair_a"] = {"stroke_color": "#9a5235"}
-CL["l_hair_b"] = {"stroke_color": "#c98d4f"}
+CL["l_hair_a"] = {"stroke-color": "#9a5235"}
+CL["l_hair_b"] = {"stroke-color": "#c98d4f"}
 hair = [
     strand(-80, -150, 99, 106, 3, "l_hair_a", 4, 7),
     strand(-82, -164, 103, 112, 3, "l_hair_b", 3, 7),
@@ -359,15 +359,15 @@ def capsule(gid, box, on, off, view):
     return {"type": "box", "id": gid, "at": P((x0 + x1) / 2, (y0 + y1) / 2),
             "width": f"{round((x1 - x0) * 100 / W)}%", "height": f"{round((y1 - y0) * 100 / H)}%",
             "class": ["cap_base", {"$": "view", "eq": view, "then": on, "else": off}], "padding": 0}
-CL["cap_base"] = {"border_radius": 8, "border_width": 2}
-CL["bat_on"] = {"background_color": C["cream"], "border_color": C["brown"]}
-CL["tank_on"] = {"background_color": C["rose_l"], "border_color": C["brown"]}
-CL["dev_off"] = {"background_color": C["quiet"], "border_color": C["quiet_d"]}
+CL["cap_base"] = {"border-radius": 8, "border-width": 2}
+CL["bat_on"] = {"background-color": C["cream"], "border-color": C["brown"]}
+CL["tank_on"] = {"background-color": C["rose_l"], "border-color": C["brown"]}
+CL["dev_off"] = {"background-color": C["quiet"], "border-color": C["quiet_d"]}
 bat = capsule("battery", BAT, "bat_on", "dev_off", 0)
 bat["children"] = [{"type": "box", "id": "bat_lvl", "class": "bat_fill", "width": "fill",
                     "height": {"expr": "bat_pct * 1%"}, "at": {"x": 50, "y": {"expr": "100 - bat_pct / 2"}},
                     "hidden": {"$": "view", "ne": 0}}]
-CL["bat_fill"] = {"background_color": C["sage"], "border_radius": 6}
+CL["bat_fill"] = {"background-color": C["sage"], "border-radius": 6}
 tank = capsule("tank", TANK, "tank_on", "dev_off", 1)
 tank["children"] = [{"type": "box", "id": "tank_band", "class": "b_coral", "width": "fill", "height": "30%",
                      "at": [50, 80], "hidden": {"$": "view", "ne": 1}}]
@@ -413,11 +413,11 @@ GARAGE = groups("garage", garage)
 WB = (370, 240, 380, 266)
 wallbox = {"type": "box", "id": "wallbox", "at": P(370, 263), "width": "3%", "height": "18%",
            "class": ["wb_base", {"$": "view", "eq": 0, "then": "wb_on", "else": "dev_off"}]}
-CL["wb_base"] = {"border_radius": 7, "border_width": 2, "padding": 0}
+CL["wb_base"] = {"border-radius": 7, "border-width": 2, "padding": 0}
 wallbox["children"] = [{"type": "box", "id": "wb_face", "class": ["wb_face"], "width": "60%", "height": "16%", "at": [50, 22],
                         "hidden": {"$": "view", "ne": 0}}]
-CL["wb_face"] = {"background_color": C["brown"], "border_radius": 2}
-CL["wb_on"] = {"background_color": C["gold_l"], "border_color": C["brown"]}
+CL["wb_face"] = {"background-color": C["brown"], "border-radius": 2}
+CL["wb_on"] = {"background-color": C["gold_l"], "border-color": C["brown"]}
 
 car_on = {"$": "view", "eq": 0, "then": "f_car", "else": "f_carq"}
 body = [(400 + (x - 392) * 70 / 74, y) for x, y in [(392, 284), (392, 274), (398, 268), (410, 266), (420, 256), (432, 252), (446, 252), (456, 258),
@@ -430,7 +430,7 @@ def wheel(gid, x):
     ch = [circ(50, 50, 96, view_cls(0, "dot_c", "b_quiet") + ["round"])]
     for i in range(6):
         a = math.radians(i * 60)
-        ch.append({"type": "line", "class": view_cls(0, "l_gold_d", "l_quiet"), "style": {"stroke_width": 1},
+        ch.append({"type": "line", "class": view_cls(0, "l_gold_d", "l_quiet"), "style": {"stroke-width": 1},
                    "points": [lp(50, 50), lp(50 + 40 * math.cos(a), 50 + 40 * math.sin(a))]})
     ch.append(circ(50, 50, 30, view_cls(0, "dot_r", "b_quiet") + ["round"]))
     return sq_group(gid, x, 284, 14, ch, hidden={"$": "ev_present", "eq": 0})
@@ -459,8 +459,8 @@ def flow(fid, path, key, heads, kind, gate):
     ch += heads
     return {"type": "shapes", "id": fid, "width": "100%", "height": "100%", "at": [50, 50],
             "hidden": {"expr": gate}, "children": ch}
-CL["hd_e"] = {"fill_color": C["gold_l"], "stroke_color": C["brown"], "stroke_width": 1}
-CL["hd_h"] = {"fill_color": C["coral"], "stroke_color": C["coral_d"], "stroke_width": 1}
+CL["hd_e"] = {"fill-color": C["gold_l"], "stroke-color": C["brown"], "stroke-width": 1}
+CL["hd_h"] = {"fill-color": C["coral"], "stroke-color": C["coral_d"], "stroke-width": 1}
 
 f_pv = flow("f_pv", [(275, 144), (275, 170)], "pv_kw", [head((275, 171), 90, "hd_e")], "e", "pv_kw < 0.05")
 home_path = [(256, 204), (240, 204)] + curve((240, 204), (240, 204), (240, 212), (240, 222), 4)[1:] + [(240, 262)]
@@ -560,7 +560,7 @@ root_children = [c for c in root_children if c is not None]
 
 doc = {"lumilang": 1, "id": "mucha_house", "classes": CL,
        "root": {"type": "box", "id": "scene", "width": "fill", "height": "fill", "padding": 0,
-                "style": {"background_color": C["parch"]}, "children": root_children}}
+                "style": {"background-color": C["parch"]}, "children": root_children}}
 
 def pad0(o):
     if isinstance(o, dict):

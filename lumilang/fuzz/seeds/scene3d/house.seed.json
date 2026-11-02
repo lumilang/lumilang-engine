@@ -2,28 +2,28 @@
  "lumilang": 1,
  "classes": {
   "wall": {
-   "fill_color": "#888888"
+   "fill-color": "#888888"
   },
   "wall0": {
-   "fill_color": "#000000"
+   "fill-color": "#000000"
   },
   "wall1": {
-   "fill_color": "#1e1e1e"
+   "fill-color": "#1e1e1e"
   },
   "wall2": {
-   "fill_color": "#3c3c3c"
+   "fill-color": "#3c3c3c"
   },
   "wall3": {
-   "fill_color": "#5a5a5a"
+   "fill-color": "#5a5a5a"
   },
   "wall4": {
-   "fill_color": "#787878"
+   "fill-color": "#787878"
   },
   "roof": {
-   "fill_color": "#aa3322"
+   "fill-color": "#aa3322"
   },
   "door": {
-   "fill_color": "#332211"
+   "fill-color": "#332211"
   },
   "trace": {
    "line_color": "#00ff00",
@@ -43,7 +43,7 @@
     "min": -3600,
     "max": 3600,
     "step": 1,
-    "direction": "to_right",
+    "direction": "to-right",
     "travel": "200mm"
    }
   },
@@ -96,7 +96,7 @@
        {
         "type": "face",
         "class": "door",
-        "on_face": 1,
+        "on-face": 1,
         "points": [
          [
           -1,

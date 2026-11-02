@@ -465,7 +465,7 @@ two answers, in order:
 2. **Claim the rectangle back**, on a node whose drag really needs the edge:
 
    ```json
-   { "type": "slider", "id": "balance", "width": "fill", "touch_action": "none" }
+   { "type": "slider", "id": "balance", "width": "fill", "touch-action": "none" }
    ```
 
    **Never the top.** Left, right and bottom may be claimed, over the node's

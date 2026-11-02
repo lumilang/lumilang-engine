@@ -1,7 +1,7 @@
 {
   "lumilang": 1,
   "id": "ha_widgets_camera",
-  "use": { "ha": "ha@2" },
+  "use": { "ha": "ha@3" },
   "root": {
     "type": "col",
     "padding": "2mm",

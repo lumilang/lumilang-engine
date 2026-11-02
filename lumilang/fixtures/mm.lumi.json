@@ -1,6 +1,6 @@
 {
   "lumilang": 1, "id": "fx_mm",
-  "classes": { "key": { "background_color": "surface_1", "border_radius": "1.5mm", "border_color": "muted", "border_width": "0.3mm", "padding": "1mm", "font": "body", "color": "fg" } },
+  "classes": { "key": { "background-color": "surface-1", "border-radius": "1.5mm", "border-color": "muted", "border-width": "0.3mm", "padding": "1mm", "font": "body", "color": "fg" } },
   "root": { "type": "col", "width": "fill", "height": "fill", "padding": "2mm", "gap": "2mm",
     "children": [
       { "type": "label", "width": "fill", "text": "7 mm keys, 2 mm gaps, 1.5 mm radius" },

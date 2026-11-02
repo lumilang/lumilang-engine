@@ -2,328 +2,328 @@
   "lumilang": 1,
   "id": "lowpoly_house",
   "classes": {
-    "sun0": { "fill_color": "#ffc24a" },
-    "sun1": { "fill_color": "#ffcd5a" },
-    "sun2": { "fill_color": "#ffd978" },
-    "sun3": { "fill_color": "#ffe9a8" },
-    "cl_ffffff": { "fill_color": "#ffffff" },
-    "cl_eef0f7": { "fill_color": "#eef0f7" },
-    "cl_d6dbe8": { "fill_color": "#d6dbe8" },
-    "cl_e4e8f1": { "fill_color": "#e4e8f1" },
-    "hz1_a7b2cb": { "fill_color": "#a7b2cb" },
-    "hz1_acb6cd": { "fill_color": "#acb6cd" },
-    "hz1_a9b4cf": { "fill_color": "#a9b4cf" },
-    "hz1_a0abc5": { "fill_color": "#a0abc5" },
-    "hz1_afbad1": { "fill_color": "#afbad1" },
-    "hz1_9ea8c0": { "fill_color": "#9ea8c0" },
-    "hz1_a3aec8": { "fill_color": "#a3aec8" },
-    "hz1_a1abc4": { "fill_color": "#a1abc4" },
-    "hz1_b5c0d9": { "fill_color": "#b5c0d9" },
-    "hz1_9ea9c1": { "fill_color": "#9ea9c1" },
-    "hz1_96a0b6": { "fill_color": "#96a0b6" },
-    "hz2_86ad85": { "fill_color": "#86ad85" },
-    "hz2_8eb582": { "fill_color": "#8eb582" },
-    "hz2_9bbc88": { "fill_color": "#9bbc88" },
-    "hz2_a0c28c": { "fill_color": "#a0c28c" },
-    "hz2_93bb85": { "fill_color": "#93bb85" },
-    "hz2_8ab07e": { "fill_color": "#8ab07e" },
-    "hz2_86aa7b": { "fill_color": "#86aa7b" },
-    "hz2_89b389": { "fill_color": "#89b389" },
-    "hz2_96b685": { "fill_color": "#96b685" },
-    "hz2_81a782": { "fill_color": "#81a782" },
-    "hz3_7cac65": { "fill_color": "#7cac65" },
-    "hz3_8ab45b": { "fill_color": "#8ab45b" },
-    "hz3_71a16a": { "fill_color": "#71a16a" },
-    "hz3_8cb46d": { "fill_color": "#8cb46d" },
-    "hz3_84ad58": { "fill_color": "#84ad58" },
-    "hz3_86ad69": { "fill_color": "#86ad69" },
-    "hz3_77a561": { "fill_color": "#77a561" },
-    "hz3_91bc5f": { "fill_color": "#91bc5f" },
-    "lawn_a_95": { "fill_color": "#83b04c" },
-    "lawn_b_95": { "fill_color": "#8bb753" },
-    "lawn_c_95": { "fill_color": "#7aa747" },
-    "lawn_a_35": { "fill_color": "#334629" },
-    "lawn_c_35": { "fill_color": "#304327" },
-    "lawn_b_35": { "fill_color": "#36492b" },
-    "trunk_85": { "fill_color": "#73563b" },
-    "trunk_95": { "fill_color": "#816043" },
-    "trunk_65": { "fill_color": "#573f2b" },
-    "leaf_a_40": { "fill_color": "#23412f" },
-    "leaf_a_80": { "fill_color": "#407b45" },
-    "leaf_a_100": { "fill_color": "#539957" },
-    "trunk_35": { "fill_color": "#322926" },
-    "leaf_a_35": { "fill_color": "#203b2b" },
-    "leaf_a_65": { "fill_color": "#326336" },
-    "leaf_c_40": { "fill_color": "#1d3b33" },
-    "pole_35": { "fill_color": "#372f2c" },
-    "pole_75": { "fill_color": "#705941" },
-    "roof_e_35": { "fill_color": "#202330" },
-    "garage_35": { "fill_color": "#525051" },
-    "wall_35": { "fill_color": "#575655" },
-    "reveal_75": { "fill_color": "#9d927f" },
-    "reveal_95": { "fill_color": "#c5b79f" },
-    "glass_35": { "fill_color": "#344353" },
-    "reveal_30": { "fill_color": "#424040" },
-    "sill_95": { "fill_color": "#ece6da" },
-    "sill_35": { "fill_color": "#595a5d" },
-    "sill_75": { "fill_color": "#bdb8b0" },
-    "reveal_35": { "fill_color": "#4b4947" },
-    "glass_75": { "fill_color": "#69849a" },
-    "glass_95": { "fill_color": "#85a6c0" },
-    "glass_55": { "fill_color": "#4b6177" },
-    "trim_95": { "fill_color": "#f3f2ee" },
-    "trim_75": { "fill_color": "#c3c2c0" },
-    "trim_35": { "fill_color": "#5c5e64" },
-    "l_gd": { "stroke_color": "#7c7f82", "stroke_width": 1 },
-    "pv_frame_35": { "fill_color": "#4d515b" },
-    "q_35": { "fill_color": "#41454e" },
-    "l_cell": { "stroke_color": "#5d7fc4", "stroke_width": 1 },
-    "l_cell_q": { "stroke_color": "#c4cad1", "stroke_width": 1 },
-    "inv_95": { "fill_color": "#e8e8e7" },
-    "q_95": { "fill_color": "#aaaeb1" },
-    "inv_75": { "fill_color": "#bababa" },
-    "q_75": { "fill_color": "#868a8e" },
-    "inv_35": { "fill_color": "#585b62" },
-    "inv_d_75": { "fill_color": "#2e3a44" },
-    "bat_95": { "fill_color": "#5a727f" },
-    "bat_75": { "fill_color": "#455a64" },
-    "bat_35": { "fill_color": "#24303b" },
-    "cell_off": { "fill_color": "#1c2830" },
-    "cell_on": { "fill_color": "#46e08a" },
-    "cell_on_q": { "fill_color": "#c9ced4" },
-    "tank_85": { "fill_color": "#cacdcd" },
-    "q_85": { "fill_color": "#989ca0" },
-    "tank_95": { "fill_color": "#e1e3e3" },
-    "tank_35": { "fill_color": "#555960" },
-    "tank_75": { "fill_color": "#b4b6b7" },
-    "tank_40": { "fill_color": "#60646b" },
-    "q_40": { "fill_color": "#494d56" },
-    "tank_b_100": { "fill_color": "#b8c3c5" },
-    "q_100": { "fill_color": "#b2b6ba" },
-    "tank_b_110": { "fill_color": "#c9d4d7" },
-    "q_110": { "fill_color": "#c2c7ca" },
-    "tank_b_75": { "fill_color": "#8b9497" },
-    "tank_b_105": { "fill_color": "#c1ccce" },
-    "q_105": { "fill_color": "#babfc2" },
-    "tank_b_90": { "fill_color": "#a7b1b3" },
-    "q_90": { "fill_color": "#a1a5a9" },
-    "hp_95": { "fill_color": "#e7e6e5" },
-    "hp_35": { "fill_color": "#585a61" },
-    "hp_75": { "fill_color": "#b9b9b8" },
-    "hp_d_35": { "fill_color": "#1e242e" },
-    "l_fan": { "stroke_color": "#8796a5", "stroke_width": 1 },
-    "bush_50": { "fill_color": "#30532f" },
-    "bush_35": { "fill_color": "#253f27" },
-    "bush_b_35": { "fill_color": "#28432a" },
-    "wbox_95": { "fill_color": "#3f4341" },
-    "wbox_75": { "fill_color": "#2f3332" },
-    "wbox_35": { "fill_color": "#1a1e25" },
-    "tyre_95": { "fill_color": "#393734" },
-    "tyre_35": { "fill_color": "#181a20" },
-    "tyre_105": { "fill_color": "#403e3a" },
-    "tyre_75": { "fill_color": "#2a2927" },
-    "car_35": { "fill_color": "#4f2428" },
-    "car_95": { "fill_color": "#d0524b" },
-    "car_75": { "fill_color": "#a63f3a" },
-    "car_40": { "fill_color": "#59272b" },
-    "car_g_40": { "fill_color": "#1b2333" },
-    "car_g_105": { "fill_color": "#445266" },
-    "light_f_75": { "fill_color": "#c3ba95" },
-    "hd_sun_l": { "fill_color": "#ffd54f" },
-    "hd_sun_d": { "fill_color": "#ffab00" },
-    "hd_sun_r": { "fill_color": "#8a5200" },
+    "sun0": { "fill-color": "#ffc24a" },
+    "sun1": { "fill-color": "#ffcd5a" },
+    "sun2": { "fill-color": "#ffd978" },
+    "sun3": { "fill-color": "#ffe9a8" },
+    "cl_ffffff": { "fill-color": "#ffffff" },
+    "cl_eef0f7": { "fill-color": "#eef0f7" },
+    "cl_d6dbe8": { "fill-color": "#d6dbe8" },
+    "cl_e4e8f1": { "fill-color": "#e4e8f1" },
+    "hz1_a7b2cb": { "fill-color": "#a7b2cb" },
+    "hz1_acb6cd": { "fill-color": "#acb6cd" },
+    "hz1_a9b4cf": { "fill-color": "#a9b4cf" },
+    "hz1_a0abc5": { "fill-color": "#a0abc5" },
+    "hz1_afbad1": { "fill-color": "#afbad1" },
+    "hz1_9ea8c0": { "fill-color": "#9ea8c0" },
+    "hz1_a3aec8": { "fill-color": "#a3aec8" },
+    "hz1_a1abc4": { "fill-color": "#a1abc4" },
+    "hz1_b5c0d9": { "fill-color": "#b5c0d9" },
+    "hz1_9ea9c1": { "fill-color": "#9ea9c1" },
+    "hz1_96a0b6": { "fill-color": "#96a0b6" },
+    "hz2_86ad85": { "fill-color": "#86ad85" },
+    "hz2_8eb582": { "fill-color": "#8eb582" },
+    "hz2_9bbc88": { "fill-color": "#9bbc88" },
+    "hz2_a0c28c": { "fill-color": "#a0c28c" },
+    "hz2_93bb85": { "fill-color": "#93bb85" },
+    "hz2_8ab07e": { "fill-color": "#8ab07e" },
+    "hz2_86aa7b": { "fill-color": "#86aa7b" },
+    "hz2_89b389": { "fill-color": "#89b389" },
+    "hz2_96b685": { "fill-color": "#96b685" },
+    "hz2_81a782": { "fill-color": "#81a782" },
+    "hz3_7cac65": { "fill-color": "#7cac65" },
+    "hz3_8ab45b": { "fill-color": "#8ab45b" },
+    "hz3_71a16a": { "fill-color": "#71a16a" },
+    "hz3_8cb46d": { "fill-color": "#8cb46d" },
+    "hz3_84ad58": { "fill-color": "#84ad58" },
+    "hz3_86ad69": { "fill-color": "#86ad69" },
+    "hz3_77a561": { "fill-color": "#77a561" },
+    "hz3_91bc5f": { "fill-color": "#91bc5f" },
+    "lawn_a_95": { "fill-color": "#83b04c" },
+    "lawn_b_95": { "fill-color": "#8bb753" },
+    "lawn_c_95": { "fill-color": "#7aa747" },
+    "lawn_a_35": { "fill-color": "#334629" },
+    "lawn_c_35": { "fill-color": "#304327" },
+    "lawn_b_35": { "fill-color": "#36492b" },
+    "trunk_85": { "fill-color": "#73563b" },
+    "trunk_95": { "fill-color": "#816043" },
+    "trunk_65": { "fill-color": "#573f2b" },
+    "leaf_a_40": { "fill-color": "#23412f" },
+    "leaf_a_80": { "fill-color": "#407b45" },
+    "leaf_a_100": { "fill-color": "#539957" },
+    "trunk_35": { "fill-color": "#322926" },
+    "leaf_a_35": { "fill-color": "#203b2b" },
+    "leaf_a_65": { "fill-color": "#326336" },
+    "leaf_c_40": { "fill-color": "#1d3b33" },
+    "pole_35": { "fill-color": "#372f2c" },
+    "pole_75": { "fill-color": "#705941" },
+    "roof_e_35": { "fill-color": "#202330" },
+    "garage_35": { "fill-color": "#525051" },
+    "wall_35": { "fill-color": "#575655" },
+    "reveal_75": { "fill-color": "#9d927f" },
+    "reveal_95": { "fill-color": "#c5b79f" },
+    "glass_35": { "fill-color": "#344353" },
+    "reveal_30": { "fill-color": "#424040" },
+    "sill_95": { "fill-color": "#ece6da" },
+    "sill_35": { "fill-color": "#595a5d" },
+    "sill_75": { "fill-color": "#bdb8b0" },
+    "reveal_35": { "fill-color": "#4b4947" },
+    "glass_75": { "fill-color": "#69849a" },
+    "glass_95": { "fill-color": "#85a6c0" },
+    "glass_55": { "fill-color": "#4b6177" },
+    "trim_95": { "fill-color": "#f3f2ee" },
+    "trim_75": { "fill-color": "#c3c2c0" },
+    "trim_35": { "fill-color": "#5c5e64" },
+    "l_gd": { "stroke-color": "#7c7f82", "stroke-width": 1 },
+    "pv_frame_35": { "fill-color": "#4d515b" },
+    "q_35": { "fill-color": "#41454e" },
+    "l_cell": { "stroke-color": "#5d7fc4", "stroke-width": 1 },
+    "l_cell_q": { "stroke-color": "#c4cad1", "stroke-width": 1 },
+    "inv_95": { "fill-color": "#e8e8e7" },
+    "q_95": { "fill-color": "#aaaeb1" },
+    "inv_75": { "fill-color": "#bababa" },
+    "q_75": { "fill-color": "#868a8e" },
+    "inv_35": { "fill-color": "#585b62" },
+    "inv_d_75": { "fill-color": "#2e3a44" },
+    "bat_95": { "fill-color": "#5a727f" },
+    "bat_75": { "fill-color": "#455a64" },
+    "bat_35": { "fill-color": "#24303b" },
+    "cell_off": { "fill-color": "#1c2830" },
+    "cell_on": { "fill-color": "#46e08a" },
+    "cell_on_q": { "fill-color": "#c9ced4" },
+    "tank_85": { "fill-color": "#cacdcd" },
+    "q_85": { "fill-color": "#989ca0" },
+    "tank_95": { "fill-color": "#e1e3e3" },
+    "tank_35": { "fill-color": "#555960" },
+    "tank_75": { "fill-color": "#b4b6b7" },
+    "tank_40": { "fill-color": "#60646b" },
+    "q_40": { "fill-color": "#494d56" },
+    "tank_b_100": { "fill-color": "#b8c3c5" },
+    "q_100": { "fill-color": "#b2b6ba" },
+    "tank_b_110": { "fill-color": "#c9d4d7" },
+    "q_110": { "fill-color": "#c2c7ca" },
+    "tank_b_75": { "fill-color": "#8b9497" },
+    "tank_b_105": { "fill-color": "#c1ccce" },
+    "q_105": { "fill-color": "#babfc2" },
+    "tank_b_90": { "fill-color": "#a7b1b3" },
+    "q_90": { "fill-color": "#a1a5a9" },
+    "hp_95": { "fill-color": "#e7e6e5" },
+    "hp_35": { "fill-color": "#585a61" },
+    "hp_75": { "fill-color": "#b9b9b8" },
+    "hp_d_35": { "fill-color": "#1e242e" },
+    "l_fan": { "stroke-color": "#8796a5", "stroke-width": 1 },
+    "bush_50": { "fill-color": "#30532f" },
+    "bush_35": { "fill-color": "#253f27" },
+    "bush_b_35": { "fill-color": "#28432a" },
+    "wbox_95": { "fill-color": "#3f4341" },
+    "wbox_75": { "fill-color": "#2f3332" },
+    "wbox_35": { "fill-color": "#1a1e25" },
+    "tyre_95": { "fill-color": "#393734" },
+    "tyre_35": { "fill-color": "#181a20" },
+    "tyre_105": { "fill-color": "#403e3a" },
+    "tyre_75": { "fill-color": "#2a2927" },
+    "car_35": { "fill-color": "#4f2428" },
+    "car_95": { "fill-color": "#d0524b" },
+    "car_75": { "fill-color": "#a63f3a" },
+    "car_40": { "fill-color": "#59272b" },
+    "car_g_40": { "fill-color": "#1b2333" },
+    "car_g_105": { "fill-color": "#445266" },
+    "light_f_75": { "fill-color": "#c3ba95" },
+    "hd_sun_l": { "fill-color": "#ffd54f" },
+    "hd_sun_d": { "fill-color": "#ffab00" },
+    "hd_sun_r": { "fill-color": "#8a5200" },
     "tg_use_t": {
-      "stroke_color": "#b2f1fa",
-      "stroke_width": 9,
-      "when": { "wide": { "stroke_width": 14 } }
+      "stroke-color": "#b2f1fa",
+      "stroke-width": 9,
+      "when": { "wide": { "stroke-width": 14 } }
     },
     "tr_use_t": {
-      "stroke_color": "#00566b",
-      "stroke_width": 5,
-      "when": { "wide": { "stroke_width": 8 } }
+      "stroke-color": "#00566b",
+      "stroke-width": 5,
+      "when": { "wide": { "stroke-width": 8 } }
     },
     "tb_use_t": {
-      "stroke_color": "#00b8d4",
-      "stroke_width": 3,
-      "when": { "wide": { "stroke_width": 4 } }
+      "stroke-color": "#00b8d4",
+      "stroke-width": 3,
+      "when": { "wide": { "stroke-width": 4 } }
     },
     "tc_use_t": {
-      "stroke_color": "#7ee8f7",
-      "stroke_width": 1,
-      "when": { "wide": { "stroke_width": 2 } }
+      "stroke-color": "#7ee8f7",
+      "stroke-width": 1,
+      "when": { "wide": { "stroke-width": 2 } }
     },
     "tg_use_m": {
-      "stroke_color": "#b2f1fa",
-      "stroke_width": 11,
-      "when": { "wide": { "stroke_width": 16 } }
+      "stroke-color": "#b2f1fa",
+      "stroke-width": 11,
+      "when": { "wide": { "stroke-width": 16 } }
     },
     "tr_use_m": {
-      "stroke_color": "#00566b",
-      "stroke_width": 7,
-      "when": { "wide": { "stroke_width": 10 } }
+      "stroke-color": "#00566b",
+      "stroke-width": 7,
+      "when": { "wide": { "stroke-width": 10 } }
     },
     "tb_use_m": {
-      "stroke_color": "#00b8d4",
-      "stroke_width": 5,
-      "when": { "wide": { "stroke_width": 8 } }
+      "stroke-color": "#00b8d4",
+      "stroke-width": 5,
+      "when": { "wide": { "stroke-width": 8 } }
     },
     "tc_use_m": {
-      "stroke_color": "#7ee8f7",
-      "stroke_width": 2,
-      "when": { "wide": { "stroke_width": 4 } }
+      "stroke-color": "#7ee8f7",
+      "stroke-width": 2,
+      "when": { "wide": { "stroke-width": 4 } }
     },
     "ts_use_m": {
-      "stroke_color": "#efffff",
-      "stroke_width": 1,
-      "when": { "wide": { "stroke_width": 2 } }
+      "stroke-color": "#efffff",
+      "stroke-width": 1,
+      "when": { "wide": { "stroke-width": 2 } }
     },
     "tg_use_k": {
-      "stroke_color": "#b2f1fa",
-      "stroke_width": 14,
-      "when": { "wide": { "stroke_width": 21 } }
+      "stroke-color": "#b2f1fa",
+      "stroke-width": 14,
+      "when": { "wide": { "stroke-width": 21 } }
     },
     "tr_use_k": {
-      "stroke_color": "#00566b",
-      "stroke_width": 10,
-      "when": { "wide": { "stroke_width": 15 } }
+      "stroke-color": "#00566b",
+      "stroke-width": 10,
+      "when": { "wide": { "stroke-width": 15 } }
     },
     "tb_use_k": {
-      "stroke_color": "#00b8d4",
-      "stroke_width": 8,
-      "when": { "wide": { "stroke_width": 12 } }
+      "stroke-color": "#00b8d4",
+      "stroke-width": 8,
+      "when": { "wide": { "stroke-width": 12 } }
     },
     "tc_use_k": {
-      "stroke_color": "#7ee8f7",
-      "stroke_width": 4,
-      "when": { "wide": { "stroke_width": 6 } }
+      "stroke-color": "#7ee8f7",
+      "stroke-width": 4,
+      "when": { "wide": { "stroke-width": 6 } }
     },
     "ts_use_k": {
-      "stroke_color": "#efffff",
-      "stroke_width": 2,
-      "when": { "wide": { "stroke_width": 3 } }
+      "stroke-color": "#efffff",
+      "stroke-width": 2,
+      "when": { "wide": { "stroke-width": 3 } }
     },
-    "hd_use_l": { "fill_color": "#7ee8f7" },
-    "hd_use_d": { "fill_color": "#00b8d4" },
-    "hd_use_r": { "fill_color": "#00566b" },
-    "hd_bat_l": { "fill_color": "#86efac" },
-    "hd_bat_d": { "fill_color": "#20c463" },
-    "hd_bat_r": { "fill_color": "#0f5a2c" },
-    "hd_grid_l": { "fill_color": "#a990ff" },
-    "hd_grid_d": { "fill_color": "#7048e8" },
-    "hd_grid_r": { "fill_color": "#2e1f7a" },
-    "glow_a": { "fill_color": "#ffc27a" },
-    "glow_b": { "fill_color": "#ffad5c" },
+    "hd_use_l": { "fill-color": "#7ee8f7" },
+    "hd_use_d": { "fill-color": "#00b8d4" },
+    "hd_use_r": { "fill-color": "#00566b" },
+    "hd_bat_l": { "fill-color": "#86efac" },
+    "hd_bat_d": { "fill-color": "#20c463" },
+    "hd_bat_r": { "fill-color": "#0f5a2c" },
+    "hd_grid_l": { "fill-color": "#a990ff" },
+    "hd_grid_d": { "fill-color": "#7048e8" },
+    "hd_grid_r": { "fill-color": "#2e1f7a" },
+    "glow_a": { "fill-color": "#ffc27a" },
+    "glow_b": { "fill-color": "#ffad5c" },
     "tg_heat_t": {
-      "stroke_color": "#ffc2a8",
-      "stroke_width": 9,
-      "when": { "wide": { "stroke_width": 14 } }
+      "stroke-color": "#ffc2a8",
+      "stroke-width": 9,
+      "when": { "wide": { "stroke-width": 14 } }
     },
     "tr_heat_t": {
-      "stroke_color": "#7a1d00",
-      "stroke_width": 5,
-      "when": { "wide": { "stroke_width": 8 } }
+      "stroke-color": "#7a1d00",
+      "stroke-width": 5,
+      "when": { "wide": { "stroke-width": 8 } }
     },
     "tb_heat_t": {
-      "stroke_color": "#ff5a1f",
-      "stroke_width": 3,
-      "when": { "wide": { "stroke_width": 4 } }
+      "stroke-color": "#ff5a1f",
+      "stroke-width": 3,
+      "when": { "wide": { "stroke-width": 4 } }
     },
     "tc_heat_t": {
-      "stroke_color": "#ff9f78",
-      "stroke_width": 1,
-      "when": { "wide": { "stroke_width": 2 } }
+      "stroke-color": "#ff9f78",
+      "stroke-width": 1,
+      "when": { "wide": { "stroke-width": 2 } }
     },
     "tg_heat_m": {
-      "stroke_color": "#ffc2a8",
-      "stroke_width": 11,
-      "when": { "wide": { "stroke_width": 16 } }
+      "stroke-color": "#ffc2a8",
+      "stroke-width": 11,
+      "when": { "wide": { "stroke-width": 16 } }
     },
     "tr_heat_m": {
-      "stroke_color": "#7a1d00",
-      "stroke_width": 7,
-      "when": { "wide": { "stroke_width": 10 } }
+      "stroke-color": "#7a1d00",
+      "stroke-width": 7,
+      "when": { "wide": { "stroke-width": 10 } }
     },
     "tb_heat_m": {
-      "stroke_color": "#ff5a1f",
-      "stroke_width": 5,
-      "when": { "wide": { "stroke_width": 8 } }
+      "stroke-color": "#ff5a1f",
+      "stroke-width": 5,
+      "when": { "wide": { "stroke-width": 8 } }
     },
     "tc_heat_m": {
-      "stroke_color": "#ff9f78",
-      "stroke_width": 2,
-      "when": { "wide": { "stroke_width": 4 } }
+      "stroke-color": "#ff9f78",
+      "stroke-width": 2,
+      "when": { "wide": { "stroke-width": 4 } }
     },
     "ts_heat_m": {
-      "stroke_color": "#fff1ea",
-      "stroke_width": 1,
-      "when": { "wide": { "stroke_width": 2 } }
+      "stroke-color": "#fff1ea",
+      "stroke-width": 1,
+      "when": { "wide": { "stroke-width": 2 } }
     },
     "tg_heat_k": {
-      "stroke_color": "#ffc2a8",
-      "stroke_width": 14,
-      "when": { "wide": { "stroke_width": 21 } }
+      "stroke-color": "#ffc2a8",
+      "stroke-width": 14,
+      "when": { "wide": { "stroke-width": 21 } }
     },
     "tr_heat_k": {
-      "stroke_color": "#7a1d00",
-      "stroke_width": 10,
-      "when": { "wide": { "stroke_width": 15 } }
+      "stroke-color": "#7a1d00",
+      "stroke-width": 10,
+      "when": { "wide": { "stroke-width": 15 } }
     },
     "tb_heat_k": {
-      "stroke_color": "#ff5a1f",
-      "stroke_width": 8,
-      "when": { "wide": { "stroke_width": 12 } }
+      "stroke-color": "#ff5a1f",
+      "stroke-width": 8,
+      "when": { "wide": { "stroke-width": 12 } }
     },
     "tc_heat_k": {
-      "stroke_color": "#ff9f78",
-      "stroke_width": 4,
-      "when": { "wide": { "stroke_width": 6 } }
+      "stroke-color": "#ff9f78",
+      "stroke-width": 4,
+      "when": { "wide": { "stroke-width": 6 } }
     },
     "ts_heat_k": {
-      "stroke_color": "#fff1ea",
-      "stroke_width": 2,
-      "when": { "wide": { "stroke_width": 3 } }
+      "stroke-color": "#fff1ea",
+      "stroke-width": 2,
+      "when": { "wide": { "stroke-width": 3 } }
     },
-    "hd_heat_l": { "fill_color": "#ff9f78" },
-    "hd_heat_d": { "fill_color": "#ff5a1f" },
-    "hd_heat_r": { "fill_color": "#7a1d00" },
+    "hd_heat_l": { "fill-color": "#ff9f78" },
+    "hd_heat_d": { "fill-color": "#ff5a1f" },
+    "hd_heat_r": { "fill-color": "#7a1d00" },
     "card": {
-      "background_color": "#ffffff",
-      "background_opacity": 92,
-      "border_radius": "1mm",
-      "border_color": "#d5dbe4",
-      "border_width": 1
+      "background-color": "#ffffff",
+      "background-opacity": 92,
+      "border-radius": "1mm",
+      "border-color": "#d5dbe4",
+      "border-width": 1
     },
-    "cshadow": { "background_color": "#1d2a3a", "opacity": 35, "border_radius": "1mm" },
-    "val": { "font": "label", "color": "#1b2333", "text_align": "end" },
+    "cshadow": { "background-color": "#1d2a3a", "opacity": 35, "border-radius": "1mm" },
+    "val": { "font": "label", "color": "#1b2333", "text-align": "end" },
     "unit": { "font": "caption", "color": "#5d6678" },
-    "lead": { "stroke_color": "#26324a", "stroke_width": 1 },
-    "lead_dot": { "fill_color": "#26324a" },
+    "lead": { "stroke-color": "#26324a", "stroke-width": 1 },
+    "lead_dot": { "fill-color": "#26324a" },
     "nm_use": { "font": "caption", "color": "#00728a" },
     "nm_heat": { "font": "caption", "color": "#c23a0b" },
     "tab": {
-      "background_color": "#24477d",
-      "border_radius": "1.5mm",
-      "border_color": "#3a64a3",
-      "border_width": 1,
-      "while": [{ "state": "pressed", "background_color": "#173360" }]
+      "background-color": "#24477d",
+      "border-radius": "1.5mm",
+      "border-color": "#3a64a3",
+      "border-width": 1,
+      "while": [{ "state": "pressed", "background-color": "#173360" }]
     },
-    "tab_on": { "background_color": "#fbfcfe", "border_color": "#ffffff" },
-    "tab_base": { "background_color": "#122a4f", "border_radius": "1.5mm" },
-    "tab_base_on": { "background_color": "#8fa3c2" },
+    "tab_on": { "background-color": "#fbfcfe", "border-color": "#ffffff" },
+    "tab_base": { "background-color": "#122a4f", "border-radius": "1.5mm" },
+    "tab_base_on": { "background-color": "#8fa3c2" },
     "tabt": { "font": "label", "color": "#dce7f8" },
     "tabt_on": { "font": "label", "color": "#16243d" },
     "hero": {
-      "background_color": "#ffffff",
-      "background_opacity": 94,
-      "border_radius": "1.5mm",
-      "border_color": "#d5dbe4",
-      "border_width": 1
+      "background-color": "#ffffff",
+      "background-opacity": 94,
+      "border-radius": "1.5mm",
+      "border-color": "#d5dbe4",
+      "border-width": 1
     },
-    "h_ok": { "font": "numeral", "color": "#16803c", "text_align": "end" },
-    "h_bad": { "font": "numeral", "color": "#c62828", "text_align": "end" },
+    "h_ok": { "font": "numeral", "color": "#16803c", "text-align": "end" },
+    "h_bad": { "font": "numeral", "color": "#c62828", "text-align": "end" },
     "ht_ok": { "font": "title", "color": "#16803c" },
     "ht_bad": { "font": "title", "color": "#c62828" },
-    "hz": { "font": "numeral", "color": "#c23a0b", "text_align": "end" },
+    "hz": { "font": "numeral", "color": "#c23a0b", "text-align": "end" },
     "hzu": { "font": "label", "color": "#c23a0b" },
     "hzl": { "font": "caption", "color": "#1b2333" },
     "lc_16803c": { "color": "#16803c" }
@@ -335,9 +335,9 @@
     "height": "fill",
     "padding": 0,
     "style": {
-      "background_color": "#4f7fc0",
-      "gradient_to": "#f4e4c8",
-      "gradient_direction": "to_bottom"
+      "background-color": "#4f7fc0",
+      "gradient-to": "#f4e4c8",
+      "gradient-direction": "to-bottom"
     },
     "children": [
       {
@@ -469,7 +469,7 @@
                   [8.09, 23.54],
                   [8.72, 24.83]
                 ],
-                "style": { "fill_color": "#fff8e6" }
+                "style": { "fill-color": "#fff8e6" }
               },
               {
                 "type": "polygon",
@@ -887,17 +887,17 @@
               {
                 "type": "polygon",
                 "points": [[84.24, 26.78], [74.99, 40.82], [75.94, 35.24]],
-                "style": { "fill_color": "#afbad6" }
+                "style": { "fill-color": "#afbad6" }
               },
               {
                 "type": "polygon",
                 "points": [[92.03, 31.37], [84.26, 37.11], [84.24, 26.78]],
-                "style": { "fill_color": "#9ba5bc" }
+                "style": { "fill-color": "#9ba5bc" }
               },
               {
                 "type": "polygon",
                 "points": [[66.23, 38.07], [57.62, 40.5], [68.44, 32.11]],
-                "style": { "fill_color": "#b2bdd5" }
+                "style": { "fill-color": "#b2bdd5" }
               },
               {
                 "type": "polygon",
@@ -912,7 +912,7 @@
               {
                 "type": "polygon",
                 "points": [[22.93, 38.21], [13.99, 39.03], [29.36, 29.66]],
-                "style": { "fill_color": "#a4aec7" }
+                "style": { "fill-color": "#a4aec7" }
               },
               {
                 "type": "polygon",
@@ -942,7 +942,7 @@
               {
                 "type": "polygon",
                 "points": [[92.47, 41.45], [84.26, 37.11], [92.03, 31.37]],
-                "style": { "fill_color": "#a5afc5" }
+                "style": { "fill-color": "#a5afc5" }
               },
               {
                 "type": "polygon",
@@ -972,7 +972,7 @@
               {
                 "type": "polygon",
                 "points": [[74.99, 40.82], [73.44, 45.23], [66.23, 38.07]],
-                "style": { "fill_color": "#9ba6be" }
+                "style": { "fill-color": "#9ba6be" }
               },
               {
                 "type": "polygon",
@@ -997,7 +997,7 @@
               {
                 "type": "polygon",
                 "points": [[84.26, 37.11], [83.33, 45.23], [74.99, 40.82]],
-                "style": { "fill_color": "#a5b1cb" }
+                "style": { "fill-color": "#a5b1cb" }
               },
               {
                 "type": "polygon",
@@ -1097,7 +1097,7 @@
               {
                 "type": "polygon",
                 "points": [[0, 40.34], [6.65, 37.43], [0, 40.33]],
-                "style": { "fill_color": "#8db88c" }
+                "style": { "fill-color": "#8db88c" }
               },
               {
                 "type": "polygon",
@@ -1137,7 +1137,7 @@
               {
                 "type": "polygon",
                 "points": [[85.67, 42.25], [77.7, 44.63], [78.53, 39.65]],
-                "style": { "fill_color": "#799c7b" }
+                "style": { "fill-color": "#799c7b" }
               },
               {
                 "type": "polygon",
@@ -1332,7 +1332,7 @@
               {
                 "type": "polygon",
                 "points": [[34.3, 43.99], [20.87, 48.47], [25.98, 43]],
-                "style": { "fill_color": "#618b5c" }
+                "style": { "fill-color": "#618b5c" }
               },
               {
                 "type": "polygon",
@@ -1342,7 +1342,7 @@
               {
                 "type": "polygon",
                 "points": [[50.9, 42.12], [38.27, 48.99], [43.24, 42.88]],
-                "style": { "fill_color": "#6b9459" }
+                "style": { "fill-color": "#6b9459" }
               },
               {
                 "type": "polygon",
@@ -1352,7 +1352,7 @@
               {
                 "type": "polygon",
                 "points": [[0, 45.62], [0.74, 46.05], [0, 46.18]],
-                "style": { "fill_color": "#719c5c" }
+                "style": { "fill-color": "#719c5c" }
               },
               {
                 "type": "polygon",
@@ -1372,12 +1372,12 @@
               {
                 "type": "polygon",
                 "points": [[100, 43.44], [100, 44.68], [96.13, 48.77], [93.95, 46.26]],
-                "style": { "fill_color": "#7bae73" }
+                "style": { "fill-color": "#7bae73" }
               },
               {
                 "type": "polygon",
                 "points": [[25.98, 43], [10.33, 48.85], [18.22, 46.5]],
-                "style": { "fill_color": "#3d4d39" }
+                "style": { "fill-color": "#3d4d39" }
               },
               {
                 "type": "polygon",
@@ -1432,7 +1432,7 @@
               {
                 "type": "polygon",
                 "points": [[38.27, 48.99], [29.16, 49.39], [43.24, 42.88]],
-                "style": { "fill_color": "#73945a" }
+                "style": { "fill-color": "#73945a" }
               },
               {
                 "type": "polygon",
@@ -2768,12 +2768,12 @@
               {
                 "type": "polygon",
                 "points": [[0, 97.41], [36.88, 75.96], [25.12, 72.29], [0, 81.7]],
-                "style": { "fill_color": "#c1b9ac" }
+                "style": { "fill-color": "#c1b9ac" }
               },
               {
                 "type": "polygon",
                 "points": [[40.84, 100], [59.08, 82.88], [53.9, 81.27], [27.36, 100]],
-                "style": { "fill_color": "#d0c3aa" }
+                "style": { "fill-color": "#d0c3aa" }
               }
             ]
           },
@@ -2800,7 +2800,7 @@
                   [33.32, 76.5],
                   [33.09, 76.78]
                 ],
-                "style": { "fill_color": "#4a4a4c" }
+                "style": { "fill-color": "#4a4a4c" }
               }
             ],
             "hidden": { "$": "ev_present", "eq": 0 }
@@ -2846,12 +2846,12 @@
               {
                 "type": "polygon",
                 "points": [[73.01, 63.01], [67.88, 62.05], [72.95, 46.68]],
-                "style": { "fill_color": "#4e9153" }
+                "style": { "fill-color": "#4e9153" }
               },
               {
                 "type": "polygon",
                 "points": [[77.75, 62.44], [73.01, 63.01], [72.95, 46.68]],
-                "style": { "fill_color": "#2d5b31" }
+                "style": { "fill-color": "#2d5b31" }
               },
               {
                 "type": "polygon",
@@ -2866,7 +2866,7 @@
               {
                 "type": "polygon",
                 "points": [[75.65, 53.73], [71.42, 53.71], [73.16, 38.68]],
-                "style": { "fill_color": "#376b3b" }
+                "style": { "fill-color": "#376b3b" }
               },
               {
                 "type": "polygon",
@@ -2917,7 +2917,7 @@
               {
                 "type": "polygon",
                 "points": [[53.23, 46.24], [49.59, 49.52], [51.45, 49.87]],
-                "style": { "fill_color": "#5ca760" }
+                "style": { "fill-color": "#5ca760" }
               },
               {
                 "type": "polygon",
@@ -2932,12 +2932,12 @@
               {
                 "type": "polygon",
                 "points": [[53.23, 46.24], [51.45, 49.87], [54.76, 49.89]],
-                "style": { "fill_color": "#4a8a4e" }
+                "style": { "fill-color": "#4a8a4e" }
               },
               {
                 "type": "polygon",
                 "points": [[54.76, 49.89], [51.45, 49.87], [53.08, 56.51], [56.06, 56.25]],
-                "style": { "fill_color": "#264832" }
+                "style": { "fill-color": "#264832" }
               },
               {
                 "type": "polygon",
@@ -3019,12 +3019,12 @@
               {
                 "type": "polygon",
                 "points": [[30.98, 54.17], [27.17, 54.64], [27.24, 42.94]],
-                "style": { "fill_color": "#1f4136" }
+                "style": { "fill-color": "#1f4136" }
               },
               {
                 "type": "polygon",
                 "points": [[27.17, 54.64], [23.73, 54.38], [27.24, 42.94]],
-                "style": { "fill_color": "#397452" }
+                "style": { "fill-color": "#397452" }
               },
               {
                 "type": "polygon",
@@ -3034,12 +3034,12 @@
               {
                 "type": "polygon",
                 "points": [[25.88, 48], [24.29, 47.77], [27.07, 37.07]],
-                "style": { "fill_color": "#41825c" }
+                "style": { "fill-color": "#41825c" }
               },
               {
                 "type": "polygon",
                 "points": [[29.03, 47.91], [25.88, 48], [27.07, 37.07]],
-                "style": { "fill_color": "#234c3e" }
+                "style": { "fill-color": "#234c3e" }
               },
               {
                 "type": "polygon",
@@ -3059,7 +3059,7 @@
               {
                 "type": "polygon",
                 "points": [[18.36, 34.48], [18.88, 34.5], [13.87, 34.67], [13.35, 34.65]],
-                "style": { "fill_color": "#312b29" }
+                "style": { "fill-color": "#312b29" }
               },
               {
                 "type": "polygon",
@@ -3079,7 +3079,7 @@
               {
                 "type": "polygon",
                 "points": [[80.78, 25.73], [80.55, 26.99], [45.81, 29.29], [46.1, 28.28]],
-                "style": { "fill_color": "#545665" }
+                "style": { "fill-color": "#545665" }
               },
               {
                 "type": "polygon",
@@ -3089,17 +3089,17 @@
               {
                 "type": "polygon",
                 "points": [[72.76, 39.96], [73.23, 22.12], [74.31, 22.57], [73.83, 39.9]],
-                "style": { "fill_color": "#452f2c" }
+                "style": { "fill-color": "#452f2c" }
               },
               {
                 "type": "polygon",
                 "points": [[72.76, 39.96], [69.83, 39.92], [70.23, 22.42], [73.23, 22.12]],
-                "style": { "fill_color": "#8f5841" }
+                "style": { "fill-color": "#8f5841" }
               },
               {
                 "type": "polygon",
                 "points": [[38.93, 58.49], [24.42, 56.09], [38.51, 53.14], [51.93, 54.79]],
-                "style": { "fill_color": "#d6ccba" }
+                "style": { "fill-color": "#d6ccba" }
               },
               {
                 "type": "polygon",
@@ -3109,7 +3109,7 @@
               {
                 "type": "polygon",
                 "points": [[39.21, 76.29], [24.97, 71.89], [24.42, 56.09], [38.93, 58.49]],
-                "style": { "fill_color": "#aba395" }
+                "style": { "fill-color": "#aba395" }
               },
               {
                 "type": "polygon",
@@ -3137,22 +3137,22 @@
               {
                 "type": "polygon",
                 "points": [[38.54, 56.96], [23, 54.57], [38.24, 51.69], [52.54, 53.28]],
-                "style": { "fill_color": "#74767f" }
+                "style": { "fill-color": "#74767f" }
               },
               {
                 "type": "polygon",
                 "points": [[38.57, 58.81], [38.54, 56.96], [52.54, 53.28], [52.54, 54.79]],
-                "style": { "fill_color": "#2e313b" }
+                "style": { "fill-color": "#2e313b" }
               },
               {
                 "type": "polygon",
                 "points": [[38.57, 58.81], [23.06, 56.19], [23, 54.57], [38.54, 56.96]],
-                "style": { "fill_color": "#5b5c64" }
+                "style": { "fill-color": "#5b5c64" }
               },
               {
                 "type": "polygon",
                 "points": [[73.03, 45.33], [40.05, 43.79], [53.67, 42.66], [81.8, 43.62]],
-                "style": { "fill_color": "#e6dac5" }
+                "style": { "fill-color": "#e6dac5" }
               },
               {
                 "type": "polygon",
@@ -3162,7 +3162,7 @@
               {
                 "type": "polygon",
                 "points": [[71.91, 86.96], [40.53, 77.16], [40.05, 43.79], [73.03, 45.33]],
-                "style": { "fill_color": "#b8af9e" }
+                "style": { "fill-color": "#b8af9e" }
               },
               {
                 "type": "polygon",
@@ -3437,7 +3437,7 @@
               {
                 "type": "polygon",
                 "points": [[59.24, 82.57], [54.47, 81.1], [54.53, 65.89], [59.39, 66.86]],
-                "style": { "fill_color": "#704e36" }
+                "style": { "fill-color": "#704e36" }
               },
               {
                 "type": "polygon",
@@ -3503,7 +3503,7 @@
                   [54.13, 66.09],
                   [59.02, 67.07]
                 ],
-                "style": { "fill_color": "#372a27" }
+                "style": { "fill-color": "#372a27" }
               },
               {
                 "type": "polygon",
@@ -3618,7 +3618,7 @@
               {
                 "type": "polygon",
                 "points": [[36.14, 75.08], [26.38, 72.09], [25.96, 59.16], [35.86, 61.05]],
-                "style": { "fill_color": "#a1a3a4" }
+                "style": { "fill-color": "#a1a3a4" }
               },
               {
                 "type": "polygon",
@@ -3631,7 +3631,7 @@
               {
                 "type": "polygon",
                 "points": [[74.15, 46.97], [36.73, 44.85], [46.1, 28.28], [80.78, 25.73]],
-                "style": { "fill_color": "#717382" }
+                "style": { "fill-color": "#717382" }
               },
               {
                 "type": "polygon",
@@ -4159,7 +4159,7 @@
               {
                 "type": "polygon",
                 "points": [[65.25, 79.85], [62.41, 83.43], [63.22, 84.86]],
-                "style": { "fill_color": "#66aa4f" }
+                "style": { "fill-color": "#66aa4f" }
               },
               {
                 "type": "polygon",
@@ -4179,12 +4179,12 @@
               {
                 "type": "polygon",
                 "points": [[65.25, 79.85], [63.22, 84.86], [66.09, 85.4]],
-                "style": { "fill_color": "#579343" }
+                "style": { "fill-color": "#579343" }
               },
               {
                 "type": "polygon",
                 "points": [[60.91, 84.06], [58.78, 83.15], [60.9, 86.13]],
-                "style": { "fill_color": "#2c4a2e" }
+                "style": { "fill-color": "#2c4a2e" }
               },
               {
                 "type": "polygon",
@@ -4194,17 +4194,17 @@
               {
                 "type": "polygon",
                 "points": [[60.97, 79.69], [58.78, 83.15], [60.91, 84.06]],
-                "style": { "fill_color": "#6baf54" }
+                "style": { "fill-color": "#6baf54" }
               },
               {
                 "type": "polygon",
                 "points": [[60.97, 79.69], [60.91, 84.06], [63.09, 83.39]],
-                "style": { "fill_color": "#3d6930" }
+                "style": { "fill-color": "#3d6930" }
               },
               {
                 "type": "polygon",
                 "points": [[49.12, 76.71], [47.73, 78.84], [47.58, 79.82]],
-                "style": { "fill_color": "#71b759" }
+                "style": { "fill-color": "#71b759" }
               },
               {
                 "type": "polygon",
@@ -4214,7 +4214,7 @@
               {
                 "type": "polygon",
                 "points": [[49.12, 76.71], [49.61, 80.16], [50.95, 79.37]],
-                "style": { "fill_color": "#305231" }
+                "style": { "fill-color": "#305231" }
               },
               {
                 "type": "polygon",
@@ -4224,7 +4224,7 @@
               {
                 "type": "polygon",
                 "points": [[49.12, 76.71], [47.58, 79.82], [49.61, 80.16]],
-                "style": { "fill_color": "#609f4c" }
+                "style": { "fill-color": "#609f4c" }
               },
               {
                 "type": "polygon",
@@ -4458,7 +4458,7 @@
               {
                 "type": "line",
                 "points": [[33.43, 75.72], [13.4, 85.47], [6.32, 82.06], [26.56, 73.53]],
-                "style": { "stroke_color": "#f4f1ea", "stroke_width": 2 }
+                "style": { "stroke-color": "#f4f1ea", "stroke-width": 2 }
               }
             ],
             "hidden": { "$": "ev_present", "eq": 1 }
@@ -4513,9 +4513,9 @@
                     "points": [[47.77, 47.01], [47.85, 62.3]],
                     "hidden": { "expr": "pv_kw >= 2" },
                     "style": {
-                      "stroke_color": "#ffe7a3",
-                      "stroke_width": 9,
-                      "when": { "wide": { "stroke_width": 14 } }
+                      "stroke-color": "#ffe7a3",
+                      "stroke-width": 9,
+                      "when": { "wide": { "stroke-width": 14 } }
                     }
                   },
                   {
@@ -4523,9 +4523,9 @@
                     "points": [[47.77, 47.01], [47.85, 62.3]],
                     "hidden": { "expr": "pv_kw >= 2" },
                     "style": {
-                      "stroke_color": "#8a5200",
-                      "stroke_width": 5,
-                      "when": { "wide": { "stroke_width": 8 } }
+                      "stroke-color": "#8a5200",
+                      "stroke-width": 5,
+                      "when": { "wide": { "stroke-width": 8 } }
                     }
                   },
                   {
@@ -4533,9 +4533,9 @@
                     "points": [[47.77, 47.01], [47.85, 62.3]],
                     "hidden": { "expr": "pv_kw >= 2" },
                     "style": {
-                      "stroke_color": "#ffab00",
-                      "stroke_width": 3,
-                      "when": { "wide": { "stroke_width": 4 } }
+                      "stroke-color": "#ffab00",
+                      "stroke-width": 3,
+                      "when": { "wide": { "stroke-width": 4 } }
                     }
                   },
                   {
@@ -4543,9 +4543,9 @@
                     "points": [[47.64, 47.01], [47.71, 62.3]],
                     "hidden": { "expr": "pv_kw >= 2" },
                     "style": {
-                      "stroke_color": "#ffd54f",
-                      "stroke_width": 1,
-                      "when": { "wide": { "stroke_width": 2 } }
+                      "stroke-color": "#ffd54f",
+                      "stroke-width": 1,
+                      "when": { "wide": { "stroke-width": 2 } }
                     }
                   },
                   {
@@ -4553,9 +4553,9 @@
                     "points": [[47.77, 47.01], [47.85, 62.3]],
                     "hidden": { "expr": "(pv_kw < 2) + (pv_kw >= 6)" },
                     "style": {
-                      "stroke_color": "#ffe7a3",
-                      "stroke_width": 11,
-                      "when": { "wide": { "stroke_width": 16 } }
+                      "stroke-color": "#ffe7a3",
+                      "stroke-width": 11,
+                      "when": { "wide": { "stroke-width": 16 } }
                     }
                   },
                   {
@@ -4563,9 +4563,9 @@
                     "points": [[47.77, 47.01], [47.85, 62.3]],
                     "hidden": { "expr": "(pv_kw < 2) + (pv_kw >= 6)" },
                     "style": {
-                      "stroke_color": "#8a5200",
-                      "stroke_width": 7,
-                      "when": { "wide": { "stroke_width": 10 } }
+                      "stroke-color": "#8a5200",
+                      "stroke-width": 7,
+                      "when": { "wide": { "stroke-width": 10 } }
                     }
                   },
                   {
@@ -4573,9 +4573,9 @@
                     "points": [[47.77, 47.01], [47.85, 62.3]],
                     "hidden": { "expr": "(pv_kw < 2) + (pv_kw >= 6)" },
                     "style": {
-                      "stroke_color": "#ffab00",
-                      "stroke_width": 5,
-                      "when": { "wide": { "stroke_width": 8 } }
+                      "stroke-color": "#ffab00",
+                      "stroke-width": 5,
+                      "when": { "wide": { "stroke-width": 8 } }
                     }
                   },
                   {
@@ -4583,9 +4583,9 @@
                     "points": [[47.55, 47.01], [47.62, 62.3]],
                     "hidden": { "expr": "(pv_kw < 2) + (pv_kw >= 6)" },
                     "style": {
-                      "stroke_color": "#ffd54f",
-                      "stroke_width": 2,
-                      "when": { "wide": { "stroke_width": 4 } }
+                      "stroke-color": "#ffd54f",
+                      "stroke-width": 2,
+                      "when": { "wide": { "stroke-width": 4 } }
                     }
                   },
                   {
@@ -4593,9 +4593,9 @@
                     "points": [[47.44, 47.01], [47.52, 62.3]],
                     "hidden": { "expr": "(pv_kw < 2) + (pv_kw >= 6)" },
                     "style": {
-                      "stroke_color": "#fffbe6",
-                      "stroke_width": 1,
-                      "when": { "wide": { "stroke_width": 2 } }
+                      "stroke-color": "#fffbe6",
+                      "stroke-width": 1,
+                      "when": { "wide": { "stroke-width": 2 } }
                     }
                   },
                   {
@@ -4603,9 +4603,9 @@
                     "points": [[47.77, 47.01], [47.85, 62.3]],
                     "hidden": { "expr": "pv_kw < 6" },
                     "style": {
-                      "stroke_color": "#ffe7a3",
-                      "stroke_width": 14,
-                      "when": { "wide": { "stroke_width": 21 } }
+                      "stroke-color": "#ffe7a3",
+                      "stroke-width": 14,
+                      "when": { "wide": { "stroke-width": 21 } }
                     }
                   },
                   {
@@ -4613,9 +4613,9 @@
                     "points": [[47.77, 47.01], [47.85, 62.3]],
                     "hidden": { "expr": "pv_kw < 6" },
                     "style": {
-                      "stroke_color": "#8a5200",
-                      "stroke_width": 10,
-                      "when": { "wide": { "stroke_width": 15 } }
+                      "stroke-color": "#8a5200",
+                      "stroke-width": 10,
+                      "when": { "wide": { "stroke-width": 15 } }
                     }
                   },
                   {
@@ -4623,9 +4623,9 @@
                     "points": [[47.77, 47.01], [47.85, 62.3]],
                     "hidden": { "expr": "pv_kw < 6" },
                     "style": {
-                      "stroke_color": "#ffab00",
-                      "stroke_width": 8,
-                      "when": { "wide": { "stroke_width": 12 } }
+                      "stroke-color": "#ffab00",
+                      "stroke-width": 8,
+                      "when": { "wide": { "stroke-width": 12 } }
                     }
                   },
                   {
@@ -4633,9 +4633,9 @@
                     "points": [[47.41, 47.01], [47.48, 62.3]],
                     "hidden": { "expr": "pv_kw < 6" },
                     "style": {
-                      "stroke_color": "#ffd54f",
-                      "stroke_width": 4,
-                      "when": { "wide": { "stroke_width": 6 } }
+                      "stroke-color": "#ffd54f",
+                      "stroke-width": 4,
+                      "when": { "wide": { "stroke-width": 6 } }
                     }
                   },
                   {
@@ -4643,9 +4643,9 @@
                     "points": [[47.24, 47.01], [47.32, 62.3]],
                     "hidden": { "expr": "pv_kw < 6" },
                     "style": {
-                      "stroke_color": "#fffbe6",
-                      "stroke_width": 2,
-                      "when": { "wide": { "stroke_width": 3 } }
+                      "stroke-color": "#fffbe6",
+                      "stroke-width": 2,
+                      "when": { "wide": { "stroke-width": 3 } }
                     }
                   },
                   {
@@ -4865,9 +4865,9 @@
                     "points": [[46.74, 69.57], [46.77, 74.24], [44.86, 73.71]],
                     "hidden": { "expr": "bat_kw >= 2" },
                     "style": {
-                      "stroke_color": "#b6f5cf",
-                      "stroke_width": 9,
-                      "when": { "wide": { "stroke_width": 14 } }
+                      "stroke-color": "#b6f5cf",
+                      "stroke-width": 9,
+                      "when": { "wide": { "stroke-width": 14 } }
                     }
                   },
                   {
@@ -4875,9 +4875,9 @@
                     "points": [[46.74, 69.57], [46.77, 74.24], [44.86, 73.71]],
                     "hidden": { "expr": "bat_kw >= 2" },
                     "style": {
-                      "stroke_color": "#0f5a2c",
-                      "stroke_width": 5,
-                      "when": { "wide": { "stroke_width": 8 } }
+                      "stroke-color": "#0f5a2c",
+                      "stroke-width": 5,
+                      "when": { "wide": { "stroke-width": 8 } }
                     }
                   },
                   {
@@ -4885,9 +4885,9 @@
                     "points": [[46.74, 69.57], [46.77, 74.24], [44.86, 73.71]],
                     "hidden": { "expr": "bat_kw >= 2" },
                     "style": {
-                      "stroke_color": "#20c463",
-                      "stroke_width": 3,
-                      "when": { "wide": { "stroke_width": 4 } }
+                      "stroke-color": "#20c463",
+                      "stroke-width": 3,
+                      "when": { "wide": { "stroke-width": 4 } }
                     }
                   },
                   {
@@ -4895,9 +4895,9 @@
                     "points": [[46.6, 69.57], [46.65, 74.12], [44.88, 73.51]],
                     "hidden": { "expr": "bat_kw >= 2" },
                     "style": {
-                      "stroke_color": "#86efac",
-                      "stroke_width": 1,
-                      "when": { "wide": { "stroke_width": 2 } }
+                      "stroke-color": "#86efac",
+                      "stroke-width": 1,
+                      "when": { "wide": { "stroke-width": 2 } }
                     }
                   },
                   {
@@ -4905,9 +4905,9 @@
                     "points": [[46.74, 69.57], [46.77, 74.24], [44.86, 73.71]],
                     "hidden": { "expr": "(bat_kw < 2) + (bat_kw >= 6)" },
                     "style": {
-                      "stroke_color": "#b6f5cf",
-                      "stroke_width": 11,
-                      "when": { "wide": { "stroke_width": 16 } }
+                      "stroke-color": "#b6f5cf",
+                      "stroke-width": 11,
+                      "when": { "wide": { "stroke-width": 16 } }
                     }
                   },
                   {
@@ -4915,9 +4915,9 @@
                     "points": [[46.74, 69.57], [46.77, 74.24], [44.86, 73.71]],
                     "hidden": { "expr": "(bat_kw < 2) + (bat_kw >= 6)" },
                     "style": {
-                      "stroke_color": "#0f5a2c",
-                      "stroke_width": 7,
-                      "when": { "wide": { "stroke_width": 10 } }
+                      "stroke-color": "#0f5a2c",
+                      "stroke-width": 7,
+                      "when": { "wide": { "stroke-width": 10 } }
                     }
                   },
                   {
@@ -4925,9 +4925,9 @@
                     "points": [[46.74, 69.57], [46.77, 74.24], [44.86, 73.71]],
                     "hidden": { "expr": "(bat_kw < 2) + (bat_kw >= 6)" },
                     "style": {
-                      "stroke_color": "#20c463",
-                      "stroke_width": 5,
-                      "when": { "wide": { "stroke_width": 8 } }
+                      "stroke-color": "#20c463",
+                      "stroke-width": 5,
+                      "when": { "wide": { "stroke-width": 8 } }
                     }
                   },
                   {
@@ -4935,9 +4935,9 @@
                     "points": [[46.51, 69.57], [46.58, 74.04], [44.9, 73.37]],
                     "hidden": { "expr": "(bat_kw < 2) + (bat_kw >= 6)" },
                     "style": {
-                      "stroke_color": "#86efac",
-                      "stroke_width": 2,
-                      "when": { "wide": { "stroke_width": 4 } }
+                      "stroke-color": "#86efac",
+                      "stroke-width": 2,
+                      "when": { "wide": { "stroke-width": 4 } }
                     }
                   },
                   {
@@ -4945,9 +4945,9 @@
                     "points": [[46.4, 69.57], [46.49, 73.96], [44.92, 73.22]],
                     "hidden": { "expr": "(bat_kw < 2) + (bat_kw >= 6)" },
                     "style": {
-                      "stroke_color": "#f0fff5",
-                      "stroke_width": 1,
-                      "when": { "wide": { "stroke_width": 2 } }
+                      "stroke-color": "#f0fff5",
+                      "stroke-width": 1,
+                      "when": { "wide": { "stroke-width": 2 } }
                     }
                   },
                   {
@@ -4955,9 +4955,9 @@
                     "points": [[46.74, 69.57], [46.77, 74.24], [44.86, 73.71]],
                     "hidden": { "expr": "bat_kw < 6" },
                     "style": {
-                      "stroke_color": "#b6f5cf",
-                      "stroke_width": 14,
-                      "when": { "wide": { "stroke_width": 21 } }
+                      "stroke-color": "#b6f5cf",
+                      "stroke-width": 14,
+                      "when": { "wide": { "stroke-width": 21 } }
                     }
                   },
                   {
@@ -4965,9 +4965,9 @@
                     "points": [[46.74, 69.57], [46.77, 74.24], [44.86, 73.71]],
                     "hidden": { "expr": "bat_kw < 6" },
                     "style": {
-                      "stroke_color": "#0f5a2c",
-                      "stroke_width": 10,
-                      "when": { "wide": { "stroke_width": 15 } }
+                      "stroke-color": "#0f5a2c",
+                      "stroke-width": 10,
+                      "when": { "wide": { "stroke-width": 15 } }
                     }
                   },
                   {
@@ -4975,9 +4975,9 @@
                     "points": [[46.74, 69.57], [46.77, 74.24], [44.86, 73.71]],
                     "hidden": { "expr": "bat_kw < 6" },
                     "style": {
-                      "stroke_color": "#20c463",
-                      "stroke_width": 8,
-                      "when": { "wide": { "stroke_width": 12 } }
+                      "stroke-color": "#20c463",
+                      "stroke-width": 8,
+                      "when": { "wide": { "stroke-width": 12 } }
                     }
                   },
                   {
@@ -4985,9 +4985,9 @@
                     "points": [[46.37, 69.57], [46.46, 73.93], [44.92, 73.17]],
                     "hidden": { "expr": "bat_kw < 6" },
                     "style": {
-                      "stroke_color": "#86efac",
-                      "stroke_width": 4,
-                      "when": { "wide": { "stroke_width": 6 } }
+                      "stroke-color": "#86efac",
+                      "stroke-width": 4,
+                      "when": { "wide": { "stroke-width": 6 } }
                     }
                   },
                   {
@@ -4995,9 +4995,9 @@
                     "points": [[46.2, 69.57], [46.33, 73.79], [44.95, 72.92]],
                     "hidden": { "expr": "bat_kw < 6" },
                     "style": {
-                      "stroke_color": "#f0fff5",
-                      "stroke_width": 2,
-                      "when": { "wide": { "stroke_width": 3 } }
+                      "stroke-color": "#f0fff5",
+                      "stroke-width": 2,
+                      "when": { "wide": { "stroke-width": 3 } }
                     }
                   },
                   {
@@ -5130,9 +5130,9 @@
                     ],
                     "hidden": { "expr": "grid_kw >= 2" },
                     "style": {
-                      "stroke_color": "#cdbfff",
-                      "stroke_width": 9,
-                      "when": { "wide": { "stroke_width": 14 } }
+                      "stroke-color": "#cdbfff",
+                      "stroke-width": 9,
+                      "when": { "wide": { "stroke-width": 14 } }
                     }
                   },
                   {
@@ -5147,9 +5147,9 @@
                     ],
                     "hidden": { "expr": "grid_kw >= 2" },
                     "style": {
-                      "stroke_color": "#2e1f7a",
-                      "stroke_width": 5,
-                      "when": { "wide": { "stroke_width": 8 } }
+                      "stroke-color": "#2e1f7a",
+                      "stroke-width": 5,
+                      "when": { "wide": { "stroke-width": 8 } }
                     }
                   },
                   {
@@ -5164,9 +5164,9 @@
                     ],
                     "hidden": { "expr": "grid_kw >= 2" },
                     "style": {
-                      "stroke_color": "#7048e8",
-                      "stroke_width": 3,
-                      "when": { "wide": { "stroke_width": 4 } }
+                      "stroke-color": "#7048e8",
+                      "stroke-width": 3,
+                      "when": { "wide": { "stroke-width": 4 } }
                     }
                   },
                   {
@@ -5181,9 +5181,9 @@
                     ],
                     "hidden": { "expr": "grid_kw >= 2" },
                     "style": {
-                      "stroke_color": "#a990ff",
-                      "stroke_width": 1,
-                      "when": { "wide": { "stroke_width": 2 } }
+                      "stroke-color": "#a990ff",
+                      "stroke-width": 1,
+                      "when": { "wide": { "stroke-width": 2 } }
                     }
                   },
                   {
@@ -5198,9 +5198,9 @@
                     ],
                     "hidden": { "expr": "(grid_kw < 2) + (grid_kw >= 6)" },
                     "style": {
-                      "stroke_color": "#cdbfff",
-                      "stroke_width": 11,
-                      "when": { "wide": { "stroke_width": 16 } }
+                      "stroke-color": "#cdbfff",
+                      "stroke-width": 11,
+                      "when": { "wide": { "stroke-width": 16 } }
                     }
                   },
                   {
@@ -5215,9 +5215,9 @@
                     ],
                     "hidden": { "expr": "(grid_kw < 2) + (grid_kw >= 6)" },
                     "style": {
-                      "stroke_color": "#2e1f7a",
-                      "stroke_width": 7,
-                      "when": { "wide": { "stroke_width": 10 } }
+                      "stroke-color": "#2e1f7a",
+                      "stroke-width": 7,
+                      "when": { "wide": { "stroke-width": 10 } }
                     }
                   },
                   {
@@ -5232,9 +5232,9 @@
                     ],
                     "hidden": { "expr": "(grid_kw < 2) + (grid_kw >= 6)" },
                     "style": {
-                      "stroke_color": "#7048e8",
-                      "stroke_width": 5,
-                      "when": { "wide": { "stroke_width": 8 } }
+                      "stroke-color": "#7048e8",
+                      "stroke-width": 5,
+                      "when": { "wide": { "stroke-width": 8 } }
                     }
                   },
                   {
@@ -5249,9 +5249,9 @@
                     ],
                     "hidden": { "expr": "(grid_kw < 2) + (grid_kw >= 6)" },
                     "style": {
-                      "stroke_color": "#a990ff",
-                      "stroke_width": 2,
-                      "when": { "wide": { "stroke_width": 4 } }
+                      "stroke-color": "#a990ff",
+                      "stroke-width": 2,
+                      "when": { "wide": { "stroke-width": 4 } }
                     }
                   },
                   {
@@ -5266,9 +5266,9 @@
                     ],
                     "hidden": { "expr": "(grid_kw < 2) + (grid_kw >= 6)" },
                     "style": {
-                      "stroke_color": "#f1ecff",
-                      "stroke_width": 1,
-                      "when": { "wide": { "stroke_width": 2 } }
+                      "stroke-color": "#f1ecff",
+                      "stroke-width": 1,
+                      "when": { "wide": { "stroke-width": 2 } }
                     }
                   },
                   {
@@ -5283,9 +5283,9 @@
                     ],
                     "hidden": { "expr": "grid_kw < 6" },
                     "style": {
-                      "stroke_color": "#cdbfff",
-                      "stroke_width": 14,
-                      "when": { "wide": { "stroke_width": 21 } }
+                      "stroke-color": "#cdbfff",
+                      "stroke-width": 14,
+                      "when": { "wide": { "stroke-width": 21 } }
                     }
                   },
                   {
@@ -5300,9 +5300,9 @@
                     ],
                     "hidden": { "expr": "grid_kw < 6" },
                     "style": {
-                      "stroke_color": "#2e1f7a",
-                      "stroke_width": 10,
-                      "when": { "wide": { "stroke_width": 15 } }
+                      "stroke-color": "#2e1f7a",
+                      "stroke-width": 10,
+                      "when": { "wide": { "stroke-width": 15 } }
                     }
                   },
                   {
@@ -5317,9 +5317,9 @@
                     ],
                     "hidden": { "expr": "grid_kw < 6" },
                     "style": {
-                      "stroke_color": "#7048e8",
-                      "stroke_width": 8,
-                      "when": { "wide": { "stroke_width": 12 } }
+                      "stroke-color": "#7048e8",
+                      "stroke-width": 8,
+                      "when": { "wide": { "stroke-width": 12 } }
                     }
                   },
                   {
@@ -5334,9 +5334,9 @@
                     ],
                     "hidden": { "expr": "grid_kw < 6" },
                     "style": {
-                      "stroke_color": "#a990ff",
-                      "stroke_width": 4,
-                      "when": { "wide": { "stroke_width": 6 } }
+                      "stroke-color": "#a990ff",
+                      "stroke-width": 4,
+                      "when": { "wide": { "stroke-width": 6 } }
                     }
                   },
                   {
@@ -5351,9 +5351,9 @@
                     ],
                     "hidden": { "expr": "grid_kw < 6" },
                     "style": {
-                      "stroke_color": "#f1ecff",
-                      "stroke_width": 2,
-                      "when": { "wide": { "stroke_width": 3 } }
+                      "stroke-color": "#f1ecff",
+                      "stroke-width": 2,
+                      "when": { "wide": { "stroke-width": 3 } }
                     }
                   },
                   {
@@ -5632,9 +5632,9 @@
                       [28.63, 72.54]
                     ],
                     "style": {
-                      "stroke_color": "#22262b",
-                      "stroke_width": 2,
-                      "when": { "wide": { "stroke_width": 3 } }
+                      "stroke-color": "#22262b",
+                      "stroke-width": 2,
+                      "when": { "wide": { "stroke-width": 3 } }
                     }
                   }
                 ],

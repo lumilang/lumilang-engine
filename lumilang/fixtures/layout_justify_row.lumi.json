@@ -1,6 +1,6 @@
 {
   "lumilang": 1, "id": "fx_layout_justify_row",
-  "classes": {"cell": {"background_color": "accent", "border_radius": 0, "padding": 0}, "frame": {"background_color": "surface_2", "border_radius": 0, "padding": 0}},
+  "classes": {"cell": {"background-color": "accent", "border-radius": 0, "padding": 0}, "frame": {"background-color": "surface-2", "border-radius": 0, "padding": 0}},
   "root": { "type": "col", "width": "fill", "height": "fill", "padding": 4, "gap": 2, "align": "start", "justify": "start", "children": [
       { "type": "row", "id": "jr_under_start", "class": "frame", "width": 96, "height": 14, "padding": 0, "gap": 3, "justify": "start", "children": [
           {"type": "box", "id": "jr_under_start_1", "width": 20, "height": 14, "class": "cell"},
@@ -17,7 +17,7 @@
           {"type": "box", "id": "jr_under_end_2", "width": 20, "height": 14, "class": "cell"},
           {"type": "box", "id": "jr_under_end_3", "width": 20, "height": 14, "class": "cell"}
         ] },
-      { "type": "row", "id": "jr_under_between", "class": "frame", "width": 96, "height": 14, "padding": 0, "gap": 3, "justify": "space_between", "children": [
+      { "type": "row", "id": "jr_under_between", "class": "frame", "width": 96, "height": 14, "padding": 0, "gap": 3, "justify": "space-between", "children": [
           {"type": "box", "id": "jr_under_between_1", "width": 20, "height": 14, "class": "cell"},
           {"type": "box", "id": "jr_under_between_2", "width": 20, "height": 14, "class": "cell"},
           {"type": "box", "id": "jr_under_between_3", "width": 20, "height": 14, "class": "cell"}
@@ -37,7 +37,7 @@
           {"type": "box", "id": "jr_exact_end_2", "width": 30, "height": 14, "class": "cell"},
           {"type": "box", "id": "jr_exact_end_3", "width": 30, "height": 14, "class": "cell"}
         ] },
-      { "type": "row", "id": "jr_exact_between", "class": "frame", "width": 96, "height": 14, "padding": 0, "gap": 3, "justify": "space_between", "children": [
+      { "type": "row", "id": "jr_exact_between", "class": "frame", "width": 96, "height": 14, "padding": 0, "gap": 3, "justify": "space-between", "children": [
           {"type": "box", "id": "jr_exact_between_1", "width": 30, "height": 14, "class": "cell"},
           {"type": "box", "id": "jr_exact_between_2", "width": 30, "height": 14, "class": "cell"},
           {"type": "box", "id": "jr_exact_between_3", "width": 30, "height": 14, "class": "cell"}
@@ -57,7 +57,7 @@
           {"type": "box", "id": "jr_over_end_2", "width": 40, "height": 14, "class": "cell"},
           {"type": "box", "id": "jr_over_end_3", "width": 40, "height": 14, "class": "cell"}
         ] },
-      { "type": "row", "id": "jr_over_between", "class": "frame", "width": 96, "height": 14, "padding": 0, "gap": 3, "justify": "space_between", "children": [
+      { "type": "row", "id": "jr_over_between", "class": "frame", "width": 96, "height": 14, "padding": 0, "gap": 3, "justify": "space-between", "children": [
           {"type": "box", "id": "jr_over_between_1", "width": 40, "height": 14, "class": "cell"},
           {"type": "box", "id": "jr_over_between_2", "width": 40, "height": 14, "class": "cell"},
           {"type": "box", "id": "jr_over_between_3", "width": 40, "height": 14, "class": "cell"}

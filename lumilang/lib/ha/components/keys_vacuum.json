@@ -17,18 +17,18 @@
         "width": "fill",
         "gap": "1.5mm",
         "align": "center",
-        "min_height": "7mm",
+        "min-height": "7mm",
         "on": { "tap": { "set": { "more": 1 }, "emit": "more" } },
         "style": {
-          "border_radius": "2mm",
-          "while": [{ "state": "pressed", "background_color": "surface_2" }]
+          "border-radius": "2mm",
+          "while": [{ "state": "pressed", "background-color": "surface-2" }]
         },
         "children": [
           {
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": { "while": [{ "state": "checked", "background_color": { "param": "tone" } }] },
+            "style": { "while": [{ "state": "checked", "background-color": { "param": "tone" } }] },
             "children": [
               {
                 "type": "image",
@@ -99,8 +99,8 @@
           }
         ],
         "when": {
-          "round": { "gap": "1mm", "width": "fill", "justify": "space_between" },
-          "compact": { "width": "fill", "justify": "space_between" }
+          "round": { "gap": "1mm", "width": "fill", "justify": "space-between" },
+          "compact": { "width": "fill", "justify": "space-between" }
         }
       }
     ],

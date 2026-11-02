@@ -2,14 +2,14 @@
   "lumilang": 1,
   "id": "button_compare",
   "classes": {
-    "face": { "background_color": "surface_2", "color": "fg", "height": "7mm", "grow": 1 },
+    "face": { "background-color": "surface-2", "color": "fg", "height": "7mm", "grow": 1 },
     "key": {
       "align": "center",
       "justify": "center",
       "while": [
-        { "state": "pressed", "background_color": "surface_3" },
-        { "state": "checked", "background_color": "accent", "color": "on_accent" },
-        { "state": "disabled", "background_opacity": 40, "color": "muted" }
+        { "state": "pressed", "background-color": "surface-3" },
+        { "state": "checked", "background-color": "accent", "color": "on-accent" },
+        { "state": "disabled", "background-opacity": 40, "color": "muted" }
       ]
     },
     "caption": { "font": "label", "color": "muted", "width": "14mm" }

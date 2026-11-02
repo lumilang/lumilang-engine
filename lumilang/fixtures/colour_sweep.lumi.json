@@ -3,284 +3,284 @@
  "id": "fx_colour_sweep",
  "classes": {
   "c_accent": {
-   "arc_color": "accent",
-   "background_color": "accent",
-   "border_color": "accent",
+   "arc-color": "accent",
+   "background-color": "accent",
+   "border-color": "accent",
    "color": "accent",
-   "fill_color": "accent",
-   "gradient_to": "accent",
-   "gradient_via": "accent",
-   "scale_color": "accent",
-   "shadow_color": "accent",
-   "stroke_color": "accent",
+   "fill-color": "accent",
+   "gradient-to": "accent",
+   "gradient-via": "accent",
+   "scale-color": "accent",
+   "shadow-color": "accent",
+   "stroke-color": "accent",
    "tint": "accent",
-   "track_color": "accent"
+   "track-color": "accent"
   },
   "c_accent_container": {
-   "arc_color": "accent_container",
-   "background_color": "accent_container",
-   "border_color": "accent_container",
-   "color": "accent_container",
-   "fill_color": "accent_container",
-   "gradient_to": "accent_container",
-   "gradient_via": "accent_container",
-   "scale_color": "accent_container",
-   "shadow_color": "accent_container",
-   "stroke_color": "accent_container",
-   "tint": "accent_container",
-   "track_color": "accent_container"
+   "arc-color": "accent-container",
+   "background-color": "accent-container",
+   "border-color": "accent-container",
+   "color": "accent-container",
+   "fill-color": "accent-container",
+   "gradient-to": "accent-container",
+   "gradient-via": "accent-container",
+   "scale-color": "accent-container",
+   "shadow-color": "accent-container",
+   "stroke-color": "accent-container",
+   "tint": "accent-container",
+   "track-color": "accent-container"
   },
   "c_bg": {
-   "arc_color": "bg",
-   "background_color": "bg",
-   "border_color": "bg",
+   "arc-color": "bg",
+   "background-color": "bg",
+   "border-color": "bg",
    "color": "bg",
-   "fill_color": "bg",
-   "gradient_to": "bg",
-   "gradient_via": "bg",
-   "scale_color": "bg",
-   "shadow_color": "bg",
-   "stroke_color": "bg",
+   "fill-color": "bg",
+   "gradient-to": "bg",
+   "gradient-via": "bg",
+   "scale-color": "bg",
+   "shadow-color": "bg",
+   "stroke-color": "bg",
    "tint": "bg",
-   "track_color": "bg"
+   "track-color": "bg"
   },
   "c_cool": {
-   "arc_color": "cool",
-   "background_color": "cool",
-   "border_color": "cool",
+   "arc-color": "cool",
+   "background-color": "cool",
+   "border-color": "cool",
    "color": "cool",
-   "fill_color": "cool",
-   "gradient_to": "cool",
-   "gradient_via": "cool",
-   "scale_color": "cool",
-   "shadow_color": "cool",
-   "stroke_color": "cool",
+   "fill-color": "cool",
+   "gradient-to": "cool",
+   "gradient-via": "cool",
+   "scale-color": "cool",
+   "shadow-color": "cool",
+   "stroke-color": "cool",
    "tint": "cool",
-   "track_color": "cool"
+   "track-color": "cool"
   },
   "c_danger": {
-   "arc_color": "danger",
-   "background_color": "danger",
-   "border_color": "danger",
+   "arc-color": "danger",
+   "background-color": "danger",
+   "border-color": "danger",
    "color": "danger",
-   "fill_color": "danger",
-   "gradient_to": "danger",
-   "gradient_via": "danger",
-   "scale_color": "danger",
-   "shadow_color": "danger",
-   "stroke_color": "danger",
+   "fill-color": "danger",
+   "gradient-to": "danger",
+   "gradient-via": "danger",
+   "scale-color": "danger",
+   "shadow-color": "danger",
+   "stroke-color": "danger",
    "tint": "danger",
-   "track_color": "danger"
+   "track-color": "danger"
   },
   "c_fg": {
-   "arc_color": "fg",
-   "background_color": "fg",
-   "border_color": "fg",
+   "arc-color": "fg",
+   "background-color": "fg",
+   "border-color": "fg",
    "color": "fg",
-   "fill_color": "fg",
-   "gradient_to": "fg",
-   "gradient_via": "fg",
-   "scale_color": "fg",
-   "shadow_color": "fg",
-   "stroke_color": "fg",
+   "fill-color": "fg",
+   "gradient-to": "fg",
+   "gradient-via": "fg",
+   "scale-color": "fg",
+   "shadow-color": "fg",
+   "stroke-color": "fg",
    "tint": "fg",
-   "track_color": "fg"
+   "track-color": "fg"
   },
   "c_grass": {
-   "arc_color": "grass",
-   "background_color": "grass",
-   "border_color": "grass",
+   "arc-color": "grass",
+   "background-color": "grass",
+   "border-color": "grass",
    "color": "grass",
-   "fill_color": "grass",
-   "gradient_to": "grass",
-   "gradient_via": "grass",
-   "scale_color": "grass",
-   "shadow_color": "grass",
-   "stroke_color": "grass",
+   "fill-color": "grass",
+   "gradient-to": "grass",
+   "gradient-via": "grass",
+   "scale-color": "grass",
+   "shadow-color": "grass",
+   "stroke-color": "grass",
    "tint": "grass",
-   "track_color": "grass"
+   "track-color": "grass"
   },
   "c_heat": {
-   "arc_color": "heat",
-   "background_color": "heat",
-   "border_color": "heat",
+   "arc-color": "heat",
+   "background-color": "heat",
+   "border-color": "heat",
    "color": "heat",
-   "fill_color": "heat",
-   "gradient_to": "heat",
-   "gradient_via": "heat",
-   "scale_color": "heat",
-   "shadow_color": "heat",
-   "stroke_color": "heat",
+   "fill-color": "heat",
+   "gradient-to": "heat",
+   "gradient-via": "heat",
+   "scale-color": "heat",
+   "shadow-color": "heat",
+   "stroke-color": "heat",
    "tint": "heat",
-   "track_color": "heat"
+   "track-color": "heat"
   },
   "c_light": {
-   "arc_color": "light",
-   "background_color": "light",
-   "border_color": "light",
+   "arc-color": "light",
+   "background-color": "light",
+   "border-color": "light",
    "color": "light",
-   "fill_color": "light",
-   "gradient_to": "light",
-   "gradient_via": "light",
-   "scale_color": "light",
-   "shadow_color": "light",
-   "stroke_color": "light",
+   "fill-color": "light",
+   "gradient-to": "light",
+   "gradient-via": "light",
+   "scale-color": "light",
+   "shadow-color": "light",
+   "stroke-color": "light",
    "tint": "light",
-   "track_color": "light"
+   "track-color": "light"
   },
   "c_muted": {
-   "arc_color": "muted",
-   "background_color": "muted",
-   "border_color": "muted",
+   "arc-color": "muted",
+   "background-color": "muted",
+   "border-color": "muted",
    "color": "muted",
-   "fill_color": "muted",
-   "gradient_to": "muted",
-   "gradient_via": "muted",
-   "scale_color": "muted",
-   "shadow_color": "muted",
-   "stroke_color": "muted",
+   "fill-color": "muted",
+   "gradient-to": "muted",
+   "gradient-via": "muted",
+   "scale-color": "muted",
+   "shadow-color": "muted",
+   "stroke-color": "muted",
    "tint": "muted",
-   "track_color": "muted"
+   "track-color": "muted"
   },
   "c_ok": {
-   "arc_color": "ok",
-   "background_color": "ok",
-   "border_color": "ok",
+   "arc-color": "ok",
+   "background-color": "ok",
+   "border-color": "ok",
    "color": "ok",
-   "fill_color": "ok",
-   "gradient_to": "ok",
-   "gradient_via": "ok",
-   "scale_color": "ok",
-   "shadow_color": "ok",
-   "stroke_color": "ok",
+   "fill-color": "ok",
+   "gradient-to": "ok",
+   "gradient-via": "ok",
+   "scale-color": "ok",
+   "shadow-color": "ok",
+   "stroke-color": "ok",
    "tint": "ok",
-   "track_color": "ok"
+   "track-color": "ok"
   },
   "c_on_accent": {
-   "arc_color": "on_accent",
-   "background_color": "on_accent",
-   "border_color": "on_accent",
-   "color": "on_accent",
-   "fill_color": "on_accent",
-   "gradient_to": "on_accent",
-   "gradient_via": "on_accent",
-   "scale_color": "on_accent",
-   "shadow_color": "on_accent",
-   "stroke_color": "on_accent",
-   "tint": "on_accent",
-   "track_color": "on_accent"
+   "arc-color": "on-accent",
+   "background-color": "on-accent",
+   "border-color": "on-accent",
+   "color": "on-accent",
+   "fill-color": "on-accent",
+   "gradient-to": "on-accent",
+   "gradient-via": "on-accent",
+   "scale-color": "on-accent",
+   "shadow-color": "on-accent",
+   "stroke-color": "on-accent",
+   "tint": "on-accent",
+   "track-color": "on-accent"
   },
   "c_on_accent_container": {
-   "arc_color": "on_accent_container",
-   "background_color": "on_accent_container",
-   "border_color": "on_accent_container",
-   "color": "on_accent_container",
-   "fill_color": "on_accent_container",
-   "gradient_to": "on_accent_container",
-   "gradient_via": "on_accent_container",
-   "scale_color": "on_accent_container",
-   "shadow_color": "on_accent_container",
-   "stroke_color": "on_accent_container",
-   "tint": "on_accent_container",
-   "track_color": "on_accent_container"
+   "arc-color": "on-accent-container",
+   "background-color": "on-accent-container",
+   "border-color": "on-accent-container",
+   "color": "on-accent-container",
+   "fill-color": "on-accent-container",
+   "gradient-to": "on-accent-container",
+   "gradient-via": "on-accent-container",
+   "scale-color": "on-accent-container",
+   "shadow-color": "on-accent-container",
+   "stroke-color": "on-accent-container",
+   "tint": "on-accent-container",
+   "track-color": "on-accent-container"
   },
   "c_outline": {
-   "arc_color": "outline",
-   "background_color": "outline",
-   "border_color": "outline",
+   "arc-color": "outline",
+   "background-color": "outline",
+   "border-color": "outline",
    "color": "outline",
-   "fill_color": "outline",
-   "gradient_to": "outline",
-   "gradient_via": "outline",
-   "scale_color": "outline",
-   "shadow_color": "outline",
-   "stroke_color": "outline",
+   "fill-color": "outline",
+   "gradient-to": "outline",
+   "gradient-via": "outline",
+   "scale-color": "outline",
+   "shadow-color": "outline",
+   "stroke-color": "outline",
    "tint": "outline",
-   "track_color": "outline"
+   "track-color": "outline"
   },
   "c_shade": {
-   "arc_color": "shade",
-   "background_color": "shade",
-   "border_color": "shade",
+   "arc-color": "shade",
+   "background-color": "shade",
+   "border-color": "shade",
    "color": "shade",
-   "fill_color": "shade",
-   "gradient_to": "shade",
-   "gradient_via": "shade",
-   "scale_color": "shade",
-   "shadow_color": "shade",
-   "stroke_color": "shade",
+   "fill-color": "shade",
+   "gradient-to": "shade",
+   "gradient-via": "shade",
+   "scale-color": "shade",
+   "shadow-color": "shade",
+   "stroke-color": "shade",
    "tint": "shade",
-   "track_color": "shade"
+   "track-color": "shade"
   },
   "c_surface_1": {
-   "arc_color": "surface_1",
-   "background_color": "surface_1",
-   "border_color": "surface_1",
-   "color": "surface_1",
-   "fill_color": "surface_1",
-   "gradient_to": "surface_1",
-   "gradient_via": "surface_1",
-   "scale_color": "surface_1",
-   "shadow_color": "surface_1",
-   "stroke_color": "surface_1",
-   "tint": "surface_1",
-   "track_color": "surface_1"
+   "arc-color": "surface-1",
+   "background-color": "surface-1",
+   "border-color": "surface-1",
+   "color": "surface-1",
+   "fill-color": "surface-1",
+   "gradient-to": "surface-1",
+   "gradient-via": "surface-1",
+   "scale-color": "surface-1",
+   "shadow-color": "surface-1",
+   "stroke-color": "surface-1",
+   "tint": "surface-1",
+   "track-color": "surface-1"
   },
   "c_surface_2": {
-   "arc_color": "surface_2",
-   "background_color": "surface_2",
-   "border_color": "surface_2",
-   "color": "surface_2",
-   "fill_color": "surface_2",
-   "gradient_to": "surface_2",
-   "gradient_via": "surface_2",
-   "scale_color": "surface_2",
-   "shadow_color": "surface_2",
-   "stroke_color": "surface_2",
-   "tint": "surface_2",
-   "track_color": "surface_2"
+   "arc-color": "surface-2",
+   "background-color": "surface-2",
+   "border-color": "surface-2",
+   "color": "surface-2",
+   "fill-color": "surface-2",
+   "gradient-to": "surface-2",
+   "gradient-via": "surface-2",
+   "scale-color": "surface-2",
+   "shadow-color": "surface-2",
+   "stroke-color": "surface-2",
+   "tint": "surface-2",
+   "track-color": "surface-2"
   },
   "c_surface_3": {
-   "arc_color": "surface_3",
-   "background_color": "surface_3",
-   "border_color": "surface_3",
-   "color": "surface_3",
-   "fill_color": "surface_3",
-   "gradient_to": "surface_3",
-   "gradient_via": "surface_3",
-   "scale_color": "surface_3",
-   "shadow_color": "surface_3",
-   "stroke_color": "surface_3",
-   "tint": "surface_3",
-   "track_color": "surface_3"
+   "arc-color": "surface-3",
+   "background-color": "surface-3",
+   "border-color": "surface-3",
+   "color": "surface-3",
+   "fill-color": "surface-3",
+   "gradient-to": "surface-3",
+   "gradient-via": "surface-3",
+   "scale-color": "surface-3",
+   "shadow-color": "surface-3",
+   "stroke-color": "surface-3",
+   "tint": "surface-3",
+   "track-color": "surface-3"
   },
   "c_warn": {
-   "arc_color": "warn",
-   "background_color": "warn",
-   "border_color": "warn",
+   "arc-color": "warn",
+   "background-color": "warn",
+   "border-color": "warn",
    "color": "warn",
-   "fill_color": "warn",
-   "gradient_to": "warn",
-   "gradient_via": "warn",
-   "scale_color": "warn",
-   "shadow_color": "warn",
-   "stroke_color": "warn",
+   "fill-color": "warn",
+   "gradient-to": "warn",
+   "gradient-via": "warn",
+   "scale-color": "warn",
+   "shadow-color": "warn",
+   "stroke-color": "warn",
    "tint": "warn",
-   "track_color": "warn"
+   "track-color": "warn"
   },
   "c_water": {
-   "arc_color": "water",
-   "background_color": "water",
-   "border_color": "water",
+   "arc-color": "water",
+   "background-color": "water",
+   "border-color": "water",
    "color": "water",
-   "fill_color": "water",
-   "gradient_to": "water",
-   "gradient_via": "water",
-   "scale_color": "water",
-   "shadow_color": "water",
-   "stroke_color": "water",
+   "fill-color": "water",
+   "gradient-to": "water",
+   "gradient-via": "water",
+   "scale-color": "water",
+   "shadow-color": "water",
+   "stroke-color": "water",
    "tint": "water",
-   "track_color": "water"
+   "track-color": "water"
   }
  },
  "root": {
@@ -306,13 +306,13 @@
      {
       "type": "image",
       "src": "play",
-      "alt": "accent_container",
+      "alt": "accent-container",
       "class": "c_accent_container",
       "tint": {
        "$": "on",
        "gt": 0,
-       "then": "accent_container",
-       "else": "accent_container"
+       "then": "accent-container",
+       "else": "accent-container"
       }
      },
      {
@@ -426,25 +426,25 @@
      {
       "type": "image",
       "src": "play",
-      "alt": "on_accent",
+      "alt": "on-accent",
       "class": "c_on_accent",
       "tint": {
        "$": "on",
        "gt": 0,
-       "then": "on_accent",
-       "else": "on_accent"
+       "then": "on-accent",
+       "else": "on-accent"
       }
      },
      {
       "type": "image",
       "src": "play",
-      "alt": "on_accent_container",
+      "alt": "on-accent-container",
       "class": "c_on_accent_container",
       "tint": {
        "$": "on",
        "gt": 0,
-       "then": "on_accent_container",
-       "else": "on_accent_container"
+       "then": "on-accent-container",
+       "else": "on-accent-container"
       }
      },
      {
@@ -474,37 +474,37 @@
      {
       "type": "image",
       "src": "play",
-      "alt": "surface_1",
+      "alt": "surface-1",
       "class": "c_surface_1",
       "tint": {
        "$": "on",
        "gt": 0,
-       "then": "surface_1",
-       "else": "surface_1"
+       "then": "surface-1",
+       "else": "surface-1"
       }
      },
      {
       "type": "image",
       "src": "play",
-      "alt": "surface_2",
+      "alt": "surface-2",
       "class": "c_surface_2",
       "tint": {
        "$": "on",
        "gt": 0,
-       "then": "surface_2",
-       "else": "surface_2"
+       "then": "surface-2",
+       "else": "surface-2"
       }
      },
      {
       "type": "image",
       "src": "play",
-      "alt": "surface_3",
+      "alt": "surface-3",
       "class": "c_surface_3",
       "tint": {
        "$": "on",
        "gt": 0,
-       "then": "surface_3",
-       "else": "surface_3"
+       "then": "surface-3",
+       "else": "surface-3"
       }
      },
      {
@@ -704,7 +704,7 @@
      {
       "$": "f_accent",
       "repeat": 2,
-      "background_color": {
+      "background-color": {
        "from": "accent",
        "to": "accent"
       }
@@ -712,15 +712,15 @@
      {
       "$": "f_accent_container",
       "repeat": 2,
-      "background_color": {
-       "from": "accent_container",
-       "to": "accent_container"
+      "background-color": {
+       "from": "accent-container",
+       "to": "accent-container"
       }
      },
      {
       "$": "f_bg",
       "repeat": 2,
-      "background_color": {
+      "background-color": {
        "from": "bg",
        "to": "bg"
       }
@@ -728,7 +728,7 @@
      {
       "$": "f_cool",
       "repeat": 2,
-      "background_color": {
+      "background-color": {
        "from": "cool",
        "to": "cool"
       }
@@ -736,7 +736,7 @@
      {
       "$": "f_danger",
       "repeat": 2,
-      "background_color": {
+      "background-color": {
        "from": "danger",
        "to": "danger"
       }
@@ -744,7 +744,7 @@
      {
       "$": "f_fg",
       "repeat": 2,
-      "background_color": {
+      "background-color": {
        "from": "fg",
        "to": "fg"
       }
@@ -752,7 +752,7 @@
      {
       "$": "f_grass",
       "repeat": 2,
-      "background_color": {
+      "background-color": {
        "from": "grass",
        "to": "grass"
       }
@@ -760,7 +760,7 @@
      {
       "$": "f_heat",
       "repeat": 2,
-      "background_color": {
+      "background-color": {
        "from": "heat",
        "to": "heat"
       }
@@ -768,7 +768,7 @@
      {
       "$": "f_light",
       "repeat": 2,
-      "background_color": {
+      "background-color": {
        "from": "light",
        "to": "light"
       }
@@ -776,7 +776,7 @@
      {
       "$": "f_muted",
       "repeat": 2,
-      "background_color": {
+      "background-color": {
        "from": "muted",
        "to": "muted"
       }
@@ -784,7 +784,7 @@
      {
       "$": "f_ok",
       "repeat": 2,
-      "background_color": {
+      "background-color": {
        "from": "ok",
        "to": "ok"
       }
@@ -792,23 +792,23 @@
      {
       "$": "f_on_accent",
       "repeat": 2,
-      "background_color": {
-       "from": "on_accent",
-       "to": "on_accent"
+      "background-color": {
+       "from": "on-accent",
+       "to": "on-accent"
       }
      },
      {
       "$": "f_on_accent_container",
       "repeat": 2,
-      "background_color": {
-       "from": "on_accent_container",
-       "to": "on_accent_container"
+      "background-color": {
+       "from": "on-accent-container",
+       "to": "on-accent-container"
       }
      },
      {
       "$": "f_outline",
       "repeat": 2,
-      "background_color": {
+      "background-color": {
        "from": "outline",
        "to": "outline"
       }
@@ -816,7 +816,7 @@
      {
       "$": "f_shade",
       "repeat": 2,
-      "background_color": {
+      "background-color": {
        "from": "shade",
        "to": "shade"
       }
@@ -824,9 +824,9 @@
      {
       "$": "f_surface_1",
       "repeat": 2,
-      "background_color": {
-       "from": "surface_1",
-       "to": "surface_1"
+      "background-color": {
+       "from": "surface-1",
+       "to": "surface-1"
       }
      }
     ]
@@ -840,23 +840,23 @@
      {
       "$": "f_surface_2",
       "repeat": 2,
-      "background_color": {
-       "from": "surface_2",
-       "to": "surface_2"
+      "background-color": {
+       "from": "surface-2",
+       "to": "surface-2"
       }
      },
      {
       "$": "f_surface_3",
       "repeat": 2,
-      "background_color": {
-       "from": "surface_3",
-       "to": "surface_3"
+      "background-color": {
+       "from": "surface-3",
+       "to": "surface-3"
       }
      },
      {
       "$": "f_warn",
       "repeat": 2,
-      "background_color": {
+      "background-color": {
        "from": "warn",
        "to": "warn"
       }
@@ -864,7 +864,7 @@
      {
       "$": "f_water",
       "repeat": 2,
-      "background_color": {
+      "background-color": {
        "from": "water",
        "to": "water"
       }

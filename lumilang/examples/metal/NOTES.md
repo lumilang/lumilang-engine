@@ -44,7 +44,7 @@ a two-up sheet (`metal-sheet.png`). Every edge on either finish is a slope, not 
   read, and nothing that grades text can tell it from a mistake.
 - **The light is a ladder of tones, one per theme.** `Tones` names deep, low, body, high, sheen, glint and scratch once. The
   neutral tokens reverse between themes, so a dark ladder in the light theme is the same metal in negative; each theme
-  draws the ladder made for it. The plate behind the amplifier is `graphite`: dark with a band of `surface_3` in the dark
+  draws the ladder made for it. The plate behind the amplifier is `graphite`: dark with a band of `surface-3` in the dark
   theme, pale silver in the light one.
 - **One light, from the upper left.** The band is at a quarter of the plate, the knob's lobe and glint are at twelve
   o'clock, the screws' lit spots are upper left, the knob's shadow falls lower right.

@@ -232,21 +232,21 @@ def picture(cv, s):
 
 
 CLASSES = {
-    "ink": {"background_color": "fg", "border_radius": "100mm"},
-    "paper": {"background_color": "bg", "border_radius": "100mm"},
-    "pink": {"fill_color": "fg"},
-    "ring": {"background_color": "bg", "border_color": "fg", "border_width": "0.8mm", "border_radius": "100mm"},
-    "sunring": {"background_color": "light", "border_color": "fg", "border_width": "0.8mm", "border_radius": "100mm"},
-    "cloud": {"fill_color": "bg", "stroke_color": "fg", "stroke_width": "0.8mm"},
-    "pbolt": {"fill_color": "light", "stroke_color": "fg", "stroke_width": "0.5mm"},
+    "ink": {"background-color": "fg", "border-radius": "100mm"},
+    "paper": {"background-color": "bg", "border-radius": "100mm"},
+    "pink": {"fill-color": "fg"},
+    "ring": {"background-color": "bg", "border-color": "fg", "border-width": "0.8mm", "border-radius": "100mm"},
+    "sunring": {"background-color": "light", "border-color": "fg", "border-width": "0.8mm", "border-radius": "100mm"},
+    "cloud": {"fill-color": "bg", "stroke-color": "fg", "stroke-width": "0.8mm"},
+    "pbolt": {"fill-color": "light", "stroke-color": "fg", "stroke-width": "0.5mm"},
     "word": {"font": "title"},
     "small": {"font": "label"},
     "tick": {"font": "body"},
-    "cell": {"width": "fill", "text_align": "center"},
-    "sq": {"background_color": "fg"},
-    "paper_sq": {"background_color": "bg"},
-    "left": {"width": "fill", "text_align": "start"},
-    "right": {"text_align": "end"},
+    "cell": {"width": "fill", "text-align": "center"},
+    "sq": {"background-color": "fg"},
+    "paper_sq": {"background-color": "bg"},
+    "left": {"width": "fill", "text-align": "start"},
+    "right": {"text-align": "end"},
 }
 
 # millimetres, regular and `wide` panels: the strip's cell, the hero picture
@@ -315,8 +315,8 @@ def chart(gid, wide, hidden):
                 {"type": "label", "class": ["small", "right"], "text": {"$": "htotal"}},
                 {"type": "label", "class": ["small", "right"], "text": {"$": "hchance"}}]},
             {"type": "row", "width": "fill", "gap": 0, "align": "start", "children": [
-                {"type": "col", "width": f"{ax}mm", "height": f"{h}mm", "justify": "space_between", "children": [
-                    {"type": "col", "width": "fill", "height": f"{num(h * 0.62)}mm", "justify": "space_between", "children": [
+                {"type": "col", "width": f"{ax}mm", "height": f"{h}mm", "justify": "space-between", "children": [
+                    {"type": "col", "width": "fill", "height": f"{num(h * 0.62)}mm", "justify": "space-between", "children": [
                         {"type": "label", "class": ["small", "right"], "width": "fill", "text": {"$": "htop"}},
                         {"type": "label", "class": ["small", "right"], "width": "fill", "text": {"$": "hbot"}}]},
                     # the rain band's axis: the full-scale amount with its unit at the top, the 1 mm/h line's mark; the integration scales in millimetres an hour whatever the house's unit
@@ -381,7 +381,7 @@ def build_doc():
                 {"type": "col", "id": "slot", "width": "fill", "align": "center", "padding": "1.5mm",
                  "when": {"wide": {"padding": "2mm"}},
                  "on": {"tap": {"set": {"view": {"expr": "view > 0 ? 0 : 1"}}}},
-                 "while": [{"state": "pressed", "background_color": "fg", "color": "bg"}], "children": [strip, day]},
+                 "while": [{"state": "pressed", "background-color": "fg", "color": "bg"}], "children": [strip, day]},
             ],
         },
     }

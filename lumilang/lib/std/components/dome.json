@@ -2,12 +2,12 @@
   "params": {
     "shade": "bg",
     "steel_top": "muted",
-    "steel_bottom": "surface_1",
-    "face_top": "surface_3",
-    "face_bottom": "surface_1",
+    "steel_bottom": "surface-1",
+    "face_top": "surface-3",
+    "face_bottom": "surface-1",
     "rings": "fg"
   },
-  "classes": { "ring": { "border_radius": "60mm" } },
+  "classes": { "ring": { "border-radius": "60mm" } },
   "root": {
     "type": "shapes",
     "children": [
@@ -17,7 +17,7 @@
         "width": "39%",
         "height": "39%",
         "at": [50.4, 51.6],
-        "style": { "background_color": { "param": "shade" }, "opacity": 45 }
+        "style": { "background-color": { "param": "shade" }, "opacity": 45 }
       },
       {
         "type": "box",
@@ -25,9 +25,9 @@
         "width": "38%",
         "height": "38%",
         "style": {
-          "background_color": { "param": "steel_top" },
-          "gradient_to": { "param": "steel_bottom" },
-          "gradient_direction": "to_bottom"
+          "background-color": { "param": "steel_top" },
+          "gradient-to": { "param": "steel_bottom" },
+          "gradient-direction": "to-bottom"
         }
       },
       {
@@ -36,9 +36,9 @@
         "width": "37%",
         "height": "37%",
         "style": {
-          "background_color": { "param": "face_top" },
-          "gradient_to": { "param": "face_bottom" },
-          "gradient_direction": "to_bottom"
+          "background-color": { "param": "face_top" },
+          "gradient-to": { "param": "face_bottom" },
+          "gradient-direction": "to-bottom"
         }
       },
       {
@@ -50,7 +50,7 @@
             "class": "ring",
             "width": { "expr": "(34 - i * 4) * 1%" },
             "height": { "expr": "(34 - i * 4) * 1%" },
-            "style": { "border_color": { "param": "rings" }, "border_width": 1, "opacity": 5 }
+            "style": { "border-color": { "param": "rings" }, "border-width": 1, "opacity": 5 }
           }
         ]
       }

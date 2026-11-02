@@ -98,19 +98,19 @@ def resources(session, scratch, full, report):
 
 def cache_documents(full):
     """(name, the class, the surface's children): a shadowed node, hand and line in a `cache` surface, still and moving, over a sweep of the keys."""
-    soft = {"background_color": "#f4f6fa", "border_radius": 14, "shadow_blur": 10, "shadow_y": 6, "shadow_opacity": 60, "shadow_color": "#000000"}
-    variants = {"soft": {}, "hard": {"shadow_blur": 0, "shadow_x": 4, "shadow_y": 4}, "blur64": {"shadow_blur": 64}, "spread32": {"shadow_spread": 32}, "spread_minus": {"shadow_spread": -20, "shadow_x": 20},
-                "far": {"shadow_x": 64, "shadow_y": 64}, "square": {"border_radius": 0}, "disc": {"border_radius": 40}}
+    soft = {"background-color": "#f4f6fa", "border-radius": 14, "shadow-blur": 10, "shadow-y": 6, "shadow-opacity": 60, "shadow-color": "#000000"}
+    variants = {"soft": {}, "hard": {"shadow-blur": 0, "shadow-x": 4, "shadow-y": 4}, "blur64": {"shadow-blur": 64}, "spread32": {"shadow-spread": 32}, "spread_minus": {"shadow-spread": -20, "shadow-x": 20},
+                "far": {"shadow-x": 64, "shadow-y": 64}, "square": {"border-radius": 0}, "disc": {"border-radius": 40}}
     if full:
-        variants.update({f"blur{blur}": {"shadow_blur": blur} for blur in (1, 2, 5, 20, 32)})
-        variants.update({"far_back": {"shadow_x": -64, "shadow_y": -64}, "opaque": {"shadow_opacity": 100}, "faint": {"shadow_opacity": 1}, "spread_far": {"shadow_spread": 32, "shadow_x": 64}})
+        variants.update({f"blur{blur}": {"shadow-blur": blur} for blur in (1, 2, 5, 20, 32)})
+        variants.update({"far_back": {"shadow-x": -64, "shadow-y": -64}, "opaque": {"shadow-opacity": 100}, "faint": {"shadow-opacity": 1}, "spread_far": {"shadow-spread": 32, "shadow-x": 64}})
     for name, keys in variants.items():
         for moving in (False, True):
             node = {"type": "box", "width": 80, "height": 80, "at": [{"expr": "30 + a / 4"} if moving else 30, 45], "class": "f"}
             group = {"type": "shapes", "width": 160, "height": 140, "at": [72, 50], "children": [
                 {"type": "polygon", "class": "f", "rotate": {"$": "a"} if moving else 20, "points": [[56, 72], [57, 46], [50, 8], [43, 46], [44, 72]]},
                 {"type": "line", "class": "f", "points": [[10, 90], [60, 95]]}]}
-            yield f"{name}{'_moving' if moving else ''}", {**soft, **keys, "fill_color": "#ffffff", "stroke_color": "#ffffff", "stroke_width": 4}, [node, group]
+            yield f"{name}{'_moving' if moving else ''}", {**soft, **keys, "fill-color": "#ffffff", "stroke-color": "#ffffff", "stroke-width": 4}, [node, group]
 
 
 def surface_phases(binary, path):
@@ -130,8 +130,8 @@ def cache(scratch, full):
     for name, body, children in cache_documents(full):
         runs = []
         for cached in (True, False):
-            wall = {"type": "box", "id": "q", "width": 300, "height": 220, "at": [50, 50], "style": {"background_color": "#aab0bc"}, "children": children, **({"cache": True} if cached else {})}
-            document = {"lumilang": 1, "id": "cache", "classes": {"f": body}, "root": {"type": "box", "width": "fill", "height": "fill", "style": {"background_color": "#c8ccd4"}, "children": [wall]}}
+            wall = {"type": "box", "id": "q", "width": 300, "height": 220, "at": [50, 50], "style": {"background-color": "#aab0bc"}, "children": children, **({"cache": True} if cached else {})}
+            document = {"lumilang": 1, "id": "cache", "classes": {"f": body}, "root": {"type": "box", "width": "fill", "height": "fill", "style": {"background-color": "#c8ccd4"}, "children": [wall]}}
             path = scratch / f"cache_{name}_{cached}.lumi.json"
             path.write_text(json.dumps(document))
             runs.append(surface_phases(binary, path))
@@ -147,13 +147,13 @@ def cache(scratch, full):
 
 def finger_documents(full):
     """(style name, gesture name, document, the arguments of the finger) for a list of cards a finger scrolls and a thumb it drags."""
-    soft = {"background_color": generate.CARD, "border_radius": 14, "shadow_blur": 12, "shadow_y": 8, "shadow_opacity": 70, "shadow_color": generate.INK}
-    styles = {"soft": soft, "hard": {**soft, "shadow_blur": 0, "shadow_x": 4}, "blur64": {**soft, "shadow_blur": 64}, "spread": {**soft, "shadow_spread": 20}}
+    soft = {"background-color": generate.CARD, "border-radius": 14, "shadow-blur": 12, "shadow-y": 8, "shadow-opacity": 70, "shadow-color": generate.INK}
+    styles = {"soft": soft, "hard": {**soft, "shadow-blur": 0, "shadow-x": 4}, "blur64": {**soft, "shadow-blur": 64}, "spread": {**soft, "shadow-spread": 20}}
     if full:
-        styles.update({"far": {**soft, "shadow_x": -64, "shadow_y": 64}, "faint": {**soft, "shadow_opacity": 5}, "tight": {**soft, "shadow_blur": 2, "shadow_y": 1}})
-    scroller = {"type": "col", "id": "q", "width": 200, "height": 160, "at": [50, 50], "scroll": "y", "gap": 10, "padding": 10, "style": {"background_color": "#aab0bc"},
+        styles.update({"far": {**soft, "shadow-x": -64, "shadow-y": 64}, "faint": {**soft, "shadow-opacity": 5}, "tight": {**soft, "shadow-blur": 2, "shadow-y": 1}})
+    scroller = {"type": "col", "id": "q", "width": 200, "height": 160, "at": [50, 50], "scroll": "y", "gap": 10, "padding": 10, "style": {"background-color": "#aab0bc"},
                 "children": [{"type": "box", "class": "f", "width": "fill", "height": 40} for _ in range(12)]}
-    track = {"type": "box", "id": "track", "width": 240, "height": 50, "at": [50, 70], "style": {"background_color": "#aab0bc", "border_radius": 10},
+    track = {"type": "box", "id": "track", "width": 240, "height": 50, "at": [50, 70], "style": {"background-color": "#aab0bc", "border-radius": 10},
              "drag": {"x": {"set": "px", "min": 10, "max": 90}}, "children": [{"type": "box", "class": "f", "width": 40, "height": 30, "at": [{"$": "px"}, 50]}]}
     gestures = {"scroll": (scroller, ["--drag", "160,190,70,12"]), "thumb": (track, ["--drag-xy", "60,170,260,170,12"])}
     if full:
@@ -195,7 +195,7 @@ def density(scratch, full):
     failures = []
     binaries = {1: clock_faces_render_binary(ROOT, "320x240"), 2: render_binary(ROOT, "clock-faces", "320x240", twice=True)}
     for blur, offset, spread in (((10, 10, 0), (32, 32, 0), (33, 33, 0), (40, 20, 10), (64, 64, 32)) if full else ((10, 10, 0), (33, 33, 0), (64, 64, 32))):
-        document = generate.card(60, 60, 14, shadow_blur=blur, shadow_y=offset, shadow_spread=spread, shadow_color=generate.INK, shadow_opacity=80)
+        document = generate.card(60, 60, 14, **{"shadow-blur": blur}, **{"shadow-y": offset}, **{"shadow-spread": spread}, **{"shadow-color": generate.INK}, **{"shadow-opacity": 80})
         boxes, label = {}, f"blur {blur} offset {offset} spread {spread}"
         for scale, binary in binaries.items():
             frames = []

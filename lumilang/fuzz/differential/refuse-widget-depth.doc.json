@@ -1,1 +1,1 @@
-{"lumilang":1,"root":{"type":"col","children":[{"grow":1,"children":[{"type":"part798","id":"c1"}]}]},"components":{"part798":{"root":{"grow":0,"children":[{"children":[{"type":"col","grow":1,"children":[{"children":[{"type":"part798","max_width":"hug"}]}]}]}]}}}}
+{"lumilang":1,"root":{"type":"col","children":[{"grow":1,"children":[{"type":"part798","id":"c1"}]}]},"components":{"part798":{"root":{"grow":0,"children":[{"children":[{"type":"col","grow":1,"children":[{"children":[{"type":"part798","max-width":"hug"}]}]}]}]}}}}

@@ -24,7 +24,7 @@ table allow only if each instance's children find their instance's entry, and tw
 POINTS: a repeat of lines and polygons whose points are literals and expressions of the repeat's index, of state, of the box and of
 `tick`, in polar form, over eight points, refused and nested, draws what its instances written out draw, built fresh and patched (UI-43).
 SCENE: a camera group (a solid with a decal and a cast shadow, a box with a box of its own, a polyline) draws as a fresh build
-what random state sequences patch it to; a tap reaches the `hit_items` target of the item it lands on, its decals and boxes
+what random state sequences patch it to; a tap reaches the `hit-items` target of the item it lands on, its decals and boxes
 of its own included, and no target on a polyline, a cast shadow or off the scene; the 17th shade ramp draws flat and is logged (UI-104).
 NAMES: in a component, a group's `binding` name is its own only to what is built in the group: a flag the enclosing component passes in and a label built after the group read the state key of that name.
 Needs `python3 lumilang/render_harness/build.py`.
@@ -45,14 +45,14 @@ BIN = HERE / "render_harness" / "build" / "render_harness"
 FAILS = []
 
 CLASSES = {
-    "lit": {"background_color": "ok", "border_radius": "0.3mm"},
-    "dim": {"background_color": "ok", "background_opacity": 25, "border_radius": "0.3mm"},
-    "card": {"background_color": "surface_2", "border_width": 2, "border_color": "accent",
-             "border_radius": "2mm"},
-    "ramp": {"background_color": "heat", "gradient_to": "cool", "gradient_direction": "to_bottom"},
-    "faint": {"background_color": "danger", "opacity": 40},
-    "petal": {"fill_color": "accent"},
-    "rim": {"stroke_color": "fg", "stroke_width": "0.5mm"},
+    "lit": {"background-color": "ok", "border-radius": "0.3mm"},
+    "dim": {"background-color": "ok", "background-opacity": 25, "border-radius": "0.3mm"},
+    "card": {"background-color": "surface-2", "border-width": 2, "border-color": "accent",
+             "border-radius": "2mm"},
+    "ramp": {"background-color": "heat", "gradient-to": "cool", "gradient-direction": "to-bottom"},
+    "faint": {"background-color": "danger", "opacity": 40},
+    "petal": {"fill-color": "accent"},
+    "rim": {"stroke-color": "fg", "stroke-width": "0.5mm"},
     "tag": {"font": "caption", "color": "accent"},
     "ghost": {"font": "title", "color": "danger", "opacity": 40},
 }
@@ -81,8 +81,8 @@ PANELS = [
 ]
 
 
-KEY_CLASSES = {"lit": {"background_color": "ok"}, "dim": {"background_color": "surface_3"},
-               "p": {"fill_color": "accent"}, "s": {"stroke_color": "fg", "stroke_width": 2}, "q": {"fill_color": "danger"},
+KEY_CLASSES = {"lit": {"background-color": "ok"}, "dim": {"background-color": "surface-3"},
+               "p": {"fill-color": "accent"}, "s": {"stroke-color": "fg", "stroke-width": 2}, "q": {"fill-color": "danger"},
                "hot": {"color": "danger", "font": "title"}, "cold": {"color": "accent"}}
 DIAL = {"root": {"type": "shapes", "width": 60, "height": 60, "binding": {"turn": {"expr": "v * 10"}}, "children": [
     {"type": "box", "width": 8, "height": 8, "class": {"expr": "turn > 50", "then": "lit", "else": "dim"},
@@ -131,7 +131,7 @@ def doc(group):
         cols.append({"type": "shapes" if group else "box", "id": name, "width": "30%", "height": "90%",
                      "children": kids})
     return {"lumilang": 1, "id": "shapes_twin", "classes": CLASSES,
-            "root": {"type": "row", "width": "fill", "height": "fill", "justify": "space_between",
+            "root": {"type": "row", "width": "fill", "height": "fill", "justify": "space-between",
                      "align": "center", "padding": "1mm", "children": cols}}
 
 
@@ -340,30 +340,30 @@ def hugged(tmp):
               f"hugged: a = {was} and a = {now} drew one frame")
         check(patched is not None and patched == fresh, f"hugged: a patch from a = {was} to {now} draws other than a fresh build")
 
-SCENE_CLASSES = {"slab0": {"fill_color": "#305030"}, "slab1": {"fill_color": "#60c060"}, "dim0": {"fill_color": "#503030"},
-                 "dim1": {"fill_color": "#c06060"}, "sign": {"background_color": "#c02020"}, "tag": {"background_color": "#2040d0"},
-                 "wire": {"stroke_color": "#f0f000", "stroke_width": "0.6mm"}, "decal": {"fill_color": "#ffffff"}, "shade": {"fill_color": "#ff8000"}}
+SCENE_CLASSES = {"slab0": {"fill-color": "#305030"}, "slab1": {"fill-color": "#60c060"}, "dim0": {"fill-color": "#503030"},
+                 "dim1": {"fill-color": "#c06060"}, "sign": {"background-color": "#c02020"}, "tag": {"background-color": "#2040d0"},
+                 "wire": {"stroke-color": "#f0f000", "stroke-width": "0.6mm"}, "decal": {"fill-color": "#ffffff"}, "shade": {"fill-color": "#ff8000"}}
 SCENE_KEYS = {"yaw": lambda dice: dice.choice([0, 20, 45, 90, 135]), "slide": lambda dice: dice.choice([-2, 0, 1, 2.5]),
               "rise": lambda dice: dice.choice([0, 1, 3]), "gone": lambda dice: dice.randint(0, 1), "lit": lambda dice: dice.randint(0, 1)}
 SCENE_STATE = {"yaw": 20, "slide": 1, "rise": 1, "gone": 0, "lit": 1}
 
 
 def scene_doc(targets=()):
-    """One camera group, and a full-size `hit_items` box over it for each of `targets`, each tapping `<item>.tap`."""
+    """One camera group, and a full-size `hit-items` box over it for each of `targets`, each tapping `<item>.tap`."""
     stage = {"type": "shapes", "id": "stage", "width": "100%", "height": "100%",
              "camera": {"angle": {"expr": "yaw"}, "pitch": 30, "scale": [3, 4], "at": [50, 60], "light": [-0.3, 0.55, 0.78], "levels": [0.3], "shadow": 0.5},
              "children": [
                  {"type": "cuboid", "id": "ghost", "class": "shade", "cast": True, "position": [-6, -2, 0], "size": [2, 2, 3]},
                  {"type": "cuboid", "id": "slab", "class": {"expr": "lit == 1", "then": "slab", "else": "dim"}, "position": [0, 0, 0],
                   "size": [8, 6, 2], "children": [
-                      {"type": "face", "id": "mark", "class": "decal", "on_face": 4,
+                      {"type": "face", "id": "mark", "class": "decal", "on-face": 4,
                        "points": [[-2, -1, 2], [2, -1, 2], [2, 1, 2], [-2, 1, 2]]}]},
                  {"type": "box", "id": "sign", "class": "sign", "position": [{"expr": "slide"}, 0, 4], "width": "8mm", "height": "5mm",
                   "hidden": {"expr": "gone == 1"}, "children": [
                       {"type": "box", "id": "tag", "class": "tag", "position": [{"expr": "slide"}, 0, 5], "width": "3mm", "height": "3mm"}]},
                  {"type": "polyline", "id": "path", "class": "wire",
                   "points": [[-4, -3, 0], [{"expr": "slide"}, 2, {"expr": "rise"}], [4, 3, 0]]}]}
-    over = [{"type": "box", "id": f"hit_{name}", "hit_items": name, "at": [50, 50], "width": "100%", "height": "100%",
+    over = [{"type": "box", "id": f"hit_{name}", "hit-items": name, "at": [50, 50], "width": "100%", "height": "100%",
              "on": {"tap": f"{name}.tap"}} for name in targets]
     return {"lumilang": 1, "id": "scene_twin", "classes": SCENE_CLASSES,
             "root": {"type": "box", "width": "fill", "height": "fill", "children": [stage, *over]}}
@@ -404,7 +404,7 @@ def scene_log(argv, what):
 
 
 def scene_press(directory):
-    """SCENE: what a tap on each part of the scene reaches, one `hit_items` target at a time."""
+    """SCENE: what a tap on each part of the scene reaches, one `hit-items` target at a time."""
     render(directory, "scene-bare", scene_doc(), SCENE_STATE, "colour")
     bare = directory / "scene-bare-colour.png"
     spots = {"sign": scene_spot(bare, (192, 32, 32)), "tag": scene_spot(bare, (32, 64, 208)), "mark": scene_spot(bare, (255, 255, 255)),
@@ -427,8 +427,8 @@ def scene_ramps(directory):
     """SCENE: 17 solids each of a class with its own shade ramp: the 16 ramps are used, and the 17th, past them, draws its flat class fill."""
     classes, solids = {}, []
     for number, letter in enumerate("abcdefghijklmnopq"):
-        classes.update({f"{letter}ramp0": {"fill_color": "#203020"}, f"{letter}ramp1": {"fill_color": "#80c080"},
-                        f"{letter}ramp": {"fill_color": "#ff00ff"}})
+        classes.update({f"{letter}ramp0": {"fill-color": "#203020"}, f"{letter}ramp1": {"fill-color": "#80c080"},
+                        f"{letter}ramp": {"fill-color": "#ff00ff"}})
         solids.append({"type": "cuboid", "class": f"{letter}ramp", "size": [2, 2, 1], "position": [number % 6 * 3 - 7, number // 6 * 3 - 3, 0]})
     document = {"lumilang": 1, "id": "scene_ramps", "classes": classes, "root": {"type": "box", "width": "fill", "height": "fill", "children": [
         {"type": "shapes", "width": "100%", "height": "100%", "children": solids,
@@ -498,7 +498,7 @@ def main():
           "a level read from tick draws other than level 6 at 650 ms")
     uptime = render(tmp, "uptime", meter({"expr": "floor(g.uptime / 100) % 14"}), {}, "colour", at)
     check(uptime is not None and uptime == ticked, "a level read from g.uptime draws other than one read from tick")
-    eased = meter({"$": "lvl", "ease": {"timing_function": "linear", "duration": 400}})
+    eased = meter({"$": "lvl", "ease": {"timing-function": "linear", "duration": 400}})
     steps = [{"lvl": 0}, {"lvl": 14}]
     mid = render(tmp, "eased", eased, steps, "colour", ("--step-ms", "400", "--tick", "600"))
     check(mid is not None and mid == render(tmp, "eased-7", meter({"expr": "7"}), {}, "colour", ("--tick", "600")),

@@ -79,7 +79,7 @@
             "width": "fill",
             "height": "fill",
             "drag": { "x": { "set": "hour", "min": 0, "max": 15, "step": 1 } },
-            "on": { "drag_end": "hour" },
+            "on": { "drag-end": "hour" },
             "children": [
               {
                 "type": "shapes",
@@ -111,9 +111,9 @@
                 "height": "fill",
                 "at": { "x": { "expr": "hour * 6.25 + 3" }, "y": 50 },
                 "style": {
-                  "background_color": "fg",
-                  "border_radius": "0.75mm",
-                  "while": [{ "state": "dragging", "background_color": "accent" }]
+                  "background-color": "fg",
+                  "border-radius": "0.75mm",
+                  "while": [{ "state": "dragging", "background-color": "accent" }]
                 }
               }
             ]
@@ -140,7 +140,7 @@
             ]
           }
         ],
-        "when": { "round": { "min_height": "12mm" } }
+        "when": { "round": { "min-height": "12mm" } }
       }
     ],
     "when": { "round": { "scroll": "y" } }

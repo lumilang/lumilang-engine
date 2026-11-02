@@ -78,17 +78,17 @@ def corner_mask(r, qx, qy):
 
 # An attitude dial's paint; `mask` is the page colour, so the corners outside the dial disappear.
 ATTITUDE_CLASSES = {
-    "sky": {"background_color": "#2f6fae"},
-    "ground": {"fill_color": "#7a4a22"},
-    "horizon": {"stroke_color": "#ffffff", "stroke_width": "0.4mm"},
-    "rung": {"stroke_color": "#ffffff", "stroke_width": "0.25mm"},
-    "mask": {"fill_color": "bg"},
-    "bezel": {"stroke_color": "outline", "stroke_width": "0.6mm"},
-    "mark": {"stroke_color": "fg", "stroke_width": "0.25mm"},
-    "mark_major": {"stroke_color": "fg", "stroke_width": "0.5mm"},
-    "pointer": {"fill_color": "warn"},
-    "plane": {"stroke_color": "warn", "stroke_width": "0.8mm"},
-    "dot": {"background_color": "warn", "border_radius": "1mm"},
+    "sky": {"background-color": "#2f6fae"},
+    "ground": {"fill-color": "#7a4a22"},
+    "horizon": {"stroke-color": "#ffffff", "stroke-width": "0.4mm"},
+    "rung": {"stroke-color": "#ffffff", "stroke-width": "0.25mm"},
+    "mask": {"fill-color": "bg"},
+    "bezel": {"stroke-color": "outline", "stroke-width": "0.6mm"},
+    "mark": {"stroke-color": "fg", "stroke-width": "0.25mm"},
+    "mark_major": {"stroke-color": "fg", "stroke-width": "0.5mm"},
+    "pointer": {"fill-color": "warn"},
+    "plane": {"stroke-color": "warn", "stroke-width": "0.8mm"},
+    "dot": {"background-color": "warn", "border-radius": "1mm"},
 }
 
 

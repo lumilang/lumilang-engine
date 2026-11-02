@@ -42,16 +42,16 @@ def hides(size_class):
 
 
 # Paint: each scene part a theme token (SPEC 5), so a room follows the seed and mode.
-PAINT = {"wall": "surface_1", "ceiling": "surface_2", "floor": "surface_2", "wood": "surface_3",
-         "sofa": "accent_container", "sky_day": "cool", "sky_night": "bg", "fabric": "shade", "lit": "light"}
+PAINT = {"wall": "surface-1", "ceiling": "surface-2", "floor": "surface-2", "wood": "surface-3",
+         "sofa": "accent-container", "sky_day": "cool", "sky_night": "bg", "fabric": "shade", "lit": "light"}
 
 # A target drawn by the scene under it: a transparent box whose press shows (TOUCH.md 6), grown to
 # a finger's width round a small part by default (UI-64). Its class, for a document's `classes`.
-HIT = {"background_color": "fg", "background_opacity": 0, "border_width": 0, "border_radius": "1.5mm",
-       "while": [{"state": "pressed", "background_opacity": 16, "duration": [0, 120]}]}
+HIT = {"background-color": "fg", "background-opacity": 0, "border-width": 0, "border-radius": "1.5mm",
+       "while": [{"state": "pressed", "background-opacity": 16, "duration": [0, 120]}]}
 
 
-FINGER = {"min_width": "7mm", "min_height": "7mm"}   # a target's floor, grown round a small part (TOUCH.md 1)
+FINGER = {"min-width": "7mm", "min-height": "7mm"}   # a target's floor, grown round a small part (TOUCH.md 1)
 
 
 def lit(key):
@@ -68,8 +68,8 @@ def blind(x, y, w, h):
     """The window's target: a relative drag as tall as the rail's travel moves the blind's edge as far as the finger,
     and a hold toggles it (a relative drag's release below the slop moves and reports nothing)."""
     return {"type": "box", "id": BLIND, "class": "hit", "at": [x, y], "width": w, "height": h, **FINGER,
-            "drag": {"mode": "relative", "y": {"set": POSITION, "min": 0, "max": 100, "step": 1, "direction": "to_top"}},
-            "on": {"drag_end": SET[POSITION], "hold": VERB[BLIND]}}
+            "drag": {"mode": "relative", "y": {"set": POSITION, "min": 0, "max": 100, "step": 1, "direction": "to-top"}},
+            "on": {"drag-end": SET[POSITION], "hold": VERB[BLIND]}}
 
 
 def dimmer(x, y):
@@ -77,5 +77,5 @@ def dimmer(x, y):
     return {"type": "box", "id": "dimmer", "at": [x, y], "width": "14%", "height": "18%", **FINGER,
             "when": hides("compact"),
             "drag": {"mode": "relative", "y": {"set": BRIGHTNESS, "min": 1, "max": 100, "step": 1,
-                                               "direction": "to_top", "travel": "20mm"}},
-            "on": {"drag_end": SET[BRIGHTNESS]}}
+                                               "direction": "to-top", "travel": "20mm"}},
+            "on": {"drag-end": SET[BRIGHTNESS]}}

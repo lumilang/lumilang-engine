@@ -28,7 +28,7 @@ confirms from the measurement side that nothing in the tree gives a draw a
 read of what is already behind it, which a partial-buffer device does not
 have anyway. This is the one exclusion in the whole review that is a
 physical impossibility on the target hardware, not a cost being used as an
-excuse. Authors who want "make this glow/soften" use the `shadow_*` style
+excuse. Authors who want "make this glow/soften" use the `shadow-*` style
 keys (UI-137, SPEC.md section 5): an outside shadow or glow drawn from the
 node's own shape, a soft edge that is a smoothstep within a few percent of a
 Gaussian's, on a box, a disc, a line's capsule or a polygon's hull. It softens
@@ -64,11 +64,11 @@ one `lv_buttonmatrix`'s pool cost, `lumilang_budget.inc`'s own accounting),
 flagged rather than resolved either way.
 
 **`$defs/style` staying one flat bag, not split by node kind.** `$defs/node`
-is now a closed `oneOf` per `type` (2026-09-19); `arc_color`/`track_color`/`arc_width`/
-`from`/`to`/`arc_knob`/`arc_mode` are arc-only, `stroke_color`/`stroke_width`
-line-only, and `scale_color`/`scale_width`/`scale_tick_length` scale-only in
+is now a closed `oneOf` per `type` (2026-09-19); `arc-color`/`track-color`/`arc-width`/
+`from`/`to`/`arc-knob`/`arc-mode` are arc-only, `stroke-color`/`stroke-width`
+line-only, and `scale-color`/`scale-width`/`scale-tick-length` scale-only in
 `apply_style_obj()` exactly the same way the node properties just split
-were - a `key` class with `arc_color` set validates today and is silently
+were - a `key` class with `arc-color` set validates today and is silently
 unread. Not done here: a style is referenced by name from any node kind
 (`"class": "halo"` says nothing about which nodes use it), so closing it the
 same way means gating on the *referencing* node's `type`, not the class's own
@@ -104,10 +104,10 @@ fill. UI-43 closes both real gaps for real: a `points` array may mix
 ordinary `[x, y]` literals with a `repeat` block that expands to `count`
 points from one compiled expression per axis, classified into exactly one
 of three re-evaluation triggers (plus a fourth, a box-resize retrigger, for
-an expression that reads only a box-relative unit suffix), and `fill_color`
+an expression that reads only a box-relative unit suffix), and `fill-color`
 fills whatever polygon the array's own points describe (closing last back
 to first) - no assumed box corners, no rect/band fast path, a decoupled
-colour from the stroke's own `stroke_color`. A points-expr may also carry a
+colour from the stroke's own `stroke-color`. A points-expr may also carry a
 `%`/`mm`/`vw`/`vh` unit suffix, box-aware against the line's own resolved
 width/height, desugared to a named-identifier lookup rather than a new
 evaluator opcode. An earlier draft of this same requirement shipped
@@ -126,7 +126,7 @@ naming a box unit reads that state when it is first laid out - unreached
 by either real caller today; a points-expr's `mm` inherits issue #780's
 single-DPI limitation. POC (lumilang/CLAUDE.md's FMT-3): espresso's tank and
 `lumilang/examples/tank-fill/` are the only real callers of `tank()`, `each`
-on `points`, `fill_color` and the box-aware unit suffixes.
+on `points`, `fill-color` and the box-aware unit suffixes.
 
 **Text beyond a list of parts** (UI-132). A `text` list joins strings, keys and numbers, each with its own `step` and
 `digits`. Not built: a template string (`"{h:02}:{m:02}"`: arithmetic still needs an `expr` inside the braces, and a second
@@ -164,7 +164,7 @@ follow, each sequenced on a real dependency, not just difficulty — see #326
 for the full set and current status of each.
 
 **Gradients (UI-40) have landed, as two stops on one axis** — `SPEC.md` §5's
-`gradient_to`/`gradient_direction`, with the espresso example's `ml` bar as the first user.
+`gradient-to`/`gradient-direction`, with the espresso example's `ml` bar as the first user.
 Three things were considered beside it and not built.
 
 *More than two stops, and radial or conical* are no longer a gap: LumiLang's own kernel paints them, with dither, grain and marks (`SPEC.md` §5, UI-134), at the price below.
@@ -190,17 +190,17 @@ than widening the format, which is worth knowing before the next proposal.
 colour the palette does not have, and mixed one:
 `color-mix(in srgb, var(--cool) 26%, var(--fg))` — filling a window with plain
 `cool`, a *state* colour, is what made an earlier version read as a sprite.
-Not built, and deliberately **not foreclosed**: `gradient_to` is a `$ref` to
+Not built, and deliberately **not foreclosed**: `gradient-to` is a `$ref` to
 `$defs/colour`, so anything that vocabulary later admits reaches this key on
 its own. A mix form is a change to what a colour *is*, reaching all sixteen
 colour keys at once, not a gradient feature — and it should be decided there.
 
-*A `bar_color` key, so a bar's fill could state its own near stop.* `gradient_to`
+*A `bar_color` key, so a bar's fill could state its own near stop.* `gradient-to`
 on a `bar` or `slider` ramps from the fill's existing colour, which is the
-device's `accent`, because `background_color` there paints the box behind the fill and
+device's `accent`, because `background-color` there paints the box behind the fill and
 always has (`SPEC.md` §5's arc row draws the same distinction). Naming the
 near stop explicitly wants a key for the indicator's colour, which is a
-second capability — the arc's `arc_color`/`track_color` pair is what it would
+second capability — the arc's `arc-color`/`track-color` pair is what it would
 look like — and no document has asked for it yet.
 
 *Making espresso's use pass the effects policy.* It does not, and the number

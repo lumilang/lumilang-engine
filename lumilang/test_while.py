@@ -43,9 +43,9 @@ def fail(msg):
     print(f"FAIL  {msg}")
 
 
-def box_doc(looks=None, extra=None, children=None, fill="surface_2"):
+def box_doc(looks=None, extra=None, children=None, fill="surface-2"):
     box = {"type": "box", "id": "b", "width": "20mm", "height": "20mm",
-           "style": {"background_color": fill}, **(extra or {})}
+           "style": {"background-color": fill}, **(extra or {})}
     if looks:
         box["while"] = looks
     kids = [box, *(children or [])]
@@ -127,13 +127,13 @@ def frac(p, a, b):
 
 def fills(r):
     """The box's own fill and two looks it takes."""
-    return {name: r.px(box_doc(fill=name)) for name in ("surface_2", "danger", "ok")}
+    return {name: r.px(box_doc(fill=name)) for name in ("surface-2", "danger", "ok")}
 
 
 def check_held(r, c, show):
     """A held look: in over its entry's timing, held, and out when its condition drops; a first state snaps."""
-    look = [{"$": "on", "background_color": "danger", "duration": 200, "timing_function": "linear"}]
-    base, red = c["surface_2"], c["danger"]
+    look = [{"$": "on", "background-color": "danger", "duration": 200, "timing-function": "linear"}]
+    base, red = c["surface-2"], c["danger"]
     steps = [{"on": 0}, {"on": 1}, {"on": 1}, {"on": 1}, {"on": 1}, {"on": 0}]   # on at 100, off at 500
     flip = r.state("held", steps)
     seq = {t: r.px(box_doc(look), "--state", r.until("held", steps, 100, t), "--step-ms", 100, "--tick", t)
@@ -156,10 +156,10 @@ def check_held(r, c, show):
 
 def check_layers(r, c, show):
     """Every match applies in list order; a later entry wins only what it names; leaving reverts to beneath."""
-    base, red, green = c["surface_2"], c["danger"], c["ok"]
-    looks = [{"$": "a", "background_color": "danger", "duration": 200, "timing_function": "linear"},
-             {"$": "b", "background_color": "ok", "duration": 200, "timing_function": "linear"},
-             {"$": "c", "border_color": "warn"}]
+    base, red, green = c["surface-2"], c["danger"], c["ok"]
+    looks = [{"$": "a", "background-color": "danger", "duration": 200, "timing-function": "linear"},
+             {"$": "b", "background-color": "ok", "duration": 200, "timing-function": "linear"},
+             {"$": "c", "border-color": "warn"}]
     doc = box_doc(looks)
     got = {k: r.px(doc, "--state", r.state(f"l{k}", s), "--tick", 0) for k, s in
            (("ab", {"a": 1, "b": 1, "c": 0}), ("a", {"a": 1, "b": 0, "c": 0}), ("ac", {"a": 1, "b": 0, "c": 1}))}
@@ -185,12 +185,12 @@ def check_layers(r, c, show):
         fail("layers: a switch does not pass through the box's own look")
 
 
-PULSE = [{"$": "on", "background_color": "danger", "duration": 400, "timing_function": "linear", "repeat": -1}]
+PULSE = [{"$": "on", "background-color": "danger", "duration": 400, "timing-function": "linear", "repeat": -1}]
 
 
 def check_loop(r, c, show):
     """repeat -1: back and forth while it holds (alternate by default), from where it was when it drops."""
-    base, red = c["surface_2"], c["danger"]
+    base, red = c["surface-2"], c["danger"]
     on = r.state("on", {"on": 1})
     seq = {t: r.px(box_doc(PULSE), "--state", on, "--tick", t) for t in (0, 200, 400, 600, 800)}
     if show:
@@ -227,7 +227,7 @@ def check_rebuild(r):
         fail("rebuild: the `hidden` flip did build again (the check above would prove nothing)")
     # In a column sized by itself the box's own conditional class builds the box alone again (#1604, UI-15).
     own = box_doc(PULSE, extra={"class": {"$": "gone", "eq": 1, "then": "k"}})
-    own["classes"] = {"k": {"border_width": 0}}
+    own["classes"] = {"k": {"border-width": 0}}
     own["root"].update(width="fill", height="fill")
     for t in (450, 650):
         a, b = (r.px(own, "--state", s, "--step-ms", 150, "--tick", t) for s in (rb, same))
@@ -236,7 +236,7 @@ def check_rebuild(r):
     if r.builds(own, "--state", rb, "--step-ms", 150, "--tick", 450) != 1:
         fail("rebuild: the class flip built the screen again (the check above would prove nothing)")
     # A held look mid-move across a rebuild keeps moving from where it was drawn.
-    look = [{"$": "on", "background_color": "danger", "duration": 400, "timing_function": "linear"}]
+    look = [{"$": "on", "background-color": "danger", "duration": 400, "timing-function": "linear"}]
     moved = r.state("mv", [{"on": 0, "gone": 0}, {"on": 1, "gone": 0}, {"on": 1, "gone": 1}])
     kept = r.state("kp", [{"on": 0, "gone": 0}, {"on": 1, "gone": 0}, {"on": 1, "gone": 0}])
     a = r.px(box_doc(look, children=extra), "--state", moved, "--step-ms", 100, "--tick", 300)
@@ -262,8 +262,8 @@ def check_tap_gate(harness):
 
 def check_counted(r, c, show):
     """A count plays its passes, then holds where the last ended; a return mid-revert goes on forward."""
-    base, red = c["surface_2"], c["danger"]
-    three = [{"$": "on", "background_color": "danger", "duration": 200, "timing_function": "linear", "repeat": 3}]
+    base, red = c["surface-2"], c["danger"]
+    three = [{"$": "on", "background-color": "danger", "duration": 200, "timing-function": "linear", "repeat": 3}]
     on = r.state("c-on", {"on": 1})
     seq = {t: r.px(box_doc(three), "--state", on, "--tick", t) for t in (100, 210, 500, 700, 1000)}
     if show:
@@ -277,7 +277,7 @@ def check_counted(r, c, show):
 
 def check_counted_return(r, c, three):
     """Off while held, back through its last pass; on again, forward from there - no jump, no replay."""
-    base, red = c["surface_2"], c["danger"]
+    base, red = c["surface-2"], c["danger"]
     on = r.state("c-on2", {"on": 1})
     steps = [{"on": 1}] * 10 + [{"on": 0}, {"on": 1}]   # off at 1000, on at 1100
     at = {t: r.px(box_doc(three), "--state", r.until("c-back", steps, 100, t), "--step-ms", 100, "--tick", t)
@@ -303,10 +303,10 @@ def check_counted_return(r, c, three):
 
 def check_per_property(r, c):
     """An entry's properties keep their own timing: scale snaps while the colour fades."""
-    base, red = c["surface_2"], c["danger"]
+    base, red = c["surface-2"], c["danger"]
     page = r.px(box_doc(), at=(W - 2, H - 2))
-    look = [{"$": "on", "scale": {"to": 50, "duration": 0}, "background_color": "danger", "duration": 400,
-             "timing_function": "linear"}]
+    look = [{"$": "on", "scale": {"to": 50, "duration": 0}, "background-color": "danger", "duration": 400,
+             "timing-function": "linear"}]
     flip = r.state("pp", [{"on": 0}, {"on": 1}])
     corner = r.px(box_doc(look), "--state", flip, "--step-ms", 100, "--tick", 110, at=CORNER)
     fill = r.px(box_doc(look), "--state", flip, "--step-ms", 100, "--tick", 300, at=(76, 76))
@@ -321,8 +321,8 @@ def check_per_property(r, c):
 
 def check_pressed(r, c):
     """`state: pressed` reads the node's control: in at press_down, out at press_up."""
-    base = c["surface_2"]
-    look = [{"state": "pressed", "background_color": "danger"}]
+    base = c["surface-2"]
+    look = [{"state": "pressed", "background-color": "danger"}]
     doc = box_doc(look, extra={"on": {"tap": "b.go"}})
     held = r.px(doc, "--press", "b", "--tick", 10)
     if not near(held, c["danger"]):
@@ -332,9 +332,9 @@ def check_pressed(r, c):
         fail(f"pressed: released, it eases back over press_up (120 ms): {mid}")
     # A label inside a pressed row reads the row's state.
     row = {"type": "row", "id": "rw", "width": "30mm", "height": "10mm", "on": {"tap": "rw.go"},
-           "while": [{"state": "pressed", "background_color": "surface_3"}],
-           "children": [{"type": "box", "id": "k", "width": "5mm", "height": "5mm", "style": {"background_color": "surface_2"},
-                         "while": [{"state": "pressed", "background_color": "danger"}]}]}
+           "while": [{"state": "pressed", "background-color": "surface-3"}],
+           "children": [{"type": "box", "id": "k", "width": "5mm", "height": "5mm", "style": {"background-color": "surface-2"},
+                         "while": [{"state": "pressed", "background-color": "danger"}]}]}
     doc2 = {"lumilang": 1, "id": "rw", "root": {"type": "col", "padding": "3mm", "children": [row]}}
     kid = r.px(doc2, "--press", "rw", "--tick", 10, at=(30, 30))
     if not near(kid, c["danger"]):
@@ -345,9 +345,9 @@ def check_pressed(r, c):
 
 def check_classes(r, c):
     """A class's entries come first, in `class` order, then the node's own."""
-    doc = box_doc([{"$": "on", "background_color": "ok"}], extra={"class": ["k1", "k2"]})
-    doc["classes"] = {"k1": {"while": [{"$": "on", "background_color": "warn"}]},
-                      "k2": {"while": [{"$": "on", "background_color": "danger"}, {"$": "x", "background_color": "accent"}]}}
+    doc = box_doc([{"$": "on", "background-color": "ok"}], extra={"class": ["k1", "k2"]})
+    doc["classes"] = {"k1": {"while": [{"$": "on", "background-color": "warn"}]},
+                      "k2": {"while": [{"$": "on", "background-color": "danger"}, {"$": "x", "background-color": "accent"}]}}
     got = r.px(doc, "--state", r.state("cls", {"on": 1, "x": 1}), "--tick", 0)
     if not near(got, c["ok"]):
         fail(f"classes: the node's own entries layer over its classes': {got}")
@@ -359,9 +359,9 @@ def check_classes(r, c):
 
 def check_on_motions(r, c, show):
     """A one-shot on tap, hold and a watched change: a round trip; a trigger mid-play does not restart it."""
-    base, red = c["surface_2"], c["danger"]
-    doc = box_doc(extra={"on": {"tap": {"emit": "b.go", "background_color": "danger", "duration": 200,
-                                        "timing_function": "linear"}}})
+    base, red = c["surface-2"], c["danger"]
+    doc = box_doc(extra={"on": {"tap": {"emit": "b.go", "background-color": "danger", "duration": 200,
+                                        "timing-function": "linear"}}})
     seq = {t: r.px(doc, "--tap", "b@100", "--tick", t) for t in (100, 200, 300, 400, 500)}
     if show:
         print("tap:", seq)
@@ -380,22 +380,22 @@ def check_on_motions(r, c, show):
 
 def check_on_rebuild_hold_change(r, c, seq):
     """A tap's motion through its own rebuild; a hold; a watched change up and down; the look beneath comes back."""
-    base, red = c["surface_2"], c["danger"]
-    rebuilt = box_doc(extra={"on": {"tap": {"set": {"gone": 1}, "background_color": "danger", "duration": 200,
-                                            "timing_function": "linear"}}},
+    base, red = c["surface-2"], c["danger"]
+    rebuilt = box_doc(extra={"on": {"tap": {"set": {"gone": 1}, "background-color": "danger", "duration": 200,
+                                            "timing-function": "linear"}}},
                       children=[{"type": "label", "id": "lx", "text": "x", "hidden": {"$": "gone"}}])
     st = r.state("g0", {"gone": 0})
     if (r.builds(rebuilt, "--state", st, "--tap", "b@100", "--tick", 200) or 0) < 2:
         fail("tap: the tap's `set` builds the screen again (else the next check proves nothing)")
     if r.px(rebuilt, "--state", st, "--tap", "b@100", "--tick", 200) != seq[200]:
         fail("tap: a motion a tap started goes on through the rebuild its own `set` causes")
-    held = box_doc(extra={"on": {"hold": {"emit": "b.go", "background_color": "danger", "duration": 200,
-                                          "timing_function": "linear"}}})
+    held = box_doc(extra={"on": {"hold": {"emit": "b.go", "background-color": "danger", "duration": 200,
+                                          "timing-function": "linear"}}})
     if not near(r.px(held, "--hold", "b@100", "--tick", 500), base) or \
             not between(r.px(held, "--hold", "b@100", "--tick", 616), base, red):
         fail("hold: the long press lands after the press time (416 ms) and plays it")
-    up = box_doc(extra={"on": {"change": {"$": "v", "direction": "up", "background_color": "danger", "duration": 200,
-                                          "timing_function": "linear"}}})
+    up = box_doc(extra={"on": {"change": {"$": "v", "direction": "up", "background-color": "danger", "duration": 200,
+                                          "timing-function": "linear"}}})
     rise, fall = r.state("rise", [{"v": 1}, {"v": 2}]), r.state("fall", [{"v": 2}, {"v": 1}])
     if not near(r.px(up, "--state", rise, "--step-ms", 100, "--tick", 300), red):
         fail("on.change up: a rise plays it")
@@ -407,8 +407,8 @@ def check_on_rebuild_hold_change(r, c, seq):
     if not near(r.px(up, "--state", r.state("first", {"v": 5}), "--tick", 100), base):
         fail("on.change: the document's first state is not a change")
     # A one-shot layers over the node's held looks, and hands the property back to them.
-    over = box_doc([{"$": "on", "background_color": "ok"}],
-                   extra={"on": {"tap": {"emit": "b.go", "background_color": "danger", "duration": 200}}})
+    over = box_doc([{"$": "on", "background-color": "ok"}],
+                   extra={"on": {"tap": {"emit": "b.go", "background-color": "danger", "duration": 200}}})
     if not near(r.px(over, "--state", r.state("ov", {"on": 1}), "--tap", "b@100", "--tick", 700), c["ok"]):
         fail("on: after a one-shot the held look beneath it is back")
 
@@ -416,7 +416,7 @@ def check_on_rebuild_hold_change(r, c, seq):
 def check_many(r, c):
     """Far more than sixteen animated nodes on one screen: no cap, every one moves."""
     box = lambda i: {"type": "box", "id": f"m{i}", "width": "3mm", "height": "3mm",
-                     "style": {"background_color": "surface_2"}, "while": PULSE}
+                     "style": {"background-color": "surface-2"}, "while": PULSE}
     doc = {"lumilang": 1, "id": "many", "root": {"type": "row", "wrap": True, "padding": "2mm", "gap": "1mm",
                                                "children": [box(i) for i in range(48)]}}
     on = r.state("m-on", {"on": 1})
@@ -437,7 +437,7 @@ def check_many(r, c):
 
 def check_unknown_repeat(r, c):
     """A repeat that is not an integer is named and read as none: a held look, never a silent count of 1."""
-    bad = [{"$": "on", "background_color": "danger", "duration": 200, "repeat": "alternate"}]
+    bad = [{"$": "on", "background-color": "danger", "duration": 200, "repeat": "alternate"}]
     got = r.px(box_doc(bad), "--state", r.state("ur", {"on": 1}), "--tick", 1000)
     if not near(got, c["danger"]) or "repeat" not in r.err:
         fail(f"unknown repeat: logged, and the look held: {got} {r.err.strip()[-160:]}")
@@ -465,7 +465,7 @@ def check_transform(r):
     on = r.state("t-on", {"on": 1})
     fan = {"lumilang": 1, "id": "fan", "root": {"type": "col", "padding": "3mm", "children": [
         {"type": "image", "id": "f", "src": "pause", "alt": "fan", "width": "8mm", "height": "8mm",
-         "while": [{"$": "on", "rotate": {"from": 0, "to": 360}, "duration": 1000, "timing_function": "linear",
+         "while": [{"$": "on", "rotate": {"from": 0, "to": 360}, "duration": 1000, "timing-function": "linear",
                     "repeat": -1, "alternate": False}]}]}}
     turn = {t: r.png(fan, "--state", on, "--tick", t).read_bytes() for t in (0, 250, 1000)}
     if turn[250] == turn[0] or turn[1000] != turn[0]:
@@ -480,19 +480,19 @@ def check_transform(r):
     check_finish_forward(r, fan, plain, drop)
     # #1165 review 2: a polygon with no `rotate` of its own turns without its corners clipped.
     tri = {"lumilang": 1, "id": "tri", "root": {"type": "col", "padding": "8mm", "children": [
-        {"type": "polygon", "id": "p", "width": "16mm", "height": "16mm", "style": {"fill_color": "accent"},
+        {"type": "polygon", "id": "p", "width": "16mm", "height": "16mm", "style": {"fill-color": "accent"},
          "points": [[50, 0], [100, 100], [0, 100]],
          "while": [{"$": "on", "rotate": 45, "duration": 0}]}]}}
     lit = read_png(r.png(tri, "--state", on, "--tick", 100))[2]
     accent = r.px({"lumilang": 1, "id": "a", "root": {"type": "box", "width": "fill", "height": "fill",
-                                                   "style": {"background_color": "accent"}}}, at=(10, 10))
+                                                   "style": {"background-color": "accent"}}}, at=(10, 10))
     x0 = int(8 * 150 / 25.4)
     outside = [(x, y) for y in range(H) for x in range(W) if (x < x0 or y < x0) and
                near(tuple(lit[y][x * 3:x * 3 + 3]), accent, 30)]
     if not outside:
         fail("rotate on a polygon: turned 45 degrees, a corner reaches past its box and is drawn there")
     # #1163 review 7: an overshoot dropped past its end moves back from where it is, never scaled to nothing.
-    bounce = [{"$": "on", "scale": 50, "duration": 400, "timing_function": "overshoot", "repeat": 1}]
+    bounce = [{"$": "on", "scale": 50, "duration": 400, "timing-function": "overshoot", "repeat": 1}]
     fill = r.px(box_doc(), at=(76, 76))
     for d in (700, 740):
         got = r.px(box_doc(bounce), "--state", r.state(f"ov{d}", [{"on": 1}, {"on": 0}]), "--step-ms", d,
@@ -584,13 +584,13 @@ def check_swap(r, show):
 def check_fill_opaque(run, colours):
     """A look's fill on a node with no paint of its own is opaque; one stating its opacity, or a node with a fill, keeps that."""
     def bare(look, style=None):
-        node = {"type": "box", "id": "b", "width": "20mm", "height": "20mm", "while": [dict({"$": "on", "background_color": "danger"}, **look)]}
+        node = {"type": "box", "id": "b", "width": "20mm", "height": "20mm", "while": [dict({"$": "on", "background-color": "danger"}, **look)]}
         return one(dict(node, style=style) if style else node)
     on = run.state("fo-on", {"on": 1})
     page = run.px(one({"type": "box", "id": "b", "width": "20mm", "height": "20mm"}))
     solid = run.px(bare({}), "--state", on)
-    half = run.px(bare({"background_opacity": 50}), "--state", on)
-    kept = run.px(bare({}, {"background_color": "surface_2", "background_opacity": 50}), "--state", on)
+    half = run.px(bare({"background-opacity": 50}), "--state", on)
+    kept = run.px(bare({}, {"background-color": "surface-2", "background-opacity": 50}), "--state", on)
     if not near(solid, colours["danger"]):
         fail(f"fill: a look's fill on a node with none of its own is opaque: {solid}")
     if not between(half, page, colours["danger"]):
@@ -604,9 +604,9 @@ def check_grey(show):
     from render_test_util import clock_faces_render_binary, render_raw  # noqa: E402
     exe = clock_faces_render_binary(ROOT, f"{W}x{H}")
     tmp = Path(tempfile.mkdtemp())
-    held = [{"$": "on", "background_color": "danger", "duration": 400}]
-    counted = [{"$": "on", "background_color": "danger", "duration": 400, "repeat": 2}]
-    tap = {"on": {"change": {"$": "on", "background_color": "danger", "duration": 400}}}
+    held = [{"$": "on", "background-color": "danger", "duration": 400}]
+    counted = [{"$": "on", "background-color": "danger", "duration": 400, "repeat": 2}]
+    tap = {"on": {"change": {"$": "on", "background-color": "danger", "duration": 400}}}
     docs = {name: d for name, d in (
         ("held", box_doc(held)), ("counted", box_doc(counted)), ("loop", box_doc(PULSE)),
         ("tap", box_doc(extra=tap)), ("red", box_doc(fill="danger")), ("plain", box_doc()))}

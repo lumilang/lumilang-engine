@@ -19,10 +19,10 @@ def pc(n): return f"{max(1, round(n))}%"
 
 CLASSES = {}
 def pcls(tok):
-    CLASSES[f"p_{tok}"] = {"fill_color": tok}
+    CLASSES[f"p_{tok}"] = {"fill-color": tok}
     return f"p_{tok}"
 def bcls(tok):
-    CLASSES[f"b_{tok}"] = {"background_color": tok}
+    CLASSES[f"b_{tok}"] = {"background-color": tok}
     return f"b_{tok}"
 
 
@@ -41,7 +41,7 @@ def poly(pts, cls, hidden=None, dx=0, dy=0):
 def key(pts, w=2, closed=True, hidden=None, cls="key"):
     pts = list(pts) + ([pts[0]] if closed else [])
     n = {"type": "line", "points": [P(x, y) for x, y in pts], "class": cls}
-    if w != 2: n["style"] = {"stroke_width": w}
+    if w != 2: n["style"] = {"stroke-width": w}
     if hidden is not None: n["hidden"] = hidden
     return n
 
@@ -74,32 +74,32 @@ def shapes(sid, children, hidden=None):
 
 # ---------------------------------------------------------------- palette
 CLASSES.update({
-    "key": {"stroke_color": "bg", "stroke_width": 2},
-    "keyw": {"stroke_color": "fg", "stroke_width": 2},
-    "disc": {"border_radius": 99},
-    "val": {"font": "label", "color": "on_accent"},
-    "cap": {"font": "caption", "color": "on_accent"},
+    "key": {"stroke-color": "bg", "stroke-width": 2},
+    "keyw": {"stroke-color": "fg", "stroke-width": 2},
+    "disc": {"border-radius": 99},
+    "val": {"font": "label", "color": "on-accent"},
+    "cap": {"font": "caption", "color": "on-accent"},
     "capw": {"font": "caption", "color": "fg"},
-    "chip": {"background_color": "fg", "border_color": "bg", "border_width": 2},
-    "band": {"font": "caption", "color": "on_accent", "background_color": "danger",
-             "text_align": "center", "padding": 1},
-    "hnum": {"font": "numeral", "color": "on_accent"},
-    "htit": {"font": "title", "color": "on_accent"},
-    "tabt": {"font": "body", "color": "on_accent"},
-    "tab": {"background_color": "shade", "border_color": "bg", "border_width": 3,
-            "while": [{"state": "pressed", "background_color": "fg"}]},
-    "tab_on": {"background_color": "light"},
-    "hero_ok": {"background_color": "ok", "border_color": "bg", "border_width": 3},
-    "hero_bad": {"background_color": "danger", "border_color": "bg", "border_width": 3},
-    "ztile1": {"background_color": "cool", "border_color": "bg", "border_width": 3},
-    "ztile2": {"background_color": "heat", "border_color": "bg", "border_width": 3},
-    "bay": {"border_color": "fg", "border_width": 2, "background_opacity": 0},
+    "chip": {"background-color": "fg", "border-color": "bg", "border-width": 2},
+    "band": {"font": "caption", "color": "on-accent", "background-color": "danger",
+             "text-align": "center", "padding": 1},
+    "hnum": {"font": "numeral", "color": "on-accent"},
+    "htit": {"font": "title", "color": "on-accent"},
+    "tabt": {"font": "body", "color": "on-accent"},
+    "tab": {"background-color": "shade", "border-color": "bg", "border-width": 3,
+            "while": [{"state": "pressed", "background-color": "fg"}]},
+    "tab_on": {"background-color": "light"},
+    "hero_ok": {"background-color": "ok", "border-color": "bg", "border-width": 3},
+    "hero_bad": {"background-color": "danger", "border-color": "bg", "border-width": 3},
+    "ztile1": {"background-color": "cool", "border-color": "bg", "border-width": 3},
+    "ztile2": {"background-color": "heat", "border-color": "bg", "border-width": 3},
+    "bay": {"border-color": "fg", "border-width": 2, "background-opacity": 0},
 })
 for t in ("bg", "fg", "danger", "light", "cool", "shade", "heat", "ok", "water",
           "muted", "outline"):
     pcls(t); bcls(t)
 for t in ("bg", "fg", "light", "outline", "muted", "danger", "cool"):
-    CLASSES[f"d_{t}"] = {"background_color": t, "border_radius": 99}
+    CLASSES[f"d_{t}"] = {"background-color": t, "border-radius": 99}
 
 # ---------------------------------------------------------------- the print
 GROUND = 298
@@ -211,16 +211,16 @@ def flow(fid, path, key_, heads, colour, gate):
     ch = []
     for w, hid in (("0.4mm", f"{key_} >= 2"), ("0.75mm", f"({key_} < 2) + ({key_} >= 6)"),
                    ("1.25mm", f"{key_} < 6")):
-        ch.append({"type": "line", "points": sh, "class": "fl_k", "style": {"stroke_width": w},
+        ch.append({"type": "line", "points": sh, "class": "fl_k", "style": {"stroke-width": w},
                    "hidden": {"expr": hid}})
-        ch.append({"type": "line", "points": pts, "class": colour, "style": {"stroke_width": w},
+        ch.append({"type": "line", "points": pts, "class": colour, "style": {"stroke-width": w},
                    "hidden": {"expr": hid}})
     for h in heads: ch += h
     return shapes(fid, ch, {"expr": gate})
 
 
-CLASSES.update({"fl_k": {"stroke_color": "bg"}, "fl_e": {"stroke_color": "fg"},
-                "fl_h": {"stroke_color": "heat"}})
+CLASSES.update({"fl_k": {"stroke-color": "bg"}, "fl_e": {"stroke-color": "fg"},
+                "fl_h": {"stroke-color": "heat"}})
 HE, HH = pcls("fg"), pcls("heat")
 
 f_pv = flow("f_pv", [(268, 122), (340, 122), (340, 142)], "pv_kw",
@@ -353,7 +353,7 @@ root_children = (
 
 doc = {"lumilang": 1, "id": "warhol_house", "classes": CLASSES,
        "root": {"type": "box", "id": "print", "width": "fill", "height": "fill", "padding": 0,
-                "style": {"background_color": "bg"}, "children": root_children}}
+                "style": {"background-color": "bg"}, "children": root_children}}
 
 def pad0(o):
     if isinstance(o, dict):

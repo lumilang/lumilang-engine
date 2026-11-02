@@ -17,7 +17,7 @@
         "type": "row",
         "class": "ico",
         "checked": { "expr": "lit" },
-        "style": { "while": [{ "state": "checked", "background_color": { "param": "tone" } }] },
+        "style": { "while": [{ "state": "checked", "background-color": { "param": "tone" } }] },
         "children": [
           {
             "type": "image",
@@ -62,9 +62,9 @@
             "height": "6mm",
             "checked": { "expr": "on" },
             "style": {
-              "border_radius": "3mm",
-              "background_color": "surface_3",
-              "while": [{ "state": "checked", "background_color": { "param": "tone" } }]
+              "border-radius": "3mm",
+              "background-color": "surface-3",
+              "while": [{ "state": "checked", "background-color": { "param": "tone" } }]
             },
             "children": [
               {
@@ -72,13 +72,13 @@
                 "width": "4.5mm",
                 "height": "4.5mm",
                 "at": { "x": { "expr": "on * 50 + 25", "ease": {} }, "y": 50 },
-                "style": { "background_color": "fg", "border_radius": "2.25mm" }
+                "style": { "background-color": "fg", "border-radius": "2.25mm" }
               }
             ]
           }
         ],
         "hidden": { "param": "no_pill" },
-        "when": { "round": { "width": "fill", "justify": "space_between", "gap": "1mm" } }
+        "when": { "round": { "width": "fill", "justify": "space-between", "gap": "1mm" } }
       }
     ],
     "when": { "round": { "type": "col", "align": "start", "height": "hug" } }

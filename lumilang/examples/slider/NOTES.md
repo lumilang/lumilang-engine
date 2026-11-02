@@ -7,7 +7,7 @@ and a thumb follow it.
 
 - **The finger writes the value on the panel.** `drag.x` on the track maps
   the finger's travel across it onto `vol`, 0 to 100, and writes it as the
-  finger moves. Nothing is sent until the finger lifts: then `on.drag_end`
+  finger moves. Nothing is sent until the finger lifts: then `on.drag-end`
   reports the value, snapped to `step`, once.
 - **The visuals are ordinary bindings of that key.** The fill is
   `vol * 1%` of the track's width, the thumb sits at `vol` with `at`, and

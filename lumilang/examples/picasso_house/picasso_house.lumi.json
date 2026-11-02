@@ -2,60 +2,60 @@
   "lumilang": 1,
   "id": "picasso_house",
   "classes": {
-    "s1": { "fill_color": "surface_1" },
-    "s2": { "fill_color": "surface_2" },
-    "k1": { "stroke_color": "bg", "stroke_width": 1 },
-    "k2": { "stroke_color": "bg", "stroke_width": 3 },
-    "k3": { "stroke_color": "bg", "stroke_width": 4 },
-    "eye": { "fill_color": "fg" },
-    "q1": { "stroke_color": "outline", "stroke_width": 2 },
-    "qf": { "fill_color": "surface_3" },
-    "qs": { "fill_color": "outline" },
-    "pyl": { "stroke_color": "fg", "stroke_width": 2 },
-    "batf": { "fill_color": "grass" },
-    "bats": { "fill_color": "ok" },
+    "s1": { "fill-color": "surface-1" },
+    "s2": { "fill-color": "surface-2" },
+    "k1": { "stroke-color": "bg", "stroke-width": 1 },
+    "k2": { "stroke-color": "bg", "stroke-width": 3 },
+    "k3": { "stroke-color": "bg", "stroke-width": 4 },
+    "eye": { "fill-color": "fg" },
+    "q1": { "stroke-color": "outline", "stroke-width": 2 },
+    "qf": { "fill-color": "surface-3" },
+    "qs": { "fill-color": "outline" },
+    "pyl": { "stroke-color": "fg", "stroke-width": 2 },
+    "batf": { "fill-color": "grass" },
+    "bats": { "fill-color": "ok" },
     "wheel": {
-      "background_color": "bg",
-      "border_radius": "3mm",
-      "border_color": "outline",
-      "border_width": 2
+      "background-color": "bg",
+      "border-radius": "3mm",
+      "border-color": "outline",
+      "border-width": 2
     },
-    "lead": { "stroke_color": "fg", "stroke_width": 1 },
-    "fe": { "stroke_color": "fg", "stroke_width": 2 },
-    "fh": { "stroke_color": "danger", "stroke_width": 2 },
-    "t2": { "stroke_width": 4 },
-    "t3": { "stroke_width": 7 },
-    "ah": { "fill_color": "fg" },
-    "ahh": { "fill_color": "danger" },
-    "zone": { "fill_color": "heat" },
-    "chip": { "background_color": "fg", "border_color": "bg", "border_width": 1, "padding": 2 },
-    "cv": { "font": "label", "color": "on_accent", "text_align": "end" },
-    "cu": { "font": "caption", "color": "on_accent" },
-    "cw": { "font": "caption", "color": "on_accent" },
-    "hero": { "font": "title", "text_align": "end" },
+    "lead": { "stroke-color": "fg", "stroke-width": 1 },
+    "fe": { "stroke-color": "fg", "stroke-width": 2 },
+    "fh": { "stroke-color": "danger", "stroke-width": 2 },
+    "t2": { "stroke-width": 4 },
+    "t3": { "stroke-width": 7 },
+    "ah": { "fill-color": "fg" },
+    "ahh": { "fill-color": "danger" },
+    "zone": { "fill-color": "heat" },
+    "chip": { "background-color": "fg", "border-color": "bg", "border-width": 1, "padding": 2 },
+    "cv": { "font": "label", "color": "on-accent", "text-align": "end" },
+    "cu": { "font": "caption", "color": "on-accent" },
+    "cw": { "font": "caption", "color": "on-accent" },
+    "hero": { "font": "title", "text-align": "end" },
     "herow": { "font": "caption" },
     "imp": { "color": "danger" },
     "exp": { "color": "ok" },
-    "num": { "font": "numeral", "color": "fg", "text_align": "end" },
+    "num": { "font": "numeral", "color": "fg", "text-align": "end" },
     "herow2": { "font": "caption", "color": "muted" },
     "tab": {
-      "background_color": "surface_2",
+      "background-color": "surface-2",
       "color": "fg",
       "font": "label",
-      "border_color": "outline",
-      "border_width": 2,
-      "border_radius": 0,
+      "border-color": "outline",
+      "border-width": 2,
+      "border-radius": 0,
       "padding": "1mm",
-      "while": [{ "state": "pressed", "background_color": "surface_3" }]
+      "while": [{ "state": "pressed", "background-color": "surface-3" }]
     },
-    "tab_on": { "background_color": "light", "color": "on_accent", "border_color": "fg" },
-    "tab_on2": { "background_color": "heat", "color": "on_accent", "border_color": "fg" }
+    "tab_on": { "background-color": "light", "color": "on-accent", "border-color": "fg" },
+    "tab_on2": { "background-color": "heat", "color": "on-accent", "border-color": "fg" }
   },
   "root": {
     "type": "box",
     "width": "fill",
     "height": "fill",
-    "style": { "background_color": "bg" },
+    "style": { "background-color": "bg" },
     "children": [
       {
         "type": "shapes",
@@ -67,14 +67,14 @@
           {
             "type": "polygon",
             "points": [[0, 0], [100, 0], [100, 18], [0, 18]],
-            "style": { "fill_color": "bg" }
+            "style": { "fill-color": "bg" }
           },
           { "type": "polygon", "points": [[0, 18], [40, 18], [24, 88], [0, 88]], "class": "s2" },
           { "type": "polygon", "points": [[40, 18], [72, 18], [60, 50], [30, 46]], "class": "s1" },
           {
             "type": "polygon",
             "points": [[72, 18], [100, 18], [100, 52], [60, 50]],
-            "style": { "fill_color": "surface_3" }
+            "style": { "fill-color": "surface-3" }
           },
           { "type": "polygon", "points": [[24, 88], [30, 46], [60, 50], [64, 88]], "class": "s1" },
           {
@@ -85,7 +85,7 @@
           {
             "type": "polygon",
             "points": [[2, 22], [14, 20], [18, 36], [4, 40]],
-            "style": { "fill_color": "outline" }
+            "style": { "fill-color": "outline" }
           },
           { "type": "line", "points": [[40, 18], [24, 88]], "class": "k2" },
           { "type": "line", "points": [[72, 18], [60, 50]], "class": "k2" },
@@ -108,17 +108,17 @@
           {
             "type": "polygon",
             "points": [[93, 23], [96, 24.5], [97, 28], [93, 28]],
-            "style": { "fill_color": "light" }
+            "style": { "fill-color": "light" }
           },
           {
             "type": "polygon",
             "points": [[93, 28], [97, 28], [96, 31.5], [93, 33], [90, 31.5]],
-            "style": { "fill_color": "warn" }
+            "style": { "fill-color": "warn" }
           },
           {
             "type": "polygon",
             "points": [[93, 23], [93, 28], [90, 31.5], [89, 28], [90, 24.5]],
-            "style": { "fill_color": "heat" }
+            "style": { "fill-color": "heat" }
           },
           {
             "type": "line",
@@ -156,12 +156,12 @@
           {
             "type": "polygon",
             "points": [[0, 88], [100, 87], [100, 100], [0, 100]],
-            "style": { "fill_color": "accent_container" }
+            "style": { "fill-color": "accent-container" }
           },
           {
             "type": "polygon",
             "points": [[30, 88], [70, 87.5], [55, 100], [20, 100]],
-            "style": { "fill_color": "surface_3" }
+            "style": { "fill-color": "surface-3" }
           },
           { "type": "line", "points": [[0, 88], [100, 87]], "class": "k3" }
         ]
@@ -176,37 +176,37 @@
           {
             "type": "polygon",
             "points": [[20, 48], [46, 48], [46, 88], [20, 88]],
-            "style": { "fill_color": "muted" }
+            "style": { "fill-color": "muted" }
           },
           {
             "type": "polygon",
             "points": [[46, 48], [56, 42], [56, 84], [46, 88]],
-            "style": { "fill_color": "accent_container" }
+            "style": { "fill-color": "accent-container" }
           },
           {
             "type": "polygon",
             "points": [[18, 48], [33, 26], [48, 48]],
-            "style": { "fill_color": "surface_3" }
+            "style": { "fill-color": "surface-3" }
           },
           {
             "type": "polygon",
             "points": [[33, 26], [48, 48], [58, 42], [43, 20.5]],
-            "style": { "fill_color": "outline" }
+            "style": { "fill-color": "outline" }
           },
           {
             "type": "polygon",
             "points": [[20, 48], [31, 48], [20, 60]],
-            "style": { "fill_color": "light" }
+            "style": { "fill-color": "light" }
           },
           {
             "type": "polygon",
             "points": [[46, 70], [46, 88], [36, 88]],
-            "style": { "fill_color": "surface_3" }
+            "style": { "fill-color": "surface-3" }
           },
           {
             "type": "polygon",
             "points": [[18, 48], [25.5, 37], [28, 48]],
-            "style": { "fill_color": "outline" }
+            "style": { "fill-color": "outline" }
           },
           {
             "type": "polygon",
@@ -216,7 +216,7 @@
           {
             "type": "polygon",
             "points": [[25.5, 41.2], [28, 41.6], [28, 44.8], [25.5, 44.6]],
-            "style": { "fill_color": "bg" }
+            "style": { "fill-color": "bg" }
           },
           {
             "type": "line",
@@ -234,17 +234,17 @@
           {
             "type": "polygon",
             "points": [[31.5, 35.5], [34, 44], [31.5, 45]],
-            "style": { "fill_color": "danger" }
+            "style": { "fill-color": "danger" }
           },
           {
             "type": "polygon",
             "points": [[47.5, 53], [54.5, 49.5], [54.5, 59], [47.5, 62]],
-            "style": { "fill_color": "cool" }
+            "style": { "fill-color": "cool" }
           },
           {
             "type": "polygon",
             "points": [[49.5, 52], [55, 52], [55, 60], [49.5, 60]],
-            "style": { "fill_color": "light" }
+            "style": { "fill-color": "light" }
           },
           { "type": "line", "points": [[49.5, 56], [55, 56]], "class": "k1" },
           {
@@ -259,22 +259,22 @@
           {
             "type": "polygon",
             "points": [[64, 54], [97, 54], [97, 88], [64, 88]],
-            "style": { "fill_color": "light" }
+            "style": { "fill-color": "light" }
           },
           {
             "type": "polygon",
             "points": [[62, 54], [66, 48], [99, 48], [97, 54]],
-            "style": { "fill_color": "heat" }
+            "style": { "fill-color": "heat" }
           },
           {
             "type": "polygon",
             "points": [[64, 54], [72, 54], [72, 88], [64, 88]],
-            "style": { "fill_color": "warn" }
+            "style": { "fill-color": "warn" }
           },
           {
             "type": "polygon",
             "points": [[72, 62], [95.5, 62], [95.5, 88], [72, 88]],
-            "style": { "fill_color": "bg" }
+            "style": { "fill-color": "bg" }
           },
           {
             "type": "line",
@@ -426,12 +426,12 @@
               {
                 "type": "polygon",
                 "points": [[33, 26], [48, 48], [58, 42], [43, 20.5]],
-                "style": { "fill_color": "cool" }
+                "style": { "fill-color": "cool" }
               },
               {
                 "type": "polygon",
                 "points": [[38, 23.3], [53, 45], [58, 42], [43, 20.5]],
-                "style": { "fill_color": "water" }
+                "style": { "fill-color": "water" }
               },
               { "type": "line", "points": [[36, 33], [51, 26.7]], "class": "k1" },
               { "type": "line", "points": [[40.5, 39.5], [55.5, 33.3]], "class": "k1" },
@@ -493,12 +493,12 @@
               {
                 "type": "polygon",
                 "points": [[22, 52], [28, 52], [28, 63], [22, 63]],
-                "style": { "fill_color": "surface_3" }
+                "style": { "fill-color": "surface-3" }
               },
               {
                 "type": "polygon",
                 "points": [[22, 52], [28, 52], [22, 63]],
-                "style": { "fill_color": "fg" }
+                "style": { "fill-color": "fg" }
               },
               {
                 "type": "line",
@@ -514,12 +514,12 @@
               {
                 "type": "polygon",
                 "points": [[65.5, 60], [70, 60], [70, 72], [65.5, 72]],
-                "style": { "fill_color": "water" }
+                "style": { "fill-color": "water" }
               },
               {
                 "type": "polygon",
                 "points": [[65.5, 60], [70, 60], [70, 66]],
-                "style": { "fill_color": "cool" }
+                "style": { "fill-color": "cool" }
               },
               {
                 "type": "line",
@@ -548,17 +548,17 @@
                   [95, 79],
                   [95, 86]
                 ],
-                "style": { "fill_color": "cool" }
+                "style": { "fill-color": "cool" }
               },
               {
                 "type": "polygon",
                 "points": [[89, 71.5], [95, 75], [95, 86], [91, 86]],
-                "style": { "fill_color": "danger" }
+                "style": { "fill-color": "danger" }
               },
               {
                 "type": "polygon",
                 "points": [[81.8, 73], [87.5, 73], [87.5, 77.5], [79.5, 77.5]],
-                "style": { "fill_color": "fg" }
+                "style": { "fill-color": "fg" }
               },
               {
                 "type": "line",
@@ -686,7 +686,7 @@
                 "type": "line",
                 "points": [[68, 72], [68.5, 80], [73.5, 81]],
                 "hidden": { "expr": "ev_present * ev_plugged < 0.5" },
-                "style": { "stroke_color": "surface_3", "stroke_width": 2 }
+                "style": { "stroke-color": "surface-3", "stroke-width": 2 }
               },
               {
                 "type": "line",
@@ -742,7 +742,7 @@
                 "at": [50, 50]
               }
             ],
-            "style": { "border_color": "muted", "border_width": 2 }
+            "style": { "border-color": "muted", "border-width": 2 }
           },
           {
             "type": "row",
@@ -972,12 +972,12 @@
               {
                 "type": "polygon",
                 "points": [[57.5, 75], [63.5, 75], [63.5, 88], [57.5, 88]],
-                "style": { "fill_color": "fg" }
+                "style": { "fill-color": "fg" }
               },
               {
                 "type": "polygon",
                 "points": [[57.5, 75], [63.5, 75], [63.5, 81]],
-                "style": { "fill_color": "surface_3" }
+                "style": { "fill-color": "surface-3" }
               },
               {
                 "type": "line",
@@ -987,12 +987,12 @@
               {
                 "type": "polygon",
                 "points": [[39.5, 76], [44.5, 76], [44.5, 87], [39.5, 87]],
-                "style": { "fill_color": "water" }
+                "style": { "fill-color": "water" }
               },
               {
                 "type": "polygon",
                 "points": [[42, 76], [44.5, 76], [44.5, 87], [42, 87]],
-                "style": { "fill_color": "cool" }
+                "style": { "fill-color": "cool" }
               },
               {
                 "type": "line",
@@ -1066,10 +1066,10 @@
             "height": 20,
             "when": { "wide": { "width": 32, "height": 32 } },
             "style": {
-              "background_color": "danger",
-              "border_radius": "3mm",
-              "border_color": "bg",
-              "border_width": 2
+              "background-color": "danger",
+              "border-radius": "3mm",
+              "border-color": "bg",
+              "border-width": 2
             }
           },
           {

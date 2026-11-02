@@ -57,19 +57,19 @@ def box(cls, width, height, **more):
 
 
 FILLS = {
-    "ramp": {"background_color": "#1b2030", "gradient_to": "#8aa0c8", "gradient_direction": "to_bottom", "fill_dither": True},
-    "glow": {"background_color": "#fff0b0", "gradient_to": "#101018", "gradient_shape": "radial"},
-    "sweep": {"background_color": "#d03030", "gradient_via": "#e0d040", "gradient_to": "#3040d0", "gradient_shape": "conic", "fill_grain": 8, "fill_seed": 5},
-    "lines": {"background_color": "#202830", "fill_pattern": "lines", "fill_color": "#c0c8d8", "fill_pitch": 6, "fill_level": 30, "fill_jitter": 30},
-    "grid": {"background_color": "#202830", "fill_pattern": "grid", "fill_color": "#c0c8d8", "fill_pitch": 9, "fill_angle": 0},
-    "metal": {"background_color": "#707478", "gradient_to": "#b0b4b8", "fill_pattern": "streaks", "fill_color": "#ffffff", "fill_pitch": 2, "fill_level": 50, "fill_seed": 3, "fill_angle": 0},
-    "brushed": {"background_color": "#707478", "gradient_to": "#b0b4b8", "fill_pattern": "streaks", "fill_color": "#000000", "fill_pitch": 3, "fill_level": 40, "fill_angle": 90},
-    "rings": {"background_color": "#303848", "gradient_to": "#101820", "gradient_shape": "radial", "fill_pattern": "rings", "fill_color": "#e0e8f0", "fill_pitch": 7, "fill_level": 20, "fill_alpha": 60},
-    "spokes": {"background_color": "#1c1c28", "fill_pattern": "spokes", "fill_color": "#f0c850", "fill_count": 24, "fill_level": 30},
-    "dots": {"background_color": "#1e3c32", "fill_pattern": "dots", "fill_color": "#c8e6d2", "fill_pitch": 8, "fill_level": 40},
-    "dither": {"background_color": "#141414", "fill_pattern": "dither", "fill_color": "#e6e6e6", "fill_level": 50},
-    "round": {"background_color": "#fff0b0", "gradient_to": "#101018", "gradient_shape": "radial", "border_radius": 40, "border_width": 3, "border_color": "#ffffff"},
-    "faint": {"background_color": "#d03030", "gradient_to": "#3040d0", "gradient_shape": "conic", "background_opacity": 50, "border_radius": 24},
+    "ramp": {"background-color": "#1b2030", "gradient-to": "#8aa0c8", "gradient-direction": "to-bottom", "fill-dither": True},
+    "glow": {"background-color": "#fff0b0", "gradient-to": "#101018", "gradient-shape": "radial"},
+    "sweep": {"background-color": "#d03030", "gradient-via": "#e0d040", "gradient-to": "#3040d0", "gradient-shape": "conic", "fill-grain": 8, "fill-seed": 5},
+    "lines": {"background-color": "#202830", "fill-pattern": "lines", "fill-color": "#c0c8d8", "fill-pitch": 6, "fill-level": 30, "fill-jitter": 30},
+    "grid": {"background-color": "#202830", "fill-pattern": "grid", "fill-color": "#c0c8d8", "fill-pitch": 9, "fill-angle": 0},
+    "metal": {"background-color": "#707478", "gradient-to": "#b0b4b8", "fill-pattern": "streaks", "fill-color": "#ffffff", "fill-pitch": 2, "fill-level": 50, "fill-seed": 3, "fill-angle": 0},
+    "brushed": {"background-color": "#707478", "gradient-to": "#b0b4b8", "fill-pattern": "streaks", "fill-color": "#000000", "fill-pitch": 3, "fill-level": 40, "fill-angle": 90},
+    "rings": {"background-color": "#303848", "gradient-to": "#101820", "gradient-shape": "radial", "fill-pattern": "rings", "fill-color": "#e0e8f0", "fill-pitch": 7, "fill-level": 20, "fill-alpha": 60},
+    "spokes": {"background-color": "#1c1c28", "fill-pattern": "spokes", "fill-color": "#f0c850", "fill-count": 24, "fill-level": 30},
+    "dots": {"background-color": "#1e3c32", "fill-pattern": "dots", "fill-color": "#c8e6d2", "fill-pitch": 8, "fill-level": 40},
+    "dither": {"background-color": "#141414", "fill-pattern": "dither", "fill-color": "#e6e6e6", "fill-level": 50},
+    "round": {"background-color": "#fff0b0", "gradient-to": "#101018", "gradient-shape": "radial", "border-radius": 40, "border-width": 3, "border-color": "#ffffff"},
+    "faint": {"background-color": "#d03030", "gradient-to": "#3040d0", "gradient-shape": "conic", "background-opacity": 50, "border-radius": 24},
 }
 
 
@@ -80,7 +80,7 @@ def every_kind():
 
 
 def over_label():
-    classes = {"back": {"background_color": "#202830", "gradient_to": "#8090b0", "gradient_shape": "radial", "fill_pattern": "lines", "fill_color": "#ffffff", "fill_alpha": 30}}
+    classes = {"back": {"background-color": "#202830", "gradient-to": "#8090b0", "gradient-shape": "radial", "fill-pattern": "lines", "fill-color": "#ffffff", "fill-alpha": 30}}
     label = {"type": "label", "text": {"$": "n"}, "reserve": "00000", "style": {"color": "#ffffff"}}
     return {"lumilang": 1, "id": "patch", "classes": classes,
             "root": {"type": "box", "class": "back", "width": "fill", "height": "fill", "children": [label]}}
@@ -110,7 +110,7 @@ def bands(scratch):
     else:
         fail("320x240 in 1-line bands differs from the whole draw")
     flat = json.loads(json.dumps(doc))
-    flat["classes"] = {name: {"background_color": FILLS[name]["background_color"]} for name in FILLS}
+    flat["classes"] = {name: {"background-color": FILLS[name]["background-color"]} for name in FILLS}
     if draw(scratch, flat, "flat", "240x240") == whole:
         fail("the fills draw nothing but their near colour")
 
@@ -140,9 +140,9 @@ def widest_band(rgb, width, height, row0):
 
 def ramp_bands(scratch):
     width = 480
-    ramp = {"background_color": "#10181c", "gradient_to": "#305060", "gradient_direction": "to_right"}
+    ramp = {"background-color": "#10181c", "gradient-to": "#305060", "gradient-direction": "to-right"}
     result = {}
-    for name, cls in (("plain", ramp), ("dither", {**ramp, "fill_dither": True})):
+    for name, cls in (("plain", ramp), ("dither", {**ramp, "fill-dither": True})):
         doc = {"lumilang": 1, "id": "b", "classes": {"f": cls}, "root": box("f", "fill", "fill")}
         draw(scratch, doc, f"ramp_{name}", f"{width}x16")
         result[name] = widest_band(png_rgb(scratch / f"ramp_{name}.png", width, 16), width, 16, 4)
@@ -150,11 +150,11 @@ def ramp_bands(scratch):
         fail(f"a dithered ramp has a band {result['dither']} px wide")
     if result["plain"] < 15:
         fail(f"the undithered ramp's band is {result['plain']} px: the measure sees no banding to cure")
-    print(f"bands over 480 px: gradient_to alone {result['plain']} px, dithered {result['dither']} px")
+    print(f"bands over 480 px: gradient-to alone {result['plain']} px, dithered {result['dither']} px")
 
 
 RAMPS = ("ramp", "glow", "round")
-PATTERN_KEYS = ("fill_pattern", "fill_color", "fill_pitch", "fill_level", "fill_angle", "fill_jitter", "fill_alpha", "fill_count")
+PATTERN_KEYS = ("fill-pattern", "fill-color", "fill-pitch", "fill-level", "fill-angle", "fill-jitter", "fill-alpha", "fill-count")
 
 
 def lacking(doc, keep):
@@ -165,9 +165,9 @@ def lacking(doc, keep):
             continue
         for key in PATTERN_KEYS:
             body.pop(key, None)
-        if body.get("gradient_shape") == "conic":
-            del body["gradient_shape"]
-        body.setdefault("fill_seed", 0)   # still a fill, so still painted by the kernel
+        if body.get("gradient-shape") == "conic":
+            del body["gradient-shape"]
+        body.setdefault("fill-seed", 0)   # still a fill, so still painted by the kernel
     return out
 
 
@@ -192,10 +192,10 @@ def levels(scratch):
         else:
             flat = json.loads(json.dumps(doc))
             for body in flat["classes"].values():
-                for key in ("gradient_shape", "gradient_via", "gradient_via_at", "fill_dither", "fill_grain", "fill_seed", *PATTERN_KEYS):
+                for key in ("gradient-shape", "gradient-via", "gradient-via-at", "fill-dither", "fill-grain", "fill-seed", *PATTERN_KEYS):
                     body.pop(key, None)
             if drawn != draw(scratch, flat, "level0_want", "240x240"):
-                fail("an image built without fills does not draw a fill's node as its near colour and gradient_to")
+                fail("an image built without fills does not draw a fill's node as its near colour and gradient-to")
     if drawn == full:
         fail("the fill levels draw the same")
 
@@ -213,7 +213,7 @@ def mono(scratch):
 
 
 def ground(scratch):
-    doc = {"lumilang": 1, "id": "g", "classes": {"f": {"background_color": "#102030", "gradient_to": "#a0b0c0", "gradient_shape": "radial", "border_radius": 10}},
+    doc = {"lumilang": 1, "id": "g", "classes": {"f": {"background-color": "#102030", "gradient-to": "#a0b0c0", "gradient-shape": "radial", "border-radius": 10}},
            "root": {"type": "box", "class": "f", "width": "fill", "height": "fill", "children": [{"type": "label", "id": "t", "text": "x"}]}}
     draw(scratch, doc, "ground", "240x240", "--dump", str(scratch / "ground.json"))
     dump = json.loads((scratch / "ground.json").read_text())
@@ -224,16 +224,16 @@ def ground(scratch):
 
 
 def refused(scratch):
-    bad = {"lumilang": 1, "id": "r", "classes": {"f": {"background_color": "#000000", "gradient_to": "#ffffff", "fill_grain": 99}}, "root": box("f", 40, 40)}
+    bad = {"lumilang": 1, "id": "r", "classes": {"f": {"background-color": "#000000", "gradient-to": "#ffffff", "fill-grain": 99}}, "root": box("f", 40, 40)}
     src = scratch / "bad.lumi.json"
     src.write_text(json.dumps(bad))
     run = subprocess.run([str(LUMILANGCHECK), str(src)], capture_output=True, text=True)
     if run.returncode == 0:
-        fail("lumilangcheck accepts fill_grain 99")
-    good = {**bad, "classes": {"f": {**bad["classes"]["f"], "fill_grain": 8}}}
+        fail("lumilangcheck accepts fill-grain 99")
+    good = {**bad, "classes": {"f": {**bad["classes"]["f"], "fill-grain": 8}}}
     src.write_text(json.dumps(good))
     if subprocess.run([str(LUMILANGCHECK), str(src)], capture_output=True, text=True).returncode:
-        fail("lumilangcheck refuses fill_grain 8")
+        fail("lumilangcheck refuses fill-grain 8")
 
 
 def main(name="test_paint", steps=None, kernel_step=None, doc=__doc__):

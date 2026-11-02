@@ -3,8 +3,8 @@
   "id": "flow_fixture",
   "classes": {
     "link": {
-      "stroke_color": "accent",
-      "stroke_width": "0.4mm"
+      "stroke-color": "accent",
+      "stroke-width": "0.4mm"
     }
   },
   "root": {

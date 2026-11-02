@@ -8,8 +8,8 @@
       "height": "7mm",
       "when": { "regular": { "height": "8mm" }, "wide": { "height": "10mm" } }
     },
-    "key": { "border_radius": "2mm", "background_color": "surface_2", "color": "fg" },
-    "key_on": { "background_color": "accent", "color": "on_accent" }
+    "key": { "border-radius": "2mm", "background-color": "surface-2", "color": "fg" },
+    "key_on": { "background-color": "accent", "color": "on-accent" }
   },
   "root": {
     "type": "col",
@@ -32,14 +32,14 @@
             "type": "label",
             "class": "cap",
             "reserve": "90°",
-            "text_align": "end",
+            "text-align": "end",
             "text": { "$": "tilt_txt" }
           },
           {
             "type": "label",
             "class": "num",
             "reserve": "100%",
-            "text_align": "end",
+            "text-align": "end",
             "text": { "$": "pos_txt" }
           }
         ]
@@ -56,7 +56,7 @@
             "id": "window",
             "width": "fill",
             "height": 100,
-            "style": { "background_color": "cool", "border_radius": "2mm" },
+            "style": { "background-color": "cool", "border-radius": "2mm" },
             "children": [
               {
                 "type": "repeat",
@@ -79,9 +79,9 @@
                         "id": "slat",
                         "style": {
                           "width": "fill",
-                          "background_color": "surface_3",
-                          "border_color": "outline",
-                          "border_width": 1
+                          "background-color": "surface-3",
+                          "border-color": "outline",
+                          "border-width": 1
                         },
                         "height": {
                           "expr": "max(edge0 + 9 * pitch, 10) - round(max(max(0, i * 4 + (max(edge0 + 9 * pitch, 10) - 100) * 26 / 90), edge0 + i * pitch))"

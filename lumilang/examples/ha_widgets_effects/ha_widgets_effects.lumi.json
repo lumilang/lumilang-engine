@@ -1,7 +1,7 @@
 {
   "lumilang": 1,
   "id": "ha_widgets_effects",
-  "use": { "ha": "ha@2" },
+  "use": { "ha": "ha@3" },
   "root": {
     "type": "col",
     "padding": "2mm",
@@ -15,14 +15,14 @@
     {
       "id": "picker",
       "anchor": "center",
-      "dismiss": "tap_outside",
+      "dismiss": "tap-outside",
       "hidden": { "$": "pick.open", "eq": 0 },
       "on": { "dismiss": { "set": { "pick.open": 0 }, "emit": "pick.dismiss" } },
       "root": {
         "type": "col",
         "width": "fill",
         "align": "start",
-        "style": { "background_color": "bg" },
+        "style": { "background-color": "bg" },
         "children": [{ "type": "ha.picker", "id": "pick" }]
       }
     }

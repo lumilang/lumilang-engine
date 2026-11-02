@@ -2,7 +2,7 @@
 """Generate slider.lumi.json - a volume slider composed from boxes: `drag`
 on the track writes `vol` on the device as the finger moves (UI-57), a fill
 sized `vol * 1%` of the track and a thumb placed at `vol` follow it with no
-round trip, and `on.drag_end` reports the snapped value once.
+round trip, and `on.drag-end` reports the snapped value once.
 """
 import sys
 from pathlib import Path
@@ -23,22 +23,22 @@ def build_doc():
                     {"type": "label", "id": "title", "style": {"font": "title"}, "text": "Volume"},
                     {"type": "spacer"},
                     {"type": "label", "id": "vol_txt", "style": {"font": "title", "color": "accent"},
-                     "text_align": "end", "text": {"$": "vol", "min": 0, "max": 100, "step": 1}},
+                     "text-align": "end", "text": {"$": "vol", "min": 0, "max": 100, "step": 1}},
                 ]},
                 # padding: the track reads the finger across its content box, so
                 # the thumb's centre never leaves the glass at 0 or 100
                 {"type": "box", "id": "vol", "width": "fill", "height": "9mm", "padding": "3.5mm",
                  "drag": {"x": {"set": "vol", "min": 0, "max": 100, "step": 1}},
-                 "on": {"drag_end": "volume.set"},
+                 "on": {"drag-end": "volume.set"},
                  "children": [
                      {"type": "box", "id": "rail", "width": "fill", "height": "fill",
-                      "style": {"background_color": "surface_3", "border_radius": "1mm"}},
+                      "style": {"background-color": "surface-3", "border-radius": "1mm"}},
                      {"type": "box", "id": "fill", "height": "fill", "width": {"expr": "vol * 1%"},
-                      "style": {"background_color": "accent", "border_radius": "1mm"}},
+                      "style": {"background-color": "accent", "border-radius": "1mm"}},
                      {"type": "box", "id": "thumb", "width": "7mm", "height": "7mm",
                       "at": {"x": {"expr": "vol"}, "y": 50},
-                      "style": {"background_color": "fg", "border_radius": "3.5mm",
-                                "while": [{"state": "dragging", "background_color": "accent"}]}},
+                      "style": {"background-color": "fg", "border-radius": "3.5mm",
+                                "while": [{"state": "dragging", "background-color": "accent"}]}},
                  ]},
             ],
         },

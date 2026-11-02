@@ -1,31 +1,58 @@
-"""The LumiLang document as the panel reads it: `lumilangcheck --emit`. @req FMT-25
+"""Paint written on a node, moved into `style` before a document is drawn: `lumilangcheck --emit`. @req FMT-25
 
-The checker reads kebab-case keys and values as their wire spelling and moves paint written on a node into its `style`;
-the renderer reads only the wire form. Every tool that draws a document from a file runs it through `emitted` first, so a
-document written in the taught form draws the same pixels as its wire twin, with no engine change. A document with
-nothing to convert is drawn as it is: no node process is started for it.
+The renderer reads paint only from `style`. Every tool that draws a document from a file runs it through `emitted` first, so paint on
+a node draws the same pixels as the `style` it means. A document with no such paint is drawn as it is: no node process is started for it.
+    python3 lumilang/panelformat.py DOCUMENT   exit 0 when DOCUMENT needs `--emit`, for render.sh
 """
 import atexit
-import re
+import functools
+import json
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LUMILANGCHECK = ROOT / "node_modules" / ".bin" / "lumilangcheck"
-# A kebab-case key (`"text-align":`) or enum value (`: "surface-2"`); ids and state keys have no hyphen.
-KEBAB = re.compile(r'"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+"\s*:|:\s*"[a-z0-9]+(?:-[a-z0-9]+)+"')
+SCHEMA = ROOT / "lumilang-tools" / "packages" / "lumilangcheck" / "lumilang.schema.json"
 _scratch = []
 
 
+@functools.cache
+def _paint_keys():
+    """The node kinds, each with the keys it takes itself, and the style keys no kind takes: paintonnode.js's PAINT_KEYS."""
+    definitions = json.loads(SCHEMA.read_text())["$defs"]
+    kinds = {name.split("_", 1)[1]: set(definition["properties"]) for name, definition in definitions.items()
+             if name.startswith(("node_", "shape_")) and "properties" in definition}
+    own = set().union(*kinds.values())
+    return set(kinds), set(definitions["style"]["properties"]) - own - {"when", "while"}
+
+
+def _writes_paint(value, kinds, paint):
+    if isinstance(value, list):
+        return any(_writes_paint(item, kinds, paint) for item in value)
+    if not isinstance(value, dict):
+        return False
+    if value.get("type") in kinds:
+        patches = value.get("when")
+        keys = set(value).union(*(patch for patch in patches.values() if isinstance(patch, dict))) if isinstance(patches, dict) else set(value)
+        if keys & paint or (value["type"] == "arc" and keys & {"from", "to"}):
+            return True
+    return any(_writes_paint(item, kinds, paint) for item in value.values())
+
+
 def needs_emit(text):
-    return KEBAB.search(text) is not None
+    try:
+        document = json.loads(text)
+    except ValueError:
+        return False
+    return _writes_paint(document, *_paint_keys())
 
 
 def emitted(document):
-    """The path to draw for `document`: itself when it has nothing to convert or the checker refuses it (the refusal is the checker's to
-    name), else a file in the panel's format."""
+    """The path to draw for `document`: itself when it has no paint to move or the checker refuses it (the refusal is the checker's to
+    name), else a file with the paint in `style`."""
     document = Path(document)
     try:
         text = document.read_text()
@@ -42,3 +69,7 @@ def emitted(document):
     out = Path(_scratch[0]) / f"{len(list(Path(_scratch[0]).iterdir()))}-{document.name}"
     out.write_text(done.stdout)
     return out
+
+
+if __name__ == "__main__":
+    sys.exit(0 if needs_emit(Path(sys.argv[1]).read_text()) else 1)

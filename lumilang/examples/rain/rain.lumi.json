@@ -2,15 +2,15 @@
   "lumilang": 1,
   "id": "rain",
   "_design": {
-    "backdrop": "lift (linear, grain) as the sky, cached; the ground is flat surface_1",
+    "backdrop": "lift (linear, grain) as the sky, cached; the ground is flat surface-1",
     "why": "a drop field is a motif (121 lines, at/size/rotate path) over a ramp; its density is the rate",
-    "press": "the one button dims to surface_3 with an fg rim",
+    "press": "the one button dims to surface-3 with an fg rim",
     "focal": "the rate numeral; the field is the same reading as weather"
   },
   "classes": {
-    "drop_near": { "stroke_color": "water", "stroke_width": "0.4mm", "opacity": 85 },
-    "drop_mid": { "stroke_color": "water", "stroke_width": "0.3mm", "opacity": 55 },
-    "drop_far": { "stroke_color": "water", "stroke_width": "0.25mm", "opacity": 30 },
+    "drop_near": { "stroke-color": "water", "stroke-width": "0.4mm", "opacity": 85 },
+    "drop_mid": { "stroke-color": "water", "stroke-width": "0.3mm", "opacity": 55 },
+    "drop_far": { "stroke-color": "water", "stroke-width": "0.25mm", "opacity": 30 },
     "cap": { "font": "caption", "color": "muted" },
     "body": { "font": "body", "color": "fg" },
     "word": { "font": "body", "color": "muted" }
@@ -20,7 +20,7 @@
     "width": "fill",
     "height": "fill",
     "padding": 0,
-    "style": { "background_color": "bg" },
+    "style": { "background-color": "bg" },
     "children": [
       {
         "type": "box",
@@ -29,7 +29,7 @@
         "at": [50, 50],
         "padding": 0,
         "cache": true,
-        "style": { "background_color": "surface_1" },
+        "style": { "background-color": "surface-1" },
         "children": [
           {
             "type": "box",
@@ -38,12 +38,12 @@
             "height": "62%",
             "padding": 0,
             "style": {
-              "background_color": "surface_2",
-              "gradient_to": "bg",
-              "gradient_direction": "to_bottom",
-              "fill_dither": true,
-              "fill_grain": 2,
-              "fill_seed": 3
+              "background-color": "surface-2",
+              "gradient-to": "bg",
+              "gradient-direction": "to-bottom",
+              "fill-dither": true,
+              "fill-grain": 2,
+              "fill-seed": 3
             }
           }
         ]
@@ -102,7 +102,7 @@
         "padding": "6mm",
         "gap": "6mm",
         "align": "center",
-        "justify": "space_between",
+        "justify": "space-between",
         "children": [
           {
             "type": "col",
@@ -189,7 +189,7 @@
                             "points": [[50, 0], [80, 100], [50, 75], [20, 100]],
                             "width": "4mm",
                             "height": "4mm",
-                            "style": { "fill_color": "muted" },
+                            "style": { "fill-color": "muted" },
                             "rotate": { "expr": "wind_direction + 180" }
                           }
                         ]
@@ -287,18 +287,18 @@
                                 "width": "fill",
                                 "height": { "expr": "clamp(v, 0, 8) * 12.5%" },
                                 "style": {
-                                  "background_color": "water",
-                                  "gradient_to": "outline",
-                                  "fill_dither": true,
-                                  "gradient_direction": "to_bottom",
-                                  "gradient_via": "water",
-                                  "gradient_via_at": 70,
-                                  "border_radius": "1.5mm"
+                                  "background-color": "water",
+                                  "gradient-to": "outline",
+                                  "fill-dither": true,
+                                  "gradient-direction": "to-bottom",
+                                  "gradient-via": "water",
+                                  "gradient-via-at": 70,
+                                  "border-radius": "1.5mm"
                                 },
                                 "hidden": { "$": "v", "le": 0 }
                               }
                             ],
-                            "style": { "background_color": "surface_2", "border_radius": "1mm" }
+                            "style": { "background-color": "surface-2", "border-radius": "1mm" }
                           }
                         ]
                       }
@@ -310,7 +310,7 @@
               {
                 "type": "row",
                 "width": "fill",
-                "justify": "space_between",
+                "justify": "space-between",
                 "children": [
                   { "type": "label", "text": "now", "class": "cap" },
                   { "type": "label", "text": "+1 h", "class": "cap" },
@@ -327,13 +327,13 @@
             "height": "10mm",
             "on": { "tap": { "emit": "forecast.show" } },
             "style": {
-              "background_color": "surface_2",
+              "background-color": "surface-2",
               "color": "fg",
-              "border_radius": "2mm",
+              "border-radius": "2mm",
               "font": "body",
               "while": [
-                { "state": "pressed", "background_color": "surface_3", "border_color": "fg" },
-                { "state": "disabled", "background_opacity": 40, "color": "muted" }
+                { "state": "pressed", "background-color": "surface-3", "border-color": "fg" },
+                { "state": "disabled", "background-opacity": 40, "color": "muted" }
               ]
             }
           }

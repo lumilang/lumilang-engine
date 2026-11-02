@@ -21,7 +21,7 @@ import re
 
 from _common import tidy
 
-STROKE = {"stroke_width": "0.35mm", "when": {"wide": {"stroke_width": "0.5mm"}}}
+STROKE = {"stroke-width": "0.35mm", "when": {"wide": {"stroke-width": "0.5mm"}}}
 
 
 def _sq(mm, compact, wide):
@@ -32,19 +32,19 @@ def _sq(mm, compact, wide):
 
 # Marks: a class per ink, because a condition picks a class, never a colour.
 CLASSES = {
-    "h_ink": {"stroke_color": "fg", **STROKE},
-    "h_dim": {"stroke_color": "outline", **STROKE},
+    "h_ink": {"stroke-color": "fg", **STROKE},
+    "h_dim": {"stroke-color": "outline", **STROKE},
     "h_num": {"font": "title", "color": "fg", "when": {"wide": {"font": "numeral"}}},
     "h_unit": {"font": "caption", "color": "muted", "when": {"wide": {"font": "body"}}},
-    "h_tile": {"background_color": "bg", **_sq(9, 6, 16)},
-    "h_sky": {"background_color": "bg", **_sq(6, 5, 10)},
-    "h_key": {"background_color": "bg", **_sq(9, 7, 16)},   # a pictogram a finger taps: never under 7 mm
-    "h_key_r": {"background_color": "bg", "width": "7mm", "height": "7mm", "padding": "0.8mm"},
+    "h_tile": {"background-color": "bg", **_sq(9, 6, 16)},
+    "h_sky": {"background-color": "bg", **_sq(6, 5, 10)},
+    "h_key": {"background-color": "bg", **_sq(9, 7, 16)},   # a pictogram a finger taps: never under 7 mm
+    "h_key_r": {"background-color": "bg", "width": "7mm", "height": "7mm", "padding": "0.8mm"},
     # The frame round a pictogram: a reading at a percent of it is millimetres away on every panel.
     "h_frame": _sq(19, 14, 35),
-    "h_dot": {"border_radius": "2mm", **_sq(1.1, 1.1, 1.8)},
+    "h_dot": {"border-radius": "2mm", **_sq(1.1, 1.1, 1.8)},
     "h_chev": _sq(1.8, 1.8, 2.8),
-    "h_pv": {"stroke_width": "1.2mm", "when": {"wide": {"stroke_width": "2mm"}}},
+    "h_pv": {"stroke-width": "1.2mm", "when": {"wide": {"stroke-width": "2mm"}}},
 }
 # The wide frame holds readings beside the pictogram; its left half is empty.
 CLASSES["h_frame_w"] = {**CLASSES["h_frame"], "width": "110mm",
@@ -52,8 +52,8 @@ CLASSES["h_frame_w"] = {**CLASSES["h_frame"], "width": "110mm",
                                  "wide": {"width": "160mm", "height": "35mm"}}}
 CLASSES["h_clear"] = {"width": "5.5mm", "when": {"compact": {"width": "4mm"}, "wide": {"width": "10mm"}}}
 for _ink in ("warn", "ok", "cool", "heat", "accent", "fg", "muted", "danger", "water"):
-    CLASSES[f"h_s_{_ink}"] = {"stroke_color": _ink}
-    CLASSES[f"h_f_{_ink}"] = {"background_color": _ink}
+    CLASSES[f"h_s_{_ink}"] = {"stroke-color": _ink}
+    CLASSES[f"h_f_{_ink}"] = {"background-color": _ink}
 
 
 def ln(points, cls="h_ink", **extra):
@@ -70,7 +70,7 @@ def rect(at, w, h, cls=None, **style):
 
 
 def outline_box(at, w, h, radius="0.8mm"):
-    return rect(at, w, h, border_color="fg", border_width="0.35mm", border_radius=radius)
+    return rect(at, w, h, **{"border-color": "fg"}, **{"border-width": "0.35mm"}, **{"border-radius": radius})
 
 
 # ---------------------------------------------------------------- house ---
@@ -98,7 +98,7 @@ def house(pv=None):
         parts.append(ln([[8, round(roof_y(8)) - 3], [31, round(roof_y(31)) - 3]], lit))
         # Seams in the ground's colour cut the bar into modules.
         parts += [ln([[x, round(roof_y(x)) - 6], [x + 2, round(roof_y(x))]], None,
-                     style={"stroke_color": "bg", "stroke_width": "0.3mm"}) for x in (15, 23)]
+                     style={"stroke-color": "bg", "stroke-width": "0.3mm"}) for x in (15, 23)]
     return dict(type="shapes", at=[50, 50], width="100%", height="100%", children=parts)
 
 
@@ -125,14 +125,14 @@ def sun():
     rays = ln([{"radius": 46, "angle": 0}, {"radius": 46, "angle": 180}], ["h_ink", "h_s_warn"],
               rotate={"expr": "i * 45"})
     return [{"type": "repeat", "count": 4, "children": [rays]},
-            rect([50, 50], "66%", "66%", background_color="bg", border_radius="10mm"),
-            rect([50, 50], "44%", "44%", background_color="warn", border_radius="10mm")]
+            rect([50, 50], "66%", "66%", **{"background-color": "bg"}, **{"border-radius": "10mm"}),
+            rect([50, 50], "44%", "44%", **{"background-color": "warn"}, **{"border-radius": "10mm"})]
 
 
 def moon():
     # A crescent is a disc with the ground's own disc laid over it.
-    return [rect([46, 50], "56%", "56%", background_color="muted", border_radius="10mm"),
-            rect([60, 40], "50%", "50%", background_color="bg", border_radius="10mm")]
+    return [rect([46, 50], "56%", "56%", **{"background-color": "muted"}, **{"border-radius": "10mm"}),
+            rect([60, 40], "50%", "50%", **{"background-color": "bg"}, **{"border-radius": "10mm"})]
 
 
 def inverter():
@@ -144,10 +144,10 @@ def inverter():
 def battery(soc, low=20):
     """Upright cell whose fill stands on its floor: `soc` is a state key, 0-100."""
     ink = {"expr": f"{soc} > {low}", "then": "h_f_ok", "else": "h_f_warn"}
-    fill = {"type": "box", "class": ink, "width": "40%", "style": {"border_radius": "0.3mm"},
+    fill = {"type": "box", "class": ink, "width": "40%", "style": {"border-radius": "0.3mm"},
             "height": {"expr": f"clamp({soc}, 0, 100) * 0.68%"},
             "at": {"x": 50, "y": {"expr": f"90 - clamp({soc}, 0, 100) * 0.34"}}}
-    return [rect([50, 10], "26%", "8%", background_color="fg", border_radius="0.3mm"),
+    return [rect([50, 10], "26%", "8%", **{"background-color": "fg"}, **{"border-radius": "0.3mm"}),
             outline_box([50, 56], "60%", "80%", "1mm"), fill]
 
 
@@ -231,7 +231,7 @@ def link(id_, a, b, p, ink, steps=(0, 1.5, 3.5), ms=1800, beat=150, thick="3mm")
 
 def reading(value, unit, lo, hi, step=0.1, at=None, **extra):
     """A bound number and its unit on one baseline; `lo`..`hi` reserve its width."""
-    number = word({"$": value, "min": lo, "max": hi, "step": step}, "h_num", text_align="end")
+    number = word({"$": value, "min": lo, "max": hi, "step": step}, "h_num", **{"text-align": "end"})
     return dict(type="row", width="hug", height="hug", gap="0.6mm", align="end",
                 children=[number, word(unit)], **({"at": at} if at else {}), **extra)
 
@@ -246,9 +246,9 @@ def word(text, cls="h_unit", at=None, **extra):
 # fills its box to the bottom edge, so it stands on whatever its box stands on.
 
 CLASSES.update({
-    "h_faint": {"background_opacity": 45},
-    "h_pipe": {"stroke_width": "0.5mm"},
-    "h_track": {"stroke_color": "surface_3", "stroke_width": "0.5mm"},
+    "h_faint": {"background-opacity": 45},
+    "h_pipe": {"stroke-width": "0.5mm"},
+    "h_track": {"stroke-color": "surface-3", "stroke-width": "0.5mm"},
 })
 
 
@@ -270,7 +270,7 @@ def cylinder(temp, lo, hi, charging):
     `temp` (a state key) lies between `lo` and `hi`, solid while `charging` (a condition) holds."""
     level = f"clamp(({temp} - {lo}) / {hi - lo}, 0.08, 1)"
     layer = {"type": "box", "class": ["h_f_heat", {**charging, "else": "h_faint"}],
-             "style": {"border_radius": "0.8mm"}, "width": "60%",
+             "style": {"border-radius": "0.8mm"}, "width": "60%",
              "height": {"expr": f"{level} * 78%"}, "at": {"x": 50, "y": {"expr": f"88 - {level} * 39"}}}
     return [layer, outline_box([50, 48], "90%", "92%", "1.6mm"), *[ln([[x, 94], [x, 100]]) for x in (28, 72)]]
 
@@ -283,7 +283,7 @@ def heat_pump(running, thawed):
     blade = ln([[50, 50], [50, 10]], rotate={"expr": f"i * 120 + ({running}) * floor(g.uptime / 150) * 30"}, **fan)
     ice = ln([[50, 0], [50, 100]], ["h_ink", "h_s_cool"], rotate={"expr": "i * 60"}, hidden=thawed, **fan)
     ring = rect(fan["at"], fan["width"], fan["height"],
-                border_color="fg", border_width=STROKE["stroke_width"], border_radius="10mm")
+                **{"border-color": "fg"}, **{"border-width": STROKE["stroke-width"]}, **{"border-radius": "10mm"})
     return [outline_box([50, 46], "98%", "88%"), ring,
             *[{"type": "repeat", "count": 3, "children": [part]} for part in (blade, ice)],
             *[ln([[72, y], [90, y]]) for y in (26, 39, 53, 66)], *[ln([[x, 90], [x, 100]]) for x in (14, 86)]]
@@ -310,7 +310,7 @@ def pipe(points, ink, rate, still, dots=3, steps=5):
             return int(float(arms)) if float(arms).is_integer() else float(arms)
         return {"expr": arms}
     # its own millimetre, not h_dot's: a pipe's dot stays one size while the link's grows on the wide panel
-    dot = rect({"x": place(0), "y": place(1)}, "1mm", "1mm", background_color="fg", border_radius="2mm")
+    dot = rect({"x": place(0), "y": place(1)}, "1mm", "1mm", **{"background-color": "fg"}, **{"border-radius": "2mm"})
     return {"type": "shapes", "width": "100%", "height": "100%", "hidden": still,
             "binding": {"hop": {"expr": f"floor(g.uptime * ({rate}) / 1000) % {steps} / {steps}"}},
             "children": [ln(points, ["h_pipe", ink]), {"type": "repeat", "count": dots, "children": [dot]}]}

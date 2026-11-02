@@ -24,7 +24,7 @@ from displaysim import read_png  # noqa: E402
 
 SIZE, DPI = "400x300", 119   # the NM-EPD-420
 EDGE = 4                     # px from the button's edge: its 3 px border and its ring, never its text
-PILL = {"background_color": "surface_2", "border_width": 3, "border_color": "fg", "border_radius": "4mm",
+PILL = {"background-color": "surface-2", "border-width": 3, "border-color": "fg", "border-radius": "4mm",
         "padding": "3mm"}
 CASES = {"rest": [], "held": ["--press", "b"], "focused": ["--key", "next@100"], "repainted": ["--tap", "b@100"],
          "repainted, held": ["--tap", "b@100", "--down", "b@300"]}
@@ -44,8 +44,8 @@ def document(text, border=3):
               "on": {"tap": {"set": {"on": 1}}}}
     if text is not None:
         button["text"] = text
-    classes = {"pill": dict(PILL, border_width=border), "lit": {"background_color": "accent"},
-               "dim": {"background_color": "surface_2"}}
+    classes = {"pill": dict(PILL, **{"border-width": border}), "lit": {"background-color": "accent"},
+               "dim": {"background-color": "surface-2"}}
     return {"lumilang": 1, "id": "text_label", "classes": classes,
             "root": {"type": "col", "width": "fill", "height": "fill", "padding": "4mm", "children": [button]}}
 

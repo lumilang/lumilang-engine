@@ -22,7 +22,7 @@ def build_doc():
         "lumilang": 1,
         "id": "line_gauge",
         "classes": {
-            "tick": {"stroke_color": "outline", "stroke_width": 1},
+            "tick": {"stroke-color": "outline", "stroke-width": 1},
         },
         "root": {
             "type": "col", "width": "fill", "height": "fill", "padding": "1.5mm", "gap": "1mm",
@@ -31,7 +31,7 @@ def build_doc():
                  "text": "Tank level"},
                 {
                     "type": "col", "width": "fill", "gap": "0.8mm",
-                    "style": {"background_color": "surface_1", "border_radius": "1.5mm", "padding": "1.2mm"},
+                    "style": {"background-color": "surface-1", "border-radius": "1.5mm", "padding": "1.2mm"},
                     "children": [
                         {"type": "bar", "id": "level", "width": "fill", "height": 12,
                          "value": 68},

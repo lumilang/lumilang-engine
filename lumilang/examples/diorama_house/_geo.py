@@ -113,7 +113,7 @@ class Sink:
 
     def fill_cls(self, col):
         name = "f" + col.lstrip("#")
-        self.classes.setdefault(name, {"fill_color": col})
+        self.classes.setdefault(name, {"fill-color": col})
         return name
 
     def poly2(self, pts2, col, hidden=None, stroke=None):
@@ -123,7 +123,7 @@ class Sink:
         if len(set(map(tuple, pp))) < 3: return
         n = {"type": "polygon", "class": self.fill_cls(col), "points": pp}
         if stroke:
-            n["style"] = {"stroke_color": stroke[0], "stroke_width": stroke[1]}
+            n["style"] = {"stroke-color": stroke[0], "stroke-width": stroke[1]}
         if hidden is not None: n["hidden"] = hidden
         self.items.append(n)
 
@@ -134,7 +134,7 @@ class Sink:
         width = max(1, int(round(width)))
         pts = [P(p) for p in pts3]
         name = "l%s_%s" % (col.lstrip("#"), str(width).replace(".", "_"))
-        self.classes.setdefault(name, {"stroke_color": col, "stroke_width": width})
+        self.classes.setdefault(name, {"stroke-color": col, "stroke-width": width})
         n = {"type": "line", "class": name, "points": pts[:16]}
         if hidden is not None: n["hidden"] = hidden
         self.items.append(n)
@@ -142,19 +142,19 @@ class Sink:
     def line_px(self, pts2, col, width, hidden=None):
         width = max(1, int(round(width)))
         name = "l%s_%s" % (col.lstrip("#"), width)
-        self.classes.setdefault(name, {"stroke_color": col, "stroke_width": width})
+        self.classes.setdefault(name, {"stroke-color": col, "stroke-width": width})
         n = {"type": "line", "class": name, "points": [pct(q) for q in pts2]}
         if hidden is not None: n["hidden"] = hidden
         self.items.append(n)
 
     def box2(self, cx, cy, w, h, col, radius=None, opacity=None, hidden=None):
         """An axis-aligned screen box (percent sizes must be whole numbers)."""
-        st = {"background_color": col}
-        if radius: st["border_radius"] = radius
-        if opacity is not None: st["opacity"] = opacity
+        style = {"background-color": col}
+        if radius: style["border-radius"] = radius
+        if opacity is not None: style["opacity"] = opacity
         name = "b%s_%s_%s" % (col.lstrip("#"), radius or 0, opacity or 0)
         name = name.replace(".", "_").replace("%", "p")
-        self.classes.setdefault(name, st)
+        self.classes.setdefault(name, style)
         n = {"type": "box", "class": name, "at": pct((cx, cy)), "width": "%d%%" % max(1, round(w / W * 100)),
              "height": "%d%%" % max(1, round(h / H * 100))}
         if hidden is not None: n["hidden"] = hidden

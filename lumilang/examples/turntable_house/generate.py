@@ -197,7 +197,7 @@ def box_faces(x0, x1, y0, y1, z0, z1, ramp, top_ramp=None, quiet=None, decals=No
 def line3(pts3, cls, hidden=None, width=None, sh=None):
     n = {"type": "line", "points": [P(*p, sh=sh) for p in pts3], "class": cls}
     if hidden is not None: n["hidden"] = hidden
-    if width: n["style"] = {"stroke_width": width}
+    if width: n["style"] = {"stroke-width": width}
     return n
 
 
@@ -224,57 +224,57 @@ for name, ramp in RAMPS.items():
     names = []
     for i, c in enumerate(ramp):
         cn = f"{name}{i}"
-        CLASSES[cn] = {"fill_color": c}
+        CLASSES[cn] = {"fill-color": c}
         names.append(cn)
     RAMPS[name] = names
 CLASSES.update({
-    "disc_top": {"fill_color": "#2a2f33"}, "disc_in": {"fill_color": "#30363a"},
-    "rim0": {"fill_color": "#1a1d20"}, "rim1": {"fill_color": "#202427"}, "rim2": {"fill_color": "#272b2f"},
-    "rim3": {"fill_color": "#2f3438"}, "rim4": {"fill_color": "#383e43"},
-    "under": {"fill_color": "#0f0b07"},
-    "shadow": {"fill_color": "#191c1f"},
-    "ao": {"fill_color": "#0e1012"},
-    "drive": {"fill_color": "#363b3f"},
-    "tick": {"stroke_color": "#454c52", "stroke_width": 2},
-    "tick_front": {"fill_color": "accent"},
-    "glow": {"fill_color": "light"},
-    "frame": {"stroke_color": "#5a6f9a", "stroke_width": 1},
-    "lamp_ok": {"fill_color": "ok"}, "lamp_off": {"fill_color": "#2b2f33"},
-    "soc": {"fill_color": "ok"}, "soc_track": {"fill_color": "#2b3034"},
-    "screen": {"fill_color": "#19303a"},
-    "head": {"fill_color": "#f2e8c9"}, "tail": {"fill_color": "#b8322c"},
-    "wheel": {"fill_color": "#121314"}, "hub": {"fill_color": "#6c7176"},
-    "cable": {"stroke_color": "#202326", "stroke_width": 2},
-    "park": {"stroke_color": "muted", "stroke_width": 1},
-    "wire": {"stroke_color": "#15181a", "stroke_width": 1},
+    "disc_top": {"fill-color": "#2a2f33"}, "disc_in": {"fill-color": "#30363a"},
+    "rim0": {"fill-color": "#1a1d20"}, "rim1": {"fill-color": "#202427"}, "rim2": {"fill-color": "#272b2f"},
+    "rim3": {"fill-color": "#2f3438"}, "rim4": {"fill-color": "#383e43"},
+    "under": {"fill-color": "#0f0b07"},
+    "shadow": {"fill-color": "#191c1f"},
+    "ao": {"fill-color": "#0e1012"},
+    "drive": {"fill-color": "#363b3f"},
+    "tick": {"stroke-color": "#454c52", "stroke-width": 2},
+    "tick_front": {"fill-color": "accent"},
+    "glow": {"fill-color": "light"},
+    "frame": {"stroke-color": "#5a6f9a", "stroke-width": 1},
+    "lamp_ok": {"fill-color": "ok"}, "lamp_off": {"fill-color": "#2b2f33"},
+    "soc": {"fill-color": "ok"}, "soc_track": {"fill-color": "#2b3034"},
+    "screen": {"fill-color": "#19303a"},
+    "head": {"fill-color": "#f2e8c9"}, "tail": {"fill-color": "#b8322c"},
+    "wheel": {"fill-color": "#121314"}, "hub": {"fill-color": "#6c7176"},
+    "cable": {"stroke-color": "#202326", "stroke-width": 2},
+    "park": {"stroke-color": "muted", "stroke-width": 1},
+    "wire": {"stroke-color": "#15181a", "stroke-width": 1},
     # flows
-    "f_pv": {"stroke_color": "light"}, "a_pv": {"fill_color": "light"},
-    "f_imp": {"stroke_color": "danger"}, "a_imp": {"fill_color": "danger"},
-    "f_exp": {"stroke_color": "ok"}, "a_exp": {"fill_color": "ok"},
-    "f_bat": {"stroke_color": "ok"}, "a_bat": {"fill_color": "ok"},
-    "f_home": {"stroke_color": "accent"}, "a_home": {"fill_color": "accent"},
-    "f_ev": {"stroke_color": "cool"}, "a_ev": {"fill_color": "cool"},
-    "f_heat": {"stroke_color": "heat"}, "a_heat": {"fill_color": "heat"},
-    "f_dhw": {"stroke_color": "danger"}, "a_dhw": {"fill_color": "danger"},
+    "f_pv": {"stroke-color": "light"}, "a_pv": {"fill-color": "light"},
+    "f_imp": {"stroke-color": "danger"}, "a_imp": {"fill-color": "danger"},
+    "f_exp": {"stroke-color": "ok"}, "a_exp": {"fill-color": "ok"},
+    "f_bat": {"stroke-color": "ok"}, "a_bat": {"fill-color": "ok"},
+    "f_home": {"stroke-color": "accent"}, "a_home": {"fill-color": "accent"},
+    "f_ev": {"stroke-color": "cool"}, "a_ev": {"fill-color": "cool"},
+    "f_heat": {"stroke-color": "heat"}, "a_heat": {"fill-color": "heat"},
+    "f_dhw": {"stroke-color": "danger"}, "a_dhw": {"fill-color": "danger"},
     # tank (widget boxes: these do take gradients)
-    "tank_body": {"background_color": "#e9e4de", "gradient_to": "#6d6862", "gradient_direction": "to_right"},
-    "tank_top": {"background_color": "#d4cec7", "border_radius": 200},
-    "tank_bot": {"background_color": "#e9e4de", "gradient_to": "#6d6862", "gradient_direction": "to_right", "border_radius": 200},
-    "tank_q": {"background_color": "#3a3735", "gradient_to": "#2c2a29", "gradient_direction": "to_right"},
-    "tank_qt": {"background_color": "#423e3c"},
-    "tank_band": {"background_color": "heat"},
+    "tank_body": {"background-color": "#e9e4de", "gradient-to": "#6d6862", "gradient-direction": "to-right"},
+    "tank_top": {"background-color": "#d4cec7", "border-radius": 200},
+    "tank_bot": {"background-color": "#e9e4de", "gradient-to": "#6d6862", "gradient-direction": "to-right", "border-radius": 200},
+    "tank_q": {"background-color": "#3a3735", "gradient-to": "#2c2a29", "gradient-direction": "to-right"},
+    "tank_qt": {"background-color": "#423e3c"},
+    "tank_band": {"background-color": "heat"},
     # UI
-    "lead": {"stroke_color": "muted", "stroke_width": 1},
-    "dot": {"background_color": "fg", "border_radius": 100},
-    "chip": {"background_color": "bg", "background_opacity": 70, "border_radius": "1.2mm", "padding": "0.8mm", "gap": 0},
+    "lead": {"stroke-color": "muted", "stroke-width": 1},
+    "dot": {"background-color": "fg", "border-radius": 100},
+    "chip": {"background-color": "bg", "background-opacity": 70, "border-radius": "1.2mm", "padding": "0.8mm", "gap": 0},
     "val": {"font": "title", "color": "fg"},
     "unit": {"font": "caption", "color": "muted"},
     "cap": {"font": "caption", "color": "muted"},
-    "end": {"text_align": "end"},
-    "tab": {"background_color": "surface_1", "color": "muted", "font": "label", "border_radius": "1.5mm",
-            "border_width": 1, "border_color": "outline",
-            "while": [{"state": "pressed", "background_color": "surface_3"}]},
-    "tab_on": {"background_color": "accent", "color": "on_accent", "border_color": "accent"},
+    "end": {"text-align": "end"},
+    "tab": {"background-color": "surface-1", "color": "muted", "font": "label", "border-radius": "1.5mm",
+            "border-width": 1, "border-color": "outline",
+            "while": [{"state": "pressed", "background-color": "surface-3"}]},
+    "tab_on": {"background-color": "accent", "color": "on-accent", "border-color": "accent"},
     "hint": {"font": "caption", "color": "muted"},
 })
 
@@ -540,13 +540,13 @@ def tank_nodes():
     common_q = lambda cls, q: [cls, {"$": "view", "eq": 0, "then": q}]
     return [
         {"type": "box", "at": {"x": {"expr": xs}, "y": {"expr": ybase(0)}}, "width": w, "height": f"{max(1, round(eh))}%",
-         "class": common_q("tank_bot", "tank_q"), "style": {"border_radius": 200}},
+         "class": common_q("tank_bot", "tank_q"), "style": {"border-radius": 200}},
         {"type": "box", "at": {"x": {"expr": xs}, "y": {"expr": ybase(h / 2)}}, "width": w, "height": f"{round(bh)}%",
          "class": common_q("tank_body", "tank_q")},
         {"type": "box", "at": {"x": {"expr": xs}, "y": {"expr": ybase(h * 0.62)}}, "width": w, "height": 3,
          "class": "tank_band", "hidden": {"expr": "(view<1)+(dhw_on<1)>0"}},
         {"type": "box", "at": {"x": {"expr": xs}, "y": {"expr": ybase(h)}}, "width": w, "height": f"{max(1, round(eh))}%",
-         "class": common_q("tank_top", "tank_qt"), "style": {"border_radius": 200}},
+         "class": common_q("tank_top", "tank_qt"), "style": {"border-radius": 200}},
     ]
 
 
@@ -877,26 +877,26 @@ def header():
     hero_h = {"type": "row", "id": "hero_h", "gap": "2mm", "align": "start", "hidden": {"$": "view", "eq": 0},
               "children": [zone("h_z1", "z1_t", "zone 1 · ground"), zone("h_z2", "z2_t", "zone 2 · upper")]}
     return {"type": "row", "id": "header", "width": "fill", "padding": "1.5mm", "gap": "1mm",
-            "align": "start", "justify": "space_between", "children": [
+            "align": "start", "justify": "space-between", "children": [
         {"type": "row", "gap": "2mm", "children": [tab("tab_energy", "Energy", 0, "12mm"), tab("tab_heat", "Heat pump", 1, "16mm")]},
         hero_e, hero_h]}
 
 
 CLASSES.update({
     "hdir": {"font": "title"},
-    "hnum": {"font": "numeral", "text_align": "end"}, "hunit": {"font": "title"},
-    "hnum2": {"font": "numeral", "color": "fg", "text_align": "end"}, "hunit2": {"font": "label", "color": "muted"},
+    "hnum": {"font": "numeral", "text-align": "end"}, "hunit": {"font": "title"},
+    "hnum2": {"font": "numeral", "color": "fg", "text-align": "end"}, "hunit2": {"font": "label", "color": "muted"},
     "imp": {"color": "danger"}, "exp": {"color": "ok"},
-    "tab": {"background_color": "surface_1", "border_radius": "1.5mm", "border_width": 1, "border_color": "outline",
-            "while": [{"state": "pressed", "background_color": "surface_3"}]},
-    "tab_on": {"background_color": "accent", "border_color": "accent"},
-    "tabt": {"font": "label", "color": "muted"}, "tabt_on": {"color": "on_accent"},
+    "tab": {"background-color": "surface-1", "border-radius": "1.5mm", "border-width": 1, "border-color": "outline",
+            "while": [{"state": "pressed", "background-color": "surface-3"}]},
+    "tab_on": {"background-color": "accent", "border-color": "accent"},
+    "tabt": {"font": "label", "color": "muted"}, "tabt_on": {"color": "on-accent"},
     "chip": {"padding": "0.6mm", "gap": 0, "align": "start"}, "chip_l": {"align": "end"},
     "ln1": {"gap": "0.8mm", "align": "end", "justify": "start"}, "ln2": {"gap": "0.6mm", "justify": "start"},
     "ln_l": {"justify": "end"}, "name": {"font": "caption", "color": "muted"},
     "unit": {"font": "label", "color": "muted"},
     "capv": {"font": "caption", "color": "fg"},
-    "val": {"font": "title", "color": "fg", "text_align": "end"},
+    "val": {"font": "title", "color": "fg", "text-align": "end"},
 })
 
 
@@ -919,9 +919,9 @@ def build():
          "hidden": {"$": "view", "eq": 0}, "children": h_chips},
         {"type": "label", "id": "drag_hint", "class": "hint", "at": [50, 96], "text": "drag to turn"},
     ]}
-    root = {"type": "box", "id": "stage", "width": "fill", "height": "fill", "style": {"background_color": "bg"},
+    root = {"type": "box", "id": "stage", "width": "fill", "height": "fill", "style": {"background-color": "bg"},
             "drag": {"mode": "relative", "slop": "1mm",
-                     "x": {"set": "yaw", "min": -3600, "max": 3600, "step": 1, "direction": "to_right", "travel": "1000mm"}},
+                     "x": {"set": "yaw", "min": -3600, "max": 3600, "step": 1, "direction": "to-right", "travel": "1000mm"}},
             "children": [model, {"type": "col", "id": "top", "width": "100%", "height": "100%", "at": [50, 50],
                                  "justify": "start", "children": [header()]}]}
     return {"lumilang": 1, "id": "turntable_house", "classes": CLASSES, "root": root}

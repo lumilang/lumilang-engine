@@ -22,7 +22,7 @@ ROWS = [
 
 def row(key, title, detail, extra):
     """One setting: its title and a line under it, the toggle at the end."""
-    return {"type": "row", "width": "fill", "align": "center", "justify": "space_between", "children": [
+    return {"type": "row", "width": "fill", "align": "center", "justify": "space-between", "children": [
         {"type": "col", "gap": "0.3mm", "align": "start", "children": [
             {"type": "label", "text": title},
             {"type": "label", "class": "detail", "text": detail},
@@ -39,7 +39,7 @@ def build_doc():
         "root": {"type": "col", "width": "fill", "height": "fill", "padding": "1.5mm", "gap": "1mm", "children": [
             {"type": "label", "style": {"font": "title", "color": "fg"}, "text": "Settings"},
             {"type": "col", "width": "fill", "gap": "1.2mm",
-             "style": {"background_color": "surface_1", "border_radius": "1.5mm", "padding": "1.5mm"},
+             "style": {"background-color": "surface-1", "border-radius": "1.5mm", "padding": "1.5mm"},
              "children": [row(*r) for r in ROWS]},
         ]},
     }

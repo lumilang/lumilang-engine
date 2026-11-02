@@ -41,7 +41,7 @@ def on_face(b, f, a0, a1, v0, v1, eps=0.0):
     if f == "t": return [(a0, v0, z1 + eps), (a1, v0, z1 + eps), (a1, v1, z1 + eps), (a0, v1, z1 + eps)]
 
 def face_map(b, f):
-    """(a, v) -> 3D point on a face (same axes as on_face)."""
+    """(a, v) -> 3D point on a face (same axes as on-face)."""
     x0, y0, z0, x1, y1, z1 = b
     if f == "l": return lambda a, v: (a, y1, v)
     if f == "r": return lambda a, v: (x1, a, v)
@@ -91,7 +91,7 @@ class Box:
 
     def deco_line(self, pts3, cls, width=None):
         n = {"type": "line", "points": P(pts3), "class": cls}
-        if width: n["style"] = {"stroke_width": width}
+        if width: n["style"] = {"stroke-width": width}
         self.decos.append(n)
 
     def seams(self, f, axis, values, cls):

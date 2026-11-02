@@ -34,7 +34,7 @@ screen; a dozen rules are shapes, a texture is the kernel.
 
 ## 2. Materials and surfaces
 
-Materials (each returns a class body; a ramp alone is fill level 1, every chip; a `fill_pattern` is level 2, every chip
+Materials (each returns a class body; a ramp alone is fill level 1, every chip; a `fill-pattern` is level 2, every chip
 but the esp32c3):
 
 | material | call | what it paints | fill level |
@@ -56,9 +56,9 @@ Surfaces (where a material goes), and what the engine lets each do today:
 |---|---|---|---|
 | wall | `wall(children, style=material)` | one 100 % box marked `cache`; the material is its style | any material. A box past 100 % of its parent draws nothing, so the lift's centre is the screen's |
 | plate, band | `plate(material, at, size)`, `band(material, side, mm)` | a confined box in millimetres (a disc on any panel), a strip centred on an edge | any material; the plate's children (a rehaut hairline) draw over it |
-| platter | `platter(material, lit)` | two classes, `platter_off`/`platter_on`, swapped by a class condition; the press is `opacity` 60 + an `fg` rim | any material, but a `while` look's `background_color` is invisible on a painted fill and a look cannot name a fill key, so the lit state is a class, never a look |
-| level | `level(key, id, fill_class)` | a `col` trough packing one box at its base, height `key %`, its class a band | `wash(tint, 100, "to_bottom", to="outline", hold=70)`; a native `bar`'s indicator takes LVGL's two-stop ramp only, and a fill key on a `bar` paints its trough |
-| ring face | `ring_face(material, ring)` | the arc's own box carries the material, `border_radius` a circle | `wash(tint, level, "radial", to=<the ground under it>)`; the arc's stroke is a flat `arc_color` |
+| platter | `platter(material, lit)` | two classes, `platter_off`/`platter_on`, swapped by a class condition; the press is `opacity` 60 + an `fg` rim | any material, but a `while` look's `background-color` is invisible on a painted fill and a look cannot name a fill key, so the lit state is a class, never a look |
+| level | `level(key, id, fill_class)` | a `col` trough packing one box at its base, height `key %`, its class a band | `wash(tint, 100, "to-bottom", to="outline", hold=70)`; a native `bar`'s indicator takes LVGL's two-stop ramp only, and a fill key on a `bar` paints its trough |
+| ring face | `ring_face(material, ring)` | the arc's own box carries the material, `border-radius` a circle | `wash(tint, level, "radial", to=<the ground under it>)`; the arc's stroke is a flat `arc-color` |
 | graduated level | `graduated_level(key, id, fill_class, ticks)` | `level()` in a trough whose glass carries nine hairline ticks, a longer one every fifth, placed by one repeat | any band class on the liquid; the ticks are shapes, so they draw on every chip and in ink |
 | graticule | `chart_graticule(divisions, division, at, data)`, `polar_graticule(rings, bearings, reach, hub)` | rules as one-pixel boxes and lines placed by a repeat, on a plate or as an arc's children | shapes, not the kernel: eighteen rules are sparse (section 5, rule 10), the divisions land on the rim exactly, and they draw on every chip |
 
@@ -73,17 +73,17 @@ flat. The esp32c3 draws no mark: on it the library is `lift`, `wash`, `blank`, `
 `graticule`, `polar` and `graduated`, whose rules are shapes.
 
 **Found drawing this round, in the kernel as it is.** One ramp and one mark per node: a second mark is a second node,
-which is lossless only over a flat ground (its own base at `background_opacity` tints a ramp under it). A linear ramp
-runs `to_right` or `to_bottom` only; the other two directions are the stops swapped. A radial ramp reaches the shorter
+which is lossless only over a flat ground (its own base at `background-opacity` tints a ramp under it). A linear ramp
+runs `to-right` or `to-bottom` only; the other two directions are the stops swapped. A radial ramp reaches the shorter
 side, so on a wide box it is a disc with the far stop around it. A conic ramp starts at twelve o'clock and closes with
-a seam unless its near and far stops are one colour; with `gradient_via` that gives one lobe, at `gradient_via_at`,
-never two. A `spokes` mark is at least a hundredth of a turn wide (`fill_level` 1 of 1024 units), a wedge on a bearing
-line, so a polar graticule's bearings are lines. A `fill_pitch` in millimetres rounds to whole pixels, so a `grid` of
+a seam unless its near and far stops are one colour; with `gradient-via` that gives one lobe, at `gradient-via-at`,
+never two. A `spokes` mark is at least a hundredth of a turn wide (`fill-level` 1 of 1024 units), a wedge on a bearing
+line, so a polar graticule's bearings are lines. A `fill-pitch` in millimetres rounds to whole pixels, so a `grid` of
 ten divisions on a 25 mm plate lands its last line 4 px short of the rim; a repeat of hairline boxes at percent
-positions does not. `dots` take no `fill_jitter`, so a stipple, a speckled glaze or a terrazzo is not drawable; a
+positions does not. `dots` take no `fill-jitter`, so a stipple, a speckled glaze or a terrazzo is not drawable; a
 mark whose width or density follows the ramp (an engraving's tone, a gradient halftone) is not either, except that a
 two-ink panel's ordered dither is exactly that. An arc's own `text` draws under its children, so a reading over a
-face is a `label` child after it. None of these is filed; the first two (a `fill_jitter` for dots, a mark level that
+face is a `label` child after it. None of these is filed; the first two (a `fill-jitter` for dots, a mark level that
 follows the ramp) are the ones a next material would want.
 
 ## 2a. Ambient accents: a sixth place, past the five surfaces
@@ -95,7 +95,7 @@ so (DEC-244). It is not a material: no fill key binds to state (DEC-234), so "al
 
 | recipe | call | what it draws | fill level |
 |---|---|---|---|
-| `ambient_dot` | `drift_dot(radius, period_ms, size, color, phase_ms)` | a small dot orbiting a point, `period_ms` a lap | none - a flat `background_color`, no kernel key |
+| `ambient_dot` | `drift_dot(radius, period_ms, size, color, phase_ms)` | a small dot orbiting a point, `period_ms` a lap | none - a flat `background-color`, no kernel key |
 | `ambient_sweep` | `radar_sweep(reach, period_ms, stroke, color, alpha, phase_ms)` | a thin highlight line turning like a radar beam | none - `line` stroke keys, no kernel key |
 
 **Why a `shapes` group, and why outside the wall's `cache`.** `g.uptime` (the panel's own uptime, no document declares
@@ -116,7 +116,7 @@ is paid in full, which is not a percentage tax, it is the entire benefit of `cac
 | `drift_dot` | +464 B [meas, QEMU] | 0.14 M (0.06 frame) | +0.09 M (0.04 frame) | 72.9 k (0.03 frame) |
 | `radar_sweep` | +604 B [meas, QEMU] | 0.25 M (0.10 frame) | +0.12 M (0.05 frame) | 0.12 M (0.05 frame) |
 
-Both are `PANEL_FILL` level 0: neither uses a kernel key (`drift_dot`'s box is a flat `background_color`, `radar_sweep`
+Both are `PANEL_FILL` level 0: neither uses a kernel key (`drift_dot`'s box is a flat `background-color`, `radar_sweep`
 is a `line`'s native stroke), so unlike `dial`/`sunray`/`brushed`/`grille`/`screen` an esp32c3 manifest never refuses
 either. A board with no PSRAM pays the idle frame every tick (no cache to blit); a board with PSRAM pays it too, since
 the accent's own `shapes` group is never cached - the point of keeping it outside `wall()`. **Use when** a screen
@@ -207,7 +207,7 @@ Board classes: **C** = no PSRAM, 240 round, esp32c3 (fill level 1: no mark): int
 
 ## 5. Rules
 
-1. **The ground is one tonal step.** `lift`: `surface_1` to `bg`, dithered, grain at most 3. Depth is that step; a
+1. **The ground is one tonal step.** `lift`: `surface-1` to `bg`, dithered, grain at most 3. Depth is that step; a
    hue on a ground is a wash, and a wash is a state.
 2. **Texture lives on a part.** A dial, a plate, a band, a platter: millimetres, so it is a disc on any panel; never
    full-bleed under text, with one exception: a stationery grid (`dotted`) is drawn to carry writing, a dot a tenth
@@ -216,16 +216,16 @@ Board classes: **C** = no PSRAM, 240 round, esp32c3 (fill level 1: no mark): int
    `accent`; a whisper is 8-12 %, a wash the eye catches from across a room 35-45 %. One material per screen.
 4. **A glow is a ramp.** A dithered radial disc whose far stop is the ground's own colour tapers in with no rim; a
    stretched A8 mask shows rings on a 16-bit panel and costs 4 KB a copy. Keep a dome within a third of the lift's
-   centre, where the ground is still `surface_1`.
+   centre, where the ground is still `surface-1`.
 5. **Draw a static backdrop once.** One opaque `box` marked `cache` holds the wall and its parts; what moves sits
    above it. A band's `hidden` flip inside the cache repaints it once per flip (5.6 frames on a C board).
 6. **Without PSRAM every change repaints the backdrop under it.** The kernel repaints the pixels under the change,
    not the node: 0.13-0.22 frame a label step here. A full redraw is the first draw again, 4-7 frames: a page change
    is a stall. Keep a C board to `lift`, `wash`, `blank`, `bezel`, `hatch`.
 7. **Colours are tokens and classes, never hex.** The recipes render in `lumen-dark` and `lumen-light`.
-8. **Text stays readable over any backdrop.** On a `surface_1` card at 85 % (75 % frosted): measured behind the text
+8. **Text stays readable over any backdrop.** On a `surface-1` card at 85 % (75 % frosted): measured behind the text
    as drawn, `fg` stays at 7.0:1 or better in dark and 4.9:1 in light, every recipe. `uicheck` grades `muted` on
-   `surface_1` (Lc 63) and `on_accent` on `accent` (Lc 73) below its 75 body floor though both are theme pairs at
+   `surface-1` (Lc 63) and `on-accent` on `accent` (Lc 73) below its 75 body floor though both are theme pairs at
    floor 60: a caption in `muted` is a secondary role, not body.
 9. **A 1-bit panel needs ink, not opacity.** `hatch` and `screen` keep their pattern, the dial's rings dither,
    `grille` becomes a frame, `bezel` a ring; `lift`, every wash and a ramped platter collapse, so keep lit platters
@@ -258,7 +258,7 @@ This round's six (`dotgrid`, `graticule`, `polar`, `spun`, `tincture`, `graduate
 the esp32s3 tier added (QEMU, quad PSRAM, so `cache` holds and every mark draws: the only board figure for a level-2
 mark), each against its kernel alternative where one exists (`graticule` as `grid`, `polar` as `rings`). Contrast
 read from the laid-out tree's label boxes against the ground as drawn, the anti-aliased edge left out: `fg` 12.7:1 or
-better over every card and face, `muted` 7.5:1 dark and 4.9:1 light, `on_accent` on the lit knob 10.8:1 dark and
+better over every card and face, `muted` 7.5:1 dark and 4.9:1 light, `on-accent` on the lit knob 10.8:1 dark and
 4.5:1 light (the theme pair's own floor). Banding on every lit face at most 2 of 32 levels between neighbours (the
 grain), the spun conic at most 3 levels under its rings, 26 of 359 pixels around a 70 px circle. A concrete wall
 (grain, formwork joints, tie-holes as shapes) was built and dropped: at 40 mm its marks read as rivets and a seam.

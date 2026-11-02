@@ -150,7 +150,7 @@ static int hit_compile(lumiv_t hit, int16_t *w, hit_fault_t *f)
 }
 
 #ifndef LUMILANG_LVGL_MOCK
-/* A target on 3D items (`hit_items`: an id or a list): the press lands where one shows. @req UI-104 */
+/* A target on 3D items (`hit-items`: an id or a list): the press lands where one shows. @req UI-104 */
 /* @cost O(scenes x items x faces x pts) per press; as s3_hit; bounded: each face once a scene */
 static void s3_hit_cb(lv_event_t *e)
 {
@@ -158,7 +158,7 @@ static void s3_hit_cb(lv_event_t *e)
     info->res = s_scene_hit && s_scene_hit(*(lumiv_t *) lv_event_get_user_data(e), info->point->x, info->point->y);
 }
 
-/* `hit_items`: pressed where a named 3D item shows; false when the node states none or does not answer a press. */
+/* `hit-items`: pressed where a named 3D item shows; false when the node states none or does not answer a press. */
 static bool hit_items_attach(lv_obj_t *object, lumiv_t node)
 {
     lumiv_t items = lumiv_get(node, LUMIK_HIT_ITEMS), *keep = (lumiv_is_str(items) || lumiv_is_arr(items)) && press_answers(object) ? lv_malloc(sizeof *keep) : NULL;

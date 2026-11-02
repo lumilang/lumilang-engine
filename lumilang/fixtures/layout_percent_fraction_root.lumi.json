@@ -1,6 +1,6 @@
 {
   "lumilang": 1, "id": "fx_layout_percent_fraction_root",
-  "classes": {"cell": {"background_color": "accent", "border_radius": 0, "padding": 0}},
+  "classes": {"cell": {"background-color": "accent", "border-radius": 0, "padding": 0}},
   "root": { "type": "col", "id": "pfr_root", "width": "33.5%", "height": "50.5%", "padding": 0, "gap": 0, "align": "start", "justify": "start", "children": [
       {"type": "box", "id": "pfr_fill", "width": "fill", "height": "fill", "class": "cell"}
     ] }

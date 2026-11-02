@@ -766,7 +766,7 @@ def _contrast_accent_roles(fail):
     role is in the dump: the box height cannot tell 17 px from 22 px."""
     accent_title = uicheck.check_contrast(_contrast_screen("#ffa66b", "#211c18", h=26, font="title"))
     if any(finding.level == "error" for finding in accent_title):
-        fail("accent on surface_1 is Lc 64, which passes the title floor of 60")
+        fail("accent on surface-1 is Lc 64, which passes the title floor of 60")
     accent_body = uicheck.check_contrast(_contrast_screen("#ffa66b", "#211c18", h=26, font="body"))
     if not any(finding.where == "line" for finding in accent_body):
         fail("the same Lc 64 pair as *body* text is under 75 and must fail")
@@ -1075,7 +1075,7 @@ def test_contrast_gradient(fail):
     being looked at. @req UI-40
     """
     # A ground that varies, graded at the end that grades worst. The document
-    # this models is a label on a `background_color`/`gradient_to` ramp: reading only `background_color` sees Lc
+    # this models is a label on a `background-color`/`gradient-to` ramp: reading only `background-color` sees Lc
     # 98 and passes it, while the far end of the same node's own extent is Lc
     # 34 and unreadable. @req UI-40
     ramp = uicheck.check_contrast(_contrast_screen("#f7efef", "#181008", bg2="#ceb2a5"))

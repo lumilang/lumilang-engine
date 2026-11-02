@@ -3,19 +3,19 @@
   "id": "energy_house",
   "classes": {
     "h_ink": {
-      "stroke_color": "fg",
-      "stroke_width": "0.35mm",
-      "when": { "wide": { "stroke_width": "0.5mm" } }
+      "stroke-color": "fg",
+      "stroke-width": "0.35mm",
+      "when": { "wide": { "stroke-width": "0.5mm" } }
     },
     "h_dim": {
-      "stroke_color": "outline",
-      "stroke_width": "0.35mm",
-      "when": { "wide": { "stroke_width": "0.5mm" } }
+      "stroke-color": "outline",
+      "stroke-width": "0.35mm",
+      "when": { "wide": { "stroke-width": "0.5mm" } }
     },
     "h_num": { "font": "title", "color": "fg", "when": { "wide": { "font": "numeral" } } },
     "h_unit": { "font": "caption", "color": "muted", "when": { "wide": { "font": "body" } } },
     "h_tile": {
-      "background_color": "bg",
+      "background-color": "bg",
       "width": "9mm",
       "height": "9mm",
       "when": {
@@ -24,7 +24,7 @@
       }
     },
     "h_sky": {
-      "background_color": "bg",
+      "background-color": "bg",
       "width": "6mm",
       "height": "6mm",
       "when": {
@@ -41,7 +41,7 @@
       }
     },
     "h_dot": {
-      "border_radius": "2mm",
+      "border-radius": "2mm",
       "width": "1.1mm",
       "height": "1.1mm",
       "when": {
@@ -57,15 +57,15 @@
         "wide": { "width": "2.8mm", "height": "2.8mm" }
       }
     },
-    "h_s_warn": { "stroke_color": "warn" },
-    "h_f_warn": { "background_color": "warn" },
-    "h_s_ok": { "stroke_color": "ok" },
-    "h_f_ok": { "background_color": "ok" },
-    "h_s_cool": { "stroke_color": "cool" },
-    "h_f_cool": { "background_color": "cool" },
-    "h_s_accent": { "stroke_color": "accent" },
-    "h_f_accent": { "background_color": "accent" },
-    "h_s_muted": { "stroke_color": "muted" }
+    "h_s_warn": { "stroke-color": "warn" },
+    "h_f_warn": { "background-color": "warn" },
+    "h_s_ok": { "stroke-color": "ok" },
+    "h_f_ok": { "background-color": "ok" },
+    "h_s_cool": { "stroke-color": "cool" },
+    "h_f_cool": { "background-color": "cool" },
+    "h_s_accent": { "stroke-color": "accent" },
+    "h_f_accent": { "background-color": "accent" },
+    "h_s_muted": { "stroke-color": "muted" }
   },
   "root": {
     "type": "box",
@@ -92,18 +92,18 @@
               {
                 "type": "line",
                 "points": [[8, 36], [31, 10]],
-                "style": { "stroke_width": "1.2mm", "when": { "wide": { "stroke_width": "2mm" } } },
+                "style": { "stroke-width": "1.2mm", "when": { "wide": { "stroke-width": "2mm" } } },
                 "class": { "expr": "pv_power > 0", "then": "h_s_warn", "else": "h_s_muted" }
               },
               {
                 "type": "line",
                 "points": [[15, 25], [17, 31]],
-                "style": { "stroke_color": "bg", "stroke_width": "0.3mm" }
+                "style": { "stroke-color": "bg", "stroke-width": "0.3mm" }
               },
               {
                 "type": "line",
                 "points": [[23, 16], [25, 22]],
-                "style": { "stroke_color": "bg", "stroke_width": "0.3mm" }
+                "style": { "stroke-color": "bg", "stroke-width": "0.3mm" }
               }
             ]
           },
@@ -299,14 +299,14 @@
                 "at": [50, 50],
                 "width": "66%",
                 "height": "66%",
-                "style": { "background_color": "bg", "border_radius": "10mm" }
+                "style": { "background-color": "bg", "border-radius": "10mm" }
               },
               {
                 "type": "box",
                 "at": [50, 50],
                 "width": "44%",
                 "height": "44%",
-                "style": { "background_color": "warn", "border_radius": "10mm" }
+                "style": { "background-color": "warn", "border-radius": "10mm" }
               }
             ],
             "at": [8, 11],
@@ -321,14 +321,14 @@
                 "at": [46, 50],
                 "width": "56%",
                 "height": "56%",
-                "style": { "background_color": "muted", "border_radius": "10mm" }
+                "style": { "background-color": "muted", "border-radius": "10mm" }
               },
               {
                 "type": "box",
                 "at": [60, 40],
                 "width": "50%",
                 "height": "50%",
-                "style": { "background_color": "bg", "border_radius": "10mm" }
+                "style": { "background-color": "bg", "border-radius": "10mm" }
               }
             ],
             "at": [8, 11],
@@ -348,9 +348,9 @@
                     "width": "84%",
                     "height": "84%",
                     "style": {
-                      "border_color": "fg",
-                      "border_width": "0.35mm",
-                      "border_radius": "0.8mm"
+                      "border-color": "fg",
+                      "border-width": "0.35mm",
+                      "border-radius": "0.8mm"
                     }
                   },
                   { "type": "line", "class": "h_ink", "points": [[16, 84], [84, 16]] },
@@ -385,7 +385,7 @@
                         "at": [50, 10],
                         "width": "26%",
                         "height": "8%",
-                        "style": { "background_color": "fg", "border_radius": "0.3mm" }
+                        "style": { "background-color": "fg", "border-radius": "0.3mm" }
                       },
                       {
                         "type": "box",
@@ -393,9 +393,9 @@
                         "width": "60%",
                         "height": "80%",
                         "style": {
-                          "border_color": "fg",
-                          "border_width": "0.35mm",
-                          "border_radius": "1mm"
+                          "border-color": "fg",
+                          "border-width": "0.35mm",
+                          "border-radius": "1mm"
                         }
                       },
                       {
@@ -406,7 +406,7 @@
                           "else": "h_f_warn"
                         },
                         "width": "40%",
-                        "style": { "border_radius": "0.3mm" },
+                        "style": { "border-radius": "0.3mm" },
                         "height": { "expr": "clamp(battery_soc, 0, 100) * 0.68%" },
                         "at": {
                           "x": 50,
@@ -421,18 +421,18 @@
                 "checked": { "$": "grid_charge" },
                 "on": { "tap": "battery.grid_charge" },
                 "style": {
-                  "background_color": "bg",
+                  "background-color": "bg",
                   "width": "9mm",
                   "height": "9mm",
                   "when": {
                     "compact": { "width": "7mm", "height": "7mm" },
                     "wide": { "width": "16mm", "height": "16mm" }
                   },
-                  "border_radius": "1mm",
-                  "border_width": 0,
+                  "border-radius": "1mm",
+                  "border-width": 0,
                   "while": [
-                    { "state": "checked", "background_color": "accent_container" },
-                    { "state": "pressed", "background_color": "surface_3" }
+                    { "state": "checked", "background-color": "accent-container" },
+                    { "state": "pressed", "background-color": "surface-3" }
                   ]
                 }
               },
@@ -463,7 +463,7 @@
                         "type": "label",
                         "text": { "$": "battery_soc", "min": 0, "max": 100, "step": 1 },
                         "class": "h_num",
-                        "text_align": "end"
+                        "text-align": "end"
                       },
                       { "type": "label", "text": "%", "class": "h_unit" }
                     ]
@@ -479,7 +479,7 @@
                         "type": "label",
                         "text": { "$": "battery_power", "min": -9.9, "max": 9.9, "step": 0.1 },
                         "class": "h_num",
-                        "text_align": "end"
+                        "text-align": "end"
                       },
                       { "type": "label", "text": "kW", "class": "h_unit" }
                     ],
@@ -536,7 +536,7 @@
                     "type": "label",
                     "text": { "$": "load_power", "min": 0, "max": 9.9, "step": 0.1 },
                     "class": "h_num",
-                    "text_align": "end"
+                    "text-align": "end"
                   },
                   { "type": "label", "text": "kW", "class": "h_unit" }
                 ],
@@ -579,7 +579,7 @@
                     "type": "label",
                     "text": { "$": "grid_power", "min": -9.9, "max": 9.9, "step": 0.1 },
                     "class": "h_num",
-                    "text_align": "end"
+                    "text-align": "end"
                   },
                   { "type": "label", "text": "kW", "class": "h_unit" }
                 ],
@@ -599,7 +599,7 @@
                 "type": "label",
                 "text": { "$": "pv_power", "min": 0, "max": 9.9, "step": 0.1 },
                 "class": "h_num",
-                "text_align": "end"
+                "text-align": "end"
               },
               { "type": "label", "text": "kW", "class": "h_unit" }
             ],
@@ -808,7 +808,7 @@
             "at": [50, 50],
             "width": "1.2mm",
             "height": "1.2mm",
-            "style": { "background_color": "fg", "border_radius": "1mm" }
+            "style": { "background-color": "fg", "border-radius": "1mm" }
           },
           {
             "type": "row",
@@ -838,14 +838,14 @@
                     "at": [50, 50],
                     "width": "66%",
                     "height": "66%",
-                    "style": { "background_color": "bg", "border_radius": "10mm" }
+                    "style": { "background-color": "bg", "border-radius": "10mm" }
                   },
                   {
                     "type": "box",
                     "at": [50, 50],
                     "width": "44%",
                     "height": "44%",
-                    "style": { "background_color": "warn", "border_radius": "10mm" }
+                    "style": { "background-color": "warn", "border-radius": "10mm" }
                   }
                 ],
                 "class": "h_sky",
@@ -859,14 +859,14 @@
                     "at": [46, 50],
                     "width": "56%",
                     "height": "56%",
-                    "style": { "background_color": "muted", "border_radius": "10mm" }
+                    "style": { "background-color": "muted", "border-radius": "10mm" }
                   },
                   {
                     "type": "box",
                     "at": [60, 40],
                     "width": "50%",
                     "height": "50%",
-                    "style": { "background_color": "bg", "border_radius": "10mm" }
+                    "style": { "background-color": "bg", "border-radius": "10mm" }
                   }
                 ],
                 "class": "h_sky",
@@ -883,7 +883,7 @@
                     "type": "label",
                     "text": { "$": "pv_power", "min": 0, "max": 9.9, "step": 0.1 },
                     "class": "h_num",
-                    "text_align": "end"
+                    "text-align": "end"
                   },
                   { "type": "label", "text": "kW", "class": "h_unit" }
                 ]
@@ -932,7 +932,7 @@
                     "type": "label",
                     "text": { "$": "load_power", "min": 0, "max": 9.9, "step": 0.1 },
                     "class": "h_num",
-                    "text_align": "end"
+                    "text-align": "end"
                   },
                   { "type": "label", "text": "kW", "class": "h_unit" }
                 ]
@@ -952,7 +952,7 @@
                     "at": [50, 10],
                     "width": "26%",
                     "height": "8%",
-                    "style": { "background_color": "fg", "border_radius": "0.3mm" }
+                    "style": { "background-color": "fg", "border-radius": "0.3mm" }
                   },
                   {
                     "type": "box",
@@ -960,16 +960,16 @@
                     "width": "60%",
                     "height": "80%",
                     "style": {
-                      "border_color": "fg",
-                      "border_width": "0.35mm",
-                      "border_radius": "1mm"
+                      "border-color": "fg",
+                      "border-width": "0.35mm",
+                      "border-radius": "1mm"
                     }
                   },
                   {
                     "type": "box",
                     "class": { "expr": "battery_soc > 20", "then": "h_f_ok", "else": "h_f_warn" },
                     "width": "40%",
-                    "style": { "border_radius": "0.3mm" },
+                    "style": { "border-radius": "0.3mm" },
                     "height": { "expr": "clamp(battery_soc, 0, 100) * 0.68%" },
                     "at": { "x": 50, "y": { "expr": "90 - clamp(battery_soc, 0, 100) * 0.34" } }
                   }
@@ -981,15 +981,15 @@
             "checked": { "$": "grid_charge" },
             "on": { "tap": "battery.grid_charge" },
             "style": {
-              "background_color": "bg",
+              "background-color": "bg",
               "width": "7mm",
               "height": "7mm",
               "padding": "0.8mm",
-              "border_radius": "1mm",
-              "border_width": 0,
+              "border-radius": "1mm",
+              "border-width": 0,
               "while": [
-                { "state": "checked", "background_color": "accent_container" },
-                { "state": "pressed", "background_color": "surface_3" }
+                { "state": "checked", "background-color": "accent-container" },
+                { "state": "pressed", "background-color": "surface-3" }
               ]
             }
           },
@@ -1004,7 +1004,7 @@
                 "type": "label",
                 "text": { "$": "battery_soc", "min": 0, "max": 100, "step": 1 },
                 "class": "h_num",
-                "text_align": "end"
+                "text-align": "end"
               },
               { "type": "label", "text": "%", "class": "h_unit" }
             ],
@@ -1040,7 +1040,7 @@
                 "type": "label",
                 "text": { "$": "grid_power", "min": -9.9, "max": 9.9, "step": 0.1 },
                 "class": "h_num",
-                "text_align": "end"
+                "text-align": "end"
               },
               { "type": "label", "text": "kW", "class": "h_unit" }
             ],

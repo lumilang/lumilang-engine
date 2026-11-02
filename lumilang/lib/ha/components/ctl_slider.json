@@ -26,7 +26,7 @@
           "while": [
             {
               "state": "checked",
-              "background_color": {
+              "background-color": {
                 "param": "tone"
               }
             }
@@ -96,7 +96,7 @@
                     "param": "step"
                   }
                 },
-                "text_align": "end"
+                "text-align": "end"
               },
               {
                 "type": "label",
@@ -121,8 +121,8 @@
             "type": "box",
             "id": "slider",
             "style": {
-              "border_radius": "1mm",
-              "background_color": "surface_3"
+              "border-radius": "1mm",
+              "background-color": "surface-3"
             },
             "width": "fill",
             "height": "7mm",
@@ -142,7 +142,7 @@
               }
             },
             "on": {
-              "drag_end": "set"
+              "drag-end": "set"
             },
             "children": [
               {
@@ -152,8 +152,8 @@
                   "expr": "(v - lo) * 100 / (hi - lo) * 1%"
                 },
                 "style": {
-                  "border_radius": "1mm",
-                  "background_color": {
+                  "border-radius": "1mm",
+                  "background-color": {
                     "param": "tone"
                   }
                 }
@@ -172,11 +172,11 @@
                   "while": [
                     {
                       "state": "dragging",
-                      "background_color": "accent"
+                      "background-color": "accent"
                     }
                   ],
-                  "background_color": "fg",
-                  "border_radius": "0.75mm"
+                  "background-color": "fg",
+                  "border-radius": "0.75mm"
                 }
               }
             ]

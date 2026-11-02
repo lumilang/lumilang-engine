@@ -23,7 +23,7 @@ def rect(x0, y0, x1, y1, cls, hidden=None):
 
 def line(pts, cls, hidden=None, width=None):
     n = {"type": "line", "points": [P(x, y) for x, y in pts], "class": cls}
-    if width is not None: n["style"] = {"stroke_width": width}
+    if width is not None: n["style"] = {"stroke-width": width}
     if hidden is not None: n["hidden"] = hidden
     return n
 
@@ -81,65 +81,65 @@ def reading(at, rows, name=None, cls=None, hidden=None, rid=None):
 # ------------------------------------------------------------------ classes
 C = {
     # scenery
-    "sky_hi": {"background_color": "shade", "gradient_to": "danger", "gradient_direction": "to_bottom"},
-    "sky_lo": {"background_color": "danger", "gradient_to": "warn", "gradient_direction": "to_bottom"},
-    "earth": {"background_color": "bg", "gradient_to": "surface_1", "gradient_direction": "to_bottom"},
-    "leather": {"background_color": "surface_2", "gradient_to": "bg", "gradient_direction": "to_bottom"},
-    "sun": {"background_color": "light", "gradient_to": "heat", "gradient_direction": "to_bottom", "border_radius": 200},
-    "f_bg": {"fill_color": "bg"}, "f_s1": {"fill_color": "surface_1"}, "f_s2": {"fill_color": "surface_2"},
-    "f_s3": {"fill_color": "surface_3"}, "f_fg": {"fill_color": "fg"}, "f_mut": {"fill_color": "muted"},
-    "f_red": {"fill_color": "danger"}, "f_heat": {"fill_color": "heat"}, "f_warn": {"fill_color": "warn"},
-    "f_lite": {"fill_color": "light"}, "f_ok": {"fill_color": "ok"},
-    "ink": {"fill_color": "bg", "stroke_color": "bg", "stroke_width": 2},
-    "roof": {"fill_color": "bg", "stroke_color": "danger", "stroke_width": 2},
-    "wall": {"fill_color": "surface_3", "stroke_color": "bg", "stroke_width": 2},
-    "l_ink": {"stroke_color": "bg", "stroke_width": 2},
-    "l_ink3": {"stroke_color": "bg", "stroke_width": 3},
-    "l_fg": {"stroke_color": "fg", "stroke_width": 1},
-    "l_mut": {"stroke_color": "muted", "stroke_width": 1},
+    "sky_hi": {"background-color": "shade", "gradient-to": "danger", "gradient-direction": "to-bottom"},
+    "sky_lo": {"background-color": "danger", "gradient-to": "warn", "gradient-direction": "to-bottom"},
+    "earth": {"background-color": "bg", "gradient-to": "surface-1", "gradient-direction": "to-bottom"},
+    "leather": {"background-color": "surface-2", "gradient-to": "bg", "gradient-direction": "to-bottom"},
+    "sun": {"background-color": "light", "gradient-to": "heat", "gradient-direction": "to-bottom", "border-radius": 200},
+    "f_bg": {"fill-color": "bg"}, "f_s1": {"fill-color": "surface-1"}, "f_s2": {"fill-color": "surface-2"},
+    "f_s3": {"fill-color": "surface-3"}, "f_fg": {"fill-color": "fg"}, "f_mut": {"fill-color": "muted"},
+    "f_red": {"fill-color": "danger"}, "f_heat": {"fill-color": "heat"}, "f_warn": {"fill-color": "warn"},
+    "f_lite": {"fill-color": "light"}, "f_ok": {"fill-color": "ok"},
+    "ink": {"fill-color": "bg", "stroke-color": "bg", "stroke-width": 2},
+    "roof": {"fill-color": "bg", "stroke-color": "danger", "stroke-width": 2},
+    "wall": {"fill-color": "surface-3", "stroke-color": "bg", "stroke-width": 2},
+    "l_ink": {"stroke-color": "bg", "stroke-width": 2},
+    "l_ink3": {"stroke-color": "bg", "stroke-width": 3},
+    "l_fg": {"stroke-color": "fg", "stroke-width": 1},
+    "l_mut": {"stroke-color": "muted", "stroke-width": 1},
     # devices (own view colour / quiet silhouette)
-    "quiet": {"fill_color": "surface_2", "stroke_color": "bg", "stroke_width": 1},
-    "quiet_f": {"fill_color": "surface_2"},
-    "quiet_b": {"background_color": "surface_2", "border_color": "bg", "border_width": 1},
-    "panel": {"fill_color": "cool", "stroke_color": "fg", "stroke_width": 1},
-    "chrome": {"background_color": "fg", "gradient_to": "muted", "gradient_direction": "to_bottom",
-               "border_color": "bg", "border_width": 2},
-    "wbox": {"fill_color": "danger", "stroke_color": "bg", "stroke_width": 2},
-    "brass": {"fill_color": "warn", "stroke_color": "bg", "stroke_width": 2},
-    "hpump": {"fill_color": "danger", "stroke_color": "bg", "stroke_width": 2},
-    "car": {"fill_color": "danger", "stroke_color": "bg", "stroke_width": 2},
-    "batcase": {"background_color": "surface_1", "border_color": "fg", "border_width": 2},
-    "batfill": {"background_color": "ok", "gradient_to": "grass", "gradient_direction": "to_bottom"},
-    "tyre": {"background_color": "bg", "border_color": "muted", "border_width": 2, "border_radius": 100},
-    "hub": {"background_color": "fg", "border_radius": 100},
-    "bay": {"border_color": "muted", "border_width": 1, "background_opacity": 0},
-    "room": {"background_color": "bg", "gradient_to": "accent_container", "gradient_direction": "to_bottom",
-             "border_color": "fg", "border_width": 2},
-    "room_hot": {"background_color": "bg", "gradient_to": "danger", "gradient_direction": "to_bottom",
-                 "border_color": "heat", "border_width": 2},
-    "room_idle": {"background_color": "bg", "gradient_to": "surface_3", "gradient_direction": "to_bottom",
-                  "border_color": "muted", "border_width": 2},
+    "quiet": {"fill-color": "surface-2", "stroke-color": "bg", "stroke-width": 1},
+    "quiet_f": {"fill-color": "surface-2"},
+    "quiet_b": {"background-color": "surface-2", "border-color": "bg", "border-width": 1},
+    "panel": {"fill-color": "cool", "stroke-color": "fg", "stroke-width": 1},
+    "chrome": {"background-color": "fg", "gradient-to": "muted", "gradient-direction": "to-bottom",
+               "border-color": "bg", "border-width": 2},
+    "wbox": {"fill-color": "danger", "stroke-color": "bg", "stroke-width": 2},
+    "brass": {"fill-color": "warn", "stroke-color": "bg", "stroke-width": 2},
+    "hpump": {"fill-color": "danger", "stroke-color": "bg", "stroke-width": 2},
+    "car": {"fill-color": "danger", "stroke-color": "bg", "stroke-width": 2},
+    "batcase": {"background-color": "surface-1", "border-color": "fg", "border-width": 2},
+    "batfill": {"background-color": "ok", "gradient-to": "grass", "gradient-direction": "to-bottom"},
+    "tyre": {"background-color": "bg", "border-color": "muted", "border-width": 2, "border-radius": 100},
+    "hub": {"background-color": "fg", "border-radius": 100},
+    "bay": {"border-color": "muted", "border-width": 1, "background-opacity": 0},
+    "room": {"background-color": "bg", "gradient-to": "accent-container", "gradient-direction": "to-bottom",
+             "border-color": "fg", "border-width": 2},
+    "room_hot": {"background-color": "bg", "gradient-to": "danger", "gradient-direction": "to-bottom",
+                 "border-color": "heat", "border-width": 2},
+    "room_idle": {"background-color": "bg", "gradient-to": "surface-3", "gradient-direction": "to-bottom",
+                  "border-color": "muted", "border-width": 2},
     # flows
-    "fe": {"stroke_color": "light"}, "fh": {"stroke_color": "heat"}, "fc": {"stroke_color": "bg"},
-    "he": {"fill_color": "light", "stroke_color": "bg", "stroke_width": 1},
-    "hh": {"fill_color": "heat", "stroke_color": "bg", "stroke_width": 1},
-    "cable": {"stroke_color": "fg", "stroke_width": 2},
+    "fe": {"stroke-color": "light"}, "fh": {"stroke-color": "heat"}, "fc": {"stroke-color": "bg"},
+    "he": {"fill-color": "light", "stroke-color": "bg", "stroke-width": 1},
+    "hh": {"fill-color": "heat", "stroke-color": "bg", "stroke-width": 1},
+    "cable": {"stroke-color": "fg", "stroke-width": 2},
     # text
     "val": {"font": "label", "color": "fg"},
     "unit": {"font": "caption", "color": "fg"},
     "name": {"font": "caption", "color": "muted"},
-    "plate": {"background_color": "bg", "border_color": "danger", "border_width": 1, "padding": 2},
+    "plate": {"background-color": "bg", "border-color": "danger", "border-width": 1, "padding": 2},
     "tabt": {"font": "body", "color": "fg"},
     "tabt_on": {"font": "body", "color": "bg"},
     "tabs": {"font": "body", "color": "danger"},
-    "tab": {"background_color": "surface_1", "border_color": "muted", "border_width": 1,
-            "while": [{"state": "pressed", "background_color": "danger"}]},
-    "tab_on": {"background_color": "fg", "gradient_to": "muted", "gradient_direction": "to_bottom",
-               "border_color": "fg", "border_width": 1},
-    "tip": {"fill_color": "surface_3"}, "tip_on": {"fill_color": "fg"},
-    "hero": {"background_color": "bg", "border_width": 2, "border_color": "ok"},
-    "hero_bad": {"border_color": "danger"},
-    "hero_h": {"background_color": "bg", "border_width": 2, "border_color": "heat"},
+    "tab": {"background-color": "surface-1", "border-color": "muted", "border-width": 1,
+            "while": [{"state": "pressed", "background-color": "danger"}]},
+    "tab_on": {"background-color": "fg", "gradient-to": "muted", "gradient-direction": "to-bottom",
+               "border-color": "fg", "border-width": 1},
+    "tip": {"fill-color": "surface-3"}, "tip_on": {"fill-color": "fg"},
+    "hero": {"background-color": "bg", "border-width": 2, "border-color": "ok"},
+    "hero_bad": {"border-color": "danger"},
+    "hero_h": {"background-color": "bg", "border-width": 2, "border-color": "heat"},
     "hw_ok": {"font": "title", "color": "ok"}, "hw_bad": {"font": "title", "color": "danger"},
     "hn_ok": {"font": "numeral", "color": "ok", "when": {"wide": {"font": "display"}}},
     "hn_bad": {"font": "numeral", "color": "danger", "when": {"wide": {"font": "display"}}},
@@ -424,7 +424,7 @@ HX0, HX1 = 193, 477
 hero_e = {"type": "box", "id": "hero_e", "at": P((HX0 + HX1) / 2, 25), "width": "59%", "height": "15%",
           "class": ["hero", {"$": "grid_dir", "eq": 1, "then": "hero_bad"}], "hidden": NOT_E,
           "children": [{"type": "row", "at": [50, 50], "width": "94%", "height": "fill", "padding": 0,
-                        "justify": "space_between", "align": "center", "children": [
+                        "justify": "space-between", "align": "center", "children": [
               {"type": "col", "align": "start", "gap": 0, "children": [
                   lab({"$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting"},
                       {"$": "grid_dir", "eq": 1, "then": "hw_bad", "else": "hw_ok"}, None, "hero_word"),
@@ -444,7 +444,7 @@ def zone_hero(zid, n, key):
 hero_h = {"type": "box", "id": "hero_h", "at": P((HX0 + HX1) / 2, 25), "width": "59%", "height": "15%",
           "class": "hero_h", "hidden": NOT_H,
           "children": [{"type": "row", "at": [50, 50], "width": "98%", "height": "fill", "padding": 0,
-                        "justify": "space_between", "align": "center",
+                        "justify": "space-between", "align": "center",
                         "children": [zone_hero("z1t", 1, "z1_t"), {"type": "shapes", "id": "hsep", "width": 10, "height": 36, "children": [{"type": "polygon", "class": "f_heat",
                            "points": [[60, 0], [10, 55], [45, 55], [30, 100], [95, 40], [60, 40], [90, 0]]}]}, zone_hero("z2t", 2, "z2_t")]}]}
 hero_bolt = []
@@ -480,7 +480,7 @@ root = [
 # the tank and heat pump sit over the rooms/earth: re-add above them
 doc = {"lumilang": 1, "id": "thrash_house", "classes": C,
        "root": {"type": "box", "id": "scene", "width": "fill", "height": "fill", "padding": 0,
-                "style": {"background_color": "bg"}, "children": root}}
+                "style": {"background-color": "bg"}, "children": root}}
 
 def pad0(o):
     if isinstance(o, dict):

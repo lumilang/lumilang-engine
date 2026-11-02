@@ -3,36 +3,36 @@
   "id": "hac_material_light_level",
   "classes": {
     "m_tile": {
-      "background_color": "surface_1",
-      "border_radius": "3mm",
+      "background-color": "surface-1",
+      "border-radius": "3mm",
       "while": [
         {
           "state": "checked",
-          "background_color": "surface_2",
-          "border_radius": "8mm",
+          "background-color": "surface-2",
+          "border-radius": "8mm",
           "duration": 250
         },
-        { "state": "pressed", "background_color": "surface_3" }
+        { "state": "pressed", "background-color": "surface-3" }
       ]
     },
     "m_icobtn": {
       "width": "9mm",
       "height": "9mm",
-      "border_radius": "4.5mm",
+      "border-radius": "4.5mm",
       "align": "center",
       "justify": "center",
-      "background_color": "surface_3",
+      "background-color": "surface-3",
       "while": [
         {
           "state": "checked",
-          "background_color": "surface_1",
-          "border_radius": "3mm",
+          "background-color": "surface-1",
+          "border-radius": "3mm",
           "duration": 250
         },
         {
           "state": "pressed",
-          "background_color": "outline",
-          "border_radius": "2mm",
+          "background-color": "outline",
+          "border-radius": "2mm",
           "duration": 0
         }
       ]
@@ -62,7 +62,7 @@
             "text": "A light-toned level rises from the bottom; drag anywhere, tap the icon to switch; corners soften when on.",
             "style": { "font": "caption", "color": "fg" },
             "width": "fill",
-            "max_lines": 2
+            "max-lines": 2
           },
           {
             "type": "row",
@@ -91,17 +91,17 @@
                             "min": 1,
                             "max": 100,
                             "step": 1,
-                            "direction": "to_top",
+                            "direction": "to-top",
                             "travel": "24mm"
                           },
                           "mode": "relative",
                           "pressed": "lva.held"
                         },
-                        "on": { "drag_end": "lva.lvl" },
+                        "on": { "drag-end": "lva.lvl" },
                         "style": {
                           "clip": true,
                           "while": [
-                            { "$": "lva.held", "eq": 1, "border_radius": "5mm", "duration": 120 }
+                            { "$": "lva.held", "eq": 1, "border-radius": "5mm", "duration": 120 }
                           ]
                         },
                         "children": [
@@ -116,7 +116,7 @@
                               [100, { "expr": "100 - lva.lvl * lva.on" }],
                               [100, 100]
                             ],
-                            "style": { "fill_color": "light" }
+                            "style": { "fill-color": "light" }
                           },
                           {
                             "type": "col",
@@ -156,8 +156,8 @@
                                 "align": "start",
                                 "width": "hug",
                                 "style": {
-                                  "background_color": "surface_1",
-                                  "border_radius": "3mm",
+                                  "background-color": "surface-1",
+                                  "border-radius": "3mm",
                                   "padding": "1.5mm"
                                 },
                                 "children": [
@@ -227,17 +227,17 @@
                             "min": 1,
                             "max": 100,
                             "step": 1,
-                            "direction": "to_top",
+                            "direction": "to-top",
                             "travel": "24mm"
                           },
                           "mode": "relative",
                           "pressed": "lvb.held"
                         },
-                        "on": { "drag_end": "lvb.lvl" },
+                        "on": { "drag-end": "lvb.lvl" },
                         "style": {
                           "clip": true,
                           "while": [
-                            { "$": "lvb.held", "eq": 1, "border_radius": "5mm", "duration": 120 }
+                            { "$": "lvb.held", "eq": 1, "border-radius": "5mm", "duration": 120 }
                           ]
                         },
                         "children": [
@@ -252,7 +252,7 @@
                               [100, { "expr": "100 - lvb.lvl * lvb.on" }],
                               [100, 100]
                             ],
-                            "style": { "fill_color": "light" }
+                            "style": { "fill-color": "light" }
                           },
                           {
                             "type": "col",
@@ -292,8 +292,8 @@
                                 "align": "start",
                                 "width": "hug",
                                 "style": {
-                                  "background_color": "surface_1",
-                                  "border_radius": "3mm",
+                                  "background-color": "surface-1",
+                                  "border-radius": "3mm",
                                   "padding": "1.5mm"
                                 },
                                 "children": [
@@ -363,17 +363,17 @@
                             "min": 1,
                             "max": 100,
                             "step": 1,
-                            "direction": "to_top",
+                            "direction": "to-top",
                             "travel": "24mm"
                           },
                           "mode": "relative",
                           "pressed": "lvc.held"
                         },
-                        "on": { "drag_end": "lvc.lvl" },
+                        "on": { "drag-end": "lvc.lvl" },
                         "style": {
                           "clip": true,
                           "while": [
-                            { "$": "lvc.held", "eq": 1, "border_radius": "5mm", "duration": 120 }
+                            { "$": "lvc.held", "eq": 1, "border-radius": "5mm", "duration": 120 }
                           ]
                         },
                         "children": [
@@ -388,7 +388,7 @@
                               [100, { "expr": "100 - lvc.lvl * lvc.on" }],
                               [100, 100]
                             ],
-                            "style": { "fill_color": "light" }
+                            "style": { "fill-color": "light" }
                           },
                           {
                             "type": "col",
@@ -428,8 +428,8 @@
                                 "align": "start",
                                 "width": "hug",
                                 "style": {
-                                  "background_color": "surface_1",
-                                  "border_radius": "3mm",
+                                  "background-color": "surface-1",
+                                  "border-radius": "3mm",
                                   "padding": "1.5mm"
                                 },
                                 "children": [

@@ -854,7 +854,7 @@ bool lumilang_node_is_drag(lv_obj_t *obj)
 }
 
 /* Test-only (test_lumilang_templates): the keys a press on drag node `o` writes
- * and its `drag_end` verb, "key key verb"; -1 when `o` is no drag. */
+ * and its `drag-end` verb, "key key verb"; -1 when `o` is no drag. */
 /* @cost O(1) per call; bounded: one drag_config(), as apply_drag */
 int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap)
 {

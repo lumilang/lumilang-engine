@@ -1020,7 +1020,7 @@ def _print_token_pair(arguments, display, colours, first, second):
 
 
 def _print_token_ladder(tokens, simulated_tokens):
-    keys = ["bg", "surface_1", "surface_2", "surface_3"]
+    keys = ["bg", "surface-1", "surface-2", "surface-3"]
     for lower, upper in zip(keys, keys[1:]):
         ideal = abs(T.rgb_to_oklch(tokens[upper])[0] - T.rgb_to_oklch(tokens[lower])[0])
         simulated = abs(T.rgb_to_oklch(simulated_tokens[upper])[0] - T.rgb_to_oklch(simulated_tokens[lower])[0])

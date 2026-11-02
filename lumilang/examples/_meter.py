@@ -14,8 +14,8 @@ LIT = f"clamp(floor((db + {PULSE} + {HEADROOM}) / {CELL_DB}), 0, {CELLS})"
 
 # the meter's own styles: they travel with the component
 CLASSES = {
-    "cell": {"width": "100%", "height": "8%", "border_radius": "0.3mm"},
-    "dim": {"background_opacity": 25},
+    "cell": {"width": "100%", "height": "8%", "border-radius": "0.3mm"},
+    "dim": {"background-opacity": 25},
 }
 
 
@@ -24,7 +24,7 @@ def vu_meter():
     zones, base = [], 0
     for zone, n in ZONES:
         cell = {"type": "box", "class": ["cell", {"expr": f"level > i + {base}", "else": "dim"}],
-                "style": {"background_color": zone},
+                "style": {"background-color": zone},
                 "at": {"x": 50, "y": {"expr": f"{100 - 100 // CELLS // 2} - (i + {base}) * {100 // CELLS}"}}}
         zones.append({"type": "repeat", "count": n, "children": [cell]})
         base += n

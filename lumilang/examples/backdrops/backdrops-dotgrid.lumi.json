@@ -15,15 +15,15 @@
         "padding": 0,
         "cache": true,
         "style": {
-          "background_color": "surface_1",
-          "gradient_to": "bg",
-          "fill_dither": true,
-          "gradient_shape": "radial",
-          "fill_pattern": "dots",
-          "fill_color": "muted",
-          "fill_pitch": "5mm",
-          "fill_level": 1,
-          "fill_alpha": 30
+          "background-color": "surface-1",
+          "gradient-to": "bg",
+          "fill-dither": true,
+          "gradient-shape": "radial",
+          "fill-pattern": "dots",
+          "fill-color": "muted",
+          "fill-pitch": "5mm",
+          "fill-level": 1,
+          "fill-alpha": 30
         },
         "children": []
       },
@@ -33,13 +33,13 @@
         "width": "62%",
         "height": "26%",
         "style": {
-          "background_color": "surface_1",
-          "gradient_to": "bg",
-          "gradient_direction": "to_bottom",
-          "background_opacity": 85,
-          "border_width": 1,
-          "border_color": "outline",
-          "border_radius": "3mm"
+          "background-color": "surface-1",
+          "gradient-to": "bg",
+          "gradient-direction": "to-bottom",
+          "background-opacity": 85,
+          "border-width": 1,
+          "border-color": "outline",
+          "border-radius": "3mm"
         },
         "padding": 0,
         "children": [

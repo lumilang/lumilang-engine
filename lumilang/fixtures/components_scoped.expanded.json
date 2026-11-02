@@ -3,21 +3,21 @@
   "id": "components_scoped",
   "classes": {
     "cell": {
-      "background_color": "surface_2"
+      "background-color": "surface-2"
     },
     "hot": {
-      "background_color": "accent"
+      "background-color": "accent"
     },
     "meter.cell": {
-      "background_color": "accent",
-      "border_radius": "1mm"
+      "background-color": "accent",
+      "border-radius": "1mm"
     },
     "meter.dim": {
-      "background_color": "surface_3"
+      "background-color": "surface-3"
     },
     "pad.cell": {
-      "background_color": "surface_3",
-      "border_radius": "3mm"
+      "background-color": "surface-3",
+      "border-radius": "3mm"
     }
   },
   "root": {

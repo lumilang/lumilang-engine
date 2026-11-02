@@ -21,9 +21,9 @@ def wall(children, style):
             "style": style, "children": children}
 
 
-BUTTON = {"background_color": "surface_2", "color": "fg", "border_radius": "2mm", "font": "body",
-          "while": [{"state": "pressed", "background_color": "surface_3", "border_color": "fg"},
-                    {"state": "disabled", "background_opacity": 40, "color": "muted"}]}
-BUTTON_PRIMARY = {"background_color": "accent", "color": "on_accent", "border_radius": "2mm", "font": "body",
-                  "while": [{"state": "pressed", "background_color": "accent_container", "color": "on_accent_container"},
-                            {"state": "disabled", "background_color": "surface_2", "color": "muted"}]}
+BUTTON = {"background-color": "surface-2", "color": "fg", "border-radius": "2mm", "font": "body",
+          "while": [{"state": "pressed", "background-color": "surface-3", "border-color": "fg"},
+                    {"state": "disabled", "background-opacity": 40, "color": "muted"}]}
+BUTTON_PRIMARY = {"background-color": "accent", "color": "on-accent", "border-radius": "2mm", "font": "body",
+                  "while": [{"state": "pressed", "background-color": "accent-container", "color": "on-accent-container"},
+                            {"state": "disabled", "background-color": "surface-2", "color": "muted"}]}

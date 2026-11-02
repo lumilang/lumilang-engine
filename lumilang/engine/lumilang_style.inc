@@ -94,7 +94,7 @@ static void focus_ring(lv_obj_t *o)
     if (lumilang_theme_cfg()->display == LUMILANG_DISPLAY_MONO) lv_obj_add_event_cb(o, ring_band_draw, LV_EVENT_DRAW_POST, NULL);
 }
 
-/* Depth is a tint, and a panel with no `surface_2` has none. The substitute is a
+/* Depth is a tint, and a panel with no `surface-2` has none. The substitute is a
  * hairline, put on HERE because a document that had to know its panel would not
  * be a LumiLang document. Skipped if the document set a border. @req UI-11 */
 static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, lumiv_t st,
@@ -152,7 +152,7 @@ static bool is_style_paint_key(int key)
 /* A two-stop fill gradient, written as `bg_grad_color`/`bg_grad_dir` - style
  * values - rather than the `bg_grad` descriptor LVGL would have to own, which
  * is what holds the cost to two properties on the object. On a `bar` or
- * `slider` it paints the INDICATOR, the fill whose extent is the value; `background_color`
+ * `slider` it paints the INDICATOR, the fill whose extent is the value; `background-color`
  * goes on painting the box behind it (SPEC.md section 5). @req UI-40 */
 static void apply_grad_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
 {
@@ -163,7 +163,7 @@ static void apply_grad_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
      * there and SPEC.md section 10 requires that be named, not taken quietly.
      * `grey` keeps it - it has levels to spend. @req UI-40 */
     if (lumilang_theme_inks_only()) {
-        LUMILOG(W, 55, "gradient_to: this panel has no ramp to draw; "
+        LUMILOG(W, 55, "gradient-to: this panel has no ramp to draw; "
                       "the fill is flat");
         c->rep->ignored_props++;
         return;

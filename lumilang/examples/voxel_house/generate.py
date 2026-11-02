@@ -57,44 +57,44 @@ def _mix(h, k=0.4):
     return "#" + "".join(f"{round(v + (255 - v) * k):02x}" for v in c)
 C = {}
 for m, (t, l, r) in M.items():
-    C[f"{m}_h"] = {"stroke_color": _mix(t), "stroke_width": 1}
-    C[f"{m}_t"] = {"fill_color": t}
-    C[f"{m}_l"] = {"fill_color": l}
-    C[f"{m}_r"] = {"fill_color": r}
+    C[f"{m}_h"] = {"stroke-color": _mix(t), "stroke-width": 1}
+    C[f"{m}_t"] = {"fill-color": t}
+    C[f"{m}_l"] = {"fill-color": l}
+    C[f"{m}_r"] = {"fill-color": r}
 C.update({
-    "shadow": {"fill_color": "#5a9439"},
-    "ao": {"fill_color": "#4e8530"},
-    "eave_l": {"fill_color": "#c9bb9b"}, "eave_r": {"fill_color": "#9d8f72"},
-    "shadow_st": {"fill_color": "#a39a86"},
-    "gravel": {"fill_color": "#c8bea6"},
-    "flag": {"fill_color": "#d9cfb5"},
-    "seam_g": {"stroke_color": "#73b648", "stroke_width": 1},
-    "seam_d": {"stroke_color": "#7a5130", "stroke_width": 1},
-    "seam_s": {"stroke_color": "#6a6e75", "stroke_width": 1},
-    "seam_w": {"stroke_color": "#d6caae", "stroke_width": 1},
-    "seam_wr": {"stroke_color": "#a99c80", "stroke_width": 1},
-    "seam_r": {"stroke_color": "#8f3e2c", "stroke_width": 1},
-    "seam_gar": {"stroke_color": "#958f84", "stroke_width": 1},
-    "seam_gd": {"stroke_color": "#aaa290", "stroke_width": 1},
-    "cell": {"stroke_color": "#6d8fd6", "stroke_width": 1},
-    "glass": {"fill_color": "#a9dcf3"},
-    "glass_r": {"fill_color": "#86bcd8"},
-    "warm": {"fill_color": "#ffcf5a"},
-    "warm_r": {"fill_color": "#f0a93a"},
-    "recess": {"fill_color": "#55697a"},
-    "recess_w": {"fill_color": "#9a6a24"},
-    "frame": {"fill_color": "#8a5a30"},
-    "dark": {"fill_color": "#2a2e35"},
-    "fan": {"fill_color": "#3a4048"},
-    "blade": {"stroke_color": "#8d969e", "stroke_width": 2},
-    "screen": {"fill_color": "#2b3a46"},
-    "led": {"fill_color": "#59e08a"},
-    "light": {"fill_color": "#fff6c8"},
-    "tail": {"fill_color": "#e04a3a"},
-    "wire": {"stroke_color": "#2e2a26", "stroke_width": 1},
-    "cable": {"stroke_color": "#2e2a26", "stroke_width": 2},
-    "plug_t": {"fill_color": "#3e4450"},
-    "bay": {"stroke_color": "#f2f2ea", "stroke_width": 2},
+    "shadow": {"fill-color": "#5a9439"},
+    "ao": {"fill-color": "#4e8530"},
+    "eave_l": {"fill-color": "#c9bb9b"}, "eave_r": {"fill-color": "#9d8f72"},
+    "shadow_st": {"fill-color": "#a39a86"},
+    "gravel": {"fill-color": "#c8bea6"},
+    "flag": {"fill-color": "#d9cfb5"},
+    "seam_g": {"stroke-color": "#73b648", "stroke-width": 1},
+    "seam_d": {"stroke-color": "#7a5130", "stroke-width": 1},
+    "seam_s": {"stroke-color": "#6a6e75", "stroke-width": 1},
+    "seam_w": {"stroke-color": "#d6caae", "stroke-width": 1},
+    "seam_wr": {"stroke-color": "#a99c80", "stroke-width": 1},
+    "seam_r": {"stroke-color": "#8f3e2c", "stroke-width": 1},
+    "seam_gar": {"stroke-color": "#958f84", "stroke-width": 1},
+    "seam_gd": {"stroke-color": "#aaa290", "stroke-width": 1},
+    "cell": {"stroke-color": "#6d8fd6", "stroke-width": 1},
+    "glass": {"fill-color": "#a9dcf3"},
+    "glass_r": {"fill-color": "#86bcd8"},
+    "warm": {"fill-color": "#ffcf5a"},
+    "warm_r": {"fill-color": "#f0a93a"},
+    "recess": {"fill-color": "#55697a"},
+    "recess_w": {"fill-color": "#9a6a24"},
+    "frame": {"fill-color": "#8a5a30"},
+    "dark": {"fill-color": "#2a2e35"},
+    "fan": {"fill-color": "#3a4048"},
+    "blade": {"stroke-color": "#8d969e", "stroke-width": 2},
+    "screen": {"fill-color": "#2b3a46"},
+    "led": {"fill-color": "#59e08a"},
+    "light": {"fill-color": "#fff6c8"},
+    "tail": {"fill-color": "#e04a3a"},
+    "wire": {"stroke-color": "#2e2a26", "stroke-width": 1},
+    "cable": {"stroke-color": "#2e2a26", "stroke-width": 2},
+    "plug_t": {"fill-color": "#3e4450"},
+    "bay": {"stroke-color": "#f2f2ea", "stroke-width": 2},
 })
 
 
@@ -369,7 +369,7 @@ def arrow3(tip, frm, n, cls_side, cls_top, hidden, L=1.05, hw=0.7, th=0.25):
 
 def flow_rails(path, key, kind):
     """The cable: three weights by power."""
-    return [{"type": "line", "points": P(path), "class": f"rail_{kind}", "style": {"stroke_width": width},
+    return [{"type": "line", "points": P(path), "class": f"rail_{kind}", "style": {"stroke-width": width},
              "hidden": {"expr": hidden}}
             for width, hidden in ((2, f"{key} >= 2"), (3, f"({key} < 2) + ({key} >= 6)"), (5, f"{key} < 6"))]
 
@@ -474,34 +474,34 @@ CORD_STATIC = shapes("cord", [{"type": "line", "points": P(P_CORD), "class": "ca
 WIRE_STATIC = shapes("wire", [{"type": "line", "points": P(P_GRID), "class": "wire"}])
 
 C.update({
-    "rail_e": {"stroke_color": "#3b3328"}, "rail_h": {"stroke_color": "#7a2e14"},
-    "fl_e_t": {"fill_color": M["fl_e"][0]}, "fl_e_l": {"fill_color": M["fl_e"][1]}, "fl_e_r": {"fill_color": M["fl_e"][2]},
-    "fl_h_t": {"fill_color": M["fl_h"][0]}, "fl_h_l": {"fill_color": M["fl_h"][1]}, "fl_h_r": {"fill_color": M["fl_h"][2]},
-    "hd_e": {"fill_color": "#9a6a10"}, "hdc_e": {"fill_color": "#ffd23f"},
-    "hd_h": {"fill_color": "#8a3010"}, "hdc_h": {"fill_color": "#ff7c3c"},
+    "rail_e": {"stroke-color": "#3b3328"}, "rail_h": {"stroke-color": "#7a2e14"},
+    "fl_e_t": {"fill-color": M["fl_e"][0]}, "fl_e_l": {"fill-color": M["fl_e"][1]}, "fl_e_r": {"fill-color": M["fl_e"][2]},
+    "fl_h_t": {"fill-color": M["fl_h"][0]}, "fl_h_l": {"fill-color": M["fl_h"][1]}, "fl_h_r": {"fill-color": M["fl_h"][2]},
+    "hd_e": {"fill-color": "#9a6a10"}, "hdc_e": {"fill-color": "#ffd23f"},
+    "hd_h": {"fill-color": "#8a3010"}, "hdc_h": {"fill-color": "#ff7c3c"},
 })
 
 # ------------------------------------------------------------------ readings: extruded callout cards
 INK, INK2, CARD = "#262a31", "#59606a", "#fbfaf5"
 C.update({
-    "card": {"background_color": CARD, "border_color": INK, "border_width": 1, "border_radius": 3, "padding": 3},
-    "card_s": {"background_color": INK, "border_color": INK, "border_width": 1, "border_radius": 3, "padding": 3},
+    "card": {"background-color": CARD, "border-color": INK, "border-width": 1, "border-radius": 3, "padding": 3},
+    "card_s": {"background-color": INK, "border-color": INK, "border-width": 1, "border-radius": 3, "padding": 3},
     "val": {"font": "label", "color": INK}, "unit": {"font": "caption", "color": INK2},
     "cap": {"font": "caption", "color": INK2},
     "val_s": {"font": "label", "color": INK}, "unit_s": {"font": "caption", "color": INK},
     "cap_s": {"font": "caption", "color": INK},
-    "leader": {"stroke_color": INK, "stroke_width": 1},
-    "pin": {"background_color": INK, "border_radius": 2},
-    "pin3": {"background_color": INK, "border_radius": 3},
+    "leader": {"stroke-color": INK, "stroke-width": 1},
+    "pin": {"background-color": INK, "border-radius": 2},
+    "pin3": {"background-color": INK, "border-radius": 3},
     # header
-    "tab": {"background_color": "#9c9584", "border_radius": 5, "while": [{"state": "pressed", "background_color": "#6f6a5e"}]},
-    "tab_on": {"background_color": "#4f8a30"},
-    "tabf": {"background_color": "#f3efe6", "border_radius": 5, "border_color": "#9c9584", "border_width": 1},
-    "tabf_on": {"background_color": "#93d465", "border_color": "#4f8a30"},
+    "tab": {"background-color": "#9c9584", "border-radius": 5, "while": [{"state": "pressed", "background-color": "#6f6a5e"}]},
+    "tab_on": {"background-color": "#4f8a30"},
+    "tabf": {"background-color": "#f3efe6", "border-radius": 5, "border-color": "#9c9584", "border-width": 1},
+    "tabf_on": {"background-color": "#93d465", "border-color": "#4f8a30"},
     "tabt": {"font": "body", "color": "#3b4048"}, "tabt_on": {"color": "#16240c"},
-    "hero_ok": {"background_color": "#23863a", "border_radius": 5}, "hero_ok_s": {"background_color": "#145224", "border_radius": 5},
-    "hero_bad": {"background_color": "#c8372d", "border_radius": 5}, "hero_bad_s": {"background_color": "#7a1d17", "border_radius": 5},
-    "hero_h": {"background_color": "#3d4450", "border_radius": 5}, "hero_h_s": {"background_color": "#1e2228", "border_radius": 5},
+    "hero_ok": {"background-color": "#23863a", "border-radius": 5}, "hero_ok_s": {"background-color": "#145224", "border-radius": 5},
+    "hero_bad": {"background-color": "#c8372d", "border-radius": 5}, "hero_bad_s": {"background-color": "#7a1d17", "border-radius": 5},
+    "hero_h": {"background-color": "#3d4450", "border-radius": 5}, "hero_h_s": {"background-color": "#1e2228", "border-radius": 5},
     "hnum": {"font": "numeral", "color": "#ffffff"}, "htit": {"font": "title", "color": "#ffffff"},
     "hcap": {"font": "caption", "color": "#e8f5ea"}, "htit_s": {"font": "body", "color": "#ffffff"}, "hcap_h": {"font": "caption", "color": "#c9d0da"},
 })
@@ -518,7 +518,7 @@ def _rows(rows, sh):
         if kind == "v":            # ("v", id, binding, unit, hidden)
             _, vid, b, unit, *h = r
             n = {"type": "row", "gap": "0.5mm", "align": "end", "width": "fill", "justify": "center", "children": [
-                {"type": "label", "id": vid + sfx, "class": "val" + sfx, "text": b, "text_align": "end"},
+                {"type": "label", "id": vid + sfx, "class": "val" + sfx, "text": b, "text-align": "end"},
                 {"type": "label", "class": "unit" + sfx, "text": unit}]}
             if h and h[0] is not None: n["hidden"] = h[0]
         else:                       # ("c", text, id, hidden)
@@ -644,14 +644,14 @@ HERO_E = block("hero_e", 346, 260, "hero_ok", "hero_ok_s", [
         {"type": "label", "id": "hero_word", "class": "htit", "text": {"$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting"}},
         {"type": "label", "id": "hero_sub", "class": "hcap", "text": {"$": "grid_dir", "eq": 1, "then": "from the grid", "else": "to the grid"}}]},
     {"type": "row", "gap": "0.8mm", "align": "end", "children": [
-        {"type": "label", "id": "grid", "class": "hnum", "text": num("grid_kw", 0, 99.9), "text_align": "end"},
+        {"type": "label", "id": "grid", "class": "hnum", "text": num("grid_kw", 0, 99.9), "text-align": "end"},
         {"type": "label", "class": "htit", "text": "kW"}], "width": 140}],
     SH_E, face_pick={"$": "grid_dir", "eq": 1, "then": "hero_bad", "else": "hero_ok"},
-    side_pick={"$": "grid_dir", "eq": 1, "then": "hero_bad_s", "else": "hero_ok_s"}, justify="space_between")
+    side_pick={"$": "grid_dir", "eq": 1, "then": "hero_bad_s", "else": "hero_ok_s"}, justify="space-between")
 
 def zone_hero(zid, n, key):
     return {"type": "row", "gap": 3, "align": "center", "children": [
-        {"type": "label", "id": zid, "class": "hnum", "text": num(key, 0, 99.9), "text_align": "end"},
+        {"type": "label", "id": zid, "class": "hnum", "text": num(key, 0, 99.9), "text-align": "end"},
         {"type": "col", "gap": 0, "children": [
             {"type": "label", "class": "htit_s", "text": "°C"}, {"type": "label", "class": "hcap_h", "text": f"Zone {n}"}]}]}
 
@@ -696,7 +696,7 @@ scene_children = (
 
 doc = {"lumilang": 1, "id": "voxel_house", "classes": C,
        "root": {"type": "box", "id": "root", "width": "fill", "height": "fill", "padding": 0,
-                "style": {"background_color": "#8ccaf0", "gradient_to": "#e4f3fb", "gradient_direction": "to_bottom"},
+                "style": {"background-color": "#8ccaf0", "gradient-to": "#e4f3fb", "gradient-direction": "to-bottom"},
                 "children": [{"type": "box", "id": "scene", "width": "fill", "height": "fill", "padding": 0,
                               "at": [50, 50], "when": {"wide": {"width": "90%"}},
                               "children": scene_children}]}}

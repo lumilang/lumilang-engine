@@ -1,7 +1,7 @@
 {
   "lumilang": 1,
   "id": "ha_widgets_tall",
-  "use": { "ha": "ha@2" },
+  "use": { "ha": "ha@3" },
   "root": {
     "type": "col",
     "padding": "1.5mm",
@@ -53,14 +53,14 @@
     {
       "id": "blind_more",
       "anchor": "center",
-      "dismiss": "tap_outside",
+      "dismiss": "tap-outside",
       "hidden": { "$": "blind.more", "eq": 0 },
       "on": { "dismiss": { "set": { "blind.more": 0 } } },
       "root": {
         "type": "col",
         "width": "fill",
         "align": "start",
-        "style": { "background_color": "bg" },
+        "style": { "background-color": "bg" },
         "children": [
           {
             "type": "col",
@@ -98,14 +98,14 @@
     {
       "id": "living_more",
       "anchor": "center",
-      "dismiss": "tap_outside",
+      "dismiss": "tap-outside",
       "hidden": { "$": "living.more", "eq": 0 },
       "on": { "dismiss": { "set": { "living.more": 0 } } },
       "root": {
         "type": "col",
         "width": "fill",
         "align": "start",
-        "style": { "background_color": "bg" },
+        "style": { "background-color": "bg" },
         "children": [
           {
             "type": "col",

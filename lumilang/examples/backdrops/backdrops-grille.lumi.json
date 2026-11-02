@@ -15,10 +15,10 @@
         "padding": 0,
         "cache": true,
         "style": {
-          "background_color": "surface_1",
-          "gradient_to": "bg",
-          "fill_dither": true,
-          "gradient_shape": "radial"
+          "background-color": "surface-1",
+          "gradient-to": "bg",
+          "fill-dither": true,
+          "gradient-shape": "radial"
         },
         "children": [
           {
@@ -28,12 +28,12 @@
             "height": "100%",
             "padding": 0,
             "style": {
-              "background_color": "surface_1",
-              "fill_pattern": "dots",
-              "fill_color": "surface_3",
-              "fill_pitch": "2.2mm",
-              "fill_level": 18,
-              "fill_alpha": 60
+              "background-color": "surface-1",
+              "fill-pattern": "dots",
+              "fill-color": "surface-3",
+              "fill-pitch": "2.2mm",
+              "fill-level": 18,
+              "fill-alpha": 60
             }
           },
           {
@@ -43,12 +43,12 @@
             "height": "100%",
             "padding": 0,
             "style": {
-              "background_color": "surface_1",
-              "fill_pattern": "dots",
-              "fill_color": "surface_3",
-              "fill_pitch": "2.2mm",
-              "fill_level": 18,
-              "fill_alpha": 60
+              "background-color": "surface-1",
+              "fill-pattern": "dots",
+              "fill-color": "surface-3",
+              "fill-pitch": "2.2mm",
+              "fill-level": 18,
+              "fill-alpha": 60
             }
           },
           {
@@ -58,12 +58,12 @@
             "height": "6mm",
             "padding": 0,
             "style": {
-              "background_color": "surface_1",
-              "fill_pattern": "dots",
-              "fill_color": "surface_3",
-              "fill_pitch": "2.2mm",
-              "fill_level": 18,
-              "fill_alpha": 60
+              "background-color": "surface-1",
+              "fill-pattern": "dots",
+              "fill-color": "surface-3",
+              "fill-pitch": "2.2mm",
+              "fill-level": 18,
+              "fill-alpha": 60
             }
           },
           {
@@ -73,12 +73,12 @@
             "height": "6mm",
             "padding": 0,
             "style": {
-              "background_color": "surface_1",
-              "fill_pattern": "dots",
-              "fill_color": "surface_3",
-              "fill_pitch": "2.2mm",
-              "fill_level": 18,
-              "fill_alpha": 60
+              "background-color": "surface-1",
+              "fill-pattern": "dots",
+              "fill-color": "surface-3",
+              "fill-pitch": "2.2mm",
+              "fill-level": 18,
+              "fill-alpha": 60
             }
           }
         ]
@@ -89,13 +89,13 @@
         "width": "62%",
         "height": "26%",
         "style": {
-          "background_color": "surface_1",
-          "gradient_to": "bg",
-          "gradient_direction": "to_bottom",
-          "background_opacity": 85,
-          "border_width": 1,
-          "border_color": "outline",
-          "border_radius": "3mm"
+          "background-color": "surface-1",
+          "gradient-to": "bg",
+          "gradient-direction": "to-bottom",
+          "background-opacity": 85,
+          "border-width": 1,
+          "border-color": "outline",
+          "border-radius": "3mm"
         },
         "padding": 0,
         "children": [

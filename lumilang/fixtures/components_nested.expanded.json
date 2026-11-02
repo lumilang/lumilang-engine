@@ -23,12 +23,12 @@
                 "set": "a.gain.v",
                 "min": 0,
                 "max": 60,
-                "min_angle": 135,
-                "max_angle": 45
+                "min-angle": 135,
+                "max-angle": 45
               }
             },
             "on": {
-              "drag_end": "a.gain.v.set"
+              "drag-end": "a.gain.v.set"
             },
             "children": [
               {
@@ -63,12 +63,12 @@
                 "set": "a.pan.v",
                 "min": 0,
                 "max": 100,
-                "min_angle": 135,
-                "max_angle": 45
+                "min-angle": 135,
+                "max-angle": 45
               }
             },
             "on": {
-              "drag_end": "a.pan.v.set"
+              "drag-end": "a.pan.v.set"
             },
             "children": [
               {
@@ -125,12 +125,12 @@
                 "set": "b.gain.v",
                 "min": 0,
                 "max": 60,
-                "min_angle": 135,
-                "max_angle": 45
+                "min-angle": 135,
+                "max-angle": 45
               }
             },
             "on": {
-              "drag_end": "b.gain.v.set"
+              "drag-end": "b.gain.v.set"
             },
             "children": [
               {
@@ -165,12 +165,12 @@
                 "set": "b.pan.v",
                 "min": 0,
                 "max": 100,
-                "min_angle": 135,
-                "max_angle": 45
+                "min-angle": 135,
+                "max-angle": 45
               }
             },
             "on": {
-              "drag_end": "b.pan.v.set"
+              "drag-end": "b.pan.v.set"
             },
             "children": [
               {

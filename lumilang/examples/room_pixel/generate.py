@@ -30,14 +30,14 @@ ROUND_PX = "0.18mm"    # doubled, and an expression rounds it up to whole pixels
 ON = room.ON
 LEVEL, POS, SUN = room.BRIGHTNESS, room.POSITION, room.DAYLIGHT
 TV_ON = ON[room.TV]
-FINGER = {"min_width": "7mm", "min_height": "7mm"}
+FINGER = {"min-width": "7mm", "min-height": "7mm"}
 NOT_ROUND = {"when": room.hides("round")}
 
 # The palette: tokens, so a seed or a mode repaints the room.
 INK = {
-    "line": "outline", "wall": "surface_3", "wall_side": "surface_2", "floor": "accent_container",
+    "line": "outline", "wall": "surface-3", "wall_side": "surface-2", "floor": "accent-container",
     "wood": "muted", "shade": "accent", "lit": room.PAINT["lit"], "fabric": room.PAINT["fabric"],
-    "slat": "surface_3", "cord": "muted", "glass": "bg", "screen": "water", "leaf": "grass",
+    "slat": "surface-3", "cord": "muted", "glass": "bg", "screen": "water", "leaf": "grass",
     # the sky outside is a picture, not a role: light by day and dark at night on every display class
     "day": "#9ad4f5", "night": "#1b2350",
 }
@@ -46,11 +46,11 @@ SOLO = ("wall_side", "floor")   # one node paints each: its own style, not a cla
 
 def paint(name):
     # border_width 0: a 1-bit panel would otherwise outline every surface-coloured pixel
-    return {"background_color": INK[name], "border_width": 0}
+    return {"background-color": INK[name], "border-width": 0}
 
 
 CLASSES = {f"px_{k}": paint(k) for k in INK if k not in SOLO}
-CLASSES["hit"] = dict(room.HIT, border_radius=0)
+CLASSES["hit"] = dict(room.HIT, **{"border-radius": 0})
 
 
 def px(name):
@@ -205,7 +205,7 @@ def pool():
 def dusk():
     """After dark with no light on the room dims: every pixel keeps its edge, only darker."""
     lights = " + ".join((SUN, ON[room.CEILING], ON[room.LAMP]))
-    return Grid(W, H).box(0, 0, W, H, style={"background_color": "bg", "background_opacity": 55, "border_width": 0},
+    return Grid(W, H).box(0, 0, W, H, style={"background-color": "bg", "background-opacity": 55, "border-width": 0},
                           hidden={"expr": f"{lights} > 0"})
 
 
@@ -261,7 +261,7 @@ def tv():
     # step_end holds a pixel lit or dark for a whole period: a pixel animation, not a fade
     def blink(ms):
         return [{"$": TV_ON, "eq": 1, "opacity": {"from": 0, "to": 100}, "duration": ms,
-                 "timing_function": "step_end", "repeat": -1}]
+                 "timing-function": "step-end", "repeat": -1}]
     box, g = canvas(28, 10, (12, 19))
     dots = [dict(g.rect(x, y, 2, 1, ink), hidden=off(TV_ON), **{"while": blink(ms)})
             for x, y, ink, ms in ((2, 5, "lit", 400), (4, 7, "shade", 600), (6, 6, "fabric", 1000))]
@@ -285,8 +285,8 @@ def controls():
     reports nothing below its slop). A round face keeps the ceiling alone."""
     lit = lambda key: {"checked": {"$": ON[key], "eq": 1}, "on": {"tap": room.VERB[key]}}  # noqa: E731
     return [target(room.BLIND, 4, 5, 9, 11, **NOT_ROUND,
-                   drag={"mode": "relative", "y": {"set": POS, "min": 0, "max": 100, "step": 1, "direction": "to_top"}},
-                   on={"drag_end": room.SET[POS], "hold": room.VERB[room.BLIND]}),
+                   drag={"mode": "relative", "y": {"set": POS, "min": 0, "max": 100, "step": 1, "direction": "to-top"}},
+                   on={"drag-end": room.SET[POS], "hold": room.VERB[room.BLIND]}),
             target(room.CEILING, 18, 5, 8, 9, **lit(room.CEILING)),
             target(room.LAMP, 1, 19, 7, 8, **lit(room.LAMP), **NOT_ROUND),
             target(room.TV, 29, 10, 11, 16, **lit(room.TV), **NOT_ROUND)]

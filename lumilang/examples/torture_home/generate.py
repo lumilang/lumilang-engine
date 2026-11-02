@@ -198,10 +198,10 @@ def _find(wanted):
 CLASSES = {
     "h_title": {"font": "title", "color": "fg"},
     # a menu key: lit while its page shows
-    "mkey": {"height": "8mm", "padding": "1.5mm", "border_radius": "1.5mm", "background_color": "surface_2",
+    "mkey": {"height": "8mm", "padding": "1.5mm", "border-radius": "1.5mm", "background-color": "surface-2",
              "align": "center", "justify": "center", "color": "fg",
-             "while": [{"state": "checked", "background_color": "accent", "color": "bg"},
-                       {"state": "pressed", "background_color": "surface_3"}]}
+             "while": [{"state": "checked", "background-color": "accent", "color": "bg"},
+                       {"state": "pressed", "background-color": "surface-3"}]}
 }
 
 # The menu key reads and writes the document's own `/page` from inside its scope. The value is an `expr`: a
@@ -215,13 +215,13 @@ MENU_KEY = {"params": {"label": None, "n": None}, "root": {
 LIT = "on + /main == 2"
 BREAKER = {"params": {"label": None, "amps": "16 A"}, "root": {
     "type": "row", "on": {"tap": {"set": {"on": {"expr": "1 - on"}}, "emit": "toggle"}},
-    "style": {"width": "fill", "height": "11mm", "padding": "1mm", "gap": "1mm", "border_radius": "1mm",
-              "background_color": "surface_2", "align": "center",
-              "while": [{"state": "pressed", "background_color": "surface_3"}]},
+    "style": {"width": "fill", "height": "11mm", "padding": "1mm", "gap": "1mm", "border-radius": "1mm",
+              "background-color": "surface-2", "align": "center",
+              "while": [{"state": "pressed", "background-color": "surface-3"}]},
     "children": [
         {"type": "box", "checked": {"expr": LIT},
-         "style": {"width": "4mm", "height": "8mm", "border_radius": "0.8mm", "background_color": "danger",
-                   "while": [{"state": "checked", "background_color": "ok"}]}},
+         "style": {"width": "4mm", "height": "8mm", "border-radius": "0.8mm", "background-color": "danger",
+                   "while": [{"state": "checked", "background-color": "ok"}]}},
         {"type": "col", "width": "fill", "gap": 0, "children": [
             {"type": "label", "text": {"param": "label"}, "width": "fill"},
             {"type": "label", "width": "fill", "style": {"font": "caption", "color": "muted"},
@@ -246,7 +246,7 @@ def _fusebox():
     keys = [{"type": "breaker", "id": f"b{number}", "label": name, "amps": rating}
             for number, (name, rating) in enumerate(FUSES, 1)]
     return {"type": "col", "width": "34%",
-            "style": {"background_color": "surface_1", "border_radius": "2mm", "padding": "1.5mm", "gap": "1mm"}, "height": "fill", "children": [
+            "style": {"background-color": "surface-1", "border-radius": "2mm", "padding": "1.5mm", "gap": "1mm"}, "height": "fill", "children": [
         {"type": "row", "width": "fill", "align": "center", "children": [
             {"type": "label", "text": "Fuse box", "class": "h_title", "width": "fill"},
             {"type": "row", "id": "rcd", "class": "mkey", "checked": {"expr": "main == 1"},

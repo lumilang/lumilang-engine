@@ -271,7 +271,7 @@ static uint8_t value_reads(const luminode_doc_t *doc, lumiv_t v)
 
 /* ---------------------------------------------------------- the paint --- */
 
-/* hairline_if_no_ladder()'s substitute for depth, on a panel with no `surface_2`. @req UI-11 */
+/* hairline_if_no_ladder()'s substitute for depth, on a panel with no `surface-2`. @req UI-11 */
 static void shape_hairline(ctx_t *c, lumiv_t st, lumiv_t when, lumiv_t bg, shape_paint_t *p)
 {
     int voc = lumiv_vocab(bg);
@@ -358,7 +358,7 @@ static uint8_t shapes_shadow(ctx_t *context, shapes_t *group, const shadow_t *wa
     return 0;
 }
 
-/* apply_styles()'s answer, as values: the last `background_opacity` any class states holds. */
+/* apply_styles()'s answer, as values: the last `background-opacity` any class states holds. */
 /* @cost O(cls x keys) per shape; cls <= 8, keys a style's <= 48 */
 static void shape_paint(ctx_t *c, lumiv_t node, shape_t *sh)
 {

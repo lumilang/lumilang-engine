@@ -17,7 +17,7 @@
             "children": [
               {
                 "type": "polygon",
-                "style": { "fill_color": "#a6baff" },
+                "style": { "fill-color": "#a6baff" },
                   "points": [
                      { "radius": { "expr": "29 ue" }, "angle": -10.7 },
                   { "radius": { "expr": "29 + value" }, "angle": 10.7 },

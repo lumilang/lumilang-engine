@@ -3,7 +3,7 @@
 never handed sizes that ask for each other: the B-F03 corpus documents, which made LVGL give up its layout and assert
 (a restart on the panel), render through render_harness (real lumilang.c, real LVGL, sanitised) at 480x480 and 320x240,
 two 50% boxes in a hugging col are 0/0 alone and 50/50 beside a 100 px sibling, two bound 60% ones beside a
-20 px one are 12/12, where they grew without end, and a `min_height` or a grid leaves such a share a share, and a slider
+20 px one are 12/12, where they grew without end, and a `min-height` or a grid leaves such a share a share, and a slider
 of the widest range, tapped far past either end of its short track, reports that end (not the other), and an arc or a
 scale over a range of millions draws what the same range scaled down draws, and an arc, bar, slider or needle that
 eases across a jump of millions settles on the value it was given.
@@ -83,7 +83,7 @@ def drawn(text, state=None):
 
 
 def arc_text(top, mode):
-    return ('{"lumilang":1,"classes":{"m":{"arc_mode":"%s"}},"root":{"type":"col","width":"fill","height":"fill","justify":"center",'
+    return ('{"lumilang":1,"classes":{"m":{"arc-mode":"%s"}},"root":{"type":"col","width":"fill","height":"fill","justify":"center",'
             '"align":"center","children":[{"type":"arc","id":"a","class":"m","width":200,"height":200,'
             '"value":{"$":"v","min":0,"max":%d}}]}}' % (mode, top))
 
@@ -92,7 +92,7 @@ def scale_width(ticks):
     """The width of a hugging vertical scale over 0..99,999,999 in `ticks`: its numbers' widest, the first and last (every
     number between is a decimal, which is wider and is not what this holds)."""
     text = ('{"lumilang":1,"root":{"type":"col","width":"fill","height":"fill","children":[{"type":"scale","id":"s","height":200,'
-            '"scale_mode":"vertical_left","min":0,"max":99999999,"scale_ticks":%d,"scale_major_every":%d}]}}' % (ticks, ticks - 1))
+            '"scale-mode":"vertical-left","min":0,"max":99999999,"scale-ticks":%d,"scale-major-every":%d}]}}' % (ticks, ticks - 1))
     found = re.search(r'"name":"s","type":"scale","x":-?\d+,"y":-?\d+,"w":(\d+)', drawn(text)[1])
     return int(found[1]) if found else None
 
@@ -106,9 +106,9 @@ SHARES = (
      '{"type":"box","id":"a","height":"50%"},{"type":"box","id":"b","height":"50%"}]}}'),
     # A minimum only bounds a hugging col: 100% along it is its share, of 100 px, or of the 200 px floor (#2077).
     ("100% in a col held at least 40 px, beside 100 px", "sa", [100, 100],
-     '{"lumilang":1,"root":{"type":"col","min_height":40,"children":[{"type":"box","id":"s","height":100},{"type":"box","id":"a","height":"100%"}]}}'),
+     '{"lumilang":1,"root":{"type":"col","min-height":40,"children":[{"type":"box","id":"s","height":100},{"type":"box","id":"a","height":"100%"}]}}'),
     ("100% in a col held at least 200 px, beside 100 px", "sa", [100, 200],
-     '{"lumilang":1,"root":{"type":"col","min_height":200,"children":[{"type":"box","id":"s","height":100},{"type":"box","id":"a","height":"100%"}]}}'),
+     '{"lumilang":1,"root":{"type":"col","min-height":200,"children":[{"type":"box","id":"s","height":100},{"type":"box","id":"a","height":"100%"}]}}'),
     # A grid stretches nothing: 100% spanning a hugging grid is a share of the 30 px row and its 10 px gap (#2094).
     ("100% spanning a hugging grid above a 30 px row", "as", [40, 30],
      '{"lumilang":1,"root":{"type":"row","columns":3,"children":[{"type":"box","id":"a","span":3,"height":"100%"},{"type":"box","id":"s","height":30}]}}'),

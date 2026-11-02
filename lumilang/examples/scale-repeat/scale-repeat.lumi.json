@@ -31,7 +31,7 @@
                     "children": [
                       {
                         "type": "line",
-                        "style": { "stroke_color": "muted", "stroke_width": "0.3mm" },
+                        "style": { "stroke-color": "muted", "stroke-width": "0.3mm" },
                         "points": [[50, 0], [50, 4]],
                         "rotate": { "expr": "(k * 11 + i) * 6.75 - 135" },
                         "hidden": { "expr": "((k * 11 + i) > 40) + ((k * 11 + i) % 5 == 0)" }
@@ -46,7 +46,7 @@
                 "children": [
                   {
                     "type": "line",
-                    "style": { "stroke_color": "fg", "stroke_width": "0.4mm" },
+                    "style": { "stroke-color": "fg", "stroke-width": "0.4mm" },
                     "points": [[50, 0], [50, 7]],
                     "rotate": { "expr": "i * 33.75 - 135" }
                   }
@@ -110,7 +110,7 @@
           },
           {
             "type": "line",
-            "style": { "stroke_color": "accent", "stroke_width": "0.6mm" },
+            "style": { "stroke-color": "accent", "stroke-width": "0.6mm" },
             "width": "100%",
             "height": "100%",
             "needle": {

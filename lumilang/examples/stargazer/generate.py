@@ -57,17 +57,17 @@ def words(key, bands_):
 
 def document():
     classes = {
-        "star_bright": {"background_color": "fg", "border_radius": 256},
-        "star_mid": {"background_color": "muted", "border_radius": 256},
-        "star_faint": {"background_color": "muted", "opacity": 45, "border_radius": 256},
-        "night_ring": {"arc_color": "accent", "track_color": "surface_3", "arc_width": "1mm", "from": 135, "to": 45,
-                       "arc_knob": False},
+        "star_bright": {"background-color": "fg", "border-radius": 256},
+        "star_mid": {"background-color": "muted", "border-radius": 256},
+        "star_faint": {"background-color": "muted", "opacity": 45, "border-radius": 256},
+        "night_ring": {"arc-color": "accent", "track-color": "surface-3", "arc-width": "1mm", "from": 135, "to": 45,
+                       "arc-knob": False},
         "cap": {"font": "caption", "color": "muted"},
         "word": {"font": "caption", "color": "fg"},
     }
-    root = {"type": "box", "width": "fill", "height": "fill", "padding": 0, "style": {"background_color": "bg"},
+    root = {"type": "box", "width": "fill", "height": "fill", "padding": 0, "style": {"background-color": "bg"},
             "children": [
-                wall([stars()], lift("bg", "surface_1", "radial")),
+                wall([stars()], lift("bg", "surface-1", "radial")),
                 {"type": "arc", "class": "night_ring", "width": "94%", "height": "94%", "at": [50, 50],
                  "value": {"$": "night_pct", "min": 0, "max": 100}},
                 {"type": "image", "src": "mdi:weather-night", "alt": "moon", "tint": "muted", "width": "6mm",
@@ -79,7 +79,7 @@ def document():
                 label([{"$": "moon_illum", "step": 1}, " % moon"], [50, 80], cls="cap"),
             ]}
     return _common.tidy({"lumilang": 1, "id": NAME,
-            "_design": {"backdrop": "lift, inverted (bg overhead, surface_1 at the rim: the horizon glow), no grain under the stars",
+            "_design": {"backdrop": "lift, inverted (bg overhead, surface-1 at the rim: the horizon glow), no grain under the stars",
                         "why": "board class C: a level-1 radial lift is the one material it draws; "
                                "the star field is a motif on it (at/size/class path, 2-38 B an instance), seeded by the night",
                         "press": "none: a glance screen", "focal": "time to sunrise; the sky is the mood and the cloud reading"},

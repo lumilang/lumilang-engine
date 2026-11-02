@@ -221,7 +221,7 @@ static inline int32_t paint_line_key(const paint_frame_t *frame, int32_t index)
 }
 
 /* How opaque the mark is `phase` into a line whose key is `key`; 0 off it, `ink_alpha` dead centre.
- * `fill_blur` (frame->blur_soft > 0) turns the mark's two edges - the step up at phase 0 and the step down at
+ * `fill-blur` (frame->blur_soft > 0) turns the mark's two edges - the step up at phase 0 and the step down at
  * mark_width - from a hard line into a linear fade of that many phase units each side, the cheap stand-in for a
  * real per-pixel blur (no neighbour pixel is read, cost stays O(1) here). 0 keeps today's hard step exactly. */
 static inline int32_t paint_line_alpha(const paint_frame_t *frame, int32_t key, int32_t phase)

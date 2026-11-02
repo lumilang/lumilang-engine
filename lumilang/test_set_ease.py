@@ -23,11 +23,11 @@ KNOB = (247, 239, 239)   # `fg` on the default theme, the knob's fill
 def pill_doc(ease):
     x = {"expr": "k * 80 + 10"}
     if ease:
-        x["ease"] = {"duration": 300, "timing_function": "linear"}
+        x["ease"] = {"duration": 300, "timing-function": "linear"}
     knob = {"type": "box", "width": "5mm", "height": "5mm", "at": {"x": x, "y": 50},
-            "style": {"background_color": "fg", "border_radius": "2.5mm"}}
+            "style": {"background-color": "fg", "border-radius": "2.5mm"}}
     pill = {"type": "box", "id": "p", "width": "40mm", "height": "8mm", "on": {"tap": {"set": {"k": {"expr": "1 - k"}}}},
-            "style": {"background_color": "surface_3", "border_radius": "4mm"}, "children": [knob]}
+            "style": {"background-color": "surface-3", "border-radius": "4mm"}, "children": [knob]}
     return {"lumilang": 1, "id": "pill",
             "root": {"type": "col", "padding": "3mm", "children": [pill]}}
 

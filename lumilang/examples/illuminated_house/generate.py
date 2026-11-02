@@ -34,7 +34,7 @@ def poly(pts, cls, hidden=None):
 def ln(pts, cls, hidden=None, w=None):
     n = {"type": "line", "points": P(pts), "class": cls}
     if w is not None:
-        n["style"] = {"stroke_width": w}
+        n["style"] = {"stroke-width": w}
     return _h(n, hidden)
 
 
@@ -58,7 +58,7 @@ def rectp(x0, y0, x1, y1, cls, hidden=None):
 
 
 def dot(cx, cy, dpx, cls, hidden=None):
-    return rectpx(cx, cy, dpx, dpx, cls, hidden, style={"border_radius": int(dpx)})
+    return rectpx(cx, cy, dpx, dpx, cls, hidden, style={"border-radius": int(dpx)})
 
 
 def circ_pts(cx, cy, rpx, n=16, a0=0.0, ry=None):
@@ -217,12 +217,12 @@ def prune_classes(doc):
     for name, cls in doc.get("classes", {}).items():
         t = use.get(name, set())
         if t and not (t & {"polygon", "line"}):
-            for k in ("fill_color", "stroke_color", "stroke_width"):
-                cls.pop(k, None)
+            for key in ("fill-color", "stroke-color", "stroke-width"):
+                cls.pop(key, None)
         if t and t <= {"polygon", "line"}:
-            cls.pop("background_color", None)
-            if "line" not in t and "polygon" in t and "stroke_color" not in cls:
-                cls.pop("stroke_width", None)
+            cls.pop("background-color", None)
+            if "line" not in t and "polygon" in t and "stroke-color" not in cls:
+                cls.pop("stroke-width", None)
 
 
 def finished(doc):
@@ -258,16 +258,16 @@ C = {}
 
 def fc(name, fill, stroke=None, sw=1):
     """A paint class usable on shapes polygons (fill) and boxes (background)."""
-    c = {"fill_color": fill, "background_color": fill}
+    fill_style = {"fill-color": fill, "background-color": fill}
     if stroke:
-        c["stroke_color"] = stroke
-        c["stroke_width"] = sw
-    C[name] = c
+        fill_style["stroke-color"] = stroke
+        fill_style["stroke-width"] = sw
+    C[name] = fill_style
     return name
 
 
 def sc(name, stroke, w=1):
-    C[name] = {"stroke_color": stroke, "stroke_width": w}
+    C[name] = {"stroke-color": stroke, "stroke-width": w}
     return name
 
 
@@ -309,7 +309,7 @@ sc("cable", INK, 2); sc("chalk", "#efe4c8", 2)
 sc("fe", GOLD_L); sc("fe_edge", INK); fc("fe_h", GOLD_L, INK)
 sc("fh", "#d8462c"); sc("fh_edge", INK); fc("fh_h", "#d8462c", INK)
 # text
-tc("v", "label", INK, text_align="end")
+tc("v", "label", INK, **{"text-align": "end"})
 tc("u", "caption", INK)
 tc("n", "caption", RUB)
 tc("s", "caption", INK2)
@@ -548,9 +548,9 @@ nocar = lab("No car", "nocar", "nocar", {"$": "ev_present", "eq": 1}, at=(17.8, 
 # frame: thin rubric line outside, gold leaf band, ink hairline inside
 frame = [
     {"type": "box", "at": [r2((FX0 + FX1) / 2), r2((FY0 + FY1) / 2)], "width": f"{round(FX1 - FX0 + 0.6)}%",
-     "height": f"{round(FY1 - FY0 + 1)}%", "style": {"border_color": RUB, "border_width": 1, "background_opacity": 0}},
+     "height": f"{round(FY1 - FY0 + 1)}%", "style": {"border-color": RUB, "border-width": 1, "background-opacity": 0}},
     {"type": "box", "at": [r2((FX0 + FX1) / 2), r2((FY0 + FY1) / 2)], "width": f"{round(FX1 - FX0)}%",
-     "height": f"{round(FY1 - FY0)}%", "style": {"border_color": GOLD, "border_width": 3, "background_opacity": 0}},
+     "height": f"{round(FY1 - FY0)}%", "style": {"border-color": GOLD, "border-width": 3, "background-opacity": 0}},
 ]
 
 # ------------------------------------------------------------------ flows
@@ -630,9 +630,9 @@ fc("ini_frame_q", VEL_D, VEL_DD); fc("ini_ground_q", "#d9c9a5"); fc("ini_let_q",
 fc("ini_dot_q", VEL_L)
 tc("tabt", "body", INK)
 tc("tabt_q", "body", "#9a8662")
-C["tab"] = {"background_color": VEL_D, "background_opacity": 0, "border_radius": 3,
-            "while": [{"state": "pressed", "background_color": VEL_D, "background_opacity": 100}]}
-C["tab_on"] = {"background_color": VEL_L, "background_opacity": 100, "border_color": GOLD, "border_width": 2}
+C["tab"] = {"background-color": VEL_D, "background-opacity": 0, "border-radius": 3,
+            "while": [{"state": "pressed", "background-color": VEL_D, "background-opacity": 100}]}
+C["tab_on"] = {"background-color": VEL_L, "background-opacity": 100, "border-color": GOLD, "border-width": 2}
 
 LET_E = [(28, 16), (72, 16), (79, 24), (72, 32), (45, 32), (45, 43), (61, 43), (67, 50), (61, 57), (45, 57),
          (45, 68), (72, 68), (79, 76), (72, 84), (28, 84), (22, 50)]
@@ -663,7 +663,7 @@ def tab(tid, x0, x1, rest, v, pts):
 
 
 tc("hw_exp", "title", EXP); tc("hw_imp", "title", IMP)
-tc("hn_exp", "numeral", EXP, text_align="end"); tc("hn_imp", "numeral", IMP, text_align="end")
+tc("hn_exp", "numeral", EXP, **{"text-align": "end"}); tc("hn_imp", "numeral", IMP, **{"text-align": "end"})
 tc("hu_exp", "body", EXP); tc("hu_imp", "body", IMP)
 tc("hsub", "caption", INK2)
 tc("pilcrow", "title", AZ)
@@ -683,7 +683,7 @@ hero_e = {"type": "box", "id": "hero_e", "at": [72.5, 9.7], "width": "53%", "hei
               lab(num("grid_kw", 0, 99.9), gd("hn_exp", "hn_imp"), "grid"),
               lab("kW", gd("hu_exp", "hu_imp"))], gap="0.8mm", align="center", at=[50, 50])]}
 
-tc("hz1", "numeral", RUB, text_align="end"); tc("hz2", "numeral", AZ, text_align="end"); tc("hzu", "body", INK); tc("hzn", "caption", RUB)
+tc("hz1", "numeral", RUB, **{"text-align": "end"}); tc("hz2", "numeral", AZ, **{"text-align": "end"}); tc("hzu", "body", INK); tc("hzn", "caption", RUB)
 tc("hzn2", "caption", AZ)
 
 
@@ -746,7 +746,7 @@ tabs = [tab("tab_e", 2.5, 20, "nergy", 0, LET_E), tab("tab_h", 21, 45, "eat pump
 
 doc = {"lumilang": 1, "id": "illuminated_house", "classes": C,
        "root": {"type": "box", "id": "page", "width": "fill", "height": "fill", "padding": 0,
-                "style": {"background_color": VEL},
+                "style": {"background-color": VEL},
                 "children": art + [energy, heat] + tabs}}
 
 

@@ -5,14 +5,14 @@
     "key": { "font": "caption", "color": "muted" },
     "val": { "font": "label", "color": "fg" },
     "plain": {
-      "background_color": "surface_1",
-      "border_radius": "2mm",
+      "background-color": "surface-1",
+      "border-radius": "2mm",
       "padding": "1.5mm",
       "width": "fill",
       "height": "12mm"
     },
-    "rail": { "background_color": "surface_2", "border_radius": "2mm" },
-    "fill": { "background_color": "accent", "border_radius": "2mm" }
+    "rail": { "background-color": "surface-2", "border-radius": "2mm" },
+    "fill": { "background-color": "accent", "border-radius": "2mm" }
   },
   "components": {
     "dimmer": {
@@ -29,10 +29,10 @@
         "type": "col",
         "gap": "2mm",
         "style": {
-          "background_color": "surface_1",
-          "border_radius": "2.5mm",
+          "background-color": "surface-1",
+          "border-radius": "2.5mm",
           "padding": "1.5mm",
-          "while": [{ "state": "pressed", "background_color": "surface_2" }]
+          "while": [{ "state": "pressed", "background-color": "surface-2" }]
         },
         "children": [
           {
@@ -42,8 +42,8 @@
             "width": "fill",
             "id": "head",
             "style": {
-              "border_radius": "2mm",
-              "while": [{ "state": "pressed", "background_color": "surface_2" }]
+              "border-radius": "2mm",
+              "while": [{ "state": "pressed", "background-color": "surface-2" }]
             },
             "checked": { "$": "on", "eq": 1 },
             "on": { "tap": "tap" },
@@ -51,8 +51,8 @@
               {
                 "type": "col",
                 "style": {
-                  "background_color": "surface_2",
-                  "border_radius": "3.75mm",
+                  "background-color": "surface-2",
+                  "border-radius": "3.75mm",
                   "width": "7.5mm",
                   "height": "7.5mm"
                 },
@@ -76,8 +76,8 @@
                     "type": "label",
                     "style": { "font": "label", "color": "fg" },
                     "width": "fill",
-                    "max_lines": { "param": "lines" },
-                    "text_overflow": "ellipsis",
+                    "max-lines": { "param": "lines" },
+                    "text-overflow": "ellipsis",
                     "text": { "param": "name" }
                   },
                   {
@@ -104,7 +104,7 @@
                 "step": { "param": "step" }
               }
             },
-            "on": { "drag_end": "lvl" },
+            "on": { "drag-end": "lvl" },
             "children": [
               {
                 "type": "box",
@@ -129,8 +129,8 @@
         "type": "col",
         "id": "register",
         "style": {
-          "background_color": "surface_1",
-          "border_radius": "2mm",
+          "background-color": "surface-1",
+          "border-radius": "2mm",
           "padding": "1.5mm",
           "gap": "1mm"
         },
@@ -209,7 +209,7 @@
             "type": "label",
             "style": { "font": "caption", "color": "muted" },
             "width": "fill",
-            "max_lines": 2,
+            "max-lines": 2,
             "text": "scroll offset: not in state"
           }
         ]
@@ -230,7 +230,7 @@
             "width": "fill",
             "height": "24mm",
             "drag": {
-              "y": { "set": "blind", "min": 0, "max": 100, "step": 1, "direction": "to_top" },
+              "y": { "set": "blind", "min": 0, "max": 100, "step": 1, "direction": "to-top" },
               "pressed": "blind_on"
             },
             "children": [
@@ -246,8 +246,8 @@
                 "id": "stop",
                 "style": {
                   "font": "label",
-                  "background_color": "surface_3",
-                  "border_radius": "2mm"
+                  "background-color": "surface-3",
+                  "border-radius": "2mm"
                 },
                 "text": "stop",
                 "width": "14mm",

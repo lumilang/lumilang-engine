@@ -57,12 +57,12 @@ def history():
             # the hour under the finger: a column lit behind its bar, drawn only while it is down
             {"type": "box", "width": "4%", "height": "fill",
              "at": {"x": {"expr": f"(round(hr) + 0.5) * {100 / HOURS:.4f}"}, "y": 50},
-             "style": {"background_color": "accent", "border_radius": "0.5mm",
+             "style": {"background-color": "accent", "border-radius": "0.5mm",
                        **shown_while({"$": "scrub", "eq": 1}), "while": [{"$": "scrub", "eq": 1, "opacity": 35, "duration": 0}]}},
             # the cursor: at the finger's hour, drawn only while it is down
             {"type": "box", "width": "0.6mm", "height": "fill",
              "at": {"x": {"expr": f"(round(hr) + 0.5) * {100 / HOURS:.4f}"}, "y": 50},
-             "style": {"background_color": "fg", **shown_while({"$": "scrub", "eq": 1})}},
+             "style": {"background-color": "fg", **shown_while({"$": "scrub", "eq": 1})}},
         ]}
     # the header: the name and the reading now; while the finger is down, that hour's reading and time
     # one label an hour, not a repeat: a look may not read `i`, and a class picked by state rebuilds outside `shapes`
@@ -74,7 +74,7 @@ def history():
              {"type": "label", "class": "big", "text": "Humidity", "width": "fill"},
              {"type": "label", "class": "big", "text": {"$": "now_txt"}}]},
         *readouts]}
-    axis = {"type": "row", "width": "fill", "justify": "space_between", "children": [
+    axis = {"type": "row", "width": "fill", "justify": "space-between", "children": [
         caption(t) for t in ("00", "06", "12", "18", "now")]}
     return card("hist", head, graph, axis)
 
@@ -86,40 +86,40 @@ def bubble_slider():
                     {"type": "label", "class": "cap", "text": {"$": "vol", "min": 0, "max": 100, "step": 1}}]},
                 {"type": "box", "id": "vol_track", "width": "fill", "height": "fill", "padding": "2.5mm",
                  "drag": {"x": {"set": "vol", "min": 0, "max": 100, "step": 1}, "start": "press", "pressed": "vol_dn"},
-                 "on": {"drag_end": "volume.set"},
+                 "on": {"drag-end": "volume.set"},
                  "children": [
                      {"type": "box", "width": "fill", "height": "1.5mm", "at": {"x": 50, "y": 82},
-                      "style": {"background_color": "surface_3", "border_radius": "0.75mm"}},
+                      "style": {"background-color": "surface-3", "border-radius": "0.75mm"}},
                      {"type": "box", "height": "1.5mm", "width": {"expr": "vol * 1%"}, "at": {"x": {"expr": "vol / 2"}, "y": 82},
-                      "style": {"background_color": "accent", "border_radius": "0.75mm"}},
+                      "style": {"background-color": "accent", "border-radius": "0.75mm"}},
                      {"type": "box", "width": "4mm", "height": "4mm", "at": {"x": {"expr": "vol"}, "y": 82},
-                      "style": {"background_color": "fg", "border_radius": "2mm",
-                                "while": [{"state": "dragging", "background_color": "accent"}]}},
+                      "style": {"background-color": "fg", "border-radius": "2mm",
+                                "while": [{"state": "dragging", "background-color": "accent"}]}},
                      # the bubble rides above the thumb while the finger is down
                      {"type": "box", "width": "8mm", "height": "4.5mm", "at": {"x": {"expr": "vol"}, "y": 12},
-                      "style": {"background_color": "accent_container", "border_radius": "1.5mm",
+                      "style": {"background-color": "accent-container", "border-radius": "1.5mm",
                                 **shown_while({"$": "vol_dn", "eq": 1})},
-                      "children": [{"type": "label", "width": "fill", "text_align": "center",
-                                    "style": {"font": "label", "color": "on_accent_container"},
+                      "children": [{"type": "label", "width": "fill", "text-align": "center",
+                                    "style": {"font": "label", "color": "on-accent-container"},
                                     "text": {"$": "vol", "min": 0, "max": 100, "step": 1}}]}]})
 
 
 def hue_strip():
     n = len(HUES)
-    segs = [{"type": "box", "width": "fill", "height": "fill", "style": {"background_color": t}} for t in HUES]
-    swatch = {"border_radius": "2mm", "border_width": 1, "border_color": "outline", "while": [{"expr": f"round(hue) == {k}", "background_color": t} for k, t in enumerate(HUES)]}
+    segments = [{"type": "box", "width": "fill", "height": "fill", "style": {"background-color": token}} for token in HUES]
+    swatch = {"border-radius": "2mm", "border-width": 1, "border-color": "outline", "while": [{"expr": f"round(hue) == {index}", "background-color": token} for index, token in enumerate(HUES)]}
     return card("hue",
                 {"type": "row", "width": "fill", "align": "center", "gap": "2mm", "children": [
                     {"type": "label", "class": "cap", "text": "Colour", "width": "fill"},
                     {"type": "box", "width": "4mm", "height": "4mm", "style": swatch}]},
-                {"type": "box", "id": "hue_strip", "width": "fill", "height": "fill", "min_height": "7mm", "padding": 0,
+                {"type": "box", "id": "hue_strip", "width": "fill", "height": "fill", "min-height": "7mm", "padding": 0,
                  # a colour answers where the finger lands; the release sends it
                  "drag": {"x": {"set": "hue", "min": 0, "max": n - 1, "step": 1}, "start": "press"},
-                 "on": {"drag_end": "lamp.hue"},
+                 "on": {"drag-end": "lamp.hue"},
                  "children": [
-                     {"type": "row", "width": "fill", "height": "fill", "gap": 0, "children": segs},
+                     {"type": "row", "width": "fill", "height": "fill", "gap": 0, "children": segments},
                      {"type": "box", "width": "4mm", "height": "fill",
-                      "style": {"border_width": 2, "border_color": "fg", "border_radius": "1mm", "background_opacity": 0},
+                      "style": {"border-width": 2, "border-color": "fg", "border-radius": "1mm", "background-opacity": 0},
                       "at": {"x": {"expr": f"(round(hue) + 0.5) * {100 / n:.4f}"}, "y": 50}}]})
 
 
@@ -154,11 +154,11 @@ def joystick():
                           "start": "press", "release": "spring"},
                  "children": [
                      {"type": "box", "width": "fill", "height": "fill",
-                      "style": {"background_color": "surface_3", "border_radius": "7.5mm"}},
+                      "style": {"background-color": "surface-3", "border-radius": "7.5mm"}},
                      {"type": "box", "width": "6mm", "height": "6mm", "at": knob,
-                      "style": {"background_color": "fg", "border_radius": "3mm",
-                                "while": [{"state": "dragging", "background_color": "accent"}]}}]},
-                align="center", justify="space_between")
+                      "style": {"background-color": "fg", "border-radius": "3mm",
+                                "while": [{"state": "dragging", "background-color": "accent"}]}}]},
+                align="center", justify="space-between")
 
 
 def spring_fader():
@@ -170,22 +170,22 @@ def spring_fader():
                  "drag": {"x": {"set": "nudge", "min": -100, "max": 100, "step": 1, "rest": 0}, "release": "spring"},
                  "children": [
                      {"type": "box", "width": "fill", "height": "1.5mm", "at": {"x": 50, "y": 50},
-                      "style": {"background_color": "surface_3", "border_radius": "0.75mm"}},
+                      "style": {"background-color": "surface-3", "border-radius": "0.75mm"}},
                      {"type": "box", "height": "1.5mm", "width": {"expr": "abs(nudge) * 0.5%"},
-                      "at": {"x": {"expr": "50 + nudge / 4"}, "y": 50}, "style": {"background_color": "accent"}},
-                     {"type": "box", "width": "0.6mm", "height": "4mm", "at": {"x": 50, "y": 50}, "style": {"background_color": "muted"}},
+                      "at": {"x": {"expr": "50 + nudge / 4"}, "y": 50}, "style": {"background-color": "accent"}},
+                     {"type": "box", "width": "0.6mm", "height": "4mm", "at": {"x": 50, "y": 50}, "style": {"background-color": "muted"}},
                      {"type": "box", "width": "4mm", "height": "4mm", "at": {"x": {"expr": "50 + nudge / 2"}, "y": 50},
-                      "style": {"background_color": "fg", "border_radius": "2mm",
-                                "while": [{"state": "dragging", "background_color": "accent"}]}}]})
+                      "style": {"background-color": "fg", "border-radius": "2mm",
+                                "while": [{"state": "dragging", "background-color": "accent"}]}}]})
 
 
 def slide_confirm():
     word = {"$": "unlocked", "eq": 1, "then": "Unlocked", "else": "Slide to unlock"}
     return card("door",
                 {"type": "label", "text": word, "style": {"font": "title"}},
-                {"type": "box", "id": "door_slide", "width": "fill", "height": "fill", "min_height": "8mm", "max_height": "12mm", "padding": "4mm",
-                 "style": {"background_color": "surface_2", "border_radius": "4mm",
-                           "while": [{"$": "armed", "eq": 1, "background_color": "accent_container"}]},
+                {"type": "box", "id": "door_slide", "width": "fill", "height": "fill", "min-height": "8mm", "max-height": "12mm", "padding": "4mm",
+                 "style": {"background-color": "surface-2", "border-radius": "4mm",
+                           "while": [{"$": "armed", "eq": 1, "background-color": "accent-container"}]},
                  # past 90 the door's verb goes once, with the new state; the thumb springs home either way
                  # relative: the thumb moves by the slide, so a tap at the track's end confirms nothing
                  "drag": {"x": {"set": "door_x", "min": 0, "max": 100, "rest": 0, "threshold": 90},
@@ -193,8 +193,8 @@ def slide_confirm():
                  "on": {"threshold": {"set": {"unlocked": {"expr": "1 - unlocked"}}, "emit": "door.lock"}},
                  "children": [
                      {"type": "box", "width": "7mm", "height": "7mm", "at": {"x": {"expr": "door_x"}, "y": 50},
-                      "style": {"background_color": "fg", "border_radius": "3.5mm",
-                                "while": [{"$": "armed", "eq": 1, "background_color": "accent"}]}}]})
+                      "style": {"background-color": "fg", "border-radius": "3.5mm",
+                                "while": [{"$": "armed", "eq": 1, "background-color": "accent"}]}}]})
 
 
 def fling_dial():
@@ -206,13 +206,13 @@ def fling_dial():
                  # flung, the dial runs on with the finger's speed and lands on a station; a touch stops it
                  "drag": {"angle": {"set": "dial", "min": 0, "max": 360, "step": 30, "cyclic": True},
                           "mode": "relative", "release": "fling"},
-                 "on": {"drag_end": "radio.tune"},
+                 "on": {"drag-end": "radio.tune"},
                  "children": [
                      {"type": "box", "width": "fill", "height": "fill",
-                      "style": {"background_color": "surface_2", "border_radius": "7.5mm", "border_width": 2, "border_color": "outline"}},
+                      "style": {"background-color": "surface-2", "border-radius": "7.5mm", "border-width": 2, "border-color": "outline"}},
                      {"type": "box", "width": "3mm", "height": "3mm", "at": dot,
-                      "style": {"background_color": "accent", "border_radius": "1.5mm"}}]},
-                align="center", justify="space_between")
+                      "style": {"background-color": "accent", "border-radius": "1.5mm"}}]},
+                align="center", justify="space-between")
 
 
 def build_release():
@@ -229,10 +229,10 @@ def build_release():
 
 def build_doc():
     classes = {
-        "card": {"background_color": "surface_1", "border_radius": "2mm", "padding": "2mm"},
+        "card": {"background-color": "surface-1", "border-radius": "2mm", "padding": "2mm"},
         "cap": {"font": "caption", "color": "fg"},
         "big": {"font": "title"},
-        "bar": {"background_color": "surface_3", "border_radius": "0.5mm"},
+        "bar": {"background-color": "surface-3", "border-radius": "0.5mm"},
     }
     return {
         "lumilang": 1,

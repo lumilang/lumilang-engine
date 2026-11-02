@@ -43,7 +43,7 @@ def build_doc():
     return {
         "lumilang": 1,
         "id": "hit_shapes",
-        "classes": {"lit": {"fill_color": "accent"}, "dim": {"fill_color": "surface_3"}},
+        "classes": {"lit": {"fill-color": "accent"}, "dim": {"fill-color": "surface-3"}},
         "root": {
             "type": "col", "width": "fill", "height": "fill", "padding": "3mm", "gap": "3mm", "justify": "center",
             "children": [

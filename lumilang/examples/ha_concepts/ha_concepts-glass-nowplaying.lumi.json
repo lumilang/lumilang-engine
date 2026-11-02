@@ -3,31 +3,31 @@
   "id": "hac_glass_nowplaying",
   "classes": {
     "g_plat": {
-      "background_color": "surface_3",
-      "background_opacity": 62,
-      "gradient_to": "surface_1",
-      "gradient_direction": "to_bottom",
-      "border_radius": "5mm",
-      "border_width": 1,
-      "border_color": "outline",
+      "background-color": "surface-3",
+      "background-opacity": 62,
+      "gradient-to": "surface-1",
+      "gradient-direction": "to-bottom",
+      "border-radius": "5mm",
+      "border-width": 1,
+      "border-color": "outline",
       "padding": "2mm"
     },
     "g_cap": {
-      "background_color": "surface_1",
-      "background_opacity": 70,
-      "border_radius": "6mm",
+      "background-color": "surface-1",
+      "background-opacity": 70,
+      "border-radius": "6mm",
       "clip": true,
-      "border_width": 1,
-      "border_color": "outline",
-      "while": [{ "state": "pressed", "background_opacity": 90 }]
+      "border-width": 1,
+      "border-color": "outline",
+      "while": [{ "state": "pressed", "background-opacity": 90 }]
     },
     "g_key": {
-      "border_radius": "4.5mm",
+      "border-radius": "4.5mm",
       "align": "center",
       "justify": "center",
-      "background_opacity": 0,
-      "background_color": "fg",
-      "while": [{ "state": "pressed", "background_opacity": 25, "duration": 0 }]
+      "background-opacity": 0,
+      "background-color": "fg",
+      "while": [{ "state": "pressed", "background-opacity": 25, "duration": 0 }]
     }
   },
   "root": {
@@ -45,9 +45,9 @@
         "padding": 0,
         "cache": true,
         "style": {
-          "background_color": "accent_container",
-          "gradient_to": "bg",
-          "gradient_direction": "to_bottom"
+          "background-color": "accent-container",
+          "gradient-to": "bg",
+          "gradient-direction": "to-bottom"
         },
         "children": [
           {
@@ -69,7 +69,7 @@
           {
             "type": "glow",
             "id": "glow2",
-            "tint": "accent_container",
+            "tint": "accent-container",
             "width": "100%",
             "height": "100%",
             "at": [40, 100]
@@ -94,7 +94,7 @@
             "text": "The artwork bleeds into the glass from a 64x26 feathered ambient; bare glyph keys; volume capsule.",
             "style": { "font": "caption", "color": "fg" },
             "width": "fill",
-            "max_lines": 2
+            "max-lines": 2
           },
           {
             "type": "row",
@@ -139,9 +139,9 @@
                             "height": "100%",
                             "at": [50, 50],
                             "style": {
-                              "background_color": "surface_1",
-                              "background_opacity": 35,
-                              "border_radius": "5mm"
+                              "background-color": "surface-1",
+                              "background-opacity": 35,
+                              "border-radius": "5mm"
                             }
                           },
                           {
@@ -251,16 +251,16 @@
                                     "width": "fill",
                                     "height": "7mm",
                                     "style": {
-                                      "border_radius": "3.5mm",
+                                      "border-radius": "3.5mm",
                                       "while": [
-                                        { "$": "npa.vheld", "eq": 1, "background_opacity": 95 }
+                                        { "$": "npa.vheld", "eq": 1, "background-opacity": 95 }
                                       ]
                                     },
                                     "drag": {
                                       "x": { "set": "npa.vol", "min": 0, "max": 100, "step": 1 },
                                       "pressed": "npa.vheld"
                                     },
-                                    "on": { "drag_end": "npa.vol" },
+                                    "on": { "drag-end": "npa.vol" },
                                     "children": [
                                       {
                                         "type": "polygon",
@@ -273,7 +273,7 @@
                                           [{ "expr": "npa.vol" }, 100],
                                           [0, 100]
                                         ],
-                                        "style": { "fill_color": "fg" }
+                                        "style": { "fill-color": "fg" }
                                       },
                                       {
                                         "type": "image",
@@ -336,9 +336,9 @@
                             "height": "100%",
                             "at": [50, 50],
                             "style": {
-                              "background_color": "surface_1",
-                              "background_opacity": 35,
-                              "border_radius": "5mm"
+                              "background-color": "surface-1",
+                              "background-opacity": 35,
+                              "border-radius": "5mm"
                             }
                           },
                           {
@@ -448,16 +448,16 @@
                                     "width": "fill",
                                     "height": "7mm",
                                     "style": {
-                                      "border_radius": "3.5mm",
+                                      "border-radius": "3.5mm",
                                       "while": [
-                                        { "$": "npb.vheld", "eq": 1, "background_opacity": 95 }
+                                        { "$": "npb.vheld", "eq": 1, "background-opacity": 95 }
                                       ]
                                     },
                                     "drag": {
                                       "x": { "set": "npb.vol", "min": 0, "max": 100, "step": 1 },
                                       "pressed": "npb.vheld"
                                     },
-                                    "on": { "drag_end": "npb.vol" },
+                                    "on": { "drag-end": "npb.vol" },
                                     "children": [
                                       {
                                         "type": "polygon",
@@ -470,7 +470,7 @@
                                           [{ "expr": "npb.vol" }, 100],
                                           [0, 100]
                                         ],
-                                        "style": { "fill_color": "fg" }
+                                        "style": { "fill-color": "fg" }
                                       },
                                       {
                                         "type": "image",

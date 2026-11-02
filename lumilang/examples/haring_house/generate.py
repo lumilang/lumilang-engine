@@ -19,31 +19,31 @@ def cls(name, **kw): CL[name] = kw; return name
 # polygons (fill + thick black stroke) and boxes (fill + black border)
 for n, c in [("yel", "light"), ("red", "danger"), ("blu", "cool"), ("grn", "ok"), ("org", "heat"),
              ("pur", "shade"), ("wht", "fg"), ("q", "outline"), ("blk", "bg")]:
-    cls("p_" + n, fill_color=c, stroke_color="bg", stroke_width=3)
-    cls("b_" + n, background_color=c, border_color="bg", border_width=3)
-cls("b_qround", background_color="outline", border_color="bg", border_width=3, border_radius="6mm")
-cls("ln_blk", stroke_color="bg")
-cls("ln_wht", stroke_color="fg")
-cls("ln_red", stroke_color="danger")
-cls("ln_blu", stroke_color="cool")
-cls("chalk", stroke_color="fg", stroke_width=2)
-cls("chalk_q", stroke_color="outline", stroke_width=2)
+    cls("p_" + n, **{"fill-color": c}, **{"stroke-color": "bg"}, **{"stroke-width": 3})
+    cls("b_" + n, **{"background-color": c}, **{"border-color": "bg"}, **{"border-width": 3})
+cls("b_qround", **{"background-color": "outline"}, **{"border-color": "bg"}, **{"border-width": 3}, **{"border-radius": "6mm"})
+cls("ln_blk", **{"stroke-color": "bg"})
+cls("ln_wht", **{"stroke-color": "fg"})
+cls("ln_red", **{"stroke-color": "danger"})
+cls("ln_blu", **{"stroke-color": "cool"})
+cls("chalk", **{"stroke-color": "fg"}, **{"stroke-width": 2})
+cls("chalk_q", **{"stroke-color": "outline"}, **{"stroke-width": 2})
 # text
 WIDE_V, WIDE_U = {"wide": {"font": "title"}}, {"wide": {"font": "label"}}
-cls("v", font="body", color="on_accent", when=WIDE_V)
-cls("u", font="caption", color="on_accent", when=WIDE_U)
+cls("v", font="body", color="on-accent", when=WIDE_V)
+cls("u", font="caption", color="on-accent", when=WIDE_U)
 cls("vw", font="body", color="fg", when=WIDE_V)
 cls("uw", font="caption", color="fg", when=WIDE_U)
-cls("hnum", font="numeral", color="on_accent")
-cls("htit", font="title", color="on_accent")
+cls("hnum", font="numeral", color="on-accent")
+cls("htit", font="title", color="on-accent")
 cls("tabt", font="body", color="fg", when=WIDE_V)
-cls("tabt_on", font="body", color="on_accent", when=WIDE_V)
-cls("tab", background_color="bg", border_color="fg", border_width=2,
-    **{"while": [{"state": "pressed", "background_color": "surface_3"}]})
-cls("tab_on", background_color="light", border_color="fg", border_width=3)
-cls("hero_ok", background_color="ok", border_color="fg", border_width=3)
-cls("hero_bad", background_color="danger", border_color="fg", border_width=3)
-cls("hero_heat", background_color="heat", border_color="fg", border_width=3)
+cls("tabt_on", font="body", color="on-accent", when=WIDE_V)
+cls("tab", **{"background-color": "bg"}, **{"border-color": "fg"}, **{"border-width": 2},
+    **{"while": [{"state": "pressed", "background-color": "surface-3"}]})
+cls("tab_on", **{"background-color": "light"}, **{"border-color": "fg"}, **{"border-width": 3})
+cls("hero_ok", **{"background-color": "ok"}, **{"border-color": "fg"}, **{"border-width": 3})
+cls("hero_bad", **{"background-color": "danger"}, **{"border-color": "fg"}, **{"border-width": 3})
+cls("hero_heat", **{"background-color": "heat"}, **{"border-color": "fg"}, **{"border-width": 3})
 
 def dv(view, on):
     """Class that is `on` in its own view and a quiet silhouette in the other."""
@@ -70,7 +70,7 @@ def wcls(w):
     """Stroke width class; the 7" board (wide) draws strokes 1.6x so marks keep their weight."""
     name = f"w{w}"
     if name not in CL:
-        CL[name] = {"stroke_width": w, "when": {"wide": {"stroke_width": round(w * 1.6)}}}
+        CL[name] = {"stroke-width": w, "when": {"wide": {"stroke-width": round(w * 1.6)}}}
     return name
 
 def scls(px):
@@ -138,7 +138,7 @@ def figure(box, pose, col, hpx, w=5):
     out.append(bx(hx, hy, None, None, ["fhead_" + col.split("_")[1], scls(hpx)]))
     return out
 for c, tok in [("wht", "fg"), ("red", "danger"), ("blu", "cool"), ("grn", "ok"), ("pur", "shade")]:
-    cls("fhead_" + c, background_color=tok, border_color="bg", border_width=3, border_radius="10mm")
+    cls("fhead_" + c, **{"background-color": tok}, **{"border-color": "bg"}, **{"border-width": 3}, **{"border-radius": "10mm"})
 
 def marks(cx, cy, angs, r0, r1, c, w=2, hidden=None):
     """Haring motion / radiance marks: short strokes radiating from a centre (px radii)."""
@@ -179,7 +179,7 @@ art.append(bx(DX0 + 2.6, DY0 + 3.6, 3, 3, "b_blk"))
 # sun with chalk rays, rays step up with solar power
 SX, SY = 73, 27
 art.append(bx(SX, SY, None, None, ["fhead_yel", scls(30)]))
-cls("fhead_yel", background_color="light", border_color="bg", border_width=3, border_radius="10mm")
+cls("fhead_yel", **{"background-color": "light"}, **{"border-color": "bg"}, **{"border-width": 3}, **{"border-radius": "10mm"})
 for i, (gate, r1) in enumerate([(None, 22), ("pv_kw < 2", 28), ("pv_kw < 6", 33)]):
     angs = [a + i * 15 for a in range(0, 360, 45)]
     art += marks(SX, SY, angs, 18 + i * 2, r1, "chalk", 2, {"expr": gate} if gate else None)
@@ -207,10 +207,10 @@ dev.append(rect(52, 57, 59.4, 64, dv(0, "p_wht")))
 dev.append(rect(59.4, 59, 60.4, 62, dv(0, "p_blk")))
 dev.append(bx({"expr": "52.5 + bat_pct * 0.032"}, 60.5, {"expr": "bat_pct * 0.064 * 1%"}, "4%",
               {"$": "view", "eq": 0, "then": "fill_g", "else": "fill_q"}))
-cls("fill_g", background_color="ok")
-cls("fill_q", background_color="surface_3")
+cls("fill_g", **{"background-color": "ok"})
+cls("fill_q", **{"background-color": "surface-3"})
 # hot-water tank: rounded blue cylinder with two black bands
-dev.append(bx(55.5, 80.2, "7%", "18%", dv(1, "b_blu"), style={"border_radius": "2mm"}))
+dev.append(bx(55.5, 80.2, "7%", "18%", dv(1, "b_blu"), style={"border-radius": "2mm"}))
 dev.append(line([(52.6, 75), (58.4, 75)], "ln_blk", 2))
 dev.append(line([(52.6, 84), (58.4, 84)], "ln_blk", 2))
 # radiators: white panels with black fins
@@ -219,7 +219,7 @@ for (y0, y1) in [(50.5, 62.5), (76.5, 88)]:
     dev.append(line([(13.5, y0 + 1.5), (13.5, y1 - 1.5)], "ln_blk", 2))
 # heat pump: green unit with a round fan and X blades, outside between house and garage
 dev.append(rect(63.5, 76.5, 73, GROUND, dv(1, "p_grn")))
-dev.append(bx(68.25, 83.25, None, None, [dv(1, "b_wht"), scls(24)], style={"border_radius": "10mm"}))
+dev.append(bx(68.25, 83.25, None, None, [dv(1, "b_wht"), scls(24)], style={"border-radius": "10mm"}))
 dev.append(line([(66.6, 80.9), (69.9, 85.6)], "ln_blk", 2))
 dev.append(line([(66.6, 85.6), (69.9, 80.9)], "ln_blk", 2))
 # wallbox on the garage's left wall
@@ -231,7 +231,7 @@ car = [poly([(82.8, 89), (82.8, 82), (85.8, 82), (88.3, 76.5), (95.3, 76.5), (97
             dv(0, "p_red")),
        poly([(89.1, 78.3), (94.6, 78.3), (95.8, 82), (87.8, 82)], dv(0, "p_wht")),
        bx(86.4, 89, None, None, ["fhead_blk", scls(20)]), bx(96, 89, None, None, ["fhead_blk", scls(20)])]
-cls("fhead_blk", background_color="bg", border_color="fg", border_width=2, border_radius="10mm")
+cls("fhead_blk", **{"background-color": "bg"}, **{"border-color": "fg"}, **{"border-width": 2}, **{"border-radius": "10mm"})
 car_g = shapes("car", car, {"$": "ev_present", "eq": 0})
 nocar = shapes("nocar_bay", [line(pts, "chalk", 2) for pts in (
     [(82.8, 76), (84.8, 76)], [(86.8, 76), (88.8, 76)], [(90.8, 76), (92.8, 76)], [(94.8, 76), (96.8, 76)], [(98.4, 76), (99.4, 76)],
@@ -240,22 +240,22 @@ nocar = shapes("nocar_bay", [line(pts, "chalk", 2) for pts in (
     {"$": "ev_present", "eq": 1})
 
 # ---------------------------------------------------------------- flows and energy marks
-E_HD, H_HD = cls("hd_e", fill_color="fg", stroke_color="bg", stroke_width=2), cls("hd_h", fill_color="danger", stroke_color="bg", stroke_width=2)
+ENERGY_HEAD, HEAT_HEAD = cls("hd_e", **{"fill-color": "fg"}, **{"stroke-color": "bg"}, **{"stroke-width": 2}), cls("hd_h", **{"fill-color": "danger"}, **{"stroke-color": "bg"}, **{"stroke-width": 2})
 f_pv = flow("f_pv", [(48, 34.2), (57.5, 34.2), (57.5, 44)], "pv_kw",
-            [head((57.5, 44.6), "d", E_HD)], "ln_wht", "pv_kw < 0.05")
+            [head((57.5, 44.6), "d", ENERGY_HEAD)], "ln_wht", "pv_kw < 0.05")
 f_bat = flow("f_bat", [(56, 52.2), (56, 56.4)], "bat_kw",
-             [head((56, 56.6), "d", E_HD, {"$": "bat_dir", "ne": 1}, L=9),
-              head((56, 52), "u", E_HD, {"$": "bat_dir", "eq": 1}, L=9)], "ln_wht", "bat_kw < 0.05")
+             [head((56, 56.6), "d", ENERGY_HEAD, {"$": "bat_dir", "ne": 1}, L=9),
+              head((56, 52), "u", ENERGY_HEAD, {"$": "bat_dir", "eq": 1}, L=9)], "ln_wht", "bat_kw < 0.05")
 f_home = flow("f_home", [(54, 45.4), (54, 43.8), (28.2, 43.8), (28.2, 77), (26.8, 77)], "home_kw",
-              [head((26, 77), "l", E_HD)], "ln_wht", "home_kw < 0.05")
+              [head((26, 77), "l", ENERGY_HEAD)], "ln_wht", "home_kw < 0.05")
 f_grid = flow("f_grid", [(8.4, 29.5), (8.4, 47), (11, 47)], "grid_kw",
-              [head((11.8, 47), "r", E_HD, {"$": "grid_dir", "ne": 1}),
-               head((8.4, 29.8), "u", E_HD, {"$": "grid_dir", "eq": 1})], "ln_wht", "grid_kw < 0.05")
+              [head((11.8, 47), "r", ENERGY_HEAD, {"$": "grid_dir", "ne": 1}),
+               head((8.4, 29.8), "u", ENERGY_HEAD, {"$": "grid_dir", "eq": 1})], "ln_wht", "grid_kw < 0.05")
 f_ev = flow("f_ev", [(60.2, 50), (62.6, 50), (62.6, 67), (78.2, 67)], "ev_kw",
-            [head((79.2, 67), "r", E_HD)], "ln_wht", "ev_present * ev_plugged * ev_kw < 0.05")
+            [head((79.2, 67), "r", ENERGY_HEAD)], "ln_wht", "ev_present * ev_plugged * ev_kw < 0.05")
 cable_pts = [(80.7, 72.4), (80.7, 85.5), (82.4, 85.5)]
 cable = shapes("cable", oline(cable_pts, "ln_wht", 2), {"expr": "ev_present * ev_plugged * (ev_kw < 0.05) < 1"})
-f_car = flow("f_car", cable_pts[:-1] + [(81.8, 85.5)], "ev_kw", [head((82.8, 85.5), "r", E_HD, L=8, hw=6)],
+car_flow = flow("f_car", cable_pts[:-1] + [(81.8, 85.5)], "ev_kw", [head((82.8, 85.5), "r", ENERGY_HEAD, L=8, hw=6)],
              "ln_wht", "ev_present * ev_plugged * ev_kw < 0.05")
 # radiance: home figure's motion marks step with house load, car glows while charging, dog barks
 home_marks = shapes("home_marks",
@@ -269,11 +269,11 @@ bark = shapes("bark", [line(ray(DX0 - 0.3, DY0 + 3.5, a, 5, 13), bark_c, 3) for 
 
 # ---------------------------------------------------------------- heat flows and marks
 f_z2 = flow("f_z2", [(63.5, 80), (61.5, 80), (61.5, 68.3), (13.5, 68.3), (13.5, 63.6)], "hp_kw",
-            [head((13.5, 63), "u", H_HD)], "ln_red", "hp_on * z2_on < 1")
+            [head((13.5, 63), "u", HEAT_HEAD)], "ln_red", "hp_on * z2_on < 1")
 f_z1 = flow("f_z1", [(70.5, 90.5), (70.5, 97.6), (13.5, 97.6), (13.5, 89.6)], "hp_kw",
-            [head((13.5, 88.6), "u", H_HD)], "ln_red", "hp_on * z1_on < 1")
+            [head((13.5, 88.6), "u", HEAT_HEAD)], "ln_red", "hp_on * z1_on < 1")
 f_dhw = flow("f_dhw", [(66, 90.5), (66, 93.4), (55.5, 93.4), (55.5, 90.6)], "hp_kw",
-             [head((55.5, 89.6), "u", H_HD, L=9)], "ln_red", "hp_on * dhw_on < 1")
+             [head((55.5, 89.6), "u", HEAT_HEAD, L=9)], "ln_red", "hp_on * dhw_on < 1")
 def warm(fid, cx, cy, gate):
     """Wavy heat marks over a radiator and its dancer while the zone heats."""
     ch = []
@@ -369,14 +369,14 @@ root_children = [
     car_g, nocar,
     tab("tab_e", 1, 17, "Energy", 0),
     tab("tab_h", 18, 38, "Heat pump", 1),
-    group("energy", [f_pv, f_bat, f_home, f_grid, f_ev, cable, f_car, home_marks, car_rays, bark,
+    group("energy", [f_pv, f_bat, f_home, f_grid, f_ev, cable, car_flow, home_marks, car_rays, bark,
                      hero_e, *energy_read], {"$": "view", "ne": 0}),
     group("heat", [f_z2, f_z1, f_dhw, z2_warm, z1_warm, fig_heat, tank_rays, hp_rays,
                    *heat_head, *heat_read], {"$": "view", "ne": 1}),
 ]
 doc = {"lumilang": 1, "id": "haring_house", "classes": CL,
        "root": {"type": "box", "id": "scene", "width": "fill", "height": "fill", "padding": 0,
-                "style": {"background_color": "bg"}, "children": root_children}}
+                "style": {"background-color": "bg"}, "children": root_children}}
 
 def pad0(o):
     if isinstance(o, dict):

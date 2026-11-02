@@ -84,7 +84,7 @@ typedef struct {
     uint32_t sig;                  /* what it painted last: faces drawn, steps, colour */
     lv_area_t drawn;               /* x2 < x1: nothing */
     uint16_t bill;                 /* a box's entry in g->bill, S3_NONE otherwise */
-    const char *name;              /* its id (what `hit_items` names), or a lead's side key as the scope writes it */
+    const char *name;              /* its id (what `hit-items` names), or a lead's side key as the scope writes it */
 } s3_item_t;
 
 typedef struct { shape_paint_t paint; int16_t w, h; } s3_bill_t;
@@ -360,7 +360,7 @@ LUMIV_INLINE const s3_face_t *scene_parent_face(const s3_t *scene, const s3_item
     return owner && owner->kind == S3_SOLID && item->on >= 0 && item->on < owner->nf ? &scene->face[owner->f0 + item->on] : NULL;
 }
 
-/* A lying label's quad: its parent's own face of its `on_face` index, exactly 4 corners (a cuboid's, a prism's, or
+/* A lying label's quad: its parent's own face of its `on-face` index, exactly 4 corners (a cuboid's, a prism's, or
  * an extrusion's side; never an end cap past 4 profile points, which lumilangcheck already refuses). */
 /* @cost O(1) per text; bounded: one solid's face lookup */
 static void scene_text_new(s3_t *scene, ctx_t *context, lumiv_t node, s3_item_t *it)

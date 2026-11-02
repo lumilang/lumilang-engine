@@ -3,38 +3,38 @@
   "id": "hac_glass_cover",
   "classes": {
     "g_plat": {
-      "background_color": "surface_3",
-      "background_opacity": 62,
-      "gradient_to": "surface_1",
-      "gradient_direction": "to_bottom",
-      "border_radius": "5mm",
-      "border_width": 1,
-      "border_color": "outline",
+      "background-color": "surface-3",
+      "background-opacity": 62,
+      "gradient-to": "surface-1",
+      "gradient-direction": "to-bottom",
+      "border-radius": "5mm",
+      "border-width": 1,
+      "border-color": "outline",
       "padding": "2mm"
     },
     "g_cap": {
-      "background_color": "surface_1",
-      "background_opacity": 70,
-      "border_radius": "6mm",
+      "background-color": "surface-1",
+      "background-opacity": 70,
+      "border-radius": "6mm",
       "clip": true,
-      "border_width": 1,
-      "border_color": "outline",
-      "while": [{ "state": "pressed", "background_opacity": 90 }]
+      "border-width": 1,
+      "border-color": "outline",
+      "while": [{ "state": "pressed", "background-opacity": 90 }]
     },
     "g_disc": {
       "width": "10mm",
       "height": "10mm",
-      "border_radius": "5mm",
+      "border-radius": "5mm",
       "align": "center",
       "justify": "center",
-      "background_color": "surface_1",
-      "background_opacity": 60,
+      "background-color": "surface-1",
+      "background-opacity": 60,
       "while": [
-        { "state": "checked", "background_opacity": 100, "duration": 150 },
+        { "state": "checked", "background-opacity": 100, "duration": 150 },
         {
           "state": "pressed",
-          "background_color": "outline",
-          "background_opacity": 100,
+          "background-color": "outline",
+          "background-opacity": 100,
           "duration": 0
         }
       ]
@@ -55,9 +55,9 @@
         "padding": 0,
         "cache": true,
         "style": {
-          "background_color": "accent_container",
-          "gradient_to": "bg",
-          "gradient_direction": "to_bottom"
+          "background-color": "accent-container",
+          "gradient-to": "bg",
+          "gradient-direction": "to-bottom"
         },
         "children": [
           {
@@ -79,7 +79,7 @@
           {
             "type": "glow",
             "id": "glow2",
-            "tint": "accent_container",
+            "tint": "accent-container",
             "width": "100%",
             "height": "100%",
             "at": [40, 100]
@@ -104,7 +104,7 @@
             "text": "A tall capsule whose fabric hangs from the top; value beside; round up/down.",
             "style": { "font": "caption", "color": "fg" },
             "width": "fill",
-            "max_lines": 2
+            "max-lines": 2
           },
           {
             "type": "row",
@@ -143,13 +143,13 @@
                                 "min": 0,
                                 "max": 100,
                                 "step": 1,
-                                "direction": "to_top"
+                                "direction": "to-top"
                               },
                               "pressed": "hca.held"
                             },
-                            "on": { "drag_end": "hca.pos" },
+                            "on": { "drag-end": "hca.pos" },
                             "style": {
-                              "while": [{ "$": "hca.held", "eq": 1, "border_radius": "4mm" }]
+                              "while": [{ "$": "hca.held", "eq": 1, "border-radius": "4mm" }]
                             },
                             "children": [
                               {
@@ -163,7 +163,7 @@
                                   [100, { "expr": "100 - hca.pos" }],
                                   [0, { "expr": "100 - hca.pos" }]
                                 ],
-                                "style": { "fill_color": "shade" }
+                                "style": { "fill-color": "shade" }
                               },
                               {
                                 "type": "polygon",
@@ -186,7 +186,7 @@
                                     }
                                   ]
                                 ],
-                                "style": { "fill_color": "bg", "opacity": 40 }
+                                "style": { "fill-color": "bg", "opacity": 40 }
                               },
                               {
                                 "type": "polygon",
@@ -209,7 +209,7 @@
                                     }
                                   ]
                                 ],
-                                "style": { "fill_color": "bg", "opacity": 40 }
+                                "style": { "fill-color": "bg", "opacity": 40 }
                               },
                               {
                                 "type": "polygon",
@@ -232,7 +232,7 @@
                                     }
                                   ]
                                 ],
-                                "style": { "fill_color": "bg", "opacity": 40 }
+                                "style": { "fill-color": "bg", "opacity": 40 }
                               },
                               {
                                 "type": "polygon",
@@ -255,7 +255,7 @@
                                     }
                                   ]
                                 ],
-                                "style": { "fill_color": "bg", "opacity": 40 }
+                                "style": { "fill-color": "bg", "opacity": 40 }
                               }
                             ]
                           },
@@ -375,13 +375,13 @@
                                 "min": 0,
                                 "max": 100,
                                 "step": 1,
-                                "direction": "to_top"
+                                "direction": "to-top"
                               },
                               "pressed": "hcb.held"
                             },
-                            "on": { "drag_end": "hcb.pos" },
+                            "on": { "drag-end": "hcb.pos" },
                             "style": {
-                              "while": [{ "$": "hcb.held", "eq": 1, "border_radius": "4mm" }]
+                              "while": [{ "$": "hcb.held", "eq": 1, "border-radius": "4mm" }]
                             },
                             "children": [
                               {
@@ -395,7 +395,7 @@
                                   [100, { "expr": "100 - hcb.pos" }],
                                   [0, { "expr": "100 - hcb.pos" }]
                                 ],
-                                "style": { "fill_color": "shade" }
+                                "style": { "fill-color": "shade" }
                               },
                               {
                                 "type": "polygon",
@@ -418,7 +418,7 @@
                                     }
                                   ]
                                 ],
-                                "style": { "fill_color": "bg", "opacity": 40 }
+                                "style": { "fill-color": "bg", "opacity": 40 }
                               },
                               {
                                 "type": "polygon",
@@ -441,7 +441,7 @@
                                     }
                                   ]
                                 ],
-                                "style": { "fill_color": "bg", "opacity": 40 }
+                                "style": { "fill-color": "bg", "opacity": 40 }
                               },
                               {
                                 "type": "polygon",
@@ -464,7 +464,7 @@
                                     }
                                   ]
                                 ],
-                                "style": { "fill_color": "bg", "opacity": 40 }
+                                "style": { "fill-color": "bg", "opacity": 40 }
                               },
                               {
                                 "type": "polygon",
@@ -487,7 +487,7 @@
                                     }
                                   ]
                                 ],
-                                "style": { "fill_color": "bg", "opacity": 40 }
+                                "style": { "fill-color": "bg", "opacity": 40 }
                               }
                             ]
                           },

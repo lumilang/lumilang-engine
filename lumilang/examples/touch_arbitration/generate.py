@@ -30,25 +30,25 @@ def bar(nid, axis, key, flag, **size):
 
 
 BLIND = bar("blind", "y", "blind", "blind_on", width="fill", height="24mm")
-BLIND["drag"]["y"]["direction"] = "to_top"
-BLIND["children"].append({"type": "button", "id": "stop", "style": {"font": "label", "background_color": "surface_3", "border_radius": "2mm"}, "text": "stop",
+BLIND["drag"]["y"]["direction"] = "to-top"
+BLIND["children"].append({"type": "button", "id": "stop", "style": {"font": "label", "background-color": "surface-3", "border-radius": "2mm"}, "text": "stop",
                           "width": "14mm", "height": "9mm", "at": {"x": 50, "y": 50}, "on": {"tap": TAP("stop")}})
 
 # display-fleet-ha's `dimmer` component (tiles.py `_dimmer()`): its one-node classes inlined, the chip untoned.
 DIMMER = {
     "params": {"name": None, "icon": None, "lines": 1, "lo": 0, "hi": 100, "step": 1, "fill": "fill"},
-    "root": {"type": "col", "gap": "2mm", "style": {"background_color": "surface_1", "border_radius": "2.5mm", "padding": "1.5mm", "while": [{"state": "pressed", "background_color": "surface_2"}]}, "children": [
-        {"type": "row", "gap": "2mm", "align": "center", "width": "fill", "id": "head", "style": {"border_radius": "2mm", "while": [{"state": "pressed", "background_color": "surface_2"}]},
+    "root": {"type": "col", "gap": "2mm", "style": {"background-color": "surface-1", "border-radius": "2.5mm", "padding": "1.5mm", "while": [{"state": "pressed", "background-color": "surface-2"}]}, "children": [
+        {"type": "row", "gap": "2mm", "align": "center", "width": "fill", "id": "head", "style": {"border-radius": "2mm", "while": [{"state": "pressed", "background-color": "surface-2"}]},
          "checked": {"$": "on", "eq": 1}, "on": {"tap": "tap"}, "children": [
-             {"type": "col", "style": {"background_color": "surface_2", "border_radius": "3.75mm", "width": "7.5mm", "height": "7.5mm"}, "justify": "center", "align": "center",
+             {"type": "col", "style": {"background-color": "surface-2", "border-radius": "3.75mm", "width": "7.5mm", "height": "7.5mm"}, "justify": "center", "align": "center",
               "children": [{"type": "label", "style": {"font": "icon", "color": "muted"}, "text": {"param": "icon"}}]},
              {"type": "col", "width": "fill", "justify": "center", "gap": "0.5mm", "children": [
-                 {"type": "label", "style": {"font": "label", "color": "fg"}, "width": "fill", "max_lines": {"param": "lines"},
-                  "text_overflow": "ellipsis", "text": {"param": "name"}},
+                 {"type": "label", "style": {"font": "label", "color": "fg"}, "width": "fill", "max-lines": {"param": "lines"},
+                  "text-overflow": "ellipsis", "text": {"param": "name"}},
                  {"type": "label", "style": {"font": "label", "color": "muted"}, "width": "fill", "text": {"$": "txt"}}]}]},
         {"type": "box", "id": "lvl", "class": "rail", "width": "fill", "height": "9mm",
          "drag": {"x": {"set": "lvl", "min": {"param": "lo"}, "max": {"param": "hi"}, "step": {"param": "step"}}},
-         "on": {"drag_end": "lvl"},
+         "on": {"drag-end": "lvl"},
          "children": [{"type": "box", "class": {"param": "fill"}, "height": "fill",
                        "width": {"expr": "(lvl - lo) * 100 / (hi - lo) * 1%"}}]}]},
 }
@@ -56,17 +56,17 @@ DIMMER = {
 CLASSES = {
     "key": {"font": "caption", "color": "muted"},
     "val": {"font": "label", "color": "fg"},
-    "plain": {"background_color": "surface_1", "border_radius": "2mm", "padding": "1.5mm", "width": "fill",
+    "plain": {"background-color": "surface-1", "border-radius": "2mm", "padding": "1.5mm", "width": "fill",
               "height": "12mm"},
-    "rail": {"background_color": "surface_2", "border_radius": "2mm"},
-    "fill": {"background_color": "accent", "border_radius": "2mm"},
+    "rail": {"background-color": "surface-2", "border-radius": "2mm"},
+    "fill": {"background-color": "accent", "border-radius": "2mm"},
 }
 
 def PLAIN(i):  # noqa: N802
     return {"type": "box", "id": f"plain{i}", "class": "plain", "children": [{"type": "label", "text": "plain content"}]}
 
 
-REGISTER = {"type": "col", "id": "register", "style": {"background_color": "surface_1", "border_radius": "2mm", "padding": "1.5mm", "gap": "1mm"}, "width": "40%", "height": "fill", "children": [
+REGISTER = {"type": "col", "id": "register", "style": {"background-color": "surface-1", "border-radius": "2mm", "padding": "1.5mm", "gap": "1mm"}, "width": "40%", "height": "fill", "children": [
     {"type": "label", "style": {"font": "label", "color": "fg"}, "text": "Touch register"},
     reading("taps", {"$": "taps"}, "r_taps"),
     reading("last tap", {"$": "last"}, "r_last"),
@@ -75,7 +75,7 @@ REGISTER = {"type": "col", "id": "register", "style": {"background_color": "surf
     reading("cover", {"$": "cov.lvl"}, "r_cov"),
     reading("blind held", {"$": "blind_on"}, "r_bon"),
     reading("slider held", {"$": "h_on"}, "r_hon"),
-    {"type": "label", "style": {"font": "caption", "color": "muted"}, "width": "fill", "max_lines": 2, "text": "scroll offset: not in state"},
+    {"type": "label", "style": {"font": "caption", "color": "muted"}, "width": "fill", "max-lines": 2, "text": "scroll offset: not in state"},
 ]}
 
 PAGE = {"type": "col", "id": "page", "scroll": "y", "width": "fill", "height": "fill", "gap": "2mm", "children": [

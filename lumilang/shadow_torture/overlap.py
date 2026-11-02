@@ -41,10 +41,10 @@ def scene_document(nodes, parent=(320, 240)):
     kids, scene, styles = [], [], {}
     for index, member in enumerate(nodes):
         name = f"n{index}"
-        body = {"background_color": member["body"], "border_radius": member["radius"]}
+        body = {"background-color": member["body"], "border-radius": member["radius"]}
         if member["opacity"] is not None:
-            body["background_opacity"] = member["opacity"]
-        body.update({f"shadow_{key}": value for key, value in (member["shadow"] or {}).items()})
+            body["background-opacity"] = member["opacity"]
+        body.update({f"shadow-{key}": value for key, value in (member["shadow"] or {}).items()})
         styles[name] = body
         at = place(member["x"], member["y"], member["w"], member["h"], parent)
         kids.append({"type": "box", "id": name, "class": name, "width": member["w"], "height": member["h"], "at": at})
@@ -67,7 +67,7 @@ def cached_document(nodes, inside, around):
     doc, scene = scene_document(nodes)
     kids = doc["root"]["children"]
     held = sorted(inside)
-    surface = {"type": "box", "id": "q", "cache": True, "width": around[2], "height": around[3], "at": place(*around), "style": {"background_color": "#aab0bc"},
+    surface = {"type": "box", "id": "q", "cache": True, "width": around[2], "height": around[3], "at": place(*around), "style": {"background-color": "#aab0bc"},
                "children": [relocated(kids[index], nodes[index], around) for index in held]}
     before = [index for index in range(held[0]) if index not in inside]
     after = [index for index in range(held[0] + 1, len(nodes)) if index not in inside]
@@ -329,16 +329,16 @@ def randoms(count, seed=3693):
 
 def group_scene(count, lift_at=None, before=False):
     """The page of a shapes group `g` of eight overlapping shapes (`count` different shadows among them) and, if `lift_at`, a card over or under it; (children, classes, scene)."""
-    keys = {"background_color": CARD, "border_radius": 6}
-    classes = {f"g{index}": {**keys, "background_color": (CARD, BODY_TWO, BODY_THREE)[index % 3], "shadow_blur": 4 + index, "shadow_y": 2 + index, "shadow_opacity": 40 + 5 * index, "shadow_color": INK} for index in range(8)}
-    classes["lift"] = {"background_color": BODY_FOUR, "border_radius": 14, "shadow_blur": 18, "shadow_y": 8, "shadow_opacity": 60, "shadow_color": INK}
+    keys = {"background-color": CARD, "border-radius": 6}
+    classes = {f"g{index}": {**keys, "background-color": (CARD, BODY_TWO, BODY_THREE)[index % 3], "shadow-blur": 4 + index, "shadow-y": 2 + index, "shadow-opacity": 40 + 5 * index, "shadow-color": INK} for index in range(8)}
+    classes["lift"] = {"background-color": BODY_FOUR, "border-radius": 14, "shadow-blur": 18, "shadow-y": 8, "shadow-opacity": 60, "shadow-color": INK}
     kids, scene = [], []
     for index in range(8):
         slot = index % count
         spot = (4 + 11 * index, 22 + 20 * (index % 2))
         kids.append({"type": "box", "class": f"g{slot}", "at": list(spot), "width": 36, "height": 36})
         dropped = slot == 6   # a group draws six different shadows: the seventh is dropped, with a log
-        scene.append({"id": f"g_{index}", "within": ("g", spot[0], spot[1], 36, 36), "radius": 6, "opacity": None, "clip": "g", "body": classes[f"g{slot}"]["background_color"],
+        scene.append({"id": f"g_{index}", "within": ("g", spot[0], spot[1], 36, 36), "radius": 6, "opacity": None, "clip": "g", "body": classes[f"g{slot}"]["background-color"],
                       "shadow": None if dropped else {"blur": 4 + slot, "y": 2 + slot, "opacity": 40 + 5 * slot, "color": INK}})
     group = {"type": "shapes", "id": "g", "width": 220, "height": 110, "at": place(30, 70, 220, 110), "children": kids}
     out = [group]
@@ -406,7 +406,7 @@ def layered_overlaps():
     """Overlapping cards in a parent that is itself translucent, and a hidden middle node: invariants only for the first, the reference for the second."""
     cards = [node(50, 50, 60), node(80, 70, 60, body=BODY_TWO)]
     doc, _ = scene_document(cards, parent=(160, 140))
-    layer = {"type": "box", "id": "q", "width": 160, "height": 140, "at": place(60, 50, 160, 140), "style": {"opacity": 60, "background_color": "#aab0bc"}, "children": doc["root"]["children"]}
+    layer = {"type": "box", "id": "q", "width": 160, "height": 140, "at": place(60, 50, 160, 140), "style": {"opacity": 60, "background-color": "#aab0bc"}, "children": doc["root"]["children"]}
     doc["root"]["children"] = [layer]
     out = [Case("ov_parent_translucent", "overlap", doc, board=BOARD, bands=(7, 51), reach=False, note="overlapping shadows inside a translucent parent")]
     nodes = [node(60, 70, 64), node(90, 90, 64, body=BODY_TWO), node(120, 110, 64, body=BODY_THREE)]
@@ -422,7 +422,7 @@ def removal_overlaps():
     nodes = [node(60, 70, 64), node(90, 90, 64, body=BODY_TWO), node(120, 110, 64, body=BODY_THREE)]
     doc, scene = scene_document(nodes)
     doc["root"]["children"][1]["class"] = [{"$": "mode", "eq": 1, "then": "n1", "else": "bare"}]
-    doc["classes"]["bare"] = {"background_color": BODY_TWO, "border_radius": 14}
+    doc["classes"]["bare"] = {"background-color": BODY_TWO, "border-radius": 14}
     modes = [{"mode": 1}, {"mode": 0}, {"mode": 1}]
     out = [make("ov_remove_middle", nodes, doc_and_scene=(doc, scene), states=modes, steps_each=True, note="no residue of a removed shadow among overlapping ones")]
     gone = copy.deepcopy(scene)

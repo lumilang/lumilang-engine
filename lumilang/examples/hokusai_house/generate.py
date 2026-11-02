@@ -26,22 +26,22 @@ def r2(v): return round(v, 2)
 def P(pts): return [[r2(x), r2(y)] for x, y in pts]
 
 def sbox(x, y, w, h, color, radius=None, opacity=None, border=None, hidden=None, cls=None):
-    st = {"background_color": color}
-    if radius is not None: st["border_radius"] = radius
-    if opacity is not None: st["opacity"] = opacity
-    if border: st["border_color"], st["border_width"] = border
+    style = {"background-color": color}
+    if radius is not None: style["border-radius"] = radius
+    if opacity is not None: style["opacity"] = opacity
+    if border: style["border-color"], style["border-width"] = border
     n = {"type": "box", "at": [r2(x), r2(y)], "width": f"{max(1,round(w))}%" if isinstance(w, (int, float)) else w,
-         "height": f"{max(1,round(h))}%" if isinstance(h, (int, float)) else h, "style": st}
+         "height": f"{max(1,round(h))}%" if isinstance(h, (int, float)) else h, "style": style}
     if hidden is not None: n["hidden"] = hidden
     return n
 
 def spoly(pts, fill, stroke=None):
-    st = {"fill_color": fill}
-    if stroke: st["stroke_color"], st["stroke_width"] = stroke
-    return {"type": "polygon", "points": P(pts), "style": st}
+    style = {"fill-color": fill}
+    if stroke: style["stroke-color"], style["stroke-width"] = stroke
+    return {"type": "polygon", "points": P(pts), "style": style}
 
 def sline(pts, color, w):
-    return {"type": "line", "points": P(pts), "style": {"stroke_color": color, "stroke_width": w}}
+    return {"type": "line", "points": P(pts), "style": {"stroke-color": color, "stroke-width": w}}
 
 def shapes(id_, children, hidden=None):
     assert len(children) <= _art.SHAPES_MAX, (id_, len(children))
@@ -99,7 +99,7 @@ def num(key, lo, hi, step=0.1):
 # SCENERY (always shown)
 # =====================================================================================
 sky = {"type": "box", "id": "sky", "width": "100%", "height": "46%", "at": [50, 23], "padding": 0,
-       "style": {"background_color": "#8fa9c4", "gradient_to": PAPER, "gradient_direction": "to_bottom"}}
+       "style": {"background-color": "#8fa9c4", "gradient-to": PAPER, "gradient-direction": "to-bottom"}}
 
 # clouds as flat banded shapes + Mount Fuji
 far = shapes("far", [
@@ -196,7 +196,7 @@ car_quiet = shapes("carq", [
 ], hidden={"$": "ev_present", "eq": 0})
 
 parking = {"type": "box", "id": "parking", "at": [88.75, 82], "width": "19%", "height": "12%",
-           "style": {"border_color": INDIGO, "border_width": 1, "border_radius": "1mm", "background_opacity": 0},
+           "style": {"border-color": INDIGO, "border-width": 1, "border-radius": "1mm", "background-opacity": 0},
            "hidden": {"$": "ev_present", "eq": 1}}
 
 # =====================================================================================
@@ -293,10 +293,10 @@ scene = {"type": "box", "id": "scene", "width": "fill", "height": "fill", "paddi
 # HEADER: tabs (cartouches) + hero (seal stamp)
 # =====================================================================================
 tabs = {"type": "row", "gap": "2mm", "align": "center", "children": [
-    {"type": "row", "id": "tab_e", "width": "hug", "min_width": "12mm", "padding": "2mm", "height": "8mm", "align": "center", "justify": "center",
+    {"type": "row", "id": "tab_e", "width": "hug", "min-width": "12mm", "padding": "2mm", "height": "8mm", "align": "center", "justify": "center",
      "class": ["tab", {"$": "view", "eq": 0, "then": "tab_on"}], "on": {"tap": {"set": {"view": 0}}},
      "children": [{"type": "label", "text": "Energy", "class": ["tab_t", {"$": "view", "eq": 0, "then": "tab_ton"}]}]},
-    {"type": "row", "id": "tab_h", "width": "hug", "min_width": "12mm", "padding": "2mm", "height": "8mm", "align": "center", "justify": "center",
+    {"type": "row", "id": "tab_h", "width": "hug", "min-width": "12mm", "padding": "2mm", "height": "8mm", "align": "center", "justify": "center",
      "class": ["tab", {"$": "view", "eq": 1, "then": "tab_on"}], "on": {"tap": {"set": {"view": 1}}},
      "children": [{"type": "label", "text": "Heat pump", "class": ["tab_t", {"$": "view", "eq": 1, "then": "tab_ton"}]}]},
 ]}
@@ -316,33 +316,33 @@ def zone(i, key):
             {"type": "label", "id": f"hero_z{i}", "class": "hero_num", "text": num(key, 0, 50)},
             {"type": "label", "class": "hero_sub", "text": "°C"}]}]}
 hero_h = {"type": "row", "id": "hero_h", "class": "seal", "gap": "1.5mm", "align": "center", "hidden": {"$": "view", "ne": 1},
-          "children": [zone(1, "z1_t"), {"type": "box", "width": 1, "height": "8mm", "style": {"background_color": VERMILION}}, zone(2, "z2_t")]}
+          "children": [zone(1, "z1_t"), {"type": "box", "width": 1, "height": "8mm", "style": {"background-color": VERMILION}}, zone(2, "z2_t")]}
 
-header = {"type": "row", "id": "header", "width": "fill", "height": 80, "align": "center", "justify": "space_between",
+header = {"type": "row", "id": "header", "width": "fill", "height": 80, "align": "center", "justify": "space-between",
           "children": [tabs, {"type": "box", "padding": 0, "children": [hero_e, hero_h]}]}
 
 classes = {
-    "page": {"background_color": PAPER},
-    "print": {"background_color": PAPER, "border_color": INDIGO, "border_width": 2, "clip": True},
-    "tab": {"background_color": PAPER_HI, "border_color": PRUSSIAN, "border_width": 1, "border_radius": 0,
-            "while": [{"state": "pressed", "background_color": PALEBLUE}]},
-    "tab_on": {"background_color": PRUSSIAN, "border_color": VERMILION, "border_width": 2},
+    "page": {"background-color": PAPER},
+    "print": {"background-color": PAPER, "border-color": INDIGO, "border-width": 2, "clip": True},
+    "tab": {"background-color": PAPER_HI, "border-color": PRUSSIAN, "border-width": 1, "border-radius": 0,
+            "while": [{"state": "pressed", "background-color": PALEBLUE}]},
+    "tab_on": {"background-color": PRUSSIAN, "border-color": VERMILION, "border-width": 2},
     "tab_t": {"font": "label", "color": PRUSSIAN}, "tab_ton": {"color": FOAM},
-    "seal": {"border_color": VERMILION, "border_width": 2, "border_radius": "1mm", "background_color": PAPER_HI, "padding": "1mm"},
+    "seal": {"border-color": VERMILION, "border-width": 2, "border-radius": "1mm", "background-color": PAPER_HI, "padding": "1mm"},
     "hero_cap": {"font": "body", "color": INDIGO},
     "hero_sub": {"font": "caption", "color": INDIGO},
-    "hero_num": {"font": "numeral", "color": INDIGO, "text_align": "end"},
+    "hero_num": {"font": "numeral", "color": INDIGO, "text-align": "end"},
     "exp": {"color": GREEN}, "imp": {"color": RED},
-    "cart": {"background_color": PAPER_HI, "border_color": PRUSSIAN, "border_width": 1, "padding": 2},
-    "cart_v": {"font": "label", "color": INDIGO, "text_align": "end"},
+    "cart": {"background-color": PAPER_HI, "border-color": PRUSSIAN, "border-width": 1, "padding": 2},
+    "cart_v": {"font": "label", "color": INDIGO, "text-align": "end"},
     "cart_u": {"font": "caption", "color": PRUSSIAN},
-    "fe": {"stroke_color": PRUSSIAN, "stroke_width": 2},
-    "fe_head": {"fill_color": PRUSSIAN, "stroke_color": FOAM, "stroke_width": 1},
-    "fcase": {"stroke_color": FOAM, "stroke_width": 5}, "cmed": {"stroke_width": 7}, "cthick": {"stroke_width": 11},
-    "fh": {"stroke_color": HEATC, "stroke_width": 2},
-    "fh_head": {"fill_color": HEATC, "stroke_color": FOAM, "stroke_width": 1},
-    "fmed": {"stroke_width": 4}, "fthick": {"stroke_width": 7},
-    "cable": {"stroke_color": INDIGO, "stroke_width": 2},
+    "fe": {"stroke-color": PRUSSIAN, "stroke-width": 2},
+    "fe_head": {"fill-color": PRUSSIAN, "stroke-color": FOAM, "stroke-width": 1},
+    "fcase": {"stroke-color": FOAM, "stroke-width": 5}, "cmed": {"stroke-width": 7}, "cthick": {"stroke-width": 11},
+    "fh": {"stroke-color": HEATC, "stroke-width": 2},
+    "fh_head": {"fill-color": HEATC, "stroke-color": FOAM, "stroke-width": 1},
+    "fmed": {"stroke-width": 4}, "fthick": {"stroke-width": 7},
+    "cable": {"stroke-color": INDIGO, "stroke-width": 2},
 }
 
 doc = {"lumilang": 1, "id": "hokusai_house", "classes": classes,

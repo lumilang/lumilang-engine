@@ -4,41 +4,41 @@
   "classes": {
     "cap": { "font": "caption", "color": "muted" },
     "chip_a": {
-      "background_color": "fg",
-      "fill_color": "fg",
+      "background-color": "fg",
+      "fill-color": "fg",
       "opacity": 62,
-      "border_radius": "0.3mm"
+      "border-radius": "0.3mm"
     },
     "chip_b": {
-      "background_color": "muted",
-      "fill_color": "muted",
+      "background-color": "muted",
+      "fill-color": "muted",
       "opacity": 70,
-      "border_radius": "0.3mm"
+      "border-radius": "0.3mm"
     },
     "chip_c": {
-      "background_color": "bg",
-      "fill_color": "bg",
+      "background-color": "bg",
+      "fill-color": "bg",
       "opacity": 60,
-      "border_radius": "0.3mm"
+      "border-radius": "0.3mm"
     },
     "chip_d": {
-      "background_color": "heat",
-      "fill_color": "heat",
+      "background-color": "heat",
+      "fill-color": "heat",
       "opacity": 55,
-      "border_radius": "0.3mm"
+      "border-radius": "0.3mm"
     },
-    "brass": { "stroke_color": "light", "stroke_width": "0.7mm", "opacity": 75 },
-    "brass_lit": { "stroke_color": "fg", "stroke_width": "0.2mm", "opacity": 35 },
-    "brass_shade": { "stroke_color": "bg", "stroke_width": "0.3mm", "opacity": 45 },
+    "brass": { "stroke-color": "light", "stroke-width": "0.7mm", "opacity": 75 },
+    "brass_lit": { "stroke-color": "fg", "stroke-width": "0.2mm", "opacity": 35 },
+    "brass_shade": { "stroke-color": "bg", "stroke-width": "0.3mm", "opacity": 45 },
     "well_floor": {
-      "background_color": "bg",
-      "gradient_to": "surface_2",
-      "gradient_direction": "to_bottom",
-      "border_radius": "0.4mm"
+      "background-color": "bg",
+      "gradient-to": "surface-2",
+      "gradient-direction": "to-bottom",
+      "border-radius": "0.4mm"
     },
-    "well_shade": { "background_color": "bg", "opacity": 55 },
-    "well_lip": { "background_color": "fg", "opacity": 30 },
-    "well_haze": { "background_color": "bg", "opacity": 16 },
+    "well_shade": { "background-color": "bg", "opacity": 55 },
+    "well_lip": { "background-color": "fg", "opacity": 30 },
+    "well_haze": { "background-color": "bg", "opacity": 16 },
     "cut_label_fg": { "font": "label", "color": "fg" },
     "echo_label": { "font": "label", "color": "fg", "opacity": 28 }
   },
@@ -55,7 +55,7 @@
         "at": [50, 50],
         "padding": 0,
         "cache": true,
-        "style": { "background_color": "surface_3", "fill_grain": 9, "fill_seed": 5 },
+        "style": { "background-color": "surface-3", "fill-grain": 9, "fill-seed": 5 },
         "children": [
           {
             "type": "shapes",
@@ -570,14 +570,14 @@
                 "width": "100%",
                 "height": "100%",
                 "points": [[0, 41], [100, 41], [100, 15], [0, 15]],
-                "style": { "fill_color": "fg", "opacity": 5 }
+                "style": { "fill-color": "fg", "opacity": 5 }
               },
               {
                 "type": "polygon",
                 "width": "100%",
                 "height": "100%",
                 "points": [[0, 31], [100, 31], [100, 25], [0, 25]],
-                "style": { "fill_color": "fg", "opacity": 4 }
+                "style": { "fill-color": "fg", "opacity": 4 }
               }
             ]
           }
@@ -759,9 +759,9 @@
                                 "width": "36mm",
                                 "height": "14mm",
                                 "style": {
-                                  "background_color": "bg",
+                                  "background-color": "bg",
                                   "opacity": 16,
-                                  "border_radius": "0.4mm",
+                                  "border-radius": "0.4mm",
                                   "while": [{ "state": "pressed", "opacity": 0 }]
                                 }
                               },
@@ -771,9 +771,9 @@
                                 "width": "35.1mm",
                                 "height": "13.1mm",
                                 "style": {
-                                  "background_color": "bg",
+                                  "background-color": "bg",
                                   "opacity": 45,
-                                  "border_radius": "0.4mm",
+                                  "border-radius": "0.4mm",
                                   "while": [{ "state": "pressed", "opacity": 0 }]
                                 }
                               },
@@ -783,9 +783,9 @@
                                 "width": "35.1mm",
                                 "height": "13.1mm",
                                 "style": {
-                                  "background_color": "surface_1",
-                                  "border_radius": "0.4mm",
-                                  "while": [{ "state": "pressed", "background_color": "muted" }]
+                                  "background-color": "surface-1",
+                                  "border-radius": "0.4mm",
+                                  "while": [{ "state": "pressed", "background-color": "muted" }]
                                 }
                               },
                               {
@@ -794,10 +794,10 @@
                                 "width": "34.8mm",
                                 "height": "12.8mm",
                                 "style": {
-                                  "background_color": "muted",
-                                  "border_radius": "0.4mm",
+                                  "background-color": "muted",
+                                  "border-radius": "0.4mm",
                                   "while": [
-                                    { "state": "pressed", "background_color": "surface_1" }
+                                    { "state": "pressed", "background-color": "surface-1" }
                                   ]
                                 }
                               },
@@ -807,12 +807,12 @@
                                 "width": "34.6mm",
                                 "height": "12.6mm",
                                 "style": {
-                                  "gradient_to": "surface_2",
-                                  "background_color": "surface_3",
-                                  "gradient_direction": "to_bottom",
-                                  "border_radius": "0.4mm",
+                                  "gradient-to": "surface-2",
+                                  "background-color": "surface-3",
+                                  "gradient-direction": "to-bottom",
+                                  "border-radius": "0.4mm",
                                   "while": [
-                                    { "state": "pressed", "background_color": "surface_2" }
+                                    { "state": "pressed", "background-color": "surface-2" }
                                   ]
                                 }
                               }
@@ -831,7 +831,7 @@
                                 "at": [50, 50.71],
                                 "width": "35.1mm",
                                 "height": "13.1mm",
-                                "style": { "background_color": "muted", "border_radius": "0.4mm" }
+                                "style": { "background-color": "muted", "border-radius": "0.4mm" }
                               },
                               {
                                 "type": "box",
@@ -839,8 +839,8 @@
                                 "width": "34.8mm",
                                 "height": "12.8mm",
                                 "style": {
-                                  "background_color": "surface_1",
-                                  "border_radius": "0.4mm"
+                                  "background-color": "surface-1",
+                                  "border-radius": "0.4mm"
                                 }
                               },
                               {
@@ -849,10 +849,10 @@
                                 "width": "34.6mm",
                                 "height": "12.6mm",
                                 "style": {
-                                  "background_color": "surface_2",
-                                  "border_radius": "0.4mm",
-                                  "fill_grain": 4,
-                                  "fill_seed": 3
+                                  "background-color": "surface-2",
+                                  "border-radius": "0.4mm",
+                                  "fill-grain": 4,
+                                  "fill-seed": 3
                                 }
                               },
                               {
@@ -860,7 +860,7 @@
                                 "at": [50, 85],
                                 "width": "12.29mm",
                                 "height": "0.5mm",
-                                "style": { "background_color": "light", "border_radius": 256 }
+                                "style": { "background-color": "light", "border-radius": 256 }
                               }
                             ]
                           },

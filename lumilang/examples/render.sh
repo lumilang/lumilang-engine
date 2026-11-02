@@ -50,8 +50,8 @@ for name in "$@"; do
                     | node "$ROOT/node_modules/.bin/lumilang-format" --stdin json > "$inlined"
                 doc=$inlined
             fi
-            # A kebab-case key or value is the checker's to convert (FMT-25): draw the panel's format. The renderer reads only that.
-            if grep -Eq '"[A-Za-z0-9]+(-[A-Za-z0-9]+)+"[[:space:]]*:|:[[:space:]]*"[a-z0-9]+(-[a-z0-9]+)+"' "$doc"; then
+            # Paint on a node is the checker's to move (FMT-25): the renderer reads only `style`.
+            if python3 "$ROOT/lumilang/panelformat.py" "$doc"; then
                 node --no-warnings "$ROOT/node_modules/.bin/lumilangcheck" "$doc" --emit > "$emitted" || {
                     echo "render.sh: lumilangcheck refuses $src; fix it before drawing it" >&2; exit 1; }
                 doc=$emitted

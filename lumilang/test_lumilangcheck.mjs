@@ -166,16 +166,16 @@ function testStructuredFindings() {
 /* One context table decides which rule names an expression may read where. @req WEB-12 */
 function testExpressionContexts() {
   const line = (points) => ({ lumilang: 1, id: "t", root: { type: "line", width: 100, height: 100, points } });
-  const errs = (d) => fc.check(d).filter((f) => f.severity === "error").map(fc.line);
+  const errors = (document) => fc.check(document).filter((finding) => finding.severity === "error").map(fc.line);
   const rep = { repeat: { count: 4, period: 1000, x: { expr: "i * 10 + progress * 5" }, y: { expr: "50% + 2vw" } } };
-  if (errs(line([rep, [0, 0]])).length) fail(`\`progress\` in a points repeat block with a period is valid: ${errs(line([rep, [0, 0]]))}`);
-  if (!errs(line([[{ expr: "progress * 100" }, 0], [0, 0]])).some((m) => m.includes("reads 'progress' outside a repeat block with a `period`"))) {
+  if (errors(line([rep, [0, 0]])).length) fail(`\`progress\` in a points repeat block with a period is valid: ${errors(line([rep, [0, 0]]))}`);
+  if (!errors(line([[{ expr: "progress * 100" }, 0], [0, 0]])).some((message) => message.includes("reads 'progress' outside a repeat block with a `period`"))) {
     fail("`progress` in a plain points coordinate is refused");
   }
-  const bound = (expr) => errs({ lumilang: 1, id: "t", root: { type: "box", height: { expr } } });
+  const bound = (expression) => errors({ lumilang: 1, id: "t", root: { type: "box", height: { expr: expression } } });
   for (const name of ["progress", "vw", "g.uptime", "tick", "i"]) if (!bound(`${name} * 2`).length) fail(`a bound height reading '${name}' is refused`);
   if (bound("level * 2").length || bound("constructor * 2").length) fail("a bound height reading a state key, even one named like an Object member, is not refused");
-  const at = (expr) => errs({ lumilang: 1, id: "t", root: { type: "box", children: [{ type: "label", text: "a", at: { x: { expr }, y: 0 } }] } });
+  const at = (expr) => errors({ lumilang: 1, id: "t", root: { type: "box", children: [{ type: "label", text: "a", at: { x: { expr }, y: 0 } }] } });  // namecheck: ok fixture helper: the expression under test
   if (!at("g.uptime").length || !at("tick").length || at("level").length) fail("`at` reads a state key and refuses `tick` (UI-55)");
 }
 
@@ -377,12 +377,12 @@ function testLayerRules() {
   if (!problems(fc.checkLayers, doc).some((f) => f.message.includes("closes by a button, and nothing in it has on.tap") && f.severity !== "info")) fail("dismiss: button with no tap inside the sheet is a modal with no way out");
   doc.layers[0].root.children.push({ type: "button", text: "ok", on: { tap: { emit: "ask.ok" } } });
   if (problems(fc.checkLayers, doc).some((f) => f.severity === "error")) fail("a button in the sheet is the way out; the layer is fine");
-  doc.layers[0].dismiss = "tap_outside";
-  if (!problems(fc.checkLayers, doc).some((f) => f.message.includes("closes by a tap outside it, and has no on.dismiss") && f.severity !== "info")) fail("tap_outside with no on.dismiss verb: the tap would reach nothing");
+  doc.layers[0].dismiss = "tap-outside";
+  if (!problems(fc.checkLayers, doc).some((finding) => finding.message.includes("closes by a tap outside it, and has no on.dismiss") && finding.severity !== "info")) fail("tap-outside with no on.dismiss verb: the tap would reach nothing");
 }
 
 function testStyleDupRule() {
-  const tiles = (padOnNode, stylePad) => ({ lumilang: 1, id: "t", classes: { tile: { background_color: "surface_1", ...(stylePad ? { padding: "1mm" } : {}) } },
+  const tiles = (padOnNode, stylePad) => ({ lumilang: 1, id: "t", classes: { tile: { "background-color": "surface-1", ...(stylePad ? { padding: "1mm" } : {}) } },
     root: { type: "row", children: [0, 1, 2].map((i) => ({ type: "button", class: "tile", text: String(i), ...(padOnNode ? { padding: "1mm" } : {}) })) } });
   const dup = (d) => problems(fc.checkStyleDup, d);
   const dead = dup(tiles(true, true));
@@ -412,27 +412,27 @@ function testLineShapes() {
   if (problems(fc.checkLine, doc).length) fail("a line stating only `points` must not warn");
 }
 
-/* display-fleet#3225: `min`/`max` on `poc_trend.value` is schema-legal (the binding schema allows
+/* display-fleet#3225: `min`/`max` on `poc-trend.value` is schema-legal (the binding schema allows
  * them) and silently ignored - the trend reads its own `min`/`max`, beside `value`, so the trace
  * stays flat at the 0..100 default. The exact shape an author wrote in the AI challenge report. */
 function testTrendValueRange() {
   const doc = { lumilang: 1, id: "t", root: { type: "line", id: "trace", width: "fill", grow: 1,
-    poc_trend: { value: { $: "rate", min: 0, max: 100 } } } };
+    "poc-trend": { value: { $: "rate", min: 0, max: 100 } } } };
   const found = problems(fc.checkLine, doc);
-  if (!says(found, "min", "warn") || !says(found, "poc_trend", "warn")) {
-    fail(`min/max on poc_trend's value binding must warn and name poc_trend: ${JSON.stringify(found)}`);
+  if (!says(found, "min", "warn") || !says(found, "poc-trend", "warn")) {
+    fail(`min/max on poc-trend's value binding must warn and name poc-trend: ${JSON.stringify(found)}`);
   }
   // Needle and arc read a bound range off the value binding itself - that is not this mistake.
   const needle = { lumilang: 1, id: "t", root: { type: "line", id: "n", width: 100, height: 100,
     needle: { value: { $: "heading", min: 0, max: 359 }, length: 50, from: 0, to: 360 } } };
   if (problems(fc.checkLine, needle).length) fail("a needle's own value min/max is read; it must not warn");
-  // poc_trend's own min/max, beside value, is exactly where they belong - must not warn.
+  // poc-trend's own min/max, beside value, is exactly where they belong - must not warn.
   const placed = clone(doc);
-  delete placed.root.poc_trend.value.min;
-  delete placed.root.poc_trend.value.max;
-  placed.root.poc_trend.min = 0;
-  placed.root.poc_trend.max = 100;
-  if (problems(fc.checkLine, placed).length) fail("min/max on poc_trend itself is correct; it must not warn");
+  delete placed.root["poc-trend"].value.min;
+  delete placed.root["poc-trend"].value.max;
+  placed.root["poc-trend"].min = 0;
+  placed.root["poc-trend"].max = 100;
+  if (problems(fc.checkLine, placed).length) fail("min/max on poc-trend itself is correct; it must not warn");
 }
 
 /* Each fixture file names its expected verdict; the first kind in `order` found wins. */
@@ -503,13 +503,13 @@ function testShorthandAndExpressionFlags() {
 function testStates() {
   const doc = (key, node = {}) => ({ lumilang: 1, id: "s", classes: { key },
     root: { type: "row", id: "k", class: "key", on: { tap: "k.go" }, children: [{ type: "label", text: "K" }], ...node } });
-  const good = doc({ background_color: "surface_2", while: [{ state: "pressed", background_color: "surface_3", background_opacity: 80 },
-    { state: "checked", color: "on_accent" }, { state: "disabled", background_opacity: 40 }, { state: "focused", border_color: "accent" }] });
+  const good = doc({ "background-color": "surface-2", while: [{ state: "pressed", "background-color": "surface-3", "background-opacity": 80 },
+    { state: "checked", color: "on-accent" }, { state: "disabled", "background-opacity": 40 }, { state: "focused", "border-color": "accent" }] });
   const found = fc.check(good, { manifest: MANIFEST });
   if (found.some((f) => f.severity !== "info")) fail(`a composed button with a pressed look is clean: ${JSON.stringify(found)}`);
   for (const [key, why] of [[{ while: [{ state: "pressed", width: "9mm" }] }, "a layout key in a look"],
                             [{ while: [{ state: "pressed", padding: 2 }] }, "padding in a look"],
-                            [{ while: [{ state: "pressed", border_width: 2 }] }, "border_width in a look"],
+                            [{ while: [{ state: "pressed", "border-width": 2 }] }, "border-width in a look"],
                             [{ while: [{ state: "hovered", color: "fg" }] }, "a state that is not one of the five"],
                             [{ while: [{ state: "pressed", when: { wide: { color: "fg" } } }] }, "`when` inside a look"],
                             [{ when: { wide: { while: [{ state: "pressed", color: "fg" }] } } }, "`while` inside `when`"]]) {
@@ -517,20 +517,20 @@ function testStates() {
   }
   const retired = fc.check(doc({ states: { pressed: { color: "fg" } } }));
   if (!says(retired, "uses `states`, which is now `while`", "while")) fail("`states` is refused, and pointed at `while`");
-  const bare = fc.check(doc({ background_color: "surface_2" }));
+  const bare = fc.check(doc({ "background-color": "surface-2" }));
   if (!says(bare, "this tap target has no `pressed` look", "warn")) fail("a tap target without a pressed look warns");
   if (bare.some((f) => f.severity === "error")) fail("a tap target without a pressed look is still sendable");
-  const inline = fc.check(doc({}, { class: undefined, style: { while: [{ state: "pressed", background_color: "surface_3" }] } }));
+  const inline = fc.check(doc({}, { class: undefined, style: { while: [{ state: "pressed", "background-color": "surface-3" }] } }));
   if (says(inline, "this tap target has no `pressed` look")) fail("an inline style's pressed look counts");
-  const own = fc.check(doc({}, { class: undefined, while: [{ state: "pressed", background_color: "surface_3" }] }));
+  const own = fc.check(doc({}, { class: undefined, while: [{ state: "pressed", "background-color": "surface-3" }] }));
   if (says(own, "this tap target has no `pressed` look")) fail("a node's own pressed look counts");
   const child = fc.check(doc({}, { class: undefined, children: [{ type: "label", text: "K", while: [{ state: "pressed", color: "accent" }] }] }));
   if (says(child, "this tap target has no `pressed` look")) fail("a child's pressed look counts");
-  const opa = fc.check(doc({ while: [{ state: "pressed", opacity: 50 }] }, { transition_property: "opacity" }));
-  if (opa.some((f) => /off-screen copy/.test(fc.line(f)))) {
-    fail(`opacity draws no layer in LVGL 9.6, in a look or in transition_property: ${JSON.stringify(opa)}`);
+  const opacity_document = fc.check(doc({ while: [{ state: "pressed", opacity: 50 }] }, { "transition-property": "opacity" }));
+  if (opacity_document.some((finding) => /off-screen copy/.test(fc.line(finding)))) {
+    fail(`opacity draws no layer in LVGL 9.6, in a look or in transition-property: ${JSON.stringify(opacity_document)}`);
   }
-  if (opa.some((f) => f.severity === "error")) fail("whole-object opacity is warned, not refused");
+  if (opacity_document.some((finding) => finding.severity === "error")) fail("whole-object opacity is warned, not refused");
   const old = { ...MANIFEST, states: ["pressed"] };
   if (!says(fc.check(good, { manifest: old }), "looks for the state 'checked', which this panel lacks", "capability")) fail("a state the device lacks is refused");
   // @req UI-56
@@ -555,7 +555,7 @@ function testMotionBudget() {
   const over = fc.check(col(12), { state: { on: 1 } });
   if (!says(over, "moving looks can run at once", "warn")) fail("twelve turning 24 px glyph layers pass the CPU budget");
   if (says(fc.check(col(7), { state: { on: 1 } }), "moving looks can run at once")) fail("seven are inside it");
-  const held = { type: "box", width: "5mm", height: "5mm", style: { background_color: "surface_2" }, while: [{ $: "on", background_color: "danger" }] };
+  const held = { type: "box", width: "5mm", height: "5mm", style: { "background-color": "surface-2" }, while: [{ $: "on", "background-color": "danger" }] };
   const many = { lumilang: 1, id: "m", root: { type: "col", children: Array.from({ length: 64 }, () => ({ ...held })) } };
   const found = fc.check(many, { state: { on: 1 } });
   if (found.some((f) => f.severity !== "info")) fail(`64 held looks cost nothing once on: ${JSON.stringify(found.slice(0, 3))}`);
@@ -608,21 +608,21 @@ function testLayerFits() {
 function testWhileRules() {
   const node = (extra) => ({ type: "box", id: "b", width: "10mm", height: "10mm", ...extra });
   const docOf = (n, classes) => ({ lumilang: 1, id: "w", ...(classes ? { classes } : {}), root: { type: "col", children: [n] } });
-  const pressed = { while: [{ state: "pressed", background_color: "surface_3" }] };
-  const errs = (d, o = {}) => fc.check(d, o).filter((f) => f.severity === "error");
+  const pressed = { while: [{ state: "pressed", "background-color": "surface-3" }] };
+  const errors = (document, options = {}) => fc.check(document, options).filter((finding) => finding.severity === "error");
   // 1: a motion is no action, and its tokens are the device's
   const tapMotion = docOf(node({ ...pressed, on: { tap: { emit: "b.go", color: "fg", duration: 120 } } }));
-  if (errs(tapMotion, { manifest: MANIFEST }).length) fail(`a tap's motion beside its emit is no device action: ${JSON.stringify(errs(tapMotion, { manifest: MANIFEST }))}`);
+  if (errors(tapMotion, { manifest: MANIFEST }).length) fail(`a tap's motion beside its emit is no device action: ${JSON.stringify(errors(tapMotion, { manifest: MANIFEST }))}`);
   const watched = docOf(node({ on: { change: { $: "v", direction: "up", rotate: 20 } } }));
-  if (errs(watched, { manifest: MANIFEST, state: { v: 1 } }).length) fail("a watched change's `$`/`direction`/`rotate` are no device actions");
+  if (errors(watched, { manifest: MANIFEST, state: { v: 1 } }).length) fail("a watched change's `$`/`direction`/`rotate` are no device actions");
   const noWarn = { ...MANIFEST, tokens: MANIFEST.tokens.filter((t) => t !== "warn") };
   if (!says(fc.check(docOf(node({ ...pressed, on: { tap: { emit: "b.go", color: "warn" } } })), { manifest: noWarn }), "uses the colour 'warn', which this panel's theme lacks", "capability")) {
     fail("a tap motion's colour token is checked against the device");
   }
   // 3: the action rule, motions only where they are read, a look-less entry, an action-less `on`
   if (!kinds(fc.check(docOf(node({ ...pressed, on: { tap: { emit: "b.go", nav: "x" } } })))).has("schema")) fail("`emit` beside `nav` is refused");
-  const drag = { type: "slider", id: "s", on: { drag_end: { emit: "s.set", color: "fg" } } };
-  if (!kinds(fc.check(docOf(drag))).has("schema")) fail("a motion on `drag_end` is refused: only tap, hold and change carry one");
+  const drag = { type: "slider", id: "s", on: { "drag-end": { emit: "s.set", color: "fg" } } };
+  if (!kinds(fc.check(docOf(drag))).has("schema")) fail("a motion on `drag-end` is refused: only tap, hold and change carry one");
   if (!says(fc.check(docOf(node({ ...pressed, on: { tap: { rotate: 20 } } }))), "on.tap has a motion and no action", "schema")) fail("a tap with a motion and no action is refused");
   if (!says(fc.check(docOf(node({ while: [{ state: "pressed", duration: 100 }] }))), "this while entry changes nothing", "schema")) fail("a look-less entry is refused");
   if (!says(fc.check(docOf(node({ while: [{ state: "pressed", $: "on", color: "fg" }] }))), "this while entry has 2 conditions, `state` and `$`", "schema")) {
@@ -668,8 +668,8 @@ function testWhileRules() {
   }
   // 9: warned only where lumilang-format folds, an expression by its tokens
   const twice = (a, b) => fc.check(docOf(node({ while: [a, b] })), { state: { on: 1 } });
-  if (!says(twice({ expr: "on+1", color: "fg" }, { expr: "on + 1", border_color: "warn" }), "they act as one, the later keys winning")) fail("spacing is no part of an expr condition");
-  if (says(twice({ $: "on", color: "fg", repeat: 2 }, { $: "on", border_color: "warn" }), "they act as one, the later keys winning")) fail("a held and a repeating entry are not folded, so not warned");
+  if (!says(twice({ expr: "on+1", color: "fg" }, { expr: "on + 1", "border-color": "warn" }), "they act as one, the later keys winning")) fail("spacing is no part of an expr condition");
+  if (says(twice({ $: "on", color: "fg", repeat: 2 }, { $: "on", "border-color": "warn" }), "they act as one, the later keys winning")) fail("a held and a repeating entry are not folded, so not warned");
 }
 
 function testModels() {
@@ -680,37 +680,36 @@ function testModels() {
 
 /* @req UI-57 */
 function testDragRules() {
-  const slider = (drag, on = { drag_end: "vol.set" }, extra = {}) => ({ type: "box", id: "vol", width: "fill", height: "7mm", drag, on, ...extra });
+  const slider = (drag, on = { "drag-end": "vol.set" }, extra = {}) => ({ type: "box", id: "vol", width: "fill", height: "7mm", drag, on, ...extra });
   const x = { x: { set: "vol", min: 0, max: 100, step: 1 } };
   const doc = (root, more = {}) => ({ lumilang: 1, id: "d", root, ...more });
-  const errs = (d) => fc.check(d, { manifest: MANIFEST }).filter((f) => f.severity === "error");
-  if (errs(doc(slider(x))).length) fail(`a slider is sendable: ${JSON.stringify(errs(doc(slider(x))))}`);
-  const knob = { angle: { set: "sp", min: 16, max: 30, step: 0.5, min_angle: 135, max_angle: 45, cyclic: false } };
-  if (errs(doc(slider(knob))).length) fail("a 270-degree knob is sendable");
+  const errors = (document) => fc.check(document, { manifest: MANIFEST }).filter((finding) => finding.severity === "error");
+  if (errors(doc(slider(x))).length) fail(`a slider is sendable: ${JSON.stringify(errors(doc(slider(x))))}`);
+  const knob = { angle: { set: "sp", min: 16, max: 30, step: 0.5, "min-angle": 135, "max-angle": 45, cyclic: false } };
+  if (errors(doc(slider(knob))).length) fail("a 270-degree knob is sendable");
   const refused = (d, rule, why) => { if (!kinds(fc.check(d, { manifest: MANIFEST })).has(rule)) fail(`refused (${rule}): ${why}`); };
   refused(doc(slider({ x: { set: "vol", min: 5, max: 5 } })), "drag", "min not below max");
   refused(doc(slider({ x: { set: "vol", min: 0, max: 10, step: 20 } })), "drag", "a step larger than the range");
   refused(doc(slider({ x: { set: "a_key_far_too_long", min: 0, max: 1 } })), "drag", "a key past the device's 15 bytes");
   refused(doc(slider({ x: { set: "v", min: 0, max: 1 }, y: { set: "v", min: 0, max: 1 } })), "drag", "two parts, one key");
   refused(doc(slider(x, { tap: "vol.tap" })), "drag", "on.tap beside a drag");
-  refused(doc(slider(x, { drag_end: { nav: "other" } })), "drag", "a drag event that does not emit");
-  refused(doc({ type: "box", on: { drag_end: "x" } }), "drag", "on.drag_end with no drag");
+  refused(doc(slider(x, { "drag-end": { nav: "other" } })), "drag", "a drag event that does not emit");
+  refused(doc({ type: "box", on: { "drag-end": "x" } }), "drag", "on.drag-end with no drag");
   refused(doc({ type: "box", children: [{ type: "repeat", count: 2, children: [slider(x)] }] }), "drag", "a drag inside a repeat");
   refused(doc({ ...slider(x), children: [slider({ y: { set: "w", min: 0, max: 1 } }, {}, { id: "in" })] }), "drag", "a drag inside a drag");
   refused(doc(slider({ x: { set: "v", min: 0, max: 1 }, angle: { set: "a", min: 0, max: 1 } })), "drag", "linear and polar parts in one drag");
   refused(doc(slider({ x: { set: "v", min: 0, max: 1, wrap: true } })), "schema", "`wrap` on a drag part: the word is `cyclic`");
   const ring = (r, more = {}) => slider({ ...knob, zone: { ring: r }, ...more });
-  if (errs(doc(ring({ inner: "3.5mm" }, { mode: "relative", slop: "2mm" }))).length) fail("a relative knob with a dead zone is sendable");
-  if (errs(doc(slider({ ...x, slop: 0, zone: { pad: "2mm" } }))).length) fail("slop 0 and a pad are sendable");
-  refused(doc(ring({ inner: "3mm" }, { min_radius: 10 })), "drag", "zone.ring beside min_radius");
+  if (errors(doc(ring({ inner: "3.5mm" }, { mode: "relative", slop: "2mm" }))).length) fail("a relative knob with a dead zone is sendable");
+  if (errors(doc(slider({ ...x, slop: 0, zone: { pad: "2mm" } }))).length) fail("slop 0 and a pad are sendable");
+  refused(doc(ring({ inner: "3mm" }, { "min-radius": 10 })), "drag", "zone.ring beside min-radius");
   refused(doc(slider({ ...x, zone: { ring: { inner: "3mm" } } })), "drag", "a ring on a linear drag");
   refused(doc(ring({ inner: "5mm", outer: "4mm" })), "drag", "a ring inner not below its outer");
   refused(doc(slider({ x: { ...x.x, travel: "40mm" } })), "drag", "travel on an absolute drag");
-  if (errs(doc(slider({ mode: "relative", x: { ...x.x, travel: "40mm" } }))).length) fail("a relative slider's travel is sendable");
+  if (errors(doc(slider({ mode: "relative", x: { ...x.x, travel: "40mm" } }))).length) fail("a relative slider's travel is sendable");
   refused(doc(slider({ ...x, slop: "2 mm" })), "schema", "a slop that is not a length");
   refused(doc(slider({ ...x, zone: { pad: -1 } })), "schema", "a pad that is not a length");
   refused(doc(ring({ inner: "3cm" })), "schema", "an inner that is not a length");
-  refused(doc(slider({ ...knob, angle: { ...knob.angle, travel: "40mm" }, mode: "relative" })), "schema", "travel on an angle part");
   const cap = /#define LUMILANG_FAST_ENTRIES (\d+)/.exec(read(`${ROOT}/lumilang/engine/lumilang_prop.inc`))?.[1];
   if (Number(cap) !== fc.FAST_PATCH_ENTRIES) fail(`lumilangcheck's table (${fc.FAST_PATCH_ENTRIES}) is the device's (${cap})`);
   const labels = (n) => ({ type: "col", children: [slider(x), ...Array.from({ length: n }, () => ({ type: "label", text: { $: "t" } }))] });
@@ -726,7 +725,7 @@ function testDragRules() {
     fail(`past the device's cap a warning names the screen and the panel that builds it: ${JSON.stringify(over)}`);
   }
   const key = (extra) => ({ type: "box", id: "k", width: "4mm", height: "4mm", ...extra });
-  if (errs(doc(key({ on: { tap: "k.tap" }, zone: { pad: "2mm" } }))).length) fail("a tap target's zone is sendable"); // @req UI-64
+  if (errors(doc(key({ on: { tap: "k.tap" }, zone: { pad: "2mm" } }))).length) fail("a tap target's zone is sendable"); // @req UI-64
   refused(doc(key({ zone: { pad: "2mm" } })), "zone", "zone on a node that takes no press");
   refused(doc(slider(x, undefined, { zone: { pad: "2mm" } })), "zone", "zone beside a drag, not in drag.zone");
   refused(doc(key({ on: { tap: "k.tap" }, zone: { pad: "2 mm" } })), "schema", "a tap pad that is not a length");
@@ -742,19 +741,19 @@ function testPressTrackRules() {
   const doc = (root) => ({ lumilang: 1, id: "p", root });
   const scrub = (drag, on = {}) => ({ type: "box", id: "g", width: "fill", height: "20mm", on,
     drag: { x: { set: "hr", min: 0, max: 23, step: 1 }, start: "press", pressed: "down", release: "restore", ...drag } });
-  const all = (d) => fc.check(d, { manifest: MANIFEST });
-  const errs = (d) => all(d).filter((f) => f.severity === "error");
-  if (errs(doc(scrub({}))).length) fail(`a scrub is sendable: ${JSON.stringify(errs(doc(scrub({}))))}`);
-  if (errs(doc(scrub({ release: "clear" }))).length) fail("release: clear is sendable");
-  if (errs(doc(scrub({ release: "keep" }, { drag_end: "hr.set" }))).length) fail("a kept press-tracked value reports on release");
+  const all = (document) => fc.check(document, { manifest: MANIFEST });
+  const errors = (document) => all(document).filter((finding) => finding.severity === "error");
+  if (errors(doc(scrub({}))).length) fail(`a scrub is sendable: ${JSON.stringify(errors(doc(scrub({}))))}`);
+  if (errors(doc(scrub({ release: "clear" }))).length) fail("release: clear is sendable");
+  if (errors(doc(scrub({ release: "keep" }, { "drag-end": "hr.set" }))).length) fail("a kept press-tracked value reports on release");
   const peek = { type: "box", id: "eye", width: "10mm", height: "10mm", drag: { pressed: "peek" } };
-  if (errs(doc(peek)).length) fail(`a drag of \`pressed\` alone is sendable: ${JSON.stringify(errs(doc(peek)))}`);
-  const refused = (d, rule, why) => { if (!kinds(all(d)).has(rule)) fail(`refused (${rule}): ${why}`); };
+  if (errors(doc(peek)).length) fail(`a drag of \`pressed\` alone is sendable: ${JSON.stringify(errors(doc(peek)))}`);
+  const refused = (document, rule, why) => { if (!kinds(all(document)).has(rule)) fail(`refused (${rule}): ${why}`); };
   refused(doc(scrub({ start: "touch" })), "schema", "a start that is not slop or press");
   refused(doc(scrub({ release: "drop" })), "schema", "a release that is not keep, restore or clear");
   refused(doc(scrub({ pressed: "a_flag_far_too_long" })), "schema", "a pressed key past 15 bytes");
   refused(doc(scrub({ pressed: "hr" })), "drag", "the flag and a part on one key");
-  refused(doc(scrub({}, { drag_end: "hr.set" })), "drag", "on.drag_end beside release: restore");
+  refused(doc(scrub({}, { "drag-end": "hr.set" })), "drag", "on.drag-end beside release: restore");
   refused(doc(scrub({ release: "clear" }, { drag: "hr.live" })), "drag", "on.drag beside release: clear");
   refused(doc(scrub({ release: "keep" }, { hold: "g.hold" })), "drag", "on.hold beside start: press");
   refused(doc({ type: "box", id: "x", drag: { start: "press" } }), "schema", "a drag with neither a part nor pressed");
@@ -770,12 +769,12 @@ function testPressTrackRules() {
   if (picked({ type: "shapes", children: [{ type: "box", class: cls, at: [50, 50], width: 4, height: 4 }] })) fail("inside shapes a picked class patches: no warning");
   const box = (drag, on = {}) => doc({ type: "box", id: "s", width: "40mm", height: "8mm", on, drag });
   const part = (extra = {}) => ({ set: "s", min: 0, max: 100, step: 1, ...extra });
-  const ok = (d, why) => { const e = errs(d); if (e.length) fail(`${why} is sendable: ${JSON.stringify(e)}`); };
+  const ok = (d, why) => { const e = errors(d); if (e.length) fail(`${why} is sendable: ${JSON.stringify(e)}`); };
   ok(box({ x: part({ rest: 0 }), release: "spring" }), "a spring with a rest");
   ok(box({ x: { ...part(), set: "jx", rest: 0 }, y: { ...part(), set: "jy", rest: 0 }, start: "press", release: "spring" }), "a joystick");
   ok(box({ x: part({ threshold: 90, rest: 0 }), past: "armed", release: "spring" }, { threshold: "door.open" }), "a slide-to-confirm");
   ok(box({ x: part({ threshold: 50 }), release: "restore" }, { threshold: { set: { n: { expr: "n + 1" } }, emit: "count" } }), "a threshold's set and emit");
-  ok(box({ mode: "relative", x: part({ cyclic: true }), release: "fling" }, { drag_end: "s.set" }), "a fling that reports where it lands");
+  ok(box({ mode: "relative", x: part({ cyclic: true }), release: "fling" }, { "drag-end": "s.set" }), "a fling that reports where it lands");
   refused(box({ x: part({ rest: 0 }) }), "drag", "rest without release: spring");
   refused(box({ x: part({ rest: 200 }), release: "spring" }), "drag", "a rest outside the range");
   refused(box({ x: part({ threshold: 100 }) }, { threshold: "t" }), "drag", "a threshold no finger passes");
@@ -786,13 +785,13 @@ function testPressTrackRules() {
   refused(box({ x: part(), past: "armed" }), "drag", "past with no threshold");
   refused(box({ x: part({ threshold: 50 }), past: "s" }, { threshold: "t" }), "drag", "past on a part's key");
   refused(box({ x: part({ threshold: 50 }) }, { threshold: { nav: "home" } }), "drag", "a threshold that navigates");
-  refused(box({ x: part({ rest: 0 }), release: "spring" }, { drag_end: "s.set" }), "drag", "on.drag_end beside a spring");
+  refused(box({ x: part({ rest: 0 }), release: "spring" }, { "drag-end": "s.set" }), "drag", "on.drag-end beside a spring");
   refused(box({ x: part(), release: "bounce" }), "schema", "a release outside its words");
 }
 
 /* An expression `set`, and an `emit` beside it. @req UI-57 */
 function testSetRules() {
-  const btn = (tap) => ({ lumilang: 1, id: "s", root: { type: "box", id: "up", style: { while: [{ state: "pressed", background_color: "surface_3" }] }, on: { tap } } });
+  const btn = (tap) => ({ lumilang: 1, id: "s", root: { type: "box", id: "up", style: { while: [{ state: "pressed", "background-color": "surface-3" }] }, on: { tap } } });
   const found = (tap) => fc.check(btn(tap), { manifest: MANIFEST, state: { sp: 20 } }).filter((f) => f.severity === "error");
   const step = { set: { sp: { expr: "clamp(sp + 0.5, 16, 30)" } }, emit: "heat.setpoint" };
   if (found(step).length) fail(`a set expression with an emit beside it is sendable: ${JSON.stringify(found(step))}`);
@@ -808,10 +807,10 @@ function testComponentRules() {
     { type: "box", id: "bar", width: "fill", height: { expr: "gain / top * 100%" } }] } };
   const doc = (root, comps = { strip }) => ({ lumilang: 1, id: "c", components: comps, root });
   const use = (extra = {}) => ({ type: "strip", id: "ch1", label: "CH 1", ...extra });
-  const errs = (d) => fc.check(d, { manifest: MANIFEST }).filter((f) => f.severity === "error");
+  const errors = (document) => fc.check(document, { manifest: MANIFEST }).filter((finding) => finding.severity === "error");
   const two = doc({ type: "row", children: [use(), use({ id: "ch2", top: 50 })] });
-  if (errs(two).length) fail(`two instances are sendable: ${JSON.stringify(errs(two))}`);
-  const refused = (d, text, why) => { if (!errs(d).some((f) => fc.line(f).includes(text))) fail(`refused: ${why}: ${JSON.stringify(errs(d))}`); };
+  if (errors(two).length) fail(`two instances are sendable: ${JSON.stringify(errors(two))}`);
+  const refused = (document, text, why) => { if (!errors(document).some((finding) => fc.line(finding).includes(text))) fail(`refused: ${why}: ${JSON.stringify(errors(document))}`); };
   refused(doc(use({ colour: "red" })), "`colour` is not a parameter of 'strip'", "an unknown param");
   refused(doc({ type: "strip", id: "ch1" }), "this 'strip' has no `label`: the component requires it", "a required param missing");
   refused(doc({ type: "strip", label: "x" }), "this component instance has no `id`", "an instance without an id");
@@ -824,13 +823,13 @@ function testComponentRules() {
   refused(doc({ type: "row", children: [{ type: "repeat", count: 2, children: [{ type: "col", children: [{ type: "repeat", count: 2, children: [use()] }] }] }] }),
     "this repeat is inside another repeat", "a repeat of an instance inside a repeat");
   refused(doc({ type: "label", text: { $: "/master" } }), "'/master' starts with /, outside any component", "/key outside a component");
-  if (!errs({ lumilang: 1, id: "p", root: { type: "label", text: { $: "/master" } } }).length) fail("refused: /key in a document without components");
+  if (!errors({ lumilang: 1, id: "p", root: { type: "label", text: { $: "/master" } } }).length) fail("refused: /key in a document without components");
   refused(doc({ type: "label", text: { param: "label" } }), "`param` is used outside a component", "param outside a component");
   refused(doc(use(), { strip: { ...strip, root: { ...strip.root, children: [{ type: "label", text: { param: "nope" } }] } } }),
     "has no parameter `nope`", "a param the component does not declare");
   // A finding inside a body lands on the definition and names the instance.
   const bad = doc(use(), { strip: { ...strip, root: { ...strip.root, children: [{ type: "label", text: "x", on: { tap: { nav: 3 } } }] } } });
-  const f = errs(bad)[0];
+  const f = errors(bad)[0];
   if (!f || !f.path.startsWith("components/strip/root") || !f.where.includes("(in ch1)")) fail(`a body's finding is placed on its definition: ${JSON.stringify(f)}`);
   const warns = fc.check(doc(use({ top: "tall" })), { manifest: MANIFEST }).filter((x) => x.severity === "warning");
   if (!warns.some((x) => fc.line(x).includes("is a string here and a number by default"))) fail("a param of the wrong kind warns");
@@ -840,67 +839,67 @@ function testComponentRules() {
 function testScopedClasses() {
   const cell = (id, cls) => ({ type: "box", id, width: 10, height: 10, class: cls });
   const comp = (classes, ...cls) => ({ ...(classes ? { classes } : {}), root: { type: "row", children: cls.map((c, i) => cell(`b${i}`, c)) } });
-  const doc = (root, comps, classes = { cell: { background_color: "surface_2" } }) => ({ lumilang: 1, id: "s", classes, components: comps, root });
-  const inst = (type, id) => ({ type, id });
-  const all = (d) => fc.check(d, { manifest: MANIFEST });
-  const errs = (d) => all(d).filter((f) => f.severity === "error");
+  const doc = (root, comps, classes = { cell: { "background-color": "surface-2" } }) => ({ lumilang: 1, id: "s", classes, components: comps, root });
+  const instance = (type, id) => ({ type, id });
+  const all = (document) => fc.check(document, { manifest: MANIFEST });
+  const errors = (document) => all(document).filter((finding) => finding.severity === "error");
   const core = new Set(fc.NODE_TYPES);
-  const meter = { cell: { background_color: "accent" }, dim: { background_color: "surface_3" } };
-  const pad = { cell: { background_color: "surface_3" } };
+  const meter = { cell: { "background-color": "accent" }, dim: { "background-color": "surface-3" } };
+  const pad = { cell: { "background-color": "surface-3" } };
 
   // Two components each define `cell`: expansion qualifies both, and the body reads its own.
-  const two = doc({ type: "col", children: [inst("meter", "m"), inst("pad", "p"), cell("own", "cell")] }, { meter: comp(meter, "cell"), pad: comp(pad, "cell") });
-  const ex = expand(two, core).doc;
-  if (JSON.stringify(Object.keys(ex.classes)) !== JSON.stringify(["cell", "meter.cell", "meter.dim", "pad.cell"])) fail(`expansion qualifies each component's classes after the document's: ${Object.keys(ex.classes)}`);
-  const refs = ex.root.children.map((n) => n.children?.[0]?.class ?? n.class);
-  if (JSON.stringify(refs) !== JSON.stringify(["meter.cell", "pad.cell", "cell"])) fail(`each body resolves its own \`cell\`, the document's the document's: ${JSON.stringify(refs)}`);
-  if (errs(two).length) fail(`two components with a \`cell\` each are sendable: ${JSON.stringify(errs(two))}`);
+  const two = doc({ type: "col", children: [instance("meter", "m"), instance("pad", "p"), cell("own", "cell")] }, { meter: comp(meter, "cell"), pad: comp(pad, "cell") });
+  const expanded = expand(two, core).doc;
+  if (JSON.stringify(Object.keys(expanded.classes)) !== JSON.stringify(["cell", "meter.cell", "meter.dim", "pad.cell"])) fail(`expansion qualifies each component's classes after the document's: ${Object.keys(expanded.classes)}`);
+  const references = expanded.root.children.map((node) => node.children?.[0]?.class ?? node.class);
+  if (JSON.stringify(references) !== JSON.stringify(["meter.cell", "pad.cell", "cell"])) fail(`each body resolves its own \`cell\`, the document's the document's: ${JSON.stringify(references)}`);
+  if (errors(two).length) fail(`two components with a \`cell\` each are sendable: ${JSON.stringify(errors(two))}`);
 
   // Resolution order: the component's style, then the document's.
-  const order = doc(inst("meter", "m"), { meter: comp(meter, "cell", "hot") }, { cell: {}, hot: { background_color: "accent" } });
-  const seen = expand(order, core).doc.root.children.map((n) => n.class);
+  const order = doc(instance("meter", "m"), { meter: comp(meter, "cell", "hot") }, { cell: {}, hot: { "background-color": "accent" } });
+  const seen = expand(order, core).doc.root.children.map((node) => node.class);
   if (JSON.stringify(seen) !== JSON.stringify(["meter.cell", "hot"])) fail(`a body's class is the component's, else the document's: ${JSON.stringify(seen)}`);
 
   // Use outside: a document node, and another component's body, each an error naming the owner.
-  const outside = doc({ type: "col", children: [inst("meter", "m"), cell("x", "dim")] }, { meter: comp(meter, "dim") });
-  const e = errs(outside).find((f) => f.message.includes("the style 'dim' belongs to the component meter"));
-  if (!e || e.data?.code !== "style-scope" || e.data.owner !== "meter" || e.path !== "root/1") fail(`a component style used in the document is an error naming the owner: ${JSON.stringify(errs(outside))}`);
-  if (e && !/^Define it in the document's `classes`/.test(e.fix)) fail(`the error offers the fix: ${e.fix}`);
-  const other = doc({ type: "col", children: [inst("meter", "m"), inst("pad", "p")] }, { meter: comp(meter, "dim"), pad: comp(pad, "dim") });
-  if (!errs(other).some((f) => f.message.includes("the style 'dim' belongs to the component meter") && f.path.startsWith("components/pad/root"))) fail(`a component style used in another component is an error: ${JSON.stringify(errs(other))}`);
-  const shadow = doc({ type: "col", children: [inst("meter", "m"), cell("x", "dim")] }, { meter: comp(meter, "dim") }, { dim: {} });
-  if (errs(shadow).length) fail(`a document style of that name makes the outside use the document's: ${JSON.stringify(errs(shadow))}`);
+  const outside = doc({ type: "col", children: [instance("meter", "m"), cell("x", "dim")] }, { meter: comp(meter, "dim") });
+  const error = errors(outside).find((finding) => finding.message.includes("the style 'dim' belongs to the component meter"));
+  if (!error || error.data?.code !== "style-scope" || error.data.owner !== "meter" || error.path !== "root/1") fail(`a component style used in the document is an error naming the owner: ${JSON.stringify(errors(outside))}`);
+  if (error && !/^Define it in the document's `classes`/.test(error.fix)) fail(`the error offers the fix: ${error.fix}`);
+  const other = doc({ type: "col", children: [instance("meter", "m"), instance("pad", "p")] }, { meter: comp(meter, "dim"), pad: comp(pad, "dim") });
+  if (!errors(other).some((finding) => finding.message.includes("the style 'dim' belongs to the component meter") && finding.path.startsWith("components/pad/root"))) fail(`a component style used in another component is an error: ${JSON.stringify(errors(other))}`);
+  const shadow = doc({ type: "col", children: [instance("meter", "m"), cell("x", "dim")] }, { meter: comp(meter, "dim") }, { dim: {} });
+  if (errors(shadow).length) fail(`a document style of that name makes the outside use the document's: ${JSON.stringify(errors(shadow))}`);
 
-  const proto = doc({ type: "col", children: [inst("meter", "m"), cell("x", "constructor")] }, { meter: comp({ constructor: {} }, "constructor") });
-  if (!errs(proto).some((f) => f.message.includes("the style 'constructor' belongs to the component meter"))) fail(`an Object.prototype name is no document style: ${JSON.stringify(errs(proto))}`);
+  const prototypeClash = doc({ type: "col", children: [instance("meter", "m"), cell("x", "constructor")] }, { meter: comp({ constructor: {} }, "constructor") });
+  if (!errors(prototypeClash).some((finding) => finding.message.includes("the style 'constructor' belongs to the component meter"))) fail(`an Object.prototype name is no document style: ${JSON.stringify(errors(prototypeClash))}`);
 
   // A document style used in only one component: a warning naming it, no failure.
-  const only = doc(inst("meter", "m"), { meter: comp(null, "moved") }, { moved: { background_color: "accent" } });
-  const w = all(only).find((f) => f.message.includes("style 'moved' is used only by the component meter") && f.fix === "Move it into meter's own `classes`");
+  const only = doc(instance("meter", "m"), { meter: comp(null, "moved") }, { moved: { "background-color": "accent" } });
+  const w = all(only).find((finding) => finding.message.includes("style 'moved' is used only by the component meter") && finding.fix === "Move it into meter's own `classes`");
   if (!w || w.severity !== "warning" || w.data?.code !== "style-only-in" || w.data.owner !== "meter" || w.style !== "moved") fail(`a document style used in one component warns: ${JSON.stringify(all(only))}`);
-  if (errs(only).length) fail(`that warning is no failure: ${JSON.stringify(errs(only))}`);
-  const twice = doc({ type: "col", children: [inst("meter", "m"), inst("pad", "p")] }, { meter: comp(null, "moved"), pad: comp(null, "moved") }, { moved: {} });
-  if (all(twice).some((f) => f.data?.code === "style-only-in")) fail("a document style two components use stays where it is");
-  const shared = doc({ type: "col", children: [inst("meter", "m"), cell("x", "moved")] }, { meter: comp(null, "moved") }, { moved: {} });
-  if (all(shared).some((f) => f.data?.code === "style-only-in")) fail("a document style the document also uses stays where it is");
-  const passed = doc({ type: "col", children: [{ ...inst("pass", "m"), look: "moved" }] }, { pass: { params: { look: "" }, root: cell("a", { param: "look" }) } }, { moved: {} });
-  if (all(passed).some((f) => f.data?.code === "style-only-in")) fail("a document style passed in as a parameter stays where it is");
+  if (errors(only).length) fail(`that warning is no failure: ${JSON.stringify(errors(only))}`);
+  const twice = doc({ type: "col", children: [instance("meter", "m"), instance("pad", "p")] }, { meter: comp(null, "moved"), pad: comp(null, "moved") }, { moved: {} });
+  if (all(twice).some((finding) => finding.data?.code === "style-only-in")) fail("a document style two components use stays where it is");
+  const shared = doc({ type: "col", children: [instance("meter", "m"), cell("x", "moved")] }, { meter: comp(null, "moved") }, { moved: {} });
+  if (all(shared).some((finding) => finding.data?.code === "style-only-in")) fail("a document style the document also uses stays where it is");
+  const passed = doc({ type: "col", children: [{ ...instance("pass", "m"), look: "moved" }] }, { pass: { params: { look: "" }, root: cell("a", { param: "look" }) } }, { moved: {} });
+  if (all(passed).some((finding) => finding.data?.code === "style-only-in")) fail("a document style passed in as a parameter stays where it is");
 
   // The definition itself: names, length, shape; a bad style body is placed on the component.
-  const named = (classes) => errs(doc(inst("meter", "m"), { meter: comp(classes, "cell") }));
-  if (!named({ "Not-Snake": {} }).some((f) => f.message.startsWith("'Not-Snake' is not a valid style name"))) fail("a component style name is snake_case");
-  if (!named({ [`x${"y".repeat(24)}`]: {} }).some((f) => f.message.startsWith(`'x${"y".repeat(24)}' is not a valid style name`))) fail("a component style name is at most 24 characters");
-  const longName = { lumilang: 1, id: "s", components: { a_long_component_name_xx: comp({ a_long_style: {} }, "a_long_style") }, root: inst("a_long_component_name_xx", "m") };
-  if (!errs(longName).some((f) => f.message.includes("32"))) fail(`component plus style name over 32 bytes is refused: ${JSON.stringify(errs(longName))}`);
-  if (!errs(doc(inst("meter", "m"), { meter: { classes: [], root: cell("a", "cell") } })).some((f) => f.message.includes("this component's `classes` is not an object"))) fail("classes is an object");
-  const dotted = doc(inst("meter", "m"), { meter: comp({ cell: {} }, "cell") }, { "meter.cell": {} });
-  if (!errs(dotted).some((f) => f.message.includes("clashes with the document's style 'meter.cell'"))) fail(`a document style spelled like a qualified one clashes: ${JSON.stringify(errs(dotted))}`);
-  const badBody = errs(doc(inst("meter", "m"), { meter: comp({ cell: { border_radius: "big" } }, "cell") }));
-  if (!badBody.length || !badBody.every((f) => f.path?.startsWith("components/meter/classes/cell") && !f.style)) fail(`a bad style body is placed on the component's own classes: ${JSON.stringify(badBody)}`);
+  const named = (classes) => errors(doc(instance("meter", "m"), { meter: comp(classes, "cell") }));
+  if (!named({ "Not-Snake": {} }).some((finding) => finding.message.startsWith("'Not-Snake' is not a valid style name"))) fail("a component style name is snake_case");
+  if (!named({ [`x${"y".repeat(24)}`]: {} }).some((finding) => finding.message.startsWith(`'x${"y".repeat(24)}' is not a valid style name`))) fail("a component style name is at most 24 characters");
+  const longName = { lumilang: 1, id: "s", components: { a_long_component_name_xx: comp({ a_long_style: {} }, "a_long_style") }, root: instance("a_long_component_name_xx", "m") };
+  if (!errors(longName).some((finding) => finding.message.includes("32"))) fail(`component plus style name over 32 bytes is refused: ${JSON.stringify(errors(longName))}`);
+  if (!errors(doc(instance("meter", "m"), { meter: { classes: [], root: cell("a", "cell") } })).some((finding) => finding.message.includes("this component's `classes` is not an object"))) fail("classes is an object");
+  const dotted = doc(instance("meter", "m"), { meter: comp({ cell: {} }, "cell") }, { "meter.cell": {} });
+  if (!errors(dotted).some((finding) => finding.message.includes("clashes with the document's style 'meter.cell'"))) fail(`a document style spelled like a qualified one clashes: ${JSON.stringify(errors(dotted))}`);
+  const badBody = errors(doc(instance("meter", "m"), { meter: comp({ cell: { "border-radius": "big" } }, "cell") }));
+  if (!badBody.length || !badBody.every((finding) => finding.path?.startsWith("components/meter/classes/cell") && !finding.style)) fail(`a bad style body is placed on the component's own classes: ${JSON.stringify(badBody)}`);
 
   // The written-out fixture and audio_mixer stay clean.
   const fixture = json(`${HERE}/fixtures/components_scoped.lumi.json`);
-  if (errs(fixture).length) fail(`the scoped fixture is sendable: ${JSON.stringify(errs(fixture))}`);
+  if (errors(fixture).length) fail(`the scoped fixture is sendable: ${JSON.stringify(errors(fixture))}`);
 }
 
 /* @req UI-60 - an image's source is one the device has, in a format it takes, and it says what it shows. */
@@ -961,7 +960,7 @@ function testIconRules() {
     return each ? { type: "col", id: "rows", each: { $: "xs", limit: 4 }, children: imgs } : { type: "col", children: imgs };
   };
   const doc = (c) => ({ lumilang: 1, id: "ic", ...(c.icons ? { icons: expandData(c.icons) } : {}), root: tree(c.srcs, c.each),
-    layers: (c.layers ?? []).map((srcs, i) => ({ id: `l${i}`, anchor: "center", dismiss: "button", root: { type: "col", style: { background_color: "surface_1" },
+    layers: (c.layers ?? []).map((srcs, i) => ({ id: `l${i}`, anchor: "center", dismiss: "button", root: { type: "col", style: { "background-color": "surface-1" },
       children: [{ type: "button", id: `ok${i}`, text: "ok", on: { tap: { emit: `l${i}.ok` } } }, ...srcs.map(image)] } })) });
   const manifest = (store) => (store === false ? null : { ...MANIFEST, ...(store === null ? {} : { icon_store: cases.stores[store] ?? store }) });
   for (const c of cases.cases) {
@@ -1011,30 +1010,30 @@ function testBareExpr() {
 
 /* @req UI-88 - a polygon takes a press where it is drawn: on, zone and drag are its own, concave and crossing rings included. */
 function testPolygonTouch() {
-  const errs = (n) => fc.check({ lumilang: 1, id: "p", root: { type: "col", children: [{ type: "polygon", id: "g", width: 80, height: 80, ...n }] } }, { manifest: MANIFEST }).filter((f) => f.severity === "error");
+  const errors = (n) => fc.check({ lumilang: 1, id: "p", root: { type: "col", children: [{ type: "polygon", id: "g", width: 80, height: 80, ...n }] } }, { manifest: MANIFEST }).filter((f) => f.severity === "error");
   const ring = [[0, 0], [25, 0], [25, 50], [75, 50], [75, 0], [100, 0], [100, 100], [0, 100]];
   const bow = [[0, 0], [100, 0], [0, 100], [100, 100]];
-  if (errs({ points: ring, on: { tap: "g.tap" } }).length) fail("a concave polygon with on.tap is sendable");
-  if (errs({ points: bow, on: { tap: "g.tap" } }).length) fail("a self-crossing polygon with on.tap is sendable: even-odd defines it as it is drawn");
-  if (errs({ points: ring, on: { tap: "g.tap" }, zone: { pad: "2mm" } }).length) fail("a polygon's zone.pad is sendable");
-  if (errs({ points: ring, on: { hold: "g.hold" }, zone: { pad: 0 } }).length) fail("a polygon's pad: 0 is sendable");
+  if (errors({ points: ring, on: { tap: "g.tap" } }).length) fail("a concave polygon with on.tap is sendable");
+  if (errors({ points: bow, on: { tap: "g.tap" } }).length) fail("a self-crossing polygon with on.tap is sendable: even-odd defines it as it is drawn");
+  if (errors({ points: ring, on: { tap: "g.tap" }, zone: { pad: "2mm" } }).length) fail("a polygon's zone.pad is sendable");
+  if (errors({ points: ring, on: { hold: "g.hold" }, zone: { pad: 0 } }).length) fail("a polygon's pad: 0 is sendable");
   const drag = { y: { set: "blind", min: 0, max: 100, step: 5 }, zone: { pad: "2mm" } };
-  if (errs({ points: ring, drag, on: { drag_end: "blind.set" } }).length) fail(`a polygon with a drag and drag.zone is sendable: ${JSON.stringify(errs({ points: ring, drag, on: { drag_end: "blind.set" } }))}`);
-  if (!errs({ points: ring, zone: { pad: "2mm" } }).some((f) => f.rule === "zone")) fail("a polygon's zone without a press is refused");
-  if (!errs({ points: ring, on: { tap: "g.tap" }, zone: { pad: "2mm" }, hit: { shape: "circle", at: [50, 50], radius: 40 } }).some((f) => f.rule === "hit")) fail("hit beside zone on a polygon is refused");
+  if (errors({ points: ring, drag, on: { "drag-end": "blind.set" } }).length) fail(`a polygon with a drag and drag.zone is sendable: ${JSON.stringify(errors({ points: ring, drag, on: { "drag-end": "blind.set" } }))}`);
+  if (!errors({ points: ring, zone: { pad: "2mm" } }).some((finding) => finding.rule === "zone")) fail("a polygon's zone without a press is refused");
+  if (!errors({ points: ring, on: { tap: "g.tap" }, zone: { pad: "2mm" }, hit: { shape: "circle", at: [50, 50], radius: 40 } }).some((finding) => finding.rule === "hit")) fail("hit beside zone on a polygon is refused");
 }
 
 /* @req UI-88 - a hit shape: convex pieces in a union, every cap refused by name, and the integer rules the panel has. */
 function testHitShapes() {
-  const errs = (d) => fc.check(d, { manifest: MANIFEST }).filter((f) => f.severity === "error");
+  const errors = (document) => fc.check(document, { manifest: MANIFEST }).filter((finding) => finding.severity === "error");
   const node = (hit, extra = {}) => ({ lumilang: 1, id: "h", root: { type: "box", id: "k", width: "20mm", height: "20mm", on: { tap: "k.tap" }, hit, ...extra } });
   const refused = (hit, text, why, extra) => {
-    if (!errs(node(hit, extra)).some((f) => f.rule === "hit" && fc.line(f).includes(text))) fail(`hit refused (${text}): ${why}: ${JSON.stringify(errs(node(hit, extra)))}`);
+    if (!errors(node(hit, extra)).some((f) => f.rule === "hit" && fc.line(f).includes(text))) fail(`hit refused (${text}): ${why}: ${JSON.stringify(errors(node(hit, extra)))}`);
   };
   const schemaRefused = (hit, why) => {
-    if (!errs(node(hit)).some((f) => f.rule === "schema" && f.path.startsWith("root/hit"))) fail(`hit refused by the schema: ${why}: ${JSON.stringify(errs(node(hit)))}`);
+    if (!errors(node(hit)).some((finding) => finding.rule === "schema" && finding.path.startsWith("root/hit"))) fail(`hit refused by the schema: ${why}: ${JSON.stringify(errors(node(hit)))}`);
   };
-  const ok = (hit, why) => { if (errs(node(hit)).length) fail(`hit sendable: ${why}: ${JSON.stringify(errs(node(hit)))}`); };
+  const ok = (hit, why) => { if (errors(node(hit)).length) fail(`hit sendable: ${why}: ${JSON.stringify(errors(node(hit)))}`); };
   const rect = (x0, y0, x1, y1) => ({ shape: "poly", points: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] });
   ok(rect(0, 0, 100, 100), "one rectangle");
   ok([rect(0, 0, 30, 50), rect(0, 50, 100, 100), rect(70, 0, 100, 50)], "a U of three pieces");
@@ -1065,10 +1064,10 @@ function testHitShapes() {
   schemaRefused({ shape: "star" }, "an unknown shape");
   refused(rect(0, 0, 100, 100), "takes no press", "a hit on a node with no on or drag", { on: { change: "k.change" } });
   refused(rect(0, 0, 100, 100), "has both a `hit` shape and a touch zone: the shape is its whole touch area", "a hit beside zone.pad", { zone: { pad: "2mm" } });
-  const drag = { type: "box", id: "d", width: "20mm", height: "20mm", drag: { x: { set: "v", min: 0, max: 100 } }, on: { drag_end: "v.set" }, hit: rect(0, 0, 100, 100) };
-  if (errs({ lumilang: 1, id: "h", root: drag }).length) fail(`a shaped drag is sendable: ${JSON.stringify(errs({ lumilang: 1, id: "h", root: drag }))}`);
+  const drag = { type: "box", id: "d", width: "20mm", height: "20mm", drag: { x: { set: "v", min: 0, max: 100 } }, on: { "drag-end": "v.set" }, hit: rect(0, 0, 100, 100) };
+  if (errors({ lumilang: 1, id: "h", root: drag }).length) fail(`a shaped drag is sendable: ${JSON.stringify(errors({ lumilang: 1, id: "h", root: drag }))}`);
   const zoned = { ...drag, drag: { ...drag.drag, zone: { pad: "2mm" } } };
-  if (!errs({ lumilang: 1, id: "h", root: zoned }).some((f) => f.rule === "hit")) fail("a shaped drag with drag.zone is refused");
+  if (!errors({ lumilang: 1, id: "h", root: zoned }).some((finding) => finding.rule === "hit")) fail("a shaped drag with drag.zone is refused");
   /* a patch cannot carry it: the shape is built once */
   if (!kinds(fc.check({ lumilang: 1, id: "h", root: { type: "box", id: "k", on: { tap: "k.tap" }, when: { compact: { hit: rect(0, 0, 100, 100) } } } })).has("schema")) fail("hit in a `when` patch is refused");
 

@@ -71,34 +71,34 @@ def cap(text, s="cap", gone=(), **extra):
 
 def _styles():
     return {
-        "card": {"background_color": "surface_2", "border_radius": "2mm", "padding": "0.5mm", "gap": "0.4mm",
+        "card": {"background-color": "surface-2", "border-radius": "2mm", "padding": "0.5mm", "gap": "0.4mm",
                  "when": {"regular": {"padding": "0.8mm", "gap": "0.6mm"},
                           "wide": {"padding": "1.5mm", "gap": "0.8mm"}}},
         "cap": {"font": "caption", "color": "fg"},
         "title_lbl": {"font": "title", "color": "fg"},
         "c_cool": {"color": "cool"}, "c_heat": {"color": "heat"},
         "c_accent": {"color": "accent"}, "c_fg": {"color": "fg"},
-        "a_cool": {"arc_color": "cool"}, "a_heat": {"arc_color": "heat"},
-        "a_accent": {"arc_color": "accent"}, "a_muted": {"arc_color": "muted"},
+        "a_cool": {"arc-color": "cool"}, "a_heat": {"arc-color": "heat"},
+        "a_accent": {"arc-color": "accent"}, "a_muted": {"arc-color": "muted"},
         "headline": {"font": "title", "when": {"wide": {"font": "display"}}},
         "rowlabel": {"font": "label", "color": "fg", "width": "11mm"},
         "rowvalue": {"font": "label", "color": "fg", "width": "15mm",
-                     "text_align": "end",
+                     "text-align": "end",
                      "when": {"regular": {"font": "title"}, "wide": {"font": "title"}}},
         "dashcol": {"gap": "1mm", "when": {"wide": {"gap": "1.5mm", "grow": 1, "height": "fill"}}},
         # A bar's fill (the part the value sweeps) is always the device's
         # accent as its near stop - not a document-settable property - so
         # this reads accent-to-heat, warming as the reading rises, rather
         # than a genuine cool-to-heat pair. NOTES.md says so plainly.
-        "flowbar": {"width": "fill", "grow": 1, "height": "2.6mm", "gradient_to": "heat",
-                    "gradient_direction": "to_right", "when": {"wide": {"height": "3mm"}}},
-        "ctrl": {"height": "7mm", "border_radius": "2mm", "font": "label",
+        "flowbar": {"width": "fill", "grow": 1, "height": "2.6mm", "gradient-to": "heat",
+                    "gradient-direction": "to-right", "when": {"wide": {"height": "3mm"}}},
+        "ctrl": {"height": "7mm", "border-radius": "2mm", "font": "label",
                  "when": {"regular": {"height": "8mm"}, "wide": {"height": "10mm"}}},
-        "ctrl_primary": {"background_color": "accent", "color": "on_accent"},
-        # Not `bg: warn`: it has no `on_warn` partner, and `on_accent` on it
+        "ctrl_primary": {"background-color": "accent", "color": "on-accent"},
+        # Not `bg: warn`: it has no `on_warn` partner, and `on-accent` on it
         # measures below the button-text APCA floor in every direction/mode
         # (theme.py, as low as Lc 55.18 at night). @req UI-11
-        "boosting": {"background_color": "accent_container", "color": "on_accent_container"},
+        "boosting": {"background-color": "accent-container", "color": "on-accent-container"},
     }
 
 
@@ -108,7 +108,7 @@ def _header():
     def stat(cap_txt, val_txt, reserve, val_s="cap", gone=()):
         # reserve: the widest reading, so the header does not re-centre as it changes
         node = {"type": "row", "height": "hug", "gap": "0.6mm", "align": "center",
-                "children": [cap(cap_txt), cap(val_txt, s=val_s, reserve=reserve, text_align="end")]}
+                "children": [cap(cap_txt), cap(val_txt, s=val_s, reserve=reserve, **{"text-align": "end"})]}
         if gone:
             node["when"] = gone_on(*gone)
         return node
@@ -170,7 +170,7 @@ def _flowreturn_card():
         ]},
         _bar_row("Flow", "flow", FLOW_INK),
         _bar_row("Return", "return", RETURN_INK),
-        {"type": "row", "height": "hug", "justify": "space_between", "when": gone_below_wide(),
+        {"type": "row", "height": "hug", "justify": "space-between", "when": gone_below_wide(),
          "children": [cap("20°"), cap("55°")]},
     ]}
 
@@ -185,12 +185,12 @@ def _curve_card():
                     cap({"$": "curve_caption_txt"}),
                 ]},
                 {"type": "line", "width": "58mm", "height": "26mm",
-                 "style": {"stroke_color": "accent", "stroke_width": "0.6mm"},
+                 "style": {"stroke-color": "accent", "stroke-width": "0.6mm"},
                  "points": [[0, 22], [19, 31], [38, 40], [57, 53],
                             [76, 66], [100, 79]]},
-                {"type": "row", "justify": "space_between",
+                {"type": "row", "justify": "space-between",
                  "children": [cap("-10° out"), cap("+16° out")]},
-                {"type": "row", "justify": "space_between", "children": [
+                {"type": "row", "justify": "space-between", "children": [
                     cap({"$": "wants_txt"}),
                     cap({"$": "running_txt"}, s="c_heat"),
                 ]},
@@ -217,7 +217,7 @@ def _cop_card():
              "value": {"$": "cop", "min": 1, "max": 5}},
             cap({"$": "cop_today_txt"}, gone=("wide",)),
         ]},
-        {"type": "row", "height": "hug", "justify": "space_between", "hidden": True,
+        {"type": "row", "height": "hug", "justify": "space-between", "hidden": True,
          "when": {"wide": {"hidden": False}},
          "children": [cap("1"), cap("poor 2"), cap("good 4"), cap("5")]},
     ]}
@@ -302,19 +302,19 @@ def _round_gauge():
     # millimetres for that reason.
     return {"type": "box", "style": {"width": "44mm", "height": "44mm"}, "children": [
         {"type": "arc", "id": "flow_ring", "class": ARC_INK,
-         "style": {"track_color": "surface_3", "arc_width": "2.4mm", "from": 135,
-                   "to": 45, "arc_knob": False},
+         "style": {"track-color": "surface-3", "arc-width": "2.4mm", "from": 135,
+                   "to": 45, "arc-knob": False},
          "width": "44mm", "height": "44mm",
          "value": {"$": "flow", "min": 20, "max": 55}, "children": [
              {"type": "arc", "id": "defrost_ring",
-              "style": {"width": "84%", "height": "84%", "track_color": "surface_2",
-                        "arc_color": "warn", "arc_width": "1.4mm", "from": 270,
-                        "to": 270, "arc_knob": False},
+              "style": {"width": "84%", "height": "84%", "track-color": "surface-2",
+                        "arc-color": "warn", "arc-width": "1.4mm", "from": 270,
+                        "to": 270, "arc-knob": False},
               "value": {"$": "defrost_pct", "min": 0, "max": 100},
               "hidden": {"$": "mode", "ne": 2}},
          ]},
         {"type": "line", "id": "target_notch",
-         "style": {"stroke_color": "fg", "stroke_width": "0.6mm"},
+         "style": {"stroke-color": "fg", "stroke-width": "0.6mm"},
          "width": "44mm", "height": "44mm",
          "needle": {"value": {"$": "target", "min": 20, "max": 55},
                     "from": 135, "to": 45, "length": 48}},
@@ -337,13 +337,13 @@ def _round_face():
                  "justify": "center", "gap": "0.6mm", "padding": "6mm", "children": [
                      cap("right now"),
                      {"type": "label", "class": ["headline", INK], "text": {"$": "mode_txt"}},
-                     {"type": "label", "class": "cap", "max_lines": 2, "text_align": "center",
+                     {"type": "label", "class": "cap", "max-lines": 2, "text-align": "center",
                       "text": {"$": "state_sub_txt"}},
                      {"type": "label", "style": {"font": "label", "color": "fg"},
                       "text": {"$": "state_time_txt"}},
                      cap({"$": "state_note_txt"}, hidden={"$": "mode", "ne": 2}),
                      _round_tri(),
-                     *_boost_buttons("boost_round", {"width": "hug", "min_width": "26mm"}),
+                     *_boost_buttons("boost_round", {"width": "hug", "min-width": "26mm"}),
                  ]}
     gauge_wrap = {"type": "col", "width": "fill", "height": "fill", "align": "center",
                   "justify": "center", "children": [_round_gauge()]}

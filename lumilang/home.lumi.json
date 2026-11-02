@@ -2,12 +2,12 @@
   "lumilang": 1,
   "id": "home",
   "classes": {
-    "card":    { "background_color": "surface_1", "border_radius": "1.5mm", "padding": "1.2mm" },
+    "card":    { "background-color": "surface-1", "border-radius": "1.5mm", "padding": "1.2mm" },
     "title":   { "font": "title", "color": "fg" },
     "value":   { "font": "title", "color": "fg" },
     "muted":   { "color": "muted" },
-    "primary": { "background_color": "accent", "border_radius": "1.2mm" },
-    "ghost":   { "background_color": "surface_1", "border_radius": "1.2mm" }
+    "primary": { "background-color": "accent", "border-radius": "1.2mm" },
+    "ghost":   { "background-color": "surface-1", "border-radius": "1.2mm" }
   },
   "root": {
     "type": "col", "width": "fill", "height": "fill", "padding": "1.5mm", "gap": "1.2mm",

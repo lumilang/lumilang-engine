@@ -62,7 +62,7 @@ def tape(tid, key, k, step, labels, side, trend):
                  {"type": "label", "class": "fcap", "text": {"$": "t"},
                   "at": {"x": label_x, "y": {"expr": f"50 - (d - {key}) * {k:.4f}"}}}]}
     reading = {"type": "box", "class": "readout", "width": "fill", "height": "5mm", "at": [50, 50], "children": [
-        {"type": "label", "class": "fnum", "width": "fill", "text_align": "center",
+        {"type": "label", "class": "fnum", "width": "fill", "text-align": "center",
          "text": {"$": key, "min": 0, "max": 99999, "step": 1}}]}
     return {"type": "box", "id": tid, "class": "tape", "height": "fill", "padding": 0,
             "when": {"round": {"hidden": True}},
@@ -95,8 +95,8 @@ def snap_pad():
     """A second stick on the same keys that lets go with `restore`: the dial jumps back instead of sweeping."""
     dot = {"x": {"expr": f"50 + roll * {40 / ROLL:.4f}"}, "y": {"expr": f"50 + pitch * {40 / PITCH:.4f}"}}
     return {"type": "box", "id": "snap", "width": "14mm", "height": "fill", "padding": 0,
-            "style": {"background_color": "surface_2", "border_radius": "2mm",
-                      "while": [{"$": "snap_dn", "eq": 1, "background_color": "accent_container", "duration": 0}]},
+            "style": {"background-color": "surface-2", "border-radius": "2mm",
+                      "while": [{"$": "snap_dn", "eq": 1, "background-color": "accent-container", "duration": 0}]},
             "drag": {"x": {"set": "roll", "min": -ROLL, "max": ROLL, "travel": "20mm"},
                      "y": {"set": "pitch", "min": -PITCH, "max": PITCH, "travel": "20mm"},
                      "mode": "relative", "start": "press", "pressed": "snap_dn", "release": "restore"},
@@ -105,7 +105,7 @@ def snap_pad():
                     {"type": "box", "class": "cross", "width": "70%", "height": 1},
                     {"type": "box", "class": "cross", "width": 1, "height": "70%"},
                     {"type": "box", "class": "dot", "width": "1.6mm", "height": "1.6mm", "at": dot}]},
-                fcap("Snap", at=[50, 18], style={"color": "fg", "while": [{"$": "snap_dn", "eq": 1, "color": "on_accent_container", "duration": 0}]})]}
+                fcap("Snap", at=[50, 18], style={"color": "fg", "while": [{"$": "snap_dn", "eq": 1, "color": "on-accent-container", "duration": 0}]})]}
 
 
 def build_doc():
@@ -122,16 +122,16 @@ def build_doc():
             **ATTITUDE_CLASSES,
             "fcap": {"font": "caption", "color": "muted"},
             "fnum": {"font": "label", "color": "fg"},
-            "tape": {"background_color": "surface_1", "border_radius": "1mm"},
-            "tick": {"background_color": "muted", "width": "1.2mm", "height": 1},
-            "tick_major": {"background_color": "fg", "width": "2mm", "height": 1},
-            "trend": {"background_color": MAGENTA, "width": "0.8mm"},
-            "readout": {"background_color": "bg", "border_width": 1, "border_color": "fg", "border_radius": "0.5mm", "padding": 0},
-            "htick": {"background_color": "muted", "width": 1, "height": "1.2mm"},
-            "htick_major": {"background_color": "fg", "width": 1, "height": "2.2mm"},
-            "bug": {"background_color": MAGENTA, "width": "2.4mm", "height": "1.6mm", "border_radius": "0.4mm"},
-            "lubber": {"fill_color": "fg"},
-            "cross": {"background_color": "outline"},
+            "tape": {"background-color": "surface-1", "border-radius": "1mm"},
+            "tick": {"background-color": "muted", "width": "1.2mm", "height": 1},
+            "tick_major": {"background-color": "fg", "width": "2mm", "height": 1},
+            "trend": {"background-color": MAGENTA, "width": "0.8mm"},
+            "readout": {"background-color": "bg", "border-width": 1, "border-color": "fg", "border-radius": "0.5mm", "padding": 0},
+            "htick": {"background-color": "muted", "width": 1, "height": "1.2mm"},
+            "htick_major": {"background-color": "fg", "width": 1, "height": "2.2mm"},
+            "bug": {"background-color": MAGENTA, "width": "2.4mm", "height": "1.6mm", "border-radius": "0.4mm"},
+            "lubber": {"fill-color": "fg"},
+            "cross": {"background-color": "outline"},
         },
         "root": {
             "type": "col", "width": "fill", "height": "fill", "padding": "1.5mm", "gap": "2mm",

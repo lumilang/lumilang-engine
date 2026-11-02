@@ -2,150 +2,150 @@
   "lumilang": 1,
   "id": "diorama_house",
   "classes": {
-    "fc6966d": { "fill_color": "#c6966d" },
-    "f8b6861": { "fill_color": "#8b6861" },
-    "fe7decf": { "fill_color": "#e7decf" },
-    "fdbd6ce": { "fill_color": "#dbd6ce" },
-    "lccc3be_1": { "stroke_color": "#ccc3be", "stroke_width": 1 },
-    "fc8c3c1": { "fill_color": "#c8c3c1" },
-    "f928d9e": { "fill_color": "#928d9e" },
-    "f799074": { "fill_color": "#799074" },
-    "fa09ba7": { "fill_color": "#a09ba7" },
-    "fa8a0a8": { "fill_color": "#a8a0a8" },
-    "f8cab79": { "fill_color": "#8cab79" },
-    "f6e8071": { "fill_color": "#6e8071" },
-    "lf8f4f0_2": { "stroke_color": "#f8f4f0", "stroke_width": 2 },
-    "f6a4f55": { "fill_color": "#6a4f55" },
-    "f865f4b": { "fill_color": "#865f4b" },
-    "f956c51": { "fill_color": "#956c51" },
-    "f657f64": { "fill_color": "#657f64" },
-    "f8fbf6c": { "fill_color": "#8fbf6c" },
-    "f9fc87f": { "fill_color": "#9fc87f" },
-    "fc9e0b8": { "fill_color": "#c9e0b8" },
-    "f776166": { "fill_color": "#776166" },
-    "fad8b6d": { "fill_color": "#ad8b6d" },
-    "f9b96a7": { "fill_color": "#9b96a7" },
-    "fd7d2d0": { "fill_color": "#d7d2d0" },
-    "feae5dd": { "fill_color": "#eae5dd" },
-    "fe7e3e1": { "fill_color": "#e7e3e1" },
-    "f9cbbd3": { "fill_color": "#9cbbd3" },
-    "f7788aa": { "fill_color": "#7788aa" },
-    "f7a8cad": { "fill_color": "#7a8cad" },
-    "ffbf7f0": { "fill_color": "#fbf7f0" },
-    "fc9dae7": { "fill_color": "#c9dae7" },
-    "fa5a0b2": { "fill_color": "#a5a0b2" },
-    "fa0acc4": { "fill_color": "#a0acc4" },
-    "f906152": { "fill_color": "#906152" },
-    "f70505a": { "fill_color": "#70505a" },
-    "ld38575_1": { "stroke_color": "#d38575", "stroke_width": 1 },
-    "fbcc7d1": { "fill_color": "#bcc7d1" },
-    "f8b8fa8": { "fill_color": "#8b8fa8" },
-    "l8895ab_1": { "stroke_color": "#8895ab", "stroke_width": 1 },
-    "fd7dae3": { "fill_color": "#d7dae3" },
-    "fedeff1": { "fill_color": "#edeff1" },
-    "f5c759f": { "fill_color": "#5c759f" },
-    "f8093b4": { "fill_color": "#8093b4" },
-    "l7086ab_1": { "stroke_color": "#7086ab", "stroke_width": 1 },
-    "l8d857e_4": { "stroke_color": "#8d857e", "stroke_width": 4 },
-    "lb9b2ab_2": { "stroke_color": "#b9b2ab", "stroke_width": 2 },
-    "ff5b815": { "fill_color": "#f5b815" },
-    "ff08a3c": { "fill_color": "#f08a3c" },
-    "fe5484d": { "fill_color": "#e5484d" },
-    "f3fae4f": { "fill_color": "#3fae4f" },
-    "f3d4650": { "fill_color": "#3d4650" },
-    "f44c06a": { "fill_color": "#44c06a" },
-    "l0f7d67_4": { "stroke_color": "#0f7d67", "stroke_width": 4 },
-    "l18b394_2": { "stroke_color": "#18b394", "stroke_width": 2 },
-    "f18b394": { "fill_color": "#18b394" },
-    "l0f7d67_6": { "stroke_color": "#0f7d67", "stroke_width": 6 },
-    "l18b394_4": { "stroke_color": "#18b394", "stroke_width": 4 },
-    "l97ddcf_1": { "stroke_color": "#97ddcf", "stroke_width": 1 },
-    "l0f7d67_8": { "stroke_color": "#0f7d67", "stroke_width": 8 },
-    "l18b394_6": { "stroke_color": "#18b394", "stroke_width": 6 },
-    "l97ddcf_2": { "stroke_color": "#97ddcf", "stroke_width": 2 },
-    "f9a94a7": { "fill_color": "#9a94a7" },
-    "f8b859d": { "fill_color": "#8b859d" },
-    "f6c6688": { "fill_color": "#6c6688" },
-    "fd2cccd": { "fill_color": "#d2cccd" },
-    "fbfbac0": { "fill_color": "#bfbac0" },
-    "f8d879e": { "fill_color": "#8d879e" },
-    "le8e6e6_1": { "stroke_color": "#e8e6e6", "stroke_width": 1 },
-    "f5a8d94": { "fill_color": "#5a8d94" },
-    "ff4fff9": { "fill_color": "#f4fff9" },
-    "l1d5da3_4": { "stroke_color": "#1d5da3", "stroke_width": 4 },
-    "l2f86e0_2": { "stroke_color": "#2f86e0", "stroke_width": 2 },
-    "f2f86e0": { "fill_color": "#2f86e0" },
-    "l1d5da3_6": { "stroke_color": "#1d5da3", "stroke_width": 6 },
-    "l2f86e0_4": { "stroke_color": "#2f86e0", "stroke_width": 4 },
-    "la1c9f1_1": { "stroke_color": "#a1c9f1", "stroke_width": 1 },
-    "l1d5da3_8": { "stroke_color": "#1d5da3", "stroke_width": 8 },
-    "l2f86e0_6": { "stroke_color": "#2f86e0", "stroke_width": 6 },
-    "la1c9f1_2": { "stroke_color": "#a1c9f1", "stroke_width": 2 },
-    "f2f2b33": { "fill_color": "#2f2b33" },
-    "fc9ccd3": { "fill_color": "#c9ccd3" },
-    "f5895d7": { "fill_color": "#5895d7" },
-    "f4667a4": { "fill_color": "#4667a4" },
-    "f3a3540": { "fill_color": "#3a3540" },
-    "ffff6d6": { "fill_color": "#fff6d6" },
-    "fccc9cf": { "fill_color": "#ccc9cf" },
-    "fe4e0de": { "fill_color": "#e4e0de" },
-    "fd9d3d2": { "fill_color": "#d9d3d2" },
-    "fedd1b1": { "fill_color": "#edd1b1" },
-    "fbfaba0": { "fill_color": "#bfaba0" },
-    "feab46a": { "fill_color": "#eab46a" },
-    "fa88468": { "fill_color": "#a88468" },
-    "fad8869": { "fill_color": "#ad8869" },
-    "ff3d6ad": { "fill_color": "#f3d6ad" },
-    "fc2a995": { "fill_color": "#c2a995" },
-    "lb9b2ab_3": { "stroke_color": "#b9b2ab", "stroke_width": 3 },
-    "lb2401f_4": { "stroke_color": "#b2401f", "stroke_width": 4 },
-    "lf0643c_2": { "stroke_color": "#f0643c", "stroke_width": 2 },
-    "ff0643c": { "fill_color": "#f0643c" },
-    "lb2401f_6": { "stroke_color": "#b2401f", "stroke_width": 6 },
-    "lf0643c_4": { "stroke_color": "#f0643c", "stroke_width": 4 },
-    "lf8b9a7_1": { "stroke_color": "#f8b9a7", "stroke_width": 1 },
-    "lb2401f_8": { "stroke_color": "#b2401f", "stroke_width": 8 },
-    "lf0643c_6": { "stroke_color": "#f0643c", "stroke_width": 6 },
-    "lf8b9a7_2": { "stroke_color": "#f8b9a7", "stroke_width": 2 },
-    "fabaabe": { "fill_color": "#abaabe" },
-    "f9b9ab2": { "fill_color": "#9b9ab2" },
-    "f767495": { "fill_color": "#767495" },
-    "f9aa7b2": { "fill_color": "#9aa7b2" },
-    "l8583a0_1": { "stroke_color": "#8583a0", "stroke_width": 1 },
-    "fa19db0": { "fill_color": "#a19db0" },
-    "fe0457b": { "fill_color": "#e0457b" },
-    "fd9d5d5": { "fill_color": "#d9d5d5" },
-    "fe2dfe0": { "fill_color": "#e2dfe0" },
-    "f557560": { "fill_color": "#557560" },
-    "f75af66": { "fill_color": "#75af66" },
-    "f89b97a": { "fill_color": "#89b97a" },
-    "fbcd8b6": { "fill_color": "#bcd8b6" },
+    "fc6966d": { "fill-color": "#c6966d" },
+    "f8b6861": { "fill-color": "#8b6861" },
+    "fe7decf": { "fill-color": "#e7decf" },
+    "fdbd6ce": { "fill-color": "#dbd6ce" },
+    "lccc3be_1": { "stroke-color": "#ccc3be", "stroke-width": 1 },
+    "fc8c3c1": { "fill-color": "#c8c3c1" },
+    "f928d9e": { "fill-color": "#928d9e" },
+    "f799074": { "fill-color": "#799074" },
+    "fa09ba7": { "fill-color": "#a09ba7" },
+    "fa8a0a8": { "fill-color": "#a8a0a8" },
+    "f8cab79": { "fill-color": "#8cab79" },
+    "f6e8071": { "fill-color": "#6e8071" },
+    "lf8f4f0_2": { "stroke-color": "#f8f4f0", "stroke-width": 2 },
+    "f6a4f55": { "fill-color": "#6a4f55" },
+    "f865f4b": { "fill-color": "#865f4b" },
+    "f956c51": { "fill-color": "#956c51" },
+    "f657f64": { "fill-color": "#657f64" },
+    "f8fbf6c": { "fill-color": "#8fbf6c" },
+    "f9fc87f": { "fill-color": "#9fc87f" },
+    "fc9e0b8": { "fill-color": "#c9e0b8" },
+    "f776166": { "fill-color": "#776166" },
+    "fad8b6d": { "fill-color": "#ad8b6d" },
+    "f9b96a7": { "fill-color": "#9b96a7" },
+    "fd7d2d0": { "fill-color": "#d7d2d0" },
+    "feae5dd": { "fill-color": "#eae5dd" },
+    "fe7e3e1": { "fill-color": "#e7e3e1" },
+    "f9cbbd3": { "fill-color": "#9cbbd3" },
+    "f7788aa": { "fill-color": "#7788aa" },
+    "f7a8cad": { "fill-color": "#7a8cad" },
+    "ffbf7f0": { "fill-color": "#fbf7f0" },
+    "fc9dae7": { "fill-color": "#c9dae7" },
+    "fa5a0b2": { "fill-color": "#a5a0b2" },
+    "fa0acc4": { "fill-color": "#a0acc4" },
+    "f906152": { "fill-color": "#906152" },
+    "f70505a": { "fill-color": "#70505a" },
+    "ld38575_1": { "stroke-color": "#d38575", "stroke-width": 1 },
+    "fbcc7d1": { "fill-color": "#bcc7d1" },
+    "f8b8fa8": { "fill-color": "#8b8fa8" },
+    "l8895ab_1": { "stroke-color": "#8895ab", "stroke-width": 1 },
+    "fd7dae3": { "fill-color": "#d7dae3" },
+    "fedeff1": { "fill-color": "#edeff1" },
+    "f5c759f": { "fill-color": "#5c759f" },
+    "f8093b4": { "fill-color": "#8093b4" },
+    "l7086ab_1": { "stroke-color": "#7086ab", "stroke-width": 1 },
+    "l8d857e_4": { "stroke-color": "#8d857e", "stroke-width": 4 },
+    "lb9b2ab_2": { "stroke-color": "#b9b2ab", "stroke-width": 2 },
+    "ff5b815": { "fill-color": "#f5b815" },
+    "ff08a3c": { "fill-color": "#f08a3c" },
+    "fe5484d": { "fill-color": "#e5484d" },
+    "f3fae4f": { "fill-color": "#3fae4f" },
+    "f3d4650": { "fill-color": "#3d4650" },
+    "f44c06a": { "fill-color": "#44c06a" },
+    "l0f7d67_4": { "stroke-color": "#0f7d67", "stroke-width": 4 },
+    "l18b394_2": { "stroke-color": "#18b394", "stroke-width": 2 },
+    "f18b394": { "fill-color": "#18b394" },
+    "l0f7d67_6": { "stroke-color": "#0f7d67", "stroke-width": 6 },
+    "l18b394_4": { "stroke-color": "#18b394", "stroke-width": 4 },
+    "l97ddcf_1": { "stroke-color": "#97ddcf", "stroke-width": 1 },
+    "l0f7d67_8": { "stroke-color": "#0f7d67", "stroke-width": 8 },
+    "l18b394_6": { "stroke-color": "#18b394", "stroke-width": 6 },
+    "l97ddcf_2": { "stroke-color": "#97ddcf", "stroke-width": 2 },
+    "f9a94a7": { "fill-color": "#9a94a7" },
+    "f8b859d": { "fill-color": "#8b859d" },
+    "f6c6688": { "fill-color": "#6c6688" },
+    "fd2cccd": { "fill-color": "#d2cccd" },
+    "fbfbac0": { "fill-color": "#bfbac0" },
+    "f8d879e": { "fill-color": "#8d879e" },
+    "le8e6e6_1": { "stroke-color": "#e8e6e6", "stroke-width": 1 },
+    "f5a8d94": { "fill-color": "#5a8d94" },
+    "ff4fff9": { "fill-color": "#f4fff9" },
+    "l1d5da3_4": { "stroke-color": "#1d5da3", "stroke-width": 4 },
+    "l2f86e0_2": { "stroke-color": "#2f86e0", "stroke-width": 2 },
+    "f2f86e0": { "fill-color": "#2f86e0" },
+    "l1d5da3_6": { "stroke-color": "#1d5da3", "stroke-width": 6 },
+    "l2f86e0_4": { "stroke-color": "#2f86e0", "stroke-width": 4 },
+    "la1c9f1_1": { "stroke-color": "#a1c9f1", "stroke-width": 1 },
+    "l1d5da3_8": { "stroke-color": "#1d5da3", "stroke-width": 8 },
+    "l2f86e0_6": { "stroke-color": "#2f86e0", "stroke-width": 6 },
+    "la1c9f1_2": { "stroke-color": "#a1c9f1", "stroke-width": 2 },
+    "f2f2b33": { "fill-color": "#2f2b33" },
+    "fc9ccd3": { "fill-color": "#c9ccd3" },
+    "f5895d7": { "fill-color": "#5895d7" },
+    "f4667a4": { "fill-color": "#4667a4" },
+    "f3a3540": { "fill-color": "#3a3540" },
+    "ffff6d6": { "fill-color": "#fff6d6" },
+    "fccc9cf": { "fill-color": "#ccc9cf" },
+    "fe4e0de": { "fill-color": "#e4e0de" },
+    "fd9d3d2": { "fill-color": "#d9d3d2" },
+    "fedd1b1": { "fill-color": "#edd1b1" },
+    "fbfaba0": { "fill-color": "#bfaba0" },
+    "feab46a": { "fill-color": "#eab46a" },
+    "fa88468": { "fill-color": "#a88468" },
+    "fad8869": { "fill-color": "#ad8869" },
+    "ff3d6ad": { "fill-color": "#f3d6ad" },
+    "fc2a995": { "fill-color": "#c2a995" },
+    "lb9b2ab_3": { "stroke-color": "#b9b2ab", "stroke-width": 3 },
+    "lb2401f_4": { "stroke-color": "#b2401f", "stroke-width": 4 },
+    "lf0643c_2": { "stroke-color": "#f0643c", "stroke-width": 2 },
+    "ff0643c": { "fill-color": "#f0643c" },
+    "lb2401f_6": { "stroke-color": "#b2401f", "stroke-width": 6 },
+    "lf0643c_4": { "stroke-color": "#f0643c", "stroke-width": 4 },
+    "lf8b9a7_1": { "stroke-color": "#f8b9a7", "stroke-width": 1 },
+    "lb2401f_8": { "stroke-color": "#b2401f", "stroke-width": 8 },
+    "lf0643c_6": { "stroke-color": "#f0643c", "stroke-width": 6 },
+    "lf8b9a7_2": { "stroke-color": "#f8b9a7", "stroke-width": 2 },
+    "fabaabe": { "fill-color": "#abaabe" },
+    "f9b9ab2": { "fill-color": "#9b9ab2" },
+    "f767495": { "fill-color": "#767495" },
+    "f9aa7b2": { "fill-color": "#9aa7b2" },
+    "l8583a0_1": { "stroke-color": "#8583a0", "stroke-width": 1 },
+    "fa19db0": { "fill-color": "#a19db0" },
+    "fe0457b": { "fill-color": "#e0457b" },
+    "fd9d5d5": { "fill-color": "#d9d5d5" },
+    "fe2dfe0": { "fill-color": "#e2dfe0" },
+    "f557560": { "fill-color": "#557560" },
+    "f75af66": { "fill-color": "#75af66" },
+    "f89b97a": { "fill-color": "#89b97a" },
+    "fbcd8b6": { "fill-color": "#bcd8b6" },
     "chip": {
-      "background_color": "#fffcf7",
-      "border_radius": 7,
-      "border_color": "#ddd2c4",
-      "border_width": 1,
+      "background-color": "#fffcf7",
+      "border-radius": 7,
+      "border-color": "#ddd2c4",
+      "border-width": 1,
       "padding": 4
     },
-    "tv": { "font": "body", "color": "#2e2a33", "text_align": "end" },
+    "tv": { "font": "body", "color": "#2e2a33", "text-align": "end" },
     "tu": { "font": "caption", "color": "#6f6874" },
     "tn": { "font": "caption", "color": "#6f6874" },
     "tab": {
-      "background_color": "#fffcf7",
-      "border_radius": 10,
-      "border_color": "#cdbfae",
-      "border_width": 2,
-      "while": [{ "state": "pressed", "background_color": "#efe3d3" }]
+      "background-color": "#fffcf7",
+      "border-radius": 10,
+      "border-color": "#cdbfae",
+      "border-width": 2,
+      "while": [{ "state": "pressed", "background-color": "#efe3d3" }]
     },
-    "tab_on": { "background_color": "#2e2a33", "border_color": "#14111a" },
+    "tab_on": { "background-color": "#2e2a33", "border-color": "#14111a" },
     "tabt": { "font": "label", "color": "#2e2a33" },
     "tabt_on": { "color": "#fffcf7" },
     "exp": { "color": "#1d7a3e" },
     "imp": { "color": "#be3a33" },
-    "hz": { "font": "numeral", "color": "#2e2a33", "text_align": "end" },
+    "hz": { "font": "numeral", "color": "#2e2a33", "text-align": "end" },
     "hzc": { "font": "caption", "color": "#6f6874" },
-    "l4b4552_1": { "stroke_color": "#4b4552", "stroke_width": 1 },
-    "f4b4552": { "fill_color": "#4b4552" },
+    "l4b4552_1": { "stroke-color": "#4b4552", "stroke-width": 1 },
+    "f4b4552": { "fill-color": "#4b4552" },
     "lc_1d7a3e": { "color": "#1d7a3e" }
   },
   "root": {
@@ -154,9 +154,9 @@
     "width": "fill",
     "height": "fill",
     "style": {
-      "background_color": "#d9e4ee",
-      "gradient_to": "#f6e8d8",
-      "gradient_direction": "to_bottom"
+      "background-color": "#d9e4ee",
+      "gradient-to": "#f6e8d8",
+      "gradient-direction": "to-bottom"
     },
     "children": [
       {
@@ -177,32 +177,32 @@
               {
                 "type": "polygon",
                 "points": [[22.46, 48.95], [67.95, 88.34], [67.95, 89.27], [22.46, 49.87]],
-                "style": { "fill_color": "#7ea966" }
+                "style": { "fill-color": "#7ea966" }
               },
               {
                 "type": "polygon",
                 "points": [[93.37, 66.33], [67.95, 88.34], [67.95, 89.27], [93.37, 67.25]],
-                "style": { "fill_color": "#657d66" }
+                "style": { "fill-color": "#657d66" }
               },
               {
                 "type": "polygon",
                 "points": [[22.46, 49.87], [67.95, 89.27], [67.95, 91.63], [22.46, 52.23]],
-                "style": { "fill_color": "#b1815f" }
+                "style": { "fill-color": "#b1815f" }
               },
               {
                 "type": "polygon",
                 "points": [[93.37, 67.25], [67.95, 89.27], [67.95, 91.63], [93.37, 69.61]],
-                "style": { "fill_color": "#846462" }
+                "style": { "fill-color": "#846462" }
               },
               {
                 "type": "polygon",
                 "points": [[22.46, 52.23], [67.95, 91.63], [67.95, 93.75], [22.46, 54.35]],
-                "style": { "fill_color": "#92654b" }
+                "style": { "fill-color": "#92654b" }
               },
               {
                 "type": "polygon",
                 "points": [[93.37, 69.61], [67.95, 91.63], [67.95, 93.75], [93.37, 71.73]],
-                "style": { "fill_color": "#715355" }
+                "style": { "fill-color": "#715355" }
               },
               {
                 "type": "polygon",
@@ -303,7 +303,7 @@
               {
                 "type": "polygon",
                 "points": [[47.88, 26.93], [93.37, 66.33], [67.95, 88.34], [22.46, 48.95]],
-                "style": { "fill_color": "#a8ce84" }
+                "style": { "fill-color": "#a8ce84" }
               },
               {
                 "type": "polygon",
@@ -346,7 +346,7 @@
               {
                 "type": "line",
                 "points": [[59.37, 54.76], [64.5, 59.2], [67.84, 56.3]],
-                "style": { "stroke_color": "#edeae6", "stroke_width": 1 }
+                "style": { "stroke-color": "#edeae6", "stroke-width": 1 }
               },
               {
                 "type": "polygon",
@@ -607,24 +607,24 @@
               {
                 "type": "polygon",
                 "points": [[60.7, 55.22], [64.5, 58.51], [64.3, 59.19], [60.36, 55.77]],
-                "style": { "fill_color": "#b6b1b6" }
+                "style": { "fill-color": "#b6b1b6" }
               },
               {
                 "type": "polygon",
                 "points": [[66.5, 56.77], [64.5, 58.51], [64.3, 59.19], [66.7, 57.11]],
-                "style": { "fill_color": "#898398" }
+                "style": { "fill-color": "#898398" }
               },
               {
                 "type": "polygon",
                 "points": [[56.36, 73.86], [60.82, 77.72], [60.59, 78.49], [55.97, 74.49]],
                 "hidden": { "$": "ev_present", "eq": 0 },
-                "style": { "fill_color": "#c0b7b6" }
+                "style": { "fill-color": "#c0b7b6" }
               },
               {
                 "type": "polygon",
                 "points": [[69.07, 70.58], [60.82, 77.72], [60.59, 78.49], [69.29, 70.96]],
                 "hidden": { "$": "ev_present", "eq": 0 },
-                "style": { "fill_color": "#8f8799" }
+                "style": { "fill-color": "#8f8799" }
               },
               {
                 "type": "line",
@@ -1028,7 +1028,7 @@
                   [44.85, 30.48],
                   [45.03, 30.42]
                 ],
-                "style": { "fill_color": "#836a66" }
+                "style": { "fill-color": "#836a66" }
               },
               {
                 "type": "polygon",
@@ -1042,7 +1042,7 @@
                   [44.35, 30.32],
                   [44.49, 30.42]
                 ],
-                "style": { "fill_color": "#a07f66" }
+                "style": { "fill-color": "#a07f66" }
               },
               {
                 "type": "polygon",
@@ -1074,7 +1074,7 @@
               {
                 "type": "polygon",
                 "points": [[41.19, 6.65], [41.64, 7.04], [41.64, 6.27], [41.19, 5.88]],
-                "style": { "fill_color": "#9c7d66" }
+                "style": { "fill-color": "#9c7d66" }
               },
               {
                 "type": "polygon",
@@ -1243,12 +1243,12 @@
                   [43.57, 15.16],
                   [43.87, 16.12]
                 ],
-                "style": { "stroke_color": "#5b5560", "stroke_width": 2 }
+                "style": { "stroke-color": "#5b5560", "stroke-width": 2 }
               },
               {
                 "type": "polygon",
                 "points": [[35.39, 40.06], [54.13, 56.28], [54.13, 37.74], [35.39, 21.52]],
-                "style": { "fill_color": "#e0d3c6" }
+                "style": { "fill-color": "#e0d3c6" }
               },
               {
                 "type": "polygon",
@@ -1259,32 +1259,32 @@
                   [60.04, 22.97],
                   [65.94, 27.51]
                 ],
-                "style": { "fill_color": "#a197a1" }
+                "style": { "fill-color": "#a197a1" }
               },
               {
                 "type": "polygon",
                 "points": [[35.39, 40.06], [54.13, 56.28], [54.13, 54.93], [35.39, 38.71]],
-                "style": { "fill_color": "#ccc0ba" }
+                "style": { "fill-color": "#ccc0ba" }
               },
               {
                 "type": "polygon",
                 "points": [[65.94, 46.05], [54.13, 56.28], [54.13, 54.93], [65.94, 44.7]],
-                "style": { "fill_color": "#958b9a" }
+                "style": { "fill-color": "#958b9a" }
               },
               {
                 "type": "line",
                 "points": [[35.39, 30.79], [54.13, 47.01]],
-                "style": { "stroke_color": "#d0c3bc", "stroke_width": 1 }
+                "style": { "stroke-color": "#d0c3bc", "stroke-width": 1 }
               },
               {
                 "type": "line",
                 "points": [[65.94, 36.78], [54.13, 47.01]],
-                "style": { "stroke_color": "#978d9b", "stroke_width": 1 }
+                "style": { "stroke-color": "#978d9b", "stroke-width": 1 }
               },
               {
                 "type": "polygon",
                 "points": [[35.39, 23.71], [54.13, 39.94], [54.13, 37.74], [35.39, 21.52]],
-                "style": { "fill_color": "#b2a7ab" }
+                "style": { "fill-color": "#b2a7ab" }
               },
               {
                 "type": "polygon",
@@ -1529,7 +1529,7 @@
               {
                 "type": "polygon",
                 "points": [[48.22, 43.25], [50.22, 44.99], [50.22, 45.57], [48.57, 44.14]],
-                "style": { "fill_color": "#6e4f5a" }
+                "style": { "fill-color": "#6e4f5a" }
               },
               {
                 "type": "polygon",
@@ -1558,12 +1558,12 @@
                   [49.8, 48.6],
                   [49.91, 48.61]
                 ],
-                "style": { "fill_color": "#e8c25a" }
+                "style": { "fill-color": "#e8c25a" }
               },
               {
                 "type": "polygon",
                 "points": [[40.41, 5.98], [60.93, 23.74], [54.13, 40.75], [33.61, 22.98]],
-                "style": { "fill_color": "#e89077" }
+                "style": { "fill-color": "#e89077" }
               },
               { "type": "line", "class": "ld38575_1", "points": [[39.05, 9.38], [59.57, 27.14]] },
               { "type": "line", "class": "ld38575_1", "points": [[37.69, 12.78], [58.21, 30.54]] },
@@ -1579,22 +1579,22 @@
                   [60.93, 24.67],
                   [67.73, 29.89]
                 ],
-                "style": { "fill_color": "#97595f" }
+                "style": { "fill-color": "#97595f" }
               },
               {
                 "type": "polygon",
                 "points": [[33.61, 22.98], [54.13, 40.75], [54.13, 41.67], [33.61, 23.91]],
-                "style": { "fill_color": "#d06f5b" }
+                "style": { "fill-color": "#d06f5b" }
               },
               {
                 "type": "line",
                 "points": [[40.41, 5.9], [60.93, 23.67]],
-                "style": { "stroke_color": "#eb9e89", "stroke_width": 2 }
+                "style": { "stroke-color": "#eb9e89", "stroke-width": 2 }
               },
               {
                 "type": "polygon",
                 "points": [[75.09, 41.22], [64.38, 50.49], [75.98, 60.53], [86.68, 51.26]],
-                "style": { "fill_color": "#cedadf" }
+                "style": { "fill-color": "#cedadf" }
               },
               {
                 "type": "polygon",
@@ -1609,12 +1609,12 @@
               {
                 "type": "line",
                 "points": [[64.38, 50.49], [75.98, 60.53], [86.68, 51.26]],
-                "style": { "stroke_color": "#e6ecef", "stroke_width": 1 }
+                "style": { "stroke-color": "#e6ecef", "stroke-width": 1 }
               },
               {
                 "type": "polygon",
                 "points": [[75.09, 42.3], [65.63, 50.49], [75.98, 59.45], [85.43, 51.26]],
-                "style": { "fill_color": "#b6c0cc" }
+                "style": { "fill-color": "#b6c0cc" }
               },
               {
                 "type": "polygon",
@@ -1629,7 +1629,7 @@
               {
                 "type": "polygon",
                 "points": [[64.38, 62.85], [75.98, 72.89], [75.98, 71.73], [64.38, 61.69]],
-                "style": { "fill_color": "#adb5c4" }
+                "style": { "fill-color": "#adb5c4" }
               },
               {
                 "type": "polygon",
@@ -1639,17 +1639,17 @@
               {
                 "type": "polygon",
                 "points": [[63.6, 62.17], [69.85, 67.58], [69.85, 58.12], [63.6, 52.71]],
-                "style": { "fill_color": "#9eb0bf" }
+                "style": { "fill-color": "#9eb0bf" }
               },
               {
                 "type": "polygon",
                 "points": [[63.6, 62.17], [63.96, 62.1], [63.96, 53.02], [63.6, 52.71]],
-                "style": { "fill_color": "#78819d" }
+                "style": { "fill-color": "#78819d" }
               },
               {
                 "type": "polygon",
                 "points": [[63.6, 52.71], [69.85, 58.12], [69.85, 58.7], [63.96, 53.6]],
-                "style": { "fill_color": "#767f9b" }
+                "style": { "fill-color": "#767f9b" }
               },
               { "type": "line", "class": "l8895ab_1", "points": [[63.96, 60.55], [69.85, 65.65]] },
               { "type": "line", "class": "l8895ab_1", "points": [[63.96, 58.62], [69.85, 63.72]] },
@@ -1698,13 +1698,13 @@
                   [43.15, 42.97],
                   [39.58, 39.88]
                 ],
-                "style": { "fill_color": "#aea4a9" }
+                "style": { "fill-color": "#aea4a9" }
               },
               {
                 "type": "polygon",
                 "points": [[67.62, 65.69], [72.54, 69.95], [72.08, 67.48], [67.62, 63.62]],
                 "hidden": { "$": "ev_present", "eq": 0 },
-                "style": { "fill_color": "#959bb1" }
+                "style": { "fill-color": "#959bb1" }
               }
             ]
           },
@@ -1931,7 +1931,7 @@
                       [41.04, 32.67]
                     ],
                     "hidden": { "expr": "((pv_kw < 0.05) + (pv_kw >= 2))" },
-                    "style": { "stroke_color": "#b9850b", "stroke_width": 4 }
+                    "style": { "stroke-color": "#b9850b", "stroke-width": 4 }
                   },
                   {
                     "type": "line",
@@ -1943,20 +1943,20 @@
                       [41.04, 32.67]
                     ],
                     "hidden": { "expr": "((pv_kw < 0.05) + (pv_kw >= 2))" },
-                    "style": { "stroke_color": "#f5b815", "stroke_width": 2 }
+                    "style": { "stroke-color": "#f5b815", "stroke-width": 2 }
                   },
                   {
                     "type": "polygon",
                     "class": "ff5b815",
                     "points": [[39.99, 28.96], [40.31, 25.84], [41.69, 27.04]],
-                    "style": { "stroke_color": "#b9850b", "stroke_width": 1 },
+                    "style": { "stroke-color": "#b9850b", "stroke-width": 1 },
                     "hidden": { "expr": "((pv_kw < 0.05) + (pv_kw >= 2))" }
                   },
                   {
                     "type": "polygon",
                     "class": "ff5b815",
                     "points": [[40.95, 32.64], [40.26, 29.65], [41.64, 30.84]],
-                    "style": { "stroke_color": "#b9850b", "stroke_width": 1 },
+                    "style": { "stroke-color": "#b9850b", "stroke-width": 1 },
                     "hidden": { "expr": "((pv_kw < 0.05) + (pv_kw >= 2))" }
                   },
                   {
@@ -1969,7 +1969,7 @@
                       [41.04, 32.67]
                     ],
                     "hidden": { "expr": "((pv_kw < 2) + (pv_kw >= 6))" },
-                    "style": { "stroke_color": "#b9850b", "stroke_width": 6 }
+                    "style": { "stroke-color": "#b9850b", "stroke-width": 6 }
                   },
                   {
                     "type": "line",
@@ -1981,7 +1981,7 @@
                       [41.04, 32.67]
                     ],
                     "hidden": { "expr": "((pv_kw < 2) + (pv_kw >= 6))" },
-                    "style": { "stroke_color": "#f5b815", "stroke_width": 4 }
+                    "style": { "stroke-color": "#f5b815", "stroke-width": 4 }
                   },
                   {
                     "type": "line",
@@ -1993,20 +1993,20 @@
                       [40.85, 32.67]
                     ],
                     "hidden": { "expr": "((pv_kw < 2) + (pv_kw >= 6))" },
-                    "style": { "stroke_color": "#fadf96", "stroke_width": 1 }
+                    "style": { "stroke-color": "#fadf96", "stroke-width": 1 }
                   },
                   {
                     "type": "polygon",
                     "class": "ff5b815",
                     "points": [[39.85, 29.31], [40.24, 25.4], [41.98, 26.9]],
-                    "style": { "stroke_color": "#b9850b", "stroke_width": 1 },
+                    "style": { "stroke-color": "#b9850b", "stroke-width": 1 },
                     "hidden": { "expr": "((pv_kw < 2) + (pv_kw >= 6))" }
                   },
                   {
                     "type": "polygon",
                     "class": "ff5b815",
                     "points": [[40.95, 32.98], [40.08, 29.21], [41.82, 30.72]],
-                    "style": { "stroke_color": "#b9850b", "stroke_width": 1 },
+                    "style": { "stroke-color": "#b9850b", "stroke-width": 1 },
                     "hidden": { "expr": "((pv_kw < 2) + (pv_kw >= 6))" }
                   },
                   {
@@ -2019,7 +2019,7 @@
                       [41.04, 32.67]
                     ],
                     "hidden": { "expr": "(pv_kw < 6)" },
-                    "style": { "stroke_color": "#b9850b", "stroke_width": 8 }
+                    "style": { "stroke-color": "#b9850b", "stroke-width": 8 }
                   },
                   {
                     "type": "line",
@@ -2031,7 +2031,7 @@
                       [41.04, 32.67]
                     ],
                     "hidden": { "expr": "(pv_kw < 6)" },
-                    "style": { "stroke_color": "#f5b815", "stroke_width": 6 }
+                    "style": { "stroke-color": "#f5b815", "stroke-width": 6 }
                   },
                   {
                     "type": "line",
@@ -2043,179 +2043,179 @@
                       [40.76, 32.67]
                     ],
                     "hidden": { "expr": "(pv_kw < 6)" },
-                    "style": { "stroke_color": "#fadf96", "stroke_width": 2 }
+                    "style": { "stroke-color": "#fadf96", "stroke-width": 2 }
                   },
                   {
                     "type": "polygon",
                     "class": "ff5b815",
                     "points": [[39.67, 29.76], [40.17, 24.84], [42.35, 26.73]],
-                    "style": { "stroke_color": "#b9850b", "stroke_width": 1 },
+                    "style": { "stroke-color": "#b9850b", "stroke-width": 1 },
                     "hidden": { "expr": "(pv_kw < 6)" }
                   },
                   {
                     "type": "polygon",
                     "class": "ff5b815",
                     "points": [[40.95, 33.4], [39.85, 28.67], [42.04, 30.57]],
-                    "style": { "stroke_color": "#b9850b", "stroke_width": 1 },
+                    "style": { "stroke-color": "#b9850b", "stroke-width": 1 },
                     "hidden": { "expr": "(pv_kw < 6)" }
                   },
                   {
                     "type": "line",
                     "points": [[42.37, 34.79], [45.27, 37.3], [45.27, 40.97]],
                     "hidden": { "expr": "((home_kw < 0.05) + (home_kw >= 2))" },
-                    "style": { "stroke_color": "#b45f22", "stroke_width": 4 }
+                    "style": { "stroke-color": "#b45f22", "stroke-width": 4 }
                   },
                   {
                     "type": "line",
                     "points": [[42.37, 34.79], [45.27, 37.3], [45.27, 40.97]],
                     "hidden": { "expr": "((home_kw < 0.05) + (home_kw >= 2))" },
-                    "style": { "stroke_color": "#f08a3c", "stroke_width": 2 }
+                    "style": { "stroke-color": "#f08a3c", "stroke-width": 2 }
                   },
                   {
                     "type": "polygon",
                     "class": "ff08a3c",
                     "points": [[45.18, 41.32], [44.49, 38.33], [45.87, 39.53]],
-                    "style": { "stroke_color": "#b45f22", "stroke_width": 1 },
+                    "style": { "stroke-color": "#b45f22", "stroke-width": 1 },
                     "hidden": { "expr": "((home_kw < 0.05) + (home_kw >= 2))" }
                   },
                   {
                     "type": "line",
                     "points": [[42.37, 34.79], [45.27, 37.3], [45.27, 40.97]],
                     "hidden": { "expr": "((home_kw < 2) + (home_kw >= 6))" },
-                    "style": { "stroke_color": "#b45f22", "stroke_width": 6 }
+                    "style": { "stroke-color": "#b45f22", "stroke-width": 6 }
                   },
                   {
                     "type": "line",
                     "points": [[42.37, 34.79], [45.27, 37.3], [45.27, 40.97]],
                     "hidden": { "expr": "((home_kw < 2) + (home_kw >= 6))" },
-                    "style": { "stroke_color": "#f08a3c", "stroke_width": 4 }
+                    "style": { "stroke-color": "#f08a3c", "stroke-width": 4 }
                   },
                   {
                     "type": "line",
                     "points": [[42.47, 34.55], [45.12, 37.46], [45.09, 40.97]],
                     "hidden": { "expr": "((home_kw < 2) + (home_kw >= 6))" },
-                    "style": { "stroke_color": "#f8caa7", "stroke_width": 1 }
+                    "style": { "stroke-color": "#f8caa7", "stroke-width": 1 }
                   },
                   {
                     "type": "polygon",
                     "class": "ff08a3c",
                     "points": [[45.18, 41.66], [44.31, 37.9], [46.05, 39.4]],
-                    "style": { "stroke_color": "#b45f22", "stroke_width": 1 },
+                    "style": { "stroke-color": "#b45f22", "stroke-width": 1 },
                     "hidden": { "expr": "((home_kw < 2) + (home_kw >= 6))" }
                   },
                   {
                     "type": "line",
                     "points": [[42.37, 34.79], [45.27, 37.3], [45.27, 40.97]],
                     "hidden": { "expr": "(home_kw < 6)" },
-                    "style": { "stroke_color": "#b45f22", "stroke_width": 8 }
+                    "style": { "stroke-color": "#b45f22", "stroke-width": 8 }
                   },
                   {
                     "type": "line",
                     "points": [[42.37, 34.79], [45.27, 37.3], [45.27, 40.97]],
                     "hidden": { "expr": "(home_kw < 6)" },
-                    "style": { "stroke_color": "#f08a3c", "stroke_width": 6 }
+                    "style": { "stroke-color": "#f08a3c", "stroke-width": 6 }
                   },
                   {
                     "type": "line",
                     "points": [[42.51, 34.43], [45.05, 37.54], [45, 40.97]],
                     "hidden": { "expr": "(home_kw < 6)" },
-                    "style": { "stroke_color": "#f8caa7", "stroke_width": 2 }
+                    "style": { "stroke-color": "#f8caa7", "stroke-width": 2 }
                   },
                   {
                     "type": "polygon",
                     "class": "ff08a3c",
                     "points": [[45.18, 42.09], [44.09, 37.35], [46.28, 39.25]],
-                    "style": { "stroke_color": "#b45f22", "stroke_width": 1 },
+                    "style": { "stroke-color": "#b45f22", "stroke-width": 1 },
                     "hidden": { "expr": "(home_kw < 6)" }
                   },
                   {
                     "type": "line",
                     "points": [[35.37, 24.86], [37.47, 26.68], [37.47, 30.54], [39.7, 32.47]],
                     "hidden": { "expr": "((grid_kw < 0.05) + (grid_kw >= 2)) + (grid_dir < 0.5)" },
-                    "style": { "stroke_color": "#a3282d", "stroke_width": 4 }
+                    "style": { "stroke-color": "#a3282d", "stroke-width": 4 }
                   },
                   {
                     "type": "line",
                     "points": [[35.37, 24.86], [37.47, 26.68], [37.47, 30.54], [39.7, 32.47]],
                     "hidden": { "expr": "((grid_kw < 0.05) + (grid_kw >= 2)) + (grid_dir < 0.5)" },
-                    "style": { "stroke_color": "#e5484d", "stroke_width": 2 }
+                    "style": { "stroke-color": "#e5484d", "stroke-width": 2 }
                   },
                   {
                     "type": "polygon",
                     "class": "fe5484d",
                     "points": [[37.49, 26.85], [36.1, 26.85], [36.1, 24.45]],
-                    "style": { "stroke_color": "#a3282d", "stroke_width": 1 },
+                    "style": { "stroke-color": "#a3282d", "stroke-width": 1 },
                     "hidden": { "expr": "((grid_kw < 0.05) + (grid_kw >= 2)) + (grid_dir < 0.5)" }
                   },
                   {
                     "type": "polygon",
                     "class": "fe5484d",
                     "points": [[39.45, 32.41], [38.07, 32.41], [38.07, 30.02]],
-                    "style": { "stroke_color": "#a3282d", "stroke_width": 1 },
+                    "style": { "stroke-color": "#a3282d", "stroke-width": 1 },
                     "hidden": { "expr": "((grid_kw < 0.05) + (grid_kw >= 2)) + (grid_dir < 0.5)" }
                   },
                   {
                     "type": "line",
                     "points": [[35.37, 24.86], [37.47, 26.68], [37.47, 30.54], [39.7, 32.47]],
                     "hidden": { "expr": "((grid_kw < 2) + (grid_kw >= 6)) + (grid_dir < 0.5)" },
-                    "style": { "stroke_color": "#a3282d", "stroke_width": 6 }
+                    "style": { "stroke-color": "#a3282d", "stroke-width": 6 }
                   },
                   {
                     "type": "line",
                     "points": [[35.37, 24.86], [37.47, 26.68], [37.47, 30.54], [39.7, 32.47]],
                     "hidden": { "expr": "((grid_kw < 2) + (grid_kw >= 6)) + (grid_dir < 0.5)" },
-                    "style": { "stroke_color": "#e5484d", "stroke_width": 4 }
+                    "style": { "stroke-color": "#e5484d", "stroke-width": 4 }
                   },
                   {
                     "type": "line",
                     "points": [[35.46, 24.63], [37.31, 26.81], [37.31, 30.68], [39.79, 32.23]],
                     "hidden": { "expr": "((grid_kw < 2) + (grid_kw >= 6)) + (grid_dir < 0.5)" },
-                    "style": { "stroke_color": "#f3adaf", "stroke_width": 1 }
+                    "style": { "stroke-color": "#f3adaf", "stroke-width": 1 }
                   },
                   {
                     "type": "polygon",
                     "class": "fe5484d",
                     "points": [[37.68, 27.02], [35.94, 27.02], [35.94, 24.01]],
-                    "style": { "stroke_color": "#a3282d", "stroke_width": 1 },
+                    "style": { "stroke-color": "#a3282d", "stroke-width": 1 },
                     "hidden": { "expr": "((grid_kw < 2) + (grid_kw >= 6)) + (grid_dir < 0.5)" }
                   },
                   {
                     "type": "polygon",
                     "class": "fe5484d",
                     "points": [[39.65, 32.58], [37.91, 32.58], [37.91, 29.57]],
-                    "style": { "stroke_color": "#a3282d", "stroke_width": 1 },
+                    "style": { "stroke-color": "#a3282d", "stroke-width": 1 },
                     "hidden": { "expr": "((grid_kw < 2) + (grid_kw >= 6)) + (grid_dir < 0.5)" }
                   },
                   {
                     "type": "line",
                     "points": [[35.37, 24.86], [37.47, 26.68], [37.47, 30.54], [39.7, 32.47]],
                     "hidden": { "expr": "(grid_kw < 6) + (grid_dir < 0.5)" },
-                    "style": { "stroke_color": "#a3282d", "stroke_width": 8 }
+                    "style": { "stroke-color": "#a3282d", "stroke-width": 8 }
                   },
                   {
                     "type": "line",
                     "points": [[35.37, 24.86], [37.47, 26.68], [37.47, 30.54], [39.7, 32.47]],
                     "hidden": { "expr": "(grid_kw < 6) + (grid_dir < 0.5)" },
-                    "style": { "stroke_color": "#e5484d", "stroke_width": 6 }
+                    "style": { "stroke-color": "#e5484d", "stroke-width": 6 }
                   },
                   {
                     "type": "line",
                     "points": [[35.51, 24.51], [37.23, 26.88], [37.23, 30.75], [39.84, 32.12]],
                     "hidden": { "expr": "(grid_kw < 6) + (grid_dir < 0.5)" },
-                    "style": { "stroke_color": "#f3adaf", "stroke_width": 2 }
+                    "style": { "stroke-color": "#f3adaf", "stroke-width": 2 }
                   },
                   {
                     "type": "polygon",
                     "class": "fe5484d",
                     "points": [[37.93, 27.23], [35.74, 27.23], [35.74, 23.45]],
-                    "style": { "stroke_color": "#a3282d", "stroke_width": 1 },
+                    "style": { "stroke-color": "#a3282d", "stroke-width": 1 },
                     "hidden": { "expr": "(grid_kw < 6) + (grid_dir < 0.5)" }
                   },
                   {
                     "type": "polygon",
                     "class": "fe5484d",
                     "points": [[39.89, 32.8], [37.71, 32.8], [37.71, 29.01]],
-                    "style": { "stroke_color": "#a3282d", "stroke_width": 1 },
+                    "style": { "stroke-color": "#a3282d", "stroke-width": 1 },
                     "hidden": { "expr": "(grid_kw < 6) + (grid_dir < 0.5)" }
                   },
                   {
@@ -2224,7 +2224,7 @@
                     "hidden": {
                       "expr": "((grid_kw < 0.05) + (grid_kw >= 2)) + (grid_dir + 1 > 0.5)"
                     },
-                    "style": { "stroke_color": "#24782f", "stroke_width": 4 }
+                    "style": { "stroke-color": "#24782f", "stroke-width": 4 }
                   },
                   {
                     "type": "line",
@@ -2232,13 +2232,13 @@
                     "hidden": {
                       "expr": "((grid_kw < 0.05) + (grid_kw >= 2)) + (grid_dir + 1 > 0.5)"
                     },
-                    "style": { "stroke_color": "#3fae4f", "stroke_width": 2 }
+                    "style": { "stroke-color": "#3fae4f", "stroke-width": 2 }
                   },
                   {
                     "type": "polygon",
                     "class": "f3fae4f",
                     "points": [[35.96, 25.53], [37.35, 25.53], [37.35, 27.93]],
-                    "style": { "stroke_color": "#24782f", "stroke_width": 1 },
+                    "style": { "stroke-color": "#24782f", "stroke-width": 1 },
                     "hidden": {
                       "expr": "((grid_kw < 0.05) + (grid_kw >= 2)) + (grid_dir + 1 > 0.5)"
                     }
@@ -2247,7 +2247,7 @@
                     "type": "polygon",
                     "class": "f3fae4f",
                     "points": [[37.93, 31.1], [39.31, 31.1], [39.31, 33.49]],
-                    "style": { "stroke_color": "#24782f", "stroke_width": 1 },
+                    "style": { "stroke-color": "#24782f", "stroke-width": 1 },
                     "hidden": {
                       "expr": "((grid_kw < 0.05) + (grid_kw >= 2)) + (grid_dir + 1 > 0.5)"
                     }
@@ -2256,85 +2256,85 @@
                     "type": "line",
                     "points": [[35.37, 24.86], [37.47, 26.68], [37.47, 30.54], [39.7, 32.47]],
                     "hidden": { "expr": "((grid_kw < 2) + (grid_kw >= 6)) + (grid_dir + 1 > 0.5)" },
-                    "style": { "stroke_color": "#24782f", "stroke_width": 6 }
+                    "style": { "stroke-color": "#24782f", "stroke-width": 6 }
                   },
                   {
                     "type": "line",
                     "points": [[35.37, 24.86], [37.47, 26.68], [37.47, 30.54], [39.7, 32.47]],
                     "hidden": { "expr": "((grid_kw < 2) + (grid_kw >= 6)) + (grid_dir + 1 > 0.5)" },
-                    "style": { "stroke_color": "#3fae4f", "stroke_width": 4 }
+                    "style": { "stroke-color": "#3fae4f", "stroke-width": 4 }
                   },
                   {
                     "type": "line",
                     "points": [[35.46, 24.63], [37.31, 26.81], [37.31, 30.68], [39.79, 32.23]],
                     "hidden": { "expr": "((grid_kw < 2) + (grid_kw >= 6)) + (grid_dir + 1 > 0.5)" },
-                    "style": { "stroke_color": "#a9dbb0", "stroke_width": 1 }
+                    "style": { "stroke-color": "#a9dbb0", "stroke-width": 1 }
                   },
                   {
                     "type": "polygon",
                     "class": "f3fae4f",
                     "points": [[35.77, 25.36], [37.51, 25.36], [37.51, 28.37]],
-                    "style": { "stroke_color": "#24782f", "stroke_width": 1 },
+                    "style": { "stroke-color": "#24782f", "stroke-width": 1 },
                     "hidden": { "expr": "((grid_kw < 2) + (grid_kw >= 6)) + (grid_dir + 1 > 0.5)" }
                   },
                   {
                     "type": "polygon",
                     "class": "f3fae4f",
                     "points": [[37.73, 30.93], [39.47, 30.93], [39.47, 33.94]],
-                    "style": { "stroke_color": "#24782f", "stroke_width": 1 },
+                    "style": { "stroke-color": "#24782f", "stroke-width": 1 },
                     "hidden": { "expr": "((grid_kw < 2) + (grid_kw >= 6)) + (grid_dir + 1 > 0.5)" }
                   },
                   {
                     "type": "line",
                     "points": [[35.37, 24.86], [37.47, 26.68], [37.47, 30.54], [39.7, 32.47]],
                     "hidden": { "expr": "(grid_kw < 6) + (grid_dir + 1 > 0.5)" },
-                    "style": { "stroke_color": "#24782f", "stroke_width": 8 }
+                    "style": { "stroke-color": "#24782f", "stroke-width": 8 }
                   },
                   {
                     "type": "line",
                     "points": [[35.37, 24.86], [37.47, 26.68], [37.47, 30.54], [39.7, 32.47]],
                     "hidden": { "expr": "(grid_kw < 6) + (grid_dir + 1 > 0.5)" },
-                    "style": { "stroke_color": "#3fae4f", "stroke_width": 6 }
+                    "style": { "stroke-color": "#3fae4f", "stroke-width": 6 }
                   },
                   {
                     "type": "line",
                     "points": [[35.51, 24.51], [37.23, 26.88], [37.23, 30.75], [39.84, 32.12]],
                     "hidden": { "expr": "(grid_kw < 6) + (grid_dir + 1 > 0.5)" },
-                    "style": { "stroke_color": "#a9dbb0", "stroke_width": 2 }
+                    "style": { "stroke-color": "#a9dbb0", "stroke-width": 2 }
                   },
                   {
                     "type": "polygon",
                     "class": "f3fae4f",
                     "points": [[35.52, 25.15], [37.71, 25.15], [37.71, 28.93]],
-                    "style": { "stroke_color": "#24782f", "stroke_width": 1 },
+                    "style": { "stroke-color": "#24782f", "stroke-width": 1 },
                     "hidden": { "expr": "(grid_kw < 6) + (grid_dir + 1 > 0.5)" }
                   },
                   {
                     "type": "polygon",
                     "class": "f3fae4f",
                     "points": [[37.49, 30.71], [39.67, 30.71], [39.67, 34.5]],
-                    "style": { "stroke_color": "#24782f", "stroke_width": 1 },
+                    "style": { "stroke-color": "#24782f", "stroke-width": 1 },
                     "hidden": { "expr": "(grid_kw < 6) + (grid_dir + 1 > 0.5)" }
                   },
                   {
                     "type": "polygon",
                     "points": [[39.74, 31.47], [38.98, 32.12], [41.66, 34.44], [42.42, 33.79]],
-                    "style": { "fill_color": "#f6f3ec" }
+                    "style": { "fill-color": "#f6f3ec" }
                   },
                   {
                     "type": "polygon",
                     "points": [[38.98, 35.79], [41.66, 38.11], [41.66, 34.44], [38.98, 32.12]],
-                    "style": { "fill_color": "#e2dfde" }
+                    "style": { "fill-color": "#e2dfde" }
                   },
                   {
                     "type": "polygon",
                     "points": [[42.42, 37.46], [42.42, 33.79], [41.66, 34.44], [41.66, 38.11]],
-                    "style": { "fill_color": "#a39eb0" }
+                    "style": { "fill-color": "#a39eb0" }
                   },
                   {
                     "type": "line",
                     "points": [[38.98, 32.12], [41.66, 34.44], [42.42, 33.79]],
-                    "style": { "stroke_color": "#faf9f6", "stroke_width": 1 }
+                    "style": { "stroke-color": "#faf9f6", "stroke-width": 1 }
                   },
                   {
                     "type": "polygon",
@@ -2371,7 +2371,7 @@
                     "type": "polygon",
                     "class": "f18b394",
                     "points": [[40.95, 39.93], [40.26, 36.94], [41.64, 38.13]],
-                    "style": { "stroke_color": "#0f7d67", "stroke_width": 1 },
+                    "style": { "stroke-color": "#0f7d67", "stroke-width": 1 },
                     "hidden": { "expr": "((bat_kw < 0.05) + (bat_kw >= 2)) + (bat_dir < 0.5)" }
                   },
                   {
@@ -2396,7 +2396,7 @@
                     "type": "polygon",
                     "class": "f18b394",
                     "points": [[40.95, 40.27], [40.08, 36.5], [41.82, 38.01]],
-                    "style": { "stroke_color": "#0f7d67", "stroke_width": 1 },
+                    "style": { "stroke-color": "#0f7d67", "stroke-width": 1 },
                     "hidden": { "expr": "((bat_kw < 2) + (bat_kw >= 6)) + (bat_dir < 0.5)" }
                   },
                   {
@@ -2421,7 +2421,7 @@
                     "type": "polygon",
                     "class": "f18b394",
                     "points": [[40.95, 40.69], [39.85, 35.96], [42.04, 37.86]],
-                    "style": { "stroke_color": "#0f7d67", "stroke_width": 1 },
+                    "style": { "stroke-color": "#0f7d67", "stroke-width": 1 },
                     "hidden": { "expr": "(bat_kw < 6) + (bat_dir < 0.5)" }
                   },
                   {
@@ -2440,7 +2440,7 @@
                     "type": "polygon",
                     "class": "f18b394",
                     "points": [[40.95, 37.3], [41.64, 40.29], [40.26, 39.09]],
-                    "style": { "stroke_color": "#0f7d67", "stroke_width": 1 },
+                    "style": { "stroke-color": "#0f7d67", "stroke-width": 1 },
                     "hidden": { "expr": "((bat_kw < 0.05) + (bat_kw >= 2)) + (bat_dir + 1 > 0.5)" }
                   },
                   {
@@ -2465,7 +2465,7 @@
                     "type": "polygon",
                     "class": "f18b394",
                     "points": [[40.95, 36.96], [41.82, 40.72], [40.08, 39.21]],
-                    "style": { "stroke_color": "#0f7d67", "stroke_width": 1 },
+                    "style": { "stroke-color": "#0f7d67", "stroke-width": 1 },
                     "hidden": { "expr": "((bat_kw < 2) + (bat_kw >= 6)) + (bat_dir + 1 > 0.5)" }
                   },
                   {
@@ -2490,7 +2490,7 @@
                     "type": "polygon",
                     "class": "f18b394",
                     "points": [[40.95, 36.53], [42.04, 41.26], [39.85, 39.37]],
-                    "style": { "stroke_color": "#0f7d67", "stroke_width": 1 },
+                    "style": { "stroke-color": "#0f7d67", "stroke-width": 1 },
                     "hidden": { "expr": "(bat_kw < 6) + (bat_dir + 1 > 0.5)" }
                   },
                   {
@@ -2563,7 +2563,7 @@
                       [63.19, 55.66],
                       [63.47, 55.17]
                     ],
-                    "style": { "fill_color": "#a7a2b0" }
+                    "style": { "fill-color": "#a7a2b0" }
                   },
                   {
                     "type": "polygon",
@@ -2585,7 +2585,7 @@
                       [63.09, 55.41],
                       [63.35, 54.98]
                     ],
-                    "style": { "fill_color": "#847e98" }
+                    "style": { "fill-color": "#847e98" }
                   },
                   {
                     "type": "polygon",
@@ -2627,7 +2627,7 @@
                       [57.63, 57.18],
                       [57.86, 57.08]
                     ],
-                    "style": { "fill_color": "#8e899f" }
+                    "style": { "fill-color": "#8e899f" }
                   },
                   {
                     "type": "polygon",
@@ -2641,7 +2641,7 @@
                       [56.88, 57.23],
                       [57.14, 57.25]
                     ],
-                    "style": { "fill_color": "#aba6b2" }
+                    "style": { "fill-color": "#aba6b2" }
                   },
                   {
                     "type": "polygon",
@@ -2669,7 +2669,7 @@
                       [55.77, 56.42],
                       [55.88, 56.62]
                     ],
-                    "style": { "fill_color": "#c6c1c5" }
+                    "style": { "fill-color": "#c6c1c5" }
                   },
                   {
                     "type": "polygon",
@@ -2705,7 +2705,7 @@
                       [58.16, 47.82],
                       [58.22, 47.5]
                     ],
-                    "style": { "fill_color": "#857f98" }
+                    "style": { "fill-color": "#857f98" }
                   },
                   {
                     "type": "polygon",
@@ -2719,7 +2719,7 @@
                       [57.33, 48.43],
                       [57.68, 48.31]
                     ],
-                    "style": { "fill_color": "#938ea2" }
+                    "style": { "fill-color": "#938ea2" }
                   },
                   {
                     "type": "polygon",
@@ -2733,7 +2733,7 @@
                       [56.3, 48.1],
                       [56.59, 48.31]
                     ],
-                    "style": { "fill_color": "#b7b2bb" }
+                    "style": { "fill-color": "#b7b2bb" }
                   },
                   {
                     "type": "polygon",
@@ -2755,42 +2755,42 @@
                       [58.22, 47.03],
                       [58.14, 47.39]
                     ],
-                    "style": { "fill_color": "#c3bec3" }
+                    "style": { "fill-color": "#c3bec3" }
                   },
                   {
                     "type": "polygon",
                     "points": [[38.74, 38.71], [37.29, 39.97], [40.86, 43.06], [42.31, 41.8]],
-                    "style": { "fill_color": "#77cfb7" }
+                    "style": { "fill-color": "#77cfb7" }
                   },
                   {
                     "type": "polygon",
                     "points": [[37.29, 45.18], [40.86, 48.27], [40.86, 43.06], [37.29, 39.97]],
-                    "style": { "fill_color": "#6abdac" }
+                    "style": { "fill-color": "#6abdac" }
                   },
                   {
                     "type": "polygon",
                     "points": [[42.31, 47.01], [42.31, 41.8], [40.86, 43.06], [40.86, 48.27]],
-                    "style": { "fill_color": "#588991" }
+                    "style": { "fill-color": "#588991" }
                   },
                   {
                     "type": "line",
                     "points": [[37.29, 39.97], [40.86, 43.06], [42.31, 41.8]],
-                    "style": { "stroke_color": "#bbe7db", "stroke_width": 1 }
+                    "style": { "stroke-color": "#bbe7db", "stroke-width": 1 }
                   },
                   {
                     "type": "polygon",
                     "points": [[38.74, 38.71], [37.65, 39.66], [40.86, 42.44], [41.95, 41.49]],
-                    "style": { "fill_color": "#9fdecc" }
+                    "style": { "fill-color": "#9fdecc" }
                   },
                   {
                     "type": "polygon",
                     "points": [[37.65, 39.97], [40.86, 42.75], [40.86, 42.44], [37.65, 39.66]],
-                    "style": { "fill_color": "#90cabf" }
+                    "style": { "fill-color": "#90cabf" }
                   },
                   {
                     "type": "polygon",
                     "points": [[41.95, 41.8], [41.95, 41.49], [40.86, 42.44], [40.86, 42.75]],
-                    "style": { "fill_color": "#70919d" }
+                    "style": { "fill-color": "#70919d" }
                   },
                   {
                     "type": "polygon",
@@ -2917,7 +2917,7 @@
                     "type": "polygon",
                     "class": "f2f86e0",
                     "points": [[41.98, 50.55], [39.9, 49.95], [41.28, 48.76]],
-                    "style": { "stroke_color": "#1d5da3", "stroke_width": 1 },
+                    "style": { "stroke-color": "#1d5da3", "stroke-width": 1 },
                     "hidden": {
                       "expr": "((ev_kw < 0.05) + (ev_kw >= 2)) + (ev_present * ev_plugged < 1)"
                     }
@@ -2926,7 +2926,7 @@
                     "type": "polygon",
                     "class": "f2f86e0",
                     "points": [[54.66, 61.54], [52.59, 60.94], [53.97, 59.74]],
-                    "style": { "stroke_color": "#1d5da3", "stroke_width": 1 },
+                    "style": { "stroke-color": "#1d5da3", "stroke-width": 1 },
                     "hidden": {
                       "expr": "((ev_kw < 0.05) + (ev_kw >= 2)) + (ev_present * ev_plugged < 1)"
                     }
@@ -2935,7 +2935,7 @@
                     "type": "polygon",
                     "class": "f2f86e0",
                     "points": [[68.26, 66.94], [66.18, 66.34], [67.57, 65.14]],
-                    "style": { "stroke_color": "#1d5da3", "stroke_width": 1 },
+                    "style": { "stroke-color": "#1d5da3", "stroke-width": 1 },
                     "hidden": {
                       "expr": "((ev_kw < 0.05) + (ev_kw >= 2)) + (ev_present * ev_plugged < 1)"
                     }
@@ -2998,7 +2998,7 @@
                     "type": "polygon",
                     "class": "f2f86e0",
                     "points": [[42.17, 50.72], [39.56, 49.97], [41.3, 48.46]],
-                    "style": { "stroke_color": "#1d5da3", "stroke_width": 1 },
+                    "style": { "stroke-color": "#1d5da3", "stroke-width": 1 },
                     "hidden": {
                       "expr": "((ev_kw < 2) + (ev_kw >= 6)) + (ev_present * ev_plugged < 1)"
                     }
@@ -3007,7 +3007,7 @@
                     "type": "polygon",
                     "class": "f2f86e0",
                     "points": [[54.86, 61.71], [52.25, 60.96], [53.99, 59.45]],
-                    "style": { "stroke_color": "#1d5da3", "stroke_width": 1 },
+                    "style": { "stroke-color": "#1d5da3", "stroke-width": 1 },
                     "hidden": {
                       "expr": "((ev_kw < 2) + (ev_kw >= 6)) + (ev_present * ev_plugged < 1)"
                     }
@@ -3016,7 +3016,7 @@
                     "type": "polygon",
                     "class": "f2f86e0",
                     "points": [[68.45, 67.11], [65.84, 66.36], [67.58, 64.85]],
-                    "style": { "stroke_color": "#1d5da3", "stroke_width": 1 },
+                    "style": { "stroke-color": "#1d5da3", "stroke-width": 1 },
                     "hidden": {
                       "expr": "((ev_kw < 2) + (ev_kw >= 6)) + (ev_present * ev_plugged < 1)"
                     }
@@ -3073,21 +3073,21 @@
                     "type": "polygon",
                     "class": "f2f86e0",
                     "points": [[42.42, 50.93], [39.14, 49.99], [41.32, 48.09]],
-                    "style": { "stroke_color": "#1d5da3", "stroke_width": 1 },
+                    "style": { "stroke-color": "#1d5da3", "stroke-width": 1 },
                     "hidden": { "expr": "(ev_kw < 6) + (ev_present * ev_plugged < 1)" }
                   },
                   {
                     "type": "polygon",
                     "class": "f2f86e0",
                     "points": [[55.1, 61.92], [51.83, 60.98], [54.01, 59.08]],
-                    "style": { "stroke_color": "#1d5da3", "stroke_width": 1 },
+                    "style": { "stroke-color": "#1d5da3", "stroke-width": 1 },
                     "hidden": { "expr": "(ev_kw < 6) + (ev_present * ev_plugged < 1)" }
                   },
                   {
                     "type": "polygon",
                     "class": "f2f86e0",
                     "points": [[68.7, 67.32], [65.42, 66.38], [67.61, 64.48]],
-                    "style": { "stroke_color": "#1d5da3", "stroke_width": 1 },
+                    "style": { "stroke-color": "#1d5da3", "stroke-width": 1 },
                     "hidden": { "expr": "(ev_kw < 6) + (ev_present * ev_plugged < 1)" }
                   },
                   {
@@ -3176,7 +3176,7 @@
                     "type": "polygon",
                     "points": [[55.91, 73.01], [60.37, 76.87], [60.37, 74.17], [55.91, 70.31]],
                     "hidden": { "$": "ev_present", "eq": 0 },
-                    "style": { "fill_color": "#4d86ca" }
+                    "style": { "fill-color": "#4d86ca" }
                   },
                   {
                     "type": "polygon",
@@ -3188,7 +3188,7 @@
                     "type": "line",
                     "points": [[55.91, 70.31], [60.37, 74.17], [69.51, 66.25]],
                     "hidden": { "$": "ev_present", "eq": 0 },
-                    "style": { "stroke_color": "#accaeb", "stroke_width": 1 }
+                    "style": { "stroke-color": "#accaeb", "stroke-width": 1 }
                   },
                   {
                     "type": "polygon",
@@ -3310,13 +3310,13 @@
                     "type": "polygon",
                     "points": [[67.28, 67.18], [62.49, 71.33], [63.49, 68.68], [66.28, 66.27]],
                     "hidden": { "$": "ev_present", "eq": 0 },
-                    "style": { "fill_color": "#8d95b3" }
+                    "style": { "fill-color": "#8d95b3" }
                   },
                   {
                     "type": "polygon",
                     "points": [[59.81, 65.38], [63.38, 68.47], [61.82, 72.14], [58.25, 69.05]],
                     "hidden": { "$": "ev_present", "eq": 0 },
-                    "style": { "fill_color": "#d9e7f0" }
+                    "style": { "fill-color": "#d9e7f0" }
                   },
                   {
                     "type": "polygon",
@@ -3340,45 +3340,45 @@
                     "type": "polygon",
                     "points": [[57.58, 73.84], [58.7, 74.8], [58.7, 74.34], [57.58, 73.38]],
                     "hidden": { "$": "ev_present", "eq": 0 },
-                    "style": { "fill_color": "#476aa7" }
+                    "style": { "fill-color": "#476aa7" }
                   },
                   {
                     "type": "polygon",
                     "points": [[68.31, 68.49], [67.64, 69.07], [67.64, 68.3], [68.31, 67.72]],
                     "hidden": { "$": "ev_present", "eq": 0 },
-                    "style": { "fill_color": "#2b3440" }
+                    "style": { "fill-color": "#2b3440" }
                   },
                   {
                     "type": "polygon",
                     "points": [[73.86, 64.11], [73.28, 64.61], [74.62, 65.77], [75.2, 65.26]],
-                    "style": { "fill_color": "#475058" }
+                    "style": { "fill-color": "#475058" }
                   },
                   {
                     "type": "polygon",
                     "points": [[73.28, 67.89], [74.62, 69.05], [74.62, 65.77], [73.28, 64.61]],
-                    "style": { "fill_color": "#3d4452" }
+                    "style": { "fill-color": "#3d4452" }
                   },
                   {
                     "type": "polygon",
                     "points": [[75.2, 68.55], [75.2, 65.26], [74.62, 65.77], [74.62, 69.05]],
-                    "style": { "fill_color": "#3c3e5a" }
+                    "style": { "fill-color": "#3c3e5a" }
                   },
                   {
                     "type": "line",
                     "points": [[73.28, 64.61], [74.62, 65.77], [75.2, 65.26]],
-                    "style": { "stroke_color": "#a3a8ac", "stroke_width": 1 }
+                    "style": { "stroke-color": "#a3a8ac", "stroke-width": 1 }
                   },
                   {
                     "type": "polygon",
                     "points": [[73.62, 66.25], [74.28, 66.83], [74.28, 66.25], [73.62, 65.67]],
                     "hidden": { "expr": "ev_present * ev_plugged * ev_kw < 0.05" },
-                    "style": { "fill_color": "#56b6ff" }
+                    "style": { "fill-color": "#56b6ff" }
                   },
                   {
                     "type": "polygon",
                     "points": [[73.62, 66.25], [74.28, 66.83], [74.28, 66.25], [73.62, 65.67]],
                     "hidden": { "expr": "ev_present * ev_plugged * ev_kw >= 0.05" },
-                    "style": { "fill_color": "#8a939c" }
+                    "style": { "fill-color": "#8a939c" }
                   },
                   {
                     "type": "line",
@@ -3395,7 +3395,7 @@
                       [68.06, 68.47]
                     ],
                     "hidden": { "expr": "ev_present * ev_plugged < 1" },
-                    "style": { "stroke_color": "#8d857e", "stroke_width": 3 }
+                    "style": { "stroke-color": "#8d857e", "stroke-width": 3 }
                   },
                   {
                     "type": "line",
@@ -3456,7 +3456,7 @@
                     "type": "polygon",
                     "class": "f2f86e0",
                     "points": [[69.76, 70.3], [71.78, 69.33], [71.59, 71.02]],
-                    "style": { "stroke_color": "#1d5da3", "stroke_width": 1 },
+                    "style": { "stroke-color": "#1d5da3", "stroke-width": 1 },
                     "hidden": {
                       "expr": "((ev_kw < 0.05) + (ev_kw >= 2)) + (ev_present * ev_plugged < 1)"
                     }
@@ -3522,7 +3522,7 @@
                     "type": "polygon",
                     "class": "f2f86e0",
                     "points": [[69.48, 70.32], [72.03, 69.1], [71.79, 71.22]],
-                    "style": { "stroke_color": "#1d5da3", "stroke_width": 1 },
+                    "style": { "stroke-color": "#1d5da3", "stroke-width": 1 },
                     "hidden": {
                       "expr": "((ev_kw < 2) + (ev_kw >= 6)) + (ev_present * ev_plugged < 1)"
                     }
@@ -3582,7 +3582,7 @@
                     "type": "polygon",
                     "class": "f2f86e0",
                     "points": [[69.14, 70.34], [72.34, 68.81], [72.04, 71.47]],
-                    "style": { "stroke_color": "#1d5da3", "stroke_width": 1 },
+                    "style": { "stroke-color": "#1d5da3", "stroke-width": 1 },
                     "hidden": { "expr": "(ev_kw < 6) + (ev_present * ev_plugged < 1)" }
                   },
                   { "type": "line", "class": "l4b4552_1", "points": [[73.33, 25], [53.9, 28.09]] },
@@ -4288,7 +4288,7 @@
                     "type": "polygon",
                     "points": [[35.39, 23.71], [54.13, 39.94], [54.13, 37.74], [35.39, 21.52]],
                     "hidden": { "$": "z2_on", "eq": 0 },
-                    "style": { "fill_color": "#bba59c" }
+                    "style": { "fill-color": "#bba59c" }
                   },
                   {
                     "type": "polygon",
@@ -4333,7 +4333,7 @@
                   {
                     "type": "polygon",
                     "points": [[38.74, 38.71], [37.65, 39.66], [40.86, 42.44], [41.95, 41.49]],
-                    "style": { "fill_color": "#dfdcdc" }
+                    "style": { "fill-color": "#dfdcdc" }
                   },
                   {
                     "type": "polygon",
@@ -4343,7 +4343,7 @@
                   {
                     "type": "polygon",
                     "points": [[41.95, 41.8], [41.95, 41.49], [40.86, 42.44], [40.86, 42.75]],
-                    "style": { "fill_color": "#9590a7" }
+                    "style": { "fill-color": "#9590a7" }
                   },
                   {
                     "type": "line",
@@ -4385,7 +4385,7 @@
                     "type": "polygon",
                     "class": "ff0643c",
                     "points": [[59.54, 49.81], [61.62, 50.41], [60.24, 51.61]],
-                    "style": { "stroke_color": "#b2401f", "stroke_width": 1 },
+                    "style": { "stroke-color": "#b2401f", "stroke-width": 1 },
                     "hidden": {
                       "expr": "((hp_kw < 0.05) + (hp_kw >= 2)) + ((z1_on < 1) + (hp_on < 1))"
                     }
@@ -4394,7 +4394,7 @@
                     "type": "polygon",
                     "class": "ff0643c",
                     "points": [[61.61, 44.82], [60.23, 47.21], [60.23, 44.82]],
-                    "style": { "stroke_color": "#b2401f", "stroke_width": 1 },
+                    "style": { "stroke-color": "#b2401f", "stroke-width": 1 },
                     "hidden": {
                       "expr": "((hp_kw < 0.05) + (hp_kw >= 2)) + ((z1_on < 1) + (hp_on < 1))"
                     }
@@ -4427,7 +4427,7 @@
                     "type": "polygon",
                     "class": "ff0643c",
                     "points": [[59.35, 49.64], [61.96, 50.4], [60.22, 51.9]],
-                    "style": { "stroke_color": "#b2401f", "stroke_width": 1 },
+                    "style": { "stroke-color": "#b2401f", "stroke-width": 1 },
                     "hidden": {
                       "expr": "((hp_kw < 2) + (hp_kw >= 6)) + ((z1_on < 1) + (hp_on < 1))"
                     }
@@ -4436,7 +4436,7 @@
                     "type": "polygon",
                     "class": "ff0643c",
                     "points": [[61.81, 44.65], [60.07, 47.66], [60.07, 44.65]],
-                    "style": { "stroke_color": "#b2401f", "stroke_width": 1 },
+                    "style": { "stroke-color": "#b2401f", "stroke-width": 1 },
                     "hidden": {
                       "expr": "((hp_kw < 2) + (hp_kw >= 6)) + ((z1_on < 1) + (hp_on < 1))"
                     }
@@ -4463,14 +4463,14 @@
                     "type": "polygon",
                     "class": "ff0643c",
                     "points": [[59.1, 49.43], [62.38, 50.38], [60.2, 52.27]],
-                    "style": { "stroke_color": "#b2401f", "stroke_width": 1 },
+                    "style": { "stroke-color": "#b2401f", "stroke-width": 1 },
                     "hidden": { "expr": "(hp_kw < 6) + ((z1_on < 1) + (hp_on < 1))" }
                   },
                   {
                     "type": "polygon",
                     "class": "ff0643c",
                     "points": [[62.06, 44.43], [59.87, 48.22], [59.87, 44.43]],
-                    "style": { "stroke_color": "#b2401f", "stroke_width": 1 },
+                    "style": { "stroke-color": "#b2401f", "stroke-width": 1 },
                     "hidden": { "expr": "(hp_kw < 6) + ((z1_on < 1) + (hp_on < 1))" }
                   },
                   {
@@ -4493,7 +4493,7 @@
                     "type": "polygon",
                     "class": "ff0643c",
                     "points": [[58.94, 46.74], [59.63, 48.54], [58.25, 49.74]],
-                    "style": { "stroke_color": "#b2401f", "stroke_width": 1 },
+                    "style": { "stroke-color": "#b2401f", "stroke-width": 1 },
                     "hidden": {
                       "expr": "((hp_kw < 0.05) + (hp_kw >= 2)) + ((z2_on < 1) + (hp_on < 1))"
                     }
@@ -4502,7 +4502,7 @@
                     "type": "polygon",
                     "class": "ff0643c",
                     "points": [[61.47, 36.45], [60.08, 38.84], [60.08, 36.45]],
-                    "style": { "stroke_color": "#b2401f", "stroke_width": 1 },
+                    "style": { "stroke-color": "#b2401f", "stroke-width": 1 },
                     "hidden": {
                       "expr": "((hp_kw < 0.05) + (hp_kw >= 2)) + ((z2_on < 1) + (hp_on < 1))"
                     }
@@ -4535,7 +4535,7 @@
                     "type": "polygon",
                     "class": "ff0643c",
                     "points": [[58.94, 46.4], [59.81, 48.66], [58.07, 50.17]],
-                    "style": { "stroke_color": "#b2401f", "stroke_width": 1 },
+                    "style": { "stroke-color": "#b2401f", "stroke-width": 1 },
                     "hidden": {
                       "expr": "((hp_kw < 2) + (hp_kw >= 6)) + ((z2_on < 1) + (hp_on < 1))"
                     }
@@ -4544,7 +4544,7 @@
                     "type": "polygon",
                     "class": "ff0643c",
                     "points": [[61.66, 36.28], [59.92, 39.29], [59.92, 36.28]],
-                    "style": { "stroke_color": "#b2401f", "stroke_width": 1 },
+                    "style": { "stroke-color": "#b2401f", "stroke-width": 1 },
                     "hidden": {
                       "expr": "((hp_kw < 2) + (hp_kw >= 6)) + ((z2_on < 1) + (hp_on < 1))"
                     }
@@ -4571,14 +4571,14 @@
                     "type": "polygon",
                     "class": "ff0643c",
                     "points": [[58.94, 45.98], [60.04, 48.82], [57.85, 50.71]],
-                    "style": { "stroke_color": "#b2401f", "stroke_width": 1 },
+                    "style": { "stroke-color": "#b2401f", "stroke-width": 1 },
                     "hidden": { "expr": "(hp_kw < 6) + ((z2_on < 1) + (hp_on < 1))" }
                   },
                   {
                     "type": "polygon",
                     "class": "ff0643c",
                     "points": [[61.91, 36.06], [59.72, 39.85], [59.72, 36.06]],
-                    "style": { "stroke_color": "#b2401f", "stroke_width": 1 },
+                    "style": { "stroke-color": "#b2401f", "stroke-width": 1 },
                     "hidden": { "expr": "(hp_kw < 6) + ((z2_on < 1) + (hp_on < 1))" }
                   },
                   {
@@ -4614,22 +4614,22 @@
                   {
                     "type": "polygon",
                     "points": [[62.71, 47.5], [60.7, 49.24], [64.5, 52.52], [66.5, 50.78]],
-                    "style": { "fill_color": "#eff1f3" }
+                    "style": { "fill-color": "#eff1f3" }
                   },
                   {
                     "type": "polygon",
                     "points": [[60.7, 54.53], [64.5, 57.81], [64.5, 52.52], [60.7, 49.24]],
-                    "style": { "fill_color": "#dbdde4" }
+                    "style": { "fill-color": "#dbdde4" }
                   },
                   {
                     "type": "polygon",
                     "points": [[66.5, 56.07], [66.5, 50.78], [64.5, 52.52], [64.5, 57.81]],
-                    "style": { "fill_color": "#9e9db4" }
+                    "style": { "fill-color": "#9e9db4" }
                   },
                   {
                     "type": "line",
                     "points": [[60.7, 49.24], [64.5, 52.52], [66.5, 50.78]],
-                    "style": { "stroke_color": "#f7f8f9", "stroke_width": 1 }
+                    "style": { "stroke-color": "#f7f8f9", "stroke-width": 1 }
                   },
                   {
                     "type": "polygon",
@@ -4651,7 +4651,7 @@
                       [63.19, 55.66],
                       [63.47, 55.17]
                     ],
-                    "style": { "fill_color": "#bebfcd" }
+                    "style": { "fill-color": "#bebfcd" }
                   },
                   {
                     "type": "polygon",
@@ -4673,7 +4673,7 @@
                       [63.09, 55.41],
                       [63.35, 54.98]
                     ],
-                    "style": { "fill_color": "#9391ab" }
+                    "style": { "fill-color": "#9391ab" }
                   },
                   {
                     "type": "polygon",
@@ -4705,7 +4705,7 @@
                       [62.23, 53.78],
                       [62.42, 53.81]
                     ],
-                    "style": { "fill_color": "#e9edf0" }
+                    "style": { "fill-color": "#e9edf0" }
                   },
                   {
                     "type": "line",
@@ -4787,7 +4787,7 @@
                       [57.63, 57.18],
                       [57.86, 57.08]
                     ],
-                    "style": { "fill_color": "#a39fb1" }
+                    "style": { "fill-color": "#a39fb1" }
                   },
                   {
                     "type": "polygon",
@@ -4801,7 +4801,7 @@
                       [56.88, 57.23],
                       [57.14, 57.25]
                     ],
-                    "style": { "fill_color": "#c7c3cb" }
+                    "style": { "fill-color": "#c7c3cb" }
                   },
                   {
                     "type": "polygon",
@@ -4815,7 +4815,7 @@
                       [56.2, 56.96],
                       [56.41, 57.08]
                     ],
-                    "style": { "fill_color": "#e0dddd" }
+                    "style": { "fill-color": "#e0dddd" }
                   },
                   {
                     "type": "polygon",
@@ -4829,7 +4829,7 @@
                       [55.77, 56.42],
                       [55.88, 56.62]
                     ],
-                    "style": { "fill_color": "#e9e6e3" }
+                    "style": { "fill-color": "#e9e6e3" }
                   },
                   {
                     "type": "polygon",
@@ -4851,7 +4851,7 @@
                       [58.59, 47.5],
                       [58.48, 47.98]
                     ],
-                    "style": { "fill_color": "#f5f1eb" }
+                    "style": { "fill-color": "#f5f1eb" }
                   },
                   {
                     "type": "polygon",
@@ -4865,7 +4865,7 @@
                       [58.16, 47.82],
                       [58.22, 47.5]
                     ],
-                    "style": { "fill_color": "#9793a8" }
+                    "style": { "fill-color": "#9793a8" }
                   },
                   {
                     "type": "polygon",
@@ -4879,7 +4879,7 @@
                       [57.33, 48.43],
                       [57.68, 48.31]
                     ],
-                    "style": { "fill_color": "#aaa5b6" }
+                    "style": { "fill-color": "#aaa5b6" }
                   },
                   {
                     "type": "polygon",
@@ -4893,7 +4893,7 @@
                       [56.3, 48.1],
                       [56.59, 48.31]
                     ],
-                    "style": { "fill_color": "#d6d2d6" }
+                    "style": { "fill-color": "#d6d2d6" }
                   },
                   {
                     "type": "polygon",
@@ -4915,7 +4915,7 @@
                       [58.22, 47.03],
                       [58.14, 47.39]
                     ],
-                    "style": { "fill_color": "#e4dfdf" }
+                    "style": { "fill-color": "#e4dfdf" }
                   },
                   {
                     "type": "polygon",
@@ -4938,7 +4938,7 @@
                     "hidden": {
                       "expr": "((hp_kw < 0.05) + (hp_kw >= 2)) + ((dhw_on < 1) + (hp_on < 1))"
                     },
-                    "style": { "stroke_color": "#a32b55", "stroke_width": 4 }
+                    "style": { "stroke-color": "#a32b55", "stroke-width": 4 }
                   },
                   {
                     "type": "line",
@@ -4946,13 +4946,13 @@
                     "hidden": {
                       "expr": "((hp_kw < 0.05) + (hp_kw >= 2)) + ((dhw_on < 1) + (hp_on < 1))"
                     },
-                    "style": { "stroke_color": "#e0457b", "stroke_width": 2 }
+                    "style": { "stroke-color": "#e0457b", "stroke-width": 2 }
                   },
                   {
                     "type": "polygon",
                     "class": "fe0457b",
                     "points": [[59.13, 55.66], [59.82, 53.87], [61.2, 55.06]],
-                    "style": { "stroke_color": "#a32b55", "stroke_width": 1 },
+                    "style": { "stroke-color": "#a32b55", "stroke-width": 1 },
                     "hidden": {
                       "expr": "((hp_kw < 0.05) + (hp_kw >= 2)) + ((dhw_on < 1) + (hp_on < 1))"
                     }
@@ -4963,7 +4963,7 @@
                     "hidden": {
                       "expr": "((hp_kw < 2) + (hp_kw >= 6)) + ((dhw_on < 1) + (hp_on < 1))"
                     },
-                    "style": { "stroke_color": "#a32b55", "stroke_width": 6 }
+                    "style": { "stroke-color": "#a32b55", "stroke-width": 6 }
                   },
                   {
                     "type": "line",
@@ -4971,7 +4971,7 @@
                     "hidden": {
                       "expr": "((hp_kw < 2) + (hp_kw >= 6)) + ((dhw_on < 1) + (hp_on < 1))"
                     },
-                    "style": { "stroke_color": "#e0457b", "stroke_width": 4 }
+                    "style": { "stroke-color": "#e0457b", "stroke-width": 4 }
                   },
                   {
                     "type": "line",
@@ -4979,13 +4979,13 @@
                     "hidden": {
                       "expr": "((hp_kw < 2) + (hp_kw >= 6)) + ((dhw_on < 1) + (hp_on < 1))"
                     },
-                    "style": { "stroke_color": "#f1abc4", "stroke_width": 1 }
+                    "style": { "stroke-color": "#f1abc4", "stroke-width": 1 }
                   },
                   {
                     "type": "polygon",
                     "class": "fe0457b",
                     "points": [[58.93, 55.83], [59.8, 53.57], [61.54, 55.08]],
-                    "style": { "stroke_color": "#a32b55", "stroke_width": 1 },
+                    "style": { "stroke-color": "#a32b55", "stroke-width": 1 },
                     "hidden": {
                       "expr": "((hp_kw < 2) + (hp_kw >= 6)) + ((dhw_on < 1) + (hp_on < 1))"
                     }
@@ -4994,25 +4994,25 @@
                     "type": "line",
                     "points": [[61.26, 53.97], [59.03, 55.9], [58.21, 55.18]],
                     "hidden": { "expr": "(hp_kw < 6) + ((dhw_on < 1) + (hp_on < 1))" },
-                    "style": { "stroke_color": "#a32b55", "stroke_width": 8 }
+                    "style": { "stroke-color": "#a32b55", "stroke-width": 8 }
                   },
                   {
                     "type": "line",
                     "points": [[61.26, 53.97], [59.03, 55.9], [58.21, 55.18]],
                     "hidden": { "expr": "(hp_kw < 6) + ((dhw_on < 1) + (hp_on < 1))" },
-                    "style": { "stroke_color": "#e0457b", "stroke_width": 6 }
+                    "style": { "stroke-color": "#e0457b", "stroke-width": 6 }
                   },
                   {
                     "type": "line",
                     "points": [[61.12, 53.61], [58.96, 55.5], [58.34, 54.83]],
                     "hidden": { "expr": "(hp_kw < 6) + ((dhw_on < 1) + (hp_on < 1))" },
-                    "style": { "stroke_color": "#f1abc4", "stroke_width": 2 }
+                    "style": { "stroke-color": "#f1abc4", "stroke-width": 2 }
                   },
                   {
                     "type": "polygon",
                     "class": "fe0457b",
                     "points": [[58.68, 56.04], [59.78, 53.21], [61.96, 55.1]],
-                    "style": { "stroke_color": "#a32b55", "stroke_width": 1 },
+                    "style": { "stroke-color": "#a32b55", "stroke-width": 1 },
                     "hidden": { "expr": "(hp_kw < 6) + ((dhw_on < 1) + (hp_on < 1))" }
                   },
                   {
@@ -5235,13 +5235,13 @@
                     "type": "polygon",
                     "points": [[67.28, 67.18], [62.49, 71.33], [63.49, 68.68], [66.28, 66.27]],
                     "hidden": { "$": "ev_present", "eq": 0 },
-                    "style": { "fill_color": "#9692a8" }
+                    "style": { "fill-color": "#9692a8" }
                   },
                   {
                     "type": "polygon",
                     "points": [[59.81, 65.38], [63.38, 68.47], [61.82, 72.14], [58.25, 69.05]],
                     "hidden": { "$": "ev_present", "eq": 0 },
-                    "style": { "fill_color": "#e6e3e0" }
+                    "style": { "fill-color": "#e6e3e0" }
                   },
                   {
                     "type": "polygon",
@@ -5989,7 +5989,7 @@
         "height": 76,
         "at": [50, 11.9],
         "padding": 5,
-        "justify": "space_between",
+        "justify": "space-between",
         "align": "start",
         "children": [
           {
@@ -6070,7 +6070,7 @@
                 "type": "label",
                 "id": "hero_v",
                 "text": { "$": "grid_kw", "min": 0, "max": 99.9, "step": 0.1 },
-                "style": { "font": "numeral", "text_align": "end" },
+                "style": { "font": "numeral", "text-align": "end" },
                 "class": ["lc_1d7a3e", { "$": "grid_dir", "eq": 1, "then": "imp", "else": "exp" }]
               },
               {
@@ -6080,7 +6080,7 @@
                 "class": ["lc_1d7a3e", { "$": "grid_dir", "eq": 1, "then": "imp", "else": "exp" }]
               }
             ],
-            "style": { "background_color": "#dee7ef" }
+            "style": { "background-color": "#dee7ef" }
           },
           {
             "type": "row",
@@ -6129,7 +6129,7 @@
               },
               { "type": "label", "text": "°C", "style": { "font": "body", "color": "#6f6874" } }
             ],
-            "style": { "background_color": "#dee7ef" }
+            "style": { "background-color": "#dee7ef" }
           }
         ]
       }

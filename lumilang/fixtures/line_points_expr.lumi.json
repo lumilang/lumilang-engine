@@ -3,8 +3,8 @@
   "id": "line_points_expr_fixture",
   "classes": {
     "ln": {
-      "stroke_color": "fg",
-      "stroke_width": 2
+      "stroke-color": "fg",
+      "stroke-width": 2
     }
   },
   "root": {

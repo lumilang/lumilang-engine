@@ -9,7 +9,7 @@
         "type": "row",
         "class": "ico",
         "checked": { "expr": "lit" },
-        "style": { "while": [{ "state": "checked", "background_color": { "param": "tone" } }] },
+        "style": { "while": [{ "state": "checked", "background-color": { "param": "tone" } }] },
         "children": [
           {
             "type": "image",

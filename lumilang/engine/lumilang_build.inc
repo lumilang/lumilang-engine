@@ -6,7 +6,7 @@
 
 /* ----------------------------------------------------------------- build -- */
 
-/* @req UI-31 - the schema's own `maximum` bound on `scale_ticks`
+/* @req UI-31 - the schema's own `maximum` bound on `scale-ticks`
  * (lumilang.schema.json), restated here because the firmware parses the wire
  * document itself and does not re-run jsonschema against it - a build must
  * not trust that every document it is handed already passed lumilangcheck.
@@ -390,15 +390,15 @@ static void button_release_motion(lv_obj_t *o)
  * document that might forget; on a colour panel the release eases back. */
 static void button_pressed_styles(ctx_t *c, lv_obj_t *o)
 {
-    lv_obj_set_style_bg_color(o, lumilang_token("surface_3"),
+    lv_obj_set_style_bg_color(o, lumilang_token("surface-3"),
                               LV_PART_MAIN | LV_STATE_PRESSED);
     button_release_motion(o);
     hairline_if_no_ladder(c, o, lumiv_none(), lumiv_none(), LUMIVV_SURFACE_2);
 }
 
 /* @req UI-35 - a transition's timing is the state role's on this glass; a
- * document's `transition_duration` only shortens it. */
-/* The paint properties `transition_property` may name -
+ * document's `transition-duration` only shortens it. */
+/* The paint properties `transition-property` may name -
  * lumilang-tools/packages/lumilangcheck/motion.json's transition_props, the ones
  * LVGL repaints without a layout pass. 0: none. */
 static lv_style_prop_t transition_prop(lumiv_t prop)
@@ -426,7 +426,7 @@ static void apply_transition(ctx_t *c, lv_obj_t *o, lumiv_t prop, lumiv_t ms,
     if (!sp || (lumiv_ok(ms) && !lumiv_is_num(ms))) {
         unsigned plen = 0;
         const char *pn = lumiv_span(prop, &plen);
-        LUMILOG(W, 20, "transition_property '%.*s' / transition_duration: not a transition here",
+        LUMILOG(W, 20, "transition-property '%.*s' / transition-duration: not a transition here",
                  (int) plen, pn ? pn : "");
         c->rep->ignored_props++;
     } else if (m.ms > 0 && msv > 0) {
@@ -600,7 +600,7 @@ static unsigned line_points_needed(ctx_t *c, lumiv_t node, bool closed)
 
 /* Registered before apply_styles() runs, on purpose: apply_line_style()
  * (lumilang_line_draw.inc) finds this draw state via line_draw_of(), which walks
- * the object's registered events - a class's `stroke_color`/`stroke_width` mutate
+ * the object's registered events - a class's `stroke-color`/`stroke-width` mutate
  * nothing if line_draw_cb was not registered yet. Pixels come later still,
  * once the box is laid out: line_layout(). @req UI-29
  *
@@ -1107,7 +1107,7 @@ static void build_line_trend(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
     /* Against ld->n_alloc, not LUMILANG_LINE_MAX_POINTS - same reasoning as
      * build_line_ticks() above. @req UI-32 */
     if (count < 2 || count > ld->n_alloc) {
-        LUMILOG(W, 27, "line: 'poc_trend.count' %d is outside 2..%d; not drawn",
+        LUMILOG(W, 27, "line: 'poc-trend.count' %d is outside 2..%d; not drawn",
                  (int) count, ld->n_alloc);
         c->rep->ignored_props++;
         return;
@@ -1223,16 +1223,16 @@ static int32_t label_chrome(lv_obj_t *o, bool across)
          + 2 * lv_obj_get_style_border_width(o, LV_PART_MAIN);
 }
 
-/* The schema's `max_lines` maximum, restated: more lines times a line height overflowed int32 (fuzz #2078). @req SEC-22 */
+/* The schema's `max-lines` maximum, restated: more lines times a line height overflowed int32 (fuzz #2078). @req SEC-22 */
 #define LABEL_LINES_MAX 16
 
-/* `max_lines` as a count, 0 when unset; past LABEL_LINES_MAX held there, counted and logged. */
+/* `max-lines` as a count, 0 when unset; past LABEL_LINES_MAX held there, counted and logged. */
 static int label_lines_of(lumiv_t written)
 {
     int lines = lumiv_is_num(written) && lumiv_int(written, 0) >= 1 ? lumiv_int(written, 0) : 0;
     if (lines <= LABEL_LINES_MAX) return lines;
     s_guard.sizes_clamped++;
-    LUMILOG(W, 133, "max_lines %d is outside 1..%d: %d used", lines, LABEL_LINES_MAX, LABEL_LINES_MAX);
+    LUMILOG(W, 133, "max-lines %d is outside 1..%d: %d used", lines, LABEL_LINES_MAX, LABEL_LINES_MAX);
     return LABEL_LINES_MAX;
 }
 
@@ -1289,7 +1289,7 @@ static void build_label_text(ctx_t *context, lv_obj_t *label, lumiv_t node, lumi
     if (patched) lumip_add(context, label, text, LUMIP_TEXT, false);
 
     /* LVGL's default is to wrap forever, drawing the second line over
-     * the row below. `max_lines` is expressed as a HEIGHT because LVGL has
+     * the row below. `max-lines` is expressed as a HEIGHT because LVGL has
      * no line count: DOTS truncates to the height the object has, so a
      * max height of N lines is exactly "N lines, then dots". */
     lumiv_t overflow = P(context, node, LUMIK_TEXT_OVERFLOW), max_lines = P(context, node, LUMIK_MAX_LINES);
@@ -1971,10 +1971,10 @@ static void no_card(lv_obj_t *obj)
 static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
 {
     if (t == LUMIVV_ARC) {
-        lv_obj_set_style_arc_color(o, lumilang_token("surface_3"), LV_PART_MAIN);
+        lv_obj_set_style_arc_color(o, lumilang_token("surface-3"), LV_PART_MAIN);
         lv_obj_set_style_arc_color(o, lumilang_token("accent"), LV_PART_INDICATOR);
     } else if (t == LUMIVV_BAR || t == LUMIVV_SLIDER) {
-        lv_obj_set_style_bg_color(o, lumilang_token("surface_3"), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(o, lumilang_token("surface-3"), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
         lv_obj_set_style_bg_color(o, lumilang_token("accent"), LV_PART_INDICATOR);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_INDICATOR);
@@ -1983,12 +1983,12 @@ static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
         lv_obj_set_style_border_width(o, 0, LV_PART_KNOB);
         lv_obj_set_style_shadow_width(o, 0, LV_PART_KNOB);
     } else if (t == LUMIVV_TOGGLE) {
-        lv_obj_set_style_bg_color(o, lumilang_token("surface_3"), LV_PART_MAIN);
-        lv_obj_set_style_bg_color(o, lumilang_token("surface_3"), LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(o, lumilang_token("surface-3"), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(o, lumilang_token("surface-3"), LV_PART_INDICATOR);
         lv_obj_set_style_bg_color(o, lumilang_token("accent"),
                                   LV_PART_INDICATOR | LV_STATE_CHECKED);
         lv_obj_set_style_bg_color(o, lumilang_token("muted"), LV_PART_KNOB);
-        lv_obj_set_style_bg_color(o, lumilang_token("on_accent"),
+        lv_obj_set_style_bg_color(o, lumilang_token("on-accent"),
                                   LV_PART_KNOB | LV_STATE_CHECKED);
         lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
         lv_obj_set_style_border_width(o, 0, LV_PART_KNOB);
@@ -2005,13 +2005,13 @@ static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
         no_card(o);
         line_draw_init(c, node, o, t == LUMIVV_POLYGON);
     } else if (t == LUMIVV_BUTTON) {
-        lv_obj_set_style_bg_color(o, lumilang_token("surface_2"), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(o, lumilang_token("surface-2"), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
         lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
         lv_obj_set_style_shadow_width(o, 0, LV_PART_MAIN);
         button_pressed_styles(c, o);
     } else if (t == LUMIVV_INPUT) {   /* a field: a box with an edge, the accent's while it types @req UI-106 */
-        lv_obj_set_style_bg_color(o, lumilang_token("surface_2"), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(o, lumilang_token("surface-2"), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
         lv_obj_set_style_border_color(o, lumilang_token("outline"), LV_PART_MAIN);
         lv_obj_set_style_border_width(o, 1, LV_PART_MAIN);
@@ -2025,11 +2025,11 @@ static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
     } else if (t == LUMIVV_SCALE) {
         /* No unlit/lit split (apply_scale_style()'s own comment says why),
          * so one default per part: the ring/track dim like an unswept arc,
-         * major ticks readable, minor ticks quieter. A class's `scale_color`
+         * major ticks readable, minor ticks quieter. A class's `scale-color`
          * overrides all three at once. */
         no_card(o);
-        lv_obj_set_style_line_color(o, lumilang_token("surface_3"), LV_PART_MAIN);
-        lv_obj_set_style_arc_color(o, lumilang_token("surface_3"), LV_PART_MAIN);
+        lv_obj_set_style_line_color(o, lumilang_token("surface-3"), LV_PART_MAIN);
+        lv_obj_set_style_arc_color(o, lumilang_token("surface-3"), LV_PART_MAIN);
         lv_obj_set_style_line_color(o, lumilang_token("fg"), LV_PART_INDICATOR);
         lv_obj_set_style_line_color(o, lumilang_token("muted"), LV_PART_ITEMS);
     }

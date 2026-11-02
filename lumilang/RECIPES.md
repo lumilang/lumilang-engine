@@ -89,7 +89,7 @@ settling fill) are not here: no screen using one was accepted, so none has a dem
 
 ## 5. Pitfalls met drawing the demonstrations
 
-1. **A `box` has no `rotate` and no usable `fill_color` for an oriented mark inside a `shapes` group.** A tilted
+1. **A `box` has no `rotate` and no usable `fill-color` for an oriented mark inside a `shapes` group.** A tilted
    instance is a `polygon`, never a box; a box only ever draws upright.
 2. **A percentage `width`/`height` inside a `shapes` group is not a literal `"N%"` string.** Size a cell with
    `{"expr": "N * 1%"}` - the literal form that works on an ordinary layout node draws nothing inside `shapes`.

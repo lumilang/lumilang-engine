@@ -496,35 +496,35 @@ def heat_labels():
 
 
 def vine(col):
-    return {"stroke_color": C[col], "stroke_width": 2, "when": {"wide": {"stroke_width": 3}}}
+    return {"stroke-color": C[col], "stroke-width": 2, "when": {"wide": {"stroke-width": 3}}}
 
 
 def tab_look(bg, fg, pressed):
-    return {"background_color": bg, "color": fg, "font": "label", "border_radius": "3.5mm", "padding": "0.5mm",
-            "when": {"wide": {"padding": "1.5mm"}}, "while": [{"state": "pressed", "background_color": pressed}]}
+    return {"background-color": bg, "color": fg, "font": "label", "border-radius": "3.5mm", "padding": "0.5mm",
+            "when": {"wide": {"padding": "1.5mm"}}, "while": [{"state": "pressed", "background-color": pressed}]}
 
 
 def fill(col):
-    return {"fill_color": C.get(col, col)}
+    return {"fill-color": C.get(col, col)}
 
 
 def stroke(col, w):
-    return {"stroke_color": C.get(col, col), "stroke_width": w}
+    return {"stroke-color": C.get(col, col), "stroke-width": w}
 
 
 def font(f, col, end=False):
-    return {"font": f, "color": C.get(col, col), **({"text_align": "end"} if end else {})}
+    return {"font": f, "color": C.get(col, col), **({"text-align": "end"} if end else {})}
 
 
 def classes():
     """Every look either screen may name; _settle_classes keeps the ones a screen uses."""
     c = {
-        "hdr": {"background_color": C["hdr"]},
-        "sky": {"background_color": C["sky0"], "gradient_to": C["sky1"], "gradient_direction": "to_bottom"},
-        "gnd_box": {"background_color": C["ground"]},
+        "hdr": {"background-color": C["hdr"]},
+        "sky": {"background-color": C["sky0"], "gradient-to": C["sky1"], "gradient-direction": "to-bottom"},
+        "gnd_box": {"background-color": C["ground"]},
         "tab": tab_look("#1d3a58", C["cream"], "#24425f"), "tab_on": tab_look("#7fe3d8", C["hdr"], "#9aebe2"),
         "h_word": {"font": "label"}, "h_sub": font("caption", "cream"),
-        "h_num": {"font": "numeral", "text_align": "end"}, "h_unit": {"font": "title"},
+        "h_num": {"font": "numeral", "text-align": "end"}, "h_unit": {"font": "title"},
         "h_num_t": font("numeral", "cream", True), "h_unit_t": font("label", "cream"),
         "c_exp": {"color": C["exp"]}, "c_imp": {"color": C["imp_text"]},
         # readings on the dark sky and garage (v_), on the cream plaques (p_), on the terracotta ground (g_)
@@ -532,20 +532,20 @@ def classes():
         "p_num": font("label", "ink", True), "p_unit": font("caption", "ink"), "p_name": font("caption", "#5a4330"),
         "g_num": font("label", "cream", True), "g_unit": font("caption", "cream"),
         "gnd": fill("ground"), "stone": fill("stone"), "roof": fill("#2b6f6a"), "frame": fill("stone2"),
-        "plaque": fill("#fff8e8"), "rim_turq": {"border_color": C["turq"]}, "rim_cob": {"border_color": C["cobalt"]},
+        "plaque": fill("#fff8e8"), "rim_turq": {"border-color": C["turq"]}, "rim_cob": {"border-color": C["cobalt"]},
         # 74 x 32 with a 2.5 px rim, rounded 12 px, as on the 480 x 268 canvas; 760 / 480 times that on a wide panel
-        "plaque_box": {"background_color": "#fff8e8", "color": C["ink"], "border_width": 3, "border_radius": 12, "width": 74, "height": 32,
-                       "when": {"wide": {"border_width": 4, "border_radius": 19, "width": 117, "height": 51}}},
+        "plaque_box": {"background-color": "#fff8e8", "color": C["ink"], "border-width": 3, "border-radius": 12, "width": 74, "height": 32,
+                       "when": {"wide": {"border-width": 4, "border-radius": 19, "width": 117, "height": 51}}},
         "pane": fill("win"), "pane_on": fill("glow"), "cave": fill("cave"), "fan": fill("#203a52"),
         "bone": {**fill("#f4ead6"), **stroke("mortar", 1)}, "mask": {**fill("#f7f0e2"), **stroke("mortar", 1)},
         "sill": stroke("cobalt", 3), "pv": {**fill("solar"), **stroke("solar2", 1)}, "pv_ln": stroke("solar2", 1),
-        "inv": fill("cobalt"), "bat": fill("sea"), "batlvl": {"background_color": C["f_bat"]}, "wb": fill("ochre"),
+        "inv": fill("cobalt"), "bat": fill("sea"), "batlvl": {"background-color": C["f_bat"]}, "wb": fill("ochre"),
         "car": fill("coral"), "carwin": fill("#bfe6f2"), "tyre": fill("#1a1420"), "cable": stroke("#11151c", 3),
         "bay": stroke("#bba9c9", 1), "tank": fill("#c8743a"), "tank_band": stroke("#8a4a22", 2),
         "wire": stroke("#e9dcc0", 1), "wire_q": stroke("sil_sky", 1), "leader": stroke("#e9dcc0", 1), "leaf": fill("leaf"),
-        "vine_dk": {**stroke("vine_dk", 4), "when": {"wide": {"stroke_width": 6}}},
-        "fm": {"stroke_width": 5, "when": {"wide": {"stroke_width": 8}}},
-        "ft": {"stroke_width": 9, "when": {"wide": {"stroke_width": 14}}},
+        "vine_dk": {**stroke("vine_dk", 4), "when": {"wide": {"stroke-width": 6}}},
+        "fm": {"stroke-width": 5, "when": {"wide": {"stroke-width": 8}}},
+        "ft": {"stroke-width": 9, "when": {"wide": {"stroke-width": 14}}},
         "g_exp": vine("exp"), "g_imp": vine("imp"), "h_g_exp": fill("exp"), "h_g_imp": fill("imp"),
     }
     c.update({k: fill(k) for k in ("sil_sky", "sil_cave", "sil_roof", "sil_stone")})

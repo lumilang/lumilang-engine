@@ -24,13 +24,13 @@
               },
               [100, 100]
             ],
-        "style": { "strr": "water", "fill_color": "water" }
+        "style": { "strr": "water", "fill-color": "water" }
           }
         ],
         "width": "30mm",
         "height": "30mm",
         "id": "tank_wave",
-        "style": { "border_width": 1, "border_fontr": "outline", "border_radius": "1mm" }
+        "style": { "border-width": 1, "border_fontr": "outline", "border-radius": "1mm" }
       }
     ]
   }

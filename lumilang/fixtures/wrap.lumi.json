@@ -1,6 +1,6 @@
 {
   "lumilang": 1, "id": "fx_wrap",
-  "classes": { "key": { "background_color": "surface_1", "border_radius": "1mm", "font": "body", "color": "fg" } },
+  "classes": { "key": { "background-color": "surface-1", "border-radius": "1mm", "font": "body", "color": "fg" } },
   "root": { "type": "col", "width": "fill", "height": "fill", "padding": "1mm", "gap": "2mm",
     "children": [
       { "type": "label", "width": "fill", "text": "wrap: true - a row that runs out of width starts a new line" },

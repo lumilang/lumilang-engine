@@ -23,7 +23,7 @@
             "height": "10mm",
             "placeholder": "Network name",
             "value": { "$": "ssid" },
-            "max_length": 32,
+            "max-length": 32,
             "on": { "submit": "wifi.ssid" }
           }
         ]
@@ -42,8 +42,8 @@
             "height": "10mm",
             "kind": "password",
             "placeholder": "8 characters or more",
-            "min_length": 8,
-            "max_length": 63,
+            "min-length": 8,
+            "max-length": 63,
             "on": { "submit": "wifi.join" }
           }
         ]
@@ -66,8 +66,8 @@
             "height": "10mm",
             "kind": "pin",
             "placeholder": "4 to 8 digits",
-            "min_length": 4,
-            "max_length": 8,
+            "min-length": 4,
+            "max-length": 8,
             "on": { "submit": "door.code" }
           }
         ]

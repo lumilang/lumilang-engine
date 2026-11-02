@@ -25,9 +25,9 @@
             "ticks": { "count": 12, "from": 270, "to": 270, "inner": 35, "outer": 46 },
             "id": "dial",
             "style": {
-              "stroke_color": "outline",
-              "stroke_width": 2,
-              "when": { "round": { "stroke_width": 1 }, "wide": { "stroke_width": 4 } }
+              "stroke-color": "outline",
+              "stroke-width": 2,
+              "when": { "round": { "stroke-width": 1 }, "wide": { "stroke-width": 4 } }
             },
             "when": {
               "round": { "width": "15mm", "height": "15mm" },
@@ -46,9 +46,9 @@
             },
             "id": "hour",
             "style": {
-              "stroke_color": "fg",
-              "stroke_width": 4,
-              "when": { "round": { "stroke_width": 2 }, "wide": { "stroke_width": 8 } }
+              "stroke-color": "fg",
+              "stroke-width": 4,
+              "when": { "round": { "stroke-width": 2 }, "wide": { "stroke-width": 8 } }
             },
             "when": {
               "round": { "width": "15mm", "height": "15mm" },
@@ -67,9 +67,9 @@
             },
             "id": "minute",
             "style": {
-              "stroke_color": "fg",
-              "stroke_width": 2,
-              "when": { "round": { "stroke_width": 1 }, "wide": { "stroke_width": 4 } }
+              "stroke-color": "fg",
+              "stroke-width": 2,
+              "when": { "round": { "stroke-width": 1 }, "wide": { "stroke-width": 4 } }
             },
             "when": {
               "round": { "width": "15mm", "height": "15mm" },
@@ -88,9 +88,9 @@
             },
             "id": "second",
             "style": {
-              "stroke_color": "accent",
-              "stroke_width": 1,
-              "when": { "wide": { "stroke_width": 2 } }
+              "stroke-color": "accent",
+              "stroke-width": 1,
+              "when": { "wide": { "stroke-width": 2 } }
             },
             "when": {
               "round": { "width": "15mm", "height": "15mm" },

@@ -319,7 +319,7 @@ static const int32_t *grid_rows_dsc(ctx_t *c, lumiv_t node, flow_t pflow, int ro
     return GRID_TRACK(hug ? GRID_CONTENT_TRACKS : GRID_FR, rows);
 }
 
-/* `space_between` has nothing left to distribute in a grid - the columns are already
+/* `space-between` has nothing left to distribute in a grid - the columns are already
  * even - so it is reported rather than quietly read as something else. */
 static lv_grid_align_t grid_align_of(ctx_t *c, lumiv_t v)
 {
@@ -327,7 +327,7 @@ static lv_grid_align_t grid_align_of(ctx_t *c, lumiv_t v)
     case LUMIVV_START: return LV_GRID_ALIGN_START;
     case LUMIVV_END:   return LV_GRID_ALIGN_END;
     case LUMIVV_SPACE_BETWEEN:
-        LUMILOG(W, 46, "'space_between' on a grid: its columns are already even");
+        LUMILOG(W, 46, "'space-between' on a grid: its columns are already even");
         c->rep->ignored_props++;
         break;
     default: break;

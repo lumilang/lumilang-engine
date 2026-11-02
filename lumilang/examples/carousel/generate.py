@@ -43,11 +43,11 @@ def build_doc():
             # w: "100%" of the row's content box, one card per screen -
             # `check_percent()` skips a scrolling container by name, so the
             # five-way overflow this implies is not a warning.
-            "card": {"background_color": "surface_1", "border_radius": "2mm", "padding": "3mm",
+            "card": {"background-color": "surface-1", "border-radius": "2mm", "padding": "3mm",
                      "width": "100%", "height": "fill",
                      "align": "center", "justify": "center", "gap": "1mm",
                      # a tap acknowledged as the finger lands, the only feedback on e-paper (TOUCH.md 6)
-                     "while": [{"state": "pressed", "background_color": "surface_2"}]},
+                     "while": [{"state": "pressed", "background-color": "surface-2"}]},
             "name": {"font": "title", "color": "fg"},
             "status": {"font": "label", "color": "muted"},
         },
@@ -58,7 +58,7 @@ def build_doc():
                  "text": "Rooms"},
                 {
                     "type": "row", "id": "rooms", "width": "fill", "height": "fill",
-                    "scroll": "x", "scroll_snap": "child",
+                    "scroll": "x", "scroll-snap": "child",
                     "children": [room_card(*r) for r in ROOMS],
                 },
             ],

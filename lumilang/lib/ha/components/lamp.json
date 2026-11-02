@@ -25,7 +25,7 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": { "while": [{ "state": "checked", "background_color": { "param": "tone" } }] },
+            "style": { "while": [{ "state": "checked", "background-color": { "param": "tone" } }] },
             "children": [
               {
                 "type": "image",
@@ -61,7 +61,7 @@
                       "max": { "param": "hi" },
                       "step": { "param": "step" }
                     },
-                    "text_align": "end"
+                    "text-align": "end"
                   },
                   { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
                 ],
@@ -100,7 +100,7 @@
       {
         "type": "box",
         "id": "slider",
-        "style": { "border_radius": "1mm", "background_color": "surface_3" },
+        "style": { "border-radius": "1mm", "background-color": "surface-3" },
         "width": "fill",
         "height": "7mm",
         "padding": "1mm",
@@ -112,13 +112,13 @@
             "step": { "param": "step" }
           }
         },
-        "on": { "drag_end": "set" },
+        "on": { "drag-end": "set" },
         "children": [
           {
             "type": "box",
             "height": "fill",
             "width": { "expr": "(v - lo) * 100 / (hi - lo) * 1%" },
-            "style": { "border_radius": "1mm", "background_color": { "param": "tone" } }
+            "style": { "border-radius": "1mm", "background-color": { "param": "tone" } }
           },
           {
             "type": "box",
@@ -126,9 +126,9 @@
             "height": "fill",
             "at": { "x": { "expr": "(v - lo) * 100 / (hi - lo)" }, "y": 50 },
             "style": {
-              "while": [{ "state": "dragging", "background_color": "accent" }],
-              "background_color": "fg",
-              "border_radius": "0.75mm"
+              "while": [{ "state": "dragging", "background-color": "accent" }],
+              "background-color": "fg",
+              "border-radius": "0.75mm"
             }
           }
         ]
@@ -149,12 +149,12 @@
           {
             "type": "box",
             "id": "hue",
-            "style": { "border_radius": "1mm", "background_color": "surface_3" },
+            "style": { "border-radius": "1mm", "background-color": "surface-3" },
             "width": "fill",
             "height": "7mm",
             "padding": "1mm",
             "drag": { "x": { "set": "hue", "min": 0, "max": 360, "step": 1 } },
-            "on": { "drag_end": "hue" },
+            "on": { "drag-end": "hue" },
             "children": [
               {
                 "type": "shapes",
@@ -165,61 +165,61 @@
                     "type": "box",
                     "width": "10%",
                     "at": [5, 50],
-                    "style": { "background_color": "#ff0000" }
+                    "style": { "background-color": "#ff0000" }
                   },
                   {
                     "type": "box",
                     "width": "10%",
                     "at": [15, 50],
-                    "style": { "background_color": "#ff9900" }
+                    "style": { "background-color": "#ff9900" }
                   },
                   {
                     "type": "box",
                     "width": "10%",
                     "at": [25, 50],
-                    "style": { "background_color": "#ccff00" }
+                    "style": { "background-color": "#ccff00" }
                   },
                   {
                     "type": "box",
                     "width": "10%",
                     "at": [35, 50],
-                    "style": { "background_color": "#33ff00" }
+                    "style": { "background-color": "#33ff00" }
                   },
                   {
                     "type": "box",
                     "width": "10%",
                     "at": [45, 50],
-                    "style": { "background_color": "#00ff66" }
+                    "style": { "background-color": "#00ff66" }
                   },
                   {
                     "type": "box",
                     "width": "10%",
                     "at": [55, 50],
-                    "style": { "background_color": "#00ffff" }
+                    "style": { "background-color": "#00ffff" }
                   },
                   {
                     "type": "box",
                     "width": "10%",
                     "at": [65, 50],
-                    "style": { "background_color": "#0066ff" }
+                    "style": { "background-color": "#0066ff" }
                   },
                   {
                     "type": "box",
                     "width": "10%",
                     "at": [75, 50],
-                    "style": { "background_color": "#3300ff" }
+                    "style": { "background-color": "#3300ff" }
                   },
                   {
                     "type": "box",
                     "width": "10%",
                     "at": [85, 50],
-                    "style": { "background_color": "#cc00ff" }
+                    "style": { "background-color": "#cc00ff" }
                   },
                   {
                     "type": "box",
                     "width": "10%",
                     "at": [95, 50],
-                    "style": { "background_color": "#ff0099" }
+                    "style": { "background-color": "#ff0099" }
                   }
                 ]
               },
@@ -229,9 +229,9 @@
                 "height": "fill",
                 "at": { "x": { "expr": "(hue - 0) * 100 / (360 - 0)" }, "y": 50 },
                 "style": {
-                  "while": [{ "state": "dragging", "background_color": "accent" }],
-                  "background_color": "fg",
-                  "border_radius": "0.75mm"
+                  "while": [{ "state": "dragging", "background-color": "accent" }],
+                  "background-color": "fg",
+                  "border-radius": "0.75mm"
                 }
               }
             ]

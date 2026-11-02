@@ -20,9 +20,9 @@ back, a slide confirms past a point, and a dial flings.
 - **What the release leaves.** The history graph's `release: restore` puts
   the hour back and sends nothing: the scrub is the panel's alone. The
   slider and the colour strip keep the default, `keep`: the value stays and
-  `on.drag_end` reports it once.
+  `on.drag-end` reports it once.
 - **Shown in place.** Everything a finger writes appears through a `while`
-  look (`opacity`, `background_color`), repainted in place, with no subtree
+  look (`opacity`, `background-color`), repainted in place, with no subtree
   built again under the finger (a `hidden` would build its own, #1639). The 24 bars are one `shapes`
   group that reads no key a finger writes, so a scrub never redraws them; a
   column behind them marks the hour, and every look a finger drives snaps
@@ -35,7 +35,7 @@ back, a slide confirms past a point, and a dial flings.
   gesture as the thumb passes 90: its `set` flips `unlocked` and its `emit`
   reports it. `past` lights the track while the thumb is past.
 - **A fling.** `release: fling` carries the dial on with the finger's speed,
-  slowing, onto the nearest station; `on.drag_end` reports where it lands. A
+  slowing, onto the nearest station; `on.drag-end` reports where it lands. A
   touch stops it where it is.
 
 ## What it costs

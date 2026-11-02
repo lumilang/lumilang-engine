@@ -6,11 +6,11 @@
    "id": "s",
    "classes": {
     "lit": {
-     "background_color": "ok"
+     "background-color": "ok"
     },
     "dim": {
-     "background_color": "ok",
-     "background_opacity": 25
+     "background-color": "ok",
+     "background-opacity": 25
     }
    },
    "root": {
@@ -69,11 +69,11 @@
    "id": "s",
    "classes": {
     "lit": {
-     "background_color": "ok"
+     "background-color": "ok"
     },
     "dim": {
-     "background_color": "ok",
-     "background_opacity": 25
+     "background-color": "ok",
+     "background-opacity": 25
     }
    },
    "root": {
@@ -143,11 +143,11 @@
    "id": "s",
    "classes": {
     "lit": {
-     "background_color": "ok"
+     "background-color": "ok"
     },
     "dim": {
-     "background_color": "ok",
-     "background_opacity": 25
+     "background-color": "ok",
+     "background-opacity": 25
     },
     "tag": {
      "font": "caption",
@@ -225,11 +225,11 @@
    "id": "s",
    "classes": {
     "lit": {
-     "background_color": "ok"
+     "background-color": "ok"
     },
     "dim": {
-     "background_color": "ok",
-     "background_opacity": 25
+     "background-color": "ok",
+     "background-opacity": 25
     }
    },
    "root": {
@@ -271,11 +271,11 @@
    "id": "s",
    "classes": {
     "lit": {
-     "background_color": "ok"
+     "background-color": "ok"
     },
     "dim": {
-     "background_color": "ok",
-     "background_opacity": 25
+     "background-color": "ok",
+     "background-opacity": 25
     }
    },
    "root": {
@@ -321,11 +321,11 @@
    "id": "s",
    "classes": {
     "lit": {
-     "background_color": "ok"
+     "background-color": "ok"
     },
     "dim": {
-     "background_color": "ok",
-     "background_opacity": 25
+     "background-color": "ok",
+     "background-opacity": 25
     }
    },
    "root": {
@@ -366,11 +366,11 @@
    "id": "s",
    "classes": {
     "lit": {
-     "background_color": "ok"
+     "background-color": "ok"
     },
     "dim": {
-     "background_color": "ok",
-     "background_opacity": 25
+     "background-color": "ok",
+     "background-opacity": 25
     }
    },
    "root": {
@@ -426,11 +426,11 @@
    "id": "s",
    "classes": {
     "lit": {
-     "background_color": "ok"
+     "background-color": "ok"
     },
     "dim": {
-     "background_color": "ok",
-     "background_opacity": 25
+     "background-color": "ok",
+     "background-opacity": 25
     }
    },
    "root": {
@@ -490,11 +490,11 @@
    "id": "s",
    "classes": {
     "lit": {
-     "background_color": "ok"
+     "background-color": "ok"
     },
     "dim": {
-     "background_color": "ok",
-     "background_opacity": 25
+     "background-color": "ok",
+     "background-opacity": 25
     }
    },
    "root": {
@@ -548,11 +548,11 @@
    "id": "s",
    "classes": {
     "lit": {
-     "background_color": "ok"
+     "background-color": "ok"
     },
     "dim": {
-     "background_color": "ok",
-     "background_opacity": 25
+     "background-color": "ok",
+     "background-opacity": 25
     }
    },
    "root": {
@@ -606,11 +606,11 @@
    "id": "s",
    "classes": {
     "lit": {
-     "background_color": "ok"
+     "background-color": "ok"
     },
     "dim": {
-     "background_color": "ok",
-     "background_opacity": 25
+     "background-color": "ok",
+     "background-opacity": 25
     }
    },
    "root": {
@@ -651,17 +651,17 @@
    "id": "s",
    "classes": {
     "lit": {
-     "background_color": "ok",
+     "background-color": "ok",
      "while": [
       {
        "state": "pressed",
-       "background_color": "warn"
+       "background-color": "warn"
       }
      ]
     },
     "dim": {
-     "background_color": "ok",
-     "background_opacity": 25
+     "background-color": "ok",
+     "background-opacity": 25
     }
    },
    "root": {
@@ -720,10 +720,10 @@
    "id": "s",
    "classes": {
     "lit": {
-     "background_color": "ok"
+     "background-color": "ok"
     },
     "dim": {
-     "background_color": "ok",
+     "background-color": "ok",
      "grow": 1
     }
    },
@@ -783,11 +783,11 @@
    "id": "s",
    "classes": {
     "lit": {
-     "background_color": "ok"
+     "background-color": "ok"
     },
     "dim": {
-     "background_color": "ok",
-     "background_opacity": 25
+     "background-color": "ok",
+     "background-opacity": 25
     }
    },
    "root": {
@@ -849,11 +849,11 @@
    "id": "s",
    "classes": {
     "lit": {
-     "background_color": "ok"
+     "background-color": "ok"
     },
     "dim": {
-     "background_color": "ok",
-     "background_opacity": 25
+     "background-color": "ok",
+     "background-opacity": 25
     }
    },
    "root": {
@@ -909,7 +909,7 @@
    "id": "s",
    "classes": {
     "lit": {
-     "background_color": "ok"
+     "background-color": "ok"
     }
    },
    "root": {
@@ -976,7 +976,7 @@
    "id": "s",
    "classes": {
     "lit": {
-     "background_color": "ok"
+     "background-color": "ok"
     }
    },
    "root": {
@@ -1049,11 +1049,11 @@
    "id": "s",
    "classes": {
     "lit": {
-     "background_color": "ok"
+     "background-color": "ok"
     },
     "dim": {
-     "background_color": "ok",
-     "background_opacity": 25
+     "background-color": "ok",
+     "background-opacity": 25
     }
    },
    "root": {
@@ -1111,11 +1111,11 @@
    "id": "s",
    "classes": {
     "lit": {
-     "background_color": "ok"
+     "background-color": "ok"
     },
     "dim": {
-     "background_color": "ok",
-     "background_opacity": 25
+     "background-color": "ok",
+     "background-opacity": 25
     }
    },
    "root": {
@@ -1200,11 +1200,11 @@
    "id": "s",
    "classes": {
     "lit": {
-     "background_color": "ok"
+     "background-color": "ok"
     },
     "dim": {
-     "background_color": "ok",
-     "background_opacity": 25
+     "background-color": "ok",
+     "background-opacity": 25
     }
    },
    "root": {

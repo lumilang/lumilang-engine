@@ -22,9 +22,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 BIN = HERE / "render_harness" / "build" / "render_harness"
 FAILS = []
-PRESSED = {"background_color": "accent", "color": "on_accent", "border_color": "ok"}
-CHECKED = {"background_color": "accent_container", "color": "on_accent_container"}
-DISABLED = {"background_color": "surface_1", "background_opacity": 40, "color": "muted", "border_color": "outline"}
+PRESSED = {"background-color": "accent", "color": "on-accent", "border-color": "ok"}
+CHECKED = {"background-color": "accent-container", "color": "on-accent-container"}
+DISABLED = {"background-color": "surface-1", "background-opacity": 40, "color": "muted", "border-color": "outline"}
 
 
 def fail(msg):
@@ -34,15 +34,15 @@ def fail(msg):
 
 def doc(key, extra=None, node=None):
     """One tappable row styled `key` (plus `extra` classes), a label inside."""
-    classes = {"key": key, "danger": {"background_color": "danger"}}
+    classes = {"key": key, "danger": {"background-color": "danger"}}
     row = {"type": "row", "id": "k", "class": ["key", *(extra or [])], "width": "30mm", "height": "10mm",
            "on": {"tap": "k.go"}, "children": [{"type": "label", "text": "Press"}], **(node or {})}
     return {"lumilang": 1, "id": "states", "classes": classes,
             "root": {"type": "col", "padding": "2mm", "children": [row]}}
 
 
-BASE = {"background_color": "surface_2", "color": "fg", "border_color": "outline", "border_width": 2,
-        "border_radius": "1mm"}
+BASE = {"background-color": "surface-2", "color": "fg", "border-color": "outline", "border-width": 2,
+        "border-radius": "1mm"}
 STYLED = {**BASE, "while": [{"state": "checked", **CHECKED}, {"state": "pressed", **PRESSED},
                             {"state": "disabled", **DISABLED}]}
 
@@ -111,13 +111,13 @@ def main():
     same(render(tmp, "checked-held", doc(STYLED, node={"checked": True}), "--press", "k"), held,
          "pressed beats checked (it comes later in the list)")
 
-    faded = {**BASE, "background_opacity": 30}
+    faded = {**BASE, "background-opacity": 30}
     same(render(tmp, "faded-danger", doc(faded, ["danger"])),
-         render(tmp, "faded-twin", doc({**faded, "background_color": "danger"})),
-         "a later class's background_color keeps an earlier background_opacity")
-    same(render(tmp, "faded-held", doc({**faded, "while": [{"state": "pressed", "background_color": "accent"}]}), "--press", "k"),
-         render(tmp, "faded-held-twin", doc({**faded, "background_color": "accent"})),
-         "a pressed background_color keeps the base's fill opacity")
+         render(tmp, "faded-twin", doc({**faded, "background-color": "danger"})),
+         "a later class's background-color keeps an earlier background-opacity")
+    same(render(tmp, "faded-held", doc({**faded, "while": [{"state": "pressed", "background-color": "accent"}]}), "--press", "k"),
+         render(tmp, "faded-held-twin", doc({**faded, "background-color": "accent"})),
+         "a pressed background-color keeps the base's fill opacity")
 
     mid = render(tmp, "mid", doc(STYLED), "--press", "k", "--release", "500", "--tick", "560")
     differ(mid, held, "60 ms after the release the colour is still easing (not the pressed frame)")

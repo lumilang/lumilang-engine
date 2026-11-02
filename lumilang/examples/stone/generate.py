@@ -26,7 +26,7 @@ def text_classes(ink):
     """Captions and units are `muted` in colour and `fg` on e-paper, where a grey is a dither and a small dithered word cannot be read."""
     quiet = "fg" if ink else "muted"
     return {"cap": {"font": "caption", "color": quiet}, "unit": {"font": "label", "color": quiet}, "word": {"font": "label", "color": "fg"},
-            "ok_dot": {"background_color": "ok", "border_radius": 256}, "danger_dot": {"background_color": "danger", "border_radius": 256}}
+            "ok_dot": {"background-color": "ok", "border-radius": 256}, "danger_dot": {"background-color": "danger", "border-radius": 256}}
 
 
 def mode(ink):
@@ -128,7 +128,7 @@ def bathroom(ink=False):
     content = {"type": "col", "width": "fill", "height": "fill", "padding": "3mm", "gap": "2.5mm", "align": "center", "justify": "center", "children": [
         title, dial, {"type": "row", "width": "fill", "gap": "22mm", "align": "center", "justify": "center", "children": [less, more]}]}
     classes = {**kit.classes, "cap": {"font": "caption", "color": "fg"}, "unit": {"font": "label", "color": "fg"},   # muted on this basin is 4.3:1; fg is 12:1
-               "dial": {"arc_color": "heat", "track_color": "outline", "arc_width": "2mm", "arc_knob": False, "from": 135, "to": 45}}
+               "dial": {"arc-color": "heat", "track-color": "outline", "arc-width": "2mm", "arc-knob": False, "from": 135, "to": 45}}
     return screen(stone, content, classes, "spa", ink)
 
 
@@ -146,7 +146,7 @@ def doorplate(ink=False):
     number = kit.well(22, 38, [kit.engraved("12", "display", 18, 13)], flow=middle, fill=("height",))
     name = kit.well(40, 14, [kit.engraved("Lindstrom", "title", 36, 7)], flow=middle, fill=("width",))
     bell = kit.pebble(16, "Ring", id="bell", on={"tap": "bell.ring"})
-    right = {"type": "col", "width": "fill", "height": "fill", "justify": "space_between", "children": [name, {"type": "row", "width": "fill", "justify": "end", "children": [bell]}]}
+    right = {"type": "col", "width": "fill", "height": "fill", "justify": "space-between", "children": [name, {"type": "row", "width": "fill", "justify": "end", "children": [bell]}]}
     content = {"type": "row", "width": "fill", "height": "fill", "padding": "4mm", "gap": "3mm", "children": [number, right]}
     screws = [kit.basin(2.8, at=[x, y]) for x in (4, 96) for y in (6, 94)]
     return screen(stone, content, kit.classes, "plaque", ink, extra=screws)
@@ -181,8 +181,8 @@ def sun(ink=False):
         label([{"$": "rise"}, " - ", {"$": "set"}], "cap")], gap="0.8mm")], flow={"type": "col", "align": "center", "justify": "center"})
     content = {"type": "row", "width": "fill", "height": "fill", "padding": "3.5mm", "gap": "3mm", "align": "end", "justify": "start", "children": [dial, readings]}
     brass, quiet = ("fg", "fg") if ink else ("light", "muted")
-    classes = {**kit.classes, "ring": {"border_width": 2, "border_color": brass, "border_radius": 256}, "tick": {"stroke_color": quiet, "stroke_width": "0.3mm"},
-               "spoke": {"stroke_color": brass, "stroke_width": "0.3mm"}, "bead": {"background_color": brass, "border_radius": 256}}
+    classes = {**kit.classes, "ring": {"border-width": 2, "border-color": brass, "border-radius": 256}, "tick": {"stroke-color": quiet, "stroke-width": "0.3mm"},
+               "spoke": {"stroke-color": brass, "stroke-width": "0.3mm"}, "bead": {"background-color": brass, "border-radius": 256}}
     return screen(stone, content, classes, "daylight", ink)
 
 

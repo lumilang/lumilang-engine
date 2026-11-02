@@ -3,10 +3,10 @@
   "id": "components_names",
   "classes": {
     "key": {
-      "background_color": "surface_2"
+      "background-color": "surface-2"
     },
     "lit": {
-      "background_color": "accent"
+      "background-color": "accent"
     }
   },
   "components": {
@@ -67,7 +67,7 @@
               }
             },
             "on": {
-              "drag_end": "v.set"
+              "drag-end": "v.set"
             },
             "children": [
               {

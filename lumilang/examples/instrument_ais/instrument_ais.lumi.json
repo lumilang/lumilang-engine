@@ -2,13 +2,13 @@
   "lumilang": 1,
   "id": "instrument_ais",
   "classes": {
-    "ring": { "stroke_color": "#3d6a8a", "stroke_width": 1 },
-    "cargo": { "fill_color": "grass" },
-    "tanker": { "fill_color": "danger" },
-    "passenger": { "fill_color": "cool" },
-    "pleasure": { "fill_color": "#d36bd8" },
-    "other": { "fill_color": "heat" },
-    "selected": { "stroke_color": "#ffffff", "stroke_width": "0.4mm" },
+    "ring": { "stroke-color": "#3d6a8a", "stroke-width": 1 },
+    "cargo": { "fill-color": "grass" },
+    "tanker": { "fill-color": "danger" },
+    "passenger": { "fill-color": "cool" },
+    "pleasure": { "fill-color": "#d36bd8" },
+    "other": { "fill-color": "heat" },
+    "selected": { "stroke-color": "#ffffff", "stroke-width": "0.4mm" },
     "plain": {},
     "cap": { "font": "caption", "color": "muted" },
     "alert": { "color": "danger" },
@@ -32,7 +32,7 @@
             "width": "fill",
             "height": "fill",
             "children": [
-              { "type": "box", "style": { "background_color": "#0e2a40" } },
+              { "type": "box", "style": { "background-color": "#0e2a40" } },
               {
                 "_doc": "Coastline in nautical miles from the boat: scaled by range, turned for head-up.",
                 "type": "polygon",
@@ -83,7 +83,7 @@
                     "y": { "expr": "50 + 9 / range * 46 * min(vh, vw)" }
                   }
                 ],
-                "style": { "fill_color": "#3a3a2a" }
+                "style": { "fill-color": "#3a3a2a" }
               },
               {
                 "type": "line",
@@ -613,7 +613,7 @@
                     "y": { "expr": "50 + -45.96 * min(vh, vw)" }
                   }
                 ],
-                "style": { "fill_color": "danger" }
+                "style": { "fill-color": "danger" }
               },
               {
                 "type": "line",
@@ -625,7 +625,7 @@
                   }
                 ],
                 "rotate": { "expr": "hdg - up" },
-                "style": { "stroke_color": "#9fc4dd", "stroke_width": 1 }
+                "style": { "stroke-color": "#9fc4dd", "stroke-width": 1 }
               },
               {
                 "_doc": "Where the vessel will be in six minutes: speed in knots / 10 nautical miles ahead.",
@@ -660,7 +660,7 @@
                         }
                       }
                     ],
-                    "style": { "stroke_color": "#cfe3f0", "stroke_width": "0.25mm" }
+                    "style": { "stroke-color": "#cfe3f0", "stroke-width": "0.25mm" }
                   }
                 ]
               },
@@ -748,7 +748,7 @@
                     "y": { "expr": "50 + -0.8 * min(vh, vw)" }
                   }
                 ],
-                "style": { "fill_color": "warn" }
+                "style": { "fill-color": "warn" }
               }
             ]
           },

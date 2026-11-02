@@ -24,15 +24,15 @@ PAGES = [(1, "Controls"), (2, "Mixer"), (4, "Living room"), (5, "Clock")]
 
 CLASSES = {
     # drawn 2.5 mm and grown to a 7 mm grab; 5 mm apart keeps the grabs apart
-    "dot": {"width": "2.5mm", "height": "2.5mm", "border_radius": "1.25mm",
-            "background_color": "outline",
-            "while": [{"state": "checked", "background_color": "accent"},
-                      {"state": "pressed", "background_color": "fg"}]},
+    "dot": {"width": "2.5mm", "height": "2.5mm", "border-radius": "1.25mm",
+            "background-color": "outline",
+            "while": [{"state": "checked", "background-color": "accent"},
+                      {"state": "pressed", "background-color": "fg"}]},
     "dots": {"width": "fill", "height": "6mm", "gap": "5mm", "align": "center",
              "justify": "center"},
-    "pg_key": {"background_color": "surface_2", "border_radius": "1.5mm", "padding": "1.5mm",
+    "pg_key": {"background-color": "surface-2", "border-radius": "1.5mm", "padding": "1.5mm",
                "gap": "1mm", "align": "center", "color": "fg",
-               "while": [{"state": "pressed", "background_color": "surface_3"}]},
+               "while": [{"state": "pressed", "background-color": "surface-3"}]},
 }
 
 
@@ -53,7 +53,7 @@ def _inline(doc):
 def controls_doc():
     """Page 1: the ha library's header bar over two light tiles, a scene and a dimmer; a 2.4" shows the tiles."""
     return {
-        "lumilang": 1, "id": "pages_controls", "use": {"ha": "ha@2"},
+        "lumilang": 1, "id": "pages_controls", "use": {"ha": "ha@3"},
         "root": {
             "type": "col", "width": "fill", "height": "fill", "padding": "1.5mm", "gap": "1.5mm",
             "children": [
@@ -227,7 +227,7 @@ def tabs(roots):
 def carousel(roots):
     """Full-width pages in a row that scrolls sideways and snaps; each page carries its own dots."""
     return {"type": "row", "id": "pages", "width": "fill", "height": "fill",
-            "scroll": "x", "scroll_snap": "child",
+            "scroll": "x", "scroll-snap": "child",
             "children": [dict(page(n, r), width="100%", children=[r, dots(current=n)])
                          for n, _t, r in roots]}
 
@@ -238,7 +238,7 @@ def vertical(snap):
                "children": [dict(page(n, r), height="100%", children=[r, dots(current=n)])
                             for n, _t, r in roots]}
         if snap:
-            out["scroll_snap"] = "child"
+            out["scroll-snap"] = "child"
         return out
     return layout
 
@@ -277,7 +277,7 @@ SHEET = {
     "id": "more", "anchor": "bottom", "dismiss": "button",
     "hidden": {"$": "more", "eq": 0},
     "root": {"type": "col", "width": "fill", "gap": "1mm", "padding": "2mm",
-             "style": {"background_color": "surface_2", "border_radius": "2mm"}, "children": [
+             "style": {"background-color": "surface-2", "border-radius": "2mm"}, "children": [
         {"type": "row", "width": "fill", "align": "center", "children": [
             {"type": "label", "text": "Every channel", "width": "fill", "style": {"font": "title"}},
             {"type": "row", "id": "close", "class": "pg_key", "height": "7mm",

@@ -41,9 +41,9 @@
             "width": "fill",
             "gap": "2mm",
             "align": "center",
-            "min_height": "7mm",
+            "min-height": "7mm",
             "on": { "tap": { "set": { "/pick.open": 1, "/pick.list": 0 }, "emit": "pick" } },
-            "style": { "while": [{ "state": "pressed", "background_color": "surface_2" }] },
+            "style": { "while": [{ "state": "pressed", "background-color": "surface-2" }] },
             "children": [
               {
                 "type": "label",
@@ -61,9 +61,9 @@
             "width": "fill",
             "gap": "2mm",
             "align": "center",
-            "min_height": "7mm",
+            "min-height": "7mm",
             "on": { "tap": { "set": { "/pick.open": 1, "/pick.list": 1 }, "emit": "pick" } },
-            "style": { "while": [{ "state": "pressed", "background_color": "surface_2" }] },
+            "style": { "while": [{ "state": "pressed", "background-color": "surface-2" }] },
             "children": [
               {
                 "type": "label",
@@ -81,9 +81,9 @@
             "width": "fill",
             "gap": "2mm",
             "align": "center",
-            "min_height": "7mm",
+            "min-height": "7mm",
             "on": { "tap": { "set": { "/pick.open": 1, "/pick.list": 2 }, "emit": "pick" } },
-            "style": { "while": [{ "state": "pressed", "background_color": "surface_2" }] },
+            "style": { "while": [{ "state": "pressed", "background-color": "surface-2" }] },
             "children": [
               {
                 "type": "label",
@@ -117,18 +117,18 @@
               {
                 "type": "box",
                 "id": "speed",
-                "style": { "border_radius": "1mm", "background_color": "surface_3" },
+                "style": { "border-radius": "1mm", "background-color": "surface-3" },
                 "width": "fill",
                 "height": "7mm",
                 "padding": "1mm",
                 "drag": { "x": { "set": "speed", "min": 0, "max": 255, "step": 1 } },
-                "on": { "drag_end": "speed" },
+                "on": { "drag-end": "speed" },
                 "children": [
                   {
                     "type": "box",
                     "height": "fill",
                     "width": { "expr": "(speed - 0) * 100 / (255 - 0) * 1%" },
-                    "style": { "border_radius": "1mm", "background_color": { "param": "tone" } }
+                    "style": { "border-radius": "1mm", "background-color": { "param": "tone" } }
                   },
                   {
                     "type": "box",
@@ -136,9 +136,9 @@
                     "height": "fill",
                     "at": { "x": { "expr": "(speed - 0) * 100 / (255 - 0)" }, "y": 50 },
                     "style": {
-                      "while": [{ "state": "dragging", "background_color": "accent" }],
-                      "background_color": "fg",
-                      "border_radius": "0.75mm"
+                      "while": [{ "state": "dragging", "background-color": "accent" }],
+                      "background-color": "fg",
+                      "border-radius": "0.75mm"
                     }
                   }
                 ]
@@ -160,18 +160,18 @@
               {
                 "type": "box",
                 "id": "intensity",
-                "style": { "border_radius": "1mm", "background_color": "surface_3" },
+                "style": { "border-radius": "1mm", "background-color": "surface-3" },
                 "width": "fill",
                 "height": "7mm",
                 "padding": "1mm",
                 "drag": { "x": { "set": "intensity", "min": 0, "max": 255, "step": 1 } },
-                "on": { "drag_end": "intensity" },
+                "on": { "drag-end": "intensity" },
                 "children": [
                   {
                     "type": "box",
                     "height": "fill",
                     "width": { "expr": "(intensity - 0) * 100 / (255 - 0) * 1%" },
-                    "style": { "border_radius": "1mm", "background_color": { "param": "tone" } }
+                    "style": { "border-radius": "1mm", "background-color": { "param": "tone" } }
                   },
                   {
                     "type": "box",
@@ -179,9 +179,9 @@
                     "height": "fill",
                     "at": { "x": { "expr": "(intensity - 0) * 100 / (255 - 0)" }, "y": 50 },
                     "style": {
-                      "while": [{ "state": "dragging", "background_color": "accent" }],
-                      "background_color": "fg",
-                      "border_radius": "0.75mm"
+                      "while": [{ "state": "dragging", "background-color": "accent" }],
+                      "background-color": "fg",
+                      "border-radius": "0.75mm"
                     }
                   }
                 ]

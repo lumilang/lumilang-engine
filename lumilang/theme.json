@@ -2,8 +2,8 @@
   "_": "The design language's colour data. One file, two readers: lumilang/theme.py derives from it on a host, and `python3 lumilang/theme.py header` turns the same numbers into panel/main/theme/lumilang_theme_data.h so panel/main/theme/lumilang_theme.c derives the same tokens on the panel. Nothing here is a colour a document may name; documents name the tokens below, and these are what the tokens are made out of. See lumilang/SPEC.md section 5 and ~/research/design-language.md section 4.",
   "version": 1,
 
-  "tokens": ["bg", "surface_1", "surface_2", "surface_3", "outline", "muted", "fg",
-             "accent", "on_accent", "accent_container", "on_accent_container",
+  "tokens": ["bg", "surface-1", "surface-2", "surface-3", "outline", "muted", "fg",
+             "accent", "on-accent", "accent-container", "on-accent-container",
              "ok", "warn", "danger", "heat", "cool", "water", "grass", "light", "shade"],
 
   "default": {"direction": "hearth", "seed": "#c9743a", "mode": "dark", "display": "colour"},
@@ -35,14 +35,14 @@
       "light": {"bg": 0.945, "s1": 0.985, "s2": 0.895, "s3": 0.845, "outline": 0.75, "muted": 0.49, "fg": 0.22, "accent": 0.53, "acc_c": 0.885, "on_acc_c": 0.28}
     },
     "signal": {
-      "_": "Colour where the state is, and nowhere else. The room is the most neutral of any direction (tint 0.008) and the darkest ground after Instrument, and then `accent_container` is a lit tile: L 0.78 in dark, which is brighter than the accent, with near-black text on it. That number is not a taste, it is a floor - a saturated block below L 0.78 cannot carry legible text in dark mode at any hue, measured over 186 seeds - and it is why a lit tile on this direction is a lamp and not a tint.",
+      "_": "Colour where the state is, and nowhere else. The room is the most neutral of any direction (tint 0.008) and the darkest ground after Instrument, and then `accent-container` is a lit tile: L 0.78 in dark, which is brighter than the accent, with near-black text on it. That number is not a taste, it is a floor - a saturated block below L 0.78 cannot carry legible text in dark mode at any hue, measured over 186 seeds - and it is why a lit tile on this direction is a lamp and not a tint.",
       "name": "Signal", "default_hue": 335.0, "tint": 0.008, "accent_c": [0.14, 0.24],
       "seed": "#e0398f",
       "dark":  {"bg": 0.150, "s1": 0.205, "s2": 0.255, "s3": 0.315, "outline": 0.40, "muted": 0.77, "fg": 0.97, "accent": 0.79, "acc_c": 0.78, "on_acc_c": 0.11},
       "light": {"bg": 0.985, "s1": 0.945, "s2": 0.905, "s3": 0.865, "outline": 0.74, "muted": 0.47, "fg": 0.17, "accent": 0.50, "acc_c": 0.55, "on_acc_c": 0.99}
     },
     "lantern": {
-      "_": "Colour in the light. A dim, warmly tinted ground with the brightest accent of any direction (L 0.86) and a mid-lightness `accent_container` (0.46) chosen so that a pane of it drawn at 40-60% alpha over `bg` still lands above the ladder floor - the depth is meant to come from stacked translucent planes rather than from the tonal ladder, which is deliberately shallow here. Hearth's warmth, restated as lit glass.",
+      "_": "Colour in the light. A dim, warmly tinted ground with the brightest accent of any direction (L 0.86) and a mid-lightness `accent-container` (0.46) chosen so that a pane of it drawn at 40-60% alpha over `bg` still lands above the ladder floor - the depth is meant to come from stacked translucent planes rather than from the tonal ladder, which is deliberately shallow here. Hearth's warmth, restated as lit glass.",
       "name": "Lantern", "default_hue": 58.0, "tint": 0.030, "accent_c": [0.13, 0.21],
       "seed": "#f0a23c",
       "dark":  {"bg": 0.165, "s1": 0.215, "s2": 0.265, "s3": 0.325, "outline": 0.42, "muted": 0.79, "fg": 0.96, "accent": 0.86, "acc_c": 0.46, "on_acc_c": 0.96},
@@ -74,13 +74,13 @@
   "grey_seed_accent_c": 0.11,
 
   "grey": {
-    "_": "4-bit grey e-paper, 16 levels. Not the colour ladder desaturated: one 4-bit step is 0.067 of sRGB, which swallows the 0.037 the colour ladder leaves between surfaces, so the levels are chosen on the quantised ladder rather than snapped onto it. MEASURED 2026-09-02 (issue #40): the seven NEUTRALS here are in fact derivable on the lattice - running the same walk with snap_grey4 places bg/surface_1/surface_2/surface_3/outline/muted/fg on four distinct levels that clear every floor above, for all three directions and both polarities, with no refusal. A 4-level tonal ladder does not fit was a conclusion about deriving into the lattice and snapping afterwards, not about the panel. What is NOT derivable is the nine marks: a hueless panel gives them by luma, and Hearth light comes out ok=6 warn=7 danger=5 heat=6 cool=6 - three of the five on one level. They pass their floors (each only has to reach Lc 45 on bg) and are still indistinguishable from each other, because what makes them right is the ORDER below, which no floor in this file states. So the marks stay chosen, and the neutrals stay chosen with them rather than splitting one table in half. Values are grey levels 0..15; 8-bit is level*17. Semantics keep their ORDER, not their hue: danger is the heaviest mark on the page, cool the lightest. Colour never carries meaning alone (decisions.md section 7, accessibility), so this is a legibility ladder and the icon carries the meaning.",
-    "light": {"bg": 15, "surface_1": 13, "surface_2": 12, "surface_3": 11, "outline": 8, "muted": 5, "fg": 0,
-              "accent": 2, "on_accent": 15, "accent_container": 13, "on_accent_container": 2,
+    "_": "4-bit grey e-paper, 16 levels. Not the colour ladder desaturated: one 4-bit step is 0.067 of sRGB, which swallows the 0.037 the colour ladder leaves between surfaces, so the levels are chosen on the quantised ladder rather than snapped onto it. MEASURED 2026-09-02 (issue #40): the seven NEUTRALS here are in fact derivable on the lattice - running the same walk with snap_grey4 places bg/surface-1/surface-2/surface-3/outline/muted/fg on four distinct levels that clear every floor above, for all three directions and both polarities, with no refusal. A 4-level tonal ladder does not fit was a conclusion about deriving into the lattice and snapping afterwards, not about the panel. What is NOT derivable is the nine marks: a hueless panel gives them by luma, and Hearth light comes out ok=6 warn=7 danger=5 heat=6 cool=6 - three of the five on one level. They pass their floors (each only has to reach Lc 45 on bg) and are still indistinguishable from each other, because what makes them right is the ORDER below, which no floor in this file states. So the marks stay chosen, and the neutrals stay chosen with them rather than splitting one table in half. Values are grey levels 0..15; 8-bit is level*17. Semantics keep their ORDER, not their hue: danger is the heaviest mark on the page, cool the lightest. Colour never carries meaning alone (decisions.md section 7, accessibility), so this is a legibility ladder and the icon carries the meaning.",
+    "light": {"bg": 15, "surface-1": 13, "surface-2": 12, "surface-3": 11, "outline": 8, "muted": 5, "fg": 0,
+              "accent": 2, "on-accent": 15, "accent-container": 13, "on-accent-container": 2,
               "ok": 6, "warn": 4, "danger": 1, "heat": 3, "cool": 8,
               "water": 8, "grass": 7, "light": 3, "shade": 7},
-    "dark":  {"bg": 0, "surface_1": 1, "surface_2": 3, "surface_3": 5, "outline": 9, "muted": 11, "fg": 15,
-              "accent": 13, "on_accent": 0, "accent_container": 3, "on_accent_container": 13,
+    "dark":  {"bg": 0, "surface-1": 1, "surface-2": 3, "surface-3": 5, "outline": 9, "muted": 11, "fg": 15,
+              "accent": 13, "on-accent": 0, "accent-container": 3, "on-accent-container": 13,
               "ok": 11, "warn": 13, "danger": 15, "heat": 12, "cool": 10,
               "water": 10, "grass": 12, "light": 14, "shade": 10}
   },
@@ -89,8 +89,8 @@
     "_": "1-bit. There is no ladder: every surface is the ground and elevation is an outline, which is the Instrument stance arrived at by force. muted is the ink too - a lighter grey does not exist, so a caption is smaller, not fainter, and the renderer may hatch it. This is also the LCD high-contrast accessibility theme (decisions.md section 7), where mode picks the polarity.",
     "light": {"ink": "#000000", "paper": "#ffffff"},
     "dark":  {"ink": "#ffffff", "paper": "#000000"},
-    "ink_tokens": ["outline", "muted", "fg", "accent", "on_accent_container", "ok", "warn", "danger", "heat", "cool", "water", "grass", "light", "shade"],
-    "paper_tokens": ["bg", "surface_1", "surface_2", "surface_3", "on_accent", "accent_container"]
+    "ink_tokens": ["outline", "muted", "fg", "accent", "on-accent-container", "ok", "warn", "danger", "heat", "cool", "water", "grass", "light", "shade"],
+    "paper_tokens": ["bg", "surface-1", "surface-2", "surface-3", "on-accent", "accent-container"]
   },
 
   "palettes": {
@@ -103,39 +103,39 @@
   },
 
   "pairs": [
-    ["fg", "bg"], ["fg", "surface_1"], ["fg", "surface_2"], ["fg", "surface_3"],
-    ["muted", "bg"], ["muted", "surface_1"], ["muted", "surface_3"],
-    ["on_accent", "accent"], ["on_accent_container", "accent_container"],
-    ["accent", "bg"], ["accent", "surface_1"],
+    ["fg", "bg"], ["fg", "surface-1"], ["fg", "surface-2"], ["fg", "surface-3"],
+    ["muted", "bg"], ["muted", "surface-1"], ["muted", "surface-3"],
+    ["on-accent", "accent"], ["on-accent-container", "accent-container"],
+    ["accent", "bg"], ["accent", "surface-1"],
     ["ok", "bg"], ["warn", "bg"], ["danger", "bg"], ["heat", "bg"], ["cool", "bg"],
     ["water", "bg"], ["grass", "bg"], ["light", "bg"], ["shade", "bg"],
-    ["outline", "bg"], ["outline", "surface_1"]
+    ["outline", "bg"], ["outline", "surface-1"]
   ],
 
   "floors": {
     "_": "APCA Lc floor and WCAG 2 ratio floor per pair. 75 is body text, 60 large or secondary, 45 a non-text mark that must still read, 15 a hairline. Night relaxes the floors because the whole point of it is less light in a dark room; mono and palette are graded by the two-colour tables below.",
     "colour": {
-      "fg/bg": [75, 7.0], "fg/surface_1": [75, 7.0], "fg/surface_2": [75, 4.5], "fg/surface_3": [60, 4.5],
-      "muted/bg": [60, 4.5], "muted/surface_1": [60, 4.5], "muted/surface_3": [45, 3.0],
-      "on_accent/accent": [60, 4.5], "on_accent_container/accent_container": [60, 4.5],
-      "accent/bg": [45, 3.0], "accent/surface_1": [45, 3.0],
+      "fg/bg": [75, 7.0], "fg/surface-1": [75, 7.0], "fg/surface-2": [75, 4.5], "fg/surface-3": [60, 4.5],
+      "muted/bg": [60, 4.5], "muted/surface-1": [60, 4.5], "muted/surface-3": [45, 3.0],
+      "on-accent/accent": [60, 4.5], "on-accent-container/accent-container": [60, 4.5],
+      "accent/bg": [45, 3.0], "accent/surface-1": [45, 3.0],
       "ok/bg": [45, 3.0], "warn/bg": [45, 3.0], "danger/bg": [45, 3.0], "heat/bg": [45, 3.0], "cool/bg": [45, 3.0],
       "water/bg": [45, 3.0], "grass/bg": [45, 3.0], "light/bg": [45, 3.0], "shade/bg": [45, 3.0],
-      "outline/bg": [0, 1.3], "outline/surface_1": [0, 1.3]
+      "outline/bg": [0, 1.3], "outline/surface-1": [0, 1.3]
     },
     "night": {
-      "fg/bg": [60, 7.0], "fg/surface_1": [60, 7.0], "fg/surface_2": [60, 4.5], "fg/surface_3": [55, 4.5],
-      "muted/bg": [30, 3.0], "muted/surface_1": [30, 3.0], "muted/surface_3": [25, 2.5],
-      "on_accent/accent": [50, 4.5], "on_accent_container/accent_container": [50, 4.5],
-      "outline/bg": [0, 1.3], "outline/surface_1": [0, 1.3],
+      "fg/bg": [60, 7.0], "fg/surface-1": [60, 7.0], "fg/surface-2": [60, 4.5], "fg/surface-3": [55, 4.5],
+      "muted/bg": [30, 3.0], "muted/surface-1": [30, 3.0], "muted/surface-3": [25, 2.5],
+      "on-accent/accent": [50, 4.5], "on-accent-container/accent-container": [50, 4.5],
+      "outline/bg": [0, 1.3], "outline/surface-1": [0, 1.3],
       "*": [30, 3.0]
     },
     "grey": {
       "_": "The hairline is graded here, unlike on a colour panel: 4-bit grey leaves the surface ladder one quantisation step per rung (see ladder.grey_dL), so the outline is doing most of the work of separating a card from the page and a floor of 1.3 on it would be a floor on nothing.",
-      "fg/bg": [75, 7.0], "fg/surface_1": [75, 7.0], "fg/surface_2": [75, 4.5], "fg/surface_3": [60, 4.5],
-      "muted/bg": [60, 4.5], "muted/surface_1": [60, 4.5], "muted/surface_3": [45, 3.0],
-      "on_accent/accent": [60, 4.5], "on_accent_container/accent_container": [60, 4.5],
-      "outline/bg": [45, 3.0], "outline/surface_1": [30, 1.3],
+      "fg/bg": [75, 7.0], "fg/surface-1": [75, 7.0], "fg/surface-2": [75, 4.5], "fg/surface-3": [60, 4.5],
+      "muted/bg": [60, 4.5], "muted/surface-1": [60, 4.5], "muted/surface-3": [45, 3.0],
+      "on-accent/accent": [60, 4.5], "on-accent-container/accent-container": [60, 4.5],
+      "outline/bg": [45, 3.0], "outline/surface-1": [30, 1.3],
       "*": [45, 3.0]
     },
     "mono": {
@@ -144,10 +144,10 @@
     },
     "palette": {
       "_": "Neutrals on a colour e-paper panel are the same two colours mono has, so they are graded the same way; the accent and the semantics are marks in whatever inks the panel carries and only have to read.",
-      "fg/bg": [75, 7.0], "fg/surface_1": [75, 7.0], "fg/surface_2": [75, 4.5], "fg/surface_3": [75, 4.5],
-      "muted/bg": [75, 4.5], "muted/surface_1": [75, 4.5], "muted/surface_3": [75, 4.5],
-      "outline/bg": [75, 4.5], "outline/surface_1": [75, 4.5],
-      "on_accent/accent": [45, 3.0], "on_accent_container/accent_container": [45, 3.0],
+      "fg/bg": [75, 7.0], "fg/surface-1": [75, 7.0], "fg/surface-2": [75, 4.5], "fg/surface-3": [75, 4.5],
+      "muted/bg": [75, 4.5], "muted/surface-1": [75, 4.5], "muted/surface-3": [75, 4.5],
+      "outline/bg": [75, 4.5], "outline/surface-1": [75, 4.5],
+      "on-accent/accent": [45, 3.0], "on-accent-container/accent-container": [45, 3.0],
       "*": [45, 3.0]
     }
   },
@@ -159,7 +159,7 @@
   },
 
   "ladder": {
-    "_": "bg -> surface_1 -> surface_2 -> surface_3 is the whole depth model: a card is a tint, not a border and not a shadow. A step has to survive the panel's quantisation, so the floor is stated on the SNAPPED values and, since the lattice block above, MET on them too: surface_3 is the nearest representable colour a full step from the snapped surface_2, not the snap of a colour that was a full step above an ideal one. The step is also signed and the four surfaces must be mutually distinct, because the ramp is deliberately not monotone - light mode raises surface_1 above the page - and three consecutive steps can otherwise be satisfied by a ladder that folds back onto itself. 0.030 of OKLCH L is about one and a half 5-bit steps at these luminances. On 4-bit grey the step is coarser and the floor with it; mono has no ladder at all and is graded on the outline instead.",
+    "_": "bg -> surface-1 -> surface-2 -> surface-3 is the whole depth model: a card is a tint, not a border and not a shadow. A step has to survive the panel's quantisation, so the floor is stated on the SNAPPED values and, since the lattice block above, MET on them too: surface-3 is the nearest representable colour a full step from the snapped surface-2, not the snap of a colour that was a full step above an ideal one. The step is also signed and the four surfaces must be mutually distinct, because the ramp is deliberately not monotone - light mode raises surface-1 above the page - and three consecutive steps can otherwise be satisfied by a ladder that folds back onto itself. 0.030 of OKLCH L is about one and a half 5-bit steps at these luminances. On 4-bit grey the step is coarser and the floor with it; mono has no ladder at all and is graded on the outline instead.",
     "colour_dL": 0.030,
     "grey_dL": 0.050,
     "mono_outline_lc": 75

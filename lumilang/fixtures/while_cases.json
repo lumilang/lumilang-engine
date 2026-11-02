@@ -12,12 +12,12 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
         "$": "on",
-        "background_color": "danger"
+        "background-color": "danger"
        }
       ]
      }
@@ -44,14 +44,14 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
         "$": "on",
-        "background_color": "danger",
+        "background-color": "danger",
         "duration": 800,
-        "timing_function": "ease_in_out",
+        "timing-function": "ease-in-out",
         "repeat": -1,
         "alternate": true
        }
@@ -80,13 +80,13 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
         "expr": "n + 1",
         "gt": 1,
-        "border_color": "warn"
+        "border-color": "warn"
        }
       ]
      }
@@ -113,13 +113,13 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
         "$": "on",
         "repeat": 3,
-        "background_color": {
+        "background-color": {
          "from": "ok",
          "to": "danger"
         }
@@ -149,7 +149,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "id": "b",
       "class": "k",
@@ -164,11 +164,11 @@
      "while": [
       {
        "state": "pressed",
-       "background_color": "surface_3"
+       "background-color": "surface-3"
       },
       {
        "state": "checked",
-       "color": "on_accent",
+       "color": "on-accent",
        "duration": 120
       }
      ]
@@ -273,20 +273,20 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "id": "b",
       "on": {
        "tap": {
         "emit": "b.go",
-        "background_color": "danger",
+        "background-color": "danger",
         "duration": 150
        }
       },
       "while": [
        {
         "state": "pressed",
-        "background_color": "surface_3"
+        "background-color": "surface-3"
        }
       ]
      }
@@ -313,20 +313,20 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "id": "b",
       "on": {
        "hold": {
         "emit": "b.go",
-        "border_color": "accent",
+        "border-color": "accent",
         "repeat": 2
        }
       },
       "while": [
        {
         "state": "pressed",
-        "background_color": "surface_3"
+        "background-color": "surface-3"
        }
       ]
      }
@@ -353,13 +353,13 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "on": {
        "change": {
         "$": "v",
         "direction": "up",
-        "background_color": "accent"
+        "background-color": "accent"
        }
       }
      }
@@ -386,7 +386,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -419,7 +419,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -450,7 +450,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -482,7 +482,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -514,7 +514,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -547,7 +547,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -580,7 +580,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "id": "b",
       "on": {
@@ -593,7 +593,7 @@
       "while": [
        {
         "state": "pressed",
-        "background_color": "surface_3"
+        "background-color": "surface-3"
        }
       ]
      }
@@ -620,7 +620,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -653,7 +653,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -685,7 +685,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "class": "k"
      }
@@ -726,12 +726,12 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
         "$": "on",
-        "background_color": 4
+        "background-color": 4
        }
       ]
      }
@@ -758,7 +758,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "class": "k"
      }
@@ -794,7 +794,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "animate": [
        {
@@ -829,7 +829,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -861,7 +861,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -893,7 +893,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "on": {
        "change": {
@@ -925,7 +925,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "on": {
        "change": {
@@ -958,7 +958,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -967,7 +967,7 @@
        },
        {
         "$": "on",
-        "border_color": "warn"
+        "border-color": "warn"
        }
       ]
      }
@@ -994,7 +994,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -1029,7 +1029,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -1062,7 +1062,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -1094,7 +1094,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -1126,7 +1126,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "id": "b",
       "on": {
@@ -1139,7 +1139,7 @@
       "while": [
        {
         "state": "pressed",
-        "background_color": "surface_3"
+        "background-color": "surface-3"
        }
       ]
      }
@@ -1166,7 +1166,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "id": "b",
       "on": {
@@ -1566,7 +1566,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -1599,7 +1599,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -1632,7 +1632,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -1665,7 +1665,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -1698,7 +1698,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -1734,7 +1734,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -1770,7 +1770,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -1805,7 +1805,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -1840,7 +1840,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {
@@ -1874,7 +1874,7 @@
       "width": "10mm",
       "height": "10mm",
       "style": {
-       "background_color": "surface_2"
+       "background-color": "surface-2"
       },
       "while": [
        {

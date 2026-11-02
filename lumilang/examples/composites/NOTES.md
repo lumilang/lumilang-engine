@@ -18,7 +18,7 @@ is the exception, and each one below says what every layer is for and what it co
   washer's glass swaps bubbles for spokes when the cycle spins, the weather band draws rain as lines, snow as dots
   and fog as a halftone. One node still has one ramp and one mark.
 - **Text never lies on a mark or on a ramp that is not the ground's own.** Every reading sits on the ground, on a
-  flat chip (`surface_1` with a hairline) or on a key. That is also what lets a one-bit panel keep every reading: it
+  flat chip (`surface-1` with a hairline) or on a key. That is also what lets a one-bit panel keep every reading: it
   has paper and ink, no ramp, so a wash behind digits would be a dither under them.
 - **A halo is a ramp with three stops.** The lit ring around a reading is the ground at its centre and rim and the
   state's colour in between, so the colour sits around the chip; a one-bit panel drops the middle stop and draws the

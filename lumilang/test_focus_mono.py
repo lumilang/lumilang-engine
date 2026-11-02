@@ -44,7 +44,7 @@ def document():
     for shape, (width, height, radius) in SHAPES.items():
         rows.append({"type": "row", "gap": "3mm", "children": [
             {"type": "button", "id": f"{shape}_{name}", "width": width, "height": height,
-             "style": {"background_color": colour, "border_radius": radius},
+             "style": {"background-color": colour, "border-radius": radius},
              "on": {"tap": {"set": {"x": 1}}}} for name, colour in FILLS.items()]})
     return {"lumilang": 1, "id": "focus_mono", "root": {"type": "col", "width": "fill", "height": "fill",
                                                      "padding": "4mm", "gap": "3mm", "children": rows}}

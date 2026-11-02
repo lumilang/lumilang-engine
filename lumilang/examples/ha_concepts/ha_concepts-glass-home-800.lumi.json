@@ -3,49 +3,49 @@
   "id": "hac_glass_home_800",
   "classes": {
     "g_plat": {
-      "background_color": "surface_3",
-      "background_opacity": 62,
-      "gradient_to": "surface_1",
-      "gradient_direction": "to_bottom",
-      "border_radius": "5mm",
-      "border_width": 1,
-      "border_color": "outline",
+      "background-color": "surface-3",
+      "background-opacity": 62,
+      "gradient-to": "surface-1",
+      "gradient-direction": "to-bottom",
+      "border-radius": "5mm",
+      "border-width": 1,
+      "border-color": "outline",
       "padding": "2mm"
     },
     "g_cap": {
-      "background_color": "surface_1",
-      "background_opacity": 70,
-      "border_radius": "6mm",
+      "background-color": "surface-1",
+      "background-opacity": 70,
+      "border-radius": "6mm",
       "clip": true,
-      "border_width": 1,
-      "border_color": "outline",
-      "while": [{ "state": "pressed", "background_opacity": 90 }]
+      "border-width": 1,
+      "border-color": "outline",
+      "while": [{ "state": "pressed", "background-opacity": 90 }]
     },
     "g_disc": {
       "width": "10mm",
       "height": "10mm",
-      "border_radius": "5mm",
+      "border-radius": "5mm",
       "align": "center",
       "justify": "center",
-      "background_color": "surface_1",
-      "background_opacity": 60,
+      "background-color": "surface-1",
+      "background-opacity": 60,
       "while": [
-        { "state": "checked", "background_opacity": 100, "duration": 150 },
+        { "state": "checked", "background-opacity": 100, "duration": 150 },
         {
           "state": "pressed",
-          "background_color": "outline",
-          "background_opacity": 100,
+          "background-color": "outline",
+          "background-opacity": 100,
           "duration": 0
         }
       ]
     },
     "g_key": {
-      "border_radius": "4.5mm",
+      "border-radius": "4.5mm",
       "align": "center",
       "justify": "center",
-      "background_opacity": 0,
-      "background_color": "fg",
-      "while": [{ "state": "pressed", "background_opacity": 25, "duration": 0 }]
+      "background-opacity": 0,
+      "background-color": "fg",
+      "while": [{ "state": "pressed", "background-opacity": 25, "duration": 0 }]
     }
   },
   "root": {
@@ -63,9 +63,9 @@
         "padding": 0,
         "cache": true,
         "style": {
-          "background_color": "accent_container",
-          "gradient_to": "bg",
-          "gradient_direction": "to_bottom"
+          "background-color": "accent-container",
+          "gradient-to": "bg",
+          "gradient-direction": "to-bottom"
         },
         "children": [
           {
@@ -87,7 +87,7 @@
           {
             "type": "glow",
             "id": "glow2",
-            "tint": "accent_container",
+            "tint": "accent-container",
             "width": "100%",
             "height": "100%",
             "at": [40, 100]
@@ -140,9 +140,9 @@
                         "height": "100%",
                         "at": [50, 50],
                         "style": {
-                          "background_color": "surface_1",
-                          "background_opacity": 35,
-                          "border_radius": "5mm"
+                          "background-color": "surface-1",
+                          "background-opacity": 35,
+                          "border-radius": "5mm"
                         }
                       },
                       {
@@ -252,14 +252,14 @@
                                 "width": "fill",
                                 "height": "7mm",
                                 "style": {
-                                  "border_radius": "3.5mm",
-                                  "while": [{ "$": "gp.vheld", "eq": 1, "background_opacity": 95 }]
+                                  "border-radius": "3.5mm",
+                                  "while": [{ "$": "gp.vheld", "eq": 1, "background-opacity": 95 }]
                                 },
                                 "drag": {
                                   "x": { "set": "gp.vol", "min": 0, "max": 100, "step": 1 },
                                   "pressed": "gp.vheld"
                                 },
-                                "on": { "drag_end": "gp.vol" },
+                                "on": { "drag-end": "gp.vol" },
                                 "children": [
                                   {
                                     "type": "polygon",
@@ -272,7 +272,7 @@
                                       [{ "expr": "gp.vol" }, 100],
                                       [0, 100]
                                     ],
-                                    "style": { "fill_color": "fg" }
+                                    "style": { "fill-color": "fg" }
                                   },
                                   {
                                     "type": "image",
@@ -312,11 +312,11 @@
                         "height": "100%",
                         "at": [50, 50],
                         "style": {
-                          "background_color": "light",
-                          "border_radius": "5mm",
-                          "background_opacity": 0,
+                          "background-color": "light",
+                          "border-radius": "5mm",
+                          "background-opacity": 0,
                           "while": [
-                            { "$": "gl.on", "eq": 1, "background_opacity": 28, "duration": 300 }
+                            { "$": "gl.on", "eq": 1, "background-opacity": 28, "duration": 300 }
                           ]
                         }
                       },
@@ -373,17 +373,17 @@
                                     "min": 0,
                                     "max": 100,
                                     "step": 1,
-                                    "direction": "to_top"
+                                    "direction": "to-top"
                                   },
                                   "pressed": "gl.held"
                                 },
-                                "on": { "drag_end": "gl.lvl" },
+                                "on": { "drag-end": "gl.lvl" },
                                 "style": {
                                   "while": [
                                     {
                                       "$": "gl.held",
                                       "eq": 1,
-                                      "border_radius": "4mm",
+                                      "border-radius": "4mm",
                                       "duration": 150
                                     }
                                   ]
@@ -400,7 +400,7 @@
                                       [100, { "expr": "100 - gl.lvl * gl.on" }],
                                       [100, 100]
                                     ],
-                                    "style": { "fill_color": "light" }
+                                    "style": { "fill-color": "light" }
                                   },
                                   {
                                     "type": "image",
@@ -429,11 +429,11 @@
                                 "width": "fill",
                                 "height": "fill",
                                 "style": {
-                                  "background_color": "cool",
-                                  "gradient_to": "heat",
-                                  "gradient_direction": "to_bottom",
-                                  "border_radius": "6mm",
-                                  "background_opacity": 85
+                                  "background-color": "cool",
+                                  "gradient-to": "heat",
+                                  "gradient-direction": "to-bottom",
+                                  "border-radius": "6mm",
+                                  "background-opacity": 85
                                 },
                                 "drag": {
                                   "y": {
@@ -441,11 +441,11 @@
                                     "min": 0,
                                     "max": 100,
                                     "step": 1,
-                                    "direction": "to_top"
+                                    "direction": "to-top"
                                   },
                                   "pressed": "gl.cheld"
                                 },
-                                "on": { "drag_end": "gl.ct" },
+                                "on": { "drag-end": "gl.ct" },
                                 "children": [
                                   {
                                     "type": "box",
@@ -453,16 +453,16 @@
                                     "height": "1.6mm",
                                     "at": { "x": 50, "y": { "expr": "92 - gl.ct * 0.84" } },
                                     "style": {
-                                      "background_color": "fg",
-                                      "border_radius": "0.8mm",
-                                      "border_width": 1,
-                                      "border_color": "bg",
+                                      "background-color": "fg",
+                                      "border-radius": "0.8mm",
+                                      "border-width": 1,
+                                      "border-color": "bg",
                                       "while": [
                                         {
                                           "$": "gl.cheld",
                                           "eq": 1,
-                                          "background_color": "bg",
-                                          "border_color": "fg"
+                                          "background-color": "bg",
+                                          "border-color": "fg"
                                         }
                                       ]
                                     }
@@ -492,7 +492,7 @@
                     "width": "fill",
                     "height": "fill",
                     "scroll": "y",
-                    "scroll_snap": "child",
+                    "scroll-snap": "child",
                     "gap": 0,
                     "style": { "padding": 0 },
                     "children": [
@@ -596,7 +596,7 @@
                     "width": "fill",
                     "height": "fill",
                     "class": "g_plat",
-                    "justify": "space_between",
+                    "justify": "space-between",
                     "align": "center",
                     "wrap": true,
                     "style": { "padding": "1.5mm" },
@@ -610,14 +610,14 @@
                           "while": [
                             {
                               "state": "checked",
-                              "background_color": "light",
-                              "background_opacity": 100,
+                              "background-color": "light",
+                              "background-opacity": 100,
                               "duration": 150
                             },
                             {
                               "state": "pressed",
-                              "background_color": "outline",
-                              "background_opacity": 100,
+                              "background-color": "outline",
+                              "background-opacity": 100,
                               "duration": 0
                             }
                           ]
@@ -645,14 +645,14 @@
                           "while": [
                             {
                               "state": "checked",
-                              "background_color": "cool",
-                              "background_opacity": 100,
+                              "background-color": "cool",
+                              "background-opacity": 100,
                               "duration": 150
                             },
                             {
                               "state": "pressed",
-                              "background_color": "outline",
-                              "background_opacity": 100,
+                              "background-color": "outline",
+                              "background-opacity": 100,
                               "duration": 0
                             }
                           ]
@@ -680,14 +680,14 @@
                           "while": [
                             {
                               "state": "checked",
-                              "background_color": "grass",
-                              "background_opacity": 100,
+                              "background-color": "grass",
+                              "background-opacity": 100,
                               "duration": 150
                             },
                             {
                               "state": "pressed",
-                              "background_color": "outline",
-                              "background_opacity": 100,
+                              "background-color": "outline",
+                              "background-opacity": 100,
                               "duration": 0
                             }
                           ]
@@ -716,14 +716,14 @@
                           "while": [
                             {
                               "state": "checked",
-                              "background_color": "accent",
-                              "background_opacity": 100,
+                              "background-color": "accent",
+                              "background-opacity": 100,
                               "duration": 150
                             },
                             {
                               "state": "pressed",
-                              "background_color": "outline",
-                              "background_opacity": 100,
+                              "background-color": "outline",
+                              "background-opacity": 100,
                               "duration": 0
                             }
                           ]
@@ -752,14 +752,14 @@
                           "while": [
                             {
                               "state": "checked",
-                              "background_color": "light",
-                              "background_opacity": 100,
+                              "background-color": "light",
+                              "background-opacity": 100,
                               "duration": 150
                             },
                             {
                               "state": "pressed",
-                              "background_color": "outline",
-                              "background_opacity": 100,
+                              "background-color": "outline",
+                              "background-opacity": 100,
                               "duration": 0
                             }
                           ]
@@ -800,8 +800,8 @@
                         {
                           "$": "gc.held",
                           "eq": 1,
-                          "background_color": "heat",
-                          "background_opacity": 35,
+                          "background-color": "heat",
+                          "background-opacity": 35,
                           "duration": 200
                         }
                       ]
@@ -827,20 +827,20 @@
                         "id": "gc_num",
                         "width": "fill",
                         "height": "fill",
-                        "min_height": "7.5mm",
+                        "min-height": "7.5mm",
                         "drag": {
                           "y": {
                             "set": "gc.sp",
                             "min": 16,
                             "max": 28,
                             "step": 0.5,
-                            "direction": "to_top",
+                            "direction": "to-top",
                             "travel": "30mm"
                           },
                           "mode": "relative",
                           "pressed": "gc.held"
                         },
-                        "on": { "drag_end": "gc.sp" },
+                        "on": { "drag-end": "gc.sp" },
                         "children": [
                           {
                             "type": "row",
@@ -892,7 +892,7 @@
                             "text": { "$": "gc.cur" },
                             "style": { "font": "caption", "color": "fg" },
                             "width": "fill",
-                            "text_align": "center"
+                            "text-align": "center"
                           },
                           {
                             "type": "row",
@@ -940,12 +940,12 @@
                             "min": 0,
                             "max": 100,
                             "step": 1,
-                            "direction": "to_top"
+                            "direction": "to-top"
                           },
                           "pressed": "gv.held"
                         },
-                        "on": { "drag_end": "gv.pos" },
-                        "style": { "while": [{ "$": "gv.held", "eq": 1, "border_radius": "4mm" }] },
+                        "on": { "drag-end": "gv.pos" },
+                        "style": { "while": [{ "$": "gv.held", "eq": 1, "border-radius": "4mm" }] },
                         "children": [
                           {
                             "type": "polygon",
@@ -958,7 +958,7 @@
                               [100, { "expr": "100 - gv.pos" }],
                               [0, { "expr": "100 - gv.pos" }]
                             ],
-                            "style": { "fill_color": "shade" }
+                            "style": { "fill-color": "shade" }
                           },
                           {
                             "type": "polygon",
@@ -977,7 +977,7 @@
                                 { "expr": "0.2000 * (100 - gv.pos) + clamp((100 - gv.pos), 0, 1)" }
                               ]
                             ],
-                            "style": { "fill_color": "bg", "opacity": 40 }
+                            "style": { "fill-color": "bg", "opacity": 40 }
                           },
                           {
                             "type": "polygon",
@@ -996,7 +996,7 @@
                                 { "expr": "0.4000 * (100 - gv.pos) + clamp((100 - gv.pos), 0, 1)" }
                               ]
                             ],
-                            "style": { "fill_color": "bg", "opacity": 40 }
+                            "style": { "fill-color": "bg", "opacity": 40 }
                           },
                           {
                             "type": "polygon",
@@ -1015,7 +1015,7 @@
                                 { "expr": "0.6000 * (100 - gv.pos) + clamp((100 - gv.pos), 0, 1)" }
                               ]
                             ],
-                            "style": { "fill_color": "bg", "opacity": 40 }
+                            "style": { "fill-color": "bg", "opacity": 40 }
                           },
                           {
                             "type": "polygon",
@@ -1034,7 +1034,7 @@
                                 { "expr": "0.8000 * (100 - gv.pos) + clamp((100 - gv.pos), 0, 1)" }
                               ]
                             ],
-                            "style": { "fill_color": "bg", "opacity": 40 }
+                            "style": { "fill-color": "bg", "opacity": 40 }
                           }
                         ]
                       },

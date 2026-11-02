@@ -2,130 +2,130 @@
   "lumilang": 1,
   "id": "turntable_house",
   "classes": {
-    "wall0": { "fill_color": "#5b534d" },
-    "wall1": { "fill_color": "#7d7268" },
-    "wall2": { "fill_color": "#a2968a" },
-    "wall3": { "fill_color": "#c5b9ab" },
-    "wall4": { "fill_color": "#e4d9cb" },
-    "garage0": { "fill_color": "#4c5257" },
-    "garage1": { "fill_color": "#666d73" },
-    "garage2": { "fill_color": "#868e94" },
-    "garage3": { "fill_color": "#a7afb4" },
-    "garage4": { "fill_color": "#c6cdd1" },
-    "roof1": { "fill_color": "#6a3022" },
-    "roof2": { "fill_color": "#8d3f2b" },
-    "roof3": { "fill_color": "#b05136" },
-    "roof4": { "fill_color": "#cd6a46" },
-    "solar1": { "fill_color": "#1b2647" },
-    "solar2": { "fill_color": "#22325e" },
-    "solar3": { "fill_color": "#2c4178" },
-    "solar4": { "fill_color": "#3a5596" },
-    "glass2": { "fill_color": "#24384c" },
-    "gdoor2": { "fill_color": "#62696f" },
-    "cab0": { "fill_color": "#5a5f63" },
-    "cab1": { "fill_color": "#7a8085" },
-    "cab2": { "fill_color": "#9da3a8" },
-    "cab3": { "fill_color": "#bfc5c9" },
-    "cab4": { "fill_color": "#dde2e5" },
-    "inv0": { "fill_color": "#3d4247" },
-    "inv1": { "fill_color": "#52585e" },
-    "inv2": { "fill_color": "#6a7177" },
-    "inv3": { "fill_color": "#858c92" },
-    "inv4": { "fill_color": "#a0a7ad" },
-    "car0": { "fill_color": "#0f3f52" },
-    "car1": { "fill_color": "#155a73" },
-    "car2": { "fill_color": "#1d7493" },
-    "car3": { "fill_color": "#2790b2" },
-    "car4": { "fill_color": "#38aacb" },
-    "carg0": { "fill_color": "#101820" },
-    "carg1": { "fill_color": "#16212b" },
-    "carg2": { "fill_color": "#1d2b38" },
-    "carg3": { "fill_color": "#253747" },
-    "carg4": { "fill_color": "#2f4556" },
-    "hp0": { "fill_color": "#5c6166" },
-    "hp1": { "fill_color": "#7b8187" },
-    "hp2": { "fill_color": "#9ca2a7" },
-    "hp3": { "fill_color": "#bcc2c6" },
-    "hp4": { "fill_color": "#d9dee1" },
-    "pole0": { "fill_color": "#3a2a1e" },
-    "pole1": { "fill_color": "#4f3a29" },
-    "pole2": { "fill_color": "#664b35" },
-    "pole3": { "fill_color": "#7d5d42" },
-    "pole4": { "fill_color": "#946f50" },
-    "quiet1": { "fill_color": "#33302f" },
-    "quiet2": { "fill_color": "#3a3735" },
-    "quiet3": { "fill_color": "#423e3c" },
-    "fan0": { "fill_color": "#1b1d1f" },
-    "disc_top": { "fill_color": "#2a2f33" },
-    "disc_in": { "fill_color": "#30363a" },
-    "rim3": { "fill_color": "#2f3438" },
-    "under": { "fill_color": "#0f0b07" },
-    "shadow": { "fill_color": "#191c1f" },
-    "ao": { "fill_color": "#0e1012" },
-    "tick": { "stroke_color": "#454c52", "stroke_width": 2 },
-    "glow": { "fill_color": "light" },
-    "lamp_ok": { "fill_color": "ok" },
-    "lamp_off": { "fill_color": "#2b2f33" },
-    "soc": { "fill_color": "ok" },
-    "soc_track": { "fill_color": "#2b3034" },
-    "screen": { "fill_color": "#19303a" },
-    "head": { "fill_color": "#f2e8c9" },
-    "tail": { "fill_color": "#b8322c" },
-    "wheel": { "fill_color": "#121314" },
-    "hub": { "fill_color": "#6c7176" },
-    "cable": { "stroke_color": "#202326", "stroke_width": 2 },
-    "wire": { "stroke_color": "#15181a", "stroke_width": 1 },
-    "f_pv": { "stroke_color": "light" },
-    "a_pv": { "fill_color": "light" },
-    "f_imp": { "stroke_color": "danger" },
-    "f_exp": { "stroke_color": "ok" },
-    "f_bat": { "stroke_color": "ok" },
-    "a_bat": { "fill_color": "ok" },
-    "f_home": { "stroke_color": "accent" },
-    "f_ev": { "stroke_color": "cool" },
-    "a_ev": { "fill_color": "cool" },
-    "f_heat": { "stroke_color": "heat" },
-    "a_heat": { "fill_color": "heat" },
-    "f_dhw": { "stroke_color": "danger" },
+    "wall0": { "fill-color": "#5b534d" },
+    "wall1": { "fill-color": "#7d7268" },
+    "wall2": { "fill-color": "#a2968a" },
+    "wall3": { "fill-color": "#c5b9ab" },
+    "wall4": { "fill-color": "#e4d9cb" },
+    "garage0": { "fill-color": "#4c5257" },
+    "garage1": { "fill-color": "#666d73" },
+    "garage2": { "fill-color": "#868e94" },
+    "garage3": { "fill-color": "#a7afb4" },
+    "garage4": { "fill-color": "#c6cdd1" },
+    "roof1": { "fill-color": "#6a3022" },
+    "roof2": { "fill-color": "#8d3f2b" },
+    "roof3": { "fill-color": "#b05136" },
+    "roof4": { "fill-color": "#cd6a46" },
+    "solar1": { "fill-color": "#1b2647" },
+    "solar2": { "fill-color": "#22325e" },
+    "solar3": { "fill-color": "#2c4178" },
+    "solar4": { "fill-color": "#3a5596" },
+    "glass2": { "fill-color": "#24384c" },
+    "gdoor2": { "fill-color": "#62696f" },
+    "cab0": { "fill-color": "#5a5f63" },
+    "cab1": { "fill-color": "#7a8085" },
+    "cab2": { "fill-color": "#9da3a8" },
+    "cab3": { "fill-color": "#bfc5c9" },
+    "cab4": { "fill-color": "#dde2e5" },
+    "inv0": { "fill-color": "#3d4247" },
+    "inv1": { "fill-color": "#52585e" },
+    "inv2": { "fill-color": "#6a7177" },
+    "inv3": { "fill-color": "#858c92" },
+    "inv4": { "fill-color": "#a0a7ad" },
+    "car0": { "fill-color": "#0f3f52" },
+    "car1": { "fill-color": "#155a73" },
+    "car2": { "fill-color": "#1d7493" },
+    "car3": { "fill-color": "#2790b2" },
+    "car4": { "fill-color": "#38aacb" },
+    "carg0": { "fill-color": "#101820" },
+    "carg1": { "fill-color": "#16212b" },
+    "carg2": { "fill-color": "#1d2b38" },
+    "carg3": { "fill-color": "#253747" },
+    "carg4": { "fill-color": "#2f4556" },
+    "hp0": { "fill-color": "#5c6166" },
+    "hp1": { "fill-color": "#7b8187" },
+    "hp2": { "fill-color": "#9ca2a7" },
+    "hp3": { "fill-color": "#bcc2c6" },
+    "hp4": { "fill-color": "#d9dee1" },
+    "pole0": { "fill-color": "#3a2a1e" },
+    "pole1": { "fill-color": "#4f3a29" },
+    "pole2": { "fill-color": "#664b35" },
+    "pole3": { "fill-color": "#7d5d42" },
+    "pole4": { "fill-color": "#946f50" },
+    "quiet1": { "fill-color": "#33302f" },
+    "quiet2": { "fill-color": "#3a3735" },
+    "quiet3": { "fill-color": "#423e3c" },
+    "fan0": { "fill-color": "#1b1d1f" },
+    "disc_top": { "fill-color": "#2a2f33" },
+    "disc_in": { "fill-color": "#30363a" },
+    "rim3": { "fill-color": "#2f3438" },
+    "under": { "fill-color": "#0f0b07" },
+    "shadow": { "fill-color": "#191c1f" },
+    "ao": { "fill-color": "#0e1012" },
+    "tick": { "stroke-color": "#454c52", "stroke-width": 2 },
+    "glow": { "fill-color": "light" },
+    "lamp_ok": { "fill-color": "ok" },
+    "lamp_off": { "fill-color": "#2b2f33" },
+    "soc": { "fill-color": "ok" },
+    "soc_track": { "fill-color": "#2b3034" },
+    "screen": { "fill-color": "#19303a" },
+    "head": { "fill-color": "#f2e8c9" },
+    "tail": { "fill-color": "#b8322c" },
+    "wheel": { "fill-color": "#121314" },
+    "hub": { "fill-color": "#6c7176" },
+    "cable": { "stroke-color": "#202326", "stroke-width": 2 },
+    "wire": { "stroke-color": "#15181a", "stroke-width": 1 },
+    "f_pv": { "stroke-color": "light" },
+    "a_pv": { "fill-color": "light" },
+    "f_imp": { "stroke-color": "danger" },
+    "f_exp": { "stroke-color": "ok" },
+    "f_bat": { "stroke-color": "ok" },
+    "a_bat": { "fill-color": "ok" },
+    "f_home": { "stroke-color": "accent" },
+    "f_ev": { "stroke-color": "cool" },
+    "a_ev": { "fill-color": "cool" },
+    "f_heat": { "stroke-color": "heat" },
+    "a_heat": { "fill-color": "heat" },
+    "f_dhw": { "stroke-color": "danger" },
     "tank_body": {
-      "background_color": "#e9e4de",
-      "gradient_to": "#6d6862",
-      "gradient_direction": "to_right"
+      "background-color": "#e9e4de",
+      "gradient-to": "#6d6862",
+      "gradient-direction": "to-right"
     },
-    "tank_top": { "background_color": "#d4cec7", "border_radius": 200 },
+    "tank_top": { "background-color": "#d4cec7", "border-radius": 200 },
     "tank_bot": {
-      "background_color": "#e9e4de",
-      "gradient_to": "#6d6862",
-      "gradient_direction": "to_right",
-      "border_radius": 200
+      "background-color": "#e9e4de",
+      "gradient-to": "#6d6862",
+      "gradient-direction": "to-right",
+      "border-radius": 200
     },
     "tank_q": {
-      "background_color": "#3a3735",
-      "gradient_to": "#2c2a29",
-      "gradient_direction": "to_right"
+      "background-color": "#3a3735",
+      "gradient-to": "#2c2a29",
+      "gradient-direction": "to-right"
     },
-    "tank_qt": { "background_color": "#423e3c" },
-    "tank_band": { "background_color": "heat" },
-    "lead": { "stroke_color": "muted", "stroke_width": 1 },
-    "dot": { "background_color": "fg", "border_radius": 100 },
+    "tank_qt": { "background-color": "#423e3c" },
+    "tank_band": { "background-color": "heat" },
+    "lead": { "stroke-color": "muted", "stroke-width": 1 },
+    "dot": { "background-color": "fg", "border-radius": 100 },
     "chip": { "padding": "0.6mm", "gap": 0, "align": "start" },
-    "val": { "font": "title", "color": "fg", "text_align": "end" },
+    "val": { "font": "title", "color": "fg", "text-align": "end" },
     "unit": { "font": "label", "color": "muted" },
     "cap": { "font": "caption", "color": "muted" },
     "tab": {
-      "background_color": "surface_1",
-      "border_radius": "1.5mm",
-      "border_width": 1,
-      "border_color": "outline",
-      "while": [{ "state": "pressed", "background_color": "surface_3" }]
+      "background-color": "surface-1",
+      "border-radius": "1.5mm",
+      "border-width": 1,
+      "border-color": "outline",
+      "while": [{ "state": "pressed", "background-color": "surface-3" }]
     },
-    "tab_on": { "background_color": "accent", "border_color": "accent" },
-    "hnum2": { "font": "numeral", "color": "fg", "text_align": "end" },
+    "tab_on": { "background-color": "accent", "border-color": "accent" },
+    "hnum2": { "font": "numeral", "color": "fg", "text-align": "end" },
     "hunit2": { "font": "label", "color": "muted" },
     "imp": { "color": "danger" },
     "exp": { "color": "ok" },
     "tabt": { "font": "label", "color": "muted" },
-    "tabt_on": { "color": "on_accent" },
+    "tabt_on": { "color": "on-accent" },
     "chip_l": { "align": "end" },
     "ln1": { "gap": "0.8mm", "align": "end", "justify": "start" },
     "ln2": { "gap": "0.6mm", "justify": "start" },
@@ -138,7 +138,7 @@
     "id": "stage",
     "width": "fill",
     "height": "fill",
-    "style": { "background_color": "bg" },
+    "style": { "background-color": "bg" },
     "drag": {
       "mode": "relative",
       "slop": "1mm",
@@ -147,7 +147,7 @@
         "min": -3600,
         "max": 3600,
         "step": 1,
-        "direction": "to_right",
+        "direction": "to-right",
         "travel": "1000mm"
       }
     },
@@ -265,7 +265,7 @@
                   [78.23, 67.49],
                   [78.33, 65.53]
                 ],
-                "style": { "fill_color": "#1a1d20" }
+                "style": { "fill-color": "#1a1d20" }
               },
               {
                 "type": "polygon",
@@ -285,7 +285,7 @@
                   [73.21, 78.45],
                   [74.54, 76.79]
                 ],
-                "style": { "fill_color": "#202427" }
+                "style": { "fill-color": "#202427" }
               },
               {
                 "type": "polygon",
@@ -305,7 +305,7 @@
                   [61.97, 85.94],
                   [64.17, 85.03]
                 ],
-                "style": { "fill_color": "#272b2f" }
+                "style": { "fill-color": "#272b2f" }
               },
               {
                 "type": "polygon",
@@ -345,7 +345,7 @@
                   [33.75, 83.98],
                   [35.83, 85.03]
                 ],
-                "style": { "fill_color": "#383e43" }
+                "style": { "fill-color": "#383e43" }
               },
               {
                 "type": "polygon",
@@ -881,7 +881,7 @@
                     { "expr": "63.5 + 22.206 * sin(55.5 - yaw)" }
                   ]
                 ],
-                "style": { "fill_color": "accent" }
+                "style": { "fill-color": "accent" }
               },
               {
                 "type": "polygon",
@@ -1987,7 +1987,7 @@
                     { "expr": "63.5 + 15.366 * sin(33.1 - yaw)" }
                   ]
                 ],
-                "style": { "fill_color": "#363b3f" }
+                "style": { "fill-color": "#363b3f" }
               },
               {
                 "type": "line",
@@ -2014,7 +2014,7 @@
                   ]
                 ],
                 "hidden": { "$": "ev_present", "eq": 1 },
-                "style": { "stroke_color": "muted", "stroke_width": 1 }
+                "style": { "stroke-color": "muted", "stroke-width": 1 }
               }
             ]
           },
@@ -2039,7 +2039,7 @@
                 ],
                 "class": "f_imp",
                 "hidden": { "expr": "(grid_kw >= 2) + (grid_kw < 0.05) + (grid_dir < 0) > 0" },
-                "style": { "stroke_width": "0.4mm" }
+                "style": { "stroke-width": "0.4mm" }
               },
               {
                 "type": "line",
@@ -2055,7 +2055,7 @@
                 ],
                 "class": "f_exp",
                 "hidden": { "expr": "(grid_kw >= 2) + (grid_kw < 0.05) + (grid_dir < 0 < 1) > 0" },
-                "style": { "stroke_width": "0.4mm" }
+                "style": { "stroke-width": "0.4mm" }
               },
               {
                 "type": "line",
@@ -2073,7 +2073,7 @@
                 "hidden": {
                   "expr": "((grid_kw < 2) + (grid_kw >= 6)) + (grid_kw < 0.05) + (grid_dir < 0) > 0"
                 },
-                "style": { "stroke_width": "0.8mm" }
+                "style": { "stroke-width": "0.8mm" }
               },
               {
                 "type": "line",
@@ -2091,7 +2091,7 @@
                 "hidden": {
                   "expr": "((grid_kw < 2) + (grid_kw >= 6)) + (grid_kw < 0.05) + (grid_dir < 0 < 1) > 0"
                 },
-                "style": { "stroke_width": "0.8mm" }
+                "style": { "stroke-width": "0.8mm" }
               },
               {
                 "type": "line",
@@ -2107,7 +2107,7 @@
                 ],
                 "class": "f_imp",
                 "hidden": { "expr": "(grid_kw < 6) + (grid_kw < 0.05) + (grid_dir < 0) > 0" },
-                "style": { "stroke_width": "1.3mm" }
+                "style": { "stroke-width": "1.3mm" }
               },
               {
                 "type": "line",
@@ -2123,7 +2123,7 @@
                 ],
                 "class": "f_exp",
                 "hidden": { "expr": "(grid_kw < 6) + (grid_kw < 0.05) + (grid_dir < 0 < 1) > 0" },
-                "style": { "stroke_width": "1.3mm" }
+                "style": { "stroke-width": "1.3mm" }
               },
               {
                 "type": "polygon",
@@ -2142,7 +2142,7 @@
                   ]
                 ],
                 "hidden": { "expr": "(grid_kw < 0.05) + (grid_dir < 0) > 0" },
-                "style": { "fill_color": "danger" }
+                "style": { "fill-color": "danger" }
               },
               {
                 "type": "polygon",
@@ -2161,7 +2161,7 @@
                   ]
                 ],
                 "hidden": { "expr": "(grid_kw < 0.05) + (grid_dir < 0 < 1) > 0" },
-                "style": { "fill_color": "ok" }
+                "style": { "fill-color": "ok" }
               },
               {
                 "type": "line",
@@ -2177,7 +2177,7 @@
                 ],
                 "class": "f_pv",
                 "hidden": { "expr": "(pv_kw >= 2) + (pv_kw < 0.05) > 0" },
-                "style": { "stroke_width": "0.4mm" }
+                "style": { "stroke-width": "0.4mm" }
               },
               {
                 "type": "line",
@@ -2193,7 +2193,7 @@
                 ],
                 "class": "f_pv",
                 "hidden": { "expr": "((pv_kw < 2) + (pv_kw >= 6)) + (pv_kw < 0.05) > 0" },
-                "style": { "stroke_width": "0.8mm" }
+                "style": { "stroke-width": "0.8mm" }
               },
               {
                 "type": "line",
@@ -2209,7 +2209,7 @@
                 ],
                 "class": "f_pv",
                 "hidden": { "expr": "(pv_kw < 6) + (pv_kw < 0.05) > 0" },
-                "style": { "stroke_width": "1.3mm" }
+                "style": { "stroke-width": "1.3mm" }
               },
               {
                 "type": "polygon",
@@ -2244,7 +2244,7 @@
                 ],
                 "class": "f_home",
                 "hidden": { "expr": "(home_kw >= 2) + (home_kw < 0.05) > 0" },
-                "style": { "stroke_width": "0.4mm" }
+                "style": { "stroke-width": "0.4mm" }
               },
               {
                 "type": "line",
@@ -2260,7 +2260,7 @@
                 ],
                 "class": "f_home",
                 "hidden": { "expr": "((home_kw < 2) + (home_kw >= 6)) + (home_kw < 0.05) > 0" },
-                "style": { "stroke_width": "0.8mm" }
+                "style": { "stroke-width": "0.8mm" }
               },
               {
                 "type": "line",
@@ -2276,7 +2276,7 @@
                 ],
                 "class": "f_home",
                 "hidden": { "expr": "(home_kw < 6) + (home_kw < 0.05) > 0" },
-                "style": { "stroke_width": "1.3mm" }
+                "style": { "stroke-width": "1.3mm" }
               },
               {
                 "type": "polygon",
@@ -2295,7 +2295,7 @@
                   ]
                 ],
                 "hidden": { "expr": "(home_kw < 0.05) > 0" },
-                "style": { "fill_color": "accent" }
+                "style": { "fill-color": "accent" }
               },
               {
                 "type": "line",
@@ -2311,7 +2311,7 @@
                 ],
                 "class": "f_bat",
                 "hidden": { "expr": "(bat_kw >= 2) + (bat_kw < 0.05) + (bat_dir < 0) > 0" },
-                "style": { "stroke_width": "0.4mm" }
+                "style": { "stroke-width": "0.4mm" }
               },
               {
                 "type": "line",
@@ -2327,7 +2327,7 @@
                 ],
                 "class": "f_bat",
                 "hidden": { "expr": "(bat_kw >= 2) + (bat_kw < 0.05) + (bat_dir < 0 < 1) > 0" },
-                "style": { "stroke_width": "0.4mm" }
+                "style": { "stroke-width": "0.4mm" }
               },
               {
                 "type": "line",
@@ -2345,7 +2345,7 @@
                 "hidden": {
                   "expr": "((bat_kw < 2) + (bat_kw >= 6)) + (bat_kw < 0.05) + (bat_dir < 0) > 0"
                 },
-                "style": { "stroke_width": "0.8mm" }
+                "style": { "stroke-width": "0.8mm" }
               },
               {
                 "type": "line",
@@ -2363,7 +2363,7 @@
                 "hidden": {
                   "expr": "((bat_kw < 2) + (bat_kw >= 6)) + (bat_kw < 0.05) + (bat_dir < 0 < 1) > 0"
                 },
-                "style": { "stroke_width": "0.8mm" }
+                "style": { "stroke-width": "0.8mm" }
               },
               {
                 "type": "line",
@@ -2379,7 +2379,7 @@
                 ],
                 "class": "f_bat",
                 "hidden": { "expr": "(bat_kw < 6) + (bat_kw < 0.05) + (bat_dir < 0) > 0" },
-                "style": { "stroke_width": "1.3mm" }
+                "style": { "stroke-width": "1.3mm" }
               },
               {
                 "type": "line",
@@ -2395,7 +2395,7 @@
                 ],
                 "class": "f_bat",
                 "hidden": { "expr": "(bat_kw < 6) + (bat_kw < 0.05) + (bat_dir < 0 < 1) > 0" },
-                "style": { "stroke_width": "1.3mm" }
+                "style": { "stroke-width": "1.3mm" }
               },
               {
                 "type": "polygon",
@@ -2455,7 +2455,7 @@
                 "hidden": {
                   "expr": "(ev_kw >= 2) + ((ev_kw < 0.05) + (ev_present < 1) + (ev_plugged < 1)) > 0"
                 },
-                "style": { "stroke_width": "0.4mm" }
+                "style": { "stroke-width": "0.4mm" }
               },
               {
                 "type": "line",
@@ -2477,7 +2477,7 @@
                 "hidden": {
                   "expr": "((ev_kw < 2) + (ev_kw >= 6)) + ((ev_kw < 0.05) + (ev_present < 1) + (ev_plugged < 1)) > 0"
                 },
-                "style": { "stroke_width": "0.8mm" }
+                "style": { "stroke-width": "0.8mm" }
               },
               {
                 "type": "line",
@@ -2499,7 +2499,7 @@
                 "hidden": {
                   "expr": "(ev_kw < 6) + ((ev_kw < 0.05) + (ev_present < 1) + (ev_plugged < 1)) > 0"
                 },
-                "style": { "stroke_width": "1.3mm" }
+                "style": { "stroke-width": "1.3mm" }
               }
             ],
             "hidden": { "$": "view", "eq": 1 }
@@ -2525,7 +2525,7 @@
                 ],
                 "class": "f_heat",
                 "hidden": { "expr": "(hp_kw >= 2) + ((hp_on < 1) + (z1_on < 1)) > 0" },
-                "style": { "stroke_width": "0.4mm" }
+                "style": { "stroke-width": "0.4mm" }
               },
               {
                 "type": "line",
@@ -2543,7 +2543,7 @@
                 "hidden": {
                   "expr": "((hp_kw < 2) + (hp_kw >= 6)) + ((hp_on < 1) + (z1_on < 1)) > 0"
                 },
-                "style": { "stroke_width": "0.8mm" }
+                "style": { "stroke-width": "0.8mm" }
               },
               {
                 "type": "line",
@@ -2559,7 +2559,7 @@
                 ],
                 "class": "f_heat",
                 "hidden": { "expr": "(hp_kw < 6) + ((hp_on < 1) + (z1_on < 1)) > 0" },
-                "style": { "stroke_width": "1.3mm" }
+                "style": { "stroke-width": "1.3mm" }
               },
               {
                 "type": "polygon",
@@ -2594,7 +2594,7 @@
                 ],
                 "class": "f_heat",
                 "hidden": { "expr": "(hp_kw >= 2) + ((hp_on < 1) + (z2_on < 1)) > 0" },
-                "style": { "stroke_width": "0.4mm" }
+                "style": { "stroke-width": "0.4mm" }
               },
               {
                 "type": "line",
@@ -2612,7 +2612,7 @@
                 "hidden": {
                   "expr": "((hp_kw < 2) + (hp_kw >= 6)) + ((hp_on < 1) + (z2_on < 1)) > 0"
                 },
-                "style": { "stroke_width": "0.8mm" }
+                "style": { "stroke-width": "0.8mm" }
               },
               {
                 "type": "line",
@@ -2628,7 +2628,7 @@
                 ],
                 "class": "f_heat",
                 "hidden": { "expr": "(hp_kw < 6) + ((hp_on < 1) + (z2_on < 1)) > 0" },
-                "style": { "stroke_width": "1.3mm" }
+                "style": { "stroke-width": "1.3mm" }
               },
               {
                 "type": "polygon",
@@ -2663,7 +2663,7 @@
                 ],
                 "class": "f_dhw",
                 "hidden": { "expr": "(hp_kw >= 2) + ((hp_on < 1) + (dhw_on < 1)) > 0" },
-                "style": { "stroke_width": "0.4mm" }
+                "style": { "stroke-width": "0.4mm" }
               },
               {
                 "type": "line",
@@ -2681,7 +2681,7 @@
                 "hidden": {
                   "expr": "((hp_kw < 2) + (hp_kw >= 6)) + ((hp_on < 1) + (dhw_on < 1)) > 0"
                 },
-                "style": { "stroke_width": "0.8mm" }
+                "style": { "stroke-width": "0.8mm" }
               },
               {
                 "type": "line",
@@ -2697,7 +2697,7 @@
                 ],
                 "class": "f_dhw",
                 "hidden": { "expr": "(hp_kw < 6) + ((hp_on < 1) + (dhw_on < 1)) > 0" },
-                "style": { "stroke_width": "1.3mm" }
+                "style": { "stroke-width": "1.3mm" }
               },
               {
                 "type": "polygon",
@@ -2716,7 +2716,7 @@
                   ]
                 ],
                 "hidden": { "expr": "((hp_on < 1) + (dhw_on < 1)) > 0" },
-                "style": { "fill_color": "danger" }
+                "style": { "fill-color": "danger" }
               }
             ],
             "hidden": { "$": "view", "eq": 0 }
@@ -3056,7 +3056,7 @@
                 "width": "4%",
                 "height": "3%",
                 "class": ["tank_bot", { "$": "view", "eq": 0, "then": "tank_q" }],
-                "style": { "border_radius": 200 }
+                "style": { "border-radius": 200 }
               },
               {
                 "type": "box",
@@ -3088,7 +3088,7 @@
                 "width": "4%",
                 "height": "3%",
                 "class": ["tank_top", { "$": "view", "eq": 0, "then": "tank_qt" }],
-                "style": { "border_radius": 200 }
+                "style": { "border-radius": 200 }
               }
             ],
             "hidden": { "expr": "((sin(-122 - yaw) > 0)) + ((sin(148 - yaw) > 0)) > 0" }
@@ -3441,7 +3441,7 @@
                 "width": "4%",
                 "height": "3%",
                 "class": ["tank_bot", { "$": "view", "eq": 0, "then": "tank_q" }],
-                "style": { "border_radius": 200 }
+                "style": { "border-radius": 200 }
               },
               {
                 "type": "box",
@@ -3473,7 +3473,7 @@
                 "width": "4%",
                 "height": "3%",
                 "class": ["tank_top", { "$": "view", "eq": 0, "then": "tank_qt" }],
-                "style": { "border_radius": 200 }
+                "style": { "border-radius": 200 }
               }
             ],
             "hidden": { "expr": "((sin(-122 - yaw) > 0) < 1) + ((sin(148 - yaw) > 0)) > 0" }
@@ -4376,7 +4376,7 @@
                 ],
                 "class": "cable",
                 "hidden": { "expr": "(ev_plugged < 1) + (view > 0) > 0" },
-                "style": { "stroke_width": "0.45mm" }
+                "style": { "stroke-width": "0.45mm" }
               }
             ],
             "hidden": {
@@ -4547,7 +4547,7 @@
                 "hidden": {
                   "expr": "(sin(58 - yaw) < 0) + ((ev_kw >= 2) + ((view > 0) + (ev_kw < 0.05) + (ev_present < 1) + (ev_plugged < 1)) > 0) > 0"
                 },
-                "style": { "stroke_width": "0.4mm" }
+                "style": { "stroke-width": "0.4mm" }
               },
               {
                 "type": "line",
@@ -4565,7 +4565,7 @@
                 "hidden": {
                   "expr": "(sin(58 - yaw) < 0) + (((ev_kw < 2) + (ev_kw >= 6)) + ((view > 0) + (ev_kw < 0.05) + (ev_present < 1) + (ev_plugged < 1)) > 0) > 0"
                 },
-                "style": { "stroke_width": "0.8mm" }
+                "style": { "stroke-width": "0.8mm" }
               },
               {
                 "type": "line",
@@ -4583,7 +4583,7 @@
                 "hidden": {
                   "expr": "(sin(58 - yaw) < 0) + ((ev_kw < 6) + ((view > 0) + (ev_kw < 0.05) + (ev_present < 1) + (ev_plugged < 1)) > 0) > 0"
                 },
-                "style": { "stroke_width": "1.3mm" }
+                "style": { "stroke-width": "1.3mm" }
               },
               {
                 "type": "polygon",
@@ -5410,7 +5410,7 @@
                 ],
                 "class": "cable",
                 "hidden": { "expr": "(ev_plugged < 1) + (view > 0) > 0" },
-                "style": { "stroke_width": "0.45mm" }
+                "style": { "stroke-width": "0.45mm" }
               }
             ],
             "hidden": {
@@ -6318,7 +6318,7 @@
                 "hidden": {
                   "expr": "(sin(148 - yaw) < 0) + ((hp_kw >= 2) + ((view < 1) + (z1_on < 1) + (hp_on < 1)) > 0) > 0"
                 },
-                "style": { "stroke_width": "0.4mm" }
+                "style": { "stroke-width": "0.4mm" }
               },
               {
                 "type": "line",
@@ -6336,7 +6336,7 @@
                 "hidden": {
                   "expr": "(sin(148 - yaw) < 0) + (((hp_kw < 2) + (hp_kw >= 6)) + ((view < 1) + (z1_on < 1) + (hp_on < 1)) > 0) > 0"
                 },
-                "style": { "stroke_width": "0.8mm" }
+                "style": { "stroke-width": "0.8mm" }
               },
               {
                 "type": "line",
@@ -6354,7 +6354,7 @@
                 "hidden": {
                   "expr": "(sin(148 - yaw) < 0) + ((hp_kw < 6) + ((view < 1) + (z1_on < 1) + (hp_on < 1)) > 0) > 0"
                 },
-                "style": { "stroke_width": "1.3mm" }
+                "style": { "stroke-width": "1.3mm" }
               },
               {
                 "type": "polygon",
@@ -6393,7 +6393,7 @@
                 "hidden": {
                   "expr": "(sin(148 - yaw) < 0) + ((hp_kw >= 2) + ((view < 1) + (z2_on < 1) + (hp_on < 1)) > 0) > 0"
                 },
-                "style": { "stroke_width": "0.4mm" }
+                "style": { "stroke-width": "0.4mm" }
               },
               {
                 "type": "line",
@@ -6411,7 +6411,7 @@
                 "hidden": {
                   "expr": "(sin(148 - yaw) < 0) + (((hp_kw < 2) + (hp_kw >= 6)) + ((view < 1) + (z2_on < 1) + (hp_on < 1)) > 0) > 0"
                 },
-                "style": { "stroke_width": "0.8mm" }
+                "style": { "stroke-width": "0.8mm" }
               },
               {
                 "type": "line",
@@ -6429,7 +6429,7 @@
                 "hidden": {
                   "expr": "(sin(148 - yaw) < 0) + ((hp_kw < 6) + ((view < 1) + (z2_on < 1) + (hp_on < 1)) > 0) > 0"
                 },
-                "style": { "stroke_width": "1.3mm" }
+                "style": { "stroke-width": "1.3mm" }
               },
               {
                 "type": "polygon",
@@ -6581,7 +6581,7 @@
                   ]
                 ],
                 "hidden": { "expr": "sin(58 - yaw) < 0" },
-                "style": { "fill_color": "#4f372a" }
+                "style": { "fill-color": "#4f372a" }
               },
               {
                 "type": "polygon",
@@ -6714,7 +6714,7 @@
                 "hidden": {
                   "expr": "(sin(58 - yaw) < 0) + ((pv_kw >= 2) + ((view > 0) + (pv_kw < 0.05)) > 0) > 0"
                 },
-                "style": { "stroke_width": "0.4mm" }
+                "style": { "stroke-width": "0.4mm" }
               },
               {
                 "type": "line",
@@ -6732,7 +6732,7 @@
                 "hidden": {
                   "expr": "(sin(58 - yaw) < 0) + (((pv_kw < 2) + (pv_kw >= 6)) + ((view > 0) + (pv_kw < 0.05)) > 0) > 0"
                 },
-                "style": { "stroke_width": "0.8mm" }
+                "style": { "stroke-width": "0.8mm" }
               },
               {
                 "type": "line",
@@ -6750,7 +6750,7 @@
                 "hidden": {
                   "expr": "(sin(58 - yaw) < 0) + ((pv_kw < 6) + ((view > 0) + (pv_kw < 0.05)) > 0) > 0"
                 },
-                "style": { "stroke_width": "1.3mm" }
+                "style": { "stroke-width": "1.3mm" }
               },
               {
                 "type": "polygon",
@@ -8258,7 +8258,7 @@
                 ],
                 "class": "cable",
                 "hidden": { "expr": "(ev_plugged < 1) + (view > 0) > 0" },
-                "style": { "stroke_width": "0.45mm" }
+                "style": { "stroke-width": "0.45mm" }
               }
             ],
             "hidden": {
@@ -8429,7 +8429,7 @@
                 "hidden": {
                   "expr": "(sin(58 - yaw) < 0) + ((ev_kw >= 2) + ((view > 0) + (ev_kw < 0.05) + (ev_present < 1) + (ev_plugged < 1)) > 0) > 0"
                 },
-                "style": { "stroke_width": "0.4mm" }
+                "style": { "stroke-width": "0.4mm" }
               },
               {
                 "type": "line",
@@ -8447,7 +8447,7 @@
                 "hidden": {
                   "expr": "(sin(58 - yaw) < 0) + (((ev_kw < 2) + (ev_kw >= 6)) + ((view > 0) + (ev_kw < 0.05) + (ev_present < 1) + (ev_plugged < 1)) > 0) > 0"
                 },
-                "style": { "stroke_width": "0.8mm" }
+                "style": { "stroke-width": "0.8mm" }
               },
               {
                 "type": "line",
@@ -8465,7 +8465,7 @@
                 "hidden": {
                   "expr": "(sin(58 - yaw) < 0) + ((ev_kw < 6) + ((view > 0) + (ev_kw < 0.05) + (ev_present < 1) + (ev_plugged < 1)) > 0) > 0"
                 },
-                "style": { "stroke_width": "1.3mm" }
+                "style": { "stroke-width": "1.3mm" }
               },
               {
                 "type": "polygon",
@@ -9292,7 +9292,7 @@
                 ],
                 "class": "cable",
                 "hidden": { "expr": "(ev_plugged < 1) + (view > 0) > 0" },
-                "style": { "stroke_width": "0.45mm" }
+                "style": { "stroke-width": "0.45mm" }
               }
             ],
             "hidden": {
@@ -9634,7 +9634,7 @@
                 "width": "4%",
                 "height": "3%",
                 "class": ["tank_bot", { "$": "view", "eq": 0, "then": "tank_q" }],
-                "style": { "border_radius": 200 }
+                "style": { "border-radius": 200 }
               },
               {
                 "type": "box",
@@ -9666,7 +9666,7 @@
                 "width": "4%",
                 "height": "3%",
                 "class": ["tank_top", { "$": "view", "eq": 0, "then": "tank_qt" }],
-                "style": { "border_radius": 200 }
+                "style": { "border-radius": 200 }
               }
             ],
             "hidden": { "expr": "((sin(-122 - yaw) > 0)) + ((sin(148 - yaw) > 0) < 1) > 0" }
@@ -10019,7 +10019,7 @@
                 "width": "4%",
                 "height": "3%",
                 "class": ["tank_bot", { "$": "view", "eq": 0, "then": "tank_q" }],
-                "style": { "border_radius": 200 }
+                "style": { "border-radius": 200 }
               },
               {
                 "type": "box",
@@ -10051,7 +10051,7 @@
                 "width": "4%",
                 "height": "3%",
                 "class": ["tank_top", { "$": "view", "eq": 0, "then": "tank_qt" }],
-                "style": { "border_radius": 200 }
+                "style": { "border-radius": 200 }
               }
             ],
             "hidden": { "expr": "((sin(-122 - yaw) > 0) < 1) + ((sin(148 - yaw) > 0) < 1) > 0" }
@@ -10997,7 +10997,7 @@
             "padding": "1.5mm",
             "gap": "1mm",
             "align": "start",
-            "justify": "space_between",
+            "justify": "space-between",
             "children": [
               {
                 "type": "row",
@@ -11080,7 +11080,7 @@
                     "type": "label",
                     "id": "h_grid",
                     "text": { "$": "grid_kw", "min": 0, "max": 99, "step": 0.1 },
-                    "style": { "font": "numeral", "text_align": "end" },
+                    "style": { "font": "numeral", "text-align": "end" },
                     "class": { "$": "grid_dir", "eq": 1, "then": "imp", "else": "exp" }
                   },
                   {

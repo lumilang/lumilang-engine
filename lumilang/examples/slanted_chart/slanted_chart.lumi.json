@@ -2,23 +2,23 @@
   "lumilang": 1,
   "id": "slanted_chart",
   "classes": {
-    "tile_day": { "fill_color": "surface_3" },
-    "tile_night": { "fill_color": "surface_1" },
-    "tile_hot": { "fill_color": "outline" },
-    "grid": { "stroke_color": "outline", "stroke_width": 1 },
+    "tile_day": { "fill-color": "surface-3" },
+    "tile_night": { "fill-color": "surface-1" },
+    "tile_hot": { "fill-color": "outline" },
+    "grid": { "stroke-color": "outline", "stroke-width": 1 },
     "axis": { "font": "caption", "color": "muted" },
     "tag": { "font": "label", "color": "fg" },
-    "bar0": { "fill_color": "#12394d" },
-    "bar1": { "fill_color": "#1b5a78" },
-    "bar2": { "fill_color": "#2a7fa3" },
-    "bar3": { "fill_color": "#4fa8c9" },
-    "bar4": { "fill_color": "#8fd3ea" },
-    "hot0": { "fill_color": "#6b3a0a" },
-    "hot1": { "fill_color": "#a8590f" },
-    "hot2": { "fill_color": "#e07b14" },
-    "hot3": { "fill_color": "#ffa73d" },
-    "hot4": { "fill_color": "#ffd08a" },
-    "pick": { "background_opacity": 0, "while": [{ "state": "pressed", "background_opacity": 0 }] }
+    "bar0": { "fill-color": "#12394d" },
+    "bar1": { "fill-color": "#1b5a78" },
+    "bar2": { "fill-color": "#2a7fa3" },
+    "bar3": { "fill-color": "#4fa8c9" },
+    "bar4": { "fill-color": "#8fd3ea" },
+    "hot0": { "fill-color": "#6b3a0a" },
+    "hot1": { "fill-color": "#a8590f" },
+    "hot2": { "fill-color": "#e07b14" },
+    "hot3": { "fill-color": "#ffa73d" },
+    "hot4": { "fill-color": "#ffd08a" },
+    "pick": { "background-opacity": 0, "while": [{ "state": "pressed", "background-opacity": 0 }] }
   },
   "root": {
     "type": "col",
@@ -26,7 +26,7 @@
     "height": "fill",
     "gap": "1mm",
     "align": "center",
-    "style": { "background_color": "bg", "padding": "2mm" },
+    "style": { "background-color": "bg", "padding": "2mm" },
     "when": { "round": { "padding": "1.5mm" } },
     "children": [
       {
@@ -80,12 +80,12 @@
                       [12, -0.85, 0],
                       [-12, -0.85, 0]
                     ],
-                    "style": { "fill_color": "surface_1" }
+                    "style": { "fill-color": "surface-1" }
                   },
                   {
                     "type": "face",
                     "points": [[12, -0.85, 9.6], [12, 0.85, 9.6], [12, 0.85, 0], [12, -0.85, 0]],
-                    "style": { "fill_color": "surface_2" }
+                    "style": { "fill-color": "surface-2" }
                   },
                   {
                     "type": "face",
@@ -1408,7 +1408,7 @@
                 "at": [12.8, 68.69],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot0", "front0", "side0", "cap0"],
+                "hit-items": ["slot0", "front0", "side0", "cap0"],
                 "on": { "tap": { "set": { "sel": 0 } } }
               },
               {
@@ -1418,7 +1418,7 @@
                 "at": [16.04, 67.19],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot1", "front1", "side1", "cap1"],
+                "hit-items": ["slot1", "front1", "side1", "cap1"],
                 "on": { "tap": { "set": { "sel": 1 } } }
               },
               {
@@ -1428,7 +1428,7 @@
                 "at": [19.27, 65.7],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot2", "front2", "side2", "cap2"],
+                "hit-items": ["slot2", "front2", "side2", "cap2"],
                 "on": { "tap": { "set": { "sel": 2 } } }
               },
               {
@@ -1438,7 +1438,7 @@
                 "at": [22.51, 64.2],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot3", "front3", "side3", "cap3"],
+                "hit-items": ["slot3", "front3", "side3", "cap3"],
                 "on": { "tap": { "set": { "sel": 3 } } }
               },
               {
@@ -1448,7 +1448,7 @@
                 "at": [25.74, 62.71],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot4", "front4", "side4", "cap4"],
+                "hit-items": ["slot4", "front4", "side4", "cap4"],
                 "on": { "tap": { "set": { "sel": 4 } } }
               },
               {
@@ -1458,7 +1458,7 @@
                 "at": [28.98, 61.21],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot5", "front5", "side5", "cap5"],
+                "hit-items": ["slot5", "front5", "side5", "cap5"],
                 "on": { "tap": { "set": { "sel": 5 } } }
               },
               {
@@ -1468,7 +1468,7 @@
                 "at": [32.21, 59.72],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot6", "front6", "side6", "cap6"],
+                "hit-items": ["slot6", "front6", "side6", "cap6"],
                 "on": { "tap": { "set": { "sel": 6 } } }
               },
               {
@@ -1478,7 +1478,7 @@
                 "at": [35.45, 58.23],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot7", "front7", "side7", "cap7"],
+                "hit-items": ["slot7", "front7", "side7", "cap7"],
                 "on": { "tap": { "set": { "sel": 7 } } }
               },
               {
@@ -1488,7 +1488,7 @@
                 "at": [38.68, 56.73],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot8", "front8", "side8", "cap8"],
+                "hit-items": ["slot8", "front8", "side8", "cap8"],
                 "on": { "tap": { "set": { "sel": 8 } } }
               },
               {
@@ -1498,7 +1498,7 @@
                 "at": [41.91, 55.24],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot9", "front9", "side9", "cap9"],
+                "hit-items": ["slot9", "front9", "side9", "cap9"],
                 "on": { "tap": { "set": { "sel": 9 } } }
               },
               {
@@ -1508,7 +1508,7 @@
                 "at": [45.15, 53.74],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot10", "front10", "side10", "cap10"],
+                "hit-items": ["slot10", "front10", "side10", "cap10"],
                 "on": { "tap": { "set": { "sel": 10 } } }
               },
               {
@@ -1518,7 +1518,7 @@
                 "at": [48.38, 52.25],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot11", "front11", "side11", "cap11"],
+                "hit-items": ["slot11", "front11", "side11", "cap11"],
                 "on": { "tap": { "set": { "sel": 11 } } }
               },
               {
@@ -1528,7 +1528,7 @@
                 "at": [51.62, 50.75],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot12", "front12", "side12", "cap12"],
+                "hit-items": ["slot12", "front12", "side12", "cap12"],
                 "on": { "tap": { "set": { "sel": 12 } } }
               },
               {
@@ -1538,7 +1538,7 @@
                 "at": [54.85, 49.26],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot13", "front13", "side13", "cap13"],
+                "hit-items": ["slot13", "front13", "side13", "cap13"],
                 "on": { "tap": { "set": { "sel": 13 } } }
               },
               {
@@ -1548,7 +1548,7 @@
                 "at": [58.09, 47.76],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot14", "front14", "side14", "cap14"],
+                "hit-items": ["slot14", "front14", "side14", "cap14"],
                 "on": { "tap": { "set": { "sel": 14 } } }
               },
               {
@@ -1558,7 +1558,7 @@
                 "at": [61.32, 46.27],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot15", "front15", "side15", "cap15"],
+                "hit-items": ["slot15", "front15", "side15", "cap15"],
                 "on": { "tap": { "set": { "sel": 15 } } }
               },
               {
@@ -1568,7 +1568,7 @@
                 "at": [64.55, 44.77],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot16", "front16", "side16", "cap16"],
+                "hit-items": ["slot16", "front16", "side16", "cap16"],
                 "on": { "tap": { "set": { "sel": 16 } } }
               },
               {
@@ -1578,7 +1578,7 @@
                 "at": [67.79, 43.28],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot17", "front17", "side17", "cap17"],
+                "hit-items": ["slot17", "front17", "side17", "cap17"],
                 "on": { "tap": { "set": { "sel": 17 } } }
               },
               {
@@ -1588,7 +1588,7 @@
                 "at": [71.02, 41.79],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot18", "front18", "side18", "cap18"],
+                "hit-items": ["slot18", "front18", "side18", "cap18"],
                 "on": { "tap": { "set": { "sel": 18 } } }
               },
               {
@@ -1598,7 +1598,7 @@
                 "at": [74.26, 40.29],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot19", "front19", "side19", "cap19"],
+                "hit-items": ["slot19", "front19", "side19", "cap19"],
                 "on": { "tap": { "set": { "sel": 19 } } }
               },
               {
@@ -1608,7 +1608,7 @@
                 "at": [77.49, 38.8],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot20", "front20", "side20", "cap20"],
+                "hit-items": ["slot20", "front20", "side20", "cap20"],
                 "on": { "tap": { "set": { "sel": 20 } } }
               },
               {
@@ -1618,7 +1618,7 @@
                 "at": [80.73, 37.3],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot21", "front21", "side21", "cap21"],
+                "hit-items": ["slot21", "front21", "side21", "cap21"],
                 "on": { "tap": { "set": { "sel": 21 } } }
               },
               {
@@ -1628,7 +1628,7 @@
                 "at": [83.96, 35.81],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot22", "front22", "side22", "cap22"],
+                "hit-items": ["slot22", "front22", "side22", "cap22"],
                 "on": { "tap": { "set": { "sel": 22 } } }
               },
               {
@@ -1638,7 +1638,7 @@
                 "at": [87.2, 34.31],
                 "width": "7%",
                 "height": "43%",
-                "hit_items": ["slot23", "front23", "side23", "cap23"],
+                "hit-items": ["slot23", "front23", "side23", "cap23"],
                 "on": { "tap": { "set": { "sel": 23 } } }
               }
             ]

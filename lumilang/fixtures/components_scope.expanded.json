@@ -3,20 +3,20 @@
   "id": "components_scope",
   "classes": {
     "strip": {
-      "background_color": "surface_1"
+      "background-color": "surface-1"
     },
     "loud": {
-      "background_color": "surface_2"
+      "background-color": "surface-2"
     },
     "lit": {
-      "background_color": "accent"
+      "background-color": "accent"
     },
     "key": {
-      "background_color": "surface_2",
+      "background-color": "surface-2",
       "while": [
         {
           "state": "pressed",
-          "background_color": "surface_3"
+          "background-color": "surface-3"
         }
       ]
     }
@@ -60,11 +60,11 @@
                 "set": "ch1.gain",
                 "min": 0,
                 "max": 100,
-                "direction": "to_top"
+                "direction": "to-top"
               }
             },
             "on": {
-              "drag_end": "ch1.gain.set"
+              "drag-end": "ch1.gain.set"
             },
             "children": [
               {
@@ -235,11 +235,11 @@
                 "set": "ch2.gain",
                 "min": 0,
                 "max": 50,
-                "direction": "to_top"
+                "direction": "to-top"
               }
             },
             "on": {
-              "drag_end": "ch2.gain.set"
+              "drag-end": "ch2.gain.set"
             },
             "children": [
               {
@@ -383,7 +383,7 @@
     {
       "id": "sheet",
       "anchor": "bottom",
-      "dismiss": "tap_outside",
+      "dismiss": "tap-outside",
       "hidden": {
         "$": "sheet_open",
         "eq": 0
@@ -396,7 +396,7 @@
       "root": {
         "type": "box",
         "style": {
-          "background_color": "surface_1"
+          "background-color": "surface-1"
         },
         "children": [
           {

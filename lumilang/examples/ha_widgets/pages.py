@@ -28,7 +28,7 @@ ICON = {
 }
 
 
-USE = {"ha": "ha@2"}
+USE = {"ha": "ha@3"}
 
 
 def _doc(doc_id, content, padding, layers=()):
@@ -286,7 +286,7 @@ PAGES = {
 
 # the picker the effects card's rows open, over the page: a tap outside closes it; the alert an automation raises.
 # A layer's root paints its own ground: the panel's sheet is transparent. A component's root takes no inline style.
-GROUND = {"background_color": "bg"}
+GROUND = {"background-color": "bg"}
 
 
 def grounded(node):
@@ -294,7 +294,7 @@ def grounded(node):
 
 
 LAYERS = {"ha_widgets_effects": [{
-    "id": "picker", "anchor": "center", "dismiss": "tap_outside", "hidden": {"$": "pick.open", "eq": 0},
+    "id": "picker", "anchor": "center", "dismiss": "tap-outside", "hidden": {"$": "pick.open", "eq": 0},
     "on": {"dismiss": {"set": {"pick.open": 0}, "emit": "pick.dismiss"}}, "root": grounded({"type": "ha.picker", "id": "pick"})}],
     "ha_widgets_header": [{"id": "notice", "anchor": "center", "dismiss": "button", "hidden": {"$": "alert.up", "eq": 0},
                            "root": grounded({"type": "ha.alert", "id": "alert"})}]}
@@ -312,7 +312,7 @@ def more_sheets(rows):
         keys = [n["id"] for n in _walk(d["root"]) if n.get("id") and "key" in _classes(n)]
         buttons = [{"type": "button", "id": f"{node_id}_all_{k}", "text": k.replace("_", " "), "height": "7mm",
                     "on": {"tap": f"{node_id}.{k}"}} for k in keys]
-        out.append({"id": f"{node_id}_more", "anchor": "center", "dismiss": "tap_outside",
+        out.append({"id": f"{node_id}_more", "anchor": "center", "dismiss": "tap-outside",
                     "hidden": {"$": f"{node_id}.more", "eq": 0}, "on": {"dismiss": {"set": {f"{node_id}.more": 0}}},
                     "root": grounded({"type": "col", "width": "hug", "gap": "2mm", "padding": "2mm", "children": [
                         {"type": "label", "text": title}, *buttons]})})

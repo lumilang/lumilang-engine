@@ -15,12 +15,12 @@
         "padding": 0,
         "cache": true,
         "style": {
-          "background_color": "surface_1",
-          "gradient_to": "bg",
-          "fill_dither": true,
-          "gradient_shape": "radial",
-          "fill_grain": 2,
-          "fill_seed": 7
+          "background-color": "surface-1",
+          "gradient-to": "bg",
+          "fill-dither": true,
+          "gradient-shape": "radial",
+          "fill-grain": 2,
+          "fill-seed": 7
         },
         "children": []
       },
@@ -55,10 +55,10 @@
                 "justify": "center",
                 "gap": 0,
                 "style": {
-                  "background_color": "surface_1",
-                  "border_radius": "60mm",
-                  "border_width": 1,
-                  "border_color": "outline"
+                  "background-color": "surface-1",
+                  "border-radius": "60mm",
+                  "border-width": 1,
+                  "border-color": "outline"
                 },
                 "children": [
                   {
@@ -66,7 +66,7 @@
                     "text": { "$": "soc_text" },
                     "style": { "font": "title", "color": "fg" },
                     "reserve": "100%",
-                    "text_align": "center"
+                    "text-align": "center"
                   },
                   {
                     "type": "label",
@@ -98,7 +98,7 @@
                 "text": { "$": "solar_text" },
                 "style": { "font": "numeral", "color": "fg" },
                 "reserve": "3.2 kW",
-                "text_align": "center"
+                "text-align": "center"
               },
               {
                 "type": "row",
@@ -124,7 +124,7 @@
                           "then": "column_measured",
                           "else": "column_forecast"
                         },
-                        "style": { "border_radius": "1.5mm" },
+                        "style": { "border-radius": "1.5mm" },
                         "hidden": { "$": "p0", "le": 0 }
                       }
                     ]
@@ -147,7 +147,7 @@
                           "then": "column_measured",
                           "else": "column_forecast"
                         },
-                        "style": { "border_radius": "1.5mm" },
+                        "style": { "border-radius": "1.5mm" },
                         "hidden": { "$": "p1", "le": 0 }
                       }
                     ]
@@ -170,7 +170,7 @@
                           "then": "column_measured",
                           "else": "column_forecast"
                         },
-                        "style": { "border_radius": "1.5mm" },
+                        "style": { "border-radius": "1.5mm" },
                         "hidden": { "$": "p2", "le": 0 }
                       }
                     ]
@@ -193,7 +193,7 @@
                           "then": "column_measured",
                           "else": "column_forecast"
                         },
-                        "style": { "border_radius": "1.5mm" },
+                        "style": { "border-radius": "1.5mm" },
                         "hidden": { "$": "p3", "le": 0 }
                       }
                     ]
@@ -216,7 +216,7 @@
                           "then": "column_measured",
                           "else": "column_forecast"
                         },
-                        "style": { "border_radius": "1.5mm" },
+                        "style": { "border-radius": "1.5mm" },
                         "hidden": { "$": "p4", "le": 0 }
                       }
                     ]
@@ -239,17 +239,17 @@
                           "then": "column_measured",
                           "else": "column_forecast"
                         },
-                        "style": { "border_radius": "1.5mm" },
+                        "style": { "border-radius": "1.5mm" },
                         "hidden": { "$": "p5", "le": 0 }
                       }
                     ]
                   }
                 ],
                 "style": {
-                  "background_color": "surface_1",
-                  "border_width": 1,
-                  "border_color": "outline",
-                  "border_radius": "2mm"
+                  "background-color": "surface-1",
+                  "border-width": 1,
+                  "border-color": "outline",
+                  "border-radius": "2mm"
                 },
                 "width": "36mm",
                 "height": "17mm"
@@ -286,7 +286,7 @@
                       "then": "column_measured",
                       "else": "column_forecast"
                     },
-                    "style": { "border_radius": "1.5mm" },
+                    "style": { "border-radius": "1.5mm" },
                     "hidden": { "$": "p0", "le": 0 }
                   }
                 ]
@@ -309,7 +309,7 @@
                       "then": "column_measured",
                       "else": "column_forecast"
                     },
-                    "style": { "border_radius": "1.5mm" },
+                    "style": { "border-radius": "1.5mm" },
                     "hidden": { "$": "p1", "le": 0 }
                   }
                 ]
@@ -332,7 +332,7 @@
                       "then": "column_measured",
                       "else": "column_forecast"
                     },
-                    "style": { "border_radius": "1.5mm" },
+                    "style": { "border-radius": "1.5mm" },
                     "hidden": { "$": "p2", "le": 0 }
                   }
                 ]
@@ -355,17 +355,17 @@
                       "then": "column_measured",
                       "else": "column_forecast"
                     },
-                    "style": { "border_radius": "1.5mm" },
+                    "style": { "border-radius": "1.5mm" },
                     "hidden": { "$": "p3", "le": 0 }
                   }
                 ]
               }
             ],
             "style": {
-              "background_color": "surface_1",
-              "border_width": 1,
-              "border_color": "outline",
-              "border_radius": "2mm"
+              "background-color": "surface-1",
+              "border-width": 1,
+              "border-color": "outline",
+              "border-radius": "2mm"
             },
             "width": "16mm",
             "height": "5.5mm",
@@ -379,81 +379,81 @@
   },
   "classes": {
     "soc_danger": {
-      "track_color": "surface_3",
-      "arc_width": "1.2mm",
-      "arc_knob": false,
+      "track-color": "surface-3",
+      "arc-width": "1.2mm",
+      "arc-knob": false,
       "from": 135,
       "to": 45,
       "color": "fg",
-      "arc_color": "danger",
-      "background_color": "surface_1",
-      "gradient_via": "danger",
-      "gradient_via_at": 72,
-      "gradient_to": "surface_1",
-      "gradient_shape": "radial",
-      "fill_dither": true,
-      "background_opacity": 45,
-      "border_radius": "60mm"
+      "arc-color": "danger",
+      "background-color": "surface-1",
+      "gradient-via": "danger",
+      "gradient-via-at": 72,
+      "gradient-to": "surface-1",
+      "gradient-shape": "radial",
+      "fill-dither": true,
+      "background-opacity": 45,
+      "border-radius": "60mm"
     },
     "soc_warn": {
-      "track_color": "surface_3",
-      "arc_width": "1.2mm",
-      "arc_knob": false,
+      "track-color": "surface-3",
+      "arc-width": "1.2mm",
+      "arc-knob": false,
       "from": 135,
       "to": 45,
       "color": "fg",
-      "arc_color": "warn",
-      "background_color": "surface_1",
-      "gradient_via": "warn",
-      "gradient_via_at": 72,
-      "gradient_to": "surface_1",
-      "gradient_shape": "radial",
-      "fill_dither": true,
-      "background_opacity": 45,
-      "border_radius": "60mm"
+      "arc-color": "warn",
+      "background-color": "surface-1",
+      "gradient-via": "warn",
+      "gradient-via-at": 72,
+      "gradient-to": "surface-1",
+      "gradient-shape": "radial",
+      "fill-dither": true,
+      "background-opacity": 45,
+      "border-radius": "60mm"
     },
     "soc_ok": {
-      "track_color": "surface_3",
-      "arc_width": "1.2mm",
-      "arc_knob": false,
+      "track-color": "surface-3",
+      "arc-width": "1.2mm",
+      "arc-knob": false,
       "from": 135,
       "to": 45,
       "color": "fg",
-      "arc_color": "ok",
-      "background_color": "surface_1",
-      "gradient_via": "ok",
-      "gradient_via_at": 72,
-      "gradient_to": "surface_1",
-      "gradient_shape": "radial",
-      "fill_dither": true,
-      "background_opacity": 45,
-      "border_radius": "60mm"
+      "arc-color": "ok",
+      "background-color": "surface-1",
+      "gradient-via": "ok",
+      "gradient-via-at": 72,
+      "gradient-to": "surface-1",
+      "gradient-shape": "radial",
+      "fill-dither": true,
+      "background-opacity": 45,
+      "border-radius": "60mm"
     },
     "column_measured": {
-      "background_color": "light",
-      "gradient_to": "outline",
-      "fill_dither": true,
-      "background_opacity": 100,
-      "gradient_direction": "to_bottom",
-      "gradient_via": "light",
-      "gradient_via_at": 70
+      "background-color": "light",
+      "gradient-to": "outline",
+      "fill-dither": true,
+      "background-opacity": 100,
+      "gradient-direction": "to-bottom",
+      "gradient-via": "light",
+      "gradient-via-at": 70
     },
     "column_forecast": {
-      "background_color": "surface_2",
-      "fill_pattern": "lines",
-      "fill_color": "light",
-      "fill_alpha": 100,
-      "fill_level": 30,
-      "fill_pitch": "1.2mm",
-      "fill_angle": 45,
-      "border_width": 1,
-      "border_color": "light"
+      "background-color": "surface-2",
+      "fill-pattern": "lines",
+      "fill-color": "light",
+      "fill-alpha": 100,
+      "fill-level": 30,
+      "fill-pitch": "1.2mm",
+      "fill-angle": 45,
+      "border-width": 1,
+      "border-color": "light"
     },
     "trough": {
-      "background_color": "surface_2",
-      "border_width": 1,
-      "border_color": "outline",
-      "border_radius": "1mm"
+      "background-color": "surface-2",
+      "border-width": 1,
+      "border-color": "outline",
+      "border-radius": "1mm"
     }
   }
 }

@@ -104,7 +104,7 @@ def _floor(txt, bg, mode):
     if f"{txt}/{bg}" in table:
         return table[f"{txt}/{bg}"][0]
     own = [f[0] for p, f in table.items() if p.startswith(f"{txt}/")]
-    return min(own) if own else (table.get("*") or table["on_accent/accent"])[0]
+    return min(own) if own else (table.get("*") or table["on-accent/accent"])[0]
 
 
 def _low(txt, bg):
@@ -154,10 +154,10 @@ def _flagged(doc):
     for node, path, parents in _walk(doc["root"]):
         if "text" not in node:
             continue
-        own, colour = _styled(classes, node, "background_color"), _styled(classes, node, "color")
+        own, colour = _styled(classes, node, "background-color"), _styled(classes, node, "color")
         if node.get("type") == "button" and not (own and colour):
             continue
-        behind = own or next((b for b in (_styled(classes, p, "background_color") for p in reversed(parents)) if b), None)
+        behind = own or next((ground for ground in (_styled(classes, parent, "background-color") for parent in reversed(parents)) if ground), None)
         if _low(colour or "fg", behind or "bg"):
             yield node, path, parents
 
@@ -198,7 +198,7 @@ def _same(a, b):
 
 def _grounds(classes, plate):
     """Where the plate's background lives, as (dict, key) holders pinned to hex, and per condition its two branches."""
-    key = "background_color"
+    key = "background-color"
     holders, branches = [], []
     for where in (plate, plate.get("style") or {}):
         if isinstance(where.get(key), str):
@@ -251,19 +251,19 @@ def _colour_conds(classes, node):
 def _paint(classes, plate, paint):
     """Lay the sampled paint on a plate: one colour, or two a condition picks between as the art's own does."""
     if not isinstance(paint, dict):
-        plate.setdefault("style", {})["background_color"] = paint
+        plate.setdefault("style", {})["background-color"] = paint
         return
     arms = {}
     for arm in ("then", "else"):
         arms[arm] = f"lcg_{paint[arm][1:]}"
-        classes[arms[arm]] = {"background_color": paint[arm]}
+        classes[arms[arm]] = {"background-color": paint[arm]}
     plate["class"] = [*_plain(plate.get("class")), arms["else"], {**_cond_of(paint), **arms}]
 
 
 def _plate(doc, classes, ground, paths, node, path, parents):
     """The box whose background the text is read against, given a sampled one when it stands on the painting."""
     def has(p):
-        return _styled(classes, p, "background_color") or _branch(classes, p, "background_color")
+        return _styled(classes, p, "background-color") or _branch(classes, p, "background-color")
     under = [node, *_chain(parents)]
     plate = next((p for p in under if has(p)), None)
     if plate is None:
@@ -274,7 +274,7 @@ def _plate(doc, classes, ground, paths, node, path, parents):
     holders, branches = _grounds(classes, plate)
     if branches and not holders:   # a plate only a condition colours: name its else for the grader
         h, k = branches[-1][1].get("else") or branches[-1][1]["then"]
-        classes[f"lcb_{h[k][1:]}"] = {"background_color": h[k]}
+        classes[f"lcb_{h[k][1:]}"] = {"background-color": h[k]}
         plate["class"] = [f"lcb_{h[k][1:]}", *_list(plate["class"])]
     return holders, branches
 

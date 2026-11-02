@@ -24,7 +24,7 @@
          "min": 0,
          "max": 10,
          "step": 1,
-         "direction": "to_left"
+         "direction": "to-left"
         }
        }
       },
@@ -41,8 +41,8 @@
          "step": 1,
          "direction": "inward"
         },
-        "min_radius": 5,
-        "max_radius": 50
+        "min-radius": 5,
+        "max-radius": 50
        }
       },
       {
@@ -78,7 +78,7 @@
       "change": {
        "$": "cnt",
        "direction": "down",
-       "background_color": "danger",
+       "background-color": "danger",
        "duration": 250
       }
      }
@@ -97,31 +97,31 @@
      "children": [
       {
        "type": "scale",
-       "scale_mode": "horizontal_bottom",
+       "scale-mode": "horizontal-bottom",
        "min": 0,
        "max": 10
       },
       {
        "type": "scale",
-       "scale_mode": "horizontal_top",
+       "scale-mode": "horizontal-top",
        "min": 0,
        "max": 10
       },
       {
        "type": "scale",
-       "scale_mode": "round_inner",
+       "scale-mode": "round-inner",
        "min": 0,
        "max": 10
       },
       {
        "type": "scale",
-       "scale_mode": "round_outer",
+       "scale-mode": "round-outer",
        "min": 0,
        "max": 10
       },
       {
        "type": "scale",
-       "scale_mode": "vertical_right",
+       "scale-mode": "vertical-right",
        "min": 0,
        "max": 10
       }
@@ -143,43 +143,43 @@
        "type": "box",
        "width": "fill",
        "height": "8mm",
-       "transition_property": "background_opacity",
-       "transition_duration": 200
+       "transition-property": "background-opacity",
+       "transition-duration": 200
       },
       {
        "type": "box",
        "width": "fill",
        "height": "8mm",
-       "transition_property": "border_color",
-       "transition_duration": 200
+       "transition-property": "border-color",
+       "transition-duration": 200
       },
       {
        "type": "box",
        "width": "fill",
        "height": "8mm",
-       "transition_property": "border_radius",
-       "transition_duration": 200
+       "transition-property": "border-radius",
+       "transition-duration": 200
       },
       {
        "type": "box",
        "width": "fill",
        "height": "8mm",
-       "transition_property": "color",
-       "transition_duration": 200
+       "transition-property": "color",
+       "transition-duration": 200
       },
       {
        "type": "box",
        "width": "fill",
        "height": "8mm",
-       "transition_property": "stroke_color",
-       "transition_duration": 200
+       "transition-property": "stroke-color",
+       "transition-duration": 200
       },
       {
        "type": "box",
        "width": "fill",
        "height": "8mm",
-       "transition_property": "stroke_width",
-       "transition_duration": 200
+       "transition-property": "stroke-width",
+       "transition-duration": 200
       }
      ]
     }
@@ -224,23 +224,23 @@
        "type": "box",
        "width": "fill",
        "height": "20mm",
-       "touch_action": "none",
+       "touch-action": "none",
        "style": {
-        "background_color": "accent",
-        "fill_pattern": "lines",
-        "fill_blur": 100,
-        "fill_glow": 100,
-        "gradient_to": "bg",
-        "gradient_shape": "linear"
+        "background-color": "accent",
+        "fill-pattern": "lines",
+        "fill-blur": 100,
+        "fill-glow": 100,
+        "gradient-to": "bg",
+        "gradient-shape": "linear"
        }
       },
       {
        "type": "label",
        "text": "a long text wrapped over lines",
        "width": "20mm",
-       "text_overflow": "wrap",
+       "text-overflow": "wrap",
        "style": {
-        "font": "icon_fill"
+        "font": "icon-fill"
        }
       },
       {
@@ -331,7 +331,7 @@
      "height": "fill",
      "padding": "4mm",
      "align": "center",
-     "justify": "space_between",
+     "justify": "space-between",
      "children": [
       {
        "type": "line",
@@ -365,10 +365,10 @@
     "id": "w_ramps",
     "classes": {
      "wall0": {
-      "fill_color": "#404040"
+      "fill-color": "#404040"
      },
      "wall1": {
-      "fill_color": "#808080"
+      "fill-color": "#808080"
      }
     },
     "root": {
@@ -440,7 +440,7 @@
       "$": "v"
      },
      "style": {
-      "arc_mode": "symmetrical"
+      "arc-mode": "symmetrical"
      }
     }
    }
@@ -462,9 +462,9 @@
        "width": "8mm",
        "height": "8mm",
        "style": {
-        "background_color": "surface_1",
-        "shadow_blur": 4,
-        "shadow_color": "accent"
+        "background-color": "surface-1",
+        "shadow-blur": 4,
+        "shadow-color": "accent"
        }
       },
       {
@@ -472,9 +472,9 @@
        "width": "8mm",
        "height": "8mm",
        "style": {
-        "background_color": "surface_1",
-        "shadow_blur": 4,
-        "shadow_color": "accent_container"
+        "background-color": "surface-1",
+        "shadow-blur": 4,
+        "shadow-color": "accent-container"
        }
       },
       {
@@ -482,9 +482,9 @@
        "width": "8mm",
        "height": "8mm",
        "style": {
-        "background_color": "surface_1",
-        "shadow_blur": 4,
-        "shadow_color": "bg"
+        "background-color": "surface-1",
+        "shadow-blur": 4,
+        "shadow-color": "bg"
        }
       },
       {
@@ -492,9 +492,9 @@
        "width": "8mm",
        "height": "8mm",
        "style": {
-        "background_color": "surface_1",
-        "shadow_blur": 4,
-        "shadow_color": "cool"
+        "background-color": "surface-1",
+        "shadow-blur": 4,
+        "shadow-color": "cool"
        }
       },
       {
@@ -502,9 +502,9 @@
        "width": "8mm",
        "height": "8mm",
        "style": {
-        "background_color": "surface_1",
-        "shadow_blur": 4,
-        "shadow_color": "danger"
+        "background-color": "surface-1",
+        "shadow-blur": 4,
+        "shadow-color": "danger"
        }
       },
       {
@@ -512,9 +512,9 @@
        "width": "8mm",
        "height": "8mm",
        "style": {
-        "background_color": "surface_1",
-        "shadow_blur": 4,
-        "shadow_color": "fg"
+        "background-color": "surface-1",
+        "shadow-blur": 4,
+        "shadow-color": "fg"
        }
       },
       {
@@ -522,9 +522,9 @@
        "width": "8mm",
        "height": "8mm",
        "style": {
-        "background_color": "surface_1",
-        "shadow_blur": 4,
-        "shadow_color": "grass"
+        "background-color": "surface-1",
+        "shadow-blur": 4,
+        "shadow-color": "grass"
        }
       },
       {
@@ -532,9 +532,9 @@
        "width": "8mm",
        "height": "8mm",
        "style": {
-        "background_color": "surface_1",
-        "shadow_blur": 4,
-        "shadow_color": "heat"
+        "background-color": "surface-1",
+        "shadow-blur": 4,
+        "shadow-color": "heat"
        }
       },
       {
@@ -542,9 +542,9 @@
        "width": "8mm",
        "height": "8mm",
        "style": {
-        "background_color": "surface_1",
-        "shadow_blur": 4,
-        "shadow_color": "light"
+        "background-color": "surface-1",
+        "shadow-blur": 4,
+        "shadow-color": "light"
        }
       },
       {
@@ -552,9 +552,9 @@
        "width": "8mm",
        "height": "8mm",
        "style": {
-        "background_color": "surface_1",
-        "shadow_blur": 4,
-        "shadow_color": "muted"
+        "background-color": "surface-1",
+        "shadow-blur": 4,
+        "shadow-color": "muted"
        }
       },
       {
@@ -562,9 +562,9 @@
        "width": "8mm",
        "height": "8mm",
        "style": {
-        "background_color": "surface_1",
-        "shadow_blur": 4,
-        "shadow_color": "ok"
+        "background-color": "surface-1",
+        "shadow-blur": 4,
+        "shadow-color": "ok"
        }
       },
       {
@@ -572,9 +572,9 @@
        "width": "8mm",
        "height": "8mm",
        "style": {
-        "background_color": "surface_1",
-        "shadow_blur": 4,
-        "shadow_color": "on_accent"
+        "background-color": "surface-1",
+        "shadow-blur": 4,
+        "shadow-color": "on-accent"
        }
       },
       {
@@ -582,9 +582,9 @@
        "width": "8mm",
        "height": "8mm",
        "style": {
-        "background_color": "surface_1",
-        "shadow_blur": 4,
-        "shadow_color": "on_accent_container"
+        "background-color": "surface-1",
+        "shadow-blur": 4,
+        "shadow-color": "on-accent-container"
        }
       },
       {
@@ -592,9 +592,9 @@
        "width": "8mm",
        "height": "8mm",
        "style": {
-        "background_color": "surface_1",
-        "shadow_blur": 4,
-        "shadow_color": "outline"
+        "background-color": "surface-1",
+        "shadow-blur": 4,
+        "shadow-color": "outline"
        }
       },
       {
@@ -602,9 +602,9 @@
        "width": "8mm",
        "height": "8mm",
        "style": {
-        "background_color": "surface_1",
-        "shadow_blur": 4,
-        "shadow_color": "shade"
+        "background-color": "surface-1",
+        "shadow-blur": 4,
+        "shadow-color": "shade"
        }
       },
       {
@@ -612,9 +612,9 @@
        "width": "8mm",
        "height": "8mm",
        "style": {
-        "background_color": "surface_1",
-        "shadow_blur": 4,
-        "shadow_color": "surface_1"
+        "background-color": "surface-1",
+        "shadow-blur": 4,
+        "shadow-color": "surface-1"
        }
       },
       {
@@ -622,9 +622,9 @@
        "width": "8mm",
        "height": "8mm",
        "style": {
-        "background_color": "surface_1",
-        "shadow_blur": 4,
-        "shadow_color": "surface_2"
+        "background-color": "surface-1",
+        "shadow-blur": 4,
+        "shadow-color": "surface-2"
        }
       },
       {
@@ -632,9 +632,9 @@
        "width": "8mm",
        "height": "8mm",
        "style": {
-        "background_color": "surface_1",
-        "shadow_blur": 4,
-        "shadow_color": "surface_3"
+        "background-color": "surface-1",
+        "shadow-blur": 4,
+        "shadow-color": "surface-3"
        }
       },
       {
@@ -642,9 +642,9 @@
        "width": "8mm",
        "height": "8mm",
        "style": {
-        "background_color": "surface_1",
-        "shadow_blur": 4,
-        "shadow_color": "warn"
+        "background-color": "surface-1",
+        "shadow-blur": 4,
+        "shadow-color": "warn"
        }
       },
       {
@@ -652,9 +652,9 @@
        "width": "8mm",
        "height": "8mm",
        "style": {
-        "background_color": "surface_1",
-        "shadow_blur": 4,
-        "shadow_color": "water"
+        "background-color": "surface-1",
+        "shadow-blur": 4,
+        "shadow-color": "water"
        }
       }
      ]

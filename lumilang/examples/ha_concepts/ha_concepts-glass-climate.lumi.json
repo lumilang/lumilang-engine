@@ -4,29 +4,29 @@
   "classes": {
     "g_big": { "font": "display", "color": "fg", "when": { "wide": { "font": "numeral" } } },
     "g_plat": {
-      "background_color": "surface_3",
-      "background_opacity": 62,
-      "gradient_to": "surface_1",
-      "gradient_direction": "to_bottom",
-      "border_radius": "5mm",
-      "border_width": 1,
-      "border_color": "outline",
+      "background-color": "surface-3",
+      "background-opacity": 62,
+      "gradient-to": "surface-1",
+      "gradient-direction": "to-bottom",
+      "border-radius": "5mm",
+      "border-width": 1,
+      "border-color": "outline",
       "padding": "2mm"
     },
     "g_disc": {
       "width": "10mm",
       "height": "10mm",
-      "border_radius": "5mm",
+      "border-radius": "5mm",
       "align": "center",
       "justify": "center",
-      "background_color": "surface_1",
-      "background_opacity": 60,
+      "background-color": "surface-1",
+      "background-opacity": 60,
       "while": [
-        { "state": "checked", "background_opacity": 100, "duration": 150 },
+        { "state": "checked", "background-opacity": 100, "duration": 150 },
         {
           "state": "pressed",
-          "background_color": "outline",
-          "background_opacity": 100,
+          "background-color": "outline",
+          "background-opacity": 100,
           "duration": 0
         }
       ]
@@ -47,9 +47,9 @@
         "padding": 0,
         "cache": true,
         "style": {
-          "background_color": "accent_container",
-          "gradient_to": "bg",
-          "gradient_direction": "to_bottom"
+          "background-color": "accent-container",
+          "gradient-to": "bg",
+          "gradient-direction": "to-bottom"
         },
         "children": [
           {
@@ -71,7 +71,7 @@
           {
             "type": "glow",
             "id": "glow2",
-            "tint": "accent_container",
+            "tint": "accent-container",
             "width": "100%",
             "height": "100%",
             "at": [40, 100]
@@ -96,7 +96,7 @@
             "text": "Display-size setpoint; drag up or down on the numerals, the glass warms while held; -/+ discs.",
             "style": { "font": "caption", "color": "fg" },
             "width": "fill",
-            "max_lines": 2
+            "max-lines": 2
           },
           {
             "type": "row",
@@ -128,8 +128,8 @@
                             {
                               "$": "nma.held",
                               "eq": 1,
-                              "background_color": "heat",
-                              "background_opacity": 35,
+                              "background-color": "heat",
+                              "background-opacity": 35,
                               "duration": 200
                             }
                           ]
@@ -155,20 +155,20 @@
                             "id": "nma_num",
                             "width": "fill",
                             "height": "fill",
-                            "min_height": "7.5mm",
+                            "min-height": "7.5mm",
                             "drag": {
                               "y": {
                                 "set": "nma.sp",
                                 "min": 16,
                                 "max": 28,
                                 "step": 0.5,
-                                "direction": "to_top",
+                                "direction": "to-top",
                                 "travel": "30mm"
                               },
                               "mode": "relative",
                               "pressed": "nma.held"
                             },
-                            "on": { "drag_end": "nma.sp" },
+                            "on": { "drag-end": "nma.sp" },
                             "children": [
                               {
                                 "type": "row",
@@ -221,7 +221,7 @@
                                 "text": { "$": "nma.cur" },
                                 "style": { "font": "caption", "color": "fg" },
                                 "width": "fill",
-                                "text_align": "center"
+                                "text-align": "center"
                               },
                               {
                                 "type": "row",
@@ -277,8 +277,8 @@
                             {
                               "$": "nmb.held",
                               "eq": 1,
-                              "background_color": "heat",
-                              "background_opacity": 35,
+                              "background-color": "heat",
+                              "background-opacity": 35,
                               "duration": 200
                             }
                           ]
@@ -304,20 +304,20 @@
                             "id": "nmb_num",
                             "width": "fill",
                             "height": "fill",
-                            "min_height": "7.5mm",
+                            "min-height": "7.5mm",
                             "drag": {
                               "y": {
                                 "set": "nmb.sp",
                                 "min": 16,
                                 "max": 28,
                                 "step": 0.5,
-                                "direction": "to_top",
+                                "direction": "to-top",
                                 "travel": "30mm"
                               },
                               "mode": "relative",
                               "pressed": "nmb.held"
                             },
-                            "on": { "drag_end": "nmb.sp" },
+                            "on": { "drag-end": "nmb.sp" },
                             "children": [
                               {
                                 "type": "row",
@@ -370,7 +370,7 @@
                                 "text": { "$": "nmb.cur" },
                                 "style": { "font": "caption", "color": "fg" },
                                 "width": "fill",
-                                "text_align": "center"
+                                "text-align": "center"
                               },
                               {
                                 "type": "row",

@@ -16,13 +16,13 @@
         "gap": 0,
         "align": "start",
         "margin": "2mm",
-        "style": { "background_color": "surface_1", "border_radius": "3mm" },
+        "style": { "background-color": "surface-1", "border-radius": "3mm" },
         "children": [
           {
             "type": "label",
             "text": "Hall light",
             "style": { "font": "title" },
-            "margin_bottom": "1mm"
+            "margin-bottom": "1mm"
           },
           {
             "type": "row",
@@ -33,8 +33,8 @@
                 "type": "box",
                 "width": "2mm",
                 "height": "2mm",
-                "margin_right": "1mm",
-                "style": { "background_color": "accent", "border_radius": "1mm" }
+                "margin-right": "1mm",
+                "style": { "background-color": "accent", "border-radius": "1mm" }
               },
               { "type": "label", "text": "On since 18:40" }
             ]
@@ -43,7 +43,7 @@
             "type": "row",
             "width": "fill",
             "gap": 0,
-            "margin_top": "3mm",
+            "margin-top": "3mm",
             "children": [
               {
                 "type": "row",
@@ -52,12 +52,12 @@
                 "justify": "center",
                 "align": "center",
                 "style": {
-                  "background_color": "accent",
-                  "border_radius": "2mm",
-                  "while": [{ "state": "pressed", "background_color": "outline", "duration": 0 }]
+                  "background-color": "accent",
+                  "border-radius": "2mm",
+                  "while": [{ "state": "pressed", "background-color": "outline", "duration": 0 }]
                 },
                 "on": { "tap": { "emit": "on" } },
-                "children": [{ "type": "label", "text": "On", "style": { "color": "on_accent" } }],
+                "children": [{ "type": "label", "text": "On", "style": { "color": "on-accent" } }],
                 "width": "fill"
               },
               {
@@ -67,14 +67,14 @@
                 "justify": "center",
                 "align": "center",
                 "style": {
-                  "background_color": "surface_3",
-                  "border_radius": "2mm",
-                  "while": [{ "state": "pressed", "background_color": "outline", "duration": 0 }]
+                  "background-color": "surface-3",
+                  "border-radius": "2mm",
+                  "while": [{ "state": "pressed", "background-color": "outline", "duration": 0 }]
                 },
                 "on": { "tap": { "emit": "off" } },
                 "children": [{ "type": "label", "text": "Off", "style": { "color": "fg" } }],
                 "width": "21mm",
-                "margin_left": "2mm"
+                "margin-left": "2mm"
               }
             ]
           },
@@ -82,7 +82,7 @@
             "type": "label",
             "text": "Turns off by itself at midnight",
             "style": { "font": "caption" },
-            "margin_top": "2mm"
+            "margin-top": "2mm"
           }
         ]
       }

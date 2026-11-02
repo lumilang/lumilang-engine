@@ -433,14 +433,14 @@ typedef struct {
     bool record;
     bool keyed;                    /* a screen's `each` item: its looks carry across a rebuild as the screen's do */
     /* px between connectors, inherited down the tree from the class that set
-     * `route_gap`; 0 until one does, and a `route` then takes the design
+     * `route-gap`; 0 until one does, and a `route` then takes the design
      * default (lumilang-tools/packages/lumilangcheck/route.json). @req UI-37 */
     int32_t route_gap;
     /* This node's OWN last-class-wins `clip` (apply_style_obj(),
      * lumilang_style.inc), reset per node at the top of apply_styles().
      * Build-time-only scratch: build() converts it straight into an
      * LV_OBJ_FLAG_USER_3 on the box (set_clip_flag()) rather than
-     * threading it to draw time as ambient state the way `route_gap` is -
+     * threading it to draw time as ambient state the way `route-gap` is -
      * a `line` child's own draw callback reads the flag off its real
      * parent object instead. @req UI-48 */
     bool clip_want;

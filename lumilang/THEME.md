@@ -10,7 +10,7 @@ checked with `lumilangcheck` and renders with these. The numbers are
 panel and lumilang-tools' `@lumilang/theme` in a browser; `python3 lumilang/theme_contract.py check` holds the firmware to the
 contract.
 
-The tokens are `SPEC.md`'s table. The first seven are neutrals: `bg` the page; `surface_1..3` cards, each a
+The tokens are `SPEC.md`'s table. The first seven are neutrals: `bg` the page; `surface-1..3` cards, each a
 measurably lighter (or darker) tint than the last; `outline` a hairline;
 `muted` secondary text; `fg` text. Depth is that ladder and nothing else — a
 card is a tint, not a border or shadow. The accent four are a family. The last
@@ -43,5 +43,5 @@ Every derived set is checked on the snapped values before use: APCA `Lc` and
 a WCAG 2 ratio for every pair `theme.json` lists, and a ladder step that survives the
 panel's quantisation. `lumilang/uicheck.py` runs the same check on a real screen
 and also sees whether the *document* named a readable pair — four tokens
-exist to be read (`fg`, `muted`, `on_accent`, `on_accent_container`), the
+exist to be read (`fg`, `muted`, `on-accent`, `on-accent-container`), the
 other sixteen are marks; a label coloured `accent` is unreadable at night.

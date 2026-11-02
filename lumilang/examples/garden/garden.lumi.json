@@ -2,57 +2,57 @@
   "lumilang": 1,
   "id": "garden",
   "classes": {
-    "sky_d0": { "background_color": "cool", "background_opacity": 62 },
-    "sky_d1": { "background_color": "cool", "background_opacity": 74 },
-    "sky_d2": { "background_color": "cool", "background_opacity": 87 },
-    "sky_d3": { "background_color": "cool", "background_opacity": 100 },
-    "sky_n0": { "background_color": "bg" },
-    "sky_n1": { "background_color": "surface_1" },
-    "sky_n2": { "background_color": "surface_2" },
-    "sky_n3": { "background_color": "surface_3" },
-    "crater": { "background_color": "outline", "background_opacity": 45, "border_radius": 256 },
-    "puff": { "background_color": "fg", "background_opacity": 92, "border_radius": 256 },
-    "puff_lo": { "background_color": "muted", "background_opacity": 80, "border_radius": 256 },
-    "dusk": { "background_color": "surface_3", "border_radius": 256 },
-    "dusk_lo": { "background_color": "surface_2", "border_radius": 256 },
-    "storm": { "background_color": "outline", "border_radius": 256 },
-    "storm_lo": { "background_color": "surface_3", "border_radius": 256 },
-    "hill_far": { "fill_color": "water" },
-    "hill_near": { "fill_color": "ok" },
-    "hill_far_n": { "fill_color": "surface_1" },
-    "hill_near_n": { "fill_color": "bg" },
-    "lawn": { "fill_color": "grass", "background_color": "grass" },
+    "sky_d0": { "background-color": "cool", "background-opacity": 62 },
+    "sky_d1": { "background-color": "cool", "background-opacity": 74 },
+    "sky_d2": { "background-color": "cool", "background-opacity": 87 },
+    "sky_d3": { "background-color": "cool", "background-opacity": 100 },
+    "sky_n0": { "background-color": "bg" },
+    "sky_n1": { "background-color": "surface-1" },
+    "sky_n2": { "background-color": "surface-2" },
+    "sky_n3": { "background-color": "surface-3" },
+    "crater": { "background-color": "outline", "background-opacity": 45, "border-radius": 256 },
+    "puff": { "background-color": "fg", "background-opacity": 92, "border-radius": 256 },
+    "puff_lo": { "background-color": "muted", "background-opacity": 80, "border-radius": 256 },
+    "dusk": { "background-color": "surface-3", "border-radius": 256 },
+    "dusk_lo": { "background-color": "surface-2", "border-radius": 256 },
+    "storm": { "background-color": "outline", "border-radius": 256 },
+    "storm_lo": { "background-color": "surface-3", "border-radius": 256 },
+    "hill_far": { "fill-color": "water" },
+    "hill_near": { "fill-color": "ok" },
+    "hill_far_n": { "fill-color": "surface-1" },
+    "hill_near_n": { "fill-color": "bg" },
+    "lawn": { "fill-color": "grass", "background-color": "grass" },
     "hit": {
-      "background_color": "fg",
-      "background_opacity": 0,
-      "border_width": 0,
-      "border_radius": "1.5mm",
-      "while": [{ "state": "pressed", "background_opacity": 16, "duration": [0, 120] }]
+      "background-color": "fg",
+      "background-opacity": 0,
+      "border-width": 0,
+      "border-radius": "1.5mm",
+      "while": [{ "state": "pressed", "background-opacity": 16, "duration": [0, 120] }]
     },
-    "roof": { "fill_color": "surface_3" },
-    "pane_day": { "background_color": "cool", "background_opacity": 50 },
-    "pane_lit": { "background_color": "light" },
-    "fence": { "background_color": "muted", "border_radius": "0.6mm" },
-    "fence_n": { "background_color": "surface_2", "border_radius": "0.6mm" },
-    "rail": { "background_color": "muted" },
-    "rail_n": { "background_color": "surface_2" },
-    "bark": { "background_color": "surface_3" },
-    "bark_n": { "background_color": "bg" },
-    "crown": { "background_color": "grass", "border_radius": 256 },
-    "crown_hi": { "background_color": "ok", "border_radius": 256 },
-    "crown_n": { "background_color": "surface_1", "border_radius": 256 },
-    "plank": { "background_color": "surface_3", "border_radius": "0.5mm" },
-    "plank_n": { "background_color": "surface_2", "border_radius": "0.5mm" },
-    "wet": { "background_color": "surface_1", "border_radius": 256 },
-    "damp": { "background_color": "accent_container", "border_radius": 256 },
-    "dry": { "background_color": "heat", "background_opacity": 55, "border_radius": 256 },
-    "rose": { "background_color": "danger" },
-    "herb": { "background_color": "shade" },
-    "veg": { "background_color": "heat" },
-    "wilted": { "background_color": "muted" },
-    "lantern_on": { "background_color": "light", "border_radius": "0.4mm" },
-    "lantern_off": { "background_color": "surface_3", "border_radius": "0.4mm" },
-    "pool": { "background_color": "light", "background_opacity": 14, "border_radius": 256 },
+    "roof": { "fill-color": "surface-3" },
+    "pane_day": { "background-color": "cool", "background-opacity": 50 },
+    "pane_lit": { "background-color": "light" },
+    "fence": { "background-color": "muted", "border-radius": "0.6mm" },
+    "fence_n": { "background-color": "surface-2", "border-radius": "0.6mm" },
+    "rail": { "background-color": "muted" },
+    "rail_n": { "background-color": "surface-2" },
+    "bark": { "background-color": "surface-3" },
+    "bark_n": { "background-color": "bg" },
+    "crown": { "background-color": "grass", "border-radius": 256 },
+    "crown_hi": { "background-color": "ok", "border-radius": 256 },
+    "crown_n": { "background-color": "surface-1", "border-radius": 256 },
+    "plank": { "background-color": "surface-3", "border-radius": "0.5mm" },
+    "plank_n": { "background-color": "surface-2", "border-radius": "0.5mm" },
+    "wet": { "background-color": "surface-1", "border-radius": 256 },
+    "damp": { "background-color": "accent-container", "border-radius": 256 },
+    "dry": { "background-color": "heat", "background-opacity": 55, "border-radius": 256 },
+    "rose": { "background-color": "danger" },
+    "herb": { "background-color": "shade" },
+    "veg": { "background-color": "heat" },
+    "wilted": { "background-color": "muted" },
+    "lantern_on": { "background-color": "light", "border-radius": "0.4mm" },
+    "lantern_off": { "background-color": "surface-3", "border-radius": "0.4mm" },
+    "pool": { "background-color": "light", "background-opacity": 14, "border-radius": 256 },
     "name": { "font": "caption", "color": "muted" },
     "reading": { "font": "caption", "color": "fg" }
   },
@@ -60,7 +60,7 @@
     "type": "box",
     "width": "fill",
     "height": "fill",
-    "style": { "background_color": "bg", "padding": 0 },
+    "style": { "background-color": "bg", "padding": 0 },
     "children": [
       {
         "type": "shapes",
@@ -105,8 +105,8 @@
                 "hidden": { "$": "sun.up", "eq": 1 },
                 "at": [{ "expr": "(i * 37 + 23) % 100" }, { "expr": "(i * 53 + 5) % 30 + 2" }],
                 "style": {
-                  "background_color": "fg",
-                  "border_radius": 256,
+                  "background-color": "fg",
+                  "border-radius": 256,
                   "width": "0.6mm",
                   "height": "0.6mm",
                   "when": { "round": { "width": "0.3mm", "height": "0.3mm" } }
@@ -157,9 +157,9 @@
                 "hidden": { "expr": "sun.up == 0 ? 1 : rain" },
                 "at": [{ "expr": "57 + i * 5" }, { "expr": "9 + i * 3" }],
                 "style": {
-                  "stroke_color": "surface_3",
-                  "stroke_width": "0.4mm",
-                  "when": { "round": { "stroke_width": "0.15mm" } }
+                  "stroke-color": "surface-3",
+                  "stroke-width": "0.4mm",
+                  "when": { "round": { "stroke-width": "0.15mm" } }
                 }
               }
             ]
@@ -189,9 +189,9 @@
                     "height": { "expr": "(100 - cloud) * 0.45% + 55%" },
                     "hidden": { "expr": "sun.up == 0 ? 1 : rain == 1" },
                     "style": {
-                      "stroke_color": "light",
-                      "stroke_width": "0.5mm",
-                      "when": { "round": { "stroke_width": "0.3mm" } }
+                      "stroke-color": "light",
+                      "stroke-width": "0.5mm",
+                      "when": { "round": { "stroke-width": "0.3mm" } }
                     }
                   }
                 ]
@@ -202,7 +202,7 @@
                 "width": "50%",
                 "height": "50%",
                 "hidden": { "expr": "sun.up == 0 ? 1 : rain == 1" },
-                "style": { "background_color": "light", "border_radius": 256 }
+                "style": { "background-color": "light", "border-radius": 256 }
               },
               {
                 "type": "box",
@@ -210,7 +210,7 @@
                 "width": "56%",
                 "height": "56%",
                 "hidden": { "$": "sun.up", "eq": 1 },
-                "style": { "background_color": "muted", "border_radius": 256 }
+                "style": { "background-color": "muted", "border-radius": 256 }
               },
               {
                 "type": "box",
@@ -285,14 +285,14 @@
             "at": [50, 59],
             "width": "100%",
             "height": "6%",
-            "style": { "background_color": "bg" }
+            "style": { "background-color": "bg" }
           },
           {
             "type": "box",
             "at": [50, 59],
             "width": "100%",
             "height": "6%",
-            "style": { "background_color": "grass", "background_opacity": 55 }
+            "style": { "background-color": "grass", "background-opacity": 55 }
           },
           { "type": "box", "at": [50, 81], "width": "100%", "height": "38%", "class": "lawn" },
           {
@@ -322,7 +322,7 @@
             "width": "100%",
             "height": "44%",
             "hidden": { "$": "sun.up", "eq": 1 },
-            "style": { "background_color": "bg", "background_opacity": 55 }
+            "style": { "background-color": "bg", "background-opacity": 55 }
           },
           {
             "type": "repeat",
@@ -384,7 +384,7 @@
             "at": [4.5, 39],
             "width": "9%",
             "height": "38%",
-            "style": { "background_color": "surface_2" }
+            "style": { "background-color": "surface-2" }
           },
           { "type": "polygon", "points": [[0, 13], [12, 22], [0, 22]], "class": "roof" },
           {
@@ -399,7 +399,7 @@
             "at": [6, 50.5],
             "width": "4%",
             "height": "13%",
-            "style": { "background_color": "surface_3", "border_radius": "0.4mm" }
+            "style": { "background-color": "surface-3", "border-radius": "0.4mm" }
           }
         ]
       },
@@ -419,7 +419,7 @@
                 "width": "2%",
                 "height": "22%",
                 "at": [{ "expr": "i * 10 + 5" }, { "expr": "(i * 37 + ph * 11) % 100" }],
-                "style": { "stroke_color": "fg", "stroke_width": "0.3mm", "opacity": 70 }
+                "style": { "stroke-color": "fg", "stroke-width": "0.3mm", "opacity": 70 }
               }
             ]
           }
@@ -452,7 +452,7 @@
           {
             "type": "line",
             "points": [[92, 42], [92, 76]],
-            "style": { "stroke_color": "surface_3", "stroke_width": "0.8mm" }
+            "style": { "stroke-color": "surface-3", "stroke-width": "0.8mm" }
           },
           { "type": "polygon", "points": [[89, 36], [95, 36], [92, 33]], "class": "roof" },
           {
@@ -516,7 +516,7 @@
                       "expr": "(floor(i / 5) == 0 ? w1 : floor(i / 5) == 1 ? w2 : w3) == 0 ? 10% : 25%"
                     },
                     "style": {
-                      "background_color": "ok",
+                      "background-color": "ok",
                       "width": "0.5mm",
                       "when": { "round": { "width": "0.25mm" } }
                     }
@@ -530,7 +530,7 @@
                       }
                     ],
                     "style": {
-                      "border_radius": 256,
+                      "border-radius": 256,
                       "width": "1.4mm",
                       "height": "1.4mm",
                       "when": {
@@ -559,7 +559,7 @@
                     "at": [{ "expr": "20 + i * 30 + 2" }, 45],
                     "width": "1%",
                     "height": "15%",
-                    "style": { "background_color": "outline", "width": "0.6mm" }
+                    "style": { "background-color": "outline", "width": "0.6mm" }
                   }
                 ]
               },
@@ -607,8 +607,8 @@
                       }
                     ],
                     "style": {
-                      "background_color": "water",
-                      "border_radius": 256,
+                      "background-color": "water",
+                      "border-radius": 256,
                       "width": "1mm",
                       "height": "1mm",
                       "when": {
@@ -632,8 +632,8 @@
             "at": [20, 80],
             "width": "24%",
             "height": "22%",
-            "min_width": "7mm",
-            "min_height": "7mm",
+            "min-width": "7mm",
+            "min-height": "7mm",
             "checked": { "$": "z1.on", "eq": 1 },
             "on": { "tap": "valve.toggle" }
           },
@@ -661,8 +661,8 @@
             "at": [50, 80],
             "width": "24%",
             "height": "22%",
-            "min_width": "7mm",
-            "min_height": "7mm",
+            "min-width": "7mm",
+            "min-height": "7mm",
             "checked": { "$": "z2.on", "eq": 1 },
             "on": { "tap": "valve.toggle" },
             "when": { "round": { "hidden": true } }
@@ -691,8 +691,8 @@
             "at": [80, 80],
             "width": "24%",
             "height": "22%",
-            "min_width": "7mm",
-            "min_height": "7mm",
+            "min-width": "7mm",
+            "min-height": "7mm",
             "checked": { "$": "z3.on", "eq": 1 },
             "on": { "tap": "valve.toggle" }
           },
@@ -722,8 +722,8 @@
         "at": [92, 57],
         "width": "7%",
         "height": "44%",
-        "min_width": "7mm",
-        "min_height": "7mm",
+        "min-width": "7mm",
+        "min-height": "7mm",
         "checked": { "$": "lamp.on", "eq": 1 },
         "on": { "tap": "light.toggle" },
         "when": { "round": { "hidden": true } }

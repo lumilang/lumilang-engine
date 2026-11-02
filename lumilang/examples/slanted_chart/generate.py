@@ -20,7 +20,7 @@ LEFT = -HOURS * SLOT / 2
 RIGHT = -LEFT
 WALL_TOP = KW_TOP * UNITS_PER_KW
 DESIGN_ASPECT = 1.3                    # width over height of the group the scale pair is fitted to; scale is % of each side, so another aspect stretches
-WALL_BACK, WALL_SIDE = {"fill_color": "surface_1"}, {"fill_color": "surface_2"}
+WALL_BACK, WALL_SIDE = {"fill-color": "surface-1"}, {"fill-color": "surface-2"}
 LIGHT = [-0.45, 0.4, 0.8]
 LEVELS = [-0.1, 0.2, 0.45, 0.7]
 RUN_BARS = 12                          # a repeat counts to 16: the repeat document paints the day as two runs of 12
@@ -172,7 +172,7 @@ def targets():
         top, bottom = min(corner[1] for corner in corners), max(corner[1] for corner in corners)
         boxes.append({"type": "box", "id": f"pick{hour}", "class": "pick", "at": [number((left + right) / 2), number((top + bottom) / 2)],
                       "width": f"{math.ceil(right - left)}%", "height": f"{math.ceil(bottom - top)}%",   # whole %: a bound fraction is refused
-                      "hit_items": [f"slot{hour}", f"front{hour}", f"side{hour}", f"cap{hour}"], "on": {"tap": {"set": {"sel": hour}}}})
+                      "hit-items": [f"slot{hour}", f"front{hour}", f"side{hour}", f"cap{hour}"], "on": {"tap": {"set": {"sel": hour}}}})
     return boxes
 
 
@@ -225,7 +225,7 @@ def repeat_scene():
 
 # ---------------------------------------------------------------- the page
 def ramp(name, colours):
-    return {f"{name}{step}": {"fill_color": colour} for step, colour in enumerate(colours)}   # hex: a ramp is art, and takes no theme token yet
+    return {f"{name}{step}": {"fill-color": colour} for step, colour in enumerate(colours)}   # hex: a ramp is art, and takes no theme token yet
 
 
 def page(chart_children, classes):
@@ -235,25 +235,25 @@ def page(chart_children, classes):
     chart = {"type": "box", "width": "fill", "height": "fill", "grow": 7, "children": chart_children}
     side_spacer = {"type": "spacer", "when": {"round": {"hidden": True}}}   # a wide board keeps the chart at the aspect it is fitted for
     return {"lumilang": 1, "id": "slanted_chart", "classes": {
-        "tile_day": {"fill_color": "surface_3"}, "tile_night": {"fill_color": "surface_1"}, "tile_hot": {"fill_color": "outline"},
-        "grid": {"stroke_color": "outline", "stroke_width": 1},
+        "tile_day": {"fill-color": "surface-3"}, "tile_night": {"fill-color": "surface-1"}, "tile_hot": {"fill-color": "outline"},
+        "grid": {"stroke-color": "outline", "stroke-width": 1},
         "axis": {"font": "caption", "color": "muted"}, "tag": {"font": "label", "color": "fg"},
         **classes},
         "root": {"type": "col", "width": "fill", "height": "fill", "gap": "1mm", "align": "center",
-                 "style": {"background_color": "bg", "padding": "2mm"}, "when": {"round": {"padding": "1.5mm"}}, "children": [
+                 "style": {"background-color": "bg", "padding": "2mm"}, "when": {"round": {"padding": "1.5mm"}}, "children": [
                      header, {"type": "row", "width": "fill", "height": "fill", "grow": 1, "gap": 0, "children": [side_spacer, chart, side_spacer]}]}}
 
 
 def build_doc():
     labels = {"type": "shapes", "width": "100%", "height": "100%", "children": axis_labels() + tags()}
-    pick_look = {"pick": {"background_opacity": 0, "while": [{"state": "pressed", "background_opacity": 0}]}}   # lumilangcheck asks for a pressed look
+    pick_look = {"pick": {"background-opacity": 0, "while": [{"state": "pressed", "background-opacity": 0}]}}   # lumilangcheck asks for a pressed look
     return page([scene(), labels, *targets()],
                 {**ramp("bar", ["#12394d", "#1b5a78", "#2a7fa3", "#4fa8c9", "#8fd3ea"]), **ramp("hot", ["#6b3a0a", "#a8590f", "#e07b14", "#ffa73d", "#ffd08a"]), **pick_look})
 
 
 def build_repeat_doc():
-    flat = {"bar_front": {"fill_color": "#1b5a78"}, "bar_side": {"fill_color": "#4fa8c9"}, "bar_top": {"fill_color": "#8fd3ea"},
-            "hot_front": {"fill_color": "#a8590f"}, "hot_side": {"fill_color": "#ffa73d"}, "hot_top": {"fill_color": "#ffd08a"}}
+    flat = {"bar_front": {"fill-color": "#1b5a78"}, "bar_side": {"fill-color": "#4fa8c9"}, "bar_top": {"fill-color": "#8fd3ea"},
+            "hot_front": {"fill-color": "#a8590f"}, "hot_side": {"fill-color": "#ffa73d"}, "hot_top": {"fill-color": "#ffd08a"}}
     return page([repeat_scene()], flat)
 
 

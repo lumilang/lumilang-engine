@@ -1,7 +1,7 @@
 {
   "lumilang": 1,
   "lib": "ha",
-  "version": "2.5.1",
+  "version": "3.0.0",
   "needs": {
     "icons": [
       "mdi:alert",
@@ -75,23 +75,23 @@
   ],
   "classes": {
     "tile": {
-      "background_color": "surface_1",
-      "border_radius": "2mm",
+      "background-color": "surface-1",
+      "border-radius": "2mm",
       "padding": "1.5mm",
       "gap": "1.5mm",
       "width": "fill",
       "height": "12mm",
       "align": "center",
-      "while": [{ "state": "pressed", "background_color": "surface_2" }],
+      "while": [{ "state": "pressed", "background-color": "surface-2" }],
       "when": { "round": { "padding": "1mm", "gap": "1mm" } }
     },
     "ico": {
       "width": "6.5mm",
       "height": "6.5mm",
-      "border_radius": "4mm",
+      "border-radius": "4mm",
       "align": "center",
       "justify": "center",
-      "background_color": "surface_3",
+      "background-color": "surface-3",
       "when": { "regular": { "width": "8mm", "height": "8mm" } }
     },
     "name": { "font": "label", "width": "fill" },
@@ -99,52 +99,52 @@
     "key": {
       "width": "7mm",
       "height": "7mm",
-      "border_radius": "4mm",
+      "border-radius": "4mm",
       "align": "center",
       "justify": "center",
-      "background_color": "surface_2",
+      "background-color": "surface-2",
       "when": { "regular": { "width": "8mm", "height": "8mm" } },
       "while": [
-        { "state": "checked", "background_color": "accent_container" },
-        { "state": "pressed", "background_color": "surface_3" }
+        { "state": "checked", "background-color": "accent-container" },
+        { "state": "pressed", "background-color": "surface-3" }
       ]
     },
     "panel": {
-      "background_color": "surface_1",
-      "border_radius": "2mm",
+      "background-color": "surface-1",
+      "border-radius": "2mm",
       "padding": "2mm",
       "gap": "2mm",
       "when": { "round": { "padding": "1mm", "gap": "1mm" } }
     },
-    "today": { "border_radius": "2mm", "background_color": "surface_2" },
-    "safe": { "background_color": "ok" },
-    "open": { "background_color": "danger" },
-    "dot": { "background_color": "surface_3", "border_radius": "1.5mm" },
+    "today": { "border-radius": "2mm", "background-color": "surface-2" },
+    "safe": { "background-color": "ok" },
+    "open": { "background-color": "danger" },
+    "dot": { "background-color": "surface-3", "border-radius": "1.5mm" },
     "chip": {
-      "background_color": "surface_1",
-      "border_radius": "3mm",
+      "background-color": "surface-1",
+      "border-radius": "3mm",
       "padding": "1mm",
       "gap": "1mm",
       "align": "center",
       "height": "7mm",
       "when": { "round": { "height": "5mm", "padding": "0.5mm" } }
     },
-    "bar": { "background_color": "cool", "border_radius": "0.5mm" },
-    "now": { "background_color": "accent" },
-    "run": { "background_color": "surface_3" },
-    "lit": { "background_color": "danger" },
+    "bar": { "background-color": "cool", "border-radius": "0.5mm" },
+    "now": { "background-color": "accent" },
+    "run": { "background-color": "surface-3" },
+    "lit": { "background-color": "danger" },
     "seg": {
       "height": "7mm",
-      "border_radius": "3.5mm",
+      "border-radius": "3.5mm",
       "align": "center",
       "justify": "center",
-      "background_color": "surface_2",
+      "background-color": "surface-2",
       "font": "label",
       "while": [
-        { "state": "checked", "background_color": "accent", "color": "on_accent" },
-        { "state": "pressed", "background_color": "surface_3" }
+        { "state": "checked", "background-color": "accent", "color": "on-accent" },
+        { "state": "pressed", "background-color": "surface-3" }
       ],
-      "when": { "round": { "min_width": "9mm" } }
+      "when": { "round": { "min-width": "9mm" } }
     },
     "aux": {}
   },

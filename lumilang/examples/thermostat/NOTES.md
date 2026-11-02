@@ -6,7 +6,7 @@ A thermostat: turn the ring round its centre, or tap + and -, to set
 ## What this demonstrates
 
 - **The gesture's range is not the value's.** `drag.angle` reads the
-  finger's angle over `min_angle` 135 to `max_angle` 45, 270 degrees
+  finger's angle over `min-angle` 135 to `max-angle` 45, 270 degrees
   clockwise with the gap at the bottom, and maps that onto 16 to 30. A
   finger that carries on into the gap stays at the end; it never jumps
   from 30 to 16.
@@ -16,7 +16,7 @@ A thermostat: turn the ring round its centre, or tap + and -, to set
   whose value is an expression, `clamp(sp + 0.5, 16, 30)`, so the ring
   and the number move in the frame the finger lifts, with no round trip.
   The `emit` beside it reports the new value from `sp`, exactly as the
-  ring's `drag_end` does, so the server hears one kind of message
+  ring's `drag-end` does, so the server hears one kind of message
   whichever control was used. At 16 or 30 a tap leaves the value where it
   is and reports it again.
 - **The number keeps its place.** The label's binding carries the range and

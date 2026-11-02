@@ -32,7 +32,7 @@
         "height": "30mm",
         "gap": "2mm",
         "scroll": "y",
-        "scroll_snap": "child",
+        "scroll-snap": "child",
         "children": [
           {
             "type": "row",

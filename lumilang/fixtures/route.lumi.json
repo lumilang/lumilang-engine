@@ -3,15 +3,15 @@
   "id": "route_fixture",
   "classes": {
     "link": {
-      "stroke_color": "accent",
-      "stroke_width": "0.4mm"
+      "stroke-color": "accent",
+      "stroke-width": "0.4mm"
     },
     "node": {
-      "background_color": "surface_2",
-      "border_radius": "2mm"
+      "background-color": "surface-2",
+      "border-radius": "2mm"
     },
     "sheet": {
-      "route_gap": "1.5mm"
+      "route-gap": "1.5mm"
     }
   },
   "root": {
@@ -21,7 +21,7 @@
     "height": "fill",
     "padding": "4mm",
     "align": "center",
-    "justify": "space_between",
+    "justify": "space-between",
     "children": [
       {
         "type": "line",

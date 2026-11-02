@@ -31,15 +31,15 @@ SEEDS = ["#c9743a", "#e8632b", "#5b8def", "#0f8f96", "#e0398f", "#f0a23c", "#fff
          "#4cbd3b", "#638b6a"]   # the last two: the seeds the double-precision panel derived apart from theme.py (#3302)
 # Home Assistant's default themes as display-fleet-ha's theme.py message() gives them, and the ways a
 # given colour goes wrong: unreadable (walked), a grey (the neutral axis), one at night (ignored).
-HA_DARK = {"bg": "#111111", "surface_1": "#1c1c1c", "surface_2": "#2a2a2a", "outline": "#2c2c2c",
+HA_DARK = {"bg": "#111111", "surface-1": "#1c1c1c", "surface-2": "#2a2a2a", "outline": "#2c2c2c",  # namecheck: ok HA is Home Assistant
            "fg": "#e1e1e1", "muted": "#9b9b9b", "ok": "#43a047", "warn": "#ffa600", "danger": "#db4437",
            "light": "#ffc107", "heat": "#ff6f22", "cool": "#2196f3", "water": "#00bcd4", "shade": "#926bc7"}
-HA_LIGHT = {"bg": "#fafafa", "surface_1": "#ffffff", "surface_2": "#ededed", "outline": "#e0e0e0",
+HA_LIGHT = {"bg": "#fafafa", "surface-1": "#ffffff", "surface-2": "#ededed", "outline": "#e0e0e0",  # namecheck: ok HA is Home Assistant
             "fg": "#212121", "muted": "#727272", "ok": "#43a047", "warn": "#ffa600", "danger": "#db4437",
             "light": "#ffc107", "heat": "#ff6f22", "cool": "#2196f3", "water": "#00bcd4", "shade": "#926bc7"}
 GIVEN = [("dark", HA_DARK), ("light", HA_LIGHT), ("dark", {"muted": "#444444", "accent": "#808080"}),
-         ("light", {"on_accent": "#ffff00", "accent": "#ffeb3b"}), ("night", HA_DARK),
-         ("dark", {"surface_3": "#3a3a3a", "on_accent_container": "#000000"})]
+         ("light", {"on-accent": "#ffff00", "accent": "#ffeb3b"}), ("night", HA_DARK),
+         ("dark", {"surface-3": "#3a3a3a", "on-accent-container": "#000000"})]
 REFUSED = [("dark", {"bg": "#808080"}), ("light", {"bg": "#808080"}), ("dark", {"bg": "#ffffff"}),
            ("light", {"bg": "#777777", "fg": "#888888"})]
 

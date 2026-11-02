@@ -29,7 +29,7 @@ server sets, so a blind moved from elsewhere rolls to its new row.
   have a dotted shadow along the skirting. After dark with no light on, one
   translucent rectangle dims the whole room: each pixel keeps its edge.
 - **A pixel animation.** While the TV plays, three screen pixels blink with
-  `step_end` timing over different periods: `while` looks that run only
+  `step-end` timing over different periods: `while` looks that run only
   while `tv.playing` is 1 and cost nothing otherwise.
 - **Theme colours.** Every pixel is a theme token, so a seed or a light or
   dark mode repaints the room; only the sky through the window is two fixed

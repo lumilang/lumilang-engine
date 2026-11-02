@@ -4,7 +4,7 @@ beside the same value drawn as the round cookbook's recipe 3: a `shapes`
 group of 51 hatch polygons under a `drag` box (UI-124, DEC-204).
 
 Both read and write `v`; the arc reports a turn through `on.change`, the
-repeat through its drag box's `on.drag_end`. The repeat is the recipe's
+repeat through its drag box's `on.drag-end`. The repeat is the recipe's
 2.7-degree pitch over 270 degrees, so it moves in steps of 2.
 """
 import sys
@@ -33,8 +33,8 @@ def repeat():
         {"type": "shapes", "id": "repeat", "width": "100%", "height": "100%", "at": [50, 50], "children": [
             {"type": "repeat", "count": 4, "as": "k", "children": [{"type": "repeat", "count": 13, "children": [hatch]}]}]},
         {"type": "box", "id": "turn", "width": "100%", "height": "100%", "at": [50, 50],
-         "drag": {"angle": {"set": "v", "min": 0, "max": 100, "min_angle": 135, "max_angle": 45}},
-         "on": {"drag_end": "demo.repeat"}}]}
+         "drag": {"angle": {"set": "v", "min": 0, "max": 100, "min-angle": 135, "max-angle": 45}},
+         "on": {"drag-end": "demo.repeat"}}]}
 
 
 def column(child, caption):
@@ -46,7 +46,7 @@ def build_doc():
     return {
         "lumilang": 1,
         "id": "arc_native_vs_repeat",
-        "classes": {"lit": {"fill_color": "accent"}, "dim": {"fill_color": "surface_3"},
+        "classes": {"lit": {"fill-color": "accent"}, "dim": {"fill-color": "surface-3"},
                     "caption": {"font": "caption", "color": "muted"}},
         "root": {"type": "col", "width": "fill", "height": "fill", "align": "center", "justify": "center", "children": [
             {"type": "row", "justify": "center", "gap": "3mm", "children": [column(native(), "Arc"), column(repeat(), "51 polygons")]}]},

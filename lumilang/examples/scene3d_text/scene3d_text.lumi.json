@@ -1,12 +1,12 @@
 {
   "lumilang": 1,
   "id": "scene3d_text",
-  "classes": { "wall0": { "fill_color": "#d8cdb8" }, "wall1": { "fill_color": "#efe6d4" } },
+  "classes": { "wall0": { "fill-color": "#d8cdb8" }, "wall1": { "fill-color": "#efe6d4" } },
   "root": {
     "type": "box",
     "width": "fill",
     "height": "fill",
-    "style": { "background_color": "bg" },
+    "style": { "background-color": "bg" },
     "children": [
       {
         "type": "shapes",
@@ -31,7 +31,7 @@
             "children": [
               {
                 "type": "label",
-                "on_face": 1,
+                "on-face": 1,
                 "lie": true,
                 "text": "HAUS LINDENHOF",
                 "style": { "color": "#2a2420" }

@@ -6,14 +6,14 @@ shapes.
 
 ## What this demonstrates
 
-- **A fill is a function of place.** Ramps (`gradient_shape` linear, radial or conic, with an optional middle
-  stop `gradient_via`), a 4x4 dither (`fill_dither`) and grain (`fill_grain`, `fill_seed`) shade the box.
-  Marks (`fill_pattern`: `lines`, `grid`, `streaks`, `rings`, `spokes`, `dots`, `dither`) lay ink over it.
+- **A fill is a function of place.** Ramps (`gradient-shape` linear, radial or conic, with an optional middle
+  stop `gradient-via`), a 4x4 dither (`fill-dither`) and grain (`fill-grain`, `fill-seed`) shade the box.
+  Marks (`fill-pattern`: `lines`, `grid`, `streaks`, `rings`, `spokes`, `dots`, `dither`) lay ink over it.
   Every pixel depends on the key values and its position in the box only, so the draw is the same whole or in
   strips, and the same on round and rectangular panels.
 - **Brushed metal is one node.** The `metal` tile is a ramp, `streaks` (one hashed intensity per row, so its
   cost grows with rows, not pixels) and a little grain. Built from shapes it takes about 60 KB of memory.
-- **It composes with the box.** `border_radius`, `border_width` and `background_opacity` apply to a procedural
+- **It composes with the box.** `border-radius`, `border-width` and `background-opacity` apply to a procedural
   fill as to a flat one; the `rounded` tile is translucent and shows the page behind it.
 - **A label over a fill repaints only its own pixels.** A caption that changes over a tile redraws the caption, not the tile's fill.
 - **Fewer inks on an e-paper panel.** A two-ink display draws ramps, dither and grain as a dithered mix of its

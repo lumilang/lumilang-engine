@@ -79,14 +79,14 @@ def run(exe, direction, seed, mode, display, palette="bwr", given=None):
 
 # Home Assistant's default theme as a server gives it (display-fleet-ha's
 # docs/design/ha-look.md), and the two ways a given theme goes wrong.
-HA_DARK = {"bg": "#111111", "surface_1": "#1c1c1c", "surface_2": "#282828", "fg": "#e1e1e1",
+HA_DARK = {"bg": "#111111", "surface-1": "#1c1c1c", "surface-2": "#282828", "fg": "#e1e1e1",  # namecheck: ok HA is Home Assistant
            "muted": "#9b9b9b", "ok": "#4caf50", "warn": "#ff9800", "danger": "#db4437",
            "light": "#ff9800", "heat": "#ff8100", "cool": "#2b9af9", "water": "#00bcd4",
            "shade": "#926bc7", "accent": "#03a9f4"}
-HA_LIGHT = {"bg": "#fafafa", "surface_1": "#ffffff", "surface_2": "#e5e5e5", "fg": "#212121",
+HA_LIGHT = {"bg": "#fafafa", "surface-1": "#ffffff", "surface-2": "#e5e5e5", "fg": "#212121",  # namecheck: ok HA is Home Assistant
             "muted": "#727272", "accent": "#03a9f4", "light": "#ff9800", "cool": "#2b9af9"}
 GIVEN = [("dark", HA_DARK), ("light", HA_LIGHT), ("dark", {"muted": "#444444"}),
-         ("light", {"on_accent": "#ffff00", "accent": "#ffeb3b"}), ("night", HA_DARK), ("dark", {})]
+         ("light", {"on-accent": "#ffff00", "accent": "#ffeb3b"}), ("night", HA_DARK), ("dark", {})]
 
 
 def sweep(n):
@@ -224,7 +224,7 @@ class TestSameAnswer(unittest.TestCase):
         """A server's colours no lattice point can satisfy walk to the end of 0..1: both refuse, naming the same miss."""
         bad = []
         for direction, mode, given in itertools.product(T.DATA["directions"], ("dark", "light"), (
-                {"bg": "#808080", "fg": "#808080"}, {"bg": "#7f7f7f", "surface_1": "#000000"})):
+                {"bg": "#808080", "fg": "#808080"}, {"bg": "#7f7f7f", "surface-1": "#000000"})):
             result = probe(self.exe, direction, "-", mode, "colour", given=given)
             panel = result.stderr.strip().removeprefix("refused: ") if result.returncode else None
             try:
@@ -253,7 +253,7 @@ class TestSameAnswer(unittest.TestCase):
                              given={k: T.unhex(v) for k, v in HA_DARK.items()})
         self.assertEqual([r["pair"] for r in T.check(tok, "dark", "colour")[0] if not r["ok"]], [])
         self.assertIn("muted", meta["walked"])
-        self.assertEqual(T.hexs(tok["surface_1"]), "#181818")
+        self.assertEqual(T.hexs(tok["surface-1"]), "#181818")
         night, meta = T.derive("hearth", "", "night", "colour",
                                given={k: T.unhex(v) for k, v in HA_DARK.items()})
         self.assertEqual(night, T.derive("hearth", "", "night", "colour")[0])
@@ -341,9 +341,9 @@ class TestChecksActuallyRun(unittest.TestCase):
         # is handed a token set directly rather than through the deriver.
         tok, _ = T.derive("hearth", "", "dark", "colour")
         tok = dict(tok)
-        tok["surface_2"] = tok["surface_1"]
+        tok["surface-2"] = tok["surface-1"]
         _, ladder, _ = T.check(tok, "dark", "colour")
-        self.assertIn("surface_1->surface_2",
+        self.assertIn("surface-1->surface-2",
                       [l["step"] for l in ladder if not l["distinct"]])
 
     def test_a_deliberately_bad_fg_is_caught(self):
@@ -363,7 +363,7 @@ class TestChecksActuallyRun(unittest.TestCase):
             T.DATA["directions"]["hearth"]["dark"]["s2"] = saved["s1"]
             g = T.graded("hearth", "", "dark", "colour")
             self.assertEqual(g["fails"], [])
-            step = [l for l in g["ladder"] if l["step"] == "surface_1->surface_2"][0]
+            step = [rung for rung in g["ladder"] if rung["step"] == "surface-1->surface-2"][0]
             self.assertGreaterEqual(step["dL"], T.DATA["ladder"]["colour_dL"])
         finally:
             T.DATA["directions"]["hearth"]["dark"] = saved
@@ -389,10 +389,10 @@ class TestRefusalIsVisible(unittest.TestCase):
             with self.assertRaises(T.Unsatisfiable) as e:
                 T.derive("hearth", "", "dark", "colour")
             msg = str(e.exception)
-            self.assertIn("surface_2", msg)          # the token
+            self.assertIn("surface-2", msg)          # the token
             self.assertIn("0.5", msg)               # the floor
             self.assertIn("colour", msg)            # the display class
-            self.assertEqual(e.exception.token, "surface_2")
+            self.assertEqual(e.exception.token, "surface-2")
         finally:
             T.DATA["ladder"]["colour_dL"] = saved
 
@@ -420,7 +420,7 @@ class TestRefusalIsVisible(unittest.TestCase):
                                    capture_output=True, text=True)
                 self.assertNotEqual(r.returncode, 0,
                                     "the panel returned a near miss instead of refusing")
-                self.assertIn("surface_2", r.stderr)
+                self.assertIn("surface-2", r.stderr)
                 self.assertIn("0.5", r.stderr)
                 self.assertIn("colour", r.stderr)
         finally:
@@ -523,8 +523,8 @@ class TestFixedPoint(unittest.TestCase):
     def test_the_tokens_double_precision_derived_apart(self):
         """#3302: the double-precision panel read its ramp as float and gave #94c78c and #cee7ce; theme.py, and
         now the panel, give these."""
-        for direction, seed, token, want in (("signal", "#4cbd3b", "accent_container", "#94cb8c"),
-                                             ("hearth", "#638b6a", "on_accent_container", "#ceebce")):
+        for direction, seed, token, want in (("signal", "#4cbd3b", "accent-container", "#94cb8c"),
+                                             ("hearth", "#638b6a", "on-accent-container", "#ceebce")):
             self.assertEqual(T.hexs(T.derive(direction, seed, "dark")[0][token]), want)
             self.assertEqual(run(self.exe, direction, seed, "dark", "colour")[token], want)
 
@@ -545,7 +545,10 @@ class TestFixedPoint(unittest.TestCase):
         bad = [f"line {i}:\n  C  {c}\n  py {p}" for i, (c, p) in enumerate(zip(panel, reference)) if c != p]
         self.assertEqual((len(panel), bad[:5]), (len(reference), []))
         if n == SWEEP:
-            self.assertEqual(hashlib.sha256("\n".join(reference).encode()).hexdigest(), SWEEP_SHA256,
+            pinned = "\n".join(reference)
+            for token in (name for name in T.DATA["tokens"] if "-" in name):   # the pin predates kebab-case token names
+                pinned = pinned.replace(token, token.replace("-", "_"))
+            self.assertEqual(hashlib.sha256(pinned.encode()).hexdigest(), SWEEP_SHA256,
                              "theme.py's derivation moved; if that was meant, re-pin SWEEP_SHA256")
 
 

@@ -2,12 +2,12 @@
   "lumilang": 1,
   "id": "instrument_attitude",
   "classes": {
-    "rung": { "stroke_color": "#ffffff", "stroke_width": "0.25mm" },
-    "mask": { "fill_color": "bg" },
-    "bezel": { "stroke_color": "outline", "stroke_width": "0.6mm" },
-    "mark": { "stroke_color": "fg", "stroke_width": "0.25mm" },
-    "mark_major": { "stroke_color": "fg", "stroke_width": "0.5mm" },
-    "plane": { "stroke_color": "warn", "stroke_width": "0.8mm" },
+    "rung": { "stroke-color": "#ffffff", "stroke-width": "0.25mm" },
+    "mask": { "fill-color": "bg" },
+    "bezel": { "stroke-color": "outline", "stroke-width": "0.6mm" },
+    "mark": { "stroke-color": "fg", "stroke-width": "0.25mm" },
+    "mark_major": { "stroke-color": "fg", "stroke-width": "0.5mm" },
+    "plane": { "stroke-color": "warn", "stroke-width": "0.8mm" },
     "cap": { "font": "caption", "color": "muted" }
   },
   "root": {
@@ -32,7 +32,7 @@
               "roll": { "$": "roll", "ease": "follow" }
             },
             "children": [
-              { "type": "box", "style": { "background_color": "#2f6fae" } },
+              { "type": "box", "style": { "background-color": "#2f6fae" } },
               {
                 "type": "polygon",
                 "rotate": { "expr": "-roll" },
@@ -54,7 +54,7 @@
                     "y": { "expr": "50 + (90) * min(vh, vw)" }
                   }
                 ],
-                "style": { "fill_color": "#7a4a22" }
+                "style": { "fill-color": "#7a4a22" }
               },
               {
                 "type": "line",
@@ -69,7 +69,7 @@
                     "y": { "expr": "50 + (pitch * 1.5) * min(vh, vw)" }
                   }
                 ],
-                "style": { "stroke_color": "#ffffff", "stroke_width": "0.4mm" }
+                "style": { "stroke-color": "#ffffff", "stroke-width": "0.4mm" }
               },
               {
                 "type": "line",
@@ -216,7 +216,7 @@
                     "y": { "expr": "50 + -35.93 * min(vh, vw)" }
                   }
                 ],
-                "style": { "fill_color": "warn" }
+                "style": { "fill-color": "warn" }
               },
               {
                 "type": "polygon",
@@ -877,7 +877,7 @@
                 "type": "box",
                 "width": "1.6mm",
                 "height": "1.6mm",
-                "style": { "background_color": "warn", "border_radius": "1mm" }
+                "style": { "background-color": "warn", "border-radius": "1mm" }
               }
             ]
           },
@@ -938,7 +938,7 @@
                 "type": "label",
                 "style": { "font": "body" },
                 "width": "fill",
-                "text_overflow": "wrap",
+                "text-overflow": "wrap",
                 "text": { "$": "line" }
               }
             ]

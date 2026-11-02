@@ -1,6 +1,6 @@
 {
   "lumilang": 1, "id": "fx_layout_spacer",
-  "classes": {"cell": {"background_color": "accent", "border_radius": 0, "padding": 0}, "pane": {"scroll": "y"}},
+  "classes": {"cell": {"background-color": "accent", "border-radius": 0, "padding": 0}, "pane": {"scroll": "y"}},
   "root": { "type": "col", "width": "fill", "height": "fill", "padding": 4, "gap": 4, "children": [
       { "type": "row", "id": "sp_push", "width": 200, "height": 20, "children": [
           {"type": "box", "id": "sp_push_1", "width": 24, "height": 20, "class": "cell"},
@@ -9,7 +9,7 @@
         ] },
       { "type": "row", "id": "sp_cap", "width": 200, "height": 20, "children": [
           {"type": "box", "id": "sp_cap_1", "width": 24, "height": 20, "class": "cell"},
-          {"type": "spacer", "id": "sp_cap_gap", "max_width": 30},
+          {"type": "spacer", "id": "sp_cap_gap", "max-width": 30},
           {"type": "box", "id": "sp_cap_2", "width": 24, "height": 20, "class": "cell"}
         ] },
       { "type": "row", "id": "sp_gap", "width": 200, "height": 20, "children": [

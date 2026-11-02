@@ -2,8 +2,8 @@
   "lumilang": 1,
   "id": "arc_native_vs_repeat",
   "classes": {
-    "lit": { "fill_color": "accent" },
-    "dim": { "fill_color": "surface_3" },
+    "lit": { "fill-color": "accent" },
+    "dim": { "fill-color": "surface-3" },
     "caption": { "font": "caption", "color": "muted" }
   },
   "root": {
@@ -84,11 +84,11 @@
                         "set": "v",
                         "min": 0,
                         "max": 100,
-                        "min_angle": 135,
-                        "max_angle": 45
+                        "min-angle": 135,
+                        "max-angle": 45
                       }
                     },
-                    "on": { "drag_end": "demo.repeat" }
+                    "on": { "drag-end": "demo.repeat" }
                   }
                 ]
               },

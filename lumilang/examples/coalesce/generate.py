@@ -21,9 +21,9 @@ def build_doc():
         "lumilang": 1,
         "id": "coalesce",
         "classes": {
-            "chip": {"padding": "1.5mm", "border_radius": "2mm", "font": "label"},
-            "lit": {"background_color": "accent", "color": "on_accent"},
-            "dim": {"background_color": "surface_2", "color": "muted"},
+            "chip": {"padding": "1.5mm", "border-radius": "2mm", "font": "label"},
+            "lit": {"background-color": "accent", "color": "on-accent"},
+            "dim": {"background-color": "surface-2", "color": "muted"},
         },
         "root": {
             "type": "col", "width": "fill", "height": "fill", "padding": "6mm", "gap": "2.5mm",
@@ -31,12 +31,12 @@ def build_doc():
             "children": [
                 {"type": "label", "id": "title", "style": {"font": "label", "color": "muted"},
                  # level 0 means no reading: the fallback is half
-                 "reserve": "Level (default)", "text_align": "center", "text": {"expr": "level", "then": "Level", "else": "Level (default)"}},
+                 "reserve": "Level (default)", "text-align": "center", "text": {"expr": "level", "then": "Level", "else": "Level (default)"}},
                 {"type": "row", "id": "track", "width": "fill", "height": "4mm",
-                 "style": {"background_color": "surface_2", "border_radius": "2mm"},
+                 "style": {"background-color": "surface-2", "border-radius": "2mm"},
                  "children": [
                      {"type": "box", "id": "fill", "height": "fill", "width": {"expr": "(level || 50) * 1%"},
-                      "style": {"background_color": "accent", "border_radius": "2mm"}}]},
+                      "style": {"background-color": "accent", "border-radius": "2mm"}}]},
                 chip("open_any", "Door or window open", "door || window"),
                 chip("open_both", "Door and window open", "door && window"),
             ],

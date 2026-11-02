@@ -30,11 +30,11 @@ frame a card on the c3, 0.070 on the s3), and a move costs by what its dirty box
 
 | key | works | degrades | breaks |
 |---|---|---|---|
-| `shadow_blur` | 0 (a one pixel step, no anti-aliasing) to 64; 1 mm to 9.7 mm at 167 dpi | steps show: with 40 % opacity the widest equal run is 2 px at blur 10, 6 at 32, 12 at 64, and 18 at 64 with 20 % (RGB565); a blur past half the shape's smaller side lightens the middle: on a 40 px box the peak is 100 % to blur 20, 94 % at 30, 84 % at 40, 74 % at 64, with a crease along the diagonals | 65 and over, negative, fractional: lumilangcheck refuses; the engine holds to 64 or 0 and says so. A millimetre value past 64 px: lumilangcheck accepts, the engine holds (#3682) |
-| `shadow_spread` | -32 to 32 | a sharp box grows a round corner of the spread's radius (spread 20: the corner's first black pixel is 6 px in), not CSS's sharp one | past ±32: refused, held, said. At or past minus (half the smaller side + the blur) the shadow is gone: -30, -31, -32 on a 60 px box paint nothing at blur 0, 1, 2; at blur 10 144 px remain at -32 |
-| `shadow_x`, `shadow_y` | -64 to 64 | none | past ±64: refused, held, said. Fractional: read as 0, said |
-| `shadow_opacity` | 0 (not drawn, no cost) to 100 | 1 to 3 % paints no pixel and costs the full draw; 4 % paints 256 px of the 2,520 a blur-12 shadow covers. On a 1-bit panel 6 % or less inks nothing, 8 % four pixels, 100 % about a fifth of the ring | past 100 or below 0: clamped without a word (#3683) |
-| `shadow_color` | `#rrggbb`, a token; the page's own colour paints nothing | none | a name no token has (`transparent`, `red`), an empty or numeric value draws as `fg` without a word (#3687); a bound colour or opacity falls to its default without a word (#3683) |
+| `shadow-blur` | 0 (a one pixel step, no anti-aliasing) to 64; 1 mm to 9.7 mm at 167 dpi | steps show: with 40 % opacity the widest equal run is 2 px at blur 10, 6 at 32, 12 at 64, and 18 at 64 with 20 % (RGB565); a blur past half the shape's smaller side lightens the middle: on a 40 px box the peak is 100 % to blur 20, 94 % at 30, 84 % at 40, 74 % at 64, with a crease along the diagonals | 65 and over, negative, fractional: lumilangcheck refuses; the engine holds to 64 or 0 and says so. A millimetre value past 64 px: lumilangcheck accepts, the engine holds (#3682) |
+| `shadow-spread` | -32 to 32 | a sharp box grows a round corner of the spread's radius (spread 20: the corner's first black pixel is 6 px in), not CSS's sharp one | past ±32: refused, held, said. At or past minus (half the smaller side + the blur) the shadow is gone: -30, -31, -32 on a 60 px box paint nothing at blur 0, 1, 2; at blur 10 144 px remain at -32 |
+| `shadow-x`, `shadow-y` | -64 to 64 | none | past ±64: refused, held, said. Fractional: read as 0, said |
+| `shadow-opacity` | 0 (not drawn, no cost) to 100 | 1 to 3 % paints no pixel and costs the full draw; 4 % paints 256 px of the 2,520 a blur-12 shadow covers. On a 1-bit panel 6 % or less inks nothing, 8 % four pixels, 100 % about a fifth of the ring | past 100 or below 0: clamped without a word (#3683) |
+| `shadow-color` | `#rrggbb`, a token; the page's own colour paints nothing | none | a name no token has (`transparent`, `red`), an empty or numeric value draws as `fg` without a word (#3687); a bound colour or opacity falls to its default without a word (#3683) |
 
 ## Shapes
 
@@ -120,7 +120,7 @@ shadowed node adds 13 K to 14 K instructions (0.005 frame); the first one 28 K.
 ## Repaint cost with overlap
 
 A pile of N cards, each 56 px with a shadow of blur 10, offset 5, 40 % (the card of benchmarks/shadow.yml), the same on the 240 round board (24-line draw buffer), in three constructions: native
-(`shadow_*` keys), none (the keys left out) and stacked (three boxes of falling opacity under each card). One card, the top one, is driven by thirteen events:
+(`shadow-*` keys), none (the keys left out) and stacked (three boxes of falling opacity under each card). One card, the top one, is driven by thirteen events:
 a move by 1 and by 8 px across (`mvh1`, `mvh8`) and by the same down and across (`mvd1`, `mvd8`), a grow by 8 px, and a blur, an opacity and a colour change
 through a state-picked class (each undone after), and a clock tick elsewhere. QEMU `-icount` retired instructions on the esp32c3 and esp32s3, the patch and every 33 ms frame until nothing is owed,
 in frames of 2.5 M (an assumption), less the same scene with no shadow. The cards step 7 px, so every one overlaps the next ones; 9 to 11 of them lie within a move's dirty box.

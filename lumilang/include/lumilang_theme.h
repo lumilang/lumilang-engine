@@ -1,7 +1,7 @@
 /*
  * The token model.
  *
- * A document names `fg`, `surface_2`, `danger`. It never names a colour, and
+ * A document names `fg`, `surface-2`, `danger`. It never names a colour, and
  * that is the whole of what makes one document correct on a warm OLED at
  * midnight, on a cheap TN panel in a lit kitchen, and on a 1-bit e-paper
  * badge - none of which the document knows about.

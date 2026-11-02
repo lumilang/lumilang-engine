@@ -74,7 +74,7 @@ point of this example.
   glyphs in this exact font (U+E422, U+E5A4, U+E3D0,
   U+E39E, U+E5A6) — built as-is, no substitution needed.
 - **The glassmorphic translucent card.** Approximated, not matched. `opacity`
-  on a box's own `background_color` is real and gives genuine alpha blending against
+  on a box's own `background-color` is real and gives genuine alpha blending against
   whatever is behind it (used here, card at `opa: 235` over the gradient).
   What's missing is the *blur* half of "glassmorphic" — backdrop blur on
   whatever sits behind the translucent layer; no blur primitive exists
@@ -82,7 +82,7 @@ point of this example.
   frosted one.
 - **The filled circular play/pause button.** Buildable and built — a
   `box` with an oversized `radius` (bigger than the shape can use, so it
-  reads as fully round) plus a gradient `background_color`/`gradient_to`, with the icon glyph laid directly on top.
+  reads as fully round) plus a gradient `background-color`/`gradient-to`, with the icon glyph laid directly on top.
 - **Title/artist/genre, the scrubber, "ALL TRACKS."** All ordinary,
   already-proven mechanisms (`label`, `bar` with a bound `value`) — no
   gap here at all.

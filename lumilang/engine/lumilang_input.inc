@@ -208,7 +208,7 @@ static void input_draw_segments(lv_layer_t *layer, lv_obj_t *o, const input_fiel
         const char *label = input_option_label(field, index);
         int32_t inset = LV_MAX(0, (lv_area_get_width(&segment) - text_width(label, font)) / 2);
         lv_area_t text = { segment.x1 + inset, segment.y1, segment.x2, segment.y2 };
-        draw_text_line(layer, &text, label, font, lumilang_token(index == chosen && !paper ? "on_accent" : "fg"), false);
+        draw_text_line(layer, &text, label, font, lumilang_token(index == chosen && !paper ? "on-accent" : "fg"), false);
     }
 }
 
@@ -346,7 +346,7 @@ static void input_clean(const input_field_t *field, char *text)
     if (removed) LUMILOG(W, 150, "input: %u character(s) the field does not take removed from its value", removed);
     unsigned count = keyboard_char_count(text);
     if (count <= field->max_chars) return;
-    LUMILOG(W, 152, "input: its value has %u characters; max_length %u keeps the first", count, field->max_chars);
+    LUMILOG(W, 152, "input: its value has %u characters; max-length %u keeps the first", count, field->max_chars);
     while (keyboard_char_count(text) > field->max_chars) keyboard_delete_last(text);
 }
 
@@ -463,10 +463,10 @@ static void keyboard_invalidate_preview(void)
 /* A key's face token: accent while lit, surface_3 for a special key, surface_2 for a character; shift shows once and locked. */
 static const char *key_token(const keyboard_key_t *key, bool lit)
 {
-    if (key->action == KEY_SHIFT && s_live->shift) return s_live->shift == 2 ? "accent" : "surface_2";
+    if (key->action == KEY_SHIFT && s_live->shift) return s_live->shift == 2 ? "accent" : "surface-2";
     if (lit) return "accent";
     bool special = key->action != KEY_TYPE && key->action != KEY_CYCLE && key->action != KEY_SPACE;
-    return special ? "surface_3" : "surface_2";
+    return special ? "surface-3" : "surface-2";
 }
 
 /* A key's face: accent while pressed (never on paper) and for enter; shift shows once and locked; the ring. */
@@ -503,7 +503,7 @@ static void keyboard_draw_keys(lv_layer_t *layer)
         lv_draw_label_dsc_init(&label);
         label.text = text;
         label.font = font_role_v(key->action == KEY_CYCLE || key->action == KEY_PAGE ? LUMIVV_CAPTION : LUMIVV_BODY);
-        label.color = lumilang_token(lit ? "on_accent" : "fg");
+        label.color = lumilang_token(lit ? "on-accent" : "fg");
         label.align = LV_TEXT_ALIGN_CENTER;
         int32_t line = lv_font_get_line_height(label.font), height = lv_area_get_height(&area);
         lv_area_t box = { area.x1, area.y1 + (height - line) / 2, area.x2, area.y1 + (height + line) / 2 };

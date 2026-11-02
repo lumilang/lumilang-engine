@@ -250,7 +250,7 @@ static void effects_card(char **t)
     lv_color_t acc = hexc(t[6]), accc = hexc(t[7]), onaccc = hexc(t[8]);
     lv_obj_t *scr = plain_screen(bg);
 
-    label(scr, 8, 4, muted, "ladder ramp bg->surface_3");
+    label(scr, 8, 4, muted, "ladder ramp bg->surface-3");
     grad_box(scr, "ver", bg, s3, 8, 20, 224, 56);
 
     label(scr, 8, 82, muted, "accent edge, 24 px");
@@ -264,7 +264,7 @@ static void effects_card(char **t)
     label(scr, 136, 188, fg, "40% alpha");
 
     lv_color_t onacc = hexc(t[9]);
-    label(scr, 8, 234, muted, "lit tile: accent | accent_container");
+    label(scr, 8, 234, muted, "lit tile: accent | accent-container");
     box(scr, 8, 250, 110, 56, acc, LV_OPA_COVER, 14);
     label(scr, 18, 270, onacc, "ON");
     box(scr, 122, 250, 110, 56, accc, LV_OPA_COVER, 14);

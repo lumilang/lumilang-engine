@@ -29,7 +29,7 @@ C = dict(
 
 CLASSES = {
     # text
-    "val": {"font": "label", "color": C["white"], "text_align": "end"},
+    "val": {"font": "label", "color": C["white"], "text-align": "end"},
     "unit": {"font": "caption", "color": C["lav"]},
     "nm_a": {"font": "caption", "color": C["amber"]},
     "nm_c": {"font": "caption", "color": C["cyan"]},
@@ -44,29 +44,29 @@ CLASSES = {
     "htit_p": {"font": "title", "color": C["pink"]},
     "hcap_p": {"font": "caption", "color": C["pink"]},
     # header
-    "band": {"background_color": C["ink"]},
-    "tab": {"background_color": C["navy"], "border_color": C["cyan_d"], "border_width": 2,
-            "border_radius": "1.5mm",
-            "while": [{"state": "pressed", "background_color": C["pink_d"]}]},
-    "tab_on": {"background_color": C["pink_d"], "border_color": C["pink"]},
+    "band": {"background-color": C["ink"]},
+    "tab": {"background-color": C["navy"], "border-color": C["cyan_d"], "border-width": 2,
+            "border-radius": "1.5mm",
+            "while": [{"state": "pressed", "background-color": C["pink_d"]}]},
+    "tab_on": {"background-color": C["pink_d"], "border-color": C["pink"]},
     "tabt": {"font": "body", "color": C["lav"]},
     "tabt_on": {"font": "body", "color": C["white"]},
-    "hero_ok": {"background_color": C["navy"], "border_color": C["green"], "border_width": 2, "border_radius": "1.5mm"},
-    "hero_bad": {"background_color": C["navy"], "border_color": C["red"], "border_width": 2, "border_radius": "1.5mm"},
-    "hero_z": {"background_color": C["navy"], "border_color": C["pink"], "border_width": 2, "border_radius": "1.5mm"},
+    "hero_ok": {"background-color": C["navy"], "border-color": C["green"], "border-width": 2, "border-radius": "1.5mm"},
+    "hero_bad": {"background-color": C["navy"], "border-color": C["red"], "border-width": 2, "border-radius": "1.5mm"},
+    "hero_z": {"background-color": C["navy"], "border-color": C["pink"], "border-width": 2, "border-radius": "1.5mm"},
 }
 
 def cls_fill(name, col, stroke=None, sw=None):
-    d = {"fill_color": col}
-    if stroke: d.update({"stroke_color": stroke, "stroke_width": sw or 1})
-    CLASSES[name] = d
-def cls_line(name, col, w): CLASSES[name] = {"stroke_color": col, "stroke_width": w}
+    fill_style = {"fill-color": col}
+    if stroke: fill_style.update({"stroke-color": stroke, "stroke-width": sw or 1})
+    CLASSES[name] = fill_style
+def cls_line(name, colour, width): CLASSES[name] = {"stroke-color": colour, "stroke-width": width}
 def cls_box(name, col, radius=None, opacity=None, border=None, bw=None):
-    d = {"background_color": col}
-    if radius is not None: d["border_radius"] = radius
-    if opacity is not None: d["opacity"] = opacity
-    if border: d.update({"border_color": border, "border_width": bw or 1})
-    CLASSES[name] = d
+    fill_style = {"background-color": col}
+    if radius is not None: fill_style["border-radius"] = radius
+    if opacity is not None: fill_style["opacity"] = opacity
+    if border: fill_style.update({"border-color": border, "border-width": bw or 1})
+    CLASSES[name] = fill_style
 
 for n, c in [("f_ink", C["ink"]), ("f_far", C["far"]), ("f_far2", C["far2"]), ("f_wall", C["wall"]),
              ("f_wall2", C["wall2"]), ("f_trim", C["trim"]), ("f_glass", C["glass"]),
@@ -116,7 +116,7 @@ def rect(x0, y0, x1, y1, cls, hidden=None):
 
 def line(p, cls, hidden=None, sw=None):
     n = {"type": "line", "points": pts(p), "class": cls}
-    if sw: n["style"] = {"stroke_width": sw}
+    if sw: n["style"] = {"stroke-width": sw}
     if hidden is not None: n["hidden"] = hidden
     return n
 
@@ -494,8 +494,8 @@ root_children = [
 
 doc = {"lumilang": 1, "id": "neon_house", "classes": CLASSES,
        "root": {"type": "box", "id": "scene", "width": "fill", "height": "fill", "padding": 0,
-                "style": {"background_color": C["sky_top"], "gradient_to": C["sky_low"],
-                          "gradient_direction": "to_bottom"},
+                "style": {"background-color": C["sky_top"], "gradient-to": C["sky_low"],
+                          "gradient-direction": "to-bottom"},
                 "children": root_children}}
 
 # the paint behind each reading's plate, sampled from the renders, by child path (_art.legible)

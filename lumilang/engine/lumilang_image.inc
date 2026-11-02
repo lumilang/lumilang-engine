@@ -243,7 +243,7 @@ static void image_placeholder(lv_obj_t *o, lumiv_t altv)
     char alt[IMAGE_ALT_MAX];
     lumiv_text(altv, alt, sizeof alt);
     LUMILOG(D, 96, "image '%s' has no picture yet; placeholder", alt);
-    lv_obj_set_style_bg_color(o, lumilang_token("surface_2"), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(o, lumilang_token("surface-2"), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_t *caption = batch_rearm(text_create(o));
     text_set(caption, alt);

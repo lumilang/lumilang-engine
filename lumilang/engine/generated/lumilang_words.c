@@ -31,40 +31,40 @@ static const char lumilang_word_pool[] =
     "margin\0""motion\0""needle\0""normal\0""number\0""params\0""period\0"
     "points\0""pushed\0""radial\0""radius\0""repeat\0""rotate\0""scroll\0"
     "select\0""shadow\0""shapes\0""shared\0""slider\0""spacer\0""spokes\0"
-    "spring\0""submit\0""to_top\0""toggle\0""travel\0""binding\0""caption\0"
+    "spring\0""submit\0""to-top\0""toggle\0""travel\0""binding\0""caption\0"
     "checked\0""classes\0""columns\0""compact\0""contain\0""dismiss\0"
-    "display\0""ease_in\0""ellipse\0""focused\0""globals\0""justify\0"
-    "numeral\0""on_face\0""opacity\0""options\0""outline\0""outward\0"
+    "display\0""ease-in\0""ellipse\0""focused\0""globals\0""justify\0"
+    "numeral\0""on-face\0""opacity\0""options\0""outline\0""outward\0"
     "padding\0""pattern\0""polygon\0""pressed\0""regular\0""release\0"
-    "reserve\0""restore\0""reverse\0""streaks\0""to_left\0""absolute\0"
-    "arc_knob\0""arc_mode\0""children\0""decimals\0""disabled\0""drag_end\0"
-    "dragging\0""duration\0""ease_out\0""ellipsis\0""hostname\0""overflow\0"
+    "reserve\0""restore\0""reverse\0""streaks\0""to-left\0""absolute\0"
+    "arc-knob\0""arc-mode\0""children\0""decimals\0""disabled\0""drag-end\0"
+    "dragging\0""duration\0""ease-out\0""ellipsis\0""hostname\0""overflow\0"
     "overscan\0""password\0""polyline\0""portrait\0""position\0""provider\0"
-    "relative\0""shadow_x\0""shadow_y\0""step_end\0""straight\0""to_right\0"
-    "alternate\0""arc_color\0""arc_width\0""clockwise\0""direction\0"
-    "extrusion\0""fill_blur\0""fill_glow\0""fill_seed\0""hit_items\0"
-    "icon_fill\0""landscape\0""max_angle\0""max_lines\0""max_width\0"
-    "min_angle\0""min_width\0""on_accent\0""overshoot\0""poc_trend\0"
-    "route_gap\0""segmented\0""surface_1\0""surface_2\0""surface_3\0"
-    "threshold\0""to_bottom\0""components\0""fill_alpha\0""fill_angle\0"
-    "fill_color\0""fill_count\0""fill_grain\0""fill_level\0""fill_pitch\0"
-    "margin_top\0""max_height\0""max_length\0""max_radius\0""min_height\0"
-    "min_length\0""min_radius\0""orthogonal\0""scale_mode\0""text_align\0"
-    "drag_cancel\0""ease_in_out\0""fill_dither\0""fill_jitter\0"
-    "gradient_to\0""hexadecimal\0""margin_left\0""multiselect\0"
-    "placeholder\0""round_inner\0""round_outer\0""scale_color\0"
-    "scale_ticks\0""scale_width\0""scroll_snap\0""shadow_blur\0"
-    "symmetrical\0""tap_outside\0""track_color\0""border_color\0"
-    "border_width\0""fill_pattern\0""gradient_via\0""margin_right\0"
-    "scale_labels\0""shadow_color\0""stroke_color\0""stroke_width\0"
-    "touch_action\0""border_radius\0""margin_bottom\0""shadow_spread\0"
-    "space_between\0""text_overflow\0""vertical_left\0""gradient_shape\0"
-    "horizontal_top\0""shadow_opacity\0""vertical_right\0"
-    "gradient_via_at\0""timing_function\0""accent_container\0"
-    "background_color\0""counter_clockwise\0""horizontal_bottom\0"
-    "scale_major_every\0""scale_tick_length\0""background_opacity\0"
-    "gradient_direction\0""on_accent_container\0""transition_duration\0"
-    "transition_property\0";
+    "relative\0""shadow-x\0""shadow-y\0""step-end\0""straight\0""to-right\0"
+    "alternate\0""arc-color\0""arc-width\0""clockwise\0""direction\0"
+    "extrusion\0""fill-blur\0""fill-glow\0""fill-seed\0""hit-items\0"
+    "icon-fill\0""landscape\0""max-angle\0""max-lines\0""max-width\0"
+    "min-angle\0""min-width\0""on-accent\0""overshoot\0""poc-trend\0"
+    "route-gap\0""segmented\0""surface-1\0""surface-2\0""surface-3\0"
+    "threshold\0""to-bottom\0""components\0""fill-alpha\0""fill-angle\0"
+    "fill-color\0""fill-count\0""fill-grain\0""fill-level\0""fill-pitch\0"
+    "margin-top\0""max-height\0""max-length\0""max-radius\0""min-height\0"
+    "min-length\0""min-radius\0""orthogonal\0""scale-mode\0""text-align\0"
+    "drag-cancel\0""ease-in-out\0""fill-dither\0""fill-jitter\0"
+    "gradient-to\0""hexadecimal\0""margin-left\0""multiselect\0"
+    "placeholder\0""round-inner\0""round-outer\0""scale-color\0"
+    "scale-ticks\0""scale-width\0""scroll-snap\0""shadow-blur\0"
+    "symmetrical\0""tap-outside\0""track-color\0""border-color\0"
+    "border-width\0""fill-pattern\0""gradient-via\0""margin-right\0"
+    "scale-labels\0""shadow-color\0""stroke-color\0""stroke-width\0"
+    "touch-action\0""border-radius\0""margin-bottom\0""shadow-spread\0"
+    "space-between\0""text-overflow\0""vertical-left\0""gradient-shape\0"
+    "horizontal-top\0""shadow-opacity\0""vertical-right\0"
+    "gradient-via-at\0""timing-function\0""accent-container\0"
+    "background-color\0""counter-clockwise\0""horizontal-bottom\0"
+    "scale-major-every\0""scale-tick-length\0""background-opacity\0"
+    "gradient-direction\0""on-accent-container\0""transition-duration\0"
+    "transition-property\0";
 
 #define N_WORDS 342
 #define LONGEST_WORD 19
@@ -988,7 +988,7 @@ static const uint64_t lumilang_word_voc[N_WORDS] = {
     0x0000000000000400ull,   /* spokes */
     0x0000000400000000ull,   /* spring */
     0x0000000000000000ull,   /* submit */
-    0x0000000080000000ull,   /* to_top */
+    0x0000000080000000ull,   /* to-top */
     0x0000000000200000ull,   /* toggle */
     0x0000000000000000ull,   /* travel */
     0x0000000000000000ull,   /* binding */
@@ -1000,13 +1000,13 @@ static const uint64_t lumilang_word_voc[N_WORDS] = {
     0x0000000020000000ull,   /* contain */
     0x0000000000000000ull,   /* dismiss */
     0x0000000000001000ull,   /* display */
-    0x0000000000000040ull,   /* ease_in */
+    0x0000000000000040ull,   /* ease-in */
     0x0000000010000000ull,   /* ellipse */
     0x0000001000000000ull,   /* focused */
     0x0000000000000000ull,   /* globals */
     0x0000000000000000ull,   /* justify */
     0x0000000000001000ull,   /* numeral */
-    0x0000000000000000ull,   /* on_face */
+    0x0000000000000000ull,   /* on-face */
     0x0000000000800000ull,   /* opacity */
     0x0000000000000000ull,   /* options */
     0x0000000040002080ull,   /* outline */
@@ -1021,17 +1021,17 @@ static const uint64_t lumilang_word_voc[N_WORDS] = {
     0x0000000400000000ull,   /* restore */
     0x0000000000004000ull,   /* reverse */
     0x0000000000000400ull,   /* streaks */
-    0x0000000080000000ull,   /* to_left */
+    0x0000000080000000ull,   /* to-left */
     0x0000000100000000ull,   /* absolute */
-    0x0000000000000000ull,   /* arc_knob */
-    0x0000000000000000ull,   /* arc_mode */
+    0x0000000000000000ull,   /* arc-knob */
+    0x0000000000000000ull,   /* arc-mode */
     0x0000000000000000ull,   /* children */
     0x0000000000000000ull,   /* decimals */
     0x0000001000000000ull,   /* disabled */
-    0x0000000000000000ull,   /* drag_end */
+    0x0000000000000000ull,   /* drag-end */
     0x0000001000000000ull,   /* dragging */
     0x0000000000000000ull,   /* duration */
-    0x0000000000000040ull,   /* ease_out */
+    0x0000000000000040ull,   /* ease-out */
     0x0000000000040000ull,   /* ellipsis */
     0x0000000004000000ull,   /* hostname */
     0x0000000000000000ull,   /* overflow */
@@ -1042,108 +1042,108 @@ static const uint64_t lumilang_word_voc[N_WORDS] = {
     0x0000000000000000ull,   /* position */
     0x0000000000000000ull,   /* provider */
     0x0000000100000000ull,   /* relative */
-    0x0000000000000000ull,   /* shadow_x */
-    0x0000000000000000ull,   /* shadow_y */
-    0x0000000000000040ull,   /* step_end */
+    0x0000000000000000ull,   /* shadow-x */
+    0x0000000000000000ull,   /* shadow-y */
+    0x0000000000000040ull,   /* step-end */
     0x0000000010000000ull,   /* straight */
-    0x0000000080000100ull,   /* to_right */
+    0x0000000080000100ull,   /* to-right */
     0x0000000000000000ull,   /* alternate */
-    0x0000000000000000ull,   /* arc_color */
-    0x0000000000000000ull,   /* arc_width */
+    0x0000000000000000ull,   /* arc-color */
+    0x0000000000000000ull,   /* arc-width */
     0x0000000080000000ull,   /* clockwise */
     0x0000000000000000ull,   /* direction */
     0x0000000000200000ull,   /* extrusion */
-    0x0000000000000000ull,   /* fill_blur */
-    0x0000000000000000ull,   /* fill_glow */
-    0x0000000000000000ull,   /* fill_seed */
-    0x0000000000000000ull,   /* hit_items */
-    0x0000000000001000ull,   /* icon_fill */
+    0x0000000000000000ull,   /* fill-blur */
+    0x0000000000000000ull,   /* fill-glow */
+    0x0000000000000000ull,   /* fill-seed */
+    0x0000000000000000ull,   /* hit-items */
+    0x0000000000001000ull,   /* icon-fill */
     0x0000000000000000ull,   /* landscape */
-    0x0000000000000000ull,   /* max_angle */
-    0x0000000000000000ull,   /* max_lines */
-    0x0000000000000000ull,   /* max_width */
-    0x0000000000000000ull,   /* min_angle */
-    0x0000000000000000ull,   /* min_width */
-    0x0000000040002080ull,   /* on_accent */
+    0x0000000000000000ull,   /* max-angle */
+    0x0000000000000000ull,   /* max-lines */
+    0x0000000000000000ull,   /* max-width */
+    0x0000000000000000ull,   /* min-angle */
+    0x0000000000000000ull,   /* min-width */
+    0x0000000040002080ull,   /* on-accent */
     0x0000000000000040ull,   /* overshoot */
-    0x0000000000000000ull,   /* poc_trend */
-    0x0000000000000000ull,   /* route_gap */
+    0x0000000000000000ull,   /* poc-trend */
+    0x0000000000000000ull,   /* route-gap */
     0x0000000002000000ull,   /* segmented */
-    0x0000000040002080ull,   /* surface_1 */
-    0x0000000040002080ull,   /* surface_2 */
-    0x0000000040002080ull,   /* surface_3 */
+    0x0000000040002080ull,   /* surface-1 */
+    0x0000000040002080ull,   /* surface-2 */
+    0x0000000040002080ull,   /* surface-3 */
     0x0000000000000000ull,   /* threshold */
-    0x0000000080000100ull,   /* to_bottom */
+    0x0000000080000100ull,   /* to-bottom */
     0x0000000000000000ull,   /* components */
-    0x0000000000000000ull,   /* fill_alpha */
-    0x0000000000000000ull,   /* fill_angle */
-    0x0000000000000000ull,   /* fill_color */
-    0x0000000000000000ull,   /* fill_count */
-    0x0000000000000000ull,   /* fill_grain */
-    0x0000000000000000ull,   /* fill_level */
-    0x0000000000000000ull,   /* fill_pitch */
-    0x0000000000000000ull,   /* margin_top */
-    0x0000000000000000ull,   /* max_height */
-    0x0000000000000000ull,   /* max_length */
-    0x0000000000000000ull,   /* max_radius */
-    0x0000000000000000ull,   /* min_height */
-    0x0000000000000000ull,   /* min_length */
-    0x0000000000000000ull,   /* min_radius */
+    0x0000000000000000ull,   /* fill-alpha */
+    0x0000000000000000ull,   /* fill-angle */
+    0x0000000000000000ull,   /* fill-color */
+    0x0000000000000000ull,   /* fill-count */
+    0x0000000000000000ull,   /* fill-grain */
+    0x0000000000000000ull,   /* fill-level */
+    0x0000000000000000ull,   /* fill-pitch */
+    0x0000000000000000ull,   /* margin-top */
+    0x0000000000000000ull,   /* max-height */
+    0x0000000000000000ull,   /* max-length */
+    0x0000000000000000ull,   /* max-radius */
+    0x0000000000000000ull,   /* min-height */
+    0x0000000000000000ull,   /* min-length */
+    0x0000000000000000ull,   /* min-radius */
     0x0000000010000000ull,   /* orthogonal */
-    0x0000000000000000ull,   /* scale_mode */
-    0x0000000000000000ull,   /* text_align */
-    0x0000000000000000ull,   /* drag_cancel */
-    0x0000000000000040ull,   /* ease_in_out */
-    0x0000000000000000ull,   /* fill_dither */
-    0x0000000000000000ull,   /* fill_jitter */
-    0x0000000000000000ull,   /* gradient_to */
+    0x0000000000000000ull,   /* scale-mode */
+    0x0000000000000000ull,   /* text-align */
+    0x0000000000000000ull,   /* drag-cancel */
+    0x0000000000000040ull,   /* ease-in-out */
+    0x0000000000000000ull,   /* fill-dither */
+    0x0000000000000000ull,   /* fill-jitter */
+    0x0000000000000000ull,   /* gradient-to */
     0x0000000004000000ull,   /* hexadecimal */
-    0x0000000000000000ull,   /* margin_left */
+    0x0000000000000000ull,   /* margin-left */
     0x0000000002000000ull,   /* multiselect */
     0x0000000000000000ull,   /* placeholder */
-    0x0000000008000000ull,   /* round_inner */
-    0x0000000008000000ull,   /* round_outer */
-    0x0000000000000000ull,   /* scale_color */
-    0x0000000000000000ull,   /* scale_ticks */
-    0x0000000000000000ull,   /* scale_width */
-    0x0000000000000000ull,   /* scroll_snap */
-    0x0000000000000000ull,   /* shadow_blur */
+    0x0000000008000000ull,   /* round-inner */
+    0x0000000008000000ull,   /* round-outer */
+    0x0000000000000000ull,   /* scale-color */
+    0x0000000000000000ull,   /* scale-ticks */
+    0x0000000000000000ull,   /* scale-width */
+    0x0000000000000000ull,   /* scroll-snap */
+    0x0000000000000000ull,   /* shadow-blur */
     0x0000000000004000ull,   /* symmetrical */
-    0x0000000000000008ull,   /* tap_outside */
-    0x0000000000000000ull,   /* track_color */
-    0x0000000000800000ull,   /* border_color */
-    0x0000000000000000ull,   /* border_width */
-    0x0000000000000000ull,   /* fill_pattern */
-    0x0000000000000000ull,   /* gradient_via */
-    0x0000000000000000ull,   /* margin_right */
-    0x0000000000000000ull,   /* scale_labels */
-    0x0000000000000000ull,   /* shadow_color */
-    0x0000000000800000ull,   /* stroke_color */
-    0x0000000000800000ull,   /* stroke_width */
-    0x0000000000000000ull,   /* touch_action */
-    0x0000000000800000ull,   /* border_radius */
-    0x0000000000000000ull,   /* margin_bottom */
-    0x0000000000000000ull,   /* shadow_spread */
-    0x0000000000020000ull,   /* space_between */
-    0x0000000000000000ull,   /* text_overflow */
-    0x0000000008000000ull,   /* vertical_left */
-    0x0000000000000000ull,   /* gradient_shape */
-    0x0000000008000000ull,   /* horizontal_top */
-    0x0000000000000000ull,   /* shadow_opacity */
-    0x0000000008000000ull,   /* vertical_right */
-    0x0000000000000000ull,   /* gradient_via_at */
-    0x0000000000000000ull,   /* timing_function */
-    0x0000000040002080ull,   /* accent_container */
-    0x0000000000800000ull,   /* background_color */
-    0x0000000080000000ull,   /* counter_clockwise */
-    0x0000000008000000ull,   /* horizontal_bottom */
-    0x0000000000000000ull,   /* scale_major_every */
-    0x0000000000000000ull,   /* scale_tick_length */
-    0x0000000000800000ull,   /* background_opacity */
-    0x0000000000000000ull,   /* gradient_direction */
-    0x0000000040002080ull,   /* on_accent_container */
-    0x0000000000000000ull,   /* transition_duration */
-    0x0000000000000000ull,   /* transition_property */
+    0x0000000000000008ull,   /* tap-outside */
+    0x0000000000000000ull,   /* track-color */
+    0x0000000000800000ull,   /* border-color */
+    0x0000000000000000ull,   /* border-width */
+    0x0000000000000000ull,   /* fill-pattern */
+    0x0000000000000000ull,   /* gradient-via */
+    0x0000000000000000ull,   /* margin-right */
+    0x0000000000000000ull,   /* scale-labels */
+    0x0000000000000000ull,   /* shadow-color */
+    0x0000000000800000ull,   /* stroke-color */
+    0x0000000000800000ull,   /* stroke-width */
+    0x0000000000000000ull,   /* touch-action */
+    0x0000000000800000ull,   /* border-radius */
+    0x0000000000000000ull,   /* margin-bottom */
+    0x0000000000000000ull,   /* shadow-spread */
+    0x0000000000020000ull,   /* space-between */
+    0x0000000000000000ull,   /* text-overflow */
+    0x0000000008000000ull,   /* vertical-left */
+    0x0000000000000000ull,   /* gradient-shape */
+    0x0000000008000000ull,   /* horizontal-top */
+    0x0000000000000000ull,   /* shadow-opacity */
+    0x0000000008000000ull,   /* vertical-right */
+    0x0000000000000000ull,   /* gradient-via-at */
+    0x0000000000000000ull,   /* timing-function */
+    0x0000000040002080ull,   /* accent-container */
+    0x0000000000800000ull,   /* background-color */
+    0x0000000080000000ull,   /* counter-clockwise */
+    0x0000000008000000ull,   /* horizontal-bottom */
+    0x0000000000000000ull,   /* scale-major-every */
+    0x0000000000000000ull,   /* scale-tick-length */
+    0x0000000000800000ull,   /* background-opacity */
+    0x0000000000000000ull,   /* gradient-direction */
+    0x0000000040002080ull,   /* on-accent-container */
+    0x0000000000000000ull,   /* transition-duration */
+    0x0000000000000000ull,   /* transition-property */
 };
 
 /* Each key's and each value's word, for its schema spelling. */

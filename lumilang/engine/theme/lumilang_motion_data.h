@@ -6,7 +6,7 @@
 
 typedef struct { const char *name; uint16_t ms; uint8_t curve; } lumilang_motion_row_t;
 
-static const char *const LUMILANG_CURVES[] = {"linear", "ease_in", "ease_out", "ease_in_out", "step_end", "overshoot", "bounce"};
+static const char *const LUMILANG_CURVES[] = {"linear", "ease-in", "ease-out", "ease-in-out", "step-end", "overshoot", "bounce"};
 static const lumilang_motion_row_t LUMILANG_MOTION_ROLES[] = {
   {"value", 300, 2},
   {"follow", 0, 0},
@@ -40,6 +40,6 @@ static const lumilang_motion_row_t LUMILANG_MOTION_ROLES[] = {
 #define LUMILANG_FLOW_LOOP_MS_MIN 6000
 #define LUMILANG_FLOW_LOOP_MS_MAX 1000
 static const char *const LUMILANG_AMBIENT_KINDS[] = {"flow"};
-static const char *const LUMILANG_TRANSITION_PROPS[] = {"background_color", "background_opacity", "color", "opacity", "border_color", "border_radius", "stroke_color", "stroke_width"};
+static const char *const LUMILANG_TRANSITION_PROPS[] = {"background-color", "background-opacity", "color", "opacity", "border-color", "border-radius", "stroke-color", "stroke-width"};
 static const uint8_t LUMILANG_CLASS_ANIMATES[] = {1, 0, 0, 0};
 static const char *const LUMILANG_CLASS_NAMES[] = {"colour", "grey", "mono", "palette"};

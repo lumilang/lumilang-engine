@@ -22,18 +22,18 @@
         "width": "fill",
         "gap": "2mm",
         "align": "center",
-        "min_height": "7mm",
+        "min-height": "7mm",
         "on": { "tap": { "set": { "more": 1 }, "emit": "more" } },
         "style": {
-          "border_radius": "2mm",
-          "while": [{ "state": "pressed", "background_color": "surface_2" }]
+          "border-radius": "2mm",
+          "while": [{ "state": "pressed", "background-color": "surface-2" }]
         },
         "children": [
           {
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": { "while": [{ "state": "checked", "background_color": { "param": "tone" } }] },
+            "style": { "while": [{ "state": "checked", "background-color": { "param": "tone" } }] },
             "children": [
               {
                 "type": "image",
@@ -66,7 +66,7 @@
                       "max": { "param": "hi" },
                       "step": { "param": "step" }
                     },
-                    "text_align": "end"
+                    "text-align": "end"
                   },
                   { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
                 ]
@@ -127,18 +127,18 @@
           {
             "type": "box",
             "id": "tilt",
-            "style": { "border_radius": "1mm", "background_color": "surface_3" },
+            "style": { "border-radius": "1mm", "background-color": "surface-3" },
             "width": "fill",
             "height": "7mm",
             "padding": "1mm",
             "drag": { "x": { "set": "t", "min": 0, "max": 100, "step": 5 } },
-            "on": { "drag_end": "tilt" },
+            "on": { "drag-end": "tilt" },
             "children": [
               {
                 "type": "box",
                 "height": "fill",
                 "width": { "expr": "(t - 0) * 100 / (100 - 0) * 1%" },
-                "style": { "border_radius": "1mm", "background_color": { "param": "tone" } }
+                "style": { "border-radius": "1mm", "background-color": { "param": "tone" } }
               },
               {
                 "type": "box",
@@ -146,9 +146,9 @@
                 "height": "fill",
                 "at": { "x": { "expr": "(t - 0) * 100 / (100 - 0)" }, "y": 50 },
                 "style": {
-                  "while": [{ "state": "dragging", "background_color": "accent" }],
-                  "background_color": "fg",
-                  "border_radius": "0.75mm"
+                  "while": [{ "state": "dragging", "background-color": "accent" }],
+                  "background-color": "fg",
+                  "border-radius": "0.75mm"
                 }
               }
             ]

@@ -35,13 +35,13 @@ from runner import Session  # noqa: E402
 
 def blur_in_millimetres(case):
     """Whether the case states its blur in millimetres."""
-    blur = generate.style_keys(case.doc).get("shadow_blur") if case.doc.get("classes", {}).get("f") else None
+    blur = generate.style_keys(case.doc).get("shadow-blur") if case.doc.get("classes", {}).get("f") else None
     return isinstance(blur, str) and blur.endswith("mm")
 
 
 # Findings already filed: (invariant, what a case and its message must say, the issue). A finding it matches is XFAIL.
 KNOWN = (
-    ("DRIFT", lambda case, message: blur_in_millimetres(case) and "shadow_blur" in message, "#3682"),
+    ("DRIFT", lambda case, message: blur_in_millimetres(case) and "shadow-blur" in message, "#3682"),
     ("RANGE", lambda case, message: blur_in_millimetres(case), "#3682"),
     ("SILENT", lambda case, message: case.name.endswith(("opacity_101", "opacity_200", "opacity_-1", "opacity_1000", "bound_shadow_opacity", "bound_shadow_color")), "#3683"),
     ("SILENT", lambda case, message: case.axis == "drift" or case.name.startswith("soak_drift"), "#3683"),

@@ -51,7 +51,7 @@
                 "class": "ico",
                 "checked": true,
                 "style": {
-                  "while": [{ "state": "checked", "background_color": { "param": "tone" } }]
+                  "while": [{ "state": "checked", "background-color": { "param": "tone" } }]
                 },
                 "children": [
                   {
@@ -73,7 +73,7 @@
                     "type": "label",
                     "style": { "font": "numeral" },
                     "text": { "$": "v", "step": 1 },
-                    "text_align": "end",
+                    "text-align": "end",
                     "reserve": "88"
                   },
                   { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
@@ -106,7 +106,7 @@
                         "type": "label",
                         "width": "fill",
                         "text": { "$": "at" },
-                        "text_align": "center",
+                        "text-align": "center",
                         "style": { "font": "caption" }
                       },
                       {
@@ -121,7 +121,7 @@
                         "width": "fill",
                         "text": { "$": "temp" },
                         "style": { "font": "caption" },
-                        "text_align": "center"
+                        "text-align": "center"
                       }
                     ],
                     "height": "hug"
@@ -175,13 +175,13 @@
                     "width": "hug",
                     "text": { "$": "low" },
                     "reserve": "-88°",
-                    "text_align": "end"
+                    "text-align": "end"
                   },
                   {
                     "type": "box",
                     "width": "fill",
                     "height": "4mm",
-                    "style": { "border_radius": "1mm", "background_color": "surface_3" },
+                    "style": { "border-radius": "1mm", "background-color": "surface-3" },
                     "children": [
                       {
                         "type": "box",
@@ -191,7 +191,7 @@
                           "x": { "expr": "((lo + hi) / 2 - lo_week) * 100 / (hi_week - lo_week)" },
                           "y": 50
                         },
-                        "style": { "background_color": "warn", "border_radius": "1mm" }
+                        "style": { "background-color": "warn", "border-radius": "1mm" }
                       }
                     ],
                     "when": { "round": { "hidden": true } }
@@ -202,7 +202,7 @@
                     "text": { "$": "high" },
                     "style": { "font": "label" },
                     "reserve": "-88°",
-                    "text_align": "end"
+                    "text-align": "end"
                   }
                 ],
                 "when": { "round": { "gap": "0.3mm" } }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate scale-gauge.lumi.json - a linear `scale`, no needles.
 
-The `scale` kind's other half (issue #363, UI-31): `horizontal_bottom`
+The `scale` kind's other half (issue #363, UI-31): `horizontal-bottom`
 tick graduations, where the shipped clock face is round and needle-bound.
 A linear scale's value is a `bar` composed beside it - LVGL's needle call
 is a no-op off the round modes.
@@ -28,18 +28,18 @@ def build_doc():
                  "text": "Tank level"},
                 {
                     "type": "col", "width": "fill", "gap": "0.6mm",
-                    "style": {"background_color": "surface_1", "border_radius": "1.5mm", "padding": "1.2mm"},
+                    "style": {"background-color": "surface-1", "border-radius": "1.5mm", "padding": "1.2mm"},
                     "children": [
                         {"type": "bar", "id": "level", "width": "fill", "height": 12,
                          "value": level},
                         {
                             "type": "scale", "id": "ticks",
-                            "style": {"scale_color": "outline", "scale_width": "0.6mm",
-                                      "scale_tick_length": "1.4mm"},
+                            "style": {"scale-color": "outline", "scale-width": "0.6mm",
+                                      "scale-tick-length": "1.4mm"},
                             "width": "fill", "height": 18,
-                            "scale_mode": "horizontal_bottom",
+                            "scale-mode": "horizontal-bottom",
                             "min": 0, "max": 100,
-                            "scale_ticks": 11, "scale_major_every": 5,
+                            "scale-ticks": 11, "scale-major-every": 5,
                         },
                         {"type": "label", "id": "level_txt",
                          "style": {"font": "label", "color": "muted"},

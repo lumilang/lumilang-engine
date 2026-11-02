@@ -1,6 +1,6 @@
 {
   "lumilang": 1, "id": "fx_layers",
-  "classes": { "key": { "background_color": "surface_1", "border_radius": "1mm", "font": "body", "color": "fg" },
+  "classes": { "key": { "background-color": "surface-1", "border-radius": "1mm", "font": "body", "color": "fg" },
               "title": { "font": "title", "color": "fg" }, "muted": { "font": "label", "color": "muted" } },
   "root": { "type": "col", "width": "fill", "height": "fill", "padding": "1mm", "gap": "2mm",
     "children": [
@@ -11,10 +11,10 @@
       { "type": "button", "id": "bottom", "width": "fill", "height": "7mm", "class": "key", "text": "bottom", "on": { "tap": { "emit": "bottom" } } }
     ] },
   "layers": [
-    { "id": "sheet", "anchor": "bottom", "dismiss": "tap_outside",
+    { "id": "sheet", "anchor": "bottom", "dismiss": "tap-outside",
       "hidden": { "$": "sheet_open", "eq": 0 },
       "on": { "dismiss": { "emit": "sheet.close" } },
-      "root": { "type": "col", "width": "fill", "height": "hug", "padding": "2mm", "gap": "2mm", "style": { "background_color": "surface_1", "border_radius": "2mm" },
+      "root": { "type": "col", "width": "fill", "height": "hug", "padding": "2mm", "gap": "2mm", "style": { "background-color": "surface-1", "border-radius": "2mm" },
         "children": [
           { "type": "label", "class": "title", "text": "A bottom sheet" },
           { "type": "label", "class": "muted", "text": "tap outside to dismiss" },
@@ -22,7 +22,7 @@
         ] } },
     { "id": "confirm", "anchor": "center", "dismiss": "button",
       "hidden": { "$": "confirm_open", "eq": 0 },
-      "root": { "type": "col", "width": "fill", "height": "hug", "padding": "2mm", "gap": "2mm", "style": { "background_color": "surface_1", "border_radius": "2mm" },
+      "root": { "type": "col", "width": "fill", "height": "hug", "padding": "2mm", "gap": "2mm", "style": { "background-color": "surface-1", "border-radius": "2mm" },
         "children": [
           { "type": "label", "class": "title", "text": "Really?" },
           { "type": "row", "width": "fill", "gap": "2mm", "children": [

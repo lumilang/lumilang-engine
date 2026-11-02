@@ -29,7 +29,7 @@
           "while": [
             {
               "state": "checked",
-              "background_color": {
+              "background-color": {
                 "param": "tone"
               }
             }

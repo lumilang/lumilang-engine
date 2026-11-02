@@ -1,6 +1,6 @@
 # pages_snap
 
-`pages_scroll` with `"scroll_snap": "child"`: a release settles on the
+`pages_scroll` with `"scroll-snap": "child"`: a release settles on the
 nearest page.
 
 ## What this demonstrates

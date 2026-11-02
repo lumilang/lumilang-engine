@@ -14,7 +14,7 @@
         "at": [50, 50],
         "padding": 0,
         "cache": true,
-        "style": { "background_color": "accent_container" },
+        "style": { "background-color": "accent-container" },
         "children": [
           {
             "type": "box",
@@ -23,12 +23,12 @@
             "height": "70mm",
             "padding": 0,
             "style": {
-              "background_color": "accent",
-              "gradient_to": "accent_container",
-              "fill_dither": true,
-              "background_opacity": 45,
-              "gradient_shape": "radial",
-              "border_radius": "60mm"
+              "background-color": "accent",
+              "gradient-to": "accent-container",
+              "fill-dither": true,
+              "background-opacity": 45,
+              "gradient-shape": "radial",
+              "border-radius": "60mm"
             }
           }
         ]
@@ -39,13 +39,13 @@
         "width": "62%",
         "height": "22%",
         "style": {
-          "background_color": "surface_1",
-          "gradient_to": "bg",
-          "gradient_direction": "to_bottom",
-          "background_opacity": 75,
-          "border_width": 1,
-          "border_color": "outline",
-          "border_radius": "3mm"
+          "background-color": "surface-1",
+          "gradient-to": "bg",
+          "gradient-direction": "to-bottom",
+          "background-opacity": 75,
+          "border-width": 1,
+          "border-color": "outline",
+          "border-radius": "3mm"
         },
         "padding": 0,
         "children": [
@@ -60,12 +60,12 @@
                 "at": [50, 3],
                 "width": "88%",
                 "height": 1,
-                "style": { "background_color": "fg", "opacity": 35 }
+                "style": { "background-color": "fg", "opacity": 35 }
               },
               {
                 "type": "polygon",
                 "points": [[14, 0], [34, 0], [20, 100], [0, 100]],
-                "style": { "fill_color": "fg", "opacity": 7 }
+                "style": { "fill-color": "fg", "opacity": 7 }
               }
             ]
           },
@@ -84,13 +84,13 @@
         "width": "62%",
         "height": "22%",
         "style": {
-          "background_color": "surface_1",
-          "gradient_to": "bg",
-          "gradient_direction": "to_bottom",
-          "background_opacity": 75,
-          "border_width": 1,
-          "border_color": "outline",
-          "border_radius": "3mm"
+          "background-color": "surface-1",
+          "gradient-to": "bg",
+          "gradient-direction": "to-bottom",
+          "background-opacity": 75,
+          "border-width": 1,
+          "border-color": "outline",
+          "border-radius": "3mm"
         },
         "padding": 0,
         "children": [
@@ -105,12 +105,12 @@
                 "at": [50, 3],
                 "width": "88%",
                 "height": 1,
-                "style": { "background_color": "fg", "opacity": 35 }
+                "style": { "background-color": "fg", "opacity": 35 }
               },
               {
                 "type": "polygon",
                 "points": [[14, 0], [34, 0], [20, 100], [0, 100]],
-                "style": { "fill_color": "fg", "opacity": 7 }
+                "style": { "fill-color": "fg", "opacity": 7 }
               }
             ]
           },

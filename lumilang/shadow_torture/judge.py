@@ -15,7 +15,7 @@ def shadow_keys(doc):
 
     def walk(value):
         if isinstance(value, dict):
-            if any(str(key).startswith("shadow_") for key in value):
+            if any(str(key).startswith("shadow-") for key in value):
                 owners.append(value)
             for item in value.values():
                 walk(item)
@@ -23,7 +23,7 @@ def shadow_keys(doc):
             for item in value:
                 walk(item)
     walk(doc)
-    return {key: value for key, value in owners[0].items() if key.startswith("shadow_")} if len(owners) == 1 else {}
+    return {key: value for key, value in owners[0].items() if key.startswith("shadow-")} if len(owners) == 1 else {}
 
 
 def node_type(doc):
@@ -47,9 +47,9 @@ def held(keys, key):
 
 def declared_reach(keys):
     """How far past its node a shadow may paint: the engine's own ask (shadow_reach), keys held to their ranges."""
-    blur = keys.get("shadow_blur", 0)
+    blur = keys.get("shadow-blur", 0)
     blur = max(0, min(64, int(blur))) if isinstance(blur, (int, float)) else 64   # millimetres: held to 64 at most
-    return max(abs(held(keys, "shadow_x")), abs(held(keys, "shadow_y"))) + max(held(keys, "shadow_spread"), 0) + blur + 1
+    return max(abs(held(keys, "shadow-x")), abs(held(keys, "shadow-y"))) + max(held(keys, "shadow-spread"), 0) + blur + 1
 
 
 def allowed_box(found, grow, kind):
@@ -195,7 +195,7 @@ class Judge:
 
     def knock(self, found, whole, bare):
         left, top, right, bottom = found[:4]
-        radius = min(int(self.case.doc["classes"]["f"].get("border_radius", 0) or 0), (right - left + 1) // 2, (bottom - top + 1) // 2)
+        radius = min(int(self.case.doc["classes"]["f"].get("border-radius", 0) or 0), (right - left + 1) // 2, (bottom - top + 1) // 2)
         inside = 0
         for y in range(max(top + 3, 0), min(bottom - 3, self.height - 1) + 1):
             for x in range(max(left + 3, 0), min(right - 3, self.width - 1) + 1):

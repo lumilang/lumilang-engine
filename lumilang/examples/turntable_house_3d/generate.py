@@ -50,7 +50,7 @@ def W(p):
 # ---------------------------------------------------------------- V2's IR as 3D nodes
 def hidden_of(h):
     """V2's hidden (a condition, or a Hide of conditions and back-face Culls) without the Culls: a decal's
-    facing is its solid's face (`on_face`)."""
+    facing is its solid's face (`on-face`)."""
     parts = [p for p in (h if isinstance(h, list) else [h]) if p is not None and not isinstance(p, V2.Cull)]
     if any(p == 1 for p in parts):
         return True
@@ -88,9 +88,9 @@ def node3(ir, on=None):
          "class": ramp_class(ir["shade"]) if ir.get("shade") else ir["cls"],
          "points": [W(p) for p in ir["pts"]]}
     if on is not None:
-        n["on_face"] = on
+        n["on-face"] = on
     if ir.get("width"):
-        n["style"] = {"stroke_width": ir["width"]}
+        n["style"] = {"stroke-width": ir["width"]}
     h = hidden_of(ir.get("hidden"))
     if h is not None:
         n["hidden"] = h
@@ -160,7 +160,7 @@ def house():
         for j in range(2):
             u0, v0 = v.HX0 + 0.35 + i * 1.18, 0.12 + j * 0.42
             solar.append({"type": "face", "class": ramp_class((nf, v.RAMPS["solar"], {"eq": 1}, None)),
-                          "points": [W(p) for p in v.on_roof(u0, u0 + 1.08, v0, v0 + 0.38)], "on_face": 1})
+                          "points": [W(point) for point in v.on_roof(u0, u0 + 1.08, v0, v0 + 0.38)], "on-face": 1})
     roof = {"type": "prism", "class": "roof", "position": W(((v.HX0 + v.HX1) / 2, 0, 0)),
             "size": [f(v.HX1 - v.HX0), f(v.HY1 - v.HY0), f(v.HE), f(v.HR), f(v.OV)], "children": solar}
     return [walls, roof]
@@ -214,10 +214,10 @@ def battery():
     a0, a1, zb, zt = x0 + 0.25, x1 - 0.25, 0.2, h - 0.2
     yy = y1 + 0.03
     ztop = {"expr": f"{f(zb)} + {V1.f((zt - zb) / 100, 4)} * bat_pct"}
-    soc = {"type": "face", "class": "soc", "hidden": {"expr": "(view>0)+(bat_pct<1)>0"}, "on_face": F_N,
+    socket = {"type": "face", "class": "soc", "hidden": {"expr": "(view>0)+(bat_pct<1)>0"}, "on-face": F_N,
            "points": [W((a0, yy, zb)), W((a1, yy, zb)), W((a1, yy, ztop)), W((a0, yy, ztop))]}
     return box(x0, x1, y0, y1, 0, h, ["cab", QUIET_E],
-               decals([v.poly(v.on_face("y", y1, a0, a1, zb, zt, 0.02), "soc_track")], F_N) + [soc])
+               decals([v.poly(v.on_face("y", y1, a0, a1, zb, zt, 0.02), "soc_track")], F_N) + [socket])
 
 
 def heatpump():

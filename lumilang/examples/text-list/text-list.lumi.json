@@ -32,21 +32,21 @@
       {
         "type": "box",
         "id": "lane",
-        "style": { "background_color": "surface_2", "border_radius": "2mm" },
+        "style": { "background-color": "surface-2", "border-radius": "2mm" },
         "width": "fill",
-        "max_width": "70mm",
+        "max-width": "70mm",
         "height": "9mm",
         "padding": "3mm",
         "drag": { "x": { "set": "start", "min": 0, "max": 1425, "step": 15 } },
-        "on": { "drag_end": "start.set" },
+        "on": { "drag-end": "start.set" },
         "children": [
           {
             "type": "box",
             "id": "knob",
             "style": {
-              "background_color": "accent",
-              "border_radius": "2mm",
-              "while": [{ "state": "dragging", "background_color": "accent_container" }]
+              "background-color": "accent",
+              "border-radius": "2mm",
+              "while": [{ "state": "dragging", "background-color": "accent-container" }]
             },
             "width": "3mm",
             "height": "6mm",

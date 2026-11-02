@@ -8,7 +8,7 @@
     "children": [
       { "type": "image", "src": "mdi:alert", "alt": "alert", "tint": "warn" },
       { "type": "label", "text": { "$": "title" }, "style": { "font": "title" } },
-      { "type": "label", "class": "note", "text": { "$": "message" }, "max_lines": 3 },
+      { "type": "label", "class": "note", "text": { "$": "message" }, "max-lines": 3 },
       {
         "type": "row",
         "class": "seg",

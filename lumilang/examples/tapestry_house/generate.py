@@ -35,7 +35,7 @@ def poly(pts, cls, hidden=None):
 def ln(pts, cls, hidden=None, w=None):
     n = {"type": "line", "points": P(pts), "class": cls}
     if w is not None:
-        n["style"] = {"stroke_width": w}
+        n["style"] = {"stroke-width": w}
     return _h(n, hidden)
 
 
@@ -59,7 +59,7 @@ def rectp(x0, y0, x1, y1, cls, hidden=None):
 
 
 def dot(cx, cy, dpx, cls, hidden=None):
-    return rectpx(cx, cy, dpx, dpx, cls, hidden, style={"border_radius": int(dpx)})
+    return rectpx(cx, cy, dpx, dpx, cls, hidden, style={"border-radius": int(dpx)})
 
 
 def circ_pts(cx, cy, rpx, n=16, a0=0.0, ry=None):
@@ -218,12 +218,12 @@ def prune_classes(doc):
     for name, cls in doc.get("classes", {}).items():
         t = use.get(name, set())
         if t and not (t & {"polygon", "line"}):
-            for k in ("fill_color", "stroke_color", "stroke_width"):
-                cls.pop(k, None)
+            for key in ("fill-color", "stroke-color", "stroke-width"):
+                cls.pop(key, None)
         if t and t <= {"polygon", "line"}:
-            cls.pop("background_color", None)
-            if "line" not in t and "polygon" in t and "stroke_color" not in cls:
-                cls.pop("stroke_width", None)
+            cls.pop("background-color", None)
+            if "line" not in t and "polygon" in t and "stroke-color" not in cls:
+                cls.pop("stroke-width", None)
 
 
 def finished(doc):
@@ -295,16 +295,16 @@ C = {}
 
 
 def fc(name, fill, stroke=None, sw=2):
-    c = {"fill_color": fill, "background_color": fill}
+    fill_style = {"fill-color": fill, "background-color": fill}
     if stroke:
-        c["stroke_color"] = stroke
-        c["stroke_width"] = sw
-    C[name] = c
+        fill_style["stroke-color"] = stroke
+        fill_style["stroke-width"] = sw
+    C[name] = fill_style
     return name
 
 
 def sc(name, stroke, w=2):
-    C[name] = {"stroke_color": stroke, "stroke_width": w}
+    C[name] = {"stroke-color": stroke, "stroke-width": w}
     return name
 
 
@@ -626,7 +626,7 @@ f_z1 = stitch_flow("f_z1", [(MX + 0.8, 74.0), (HX0 - 0.2, 74.0)], "hp_kw", gate=
 f_dhw = stitch_flow("f_dhw", [(MX - 0.8, 76.0), (KX + 2.4, 76.0)], "hp_kw", gate="hp_on * dhw_on < 1", **H)
 
 # ------------------------------------------------------------------ tituli (readings, stitched words)
-tc("v", "label", INK, text_align="end")
+tc("v", "label", INK, **{"text-align": "end"})
 tc("u", "caption", INK)
 tc("n", "caption", TER_D)
 tc("s", "caption", IND_D)
@@ -677,9 +677,9 @@ e_lead = shapes("e_lead", [ln([(94.6, 55.4), (97.4, GY - 9.8)], "leader")])
 # ------------------------------------------------------------------ header
 tc("tabt", "title", "#f4e9cc")
 tc("tabt_q", "title", "#857350")
-C["tab"] = {"background_color": OCH_L, "background_opacity": 0, "border_color": LIN_D, "border_width": 2,
-            "border_radius": 4, "while": [{"state": "pressed", "background_color": OCH_L, "background_opacity": 100}]}
-C["tab_on"] = {"background_color": IND, "background_opacity": 100, "border_color": OCH, "border_width": 2}
+C["tab"] = {"background-color": OCH_L, "background-opacity": 0, "border-color": LIN_D, "border-width": 2,
+            "border-radius": 4, "while": [{"state": "pressed", "background-color": OCH_L, "background-opacity": 100}]}
+C["tab_on"] = {"background-color": IND, "background-opacity": 100, "border-color": OCH, "border-width": 2}
 
 
 def tab(tid, x0, x1, text, v):
@@ -690,7 +690,7 @@ def tab(tid, x0, x1, text, v):
 
 
 tc("hw_exp", "title", OLV_D); tc("hw_imp", "title", TER_D)
-tc("hn_exp", "numeral", OLV_D, text_align="end"); tc("hn_imp", "numeral", TER_D, text_align="end")
+tc("hn_exp", "numeral", OLV_D, **{"text-align": "end"}); tc("hn_imp", "numeral", TER_D, **{"text-align": "end"})
 tc("hu_exp", "body", OLV_D); tc("hu_imp", "body", TER_D)
 tc("hsub", "caption", INK)
 
@@ -708,7 +708,7 @@ hero_e = {"type": "box", "id": "hero_e", "at": [72.2, 9.7], "width": "54%", "hei
               lab(num("grid_kw", 0, 99.9), gd("hn_exp", "hn_imp"), "grid"),
               lab("kW", gd("hu_exp", "hu_imp"))], gap="0.8mm", align="center", at=[50, 50])]}
 
-tc("hz1", "numeral", TER_D, text_align="end"); tc("hz2", "numeral", IND, text_align="end")
+tc("hz1", "numeral", TER_D, **{"text-align": "end"}); tc("hz2", "numeral", IND, **{"text-align": "end"})
 tc("hzu", "body", INK); tc("hzn1", "caption", TER_D); tc("hzn2", "caption", IND)
 
 
@@ -736,7 +736,7 @@ tabs = [tab("tab_e", 1.5, 18.5, "Energy", 0), tab("tab_h", 19.5, 44, "Heat pump"
 
 doc = {"lumilang": 1, "id": "tapestry_house", "classes": C,
        "root": {"type": "box", "id": "linen", "width": "fill", "height": "fill", "padding": 0,
-                "style": {"background_color": LIN},
+                "style": {"background-color": LIN},
                 "children": art + [energy, heat] + tabs}}
 
 

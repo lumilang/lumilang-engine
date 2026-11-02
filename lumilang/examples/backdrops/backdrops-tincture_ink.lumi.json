@@ -3,66 +3,66 @@
   "id": "backdrop_tincture_ink",
   "classes": {
     "ring_ok": {
-      "track_color": "surface_3",
-      "arc_width": "2mm",
-      "arc_knob": false,
+      "track-color": "surface-3",
+      "arc-width": "2mm",
+      "arc-knob": false,
       "from": 270,
       "to": 270,
       "color": "fg",
-      "arc_color": "fg",
-      "background_color": "surface_1",
-      "border_radius": "60mm"
+      "arc-color": "fg",
+      "background-color": "surface-1",
+      "border-radius": "60mm"
     },
     "ring_warn": {
-      "track_color": "surface_3",
-      "arc_width": "2mm",
-      "arc_knob": false,
+      "track-color": "surface-3",
+      "arc-width": "2mm",
+      "arc-knob": false,
       "from": 270,
       "to": 270,
       "color": "fg",
-      "arc_color": "warn",
-      "background_color": "surface_1",
-      "fill_pattern": "dots",
-      "fill_color": "fg",
-      "fill_alpha": 100,
-      "fill_pitch": "2.4mm",
-      "fill_level": 8,
-      "border_radius": "60mm"
+      "arc-color": "warn",
+      "background-color": "surface-1",
+      "fill-pattern": "dots",
+      "fill-color": "fg",
+      "fill-alpha": 100,
+      "fill-pitch": "2.4mm",
+      "fill-level": 8,
+      "border-radius": "60mm"
     },
     "ring_danger": {
-      "track_color": "surface_3",
-      "arc_width": "2mm",
-      "arc_knob": false,
+      "track-color": "surface-3",
+      "arc-width": "2mm",
+      "arc-knob": false,
       "from": 270,
       "to": 270,
       "color": "fg",
-      "arc_color": "danger",
-      "background_color": "surface_1",
-      "fill_pattern": "lines",
-      "fill_color": "fg",
-      "fill_alpha": 100,
-      "fill_pitch": "2.4mm",
-      "fill_level": 8,
-      "fill_angle": 90,
-      "border_radius": "60mm"
+      "arc-color": "danger",
+      "background-color": "surface-1",
+      "fill-pattern": "lines",
+      "fill-color": "fg",
+      "fill-alpha": 100,
+      "fill-pitch": "2.4mm",
+      "fill-level": 8,
+      "fill-angle": 90,
+      "border-radius": "60mm"
     },
-    "level_ok": { "background_color": "surface_3" },
+    "level_ok": { "background-color": "surface-3" },
     "level_warn": {
-      "background_color": "surface_3",
-      "fill_pattern": "dots",
-      "fill_color": "fg",
-      "fill_alpha": 100,
-      "fill_pitch": "2.4mm",
-      "fill_level": 8
+      "background-color": "surface-3",
+      "fill-pattern": "dots",
+      "fill-color": "fg",
+      "fill-alpha": 100,
+      "fill-pitch": "2.4mm",
+      "fill-level": 8
     },
     "level_danger": {
-      "background_color": "surface_3",
-      "fill_pattern": "lines",
-      "fill_color": "fg",
-      "fill_alpha": 100,
-      "fill_pitch": "2.4mm",
-      "fill_level": 8,
-      "fill_angle": 90
+      "background-color": "surface-3",
+      "fill-pattern": "lines",
+      "fill-color": "fg",
+      "fill-alpha": 100,
+      "fill-pitch": "2.4mm",
+      "fill-level": 8,
+      "fill-angle": 90
     }
   },
   "root": {
@@ -79,12 +79,12 @@
         "padding": 0,
         "cache": true,
         "style": {
-          "background_color": "surface_1",
-          "gradient_to": "bg",
-          "fill_dither": true,
-          "gradient_shape": "radial",
-          "fill_grain": 2,
-          "fill_seed": 7
+          "background-color": "surface-1",
+          "gradient-to": "bg",
+          "fill-dither": true,
+          "gradient-shape": "radial",
+          "fill-grain": 2,
+          "fill-seed": 7
         },
         "children": []
       },
@@ -135,15 +135,15 @@
                       "then": "level_danger",
                       "else": { "$": "signal", "lt": 30, "then": "level_warn", "else": "level_ok" }
                     },
-                    "style": { "border_radius": "1.5mm" },
+                    "style": { "border-radius": "1.5mm" },
                     "hidden": { "$": "signal", "le": 0 }
                   }
                 ],
                 "style": {
-                  "background_color": "surface_2",
-                  "border_width": 1,
-                  "border_color": "outline",
-                  "border_radius": "1.5mm"
+                  "background-color": "surface-2",
+                  "border-width": 1,
+                  "border-color": "outline",
+                  "border-radius": "1.5mm"
                 }
               },
               {

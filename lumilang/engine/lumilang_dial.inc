@@ -74,9 +74,9 @@ static lv_obj_t *scale_create(lv_obj_t *parent)
 
 /* A scale has no lit/unlit split the way an arc does - it draws ticks, not a
  * swept fill - so one colour and one weight cover the ring and every tick.
- * LV_PART_MAIN reads `stroke_color`/`line_width` in a linear mode and
- * `arc_color`/`arc_width` in a round one, as lv_scale's did; both are set so the property means the same
- * thing whichever `scale_mode` the node picked. @req UI-31 */
+ * LV_PART_MAIN reads `stroke-color`/`line_width` in a linear mode and
+ * `arc-color`/`arc-width` in a round one, as lv_scale's did; both are set so the property means the same
+ * thing whichever `scale-mode` the node picked. @req UI-31 */
 static void apply_scale_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
 {
     if (!scale_is(o)) return;

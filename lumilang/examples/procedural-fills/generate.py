@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate procedural-fills.lumi.json - fourteen tiles, each ONE `box` whose fill LumiLang's kernel paints from its
 place in the box (UI-134): a dithered ramp, a radial glow, a conic sweep, grain, the marks `lines`, `grid`,
-`streaks`, `rings`, `spokes`, `dots` and `dither`, a true `fill_glow` halo and a `fill_blur` soft edge. No `repeat`,
+`streaks`, `rings`, `spokes`, `dots` and `dither`, a true `fill-glow` halo and a `fill-blur` soft edge. No `repeat`,
 no stack of shapes. See NOTES.md."""
 import sys
 from pathlib import Path
@@ -11,31 +11,31 @@ from _common import main  # noqa: E402
 
 COLUMNS = 3
 TILES = [
-    ("ramp", {"background_color": "#141b2b", "gradient_to": "#7c93c4", "gradient_direction": "to_bottom", "fill_dither": True}),
-    ("glow", {"background_color": "#8a5d1c", "gradient_to": "#12141f", "gradient_shape": "radial", "border_radius": "2mm"}),
-    ("sweep", {"background_color": "#d63a3a", "gradient_via": "#e8d84a", "gradient_to": "#3a4fd6", "gradient_shape": "conic",
-               "fill_grain": 4, "fill_seed": 2}),
-    ("grain", {"background_color": "#5a6070", "fill_grain": 14, "fill_seed": 3}),
-    ("lines", {"background_color": "#1a2230", "fill_pattern": "lines", "fill_color": "#9fb0d0", "fill_pitch": 5, "fill_level": 30,
-               "fill_angle": 45, "fill_jitter": 25}),
-    ("grid", {"background_color": "#1a2230", "fill_pattern": "grid", "fill_color": "#9fb0d0", "fill_pitch": 8, "fill_level": 12,
-              "fill_angle": 0}),
+    ("ramp", {"background-color": "#141b2b", "gradient-to": "#7c93c4", "gradient-direction": "to-bottom", "fill-dither": True}),
+    ("glow", {"background-color": "#8a5d1c", "gradient-to": "#12141f", "gradient-shape": "radial", "border-radius": "2mm"}),
+    ("sweep", {"background-color": "#d63a3a", "gradient-via": "#e8d84a", "gradient-to": "#3a4fd6", "gradient-shape": "conic",
+               "fill-grain": 4, "fill-seed": 2}),
+    ("grain", {"background-color": "#5a6070", "fill-grain": 14, "fill-seed": 3}),
+    ("lines", {"background-color": "#1a2230", "fill-pattern": "lines", "fill-color": "#9fb0d0", "fill-pitch": 5, "fill-level": 30,
+               "fill-angle": 45, "fill-jitter": 25}),
+    ("grid", {"background-color": "#1a2230", "fill-pattern": "grid", "fill-color": "#9fb0d0", "fill-pitch": 8, "fill-level": 12,
+              "fill-angle": 0}),
     # brushed metal: a ramp, streaks of a hashed intensity per row, a little grain
-    ("metal", {"background_color": "#8a8e92", "gradient_to": "#c4c8cc", "fill_pattern": "streaks", "fill_color": "#ffffff",
-               "fill_pitch": 2, "fill_level": 55, "fill_angle": 0, "fill_seed": 7, "fill_grain": 3}),
-    ("rings", {"background_color": "#2a3446", "gradient_to": "#10141c", "gradient_shape": "radial", "fill_pattern": "rings",
-               "fill_color": "#dfe8f5", "fill_pitch": 6, "fill_level": 18, "fill_alpha": 70, "fill_jitter": 15}),
-    ("spokes", {"background_color": "#181a26", "fill_pattern": "spokes", "fill_color": "#f2c14e", "fill_count": 20, "fill_level": 35}),
-    ("dots", {"background_color": "#1b3a30", "fill_pattern": "dots", "fill_color": "#bfe8d0", "fill_pitch": 7, "fill_level": 35}),
-    ("dither", {"background_color": "#101010", "fill_pattern": "dither", "fill_color": "#e8e8e8", "fill_level": 40}),
+    ("metal", {"background-color": "#8a8e92", "gradient-to": "#c4c8cc", "fill-pattern": "streaks", "fill-color": "#ffffff",
+               "fill-pitch": 2, "fill-level": 55, "fill-angle": 0, "fill-seed": 7, "fill-grain": 3}),
+    ("rings", {"background-color": "#2a3446", "gradient-to": "#10141c", "gradient-shape": "radial", "fill-pattern": "rings",
+               "fill-color": "#dfe8f5", "fill-pitch": 6, "fill-level": 18, "fill-alpha": 70, "fill-jitter": 15}),
+    ("spokes", {"background-color": "#181a26", "fill-pattern": "spokes", "fill-color": "#f2c14e", "fill-count": 20, "fill-level": 35}),
+    ("dots", {"background-color": "#1b3a30", "fill-pattern": "dots", "fill-color": "#bfe8d0", "fill-pitch": 7, "fill-level": 35}),
+    ("dither", {"background-color": "#101010", "fill-pattern": "dither", "fill-color": "#e8e8e8", "fill-level": 40}),
     # a true fill_glow: a radial alpha halo, fading to whatever lies under the box - not a colour ramp
-    ("halo", {"background_color": "#8a5d1c", "fill_glow": 85}),
+    ("halo", {"background-color": "#8a5d1c", "fill-glow": 85}),
     # the same rings as above, fill_blur softening their edge: the cheap stand-in for a real per-pixel blur
-    ("soft_rings", {"background_color": "#2a3446", "gradient_to": "#10141c", "gradient_shape": "radial", "fill_pattern": "rings",
-                     "fill_color": "#dfe8f5", "fill_pitch": 6, "fill_level": 18, "fill_alpha": 70, "fill_blur": 70}),
+    ("soft_rings", {"background-color": "#2a3446", "gradient-to": "#10141c", "gradient-shape": "radial", "fill-pattern": "rings",
+                     "fill-color": "#dfe8f5", "fill-pitch": 6, "fill-level": 18, "fill-alpha": 70, "fill-blur": 70}),
     # translucent and rounded: the paint takes the corner and the opacity, and the ground shows through
-    ("rounded", {"background_color": "#d63a3a", "gradient_to": "#3a4fd6", "gradient_shape": "conic", "background_opacity": 55,
-                 "border_radius": "4mm", "border_width": 2, "border_color": "#ffffff"}),
+    ("rounded", {"background-color": "#d63a3a", "gradient-to": "#3a4fd6", "gradient-shape": "conic", "background-opacity": 55,
+                 "border-radius": "4mm", "border-width": 2, "border-color": "#ffffff"}),
 ]
 
 

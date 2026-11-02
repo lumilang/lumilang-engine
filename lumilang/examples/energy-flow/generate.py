@@ -35,7 +35,7 @@ def link(id_, peak, width, token):
     """One source's link into the house, listed before both elements it
     joins so it paints under them. `count` is the particle count at the
     TOP of the bound range, not a fixed number."""
-    return {"type": "line", "id": f"{id_}_link", "style": {"stroke_color": token, "stroke_width": width},
+    return {"type": "line", "id": f"{id_}_link", "style": {"stroke-color": token, "stroke-width": width},
             "route": {"from": f"{id_}.s", "to": "house.n"},
             "motion": {"kind": "flow", "count": 3,
                        "value": {"$": f"{id_}_w", "min": 0, "max": peak}}}
@@ -43,7 +43,7 @@ def link(id_, peak, width, token):
 
 def build_doc():
     styles = {
-        "node": {"background_color": "surface_2", "border_radius": "3mm", "padding": "2mm"},
+        "node": {"background-color": "surface-2", "border-radius": "3mm", "padding": "2mm"},
         "cap": {"color": "muted", "font": "caption"},
         "num": {"color": "fg", "font": "title"},
     }
@@ -53,8 +53,8 @@ def build_doc():
         "root": {
             # route_gap set once, inherited by everything inside.
             "type": "col", "width": "fill", "height": "fill",
-            "style": {"route_gap": "2.5mm", "padding": "3mm", "gap": "3mm"},
-            "justify": "space_between", "align": "center",
+            "style": {"route-gap": "2.5mm", "padding": "3mm", "gap": "3mm"},
+            "justify": "space-between", "align": "center",
             "children": links + [
                 # The row states its own height: a container whose height
                 # is its content and whose children fill it has nothing to
@@ -62,7 +62,7 @@ def build_doc():
                 {"type": "row", "width": "fill", "height": "14mm", "gap": "2mm",
                  "children": [source(i, label) for i, label, _, _, _ in SOURCES]},
                 {"type": "col", "id": "house", "width": "40mm",
-                 "style": {"background_color": "surface_3", "border_radius": "3mm", "padding": "2mm"},
+                 "style": {"background-color": "surface-3", "border-radius": "3mm", "padding": "2mm"},
                  "align": "center", "gap": "1mm",
                  "children": [{"type": "label", "class": "cap", "text": "House"},
                               {"type": "label", "class": "num",

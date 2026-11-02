@@ -3,31 +3,31 @@
   "id": "hac_material_climate_dial",
   "classes": {
     "m_card": {
-      "background_color": "surface_1",
-      "border_radius": "6mm",
+      "background-color": "surface-1",
+      "border-radius": "6mm",
       "padding": "2mm",
       "align": "start"
     },
     "m_seg": {
       "height": "9mm",
       "width": "fill",
-      "border_radius": "2mm",
+      "border-radius": "2mm",
       "align": "center",
       "justify": "center",
-      "background_color": "surface_3",
+      "background-color": "surface-3",
       "color": "fg",
       "while": [
         {
           "state": "checked",
-          "background_color": "accent",
-          "color": "on_accent",
-          "border_radius": "4mm",
+          "background-color": "accent",
+          "color": "on-accent",
+          "border-radius": "4mm",
           "duration": 200
         },
         {
           "state": "pressed",
-          "background_color": "outline",
-          "border_radius": "1mm",
+          "background-color": "outline",
+          "border-radius": "1mm",
           "duration": 0
         }
       ]
@@ -57,7 +57,7 @@
             "text": "The thumb is a rounded square at rest and a heat-coloured circle while held; modes as a connected group.",
             "style": { "font": "caption", "color": "fg" },
             "width": "fill",
-            "max_lines": 2
+            "max-lines": 2
           },
           {
             "type": "row",
@@ -96,13 +96,13 @@
                                 "min": 16,
                                 "max": 28,
                                 "step": 0.5,
-                                "min_angle": 135,
-                                "max_angle": 45
+                                "min-angle": 135,
+                                "max-angle": 45
                               },
                               "zone": { "ring": { "inner": "5mm" } },
                               "pressed": "dla.held"
                             },
-                            "on": { "drag_end": "dla.sp" },
+                            "on": { "drag-end": "dla.sp" },
                             "children": [
                               {
                                 "type": "arc",
@@ -111,12 +111,12 @@
                                 "at": [50, 50],
                                 "value": { "$": "dla.sp", "min": 16, "max": 28 },
                                 "style": {
-                                  "arc_width": "2.2mm",
-                                  "arc_color": "heat",
-                                  "track_color": "surface_3",
+                                  "arc-width": "2.2mm",
+                                  "arc-color": "heat",
+                                  "track-color": "surface-3",
                                   "from": 135,
                                   "to": 45,
-                                  "arc_knob": false
+                                  "arc-knob": false
                                 }
                               },
                               {
@@ -128,16 +128,16 @@
                                   "angle": { "expr": "135 + (dla.sp - 16) / 12 * 270" }
                                 },
                                 "style": {
-                                  "background_color": "fg",
-                                  "border_radius": "1.6mm",
-                                  "border_width": 2,
-                                  "border_color": "surface_1",
+                                  "background-color": "fg",
+                                  "border-radius": "1.6mm",
+                                  "border-width": 2,
+                                  "border-color": "surface-1",
                                   "while": [
                                     {
                                       "$": "dla.held",
                                       "eq": 1,
-                                      "background_color": "heat",
-                                      "border_radius": "2.3mm",
+                                      "background-color": "heat",
+                                      "border-radius": "2.3mm",
                                       "duration": 200
                                     }
                                   ]
@@ -220,7 +220,7 @@
                                         "alt": "fire",
                                         "tint": "fg",
                                         "style": {
-                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                          "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
                                         "checked": { "$": "dla.mode", "eq": 0 }
                                       }
@@ -242,7 +242,7 @@
                                         "alt": "thermostat-auto",
                                         "tint": "fg",
                                         "style": {
-                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                          "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
                                         "checked": { "$": "dla.mode", "eq": 1 }
                                       }
@@ -264,7 +264,7 @@
                                         "alt": "power",
                                         "tint": "fg",
                                         "style": {
-                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                          "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
                                         "checked": { "$": "dla.mode", "eq": 2 }
                                       }
@@ -313,13 +313,13 @@
                                 "min": 16,
                                 "max": 28,
                                 "step": 0.5,
-                                "min_angle": 135,
-                                "max_angle": 45
+                                "min-angle": 135,
+                                "max-angle": 45
                               },
                               "zone": { "ring": { "inner": "5mm" } },
                               "pressed": "dlb.held"
                             },
-                            "on": { "drag_end": "dlb.sp" },
+                            "on": { "drag-end": "dlb.sp" },
                             "children": [
                               {
                                 "type": "arc",
@@ -328,12 +328,12 @@
                                 "at": [50, 50],
                                 "value": { "$": "dlb.sp", "min": 16, "max": 28 },
                                 "style": {
-                                  "arc_width": "2.2mm",
-                                  "arc_color": "heat",
-                                  "track_color": "surface_3",
+                                  "arc-width": "2.2mm",
+                                  "arc-color": "heat",
+                                  "track-color": "surface-3",
                                   "from": 135,
                                   "to": 45,
-                                  "arc_knob": false
+                                  "arc-knob": false
                                 }
                               },
                               {
@@ -345,16 +345,16 @@
                                   "angle": { "expr": "135 + (dlb.sp - 16) / 12 * 270" }
                                 },
                                 "style": {
-                                  "background_color": "fg",
-                                  "border_radius": "1.6mm",
-                                  "border_width": 2,
-                                  "border_color": "surface_1",
+                                  "background-color": "fg",
+                                  "border-radius": "1.6mm",
+                                  "border-width": 2,
+                                  "border-color": "surface-1",
                                   "while": [
                                     {
                                       "$": "dlb.held",
                                       "eq": 1,
-                                      "background_color": "heat",
-                                      "border_radius": "2.3mm",
+                                      "background-color": "heat",
+                                      "border-radius": "2.3mm",
                                       "duration": 200
                                     }
                                   ]
@@ -437,7 +437,7 @@
                                         "alt": "fire",
                                         "tint": "fg",
                                         "style": {
-                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                          "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
                                         "checked": { "$": "dlb.mode", "eq": 0 }
                                       }
@@ -459,7 +459,7 @@
                                         "alt": "thermostat-auto",
                                         "tint": "fg",
                                         "style": {
-                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                          "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
                                         "checked": { "$": "dlb.mode", "eq": 1 }
                                       }
@@ -481,7 +481,7 @@
                                         "alt": "power",
                                         "tint": "fg",
                                         "style": {
-                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                          "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
                                         "checked": { "$": "dlb.mode", "eq": 2 }
                                       }

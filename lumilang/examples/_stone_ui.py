@@ -43,9 +43,9 @@ class Kit:
         self.top_lit = abs(self.toward[1]) >= abs(self.toward[0])   # the light is more above or below than beside
         self.near_first = (self.toward[1] < 0) if self.top_lit else (self.toward[0] < 0)   # the edge facing the light is the top or left one
         deep, bright = self.steps[max(0, floor - 1)], self.steps[min(len(self.steps) - 1, floor + 1)]
-        self.floor_look = ({"background_color": deep if self.near_first else bright, "gradient_to": bright if self.near_first else deep,
-                            "gradient_direction": "to_bottom" if self.top_lit else "to_right"}   # the floor is darkest under the edge the light is cut off by
-                           if floor_opacity >= 100 else {"background_color": self.shade, "opacity": floor_opacity})
+        self.floor_look = ({"background-color": deep if self.near_first else bright, "gradient-to": bright if self.near_first else deep,
+                            "gradient-direction": "to-bottom" if self.top_lit else "to-right"}   # the floor is darkest under the edge the light is cut off by
+                           if floor_opacity >= 100 else {"background-color": self.shade, "opacity": floor_opacity})
         self.cast = tuple(round(part, 2) for part in light.shadow(lift))   # where a raised key's shadow falls, in millimetres
         self.classes = {}
         self.dark_echo = mode == "light"   # a light stone shows a shadowed cut, a dark one a lit one
@@ -60,17 +60,17 @@ class Kit:
         total = (width, height)
         depth = self.depth
         near = (depth / 2 if self.toward[0] < 0 else width - depth / 2, depth / 2 if self.toward[1] < 0 else height - depth / 2)
-        self.classes["well_floor"] = {**self.floor_look, "border_radius": self.radius} if not self.ink else {
-            "background_color": "surface_1", "border_radius": self.radius, "border_width": 1, "border_color": "fg"}
+        self.classes["well_floor"] = {**self.floor_look, "border-radius": self.radius} if not self.ink else {
+            "background-color": "surface-1", "border-radius": self.radius, "border-width": 1, "border-color": "fg"}
         shapes = [put("well_floor", width / 2, height / 2, "100%", "100%", total)]
         if self.ink:   # paper in an ink edge: the shadowed edges thicken
-            self.classes["well_shade"] = {"background_color": "fg"}
+            self.classes["well_shade"] = {"background-color": "fg"}
             shapes += [put("well_shade", near[0], height / 2, depth, "100%", total), put("well_shade", width / 2, near[1], "100%", depth, total)]
         else:
-            self.classes["well_shade"] = {"background_color": self.shade, "opacity": 55}
-            self.classes["well_lip"] = {"background_color": self.lit, "opacity": 30}
+            self.classes["well_shade"] = {"background-color": self.shade, "opacity": 55}
+            self.classes["well_lip"] = {"background-color": self.lit, "opacity": 30}
             brim = depth * 0.6
-            self.classes["well_haze"] = {"background_color": self.shade, "opacity": 16}
+            self.classes["well_haze"] = {"background-color": self.shade, "opacity": 16}
             haze = depth * 2.4   # the fainter, wider fall-off behind the core of the shadow: softer, not longer
             haze_at = (haze / 2 if self.toward[0] < 0 else width - haze / 2, haze / 2 if self.toward[1] < 0 else height - haze / 2)
             shapes += [put("well_haze", haze_at[0], height / 2, haze, "100%", total), put("well_haze", width / 2, haze_at[1], "100%", haze, total),
@@ -87,9 +87,9 @@ class Kit:
         total = (diameter, diameter)
         away = (-self.toward[0], -self.toward[1])
         depth = self.depth
-        self.classes["basin_lip"] = {"background_color": self.lit, "opacity": 30, "border_radius": 256}
-        self.classes["basin_shade"] = {"background_color": self.shade, "opacity": 55, "border_radius": 256}
-        self.classes["basin_floor"] = {**({key: value for key, value in self.floor_look.items() if key != "opacity"}), "border_radius": 256} if not self.ink else {"background_color": "surface_1", "border_radius": 256}
+        self.classes["basin_lip"] = {"background-color": self.lit, "opacity": 30, "border-radius": 256}
+        self.classes["basin_shade"] = {"background-color": self.shade, "opacity": 55, "border-radius": 256}
+        self.classes["basin_floor"] = {**({key: value for key, value in self.floor_look.items() if key != "opacity"}), "border-radius": 256} if not self.ink else {"background-color": "surface-1", "border-radius": 256}
         centre = diameter / 2
         shapes = [put("basin_shade", centre, centre, diameter, diameter, total),
                   put("basin_floor", centre + away[0] * depth / 2, centre + away[1] * depth / 2, diameter - depth, diameter - depth, total)]
@@ -103,22 +103,22 @@ class Kit:
         pressed = lambda **look: {"while": [{"state": "pressed", **look}]}
         classes = self.classes
         if self.ink:
-            classes[f"{prefix}_face"] = {"background_color": "surface_1", "border_width": 1, "border_color": "fg", "border_radius": corner, **pressed(background_color="fg")}
-            classes[f"{prefix}_cast"] = {"background_color": "fg", "border_radius": corner, **pressed(opacity=0)}
-            classes[f"{prefix}_face_in"] = {**classes[f"{prefix}_face"], "border_width": 5}   # pushed in: the frame thickens; pressed: the face goes to ink
+            classes[f"{prefix}_face"] = {"background-color": "surface-1", "border-width": 1, "border-color": "fg", "border-radius": corner, **pressed(**{"background-color": "fg"})}
+            classes[f"{prefix}_cast"] = {"background-color": "fg", "border-radius": corner, **pressed(opacity=0)}
+            classes[f"{prefix}_face_in"] = {**classes[f"{prefix}_face"], "border-width": 5}   # pushed in: the frame thickens; pressed: the face goes to ink
             return
         rank = self.steps.index(self.face)
         sunk = self.steps[rank - 1]
-        ramp = {"gradient_to": sunk if self.near_first else self.face, "background_color": self.face if self.near_first else sunk,   # lighter on the side the light comes from
-                "gradient_direction": "to_bottom" if self.top_lit else "to_right"}
-        classes[f"{prefix}_cast"] = {"background_color": self.shade, "opacity": 45, "border_radius": corner, **pressed(opacity=0)}
-        classes[f"{prefix}_halo"] = {"background_color": self.shade, "opacity": 16, "border_radius": corner, **pressed(opacity=0)}
-        classes[f"{prefix}_dark"] = {"background_color": self.darker, "border_radius": corner, **pressed(background_color=self.lighter)}
-        classes[f"{prefix}_lit"] = {"background_color": self.lighter, "border_radius": corner, **pressed(background_color=self.darker)}
-        classes[f"{prefix}_face"] = {**ramp, "border_radius": corner, **pressed(background_color=sunk)}
-        classes[f"{prefix}_dark_in"] = {"background_color": self.lighter, "border_radius": corner}
-        classes[f"{prefix}_lit_in"] = {"background_color": self.darker, "border_radius": corner}
-        classes[f"{prefix}_face_in"] = {"background_color": sunk, "border_radius": corner, "fill_grain": 4, "fill_seed": 3}
+        ramp = {"gradient-to": sunk if self.near_first else self.face, "background-color": self.face if self.near_first else sunk,   # lighter on the side the light comes from
+                "gradient-direction": "to-bottom" if self.top_lit else "to-right"}
+        classes[f"{prefix}_cast"] = {"background-color": self.shade, "opacity": 45, "border-radius": corner, **pressed(opacity=0)}
+        classes[f"{prefix}_halo"] = {"background-color": self.shade, "opacity": 16, "border-radius": corner, **pressed(opacity=0)}
+        classes[f"{prefix}_dark"] = {"background-color": self.darker, "border-radius": corner, **pressed(**{"background-color": self.lighter})}
+        classes[f"{prefix}_lit"] = {"background-color": self.lighter, "border-radius": corner, **pressed(**{"background-color": self.darker})}
+        classes[f"{prefix}_face"] = {**ramp, "border-radius": corner, **pressed(**{"background-color": sunk})}
+        classes[f"{prefix}_dark_in"] = {"background-color": self.lighter, "border-radius": corner}
+        classes[f"{prefix}_lit_in"] = {"background-color": self.darker, "border-radius": corner}
+        classes[f"{prefix}_face_in"] = {"background-color": sunk, "border-radius": corner, "fill-grain": 4, "fill-seed": 3}
 
     def slab(self, width, height, text, font="label", state=None, **more):
         """A raised key `width` x `height` mm, tappable: the box is the touch target and the key stands inside it, lit on the edges that
@@ -153,7 +153,7 @@ class Kit:
         if state:   # pushed in: a second set of shapes shown while `state` holds and the raised one while it does not, one condition each
             down = [put(f"{prefix}_face_in", *centre, face_width, face_height, total)]
             if not self.ink:
-                self.classes["inlay"] = {"background_color": "light", "border_radius": 256}
+                self.classes["inlay"] = {"background-color": "light", "border-radius": 256}
                 down = [put(f"{prefix}_dark_in", centre[0] - toward_x * bevel / 2, centre[1] - toward_y * bevel / 2, face_width, face_height, total),
                         put(f"{prefix}_lit_in", centre[0] + toward_x * (bevel / 2 + 0.15), centre[1] + toward_y * (bevel / 2 + 0.15), face_width - 0.3, face_height - 0.3, total),
                         put(f"{prefix}_face_in", *centre, face_width - bevel, face_height - bevel, total),

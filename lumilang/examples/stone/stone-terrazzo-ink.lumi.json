@@ -3,18 +3,18 @@
   "id": "stone_kitchen",
   "classes": {
     "cap": { "font": "caption", "color": "fg" },
-    "chip_a": { "background_color": "fg", "fill_color": "fg", "border_radius": "0.3mm" },
-    "chip_b": { "background_color": "muted", "fill_color": "muted", "border_radius": "0.3mm" },
-    "chip_d": { "background_color": "heat", "fill_color": "heat", "border_radius": "0.3mm" },
-    "brass": { "stroke_color": "light", "stroke_width": "0.7mm" },
+    "chip_a": { "background-color": "fg", "fill-color": "fg", "border-radius": "0.3mm" },
+    "chip_b": { "background-color": "muted", "fill-color": "muted", "border-radius": "0.3mm" },
+    "chip_d": { "background-color": "heat", "fill-color": "heat", "border-radius": "0.3mm" },
+    "brass": { "stroke-color": "light", "stroke-width": "0.7mm" },
     "none": { "opacity": 0 },
     "well_floor": {
-      "background_color": "surface_1",
-      "border_radius": "0.4mm",
-      "border_width": 1,
-      "border_color": "fg"
+      "background-color": "surface-1",
+      "border-radius": "0.4mm",
+      "border-width": 1,
+      "border-color": "fg"
     },
-    "well_shade": { "background_color": "fg" }
+    "well_shade": { "background-color": "fg" }
   },
   "root": {
     "type": "box",
@@ -29,7 +29,7 @@
         "at": [50, 50],
         "padding": 0,
         "cache": true,
-        "style": { "background_color": "bg", "fill_grain": 6, "fill_seed": 5 },
+        "style": { "background-color": "bg", "fill-grain": 6, "fill-seed": 5 },
         "children": [
           {
             "type": "shapes",
@@ -510,8 +510,8 @@
                                 "width": "35.1mm",
                                 "height": "13.1mm",
                                 "style": {
-                                  "background_color": "fg",
-                                  "border_radius": "0.4mm",
+                                  "background-color": "fg",
+                                  "border-radius": "0.4mm",
                                   "while": [{ "state": "pressed", "opacity": 0 }]
                                 }
                               },
@@ -521,11 +521,11 @@
                                 "width": "35.1mm",
                                 "height": "13.1mm",
                                 "style": {
-                                  "background_color": "surface_1",
-                                  "border_width": 1,
-                                  "border_color": "fg",
-                                  "border_radius": "0.4mm",
-                                  "while": [{ "state": "pressed", "background_color": "fg" }]
+                                  "background-color": "surface-1",
+                                  "border-width": 1,
+                                  "border-color": "fg",
+                                  "border-radius": "0.4mm",
+                                  "while": [{ "state": "pressed", "background-color": "fg" }]
                                 }
                               }
                             ]
@@ -544,11 +544,11 @@
                                 "width": "35.1mm",
                                 "height": "13.1mm",
                                 "style": {
-                                  "background_color": "surface_1",
-                                  "border_width": 5,
-                                  "border_color": "fg",
-                                  "border_radius": "0.4mm",
-                                  "while": [{ "state": "pressed", "background_color": "fg" }]
+                                  "background-color": "surface-1",
+                                  "border-width": 5,
+                                  "border-color": "fg",
+                                  "border-radius": "0.4mm",
+                                  "while": [{ "state": "pressed", "background-color": "fg" }]
                                 }
                               }
                             ]

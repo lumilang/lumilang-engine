@@ -14,7 +14,7 @@
         "at": [50, 50],
         "padding": 0,
         "cache": true,
-        "style": { "background_color": "bg" },
+        "style": { "background-color": "bg" },
         "children": []
       },
       {
@@ -67,14 +67,14 @@
                 "text": { "$": "title" },
                 "style": { "font": "label", "color": "fg" },
                 "reserve": "Blue in Green",
-                "text_align": "center"
+                "text-align": "center"
               },
               {
                 "type": "label",
                 "text": { "$": "artist" },
                 "style": { "font": "caption", "color": "muted" },
                 "reserve": "Miles Davis",
-                "text_align": "center"
+                "text-align": "center"
               }
             ],
             "hidden": true,
@@ -85,7 +85,7 @@
             "width": "46mm",
             "height": "30mm",
             "padding": 0,
-            "style": { "background_color": "surface_1", "border_radius": "4mm" },
+            "style": { "background-color": "surface-1", "border-radius": "4mm" },
             "children": [
               {
                 "type": "col",
@@ -105,10 +105,10 @@
                     "justify": "center",
                     "gap": 0,
                     "style": {
-                      "background_color": "surface_1",
-                      "border_radius": "2mm",
-                      "border_width": 1,
-                      "border_color": "outline"
+                      "background-color": "surface-1",
+                      "border-radius": "2mm",
+                      "border-width": 1,
+                      "border-color": "outline"
                     },
                     "children": [
                       {
@@ -116,14 +116,14 @@
                         "text": { "$": "title" },
                         "style": { "font": "label", "color": "fg" },
                         "reserve": "Blue in Green",
-                        "text_align": "center"
+                        "text-align": "center"
                       },
                       {
                         "type": "label",
                         "text": { "$": "artist" },
                         "style": { "font": "caption", "color": "muted" },
                         "reserve": "Miles Davis",
-                        "text_align": "center"
+                        "text-align": "center"
                       }
                     ],
                     "id": "now_playing",
@@ -177,7 +177,7 @@
                               "else": "mdi:play"
                             },
                             "alt": "play or pause",
-                            "tint": { "$": "playing", "eq": 1, "then": "on_accent", "else": "fg" }
+                            "tint": { "$": "playing", "eq": 1, "then": "on-accent", "else": "fg" }
                           }
                         ]
                       },
@@ -209,10 +209,10 @@
                 "height": "100%",
                 "padding": 0,
                 "style": {
-                  "background_opacity": 0,
-                  "border_width": 1,
-                  "border_color": "outline",
-                  "border_radius": "4mm",
+                  "background-opacity": 0,
+                  "border-width": 1,
+                  "border-color": "outline",
+                  "border-radius": "4mm",
                   "opacity": 70
                 }
               }
@@ -236,34 +236,34 @@
   },
   "classes": {
     "platter_off": {
-      "background_color": "surface_2",
-      "border_radius": "3.5mm",
-      "border_width": 1,
-      "border_color": "outline",
+      "background-color": "surface-2",
+      "border-radius": "3.5mm",
+      "border-width": 1,
+      "border-color": "outline",
       "color": "fg",
-      "while": [{ "state": "pressed", "opacity": 60, "border_color": "fg" }],
+      "while": [{ "state": "pressed", "opacity": 60, "border-color": "fg" }],
       "align": "center",
       "justify": "center"
     },
     "platter_on": {
-      "background_color": "accent",
-      "border_radius": "3.5mm",
-      "border_width": 1,
-      "border_color": "accent",
-      "color": "on_accent",
-      "while": [{ "state": "pressed", "opacity": 60, "border_color": "fg" }],
+      "background-color": "accent",
+      "border-radius": "3.5mm",
+      "border-width": 1,
+      "border-color": "accent",
+      "color": "on-accent",
+      "while": [{ "state": "pressed", "opacity": 60, "border-color": "fg" }],
       "align": "center",
       "justify": "center"
     },
     "speaker_idle": {
-      "background_color": "surface_2",
-      "border_width": 1,
-      "border_color": "outline"
+      "background-color": "surface-2",
+      "border-width": 1,
+      "border-color": "outline"
     },
     "speaker_lit": {
-      "background_color": "surface_2",
-      "border_width": 1,
-      "border_color": "outline"
+      "background-color": "surface-2",
+      "border-width": 1,
+      "border-color": "outline"
     }
   }
 }

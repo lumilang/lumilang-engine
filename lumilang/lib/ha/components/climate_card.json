@@ -56,7 +56,7 @@
         "type": "row",
         "class": "panel",
         "width": "fill",
-        "justify": "space_between",
+        "justify": "space-between",
         "align": "center",
         "children": [
           {
@@ -82,7 +82,7 @@
                   "max": { "param": "hi" },
                   "step": { "param": "step" }
                 },
-                "text_align": "end"
+                "text-align": "end"
               },
               { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
             ],
@@ -105,7 +105,7 @@
         "width": "fill",
         "gap": "2mm",
         "align": "center",
-        "justify": "space_between",
+        "justify": "space-between",
         "children": [
           {
             "type": "row",

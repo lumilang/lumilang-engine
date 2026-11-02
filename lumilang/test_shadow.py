@@ -34,14 +34,14 @@ def kernel(write):
 
 
 SHADOWS = {
-    "card": {"background_color": "#f4f6fa", "border_radius": 14, "shadow_y": 5, "shadow_blur": 9, "shadow_opacity": 45, "shadow_color": "#1c2433"},
-    "disc": {"background_color": "#f4f6fa", "border_radius": 30, "shadow_x": 4, "shadow_y": 4, "shadow_blur": 6, "shadow_spread": 1, "shadow_color": "#202020"},
-    "pill": {"background_color": "#f4f6fa", "border_radius": 12, "shadow_blur": 4, "shadow_color": "#000000", "shadow_opacity": 70},
-    "glow": {"background_color": "#ffd060", "border_radius": 20, "shadow_blur": 14, "shadow_spread": 3, "shadow_color": "#ff9020", "shadow_opacity": 80},
-    "tight": {"background_color": "#f4f6fa", "shadow_blur": 0, "shadow_x": 3, "shadow_y": 3, "shadow_color": "#000000"},
-    "hand": {"fill_color": "#ffffff", "shadow_x": 5, "shadow_y": 5, "shadow_blur": 5, "shadow_opacity": 80, "shadow_color": "#000000"},
-    "stroke": {"stroke_color": "#ffffff", "stroke_width": 4, "shadow_x": 3, "shadow_y": 4, "shadow_blur": 4, "shadow_color": "#000000"},
-    "off": {"background_color": "#f4f6fa", "shadow_blur": 9, "shadow_y": 5, "shadow_opacity": 0},
+    "card": {"background-color": "#f4f6fa", "border-radius": 14, "shadow-y": 5, "shadow-blur": 9, "shadow-opacity": 45, "shadow-color": "#1c2433"},
+    "disc": {"background-color": "#f4f6fa", "border-radius": 30, "shadow-x": 4, "shadow-y": 4, "shadow-blur": 6, "shadow-spread": 1, "shadow-color": "#202020"},
+    "pill": {"background-color": "#f4f6fa", "border-radius": 12, "shadow-blur": 4, "shadow-color": "#000000", "shadow-opacity": 70},
+    "glow": {"background-color": "#ffd060", "border-radius": 20, "shadow-blur": 14, "shadow-spread": 3, "shadow-color": "#ff9020", "shadow-opacity": 80},
+    "tight": {"background-color": "#f4f6fa", "shadow-blur": 0, "shadow-x": 3, "shadow-y": 3, "shadow-color": "#000000"},
+    "hand": {"fill-color": "#ffffff", "shadow-x": 5, "shadow-y": 5, "shadow-blur": 5, "shadow-opacity": 80, "shadow-color": "#000000"},
+    "stroke": {"stroke-color": "#ffffff", "stroke-width": 4, "shadow-x": 3, "shadow-y": 4, "shadow-blur": 4, "shadow-color": "#000000"},
+    "off": {"background-color": "#f4f6fa", "shadow-blur": 9, "shadow-y": 5, "shadow-opacity": 0},
 }
 
 
@@ -57,7 +57,7 @@ def every_kind(moved=0):
             {"type": "row", "width": "fill", "height": 70, "gap": 14, "children": [box("glow", 40, 40), box("tight", 40, 40), needle, label]},
             {"type": "row", "width": "fill", "height": 100, "gap": 14, "children": [group, box("off", 40, 40)]}]
     return {"lumilang": 1, "id": "shadows", "classes": SHADOWS,
-            "root": {"type": "col", "width": "fill", "height": "fill", "gap": 6, "style": {"background_color": "#c8ccd4"}, "children": rows}}
+            "root": {"type": "col", "width": "fill", "height": "fill", "gap": 6, "style": {"background-color": "#c8ccd4"}, "children": rows}}
 
 
 def bands(scratch):
@@ -70,7 +70,7 @@ def bands(scratch):
             if draw(scratch, doc, f"band{lines}{size}", size, "--band", str(lines)) != whole:
                 fail(f"a draw buffer of {lines} lines differs from the whole draw at {size}")
     plain = json.loads(json.dumps(doc))
-    plain["classes"] = {name: {key: value for key, value in body.items() if not key.startswith("shadow_")} for name, body in SHADOWS.items()}
+    plain["classes"] = {name: {key: value for key, value in body.items() if not key.startswith("shadow-")} for name, body in SHADOWS.items()}
     if draw(scratch, plain, "plain", "240x240") == draw(scratch, doc, "whole240x240", "240x240"):
         fail("the shadows draw nothing")
 
@@ -97,7 +97,7 @@ def patched(scratch):
 
 def swapped(scratch):
     """A state that swaps the class a node wears takes its shadow away and gives it back."""
-    classes = {"lit": {**SHADOWS["card"], "background_color": "#f4f6fa"}, "dim": {"background_color": "#f4f6fa", "border_radius": 14}}
+    classes = {"lit": {**SHADOWS["card"], "background-color": "#f4f6fa"}, "dim": {"background-color": "#f4f6fa", "border-radius": 14}}
     node = {"type": "box", "width": 90, "height": 90, "at": [50, 50], "class": [{"$": "on", "eq": 1, "then": "lit", "else": "dim"}]}
     doc = {"lumilang": 1, "id": "swap", "classes": classes, "root": {"type": "box", "width": "fill", "height": "fill", "children": [node]}}
     for first, last in ((1, 0), (0, 1)):
@@ -112,18 +112,18 @@ def swapped(scratch):
 
 
 def defaults(scratch):
-    classes = {"plain": {"background_color": "#f4f6fa", "border_radius": 14}, "off": {**SHADOWS["off"], "border_radius": 14}}
+    classes = {"plain": {"background-color": "#f4f6fa", "border-radius": 14}, "off": {**SHADOWS["off"], "border-radius": 14}}
     plain = {"lumilang": 1, "id": "d", "classes": classes, "root": {"type": "col", "width": "fill", "height": "fill", "children": [box("plain", 60, 60)]}}
     off = json.loads(json.dumps(plain))
     off["root"]["children"] = [box("off", 60, 60)]
     if draw(scratch, plain, "d_plain", "240x240") != draw(scratch, off, "d_off", "240x240"):
         fail("a shadow of opacity 0 changes the picture")
     inline = json.loads(json.dumps(plain))   # no class states a shadow: the node's own style still does
-    inline["root"]["children"] = [{**box("plain", 60, 60), "style": {"shadow_blur": 9, "shadow_y": 4}}]
+    inline["root"]["children"] = [{**box("plain", 60, 60), "style": {"shadow-blur": 9, "shadow-y": 4}}]
     if draw(scratch, inline, "d_inline", "240x240") == draw(scratch, plain, "d_plain", "240x240"):
         fail("a shadow stated in a node's own style draws nothing")
     nine = json.loads(json.dumps(plain))
-    nine["classes"]["plain"]["shadow_blur"] = 9
+    nine["classes"]["plain"]["shadow-blur"] = 9
     if draw(scratch, nine, "d_nine", "240x240") == draw(scratch, plain, "d_plain", "240x240"):
         fail("a stated blur draws nothing")
 
@@ -133,26 +133,26 @@ def mono(scratch):
 
 
 def refused(scratch):
-    bad = {"lumilang": 1, "id": "r", "classes": {"f": {"background_color": "#000000", "shadow_blur": 99}}, "root": box("f", 40, 40)}
+    bad = {"lumilang": 1, "id": "r", "classes": {"f": {"background-color": "#000000", "shadow-blur": 99}}, "root": box("f", 40, 40)}
     src = scratch / "bad.lumi.json"
     src.write_text(json.dumps(bad))
     if subprocess.run([str(LUMILANGCHECK), str(src)], capture_output=True, text=True).returncode == 0:
-        fail("lumilangcheck accepts shadow_blur 99")
-    ticks = {"lumilang": 1, "id": "r", "classes": {"f": {"shadow_blur": 9}}, "root": {"type": "line", "class": "f", "width": 40, "height": 40,
+        fail("lumilangcheck accepts shadow-blur 99")
+    ticks = {"lumilang": 1, "id": "r", "classes": {"f": {"shadow-blur": 9}}, "root": {"type": "line", "class": "f", "width": 40, "height": 40,
              "ticks": {"count": 8, "inner": 30, "outer": 45}}}
     src.write_text(json.dumps(ticks))
     if subprocess.run([str(LUMILANGCHECK), str(src)], capture_output=True, text=True).returncode == 0:
         fail("lumilangcheck accepts a shadow on ticks")
-    good = {**bad, "classes": {"f": {"background_color": "#000000", "shadow_blur": 9}}}
+    good = {**bad, "classes": {"f": {"background-color": "#000000", "shadow-blur": 9}}}
     src.write_text(json.dumps(good))
     if subprocess.run([str(LUMILANGCHECK), str(src)], capture_output=True, text=True).returncode:
-        fail("lumilangcheck refuses shadow_blur 9")
+        fail("lumilangcheck refuses shadow-blur 9")
 
 
 def lines(scratch):
     """A line casts the capsule of its two points, as much sideways as down; ticks and a polyline cast none, said once; an outline of 16 points casts."""
-    shadow = {"shadow_blur": 6, "shadow_color": "#000000", "shadow_opacity": 100}
-    page = {"stroke_color": "#ffffff", "stroke_width": 4}
+    shadow = {"shadow-blur": 6, "shadow-color": "#000000", "shadow-opacity": 100}
+    page = {"stroke-color": "#ffffff", "stroke-width": 4}
 
     def line_doc(extra, shadowed=True):
         node = {"type": "line", "class": "f", "width": 100, "height": 100, "at": [50, 50], **extra}
@@ -194,7 +194,7 @@ def without(scratch):
     build = subprocess.run([sys.executable, str(HERE / "render_harness" / "build.py"), "--shadow", "0"], capture_output=True, text=True)
     if build.returncode or not executable.exists():
         return fail(f"render_harness --shadow 0 does not build:\n{build.stderr[-400:]}")
-    plain = {"lumilang": 1, "id": "w", "classes": {"plain": {"background_color": "#f4f6fa", "border_radius": 14}},
+    plain = {"lumilang": 1, "id": "w", "classes": {"plain": {"background-color": "#f4f6fa", "border-radius": 14}},
              "root": {"type": "col", "width": "fill", "height": "fill", "children": [box("plain", 60, 60)]}}
     if draw(scratch, plain, "w_full", "240x240") != draw(scratch, plain, "w_none", "240x240", executable=executable):
         fail("an image built without shadows draws a document of none differently")

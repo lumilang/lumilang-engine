@@ -2,15 +2,15 @@
   "lumilang": 1,
   "id": "instrument_radar",
   "classes": {
-    "ring": { "stroke_color": "#2a8a4c", "stroke_width": 1 },
-    "rim": { "stroke_color": "#2f9a55", "stroke_width": "0.4mm" },
-    "trail0": { "fill_color": "#3fd476", "opacity": 70 },
-    "trail1": { "fill_color": "#3fd476", "opacity": 45 },
-    "trail2": { "fill_color": "#3fd476", "opacity": 25 },
-    "trail3": { "fill_color": "#3fd476", "opacity": 12 },
-    "blip_hot": { "fill_color": "#d9ffe6" },
-    "blip_warm": { "fill_color": "#3fd476" },
-    "blip_dim": { "fill_color": "#1f6b3a" },
+    "ring": { "stroke-color": "#2a8a4c", "stroke-width": 1 },
+    "rim": { "stroke-color": "#2f9a55", "stroke-width": "0.4mm" },
+    "trail0": { "fill-color": "#3fd476", "opacity": 70 },
+    "trail1": { "fill-color": "#3fd476", "opacity": 45 },
+    "trail2": { "fill-color": "#3fd476", "opacity": 25 },
+    "trail3": { "fill-color": "#3fd476", "opacity": 12 },
+    "blip_hot": { "fill-color": "#d9ffe6" },
+    "blip_warm": { "fill-color": "#3fd476" },
+    "blip_dim": { "fill-color": "#1f6b3a" },
     "cap": { "font": "caption", "color": "#8fd4a6" },
     "lit": { "color": "#d9ffe6" }
   },
@@ -19,7 +19,7 @@
     "width": "fill",
     "height": "fill",
     "gap": 0,
-    "style": { "background_color": "#04140a" },
+    "style": { "background-color": "#04140a" },
     "when": { "portrait": { "type": "col" } },
     "children": [
       {
@@ -78,7 +78,7 @@
                       }
                     ],
                     "rotate": { "expr": "i * 30" },
-                    "style": { "stroke_color": "#2f9a55", "stroke_width": "0.3mm" }
+                    "style": { "stroke-color": "#2f9a55", "stroke-width": "0.3mm" }
                   }
                 ]
               },
@@ -123,7 +123,7 @@
                   }
                 ],
                 "rotate": { "expr": "g.uptime * 0.09" },
-                "style": { "stroke_color": "#9dffbf", "stroke_width": "0.5mm" }
+                "style": { "stroke-color": "#9dffbf", "stroke-width": "0.5mm" }
               },
               {
                 "_doc": "A diamond per target; it flares as the beam passes, then dims for the rest of the turn.",

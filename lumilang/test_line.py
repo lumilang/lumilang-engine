@@ -76,10 +76,10 @@ def render(tmp, name, document, state=None, again=None, extra=()):
 
 # (name, style class, SAME as the bare line?)
 CASES = [
-    ("color_default", {"stroke_color": "outline"}, True),
-    ("color_changed", {"stroke_color": "danger"}, False),
-    ("width_default", {"stroke_width": 2}, True),
-    ("width_thick", {"stroke_width": 10}, False),
+    ("color_default", {"stroke-color": "outline"}, True),
+    ("color_changed", {"stroke-color": "danger"}, False),
+    ("width_default", {"stroke-width": 2}, True),
+    ("width_thick", {"stroke-width": 10}, False),
 ]
 
 
@@ -197,13 +197,13 @@ def doc_trend(count=8):
     """A trend: the fourth alternative, its own point count read from the
     document rather than the schema's worst case. @req UI-32"""
     node = {"type": "line", "id": "tr", "width": 100, "height": 60,
-            "poc_trend": {"value": {"$": "reading"}, "count": count,
+            "poc-trend": {"value": {"$": "reading"}, "count": count,
                       "min": 0, "max": 100}}
     return box_doc(node, "trend_probe", h=60)
 
 
 def test_trend(tmp):
-    """Every `poc_trend.count` the schema allows (2..32) must actually draw -
+    """Every `poc-trend.count` the schema allows (2..32) must actually draw -
     not just the small end line_draw_t used to pay for regardless: 32 is
     now this node's own allocation, not a slice of a 32-wide array every
     line got whether it needed it or not. 33 (one past the schema's own
@@ -216,10 +216,10 @@ def test_trend(tmp):
         src.write_text(json.dumps(doc_trend(count)))
         r = pixelrun.draw("--doc", str(src), "--png", str(tmp / name), "--no-tree")
         if r.returncode != 0:
-            fail(f"{name}: harness refused a schema-legal poc_trend.count:\n"
+            fail(f"{name}: harness refused a schema-legal poc-trend.count:\n"
                  f"{r.stdout}\n{r.stderr}")
         elif "not drawn" in r.stderr:
-            fail(f"{name}: a schema-legal poc_trend.count {count} was not "
+            fail(f"{name}: a schema-legal poc-trend.count {count} was not "
                  f"drawn: {r.stderr.strip()}")
         sendable(tmp, name, doc_trend(count))
 
@@ -227,11 +227,11 @@ def test_trend(tmp):
     too_many.write_text(json.dumps(doc_trend(33)))
     r = pixelrun.draw("--doc", str(too_many), "--png", str(tmp / "trend_toomany"), "--no-tree")
     if "not drawn" not in r.stderr:
-        fail("poc_trend.count 33 is above the schema maximum (32) and the "
+        fail("poc-trend.count 33 is above the schema maximum (32) and the "
              "renderer's own defensive clamp must refuse it too")
     r = pixelrun.lumilangcheck(too_many)
     if r.returncode != 1:
-        fail("`poc_trend.count` 33 is above the maximum (schema 2..32) and "
+        fail("`poc-trend.count` 33 is above the maximum (schema 2..32) and "
              "lumilangcheck must refuse it")
 
 
@@ -244,7 +244,7 @@ def doc_route(bw=20):
     b = {"type": "box", "id": "b", "width": bw, "height": 20}
     line = {"type": "line", "id": "rt", "route": {"from": "a.e", "to": "b.w"}}
     return {"lumilang": 1, "id": "route_probe",
-            "root": {"type": "row", "width": 200, "height": 100, "justify": "space_between",
+            "root": {"type": "row", "width": 200, "height": 100, "justify": "space-between",
                      "align": "center", "children": [line, a, b]}}
 
 
@@ -312,9 +312,9 @@ def test_point_index(scratch):
 
 def doc_fill(points, fill_color="danger", line_color="outline", w=80, h=80):
     node = {"type": "polygon", "id": "ln", "width": w, "height": h, "points": points, "class": "probe"}
-    style = {"stroke_color": line_color}
+    style = {"stroke-color": line_color}
     if fill_color is not None:
-        style["fill_color"] = fill_color
+        style["fill-color"] = fill_color
     return box_doc(node, "fill_probe", w=w, h=h, styles={"probe": style})
 
 
@@ -326,7 +326,7 @@ NOTCH = [[0, 0], [100, 0], [100, 100], [50, 50], [0, 100]]
 
 
 def test_fill_general(tmp):
-    """`fill_color` fills whatever polygon the array's own points describe
+    """`fill-color` fills whatever polygon the array's own points describe
     - proven on a triangle and a concave notch, neither flat-bottomed or
     wavy-topped, so this is not secretly still the tank's own shape.
     @req UI-43"""
@@ -338,8 +338,8 @@ def test_fill_general(tmp):
     if None in (stroke_only, filled, notch):
         return
     if stroke_only == filled:
-        fail("`fill_color` set on a closed triangle drew the same "
-             "framebuffer as no `fill_color` at all; the fill is not "
+        fail("`fill-color` set on a closed triangle drew the same "
+             "framebuffer as no `fill-color` at all; the fill is not "
              "reading the class")
     if filled == notch:
         fail("a triangle and a concave notch-shaped polygon filled to the "
@@ -348,7 +348,7 @@ def test_fill_general(tmp):
 
 
 def test_fill_decoupled_color(tmp):
-    """`fill_color` and `stroke_color` must be independently readable -
+    """`fill-color` and `stroke-color` must be independently readable -
     UI-43's first-draft `poc_fill` boolean always painted both with one
     colour. @req UI-43"""
     same = render(tmp, "fill_same_color",
@@ -359,8 +359,8 @@ def test_fill_decoupled_color(tmp):
     if same is None or diff is None:
         return
     if same == diff:
-        fail("fill_color='danger'/line_color='ok' drew the same "
-             "framebuffer as fill_color='danger'/line_color='danger'; the "
+        fail("fill-color='danger'/line_color='ok' drew the same "
+             "framebuffer as fill-color='danger'/line_color='danger'; the "
              "stroke and fill colours are not independent")
 
 
@@ -398,15 +398,15 @@ def same(tmp, name, a, b, why):
 def test_polygon(tmp):
     """A line never fills; a polygon always does, and strokes a closed
     outline only when its class states one. @req UI-50"""
-    fills = {"f": {"fill_color": "danger"}}
+    fills = {"f": {"fill-color": "danger"}}
     same(tmp, "line_never_fills", shape_doc(shape("line", TRI, "f"), styles=fills),
-         shape_doc(shape("line", TRI)), "a line whose class carries `fill_color` drew a fill")
+         shape_doc(shape("line", TRI)), "a line whose class carries `fill-color` drew a fill")
     bare = render(tmp, "polygon_bare", shape_doc(shape("polygon", TRI)))
     empty = render(tmp, "polygon_empty", shape_doc({"type": "box", "width": 100, "height": 100}))
     if bare is not None and bare == empty:
         fail("a polygon with no class drew nothing: it must fill by default")
-    styles = {"f": {"fill_color": "danger"}, "fo": {"fill_color": "danger", "stroke_color": "ok"},
-              "o": {"stroke_color": "ok"}}
+    styles = {"f": {"fill-color": "danger"}, "fo": {"fill-color": "danger", "stroke-color": "ok"},
+              "o": {"stroke-color": "ok"}}
     filled = render(tmp, "polygon_filled", shape_doc(shape("polygon", TRI, "f"), styles=styles))
     outlined, _ = same(tmp, "polygon_closes",
                        shape_doc(shape("polygon", TRI, "fo"), styles=styles),
@@ -414,7 +414,7 @@ def test_polygon(tmp):
                                  shape("line", TRI + TRI[:1], "o"), styles=styles),
                        "a polygon's outline is not the closed stroke last point to first")
     if filled is not None and filled == outlined:
-        fail("a polygon whose class states `stroke_color` drew no outline")
+        fail("a polygon whose class states `stroke-color` drew no outline")
 
 
 def colours(tmp, name):
@@ -426,7 +426,7 @@ def colours(tmp, name):
 def test_triangle(tmp):
     """Every polygon fills in one pass with soft edges, inside a clipping box too, which still cuts its corners;
     a repeated fourth point draws the same. @req UI-48 @req UI-50 @req UI-93"""
-    styles = {"f": {"fill_color": "danger"}, "round": {"border_radius": 20, "clip": True}}
+    styles = {"f": {"fill-color": "danger"}, "round": {"border-radius": 20, "clip": True}}
     quad = TRI + TRI[-1:]
     square = [[0, 0], [100, 0], [100, 100], [0, 100]]
     boxed = {"type": "box", "width": 100, "height": 100, "class": "round"}
@@ -481,7 +481,7 @@ def test_seam(tmp):
     """Polygons of one group that share an edge show no seam: two same-coloured triangles, opaque or translucent,
     draw exactly the quad they make, and two coloured differently blend into each other, not the background, along
     it. @req UI-93"""
-    styles = {"a": {"fill_color": "danger"}, "b": {"fill_color": "ok"}, "h": {"fill_color": "danger", "opacity": 50}}
+    styles = {"a": {"fill-color": "danger"}, "b": {"fill-color": "ok"}, "h": {"fill-color": "danger", "opacity": 50}}
     quad_pts = SEAM_A[:2] + SEAM_B[1:2] + SEAM_A[2:]
     docs = {"seam_two": shape_doc(group(shape("polygon", SEAM_A, "a"), shape("polygon", SEAM_B, "b")), styles=styles),
             "seam_a": shape_doc(group(shape("polygon", SEAM_A, "a")), styles=styles),
@@ -520,7 +520,7 @@ def test_seam_moving(tmp):
     and still show no seam: two same-coloured triangles draw their quad but at the shared edge's ends, and two coloured
     differently blend into each other, not the background. A still quad draws otherwise, and one moved once a second
     draws as the still quad there. @req UI-93"""
-    styles = {"a": {"fill_color": "danger"}, "b": {"fill_color": "ok"}}
+    styles = {"a": {"fill-color": "danger"}, "b": {"fill-color": "ok"}}
     quad = SEAM_A[:2] + SEAM_B[1:2] + SEAM_A[2:]
     groups = {"moving_pair": group(shape("polygon", moving(SEAM_A), "a"), shape("polygon", moving(SEAM_B), "a")),
               "moving_quad": group(shape("polygon", moving(quad), "a")),
@@ -573,7 +573,7 @@ def test_convex_runs(tmp):
     """A convex outline's rows are read as two runs of cells and any other's through the sorted cells it touched;
     both give a pixel the same coverage, so an outline draws as it does with a zero-area spike that makes it
     non-convex. @req UI-93"""
-    styles = {"f": {"fill_color": "danger"}}
+    styles = {"f": {"fill-color": "danger"}}
     for name, pts in (("pentagon", CONVEX), ("sliver", SLIVER)):
         if not convex(pts) or convex(spiked(pts)):
             fail(f"runs_{name}: the test outline or its spike is not what the test needs")
@@ -589,7 +589,7 @@ def test_packed_tie(tmp):
     does: 64.6 % of 250 px (161.5) lands on 161, where 64.4 % does, not on 162. @req UI-50"""
     def bar(x):
         pts = [[0, 10], [x, 10], [x, 90], [0, 90]]
-        return {"lumilang": 1, "id": "tie_probe", "classes": {"f": {"fill_color": "danger"}},
+        return {"lumilang": 1, "id": "tie_probe", "classes": {"f": {"fill-color": "danger"}},
                 "root": {"type": "box", "width": 250, "height": 100, "children": [
                     {"type": "shapes", "width": 250, "height": 100, "children": [
                         {"type": "polygon", "width": 250, "height": 100, "points": pts, "class": "f"}]}]}}
@@ -598,8 +598,8 @@ def test_packed_tie(tmp):
 def test_shape_opacity(tmp):
     """A group's polygon and line draw at their class's `opacity`: inside, the pixel is a blend of the fill and what
     lies beneath, not either. @req UI-59"""
-    styles = {"f": {"fill_color": "danger"}, "h": {"fill_color": "danger", "opacity": 50},
-              "s": {"stroke_color": "danger", "stroke_width": 12}, "sh": {"stroke_color": "danger", "stroke_width": 12, "opacity": 50}}
+    styles = {"f": {"fill-color": "danger"}, "h": {"fill-color": "danger", "opacity": 50},
+              "s": {"stroke-color": "danger", "stroke-width": 12}, "sh": {"stroke-color": "danger", "stroke-width": 12, "opacity": 50}}
     quad = [[20, 20], [80, 20], [80, 80], [20, 80]]
     cases = {"opa_solid": shape("polygon", quad, "f"), "opa_half": shape("polygon", quad, "h"),
              "opa_line": shape("line", [[10, 50], [90, 50]], "s"), "opa_line_half": shape("line", [[10, 50], [90, 50]], "sh")}
@@ -631,7 +631,7 @@ OPACITY_KINDS = {
 
 def opacity_doc(kind, opacity=None, box_opacity=None, drawn=True):
     """One line of `kind` in a 100x100 box; `opacity` on its class, `box_opacity` on the box."""
-    paint = {"fill_color": "danger"} if kind == "polygon" else {"stroke_color": "danger", "stroke_width": 12}
+    paint = {"fill-color": "danger"} if kind == "polygon" else {"stroke-color": "danger", "stroke-width": 12}
     if opacity is not None:
         paint["opacity"] = opacity
     node = dict({"type": "line", "width": 100, "height": 100, "class": "paint"}, **OPACITY_KINDS[kind])
@@ -700,7 +700,7 @@ DOT = {"type": "box", "class": "dot", "width": 10, "height": 10}
 
 def dot_doc(node):
     """A dot over a polygon in a 100x100 box, so a misplaced dot shows. @req UI-51"""
-    return shape_doc(shape("polygon", TRI), node, styles={"dot": {"background_color": "danger"}})
+    return shape_doc(shape("polygon", TRI), node, styles={"dot": {"background-color": "danger"}})
 
 
 def test_at(tmp):
@@ -754,7 +754,7 @@ def test_at_late(tmp):
     """`at` in a percentage box, in a patched box, and in a box that hugs
     only `at` children. @req UI-51"""
     def holder(w, h, *kids, **extra):
-        return {"lumilang": 1, "id": "at_probe", "classes": {"dot": {"background_color": "danger"}},
+        return {"lumilang": 1, "id": "at_probe", "classes": {"dot": {"background-color": "danger"}},
                 "root": {"type": "box", "width": 200, "height": 200,
                          "children": [dict({"type": "box", "width": w, "height": h, "children": list(kids)}, **extra)]}}
     dot = dict(DOT, at=[25, 75])
@@ -763,12 +763,12 @@ def test_at_late(tmp):
     patched_same(tmp, "at_patched", holder(100, {"$": "hh"}, dot), {"hh": 40}, {"hh": 120},
                  holder(100, 120, dot),
                  "`at` in a box whose bound `height` was patched to 120 is not where a 120 px box puts it")
-    col = {"lumilang": 1, "id": "at_hug", "classes": {"dot": {"background_color": "danger"}},
+    column = {"lumilang": 1, "id": "at_hug", "classes": {"dot": {"background-color": "danger"}},
            "root": {"type": "col", "width": 100, "height": 100, "justify": "center", "align": "center"}}
-    hug = dict(col, root=dict(col["root"], children=[
+    hug = dict(column, root=dict(column["root"], children=[
         {"type": "box", "width": "hug", "height": "hug", "padding": 10,
          "children": [dict(DOT, at=[0, 0]), dict(DOT, at=[100, 100])]}]))
-    same(tmp, "at_hug", hug, dict(col, root=dict(col["root"], children=[DOT])),
+    same(tmp, "at_hug", hug, dict(column, root=dict(column["root"], children=[DOT])),
          "a box that hugs only `at` children did not collapse to its padding, "
          "both children at its centre")
 

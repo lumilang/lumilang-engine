@@ -67,7 +67,7 @@ def wind():
             {"expr": f"wind_direction < {low} || wind_direction >= {high}"}
         sector.append(label(text, cls="body", hidden=hidden))
     arrow = {"type": "polygon", "points": [[50, 0], [80, 100], [50, 75], [20, 100]], "width": "4mm", "height": "4mm",
-             "style": {"fill_color": "muted"}, "rotate": {"expr": "wind_direction + 180"}}   # a wind from the north blows the arrow south
+             "style": {"fill-color": "muted"}, "rotate": {"expr": "wind_direction + 180"}}   # a wind from the north blows the arrow south
     arrow_box = {"type": "box", "width": "5mm", "height": "5mm", "padding": 0, "children": [shapes([arrow])]}
     return {"type": "row", "gap": "2mm", "align": "center", "children": [
         arrow_box, *sector, label([{"$": "wind_kmh", "step": 1}, " km/h"], cls="body")]}
@@ -78,46 +78,46 @@ def nowcast():
     bars = {"type": "row", "gap": "1.2mm", "height": "22mm", "align": "end", "children": [repeat(12, [bar], None)]}
     bars["children"][0]["binding"] = {"v": {"$": "nowcast"}}
     bars["children"][0]["children"][0]["children"][0]["children"][0]["height"] = {"expr": "clamp(v, 0, 8) * 12.5%"}
-    axis = {"type": "row", "width": "fill", "justify": "space_between", "children": [
+    axis = {"type": "row", "width": "fill", "justify": "space-between", "children": [
         label("now", cls="cap"), label("+1 h", cls="cap"), label("+2 h", cls="cap")]}
     return {"type": "col", "gap": "1mm", "align": "start", "children": [label("next 2 h, mm/h", cls="cap"), bars, axis]}
 
 
 def document():
     classes = {
-        "drop_near": {"stroke_color": "water", "stroke_width": "0.4mm", "opacity": 85},
-        "drop_mid": {"stroke_color": "water", "stroke_width": "0.3mm", "opacity": 55},
-        "drop_far": {"stroke_color": "water", "stroke_width": "0.25mm", "opacity": 30},
+        "drop_near": {"stroke-color": "water", "stroke-width": "0.4mm", "opacity": 85},
+        "drop_mid": {"stroke-color": "water", "stroke-width": "0.3mm", "opacity": 55},
+        "drop_far": {"stroke-color": "water", "stroke-width": "0.25mm", "opacity": 30},
         "cap": {"font": "caption", "color": "muted"},
         "body": {"font": "body", "color": "fg"},
         "word": {"font": "body", "color": "muted"},
         "btn": BUTTON,
-        "trough": {"background_color": "surface_2", "border_radius": "1mm"},
-        "bar_fill": {"background_color": "water", "gradient_to": "outline", "fill_dither": True, "gradient_direction": "to_bottom",
-                     "gradient_via": "water", "gradient_via_at": 70},
+        "trough": {"background-color": "surface-2", "border-radius": "1mm"},
+        "bar_fill": {"background-color": "water", "gradient-to": "outline", "fill-dither": True, "gradient-direction": "to-bottom",
+                     "gradient-via": "water", "gradient-via-at": 70},
     }
     sky = {"type": "box", "at": [50, 31], "width": "100%", "height": "62%", "padding": 0,
-           "style": {"background_color": "surface_2", "gradient_to": "bg", "gradient_direction": "to_bottom",
-                     "fill_dither": True, "fill_grain": 2, "fill_seed": 3}}
+           "style": {"background-color": "surface-2", "gradient-to": "bg", "gradient-direction": "to-bottom",
+                     "fill-dither": True, "fill-grain": 2, "fill-seed": 3}}
     the_wall = {"type": "box", "width": "100%", "height": "100%", "at": [50, 50], "padding": 0, "cache": True,
-                "style": {"background_color": "surface_1"}, "children": [sky]}
+                "style": {"background-color": "surface-1"}, "children": [sky]}
     hero = {"type": "col", "align": "start", "gap": "0mm", "children": [
         {"type": "row", "align": "end", "gap": "2mm", "children": [
             label([{"$": "rate", "step": 0.1}], font="display", color="fg", reserve="00.0"), label("mm/h", cls="body")]},
         {"type": "row", "gap": "3mm", "align": "center", "children": [*rain_words(), label("·", cls="word"),
                                                                         label([{"$": "last_hour", "step": 0.1}, " mm last hour"], cls="word")]}]}
     readings = {"type": "row", "at": [50, 81], "width": "100%", "height": "38%", "padding": "6mm",
-                "gap": "6mm", "align": "center", "justify": "space_between",
+                "gap": "6mm", "align": "center", "justify": "space-between",
                 "children": [{"type": "col", "gap": "3mm", "align": "start", "children": [hero, wind()]},
                              nowcast(),
                              {"type": "button", "id": "forecast", "text": "Forecast", "class": "btn", "width": "28mm",
                               "height": "10mm", "on": {"tap": {"emit": "forecast.show"}}}]}
-    root = {"type": "box", "width": "fill", "height": "fill", "padding": 0, "style": {"background_color": "bg"},
+    root = {"type": "box", "width": "fill", "height": "fill", "padding": 0, "style": {"background-color": "bg"},
             "children": [the_wall, drops(), readings]}
     return _common.tidy({"lumilang": 1, "id": NAME,
-            "_design": {"backdrop": "lift (linear, grain) as the sky, cached; the ground is flat surface_1",
+            "_design": {"backdrop": "lift (linear, grain) as the sky, cached; the ground is flat surface-1",
                         "why": "a drop field is a motif (121 lines, at/size/rotate path) over a ramp; its density is the rate",
-                        "press": "the one button dims to surface_3 with an fg rim", "focal": "the rate numeral; the field is the same reading as weather"},
+                        "press": "the one button dims to surface-3 with an fg rim", "focal": "the rate numeral; the field is the same reading as weather"},
             "classes": classes, "root": root})
 
 

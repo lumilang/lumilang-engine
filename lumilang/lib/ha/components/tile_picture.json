@@ -22,9 +22,9 @@
         "text": { "param": "name" },
         "style": {
           "font": "caption",
-          "background_color": "surface_1",
-          "background_opacity": 80,
-          "border_radius": "1mm",
+          "background-color": "surface-1",
+          "background-opacity": 80,
+          "border-radius": "1mm",
           "padding": "0.5mm"
         }
       }

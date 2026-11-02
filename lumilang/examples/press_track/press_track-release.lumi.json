@@ -2,7 +2,7 @@
   "lumilang": 1,
   "id": "press_track_release",
   "classes": {
-    "card": { "background_color": "surface_1", "border_radius": "2mm", "padding": "2mm" },
+    "card": { "background-color": "surface-1", "border-radius": "2mm", "padding": "2mm" },
     "cap": { "font": "caption", "color": "fg" }
   },
   "root": {
@@ -80,7 +80,7 @@
                     "type": "box",
                     "width": "fill",
                     "height": "fill",
-                    "style": { "background_color": "surface_3", "border_radius": "7.5mm" }
+                    "style": { "background-color": "surface-3", "border-radius": "7.5mm" }
                   },
                   {
                     "type": "box",
@@ -88,16 +88,16 @@
                     "height": "6mm",
                     "at": { "x": { "expr": "50 + jx" }, "y": { "expr": "50 + jy" } },
                     "style": {
-                      "background_color": "fg",
-                      "border_radius": "3mm",
-                      "while": [{ "state": "dragging", "background_color": "accent" }]
+                      "background-color": "fg",
+                      "border-radius": "3mm",
+                      "while": [{ "state": "dragging", "background-color": "accent" }]
                     }
                   }
                 ]
               }
             ],
             "align": "center",
-            "justify": "space_between",
+            "justify": "space-between",
             "when": { "compact": { "height": "26mm" }, "portrait": { "height": "26mm" } }
           },
           {
@@ -136,21 +136,21 @@
                     "width": "fill",
                     "height": "1.5mm",
                     "at": { "x": 50, "y": 50 },
-                    "style": { "background_color": "surface_3", "border_radius": "0.75mm" }
+                    "style": { "background-color": "surface-3", "border-radius": "0.75mm" }
                   },
                   {
                     "type": "box",
                     "height": "1.5mm",
                     "width": { "expr": "abs(nudge) * 0.5%" },
                     "at": { "x": { "expr": "50 + nudge / 4" }, "y": 50 },
-                    "style": { "background_color": "accent" }
+                    "style": { "background-color": "accent" }
                   },
                   {
                     "type": "box",
                     "width": "0.6mm",
                     "height": "4mm",
                     "at": { "x": 50, "y": 50 },
-                    "style": { "background_color": "muted" }
+                    "style": { "background-color": "muted" }
                   },
                   {
                     "type": "box",
@@ -158,9 +158,9 @@
                     "height": "4mm",
                     "at": { "x": { "expr": "50 + nudge / 2" }, "y": 50 },
                     "style": {
-                      "background_color": "fg",
-                      "border_radius": "2mm",
-                      "while": [{ "state": "dragging", "background_color": "accent" }]
+                      "background-color": "fg",
+                      "border-radius": "2mm",
+                      "while": [{ "state": "dragging", "background-color": "accent" }]
                     }
                   }
                 ]
@@ -198,13 +198,13 @@
                 "id": "door_slide",
                 "width": "fill",
                 "height": "fill",
-                "min_height": "8mm",
-                "max_height": "12mm",
+                "min-height": "8mm",
+                "max-height": "12mm",
                 "padding": "4mm",
                 "style": {
-                  "background_color": "surface_2",
-                  "border_radius": "4mm",
-                  "while": [{ "$": "armed", "eq": 1, "background_color": "accent_container" }]
+                  "background-color": "surface-2",
+                  "border-radius": "4mm",
+                  "while": [{ "$": "armed", "eq": 1, "background-color": "accent-container" }]
                 },
                 "drag": {
                   "x": { "set": "door_x", "min": 0, "max": 100, "rest": 0, "threshold": 90 },
@@ -225,9 +225,9 @@
                     "height": "7mm",
                     "at": { "x": { "expr": "door_x" }, "y": 50 },
                     "style": {
-                      "background_color": "fg",
-                      "border_radius": "3.5mm",
-                      "while": [{ "$": "armed", "eq": 1, "background_color": "accent" }]
+                      "background-color": "fg",
+                      "border-radius": "3.5mm",
+                      "while": [{ "$": "armed", "eq": 1, "background-color": "accent" }]
                     }
                   }
                 ]
@@ -266,17 +266,17 @@
                   "mode": "relative",
                   "release": "fling"
                 },
-                "on": { "drag_end": "radio.tune" },
+                "on": { "drag-end": "radio.tune" },
                 "children": [
                   {
                     "type": "box",
                     "width": "fill",
                     "height": "fill",
                     "style": {
-                      "background_color": "surface_2",
-                      "border_radius": "7.5mm",
-                      "border_width": 2,
-                      "border_color": "outline"
+                      "background-color": "surface-2",
+                      "border-radius": "7.5mm",
+                      "border-width": 2,
+                      "border-color": "outline"
                     }
                   },
                   {
@@ -287,13 +287,13 @@
                       "x": { "expr": "50 + 36 * sin(dial)" },
                       "y": { "expr": "50 - 36 * cos(dial)" }
                     },
-                    "style": { "background_color": "accent", "border_radius": "1.5mm" }
+                    "style": { "background-color": "accent", "border-radius": "1.5mm" }
                   }
                 ]
               }
             ],
             "align": "center",
-            "justify": "space_between",
+            "justify": "space-between",
             "when": { "compact": { "height": "26mm" }, "portrait": { "height": "26mm" } }
           }
         ]

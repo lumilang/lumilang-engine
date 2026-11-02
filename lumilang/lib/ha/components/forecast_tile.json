@@ -16,7 +16,7 @@
             "type": "row",
             "class": "ico",
             "checked": true,
-            "style": { "while": [{ "state": "checked", "background_color": { "param": "tone" } }] },
+            "style": { "while": [{ "state": "checked", "background-color": { "param": "tone" } }] },
             "children": [
               {
                 "type": "image",
@@ -43,7 +43,7 @@
                     "type": "label",
                     "style": { "font": "title" },
                     "text": { "$": "v", "step": 1 },
-                    "text_align": "end",
+                    "text-align": "end",
                     "reserve": "88"
                   },
                   { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
@@ -82,7 +82,7 @@
                     "type": "label",
                     "width": "fill",
                     "text": { "$": "day" },
-                    "text_align": "center",
+                    "text-align": "center",
                     "style": { "font": "caption" }
                   },
                   { "type": "image", "src": { "$": "glyph" }, "alt": "icon", "tint": "fg" },
@@ -91,7 +91,7 @@
                     "width": "fill",
                     "text": { "$": "range" },
                     "style": { "font": "caption" },
-                    "text_align": "center"
+                    "text-align": "center"
                   }
                 ],
                 "height": "hug"

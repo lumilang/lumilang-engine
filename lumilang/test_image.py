@@ -91,7 +91,7 @@ def doc(node):
 
 
 def box(colour, w=16, h=16):
-    return centred({"type": "box", "style": {"background_color": colour}, "width": w, "height": h})
+    return centred({"type": "box", "style": {"background-color": colour}, "width": w, "height": h})
 
 
 class Renderers:
@@ -206,9 +206,9 @@ def check_placeholders(r):
     held, tags = r.hosted(pending, "--no-tree")
     if tags["LUMILANG"][-1].get("image_placeholders") != 1:
         fail(f"pending: the report does not list it: {tags['LUMILANG'][-1]}")
-    surface = px(r.harness(box("surface_2", 40, 30)), (CX, CY))
+    surface = px(r.harness(box("surface-2", 40, 30)), (CX, CY))
     if px(held, (CX - 18, CY - 13)) != surface or px(held, (CX - 22, CY)) != px(held, (5, 5)):
-        fail("pending: the placeholder is not a surface_2 box of its declared 40 x 30")
+        fail("pending: the placeholder is not a surface-2 box of its declared 40 x 30")
     for why, data in dict(refusals(), **{"not built in": None, "an mdi: name not carried": None}).items():
         node = dict(size, src={"data": data} if data else "rain" if why == "not built in" else "mdi:rain")
         if r.hosted(doc(node), "--no-tree")[0] != held:

@@ -195,7 +195,7 @@ static lch_t oklch(uint32_t rgb)
  * APCA 0.0.98G-4g in Q30, theme.py's apca_fixed() step for step. A power is 2^(p log2 x): log2 from the
  * LUMILANG_LOG_* table of 32 reciprocals and the series of ln(1 + t), t < 1/32; 2^x from LUMILANG_POWER_STEP_Q and the
  * series of e^u. Used here to walk tokens onto their floors and to choose between near-black and near-white for
- * `on_accent`; the grading lives in lumilang/uicheck.py, where a failure can be printed rather than silently
+ * `on-accent`; the grading lives in lumilang/uicheck.py, where a failure can be printed rather than silently
  * worked around. */
 
 #define CONTRAST_BITS 30
@@ -420,7 +420,7 @@ static double wcag(uint32_t a, uint32_t b)
     return (hi + 0.05) / (lo + 0.05);
 }
 
-/* The two colours `on_accent` is chosen between: near-black and near-white at
+/* The two colours `on-accent` is chosen between: near-black and near-white at
  * the theme's own tint, so the label on a button belongs to the same room as
  * the button. Index 0 is the dark pole and 1 the light one. */
 static void pole(int i, fx_t tint, fx_t *L, fx_t *C)
@@ -528,7 +528,7 @@ static bool s_ready;
 /* -------------------------------------------------------------- derivation -- */
 
 /* Both of these are linear scans of a table of literals, run for every colour
- * a document names on every node it builds — `background_color` and `fg` are resolved sixty
+ * a document names on every node it builds — `background-color` and `fg` are resolved sixty
  * times over on a sixty-key screen. The scan itself is not the cost; a call
  * into strcmp for every entry whose first character already rules it out is.
  * Gating on that character keeps the table and the answer exactly as they
@@ -603,7 +603,7 @@ const char *lumilang_theme_error(void) { return s_err; }
  * A pair binds when the LATER of its two tokens is placed, so one pass over
  * the tokens in order enforces each pair exactly once, always against a
  * partner that is already a colour the panel can show. */
-static const char *const LUMILANG_SURFACES[] = {"bg", "surface_1", "surface_2", "surface_3"};
+static const char *const LUMILANG_SURFACES[] = {"bg", "surface-1", "surface-2", "surface-3"};
 #define LUMILANG_N_SURFACES (sizeof(LUMILANG_SURFACES) / sizeof(LUMILANG_SURFACES[0]))
 
 static int bindings(lumilang_bind_t *b, int idx, const uint32_t *tok,
@@ -663,9 +663,9 @@ typedef struct { const char *name; fx_t L, C, h; } lumilang_spec_t;
  *
  * Each token gets an ideal (L, C, h) from the direction's ramp exactly as
  * before; what changed is that it is then placed on the lattice, against
- * partners that are themselves already lattice points. `surface_3` is the
+ * partners that are themselves already lattice points. `surface-3` is the
  * nearest representable colour a full ladder step from the SNAPPED
- * `surface_2`, and `on_accent` is the nearest representable near-black or
+ * `surface-2`, and `on-accent` is the nearest representable near-black or
  * near-white that reaches its floor on the SNAPPED `accent`, because that
  * pair is what a person actually looks at.
  *
@@ -739,9 +739,9 @@ static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_
     lumilang_spec_t *spec = w->spec;
     int ns = 0;
     spec[ns].name = "bg";       spec[ns].L = r->bg;      spec[ns].C = tint;         spec[ns++].h = nh;
-    spec[ns].name = "surface_1"; spec[ns].L = r->s1;      spec[ns].C = tint;         spec[ns++].h = nh;
-    spec[ns].name = "surface_2"; spec[ns].L = r->s2;      spec[ns].C = tint;         spec[ns++].h = nh;
-    spec[ns].name = "surface_3"; spec[ns].L = r->s3;      spec[ns].C = tint;         spec[ns++].h = nh;
+    spec[ns].name = "surface-1"; spec[ns].L = r->s1;      spec[ns].C = tint;         spec[ns++].h = nh;
+    spec[ns].name = "surface-2"; spec[ns].L = r->s2;      spec[ns].C = tint;         spec[ns++].h = nh;
+    spec[ns].name = "surface-3"; spec[ns].L = r->s3;      spec[ns].C = tint;         spec[ns++].h = nh;
     if (mode == LUMILANG_MODE_NIGHT) {
         spec[ns].name = "fg";   spec[ns].L = r->fg;      spec[ns].C = FX(0.045);        spec[ns++].h = DEG(75);
     } else {
@@ -752,13 +752,13 @@ static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_
     if (mode == LUMILANG_MODE_NIGHT) {
         spec[ns].name = "accent";              spec[ns].L = r->accent;   spec[ns].C = FX(0.09); spec[ns++].h = ah;
         spec[ns].name = NULL;                  spec[ns].L = 0;           spec[ns].C = 0;        spec[ns++].h = 0;
-        spec[ns].name = "accent_container";    spec[ns].L = r->acc_c;    spec[ns].C = FX(0.05); spec[ns++].h = ah;
-        spec[ns].name = "on_accent_container"; spec[ns].L = r->on_acc_c; spec[ns].C = FX(0.06); spec[ns++].h = ah;
+        spec[ns].name = "accent-container";    spec[ns].L = r->acc_c;    spec[ns].C = FX(0.05); spec[ns++].h = ah;
+        spec[ns].name = "on-accent-container"; spec[ns].L = r->on_acc_c; spec[ns].C = FX(0.06); spec[ns++].h = ah;
     } else {
         spec[ns].name = "accent";              spec[ns].L = r->accent;   spec[ns].C = accC;              spec[ns++].h = hue;
         spec[ns].name = NULL;                  spec[ns].L = 0;           spec[ns].C = 0;                 spec[ns++].h = 0;
-        spec[ns].name = "accent_container";    spec[ns].L = r->acc_c;    spec[ns].C = mul(accC, FX(0.5)); spec[ns++].h = hue;
-        spec[ns].name = "on_accent_container"; spec[ns].L = r->on_acc_c; spec[ns].C = mul(accC, FX(0.6)); spec[ns++].h = hue;
+        spec[ns].name = "accent-container";    spec[ns].L = r->acc_c;    spec[ns].C = mul(accC, FX(0.5)); spec[ns++].h = hue;
+        spec[ns].name = "on-accent-container"; spec[ns].L = r->on_acc_c; spec[ns].C = mul(accC, FX(0.6)); spec[ns++].h = hue;
     }
     for (unsigned i = 0; i < LUMILANG_N_SEM; i++) {
         const lumilang_sem_t *e = &LUMILANG_SEM[i];
@@ -795,7 +795,7 @@ static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_
         if (giv[i] >= 0) lad_prev[i] = -1;
 
     const lumilang_floors_t *fl = &LUMILANG_FLOORS[fclass];
-    int i_accent = tok_index("accent"), i_on_accent = tok_index("on_accent");
+    int i_accent = tok_index("accent"), i_on_accent = tok_index("on-accent");
     int i_oa_pair = -1;
     for (unsigned i = 0; i < LUMILANG_N_PAIRS; i++)
         if (LUMILANG_PAIRS[i].a == i_on_accent && LUMILANG_PAIRS[i].b == i_accent)
@@ -865,7 +865,7 @@ static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_
         }
         int nb = bindings(b, idx, tok, placed, fl, lad_prev, lad_sign, lad_dl, lad_floor);
         if (idx == i_accent) {
-            /* The one binding that looks forward rather than back. `on_accent`
+            /* The one binding that looks forward rather than back. `on-accent`
              * is placed after `accent`, so without this the accent could
              * settle on a colour no representable label reads on - which is
              * exactly what Instrument light did at L 0.55 on a yellow-green
@@ -944,7 +944,7 @@ static void derive_palette(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed
     for (int i = 0; i < nm; i++) if ((nm == 2 && danger != ink) || marks[i] != danger) free_[nf++] = marks[i];
     if (nf == 0) free_[nf++] = ink;
 
-    static const char *const PAPER_T[] = {"bg", "surface_1", "surface_2", "surface_3"};
+    static const char *const PAPER_T[] = {"bg", "surface-1", "surface-2", "surface-3"};
     static const char *const INK_T[] = {"outline", "muted", "fg"};
     for (unsigned i = 0; i < sizeof(PAPER_T) / sizeof(*PAPER_T); i++) T(PAPER_T[i]) = paper;
     for (unsigned i = 0; i < sizeof(INK_T) / sizeof(*INK_T); i++) T(INK_T[i]) = ink;
@@ -956,11 +956,11 @@ static void derive_palette(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed
         if (strcmp(LUMILANG_SEM[i].name, "danger")) tok[k] = snap_palette(base[k], free_, nf);
     }
     int64_t ap = llabs(apca(paper, T("accent"))), ai = llabs(apca(ink, T("accent")));
-    T("on_accent") = ai > ap ? ink : paper;
+    T("on-accent") = ai > ap ? ink : paper;
     /* A container is the accent itself: a tinted fill needs a tone between
      * paper and ink and there is not one, so an "on" tile is drawn in the ink. */
-    T("accent_container") = T("accent");
-    T("on_accent_container") = T("on_accent");
+    T("accent-container") = T("accent");
+    T("on-accent-container") = T("on-accent");
 }
 
 static bool theme_derive(const char *direction, uint32_t seed, lumilang_mode_t mode,

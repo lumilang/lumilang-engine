@@ -15,12 +15,12 @@
         "padding": 0,
         "cache": true,
         "style": {
-          "background_color": "surface_1",
-          "gradient_to": "bg",
-          "fill_dither": true,
-          "gradient_shape": "radial",
-          "fill_grain": 2,
-          "fill_seed": 7
+          "background-color": "surface-1",
+          "gradient-to": "bg",
+          "fill-dither": true,
+          "gradient-shape": "radial",
+          "fill-grain": 2,
+          "fill-seed": 7
         },
         "children": [
           {
@@ -30,17 +30,17 @@
             "height": "26mm",
             "padding": 0,
             "style": {
-              "background_color": "surface_1",
-              "gradient_to": "surface_2",
-              "gradient_direction": "to_right",
-              "fill_pattern": "streaks",
-              "fill_color": "fg",
-              "fill_pitch": 2,
-              "fill_level": 9,
-              "fill_angle": 0,
-              "fill_seed": 7,
-              "fill_grain": 4,
-              "border_radius": "2mm"
+              "background-color": "surface-1",
+              "gradient-to": "surface-2",
+              "gradient-direction": "to-right",
+              "fill-pattern": "streaks",
+              "fill-color": "fg",
+              "fill-pitch": 2,
+              "fill-level": 9,
+              "fill-angle": 0,
+              "fill-seed": 7,
+              "fill-grain": 4,
+              "border-radius": "2mm"
             },
             "children": [
               {
@@ -50,10 +50,10 @@
                 "height": "100%",
                 "padding": 0,
                 "style": {
-                  "background_opacity": 0,
-                  "border_width": 1,
-                  "border_color": "outline",
-                  "border_radius": "2mm"
+                  "background-opacity": 0,
+                  "border-width": 1,
+                  "border-color": "outline",
+                  "border-radius": "2mm"
                 }
               }
             ]
@@ -66,13 +66,13 @@
         "width": "62%",
         "height": "26%",
         "style": {
-          "background_color": "surface_1",
-          "gradient_to": "bg",
-          "gradient_direction": "to_bottom",
-          "background_opacity": 85,
-          "border_width": 1,
-          "border_color": "outline",
-          "border_radius": "3mm"
+          "background-color": "surface-1",
+          "gradient-to": "bg",
+          "gradient-direction": "to-bottom",
+          "background-opacity": 85,
+          "border-width": 1,
+          "border-color": "outline",
+          "border-radius": "3mm"
         },
         "padding": 0,
         "children": [

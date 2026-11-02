@@ -15,11 +15,11 @@ from _common import main  # noqa: E402
 
 # One face for both, so the only difference is where the state looks come
 # from: the native button draws its own pressed colour, `key` states all four.
-FACE = {"background_color": "surface_2", "color": "fg", "height": "7mm", "grow": 1}
+FACE = {"background-color": "surface-2", "color": "fg", "height": "7mm", "grow": 1}
 KEY = {"align": "center", "justify": "center",
-       "while": [{"state": "pressed", "background_color": "surface_3"},
-                 {"state": "checked", "background_color": "accent", "color": "on_accent"},
-                 {"state": "disabled", "background_opacity": 40, "color": "muted"}]}
+       "while": [{"state": "pressed", "background-color": "surface-3"},
+                 {"state": "checked", "background-color": "accent", "color": "on-accent"},
+                 {"state": "disabled", "background-opacity": 40, "color": "muted"}]}
 
 ROWS = [("rest", {}), ("press", {}), ("checked", {"checked": {"$": "on", "eq": 1}}), ("off", {"disabled": True})]
 CAPTION = {"rest": "Rest", "press": "Pressed", "checked": "Checked", "off": "Disabled"}

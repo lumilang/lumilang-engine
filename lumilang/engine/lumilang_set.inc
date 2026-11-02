@@ -114,7 +114,7 @@ static void on_set(lv_event_t *e)
     s_set_done.code = lv_event_get_code(e);
 }
 
-/* An `emit` beside a `set` reports each number it wrote, `from` its key, as `on.drag_end` does, once every key is
+/* An `emit` beside a `set` reports each number it wrote, `from` its key, as `on.drag-end` does, once every key is
  * written (on_tap() runs after on_set()); false when it wrote none. @req UI-57 @req FMT-16 */
 /* @cost O(keys x depth x sheets) per tap; keys <= 48 an object's, as lumiev_report */
 static bool set_reported(uint16_t h, uint16_t fs, const char *verb)

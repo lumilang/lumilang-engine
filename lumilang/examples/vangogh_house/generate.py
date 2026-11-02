@@ -61,7 +61,7 @@ def line(pts, color=None, w=None, cls=None, hidden=None):
     b, local = bbox([[x, Y(y)] for x, y in pts])
     n = {"type": "line", **b, "points": local}
     if cls: n["class"] = cls
-    if color: n["style"] = {"stroke_color": C.get(color, color), "stroke_width": w or 2}
+    if color: n["style"] = {"stroke-color": C.get(color, color), "stroke-width": w or 2}
     if hidden is not None: n["hidden"] = hidden
     return n
 
@@ -70,8 +70,8 @@ def poly(pts, color, cls=None, hidden=None, stroke=None):
     n = {"type": "polygon", **b, "points": local}
     if cls: n["class"] = cls
     else:
-        n["style"] = {"fill_color": C.get(color, color)}
-        if stroke: n["style"].update(stroke_color=C[stroke[0]], stroke_width=stroke[1])
+        n["style"] = {"fill-color": C.get(color, color)}
+        if stroke: n["style"].update(**{"stroke-color": C[stroke[0]]}, **{"stroke-width": stroke[1]})
     if hidden is not None: n["hidden"] = hidden
     return n
 
@@ -81,8 +81,8 @@ def rect(x0, y0, x1, y1, color=None, radius=None, cls=None, hidden=None):
     n = {"type": "box", "at": [r2((x0 + x1) / 2), r2((y0 + y1) / 2)], "width": f"{w}%", "height": f"{h}%"}
     if cls: n["class"] = cls
     else:
-        n["style"] = {"background_color": C.get(color, color)}
-        if radius is not None: n["style"]["border_radius"] = radius
+        n["style"] = {"background-color": C.get(color, color)}
+        if radius is not None: n["style"]["border-radius"] = radius
     if hidden is not None: n["hidden"] = hidden
     return n
 
@@ -111,7 +111,7 @@ def roundel(gid, at, px, rings, hidden=None, wide=1.6):
     for frac, color, dx, dy in rings:
         s = int(round(frac))
         kids.append({"type": "box", "at": [50 + dx, 50 + dy], "width": f"{s}%", "height": f"{s}%",
-                     "style": {"background_color": C.get(color, color), "border_radius": 400}})
+                     "style": {"background-color": C.get(color, color), "border-radius": 400}})
     return group(gid, kids, hidden=hidden, at=[at[0], Y(at[1])], w=px, h=px,
                  when={"wide": {"width": int(px * wide), "height": int(px * wide)}})
 
@@ -301,10 +301,10 @@ car_group = {"type": "shapes", "id": "car", "at": [73.5, Y(81.5)], "width": 66, 
     poly([[37, 20], [52, 18], [52, 38], [28, 38]], "sky_pale"),
     poly([[56, 18], [68, 18], [80, 38], [56, 38]], "sky_pale"),
     line([[8, 56], [40, 50], [92, 52]], "car_dk", 2),
-    {"type": "box", "at": [24, 78], "width": "26%", "height": "57%", "style": {"background_color": C["wheel"], "border_radius": 400}},
-    {"type": "box", "at": [76, 78], "width": "26%", "height": "57%", "style": {"background_color": C["wheel"], "border_radius": 400}},
-    {"type": "box", "at": [24, 78], "width": "10%", "height": "22%", "style": {"background_color": C["sil_lt"], "border_radius": 400}},
-    {"type": "box", "at": [76, 78], "width": "10%", "height": "22%", "style": {"background_color": C["sil_lt"], "border_radius": 400}},
+    {"type": "box", "at": [24, 78], "width": "26%", "height": "57%", "style": {"background-color": C["wheel"], "border-radius": 400}},
+    {"type": "box", "at": [76, 78], "width": "26%", "height": "57%", "style": {"background-color": C["wheel"], "border-radius": 400}},
+    {"type": "box", "at": [24, 78], "width": "10%", "height": "22%", "style": {"background-color": C["sil_lt"], "border-radius": 400}},
+    {"type": "box", "at": [76, 78], "width": "10%", "height": "22%", "style": {"background-color": C["sil_lt"], "border-radius": 400}},
 ]}
 pv_on = lt("pv_kw < 0.05")
 bat_on = lt("bat_kw < 0.05")
@@ -383,8 +383,8 @@ heat = {"type": "box", "id": "v_heat", "width": "100%", "height": "100%", "at": 
 sil_car = {"type": "shapes", "id": "car_sil", "at": [73.5, Y(81.5)], "width": 66, "height": 30,
            "when": {"wide": {"width": 104, "height": 47}}, "hidden": lt("(view < 1) + (ev_present < 1) > 0"),
            "children": [poly([[2, 70], [4, 46], [20, 38], [34, 14], [70, 12], [86, 38], [98, 46], [98, 78], [2, 80]], "sil"),
-                        {"type": "box", "at": [24, 78], "width": "26%", "height": "57%", "style": {"background_color": C["sil_dk"], "border_radius": 400}},
-                        {"type": "box", "at": [76, 78], "width": "26%", "height": "57%", "style": {"background_color": C["sil_dk"], "border_radius": 400}}]}
+                        {"type": "box", "at": [24, 78], "width": "26%", "height": "57%", "style": {"background-color": C["sil_dk"], "border-radius": 400}},
+                        {"type": "box", "at": [76, 78], "width": "26%", "height": "57%", "style": {"background-color": C["sil_dk"], "border-radius": 400}}]}
 
 scene = {"type": "box", "id": "scene", "width": "fill", "height": "fill", "style": {"clip": True}, "children": [
     group("sky", sky_strokes),
@@ -409,11 +409,11 @@ def tab(tid, text, v):
 hero_energy = {"type": "row", "id": "hero_e", "gap": "1.5mm", "align": "center", "hidden": {"$": "view", "ne": 0},
                "class": ["hero", {"$": "grid_dir", "eq": 1, "then": "imp", "else": "exp"}], "children": [
     {"type": "col", "align": "end", "children": [
-        {"type": "label", "id": "g_word", "style": {"font": "body", "text_align": "end"},
+        {"type": "label", "id": "g_word", "style": {"font": "body", "text-align": "end"},
          "text": {"$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting"}},
-        {"type": "label", "id": "g_sub", "style": {"font": "caption", "text_align": "end"},
+        {"type": "label", "id": "g_sub", "style": {"font": "caption", "text-align": "end"},
          "text": {"$": "grid_dir", "eq": 1, "then": "from the grid", "else": "to the grid"}}]},
-    {"type": "label", "id": "g_kw", "style": {"font": "numeral", "text_align": "end"}, "text": {"$": "grid_kw", "min": 0, "max": 99.9, "step": 0.1}},
+    {"type": "label", "id": "g_kw", "style": {"font": "numeral", "text-align": "end"}, "text": {"$": "grid_kw", "min": 0, "max": 99.9, "step": 0.1}},
     {"type": "label", "style": {"font": "body"}, "text": "kW"}]}
 
 def zone_hero(z, name, sub):
@@ -427,34 +427,34 @@ hero_heat = {"type": "row", "id": "hero_h", "gap": "3mm", "align": "center", "hi
              "children": zone_hero("z1", "Zone 1", "ground") + zone_hero("z2", "Zone 2", "upper")}
 
 header = {"type": "row", "id": "header", "width": "fill", "height": 92, "padding": "1.2mm", "gap": "1mm", "align": "center",
-          "justify": "space_between",
+          "justify": "space-between",
           "children": [{"type": "row", "gap": "2mm", "align": "center", "children": [tab("tab_e", "Energy", 0), tab("tab_h", "Heat pump", 1)]},
                        hero_energy, hero_heat]}
 
 doc = {
     "lumilang": 1, "id": "vangogh_house",
     "classes": {
-        "tab": {"background_color": C["ultra_dk"], "color": C["sky_pale"], "font": "label", "border_radius": "4mm",
-                "border_width": 0, "padding": "1.2mm",
-                "while": [{"state": "pressed", "background_color": C["cobalt"]}]},
-        "tab_on": {"background_color": C["star_ring"], "color": C["ultra_dk"]},
+        "tab": {"background-color": C["ultra_dk"], "color": C["sky_pale"], "font": "label", "border-radius": "4mm",
+                "border-width": 0, "padding": "1.2mm",
+                "while": [{"state": "pressed", "background-color": C["cobalt"]}]},
+        "tab_on": {"background-color": C["star_ring"], "color": C["ultra_dk"]},
         "hero": {"color": C["txt"]},
         "exp": {"color": "#8be08a"}, "imp": {"color": "#ff7a62"},
-        "hz": {"font": "body", "color": C["txt"], "text_align": "end"},
+        "hz": {"font": "body", "color": C["txt"], "text-align": "end"},
         "hzs": {"font": "caption", "color": C["sky_pale"]},
-        "hnum": {"font": "numeral", "color": C["star_core"], "text_align": "end"},
-        "tag": {"background_color": C["tag"], "border_color": C["tag_line"], "border_width": 1, "border_radius": "1mm",
+        "hnum": {"font": "numeral", "color": C["star_core"], "text-align": "end"},
+        "tag": {"background-color": C["tag"], "border-color": C["tag_line"], "border-width": 1, "border-radius": "1mm",
                 "padding": "0.6mm", "gap": "0.8mm", "align": "center"},
-        "v": {"font": "body", "color": C["txt"], "text_align": "end"},
-        "u": {"stroke_color": C["under"], "stroke_width": 5}, "u_m": {"stroke_width": 8}, "u_t": {"stroke_width": 12},
-        "flow": {"stroke_color": C["flow"], "stroke_width": 2}, "flow_m": {"stroke_width": 4}, "flow_t": {"stroke_width": 8},
-        "heat": {"stroke_color": C["heat"], "stroke_width": 2}, "heat_m": {"stroke_width": 4}, "heat_t": {"stroke_width": 8},
-        "a_flow": {"fill_color": C["flow"], "stroke_color": C["under"], "stroke_width": 1},
-        "a_heat": {"fill_color": C["heat"], "stroke_color": C["under"], "stroke_width": 1},
-        "zw": {"background_color": C["dim"]}, "zw_on": {"background_color": C["warm"]},
-        "tk": {"background_color": C["dim"], "border_radius": 3}, "tk_on": {"background_color": C["heat"]},
+        "v": {"font": "body", "color": C["txt"], "text-align": "end"},
+        "u": {"stroke-color": C["under"], "stroke-width": 5}, "u_m": {"stroke-width": 8}, "u_t": {"stroke-width": 12},
+        "flow": {"stroke-color": C["flow"], "stroke-width": 2}, "flow_m": {"stroke-width": 4}, "flow_t": {"stroke-width": 8},
+        "heat": {"stroke-color": C["heat"], "stroke-width": 2}, "heat_m": {"stroke-width": 4}, "heat_t": {"stroke-width": 8},
+        "a_flow": {"fill-color": C["flow"], "stroke-color": C["under"], "stroke-width": 1},
+        "a_heat": {"fill-color": C["heat"], "stroke-color": C["under"], "stroke-width": 1},
+        "zw": {"background-color": C["dim"]}, "zw_on": {"background-color": C["warm"]},
+        "tk": {"background-color": C["dim"], "border-radius": 3}, "tk_on": {"background-color": C["heat"]},
     },
-    "root": {"type": "col", "width": "fill", "height": "fill", "style": {"background_color": C["ultra"]},
+    "root": {"type": "col", "width": "fill", "height": "fill", "style": {"background-color": C["ultra"]},
              "children": [header, scene]},
 }
 # 'u' was defined twice above (text unit vs under-stroke): split them

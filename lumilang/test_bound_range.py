@@ -44,7 +44,7 @@ def decimal(value):
 def bound_doc(kind, low, high):
     value = {"$": "v", "min": decimal(low), "max": decimal(high)}
     if kind == "needle":
-        node = {"type": "line", "id": "n", "width": "30mm", "height": "30mm", "style": {"stroke_color": "danger", "stroke_width": 3},
+        node = {"type": "line", "id": "n", "width": "30mm", "height": "30mm", "style": {"stroke-color": "danger", "stroke-width": 3},
                 "needle": {"value": value, "length": 90, "from": 0, "to": 270}}
     else:
         size = dict(width="50mm", height="8mm") if kind in ("bar", "slider") else dict(width="30mm", height="30mm")
@@ -184,7 +184,7 @@ def check_patch(run):
 def check_ease(run):
     """An eased reading sweeps between fractions, not between whole numbers: half way on 0..1 is a quarter of the way to 0.5."""
     doc = bound_doc("bar", 0, 1)
-    doc["root"]["children"][0]["value"]["ease"] = {"timing_function": "linear", "duration": 400}
+    doc["root"]["children"][0]["value"]["ease"] = {"timing-function": "linear", "duration": 400}
     y = PAD + 4 * MILLIMETRE
     state = run.state("ease", [{"v": 0}, {"v": 0.5}])
     track = next(colour for colour in Picture(run, doc, 0).row(y) if colour != BACKGROUND)
@@ -208,8 +208,8 @@ def grid_shift(low, high):
 
 
 def scale_numbers(run, low, high, ticks, every=1):
-    node = {"type": "scale", "width": "40mm", "height": "40mm", "scale_mode": "round_inner", "scale_ticks": ticks,
-            "scale_major_every": every, "scale_labels": True, "min": decimal(low), "max": decimal(high)}
+    node = {"type": "scale", "width": "40mm", "height": "40mm", "scale-mode": "round-inner", "scale-ticks": ticks,
+            "scale-major-every": every, "scale-labels": True, "min": decimal(low), "max": decimal(high)}
     run.png({"lumilang": 1, "id": "s", "root": {"type": "col", "padding": "3mm", "children": [node]}}, "--scale-text")
     return next((line.split(" ", 2)[2] for line in run.err.splitlines() if line.startswith("@@SCALE")), None)
 
@@ -249,7 +249,7 @@ def check_toggle_and_flow(run):
         if state is None or ("checked" in state) != checked:
             fail(f"toggle bound to {value}: state {state}, checked should be {checked}")
     flow = lambda low, high: {"lumilang": 1, "id": "f", "root": {"type": "col", "padding": "3mm", "children": [
-        {"type": "line", "id": "l", "width": "60mm", "height": "20mm", "points": [[0, 50], [100, 50]], "style": {"stroke_width": 3},
+        {"type": "line", "id": "l", "width": "60mm", "height": "20mm", "points": [[0, 50], [100, 50]], "style": {"stroke-width": 3},
          "motion": {"kind": "flow", "count": 5, "value": {"$": "v", "min": decimal(low), "max": decimal(high)}}}]}}
     at_rest, running = Picture(run, flow(0, 1), 0, "--tick", 1500), Picture(run, flow(0, 1), 0.5, "--tick", 1500)
     twin = Picture(run, flow(0, WHOLE), WHOLE // 2, "--tick", 1500)
@@ -264,13 +264,13 @@ def check_flow_and_trend_patch(run):
     trend of 0..1 draws the readings 0.25, 0.5, 0.75 as one of 0..1000000 (a grid of whole numbers) draws 250000, 500000,
     750000."""
     flow = lambda: {"lumilang": 1, "id": "f", "root": {"type": "col", "padding": "3mm", "children": [
-        {"type": "line", "id": "l", "width": "60mm", "height": "20mm", "points": [[0, 50], [100, 50]], "style": {"stroke_width": 3},
+        {"type": "line", "id": "l", "width": "60mm", "height": "20mm", "points": [[0, 50], [100, 50]], "style": {"stroke-width": 3},
          "motion": {"kind": "flow", "count": 5, "value": {"$": "v", "min": 0, "max": 1}}}]}}
     if not differs(Picture(run, flow(), 0, "--tick", 1500), Picture(run, flow(), [0, 0.5], "--tick", 1500)):
         fail("a flow of 0..1 patched from 0 to 0.5 draws what it draws at rest")
     trend = lambda high: {"lumilang": 1, "id": "t", "root": {"type": "col", "padding": "3mm", "children": [
-        {"type": "line", "id": "l", "width": "60mm", "height": "30mm", "style": {"stroke_width": 2},
-         "poc_trend": {"value": {"$": "v"}, "count": 4, "min": 0, "max": high}}]}}
+        {"type": "line", "id": "l", "width": "60mm", "height": "30mm", "style": {"stroke-width": 2},
+         "poc-trend": {"value": {"$": "v"}, "count": 4, "min": 0, "max": high}}]}}
     readings = [0.25, 0.5, 0.75, 0.25]
     mismatch = differs(Picture(run, trend(1), readings), Picture(run, trend(WHOLE), [reading * WHOLE for reading in readings]))
     if mismatch:

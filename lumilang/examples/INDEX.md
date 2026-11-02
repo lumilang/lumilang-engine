@@ -32,7 +32,7 @@ this and see what it looks like".
 - `arc-native-vs-repeat/` — one value on an `arc` the device draws itself
   (UI-124) beside the round cookbook's recipe 3: 51 polygons from a `repeat`
   turned by a `drag.angle` box. Both write `v`; the arc reports through
-  `on.change`, the drag box through `on.drag_end`.
+  `on.change`, the drag box through `on.drag-end`.
 - `toggle-settings/` — a settings card of native `toggle`s, on, off and
   disabled, each `value` bound to state and its `change` only asking: the
   example the toggle LumiLang draws itself (UI-124) is held to, as no other
@@ -44,7 +44,7 @@ this and see what it looks like".
   with its own timing, and picked content fading through. A scrolling grid
   laid out on all five boards; rendered mid-motion and on grey, where every
   look snaps. `test_animations.mjs` taps every card through render.wasm.
-- `scale-gauge/` — a `scale` node in `horizontal_bottom` mode: graduated
+- `scale-gauge/` — a `scale` node in `horizontal-bottom` mode: graduated
   ticks under a `bar` fill, no needles (LVGL positions those on a round
   scale only). The second demonstration of the `scale` node kind (#363,
   UI-31) - the shipped clock face
@@ -64,7 +64,7 @@ this and see what it looks like".
   translucent flow line, nothing pre-mixed against the card beneath.
 - `tank-fill/` — `components.py`'s `tank()` (UI-43, issue #774) on its own:
   a `polygon` (UI-50) mixing two literal corner points with one `repeat`-generated
-  wave, filled via `fill_color` (decoupled from the outline's `stroke_color`),
+  wave, filled via `fill-color` (decoupled from the outline's `stroke-color`),
   animating for real off `g.uptime` rather than a frozen ripple. `espresso/`'s
   Water card is the only other real caller - both are POC
   (lumilang/CLAUDE.md's FMT-3).
@@ -87,7 +87,7 @@ this and see what it looks like".
 - `energy-flow/` — three sources feeding a house: every link is a `line`
   with a `route` (UI-37), so the document names no coordinate and the same
   file draws at 320x240 and 480x320, and each link carries a `flow`
-  (UI-36) whose speed is the wattage it is bound to. `route_gap` set once
+  (UI-36) whose speed is the wattage it is bound to. `route-gap` set once
   on the root, kept between painted edges of three different stroke
   weights.
 - `sprinklers/` — a garden plan whose valves and sprinklers a finger turns on
@@ -177,7 +177,7 @@ this and see what it looks like".
   0/1 terms. Drawn for 480x320 and 800x480; `NOTES.md` has the state keys and
   what its polygons cost.
 - `carousel/` — a wall panel's room picker: five real rooms, one full-width
-  card per swipe. `"scroll_snap": "child"` (SPEC.md §3) had no real caller before
+  card per swipe. `"scroll-snap": "child"` (SPEC.md §3) had no real caller before
   this — only `lumilang/fixtures/each.lumi.json` and `each_paged.lumi.json`
   set it, both on an `each`-bound list scrolling *vertically*. This is its
   first worked example, and a different shape from either fixture: a small,
@@ -199,7 +199,7 @@ this and see what it looks like".
   their inner ends (placed by `at`). A `repeat` node (UI-51) holds the
   petal, reading `value` - this instance's slot of `levels` through the
   repeat's `binding`, eased with `"ease": "follow"` (UI-49). The petal
-  has a fill and no `stroke_color`, so nothing strokes it.
+  has a fill and no `stroke-color`, so nothing strokes it.
   `sunburst.sequence.json` is a synthetic per-petal envelope follower
   (fast attack, slower decay - `NOTES.md` says so plainly), not a decoded
   signal.
@@ -225,7 +225,7 @@ this and see what it looks like".
 - `slider/` — a volume slider from three boxes: `drag.x` on the track
   writes `vol` on the panel as the finger moves (UI-57), a fill sized
   `vol * 1%` (UI-55) and a thumb placed with `at` follow, the thumb lights
-  through a `{"state": "dragging"}` look, and `on.drag_end` reports the snapped value.
+  through a `{"state": "dragging"}` look, and `on.drag-end` reports the snapped value.
 - `light_detail/` — a ceiling light whose controls show only while it is on:
   `drag.x` writes `lvl`, an "Off" badge and a detail panel each show by their
   own `hidden`, flipped mid-drag; the detail panel, once built, is kept
@@ -235,7 +235,7 @@ this and see what it looks like".
   tips, three rectangles), a tap anywhere in their union flips the shape's key
   and a tap in the U's notch does nothing (UI-88). The polygon inside each box
   is only the paint.
-- `level/` — a vertical tank level: `drag.y` growing `to_top`, the water a
+- `level/` — a vertical tank level: `drag.y` growing `to-top`, the water a
   percentage height stood on the floor with `at`.
 - `coalesce/` — `||` and `&&` in an expression: a bar that shows half until a
   reading arrives (`level || 50`), and two pills lit by `door || window` and
@@ -250,7 +250,7 @@ this and see what it looks like".
 - `text-entry/` — three `input` fields the panel's own keyboard types into:
   a network name bound to state, a password drawn as bullets and refused a
   `value`, a door code from the number pad that keeps its leading zero;
-  `min_length` holds enter back, `on.submit` reports the text.
+  `min-length` holds enter back, `on.submit` reports the text.
 - `text-list/` — a `text` that is a list of parts (UI-132): a start time dragged
   along a lane reads `07:45` from the minutes the finger writes, a count reads
   `2 of 4 home`, and `step` and `digits` fix the decimals and the zero-fill of a
@@ -280,7 +280,7 @@ this and see what it looks like".
   six-minute vectors, a coastline and rings that one `range` key rescales,
   and one `up` key turning the chart between head-up and north-up.
 - `std-instrument/` — the round cookbook's thermostat I1 written on the
-  `std` library (`"use": {"ui": "std@1"}`): bezel, shadowed batons and
+  `std` library (`"use": {"ui": "std@2"}`): bezel, shadowed batons and
   lance, and dome are one instance each, their colours passed as parameters;
   it draws the hand-copied face (`std-instrument-copy.lumi.json`) pixel for
   pixel on both round boards (`test_identical.py`).
@@ -341,7 +341,7 @@ this and see what it looks like".
 - `mixer/` — a mixing desk's EQ knob and channel fader: `drag.angle` over
   300 degrees onto -12..+12 dB in 0.5 steps, read by an indicator `line`
   whose `rotate` binds the value, and `drag.y` placing a fader cap with
-  `at`; both light through a `{"state": "dragging"}` look and emit on `on.drag_end`.
+  `at`; both light through a `{"state": "dragging"}` look and emit on `on.drag-end`.
   The LED meter beside the fader is `_meter.py`'s `vu_meter` component,
   the one audio_mixer's strips show: one `shapes` group of ten cells whose
   level reads `g.uptime`, `rand` and the fader's own key, so it moves with no
@@ -355,8 +355,8 @@ this and see what it looks like".
   parameter, an expression, so the A and B meters follow it.
 - `sonos_mixer/` — a speaker mixer on all five boards: a `strip` component
   written out per slot (twelve, the pool's share), `hidden` by the speaker
-  count `n` in state; strips with a `min_width` in an `x` scroller with
-  `scroll_snap`, so how many sit side by side follows the glass; a `checked`
+  count `n` in state; strips with a `min-width` in an `x` scroller with
+  `scroll-snap`, so how many sit side by side follows the glass; a `checked`
   select key per strip writing `/sel` with `set` and reporting it, and a
   detail row with the selected speaker's treble drag and play key. An
   unavailable speaker is `disabled`: greyed, and its fader takes no finger.
@@ -456,7 +456,7 @@ On the docs site's own page, `?page=ha`, grouped by `docs/src/groups.js`'s
   its own: a back key whose `nav` target is a parameter, power in the top
   bar, the setpoint, the modes, and fan and swing as segmented rows.
 - `ha_widgets_light/` — a light card (a standing slider, `drag.y`
-  `to_top`) beside a colour card whose hue track is one `shapes` widget of
+  `to-top`) beside a colour card whose hue track is one `shapes` widget of
   ten cells (UI-59) and whose white track is a two-stop gradient; stacked
   and scrolling on a compact panel.
 - `ha_widgets_effects/` — a light's effects card and, over it, a layer
@@ -499,11 +499,11 @@ On the docs site's own page, `?page=ha`, grouped by `docs/src/groups.js`'s
   every variant. `pages_sonos/` puts `sonos_mixer/` on page 2; it was refused on every board (238 widgets, 117,165 B charged against 90,976 free) until the budget charged the dearest page rather than all four (#1445), and now opens at 154 widgets, 70,818 B. Mechanisms and limits: `research/page-navigation.md`.
 - `pages_sonos/` — `pages/` with `sonos_mixer/` as page 2; refused on every board until the budget charged
   the page a key shows rather than all four (#1445).
-- `pages_carousel/` — the four pages in a `scroll: x` + `scroll_snap: child`
+- `pages_carousel/` — the four pages in a `scroll: x` + `scroll-snap: child`
   row: follows the finger, builds every page, dots inside each page because
   the scroll position is not state (#1446); a fast flick skips pages (#1460).
 - `pages_scroll/` — the four pages in a `scroll: y` column, no snap.
-- `pages_snap/` — the same column with `scroll_snap: child`.
+- `pages_snap/` — the same column with `scroll-snap: child`.
 - `pages_overview/` — page 0 a grid of keys setting `page`, each page a back key.
 - `pages_drill/` — page 0 a list of rows setting `page`, each page a back key.
 - `pages_sheet/` — `pages/` plus a `layers` sheet raised by a key, its list an
@@ -566,7 +566,7 @@ painter's own builder.
 - `turntable_house_v2/` — the same turntable written down to cost less: one shapes group per quarter of the turn holds only the faces that quarter sees, already back to front, so the panel decides almost nothing while it turns.
 - `turntable_house_3d/` — the same turntable as a 3D scene (UI-104): one `shapes` group with a `camera` holds the house as solids, faces and polylines in world units, and the panel turns, culls, shades and sorts them itself; chips follow leads to points it projects.
 - `slanted_chart/` — 3D: 24 hourly bars on a pitched floor, each a front, a side and a top face whose height reads a state key and that the panel shades by its light; a tap on a bar or its floor tile selects it. The same chart as a camera-less `repeat` document (`slanted_chart-repeat`) draws from one fixed view.
-- `scene3d_text/` — 3D: a sign lying flat on a house wall, sheared into the wall's own plane as the camera turns (UI-135): a `label` with `on_face` and `lie` reads its quad from the solid's own face, no points written.
+- `scene3d_text/` — 3D: a sign lying flat on a house wall, sheared into the wall's own plane as the camera turns (UI-135): a `label` with `on-face` and `lie` reads its quad from the solid's own face, no points written.
 - `excavator_hokusai/` — an excavator's telemetry over a woodblock wave:
   boom, arm and bucket posed by expressions of three angle keys, each a
   relative drag on a handle at its joint.

@@ -75,64 +75,64 @@ FLOW_E, FLOW_H = "#f3c65a", "#ee7a3c"
 QUIET = "#3b4150"
 
 CLASSES = {
-    "sky": {"background_color": SKY_TOP, "gradient_to": SKY_LOW, "gradient_direction": "to_bottom"},
-    "cloud": {"background_color": CLOUD, "border_radius": "20mm"},
-    "cloud_sh": {"background_color": CLOUD_SH, "border_radius": "20mm"},
-    "tree": {"background_color": TREE, "border_radius": "20mm"},
-    "tree2": {"background_color": TREE2, "border_radius": "20mm"},
-    "wall": {"background_color": WALL},
-    "wall_sh": {"background_color": WALL_SH},
-    "roof": {"fill_color": ROOF},
-    "trim": {"background_color": "#3a383b"},
-    "win": {"background_color": LIT, "border_radius": 1},
-    "win_dim": {"background_color": "#5a4a2a", "border_radius": 1},
-    "win_warm": {"background_color": "#f39a52", "border_radius": 1},
-    "mullion": {"background_color": "#3b3020"},
-    "street": {"background_color": "#14171d"},
-    "kerb": {"background_color": "#262a33"},
-    "post": {"background_color": "#202430"},
-    "lamp": {"background_color": GLOW, "border_radius": "20mm"},
-    "halo": {"background_color": GLOW, "border_radius": "30mm", "opacity": 22},
-    "halo2": {"background_color": GLOW, "border_radius": "30mm", "opacity": 12},
-    "lamp_cap": {"fill_color": "#202430"},
-    "quiet": {"background_color": QUIET, "fill_color": QUIET},
-    "pv": {"fill_color": "#1f3f86", "stroke_color": "#7fa6e0", "stroke_width": 1},
-    "pv_q": {"fill_color": QUIET},
-    "inv": {"background_color": "#d9d4c8", "border_radius": 2},
-    "hat": {"fill_color": "#0a0a0c", "background_color": "#0a0a0c", "stroke_color": "#8a8e99", "stroke_width": 1},
-    "hat_q": {"fill_color": "#2b303b", "background_color": "#2b303b"},
-    "band": {"fill_color": "#7a2a2a"},
-    "meter": {"background_color": "#d9d4c8", "border_radius": 1},
-    "stone": {"fill_color": STONE},
-    "stone_hi": {"fill_color": STONE_HI},
-    "stone_sh": {"fill_color": STONE_SH},
-    "slot": {"background_color": "#3e3b37", "border_radius": 3},
-    "batfill": {"background_color": LIT, "border_radius": 3},
-    "shadow": {"background_color": "#000000", "border_radius": "20mm", "opacity": 45},
-    "garage": {"background_color": "#262529"},
-    "garage_in": {"background_color": "#0b0d12"},
-    "bulb": {"background_color": GLOW, "border_radius": "10mm"},
-    "wbox": {"background_color": "#d9d4c8", "border_radius": 2},
-    "wled": {"background_color": "#6bcb84", "border_radius": "5mm"},
-    "car": {"fill_color": "#6e1f24", "background_color": "#6e1f24"},
-    "carwin": {"fill_color": "#9fc3e6"},
-    "wheel": {"background_color": "#0a0a0c", "border_radius": "10mm", "border_color": "#55575e", "border_width": 2},
-    "headl": {"background_color": GLOW, "border_radius": "5mm"},
-    "cable": {"stroke_color": "#9a9aa2", "stroke_width": 2},
-    "bay": {"border_color": "#8a8fa0", "border_width": 2, "background_color": "#0b0d12"},
-    "hp": {"background_color": "#d9d4c8", "border_radius": 2},
-    "fan": {"background_color": "#33363d", "border_radius": "10mm", "border_color": "#7a7d85", "border_width": 2},
-    "tank": {"background_color": "#c9c3b5", "border_radius": "3mm"},
-    "tank_band": {"background_color": "#a33a2a"},
-    "man": {"fill_color": "#121318", "background_color": "#121318"},
-    "face": {"background_color": "#e2c3a4", "border_radius": "5mm"},
-    "collar": {"fill_color": "#f4ebd8"},
-    "plaque": {"background_color": "#efe6d2", "border_radius": 2, "border_color": "#8b6b3a", "border_width": 2},
-    "fl_e": {"stroke_color": FLOW_E},
-    "fl_h": {"stroke_color": FLOW_H},
-    "hd_e": {"fill_color": FLOW_E},
-    "hd_h": {"fill_color": FLOW_H},
-    "leader": {"stroke_color": INK, "stroke_width": 1},
+    "sky": {"background-color": SKY_TOP, "gradient-to": SKY_LOW, "gradient-direction": "to-bottom"},
+    "cloud": {"background-color": CLOUD, "border-radius": "20mm"},
+    "cloud_sh": {"background-color": CLOUD_SH, "border-radius": "20mm"},
+    "tree": {"background-color": TREE, "border-radius": "20mm"},
+    "tree2": {"background-color": TREE2, "border-radius": "20mm"},
+    "wall": {"background-color": WALL},
+    "wall_sh": {"background-color": WALL_SH},
+    "roof": {"fill-color": ROOF},
+    "trim": {"background-color": "#3a383b"},
+    "win": {"background-color": LIT, "border-radius": 1},
+    "win_dim": {"background-color": "#5a4a2a", "border-radius": 1},
+    "win_warm": {"background-color": "#f39a52", "border-radius": 1},
+    "mullion": {"background-color": "#3b3020"},
+    "street": {"background-color": "#14171d"},
+    "kerb": {"background-color": "#262a33"},
+    "post": {"background-color": "#202430"},
+    "lamp": {"background-color": GLOW, "border-radius": "20mm"},
+    "halo": {"background-color": GLOW, "border-radius": "30mm", "opacity": 22},
+    "halo2": {"background-color": GLOW, "border-radius": "30mm", "opacity": 12},
+    "lamp_cap": {"fill-color": "#202430"},
+    "quiet": {"background-color": QUIET, "fill-color": QUIET},
+    "pv": {"fill-color": "#1f3f86", "stroke-color": "#7fa6e0", "stroke-width": 1},
+    "pv_q": {"fill-color": QUIET},
+    "inv": {"background-color": "#d9d4c8", "border-radius": 2},
+    "hat": {"fill-color": "#0a0a0c", "background-color": "#0a0a0c", "stroke-color": "#8a8e99", "stroke-width": 1},
+    "hat_q": {"fill-color": "#2b303b", "background-color": "#2b303b"},
+    "band": {"fill-color": "#7a2a2a"},
+    "meter": {"background-color": "#d9d4c8", "border-radius": 1},
+    "stone": {"fill-color": STONE},
+    "stone_hi": {"fill-color": STONE_HI},
+    "stone_sh": {"fill-color": STONE_SH},
+    "slot": {"background-color": "#3e3b37", "border-radius": 3},
+    "batfill": {"background-color": LIT, "border-radius": 3},
+    "shadow": {"background-color": "#000000", "border-radius": "20mm", "opacity": 45},
+    "garage": {"background-color": "#262529"},
+    "garage_in": {"background-color": "#0b0d12"},
+    "bulb": {"background-color": GLOW, "border-radius": "10mm"},
+    "wbox": {"background-color": "#d9d4c8", "border-radius": 2},
+    "wled": {"background-color": "#6bcb84", "border-radius": "5mm"},
+    "car": {"fill-color": "#6e1f24", "background-color": "#6e1f24"},
+    "carwin": {"fill-color": "#9fc3e6"},
+    "wheel": {"background-color": "#0a0a0c", "border-radius": "10mm", "border-color": "#55575e", "border-width": 2},
+    "headl": {"background-color": GLOW, "border-radius": "5mm"},
+    "cable": {"stroke-color": "#9a9aa2", "stroke-width": 2},
+    "bay": {"border-color": "#8a8fa0", "border-width": 2, "background-color": "#0b0d12"},
+    "hp": {"background-color": "#d9d4c8", "border-radius": 2},
+    "fan": {"background-color": "#33363d", "border-radius": "10mm", "border-color": "#7a7d85", "border-width": 2},
+    "tank": {"background-color": "#c9c3b5", "border-radius": "3mm"},
+    "tank_band": {"background-color": "#a33a2a"},
+    "man": {"fill-color": "#121318", "background-color": "#121318"},
+    "face": {"background-color": "#e2c3a4", "border-radius": "5mm"},
+    "collar": {"fill-color": "#f4ebd8"},
+    "plaque": {"background-color": "#efe6d2", "border-radius": 2, "border-color": "#8b6b3a", "border-width": 2},
+    "fl_e": {"stroke-color": FLOW_E},
+    "fl_h": {"stroke-color": FLOW_H},
+    "hd_e": {"fill-color": FLOW_E},
+    "hd_h": {"fill-color": FLOW_H},
+    "leader": {"stroke-color": INK, "stroke-width": 1},
     # text
     "val_n": {"font": "label", "color": CREAM},
     "cap_n": {"font": "caption", "color": CREAM_DIM},
@@ -140,27 +140,27 @@ CLASSES = {
     "cap_s": {"font": "caption", "color": INK},
     "ceci": {"font": "caption", "color": INK},
     "ceci_n": {"font": "caption", "color": CREAM_DIM},
-    "hnum": {"font": "numeral", "color": "on_accent"},
-    "htit": {"font": "title", "color": "on_accent"},
-    "hcap": {"font": "caption", "color": "on_accent"},
+    "hnum": {"font": "numeral", "color": "on-accent"},
+    "htit": {"font": "title", "color": "on-accent"},
+    "hcap": {"font": "caption", "color": "on-accent"},
     "znum": {"font": "numeral", "color": INK},
     "zcap": {"font": "caption", "color": INK},
     "zval": {"font": "label", "color": INK},
     # header
-    "tab": {"background_color": "#e9e1cf", "background_opacity": 70, "border_color": "#5b4325",
-            "border_width": 2, "border_radius": 2,
-            "while": [{"state": "pressed", "background_color": LIT, "background_opacity": 100}]},
-    "tab_on": {"background_color": "#f7f1e3", "background_opacity": 100, "border_color": "#1a1410", "border_width": 4},
+    "tab": {"background-color": "#e9e1cf", "background-opacity": 70, "border-color": "#5b4325",
+            "border-width": 2, "border-radius": 2,
+            "while": [{"state": "pressed", "background-color": LIT, "background-opacity": 100}]},
+    "tab_on": {"background-color": "#f7f1e3", "background-opacity": 100, "border-color": "#1a1410", "border-width": 4},
     "tabt": {"font": "label", "color": INK},
-    "hero_ok": {"background_color": "ok", "border_radius": 2, "border_color": "#1a1410", "border_width": 3},
-    "hero_bad": {"background_color": "danger", "border_radius": 2, "border_color": "#1a1410", "border_width": 3},
-    "hero_h": {"background_color": "#f7f1e3", "border_radius": 2, "border_color": "#1a1410", "border_width": 3},
+    "hero_ok": {"background-color": "ok", "border-radius": 2, "border-color": "#1a1410", "border-width": 3},
+    "hero_bad": {"background-color": "danger", "border-radius": 2, "border-color": "#1a1410", "border-width": 3},
+    "hero_h": {"background-color": "#f7f1e3", "border-radius": 2, "border-color": "#1a1410", "border-width": 3},
 }
 
 
 for _c in CLASSES.values():
-    if "background_color" in _c and "fill_color" not in _c and "font" not in _c:
-        _c["fill_color"] = _c["background_color"]
+    if "background-color" in _c and "fill-color" not in _c and "font" not in _c:
+        _c["fill-color"] = _c["background-color"]
 
 # ------------------------------------------------------------------ flows
 def head(tip, d, cls, hidden=None, L=12, hw=7):
@@ -186,7 +186,7 @@ def flow(fid, path, key, cls, gate, heads):
     ch = []
     for w, hid in (("0.45mm", f"{key} >= 2"), ("0.9mm", f"({key} < 2) + ({key} >= 6)"),
                    ("1.4mm", f"{key} < 6")):
-        ch.append(line(path, "fl_" + cls, {"expr": hid}, {"stroke_width": w}))
+        ch.append(line(path, "fl_" + cls, {"expr": hid}, {"stroke-width": w}))
     for end, hid in heads:
         if end == "end":
             ch.append(head(path[-1], seg_dir(path[-2], path[-1]), "hd_" + cls, hid))
@@ -480,7 +480,7 @@ root_children = [
 
 doc = {"lumilang": 1, "id": "magritte_house", "classes": CLASSES,
        "root": {"type": "box", "id": "scene", "width": "fill", "height": "fill", "padding": 0,
-                "style": {"background_color": NIGHT}, "children": root_children}}
+                "style": {"background-color": NIGHT}, "children": root_children}}
 
 
 def pad0(o):
@@ -505,7 +505,7 @@ def walk(o):
         for v in o: walk(v)
 walk(doc)
 for k, c in CLASSES.items():
-    if k not in used and "fill_color" in c and "background_color" in c: del c["fill_color"]
+    if k not in used and "fill-color" in c and "background-color" in c: del c["fill-color"]
 
 # the paint behind each reading's plate, sampled from the renders, by child path (_art.legible)
 GROUND = {

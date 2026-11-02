@@ -6,7 +6,7 @@ A camera aim pad: one finger sets pan and tilt together.
 
 - **Two parts, one drag.** `drag.x` writes `pan` over -90 to 90 and
   `drag.y` writes `tilt` over -45 to 45 growing upwards, from the same
-  finger. On release `on.drag_end` reports each part's snapped value, named
+  finger. On release `on.drag-end` reports each part's snapped value, named
   by its key.
 - **The puck turns the values back into a place.** Its `at` maps pan onto
   0-100 across and tilt onto 0-100 down, the inverse of the drag's

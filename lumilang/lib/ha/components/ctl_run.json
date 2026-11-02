@@ -8,7 +8,7 @@
         "type": "row",
         "class": "ico",
         "checked": { "expr": "lit" },
-        "style": { "while": [{ "state": "checked", "background_color": { "param": "tone" } }] },
+        "style": { "while": [{ "state": "checked", "background-color": { "param": "tone" } }] },
         "children": [
           {
             "type": "image",
@@ -47,7 +47,7 @@
             "children": [{ "type": "image", "src": "mdi:play", "alt": "play", "tint": "fg" }]
           }
         ],
-        "when": { "round": { "width": "fill", "justify": "space_between", "gap": "1mm" } }
+        "when": { "round": { "width": "fill", "justify": "space-between", "gap": "1mm" } }
       }
     ],
     "when": { "round": { "type": "col", "align": "start", "height": "hug" } }

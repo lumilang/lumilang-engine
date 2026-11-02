@@ -168,7 +168,7 @@ def face(pts3, ramp, quiet=None, extra_hidden=None, n=None, emissive=None):
     return ir("polygon", pts3, None, and_hidden(Cull(n), extra_hidden), shade=(n, ramp, quiet, emissive))
 
 
-CLASSES = {"w0": {"stroke_width": "0.4mm"}, "w1": {"stroke_width": "0.8mm"}, "w2": {"stroke_width": "1.3mm"}}
+CLASSES = {"w0": {"stroke-width": "0.4mm"}, "w1": {"stroke-width": "0.8mm"}, "w2": {"stroke-width": "1.3mm"}}
 
 
 def flow(path, key, lcls, acls, plane, gate=None, rev=None, rev_acls=None, rev_lcls=None):
@@ -353,7 +353,7 @@ def emit(node, q=None):
         shs = node["sh"] if isinstance(node["sh"], list) else [node["sh"]] * len(node["pts"])
         n["points"] = [V1.P(*p, sh=s) for p, s in zip(node["pts"], shs)]
         if node.get("width"):
-            n["style"] = {"stroke_width": node["width"]}
+            n["style"] = {"stroke-width": node["width"]}
     if h is not None:
         n["hidden"] = h
     return n

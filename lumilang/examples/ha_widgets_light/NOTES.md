@@ -7,7 +7,7 @@ white, side by side on a wide panel and one under the other on a small one.
 ## What this demonstrates
 
 - **A standing slider.** The desk lamp's slider is a `drag` on `y` growing
-  `to_top`; its fill is a box `v * 1%` high placed on the floor with `at`.
+  `to-top`; its fill is a box `v * 1%` high placed on the floor with `at`.
 - **A rainbow that costs one widget.** The hue track is a `shapes` group of
   ten boxes, each a hex colour, drawn by one widget behind the slider's
   thumb. The white track is a two-stop gradient from warm to cool.

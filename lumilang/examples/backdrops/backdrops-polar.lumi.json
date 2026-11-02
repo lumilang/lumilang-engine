@@ -3,34 +3,34 @@
   "id": "backdrop_polar",
   "classes": {
     "ring_ok": {
-      "track_color": "surface_3",
-      "arc_width": "2mm",
-      "arc_knob": false,
+      "track-color": "surface-3",
+      "arc-width": "2mm",
+      "arc-knob": false,
       "from": 270,
       "to": 270,
       "color": "fg",
-      "arc_color": "fg",
-      "border_radius": "60mm"
+      "arc-color": "fg",
+      "border-radius": "60mm"
     },
     "ring_warn": {
-      "track_color": "surface_3",
-      "arc_width": "2mm",
-      "arc_knob": false,
+      "track-color": "surface-3",
+      "arc-width": "2mm",
+      "arc-knob": false,
       "from": 270,
       "to": 270,
       "color": "fg",
-      "arc_color": "warn",
-      "border_radius": "60mm"
+      "arc-color": "warn",
+      "border-radius": "60mm"
     },
     "ring_danger": {
-      "track_color": "surface_3",
-      "arc_width": "2mm",
-      "arc_knob": false,
+      "track-color": "surface-3",
+      "arc-width": "2mm",
+      "arc-knob": false,
       "from": 270,
       "to": 270,
       "color": "fg",
-      "arc_color": "danger",
-      "border_radius": "60mm"
+      "arc-color": "danger",
+      "border-radius": "60mm"
     }
   },
   "root": {
@@ -47,12 +47,12 @@
         "padding": 0,
         "cache": true,
         "style": {
-          "background_color": "surface_1",
-          "gradient_to": "bg",
-          "fill_dither": true,
-          "gradient_shape": "radial",
-          "fill_grain": 2,
-          "fill_seed": 7
+          "background-color": "surface-1",
+          "gradient-to": "bg",
+          "fill-dither": true,
+          "gradient-shape": "radial",
+          "fill-grain": 2,
+          "fill-seed": 7
         },
         "children": []
       },
@@ -85,10 +85,10 @@
                     "width": { "expr": "(k + 1) * 25" },
                     "height": { "expr": "(k + 1) * 25" },
                     "style": {
-                      "background_opacity": 0,
-                      "border_width": 1,
-                      "border_color": "outline",
-                      "border_radius": "60mm"
+                      "background-opacity": 0,
+                      "border-width": 1,
+                      "border-color": "outline",
+                      "border-radius": "60mm"
                     }
                   }
                 ],
@@ -104,7 +104,7 @@
                     "height": "100%",
                     "points": [[50, 0], [50, 100]],
                     "rotate": { "expr": "k * 30" },
-                    "style": { "stroke_color": "outline", "stroke_width": 1 }
+                    "style": { "stroke-color": "outline", "stroke-width": 1 }
                   }
                 ],
                 "as": "k"
@@ -115,7 +115,7 @@
                 "height": "100%",
                 "points": [[50, 0], [50, 100]],
                 "rotate": 0,
-                "style": { "stroke_color": "outline", "stroke_width": 2 }
+                "style": { "stroke-color": "outline", "stroke-width": 2 }
               },
               {
                 "type": "line",
@@ -123,14 +123,14 @@
                 "height": "100%",
                 "points": [[50, 0], [50, 100]],
                 "rotate": 90,
-                "style": { "stroke_color": "outline", "stroke_width": 2 }
+                "style": { "stroke-color": "outline", "stroke-width": 2 }
               },
               {
                 "type": "box",
                 "at": [50, 50],
                 "width": "26%",
                 "height": "26%",
-                "style": { "background_color": "surface_1", "border_radius": "60mm" }
+                "style": { "background-color": "surface-1", "border-radius": "60mm" }
               }
             ]
           },
@@ -143,13 +143,13 @@
         "width": "50%",
         "height": "18%",
         "style": {
-          "background_color": "surface_1",
-          "gradient_to": "bg",
-          "gradient_direction": "to_bottom",
-          "background_opacity": 85,
-          "border_width": 1,
-          "border_color": "outline",
-          "border_radius": "3mm"
+          "background-color": "surface-1",
+          "gradient-to": "bg",
+          "gradient-direction": "to-bottom",
+          "background-opacity": 85,
+          "border-width": 1,
+          "border-color": "outline",
+          "border-radius": "3mm"
         },
         "padding": 0,
         "children": [

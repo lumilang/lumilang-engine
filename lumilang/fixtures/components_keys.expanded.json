@@ -3,13 +3,13 @@
   "id": "components_keys",
   "classes": {
     "cell": {
-      "background_color": "surface_1"
+      "background-color": "surface-1"
     },
     "lit": {
-      "background_color": "accent"
+      "background-color": "accent"
     },
     "dim": {
-      "background_color": "surface_3"
+      "background-color": "surface-3"
     }
   },
   "root": {

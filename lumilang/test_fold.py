@@ -25,7 +25,7 @@ CASES = [("100/4", 25), ("2*3+1", 7), ("(1+2)*(3-1)/4", 1.5), ("min(80, 3*30)", 
 
 
 def group(children):
-    return {"lumilang": 1, "id": "fold", "classes": {"cell": {"background_color": "ok"}, "ink": {"background_color": "accent"}},
+    return {"lumilang": 1, "id": "fold", "classes": {"cell": {"background-color": "ok"}, "ink": {"background-color": "accent"}},
             "root": {"type": "box", "width": "fill", "height": "fill", "children": [
                 {"type": "shapes", "width": "90%", "height": "90%", "children": children}]}}
 
@@ -96,8 +96,8 @@ def main():
     rows = [[10, 90], [50, 10], [90.5, 90], [30.25, 60]]
     rows_x = [[10, 90], [{"expr": "50"}, 10], [90.5, 90], [30.25, 60]]
     for kind, wrap in (("shape", lambda p: group([p])),
-                       ("widget", lambda p: {"lumilang": 1, "id": "pts", "classes": {"fl": {"fill_color": "accent"}},
-                                             "root": {"type": "box", "width": "fill", "height": "fill", "children": [p]}})):
+                       ("widget", lambda points: {"lumilang": 1, "id": "pts", "classes": {"fl": {"fill-color": "accent"}},
+                                             "root": {"type": "box", "width": "fill", "height": "fill", "children": [points]}})):
         poly = {"type": "polygon", "class": "ink" if kind == "shape" else "fl", "width": "60%", "height": "60%", "at": [50, 50]}
         one = draw(f"pts-{kind}", wrap(dict(poly, points=rows)), {})
         two = draw(f"pts-{kind}-x", wrap(dict(poly, points=rows_x)), {})

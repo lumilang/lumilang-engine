@@ -21,8 +21,8 @@
             "max": {
               "param": "top"
             },
-            "min_angle": 135,
-            "max_angle": 45
+            "min-angle": 135,
+            "max-angle": 45
           }
         },
         "children": [

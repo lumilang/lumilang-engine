@@ -32,7 +32,7 @@ REVEAL = DATA["reveal"]
 FLOW_LOOP = DATA["ambient"]["flow"]["loop_ms"]
 CAP_MS = DATA["transition_cap_ms"]
 EASE_CAP_MS = DATA["ease_cap_ms"]
-STILL = (0, "step_end")
+STILL = (0, "step-end")
 
 
 def animates(display):
@@ -108,7 +108,7 @@ def _check_roles():
             bad.append(f"{role}: {r['ms']} ms is past the cap")
     if DATA["roles"]["press_down"]["ms"] >= DATA["press_floor_ms"]:
         bad.append("press_down must acknowledge inside the press floor (TOUCH.md 6)")
-    if DATA["roles"]["history"] != {"ms": 0, "curve": "step_end"}:
+    if DATA["roles"]["history"] != {"ms": 0, "curve": "step-end"}:
         bad.append("history steps, never eases")
     if not FLOW_LOOP[0] > FLOW_LOOP[1] > 0:
         bad.append("flow: loop_ms must run slow-at-min to fast-at-max")
@@ -164,7 +164,7 @@ static const lumilang_motion_row_t LUMILANG_MOTION_ROLES[] = {{
 #define LUMILANG_EASE_CAP_MS {EASE_CAP_MS}
 #define LUMILANG_REVEAL_STAGGER_MS {REVEAL["stagger_ms"]}
 #define LUMILANG_REVEAL_TOTAL_MS {REVEAL["total_ms"]}
-{chr(10).join(f'#define LUMILANG_ROLE_{r.upper()}_MS {DATA["roles"][r].get("ms", 0)}' + chr(10) + f'#define LUMILANG_ROLE_{r.upper()}_CURVE LUMILANG_CURVE_{DATA["roles"][r]["curve"].upper()}' for r in ROLES)}
+{chr(10).join(f'#define LUMILANG_ROLE_{role.upper()}_MS {DATA["roles"][role].get("ms", 0)}' + chr(10) + f'#define LUMILANG_ROLE_{role.upper()}_CURVE LUMILANG_CURVE_{DATA["roles"][role]["curve"].upper().replace("-", "_")}' for role in ROLES)}
 #define LUMILANG_FLOW_LOOP_MS_MIN {FLOW_LOOP[0]}
 #define LUMILANG_FLOW_LOOP_MS_MAX {FLOW_LOOP[1]}
 static const char *const LUMILANG_AMBIENT_KINDS[] = {{{names(AMBIENT_KINDS)}}};

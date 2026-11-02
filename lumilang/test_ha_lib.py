@@ -16,7 +16,7 @@ included, so a round face shows fewer keys rather than smaller ones:
 - no touch target holds another (TOUCH.md 2): a node with an `on` has none below it, in a
   component or a gallery page, so a press between a card's keys operates nothing;
 - every target is one of README's four kinds, with that kind's press look: a key or segment
-  (`surface_3`), a surface - a tile, a head, a picker row (`surface_2`), an icon circle (its
+  (`surface-3`), a surface - a tile, a head, a picker row (`surface-2`), an icon circle (its
   glyph at 90 %), or a slider; a label or an image is never one;
 - every slider is one model: one axis writing its key live, snapped to `step`, one verb on
   release, a 7 mm cross size, and the same thumb - 1.5 mm of `fg`, `accent` while dragging;
@@ -140,7 +140,7 @@ def check_nested(name, root, inner=acts):
             fail(f"{name}: '{label(n)}' is a touch target holding {held}")
 
 
-THUMB = {"background_color": "fg", "border_radius": "0.75mm", "while": [{"state": "dragging", "background_color": "accent"}]}
+THUMB = {"background-color": "fg", "border-radius": "0.75mm", "while": [{"state": "dragging", "background-color": "accent"}]}
 
 
 def press_looks(n, lib):
@@ -154,10 +154,10 @@ def target_kind(n, lib):
     """Which of the four kinds a node with an `on` is, by the look a press gives it, or None."""
     if "drag" in n:
         return "slider"
-    grounds = {e.get("background_color") for e in press_looks(n, lib)}
-    if n.get("type") in ("row", "box") and grounds == {"surface_3"} and {"key", "seg"} & set(classes(n)):
+    grounds = {look.get("background-color") for look in press_looks(n, lib)}
+    if n.get("type") in ("row", "box") and grounds == {"surface-3"} and {"key", "seg"} & set(classes(n)):
         return "key"
-    if n.get("type") in ("row", "box") and grounds == {"surface_2"}:
+    if n.get("type") in ("row", "box") and grounds == {"surface-2"}:
         return "surface"
     if "ico" in classes(n) and any(e.get("scale") == 90 for k in nodes(n) for e in press_looks(k, lib)):
         return "icon"
@@ -183,7 +183,7 @@ def check_slider(name, n):
     if not axis:
         fail(f"{name}: slider '{n.get('id')}' does not drag one axis with set, min, max and step")
         return
-    if set(n.get("on") or {}) != {"drag_end"}:
+    if set(n.get("on") or {}) != {"drag-end"}:
         fail(f"{name}: slider '{n.get('id')}' acts on {sorted(n.get('on') or {})}, not once on release")
     across = n.get("height" if axis == "x" else "width")
     if across != "fill" and (mm(across) or 0) < 7:

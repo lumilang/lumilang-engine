@@ -9,7 +9,7 @@ Which gesture a stroke belongs to, shown as it happens: tap over drag over scrol
   name, each drag's value as the finger writes it, and each drag's `pressed`
   key (1 while the finger holds it). The scroll offset is not state a document
   can read; watch the scrollbar instead.
-- **Right, a scroller** holding a vertical blind (`drag.y`, `to_top`) with a
+- **Right, a scroller** holding a vertical blind (`drag.y`, `to-top`) with a
   `stop` button inside it, a horizontal slider, a plain tap tile and Home
   Assistant's cover tile: a head row that taps and a 9 mm rail below it
   (`drag.x`), the `dimmer` component exactly as the integration sends it.

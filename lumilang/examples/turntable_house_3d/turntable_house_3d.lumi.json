@@ -2,135 +2,135 @@
   "lumilang": 1,
   "id": "turntable_house_3d",
   "classes": {
-    "glass2": { "fill_color": "#24384c" },
-    "glow": { "fill_color": "light" },
-    "shadow": { "fill_color": "#191c1f" },
-    "wire": { "stroke_color": "#15181a", "stroke_width": 1 },
-    "tick": { "stroke_color": "#454c52", "stroke_width": 2 },
-    "w0": { "stroke_width": "0.4mm" },
-    "w1": { "stroke_width": "0.8mm" },
-    "w2": { "stroke_width": "1.3mm" },
-    "wheel": { "fill_color": "#121314" },
-    "quiet2": { "fill_color": "#3a3735" },
-    "lead": { "stroke_color": "muted", "stroke_width": 1 },
-    "dot": { "background_color": "fg", "border_radius": 100 },
-    "lamp_ok": { "fill_color": "ok" },
-    "lamp_off": { "fill_color": "#2b2f33" },
+    "glass2": { "fill-color": "#24384c" },
+    "glow": { "fill-color": "light" },
+    "shadow": { "fill-color": "#191c1f" },
+    "wire": { "stroke-color": "#15181a", "stroke-width": 1 },
+    "tick": { "stroke-color": "#454c52", "stroke-width": 2 },
+    "w0": { "stroke-width": "0.4mm" },
+    "w1": { "stroke-width": "0.8mm" },
+    "w2": { "stroke-width": "1.3mm" },
+    "wheel": { "fill-color": "#121314" },
+    "quiet2": { "fill-color": "#3a3735" },
+    "lead": { "stroke-color": "muted", "stroke-width": 1 },
+    "dot": { "background-color": "fg", "border-radius": 100 },
+    "lamp_ok": { "fill-color": "ok" },
+    "lamp_off": { "fill-color": "#2b2f33" },
     "tank_q": {
-      "background_color": "#3a3735",
-      "gradient_to": "#2c2a29",
-      "gradient_direction": "to_right"
+      "background-color": "#3a3735",
+      "gradient-to": "#2c2a29",
+      "gradient-direction": "to-right"
     },
-    "ao": { "fill_color": "#0e1012" },
-    "head": { "fill_color": "#f2e8c9" },
-    "f_heat": { "stroke_color": "heat" },
-    "a_heat": { "fill_color": "heat" },
+    "ao": { "fill-color": "#0e1012" },
+    "head": { "fill-color": "#f2e8c9" },
+    "f_heat": { "stroke-color": "heat" },
+    "a_heat": { "fill-color": "heat" },
     "ln_l": { "justify": "end" },
     "cap": { "font": "caption", "color": "muted" },
-    "disc_top": { "fill_color": "#2a2f33" },
-    "disc_in": { "fill_color": "#30363a" },
-    "under": { "fill_color": "#0f0b07" },
-    "f_pv": { "stroke_color": "light" },
-    "a_pv": { "fill_color": "light" },
-    "f_ev": { "stroke_color": "cool" },
+    "disc_top": { "fill-color": "#2a2f33" },
+    "disc_in": { "fill-color": "#30363a" },
+    "under": { "fill-color": "#0f0b07" },
+    "f_pv": { "stroke-color": "light" },
+    "a_pv": { "fill-color": "light" },
+    "f_ev": { "stroke-color": "cool" },
     "tank_body": {
-      "background_color": "#e9e4de",
-      "gradient_to": "#6d6862",
-      "gradient_direction": "to_right"
+      "background-color": "#e9e4de",
+      "gradient-to": "#6d6862",
+      "gradient-direction": "to-right"
     },
-    "tank_top": { "background_color": "#d4cec7", "border_radius": 200 },
+    "tank_top": { "background-color": "#d4cec7", "border-radius": 200 },
     "tank_bot": {
-      "background_color": "#e9e4de",
-      "gradient_to": "#6d6862",
-      "gradient_direction": "to_right",
-      "border_radius": 200
+      "background-color": "#e9e4de",
+      "gradient-to": "#6d6862",
+      "gradient-direction": "to-right",
+      "border-radius": 200
     },
-    "tank_qt": { "background_color": "#423e3c" },
-    "val": { "font": "title", "color": "fg", "text_align": "end" },
-    "tail": { "fill_color": "#b8322c" },
+    "tank_qt": { "background-color": "#423e3c" },
+    "val": { "font": "title", "color": "fg", "text-align": "end" },
+    "tail": { "fill-color": "#b8322c" },
     "chip": { "padding": "0.6mm", "gap": 0, "align": "start" },
     "unit": { "font": "label", "color": "muted" },
     "chip_l": { "align": "end" },
     "ln1": { "gap": "0.8mm", "align": "end", "justify": "start" },
     "ln2": { "gap": "0.6mm", "justify": "start" },
-    "rim3": { "fill_color": "#2f3438" },
-    "f_bat": { "stroke_color": "ok" },
-    "a_bat": { "fill_color": "ok" },
+    "rim3": { "fill-color": "#2f3438" },
+    "f_bat": { "stroke-color": "ok" },
+    "a_bat": { "fill-color": "ok" },
     "capv": { "font": "caption", "color": "fg" },
     "imp": { "color": "danger" },
     "exp": { "color": "ok" },
     "tab": {
-      "background_color": "surface_1",
-      "border_radius": "1.5mm",
-      "border_width": 1,
-      "border_color": "outline",
-      "while": [{ "state": "pressed", "background_color": "surface_3" }]
+      "background-color": "surface-1",
+      "border-radius": "1.5mm",
+      "border-width": 1,
+      "border-color": "outline",
+      "while": [{ "state": "pressed", "background-color": "surface-3" }]
     },
-    "tab_on": { "background_color": "accent", "border_color": "accent" },
-    "hnum2": { "font": "numeral", "color": "fg", "text_align": "end" },
+    "tab_on": { "background-color": "accent", "border-color": "accent" },
+    "hnum2": { "font": "numeral", "color": "fg", "text-align": "end" },
     "hunit2": { "font": "label", "color": "muted" },
     "tabt": { "font": "label", "color": "muted" },
-    "tabt_on": { "color": "on_accent" },
+    "tabt_on": { "color": "on-accent" },
     "name": { "font": "caption", "color": "muted" },
-    "wall0": { "fill_color": "#5b534d" },
-    "wall1": { "fill_color": "#7d7268" },
-    "wall2": { "fill_color": "#a2968a" },
-    "wall3": { "fill_color": "#c5b9ab" },
-    "wall4": { "fill_color": "#e4d9cb" },
-    "garage0": { "fill_color": "#4c5257" },
-    "garage1": { "fill_color": "#666d73" },
-    "garage2": { "fill_color": "#868e94" },
-    "garage3": { "fill_color": "#a7afb4" },
-    "garage4": { "fill_color": "#c6cdd1" },
-    "roof0": { "fill_color": "#4a231b" },
-    "roof1": { "fill_color": "#6a3022" },
-    "roof2": { "fill_color": "#8d3f2b" },
-    "roof3": { "fill_color": "#b05136" },
-    "roof4": { "fill_color": "#cd6a46" },
-    "solar0": { "fill_color": "#141c33" },
-    "solar1": { "fill_color": "#1b2647" },
-    "solar2": { "fill_color": "#22325e" },
-    "solar3": { "fill_color": "#2c4178" },
-    "solar4": { "fill_color": "#3a5596" },
-    "cab0": { "fill_color": "#5a5f63" },
-    "cab1": { "fill_color": "#7a8085" },
-    "cab2": { "fill_color": "#9da3a8" },
-    "cab3": { "fill_color": "#bfc5c9" },
-    "cab4": { "fill_color": "#dde2e5" },
-    "inv0": { "fill_color": "#3d4247" },
-    "inv1": { "fill_color": "#52585e" },
-    "inv2": { "fill_color": "#6a7177" },
-    "inv3": { "fill_color": "#858c92" },
-    "inv4": { "fill_color": "#a0a7ad" },
-    "car0": { "fill_color": "#0f3f52" },
-    "car1": { "fill_color": "#155a73" },
-    "car2": { "fill_color": "#1d7493" },
-    "car3": { "fill_color": "#2790b2" },
-    "car4": { "fill_color": "#38aacb" },
-    "carg0": { "fill_color": "#101820" },
-    "carg1": { "fill_color": "#16212b" },
-    "carg2": { "fill_color": "#1d2b38" },
-    "carg3": { "fill_color": "#253747" },
-    "carg4": { "fill_color": "#2f4556" },
-    "hp0": { "fill_color": "#5c6166" },
-    "hp1": { "fill_color": "#7b8187" },
-    "hp2": { "fill_color": "#9ca2a7" },
-    "hp3": { "fill_color": "#bcc2c6" },
-    "hp4": { "fill_color": "#d9dee1" },
-    "pole0": { "fill_color": "#3a2a1e" },
-    "pole1": { "fill_color": "#4f3a29" },
-    "pole2": { "fill_color": "#664b35" },
-    "pole3": { "fill_color": "#7d5d42" },
-    "pole4": { "fill_color": "#946f50" },
-    "qs0": { "fill_color": "#33302f" },
-    "qs1": { "fill_color": "#423e3c" }
+    "wall0": { "fill-color": "#5b534d" },
+    "wall1": { "fill-color": "#7d7268" },
+    "wall2": { "fill-color": "#a2968a" },
+    "wall3": { "fill-color": "#c5b9ab" },
+    "wall4": { "fill-color": "#e4d9cb" },
+    "garage0": { "fill-color": "#4c5257" },
+    "garage1": { "fill-color": "#666d73" },
+    "garage2": { "fill-color": "#868e94" },
+    "garage3": { "fill-color": "#a7afb4" },
+    "garage4": { "fill-color": "#c6cdd1" },
+    "roof0": { "fill-color": "#4a231b" },
+    "roof1": { "fill-color": "#6a3022" },
+    "roof2": { "fill-color": "#8d3f2b" },
+    "roof3": { "fill-color": "#b05136" },
+    "roof4": { "fill-color": "#cd6a46" },
+    "solar0": { "fill-color": "#141c33" },
+    "solar1": { "fill-color": "#1b2647" },
+    "solar2": { "fill-color": "#22325e" },
+    "solar3": { "fill-color": "#2c4178" },
+    "solar4": { "fill-color": "#3a5596" },
+    "cab0": { "fill-color": "#5a5f63" },
+    "cab1": { "fill-color": "#7a8085" },
+    "cab2": { "fill-color": "#9da3a8" },
+    "cab3": { "fill-color": "#bfc5c9" },
+    "cab4": { "fill-color": "#dde2e5" },
+    "inv0": { "fill-color": "#3d4247" },
+    "inv1": { "fill-color": "#52585e" },
+    "inv2": { "fill-color": "#6a7177" },
+    "inv3": { "fill-color": "#858c92" },
+    "inv4": { "fill-color": "#a0a7ad" },
+    "car0": { "fill-color": "#0f3f52" },
+    "car1": { "fill-color": "#155a73" },
+    "car2": { "fill-color": "#1d7493" },
+    "car3": { "fill-color": "#2790b2" },
+    "car4": { "fill-color": "#38aacb" },
+    "carg0": { "fill-color": "#101820" },
+    "carg1": { "fill-color": "#16212b" },
+    "carg2": { "fill-color": "#1d2b38" },
+    "carg3": { "fill-color": "#253747" },
+    "carg4": { "fill-color": "#2f4556" },
+    "hp0": { "fill-color": "#5c6166" },
+    "hp1": { "fill-color": "#7b8187" },
+    "hp2": { "fill-color": "#9ca2a7" },
+    "hp3": { "fill-color": "#bcc2c6" },
+    "hp4": { "fill-color": "#d9dee1" },
+    "pole0": { "fill-color": "#3a2a1e" },
+    "pole1": { "fill-color": "#4f3a29" },
+    "pole2": { "fill-color": "#664b35" },
+    "pole3": { "fill-color": "#7d5d42" },
+    "pole4": { "fill-color": "#946f50" },
+    "qs0": { "fill-color": "#33302f" },
+    "qs1": { "fill-color": "#423e3c" }
   },
   "root": {
     "type": "box",
     "id": "stage",
     "width": "fill",
     "height": "fill",
-    "style": { "background_color": "bg" },
+    "style": { "background-color": "bg" },
     "drag": {
       "mode": "relative",
       "slop": "1mm",
@@ -139,7 +139,7 @@
         "min": -3600,
         "max": 3600,
         "step": 1,
-        "direction": "to_right",
+        "direction": "to-right",
         "travel": "1000mm"
       }
     },
@@ -257,7 +257,7 @@
                   [78.23, 67.49],
                   [78.33, 65.53]
                 ],
-                "style": { "fill_color": "#1a1d20" }
+                "style": { "fill-color": "#1a1d20" }
               },
               {
                 "type": "polygon",
@@ -277,7 +277,7 @@
                   [73.21, 78.45],
                   [74.54, 76.79]
                 ],
-                "style": { "fill_color": "#202427" }
+                "style": { "fill-color": "#202427" }
               },
               {
                 "type": "polygon",
@@ -297,7 +297,7 @@
                   [61.97, 85.94],
                   [64.17, 85.03]
                 ],
-                "style": { "fill_color": "#272b2f" }
+                "style": { "fill-color": "#272b2f" }
               },
               {
                 "type": "polygon",
@@ -337,7 +337,7 @@
                   [33.75, 83.98],
                   [35.83, 85.03]
                 ],
-                "style": { "fill_color": "#383e43" }
+                "style": { "fill-color": "#383e43" }
               },
               {
                 "type": "polygon",
@@ -640,7 +640,7 @@
               {
                 "type": "face",
                 "points": [[0, 7.3, 0], [-0.35, 7.88, 0], [0.35, 7.88, 0]],
-                "style": { "fill_color": "accent" }
+                "style": { "fill-color": "accent" }
               },
               {
                 "type": "extrusion",
@@ -744,7 +744,7 @@
               {
                 "type": "face",
                 "points": [[2.3, -0.55, 0], [5.3, -0.55, 0], [5.3, 4.95, 0], [2.3, 4.95, 0]],
-                "style": { "fill_color": "#363b3f" }
+                "style": { "fill-color": "#363b3f" }
               },
               {
                 "type": "polyline",
@@ -756,7 +756,7 @@
                   [2.7, 0.65, 0]
                 ],
                 "hidden": { "$": "ev_present", "eq": 1 },
-                "style": { "stroke_color": "muted", "stroke_width": 1 }
+                "style": { "stroke-color": "muted", "stroke-width": 1 }
               },
               {
                 "type": "polyline",
@@ -767,7 +767,7 @@
                   "count": 3,
                   "value": { "$": "grid_kw", "min": 0, "max": 10 }
                 },
-                "style": { "stroke_color": "danger" },
+                "style": { "stroke-color": "danger" },
                 "class": [
                   "w0",
                   { "expr": "grid_kw >= 2", "then": "w1" },
@@ -785,7 +785,7 @@
                   "count": 3,
                   "value": { "$": "grid_kw", "min": 0, "max": 10 }
                 },
-                "style": { "stroke_color": "ok" },
+                "style": { "stroke-color": "ok" },
                 "class": [
                   "w0",
                   { "expr": "grid_kw >= 2", "then": "w1" },
@@ -796,7 +796,7 @@
                 "type": "face",
                 "points": [[-3.5, 2, 0.02], [-3.89, 2.51, 0.02], [-4.13, 1.91, 0.02]],
                 "hidden": { "expr": "((grid_kw < 0.05) + (grid_dir < 0) > 0) + (view == 1) > 0" },
-                "style": { "fill_color": "danger" }
+                "style": { "fill-color": "danger" }
               },
               {
                 "type": "face",
@@ -804,7 +804,7 @@
                 "hidden": {
                   "expr": "((grid_kw < 0.05) + (grid_dir < 0 < 1) > 0) + (view == 1) > 0"
                 },
-                "style": { "fill_color": "ok" }
+                "style": { "fill-color": "ok" }
               },
               {
                 "type": "polyline",
@@ -837,7 +837,7 @@
                   "count": 3,
                   "value": { "$": "home_kw", "min": 0, "max": 10 }
                 },
-                "style": { "stroke_color": "accent" },
+                "style": { "stroke-color": "accent" },
                 "class": [
                   "w0",
                   { "expr": "home_kw >= 2", "then": "w1" },
@@ -848,7 +848,7 @@
                 "type": "face",
                 "points": [[-2.85, 0.63, 0.02], [-2.53, 1.18, 0.02], [-3.17, 1.18, 0.02]],
                 "hidden": { "expr": "((home_kw < 0.05) > 0) + (view == 1) > 0" },
-                "style": { "fill_color": "accent" }
+                "style": { "fill-color": "accent" }
               },
               {
                 "type": "polyline",
@@ -965,7 +965,7 @@
                   "count": 3,
                   "value": { "$": "hp_kw", "min": 0, "max": 10 }
                 },
-                "style": { "stroke_color": "danger" },
+                "style": { "stroke-color": "danger" },
                 "class": [
                   "w0",
                   { "expr": "hp_kw >= 2", "then": "w1" },
@@ -976,7 +976,7 @@
                 "type": "face",
                 "points": [[-5.2, -3.05, 0.02], [-4.88, -2.5, 0.02], [-5.52, -2.5, 0.02]],
                 "hidden": { "expr": "(((hp_on < 1) + (dhw_on < 1)) > 0) + (view == 0) > 0" },
-                "style": { "fill_color": "danger" }
+                "style": { "fill-color": "danger" }
               },
               {
                 "type": "extrusion",
@@ -989,8 +989,8 @@
                   {
                     "type": "face",
                     "points": [[-0.9, 0.58, 0], [0, 0.58, 0], [0, 0.58, 1.3], [-0.9, 0.58, 1.3]],
-                    "on_face": 1,
-                    "style": { "fill_color": "#4f372a" }
+                    "on-face": 1,
+                    "style": { "fill-color": "#4f372a" }
                   },
                   {
                     "type": "face",
@@ -1001,7 +1001,7 @@
                       [-1.75, 0.58, 1.15],
                       [-2.65, 0.58, 1.15]
                     ],
-                    "on_face": 1
+                    "on-face": 1
                   },
                   {
                     "type": "face",
@@ -1012,7 +1012,7 @@
                       [1.45, 0.58, 1.15],
                       [0.45, 0.58, 1.15]
                     ],
-                    "on_face": 1
+                    "on-face": 1
                   },
                   {
                     "type": "face",
@@ -1023,7 +1023,7 @@
                       [-1.75, 0.58, 2.65],
                       [-2.65, 0.58, 2.65]
                     ],
-                    "on_face": 1
+                    "on-face": 1
                   },
                   {
                     "type": "face",
@@ -1034,7 +1034,7 @@
                       [0.05, 0.58, 2.65],
                       [-0.85, 0.58, 2.65]
                     ],
-                    "on_face": 1
+                    "on-face": 1
                   },
                   {
                     "type": "face",
@@ -1045,7 +1045,7 @@
                       [1.45, 0.58, 2.65],
                       [0.45, 0.58, 2.65]
                     ],
-                    "on_face": 1
+                    "on-face": 1
                   },
                   {
                     "type": "polyline",
@@ -1056,14 +1056,14 @@
                       { "expr": "pv_kw >= 6", "then": "w2" }
                     ],
                     "points": [[-3.2, 0.6, 3.05], [-3.2, 0.6, 1.8]],
-                    "on_face": 1,
+                    "on-face": 1,
                     "hidden": { "expr": "((view > 0) + (pv_kw < 0.05)) > 0" }
                   },
                   {
                     "type": "face",
                     "class": "a_pv",
                     "points": [[-3.2, 0.6, 1.35], [-2.88, 0.6, 1.9], [-3.52, 0.6, 1.9]],
-                    "on_face": 1,
+                    "on-face": 1,
                     "hidden": { "expr": "((view > 0) + (pv_kw < 0.05)) > 0" }
                   },
                   {
@@ -1075,7 +1075,7 @@
                       [1.75, -4.28, 1.15],
                       [0.85, -4.28, 1.15]
                     ],
-                    "on_face": 4
+                    "on-face": 4
                   },
                   {
                     "type": "face",
@@ -1086,7 +1086,7 @@
                       [-1.05, -4.28, 1.15],
                       [-2.05, -4.28, 1.15]
                     ],
-                    "on_face": 4
+                    "on-face": 4
                   },
                   {
                     "type": "face",
@@ -1097,7 +1097,7 @@
                       [1.75, -4.28, 2.65],
                       [0.85, -4.28, 2.65]
                     ],
-                    "on_face": 4
+                    "on-face": 4
                   },
                   {
                     "type": "face",
@@ -1108,7 +1108,7 @@
                       [-1.05, -4.28, 2.65],
                       [-2.05, -4.28, 2.65]
                     ],
-                    "on_face": 4
+                    "on-face": 4
                   },
                   {
                     "type": "face",
@@ -1119,7 +1119,7 @@
                       [-3.48, -2.85, 1.15],
                       [-3.48, -3.75, 1.15]
                     ],
-                    "on_face": 5
+                    "on-face": 5
                   },
                   {
                     "type": "face",
@@ -1130,7 +1130,7 @@
                       [-3.48, 0.05, 1.15],
                       [-3.48, -0.75, 1.15]
                     ],
-                    "on_face": 5
+                    "on-face": 5
                   },
                   {
                     "type": "face",
@@ -1141,7 +1141,7 @@
                       [-3.48, -2.85, 2.65],
                       [-3.48, -3.75, 2.65]
                     ],
-                    "on_face": 5
+                    "on-face": 5
                   },
                   {
                     "type": "face",
@@ -1152,7 +1152,7 @@
                       [-3.48, 0.05, 2.65],
                       [-3.48, -0.75, 2.65]
                     ],
-                    "on_face": 5
+                    "on-face": 5
                   },
                   {
                     "type": "face",
@@ -1163,7 +1163,7 @@
                       [-3.48, -1.5, 3.9],
                       [-3.48, -2.2, 3.9]
                     ],
-                    "on_face": 5
+                    "on-face": 5
                   },
                   {
                     "type": "polyline",
@@ -1174,14 +1174,14 @@
                       { "expr": "hp_kw >= 6", "then": "w2" }
                     ],
                     "points": [[-3.5, -1.25, 0.02], [-3.5, -1.25, 0.55]],
-                    "on_face": 5,
+                    "on-face": 5,
                     "hidden": { "expr": "((view < 1) + (z1_on < 1) + (hp_on < 1)) > 0" }
                   },
                   {
                     "type": "face",
                     "class": "a_heat",
                     "points": [[-3.5, -1.25, 1], [-3.5, -1.57, 0.45], [-3.5, -0.93, 0.45]],
-                    "on_face": 5,
+                    "on-face": 5,
                     "hidden": { "expr": "((view < 1) + (z1_on < 1) + (hp_on < 1)) > 0" }
                   },
                   {
@@ -1193,14 +1193,14 @@
                       { "expr": "hp_kw >= 6", "then": "w2" }
                     ],
                     "points": [[-3.5, -1.8, 0.02], [-3.5, -1.8, 2.05]],
-                    "on_face": 5,
+                    "on-face": 5,
                     "hidden": { "expr": "((view < 1) + (z2_on < 1) + (hp_on < 1)) > 0" }
                   },
                   {
                     "type": "face",
                     "class": "a_heat",
                     "points": [[-3.5, -1.8, 2.5], [-3.5, -2.12, 1.95], [-3.5, -1.48, 1.95]],
-                    "on_face": 5,
+                    "on-face": 5,
                     "hidden": { "expr": "((view < 1) + (z2_on < 1) + (hp_on < 1)) > 0" }
                   },
                   {
@@ -1212,7 +1212,7 @@
                       [2.08, -2.35, 3.05],
                       [2.08, -3.25, 3.05]
                     ],
-                    "on_face": 6
+                    "on-face": 6
                   },
                   {
                     "type": "face",
@@ -1223,7 +1223,7 @@
                       [2.08, -1.5, 3.9],
                       [2.08, -2.2, 3.9]
                     ],
-                    "on_face": 6
+                    "on-face": 6
                   }
                 ]
               },
@@ -1242,7 +1242,7 @@
                       [-2.02, -0.45, 3.95],
                       [-3.1, -0.45, 3.95]
                     ],
-                    "on_face": 1
+                    "on-face": 1
                   },
                   {
                     "type": "face",
@@ -1253,7 +1253,7 @@
                       [-2.02, -1.61, 4.87],
                       [-3.1, -1.61, 4.87]
                     ],
-                    "on_face": 1
+                    "on-face": 1
                   },
                   {
                     "type": "face",
@@ -1264,7 +1264,7 @@
                       [-0.84, -0.45, 3.95],
                       [-1.92, -0.45, 3.95]
                     ],
-                    "on_face": 1
+                    "on-face": 1
                   },
                   {
                     "type": "face",
@@ -1275,7 +1275,7 @@
                       [-0.84, -1.61, 4.87],
                       [-1.92, -1.61, 4.87]
                     ],
-                    "on_face": 1
+                    "on-face": 1
                   },
                   {
                     "type": "face",
@@ -1286,7 +1286,7 @@
                       [0.34, -0.45, 3.95],
                       [-0.74, -0.45, 3.95]
                     ],
-                    "on_face": 1
+                    "on-face": 1
                   },
                   {
                     "type": "face",
@@ -1297,7 +1297,7 @@
                       [0.34, -1.61, 4.87],
                       [-0.74, -1.61, 4.87]
                     ],
-                    "on_face": 1
+                    "on-face": 1
                   },
                   {
                     "type": "face",
@@ -1308,7 +1308,7 @@
                       [1.52, -0.45, 3.95],
                       [0.44, -0.45, 3.95]
                     ],
-                    "on_face": 1
+                    "on-face": 1
                   },
                   {
                     "type": "face",
@@ -1319,7 +1319,7 @@
                       [1.52, -1.61, 4.87],
                       [0.44, -1.61, 4.87]
                     ],
-                    "on_face": 1
+                    "on-face": 1
                   }
                 ]
               },
@@ -1338,32 +1338,32 @@
                       [4.55, -0.52, 2.05],
                       [2.4, -0.52, 2.05]
                     ],
-                    "on_face": 1,
-                    "style": { "fill_color": "#62696f" }
+                    "on-face": 1,
+                    "style": { "fill-color": "#62696f" }
                   },
                   {
                     "type": "polyline",
                     "class": "wire",
                     "points": [[2.45, -0.5, 0.4], [4.5, -0.5, 0.4]],
-                    "on_face": 1
+                    "on-face": 1
                   },
                   {
                     "type": "polyline",
                     "class": "wire",
                     "points": [[2.45, -0.5, 0.85], [4.5, -0.5, 0.85]],
-                    "on_face": 1
+                    "on-face": 1
                   },
                   {
                     "type": "polyline",
                     "class": "wire",
                     "points": [[2.45, -0.5, 1.3], [4.5, -0.5, 1.3]],
-                    "on_face": 1
+                    "on-face": 1
                   },
                   {
                     "type": "polyline",
                     "class": "wire",
                     "points": [[2.45, -0.5, 1.75], [4.5, -0.5, 1.75]],
-                    "on_face": 1
+                    "on-face": 1
                   },
                   {
                     "type": "polyline",
@@ -1374,7 +1374,7 @@
                       { "expr": "ev_kw >= 6", "then": "w2" }
                     ],
                     "points": [[5, -0.49, 0.02], [5, -0.49, 0.3]],
-                    "on_face": 1,
+                    "on-face": 1,
                     "hidden": {
                       "expr": "((view > 0) + (ev_kw < 0.05) + (ev_present < 1) + (ev_plugged < 1)) > 0"
                     }
@@ -1382,11 +1382,11 @@
                   {
                     "type": "face",
                     "points": [[5, -0.49, 0.75], [4.68, -0.49, 0.2], [5.32, -0.49, 0.2]],
-                    "on_face": 1,
+                    "on-face": 1,
                     "hidden": {
                       "expr": "((view > 0) + (ev_kw < 0.05) + (ev_present < 1) + (ev_plugged < 1)) > 0"
                     },
-                    "style": { "fill_color": "cool" }
+                    "style": { "fill-color": "cool" }
                   }
                 ]
               },
@@ -1411,7 +1411,7 @@
                       [5.12, -0.31, 1.42],
                       [4.88, -0.31, 1.42]
                     ],
-                    "on_face": 1
+                    "on-face": 1
                   }
                 ]
               },
@@ -1437,7 +1437,7 @@
                       [2.66, 1.71, 0.07],
                       [2.66, 1.84, 0.25]
                     ],
-                    "on_face": 2
+                    "on-face": 2
                   },
                   {
                     "type": "face",
@@ -1454,7 +1454,7 @@
                       [2.66, 3.91, 0.07],
                       [2.66, 4.04, 0.25]
                     ],
-                    "on_face": 2
+                    "on-face": 2
                   },
                   {
                     "type": "face",
@@ -1471,7 +1471,7 @@
                       [4.54, 1.71, 0.07],
                       [4.54, 1.84, 0.25]
                     ],
-                    "on_face": 3
+                    "on-face": 3
                   },
                   {
                     "type": "face",
@@ -1488,7 +1488,7 @@
                       [4.54, 3.91, 0.07],
                       [4.54, 4.04, 0.25]
                     ],
-                    "on_face": 3
+                    "on-face": 3
                   },
                   {
                     "type": "face",
@@ -1499,7 +1499,7 @@
                       [3.25, 4.58, 0.8],
                       [2.85, 4.58, 0.8]
                     ],
-                    "on_face": 1
+                    "on-face": 1
                   },
                   {
                     "type": "face",
@@ -1510,7 +1510,7 @@
                       [4.35, 4.58, 0.8],
                       [3.95, 4.58, 0.8]
                     ],
-                    "on_face": 1
+                    "on-face": 1
                   },
                   {
                     "type": "face",
@@ -1521,12 +1521,12 @@
                       [4.35, 0.62, 0.74],
                       [2.85, 0.62, 0.74]
                     ],
-                    "on_face": 0
+                    "on-face": 0
                   },
                   {
                     "type": "polyline",
                     "points": [[5, -0.3, 1], [5.05, 0.05, 0.35], [4.8, 0.5, 0.3], [4.52, 1, 0.7]],
-                    "style": { "stroke_color": "#202326", "stroke_width": "0.45mm" },
+                    "style": { "stroke-color": "#202326", "stroke-width": "0.45mm" },
                     "hidden": { "expr": "(ev_plugged < 1) + (view > 0) > 0" }
                   }
                 ]
@@ -1565,8 +1565,8 @@
                       [-2.8, 2.22, 1.05],
                       [-3.3, 2.22, 1.05]
                     ],
-                    "on_face": 1,
-                    "style": { "fill_color": "#19303a" }
+                    "on-face": 1,
+                    "style": { "fill-color": "#19303a" }
                   },
                   {
                     "type": "face",
@@ -1580,7 +1580,7 @@
                       [-2.95, 2.22, 0.55],
                       [-3.15, 2.22, 0.55]
                     ],
-                    "on_face": 1
+                    "on-face": 1
                   }
                 ]
               },
@@ -1598,20 +1598,20 @@
                       [-0.7, 2.37, 1.25],
                       [-1.5, 2.37, 1.25]
                     ],
-                    "on_face": 1,
-                    "style": { "fill_color": "#2b3034" }
+                    "on-face": 1,
+                    "style": { "fill-color": "#2b3034" }
                   },
                   {
                     "type": "face",
                     "hidden": { "expr": "(view > 0) + (bat_pct < 1) > 0" },
-                    "on_face": 1,
+                    "on-face": 1,
                     "points": [
                       [-1.5, 2.38, 0.2],
                       [-0.7, 2.38, 0.2],
                       [-0.7, 2.38, { "expr": "0.2 + 0.0105 * bat_pct" }],
                       [-1.5, 2.38, { "expr": "0.2 + 0.0105 * bat_pct" }]
                     ],
-                    "style": { "fill_color": "ok" }
+                    "style": { "fill-color": "ok" }
                   }
                 ]
               },
@@ -1635,8 +1635,8 @@
                       [-5.68, -1.4, 0.24],
                       [-5.68, -1.25, 0.45]
                     ],
-                    "on_face": 2,
-                    "style": { "fill_color": "#1b1d1f" }
+                    "on-face": 2,
+                    "style": { "fill-color": "#1b1d1f" }
                   },
                   {
                     "type": "face",
@@ -1652,32 +1652,32 @@
                       [-5.7, -1.59, 0.49],
                       [-5.7, -1.55, 0.54]
                     ],
-                    "on_face": 2,
-                    "style": { "fill_color": "#6c7176" }
+                    "on-face": 2,
+                    "style": { "fill-color": "#6c7176" }
                   },
                   {
                     "type": "polyline",
                     "class": "wire",
                     "points": [[-5.68, -0.9, 0.3], [-5.68, -0.6, 0.3]],
-                    "on_face": 2
+                    "on-face": 2
                   },
                   {
                     "type": "polyline",
                     "class": "wire",
                     "points": [[-5.68, -0.9, 0.5], [-5.68, -0.6, 0.5]],
-                    "on_face": 2
+                    "on-face": 2
                   },
                   {
                     "type": "polyline",
                     "class": "wire",
                     "points": [[-5.68, -0.9, 0.7], [-5.68, -0.6, 0.7]],
-                    "on_face": 2
+                    "on-face": 2
                   },
                   {
                     "type": "polyline",
                     "class": "wire",
                     "points": [[-5.68, -0.9, 0.9], [-5.68, -0.6, 0.9]],
-                    "on_face": 2
+                    "on-face": 2
                   },
                   {
                     "type": "face",
@@ -1688,7 +1688,7 @@
                       [-5.68, -0.65, 1.06],
                       [-5.68, -0.85, 1.06]
                     ],
-                    "on_face": 2
+                    "on-face": 2
                   }
                 ]
               },
@@ -1697,7 +1697,7 @@
                 "width": "4%",
                 "height": "3%",
                 "class": ["tank_bot", { "$": "view", "eq": 0, "then": "tank_q" }],
-                "style": { "border_radius": 200 },
+                "style": { "border-radius": 200 },
                 "position": [-5.2, -3.6, 0],
                 "children": [
                   {
@@ -1713,14 +1713,14 @@
                     "height": 3,
                     "hidden": { "expr": "(view < 1) + (dhw_on < 1) > 0" },
                     "position": [-5.2, -3.6, 1.24],
-                    "style": { "background_color": "heat" }
+                    "style": { "background-color": "heat" }
                   },
                   {
                     "type": "box",
                     "width": "4%",
                     "height": "3%",
                     "class": ["tank_top", { "$": "view", "eq": 0, "then": "tank_qt" }],
-                    "style": { "border_radius": 200 },
+                    "style": { "border-radius": 200 },
                     "position": [-5.2, -3.6, 2]
                   }
                 ]
@@ -2302,7 +2302,7 @@
             "padding": "1.5mm",
             "gap": "1mm",
             "align": "start",
-            "justify": "space_between",
+            "justify": "space-between",
             "children": [
               {
                 "type": "row",
@@ -2385,7 +2385,7 @@
                     "type": "label",
                     "id": "h_grid",
                     "text": { "$": "grid_kw", "min": 0, "max": 99, "step": 0.1 },
-                    "style": { "font": "numeral", "text_align": "end" },
+                    "style": { "font": "numeral", "text-align": "end" },
                     "class": { "$": "grid_dir", "eq": 1, "then": "imp", "else": "exp" }
                   },
                   {

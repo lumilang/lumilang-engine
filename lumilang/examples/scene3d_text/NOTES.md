@@ -4,7 +4,7 @@ A house wall carrying a sign, sheared into the wall's own plane as the camera tu
 
 ## What this demonstrates
 
-- **A label lies on its solid's own face.** The house is one `cuboid`; its sign is a `label` child with `on_face` and `lie: true`. The engine reads the solid's own geometry for that face's 4 corners - no `points` are written for the sign; the quad is already there, the same one the wall itself draws with.
+- **A label lies on its solid's own face.** The house is one `cuboid`; its sign is a `label` child with `on-face` and `lie: true`. The engine reads the solid's own geometry for that face's 4 corners - no `points` are written for the sign; the quad is already there, the same one the wall itself draws with.
 - **An exact affine map, no perspective divide.** The camera is orthographic, so a face's own plane maps to its text's glyph table by one 2x2 matrix a frame: the text keeps its aspect and doesn't bow, however steep the angle.
 - **Always the title table.** A face's size is usually nothing like a font's own: a small bitmap magnified to fill a wall blurs. The panel reads the largest table already in every image that holds letters (the title role, 22 px; the display and numeral roles carry digits only, so letters there would fall to a 14 px fallback) and shrinks it to the quad, not whatever `font` a class names.
 - **Laid out by its ink.** The text is centred and sized by where its letters' ink really lies, not by a font's line height: a letter from a fallback font has another line, and a line-height layout sat the text low. A margin of 1/16 of the face's shorter side is kept clear all round, so no letter touches the face's edge.

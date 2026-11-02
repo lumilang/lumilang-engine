@@ -19,7 +19,7 @@
             "type": "label",
             "id": "vol_txt",
             "style": { "font": "title", "color": "accent" },
-            "text_align": "end",
+            "text-align": "end",
             "text": { "$": "vol", "min": 0, "max": 100, "step": 1 }
           }
         ]
@@ -31,21 +31,21 @@
         "height": "9mm",
         "padding": "3.5mm",
         "drag": { "x": { "set": "vol", "min": 0, "max": 100, "step": 1 } },
-        "on": { "drag_end": "volume.set" },
+        "on": { "drag-end": "volume.set" },
         "children": [
           {
             "type": "box",
             "id": "rail",
             "width": "fill",
             "height": "fill",
-            "style": { "background_color": "surface_3", "border_radius": "1mm" }
+            "style": { "background-color": "surface-3", "border-radius": "1mm" }
           },
           {
             "type": "box",
             "id": "fill",
             "height": "fill",
             "width": { "expr": "vol * 1%" },
-            "style": { "background_color": "accent", "border_radius": "1mm" }
+            "style": { "background-color": "accent", "border-radius": "1mm" }
           },
           {
             "type": "box",
@@ -54,9 +54,9 @@
             "height": "7mm",
             "at": { "x": { "expr": "vol" }, "y": 50 },
             "style": {
-              "background_color": "fg",
-              "border_radius": "3.5mm",
-              "while": [{ "state": "dragging", "background_color": "accent" }]
+              "background-color": "fg",
+              "border-radius": "3.5mm",
+              "while": [{ "state": "dragging", "background-color": "accent" }]
             }
           }
         ]

@@ -33,8 +33,8 @@ typedef struct {
 #include "lumilang_shadow_math.h"
 
 #define SHADOW_CHUNK 128   /* pixels a row kernel fills before they are blended */
-#define SHADOW_OPACITY_DEFAULT 102   /* 40 %: what a shadow states no `shadow_opacity` for */
-_Static_assert(LUMIK_SHADOW_OPACITY == LUMIK_SHADOW_X + 5, "a shadow's keys are the schema's six after fill_blur, in a row");
+#define SHADOW_OPACITY_DEFAULT 102   /* 40 %: what a shadow states no `shadow-opacity` for */
+_Static_assert(LUMIK_SHADOW_OPACITY == LUMIK_SHADOW_X + 5, "a shadow's keys are the schema's six after fill-blur, in a row");
 
 /* How far past its box a shadow reaches: the offset, the spread and the blur, and an edge pixel. */
 static int32_t shadow_reach(const shadow_t *shadow)

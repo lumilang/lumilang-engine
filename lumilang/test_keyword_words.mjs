@@ -25,13 +25,13 @@ for (const { case: what, doc } of cases) {
 if (cases.length !== 11) bad.push(`${cases.length} cases, not the 11 the file holds`);
 
 const dragOf = (doc) => doc.root.children[1].drag;
-refused(withDoc("w_drag", (copy) => { dragOf(copy).min_radius = 40; dragOf(copy).max_radius = 40; }), "drag", "a drag whose min_radius is not below its max_radius");
-refused(withDoc("w_drag", (copy) => { dragOf(copy).max_radius = 51; }), "schema", "a max_radius past 50 mm");
-refused(withDoc("w_drag", (copy) => { dragOf(copy).zone = { ring: { inner: "5mm" } }; }), "drag", "zone.ring beside min_radius and max_radius");
+refused(withDoc("w_drag", (copy) => { dragOf(copy)["min-radius"] = 40; dragOf(copy)["max-radius"] = 40; }), "drag", "a drag whose min-radius is not below its max-radius");
+refused(withDoc("w_drag", (copy) => { dragOf(copy)["max-radius"] = 51; }), "schema", "a max-radius past 50 mm");
+refused(withDoc("w_drag", (copy) => { dragOf(copy).zone = { ring: { inner: "5mm" } }; }), "drag", "zone.ring beside min-radius and max-radius");
 const styleOf = (doc) => doc.root.children[0].style;
-refused(withDoc("w_style", (copy) => { styleOf(copy).fill_blur = 101; }), "schema", "a fill_blur past 100 per cent");
-refused(withDoc("w_style", (copy) => { styleOf(copy).fill_glow = 101; }), "schema", "a fill_glow past 100 per cent");
-refused(withDoc("w_style", (copy) => { copy.root.children[0].touch_action = "auto"; }), "schema", "a touch_action that is not none");
+refused(withDoc("w_style", (copy) => { styleOf(copy)["fill-blur"] = 101; }), "schema", "a fill-blur past 100 per cent");
+refused(withDoc("w_style", (copy) => { styleOf(copy)["fill-glow"] = 101; }), "schema", "a fill-glow past 100 per cent");
+refused(withDoc("w_style", (copy) => { copy.root.children[0]["touch-action"] = "auto"; }), "schema", "a touch-action that is not none");
 const cameraOf = (doc) => doc.root.children[0].camera;
 refused(withDoc("w_ramps", (copy) => { delete cameraOf(copy).ramps; }), "scene3d", "a shade ramp of several colours with neither camera levels nor ramps");
 refused(withDoc("w_ramps", (copy) => { cameraOf(copy).ramps.wall = []; }), "schema", "a ramp with no level");

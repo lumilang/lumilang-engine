@@ -47,7 +47,7 @@ def build_doc():
             # purely local: nothing reports a spin, the server hears the tap
             # a full turn stated: a relative angle with no range of its own spans 270 degrees
             "drag": {"mode": "relative",
-                     "angle": {"set": "spin", "min": 0, "max": 360, "max_angle": 360, "step": 360 // len(APPS),
+                     "angle": {"set": "spin", "min": 0, "max": 360, "max-angle": 360, "step": 360 // len(APPS),
                                "cyclic": True, "ease": {"duration": 200}}},
             "children": [
                 {
@@ -55,7 +55,7 @@ def build_doc():
                     "binding": {"icon": {"$": "icons"}, "verb": {"$": "verbs"}},
                     "children": [
                         {"type": "button", "id": "app",
-                         "style": {"font": "icon", "border_radius": 256, "background_color": "surface_2",
+                         "style": {"font": "icon", "border-radius": 256, "background-color": "surface-2",
                                    "color": "fg"},
                          "width": BUTTON, "height": BUTTON, "text": {"$": "icon"},
                          "at": {"radius": RADIUS, "angle": {"expr": "i*360/total + spin"}},

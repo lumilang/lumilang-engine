@@ -3,34 +3,34 @@
   "id": "ha_concepts",
   "classes": {
     "m_card": {
-      "background_color": "surface_1",
-      "border_radius": "6mm",
+      "background-color": "surface-1",
+      "border-radius": "6mm",
       "padding": "2mm",
       "align": "start"
     },
     "m_chip": {
       "height": "8mm",
-      "border_radius": "2mm",
+      "border-radius": "2mm",
       "padding": "1.5mm",
       "gap": "1mm",
       "align": "center",
-      "background_color": "surface_2",
-      "border_width": 1,
-      "border_color": "outline",
+      "background-color": "surface-2",
+      "border-width": 1,
+      "border-color": "outline",
       "color": "fg",
       "while": [
         {
           "state": "checked",
-          "background_color": "accent_container",
-          "color": "on_accent_container",
-          "border_color": "accent_container",
-          "border_radius": "4mm",
+          "background-color": "accent-container",
+          "color": "on-accent-container",
+          "border-color": "accent-container",
+          "border-radius": "4mm",
           "duration": 200
         },
         {
           "state": "pressed",
-          "background_color": "surface_3",
-          "border_radius": "1mm",
+          "background-color": "surface-3",
+          "border-radius": "1mm",
           "duration": 0
         }
       ]
@@ -75,18 +75,18 @@
                         "min": 1,
                         "max": 100,
                         "step": 1,
-                        "direction": "to_top",
+                        "direction": "to-top",
                         "travel": "24mm"
                       },
                       "mode": "relative",
                       "pressed": "ml.held"
                     },
-                    "on": { "drag_end": "ml.lvl" },
+                    "on": { "drag-end": "ml.lvl" },
                     "style": {
-                      "background_color": "surface_1",
-                      "border_radius": "3mm",
+                      "background-color": "surface-1",
+                      "border-radius": "3mm",
                       "while": [
-                        { "$": "ml.held", "eq": 1, "border_radius": "5mm", "duration": 120 }
+                        { "$": "ml.held", "eq": 1, "border-radius": "5mm", "duration": 120 }
                       ],
                       "clip": true
                     },
@@ -102,7 +102,7 @@
                           [100, { "expr": "100 - ml.lvl * ml.on" }],
                           [100, 100]
                         ],
-                        "style": { "fill_color": "light" }
+                        "style": { "fill-color": "light" }
                       },
                       {
                         "type": "col",
@@ -136,21 +136,21 @@
                             "style": {
                               "width": "9mm",
                               "height": "9mm",
-                              "border_radius": "4.5mm",
+                              "border-radius": "4.5mm",
                               "align": "center",
                               "justify": "center",
-                              "background_color": "surface_3",
+                              "background-color": "surface-3",
                               "while": [
                                 {
                                   "state": "checked",
-                                  "background_color": "surface_1",
-                                  "border_radius": "3mm",
+                                  "background-color": "surface-1",
+                                  "border-radius": "3mm",
                                   "duration": 250
                                 },
                                 {
                                   "state": "pressed",
-                                  "background_color": "outline",
-                                  "border_radius": "2mm",
+                                  "background-color": "outline",
+                                  "border-radius": "2mm",
                                   "duration": 0
                                 }
                               ]
@@ -163,8 +163,8 @@
                             "align": "start",
                             "width": "hug",
                             "style": {
-                              "background_color": "surface_1",
-                              "border_radius": "3mm",
+                              "background-color": "surface-1",
+                              "border-radius": "3mm",
                               "padding": "1.5mm"
                             },
                             "children": [
@@ -229,13 +229,13 @@
                             "min": 16,
                             "max": 28,
                             "step": 0.5,
-                            "min_angle": 135,
-                            "max_angle": 45
+                            "min-angle": 135,
+                            "max-angle": 45
                           },
                           "zone": { "ring": { "inner": "5mm" } },
                           "pressed": "md.held"
                         },
-                        "on": { "drag_end": "md.sp" },
+                        "on": { "drag-end": "md.sp" },
                         "children": [
                           {
                             "type": "arc",
@@ -244,12 +244,12 @@
                             "at": [50, 50],
                             "value": { "$": "md.sp", "min": 16, "max": 28 },
                             "style": {
-                              "arc_width": "2.2mm",
-                              "arc_color": "heat",
-                              "track_color": "surface_3",
+                              "arc-width": "2.2mm",
+                              "arc-color": "heat",
+                              "track-color": "surface-3",
                               "from": 135,
                               "to": 45,
-                              "arc_knob": false
+                              "arc-knob": false
                             }
                           },
                           {
@@ -261,16 +261,16 @@
                               "angle": { "expr": "135 + (md.sp - 16) / 12 * 270" }
                             },
                             "style": {
-                              "background_color": "fg",
-                              "border_radius": "1.6mm",
-                              "border_width": 2,
-                              "border_color": "surface_1",
+                              "background-color": "fg",
+                              "border-radius": "1.6mm",
+                              "border-width": 2,
+                              "border-color": "surface-1",
                               "while": [
                                 {
                                   "$": "md.held",
                                   "eq": 1,
-                                  "background_color": "heat",
-                                  "border_radius": "2.3mm",
+                                  "background-color": "heat",
+                                  "border-radius": "2.3mm",
                                   "duration": 200
                                 }
                               ]
@@ -355,7 +355,7 @@
                                 "alt": "television",
                                 "tint": "fg",
                                 "style": {
-                                  "while": [{ "state": "checked", "tint": "on_accent_container" }]
+                                  "while": [{ "state": "checked", "tint": "on-accent-container" }]
                                 },
                                 "checked": { "$": "ms.scene", "eq": 0 }
                               },
@@ -375,7 +375,7 @@
                                 "alt": "lamp",
                                 "tint": "fg",
                                 "style": {
-                                  "while": [{ "state": "checked", "tint": "on_accent_container" }]
+                                  "while": [{ "state": "checked", "tint": "on-accent-container" }]
                                 },
                                 "checked": { "$": "ms.scene", "eq": 1 }
                               },
@@ -395,7 +395,7 @@
                                 "alt": "home-account",
                                 "tint": "fg",
                                 "style": {
-                                  "while": [{ "state": "checked", "tint": "on_accent_container" }]
+                                  "while": [{ "state": "checked", "tint": "on-accent-container" }]
                                 },
                                 "checked": { "$": "ms.scene", "eq": 2 }
                               },
@@ -415,21 +415,21 @@
                             "type": "image",
                             "src": "mdi:power",
                             "alt": "power",
-                            "tint": "on_accent"
+                            "tint": "on-accent"
                           }
                         ],
                         "style": {
-                          "background_color": "accent",
-                          "color": "on_accent",
-                          "border_radius": "4.75mm",
+                          "background-color": "accent",
+                          "color": "on-accent",
+                          "border-radius": "4.75mm",
                           "align": "center",
                           "justify": "center",
                           "while": [
-                            { "state": "checked", "border_radius": "3mm", "duration": 250 },
+                            { "state": "checked", "border-radius": "3mm", "duration": 250 },
                             {
                               "state": "pressed",
-                              "background_color": "accent_container",
-                              "border_radius": "2mm",
+                              "background-color": "accent-container",
+                              "border-radius": "2mm",
                               "duration": 0
                             }
                           ]

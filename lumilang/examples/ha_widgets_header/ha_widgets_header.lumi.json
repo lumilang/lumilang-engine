@@ -1,7 +1,7 @@
 {
   "lumilang": 1,
   "id": "ha_widgets_header",
-  "use": { "ha": "ha@2" },
+  "use": { "ha": "ha@3" },
   "root": {
     "type": "col",
     "padding": "1.5mm",
@@ -83,7 +83,7 @@
         "type": "col",
         "width": "fill",
         "align": "start",
-        "style": { "background_color": "bg" },
+        "style": { "background-color": "bg" },
         "children": [{ "type": "ha.alert", "id": "alert" }]
       }
     }

@@ -17,8 +17,8 @@
         "at": { "param": "shadow_at" },
         "needle": { "param": "needle" },
         "style": {
-          "stroke_color": { "param": "shade" },
-          "stroke_width": { "param": "stroke" },
+          "stroke-color": { "param": "shade" },
+          "stroke-width": { "param": "stroke" },
           "opacity": { "param": "shadow_opacity" }
         }
       },
@@ -28,7 +28,7 @@
         "height": "100%",
         "at": [50, 50],
         "needle": { "param": "needle" },
-        "style": { "stroke_color": { "param": "color" }, "stroke_width": { "param": "stroke" } }
+        "style": { "stroke-color": { "param": "color" }, "stroke-width": { "param": "stroke" } }
       }
     ]
   },

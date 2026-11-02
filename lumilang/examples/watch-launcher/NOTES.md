@@ -19,7 +19,7 @@ for a round panel.
 - **The ring spins under a finger.** A relative `angle` drag on the ring
   writes `spin`, which every button's angle adds; the ring turns with the
   finger and settles on one app per 45 degrees when it lifts. A tap on a
-  button still opens it; a turn that starts on one does not. `max_angle`
+  button still opens it; a turn that starts on one does not. `max-angle`
   360 states the full turn a relative angle would otherwise read as 270
   degrees. The middle, round the clock, is a dead zone by default: a
   finger crossing it holds the ring and comes out with no jump.

@@ -2,15 +2,15 @@
   "lumilang": 1,
   "id": "stargazer",
   "_design": {
-    "backdrop": "lift, inverted (bg overhead, surface_1 at the rim: the horizon glow), no grain under the stars",
+    "backdrop": "lift, inverted (bg overhead, surface-1 at the rim: the horizon glow), no grain under the stars",
     "why": "board class C: a level-1 radial lift is the one material it draws; the star field is a motif on it (at/size/class path, 2-38 B an instance), seeded by the night",
     "press": "none: a glance screen",
     "focal": "time to sunrise; the sky is the mood and the cloud reading"
   },
   "classes": {
-    "star_bright": { "background_color": "fg", "border_radius": 256 },
-    "star_mid": { "background_color": "muted", "border_radius": 256 },
-    "star_faint": { "background_color": "muted", "opacity": 45, "border_radius": 256 },
+    "star_bright": { "background-color": "fg", "border-radius": 256 },
+    "star_mid": { "background-color": "muted", "border-radius": 256 },
+    "star_faint": { "background-color": "muted", "opacity": 45, "border-radius": 256 },
     "cap": { "font": "caption", "color": "muted" },
     "word": { "font": "caption", "color": "fg" }
   },
@@ -19,7 +19,7 @@
     "width": "fill",
     "height": "fill",
     "padding": 0,
-    "style": { "background_color": "bg" },
+    "style": { "background-color": "bg" },
     "children": [
       {
         "type": "box",
@@ -29,10 +29,10 @@
         "padding": 0,
         "cache": true,
         "style": {
-          "background_color": "bg",
-          "gradient_to": "surface_1",
-          "fill_dither": true,
-          "gradient_shape": "radial"
+          "background-color": "bg",
+          "gradient-to": "surface-1",
+          "fill-dither": true,
+          "gradient-shape": "radial"
         },
         "children": [
           {
@@ -90,12 +90,12 @@
         "at": [50, 50],
         "value": { "$": "night_pct", "min": 0, "max": 100 },
         "style": {
-          "arc_color": "accent",
-          "track_color": "surface_3",
-          "arc_width": "1mm",
+          "arc-color": "accent",
+          "track-color": "surface-3",
+          "arc-width": "1mm",
           "from": 135,
           "to": 45,
-          "arc_knob": false
+          "arc-knob": false
         }
       },
       {

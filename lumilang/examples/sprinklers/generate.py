@@ -178,7 +178,7 @@ def glyph(h):
     kind = h[3]
     if kind == "rotor":
         kids = [shape_box(cls, 50, 50, 26, 26),
-                line(cls, [[50, 50], [78, 50]], style={"stroke_width": "0.6mm"}, rotate=0 if h[4] < 50 else 180)]
+                line(cls, [[50, 50], [78, 50]], style={"stroke-width": "0.6mm"}, rotate=0 if h[4] < 50 else 180)]
     elif kind == "popup":
         kids = [shape_box(cls, 50, 50, 34, 34)]
     else:
@@ -235,47 +235,47 @@ def manifold():
 
 def classes():
     return {
-        "plan": {"background_color": "surface_1"},   # square and opaque: the garden copy needs one plain colour under it
+        "plan": {"background-color": "surface-1"},   # square and opaque: the garden copy needs one plain colour under it
         "manifold": {"width": "24mm"},
-        "soil": {"background_color": "surface_1"},
-        "house": {"background_color": "outline"},
-        "terrace": {"background_color": "surface_2"},
-        "joint": {"stroke_color": "surface_3", "stroke_width": 1},
-        "tree": {"background_color": "grass", "opacity": 34, "border_radius": ROUND},
-        "tree_core": {"background_color": "grass", "opacity": 30, "border_radius": ROUND},
-        "shrub": {"background_color": "grass", "opacity": 30, "border_radius": ROUND},
-        "lawn": {"background_color": "grass", "opacity": 42, "border_radius": ROUND},
-        "mow": {"background_color": "grass", "opacity": 10, "border_radius": ROUND},
-        "bed": {"fill_color": "surface_3", "stroke_color": "outline", "stroke_width": 1},
-        "tube": {"stroke_color": "outline", "stroke_width": "0.35mm"},
-        "plant": {"background_color": "grass", "border_radius": ROUND},
-        "flower_a": {"background_color": "light", "border_radius": ROUND},
-        "flower_b": {"background_color": "shade", "border_radius": ROUND},
-        "stone": {"background_color": "outline", "border_radius": "0.8mm"},
-        "wet": {"background_color": "water", "opacity": 24, "border_radius": ROUND},
-        "wet_fan": {"fill_color": "water", "opacity": 24},
-        "spray": {"stroke_color": "water", "stroke_width": "0.4mm"},
-        "damp": {"fill_color": "water", "opacity": 30},
-        "pipe": {"stroke_color": "water", "stroke_width": "0.5mm"},
-        "drip": {"stroke_color": "water", "stroke_width": "0.45mm"},
-        "head": {"width": "7.5mm", "height": "7.5mm", "border_radius": ROUND, "background_color": "surface_2",
-                 "border_color": "outline", "border_width": "0.4mm",
+        "soil": {"background-color": "surface-1"},
+        "house": {"background-color": "outline"},
+        "terrace": {"background-color": "surface-2"},
+        "joint": {"stroke-color": "surface-3", "stroke-width": 1},
+        "tree": {"background-color": "grass", "opacity": 34, "border-radius": ROUND},
+        "tree_core": {"background-color": "grass", "opacity": 30, "border-radius": ROUND},
+        "shrub": {"background-color": "grass", "opacity": 30, "border-radius": ROUND},
+        "lawn": {"background-color": "grass", "opacity": 42, "border-radius": ROUND},
+        "mow": {"background-color": "grass", "opacity": 10, "border-radius": ROUND},
+        "bed": {"fill-color": "surface-3", "stroke-color": "outline", "stroke-width": 1},
+        "tube": {"stroke-color": "outline", "stroke-width": "0.35mm"},
+        "plant": {"background-color": "grass", "border-radius": ROUND},
+        "flower_a": {"background-color": "light", "border-radius": ROUND},
+        "flower_b": {"background-color": "shade", "border-radius": ROUND},
+        "stone": {"background-color": "outline", "border-radius": "0.8mm"},
+        "wet": {"background-color": "water", "opacity": 24, "border-radius": ROUND},
+        "wet_fan": {"fill-color": "water", "opacity": 24},
+        "spray": {"stroke-color": "water", "stroke-width": "0.4mm"},
+        "damp": {"fill-color": "water", "opacity": 30},
+        "pipe": {"stroke-color": "water", "stroke-width": "0.5mm"},
+        "drip": {"stroke-color": "water", "stroke-width": "0.45mm"},
+        "head": {"width": "7.5mm", "height": "7.5mm", "border-radius": ROUND, "background-color": "surface-2",
+                 "border-color": "outline", "border-width": "0.4mm",
                  "when": {"regular": {"width": "8mm", "height": "8mm"}, "wide": {"width": "9mm", "height": "9mm"}},
-                 "while": [{"state": "pressed", "background_color": "surface_3"}]},
-        "h_armed": {"border_color": "water", "border_width": "0.8mm"},   # a wider ring: armed reads on 1-bit glass too
-        "h_run": {"background_color": "water"},
-        "gl": {"background_color": "muted", "border_radius": ROUND, "stroke_color": "muted"},
-        "gl_run": {"background_color": "bg", "stroke_color": "bg"},
+                 "while": [{"state": "pressed", "background-color": "surface-3"}]},
+        "h_armed": {"border-color": "water", "border-width": "0.8mm"},   # a wider ring: armed reads on 1-bit glass too
+        "h_run": {"background-color": "water"},
+        "gl": {"background-color": "muted", "border-radius": ROUND, "stroke-color": "muted"},
+        "gl_run": {"background-color": "bg", "stroke-color": "bg"},
         "valve": {"width": "84%", "height": "7mm", "gap": "1mm", "padding": "1mm", "align": "center",
-                  "background_color": "surface_2", "border_radius": "1.5mm", "border_color": "outline",
-                  "border_width": "0.3mm", "when": {"regular": {"height": "8mm"}},
-                  "while": [{"state": "pressed", "background_color": "surface_3"}]},
-        "v_open": {"border_color": "water"},
-        "bow": {"fill_color": "surface_2", "stroke_color": "outline", "stroke_width": 1},   # hollow shut, filled open:
-        "bow_open": {"fill_color": "water", "stroke_color": "water"},                      # a shape, so 1-bit glass shows it
+                  "background-color": "surface-2", "border-radius": "1.5mm", "border-color": "outline",
+                  "border-width": "0.3mm", "when": {"regular": {"height": "8mm"}},
+                  "while": [{"state": "pressed", "background-color": "surface-3"}]},
+        "v_open": {"border-color": "water"},
+        "bow": {"fill-color": "surface-2", "stroke-color": "outline", "stroke-width": 1},   # hollow shut, filled open:
+        "bow_open": {"fill-color": "water", "stroke-color": "water"},                      # a shape, so 1-bit glass shows it
         "vname": {"font": "label", "color": "fg", "when": {"wide": {"font": "body"}}},
-        "tap": {"background_color": "surface_3", "border_color": "water", "border_width": "0.3mm",
-                "border_radius": ROUND},
+        "tap": {"background-color": "surface-3", "border-color": "water", "border-width": "0.3mm",
+                "border-radius": ROUND},
         "mains": {"font": "caption", "color": "fg"},
     }
 

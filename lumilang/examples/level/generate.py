@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Generate level.lumi.json - a vertical tank level: `drag.y` growing
-`to_top` writes `lvl` (UI-57), and the water is a box `lvl * 1%` of the
+`to-top` writes `lvl` (UI-57), and the water is a box `lvl * 1%` of the
 tank's height placed on its floor with `at`, so the same key sizes and
 places it.
 """
@@ -20,21 +20,21 @@ def build_doc():
             "align": "center", "justify": "center",
             "children": [
                 {"type": "box", "id": "tank", "width": "16mm", "height": "fill", "padding": "1mm",
-                 "style": {"background_color": "surface_2", "border_radius": "2mm"},
-                 "drag": {"y": {"set": "lvl", "min": 0, "max": 100, "step": 5, "direction": "to_top"}},
-                 "on": {"drag_end": "tank.level"},
+                 "style": {"background-color": "surface-2", "border-radius": "2mm"},
+                 "drag": {"y": {"set": "lvl", "min": 0, "max": 100, "step": 5, "direction": "to-top"}},
+                 "on": {"drag-end": "tank.level"},
                  "children": [
                      # centred halfway up its own height from the floor
                      {"type": "box", "id": "water", "width": "fill", "height": {"expr": "lvl * 1%"},
                       "at": {"x": 50, "y": {"expr": "100 - lvl / 2"}},
-                      "style": {"background_color": "water", "border_radius": "1.5mm",
-                                "while": [{"state": "dragging", "background_color": "accent"}]}},
+                      "style": {"background-color": "water", "border-radius": "1.5mm",
+                                "while": [{"state": "dragging", "background-color": "accent"}]}},
                  ]},
                 {"type": "col", "gap": "1mm", "children": [
                     {"type": "label", "id": "title", "style": {"font": "label", "color": "muted"},
                      "text": "Fill to"},
                     {"type": "row", "width": "hug", "gap": "0.5mm", "align": "end", "children": [
-                        {"type": "label", "id": "lvl_txt", "style": {"font": "numeral"}, "text_align": "end",
+                        {"type": "label", "id": "lvl_txt", "style": {"font": "numeral"}, "text-align": "end",
                          "text": {"$": "lvl", "min": 0, "max": 100, "step": 5}},
                         {"type": "label", "id": "unit", "style": {"font": "title", "color": "muted"}, "text": "%"},
                     ]},

@@ -53,10 +53,10 @@ TRACE = [[0, 72], [14, 58], [28, 64], [42, 34], [57, 41], [71, 22], [85, 30], [1
 def level_classes():
     """The trough, the three band classes of a level's liquid and the caption class every level document shares."""
     return {
-        "trough": {"background_color": "surface_2", "border_width": 1, "border_color": "outline", "border_radius": "1.5mm"},
-        "level_ok": _surfaces.wash("muted", 100, "to_bottom", to="outline", hold=70),
-        "level_warn": _surfaces.wash("warn", 100, "to_bottom", to="outline", hold=70),
-        "level_danger": _surfaces.wash("danger", 100, "to_bottom", to="outline", hold=70),
+        "trough": {"background-color": "surface-2", "border-width": 1, "border-color": "outline", "border-radius": "1.5mm"},
+        "level_ok": _surfaces.wash("muted", 100, "to-bottom", to="outline", hold=70),
+        "level_warn": _surfaces.wash("warn", 100, "to-bottom", to="outline", hold=70),
+        "level_danger": _surfaces.wash("danger", 100, "to-bottom", to="outline", hold=70),
         "cap": {"font": "caption", "color": "muted"},
     }
 
@@ -64,13 +64,13 @@ def level_classes():
 def surfaces_doc():
     """The three non-wall surfaces under one band rule: a platter (button), a level (bar) and a ring face (arc)."""
     # the lit platter is flat accent with grain: a ramp to accent_container left on_accent unreadable at its far end
-    looks = _surfaces.platter(_surfaces.lift("surface_2", "surface_1", "to_bottom"),
-                              {"background_color": "accent", "fill_grain": 2, "fill_seed": 7})
+    looks = _surfaces.platter(_surfaces.lift("surface-2", "surface-1", "to-bottom"),
+                              {"background-color": "accent", "fill-grain": 2, "fill-seed": 7})
     classes = {**looks, **level_classes()}
-    ring = {"track_color": "surface_3", "arc_width": "2mm", "arc_knob": False, "from": 270, "to": 270, "color": "fg"}
+    ring = {"track-color": "surface-3", "arc-width": "2mm", "arc-knob": False, "from": 270, "to": 270, "color": "fg"}
     for name, tint, strength in (("ring_ok", "fg", 0), ("ring_warn", "warn", 30), ("ring_danger", "danger", 42)):
-        face = _surfaces.wash(tint, strength, "radial", to="surface_1") if strength else {}
-        classes[name] = _surfaces.ring_face(face, {**ring, "arc_color": tint})
+        face = _surfaces.wash(tint, strength, "radial", to="surface-1") if strength else {}
+        classes[name] = _surfaces.ring_face(face, {**ring, "arc-color": tint})
     ring_bands = _surfaces.bands("signal", [("ring_danger", {"lt": 15}), ("ring_warn", {"lt": 30}), ("ring_ok", None)])
     level_bands = _surfaces.bands("signal", [("level_danger", {"lt": 15}), ("level_warn", {"lt": 30}), ("level_ok", None)])
 
@@ -110,10 +110,10 @@ def ring_doc(name, ring_classes, children, card):
 
 def ring_classes(face_of):
     """`ring_ok`, `ring_warn`, `ring_danger`: the arc's stroke in the band's tint, its face from `face_of(band)`."""
-    ring = {"track_color": "surface_3", "arc_width": "2mm", "arc_knob": False, "from": 270, "to": 270, "color": "fg"}
+    ring = {"track-color": "surface-3", "arc-width": "2mm", "arc-knob": False, "from": 270, "to": 270, "color": "fg"}
     classes = {}
     for band, tint in (("ok", "fg"), ("warn", "warn"), ("danger", "danger")):
-        classes[f"ring_{band}"] = _surfaces.ring_face(face_of(band), {**ring, "arc_color": tint})
+        classes[f"ring_{band}"] = _surfaces.ring_face(face_of(band), {**ring, "arc-color": tint})
     return classes
 
 
@@ -129,12 +129,12 @@ def tincture_doc(ink=False):
     alpha = 100 if ink else 22
     def face(band):
         tint, strength = {"ok": ("accent", 0), "warn": ("warn", 30), "danger": ("danger", 42)}[band]
-        wash = _surfaces.wash(tint, strength, "radial", to="surface_1") if strength and not ink else {"background_color": "surface_1"}
+        wash = _surfaces.wash(tint, strength, "radial", to="surface-1") if strength and not ink else {"background-color": "surface-1"}
         return _surfaces.tinctured(wash, band, alpha=alpha)
     classes = ring_classes(face)
     for band in ("ok", "warn", "danger"):
-        column = _surfaces.wash("muted" if band == "ok" else band, 100, "to_bottom", to="outline", hold=70)
-        classes[f"level_{band}"] = _surfaces.tinctured(column if not ink else {"background_color": "surface_3"}, band, alpha=alpha)
+        column = _surfaces.wash("muted" if band == "ok" else band, 100, "to-bottom", to="outline", hold=70)
+        classes[f"level_{band}"] = _surfaces.tinctured(column if not ink else {"background-color": "surface-3"}, band, alpha=alpha)
     classes.update(trough=level_classes()["trough"], cap=level_classes()["cap"])
     level_bands = _surfaces.bands("signal", [(f"level_{band}", condition) for band, condition in LADDER])
     ring = {"type": "arc", "id": "signal_ring", "width": "20mm", "height": "20mm",
@@ -183,7 +183,7 @@ def build(name):
     elif name == "graticule":
         cards = [_surfaces.reading_card(50, 22, 58, 20, "Living room", "living", opacity=85)]
     elif name == "spun":
-        looks = _surfaces.platter(_surfaces.spun(), {"background_color": "accent", "fill_grain": 2, "fill_seed": 7}, radius=_surfaces.CIRCLE)
+        looks = _surfaces.platter(_surfaces.spun(), {"background-color": "accent", "fill-grain": 2, "fill-seed": 7}, radius=_surfaces.CIRCLE)
         knobs = [{"type": "button", "id": node_id, "at": [x, 88], "width": "9mm", "height": "9mm", "text": text,
                   "style": looks["platter_on" if lit else "platter_off"], "on": {"tap": f"{node_id}.toggle"}}
                  for node_id, text, x, lit in (("pump", "Pump", 34, True), ("heater", "Heat", 66, False))]
@@ -200,7 +200,7 @@ def build(name):
     return _common.tidy(doc) if doc.get("classes") else doc
 
 
-HUE = ("accent", "accent_container", "ok", "warn", "danger", "heat", "cool", "water", "grass", "light", "shade")
+HUE = ("accent", "accent-container", "ok", "warn", "danger", "heat", "cool", "water", "grass", "light", "shade")
 
 
 def check_rules():
@@ -218,7 +218,7 @@ def check_rules():
         if name not in ("glass", "surfaces", "state_dome", "spun", "tincture", "tincture_ink", "graduated",
                         "ambient_dot", "ambient_sweep"):
             for node in _walk(doc["root"]):
-                fill = node.get("style", {}).get("background_color")
+                fill = node.get("style", {}).get("background-color")
                 if fill in HUE:
                     sys.exit(f"{name}: a {fill} ground; hue is a state wash, not a ground")
         for page in (guide, notes):

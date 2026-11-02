@@ -16,8 +16,8 @@ import theme as T
 d, m = sys.argv[1], sys.argv[2]
 tok, _ = T.derive(d, "", m, "colour")
 print(" ".join(T.hexs(tok[k]) for k in
-      ("bg", "surface_1", "surface_3", "outline", "fg", "muted",
-       "accent", "accent_container", "on_accent_container", "on_accent")))
+      ("bg", "surface-1", "surface-3", "outline", "fg", "muted",
+       "accent", "accent-container", "on-accent-container", "on-accent")))
 PY
 )
     "$BIN" card "$OUT/effects-$d-$m.png" $args

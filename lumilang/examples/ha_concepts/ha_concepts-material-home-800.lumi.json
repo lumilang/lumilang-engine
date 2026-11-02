@@ -3,101 +3,101 @@
   "id": "hac_material_home_800",
   "classes": {
     "m_tile": {
-      "background_color": "surface_1",
-      "border_radius": "3mm",
+      "background-color": "surface-1",
+      "border-radius": "3mm",
       "while": [
         {
           "state": "checked",
-          "background_color": "surface_2",
-          "border_radius": "8mm",
+          "background-color": "surface-2",
+          "border-radius": "8mm",
           "duration": 250
         },
-        { "state": "pressed", "background_color": "surface_3" }
+        { "state": "pressed", "background-color": "surface-3" }
       ]
     },
     "m_card": {
-      "background_color": "surface_1",
-      "border_radius": "6mm",
+      "background-color": "surface-1",
+      "border-radius": "6mm",
       "padding": "2mm",
       "align": "start"
     },
     "m_seg": {
       "height": "9mm",
       "width": "fill",
-      "border_radius": "2mm",
+      "border-radius": "2mm",
       "align": "center",
       "justify": "center",
-      "background_color": "surface_3",
+      "background-color": "surface-3",
       "color": "fg",
       "while": [
         {
           "state": "checked",
-          "background_color": "accent",
-          "color": "on_accent",
-          "border_radius": "4mm",
+          "background-color": "accent",
+          "color": "on-accent",
+          "border-radius": "4mm",
           "duration": 200
         },
         {
           "state": "pressed",
-          "background_color": "outline",
-          "border_radius": "1mm",
+          "background-color": "outline",
+          "border-radius": "1mm",
           "duration": 0
         }
       ]
     },
     "m_chip": {
       "height": "8mm",
-      "border_radius": "2mm",
+      "border-radius": "2mm",
       "padding": "1.5mm",
       "gap": "1mm",
       "align": "center",
-      "background_color": "surface_2",
-      "border_width": 1,
-      "border_color": "outline",
+      "background-color": "surface-2",
+      "border-width": 1,
+      "border-color": "outline",
       "color": "fg",
       "while": [
         {
           "state": "checked",
-          "background_color": "accent_container",
-          "color": "on_accent_container",
-          "border_color": "accent_container",
-          "border_radius": "4mm",
+          "background-color": "accent-container",
+          "color": "on-accent-container",
+          "border-color": "accent-container",
+          "border-radius": "4mm",
           "duration": 200
         },
         {
           "state": "pressed",
-          "background_color": "surface_3",
-          "border_radius": "1mm",
+          "background-color": "surface-3",
+          "border-radius": "1mm",
           "duration": 0
         }
       ]
     },
     "m_fab": {
-      "background_color": "accent",
-      "color": "on_accent",
-      "border_radius": "4.75mm",
+      "background-color": "accent",
+      "color": "on-accent",
+      "border-radius": "4.75mm",
       "align": "center",
       "justify": "center",
       "while": [
-        { "state": "checked", "border_radius": "3mm", "duration": 250 },
+        { "state": "checked", "border-radius": "3mm", "duration": 250 },
         {
           "state": "pressed",
-          "background_color": "accent_container",
-          "border_radius": "2mm",
+          "background-color": "accent-container",
+          "border-radius": "2mm",
           "duration": 0
         }
       ]
     },
     "m_tonal": {
-      "background_color": "surface_3",
-      "border_radius": "4.5mm",
+      "background-color": "surface-3",
+      "border-radius": "4.5mm",
       "align": "center",
       "justify": "center",
       "while": [
         {
           "state": "pressed",
-          "background_color": "outline",
-          "border_radius": "2.5mm",
+          "background-color": "outline",
+          "border-radius": "2.5mm",
           "duration": 0
         }
       ]
@@ -176,8 +176,8 @@
                                 "width": "fill",
                                 "height": "1.2mm",
                                 "style": {
-                                  "background_color": "surface_3",
-                                  "border_radius": "0.6mm"
+                                  "background-color": "surface-3",
+                                  "border-radius": "0.6mm"
                                 },
                                 "children": [
                                   {
@@ -186,8 +186,8 @@
                                     "width": { "expr": "mp.pos * 1%" },
                                     "at": { "x": { "expr": "mp.pos / 2" }, "y": 50 },
                                     "style": {
-                                      "background_color": "accent",
-                                      "border_radius": "0.6mm"
+                                      "background-color": "accent",
+                                      "border-radius": "0.6mm"
                                     }
                                   }
                                 ]
@@ -237,7 +237,7 @@
                                 "type": "image",
                                 "src": { "$": "mp.pp" },
                                 "alt": "play or pause",
-                                "tint": "on_accent"
+                                "tint": "on-accent"
                               }
                             ]
                           },
@@ -263,16 +263,16 @@
                             "width": "fill",
                             "height": "9mm",
                             "style": {
-                              "background_color": "surface_3",
-                              "border_radius": "3mm",
+                              "background-color": "surface-3",
+                              "border-radius": "3mm",
                               "clip": true,
-                              "while": [{ "$": "mp.vheld", "eq": 1, "border_radius": "1.5mm" }]
+                              "while": [{ "$": "mp.vheld", "eq": 1, "border-radius": "1.5mm" }]
                             },
                             "drag": {
                               "x": { "set": "mp.vol", "min": 0, "max": 100, "step": 1 },
                               "pressed": "mp.vheld"
                             },
-                            "on": { "drag_end": "mp.vol" },
+                            "on": { "drag-end": "mp.vol" },
                             "children": [
                               {
                                 "type": "polygon",
@@ -285,7 +285,7 @@
                                   [{ "expr": "mp.vol" }, 100],
                                   [0, 100]
                                 ],
-                                "style": { "fill_color": "accent_container" }
+                                "style": { "fill-color": "accent-container" }
                               },
                               {
                                 "type": "row",
@@ -300,13 +300,13 @@
                                     "type": "image",
                                     "src": "mdi:volume-medium",
                                     "alt": "volume-medium",
-                                    "tint": "on_accent_container"
+                                    "tint": "on-accent-container"
                                   },
                                   { "type": "spacer" },
                                   {
                                     "type": "label",
                                     "text": { "$": "mp.vol", "step": 1 },
-                                    "style": { "font": "label", "color": "on_accent_container" },
+                                    "style": { "font": "label", "color": "on-accent-container" },
                                     "hidden": { "$": "mp.vheld", "ne": 1 }
                                   }
                                 ]
@@ -338,17 +338,17 @@
                         "min": 1,
                         "max": 100,
                         "step": 1,
-                        "direction": "to_top",
+                        "direction": "to-top",
                         "travel": "24mm"
                       },
                       "mode": "relative",
                       "pressed": "ml.held"
                     },
-                    "on": { "drag_end": "ml.lvl" },
+                    "on": { "drag-end": "ml.lvl" },
                     "style": {
                       "clip": true,
                       "while": [
-                        { "$": "ml.held", "eq": 1, "border_radius": "5mm", "duration": 120 }
+                        { "$": "ml.held", "eq": 1, "border-radius": "5mm", "duration": 120 }
                       ]
                     },
                     "children": [
@@ -363,7 +363,7 @@
                           [100, { "expr": "100 - ml.lvl * ml.on" }],
                           [100, 100]
                         ],
-                        "style": { "fill_color": "light" }
+                        "style": { "fill-color": "light" }
                       },
                       {
                         "type": "col",
@@ -397,21 +397,21 @@
                             "style": {
                               "width": "9mm",
                               "height": "9mm",
-                              "border_radius": "4.5mm",
+                              "border-radius": "4.5mm",
                               "align": "center",
                               "justify": "center",
-                              "background_color": "surface_3",
+                              "background-color": "surface-3",
                               "while": [
                                 {
                                   "state": "checked",
-                                  "background_color": "surface_1",
-                                  "border_radius": "3mm",
+                                  "background-color": "surface-1",
+                                  "border-radius": "3mm",
                                   "duration": 250
                                 },
                                 {
                                   "state": "pressed",
-                                  "background_color": "outline",
-                                  "border_radius": "2mm",
+                                  "background-color": "outline",
+                                  "border-radius": "2mm",
                                   "duration": 0
                                 }
                               ]
@@ -424,8 +424,8 @@
                             "align": "start",
                             "width": "hug",
                             "style": {
-                              "background_color": "surface_1",
-                              "border_radius": "3mm",
+                              "background-color": "surface-1",
+                              "border-radius": "3mm",
                               "padding": "1.5mm"
                             },
                             "children": [
@@ -491,13 +491,13 @@
                             "min": 16,
                             "max": 28,
                             "step": 0.5,
-                            "min_angle": 135,
-                            "max_angle": 45
+                            "min-angle": 135,
+                            "max-angle": 45
                           },
                           "zone": { "ring": { "inner": "5mm" } },
                           "pressed": "md.held"
                         },
-                        "on": { "drag_end": "md.sp" },
+                        "on": { "drag-end": "md.sp" },
                         "children": [
                           {
                             "type": "arc",
@@ -506,12 +506,12 @@
                             "at": [50, 50],
                             "value": { "$": "md.sp", "min": 16, "max": 28 },
                             "style": {
-                              "arc_width": "2.2mm",
-                              "arc_color": "heat",
-                              "track_color": "surface_3",
+                              "arc-width": "2.2mm",
+                              "arc-color": "heat",
+                              "track-color": "surface-3",
                               "from": 135,
                               "to": 45,
-                              "arc_knob": false
+                              "arc-knob": false
                             }
                           },
                           {
@@ -523,16 +523,16 @@
                               "angle": { "expr": "135 + (md.sp - 16) / 12 * 270" }
                             },
                             "style": {
-                              "background_color": "fg",
-                              "border_radius": "1.6mm",
-                              "border_width": 2,
-                              "border_color": "surface_1",
+                              "background-color": "fg",
+                              "border-radius": "1.6mm",
+                              "border-width": 2,
+                              "border-color": "surface-1",
                               "while": [
                                 {
                                   "$": "md.held",
                                   "eq": 1,
-                                  "background_color": "heat",
-                                  "border_radius": "2.3mm",
+                                  "background-color": "heat",
+                                  "border-radius": "2.3mm",
                                   "duration": 200
                                 }
                               ]
@@ -664,7 +664,7 @@
                                 "alt": "television",
                                 "tint": "fg",
                                 "style": {
-                                  "while": [{ "state": "checked", "tint": "on_accent_container" }]
+                                  "while": [{ "state": "checked", "tint": "on-accent-container" }]
                                 },
                                 "checked": { "$": "ms.scene", "eq": 0 }
                               },
@@ -684,7 +684,7 @@
                                 "alt": "lamp",
                                 "tint": "fg",
                                 "style": {
-                                  "while": [{ "state": "checked", "tint": "on_accent_container" }]
+                                  "while": [{ "state": "checked", "tint": "on-accent-container" }]
                                 },
                                 "checked": { "$": "ms.scene", "eq": 1 }
                               },
@@ -704,7 +704,7 @@
                                 "alt": "home-account",
                                 "tint": "fg",
                                 "style": {
-                                  "while": [{ "state": "checked", "tint": "on_accent_container" }]
+                                  "while": [{ "state": "checked", "tint": "on-accent-container" }]
                                 },
                                 "checked": { "$": "ms.scene", "eq": 2 }
                               },
@@ -725,7 +725,7 @@
                             "type": "image",
                             "src": "mdi:power",
                             "alt": "power",
-                            "tint": "on_accent"
+                            "tint": "on-accent"
                           }
                         ]
                       }
@@ -779,19 +779,19 @@
                             "type": "box",
                             "height": "fill",
                             "width": { "expr": "me.pv / me.use * 94%" },
-                            "style": { "background_color": "light", "border_radius": "1mm" }
+                            "style": { "background-color": "light", "border-radius": "1mm" }
                           },
                           {
                             "type": "box",
                             "height": "fill",
                             "width": { "expr": "me.bat / me.use * 94%" },
-                            "style": { "background_color": "grass", "border_radius": "1mm" }
+                            "style": { "background-color": "grass", "border-radius": "1mm" }
                           },
                           {
                             "type": "box",
                             "height": "fill",
                             "width": { "expr": "me.grid / me.use * 94%" },
-                            "style": { "background_color": "outline", "border_radius": "1mm" }
+                            "style": { "background-color": "outline", "border-radius": "1mm" }
                           }
                         ]
                       },
@@ -841,13 +841,13 @@
                         "min": 0,
                         "max": 100,
                         "step": 1,
-                        "direction": "to_top",
+                        "direction": "to-top",
                         "travel": "24mm"
                       },
                       "mode": "relative",
                       "pressed": "mc.held"
                     },
-                    "on": { "drag_end": "mc.pos" },
+                    "on": { "drag-end": "mc.pos" },
                     "children": [
                       {
                         "type": "polygon",
@@ -860,7 +860,7 @@
                           [100, { "expr": "(100 - mc.pos) * 0.86" }],
                           [0, { "expr": "(100 - mc.pos) * 0.86" }]
                         ],
-                        "style": { "fill_color": "accent_container" }
+                        "style": { "fill-color": "accent-container" }
                       },
                       {
                         "type": "polygon",
@@ -879,7 +879,7 @@
                             { "expr": "0.1433 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
                           ]
                         ],
-                        "style": { "fill_color": "outline" }
+                        "style": { "fill-color": "outline" }
                       },
                       {
                         "type": "polygon",
@@ -898,7 +898,7 @@
                             { "expr": "0.2867 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
                           ]
                         ],
-                        "style": { "fill_color": "outline" }
+                        "style": { "fill-color": "outline" }
                       },
                       {
                         "type": "polygon",
@@ -917,7 +917,7 @@
                             { "expr": "0.4300 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
                           ]
                         ],
-                        "style": { "fill_color": "outline" }
+                        "style": { "fill-color": "outline" }
                       },
                       {
                         "type": "polygon",
@@ -936,7 +936,7 @@
                             { "expr": "0.5733 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
                           ]
                         ],
-                        "style": { "fill_color": "outline" }
+                        "style": { "fill-color": "outline" }
                       },
                       {
                         "type": "polygon",
@@ -955,7 +955,7 @@
                             { "expr": "0.7167 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
                           ]
                         ],
-                        "style": { "fill_color": "outline" }
+                        "style": { "fill-color": "outline" }
                       },
                       {
                         "type": "col",
@@ -974,19 +974,19 @@
                               {
                                 "type": "label",
                                 "text": { "$": "mc.pos", "step": 1 },
-                                "style": { "font": "numeral", "color": "on_accent_container" }
+                                "style": { "font": "numeral", "color": "on-accent-container" }
                               },
                               {
                                 "type": "label",
                                 "text": "% open",
-                                "style": { "font": "label", "color": "on_accent_container" }
+                                "style": { "font": "label", "color": "on-accent-container" }
                               }
                             ]
                           },
                           {
                             "type": "label",
                             "text": "Bedroom blind",
-                            "style": { "font": "label", "color": "on_accent_container" }
+                            "style": { "font": "label", "color": "on-accent-container" }
                           },
                           { "type": "spacer" },
                           {
@@ -1007,7 +1007,7 @@
                                     "alt": "arrow-up",
                                     "tint": "fg",
                                     "style": {
-                                      "while": [{ "state": "checked", "tint": "on_accent" }]
+                                      "while": [{ "state": "checked", "tint": "on-accent" }]
                                     },
                                     "checked": { "$": "mc.moving", "eq": 1 }
                                   }
@@ -1026,7 +1026,7 @@
                                     "alt": "stop",
                                     "tint": "fg",
                                     "style": {
-                                      "while": [{ "state": "checked", "tint": "on_accent" }]
+                                      "while": [{ "state": "checked", "tint": "on-accent" }]
                                     },
                                     "checked": { "$": "mc.moving", "eq": 0 }
                                   }
@@ -1045,7 +1045,7 @@
                                     "alt": "arrow-down",
                                     "tint": "fg",
                                     "style": {
-                                      "while": [{ "state": "checked", "tint": "on_accent" }]
+                                      "while": [{ "state": "checked", "tint": "on-accent" }]
                                     },
                                     "checked": { "$": "mc.moving", "eq": 2 }
                                   }

@@ -23,7 +23,7 @@ DOME = {"shade": "#000000", "steel_top": "#dfe2e6", "steel_bottom": "#24272b",
 
 
 def ramp(top, bottom):
-    return {"background_color": top, "gradient_to": bottom, "gradient_direction": "to_bottom"}
+    return {"background-color": top, "gradient-to": bottom, "gradient-direction": "to-bottom"}
 
 
 def ring_box(size, style, at=None):
@@ -42,22 +42,22 @@ def copied_bezel():
     case = {"type": "shapes", "id": "case", **CENTRE, "children": [
         ring_box(None, ramp(BEZEL["steel_top"], BEZEL["steel_bottom"])),
         ring_box("97%", ramp(BEZEL["bevel_top"], BEZEL["bevel_bottom"])),
-        ring_box("95%", {"background_color": BEZEL["gap"]}),
+        ring_box("95%", {"background-color": BEZEL["gap"]}),
         ring_box("94%", ramp(BEZEL["dial_top"], BEZEL["dial_bottom"])),
         {"type": "repeat", "count": 2, "as": "k", "children": [{"type": "repeat", "count": 16, "children": [wedge]}]},
-        ring_box("94%", {"border_color": "#000000", "border_width": "1.2mm", "opacity": 30}),
-        ring_box("94%", {"border_color": "#000000", "border_width": "0.6mm", "opacity": 35}),
+        ring_box("94%", {"border-color": "#000000", "border-width": "1.2mm", "opacity": 30}),
+        ring_box("94%", {"border-color": "#000000", "border-width": "0.6mm", "opacity": 35}),
         {"type": "polygon", "points": [[9, 40], [22, 18], [42, 7], [64, 7], [40, 16], [24, 30], [12, 52]],
-         "style": {"fill_color": "#ffffff", "opacity": 7}},
+         "style": {"fill-color": "#ffffff", "opacity": 7}},
     ]}
-    rim_ticks = {"type": "scale", "id": "knurl", **CENTRE, "scale_mode": "round_inner", "min": 0, "max": 120,
-             "scale_ticks": 121, "scale_major_every": 1, "scale_labels": False, "from": 270, "to": 270,
-             "style": {"scale_color": "#000000", "scale_width": 1, "scale_tick_length": "0.5mm", "opacity": 40}}
+    rim_ticks = {"type": "scale", "id": "knurl", **CENTRE, "scale-mode": "round-inner", "min": 0, "max": 120,
+             "scale-ticks": 121, "scale-major-every": 1, "scale-labels": False, "from": 270, "to": 270,
+             "style": {"scale-color": "#000000", "scale-width": 1, "scale-tick-length": "0.5mm", "opacity": 40}}
     return [case, rim_ticks]
 
 
 def copied_line(node_id, at, shape, color, width, opacity=None):
-    style = {"stroke_color": color, "stroke_width": width}
+    style = {"stroke-color": color, "stroke-width": width}
     if opacity is not None:
         style["opacity"] = opacity
     return {"type": "line", "id": node_id, "width": "100%", "height": "100%", "at": at, **shape, "style": style}
@@ -65,9 +65,9 @@ def copied_line(node_id, at, shape, color, width, opacity=None):
 
 def copied_dome():
     """Recipe 8 as the cookbook wrote it."""
-    rings = ring_box({"expr": "(34 - i * 4) * 1%"}, {"border_color": DOME["rings"], "border_width": 1, "opacity": 5})
+    rings = ring_box({"expr": "(34 - i * 4) * 1%"}, {"border-color": DOME["rings"], "border-width": 1, "opacity": 5})
     return {"type": "shapes", "id": "dome", **CENTRE, "children": [
-        ring_box("39%", {"background_color": "#000000", "opacity": 45}, [50.4, 51.6]),
+        ring_box("39%", {"background-color": "#000000", "opacity": 45}, [50.4, 51.6]),
         ring_box("38%", ramp(DOME["steel_top"], DOME["steel_bottom"])),
         ring_box("37%", ramp(DOME["face_top"], DOME["face_bottom"])),
         {"type": "repeat", "count": 8, "children": [rings]},
@@ -77,43 +77,43 @@ def copied_dome():
 def face(bezel, batons, lance, dome):
     """I1's root: the parts std does not cover are written once, here."""
     arc = {"type": "arc", "id": "demand", "width": "88%", "height": "88%", "at": [50, 50], "value": SETPOINT,
-           "style": {"arc_color": "#7a3418", "track_color": "#000000", "arc_width": "0.3mm", **SWEEP, "arc_knob": False}}
+           "style": {"arc-color": "#7a3418", "track-color": "#000000", "arc-width": "0.3mm", **SWEEP, "arc-knob": False}}
     minor = {"type": "scale", "id": "minor", "width": "83%", "height": "83%", "at": [50, 50],
-             "scale_mode": "round_inner", "min": 10, "max": 30, "scale_ticks": 41, "scale_major_every": 2,
-             "scale_labels": False, **SWEEP,
-             "style": {"scale_color": "#8b9097", "scale_width": 1, "scale_tick_length": 6}}
+             "scale-mode": "round-inner", "min": 10, "max": 30, "scale-ticks": 41, "scale-major-every": 2,
+             "scale-labels": False, **SWEEP,
+             "style": {"scale-color": "#8b9097", "scale-width": 1, "scale-tick-length": 6}}
     numbers = [{"type": "label", "class": "num", "at": {"radius": 33.5, "angle": angle}, "text": text}
                for angle, text in ((45, "30"), (351, "26"), (297, "22"), (243, "18"), (189, "14"), (135, "10"))]
     dial = {"type": "box", "id": "dial", **CENTRE,
             "drag": {"mode": "relative", "slop": "1mm", "zone": {"ring": {"inner": "5mm"}},
-                     "angle": {"set": "sp", "min": 10, "max": 30, "step": 0.5, "min_angle": 135, "max_angle": 45}},
-            "on": {"drag_end": "climate.setpoint"}}
+                     "angle": {"set": "sp", "min": 10, "max": 30, "step": 0.5, "min-angle": 135, "max-angle": 45}},
+            "on": {"drag-end": "climate.setpoint"}}
     pip = {"type": "box", "id": "now_pip", "width": "0.9mm", "height": "0.9mm",
            "at": {"radius": 46.6, "angle": {"expr": "135 + clamp(cur - 10, 0, 20) * 13.5"}},
-           "style": {"background_color": "#ece8df", "border_radius": "60mm"}}
+           "style": {"background-color": "#ece8df", "border-radius": "60mm"}}
     hero = {"type": "col", "id": "hero", "width": "36%", "height": "36%", "at": [50, 50],
             "align": "center", "justify": "center", "gap": 0,
             "on": {"tap": {"set": {"mode": {"expr": "1 - mode"}}, "emit": "climate.mode"}},
-            "style": {"border_radius": "60mm", "while": [{"state": "pressed", "background_color": "#2b2e33"}]},
+            "style": {"border-radius": "60mm", "while": [{"state": "pressed", "background-color": "#2b2e33"}]},
             "children": [
-                {"type": "label", "id": "mode_txt", "style": {"font": "caption", "color": "#ff9a6b", "text_align": "center"},
+                {"type": "label", "id": "mode_txt", "style": {"font": "caption", "color": "#ff9a6b", "text-align": "center"},
                  "text": {"$": "mode", "eq": 1, "then": "ECO", "else": "HEATING"}},
-                {"type": "label", "id": "sp_txt", "style": {"font": "numeral", "color": "#ece8df", "text_align": "center"},
+                {"type": "label", "id": "sp_txt", "style": {"font": "numeral", "color": "#ece8df", "text-align": "center"},
                  "text": {**SETPOINT, "step": 0.5}},
                 {"type": "label", "id": "cur_txt", "class": "cap", "text": {"$": "cur_txt"}},
             ]}
     room = {"type": "label", "id": "room", "at": [50, 90], "class": "cap", "text": "LIVING ROOM"}
     children = [*bezel, arc, minor, *batons, *lance, *numbers, dial, pip, dome, hero, room]
-    return {"type": "box", "width": "fill", "height": "fill", "style": {"background_color": "#111315"},
+    return {"type": "box", "width": "fill", "height": "fill", "style": {"background-color": "#111315"},
             "children": children}
 
 
 def document(root, use=None):
     doc = {"lumilang": 1, "id": "atelier_thermostat", **({"use": use} if use else {}),
-           "classes": {"num": {"font": "label", "color": "#ece8df", "text_align": "center"},
-                       "cap": {"font": "caption", "color": "#b0b4ba", "text_align": "center"},
-                       "sb": {"fill_color": "#ffffff", "opacity": 3},
-                       "ring": {"border_radius": "60mm"}},
+           "classes": {"num": {"font": "label", "color": "#ece8df", "text-align": "center"},
+                       "cap": {"font": "caption", "color": "#b0b4ba", "text-align": "center"},
+                       "sb": {"fill-color": "#ffffff", "opacity": 3},
+                       "ring": {"border-radius": "60mm"}},
            "root": root}
     return tidy(doc)
 
@@ -133,7 +133,7 @@ def build_doc():
     lance = [{"type": "ui.shadowed_needle", "id": "lance", **CENTRE, "needle": LANCE, "color": "#ff6a2b",
               "shade": "#000000"}]
     dome = {"type": "ui.dome", "id": "dome", **CENTRE, **DOME}
-    return document(face(bezel, batons, lance, dome), use={"ui": "std@1"})
+    return document(face(bezel, batons, lance, dome), use={"ui": "std@2"})
 
 
 STATE = {"sp": 21.5, "cur": 19.8, "cur_txt": "NOW 19.8°", "mode": 0}

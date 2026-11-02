@@ -33,7 +33,7 @@ LAMP_AT = (7.6, 9.3)               # the floor lamp's foot, beside the sofa
 LAMP_SHADE = (2.8, 0.8, 3.6, 0.48)  # its shade: rim z and radius, top z and radius
 
 # Faces by the way they point: up, +y (lower left on the glass), +x (lower right).
-TOP, LEFT, RIGHT = "surface_3", PAINT["wall"], "surface_2"
+TOP, LEFT, RIGHT = "surface-3", PAINT["wall"], "surface-2"
 CUT, WOOD, FABRIC = "outline", PAINT["wood"], PAINT["fabric"]
 
 
@@ -83,13 +83,13 @@ class Frame:
 
 
 # A polygon's edge: where a 1-bit panel's surfaces all become paper, the room is still drawn.
-EDGE = {"stroke_color": "outline", "stroke_width": 1}
+EDGE = {"stroke-color": "outline", "stroke-width": 1}
 
 
 def shape(kind, points, paint=None, **kw):
     """A polygon (edged, filled with `paint` or by its class) or a line (`style` gives its stroke)."""
     if kind == "polygon":
-        kw.setdefault("style", {**EDGE, **({"fill_color": paint} if paint else {})})
+        kw.setdefault("style", {**EDGE, **({"fill-color": paint} if paint else {})})
     return {"type": kind, "pts": points, **kw}
 
 
@@ -155,8 +155,8 @@ def glow(c, w, h, key, grow=""):
     """Light falling on a face: a translucent disc (only a box has opacity), `grow` scaling it by the dimmer."""
     return {"type": "box", "at": [round(c[0]), round(c[1])], "hidden": {"$": key, "eq": 0},
             "width": {"expr": f"{w:.1f}{grow} * 1%"}, "height": {"expr": f"{h:.1f}{grow} * 1%"},
-            "style": {"background_color": PAINT["lit"], "background_opacity": 11, "border_radius": 256,
-                      "border_width": 0}}   # no hairline where a 1-bit panel has no surface ladder
+            "style": {"background-color": PAINT["lit"], "background-opacity": 11, "border-radius": 256,
+                      "border-width": 0}}   # no hairline where a 1-bit panel has no surface ladder
 
 
 def floor_light(x, y, r, key, grow=""):
@@ -185,14 +185,14 @@ def window():
     def at(share):      # a line across the blind, `share` of the way from its head to its edge
         return [{"x": p[0], "y": {"expr": f"{p[1]} + drop * {hz * share:.4f}"}} for p in (tr, tl)]
     edge = at(1)
-    blind = [fr.place({"type": "polygon", "points": [tl, tr, *edge], "style": {"fill_color": FABRIC}}),
-             *(fr.place({"type": "line", "points": at(k / 4), "style": {"stroke_color": "bg", "stroke_width": 1}})
+    blind = [fr.place({"type": "polygon", "points": [tl, tr, *edge], "style": {"fill-color": FABRIC}}),
+             *(fr.place({"type": "line", "points": at(k / 4), "style": {"stroke-color": "bg", "stroke-width": 1}})
                for k in (1, 2, 3)),     # folds, so a drawn blind never reads as a lit pane
-             fr.place({"type": "line", "points": edge, "style": {"stroke_color": "bg", "stroke_width": "0.5mm"}})]
+             fr.place({"type": "line", "points": edge, "style": {"stroke-color": "bg", "stroke-width": "0.5mm"}})]
     return part(
         shape("polygon", [pt(x0 - f, 0, z0 - f), pt(x0 - f, 0, z1 + f), pt(x1 + f, 0, z1 + f), pt(x1 + f, 0, z0 - f)], WOOD),
         shape("polygon", glass, **lit(DAYLIGHT, "sky_day", "sky_night")),
-        shape("line", [pt(xm, 0, z0), pt(xm, 0, z1)], style={"stroke_color": WOOD, "stroke_width": 2}),
+        shape("line", [pt(xm, 0, z0), pt(xm, 0, z1)], style={"stroke-color": WOOD, "stroke-width": 2}),
         *block(x0 - 0.3, x1 + 0.3, 0, 0.45, z0 - 0.3, z0 - f, TOP),
     ) + blind + part(*block(x0 - 0.1, x1 + 0.1, 0, 0.3, z1 - 0.05, z1 + 0.25, WOOD))   # the roller the blind hangs from
 
@@ -206,7 +206,7 @@ def tv():
               **lit(ON[TV], "screen_on", "screen_off")))
 
 
-RUG = part(shape("polygon", [pt(3.3, 2.3), pt(7.7, 2.3), pt(7.7, 6.7), pt(3.3, 6.7)], "surface_2"), whole=True)
+RUG = part(shape("polygon", [pt(3.3, 2.3), pt(7.7, 2.3), pt(7.7, 6.7), pt(3.3, 6.7)], "surface-2"), whole=True)  # namecheck: ok a rug is a whole word
 
 
 def sofa():
@@ -221,7 +221,7 @@ def sofa():
 def floor_lamp():
     x, y = LAMP_AT
     return part(shape("polygon", ring(x, y, 0.08, 0.6, 16), WOOD),
-                shape("line", [pt(x, y, 0.1), pt(x, y, LAMP_SHADE[0])], style={"stroke_color": CUT, "stroke_width": 2}),
+                shape("line", [pt(x, y, 0.1), pt(x, y, LAMP_SHADE[0])], style={"stroke-color": CUT, "stroke-width": 2}),
                 *shade(x, y, *LAMP_SHADE, ON[LAMP]))
 
 
@@ -229,28 +229,28 @@ def pendant():
     """The ceiling light: its cord runs off the top of the picture, a bead on it where the dimmer is gripped."""
     x, y, z = PENDANT
     cord_top = (iso(x, y)[1] - V0) / ZK
-    return part(shape("line", [pt(x, y, z + 0.9), pt(x, y, cord_top)], style={"stroke_color": CUT, "stroke_width": 1}),
+    return part(shape("line", [pt(x, y, z + 0.9), pt(x, y, cord_top)], style={"stroke-color": CUT, "stroke-width": 1}),
                 *shade(x, y, z, 1.2, z + 0.9, 0.35, ON[CEILING])) + part(
                 shape("polygon", ring(x, y, CORD_Z, 0.22, 10), None, **lit(ON[CEILING], "lamp_on", "shade_off")))
 
 
 CLASSES = {
     "hit": HIT,
-    "sky_day": {"fill_color": PAINT["sky_day"]}, "sky_night": {"fill_color": PAINT["sky_night"]},
-    "lamp_on": {"fill_color": PAINT["lit"]}, "shade_off": {"fill_color": WOOD},
-    "screen_on": {"fill_color": "accent"}, "screen_off": {"fill_color": "bg"},
+    "sky_day": {"fill-color": PAINT["sky_day"]}, "sky_night": {"fill-color": PAINT["sky_night"]},
+    "lamp_on": {"fill-color": PAINT["lit"]}, "shade_off": {"fill-color": WOOD},
+    "screen_on": {"fill-color": "accent"}, "screen_off": {"fill-color": "bg"},
 }
 
 
 def target(pts, node_id, **node):
     """A transparent box over the drawn part, grown round its centre to a finger's width, its press shown."""
-    return Frame(pts).place({"type": "box", "id": node_id, "class": "hit", "min_width": "7mm", "min_height": "7mm",
+    return Frame(pts).place({"type": "box", "id": node_id, "class": "hit", "min-width": "7mm", "min-height": "7mm",
                              **node})
 
 
 def pull(key, **part):
     """A relative upright drag on a 0-100 `key`: the value moves as far as the finger, up for more."""
-    return {"mode": "relative", "y": {"set": key, "step": 1, "min": 0, "max": 100, "direction": "to_top", **part}}
+    return {"mode": "relative", "y": {"set": key, "step": 1, "min": 0, "max": 100, "direction": "to-top", **part}}
 
 
 def targets():
@@ -270,13 +270,13 @@ def targets():
                **small),
         target([(cx - hw, cy - hh), (cx + hw, cy + hh)], BLIND,
                drag=pull(POSITION),
-               on={"drag_end": SET[POSITION], "hold": VERB[BLIND]}, **small),
+               on={"drag-end": SET[POSITION], "hold": VERB[BLIND]}, **small),
         target(cone(px, py, pz, 1.2, pz + 0.9, 0.35), CEILING, checked={"$": ON[CEILING], "eq": 1},
                on={"tap": VERB[CEILING]}),
         # the cord above the shade dims it: a hold beside the tap would fire the tap too on release
         target([(cord[0] - 1, cord[1] - 1), (cord[0] + 1, cord[1] + 1)], "cord",
                drag=pull(BRIGHTNESS, travel="20mm"),
-               on={"drag_end": SET[BRIGHTNESS]}, when=hides("compact")),
+               on={"drag-end": SET[BRIGHTNESS]}, when=hides("compact")),
     ]
 
 
@@ -284,7 +284,7 @@ def readout(name, text):
     if isinstance(text, str):
         text = {"$": text, "step": 1, "min": 0, "max": 100}     # a 0-100 key, read whole
     name = {"type": "label", "text": name, "style": {"font": "caption", "color": "muted"}}
-    value = {"type": "label", "text": text, "style": {"font": "label", "text_align": "end"}}
+    value = {"type": "label", "text": text, "style": {"font": "label", "text-align": "end"}}
     return {"type": "row", "width": "fill", "gap": "1mm", "children": [name, {"type": "spacer"}, value]}
 
 

@@ -304,30 +304,30 @@ YELLOW, DEEP, OCHRE, STEEL, CHROME = "#f2b705", "#d99d00", "#8a6500", "#3a4047",
 
 # Undercarriage, ground and body; a `shapes` group holds 32 shapes.
 MACHINE_A = [
-    look({"fill_color": "#4a3a28"}, {"type": "polygon", "points": [
+    look({"fill-color": "#4a3a28"}, {"type": "polygon", "points": [
         pxg(*p) for p in [(352, 241), (386, 226), (428, 219), (470, 226), (480, 233), (480, 241)]]}),
-    look({"stroke_color": "#5c4a34", "stroke_width": 2}, {"type": "line", "points": [pxg(0, 241), pxg(480, 241)]}),
-    rect({"background_color": "#23272c", "border_radius": "3mm"}, 200, 222, 216, 34),
-    rect({"background_color": "#3b4249", "border_radius": "1mm"}, 200, 221, 168, 16),
+    look({"stroke-color": "#5c4a34", "stroke-width": 2}, {"type": "line", "points": [pxg(0, 241), pxg(480, 241)]}),
+    rect({"background-color": "#23272c", "border-radius": "3mm"}, 200, 222, 216, 34),
+    rect({"background-color": "#3b4249", "border-radius": "1mm"}, 200, 221, 168, 16),
     rect("wheel", 110, 222, 26, 26),
     rect("wheel", 290, 222, 24, 24),
     *(rect("roller", x, 230, 9, 9) for x in (152, 184, 216, 248)),
-    rect({"background_color": "#191c20"}, 200, 201, 124, 8),
-    rect({"background_color": STEEL, "border_radius": "2mm"}, 88, 170, 46, 54),
-    rect({"background_color": YELLOW, "border_radius": "0.5mm"}, 200, 175, 210, 44),
-    poly({"fill_color": DEEP}, [(100, 153), (100, 137), (110, 130), (186, 130), (186, 153)]),
-    rect({"background_color": "#2a2e33"}, 160, 123, 6, 16),
-    rect({"background_color": "#c98f00", "border_radius": "0.5mm"}, 201, 128, 28, 50),
-    rect({"background_color": DEEP, "border_radius": "0.5mm"}, 126, 178, 44, 28),
+    rect({"background-color": "#191c20"}, 200, 201, 124, 8),
+    rect({"background-color": STEEL, "border-radius": "2mm"}, 88, 170, 46, 54),
+    rect({"background-color": YELLOW, "border-radius": "0.5mm"}, 200, 175, 210, 44),
+    poly({"fill-color": DEEP}, [(100, 153), (100, 137), (110, 130), (186, 130), (186, 153)]),
+    rect({"background-color": "#2a2e33"}, 160, 123, 6, 16),
+    rect({"background-color": "#c98f00", "border-radius": "0.5mm"}, 201, 128, 28, 50),
+    rect({"background-color": DEEP, "border-radius": "0.5mm"}, 126, 178, 44, 28),
     # the hatch's three louvres as one polyline
-    line({"stroke_color": OCHRE, "stroke_width": 2},
+    line({"stroke-color": OCHRE, "stroke-width": 2},
          [(108, 170), (144, 170), (144, 178), (108, 178), (108, 186), (144, 186)]),
     rect("pin", 284, 150, 7, 7),
 ]
 CAB = [
-    poly({"fill_color": YELLOW}, [(217, 153), (217, 80), (256, 76), (283, 112), (283, 153)]),
-    poly({"fill_color": "#2f5566"}, [(224, 146), (224, 87), (253, 83), (275, 114), (275, 146)]),
-    line({"stroke_color": YELLOW, "stroke_width": 3}, [(250, 84), (250, 146)]),
+    poly({"fill-color": YELLOW}, [(217, 153), (217, 80), (256, 76), (283, 112), (283, 153)]),
+    poly({"fill-color": "#2f5566"}, [(224, 146), (224, 87), (253, 83), (275, 114), (275, 146)]),
+    line({"stroke-color": YELLOW, "stroke-width": 3}, [(250, 84), (250, 146)]),
 ]
 
 BOOM_BASE, BOOM_ROD = P(real(290, 193)), boom_pt(338, 104)
@@ -342,10 +342,10 @@ def equipment():
         *cylinder(BOOM_BASE, BOOM_ROD, "barrel", "rod"),
         rigid("steel", "a", [(389, 60), (410, 55), (443, 197), (430, 207), (392, 98)]),
         *cylinder(ARM_BASE, ARM_ROD, "barrel", "rod"),
-        rigid({"fill_color": DEEP, "stroke_color": OCHRE, "stroke_width": 1}, "k",
+        rigid({"fill-color": DEEP, "stroke-color": OCHRE, "stroke-width": 1}, "k",
               [(428, 198), (458, 190), (473, 210), (463, 233), (441, 240), (412, 242), (419, 236), (425, 220)]),
-        *cylinder(BKT_BASE, BKT_ROD, {"stroke_color": STEEL, "stroke_width": 6},
-                  {"stroke_color": CHROME, "stroke_width": 3}),
+        *cylinder(BKT_BASE, BKT_ROD, {"stroke-color": STEEL, "stroke-width": 6},
+                  {"stroke-color": CHROME, "stroke-width": 3}),
         dpin("pin", TIP, 7), dpin("pin", KNUCKLE, 7),
     ]
 
@@ -371,8 +371,8 @@ GRAB_MM, PXMM = 7, 165 / 25.4       # a grip at the 7 mm floor; 480x320 is 165 d
 # id, key, frame, pivot, grip (mm from the pivot, reference angle), direction, verb; each grip on its part's
 # steel, placed (searched over the four pose states) to keep the grips as far apart as the folded linkage allows.
 DRAGS = [
-    ("drag_boom", "boom_deg", "b", P(F), (13, B0 + 25), "counter_clockwise", "boom.set"),
-    ("drag_arm", "arm_deg", "a", TIP, (6, A0 + 15), "counter_clockwise", "arm.set"),
+    ("drag_boom", "boom_deg", "b", P(F), (13, B0 + 25), "counter-clockwise", "boom.set"),
+    ("drag_arm", "arm_deg", "a", TIP, (6, A0 + 15), "counter-clockwise", "arm.set"),
     ("drag_bkt", "bucket_deg", "k", KNUCKLE, (3, -110), "clockwise", "bucket.set"),
 ]
 
@@ -412,10 +412,10 @@ def drag_node(did, key, frame, pivot, grip, direction, verb):
     return {"type": "box", "id": did, "width": {"expr": f"{DRAG_W}%"}, "height": {"expr": f"{DRAG_H}%"},
             "at": {"x": x, "y": y} if pivot.t else [x, y],
             "hit": {"shape": "poly", "points": [[0, 0], [15, 0], [0, 15]]},
-            "drag": {"mode": "relative", "slop": 0, "min_radius": 1,
+            "drag": {"mode": "relative", "slop": 0, "min-radius": 1,
                      "angle": {"set": key, "min": span[0], "max": span[1], "step": 1, "direction": direction,
-                               "min_angle": 0, "max_angle": span[1] - span[0]}},
-            "on": {"drag_end": verb},
+                               "min-angle": 0, "max-angle": span[1] - span[0]}},
+            "on": {"drag-end": verb},
             "children": [held]}
 
 
@@ -430,13 +430,13 @@ def foot(fid, key, name, unit, lo, hi, step):
 
 
 UI_CLASSES = {
-    "hero": {"background_color": "#1f5f33", "border_radius": "1.2mm", "padding": "1mm"},
-    "hero_w": {"background_color": "#7a4e00"},
-    "hero_a": {"background_color": "#9a1c1c"},
-    "tag": {"background_color": "#1b2026", "border_color": "#4a535c", "border_width": 1,
-            "border_radius": "0.8mm", "padding": "0.5mm"},
-    "tag_w": {"background_color": "#241a00", "border_color": "#ffb300", "border_width": 2},
-    "tag_a": {"background_color": "#9a1c1c", "border_color": "#ff8a80", "border_width": 2},
+    "hero": {"background-color": "#1f5f33", "border-radius": "1.2mm", "padding": "1mm"},
+    "hero_w": {"background-color": "#7a4e00"},
+    "hero_a": {"background-color": "#9a1c1c"},
+    "tag": {"background-color": "#1b2026", "border-color": "#4a535c", "border-width": 1,
+            "border-radius": "0.8mm", "padding": "0.5mm"},
+    "tag_w": {"background-color": "#241a00", "border-color": "#ffb300", "border-width": 2},
+    "tag_a": {"background-color": "#9a1c1c", "border-color": "#ff8a80", "border-width": 2},
     "val": {"font": "body", "color": "#ffffff"},
     "val_w": {"color": "#ffd34d"},
     "on_alarm": {"color": "#ffffff"},
@@ -444,23 +444,23 @@ UI_CLASSES = {
     "name": {"font": "caption", "color": "#d0d7de"},
     "fname": {"font": "caption", "color": "#d0d7de"},
     "fval": {"font": "label", "color": "#ffffff"},
-    "fval_a": {"color": "#ffffff", "background_color": "#9a1c1c", "border_radius": "0.5mm"},
+    "fval_a": {"color": "#ffffff", "background-color": "#9a1c1c", "border-radius": "0.5mm"},
 }
 DRAWING_CLASSES = {
-    "wheel": {"background_color": "#59616a", "border_radius": "3mm"},
-    "roller": {"background_color": "#59616a", "border_radius": "1mm"},
-    "steel": {"fill_color": YELLOW, "stroke_color": OCHRE, "stroke_width": 1},
-    "barrel": {"stroke_color": STEEL, "stroke_width": 8},
-    "rod": {"stroke_color": CHROME, "stroke_width": 4},
-    "pin": {"background_color": "#1b1e22", "border_radius": "1mm"},
-    "lead": {"stroke_color": "#c7d0d8", "stroke_width": 1},
-    "dot": {"background_color": "#ffffff", "border_radius": "1mm"},
-    "handle": {"border_color": "#c7d0d8", "border_width": 1, "border_radius": "2.5mm",
-               "background_color": "#ffffff", "background_opacity": 0,
-               "while": [{"state": "dragging", "border_color": "#ffffff", "background_opacity": 35},
-                         {"state": "pressed", "border_color": "#ffffff", "background_opacity": 35}]},
-    "grip": {"background_color": "#ffffff", "background_opacity": 0, "border_radius": "4mm",
-             "while": [{"state": "pressed", "background_opacity": 20}]},
+    "wheel": {"background-color": "#59616a", "border-radius": "3mm"},
+    "roller": {"background-color": "#59616a", "border-radius": "1mm"},
+    "steel": {"fill-color": YELLOW, "stroke-color": OCHRE, "stroke-width": 1},
+    "barrel": {"stroke-color": STEEL, "stroke-width": 8},
+    "rod": {"stroke-color": CHROME, "stroke-width": 4},
+    "pin": {"background-color": "#1b1e22", "border-radius": "1mm"},
+    "lead": {"stroke-color": "#c7d0d8", "stroke-width": 1},
+    "dot": {"background-color": "#ffffff", "border-radius": "1mm"},
+    "handle": {"border-color": "#c7d0d8", "border-width": 1, "border-radius": "2.5mm",
+               "background-color": "#ffffff", "background-opacity": 0,
+               "while": [{"state": "dragging", "border-color": "#ffffff", "background-opacity": 35},
+                         {"state": "pressed", "border-color": "#ffffff", "background-opacity": 35}]},
+    "grip": {"background-color": "#ffffff", "background-opacity": 0, "border-radius": "4mm",
+             "while": [{"state": "pressed", "background-opacity": 20}]},
 }
 
 
@@ -471,15 +471,15 @@ def stage(id_, children):
 def status_bar():
     return {"type": "row", "id": "hero", "width": "fill", "height": "6.5mm", "align": "center", "gap": "1.5mm",
             "class": ["hero", *any_of(WARNS, "hero_w"), *any_of(ALARMS, "hero_a")],
-            "children": [{"type": "label", "id": "hero_txt", "width": "fill", "text_overflow": "ellipsis",
-                          "max_lines": 1, "text": {"$": "status_text"},
+            "children": [{"type": "label", "id": "hero_txt", "width": "fill", "text-overflow": "ellipsis",
+                          "max-lines": 1, "text": {"$": "status_text"},
                           "style": {"font": "title", "color": "#ffffff"}}]}
 
 
 def footer():
-    return {"type": "row", "id": "footer", "width": "fill", "height": "4.6mm", "justify": "space_between",
+    return {"type": "row", "id": "footer", "width": "fill", "height": "4.6mm", "justify": "space-between",
             "align": "center",
-            "style": {"background_color": "#1b2026", "border_radius": "1mm", "padding": "0.6mm"},
+            "style": {"background-color": "#1b2026", "border-radius": "1mm", "padding": "0.6mm"},
             "children": [foot(*f) for f in FOOT]}
 
 
@@ -511,7 +511,7 @@ def scene():
 def build_doc():
     return {"lumilang": 1, "id": "excavator", "classes": {**UI_CLASSES, **DRAWING_CLASSES},
             "root": {"type": "col", "width": "fill", "height": "fill", "padding": "1mm", "gap": "1mm",
-                     "style": {"background_color": "#121518"}, "children": [status_bar(), scene(), footer()]}}
+                     "style": {"background-color": "#121518"}, "children": [status_bar(), scene(), footer()]}}
 
 
 if __name__ == "__main__":

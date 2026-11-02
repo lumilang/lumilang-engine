@@ -7,21 +7,21 @@ INK, INK2, CHIP, CHIP_EDGE, PIN = "#2e2a33", "#6f6874", "#fffcf7", "#ddd2c4", "#
 EXP, IMP = "#23914a", "#cf3f37"
 
 CLS = {
-    "chip": {"background_color": CHIP, "border_radius": 7, "border_color": CHIP_EDGE, "border_width": 1, "padding": 4},
-    "tv": {"font": "body", "color": INK, "text_align": "end"},
+    "chip": {"background-color": CHIP, "border-radius": 7, "border-color": CHIP_EDGE, "border-width": 1, "padding": 4},
+    "tv": {"font": "body", "color": INK, "text-align": "end"},
     "tu": {"font": "caption", "color": INK2},
     "tn": {"font": "caption", "color": INK2},
-    "tab": {"background_color": CHIP, "border_radius": 10, "border_color": "#cdbfae", "border_width": 2,
-            "while": [{"state": "pressed", "background_color": "#efe3d3"}]},
-    "tab_on": {"background_color": INK, "border_color": "#14111a"},
+    "tab": {"background-color": CHIP, "border-radius": 10, "border-color": "#cdbfae", "border-width": 2,
+            "while": [{"state": "pressed", "background-color": "#efe3d3"}]},
+    "tab_on": {"background-color": INK, "border-color": "#14111a"},
     "tabt": {"font": "label", "color": INK},
     "tabt_on": {"color": CHIP},
     "hword": {"font": "title"},
     "hsub": {"font": "caption", "color": INK2},
-    "hnum": {"font": "numeral", "text_align": "end"},
+    "hnum": {"font": "numeral", "text-align": "end"},
     "hunit": {"font": "body"},
     "exp": {"color": EXP}, "imp": {"color": IMP},
-    "hz": {"font": "numeral", "color": INK, "text_align": "end"},
+    "hz": {"font": "numeral", "color": INK, "text-align": "end"},
     "hzc": {"font": "caption", "color": INK2},
     "hzu": {"font": "body", "color": INK2},
 }
@@ -129,5 +129,5 @@ def build(CLASSES, B, e_sink, h_sink):
               "hidden": {"$": "view", "eq": 0},
               "children": [zone("hero_z1", "Ground floor", "z1_t"), zone("hero_z2", "Upper floor", "z2_t"), lab("°C", "hzu")]}
     header = {"type": "row", "id": "header", "width": "100%", "height": 76, "at": [50, 11.9], "padding": 5,
-              "justify": "space_between", "align": "start", "children": [tabs, hero_e, hero_h]}
+              "justify": "space-between", "align": "start", "children": [tabs, hero_e, hero_h]}
     return e, h, [header]

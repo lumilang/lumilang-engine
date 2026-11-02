@@ -3,10 +3,10 @@
   "id": "components_names",
   "classes": {
     "key": {
-      "background_color": "surface_2"
+      "background-color": "surface-2"
     },
     "lit": {
-      "background_color": "accent"
+      "background-color": "accent"
     }
   },
   "root": {
@@ -71,7 +71,7 @@
               }
             },
             "on": {
-              "drag_end": "a.v.set"
+              "drag-end": "a.v.set"
             },
             "children": [
               {
@@ -200,7 +200,7 @@
               }
             },
             "on": {
-              "drag_end": "r_0.v.set"
+              "drag-end": "r_0.v.set"
             },
             "children": [
               {
@@ -334,7 +334,7 @@
               }
             },
             "on": {
-              "drag_end": "r_1.v.set"
+              "drag-end": "r_1.v.set"
             },
             "children": [
               {

@@ -19,20 +19,25 @@ def cls(name, **kw):
     CLASSES[name] = kw
     return name
 
+def class_word(colour):
+    """A colour token as part of a class name, which takes no hyphen."""
+    return colour.replace("-", "_")
+
+
 # ---------------------------------------------------------------- palette
 # gold leaf: light (gold), warn (bright gold), accent (copper); ground: bg (black-brown);
 # mosaic: fg (ivory), danger (vermilion), cool (lapis), shade (violet), grass (meadow), water.
 for c in ("light", "warn", "accent", "bg", "fg", "danger", "cool", "shade", "grass", "water",
-          "heat", "accent_container", "surface_3", "surface_2", "ok", "outline", "muted"):
-    cls("f_" + c, background_color=c)                    # square / rectangle tile
-    cls("o_" + c, background_color=c, border_radius=60)  # round tile (circle)
-    cls("p_" + c, fill_color=c)                          # polygon
-    cls("l_" + c, stroke_color=c)                        # line
-QUIET = "surface_3"
+          "heat", "accent-container", "surface-3", "surface-2", "ok", "outline", "muted"):
+    cls("f_" + class_word(c), **{"background-color": c})                    # square / rectangle tile
+    cls("o_" + class_word(c), **{"background-color": c}, **{"border-radius": 60})  # round tile (circle)
+    cls("p_" + class_word(c), **{"fill-color": c})                          # polygon
+    cls("l_" + class_word(c), **{"stroke-color": c})                        # line
+QUIET = "surface-3"
 
 def view_cls(prefix, colour, v):
     """Device colour in its own view, a quiet silhouette in the other."""
-    return {"$": "view", "eq": v, "then": prefix + colour, "else": prefix + QUIET}
+    return {"$": "view", "eq": v, "then": prefix + class_word(colour), "else": prefix + class_word(QUIET)}
 
 def box(x, y, w, h, c, hidden=None):
     """Rectangle tile; w/h in percent of the scene."""
@@ -49,12 +54,12 @@ def pxbox(x, y, wpx, hpx, c, hidden=None):
     return n
 
 def dot(x, y, d, colour, hidden=None, view=None):
-    c = "o_" + colour if view is None else view_cls("o_", colour, view)
-    return pxbox(x, y, d, d, c, hidden)
+    class_name = "o_" + class_word(colour) if view is None else view_cls("o_", colour, view)
+    return pxbox(x, y, d, d, class_name, hidden)
 
 def sq(x, y, d, colour, hidden=None, view=None):
-    c = "f_" + colour if view is None else view_cls("f_", colour, view)
-    return pxbox(x, y, d, d, c, hidden)
+    class_name = "f_" + class_word(colour) if view is None else view_cls("f_", colour, view)
+    return pxbox(x, y, d, d, class_name, hidden)
 
 def poly(pts, c, hidden=None):
     n = {"type": "polygon", "points": [P(a, b) for a, b in pts], "class": c}
@@ -62,9 +67,9 @@ def poly(pts, c, hidden=None):
     return n
 
 def line(pts, c, w, hidden=None):
-    n = {"type": "line", "points": [P(a, b) for a, b in pts], "class": c, "style": {"stroke_width": w}}
-    if hidden is not None: n["hidden"] = hidden
-    return n
+    line_node = {"type": "line", "points": [P(x, y) for x, y in pts], "class": c, "style": {"stroke-width": w}}
+    if hidden is not None: line_node["hidden"] = hidden
+    return line_node
 
 def polyline(pts, c, w, hidden=None):
     """Split a long polyline into 16-point lines (the panel's limit)."""
@@ -98,7 +103,7 @@ def shapes_groups(prefix, children, hidden=None, size=_art.SHAPES_MAX):
 cls("val", font="label", color="fg")
 cls("unit", font="caption", color="light")
 cls("cap", font="caption", color="light")
-cls("plate", background_color="bg", border_color="light", border_width=1, padding=3)
+cls("plate", **{"background-color": "bg"}, **{"border-color": "light"}, **{"border-width": 1}, padding=3)
 cls("hnum_e_ok", font="numeral", color="ok")
 cls("hnum_e_bad", font="numeral", color="danger")
 cls("htit_ok", font="title", color="ok")
@@ -110,13 +115,13 @@ cls("hnum_h", font="numeral", color="warn")
 cls("hunit_h", font="caption", color="warn")
 cls("tabt", font="body", color="light")
 cls("tabt_on", font="body", color="bg")
-cls("tab", background_color="bg", border_color="light", border_width=2,
+cls("tab", **{"background-color": "bg"}, **{"border-color": "light"}, **{"border-width": 2},
     while_=None)
-CLASSES["tab"] = {"background_color": "bg", "border_color": "light", "border_width": 2,
-                  "while": [{"state": "pressed", "background_color": "accent"}]}
-cls("tab_on", background_color="light", border_color="warn")
-cls("hero", background_color="bg", border_color="light", border_width=2)
-cls("bay", border_color="muted", border_width=1, border_radius=4)
+CLASSES["tab"] = {"background-color": "bg", "border-color": "light", "border-width": 2,
+                  "while": [{"state": "pressed", "background-color": "accent"}]}
+cls("tab_on", **{"background-color": "light"}, **{"border-color": "warn"})
+cls("hero", **{"background-color": "bg"}, **{"border-color": "light"}, **{"border-width": 2})
+cls("bay", **{"border-color": "muted"}, **{"border-width": 1}, **{"border-radius": 4})
 cls("nocar", font="caption", color="muted")
 
 def num(key, lo, hi, step=0.1):
@@ -269,7 +274,7 @@ for k in range(10):
     row, col = divmod(k, 5)
     tx = bx - 2 * 2.9 + col * 2.9
     ty = by + 4.1 - row * 4.6
-    util.append(box(tx, ty, 2, 3, view_cls("f_", "surface_2", 0)))
+    util.append(box(tx, ty, 2, 3, view_cls("f_", "surface-2", 0)))
     BAT_TILES.append(box(tx, ty, 2, 3, "f_warn",
                         hidden={"expr": f"(bat_pct < {k * 10 + 5}) + (view > 0)"}))
 
@@ -301,7 +306,7 @@ for k in range(6):   # side vents as small rectangles
     heatdev.append(rect(hx - hw_ / 2 + 0.6 + k * 2.4, hy - hh / 2 + 0.2, hx - hw_ / 2 + 1.8 + k * 2.4, hy - hh / 2 + 1.2,
                         view_cls("f_", "accent", 1)))
 for c in ("light", "bg", QUIET):
-    cls("t_" + c, background_color=c, border_radius=10)
+    cls("t_" + class_word(c), **{"background-color": c}, **{"border-radius": 10})
 
 # ---------------------------------------------------------------- garage, car, wallbox
 garage = []
@@ -362,7 +367,7 @@ pylon.append(dot(PY_X - 3.2, 43.4, 2, "bg"))
 pylon.append(dot(PY_X, 21.5, 8, "warn", view=0))
 
 # ---------------------------------------------------------------- flows
-cls("bead_a", background_color="fg", border_radius=40)
+cls("bead_a", **{"background-color": "fg"}, **{"border-radius": 40})
 def head(tip, frm, c, L=13, W=7.5, hidden=None):
     """Arrowhead with its tip at `tip`, pointing away from `frm` (both percent)."""
     dx, dy = (tip[0] - frm[0]) * PXX, (tip[1] - frm[1]) * PXY
@@ -390,7 +395,7 @@ def flow(fid, path, key, heads, colour, beads, gate, step=24, trim_end=0, trim_s
     for w, hid in WEIGHTS:
         ch.append(line(path, "l_bg", w + 3, {"expr": hid.format(k=key)}))
     for w, hid in WEIGHTS:
-        ch.append(line(path, "l_" + colour, w, {"expr": hid.format(k=key)}))
+        ch.append(line(path, "l_" + class_word(colour), w, {"expr": hid.format(k=key)}))
     bp = along(path, step)
     if trim_end: bp = bp[:-trim_end]
     if trim_start: bp = bp[trim_start:]
@@ -531,7 +536,7 @@ root_children = (
 
 doc = {"lumilang": 1, "id": "klimt_house", "classes": CLASSES,
        "root": {"type": "box", "id": "scene", "width": "fill", "height": "fill", "padding": 0,
-                "style": {"background_color": "bg"}, "children": root_children}}
+                "style": {"background-color": "bg"}, "children": root_children}}
 
 # drop helper classes nobody uses
 used = set()

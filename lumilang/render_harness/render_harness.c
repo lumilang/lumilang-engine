@@ -726,7 +726,7 @@ static esp_err_t load_document(const char *doc_json, lumilang_report_t *report, 
 static bool is_paint_only_key(const char *key, size_t key_length)
 {
     static const char *const PREFIX[] = { "fill_", "gradient_" };
-    if (key_length == strlen("background_opacity") && !strncmp(key, "background_opacity", key_length)) return true;
+    if (key_length == strlen("background-opacity") && !strncmp(key, "background-opacity", key_length)) return true;
     for (size_t prefix_index = 0; prefix_index < sizeof PREFIX / sizeof PREFIX[0]; prefix_index++) {
         size_t prefix_length = strlen(PREFIX[prefix_index]);
         if (key_length > prefix_length && !strncmp(key, PREFIX[prefix_index], prefix_length)) return true;
@@ -744,8 +744,8 @@ static void warn_unbindable_paint_keys(const char *json)
         const char *after = key_end + 1;
         while (*after == ' ' || *after == '\t' || *after == '\n' || *after == '\r' || *after == ':') after++;
         if (*after == '{' && is_paint_only_key(key_start, key_length)) {
-            fprintf(stderr, "render_harness: warning: \"%.*s\" is a fill-kernel paint key (fill_*/gradient_*/"
-                            "background_opacity) and never binds to state (DEC-234/244); lumilangcheck refuses this "
+            fprintf(stderr, "render_harness: warning: \"%.*s\" is a fill-kernel paint key (fill-*/gradient-*/"
+                            "background-opacity) and never binds to state (DEC-234/244); lumilangcheck refuses this "
                             "document, render_harness instead renders it with that key's plain default\n",
                             (int) key_length, key_start);
         }

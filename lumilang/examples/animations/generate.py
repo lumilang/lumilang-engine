@@ -14,15 +14,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
 
-PRESSED = {"background_color": "surface_3", "state": "pressed"}
+PRESSED = {"background-color": "surface-3", "state": "pressed"}
 
 CLASSES = {
-    "card": {"background_color": "surface_1", "border_radius": "1.5mm", "padding": "1.2mm",
+    "card": {"background-color": "surface-1", "border-radius": "1.5mm", "padding": "1.2mm",
              "gap": "0.8mm", "align": "center"},
     "cap": {"color": "muted", "font": "caption"},
     # A tap target: one look for every card's press, timed by the press roles.
     # 8 mm tall in a scrolling grid's content rows; the 7" has room for more.
-    "key": {"background_color": "surface_2", "border_radius": "1.2mm", "width": "fill",
+    "key": {"background-color": "surface-2", "border-radius": "1.2mm", "width": "fill",
             "height": "8mm", "align": "center", "justify": "center", "gap": "1mm",
             "while": [PRESSED], "when": {"wide": {"height": "18mm"}}},
 }
@@ -59,11 +59,11 @@ def switch():
     # The pill fades to accent while the knob slides on an eased `at`.
     knob = {"type": "box", "width": "3.8mm", "height": "3.8mm",
             "at": {"x": {"expr": "sw * 50 + 25", "ease": {"duration": 200}}, "y": 50},
-            "style": {"background_color": "fg", "border_radius": "1.9mm"}}
+            "style": {"background-color": "fg", "border-radius": "1.9mm"}}
     # 9 mm: the key inside a 240 px round face's single column is 11 mm wide.
     pill = {"type": "box", "width": "9mm", "height": "5mm", "checked": {"expr": "sw"},
-            "style": {"border_radius": "2.5mm", "background_color": "surface_3"},
-            "while": [{"state": "checked", "background_color": "accent", "duration": 200}],
+            "style": {"border-radius": "2.5mm", "background-color": "surface-3"},
+            "while": [{"state": "checked", "background-color": "accent", "duration": 200}],
             "children": [knob]}
     return card("Switch", toggle("switch", "sw", pill))
 
@@ -72,17 +72,17 @@ def layering():
     # List order: odd n fills, n >= 3 outlines, and the press repeated last dims over both.
     return card("Layers", {
         "type": "row", "id": "layers", "class": "key",
-        "style": {"border_color": "surface_2", "border_width": "0.5mm"},
+        "style": {"border-color": "surface-2", "border-width": "0.5mm"},
         "on": {"tap": {"set": {"n": {"expr": "(n + 1) % 5"}}, "emit": "anim.n"}},
-        "while": [{"expr": "n % 2 == 1", "background_color": "accent_container"},
-                  {"expr": "n >= 3", "border_color": "warn"}, PRESSED],
+        "while": [{"expr": "n % 2 == 1", "background-color": "accent-container"},
+                  {"expr": "n >= 3", "border-color": "warn"}, PRESSED],
         "children": [{"type": "label", "text": {"$": "n"}}]})
 
 
 def pulse():
     # repeat -1 alternates by default: there and back for as long as it holds.
     return card("Pulse", toggle("pulse", "alarm", icon("mdi:bell-ring", "alarm"), **{"while": [
-        {"$": "alarm", "repeat": -1, "duration": 600, "background_color": "danger", "background_opacity": 40},
+        {"$": "alarm", "repeat": -1, "duration": 600, "background-color": "danger", "background-opacity": 40},
         PRESSED]}))
 
 
@@ -90,14 +90,14 @@ def spin():
     # alternate false: a quarter turn again and again, one way, 1000 ms a turn; the four-bladed fan looks the same each time.
     return card("Spin", toggle("spin", "fan", icon("mdi:fan", "fan", **{"while": [
         {"$": "fan", "rotate": {"from": 0, "to": 90}, "duration": 250,
-         "timing_function": "linear", "repeat": -1, "alternate": False}]})))
+         "timing-function": "linear", "repeat": -1, "alternate": False}]})))
 
 
 def counted():
     # Three passes, then it holds at `to`; the tap that drops `held` runs it back.
     return card("Hold", toggle("held", "held", {"type": "label", "reserve": "Held",
                                                  "text": {"$": "held", "then": "Held", "else": "Rest"}},
-                               **{"while": [{"$": "held", "background_color": "ok", "repeat": 3,
+                               **{"while": [{"$": "held", "background-color": "ok", "repeat": 3,
                                              "duration": 300}, PRESSED]}))
 
 
@@ -106,13 +106,13 @@ def change():
     # up, red as it moves it down: one watched change a node, so two nested rows.
     def step(verb, src):
         return key(f"cnt_{verb}", f"anim.{verb}", icon(src, verb),
-                   on={"tap": {"emit": f"anim.{verb}", "scale": 92, "background_color": "accent",
+                   on={"tap": {"emit": f"anim.{verb}", "scale": 92, "background-color": "accent",
                                "duration": 150}})
-    watch = lambda d, colour: {"change": {"$": "cnt", "direction": d, "background_color": colour,
+    watch = lambda direction, colour: {"change": {"$": "cnt", "direction": direction, "background-color": colour,
                                           "duration": 250}}
     # hug, not the cross axis's stretch: each row is as tall as the number it frames.
-    count = {"type": "row", "id": "cnt_rise", "height": "hug", "style": {"border_radius": "1mm"}, "on": watch("up", "ok"),
-             "children": [{"type": "row", "id": "cnt_fall", "height": "hug", "padding": "0.5mm", "style": {"border_radius": "1mm"},
+    count = {"type": "row", "id": "cnt_rise", "height": "hug", "style": {"border-radius": "1mm"}, "on": watch("up", "ok"),
+             "children": [{"type": "row", "id": "cnt_fall", "height": "hug", "padding": "0.5mm", "style": {"border-radius": "1mm"},
                            "on": watch("down", "danger"),
                            "children": [{"text": {"$": "cnt", "min": -99, "max": 99}, "type": "label"}]}]}
     title = {"type": "label", "text": "Change", "class": "cap", "width": "fill"}

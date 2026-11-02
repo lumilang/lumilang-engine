@@ -32,7 +32,7 @@ BOARDS = {
 }
 FIXED_BOARDS = tuple(BOARDS)   # the boards a random document is drawn on, whatever else is added to BOARDS later
 # a shadow key's range (SPEC.md section 5): the schema's and the engine's
-RANGES = {"shadow_x": (-64, 64), "shadow_y": (-64, 64), "shadow_blur": (0, 64), "shadow_spread": (-32, 32), "shadow_opacity": (0, 100)}
+RANGES = {"shadow-x": (-64, 64), "shadow-y": (-64, 64), "shadow-blur": (0, 64), "shadow-spread": (-32, 32), "shadow-opacity": (0, 100)}
 
 
 @dataclass
@@ -63,19 +63,19 @@ class Case:
 
 
 def shadow(**keys):
-    return {f"shadow_{key}": value for key, value in keys.items()}
+    return {f"shadow-{key}": value for key, value in keys.items()}
 
 
 def page(children, classes=None, **root):
     """The board filled by one page-coloured box `p`: the clip every child has."""
-    body = {"type": "box", "id": "p", "width": "fill", "height": "fill", "style": {"background_color": PAGE}, "children": children, **root}
+    body = {"type": "box", "id": "p", "width": "fill", "height": "fill", "style": {"background-color": PAGE}, "children": children, **root}
     return {"lumilang": 1, "id": "torture", **({"classes": classes} if classes else {}), "root": body}
 
 
 def card(width=60, height=60, radius=14, at=(50, 50), kind="box", **keys):
-    """One shadowed node `s` in the middle of the page; `keys` are the class's, shadow_* or not."""
-    body = {"background_color": CARD, "border_radius": radius}
-    body.update({key if key.startswith(("shadow_", "background_", "border_", "gradient_", "fill_")) else f"shadow_{key}": value for key, value in keys.items()})
+    """One shadowed node `s` in the middle of the page; `keys` are the class's, shadow-* or not."""
+    body = {"background-color": CARD, "border-radius": radius}
+    body.update({key if key.startswith(("shadow-", "background-", "border-", "gradient-", "fill-")) else f"shadow-{key}": value for key, value in keys.items()})
     node = {"type": kind, "id": "s", "class": "f", "width": width, "height": height, "at": list(at)}
     if kind == "button":
         node["text"] = "OK"
@@ -86,14 +86,14 @@ def plain(doc):
     """The document with every shadow key taken out: the picture a shadow is judged against."""
     def strip(value):
         if isinstance(value, dict):
-            return {key: strip(item) for key, item in value.items() if not str(key).startswith("shadow_")}
+            return {key: strip(item) for key, item in value.items() if not str(key).startswith("shadow-")}
         if isinstance(value, list):
             return [strip(item) for item in value]
         return value
     return strip(doc)
 
 
-TOKENS = ("bg", "surface_1", "surface_2", "surface_3", "outline", "muted", "fg", "accent", "on_accent", "accent_container", "on_accent_container", "ok", "warn", "danger",
+TOKENS = ("bg", "surface-1", "surface-2", "surface-3", "outline", "muted", "fg", "accent", "on-accent", "accent-container", "on-accent-container", "ok", "warn", "danger",
           "heat", "cool", "water", "grass", "light", "shade")
 
 
@@ -105,12 +105,12 @@ def colour_ok(value):
 def within_ranges(keys, dpi):
     """Whether every shadow key is inside the range SPEC.md section 5 states, a whole number, a blur in pixels or in millimetres that make up to 64 pixels at `dpi`."""
     for key, value in keys.items():
-        if key == "shadow_color":
+        if key == "shadow-color":
             if not colour_ok(value):
                 return False
             continue
         low, high = RANGES[key]
-        if isinstance(value, str) and key == "shadow_blur" and value.endswith("mm"):
+        if isinstance(value, str) and key == "shadow-blur" and value.endswith("mm"):
             if round(float(value[:-2]) * dpi / 25.4) > high:
                 return False
             continue
@@ -120,7 +120,7 @@ def within_ranges(keys, dpi):
 
 
 def style_keys(doc):
-    return {key: value for key, value in doc["classes"]["f"].items() if key.startswith("shadow_")}
+    return {key: value for key, value in doc["classes"]["f"].items() if key.startswith("shadow-")}
 
 
 def swept(case, **more):
@@ -141,7 +141,7 @@ def symmetry(full):
         shapes += [(width, height, radius, blur, spread) for width in (4, 30, 90, 200) for height in (4, 30, 90) for radius, blur, spread in ((0, 1, 0), (6, 12, 2), (200, 40, -6))]
     for width, height, radius, blur, spread in shapes:
         for board in (("rect320", "round240") if width == height else ("rect320",)):
-            case = card(width, height, radius, shadow_blur=blur, shadow_spread=spread, shadow_color=INK, shadow_opacity=70)
+            case = card(width, height, radius, **{"shadow-blur": blur}, **{"shadow-spread": spread}, **{"shadow-color": INK}, **{"shadow-opacity": 70})
             out.append(Case(f"symmetric_{width}x{height}_r{radius}_b{blur}_s{spread}_{board}", "symmetry", case, board=board, bands=(7,), full=(width, height, radius, blur, spread) not in shapes[:6]))
     return out
 
@@ -149,29 +149,29 @@ def symmetry(full):
 def blur_cases(full):
     blur_ci = (0, 1, 2, 10, 63, 64, 65, 200)
     blur_all = sorted(set(blur_ci) | set(range(0, 65, 4)) | {3, 5, 31, 32, 33, 66, 100, 127, 128, 255, 256, 1000, -1, -64, 1.5, 63.5})
-    out = [swept(Case(f"blur_{blur}", "parameters", card(shadow_blur=blur, shadow_y=6, shadow_opacity=60, shadow_color=INK), full=blur not in blur_ci)) for blur in (blur_all if full else blur_ci)]
+    out = [swept(Case(f"blur_{blur}", "parameters", card(**{"shadow-blur": blur}, **{"shadow-y": 6}, **{"shadow-opacity": 60}, **{"shadow-color": INK}), full=blur not in blur_ci)) for blur in (blur_all if full else blur_ci)]
     for millimetres in ("0mm", "1mm", "3mm", "10mm", "11mm", "20mm") if full else ("1mm", "20mm"):
         for board in ("rect320", "round240"):
-            out.append(swept(Case(f"blur_{millimetres}_{board}", "parameters", card(shadow_blur=millimetres, shadow_y=4, shadow_color=INK), board=board, full=millimetres not in ("1mm", "20mm"))))
+            out.append(swept(Case(f"blur_{millimetres}_{board}", "parameters", card(**{"shadow-blur": millimetres}, **{"shadow-y": 4}, **{"shadow-color": INK}), board=board, full=millimetres not in ("1mm", "20mm"))))
     return out
 
 
 def spread_cases(full):
     edges = (-33, -32, 0, 32, 33)
-    return [swept(Case(f"spread_{spread}", "parameters", card(shadow_spread=spread, shadow_blur=4, shadow_y=3, shadow_color=INK), full=spread not in edges))
+    return [swept(Case(f"spread_{spread}", "parameters", card(**{"shadow-spread": spread}, **{"shadow-blur": 4}, **{"shadow-y": 3}, **{"shadow-color": INK}), full=spread not in edges))
             for spread in ((-33, -32, -30, -16, -1, 0, 1, 16, 32, 33, 100, -100) if full else edges)]
 
 
 def offset_cases(full):
     edges = (-65, -64, 64, 65, 1000)
-    return [swept(Case(f"offset_{offset}", "parameters", card(shadow_x=offset, shadow_y=offset if isinstance(offset, int) else 0, shadow_blur=6, shadow_color=INK), full=offset not in edges))
+    return [swept(Case(f"offset_{offset}", "parameters", card(**{"shadow-x": offset}, **{"shadow-y": offset if isinstance(offset, int) else 0}, **{"shadow-blur": 6}, **{"shadow-color": INK}), full=offset not in edges))
             for offset in ((-65, -64, -1, 0, 1, 63, 64, 65, 100, 1000, -1000, 0.5) if full else edges)]
 
 
 def opacity_cases(full):
     out = []
     for opacity in ((0, 1, 2, 50, 99, 100, 101, 200, -1, 1000) if full else (0, 1, 100, 101)):
-        case = swept(Case(f"opacity_{opacity}", "parameters", card(shadow_opacity=opacity, shadow_y=5, shadow_blur=6, shadow_color=INK), full=opacity not in (0, 1, 100, 101)))
+        case = swept(Case(f"opacity_{opacity}", "parameters", card(**{"shadow-opacity": opacity}, **{"shadow-y": 5}, **{"shadow-blur": 6}, **{"shadow-color": INK}), full=opacity not in (0, 1, 100, 101)))
         case.visible = False if opacity <= 0 else None
         if opacity == 0:
             case.unshadowed = plain(case.doc)
@@ -181,7 +181,7 @@ def opacity_cases(full):
 
 def vanish_cases(full):
     """A vanishing shadow: spread past minus half the shape, with the offset that takes it out from under the box."""
-    return [swept(Case(f"vanish_{spread}_blur{blur}", "parameters", card(shadow_spread=spread, shadow_blur=blur, shadow_x=40, shadow_color=INK, shadow_opacity=100),
+    return [swept(Case(f"vanish_{spread}_blur{blur}", "parameters", card(**{"shadow-spread": spread}, **{"shadow-blur": blur}, **{"shadow-x": 40}, **{"shadow-color": INK}, **{"shadow-opacity": 100}),
                        full=spread not in (-30, -31) or blur not in (0, 2)))
             for spread in (-28, -29, -30, -31, -32) for blur in ((0, 1, 2, 10) if full else (0, 2))]
 
@@ -192,7 +192,7 @@ def colour_cases(full):
                "transparent": "transparent", "page": PAGE, "bound": {"$": "c"}, "empty": "", "number": 255}
     out = []
     for name, colour in colours.items():
-        case = Case(f"colour_{name}", "parameters", card(shadow_y=6, shadow_blur=6, shadow_opacity=80, shadow_color=colour), full=name not in ("hex", "transparent", "page", "hex_short", "token_fg"))
+        case = Case(f"colour_{name}", "parameters", card(**{"shadow-y": 6}, **{"shadow-blur": 6}, **{"shadow-opacity": 80}, **{"shadow-color": colour}), full=name not in ("hex", "transparent", "page", "hex_short", "token_fg"))
         case.accept = name in ("hex", "hex_upper", "token_fg", "token_accent", "page")
         case.quiet = not case.accept
         case.visible = False if name == "page" else None
@@ -201,7 +201,7 @@ def colour_cases(full):
 
 
 def ink_cases(full):
-    return [Case(f"ink_{colour[1:]}", "parameters", card(shadow_y=5, shadow_x=5, shadow_blur=8, shadow_opacity=70, shadow_color=colour), board="mono", bands=(), full=colour not in (INK, "#ffffff"))
+    return [Case(f"ink_{colour[1:]}", "parameters", card(**{"shadow-y": 5}, **{"shadow-x": 5}, **{"shadow-blur": 8}, **{"shadow-opacity": 70}, **{"shadow-color": colour}), board="mono", bands=(), full=colour not in (INK, "#ffffff"))
             for colour in ((INK, "#ffffff", "#808080", PAGE, CARD) if full else (INK, "#ffffff", PAGE))]
 
 
@@ -213,7 +213,7 @@ def parameters(full):
 
 def box_shapes(full):
     out = []
-    glow = {"shadow_blur": 8, "shadow_y": 4, "shadow_color": INK, "shadow_opacity": 70}
+    glow = {"shadow-blur": 8, "shadow-y": 4, "shadow-color": INK, "shadow-opacity": 70}
     sizes = [("r0", 60, 60, 0), ("r7", 60, 60, 7), ("half", 60, 60, 30), ("over_half", 60, 60, 31), ("r4096", 60, 60, 4096),
              ("wide_pill", 120, 20, 10), ("wide_over", 120, 20, 40), ("tall", 20, 120, 9), ("one_px", 1, 1, 0), ("two_by_one", 2, 1, 0),
              ("zero", 0, 0, 0), ("zero_wide", 0, 40, 0), ("zero_tall", 40, 0, 0), ("three", 3, 3, 1),
@@ -234,13 +234,13 @@ def box_shapes(full):
             case.doc["root"]["children"][0]["type"] = kind
         out.append(case)
     out.append(Case("kind_image", "shapes", page([{"type": "image", "id": "s", "class": "f", "src": "play", "alt": "play", "width": 32, "height": 32, "at": [50, 50]}],
-                                                  {"f": {"background_color": CARD, "border_radius": 8, **glow}}), full=True))
+                                                  {"f": {"background-color": CARD, "border-radius": 8, **glow}}), full=True))
     return out
 
 
 def lines_and_polygons(full):
     out = []
-    stroke = {"stroke_color": CARD, "stroke_width": 5, "shadow_x": 3, "shadow_y": 4, "shadow_blur": 5, "shadow_opacity": 70, "shadow_color": INK}
+    stroke = {"stroke-color": CARD, "stroke-width": 5, "shadow-x": 3, "shadow-y": 4, "shadow-blur": 5, "shadow-opacity": 70, "shadow-color": INK}
 
     def line(points, width=100, height=100, **more):
         node = {"type": "line", "id": "s", "class": "f", "width": width, "height": height, "at": [50, 50], "points": points, **more}
@@ -248,7 +248,7 @@ def lines_and_polygons(full):
 
     def polygon(points, width=100, height=100, **more):
         node = {"type": "polygon", "id": "s", "class": "f", "width": width, "height": height, "at": [50, 50], "points": points, **more}
-        return page([node], {"f": {"fill_color": CARD, "shadow_x": 3, "shadow_y": 4, "shadow_blur": 5, "shadow_opacity": 70, "shadow_color": INK}})
+        return page([node], {"f": {"fill-color": CARD, "shadow-x": 3, "shadow-y": 4, "shadow-blur": 5, "shadow-opacity": 70, "shadow-color": INK}})
 
     out.append(Case("line_two", "shapes", line([[10, 80], [90, 20]])))
     out.append(Case("line_one_point", "shapes", line([[50, 50]]), accept=False, quiet=True, full=True))
@@ -260,7 +260,7 @@ def lines_and_polygons(full):
     out.append(Case("polygon_4096", "shapes", polygon([[0, 0], [100, 30], [60, 100]], 4096, 4096), full=True))
     out.append(Case("polygon_4096_thin", "shapes", polygon([[0, 0], [100, 100], [100, 98]], 4096, 4096)))
     out.append(Case("line_wide_stroke", "shapes", page([{"type": "line", "id": "s", "class": "f", "width": 200, "height": 100, "at": [50, 50], "points": [[10, 50], [90, 50]]}],
-                                                          {"f": {**stroke, "stroke_width": 60}}), full=True))
+                                                          {"f": {**stroke, "stroke-width": 60}}), full=True))
     out.append(Case("line_three_refused", "shapes", line([[10, 80], [50, 20], [90, 80]]), accept=False, note="a polyline casts none: lumilangcheck refuses"))
     out.append(Case("line_ticks_refused", "shapes", page([{"type": "line", "id": "s", "class": "f", "width": 100, "height": 100, "at": [50, 50],
                                                           "ticks": {"count": 8, "inner": 30, "outer": 45}}], {"f": dict(stroke)}), accept=False, note="ticks cast none: lumilangcheck refuses"))
@@ -315,58 +315,58 @@ def groups(full):
     def group(children, classes, width=200, height=200, **more):
         return page([{"type": "shapes", "id": "s", "width": width, "height": height, "at": [50, 50], "children": children, **more}], classes)
 
-    soft = {"background_color": CARD, "border_radius": 6, "shadow_blur": 4, "shadow_y": 2, "shadow_opacity": 60, "shadow_color": INK}
+    soft = {"background-color": CARD, "border-radius": 6, "shadow-blur": 4, "shadow-y": 2, "shadow-opacity": 60, "shadow-color": INK}
     out.append(Case("group_box", "groups", group([{"type": "box", "class": "f", "at": [50, 50], "width": 40, "height": 40}], {"f": soft})))
-    out.append(Case("group_polygon", "groups", group([{"type": "polygon", "class": "f", "points": [[50, 10], [90, 90], [10, 90]]}], {"f": {"fill_color": CARD, **{key: value for key, value in soft.items() if key.startswith("shadow")}}})))
-    out.append(Case("group_line", "groups", group([{"type": "line", "class": "f", "points": [[10, 50], [90, 50]]}], {"f": {"stroke_color": CARD, "stroke_width": 4, **{key: value for key, value in soft.items() if key.startswith("shadow")}}})))
+    out.append(Case("group_polygon", "groups", group([{"type": "polygon", "class": "f", "points": [[50, 10], [90, 90], [10, 90]]}], {"f": {"fill-color": CARD, **{key: value for key, value in soft.items() if key.startswith("shadow")}}})))
+    out.append(Case("group_line", "groups", group([{"type": "line", "class": "f", "points": [[10, 50], [90, 50]]}], {"f": {"stroke-color": CARD, "stroke-width": 4, **{key: value for key, value in soft.items() if key.startswith("shadow")}}})))
     out.append(Case("group_label", "groups", group([{"type": "label", "class": "f", "text": "x", "at": [50, 50]}], {"f": soft}), full=True))
     for count in (1, 5, 6, 7, 8, 12):
-        classes = {f"c{index}": {**soft, "shadow_blur": 2 + index, "shadow_y": 1 + index, "shadow_opacity": 30 + 3 * index} for index in range(count)}
+        classes = {f"c{index}": {**soft, "shadow-blur": 2 + index, "shadow-y": 1 + index, "shadow-opacity": 30 + 3 * index} for index in range(count)}
         children = [{"type": "box", "class": f"c{index}", "at": [20 + 30 * (index % 3), 14 + 24 * (index // 3)], "width": 20, "height": 20} for index in range(count)]
         out.append(Case(f"group_distinct_{count}", "groups", group(children, classes), full=count not in (6, 7), note="a group takes six different shadows"))
     for count in (1, 8, 64, 127, 508, 1000, 1024, 1025, 2000):
         shape = {"type": "box", "class": "f", "width": 6, "height": 6}
-        out.append(Case(f"group_repeat_{count}", "groups", group(shape_repeats(count, shape), {"f": {**soft, "border_radius": 2, "shadow_blur": 2, "shadow_y": 1}}, 300, 220),
+        out.append(Case(f"group_repeat_{count}", "groups", group(shape_repeats(count, shape), {"f": {**soft, "border-radius": 2, "shadow-blur": 2, "shadow-y": 1}}, 300, 220),
                         accept=count <= 1024, full=count not in (8, 127, 1024, 1025), bands=BANDS if count <= 1025 else (7,), note="a group holds 1024 shapes"))
     # the nest: shadows in a box in a box
     nest = {"type": "box", "class": "f", "width": 180, "height": 160, "at": [50, 50], "children": [
         {"type": "box", "class": "g", "width": 120, "height": 100, "at": [50, 50], "children": [
             {"type": "box", "class": "h", "width": 60, "height": 50, "at": [50, 50]}]}]}
-    out.append(Case("nest_boxes", "groups", page([nest], {"f": {**soft, "shadow_blur": 12, "shadow_y": 8}, "g": {**soft, "background_color": "#dfe4ee", "shadow_blur": 8, "shadow_y": 5},
-                                                         "h": {**soft, "background_color": "#ffffff", "shadow_blur": 4}}), reach=False))
+    out.append(Case("nest_boxes", "groups", page([nest], {"f": {**soft, "shadow-blur": 12, "shadow-y": 8}, "g": {**soft, "background-color": "#dfe4ee", "shadow-blur": 8, "shadow-y": 5},
+                                                         "h": {**soft, "background-color": "#ffffff", "shadow-blur": 4}}), reach=False))
     nested_group = group([{"type": "box", "class": "f", "at": [30, 30], "width": 30, "height": 30}], {"f": soft}, 120, 120)
     inner = nested_group["root"]["children"][0]
     out.append(Case("nest_group_in_card", "groups", page([{"type": "box", "class": "c", "width": 200, "height": 170, "at": [50, 50], "children": [inner]}],
-                                                         {"c": {**soft, "shadow_blur": 10, "shadow_y": 6}, "f": soft}), reach=False))
+                                                         {"c": {**soft, "shadow-blur": 10, "shadow-y": 6}, "f": soft}), reach=False))
     return out
 
 
 def node_kinds(full):
     """Hidden, translucent and zero-opacity nodes, a label's shadow, a deep tree."""
     out = []
-    base = {"background_color": CARD, "border_radius": 14, "shadow_blur": 8, "shadow_y": 5, "shadow_opacity": 70, "shadow_color": INK}
-    hidden = card(shadow_blur=8, shadow_y=5, shadow_color=INK)
+    base = {"background-color": CARD, "border-radius": 14, "shadow-blur": 8, "shadow-y": 5, "shadow-opacity": 70, "shadow-color": INK}
+    hidden = card(**{"shadow-blur": 8}, **{"shadow-y": 5}, **{"shadow-color": INK})
     hidden["root"]["children"][0]["hidden"] = True
     out.append(Case("hidden", "shapes", hidden, visible=False, unshadowed=plain(hidden)))
-    zero = card(shadow_blur=8, shadow_y=5, shadow_color=INK)
+    zero = card(**{"shadow-blur": 8}, **{"shadow-y": 5}, **{"shadow-color": INK})
     zero["classes"]["f"]["opacity"] = 0
     out.append(Case("node_opacity_0", "shapes", zero, note="a node's opacity 0 hides its shadow too"))
-    half = card(shadow_blur=8, shadow_y=5, shadow_color=INK)
+    half = card(**{"shadow-blur": 8}, **{"shadow-y": 5}, **{"shadow-color": INK})
     half["classes"]["f"]["opacity"] = 50
     out.append(Case("node_opacity_50", "shapes", half, full=True))
-    faint = card(shadow_blur=8, shadow_y=5, shadow_color=INK)
-    faint["classes"]["f"]["background_opacity"] = 0
+    faint = card(**{"shadow-blur": 8}, **{"shadow-y": 5}, **{"shadow-color": INK})
+    faint["classes"]["f"]["background-opacity"] = 0
     out.append(Case("background_opacity_0", "shapes", faint, translucent=True, full=True))
-    ghost = card(shadow_blur=8, shadow_y=5, shadow_color=INK)
-    ghost["classes"]["f"]["background_opacity"] = 50
+    ghost = card(**{"shadow-blur": 8}, **{"shadow-y": 5}, **{"shadow-color": INK})
+    ghost["classes"]["f"]["background-opacity"] = 50
     out.append(Case("background_opacity_50", "shapes", ghost, translucent=True))
-    bordered = card(shadow_blur=8, shadow_y=5, shadow_color=INK, border_width=6, border_color="#202020")
+    bordered = card(**{"shadow-blur": 8}, **{"shadow-y": 5}, **{"shadow-color": INK}, **{"border-width": 6}, **{"border-color": "#202020"})
     out.append(Case("border_6", "shapes", bordered, full=True))
     depth = 12 if full else 8
     node = {"type": "box", "id": "s", "class": "f", "width": 40, "height": 40, "at": [50, 50]}
     for _ in range(depth):
         node = {"type": "box", "class": "f", "width": 300, "height": 220, "at": [50, 50], "children": [node]}
-    out.append(Case("deep_tree", "shapes", page([node], {"f": {**base, "shadow_blur": 3, "shadow_y": 1}}), reach=False))
+    out.append(Case("deep_tree", "shapes", page([node], {"f": {**base, "shadow-blur": 3, "shadow-y": 1}}), reach=False))
     return out
 
 
@@ -374,38 +374,38 @@ def node_kinds(full):
 
 def contexts(full):
     out = []
-    glow = {"shadow_blur": 14, "shadow_y": 8, "shadow_color": INK, "shadow_opacity": 70}
-    soft = {"background_color": CARD, "border_radius": 14, **glow}
+    glow = {"shadow-blur": 14, "shadow-y": 8, "shadow-color": INK, "shadow-opacity": 70}
+    soft = {"background-color": CARD, "border-radius": 14, **glow}
 
     # a parent that clips: a smaller box, the shadow reaching past it
     for name, size in (("room", 200), ("tight", 70), ("exact", 60), ("smaller", 40)):
-        parent = {"type": "box", "id": "q", "width": size, "height": size, "at": [50, 50], "style": {"background_color": "#aab0bc", "border_radius": 0},
+        parent = {"type": "box", "id": "q", "width": size, "height": size, "at": [50, 50], "style": {"background-color": "#aab0bc", "border-radius": 0},
                   "children": [{"type": "box", "id": "s", "class": "f", "width": 60, "height": 60, "at": [50, 50]}]}
         out.append(Case(f"clip_parent_{name}", "context", page([parent], {"f": soft}), full=name == "smaller"))
     for name, at in (("top_left", (0, 0)), ("bottom_right", (100, 100)), ("top_edge", (50, 0)), ("right_edge", (100, 50)), ("beyond", (100, 100))):
         for board in ("rect320", "round240") if full else ("round240",):
             out.append(Case(f"edge_{name}_{board}", "context", card(60, 60, 14, at=at, **glow), board=board, full=full and name == "beyond"))
-    out.append(Case("round_corner", "context", card(40, 40, 8, at=(8, 8), shadow_blur=30, shadow_x=-20, shadow_y=-20, shadow_color=INK, shadow_opacity=100), board="round240"))
-    scroller = {"type": "col", "id": "q", "width": 160, "height": 120, "at": [50, 50], "scroll": "y", "gap": 8, "padding": 6, "style": {"background_color": "#aab0bc"},
+    out.append(Case("round_corner", "context", card(40, 40, 8, at=(8, 8), **{"shadow-blur": 30}, **{"shadow-x": -20}, **{"shadow-y": -20}, **{"shadow-color": INK}, **{"shadow-opacity": 100}), board="round240"))
+    scroller = {"type": "col", "id": "q", "width": 160, "height": 120, "at": [50, 50], "scroll": "y", "gap": 8, "padding": 6, "style": {"background-color": "#aab0bc"},
                 "children": [{"type": "box", "class": "f", "width": "fill", "height": 40} for _ in range(6)]}
     out.append(Case("scroll_container", "context", page([scroller], {"f": soft})))
     scrolled = copy.deepcopy(scroller)
-    scrolled["scroll_snap"] = "child"
-    out.append(Case("scroll_snap", "context", page([scrolled], {"f": soft}), full=True))
-    cached = {"type": "box", "id": "q", "cache": True, "width": 200, "height": 160, "at": [50, 50], "style": {"background_color": "#aab0bc"},
+    scrolled["scroll-snap"] = "child"
+    out.append(Case("scroll-snap", "context", page([scrolled], {"f": soft}), full=True))
+    cached = {"type": "box", "id": "q", "cache": True, "width": 200, "height": 160, "at": [50, 50], "style": {"background-color": "#aab0bc"},
               "children": [{"type": "box", "id": "s", "class": "f", "width": 60, "height": 60, "at": [50, 50]}]}
     out.append(Case("cache_surface", "context", page([cached], {"f": soft})))
     casting = copy.deepcopy(cached)
-    casting["style"] = {"background_color": "#aab0bc", "shadow_blur": 10, "shadow_y": 6}
+    casting["style"] = {"background-color": "#aab0bc", "shadow-blur": 10, "shadow-y": 6}
     out.append(Case("cache_surface_casting", "context", page([casting], {"f": soft}), full=True))
-    cached_group = {"type": "shapes", "id": "q", "cache": True, "width": 200, "height": 160, "at": [50, 50], "style": {"background_color": "#aab0bc"},
+    cached_group = {"type": "shapes", "id": "q", "cache": True, "width": 200, "height": 160, "at": [50, 50], "style": {"background-color": "#aab0bc"},
                     "children": [{"type": "box", "class": "f", "at": [50, 50], "width": 60, "height": 60}]}
     out.append(Case("cache_shapes", "context", page([cached_group], {"f": soft}), full=True))
     # under and over siblings, and cards whose shadows overlap
     over = [{"type": "box", "id": "s", "class": "f", "width": 80, "height": 80, "at": [45, 45]}, {"type": "box", "class": "o", "width": 80, "height": 80, "at": [58, 58]}]
-    out.append(Case("sibling_over", "context", page(over, {"f": soft, "o": {"background_color": "#7b8ca8", "border_radius": 14}})))
+    out.append(Case("sibling_over", "context", page(over, {"f": soft, "o": {"background-color": "#7b8ca8", "border-radius": 14}})))
     under = [{"type": "box", "class": "o", "width": 120, "height": 120, "at": [50, 50]}, {"type": "box", "id": "s", "class": "f", "width": 60, "height": 60, "at": [50, 50]}]
-    out.append(Case("sibling_under", "context", page(under, {"f": soft, "o": {"background_color": "#7b8ca8", "border_radius": 14}}), full=True))
+    out.append(Case("sibling_under", "context", page(under, {"f": soft, "o": {"background-color": "#7b8ca8", "border-radius": 14}}), full=True))
     for count in ((3, 12, 40) if full else (3, 12)):
         cards = [{"type": "box", "class": "f", "width": 64, "height": 64, "at": [round(10 + 80 * ((index * 7) % count) / count, 2), round(12 + 76 * ((index * 5) % count) / count, 2)]} for index in range(count)]
         out.append(Case(f"overlap_{count}", "context", page(cards, {"f": soft}), full=count == 40, note="shadows of overlapping cards: each over the one below"))
@@ -413,7 +413,7 @@ def contexts(full):
     for board in BOARDS:
         case = Case(f"board_{board}", "context", card(60, 60, 14, **glow), board=board, bands=BANDS if board != "mono" else (), full=board in ("tiny", "round466"))
         out.append(case)
-    out.append(Case("board_tiny_big", "context", card(40, 30, 6, shadow_blur=64, shadow_y=30, shadow_color=INK), board="tiny", full=True))
+    out.append(Case("board_tiny_big", "context", card(40, 30, 6, **{"shadow-blur": 64}, **{"shadow-y": 30}, **{"shadow-color": INK}), board="tiny", full=True))
     return out
 
 
@@ -421,7 +421,7 @@ def contexts(full):
 
 def dynamics(full):
     out = []
-    base = {"background_color": CARD, "border_radius": 14, "shadow_blur": 10, "shadow_y": 6, "shadow_opacity": 60, "shadow_color": INK}
+    base = {"background-color": CARD, "border-radius": 14, "shadow-blur": 10, "shadow-y": 6, "shadow-opacity": 60, "shadow-color": INK}
 
     def moving(width_expression=None, at=None, **more):
         node = {"type": "box", "id": "s", "class": "f", "width": width_expression or 60, "height": 60, "at": at or [50, 50], **more}
@@ -434,23 +434,23 @@ def dynamics(full):
     out.append(Case("patch_move_banded", "dynamics", moving(at=[{"expr": "20 + x"}, 50]), states=moves, bands=(1, 7), harness=("--band", "7"), full=True))
     out.append(Case("patch_move_far", "dynamics", moving(at=[{"expr": "x"}, 50]), states=[{"x": 0}, {"x": 100}, {"x": 0}, {"x": 100}], steps_each=True, full=True))
     # a state-picked class: none, some and back, and the swap that removes a shadow leaves no residue
-    classes = {"lit": base, "dim": {"background_color": CARD, "border_radius": 14}, "glow": {**base, "shadow_blur": 30, "shadow_spread": 4, "shadow_y": 0, "shadow_color": LIT, "shadow_opacity": 90}}
+    classes = {"lit": base, "dim": {"background-color": CARD, "border-radius": 14}, "glow": {**base, "shadow-blur": 30, "shadow-spread": 4, "shadow-y": 0, "shadow-color": LIT, "shadow-opacity": 90}}
     swap = page([{"type": "box", "id": "s", "class": [{"$": "mode", "eq": 1, "then": "lit", "else": [{"$": "mode", "eq": 2, "then": "glow", "else": "dim"}]}], "width": 70, "height": 70, "at": [50, 50]}], classes)
     out.append(Case("class_none_some_none", "dynamics", swap, states=[{"mode": 0}, {"mode": 1}, {"mode": 0}], steps_each=True, unshadowed=plain(swap)))
     out.append(Case("class_some_none_some", "dynamics", swap, states=[{"mode": 1}, {"mode": 0}, {"mode": 1}], steps_each=True))
     out.append(Case("class_three_ways", "dynamics", swap, states=[{"mode": 0}, {"mode": 2}, {"mode": 1}, {"mode": 0}, {"mode": 2}], steps_each=True, full=True))
     out.append(Case("class_removed_residue", "dynamics", swap, states=[{"mode": 2}, {"mode": 0}], unshadowed=plain(swap), note="no residue of the removed glow"))
     # a key bound to state: lumilangcheck refuses, the engine takes the key's default
-    for key, value in (("shadow_blur", {"$": "x"}), ("shadow_y", {"expr": "x"}), ("shadow_opacity", {"$": "x"}), ("shadow_color", {"$": "x"})):
-        doc = card(shadow_y=4, shadow_blur=8, shadow_color=INK)
+    for key, value in (("shadow-blur", {"$": "x"}), ("shadow-y", {"expr": "x"}), ("shadow-opacity", {"$": "x"}), ("shadow-color", {"$": "x"})):
+        doc = card(**{"shadow-y": 4}, **{"shadow-blur": 8}, **{"shadow-color": INK})
         doc["classes"]["f"][key] = value
-        out.append(Case(f"bound_{key}", "dynamics", doc, states=[{"x": 5}, {"x": 20}], accept=False, note="a shadow key is not bindable (DEC-234)", full=key != "shadow_blur"))
+        out.append(Case(f"bound_{key}", "dynamics", doc, states=[{"x": 5}, {"x": 20}], accept=False, note="a shadow key is not bindable (DEC-234)", full=key != "shadow-blur"))
     # a hand over a dial, the hand turning with its shadow
     hand = {"type": "polygon", "class": "hand", "points": [[52, 56], [53, 40], [50, 18], [47, 40], [48, 56]], "rotate": {"expr": "a"}}
     dial = {"type": "box", "class": "dial", "at": [50, 50], "width": 130, "height": 130}
     group = {"type": "shapes", "id": "s", "width": 140, "height": 140, "at": [50, 50], "children": [hand]}
-    over = page([dial, group], {"dial": {"background_color": "#e8ebf2", "border_radius": 65, "border_width": 3, "border_color": "#8890a0"},
-                                "hand": {"fill_color": "#243050", "shadow_x": 4, "shadow_y": 5, "shadow_blur": 5, "shadow_opacity": 60, "shadow_color": INK}})
+    over = page([dial, group], {"dial": {"background-color": "#e8ebf2", "border-radius": 65, "border-width": 3, "border-color": "#8890a0"},
+                                "hand": {"fill-color": "#243050", "shadow-x": 4, "shadow-y": 5, "shadow-blur": 5, "shadow-opacity": 60, "shadow-color": INK}})
     out.append(Case("hand_over_dial", "dynamics", over, states=[{"a": 0}, {"a": 30}, {"a": 95}, {"a": 200}, {"a": 359}], steps_each=True, board="round240"))
     out.append(Case("hand_over_dial_banded", "dynamics", over, states=[{"a": 0}, {"a": 30}, {"a": 95}], harness=("--band", "24"), board="round240", full=True))
     # animation: a node moving on the clock, drawn at 30 fps ticks
@@ -459,7 +459,7 @@ def dynamics(full):
     out.append(Case("tick_move", "dynamics", clock, ticks=(0, 33, 66, 100, 500, 1000) if full else (33, 100, 1000), bands=(7, 24)))
     spin = {"type": "shapes", "id": "s", "width": 140, "height": 140, "at": [50, 50], "children": [
         {"type": "polygon", "class": "hand", "points": [[52, 56], [53, 40], [50, 18], [47, 40], [48, 56]], "rotate": {"expr": "g.uptime * 0.1"}}]}
-    out.append(Case("tick_hand", "dynamics", page([spin], {"hand": {"fill_color": "#ffffff", "shadow_x": 4, "shadow_y": 5, "shadow_blur": 5, "shadow_opacity": 60, "shadow_color": INK}}),
+    out.append(Case("tick_hand", "dynamics", page([spin], {"hand": {"fill-color": "#ffffff", "shadow-x": 4, "shadow-y": 5, "shadow-blur": 5, "shadow-opacity": 60, "shadow-color": INK}}),
                     ticks=(33, 100, 1000), bands=(7,), full=True))
     return out
 
@@ -468,7 +468,7 @@ def dynamics(full):
 
 def many_nodes(count, shadowed=True, blur=6):
     """`count` shadowed boxes, a repeat of 127 and more: the pool's and the checker's bytes for them."""
-    classes = {"f": {"background_color": CARD, "border_radius": 4, **(shadow(blur=blur, y=2, opacity=40, color=INK) if shadowed else {})}}
+    classes = {"f": {"background-color": CARD, "border-radius": 4, **(shadow(blur=blur, y=2, opacity=40, color=INK) if shadowed else {})}}
     cells = []
     full, rest = divmod(count, 127)
     if full:
@@ -476,20 +476,20 @@ def many_nodes(count, shadowed=True, blur=6):
                      {"type": "repeat", "count": full, "children": [{"type": "repeat", "count": 127, "children": [{"type": "box", "class": "f", "width": 6, "height": 6}]}]})
     if rest:
         cells.append({"type": "repeat", "count": rest, "children": [{"type": "box", "class": "f", "width": 6, "height": 6}]})
-    body = {"type": "row", "id": "p", "width": "fill", "height": "fill", "wrap": True, "gap": 2, "style": {"background_color": PAGE}, "children": cells}
+    body = {"type": "row", "id": "p", "width": "fill", "height": "fill", "wrap": True, "gap": 2, "style": {"background-color": PAGE}, "children": cells}
     return {"lumilang": 1, "id": "many", "classes": classes, "root": body}
 
 
 def distinct_nodes(count, blur=6, shadowed=True):
     """`count` boxes written out, none repeated: the node budget without a repeat's help."""
-    classes = {"f": {"background_color": CARD, "border_radius": 4, **(shadow(blur=blur, y=2, opacity=40, color=INK) if shadowed else {})}}
+    classes = {"f": {"background-color": CARD, "border-radius": 4, **(shadow(blur=blur, y=2, opacity=40, color=INK) if shadowed else {})}}
     kids = [{"type": "box", "class": "f", "width": 6, "height": 6} for _ in range(count)]
-    return {"lumilang": 1, "id": "distinct", "classes": classes, "root": {"type": "row", "id": "p", "width": "fill", "height": "fill", "wrap": True, "gap": 2, "style": {"background_color": PAGE}, "children": kids}}
+    return {"lumilang": 1, "id": "distinct", "classes": classes, "root": {"type": "row", "id": "p", "width": "fill", "height": "fill", "wrap": True, "gap": 2, "style": {"background-color": PAGE}, "children": kids}}
 
 
 def group_shapes(count, shadowed=True, blur=4):
     """One shapes group of `count` boxes, each shadowed or not, a repeat's own."""
-    classes = {"f": {"background_color": CARD, "border_radius": 2, **(shadow(blur=blur, y=1, opacity=40, color=INK) if shadowed else {})}}
+    classes = {"f": {"background-color": CARD, "border-radius": 2, **(shadow(blur=blur, y=1, opacity=40, color=INK) if shadowed else {})}}
     inner = min(127, count)
     kids = [{"type": "repeat", "count": inner, "children": [{"type": "box", "class": "f", "at": [{"expr": f"3 + 94 * i / {inner}"}, 50], "width": 4, "height": 4}]}]
     return page([{"type": "shapes", "id": "s", "width": "fill", "height": 40, "children": kids}], classes)
@@ -498,7 +498,7 @@ def group_shapes(count, shadowed=True, blur=4):
 def many_shapes(count, shadowed=True, blur=2):
     """One shapes group of `count` boxes of 6 px in rows of 127 (up to the group's 1,024), each casting a shadow or none."""
     keys = shadow(blur=blur, y=1, opacity=40, color=INK) if shadowed else {}
-    classes = {"f": {"background_color": CARD, "border_radius": 2, **keys}}
+    classes = {"f": {"background-color": CARD, "border-radius": 2, **keys}}
     return page([{"type": "shapes", "id": "s", "width": 300, "height": 220, "at": [50, 50], "children": shape_repeats(count, {"type": "box", "class": "f", "width": 6, "height": 6})}], classes)
 
 
@@ -506,7 +506,7 @@ def cost_card(width=118, height=118, radius=20, blur=10, spread=0, offset_y=6, o
     """The card of benchmarks/shadow.yml: what a shadow's blur and size cost to draw, with the shadow keys left out for the baseline."""
     keys = shadow(blur=blur, spread=spread, y=offset_y, x=offset_x, opacity=40, color=INK) if shadowed else {}
     node = {"type": "box", "id": "s", "class": "f", "width": width, "height": height, "at": [{"expr": "50 + x"}, 50] if steps else [50, 50]}
-    return page([node], {"f": {"background_color": CARD, "border_radius": radius, **keys}})
+    return page([node], {"f": {"background-color": CARD, "border-radius": radius, **keys}})
 
 
 def resources(full):
@@ -519,14 +519,14 @@ def resources(full):
 def mutations(count, seed=137):
     """Documents of the existing example shapes with shadow keys mixed into random classes and nodes: seeded, so reproducible."""
     random_source = random.Random(seed)
-    keys = [("shadow_x", range(-70, 71)), ("shadow_y", range(-70, 71)), ("shadow_blur", list(range(0, 70)) + [100, 255, 256, 1000, -5]),
-            ("shadow_spread", range(-40, 41)), ("shadow_opacity", list(range(0, 105, 5)) + [-1, 255, 1000]), ("shadow_color", [INK, "fg", "accent", PAGE, "#ffffff", "x"])]
+    keys = [("shadow-x", range(-70, 71)), ("shadow-y", range(-70, 71)), ("shadow-blur", list(range(0, 70)) + [100, 255, 256, 1000, -5]),
+            ("shadow-spread", range(-40, 41)), ("shadow-opacity", list(range(0, 105, 5)) + [-1, 255, 1000]), ("shadow-color", [INK, "fg", "accent", PAGE, "#ffffff", "x"])]
     kinds = ["box", "row", "col", "button", "label", "arc", "bar", "slider", "toggle", "scale", "line", "polygon", "shapes", "spacer"]
     for index in range(count):
         classes, children = {}, []
         for number in range(random_source.randint(1, 12)):
             kind = random_source.choice(kinds)
-            body = {"background_color": random_source.choice([CARD, "#203050", "#ffb84a"]), "border_radius": random_source.choice([0, 4, 12, 40, 400]), "fill_color": CARD, "stroke_color": CARD, "stroke_width": random_source.randint(1, 12)}
+            body = {"background-color": random_source.choice([CARD, "#203050", "#ffb84a"]), "border-radius": random_source.choice([0, 4, 12, 40, 400]), "fill-color": CARD, "stroke-color": CARD, "stroke-width": random_source.randint(1, 12)}
             for key, values in random_source.sample(keys, random_source.randint(1, 6)):
                 body[key] = random_source.choice(list(values))
             classes[f"c{number}"] = body
@@ -557,19 +557,19 @@ def drift(count, seed=3608):
     """Documents with shadow keys at random, in range, out of it and of the wrong type, on every node kind: lumilangcheck's verdict beside the engine's."""
     random_source = random.Random(seed)
     kinds = ["box", "row", "col", "button", "label", "arc", "bar", "slider", "toggle", "scale", "spacer", "line", "polygon", "image"]
-    good = {"shadow_x": range(-64, 65), "shadow_y": range(-64, 65), "shadow_blur": range(0, 65), "shadow_spread": range(-32, 33), "shadow_opacity": range(0, 101),
-            "shadow_color": [INK, "fg", "accent", PAGE]}
-    bad = {"shadow_x": (-65, 65, 1000), "shadow_y": (-65, 65, -1000), "shadow_blur": (65, 100, -1, 4096), "shadow_spread": (-33, 33, 100), "shadow_opacity": (-1, 101, 255, 1000), "shadow_color": ("nope", "#12", 7)}
+    good = {"shadow-x": range(-64, 65), "shadow-y": range(-64, 65), "shadow-blur": range(0, 65), "shadow-spread": range(-32, 33), "shadow-opacity": range(0, 101),
+            "shadow-color": [INK, "fg", "accent", PAGE]}
+    bad = {"shadow-x": (-65, 65, 1000), "shadow-y": (-65, 65, -1000), "shadow-blur": (65, 100, -1, 4096), "shadow-spread": (-33, 33, 100), "shadow-opacity": (-1, 101, 255, 1000), "shadow-color": ("nope", "#12", 7)}
     for index in range(count):
         keys = {}
         for key in random_source.sample(list(good), random_source.randint(1, 6)):
             roll = random_source.random()
             keys[key] = random_source.choice(list(good[key])) if roll < 0.55 else random_source.choice(bad[key]) if roll < 0.85 else random_source.choice(ODD)
-        if "shadow_blur" in keys and random_source.random() < 0.15:
-            keys["shadow_blur"] = f"{random_source.choice([0, 1, 2, 5, 8, 12, 20])}mm"
+        if "shadow-blur" in keys and random_source.random() < 0.15:
+            keys["shadow-blur"] = f"{random_source.choice([0, 1, 2, 5, 8, 12, 20])}mm"
         kind = random_source.choice(kinds)
         node = {"type": kind, "id": "s", "class": "f", "width": random_source.choice([20, 40, 60, 100]), "height": random_source.choice([20, 40, 60]), "at": [random_source.randint(5, 95), random_source.randint(5, 95)]}
-        body = {"background_color": CARD, "border_radius": random_source.choice([0, 4, 12, 30]), "fill_color": CARD, "stroke_color": CARD, "stroke_width": 3, **keys}
+        body = {"background-color": CARD, "border-radius": random_source.choice([0, 4, 12, 30]), "fill-color": CARD, "stroke-color": CARD, "stroke-width": 3, **keys}
         if kind in ("line", "polygon"):
             node["points"] = [[10, 10], [90, 40], [30, 90]] if kind == "polygon" else [[10, 10], [90, 90]]
         elif kind == "label":
@@ -591,7 +591,7 @@ STYLED = ("box", "row", "col", "button", "label", "arc", "bar", "slider", "toggl
 
 
 def inject(value, keys):
-    """The document with `keys` (shadow_*) added to every class body and every node's own style: a shadow on everything."""
+    """The document with `keys` (shadow-*) added to every class body and every node's own style: a shadow on everything."""
     if isinstance(value, dict):
         out = {key: inject(item, keys) for key, item in value.items()}
         if "classes" in value and isinstance(value["classes"], dict):
@@ -605,8 +605,8 @@ def inject(value, keys):
     return value
 
 
-CORPUS_SHADOW = {"shadow_blur": 12, "shadow_spread": 2, "shadow_y": 4, "shadow_x": 2, "shadow_opacity": 60, "shadow_color": "#000000"}
-CORPUS_EXTREME = {"shadow_blur": 64, "shadow_spread": 32, "shadow_y": 64, "shadow_x": -64, "shadow_opacity": 100, "shadow_color": "#ff00ff"}
+CORPUS_SHADOW = {"shadow-blur": 12, "shadow-spread": 2, "shadow-y": 4, "shadow-x": 2, "shadow-opacity": 60, "shadow-color": "#000000"}
+CORPUS_EXTREME = {"shadow-blur": 64, "shadow-spread": 32, "shadow-y": 64, "shadow-x": -64, "shadow-opacity": 100, "shadow-color": "#ff00ff"}
 
 
 def example_geometry(folder):
@@ -655,8 +655,8 @@ def corpus(count):
         size, shape = geometry
         board = f"corpus_{size}_{shape}"
         BOARDS.setdefault(board, (size, shape, 165, ()))
-        states_shadow = "shadow_" in json.dumps(document)   # a document that casts its own: zero opacity on top is not its picture
-        zero = Case(f"corpus_{name}_zero", "corpus", inject(document, {**CORPUS_SHADOW, "shadow_opacity": 0}), board=board, bands=(), unshadowed=document, check=False, reach=False, full=count != 0 and number % step != 0)
+        states_shadow = "shadow-" in json.dumps(document)   # a document that casts its own: zero opacity on top is not its picture
+        zero = Case(f"corpus_{name}_zero", "corpus", inject(document, {**CORPUS_SHADOW, "shadow-opacity": 0}), board=board, bands=(), unshadowed=document, check=False, reach=False, full=count != 0 and number % step != 0)
         lit = Case(f"corpus_{name}_on", "corpus", inject(document, CORPUS_SHADOW), board=board, bands=(7, 24), check=False, reach=False)
         heavy = Case(f"corpus_{name}_extreme", "corpus", inject(document, CORPUS_EXTREME), board=board, bands=(7,), check=False, reach=False, full=True)
         for case in ((lit, heavy) if states_shadow else (zero, lit, heavy)):
@@ -693,15 +693,15 @@ def soaked(soak):
 
 def sheet():
     """One page of six tiles (the four cases where a shadow looks worst, twenty overlapping cards, three overlapping glows; a 466 x 700 board): the document `BOUNDARIES.md`'s contact sheet is drawn from."""
-    ink = {"shadow_color": INK, "shadow_opacity": 85}
+    ink = {"shadow-color": INK, "shadow-opacity": 85}
     tiles = [
-        ("blur 40, 40 px box: creased", {"background_color": CARD, "border_radius": 0, "shadow_blur": 40, "shadow_x": 34, **ink},
+        ("blur 40, 40 px box: creased", {"background-color": CARD, "border-radius": 0, "shadow-blur": 40, "shadow-x": 34, **ink},
          {"type": "box", "width": 40, "height": 40, "at": [42, 50]}),
-        ("blur 64 at 40 %: 12 px steps", {"background_color": CARD, "border_radius": 10, "shadow_blur": 64, "shadow_color": "#000000", "shadow_opacity": 40},
+        ("blur 64 at 40 %: 12 px steps", {"background-color": CARD, "border-radius": 10, "shadow-blur": 64, "shadow-color": "#000000", "shadow-opacity": 40},
          {"type": "box", "width": 50, "height": 50, "at": [50, 50]}),
-        ("sharp box, spread 20: round corner", {"background_color": CARD, "border_radius": 0, "shadow_blur": 0, "shadow_spread": 20, **ink},
+        ("sharp box, spread 20: round corner", {"background-color": CARD, "border-radius": 0, "shadow-blur": 0, "shadow-spread": 20, **ink},
          {"type": "box", "width": 50, "height": 50, "at": [50, 50]}),
-        ("past its parent: cut at its edge", {"background_color": CARD, "border_radius": 14, "shadow_blur": 24, "shadow_y": 20, **ink},
+        ("past its parent: cut at its edge", {"background-color": CARD, "border-radius": 14, "shadow-blur": 24, "shadow-y": 20, **ink},
          {"type": "box", "width": 40, "height": 30, "at": [50, 50]}),
     ]
     cells, classes = [], {}
@@ -709,14 +709,14 @@ def sheet():
         classes[f"c{number}"] = body
         shadowed = {**node, "class": f"c{number}"}
         if number == 3:   # the node in a smaller parent: the shadow reaches past it
-            shadowed = {"type": "box", "width": 110, "height": 90, "at": [50, 45], "style": {"background_color": "#aab0bc"}, "children": [{**shadowed, "at": [50, 50]}]}
-        inner = {"type": "box", "id": f"t{number}", "width": "fill", "height": 200, "style": {"background_color": PAGE}, "children": [shadowed]}
+            shadowed = {"type": "box", "width": 110, "height": 90, "at": [50, 45], "style": {"background-color": "#aab0bc"}, "children": [{**shadowed, "at": [50, 50]}]}
+        inner = {"type": "box", "id": f"t{number}", "width": "fill", "height": 200, "style": {"background-color": PAGE}, "children": [shadowed]}
         cells.append({"type": "col", "width": "fill", "gap": 4, "children": [inner, {"type": "label", "text": caption, "style": {"font": "caption", "color": "#e8ecf4"}}]})
     for caption, tile_classes, nodes in overlap_tiles():
         classes.update(tile_classes)
-        inner = {"type": "box", "id": f"t{len(cells)}", "width": "fill", "height": 200, "style": {"background_color": PAGE}, "children": nodes}
+        inner = {"type": "box", "id": f"t{len(cells)}", "width": "fill", "height": 200, "style": {"background-color": PAGE}, "children": nodes}
         cells.append({"type": "col", "width": "fill", "gap": 4, "children": [inner, {"type": "label", "text": caption, "style": {"font": "caption", "color": "#e8ecf4"}}]})
-    grid = {"type": "row", "columns": 2, "width": "fill", "height": "fill", "gap": 6, "padding": 8, "style": {"background_color": "#151822"}, "children": cells}
+    grid = {"type": "row", "columns": 2, "width": "fill", "height": "fill", "gap": 6, "padding": 8, "style": {"background-color": "#151822"}, "children": cells}
     return {"lumilang": 1, "id": "shadow_boundaries", "classes": classes, "root": grid}
 
 
@@ -724,11 +724,11 @@ def overlap_tiles():
     """The two overlap tiles of the sheet, (caption, classes, nodes) each, in a tile of 222 x 200 px: twenty cards in a pile, and three glows."""
     cards, classes = [], {}
     for index in range(20):
-        classes[f"p{index}"] = {"background_color": ("#f4f6fa", "#7b8ca8", "#e8c4a0", "#a8d0b4")[index % 4], "border_radius": 10, "shadow_blur": 8, "shadow_y": 4, "shadow_opacity": 90, "shadow_color": INK}
+        classes[f"p{index}"] = {"background-color": ("#f4f6fa", "#7b8ca8", "#e8c4a0", "#a8d0b4")[index % 4], "border-radius": 10, "shadow-blur": 8, "shadow-y": 4, "shadow-opacity": 90, "shadow-color": INK}
         cards.append({"type": "box", "class": f"p{index}", "width": 52, "height": 52, "at": [round((24 + 6 * index + 26) * 100 / 222, 2), round((16 + 6 * index + 26) * 100 / 200, 2)]})
     lamps = []
     for index in range(3):
-        classes[f"l{index}"] = {"background_color": "#fff0c8", "border_radius": 20, "shadow_blur": 26, "shadow_spread": 6, "shadow_opacity": 80, "shadow_color": LIT}
+        classes[f"l{index}"] = {"background-color": "#fff0c8", "border-radius": 20, "shadow-blur": 26, "shadow-spread": 6, "shadow-opacity": 80, "shadow-color": LIT}
         lamps.append({"type": "box", "class": f"l{index}", "width": 40, "height": 40, "at": [round((52 + 58 * index) * 100 / 222, 2), 50]})
     return [("20 cards, each with a shadow", classes, cards), ("3 glows overlapping", {key: value for key, value in classes.items() if key.startswith("l")}, lamps)]
 

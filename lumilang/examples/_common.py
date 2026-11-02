@@ -31,7 +31,7 @@ LIBS = ["--lib", str(ROOT / "lumilang" / "lib")] if (ROOT / "lumilang" / "lib").
 def knob_drag(key, lo, hi, step, travel="30mm"):
     """A knob is turned by a vertical drag, up raising the value: `travel` of finger sweeps lo..hi, never jumping (#1377)."""
     return {"mode": "relative", "slop": "2mm", "zone": {"pad": "2mm"},
-            "y": {"set": key, "min": lo, "max": hi, "step": step, "direction": "to_top", "travel": travel}}
+            "y": {"set": key, "min": lo, "max": hi, "step": step, "direction": "to-top", "travel": travel}}
 
 
 def _text(obj):
@@ -191,7 +191,7 @@ def _reads(kind, key):
 
 def _trim(doc):
     """Drops from each class the keys no node naming it reads (FMT-24), so one palette class may hold a box's
-    `background_color` and a group polygon's `fill_color`."""
+    `background-color` and a group polygon's `fill-color`."""
     users = {}
     for node, kind in _kinds(doc["root"]):
         named = [node.get("class"), *[patch.get("class") for patch in (node.get("when") or {}).values()]]

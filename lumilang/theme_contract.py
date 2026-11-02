@@ -64,14 +64,14 @@ def colour_problems(c):
 
 def font_problems(c):
     fonts = of_type(c, "font")
-    faces = dict(re.findall(r"extern lv_font_t lumilang_([a-z_]+)_(\d+);", (MAIN.parent / "include" / "lumilang_fonts.h").read_text()))
+    faces = {name.replace("_", "-"): px for name, px in re.findall(r"extern lv_font_t lumilang_([a-z_]+)_(\d+);", (MAIN.parent / "include" / "lumilang_fonts.h").read_text())}
     if sorted(faces) != sorted(fonts):
         yield f"lumilang_fonts.h's faces {sorted(faces)} are not the contract's fonts {sorted(fonts)}"
     for k in set(fonts) & set(faces):
         if int(faces[k]) != c["tokens"][k]["default_px"]:
             yield f"'{k}': lumilang_fonts.h draws {faces[k]} px, the contract says {c['tokens'][k]['default_px']}"
     ladder = re.search(r"ROLE_LADDER_V\[\] = \{([^}]*)\}", (MAIN / "lumilang_theme.inc").read_text()).group(1)
-    rungs = [w.lower() for w in re.findall(r"LUMIVV_([A-Z_]+)", ladder)]
+    rungs = [word.lower().replace("_", "-") for word in re.findall(r"LUMIVV_([A-Z_]+)", ladder)]
     if rungs != sorted((k for k in fonts if "ladder" in c["tokens"][k]), key=lambda k: c["tokens"][k]["ladder"]):
         yield f"lumilang_theme.inc's ROLE_LADDER_V {rungs} is not the contract's ladder"
 

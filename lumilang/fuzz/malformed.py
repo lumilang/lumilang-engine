@@ -32,11 +32,11 @@ def text(raw):
 
 def numbers(literal):
     """Every numeric property a box, repeat, arc, scale, polygon and line read, set to `literal`."""
-    return (BOX + b'{"type":"box","width":%s,"height":%s,"padding":%s,"gap":%s,"border_radius":%s,"border_width":%s,'
+    return (BOX + b'{"type":"box","width":%s,"height":%s,"padding":%s,"gap":%s,"border-radius":%s,"border-width":%s,'
             b'"at":[%s,%s]},{"type":"repeat","count":%s,"children":[{"type":"label","text":"r"}]},'
             b'{"type":"arc","width":"20mm","height":"20mm","value":%s,"min":%s,"max":%s,'
-            b'"style":{"from":%s,"to":%s,"arc_width":%s}},'
-            b'{"type":"scale","width":"20mm","height":"20mm","min":%s,"max":%s,"scale_ticks":%s,"scale_major_every":%s},'
+            b'"style":{"from":%s,"to":%s,"arc-width":%s}},'
+            b'{"type":"scale","width":"20mm","height":"20mm","min":%s,"max":%s,"scale-ticks":%s,"scale-major-every":%s},'
             b'{"type":"shapes","width":"30mm","height":"30mm","children":'
             b'[{"type":"polygon","points":[[0,0],[%s,%s],[100,0]],"rotate":%s}]},'
             b'{"type":"line","width":"20mm","height":"5mm","points":[[0,0],[%s,%s]]}]}}') % ((literal,) * 24)
@@ -139,7 +139,7 @@ def cases():
 def circles(side, rings, boxes):
     """`rings` round boxes inside one another in a `side` mm shapes group, and `boxes` 2 mm boxes beside it."""
     rings = [{"type": "box", "width": f"{100 - index * 3}%", "height": f"{100 - index * 3}%",
-              "style": {"border_radius": 256, "background_color": "#808080", "border_width": 2}} for index in range(rings)]
+              "style": {"border-radius": 256, "background-color": "#808080", "border-width": 2}} for index in range(rings)]
     return {"lumilang": 1, "id": "t", "root": {"type": "row", "width": "fill", "height": "fill", "children": [
         {"type": "shapes", "width": f"{side}mm", "height": f"{side}mm", "children": rings},
         {"type": "row", "wrap": True, "width": "fill", "children": [{"type": "box", "width": "2mm", "height": "2mm"}] * boxes}]}}

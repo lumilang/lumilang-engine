@@ -32,9 +32,9 @@ in the light under the pendant to dim it.
   image because the blind moves in front of them, and a scaled picture
   would repaint in full under every frame of that glide. No window light
   falls on the floor.
-- **Frosted parts.** `surface_1` over `bg`, about half opaque, is lighter at
+- **Frosted parts.** `surface-1` over `bg`, about half opaque, is lighter at
   its top edge in both dark and light, and a 1 px `outline` rim gives it an
-  edge. The sofa is tinted `accent_container` instead. The same document
+  edge. The sofa is tinted `accent-container` instead. The same document
   draws dark and light; the theme decides.
 - **Back to front.** Light is painted after the wall it falls on and before
   what stands in it. The plant and the floor lamp's pole and base are drawn

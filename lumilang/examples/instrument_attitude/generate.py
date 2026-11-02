@@ -29,7 +29,7 @@ def build_doc():
             {"type": "label", "style": {"font": "title"}, "text": {"$": key}}]}
 
     advice = {"type": "repeat", "count": 2, "binding": {"line": {"$": "lift_txt"}}, "children": [
-        {"type": "label", "style": {"font": "body"}, "width": "fill", "text_overflow": "wrap", "text": {"$": "line"}}]}
+        {"type": "label", "style": {"font": "body"}, "width": "fill", "text-overflow": "wrap", "text": {"$": "line"}}]}
     side = {"type": "col", "id": "side", "width": "36%", "height": "fill", "gap": "2mm", "padding": "3mm",
             "align": "start", "justify": "center",
             "when": {"portrait": {"width": "fill", "height": "hug"}, "round": {"hidden": True}},

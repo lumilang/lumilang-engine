@@ -3,8 +3,8 @@
   "id": "fx_short_each",
   "classes": {
     "row": {
-      "background_color": "surface_2",
-      "border_radius": "1mm",
+      "background-color": "surface-2",
+      "border-radius": "1mm",
       "padding": "1mm",
       "font": "body",
       "color": "fg"
@@ -43,7 +43,7 @@
             "id": "row",
             "class": "row",
             "width": "fill",
-            "min_height": "7mm",
+            "min-height": "7mm",
             "align": "center",
             "gap": "2mm",
             "children": [

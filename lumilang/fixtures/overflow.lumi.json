@@ -1,17 +1,17 @@
 {
   "lumilang": 1, "id": "fx_overflow",
-  "classes": { "box": { "background_color": "surface_1", "border_radius": "1mm", "padding": "1mm" }, "cap": { "font": "caption", "color": "muted" } },
+  "classes": { "box": { "background-color": "surface-1", "border-radius": "1mm", "padding": "1mm" }, "cap": { "font": "caption", "color": "muted" } },
   "root": { "type": "col", "width": "fill", "height": "fill", "padding": "1mm", "gap": "1.5mm",
     "children": [
       { "type": "label", "width": "fill", "class": "cap", "text": "default: one line, ellipsis" },
       { "type": "label", "id": "l_default", "width": "fill", "class": "box", "text": { "$": "long" } },
       { "type": "label", "width": "fill", "class": "cap", "text": "overflow: clip" },
-      { "type": "label", "id": "l_clip", "width": "fill", "class": "box", "text_overflow": "clip", "text": { "$": "long" } },
+      { "type": "label", "id": "l_clip", "width": "fill", "class": "box", "text-overflow": "clip", "text": { "$": "long" } },
       { "type": "label", "width": "fill", "class": "cap", "text": "lines: 2 (wraps)" },
-      { "type": "label", "id": "l_two", "width": "fill", "class": "box", "max_lines": 2, "text": { "$": "long" } },
+      { "type": "label", "id": "l_two", "width": "fill", "class": "box", "max-lines": 2, "text": { "$": "long" } },
       { "type": "label", "width": "fill", "class": "cap", "text": "overflow: ellipsis, lines: 3, centered" },
-      { "type": "label", "id": "l_wrap", "width": "fill", "class": "box", "text_overflow": "ellipsis", "max_lines": 3, "text_align": "center", "text": { "$": "long" } },
+      { "type": "label", "id": "l_wrap", "width": "fill", "class": "box", "text-overflow": "ellipsis", "max-lines": 3, "text-align": "center", "text": { "$": "long" } },
       { "type": "label", "width": "fill", "class": "cap", "text": "text_align: end" },
-      { "type": "label", "id": "l_end", "width": "fill", "class": "box", "text_align": "end", "text": "right" }
+      { "type": "label", "id": "l_end", "width": "fill", "class": "box", "text-align": "end", "text": "right" }
     ] }
 }

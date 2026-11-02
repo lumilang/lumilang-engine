@@ -4,60 +4,60 @@
   "classes": {
     "cap": { "font": "caption", "color": "fg" },
     "unit": { "font": "label", "color": "fg" },
-    "vein_halo": { "fill_color": "fg", "opacity": 9 },
-    "vein_core": { "fill_color": "fg", "opacity": 46 },
-    "crack": { "stroke_color": "fg", "stroke_width": "0.2mm", "opacity": 48 },
-    "crack_lit": { "stroke_color": "bg", "stroke_width": "0.3mm", "opacity": 90 },
+    "vein_halo": { "fill-color": "fg", "opacity": 9 },
+    "vein_core": { "fill-color": "fg", "opacity": 46 },
+    "crack": { "stroke-color": "fg", "stroke-width": "0.2mm", "opacity": 48 },
+    "crack_lit": { "stroke-color": "bg", "stroke-width": "0.3mm", "opacity": 90 },
     "cloud_dim": {
-      "background_color": "surface_2",
-      "gradient_to": "bg",
-      "gradient_shape": "radial",
-      "fill_dither": true,
-      "border_radius": "60mm",
-      "background_opacity": 85
+      "background-color": "surface-2",
+      "gradient-to": "bg",
+      "gradient-shape": "radial",
+      "fill-dither": true,
+      "border-radius": "60mm",
+      "background-opacity": 85
     },
     "cloud_pale": {
-      "background_color": "surface_1",
-      "gradient_to": "bg",
-      "gradient_shape": "radial",
-      "fill_dither": true,
-      "border_radius": "60mm",
-      "background_opacity": 85
+      "background-color": "surface-1",
+      "gradient-to": "bg",
+      "gradient-shape": "radial",
+      "fill-dither": true,
+      "border-radius": "60mm",
+      "background-opacity": 85
     },
     "pebble_cast": {
-      "background_color": "fg",
+      "background-color": "fg",
       "opacity": 45,
-      "border_radius": 256,
+      "border-radius": 256,
       "while": [{ "state": "pressed", "opacity": 0 }]
     },
     "pebble_halo": {
-      "background_color": "fg",
+      "background-color": "fg",
       "opacity": 16,
-      "border_radius": 256,
+      "border-radius": 256,
       "while": [{ "state": "pressed", "opacity": 0 }]
     },
     "pebble_dark": {
-      "background_color": "outline",
-      "border_radius": 256,
-      "while": [{ "state": "pressed", "background_color": "surface_1" }]
+      "background-color": "outline",
+      "border-radius": 256,
+      "while": [{ "state": "pressed", "background-color": "surface-1" }]
     },
     "pebble_lit": {
-      "background_color": "surface_1",
-      "border_radius": 256,
-      "while": [{ "state": "pressed", "background_color": "outline" }]
+      "background-color": "surface-1",
+      "border-radius": 256,
+      "while": [{ "state": "pressed", "background-color": "outline" }]
     },
     "pebble_face": {
-      "gradient_to": "surface_3",
-      "background_color": "surface_2",
-      "gradient_direction": "to_bottom",
-      "border_radius": 256,
-      "while": [{ "state": "pressed", "background_color": "surface_3" }]
+      "gradient-to": "surface-3",
+      "background-color": "surface-2",
+      "gradient-direction": "to-bottom",
+      "border-radius": 256,
+      "while": [{ "state": "pressed", "background-color": "surface-3" }]
     },
     "cut_title_fg": { "font": "title", "color": "fg" },
     "echo_title": { "font": "title", "color": "fg", "opacity": 55 },
-    "well_shade": { "background_color": "fg", "opacity": 55 },
-    "well_lip": { "background_color": "bg", "opacity": 30 },
-    "well_haze": { "background_color": "fg", "opacity": 16 }
+    "well_shade": { "background-color": "fg", "opacity": 55 },
+    "well_lip": { "background-color": "bg", "opacity": 30 },
+    "well_haze": { "background-color": "fg", "opacity": 16 }
   },
   "root": {
     "type": "box",
@@ -72,7 +72,7 @@
         "at": [50, 50],
         "padding": 0,
         "cache": true,
-        "style": { "background_color": "bg", "fill_grain": 2, "fill_seed": 3 },
+        "style": { "background-color": "bg", "fill-grain": 2, "fill-seed": 3 },
         "children": [
           {
             "type": "repeat",
@@ -1370,10 +1370,10 @@
                     "width": "100%",
                     "height": "100%",
                     "style": {
-                      "background_color": "outline",
-                      "gradient_to": "surface_2",
-                      "gradient_direction": "to_bottom",
-                      "border_radius": "0.4mm"
+                      "background-color": "outline",
+                      "gradient-to": "surface-2",
+                      "gradient-direction": "to-bottom",
+                      "border-radius": "0.4mm"
                     }
                   },
                   {
@@ -1470,14 +1470,14 @@
                     "at": [50.78, 50.78],
                     "width": "38mm",
                     "height": "38mm",
-                    "style": { "background_color": "bg", "opacity": 30, "border_radius": 256 }
+                    "style": { "background-color": "bg", "opacity": 30, "border-radius": 256 }
                   },
                   {
                     "type": "box",
                     "at": [50, 50],
                     "width": "38mm",
                     "height": "38mm",
-                    "style": { "background_color": "fg", "opacity": 55, "border_radius": 256 }
+                    "style": { "background-color": "fg", "opacity": 55, "border-radius": 256 }
                   },
                   {
                     "type": "box",
@@ -1485,10 +1485,10 @@
                     "width": "37.3mm",
                     "height": "37.3mm",
                     "style": {
-                      "background_color": "outline",
-                      "gradient_to": "surface_2",
-                      "gradient_direction": "to_bottom",
-                      "border_radius": 256
+                      "background-color": "outline",
+                      "gradient-to": "surface-2",
+                      "gradient-direction": "to-bottom",
+                      "border-radius": 256
                     }
                   }
                 ]
@@ -1500,10 +1500,10 @@
                 "height": "fill",
                 "value": { "$": "sp", "min": 16, "max": 28 },
                 "style": {
-                  "arc_color": "heat",
-                  "track_color": "outline",
-                  "arc_width": "2mm",
-                  "arc_knob": false,
+                  "arc-color": "heat",
+                  "track-color": "outline",
+                  "arc-width": "2mm",
+                  "arc-knob": false,
                   "from": 135,
                   "to": 45
                 }

@@ -4,7 +4,7 @@
 """
 The token model: one seed becomes twenty colours, three times over.
 
-A document never names a colour. It names `fg`, `surface_2`, `danger` - and the
+A document never names a colour. It names `fg`, `surface-2`, `danger` - and the
 device decides what those are, from a seed the user picked, for the mode it is
 in and for the panel it has. That is what makes one document readable on a
 warm OLED at midnight and on a 1-bit e-paper panel in a sunlit kitchen without
@@ -453,7 +453,7 @@ STEP_Q36 = round(LAT["step_L"] * (1 << 36))   # finer than Q28, so k steps land 
 def lattice_offset(k):
     """k steps of the walk, Q28."""
     return (k * STEP_Q36 + (1 << 7)) >> 8
-SURFACES = ("bg", "surface_1", "surface_2", "surface_3")
+SURFACES = ("bg", "surface-1", "surface-2", "surface-3")
 
 
 class Unsatisfiable(Exception):
@@ -490,11 +490,11 @@ def _bindings(name, placed, fl, ladder, tint=None):
     """
     out = []
     for a, b in DATA["pairs"]:
-        flc, fw = _pair_floor(fl, a, b)
+        floor_contrast, fw = _pair_floor(fl, a, b)
         if a == name and b in placed:
-            out.append(("apca", f"{a}/{b}", placed[b], True, flc, fw))
+            out.append(("apca", f"{a}/{b}", placed[b], True, floor_contrast, fw))
         elif b == name and a in placed:
-            out.append(("apca", f"{a}/{b}", placed[a], False, flc, fw))
+            out.append(("apca", f"{a}/{b}", placed[a], False, floor_contrast, fw))
     if name in ladder:
         prev, floor, sign = ladder[name]
         out.append(("ladder", f"{prev}->{name}", placed[prev], sign, floor, None))
@@ -510,18 +510,18 @@ def _bindings(name, placed, fl, ladder, tint=None):
             out.append(("distinct", f"{other}!={name}", placed[other],
                         None, floor, None))
     if name == "accent" and tint is not None:
-        # The one binding that looks forward rather than back. `on_accent` is
+        # The one binding that looks forward rather than back. `on-accent` is
         # placed after `accent`, so without this the accent could settle on a
         # colour no representable label reads on - which is exactly what
         # Instrument light did at L 0.55 on a yellow-green seed, and was
         # answered by hand-tuning the source constant to 0.52 for every seed.
-        flc, fw = _pair_floor(fl, "on_accent", "accent")
-        out.append(("legible", "on_accent/accent", tint, None, flc, fw))
+        floor_contrast, fw = _pair_floor(fl, "on-accent", "accent")
+        out.append(("legible", "on-accent/accent", tint, None, floor_contrast, fw))
     return out
 
 
 def _poles(tint):
-    """The two colours `on_accent` is chosen between: near-black and
+    """The two colours `on-accent` is chosen between: near-black and
     near-white at the theme's own tint, so the label on a button belongs to
     the same room as the button. The hue is the caller's."""
     return ((q(0.16), tint), (q(0.985), mul(tint, q(0.5))))
@@ -542,7 +542,7 @@ def _pole_reaches(accent, i, tint, nh, snap, flc, fw):
 
 
 def _legible_on(accent, tint, nh, snap, flc, fw):
-    """Whether ANY representable on_accent reaches the floor on this accent.
+    """Whether ANY representable on-accent reaches the floor on this accent.
     It is not enough for an accent to read against the background: it has to
     be a colour something can be written ON."""
     return (_pole_reaches(accent, 0, tint, nh, snap, flc, fw) or
@@ -611,7 +611,7 @@ def _given_spec(spec, given, snap, ladder):
     """A server's colour as the ideal its token walks from, the lattice it walks
     on - a grey keeps to the neutral axis - and the ladder it answers to: a
     given surface is the server's elevation, HA's card 0.02 L off its page. @req UI-61"""
-    name = spec[0] if spec else "on_accent"
+    name = spec[0] if spec else "on-accent"
     if name not in given:
         return spec, snap, ladder
     g, lad = given[name], {k: v for k, v in ladder.items() if k != name}
@@ -627,7 +627,7 @@ def _qramp(ramp):
 
 def _ideal_colours(direction_data, mode, hue, accent_chroma):
     """(ramp, tint, neutral hue, ideals) of one mode: each ideal is the (name, L, C, h)
-    a token walks from, in placement order, `None` standing for on_accent."""
+    a token walks from, in placement order, `None` standing for on-accent."""
     if mode == "night":
         night = DATA["night"]
         ramp, neutral_hue, tint = _qramp(night["L"]), qh(night["hue"]), q(night["tint"])
@@ -636,20 +636,20 @@ def _ideal_colours(direction_data, mode, hue, accent_chroma):
         accent_hue = (neutral_hue + mul(max(-pull_max, min(pull_max, pull)), q(night["hue_pull_factor"]))) % TURN
         muted_factor, semantic_chroma = q(2.2), q(night["semantic_chroma"])
         accents = [("accent", ramp["accent"], q(0.09), accent_hue),
-                   ("accent_container", ramp["acc_c"], q(0.05), accent_hue),
-                   ("on_accent_container", ramp["on_acc_c"], q(0.06), accent_hue)]
+                   ("accent-container", ramp["acc_c"], q(0.05), accent_hue),
+                   ("on-accent-container", ramp["on_acc_c"], q(0.06), accent_hue)]
         foreground = ("fg", ramp["fg"], q(0.045), qh(75.0))
     else:
         ramp, tint, neutral_hue = _qramp(direction_data[mode]), q(direction_data["tint"]), hue
         muted_factor, semantic_chroma = q(2.0), ONE
         accents = [("accent", ramp["accent"], accent_chroma, hue),
-                   ("accent_container", ramp["acc_c"], mul(accent_chroma, q(0.5)), hue),
-                   ("on_accent_container", ramp["on_acc_c"], mul(accent_chroma, q(0.6)), hue)]
+                   ("accent-container", ramp["acc_c"], mul(accent_chroma, q(0.5)), hue),
+                   ("on-accent-container", ramp["on_acc_c"], mul(accent_chroma, q(0.6)), hue)]
         foreground = ("fg", ramp["fg"], mul(tint, q(0.6)), hue)
     ideals = [("bg", ramp["bg"], tint, neutral_hue),
-              ("surface_1", ramp["s1"], tint, neutral_hue),
-              ("surface_2", ramp["s2"], tint, neutral_hue),
-              ("surface_3", ramp["s3"], tint, neutral_hue),
+              ("surface-1", ramp["s1"], tint, neutral_hue),
+              ("surface-2", ramp["s2"], tint, neutral_hue),
+              ("surface-3", ramp["s3"], tint, neutral_hue),
               foreground,
               ("muted", ramp["muted"], mul(tint, muted_factor), neutral_hue),
               ("outline", ramp["outline"], mul(tint, q(1.6)), neutral_hue),
@@ -667,15 +667,15 @@ def _ladder_steps(ramp, display):
     bg and its s3 BELOW s2, and both of those are elevation."""
     floor = DATA["ladder"]["grey_dL" if display == "grey" else "colour_dL"]
     ladder = {}
-    for below, surface, below_key, surface_key in (("bg", "surface_1", "bg", "s1"),
-                                                   ("surface_1", "surface_2", "s1", "s2"),
-                                                   ("surface_2", "surface_3", "s2", "s3")):
+    for below, surface, below_key, surface_key in (("bg", "surface-1", "bg", "s1"),
+                                                   ("surface-1", "surface-2", "s1", "s2"),
+                                                   ("surface-2", "surface-3", "s2", "s3")):
         ladder[surface] = (below, floor, 1 if ramp[surface_key] >= ramp[below_key] else -1)
     return ladder
 
 
 def _place_on_accent(placed, tint, neutral_hue, snap, floors, ladder, constrain, display):
-    """(colour, steps) of on_accent, which is DECIDED, not fixed: whichever of
+    """(colour, steps) of on-accent, which is DECIDED, not fixed: whichever of
     near-black and near-white has the larger |Lc| on the accent the panel will
     SHOW, not on the one that was meant. Then it walks that pole outward toward
     the panel's own black or white, and if that pole cannot reach the floor the
@@ -688,13 +688,13 @@ def _place_on_accent(placed, tint, neutral_hue, snap, floors, ladder, constrain,
     first = 1 if abs(apca(white, placed["accent"])) > abs(apca(black, placed["accent"])) else 0
     if not constrain:
         return (white if first else black), 0
-    bindings = _bindings("on_accent", placed, floors, ladder)
-    lightness_floor, ratio_floor = _pair_floor(floors, "on_accent", "accent")
+    bindings = _bindings("on-accent", placed, floors, ladder)
+    lightness_floor, ratio_floor = _pair_floor(floors, "on-accent", "accent")
     if not _pole_reaches(placed["accent"], first, tint, neutral_hue, snap, lightness_floor, ratio_floor):
         first = 1 - first
     if not _pole_reaches(placed["accent"], first, tint, neutral_hue, snap, lightness_floor, ratio_floor):
-        _refuse("on_accent", poles[first][0], poles[first][1], neutral_hue, snap, bindings, display)
-    return _walk("on_accent", poles[first][0], poles[first][1], neutral_hue, snap, bindings, display)
+        _refuse("on-accent", poles[first][0], poles[first][1], neutral_hue, snap, bindings, display)
+    return _walk("on-accent", poles[first][0], poles[first][1], neutral_hue, snap, bindings, display)
 
 
 def _colour_tokens(direction, seed_hex, mode, snap=lambda c: c,
@@ -703,9 +703,9 @@ def _colour_tokens(direction, seed_hex, mode, snap=lambda c: c,
 
     Each token gets an ideal (L, C, h) from the direction's ramp exactly as
     before; what changed is that it is then placed on the lattice by `_walk`,
-    against partners that are themselves already lattice points. `surface_3` is
+    against partners that are themselves already lattice points. `surface-3` is
     the nearest representable colour a full ladder step from the SNAPPED
-    `surface_2`, and `on_accent` is the nearest representable near-black or
+    `surface-2`, and `on-accent` is the nearest representable near-black or
     near-white that reaches its floor on the SNAPPED `accent`, because that
     pair is what a person actually looks at.
 
@@ -727,7 +727,7 @@ def _colour_tokens(direction, seed_hex, mode, snap=lambda c: c,
     for ideal in ideals:
         ideal, token_snap, token_ladder = _given_spec(ideal, given, snap, ladder)
         if ideal is None:
-            tokens["on_accent"], steps["on_accent"] = _place_on_accent(
+            tokens["on-accent"], steps["on-accent"] = _place_on_accent(
                 tokens, tint, neutral_hue, snap, floors, ladder, constrain, display)
             continue
         name, lightness, chroma, token_hue = ideal
@@ -773,21 +773,21 @@ def _palette_tokens(direction, seed_hex, palette):
     danger_ink = snap_palette(base["danger"], marks)
     # One colour ink and the ink: red or yellow has no second to give, so it is shared and `danger` claims nothing. @req UI-102
     free = marks if len(marks) == 2 and danger_ink != ink else [c for c in marks if c != danger_ink] or [ink]
-    t = {k: paper for k in ("bg", "surface_1", "surface_2", "surface_3")}
-    t.update({k: ink for k in ("outline", "muted", "fg")})
-    t["danger"] = danger_ink
+    tokens = {key: paper for key in ("bg", "surface-1", "surface-2", "surface-3")}
+    tokens.update({key: ink for key in ("outline", "muted", "fg")})
+    tokens["danger"] = danger_ink
     # @req UI-62
     for k in ["accent", *DATA["semantic"]]:
         if not k.startswith("_") and k != "danger":
-            t[k] = snap_palette(base[k], free)
-    t["on_accent"] = max((paper, ink), key=lambda c: abs(apca(c, t["accent"])))
+            tokens[k] = snap_palette(base[k], free)
+    tokens["on-accent"] = max((paper, ink), key=lambda candidate: abs(apca(candidate, tokens["accent"])))
     # A container is the accent itself: a tinted fill needs a tone between
     # paper and ink and there isn't one, so an "on" tile is drawn in the ink.
-    t["accent_container"] = t["accent"]
-    t["on_accent_container"] = t["on_accent"]
+    tokens["accent-container"] = tokens["accent"]
+    tokens["on-accent-container"] = tokens["on-accent"]
     meta = dict(meta)
     meta.update(hue=meta["hue"], accent_chroma=0.0)
-    return t, meta
+    return tokens, meta
 
 
 def derive(direction, seed_hex="", mode="dark", display="colour", palette="bwr", given=None):
@@ -872,7 +872,7 @@ def check(tok, mode="dark", display="colour"):
         rows.append(dict(pair=f"{a}/{b}", lc=round(lc, 1), wcag=round(w, 2),
                          floor_lc=flc, floor_wcag=fw,
                          ok=abs(lc) >= flc and w >= fw))
-    keys = ["bg", "surface_1", "surface_2", "surface_3"]
+    keys = ["bg", "surface-1", "surface-2", "surface-3"]
     ladder, lad = [], DATA["ladder"]
     if display in ("mono", "palette"):
         # There is no ladder to measure. What replaces it is the hairline: if
@@ -892,7 +892,7 @@ def check(tok, mode="dark", display="colour"):
     bands = set()
     for i in range(240):
         f = i / 239
-        bands.add(snap(tuple(round(tok["bg"][k] + (tok["surface_3"][k] - tok["bg"][k]) * f)
+        bands.add(snap(tuple(round(tok["bg"][k] + (tok["surface-3"][k] - tok["bg"][k]) * f)
                              for k in range(3))))
     return rows, ladder, len(bands)
 
@@ -1179,7 +1179,7 @@ def _print_theme(g, verbose=True):
             print(f"    {mark} {l['step']:<38} Lc {l['lc']}")
         else:
             print(f"    {mark} {l['step']:<38} dL {l['dL']} (floor {l['floor']})")
-    print(f"    gradient bg->surface_3 over 240 px: "
+    print(f"    gradient bg->surface-3 over 240 px: "
           f"{g['gradient_565_steps_240px']} distinct colours")
 
 

@@ -103,7 +103,7 @@ def _bodies(doc, node):
 
 
 def _textured(body):
-    return any(key in body for key in (*MARK_KEYS, "gradient_to", "gradient_via"))
+    return any(key in body for key in (*MARK_KEYS, "gradient-to", "gradient-via"))
 
 
 def breach(doc):
@@ -118,7 +118,7 @@ def breach(doc):
         # a label sits on the ground or on a flat chip or key; never on a mark, a halo or a wash
         for holder in reversed(ancestors):
             bodies = _bodies(doc, holder)
-            if any("background_color" in body for body in bodies):
+            if any("background-color" in body for body in bodies):
                 keyed = "on" in holder   # a key: its platter is a ramp under its label by design
                 if any(_textured(body) for body in bodies) and not keyed:
                     return f"text {node['text']!r} sits on a textured {holder.get('id') or holder['type']}"
@@ -150,20 +150,20 @@ def selftest():
     clean = json.loads(json.dumps(build("thermostat", True)))
     assert breach(clean) is None, breach(clean)
     hexed = json.loads(json.dumps(clean))
-    hexed["root"]["children"][0]["style"]["background_color"] = "#101010"
+    hexed["root"]["children"][0]["style"]["background-color"] = "#101010"
     doubled = json.loads(json.dumps(clean))
     doubled["root"]["children"].append({"type": "box", "cache": True})
     marked = json.loads(json.dumps(clean))
     for node, _ in _walk(marked["root"]):
         if node.get("id") == "reading":
-            node["style"]["fill_pattern"] = "dots"
+            node["style"]["fill-pattern"] = "dots"
     for label, doc in (("hex colour", hexed), ("second cache", doubled), ("text on a mark", marked)):
         assert breach(doc), f"selftest: the rules let a {label} through"
     print("selftest: a hex colour, a second cache and text on a mark each breach the rules")
 
 
 def refuses_marks():
-    """The esp32c3's manifest (no `fill_pattern`) refuses each document and accepts its twin: the twin is what it gets."""
+    """The esp32c3's manifest (no `fill-pattern`) refuses each document and accepts its twin: the twin is what it gets."""
     manifest = json.loads((ROOT / "lumilang" / "manifest.example.json").read_text())
     manifest["features"] = [feature for feature in manifest["features"] if feature != "fill_pattern"]
     here = pathlib.Path(__file__).resolve().parent

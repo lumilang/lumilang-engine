@@ -88,7 +88,7 @@ of it the 128 px art inline; a server sends real art as a link.
 - A polygon's `opacity` is drawn only inside a `shapes` group, which is not clipped, so the level fill is solid and
   the reading sits on a tonal tag.
 - A picture that is scaled loses its corner radius, so the art is drawn at its own size.
-- `border_radius` rounds all four corners. A connected button group keeps a 2 mm gap and rounded inner corners.
+- `border-radius` rounds all four corners. A connected button group keeps a 2 mm gap and rounded inner corners.
 - A lamp's own RGB colour cannot be named: a document names theme tokens. The colour chips are `light`, `heat` and
   `cool`.
 - A stretched picture is not smoothed, so the art bleed is sent at about an eighth of the platter's pixels and

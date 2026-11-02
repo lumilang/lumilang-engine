@@ -3,22 +3,22 @@
   "id": "hac_glass_scenes",
   "classes": {
     "g_plat": {
-      "background_color": "surface_3",
-      "background_opacity": 62,
-      "gradient_to": "surface_1",
-      "gradient_direction": "to_bottom",
-      "border_radius": "5mm",
-      "border_width": 1,
-      "border_color": "outline",
+      "background-color": "surface-3",
+      "background-opacity": 62,
+      "gradient-to": "surface-1",
+      "gradient-direction": "to-bottom",
+      "border-radius": "5mm",
+      "border-width": 1,
+      "border-color": "outline",
       "padding": "2mm"
     },
     "g_key": {
-      "border_radius": "4.5mm",
+      "border-radius": "4.5mm",
       "align": "center",
       "justify": "center",
-      "background_opacity": 0,
-      "background_color": "fg",
-      "while": [{ "state": "pressed", "background_opacity": 25, "duration": 0 }]
+      "background-opacity": 0,
+      "background-color": "fg",
+      "while": [{ "state": "pressed", "background-opacity": 25, "duration": 0 }]
     }
   },
   "root": {
@@ -36,9 +36,9 @@
         "padding": 0,
         "cache": true,
         "style": {
-          "background_color": "accent_container",
-          "gradient_to": "bg",
-          "gradient_direction": "to_bottom"
+          "background-color": "accent-container",
+          "gradient-to": "bg",
+          "gradient-direction": "to-bottom"
         },
         "children": [
           {
@@ -60,7 +60,7 @@
           {
             "type": "glow",
             "id": "glow2",
-            "tint": "accent_container",
+            "tint": "accent-container",
             "width": "100%",
             "height": "100%",
             "at": [40, 100]
@@ -85,7 +85,7 @@
             "text": "The active scene is a solid key, and the glass takes the light tone.",
             "style": { "font": "caption", "color": "fg" },
             "width": "fill",
-            "max_lines": 2
+            "max-lines": 2
           },
           {
             "type": "row",
@@ -118,14 +118,14 @@
                             "height": "100%",
                             "at": [50, 50],
                             "style": {
-                              "background_color": "light",
-                              "border_radius": "5mm",
-                              "background_opacity": 0,
+                              "background-color": "light",
+                              "border-radius": "5mm",
+                              "background-opacity": 0,
                               "while": [
                                 {
                                   "$": "sca.scene",
                                   "ge": 0,
-                                  "background_opacity": 28,
+                                  "background-opacity": 28,
                                   "duration": 300
                                 }
                               ]
@@ -147,19 +147,19 @@
                                 "gap": 0,
                                 "checked": { "$": "sca.scene", "eq": 0 },
                                 "style": {
-                                  "border_radius": "3.5mm",
+                                  "border-radius": "3.5mm",
                                   "while": [
                                     {
                                       "state": "checked",
-                                      "background_opacity": 100,
-                                      "background_color": "fg",
+                                      "background-opacity": 100,
+                                      "background-color": "fg",
                                       "color": "bg",
                                       "duration": 200
                                     },
                                     {
                                       "state": "pressed",
-                                      "background_color": "outline",
-                                      "background_opacity": 100,
+                                      "background-color": "outline",
+                                      "background-opacity": 100,
                                       "duration": 0
                                     }
                                   ]
@@ -195,19 +195,19 @@
                                 "gap": 0,
                                 "checked": { "$": "sca.scene", "eq": 1 },
                                 "style": {
-                                  "border_radius": "3.5mm",
+                                  "border-radius": "3.5mm",
                                   "while": [
                                     {
                                       "state": "checked",
-                                      "background_opacity": 100,
-                                      "background_color": "fg",
+                                      "background-opacity": 100,
+                                      "background-color": "fg",
                                       "color": "bg",
                                       "duration": 200
                                     },
                                     {
                                       "state": "pressed",
-                                      "background_color": "outline",
-                                      "background_opacity": 100,
+                                      "background-color": "outline",
+                                      "background-opacity": 100,
                                       "duration": 0
                                     }
                                   ]
@@ -243,19 +243,19 @@
                                 "gap": 0,
                                 "checked": { "$": "sca.scene", "eq": 2 },
                                 "style": {
-                                  "border_radius": "3.5mm",
+                                  "border-radius": "3.5mm",
                                   "while": [
                                     {
                                       "state": "checked",
-                                      "background_opacity": 100,
-                                      "background_color": "fg",
+                                      "background-opacity": 100,
+                                      "background-color": "fg",
                                       "color": "bg",
                                       "duration": 200
                                     },
                                     {
                                       "state": "pressed",
-                                      "background_color": "outline",
-                                      "background_opacity": 100,
+                                      "background-color": "outline",
+                                      "background-opacity": 100,
                                       "duration": 0
                                     }
                                   ]
@@ -319,14 +319,14 @@
                             "height": "100%",
                             "at": [50, 50],
                             "style": {
-                              "background_color": "light",
-                              "border_radius": "5mm",
-                              "background_opacity": 0,
+                              "background-color": "light",
+                              "border-radius": "5mm",
+                              "background-opacity": 0,
                               "while": [
                                 {
                                   "$": "scb.scene",
                                   "ge": 0,
-                                  "background_opacity": 28,
+                                  "background-opacity": 28,
                                   "duration": 300
                                 }
                               ]
@@ -348,19 +348,19 @@
                                 "gap": 0,
                                 "checked": { "$": "scb.scene", "eq": 0 },
                                 "style": {
-                                  "border_radius": "3.5mm",
+                                  "border-radius": "3.5mm",
                                   "while": [
                                     {
                                       "state": "checked",
-                                      "background_opacity": 100,
-                                      "background_color": "fg",
+                                      "background-opacity": 100,
+                                      "background-color": "fg",
                                       "color": "bg",
                                       "duration": 200
                                     },
                                     {
                                       "state": "pressed",
-                                      "background_color": "outline",
-                                      "background_opacity": 100,
+                                      "background-color": "outline",
+                                      "background-opacity": 100,
                                       "duration": 0
                                     }
                                   ]
@@ -396,19 +396,19 @@
                                 "gap": 0,
                                 "checked": { "$": "scb.scene", "eq": 1 },
                                 "style": {
-                                  "border_radius": "3.5mm",
+                                  "border-radius": "3.5mm",
                                   "while": [
                                     {
                                       "state": "checked",
-                                      "background_opacity": 100,
-                                      "background_color": "fg",
+                                      "background-opacity": 100,
+                                      "background-color": "fg",
                                       "color": "bg",
                                       "duration": 200
                                     },
                                     {
                                       "state": "pressed",
-                                      "background_color": "outline",
-                                      "background_opacity": 100,
+                                      "background-color": "outline",
+                                      "background-opacity": 100,
                                       "duration": 0
                                     }
                                   ]
@@ -444,19 +444,19 @@
                                 "gap": 0,
                                 "checked": { "$": "scb.scene", "eq": 2 },
                                 "style": {
-                                  "border_radius": "3.5mm",
+                                  "border-radius": "3.5mm",
                                   "while": [
                                     {
                                       "state": "checked",
-                                      "background_opacity": 100,
-                                      "background_color": "fg",
+                                      "background-opacity": 100,
+                                      "background-color": "fg",
                                       "color": "bg",
                                       "duration": 200
                                     },
                                     {
                                       "state": "pressed",
-                                      "background_color": "outline",
-                                      "background_opacity": 100,
+                                      "background-color": "outline",
+                                      "background-opacity": 100,
                                       "duration": 0
                                     }
                                   ]

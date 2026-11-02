@@ -3,8 +3,8 @@
   "id": "fx_short_literal",
   "classes": {
     "row": {
-      "background_color": "surface_2",
-      "border_radius": "1mm",
+      "background-color": "surface-2",
+      "border-radius": "1mm",
       "padding": "1mm",
       "font": "body",
       "color": "fg"
@@ -39,7 +39,7 @@
             "id": "row_0",
             "class": "row",
             "width": "fill",
-            "min_height": "7mm",
+            "min-height": "7mm",
             "align": "center",
             "gap": "2mm",
             "children": [
@@ -62,7 +62,7 @@
             "id": "row_1",
             "class": "row",
             "width": "fill",
-            "min_height": "7mm",
+            "min-height": "7mm",
             "align": "center",
             "gap": "2mm",
             "children": [
@@ -85,7 +85,7 @@
             "id": "row_2",
             "class": "row",
             "width": "fill",
-            "min_height": "7mm",
+            "min-height": "7mm",
             "align": "center",
             "gap": "2mm",
             "children": [
@@ -108,7 +108,7 @@
             "id": "row_3",
             "class": "row",
             "width": "fill",
-            "min_height": "7mm",
+            "min-height": "7mm",
             "align": "center",
             "gap": "2mm",
             "children": [

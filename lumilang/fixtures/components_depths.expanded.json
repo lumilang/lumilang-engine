@@ -14,8 +14,8 @@
             "set": "solo.v",
             "min": 0,
             "max": 100,
-            "min_angle": 135,
-            "max_angle": 45
+            "min-angle": 135,
+            "max-angle": 45
           }
         },
         "children": [
@@ -60,8 +60,8 @@
                 "set": "p1.l.v",
                 "min": 0,
                 "max": 60,
-                "min_angle": 135,
-                "max_angle": 45
+                "min-angle": 135,
+                "max-angle": 45
               }
             },
             "children": [
@@ -97,8 +97,8 @@
                 "set": "p1.r.v",
                 "min": 0,
                 "max": 100,
-                "min_angle": 135,
-                "max_angle": 45
+                "min-angle": 135,
+                "max-angle": 45
               }
             },
             "children": [
@@ -154,8 +154,8 @@
                 "set": "p2.l.v",
                 "min": 0,
                 "max": 30,
-                "min_angle": 135,
-                "max_angle": 45
+                "min-angle": 135,
+                "max-angle": 45
               }
             },
             "children": [
@@ -191,8 +191,8 @@
                 "set": "p2.r.v",
                 "min": 0,
                 "max": 100,
-                "min_angle": 135,
-                "max_angle": 45
+                "min-angle": 135,
+                "max-angle": 45
               }
             },
             "children": [
@@ -251,8 +251,8 @@
                     "set": "w.in.l.v",
                     "min": 0,
                     "max": 80,
-                    "min_angle": 135,
-                    "max_angle": 45
+                    "min-angle": 135,
+                    "max-angle": 45
                   }
                 },
                 "children": [
@@ -288,8 +288,8 @@
                     "set": "w.in.r.v",
                     "min": 0,
                     "max": 100,
-                    "min_angle": 135,
-                    "max_angle": 45
+                    "min-angle": 135,
+                    "max-angle": 45
                   }
                 },
                 "children": [
@@ -348,8 +348,8 @@
                 "set": "q_0.l.v",
                 "min": 0,
                 "max": 60,
-                "min_angle": 135,
-                "max_angle": 45
+                "min-angle": 135,
+                "max-angle": 45
               }
             },
             "children": [
@@ -385,8 +385,8 @@
                 "set": "q_0.r.v",
                 "min": 0,
                 "max": 100,
-                "min_angle": 135,
-                "max_angle": 45
+                "min-angle": 135,
+                "max-angle": 45
               }
             },
             "children": [
@@ -442,8 +442,8 @@
                 "set": "q_1.l.v",
                 "min": 0,
                 "max": 60,
-                "min_angle": 135,
-                "max_angle": 45
+                "min-angle": 135,
+                "max-angle": 45
               }
             },
             "children": [
@@ -479,8 +479,8 @@
                 "set": "q_1.r.v",
                 "min": 0,
                 "max": 100,
-                "min_angle": 135,
-                "max_angle": 45
+                "min-angle": 135,
+                "max-angle": 45
               }
             },
             "children": [

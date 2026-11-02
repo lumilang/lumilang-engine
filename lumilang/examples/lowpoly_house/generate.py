@@ -59,19 +59,19 @@ def cls_for(mat, level):
     base, view = MAT[mat]
     name = f"{mat}_{int(round(level * 100))}"
     if name not in CLASSES:
-        CLASSES[name] = {"fill_color": SH.colour(base, level)}
+        CLASSES[name] = {"fill-color": SH.colour(base, level)}
     if view is None:
         return name
     q = f"q_{int(round(level * 100))}"
     if q not in CLASSES:
-        CLASSES[q] = {"fill_color": SH.colour(QUIET, level)}
+        CLASSES[q] = {"fill-color": SH.colour(QUIET, level)}
     return {"$": "view", "eq": view, "then": name, "else": q}
 
 def flat_cls(name, hexcol, view=None, quiet=None):
-    if name not in CLASSES: CLASSES[name] = {"fill_color": hexcol}
+    if name not in CLASSES: CLASSES[name] = {"fill-color": hexcol}
     if view is None: return name
     qn = f"{name}_q"
-    if qn not in CLASSES: CLASSES[qn] = {"fill_color": quiet or QUIET}
+    if qn not in CLASSES: CLASSES[qn] = {"fill-color": quiet or QUIET}
     return {"$": "view", "eq": view, "then": name, "else": qn}
 
 def P2(p):  # screen px -> percent pair
@@ -445,7 +445,7 @@ GD = (9.75, 13.45, 0.0, 2.45)
 emit_sheet([Face([(GD[0], GD[2], 0.32), (GD[1], GD[2], 0.32), (GD[1], GD[3], 0.32), (GD[0], GD[3], 0.32)], "gdoor", (0, 0, -1), cull=False),
             Face([(GD[1], GD[2], 0.2), (GD[1], GD[2], 0.32), (GD[1], GD[3], 0.32), (GD[1], GD[3], 0.2)], "reveal", (-1, 0, 0), cull=False),
             Face([(GD[0], GD[3], 0.2), (GD[0], GD[3], 0.32), (GD[1], GD[3], 0.32), (GD[1], GD[3], 0.2)], "reveal", (0, -1, 0), cull=False)])
-CLASSES["l_gd"] = {"stroke_color": SH.colour("#9aa0a8", SH.level((0, 0, -1))), "stroke_width": 1}
+CLASSES["l_gd"] = {"stroke-color": SH.colour("#9aa0a8", SH.level((0, 0, -1))), "stroke-width": 1}
 for k in range(1, 4):
     yy = GD[2] + (GD[3] - GD[2]) * k / 4
     emit_line3([(GD[0], yy, 0.31), (GD[1], yy, 0.31)], "l_gd")
@@ -488,8 +488,8 @@ for f in pv_faces:
         LAYERS.append((None, poly2([CAM.proj(p) for p in f.pts], cls_for("pv", SH.level(f.n) + 0.12))))
     else:
         emit_faces([f])
-CLASSES["l_cell"] = {"stroke_color": "#5d7fc4", "stroke_width": 1}
-CLASSES["l_cell_q"] = {"stroke_color": "#c4cad1", "stroke_width": 1}
+CLASSES["l_cell"] = {"stroke-color": "#5d7fc4", "stroke-width": 1}
+CLASSES["l_cell_q"] = {"stroke-color": "#c4cad1", "stroke-width": 1}
 for a, b in pv_lines:
     emit_line3([a, b], {"$": "view", "eq": 0, "then": "l_cell", "else": "l_cell_q"})
 
@@ -511,7 +511,7 @@ fx = HP[0] - 0.01
 fc = (fx, 0.68, 0.95)
 oct8 = [(fx, fc[1] + 0.47 * math.sin(2 * math.pi * i / 8 + math.pi / 8), fc[2] + 0.47 * math.cos(2 * math.pi * i / 8 + math.pi / 8)) for i in range(8)]
 emit_sheet([Face(oct8, "hp_d", (-1, 0, 0))])
-CLASSES["l_fan"] = {"stroke_color": "#8796a5", "stroke_width": 1}
+CLASSES["l_fan"] = {"stroke-color": "#8796a5", "stroke-width": 1}
 FANL = {"$": "view", "eq": 1, "then": "l_fan", "else": "l_cell_q"}
 for i in range(4):
     emit_line3([oct8[i], oct8[i + 4]], FANL)
@@ -532,7 +532,7 @@ for w in wheels[2:]: emit(w, CAR_ON)
 for x0 in (CX0 + 0.35, CX1 - 0.75):
     emit_sheet([Face([(x0, 0.62, CZ0 - 0.005), (x0 + 0.4, 0.62, CZ0 - 0.005), (x0 + 0.4, 0.82, CZ0 - 0.005), (x0, 0.82, CZ0 - 0.005)], "light_f", (0, 0, -1))], CAR_ON)
 # empty bay: painted outline on the drive (in perspective)
-CLASSES["l_bay"] = {"stroke_color": "#f4f1ea", "stroke_width": 2}
+CLASSES["l_bay"] = {"stroke-color": "#f4f1ea", "stroke-width": 2}
 bay = [(CX0 - 0.3, 0.02, -0.4), (CX0 - 0.3, 0.02, CZ0 - 0.4), (CX1 + 0.3, 0.02, CZ0 - 0.4), (CX1 + 0.3, 0.02, -0.4)]
 emit_line3(bay, "l_bay", {"$": "ev_present", "eq": 1})
 
@@ -556,7 +556,7 @@ WIDE = 1.5
 
 def lcls(name, col, w):
     if name not in CLASSES:
-        CLASSES[name] = {"stroke_color": col, "stroke_width": int(w), "when": {"wide": {"stroke_width": int(round(w * WIDE))}}}
+        CLASSES[name] = {"stroke-color": col, "stroke-width": int(w), "when": {"wide": {"stroke-width": int(round(w * WIDE))}}}
     return name
 
 def offset_path(pts, d):
@@ -634,7 +634,7 @@ put(tube(GRID_P, "grid", "grid_kw", [(5, 4, "grid_dir != 1"), (0, 1, "grid_dir =
 put(tube([(7.8, 1.3, 0.0), (7.8, 1.3, -0.3), (8.8, 1.3, -0.3)], "use", "ev_kw", [(2, 1, None)]),
     {"expr": "(view == 0) * ev_present * ev_plugged * (ev_kw >= 0.05) < 1"})
 CABLE = [(9.2, 0.95, -0.15), (9.35, 0.45, -0.5), (9.7, 0.12, -1.0), (10.05, 0.4, -1.45), (10.27, 0.82, -1.7)]
-CLASSES["l_cable"] = {"stroke_color": "#22262b", "stroke_width": 2, "when": {"wide": {"stroke_width": 3}}}
+CLASSES["l_cable"] = {"stroke-color": "#22262b", "stroke-width": 2, "when": {"wide": {"stroke-width": 3}}}
 put([line2([CAM.proj(p) for p in CABLE], "l_cable")], {"expr": "ev_present * ev_plugged < 1"})
 put(tube(CABLE, "use", "ev_kw", [(4, 3, None)]), {"expr": "(view == 0) * ev_present * ev_plugged * (ev_kw >= 0.05) < 1"})
 ENERGY = LAYERS[:]; LAYERS.clear()
@@ -670,13 +670,13 @@ HEAT = LAYERS[:]; LAYERS.clear()
 # ================================================================== CALLOUTS
 TXT = {"sun": "#9a5300", "grid": "#5a3ec8", "bat": "#11743a", "use": "#00728a", "heat": "#c23a0b", "ink": "#6a7385"}
 CLASSES.update({
-    "card": {"background_color": "#ffffff", "background_opacity": 92, "border_radius": "1mm",
-             "border_color": "#d5dbe4", "border_width": 1},
-    "cshadow": {"background_color": "#1d2a3a", "opacity": 35, "border_radius": "1mm"},
-    "val": {"font": "label", "color": "#1b2333", "text_align": "end"},
+    "card": {"background-color": "#ffffff", "background-opacity": 92, "border-radius": "1mm",
+             "border-color": "#d5dbe4", "border-width": 1},
+    "cshadow": {"background-color": "#1d2a3a", "opacity": 35, "border-radius": "1mm"},
+    "val": {"font": "label", "color": "#1b2333", "text-align": "end"},
     "unit": {"font": "caption", "color": "#5d6678"},
-    "lead": {"stroke_color": "#26324a", "stroke_width": 1},
-    "lead_dot": {"fill_color": "#26324a"},
+    "lead": {"stroke-color": "#26324a", "stroke-width": 1},
+    "lead_dot": {"fill-color": "#26324a"},
 })
 for k, c in TXT.items():
     CLASSES[f"nm_{k}"] = {"font": "caption", "color": c}
@@ -784,19 +784,19 @@ def shapes_of(sid, ch):
 
 # ================================================================== HEADER
 CLASSES.update({
-    "tab": {"background_color": "#24477d", "border_radius": "1.5mm", "border_color": "#3a64a3", "border_width": 1,
-            "while": [{"state": "pressed", "background_color": "#173360"}]},
-    "tab_on": {"background_color": "#fbfcfe", "border_color": "#ffffff"},
-    "tab_base": {"background_color": "#122a4f", "border_radius": "1.5mm"},
-    "tab_base_on": {"background_color": "#8fa3c2"},
+    "tab": {"background-color": "#24477d", "border-radius": "1.5mm", "border-color": "#3a64a3", "border-width": 1,
+            "while": [{"state": "pressed", "background-color": "#173360"}]},
+    "tab_on": {"background-color": "#fbfcfe", "border-color": "#ffffff"},
+    "tab_base": {"background-color": "#122a4f", "border-radius": "1.5mm"},
+    "tab_base_on": {"background-color": "#8fa3c2"},
     "tabt": {"font": "label", "color": "#dce7f8"},
     "tabt_on": {"font": "label", "color": "#16243d"},
-    "hero": {"background_color": "#ffffff", "background_opacity": 94, "border_radius": "1.5mm",
-             "border_color": "#d5dbe4", "border_width": 1},
-    "h_ok": {"font": "numeral", "color": "#16803c", "text_align": "end"}, "h_bad": {"font": "numeral", "color": "#c62828", "text_align": "end"},
+    "hero": {"background-color": "#ffffff", "background-opacity": 94, "border-radius": "1.5mm",
+             "border-color": "#d5dbe4", "border-width": 1},
+    "h_ok": {"font": "numeral", "color": "#16803c", "text-align": "end"}, "h_bad": {"font": "numeral", "color": "#c62828", "text-align": "end"},
     "ht_ok": {"font": "title", "color": "#16803c"}, "ht_bad": {"font": "title", "color": "#c62828"},
     "hcap": {"font": "caption", "color": "#5d6678"},
-    "hz": {"font": "numeral", "color": "#c23a0b", "text_align": "end"}, "hzu": {"font": "label", "color": "#c23a0b"},
+    "hz": {"font": "numeral", "color": "#c23a0b", "text-align": "end"}, "hzu": {"font": "label", "color": "#c23a0b"},
     "hzl": {"font": "caption", "color": "#1b2333"}, "hzn": {"font": "title", "color": "#1b2333"},
 })
 def tab(tid, cx, w, text, v):
@@ -844,7 +844,7 @@ def document():
     groups = skyg + groups + eg + hg
     doc = {"lumilang": 1, "id": "lowpoly_house", "classes": CLASSES,
            "root": {"type": "box", "id": "scene", "width": "fill", "height": "fill", "padding": 0,
-                    "style": {"background_color": "#4f7fc0", "gradient_to": SKY_LOW, "gradient_direction": "to_bottom"},
+                    "style": {"background-color": "#4f7fc0", "gradient-to": SKY_LOW, "gradient-direction": "to-bottom"},
                     "children": [stage] + HEADER}}
     txt = json.dumps(doc["root"])
     used = set()

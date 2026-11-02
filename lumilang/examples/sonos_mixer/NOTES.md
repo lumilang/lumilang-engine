@@ -13,8 +13,8 @@ play/pause.
   Every key is the slot's own (`s3.vol.v`, `s3.play`, `s3.ok`); the server
   says which speaker sits in which slot.
 - **How many fit is the glass's answer.** Each strip is `width: fill` with a
-  `min_width` of 19 mm: a 7 mm fader grab and 7 mm keys, 2 mm apart. In a
-  row with `scroll: x` and `scroll_snap: child`, strips share the width
+  `min-width` of 19 mm: a 7 mm fader grab and 7 mm keys, 2 mm apart. In a
+  row with `scroll: x` and `scroll-snap: child`, strips share the width
   while they fit and scroll behind the scrollbar once they do not: seven
   side by side on a 7" panel, three at 480x320, two at 320x240, one on a
   round face.

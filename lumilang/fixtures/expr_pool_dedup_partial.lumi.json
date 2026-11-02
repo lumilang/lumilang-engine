@@ -2,7 +2,7 @@
   "lumilang": 1,
   "id": "expr_pool_dedup_partial_fixture",
   "classes": {
-    "ln": { "stroke_color": "fg", "stroke_width": 2 }
+    "ln": { "stroke-color": "fg", "stroke-width": 2 }
   },
   "root": {
     "type": "col",

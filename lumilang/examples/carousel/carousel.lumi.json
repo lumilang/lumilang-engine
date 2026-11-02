@@ -3,15 +3,15 @@
   "id": "carousel",
   "classes": {
     "card": {
-      "background_color": "surface_1",
-      "border_radius": "2mm",
+      "background-color": "surface-1",
+      "border-radius": "2mm",
       "padding": "3mm",
       "width": "100%",
       "height": "fill",
       "align": "center",
       "justify": "center",
       "gap": "1mm",
-      "while": [{ "state": "pressed", "background_color": "surface_2" }]
+      "while": [{ "state": "pressed", "background-color": "surface-2" }]
     },
     "name": { "font": "title", "color": "fg" },
     "status": { "font": "label", "color": "muted" }
@@ -35,7 +35,7 @@
         "width": "fill",
         "height": "fill",
         "scroll": "x",
-        "scroll_snap": "child",
+        "scroll-snap": "child",
         "children": [
           {
             "type": "col",

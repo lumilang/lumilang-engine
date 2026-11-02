@@ -15,7 +15,7 @@
      {
       "$": "on",
       "gt": 0,
-      "background_color": "accent",
+      "background-color": "accent",
       "duration": 0
      }
     ]

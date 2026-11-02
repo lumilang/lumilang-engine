@@ -2,18 +2,18 @@
   "lumilang": 1,
   "id": "slanted_chart",
   "classes": {
-    "tile_day": { "fill_color": "surface_3" },
-    "tile_night": { "fill_color": "surface_1" },
-    "tile_hot": { "fill_color": "outline" },
-    "grid": { "stroke_color": "outline", "stroke_width": 1 },
+    "tile_day": { "fill-color": "surface-3" },
+    "tile_night": { "fill-color": "surface-1" },
+    "tile_hot": { "fill-color": "outline" },
+    "grid": { "stroke-color": "outline", "stroke-width": 1 },
     "axis": { "font": "caption", "color": "muted" },
     "tag": { "font": "label", "color": "fg" },
-    "bar_front": { "fill_color": "#1b5a78" },
-    "bar_side": { "fill_color": "#4fa8c9" },
-    "bar_top": { "fill_color": "#8fd3ea" },
-    "hot_front": { "fill_color": "#a8590f" },
-    "hot_side": { "fill_color": "#ffa73d" },
-    "hot_top": { "fill_color": "#ffd08a" }
+    "bar_front": { "fill-color": "#1b5a78" },
+    "bar_side": { "fill-color": "#4fa8c9" },
+    "bar_top": { "fill-color": "#8fd3ea" },
+    "hot_front": { "fill-color": "#a8590f" },
+    "hot_side": { "fill-color": "#ffa73d" },
+    "hot_top": { "fill-color": "#ffd08a" }
   },
   "root": {
     "type": "col",
@@ -21,7 +21,7 @@
     "height": "fill",
     "gap": "1mm",
     "align": "center",
-    "style": { "background_color": "bg", "padding": "2mm" },
+    "style": { "background-color": "bg", "padding": "2mm" },
     "when": { "round": { "padding": "1.5mm" } },
     "children": [
       {
@@ -61,12 +61,12 @@
                   {
                     "type": "polygon",
                     "points": [[9.6, 85.6], [87.23, 49.73], [87.23, 13], [9.6, 48.87]],
-                    "style": { "fill_color": "surface_1" }
+                    "style": { "fill-color": "surface-1" }
                   },
                   {
                     "type": "polygon",
                     "points": [[87.23, 49.73], [90.4, 54.13], [90.4, 17.4], [87.23, 13]],
-                    "style": { "fill_color": "surface_2" }
+                    "style": { "fill-color": "surface-2" }
                   },
                   {
                     "type": "polygon",

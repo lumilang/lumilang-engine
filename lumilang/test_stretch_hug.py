@@ -7,7 +7,7 @@
 
 Alone in the col, the row was pct(100) of a width that did not count it: 0 wide,
 so a tap on a child fired nothing. Beside a wider sibling it must still take that
-width, and beside a narrower one keep its own. A `max_width` or a scroll changes
+width, and beside a narrower one keep its own. A `max-width` or a scroll changes
 none of that; a fixed length is what its children stretch into, `grow` or not; and
 a bound `%` is the written one at its value, built or patched; a patch that grows a
 text in a hugging col resizes it and its shares. Needs
@@ -29,7 +29,7 @@ def keys(ids, width, prefix="k", tap=False):
 
 
 def keys_doc(extra=()):
-    row = {"type": "row", "id": "r", "gap": "2mm", "style": {"background_color": "accent"}, "children": keys((1, 2), "4mm", tap=True)}
+    row = {"type": "row", "id": "r", "gap": "2mm", "style": {"background-color": "accent"}, "children": keys((1, 2), "4mm", tap=True)}
     return {"lumilang": 1, "id": "rowbug", "root": {"type": "col", "padding": 40, "children": [*extra, row]}}
 
 
@@ -89,15 +89,15 @@ def check_fixed_with_grow(r):
 
 
 def check_max_and_scroll(r):
-    """A row with a `max_width` or a scroll is never 0 wide alone in a hugging col, and still takes a sibling's width up to its max."""
+    """A row with a `max-width` or a scroll is never 0 wide alone in a hugging col, and still takes a sibling's width up to its max."""
     content = boxes(r, key_row({"width": "hug"}))[0]["r"]["w"]
-    for what, extra in (("max_width 30mm", {"max_width": "30mm"}), ("scroll x", {"scroll": "x"})):
+    for what, extra in (("max-width 30mm", {"max-width": "30mm"}), ("scroll x", {"scroll": "x"})):
         alone = boxes(r, key_row(extra))[0]["r"]["w"]
         if alone < content:
             fail(f"a row with {what} alone in a hugging col is {alone} px, its content {content} px")
         taps(r, key_row(extra), f"a row with {what} alone in a hugging col")
     got = [boxes(r, key_row(extra, sib))[0]["r"]["w"] for extra, sib in
-           (({"max_width": "30mm"}, "20mm"), ({"max_width": "30mm"}, "50mm"), ({"scroll": "x"}, "50mm"))]
+           (({"max-width": "30mm"}, "20mm"), ({"max-width": "30mm"}, "50mm"), ({"scroll": "x"}, "50mm"))]
     if any(abs(g - mm(want)) > 2 for g, want in zip(got, (20, 30, 50))):
         fail(f"beside a 20 mm sibling max 30 mm takes 20, beside 50 mm it stops at 30, a scroll takes 50 (mm): {got} px")
 

@@ -58,7 +58,7 @@ class Emissive(unittest.TestCase):
                 for c in ("tn", "ips", "amoled", "tn_bad"):
                     tok, _ = T.derive(d, "", mode, "colour")
                     for k in sorted(tok):
-                        rows.append(f"{d}/{mode}/{c}/{k}="
+                        rows.append(f"{d}/{mode}/{c}/{k.replace('-', '_')}="
                                     + T.hexs(D.sim_rgb(tok[k], D.CLASSES[c])))
         self.assertEqual(len(rows), 1440)
         got = hashlib.sha256("\n".join(rows).encode()).hexdigest()

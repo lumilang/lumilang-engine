@@ -1,6 +1,6 @@
 {
   "lumilang": 1, "id": "fx_layout_classes",
-  "classes": {"cell": {"background_color": "accent", "border_radius": 0, "padding": 0}, "frame": {"background_color": "surface_2", "border_radius": 0, "padding": 0}},
+  "classes": {"cell": {"background-color": "accent", "border-radius": 0, "padding": 0}, "frame": {"background-color": "surface-2", "border-radius": 0, "padding": 0}},
   "root": { "type": "col", "width": "fill", "height": "fill", "padding": 4, "gap": 4, "align": "start", "justify": "start", "when": {"round": {"padding": 12}}, "children": [
       { "type": "row", "id": "cl_boxes", "width": "hug", "height": "hug", "padding": 0, "gap": 4, "children": [
           {"type": "box", "id": "cl_round", "width": 24, "height": 24, "class": "cell", "when": {"round": {"width": 96}}},

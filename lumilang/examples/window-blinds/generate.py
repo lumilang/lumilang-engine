@@ -38,7 +38,7 @@ def slats():
             # border/border_w (tank-fill's pattern) so same-colour,
             # overlapping slats read as seams, not one block.
             {"type": "box", "id": "slat",
-             "style": {"width": "fill", "background_color": "surface_3", "border_color": "outline", "border_width": 1},
+             "style": {"width": "fill", "background-color": "surface-3", "border-color": "outline", "border-width": 1},
              # round(): the device rounds each h on its own, and
              # every slat must end on the same pixel row as the rest.
              "height": {"expr": f"{bottom_expr()} - round({top_expr()})"}},
@@ -67,8 +67,8 @@ def build_doc():
             # target too.
             "tall": {"height": "7mm",
                      "when": {"regular": {"height": "8mm"}, "wide": {"height": "10mm"}}},
-            "key": {"border_radius": "2mm", "background_color": "surface_2", "color": "fg"},
-            "key_on": {"background_color": "accent", "color": "on_accent"},
+            "key": {"border-radius": "2mm", "background-color": "surface-2", "color": "fg"},
+            "key_on": {"background-color": "accent", "color": "on-accent"},
         },
         "root": {
             # No `round` patch - a fixed-height window does not fit one (NOTES.md).
@@ -80,8 +80,8 @@ def build_doc():
                  "children": [
                      {"type": "label", "id": "room", "class": "num", "grow": 1,
                       "text": "Living room"},
-                     {"type": "label", "class": "cap", "reserve": "90°", "text_align": "end", "text": {"$": "tilt_txt"}},
-                     {"type": "label", "class": "num", "reserve": "100%", "text_align": "end", "text": {"$": "pos_txt"}},
+                     {"type": "label", "class": "cap", "reserve": "90°", "text-align": "end", "text": {"$": "tilt_txt"}},
+                     {"type": "label", "class": "num", "reserve": "100%", "text-align": "end", "text": {"$": "pos_txt"}},
                  ]},
                 {"type": "col", "id": "stage", "width": "fill", "grow": 1, "gap": "2mm",
                  "children": [
@@ -89,7 +89,7 @@ def build_doc():
                      # into every slat's own expr at generate time, so the
                      # rendered window height must match it on every panel.
                      {"type": "box", "id": "window", "width": "fill", "height": WINDOW_H,
-                      "style": {"background_color": "cool", "border_radius": "2mm"},
+                      "style": {"background-color": "cool", "border-radius": "2mm"},
                       "children": [slats()]},
                      {"type": "col", "id": "side", "width": "fill", "gap": "2mm",
                       "when": {"wide": {"width": "60%", "align": "center"}},

@@ -27,7 +27,7 @@ from displaysim import read_png  # noqa: E402
 BIN = HERE / "render_harness" / "build" / "render_harness"
 BOARDS = (("320x240", 167, "rect"), ("480x320", 165, "rect"), ("800x480", 133, "rect"),
           ("240x240", 188, "round"), ("466x466", 461, "round"))   # tools/lumilangdump/test_ha_dump.py's
-TURN = [{"$": "on", "rotate": {"from": 0, "to": 360}, "duration": 1000, "timing_function": "linear", "repeat": -1}]
+TURN = [{"$": "on", "rotate": {"from": 0, "to": 360}, "duration": 1000, "timing-function": "linear", "repeat": -1}]
 FAILS = []
 
 
@@ -41,7 +41,7 @@ def doc():
         kid = {"type": "image", "id": img, "src": "mdi:plus", "alt": img, "width": "8mm", "height": "8mm",
                "tint": "fg", "while": look}
         node = {"type": "box", "id": box, "width": "10mm", "height": "10mm",
-                "style": {"background_color": "surface_2"}, "children": [kid]}
+                "style": {"background-color": "surface-2"}, "children": [kid]}
         if tap:
             node["on"] = {"tap": f"{box}.go"}
         return node

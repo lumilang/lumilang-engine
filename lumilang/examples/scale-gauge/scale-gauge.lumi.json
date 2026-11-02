@@ -18,24 +18,24 @@
         "type": "col",
         "width": "fill",
         "gap": "0.6mm",
-        "style": { "background_color": "surface_1", "border_radius": "1.5mm", "padding": "1.2mm" },
+        "style": { "background-color": "surface-1", "border-radius": "1.5mm", "padding": "1.2mm" },
         "children": [
           { "type": "bar", "id": "level", "width": "fill", "height": 12, "value": 68 },
           {
             "type": "scale",
             "id": "ticks",
             "style": {
-              "scale_color": "outline",
-              "scale_width": "0.6mm",
-              "scale_tick_length": "1.4mm"
+              "scale-color": "outline",
+              "scale-width": "0.6mm",
+              "scale-tick-length": "1.4mm"
             },
             "width": "fill",
             "height": 18,
-            "scale_mode": "horizontal_bottom",
+            "scale-mode": "horizontal-bottom",
             "min": 0,
             "max": 100,
-            "scale_ticks": 11,
-            "scale_major_every": 5
+            "scale-ticks": 11,
+            "scale-major-every": 5
           },
           {
             "type": "label",

@@ -18,15 +18,15 @@ from one document — a 36mm-tall bench strip, a 240mm-wide dashboard, and a
   along it at a bound rate; `hidden` takes it off the glass.** One line —
   the pour — does all three, naming only the two elements it connects.
 - **A `polygon` is a genuine liquid-fill gauge.** The tank mixes two
-  literal corners with a `repeat`-generated wave along the top; `fill_color`
-  fills the shape independently of the outline's `stroke_color`; `clip: true`
+  literal corners with a `repeat`-generated wave along the top; `fill-color`
+  fills the shape independently of the outline's `stroke-color`; `clip: true`
   on the container masks the fill to its own rounded corners. See
   `tank-fill/` for this mechanism on its own.
-- **A `poc_trend` is history the device keeps**, not the document: `{"poc_trend":
+- **A `poc-trend` is history the device keeps**, not the document: `{"poc-trend":
   {"value": ..., "count": 16}}` names the newest reading, and the panel
   keeps the rest.
-- **A gradient states two colour stops, not a whole ramp.** `{"gradient_to":
-  "heat", "gradient_direction": "to_right"}` grades only the *filled* part of a bar — the
+- **A gradient states two colour stops, not a whole ramp.** `{"gradient-to":
+  "heat", "gradient-direction": "to-right"}` grades only the *filled* part of a bar — the
   track stays flat. Two stops on one axis is everything this LVGL build
   can draw; a mono panel refuses the gradient outright rather than
   drawing something misleading, and says so in the render report.

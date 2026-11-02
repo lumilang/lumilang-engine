@@ -57,14 +57,14 @@ class TestModelHolds(unittest.TestCase):
     def test_epaper_is_still(self):
         for d in ("grey", "mono", "palette"):
             for role in M.ROLES:
-                self.assertEqual(M.motion_for(role, d, 1000), (0, "step_end"), (d, role))
+                self.assertEqual(M.motion_for(role, d, 1000), (0, "step-end"), (d, role))
             self.assertEqual(M.ambient_kinds(d), [])
             self.assertEqual(M.flow_loop_ms(d, 1.0), 0)
 
     def test_colour_animates(self):
-        self.assertEqual(M.motion_for("value", "colour"), (300, "ease_out"))
-        self.assertEqual(M.motion_for("state", "colour"), (180, "ease_out"))
-        self.assertEqual(M.motion_for("history", "colour"), (0, "step_end"))
+        self.assertEqual(M.motion_for("value", "colour"), (300, "ease-out"))
+        self.assertEqual(M.motion_for("state", "colour"), (180, "ease-out"))
+        self.assertEqual(M.motion_for("history", "colour"), (0, "step-end"))
         self.assertEqual(M.ambient_kinds("colour"), ["flow"])
 
     def test_follow_is_the_period_capped(self):
@@ -73,7 +73,7 @@ class TestModelHolds(unittest.TestCase):
         self.assertEqual(M.follow_period(1000, 1200), 0)
         self.assertEqual(M.follow_period(3000, 3000), 1000)
         self.assertEqual(M.motion_for("follow", "colour", 1000), (1000, "linear"))
-        self.assertEqual(M.motion_for("follow", "colour", 0), (300, "ease_out"))
+        self.assertEqual(M.motion_for("follow", "colour", 0), (300, "ease-out"))
 
     def test_flow_speed_runs_slow_to_fast(self):
         self.assertEqual(M.flow_loop_ms("colour", 0.0), 6000)
@@ -84,19 +84,19 @@ class TestModelHolds(unittest.TestCase):
         for i, want in ((0, 0), (1, 40), (7, 280), (8, 300), (20, 300)):
             self.assertEqual(M.reveal_delay_ms(i, "colour"), want, i)
         self.assertEqual(M.reveal_delay_ms(5, "grey"), 0)
-        self.assertEqual(M.motion_for("reveal", "colour"), (300, "ease_out"))
+        self.assertEqual(M.motion_for("reveal", "colour"), (300, "ease-out"))
 
     def test_schema_transition_props_match(self):
-        self.assertEqual(SCHEMA["$defs"]["transition_property"]["enum"],
+        self.assertEqual(SCHEMA["$defs"]["transition-property"]["enum"],
                          M.TRANSITION_PROPS)
 
     def test_schema_ease_matches(self):
         ease = SCHEMA["$defs"]["ease"]["oneOf"][1]
-        self.assertEqual(ease["properties"]["timing_function"]["enum"], M.CURVES)
+        self.assertEqual(ease["properties"]["timing-function"]["enum"], M.CURVES)
         self.assertEqual(ease["properties"]["duration"]["maximum"], M.EASE_CAP_MS)
 
     def test_schema_cap_matches(self):
-        self.assertEqual(SCHEMA["$defs"]["transition_duration"]["maximum"],
+        self.assertEqual(SCHEMA["$defs"]["transition-duration"]["maximum"],
                          M.DATA["transition_cap_ms"])
 
 

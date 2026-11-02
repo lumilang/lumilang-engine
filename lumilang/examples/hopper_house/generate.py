@@ -37,9 +37,9 @@ PAL = {
 }
 CLASSES = {}
 for k, v in PAL.items():
-    CLASSES["f_" + k] = {"background_color": v, "fill_color": v}
+    CLASSES["f_" + k] = {"background-color": v, "fill-color": v}
 for k in ("tower", "flow", "heat", "wire", "rail", "pvline", "ink", "quiet", "sleeper", "pole", "frame", "trim"):
-    CLASSES["s_" + k] = {"stroke_color": PAL[k]}
+    CLASSES["s_" + k] = {"stroke-color": PAL[k]}
 CLASSES.update({
     "val": {"font": "label", "color": PAL["cream"]},
     "cap": {"font": "caption", "color": PAL["cream"]},
@@ -53,13 +53,13 @@ CLASSES.update({
     "hcap_r": {"font": "caption", "color": PAL["red"]},
     "hnum": {"font": "numeral", "color": PAL["tabon"]},
     "hunit": {"font": "body", "color": PAL["cream"]},
-    "tab": {"background_color": PAL["tab"], "border_color": PAL["hdrline"], "border_width": 1,
-            "border_radius": 2, "color": PAL["cream"],
-            "while": [{"state": "pressed", "background_color": PAL["tabpr"]}]},
-    "tab_on": {"background_color": PAL["tabon"]},
+    "tab": {"background-color": PAL["tab"], "border-color": PAL["hdrline"], "border-width": 1,
+            "border-radius": 2, "color": PAL["cream"],
+            "while": [{"state": "pressed", "background-color": PAL["tabpr"]}]},
+    "tab_on": {"background-color": PAL["tabon"]},
     "tabt": {"font": "body", "color": PAL["cream"]},
     "tabt_on": {"font": "body", "color": PAL["ink"]},
-    "round": {"border_radius": 100},
+    "round": {"border-radius": 100},
 })
 
 def dev(v, cls):
@@ -82,9 +82,9 @@ def dot(x, y, size, cls, hidden=None):
     return n
 
 def line(pts, cls, w, hidden=None):
-    n = {"type": "line", "points": [[r2(x), r2(y)] for x, y in pts], "class": cls, "style": {"stroke_width": w}}
-    if hidden is not None: n["hidden"] = hidden
-    return n
+    line_node = {"type": "line", "points": [[r2(x), r2(y)] for x, y in pts], "class": cls, "style": {"stroke-width": w}}
+    if hidden is not None: line_node["hidden"] = hidden
+    return line_node
 
 def shapes(sid, ch, hidden=None):
     """Full-scene shapes groups of at most SHAPES_MAX children each."""
@@ -144,7 +144,7 @@ def lab(text, cls, lid=None, hidden=None, **kw):
 
 def vrow(rid, value, unit, dark=False, hidden=None):
     n = {"type": "row", "gap": "0.6mm", "align": "end", "children": [
-        lab(value, "vald" if dark else "val", rid, text_align="end"), lab(unit, "capd" if dark else "cap")]}
+        lab(value, "vald" if dark else "val", rid, **{"text-align": "end"}), lab(unit, "capd" if dark else "cap")]}
     if hidden is not None: n["hidden"] = hidden
     return n
 
@@ -330,7 +330,7 @@ hero_e = {"type": "row", "id": "hero_e", "at": [68.4, 9.7], "gap": "2.4mm", "ali
         lab({"$": "grid_dir", "eq": 1, "then": "from the grid", "else": "to the grid"},
             {"$": "grid_dir", "eq": 1, "then": "hcap_r", "else": "hcap_g"}, "hero_sub")]},
     {"type": "row", "gap": "0.8mm", "align": "end", "children": [
-        lab(num("grid_kw", 0, 99.9), {"$": "grid_dir", "eq": 1, "then": "hnum_r", "else": "hnum_g"}, "grid", text_align="end"),
+        lab(num("grid_kw", 0, 99.9), {"$": "grid_dir", "eq": 1, "then": "hnum_r", "else": "hnum_g"}, "grid", **{"text-align": "end"}),
         lab("kW", {"$": "grid_dir", "eq": 1, "then": "htit_r", "else": "htit_g"}, "grid_u")]}]}
 
 # ---------------------------------------------------------------- heat view
@@ -363,7 +363,7 @@ def zone_hero(n, key, zid):
     return {"type": "col", "align": "center", "gap": 0, "children": [
         lab(f"Zone {n}", "cap"),
         {"type": "row", "gap": "0.4mm", "align": "start", "children": [
-            lab(num(key, 0, 99.9), "hnum", zid, text_align="end"), lab("°C", "hunit")]}]}
+            lab(num(key, 0, 99.9), "hnum", zid, **{"text-align": "end"}), lab("°C", "hunit")]}]}
 hero_h = {"type": "row", "id": "hero_h", "at": [68.4, 9.7], "gap": "5mm", "align": "center", "children": [
     zone_hero("1", "z1_t", "z1t"), zone_hero("2", "z2_t", "z2t")]}
 
@@ -396,8 +396,8 @@ root_children = [
 
 doc = {"lumilang": 1, "id": "hopper_house", "classes": CLASSES,
        "root": {"type": "box", "id": "scene", "width": "fill", "height": "fill", "padding": 0,
-                "style": {"background_color": PAL["sky"], "gradient_to": PAL["sky2"],
-                          "gradient_direction": "to_bottom"},
+                "style": {"background-color": PAL["sky"], "gradient-to": PAL["sky2"],
+                          "gradient-direction": "to-bottom"},
                 "children": root_children}}
 
 def pad0(o):

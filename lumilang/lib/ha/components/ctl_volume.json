@@ -17,7 +17,7 @@
         "type": "row",
         "class": "ico",
         "checked": { "expr": "lit" },
-        "style": { "while": [{ "state": "checked", "background_color": { "param": "tone" } }] },
+        "style": { "while": [{ "state": "checked", "background-color": { "param": "tone" } }] },
         "children": [
           {
             "type": "image",
@@ -53,7 +53,7 @@
                   "max": { "param": "hi" },
                   "step": { "param": "step" }
                 },
-                "text_align": "end"
+                "text-align": "end"
               },
               { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
             ]
@@ -85,7 +85,7 @@
           {
             "type": "box",
             "id": "slider",
-            "style": { "border_radius": "1mm", "background_color": "surface_3" },
+            "style": { "border-radius": "1mm", "background-color": "surface-3" },
             "width": "fill",
             "height": "7mm",
             "padding": "1mm",
@@ -97,13 +97,13 @@
                 "step": { "param": "step" }
               }
             },
-            "on": { "drag_end": "set" },
+            "on": { "drag-end": "set" },
             "children": [
               {
                 "type": "box",
                 "height": "fill",
                 "width": { "expr": "(v - lo) * 100 / (hi - lo) * 1%" },
-                "style": { "border_radius": "1mm", "background_color": { "param": "tone" } }
+                "style": { "border-radius": "1mm", "background-color": { "param": "tone" } }
               },
               {
                 "type": "box",
@@ -111,9 +111,9 @@
                 "height": "fill",
                 "at": { "x": { "expr": "(v - lo) * 100 / (hi - lo)" }, "y": 50 },
                 "style": {
-                  "while": [{ "state": "dragging", "background_color": "accent" }],
-                  "background_color": "fg",
-                  "border_radius": "0.75mm"
+                  "while": [{ "state": "dragging", "background-color": "accent" }],
+                  "background-color": "fg",
+                  "border-radius": "0.75mm"
                 }
               }
             ]

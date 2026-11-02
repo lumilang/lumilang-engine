@@ -2,54 +2,54 @@
   "lumilang": 1,
   "id": "sprinklers",
   "classes": {
-    "joint": { "stroke_color": "surface_3", "stroke_width": 1 },
-    "tree": { "background_color": "grass", "opacity": 34, "border_radius": 512 },
-    "tree_core": { "background_color": "grass", "opacity": 30, "border_radius": 512 },
-    "shrub": { "background_color": "grass", "opacity": 30, "border_radius": 512 },
-    "bed": { "fill_color": "surface_3", "stroke_color": "outline", "stroke_width": 1 },
-    "tube": { "stroke_color": "outline", "stroke_width": "0.35mm" },
-    "plant": { "background_color": "grass", "border_radius": 512 },
-    "flower_a": { "background_color": "light", "border_radius": 512 },
-    "flower_b": { "background_color": "shade", "border_radius": 512 },
-    "stone": { "background_color": "outline", "border_radius": "0.8mm" },
-    "wet_fan": { "fill_color": "water", "opacity": 24 },
-    "spray": { "stroke_color": "water", "stroke_width": "0.4mm" },
-    "damp": { "fill_color": "water", "opacity": 30 },
-    "pipe": { "stroke_color": "water", "stroke_width": "0.5mm" },
-    "drip": { "stroke_color": "water", "stroke_width": "0.45mm" },
+    "joint": { "stroke-color": "surface-3", "stroke-width": 1 },
+    "tree": { "background-color": "grass", "opacity": 34, "border-radius": 512 },
+    "tree_core": { "background-color": "grass", "opacity": 30, "border-radius": 512 },
+    "shrub": { "background-color": "grass", "opacity": 30, "border-radius": 512 },
+    "bed": { "fill-color": "surface-3", "stroke-color": "outline", "stroke-width": 1 },
+    "tube": { "stroke-color": "outline", "stroke-width": "0.35mm" },
+    "plant": { "background-color": "grass", "border-radius": 512 },
+    "flower_a": { "background-color": "light", "border-radius": 512 },
+    "flower_b": { "background-color": "shade", "border-radius": 512 },
+    "stone": { "background-color": "outline", "border-radius": "0.8mm" },
+    "wet_fan": { "fill-color": "water", "opacity": 24 },
+    "spray": { "stroke-color": "water", "stroke-width": "0.4mm" },
+    "damp": { "fill-color": "water", "opacity": 30 },
+    "pipe": { "stroke-color": "water", "stroke-width": "0.5mm" },
+    "drip": { "stroke-color": "water", "stroke-width": "0.45mm" },
     "head": {
       "width": "7.5mm",
       "height": "7.5mm",
-      "border_radius": 512,
-      "background_color": "surface_2",
-      "border_color": "outline",
-      "border_width": "0.4mm",
+      "border-radius": 512,
+      "background-color": "surface-2",
+      "border-color": "outline",
+      "border-width": "0.4mm",
       "when": {
         "regular": { "width": "8mm", "height": "8mm" },
         "wide": { "width": "9mm", "height": "9mm" }
       },
-      "while": [{ "state": "pressed", "background_color": "surface_3" }]
+      "while": [{ "state": "pressed", "background-color": "surface-3" }]
     },
-    "h_armed": { "border_color": "water", "border_width": "0.8mm" },
-    "h_run": { "background_color": "water" },
-    "gl": { "background_color": "muted", "border_radius": 512, "stroke_color": "muted" },
-    "gl_run": { "background_color": "bg", "stroke_color": "bg" },
+    "h_armed": { "border-color": "water", "border-width": "0.8mm" },
+    "h_run": { "background-color": "water" },
+    "gl": { "background-color": "muted", "border-radius": 512, "stroke-color": "muted" },
+    "gl_run": { "background-color": "bg", "stroke-color": "bg" },
     "valve": {
       "width": "84%",
       "height": "7mm",
       "gap": "1mm",
       "padding": "1mm",
       "align": "center",
-      "background_color": "surface_2",
-      "border_radius": "1.5mm",
-      "border_color": "outline",
-      "border_width": "0.3mm",
+      "background-color": "surface-2",
+      "border-radius": "1.5mm",
+      "border-color": "outline",
+      "border-width": "0.3mm",
       "when": { "regular": { "height": "8mm" } },
-      "while": [{ "state": "pressed", "background_color": "surface_3" }]
+      "while": [{ "state": "pressed", "background-color": "surface-3" }]
     },
-    "v_open": { "border_color": "water" },
-    "bow": { "fill_color": "surface_2", "stroke_color": "outline", "stroke_width": 1 },
-    "bow_open": { "fill_color": "water", "stroke_color": "water" },
+    "v_open": { "border-color": "water" },
+    "bow": { "fill-color": "surface-2", "stroke-color": "outline", "stroke-width": 1 },
+    "bow_open": { "fill-color": "water", "stroke-color": "water" },
     "vname": { "font": "label", "color": "fg", "when": { "wide": { "font": "body" } } }
   },
   "root": {
@@ -76,21 +76,21 @@
                 "at": [50, 50],
                 "width": "100%",
                 "height": "100%",
-                "style": { "background_color": "surface_1" }
+                "style": { "background-color": "surface-1" }
               },
               {
                 "type": "box",
                 "at": [50, 3.5],
                 "width": "100%",
                 "height": "7%",
-                "style": { "background_color": "outline" }
+                "style": { "background-color": "outline" }
               },
               {
                 "type": "box",
                 "at": [50, 11],
                 "width": "64%",
                 "height": "8%",
-                "style": { "background_color": "surface_2" }
+                "style": { "background-color": "surface-2" }
               },
               { "type": "line", "class": "joint", "points": [[26, 7], [26, 15]] },
               { "type": "line", "class": "joint", "points": [[34, 7], [34, 15]] },
@@ -116,14 +116,14 @@
                 "at": [50, 47],
                 "width": "58%",
                 "height": "58%",
-                "style": { "background_color": "grass", "opacity": 42, "border_radius": 512 }
+                "style": { "background-color": "grass", "opacity": 42, "border-radius": 512 }
               },
               {
                 "type": "box",
                 "at": [50, 47],
                 "width": "40%",
                 "height": "40%",
-                "style": { "background_color": "grass", "opacity": 10, "border_radius": 512 }
+                "style": { "background-color": "grass", "opacity": 10, "border-radius": 512 }
               },
               {
                 "type": "polygon",
@@ -375,7 +375,7 @@
                 "width": "26%",
                 "height": "26%",
                 "hidden": { "expr": "valve.sprays * switch.popup_c == 0" },
-                "style": { "background_color": "water", "opacity": 24, "border_radius": 512 }
+                "style": { "background-color": "water", "opacity": 24, "border-radius": 512 }
               },
               {
                 "type": "polygon",
@@ -721,7 +721,7 @@
                       { "expr": "valve.rotors * switch.rotor_w > 0", "then": "gl_run" }
                     ],
                     "points": [[50, 50], [78, 50]],
-                    "style": { "stroke_width": "0.6mm" },
+                    "style": { "stroke-width": "0.6mm" },
                     "rotate": 0
                   }
                 ]
@@ -773,7 +773,7 @@
                       { "expr": "valve.rotors * switch.rotor_e > 0", "then": "gl_run" }
                     ],
                     "points": [[50, 50], [78, 50]],
-                    "style": { "stroke_width": "0.6mm" },
+                    "style": { "stroke-width": "0.6mm" },
                     "rotate": 180
                   }
                 ]
@@ -967,7 +967,7 @@
             ]
           }
         ],
-        "style": { "background_color": "surface_1" }
+        "style": { "background-color": "surface-1" }
       },
       {
         "type": "box",
@@ -1020,10 +1020,10 @@
             "width": "2.4mm",
             "height": "2.4mm",
             "style": {
-              "background_color": "surface_3",
-              "border_color": "water",
-              "border_width": "0.3mm",
-              "border_radius": 512
+              "background-color": "surface-3",
+              "border-color": "water",
+              "border-width": "0.3mm",
+              "border-radius": 512
             }
           },
           {

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate scene3d_text.lumi.json - a sign lying flat on a house wall, sheared into the wall's own plane (UI-135).
 
-A `label` child of the house's `cuboid`, `on_face` the front wall and `lie: true`: its quad is that face's own 4
+A `label` child of the house's `cuboid`, `on-face` the front wall and `lie: true`: its quad is that face's own 4
 corners, read from the solid's geometry, not written points. The camera is turned both ways (`angle` 35, `pitch`
 25) so the wall shows at a real angle - face-on would never reveal whether the glyphs are sheared to match it.
 """
@@ -20,16 +20,16 @@ LEVELS = [0.45]
 
 def scene():
     house = {"type": "cuboid", "id": "walls", "class": "wall", "position": [0, 0, 0], "size": SIZE, "children": [
-        {"type": "label", "on_face": 1, "lie": True, "text": "HAUS LINDENHOF", "style": {"color": "#2a2420"}}]}
+        {"type": "label", "on-face": 1, "lie": True, "text": "HAUS LINDENHOF", "style": {"color": "#2a2420"}}]}
     camera = {"angle": ANGLE, "pitch": PITCH, "scale": SCALE, "at": AT, "light": LIGHT, "levels": LEVELS}
     return {"type": "shapes", "id": "scene", "width": "100%", "height": "100%", "camera": camera, "children": [house]}
 
 
 def build_doc():
     return {"lumilang": 1, "id": "scene3d_text", "classes": {
-        "wall0": {"fill_color": "#d8cdb8"}, "wall1": {"fill_color": "#efe6d4"}},
+        "wall0": {"fill-color": "#d8cdb8"}, "wall1": {"fill-color": "#efe6d4"}},
         "root": {"type": "box", "width": "fill", "height": "fill",
-                 "style": {"background_color": "bg"}, "children": [scene()]}}
+                 "style": {"background-color": "bg"}, "children": [scene()]}}
 
 
 if __name__ == "__main__":

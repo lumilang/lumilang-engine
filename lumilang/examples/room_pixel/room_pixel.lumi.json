@@ -2,25 +2,25 @@
   "lumilang": 1,
   "id": "room_pixel",
   "classes": {
-    "px_line": { "background_color": "outline", "border_width": 0 },
-    "px_wall": { "background_color": "surface_3", "border_width": 0 },
-    "px_wood": { "background_color": "muted", "border_width": 0 },
-    "px_shade": { "background_color": "accent", "border_width": 0 },
-    "px_lit": { "background_color": "light", "border_width": 0 },
-    "px_fabric": { "background_color": "shade", "border_width": 0 },
-    "px_slat": { "background_color": "surface_3", "border_width": 0 },
-    "px_cord": { "background_color": "muted", "border_width": 0 },
-    "px_glass": { "background_color": "bg", "border_width": 0 },
-    "px_screen": { "background_color": "water", "border_width": 0 },
-    "px_leaf": { "background_color": "grass", "border_width": 0 },
-    "px_day": { "background_color": "#9ad4f5", "border_width": 0 },
-    "px_night": { "background_color": "#1b2350", "border_width": 0 },
+    "px_line": { "background-color": "outline", "border-width": 0 },
+    "px_wall": { "background-color": "surface-3", "border-width": 0 },
+    "px_wood": { "background-color": "muted", "border-width": 0 },
+    "px_shade": { "background-color": "accent", "border-width": 0 },
+    "px_lit": { "background-color": "light", "border-width": 0 },
+    "px_fabric": { "background-color": "shade", "border-width": 0 },
+    "px_slat": { "background-color": "surface-3", "border-width": 0 },
+    "px_cord": { "background-color": "muted", "border-width": 0 },
+    "px_glass": { "background-color": "bg", "border-width": 0 },
+    "px_screen": { "background-color": "water", "border-width": 0 },
+    "px_leaf": { "background-color": "grass", "border-width": 0 },
+    "px_day": { "background-color": "#9ad4f5", "border-width": 0 },
+    "px_night": { "background-color": "#1b2350", "border-width": 0 },
     "hit": {
-      "background_color": "fg",
-      "background_opacity": 0,
-      "border_width": 0,
-      "border_radius": 0,
-      "while": [{ "state": "pressed", "background_opacity": 16, "duration": [0, 120] }]
+      "background-color": "fg",
+      "background-opacity": 0,
+      "border-width": 0,
+      "border-radius": 0,
+      "while": [{ "state": "pressed", "background-opacity": 16, "duration": [0, 120] }]
     }
   },
   "root": {
@@ -87,7 +87,7 @@
                         "at": [{ "expr": "71 - 2 * i" }, { "expr": "66 - 4 * i" }],
                         "width": { "expr": "(38 - 4 * i) * 1%" },
                         "height": "52%",
-                        "style": { "background_color": "surface_2", "border_width": 0 }
+                        "style": { "background-color": "surface-2", "border-width": 0 }
                       }
                     ]
                   },
@@ -175,7 +175,7 @@
                         "at": [50, 56],
                         "width": { "expr": "(8 + 8 * i) * 1%" },
                         "height": { "expr": "(80 - 8 * i) * 1%" },
-                        "style": { "background_color": "accent_container", "border_width": 0 }
+                        "style": { "background-color": "accent-container", "border-width": 0 }
                       }
                     ]
                   },
@@ -586,7 +586,7 @@
                     "eq": 1,
                     "opacity": { "from": 0, "to": 100 },
                     "duration": 400,
-                    "timing_function": "step_end",
+                    "timing-function": "step-end",
                     "repeat": -1
                   }
                 ]
@@ -604,7 +604,7 @@
                     "eq": 1,
                     "opacity": { "from": 0, "to": 100 },
                     "duration": 600,
-                    "timing_function": "step_end",
+                    "timing-function": "step-end",
                     "repeat": -1
                   }
                 ]
@@ -622,7 +622,7 @@
                     "eq": 1,
                     "opacity": { "from": 0, "to": 100 },
                     "duration": 1000,
-                    "timing_function": "step_end",
+                    "timing-function": "step-end",
                     "repeat": -1
                   }
                 ]
@@ -798,7 +798,7 @@
             "at": [50, 50],
             "width": "100%",
             "height": "100%",
-            "style": { "background_color": "bg", "background_opacity": 55, "border_width": 0 },
+            "style": { "background-color": "bg", "background-opacity": 55, "border-width": 0 },
             "hidden": { "expr": "sun.up + ceiling.on + lamp.on > 0" }
           },
           {
@@ -808,8 +808,8 @@
             "height": { "expr": "275% / 9" },
             "id": "blind",
             "class": "hit",
-            "min_width": "7mm",
-            "min_height": "7mm",
+            "min-width": "7mm",
+            "min-height": "7mm",
             "when": { "round": { "hidden": true } },
             "drag": {
               "mode": "relative",
@@ -818,10 +818,10 @@
                 "min": 0,
                 "max": 100,
                 "step": 1,
-                "direction": "to_top"
+                "direction": "to-top"
               }
             },
-            "on": { "drag_end": "cover.set", "hold": "cover.toggle" }
+            "on": { "drag-end": "cover.set", "hold": "cover.toggle" }
           },
           {
             "type": "box",
@@ -830,8 +830,8 @@
             "height": "25%",
             "id": "ceiling",
             "class": "hit",
-            "min_width": "7mm",
-            "min_height": "7mm",
+            "min-width": "7mm",
+            "min-height": "7mm",
             "checked": { "$": "ceiling.on", "eq": 1 },
             "on": { "tap": "light.toggle" }
           },
@@ -842,8 +842,8 @@
             "height": { "expr": "200% / 9" },
             "id": "lamp",
             "class": "hit",
-            "min_width": "7mm",
-            "min_height": "7mm",
+            "min-width": "7mm",
+            "min-height": "7mm",
             "checked": { "$": "lamp.on", "eq": 1 },
             "on": { "tap": "light.toggle" },
             "when": { "round": { "hidden": true } }
@@ -855,8 +855,8 @@
             "height": { "expr": "400% / 9" },
             "id": "tv",
             "class": "hit",
-            "min_width": "7mm",
-            "min_height": "7mm",
+            "min-width": "7mm",
+            "min-height": "7mm",
             "checked": { "$": "tv.playing", "eq": 1 },
             "on": { "tap": "media.toggle" },
             "when": { "round": { "hidden": true } }

@@ -44,7 +44,7 @@
             "height": "24mm",
             "align": "center",
             "justify": "center",
-            "style": { "border_radius": "12mm" },
+            "style": { "border-radius": "12mm" },
             "children": [
               {
                 "type": "image",
@@ -53,13 +53,13 @@
                 "tint": "bg"
               }
             ],
-            "when": { "round": { "width": "fill", "max_width": "24mm" } },
+            "when": { "round": { "width": "fill", "max-width": "24mm" } },
             "while": [
               {
                 "$": "busy",
-                "background_color": "warn",
+                "background-color": "warn",
                 "duration": 600,
-                "timing_function": "ease_in_out",
+                "timing-function": "ease-in-out",
                 "repeat": -1
               }
             ]

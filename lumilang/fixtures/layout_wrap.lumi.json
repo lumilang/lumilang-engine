@@ -1,6 +1,6 @@
 {
   "lumilang": 1, "id": "fx_layout_wrap",
-  "classes": {"cell": {"background_color": "accent", "border_radius": 0, "padding": 0}, "frame": {"background_color": "surface_2", "border_radius": 0, "padding": 0}},
+  "classes": {"cell": {"background-color": "accent", "border-radius": 0, "padding": 0}, "frame": {"background-color": "surface-2", "border-radius": 0, "padding": 0}},
   "root": { "type": "col", "width": "fill", "height": "fill", "padding": 4, "gap": 4, "align": "start", "justify": "start", "children": [
       { "type": "row", "id": "wr_cols", "width": "hug", "height": "hug", "padding": 0, "gap": 4, "align": "start", "children": [
           { "type": "col", "id": "wr_left", "width": "hug", "height": "hug", "padding": 0, "gap": 4, "children": [
@@ -32,7 +32,7 @@
                   {"type": "box", "id": "wr_align_end_3", "width": 52, "height": 20, "class": "cell"},
                   {"type": "box", "id": "wr_align_end_4", "width": 52, "height": 28, "class": "cell"}
                 ] },
-              { "type": "row", "id": "wr_between", "class": "frame", "width": 112, "padding": 0, "gap": 4, "wrap": true, "justify": "space_between", "height": "hug", "children": [
+              { "type": "row", "id": "wr_between", "class": "frame", "width": 112, "padding": 0, "gap": 4, "wrap": true, "justify": "space-between", "height": "hug", "children": [
                   {"type": "box", "id": "wr_between_1", "width": 34, "height": 20, "class": "cell"},
                   {"type": "box", "id": "wr_between_2", "width": 34, "height": 20, "class": "cell"},
                   {"type": "box", "id": "wr_between_3", "width": 34, "height": 20, "class": "cell"},

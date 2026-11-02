@@ -32,14 +32,14 @@ def build_doc():
                  "text": "Download"},
                 {
                     "type": "col", "width": "fill", "gap": "0.6mm",
-                    "style": {"background_color": "surface_1", "border_radius": "1.5mm", "padding": "1.2mm"},
+                    "style": {"background-color": "surface-1", "border-radius": "1.5mm", "padding": "1.2mm"},
                     "children": [
                         {"type": "label", "id": "version", "class": "muted",
                          "text": {"$": "version_txt"}},
                         {"type": "bar", "id": "progress", "width": "fill", "height": 12,
                          "value": {"$": "pct", "min": 0, "max": 100}},
                         {
-                            "type": "row", "width": "fill", "justify": "space_between",
+                            "type": "row", "width": "fill", "justify": "space-between",
                             "children": [
                                 {"type": "label", "id": "bytes_txt", "class": "muted",
                                  "text": {"$": "bytes_txt"}},

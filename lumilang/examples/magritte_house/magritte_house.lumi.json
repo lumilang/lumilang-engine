@@ -2,103 +2,103 @@
   "lumilang": 1,
   "id": "magritte_house",
   "classes": {
-    "cloud": { "background_color": "#f7f4ec", "border_radius": "20mm" },
-    "cloud_sh": { "background_color": "#cfd8e4", "border_radius": "20mm" },
-    "tree": { "background_color": "#070c0a", "border_radius": "20mm", "fill_color": "#070c0a" },
-    "tree2": { "background_color": "#0f1813", "border_radius": "20mm" },
-    "trim": { "fill_color": "#3a383b" },
-    "win": { "fill_color": "#f3c65a" },
-    "win_dim": { "fill_color": "#5a4a2a" },
-    "win_warm": { "fill_color": "#f39a52" },
-    "mullion": { "fill_color": "#3b3020" },
-    "quiet": { "background_color": "#3b4150", "fill_color": "#3b4150" },
-    "pv": { "fill_color": "#1f3f86", "stroke_color": "#7fa6e0", "stroke_width": 1 },
-    "inv": { "fill_color": "#d9d4c8" },
-    "hat": { "fill_color": "#0a0a0c", "stroke_color": "#8a8e99", "stroke_width": 1 },
-    "meter": { "fill_color": "#d9d4c8" },
-    "stone": { "fill_color": "#8e8a82" },
-    "stone_hi": { "fill_color": "#b5b1a7" },
-    "stone_sh": { "fill_color": "#5d5a55" },
-    "slot": { "background_color": "#3e3b37", "border_radius": 3 },
-    "batfill": { "background_color": "#f3c65a", "border_radius": 3 },
-    "wbox": { "fill_color": "#d9d4c8" },
-    "wled": { "background_color": "#6bcb84", "border_radius": "5mm" },
-    "car": { "fill_color": "#6e1f24" },
-    "carwin": { "fill_color": "#9fc3e6" },
+    "cloud": { "background-color": "#f7f4ec", "border-radius": "20mm" },
+    "cloud_sh": { "background-color": "#cfd8e4", "border-radius": "20mm" },
+    "tree": { "background-color": "#070c0a", "border-radius": "20mm", "fill-color": "#070c0a" },
+    "tree2": { "background-color": "#0f1813", "border-radius": "20mm" },
+    "trim": { "fill-color": "#3a383b" },
+    "win": { "fill-color": "#f3c65a" },
+    "win_dim": { "fill-color": "#5a4a2a" },
+    "win_warm": { "fill-color": "#f39a52" },
+    "mullion": { "fill-color": "#3b3020" },
+    "quiet": { "background-color": "#3b4150", "fill-color": "#3b4150" },
+    "pv": { "fill-color": "#1f3f86", "stroke-color": "#7fa6e0", "stroke-width": 1 },
+    "inv": { "fill-color": "#d9d4c8" },
+    "hat": { "fill-color": "#0a0a0c", "stroke-color": "#8a8e99", "stroke-width": 1 },
+    "meter": { "fill-color": "#d9d4c8" },
+    "stone": { "fill-color": "#8e8a82" },
+    "stone_hi": { "fill-color": "#b5b1a7" },
+    "stone_sh": { "fill-color": "#5d5a55" },
+    "slot": { "background-color": "#3e3b37", "border-radius": 3 },
+    "batfill": { "background-color": "#f3c65a", "border-radius": 3 },
+    "wbox": { "fill-color": "#d9d4c8" },
+    "wled": { "background-color": "#6bcb84", "border-radius": "5mm" },
+    "car": { "fill-color": "#6e1f24" },
+    "carwin": { "fill-color": "#9fc3e6" },
     "wheel": {
-      "background_color": "#0a0a0c",
-      "border_radius": "10mm",
-      "border_color": "#55575e",
-      "border_width": 2
+      "background-color": "#0a0a0c",
+      "border-radius": "10mm",
+      "border-color": "#55575e",
+      "border-width": 2
     },
-    "headl": { "background_color": "#f8dc8c", "border_radius": "5mm" },
-    "hp": { "fill_color": "#d9d4c8" },
+    "headl": { "background-color": "#f8dc8c", "border-radius": "5mm" },
+    "hp": { "fill-color": "#d9d4c8" },
     "fan": {
-      "background_color": "#33363d",
-      "border_radius": "10mm",
-      "border_color": "#7a7d85",
-      "border_width": 2
+      "background-color": "#33363d",
+      "border-radius": "10mm",
+      "border-color": "#7a7d85",
+      "border-width": 2
     },
-    "tank": { "background_color": "#c9c3b5", "border_radius": "3mm" },
-    "tank_band": { "background_color": "#a33a2a" },
-    "man": { "fill_color": "#121318" },
-    "face": { "background_color": "#e2c3a4", "border_radius": "5mm" },
-    "collar": { "fill_color": "#f4ebd8" },
+    "tank": { "background-color": "#c9c3b5", "border-radius": "3mm" },
+    "tank_band": { "background-color": "#a33a2a" },
+    "man": { "fill-color": "#121318" },
+    "face": { "background-color": "#e2c3a4", "border-radius": "5mm" },
+    "collar": { "fill-color": "#f4ebd8" },
     "plaque": {
-      "background_color": "#efe6d2",
-      "border_radius": 2,
-      "border_color": "#8b6b3a",
-      "border_width": 2
+      "background-color": "#efe6d2",
+      "border-radius": 2,
+      "border-color": "#8b6b3a",
+      "border-width": 2
     },
-    "fl_e": { "stroke_color": "#f3c65a" },
-    "fl_h": { "stroke_color": "#ee7a3c" },
-    "hd_e": { "fill_color": "#f3c65a" },
-    "hd_h": { "fill_color": "#ee7a3c" },
+    "fl_e": { "stroke-color": "#f3c65a" },
+    "fl_h": { "stroke-color": "#ee7a3c" },
+    "hd_e": { "fill-color": "#f3c65a" },
+    "hd_h": { "fill-color": "#ee7a3c" },
     "val_n": { "font": "label", "color": "#f4ebd8" },
     "cap_n": { "font": "caption", "color": "#c9bfa8" },
     "val_s": { "font": "label", "color": "#16223a" },
     "cap_s": { "font": "caption", "color": "#16223a" },
     "ceci_n": { "font": "caption", "color": "#c9bfa8" },
-    "hnum": { "font": "numeral", "color": "on_accent" },
-    "htit": { "font": "title", "color": "on_accent" },
-    "hcap": { "font": "caption", "color": "on_accent" },
+    "hnum": { "font": "numeral", "color": "on-accent" },
+    "htit": { "font": "title", "color": "on-accent" },
+    "hcap": { "font": "caption", "color": "on-accent" },
     "znum": { "font": "numeral", "color": "#16223a" },
     "zcap": { "font": "caption", "color": "#16223a" },
     "zval": { "font": "label", "color": "#16223a" },
     "tab": {
-      "background_color": "#e9e1cf",
-      "background_opacity": 70,
-      "border_color": "#5b4325",
-      "border_width": 2,
-      "border_radius": 2,
-      "while": [{ "state": "pressed", "background_color": "#f3c65a", "background_opacity": 100 }]
+      "background-color": "#e9e1cf",
+      "background-opacity": 70,
+      "border-color": "#5b4325",
+      "border-width": 2,
+      "border-radius": 2,
+      "while": [{ "state": "pressed", "background-color": "#f3c65a", "background-opacity": 100 }]
     },
     "tab_on": {
-      "background_color": "#f7f1e3",
-      "background_opacity": 100,
-      "border_color": "#1a1410",
-      "border_width": 4
+      "background-color": "#f7f1e3",
+      "background-opacity": 100,
+      "border-color": "#1a1410",
+      "border-width": 4
     },
     "tabt": { "font": "label", "color": "#16223a" },
     "hero_ok": {
-      "background_color": "#6bcb84",
-      "border_radius": 2,
-      "border_color": "#1a1410",
-      "border_width": 3
+      "background-color": "#6bcb84",
+      "border-radius": 2,
+      "border-color": "#1a1410",
+      "border-width": 3
     },
     "hero_bad": {
-      "background_color": "#f9938c",
-      "border_radius": 2,
-      "border_color": "#1a1410",
-      "border_width": 3
+      "background-color": "#f9938c",
+      "border-radius": 2,
+      "border-color": "#1a1410",
+      "border-width": 3
     },
     "hero_h": {
-      "background_color": "#f7f1e3",
-      "border_radius": 2,
-      "border_color": "#1a1410",
-      "border_width": 3
+      "background-color": "#f7f1e3",
+      "border-radius": 2,
+      "border-color": "#1a1410",
+      "border-width": 3
     },
-    "lcb_6bcb84": { "background_color": "#6bcb84" },
+    "lcb_6bcb84": { "background-color": "#6bcb84" },
     "lc_000000": { "color": "#000000" },
     "lc_100800": { "color": "#100800" },
     "lc_0b0600": { "color": "#0b0600" }
@@ -109,7 +109,7 @@
     "width": "fill",
     "height": "fill",
     "padding": 0,
-    "style": { "background_color": "#0d1524" },
+    "style": { "background-color": "#0d1524" },
     "children": [
       {
         "type": "box",
@@ -119,9 +119,9 @@
         "height": "58%",
         "padding": 0,
         "style": {
-          "background_color": "#4f8fd6",
-          "gradient_to": "#c4def2",
-          "gradient_direction": "to_bottom"
+          "background-color": "#4f8fd6",
+          "gradient-to": "#c4def2",
+          "gradient-direction": "to-bottom"
         }
       },
       {
@@ -320,43 +320,43 @@
           {
             "type": "polygon",
             "points": [[0, 92], [100, 92], [100, 100], [0, 100]],
-            "style": { "fill_color": "#14171d" }
+            "style": { "fill-color": "#14171d" }
           },
           {
             "type": "polygon",
             "points": [[0, 92], [100, 92], [100, 93], [0, 93]],
-            "style": { "fill_color": "#262a33" }
+            "style": { "fill-color": "#262a33" }
           },
           {
             "type": "box",
             "at": [3, 50],
             "width": 54,
             "height": 54,
-            "style": { "background_color": "#f8dc8c", "border_radius": "30mm", "opacity": 12 }
+            "style": { "background-color": "#f8dc8c", "border-radius": "30mm", "opacity": 12 }
           },
           {
             "type": "box",
             "at": [3, 50],
             "width": 32,
             "height": 32,
-            "style": { "background_color": "#f8dc8c", "border_radius": "30mm", "opacity": 22 }
+            "style": { "background-color": "#f8dc8c", "border-radius": "30mm", "opacity": 22 }
           },
           {
             "type": "polygon",
             "points": [[2.5, 51], [3.5, 51], [3.5, 92], [2.5, 92]],
-            "style": { "fill_color": "#202430" }
+            "style": { "fill-color": "#202430" }
           },
           {
             "type": "polygon",
             "points": [[1.2, 49.5], [4.8, 49.5], [4.2, 46.2], [1.8, 46.2]],
-            "style": { "fill_color": "#202430" }
+            "style": { "fill-color": "#202430" }
           },
           {
             "type": "box",
             "at": [3, 51],
             "width": 11,
             "height": 12,
-            "style": { "background_color": "#f8dc8c", "border_radius": "20mm" }
+            "style": { "background-color": "#f8dc8c", "border-radius": "20mm" }
           },
           {
             "type": "polygon",
@@ -375,12 +375,12 @@
           {
             "type": "polygon",
             "points": [[18, 60], [45, 60], [45, 92], [18, 92]],
-            "style": { "fill_color": "#2b2a2c" }
+            "style": { "fill-color": "#2b2a2c" }
           },
           {
             "type": "polygon",
             "points": [[18, 60], [45, 60], [45, 62], [18, 62]],
-            "style": { "fill_color": "#1f1e21" }
+            "style": { "fill-color": "#1f1e21" }
           },
           {
             "type": "polygon",
@@ -390,7 +390,7 @@
           {
             "type": "polygon",
             "points": [[16.5, 60.5], [46.5, 60.5], [42.5, 40], [21, 40]],
-            "style": { "fill_color": "#171619" }
+            "style": { "fill-color": "#171619" }
           },
           {
             "type": "polygon",
@@ -500,12 +500,12 @@
           {
             "type": "polygon",
             "points": [[67, 58], [99.5, 58], [99.5, 92], [67, 92]],
-            "style": { "fill_color": "#262529" }
+            "style": { "fill-color": "#262529" }
           },
           {
             "type": "polygon",
             "points": [[69, 63], [97.5, 63], [97.5, 92], [69, 92]],
-            "style": { "fill_color": "#0b0d12" }
+            "style": { "fill-color": "#0b0d12" }
           },
           {
             "type": "polygon",
@@ -538,7 +538,7 @@
             "at": [77.5, 58.5],
             "width": 70,
             "height": 6,
-            "style": { "background_color": "#000000", "border_radius": "20mm", "opacity": 45 }
+            "style": { "background-color": "#000000", "border-radius": "20mm", "opacity": 45 }
           },
           {
             "type": "polygon",
@@ -664,7 +664,7 @@
           {
             "type": "line",
             "points": [[72.6, 80], [73.4, 80], [73.4, 86.5], [74.4, 86.5]],
-            "style": { "stroke_color": "#9a9aa2", "stroke_width": 2 }
+            "style": { "stroke-color": "#9a9aa2", "stroke-width": 2 }
           }
         ],
         "hidden": { "expr": "ev_present * ev_plugged < 1" }
@@ -679,14 +679,14 @@
         "children": [
           { "type": "label", "class": "cap_n", "text": "No car", "id": "nocar", "at": [50, 50] }
         ],
-        "style": { "border_color": "#8a8fa0", "border_width": 2, "background_color": "#0b0d12" }
+        "style": { "border-color": "#8a8fa0", "border-width": 2, "background-color": "#0b0d12" }
       },
       {
         "type": "label",
         "text": "Ceci n'est pas une maison.",
         "id": "ceci",
         "at": [16, 18.5],
-        "style": { "font": "caption", "color": "#000000", "background_color": "#89b4e3" }
+        "style": { "font": "caption", "color": "#000000", "background-color": "#89b4e3" }
       },
       {
         "type": "box",
@@ -730,21 +730,21 @@
                 "type": "line",
                 "points": [[42, 50], [50.5, 50], [50.5, 55.3]],
                 "class": "fl_e",
-                "style": { "stroke_width": "0.45mm" },
+                "style": { "stroke-width": "0.45mm" },
                 "hidden": { "expr": "pv_kw >= 2" }
               },
               {
                 "type": "line",
                 "points": [[42, 50], [50.5, 50], [50.5, 55.3]],
                 "class": "fl_e",
-                "style": { "stroke_width": "0.9mm" },
+                "style": { "stroke-width": "0.9mm" },
                 "hidden": { "expr": "(pv_kw < 2) + (pv_kw >= 6)" }
               },
               {
                 "type": "line",
                 "points": [[42, 50], [50.5, 50], [50.5, 55.3]],
                 "class": "fl_e",
-                "style": { "stroke_width": "1.4mm" },
+                "style": { "stroke-width": "1.4mm" },
                 "hidden": { "expr": "pv_kw < 6" }
               },
               {
@@ -766,21 +766,21 @@
                 "type": "line",
                 "points": [[48.8, 66], [45.3, 66]],
                 "class": "fl_e",
-                "style": { "stroke_width": "0.45mm" },
+                "style": { "stroke-width": "0.45mm" },
                 "hidden": { "expr": "home_kw >= 2" }
               },
               {
                 "type": "line",
                 "points": [[48.8, 66], [45.3, 66]],
                 "class": "fl_e",
-                "style": { "stroke_width": "0.9mm" },
+                "style": { "stroke-width": "0.9mm" },
                 "hidden": { "expr": "(home_kw < 2) + (home_kw >= 6)" }
               },
               {
                 "type": "line",
                 "points": [[48.8, 66], [45.3, 66]],
                 "class": "fl_e",
-                "style": { "stroke_width": "1.4mm" },
+                "style": { "stroke-width": "1.4mm" },
                 "hidden": { "expr": "home_kw < 6" }
               },
               {
@@ -802,21 +802,21 @@
                 "type": "line",
                 "points": [[53.5, 55.8], [53.5, 46.5], [70.8, 46.5], [70.8, 39.6]],
                 "class": "fl_e",
-                "style": { "stroke_width": "0.45mm" },
+                "style": { "stroke-width": "0.45mm" },
                 "hidden": { "expr": "bat_kw >= 2" }
               },
               {
                 "type": "line",
                 "points": [[53.5, 55.8], [53.5, 46.5], [70.8, 46.5], [70.8, 39.6]],
                 "class": "fl_e",
-                "style": { "stroke_width": "0.9mm" },
+                "style": { "stroke-width": "0.9mm" },
                 "hidden": { "expr": "(bat_kw < 2) + (bat_kw >= 6)" }
               },
               {
                 "type": "line",
                 "points": [[53.5, 55.8], [53.5, 46.5], [70.8, 46.5], [70.8, 39.6]],
                 "class": "fl_e",
-                "style": { "stroke_width": "1.4mm" },
+                "style": { "stroke-width": "1.4mm" },
                 "hidden": { "expr": "bat_kw < 6" }
               },
               {
@@ -845,21 +845,21 @@
                 "type": "line",
                 "points": [[4.8, 68], [17.7, 68]],
                 "class": "fl_e",
-                "style": { "stroke_width": "0.45mm" },
+                "style": { "stroke-width": "0.45mm" },
                 "hidden": { "expr": "grid_kw >= 2" }
               },
               {
                 "type": "line",
                 "points": [[4.8, 68], [17.7, 68]],
                 "class": "fl_e",
-                "style": { "stroke_width": "0.9mm" },
+                "style": { "stroke-width": "0.9mm" },
                 "hidden": { "expr": "(grid_kw < 2) + (grid_kw >= 6)" }
               },
               {
                 "type": "line",
                 "points": [[4.8, 68], [17.7, 68]],
                 "class": "fl_e",
-                "style": { "stroke_width": "1.4mm" },
+                "style": { "stroke-width": "1.4mm" },
                 "hidden": { "expr": "grid_kw < 6" }
               },
               {
@@ -888,21 +888,21 @@
                 "type": "line",
                 "points": [[44, 92.3], [44, 96.2], [71.2, 96.2], [71.2, 83.6]],
                 "class": "fl_e",
-                "style": { "stroke_width": "0.45mm" },
+                "style": { "stroke-width": "0.45mm" },
                 "hidden": { "expr": "ev_kw >= 2" }
               },
               {
                 "type": "line",
                 "points": [[44, 92.3], [44, 96.2], [71.2, 96.2], [71.2, 83.6]],
                 "class": "fl_e",
-                "style": { "stroke_width": "0.9mm" },
+                "style": { "stroke-width": "0.9mm" },
                 "hidden": { "expr": "(ev_kw < 2) + (ev_kw >= 6)" }
               },
               {
                 "type": "line",
                 "points": [[44, 92.3], [44, 96.2], [71.2, 96.2], [71.2, 83.6]],
                 "class": "fl_e",
-                "style": { "stroke_width": "1.4mm" },
+                "style": { "stroke-width": "1.4mm" },
                 "hidden": { "expr": "ev_kw < 6" }
               },
               {
@@ -924,21 +924,21 @@
                 "type": "line",
                 "points": [[72.6, 77.5], [73.9, 77.5], [73.9, 84.2], [74.9, 84.2]],
                 "class": "fl_e",
-                "style": { "stroke_width": "0.45mm" },
+                "style": { "stroke-width": "0.45mm" },
                 "hidden": { "expr": "ev_kw >= 2" }
               },
               {
                 "type": "line",
                 "points": [[72.6, 77.5], [73.9, 77.5], [73.9, 84.2], [74.9, 84.2]],
                 "class": "fl_e",
-                "style": { "stroke_width": "0.9mm" },
+                "style": { "stroke-width": "0.9mm" },
                 "hidden": { "expr": "(ev_kw < 2) + (ev_kw >= 6)" }
               },
               {
                 "type": "line",
                 "points": [[72.6, 77.5], [73.9, 77.5], [73.9, 84.2], [74.9, 84.2]],
                 "class": "fl_e",
-                "style": { "stroke_width": "1.4mm" },
+                "style": { "stroke-width": "1.4mm" },
                 "hidden": { "expr": "ev_kw < 6" }
               },
               {
@@ -959,7 +959,7 @@
               {
                 "type": "line",
                 "points": [[31, 37.6], [31, 43.2]],
-                "style": { "stroke_color": "#16223a", "stroke_width": 1 }
+                "style": { "stroke-color": "#16223a", "stroke-width": 1 }
               }
             ]
           },
@@ -1074,7 +1074,7 @@
               }
             ],
             "padding": 0,
-            "style": { "background_color": "#f7f7ef" }
+            "style": { "background-color": "#f7f7ef" }
           },
           {
             "type": "col",
@@ -1182,7 +1182,7 @@
               }
             ],
             "padding": 0,
-            "style": { "background_color": "#94bee7" }
+            "style": { "background-color": "#94bee7" }
           },
           {
             "type": "box",
@@ -1369,21 +1369,21 @@
                 "type": "line",
                 "points": [[15.2, 88], [20.6, 88]],
                 "class": "fl_h",
-                "style": { "stroke_width": "0.45mm" },
+                "style": { "stroke-width": "0.45mm" },
                 "hidden": { "expr": "hp_kw >= 2" }
               },
               {
                 "type": "line",
                 "points": [[15.2, 88], [20.6, 88]],
                 "class": "fl_h",
-                "style": { "stroke_width": "0.9mm" },
+                "style": { "stroke-width": "0.9mm" },
                 "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
               },
               {
                 "type": "line",
                 "points": [[15.2, 88], [20.6, 88]],
                 "class": "fl_h",
-                "style": { "stroke_width": "1.4mm" },
+                "style": { "stroke-width": "1.4mm" },
                 "hidden": { "expr": "hp_kw < 6" }
               },
               {
@@ -1405,21 +1405,21 @@
                 "type": "line",
                 "points": [[15.2, 82.5], [17.4, 82.5], [17.4, 68], [20.6, 68]],
                 "class": "fl_h",
-                "style": { "stroke_width": "0.45mm" },
+                "style": { "stroke-width": "0.45mm" },
                 "hidden": { "expr": "hp_kw >= 2" }
               },
               {
                 "type": "line",
                 "points": [[15.2, 82.5], [17.4, 82.5], [17.4, 68], [20.6, 68]],
                 "class": "fl_h",
-                "style": { "stroke_width": "0.9mm" },
+                "style": { "stroke-width": "0.9mm" },
                 "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
               },
               {
                 "type": "line",
                 "points": [[15.2, 82.5], [17.4, 82.5], [17.4, 68], [20.6, 68]],
                 "class": "fl_h",
-                "style": { "stroke_width": "1.4mm" },
+                "style": { "stroke-width": "1.4mm" },
                 "hidden": { "expr": "hp_kw < 6" }
               },
               {
@@ -1441,21 +1441,21 @@
                 "type": "line",
                 "points": [[11, 92.3], [11, 96.2], [52, 96.2], [52, 92.6]],
                 "class": "fl_h",
-                "style": { "stroke_width": "0.45mm" },
+                "style": { "stroke-width": "0.45mm" },
                 "hidden": { "expr": "hp_kw >= 2" }
               },
               {
                 "type": "line",
                 "points": [[11, 92.3], [11, 96.2], [52, 96.2], [52, 92.6]],
                 "class": "fl_h",
-                "style": { "stroke_width": "0.9mm" },
+                "style": { "stroke-width": "0.9mm" },
                 "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
               },
               {
                 "type": "line",
                 "points": [[11, 92.3], [11, 96.2], [52, 96.2], [52, 92.6]],
                 "class": "fl_h",
-                "style": { "stroke_width": "1.4mm" },
+                "style": { "stroke-width": "1.4mm" },
                 "hidden": { "expr": "hp_kw < 6" }
               },
               {

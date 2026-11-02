@@ -26,9 +26,9 @@ W, H = 320, 240
 DOC = {
     "lumilang": 1, "id": "colour_format",
     "classes": {
-        "wall": {"background_color": "#101a2e", "gradient_to": "#2a3f63", "gradient_direction": "to_bottom"},
-        "card": {"background_color": "#e8eefc", "background_opacity": 14, "border_radius": "3mm",
-                 "border_color": "#e8eefc", "border_width": 1},
+        "wall": {"background-color": "#101a2e", "gradient-to": "#2a3f63", "gradient-direction": "to-bottom"},
+        "card": {"background-color": "#e8eefc", "background-opacity": 14, "border-radius": "3mm",
+                 "border-color": "#e8eefc", "border-width": 1},
         "big": {"font": "title", "color": "#f2f5ff"},
     },
     "root": {"type": "box", "class": "wall", "width": "fill", "height": "fill", "padding": "4mm", "children": [

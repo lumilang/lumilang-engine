@@ -2,8 +2,8 @@
   "lumilang": 1,
   "id": "nested_grid",
   "classes": {
-    "lit": { "background_color": "ok" },
-    "dim": { "background_color": "accent", "background_opacity": 40 }
+    "lit": { "background-color": "ok" },
+    "dim": { "background-color": "accent", "background-opacity": 40 }
   },
   "root": { "type": "box", "width": "fill", "height": "fill", "children": [
     { "type": "shapes", "width": "60mm", "height": "40mm", "children": [

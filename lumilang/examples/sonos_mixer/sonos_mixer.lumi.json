@@ -2,48 +2,48 @@
   "lumilang": 1,
   "id": "sonos_mixer",
   "classes": {
-    "panel": { "background_color": "surface_1", "border_radius": "1.5mm", "padding": "1mm" },
+    "panel": { "background-color": "surface-1", "border-radius": "1.5mm", "padding": "1mm" },
     "key": {
-      "background_color": "surface_2",
-      "border_radius": "1mm",
+      "background-color": "surface-2",
+      "border-radius": "1mm",
       "color": "fg",
       "while": [
-        { "state": "pressed", "background_color": "surface_3" },
+        { "state": "pressed", "background-color": "surface-3" },
         {
           "state": "checked",
-          "background_color": "accent_container",
-          "color": "on_accent_container"
+          "background-color": "accent-container",
+          "color": "on-accent-container"
         },
-        { "state": "disabled", "color": "muted", "background_opacity": 40 }
+        { "state": "disabled", "color": "muted", "background-opacity": 40 }
       ]
     },
     "glyph": { "font": "icon" },
     "cap": {
-      "background_color": "surface_3",
-      "gradient_to": "surface_1",
-      "gradient_direction": "to_bottom",
-      "border_width": 1,
-      "border_color": "outline",
-      "border_radius": "1mm",
+      "background-color": "surface-3",
+      "gradient-to": "surface-1",
+      "gradient-direction": "to-bottom",
+      "border-width": 1,
+      "border-color": "outline",
+      "border-radius": "1mm",
       "while": [
-        { "state": "dragging", "border_color": "accent" },
+        { "state": "dragging", "border-color": "accent" },
         { "state": "disabled", "opacity": 40 }
       ]
     },
     "slot": {
-      "background_color": "bg",
-      "border_width": 1,
-      "border_color": "outline",
-      "border_radius": "0.6mm"
+      "background-color": "bg",
+      "border-width": 1,
+      "border-color": "outline",
+      "border-radius": "0.6mm"
     },
-    "c0": { "border_color": "accent" },
-    "c1": { "border_color": "ok" },
-    "c2": { "border_color": "warn" },
-    "c3": { "border_color": "danger" },
-    "c4": { "border_color": "cool" },
-    "c5": { "border_color": "shade" },
-    "c6": { "border_color": "water" },
-    "c7": { "border_color": "grass" }
+    "c0": { "border-color": "accent" },
+    "c1": { "border-color": "ok" },
+    "c2": { "border-color": "warn" },
+    "c3": { "border-color": "danger" },
+    "c4": { "border-color": "cool" },
+    "c5": { "border-color": "shade" },
+    "c6": { "border-color": "water" },
+    "c7": { "border-color": "grass" }
   },
   "components": {
     "fader": {
@@ -55,8 +55,8 @@
         "height": "fill",
         "padding": "2mm",
         "disabled": { "expr": "off" },
-        "drag": { "y": { "set": "v", "min": 0, "max": 100, "step": 1, "direction": "to_top" } },
-        "on": { "drag_end": "v.set" },
+        "drag": { "y": { "set": "v", "min": 0, "max": 100, "step": 1, "direction": "to-top" } },
+        "on": { "drag-end": "v.set" },
         "children": [
           {
             "type": "box",
@@ -89,11 +89,11 @@
         "checked": { "expr": "/sel == k" },
         "disabled": { "$": "ok", "eq": 0 },
         "style": {
-          "border_width": 1,
-          "border_color": "surface_1",
+          "border-width": 1,
+          "border-color": "surface-1",
           "while": [
-            { "state": "checked", "border_color": "accent" },
-            { "state": "disabled", "background_opacity": 40 }
+            { "state": "checked", "border-color": "accent" },
+            { "state": "disabled", "background-opacity": 40 }
           ]
         },
         "children": [
@@ -101,7 +101,7 @@
             "type": "label",
             "width": "fill",
             "text": { "$": "name" },
-            "style": { "font": "label", "text_align": "center" }
+            "style": { "font": "label", "text-align": "center" }
           },
           {
             "type": "row",
@@ -128,9 +128,9 @@
                     "on": { "tap": { "set": { "/sel": { "expr": "k" } }, "emit": "/sel" } },
                     "checked": { "expr": "/sel == k" },
                     "style": {
-                      "border_width": "0.5mm",
+                      "border-width": "0.5mm",
                       "while": [
-                        { "state": "checked", "background_color": "accent", "color": "on_accent" }
+                        { "state": "checked", "background-color": "accent", "color": "on-accent" }
                       ]
                     },
                     "children": [{ "type": "label", "text": { "param": "num" } }],
@@ -177,7 +177,7 @@
         "height": "fill",
         "gap": "1.5mm",
         "scroll": "x",
-        "scroll_snap": "child",
+        "scroll-snap": "child",
         "children": [
           {
             "type": "strip",
@@ -186,9 +186,9 @@
             "num": "1",
             "tint": "c0",
             "width": "fill",
-            "min_width": "19mm",
+            "min-width": "19mm",
             "hidden": { "expr": "n < 1" },
-            "when": { "round": { "width": "100%", "min_width": 0 } }
+            "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
             "type": "strip",
@@ -197,9 +197,9 @@
             "num": "2",
             "tint": "c1",
             "width": "fill",
-            "min_width": "19mm",
+            "min-width": "19mm",
             "hidden": { "expr": "n < 2" },
-            "when": { "round": { "width": "100%", "min_width": 0 } }
+            "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
             "type": "strip",
@@ -208,9 +208,9 @@
             "num": "3",
             "tint": "c2",
             "width": "fill",
-            "min_width": "19mm",
+            "min-width": "19mm",
             "hidden": { "expr": "n < 3" },
-            "when": { "round": { "width": "100%", "min_width": 0 } }
+            "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
             "type": "strip",
@@ -219,9 +219,9 @@
             "num": "4",
             "tint": "c3",
             "width": "fill",
-            "min_width": "19mm",
+            "min-width": "19mm",
             "hidden": { "expr": "n < 4" },
-            "when": { "round": { "width": "100%", "min_width": 0 } }
+            "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
             "type": "strip",
@@ -230,9 +230,9 @@
             "num": "5",
             "tint": "c4",
             "width": "fill",
-            "min_width": "19mm",
+            "min-width": "19mm",
             "hidden": { "expr": "n < 5" },
-            "when": { "round": { "width": "100%", "min_width": 0 } }
+            "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
             "type": "strip",
@@ -241,9 +241,9 @@
             "num": "6",
             "tint": "c5",
             "width": "fill",
-            "min_width": "19mm",
+            "min-width": "19mm",
             "hidden": { "expr": "n < 6" },
-            "when": { "round": { "width": "100%", "min_width": 0 } }
+            "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
             "type": "strip",
@@ -252,9 +252,9 @@
             "num": "7",
             "tint": "c6",
             "width": "fill",
-            "min_width": "19mm",
+            "min-width": "19mm",
             "hidden": { "expr": "n < 7" },
-            "when": { "round": { "width": "100%", "min_width": 0 } }
+            "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
             "type": "strip",
@@ -263,9 +263,9 @@
             "num": "8",
             "tint": "c7",
             "width": "fill",
-            "min_width": "19mm",
+            "min-width": "19mm",
             "hidden": { "expr": "n < 8" },
-            "when": { "round": { "width": "100%", "min_width": 0 } }
+            "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
             "type": "strip",
@@ -274,9 +274,9 @@
             "num": "9",
             "tint": "c0",
             "width": "fill",
-            "min_width": "19mm",
+            "min-width": "19mm",
             "hidden": { "expr": "n < 9" },
-            "when": { "round": { "width": "100%", "min_width": 0 } }
+            "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
             "type": "strip",
@@ -285,9 +285,9 @@
             "num": "10",
             "tint": "c1",
             "width": "fill",
-            "min_width": "19mm",
+            "min-width": "19mm",
             "hidden": { "expr": "n < 10" },
-            "when": { "round": { "width": "100%", "min_width": 0 } }
+            "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
             "type": "strip",
@@ -296,9 +296,9 @@
             "num": "11",
             "tint": "c2",
             "width": "fill",
-            "min_width": "19mm",
+            "min-width": "19mm",
             "hidden": { "expr": "n < 11" },
-            "when": { "round": { "width": "100%", "min_width": 0 } }
+            "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
             "type": "strip",
@@ -307,9 +307,9 @@
             "num": "12",
             "tint": "c3",
             "width": "fill",
-            "min_width": "19mm",
+            "min-width": "19mm",
             "hidden": { "expr": "n < 12" },
-            "when": { "round": { "width": "100%", "min_width": 0 } }
+            "when": { "round": { "width": "100%", "min-width": 0 } }
           }
         ]
       },
@@ -351,7 +351,7 @@
             "height": "7mm",
             "justify": "center",
             "align": "center",
-            "style": { "border_width": "0.5mm", "border_radius": "1mm" },
+            "style": { "border-width": "0.5mm", "border-radius": "1mm" },
             "children": [
               { "type": "label", "text": { "$": "sel", "min": 1, "max": 12, "step": 1 } }
             ]
@@ -377,7 +377,7 @@
             "padding": "2mm",
             "disabled": { "$": "sok", "eq": 0 },
             "drag": { "x": { "set": "treble", "min": -10, "max": 10, "step": 1 } },
-            "on": { "drag_end": "treble.set" },
+            "on": { "drag-end": "treble.set" },
             "children": [
               {
                 "type": "box",
@@ -393,7 +393,7 @@
                 "width": "100%",
                 "height": "100%",
                 "at": [50, 50],
-                "style": { "stroke_color": "muted", "stroke_width": 1 },
+                "style": { "stroke-color": "muted", "stroke-width": 1 },
                 "points": [[50, 15], [50, 85]]
               },
               {

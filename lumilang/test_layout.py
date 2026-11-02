@@ -46,7 +46,7 @@ The documents are chosen to exercise the engine, not to look like screens:
                           which is why GEOMETRIES carries four densities
     layout_classes        one box per size class, a row that becomes a col on
                           a round panel, a patched pad and gap
-    layout_spacer         a spacer that grows, one capped by max_width, one with
+    layout_spacer         a spacer that grows, one capped by max-width, one with
                           a written width or height, in a row and a col
 
 There are no labels and no text anywhere in them. A label hugs its glyphs, so

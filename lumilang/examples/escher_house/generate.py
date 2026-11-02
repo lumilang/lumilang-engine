@@ -24,7 +24,7 @@ def rect(x0, y0, x1, y1, cls, hidden=None):
 
 def line(pts, cls, hidden=None, width=None):
     n = {"type": "line", "points": [P(x, y) for x, y in pts], "class": cls}
-    if width: n["style"] = {"stroke_width": width}
+    if width: n["style"] = {"stroke-width": width}
     if hidden is not None: n["hidden"] = hidden
     return n
 
@@ -103,24 +103,24 @@ def plaque(at, rows, pid=None, hidden=None):
     return n
 
 # ------------------------------------------------------------------ classes
-T = lambda tok: {"fill_color": tok}
-Ln = lambda tok: {"stroke_color": tok}
+fill_of = lambda token: {"fill-color": token}
+stroke_of = lambda token: {"stroke-color": token}
 CLASSES = {
     # lithograph tones: w white, m light grey, o mid, k black (fills); l* the same for lines
-    "w": T("fg"), "m": T("muted"), "o": T("outline"), "k": T("bg"), "s3": T("surface_3"),
-    "lw": Ln("fg"), "lm": Ln("muted"), "lo": Ln("outline"),
+    "w": fill_of("fg"), "m": fill_of("muted"), "o": fill_of("outline"), "k": fill_of("bg"), "s3": fill_of("surface-3"),
+    "lw": stroke_of("fg"), "lm": stroke_of("muted"), "lo": stroke_of("outline"),
     # quiet silhouettes of the other view's devices
-    "qw": T("outline"), "qm": T("surface_3"), "qo": T("surface_2"), "qs3": T("surface_2"), "qk": T("surface_1"),
-    "qlw": Ln("outline"), "qlm": Ln("surface_3"), "qlo": Ln("surface_2"),
+    "qw": fill_of("outline"), "qm": fill_of("surface-3"), "qo": fill_of("surface-2"), "qs3": fill_of("surface-2"), "qk": fill_of("surface-1"),
+    "qlw": stroke_of("outline"), "qlm": stroke_of("surface-3"), "qlo": stroke_of("surface-2"),
     # tessellation
-    "t1": T("surface_1"), "t3": T("surface_3"),
-    "hatch": {"stroke_color": "outline", "stroke_width": 1},
-    "hatchw": {"stroke_color": "muted", "stroke_width": 1},
-    "hatchk": {"stroke_color": "bg", "stroke_width": 1},
-    "fe": {"stroke_color": "light"}, "he": {"fill_color": "light"},
-    "fh": {"stroke_color": "heat"}, "hh": {"fill_color": "heat"},
-    "cable": {"stroke_color": "fg", "stroke_width": 2},
-        "plq": {"background_color": "bg", "border_color": "outline", "border_width": 1,
+    "t1": fill_of("surface-1"), "t3": fill_of("surface-3"),
+    "hatch": {"stroke-color": "outline", "stroke-width": 1},
+    "hatchw": {"stroke-color": "muted", "stroke-width": 1},
+    "hatchk": {"stroke-color": "bg", "stroke-width": 1},
+    "fe": {"stroke-color": "light"}, "he": {"fill-color": "light"},
+    "fh": {"stroke-color": "heat"}, "hh": {"fill-color": "heat"},
+    "cable": {"stroke-color": "fg", "stroke-width": 2},
+        "plq": {"background-color": "bg", "border-color": "outline", "border-width": 1,
             "padding": 1},
     "v": {"font": "label", "color": "fg"},
     "u": {"font": "caption", "color": "muted"},
@@ -128,16 +128,16 @@ CLASSES = {
     "ht_ok": {"font": "title", "color": "ok"}, "ht_bad": {"font": "title", "color": "danger"},
     "hs_ok": {"font": "caption", "color": "ok"}, "hs_bad": {"font": "caption", "color": "danger"},
     "hnum": {"font": "numeral", "color": "fg"},
-    "hero": {"background_color": "bg", "border_width": 2, "border_color": "fg"},
-    "hero_ok": {"border_color": "ok"}, "hero_bad": {"border_color": "danger"},
-    "tab": {"background_color": "bg", "border_color": "outline", "border_width": 1,
-            "while": [{"state": "pressed", "background_color": "surface_3"}]},
-    "tab_on": {"background_color": "fg", "border_color": "fg"},
+    "hero": {"background-color": "bg", "border-width": 2, "border-color": "fg"},
+    "hero_ok": {"border-color": "ok"}, "hero_bad": {"border-color": "danger"},
+    "tab": {"background-color": "bg", "border-color": "outline", "border-width": 1,
+            "while": [{"state": "pressed", "background-color": "surface-3"}]},
+    "tab_on": {"background-color": "fg", "border-color": "fg"},
     "tabt": {"font": "body", "color": "muted"},
     "tabt_on": {"font": "body", "color": "bg"},
-    "wheel": {"background_color": "bg", "border_color": "fg", "border_width": 3, "border_radius": 60},
-    "qwheel": {"background_color": "bg", "border_color": "outline", "border_width": 3, "border_radius": 60},
-    "bayl": {"stroke_color": "muted", "stroke_width": 1},
+    "wheel": {"background-color": "bg", "border-color": "fg", "border-width": 3, "border-radius": 60},
+    "qwheel": {"background-color": "bg", "border-color": "outline", "border-width": 3, "border-radius": 60},
+    "bayl": {"stroke-color": "muted", "stroke-width": 1},
 }
 
 # ------------------------------------------------------------------ backdrop: tumbling-block tessellation
@@ -439,6 +439,6 @@ root = [
 
 doc = {"lumilang": 1, "id": "escher_house", "classes": CLASSES,
        "root": {"type": "box", "id": "scene", "width": "fill", "height": "fill", "padding": 0,
-                "style": {"background_color": "bg"}, "children": root}}
+                "style": {"background-color": "bg"}, "children": root}}
 
 __name__ == "__main__" and sys.exit(_art.house(__file__, lambda: doc))

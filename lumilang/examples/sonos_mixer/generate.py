@@ -34,17 +34,17 @@ TINTS = ("accent", "ok", "warn", "danger", "cool", "shade", "water", "grass")
 PLAY, PAUSE = "\uf04b", "\uf04c"   # the icon face's play and pause
 
 CLASSES = {
-    "panel": {"background_color": "surface_1", "border_radius": "1.5mm", "padding": "1mm"},
-    "key": {"background_color": "surface_2", "border_radius": "1mm", "color": "fg",
-            "while": [{"state": "pressed", "background_color": "surface_3"},
-                      {"state": "checked", "background_color": "accent_container", "color": "on_accent_container"},
-                      {"state": "disabled", "color": "muted", "background_opacity": 40}]},
+    "panel": {"background-color": "surface-1", "border-radius": "1.5mm", "padding": "1mm"},
+    "key": {"background-color": "surface-2", "border-radius": "1mm", "color": "fg",
+            "while": [{"state": "pressed", "background-color": "surface-3"},
+                      {"state": "checked", "background-color": "accent-container", "color": "on-accent-container"},
+                      {"state": "disabled", "color": "muted", "background-opacity": 40}]},
     "glyph": {"font": "icon"},
-    "cap": {"background_color": "surface_3", "gradient_to": "surface_1", "gradient_direction": "to_bottom",
-            "border_width": 1, "border_color": "outline", "border_radius": "1mm",
-            "while": [{"state": "dragging", "border_color": "accent"}, {"state": "disabled", "opacity": 40}]},
-    "slot": {"background_color": "bg", "border_width": 1, "border_color": "outline", "border_radius": "0.6mm"},
-    **{f"c{k}": {"border_color": t} for k, t in enumerate(TINTS)},
+    "cap": {"background-color": "surface-3", "gradient-to": "surface-1", "gradient-direction": "to-bottom",
+            "border-width": 1, "border-color": "outline", "border-radius": "1mm",
+            "while": [{"state": "dragging", "border-color": "accent"}, {"state": "disabled", "opacity": 40}]},
+    "slot": {"background-color": "bg", "border-width": 1, "border-color": "outline", "border-radius": "0.6mm"},
+    **{f"c{index}": {"border-color": tint} for index, tint in enumerate(TINTS)},
 }
 
 
@@ -82,8 +82,8 @@ def fader():
     ]
     root = {"_doc": "The padding is half the cap's height, so the cap's centre reaches both ends of the slot.",
             "type": "box", "width": "fill", "height": "fill", "padding": "2mm", "disabled": {"expr": "off"},
-            "drag": {"y": {"set": "v", "min": 0, "max": 100, "step": 1, "direction": "to_top"}},
-            "on": {"drag_end": "v.set"}, "children": kids}
+            "drag": {"y": {"set": "v", "min": 0, "max": 100, "step": 1, "direction": "to-top"}},
+            "on": {"drag-end": "v.set"}, "children": kids}
     return {"params": {"off": 0}, "root": root}
 
 
@@ -92,18 +92,18 @@ def strip():
     off = {"$": "ok", "eq": 0}
     pick = key("pick", "7mm", {"type": "label", "text": {"param": "num"}}, {"set": {"/sel": {"expr": "k"}}, "emit": "/sel"},
                cls=["key", {"param": "tint"}], checked={"expr": "/sel == k"},
-               style={"border_width": "0.5mm",
-                      "while": [{"state": "checked", "background_color": "accent", "color": "on_accent"}]})
+               style={"border-width": "0.5mm",
+                      "while": [{"state": "checked", "background-color": "accent", "color": "on-accent"}]})
     side = {"type": "col", "height": "fill", "gap": "2mm", "justify": "end", "when": {"round": {"justify": "center"}},
             "children": [{**pick, "when": {"round": {"hidden": True}}}, {**play_key("play", "7mm"), "disabled": off}]}
     return {"params": {"k": None, "num": None, "tint": None}, "root": {
         "type": "col", "class": "panel", "height": "fill", "gap": "0.5mm", "when": {"round": {"padding": "0.5mm"}},
         "checked": {"expr": "/sel == k"}, "disabled": off,
-        "style": {"border_width": 1, "border_color": "surface_1",
-                  "while": [{"state": "checked", "border_color": "accent"},
-                            {"state": "disabled", "background_opacity": 40}]},
+        "style": {"border-width": 1, "border-color": "surface-1",
+                  "while": [{"state": "checked", "border-color": "accent"},
+                            {"state": "disabled", "background-opacity": 40}]},
         "children": [
-            {"type": "label", "width": "fill", "text": {"$": "name"}, "style": {"font": "label", "text_align": "center"}},
+            {"type": "label", "width": "fill", "text": {"$": "name"}, "style": {"font": "label", "text-align": "center"}},
             {"type": "row", "width": "fill", "height": "fill", "gap": "2mm",
              "children": [{"type": "fader", "id": "vol", "off": {"expr": "ok == 0"}}, side]}]}}
 
@@ -114,17 +114,17 @@ def treble(off):
            "at": {"x": {"expr": "(treble + 10) * 5", "ease": {}}, "y": 50}}
     track = {"type": "box", "id": "track", "class": "slot", "width": "100%", "height": "1.2mm", "at": [50, 50]}
     centre = {"type": "line", "id": "mid", "width": "100%", "height": "100%", "at": [50, 50],
-              "style": {"stroke_color": "muted", "stroke_width": 1}, "points": [[50, 15], [50, 85]]}
+              "style": {"stroke-color": "muted", "stroke-width": 1}, "points": [[50, 15], [50, 85]]}
     return {"type": "box", "id": "treble", "width": "fill", "height": "7mm", "padding": "2mm", "disabled": off,
             "drag": {"x": {"set": "treble", "min": -10, "max": 10, "step": 1}},
-            "on": {"drag_end": "treble.set"}, "children": [track, centre, cap]}
+            "on": {"drag-end": "treble.set"}, "children": [track, centre, cap]}
 
 
 def detail():
     """The selected speaker: its colour and number, name, treble and a larger play/pause."""
     off = {"$": "sok", "eq": 0}
     badge = {"type": "row", "class": sel_tint(), "width": "7mm", "height": "7mm", "justify": "center",
-             "align": "center", "style": {"border_width": "0.5mm", "border_radius": "1mm"},
+             "align": "center", "style": {"border-width": "0.5mm", "border-radius": "1mm"},
              "children": [{"type": "label", "text": {"$": "sel", "min": 1, "max": SLOTS, "step": 1}}]}
     return {"type": "row", "class": "panel", "width": "fill", "gap": "1.5mm", "align": "center", "children": [
         badge,
@@ -140,11 +140,11 @@ def detail():
 
 
 def build_doc():
-    strips = [{"type": "strip", "id": f"s{k}", "k": k, "num": str(k), "tint": tint(k), "width": "fill",
-               "min_width": STRIP_MIN, "hidden": {"expr": f"n < {k}"},
-               "when": {"round": {"width": "100%", "min_width": 0}}} for k in range(1, SLOTS + 1)]
+    strips = [{"type": "strip", "id": f"s{slot}", "k": slot, "num": str(slot), "tint": tint(slot), "width": "fill",
+               "min-width": STRIP_MIN, "hidden": {"expr": f"n < {slot}"},
+               "when": {"round": {"width": "100%", "min-width": 0}}} for slot in range(1, SLOTS + 1)]
     bank = {"type": "row", "id": "bank", "width": "fill", "height": "fill", "gap": "1.5mm",
-            "scroll": "x", "scroll_snap": "child", "children": strips}
+            "scroll": "x", "scroll-snap": "child", "children": strips}
     root = {"type": "col", "width": "fill", "height": "fill", "padding": "1.5mm", "gap": "1.5mm",
             "children": [bank, detail()],
             "when": {"compact": {"padding": "1mm", "gap": "1mm"}, "round": {"padding": "3mm"}}}

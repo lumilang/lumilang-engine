@@ -521,29 +521,29 @@ static const struct {
     const char *key;
     value_class_t class;
 } KEY_CLASSES[] = {
-    { "width", CLASS_SIZE }, { "height", CLASS_SIZE }, { "min_width", CLASS_SIZE }, { "max_width", CLASS_SIZE },
-    { "min_height", CLASS_SIZE }, { "max_height", CLASS_SIZE },
-    { "gap", CLASS_LENGTH }, { "padding", CLASS_LENGTH }, { "radius", CLASS_LENGTH }, { "border_width", CLASS_LENGTH },
-    { "border_radius", CLASS_LENGTH }, { "stroke_width", CLASS_LENGTH }, { "arc_width", CLASS_LENGTH },
-    { "scale_width", CLASS_LENGTH }, { "scale_tick_length", CLASS_LENGTH }, { "route_gap", CLASS_LENGTH },
+    { "width", CLASS_SIZE }, { "height", CLASS_SIZE }, { "min-width", CLASS_SIZE }, { "max-width", CLASS_SIZE },
+    { "min-height", CLASS_SIZE }, { "max-height", CLASS_SIZE },
+    { "gap", CLASS_LENGTH }, { "padding", CLASS_LENGTH }, { "radius", CLASS_LENGTH }, { "border-width", CLASS_LENGTH },
+    { "border-radius", CLASS_LENGTH }, { "stroke-width", CLASS_LENGTH }, { "arc-width", CLASS_LENGTH },
+    { "scale-width", CLASS_LENGTH }, { "scale-tick-length", CLASS_LENGTH }, { "route-gap", CLASS_LENGTH },
     { "count", CLASS_COUNT }, { "columns", CLASS_COUNT }, { "decimals", CLASS_COUNT }, { "from", CLASS_COUNT },
-    { "to", CLASS_COUNT }, { "grow", CLASS_COUNT }, { "span", CLASS_COUNT }, { "max_length", CLASS_COUNT },
-    { "max_lines", CLASS_COUNT }, { "min_length", CLASS_COUNT }, { "scale_ticks", CLASS_COUNT },
-    { "scale_major_every", CLASS_COUNT }, { "limit", CLASS_COUNT }, { "lumilang", CLASS_COUNT },
+    { "to", CLASS_COUNT }, { "grow", CLASS_COUNT }, { "span", CLASS_COUNT }, { "max-length", CLASS_COUNT },
+    { "max-lines", CLASS_COUNT }, { "min-length", CLASS_COUNT }, { "scale-ticks", CLASS_COUNT },
+    { "scale-major-every", CLASS_COUNT }, { "limit", CLASS_COUNT }, { "lumilang", CLASS_COUNT },
     { "value", CLASS_NUMBER }, { "min", CLASS_NUMBER }, { "max", CLASS_NUMBER }, { "needle", CLASS_NUMBER },
     { "step", CLASS_NUMBER }, { "angle", CLASS_NUMBER }, { "pitch", CLASS_NUMBER }, { "opacity", CLASS_NUMBER },
-    { "background_opacity", CLASS_NUMBER }, { "x", CLASS_NUMBER }, { "y", CLASS_NUMBER }, { "rotate", CLASS_NUMBER },
-    { "background_color", CLASS_COLOUR }, { "color", CLASS_COLOUR }, { "border_color", CLASS_COLOUR },
-    { "fill_color", CLASS_COLOUR }, { "stroke_color", CLASS_COLOUR }, { "track_color", CLASS_COLOUR },
-    { "arc_color", CLASS_COLOUR }, { "scale_color", CLASS_COLOUR }, { "gradient_to", CLASS_COLOUR },
+    { "background-opacity", CLASS_NUMBER }, { "x", CLASS_NUMBER }, { "y", CLASS_NUMBER }, { "rotate", CLASS_NUMBER },
+    { "background-color", CLASS_COLOUR }, { "color", CLASS_COLOUR }, { "border-color", CLASS_COLOUR },
+    { "fill-color", CLASS_COLOUR }, { "stroke-color", CLASS_COLOUR }, { "track-color", CLASS_COLOUR },
+    { "arc-color", CLASS_COLOUR }, { "scale-color", CLASS_COLOUR }, { "gradient-to", CLASS_COLOUR },
     { "tint", CLASS_COLOUR },
     { "hidden", CLASS_FLAG }, { "disabled", CLASS_FLAG }, { "checked", CLASS_FLAG }, { "wrap", CLASS_FLAG },
-    { "cache", CLASS_FLAG }, { "clip", CLASS_FLAG }, { "scale_labels", CLASS_FLAG }, { "arc_knob", CLASS_FLAG },
+    { "cache", CLASS_FLAG }, { "clip", CLASS_FLAG }, { "scale-labels", CLASS_FLAG }, { "arc-knob", CLASS_FLAG },
     { "text", CLASS_TEXT }, { "alt", CLASS_TEXT }, { "placeholder", CLASS_TEXT }, { "id", CLASS_TEXT },
     { "src", CLASS_TEXT }, { "reserve", CLASS_TEXT },
     { "align", CLASS_ENUM }, { "justify", CLASS_ENUM }, { "fit", CLASS_ENUM }, { "kind", CLASS_ENUM },
-    { "scroll", CLASS_ENUM }, { "text_align", CLASS_ENUM }, { "text_overflow", CLASS_ENUM }, { "font", CLASS_ENUM },
-    { "scroll_snap", CLASS_ENUM }, { "touch_action", CLASS_ENUM }, { "arc_mode", CLASS_ENUM },
+    { "scroll", CLASS_ENUM }, { "text-align", CLASS_ENUM }, { "text-overflow", CLASS_ENUM }, { "font", CLASS_ENUM },
+    { "scroll-snap", CLASS_ENUM }, { "touch-action", CLASS_ENUM }, { "arc-mode", CLASS_ENUM },
     { "at", CLASS_AT }, { "points", CLASS_POINTS }, { "style", CLASS_STYLE }, { "children", CLASS_CHILDREN },
     { "expr", CLASS_EXPRESSION }, { "type", CLASS_TYPE }, { "position", CLASS_VECTOR }, { "size", CLASS_VECTOR },
     { "camera", CLASS_CAMERA }, { "drag", CLASS_DRAG }, { "on", CLASS_ACTION },
@@ -555,9 +555,9 @@ static const char *const NODE_TYPES[] = {
     "does_not_exist", "",
 };
 static const char *const CONTAINER_TYPES[] = { "box", "row", "col", "repeat", "shapes", "button" };
-static const char *const COLOUR_TOKENS[] = { "bg", "surface_1", "fg", "accent", "on_accent", "muted", "danger",
+static const char *const COLOUR_TOKENS[] = { "bg", "surface-1", "fg", "accent", "on-accent", "muted", "danger",
                                              "light", "shade", "#000000", "#ffffff", "#12345", "#gggggg", "red" };
-static const char *const ENUM_WORDS[] = { "start", "center", "end", "space_between", "contain", "cover", "fill",
+static const char *const ENUM_WORDS[] = { "start", "center", "end", "space-between", "contain", "cover", "fill",
                                           "none", "text", "password", "pin", "number", "select", "segmented", "x",
                                           "y", "both", "ellipsis", "clip", "caption", "body", "title", "numeral",
                                           "display", "icon", "bogus" };
@@ -756,7 +756,7 @@ static value_t *generate_points(const survey_t *survey, int depth)
 
 static value_t *generate_style(const survey_t *survey, int depth)
 {
-    static const char *const KEYS[] = { "background_color", "color", "border_width", "border_color", "border_radius",
+    static const char *const KEYS[] = { "background-color", "color", "border-width", "border-color", "border-radius",
                                         "font", "opacity", "padding", "gap", "width", "height", "clip", "tint" };
     value_t *style = value_new(VALUE_OBJECT);
     for (size_t count = 1 + random_below(4); count; count--) {
@@ -800,7 +800,7 @@ static value_t *generate_action(const survey_t *survey, int depth)
     (void) depth;
     value_t *set = generate_wrapped(generate_name(survey), generate_edge_number());
     value_t *action = random_percent(50) ? value_text(VALUE_STRING, "press.verb") : generate_wrapped("set", set);
-    return generate_wrapped(PICK(((const char *const[]) { "press", "tap", "change", "hold", "drag_end" })), action);
+    return generate_wrapped(PICK(((const char *const[]) { "press", "tap", "change", "hold", "drag-end" })), action);
 }
 
 static value_t *generate_any(const survey_t *survey, int depth)

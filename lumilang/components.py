@@ -34,7 +34,7 @@ def axis(count, *, orientation="h", tick_len="4mm", length="fill",
     Each tick is a `line` whose own box is `tick_len` along the axis and a
     hairline across it; `points` draws a straight stroke across that box
     (SPEC.md's "a line's shape is the node's, its stroke is the class's" -
-    `style` names a class carrying `stroke_color`/`stroke_width` if the caller wants
+    `style` names a class carrying `stroke-color`/`stroke-width` if the caller wants
     one, and the renderer's own default (`outline`, 2px) otherwise).
     `justify: between` is the layout half of the job: it spaces `count`
     fixed-size ticks evenly across whatever width/height the container gets,
@@ -66,7 +66,7 @@ def axis(count, *, orientation="h", tick_len="4mm", length="fill",
         "type": "row" if horizontal else "col",
         "width": length if horizontal else "hug",
         "height": "hug" if horizontal else length,
-        "align": "center", "justify": "space_between",
+        "align": "center", "justify": "space-between",
         "children": [tick() for _ in range(count)],
     }
 
@@ -137,7 +137,7 @@ def tank(*, value, w=None, h=None, capacity=1.0, points=8, amplitude=4,
     this component's only real caller): one `polygon` (UI-50) - two
     literal bottom corners plus an `each`-generated wave along the top
     (UI-43) - that ripples every frame off `tick`, filled by the resolved
-    class's own `fill_color`, inside a `box` a border style can outline
+    class's own `fill-color`, inside a `box` a border style can outline
     (issue #774 calls for a separate, ordinary stroked shape for the tank's
     own outline; a bordered container is the same idea for one fewer widget
     - `style` is that border's class).

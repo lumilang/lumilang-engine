@@ -3,42 +3,42 @@
   "id": "hac_material_light_tone",
   "classes": {
     "m_tile": {
-      "background_color": "surface_1",
-      "border_radius": "3mm",
+      "background-color": "surface-1",
+      "border-radius": "3mm",
       "while": [
         {
           "state": "checked",
-          "background_color": "surface_2",
-          "border_radius": "8mm",
+          "background-color": "surface-2",
+          "border-radius": "8mm",
           "duration": 250
         },
-        { "state": "pressed", "background_color": "surface_3" }
+        { "state": "pressed", "background-color": "surface-3" }
       ]
     },
     "m_card": {
-      "background_color": "surface_1",
-      "border_radius": "6mm",
+      "background-color": "surface-1",
+      "border-radius": "6mm",
       "padding": "2mm",
       "align": "start"
     },
     "m_icobtn": {
       "width": "9mm",
       "height": "9mm",
-      "border_radius": "4.5mm",
+      "border-radius": "4.5mm",
       "align": "center",
       "justify": "center",
-      "background_color": "surface_3",
+      "background-color": "surface-3",
       "while": [
         {
           "state": "checked",
-          "background_color": "surface_1",
-          "border_radius": "3mm",
+          "background-color": "surface-1",
+          "border-radius": "3mm",
           "duration": 250
         },
         {
           "state": "pressed",
-          "background_color": "outline",
-          "border_radius": "2mm",
+          "background-color": "outline",
+          "border-radius": "2mm",
           "duration": 0
         }
       ]
@@ -46,23 +46,23 @@
     "m_seg": {
       "height": "9mm",
       "width": "fill",
-      "border_radius": "2mm",
+      "border-radius": "2mm",
       "align": "center",
       "justify": "center",
-      "background_color": "surface_3",
+      "background-color": "surface-3",
       "color": "fg",
       "while": [
         {
           "state": "checked",
-          "background_color": "accent",
-          "color": "on_accent",
-          "border_radius": "4mm",
+          "background-color": "accent",
+          "color": "on-accent",
+          "border-radius": "4mm",
           "duration": 200
         },
         {
           "state": "pressed",
-          "background_color": "outline",
-          "border_radius": "1mm",
+          "background-color": "outline",
+          "border-radius": "1mm",
           "duration": 0
         }
       ]
@@ -92,7 +92,7 @@
             "text": "The level tile beside a connected Warm/Day/Cool group and colour chips that square off when picked.",
             "style": { "font": "caption", "color": "fg" },
             "width": "fill",
-            "max_lines": 2
+            "max-lines": 2
           },
           {
             "type": "row",
@@ -136,20 +136,20 @@
                                     "min": 1,
                                     "max": 100,
                                     "step": 1,
-                                    "direction": "to_top",
+                                    "direction": "to-top",
                                     "travel": "24mm"
                                   },
                                   "mode": "relative",
                                   "pressed": "lta.held"
                                 },
-                                "on": { "drag_end": "lta.lvl" },
+                                "on": { "drag-end": "lta.lvl" },
                                 "style": {
                                   "clip": true,
                                   "while": [
                                     {
                                       "$": "lta.held",
                                       "eq": 1,
-                                      "border_radius": "5mm",
+                                      "border-radius": "5mm",
                                       "duration": 120
                                     }
                                   ]
@@ -166,7 +166,7 @@
                                       [100, { "expr": "100 - lta.lvl * lta.on" }],
                                       [100, 100]
                                     ],
-                                    "style": { "fill_color": "light" }
+                                    "style": { "fill-color": "light" }
                                   },
                                   {
                                     "type": "col",
@@ -208,8 +208,8 @@
                                         "align": "start",
                                         "width": "hug",
                                         "style": {
-                                          "background_color": "surface_1",
-                                          "border_radius": "3mm",
+                                          "background-color": "surface-1",
+                                          "border-radius": "3mm",
                                           "padding": "1.5mm"
                                         },
                                         "children": [
@@ -335,20 +335,20 @@
                                       "tap": { "set": { "lta.hue": 0 }, "emit": "lta.colour" }
                                     },
                                     "style": {
-                                      "background_color": "light",
-                                      "border_radius": "4mm",
-                                      "border_color": "fg",
-                                      "border_width": 0,
+                                      "background-color": "light",
+                                      "border-radius": "4mm",
+                                      "border-color": "fg",
+                                      "border-width": 0,
                                       "while": [
                                         {
                                           "state": "checked",
-                                          "border_radius": "2mm",
-                                          "border_color": "fg",
+                                          "border-radius": "2mm",
+                                          "border-color": "fg",
                                           "duration": 200
                                         },
                                         {
                                           "state": "pressed",
-                                          "border_radius": "1mm",
+                                          "border-radius": "1mm",
                                           "duration": 0
                                         }
                                       ]
@@ -364,20 +364,20 @@
                                       "tap": { "set": { "lta.hue": 1 }, "emit": "lta.colour" }
                                     },
                                     "style": {
-                                      "background_color": "heat",
-                                      "border_radius": "4mm",
-                                      "border_color": "fg",
-                                      "border_width": 0,
+                                      "background-color": "heat",
+                                      "border-radius": "4mm",
+                                      "border-color": "fg",
+                                      "border-width": 0,
                                       "while": [
                                         {
                                           "state": "checked",
-                                          "border_radius": "2mm",
-                                          "border_color": "fg",
+                                          "border-radius": "2mm",
+                                          "border-color": "fg",
                                           "duration": 200
                                         },
                                         {
                                           "state": "pressed",
-                                          "border_radius": "1mm",
+                                          "border-radius": "1mm",
                                           "duration": 0
                                         }
                                       ]
@@ -393,20 +393,20 @@
                                       "tap": { "set": { "lta.hue": 2 }, "emit": "lta.colour" }
                                     },
                                     "style": {
-                                      "background_color": "cool",
-                                      "border_radius": "4mm",
-                                      "border_color": "fg",
-                                      "border_width": 0,
+                                      "background-color": "cool",
+                                      "border-radius": "4mm",
+                                      "border-color": "fg",
+                                      "border-width": 0,
                                       "while": [
                                         {
                                           "state": "checked",
-                                          "border_radius": "2mm",
-                                          "border_color": "fg",
+                                          "border-radius": "2mm",
+                                          "border-color": "fg",
                                           "duration": 200
                                         },
                                         {
                                           "state": "pressed",
-                                          "border_radius": "1mm",
+                                          "border-radius": "1mm",
                                           "duration": 0
                                         }
                                       ]
@@ -460,20 +460,20 @@
                                     "min": 1,
                                     "max": 100,
                                     "step": 1,
-                                    "direction": "to_top",
+                                    "direction": "to-top",
                                     "travel": "24mm"
                                   },
                                   "mode": "relative",
                                   "pressed": "ltb.held"
                                 },
-                                "on": { "drag_end": "ltb.lvl" },
+                                "on": { "drag-end": "ltb.lvl" },
                                 "style": {
                                   "clip": true,
                                   "while": [
                                     {
                                       "$": "ltb.held",
                                       "eq": 1,
-                                      "border_radius": "5mm",
+                                      "border-radius": "5mm",
                                       "duration": 120
                                     }
                                   ]
@@ -490,7 +490,7 @@
                                       [100, { "expr": "100 - ltb.lvl * ltb.on" }],
                                       [100, 100]
                                     ],
-                                    "style": { "fill_color": "light" }
+                                    "style": { "fill-color": "light" }
                                   },
                                   {
                                     "type": "col",
@@ -532,8 +532,8 @@
                                         "align": "start",
                                         "width": "hug",
                                         "style": {
-                                          "background_color": "surface_1",
-                                          "border_radius": "3mm",
+                                          "background-color": "surface-1",
+                                          "border-radius": "3mm",
                                           "padding": "1.5mm"
                                         },
                                         "children": [
@@ -659,20 +659,20 @@
                                       "tap": { "set": { "ltb.hue": 0 }, "emit": "ltb.colour" }
                                     },
                                     "style": {
-                                      "background_color": "light",
-                                      "border_radius": "4mm",
-                                      "border_color": "fg",
-                                      "border_width": 0,
+                                      "background-color": "light",
+                                      "border-radius": "4mm",
+                                      "border-color": "fg",
+                                      "border-width": 0,
                                       "while": [
                                         {
                                           "state": "checked",
-                                          "border_radius": "2mm",
-                                          "border_color": "fg",
+                                          "border-radius": "2mm",
+                                          "border-color": "fg",
                                           "duration": 200
                                         },
                                         {
                                           "state": "pressed",
-                                          "border_radius": "1mm",
+                                          "border-radius": "1mm",
                                           "duration": 0
                                         }
                                       ]
@@ -688,20 +688,20 @@
                                       "tap": { "set": { "ltb.hue": 1 }, "emit": "ltb.colour" }
                                     },
                                     "style": {
-                                      "background_color": "heat",
-                                      "border_radius": "4mm",
-                                      "border_color": "fg",
-                                      "border_width": 0,
+                                      "background-color": "heat",
+                                      "border-radius": "4mm",
+                                      "border-color": "fg",
+                                      "border-width": 0,
                                       "while": [
                                         {
                                           "state": "checked",
-                                          "border_radius": "2mm",
-                                          "border_color": "fg",
+                                          "border-radius": "2mm",
+                                          "border-color": "fg",
                                           "duration": 200
                                         },
                                         {
                                           "state": "pressed",
-                                          "border_radius": "1mm",
+                                          "border-radius": "1mm",
                                           "duration": 0
                                         }
                                       ]
@@ -717,20 +717,20 @@
                                       "tap": { "set": { "ltb.hue": 2 }, "emit": "ltb.colour" }
                                     },
                                     "style": {
-                                      "background_color": "cool",
-                                      "border_radius": "4mm",
-                                      "border_color": "fg",
-                                      "border_width": 0,
+                                      "background-color": "cool",
+                                      "border-radius": "4mm",
+                                      "border-color": "fg",
+                                      "border-width": 0,
                                       "while": [
                                         {
                                           "state": "checked",
-                                          "border_radius": "2mm",
-                                          "border_color": "fg",
+                                          "border-radius": "2mm",
+                                          "border-color": "fg",
                                           "duration": 200
                                         },
                                         {
                                           "state": "pressed",
-                                          "border_radius": "1mm",
+                                          "border-radius": "1mm",
                                           "duration": 0
                                         }
                                       ]

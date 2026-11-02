@@ -7,7 +7,7 @@ turned by a `drag` box, the round cookbook's third recipe.
 
 - **An arc is one widget.** The device draws its track, its swept part
   and its knob itself, so the arc costs one node however it is styled.
-  `arc_color` on the main and indicator parts colours the two strokes.
+  `arc-color` on the main and indicator parts colours the two strokes.
 - **A finger on the ring turns it.** A press in the arc's dead centre
   does nothing; a press on the ring brings the value to the finger, and
   a finger that leaves an end across the gap holds that end. Each move

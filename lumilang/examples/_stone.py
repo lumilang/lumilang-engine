@@ -52,8 +52,8 @@ def tones(mode):
 def ladder(mode):
     """The neutral tokens from the darkest to the lightest this mode draws: the tonal ladder reads the other way round on a
     light theme, so a stone picks its tones by rank, not by name."""
-    return (["bg", "surface_1", "surface_2", "surface_3", "outline", "muted", "fg"] if mode == "dark"
-            else ["fg", "muted", "outline", "surface_3", "surface_2", "bg", "surface_1"])
+    return (["bg", "surface-1", "surface-2", "surface-3", "outline", "muted", "fg"] if mode == "dark"
+            else ["fg", "muted", "outline", "surface-3", "surface-2", "bg", "surface-1"])
 
 
 def number(value):
@@ -83,11 +83,11 @@ def wall(children, ground):
 
 def pool(at, size, centre, ground, grain=0, seed=7):
     """A pool of light on a flat ground: a disc whose dithered radial ramp runs from `centre` to the ground's own token, so it
-    has no rim and no band. (`fill_glow` fades its alpha in a few coarse steps and shows rings below about 30 %.)"""
-    style = {"background_color": centre, "gradient_to": ground, "gradient_shape": "radial", "fill_dither": True,
-             "border_radius": CIRCLE}
+    has no rim and no band. (`fill-glow` fades its alpha in a few coarse steps and shows rings below about 30 %.)"""
+    style = {"background-color": centre, "gradient-to": ground, "gradient-shape": "radial", "fill-dither": True,
+             "border-radius": CIRCLE}
     if grain:
-        style.update(fill_grain=grain, fill_seed=seed)
+        style.update(**{"fill-grain": grain}, **{"fill-seed": seed})
     return {"type": "box", "at": [round(at[0], 1), round(at[1], 1)], "width": size, "height": size, "padding": 0, "style": style, "_pool": True}
 
 
@@ -361,18 +361,18 @@ def slate(light=None, panel=DEFAULT_PANEL, seed=11, mode="dark", columns=6, rows
         for _ in range(cleft_lines):   # cleft lines through the slab, clipped to it by sampling its chord
             drawn += cleft_line(chance, outline, centre, turn, light, panel)
     drawn = [shape for shape in drawn if shape]
-    classes = {"flag_0": {"fill_color": ranks[rung], "opacity": 80, "_ink": 100}, "flag_1": {"fill_color": ranks[rung], "opacity": 92},
-               "flag_2": {"fill_color": ranks[rung + 1], "opacity": 80}, "flag_3": {"fill_color": ranks[rung + 1], "opacity": 92},
-               "flag_4": {"fill_color": ranks[rung + 2], "opacity": 84}}
+    classes = {"flag_0": {"fill-color": ranks[rung], "opacity": 80, "_ink": 100}, "flag_1": {"fill-color": ranks[rung], "opacity": 92},
+               "flag_2": {"fill-color": ranks[rung + 1], "opacity": 80}, "flag_3": {"fill-color": ranks[rung + 1], "opacity": 92},
+               "flag_4": {"fill-color": ranks[rung + 2], "opacity": 84}}
     classes.update({
-        "flag_shadow": {"fill_color": shade, "opacity": 40, "_ink": 100},
-        "bevel": {"stroke_color": lit, "stroke_width": "0.25mm", "opacity": 22},
-        "cleft_dark": {"stroke_color": shade, "stroke_width": "0.22mm", "opacity": 24, "_ink": 100},
-        "cleft_lit": {"stroke_color": lit, "stroke_width": "0.22mm", "opacity": 12}})
-    base = {"background_color": ranks[0], "fill_grain": 5, "fill_seed": seed}
+        "flag_shadow": {"fill-color": shade, "opacity": 40, "_ink": 100},
+        "bevel": {"stroke-color": lit, "stroke-width": "0.25mm", "opacity": 22},
+        "cleft_dark": {"stroke-color": shade, "stroke-width": "0.22mm", "opacity": 24, "_ink": 100},
+        "cleft_lit": {"stroke-color": lit, "stroke-width": "0.22mm", "opacity": 12}})
+    base = {"background-color": ranks[0], "fill-grain": 5, "fill-seed": seed}
     sheen = pool((50 + 30 * light.toward_x, 50 + 30 * light.toward_y), "100%", ranks[rung + 2], ranks[0], grain=3, seed=seed)
     return finish(Recipe(wall([sheen, group(drawn)], base), classes), ink,
-                  {"background_color": "bg", "fill_grain": 3, "fill_seed": seed})
+                  {"background-color": "bg", "fill-grain": 3, "fill-seed": seed})
 
 
 def clip_chord(polygon, through, direction):
@@ -434,14 +434,14 @@ def terrazzo(light=None, panel=DEFAULT_PANEL, small=120, large=34, seed=5, mode=
         strips += [divider(where, axis, (0, 0), "brass"), divider(where, axis, (away[0] * -1.6, away[1] * -1.6), "brass_lit"),
                    divider(where, axis, (away[0] * 1.6, away[1] * 1.6), "brass_shade")]
     classes = {
-        "chip_a": {"background_color": palette[0], "fill_color": palette[0], "opacity": 62, "border_radius": "0.3mm", "_ink": 100},
-        "chip_b": {"background_color": palette[1], "fill_color": palette[1], "opacity": 70, "border_radius": "0.3mm", "_ink": 100},
-        "chip_c": {"background_color": palette[2], "fill_color": palette[2], "opacity": 60, "border_radius": "0.3mm"},
-        "chip_d": {"background_color": palette[3], "fill_color": palette[3], "opacity": 55, "border_radius": "0.3mm", "_ink": 100},
-        "brass": {"stroke_color": "light", "stroke_width": "0.7mm", "opacity": 75, "_ink": 100},
-        "brass_lit": {"stroke_color": lit, "stroke_width": "0.2mm", "opacity": 35},
-        "brass_shade": {"stroke_color": shade, "stroke_width": "0.3mm", "opacity": 45},
-        "gloss_wide": {"fill_color": lit, "opacity": 5}, "gloss_edge": {"fill_color": lit, "opacity": 4},
+        "chip_a": {"background-color": palette[0], "fill-color": palette[0], "opacity": 62, "border-radius": "0.3mm", "_ink": 100},
+        "chip_b": {"background-color": palette[1], "fill-color": palette[1], "opacity": 70, "border-radius": "0.3mm", "_ink": 100},
+        "chip_c": {"background-color": palette[2], "fill-color": palette[2], "opacity": 60, "border-radius": "0.3mm"},
+        "chip_d": {"background-color": palette[3], "fill-color": palette[3], "opacity": 55, "border-radius": "0.3mm", "_ink": 100},
+        "brass": {"stroke-color": "light", "stroke-width": "0.7mm", "opacity": 75, "_ink": 100},
+        "brass_lit": {"stroke-color": lit, "stroke-width": "0.2mm", "opacity": 35},
+        "brass_shade": {"stroke-color": shade, "stroke-width": "0.3mm", "opacity": 45},
+        "gloss_wide": {"fill-color": lit, "opacity": 5}, "gloss_edge": {"fill-color": lit, "opacity": 4},
     }
     glints = []
     if gloss:
@@ -452,9 +452,9 @@ def terrazzo(light=None, panel=DEFAULT_PANEL, small=120, large=34, seed=5, mode=
                        for along_sign, toward_sign in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
             return polygon(corners, name)
         glints = [band(22, 26, "gloss_wide"), band(22, 6, "gloss_edge")]
-    base = {"background_color": ranks[rung], "fill_grain": 9, "fill_seed": seed}
+    base = {"background-color": ranks[rung], "fill-grain": 9, "fill-seed": seed}
     return finish(Recipe(wall([group([chips, *fragments, *strips, *glints])], base), classes), ink,
-                  {"background_color": "bg", "fill_grain": 6, "fill_seed": seed})
+                  {"background-color": "bg", "fill-grain": 6, "fill-seed": seed})
 
 
 # ---------------------------------------------------------------- 4. marble: veins, cracks, cloud -----------------
@@ -542,15 +542,15 @@ def marble(light=None, panel=DEFAULT_PANEL, veins=5, branches=10, cracks=2, clou
         "type": "box", "class": {"expr": f"rand(i*7+{seed})<0.5", "then": "cloud_dim", "else": "cloud_pale"},
         "at": {"x": expression(f"10+80*rand(i*11+{seed})"), "y": expression(f"10+80*rand(i*17+{seed})")},
         "width": expression(f"(30+50*rand(i*23+{seed}))*1%"), "height": expression(f"(30+50*rand(i*23+{seed}))*1%")}]}
-    radial = {"gradient_shape": "radial", "fill_dither": True, "border_radius": CIRCLE, "background_opacity": 70}
+    radial = {"gradient-shape": "radial", "fill-dither": True, "border-radius": CIRCLE, "background-opacity": 70}
     classes = {
-        "vein_halo": {"fill_color": "fg", "opacity": 9}, "vein_core": {"fill_color": "fg", "opacity": 46, "_ink": 100},
-        "crack": {"stroke_color": shade, "stroke_width": "0.2mm", "opacity": 48, "_ink": 100}, "crack_lit": {"stroke_color": lit, "stroke_width": "0.3mm", "opacity": 90},
-        "cloud_dim": {"background_color": ranks[rung - 1], "gradient_to": ranks[rung], **radial, "background_opacity": 85},
-        "cloud_pale": {"background_color": ranks[rung + 1], "gradient_to": ranks[rung], **radial, "background_opacity": 85},
+        "vein_halo": {"fill-color": "fg", "opacity": 9}, "vein_core": {"fill-color": "fg", "opacity": 46, "_ink": 100},
+        "crack": {"stroke-color": shade, "stroke-width": "0.2mm", "opacity": 48, "_ink": 100}, "crack_lit": {"stroke-color": lit, "stroke-width": "0.3mm", "opacity": 90},
+        "cloud_dim": {"background-color": ranks[rung - 1], "gradient-to": ranks[rung], **radial, "background-opacity": 85},
+        "cloud_pale": {"background-color": ranks[rung + 1], "gradient-to": ranks[rung], **radial, "background-opacity": 85},
     }
-    base = {"background_color": ranks[rung], "fill_grain": 2, "fill_seed": seed}
-    return finish(Recipe(wall([mist, group(drawn)], base), classes), ink, {"background_color": "bg", "fill_grain": 2, "fill_seed": seed})
+    base = {"background-color": ranks[rung], "fill-grain": 2, "fill-seed": seed}
+    return finish(Recipe(wall([mist, group(drawn)], base), classes), ink, {"background-color": "bg", "fill-grain": 2, "fill-seed": seed})
 
 
 # ---------------------------------------------------------------- 5. plaque: cut into stone -----------------------
@@ -566,7 +566,7 @@ def plaque(light=None, panel=DEFAULT_PANEL, seed=9, mode="dark", rung=3, bevel_m
     flecks = repeat(specks, [{"type": "box", "class": {"expr": f"rand(k*19+{seed})<0.5", "then": "fleck_dark", "else": "fleck_pale"},
                               "at": {"x": expression(f"1+98*rand(k*59+{seed})"), "y": expression(f"1+98*rand(k*65+{seed})")},
                               "width": expression(f"(0.35+0.7*rand(k*31+{seed}))*1mm"), "height": expression(f"(0.3+0.5*rand(k*37+{seed}))*1mm")}])
-    base = {"background_color": ranks[rung], "fill_grain": 12, "fill_seed": seed}
+    base = {"background-color": ranks[rung], "fill-grain": 12, "fill-seed": seed}
     top, left = down(bevel_millimetres), across(bevel_millimetres)
     outer = [(0, 0), (100, 0), (100, 100), (0, 100)]
     inner = [(left, top), (100 - left, top), (100 - left, 100 - top), (left, 100 - top)]
@@ -575,10 +575,10 @@ def plaque(light=None, panel=DEFAULT_PANEL, seed=9, mode="dark", rung=3, bevel_m
                   polygon([outer[3], outer[2], inner[2], inner[3]], "chamfer_shade" if lit_top else "chamfer_lit"),
                   polygon([outer[0], inner[0], inner[3], outer[3]], "chamfer_lit" if lit_left else "chamfer_shade"),
                   polygon([outer[1], outer[2], inner[2], inner[1]], "chamfer_shade" if lit_left else "chamfer_lit")])
-    classes = {"fleck_dark": {"background_color": shade, "opacity": 50, "border_radius": 256, "_ink": 100},
-               "fleck_pale": {"background_color": lit, "opacity": 42, "border_radius": 256},
-               "chamfer_lit": {"fill_color": lit, "opacity": 30}, "chamfer_shade": {"fill_color": shade, "opacity": 45, "_ink": 100}}
-    return finish(Recipe(wall([group([flecks]), edge], base), classes), ink, {"background_color": "bg", "fill_grain": 12, "fill_seed": seed})
+    classes = {"fleck_dark": {"background-color": shade, "opacity": 50, "border-radius": 256, "_ink": 100},
+               "fleck_pale": {"background-color": lit, "opacity": 42, "border-radius": 256},
+               "chamfer_lit": {"fill-color": lit, "opacity": 30}, "chamfer_shade": {"fill-color": shade, "opacity": 45, "_ink": 100}}
+    return finish(Recipe(wall([group([flecks]), edge], base), classes), ink, {"background-color": "bg", "fill-grain": 12, "fill-seed": seed})
 
 
 # ---------------------------------------------------------------- 6. daylight: the sun across a limestone floor ------
@@ -599,17 +599,17 @@ def daylight(panel=DEFAULT_PANEL, seed=17, mode="dark", rows=4, blocks=3, dimple
     near, far = steps[rung + 1], steps[rung]
     east, west = ((near, far), (far, near)) if rotated else ((far, near), (near, far))   # east is the left edge of a plan with south up
     south = (near, far) if rotated else (far, near)
-    grain = {"fill_grain": 7, "fill_seed": seed}   # in the classes, not the node's own style: a style with a fill and no colour of its own has nothing to start from
+    grain = {"fill-grain": 7, "fill-seed": seed}   # in the classes, not the node's own style: a style with a fill and no colour of its own has nothing to start from
     which = {"expr": f"{azimuth}<135", "then": "ground_east", "else": {"expr": f"{azimuth}<225", "then": "ground_south", "else": "ground_west"}}
     classes = {
-        "ground_east": {"background_color": east[0], "gradient_to": east[1], **grain, "gradient_direction": "to_right"},
-        "ground_south": {"background_color": south[0], "gradient_to": south[1], **grain, "gradient_direction": "to_bottom"},
-        "ground_west": {"background_color": west[0], "gradient_to": west[1], **grain, "gradient_direction": "to_right"},
-        "flag_lit": {"background_color": lit, "opacity": 5}, "flag_shade": {"background_color": shade, "opacity": 9},
-        "joint": {"background_color": shade, "opacity": 60, "_ink": 100},
-        "pit_dark": {"background_color": shade, "opacity": 40, "border_radius": 256, "_ink": 100},
-        "pit_lit": {"background_color": lit, "opacity": 14, "border_radius": 256},
+        "ground_east": {"background-color": east[0], "gradient-to": east[1], **grain, "gradient-direction": "to-right"},
+        "ground_south": {"background-color": south[0], "gradient-to": south[1], **grain, "gradient-direction": "to-bottom"},
+        "ground_west": {"background-color": west[0], "gradient-to": west[1], **grain, "gradient-direction": "to-right"},
+        "flag_lit": {"background-color": lit, "opacity": 5}, "flag_shade": {"background-color": shade, "opacity": 9},
+        "joint": {"background-color": shade, "opacity": 60, "_ink": 100},
+        "pit_dark": {"background-color": shade, "opacity": 40, "border-radius": 256, "_ink": 100},
+        "pit_lit": {"background-color": lit, "opacity": 14, "border-radius": 256},
     }
     node = wall([group([flags, *dents])], {})
     node["class"] = which
-    return finish(Recipe(node, classes), ink, {"background_color": "bg", "fill_grain": 6, "fill_seed": seed})
+    return finish(Recipe(node, classes), ink, {"background-color": "bg", "fill-grain": 6, "fill-seed": seed})

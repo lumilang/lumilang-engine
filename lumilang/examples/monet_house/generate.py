@@ -34,22 +34,22 @@ P = dict(
 
 classes = {
     # tags (solid over the soft scene)
-    "tag": {"background_color": P["tag"], "border_radius": 5, "padding": 3, "gap": 2, "border_color": "#d8cbe6", "border_width": 1},
-    "tv": {"font": "label", "color": P["ink"], "text_align": "end"},
+    "tag": {"background-color": P["tag"], "border-radius": 5, "padding": 3, "gap": 2, "border-color": "#d8cbe6", "border-width": 1},
+    "tv": {"font": "label", "color": P["ink"], "text-align": "end"},
     "tu": {"font": "caption", "color": "#6b6080"},
     # tabs
-    "tab": {"background_color": "#f7f0e6", "color": "#5e5578", "font": "body", "border_radius": 16,
-            "while": [{"state": "pressed", "background_color": P["lilac2"]}]},
-    "tab_on": {"background_color": "#6d5fa6", "color": "#ffffff", "border_color": "#6d5fa6"},
+    "tab": {"background-color": "#f7f0e6", "color": "#5e5578", "font": "body", "border-radius": 16,
+            "while": [{"state": "pressed", "background-color": P["lilac2"]}]},
+    "tab_on": {"background-color": "#6d5fa6", "color": "#ffffff", "border-color": "#6d5fa6"},
     # flows
-    "f1": {"stroke_width": 2}, "f2": {"stroke_width": 4}, "f3": {"stroke_width": 7},
-    "sil": {"background_color": P["sil"], "fill_color": P["sil"], "opacity": 55},
-    "sil_l": {"stroke_color": "#c4bcd2"},
+    "f1": {"stroke-width": 2}, "f2": {"stroke-width": 4}, "f3": {"stroke-width": 7},
+    "sil": {"background-color": P["sil"], "fill-color": P["sil"], "opacity": 55},
+    "sil_l": {"stroke-color": "#c4bcd2"},
 }
 
 
 def colclass(kind, color, extra=None):
-    key = {"bg": "background_color", "fill": "fill_color", "stroke": "stroke_color"}[kind]
+    key = {"bg": "background-color", "fill": "fill-color", "stroke": "stroke-color"}[kind]
     name = f"{kind}_{color.lstrip('#')}" + (f"_{extra[0]}" if extra else "")
     st = {key: color}
     if extra: st.update(extra[1])
@@ -71,29 +71,29 @@ def sh(children, sid, hidden=None):
     return n
 
 def box(x, y, w, h, color, op=None, rad=None, cls=None, hidden=None, pxsize=False):
-    st = {"background_color": color}
-    if op is not None: st["opacity"] = op
-    if rad is not None: st["border_radius"] = rad
-    n = {"type": "box", "at": [r2(x), r2(y)], "width": (w if pxsize else pct(w)), "height": (h if pxsize else pct(h)), "style": st}
-    if cls: n["class"] = cls
-    if hidden is not None: n["hidden"] = hidden
-    return fix_cls(n, "bg", color, ["background_color"])
+    style = {"background-color": color}
+    if op is not None: style["opacity"] = op
+    if rad is not None: style["border-radius"] = rad
+    box_node = {"type": "box", "at": [r2(x), r2(y)], "width": (w if pxsize else pct(w)), "height": (h if pxsize else pct(h)), "style": style}
+    if cls: box_node["class"] = cls
+    if hidden is not None: box_node["hidden"] = hidden
+    return fix_cls(box_node, "bg", color, ["background-color"])
 
 def poly(pts, color, cls=None, hidden=None, stroke=None):
-    st = {"fill_color": color}
-    if stroke: st.update({"stroke_color": stroke[0], "stroke_width": stroke[1]})
-    n = {"type": "polygon", "points": [[r2(a), r2(b)] for a, b in pts], "style": st}
-    if cls: n["class"] = cls
-    if hidden is not None: n["hidden"] = hidden
-    return fix_cls(n, "fill", color, ["fill_color"])
+    style = {"fill-color": color}
+    if stroke: style.update({"stroke-color": stroke[0], "stroke-width": stroke[1]})
+    box_node = {"type": "polygon", "points": [[r2(x), r2(y)] for x, y in pts], "style": style}
+    if cls: box_node["class"] = cls
+    if hidden is not None: box_node["hidden"] = hidden
+    return fix_cls(box_node, "fill", color, ["fill-color"])
 
 def line(pts, color, width=None, cls=None, hidden=None):
-    st = {"stroke_color": color}
-    if width: st["stroke_width"] = width
-    n = {"type": "line", "points": [[r2(a), r2(b)] for a, b in pts], "style": st}
-    if cls: n["class"] = cls
-    if hidden is not None: n["hidden"] = hidden
-    return fix_cls(n, "stroke", color, ["stroke_color"])
+    style = {"stroke-color": color}
+    if width: style["stroke-width"] = width
+    box_node = {"type": "line", "points": [[r2(x), r2(y)] for x, y in pts], "style": style}
+    if cls: box_node["class"] = cls
+    if hidden is not None: box_node["hidden"] = hidden
+    return fix_cls(box_node, "stroke", color, ["stroke-color"])
 
 def sil_if(view):  # silhouette class when the other view is up
     return {"$": "view", "eq": view, "then": "sil"}
@@ -161,7 +161,7 @@ for i, yy in enumerate(range(66, 96, 3)):
     wv = 26 - i * 0.6
     pond.append(box(53 + R.uniform(-1.5, 1.5), yy, wv, 2, P["house"], op=55 - i * 3, rad=4))
 pond.append(poly([(41, 75), (65, 75), (53, 94)], P["roof"], None))  # placeholder replaced below
-pond[-1]["style"]["fill_color"] = "#c7a7b6"
+pond[-1]["style"]["fill-color"] = "#c7a7b6"
 for yy in range(66, 100, 2):
     pond.append(box(R.uniform(2, 70), yy, R.uniform(6, 18), 1, R.choice([P["water2"], P["lilac2"], P["water3"], "#ffffff", P["rose"]]), op=R.randint(30, 60), rad=3))
 pond += soft(10, (0, 70), (66, 99), (8, 18), (2, 3), [P["waterdeep"], P["water3"]], (30, 50), rad=6)
@@ -239,7 +239,7 @@ car = [
 cable = [line([(76, 57.5), (76, 66), (77.5, 73)], "#2d2840", 2, cls=[sill(E)],
               hidden={"expr": "ev_present * ev_plugged == 0"})]
 nocar = [{"type": "box", "at": [87.5, 72], "width": "22%", "height": "12%",
-          "style": {"background_color": "#000000", "background_opacity": 0, "border_color": "#8c80a0", "border_width": 2, "border_radius": 4, "opacity": 80},
+          "style": {"background-color": "#000000", "background-opacity": 0, "border-color": "#8c80a0", "border-width": 2, "border-radius": 4, "opacity": 80},
           "hidden": {"$": "ev_present", "eq": 1}}]
 
 heatpump = [box(68, 59.5, 5, 7, "#f2ece0", rad=2, cls=[sil(Hv)]),
@@ -336,24 +336,24 @@ hero_h = {"type": "row", "id": "hero_h", "gap": "3mm", "align": "center", "hidde
           "class": ["hero", "hero_h"],
           "children": [zone_hero("hero_z1", "z1_t", "z1_sp", "Z1 ground · set"), zone_hero("hero_z2", "z2_t", "z2_sp", "Z2 upper · set")]}
 classes.update({
-    "hero": {"background_color": P["tag"], "border_radius": 10, "padding": 2, "border_width": 2},
-    "hero_ok": {"border_color": P["ok"]},
+    "hero": {"background-color": P["tag"], "border-radius": 10, "padding": 2, "border-width": 2},
+    "hero_ok": {"border-color": P["ok"]},
     "c_ok": {"color": P["ok"]}, "c_bad": {"color": P["bad"]},
-    "hero_bad": {"border_color": P["bad"]},
+    "hero_bad": {"border-color": P["bad"]},
     "hcap": {"font": "caption", "color": "#5e5578"},
     "hsp": {"font": "caption", "color": P["ink"]},
-    "hero_h": {"border_color": "#c06a4a"},
-    "hnum": {"font": "numeral", "color": P["ink"], "text_align": "end"},
+    "hero_h": {"border-color": "#c06a4a"},
+    "hnum": {"font": "numeral", "color": P["ink"], "text-align": "end"},
     "hunit": {"font": "title", "color": "#5e5578"},
 })
 header = {"type": "col", "width": "100%", "height": "100%", "at": [50, 50], "padding": "1.5mm", "children": [
-    {"type": "row", "width": "fill", "align": "start", "justify": "space_between",
+    {"type": "row", "width": "fill", "align": "start", "justify": "space-between",
      "children": [tabs, {"type": "col", "align": "end", "children": [hero_e, hero_h]}]}]}
 
 doc = {
     "lumilang": 1, "id": "monet_house", "classes": classes,
     "root": {"type": "box", "id": "scene", "width": "fill", "height": "fill", "padding": 0,
-             "style": {"background_color": P["sky_top"], "gradient_to": P["sky_low"], "gradient_direction": "to_bottom"},
+             "style": {"background-color": P["sky_top"], "gradient-to": P["sky_low"], "gradient-direction": "to-bottom"},
              "children": [
                  sh(sky, "sky"), sh(garden, "garden"), sh(pond, "pond"), sh(lilies, "lilies"), sh(bridge, "bridge"),
                  sh(house + solar + zones, "house"),

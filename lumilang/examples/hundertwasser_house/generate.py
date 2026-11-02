@@ -28,9 +28,9 @@ def P(pts): return [[r2(min(100, max(0, x))), r2(min(100, max(0, y)))] for x, y 
 
 def poly(pts, fill, stroke=None, sw=None, hidden=None, cls=None):
     n = {"type": "polygon", "points": P(pts)}
-    st = {"fill_color": fill}
-    if stroke: st["stroke_color"] = stroke; st["stroke_width"] = sw or 1
-    n["style"] = st
+    style = {"fill-color": fill}
+    if stroke: style["stroke-color"] = stroke; style["stroke-width"] = sw or 1
+    n["style"] = style
     if cls: n["class"] = cls
     if hidden is not None: n["hidden"] = hidden
     return n
@@ -38,7 +38,7 @@ def poly(pts, fill, stroke=None, sw=None, hidden=None, cls=None):
 def line(pts, color=None, w=2, cls=None, hidden=None):
     n = {"type": "line", "points": P(pts)}
     if cls: n["class"] = cls
-    else: n["style"] = {"stroke_color": color, "stroke_width": w}
+    else: n["style"] = {"stroke-color": color, "stroke-width": w}
     if hidden is not None: n["hidden"] = hidden
     return n
 
@@ -47,8 +47,8 @@ def rect(x0, y0, x1, y1, color, radius=None, hidden=None, cls=None):
          "width": f"{max(1, round(x1 - x0))}%", "height": f"{max(1, round(y1 - y0))}%"}
     if cls: n["class"] = cls
     else:
-        n["style"] = {"background_color": color}
-        if radius is not None: n["style"]["border_radius"] = radius
+        n["style"] = {"background-color": color}
+        if radius is not None: n["style"]["border-radius"] = radius
     if hidden is not None: n["hidden"] = hidden
     return n
 
@@ -365,7 +365,7 @@ h_tags = [
 scene_children = [sky, ground, house, windows, crown, garage, ev_sil, ht_sil,
                   group("energy", [energy_e, car, bat_bar] + e_tags, V0),
                   group("heat", [heat_h] + h_tags, V1)]
-scene = {"type": "box", "id": "scene", "width": "fill", "height": "fill", "style": {"background_color": SKY, "clip": True},
+scene = {"type": "box", "id": "scene", "width": "fill", "height": "fill", "style": {"background-color": SKY, "clip": True},
          "children": scene_children}
 
 # ---------------------------------------------------------------- header
@@ -394,39 +394,39 @@ hero_h = {"type": "row", "id": "hero_h", "gap": "2mm", "align": "center", "hidde
     hero_block("h_z2", "Zone 2 · upper", "hcap", "z2_t", "°C", 50, 0, "hnum")]}
 
 header = {"type": "row", "id": "header", "width": "fill", "padding": "0.8mm", "align": "center",
-          "justify": "space_between", "class": "head", "children": [tabs, hero_e, hero_h]}
+          "justify": "space-between", "class": "head", "children": [tabs, hero_e, hero_h]}
 
 classes = {
-    "head": {"background_color": WHITE},
+    "head": {"background-color": WHITE},
     "tabt": {"color": INK, "font": "label"}, "tabt_on": {"color": "#ffffff"},
-    "tab": {"background_color": "#fffaf0", "border_color": INK, "border_width": 2,
-            "border_radius": "4mm", "while": [{"state": "pressed", "background_color": YEL}]},
-    "tab_on_e": {"background_color": RED},
-    "tab_on_h": {"background_color": BLUE},
+    "tab": {"background-color": "#fffaf0", "border-color": INK, "border-width": 2,
+            "border-radius": "4mm", "while": [{"state": "pressed", "background-color": YEL}]},
+    "tab_on_e": {"background-color": RED},
+    "tab_on_h": {"background-color": BLUE},
     "hcap": {"font": "caption", "color": INK},
     "hsub": {"font": "caption", "color": "#5a5248"},
-    "hnum": {"font": "numeral", "color": INK, "text_align": "end"},
+    "hnum": {"font": "numeral", "color": INK, "text-align": "end"},
     "hunit": {"font": "body", "color": "#5a5248"},
     "exp": {"color": "#16803a"},
     "imp": {"color": "#c42318"},
-    "tag": {"background_color": "#fffaf0", "border_color": INK, "border_width": 2, "border_radius": "2mm",
+    "tag": {"background-color": "#fffaf0", "border-color": INK, "border-width": 2, "border-radius": "2mm",
             "padding": "0.6mm", "gap": "0.6mm"},
-    "tag_q": {"background_color": "#fffaf0", "border_color": QUIET, "border_width": 1, "border_radius": "2mm", "padding": "0.6mm"},
-    "val": {"font": "label", "color": INK, "text_align": "end"},
+    "tag_q": {"background-color": "#fffaf0", "border-color": QUIET, "border-width": 1, "border-radius": "2mm", "padding": "0.6mm"},
+    "val": {"font": "label", "color": INK, "text-align": "end"},
     "unit": {"font": "caption", "color": "#5a5248"},
     "name": {"font": "caption", "color": "#5a5248"},
-    "fe": {"stroke_color": FLOW_E, "stroke_width": 2},
-    "fg": {"stroke_color": FLOW_G, "stroke_width": 2},
-    "fr": {"stroke_color": FLOW_R},
-    "fhp": {"stroke_color": HEAT, "stroke_width": 2},
-    "fm": {"stroke_width": 4},
-    "fh": {"stroke_width": 7},
-    "rad": {"background_color": QUIET, "border_radius": "1mm"},
-    "rad_on": {"background_color": HEAT},
-    "batt": {"background_color": INK, "border_radius": "1mm"},
+    "fe": {"stroke-color": FLOW_E, "stroke-width": 2},
+    "fg": {"stroke-color": FLOW_G, "stroke-width": 2},
+    "fr": {"stroke-color": FLOW_R},
+    "fhp": {"stroke-color": HEAT, "stroke-width": 2},
+    "fm": {"stroke-width": 4},
+    "fh": {"stroke-width": 7},
+    "rad": {"background-color": QUIET, "border-radius": "1mm"},
+    "rad_on": {"background-color": HEAT},
+    "batt": {"background-color": INK, "border-radius": "1mm"},
 }
 
 doc = {"lumilang": 1, "id": "hundertwasser_house", "classes": classes,
-       "root": {"type": "col", "width": "fill", "height": "fill", "gap": 0, "style": {"background_color": SKY}, "children": [header, scene]}}
+       "root": {"type": "col", "width": "fill", "height": "fill", "gap": 0, "style": {"background-color": SKY}, "children": [header, scene]}}
 
 __name__ == "__main__" and sys.exit(_art.house(__file__, lambda: doc))

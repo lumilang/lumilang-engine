@@ -3,43 +3,43 @@
   "id": "room_scene",
   "classes": {
     "hit": {
-      "background_color": "fg",
-      "background_opacity": 0,
-      "border_width": 0,
-      "border_radius": "1.5mm",
-      "while": [{ "state": "pressed", "background_opacity": 16, "duration": [0, 120] }]
+      "background-color": "fg",
+      "background-opacity": 0,
+      "border-width": 0,
+      "border-radius": "1.5mm",
+      "while": [{ "state": "pressed", "background-opacity": 16, "duration": [0, 120] }]
     },
     "glow": {
-      "background_color": "light",
-      "background_opacity": 9,
-      "border_width": 0,
-      "border_radius": 256
+      "background-color": "light",
+      "background-opacity": 9,
+      "border-width": 0,
+      "border-radius": 256
     },
-    "lit": { "fill_color": "light", "background_color": "light" },
+    "lit": { "fill-color": "light", "background-color": "light" },
     "unlit": {
-      "fill_color": "surface_3",
-      "background_color": "surface_3",
-      "stroke_color": "outline",
-      "stroke_width": 1
+      "fill-color": "surface-3",
+      "background-color": "surface-3",
+      "stroke-color": "outline",
+      "stroke-width": 1
     },
-    "sofa": { "background_color": "accent_container", "border_radius": "1mm" },
-    "wood": { "background_color": "surface_3", "border_radius": "0.5mm" },
-    "wire": { "stroke_color": "outline", "stroke_width": "0.4mm" },
-    "seam": { "stroke_color": "surface_3", "stroke_width": 1 },
-    "frame": { "stroke_color": "surface_3", "stroke_width": "0.6mm" },
+    "sofa": { "background-color": "accent-container", "border-radius": "1mm" },
+    "wood": { "background-color": "surface-3", "border-radius": "0.5mm" },
+    "wire": { "stroke-color": "outline", "stroke-width": "0.4mm" },
+    "seam": { "stroke-color": "surface-3", "stroke-width": 1 },
+    "frame": { "stroke-color": "surface-3", "stroke-width": "0.6mm" },
     "day": {
-      "background_color": "cool",
-      "gradient_to": "water",
-      "gradient_direction": "to_bottom"
+      "background-color": "cool",
+      "gradient-to": "water",
+      "gradient-direction": "to-bottom"
     },
     "night": {
-      "background_color": "bg",
-      "gradient_to": "surface_2",
-      "gradient_direction": "to_bottom"
+      "background-color": "bg",
+      "gradient-to": "surface-2",
+      "gradient-direction": "to-bottom"
     },
     "sun": {
-      "background_color": "light",
-      "border_radius": 256,
+      "background-color": "light",
+      "border-radius": 256,
       "width": "2mm",
       "height": "2mm",
       "when": {
@@ -48,8 +48,8 @@
       }
     },
     "moon": {
-      "background_color": "muted",
-      "border_radius": 256,
+      "background-color": "muted",
+      "border-radius": 256,
       "width": "2mm",
       "height": "2mm",
       "when": {
@@ -62,7 +62,7 @@
     "type": "box",
     "width": "fill",
     "height": "fill",
-    "style": { "background_color": "surface_1", "padding": 0 },
+    "style": { "background-color": "surface-1", "padding": 0 },
     "children": [
       {
         "type": "shapes",
@@ -75,14 +75,14 @@
             "at": [50, 2.5],
             "width": "100%",
             "height": "5%",
-            "style": { "background_color": "surface_2" }
+            "style": { "background-color": "surface-2" }
           },
           {
             "type": "box",
             "at": [50, 88],
             "width": "100%",
             "height": "24%",
-            "style": { "background_color": "surface_2" }
+            "style": { "background-color": "surface-2" }
           },
           {
             "type": "line",
@@ -123,10 +123,10 @@
             "width": "26%",
             "height": { "expr": "open * 0.16%" },
             "style": {
-              "background_color": "light",
-              "gradient_to": "surface_2",
-              "gradient_direction": "to_bottom",
-              "background_opacity": 22
+              "background-color": "light",
+              "gradient-to": "surface-2",
+              "gradient-direction": "to-bottom",
+              "background-opacity": 22
             },
             "hidden": { "expr": "min(sun.up, open - 3) <= 0" }
           },
@@ -136,7 +136,7 @@
             "at": [63, 91.5],
             "width": "38%",
             "height": "11%",
-            "style": { "background_color": "surface_3", "border_radius": 256 }
+            "style": { "background-color": "surface-3", "border-radius": 256 }
           },
           { "type": "box", "at": [60, 63.5], "width": "28%", "height": "13%", "class": "sofa" },
           { "type": "box", "at": [60, 71.5], "width": "32%", "height": "9%", "class": "sofa" },
@@ -210,7 +210,7 @@
             "at": [63, 29],
             "width": "1.6mm",
             "height": "1.6mm",
-            "style": { "border_radius": 256 }
+            "style": { "border-radius": 256 }
           },
           { "type": "line", "points": [[81, 50], [81, 76]], "class": "wire" },
           { "type": "box", "at": [81, 76], "width": "6%", "height": "2%", "class": "wood" },
@@ -253,10 +253,10 @@
             "width": "84%",
             "height": { "expr": "(100 - open) * 0.82%" },
             "style": {
-              "background_color": "shade",
-              "gradient_to": "surface_3",
-              "gradient_direction": "to_bottom",
-              "background_opacity": 70
+              "background-color": "shade",
+              "gradient-to": "surface-3",
+              "gradient-direction": "to-bottom",
+              "background-opacity": 70
             }
           },
           {
@@ -292,13 +292,13 @@
         "at": [23, 41],
         "width": "22%",
         "height": "31%",
-        "min_width": "7mm",
-        "min_height": "7mm",
+        "min-width": "7mm",
+        "min-height": "7mm",
         "drag": {
           "mode": "relative",
-          "y": { "set": "blind.position", "min": 0, "max": 100, "step": 1, "direction": "to_top" }
+          "y": { "set": "blind.position", "min": 0, "max": 100, "step": 1, "direction": "to-top" }
         },
-        "on": { "drag_end": "cover.set", "hold": "cover.toggle" }
+        "on": { "drag-end": "cover.set", "hold": "cover.toggle" }
       },
       {
         "type": "box",
@@ -306,8 +306,8 @@
         "at": [63, 50],
         "width": "14%",
         "height": "18%",
-        "min_width": "7mm",
-        "min_height": "7mm",
+        "min-width": "7mm",
+        "min-height": "7mm",
         "when": { "compact": { "hidden": true } },
         "drag": {
           "mode": "relative",
@@ -316,11 +316,11 @@
             "min": 1,
             "max": 100,
             "step": 1,
-            "direction": "to_top",
+            "direction": "to-top",
             "travel": "20mm"
           }
         },
-        "on": { "drag_end": "light.set" }
+        "on": { "drag-end": "light.set" }
       },
       {
         "type": "box",
@@ -329,8 +329,8 @@
         "at": [63, 25],
         "width": "16%",
         "height": "18%",
-        "min_width": "7mm",
-        "min_height": "7mm",
+        "min-width": "7mm",
+        "min-height": "7mm",
         "checked": { "$": "ceiling.on", "eq": 1 },
         "on": { "tap": "light.toggle" }
       },
@@ -341,8 +341,8 @@
         "at": [81, 60],
         "width": "8%",
         "height": "38%",
-        "min_width": "7mm",
-        "min_height": "7mm",
+        "min-width": "7mm",
+        "min-height": "7mm",
         "checked": { "$": "lamp.on", "eq": 1 },
         "on": { "tap": "light.toggle" },
         "when": { "round": { "hidden": true } }
@@ -354,8 +354,8 @@
         "at": [94, 57],
         "width": "10%",
         "height": "38%",
-        "min_width": "7mm",
-        "min_height": "7mm",
+        "min-width": "7mm",
+        "min-height": "7mm",
         "checked": { "$": "tv.playing", "eq": 1 },
         "on": { "tap": "media.toggle" },
         "when": { "compact": { "hidden": true } },
@@ -372,10 +372,10 @@
                 "width": "100%",
                 "height": "46%",
                 "style": {
-                  "background_color": "bg",
-                  "border_radius": "0.8mm",
-                  "border_width": 1,
-                  "border_color": "outline"
+                  "background-color": "bg",
+                  "border-radius": "0.8mm",
+                  "border-width": 1,
+                  "border-color": "outline"
                 }
               },
               {
@@ -384,28 +384,28 @@
                 "width": "90%",
                 "height": "34%",
                 "style": {
-                  "background_color": "accent",
-                  "gradient_to": "accent_container",
-                  "gradient_direction": "to_bottom"
+                  "background-color": "accent",
+                  "gradient-to": "accent-container",
+                  "gradient-direction": "to-bottom"
                 },
                 "hidden": { "$": "tv.playing", "eq": 0 }
               },
               {
                 "type": "polygon",
                 "points": [[10, 40], [38, 18], [62, 40]],
-                "style": { "fill_color": "accent_container" },
+                "style": { "fill-color": "accent-container" },
                 "hidden": { "$": "tv.playing", "eq": 0 }
               },
               {
                 "type": "polygon",
                 "points": [[40, 40], [68, 14], [92, 40]],
-                "style": { "fill_color": "on_accent_container" },
+                "style": { "fill-color": "on-accent-container" },
                 "hidden": { "$": "tv.playing", "eq": 0 }
               },
               {
                 "type": "polygon",
                 "points": [[41, 18], [61, 23], [41, 28]],
-                "style": { "fill_color": "muted" },
+                "style": { "fill-color": "muted" },
                 "hidden": { "$": "tv.playing", "eq": 1 }
               },
               { "type": "box", "at": [50, 54], "width": "8%", "height": "16%", "class": "wood" },

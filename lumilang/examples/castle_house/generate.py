@@ -35,7 +35,7 @@ def poly(pts, cls, hidden=None):
 def ln(pts, cls, hidden=None, w=None):
     n = {"type": "line", "points": P(pts), "class": cls}
     if w is not None:
-        n["style"] = {"stroke_width": w}
+        n["style"] = {"stroke-width": w}
     return _h(n, hidden)
 
 
@@ -59,7 +59,7 @@ def rectp(x0, y0, x1, y1, cls, hidden=None):
 
 
 def dot(cx, cy, dpx, cls, hidden=None):
-    return rectpx(cx, cy, dpx, dpx, cls, hidden, style={"border_radius": int(dpx)})
+    return rectpx(cx, cy, dpx, dpx, cls, hidden, style={"border-radius": int(dpx)})
 
 
 def circ_pts(cx, cy, rpx, n=16, a0=0.0, ry=None):
@@ -218,12 +218,12 @@ def prune_classes(doc):
     for name, cls in doc.get("classes", {}).items():
         t = use.get(name, set())
         if t and not (t & {"polygon", "line"}):
-            for k in ("fill_color", "stroke_color", "stroke_width"):
-                cls.pop(k, None)
+            for key in ("fill-color", "stroke-color", "stroke-width"):
+                cls.pop(key, None)
         if t and t <= {"polygon", "line"}:
-            cls.pop("background_color", None)
-            if "line" not in t and "polygon" in t and "stroke_color" not in cls:
-                cls.pop("stroke_width", None)
+            cls.pop("background-color", None)
+            if "line" not in t and "polygon" in t and "stroke-color" not in cls:
+                cls.pop("stroke-width", None)
 
 
 def finished(doc):
@@ -312,18 +312,18 @@ def paint(fill, stroke=None, sw=1):
     if key in _pc:
         return _pc[key]
     name = "c" + fill.lstrip("#") + ("s" + stroke.lstrip("#") + str(sw) if stroke else "")
-    c = {"fill_color": fill, "background_color": fill}
+    fill_style = {"fill-color": fill, "background-color": fill}
     if stroke:
-        c["stroke_color"] = stroke
-        c["stroke_width"] = sw
-    C[name] = c
+        fill_style["stroke-color"] = stroke
+        fill_style["stroke-width"] = sw
+    C[name] = fill_style
     _pc[key] = name
     return name
 
 
 def stroke(col, w=1):
     name = "l" + col.lstrip("#") + "w" + str(w).replace(".", "_")
-    C[name] = {"stroke_color": col, "stroke_width": w}
+    C[name] = {"stroke-color": col, "stroke-width": w}
     return name
 
 
@@ -613,7 +613,7 @@ glow = [face([(1.15, 6.15, 0.52), (1.65, 6.15, 0.52), (1.65, 6.55, 0.52), (1.15,
              {"expr": "view * hp_on < 1"})]
 gh = p(1.4, 6.35, 0.9)
 glow_halo = {"type": "box", "at": [r2(gh[0]), r2(gh[1])], "width": 40, "height": 30,
-             "style": {"background_color": "#ffb04a", "border_radius": 20, "opacity": 38},
+             "style": {"background-color": "#ffb04a", "border-radius": 20, "opacity": 38},
              "hidden": {"expr": "view * hp_on < 1"}}
 anvil = box(2.0, 6.8, 0, 2.3, 7.0, 0.3, "#55565c", "#3e3f44", "#2c2d31", view=1)
 chimney = box(0.75, 5.72, 0.5, 1.15, 6.12, SHh + 0.75, "#cfc4ae", "#9f937c", "#71675a", view=1)
@@ -647,7 +647,7 @@ steam = []
 for _k, (dx, dz, d) in enumerate([(0.0, 1.0, 12), (0.2, 1.35, 10), (-0.1, 1.7, 8)]):
     a = p(WX + dx, WY + 0.1, dz)
     steam.append({"type": "box", "at": [r2(a[0]), r2(a[1])], "width": d, "height": d,
-                  "style": {"background_color": "#ffffff", "border_radius": d, "opacity": 70},
+                  "style": {"background-color": "#ffffff", "border-radius": d, "opacity": 70},
                   "hidden": {"expr": "view * hp_on * dhw_on < 1"}})
 
 # stable (garage): open timber stable, hitching post (wallbox), cart (car)
@@ -703,12 +703,12 @@ obj_stable_roof = stable_roof
 shadows.append(shadow_box(TX0, TY0, TX1, TY0 + 0.75, THh + 0.3, SHC))
 
 # ------------------------------------------------------------------ flows on the ground (and the PV cable)
-C["fe_h"] = {"fill_color": GOLD, "stroke_color": "#5a4210", "stroke_width": 1}
-C["fh_h"] = {"fill_color": "#e2532d", "stroke_color": "#6a1f0e", "stroke_width": 1}
-C["fe"] = {"stroke_color": GOLD}
-C["fe_edge"] = {"stroke_color": "#5a4210"}
-C["fh"] = {"stroke_color": "#e2532d"}
-C["fh_edge"] = {"stroke_color": "#6a1f0e"}
+C["fe_h"] = {"fill-color": GOLD, "stroke-color": "#5a4210", "stroke-width": 1}
+C["fh_h"] = {"fill-color": "#e2532d", "stroke-color": "#6a1f0e", "stroke-width": 1}
+C["fe"] = {"stroke-color": GOLD}
+C["fe_edge"] = {"stroke-color": "#5a4210"}
+C["fh"] = {"stroke-color": "#e2532d"}
+C["fh_edge"] = {"stroke-color": "#6a1f0e"}
 
 
 def wflow(fid, wpath, key, gate, heat=False, both=False, fh=None, rh=None):
@@ -790,13 +790,13 @@ for name, wp in [("home", R_HOME), ("bat", R_BAT), ("grid", R_GRID), ("ev", R_EV
         print("OCCLUDED", name, bad[:4], len(bad))
 
 # ------------------------------------------------------------------ tags (heraldic plaques) with leaders
-C["tag"] = {"background_color": "#f5ecd8", "border_color": "#4a3b2a", "border_width": 1, "border_radius": 3}
-C["v"] = {"font": "label", "color": "#2a2420", "text_align": "end"}
+C["tag"] = {"background-color": "#f5ecd8", "border-color": "#4a3b2a", "border-width": 1, "border-radius": 3}
+C["v"] = {"font": "label", "color": "#2a2420", "text-align": "end"}
 C["u"] = {"font": "caption", "color": "#2a2420"}
 C["n"] = {"font": "caption", "color": "#8e2a1e"}
 C["s"] = {"font": "caption", "color": "#2d4f99"}
-C["leader"] = {"stroke_color": "#3b342c", "stroke_width": 1}
-C["ldot"] = {"background_color": "#3b342c"}
+C["leader"] = {"stroke-color": "#3b342c", "stroke-width": 1}
+C["ldot"] = {"background-color": "#3b342c"}
 
 
 def tag(tid, at, wpx, hpx, rows, hidden=None):
@@ -882,9 +882,9 @@ h_lead = shapes("h_lead", lead("z2") + lead("z1") + lead("hp") + lead("dhw"))
 # ------------------------------------------------------------------ header
 C["tabt"] = {"font": "title", "color": "#fbf3dc"}
 C["tabt_q"] = {"font": "title", "color": "#5a5145"}
-C["tab"] = {"background_color": "#c9bfab", "border_color": "#7d725f", "border_width": 2, "border_radius": 4,
-            "while": [{"state": "pressed", "background_color": GOLD}]}
-C["tab_on"] = {"background_color": BLUE, "border_color": GOLD, "border_width": 2}
+C["tab"] = {"background-color": "#c9bfab", "border-color": "#7d725f", "border-width": 2, "border-radius": 4,
+            "while": [{"state": "pressed", "background-color": GOLD}]}
+C["tab_on"] = {"background-color": BLUE, "border-color": GOLD, "border-width": 2}
 
 
 def tab(tid, x0, x1, text, v):
@@ -897,8 +897,8 @@ def tab(tid, x0, x1, text, v):
 EXP, IMP = "#2c6a2a", "#a3271b"
 C["hw_exp"] = {"font": "title", "color": EXP}
 C["hw_imp"] = {"font": "title", "color": IMP}
-C["hn_exp"] = {"font": "numeral", "color": EXP, "text_align": "end"}
-C["hn_imp"] = {"font": "numeral", "color": IMP, "text_align": "end"}
+C["hn_exp"] = {"font": "numeral", "color": EXP, "text-align": "end"}
+C["hn_imp"] = {"font": "numeral", "color": IMP, "text-align": "end"}
 C["hu_exp"] = {"font": "body", "color": EXP}
 C["hu_imp"] = {"font": "body", "color": IMP}
 C["hsub"] = {"font": "caption", "color": "#3b342c"}
@@ -916,8 +916,8 @@ hero_e = {"type": "box", "id": "hero_e", "at": [72.2, 9.7], "width": "54%", "hei
                   align="end"),
               lab(num("grid_kw", 0, 99.9), gd("hn_exp", "hn_imp"), "grid"),
               lab("kW", gd("hu_exp", "hu_imp"))], gap="0.8mm", align="center", at=[50, 50])]}
-C["hz1"] = {"font": "numeral", "color": "#a3271b", "text_align": "end"}
-C["hz2"] = {"font": "numeral", "color": BLUE, "text_align": "end"}
+C["hz1"] = {"font": "numeral", "color": "#a3271b", "text-align": "end"}
+C["hz2"] = {"font": "numeral", "color": BLUE, "text-align": "end"}
 C["hzu"] = {"font": "body", "color": "#2a2420"}
 C["hzn1"] = {"font": "caption", "color": "#a3271b"}
 C["hzn2"] = {"font": "caption", "color": BLUE}
@@ -965,7 +965,7 @@ tabs = [tab("tab_e", 1.5, 18.5, "Energy", 0), tab("tab_h", 19.5, 44, "Heat pump"
 
 doc = {"lumilang": 1, "id": "castle_house", "classes": C,
        "root": {"type": "box", "id": "sky", "width": "fill", "height": "fill", "padding": 0,
-                "style": {"background_color": SKY}, "children": art + [energy, heat] + tabs}}
+                "style": {"background-color": SKY}, "children": art + [energy, heat] + tabs}}
 
 
 # the paint behind each reading's plate, sampled from the renders, by child path (_art.legible)

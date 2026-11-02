@@ -3,7 +3,7 @@
  "id": "s3",
  "classes": {
   "wall0": {
-   "fill_color": "#404040"
+   "fill-color": "#404040"
   }
  },
  "root": {

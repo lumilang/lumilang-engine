@@ -75,13 +75,13 @@
                 "type": "box",
                 "width": "fill",
                 "height": "1.5mm",
-                "style": { "border_radius": "1mm", "background_color": "surface_3" },
+                "style": { "border-radius": "1mm", "background-color": "surface-3" },
                 "children": [
                   {
                     "type": "box",
                     "height": "fill",
                     "width": { "expr": "pos * 100 / dur * 1%" },
-                    "style": { "background_color": { "param": "tone" }, "border_radius": "1mm" }
+                    "style": { "background-color": { "param": "tone" }, "border-radius": "1mm" }
                   }
                 ]
               },
@@ -176,7 +176,7 @@
                   {
                     "type": "box",
                     "id": "slider",
-                    "style": { "border_radius": "1mm", "background_color": "surface_3" },
+                    "style": { "border-radius": "1mm", "background-color": "surface-3" },
                     "width": "fill",
                     "height": "7mm",
                     "padding": "1mm",
@@ -188,15 +188,15 @@
                         "step": { "param": "step" }
                       }
                     },
-                    "on": { "drag_end": "set" },
+                    "on": { "drag-end": "set" },
                     "children": [
                       {
                         "type": "box",
                         "height": "fill",
                         "width": { "expr": "(v - lo) * 100 / (hi - lo) * 1%" },
                         "style": {
-                          "border_radius": "1mm",
-                          "background_color": { "param": "tone" }
+                          "border-radius": "1mm",
+                          "background-color": { "param": "tone" }
                         }
                       },
                       {
@@ -205,9 +205,9 @@
                         "height": "fill",
                         "at": { "x": { "expr": "(v - lo) * 100 / (hi - lo)" }, "y": 50 },
                         "style": {
-                          "while": [{ "state": "dragging", "background_color": "accent" }],
-                          "background_color": "fg",
-                          "border_radius": "0.75mm"
+                          "while": [{ "state": "dragging", "background-color": "accent" }],
+                          "background-color": "fg",
+                          "border-radius": "0.75mm"
                         }
                       }
                     ]

@@ -25,45 +25,45 @@ VERB = {"zone": "valve.toggle", LAMP: "light.toggle"}
 FAR = [(0, 36), (12, 31), (24, 29), (36, 33), (50, 36), (63, 30), (78, 27), (90, 31), (100, 34)]
 NEAR = [(0, 44), (14, 40), (30, 42), (46, 45), (60, 41), (76, 39), (92, 42), (100, 44)]
 LAWN = 56                                        # the lawn's top, percent of the panel
-FINGER = {"min_width": "7mm", "min_height": "7mm"}
+FINGER = {"min-width": "7mm", "min-height": "7mm"}
 ROUND_HIDES, COMPACT_HIDES = _room.hides("round"), _room.hides("compact")
 
 CLASSES = {
     **sc.CLASSES,
     "hit": _room.HIT,
-    "wall": {"background_color": "surface_2"},
-    "roof": {"fill_color": "surface_3"},
-    "door": {"background_color": "surface_3", "border_radius": "0.4mm"},
-    "pane_day": {"background_color": "cool", "background_opacity": 50},
-    "pane_lit": {"background_color": "light"},
-    "fence": {"background_color": "muted", "border_radius": "0.6mm"},
-    "fence_n": {"background_color": "surface_2", "border_radius": "0.6mm"},
-    "rail": {"background_color": "muted"},
-    "rail_n": {"background_color": "surface_2"},
-    "bark": {"background_color": "surface_3"},
-    "bark_n": {"background_color": "bg"},
-    "bird": {"stroke_color": "surface_3", "stroke_width": "0.4mm", "when": {"round": {"stroke_width": "0.15mm"}}},
-    "crown": {"background_color": "grass", "border_radius": 256},
-    "crown_hi": {"background_color": "ok", "border_radius": 256},
-    "crown_n": {"background_color": "surface_1", "border_radius": 256},
-    "plank": {"background_color": "surface_3", "border_radius": "0.5mm"},
-    "plank_n": {"background_color": "surface_2", "border_radius": "0.5mm"},
-    "seam": {"stroke_color": "surface_2", "stroke_width": "0.4mm"},
-    "wet": {"background_color": "surface_1", "border_radius": 256},
-    "damp": {"background_color": "accent_container", "border_radius": 256},
-    "dry": {"background_color": "heat", "background_opacity": 55, "border_radius": 256},
-    "stem": {"background_color": "ok", "width": "0.5mm", "when": {"round": {"width": "0.25mm"}}},
+    "wall": {"background-color": "surface-2"},
+    "roof": {"fill-color": "surface-3"},
+    "door": {"background-color": "surface-3", "border-radius": "0.4mm"},
+    "pane_day": {"background-color": "cool", "background-opacity": 50},
+    "pane_lit": {"background-color": "light"},
+    "fence": {"background-color": "muted", "border-radius": "0.6mm"},
+    "fence_n": {"background-color": "surface-2", "border-radius": "0.6mm"},
+    "rail": {"background-color": "muted"},
+    "rail_n": {"background-color": "surface-2"},
+    "bark": {"background-color": "surface-3"},
+    "bark_n": {"background-color": "bg"},
+    "bird": {"stroke-color": "surface-3", "stroke-width": "0.4mm", "when": {"round": {"stroke-width": "0.15mm"}}},
+    "crown": {"background-color": "grass", "border-radius": 256},
+    "crown_hi": {"background-color": "ok", "border-radius": 256},
+    "crown_n": {"background-color": "surface-1", "border-radius": 256},
+    "plank": {"background-color": "surface-3", "border-radius": "0.5mm"},
+    "plank_n": {"background-color": "surface-2", "border-radius": "0.5mm"},
+    "seam": {"stroke-color": "surface-2", "stroke-width": "0.4mm"},
+    "wet": {"background-color": "surface-1", "border-radius": 256},
+    "damp": {"background-color": "accent-container", "border-radius": 256},
+    "dry": {"background-color": "heat", "background-opacity": 55, "border-radius": 256},
+    "stem": {"background-color": "ok", "width": "0.5mm", "when": {"round": {"width": "0.25mm"}}},
     # no compact patch: a round panel is compact too, and in one class a compact patch outranks a round one
-    "head": {"border_radius": 256, "width": "1.4mm", "height": "1.4mm",
+    "head": {"border-radius": 256, "width": "1.4mm", "height": "1.4mm",
              "when": {"wide": {"width": "2mm", "height": "2mm"}, "round": {"width": "0.6mm", "height": "0.6mm"}}},
-    **{f: {"background_color": t} for f, t in (("rose", "danger"), ("herb", "shade"), ("veg", "heat"), ("wilted", "muted"))},
-    "riser": {"background_color": "outline", "width": "0.6mm"},
-    "spray": {"background_color": "water", "border_radius": 256, "width": "1mm", "height": "1mm",
+    **{flower: {"background-color": token} for flower, token in (("rose", "danger"), ("herb", "shade"), ("veg", "heat"), ("wilted", "muted"))},
+    "riser": {"background-color": "outline", "width": "0.6mm"},
+    "spray": {"background-color": "water", "border-radius": 256, "width": "1mm", "height": "1mm",
               "when": {"wide": {"width": "1.4mm", "height": "1.4mm"}, "round": {"width": "0.5mm", "height": "0.5mm"}}},
-    "post": {"stroke_color": "surface_3", "stroke_width": "0.8mm"},
-    "lantern_on": {"background_color": "light", "border_radius": "0.4mm"},
-    "lantern_off": {"background_color": "surface_3", "border_radius": "0.4mm"},
-    "pool": {"background_color": "light", "background_opacity": 14, "border_radius": 256},
+    "post": {"stroke-color": "surface-3", "stroke-width": "0.8mm"},
+    "lantern_on": {"background-color": "light", "border-radius": "0.4mm"},
+    "lantern_off": {"background-color": "surface-3", "border-radius": "0.4mm"},
+    "pool": {"background-color": "light", "background-opacity": 14, "border-radius": 256},
     "name": {"font": "caption", "color": "muted"},
     "reading": {"font": "caption", "color": "fg"},
 }
@@ -179,7 +179,7 @@ def build_doc():
     body, hit = lamp()   # the pool lies on the lawn under bed z3: draw it before the beds, its target after
     title = {"type": "label", "at": [13, 6], "text": "Garden", "when": ROUND_HIDES,
              "style": {"font": "caption", "color": "fg"}}
-    root = {"type": "box", "width": "fill", "height": "fill", "style": {"background_color": "bg", "padding": 0},
+    root = {"type": "box", "width": "fill", "height": "fill", "style": {"background-color": "bg", "padding": 0},
             "children": [*sky(), land(), rain(), body, garden(), hit, title]}
     return _common.tidy({"lumilang": 1, "id": "garden", "classes": dict(CLASSES), "root": root})
 

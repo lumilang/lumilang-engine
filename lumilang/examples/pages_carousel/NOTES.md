@@ -6,7 +6,7 @@ snaps one page at a time.
 ## What this demonstrates
 
 - **A carousel is a scrolling row of full-width pages.** `"scroll": "x"` and
-  `"scroll_snap": "child"` on the row, each page `width: 100%`: the page
+  `"scroll-snap": "child"` on the row, each page `width: 100%`: the page
   follows the finger and settles on the nearest page when it lifts.
 - **The dots are in each page, not over the row.** A scroll position is not
   state, so nothing outside the row can know which page is showing; each page

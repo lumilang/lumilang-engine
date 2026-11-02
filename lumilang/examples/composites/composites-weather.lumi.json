@@ -75,10 +75,10 @@
             "justify": "center",
             "gap": 0,
             "style": {
-              "background_color": "surface_1",
-              "border_radius": "8mm",
-              "border_width": 1,
-              "border_color": "outline"
+              "background-color": "surface-1",
+              "border-radius": "8mm",
+              "border-width": 1,
+              "border-color": "outline"
             },
             "children": [
               {
@@ -99,7 +99,7 @@
                     "text": { "$": "temp_text" },
                     "style": { "font": "display", "color": "fg" },
                     "reserve": "-88°",
-                    "text_align": "center"
+                    "text-align": "center"
                   }
                 ]
               },
@@ -108,14 +108,14 @@
                 "text": { "$": "sky_text" },
                 "style": { "font": "title", "color": "fg" },
                 "reserve": "Light rain",
-                "text_align": "center"
+                "text-align": "center"
               },
               {
                 "type": "label",
                 "text": { "$": "range_text" },
                 "style": { "font": "caption", "color": "muted" },
                 "reserve": "H 16°  L 9°",
-                "text_align": "center",
+                "text-align": "center",
                 "when": { "round": { "hidden": true } }
               }
             ],
@@ -138,10 +138,10 @@
                 "justify": "center",
                 "gap": 0,
                 "style": {
-                  "background_color": "surface_1",
-                  "border_radius": "2mm",
-                  "border_width": 1,
-                  "border_color": "outline"
+                  "background-color": "surface-1",
+                  "border-radius": "2mm",
+                  "border-width": 1,
+                  "border-color": "outline"
                 },
                 "children": [
                   {
@@ -149,14 +149,14 @@
                     "text": { "$": "h0_hour" },
                     "style": { "font": "caption", "color": "muted" },
                     "reserve": "14h",
-                    "text_align": "center"
+                    "text-align": "center"
                   },
                   {
                     "type": "label",
                     "text": { "$": "h0_temp" },
                     "style": { "font": "label", "color": "fg" },
                     "reserve": "14°",
-                    "text_align": "center"
+                    "text-align": "center"
                   }
                 ],
                 "id": "hour_0"
@@ -169,10 +169,10 @@
                 "justify": "center",
                 "gap": 0,
                 "style": {
-                  "background_color": "surface_1",
-                  "border_radius": "2mm",
-                  "border_width": 1,
-                  "border_color": "outline"
+                  "background-color": "surface-1",
+                  "border-radius": "2mm",
+                  "border-width": 1,
+                  "border-color": "outline"
                 },
                 "children": [
                   {
@@ -180,14 +180,14 @@
                     "text": { "$": "h1_hour" },
                     "style": { "font": "caption", "color": "muted" },
                     "reserve": "14h",
-                    "text_align": "center"
+                    "text-align": "center"
                   },
                   {
                     "type": "label",
                     "text": { "$": "h1_temp" },
                     "style": { "font": "label", "color": "fg" },
                     "reserve": "14°",
-                    "text_align": "center"
+                    "text-align": "center"
                   }
                 ],
                 "id": "hour_1"
@@ -200,10 +200,10 @@
                 "justify": "center",
                 "gap": 0,
                 "style": {
-                  "background_color": "surface_1",
-                  "border_radius": "2mm",
-                  "border_width": 1,
-                  "border_color": "outline"
+                  "background-color": "surface-1",
+                  "border-radius": "2mm",
+                  "border-width": 1,
+                  "border-color": "outline"
                 },
                 "children": [
                   {
@@ -211,14 +211,14 @@
                     "text": { "$": "h2_hour" },
                     "style": { "font": "caption", "color": "muted" },
                     "reserve": "14h",
-                    "text_align": "center"
+                    "text-align": "center"
                   },
                   {
                     "type": "label",
                     "text": { "$": "h2_temp" },
                     "style": { "font": "label", "color": "fg" },
                     "reserve": "14°",
-                    "text_align": "center"
+                    "text-align": "center"
                   }
                 ],
                 "id": "hour_2"
@@ -232,64 +232,64 @@
   },
   "classes": {
     "sky_clear": {
-      "background_color": "cool",
-      "gradient_to": "bg",
-      "fill_dither": true,
-      "background_opacity": 52,
-      "gradient_direction": "to_bottom"
+      "background-color": "cool",
+      "gradient-to": "bg",
+      "fill-dither": true,
+      "background-opacity": 52,
+      "gradient-direction": "to-bottom"
     },
     "sky_cloud": {
-      "background_color": "muted",
-      "gradient_to": "bg",
-      "fill_dither": true,
-      "background_opacity": 52,
-      "gradient_direction": "to_bottom"
+      "background-color": "muted",
+      "gradient-to": "bg",
+      "fill-dither": true,
+      "background-opacity": 52,
+      "gradient-direction": "to-bottom"
     },
     "sky_rain": {
-      "background_color": "water",
-      "gradient_to": "bg",
-      "fill_dither": true,
-      "background_opacity": 52,
-      "gradient_direction": "to_bottom"
+      "background-color": "water",
+      "gradient-to": "bg",
+      "fill-dither": true,
+      "background-opacity": 52,
+      "gradient-direction": "to-bottom"
     },
     "sky_snow": {
-      "background_color": "fg",
-      "gradient_to": "bg",
-      "fill_dither": true,
-      "background_opacity": 30,
-      "gradient_direction": "to_bottom"
+      "background-color": "fg",
+      "gradient-to": "bg",
+      "fill-dither": true,
+      "background-opacity": 30,
+      "gradient-direction": "to-bottom"
     },
     "sky_fog": {
-      "background_color": "muted",
-      "gradient_to": "bg",
-      "fill_dither": true,
-      "background_opacity": 52,
-      "gradient_direction": "to_bottom"
+      "background-color": "muted",
+      "gradient-to": "bg",
+      "fill-dither": true,
+      "background-opacity": 52,
+      "gradient-direction": "to-bottom"
     },
     "deck_rain": {
-      "background_color": "surface_1",
-      "fill_pattern": "lines",
-      "fill_color": "water",
-      "fill_alpha": 80,
-      "fill_level": 24,
-      "fill_pitch": "1.3mm",
-      "fill_angle": 135
+      "background-color": "surface-1",
+      "fill-pattern": "lines",
+      "fill-color": "water",
+      "fill-alpha": 80,
+      "fill-level": 24,
+      "fill-pitch": "1.3mm",
+      "fill-angle": 135
     },
     "deck_snow": {
-      "background_color": "surface_1",
-      "fill_pattern": "dots",
-      "fill_color": "fg",
-      "fill_alpha": 80,
-      "fill_level": 18,
-      "fill_pitch": "2mm"
+      "background-color": "surface-1",
+      "fill-pattern": "dots",
+      "fill-color": "fg",
+      "fill-alpha": 80,
+      "fill-level": 18,
+      "fill-pitch": "2mm"
     },
     "deck_fog": {
-      "background_color": "surface_1",
-      "fill_pattern": "dither",
-      "fill_color": "fg",
-      "fill_alpha": 40,
-      "fill_level": 30
+      "background-color": "surface-1",
+      "fill-pattern": "dither",
+      "fill-color": "fg",
+      "fill-alpha": 40,
+      "fill-level": 30
     },
-    "deck_dry": { "background_opacity": 0 }
+    "deck_dry": { "background-opacity": 0 }
   }
 }

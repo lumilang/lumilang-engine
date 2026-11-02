@@ -15,10 +15,10 @@ elsewhere on a round is a second node, hidden on the other shape).
 """
 import _surfaces as surfaces
 
-MARK_KEYS = ("fill_pattern", "fill_color", "fill_alpha", "fill_level", "fill_pitch", "fill_angle", "fill_jitter",
-             "fill_count")
-RAMP_KEYS = ("gradient_to", "gradient_via", "gradient_via_at", "gradient_shape", "gradient_direction", "fill_dither")
-GRAIN_KEYS = ("fill_grain", "fill_seed")
+MARK_KEYS = ("fill-pattern", "fill-color", "fill-alpha", "fill-level", "fill-pitch", "fill-angle", "fill-jitter",
+             "fill-count")
+RAMP_KEYS = ("gradient-to", "gradient-via", "gradient-via-at", "gradient-shape", "gradient-direction", "fill-dither")
+GRAIN_KEYS = ("fill-grain", "fill-seed")
 ROUND = "round"
 
 
@@ -32,30 +32,30 @@ def material(style, marks, tonal=False):
 
 def ground(marks):
     """The page's one cache box: the lit face, or on the esp32c3 (no cache, every change repaints under it) one flat tone."""
-    return surfaces.wall([], style=surfaces.lift(grain=2) if marks else {"background_color": "bg"})
+    return surfaces.wall([], style=surfaces.lift(grain=2) if marks else {"background-color": "bg"})
 
 
 def rim(radius=surfaces.CIRCLE, opacity=60, color="outline", width=1):
     """A hairline rehaut or edge: a transparent box whose border alone draws, over the part it frames."""
     return {"type": "box", "at": [50, 50], "width": "100%", "height": "100%", "padding": 0,
-            "style": {"background_opacity": 0, "border_width": width, "border_color": color, "border_radius": radius,
+            "style": {"background-opacity": 0, "border-width": width, "border-color": color, "border-radius": radius,
                       "opacity": opacity}}
 
 
-def halo(tint, level, peak=70, base="surface_1"):
+def halo(tint, level, peak=70, base="surface-1"):
     """A lit ring: a radial wash that is the ground at the centre and at the rim and the tint at `peak` percent of the
     reach, so the colour sits around a flat chip and never under its text. The kernel's one ramp has three stops;
     a 1-bit panel drops the middle one, which leaves the ground."""
-    return {"background_color": base, "gradient_via": tint, "gradient_via_at": peak, "gradient_to": base,
-            "gradient_shape": "radial", "fill_dither": True, "background_opacity": level}
+    return {"background-color": base, "gradient-via": tint, "gradient-via-at": peak, "gradient-to": base,
+            "gradient-shape": "radial", "fill-dither": True, "background-opacity": level}
 
 
 def chip(width, height, radius, children, **more):
-    """The flat card a reading sits on: `surface_1`, a hairline that is the 1-bit panel's only edge, so text never lies
+    """The flat card a reading sits on: `surface-1`, a hairline that is the 1-bit panel's only edge, so text never lies
     on a dither, a mark or a wash on any display class."""
     node = {"type": "col", "width": width, "height": height, "align": "center", "justify": "center", "gap": 0,
-            "style": {"background_color": "surface_1", "border_radius": radius, "border_width": 1,
-                      "border_color": "outline"}, "children": children}
+            "style": {"background-color": "surface-1", "border-radius": radius, "border-width": 1,
+                      "border-color": "outline"}, "children": children}
     node.update(more)
     return node
 
@@ -65,7 +65,7 @@ def text(content, role="label", color="fg", reserve=None, **more):
     node = {"type": "label", "text": content, "style": {"font": role, "color": color}, **more}
     if reserve:
         node.update(reserve=reserve)
-        node.setdefault("text_align", "center")
+        node.setdefault("text-align", "center")
     return node
 
 
@@ -109,8 +109,8 @@ def step_key(node_id, symbol, delta, key, low, high):
 def key_look(marks, radius="3mm"):
     """The platter every composite's keys share: a flat lit step (a ramp, so a 1-bit panel draws it as paper with a
     hairline), the press dimming it, as `platter()` does. The esp32c3 draws it flat."""
-    looks = surfaces.platter(material(surfaces.lift("surface_2", "surface_1", "to_bottom"), marks, True),
-                             material({"background_color": "accent", "fill_grain": 2, "fill_seed": 7}, marks, True),
+    looks = surfaces.platter(material(surfaces.lift("surface-2", "surface-1", "to-bottom"), marks, True),
+                             material({"background-color": "accent", "fill-grain": 2, "fill-seed": 7}, marks, True),
                              radius=radius)
     return {name: {**look, "align": "center", "justify": "center"} for name, look in looks.items()}
 
@@ -129,10 +129,10 @@ def thermostat(marks=True):
     """A machined dial under a state light, for a thermostat: lift ground, an engraved dial disc, and a lit ring of
     the call's colour (heat, cool, none) inside the setpoint arc, around a flat reading chip. The ring is the arc's
     own box, so it lies over the engraving and lets the rings through; the arc's stroke carries the same colour."""
-    ring = {"track_color": "surface_3", "arc_width": "1.2mm", "arc_knob": False, "from": 135, "to": 45, "color": "fg"}
+    ring = {"track-color": "surface-3", "arc-width": "1.2mm", "arc-knob": False, "from": 135, "to": 45, "color": "fg"}
     classes = {**key_look(marks)}
     for name, tint, strength in (("ring_idle", "muted", 0), ("ring_heat", "heat", 45), ("ring_cool", "cool", 45)):
-        classes[name] = surfaces.ring_face(halo(tint, strength) if strength else {}, {**ring, "arc_color": tint})
+        classes[name] = surfaces.ring_face(halo(tint, strength) if strength else {}, {**ring, "arc-color": tint})
     call = surfaces.bands("hvac", [("ring_heat", {"gt": 0}), ("ring_cool", {"lt": 0}), ("ring_idle", None)])
     reading = chip("18mm", "18mm", surfaces.CIRCLE, [
         text({"$": "caption"}, "caption", "muted", reserve="Cooling to"),
@@ -143,8 +143,8 @@ def thermostat(marks=True):
     dial = on_round(surfaces.plate(material(surfaces.engraved("rings", alpha=22, level=20, pitch="0.8mm"), marks, True), size="32mm",
                             children=[ring_node, rim()], id="dial"), width="30mm", height="30mm")
     dial.update(drag={"zone": {"ring": {"inner": "5mm"}}, "angle": {"set": "setpoint", "min": 16, "max": 30, "step": 0.5,
-                                                                     "min_angle": 135, "max_angle": 45}},
-                on={"drag_end": "thermostat.setpoint"})
+                                                                     "min-angle": 135, "max-angle": 45}},
+                on={"drag-end": "thermostat.setpoint"})
     keys = rectangle_only(side_column("keys", [
         text("Living room", "label", "muted"),
         {"type": "row", "gap": "3mm", "children": [step_key("down", "-", "- 0.5", "setpoint", 16, 30),
@@ -160,8 +160,8 @@ def media(marks=True):
     the edge that lights its holes while the music plays, and the play key lit by the same state. Lift ground."""
     classes = {**key_look(marks, "3.5mm")}
     for name, ink, alpha in (("speaker_idle", "outline", 25), ("speaker_lit", "accent", 25)):
-        classes[name] = {**material(surfaces.grille(ink=ink, pitch="1.8mm", level=25, alpha=alpha, base="surface_2"), marks),
-                         "border_width": 1, "border_color": "outline"}
+        classes[name] = {**material(surfaces.grille(ink=ink, pitch="1.8mm", level=25, alpha=alpha, base="surface-2"), marks),
+                         "border-width": 1, "border-color": "outline"}
     playing = {"$": "playing", "eq": 1, "then": "speaker_lit", "else": "speaker_idle"}
     side = {"type": "box", "id": "speaker_side", "at": [0, 50], "width": "40mm", "height": "100%", "padding": 0,
             "class": playing, "when": {ROUND: {"hidden": True}}}
@@ -171,7 +171,7 @@ def media(marks=True):
 
     def transport(node_id, name, lit, size="10mm", round_size="7.5mm"):
         cls = {"$": "playing", "eq": 1, "then": "platter_on", "else": "platter_off"} if lit else "platter_off"
-        tint = {"$": "playing", "eq": 1, "then": "on_accent", "else": "fg"} if lit else "fg"
+        tint = {"$": "playing", "eq": 1, "then": "on-accent", "else": "fg"} if lit else "fg"
         return {"type": "row", "id": node_id, "width": size, "height": size, "class": cls,
                 "when": {ROUND: {"width": round_size, "height": round_size}},
                 "on": {"tap": {"emit": f"media.{node_id}"}},
@@ -184,7 +184,7 @@ def media(marks=True):
     content = {"type": "col", "id": "faceplate_content", "width": "100%", "height": "100%", "at": [50, 50], "gap": "3mm",
                "align": "center", "justify": "center", "children": [
                    rectangle_only(chip("33mm", "10mm", "2mm", now_playing, id="now_playing")), keys]}
-    plate = on_round(surfaces.plate(material(surfaces.brushed("to_right", depth=9, grain=4), marks, True), size=("46mm", "30mm"), radius="4mm",
+    plate = on_round(surfaces.plate(material(surfaces.brushed("to-right", depth=9, grain=4), marks, True), size=("46mm", "30mm"), radius="4mm",
                              id="faceplate", children=[content, rim("4mm", opacity=70)]), width="31mm", height="13mm")
     title = round_only({"type": "col", "id": "title_round", "gap": 0, "align": "center", "children": now_playing})
     # the rectangle leaves the speaker's 20 mm free; the round stacks the title over the plate and above its floor band
@@ -200,11 +200,11 @@ def lock(marks=True):
     """A smart lock's brushed backplate: the escutcheon (a pill on a rectangle, a disc on a round) brushed along its
     grain, a knurled thumb-turn on it, and a lit ring between them that is the lock's state (locked ok, unlocked
     warn, jammed danger). The ring and the thumb-turn's rim read one band rule."""
-    thumb_grip = material(surfaces.engraved("spokes", alpha=25, level=25, count=24, base=("surface_3", "surface_2")), marks, True)
+    thumb_grip = material(surfaces.engraved("spokes", alpha=25, level=25, count=24, base=("surface-3", "surface-2")), marks, True)
     classes = {}
     for name in ("ok", "warn", "danger"):
-        classes[f"state_{name}"] = {**halo(name, 50, peak=75, base="surface_2"), "border_radius": surfaces.CIRCLE}
-        classes[f"knob_{name}"] = {**thumb_grip, "border_radius": surfaces.CIRCLE, "border_width": 2, "border_color": name,
+        classes[f"state_{name}"] = {**halo(name, 50, peak=75, base="surface-2"), "border-radius": surfaces.CIRCLE}
+        classes[f"knob_{name}"] = {**thumb_grip, "border-radius": surfaces.CIRCLE, "border-width": 2, "border-color": name,
                                    "align": "center", "justify": "center", "while": [{"state": "pressed", "opacity": 60}]}
     ladder = [("danger", {"ge": 2}), ("warn", {"ge": 1}), ("ok", None)]
     state_ring = {"type": "box", "id": "state_ring", "at": [50, 36], "width": "20mm", "height": "20mm", "padding": 0,
@@ -216,7 +216,7 @@ def lock(marks=True):
                      text({"$": "battery_text"}, "caption", "muted", reserve="Battery 86 %")]
     reading_round = {**chip("21mm", "7.5mm", "2mm", reading_lines[1:2], id="reading_round"), "at": [50, 74], "hidden": True,
                      "when": {ROUND: {"hidden": False}}}
-    plate = on_round(surfaces.plate(material(surfaces.brushed("to_bottom", depth=10, grain=4), marks, True), size=("22mm", "40mm"),
+    plate = on_round(surfaces.plate(material(surfaces.brushed("to-bottom", depth=10, grain=4), marks, True), size=("22mm", "40mm"),
                              children=[state_ring, knob, reading_round, rim(opacity=70)], id="escutcheon"),
                      width="30mm", height="30mm")
     reading = rectangle_only(chip("26mm", "17mm", "2mm", reading_lines, id="reading"))
@@ -229,13 +229,13 @@ def washer(marks=True):
     """A washing machine's door: an engraved chrome ring, a glass whose tint and mark follow the cycle (water and
     bubbles while washing, cool and bubbles rinsing, spokes spinning, ok when done), and the progress arc whose
     own box is that glass. The time reads on a pill over the glass; on a rectangle the text stands beside the door."""
-    ring = {"track_color": "surface_3", "arc_width": "1.2mm", "arc_knob": False, "from": 270, "to": 270, "color": "fg"}
-    drum = {"fill_pattern": "dots", "fill_color": "fg", "fill_alpha": 24, "fill_level": 14, "fill_pitch": "1.6mm"}
-    blur = {"fill_pattern": "spokes", "fill_color": "fg", "fill_alpha": 18, "fill_level": 25, "fill_count": 24}
+    ring = {"track-color": "surface-3", "arc-width": "1.2mm", "arc-knob": False, "from": 270, "to": 270, "color": "fg"}
+    drum = {"fill-pattern": "dots", "fill-color": "fg", "fill-alpha": 24, "fill-level": 14, "fill-pitch": "1.6mm"}
+    blur = {"fill-pattern": "spokes", "fill-color": "fg", "fill-alpha": 18, "fill-level": 25, "fill-count": 24}
     classes = {**key_look(marks)}
     for name, tint, mark in (("wash", "water", drum), ("rinse", "cool", drum), ("spin", "muted", blur), ("done", "ok", {})):
-        glass = {**surfaces.wash(tint, 60, "radial", to="surface_1"), **(material(mark, marks) if mark else {})}
-        classes[f"glass_{name}"] = surfaces.ring_face(glass, {**ring, "arc_color": tint})
+        glass = {**surfaces.wash(tint, 60, "radial", to="surface-1"), **(material(mark, marks) if mark else {})}
+        classes[f"glass_{name}"] = surfaces.ring_face(glass, {**ring, "arc-color": tint})
     cycle = surfaces.bands("phase", [("glass_done", {"ge": 4}), ("glass_spin", {"ge": 3}), ("glass_rinse", {"ge": 2}),
                               ("glass_wash", None)])
     glass = {"type": "arc", "id": "progress_ring", "class": cycle, "at": [50, 50], "width": "82%", "height": "82%",
@@ -243,7 +243,7 @@ def washer(marks=True):
     pill = {**chip("15mm", "9.5mm", "3mm", [text({"$": "phase_text"}, "caption", "muted", reserve="Rinse"),
                                            text({"$": "remaining_text"}, "title", reserve="0:38")], id="remaining"),
             "at": [50, 58], "hidden": True, "when": {ROUND: {"hidden": False}}}
-    door = on_round(surfaces.plate(material(surfaces.engraved("rings", alpha=22, level=20, pitch="0.6mm", base=("surface_3", "surface_1")),
+    door = on_round(surfaces.plate(material(surfaces.engraved("rings", alpha=22, level=20, pitch="0.6mm", base=("surface-3", "surface-1")),
                                     marks, True), size="34mm", children=[glass, pill, rim()], id="door"),
                     width="30mm", height="30mm")
     side = rectangle_only(side_column("side", [
@@ -261,21 +261,21 @@ def power(marks=True, bars=6):
     warn, ok), and beside it the day's hourly production as columns of liquid, solid where measured and hatched where
     forecast (the convention of an energy chart). The hatching is a mark in the column's own box; the esp32c3 draws the
     forecast as a translucent column instead."""
-    ring = {"track_color": "surface_3", "arc_width": "1.2mm", "arc_knob": False, "from": 135, "to": 45, "color": "fg"}
+    ring = {"track-color": "surface-3", "arc-width": "1.2mm", "arc-knob": False, "from": 135, "to": 45, "color": "fg"}
     classes = {}
     for name in ("danger", "warn", "ok"):
-        classes[f"soc_{name}"] = surfaces.ring_face(halo(name, 45, peak=72), {**ring, "arc_color": name})
-    hatch = {"fill_pattern": "lines", "fill_color": "light", "fill_alpha": 100, "fill_level": 30, "fill_pitch": "1.2mm",
-             "fill_angle": 45}
+        classes[f"soc_{name}"] = surfaces.ring_face(halo(name, 45, peak=72), {**ring, "arc-color": name})
+    hatch = {"fill-pattern": "lines", "fill-color": "light", "fill-alpha": 100, "fill-level": 30, "fill-pitch": "1.2mm",
+             "fill-angle": 45}
     # a mark needs a ground of another colour to show: the forecast is hatching on the trough's own tone, and the
     # esp32c3, which draws no mark, draws it as a translucent column instead
-    forecast = ({"background_color": "surface_2", **hatch} if marks
-                else {"background_color": "light", "background_opacity": 30})
-    forecast.update(border_width=1, border_color="light")
-    classes["column_measured"] = surfaces.wash("light", 100, "to_bottom", to="outline", hold=70)
+    forecast = ({"background-color": "surface-2", **hatch} if marks
+                else {"background-color": "light", "background-opacity": 30})
+    forecast.update(**{"border-width": 1}, **{"border-color": "light"})
+    classes["column_measured"] = surfaces.wash("light", 100, "to-bottom", to="outline", hold=70)
     classes["column_forecast"] = forecast
-    classes["trough"] = {"background_color": "surface_2", "border_width": 1, "border_color": "outline",
-                         "border_radius": "1mm"}
+    classes["trough"] = {"background-color": "surface-2", "border-width": 1, "border-color": "outline",
+                         "border-radius": "1mm"}
     charge_bands = surfaces.bands("soc", [("soc_danger", {"lt": 15}), ("soc_warn", {"lt": 30}), ("soc_ok", None)])
     charge = on_round(chip("15mm", "15mm", surfaces.CIRCLE, [text({"$": "soc_text"}, "title", reserve="100%"),
                                                       text("Battery", "caption", "muted")], id="charge"),
@@ -288,8 +288,8 @@ def power(marks=True, bars=6):
                                                                   "else": "column_forecast"}),
                     "width": columns, "height": "fill"} for hour in range(hours)]
         return {"type": "row", "id": node_id, "gap": "1mm", "padding": "1mm", "children": columns,
-                "style": {"background_color": "surface_1", "border_width": 1, "border_color": "outline",
-                          "border_radius": "2mm"}, **more}
+                "style": {"background-color": "surface-1", "border-width": 1, "border-color": "outline",
+                          "border-radius": "2mm"}, **more}
     side = rectangle_only(side_column("readings", [
         text("Solar", "caption", "muted"), text({"$": "solar_text"}, "numeral", reserve="3.2 kW"),
         production("production", bars, width="36mm", height="17mm"), text("Hatched: forecast", "caption", "muted")]))
@@ -303,10 +303,10 @@ def power(marks=True, bars=6):
 CONDITIONS = (("clear", 0, "cool", None), ("cloud", 1, "muted", None), ("rain", 2, "water", "lines"), ("snow", 3, "fg", "dots"),
          ("fog", 4, "muted", "dither"))
 PRECIPITATION = {
-    "lines": {"fill_pattern": "lines", "fill_color": "water", "fill_alpha": 80, "fill_level": 24, "fill_pitch": "1.3mm",
-              "fill_angle": 135},
-    "dots": {"fill_pattern": "dots", "fill_color": "fg", "fill_alpha": 80, "fill_level": 18, "fill_pitch": "2mm"},
-    "dither": {"fill_pattern": "dither", "fill_color": "fg", "fill_alpha": 40, "fill_level": 30}}
+    "lines": {"fill-pattern": "lines", "fill-color": "water", "fill-alpha": 80, "fill-level": 24, "fill-pitch": "1.3mm",
+              "fill-angle": 135},
+    "dots": {"fill-pattern": "dots", "fill-color": "fg", "fill-alpha": 80, "fill-level": 18, "fill-pitch": "2mm"},
+    "dither": {"fill-pattern": "dither", "fill-color": "fg", "fill-alpha": 40, "fill-level": 30}}
 
 
 def weather(marks=True):
@@ -317,13 +317,13 @@ def weather(marks=True):
     wall = {**surfaces.wall([]), "class": by_code("sky", [(f"sky_{name}", code) for name, code, _, _ in CONDITIONS])}
     del wall["style"]   # a node's `style` beats its classes: the sky is the class
     # the sky is steep (a hue to the page over the whole height), so the esp32c3 draws it undithered
-    classes = {f"sky_{name}": {**surfaces.wash(tint, 30 if name == "snow" else 52, "to_bottom", to="bg"),
-                               **({} if marks else {"fill_dither": False})} for name, _, tint, _ in CONDITIONS}
+    classes = {f"sky_{name}": {**surfaces.wash(tint, 30 if name == "snow" else 52, "to-bottom", to="bg"),
+                               **({} if marks else {"fill-dither": False})} for name, _, tint, _ in CONDITIONS}
     for name, _code, tint, mark in CONDITIONS:
         if mark:
-            classes[f"deck_{name}"] = ({"background_color": "surface_1", **PRECIPITATION[mark]} if marks
-                                       else {"background_color": tint, "background_opacity": 24})
-    classes["deck_dry"] = {"background_opacity": 0}
+            classes[f"deck_{name}"] = ({"background-color": "surface-1", **PRECIPITATION[mark]} if marks
+                                       else {"background-color": tint, "background-opacity": 24})
+    classes["deck_dry"] = {"background-opacity": 0}
     deck = by_code("sky", [(f"deck_{name}", code) for name, code, _, mark in CONDITIONS if mark], default="deck_dry")
     band = {"type": "box", "id": "precipitation", "at": [50, 0], "width": "100%", "height": "16mm", "padding": 0,
             "class": deck, "when": {ROUND: {"height": "14mm"}}}

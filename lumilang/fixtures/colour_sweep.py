@@ -23,7 +23,7 @@ import keywordcheck  # noqa: E402
 OUT = HERE / "colour_sweep.lumi.json"
 WHILE_ENTRIES = 16   # `while`'s own maxItems; lumilangcheck refuses more
 CLASSES_PER_NODE = 8   # the classes a node may name
-READERS = [{"type": "arc", "width": "8mm", "height": "8mm", "value": 50},   # arc_color, track_color
+READERS = [{"type": "arc", "width": "8mm", "height": "8mm", "value": 50},   # arc-color, track-color
            {"type": "scale", "width": "8mm", "height": "8mm"},              # scale_color
            {"type": "line", "width": "8mm", "height": "4mm", "points": [[0, 0], [100, 100]]}]   # stroke_color
 
@@ -32,11 +32,11 @@ def document():
     vocabulary = keywordcheck.closed_vocabularies()
     tokens = sorted(vocabulary["color"])
     colour_keys = sorted(key for key, words in vocabulary.items() if words == vocabulary["color"])
-    classes = {"c_" + token: {key: token for key in colour_keys} for token in tokens}
-    images = [{"type": "image", "src": "play", "alt": token, "class": "c_" + token,
+    classes = {"c_" + token.replace("-", "_"): {key: token for key in colour_keys} for token in tokens}
+    images = [{"type": "image", "src": "play", "alt": token, "class": "c_" + token.replace("-", "_"),
                "tint": {"$": "on", "gt": 0, "then": token, "else": token}} for token in tokens]
-    fades = [{"$": "f_" + token, "repeat": 2, "background_color": {"from": token, "to": token}} for token in tokens]
-    names = ["c_" + token for token in tokens]
+    fades = [{"$": "f_" + token.replace("-", "_"), "repeat": 2, "background-color": {"from": token, "to": token}} for token in tokens]
+    names = ["c_" + token.replace("-", "_") for token in tokens]
     readers = [{**reader, "class": names[start:start + CLASSES_PER_NODE]}
                for start in range(0, len(names), CLASSES_PER_NODE) for reader in READERS]
     boxes = [{"type": "box", "id": "fade%d" % number, "width": "fill", "height": "4mm",

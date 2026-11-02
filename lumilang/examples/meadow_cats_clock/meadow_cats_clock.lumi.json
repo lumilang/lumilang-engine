@@ -3,11 +3,11 @@
   "id": "meadow_cats_clock",
   "globals": { "g.time.hour": 10, "g.time.minute": 48, "g.time.valid": 1 },
   "classes": {
-    "dusk": { "background_color": "#e0785a", "background_opacity": 28 },
-    "night": { "background_color": "#0c1638", "background_opacity": 58 },
-    "m0": { "fill_color": "#8cc03a" },
-    "m1": { "fill_color": "#73aa2e" },
-    "m2": { "fill_color": "#5f9e3a" },
+    "dusk": { "background-color": "#e0785a", "background-opacity": 28 },
+    "night": { "background-color": "#0c1638", "background-opacity": 58 },
+    "m0": { "fill-color": "#8cc03a" },
+    "m1": { "fill-color": "#73aa2e" },
+    "m2": { "fill-color": "#5f9e3a" },
     "m3": {
       "width": "3.2mm",
       "height": "3.2mm",
@@ -15,9 +15,9 @@
         "regular": { "width": "5.12mm", "height": "5.12mm" },
         "wide": { "width": "7.68mm", "height": "7.68mm" }
       },
-      "background_color": "#f07a9a",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#f07a9a",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m4": {
       "width": "1.92mm",
@@ -26,9 +26,9 @@
         "regular": { "width": "3.07mm", "height": "3.07mm" },
         "wide": { "width": "4.61mm", "height": "4.61mm" }
       },
-      "background_color": "#ffe27a",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#ffe27a",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m5": {
       "width": "2.6mm",
@@ -37,9 +37,9 @@
         "regular": { "width": "4.16mm", "height": "4.16mm" },
         "wide": { "width": "6.24mm", "height": "6.24mm" }
       },
-      "background_color": "#e8505b",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#e8505b",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m6": {
       "width": "1.56mm",
@@ -48,9 +48,9 @@
         "regular": { "width": "2.5mm", "height": "2.5mm" },
         "wide": { "width": "3.74mm", "height": "3.74mm" }
       },
-      "background_color": "#ffe27a",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#ffe27a",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m7": {
       "width": "2.4mm",
@@ -59,9 +59,9 @@
         "regular": { "width": "3.84mm", "height": "3.84mm" },
         "wide": { "width": "5.76mm", "height": "5.76mm" }
       },
-      "background_color": "#f9b3c8",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#f9b3c8",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m8": {
       "width": "1.44mm",
@@ -70,9 +70,9 @@
         "regular": { "width": "2.3mm", "height": "2.3mm" },
         "wide": { "width": "3.46mm", "height": "3.46mm" }
       },
-      "background_color": "#ffe27a",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#ffe27a",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m9": {
       "width": "2.8mm",
@@ -81,9 +81,9 @@
         "regular": { "width": "4.48mm", "height": "4.48mm" },
         "wide": { "width": "6.72mm", "height": "6.72mm" }
       },
-      "background_color": "#f49ac1",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#f49ac1",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m10": {
       "width": "1.68mm",
@@ -92,9 +92,9 @@
         "regular": { "width": "2.69mm", "height": "2.69mm" },
         "wide": { "width": "4.03mm", "height": "4.03mm" }
       },
-      "background_color": "#ffe27a",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#ffe27a",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m11": {
       "width": "2mm",
@@ -103,9 +103,9 @@
         "regular": { "width": "3.2mm", "height": "3.2mm" },
         "wide": { "width": "4.8mm", "height": "4.8mm" }
       },
-      "background_color": "#ffffff",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#ffffff",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m12": {
       "width": "1.2mm",
@@ -114,9 +114,9 @@
         "regular": { "width": "1.92mm", "height": "1.92mm" },
         "wide": { "width": "2.88mm", "height": "2.88mm" }
       },
-      "background_color": "#ffe27a",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#ffe27a",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m13": {
       "width": "3.2mm",
@@ -125,9 +125,9 @@
         "regular": { "width": "5.12mm", "height": "5.12mm" },
         "wide": { "width": "7.68mm", "height": "7.68mm" }
       },
-      "background_color": "#e8505b",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#e8505b",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m14": {
       "width": "2.6mm",
@@ -136,9 +136,9 @@
         "regular": { "width": "4.16mm", "height": "4.16mm" },
         "wide": { "width": "6.24mm", "height": "6.24mm" }
       },
-      "background_color": "#f49ac1",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#f49ac1",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m15": {
       "width": "2.4mm",
@@ -147,9 +147,9 @@
         "regular": { "width": "3.84mm", "height": "3.84mm" },
         "wide": { "width": "5.76mm", "height": "5.76mm" }
       },
-      "background_color": "#f9c6d8",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#f9c6d8",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m16": {
       "width": "2.8mm",
@@ -158,9 +158,9 @@
         "regular": { "width": "4.48mm", "height": "4.48mm" },
         "wide": { "width": "6.72mm", "height": "6.72mm" }
       },
-      "background_color": "#f07a9a",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#f07a9a",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m17": {
       "width": "2mm",
@@ -169,11 +169,11 @@
         "regular": { "width": "3.2mm", "height": "3.2mm" },
         "wide": { "width": "4.8mm", "height": "4.8mm" }
       },
-      "background_color": "#ffe27a",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#ffe27a",
+      "border-radius": "50mm",
+      "border-width": 0
     },
-    "m18": { "fill_color": "#2a2523" },
+    "m18": { "fill-color": "#2a2523" },
     "m19": {
       "width": "2.09mm",
       "height": "6.16mm",
@@ -181,9 +181,9 @@
         "regular": { "width": "3.34mm", "height": "9.86mm" },
         "wide": { "width": "5.02mm", "height": "14.78mm" }
       },
-      "background_color": "#2a2523",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#2a2523",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m20": {
       "width": "2.42mm",
@@ -192,11 +192,11 @@
         "regular": { "width": "3.87mm", "height": "2.29mm" },
         "wide": { "width": "5.81mm", "height": "3.43mm" }
       },
-      "background_color": "#2a2523",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#2a2523",
+      "border-radius": "50mm",
+      "border-width": 0
     },
-    "m21": { "fill_color": "#b9787a" },
+    "m21": { "fill-color": "#b9787a" },
     "m22": {
       "width": "3.3mm",
       "height": "3.3mm",
@@ -204,9 +204,9 @@
         "regular": { "width": "5.28mm", "height": "5.28mm" },
         "wide": { "width": "7.92mm", "height": "7.92mm" }
       },
-      "background_color": "#120f0e",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#120f0e",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m23": {
       "width": "2.97mm",
@@ -215,9 +215,9 @@
         "regular": { "width": "4.75mm", "height": "4.75mm" },
         "wide": { "width": "7.13mm", "height": "7.13mm" }
       },
-      "background_color": "#f5c21b",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#f5c21b",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m24": {
       "width": "1.84mm",
@@ -226,9 +226,9 @@
         "regular": { "width": "2.95mm", "height": "3.33mm" },
         "wide": { "width": "4.42mm", "height": "4.99mm" }
       },
-      "background_color": "#141010",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#141010",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m25": {
       "width": "0.95mm",
@@ -237,9 +237,9 @@
         "regular": { "width": "1.52mm", "height": "1.52mm" },
         "wide": { "width": "2.28mm", "height": "2.28mm" }
       },
-      "background_color": "#ffffff",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#ffffff",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m26": {
       "width": "0.42mm",
@@ -248,9 +248,9 @@
         "regular": { "width": "0.67mm", "height": "0.67mm" },
         "wide": { "width": "1mm", "height": "1mm" }
       },
-      "background_color": "#ffffff",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#ffffff",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m27": {
       "width": "3.52mm",
@@ -259,31 +259,31 @@
         "regular": { "width": "5.63mm", "height": "5.63mm" },
         "wide": { "width": "8.45mm", "height": "8.45mm" }
       },
-      "background_color": "#2a2523",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#2a2523",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m28": {
-      "stroke_color": "#120f0e",
-      "stroke_width": "0.28mm",
-      "when": { "regular": { "stroke_width": "0.44mm" }, "wide": { "stroke_width": "0.66mm" } }
+      "stroke-color": "#120f0e",
+      "stroke-width": "0.28mm",
+      "when": { "regular": { "stroke-width": "0.44mm" }, "wide": { "stroke-width": "0.66mm" } }
     },
     "m29": {
-      "stroke_color": "#f4efe9",
-      "stroke_width": "0.11mm",
-      "when": { "regular": { "stroke_width": "0.18mm" }, "wide": { "stroke_width": "0.26mm" } }
+      "stroke-color": "#f4efe9",
+      "stroke-width": "0.11mm",
+      "when": { "regular": { "stroke-width": "0.18mm" }, "wide": { "stroke-width": "0.26mm" } }
     },
-    "m30": { "fill_color": "#f8cf94" },
+    "m30": { "fill-color": "#f8cf94" },
     "m31": {
-      "stroke_color": "#ec9440",
-      "stroke_width": "0.77mm",
+      "stroke-color": "#ec9440",
+      "stroke-width": "0.77mm",
       "when": {
-        "regular": { "stroke_width": "1.23mm" },
-        "wide": { "stroke_width": "1.85mm" },
-        "round": { "stroke_width": "0.63mm" }
+        "regular": { "stroke-width": "1.23mm" },
+        "wide": { "stroke-width": "1.85mm" },
+        "round": { "stroke-width": "0.63mm" }
       }
     },
-    "m32": { "fill_color": "#fff1da" },
+    "m32": { "fill-color": "#fff1da" },
     "m33": {
       "width": "2.09mm",
       "height": "6.16mm",
@@ -292,9 +292,9 @@
         "wide": { "width": "5.02mm", "height": "14.78mm" },
         "round": { "width": "1.71mm", "height": "5.04mm" }
       },
-      "background_color": "#f8cf94",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#f8cf94",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m34": {
       "width": "2.42mm",
@@ -304,18 +304,18 @@
         "wide": { "width": "5.81mm", "height": "3.43mm" },
         "round": { "width": "1.98mm", "height": "1.17mm" }
       },
-      "background_color": "#fff1da",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#fff1da",
+      "border-radius": "50mm",
+      "border-width": 0
     },
-    "m35": { "fill_color": "#f6a9ae" },
+    "m35": { "fill-color": "#f6a9ae" },
     "m36": {
-      "stroke_color": "#ec9440",
-      "stroke_width": "0.66mm",
+      "stroke-color": "#ec9440",
+      "stroke-width": "0.66mm",
       "when": {
-        "regular": { "stroke_width": "1.06mm" },
-        "wide": { "stroke_width": "1.58mm" },
-        "round": { "stroke_width": "0.54mm" }
+        "regular": { "stroke-width": "1.06mm" },
+        "wide": { "stroke-width": "1.58mm" },
+        "round": { "stroke-width": "0.54mm" }
       }
     },
     "m37": {
@@ -326,10 +326,10 @@
         "wide": { "width": "3.96mm", "height": "2.11mm" },
         "round": { "width": "1.35mm", "height": "0.72mm" }
       },
-      "background_color": "#f59aae",
-      "border_radius": "50mm",
-      "border_width": 0,
-      "background_opacity": 60
+      "background-color": "#f59aae",
+      "border-radius": "50mm",
+      "border-width": 0,
+      "background-opacity": 60
     },
     "m38": {
       "width": "3.3mm",
@@ -339,9 +339,9 @@
         "wide": { "width": "7.92mm", "height": "7.92mm" },
         "round": { "width": "2.7mm", "height": "2.7mm" }
       },
-      "background_color": "#5a3a2a",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#5a3a2a",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m39": {
       "width": "2.97mm",
@@ -351,9 +351,9 @@
         "wide": { "width": "7.13mm", "height": "7.13mm" },
         "round": { "width": "2.43mm", "height": "2.43mm" }
       },
-      "background_color": "#8cc63e",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#8cc63e",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m40": {
       "width": "1.84mm",
@@ -363,9 +363,9 @@
         "wide": { "width": "4.42mm", "height": "4.99mm" },
         "round": { "width": "1.51mm", "height": "1.7mm" }
       },
-      "background_color": "#141010",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#141010",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m41": {
       "width": "0.95mm",
@@ -375,9 +375,9 @@
         "wide": { "width": "2.28mm", "height": "2.28mm" },
         "round": { "width": "0.78mm", "height": "0.78mm" }
       },
-      "background_color": "#ffffff",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#ffffff",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m42": {
       "width": "0.42mm",
@@ -387,9 +387,9 @@
         "wide": { "width": "1mm", "height": "1mm" },
         "round": { "width": "0.34mm", "height": "0.34mm" }
       },
-      "background_color": "#ffffff",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#ffffff",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m43": {
       "width": "3.52mm",
@@ -399,32 +399,32 @@
         "wide": { "width": "8.45mm", "height": "8.45mm" },
         "round": { "width": "2.88mm", "height": "2.88mm" }
       },
-      "background_color": "#f8cf94",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#f8cf94",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m44": {
-      "stroke_color": "#5a3a2a",
-      "stroke_width": "0.28mm",
+      "stroke-color": "#5a3a2a",
+      "stroke-width": "0.28mm",
       "when": {
-        "regular": { "stroke_width": "0.44mm" },
-        "wide": { "stroke_width": "0.66mm" },
-        "round": { "stroke_width": "0.23mm" }
+        "regular": { "stroke-width": "0.44mm" },
+        "wide": { "stroke-width": "0.66mm" },
+        "round": { "stroke-width": "0.23mm" }
       }
     },
-    "m45": { "fill_color": "#f28c9e" },
+    "m45": { "fill-color": "#f28c9e" },
     "m46": {
-      "stroke_color": "#ffffff",
-      "stroke_width": "0.11mm",
+      "stroke-color": "#ffffff",
+      "stroke-width": "0.11mm",
       "when": {
-        "regular": { "stroke_width": "0.18mm" },
-        "wide": { "stroke_width": "0.26mm" },
-        "round": { "stroke_width": "0.09mm" }
+        "regular": { "stroke-width": "0.18mm" },
+        "wide": { "stroke-width": "0.26mm" },
+        "round": { "stroke-width": "0.09mm" }
       }
     },
-    "m47": { "fill_color": "#fbf7f2" },
-    "m48": { "fill_color": "#7d7876" },
-    "m49": { "fill_color": "#ffffff" },
+    "m47": { "fill-color": "#fbf7f2" },
+    "m48": { "fill-color": "#7d7876" },
+    "m49": { "fill-color": "#ffffff" },
     "m50": {
       "width": "2.09mm",
       "height": "6.16mm",
@@ -432,9 +432,9 @@
         "regular": { "width": "3.34mm", "height": "9.86mm" },
         "wide": { "width": "5.02mm", "height": "14.78mm" }
       },
-      "background_color": "#fbf7f2",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#fbf7f2",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m51": {
       "width": "2.42mm",
@@ -443,14 +443,14 @@
         "regular": { "width": "3.87mm", "height": "2.29mm" },
         "wide": { "width": "5.81mm", "height": "3.43mm" }
       },
-      "background_color": "#ffffff",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#ffffff",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m52": {
-      "stroke_color": "#3d3836",
-      "stroke_width": "0.44mm",
-      "when": { "regular": { "stroke_width": "0.7mm" }, "wide": { "stroke_width": "1.06mm" } }
+      "stroke-color": "#3d3836",
+      "stroke-width": "0.44mm",
+      "when": { "regular": { "stroke-width": "0.7mm" }, "wide": { "stroke-width": "1.06mm" } }
     },
     "m53": {
       "width": "1.65mm",
@@ -459,10 +459,10 @@
         "regular": { "width": "2.64mm", "height": "1.41mm" },
         "wide": { "width": "3.96mm", "height": "2.11mm" }
       },
-      "background_color": "#f59aae",
-      "border_radius": "50mm",
-      "border_width": 0,
-      "background_opacity": 60
+      "background-color": "#f59aae",
+      "border-radius": "50mm",
+      "border-width": 0,
+      "background-opacity": 60
     },
     "m54": {
       "width": "3.3mm",
@@ -471,9 +471,9 @@
         "regular": { "width": "5.28mm", "height": "5.28mm" },
         "wide": { "width": "7.92mm", "height": "7.92mm" }
       },
-      "background_color": "#3d3836",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#3d3836",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m55": {
       "width": "2.97mm",
@@ -482,9 +482,9 @@
         "regular": { "width": "4.75mm", "height": "4.75mm" },
         "wide": { "width": "7.13mm", "height": "7.13mm" }
       },
-      "background_color": "#29b3b0",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#29b3b0",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m56": {
       "width": "3.52mm",
@@ -493,19 +493,19 @@
         "regular": { "width": "5.63mm", "height": "5.63mm" },
         "wide": { "width": "8.45mm", "height": "8.45mm" }
       },
-      "background_color": "#fbf7f2",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#fbf7f2",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m57": {
-      "stroke_color": "#3d3836",
-      "stroke_width": "0.28mm",
-      "when": { "regular": { "stroke_width": "0.44mm" }, "wide": { "stroke_width": "0.66mm" } }
+      "stroke-color": "#3d3836",
+      "stroke-width": "0.28mm",
+      "when": { "regular": { "stroke-width": "0.44mm" }, "wide": { "stroke-width": "0.66mm" } }
     },
     "m58": {
-      "stroke_color": "#b9b3ae",
-      "stroke_width": "0.11mm",
-      "when": { "regular": { "stroke_width": "0.18mm" }, "wide": { "stroke_width": "0.26mm" } }
+      "stroke-color": "#b9b3ae",
+      "stroke-width": "0.11mm",
+      "when": { "regular": { "stroke-width": "0.18mm" }, "wide": { "stroke-width": "0.26mm" } }
     },
     "m59": {
       "width": "0.5mm",
@@ -515,9 +515,9 @@
         "wide": { "width": "1.2mm", "height": "1.2mm" },
         "round": { "width": "0.35mm", "height": "0.35mm" }
       },
-      "background_color": "#fffbe6",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#fffbe6",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m60": {
       "width": "2.2mm",
@@ -527,10 +527,10 @@
         "wide": { "width": "5.28mm", "height": "5.28mm" },
         "round": { "width": "1.32mm", "height": "1.32mm" }
       },
-      "background_color": "#eaff7a",
-      "border_radius": "50mm",
-      "border_width": 0,
-      "background_opacity": 35
+      "background-color": "#eaff7a",
+      "border-radius": "50mm",
+      "border-width": 0,
+      "background-opacity": 35
     },
     "m61": {
       "width": "0.8mm",
@@ -540,17 +540,17 @@
         "wide": { "width": "1.92mm", "height": "1.92mm" },
         "round": { "width": "0.48mm", "height": "0.48mm" }
       },
-      "background_color": "#eaff7a",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#eaff7a",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m62": {
-      "stroke_color": "fg",
-      "stroke_width": "3.33mm",
+      "stroke-color": "fg",
+      "stroke-width": "3.33mm",
       "when": {
-        "regular": { "stroke_width": "5.32mm" },
-        "wide": { "stroke_width": "7.98mm" },
-        "round": { "stroke_width": "1.66mm" }
+        "regular": { "stroke-width": "5.32mm" },
+        "wide": { "stroke-width": "7.98mm" },
+        "round": { "stroke-width": "1.66mm" }
       }
     },
     "m63": {
@@ -561,17 +561,17 @@
         "wide": { "width": "7.98mm", "height": "7.98mm" },
         "round": { "width": "1.66mm", "height": "1.66mm" }
       },
-      "background_color": "fg",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "fg",
+      "border-radius": "50mm",
+      "border-width": 0
     },
     "m64": {
-      "stroke_color": "#f07070",
-      "stroke_width": "1.9mm",
+      "stroke-color": "#f07070",
+      "stroke-width": "1.9mm",
       "when": {
-        "regular": { "stroke_width": "3.04mm" },
-        "wide": { "stroke_width": "4.56mm" },
-        "round": { "stroke_width": "0.95mm" }
+        "regular": { "stroke-width": "3.04mm" },
+        "wide": { "stroke-width": "4.56mm" },
+        "round": { "stroke-width": "0.95mm" }
       }
     },
     "m65": {
@@ -582,16 +582,16 @@
         "wide": { "width": "4.56mm", "height": "4.56mm" },
         "round": { "width": "0.95mm", "height": "0.95mm" }
       },
-      "background_color": "#f07070",
-      "border_radius": "50mm",
-      "border_width": 0
+      "background-color": "#f07070",
+      "border-radius": "50mm",
+      "border-width": 0
     }
   },
   "root": {
     "type": "box",
     "width": "fill",
     "height": "fill",
-    "style": { "background_color": "#b8d63c" },
+    "style": { "background-color": "#b8d63c" },
     "children": [
       {
         "type": "shapes",
@@ -620,7 +620,7 @@
               [15.35, 23.96],
               [31.25, 16.59]
             ],
-            "style": { "fill_color": "#c4dc4f" }
+            "style": { "fill-color": "#c4dc4f" }
           },
           {
             "type": "polygon",
@@ -644,7 +644,7 @@
               [21.75, 24.43],
               [37.06, 18.82]
             ],
-            "style": { "fill_color": "#d0e363" }
+            "style": { "fill-color": "#d0e363" }
           },
           {
             "type": "polygon",
@@ -668,7 +668,7 @@
               [27.75, 25.56],
               [42.16, 21.52]
             ],
-            "style": { "fill_color": "#dbe976" }
+            "style": { "fill-color": "#dbe976" }
           },
           {
             "type": "polygon",
@@ -692,7 +692,7 @@
               [33.22, 27.29],
               [46.47, 24.62]
             ],
-            "style": { "fill_color": "#e5ee88" }
+            "style": { "fill-color": "#e5ee88" }
           },
           {
             "type": "polygon",
@@ -709,7 +709,7 @@
               [18, 24],
               [0, 19]
             ],
-            "style": { "fill_color": "#7fb43a" }
+            "style": { "fill-color": "#7fb43a" }
           },
           {
             "type": "polygon",
@@ -733,7 +733,7 @@
               [100, 72.62],
               [100, 100]
             ],
-            "style": { "fill_color": "#a5cc3a" }
+            "style": { "fill-color": "#a5cc3a" }
           },
           {
             "type": "polygon",
@@ -793,12 +793,12 @@
                 "height": "7%",
                 "points": [[50, 100], [{ "expr": "50 + (wrap(b * 7, 5) - 2) * 6" }, 0]],
                 "style": {
-                  "stroke_color": "#6a9f2a",
-                  "stroke_width": "0.5mm",
+                  "stroke-color": "#6a9f2a",
+                  "stroke-width": "0.5mm",
                   "when": {
-                    "regular": { "stroke_width": "0.8mm" },
-                    "wide": { "stroke_width": "1.2mm" },
-                    "round": { "stroke_width": "0.3mm" }
+                    "regular": { "stroke-width": "0.8mm" },
+                    "wide": { "stroke-width": "1.2mm" },
+                    "round": { "stroke-width": "0.3mm" }
                   }
                 },
                 "at": {
@@ -826,9 +826,9 @@
                     "wide": { "width": "2.16mm", "height": "2.16mm" },
                     "round": { "width": "0.63mm", "height": "0.63mm" }
                   },
-                  "background_color": "#ffffff",
-                  "border_radius": "50mm",
-                  "border_width": 0
+                  "background-color": "#ffffff",
+                  "border-radius": "50mm",
+                  "border-width": 0
                 }
               }
             ]
@@ -851,9 +851,9 @@
                     "wide": { "width": "2.16mm", "height": "2.16mm" },
                     "round": { "width": "0.63mm", "height": "0.63mm" }
                   },
-                  "background_color": "#9ccaf2",
-                  "border_radius": "50mm",
-                  "border_width": 0
+                  "background-color": "#9ccaf2",
+                  "border-radius": "50mm",
+                  "border-width": 0
                 }
               }
             ]
@@ -876,9 +876,9 @@
                     "wide": { "width": "2.16mm", "height": "2.16mm" },
                     "round": { "width": "0.63mm", "height": "0.63mm" }
                   },
-                  "background_color": "#fff6b0",
-                  "border_radius": "50mm",
-                  "border_width": 0
+                  "background-color": "#fff6b0",
+                  "border-radius": "50mm",
+                  "border-width": 0
                 }
               }
             ]
@@ -1241,11 +1241,11 @@
                     "height": "100%",
                     "points": [[16.1, 71], [2.54, 85], [7.63, 96], [21.19, 97], [34.75, 97]],
                     "style": {
-                      "stroke_color": "#2a2523",
-                      "stroke_width": "1.43mm",
+                      "stroke-color": "#2a2523",
+                      "stroke-width": "1.43mm",
                       "when": {
-                        "regular": { "stroke_width": "2.29mm" },
-                        "wide": { "stroke_width": "3.43mm" }
+                        "regular": { "stroke-width": "2.29mm" },
+                        "wide": { "stroke-width": "3.43mm" }
                       }
                     }
                   },
@@ -1259,11 +1259,11 @@
                     "height": "100%",
                     "points": [[50, 74], [50, 98.5]],
                     "style": {
-                      "stroke_color": "#1b1716",
-                      "stroke_width": "0.22mm",
+                      "stroke-color": "#1b1716",
+                      "stroke-width": "0.22mm",
                       "when": {
-                        "regular": { "stroke_width": "0.35mm" },
-                        "wide": { "stroke_width": "0.53mm" }
+                        "regular": { "stroke-width": "0.35mm" },
+                        "wide": { "stroke-width": "0.53mm" }
                       }
                     }
                   },
@@ -1376,7 +1376,7 @@
                     "width": "100%",
                     "height": "100%",
                     "points": [[47.03, 40.75], [52.97, 40.75], [50, 42.5]],
-                    "style": { "fill_color": "#e98b9a" }
+                    "style": { "fill-color": "#e98b9a" }
                   },
                   {
                     "type": "line",
@@ -1390,11 +1390,11 @@
                       [55.08, 43.75]
                     ],
                     "style": {
-                      "stroke_color": "#120f0e",
-                      "stroke_width": "0.18mm",
+                      "stroke-color": "#120f0e",
+                      "stroke-width": "0.18mm",
                       "when": {
-                        "regular": { "stroke_width": "0.28mm" },
-                        "wide": { "stroke_width": "0.42mm" }
+                        "regular": { "stroke-width": "0.28mm" },
+                        "wide": { "stroke-width": "0.42mm" }
                       }
                     }
                   },
@@ -1549,12 +1549,12 @@
                     "height": "100%",
                     "points": [[83.9, 71], [97.46, 85], [92.37, 96], [78.81, 97], [65.25, 97]],
                     "style": {
-                      "stroke_color": "#ec9440",
-                      "stroke_width": "1.43mm",
+                      "stroke-color": "#ec9440",
+                      "stroke-width": "1.43mm",
                       "when": {
-                        "regular": { "stroke_width": "2.29mm" },
-                        "wide": { "stroke_width": "3.43mm" },
-                        "round": { "stroke_width": "1.17mm" }
+                        "regular": { "stroke-width": "2.29mm" },
+                        "wide": { "stroke-width": "3.43mm" },
+                        "round": { "stroke-width": "1.17mm" }
                       }
                     }
                   },
@@ -1588,12 +1588,12 @@
                     "height": "100%",
                     "points": [[50, 74], [50, 98.5]],
                     "style": {
-                      "stroke_color": "#5a3a2a",
-                      "stroke_width": "0.22mm",
+                      "stroke-color": "#5a3a2a",
+                      "stroke-width": "0.22mm",
                       "when": {
-                        "regular": { "stroke_width": "0.35mm" },
-                        "wide": { "stroke_width": "0.53mm" },
-                        "round": { "stroke_width": "0.18mm" }
+                        "regular": { "stroke-width": "0.35mm" },
+                        "wide": { "stroke-width": "0.53mm" },
+                        "round": { "stroke-width": "0.18mm" }
                       }
                     }
                   },
@@ -1777,12 +1777,12 @@
                       [55.08, 43.75]
                     ],
                     "style": {
-                      "stroke_color": "#5a3a2a",
-                      "stroke_width": "0.18mm",
+                      "stroke-color": "#5a3a2a",
+                      "stroke-width": "0.18mm",
                       "when": {
-                        "regular": { "stroke_width": "0.28mm" },
-                        "wide": { "stroke_width": "0.42mm" },
-                        "round": { "stroke_width": "0.14mm" }
+                        "regular": { "stroke-width": "0.28mm" },
+                        "wide": { "stroke-width": "0.42mm" },
+                        "round": { "stroke-width": "0.14mm" }
                       }
                     }
                   },
@@ -1908,11 +1908,11 @@
                       [65.25, { "expr": "97 - fl * 11" }]
                     ],
                     "style": {
-                      "stroke_color": "#7d7876",
-                      "stroke_width": "1.43mm",
+                      "stroke-color": "#7d7876",
+                      "stroke-width": "1.43mm",
                       "when": {
-                        "regular": { "stroke_width": "2.29mm" },
-                        "wide": { "stroke_width": "3.43mm" }
+                        "regular": { "stroke-width": "2.29mm" },
+                        "wide": { "stroke-width": "3.43mm" }
                       }
                     }
                   },
@@ -1946,11 +1946,11 @@
                     "height": "100%",
                     "points": [[50, 74], [50, 98.5]],
                     "style": {
-                      "stroke_color": "#3d3836",
-                      "stroke_width": "0.22mm",
+                      "stroke-color": "#3d3836",
+                      "stroke-width": "0.22mm",
                       "when": {
-                        "regular": { "stroke_width": "0.35mm" },
-                        "wide": { "stroke_width": "0.53mm" }
+                        "regular": { "stroke-width": "0.35mm" },
+                        "wide": { "stroke-width": "0.53mm" }
                       }
                     }
                   },
@@ -2152,11 +2152,11 @@
                       [55.08, 43.75]
                     ],
                     "style": {
-                      "stroke_color": "#3d3836",
-                      "stroke_width": "0.18mm",
+                      "stroke-color": "#3d3836",
+                      "stroke-width": "0.18mm",
                       "when": {
-                        "regular": { "stroke_width": "0.28mm" },
-                        "wide": { "stroke_width": "0.42mm" }
+                        "regular": { "stroke-width": "0.28mm" },
+                        "wide": { "stroke-width": "0.42mm" }
                       }
                     }
                   },
@@ -2299,7 +2299,7 @@
               [16, 18],
               [0, 13]
             ],
-            "style": { "fill_color": "#1a2552" }
+            "style": { "fill-color": "#1a2552" }
           },
           { "type": "box", "at": [16.69, 2.62], "class": "m59" },
           { "type": "box", "at": [30.71, 10.69], "class": "m59" },
@@ -2321,9 +2321,9 @@
                 "wide": { "width": "7.2mm", "height": "7.2mm" },
                 "round": { "width": "1.8mm", "height": "1.8mm" }
               },
-              "background_color": "#fff3c4",
-              "border_radius": "50mm",
-              "border_width": 0
+              "background-color": "#fff3c4",
+              "border-radius": "50mm",
+              "border-width": 0
             }
           },
           {
@@ -2337,9 +2337,9 @@
                 "wide": { "width": "6.24mm", "height": "6.24mm" },
                 "round": { "width": "1.56mm", "height": "1.56mm" }
               },
-              "background_color": "#1a2552",
-              "border_radius": "50mm",
-              "border_width": 0
+              "background-color": "#1a2552",
+              "border-radius": "50mm",
+              "border-width": 0
             }
           },
           {

@@ -23,9 +23,9 @@ LX = 81                    # the floor lamp
 TX, TW = 93.5, 5.5             # the TV: centre and half its width
 EASE = {"duration": 600}   # a blind moved elsewhere glides; under a finger it lands at once (SPEC 9)
 COMPACT_HIDES, ROUND_HIDES = _room.hides("compact"), _room.hides("round")
-RIM = {"border_width": 1, "border_color": "outline"}   # the glass edge: lighter than the pane in dark, darker in light
+RIM = {"border-width": 1, "border-color": "outline"}   # the glass edge: lighter than the pane in dark, darker in light
 # frosted glass: lighter at its top edge in both modes (surface_1 over bg is the lighter in dark and in light)
-FROST = {"background_color": "surface_1", "gradient_to": "bg", "gradient_direction": "to_bottom"}
+FROST = {"background-color": "surface-1", "gradient-to": "bg", "gradient-direction": "to-bottom"}
 
 
 def glow_a8(n=64):
@@ -42,22 +42,22 @@ def glow_a8(n=64):
 
 CLASSES = {
     "hit": _room.HIT,
-    "glass": {**FROST, "background_opacity": 55, **RIM, "border_radius": "1.5mm"},
-    "tinted": {"background_color": "accent_container", "gradient_to": "bg", "gradient_direction": "to_bottom",
-               "background_opacity": 80, **RIM, "border_radius": "2mm"},
-    "shadow": {"background_color": "bg", "background_opacity": 45, "border_radius": 256},
-    "wire": {"stroke_color": "outline", "stroke_width": "0.5mm"},
-    "rim": {"stroke_color": "outline", "stroke_width": 1},
-    "leaf": {"fill_color": "grass", "opacity": 85},
-    "lit": {"fill_color": "light", "background_color": "light"},
-    "unlit": {"fill_color": "surface_3", "background_color": "surface_3", "stroke_color": "outline", "stroke_width": 1},
-    "day": {"background_color": "cool", "gradient_to": "water", "gradient_direction": "to_bottom"},
-    "night": {"background_color": "bg", "gradient_to": "accent_container", "gradient_direction": "to_bottom"},
-    "daylight": {"background_color": "cool", "background_opacity": 7, "border_radius": 256},
-    "moonlight": {"background_color": "shade", "background_opacity": 6, "border_radius": 256},
-    "pool": {"background_color": "light", "background_opacity": 10, "border_radius": 256},
-    "sun": {"background_color": "light", "border_radius": 256, "width": "3mm", "height": "3mm"},
-    "moon": {"background_color": "muted", "border_radius": 256, "width": "3mm", "height": "3mm"},
+    "glass": {**FROST, "background-opacity": 55, **RIM, "border-radius": "1.5mm"},
+    "tinted": {"background-color": "accent-container", "gradient-to": "bg", "gradient-direction": "to-bottom",
+               "background-opacity": 80, **RIM, "border-radius": "2mm"},
+    "shadow": {"background-color": "bg", "background-opacity": 45, "border-radius": 256},
+    "wire": {"stroke-color": "outline", "stroke-width": "0.5mm"},
+    "rim": {"stroke-color": "outline", "stroke-width": 1},
+    "leaf": {"fill-color": "grass", "opacity": 85},
+    "lit": {"fill-color": "light", "background-color": "light"},
+    "unlit": {"fill-color": "surface-3", "background-color": "surface-3", "stroke-color": "outline", "stroke-width": 1},
+    "day": {"background-color": "cool", "gradient-to": "water", "gradient-direction": "to-bottom"},
+    "night": {"background-color": "bg", "gradient-to": "accent-container", "gradient-direction": "to-bottom"},
+    "daylight": {"background-color": "cool", "background-opacity": 7, "border-radius": 256},
+    "moonlight": {"background-color": "shade", "background-opacity": 6, "border-radius": 256},
+    "pool": {"background-color": "light", "background-opacity": 10, "border-radius": 256},
+    "sun": {"background-color": "light", "border-radius": 256, "width": "3mm", "height": "3mm"},
+    "moon": {"background-color": "muted", "border-radius": 256, "width": "3mm", "height": "3mm"},
 }
 
 
@@ -97,7 +97,7 @@ COMPONENTS = {"glow": {
 def shell():
     """Everything that never changes, drawn once into the cache: the floor slab and the furniture on it."""
     return canvas([
-        rect(0, FLOOR, 100, 100, "glass", style={"border_radius": 0}),
+        rect(0, FLOOR, 100, 100, "glass", style={"border-radius": 0}),
         line([(0, FLOOR), (100, FLOOR)], "rim"),
         # contact shadows, on the slab and under what stands on it
         rect(0, 76, 8, 80, "shadow"), rect(39, 74, 79, 79, "shadow"), rect(48, 90, 74, 95, "shadow"), rect(LX - 5, 77, LX + 5, 80, "shadow"),
@@ -114,7 +114,7 @@ def shell():
         # the TV: its console, then the frame the screen sits in
         rect(TX - TW - 1, 62, 100, 76, "glass"),
         line([(TX, 63), (TX, 75)], "rim"),
-        rect(TX - TW, 31, TX + TW, 47, "glass", style={"background_color": "bg", "background_opacity": 85}),
+        rect(TX - TW, 31, TX + TW, 47, "glass", style={"background-color": "bg", "background-opacity": 85}),
     ])
 
 
@@ -125,7 +125,7 @@ def wall():
     paper = [glow("wa", "accent", 20, 86, 40, 28, 50), glow("wb", "shade", 74, 30, 50, 60, 50),
              glow("wc", "water", 62, 86, 76, 28, 50)]
     return {"type": "box", "id": "wall", "width": "100%", "height": "100%", "at": [50, 50], "padding": 0, "cache": True,
-            "style": {"background_color": "accent_container", "gradient_to": "bg", "gradient_direction": "to_bottom"},
+            "style": {"background-color": "accent-container", "gradient-to": "bg", "gradient-direction": "to-bottom"},
             "children": [*paper, shell()]}
 
 
@@ -136,7 +136,7 @@ def light():
     x0, x1, y0, y1 = WX - WW / 2, WX + WW / 2, WY - WH / 2, WY + WH / 2
     fy = lambda v: f"{y0} + ({v}) * {WH / 100:g}"   # noqa: E731  a y in the frame's percent, as the panel's
     stopped = {"$": ON[TV], "eq": 0}
-    seam = line([(x0 + 2, 0), (x1 - 2, 0)], None, style={"stroke_color": "surface_3", "stroke_width": 1},
+    seam = line([(x0 + 2, 0), (x1 - 2, 0)], None, style={"stroke-color": "surface-3", "stroke-width": 1},
                 at=[50, {"expr": fy("8 + (i + 1) * 84 / 9")}], height="1%",
                 hidden={"expr": f"8 + (i + 1) * 84 / 9 > {open_} - 3"})
     shapes = canvas([
@@ -151,8 +151,8 @@ def light():
         line([(WX, y0 + 3), (WX, y1 - 3)], "rim"),
         {"type": "box", "class": "glass", "at": [WX, {"expr": fy("8 + (100 - open) * 0.42")}],
          "width": f"{WW - 3:g}%", "height": {"expr": f"(100 - open) * {0.84 * WH / 100:g}%"},
-         "style": {"background_color": "surface_1", "gradient_to": "surface_3", "background_opacity": 88,
-                   "border_width": 0, "border_radius": 0}},
+         "style": {"background-color": "surface-1", "gradient-to": "surface-3", "background-opacity": 88,
+                   "border-width": 0, "border-radius": 0}},
         {"type": "repeat", "count": 8, "children": [seam]},
         {"type": "box", "class": "glass", "at": [WX, {"expr": fy(open_)}], "width": f"{WW + 1:g}%", "height": "3%"},
         # in front of that light: a plant in a glass pot, in the corner beside the window
@@ -160,27 +160,27 @@ def light():
         poly([(7, 57), (8, 68), (4, 68)], "leaf"),
         rect(1, 67, 7, 78, "glass"),
         # the pendant's shade and bulb, its light on the table top
-        rect(PX - 9, 81, PX + 9, 84, style={"background_color": "light", "background_opacity": 28, "border_radius": 256},
+        rect(PX - 9, 81, PX + 9, 84, style={"background-color": "light", "background-opacity": 28, "border-radius": 256},
              hidden={"expr": f"{ON[CEILING]} == 0"}, width={"expr": "18% * (0.5 + 0.5 * b / 100)"}),
         poly([(PX - 3, PY - 5), (PX + 3, PY - 5), (PX + 7, PY + 5), (PX - 7, PY + 5)], lit(ON[CEILING])),
         {"type": "box", "class": lit(ON[CEILING]), "at": [PX, PY + 6], "width": "1.6mm", "height": "1.6mm",
-         "style": {"border_radius": 256}},
+         "style": {"border-radius": 256}},
         # the floor lamp: its pool on the slab and its reflection, clear of everything in front; then pole, base, shade
         # nested ellipses at a tenth each: a pool whose edge steps off softly, as a halo's rings do
         *(rect(LX - w, 80 - h, LX + w, 80 + h, "pool", hidden={"expr": f"{ON[LAMP]} == 0"})
           for w, h in ((8, 3), (5.5, 2), (3, 1))),
         rect(LX - 1, 82, LX + 1, 94, hidden={"expr": f"{ON[LAMP]} == 0"},
-             style={"background_color": "light", "gradient_to": "surface_1", "gradient_direction": "to_bottom",
-                    "background_opacity": 18, "border_radius": 256}),
+             style={"background-color": "light", "gradient-to": "surface-1", "gradient-direction": "to-bottom",
+                    "background-opacity": 18, "border-radius": 256}),
         line([(LX, 44), (LX, 77)], "wire"),
         rect(LX - 3.5, 76, LX + 3.5, 79, "glass"),
         poly([(LX - 3, 36), (LX + 3, 36), (LX + 5, 45), (LX - 5, 45)], lit(ON[LAMP])),
         # the TV's screen: a picture while playing, a play mark while not
         rect(TX - TW + 0.5, 32, TX + TW - 0.5, 46, hidden=stopped,
-             style={"background_color": "accent", "gradient_to": "accent_container", "gradient_direction": "to_bottom"}),
-        poly([(TX - 4.5, 46), (TX - 1, 38), (TX + 2.5, 46)], hidden=stopped, style={"fill_color": "accent_container"}),
-        poly([(TX, 46), (TX + 2.5, 36), (TX + 5, 46)], hidden=stopped, style={"fill_color": "on_accent_container"}),
-        poly([(TX - 1.5, 35), (TX + 2, 39), (TX - 1.5, 43)], hidden={"$": ON[TV], "eq": 1}, style={"fill_color": "muted"}),
+             style={"background-color": "accent", "gradient-to": "accent-container", "gradient-direction": "to-bottom"}),
+        poly([(TX - 4.5, 46), (TX - 1, 38), (TX + 2.5, 46)], hidden=stopped, style={"fill-color": "accent-container"}),
+        poly([(TX, 46), (TX + 2.5, 36), (TX + 5, 46)], hidden=stopped, style={"fill-color": "on-accent-container"}),
+        poly([(TX - 1.5, 35), (TX + 2, 39), (TX - 1.5, 43)], hidden={"$": ON[TV], "eq": 1}, style={"fill-color": "muted"}),
     ], binding={"b": {"$": BRIGHTNESS, "ease": {}}, "open": {"$": POSITION, "ease": EASE}})
     glows = [
         glow("gp", "light", PX, PY + 4, 34, 46, {"expr": f"{ON[CEILING]} * {BRIGHTNESS} * 0.7"}),
@@ -203,7 +203,7 @@ def controls():
 
 def build_doc():
     chip = {"type": "box", "at": [16, 7], "when": ROUND_HIDES, "class": "glass",
-            "style": {"background_opacity": 75, "border_radius": 256, "padding": "1mm", "width": "hug", "height": "hug"},
+            "style": {"background-opacity": 75, "border-radius": 256, "padding": "1mm", "width": "hug", "height": "hug"},
             "children": [{"type": "label", "text": "Living room", "style": {"font": "label", "color": "fg"}}]}
     root = {"type": "box", "width": "fill", "height": "fill", "style": {"padding": 0},
             "children": [wall(), *light(), *controls(), chip]}

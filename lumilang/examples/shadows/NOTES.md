@@ -5,15 +5,15 @@ class keys and no stack of offset copies at falling opacity.
 
 ## What this demonstrates
 
-- **A shadow is keys on the node.** `shadow_x` and `shadow_y` set where it falls, `shadow_blur` how soft its edge is (CSS's
-  blur radius: it fades from full to nothing over twice the value, centred on the edge), `shadow_spread` how far its shape
-  grows past the node's, `shadow_color` and `shadow_opacity` its ink. With none of them stated the node draws as it always
+- **A shadow is keys on the node.** `shadow-x` and `shadow-y` set where it falls, `shadow-blur` how soft its edge is (CSS's
+  blur radius: it fades from full to nothing over twice the value, centred on the edge), `shadow-spread` how far its shape
+  grows past the node's, `shadow-color` and `shadow-opacity` its ink. With none of them stated the node draws as it always
   did, and costs nothing.
 - **A glow is a shadow with no offset.** The lamp's colour is its shadow's colour, with a spread and a wide blur. Nothing sits
   under the lamp's own pixels: the shadow is never drawn beneath the node that casts it, so a translucent node over its shadow
   shows the page, as in CSS.
 - **It follows the node's shape.** A box casts its rounded rectangle (the disc and the pill are the same node with a larger
-  `border_radius`), a two-point `line` and a `needle` cast the capsule their stroke draws, and a `polygon` in a `shapes` group
+  `border-radius`), a two-point `line` and a `needle` cast the capsule their stroke draws, and a `polygon` in a `shapes` group
   casts its convex hull. A button's shadow is its box's; its caption casts none.
 - **Blur 0 is a hard edge.** The offset tile prints a flat offset shadow, an edge one pixel wide.
 - **The same pixels any way it is drawn.** Every pixel depends on the keys and its place in the shape, so the shadow is the

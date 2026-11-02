@@ -13,7 +13,7 @@
  * the document's retained string pool and the elements are found lazily - a
  * connector is listed before its targets exist. */
 /* The router's input, gathered from the registered lines: one anchor per
- * distinct element, one route each, and the widest `route_gap` any carries. */
+ * distinct element, one route each, and the widest `route-gap` any carries. */
 typedef struct {
     lv_obj_t *objs[LUMILANG_ROUTE_MAX_ANCHORS];
     lumilang_rect_t boxes[LUMILANG_ROUTE_MAX_ROUTES];

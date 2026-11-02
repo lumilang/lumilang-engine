@@ -12,7 +12,7 @@
     "type": "col",
     "width": "fill",
     "height": "fill",
-    "min_height": "36mm",
+    "min-height": "36mm",
     "gap": "2mm",
     "children": [
       {
@@ -60,16 +60,16 @@
             "id": "slider",
             "width": "20mm",
             "height": "fill",
-            "style": { "border_radius": "3mm", "background_color": "surface_3" },
-            "drag": { "y": { "set": "v", "min": 0, "max": 100, "step": 1, "direction": "to_top" } },
-            "on": { "drag_end": "set" },
+            "style": { "border-radius": "3mm", "background-color": "surface-3" },
+            "drag": { "y": { "set": "v", "min": 0, "max": 100, "step": 1, "direction": "to-top" } },
+            "on": { "drag-end": "set" },
             "children": [
               {
                 "type": "box",
                 "width": "fill",
                 "height": { "expr": "v * 1%" },
                 "at": { "x": 50, "y": { "expr": "100 - v / 2" } },
-                "style": { "background_color": { "param": "tone" }, "border_radius": "3mm" }
+                "style": { "background-color": { "param": "tone" }, "border-radius": "3mm" }
               },
               {
                 "type": "box",
@@ -77,14 +77,14 @@
                 "height": "1.5mm",
                 "at": { "x": 50, "y": { "expr": "100 - v" } },
                 "style": {
-                  "background_color": "fg",
-                  "border_radius": "0.75mm",
-                  "while": [{ "state": "dragging", "background_color": "accent" }]
+                  "background-color": "fg",
+                  "border-radius": "0.75mm",
+                  "while": [{ "state": "dragging", "background-color": "accent" }]
                 }
               }
             ],
             "when": {
-              "round": { "width": "fill", "max_width": "20mm" },
+              "round": { "width": "fill", "max-width": "20mm" },
               "regular": { "width": "24mm" }
             }
           },
@@ -107,7 +107,7 @@
                       "max": { "param": "hi" },
                       "step": { "param": "step" }
                     },
-                    "text_align": "end"
+                    "text-align": "end"
                   },
                   { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
                 ],

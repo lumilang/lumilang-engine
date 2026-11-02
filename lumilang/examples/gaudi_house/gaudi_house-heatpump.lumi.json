@@ -30,13 +30,13 @@
                 "height": "7mm",
                 "on": { "tap": "screen.energy" },
                 "style": {
-                  "background_color": "#1d3a58",
+                  "background-color": "#1d3a58",
                   "color": "#fff3d6",
                   "font": "label",
-                  "border_radius": "3.5mm",
+                  "border-radius": "3.5mm",
                   "padding": "0.5mm",
                   "when": { "wide": { "padding": "1.5mm" } },
-                  "while": [{ "state": "pressed", "background_color": "#24425f" }]
+                  "while": [{ "state": "pressed", "background-color": "#24425f" }]
                 }
               },
               {
@@ -46,13 +46,13 @@
                 "height": "7mm",
                 "on": { "tap": "screen.heatpump" },
                 "style": {
-                  "background_color": "#7fe3d8",
+                  "background-color": "#7fe3d8",
                   "color": "#0b1c30",
                   "font": "label",
-                  "border_radius": "3.5mm",
+                  "border-radius": "3.5mm",
                   "padding": "0.5mm",
                   "when": { "wide": { "padding": "1.5mm" } },
-                  "while": [{ "state": "pressed", "background_color": "#9aebe2" }]
+                  "while": [{ "state": "pressed", "background-color": "#9aebe2" }]
                 }
               }
             ]
@@ -118,7 +118,7 @@
           },
           { "type": "box", "width": "1mm", "height": 1 }
         ],
-        "style": { "background_color": "#0b1c30" }
+        "style": { "background-color": "#0b1c30" }
       },
       {
         "type": "shapes",
@@ -371,7 +371,7 @@
             "at": [50, 94],
             "width": "100%",
             "height": "12%",
-            "style": { "background_color": "#8a3a22" }
+            "style": { "background-color": "#8a3a22" }
           },
           {
             "type": "box",
@@ -410,7 +410,7 @@
                       [100, 100],
                       [0, 100]
                     ],
-                    "style": { "fill_color": "#8a3a22" }
+                    "style": { "fill-color": "#8a3a22" }
                   },
                   {
                     "type": "polygon",
@@ -664,7 +664,7 @@
                     "width": "100%",
                     "height": "100%",
                     "points": [[0, 24.63], [1.25, 26.12], [2.92, 26.49]],
-                    "style": { "stroke_color": "#4b6680", "stroke_width": 1 }
+                    "style": { "stroke-color": "#4b6680", "stroke-width": 1 }
                   },
                   {
                     "type": "polygon",
@@ -780,7 +780,7 @@
                       [11.46, 86.44],
                       [12.22, 85.07]
                     ],
-                    "style": { "fill_color": "#203a52" }
+                    "style": { "fill-color": "#203a52" }
                   },
                   {
                     "type": "polygon",
@@ -827,7 +827,7 @@
                       [53.33, 31.34],
                       [54.58, 39.55]
                     ],
-                    "style": { "fill_color": "#2b6f6a" }
+                    "style": { "fill-color": "#2b6f6a" }
                   },
                   {
                     "type": "polygon",
@@ -1551,7 +1551,7 @@
                       [47.92, 61.19],
                       [52.5, 60.07]
                     ],
-                    "style": { "stroke_color": "#2f5fc4", "stroke_width": 3 }
+                    "style": { "stroke-color": "#2f5fc4", "stroke-width": 3 }
                   },
                   {
                     "type": "polygon",
@@ -2000,7 +2000,7 @@
                       [48.5, 85.63],
                       [48.75, 83.96]
                     ],
-                    "style": { "fill_color": "#c8743a" }
+                    "style": { "fill-color": "#c8743a" }
                   },
                   {
                     "type": "line",
@@ -2451,7 +2451,7 @@
                     "height": "100%",
                     "points": [[14.37, 69.4], [13.54, 67.54], [12.5, 67.91], [13.33, 69.4]],
                     "hidden": { "expr": "(hp_on * hp_kw < 0.05) + (z2_on < 1)" },
-                    "style": { "fill_color": "#7fcf5a" }
+                    "style": { "fill-color": "#7fcf5a" }
                   },
                   {
                     "type": "polygon",
@@ -2689,7 +2689,7 @@
                 ],
                 "justify": "center",
                 "class": ["plaque_box"],
-                "style": { "border_color": "#2ec4b6" }
+                "style": { "border-color": "#2ec4b6" }
               },
               {
                 "type": "col",
@@ -2718,7 +2718,7 @@
                 ],
                 "justify": "center",
                 "class": ["plaque_box"],
-                "style": { "border_color": "#2f5fc4" }
+                "style": { "border-color": "#2f5fc4" }
               },
               {
                 "type": "col",
@@ -2750,65 +2750,65 @@
       }
     ],
     "style": {
-      "background_color": "#0f2a4a",
-      "gradient_to": "#2a6a8c",
-      "gradient_direction": "to_bottom"
+      "background-color": "#0f2a4a",
+      "gradient-to": "#2a6a8c",
+      "gradient-direction": "to-bottom"
     }
   },
   "classes": {
     "h_sub": { "font": "caption", "color": "#fff3d6" },
-    "h_num_t": { "font": "numeral", "color": "#fff3d6", "text_align": "end" },
+    "h_num_t": { "font": "numeral", "color": "#fff3d6", "text-align": "end" },
     "h_unit_t": { "font": "label", "color": "#fff3d6" },
-    "p_num": { "font": "label", "color": "#2a1a10", "text_align": "end" },
+    "p_num": { "font": "label", "color": "#2a1a10", "text-align": "end" },
     "p_unit": { "font": "caption", "color": "#2a1a10" },
     "p_name": { "font": "caption", "color": "#5a4330" },
-    "g_num": { "font": "label", "color": "#fff3d6", "text_align": "end" },
+    "g_num": { "font": "label", "color": "#fff3d6", "text-align": "end" },
     "g_unit": { "font": "caption", "color": "#fff3d6" },
-    "stone": { "fill_color": "#efdfbd" },
-    "frame": { "fill_color": "#dcc597" },
+    "stone": { "fill-color": "#efdfbd" },
+    "frame": { "fill-color": "#dcc597" },
     "plaque_box": {
-      "background_color": "#fff8e8",
+      "background-color": "#fff8e8",
       "color": "#2a1a10",
-      "border_width": 3,
-      "border_radius": 12,
+      "border-width": 3,
+      "border-radius": 12,
       "width": 74,
       "height": 32,
-      "when": { "wide": { "border_width": 4, "border_radius": 19, "width": 117, "height": 51 } }
+      "when": { "wide": { "border-width": 4, "border-radius": 19, "width": 117, "height": 51 } }
     },
-    "pane": { "fill_color": "#24384f" },
-    "pane_on": { "fill_color": "#ffc76b" },
-    "cave": { "fill_color": "#2a1f33" },
-    "bone": { "fill_color": "#f4ead6", "stroke_color": "#8c6a42", "stroke_width": 1 },
-    "mask": { "fill_color": "#f7f0e2", "stroke_color": "#8c6a42", "stroke_width": 1 },
-    "tank_band": { "stroke_color": "#8a4a22", "stroke_width": 2 },
+    "pane": { "fill-color": "#24384f" },
+    "pane_on": { "fill-color": "#ffc76b" },
+    "cave": { "fill-color": "#2a1f33" },
+    "bone": { "fill-color": "#f4ead6", "stroke-color": "#8c6a42", "stroke-width": 1 },
+    "mask": { "fill-color": "#f7f0e2", "stroke-color": "#8c6a42", "stroke-width": 1 },
+    "tank_band": { "stroke-color": "#8a4a22", "stroke-width": 2 },
     "vine_dk": {
-      "stroke_color": "#132018",
-      "stroke_width": 4,
-      "when": { "wide": { "stroke_width": 6 } }
+      "stroke-color": "#132018",
+      "stroke-width": 4,
+      "when": { "wide": { "stroke-width": 6 } }
     },
-    "fm": { "stroke_width": 5, "when": { "wide": { "stroke_width": 8 } } },
-    "ft": { "stroke_width": 9, "when": { "wide": { "stroke_width": 14 } } },
-    "sil_sky": { "fill_color": "#4b6680" },
-    "sil_cave": { "fill_color": "#4a3f58" },
-    "sil_roof": { "fill_color": "#5b6c7c" },
+    "fm": { "stroke-width": 5, "when": { "wide": { "stroke-width": 8 } } },
+    "ft": { "stroke-width": 9, "when": { "wide": { "stroke-width": 14 } } },
+    "sil_sky": { "fill-color": "#4b6680" },
+    "sil_cave": { "fill-color": "#4a3f58" },
+    "sil_roof": { "fill-color": "#5b6c7c" },
     "f_heat": {
-      "stroke_color": "#ff8a3d",
-      "stroke_width": 2,
-      "when": { "wide": { "stroke_width": 3 } }
+      "stroke-color": "#ff8a3d",
+      "stroke-width": 2,
+      "when": { "wide": { "stroke-width": 3 } }
     },
-    "h_f_heat": { "fill_color": "#ff8a3d" },
+    "h_f_heat": { "fill-color": "#ff8a3d" },
     "f_dhw": {
-      "stroke_color": "#ff5e8a",
-      "stroke_width": 2,
-      "when": { "wide": { "stroke_width": 3 } }
+      "stroke-color": "#ff5e8a",
+      "stroke-width": 2,
+      "when": { "wide": { "stroke-width": 3 } }
     },
-    "h_f_dhw": { "fill_color": "#ff5e8a" },
-    "t_turq": { "fill_color": "#2ec4b6" },
-    "t_ochre": { "fill_color": "#e3a32e" },
-    "t_cob": { "fill_color": "#2f5fc4" },
-    "t_coral": { "fill_color": "#f0715c" },
-    "t_sea": { "fill_color": "#3fa37a" },
-    "t_white": { "fill_color": "#fbf6ea" },
-    "t_rose": { "fill_color": "#e98fa6" }
+    "h_f_dhw": { "fill-color": "#ff5e8a" },
+    "t_turq": { "fill-color": "#2ec4b6" },
+    "t_ochre": { "fill-color": "#e3a32e" },
+    "t_cob": { "fill-color": "#2f5fc4" },
+    "t_coral": { "fill-color": "#f0715c" },
+    "t_sea": { "fill-color": "#3fa37a" },
+    "t_white": { "fill-color": "#fbf6ea" },
+    "t_rose": { "fill-color": "#e98fa6" }
   }
 }

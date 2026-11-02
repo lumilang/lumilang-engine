@@ -17,9 +17,9 @@
               "$": "level"
             },
             "style": {
-              "background_color": "accent",
-              "border_width": 1,
-              "border_color": "outline"
+              "background-color": "accent",
+              "border-width": 1,
+              "border-color": "outline"
             }
           },
           {
@@ -49,8 +49,8 @@
               ]
             ],
             "style": {
-              "stroke_color": "muted",
-              "stroke_width": 2
+              "stroke-color": "muted",
+              "stroke-width": 2
             }
           },
           {
@@ -59,9 +59,9 @@
             "width": "8mm",
             "height": "2mm",
             "style": {
-              "background_color": "surface_2",
-              "border_width": 1,
-              "border_color": "outline"
+              "background-color": "surface-2",
+              "border-width": 1,
+              "border-color": "outline"
             }
           }
         ],
@@ -79,9 +79,9 @@
               "$": "level"
             },
             "style": {
-              "background_color": "surface_3",
-              "border_width": 1,
-              "border_color": "outline"
+              "background-color": "surface-3",
+              "border-width": 1,
+              "border-color": "outline"
             }
           },
           {
@@ -111,8 +111,8 @@
               ]
             ],
             "style": {
-              "stroke_color": "muted",
-              "stroke_width": 2
+              "stroke-color": "muted",
+              "stroke-width": 2
             }
           },
           {
@@ -121,9 +121,9 @@
             "width": "8mm",
             "height": "2mm",
             "style": {
-              "background_color": "surface_2",
-              "border_width": 1,
-              "border_color": "outline"
+              "background-color": "surface-2",
+              "border-width": 1,
+              "border-color": "outline"
             }
           }
         ],

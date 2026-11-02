@@ -18,7 +18,7 @@ bool lumilang_swipe(const char *dir);
 bool lumilang_focus_start(lv_indev_t *keypad, bool animate, bool can_back);
 uint32_t lumilang_focus_key(lumilang_key_role_t role);
 /* BACK's first rungs: the keyboard, slider edit mode (restoring the value), a focus group, then the topmost layer
- * shown when its `dismiss` is `tap_outside`. False: the system's back. */
+ * shown when its `dismiss` is `tap-outside`. False: the system's back. */
 bool lumilang_focus_back(void);
 /* A touch panel's back gesture, first: the keyboard closes, else the topmost tap_outside layer is dismissed as a tap
  * on its scrim. False: the app's back. @req UI-111 */

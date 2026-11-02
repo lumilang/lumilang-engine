@@ -61,7 +61,7 @@ def readings():
             label("cold", cls="body", reserve="healthy", hidden={"$": "brood_t", "ge": 33}),
             label("healthy", cls="body", reserve="healthy", hidden={"expr": "brood_t < 33 || brood_t > 36.5"}),
             label("hot", cls="body", reserve="healthy", hidden={"$": "brood_t", "le": 36.5})]}]}
-    return {"type": "col", "width": "fill", "height": "fill", "gap": "2mm", "align": "start", "justify": "space_between",
+    return {"type": "col", "width": "fill", "height": "fill", "gap": "2mm", "align": "start", "justify": "space-between",
             "children": [
                 {"type": "col", "gap": "0.5mm", "align": "start", "children": [
                     label([{"$": "weight", "step": 0.1}, " kg"], cls="numeral", reserve="000.0 kg"), delta]},
@@ -76,22 +76,22 @@ def readings():
 
 def document():
     classes = {
-        "frame": {"background_color": "surface_2", "border_width": 1, "border_color": "outline", "border_radius": "1.5mm"},
-        "cell_capped": {"fill_color": "light"},
-        "cell_open": {"fill_color": "surface_1", "stroke_color": "outline", "stroke_width": 1},
-        "ring_ok": {"arc_color": "ok", "track_color": "surface_3", "arc_width": "1.5mm", "arc_knob": False},
-        "ring_cold": {"arc_color": "cool", "track_color": "surface_3", "arc_width": "1.5mm", "arc_knob": False},
-        "ring_hot": {"arc_color": "danger", "track_color": "surface_3", "arc_width": "1.5mm", "arc_knob": False},
+        "frame": {"background-color": "surface-2", "border-width": 1, "border-color": "outline", "border-radius": "1.5mm"},
+        "cell_capped": {"fill-color": "light"},
+        "cell_open": {"fill-color": "surface-1", "stroke-color": "outline", "stroke-width": 1},
+        "ring_ok": {"arc-color": "ok", "track-color": "surface-3", "arc-width": "1.5mm", "arc-knob": False},
+        "ring_cold": {"arc-color": "cool", "track-color": "surface-3", "arc-width": "1.5mm", "arc-knob": False},
+        "ring_hot": {"arc-color": "danger", "track-color": "surface-3", "arc-width": "1.5mm", "arc-knob": False},
         "numeral": {"font": "numeral", "color": "fg"},
         "body": {"font": "body", "color": "fg"},
         "cap": {"font": "caption", "color": "muted"},
         "btn_primary": BUTTON_PRIMARY,
     }
     root = {"type": "row", "width": "fill", "height": "fill", "padding": "3mm", "gap": "3mm", "align": "start",
-            "style": {"background_color": "bg"}, "children": [frame(), readings()]}
+            "style": {"background-color": "bg"}, "children": [frame(), readings()]}
     return _common.tidy({"lumilang": 1, "id": NAME,
             "_design": {"backdrop": "none", "why": "a compact landscape panel with the comb as its one picture; the frame is a "
-                        "surface_2 card and the readings sit on bg", "press": "the button flips to the container colour",
+                        "surface-2 card and the readings sit on bg", "press": "the button flips to the container colour",
                         "focal": "the weight; the comb is the stores reading drawn as a frame"},
             "classes": classes, "root": root})
 

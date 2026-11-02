@@ -3,37 +3,37 @@
   "id": "hac_material_media",
   "classes": {
     "m_card": {
-      "background_color": "surface_1",
-      "border_radius": "6mm",
+      "background-color": "surface-1",
+      "border-radius": "6mm",
       "padding": "2mm",
       "align": "start"
     },
     "m_fab": {
-      "background_color": "accent",
-      "color": "on_accent",
-      "border_radius": "4.75mm",
+      "background-color": "accent",
+      "color": "on-accent",
+      "border-radius": "4.75mm",
       "align": "center",
       "justify": "center",
       "while": [
-        { "state": "checked", "border_radius": "3mm", "duration": 250 },
+        { "state": "checked", "border-radius": "3mm", "duration": 250 },
         {
           "state": "pressed",
-          "background_color": "accent_container",
-          "border_radius": "2mm",
+          "background-color": "accent-container",
+          "border-radius": "2mm",
           "duration": 0
         }
       ]
     },
     "m_tonal": {
-      "background_color": "surface_3",
-      "border_radius": "4.5mm",
+      "background-color": "surface-3",
+      "border-radius": "4.5mm",
       "align": "center",
       "justify": "center",
       "while": [
         {
           "state": "pressed",
-          "background_color": "outline",
-          "border_radius": "2.5mm",
+          "background-color": "outline",
+          "border-radius": "2.5mm",
           "duration": 0
         }
       ]
@@ -63,7 +63,7 @@
             "text": "Title large, artist small; the play FAB is round while paused and squares off while playing; tonal volume level.",
             "style": { "font": "caption", "color": "fg" },
             "width": "fill",
-            "max_lines": 2
+            "max-lines": 2
           },
           {
             "type": "row",
@@ -129,8 +129,8 @@
                                     "width": "fill",
                                     "height": "1.2mm",
                                     "style": {
-                                      "background_color": "surface_3",
-                                      "border_radius": "0.6mm"
+                                      "background-color": "surface-3",
+                                      "border-radius": "0.6mm"
                                     },
                                     "children": [
                                       {
@@ -139,8 +139,8 @@
                                         "width": { "expr": "pla.pos * 1%" },
                                         "at": { "x": { "expr": "pla.pos / 2" }, "y": 50 },
                                         "style": {
-                                          "background_color": "accent",
-                                          "border_radius": "0.6mm"
+                                          "background-color": "accent",
+                                          "border-radius": "0.6mm"
                                         }
                                       }
                                     ]
@@ -190,7 +190,7 @@
                                     "type": "image",
                                     "src": { "$": "pla.pp" },
                                     "alt": "play or pause",
-                                    "tint": "on_accent"
+                                    "tint": "on-accent"
                                   }
                                 ]
                               },
@@ -216,18 +216,18 @@
                                 "width": "fill",
                                 "height": "9mm",
                                 "style": {
-                                  "background_color": "surface_3",
-                                  "border_radius": "3mm",
+                                  "background-color": "surface-3",
+                                  "border-radius": "3mm",
                                   "clip": true,
                                   "while": [
-                                    { "$": "pla.vheld", "eq": 1, "border_radius": "1.5mm" }
+                                    { "$": "pla.vheld", "eq": 1, "border-radius": "1.5mm" }
                                   ]
                                 },
                                 "drag": {
                                   "x": { "set": "pla.vol", "min": 0, "max": 100, "step": 1 },
                                   "pressed": "pla.vheld"
                                 },
-                                "on": { "drag_end": "pla.vol" },
+                                "on": { "drag-end": "pla.vol" },
                                 "children": [
                                   {
                                     "type": "polygon",
@@ -240,7 +240,7 @@
                                       [{ "expr": "pla.vol" }, 100],
                                       [0, 100]
                                     ],
-                                    "style": { "fill_color": "accent_container" }
+                                    "style": { "fill-color": "accent-container" }
                                   },
                                   {
                                     "type": "row",
@@ -255,7 +255,7 @@
                                         "type": "image",
                                         "src": "mdi:volume-medium",
                                         "alt": "volume-medium",
-                                        "tint": "on_accent_container"
+                                        "tint": "on-accent-container"
                                       },
                                       { "type": "spacer" },
                                       {
@@ -263,7 +263,7 @@
                                         "text": { "$": "pla.vol", "step": 1 },
                                         "style": {
                                           "font": "label",
-                                          "color": "on_accent_container"
+                                          "color": "on-accent-container"
                                         },
                                         "hidden": { "$": "pla.vheld", "ne": 1 }
                                       }
@@ -339,8 +339,8 @@
                                     "width": "fill",
                                     "height": "1.2mm",
                                     "style": {
-                                      "background_color": "surface_3",
-                                      "border_radius": "0.6mm"
+                                      "background-color": "surface-3",
+                                      "border-radius": "0.6mm"
                                     },
                                     "children": [
                                       {
@@ -349,8 +349,8 @@
                                         "width": { "expr": "plb.pos * 1%" },
                                         "at": { "x": { "expr": "plb.pos / 2" }, "y": 50 },
                                         "style": {
-                                          "background_color": "accent",
-                                          "border_radius": "0.6mm"
+                                          "background-color": "accent",
+                                          "border-radius": "0.6mm"
                                         }
                                       }
                                     ]
@@ -400,7 +400,7 @@
                                     "type": "image",
                                     "src": { "$": "plb.pp" },
                                     "alt": "play or pause",
-                                    "tint": "on_accent"
+                                    "tint": "on-accent"
                                   }
                                 ]
                               },
@@ -426,18 +426,18 @@
                                 "width": "fill",
                                 "height": "9mm",
                                 "style": {
-                                  "background_color": "surface_3",
-                                  "border_radius": "3mm",
+                                  "background-color": "surface-3",
+                                  "border-radius": "3mm",
                                   "clip": true,
                                   "while": [
-                                    { "$": "plb.vheld", "eq": 1, "border_radius": "1.5mm" }
+                                    { "$": "plb.vheld", "eq": 1, "border-radius": "1.5mm" }
                                   ]
                                 },
                                 "drag": {
                                   "x": { "set": "plb.vol", "min": 0, "max": 100, "step": 1 },
                                   "pressed": "plb.vheld"
                                 },
-                                "on": { "drag_end": "plb.vol" },
+                                "on": { "drag-end": "plb.vol" },
                                 "children": [
                                   {
                                     "type": "polygon",
@@ -450,7 +450,7 @@
                                       [{ "expr": "plb.vol" }, 100],
                                       [0, 100]
                                     ],
-                                    "style": { "fill_color": "accent_container" }
+                                    "style": { "fill-color": "accent-container" }
                                   },
                                   {
                                     "type": "row",
@@ -465,7 +465,7 @@
                                         "type": "image",
                                         "src": "mdi:volume-medium",
                                         "alt": "volume-medium",
-                                        "tint": "on_accent_container"
+                                        "tint": "on-accent-container"
                                       },
                                       { "type": "spacer" },
                                       {
@@ -473,7 +473,7 @@
                                         "text": { "$": "plb.vol", "step": 1 },
                                         "style": {
                                           "font": "label",
-                                          "color": "on_accent_container"
+                                          "color": "on-accent-container"
                                         },
                                         "hidden": { "$": "plb.vheld", "ne": 1 }
                                       }
@@ -555,8 +555,8 @@
                                     "width": "fill",
                                     "height": "1.2mm",
                                     "style": {
-                                      "background_color": "surface_3",
-                                      "border_radius": "0.6mm"
+                                      "background-color": "surface-3",
+                                      "border-radius": "0.6mm"
                                     },
                                     "children": [
                                       {
@@ -565,8 +565,8 @@
                                         "width": { "expr": "plc.pos * 1%" },
                                         "at": { "x": { "expr": "plc.pos / 2" }, "y": 50 },
                                         "style": {
-                                          "background_color": "accent",
-                                          "border_radius": "0.6mm"
+                                          "background-color": "accent",
+                                          "border-radius": "0.6mm"
                                         }
                                       }
                                     ]
@@ -616,7 +616,7 @@
                                     "type": "image",
                                     "src": { "$": "plc.pp" },
                                     "alt": "play or pause",
-                                    "tint": "on_accent"
+                                    "tint": "on-accent"
                                   }
                                 ]
                               },
@@ -642,18 +642,18 @@
                                 "width": "fill",
                                 "height": "9mm",
                                 "style": {
-                                  "background_color": "surface_3",
-                                  "border_radius": "3mm",
+                                  "background-color": "surface-3",
+                                  "border-radius": "3mm",
                                   "clip": true,
                                   "while": [
-                                    { "$": "plc.vheld", "eq": 1, "border_radius": "1.5mm" }
+                                    { "$": "plc.vheld", "eq": 1, "border-radius": "1.5mm" }
                                   ]
                                 },
                                 "drag": {
                                   "x": { "set": "plc.vol", "min": 0, "max": 100, "step": 1 },
                                   "pressed": "plc.vheld"
                                 },
-                                "on": { "drag_end": "plc.vol" },
+                                "on": { "drag-end": "plc.vol" },
                                 "children": [
                                   {
                                     "type": "polygon",
@@ -666,7 +666,7 @@
                                       [{ "expr": "plc.vol" }, 100],
                                       [0, 100]
                                     ],
-                                    "style": { "fill_color": "accent_container" }
+                                    "style": { "fill-color": "accent-container" }
                                   },
                                   {
                                     "type": "row",
@@ -681,7 +681,7 @@
                                         "type": "image",
                                         "src": "mdi:volume-medium",
                                         "alt": "volume-medium",
-                                        "tint": "on_accent_container"
+                                        "tint": "on-accent-container"
                                       },
                                       { "type": "spacer" },
                                       {
@@ -689,7 +689,7 @@
                                         "text": { "$": "plc.vol", "step": 1 },
                                         "style": {
                                           "font": "label",
-                                          "color": "on_accent_container"
+                                          "color": "on-accent-container"
                                         },
                                         "hidden": { "$": "plc.vheld", "ne": 1 }
                                       }

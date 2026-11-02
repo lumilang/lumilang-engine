@@ -14,48 +14,48 @@ def r2(v): return round(v, 2)
 
 CLASSES = {
     # paint
-    "rd": {"border_radius": 255},
-    "c_bg": {"background_color": "bg"},
-    "c_fg": {"background_color": "fg"},
-    "c_red": {"background_color": "danger"},
-    "c_yel": {"background_color": "light"},
-    "c_net": {"background_color": "surface_3"},
-    "c_net2": {"background_color": "outline"},
-    "c_glint": {"background_color": "warn"},
-    "c_blue": {"background_color": "cool"},
-    "c_grass": {"background_color": "grass"},
-    "c_shade": {"background_color": "shade"},
-    "c_q": {"background_color": "surface_3"},       # quiet silhouette body
-    "c_qd": {"background_color": "surface_2"},      # quiet silhouette dots
-    "p_red": {"fill_color": "danger"},
-    "p_yel": {"fill_color": "light", "stroke_color": "bg", "stroke_width": 2},
-    "p_heat": {"fill_color": "danger", "stroke_color": "fg", "stroke_width": 2},
-    "l_halo": {"stroke_color": "bg"},
-    "l_yel": {"stroke_color": "light"},
-    "l_red": {"stroke_color": "danger"},
-    "l_halo_h": {"stroke_color": "fg"},
-    "l_cable": {"stroke_color": "bg", "stroke_width": 3},
-    "l_wire": {"stroke_color": "outline", "stroke_width": 1},
-    "l_lead": {"stroke_color": "fg", "stroke_width": 1},
+    "rd": {"border-radius": 255},
+    "c_bg": {"background-color": "bg"},
+    "c_fg": {"background-color": "fg"},
+    "c_red": {"background-color": "danger"},
+    "c_yel": {"background-color": "light"},
+    "c_net": {"background-color": "surface-3"},
+    "c_net2": {"background-color": "outline"},
+    "c_glint": {"background-color": "warn"},
+    "c_blue": {"background-color": "cool"},
+    "c_grass": {"background-color": "grass"},
+    "c_shade": {"background-color": "shade"},
+    "c_q": {"background-color": "surface-3"},       # quiet silhouette body
+    "c_qd": {"background-color": "surface-2"},      # quiet silhouette dots
+    "p_red": {"fill-color": "danger"},
+    "p_yel": {"fill-color": "light", "stroke-color": "bg", "stroke-width": 2},
+    "p_heat": {"fill-color": "danger", "stroke-color": "fg", "stroke-width": 2},
+    "l_halo": {"stroke-color": "bg"},
+    "l_yel": {"stroke-color": "light"},
+    "l_red": {"stroke-color": "danger"},
+    "l_halo_h": {"stroke-color": "fg"},
+    "l_cable": {"stroke-color": "bg", "stroke-width": 3},
+    "l_wire": {"stroke-color": "outline", "stroke-width": 1},
+    "l_lead": {"stroke-color": "fg", "stroke-width": 1},
     # text
-    "plate": {"background_color": "bg", "border_color": "light", "border_width": 1,
-              "border_radius": "2mm", "padding": "0.7mm"},
-    "plate_h": {"background_color": "bg", "border_color": "danger", "border_width": 1,
-                "border_radius": "2mm", "padding": "0.7mm"},
+    "plate": {"background-color": "bg", "border-color": "light", "border-width": 1,
+              "border-radius": "2mm", "padding": "0.7mm"},
+    "plate_h": {"background-color": "bg", "border-color": "danger", "border-width": 1,
+                "border-radius": "2mm", "padding": "0.7mm"},
     "val": {"font": "label", "color": "fg"},
     "cap": {"font": "caption", "color": "muted"},
-    "hnum": {"font": "numeral", "color": "on_accent"},
-    "htit": {"font": "title", "color": "on_accent"},
-    "hcap": {"font": "caption", "color": "on_accent"},
-    "hval": {"font": "label", "color": "on_accent"},
-    "hero_ok": {"background_color": "ok", "border_radius": "4mm"},
-    "hero_bad": {"background_color": "danger", "border_radius": "4mm"},
-    "zone": {"background_color": "light", "border_radius": "4mm"},
-    "tab": {"background_color": "bg", "border_color": "fg", "border_width": 2, "border_radius": "4mm",
-            "while": [{"state": "pressed", "background_color": "light"}]},
-    "tab_on": {"background_color": "light", "border_color": "light"},
+    "hnum": {"font": "numeral", "color": "on-accent"},
+    "htit": {"font": "title", "color": "on-accent"},
+    "hcap": {"font": "caption", "color": "on-accent"},
+    "hval": {"font": "label", "color": "on-accent"},
+    "hero_ok": {"background-color": "ok", "border-radius": "4mm"},
+    "hero_bad": {"background-color": "danger", "border-radius": "4mm"},
+    "zone": {"background-color": "light", "border-radius": "4mm"},
+    "tab": {"background-color": "bg", "border-color": "fg", "border-width": 2, "border-radius": "4mm",
+            "while": [{"state": "pressed", "background-color": "light"}]},
+    "tab_on": {"background-color": "light", "border-color": "light"},
     "tabt": {"font": "body", "color": "fg"},
-    "tabt_on": {"color": "on_accent"},
+    "tabt_on": {"color": "on-accent"},
 }
 
 def dev(v, cls, q="c_q"):
@@ -286,7 +286,7 @@ def art_car(tag, board_px):
     out += chunked(f"{tag}_spot", spot, hidden={"$": "ev_present", "eq": 1})
     # charging cable (plugged in)
     out.append(shapes(f"{tag}_cable", [{"type": "line", "points": CABLE, "class": "l_cable",
-                                        "style": {"stroke_width": max(2, round(board_px(3)))}}],
+                                        "style": {"stroke-width": max(2, round(board_px(3)))}}],
                       hidden={"expr": "ev_present * ev_plugged < 1"}))
     return out
 
@@ -351,9 +351,9 @@ def flow(fid, path, key, heads, gate, kind="e"):
         for wi, (sw, dd, spc, hid) in enumerate(WEIGHTS):
             wh = {"expr": hid.format(k=key)}
             ch += [{"type": "line", "points": pts, "class": halo_c, "hidden": wh,
-                    "style": {"stroke_width": round((sw + 4) * s)}},
+                    "style": {"stroke-width": round((sw + 4) * s)}},
                    {"type": "line", "points": pts, "class": line_c, "hidden": wh,
-                    "style": {"stroke_width": round(sw * s)}}]
+                    "style": {"stroke-width": round(sw * s)}}]
             if dd:
                 for x, y in along(path, spc * s, W, H):
                     ch.append(dot(x, y, dd * s, dot_c, hidden=wh))
@@ -479,7 +479,7 @@ def zone_hero(n, key, onkey):
 
 hero_h = {"type": "row", "id": "hero_h", "gap": "1.2mm", "align": "center", "padding": "0.7mm", "class": "zone",
           "children": [zone_hero(1, "z1_t", "z1_on"),
-                       {"type": "box", "width": 7, "height": 7, "style": {"background_color": "bg", "border_radius": 7}},
+                       {"type": "box", "width": 7, "height": 7, "style": {"background-color": "bg", "border-radius": 7}},
                        zone_hero(2, "z2_t", "z2_on")]}
 
 def group(gid, children, hidden):
@@ -500,7 +500,7 @@ root_children = [
 
 doc = {"lumilang": 1, "id": "kusama_house", "classes": CLASSES,
        "root": {"type": "box", "id": "scene", "width": "fill", "height": "fill", "padding": 0,
-                "style": {"background_color": "bg"}, "children": root_children}}
+                "style": {"background-color": "bg"}, "children": root_children}}
 
 def pad0(o):
     if isinstance(o, dict):

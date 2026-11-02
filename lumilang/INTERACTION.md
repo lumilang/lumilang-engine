@@ -55,7 +55,7 @@ Each is one assertion the check makes per control, per board, per condition.
 - **D5 Direction and symmetry.** The value is monotonic in the finger's
   position, grows the way `direction` says, and the min side behaves as the max
   side does: every scenario run in both directions gives mirrored results.
-- **D6 What is shown is what is sent.** `on.drag_end` reports the snapped value
+- **D6 What is shown is what is sent.** `on.drag-end` reports the snapped value
   a bound label read in the last frame before the lift, and the last `on.drag`.
 - **D7 The ends are on the glass.** Both ends of the track, and the finger's
   path to them, lie inside the touchable glass: the screen, the disc of a round
@@ -73,8 +73,8 @@ Each is one assertion the check makes per control, per board, per condition.
 
 **Drag, angle (and native arc)**
 
-- **A1 Both ways round.** On a limited sweep, clockwise from `min_angle` to
-  past `max_angle` commits the clockwise end exactly, counter-clockwise the
+- **A1 Both ways round.** On a limited sweep, clockwise from `min-angle` to
+  past `max-angle` commits the clockwise end exactly, counter-clockwise the
   other, slow (3° a sample) and fast (45° a sample).
 - **A2 Wherever the finger circles.** A1 holds with the finger at the middle of
   the ring, at the knob's edge, and just outside it at 1.1 and 1.2 radii of the
@@ -154,13 +154,13 @@ gains `shape`, `theme` and `nav` parameters):
 4. **Into view.** A control in a scroller is scrolled onto the glass first. One
    that cannot be brought onto it is a finding, counted, never a skip.
 5. **Strokes**, derived from the part's own `min`, `max`, `step`, `direction`,
-   `mode`, `travel`, `min_angle`, `max_angle`, `zone.ring` and the laid-out box:
+   `mode`, `travel`, `min-angle`, `max-angle`, `zone.ring` and the laid-out box:
    the D, R and A scenarios above, each run from the opposite end (reached first by
    the reverse scenario, which is itself checked). Samples are 16 ms apart; the
    finger is clamped to the screen and, on a round panel, to its disc; it is held
    300 ms before the lift so `on.drag` reports what is shown, and the release ease
    or fling is let finish.
-6. **Reading the value.** A probe verb is added as `on.drag_end`/`on.drag` where
+6. **Reading the value.** A probe verb is added as `on.drag-end`/`on.drag` where
    the node has none; where it has one, its own report is read, filtered by
    `from` equal to the part's composed `set` key, since several drags in one
    document report under one verb. A `spring` part is judged on the last

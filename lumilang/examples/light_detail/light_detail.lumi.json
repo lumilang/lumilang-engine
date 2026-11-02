@@ -3,11 +3,11 @@
   "id": "light_detail",
   "classes": {
     "chip": {
-      "background_color": "surface_2",
-      "border_radius": "2mm",
-      "while": [{ "state": "pressed", "background_color": "surface_3" }]
+      "background-color": "surface-2",
+      "border-radius": "2mm",
+      "while": [{ "state": "pressed", "background-color": "surface-3" }]
     },
-    "chip_on": { "background_color": "accent", "color": "on_accent" }
+    "chip_on": { "background-color": "accent", "color": "on-accent" }
   },
   "root": {
     "type": "col",
@@ -26,7 +26,7 @@
             "type": "label",
             "id": "lvl_txt",
             "style": { "font": "title", "color": "accent" },
-            "text_align": "end",
+            "text-align": "end",
             "text": { "$": "lvl", "min": 0, "max": 100, "step": 1 }
           }
         ]
@@ -38,21 +38,21 @@
         "height": "9mm",
         "padding": "3.5mm",
         "drag": { "x": { "set": "lvl", "min": 0, "max": 100, "step": 1 } },
-        "on": { "drag_end": "light.brightness" },
+        "on": { "drag-end": "light.brightness" },
         "children": [
           {
             "type": "box",
             "id": "rail",
             "width": "fill",
             "height": "fill",
-            "style": { "background_color": "surface_3", "border_radius": "1mm" }
+            "style": { "background-color": "surface-3", "border-radius": "1mm" }
           },
           {
             "type": "box",
             "id": "fill",
             "height": "fill",
             "width": { "expr": "lvl * 1%" },
-            "style": { "background_color": "accent", "border_radius": "1mm" }
+            "style": { "background-color": "accent", "border-radius": "1mm" }
           },
           {
             "type": "box",
@@ -60,7 +60,7 @@
             "width": "7mm",
             "height": "7mm",
             "at": { "x": { "expr": "lvl" }, "y": 50 },
-            "style": { "background_color": "fg", "border_radius": "3.5mm" }
+            "style": { "background-color": "fg", "border-radius": "3.5mm" }
           }
         ]
       },
@@ -74,7 +74,7 @@
           {
             "type": "box",
             "padding": "1.5mm",
-            "style": { "background_color": "surface_3", "border_radius": "2mm" },
+            "style": { "background-color": "surface-3", "border-radius": "2mm" },
             "children": [{ "type": "label", "text": "Off" }]
           },
           { "type": "label", "style": { "color": "muted" }, "text": "Drag right to turn it on" }

@@ -7,9 +7,9 @@
     "width": "fill",
     "height": "fill",
     "style": {
-      "background_color": "#c23a7a",
-      "gradient_to": "#e0679f",
-      "gradient_direction": "to_bottom",
+      "background-color": "#c23a7a",
+      "gradient-to": "#e0679f",
+      "gradient-direction": "to-bottom",
       "padding": "6mm"
     },
     "align": "center",
@@ -18,9 +18,9 @@
         "type": "box",
         "grow": 1,
         "style": {
-          "background_color": "#ffffff",
+          "background-color": "#ffffff",
           "opacity": 92,
-          "border_radius": "5mm",
+          "border-radius": "5mm",
           "padding": "4mm"
         },
         "children": [
@@ -63,10 +63,10 @@
                       {
                         "type": "label",
                         "style": {
-                          "background_color": "#7a5aff",
-                          "gradient_to": "#5a3adf",
-                          "gradient_direction": "to_bottom",
-                          "border_radius": "40mm",
+                          "background-color": "#7a5aff",
+                          "gradient-to": "#5a3adf",
+                          "gradient-direction": "to-bottom",
+                          "border-radius": "40mm",
                           "color": "#ffffff",
                           "font": "icon"
                         },
@@ -87,10 +87,10 @@
                         "grow": 1,
                         "height": "1.6mm",
                         "style": {
-                          "background_color": "#e3ddee",
-                          "gradient_to": "#8a5cff",
-                          "gradient_direction": "to_right",
-                          "border_radius": "1mm"
+                          "background-color": "#e3ddee",
+                          "gradient-to": "#8a5cff",
+                          "gradient-direction": "to-right",
+                          "border-radius": "1mm"
                         },
                         "value": { "$": "position", "min": 0, "max": 100 }
                       },
@@ -118,7 +118,7 @@
                     "type": "line",
                     "width": "44mm",
                     "height": "44mm",
-                    "style": { "stroke_color": "#a6b8ff", "stroke_width": "0.6mm" },
+                    "style": { "stroke-color": "#a6b8ff", "stroke-width": "0.6mm" },
                     "points": [
                       {
                         "repeat": {
@@ -138,10 +138,10 @@
                         "width": "20mm",
                         "height": "20mm",
                         "style": {
-                          "background_color": "#3a3550",
-                          "gradient_to": "#7a5aa0",
-                          "gradient_direction": "to_bottom",
-                          "border_radius": "40mm"
+                          "background-color": "#3a3550",
+                          "gradient-to": "#7a5aa0",
+                          "gradient-direction": "to-bottom",
+                          "border-radius": "40mm"
                         }
                       }
                     ],

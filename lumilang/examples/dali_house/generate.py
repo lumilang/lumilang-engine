@@ -110,11 +110,11 @@ def flow(pts, key, core, hidden=None, head=None, tail=None, hid_head=None, hid_t
 
 def flow_classes(core_col, name):
     return {
-        "cas": {"stroke_color": C["casing"], "stroke_width": 5},
-        "cas_m": {"stroke_width": 8}, "cas_t": {"stroke_width": 12},
-        name: {"stroke_color": core_col, "stroke_width": 2},
-        name + "_m": {"stroke_width": 5}, name + "_t": {"stroke_width": 9},
-        "ah": {"fill_color": core_col, "stroke_color": C["casing"], "stroke_width": 2, "width": 18, "height": 18},
+        "cas": {"stroke-color": C["casing"], "stroke-width": 5},
+        "cas_m": {"stroke-width": 8}, "cas_t": {"stroke-width": 12},
+        name: {"stroke-color": core_col, "stroke-width": 2},
+        name + "_m": {"stroke-width": 5}, name + "_t": {"stroke-width": 9},
+        "ah": {"fill-color": core_col, "stroke-color": C["casing"], "stroke-width": 2, "width": 18, "height": 18},
         "ah_m": {"width": 24, "height": 24}, "ah_t": {"width": 28, "height": 28},
     }
 
@@ -138,11 +138,11 @@ def num(key, lo, hi, step=0.1):
 # ---------------------------------------------------------------- common scene
 def backdrop():
     sky_hi = {"type": "box", "at": [50, 17.5], "width": "100%", "height": "35%",
-              "style": {"background_color": C["sky_top"], "gradient_to": C["sky_mid"], "gradient_direction": "to_bottom"}}
+              "style": {"background-color": C["sky_top"], "gradient-to": C["sky_mid"], "gradient-direction": "to-bottom"}}
     sky_lo = {"type": "box", "at": [50, 47.5], "width": "100%", "height": "27%",
-              "style": {"background_color": C["sky_mid"], "gradient_to": C["sky_low"], "gradient_direction": "to_bottom"}}
+              "style": {"background-color": C["sky_mid"], "gradient-to": C["sky_low"], "gradient-direction": "to-bottom"}}
     ground = {"type": "box", "at": [50, 80], "width": "100%", "height": "40%",
-              "style": {"background_color": C["ground_hi"], "gradient_to": C["ground_lo"], "gradient_direction": "to_bottom"}}
+              "style": {"background-color": C["ground_hi"], "gradient-to": C["ground_lo"], "gradient-direction": "to-bottom"}}
     return [sky_hi, sky_lo, ground]
 
 def land():
@@ -150,8 +150,8 @@ def land():
     sh = "shd"
     return group("land", [
         # distant Cap de Creus rock on the far-left horizon
-        poly([(0, 60), (0, 55), (2.5, 53.2), (5, 54.5), (6.5, 52.8), (9.5, 55.5), (11, 60)], style={"fill_color": C["rock"]}),
-        poly([(6.5, 52.8), (9.5, 55.5), (11, 60), (8, 60)], style={"fill_color": C["rock_side"]}),
+        poly([(0, 60), (0, 55), (2.5, 53.2), (5, 54.5), (6.5, 52.8), (9.5, 55.5), (11, 60)], style={"fill-color": C["rock"]}),
+        poly([(6.5, 52.8), (9.5, 55.5), (11, 60), (8, 60)], style={"fill-color": C["rock_side"]}),
         # long shadows thrown to the right by a low sun on the left
         poly([(22, 86), (46, 86), (50, 83), (76, 90), (70, 95), (40, 95)], cls=sh),          # house
         poly([(66, 88), (94, 88), (100, 92), (100, 97), (80, 97)], cls=sh),                  # garage
@@ -159,22 +159,22 @@ def land():
         line([(1.5, 88), (12, 93)], cls="shd_l"), line([(8.5, 88), (19, 93)], cls="shd_l"),   # pylon legs
         # bare tree on the far right, its branch reaching over the garage
         poly([(95.3, 88), (97.6, 88), (97, 60), (96.9, 40), (96.6, 30), (96.1, 30), (96.1, 45), (95.9, 62)],
-             style={"fill_color": C["tree"]}),
+             style={"fill-color": C["tree"]}),
         poly([(96.4, 33), (88, 30.2), (80, 29.4), (76, 30.6), (80, 30.6), (88, 31.8), (96.4, 35.2)],
-             style={"fill_color": C["tree"]}),
-        poly([(96.6, 31), (99, 24), (99.4, 24.4), (97.2, 33)], style={"fill_color": C["tree"]}),
+             style={"fill-color": C["tree"]}),
+        poly([(96.6, 31), (99, 24), (99.4, 24.4), (97.2, 33)], style={"fill-color": C["tree"]}),
     ])
 
 def house():
     """the house: same nodes, same place on both screens."""
     return group("house", [
-        poly([(46, 46), (50, 43), (50, 83), (46, 86)], style={"fill_color": C["wall_side"]}),     # side face in shade
-        poly([(34, 32), (38, 30.5), (52, 44.5), (48, 46)], style={"fill_color": C["roof_side"]}),
-        rect(22, 46, 46, 86, style={"background_color": C["wall"]}),
-        poly([(20, 46.5), (34, 32), (48, 46.5)], style={"fill_color": C["roof"]}),
-        line([(22, 66), (46, 66)], style={"stroke_color": C["wall_side"], "stroke_width": 1}),     # storey line
-        rect(42, 49, 45.5, 57, style={"background_color": C["window"], "border_color": C["ink"], "border_width": 1}),
-        rect(42, 72, 45.5, 86, style={"background_color": C["door"]}),
+        poly([(46, 46), (50, 43), (50, 83), (46, 86)], style={"fill-color": C["wall_side"]}),     # side face in shade
+        poly([(34, 32), (38, 30.5), (52, 44.5), (48, 46)], style={"fill-color": C["roof_side"]}),
+        rect(22, 46, 46, 86, style={"background-color": C["wall"]}),
+        poly([(20, 46.5), (34, 32), (48, 46.5)], style={"fill-color": C["roof"]}),
+        line([(22, 66), (46, 66)], style={"stroke-color": C["wall_side"], "stroke-width": 1}),     # storey line
+        rect(42, 49, 45.5, 57, style={"background-color": C["window"], "border-color": C["ink"], "border-width": 1}),
+        rect(42, 72, 45.5, 86, style={"background-color": C["door"]}),
     ])
 
 # silhouettes of the other screen's devices (quiet, no labels)
@@ -188,7 +188,7 @@ def quiet_energy():
         line([(3, 40), (1.5, 88)], cls=ql), line([(5, 40), (4, 88)], cls=ql),
         line([(7, 40), (6.2, 88)], cls=ql), line([(9, 40), (8.5, 88)], cls=ql),
         rect(13.5, 82, 20.5, 88, cls=q),                                                    # battery plinth
-        rect(13.5, 74, 20.5, 82, cls=q, style={"border_radius": 8}),                    # soft battery
+        rect(13.5, 74, 20.5, 82, cls=q, style={"border-radius": 8}),                    # soft battery
         rect(66, 58, 94, 88, cls=q),                                                    # garage
         rect(66.5, 70, 69, 77, cls=q),                                                  # wallbox
         poly([(71.6, 85), (71.6, 79.5), (74, 77.6), (76.5, 72.6), (85, 72.6), (87.6, 77.4), (89.4, 78.6), (89.4, 85)],
@@ -211,24 +211,24 @@ def header(active):
          "text": "Heat pump", "height": "7mm", "width": 84, "on": {"tap": "tab.heatpump"}},
     ]}
     return {"type": "row", "id": "head", "width": "fill", "height": 56, "align": "center", "gap": "2mm",
-            "style": {"background_color": C["head"], "padding": 4},
+            "style": {"background-color": C["head"], "padding": 4},
             "children": [tabs, {"type": "spacer"}]}
 
 def common_classes(core_col, flowname):
     cl = {
-        "tab": {"background_color": C["tab_off"], "color": C["tab_txt"], "font": "label", "border_radius": 6,
-                "padding": 4, "while": [{"state": "pressed", "background_color": "#3b4785"}]},
-        "tab_on": {"background_color": C["tab_on"], "color": C["head"], "font": "label", "border_radius": 6,
-                   "padding": 4, "while": [{"state": "pressed", "background_color": "#e2c37a"}]},
-        "tag": {"background_color": C["tag"], "border_radius": 4, "padding": 3,
-                "border_color": C["ink"], "border_width": 1},
-        "t_v": {"font": "label", "color": C["ink"], "text_align": "end"},
+        "tab": {"background-color": C["tab_off"], "color": C["tab_txt"], "font": "label", "border-radius": 6,
+                "padding": 4, "while": [{"state": "pressed", "background-color": "#3b4785"}]},
+        "tab_on": {"background-color": C["tab_on"], "color": C["head"], "font": "label", "border-radius": 6,
+                   "padding": 4, "while": [{"state": "pressed", "background-color": "#e2c37a"}]},
+        "tag": {"background-color": C["tag"], "border-radius": 4, "padding": 3,
+                "border-color": C["ink"], "border-width": 1},
+        "t_v": {"font": "label", "color": C["ink"], "text-align": "end"},
         "t_u": {"font": "caption", "color": C["tag_unit"]},
-        "shd": {"fill_color": C["shadow"]},
-        "shd_l": {"stroke_color": C["shadow"], "stroke_width": 2},
-        "qt": {"background_color": C["quiet"], "opacity": 26},
-        "qt_l": {"stroke_color": C["quiet_l"], "stroke_width": 1},
-        "qt_sky": {"fill_color": C["quiet_sky"]}, "qt_car": {"fill_color": "#5a4a52"}, "qt_hi": {"fill_color": C["quiet_hi"]},
+        "shd": {"fill-color": C["shadow"]},
+        "shd_l": {"stroke-color": C["shadow"], "stroke-width": 2},
+        "qt": {"background-color": C["quiet"], "opacity": 26},
+        "qt_l": {"stroke-color": C["quiet_l"], "stroke-width": 1},
+        "qt_sky": {"fill-color": C["quiet_sky"]}, "qt_car": {"fill-color": "#5a4a52"}, "qt_hi": {"fill-color": C["quiet_hi"]},
         
     }
     cl.update(flow_classes(core_col, flowname))
@@ -238,39 +238,39 @@ def common_classes(core_col, flowname):
 def energy_devices():
     return group("devices", [
         # solar array on spindly stilts above the roof
-        line([(27, 19), (27, 39)], style={"stroke_color": C["stilt"], "stroke_width": 1}),
-        line([(34, 19), (34, 32)], style={"stroke_color": C["stilt"], "stroke_width": 1}),
-        line([(41, 19), (41, 39)], style={"stroke_color": C["stilt"], "stroke_width": 1}),
-        poly([(23, 12), (45, 12), (43, 19), (25, 19)], style={"fill_color": C["panel"], "stroke_color": C["ink"], "stroke_width": 1}),
-        line([(30.3, 12), (30, 19)], style={"stroke_color": C["panel_line"], "stroke_width": 1}),
-        line([(37.6, 12), (37.6, 19)], style={"stroke_color": C["panel_line"], "stroke_width": 1}),
-        line([(24, 15.5), (44, 15.5)], style={"stroke_color": C["panel_line"], "stroke_width": 1}),
+        line([(27, 19), (27, 39)], style={"stroke-color": C["stilt"], "stroke-width": 1}),
+        line([(34, 19), (34, 32)], style={"stroke-color": C["stilt"], "stroke-width": 1}),
+        line([(41, 19), (41, 39)], style={"stroke-color": C["stilt"], "stroke-width": 1}),
+        poly([(23, 12), (45, 12), (43, 19), (25, 19)], style={"fill-color": C["panel"], "stroke-color": C["ink"], "stroke-width": 1}),
+        line([(30.3, 12), (30, 19)], style={"stroke-color": C["panel_line"], "stroke-width": 1}),
+        line([(37.6, 12), (37.6, 19)], style={"stroke-color": C["panel_line"], "stroke-width": 1}),
+        line([(24, 15.5), (44, 15.5)], style={"stroke-color": C["panel_line"], "stroke-width": 1}),
         # inverter on the house's left wall
-        rect(17.5, 55, 22, 65, style={"background_color": C["inverter"], "border_color": C["ink"], "border_width": 1, "border_radius": 2}),
-        dot(19.75, 58, 6, style={"background_color": C["led"], "border_radius": 3}),
+        rect(17.5, 55, 22, 65, style={"background-color": C["inverter"], "border-color": C["ink"], "border-width": 1, "border-radius": 2}),
+        dot(19.75, 58, 6, style={"background-color": C["led"], "border-radius": 3}),
         # grid: a transformer carried on impossibly long elephant legs
-        line([(3, 40), (2.3, 64), (1.5, 88)], style={"stroke_color": C["stilt"], "stroke_width": 2}),
-        line([(5, 40), (4.6, 64), (4, 88)], style={"stroke_color": C["stilt"], "stroke_width": 2}),
-        line([(7, 40), (6.8, 64), (6.2, 88)], style={"stroke_color": C["stilt"], "stroke_width": 2}),
-        line([(9, 40), (9.2, 64), (8.5, 88)], style={"stroke_color": C["stilt"], "stroke_width": 2}),
-        rect(2.5, 30, 9.5, 40, style={"background_color": C["pylon"], "border_color": C["ink"], "border_width": 1, "border_radius": 3}),
-        poly([(4, 30), (6, 22), (8, 30)], style={"fill_color": C["pylon"]}),     # obelisk insulator
+        line([(3, 40), (2.3, 64), (1.5, 88)], style={"stroke-color": C["stilt"], "stroke-width": 2}),
+        line([(5, 40), (4.6, 64), (4, 88)], style={"stroke-color": C["stilt"], "stroke-width": 2}),
+        line([(7, 40), (6.8, 64), (6.2, 88)], style={"stroke-color": C["stilt"], "stroke-width": 2}),
+        line([(9, 40), (9.2, 64), (8.5, 88)], style={"stroke-color": C["stilt"], "stroke-width": 2}),
+        rect(2.5, 30, 9.5, 40, style={"background-color": C["pylon"], "border-color": C["ink"], "border-width": 1, "border-radius": 3}),
+        poly([(4, 30), (6, 22), (8, 30)], style={"fill-color": C["pylon"]}),     # obelisk insulator
         # battery plinth (the brown block of The Persistence of Memory)
-        rect(13.5, 82, 20.5, 88, style={"background_color": C["plinth"]}),
-        poly([(20.5, 82), (22, 80.8), (22, 86.8), (20.5, 88)], style={"fill_color": C["plinth_side"]}),
+        rect(13.5, 82, 20.5, 88, style={"background-color": C["plinth"]}),
+        poly([(20.5, 82), (22, 80.8), (22, 86.8), (20.5, 88)], style={"fill-color": C["plinth_side"]}),
         # the soft battery melting over the plinth's left edge
         poly([(15, 80.2), (13.6, 81), (12.7, 83.5), (12.5, 87.5), (12.9, 90), (13.5, 88), (13.8, 84.6), (15.2, 82.4)],
-             style={"fill_color": C["watch"]}),
-        dot(12.9, 91.4, 6, style={"background_color": C["watch"], "border_radius": 3}),
+             style={"fill-color": C["watch"]}),
+        dot(12.9, 91.4, 6, style={"background-color": C["watch"], "border-radius": 3}),
         # garage with its wallbox
-        rect(65, 58, 95, 62, style={"background_color": C["garage_roof"]}),
-        rect(66, 62, 94, 88, style={"background_color": C["garage"]}),
-        rect(70, 65, 91, 88, style={"background_color": C["garage_in"]}),
-        rect(66.6, 70, 69.2, 77, style={"background_color": C["wallbox"], "border_radius": 2}),
-        dot(67.9, 72, 5, style={"background_color": C["led"], "border_radius": 3},
+        rect(65, 58, 95, 62, style={"background-color": C["garage_roof"]}),
+        rect(66, 62, 94, 88, style={"background-color": C["garage"]}),
+        rect(70, 65, 91, 88, style={"background-color": C["garage_in"]}),
+        rect(66.6, 70, 69.2, 77, style={"background-color": C["wallbox"], "border-radius": 2}),
+        dot(67.9, 72, 5, style={"background-color": C["led"], "border-radius": 3},
             hidden={"expr": "ev_present * ev_plugged < 1"}),
         # empty bay outline
-        rect(72, 72, 89, 87, style={"border_color": C["tag"], "border_width": 1, "border_radius": 3},
+        rect(72, 72, 89, 87, style={"border-color": C["tag"], "border-width": 1, "border-radius": 3},
              hidden={"$": "ev_present", "eq": 1}),
     ])
 
@@ -278,13 +278,13 @@ def energy_devices():
 def energy_car():
     car = group("car", [
         poly([(71.6, 85), (71.6, 79.5), (74, 77.6), (76.5, 72.6), (85, 72.6), (87.6, 77.4), (89.4, 78.6), (89.4, 85)],
-             style={"fill_color": C["car"]}),
-        poly([(77.4, 73.8), (80.6, 73.8), (80.6, 77.4), (75.6, 77.4)], style={"fill_color": C["car_win"]}),
-        poly([(81.4, 73.8), (84.4, 73.8), (86.4, 77.4), (81.4, 77.4)], style={"fill_color": C["car_win"]}),
-        dot(75.4, 85.3, 15, style={"background_color": C["tyre"], "border_radius": 8}),
-        dot(85.6, 85.3, 15, style={"background_color": C["tyre"], "border_radius": 8}),
+             style={"fill-color": C["car"]}),
+        poly([(77.4, 73.8), (80.6, 73.8), (80.6, 77.4), (75.6, 77.4)], style={"fill-color": C["car_win"]}),
+        poly([(81.4, 73.8), (84.4, 73.8), (86.4, 77.4), (81.4, 77.4)], style={"fill-color": C["car_win"]}),
+        dot(75.4, 85.3, 15, style={"background-color": C["tyre"], "border-radius": 8}),
+        dot(85.6, 85.3, 15, style={"background-color": C["tyre"], "border-radius": 8}),
         # charge cable, only while plugged in
-        line([(68.4, 77), (69.2, 83), (70.6, 84), (71.6, 81)], style={"stroke_color": "#111111", "stroke_width": 2},
+        line([(68.4, 77), (69.2, 83), (70.6, 84), (71.6, 81)], style={"stroke-color": "#111111", "stroke-width": 2},
              hidden={"expr": "ev_plugged < 1"}),
     ])
     car["hidden"] = {"$": "ev_present", "eq": 0}
@@ -317,12 +317,12 @@ def energy_flows(vehicle_charging_hidden):
 def energy_battery():
     # battery liquid: a soft watch face with its level as the liquid inside
     return {"type": "box", "id": "bat", "at": [17, 78], "width": "7%", "height": "8%",
-            "style": {"background_color": C["face"], "border_color": C["watch"], "border_width": 3,
-                      "border_radius": 9, "padding": 0},
+            "style": {"background-color": C["face"], "border-color": C["watch"], "border-width": 3,
+                      "border-radius": 9, "padding": 0},
             "children": [{"type": "box", "id": "bat_liq", "width": "100%",
                           "height": {"expr": "clamp(bat_pct, 4, 100) * 1%"},
                           "at": {"x": 50, "y": {"expr": "100 - clamp(bat_pct, 4, 100) / 2"}},
-                          "style": {"background_color": C["liquid"], "border_radius": 6}}]}
+                          "style": {"background-color": C["liquid"], "border-radius": 6}}]}
 
 
 def energy_tags(vehicle_charging_hidden):
@@ -371,47 +371,47 @@ def energy():
     classes = common_classes(C["flow_e"], "fe")
     classes.update({
         "hero_w": {"font": "body"}, "hero_s": {"font": "caption", "color": C["hero_mut"]},
-        "hero_v": {"font": "numeral", "text_align": "end"},
+        "hero_v": {"font": "numeral", "text-align": "end"},
         "exp": {"color": C["exp"]}, "imp": {"color": C["imp"]},
     })
     scene = {"type": "box", "id": "scene", "width": "fill", "height": "fill", "padding": 0,
              "children": backdrop() + [land(), quiet_heat(), house(), devices, flows, battery, car] + tags}
     return {"lumilang": 1, "id": "dali_energy", "classes": classes,
             "root": {"type": "col", "width": "fill", "height": "fill", "gap": 0, "padding": 0,
-                     "style": {"background_color": C["head"]}, "children": [head, scene]}}
+                     "style": {"background-color": C["head"]}, "children": [head, scene]}}
 
 # ---------------------------------------------------------------- heat pump screen
 def heatpump():
     zones = group("zones", [
         rect(22, 46, 46, 66, cls=["zone", {"$": "z2_on", "eq": 1, "then": "zone_on"}]),
         rect(22, 66, 46, 86, cls=["zone", {"$": "z1_on", "eq": 1, "then": "zone_on"}]),
-        line([(22, 66), (46, 66)], style={"stroke_color": C["wall_side"], "stroke_width": 1}),
-        rect(42, 49, 45.5, 57, style={"background_color": C["window"], "border_color": C["ink"], "border_width": 1}),
-        rect(42, 72, 45.5, 86, style={"background_color": C["door"]}),
+        line([(22, 66), (46, 66)], style={"stroke-color": C["wall_side"], "stroke-width": 1}),
+        rect(42, 49, 45.5, 57, style={"background-color": C["window"], "border-color": C["ink"], "border-width": 1}),
+        rect(42, 72, 45.5, 86, style={"background-color": C["door"]}),
     ])
     devices = group("devices", [
         # heat pump outdoor unit on the plain, with its crisp shadow
         poly([(64, 88), (56, 88), (60, 91), (74, 93)], cls="shd"),
-        rect(56, 78, 64, 88, style={"background_color": C["hp"], "border_color": C["ink"], "border_width": 1, "border_radius": 2}),
-        dot(60, 83, 20, style={"background_color": C["fan"], "border_radius": 10, "border_color": C["ink"], "border_width": 1}),
-        dot(60, 83, 6, style={"background_color": C["hp"], "border_radius": 3}),
+        rect(56, 78, 64, 88, style={"background-color": C["hp"], "border-color": C["ink"], "border-width": 1, "border-radius": 2}),
+        dot(60, 83, 20, style={"background-color": C["fan"], "border-radius": 10, "border-color": C["ink"], "border-width": 1}),
+        dot(60, 83, 6, style={"background-color": C["hp"], "border-radius": 3}),
         # the soft hot-water tank draped over the bare branch: back flap over the branch
-        poly([(81, 30.5), (83, 27.6), (87, 27.4), (89, 29.6), (88.8, 31), (81, 31)], style={"fill_color": "#b9b2a6"}),
+        poly([(81, 30.5), (83, 27.6), (87, 27.4), (89, 29.6), (88.8, 31), (81, 31)], style={"fill-color": "#b9b2a6"}),
         # drip melting off the tank's bottom
         poly([(80.8, 44), (89.2, 44), (88.9, 46.8), (87.6, 48.6), (86.8, 51.5), (86.3, 53.5), (85.7, 51), (84.6, 48.6), (82, 47.6), (80.9, 46.2)],
-             style={"fill_color": C["tank_fill"]}),
-        dot(86.4, 55.2, 6, style={"background_color": C["tank_fill"], "border_radius": 3}),
+             style={"fill-color": C["tank_fill"]}),
+        dot(86.4, 55.2, 6, style={"background-color": C["tank_fill"], "border-radius": 3}),
     ])
     tank = {"type": "box", "id": "tank", "at": [85, 38.6], "width": "9%", "height": "16%",
-            "style": {"background_color": "#ece7dc", "border_color": C["ink"], "border_width": 1,
-                      "border_radius": 12, "padding": 0},
+            "style": {"background-color": "#ece7dc", "border-color": C["ink"], "border-width": 1,
+                      "border-radius": 12, "padding": 0},
             "children": [{"type": "box", "id": "tank_liq", "width": "100%",
                           "height": {"expr": "clamp((dhw_t - 20) * 1.6, 6, 100) * 1%"},
                           "at": {"x": 50, "y": {"expr": "100 - clamp((dhw_t - 20) * 1.6, 6, 100) / 2"}},
-                          "style": {"background_color": C["tank_fill"], "border_radius": 10}}]}
+                          "style": {"background-color": C["tank_fill"], "border-radius": 10}}]}
     branch_front = group("branch", [
         poly([(96.4, 33), (88, 30.2), (80, 29.4), (76, 30.6), (80, 30.6), (88, 31.8), (96.4, 35.2)],
-             style={"fill_color": C["tree"]}),
+             style={"fill-color": C["tree"]}),
     ])
     fl, heads = [], []
     a, b, h = flow([(56, 84), (50, 84)], "hp_kw", "fh", head="l", hidden={"expr": "hp_on * z1_on < 1"})
@@ -446,14 +446,14 @@ def heatpump():
     classes = common_classes(C["flow_h"], "fh")
     classes.update({
         "hero_w": {"font": "body", "color": C["hero_txt"]}, "hero_s": {"font": "caption", "color": C["hero_mut"]},
-        "hero_v": {"font": "numeral", "color": C["hero_txt"], "text_align": "end"},
-        "zone": {"background_color": C["zone_off"]}, "zone_on": {"background_color": C["zone_on"]},
+        "hero_v": {"font": "numeral", "color": C["hero_txt"], "text-align": "end"},
+        "zone": {"background-color": C["zone_off"]}, "zone_on": {"background-color": C["zone_on"]},
     })
     scene = {"type": "box", "id": "scene", "width": "fill", "height": "fill", "padding": 0,
              "children": backdrop() + [land(), quiet_energy(), house(), zones, devices, flows, tank, branch_front] + tags}
     return {"lumilang": 1, "id": "dali_heatpump", "classes": classes,
             "root": {"type": "col", "width": "fill", "height": "fill", "gap": 0, "padding": 0,
-                     "style": {"background_color": C["head"]}, "children": [head, scene]}}
+                     "style": {"background-color": C["head"]}, "children": [head, scene]}}
 
 def prune(doc):
     used = set()

@@ -36,7 +36,7 @@ def _rays():
                       "y": {"expr": "50%% + (42%%+8%%*cos(i*180))"
                                     "*sin(i*%g)" % step}}}
     return {"type": "line", "width": "44mm", "height": "44mm",
-            "style": {"stroke_color": "#a6b8ff", "stroke_width": "0.6mm"},
+            "style": {"stroke-color": "#a6b8ff", "stroke-width": "0.6mm"},
             "points": [pts]}
 
 
@@ -44,8 +44,8 @@ def _disc():
     return {"type": "box", "width": "44mm", "height": "44mm", "children": [
         _rays(),
         _row([{"type": "box", "width": "20mm", "height": "20mm",
-               "style": {"background_color": "#3a3550", "gradient_to": "#7a5aa0", "gradient_direction": "to_bottom",
-                         "border_radius": "40mm"}}],
+               "style": {"background-color": "#3a3550", "gradient-to": "#7a5aa0", "gradient-direction": "to-bottom",
+                         "border-radius": "40mm"}}],
              width="fill", height="fill", justify="center"),
     ]}
 
@@ -63,8 +63,8 @@ def _transport():
     return _row([
         _lbl("icn", "\ue422", id="shuffle"),
         _lbl("icn", "\ue5a4", id="prev"),
-        _lbl({"background_color": "#7a5aff", "gradient_to": "#5a3adf", "gradient_direction": "to_bottom",
-              "border_radius": "40mm", "color": "#ffffff", "font": "icon"},
+        _lbl({"background-color": "#7a5aff", "gradient-to": "#5a3adf", "gradient-direction": "to-bottom",
+              "border-radius": "40mm", "color": "#ffffff", "font": "icon"},
              "\ue39e", id="play_pause"),
         _lbl("icn", "\ue5a6", id="next"),
     ], gap="3mm")
@@ -73,8 +73,8 @@ def _transport():
 def _scrub_row():
     return _row([
         {"type": "bar", "id": "scrub", "grow": 1, "height": "1.6mm",
-         "style": {"background_color": "#e3ddee", "gradient_to": "#8a5cff", "gradient_direction": "to_right",
-                   "border_radius": "1mm"},
+         "style": {"background-color": "#e3ddee", "gradient-to": "#8a5cff", "gradient-direction": "to-right",
+                   "border-radius": "1mm"},
          "value": {"$": "position", "min": 0, "max": 100}},
         _lbl(CAPTION, "0:16"),
     ], gap="1.6mm")
@@ -96,11 +96,11 @@ def build_doc():
         "classes": {"icn": {"font": "icon", "color": "#4a4260"}},
         "root": {
             "type": "row", "width": "fill", "height": "fill",
-            "style": {"background_color": "#c23a7a", "gradient_to": "#e0679f", "gradient_direction": "to_bottom",
+            "style": {"background-color": "#c23a7a", "gradient-to": "#e0679f", "gradient-direction": "to-bottom",
                       "padding": "6mm"},
             "align": "center", "children": [
                 {"type": "box", "grow": 1,
-                 "style": {"background_color": "#ffffff", "opacity": 92, "border_radius": "5mm",
+                 "style": {"background-color": "#ffffff", "opacity": 92, "border-radius": "5mm",
                            "padding": "4mm"},
                  "children": [
                     _row([_left_col(), _disc()], width="fill"),

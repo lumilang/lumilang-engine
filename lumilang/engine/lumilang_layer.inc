@@ -83,7 +83,7 @@ static const char *layer_dismiss(ctx_t *c, lv_obj_t *scrim, lumiv_t l, int dismi
         lv_obj_add_event_cb(scrim, on_tap, LV_EVENT_CLICKED, (void *) verb);
         return SCRIM_NOTE_TAP;
     }
-    LUMILOG(W, 41, "layer '%s': dismiss tap_outside with no on.dismiss verb", lid);
+    LUMILOG(W, 41, "layer '%s': dismiss tap-outside with no on.dismiss verb", lid);
     c->rep->ignored_props++;
     return SCRIM_NOTE_NONE;
 }
@@ -171,7 +171,7 @@ static void build_layer(ctx_t *c, lumiv_t l, int32_t disp_w, int32_t disp_h)
 }
 
 /* Back on a layer (UI-111): the topmost one shown goes as a tap on its scrim would - its `on.dismiss` reported - when
- * its `dismiss` is `tap_outside`; false for any other, whose way out is the app's, and for none up. */
+ * its `dismiss` is `tap-outside`; false for any other, whose way out is the app's, and for none up. */
 /* @cost O(layers) per back; layers <= LUMILANG_MAX_LAYERS */
 static bool layers_back(void)
 {

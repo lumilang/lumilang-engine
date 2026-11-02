@@ -223,14 +223,14 @@ degree, `%`, `+` and a space `[esp32s3, read off the faces' own cmap
 tables]`. A letter in one does not fail: it falls through to `montserrat_14`
 and renders **at 14 px inside a 62 px line**.
 
-`icon` and `icon_fill` are the only two roles **absent from `ROLE_LADDER`**,
+`icon` and `icon-fill` are the only two roles **absent from `ROLE_LADDER`**,
 so naming one is the only path that reaches `icons_regular_24` +
 `icons_fill_24`, **27,565 B of flash**. Their 70 glyphs are Phosphor
 Private-Use-Area codepoints (`0xE012–0xECD6`) and **the Phosphor name table
 is not in this repository**: authoring is by raw codepoint.
 
 **When not to apply it.** Flash is 46% free: a rendering rule with a flash
-footnote. Just do not name `icon`/`icon_fill` by accident.
+footnote. Just do not name `icon`/`icon-fill` by accident.
 
 *Enforced, partly.* `lumilangcheck` reports a non-digit character in literal
 text at `display` or `numeral`.
@@ -245,7 +245,7 @@ document.
 
 ## Rule 8 — a shadow costs the area it reaches, and a moving one repaints that area again
 
-**A 20 mm card's shadow (`shadow_blur` 10, `shadow_y` 6) adds 0.44 M instructions to its first draw on esp32c3 and 0.29 M on
+**A 20 mm card's shadow (`shadow-blur` 10, `shadow-y` 6) adds 0.44 M instructions to its first draw on esp32c3 and 0.29 M on
 esp32s3, +93 % and +77 %** `[QEMU -icount, 240 round]`; the same look from three stacked boxes adds 0.76 M and 0.53 M and
 804 B of pool where the shadow adds 28 to 56. Dragged, the card's step costs 0.75 M on c3 against 0.22 M bare: the repaint is
 the old and new reach, 24,624 px flushed for 4,716 changed. The cost follows the reach (offset + spread + blur), so shorten

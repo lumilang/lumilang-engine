@@ -1298,7 +1298,7 @@ def check_routes(s):
                            f"side {f.get('side')} is {f.get('shortfall_px')} px short for "
                            f"its {f.get('routes')} connectors - they touch there. "
                            f"Widen the element, move a route to another side, or "
-                           f"lower `route_gap`"))
+                           f"lower `route-gap`"))
     return out
 
 
@@ -1809,16 +1809,16 @@ def _rgb(s):
 # at 62 px is a mark you read across a room.
 ROLE_FLOORS = {"caption": 75, "label": 75, "body": 75,
                "title": 60, "numeral": 60, "display": 45,
-               "icon": 45, "icon_fill": 45}
+               "icon": 45, "icon-fill": 45}
 
-# Four of the sixteen tokens exist to be read: `fg`, `muted`, `on_accent` and
-# `on_accent_container`. The model states a floor for each against each ground,
+# Four of the sixteen tokens exist to be read: `fg`, `muted`, `on-accent` and
+# `on-accent-container`. The model states a floor for each against each ground,
 # per mode (`muted/bg` is Lc 60 in daylight and 30 at night), so those pairs are
 # graded by the model's own number: a checker arguing with the model it checks
 # gets turned off. The other twelve are *marks* (Lc 45); set as a label's colour
 # they get the role's APCA floor with no relief, which is how the calculator's
 # operator keys turn out unreadable at night.  @req UI-11
-TEXT_TOKENS = ("fg", "muted", "on_accent", "on_accent_container")
+TEXT_TOKENS = ("fg", "muted", "on-accent", "on-accent-container")
 
 # What to do when the dump does not say. Box height in millimetres, which is
 # the best a pre-roles dump offers; the boundary is where the body role's line

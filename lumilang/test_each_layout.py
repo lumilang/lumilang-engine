@@ -19,7 +19,7 @@ import tempfile
 import test_while as while_test
 from test_while import Run, fail
 
-ITEM = {"type": "box", "id": "item", "width": "12mm", "height": "6mm", "style": {"background_color": "accent"},
+ITEM = {"type": "box", "id": "item", "width": "12mm", "height": "6mm", "style": {"background-color": "accent"},
         "children": [{"type": "label", "id": "name", "text": {"$": ".name"}}]}
 NAMES = [f"n{index}" for index in range(8)]
 
@@ -34,7 +34,7 @@ CASES = {
 
 def screen(listing):
     """`listing` and a box after it, in a col filling the panel."""
-    after = {"type": "box", "id": "after", "width": "10mm", "height": "4mm", "style": {"background_color": "danger"}}
+    after = {"type": "box", "id": "after", "width": "10mm", "height": "4mm", "style": {"background-color": "danger"}}
     return {"lumilang": 1, "id": "lists", "root": {"type": "col", "width": "fill", "height": "fill", "padding": "1mm",
                                                 "gap": "1mm", "children": [dict(listing, id="list"), after]}}
 

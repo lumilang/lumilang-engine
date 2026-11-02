@@ -114,26 +114,26 @@ COL = {"paper": "fg", "blue": "cool", "red": "danger", "green": "ok", "olive": "
        "quiet": "muted"}
 CLASSES = {}
 for k, tok in COL.items():
-    CLASSES[f"b_{k}"] = {"background_color": tok}
-    CLASSES[f"p_{k}"] = {"fill_color": tok}
-CLASSES["b_quiet"] = {"background_color": "muted", "opacity": 70}
+    CLASSES[f"b_{k}"] = {"background-color": tok}
+    CLASSES[f"p_{k}"] = {"fill-color": tok}
+CLASSES["b_quiet"] = {"background-color": "muted", "opacity": 70}
 CLASSES.update({
-    "val": {"font": "label", "color": "on_accent"},
-    "cap": {"font": "caption", "color": "on_accent"},
-    "hnum": {"font": "numeral", "color": "on_accent"},
-    "htit": {"font": "title", "color": "on_accent"},
-    "tab": {"background_color": "fg", "border_color": "bg", "border_width": 2, "border_radius": 3,
-            "while": [{"state": "pressed", "background_color": "light"}]},
-    "tab_on": {"background_color": "cool"},
-    "tabt": {"font": "body", "color": "on_accent"},
-    "bay": {"border_color": "bg", "border_width": 2, "border_radius": 4},
-    "wheel": {"background_color": "bg", "border_radius": "3mm"},
-    "dot": {"border_radius": "2mm"},
-    "fl_e": {"stroke_color": "bg"},
-    "fl_h": {"stroke_color": "danger"},
-    "hd_e": {"fill_color": "bg"},
-    "hd_h": {"fill_color": "danger"},
-    "cable": {"stroke_color": "bg", "stroke_width": 2},
+    "val": {"font": "label", "color": "on-accent"},
+    "cap": {"font": "caption", "color": "on-accent"},
+    "hnum": {"font": "numeral", "color": "on-accent"},
+    "htit": {"font": "title", "color": "on-accent"},
+    "tab": {"background-color": "fg", "border-color": "bg", "border-width": 2, "border-radius": 3,
+            "while": [{"state": "pressed", "background-color": "light"}]},
+    "tab_on": {"background-color": "cool"},
+    "tabt": {"font": "body", "color": "on-accent"},
+    "bay": {"border-color": "bg", "border-width": 2, "border-radius": 4},
+    "wheel": {"background-color": "bg", "border-radius": "3mm"},
+    "dot": {"border-radius": "2mm"},
+    "fl_e": {"stroke-color": "bg"},
+    "fl_h": {"stroke-color": "danger"},
+    "hd_e": {"fill-color": "bg"},
+    "hd_h": {"fill-color": "danger"},
+    "cable": {"stroke-color": "bg", "stroke-width": 2},
 })
 
 # ---------------------------------------------------------------- geometry (percent)
@@ -247,7 +247,7 @@ def flow(fid, path, key, heads, kind, gate):
     """One flow: the line in three weights (thin < 2 kW, medium < 6, thick from 6) and arrowheads."""
     ch = []
     for w, hid in (("0.45mm", f"{key} >= 2"), ("0.8mm", f"({key} < 2) + ({key} >= 6)"), ("1.3mm", f"{key} < 6")):
-        ch.append({"type": "line", "points": P(path), "class": f"fl_{kind}", "style": {"stroke_width": w},
+        ch.append({"type": "line", "points": P(path), "class": f"fl_{kind}", "style": {"stroke-width": w},
                    "hidden": {"expr": hid}})
     ch += heads
     return shapes(fid, ch, hidden={"expr": gate})
@@ -391,7 +391,7 @@ root_children = [
 
 doc = {"lumilang": 1, "id": "matisse_house", "classes": CLASSES,
        "root": {"type": "box", "id": "scene", "width": "fill", "height": "fill", "padding": 0,
-                "style": {"background_color": "fg"}, "children": root_children}}
+                "style": {"background-color": "fg"}, "children": root_children}}
 
 
 def fix(o):

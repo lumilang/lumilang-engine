@@ -24,29 +24,29 @@ LX = 81                    # the floor lamp
 EASE = {"duration": 600}   # a blind moved elsewhere glides; under a finger it lands at once (SPEC 9)
 OPEN = {"open": {"$": POSITION, "ease": EASE}}   # the blind's position as the drawing reads it
 COMPACT_HIDES, ROUND_HIDES = _room.hides("compact"), _room.hides("round")
-BEAM = {"background_color": PAINT["lit"], "gradient_to": PAINT["floor"], "gradient_direction": "to_bottom",
-        "background_opacity": 22}
+BEAM = {"background-color": PAINT["lit"], "gradient-to": PAINT["floor"], "gradient-direction": "to-bottom",
+        "background-opacity": 22}
 # linen: the sky shows through it, so a drawn blind is lighter by day than by night
-FABRIC = {"background_color": PAINT["fabric"], "gradient_to": "surface_3", "gradient_direction": "to_bottom",
-          "background_opacity": 70}
+FABRIC = {"background-color": PAINT["fabric"], "gradient-to": "surface-3", "gradient-direction": "to-bottom",
+          "background-opacity": 70}
 # the sun and moon: millimetres, so round on any glass, larger where the window is
-ORB = {"border_radius": 256, "width": "2mm", "height": "2mm",
+ORB = {"border-radius": 256, "width": "2mm", "height": "2mm",  # namecheck: ok an orb is a whole word
        "when": {"regular": {"width": "3mm", "height": "3mm"}, "wide": {"width": "5mm", "height": "5mm"}}}
 
 CLASSES = {
     "hit": _room.HIT,
-    "glow": {"background_color": PAINT["lit"], "background_opacity": 9, "border_width": 0, "border_radius": 256},
-    "lit": {"fill_color": PAINT["lit"], "background_color": PAINT["lit"]},
-    "unlit": {"fill_color": PAINT["wood"], "background_color": PAINT["wood"], "stroke_color": "outline", "stroke_width": 1},
-    "sofa": {"background_color": PAINT["sofa"], "border_radius": "1mm"},
-    "wood": {"background_color": PAINT["wood"], "border_radius": "0.5mm"},
-    "wire": {"stroke_color": "outline", "stroke_width": "0.4mm"},
-    "seam": {"stroke_color": "surface_3", "stroke_width": 1},
-    "frame": {"stroke_color": "surface_3", "stroke_width": "0.6mm"},
-    "day": {"background_color": PAINT["sky_day"], "gradient_to": "water", "gradient_direction": "to_bottom"},
-    "night": {"background_color": PAINT["sky_night"], "gradient_to": "surface_2", "gradient_direction": "to_bottom"},
-    "sun": {"background_color": PAINT["lit"], **ORB},
-    "moon": {"background_color": "muted", **ORB},
+    "glow": {"background-color": PAINT["lit"], "background-opacity": 9, "border-width": 0, "border-radius": 256},
+    "lit": {"fill-color": PAINT["lit"], "background-color": PAINT["lit"]},
+    "unlit": {"fill-color": PAINT["wood"], "background-color": PAINT["wood"], "stroke-color": "outline", "stroke-width": 1},
+    "sofa": {"background-color": PAINT["sofa"], "border-radius": "1mm"},
+    "wood": {"background-color": PAINT["wood"], "border-radius": "0.5mm"},
+    "wire": {"stroke-color": "outline", "stroke-width": "0.4mm"},
+    "seam": {"stroke-color": "surface-3", "stroke-width": 1},
+    "frame": {"stroke-color": "surface-3", "stroke-width": "0.6mm"},
+    "day": {"background-color": PAINT["sky_day"], "gradient-to": "water", "gradient-direction": "to-bottom"},
+    "night": {"background-color": PAINT["sky_night"], "gradient-to": "surface-2", "gradient-direction": "to-bottom"},
+    "sun": {"background-color": PAINT["lit"], **ORB},
+    "moon": {"background-color": "muted", **ORB},
 }
 
 
@@ -77,15 +77,15 @@ def room():
     boards = [line([(x, 0), (round(50 + (x - 50) * 1.9), 100)], "seam", width="100%", height=f"{100 - FLOOR}%",
                    at=[50, (100 + FLOOR) // 2]) for x in (26, 42, 58, 74)]
     return canvas([
-        rect(0, 0, 100, 5, style={"background_color": PAINT["ceiling"]}),
-        rect(0, FLOOR, 100, 100, style={"background_color": PAINT["floor"]}),
+        rect(0, 0, 100, 5, style={"background-color": PAINT["ceiling"]}),
+        rect(0, FLOOR, 100, 100, style={"background-color": PAINT["floor"]}),
         *boards,
         rect(0, FLOOR - 1, 100, FLOOR + 1, "wood"),
         # the sun through the blind, as deep as the blind is open, by day only
         sized(WX, f"{FLOOR + 1} + open * 0.08", "26%", "open * 0.16%", style=BEAM,
               hidden={"expr": f"min({DAYLIGHT}, open - 3) <= 0"}),
         rect(WX - 15, 60, WX + 15, 63, "wood"),
-        rect(PX - 19, 86, PX + 19, 97, style={"background_color": "surface_3", "border_radius": 256}),
+        rect(PX - 19, 86, PX + 19, 97, style={"background-color": "surface-3", "border-radius": 256}),
         rect(46, 57, 74, 70, "sofa"),
         rect(44, 67, 76, 76, "sofa"),
         rect(42, 62, 47, 76, "sofa"),
@@ -104,7 +104,7 @@ def room():
         line([(PX, 7), (PX, 18)], "wire"),
         poly([(PX - 3, 18), (PX + 3, 18), (PX + 6, 28), (PX - 6, 28)], lit(ON[CEILING])),
         {"type": "box", "class": lit(ON[CEILING]), "at": [PX, 29], "width": "1.6mm", "height": "1.6mm",
-         "style": {"border_radius": 256}},
+         "style": {"border-radius": 256}},
         # the floor lamp: shade, pole, base
         line([(LX, 50), (LX, 76)], "wire"),
         rect(LX - 3, 75, LX + 3, 77, "wood"),
@@ -143,13 +143,13 @@ def television():
     """Wall-mounted over its console; the screen shows a picture while playing, a play mark while not."""
     stopped = {"$": ON[TV], "eq": 0}
     body = canvas([
-        rect(0, 0, 100, 46, style={"background_color": "bg", "border_radius": "0.8mm", "border_width": 1,
-                                  "border_color": "outline"}),
-        rect(5, 6, 95, 40, style={"background_color": "accent", "gradient_to": "accent_container",
-                                 "gradient_direction": "to_bottom"}, hidden=stopped),
-        poly([(10, 40), (38, 18), (62, 40)], style={"fill_color": "accent_container"}, hidden=stopped),
-        poly([(40, 40), (68, 14), (92, 40)], style={"fill_color": "on_accent_container"}, hidden=stopped),
-        poly([(41, 18), (61, 23), (41, 28)], style={"fill_color": "muted"}, hidden={"$": ON[TV], "eq": 1}),
+        rect(0, 0, 100, 46, style={"background-color": "bg", "border-radius": "0.8mm", "border-width": 1,
+                                  "border-color": "outline"}),
+        rect(5, 6, 95, 40, style={"background-color": "accent", "gradient-to": "accent-container",
+                                 "gradient-direction": "to-bottom"}, hidden=stopped),
+        poly([(10, 40), (38, 18), (62, 40)], style={"fill-color": "accent-container"}, hidden=stopped),
+        poly([(40, 40), (68, 14), (92, 40)], style={"fill-color": "on-accent-container"}, hidden=stopped),
+        poly([(41, 18), (61, 23), (41, 28)], style={"fill-color": "muted"}, hidden={"$": ON[TV], "eq": 1}),
         rect(46, 46, 54, 62, "wood"),
         rect(0, 62, 100, 100, "wood"),
         line([(50, 66), (50, 96)], "seam"),
@@ -161,7 +161,7 @@ def television():
 def build_doc():
     title = {"type": "label", "at": [12, 11], "text": "Living room", "when": ROUND_HIDES,
              "style": {"font": "caption", "color": "muted"}}
-    root = {"type": "box", "width": "fill", "height": "fill", "style": {"background_color": PAINT["wall"], "padding": 0},
+    root = {"type": "box", "width": "fill", "height": "fill", "style": {"background-color": PAINT["wall"], "padding": 0},
             "children": [room(), window(), *controls(), television(), title]}
     return {"lumilang": 1, "id": "room_scene", "classes": CLASSES, "root": root}
 

@@ -22,13 +22,13 @@ from _surfaces import CIRCLE, group, plate, round_to
 # is the same metal in negative.
 Tones = namedtuple("Tones", "deep low body high sheen glint scratch")
 LADDERS = {
-    ("steel", "dark"): Tones("bg", "surface_1", "surface_3", "outline", "muted", "fg", "fg"),
-    ("steel", "light"): Tones("muted", "outline", "surface_3", "surface_2", "surface_1", "surface_1", "muted"),
+    ("steel", "dark"): Tones("bg", "surface-1", "surface-3", "outline", "muted", "fg", "fg"),
+    ("steel", "light"): Tones("muted", "outline", "surface-3", "surface-2", "surface-1", "surface-1", "muted"),
     # a front panel of anodised metal: dark in the dark theme, so the print on it is light, and pale silver in the light
     # theme, where the print is dark and the whole panel stays a step or two from white so the print holds its contrast;
     # a band of light a step or two above the metal, never as bright as the ink
-    ("graphite", "dark"): Tones("bg", "bg", "surface_1", "surface_2", "surface_3", "muted", "muted"),
-    ("graphite", "light"): Tones("outline", "surface_3", "surface_2", "surface_1", "surface_1", "surface_1", "outline"),
+    ("graphite", "dark"): Tones("bg", "bg", "surface-1", "surface-2", "surface-3", "muted", "muted"),
+    ("graphite", "light"): Tones("outline", "surface-3", "surface-2", "surface-1", "surface-1", "surface-1", "outline"),
 }
 STEEL = LADDERS["steel", "dark"]
 
@@ -61,11 +61,11 @@ def brushed_steel(tones=STEEL, band=30, depth=6, grain=4, seed=7, tier=2):
     """Anisotropic brushed metal. The grooves run along the plate, so they scatter light across it and the highlight is
     a band stretched across the grain: a three-stop ramp along the plate, brightest at `band` percent (light from
     the left is 20-35), under rows of a hashed intensity, the grooves that catch it. Tier 1 keeps the band only."""
-    style = {"background_color": tones.body, "gradient_via": tones.sheen, "gradient_via_at": band,
-             "gradient_to": tones.low, "gradient_direction": "to_right", "fill_dither": True, "fill_grain": grain,
-             "fill_seed": seed}
+    style = {"background-color": tones.body, "gradient-via": tones.sheen, "gradient-via-at": band,
+             "gradient-to": tones.low, "gradient-direction": "to-right", "fill-dither": True, "fill-grain": grain,
+             "fill-seed": seed}
     if tier > 1:
-        style.update(fill_pattern="streaks", fill_color=tones.scratch, fill_pitch=2, fill_level=depth, fill_angle=0)
+        style.update(**{"fill-pattern": "streaks"}, **{"fill-color": tones.scratch}, **{"fill-pitch": 2}, **{"fill-level": depth}, **{"fill-angle": 0})
     return style
 
 
@@ -74,11 +74,11 @@ def turned_aluminium(tones=STEEL, grooves=3, tier=2):
     the same tone, so the turn closes with no seam. Pitch-2 grooves ring it. The reflection stays where the light is,
     so a knob's pointer turns and its lobe does not. Tier 1 is a vertical ramp: the lobe's profile, not its turn."""
     if tier < 2:
-        return {"background_color": tones.sheen, "gradient_to": tones.low, "gradient_direction": "to_bottom",
-                "fill_dither": True}
-    return {"background_color": tones.sheen, "gradient_via": tones.body, "gradient_via_at": 50, "gradient_to": tones.sheen,
-            "gradient_shape": "conic", "fill_dither": True, "fill_pattern": "rings", "fill_color": tones.glint,
-            "fill_alpha": grooves, "fill_pitch": 2, "fill_level": 50, "fill_jitter": 100}
+        return {"background-color": tones.sheen, "gradient-to": tones.low, "gradient-direction": "to-bottom",
+                "fill-dither": True}
+    return {"background-color": tones.sheen, "gradient-via": tones.body, "gradient-via-at": 50, "gradient-to": tones.sheen,
+            "gradient-shape": "conic", "fill-dither": True, "fill-pattern": "rings", "fill-color": tones.glint,
+            "fill-alpha": grooves, "fill-pitch": 2, "fill-level": 50, "fill-jitter": 100}
 
 
 def rim_lobe(tones=STEEL, tier=2, near=None, far=None, opacity=100):
@@ -86,34 +86,34 @@ def rim_lobe(tones=STEEL, tier=2, near=None, far=None, opacity=100):
     by default. A knob steps from its rim to its face through a ring of this at half contrast, so the change is a
     slope. Tier 1 is a vertical ramp."""
     near, far = near or tones.glint, far or tones.deep
-    style = {"background_color": near, "gradient_to": far, "gradient_direction": "to_bottom", "fill_dither": True,
-             "border_radius": CIRCLE}
+    style = {"background-color": near, "gradient-to": far, "gradient-direction": "to-bottom", "fill-dither": True,
+             "border-radius": CIRCLE}
     if tier > 1:
-        style.update(gradient_via=far, gradient_via_at=50, gradient_to=near, gradient_shape="conic")
-        del style["gradient_direction"]
+        style.update(**{"gradient-via": far}, **{"gradient-via-at": 50}, **{"gradient-to": near}, **{"gradient-shape": "conic"})
+        del style["gradient-direction"]
     if opacity < 100:
-        style["background_opacity"] = opacity
+        style["background-opacity"] = opacity
     return style
 
 
 # ---------------------------------------------------------------- parts ----------------------------------------
 
 def glint(at, size, tones=STEEL, opacity=80, **more):
-    """A soft specular spot: a flat tone whose alpha falls to nothing at the box's edge (`fill_glow`), no rim. It
+    """A soft specular spot: a flat tone whose alpha falls to nothing at the box's edge (`fill-glow`), no rim. It
     draws on every chip, the esp32c3 included."""
-    return placed(at, size, size, {"background_color": tones.glint, "fill_glow": 100, "background_opacity": opacity},
+    return placed(at, size, size, {"background-color": tones.glint, "fill-glow": 100, "background-opacity": opacity},
                   **more)
 
 
 def screw(at, size="2.6mm", tones=STEEL, turn=32, tier=2):
     """A slotted screw head: a domed disc, a lit spot toward the light, and a slot cut into it, the slot a dark line
     with a lit ledge below it (the wall that faces the light), both turned `turn` degrees."""
-    head = {"background_color": tones.sheen, "gradient_to": tones.low, "gradient_shape": "radial", "fill_dither": True,
-            "border_radius": CIRCLE}
+    head = {"background-color": tones.sheen, "gradient-to": tones.low, "gradient-shape": "radial", "fill-dither": True,
+            "border-radius": CIRCLE}
     cut = {"type": "line", "points": [[20, 50], [80, 50]], "rotate": turn,
-           "style": {"stroke_color": tones.deep, "stroke_width": 1, "opacity": 85}}
+           "style": {"stroke-color": tones.deep, "stroke-width": 1, "opacity": 85}}
     ledge = {"type": "line", "points": [[22, 58], [78, 58]], "rotate": turn,
-           "style": {"stroke_color": tones.glint, "stroke_width": 1, "opacity": 40}}
+           "style": {"stroke-color": tones.glint, "stroke-width": 1, "opacity": 40}}
     spot = [glint([36, 32], length(float(size[:-2]) * 0.55), tones, opacity=55)] if tier > 0 else []
     return placed(at, size, size, head, children=[*spot, group([ledge, cut])])
 
@@ -127,7 +127,7 @@ def scale_ticks(count, start, sweep, inner, outer, color="fg", major=5, opacity=
         reach = outer + (3 if long else 0)
         ticks.append({"type": "line", "points": [[50, round_to(50 - inner / 2)], [50, round_to(50 - reach / 2)]],
                       "rotate": round_to(start + sweep * step / (count - 1)),
-                      "style": {"stroke_color": color, "stroke_width": 1, "opacity": 100 if long else opacity}})
+                      "style": {"stroke-color": color, "stroke-width": 1, "opacity": 100 if long else opacity}})
     return group(ticks)
 
 
@@ -135,17 +135,17 @@ PIXEL = 0.17   # mm: one pixel at the 150 dpi the examples are drawn for
 GLASS_INSET = 1.2   # mm: how far the glass sits inside its bezel
 
 
-def window_bezel(width, height, tones=STEEL, ring="surface_2", at=(50, 50), radius=1.2):
+def window_bezel(width, height, tones=STEEL, ring="surface-2", at=(50, 50), radius=1.2):
     """The cut a reading window is set in, in mm, for the cache: a frame a step off the plate, a dark lip along its top
     and left, where the cut shades the light, and a lit one along its lower and right edges, which face it."""
     whole_width, whole_height = width + 3 * PIXEL, height + 3 * PIXEL
     span = lambda extra: (length(width + extra), length(height + extra))
     shift = lambda dx, dy: [round_to(50 + 100 * dx / whole_width), round_to(50 + 100 * dy / whole_height)]
-    parts = [placed(shift(PIXEL, PIXEL), *span(PIXEL), {"background_color": tones.glint, "background_opacity": 60,
-                                                        "border_radius": length(radius)}),
-             placed(shift(-PIXEL, -PIXEL), *span(PIXEL), {"background_color": tones.deep, "background_opacity": 90,
-                                                          "border_radius": length(radius)}),
-             placed([50, 50], *span(0), {"background_color": ring, "border_radius": length(radius)})]
+    parts = [placed(shift(PIXEL, PIXEL), *span(PIXEL), {"background-color": tones.glint, "background-opacity": 60,
+                                                        "border-radius": length(radius)}),
+             placed(shift(-PIXEL, -PIXEL), *span(PIXEL), {"background-color": tones.deep, "background-opacity": 90,
+                                                          "border-radius": length(radius)}),
+             placed([50, 50], *span(0), {"background-color": ring, "border-radius": length(radius)})]
     return placed(at, length(whole_width), length(whole_height), None, children=parts)
 
 
@@ -156,16 +156,16 @@ def glare(opacity=10, tones=STEEL, left=14, width=10, lean=14):
     return feathered(edges, lean, tones.glint, opacity)
 
 
-def reading_window(width, height, tones=STEEL, pane="bg", gloss="surface_3", gloss_opacity=55, at=(50, 50), inset=GLASS_INSET):
+def reading_window(width, height, tones=STEEL, pane="bg", gloss="surface-3", gloss_opacity=55, at=(50, 50), inset=GLASS_INSET):
     """A reading window's glass in mm, to sit in a `window_bezel` of the same size: a flat pane `inset` mm inside it, a
     sheen over its upper part that is lighter at the top and falls to the pane's own tone halfway down (`gloss`
     at `gloss_opacity` per cent), and one glare strip. It is above the plate's light, so a glint never crosses the
     reading; the readings go in after it, above the sheen. The sheen and the glare are siblings of the text, so the
     ground the text is graded against is the flat pane."""
-    sheen = placed([50, 27], "100%", "54%", {"background_color": gloss, "gradient_to": pane, "gradient_direction": "to_bottom",
-                                            "fill_dither": True, "background_opacity": gloss_opacity,
-                                            "border_radius": length(0.6)})
-    body = {"background_color": pane, "border_radius": length(0.6)}
+    sheen = placed([50, 27], "100%", "54%", {"background-color": gloss, "gradient-to": pane, "gradient-direction": "to-bottom",
+                                            "fill-dither": True, "background-opacity": gloss_opacity,
+                                            "border-radius": length(0.6)})
+    body = {"background-color": pane, "border-radius": length(0.6)}
     return placed(at, length(width - 2 * inset), length(height - 2 * inset), body,
                   children=[sheen, *glare(tones=tones)])
 
@@ -174,8 +174,8 @@ def steel_plate(width, height, tones=STEEL, band=30, radius=2, screws=True, at=(
     """A faceplate, sizes in mm: brushed steel, a hairline lit edge along the top, a rim and two screws. Text cannot sit on
     the grain: a band's bright centre and its dark ends are both under a line of it, so the reading goes in a
     `reading_window` above the plate and its glint. Static, so the plate goes under the wall's cache."""
-    edge = placed([50, 0], "94%", 1, {"background_color": tones.glint, "opacity": 45})
-    rim = {"background_opacity": 0, "border_width": 1, "border_color": tones.high, "border_radius": length(radius)}
+    edge = placed([50, 0], "94%", 1, {"background-color": tones.glint, "opacity": 45})
+    rim = {"background-opacity": 0, "border-width": 1, "border-color": tones.high, "border-radius": length(radius)}
     parts = [edge]
     if screws:
         inset = round_to(100 * 2.6 / width)
@@ -198,7 +198,7 @@ def feathered(edges, lean, color, opacity):
         return round_to(x - shift)
     return [{"type": "polygon", "width": "100%", "height": "100%", "at": [50, 50],
              "points": [[at(left), 0], [at(right), 0], [at(right, lean), 100], [at(left, lean), 100]],
-             "style": {"fill_color": color, "opacity": max(1, round(opacity * weight))}}
+             "style": {"fill-color": color, "opacity": max(1, round(opacity * weight))}}
             for left, right, weight in zip(edges, edges[1:], FEATHER)]
 
 
@@ -221,11 +221,11 @@ def dished_cap(size, tones=STEEL, at=(50, 50)):
     (the upper left) and lit where it faces it, a vertical ramp under a 1 px lip, and the floor is a flat disc a
     step in from it. No halo and no spot: a cap that is a flat piece, not a ball in a pit."""
     wall = placed(at, length(size), length(size),
-                  {"background_color": tones.low, "gradient_to": tones.sheen, "gradient_direction": "to_bottom",
-                   "fill_dither": True, "border_radius": CIRCLE, "border_width": 1, "border_color": tones.body})
+                  {"background-color": tones.low, "gradient-to": tones.sheen, "gradient-direction": "to-bottom",
+                   "fill-dither": True, "border-radius": CIRCLE, "border-width": 1, "border-color": tones.body})
     floor = placed(at, length(size * 0.74), length(size * 0.74),
-                   {"background_color": tones.body, "gradient_to": tones.sheen, "gradient_direction": "to_bottom",
-                    "fill_dither": True, "border_radius": CIRCLE})
+                   {"background-color": tones.body, "gradient-to": tones.sheen, "gradient-direction": "to-bottom",
+                    "fill-dither": True, "border-radius": CIRCLE})
     return [wall, floor]
 
 
@@ -237,21 +237,21 @@ def turned_knob(key, size, tones=STEEL, turn=135, at=(50, 50), tier=2, travel="3
     reach = 50 * size / (size + 2.4)   # the knob's radius in percent of the node, which has room for the shadow
     extent = length(size + 2.4)
     shadow = placed([52, 54], length(size + 1.2), length(size + 1.2),
-                    {"background_color": tones.deep, "opacity": 45, "border_radius": CIRCLE})
+                    {"background-color": tones.deep, "opacity": 45, "border-radius": CIRCLE})
     face = placed([50, 50], length(size * 0.84), length(size * 0.84),
-                  {**turned_aluminium(tones, tier=tier), "border_radius": CIRCLE})
+                  {**turned_aluminium(tones, tier=tier), "border-radius": CIRCLE})
     slope = placed([50, 50], length(size * 0.92), length(size * 0.92),
                    rim_lobe(tones, tier, tones.sheen, tones.body, 50))
     cap = dished_cap(size * 0.34, tones)
     pointer = {"type": "line", "points": [[50, round_to(50 - 0.5 * reach)], [50, round_to(50 - 0.92 * reach)]],
                "rotate": {"expr": f"({key} - 50) * {2 * turn / 100:g}"},
-               "style": {"stroke_color": "accent", "stroke_width": "1.4mm"}}
+               "style": {"stroke-color": "accent", "stroke-width": "1.4mm"}}
     parts = [shadow, placed([50, 50], length(size), length(size), rim_lobe(tones, tier)), slope, face, *cap]
     if tier > 0:
         parts.append(glint([50, round_to(50 - 0.78 * reach)], length(size * 0.3), tones, opacity=60))
     static = placed(at, extent, extent, None, children=parts)
     drag = {"mode": "relative", "slop": "2mm", "zone": {"pad": "2mm"},
-            "y": {"set": key, "min": 0, "max": 100, "step": 1, "direction": "to_top", "travel": travel}}
+            "y": {"set": key, "min": 0, "max": 100, "step": 1, "direction": "to-top", "travel": travel}}
     live = placed(at, extent, extent, None, id=f"{key}_knob", drag=drag, children=[group([pointer])])
     return static, live
 

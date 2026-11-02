@@ -55,7 +55,7 @@ def build_doc():
                             "binding": {"value": {"$": "levels", "ease": "follow"}},
                             "children": [
                                 # No line_color: a polygon without one skips the stroke pass.
-                                {"type": "polygon", "style": {"fill_color": "#a6baff"},
+                                {"type": "polygon", "style": {"fill-color": "#a6baff"},
                                  "width": "fill", "height": "fill",
                                  "points": _petal_points(), "rotate": _TURN},
                             ],
@@ -63,8 +63,8 @@ def build_doc():
                         # After the petals, so it covers their inner ends;
                         # `at` centres it in the box (UI-51).
                         {"type": "box", "id": "disc", "width": "58%", "height": "58%", "at": [50, 50],
-                         "style": {"background_color": "#3a3355", "gradient_to": "#7a5fa6", "gradient_direction": "to_bottom",
-                                   "border_radius": "30mm"}},
+                         "style": {"background-color": "#3a3355", "gradient-to": "#7a5fa6", "gradient-direction": "to-bottom",
+                                   "border-radius": "30mm"}},
                     ],
                 },
             ],

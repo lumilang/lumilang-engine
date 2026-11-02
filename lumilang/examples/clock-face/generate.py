@@ -44,16 +44,16 @@ def _sized(node):
 
 
 def _stroke(color, base_w, round_w=None, wide_w=None):
-    """An inline style's paint plus its own `stroke_width` breakpoints: line_w is a
+    """An inline style's paint plus its own `stroke-width` breakpoints: line_w is a
     constant mm/px figure, not a percentage of the box the way ticks/needle
     are, so it tracks the dial's size itself - half on round, double on wide
     (bar the second hand, already at the 1px floor)."""
     when = {}
     if round_w is not None:
-        when["round"] = {"stroke_width": round_w}
+        when["round"] = {"stroke-width": round_w}
     if wide_w is not None:
-        when["wide"] = {"stroke_width": wide_w}
-    return {"stroke_color": color, "stroke_width": base_w, "when": when}
+        when["wide"] = {"stroke-width": wide_w}
+    return {"stroke-color": color, "stroke-width": base_w, "when": when}
 
 
 def _needle(key, max_val, length, id_, style):

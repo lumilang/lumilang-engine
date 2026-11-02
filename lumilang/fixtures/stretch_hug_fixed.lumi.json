@@ -60,7 +60,7 @@
         "children": [
           {
             "type": "row",
-            "max_width": "30mm",
+            "max-width": "30mm",
             "children": [
               {
                 "type": "box",
@@ -109,7 +109,7 @@
         "children": [
           {
             "type": "row",
-            "max_width": "30mm",
+            "max-width": "30mm",
             "children": [
               {
                 "type": "box",

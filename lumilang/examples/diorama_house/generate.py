@@ -119,7 +119,7 @@ def tube(s, path, core, rim, w, hidden, hi=True):
     if hi and w >= 3:
         hl = offset2(pts2, w * 0.22)
         name = "l%s_%s" % (mix(core, "#ffffff", 0.55).lstrip("#"), str(max(1, round(w * 0.3))).replace(".", "_"))
-        CLASSES.setdefault(name, {"stroke_color": mix(core, "#ffffff", 0.55), "stroke_width": max(1, round(w * 0.3))})
+        CLASSES.setdefault(name, {"stroke-color": mix(core, "#ffffff", 0.55), "stroke-width": max(1, round(w * 0.3))})
         node = {"type": "line", "class": name, "points": [pct(q) for q in hl][:16]}
         if hidden is not None: node["hidden"] = hidden
         s.items.append(node)
@@ -585,7 +585,7 @@ def main():
     doc = {
         "lumilang": 1, "id": "diorama_house", "classes": CLASSES,
         "root": {"type": "box", "id": "scene", "width": "fill", "height": "fill",
-                 "style": {"background_color": SKY_TOP, "gradient_to": SKY_BOT, "gradient_direction": "to_bottom"},
+                 "style": {"background-color": SKY_TOP, "gradient-to": SKY_BOT, "gradient-direction": "to-bottom"},
                  "children": [
                      {"type": "box", "id": "stage", "width": "100%", "height": "100%", "at": [50, 50],
                       "when": {"wide": {"width": 720, "height": 480}},

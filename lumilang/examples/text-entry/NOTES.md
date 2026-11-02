@@ -12,7 +12,7 @@ Three fields a wall panel types into with its own keyboard: a network name, a pa
 - **A password never comes from the server.** It has no `value`, draws a bullet a character and leaves
   the panel only once, when enter sends it.
 - **A pin is text.** The door code types from the number pad and reports `"0420"`, leading zero kept.
-- **Enter waits for enough.** `min_length` keeps the password at 8 and the code at 4; the keyboard's count
+- **Enter waits for enough.** `min-length` keeps the password at 8 and the code at 4; the keyboard's count
   turns red instead of sending.
 
 ## What it costs

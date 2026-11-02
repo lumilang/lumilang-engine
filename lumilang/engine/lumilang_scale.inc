@@ -509,9 +509,9 @@ static void scale_doc_group(scale_doc_t *doc, lumilang_scale_t *scale, int32_t w
     lv_obj_t *object = &scale->base;
     scale_line_t major = scale_line(object, LV_PART_INDICATOR), minor = scale_line(object, LV_PART_ITEMS);
     scale_doc_print(doc, "{\"classes\":{");
-    scale_doc_color(doc, "m", "fill_color", major.color, major.opacity);
+    scale_doc_color(doc, "m", "fill-color", major.color, major.opacity);
     scale_doc_print(doc, ",");
-    scale_doc_color(doc, "n", "fill_color", minor.color, minor.opacity);
+    scale_doc_color(doc, "n", "fill-color", minor.color, minor.opacity);
     scale_doc_print(doc, ",");
     scale_doc_color(doc, "t", "color", lv_obj_get_style_text_color(object, LV_PART_INDICATOR),
              lv_obj_get_style_text_opa(object, LV_PART_INDICATOR));

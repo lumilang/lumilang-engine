@@ -26,7 +26,7 @@
             "text": "Home use large, a tonal split bar of sun, battery and grid underneath.",
             "style": { "font": "caption", "color": "fg" },
             "width": "fill",
-            "max_lines": 2
+            "max-lines": 2
           },
           {
             "type": "row",
@@ -81,19 +81,19 @@
                                 "type": "box",
                                 "height": "fill",
                                 "width": { "expr": "ena.pv / ena.use * 94%" },
-                                "style": { "background_color": "light", "border_radius": "1mm" }
+                                "style": { "background-color": "light", "border-radius": "1mm" }
                               },
                               {
                                 "type": "box",
                                 "height": "fill",
                                 "width": { "expr": "ena.bat / ena.use * 94%" },
-                                "style": { "background_color": "grass", "border_radius": "1mm" }
+                                "style": { "background-color": "grass", "border-radius": "1mm" }
                               },
                               {
                                 "type": "box",
                                 "height": "fill",
                                 "width": { "expr": "ena.grid / ena.use * 94%" },
-                                "style": { "background_color": "outline", "border_radius": "1mm" }
+                                "style": { "background-color": "outline", "border-radius": "1mm" }
                               }
                             ]
                           },
@@ -121,8 +121,8 @@
                           }
                         ],
                         "style": {
-                          "background_color": "surface_1",
-                          "border_radius": "6mm",
+                          "background-color": "surface-1",
+                          "border-radius": "6mm",
                           "padding": "2mm",
                           "align": "start"
                         }

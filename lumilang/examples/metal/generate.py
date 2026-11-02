@@ -16,13 +16,13 @@ import _surfaces  # noqa: E402
 from _metal import length, placed  # noqa: E402
 
 STATE = {"vol": 62, "vol_txt": "62%", "living": "21.5°"}
-LEVEL_TWO = ("fill_pattern", '"conic"')   # what an esp32c3 does not draw
+LEVEL_TWO = ("fill-pattern", '"conic"')   # what an esp32c3 does not draw
 FRONT = (72, 46)   # mm: what the amplifier designs to, a front that fits the 480 x 320 glass of 3.5 inches (74.5 x 49.7)
 PANE = {"dark": ("bg", "fg"), "light": ("fg", "bg")}   # a display's glass and its ink
-SHEEN = {"dark": "surface_3", "light": "muted"}   # the glass's light, a step off its own tone
-RING = {"dark": "surface_2", "light": "surface_3"}   # the frame the glass sits in, a step off the plate
+SHEEN = {"dark": "surface-3", "light": "muted"}   # the glass's light, a step off its own tone
+RING = {"dark": "surface-2", "light": "surface-3"}   # the frame the glass sits in, a step off the plate
 SEGMENTS = 10
-CELL = {"seg": {"width": "1.9mm", "height": "1.2mm", "border_radius": "0.3mm", "background_color": "accent"}}
+CELL = {"seg": {"width": "1.9mm", "height": "1.2mm", "border-radius": "0.3mm", "background-color": "accent"}}
 
 
 def spot(across, down, frame=FRONT):
@@ -138,7 +138,7 @@ def page(name, material, static, live, mode, classes=None):
 
 
 def product(tier=2, mode="dark"):
-    dim = {"background_color": PANE[mode][1], "background_opacity": 22}
+    dim = {"background-color": PANE[mode][1], "background-opacity": 22}
     return page("amp", *amplifier(tier, mode), mode, {**CELL, "dim": dim})
 
 
@@ -171,7 +171,7 @@ def check_rules():
                 sys.exit(f"{name} {mode}: the static metal belongs under exactly one cache box")
             if any(key in json.dumps(build(tier=1, mode=mode)) for key in LEVEL_TWO):
                 sys.exit(f"{name} {mode}: tier 1 carries a mark or a conic ramp, which the esp32c3 does not draw")
-            if "fill_glow" in json.dumps(build(tier=0, mode=mode)):
+            if "fill-glow" in json.dumps(build(tier=0, mode=mode)):
                 sys.exit(f"{name} {mode}: tier 0 carries a glow, which two inks draw as a block")
         if f"| `{name}` |" not in notes:
             sys.exit(f"{name}: no `{name}` row in NOTES.md")

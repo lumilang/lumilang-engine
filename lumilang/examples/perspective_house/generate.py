@@ -186,7 +186,7 @@ CL = {}                                  # classes
 def ccls(h, kind="fill"):
     name = ("c" if kind == "fill" else "s") + h.lstrip('#')
     if name not in CL:
-        CL[name] = {"fill_color": h} if kind == "fill" else {"stroke_color": h}
+        CL[name] = {"fill-color": h} if kind == "fill" else {"stroke-color": h}
     return name
 
 def poly_node(P3, col, dev=None, extra_cls=None, hidden=None, stroke=None):
@@ -201,7 +201,7 @@ def poly_node(P3, col, dev=None, extra_cls=None, hidden=None, stroke=None):
         cls = [ccls(quiet(col)), {"$": "view", "eq": dev, "then": ccls(col)}]
     n = {"type": "polygon", "points": pts, "class": cls}
     if hidden is not None: n["hidden"] = hidden
-    if stroke: n["style"] = {"stroke_color": stroke[0], "stroke_width": stroke[1]}
+    if stroke: n["style"] = {"stroke-color": stroke[0], "stroke-width": stroke[1]}
     return n
 
 # ---------------------------------------------------------------- 3D primitives
@@ -481,7 +481,7 @@ def lw(px):
     """A stroke width class that grows on the wide board (800x480 is drawn 1.67x larger)."""
     name = "w" + str(px).replace('.', '_')
     if name not in CL:
-        CL[name] = {"stroke_width": px, "when": {"wide": {"stroke_width": round(px * 1.6)}}}
+        CL[name] = {"stroke-width": px, "when": {"wide": {"stroke-width": round(px * 1.6)}}}
     return name
 
 # ================================================================ SKY, HORIZON, GROUND
@@ -499,7 +499,7 @@ def band(y0, y1, c0, c1):
     cy = min(cy, 100 - hp / 2)
     return {"type": "box", "at": [50, round(cy, 2)], "width": "100%",
             "height": f"{hp}%",
-            "style": {"background_color": c0, "gradient_to": c1, "gradient_direction": "to_bottom"}}
+            "style": {"background-color": c0, "gradient-to": c1, "gradient-direction": "to-bottom"}}
 
 def sky_and_ground():
     out = []
@@ -933,7 +933,7 @@ def flow(fid, path, key, col, gate, heads, ref=None):
             if not pts: continue
             hidden = h if hh is None else {"expr": f"({hid.format(k=key)}) + ({hh})"}
             ch.append({"type": "polygon", "points": pts, "class": ccls(col), "hidden": hidden,
-                       "style": {"stroke_color": dark, "stroke_width": 1}})
+                       "style": {"stroke-color": dark, "stroke-width": 1}})
     return grp(fid, ch, {"expr": gate})[0]
 
 # ================================================================ assemble
@@ -1021,25 +1021,25 @@ f_tk = flow("f_tk", tk_path, "hp_kw", HEAT_C, HG.format("dhw_on"),
 
 # ================================================================ LABELS, LEADERS, HEADER
 CL.update({
-    "card": {"background_color": "#ffffff", "background_opacity": 90, "border_radius": "1mm",
-             "border_color": "#b8c2ce", "border_width": 1, "padding": "0.6mm"},
-    "v": {"font": "body", "color": "#141c26", "text_align": "end", "when": {"wide": {"font": "title"}}},
+    "card": {"background-color": "#ffffff", "background-opacity": 90, "border-radius": "1mm",
+             "border-color": "#b8c2ce", "border-width": 1, "padding": "0.6mm"},
+    "v": {"font": "body", "color": "#141c26", "text-align": "end", "when": {"wide": {"font": "title"}}},
     "u": {"font": "caption", "color": "#4a5768", "when": {"wide": {"font": "label"}}},
     "n": {"font": "caption", "color": "#4a5768", "when": {"wide": {"font": "label"}}},
-    "lead": {"stroke_color": "#3b4654", "stroke_width": 1},
-    "dot": {"background_color": "#141c26", "border_radius": "1mm", "border_color": "#ffffff", "border_width": 1},
-    "tab": {"background_color": "#ffffff", "background_opacity": 85, "border_radius": "4mm", "color": "#1b2735",
-            "border_color": "#b8c2ce", "border_width": 1,
-            "while": [{"state": "pressed", "background_color": "#1b2735", "color": "#ffffff"}]},
-    "tab_on": {"background_color": "#1b2735", "background_opacity": 100, "color": "#ffffff", "border_color": "#1b2735"},
+    "lead": {"stroke-color": "#3b4654", "stroke-width": 1},
+    "dot": {"background-color": "#141c26", "border-radius": "1mm", "border-color": "#ffffff", "border-width": 1},
+    "tab": {"background-color": "#ffffff", "background-opacity": 85, "border-radius": "4mm", "color": "#1b2735",
+            "border-color": "#b8c2ce", "border-width": 1,
+            "while": [{"state": "pressed", "background-color": "#1b2735", "color": "#ffffff"}]},
+    "tab_on": {"background-color": "#1b2735", "background-opacity": 100, "color": "#ffffff", "border-color": "#1b2735"},
     "tabt": {"font": "label", "when": {"wide": {"font": "body"}}},
-    "hero": {"background_color": "#ffffff", "background_opacity": 88, "border_radius": "1.5mm", "padding": "0.8mm",
-             "border_color": "#b8c2ce", "border_width": 1},
+    "hero": {"background-color": "#ffffff", "background-opacity": 88, "border-radius": "1.5mm", "padding": "0.8mm",
+             "border-color": "#b8c2ce", "border-width": 1},
     "hnum": {"font": "numeral"},
     "h_ok": {"color": "#23843a"}, "h_bad": {"color": "#d43a3f"},
     "hw": {"font": "body", "when": {"wide": {"font": "title"}}},
     "hs": {"font": "caption", "color": "#4a5768", "when": {"wide": {"font": "label"}}},
-    "hz": {"font": "numeral", "color": "#141c26", "text_align": "end"},
+    "hz": {"font": "numeral", "color": "#141c26", "text-align": "end"},
 })
 
 def num(key, lo, hi, step=0.1): return {"$": key, "min": lo, "max": hi, "step": step}
@@ -1162,7 +1162,7 @@ scene.insert(scene.index(next(g for g in scene if g.get("id", "").startswith("ga
 
 doc = {"lumilang": 1, "id": "perspective_house", "classes": CL,
        "root": {"type": "box", "id": "root", "width": "fill", "height": "fill", "padding": 0,
-                "style": {"background_color": "#dce6ef"},
+                "style": {"background-color": "#dce6ef"},
                 "children": scene + [energy, heat, {"type": "col", "id": "hud", "at": [50, 50], "width": "100%", "height": "100%",
                                                      "padding": 0, "children": [header]}]}}
 

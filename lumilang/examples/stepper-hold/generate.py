@@ -15,8 +15,8 @@ STEP = 0.5
 def key(id_, text, delta):
     step = {"set": {"t": {"expr": f"clamp(t + {delta}, 5, 30)"}}}
     return {"type": "button", "id": id_, "text": text, "width": "16mm", "height": "16mm",
-            "style": {"font": "display", "background_color": "surface_2", "border_radius": "3mm"},
-            "while": [{"state": "pressed", "background_color": "accent"}], "on": {"tap": step, "repeat": step}}
+            "style": {"font": "display", "background-color": "surface-2", "border-radius": "3mm"},
+            "while": [{"state": "pressed", "background-color": "accent"}], "on": {"tap": step, "repeat": step}}
 
 
 def build_doc():
@@ -29,13 +29,13 @@ def build_doc():
                 {"type": "label", "style": {"font": "title"}, "text": "Living room"},
                 {"type": "row", "gap": "3mm", "align": "center", "justify": "center", "children": [
                     key("down", "-", -STEP),
-                    {"type": "label", "id": "value", "width": "24mm", "style": {"font": "display", "text_align": "center"},
+                    {"type": "label", "id": "value", "width": "24mm", "style": {"font": "display", "text-align": "center"},
                      "text": {"$": "t"}},
                     key("up", "+", STEP),
                 ]},
                 {"type": "label", "style": {"color": "muted"}, "text": "Hold a key to run"},
                 {"type": "button", "id": "apply", "text": "Set", "width": "40mm", "height": "12mm",
-                 "style": {"background_color": "accent", "color": "on_accent", "border_radius": "3mm"},
+                 "style": {"background-color": "accent", "color": "on-accent", "border-radius": "3mm"},
                  "on": {"tap": {"set": {"t": {"expr": "t"}}, "emit": "climate.setpoint"}}},   # reports t once
             ],
         },

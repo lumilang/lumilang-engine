@@ -27,47 +27,47 @@ def dv(v, base):
 
 CLASSES = {
     # strokes and fills
-    "ln": {"stroke_color": FROST, "stroke_width": 2},
-    "ln1": {"stroke_color": FROST, "stroke_width": 1},
-    "pf": {"fill_color": BLACK, "stroke_color": FROST, "stroke_width": 2},
-    "ln_on": {"stroke_color": FROST, "stroke_width": 2},
-    "ln_off": {"stroke_color": DIM, "stroke_width": 1},
-    "pf_on": {"fill_color": BLACK, "stroke_color": FROST, "stroke_width": 2},
-    "pf_off": {"fill_color": BLACK, "stroke_color": DIM, "stroke_width": 1},
-    "pv_on": {"fill_color": "#5d686f", "stroke_color": FROST, "stroke_width": 1},
-    "pv_off": {"fill_color": BLACK, "stroke_color": DIM, "stroke_width": 1},
-    "pine": {"stroke_color": "#2b3338", "stroke_width": 1},
-    "pine2": {"stroke_color": "#3f494f", "stroke_width": 2},
-    "logo": {"stroke_color": FROST, "stroke_width": 3},
-    "logo1": {"stroke_color": FROST, "stroke_width": 1},
-    "moon": {"background_color": "#dfe7eb", "border_radius": 512},
-    "crater": {"background_color": "#b9c4ca", "border_radius": 512},
-    "halo": {"background_color": "#11171b", "border_radius": 512},
-    "halo2": {"background_color": "#0a0e11", "border_radius": 512},
-    "star": {"background_color": "#59646b"},
-    "ring_on": {"background_color": FROST, "border_radius": 512},
-    "ring_off": {"background_color": DIM, "border_radius": 512},
-    "hole": {"background_color": BLACK, "border_radius": 512},
-    "batfill": {"background_color": "#353e44"},
-    "flow": {"stroke_color": FROST},
-    "barb": {"stroke_color": FROST, "stroke_width": 1},
-    "head": {"fill_color": FROST},
-    "ice": {"fill_color": "#cfd9de"},
-    "bay": {"stroke_color": DIM, "stroke_width": 1},
+    "ln": {"stroke-color": FROST, "stroke-width": 2},
+    "ln1": {"stroke-color": FROST, "stroke-width": 1},
+    "pf": {"fill-color": BLACK, "stroke-color": FROST, "stroke-width": 2},
+    "ln_on": {"stroke-color": FROST, "stroke-width": 2},
+    "ln_off": {"stroke-color": DIM, "stroke-width": 1},
+    "pf_on": {"fill-color": BLACK, "stroke-color": FROST, "stroke-width": 2},
+    "pf_off": {"fill-color": BLACK, "stroke-color": DIM, "stroke-width": 1},
+    "pv_on": {"fill-color": "#5d686f", "stroke-color": FROST, "stroke-width": 1},
+    "pv_off": {"fill-color": BLACK, "stroke-color": DIM, "stroke-width": 1},
+    "pine": {"stroke-color": "#2b3338", "stroke-width": 1},
+    "pine2": {"stroke-color": "#3f494f", "stroke-width": 2},
+    "logo": {"stroke-color": FROST, "stroke-width": 3},
+    "logo1": {"stroke-color": FROST, "stroke-width": 1},
+    "moon": {"background-color": "#dfe7eb", "border-radius": 512},
+    "crater": {"background-color": "#b9c4ca", "border-radius": 512},
+    "halo": {"background-color": "#11171b", "border-radius": 512},
+    "halo2": {"background-color": "#0a0e11", "border-radius": 512},
+    "star": {"background-color": "#59646b"},
+    "ring_on": {"background-color": FROST, "border-radius": 512},
+    "ring_off": {"background-color": DIM, "border-radius": 512},
+    "hole": {"background-color": BLACK, "border-radius": 512},
+    "batfill": {"background-color": "#353e44"},
+    "flow": {"stroke-color": FROST},
+    "barb": {"stroke-color": FROST, "stroke-width": 1},
+    "head": {"fill-color": FROST},
+    "ice": {"fill-color": "#cfd9de"},
+    "bay": {"stroke-color": DIM, "stroke-width": 1},
     # text
     "v": {"font": "label", "color": FROST},
     "c": {"font": "caption", "color": GREY},
     "cw": {"font": "caption", "color": FROST},
-    "hn": {"font": "numeral", "color": FROST, "text_align": "end"},
+    "hn": {"font": "numeral", "color": FROST, "text-align": "end"},
     "ht": {"font": "title", "color": FROST},
     "exp_t": {"font": "title", "color": GREEN}, "imp_t": {"font": "title", "color": RED},
     "exp_c": {"font": "caption", "color": GREEN}, "imp_c": {"font": "caption", "color": RED},
-    "exp_n": {"font": "numeral", "color": GREEN, "text_align": "end"},
-    "imp_n": {"font": "numeral", "color": RED, "text_align": "end"},
+    "exp_n": {"font": "numeral", "color": GREEN, "text-align": "end"},
+    "imp_n": {"font": "numeral", "color": RED, "text-align": "end"},
     # tabs: corpse paint, white face on the selected one
-    "tab": {"background_color": BLACK, "border_color": FROST, "border_width": 1,
-            "while": [{"state": "pressed", "background_color": "#4a555c"}]},
-    "tab_on": {"background_color": FROST},
+    "tab": {"background-color": BLACK, "border-color": FROST, "border-width": 1,
+            "while": [{"state": "pressed", "background-color": "#4a555c"}]},
+    "tab_on": {"background-color": FROST},
     "tabt": {"font": "body", "color": FROST},
     "tabt_on": {"font": "body", "color": BLACK},
 }
@@ -262,7 +262,7 @@ def flow(fid, path, key, heads, gate, step=16):
     for w, hid in (("0.3mm", f"{key} >= 2"), ("0.65mm", f"({key} < 2) + ({key} >= 6)"),
                    ("1.1mm", f"{key} < 6")):
         ch.append({"type": "line", "points": P(path), "class": "flow",
-                   "style": {"stroke_width": w}, "hidden": {"expr": hid}})
+                   "style": {"stroke-width": w}, "hidden": {"expr": hid}})
     for i, (x, y, ux, uy) in enumerate(along(path, step)[:18]):
         # a barb: a short stroke crossing the wire at 60 degrees, alternating
         s = 1 if i % 2 else -1
@@ -408,7 +408,7 @@ root_children = [
 
 doc = {"lumilang": 1, "id": "blackmetal_house", "classes": CLASSES,
        "root": {"type": "box", "id": "scene", "width": "fill", "height": "fill", "padding": 0,
-                "style": {"background_color": BLACK}, "children": root_children}}
+                "style": {"background-color": BLACK}, "children": root_children}}
 
 def pad0(o):
     if isinstance(o, dict):

@@ -3,31 +3,31 @@
   "id": "hac_glass_light_twin",
   "classes": {
     "g_plat": {
-      "background_color": "surface_3",
-      "background_opacity": 62,
-      "gradient_to": "surface_1",
-      "gradient_direction": "to_bottom",
-      "border_radius": "5mm",
-      "border_width": 1,
-      "border_color": "outline",
+      "background-color": "surface-3",
+      "background-opacity": 62,
+      "gradient-to": "surface-1",
+      "gradient-direction": "to-bottom",
+      "border-radius": "5mm",
+      "border-width": 1,
+      "border-color": "outline",
       "padding": "2mm"
     },
     "g_cap": {
-      "background_color": "surface_1",
-      "background_opacity": 70,
-      "border_radius": "6mm",
+      "background-color": "surface-1",
+      "background-opacity": 70,
+      "border-radius": "6mm",
       "clip": true,
-      "border_width": 1,
-      "border_color": "outline",
-      "while": [{ "state": "pressed", "background_opacity": 90 }]
+      "border-width": 1,
+      "border-color": "outline",
+      "while": [{ "state": "pressed", "background-opacity": 90 }]
     },
     "g_key": {
-      "border_radius": "4.5mm",
+      "border-radius": "4.5mm",
       "align": "center",
       "justify": "center",
-      "background_opacity": 0,
-      "background_color": "fg",
-      "while": [{ "state": "pressed", "background_opacity": 25, "duration": 0 }]
+      "background-opacity": 0,
+      "background-color": "fg",
+      "while": [{ "state": "pressed", "background-opacity": 25, "duration": 0 }]
     }
   },
   "root": {
@@ -45,9 +45,9 @@
         "padding": 0,
         "cache": true,
         "style": {
-          "background_color": "accent_container",
-          "gradient_to": "bg",
-          "gradient_direction": "to_bottom"
+          "background-color": "accent-container",
+          "gradient-to": "bg",
+          "gradient-direction": "to-bottom"
         },
         "children": [
           {
@@ -69,7 +69,7 @@
           {
             "type": "glow",
             "id": "glow2",
-            "tint": "accent_container",
+            "tint": "accent-container",
             "width": "100%",
             "height": "100%",
             "at": [40, 100]
@@ -94,7 +94,7 @@
             "text": "Brightness and a warm-to-cool white capsule side by side under the name.",
             "style": { "font": "caption", "color": "fg" },
             "width": "fill",
-            "max_lines": 2
+            "max-lines": 2
           },
           {
             "type": "row",
@@ -124,14 +124,14 @@
                             "height": "100%",
                             "at": [50, 50],
                             "style": {
-                              "background_color": "light",
-                              "border_radius": "5mm",
-                              "background_opacity": 0,
+                              "background-color": "light",
+                              "border-radius": "5mm",
+                              "background-opacity": 0,
                               "while": [
                                 {
                                   "$": "twa.on",
                                   "eq": 1,
-                                  "background_opacity": 28,
+                                  "background-opacity": 28,
                                   "duration": 300
                                 }
                               ]
@@ -195,17 +195,17 @@
                                         "min": 0,
                                         "max": 100,
                                         "step": 1,
-                                        "direction": "to_top"
+                                        "direction": "to-top"
                                       },
                                       "pressed": "twa.held"
                                     },
-                                    "on": { "drag_end": "twa.lvl" },
+                                    "on": { "drag-end": "twa.lvl" },
                                     "style": {
                                       "while": [
                                         {
                                           "$": "twa.held",
                                           "eq": 1,
-                                          "border_radius": "4mm",
+                                          "border-radius": "4mm",
                                           "duration": 150
                                         }
                                       ]
@@ -222,7 +222,7 @@
                                           [100, { "expr": "100 - twa.lvl * twa.on" }],
                                           [100, 100]
                                         ],
-                                        "style": { "fill_color": "light" }
+                                        "style": { "fill-color": "light" }
                                       },
                                       {
                                         "type": "image",
@@ -253,11 +253,11 @@
                                     "width": "fill",
                                     "height": "fill",
                                     "style": {
-                                      "background_color": "cool",
-                                      "gradient_to": "heat",
-                                      "gradient_direction": "to_bottom",
-                                      "border_radius": "6mm",
-                                      "background_opacity": 85
+                                      "background-color": "cool",
+                                      "gradient-to": "heat",
+                                      "gradient-direction": "to-bottom",
+                                      "border-radius": "6mm",
+                                      "background-opacity": 85
                                     },
                                     "drag": {
                                       "y": {
@@ -265,11 +265,11 @@
                                         "min": 0,
                                         "max": 100,
                                         "step": 1,
-                                        "direction": "to_top"
+                                        "direction": "to-top"
                                       },
                                       "pressed": "twa.cheld"
                                     },
-                                    "on": { "drag_end": "twa.ct" },
+                                    "on": { "drag-end": "twa.ct" },
                                     "children": [
                                       {
                                         "type": "box",
@@ -277,16 +277,16 @@
                                         "height": "1.6mm",
                                         "at": { "x": 50, "y": { "expr": "92 - twa.ct * 0.84" } },
                                         "style": {
-                                          "background_color": "fg",
-                                          "border_radius": "0.8mm",
-                                          "border_width": 1,
-                                          "border_color": "bg",
+                                          "background-color": "fg",
+                                          "border-radius": "0.8mm",
+                                          "border-width": 1,
+                                          "border-color": "bg",
                                           "while": [
                                             {
                                               "$": "twa.cheld",
                                               "eq": 1,
-                                              "background_color": "bg",
-                                              "border_color": "fg"
+                                              "background-color": "bg",
+                                              "border-color": "fg"
                                             }
                                           ]
                                         }
@@ -333,14 +333,14 @@
                             "height": "100%",
                             "at": [50, 50],
                             "style": {
-                              "background_color": "light",
-                              "border_radius": "5mm",
-                              "background_opacity": 0,
+                              "background-color": "light",
+                              "border-radius": "5mm",
+                              "background-opacity": 0,
                               "while": [
                                 {
                                   "$": "twb.on",
                                   "eq": 1,
-                                  "background_opacity": 28,
+                                  "background-opacity": 28,
                                   "duration": 300
                                 }
                               ]
@@ -404,17 +404,17 @@
                                         "min": 0,
                                         "max": 100,
                                         "step": 1,
-                                        "direction": "to_top"
+                                        "direction": "to-top"
                                       },
                                       "pressed": "twb.held"
                                     },
-                                    "on": { "drag_end": "twb.lvl" },
+                                    "on": { "drag-end": "twb.lvl" },
                                     "style": {
                                       "while": [
                                         {
                                           "$": "twb.held",
                                           "eq": 1,
-                                          "border_radius": "4mm",
+                                          "border-radius": "4mm",
                                           "duration": 150
                                         }
                                       ]
@@ -431,7 +431,7 @@
                                           [100, { "expr": "100 - twb.lvl * twb.on" }],
                                           [100, 100]
                                         ],
-                                        "style": { "fill_color": "light" }
+                                        "style": { "fill-color": "light" }
                                       },
                                       {
                                         "type": "image",
@@ -462,11 +462,11 @@
                                     "width": "fill",
                                     "height": "fill",
                                     "style": {
-                                      "background_color": "cool",
-                                      "gradient_to": "heat",
-                                      "gradient_direction": "to_bottom",
-                                      "border_radius": "6mm",
-                                      "background_opacity": 85
+                                      "background-color": "cool",
+                                      "gradient-to": "heat",
+                                      "gradient-direction": "to-bottom",
+                                      "border-radius": "6mm",
+                                      "background-opacity": 85
                                     },
                                     "drag": {
                                       "y": {
@@ -474,11 +474,11 @@
                                         "min": 0,
                                         "max": 100,
                                         "step": 1,
-                                        "direction": "to_top"
+                                        "direction": "to-top"
                                       },
                                       "pressed": "twb.cheld"
                                     },
-                                    "on": { "drag_end": "twb.ct" },
+                                    "on": { "drag-end": "twb.ct" },
                                     "children": [
                                       {
                                         "type": "box",
@@ -486,16 +486,16 @@
                                         "height": "1.6mm",
                                         "at": { "x": 50, "y": { "expr": "92 - twb.ct * 0.84" } },
                                         "style": {
-                                          "background_color": "fg",
-                                          "border_radius": "0.8mm",
-                                          "border_width": 1,
-                                          "border_color": "bg",
+                                          "background-color": "fg",
+                                          "border-radius": "0.8mm",
+                                          "border-width": 1,
+                                          "border-color": "bg",
                                           "while": [
                                             {
                                               "$": "twb.cheld",
                                               "eq": 1,
-                                              "background_color": "bg",
-                                              "border_color": "fg"
+                                              "background-color": "bg",
+                                              "border-color": "fg"
                                             }
                                           ]
                                         }
@@ -542,14 +542,14 @@
                             "height": "100%",
                             "at": [50, 50],
                             "style": {
-                              "background_color": "light",
-                              "border_radius": "5mm",
-                              "background_opacity": 0,
+                              "background-color": "light",
+                              "border-radius": "5mm",
+                              "background-opacity": 0,
                               "while": [
                                 {
                                   "$": "twc.on",
                                   "eq": 1,
-                                  "background_opacity": 28,
+                                  "background-opacity": 28,
                                   "duration": 300
                                 }
                               ]
@@ -613,17 +613,17 @@
                                         "min": 0,
                                         "max": 100,
                                         "step": 1,
-                                        "direction": "to_top"
+                                        "direction": "to-top"
                                       },
                                       "pressed": "twc.held"
                                     },
-                                    "on": { "drag_end": "twc.lvl" },
+                                    "on": { "drag-end": "twc.lvl" },
                                     "style": {
                                       "while": [
                                         {
                                           "$": "twc.held",
                                           "eq": 1,
-                                          "border_radius": "4mm",
+                                          "border-radius": "4mm",
                                           "duration": 150
                                         }
                                       ]
@@ -640,7 +640,7 @@
                                           [100, { "expr": "100 - twc.lvl * twc.on" }],
                                           [100, 100]
                                         ],
-                                        "style": { "fill_color": "light" }
+                                        "style": { "fill-color": "light" }
                                       },
                                       {
                                         "type": "image",
@@ -671,11 +671,11 @@
                                     "width": "fill",
                                     "height": "fill",
                                     "style": {
-                                      "background_color": "cool",
-                                      "gradient_to": "heat",
-                                      "gradient_direction": "to_bottom",
-                                      "border_radius": "6mm",
-                                      "background_opacity": 85
+                                      "background-color": "cool",
+                                      "gradient-to": "heat",
+                                      "gradient-direction": "to-bottom",
+                                      "border-radius": "6mm",
+                                      "background-opacity": 85
                                     },
                                     "drag": {
                                       "y": {
@@ -683,11 +683,11 @@
                                         "min": 0,
                                         "max": 100,
                                         "step": 1,
-                                        "direction": "to_top"
+                                        "direction": "to-top"
                                       },
                                       "pressed": "twc.cheld"
                                     },
-                                    "on": { "drag_end": "twc.ct" },
+                                    "on": { "drag-end": "twc.ct" },
                                     "children": [
                                       {
                                         "type": "box",
@@ -695,16 +695,16 @@
                                         "height": "1.6mm",
                                         "at": { "x": 50, "y": { "expr": "92 - twc.ct * 0.84" } },
                                         "style": {
-                                          "background_color": "fg",
-                                          "border_radius": "0.8mm",
-                                          "border_width": 1,
-                                          "border_color": "bg",
+                                          "background-color": "fg",
+                                          "border-radius": "0.8mm",
+                                          "border-width": 1,
+                                          "border-color": "bg",
                                           "while": [
                                             {
                                               "$": "twc.cheld",
                                               "eq": 1,
-                                              "background_color": "bg",
-                                              "border_color": "fg"
+                                              "background-color": "bg",
+                                              "border-color": "fg"
                                             }
                                           ]
                                         }

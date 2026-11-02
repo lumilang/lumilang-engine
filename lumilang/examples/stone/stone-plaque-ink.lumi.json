@@ -2,18 +2,18 @@
   "lumilang": 1,
   "id": "stone_plaque",
   "classes": {
-    "fleck_dark": { "background_color": "fg", "border_radius": 256 },
-    "chamfer_shade": { "fill_color": "fg" },
+    "fleck_dark": { "background-color": "fg", "border-radius": 256 },
+    "chamfer_shade": { "fill-color": "fg" },
     "none": { "opacity": 0 },
     "well_floor": {
-      "background_color": "surface_1",
-      "border_radius": "0.4mm",
-      "border_width": 1,
-      "border_color": "fg"
+      "background-color": "surface-1",
+      "border-radius": "0.4mm",
+      "border-width": 1,
+      "border-color": "fg"
     },
-    "well_shade": { "background_color": "fg" },
-    "basin_shade": { "background_color": "fg", "opacity": 55, "border_radius": 256 },
-    "basin_floor": { "background_color": "surface_1", "border_radius": 256 }
+    "well_shade": { "background-color": "fg" },
+    "basin_shade": { "background-color": "fg", "opacity": 55, "border-radius": 256 },
+    "basin_floor": { "background-color": "surface-1", "border-radius": 256 }
   },
   "root": {
     "type": "box",
@@ -28,7 +28,7 @@
         "at": [50, 50],
         "padding": 0,
         "cache": true,
-        "style": { "background_color": "bg", "fill_grain": 12, "fill_seed": 9 },
+        "style": { "background-color": "bg", "fill-grain": 12, "fill-seed": 9 },
         "children": [
           {
             "type": "shapes",
@@ -156,7 +156,7 @@
             "type": "col",
             "width": "fill",
             "height": "fill",
-            "justify": "space_between",
+            "justify": "space-between",
             "children": [
               {
                 "type": "box",
@@ -237,8 +237,8 @@
                         "width": "15.1mm",
                         "height": "15.1mm",
                         "style": {
-                          "background_color": "fg",
-                          "border_radius": 256,
+                          "background-color": "fg",
+                          "border-radius": 256,
                           "while": [{ "state": "pressed", "opacity": 0 }]
                         }
                       },
@@ -248,11 +248,11 @@
                         "width": "15.1mm",
                         "height": "15.1mm",
                         "style": {
-                          "background_color": "surface_1",
-                          "border_width": 1,
-                          "border_color": "fg",
-                          "border_radius": 256,
-                          "while": [{ "state": "pressed", "background_color": "fg" }]
+                          "background-color": "surface-1",
+                          "border-width": 1,
+                          "border-color": "fg",
+                          "border-radius": 256,
+                          "while": [{ "state": "pressed", "background-color": "fg" }]
                         }
                       },
                       {

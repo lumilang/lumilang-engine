@@ -1,7 +1,7 @@
 # backdrops
 
 Twenty-one documents from one library. Most put the same reading card (a caption
-and a bound value on a translucent `surface_1` card) over a different
+and a bound value on a translucent `surface-1` card) over a different
 backdrop, so the renders differ in the backdrop alone; `ambient_dot` and
 `ambient_sweep` put the same card over `lift`, so the renders differ in the
 accent alone; `surfaces` puts the same materials on a button, a level bar and
@@ -19,7 +19,7 @@ shapes.
   a dithered ramp, a wash of state colour, brushing, engraved rings or
   spokes, a grille, a halftone screen. One box, however many marks, so a
   brushed plate costs 236 B where the same plate as shapes cost 60 KB.
-- **The ground is one tonal step.** `lift` is `surface_1` at the centre to
+- **The ground is one tonal step.** `lift` is `surface-1` at the centre to
   `bg` at the rim, dithered, with two percent of grain: the panel reads as a
   lit instrument face rather than a hole, and a 16-bit panel shows no band.
   Every other document sits on it.
@@ -36,7 +36,7 @@ shapes.
 - **One mechanism, five surfaces.** The same class body goes on the wall, a
   plate, a button's platter, a level bar's column and an arc's own box. A
   button's lit and unlit looks are two classes swapped by a condition, and
-  the press dims the whole platter: a look's `background_color` is invisible
+  the press dims the whole platter: a look's `background-color` is invisible
   on a painted fill. A level is a column packed to the base of a trough,
   because a native bar's indicator keeps its flat colour. An arc's stroke
   takes a flat colour only, so the dome sits behind it, never along it.
@@ -97,8 +97,8 @@ shapes.
 
 | name | what it draws |
 |---|---|
-| `glass` | a cool `accent_container` ground lit by one soft `accent` disc high on the left, frosted cards over it |
-| `lift` | the lit face: `surface_1` to `bg` from the centre, dithered, grain 2 |
+| `glass` | a cool `accent-container` ground lit by one soft `accent` disc high on the left, frosted cards over it |
+| `lift` | the lit face: `surface-1` to `bg` from the centre, dithered, grain 2 |
 | `dial` | engraved rings (côtes) in `fg` at 10 % on a 30 mm disc with a rehaut, on the lit face |
 | `sunray` | 96 spokes in `fg` at 10 % on the same disc |
 | `brushed` | a 44 x 26 mm plate of horizontal streaks over a one-step ramp, grain 4, a hairline rim |
@@ -183,7 +183,7 @@ accents read `g.uptime` alone), no `--event` (there is nothing to patch).
 | `radar_sweep` | +604 B [meas, QEMU] | +0.22 M | +0.12 M (0.05 frame) | 0.25 M (0.10 frame) [meas, QEMU] | 0.12 M (0.05 frame) [meas, host] |
 | `drift_dot`, misplaced inside `wall()`'s `cache` (not shipped) | +492 B [meas, QEMU] | +0.24 M | +0.09 M | 0.11 M (0.04 frame) [meas, QEMU] | 0.11 M (0.04 frame) [meas, host] |
 
-Both accents are `PANEL_FILL` level 0 (no gradient/fill_pattern key at all: the dot is a flat `background_color`, the
+Both accents are `PANEL_FILL` level 0 (no gradient/fill-pattern key at all: the dot is a flat `background-color`, the
 sweep a `line`'s native stroke), so the esp32c3's manifest never refuses either, unlike five of the twelve recipes
 above. `base`'s own idle frame is 188 c3 instructions - the backdrop underneath costs nothing per tick on its own;
 every figure above is close to the whole per-tick cost of having an accent at all.

@@ -28,7 +28,7 @@ def build_doc():
     return {
         "lumilang": 1,
         "id": "line_opacity",
-        "classes": {"grid": {"stroke_color": "fg", "stroke_width": 1, "opacity": 25}},
+        "classes": {"grid": {"stroke-color": "fg", "stroke-width": 1, "opacity": 25}},
         "root": {
             "type": "col", "width": "fill", "height": "fill", "gap": "1mm", "padding": "1.5mm",
             "children": [
@@ -36,30 +36,30 @@ def build_doc():
                  "style": {"font": "title", "color": "fg"}},
                 {"type": "row", "width": "fill", "height": "fill", "gap": "1.5mm", "children": [
                     {"type": "box", "id": "dial", "width": 150, "height": 150,
-                     "style": {"background_color": "surface_1", "border_radius": 75},
+                     "style": {"background-color": "surface-1", "border-radius": 75},
                      "children": [
                          {"type": "line", "width": "100%", "height": "100%", "at": [50.6, 51],
-                          "ticks": TICKS, "style": {"stroke_color": "bg", "stroke_width": 3, "opacity": 45}},
+                          "ticks": TICKS, "style": {"stroke-color": "bg", "stroke-width": 3, "opacity": 45}},
                          {"type": "line", "width": "100%", "height": "100%", "at": [50, 50],
-                          "ticks": TICKS, "style": {"stroke_color": "fg", "stroke_width": 3}},
+                          "ticks": TICKS, "style": {"stroke-color": "fg", "stroke-width": 3}},
                          {"type": "line", "id": "ghost", "width": "100%", "height": "100%", "at": [50, 50],
                           "needle": needle("previous", 34),
-                          "style": {"stroke_color": "accent", "stroke_width": 5, "opacity": 30}},
+                          "style": {"stroke-color": "accent", "stroke-width": 5, "opacity": 30}},
                          {"type": "line", "id": "hand", "width": "100%", "height": "100%", "at": [50, 50],
                           "needle": needle("reading", 34),
-                          "style": {"stroke_color": "accent", "stroke_width": 5}},
+                          "style": {"stroke-color": "accent", "stroke-width": 5}},
                      ]},
                     {"type": "col", "width": "fill", "height": "fill", "gap": "1mm", "children": [
                         {"type": "box", "id": "chart", "width": "fill", "height": "fill",
-                         "style": {"background_color": "surface_1", "border_radius": "1mm"},
+                         "style": {"background-color": "surface-1", "border-radius": "1mm"},
                          "children": [
                              gridline(25), gridline(50), gridline(75),
                              {"type": "line", "id": "history", "width": "100%", "height": "100%",
-                              "at": [50, 50], "style": {"stroke_color": "accent", "stroke_width": 2},
+                              "at": [50, 50], "style": {"stroke-color": "accent", "stroke-width": 2},
                               "points": [[0, 70], [20, 55], [40, 62], [60, 35], [80, 42], [100, 20]]},
                          ]},
                         {"type": "line", "id": "feed", "width": "fill", "height": 12,
-                         "style": {"stroke_color": "ok", "stroke_width": 4, "opacity": 60},
+                         "style": {"stroke-color": "ok", "stroke-width": 4, "opacity": 60},
                          "points": [[0, 50], [100, 50]],
                          "motion": {"kind": "flow", "count": 3, "value": {"$": "power", "min": 0, "max": 100}}},
                     ]},

@@ -3,50 +3,50 @@
   "id": "hac_material_scenes",
   "classes": {
     "m_card": {
-      "background_color": "surface_1",
-      "border_radius": "6mm",
+      "background-color": "surface-1",
+      "border-radius": "6mm",
       "padding": "2mm",
       "align": "start"
     },
     "m_chip": {
       "height": "8mm",
-      "border_radius": "2mm",
+      "border-radius": "2mm",
       "padding": "1.5mm",
       "gap": "1mm",
       "align": "center",
-      "background_color": "surface_2",
-      "border_width": 1,
-      "border_color": "outline",
+      "background-color": "surface-2",
+      "border-width": 1,
+      "border-color": "outline",
       "color": "fg",
       "while": [
         {
           "state": "checked",
-          "background_color": "accent_container",
-          "color": "on_accent_container",
-          "border_color": "accent_container",
-          "border_radius": "4mm",
+          "background-color": "accent-container",
+          "color": "on-accent-container",
+          "border-color": "accent-container",
+          "border-radius": "4mm",
           "duration": 200
         },
         {
           "state": "pressed",
-          "background_color": "surface_3",
-          "border_radius": "1mm",
+          "background-color": "surface-3",
+          "border-radius": "1mm",
           "duration": 0
         }
       ]
     },
     "m_fab": {
-      "background_color": "accent",
-      "color": "on_accent",
-      "border_radius": "4.75mm",
+      "background-color": "accent",
+      "color": "on-accent",
+      "border-radius": "4.75mm",
       "align": "center",
       "justify": "center",
       "while": [
-        { "state": "checked", "border_radius": "3mm", "duration": 250 },
+        { "state": "checked", "border-radius": "3mm", "duration": 250 },
         {
           "state": "pressed",
-          "background_color": "accent_container",
-          "border_radius": "2mm",
+          "background-color": "accent-container",
+          "border-radius": "2mm",
           "duration": 0
         }
       ]
@@ -76,7 +76,7 @@
             "text": "Filter chips go pill-shaped and tonal when active; the primary action is an icon FAB.",
             "style": { "font": "caption", "color": "fg" },
             "width": "fill",
-            "max_lines": 2
+            "max-lines": 2
           },
           {
             "type": "row",
@@ -125,7 +125,7 @@
                                     "tint": "fg",
                                     "style": {
                                       "while": [
-                                        { "state": "checked", "tint": "on_accent_container" }
+                                        { "state": "checked", "tint": "on-accent-container" }
                                       ]
                                     },
                                     "checked": { "$": "cha.scene", "eq": 0 }
@@ -151,7 +151,7 @@
                                     "tint": "fg",
                                     "style": {
                                       "while": [
-                                        { "state": "checked", "tint": "on_accent_container" }
+                                        { "state": "checked", "tint": "on-accent-container" }
                                       ]
                                     },
                                     "checked": { "$": "cha.scene", "eq": 1 }
@@ -177,7 +177,7 @@
                                     "tint": "fg",
                                     "style": {
                                       "while": [
-                                        { "state": "checked", "tint": "on_accent_container" }
+                                        { "state": "checked", "tint": "on-accent-container" }
                                       ]
                                     },
                                     "checked": { "$": "cha.scene", "eq": 2 }
@@ -199,7 +199,7 @@
                                 "type": "image",
                                 "src": "mdi:power",
                                 "alt": "power",
-                                "tint": "on_accent"
+                                "tint": "on-accent"
                               }
                             ]
                           }
@@ -252,7 +252,7 @@
                                     "tint": "fg",
                                     "style": {
                                       "while": [
-                                        { "state": "checked", "tint": "on_accent_container" }
+                                        { "state": "checked", "tint": "on-accent-container" }
                                       ]
                                     },
                                     "checked": { "$": "chb.scene", "eq": 0 }
@@ -278,7 +278,7 @@
                                     "tint": "fg",
                                     "style": {
                                       "while": [
-                                        { "state": "checked", "tint": "on_accent_container" }
+                                        { "state": "checked", "tint": "on-accent-container" }
                                       ]
                                     },
                                     "checked": { "$": "chb.scene", "eq": 1 }
@@ -304,7 +304,7 @@
                                     "tint": "fg",
                                     "style": {
                                       "while": [
-                                        { "state": "checked", "tint": "on_accent_container" }
+                                        { "state": "checked", "tint": "on-accent-container" }
                                       ]
                                     },
                                     "checked": { "$": "chb.scene", "eq": 2 }
@@ -326,7 +326,7 @@
                                 "type": "image",
                                 "src": "mdi:power",
                                 "alt": "power",
-                                "tint": "on_accent"
+                                "tint": "on-accent"
                               }
                             ]
                           }

@@ -148,8 +148,8 @@ function dragBox(key, x0, x1, y0, y1) {
   return {
     _comment: "drag down closes, up opens", _role: "target", type: "box", id: key, class: "hit",
     at: [r2((x0 + x1) / 2), r2((y0 + y1) / 2)], width: `${Math.ceil(x1 - x0)}%`, height: `${Math.ceil(y1 - y0)}%`,
-    drag: { mode: "relative", slop: "1mm", y: { set: key, min: 0, max: 100, step: 1, direction: "to_bottom", travel: "25mm" } },
-    on: { drag_end: "cover.set" },
+    drag: { mode: "relative", slop: "1mm", y: { set: key, min: 0, max: 100, step: 1, direction: "to-bottom", travel: "25mm" } },
+    on: { "drag-end": "cover.set" },
   };
 }
 
@@ -161,37 +161,37 @@ function chip(key, x, y) {
   };
 }
 
-const edge = { stroke_color: "bg", stroke_width: 1 };
-const fill = (c, more) => ({ fill_color: c, ...(more || {}) });
-const solid = (c, more) => ({ background_color: c, border_width: 0, ...(more || {}) });
+const edge = { "stroke-color": "bg", "stroke-width": 1 };
+const fill = (colour, more) => ({ "fill-color": colour, ...(more || {}) });
+const solid = (colour, more) => ({ "background-color": colour, "border-width": 0, ...(more || {}) });
 
 // Every class the shapes name: fills and strokes are theme colour names, so the room follows the theme.
 function classes() {
   const c = {
-    hit: { background_color: "fg", background_opacity: 0, border_width: 0, border_radius: "1.5mm", while: [{ state: "pressed", background_opacity: 18, duration: [0, 120] }] },
-    chip: { background_color: "bg", background_opacity: 70, border_radius: "1mm", border_width: 0 }, chip_txt: { font: "caption", color: "fg" },
-    ceiling: fill("surface_2"), wall: fill("surface_3"), wall_side: fill("surface_2"), floor: fill("accent_container"),
-    skirting: { stroke_color: "outline", stroke_width: 1 },
-    frame: fill("muted"), glass: fill("cool"), garden: fill("grass"), mullion: { stroke_color: "muted", stroke_width: 2 }, frame_bar: { stroke_color: "muted", stroke_width: 3 },
-    cloth: fill("on_accent_container"), rail: { stroke_color: "outline", stroke_width: 2 }, roller: fill("fg"),
-    leaf: solid("grass", { border_radius: 256 }), pot_a: solid("danger", { border_radius: "0.5mm" }), pot_b: solid("muted", { border_radius: "0.5mm" }),
-    sill: fill("muted"), radiator: fill("muted"), rad_rib: { stroke_color: "outline", stroke_width: 1 },
-    clock: solid("fg", { border_radius: 256, border_color: "bg", border_width: 2 }), hands: { stroke_color: "bg", stroke_width: 1 },
-    mirror_frame: fill("warn"), mirror: fill("surface_2"),
-    lamp_stand: { stroke_color: "bg", stroke_width: 2 }, lamp_foot: fill("bg"), lamp_hood: fill("outline", edge),
-    rug: fill("outline"), rug_mark: fill("muted"), blanket: fill("water"), sofa: fill("surface_1", { stroke_color: "outline", stroke_width: 1 }), sofa_seat: fill("bg", { stroke_color: "outline", stroke_width: 1 }),
-    table_wood: fill("accent"), leg: fill("bg"), shelf: fill("bg"), pink_box: solid("danger", { border_radius: "0.5mm" }),
-    dog_bed: fill("surface_2", edge), dog_bed_in: fill("outline"), side_table: fill("muted"),
+    hit: { "background-color": "fg", "background-opacity": 0, "border-width": 0, "border-radius": "1.5mm", while: [{ state: "pressed", "background-opacity": 18, duration: [0, 120] }] },
+    chip: { "background-color": "bg", "background-opacity": 70, "border-radius": "1mm", "border-width": 0 }, chip_txt: { font: "caption", color: "fg" },
+    ceiling: fill("surface-2"), wall: fill("surface-3"), wall_side: fill("surface-2"), floor: fill("accent-container"),
+    skirting: { "stroke-color": "outline", "stroke-width": 1 },
+    frame: fill("muted"), glass: fill("cool"), garden: fill("grass"), mullion: { "stroke-color": "muted", "stroke-width": 2 }, frame_bar: { "stroke-color": "muted", "stroke-width": 3 },
+    cloth: fill("on-accent-container"), rail: { "stroke-color": "outline", "stroke-width": 2 }, roller: fill("fg"),
+    leaf: solid("grass", { "border-radius": 256 }), pot_a: solid("danger", { "border-radius": "0.5mm" }), pot_b: solid("muted", { "border-radius": "0.5mm" }),
+    sill: fill("muted"), radiator: fill("muted"), rad_rib: { "stroke-color": "outline", "stroke-width": 1 },
+    clock: solid("fg", { "border-radius": 256, "border-color": "bg", "border-width": 2 }), hands: { "stroke-color": "bg", "stroke-width": 1 },
+    mirror_frame: fill("warn"), mirror: fill("surface-2"),
+    lamp_stand: { "stroke-color": "bg", "stroke-width": 2 }, lamp_foot: fill("bg"), lamp_hood: fill("outline", edge),
+    rug: fill("outline"), rug_mark: fill("muted"), blanket: fill("water"), sofa: fill("surface-1", { "stroke-color": "outline", "stroke-width": 1 }), sofa_seat: fill("bg", { "stroke-color": "outline", "stroke-width": 1 }),
+    table_wood: fill("accent"), leg: fill("bg"), shelf: fill("bg"), pink_box: solid("danger", { "border-radius": "0.5mm" }),
+    dog_bed: fill("surface-2", edge), dog_bed_in: fill("outline"), side_table: fill("muted"),
     chair_a: fill("heat", edge), chair_b: fill("outline", edge),
-    table_top: fill("accent", edge), table_edge: fill("heat"), basket: fill("muted", { stroke_color: "outline", stroke_width: 1 }), bottle: fill("fg"),
-    high_chair: fill("surface_1"), jacket: fill("on_accent_container", edge),
-    cord: { stroke_color: "bg", stroke_width: 1 },
-    cage_off: fill("accent_container", { stroke_color: "accent", stroke_width: 1 }), cage_on: fill("light", { stroke_color: "warn", stroke_width: 1 }),
-    wire_off: { stroke_color: "accent", stroke_width: 1 }, wire_on: { stroke_color: "warn", stroke_width: 1 },
-    bulb_off: solid("outline", { border_radius: 256 }), bulb_on: solid("fg", { border_radius: 256 }),
-    glow_far: solid("light", { border_radius: 256, background_opacity: 10 }), glow_near: solid("light", { border_radius: 256, background_opacity: 22 }),
+    table_top: fill("accent", edge), table_edge: fill("heat"), basket: fill("muted", { "stroke-color": "outline", "stroke-width": 1 }), bottle: fill("fg"),
+    high_chair: fill("surface-1"), jacket: fill("on-accent-container", edge),
+    cord: { "stroke-color": "bg", "stroke-width": 1 },
+    cage_off: fill("accent-container", { "stroke-color": "accent", "stroke-width": 1 }), cage_on: fill("light", { "stroke-color": "warn", "stroke-width": 1 }),
+    wire_off: { "stroke-color": "accent", "stroke-width": 1 }, wire_on: { "stroke-color": "warn", "stroke-width": 1 },
+    bulb_off: solid("outline", { "border-radius": 256 }), bulb_on: solid("fg", { "border-radius": 256 }),
+    glow_far: solid("light", { "border-radius": 256, "background-opacity": 10 }), glow_near: solid("light", { "border-radius": 256, "background-opacity": 22 }),
   };
-  ["warn", "water", "heat", "grass", "danger"].forEach((k) => { c[`toy_${k}`] = solid(k, { border_radius: "1mm" }); });
+  ["warn", "water", "heat", "grass", "danger"].forEach((token) => { c[`toy_${token}`] = solid(token, { "border-radius": "1mm" }); });
   return c;
 }
 

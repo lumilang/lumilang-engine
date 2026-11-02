@@ -33,7 +33,7 @@
    },
    "classes": {
     "f": {
-     "fill_color": "danger"
+     "fill-color": "danger"
     }
    }
   },
@@ -73,7 +73,7 @@
    },
    "classes": {
     "f": {
-     "fill_color": "danger"
+     "fill-color": "danger"
     }
    }
   },
@@ -417,7 +417,7 @@
       "rotate": {
        "$": "heading",
        "ease": {
-        "timing_function": "linear",
+        "timing-function": "linear",
         "duration": 400
        }
       }

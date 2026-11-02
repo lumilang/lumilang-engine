@@ -25,59 +25,59 @@ def pc(v, tot): return f"{max(1, round(v / tot * 100))}%"
 # ------------------------------------------------------------------ classes
 C = {
     # canvas, ink and Kandinsky colours (dark theme: fg is the cream)
-    "ink_b": {"background_color": "bg"},
-    "ink_p": {"fill_color": "bg"},
-    "ink_l": {"stroke_color": "bg", "stroke_width": 1},
-    "ink_l2": {"stroke_color": "bg", "stroke_width": 2},
-    "red_b": {"background_color": "danger"}, "red_p": {"fill_color": "danger"},
-    "blu_b": {"background_color": "cool"}, "blu_p": {"fill_color": "cool"},
-    "yel_b": {"background_color": "light"}, "yel_p": {"fill_color": "light"},
-    "vio_b": {"background_color": "shade"}, "vio_p": {"fill_color": "shade"},
-    "ora_b": {"background_color": "heat"}, "ora_p": {"fill_color": "heat"},
-    "tea_b": {"background_color": "water"},
-    "grn_b": {"background_color": "grass"},
-    "cre_b": {"background_color": "fg"},
-    "red_l": {"stroke_color": "danger", "stroke_width": 2},
-    "blu_l": {"stroke_color": "cool", "stroke_width": 2},
-    "vio_l": {"stroke_color": "shade", "stroke_width": 3},
+    "ink_b": {"background-color": "bg"},
+    "ink_p": {"fill-color": "bg"},
+    "ink_l": {"stroke-color": "bg", "stroke-width": 1},
+    "ink_l2": {"stroke-color": "bg", "stroke-width": 2},
+    "red_b": {"background-color": "danger"}, "red_p": {"fill-color": "danger"},
+    "blu_b": {"background-color": "cool"}, "blu_p": {"fill-color": "cool"},
+    "yel_b": {"background-color": "light"}, "yel_p": {"fill-color": "light"},
+    "vio_b": {"background-color": "shade"}, "vio_p": {"fill-color": "shade"},
+    "ora_b": {"background-color": "heat"}, "ora_p": {"fill-color": "heat"},
+    "tea_b": {"background-color": "water"},
+    "grn_b": {"background-color": "grass"},
+    "cre_b": {"background-color": "fg"},
+    "red_l": {"stroke-color": "danger", "stroke-width": 2},
+    "blu_l": {"stroke-color": "cool", "stroke-width": 2},
+    "vio_l": {"stroke-color": "shade", "stroke-width": 3},
     # quiet silhouettes (the other view's devices)
-    "q_b": {"background_color": "muted", "border_color": "muted"},
-    "q_p": {"fill_color": "muted", "stroke_color": "muted"},
-    "q_l": {"stroke_color": "muted"},
-    "q_ring": {"background_color": "fg", "border_color": "muted"},
+    "q_b": {"background-color": "muted", "border-color": "muted"},
+    "q_p": {"fill-color": "muted", "stroke-color": "muted"},
+    "q_l": {"stroke-color": "muted"},
+    "q_ring": {"background-color": "fg", "border-color": "muted"},
     # round things
-    "disc": {"border_radius": 256},
-    "ring": {"border_radius": 256, "border_width": 2, "border_color": "bg"},
-    "ring3": {"border_radius": 256, "border_width": 3, "border_color": "bg"},
+    "disc": {"border-radius": 256},
+    "ring": {"border-radius": 256, "border-width": 2, "border-color": "bg"},
+    "ring3": {"border-radius": 256, "border-width": 3, "border-color": "bg"},
     # architecture
-    "wall": {"background_color": "fg", "border_color": "bg", "border_width": 2},
-    "z1_warm": {"background_color": "heat"},
-    "z2_warm": {"background_color": "shade"},
-    "room_idle": {"background_color": "fg"},
-    "frame": {"border_color": "bg", "border_width": 2},
-    "frame_q": {"border_color": "muted"},
-    "outline_p": {"fill_color": "fg", "stroke_color": "bg", "stroke_width": 2},
-    "bay": {"border_color": "muted", "border_width": 2, "border_radius": 3},
+    "wall": {"background-color": "fg", "border-color": "bg", "border-width": 2},
+    "z1_warm": {"background-color": "heat"},
+    "z2_warm": {"background-color": "shade"},
+    "room_idle": {"background-color": "fg"},
+    "frame": {"border-color": "bg", "border-width": 2},
+    "frame_q": {"border-color": "muted"},
+    "outline_p": {"fill-color": "fg", "stroke-color": "bg", "stroke-width": 2},
+    "bay": {"border-color": "muted", "border-width": 2, "border-radius": 3},
     # flows
-    "fl_e": {"stroke_color": "bg"},
-    "fl_h": {"stroke_color": "danger"},
-    "hd_e": {"fill_color": "danger", "stroke_color": "bg", "stroke_width": 1},
-    "hd_h": {"fill_color": "heat", "stroke_color": "danger", "stroke_width": 1},
-    "cable": {"stroke_color": "bg", "stroke_width": 2},
+    "fl_e": {"stroke-color": "bg"},
+    "fl_h": {"stroke-color": "danger"},
+    "hd_e": {"fill-color": "danger", "stroke-color": "bg", "stroke-width": 1},
+    "hd_h": {"fill-color": "heat", "stroke-color": "danger", "stroke-width": 1},
+    "cable": {"stroke-color": "bg", "stroke-width": 2},
     # text: ink on cream
-    "val": {"font": "label", "color": "on_accent"},
-    "cap": {"font": "caption", "color": "on_accent"},
-    "hnum": {"font": "numeral", "color": "on_accent"},
-    "htit": {"font": "title", "color": "on_accent"},
-    "tabt": {"font": "body", "color": "on_accent"},
+    "val": {"font": "label", "color": "on-accent"},
+    "cap": {"font": "caption", "color": "on-accent"},
+    "hnum": {"font": "numeral", "color": "on-accent"},
+    "htit": {"font": "title", "color": "on-accent"},
+    "tabt": {"font": "body", "color": "on-accent"},
     # header
-    "tab": {"background_color": "fg", "border_color": "bg", "border_width": 2,
-            "while": [{"state": "pressed", "background_color": "light"}]},
-    "tab_on": {"background_color": "cool"},
-    "hero_ok": {"background_color": "ok", "border_color": "bg", "border_width": 2},
-    "hero_bad": {"background_color": "danger", "border_color": "bg", "border_width": 2},
-    "zhero1": {"background_color": "heat", "border_color": "bg", "border_width": 2},
-    "zhero2": {"background_color": "shade", "border_color": "bg", "border_width": 2},
+    "tab": {"background-color": "fg", "border-color": "bg", "border-width": 2,
+            "while": [{"state": "pressed", "background-color": "light"}]},
+    "tab_on": {"background-color": "cool"},
+    "hero_ok": {"background-color": "ok", "border-color": "bg", "border-width": 2},
+    "hero_bad": {"background-color": "danger", "border-color": "bg", "border-width": 2},
+    "zhero1": {"background-color": "heat", "border-color": "bg", "border-width": 2},
+    "zhero2": {"background-color": "shade", "border-color": "bg", "border-width": 2},
 }
 
 def dv(view, on):
@@ -143,7 +143,7 @@ def flow(fid, path, key, gate, heads, lcls, notes=NOTE, step=22, nd=5):
     'notes' (dots) riding on it, and arrowheads."""
     ch = []
     for w, hid in ((2, f"{key} >= 2"), (4, f"({key} < 2) + ({key} >= 6)"), (6, f"{key} < 6")):
-        ch.append(line(path, lcls, style={"stroke_width": w}, hidden={"expr": hid}))
+        ch.append(line(path, lcls, style={"stroke-width": w}, hidden={"expr": hid}))
     for i, (x, y) in enumerate(along(path[:-1] + [path[-1]], step)):
         ch.append(dot(x, y, nd, notes[i % len(notes)]))
     ch += heads
@@ -270,7 +270,7 @@ dev = [
     circ(FAN[0], FAN[1], 28, ["ring", dv(1, "ora_b"), {"$": "view", "eq": 0, "then": "frame_q"}], "fan"),
     circ(FAN[0], FAN[1], 8, [dv(1, "blu_b"), "disc"]),
     # hot-water tank
-    box(*TANK, ["frame", dv(1, "tea_b"), {"$": "view", "eq": 0, "then": "frame_q"}], id="tank", style={"border_radius": 8}),
+    box(*TANK, ["frame", dv(1, "tea_b"), {"$": "view", "eq": 0, "then": "frame_q"}], id="tank", style={"border-radius": 8}),
 ]
 fan_x = shapes("fan_x", [line([(FAN[0] - 15, FAN[1] - 9), (FAN[0] + 15, FAN[1] + 9)], dv(1, "ink_l")),
                          line([(FAN[0] - 15, FAN[1] + 9), (FAN[0] + 15, FAN[1] - 9)], dv(1, "ink_l"))])
@@ -402,6 +402,6 @@ root = [
 ]
 doc = {"lumilang": 1, "id": "kandinsky_house", "classes": C,
        "root": {"type": "box", "id": "scene", "width": "fill", "height": "fill", "padding": 0,
-                "style": {"background_color": "fg"}, "children": root}}
+                "style": {"background-color": "fg"}, "children": root}}
 
 __name__ == "__main__" and sys.exit(_art.house(__file__, lambda: doc))
