@@ -541,6 +541,9 @@ keeps 1/640 of a percent and rounds to a pixel only when it lays the box out,
 so `13.5` draws apart from `13` and `14`. Any coordinate may be
 `{"expr": ...}`, which for a constant (`{"expr": "45.52"}`) only costs
 memory: `lumilangcheck` notes that it can be written `45.52`.
+In `at` a number is already percent of the box, so a `%` or `mm` on one in an `expr` (`i * 30%`) is refused
+by `lumilangcheck`; a panel that is sent one anyway reads that coordinate as 0, counts it and logs it. A `points`
+expression takes both units.
 
 `at`, on any widget inside a `box`, puts the widget's centre at a position
 of that box's content area, always upright (`UI-51`). The box may take any

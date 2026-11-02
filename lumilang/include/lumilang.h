@@ -182,6 +182,7 @@ typedef struct {
     unsigned duplicate_keys;    /* a document or state with a member name twice in one object (SEC-7) */
     unsigned sizes_clamped;        /* a size, length or line count outside the schema's range, held at its edge (SEC-22) */
     unsigned numbers_held;         /* an expression's number past +-2^46, held at that edge, logged at the 1st, 2nd, 4th... (UI-42, SEC-22) */
+    unsigned units_refused;        /* a `%` or `mm` read in a key that takes none (`at`): the coordinate reads 0, logged at the 1st, 2nd, 4th... (UI-139) */
 } lumilang_guard_t;
 lumilang_guard_t lumilang_guard(void);
 

@@ -21,6 +21,9 @@ static q16_t q16_hold(q16_t value)
  * expression is read against its parent's content box. @req UI-55 */
 static int32_t s_lumiexpr_pct_full = 1;
 
+/* Set when an `mm` or `%` literal is read; a key that takes no unit (`at`) clears it before an evaluation and asks after. @req UI-139 */
+static bool s_lumiexpr_unit_read;
+
 /* `value` on the Q16 grid (double_steps()), held to +-Q16_MAX and counted when it was past. */
 static q16_t q16_of_double(double value)
 {
@@ -171,8 +174,8 @@ static q16_t lumiexpr_lit_value(uint8_t opcode, const lumiexpr_lit_t *slot)
 {
     q16_t number = opcode >= LUMIEXPR_OP_LIT_WIDE_PX ? lumiexpr_lit_wide(slot) : slot[0];
     switch ((opcode - LUMIEXPR_OP_LIT_PX) % 3) {
-    case 1:  return q16_of_double(LUMILANG_UNPX(mm_to_px((double) number / Q16_ONE)));   /* LUMIEXPR_OP_LIT_MM: its destination scales */
-    case 2:  return q16_multiply_divide(number, (q16_t) s_lumiexpr_pct_full * Q16_ONE, 100 * Q16_ONE);   /* LUMIEXPR_OP_LIT_PCT */
+    case 1:  s_lumiexpr_unit_read = true; return q16_of_double(LUMILANG_UNPX(mm_to_px((double) number / Q16_ONE)));   /* LUMIEXPR_OP_LIT_MM: its destination scales */
+    case 2:  s_lumiexpr_unit_read = true; return q16_multiply_divide(number, (q16_t) s_lumiexpr_pct_full * Q16_ONE, 100 * Q16_ONE);   /* LUMIEXPR_OP_LIT_PCT */
     default: return number;                                                         /* LUMIEXPR_OP_LIT_PX */
     }
 }

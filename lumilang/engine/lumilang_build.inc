@@ -2067,6 +2067,14 @@ static void apply_bound_value(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
     if (k && state_binding(val)) lumip_add_value(c, o, val, k, reading);
 }
 
+/* A `%` or `mm` read in an `at` coordinate: `at` is percent of the box as a bare number, so the coordinate reads 0 and is
+ * counted, logged at the 1st, 2nd, 4th... @req UI-139 */
+static void at_unit_refused(void)
+{
+    unsigned counted = ++s_guard.units_refused;
+    if (!(counted & (counted - 1))) LUMILOG(W, 186, "an at coordinate names a unit (percent sign or mm), which it takes none of: it reads 0 (%u so far)", counted);
+}
+
 /* One coordinate of `at`: a number, a `$` or an `expr`, through its own
  * `ease`; `*reads` (NULL: not asked) is set when a state change must place it again. @req UI-55 */
 /* @cost O(texts + instr) per coordinate; as expr_binding_eval */
@@ -2076,7 +2084,12 @@ static double at_coord(const ctx_t *c, lumiv_t comp, int32_t i, int32_t total, b
     if (lumiv_is_num(comp)) return lumiv_dbl(comp);
     if (lumiv_is_expr_binding(comp)) {
         bool r = false;
+        s_lumiexpr_unit_read = false;
         expr_binding_eval(c, comp, i, total, &v, reads ? &r : NULL);   /* what it reads is a walk of its names: asked once, at build */
+        if (s_lumiexpr_unit_read) {
+            v = 0.0;
+            at_unit_refused();
+        }
         if (reads) *reads = *reads || r;
     } else if (lumiv_is_obj(comp)) {
         lumiv_t n = bound(c, comp);
