@@ -398,7 +398,7 @@ static void lvgl_hooks(void)
     reshape_hook();
 }
 
-/* What a render clears of the last one's: its report, memos and frame hooks, and on the screen path its eases, patch recording and connector registry. */
+/* What a render clears of the last one's: its report, memos and frame hooks, and on the screen path its eases and patch recording. */
 /* @cost O(fp + eases) per build; as lumip_anims_stop */
 static void render_begin(lumilang_report_t *report, const parsed_t *parsed, bool record)
 {
@@ -412,11 +412,10 @@ static void render_begin(lumilang_report_t *report, const parsed_t *parsed, bool
      * is still alive here. */
     when_memo_clear();
     lvgl_hooks();
-    /* Screen path only: a sheet drawn over the screen must not cost it its fast path or its connectors. */
+    /* Screen path only: a sheet drawn over the screen must keep its fast path. */
     if (record) {
         lumip_anims_stop();
         s_lumip_unpatchable = false;
-        route_registry_reset();
     }
 }
 

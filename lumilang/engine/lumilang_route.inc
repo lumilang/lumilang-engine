@@ -35,23 +35,19 @@ typedef struct {
 static line_draw_t *s_route_head;   /* ascending id; each line holds r_next */
 static route_state_t *s_rt;
 
-static void route_registry_reset(void)
-{
-    s_route_head = NULL;
-    free(s_rt);
-    s_rt = NULL;
-}
-
 /* @cost O(routes) per delete; routes = registered connector lines, a sorted linked list */
 static void route_unregister(line_draw_t *ld)
 {
     for (line_draw_t **at = &s_route_head; *at; at = &(*at)->x->r_next) {
         if (*at != ld) continue;
         *at = ld->x->r_next;
-        ld->x->r_next = NULL;
         ld->routed = false;
         s_rt->n--;
         s_rt->fp = 0;
+        if (!s_route_head) {   /* the state lives while a connector does: a gate reads it as "a route is up" */
+            free(s_rt);
+            s_rt = NULL;
+        }
         return;
     }
 }
