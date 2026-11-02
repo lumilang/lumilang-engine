@@ -62,7 +62,7 @@ Core types in v1:
 |---|---|
 | `box` | A container. No layout of its own. |
 | `row`, `col` | Flex containers. The only way to arrange children. |
-| `spacer` | A box that consumes free space: with no size along its flow it grows, and `max-width` or `max-height` caps the growth. A written `width` or `height` is an ordinary box size, so a `width` in a row is a fixed gap of that length. It never scrolls. `{"type":"spacer"}` is how you push things apart. A fixed room beside one node is its `margin` (§3). |
+| `spacer` | A `box` that defaults to growing, with no children: `{"type":"spacer"}` pushes what follows to the far end (§3). |
 | `label` | Text. |
 | `button` | Tappable. Children are its content. |
 | `arc` | A value display, and the one leaf that hosts children: they are centred on it, which is what makes concentric rings (§5). |
@@ -111,23 +111,32 @@ rather than losing a digit. @req UI-7
 ## 3. Layout — how responsiveness actually works
 
 **There are no coordinates in LumiLang** — no `x`, no `y`. Position follows
-from tree place and sizing.
+from tree place and sizing; `at` inside a `box` is the one placed exception.
+The rules, each explained below:
 
-| `width` / `height` | Meaning |
-|---|---|
-| `"fill"` | Take the available space, sharing it with siblings that also fill |
-| `"hug"` | Exactly as large as the content needs |
-| `"7mm"` | Fixed, in millimetres of glass — the preferred fixed unit |
-| *number* | Fixed, in device pixels — the escape hatch |
-| `"50%"` | A share of the parent's content box: above 0, at most 100, up to two decimals (`"1.5%"`) |
+1. `row` and `col` arrange children, `columns` turns a row into a grid, `wrap` lets it break; `box` stacks them or places them by `at`.
+2. A size is a length, `fill`, `hug` or a percent. With none, a container stretches across its parent's flow and everything else hugs.
+3. `fill` shares what is left along the flow; `grow` weights the shares. Neither gives a parent a size it does not have.
+4. Nothing shrinks. What does not fit runs past the box and is cut off, unless it scrolls, wraps or fills.
+5. `gap` spaces all children, `padding` insets them, `margin` spaces one child, `spacer` pushes.
+6. `width` and `height` are the whole box: padding and border sit inside them, margin outside.
+
+### Units
+
+| Key | Takes | Unit |
+|---|---|---|
+| `width`, `height` | `"7mm"`, a number, `"50%"`, `"fill"`, `"hug"` | millimetres of glass, device pixels, percent to two decimals |
+| `min-*`, `max-*`, `gap`, `padding`, `margin`, `margin-*` | `"7mm"` or a number, 0 or more | never `%`, `fill` or `hug` |
+| `at`, `points` | numbers 0–100, two decimals | percent of the box, never px (§5, Coordinates) |
+| `grow` | whole number 0–16 | a weight |
+| `columns`, `span` | whole number, 1–12 | columns |
 
 **Millimetres for anything a finger meets or an eye measures.** 44 px is
 6.7 mm on the 2.4" board and 2.4 mm on the 1.43" round panel (`TOUCH.md`
-rule 1). `width`, `height`, `min-*`, `max-*`, `padding`, `gap` and the style keys `border-radius`
-and `border-width` accept `"Nmm"`, converted with the panel's declared density and
-rounded *up* (a 7 mm floor rounded down is 6.9 mm). Pixels are for genuine
-pixels: a 1 px rule, a 10 px bar, a value read off a screenshot. The rounding
-is one function in `lumilang.c` and one in `uicheck.py`, held equal by a test.
+rule 1). `"Nmm"` is converted with the panel's declared density and rounded
+*up* (a 7 mm floor rounded down is 6.9 mm), by one function in `lumilang.c` and
+one in `uicheck.py`, held equal by a test; `border-radius` and `border-width`
+take it too. Pixels are for genuine pixels: a 1 px rule, a 10 px bar.
 
 | Say | Not | Because |
 |---|---|---|
@@ -136,102 +145,58 @@ is one function in `lumilang.c` and one in `uicheck.py`, held equal by a test.
 | `"padding": "1mm"` | `"padding": 6` | inset is spacing, and spacing is physical |
 | `"height": 1` | `"height": "0.15mm"` | a hairline is a pixel |
 
-**Axes swap when a size class flips a row into a column.** Two rules make a
-document survive that:
+### Pick a container
 
-- **Main axis: `fill` shares with siblings** (flex-grow, not 100% — read as
-  100%, the first child pushes its siblings off the panel).
-- **Cross axis: containers stretch, leaves hug** (hug everywhere collapses a
-  column into a thin strip). Into a parent that hugs that axis, a stretch
-  takes its siblings' size and never less than its own content, as CSS's
-  `stretch` does: never zero, never cut to a narrower sibling. A parent with
-  a stated length does not hug, `grow` or not, and a `max-width`, a scroll or
-  a bound `%` at 100% stretches the same way, built or patched.
+| Node | Puts children | Use it for |
+|---|---|---|
+| `row`, `col` | one after another, across or down | almost everything |
+| `row` with `"columns": n` | in n equal columns, left to right, then down | a keypad, a tile sheet: the count is the point |
+| `row` or `col` with `"wrap": true` | on a new line when the next does not fit | things whose count varies: chips, tags |
+| `box` | all at the top-left of its content box, or by `at` | layers, a scene, one child over another |
 
-**`grow`/`fill` divides a container's own size; it never gives the container
-one.** A row or column that itself states no `width`/`height` hugs its own content by
-default on its own main axis, same-orientation nesting included — a `row`
-with no `width`, sitting inside another `row`, is not stretched by its parent
-(stretch is the cross-axis default; two `row`s share the same main axis) and
-is not filled by anything, so it hugs to its content's width. Any child
-inside it stating `grow` then divides a share of a width that is itself
-near zero. State the *container's* own axis (`width`/`height`: `fill`, a percent, or
-a length) before reaching for a child's `grow` — `grow` is what a sized
-container hands its children, not what gives an unsized one a size.
-`lumilangcheck` warns when a container's `grow`-ing child can only ever get a
-share of nothing (UI-7).
+`button` is a `box` for this purpose: its children stack at its top-left, so
+put one `row` inside it. A `repeat` draws nothing; its children join the
+parent's flow. A `hidden` node takes no space, no `gap` and no grid cell.
 
-`min-width` / `min-height` / `max-width` / `max-height` bound the result. `{"height": "fill",
-"min-height": "7mm"}` is "share the space, never smaller than a finger", which
-neither `fill` nor a fixed size says alone (`TOUCH.md` rule 1).
-
-**Percent is of the content box; gaps are added after it.** Two `50%`
-children plus any `gap` overflow the row and the second is cut off silently.
-Write shares as `fill` (`grow` for unequal ones); percent is for a part that
-must stay a part — a `30%` caption beside a `fill` slider. `lumilangcheck` warns
-when siblings' percentages plus a gap exceed the box.
-
-**Wrapping.** `"wrap": true` on a `row` or `col` lets children that do not
-fit start a new line; without it what does not fit is not shown. For things
-whose count varies — chips, a keypad — not for text, which has `max-lines`.
+Wrapping is not for text, which has `max-lines`. `gap` applies across lines too.
 
 **Grids: `"columns": 4` on a `row`, when the count is the point.** Wrapping
 takes the column count from the glass, which for a keypad is wrong: the
-calculator with `wrap: true` and mm key widths came out three across in six
-rows at 320x240 / 167 dpi (`7 8 9` / `/ 4 5` / `6 * 1`), six on the first
-line at 480x320, and four across only at the geometry somebody checked. Four
-columns is a fact about the calculator; `columns` states it.
+calculator with `wrap: true` and mm key widths came out three across at
+320x240 / 167 dpi and six across at 480x320. Four columns is a fact about the
+calculator; `columns` states it, with no width, height, millimetre or `when`.
 
 ```json
-{ "type": "row", "id": "keys", "width": "fill", "height": "fill", "columns": 4, "gap": "2mm",
-  "children": [ { "type": "button", "text": "7", "on": {"tap": {"emit": "d.7"}} },
-                "..." ] }
+{ "type": "row", "id": "keys", "width": "fill", "height": "30mm", "columns": 4, "gap": "2mm",
+  "children": [ { "type": "button", "id": "k7", "text": "7" }, { "type": "button", "id": "k8", "text": "8" },
+                { "type": "button", "id": "k9", "text": "9" }, { "type": "button", "id": "kd", "text": "/" },
+                { "type": "button", "id": "k0", "text": "0", "span": 2 }, { "type": "button", "id": "ke", "text": "=", "span": 2 } ] }
 ```
 
-No width, height, millimetre or `when`. Columns divide the content box evenly
-after the `gap` — the arithmetic `fill` does and `%` cannot.
-
-- **`columns` is honoured on a `row` only.** On a `col` it would be a second
-  fill order (down, then across). `rows` is deliberately absent; `wrap` on a
-  `col` still does down-then-across.
+- **Columns divide the content box evenly after the `gap`** — the arithmetic
+  `fill` does and `%` cannot.
+- **`columns` is honoured on a `row` only.** `rows` is deliberately absent;
+  `wrap` on a `col` still does down-then-across.
 - **`columns` and `wrap` on one node is refused** by `lumilangcheck` and in the
-  report: `columns` *is* the wrap point, and the pair is usually a migration
-  leftover.
-- **`columns` is patchable in `when`**: four on compact, eight on wide, the
-  count stated in both.
-
-Grid rules:
-
-- **`fill` means "fill your cell"** — the one place "containers stretch,
-  leaves hug" does not hold. A child stretches to its cell unless it states a
-  size on that axis; one that does sits in the cell, centred, `justify`
-  horizontal and `align` vertical. `justify: "space-between"` is refused (the
-  columns are already even). Hug would put the size back in every child —
-  sixteen `when` blocks on a keypad.
+  report: `columns` *is* the wrap point.
+- **`columns` is patchable in `when`**: four on compact, eight on wide.
+- **A child fills its cell** unless it states a size on that axis; one that
+  does sits in the cell, centred, `justify` horizontal and `align` vertical.
+  `justify: "space-between"` is refused (the columns are already even).
 - **Row heights follow `height`.** A definite height (`fill`, `%`, mm, px, or
   cross-axis stretch) gives **equal rows** after the gaps; a hugging grid has
   rows as tall as their tallest child. **A scrolling grid takes content rows
-  whatever its `height` says** — equal rows would fit the viewport exactly and
-  leave nothing to scroll to, and content rows are the only way a keypad
-  keeps 7 mm rows on a panel too short for four (the bench at 320x240 under
-  a button bar). A row never grows to rescue a too-tall cell: equal rows
-  clip; content rows grow and the nearest definite-height ancestor clips.
-- **`min-width` / `min-height` on a stretched child do nothing** — the cell sets the
-  rectangle outright. Put the floor on the grid, state a size on the child,
-  or (usually) let `when` state a smaller count. A grid fails by a cell that
-  **shrinks**, which `uicheck` reports as a rule 1 finding; a wrapping row
-  fails by **re-wrapping**, which nothing can see. Prefer the mistake a
-  checker can catch.
-- **`"span": 2` on a child**, for the `0` or `=` two keys wide. Columns only:
-  a row span needs a backtracking placement cursor whose failure mode is a
-  key nobody can see was laid out. **A child whose span does not fit what is
-  left of the line starts the next line, and the tail it left stays empty**
-  — the only possible hole, deterministic, and `lumilangcheck` warns on it.
-
-```json
-{ "type": "button", "id": "k0", "text": "0", "span": 2 }
-```
-
+  whatever its `height` says**: equal rows would leave nothing to scroll to.
+  A row never grows to rescue a too-tall cell: equal rows clip; content rows
+  grow and the nearest definite-height ancestor clips.
+- **`min-width` / `min-height` on a stretched child do nothing**: the cell
+  sets the rectangle outright. State a size on the child, or a smaller count
+  in `when`. A grid fails by a cell that **shrinks**, which `uicheck` reports
+  as a rule 1 finding; a wrapping row fails by **re-wrapping**, which nothing
+  can see. Prefer the mistake a checker can catch.
+- **`"span": 2` on a child**, columns only. **A child whose span does not fit
+  what is left of the line starts the next line, and the tail it left stays
+  empty** (`lumilangcheck` warns). An unsized `spacer` is an empty cell.
 - A `%` size on a grid child is of the **grid's** content box, not the cell —
   write `fill`; `lumilangcheck` warns. On a round panel the inscribed-square
   inset belongs on the grid or an ancestor, as for a row (`TOUCH.md` rule 13).
@@ -242,13 +207,185 @@ Grid rules:
   renderer meeting one falls back to the flow and says so in the report and
   the tree dump.
 
+### Size a node
+
+The **main axis** is the way the parent flows: across a `row`, down a `col`.
+The **cross axis** is the other one. **Axes swap when a size class flips a
+row into a column**, which is why these words are about the flow and not
+about width or height.
+
+| `width` / `height` | Along the main axis | Across it | In a `box`, or as root |
+|---|---|---|---|
+| none | hugs (an unsized `spacer` grows) | a container stretches, anything else hugs | hugs |
+| `"fill"` | takes a share of what is left (`grow`, default 1) | stretches | the whole content box |
+| `"hug"` | exactly its content | exactly its content, never stretches | exactly its content |
+| `"7mm"`, `46` | that length | that length | that length |
+| `"50%"` | a share of the parent's content box: above 0, at most 100, up to two decimals (`"1.5%"`), rounded to a pixel | the same | the same |
+
+A grid cell has its own rule, above. The root's parent is the screen, so a
+root without `"width": "fill", "height": "fill"` hugs, and its stretching
+children are then 0 wide.
+
+```json
+{ "type": "row", "id": "shares", "width": "fill", "height": "7mm", "gap": "1mm", "children": [
+  { "type": "box", "id": "fixed", "width": "9mm" },
+  { "type": "box", "id": "one", "width": "fill" },
+  { "type": "box", "id": "three", "width": "fill", "grow": 3 } ] }
+```
+
+- **Main axis: `fill` shares with siblings** (flex-grow, not 100% — read as
+  100%, the first child pushes its siblings off the panel). What is shared
+  is the content box less fixed children, gaps and margins. `grow` above 0 on
+  any node does the same and **replaces a stated size along the main axis**;
+  `"grow": 0` on a `fill` hugs. On the cross axis, or in a `box`, `grow` does nothing.
+- **Cross axis: containers stretch, leaves hug** (hug everywhere collapses a
+  column into a thin strip). A stretch stops at the node's own margin. Into a
+  parent that hugs that axis, a stretch takes its siblings' size and never
+  less than its own content, as CSS's `stretch` does: never zero, never cut
+  to a narrower sibling. A parent with a stated length does not hug, `grow`
+  or not, and a `max-width`, a scroll or a bound `%` at 100% stretches the
+  same way, built or patched.
+- **`min-width` / `min-height` / `max-width` / `max-height` bound the result**,
+  and a share they cut goes to the siblings; `min` wins over `max`.
+  `{"height": "fill", "min-height": "7mm"}` is "share the space, never
+  smaller than a finger", which neither `fill` nor a fixed size says alone
+  (`TOUCH.md` rule 1).
+- **Some nodes have nothing to hug.** An empty container, and a `bar`,
+  `slider`, `arc` or `scale` with no `width` are 0 wide; give them a size. A
+  `bar` and a `slider` default to 14 px high, a `toggle` to 52 by 28 px, a
+  `line` and a `polygon` to 24 px square, an `input` to 40 by 9 mm.
+
+**`grow`/`fill` divides a container's own size; it never gives the container
+one.** A row or column that states no `width`/`height` hugs its own main axis,
+same-orientation nesting included: a `row` with no `width` inside another
+`row` is not stretched (stretch is the cross-axis default) and any `fill`
+child in it gets a share of nothing. State the *container's* own axis (`fill`,
+a percent or a length) first. `lumilangcheck` warns when a container's `grow`-ing
+child can only ever get a share of nothing (UI-7).
+
+**Percent is of the content box; gaps are added after it.** Two `50%`
+children plus any `gap` overflow the row and the second is cut off silently.
+Write shares as `fill` (`grow` for unequal ones); percent is for a part that
+must stay a part — a `30%` caption beside a `fill` slider. Thirds written as
+`33.33%` round per child, so they may land a pixel over. `lumilangcheck` warns
+when siblings' percentages plus a gap exceed the box.
+
+**Nothing shrinks.** A `label` with no size keeps its whole text and pushes
+its siblings out of the row; with `"width": "fill"` it takes what is left and
+ends in an ellipsis. Text that must not move a neighbour takes `fill` or a
+length, a bound number its `reserve`.
+
+### Put space between things
+
+| To | Write | On | Takes |
+|---|---|---|---|
+| space every neighbour evenly | `gap` | the parent `row`, `col` or grid | one length, both axes |
+| inset all children from the edge | `padding` | the parent | one length, all sides |
+| give one child more room on one side | `margin`, `margin-left` ... | the child, in a `row`, `col` or grid | one length; a named side beats `margin` |
+| push what follows to the far end | `{"type": "spacer"}` | a child of a `row` or `col` | no size: it grows |
+| keep a fixed hole, or an empty grid cell | a sized `spacer` | a child | any size |
+
+```json
+{ "type": "row", "id": "spacing", "width": "fill", "height": "12mm", "padding": "2mm", "gap": "1mm", "align": "center", "children": [
+  { "type": "button", "id": "back", "text": "<", "width": "9mm", "height": "7mm" },
+  { "type": "label", "id": "name", "text": "Kitchen", "margin-left": "3mm" },
+  { "type": "spacer", "id": "push" },
+  { "type": "toggle", "id": "power", "value": 1 } ] }
+```
+
+![The row above at 320x240, 167 dpi: padding green, gaps purple, margin orange, spacer blue.](layout-spacing.png)
+
+- **A `gap` not written is not 0.** A `row`, `col` or grid without one takes
+  the panel's default, 8 px on the bench; write `"gap": 0` to touch. `padding`
+  defaults to 0.
+- **`margin` adds to `gap` on that side and does not replace a `spacer`.** It
+  is room beside one box and never collapses: a child's `margin-right`, the
+  `gap` and the next child's `margin-left` add up. It counts in a hugging
+  parent's size and at the end of a scroll, and it is kept at the parent's
+  edge, inside the `padding`.
+- **Only a row, col or grid keeps a margin**; in a `box`, a `button`, an `arc`
+  or on the root `lumilangcheck` refuses it and the panel ignores it. **Along
+  the main axis of a child that grows it is refused** the same way, since the
+  share leaves no room: put it on a neighbour. Across the flow it is kept.
+- A margin takes no press and the touch-gap check counts it as room between
+  targets; a target under 7 mm still has its 7 mm grab area, which may reach
+  into it (`TOUCH.md`). It does not turn with the axes (`when` patches it),
+  and a list measures its items with it (§6). A class or `style` may carry it.
+- **`spacer` is a `box` that defaults to growing.** With no size along its
+  flow it takes a share (always `grow` 1, and `max-width` or `max-height`
+  caps it); with a size there it does not grow and keeps its margin along the
+  flow. Its other axis is 1 px unless stated. It holds no children and never
+  scrolls. Two unsized spacers centre what is between them.
+- There is one `padding` for all sides. For one side, use a child's `margin`.
+
+### Align children
+
+`justify` works along the main axis and takes `start` (default), `center`,
+`end` and `space-between`. `align` works across it and takes `start`, `center`
+and `end`. Both are written on the parent. A `box` places its children by `at`
+and takes neither, nor `gap` or `wrap` (FMT-24); `text-align` moves text inside
+a label's own box, so a label that hugs has none to move in.
+
+**`align` aligns the whole block, not only the items in it** — CSS
+`align-items` and `align-content` moving together. `"align": "center"` on a
+`col` centres narrow children on the panel; on a wrapping `row` it also
+centres the block of lines in the height. A document cannot ask for centred
+items in a start-pinned block; put the block in its own `box`.
+
+**With no `align`, items are centred in their track and the track is at the
+start.** The track is as thick as its thickest child, stretched ones included.
+In a `col` of leaves, the narrow ones centre against the widest and the block
+sits at the left; in a `row` of definite height, children sit at the top.
+Write `"align": "center"` for the middle of the parent, `"align": "start"` for
+a flush edge. `align` cannot move a child that stretches: a `row` in a `col`
+is as wide as the `col`, so right-align its contents with its own `justify`.
+
+```json
+{ "type": "row", "id": "reading", "width": "fill", "height": "9mm", "gap": "1mm", "padding": "1mm", "align": "center",
+  "children": [
+    { "type": "label", "id": "what", "text": "Temperature" },
+    { "type": "spacer", "id": "between" },
+    { "type": "label", "id": "temp", "text": { "$": "temp_txt" } }
+  ] }
+```
+
+That row is correct at any width. Space is only distributed when there is
+some: past the end of the box, `center` overflows both ways and `end` and
+`space-between` start at the start edge; beside a `fill` child `justify` has
+nothing to move; `space-between` with one child is `start`.
+
+### Place by position: `at`
+
+Inside a `box`, `"at": [50, 50]` puts a child's centre at that percent of the
+box's content box; a size is then as in a `box` above. An `at` child takes no
+space, so a `box` that holds only `at` children needs its own size. `at` is a
+number from 0 to 100, never pixels, never a string; a `row`, `col` or `button`
+refuses it. The forms, `expr` and state: §5, Coordinates.
+
+```json
+{ "type": "box", "id": "scene", "width": "fill", "height": "30mm", "children": [
+  { "type": "label", "id": "room", "text": "Attic", "at": [50, 12] },
+  { "type": "button", "id": "lamp", "text": "o", "width": "9mm", "height": "9mm", "at": [25, 60] } ] }
+```
+
+### Scroll
+
 **Nothing scrolls unless it says so.** A container is pinned. `"scroll": "y"`
 (or `"x"`, `"both"`) on a `row`, `col` or `box` opts that node in; it needs an
 `id` so its position survives a re-render.
 
 ```json
-{ "type": "col", "id": "keys", "height": "fill", "scroll": "y", "children": [ ... ] }
+{ "type": "col", "id": "rooms", "width": "fill", "height": "22mm", "gap": "1mm", "scroll": "y", "children": [
+  { "type": "row", "id": "r1", "height": "9mm" }, { "type": "row", "id": "r2", "height": "9mm" },
+  { "type": "row", "id": "r3", "height": "9mm" } ] }
 ```
+
+- **The viewport needs a size on the scrolled axis.** A node that hugs there
+  grows to its content, is cut off by its parent and never scrolls.
+- **The scrollbar's lane is 2.5 mm**, added to the right padding for `y` and
+  the bottom for `x`, whether or not the content overflows.
+- Children keep their sizes; a `fill` child shares the viewport, not the
+  content. A trailing margin counts towards the end of the scroll.
 
 Guaranteed for a scrolling node: a visible scrollbar sized in mm, no momentum
 and no elastic overscroll (§9: a view still moving after the finger has gone
@@ -267,37 +404,21 @@ a pixel of the surface, taken only above a 1 MB PSRAM reserve and over an
 opaque surface or one plain colour; otherwise the surface draws directly and
 the panel logs why once (F114, F115). Pixels are the same either way. @req UI-94
 
-`grow` weights how `fill` siblings divide space (default `1`). `gap` spaces
-children; `padding` insets them; `margin` is room outside one child, added to
-the `gap` on its side. `margin` takes every side, `margin-top`, `margin-right`,
-`margin-bottom` and `margin-left` one each (a side beats `margin`), as lengths
-like `gap`. Only a row, col or grid keeps it; along the main axis of a child
-that grows it is refused, since the share leaves no room. A margin is never
-where a press lands (the touch-gap check counts it as room between targets),
-it does not follow a size class that turns a row into a col (`when` patches
-it), and a list measures its items with it. `align` (cross axis) takes `start` / `center` /
-`end`; `justify` (main axis) takes those and `space-between`. A `box` places
-its children by `at` and takes neither, nor `gap` or `wrap` (FMT-24).
-
-**`align` aligns the whole block, not only the items in it** — CSS
-`align-items` and `align-content` moving together. `"align": "center"` on a
-`col` centres narrow children on the panel; on a wrapping `row` it also
-centres the block of lines in the height. A document cannot ask for centred
-items in a start-pinned block; put the block in its own `box`. Default: items
-centred in their track, the track at the start.
-
-```json
-{ "type": "row", "gap": "1mm", "padding": "2mm", "align": "center",
-  "children": [
-    { "type": "label", "text": "Temperature", "width": "hug" },
-    { "type": "spacer" },
-    { "type": "label", "id": "temp", "text": { "$": "temp_txt" } }
-  ] }
-```
-
-That row is correct at any width.
-
 ### Layout resolution order
+
+How one axis of a child resolves, in order:
+
+1. Classes and `when` apply (§5). `hidden` leaves the flow; so does `at`.
+2. A child that grows along the main axis waits for step 5.
+3. A length is itself; `hug` measures the content; a `%` is its share of the
+   parent's content box, or waits for step 6 if the parent hugs.
+4. No size: stretch to the parent less the child's margin, the cell in a grid,
+   else the content. `min-*` and `max-*` then bound the result.
+5. A parent with a size divides what is left among the children that grow. A
+   parent that hugs is measured from its children, gaps, margins and padding,
+   and children that grow get nothing.
+6. Shares of a parent that hugs resolve, below.
+7. `justify` and `align` place the line. What runs past the box is cut off.
 
 A `%` asks for a share of its parent; a parent that hugs asks its children.
 When both happen on one axis the parent is resolved first: it is measured
@@ -415,7 +536,7 @@ by size class too. Four `when`-patch keys are **not** admitted in a class:
 | `type` | what a node *is* is the document's structure, not its appearance. The widget budget (§8) counts the structure without resolving classes, so a class that could change `type` would make a document's cost unknowable from the document. |
 | `hidden` | the same: whether a node exists at all. |
 | `class` | a class referencing a class is a graph, and this is a list. |
-| `padding` | already a style key. |
+| `padding`, `margin` and its sides | already style keys. |
 
 The reference is unchanged: `"class"` takes a name, a list or a condition; a
 `when` patch may still swap a class with `class`.

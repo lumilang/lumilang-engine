@@ -77,7 +77,7 @@ caused it.
 ## What is deliberately not here
 
 `align: "between"` has no fixture, and it should. `flex_align()` in `lumilang.c`
-accepts it, `SPEC.md` section 3 says `align` takes it, and on a wrapping
+accepts it, and on a wrapping
 container it does spread the tracks - but `lumilang.schema.json` restricts `align`
 to `start`/`center`/`end`, so `lumilangcheck` refuses any document that asks, and
 `test_lumilang.py` would then refuse the fixture. The schema is what has to move
