@@ -2139,7 +2139,9 @@ is refused *before it is sent*.
 manifest carries `max_nodes` and `pool_bytes`; the validator counts widgets
 and bytes as the panel does and refuses either over. A widget costs a 32-bit
 board less than a 64-bit build of the renderer, so the table is the board's
-unless the manifest says `pointer_bytes: 8`.
+unless the manifest says `pointer_bytes: 8`. A parent that holds a page (a child
+hidden by `{"expr": "KEY != N"}`, with no `when`) has at most 128 children: the panel
+refuses a document with a parent over that, whole, at its first page (F189).
 `CAP-1`, closed by arithmetic. The document's *text* has no length limit on
 the panel - it is parsed as it arrives and never held (`CAP-6`); its parsed
 tree does: at most 65,534 values and 64 KiB of distinct strings, and it is

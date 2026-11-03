@@ -459,6 +459,18 @@ static size_t cost_pages(const cost_ctx_t *cc, lumiv_t kids, const page_t *pg, s
 static int s_cost_depth, s_cost_most;
 static bool s_cost_deep;
 
+/* Whether `kids`, which holds a page, has more than LUMILANG_PAGE_KIDS_MAX children: the page walk below is not run for it,
+ * and adopt_doc() refuses the document. Said and counted once a parent. @req CAP-1 */
+/* @cost O(kids) per call; kids = the parent's children, counted */
+static bool pages_crowded(lumiv_t kids)
+{
+    if (lumiv_len(kids) <= LUMILANG_PAGE_KIDS_MAX) return false;
+    s_guard.pages_refused++;
+    LUMILOG(E, 189, "refusing the document: a parent that holds a page has more than %d children. "
+                 "Nothing was drawn and the screen that is up stays up.", LUMILANG_PAGE_KIDS_MAX);
+    return true;
+}
+
 static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
 {
     if (s_cost_depth >= LUMILANG_MAX_DEPTH) {
@@ -473,8 +485,10 @@ static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
     return n;
 }
 
-/* A widget's children: an `each`'s window of its first, or every child, a run of pages as cost_pages() charges it. */
-/* @cost O(subtree + pages x kids x len) per call; each child walked once by cost_walk(), a page child asks page_first() for its siblings up to itself, len <= 200 */
+/* A widget's children: an `each`'s window of its first, or every child, a run of pages as cost_pages() charges it.
+ * A parent that holds a page and more than LUMILANG_PAGE_KIDS_MAX children is not walked past its first page: the page
+ * walk asks every sibling about every page, so the document is refused for it (adopt_doc), said and counted. */
+/* @cost O(subtree + pages x kids x len) per call; each child walked once by cost_walk(), a page child asks page_first() for its siblings up to itself, len <= 200; bounded: kids <= LUMILANG_PAGE_KIDS_MAX (128) wherever a page is walked */
 static size_t cost_children(const cost_ctx_t *cc, lumiv_t node, lumiv_t kids, int *nodes)   // namecheck: ok cc, the cost context every cost_* function takes
 {
     lumiv_t each = lumiv_get(node, LUMIK_EACH);
@@ -497,6 +511,7 @@ static size_t cost_children(const cost_ctx_t *cc, lumiv_t node, lumiv_t kids, in
     LUMIV_FOREACH(k, kids) {
         page_t pg;
         if (!page_of(k, &pg)) bytes += cost_kid(cc, k, cell, nodes);
+        else if (pages_crowded(kids)) break;
         else if (page_first(kids, k, &pg)) bytes += cost_pages(cc, kids, &pg, cell, nodes);
     }
     return bytes;

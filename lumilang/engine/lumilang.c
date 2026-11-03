@@ -261,12 +261,15 @@ static lumilang_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
         return LUMILANG_ERR_NOT_SUPPORTED;
     }
 #endif
+    unsigned crowded = s_guard.pages_refused;
     p->pool_bytes = cost_doc(doc, p->scopes, &p->node_count);
     p->depth = s_cost_most;
     if (s_cost_deep) {
         LUMILOG(E, 108, "refusing the document: its widgets nest more than %d deep. "
                      "Nothing was drawn and the screen that is up stays up.",
              LUMILANG_MAX_DEPTH);
+    }
+    if (s_cost_deep || s_guard.pages_refused != crowded) {   /* a crowded parent was said and counted where it was found */
         parsed_free(p);
         return LUMILANG_ERR_INVALID_SIZE;
     }

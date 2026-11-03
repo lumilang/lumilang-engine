@@ -184,6 +184,7 @@ typedef struct {
     unsigned numbers_held;         /* an expression's number past +-2^46, held at that edge, logged at the 1st, 2nd, 4th... (UI-42, SEC-22) */
     unsigned units_refused;        /* a `%` or `mm` read in a key that takes none (`at`): the coordinate reads 0, logged at the 1st, 2nd, 4th... (UI-139) */
     unsigned kinds_refused;        /* a state value of another kind than its place reads (a string for a number, a number for an image's name): the place's default, logged at the 1st, 2nd, 4th... (UI-142) */
+    unsigned pages_refused;        /* a parent that holds a page and more than LUMILANG_PAGE_KIDS_MAX children: its document is refused whole, logged each time (CAP-1) */
 } lumilang_guard_t;
 lumilang_guard_t lumilang_guard(void);
 
@@ -316,6 +317,12 @@ bool lumilang_python_ready(void);
  * esp32s3, #1534); 16 left 24%. lumilangcheck's LUMILANG_MAX_DEPTH restates it.
  * tools/stackbound.json bounds a level of build() and of LVGL's walks. @req DEV-21 */
 #define LUMILANG_MAX_DEPTH 14
+
+/* A parent that holds a page (`hidden: {expr: "KEY != N"}`, no `when`) has at most this many children, or the document
+ * is refused whole (F189, counted in lumilang_guard().pages_refused). Admitting pages asks every sibling about every page:
+ * at 128 the worst shape is some 10 frames on an esp32c3 (inferred), at 800 some 380. The busiest shipped parent has 57.
+ * @req CAP-1 */
+#define LUMILANG_PAGE_KIDS_MAX 128
 
 void lumilang_set_max_nodes(int n);
 int  lumilang_max_nodes(void);
