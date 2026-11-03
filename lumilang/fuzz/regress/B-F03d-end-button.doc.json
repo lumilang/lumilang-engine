@@ -1,0 +1,1 @@
+{"lumilang":1,"id":"bf03d_button","root":{"type":"row","width":"fill","children":[{"type":"box","width":10,"height":30},{"type":"row","align":"end","children":[{"type":"button","children":[{"type":"label","text":"ok"}]}]}]}}

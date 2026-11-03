@@ -428,7 +428,8 @@ a layout can never ask for itself; a patch that resizes anything in such a
 parent (a text that grows, at any depth) resolves it again the same way. Two `"50%"` boxes alone in a hugging
 `col` are 0 px high; beside a 100 px sibling they are 50 px each (and
 overflow the col, which stays 100 px). A parent hugs an axis whenever its size there is its content's: a `min-*` or `max-*` only bounds the size it is measured at. A grid stretches nothing, so in a grid that hugs a `100%` is a share like any `%`, whatever its `span`. A bound `%` (`{"expr": "60%"}`) is
-such a share too, at every value a patch gives it, built before its name had one or not (its `min` until then). In a wrapping row or col
+such a share too, at every value a patch gives it, built before its name had one or not (its `min` until then). A `col` or `row` that `align`s `center` or `end` and is stretched by its parent takes a `100%` child across it as a share too (sized from the start, then set back): placed by the
+size it had a pass ago, a centred pair settles taller than the sibling that stretches it and an end-aligned one grows without end. In a wrapping row or col
 that hugs, a `%` child - `"fill"` across its lines among them - is its own
 content instead: its lines are what the parent is measured by. lumilangcheck warns on a `%` child of a hugging
 parent; the panel resolves it this way and counts it (`SEC-22`).

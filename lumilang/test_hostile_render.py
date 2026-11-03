@@ -3,7 +3,9 @@
 never handed sizes that ask for each other: the B-F03 corpus documents, which made LVGL give up its layout and assert
 (a restart on the panel), render through render_harness (real lumilang.c, real LVGL, sanitised) at 480x480 and 320x240,
 two 50% boxes in a hugging col are 0/0 alone and 50/50 beside a 100 px sibling, two bound 60% ones beside a
-20 px one are 12/12, where they grew without end, and a `min-height` or a grid leaves such a share a share, and a slider
+20 px one are 12/12, where they grew without end, and a `min-height` or a grid leaves such a share a share, and a box that
+centres or ends its children sizes a 100% across it from the start (30 px beside a 30 px sibling, where the centred one drew 41 and the
+end-aligned one never settled), and a slider
 of the widest range, tapped far past either end of its short track, reports that end (not the other), and an arc or a
 scale over a range of millions draws what the same range scaled down draws, and an arc, bar, slider or needle that
 eases across a jump of millions settles on the value it was given.
@@ -42,14 +44,18 @@ def renders(doc, size, dump=None, extra=(), keep=None):
         return r.stdout + r.stderr
 
 
-def heights(text, names):
-    """The laid-out heights of the nodes `names` (a regex class) once `text` is drawn at 480x480, in tree order."""
+def boxes(text, names):
+    """The laid-out (y, height) of the nodes `names` (a regex class) once `text` is drawn at 480x480, in tree order."""
     with tempfile.TemporaryDirectory() as tmp:
         doc, dump = Path(tmp) / "doc.lumi.json", Path(tmp) / "tree.json"
         doc.write_text(text)
         renders(doc, "480x480", dump)
         tree = dump.read_text() if dump.exists() else ""
-    return [int(match[1]) for match in re.finditer(r'"name":"[' + names + r']","type":"[a-z_]+","x":-?\d+,"y":-?\d+,"w":\d+,"h":(\d+)', tree)]
+    return [(int(match[1]), int(match[2])) for match in re.finditer(r'"name":"[' + names + r']","type":"[a-z_]+","x":-?\d+,"y":(-?\d+),"w":\d+,"h":(\d+)', tree)]
+
+
+def heights(text, names):
+    return [height for _, height in boxes(text, names)]
 
 
 WIDEST = 536870911   # LUMILANG_BOUND_MAX, the end of a bound range
@@ -112,6 +118,27 @@ SHARES = (
     # A grid stretches nothing: 100% spanning a hugging grid is a share of the 30 px row and its 10 px gap (#2094).
     ("100% spanning a hugging grid above a 30 px row", "as", [40, 30],
      '{"lumilang":1,"root":{"type":"row","columns":3,"children":[{"type":"box","id":"a","span":3,"height":"100%"},{"type":"box","id":"s","height":30}]}}'),
+    # LVGL sizes a 100% across a centred or end-aligned track by the track it had a pass ago: the end-aligned pair grew without end (B-F03d).
+    ("a stretched box in an end-aligned row beside 30 px", "sb", [30, 30],
+     '{"lumilang":1,"root":{"type":"row","children":[{"type":"box","id":"s","width":10,"height":30},'
+     '{"type":"row","align":"end","children":[{"type":"box","id":"b"}]}]}}'),
+    ("a stretched box in an end-aligned col beside 30 px", "sb", [10, 0],
+     '{"lumilang":1,"root":{"type":"col","children":[{"type":"box","id":"s","width":30,"height":10},'
+     '{"type":"col","align":"end","children":[{"type":"box","id":"b"}]}]}}'),
+    ("a 50% in the stretched end-aligned row is half of 30 px, not of a row grown past it", "rb", [30, 15],
+     '{"lumilang":1,"root":{"type":"row","children":[{"type":"box","id":"s","width":10,"height":30},'
+     '{"type":"row","id":"r","align":"end","children":[{"type":"box","id":"b","height":"50%"}]}]}}'),
+    ("a 100% in the stretched centred row is 30 px, not the 41 it settled on", "rb", [30, 30],
+     '{"lumilang":1,"root":{"type":"row","children":[{"type":"box","id":"s","width":10,"height":30},'
+     '{"type":"row","id":"r","align":"center","children":[{"type":"box","id":"b","height":"100%"}]}]}}'),
+    ("an end-aligned row that hugs its spacer is 1 px high", "r", [1],
+     '{"lumilang":1,"root":{"type":"row","id":"r","align":"end","children":[{"type":"col","children":[{"type":"spacer","height":1}]}]}}'),
+    ("a spacer in the stretched end-aligned row is 1 px across", "p", [1],
+     '{"lumilang":1,"root":{"type":"row","children":[{"type":"box","id":"s","width":10,"height":30},'
+     '{"type":"row","align":"end","children":[{"type":"spacer","id":"p","width":8}]}]}}'),
+    ("a spacer in the stretched end-aligned col is 8 px along", "p", [8],
+     '{"lumilang":1,"root":{"type":"col","children":[{"type":"box","id":"s","width":30,"height":10},'
+     '{"type":"col","align":"end","children":[{"type":"spacer","id":"p","height":8}]}]}}'),
 )
 
 
@@ -165,6 +192,12 @@ def main():
     for what, names, want, text in SHARES:
         if (got := heights(text, names)) != want:
             fails.append(f"{what}: {got}, not {want}")
+    # A 50% sized from the start stays where its row's `align` puts it afterwards: 15 px down in 30 end-aligned, 7 centred.
+    for align, want in (("end", [(0, 30), (15, 15)]), ("center", [(0, 30), (7, 15)])):
+        text = ('{"lumilang":1,"root":{"type":"row","children":[{"type":"box","id":"s","width":10,"height":30},{"type":"row","id":"r",'
+                '"align":"' + align + '","children":[{"type":"box","id":"b","height":"50%"}]}]}}')
+        if (got := boxes(text, "rb")) != want:
+            fails.append(f"a 50% box in a stretched {align}-aligned row beside 30 px: (y, height) {got}, not {want}")
     # The same through the bound arm: two {"expr": "60%"} boxes beside a 20 px one grew without end (B-F03c).
     if (got := heights((CORPUS / "bf03c_bound_loop.lumi.json").read_text(), "abs")) != [12, 12, 20]:
         fails.append(f"two bound 60% boxes beside 20 px in a hugging col: {got}, not [12, 12, 20]")
@@ -178,7 +211,7 @@ def main():
     eased_jump_fails()
     for f in fails:
         print(f"FAIL  {f}")
-    print(f"test_hostile_render: {31 + len(SHARES)} renders, {len(fails)} failure(s)")
+    print(f"test_hostile_render: {31 + len(SHARES) + 2} renders, {len(fails)} failure(s)")
     return 1 if fails else 0
 
 

@@ -1407,13 +1407,20 @@ static int32_t size_px(size_val_t s, int32_t base)
  * box, never from a resize. @req SEC-22 */
 static void pct_box_carrier(lv_event_t *e) { (void) e; }   /* axis 1 w / 2 h holds shares, 4 / 8 hugs it, 32 / 64 its main; 16 moved */
 
+/* `box`'s track place, START if it hugs `wide`: LVGL sizes a 100% across a track by the track a pass ago, so a centred box settles tall and an end-aligned one never settles (B-F03d). @req SEC-22 */
+static lv_flex_align_t lagging_place(lv_obj_t *box, bool wide)
+{
+    if ((wide ? lv_obj_get_style_width(box, LV_PART_MAIN) : lv_obj_get_style_height(box, LV_PART_MAIN)) == LV_SIZE_CONTENT) return LV_FLEX_ALIGN_START;
+    return lv_obj_get_style_flex_track_place(box, LV_PART_MAIN);
+}
+
 /* A `%` that asks `box` for a part of itself: 100% does only along a flow's main axis (`main`) - across it, it is
  * floor_axis()'s stretch, and LVGL leaves a box with no flow out of its own measure (B-F03c: a line 100% wide in a
- * hugging row). In a wrapping box a `%` is content (percent_of_hug()). */
-static bool share_of(size_val_t s, lv_obj_t *box, bool main)
+ * hugging row) - and across a lagging_place() box. In a wrapping box a `%` is content (percent_of_hug()). */
+static bool share_of(size_val_t size, lv_obj_t *box, bool wide, bool main)
 {
-    bool whole = s.px == 0 && s.pct100 == 10000;
-    return s.pct && (!whole || main) && !event_dsc_of(box, wrap_carrier);
+    bool whole = size.px == 0 && size.pct100 == 10000;
+    return size.pct && (!whole || main || lagging_place(box, wide) != LV_FLEX_ALIGN_START) && !event_dsc_of(box, wrap_carrier);
 }
 
 /* `o`'s size on one axis, as carried, when it is a share of `box`. */
@@ -1421,7 +1428,7 @@ static bool share_in(lv_obj_t *o, lv_obj_t *box, bool w, size_val_t *s)
 {
     if (!carried(o, w, s)) return false;
     uintptr_t m = (uintptr_t) event_user_data(box, pct_box_carrier);
-    return share_of(*s, box, m & (w ? 32u : 64u));
+    return share_of(*s, box, w, m & (w ? 32u : 64u));
 }
 
 /* Whether `box` resolves its shares on that axis itself. */
@@ -1437,21 +1444,18 @@ static int32_t size_in_box(lv_obj_t *o, size_val_t s, bool w)
     return s.pct && box ? size_px(s, w ? lv_obj_get_content_width(box) : lv_obj_get_content_height(box)) : s.px;
 }
 
-static void size_place(lv_obj_t *o, size_val_t s, bool w, int *moved)
+/* Whether the size changed. */
+static bool size_place_px(lv_obj_t *widget, int32_t px, bool wide)
 {
-    int32_t px = size_in_box(o, s, w);
-    int32_t now = w ? lv_obj_get_style_width(o, LV_PART_MAIN) : lv_obj_get_style_height(o, LV_PART_MAIN);
-    if (now == px) return;
-    if (w) lv_obj_set_width(o, px);
-    else lv_obj_set_height(o, px);
-    if (moved) (*moved)++;
+    if ((wide ? lv_obj_get_style_width(widget, LV_PART_MAIN) : lv_obj_get_style_height(widget, LV_PART_MAIN)) == px) return false;
+    if (wide) lv_obj_set_width(widget, px);
+    else lv_obj_set_height(widget, px);
+    return true;
 }
 
-static void size_place_px(lv_obj_t *o, int32_t px, bool w)
+static void size_place(lv_obj_t *o, size_val_t s, bool w, int *moved)
 {
-    if ((w ? lv_obj_get_style_width(o, LV_PART_MAIN) : lv_obj_get_style_height(o, LV_PART_MAIN)) == px) return;
-    if (w) lv_obj_set_width(o, px);
-    else lv_obj_set_height(o, px);
+    if (size_place_px(o, size_in_box(o, s, w), w) && moved) (*moved)++;
 }
 
 /* `o`'s `at` and `%` sizes against its box as it is now. */
@@ -1532,6 +1536,13 @@ static void percent_mark(lv_obj_t *box, bool w, bool main)
         percent_flags(box, was, was | axis | (side == LV_SIZE_CONTENT ? axis << 2 : 0) | (main ? axis << 5 : 0));
 }
 
+/* Where a flex box puts its children across its flow, within a track and the track itself. */
+static void flex_places(lv_obj_t *box, lv_flex_align_t place)
+{
+    lv_obj_set_style_flex_cross_place(box, place, LV_PART_MAIN);
+    lv_obj_set_style_flex_track_place(box, place, LV_PART_MAIN);
+}
+
 /* `box`'s visible shares hidden, the first 512 (`ours` marks them, to be shown again); how many shares it has. */
 /* @cost O(children) per box */
 static unsigned percent_hide(lv_obj_t *box, bool w, uint8_t ours[64])
@@ -1556,12 +1567,10 @@ static void percent_box(lv_obj_t *box, bool w, bool hugs)
 {
     uint8_t ours[64] = { 0 };
     if (hugs) {
-        if (w) lv_obj_set_width(box, LV_SIZE_CONTENT);
-        else lv_obj_set_height(box, LV_SIZE_CONTENT);
+        size_place_px(box, LV_SIZE_CONTENT, w);
         if (percent_hide(box, w, ours)) {
             lv_obj_update_layout(box);   /* its screen: a layer's is the top layer */
-            if (w) lv_obj_set_width(box, lv_obj_get_width(box));
-            else lv_obj_set_height(box, lv_obj_get_height(box));
+            size_place_px(box, w ? lv_obj_get_width(box) : lv_obj_get_height(box), w);
             for (uint32_t k = 0; k < 512 && k < lv_obj_get_child_count(box); k++)
                 if (ours[k >> 3] & (1u << (k & 7))) lv_obj_remove_flag(lv_obj_get_child(box, (int32_t) k), LV_OBJ_FLAG_HIDDEN);
         }
@@ -1569,10 +1578,19 @@ static void percent_box(lv_obj_t *box, bool w, bool hugs)
     lv_obj_update_layout(box);
     int32_t base = w ? lv_obj_get_content_width(box) : lv_obj_get_content_height(box);
     if (base < 0 || LV_COORD_IS_SPEC(base)) base = 0;
+    lv_flex_align_t place = lagging_place(box, w);
+    if (place != LV_FLEX_ALIGN_START) {   /* placed by the size it had: from the start while it is sized */
+        flex_places(box, LV_FLEX_ALIGN_START);
+        lv_obj_update_layout(box);
+    }
     for (uint32_t k = 0; k < lv_obj_get_child_count(box); k++) {
         lv_obj_t *o = lv_obj_get_child(box, (int32_t) k);
         size_val_t s;
         if (carried(o, w, &s)) size_place_px(o, size_px(s, base), w);
+    }
+    if (place != LV_FLEX_ALIGN_START) {
+        lv_obj_update_layout(box);
+        flex_places(box, place);
     }
 }
 
@@ -1678,7 +1696,7 @@ static int32_t percent_of_hug(lv_obj_t *widget, int32_t size, bool hugs, bool wi
         return LV_SIZE_CONTENT;
     }
     if (bound) percent_mark(box, wide, main);   /* a bound one may become a share at a patch */
-    if (!share_of(s, box, main)) return size;
+    if (!share_of(s, box, wide, main)) return size;
     if (!bound) size_put(widget, wide, s);
     percent_mark(box, wide, main);
     s_guard.percent_of_content++;
@@ -2417,8 +2435,14 @@ static void apply_min_max(ctx_t *c, lv_obj_t *o, lumiv_t node)
 static bool spacer_defaults(ctx_t *context, lv_obj_t *widget, lumiv_t node, flow_t parent_flow)
 {
     lumiv_t width = P(context, node, LUMIK_WIDTH), height = P(context, node, LUMIK_HEIGHT);
-    if (!lumiv_ok(width)) lv_obj_set_width(widget, LUMILANG_PX(1));
-    if (!lumiv_ok(height)) lv_obj_set_height(widget, LUMILANG_PX(1));
+    if (!lumiv_ok(width)) {
+        lv_obj_set_width(widget, LUMILANG_PX(1));
+        hold_drop(widget, HOLD_W);   /* a share apply_size() made of the stretch it replaces */
+    }
+    if (!lumiv_ok(height)) {
+        lv_obj_set_height(widget, LUMILANG_PX(1));
+        hold_drop(widget, HOLD_H);
+    }
     bool grows = !lumiv_ok(parent_flow == FLOW_ROW ? width : height);
     if (grows) lv_obj_set_flex_grow(widget, 1);
     return grows;
