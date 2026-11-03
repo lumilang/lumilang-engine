@@ -431,6 +431,8 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     int32_t disp_w = lv_display_get_horizontal_resolution(NULL);
     int32_t disp_h = lv_display_get_vertical_resolution(NULL);
 
+    /* A screen build frees the last screen's corner blocks so budget_check() sees the pool; not a sheet, whose screen keeps drawing from them. @req CAP-10 */
+    if (record) lv_draw_sw_mask_cleanup();
     /* Before anything is built, so a refusal costs a log line. Whether the
      * screen on the glass is still up here is lumilang_load()'s decision.
      * @req CAP-1 */
