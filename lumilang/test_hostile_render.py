@@ -5,7 +5,7 @@ never handed sizes that ask for each other: the B-F03 corpus documents, which ma
 two 50% boxes in a hugging col are 0/0 alone and 50/50 beside a 100 px sibling, two bound 60% ones beside a
 20 px one are 12/12, where they grew without end, and a `min-height` or a grid leaves such a share a share, and a box that
 centres or ends its children sizes a 100% across it from the start (30 px beside a 30 px sibling, where the centred one drew 41 and the
-end-aligned one never settled), and a slider
+end-aligned one never settled), and a share that grows holds the size its row gave it while the row is measured, and a slider
 of the widest range, tapped far past either end of its short track, reports that end (not the other), and an arc or a
 scale over a range of millions draws what the same range scaled down draws, and an arc, bar, slider or needle that
 eases across a jump of millions settles on the value it was given.
@@ -44,14 +44,19 @@ def renders(doc, size, dump=None, extra=(), keep=None):
         return r.stdout + r.stderr
 
 
-def boxes(text, names):
-    """The laid-out (y, height) of the nodes `names` (a regex class) once `text` is drawn at 480x480, in tree order."""
+def laid_out(text, names):
+    """The (y, width, height) of the nodes `names` (a regex class) once `text` is drawn at 480x480, in tree order."""
     with tempfile.TemporaryDirectory() as tmp:
         doc, dump = Path(tmp) / "doc.lumi.json", Path(tmp) / "tree.json"
         doc.write_text(text)
         renders(doc, "480x480", dump)
         tree = dump.read_text() if dump.exists() else ""
-    return [(int(match[1]), int(match[2])) for match in re.finditer(r'"name":"[' + names + r']","type":"[a-z_]+","x":-?\d+,"y":(-?\d+),"w":\d+,"h":(\d+)', tree)]
+    return [tuple(map(int, match.groups())) for match in re.finditer(r'"name":"[' + names + r']","type":"[a-z_]+","x":-?\d+,"y":(-?\d+),"w":(\d+),"h":(\d+)', tree)]
+
+
+def boxes(text, names):
+    """The laid-out (y, height) of the nodes `names`, as laid_out()."""
+    return [(y, height) for y, _, height in laid_out(text, names)]
 
 
 def heights(text, names):
@@ -139,6 +144,10 @@ SHARES = (
     ("a spacer in the stretched end-aligned col is 8 px along", "p", [8],
      '{"lumilang":1,"root":{"type":"col","children":[{"type":"box","id":"s","width":30,"height":10},'
      '{"type":"col","align":"end","children":[{"type":"spacer","id":"p","height":8}]}]}}'),
+    # A share measured out of a box with no flow is sized by the box's style again, not left at the 0 px it had hidden (B-F03e).
+    ("a 50% beside 100 px in a hugging box with no flow", "ab", [50, 100],
+     '{"lumilang":1,"root":{"type":"col","children":[{"type":"box","width":"hug","height":"hug","children":['
+     '{"type":"box","id":"a","width":30,"height":"50%"},{"type":"box","id":"b","width":40,"height":100}]}]}}'),
 )
 
 
@@ -183,6 +192,15 @@ def eased_jump_fails():
                 fails.append(f"the arc, bar, slider and needle over 0..{top:,} eased {name} across a jump of {high:,} do not settle where a load of it draws")
 
 
+def grown_share_fails():
+    # A share that grows along its parent's flow was sized by its content while the parent was measured without it, and its own % child asked that back without end (B-F03e).
+    for name, field, grown in (("wide-wrap", 1, 480), ("wide-spacer", 1, 30), ("tall-wrap", 2, 480), ("tall-spacer", 2, 30)):
+        doc = HERE / "fuzz" / "regress" / f"B-F03e-{name}.doc.json"
+        if (got := [size[field] for size in laid_out(doc.read_text(), "c")]) != [grown]:
+            fails.append(f"B-F03e-{name}: the grown share is {got} px, not [{grown}]")
+        renders(doc, "320x240")
+
+
 def main():
     if not BIN.exists():
         print(f"test_hostile_render: {BIN} is not built; run python3 lumilang/render_harness/build.py", file=sys.stderr)
@@ -198,6 +216,7 @@ def main():
                 '"align":"' + align + '","children":[{"type":"box","id":"b","height":"50%"}]}]}}')
         if (got := boxes(text, "rb")) != want:
             fails.append(f"a 50% box in a stretched {align}-aligned row beside 30 px: (y, height) {got}, not {want}")
+    grown_share_fails()
     # The same through the bound arm: two {"expr": "60%"} boxes beside a 20 px one grew without end (B-F03c).
     if (got := heights((CORPUS / "bf03c_bound_loop.lumi.json").read_text(), "abs")) != [12, 12, 20]:
         fails.append(f"two bound 60% boxes beside 20 px in a hugging col: {got}, not [12, 12, 20]")
@@ -211,7 +230,7 @@ def main():
     eased_jump_fails()
     for f in fails:
         print(f"FAIL  {f}")
-    print(f"test_hostile_render: {31 + len(SHARES) + 2} renders, {len(fails)} failure(s)")
+    print(f"test_hostile_render: {31 + len(SHARES) + 2 + 8} renders, {len(fails)} failure(s)")
     return 1 if fails else 0
 
 

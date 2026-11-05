@@ -1543,7 +1543,15 @@ static void flex_places(lv_obj_t *box, lv_flex_align_t place)
     lv_obj_set_style_flex_track_place(box, place, LV_PART_MAIN);
 }
 
-/* `box`'s visible shares hidden, the first 512 (`ours` marks them, to be shown again); how many shares it has. */
+/* `share` out of or back in its box's measure. Hidden, no layout places it, so LVGL sizes a grown one by its content, which a `%` child of its own asks back without end (B-F03e): pinned, it keeps its size. @req SEC-22 */
+static void share_hidden(lv_obj_t *share, bool hidden)
+{
+    if (hidden) lv_obj_add_flag(share, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_remove_flag(share, LV_OBJ_FLAG_HIDDEN);
+    share->w_layout = share->h_layout = hidden;
+}
+
+/* `box`'s visible shares hidden and pinned, the first 512 (`ours` marks them, to be shown again); how many shares it has. */
 /* @cost O(children) per box */
 static unsigned percent_hide(lv_obj_t *box, bool w, uint8_t ours[64])
 {
@@ -1555,7 +1563,7 @@ static unsigned percent_hide(lv_obj_t *box, bool w, uint8_t ours[64])
         shares++;
         if (k >= 512 || lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) continue;   /* hidden by the document: left so */
         ours[k >> 3] |= (uint8_t) (1u << (k & 7));
-        lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+        share_hidden(o, true);
     }
     return shares;
 }
@@ -1572,7 +1580,7 @@ static void percent_box(lv_obj_t *box, bool w, bool hugs)
             lv_obj_update_layout(box);   /* its screen: a layer's is the top layer */
             size_place_px(box, w ? lv_obj_get_width(box) : lv_obj_get_height(box), w);
             for (uint32_t k = 0; k < 512 && k < lv_obj_get_child_count(box); k++)
-                if (ours[k >> 3] & (1u << (k & 7))) lv_obj_remove_flag(lv_obj_get_child(box, (int32_t) k), LV_OBJ_FLAG_HIDDEN);
+                if (ours[k >> 3] & (1u << (k & 7))) share_hidden(lv_obj_get_child(box, (int32_t) k), false);
         }
     }
     lv_obj_update_layout(box);

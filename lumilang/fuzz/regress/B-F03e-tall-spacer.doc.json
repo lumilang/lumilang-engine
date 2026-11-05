@@ -1,0 +1,1 @@
+{"lumilang":1,"id":"bf03e_tall_spacer","root":{"type":"col","children":[{"type":"col","children":[{"type":"row","height":30,"children":[{"type":"col","children":[{"type":"col","id":"c","height":"fill","width":"75%","children":[{"type":"spacer","height":"100%"},{"type":"label","text":"hi"}]}]}]}]}]}}
