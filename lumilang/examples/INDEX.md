@@ -403,6 +403,10 @@ this and see what it looks like".
   from the rain sensor, and a lamp that lights the lawn. The outdoor pieces
   are `_scenery.py`'s; `test_garden.py` holds it on five boards through
   `_roomcheck.py`.
+- `orchard/` — an orchard plan whose three blocks of trees are the switches of their frost fans:
+  a transparent box over each block, a throw of warm air in a `shapes` group per fan that is hidden while its key is
+  0 and turned one step a beat through a binding held at 0 while off, a rime layer over every block whose fan is off
+  while `frost` is 1, and 72 trees as one nested `repeat`.
 - `room_iso/` — a living room as its own control surface, drawn in 2:1
   isometric projection by its generator (world coordinates through one
   `iso()`), polygons in one `shapes` widget shaded by face. Transparent
