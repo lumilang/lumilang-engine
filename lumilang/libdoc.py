@@ -3,7 +3,8 @@
 Every Python tool that hands a document to a renderer or a check reads it
 through `resolved_text()` or `resolved_path()` (`resolved_paths()` for many in
 one node start): a document with no `use` comes back as written, and one naming
-a library lumilang/lib/ lacks stops the caller with lumilanglib's refusal.
+a library lumilang/lib/ lacks stops the caller with lumilanglib's refusal, as does a
+document that is no JSON object (a `null` or an array has no `use` to read).
 """
 import json
 from pathlib import Path
@@ -21,10 +22,18 @@ def _node(tool, args, feed=None):
     return done.stdout
 
 
+def _names_library(doc, text):
+    """Whether the document `text` of `doc` has a `use`; a JSON value that is no object stops the caller."""
+    root = json.loads(text)
+    if not isinstance(root, dict):
+        raise SystemExit(f"{doc}: a document is a JSON object, not {json.dumps(root)[:40]}")
+    return "use" in root
+
+
 def resolved_text(doc):
     """The document at `doc` with its `use` inlined; its own text when it has none."""
     own = Path(doc).read_text()
-    if "use" not in json.loads(own):
+    if not _names_library(doc, own):
         return own
     lib = ["--lib", str(LIB)] if LIB.is_dir() else []
     return _node("lumilang-format", ["--stdin", "json"], _node("lumilanglib", ["resolve", str(doc), *lib]))
@@ -32,7 +41,7 @@ def resolved_text(doc):
 
 def resolved_path(doc, into):
     """`doc` itself when it has no `use`, else its inlined text written into `into`, an existing directory."""
-    if "use" not in json.loads(Path(doc).read_text()):
+    if not _names_library(doc, Path(doc).read_text()):
         return Path(doc)
     out = Path(into) / Path(doc).name
     out.write_text(resolved_text(doc))
@@ -59,11 +68,11 @@ process.exitCode = bad;
 
 def resolved_paths(docs, into):
     """`resolved_path()` of each of `docs`, the ones with a `use` resolved by one node start instead of two each."""
-    docs = [Path(d) for d in docs]
-    uses = [d for d in docs if "use" in json.loads(d.read_text())]
+    docs = [Path(doc) for doc in docs]
+    uses = [doc for doc in docs if _names_library(doc, doc.read_text())]
     if uses:
         done = run(["node", "--input-type=module", "-e", _MANY, str(LIB), str(into), *map(str, uses)],
                    cwd=ROOT, capture_output=True, text=True)
         if done.returncode:
             raise SystemExit(f"lumilanglib resolve refused:\n{done.stderr}")
-    return [Path(into) / d.name if d in uses else d for d in docs]
+    return [Path(into) / doc.name if doc in uses else doc for doc in docs]

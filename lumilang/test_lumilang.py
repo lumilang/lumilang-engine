@@ -542,6 +542,27 @@ def test_missing_library_refused(fail):
         fail("an example whose `use` names a library nobody holds passed lumilangcheck")
 
 
+def test_document_not_an_object_refused(fail):
+    """@req FMT-5 - a document that is no JSON object is refused by name, not with a TypeError, by every libdoc reader."""
+    readers = {"resolved_text": libdoc.resolved_text,
+               "resolved_path": lambda path: libdoc.resolved_path(path, path.parent),
+               "resolved_paths": lambda path: libdoc.resolved_paths([path], path.parent)}
+    with tempfile.TemporaryDirectory() as scratch:
+        bare = Path(scratch) / "bare.doc.json"
+        for text in ("null", "[]", '["use"]', "5", '"use"', "true"):
+            bare.write_text(text)
+            for name, read in readers.items():
+                try:
+                    read(bare)
+                except SystemExit as refusal:
+                    if "bare.doc.json" not in str(refusal) or "JSON object" not in str(refusal):
+                        fail(f"libdoc.{name} refused {text} without naming the file and the rule: {refusal}")
+                except Exception as error:
+                    fail(f"libdoc.{name} raised {type(error).__name__} on the document {text}")
+                else:
+                    fail(f"libdoc.{name} accepted the document {text}")
+
+
 def test_style_ref_union_is_disjoint(fail):
     """A style reference's JSON type selects one recursive anyOf arm."""
     _, defs = lumilang_src_and_schema()
@@ -601,7 +622,7 @@ def main():
              test_line_point_unions_are_disjoint, test_images_agree, test_icons_agree, test_looks_agree,
              test_manifest_motion_kinds_follow_the_model, test_depth_rule,
              test_ease_slots, test_shapes_max, test_set_keys_max, test_repeat_count_max, test_log_numbers,
-             test_missing_library_refused)
+             test_missing_library_refused, test_document_not_an_object_refused)
     for t in tests:
         t(fail)
     # Counted, not written down: this line has been wrong once already, and a
