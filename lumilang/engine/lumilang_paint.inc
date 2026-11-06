@@ -75,7 +75,9 @@ static void paint_row_runs(lv_layer_t *layer, const paint_frame_t *frame, const 
         rectangle_style.bg_color = paint_color_of(pixels[start]);
         rectangle_style.bg_opa = alpha;
         lv_area_t run = { x + start, y, x + end - 1, y };
+        PIXEL_METER_HINT(LUMILANG_PX_KERNEL);
         lv_draw_rect(layer, &rectangle_style, &run);
+        PIXEL_METER_UNHINT();
     }
     lv_free(pixels);
 }
@@ -158,13 +160,18 @@ static void paint_draw_callback(lv_event_t *event)
                       && (target.cf == LV_COLOR_FORMAT_RGB565 || target.cf == LV_COLOR_FORMAT_RGB565_SWAPPED);
         int32_t full_count = target.clip.x2 - target.clip.x1 + 1;
         lv_opa_t *glow_buf = recipe.glow ? lv_malloc((size_t) full_count) : NULL;
+        int32_t rows = 0;   /* rows the kernel ran: the meter counts the node once, not each row */
         for (int32_t y = target.clip.y1; y <= target.clip.y2; y++) {
             int32_t x = target.clip.x1, count = target.clip.x2 - x + 1;
             const lv_opa_t *cover;
             if (!paint_row_cover(&frame, &box, clip, glow_buf, x, y, count, &cover)) continue;
             if (direct) paint_row_direct(&frame, &target, &box, y, cover, opacity);
             else paint_row_runs(layer, &frame, &box, x, y, count, cover, opacity);
+            rows++;
         }
+        PIXEL_METER_CALL(LUMILANG_PX_KERNEL);
+        if (direct) PIXEL_METER_PX(LUMILANG_PX_KERNEL, (int64_t) rows * full_count);   /* a runs row's pixels are LVGL's blends, hinted kernel */
+        (void) rows;
         if (glow_buf) lv_free(glow_buf);
     }
     line_fill_clip_free(clip);

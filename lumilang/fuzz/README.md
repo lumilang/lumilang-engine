@@ -62,6 +62,7 @@ an earlier input's size moves pool and work by about 1 %, so rankings and findin
 | `pool_built`, `pool_peak` | the pool's free bytes' drop once drawn, and the most taken meanwhile, against the screen before; the fuzz allocator charges a block its TLSF size without its header (2-4 % under the host's real TLSF). `estimate` is built 32-bit (`-m32`): its figures came within 1-3 % of an esp32s3's under QEMU on four documents, where a 64-bit host's run 27-38 % over |
 | `pool_estimate`, `nodes_estimate`, `nodes` | budget_check()'s charge (every page when all fit) and widgets counted, and widgets built |
 | `layouts` ... `scope_compiles` | the engine's own counters, `lumilang/include/lumilang_debug.h` |
+| `raster_pixels`, `raster_calls`, `raster_kernel_pixels`, `screen_pixels` | the pixel meter's total since `cost_probe_begin` (below): pixels rasterised, the calls that wrote them, the kernel's share of them, the display's W x H; 0 in a build without the meter |
 
 `perf` and `estimate` feed libFuzzer through its extra counters: each counter has a row of bytes, one a step of
 2^(1/8) (`perf`, count per byte) or 2^(1/32) (`estimate`, real over estimated), and every step up to the input's
@@ -74,6 +75,93 @@ python3 lumilang/fuzz/fuzz_lumilang.py perf --rank DIR                    # ever
 python3 lumilang/fuzz/triage.py perf DIR --out OUT                      # worst per counter, minimised: OUT/perf.md
 FUZZ_LUMILANG_COUNTERS=1 FUZZ_LUMILANG_HOT=1 lumilang/fuzz/build/fuzz_perf -runs=1 case   # one input, its hottest functions
 ```
+
+## What a draw rasterises (the pixel meter, MEA-8)
+
+The area a refresh flushes is screen coverage: a scene that paints its layers five times flushes one screenful. The meter counts
+what was rasterised (blended or written) by kind and in calls, with the area flushed beside it, so overdraw shows. It is compiled
+in by `LUMILANG_PIXEL_METER`, default 0: the host, render-harness and wasm builds set it (`plugin/host/harness.py`, `tools/wasmsim/wasmsim.py`;
+`LUMILANG_PIXEL_METER=0` in the environment builds the host without it), a board image never does and is byte-identical to one built
+before it. An add per LVGL blend call (`plugin/host/patches/lvgl/0020`, a host-tier patch a board build never applies), polygon fill, kernel node, shadow or span, never per pixel.
+
+| read it | as |
+|---|---|
+| `lumilang_pixel_meter()`, `lumilang_debug.h` | `lumilang_pixel_meter_t`: `first` (the first draw since the screen was built), `last` (a patch's redraw, or the last animation frame) and `total`, each with `px[]` and `calls[]` per kind, `raster_px`, `raster_calls`, `flushed_px`; 472 B, little-endian, `version` 1 |
+| `lumilang_pixel_meter_json()` | the same as the JSON below, for a caller to forward as it is: `render_harness --counters` prints it as `@@PIXEL_METER`, `host_render --phases` as `pixel_meter` (and `pixel_meter_patch`, a patch's first redraw), render.wasm exports `lumilang_pixel_meter_text()`, retromeasure's probe prints it after the draw (`pixel_meter`) and at the end (`pixel_meter_end`, whose `last` is then a patch's redraw) |
+| `rendercost.py run --tiers pixels` | the first draw and a patch's redraw, flat: the keys below |
+
+A draw is `{"raster_px", "raster_calls", "flat", "flat_calls", "blend", ..., "other", "other_calls", "flushed_px", "overdraw", "vs_flushed",
+"kernel_share", "est_instr", "est_frames"}`; the struct adds `v`, `screen_px`, `draws`, `first`, `last`, `total`. **overdraw** is
+`raster_px / screen_px`: 1.0 writes every pixel once, 4.9 writes the screen's worth almost five times. **vs_flushed** is `raster_px /
+flushed_px`, the same against the area one redraw sent (a patch). **kernel_share** is the kernel's pixels over `raster_px`. Ratios are
+decimals of three places.
+
+| kind | pixels | a call is |
+|---|---|---|
+| `flat` | an opaque rect LVGL blends whole: exact | one blend |
+| `blend` | a rect blended with alpha or a gradient: exact | one blend |
+| `masked` | a blend through a mask (a rounded corner, an arc, a line): its bounding area, an **upper bound**: a 100x50 box of radius 12 reports 2,400 masked of its 5,000, the corner rows' full width, about 120 of them not written | one blend |
+| `kernel` | LumiLang's per-pixel kernels, a fill's ramp, grain, marks and glow, a shadow: exact, a pixel of alpha 0 included; about 400 instructions each | one node painted or shadowed |
+| `poly` | the spans LumiLang's rasteriser writes for a shape, line or 3D face: exact | one polygon or stroke filled |
+| `image` | an image or icon blended, a `cache` group's surface blitted | one blend |
+| `text` | a glyph's box: an upper bound, mostly empty | one blend |
+| `other` | a layer composited (an opacity group), any blend no kind names | one blend |
+
+Calls matter because each costs a set-up whatever its area: many tiny rects and a few big layers are told apart by `raster_calls`
+and `<kind>_calls`, not by pixels. A `cache` group counts twice, its draw into the cached layer (the kinds it holds) and its blit
+(`image`): both are raster work, and a board without PSRAM caches nothing. Not counted: a layer buffer's clear, a cache's copy of what
+lies under a moving look, anything drawn outside a refresh.
+
+**est_instr and est_frames** are [I], guidance and never a gate: the C3 instructions of a draw's counts at the prices below, and that over 2.5 M, a
+C3 frame at 30 fps. Fitted by `tools/pixel_meter_fit.py` to host callgrind of the first draw of 368 documents (the examples, the patbench patterns, the stress
+documents and 135 backdrop scenes) against the meter's counts of the same runs, two thirds of them fitting and a third held out; prices in
+`tools/pixel-meter-prices.json`. A host instruction is carried to a chip by the QEMU rows on record (9 documents on the C3, 10 on the S3): 1.30 C3
+instructions per host instruction (p10 1.06, p90 1.51), 0.92 on the S3 (0.87 to 0.95), where the S3's vector blends differ from the C3's plain ones; the
+prices below are the C3's.
+
+| count | C3 instructions |
+|---|---|
+| a kernel pixel (ramp, grain, marks, glow, shadow) | 206 |
+| a poly pixel (a span of a shape or line) | 30 |
+| an image pixel | 19, a mix of about 1 for a plain blit and about 105 for a scaled or rotated one |
+| a flat, blend, masked, text or other pixel | 0: not told from zero, their cost is in the call |
+| an LVGL blend call, any of those kinds | 3,660 |
+| a polygon or stroke filled | 5,400 |
+| a kernel node | 0: not told from its pixels |
+| a refresh (layout, the tree walked once a band) | 1.11 M, 0.45 frame, fitted at 480x320 and 6 to 8 bands |
+
+How good, on the documents held out of the fit, the instructions of a first draw against the estimate: median error 18 %, 90th percentile 70 %, worst 179 %
+(host): a quarter of the documents within 10 %, two thirds within 25 %, one in six off by over 40 %, one in eleven by over 70 %. By what a draw is made of: kernel pixels median 11 %, worst 25 %; poly
+median 19 %, worst 66 %; LVGL blends median 22 %, worst 69 %; images median 75 %, worst 179 % (it under-prices a transformed image by half). On the QEMU
+documents, the host prices carried by the ratio of the other documents: C3 median 22 %, worst 55 %; S3 median 18 %, worst 50 %. The counts and the refresh
+explain 78 % of the instructions of all the first draws (71 % the counts, 7 % the refresh), 22 % is not in the model: `lv_draw_sw_transform`, scaled and
+rotated images at about 81 host instructions a pixel, is 14.5 % of all of them and over 5 % of 42 documents (the counts explain 81 % of the other 326, and
+23 % of those 42); text (`lv_draw_label` 3.3 %), borders, masks and LVGL's own style and event work are the rest. Leave those 42 out and the held-out
+median is 17 %, the 90th percentile 38 %. The worst, +179 %, is a flat 240 round page: its refresh is cheaper than the fitted one. Per document the counts alone explain 70 % at the median, 23 % at the 10th percentile. The frames after a draw are not estimated: the same
+prices miss them by 100 % at the median, an animation's evaluation and a patch's work being no pixel the meter counts. Not covered at all: the build of
+a document, a patch, the flush, and any part of a frame that is not a draw.
+
+**What that makes the meter:** a measure of overdraw, one aspect of cost, and a good guide for reducing overdraw in a scene made of kernel nodes and
+shapes, where it is right within a quarter; it is not an estimate of a draw's total cost, which it gets right within 20 % half the time and wrong by
+more than 70 % one time in ten. Its price per count is a mean over the corpus, so a change inside one kind (fewer polygons) is better predicted than a
+change between kinds. The known answer, the ridges backdrop before and after its optimisation, drawn at the three boards: callgrind counts the first
+draw 29.9, 29.2 and 31.8 % cheaper (the recorded wasm whole-render figure is 31.8, 31.4 and 33.1 %), the estimate 25.8, 26.1 and 25.9 %, 3 to 6 points
+short, while the overdraw rises from 4.9 to 5.4 (flat boxes took the place of dear kernel and poly pixels), so a count of pixels alone would have called it worse; on a C3 the draw is 3.2, 5.9 and 2.6 frames cheaper at 320x240, 480x320 and the 240 round, the estimate says 2.3, 4.5 and 1.7.
+
+What a caller reading `@@PIXEL_METER` can hand an LLM unchanged, two lines: `overdraw 4.9x: 375k px rasterised for a 77k px screen, 19 % of them kernel px
+(206 C3 instructions each, a flat px none)` and `est_instr 22.1 M, 8.8 frames of a C3, 250 calls: a guide, 18 % off at the median and over 70 % off one time in ten`.
+
+Cost of the meter, callgrind Ir of `render_harness` built with it and without, a draw alone (`lv_display_refr_timer`): ridges 0.23 %,
+the 1,817-call `contours` 1.09 %, a thermostat 0.70 %, a text list 0.17 % (whole process 0.08, 0.40, -0.03, -0.17 %); host x86-64, not
+the wasm meter. A board image built from this tree with the meter off equals main's: esp32c3 and esp32s3 text, data and bss, bin size
+and every allocated section byte (2026-11-05, ESP-IDF 6.1, the ship set `flashcost.py` builds). With the engine and LVGL both counting, not
+enabled on any board, an image would grow by 2,192 B of flash (bin) and 632 B of static RAM on the c3, 2,304 B and 672 B on the s3, no heap.
+
+Not done: attribution of `raster_px` to the three dearest nodes. It needs the node known where a blend lands (a lookup per draw task, or a
+node id kept in every task) and bytes per node, which this meter does not spend. A kind for transformed images (`lv_draw_sw_transform`: 14.5 %
+of the corpus's first-draw instructions, 81 a pixel against 1 for a plain blit) would take the image row from 75 % off to a few tens; it costs a
+count in LVGL's image path and a kind in the struct, so the owner's flash go if a board is to report it. A per-example overdraw limit is the next
+gate: `perf` holds one for work units. `python3 tools/pixel_meter_fit.py gen DIR && collect ... && fit --write && chips --write` redoes the prices.
 
 ## What one patch costs past what it changes (`patchperf`, CI-33)
 

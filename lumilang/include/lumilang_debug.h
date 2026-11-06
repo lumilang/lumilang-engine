@@ -184,6 +184,58 @@ size_t lumilang_cache_debug_bytes(void);
  * quarter of the budget (F120) (UI-94). */
 typedef struct { uint32_t bytes, hits, misses, dropped, refused, unsteady, oversized; } lumilang_scaled_stats_t;
 void lumilang_scaled_stats(lumilang_scaled_stats_t *stats);
+/* The pixel meter (LUMILANG_PIXEL_METER, 0 in every board image): pixels a draw rasterised and the calls that wrote them, by kind,
+ * beside the area flushed, so overdraw shows where flushed area (screen coverage) does not. One add a call, never a pixel.
+ * Kinds, calls, exactness, est_instr and the JSON keys are in lumilang/fuzz/README.md. @req MEA-8 */
+#ifndef LUMILANG_PIXEL_METER
+#define LUMILANG_PIXEL_METER 0
+#endif
+#define LUMILANG_PIXEL_METER_VERSION 1
+typedef enum {
+    LUMILANG_PX_FLAT,     /* an opaque rect LVGL blends whole: a plain box, a border side. Exact */
+    LUMILANG_PX_BLEND,    /* a rect LVGL blends with alpha or a gradient. Exact */
+    LUMILANG_PX_MASKED,   /* a blend through a mask: a rounded corner, an arc, a line, a shadow edge. The area: an upper bound */
+    LUMILANG_PX_KERNEL,   /* LumiLang's per-pixel kernels: a fill's ramp, grain, marks and glow; a shadow. Exact */
+    LUMILANG_PX_POLY,     /* polygon and line spans LumiLang's rasteriser writes: shapes, lines, 3D faces. Exact */
+    LUMILANG_PX_IMAGE,    /* an image or icon blended, a cached surface blitted. The area drawn */
+    LUMILANG_PX_TEXT,     /* a glyph's box: an upper bound */
+    LUMILANG_PX_OTHER,    /* a layer composited (an opacity group), any blend no other category names */
+    LUMILANG_PX_KINDS
+} lumilang_pixel_kind_t;
+/* One draw: a refresh that rasterised or flushed anything, a band after band of one `lv_refr` run. */
+typedef struct {
+    uint64_t px[LUMILANG_PX_KINDS];      /* pixels by lumilang_pixel_kind_t */
+    uint64_t calls[LUMILANG_PX_KINDS];   /* calls by lumilang_pixel_kind_t */
+    uint64_t raster_px;              /* the sum of px[] */
+    uint64_t raster_calls;           /* the sum of calls[] */
+    uint64_t flushed_px;             /* the area handed to the display's flush callback */
+} lumilang_pixel_meter_draw_t;
+/* Little-endian, 8-byte aligned, 4 x 4 + 3 x 152 = 472 B; a field is only ever added at the end, and `version` says so. */
+typedef struct {
+    uint32_t version;                /* LUMILANG_PIXEL_METER_VERSION */
+    uint32_t screen_px;              /* the display's width x height */
+    uint32_t draws;                  /* refreshes that drew since the document was built or the meter reset */
+    uint32_t reserved;
+    lumilang_pixel_meter_draw_t first;     /* the first draw since then: a document's first full draw */
+    lumilang_pixel_meter_draw_t last;      /* the latest draw: a patch's redraw, or the last animation frame */
+    lumilang_pixel_meter_draw_t total;     /* every draw since then */
+} lumilang_pixel_meter_t;
+_Static_assert(sizeof(lumilang_pixel_meter_t) == 16 + 3 * sizeof(lumilang_pixel_meter_draw_t), "lumilang_pixel_meter_t is a wire layout");
+/* Zeroes the meter: the next draw is the first. A build or replace of a screen does it too. Needs LUMILANG_PIXEL_METER. */
+void lumilang_pixel_meter_reset(void);
+/* The meter as it stands. Needs LUMILANG_PIXEL_METER. */
+const lumilang_pixel_meter_t *lumilang_pixel_meter(void);
+/* The instructions a draw's counts cost on a C3, fitted on host callgrind and carried over by QEMU rows (tools/pixel_meter_fit.py,
+ * prices in tools/pixel-meter-prices.json): its pixels and calls times a price each, plus `refreshes` times a refresh's own.
+ * [I] guidance, never a gate: it leaves out what the meter does not count (docs: lumilang/fuzz/README.md). Needs LUMILANG_PIXEL_METER. */
+uint64_t lumilang_pixel_meter_estimate_instructions(const lumilang_pixel_meter_draw_t *draw, uint32_t refreshes);
+/* One draw (`refreshes` of them), or with `meter` the whole struct, as JSON a caller may forward as it is, no newline; bytes
+ * written, 0 when `cap` is too small. A draw: raster_px, raster_calls, px and calls per kind (flat, ..., other; calls as
+ * flat_calls...), flushed_px, overdraw, vs_flushed, kernel_share, est_instr, est_frames (est_instr over 2.5 M, a C3 frame);
+ * the struct adds v, screen_px, draws, first, last, total. Ratios: three decimals. Needs LUMILANG_PIXEL_METER. */
+size_t lumilang_pixel_meter_draw_json(const lumilang_pixel_meter_draw_t *draw, uint32_t screen_px, uint32_t refreshes, char *out, size_t cap);
+size_t lumilang_pixel_meter_json(const lumilang_pixel_meter_t *meter, char *out, size_t cap);
+
 #if LUMILANG_TEST_HOOKS
 /* Test: each 3D face a ramp shades, by index, as it is shaded (UI-104). */
 extern void (*lumilang_s3_shade_hook)(unsigned face, uint16_t rgb565);

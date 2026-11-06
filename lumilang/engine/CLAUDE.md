@@ -33,7 +33,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 
 | # | layer | parts |
 |---|---|---|
-| 0 | base | `lumilang_display.inc` `lumilang_theme.inc` `lumilang_line_geom.inc` `lumilang_image_bin.inc` `lumilang_claim.inc` `lumilang_stamp.inc` |
+| 0 | base | `lumilang_display.inc` `lumilang_pixel_meter.inc` `lumilang_theme.inc` `lumilang_line_geom.inc` `lumilang_image_bin.inc` `lumilang_claim.inc` `lumilang_stamp.inc` |
 | 1 | value | `lumilang_expr.inc` `lumilang_expr_num.inc` `lumilang_expr_pool.inc` `lumilang_scope.inc` `lumilang_document.inc` `lumilang_hold.inc` `lumilang_prop.inc` `lumilang_layout.inc` `lumilang_local.inc` `lumilang_global.inc` |
 | 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_paint.inc` `lumilang_native.inc` `lumilang_arc.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_shadow.inc` `lumilang_bar.inc` `lumilang_icons.inc` `lumilang_slider.inc` `lumilang_text.inc` `lumilang_toggle.inc` `lumilang_button.inc` `lumilang_image_object.inc` |
 | 3 | look | `lumilang_style.inc` `lumilang_motion.inc` `lumilang_trigger.inc` `lumilang_look.inc` |
@@ -55,6 +55,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_internal.h` — types shared by the parts (`lumiv_t`, `ctx_t`, patch-entry and scope types, a shapes group's named values, `LUMILOG`) and the checked allocator they all use (`lumilang_malloc`); not public API.
 - `generated/lumilang_tables.h` — generated key/class tables; not edited by hand (`tools/lumilanggen.py`).
 - `lumilang_display.inc` — the display's shape, dpi and density, a millimetre in pixels (`mm_to_px`), the range a size is held to and the counters of what was held (`s_guard`); not a length read from a node (`lumilang_layout.inc`).
+- `lumilang_pixel_meter.inc` — the pixel meter: the one-line counters the drawing parts call (nothing unless LUMILANG_PIXEL_METER), the first, last and total draw it files at each refresh, and the JSON of them (`lumilang/fuzz/README.md`); not what is drawn.
 - `lumilang_expr.inc` — the expression evaluator `lumilang_expr.h` describes, and the keys one evaluation has read (`s_xr`), which `lumilang_scope.inc`'s lookup fills; not property lookup, any widget, or the maths (`lumilang_math.h`).
 - `lumilang_expr_num.inc` — the evaluator's arithmetic in Q16 fixed point: rounding, holding at 2^46, the operators and functions, the opcode kinds and rand's hash, included by `lumilang_expr.inc` after its opcode enum; not parsing.
 - `lumilang_expr_pool.inc` — the interning pool a line's point expressions share; not their desugar or evaluation.

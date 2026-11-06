@@ -430,6 +430,10 @@ static void counters_report(int nodes)
     fputs("@@COUNTERS ", stderr);
     cost_probe_print(stderr, counts);
     fputc('\n', stderr);
+#if LUMILANG_PIXEL_METER   /* the pixel meter whole, for a caller to forward as it is (lumilang_debug.h, MEA-8) */
+    static char px_json[4096];
+    if (lumilang_pixel_meter_json(lumilang_pixel_meter(), px_json, sizeof px_json)) fprintf(stderr, "@@PIXEL_METER %s\n", px_json);
+#endif
 }
 
 /* --press ID[,ID...] holds those nodes down from the first frame, the state
@@ -842,7 +846,7 @@ static void usage(void)
         "                      [--press ID[,ID...]]  (held down from the first frame)\n"
         "                      [--builds]  (@@BUILDS n on stderr: screen builds, a patch is none)\n"
         "                      [--looks]  (@@LOOKS on stderr: the looks' heap, nodes, and the frames' visits)\n"
-        "                      [--counters]  (@@COUNTERS on stderr: pixels, pool and engine counts, MEA-8)\n"
+        "                      [--counters]  (@@COUNTERS on stderr: pixels, pool and engine counts, and @@PIXEL_METER: pixels rasterised by kind, MEA-8)\n"
         "                      [--scale-text]  (@@SCALE on stderr: the numbers each scale writes)\n"
         "                      [--events]  (@@EVENT on stderr: what the document reports, a change with its number)\n"
         "                      [--epoch MS]  (the ms tick starts at MS: 4294966296 is 1 s short of its wrap)\n"

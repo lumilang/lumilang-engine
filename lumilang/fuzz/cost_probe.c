@@ -16,7 +16,8 @@
 const char *const cost_counter_names[COST_COUNTERS] = {
     "invalidated_pixels", "drawn_pixels", "frame_pixels_max", "frames", "work_units", "pool_built", "pool_peak",
     "pool_estimate", "nodes", "nodes_estimate", "layouts", "state_reads", "point_evals", "number_parses",
-    "trig_runs", "class_resolves", "class_probes", "expr_pool_probes", "scope_compiles",
+    "trig_runs", "class_resolves", "class_probes", "expr_pool_probes", "scope_compiles", "raster_pixels", "raster_calls",
+    "raster_kernel_pixels", "screen_pixels",
 };
 
 /* lv_mem_core_fuzz.c's; absent where LVGL's own allocator runs, whose high-water mark cannot be reset. */
@@ -159,6 +160,9 @@ void cost_probe_begin(void)
     if (!s_hot) s_hot_on = 0;
     if (s_hot_on) memset(s_hot, 0, HOT_SLOTS * sizeof *s_hot);
     engine_counts(s_engine_before);
+#if LUMILANG_PIXEL_METER
+    lumilang_pixel_meter_reset();
+#endif
     if (fuzz_pool_peak_reset) fuzz_pool_peak_reset();
     lv_mem_monitor_t monitor;
     lv_mem_monitor(&monitor);
@@ -188,6 +192,13 @@ void cost_probe_end(uint64_t counts[COST_COUNTERS])
     lumilang_budget_debug_estimate(&estimate, &estimate_nodes);
     counts[COST_POOL_ESTIMATE] = estimate;
     counts[COST_NODES_ESTIMATE] = (uint64_t) estimate_nodes;
+#if LUMILANG_PIXEL_METER
+    const lumilang_pixel_meter_t *meter = lumilang_pixel_meter();
+    counts[COST_RASTER_PIXELS] = meter->total.raster_px;
+    counts[COST_RASTER_CALLS] = meter->total.raster_calls;
+    counts[COST_RASTER_KERNEL_PIXELS] = meter->total.px[LUMILANG_PX_KERNEL];
+    counts[COST_SCREEN_PIXELS] = meter->screen_px;
+#endif
 }
 
 void cost_probe_print(FILE *out, const uint64_t counts[COST_COUNTERS])

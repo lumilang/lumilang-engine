@@ -307,6 +307,7 @@ static inline __attribute__((always_inline)) bool rast_pie(uint16_t *p, int32_t 
 static void rast_span_565(uint8_t *row, int32_t n, uint16_t c, lv_opa_t a, bool swap)
 {
     uint16_t *p = (uint16_t *) row;
+    PIXEL_METER_SPAN(n);
     if (rast_pie(p, n, c, a, swap)) return;
     if (a >= LV_OPA_MAX) {
         uint16_t cs = swap ? (uint16_t) ((c >> 8) | (c << 8)) : c;
@@ -333,6 +334,7 @@ static inline uint8_t rast_mix8(uint8_t f, uint8_t b, lv_opa_t a)
 /* @cost O(w) per span; w <= 800 px */
 static void rast_span_888(uint8_t *p, int32_t n, lv_color_t c, lv_opa_t a, int32_t bpp, bool alpha)
 {
+    PIXEL_METER_SPAN(n);
     if (bpp == 1) {
         uint8_t l = lv_color_luminance(c);
         for (int32_t i = 0; i < n; i++) p[i] = a >= LV_OPA_MAX ? l : rast_mix8(l, p[i], a);
@@ -376,7 +378,9 @@ static void rast_pend_flush(const rast_target_t *t)
     d.bg_color = t->color;
     d.bg_opa = p->a;
     lv_area_t r = { p->x, p->y, p->x + p->n - 1, p->y };
+    PIXEL_METER_HINT(s_pixel_meter_kind);
     lv_draw_rect(t->layer, &d, &r);
+    PIXEL_METER_UNHINT();
     p->n = 0;
 }
 
@@ -456,6 +460,7 @@ static inline __attribute__((always_inline)) void rast_span_plain(const rast_tar
         rast_span_565((uint8_t *) pixels, n, t->c16, a, swap);
         return;
     }
+    PIXEL_METER_SPAN(n);
     for (int32_t pixel = 0; pixel < n; pixel++) pixels[pixel] = a >= LV_OPA_MAX ? t->c16 : rast_mix565(t->c16, pixels[pixel], a);
 #else
     (void) t; (void) x; (void) n; (void) a;
@@ -976,6 +981,7 @@ static void rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_colo
     rast_target_t t;
     struct rast_pend pend = { 0 };
     if (box.y2 < box.y1 || !rast_target(layer, &box, color, opa, mask, &t)) return;   /* nothing of it in this pass */
+    PIXEL_METER_CALL(s_pixel_meter_kind);
     t.pend = &pend;
     if (t.whole) rast_fill_whole(&t, pt, n, snap);
     else if (!rast_fill_soft(&t, &box, pt, n, snap)) return;   /* out of memory: not drawn */

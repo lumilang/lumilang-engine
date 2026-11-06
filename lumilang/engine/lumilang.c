@@ -68,6 +68,7 @@ static const char *TAG = "lumilang";
 #pragma GCC optimize("Os")
 #endif
 #include "lumilang_display.inc"
+#include "lumilang_pixel_meter.inc"
 LUMILANG_HOT_BEGIN
 #include "lumilang_expr.inc"
 LUMILANG_HOT_END
@@ -365,6 +366,7 @@ static lumilang_err_t built_verdict(const lv_obj_t *built, int nodes, unsigned m
 static void line_frame_cb(lv_event_t *e)
 {
     (void) e;
+    pixel_meter_refresh_start(lv_event_get_target(e));
     fresh_flush();   /* a gate built outside a patch's layout */
     shapes_snap_release();   /* masks a draw outside a refresh left */
     cache_refresh_start();
@@ -378,6 +380,7 @@ static void line_frame_cb(lv_event_t *e)
 static void line_frame_ready_cb(lv_event_t *e)
 {
     (void) e;
+    pixel_meter_refresh_ready();
     shapes_snap_release();
 }
 
@@ -414,6 +417,7 @@ static void render_begin(lumilang_report_t *report, const parsed_t *parsed, bool
      * previous document is gone by now" - under the non-restorable ordering it
      * is still alive here. */
     when_memo_clear();
+    pixel_meter_begin();
     lvgl_hooks();
     /* Screen path only: a sheet drawn over the screen must keep its fast path. */
     if (record) {

@@ -70,6 +70,7 @@ static const uint8_t SHADOW_BAYER[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9
 /* @cost O(count) per call; count <= SHADOW_CHUNK */
 static void shadow_blend565(const rast_target_t *target, int32_t x, int32_t y, int32_t count, const uint8_t *alpha)
 {
+    PIXEL_METER_PX(LUMILANG_PX_KERNEL, count);
     uint16_t *pixels = (uint16_t *) (target->base + (size_t) (y - target->clip.y1) * (size_t) target->stride
                                      + (size_t) (x - target->clip.x1) * 2);
     const uint16_t color = target->c16;
@@ -141,6 +142,8 @@ static void shadow_rows(lv_layer_t *layer, const shadow_t *shadow, const lv_area
     rast_target_t target;
     struct rast_pend pending = { 0 };
     if (!rast_target(layer, area, shadow->color, LV_OPA_COVER, NULL, &target)) return;
+    PIXEL_METER_CALL(LUMILANG_PX_KERNEL);
+    PIXEL_METER_KIND(LUMILANG_PX_KERNEL);   /* the spans below are the shadow's, not a polygon's */
     target.pend = &pending;
     shadow_sweep_t sweep = { .shape = shape, .polygon = polygon };
     const int32_t width = target.clip.x2 - target.clip.x1 + 1;
@@ -160,6 +163,7 @@ static void shadow_rows(lv_layer_t *layer, const shadow_t *shadow, const lv_area
         shadow_run(&target, &sweep, y, LV_MAX(from, hidden_to + 1), to);
     }
     if (!target.bpp) rast_pend_flush(&target);
+    PIXEL_METER_KIND(LUMILANG_PX_POLY);
 }
 
 /* A box's shadow: its rounded rectangle (`radius` px, held to half the shorter side) moved by the offset, under the box's own

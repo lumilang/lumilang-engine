@@ -190,6 +190,7 @@ RENDERER = [
     "lumilang/engine/lumilang_poly_raster.inc",
     "lumilang/engine/lumilang_paint.inc",
     "lumilang/engine/lumilang_shadow.inc",
+    "lumilang/engine/lumilang_pixel_meter.inc",   # the pixel meter (MEA-8): host and wasm builds only, a board compiles none of it
     "lumilang/engine/lumilang_native.inc",
     "lumilang/engine/lumilang_arc.inc",
     "lumilang/engine/lumilang_cache.inc",

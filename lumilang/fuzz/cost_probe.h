@@ -30,6 +30,10 @@ typedef enum {
     COST_CLASS_PROBES,
     COST_EXPR_POOL_PROBES,
     COST_SCOPE_COMPILES,
+    COST_RASTER_PIXELS,        /* pixels rasterised by every draw since the document was built (lumilang_pixel_meter, lumilang_debug.h): 0 in a build without LUMILANG_PIXEL_METER */
+    COST_RASTER_CALLS,         /* the blend calls, polygon fills and kernel nodes that wrote them */
+    COST_RASTER_KERNEL_PIXELS, /* of them, the per-pixel kernels' (ramp, grain, glow, shadow): the dear ones */
+    COST_SCREEN_PIXELS,        /* the display's width x height: raster_pixels over it, per draw, is the overdraw */
     COST_COUNTERS
 } cost_counter_t;
 
