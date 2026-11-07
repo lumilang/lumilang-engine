@@ -574,3 +574,4 @@ painter's own builder.
 - `excavator_hokusai/` — an excavator's telemetry over a woodblock wave:
   boom, arm and bucket posed by expressions of three angle keys, each a
   relative drag on a handle at its joint.
+- `watch_braid/` — one watch on three dials: hour, minute and second hands that each cast a soft shadow away from the lamp, a moon phase, a date window and a battery gauge, on braided wire, engraved guilloche or a satin sunray, each as a kernel document and an esp32c3 one, plus a plasma variant whose filaments are the battery level; `NOTES.md` prices every document in instructions and frames and measures the shadows.
