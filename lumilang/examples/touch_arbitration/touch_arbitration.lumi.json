@@ -45,7 +45,7 @@
               "border-radius": "2mm",
               "while": [{ "state": "pressed", "background-color": "surface-2" }]
             },
-            "checked": { "$": "on", "eq": 1 },
+            "checked": "{on == 1}",
             "on": { "tap": "tap" },
             "children": [
               {
@@ -84,7 +84,7 @@
                     "type": "label",
                     "style": { "font": "label", "color": "muted" },
                     "width": "fill",
-                    "text": { "$": "txt" }
+                    "text": "{txt}"
                   }
                 ]
               }
@@ -110,7 +110,7 @@
                 "type": "box",
                 "class": { "param": "fill" },
                 "height": "fill",
-                "width": { "expr": "(lvl - lo) * 100 / (hi - lo) * 1%" }
+                "width": "{(lvl - lo) * 100 / (hi - lo) * 1%}"
               }
             ]
           }
@@ -148,7 +148,7 @@
             "gap": "1mm",
             "children": [
               { "type": "label", "class": "key", "width": "fill", "text": "taps" },
-              { "type": "label", "id": "r_taps", "class": "val", "text": { "$": "taps" } }
+              { "type": "label", "id": "r_taps", "class": "val", "text": "{taps}" }
             ]
           },
           {
@@ -157,7 +157,7 @@
             "gap": "1mm",
             "children": [
               { "type": "label", "class": "key", "width": "fill", "text": "last tap" },
-              { "type": "label", "id": "r_last", "class": "val", "text": { "$": "last" } }
+              { "type": "label", "id": "r_last", "class": "val", "text": "{last}" }
             ]
           },
           {
@@ -166,7 +166,7 @@
             "gap": "1mm",
             "children": [
               { "type": "label", "class": "key", "width": "fill", "text": "blind" },
-              { "type": "label", "id": "r_blind", "class": "val", "text": { "$": "blind" } }
+              { "type": "label", "id": "r_blind", "class": "val", "text": "{blind}" }
             ]
           },
           {
@@ -175,7 +175,7 @@
             "gap": "1mm",
             "children": [
               { "type": "label", "class": "key", "width": "fill", "text": "slider" },
-              { "type": "label", "id": "r_h", "class": "val", "text": { "$": "h" } }
+              { "type": "label", "id": "r_h", "class": "val", "text": "{h}" }
             ]
           },
           {
@@ -184,7 +184,7 @@
             "gap": "1mm",
             "children": [
               { "type": "label", "class": "key", "width": "fill", "text": "cover" },
-              { "type": "label", "id": "r_cov", "class": "val", "text": { "$": "cov.lvl" } }
+              { "type": "label", "id": "r_cov", "class": "val", "text": "{cov.lvl}" }
             ]
           },
           {
@@ -193,7 +193,7 @@
             "gap": "1mm",
             "children": [
               { "type": "label", "class": "key", "width": "fill", "text": "blind held" },
-              { "type": "label", "id": "r_bon", "class": "val", "text": { "$": "blind_on" } }
+              { "type": "label", "id": "r_bon", "class": "val", "text": "{blind_on}" }
             ]
           },
           {
@@ -202,7 +202,7 @@
             "gap": "1mm",
             "children": [
               { "type": "label", "class": "key", "width": "fill", "text": "slider held" },
-              { "type": "label", "id": "r_hon", "class": "val", "text": { "$": "h_on" } }
+              { "type": "label", "id": "r_hon", "class": "val", "text": "{h_on}" }
             ]
           },
           {
@@ -238,7 +238,7 @@
                 "type": "box",
                 "class": "fill",
                 "width": "fill",
-                "height": { "expr": "blind * 1%" },
+                "height": "{blind * 1%}",
                 "at": { "x": 50, "y": 100 }
               },
               {
@@ -253,7 +253,7 @@
                 "width": "14mm",
                 "height": "9mm",
                 "at": { "x": 50, "y": 50 },
-                "on": { "tap": { "set": { "taps": { "expr": "taps + 1" }, "last": "stop" } } }
+                "on": { "tap": { "set": { "taps": "{taps + 1}", "last": "stop" } } }
               }
             ]
           },
@@ -265,15 +265,13 @@
             "width": "fill",
             "height": "9mm",
             "drag": { "x": { "set": "h", "min": 0, "max": 100, "step": 1 }, "pressed": "h_on" },
-            "children": [
-              { "type": "box", "class": "fill", "width": { "expr": "h * 1%" }, "height": "fill" }
-            ]
+            "children": [{ "type": "box", "class": "fill", "width": "{h * 1%}", "height": "fill" }]
           },
           {
             "type": "box",
             "id": "tile",
             "class": "plain",
-            "on": { "tap": { "set": { "taps": { "expr": "taps + 1" }, "last": "tile" } } },
+            "on": { "tap": { "set": { "taps": "{taps + 1}", "last": "tile" } } },
             "children": [{ "type": "label", "text": "tap tile" }]
           },
           {

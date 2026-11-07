@@ -72,7 +72,7 @@
                   {
                     "type": "label",
                     "style": { "font": "numeral" },
-                    "text": { "$": "v", "step": 1 },
+                    "text": "{fixed(v, 0)}",
                     "text-align": "end",
                     "reserve": "88"
                   },
@@ -80,7 +80,7 @@
                 ],
                 "height": "hug"
               },
-              { "type": "label", "class": "note", "text": { "$": "state" } }
+              { "type": "label", "class": "note", "text": "{state}" }
             ]
           },
           {
@@ -105,7 +105,7 @@
                       {
                         "type": "label",
                         "width": "fill",
-                        "text": { "$": "at" },
+                        "text": "{at}",
                         "text-align": "center",
                         "style": { "font": "caption" }
                       },
@@ -119,7 +119,7 @@
                       {
                         "type": "label",
                         "width": "fill",
-                        "text": { "$": "temp" },
+                        "text": "{temp}",
                         "style": { "font": "caption" },
                         "text-align": "center"
                       }
@@ -157,7 +157,7 @@
                 "children": [
                   {
                     "type": "label",
-                    "text": { "$": "day" },
+                    "text": "{day}",
                     "width": "hug",
                     "reserve": "Today",
                     "when": { "round": { "width": "fill", "reserve": "Mon" } }
@@ -173,7 +173,7 @@
                     "type": "label",
                     "class": "note",
                     "width": "hug",
-                    "text": { "$": "low" },
+                    "text": "{low}",
                     "reserve": "-88°",
                     "text-align": "end"
                   },
@@ -185,10 +185,10 @@
                     "children": [
                       {
                         "type": "box",
-                        "width": { "expr": "(hi - lo) * 100 / (hi_week - lo_week) * 1%" },
+                        "width": "{(hi - lo) * 100 / (hi_week - lo_week) * 1%}",
                         "height": "2mm",
                         "at": {
-                          "x": { "expr": "((lo + hi) / 2 - lo_week) * 100 / (hi_week - lo_week)" },
+                          "x": "{((lo + hi) / 2 - lo_week) * 100 / (hi_week - lo_week)}",
                           "y": 50
                         },
                         "style": { "background-color": "warn", "border-radius": "1mm" }
@@ -199,7 +199,7 @@
                   {
                     "type": "label",
                     "width": "hug",
-                    "text": { "$": "high" },
+                    "text": "{high}",
                     "style": { "font": "label" },
                     "reserve": "-88°",
                     "text-align": "end"

@@ -27,6 +27,7 @@ import _common  # noqa: E402
 import _recipes  # noqa: E402
 from _surfaces import group as shapes, lift, repeat  # noqa: E402
 from _scene import label, wall  # noqa: E402
+from _values import calc, pick, read, template  # noqa: E402
 
 NAME = "stargazer"
 GRID = 11                               # 121 stars; the round mask trims the corners
@@ -36,10 +37,9 @@ SEED = "night * 7919"                   # one night, one sky, on every panel
 def stars():
     kind = _recipes.cell_hash(SEED, 53, 61)
     star = {"type": "box",
-            "class": {"expr": f"rand({kind}) < 0.12", "then": "star_bright",
-                      "else": {"expr": f"rand({kind}) < 0.45", "then": "star_mid", "else": "star_faint"}},
-            "width": {"expr": f"1.5 + 2 * rand({_recipes.cell_hash(SEED, 31, 7)})"},
-            "height": {"expr": f"1.5 + 2 * rand({_recipes.cell_hash(SEED, 31, 7)})"},
+            "class": pick(calc(f"rand({kind}) < 0.12"), "star_bright", pick(calc(f"rand({kind}) < 0.45"), "star_mid", "star_faint")),
+            "width": calc(f"1.5 + 2 * rand({_recipes.cell_hash(SEED, 31, 7)})"),
+            "height": calc(f"1.5 + 2 * rand({_recipes.cell_hash(SEED, 31, 7)})"),
             "hidden": _recipes.hidden_above(SEED, "cloud", 100),
             "at": _recipes.jittered_at(SEED)}
     return shapes([repeat(GRID, [repeat(GRID, [star])], "row")])
@@ -49,8 +49,8 @@ def words(key, bands_):
     """Exactly one word shows: each label hides outside its own band."""
     out = []
     for text, low, high in bands_:
-        hidden = {"expr": f"{key} < {low} || {key} >= {high}"} if low is not None and high is not None else \
-            {"expr": f"{key} >= {high}"} if low is None else {"expr": f"{key} < {low}"}
+        hidden = calc(f"{key} < {low} || {key} >= {high}") if low is not None and high is not None else \
+            calc(f"{key} >= {high}") if low is None else calc(f"{key} < {low}")
         out.append(label(text, [50, 71], cls="word", hidden=hidden))
     return out
 
@@ -72,11 +72,11 @@ def document():
                  "value": {"$": "night_pct", "min": 0, "max": 100}},
                 {"type": "image", "src": "mdi:weather-night", "alt": "moon", "tint": "muted", "width": "6mm",
                  "height": "6mm", "at": [50, 23]},
-                label([{"expr": "floor(dawn_min / 60)"}, ":", {"expr": "wrap(dawn_min, 60)", "digits": 2}], [50, 46],
+                label(template(calc("floor(dawn_min / 60)"), ":", calc("wrap(dawn_min, 60)", digits=2)), [50, 46],
                       font="numeral", color="fg"),
                 label("to sunrise", [50, 59], cls="cap"),
                 *words("cloud", (("clear", None, 25), ("some cloud", 25, 70), ("overcast", 70, None))),
-                label([{"$": "moon_illum", "step": 1}, " % moon"], [50, 80], cls="cap"),
+                label(template(read("moon_illum", step=1), " % moon"), [50, 80], cls="cap"),
             ]}
     return _common.tidy({"lumilang": 1, "id": NAME,
             "_design": {"backdrop": "lift, inverted (bg overhead, surface-1 at the rim: the horizon glow), no grain under the stars",

@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import calc, pick  # noqa: E402
 
 DIAL = "24mm"   # millimetres, so both dials are the same size on every board
 HATCH = [[49.4, 7.6], [50.2, 7.6], [50.9, 12.6], [50.1, 12.6]]   # recipe 3's polygon, percent of the group
@@ -26,9 +27,9 @@ def native():
 def repeat():
     """The value as 51 polygons and a drag box; a hatch past the value takes the track's colour."""
     hatch = {"type": "polygon", "points": HATCH,
-             "class": ["lit", {"expr": "(k*13+i)*2>v", "then": "dim"}],
-             "rotate": {"expr": "225+(k*13+i)*5.4"},   # 0 is twelve o'clock here, so 225 is the arc's 135
-             "hidden": {"expr": "k*13+i>50"}}
+             "class": ["lit", pick(calc("(k*13+i)*2>v"), "dim")],
+             "rotate": calc("225+(k*13+i)*5.4"),   # 0 is twelve o'clock here, so 225 is the arc's 135
+             "hidden": calc("k*13+i>50")}
     return {"type": "box", "width": DIAL, "height": DIAL, "children": [
         {"type": "shapes", "id": "repeat", "width": "100%", "height": "100%", "at": [50, 50], "children": [
             {"type": "repeat", "count": 4, "as": "k", "children": [{"type": "repeat", "count": 13, "children": [hatch]}]}]},

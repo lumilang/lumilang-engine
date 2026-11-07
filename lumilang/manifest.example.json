@@ -60,7 +60,7 @@
     "text_input",
     "fill_ramp",
     "fill_pattern",
-    "shadow"
+    "shadow", "inline_values"
   ],
   "fonts": [
     "caption",

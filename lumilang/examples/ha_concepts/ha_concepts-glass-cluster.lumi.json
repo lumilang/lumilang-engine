@@ -129,7 +129,7 @@
                             "type": "row",
                             "id": "cla_l",
                             "class": "g_disc",
-                            "checked": { "$": "cla.l", "eq": 1 },
+                            "checked": "{cla.l == 1}",
                             "style": {
                               "while": [
                                 {
@@ -146,19 +146,14 @@
                                 }
                               ]
                             },
-                            "on": {
-                              "tap": {
-                                "set": { "cla.l": { "expr": "1 - cla.l" } },
-                                "emit": "cla.l"
-                              }
-                            },
+                            "on": { "tap": { "set": { "cla.l": "{1 - cla.l}" }, "emit": "cla.l" } },
                             "children": [
                               {
                                 "type": "image",
                                 "src": "mdi:ceiling-light",
                                 "alt": "ceiling-light",
                                 "tint": "fg",
-                                "checked": { "$": "cla.l", "eq": 1 },
+                                "checked": "{cla.l == 1}",
                                 "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                               }
                             ]
@@ -167,7 +162,7 @@
                             "type": "row",
                             "id": "cla_f",
                             "class": "g_disc",
-                            "checked": { "$": "cla.f", "eq": 1 },
+                            "checked": "{cla.f == 1}",
                             "style": {
                               "while": [
                                 {
@@ -184,19 +179,14 @@
                                 }
                               ]
                             },
-                            "on": {
-                              "tap": {
-                                "set": { "cla.f": { "expr": "1 - cla.f" } },
-                                "emit": "cla.f"
-                              }
-                            },
+                            "on": { "tap": { "set": { "cla.f": "{1 - cla.f}" }, "emit": "cla.f" } },
                             "children": [
                               {
                                 "type": "image",
                                 "src": "mdi:fan",
                                 "alt": "fan",
                                 "tint": "fg",
-                                "checked": { "$": "cla.f", "eq": 1 },
+                                "checked": "{cla.f == 1}",
                                 "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                               }
                             ]
@@ -205,7 +195,7 @@
                             "type": "row",
                             "id": "cla_s",
                             "class": "g_disc",
-                            "checked": { "$": "cla.s", "eq": 1 },
+                            "checked": "{cla.s == 1}",
                             "style": {
                               "while": [
                                 {
@@ -222,19 +212,14 @@
                                 }
                               ]
                             },
-                            "on": {
-                              "tap": {
-                                "set": { "cla.s": { "expr": "1 - cla.s" } },
-                                "emit": "cla.s"
-                              }
-                            },
+                            "on": { "tap": { "set": { "cla.s": "{1 - cla.s}" }, "emit": "cla.s" } },
                             "children": [
                               {
                                 "type": "image",
                                 "src": "mdi:power-plug",
                                 "alt": "power-plug",
                                 "tint": "fg",
-                                "checked": { "$": "cla.s", "eq": 1 },
+                                "checked": "{cla.s == 1}",
                                 "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                               }
                             ]
@@ -243,7 +228,7 @@
                             "type": "row",
                             "id": "cla_t",
                             "class": "g_disc",
-                            "checked": { "$": "cla.t", "eq": 1 },
+                            "checked": "{cla.t == 1}",
                             "when": { "compact": { "hidden": true }, "round": { "hidden": true } },
                             "style": {
                               "while": [
@@ -261,19 +246,14 @@
                                 }
                               ]
                             },
-                            "on": {
-                              "tap": {
-                                "set": { "cla.t": { "expr": "1 - cla.t" } },
-                                "emit": "cla.t"
-                              }
-                            },
+                            "on": { "tap": { "set": { "cla.t": "{1 - cla.t}" }, "emit": "cla.t" } },
                             "children": [
                               {
                                 "type": "image",
                                 "src": "mdi:television",
                                 "alt": "television",
                                 "tint": "fg",
-                                "checked": { "$": "cla.t", "eq": 1 },
+                                "checked": "{cla.t == 1}",
                                 "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                               }
                             ]
@@ -282,7 +262,7 @@
                             "type": "row",
                             "id": "cla_k",
                             "class": "g_disc",
-                            "checked": { "$": "cla.k", "eq": 1 },
+                            "checked": "{cla.k == 1}",
                             "when": { "compact": { "hidden": true }, "round": { "hidden": true } },
                             "style": {
                               "while": [
@@ -300,19 +280,14 @@
                                 }
                               ]
                             },
-                            "on": {
-                              "tap": {
-                                "set": { "cla.k": { "expr": "1 - cla.k" } },
-                                "emit": "cla.k"
-                              }
-                            },
+                            "on": { "tap": { "set": { "cla.k": "{1 - cla.k}" }, "emit": "cla.k" } },
                             "children": [
                               {
                                 "type": "image",
                                 "src": "mdi:lamp",
                                 "alt": "lamp",
                                 "tint": "fg",
-                                "checked": { "$": "cla.k", "eq": 1 },
+                                "checked": "{cla.k == 1}",
                                 "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                               }
                             ]
@@ -351,7 +326,7 @@
                             "type": "row",
                             "id": "clb_l",
                             "class": "g_disc",
-                            "checked": { "$": "clb.l", "eq": 1 },
+                            "checked": "{clb.l == 1}",
                             "style": {
                               "while": [
                                 {
@@ -368,19 +343,14 @@
                                 }
                               ]
                             },
-                            "on": {
-                              "tap": {
-                                "set": { "clb.l": { "expr": "1 - clb.l" } },
-                                "emit": "clb.l"
-                              }
-                            },
+                            "on": { "tap": { "set": { "clb.l": "{1 - clb.l}" }, "emit": "clb.l" } },
                             "children": [
                               {
                                 "type": "image",
                                 "src": "mdi:ceiling-light",
                                 "alt": "ceiling-light",
                                 "tint": "fg",
-                                "checked": { "$": "clb.l", "eq": 1 },
+                                "checked": "{clb.l == 1}",
                                 "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                               }
                             ]
@@ -389,7 +359,7 @@
                             "type": "row",
                             "id": "clb_f",
                             "class": "g_disc",
-                            "checked": { "$": "clb.f", "eq": 1 },
+                            "checked": "{clb.f == 1}",
                             "style": {
                               "while": [
                                 {
@@ -406,19 +376,14 @@
                                 }
                               ]
                             },
-                            "on": {
-                              "tap": {
-                                "set": { "clb.f": { "expr": "1 - clb.f" } },
-                                "emit": "clb.f"
-                              }
-                            },
+                            "on": { "tap": { "set": { "clb.f": "{1 - clb.f}" }, "emit": "clb.f" } },
                             "children": [
                               {
                                 "type": "image",
                                 "src": "mdi:fan",
                                 "alt": "fan",
                                 "tint": "fg",
-                                "checked": { "$": "clb.f", "eq": 1 },
+                                "checked": "{clb.f == 1}",
                                 "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                               }
                             ]
@@ -427,7 +392,7 @@
                             "type": "row",
                             "id": "clb_s",
                             "class": "g_disc",
-                            "checked": { "$": "clb.s", "eq": 1 },
+                            "checked": "{clb.s == 1}",
                             "style": {
                               "while": [
                                 {
@@ -444,19 +409,14 @@
                                 }
                               ]
                             },
-                            "on": {
-                              "tap": {
-                                "set": { "clb.s": { "expr": "1 - clb.s" } },
-                                "emit": "clb.s"
-                              }
-                            },
+                            "on": { "tap": { "set": { "clb.s": "{1 - clb.s}" }, "emit": "clb.s" } },
                             "children": [
                               {
                                 "type": "image",
                                 "src": "mdi:power-plug",
                                 "alt": "power-plug",
                                 "tint": "fg",
-                                "checked": { "$": "clb.s", "eq": 1 },
+                                "checked": "{clb.s == 1}",
                                 "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                               }
                             ]
@@ -465,7 +425,7 @@
                             "type": "row",
                             "id": "clb_t",
                             "class": "g_disc",
-                            "checked": { "$": "clb.t", "eq": 1 },
+                            "checked": "{clb.t == 1}",
                             "when": { "compact": { "hidden": true }, "round": { "hidden": true } },
                             "style": {
                               "while": [
@@ -483,19 +443,14 @@
                                 }
                               ]
                             },
-                            "on": {
-                              "tap": {
-                                "set": { "clb.t": { "expr": "1 - clb.t" } },
-                                "emit": "clb.t"
-                              }
-                            },
+                            "on": { "tap": { "set": { "clb.t": "{1 - clb.t}" }, "emit": "clb.t" } },
                             "children": [
                               {
                                 "type": "image",
                                 "src": "mdi:television",
                                 "alt": "television",
                                 "tint": "fg",
-                                "checked": { "$": "clb.t", "eq": 1 },
+                                "checked": "{clb.t == 1}",
                                 "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                               }
                             ]
@@ -504,7 +459,7 @@
                             "type": "row",
                             "id": "clb_k",
                             "class": "g_disc",
-                            "checked": { "$": "clb.k", "eq": 1 },
+                            "checked": "{clb.k == 1}",
                             "when": { "compact": { "hidden": true }, "round": { "hidden": true } },
                             "style": {
                               "while": [
@@ -522,19 +477,14 @@
                                 }
                               ]
                             },
-                            "on": {
-                              "tap": {
-                                "set": { "clb.k": { "expr": "1 - clb.k" } },
-                                "emit": "clb.k"
-                              }
-                            },
+                            "on": { "tap": { "set": { "clb.k": "{1 - clb.k}" }, "emit": "clb.k" } },
                             "children": [
                               {
                                 "type": "image",
                                 "src": "mdi:lamp",
                                 "alt": "lamp",
                                 "tint": "fg",
-                                "checked": { "$": "clb.k", "eq": 1 },
+                                "checked": "{clb.k == 1}",
                                 "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                               }
                             ]

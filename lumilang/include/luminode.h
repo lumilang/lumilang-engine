@@ -156,9 +156,6 @@ static inline unsigned luminode_ky(const luminode_t *n) { return n->km & 0xFFu; 
 static inline void luminode_set_mt(luminode_t *n, unsigned m) { n->km = (uint16_t) ((n->km & 0xFFu) | m << 8); }
 static inline void luminode_set_ky(luminode_t *n, unsigned k) { n->km = (uint16_t) ((n->km & 0xFF00u) | k); }
 
-/* Set by the renderer: whether `{"expr": S}` under `at` is only a number. 0 no; 1 an integer, in *iv; 2 S is a plain
- * decimal, so the span of S is the number. The parser then keeps that one node and not the object around it. */
-extern int (*luminode_fold)(const char *src, unsigned len, int32_t *iv);
 
 /* Set by the renderer: whether a `points` array of [x, y] pairs, each 0-100 with at most two decimals, is kept as
  * one node plus two pairs per data node, in hundredths, instead of three nodes a pair. The array then reads as
@@ -206,6 +203,7 @@ typedef enum {
     LUMINODE_E_TOO_DEEP,
     LUMINODE_E_NOMEM,
     LUMINODE_E_DUPLICATE,   /* a member name twice in one object: readers would disagree on which one counts (SEC-7) */
+    LUMINODE_E_OLD_FORM,    /* a document's old read form, a value string now (FMT-29) */
 } luminode_err_t;
 
 /* Documents refused for a repeated member name since boot, each also a parse refusal its caller logs. @req SEC-7 */
@@ -246,6 +244,8 @@ luminode_stream_t *luminode_stream_new(void);   /* NULL: no memory */
 bool            luminode_stream_feed(luminode_stream_t *s, const char *p, size_t n);
 /* The document, or NULL with *err set. Frees the stream either way. */
 luminode_doc_t    *luminode_stream_finish(luminode_stream_t *s, luminode_err_t *err);
+/* The stream reads a document, not state: a string holding a brace is a value program (FMT-29). */
+void            luminode_stream_document(luminode_stream_t *s);
 /* Where a refusal was found: 1-based line and byte column, and byte offset;
  * the end of the input for one that ran out. All 0 when accepted. */
 typedef struct { unsigned line, col; size_t offset; } luminode_pos_t;
@@ -271,6 +271,8 @@ bool luminode_members_moved(const luminode_doc_t *was, const luminode_doc_t *now
  * only during this call and is never modified, retained or freed here. Returns
  * NULL on failure and sets *err. The caller frees the result with luminode_free(). */
 luminode_doc_t *luminode_parse(const char *text, size_t len, luminode_err_t *err);
+/* luminode_parse_at() of a document (luminode_stream_document()). @req FMT-29 */
+luminode_doc_t *luminode_parse_document_at(const char *text, size_t len, luminode_err_t *err, luminode_pos_t *at);
 luminode_doc_t *luminode_parse_at(const char *text, size_t len, luminode_err_t *err, luminode_pos_t *at);
 void         luminode_free(luminode_doc_t *d);
 

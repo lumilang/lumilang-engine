@@ -11,6 +11,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from lumilangvalues import calc  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 HARNESS = HERE / "render_harness" / "build" / "render_harness"
@@ -22,8 +24,8 @@ PLACED = {"width": 20, "height": 20}
 FEATURES = {   # name: (with it, the same without it)
     "one fractional axis": ({"width": "50.5%", "height": "50%"}, WHOLE),
     "two fractional axes": ({"width": "50.5%", "height": "50.5%"}, WHOLE),
-    "a bound percent": ({"width": {"expr": "50.5%"}, "height": "50%"}, WHOLE),
-    "two bound percents": ({"width": {"expr": "50.5%"}, "height": {"expr": "50%"}}, WHOLE),
+    "a bound percent": ({"width": calc("50.5%"), "height": "50%"}, WHOLE),
+    "two bound percents": ({"width": calc("50.5%"), "height": calc("50%")}, WHOLE),
     "at": (dict(PLACED, at=[25, 75]), PLACED),
 }
 

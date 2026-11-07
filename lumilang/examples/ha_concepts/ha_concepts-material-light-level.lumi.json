@@ -82,7 +82,7 @@
                         "type": "box",
                         "id": "lva_lv",
                         "class": "m_tile",
-                        "checked": { "$": "lva.on", "eq": 1 },
+                        "checked": "{lva.on == 1}",
                         "width": "fill",
                         "height": "fill",
                         "drag": {
@@ -101,7 +101,7 @@
                         "style": {
                           "clip": true,
                           "while": [
-                            { "$": "lva.held", "eq": 1, "border-radius": "5mm", "duration": 120 }
+                            { "state": "{lva.held == 1}", "border-radius": "5mm", "duration": 120 }
                           ]
                         },
                         "children": [
@@ -112,8 +112,8 @@
                             "at": [50, 50],
                             "points": [
                               [0, 100],
-                              [0, { "expr": "100 - lva.lvl * lva.on" }],
-                              [100, { "expr": "100 - lva.lvl * lva.on" }],
+                              [0, "{100 - lva.lvl * lva.on}"],
+                              [100, "{100 - lva.lvl * lva.on}"],
                               [100, 100]
                             ],
                             "style": { "fill-color": "light" }
@@ -131,10 +131,10 @@
                                 "type": "row",
                                 "id": "lva_pw",
                                 "class": "m_icobtn",
-                                "checked": { "$": "lva.on", "eq": 1 },
+                                "checked": "{lva.on == 1}",
                                 "on": {
                                   "tap": {
-                                    "set": { "lva.on": { "expr": "1 - lva.on" } },
+                                    "set": { "lva.on": "{1 - lva.on}" },
                                     "emit": "lva.toggle"
                                   }
                                 },
@@ -145,7 +145,7 @@
                                     "alt": "ceiling-light",
                                     "tint": "fg",
                                     "style": { "while": [{ "state": "checked", "tint": "light" }] },
-                                    "checked": { "$": "lva.on", "eq": 1 }
+                                    "checked": "{lva.on == 1}"
                                   }
                                 ]
                               },
@@ -165,11 +165,11 @@
                                     "type": "row",
                                     "gap": "0.5mm",
                                     "align": "end",
-                                    "hidden": { "$": "lva.on", "ne": 1 },
+                                    "hidden": "{lva.on != 1}",
                                     "children": [
                                       {
                                         "type": "label",
-                                        "text": { "$": "lva.lvl", "step": 1 },
+                                        "text": "{fixed(lva.lvl, 0)}",
                                         "style": { "font": "numeral", "color": "fg" }
                                       },
                                       {
@@ -183,7 +183,7 @@
                                     "type": "label",
                                     "text": "Off",
                                     "style": { "font": "title", "color": "fg" },
-                                    "hidden": { "$": "lva.on", "eq": 1 }
+                                    "hidden": "{lva.on == 1}"
                                   },
                                   {
                                     "type": "label",
@@ -218,7 +218,7 @@
                         "type": "box",
                         "id": "lvb_lv",
                         "class": "m_tile",
-                        "checked": { "$": "lvb.on", "eq": 1 },
+                        "checked": "{lvb.on == 1}",
                         "width": "fill",
                         "height": "fill",
                         "drag": {
@@ -237,7 +237,7 @@
                         "style": {
                           "clip": true,
                           "while": [
-                            { "$": "lvb.held", "eq": 1, "border-radius": "5mm", "duration": 120 }
+                            { "state": "{lvb.held == 1}", "border-radius": "5mm", "duration": 120 }
                           ]
                         },
                         "children": [
@@ -248,8 +248,8 @@
                             "at": [50, 50],
                             "points": [
                               [0, 100],
-                              [0, { "expr": "100 - lvb.lvl * lvb.on" }],
-                              [100, { "expr": "100 - lvb.lvl * lvb.on" }],
+                              [0, "{100 - lvb.lvl * lvb.on}"],
+                              [100, "{100 - lvb.lvl * lvb.on}"],
                               [100, 100]
                             ],
                             "style": { "fill-color": "light" }
@@ -267,10 +267,10 @@
                                 "type": "row",
                                 "id": "lvb_pw",
                                 "class": "m_icobtn",
-                                "checked": { "$": "lvb.on", "eq": 1 },
+                                "checked": "{lvb.on == 1}",
                                 "on": {
                                   "tap": {
-                                    "set": { "lvb.on": { "expr": "1 - lvb.on" } },
+                                    "set": { "lvb.on": "{1 - lvb.on}" },
                                     "emit": "lvb.toggle"
                                   }
                                 },
@@ -281,7 +281,7 @@
                                     "alt": "ceiling-light",
                                     "tint": "fg",
                                     "style": { "while": [{ "state": "checked", "tint": "light" }] },
-                                    "checked": { "$": "lvb.on", "eq": 1 }
+                                    "checked": "{lvb.on == 1}"
                                   }
                                 ]
                               },
@@ -301,11 +301,11 @@
                                     "type": "row",
                                     "gap": "0.5mm",
                                     "align": "end",
-                                    "hidden": { "$": "lvb.on", "ne": 1 },
+                                    "hidden": "{lvb.on != 1}",
                                     "children": [
                                       {
                                         "type": "label",
-                                        "text": { "$": "lvb.lvl", "step": 1 },
+                                        "text": "{fixed(lvb.lvl, 0)}",
                                         "style": { "font": "numeral", "color": "fg" }
                                       },
                                       {
@@ -319,7 +319,7 @@
                                     "type": "label",
                                     "text": "Off",
                                     "style": { "font": "title", "color": "fg" },
-                                    "hidden": { "$": "lvb.on", "eq": 1 }
+                                    "hidden": "{lvb.on == 1}"
                                   },
                                   {
                                     "type": "label",
@@ -354,7 +354,7 @@
                         "type": "box",
                         "id": "lvc_lv",
                         "class": "m_tile",
-                        "checked": { "$": "lvc.on", "eq": 1 },
+                        "checked": "{lvc.on == 1}",
                         "width": "fill",
                         "height": "fill",
                         "drag": {
@@ -373,7 +373,7 @@
                         "style": {
                           "clip": true,
                           "while": [
-                            { "$": "lvc.held", "eq": 1, "border-radius": "5mm", "duration": 120 }
+                            { "state": "{lvc.held == 1}", "border-radius": "5mm", "duration": 120 }
                           ]
                         },
                         "children": [
@@ -384,8 +384,8 @@
                             "at": [50, 50],
                             "points": [
                               [0, 100],
-                              [0, { "expr": "100 - lvc.lvl * lvc.on" }],
-                              [100, { "expr": "100 - lvc.lvl * lvc.on" }],
+                              [0, "{100 - lvc.lvl * lvc.on}"],
+                              [100, "{100 - lvc.lvl * lvc.on}"],
                               [100, 100]
                             ],
                             "style": { "fill-color": "light" }
@@ -403,10 +403,10 @@
                                 "type": "row",
                                 "id": "lvc_pw",
                                 "class": "m_icobtn",
-                                "checked": { "$": "lvc.on", "eq": 1 },
+                                "checked": "{lvc.on == 1}",
                                 "on": {
                                   "tap": {
-                                    "set": { "lvc.on": { "expr": "1 - lvc.on" } },
+                                    "set": { "lvc.on": "{1 - lvc.on}" },
                                     "emit": "lvc.toggle"
                                   }
                                 },
@@ -417,7 +417,7 @@
                                     "alt": "ceiling-light",
                                     "tint": "fg",
                                     "style": { "while": [{ "state": "checked", "tint": "light" }] },
-                                    "checked": { "$": "lvc.on", "eq": 1 }
+                                    "checked": "{lvc.on == 1}"
                                   }
                                 ]
                               },
@@ -437,11 +437,11 @@
                                     "type": "row",
                                     "gap": "0.5mm",
                                     "align": "end",
-                                    "hidden": { "$": "lvc.on", "ne": 1 },
+                                    "hidden": "{lvc.on != 1}",
                                     "children": [
                                       {
                                         "type": "label",
-                                        "text": { "$": "lvc.lvl", "step": 1 },
+                                        "text": "{fixed(lvc.lvl, 0)}",
                                         "style": { "font": "numeral", "color": "fg" }
                                       },
                                       {
@@ -455,7 +455,7 @@
                                     "type": "label",
                                     "text": "Off",
                                     "style": { "font": "title", "color": "fg" },
-                                    "hidden": { "$": "lvc.on", "eq": 1 }
+                                    "hidden": "{lvc.on == 1}"
                                   },
                                   {
                                     "type": "label",

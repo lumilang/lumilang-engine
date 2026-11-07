@@ -33,7 +33,7 @@ them; `-instruments` shows the four instruments alone.
   polygon turned by an expression. A polygon's own `opacity` is not drawn,
   so every glare is a solid colour.
 - **Instruments take a value, not a key.** `value` is a number or a binding
-  the instance passes (`{"$": "vol.v"}`), so the amplifier's readout shows
+  the instance passes (`"{vol.v}"`), so the amplifier's readout shows
   the volume knob's own value with no round trip.
 - **Round things stay round.** Each states both width and height per size
   class: there is no aspect ratio to state instead.

@@ -30,6 +30,8 @@ ROOT = HERE.parent
 BIN = HERE / "render_harness" / "build" / "render_harness"
 sys.path.insert(0, str(HERE))
 from displaysim import read_png  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from lumilangvalues import pick, read  # noqa: E402
 
 W, H = 320, 240
 RENDER_S = 60   # a sanitizer build of the slowest render is well inside it
@@ -132,7 +134,7 @@ def fills(r):
 
 def check_held(r, c, show):
     """A held look: in over its entry's timing, held, and out when its condition drops; a first state snaps."""
-    look = [{"$": "on", "background-color": "danger", "duration": 200, "timing-function": "linear"}]
+    look = [{"state": read("on"), "background-color": "danger", "duration": 200, "timing-function": "linear"}]
     base, red = c["surface-2"], c["danger"]
     steps = [{"on": 0}, {"on": 1}, {"on": 1}, {"on": 1}, {"on": 1}, {"on": 0}]   # on at 100, off at 500
     flip = r.state("held", steps)
@@ -157,9 +159,9 @@ def check_held(r, c, show):
 def check_layers(r, c, show):
     """Every match applies in list order; a later entry wins only what it names; leaving reverts to beneath."""
     base, red, green = c["surface-2"], c["danger"], c["ok"]
-    looks = [{"$": "a", "background-color": "danger", "duration": 200, "timing-function": "linear"},
-             {"$": "b", "background-color": "ok", "duration": 200, "timing-function": "linear"},
-             {"$": "c", "border-color": "warn"}]
+    looks = [{"state": read("a"), "background-color": "danger", "duration": 200, "timing-function": "linear"},
+             {"state": read("b"), "background-color": "ok", "duration": 200, "timing-function": "linear"},
+             {"state": read("c"), "border-color": "warn"}]
     doc = box_doc(looks)
     got = {k: r.px(doc, "--state", r.state(f"l{k}", s), "--tick", 0) for k, s in
            (("ab", {"a": 1, "b": 1, "c": 0}), ("a", {"a": 1, "b": 0, "c": 0}), ("ac", {"a": 1, "b": 0, "c": 1}))}
@@ -185,7 +187,7 @@ def check_layers(r, c, show):
         fail("layers: a switch does not pass through the box's own look")
 
 
-PULSE = [{"$": "on", "background-color": "danger", "duration": 400, "timing-function": "linear", "repeat": -1}]
+PULSE = [{"state": read("on"), "background-color": "danger", "duration": 400, "timing-function": "linear", "repeat": -1}]
 
 
 def check_loop(r, c, show):
@@ -215,7 +217,7 @@ def check_loop(r, c, show):
 
 def check_rebuild(r):
     """A rebuild mid-loop (an unrelated `hidden` the patch cannot follow) draws the same frame at the same tick."""
-    extra = [{"type": "label", "text": "x", "hidden": {"$": "gone"}}]
+    extra = [{"type": "label", "text": "x", "hidden": read("gone")}]
     rb = r.state("rb", [{"on": 1, "gone": 0}, {"on": 1, "gone": 1}])
     same = r.state("same", [{"on": 1, "gone": 0}, {"on": 1, "gone": 0}])
     for t in (450, 650):
@@ -226,7 +228,7 @@ def check_rebuild(r):
     if (r.builds(box_doc(PULSE, children=extra), "--state", rb, "--step-ms", 150, "--tick", 450) or 0) < 2:
         fail("rebuild: the `hidden` flip did build again (the check above would prove nothing)")
     # In a column sized by itself the box's own conditional class builds the box alone again (#1604, UI-15).
-    own = box_doc(PULSE, extra={"class": {"$": "gone", "eq": 1, "then": "k"}})
+    own = box_doc(PULSE, extra={"class": pick(read("gone", eq=1), "k")})
     own["classes"] = {"k": {"border-width": 0}}
     own["root"].update(width="fill", height="fill")
     for t in (450, 650):
@@ -236,7 +238,7 @@ def check_rebuild(r):
     if r.builds(own, "--state", rb, "--step-ms", 150, "--tick", 450) != 1:
         fail("rebuild: the class flip built the screen again (the check above would prove nothing)")
     # A held look mid-move across a rebuild keeps moving from where it was drawn.
-    look = [{"$": "on", "background-color": "danger", "duration": 400, "timing-function": "linear"}]
+    look = [{"state": read("on"), "background-color": "danger", "duration": 400, "timing-function": "linear"}]
     moved = r.state("mv", [{"on": 0, "gone": 0}, {"on": 1, "gone": 0}, {"on": 1, "gone": 1}])
     kept = r.state("kp", [{"on": 0, "gone": 0}, {"on": 1, "gone": 0}, {"on": 1, "gone": 0}])
     a = r.px(box_doc(look, children=extra), "--state", moved, "--step-ms", 100, "--tick", 300)
@@ -249,8 +251,8 @@ def check_tap_gate(harness):
     """A tap's `set` that flips a label's `hidden` builds and removes that label alone, out of the tap's event, and the glass is a fresh build's."""
     column = {"type": "col", "width": "fill", "height": "fill", "gap": 4, "children": [
         {"type": "button", "id": "b", "text": "go", "width": "20mm", "height": "10mm", "on": {"tap": {"set": {"gone": 1}}}},
-        {"type": "label", "id": "in", "text": "hello", "hidden": {"$": "gone", "eq": 0}},
-        {"type": "label", "id": "out", "text": "bye", "hidden": {"$": "gone", "eq": 1}}]}
+        {"type": "label", "id": "in", "text": "hello", "hidden": read("gone", eq=0)},
+        {"type": "label", "id": "out", "text": "bye", "hidden": read("gone", eq=1)}]}
     doc = {"lumilang": 1, "id": "tap_gate", "root": column}
     before, after = harness.state("tg0", [{"gone": 0}]), harness.state("tg1", [{"gone": 1}])
     if harness.builds(doc, "--state", before, "--tap", "b@100", "--tick", 400) != 1:
@@ -263,7 +265,7 @@ def check_tap_gate(harness):
 def check_counted(r, c, show):
     """A count plays its passes, then holds where the last ended; a return mid-revert goes on forward."""
     base, red = c["surface-2"], c["danger"]
-    three = [{"$": "on", "background-color": "danger", "duration": 200, "timing-function": "linear", "repeat": 3}]
+    three = [{"state": read("on"), "background-color": "danger", "duration": 200, "timing-function": "linear", "repeat": 3}]
     on = r.state("c-on", {"on": 1})
     seq = {t: r.px(box_doc(three), "--state", on, "--tick", t) for t in (100, 210, 500, 700, 1000)}
     if show:
@@ -305,8 +307,7 @@ def check_per_property(r, c):
     """An entry's properties keep their own timing: scale snaps while the colour fades."""
     base, red = c["surface-2"], c["danger"]
     page = r.px(box_doc(), at=(W - 2, H - 2))
-    look = [{"$": "on", "scale": {"to": 50, "duration": 0}, "background-color": "danger", "duration": 400,
-             "timing-function": "linear"}]
+    look = [{"state": read("on"), "scale": {"to": 50, "duration": 0}, "background-color": "danger", "duration": 400, "timing-function": "linear"}]
     flip = r.state("pp", [{"on": 0}, {"on": 1}])
     corner = r.px(box_doc(look), "--state", flip, "--step-ms", 100, "--tick", 110, at=CORNER)
     fill = r.px(box_doc(look), "--state", flip, "--step-ms", 100, "--tick", 300, at=(76, 76))
@@ -345,9 +346,9 @@ def check_pressed(r, c):
 
 def check_classes(r, c):
     """A class's entries come first, in `class` order, then the node's own."""
-    doc = box_doc([{"$": "on", "background-color": "ok"}], extra={"class": ["k1", "k2"]})
-    doc["classes"] = {"k1": {"while": [{"$": "on", "background-color": "warn"}]},
-                      "k2": {"while": [{"$": "on", "background-color": "danger"}, {"$": "x", "background-color": "accent"}]}}
+    doc = box_doc([{"state": read("on"), "background-color": "ok"}], extra={"class": ["k1", "k2"]})
+    doc["classes"] = {"k1": {"while": [{"state": read("on"), "background-color": "warn"}]},
+                      "k2": {"while": [{"state": read("on"), "background-color": "danger"}, {"state": read("x"), "background-color": "accent"}]}}
     got = r.px(doc, "--state", r.state("cls", {"on": 1, "x": 1}), "--tick", 0)
     if not near(got, c["ok"]):
         fail(f"classes: the node's own entries layer over its classes': {got}")
@@ -383,7 +384,7 @@ def check_on_rebuild_hold_change(r, c, seq):
     base, red = c["surface-2"], c["danger"]
     rebuilt = box_doc(extra={"on": {"tap": {"set": {"gone": 1}, "background-color": "danger", "duration": 200,
                                             "timing-function": "linear"}}},
-                      children=[{"type": "label", "id": "lx", "text": "x", "hidden": {"$": "gone"}}])
+                      children=[{"type": "label", "id": "lx", "text": "x", "hidden": read("gone")}])
     st = r.state("g0", {"gone": 0})
     if (r.builds(rebuilt, "--state", st, "--tap", "b@100", "--tick", 200) or 0) < 2:
         fail("tap: the tap's `set` builds the screen again (else the next check proves nothing)")
@@ -407,7 +408,7 @@ def check_on_rebuild_hold_change(r, c, seq):
     if not near(r.px(up, "--state", r.state("first", {"v": 5}), "--tick", 100), base):
         fail("on.change: the document's first state is not a change")
     # A one-shot layers over the node's held looks, and hands the property back to them.
-    over = box_doc([{"$": "on", "background-color": "ok"}],
+    over = box_doc([{"state": read("on"), "background-color": "ok"}],
                    extra={"on": {"tap": {"emit": "b.go", "background-color": "danger", "duration": 200}}})
     if not near(r.px(over, "--state", r.state("ov", {"on": 1}), "--tap", "b@100", "--tick", 700), c["ok"]):
         fail("on: after a one-shot the held look beneath it is back")
@@ -437,7 +438,7 @@ def check_many(r, c):
 
 def check_unknown_repeat(r, c):
     """A repeat that is not an integer is named and read as none: a held look, never a silent count of 1."""
-    bad = [{"$": "on", "background-color": "danger", "duration": 200, "repeat": "alternate"}]
+    bad = [{"state": read("on"), "background-color": "danger", "duration": 200, "repeat": "alternate"}]
     got = r.px(box_doc(bad), "--state", r.state("ur", {"on": 1}), "--tick", 1000)
     if not near(got, c["danger"]) or "repeat" not in r.err:
         fail(f"unknown repeat: logged, and the look held: {got} {r.err.strip()[-160:]}")
@@ -465,8 +466,7 @@ def check_transform(r):
     on = r.state("t-on", {"on": 1})
     fan = {"lumilang": 1, "id": "fan", "root": {"type": "col", "padding": "3mm", "children": [
         {"type": "image", "id": "f", "src": "pause", "alt": "fan", "width": "8mm", "height": "8mm",
-         "while": [{"$": "on", "rotate": {"from": 0, "to": 360}, "duration": 1000, "timing-function": "linear",
-                    "repeat": -1, "alternate": False}]}]}}
+         "while": [{"state": read("on"), "rotate": {"from": 0, "to": 360}, "duration": 1000, "timing-function": "linear", "repeat": -1, "alternate": False}]}]}}
     turn = {t: r.png(fan, "--state", on, "--tick", t).read_bytes() for t in (0, 250, 1000)}
     if turn[250] == turn[0] or turn[1000] != turn[0]:
         fail("rotate on an image: a quarter turned at 250 ms, home again at 1000 ms")
@@ -482,7 +482,7 @@ def check_transform(r):
     tri = {"lumilang": 1, "id": "tri", "root": {"type": "col", "padding": "8mm", "children": [
         {"type": "polygon", "id": "p", "width": "16mm", "height": "16mm", "style": {"fill-color": "accent"},
          "points": [[50, 0], [100, 100], [0, 100]],
-         "while": [{"$": "on", "rotate": 45, "duration": 0}]}]}}
+         "while": [{"state": read("on"), "rotate": 45, "duration": 0}]}]}}
     lit = read_png(r.png(tri, "--state", on, "--tick", 100))[2]
     accent = r.px({"lumilang": 1, "id": "a", "root": {"type": "box", "width": "fill", "height": "fill",
                                                    "style": {"background-color": "accent"}}}, at=(10, 10))
@@ -492,7 +492,7 @@ def check_transform(r):
     if not outside:
         fail("rotate on a polygon: turned 45 degrees, a corner reaches past its box and is drawn there")
     # #1163 review 7: an overshoot dropped past its end moves back from where it is, never scaled to nothing.
-    bounce = [{"$": "on", "scale": 50, "duration": 400, "timing-function": "overshoot", "repeat": 1}]
+    bounce = [{"state": read("on"), "scale": 50, "duration": 400, "timing-function": "overshoot", "repeat": 1}]
     fill = r.px(box_doc(), at=(76, 76))
     for d in (700, 740):
         got = r.px(box_doc(bounce), "--state", r.state(f"ov{d}", [{"on": 1}, {"on": 0}]), "--step-ms", d,
@@ -530,8 +530,8 @@ def same(r, doc, a, b, what):
 def check_swap(r, show):
     """Content a condition picks fades through on its one object over the state role
     (180 ms), patched in place: out by the midpoint, the other content lands, back in."""
-    word = {"type": "label", "id": "w", "text": {"$": "on", "then": "ON", "else": "OFF"}, "style": {"font": "display"}}
-    icon = {"type": "image", "id": "i", "src": {"$": "on", "then": "pause", "else": "play"}, "alt": "play",
+    word = {"type": "label", "id": "w", "text": pick(read("on"), "ON", "OFF"), "style": {"font": "display"}}
+    icon = {"type": "image", "id": "i", "src": pick(read("on"), "pause", "play"), "alt": "play",
             "width": "12mm", "height": "12mm"}
     for name, node in (("word", word), ("icon", icon)):
         doc = one(node)
@@ -555,7 +555,7 @@ def check_swap(r, show):
             fail(f"{name}: a swap adds no LVGL object")
         if r.builds(doc, "--state", flip, "--step-ms", 100, "--tick", 400) != 1:
             fail(f"{name}: a pick that flips is patched in place, never built again")
-    reading = one({"type": "label", "id": "v", "text": {"$": "v"}, "style": {"font": "display"}})
+    reading = one({"type": "label", "id": "v", "text": read("v"), "style": {"font": "display"}})
     same(r, reading, ("--state", r.state("v12", [{"v": 1}, {"v": 2}]), "--step-ms", 100, "--tick", 101),
          ("--state", r.state("v2", {"v": 2}), "--tick", 101), "a bound reading snaps: the new value is on the first frame")
     # Flipped back 40 ms into a swap, the word never on glass stays unseen.
@@ -572,10 +572,10 @@ def check_swap(r, show):
     # To a link, a placeholder or a bound branch it cuts.
     for name, other in (("link", "https://ha.local/api/c/a"), ("placeholder", "nope")):
         d = one({"type": "image", "id": "i", "alt": "x", "width": "12mm", "height": "12mm",
-                 "src": {"$": "on", "then": "pause", "else": other}})
+                 "src": pick(read("on"), "pause", other)})
         same(r, d, ("--state", r.state(f"c{name}", [{"on": 1}, {"on": 0}]), "--step-ms", 100, "--tick", 101),
              ("--state", r.state(f"c{name}0", {"on": 0}), "--tick", 101), f"pick to a {name}: cuts, no fade")
-    bound = one({"type": "label", "id": "w", "text": {"$": "on", "then": {"$": "word"}, "else": "OFF"}})
+    bound = one({"type": "label", "id": "w", "text": pick(read("on"), read("word"), "OFF")})
     same(r, bound, ("--state", r.state("cw", [{"on": 0, "word": "YES"}, {"on": 1, "word": "YES"}]), "--step-ms", 100,
                     "--tick", 101), ("--state", r.state("cw1", {"on": 1, "word": "YES"}), "--tick", 101),
          "a pick whose branch is a binding: cuts")
@@ -584,7 +584,7 @@ def check_swap(r, show):
 def check_fill_opaque(run, colours):
     """A look's fill on a node with no paint of its own is opaque; one stating its opacity, or a node with a fill, keeps that."""
     def bare(look, style=None):
-        node = {"type": "box", "id": "b", "width": "20mm", "height": "20mm", "while": [dict({"$": "on", "background-color": "danger"}, **look)]}
+        node = {"type": "box", "id": "b", "width": "20mm", "height": "20mm", "while": [dict({"state": read("on"), "background-color": "danger"}, **look)]}
         return one(dict(node, style=style) if style else node)
     on = run.state("fo-on", {"on": 1})
     page = run.px(one({"type": "box", "id": "b", "width": "20mm", "height": "20mm"}))
@@ -604,8 +604,8 @@ def check_grey(show):
     from render_test_util import clock_faces_render_binary, render_raw  # noqa: E402
     exe = clock_faces_render_binary(ROOT, f"{W}x{H}")
     tmp = Path(tempfile.mkdtemp())
-    held = [{"$": "on", "background-color": "danger", "duration": 400}]
-    counted = [{"$": "on", "background-color": "danger", "duration": 400, "repeat": 2}]
+    held = [{"state": read("on"), "background-color": "danger", "duration": 400}]
+    counted = [{"state": read("on"), "background-color": "danger", "duration": 400, "repeat": 2}]
     tap = {"on": {"change": {"$": "on", "background-color": "danger", "duration": 400}}}
     docs = {name: d for name, d in (
         ("held", box_doc(held)), ("counted", box_doc(counted)), ("loop", box_doc(PULSE)),

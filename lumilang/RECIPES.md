@@ -92,7 +92,7 @@ settling fill) are not here: no screen using one was accepted, so none has a dem
 1. **A `box` has no `rotate` and no usable `fill-color` for an oriented mark inside a `shapes` group.** A tilted
    instance is a `polygon`, never a box; a box only ever draws upright.
 2. **A percentage `width`/`height` inside a `shapes` group is not a literal `"N%"` string.** Size a cell with
-   `{"expr": "N * 1%"}` - the literal form that works on an ordinary layout node draws nothing inside `shapes`.
+   `"{N * 1%}"` - the literal form that works on an ordinary layout node draws nothing inside `shapes`.
 3. **A `repeat` cannot nest three deep** (SPEC.md "F112: not drawn"). A two-level fern (branches off branches) is
    one flat repeat of independently-grown branches, each with its own literal zigzag from a handful of rand()
    calls.

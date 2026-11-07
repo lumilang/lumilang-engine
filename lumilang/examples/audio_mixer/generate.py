@@ -15,10 +15,11 @@ EXAMPLES = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(EXAMPLES))
 from _common import knob_drag, main  # noqa: E402
 from _meter import vu_meter  # noqa: E402
+from _values import calc  # noqa: E402
 
 F_LO, F_HI = -60, 10
 # `xf` runs -50 (A) to 50 (B). A: full up to the middle, fading out towards B; B the mirror.
-XFADE = {"a": {"expr": "-0.8 * max(xf, 0)"}, "b": {"expr": "0.8 * min(xf, 0)"}}
+XFADE = {"a": calc("-0.8 * max(xf, 0)"), "b": calc("0.8 * min(xf, 0)")}
 
 COMPACT_HIDES = {"compact": {"hidden": True}}
 # A knob's travel in degrees, centred on twelve o'clock (270): the drag, the scale and the turn all read it.
@@ -39,16 +40,16 @@ def knob():
     teeth = [{"radius": 41 if k % 2 else 35, "angle": k * 22.5} for k in range(16)]
     skirt = {"_doc": "One 8-tooth star as 16 points, radius alternating 35/41 every 22.5 degrees. Two overlapped stars "
                      "would look the same and cost each of the eight instances ~1 KB of heap.",
-             "type": "polygon", "points": teeth, "rotate": {"expr": "turn"}, "style": {"fill-color": "surface-3"}}
+             "type": "polygon", "points": teeth, "rotate": calc("turn"), "style": {"fill-color": "surface-3"}}
     cap = {"type": "box", "width": "62%", "height": "62%",
            "style": {"border-radius": 256, "background-color": "surface-2", "gradient-to": "surface-1",
                      "gradient-direction": "to-bottom", "border-width": 1, "border-color": "outline"}}
-    pointer = {"type": "line", "points": [[50, 8], [50, 42]], "rotate": {"expr": "turn"},
+    pointer = {"type": "line", "points": [[50, 8], [50, 42]], "rotate": calc("turn"),
                "style": {"stroke-color": "accent", "stroke-width": "0.4mm"}}
-    dial = {"type": "shapes", "width": "fill", "height": "fill",
-            "binding": {"turn": {"_doc": "Degrees from twelve o'clock, -150..150: v's share of lo..hi over the 300 degree "
-                                         "travel, less half of it. The skirt and the pointer rotate by it.",
-                                 "expr": f"(v - lo) * {TRAVEL} / (hi - lo) - {TRAVEL // 2}"}},
+    dial = {"_doc": "`turn`: degrees from twelve o'clock, -150..150: v's share of lo..hi over the 300 degree "
+                    "travel, less half of it. The skirt and the pointer rotate by it.",
+            "type": "shapes", "width": "fill", "height": "fill",
+            "binding": {"turn": calc(f"(v - lo) * {TRAVEL} / (hi - lo) - {TRAVEL // 2}")},
             "children": [skirt, cap, pointer]}
     scale = {"_doc": "Eleven fixed marks in one widget. A bolder min/centre/max line cost 3 KB of heap and 3 KB of pool.",
              "type": "line", "width": "fill", "height": "fill", "style": {"stroke-color": "muted", "stroke-width": 1},
@@ -82,7 +83,7 @@ def fader():
 
 
 def channel_strip():
-    level = {"expr": "fader.v + gain.v / 4 + xfade + /master.v"}
+    level = calc("fader.v + gain.v / 4 + xfade + /master.v")
     root = {"type": "col", "class": "strip", "height": "fill", "gap": "1mm", "align": "center", "children": [
         {"type": "label", "class": "name", "width": "fill", "text": {"param": "label"}},
         # on a compact panel the knobs give their room to the fader and meter
@@ -94,8 +95,8 @@ def channel_strip():
 
 
 def master():
-    a, b = XFADE["a"]["expr"], XFADE["b"]["expr"]
-    mix = {"expr": f"master.v + max(max(ch1.fader.v, ch2.fader.v) - {a[1:]}, max(ch3.fader.v, ch4.fader.v) + {b})"}
+    a, b = XFADE["a"].expr, XFADE["b"].expr
+    mix = calc(f"master.v + max(max(ch1.fader.v, ch2.fader.v) - {a[1:]}, max(ch3.fader.v, ch4.fader.v) + {b})")
     return {"type": "col", "class": "strip", "height": "fill", "grow": 1, "gap": "1mm", "align": "center", "children": [
         {"type": "label", "class": "name", "width": "fill", "text": "MASTER"},
         {"type": "row", "height": "fill", "gap": "1mm", "justify": "center", "children": [

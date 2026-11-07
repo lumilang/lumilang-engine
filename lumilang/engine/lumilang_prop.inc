@@ -42,7 +42,7 @@ static lumiv_t patched(const ctx_t *c, lumiv_t obj, int key)
 static bool truthy(const ctx_t *c, lumiv_t v);
 static bool bound_group(const ctx_t *c, lumiv_t v, double *out);
 
-/* A conditional class: `$` or, since UI-59, `expr`. */
+/* A watched value: `$` or `expr`, a value string among them. */
 LUMILANG_HOT static bool is_cond_ref(lumiv_t ref)
 {
     return lumiv_is_obj(ref) && (lumiv_ok(lumiv_get(ref, LUMIK__)) || lumiv_is_expr_binding(ref));
@@ -65,24 +65,11 @@ static void flatten_ref(ctx_t *c, lumiv_t ref, uint16_t *out, int *n, int depth)
     if (lumiv_is_str(ref)) {
         unsigned len = 0;
         const char *nm = lumiv_span(ref, &len);
-        lumiv_t st = class_named(c, ref);
-        if (!lumiv_ok(st)) {
-            LUMILOG(W, 49, "style '%.*s' is not in the document", (int) len, nm);
-            return;
-        }
-        if (*n >= LUMILANG_NODE_CLASSES) {
-            LUMILOG(W, 50, "'%.*s' is past the %d classes one node may name; "
-                          "it is not applied", (int) len, nm, LUMILANG_NODE_CLASSES);
-            return;
-        }
-        out[(*n)++] = st.h;
+        class_put(class_named(c, ref), nm, len, out, n);
     } else if (lumiv_is_arr(ref)) {
         LUMIV_FOREACH(r, ref) flatten_ref(c, r, out, n, depth + 1);
-    } else if (is_cond_ref(ref)) {
-        bool t = truthy(c, ref);
-        c->cls_picks = c->cls_picks & 0x8000u ? 0 : (uint16_t) (c->cls_picks << 1 | t);
-        lumiv_t branch = lumiv_get(ref, t ? LUMIK_THEN : LUMIK_ELSE);
-        if (lumiv_ok(branch)) flatten_ref(c, branch, out, n, depth + 1);
+    } else if (value_is(ref)) {   /* a value string names the class, its pick as picks_of() folds it @req FMT-29 */
+        c->cls_picks = (uint16_t) ((c->cls_picks * 33u ^ value_class(c, ref, out, n).h) | 1u);
     }
 }
 
@@ -97,12 +84,7 @@ LUMILANG_HOT static uint16_t picks_of(ctx_t *c, lumiv_t ref, uint16_t sig, int d
         LUMIV_FOREACH(r, ref) sig = picks_of(c, r, sig, depth + 1);
         return sig;
     }
-    if (!is_cond_ref(ref)) return sig;
-    if (sig & 0x8000u) return 0;
-    bool t = truthy(c, ref);
-    lumiv_t branch = lumiv_get(ref, t ? LUMIK_THEN : LUMIK_ELSE);
-    sig = (uint16_t) (sig << 1 | t);
-    return lumiv_ok(branch) ? picks_of(c, branch, sig, depth + 1) : sig;
+    return value_is(ref) ? (uint16_t) ((sig * 33u ^ value_class_sig(c, ref)) | 1u) : sig;   /* a value names the class */
 }
 
 /* resolve_node_classes()'s `class`, as picks_of() answers it. */
@@ -145,6 +127,21 @@ static int repaint_bits(lumiv_t st, bool only)
     return bits;
 }
 
+/* pick_bits()'s fold over the names a class value can give. */
+typedef struct { ctx_t *c; lumiv_t v; int bits, every; bool past; } pick_names_t;
+
+/* @cost O(keys) per name; keys = a styles object's names */
+static bool pick_name_bits(void *user, const char *name, unsigned len)
+{
+    pick_names_t *p = user;
+    lumiv_t style = len ? class_by_name(p->c, p->v, name, len) : lumiv_none();
+    int bits = lumiv_ok(style) ? repaint_bits(style, true) : 0;
+    p->past |= bits < 0;
+    p->bits |= bits;
+    p->every &= bits;
+    return bits >= 0;
+}
+
 /* What every class `reference` can name, down both branches of each condition, states; -1 past paint. `*every`: what
  * each way it resolves states. */
 /* @cost O(cls) per call; cls <= 8 a node's classes (LUMILANG_NODE_CLASSES), each branch walked once */
@@ -165,15 +162,11 @@ static int pick_bits(ctx_t *context, lumiv_t reference, int depth, int *every)
             bits |= named_bits;
             *every |= each;
         }
-    } else if (is_cond_ref(reference)) {
-        *every = -1;
-        for (int branch = 0; branch < 2; branch++) {
-            lumiv_t chosen = lumiv_get(reference, branch ? LUMIK_ELSE : LUMIK_THEN);
-            int chosen_bits = lumiv_ok(chosen) ? pick_bits(context, chosen, depth + 1, &each) : (each = 0);
-            if (chosen_bits < 0) return -1;
-            bits |= chosen_bits;
-            *every &= each;
-        }
+    } else if (value_is(reference)) {   /* a pick between names written out: each name's, as a branch's @req FMT-29 */
+        pick_names_t names = { context, reference, 0, -1, false };
+        if (!value_names_each(context, reference, pick_name_bits, &names) || names.past) return -1;
+        *every = names.every;
+        return names.bits;
     }
     return bits;
 }
@@ -406,68 +399,30 @@ static lumiv_t P(ctx_t *c, lumiv_t node, int key)
     return lumiv_none();
 }
 
-/* A literal or a {"$": key} binding; a "." key reads the `each` item, and
- * outside a template resolves to nothing, logged as a document error; a key
- * naming an entry of the enclosing repeat's `binding` reads its array at `i`.
- * WHERE THE TWO DOCUMENTS MEET: every lookup returns a node of the STATE.
- * @req DEV-3 @req UI-51 */
-/* @cost O(keys) per call; keys = a state object's names (turntable 22) */
-static lumiv_t bound(const ctx_t *c, lumiv_t v)
-{
-    if (!lumiv_is_obj(v)) return v;
-    lumiv_t key = lumiv_get(v, LUMIK__);
-    if (!lumiv_is_str(key)) return v;
-    unsigned len = 0;
-    const char *k = lumiv_span(key, &len);
-    if (len && k[0] == '.') {
-        if (!lumiv_ok(c->scope)) {
-            LUMILOG(W, 51, "binding '%.*s' outside an each: nothing to read",
-                     (int) len, k);
-            return lumiv_none();
-        }
-        return lumiv_get_name(c->scope, k + 1, len - 1);
-    }
-    lumiv_t entry, el = ctx_binding_el(c, k, len, &entry);
-    double bound_value;
-    if (lumiv_ok(entry)) return el;   /* absent -> caller keeps its default */
-    return lumis_state(c->state, c->scopes, v.s, k, len, ctx_group_local(c, v.s) && group_bind_lookup(c, k, len, &bound_value));
-}
-
 /* A flag's value: a `$` binding or an `expr`, then its comparison if it has one. */
 /* @cost O(texts + instr) per eval; texts as expr_compiled, instr <= 64 */
 LUMILANG_HOT static bool truthy(const ctx_t *c, lumiv_t v)
 {
     if (lumiv_is_bool(v)) return lumiv_is_true(v);
     if (!lumiv_is_obj(v)) return false;
-    double n = 0;
-    bool known;
-    if (lumiv_is_expr_binding(v)) {
-        known = expr_binding_eval(c, v, repeat_i_of(c), repeat_total_of(c), &n, NULL);
-    } else {
-        lumiv_t val = bound(c, v);
-        known = read_as_number(val);
-        n = known ? lumiv_dbl(val) : 0;
+    if (value_is(v)) return value_flag(c, v);   /* @req FMT-29 */
+    if (lumiv_is_expr_binding(v)) {   /* an `expr` object: false while a key it reads is absent */
+        float number = 0.0f;
+        return value_number(c, v, repeat_i_of(c), repeat_total_of(c), &number, NULL) && number_nonzero(number);
     }
+    lumiv_t val = bound(c, v);
+    bool known = read_as_number(val);
+    double n = known ? lumiv_dbl(val) : 0;
     if (bound_group(c, v, &n)) known = true;
-    if (!known) n = 0;
-    lumiv_t t;
-    if (lumiv_ok(t = lumiv_get(v, LUMIK_EQ))) return n == lumiv_dbl(t);
-    if (lumiv_ok(t = lumiv_get(v, LUMIK_NE))) return n != lumiv_dbl(t);
-    if (lumiv_ok(t = lumiv_get(v, LUMIK_GT))) return n >  lumiv_dbl(t);
-    if (lumiv_ok(t = lumiv_get(v, LUMIK_LT))) return n <  lumiv_dbl(t);
-    if (lumiv_ok(t = lumiv_get(v, LUMIK_GE))) return n >= lumiv_dbl(t);
-    if (lumiv_ok(t = lumiv_get(v, LUMIK_LE))) return n <= lumiv_dbl(t);
-    return known && n != 0;
+    return known && n != 0;   /* a compare is a value string: "{x == 0}" */
 }
 
 /* Whether an `expr` binding reads the state (or `tick`), so a patch must re-read it. */
 /* @cost O(texts + instr) per call; as truthy */
 static bool expr_reads(const ctx_t *c, lumiv_t v)
 {
-    double r;
-    bool reads = false;
-    if (lumiv_is_expr_binding(v)) expr_binding_eval(c, v, repeat_i_of(c), repeat_total_of(c), &r, &reads);
-    return reads;
+    if (value_is(v) || lumiv_is_expr_binding(v)) return value_string_reads(c, v);
+    return false;
 }
 
 /* A `line`'s tick/resize re-evaluation
@@ -477,22 +432,17 @@ static bool expr_reads(const ctx_t *c, lumiv_t v)
  * binding name read 0 on every frame once another point used `progress` or
  * a geometry name. @req UI-43 @req UI-51 */
 /* @cost O(names) per read; names = state names (turntable 22), as lumiv_get_name and lumis_state_num */
-static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
-                                      const char *name, unsigned len, bool *found)
+static bool lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i, const char *name, unsigned len, float *out)
 {
     const luminode_doc_t *live = live_state_doc();
     lumiv_t state = live ? lumiv_of(live, luminode_root(live)) : lumiv_none();
     bool local = false;
-    *found = false;
-    if (!s_scopes_owned) return 0.0;   /* no screen: nothing to read */
+    if (!s_scopes_owned) return false;   /* no screen: nothing to read */
     if (lumiv_ok(binding)) {
-        double v = repeat_binding_lookup(binding, repeat_i, state, s_scopes_owned, name, len, found);
-        if (*found) return v;
+        if (repeat_binding_number(binding, repeat_i, state, s_scopes_owned, name, len, out)) return true;
         local = lumiv_ok(lumiv_get_name(binding, name, len));
     }
-    double v;
-    *found = lumis_state_num(state, s_scopes_owned, binding.s, name, len, local, NULL, &v);
-    return v;
+    return lumis_state_num(state, s_scopes_owned, binding.s, name, len, local, NULL, out);
 }
 
 /* ----------------------------------------- a state change, patched in ----- */
@@ -542,7 +492,6 @@ typedef enum {
     LUMIP_SHAPES,      /* a `shapes` group, updated as one, @req UI-59          */
     LUMIP_IMAGE,       /* an image's bound `src`; anim_target holds `alt`, or in a repeat its instance and `alt` rides on the widget (alt_carrier), @req UI-60 */
     LUMIP_TINT,        /* an image's bound or conditional `tint`, @req UI-60 */
-    LUMIP_PICK,        /* a label's `text` or an image's `src` a condition picks, faded in place, @req UI-66 */
     LUMIP_REPAINT,     /* a node's paint-only class pick, painted again in place; binding: the node, anim_target: its picks, @req UI-92 */
     LUMIP_INPUT,       /* a text field's bound `value`, shown while nobody types, @req UI-106 */
     LUMIP_LIST,        /* an `each` whose rows read only their item: kept, or its rows realised again when its array moved; structural when it is no array, @req DEV-3 */
@@ -556,6 +505,7 @@ typedef enum {
 #define LUMIP_SNAP     2u   /* `motion: {"kind": "none"}` - this value never eases */
 #define LUMIP_GATED    4u   /* a COND anchoring a gate (`gate`): its subtree's entries are the gate's, @req UI-15 */
 #define LUMIP_DIRTY    8u   /* a gate whose COND moved: the patch pass builds it again */
+#define LUMIP_NAMED    LUMIP_SNAP   /* a COND: a class value, the style it picked in anim_target's top half, @req UI-59 */
 
 /* Twelve bytes on the target, held there by the CAP-3 ratchet. */
 typedef struct {
@@ -822,13 +772,12 @@ static bool s_lumip_describes_screen;
 
 /* Whether `v` reads the STATE rather than a literal or a `.item`. The one
  * predicate deciding what is recorded, and the same question bound() asks. */
+/* @cost O(len + params) per call; as binding_key */
 LUMILANG_HOT static bool state_binding(lumiv_t v)
 {
-    if (!lumiv_is_obj(v)) return false;
-    lumiv_t k = lumiv_get(v, LUMIK__);
-    unsigned len = 0;
-    const char *p = lumiv_span(k, &len);
-    return lumiv_is_str(k) && len > 0 && p[0] != '.';
+    unsigned len;
+    const char *p = binding_key(v, &len);
+    return p && len > 0 && p[0] != '.';
 }
 
 /* state_binding() plus its EXPR-arm sibling (lumilang_internal.h) - the one
@@ -837,6 +786,7 @@ LUMILANG_HOT static bool state_binding(lumiv_t v)
  * state_binding() call site needs this: the schema scopes the `expr` arm to
  * $defs/bound_size alone, so `text`/`value`/`hidden`/`disabled`/`on.*.emit`
  * never see this shape and stay on state_binding() unchanged. @req UI-41 */
+/* @cost O(len + params) per call; as state_binding */
 static bool h_binding(lumiv_t v)
 {
     return state_binding(v) || lumiv_is_expr_binding(v);
@@ -855,19 +805,10 @@ static bool repeat_bound(const ctx_t *c, lumiv_t v)
 {
     if (lumiv_is_expr_binding(v)) return c->in_repeat;
     unsigned len = 0;
-    const char *k = state_binding(v) ? lumiv_span(lumiv_get(v, LUMIK__), &len) : NULL;
+    const char *k = state_binding(v) ? binding_key(v, &len) : NULL;
     lumiv_t entry;
     ctx_binding_el(c, k, len, &entry);
     return lumiv_ok(entry);
-}
-
-/* repeat_bound() of a recorded binding: a text list reads a repeat's index or `binding` when a part does. @req UI-132 */
-/* @cost O(8 x keys) per call; parts <= TEXT_LIST_PARTS (8), keys <= 48 (repeat_bound's); bounded: a constant number of parts, repeat_bound() reads one name each */
-static bool binding_in_repeat(const ctx_t *context, lumiv_t binding, lumip_kind_t kind)
-{
-    if (!lumiv_is_arr(binding) || (kind != LUMIP_TEXT && kind != LUMIP_TEXT_SUB)) return repeat_bound(context, binding);
-    LUMIV_FOREACH(part, binding) if (repeat_bound(context, part)) return true;
-    return false;
 }
 
 /* A `$` naming the shapes group's `binding`, which bound() cannot return; a repeat's own name wins. @req UI-59 */
@@ -914,7 +855,7 @@ static uint8_t write_mask(void)
 static bool kind_resizes_widget(lumip_kind_t kind)
 {
     return kind == LUMIP_TEXT || kind == LUMIP_TEXT_SUB || kind == LUMIP_HEIGHT || kind == LUMIP_WIDTH || kind == LUMIP_IMAGE
-        || kind == LUMIP_PICK || kind == LUMIP_INPUT;
+        || kind == LUMIP_INPUT;
 }
 
 /* The kinds patch_one() re-reads through bound()/truthy() in their instance
@@ -922,7 +863,7 @@ static bool kind_resizes_widget(lumip_kind_t kind)
 static bool lumip_kind_scoped(lumip_kind_t k)
 {
     return k == LUMIP_TEXT || k == LUMIP_TEXT_SUB || k == LUMIP_DISABLED || k == LUMIP_CHECKED
-        || k == LUMIP_COND || k == LUMIP_VERB || k == LUMIP_TINT || k == LUMIP_PICK || k == LUMIP_IMAGE || k == LUMIP_INPUT;
+        || k == LUMIP_COND || k == LUMIP_VERB || k == LUMIP_TINT || k == LUMIP_IMAGE || k == LUMIP_INPUT;
 }
 
 /* The gate block being recorded into (gate_swap()): its `n` holds the capacity, its scopes follow it. Blocks are
@@ -975,12 +916,12 @@ static bool patch_entry_room(lumiv_t binding)
 }
 
 /* NULL when this build records nothing - do not write past a refusal. */
-/* @cost O(keys) per entry; keys <= 48, as binding_in_repeat */
+/* @cost O(keys) per entry; keys <= 48, as repeat_bound */
 static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_kind_t kind,
                           bool built_as)
 {
     if (!c->record || s_lumip_unpatchable) return NULL;
-    bool scoped = binding_in_repeat(c, binding, kind);
+    bool scoped = repeat_bound(c, binding);
     /* A value kind's anim_target holds its sweep, not the instance a patch must read in. */
     if (scoped && !lumip_kind_scoped(kind) && !lumip_kind_in_scope(kind)) {
         lumip_stop_recording();

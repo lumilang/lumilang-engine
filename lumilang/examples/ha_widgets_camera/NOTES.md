@@ -8,7 +8,7 @@ back key, with the time it was taken.
 - **A card that is one target.** The whole frame is the tap: it reports
   `porch.refresh`, and the server answers with a newer picture.
 - **A picture bound like a camera link.** The picture is an `image` whose
-  `src` is `{"$": "cam"}`. On a panel that key holds the short-lived `https`
+  `src` is `"{cam}"`. On a panel that key holds the short-lived `https`
   link the server rotates, fetched and revalidated by ETag; in this gallery
   it holds a small inline RGB565 sample, and `fit: cover` fills the card.
 

@@ -22,9 +22,7 @@
             "type": "box",
             "id": "lvl",
             "width": "fill",
-            "height": {
-              "expr": "v * 2 + n"
-            }
+            "height": "{v * 2 + n}"
           }
         ]
       }
@@ -42,20 +40,14 @@
           {
             "type": "cell",
             "id": "ch",
-            "n": {
-              "expr": "i * 10 + total"
-            },
-            "label": {
-              "$": "title"
-            },
+            "n": "{i * 10 + total}",
+            "label": "{title}",
             "grow": 1
           },
           {
             "type": "box",
             "id": "gap",
-            "width": {
-              "expr": "2 + i"
-            }
+            "width": "{2 + i}"
           }
         ]
       }

@@ -63,13 +63,13 @@
             "type": "row",
             "class": "key",
             "id": "switch",
-            "on": { "tap": { "emit": "anim.sw", "set": { "sw": { "expr": "1 - sw" } } } },
+            "on": { "tap": { "emit": "anim.sw", "set": { "sw": "{1 - sw}" } } },
             "children": [
               {
                 "type": "box",
                 "width": "9mm",
                 "height": "5mm",
-                "checked": { "expr": "sw" },
+                "checked": "{sw}",
                 "style": { "border-radius": "2.5mm", "background-color": "surface-3" },
                 "while": [{ "state": "checked", "background-color": "accent", "duration": 200 }],
                 "children": [
@@ -96,13 +96,13 @@
             "id": "layers",
             "class": "key",
             "style": { "border-color": "surface-2", "border-width": "0.5mm" },
-            "on": { "tap": { "set": { "n": { "expr": "(n + 1) % 5" } }, "emit": "anim.n" } },
+            "on": { "tap": { "set": { "n": "{(n + 1) % 5}" }, "emit": "anim.n" } },
             "while": [
-              { "expr": "n % 2 == 1", "background-color": "accent-container" },
-              { "expr": "n >= 3", "border-color": "warn" },
+              { "state": "{n % 2 == 1}", "background-color": "accent-container" },
+              { "state": "{n >= 3}", "border-color": "warn" },
               { "background-color": "surface-3", "state": "pressed" }
             ],
-            "children": [{ "type": "label", "text": { "$": "n" } }]
+            "children": [{ "type": "label", "text": "{n}" }]
           }
         ]
       },
@@ -115,10 +115,10 @@
             "type": "row",
             "class": "key",
             "id": "pulse",
-            "on": { "tap": { "emit": "anim.alarm", "set": { "alarm": { "expr": "1 - alarm" } } } },
+            "on": { "tap": { "emit": "anim.alarm", "set": { "alarm": "{1 - alarm}" } } },
             "while": [
               {
-                "$": "alarm",
+                "state": "{alarm}",
                 "repeat": -1,
                 "duration": 600,
                 "background-color": "danger",
@@ -139,7 +139,7 @@
             "type": "row",
             "class": "key",
             "id": "spin",
-            "on": { "tap": { "emit": "anim.fan", "set": { "fan": { "expr": "1 - fan" } } } },
+            "on": { "tap": { "emit": "anim.fan", "set": { "fan": "{1 - fan}" } } },
             "children": [
               {
                 "type": "image",
@@ -148,7 +148,7 @@
                 "tint": "fg",
                 "while": [
                   {
-                    "$": "fan",
+                    "state": "{fan}",
                     "rotate": { "from": 0, "to": 90 },
                     "duration": 250,
                     "timing-function": "linear",
@@ -170,17 +170,13 @@
             "type": "row",
             "class": "key",
             "id": "held",
-            "on": { "tap": { "emit": "anim.held", "set": { "held": { "expr": "1 - held" } } } },
+            "on": { "tap": { "emit": "anim.held", "set": { "held": "{1 - held}" } } },
             "while": [
-              { "$": "held", "background-color": "ok", "repeat": 3, "duration": 300 },
+              { "state": "{held}", "background-color": "ok", "repeat": 3, "duration": 300 },
               { "background-color": "surface-3", "state": "pressed" }
             ],
             "children": [
-              {
-                "type": "label",
-                "reserve": "Held",
-                "text": { "$": "held", "then": "Held", "else": "Rest" }
-              }
+              { "type": "label", "reserve": "Held", "text": "{held ? 'Held' : 'Rest'}" }
             ]
           }
         ]
@@ -279,7 +275,7 @@
             "type": "row",
             "class": "key",
             "id": "timing",
-            "on": { "tap": { "emit": "anim.big", "set": { "big": { "expr": "1 - big" } } } },
+            "on": { "tap": { "emit": "anim.big", "set": { "big": "{1 - big}" } } },
             "children": [
               {
                 "type": "image",
@@ -288,7 +284,7 @@
                 "tint": "muted",
                 "while": [
                   {
-                    "$": "big",
+                    "state": "{big}",
                     "scale": { "to": 120, "duration": 0 },
                     "tint": { "to": "light", "duration": 600 }
                   }
@@ -307,19 +303,15 @@
             "type": "row",
             "class": "key",
             "id": "pick",
-            "on": { "tap": { "emit": "anim.lock", "set": { "lock": { "expr": "1 - lock" } } } },
+            "on": { "tap": { "emit": "anim.lock", "set": { "lock": "{1 - lock}" } } },
             "children": [
               {
                 "type": "image",
-                "src": { "$": "lock", "then": "mdi:lock", "else": "mdi:lock-open-variant" },
+                "src": "{lock ? 'mdi:lock' : 'mdi:lock-open-variant'}",
                 "alt": "lock",
                 "tint": "fg"
               },
-              {
-                "type": "label",
-                "text": { "$": "lock", "then": "Locked", "else": "Open" },
-                "reserve": "Locked"
-              }
+              { "type": "label", "text": "{lock ? 'Locked' : 'Open'}", "reserve": "Locked" }
             ]
           }
         ]

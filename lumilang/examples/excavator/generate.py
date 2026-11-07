@@ -26,6 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import calc, pick, read  # noqa: E402
 
 W, HD, HR = 480, 247, 222
 K, AX, AY = 0.82, 137, 217
@@ -147,7 +148,7 @@ class P:
     def xy(self):
         if not self.t:
             return pct(*self.c)
-        return [{"expr": self.expr(0)}, {"expr": self.expr(1)}]
+        return [calc(self.expr(0)), calc(self.expr(1))]
 
 
 def ride(pivot, frame, ref, x, y):
@@ -183,7 +184,7 @@ def rigid(look_, frame, pts):
     return look(look_, {"type": "polygon", "points": [[round((px_ - c[0]) / bw * 100 + 50, 2),
                                                       round((py - c[1]) / bh * 100 + 50, 2)] for px_, py in rp],
                         "width": f"{wp}%", "height": f"{hp}%", "at": {"x": x, "y": y},
-                        "rotate": {"expr": ROT[frame]}})
+                        "rotate": calc(ROT[frame])})
 
 
 def dpin(cls, p, d):
@@ -214,7 +215,7 @@ def cylinder(base, rod_end, barrel, rod):
 
     def end(axis):
         inner = (f"{d.c[axis] * 100 / (W if axis == 0 else HR):+.1f}" if any(d.c) else "") + "".join(d.terms(axis))
-        return {"expr": f"{base.expr(axis)}+({inner.lstrip('+')})*{scale}"}
+        return calc(f"{base.expr(axis)}+({inner.lstrip('+')})*{scale}")
     return [look(rod, {"type": "line", "points": [base.xy(), rod_end.xy()]}),
             look(barrel, {"type": "line", "points": [base.xy(), [end(0), end(1)]]})]
 
@@ -242,9 +243,9 @@ def conds(key, base, warn, alarm):
     ww, aa = THR.get(key, (None, None))
     out = [base]
     if ww and warn:
-        out.append({"expr": f"{ww} > 0" if "+" in ww else ww, "then": warn})
+        out.append(pick(calc(f"{ww} > 0" if "+" in ww else ww), warn))
     if aa:
-        out.append({"expr": aa, "then": alarm})
+        out.append(pick(calc(aa), alarm))
     return out
 
 
@@ -259,7 +260,7 @@ def any_of(exprs, cls):
             cand = [f"({e})"]
         cur = cand
     out.append(cur)
-    return [{"expr": " + ".join(c) + " > 0", "then": cls} for c in out]
+    return [pick(calc(" + ".join(c) + " > 0"), cls) for c in out]
 
 
 WARNS = [w for w, _ in THR.values() if w]
@@ -391,7 +392,7 @@ def turning(frame, pivot, r_px, psi):
         k = r_px / ((W if axis == "x" else HR) * size / 100) * 100
         here = pivot.expr(0 if axis == "x" else 1)
         lo, hi = (f"{50 + edge * 100 / size:.2f}-({here})*{100 / size:.4f}" for edge in GRIP_IN[axis])
-        out[axis] = {"expr": f"clamp(50{sign}{k:.2f}*{fn}({FR[frame][0]}{off:+.1f}),{lo},{hi})"}
+        out[axis] = calc(f"clamp(50{sign}{k:.2f}*{fn}({FR[frame][0]}{off:+.1f}),{lo},{hi})")
     return out
 
 
@@ -409,7 +410,7 @@ def drag_node(did, key, frame, pivot, grip, direction, verb):
             "at": turning(frame, pivot, grip[0] * PXMM, grip[1]), "on": {"tap": {"set": {"grab": key}}},
             "note": "folded, the boom, arm and bucket sit closer than 9 mm, so their grips come within 2 mm; "
                     "each rides its own part, and a press drags only the part it lands on"}
-    return {"type": "box", "id": did, "width": {"expr": f"{DRAG_W}%"}, "height": {"expr": f"{DRAG_H}%"},
+    return {"type": "box", "id": did, "width": calc(f"{DRAG_W}%"), "height": calc(f"{DRAG_H}%"),
             "at": {"x": x, "y": y} if pivot.t else [x, y],
             "hit": {"shape": "poly", "points": [[0, 0], [15, 0], [0, 15]]},
             "drag": {"mode": "relative", "slop": 0, "min-radius": 1,
@@ -472,7 +473,7 @@ def status_bar():
     return {"type": "row", "id": "hero", "width": "fill", "height": "6.5mm", "align": "center", "gap": "1.5mm",
             "class": ["hero", *any_of(WARNS, "hero_w"), *any_of(ALARMS, "hero_a")],
             "children": [{"type": "label", "id": "hero_txt", "width": "fill", "text-overflow": "ellipsis",
-                          "max-lines": 1, "text": {"$": "status_text"},
+                          "max-lines": 1, "text": read("status_text"),
                           "style": {"font": "title", "color": "#ffffff"}}]}
 
 

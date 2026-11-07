@@ -8,12 +8,8 @@
   "children": [
    {
     "type": "box",
-    "width": {
-     "expr": "100/0"
-    },
-    "height": {
-     "expr": "0/0"
-    }
+    "width": "{100/0}",
+    "height": "{0/0}"
    }
   ]
  }

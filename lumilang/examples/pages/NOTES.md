@@ -10,7 +10,7 @@ pages reached other ways, and the table below says what each costs.
 ## What this demonstrates
 
 - **A page is shown by a key the panel owns.** Each page is a column with
-  `"hidden": {"expr": "page != 2"}`; a dot's tap is `{"set": {"page": 2}}`,
+  `"hidden": "{page != 2}"`; a dot's tap is `{"set": {"page": 2}}`,
   written on the panel with no round trip, and the dot's `checked` is
   `page == 2`, so the dots always say where you are and every dot is a 7 mm
   target. A server can also send `page` to open one.
@@ -56,7 +56,7 @@ cannot patch, so while page 1 is built any value change rebuilds the whole
 screen - always, in the carousel. And the carousel's off-screen meter keeps
 computing (1.35 M against 0.14 M at rest).
 
-**Every board charges the same budget**, because the 96 KB pool is the same on every board. Pages on one key (`hidden: {"expr": "page != N"}`) are charged the dearest page, not their sum (#1445): the local-key document 38.2 KB (69.7 KB before) for a screen that uses 17.8 KB. `pages_sonos/`, sonos_mixer as page 2, was charged 117.2 KB against 91.0 KB and refused everywhere; it is now charged 70.8 KB and its page 2 peaks at 26,012 B of pool over boot and 35,256 B of document heap (wasm32, 480x320). With no `page` in the state every page shows; each one past the first is checked against the pool before it is built, and refused (F111) with the previous screen back when it does not fit.
+**Every board charges the same budget**, because the 96 KB pool is the same on every board. Pages on one key (`hidden: "{page != N}"`) are charged the dearest page, not their sum (#1445): the local-key document 38.2 KB (69.7 KB before) for a screen that uses 17.8 KB. `pages_sonos/`, sonos_mixer as page 2, was charged 117.2 KB against 91.0 KB and refused everywhere; it is now charged 70.8 KB and its page 2 peaks at 26,012 B of pool over boot and 35,256 B of document heap (wasm32, 480x320). With no `page` in the state every page shows; each one past the first is checked against the pool before it is built, and refused (F111) with the previous screen back when it does not fit.
 
 On a board without PSRAM, emulated, the internal heap free after each
 document stayed above 114 KB for the one-page variants and 98 KB for the

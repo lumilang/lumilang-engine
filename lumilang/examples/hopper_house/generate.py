@@ -6,6 +6,7 @@ from os.path import dirname, realpath
 
 sys.path.append(dirname(dirname(realpath(__file__))))
 import _art  # noqa: E402
+from _values import Pick, calc, pick, read  # noqa: E402
 
 
 PXX, PXY = 4.8, 3.2
@@ -64,7 +65,7 @@ CLASSES.update({
 
 def dev(v, cls):
     """Device paint in its own view, a quiet silhouette in the other."""
-    return [{"$": "view", "eq": v, "then": "f_" + cls, "else": "f_quiet"}]
+    return [pick(read("view", eq=v), "f_" + cls, "f_quiet")]
 
 # ---------------------------------------------------------------- primitives
 def poly(pts, cls, hidden=None):
@@ -123,14 +124,14 @@ def flow(fid, path, key, cls, gate, heads=None, rev_heads=None, dirkey=None):
     ch = []
     hid = (f"{key} >= 2", f"({key} < 2) + ({key} >= 6)", f"{key} < 6")
     for w, h in zip(W, hid):
-        ch.append(line(path, "s_" + cls, w, {"expr": h}))
+        ch.append(line(path, "s_" + cls, w, calc(h)))
     if dirkey is None:
         ch.append(head(path[-1], angle(path[-2], path[-1]), "f_" + cls))
     else:
-        ch.append(head(path[-1], angle(path[-2], path[-1]), "f_" + cls, {"$": dirkey, "ne": 1}))
-        ch.append(head(path[0], angle(path[1], path[0]), "f_" + cls, {"$": dirkey, "eq": 1}))
+        ch.append(head(path[-1], angle(path[-2], path[-1]), "f_" + cls, read(dirkey, ne=1)))
+        ch.append(head(path[0], angle(path[1], path[0]), "f_" + cls, read(dirkey, eq=1)))
     return {"type": "shapes", "id": fid, "width": "100%", "height": "100%", "at": [50, 50],
-            "hidden": {"expr": gate}, "children": ch}
+            "hidden": calc(gate), "children": ch}
 
 def num(key, lo, hi, step=0.1):
     return {"$": key, "min": lo, "max": hi, "step": step}
@@ -233,8 +234,8 @@ for r in range(2):
     for c in range(4):
         x0, y0 = 20.4 + c * 6.3, 28.6 + r * 6.4
         pv.append(rect(x0, y0, x0 + 5.8, y0 + 5.6, dev(0, "pv")))
-pv_lines = [line([(20.4, 31.4), (45.1, 31.4)], "s_pvline", 1, {"$": "view", "ne": 0}),
-            line([(20.4, 37.8), (45.1, 37.8)], "s_pvline", 1, {"$": "view", "ne": 0})]
+pv_lines = [line([(20.4, 31.4), (45.1, 31.4)], "s_pvline", 1, read("view", ne=0)),
+            line([(20.4, 37.8), (45.1, 37.8)], "s_pvline", 1, read("view", ne=0))]
 # hot water tank inside window D
 tank = [poly([(42.9, 80.4), (42.9, 69.6), (43.4, 68.6), (44.3, 68.2), (45.2, 68.6), (45.7, 69.6), (45.7, 80.4)],
              dev(1, "tank")),
@@ -283,17 +284,17 @@ car = [
     dot(78.8, 82.2, "3.6mm", "f_tyre"), dot(92.2, 82.2, "3.6mm", "f_tyre"),
     dot(78.8, 82.2, "1.3mm", "f_dev"), dot(92.2, 82.2, "1.3mm", "f_dev"),
 ]
-car_g = shapes("car", car, {"$": "ev_present", "eq": 0})
+car_g = shapes("car", car, read("ev_present", eq=0))
 bay = shapes("bay", [
     line([(74, 83.6), (75.6, 72), (95.6, 72), (97.2, 83.6)], "s_frame", 2),
-], {"$": "ev_present", "eq": 1})
-nocar = lab("No car", "capd", "nocar", {"$": "ev_present", "eq": 1}, at=[85.6, 77.4])
+], read("ev_present", eq=1))
+nocar = lab("No car", "capd", "nocar", read("ev_present", eq=1), at=[85.6, 77.4])
 cable = shapes("cable", [line([(68.4, 77), (69.4, 80.6), (72.2, 80.6), (73.6, 78.4)], "s_frame", 2)],
-               {"expr": "ev_present * ev_plugged < 1"})
+               calc("ev_present * ev_plugged < 1"))
 
-bat_fill = {"type": "box", "id": "batlvl", "at": [62.1, {"expr": "83.4 - bat_pct * 0.059"}],
-            "width": "3%", "height": {"expr": "bat_pct * 0.118 * 1%"},
-            "class": [{"$": "view", "eq": 0, "then": "f_batfill", "else": "f_quiet"}]}
+bat_fill = {"type": "box", "id": "batlvl", "at": [62.1, calc("83.4 - bat_pct * 0.059")],
+            "width": "3%", "height": calc("bat_pct * 0.118 * 1%"),
+            "class": [pick(read("view", eq=0), "f_batfill", "f_quiet")]}
 
 # ---------------------------------------------------------------- energy view
 EV_CHG = "ev_present * ev_plugged * ev_kw < 0.05"
@@ -315,23 +316,23 @@ energy_labels = [
     # the garage sign: charge power (charging), charge level, status
     {"type": "col", "id": "evsign", "at": [82.6, 52], "gap": 0, "align": "center", "children": [
         {"type": "row", "gap": "2mm", "align": "end", "children": [
-            vrow("evkw", num("ev_kw", 0, 22), "kW", dark=True, hidden={"expr": EV_CHG}),
-            vrow("evsoc", num("ev_soc", 0, 100, 1), "%", dark=True, hidden={"$": "ev_present", "eq": 0})]},
-        lab("Car charging", "capd", "ev_chg", {"expr": EV_CHG}),
-        lab("Car plugged in", "capd", "ev_idle", {"expr": "ev_present * ev_plugged * (ev_kw < 0.05) < 1"}),
-        lab("Car not plugged in", "capd", "ev_unpl", {"expr": "ev_present * (ev_plugged < 1) < 1"}),
-        lab("Garage", "capd", "ev_none", {"$": "ev_present", "eq": 1})]},
+            vrow("evkw", num("ev_kw", 0, 22), "kW", dark=True, hidden=calc(EV_CHG)),
+            vrow("evsoc", num("ev_soc", 0, 100, 1), "%", dark=True, hidden=read("ev_present", eq=0))]},
+        lab("Car charging", "capd", "ev_chg", calc(EV_CHG)),
+        lab("Car plugged in", "capd", "ev_idle", calc("ev_present * ev_plugged * (ev_kw < 0.05) < 1")),
+        lab("Car not plugged in", "capd", "ev_unpl", calc("ev_present * (ev_plugged < 1) < 1")),
+        lab("Garage", "capd", "ev_none", read("ev_present", eq=1))]},
 ]
 
 hero_e = {"type": "row", "id": "hero_e", "at": [68.4, 9.7], "gap": "2.4mm", "align": "center", "children": [
     {"type": "col", "align": "end", "gap": 0, "children": [
-        lab({"$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting"},
-            {"$": "grid_dir", "eq": 1, "then": "htit_r", "else": "htit_g"}, "hero_word"),
-        lab({"$": "grid_dir", "eq": 1, "then": "from the grid", "else": "to the grid"},
-            {"$": "grid_dir", "eq": 1, "then": "hcap_r", "else": "hcap_g"}, "hero_sub")]},
+        lab(pick(read("grid_dir", eq=1), "Importing", "Exporting"),
+            pick(read("grid_dir", eq=1), "htit_r", "htit_g"), "hero_word"),
+        lab(pick(read("grid_dir", eq=1), "from the grid", "to the grid"),
+            pick(read("grid_dir", eq=1), "hcap_r", "hcap_g"), "hero_sub")]},
     {"type": "row", "gap": "0.8mm", "align": "end", "children": [
-        lab(num("grid_kw", 0, 99.9), {"$": "grid_dir", "eq": 1, "then": "hnum_r", "else": "hnum_g"}, "grid", **{"text-align": "end"}),
-        lab("kW", {"$": "grid_dir", "eq": 1, "then": "htit_r", "else": "htit_g"}, "grid_u")]}]}
+        lab(num("grid_kw", 0, 99.9), pick(read("grid_dir", eq=1), "hnum_r", "hnum_g"), "grid", **{"text-align": "end"}),
+        lab("kW", pick(read("grid_dir", eq=1), "htit_r", "htit_g"), "grid_u")]}]}
 
 # ---------------------------------------------------------------- heat view
 HP = "hp_kw"
@@ -339,15 +340,15 @@ f_z2 = flow("f_z2", [(13.2, 80), (15.6, 80), (15.6, 53.6), (17.2, 53.6)], HP, "h
 f_z1 = flow("f_z1", [(13.2, 87.6), (25.4, 87.6), (25.4, 85.8)], HP, "heat", "hp_on * z1_on < 1")
 f_dhw = flow("f_dhw", [(13.2, 91), (44.3, 91), (44.3, 85.8)], HP, "heat", "hp_on * dhw_on < 1")
 panes = shapes("zpanes", [
-    rect(18.8, 48.4, 36.8, 59, [{"$": "z2_on", "eq": 1, "then": "f_paneheat", "else": "f_panedim"}]),
-    rect(18.8, 67, 35.6, 80.4, [{"$": "z1_on", "eq": 1, "then": "f_paneheat", "else": "f_panedim"}]),
+    rect(18.8, 48.4, 36.8, 59, [pick(read("z2_on", eq=1), "f_paneheat", "f_panedim")]),
+    rect(18.8, 67, 35.6, 80.4, [pick(read("z1_on", eq=1), "f_paneheat", "f_panedim")]),
 ])
 
 def zone(n, at, key_on, key_sp, rid):
     return reading(at, [
         {"type": "row", "gap": "0.8mm", "align": "end", "children": [
             lab(f"Zone {n}", "capd"),
-            lab({"$": key_on, "eq": 1, "then": "heating", "else": "idle"}, "capd", rid + "st")]},
+            lab(pick(read(key_on, eq=1), "heating", "idle"), "capd", rid + "st")]},
         {"type": "row", "gap": "0.6mm", "align": "end", "children": [
             lab("set", "capd"), lab(num(key_sp, 5, 35), "vald", rid + "sp"), lab("°C", "capd")]}])
 
@@ -371,9 +372,9 @@ hero_h = {"type": "row", "id": "hero_h", "at": [68.4, 9.7], "gap": "5mm", "align
 def tab(tid, x0, x1, text, v):
     return {"type": "box", "id": tid, "at": [r2((x0 + x1) / 2), 8.8],
             "width": f"{x1 - x0}%", "height": "16%",
-            "class": ["tab", {"$": "view", "eq": v, "then": "tab_on"}],
+            "class": ["tab", pick(read("view", eq=v), "tab_on")],
             "on": {"tap": {"set": {"view": v}}},
-            "children": [lab(text, {"$": "view", "eq": v, "then": "tabt_on", "else": "tabt"}, at=[50, 50])]}
+            "children": [lab(text, pick(read("view", eq=v), "tabt_on", "tabt"), at=[50, 50])]}
 
 header = shapes("hdr", [rect(0, 0, 100, 19.4, "f_hdr"), rect(0, 19.4, 100, 20, "f_hdrline")])
 
@@ -390,8 +391,8 @@ root_children = [
     *header,
     tab("tab_e", 1, 15, "Energy", 0),
     tab("tab_h", 16, 36, "Heat pump", 1),
-    group("energy", [f_pv, f_home, f_bat, f_grid, f_ev, f_car, hero_e, *energy_labels], {"$": "view", "ne": 0}),
-    group("heat", [*panes, f_z2, f_z1, f_dhw, hero_h, *heat_labels], {"$": "view", "ne": 1}),
+    group("energy", [f_pv, f_home, f_bat, f_grid, f_ev, f_car, hero_e, *energy_labels], read("view", ne=0)),
+    group("heat", [*panes, f_z2, f_z1, f_dhw, hero_h, *heat_labels], read("view", ne=1)),
 ]
 
 doc = {"lumilang": 1, "id": "hopper_house", "classes": CLASSES,
@@ -416,12 +417,11 @@ def walk(o):
     elif isinstance(o, list):
         for v in o: walk(v)
 def walk_cls(c):
-    if isinstance(c, str): used.add(c)
+    if isinstance(c, Pick):
+        for arm in (c.then, c.other): walk_cls(arm)
+    elif isinstance(c, str): used.add(c)
     elif isinstance(c, list):
         for v in c: walk_cls(v)
-    elif isinstance(c, dict):
-        for k in ("then", "else"):
-            if k in c: walk_cls(c[k])
 walk(doc["root"])
 doc["classes"] = {k: v for k, v in CLASSES.items() if k in used}
 
@@ -431,8 +431,8 @@ GROUND = {
     "15.6": "#102018",
     "15.10": "#f7cf63",
     "15.12": "#efdfb5",
-    "16.6": {"$": "z2_on", "eq": 1, "then": "#f7b64a", "else": "#9ca68c"},
-    "16.7": {"$": "z1_on", "eq": 1, "then": "#f7b64a", "else": "#9ca68c"},
+    "16.6": pick(read("z2_on", eq=1), "#f7b64a", "#9ca68c"),
+    "16.7": pick(read("z1_on", eq=1), "#f7b64a", "#9ca68c"),
 }
 
 __name__ == "__main__" and sys.exit(_art.house(__file__, lambda: doc, GROUND))

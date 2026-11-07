@@ -69,9 +69,7 @@ static const char *TAG = "lumilang";
 #endif
 #include "lumilang_display.inc"
 #include "lumilang_pixel_meter.inc"
-LUMILANG_HOT_BEGIN
-#include "lumilang_expr.inc"
-LUMILANG_HOT_END
+#include "lumilang_value.inc"
 #include "lumilang_expr_pool.inc"
 #include "lumilang_document.inc"
 #include "lumilang_hold.inc"
@@ -80,6 +78,7 @@ LUMILANG_HOT_END
 #include "lumilang_global.inc"
 #include "lumilang_local.inc"
 #include "lumilang_scope.inc"
+#include "lumilang_value_use.inc"
 #include "lumilang_theme.inc"
 #include "lumilang_prop.inc"
 #include "lumilang_layout.inc"
@@ -313,7 +312,7 @@ static luminode_doc_t *parse_text(const char *json, uint64_t *fp, size_t *len, l
     if (!json) return NULL;
     *len = strlen(json);
     *fp = fingerprint(json, *len);
-    luminode_doc_t *doc = luminode_parse_at(json, *len, &ferr, at);
+    luminode_doc_t *doc = luminode_parse_document_at(json, *len, &ferr, at);
     /* luminode separates "not well-formed" from "over a documented limit", so a
      * document that is valid JSON and simply too large says which, and where. */
     if (!doc) LUMILOG(E, 1, "document refused at line %u, column %u: %s", at->line, at->col,
@@ -342,10 +341,6 @@ static lumiv_t parsed_state(const parsed_t *p)
 static lumilang_err_t mem_verdict(unsigned mark, int nodes)
 {
     if (s_mem_refused == mark) return LUMILANG_OK;
-    if (s_page_refused) {
-        s_page_refused = false;
-        return LUMILANG_ERR_NO_MEM;
-    }
     LUMILOG(E, 110, "refusing a %d-node document: %u more bytes would cut into the %u B reserve kept where "
                  "documents live (%u free). Nothing of it stays; the screen that was up stays up.",
          nodes, (unsigned) s_mem_refused_need, (unsigned) LUMINODE_HEAP_RESERVE, (unsigned) luminode_mem_free());
@@ -443,7 +438,7 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     /* Before anything is built, so a refusal costs a log line. Whether the
      * screen on the glass is still up here is lumilang_load()'s decision.
      * @req CAP-1 */
-    lumilang_err_t fit = budget_check(p);
+    lumilang_err_t fit = budget_check(p, parent);
     if (fit != LUMILANG_OK) {
         if (record) trig_stop();   /* the widgets may go; the memory stays with the screen that stays */
         look_stop();
@@ -752,8 +747,7 @@ static void patch_line_points_expr(lumip_entry_t *e, ctx_t *c, int *moved)
     repeat_scope_swap(c, &rs);
     line_was_t was;
     line_was_take(ld, &was);
-    bool moved_pts = line_pt_expr_apply(ld, ld->lay_w, ld->lay_h, lv_tick_get(),
-                                        ctx_expr_lookup, (void *) c);
+    bool moved_pts = line_pt_expr_apply(ld, ld->lay_w, ld->lay_h, lv_tick_get(), c);
     repeat_scope_swap(c, &rs);
     line_repaint(ld, &was, moved_pts, moved);
 }
@@ -835,18 +829,21 @@ static void patch_at(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 static void patch_picture(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 {
     lv_event_dsc_t *in_rep = e->kind == LUMIP_IMAGE ? event_dsc_of(e->obj, alt_carrier) : NULL;
+    char line[LUMILANG_TEXT_MAX];
+    const char *s;
+    unsigned len;
     if (e->kind == LUMIP_IMAGE && !in_rep) {
-        lumiv_t src = image_src(c, binding), alt = lumiv_at_scope(s_doc_owned, (uint16_t) e->anim_target, lumip_scope_of(e));
-        if (trig_swap_image(e->obj, src)) (*moved)++;   /* @req UI-66: a fade-through, retargeted */
-        else *moved += image_patch(e->obj, src, alt);
+        lumiv_t src = image_src(c, binding, line, sizeof line, &s, &len), alt = lumiv_at_scope(s_doc_owned, (uint16_t) e->anim_target, lumip_scope_of(e));
+        if (trig_swap_image(e->obj, s, len)) (*moved)++;   /* @req UI-66: a fade-through, retargeted */
+        else *moved += image_patch(e->obj, src, s, len, alt);
         return;
     }
     repeat_scope_t rs = entry_enter(e, c);
     if (in_rep) {
-        lumiv_t src = image_src(c, binding);
+        lumiv_t src = image_src(c, binding, line, sizeof line, &s, &len);
         uint16_t alt = (uint16_t) (uintptr_t) lv_event_dsc_get_user_data(in_rep);
-        if (trig_swap_image(e->obj, src)) (*moved)++;
-        else *moved += image_patch(e->obj, src, lumiv_at_scope(s_doc_owned, alt, lumip_scope_of(e)));
+        if (trig_swap_image(e->obj, s, len)) (*moved)++;
+        else *moved += image_patch(e->obj, src, s, len, lumiv_at_scope(s_doc_owned, alt, lumip_scope_of(e)));
         repeat_scope_swap(c, &rs);
         return;
     }
@@ -864,11 +861,10 @@ static void patch_geometry(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *mov
     else if (e->kind == LUMIP_SHAPES && !s3_patch(e->obj, c->state, moved)) shapes_patch(e->obj, c->state, moved);
 }
 
-/* A button's or arc's bound text that is no string: its label hidden, as build_text() leaves it; whether it is. @req DEV-3 */
+/* A button's or arc's caption whose value shows nothing: hidden, as build_text() leaves it; whether it is. @req DEV-3 */
 /* @cost O(nodes + shapes x pts) per hide; as ink_set_hidden */
-static bool text_sub_hidden(const lumip_entry_t *e, lumiv_t v, int *moved)
+static bool text_sub_hidden(const lumip_entry_t *e, bool hide, int *moved)
 {
-    bool hide = !lumiv_is_str(v) && !lumiv_is_arr(v);
     if (hide != lv_obj_has_flag(e->obj, LV_OBJ_FLAG_HIDDEN)) {
         ink_set_hidden(e->obj, hide);   /* its ink, not its box */
         (*moved)++;
@@ -894,35 +890,21 @@ static void patch_line_rotate(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *
 /* @cost O(texts + nodes + shapes x pts) per entry; as label_text, and text_sub_hidden for a button's text */
 static void patch_text_value(lumip_entry_t *e, const ctx_t *c, lumiv_t v, int *moved)
 {
-    if (e->kind == LUMIP_TEXT_SUB && text_sub_hidden(e, v, moved)) return;
     char tb[LUMILANG_TEXT_MAX];
-    const char *shown = label_text(c, v, lumiv_at_scope(s_doc_owned, e->binding, lumip_scope_of(e)), tb, sizeof tb, NULL);
+    lumiv_t binding = lumiv_at_scope(s_doc_owned, e->binding, lumip_scope_of(e));
+    repeat_scope_t rs = entry_enter(e, (ctx_t *) c);   /* a value string reads in its instance, as entry_bound() */
+    const char *shown = label_text(c, v, binding, tb, sizeof tb, NULL);
+    repeat_scope_swap((ctx_t *) c, &rs);
+    if (e->kind == LUMIP_TEXT_SUB && text_sub_hidden(e, !shown, moved)) return;   /* a caption with nothing to show (#3139) */
     if (!shown) shown = "";
-    if (strcmp(text_get(e->obj), shown)) {
+    trig_slot_t *swap = e->kind == LUMIP_TEXT ? trig_swap_of(e->obj) : NULL;
+    bool differs = strcmp(text_get(e->obj), shown) != 0, running = swap && slot_mem(swap)->phase == TM_PLAY;
+    if ((differs || running) && e->kind == LUMIP_TEXT && value_fades(c, binding) && trig_swap_text(e->obj, shown)) {   /* @req UI-66 */
+        (*moved)++;
+    } else if (differs) {
         text_patch(e->obj, shown);
         (*moved)++;
     }
-}
-/* A label's or an image's picked content that flipped: faded through in place, or cut to. @req UI-66 */
-/* @cost O(texts + instr) per entry; as truthy */
-static void patch_pick(lumip_entry_t *e, ctx_t *c, lumiv_t pick, int *moved)
-{
-    repeat_scope_t rs = entry_enter(e, c);
-    bool now = truthy(c, pick);
-    lumiv_t want = lumiv_get(pick, now ? LUMIK_THEN : LUMIK_ELSE);
-    int r = trig_pick_patch(e->obj, pick, now, want);
-    if (r < 0 && picture_is(e->obj)) {
-        *moved += image_patch(e->obj, image_src(c, want), lumiv_none());
-    } else if (r < 0) {
-        char tb[LUMILANG_TEXT_MAX];
-        const char *shown = label_text(c, want, lumiv_none(), tb, sizeof tb, NULL);
-        if (shown && strcmp(text_get(e->obj), shown)) {
-            text_set(e->obj, shown);
-            (*moved)++;
-        }
-    }
-    *moved += r > 0;
-    repeat_scope_swap(c, &rs);
 }
 
 /* A scoped kind's bound() and truthy(), in its instance. @req UI-51 */
@@ -1024,9 +1006,6 @@ static void patch_other(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
         break;
     case LUMIP_CHECKED:
         patch_state(e, LV_STATE_CHECKED, entry_truthy(e, c, binding), moved);
-        break;
-    case LUMIP_PICK:
-        patch_pick(e, c, binding, moved);
         break;
     case LUMIP_REPAINT:
         patch_repaint(e, c, binding, moved);
@@ -1160,6 +1139,14 @@ LUMILANG_HOT static bool entry_holds(const lumip_entry_t *e, ctx_t *c)
 {
     lumiv_t binding = lumiv_at_scope(s_doc_owned, e->binding, lumip_scope_of(e));
     c->fs = lumiv_scope(binding);
+    if (e->kind == LUMIP_COND && (e->flags & LUMIP_NAMED)) {   /* a class value: the style it picks */
+        lumip_entry_t at = *e;
+        at.anim_target &= 0xFFFF;   /* its instance's i and total */
+        repeat_scope_t rs = entry_enter(&at, c);
+        bool same = value_class_sig(c, binding) == (uint16_t) ((uint32_t) e->anim_target >> 16);
+        repeat_scope_swap(c, &rs);
+        return same;
+    }
     if (e->kind == LUMIP_COND) return entry_truthy(e, c, binding) == !!(e->flags & LUMIP_BUILT_AS);
     if (e->kind == LUMIP_VERB) return verb_unchanged(e->obj, entry_bound(e, c, binding));
     if (e->kind == LUMIP_LIST) return list_holds(e->obj, entry_bound(e, c, binding), c->state);
@@ -1618,22 +1605,21 @@ int lumilang_expr_pool_debug_count(void)
     return count;
 }
 
-/* @cost O(len) per call; test-only, len <= 200: one desugar, one compile, one pool lookup */
+/* @cost O(len) per call; test-only, len <= 200: one compile, one pool lookup */
 uint16_t lumilang_expr_pool_debug_refcount(const char *src, unsigned len)
 {
-    char buf[800];
-    lumiexpr_t x;
-    if (!points_expr_desugar(src, len, buf, sizeof buf) || lumiexpr_compile(buf, (unsigned) strlen(buf), &x) != LUMIEXPR_OK) return 0;
+    value_code_t x;
+    if (value_compile(src, len, &x, true) != VALUE_OK) return 0;
     expr_pool_entry_t *e = expr_pool_find_same(&x);
-    lumiexpr_free(&x);
+    value_free(&x);
     return e ? e->refcount : 0;
 }
 
 uint32_t lumilang_layout_debug_count(void) { return s_layouts; }
 void lumilang_budget_debug_estimate(size_t *pool_bytes, int *nodes)   /* @req MEA-8 */
 {
-    *pool_bytes = s_all_pages_fit ? s_all_pages_bytes : s_pool_bytes;   /* page_room() builds every page then */
-    *nodes = s_all_pages_fit ? s_all_pages_nodes : s_node_count;
+    *pool_bytes = s_pool_bytes;
+    *nodes = s_node_count;
 }
 uint32_t lumilang_class_debug_count(void) { return s_class_resolves; }
 uint32_t lumilang_class_debug_probes(void) { return s_name_probes; }
@@ -1958,8 +1944,11 @@ static lv_obj_t *fresh_screen(lv_obj_t *old)
 {
     s_n_keep = 0;
     if (old) collect_scroll(old);
+    lv_mem_monitor_t pool;
+    lv_mem_monitor(&pool);
     lv_obj_t *scr = lv_obj_create(NULL);
     style_ground(scr);
+    budget_screen(scr, pool.free_size);
     return scr;
 }
 
@@ -2190,7 +2179,7 @@ static void patch_flip(void *unused)
         local_rebuild(NULL);
 }
 
-static const patch_hooks_t s_patch_hooks = { .local_patch = patch_local, .local_flip = patch_flip, .ease_frame = ease_exec_cb };
+static const patch_hooks_t s_patch_hooks = { .local_patch = patch_local, .local_flip = patch_flip, .ease_frame = ease_exec_cb, .ease_name = ease_name };
 
 /* ------------------------------------------------------------- retheme --- */
 
@@ -2608,7 +2597,7 @@ lumilang_guard_t lumilang_guard(void)
 {
     lumilang_guard_t guard = s_guard;
     guard.duplicate_keys = __atomic_load_n(&luminode_duplicates_refused, __ATOMIC_RELAXED);
-    guard.numbers_held = __atomic_load_n(&lumiexpr_numbers_held, __ATOMIC_RELAXED);
+    guard.numbers_held = __atomic_load_n(&s_numbers_held, __ATOMIC_RELAXED);
     return guard;
 }
 

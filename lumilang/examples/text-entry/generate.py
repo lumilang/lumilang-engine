@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import read  # noqa: E402
 
 
 def field(id_, label, **props):
@@ -32,7 +33,7 @@ def build_doc():
                       **{"min-length": 8}, **{"max-length": 63}, on={"submit": "wifi.join"}),
                 field("code", "Door code", kind="pin", placeholder="4 to 8 digits", **{"min-length": 4}, **{"max-length": 8},
                       on={"submit": "door.code"}),
-                {"type": "label", "id": "status", "style": {"color": "muted"}, "text": {"$": "status"}},
+                {"type": "label", "id": "status", "style": {"color": "muted"}, "text": read("status")},
             ],
         },
     }

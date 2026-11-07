@@ -27,9 +27,7 @@
         "label": null,
         "range": 100,
         "tint": "strip",
-        "lvl": {
-          "$": "level"
-        }
+        "lvl": "{level}"
       },
       "root": {
         "type": "col",
@@ -39,10 +37,7 @@
         "width": "fill",
         "height": "fill",
         "gap": "1mm",
-        "hidden": {
-          "$": "gone",
-          "eq": 1
-        },
+        "hidden": "{gone == 1}",
         "children": [
           {
             "type": "label",
@@ -82,9 +77,7 @@
                 "id": "fill",
                 "width": "fill",
                 "class": "lit",
-                "height": {
-                  "expr": "max(gain, 1) / range * 100% * /master"
-                }
+                "height": "{max(gain, 1) / range * 100% * /master}"
               }
             ]
           },
@@ -128,9 +121,7 @@
                     "type": "box",
                     "id": "led",
                     "width": "2mm",
-                    "height": {
-                      "expr": "lv * 2 + i"
-                    }
+                    "height": "{lv * 2 + i}"
                   }
                 ]
               }
@@ -155,16 +146,11 @@
                     "type": "box",
                     "class": [
                       "lit",
-                      {
-                        "expr": "level > i",
-                        "else": "strip"
-                      }
+                      "{level > i ? '' : 'strip'}"
                     ],
                     "at": {
                       "x": 50,
-                      "y": {
-                        "expr": "100 - (i + 0.5) * 25"
-                      }
+                      "y": "{100 - (i + 0.5) * 25}"
                     },
                     "height": "20%"
                   }
@@ -188,10 +174,7 @@
         "text": {
           "param": "text"
         },
-        "hidden": {
-          "$": "quiet",
-          "eq": 1
-        }
+        "hidden": "{quiet == 1}"
       }
     },
     "meter": {
@@ -200,9 +183,7 @@
         "width": "3mm",
         "height": "10mm",
         "binding": {
-          "lv": {
-            "expr": "clamp(v, 0, 4)"
-          }
+          "lv": "{clamp(v, 0, 4)}"
         },
         "children": [
           {
@@ -213,17 +194,12 @@
                 "type": "box",
                 "class": [
                   "lit",
-                  {
-                    "expr": "lv > i",
-                    "else": "strip"
-                  }
+                  "{lv > i ? '' : 'strip'}"
                 ],
                 "height": "20%",
                 "at": {
                   "x": 50,
-                  "y": {
-                    "expr": "100 - (i + 0.5) * 25"
-                  }
+                  "y": "{100 - (i + 0.5) * 25}"
                 }
               }
             ]
@@ -250,9 +226,7 @@
         "label": "CH 2",
         "range": 50,
         "tint": "loud",
-        "lvl": {
-          "$": "bus"
-        },
+        "lvl": "{bus}",
         "grow": 2
       }
     ]
@@ -262,10 +236,7 @@
       "id": "sheet",
       "anchor": "bottom",
       "dismiss": "tap-outside",
-      "hidden": {
-        "$": "sheet_open",
-        "eq": 0
-      },
+      "hidden": "{sheet_open == 0}",
       "on": {
         "dismiss": {
           "emit": "sheet.close"

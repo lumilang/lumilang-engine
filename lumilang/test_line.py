@@ -31,6 +31,9 @@ import sys
 import pixelrun
 from pixelrun import FAILS, fail, sendable
 from displaysim import read_png
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from lumilangvalues import calc, read  # noqa: E402
 
 CARRIER = "clock-face"
 SIZE = "320x240"
@@ -271,8 +274,8 @@ def doc_each(count=6):
     node = {"type": "line", "id": "ln", "width": 60, "height": 60,
             "points": [[0, 100],
                        {"repeat": {"count": count,
-                                 "x": {"expr": "i/(total-1)*100"},
-                                 "y": {"expr": "20 + i*5"}}},
+                                 "x": calc("i/(total-1)*100"),
+                                 "y": calc("20 + i*5")}},
                        [100, 100]]}
     return box_doc(node, "each_probe", w=60, h=60)
 
@@ -305,7 +308,7 @@ def test_point_index(scratch):
     if len(set(drawn.values())) != 3:
         fail("point index: the middle of the bent line at 30, 40 and 50 must draw three pictures")
     for name, expression, number in (("i", "i * 40 + level", 50), ("total", "total * 10 + level", 40)):
-        got = render(scratch, f"pi_{name}", bent({"expr": expression}), state={"level": 0}, again={"level": 10})
+        got = render(scratch, f"pi_{name}", bent(calc(expression)), state={"level": 0}, again={"level": 10})
         if got != drawn[number]:
             fail(f"point index: `{expression}` patched to level 10 did not draw the middle at {number}")
 
@@ -507,7 +510,7 @@ def test_seam(tmp):
 
 def moving(pts, ms=33):
     """`pts` 1 px right and back every `ms`, read from `tick`."""
-    return [[{"expr": f"{x} + floor(tick / {ms}) % 2"}, y] for x, y in pts]
+    return [[calc(f"{x} + floor(tick / {ms}) % 2"), y] for x, y in pts]
 
 
 def pixels(tmp, name):
@@ -740,11 +743,11 @@ def test_patched_height(tmp):
     """A shape's bound `height` patches without a rebuild, and its points - a
     box-unit expression among them - follow the new box exactly: no pixel
     lost to the box a re-evaluation reads. @req UI-41 @req UI-50"""
-    node = {"type": "polygon", "width": 80, "height": {"$": "hh"},
-            "points": [[10, 10], [90, {"expr": "20vh"}], {"radius": 40, "angle": 90}]}
+    node = {"type": "polygon", "width": 80, "height": read("hh"),
+            "points": [[10, 10], [90, calc("20vh")], {"radius": 40, "angle": 90}]}
     patched_same(tmp, "patched_h", shape_doc(node), {"hh": 40}, {"hh": 90}, shape_doc(node),
                  "a polygon whose bound `height` was patched to 90 drew differently from one built at 90")
-    moved = shape_doc(shape("line", [[0, 0], [{"expr": "level"}, 100]]))
+    moved = shape_doc(shape("line", [[0, 0], [calc("level"), 100]]))
     patched_same(tmp, "patched_pt", moved, {"level": 20}, {"level": 100}, moved,
                  "a point patched to 100 drew differently from one built at 100 - the "
                  "patch read a different box than the build")
@@ -760,7 +763,7 @@ def test_at_late(tmp):
     dot = dict(DOT, at=[25, 75])
     same(tmp, "at_pct", holder("50%", "50%", dot), holder(100, 100, dot),
          "`at` in a 50% box is not where it is in the 100x100 box that resolves to")
-    patched_same(tmp, "at_patched", holder(100, {"$": "hh"}, dot), {"hh": 40}, {"hh": 120},
+    patched_same(tmp, "at_patched", holder(100, read("hh"), dot), {"hh": 40}, {"hh": 120},
                  holder(100, 120, dot),
                  "`at` in a box whose bound `height` was patched to 120 is not where a 120 px box puts it")
     column = {"lumilang": 1, "id": "at_hug", "classes": {"dot": {"background-color": "danger"}},
@@ -783,7 +786,7 @@ def test_no_default_unit(tmp):
     arithmetic - identical to that number as a literal point, never an
     implicit percent. @req UI-43"""
     literal = doc_wh([[0, 0], [50, 50]])
-    expr = doc_wh([[0, 0], [{"expr": "50"}, {"expr": "50"}]])
+    expr = doc_wh([[0, 0], [calc("50"), calc("50")]])
     a = render(tmp, "unit_literal", literal)
     b = render(tmp, "unit_expr_bare", expr)
     sendable(tmp, "unit_expr_bare", expr)
@@ -800,7 +803,7 @@ def test_unit_pct(tmp):
     UI-42's own global `%` (n/100) does not apply at this call site.
     @req UI-43"""
     literal = doc_wh([[0, 0], [30, 30]])
-    expr = doc_wh([[0, 0], [{"expr": "30%"}, {"expr": "30%"}]])
+    expr = doc_wh([[0, 0], [calc("30%"), calc("30%")]])
     a = render(tmp, "pct_literal", literal)
     b = render(tmp, "pct_expr", expr)
     sendable(tmp, "pct_expr", expr)
@@ -817,8 +820,8 @@ def test_unit_mm(tmp):
     coordinate's own axis - the identical `10mm` literal must land at a
     different pixel on the x axis (100px wide) than the y axis (50px wide)
     of the same box. @req UI-43"""
-    doc_x = doc_wh([[0, 0], [{"expr": "10mm"}, 0]])
-    doc_y = doc_wh([[0, 0], [0, {"expr": "10mm"}]])
+    doc_x = doc_wh([[0, 0], [calc("10mm"), 0]])
+    doc_y = doc_wh([[0, 0], [0, calc("10mm")]])
     ax = render(tmp, "mm_x", doc_x)
     ay = render(tmp, "mm_y", doc_y)
     sendable(tmp, "mm_x", doc_x)
@@ -838,8 +841,8 @@ def test_unit_vw_vh_cross_axis(tmp):
     box, `20vw` in a y-expression must land differently than a plain `20`
     (already percent-of-height, y's own natural scale), and `20vw` in an
     x-expression (its own natural axis) must equal a plain `20`. @req UI-43"""
-    plain_y = doc_wh([[0, 0], [0, {"expr": "20"}]])
-    cross_y = doc_wh([[0, 0], [0, {"expr": "20vw"}]])
+    plain_y = doc_wh([[0, 0], [0, calc("20")]])
+    cross_y = doc_wh([[0, 0], [0, calc("20vw")]])
     a = render(tmp, "vw_plain_y", plain_y)
     b = render(tmp, "vw_cross_y", cross_y)
     sendable(tmp, "vw_cross_y", cross_y)
@@ -849,8 +852,8 @@ def test_unit_vw_vh_cross_axis(tmp):
              "re-express against the OTHER axis, not equal the bare "
              "number")
 
-    plain_x = doc_wh([[0, 0], [{"expr": "20"}, 0]])
-    same_x = doc_wh([[0, 0], [{"expr": "20vw"}, 0]])
+    plain_x = doc_wh([[0, 0], [calc("20"), 0]])
+    same_x = doc_wh([[0, 0], [calc("20vw"), 0]])
     c = render(tmp, "vw_plain_x", plain_x)
     d = render(tmp, "vw_same_axis", same_x)
     sendable(tmp, "vw_same_axis", same_x)
@@ -864,7 +867,7 @@ def test_unit_vw_vh_cross_axis(tmp):
 
 def doc_state_geom(w=100, h=50):
     node = {"type": "line", "id": "ln", "width": w, "height": h,
-            "points": [[0, 0], [{"expr": "level"}, {"expr": "level + 10vw"}]]}
+            "points": [[0, 0], [calc("level"), calc("level + 10vw")]]}
     return box_doc(node, "state_geom_probe", w=w, h=h)
 
 
@@ -890,7 +893,7 @@ def test_decimal_coords(tmp):
     """`at` and `points` take decimals (#1404): they draw as `{"expr": "13.5"}`
     does, not as the rounded integer, and lumilangcheck accepts them."""
     def ex(v):
-        return {"expr": str(v)}
+        return calc(str(v))
 
     def at_doc(c):
         return box_doc({"type": "label", "id": "t", "text": "o", "at": c}, "at_dec", w="fill", h="fill")

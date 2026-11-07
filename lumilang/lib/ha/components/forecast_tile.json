@@ -42,7 +42,7 @@
                   {
                     "type": "label",
                     "style": { "font": "title" },
-                    "text": { "$": "v", "step": 1 },
+                    "text": "{fixed(v, 0)}",
                     "text-align": "end",
                     "reserve": "88"
                   },
@@ -50,7 +50,7 @@
                 ],
                 "width": "hug"
               },
-              { "type": "label", "class": "note", "text": { "$": "state" } }
+              { "type": "label", "class": "note", "text": "{state}" }
             ],
             "height": "hug"
           }
@@ -73,7 +73,7 @@
             "children": [
               {
                 "type": "col",
-                "class": [{ "expr": "i == 0", "then": "today" }],
+                "class": ["{i == 0 ? 'today' : ''}"],
                 "align": "center",
                 "gap": 0,
                 "width": "fill",
@@ -81,7 +81,7 @@
                   {
                     "type": "label",
                     "width": "fill",
-                    "text": { "$": "day" },
+                    "text": "{day}",
                     "text-align": "center",
                     "style": { "font": "caption" }
                   },
@@ -89,7 +89,7 @@
                   {
                     "type": "label",
                     "width": "fill",
-                    "text": { "$": "range" },
+                    "text": "{range}",
                     "style": { "font": "caption" },
                     "text-align": "center"
                   }

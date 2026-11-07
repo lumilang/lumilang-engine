@@ -34,7 +34,7 @@
         "align": "center",
         "children": [
           { "type": "label", "id": "lead2", "text": "Out" },
-          { "type": "label", "id": "str", "reserve": "-100.0 °C", "text-align": "end", "text": { "$": "t_txt" } },
+          { "type": "label", "id": "str", "reserve": "-100.0 °C", "text-align": "end", "text": "{t_txt}" },
           { "type": "label", "id": "tail", "text": "now" }
         ]
       }

@@ -18,7 +18,7 @@
        "children": [
          {
                 "type": "polygon",
-    "rotate": { "expr": "i * 360 / total" }
+    "rotate": "{i * 360 / total}"
               }
         ]
           },

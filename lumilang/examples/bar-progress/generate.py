@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import read  # noqa: E402
 
 # Inside panel/PARTITIONS.md's esp32 OTA slot (1,900,544 B).
 TOTAL_BYTES = 1_600_000
@@ -35,16 +36,16 @@ def build_doc():
                     "style": {"background-color": "surface-1", "border-radius": "1.5mm", "padding": "1.2mm"},
                     "children": [
                         {"type": "label", "id": "version", "class": "muted",
-                         "text": {"$": "version_txt"}},
+                         "text": read("version_txt")},
                         {"type": "bar", "id": "progress", "width": "fill", "height": 12,
                          "value": {"$": "pct", "min": 0, "max": 100}},
                         {
                             "type": "row", "width": "fill", "justify": "space-between",
                             "children": [
                                 {"type": "label", "id": "bytes_txt", "class": "muted",
-                                 "text": {"$": "bytes_txt"}},
+                                 "text": read("bytes_txt")},
                                 {"type": "label", "id": "progress_txt",
-                                 "class": "muted", "text": {"$": "pct_txt"}},
+                                 "class": "muted", "text": read("pct_txt")},
                             ],
                         },
                     ],

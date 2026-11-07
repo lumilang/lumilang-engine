@@ -14,18 +14,14 @@
     "on": {
      "tap": {
       "set": {
-       "x": {
-        "expr": "x+1"
-       }
+       "x": "{x+1}"
       }
      }
     },
     "children": [
      {
       "type": "label",
-      "text": {
-       "$": "x"
-      }
+      "text": "{x}"
      }
     ]
    }

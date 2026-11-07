@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import calc  # noqa: E402
 
 
 def build_doc():
@@ -25,8 +26,8 @@ def build_doc():
                  "on": {"drag-end": "tank.level"},
                  "children": [
                      # centred halfway up its own height from the floor
-                     {"type": "box", "id": "water", "width": "fill", "height": {"expr": "lvl * 1%"},
-                      "at": {"x": 50, "y": {"expr": "100 - lvl / 2"}},
+                     {"type": "box", "id": "water", "width": "fill", "height": calc("lvl * 1%"),
+                      "at": {"x": 50, "y": calc("100 - lvl / 2")},
                       "style": {"background-color": "water", "border-radius": "1.5mm",
                                 "while": [{"state": "dragging", "background-color": "accent"}]}},
                  ]},

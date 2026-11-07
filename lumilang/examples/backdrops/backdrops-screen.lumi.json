@@ -54,12 +54,7 @@
         "padding": 0,
         "children": [
           { "type": "label", "text": "Living room", "at": [50, 34], "style": { "color": "muted" } },
-          {
-            "type": "label",
-            "text": { "$": "living" },
-            "at": [50, 68],
-            "style": { "color": "fg" }
-          }
+          { "type": "label", "text": "{living}", "at": [50, 68], "style": { "color": "fg" } }
         ]
       }
     ]

@@ -10,8 +10,8 @@
     "type": "col", "width": "fill", "height": "fill", "justify": "center",
     "align": "center", "gap": "0.6mm",
     "children": [
-      { "type": "label", "id": "clock_time", "text": { "$": "time" }, "class": "big" },
-      { "type": "label", "id": "clock_note", "text": { "$": "note" }, "class": "sub" }
+      { "type": "label", "id": "clock_time", "text": "{time}", "class": "big" },
+      { "type": "label", "id": "clock_note", "text": "{note}", "class": "sub" }
     ]
   }
 }

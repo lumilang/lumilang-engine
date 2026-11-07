@@ -1,123 +1,162 @@
-/* lumiexpr.js and lumilangcheck.js count an expression the way lumilang_expr.inc
- * compiles it. `node lumilang/test_lumiexpr.mjs`; test_lumilangcheck_expr.py runs it
- * in CI. */
+/* lumilangcheck reads a value string the way lumilang_value.inc compiles it. The caps, functions and operators are parsed
+ * from the C and probed at and past each edge through the checker's public check(), with the strings
+ * panel/test/test_lumilang_expr.c gives the engine; each probe is also run one off its edge and must then fail, so a drift
+ * on either side is caught. The checker's corpus is held to a subset of the engine's, and SPEC.md §6 to the C's tables.
+ * `node lumilang/test_lumiexpr.mjs`; test_lumilangcheck_expr.py runs it in CI. @req FMT-29 @req UI-42 */
 import fs from "node:fs";
 import path from "node:path";
-import * as fc from "@lumilang/check";
-import {
-  EXPR_CONTEXTS, EXPR_FUNC_DOCS, EXPR_FUNCS, EXPR_MAX_DEPTH, EXPR_MAX_NAMES, EXPR_MAX_NODES, EXPR_RULE_NAMES, ExprError, exprNodeCount, pointsExprDesugar, pointsExprNodeCount, scanExpr,
-} from "@lumilang/check/lumiexpr";
+import { check } from "@lumilang/check";
 
 const ROOT = path.dirname(path.dirname(new URL(import.meta.url).pathname));
+const read = (file) => fs.readFileSync(`${ROOT}/${file}`, "utf8");
 const bad = [];
-const fail = (msg) => bad.push(msg);
-const problems = (fn, ...args) => { const out = []; fn(...args, out); return out; };
-const kinds = (p) => new Set(p.map(fc.label));
+const fail = (message) => bad.push(message);
+const engine = read("lumilang/engine/lumilang_value.inc");
+const engineTest = read("panel/test/test_lumilang_expr.c");
 
-/* The strings panel/test/test_lumilang_expr.c's fixture_parity() compiles. @req UI-42 */
-const PARITY = [["1", 1], ["1+2", 3], ["1+2*3", 5], ["i % 5 == 0 ? 100 : 1", 8],
-  ["clamp(cos(i*360/total)*0.5+0.5,0,1)", 13], ["rand(i)", 2], ["-5mm", 2], ["a+b+c+d", 7],
-  ["i % 5 == 0 ? clamp(cos(i * 360 / total) * 0.5 + 0.5, 0, 1) : 0", 20],
-  ["clamp(map(level, 0, 100, 0, 1), 0, 1)", 9], ["wrap(atan2(ty, tx) - beam, 360)", 7],
-  ["level || 50", 3], ["a || b && c == d", 7], ["a ? b || c : d && e", 8]];
-/* points_expr_desugar()'s (lumilang_line_expr.inc) text and count. @req UI-43 */
-const POINTS_PARITY = [["8vw", "(8*vw)", 3], ["20vh", "(20*vh)", 3], ["10mm", "(10*mm)", 3],
-  ["30%", "(30*pct)", 3], ["level + vw", "level + vw", 3], ["vh*(100 - level)", "vh*(100 - level)", 5],
-  ["1.5vw", "(1.5*vw)", 3], ["clamp(cos(i*360/total)*0.5+0.5,0,1)", "clamp(cos(i*360/total)*0.5+0.5,0,1)", 13],
-  ["-5mm", "-(5*mm)", 4], ["50 % 3", "50 % 3", 3]];
+function define(text, name) {
+  const found = text.match(new RegExp(`#define ${name}\\s+(\\d+)`));
+  if (!found) throw new Error(`no #define ${name}`);
+  return Number(found[1]);
+}
+const LIMIT = {
+  names: define(read("lumilang/engine/lumilang_internal.h"), "VALUE_KEYS"),
+  depth: define(engine, "VALUE_DEPTH_MAX"),
+  nest: define(engine, "VALUE_NEST_MAX"),
+  texts: define(engine, "VALUE_TEXTS"),
+  stack: define(engine, "VALUE_STACK"),
+  source: define(engine, "VALUE_PROGRAM_MAX"),
+  keyLength: define(engine, "VALUE_KEY_LENGTH"),
+  prefixes: Number(engine.match(/uint8_t prefix\[(\d+)\]/)[1]),
+};
 
-function testExpr() {
-  const h = fs.readFileSync(`${ROOT}/lumilang/engine/lumilang_expr.h`, "utf8");
-  for (const [c, js] of [["LUMIEXPR_MAX_INSTR", EXPR_MAX_NODES], ["LUMIEXPR_MAX_NAMES", EXPR_MAX_NAMES], ["LUMIEXPR_MAX_DEPTH", EXPR_MAX_DEPTH]]) {
-    const v = Number(h.match(new RegExp(`#define ${c}\\s+(\\d+)`))[1]);
-    if (v !== js) fail(`${c}=${v} (lumilang_expr.h) and lumiexpr.js says ${js}`);
+/* The value-language findings check() gives a label showing `text`: [] when the checker compiles it as the panel would. */
+function refusals(text) {
+  const doc = { lumilang: 1, id: "t", root: { type: "col", width: "fill", height: "fill", children: [{ type: "label", id: "a", text }] } };
+  return check(doc, {}).filter((finding) => finding.severity === "error" && finding.rule?.startsWith("value-")).map((finding) => finding.rule);
+}
+const braced = (expression) => `{${expression}}`;
+
+/* A probe: `make(n)` compiles at n = edge and is refused past it, with `rule` when one is named. Run at `edge` it must
+ * pass; run at edge + 1 and edge - 1 it must not, which proves it would see a cap that moved. */
+function probeFails(what, make, edge, rule) {
+  const problems = [];
+  const atEdge = refusals(make(edge));
+  if (atEdge.length) problems.push(`${what}: ${edge} must compile, the checker says ${atEdge.join(" ")}`);
+  const past = refusals(make(edge + 1));
+  if (!past.length || (rule && !past.includes(rule))) problems.push(`${what}: ${edge + 1} must be refused${rule ? ` as ${rule}` : ""}, the checker says ${past.join(" ") || "nothing"}`);
+  return problems;
+}
+function probe(what, make, edge, rule) {
+  for (const problem of probeFails(what, make, edge, rule)) fail(problem);
+  if (!probeFails(what, make, edge + 1, rule).length || (edge > 1 && !probeFails(what, make, edge - 1, rule).length)) {
+    fail(`${what}: the probe passes one off the C's edge ${edge}, so it would not see the cap move`);
   }
-  for (const [src, want] of PARITY) if (exprNodeCount(src) !== want) fail(`exprNodeCount(${src}) = ${exprNodeCount(src)}, want ${want}`);
-  for (const [src, text, n] of POINTS_PARITY) {
-    if (pointsExprDesugar(src) !== text) fail(`pointsExprDesugar(${src}) = ${pointsExprDesugar(src)}, want ${text}`);
-    if (pointsExprNodeCount(src) !== n) fail(`pointsExprNodeCount(${src}) = ${pointsExprNodeCount(src)}, want ${n}`);
-  }
-  if (exprNodeCount("50%") !== 1 || exprNodeCount("50 % 3") !== 3) fail("'50%' is one literal and '50 % 3' three nodes");
-  const atCap = Array((EXPR_MAX_NODES + 1) >> 1).fill("1").join("+");
-  if (problems(fc.checkExpr, atCap, "t").length) fail("an expression at exactly the cap must not be refused");
-  const overCap = Array(EXPR_MAX_NODES + 4).fill("1").join("+");
-  if (!kinds(problems(fc.checkExpr, overCap, "t")).has("budget")) fail("an expression over the cap must be a 'budget' problem");
-  for (const src of ["", "1 +", "(1 + 2", "1 + 2)", "1 ? 2", "min(1)", "min(1,2,3)", "nope(1)", "5cm", "5px", "@"]) {
-    let threw = false;
-    try { exprNodeCount(src); } catch (e) { threw = e instanceof ExprError; }
-    if (!threw) fail(`${JSON.stringify(src)} should throw ExprError`);
-    if (!kinds(problems(fc.checkExpr, src, "t")).has("schema")) fail(`checkExpr(${JSON.stringify(src)}) should be refused`);
-  }
-  // DEV-21: test_lumilang_expr.c's depth_cap() strings, refused and accepted alike.
-  const nest = (n, open, mid, close) => open.repeat(n) + mid + close.repeat(n);
-  for (const [open, mid, close] of [["(", "1", ")"], ["abs(", "1", ")"], ["1?", "1", ":1"], ["(1+", "1", ")"]]) {
-    const most = Math.floor((200 - mid.length) / (open.length + close.length));
-    for (const n of [most, EXPR_MAX_DEPTH]) {
-      if (!kinds(problems(fc.checkExpr, nest(n, open, mid, close), "t")).has("budget")) fail(`${n} levels of ${open}..${close} must be a 'budget' problem`);
-    }
-    if (problems(fc.checkExpr, nest(EXPR_MAX_DEPTH - 1, open, mid, close), "t").length) fail(`${EXPR_MAX_DEPTH - 1} levels of ${open}..${close} must compile`);
-  }
-  if (exprNodeCount(`${"0?1:".repeat(20)}7`) !== 61) fail("a ternary's last branch is a loop, not a nesting level");
-  if (!kinds(problems(fc.checkExpr, `${"-".repeat(199)}x`, "t")).has("budget")) fail("199 signs must be over the node budget");
-  const hKinds = (expr, inRepeat = false) => kinds(problems((out) => fc.checkHExprOne("root/box.h", { expr }, out, inRepeat)));
-  if (!hKinds("1 +").has("schema")) fail("a malformed h-expr must be refused");
-  if (!hKinds(overCap).has("budget")) fail("an h-expr over the node cap must be a 'budget' problem");
-  if (!hKinds([...Array(EXPR_MAX_NAMES + 2).keys()].map((i) => `n${i}`).join("+")).has("schema")) fail("an h-expr over the name budget must be refused");
-  for (const name of Object.keys(EXPR_RULE_NAMES)) if (!hKinds(name).has("schema")) fail(`an h-expr reading '${name}' must be refused by name`);
-  if (hKinds("rail - tilt").size) fail("an h-expr over ordinary state keys must not be refused");
-  for (const name of ["i", "total"]) if (hKinds(name, true).size) fail(`'${name}' inside a repeat template must not be refused`);
-  for (const name of Object.keys(EXPR_RULE_NAMES).filter((n) => !EXPR_CONTEXTS.bound.repeat.includes(n))) {
-    if (!hKinds(name, true).has("schema")) fail(`'${name}' stays refused inside a repeat`);
-  }
-  // lumilang_expr.inc's LUMIEXPR_FUNCS rows, name and arity, are this table. @req UI-42
-  const inc = fs.readFileSync(`${ROOT}/lumilang/engine/lumilang_expr.inc`, "utf8");
-  const cFuncs = Object.fromEntries([...inc.matchAll(/\{\s*"(\w+)",\s*LUMIEXPR_OP_\w+,\s*(\d+)\s*\}/g)].map((m) => [m[1], Number(m[2])]));
-  if (JSON.stringify(cFuncs) !== JSON.stringify(EXPR_FUNCS)) fail(`LUMIEXPR_FUNCS ${JSON.stringify(cFuncs)} (lumilang_expr.inc) and EXPR_FUNCS ${JSON.stringify(EXPR_FUNCS)} differ`);
-  for (const [name, arity] of Object.entries(EXPR_FUNCS)) {
-    if (EXPR_FUNC_DOCS[name]?.params.length !== arity) fail(`EXPR_FUNC_DOCS.${name} names ${EXPR_FUNC_DOCS[name]?.params.length} parameter(s), the function takes ${arity}`);
-  }
-  const mapped = scanExpr("8vw + }", true).error;
-  if (mapped?.at !== 6 || mapped.end !== 7 || mapped.code !== "char") fail(`a points error is at the typed offset: ${JSON.stringify(mapped)}`);
 }
 
-/* @req UI-42: the checker's operators equal LUMIEXPR_INFIX, and SPEC.md and the register state them, order included. */
-const OPERATOR_CANDIDATES = ["+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">=", "&&", "||", "&", "|", "??", "**", "^"];
-const PRECEDENCE_GROUPS = [["||"], ["&&"], ["==", "!="], ["<", ">", "<=", ">="], ["+", "-"], ["*", "/", "%"]];
-const joined = (items) => [...items].sort().join(" ");
-/* `%` is also the percent unit, which `lumiexpr_is_const()` rightly lacks, so a denial of it is not read as one of the operator. */
-const DENIAL = /\b(?:no|never|lacks?|cannot|can't|does not|doesn't|omits?)\b([^.:;]*)/gi;
+function testCaps() {
+  const sum = (count) => braced([...Array(count).keys()].map((key) => `n${key}`).join("+"));
+  probe("distinct keys one value reads (VALUE_KEYS)", sum, LIMIT.names, "value-names");
+  for (const [, open, middle, close] of engineTest.match(/FORMS\[\]\[3\] = \{([^;]*)\};/)[1].matchAll(/\{ "([^"]*)", "([^"]*)", "([^"]*)" \}/g)) {
+    probe(`levels of ${open}..${close} below the top (VALUE_DEPTH_MAX)`, (count) => braced(open.repeat(count) + middle + close.repeat(count)), LIMIT.depth - 1, "value-depth");
+  }
+  const quoted = (count) => { let text = "{level}"; for (let level = 0; level < count; level++) text = `{'${"abcdefgh"[level]}${text}'}`; return text; };
+  probe("quoted templates nested (VALUE_NEST_MAX)", quoted, LIMIT.nest, "value-nest");
+  probe("texts one value names (VALUE_TEXTS)", (count) => "{'a'}".repeat(count - 1), LIMIT.texts, "value-texts");
+  probe("links of a pick chain on the stack (VALUE_STACK)", (links) => braced(`${"a?1:".repeat(links)}7`), (LIMIT.stack - 1) >> 1, "value-stack");
+  probe("bytes of a value's text (VALUE_PROGRAM_MAX)", (length) => `{${" ".repeat(length - 3)}a}`, LIMIT.source, "value-length");
+  probe("a key's characters (VALUE_KEY_LENGTH)", (length) => braced("k".repeat(length)), LIMIT.keyLength - 1, "value-name-length");
+  probe("signs before one value (compile_unary's prefix)", (count) => braced(`${"!".repeat(count)}a`), LIMIT.prefixes, "value-prefix");
+  if (!refusals(braced([...Array(120).keys()].map(() => "1").join("+"))).includes("value-program")) fail("120 terms compile past 255 program bytes and must be refused as value-program");
+  if (refusals(braced(`${"0?1:".repeat(20)}7`)).length) fail("a pick's last branch is a loop, not a level: a 20-link chain compiles");
+  const refused = [...engineTest.match(/REFUSED\[\] = \{([^;]*)\};/)[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1].replace(/\\(.)/g, "$1"));
+  if (refused.length < 10) fail(`test_lumilang_expr.c's malformed() lists ${refused.length} strings: the parse lost them`);
+  for (const source of refused) if (!refusals(braced(source)).length) fail(`${braced(source)} is refused by the engine (malformed()) and compiled by the checker`);
+}
+
+/* The C's function table and the arity its compiler gives each, from the enum and the one line that states it. */
+function engineFunctions() {
+  const names = engine.match(/FUNCTION_NAMES\[\] =\s*"([^"]*)"/)[1].trim().split(/\s+/);
+  const ops = engine.match(/FUNCTION_OPS\[\] = \{([^}]*)\}/)[1].match(/OP_\w+/g);
+  const order = engine.match(/enum \{\s*(OP_NUMBER[^}]*)\}/)[1].replace(/\/\*.*?\*\//g, "").match(/OP_\w+(?: = \d+)?/g);
+  const value = {};
+  let next = 0;
+  for (const entry of order) { const [name, at] = entry.split(" = "); next = at === undefined ? next : Number(at); value[name] = next++; }
+  const rule = engine.match(/arguments = op == (OP_\w+) \? (\d+) : op == (OP_\w+) \? (\d+) : op >= (OP_\w+) \? (\d+) : (\d+);/);
+  if (!rule || names.length !== ops.length) throw new Error("lumilang_value.inc's function table or arity line changed shape: update this parse");
+  const arity = (op) => (op === rule[1] ? Number(rule[2]) : op === rule[3] ? Number(rule[4]) : value[op] >= value[rule[5]] ? Number(rule[6]) : Number(rule[7]));
+  return Object.fromEntries(names.map((name, index) => [name, arity(ops[index])]));
+}
+
+function testFunctions() {
+  const functions = engineFunctions();
+  const call = (name, count) => braced(`${name}(${Array(count).fill("1").join(", ")})`);
+  for (const [name, arity] of Object.entries(functions)) {
+    if (refusals(call(name, arity)).length) fail(`${call(name, arity)} compiles on the panel and the checker refuses it`);
+    if (!refusals(call(name, arity + 1)).includes("value-arity")) fail(`${call(name, arity + 1)} must be refused as value-arity`);
+    if (arity > 1 && !refusals(call(name, arity - 1)).length) fail(`${call(name, arity - 1)} must be refused`);
+  }
+  for (const name of ["atan", "exp", "log", "ln", "mod", "trunc", "lerp", "step", "len", "int", "nope"]) {
+    if (!refusals(call(name, 1)).includes("value-function")) fail(`${name}() is no engine function and must be refused as value-function`);
+  }
+  if (refusals("{has(level)}").length) fail("has(level) compiles");
+  for (const source of ["{has('level')}", "{has(level + 1)}", "{has(1)}"]) if (!refusals(source).length) fail(`${source} must be refused: has takes a bare name`);
+  /* SPEC.md §6 names exactly the engine's functions. */
+  const bullet = read("lumilang/SPEC.md").match(/^- the functions [\s\S]*?(?=\n- |\n\n)/m)?.[0] ?? "";
+  const quoted = [...bullet.matchAll(/`([^`]+)`/g)].map((m) => m[1]);   /* the first is the list; after it, a call names one */
+  const spoken = new Set([...(quoted[0] ?? "").split(/\s+/), ...quoted.slice(1).map((text) => text.match(/^([a-z0-9]+)\(/)?.[1]).filter(Boolean)]);
+  const want = new Set([...Object.keys(functions), "has"]);
+  for (const name of want) if (!spoken.has(name)) fail(`SPEC.md's functions bullet omits ${name}`);
+  for (const name of spoken) if (!want.has(name)) fail(`SPEC.md's functions bullet names ${name}, which the engine lacks`);
+}
+
+const OPERATOR_CANDIDATES = ["+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">=", "&&", "||", "&", "|", "??", "**", "^", "=", "<>"];
 function testOperators() {
-  const takes = (source) => !scanExpr(source).error;
-  const accepted = new Set(OPERATOR_CANDIDATES.filter((operator) => takes(`a ${operator} b`)));
-  const refused = new Set([...OPERATOR_CANDIDATES.filter((operator) => !accepted.has(operator)), ...(takes("!a") ? [] : ["!"])]);
-  const source = fs.readFileSync(`${ROOT}/lumilang/engine/lumilang_expr.inc`, "utf8");
-  const rows = [...source.matchAll(/\{\s*"([^"\w]+)",\s*\d+,\s*LUMIEXPR_OP_\w+,\s*(\d+)\s*\}/g)].map((m) => [m[1], Number(m[2])]);
-  if (!takes("a ? b : c")) fail("the checker refuses a ternary");
-  if (joined(accepted) !== joined(rows.map(([operator]) => operator))) fail(`the checker takes ${joined(accepted)} but lumilang_expr.inc's LUMIEXPR_INFIX has ${joined(rows.map(([operator]) => operator))}`);
-  const rank = (group) => new Set(group.map((operator) => rows.find(([tok]) => tok === operator)?.[1]));
-  PRECEDENCE_GROUPS.forEach((group, index) => {
-    if (rank(group).size !== 1) fail(`LUMIEXPR_INFIX gives ${group.join(" ")} different precedences, SPEC.md says one`);
-    if (index && Math.min(...rank(group)) <= Math.max(...rank(PRECEDENCE_GROUPS[index - 1]))) fail(`LUMIEXPR_INFIX binds ${group.join(" ")} no tighter than ${PRECEDENCE_GROUPS[index - 1].join(" ")}, SPEC.md says tighter`);
-  });
-  const named = (text) => [...text.matchAll(/`([^`\s]+(?: [^`\s]+)*)`/g)].flatMap((m) => m[1].split(" ")).filter((t) => accepted.has(t) || refused.has(t));
-  const prose = Object.fromEntries(["lumilang/SPEC.md", "requirements/UI-42.md", "lumilang/GAPS.md", "lumilang/THEME.md"].map((file) => [file, fs.readFileSync(`${ROOT}/${file}`, "utf8")]));
-  const specification = prose["lumilang/SPEC.md"];
-  const grammar = specification.match(/A small arithmetic grammar \(([^)]*)\)/)?.[1] ?? "";
-  for (const operator of accepted) if (!named(grammar).includes(operator) && !(/^[=!<>]=?$/.test(operator) && /comparisons/.test(grammar))) fail(`SPEC.md's grammar sentence omits ${operator}, which the checker takes`);
-  for (const operator of named(grammar)) if (!accepted.has(operator)) fail(`SPEC.md's grammar sentence lists ${operator}, which the checker refuses`);
-  const lacking = specification.match(/There is no (`!`[^:]*):/)?.[1] ?? "";
-  if (joined(named(lacking)) !== joined(["!", "&", "|"])) fail(`SPEC.md's "There is no ..." sentence names ${named(lacking)}, want ! & |`);
-  for (const [file, text] of Object.entries(prose)) {
-    for (const paragraph of text.split(/\n\s*\n|\n(?=\s*- )/).map((block) => block.replace(/\s*\n\s*/g, " ")).filter((block) => /`expr`|expression/i.test(block))) {
-      for (const claim of paragraph.matchAll(DENIAL)) for (const operator of named(claim[1])) if (accepted.has(operator) && operator !== "%") fail(`${file} says ${operator} is missing, the checker takes it: ${paragraph.slice(0, 100)}`);
-    }
+  const table = engine.match(/INFIX\[\] = \{([^}]*)\}/)[1];
+  const rows = [...table.matchAll(/'(.)', (?:'(.)'|0), (OP_\w+)/g)].map((m) => [m[1] + (m[2] ?? ""), m[3]]);
+  const ranks = engine.match(/PRECEDENCE\[\] = \{([^}]*)\}/)[1].split(",").map(Number);
+  const opOrder = ["OP_OR", "OP_AND", "OP_EQUAL", "OP_UNEQUAL", "OP_LESS", "OP_GREATER", "OP_LESS_EQUAL", "OP_GREATER_EQUAL", "OP_ADD", "OP_SUBTRACT", "OP_MULTIPLY", "OP_DIVIDE", "OP_REMAINDER"];
+  if (!engine.includes(`OP_OR, OP_AND, OP_EQUAL, OP_UNEQUAL,\n    OP_LESS, OP_GREATER, OP_LESS_EQUAL, OP_GREATER_EQUAL, OP_ADD, OP_SUBTRACT, OP_MULTIPLY, OP_DIVIDE, OP_REMAINDER,`)) {
+    throw new Error("lumilang_value.inc's binary opcodes are no longer in PRECEDENCE's order: update this parse");
   }
-  const bullet = prose["requirements/UI-42.md"].match(/^- Grammar:[\s\S]*?(?=\n- |\n\n)/m)?.[0].replace(/\s*\n\s*/g, " ") ?? "";
-  for (const operator of accepted) if (!named(bullet).includes(operator) && !(/^[=!<>]=?$/.test(operator) && named(bullet).includes("==") && named(bullet).includes("<"))) fail(`requirements/UI-42.md's Grammar bullet omits ${operator}`);
+  const rank = Object.fromEntries(rows.map(([token, op]) => [token, ranks[opOrder.indexOf(op)]]));
+  const engineTakes = new Set(rows.map(([token]) => token));
+  for (const operator of OPERATOR_CANDIDATES) {
+    const checkerTakes = !refusals(`{a ${operator} b}`).length;
+    if (checkerTakes !== engineTakes.has(operator)) fail(`${operator}: the engine ${engineTakes.has(operator) ? "takes" : "refuses"} it, the checker ${checkerTakes ? "takes" : "refuses"} it`);
+  }
+  for (const source of ["{!a}", "{-a}", "{a ? b : c}", "{!!a == 1}"]) if (refusals(source).length) fail(`${source} compiles on the panel and the checker refuses it`);
+  /* SPEC.md §6's operators, loosest first: each group one rank in the C, each tighter than the one before. */
+  const spec = read("lumilang/SPEC.md");
+  const listed = spec.match(/^- the operators, loosest first: ([\s\S]*?)(?=\(a `%`)/m)?.[1] ?? "";
+  const groups = [...listed.matchAll(/`([^`]+)`/g)].map((m) => m[1].split(" ")).filter((group) => !group.includes("?"));
+  if (groups.flat().sort().join(" ") !== [...engineTakes].sort().join(" ")) fail(`SPEC.md's operator list ${groups.flat().join(" ")} is not the engine's ${[...engineTakes].join(" ")}`);
+  groups.forEach((group, index) => {
+    const own = new Set(group.map((operator) => rank[operator]));
+    if (own.size !== 1) fail(`the engine ranks ${group.join(" ")} apart, SPEC.md groups them`);
+    if (index && Math.min(...own) <= Math.max(...groups[index - 1].map((operator) => rank[operator]))) fail(`the engine binds ${group.join(" ")} no tighter than ${groups[index - 1].join(" ")}, SPEC.md says tighter`);
+  });
 }
 
-try { testExpr(); } catch (error) { fail(`testExpr threw: ${error.stack || error.message}`); }
-try { testOperators(); } catch (error) { fail(`testOperators threw: ${error.stack || error.message}`); }
-console.log(`lumiexpr: ${PARITY.length} parity and ${POINTS_PARITY.length} points-expr fixture(s), EXPR_MAX_NODES=${EXPR_MAX_NODES}`);
-for (const m of bad) console.log(`\nFAIL ${m}`);
+/* The checker's copy of the corpus (lumilang-tools) is the engine's or a subset of it, case for case: the panel's host test
+ * runs the engine's file, the checker's test its copy, and this holds the two to one verdict. */
+function corpusDisagreements(engineCases, checkerCases) {
+  const byKey = new Map(engineCases.map((entry) => [JSON.stringify([entry.src, entry.i ?? 0]), JSON.stringify(entry)]));
+  return checkerCases.filter((entry) => byKey.get(JSON.stringify([entry.src, entry.i ?? 0])) !== JSON.stringify(entry)).map((entry) => entry.src);
+}
+function testCorpus() {
+  const engineCases = JSON.parse(read("lumilang/value_corpus.json")).cases;
+  const checkerCases = JSON.parse(read("lumilang-tools/packages/lumilangcheck/fixtures/value_corpus.json")).cases;
+  const differ = corpusDisagreements(engineCases, checkerCases);
+  if (differ.length) fail(`${differ.length} case(s) of the checker's corpus are not the engine's: ${differ.slice(0, 3).join(" | ")}`);
+  if (checkerCases.length < 500) fail(`the checker's corpus holds ${checkerCases.length} cases: the file lost them`);
+  const mutated = checkerCases.map((entry, index) => (index ? entry : { ...entry, want: `${entry.want}#` }));
+  if (corpusDisagreements(engineCases, mutated).length !== 1) fail("a changed verdict in the checker's corpus is not seen");
+}
+
+for (const test of [testCaps, testFunctions, testOperators, testCorpus]) {
+  try { test(); } catch (error) { fail(`${test.name} threw: ${error.stack || error.message}`); }
+}
+console.log(`value language: caps ${JSON.stringify(LIMIT)}`);
+for (const message of bad) console.log(`\nFAIL ${message}`);
 process.exitCode = bad.length ? 1 : 0;

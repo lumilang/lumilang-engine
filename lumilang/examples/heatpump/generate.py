@@ -21,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import pick, read  # noqa: E402
 
 # mode: 1 heating, 2 defrost, 3 hot water, else standby/idle.
 
@@ -29,17 +30,14 @@ def mode_ref(defrost, heating, hotwater, idle):
     """A nested `then`/`else` nested condition picking a style by `mode` -
     the same shape a document already needs for one flag (espresso's pill);
     four states just means three `else` links, not a new mechanism."""
-    return {"$": "mode", "eq": 2, "then": defrost,
-            "else": {"$": "mode", "eq": 1, "then": heating,
-                     "else": {"$": "mode", "eq": 3, "then": hotwater,
-                              "else": idle}}}
+    return pick(read("mode", eq=2), defrost, pick(read("mode", eq=1), heating, pick(read("mode", eq=3), hotwater, idle)))
 
 
 INK = mode_ref("c_cool", "c_heat", "c_accent", "c_fg")
 ARC_INK = mode_ref("a_cool", "a_heat", "a_accent", "a_muted")
 # @req UI-11 - Temperature meaning travels with the reading, not the mode.
 def temp_ink(key):
-    return {"$": key, "eq": 1, "then": "c_heat", "else": "c_cool"}
+    return pick(read(key, eq=1), "c_heat", "c_cool")
 
 
 FLOW_INK = temp_ink("flow_temp")
@@ -116,11 +114,11 @@ def _header():
     return {"type": "row", "align": "center", "gap": "1.2mm", "children": [
         {"type": "label", "style": {"font": "icon", "color": "fg"}, "text": "\ue5c6"},
         {"type": "label", "class": "title_lbl", "text": "Heat pump"},
-        stat("outside", {"$": "outside_txt"}, "-88.8°", "c_cool"),
-        {**stat("inside", {"$": "inside_txt"}, "88.8°"),
+        stat("outside", read("outside_txt"), "-88.8°", "c_cool"),
+        {**stat("inside", read("inside_txt"), "88.8°"),
          "when": gone_below_wide()},
         {"type": "spacer"},
-        cap({"$": "time_txt"}),
+        cap(read("time_txt")),
     ]}
 
 
@@ -130,8 +128,8 @@ def _state_card():
     return {"type": "row", "class": "card", "children": [
         {"type": "col", "height": "hug", "gap": "0.3mm", "children": [
             cap("right now"),
-            {"type": "label", "class": ["headline", INK], "text": {"$": "mode_txt"}},
-            cap({"$": "elapsed_txt"}, gone=("compact",)),
+            {"type": "label", "class": ["headline", INK], "text": read("mode_txt")},
+            cap(read("elapsed_txt"), gone=("compact",)),
         ]},
         {"type": "spacer"},
         {"type": "col", "height": "hug", "gap": "0.3mm", "align": "end", "children": [
@@ -139,10 +137,10 @@ def _state_card():
             {"type": "row", "width": "hug", "gap": "0.6mm", "align": "center",
              "children": [
                 {"type": "label", "class": "title_lbl",
-                 "text": {"$": "kw_in_txt"}},
+                 "text": read("kw_in_txt")},
                 cap("kW"),
             ]},
-            {**cap({"$": "kw_out_txt"}), "when": gone_below_wide()},
+            {**cap(read("kw_out_txt")), "when": gone_below_wide()},
         ]},
     ]}
 
@@ -154,7 +152,7 @@ def _bar_row(label_txt, key, value_s):
         {"type": "label", "class": "rowlabel", "text": label_txt},
         {"type": "bar", "id": key, "class": "flowbar",
          "value": {"$": key, "min": 20, "max": 55}},
-        {"type": "label", "class": ["rowvalue", value_s], "text": {"$": f"{key}_txt"}},
+        {"type": "label", "class": ["rowvalue", value_s], "text": read(f"{key}_txt")},
     ]}
 
 
@@ -164,8 +162,8 @@ def _flowreturn_card():
             cap("radiator circuit"),
             {"type": "spacer"},
             {"type": "row", "gap": "0.6mm", "children": [
-                cap("target"), cap({"$": "target_txt"}),
-                cap("· dT"), cap({"$": "dt_txt"}),
+                cap("target"), cap(read("target_txt")),
+                cap("· dT"), cap(read("dt_txt")),
             ], "when": gone_on("compact")},
         ]},
         _bar_row("Flow", "flow", FLOW_INK),
@@ -182,7 +180,7 @@ def _curve_card():
             "when": {"wide": {"hidden": False, "grow": 1}}, "children": [
                 {"type": "row", "children": [
                     cap("weather curve"), {"type": "spacer"},
-                    cap({"$": "curve_caption_txt"}),
+                    cap(read("curve_note_txt")),
                 ]},
                 {"type": "line", "width": "58mm", "height": "26mm",
                  "style": {"stroke-color": "accent", "stroke-width": "0.6mm"},
@@ -191,8 +189,8 @@ def _curve_card():
                 {"type": "row", "justify": "space-between",
                  "children": [cap("-10° out"), cap("+16° out")]},
                 {"type": "row", "justify": "space-between", "children": [
-                    cap({"$": "wants_txt"}),
-                    cap({"$": "running_txt"}, s="c_heat"),
+                    cap(read("wants_txt")),
+                    cap(read("running_txt"), s="c_heat"),
                 ]},
             ]}
 
@@ -206,16 +204,16 @@ def _cop_card():
         # the row height a 320-tall panel can actually spare.
         {"type": "row", "hidden": True, "when": {"wide": {"hidden": False}},
          "children": [cap("heat out per kW in"), {"type": "spacer"},
-                      cap({"$": "cop_today_txt"})]},
+                      cap(read("cop_today_txt"))]},
         {"type": "row", "gap": "1.4mm", "align": "center", "children": [
             cap("heat per kW in", gone=("wide",)),
-            {"type": "label", "text": {"$": "cop_txt"},
+            {"type": "label", "text": read("cop_txt"),
              "style": {"font": "label", "color": "ok",
                        "when": {"wide": {"font": "display"}}}},
             {"type": "bar", "id": "cop", "width": "fill", "grow": 1, "height": "2.2mm",
              "when": {"wide": {"height": "2.6mm"}},
              "value": {"$": "cop", "min": 1, "max": 5}},
-            cap({"$": "cop_today_txt"}, gone=("wide",)),
+            cap(read("cop_today_txt"), gone=("wide",)),
         ]},
         {"type": "row", "height": "hug", "justify": "space-between", "hidden": True,
          "when": {"wide": {"hidden": False}},
@@ -227,7 +225,7 @@ def _daystrip_card():
     return {"type": "row", "class": "card", "hidden": True,
             "when": {"wide": {"hidden": False}}, "children": [
                 cap("the last 24 hours"), {"type": "spacer"},
-                cap({"$": "daysum_txt"}),
+                cap(read("daysum_txt")),
             ]}
 
 
@@ -239,11 +237,11 @@ def _boost_buttons(id_prefix, extra):
     the button actually does, but two nodes each hidden on the opposite
     `boost_active` value can never disagree with the action they emit."""
     off = {"type": "button", "id": f"{id_prefix}_on", "class": ["ctrl", "ctrl_primary"],
-           "text": "Boost water", "hidden": {"$": "boost_active", "eq": 1},
+           "text": "Boost water", "hidden": read("boost_active", eq=1),
            "on": {"tap": {"emit": "boost.on"}}, **extra}
     on = {"type": "button", "id": f"{id_prefix}_off", "class": ["ctrl", "ctrl_primary", "boosting"],
           "text": "Cancel boost",
-          "hidden": {"$": "boost_active", "eq": 0},
+          "hidden": read("boost_active", eq=0),
           "on": {"tap": {"emit": "boost.off"}}, **extra}
     return [off, on]
 
@@ -264,7 +262,7 @@ def _controls():
         {"type": "button", "id": "setpoint", "class": "ctrl", "width": "18mm",
          "hidden": True,
          "when": {"regular": {"hidden": False}, "wide": {"hidden": False}},
-         "text": {"$": "setpoint_txt"}, "on": {"tap": {"emit": "setpoint"}}},
+         "text": read("setpoint_txt"), "on": {"tap": {"emit": "setpoint"}}},
         {"type": "button", "id": "up", "class": "ctrl", "width": "9mm", "text": "+",
          "hidden": True,
          "when": {"regular": {"hidden": False}, "wide": {"hidden": False}},
@@ -311,7 +309,7 @@ def _round_gauge():
                         "arc-color": "warn", "arc-width": "1.4mm", "from": 270,
                         "to": 270, "arc-knob": False},
               "value": {"$": "defrost_pct", "min": 0, "max": 100},
-              "hidden": {"$": "mode", "ne": 2}},
+              "hidden": read("mode", ne=2)},
          ]},
         {"type": "line", "id": "target_notch",
          "style": {"stroke-color": "fg", "stroke-width": "0.6mm"},
@@ -324,7 +322,7 @@ def _round_gauge():
 def _round_tri():
     def col(cap_txt, val_key, val_s="cap", **val):
         return {"type": "col", "align": "center", "width": "13mm", "height": "hug", "children": [
-            cap(cap_txt), cap({"$": val_key}, s=val_s, **val)]}
+            cap(cap_txt), cap(read(val_key), s=val_s, **val)]}
     return {"type": "row", "gap": "0.8mm", "justify": "center", "children": [
         col("flow", "flow_txt", FLOW_INK),
         col("return", "return_txt", RETURN_INK),
@@ -336,12 +334,12 @@ def _round_face():
     face_text = {"type": "col", "width": "fill", "height": "fill", "align": "center",
                  "justify": "center", "gap": "0.6mm", "padding": "6mm", "children": [
                      cap("right now"),
-                     {"type": "label", "class": ["headline", INK], "text": {"$": "mode_txt"}},
+                     {"type": "label", "class": ["headline", INK], "text": read("mode_txt")},
                      {"type": "label", "class": "cap", "max-lines": 2, "text-align": "center",
-                      "text": {"$": "state_sub_txt"}},
+                      "text": read("state_sub_txt")},
                      {"type": "label", "style": {"font": "label", "color": "fg"},
-                      "text": {"$": "state_time_txt"}},
-                     cap({"$": "state_note_txt"}, hidden={"$": "mode", "ne": 2}),
+                      "text": read("state_time_txt")},
+                     cap(read("state_note_txt"), hidden=read("mode", ne=2)),
                      _round_tri(),
                      *_boost_buttons("boost_round", {"width": "hug", "min-width": "26mm"}),
                  ]}
@@ -376,7 +374,7 @@ STATE = {
     "flow_temp": 1, "return_temp": 0,
     "target": 44,
     "cop": 3, "cop_txt": "3.4", "cop_today_txt": "today 3.1",
-    "curve_caption_txt": "what -2.0° out asks for",
+    "curve_note_txt": "what -2.0° out asks for",
     "wants_txt": "wants 44.3°", "running_txt": "running 42.1°",
     "setpoint_txt": "21.0°",
     "daysum_txt": "3 defrosts · 11 starts",

@@ -16,7 +16,7 @@
         "children": [
           { "type": "label", "class": "title", "text": "Thermostat" },
           { "type": "spacer" },
-          { "type": "label", "id": "status", "class": "muted", "text": { "$": "status_txt" } }
+          { "type": "label", "id": "status", "class": "muted", "text": "{status_txt}" }
         ] },
 
       { "type": "row", "width": "fill", "grow": 1, "gap": "1.2mm",
@@ -27,7 +27,7 @@
               { "type": "arc", "id": "dial", "width": "fill", "height": "fill",
                 "class": "value",
                 "value": { "$": "setpoint", "min": 5, "max": 30 },
-                "text": { "$": "setpoint_txt" } }
+                "text": "{setpoint_txt}" }
             ] },
 
           { "type": "col", "grow": 1, "gap": "0.9mm", "justify": "start",
@@ -55,7 +55,7 @@
         "children": [
           { "type": "label", "class": "muted", "text": "Backlight" },
           { "type": "spacer" },
-          { "type": "label", "id": "bright", "text": { "$": "bright_txt" } }
+          { "type": "label", "id": "bright", "text": "{bright_txt}" }
         ] },
       { "type": "slider", "id": "backlight", "width": "fill", "height": "2mm",
         "value": { "$": "bright", "min": 0, "max": 100 },

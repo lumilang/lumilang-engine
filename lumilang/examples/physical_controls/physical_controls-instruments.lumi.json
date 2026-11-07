@@ -261,7 +261,7 @@
                   {
                     "type": "line",
                     "points": [[50, 11], [50, 17]],
-                    "rotate": { "expr": "i * 30 + 0 - h" },
+                    "rotate": "{i * 30 + 0 - h}",
                     "style": { "stroke-color": "#ece9e1", "stroke-width": 1 }
                   }
                 ]
@@ -273,7 +273,7 @@
                   {
                     "type": "line",
                     "points": [[50, 11], [50, 14]],
-                    "rotate": { "expr": "i * 30 + 10 - h" },
+                    "rotate": "{i * 30 + 10 - h}",
                     "style": { "stroke-color": "#ece9e1", "stroke-width": 1 }
                   }
                 ]
@@ -285,7 +285,7 @@
                   {
                     "type": "line",
                     "points": [[50, 11], [50, 14]],
-                    "rotate": { "expr": "i * 30 + 20 - h" },
+                    "rotate": "{i * 30 + 20 - h}",
                     "style": { "stroke-color": "#ece9e1", "stroke-width": 1 }
                   }
                 ]
@@ -293,7 +293,7 @@
               {
                 "type": "polygon",
                 "points": [[50, 18], [53, 25], [47, 25]],
-                "rotate": { "expr": "-h" },
+                "rotate": "{-h}",
                 "style": { "fill-color": "#de4a3f" }
               },
               {
@@ -543,44 +543,32 @@
               {
                 "type": "polygon",
                 "points": [[12.65, 14.44], [28.53, 14.44], [25.88, 21.11], [15.29, 21.11]],
-                "class": { "expr": "(d0 - 1) * (d0 - 4)", "then": "seg_on", "else": "seg_off" }
+                "class": "{(d0 - 1) * (d0 - 4) ? 'seg_on' : 'seg_off'}"
               },
               {
                 "type": "polygon",
                 "points": [[29.85, 16.67], [29.85, 47.78], [26.41, 45.56], [26.41, 23.33]],
-                "class": { "expr": "(d0 - 5) * (d0 - 6)", "then": "seg_on", "else": "seg_off" }
+                "class": "{(d0 - 5) * (d0 - 6) ? 'seg_on' : 'seg_off'}"
               },
               {
                 "type": "polygon",
                 "points": [[29.85, 52.22], [29.85, 83.33], [26.41, 76.67], [26.41, 54.44]],
-                "class": { "expr": "d0 - 2", "then": "seg_on", "else": "seg_off" }
+                "class": "{d0 - 2 ? 'seg_on' : 'seg_off'}"
               },
               {
                 "type": "polygon",
                 "points": [[12.65, 85.56], [28.53, 85.56], [25.88, 78.89], [15.29, 78.89]],
-                "class": {
-                  "expr": "(d0 - 1) * (d0 - 4) * (d0 - 7)",
-                  "then": "seg_on",
-                  "else": "seg_off"
-                }
+                "class": "{(d0 - 1) * (d0 - 4) * (d0 - 7) ? 'seg_on' : 'seg_off'}"
               },
               {
                 "type": "polygon",
                 "points": [[11.32, 52.22], [11.32, 83.33], [14.76, 76.67], [14.76, 54.44]],
-                "class": {
-                  "expr": "d0 * (d0 - 2) * (d0 - 6) * (d0 - 8) == 0",
-                  "then": "seg_on",
-                  "else": "seg_off"
-                }
+                "class": "{d0 * (d0 - 2) * (d0 - 6) * (d0 - 8) == 0 ? 'seg_on' : 'seg_off'}"
               },
               {
                 "type": "polygon",
                 "points": [[11.32, 16.67], [11.32, 47.78], [14.76, 45.56], [14.76, 23.33]],
-                "class": {
-                  "expr": "(d0 - 1) * (d0 - 2) * (d0 - 3) * (d0 - 7)",
-                  "then": "seg_on",
-                  "else": "seg_off"
-                }
+                "class": "{(d0 - 1) * (d0 - 2) * (d0 - 3) * (d0 - 7) ? 'seg_on' : 'seg_off'}"
               },
               {
                 "type": "polygon",
@@ -592,53 +580,37 @@
                   [25.88, 53.56],
                   [15.29, 53.56]
                 ],
-                "class": {
-                  "expr": "d0 * (d0 - 1) * (d0 - 7)",
-                  "then": "seg_on",
-                  "else": "seg_off"
-                }
+                "class": "{d0 * (d0 - 1) * (d0 - 7) ? 'seg_on' : 'seg_off'}"
               },
               {
                 "type": "polygon",
                 "points": [[42.06, 14.44], [57.94, 14.44], [55.29, 21.11], [44.71, 21.11]],
-                "class": { "expr": "(d1 - 1) * (d1 - 4)", "then": "seg_on", "else": "seg_off" }
+                "class": "{(d1 - 1) * (d1 - 4) ? 'seg_on' : 'seg_off'}"
               },
               {
                 "type": "polygon",
                 "points": [[59.26, 16.67], [59.26, 47.78], [55.82, 45.56], [55.82, 23.33]],
-                "class": { "expr": "(d1 - 5) * (d1 - 6)", "then": "seg_on", "else": "seg_off" }
+                "class": "{(d1 - 5) * (d1 - 6) ? 'seg_on' : 'seg_off'}"
               },
               {
                 "type": "polygon",
                 "points": [[59.26, 52.22], [59.26, 83.33], [55.82, 76.67], [55.82, 54.44]],
-                "class": { "expr": "d1 - 2", "then": "seg_on", "else": "seg_off" }
+                "class": "{d1 - 2 ? 'seg_on' : 'seg_off'}"
               },
               {
                 "type": "polygon",
                 "points": [[42.06, 85.56], [57.94, 85.56], [55.29, 78.89], [44.71, 78.89]],
-                "class": {
-                  "expr": "(d1 - 1) * (d1 - 4) * (d1 - 7)",
-                  "then": "seg_on",
-                  "else": "seg_off"
-                }
+                "class": "{(d1 - 1) * (d1 - 4) * (d1 - 7) ? 'seg_on' : 'seg_off'}"
               },
               {
                 "type": "polygon",
                 "points": [[40.74, 52.22], [40.74, 83.33], [44.18, 76.67], [44.18, 54.44]],
-                "class": {
-                  "expr": "d1 * (d1 - 2) * (d1 - 6) * (d1 - 8) == 0",
-                  "then": "seg_on",
-                  "else": "seg_off"
-                }
+                "class": "{d1 * (d1 - 2) * (d1 - 6) * (d1 - 8) == 0 ? 'seg_on' : 'seg_off'}"
               },
               {
                 "type": "polygon",
                 "points": [[40.74, 16.67], [40.74, 47.78], [44.18, 45.56], [44.18, 23.33]],
-                "class": {
-                  "expr": "(d1 - 1) * (d1 - 2) * (d1 - 3) * (d1 - 7)",
-                  "then": "seg_on",
-                  "else": "seg_off"
-                }
+                "class": "{(d1 - 1) * (d1 - 2) * (d1 - 3) * (d1 - 7) ? 'seg_on' : 'seg_off'}"
               },
               {
                 "type": "polygon",
@@ -650,53 +622,37 @@
                   [55.29, 53.56],
                   [44.71, 53.56]
                 ],
-                "class": {
-                  "expr": "d1 * (d1 - 1) * (d1 - 7)",
-                  "then": "seg_on",
-                  "else": "seg_off"
-                }
+                "class": "{d1 * (d1 - 1) * (d1 - 7) ? 'seg_on' : 'seg_off'}"
               },
               {
                 "type": "polygon",
                 "points": [[71.47, 14.44], [87.35, 14.44], [84.71, 21.11], [74.12, 21.11]],
-                "class": { "expr": "(d2 - 1) * (d2 - 4)", "then": "seg_on", "else": "seg_off" }
+                "class": "{(d2 - 1) * (d2 - 4) ? 'seg_on' : 'seg_off'}"
               },
               {
                 "type": "polygon",
                 "points": [[88.68, 16.67], [88.68, 47.78], [85.24, 45.56], [85.24, 23.33]],
-                "class": { "expr": "(d2 - 5) * (d2 - 6)", "then": "seg_on", "else": "seg_off" }
+                "class": "{(d2 - 5) * (d2 - 6) ? 'seg_on' : 'seg_off'}"
               },
               {
                 "type": "polygon",
                 "points": [[88.68, 52.22], [88.68, 83.33], [85.24, 76.67], [85.24, 54.44]],
-                "class": { "expr": "d2 - 2", "then": "seg_on", "else": "seg_off" }
+                "class": "{d2 - 2 ? 'seg_on' : 'seg_off'}"
               },
               {
                 "type": "polygon",
                 "points": [[71.47, 85.56], [87.35, 85.56], [84.71, 78.89], [74.12, 78.89]],
-                "class": {
-                  "expr": "(d2 - 1) * (d2 - 4) * (d2 - 7)",
-                  "then": "seg_on",
-                  "else": "seg_off"
-                }
+                "class": "{(d2 - 1) * (d2 - 4) * (d2 - 7) ? 'seg_on' : 'seg_off'}"
               },
               {
                 "type": "polygon",
                 "points": [[70.15, 52.22], [70.15, 83.33], [73.59, 76.67], [73.59, 54.44]],
-                "class": {
-                  "expr": "d2 * (d2 - 2) * (d2 - 6) * (d2 - 8) == 0",
-                  "then": "seg_on",
-                  "else": "seg_off"
-                }
+                "class": "{d2 * (d2 - 2) * (d2 - 6) * (d2 - 8) == 0 ? 'seg_on' : 'seg_off'}"
               },
               {
                 "type": "polygon",
                 "points": [[70.15, 16.67], [70.15, 47.78], [73.59, 45.56], [73.59, 23.33]],
-                "class": {
-                  "expr": "(d2 - 1) * (d2 - 2) * (d2 - 3) * (d2 - 7)",
-                  "then": "seg_on",
-                  "else": "seg_off"
-                }
+                "class": "{(d2 - 1) * (d2 - 2) * (d2 - 3) * (d2 - 7) ? 'seg_on' : 'seg_off'}"
               },
               {
                 "type": "polygon",
@@ -708,11 +664,7 @@
                   [84.71, 53.56],
                   [74.12, 53.56]
                 ],
-                "class": {
-                  "expr": "d2 * (d2 - 1) * (d2 - 7)",
-                  "then": "seg_on",
-                  "else": "seg_off"
-                }
+                "class": "{d2 * (d2 - 1) * (d2 - 7) ? 'seg_on' : 'seg_off'}"
               },
               {
                 "type": "box",
@@ -734,9 +686,9 @@
               }
             ],
             "binding": {
-              "d0": { "expr": "floor(clamp(value, 0, 99.9) * 10 / 100) % 10" },
-              "d1": { "expr": "floor(clamp(value, 0, 99.9) * 10 / 10) % 10" },
-              "d2": { "expr": "floor(clamp(value, 0, 99.9) * 10 / 1) % 10" }
+              "d0": "{floor(clamp(value, 0, 99.9) * 10 / 100) % 10}",
+              "d1": "{floor(clamp(value, 0, 99.9) * 10 / 10) % 10}",
+              "d2": "{floor(clamp(value, 0, 99.9) * 10 / 1) % 10}"
             }
           }
         ]

@@ -93,7 +93,7 @@
                 "type": "line",
                 "points": [[8, 36], [31, 10]],
                 "style": { "stroke-width": "1.2mm", "when": { "wide": { "stroke-width": "2mm" } } },
-                "class": { "expr": "pv_power > 0", "then": "h_s_warn", "else": "h_s_muted" }
+                "class": "{pv_power > 0 ? 'h_s_warn' : 'h_s_muted'}"
               },
               {
                 "type": "line",
@@ -113,14 +113,11 @@
             "at": [17, 42],
             "width": "3mm",
             "height": "26%",
-            "binding": {
-              "p": { "expr": "pv_power" },
-              "ph": { "expr": "(pv_power) == 0 ? 0 : floor(g.uptime / 150)" }
-            },
+            "binding": { "p": "{pv_power}", "ph": "{(pv_power) == 0 ? 0 : floor(g.uptime / 150)}" },
             "children": [
               {
                 "type": "line",
-                "class": ["h_dim", { "expr": "p != 0", "then": "h_s_warn" }],
+                "class": ["h_dim", "{p != 0 ? 'h_s_warn' : ''}"],
                 "points": [[50, 0], [50, 100]]
               },
               {
@@ -128,8 +125,8 @@
                 "class": ["h_ink", "h_chev", "h_s_warn"],
                 "points": [[30, 15], [75, 50], [30, 85]],
                 "at": [50, 50],
-                "hidden": { "expr": "p == 0" },
-                "rotate": { "expr": "p > 0 ? 90 : 270" }
+                "hidden": "{p == 0}",
+                "rotate": "{p > 0 ? 90 : 270}"
               },
               {
                 "type": "repeat",
@@ -138,12 +135,10 @@
                   {
                     "type": "box",
                     "class": ["h_dot", "h_f_warn"],
-                    "hidden": { "expr": "abs(p) <= (i == 0 ? 0 : i == 1 ? 1.5 : 3.5)" },
+                    "hidden": "{abs(p) <= (i == 0 ? 0 : i == 1 ? 1.5 : 3.5)}",
                     "at": {
                       "x": 50,
-                      "y": {
-                        "expr": "p > 0 ? (ph * 8.333 + i * 33) % 100 : 100 - (ph * 8.333 + i * 33) % 100"
-                      }
+                      "y": "{p > 0 ? (ph * 8.333 + i * 33) % 100 : 100 - (ph * 8.333 + i * 33) % 100}"
                     }
                   }
                 ]
@@ -157,13 +152,13 @@
             "width": "3mm",
             "height": "30%",
             "binding": {
-              "p": { "expr": "battery_power" },
-              "ph": { "expr": "(battery_power) == 0 ? 0 : floor(g.uptime / 150)" }
+              "p": "{battery_power}",
+              "ph": "{(battery_power) == 0 ? 0 : floor(g.uptime / 150)}"
             },
             "children": [
               {
                 "type": "line",
-                "class": ["h_dim", { "expr": "p != 0", "then": "h_s_ok" }],
+                "class": ["h_dim", "{p != 0 ? 'h_s_ok' : ''}"],
                 "points": [[50, 0], [50, 100]]
               },
               {
@@ -171,8 +166,8 @@
                 "class": ["h_ink", "h_chev", "h_s_ok"],
                 "points": [[30, 15], [75, 50], [30, 85]],
                 "at": [50, 50],
-                "hidden": { "expr": "p == 0" },
-                "rotate": { "expr": "p > 0 ? 90 : 270" }
+                "hidden": "{p == 0}",
+                "rotate": "{p > 0 ? 90 : 270}"
               },
               {
                 "type": "repeat",
@@ -181,12 +176,10 @@
                   {
                     "type": "box",
                     "class": ["h_dot", "h_f_ok"],
-                    "hidden": { "expr": "abs(p) <= (i == 0 ? 0 : i == 1 ? 1.5 : 3.5)" },
+                    "hidden": "{abs(p) <= (i == 0 ? 0 : i == 1 ? 1.5 : 3.5)}",
                     "at": {
                       "x": 50,
-                      "y": {
-                        "expr": "p > 0 ? (ph * 8.333 + i * 33) % 100 : 100 - (ph * 8.333 + i * 33) % 100"
-                      }
+                      "y": "{p > 0 ? (ph * 8.333 + i * 33) % 100 : 100 - (ph * 8.333 + i * 33) % 100}"
                     }
                   }
                 ]
@@ -200,13 +193,13 @@
             "width": "35%",
             "height": "3mm",
             "binding": {
-              "p": { "expr": "pv_power - battery_power" },
-              "ph": { "expr": "(pv_power - battery_power) == 0 ? 0 : floor(g.uptime / 150)" }
+              "p": "{pv_power - battery_power}",
+              "ph": "{(pv_power - battery_power) == 0 ? 0 : floor(g.uptime / 150)}"
             },
             "children": [
               {
                 "type": "line",
-                "class": ["h_dim", { "expr": "p != 0", "then": "h_s_accent" }],
+                "class": ["h_dim", "{p != 0 ? 'h_s_accent' : ''}"],
                 "points": [[0, 50], [100, 50]]
               },
               {
@@ -214,8 +207,8 @@
                 "class": ["h_ink", "h_chev", "h_s_accent"],
                 "points": [[30, 15], [75, 50], [30, 85]],
                 "at": [50, 50],
-                "hidden": { "expr": "p == 0" },
-                "rotate": { "expr": "p > 0 ? 0 : 180" }
+                "hidden": "{p == 0}",
+                "rotate": "{p > 0 ? 0 : 180}"
               },
               {
                 "type": "repeat",
@@ -224,11 +217,9 @@
                   {
                     "type": "box",
                     "class": ["h_dot", "h_f_accent"],
-                    "hidden": { "expr": "abs(p) <= (i == 0 ? 0 : i == 1 ? 1.5 : 3.5)" },
+                    "hidden": "{abs(p) <= (i == 0 ? 0 : i == 1 ? 1.5 : 3.5)}",
                     "at": {
-                      "x": {
-                        "expr": "p > 0 ? (ph * 8.333 + i * 33) % 100 : 100 - (ph * 8.333 + i * 33) % 100"
-                      },
+                      "x": "{p > 0 ? (ph * 8.333 + i * 33) % 100 : 100 - (ph * 8.333 + i * 33) % 100}",
                       "y": 50
                     }
                   }
@@ -243,13 +234,13 @@
             "width": "34%",
             "height": "3mm",
             "binding": {
-              "p": { "expr": "grid_power" },
-              "ph": { "expr": "(grid_power) == 0 ? 0 : floor(g.uptime / 150)" }
+              "p": "{grid_power}",
+              "ph": "{(grid_power) == 0 ? 0 : floor(g.uptime / 150)}"
             },
             "children": [
               {
                 "type": "line",
-                "class": ["h_dim", { "expr": "p != 0", "then": "h_s_cool" }],
+                "class": ["h_dim", "{p != 0 ? 'h_s_cool' : ''}"],
                 "points": [[0, 50], [100, 50]]
               },
               {
@@ -257,8 +248,8 @@
                 "class": ["h_ink", "h_chev", "h_s_cool"],
                 "points": [[30, 15], [75, 50], [30, 85]],
                 "at": [50, 50],
-                "hidden": { "expr": "p == 0" },
-                "rotate": { "expr": "p < 0 ? 0 : 180" }
+                "hidden": "{p == 0}",
+                "rotate": "{p < 0 ? 0 : 180}"
               },
               {
                 "type": "repeat",
@@ -267,11 +258,9 @@
                   {
                     "type": "box",
                     "class": ["h_dot", "h_f_cool"],
-                    "hidden": { "expr": "abs(p) <= (i == 0 ? 0 : i == 1 ? 1.5 : 3.5)" },
+                    "hidden": "{abs(p) <= (i == 0 ? 0 : i == 1 ? 1.5 : 3.5)}",
                     "at": {
-                      "x": {
-                        "expr": "p < 0 ? (ph * 8.333 + i * 33) % 100 : 100 - (ph * 8.333 + i * 33) % 100"
-                      },
+                      "x": "{p < 0 ? (ph * 8.333 + i * 33) % 100 : 100 - (ph * 8.333 + i * 33) % 100}",
                       "y": 50
                     }
                   }
@@ -290,7 +279,7 @@
                     "type": "line",
                     "class": ["h_ink", "h_s_warn"],
                     "points": [{ "radius": 46, "angle": 0 }, { "radius": 46, "angle": 180 }],
-                    "rotate": { "expr": "i * 45" }
+                    "rotate": "{i * 45}"
                   }
                 ]
               },
@@ -311,7 +300,7 @@
             ],
             "at": [8, 11],
             "class": "h_sky",
-            "hidden": { "expr": "sun_elevation <= 0" }
+            "hidden": "{sun_elevation <= 0}"
           },
           {
             "type": "shapes",
@@ -333,7 +322,7 @@
             ],
             "at": [8, 11],
             "class": "h_sky",
-            "hidden": { "expr": "sun_elevation > 0" }
+            "hidden": "{sun_elevation > 0}"
           },
           {
             "type": "box",
@@ -400,18 +389,11 @@
                       },
                       {
                         "type": "box",
-                        "class": {
-                          "expr": "battery_soc > 20",
-                          "then": "h_f_ok",
-                          "else": "h_f_warn"
-                        },
+                        "class": "{battery_soc > 20 ? 'h_f_ok' : 'h_f_warn'}",
                         "width": "40%",
                         "style": { "border-radius": "0.3mm" },
-                        "height": { "expr": "clamp(battery_soc, 0, 100) * 0.68%" },
-                        "at": {
-                          "x": 50,
-                          "y": { "expr": "90 - clamp(battery_soc, 0, 100) * 0.34" }
-                        }
+                        "height": "{clamp(battery_soc, 0, 100) * 0.68%}",
+                        "at": { "x": 50, "y": "{90 - clamp(battery_soc, 0, 100) * 0.34}" }
                       }
                     ]
                   }
@@ -604,7 +586,7 @@
               { "type": "label", "text": "kW", "class": "h_unit" }
             ],
             "at": [30, 30],
-            "hidden": { "expr": "pv_power <= 0" }
+            "hidden": "{pv_power <= 0}"
           },
           {
             "type": "label",
@@ -612,7 +594,7 @@
             "at": [86, 81],
             "class": "h_unit",
             "style": { "color": "fg" },
-            "hidden": { "expr": "grid_power <= 0" }
+            "hidden": "{grid_power <= 0}"
           },
           {
             "type": "label",
@@ -620,7 +602,7 @@
             "at": [86, 81],
             "class": "h_unit",
             "style": { "color": "fg" },
-            "hidden": { "expr": "grid_power >= 0" }
+            "hidden": "{grid_power >= 0}"
           }
         ],
         "when": { "round": { "hidden": true } },
@@ -637,14 +619,11 @@
             "at": [50, 37],
             "width": "3mm",
             "height": "26%",
-            "binding": {
-              "p": { "expr": "pv_power" },
-              "ph": { "expr": "(pv_power) == 0 ? 0 : floor(g.uptime / 150)" }
-            },
+            "binding": { "p": "{pv_power}", "ph": "{(pv_power) == 0 ? 0 : floor(g.uptime / 150)}" },
             "children": [
               {
                 "type": "line",
-                "class": ["h_dim", { "expr": "p != 0", "then": "h_s_warn" }],
+                "class": ["h_dim", "{p != 0 ? 'h_s_warn' : ''}"],
                 "points": [[50, 0], [50, 100]]
               },
               {
@@ -652,8 +631,8 @@
                 "class": ["h_ink", "h_chev", "h_s_warn"],
                 "points": [[30, 15], [75, 50], [30, 85]],
                 "at": [50, 50],
-                "hidden": { "expr": "p == 0" },
-                "rotate": { "expr": "p > 0 ? 90 : 270" }
+                "hidden": "{p == 0}",
+                "rotate": "{p > 0 ? 90 : 270}"
               },
               {
                 "type": "repeat",
@@ -662,12 +641,10 @@
                   {
                     "type": "box",
                     "class": ["h_dot", "h_f_warn"],
-                    "hidden": { "expr": "abs(p) <= (i == 0 ? 0 : 2.5)" },
+                    "hidden": "{abs(p) <= (i == 0 ? 0 : 2.5)}",
                     "at": {
                       "x": 50,
-                      "y": {
-                        "expr": "p > 0 ? (ph * 8.333 + i * 50) % 100 : 100 - (ph * 8.333 + i * 50) % 100"
-                      }
+                      "y": "{p > 0 ? (ph * 8.333 + i * 50) % 100 : 100 - (ph * 8.333 + i * 50) % 100}"
                     }
                   }
                 ]
@@ -681,13 +658,13 @@
             "width": "20%",
             "height": "3mm",
             "binding": {
-              "p": { "expr": "battery_power" },
-              "ph": { "expr": "(battery_power) == 0 ? 0 : floor(g.uptime / 150)" }
+              "p": "{battery_power}",
+              "ph": "{(battery_power) == 0 ? 0 : floor(g.uptime / 150)}"
             },
             "children": [
               {
                 "type": "line",
-                "class": ["h_dim", { "expr": "p != 0", "then": "h_s_ok" }],
+                "class": ["h_dim", "{p != 0 ? 'h_s_ok' : ''}"],
                 "points": [[0, 50], [100, 50]]
               },
               {
@@ -695,8 +672,8 @@
                 "class": ["h_ink", "h_chev", "h_s_ok"],
                 "points": [[30, 15], [75, 50], [30, 85]],
                 "at": [50, 50],
-                "hidden": { "expr": "p == 0" },
-                "rotate": { "expr": "p < 0 ? 0 : 180" }
+                "hidden": "{p == 0}",
+                "rotate": "{p < 0 ? 0 : 180}"
               },
               {
                 "type": "repeat",
@@ -705,11 +682,9 @@
                   {
                     "type": "box",
                     "class": ["h_dot", "h_f_ok"],
-                    "hidden": { "expr": "abs(p) <= (i == 0 ? 0 : 2.5)" },
+                    "hidden": "{abs(p) <= (i == 0 ? 0 : 2.5)}",
                     "at": {
-                      "x": {
-                        "expr": "p < 0 ? (ph * 8.333 + i * 50) % 100 : 100 - (ph * 8.333 + i * 50) % 100"
-                      },
+                      "x": "{p < 0 ? (ph * 8.333 + i * 50) % 100 : 100 - (ph * 8.333 + i * 50) % 100}",
                       "y": 50
                     }
                   }
@@ -724,13 +699,13 @@
             "width": "22%",
             "height": "3mm",
             "binding": {
-              "p": { "expr": "grid_power" },
-              "ph": { "expr": "(grid_power) == 0 ? 0 : floor(g.uptime / 150)" }
+              "p": "{grid_power}",
+              "ph": "{(grid_power) == 0 ? 0 : floor(g.uptime / 150)}"
             },
             "children": [
               {
                 "type": "line",
-                "class": ["h_dim", { "expr": "p != 0", "then": "h_s_cool" }],
+                "class": ["h_dim", "{p != 0 ? 'h_s_cool' : ''}"],
                 "points": [[0, 50], [100, 50]]
               },
               {
@@ -738,8 +713,8 @@
                 "class": ["h_ink", "h_chev", "h_s_cool"],
                 "points": [[30, 15], [75, 50], [30, 85]],
                 "at": [50, 50],
-                "hidden": { "expr": "p == 0" },
-                "rotate": { "expr": "p < 0 ? 0 : 180" }
+                "hidden": "{p == 0}",
+                "rotate": "{p < 0 ? 0 : 180}"
               },
               {
                 "type": "repeat",
@@ -748,11 +723,9 @@
                   {
                     "type": "box",
                     "class": ["h_dot", "h_f_cool"],
-                    "hidden": { "expr": "abs(p) <= (i == 0 ? 0 : 2.5)" },
+                    "hidden": "{abs(p) <= (i == 0 ? 0 : 2.5)}",
                     "at": {
-                      "x": {
-                        "expr": "p < 0 ? (ph * 8.333 + i * 50) % 100 : 100 - (ph * 8.333 + i * 50) % 100"
-                      },
+                      "x": "{p < 0 ? (ph * 8.333 + i * 50) % 100 : 100 - (ph * 8.333 + i * 50) % 100}",
                       "y": 50
                     }
                   }
@@ -767,13 +740,13 @@
             "width": "3mm",
             "height": "26%",
             "binding": {
-              "p": { "expr": "load_power" },
-              "ph": { "expr": "(load_power) == 0 ? 0 : floor(g.uptime / 150)" }
+              "p": "{load_power}",
+              "ph": "{(load_power) == 0 ? 0 : floor(g.uptime / 150)}"
             },
             "children": [
               {
                 "type": "line",
-                "class": ["h_dim", { "expr": "p != 0", "then": "h_s_accent" }],
+                "class": ["h_dim", "{p != 0 ? 'h_s_accent' : ''}"],
                 "points": [[50, 0], [50, 100]]
               },
               {
@@ -781,8 +754,8 @@
                 "class": ["h_ink", "h_chev", "h_s_accent"],
                 "points": [[30, 15], [75, 50], [30, 85]],
                 "at": [50, 50],
-                "hidden": { "expr": "p == 0" },
-                "rotate": { "expr": "p > 0 ? 90 : 270" }
+                "hidden": "{p == 0}",
+                "rotate": "{p > 0 ? 90 : 270}"
               },
               {
                 "type": "repeat",
@@ -791,12 +764,10 @@
                   {
                     "type": "box",
                     "class": ["h_dot", "h_f_accent"],
-                    "hidden": { "expr": "abs(p) <= (i == 0 ? 0 : 2.5)" },
+                    "hidden": "{abs(p) <= (i == 0 ? 0 : 2.5)}",
                     "at": {
                       "x": 50,
-                      "y": {
-                        "expr": "p > 0 ? (ph * 8.333 + i * 50) % 100 : 100 - (ph * 8.333 + i * 50) % 100"
-                      }
+                      "y": "{p > 0 ? (ph * 8.333 + i * 50) % 100 : 100 - (ph * 8.333 + i * 50) % 100}"
                     }
                   }
                 ]
@@ -829,7 +800,7 @@
                         "type": "line",
                         "class": ["h_ink", "h_s_warn"],
                         "points": [{ "radius": 46, "angle": 0 }, { "radius": 46, "angle": 180 }],
-                        "rotate": { "expr": "i * 45" }
+                        "rotate": "{i * 45}"
                       }
                     ]
                   },
@@ -849,7 +820,7 @@
                   }
                 ],
                 "class": "h_sky",
-                "hidden": { "expr": "sun_elevation <= 0" }
+                "hidden": "{sun_elevation <= 0}"
               },
               {
                 "type": "shapes",
@@ -870,7 +841,7 @@
                   }
                 ],
                 "class": "h_sky",
-                "hidden": { "expr": "sun_elevation > 0" }
+                "hidden": "{sun_elevation > 0}"
               },
               {
                 "type": "row",
@@ -967,11 +938,11 @@
                   },
                   {
                     "type": "box",
-                    "class": { "expr": "battery_soc > 20", "then": "h_f_ok", "else": "h_f_warn" },
+                    "class": "{battery_soc > 20 ? 'h_f_ok' : 'h_f_warn'}",
                     "width": "40%",
                     "style": { "border-radius": "0.3mm" },
-                    "height": { "expr": "clamp(battery_soc, 0, 100) * 0.68%" },
-                    "at": { "x": 50, "y": { "expr": "90 - clamp(battery_soc, 0, 100) * 0.34" } }
+                    "height": "{clamp(battery_soc, 0, 100) * 0.68%}",
+                    "at": { "x": 50, "y": "{90 - clamp(battery_soc, 0, 100) * 0.34}" }
                   }
                 ]
               }

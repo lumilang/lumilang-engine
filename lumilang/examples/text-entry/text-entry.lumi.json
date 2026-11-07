@@ -72,7 +72,7 @@
           }
         ]
       },
-      { "type": "label", "id": "status", "style": { "color": "muted" }, "text": { "$": "status" } }
+      { "type": "label", "id": "status", "style": { "color": "muted" }, "text": "{status}" }
     ]
   }
 }

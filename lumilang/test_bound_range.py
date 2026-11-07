@@ -26,6 +26,8 @@ from pathlib import Path
 import test_while as while_tests
 from displaysim import read_png
 from test_while import Run, fail
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from lumilangvalues import calc  # noqa: E402
 
 RANGES = ((0, 1), (0, Fraction(1, 10)), (-1, 1), (0, 100000), (Fraction(1, 4), Fraction(3, 4)), (Fraction(-1, 2), Fraction(1, 2)))
 FRACTIONS = (Fraction(3, 100), Fraction(1, 10), Fraction(1, 4), Fraction(1, 3), Fraction(1, 2), Fraction(3, 5),
@@ -301,7 +303,7 @@ def check_edges(run):
         if differs(Picture(run, bound_doc("bar", 0, 1), value), Picture(run, bound_doc("bar", 0, 1), same_as)):
             fail(f"a bar of 0..1 at {value} does not draw what it draws at {same_as}")
     doc = bound_doc("bar", 0, 1)
-    doc["root"]["children"][0]["value"]["max"] = {"expr": "1"}
+    doc["root"]["children"][0]["value"]["max"] = calc("1")
     shot = Picture(run, doc, 50, "--verdict")
     counted = '"sizes_clamped":0' not in run.err
     if differs(shot, Picture(run, bound_doc("bar", 0, 100), 50)) or not counted:

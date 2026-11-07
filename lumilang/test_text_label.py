@@ -21,6 +21,8 @@ HERE = Path(__file__).resolve().parent
 BIN = HERE / "render_harness" / "build" / "render_harness"
 sys.path.insert(0, str(HERE))
 from displaysim import read_png  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from lumilangvalues import pick, read  # noqa: E402
 
 SIZE, DPI = "400x300", 119   # the NM-EPD-420
 EDGE = 4                     # px from the button's edge: its 3 px border and its ring, never its text
@@ -40,7 +42,7 @@ def fail(message):
 def document(text, border=3):
     """A pill button whose class pick moves on a tap; `text=None` is its twin with no label."""
     button = {"type": "button", "id": "b", "width": "40mm", "height": "8mm",
-              "class": ["pill", {"$": "on", "eq": 1, "then": "lit", "else": "dim"}],
+              "class": ["pill", pick(read("on", eq=1), "lit", "dim")],
               "on": {"tap": {"set": {"on": 1}}}}
     if text is not None:
         button["text"] = text

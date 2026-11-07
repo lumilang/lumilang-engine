@@ -28,6 +28,7 @@ import _common  # noqa: E402
 import _recipes  # noqa: E402
 from _surfaces import group as shapes, level, repeat  # noqa: E402
 from _scene import BUTTON, label  # noqa: E402
+from _values import calc, pick, read, template  # noqa: E402
 
 NAME = "rain"
 GRID = 11
@@ -41,9 +42,8 @@ SECTORS = (("N", 337.5, 22.5), ("NE", 22.5, 67.5), ("E", 67.5, 112.5), ("SE", 11
 def drops():
     depth = _recipes.cell_hash(SEED, 17, 89)
     drop = {"type": "line", "points": [[50, 0], [50, 100]], "width": "1mm",
-            "height": {"expr": f"(3 + 4 * rand({_recipes.cell_hash(SEED, 53, 61)})) * 1mm"},
-            "class": {"expr": f"rand({depth}) < 0.3", "then": "drop_near",
-                      "else": {"expr": f"rand({depth}) < 0.65", "then": "drop_mid", "else": "drop_far"}},
+            "height": calc(f"(3 + 4 * rand({_recipes.cell_hash(SEED, 53, 61)})) * 1mm"),
+            "class": pick(calc(f"rand({depth}) < 0.3"), "drop_near", pick(calc(f"rand({depth}) < 0.65"), "drop_mid", "drop_far")),
             "hidden": _recipes.hidden_below(SEED, "rate", 8),
             "rotate": _recipes.rotate_by("wind_direction", "wind_kmh"),   # from the west: the top leans left, the drop lands east
             "at": _recipes.jittered_at(SEED)}
@@ -54,8 +54,8 @@ def rain_words():
     bands_ = (("dry", None, 0.1), ("drizzle", 0.1, 1), ("rain", 1, 6), ("heavy rain", 6, None))
     out = []
     for text, low, high in bands_:
-        hidden = {"expr": f"rate >= {high}"} if low is None else {"expr": f"rate < {low}"} if high is None else \
-            {"expr": f"rate < {low} || rate >= {high}"}
+        hidden = calc(f"rate >= {high}") if low is None else calc(f"rate < {low}") if high is None else \
+            calc(f"rate < {low} || rate >= {high}")
         out.append(label(text, cls="word", hidden=hidden))
     return out
 
@@ -63,21 +63,21 @@ def rain_words():
 def wind():
     sector = []
     for text, low, high in SECTORS:
-        hidden = {"expr": f"wind_direction >= {high} && wind_direction < {low}"} if low > high else \
-            {"expr": f"wind_direction < {low} || wind_direction >= {high}"}
+        hidden = calc(f"wind_direction >= {high} && wind_direction < {low}") if low > high else \
+            calc(f"wind_direction < {low} || wind_direction >= {high}")
         sector.append(label(text, cls="body", hidden=hidden))
     arrow = {"type": "polygon", "points": [[50, 0], [80, 100], [50, 75], [20, 100]], "width": "4mm", "height": "4mm",
-             "style": {"fill-color": "muted"}, "rotate": {"expr": "wind_direction + 180"}}   # a wind from the north blows the arrow south
+             "style": {"fill-color": "muted"}, "rotate": calc("wind_direction + 180")}   # a wind from the north blows the arrow south
     arrow_box = {"type": "box", "width": "5mm", "height": "5mm", "padding": 0, "children": [shapes([arrow])]}
     return {"type": "row", "gap": "2mm", "align": "center", "children": [
-        arrow_box, *sector, label([{"$": "wind_kmh", "step": 1}, " km/h"], cls="body")]}
+        arrow_box, *sector, label(template(read("wind_kmh", step=1), " km/h"), cls="body")]}
 
 
 def nowcast():
     bar = {"type": "box", "width": "3.2mm", "height": "fill", "padding": 0, "children": [level("v", "bar", "bar_fill")]}
     bars = {"type": "row", "gap": "1.2mm", "height": "22mm", "align": "end", "children": [repeat(12, [bar], None)]}
     bars["children"][0]["binding"] = {"v": {"$": "nowcast"}}
-    bars["children"][0]["children"][0]["children"][0]["children"][0]["height"] = {"expr": "clamp(v, 0, 8) * 12.5%"}
+    bars["children"][0]["children"][0]["children"][0]["children"][0]["height"] = calc("clamp(v, 0, 8) * 12.5%")
     axis = {"type": "row", "width": "fill", "justify": "space-between", "children": [
         label("now", cls="cap"), label("+1 h", cls="cap"), label("+2 h", cls="cap")]}
     return {"type": "col", "gap": "1mm", "align": "start", "children": [label("next 2 h, mm/h", cls="cap"), bars, axis]}
@@ -103,9 +103,9 @@ def document():
                 "style": {"background-color": "surface-1"}, "children": [sky]}
     hero = {"type": "col", "align": "start", "gap": "0mm", "children": [
         {"type": "row", "align": "end", "gap": "2mm", "children": [
-            label([{"$": "rate", "step": 0.1}], font="display", color="fg", reserve="00.0"), label("mm/h", cls="body")]},
+            label(read("rate", step=0.1), font="display", color="fg", reserve="00.0"), label("mm/h", cls="body")]},
         {"type": "row", "gap": "3mm", "align": "center", "children": [*rain_words(), label("·", cls="word"),
-                                                                        label([{"$": "last_hour", "step": 0.1}, " mm last hour"], cls="word")]}]}
+                                                                        label(template(read("last_hour", step=0.1), " mm last hour"), cls="word")]}]}
     readings = {"type": "row", "at": [50, 81], "width": "100%", "height": "38%", "padding": "6mm",
                 "gap": "6mm", "align": "center", "justify": "space-between",
                 "children": [{"type": "col", "gap": "3mm", "align": "start", "children": [hero, wind()]},

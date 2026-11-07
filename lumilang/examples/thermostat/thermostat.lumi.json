@@ -62,7 +62,7 @@
             "id": "dot",
             "width": "5mm",
             "height": "5mm",
-            "at": { "radius": 47, "angle": { "expr": "135 + (sp - 16) / 14 * 270" } },
+            "at": { "radius": 47, "angle": "{135 + (sp - 16) / 14 * 270}" },
             "style": {
               "background-color": "fg",
               "border-radius": "2.5mm",
@@ -105,10 +105,7 @@
             "id": "up",
             "class": "step",
             "on": {
-              "tap": {
-                "set": { "sp": { "expr": "clamp(sp + 0.5, 16, 30)" } },
-                "emit": "heat.setpoint"
-              }
+              "tap": { "set": { "sp": "{clamp(sp + 0.5, 16, 30)}" }, "emit": "heat.setpoint" }
             },
             "children": [{ "type": "label", "class": "glyph", "text": "" }]
           },
@@ -117,10 +114,7 @@
             "id": "down",
             "class": "step",
             "on": {
-              "tap": {
-                "set": { "sp": { "expr": "clamp(sp - 0.5, 16, 30)" } },
-                "emit": "heat.setpoint"
-              }
+              "tap": { "set": { "sp": "{clamp(sp - 0.5, 16, 30)}" }, "emit": "heat.setpoint" }
             },
             "children": [{ "type": "label", "class": "glyph", "text": "" }]
           }

@@ -447,9 +447,21 @@ static void list_resync_release(void)
     for (int slot = 0; slot < count; slot++) virt_resync(lists[slot], event_user_data(lists[slot], virt_scroll_cb));
 }
 
+/* Whether value text `src` reads its item's fields alone (`.key`), no state key, no clock: a row's own. @req FMT-29 */
+/* @cost O(len) per value; len <= 255 */
+static bool value_reads_item_only(const char *src, unsigned len)
+{
+    value_code_t code;
+    if (!src || !memchr(src, '{', len) || value_compile(src, len, &code, false) != VALUE_OK) return false;
+    bool only = !code.uses_tick;
+    for (unsigned k = 0; only && k < code.n_names; k++) only = *value_key(&code, k, NULL) == '.';
+    value_free(&code);
+    return only;
+}
+
 /* Whether a list's template reads nothing but its item: no state key, expression, param, component or bound
  * picture, so a patch that leaves the list's array alone leaves its rows as built. @req DEV-3 */
-/* @cost O(nodes) per list; nodes = the template's subtree, walked once in preorder */
+/* @cost O(nodes) per list; nodes = the template's subtree, walked once in preorder; bounded: a value's text is at most 255 bytes, compiled once */
 static bool template_reads_item_only(lumiv_t row)
 {
     const luminode_doc_t *doc = row.d;
@@ -458,8 +470,8 @@ static bool template_reads_item_only(lumiv_t row)
     for (uint16_t node = row.h; node < end; node = luminode_step(doc, node)) {
         int key = luminode_key(doc, node);
         unsigned length = 0;
-        const char *text = key == LUMIK__ ? luminode_span(doc, node, &length) : NULL;
-        if (key == LUMIK_EXPR || key == LUMIK_PARAM || (key == LUMIK__ && (!length || text[0] != '.'))
+        const char *text = key == LUMIK__ || key == LUMIK_EXPR ? luminode_span(doc, node, &length) : NULL;
+        if ((key == LUMIK_EXPR && !value_reads_item_only(text, length)) || key == LUMIK_PARAM || (key == LUMIK__ && (!length || text[0] != '.'))
             || (key == LUMIK_TYPE && luminode_vocab(doc, node) == LUMIVV_FREE)
             || (key == LUMIK_SRC && luminode_type(doc, node) == LUMIN_OBJECT)) return false;
     }

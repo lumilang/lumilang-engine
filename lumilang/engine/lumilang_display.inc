@@ -61,7 +61,7 @@ static inline bool read_as_number(lumiv_t value)
 #define LUMILANG_SIZE_MAX 4096
 
 /* `v` held in [lo, LUMILANG_SIZE_MAX] (NaN is lo), counted and logged when it had to be. */
-static double size_in_range(double v, int32_t lo)
+__attribute__((noinline)) static double size_in_range(double v, int32_t lo)   /* FMT-30: its double stays here */
 {
     if (v >= lo && v <= LUMILANG_SIZE_MAX) return v;
     double held = v > LUMILANG_SIZE_MAX ? LUMILANG_SIZE_MAX : lo;
@@ -71,8 +71,8 @@ static double size_in_range(double v, int32_t lo)
     return held;
 }
 
-/* size_in_range() of a whole number: a double only when it is held. */
-static int32_t size_in_range_int(int32_t v, int32_t lo)
+/* size_in_range() of a whole number: a double only when it is held, and never in a caller (FMT-30). */
+__attribute__((noinline)) static int32_t size_in_range_int(int32_t v, int32_t lo)
 {
     return v >= lo && v <= LUMILANG_SIZE_MAX ? v : (int32_t) size_in_range(v, lo);
 }

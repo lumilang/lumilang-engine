@@ -65,13 +65,13 @@
               {
                 "type": "polygon",
                 "points": [[50, 50], [49.4, 3.4], [50.6, 3.4]],
-                "rotate": { "expr": "i * 22.5" },
+                "rotate": "{i * 22.5}",
                 "style": { "fill-color": { "param": "shine" }, "opacity": 3 }
               },
               {
                 "type": "polygon",
                 "points": [[50, 50], [49.4, 3.4], [50.6, 3.4]],
-                "rotate": { "expr": "i * 22.5 + 11.25" },
+                "rotate": "{i * 22.5 + 11.25}",
                 "style": { "fill-color": { "param": "shine" }, "opacity": 3 }
               }
             ]

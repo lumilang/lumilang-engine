@@ -37,17 +37,7 @@
               {
                 "type": "arc",
                 "id": "progress_ring",
-                "class": {
-                  "$": "phase",
-                  "ge": 4,
-                  "then": "glass_done",
-                  "else": {
-                    "$": "phase",
-                    "ge": 3,
-                    "then": "glass_spin",
-                    "else": { "$": "phase", "ge": 2, "then": "glass_rinse", "else": "glass_wash" }
-                  }
-                },
+                "class": "{phase >= 4 ? 'glass_done' : (phase >= 3 ? 'glass_spin' : (phase >= 2 ? 'glass_rinse' : 'glass_wash'))}",
                 "at": [50, 50],
                 "width": "82%",
                 "height": "82%",
@@ -69,14 +59,14 @@
                 "children": [
                   {
                     "type": "label",
-                    "text": { "$": "phase_text" },
+                    "text": "{phase_text}",
                     "style": { "font": "caption", "color": "muted" },
                     "reserve": "Rinse",
                     "text-align": "center"
                   },
                   {
                     "type": "label",
-                    "text": { "$": "remaining_text" },
+                    "text": "{remaining_text}",
                     "style": { "font": "title", "color": "fg" },
                     "reserve": "0:38",
                     "text-align": "center"
@@ -115,21 +105,21 @@
             "children": [
               {
                 "type": "label",
-                "text": { "$": "program" },
+                "text": "{program}",
                 "style": { "font": "label", "color": "muted" },
                 "reserve": "Cottons 40°",
                 "text-align": "center"
               },
               {
                 "type": "label",
-                "text": { "$": "remaining_text" },
+                "text": "{remaining_text}",
                 "style": { "font": "numeral", "color": "fg" },
                 "reserve": "0:38",
                 "text-align": "center"
               },
               {
                 "type": "label",
-                "text": { "$": "phase_text" },
+                "text": "{phase_text}",
                 "style": { "font": "caption", "color": "muted" },
                 "reserve": "Rinse",
                 "text-align": "center"

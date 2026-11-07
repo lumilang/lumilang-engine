@@ -22,6 +22,8 @@ import subprocess
 import test_paint as paint
 from test_paint import box, draw, fail, inks_of
 from render_test_util import png_rgb
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from lumilangvalues import calc, pick, read  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 HARNESS = paint.HARNESS
@@ -79,7 +81,7 @@ def patched(scratch):
     (scratch / "seq.json").write_text(json.dumps([{"x": 0}, {"x": 20}]))
     (scratch / "last.json").write_text(json.dumps({"x": 20}))
     moved = json.loads(json.dumps(every_kind()))
-    moved["root"]["children"][0]["children"][0]["width"] = {"expr": "46 + x"}
+    moved["root"]["children"][0]["children"][0]["width"] = calc("46 + x")
     for size, extra in (("240x240", ()), ("320x240", ("--band", "7"))):
         sequence = draw(scratch, moved, "p_seq", size, "--state", str(scratch / "seq.json"), *extra)
         last = draw(scratch, moved, "p_last", size, "--state", str(scratch / "last.json"), *extra)
@@ -87,8 +89,8 @@ def patched(scratch):
             fail(f"a shadowed box patched to a new width at {size} is not the frame built fresh")
     group = json.loads(json.dumps(every_kind()))
     shapes = group["root"]["children"][2]["children"][0]["children"]
-    shapes[0]["at"] = [{"expr": "50 + x / 4"}, 50]   # the hand, then the card, moved inside their group
-    shapes[2]["at"] = [{"expr": "20 + x / 2"}, 24]
+    shapes[0]["at"] = [calc("50 + x / 4"), 50]   # the hand, then the card, moved inside their group
+    shapes[2]["at"] = [calc("20 + x / 2"), 24]
     sequence = draw(scratch, group, "g_seq", "240x240", "--state", str(scratch / "seq.json"), "--band", "7")
     last = draw(scratch, group, "g_last", "240x240", "--state", str(scratch / "last.json"), "--band", "7")
     if not sequence or sequence != last:
@@ -98,7 +100,7 @@ def patched(scratch):
 def swapped(scratch):
     """A state that swaps the class a node wears takes its shadow away and gives it back."""
     classes = {"lit": {**SHADOWS["card"], "background-color": "#f4f6fa"}, "dim": {"background-color": "#f4f6fa", "border-radius": 14}}
-    node = {"type": "box", "width": 90, "height": 90, "at": [50, 50], "class": [{"$": "on", "eq": 1, "then": "lit", "else": "dim"}]}
+    node = {"type": "box", "width": 90, "height": 90, "at": [50, 50], "class": [pick(read("on", eq=1), "lit", "dim")]}
     doc = {"lumilang": 1, "id": "swap", "classes": classes, "root": {"type": "box", "width": "fill", "height": "fill", "children": [node]}}
     for first, last in ((1, 0), (0, 1)):
         (scratch / "swap_seq.json").write_text(json.dumps([{"on": first}, {"on": last}]))

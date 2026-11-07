@@ -345,7 +345,7 @@ is as wide as the `col`, so right-align its contents with its own `justify`.
   "children": [
     { "type": "label", "id": "what", "text": "Temperature" },
     { "type": "spacer", "id": "between" },
-    { "type": "label", "id": "temp", "text": { "$": "temp_txt" } }
+    { "type": "label", "id": "temp", "text": "{temp_txt}" }
   ] }
 ```
 
@@ -442,7 +442,7 @@ fixed, and then each `%` child takes its share of it. Nothing flows back, so
 a layout can never ask for itself; a patch that resizes anything in such a
 parent (a text that grows, at any depth) resolves it again the same way. Two `"50%"` boxes alone in a hugging
 `col` are 0 px high; beside a 100 px sibling they are 50 px each (and
-overflow the col, which stays 100 px). A parent hugs an axis whenever its size there is its content's: a `min-*` or `max-*` only bounds the size it is measured at. A grid stretches nothing, so in a grid that hugs a `100%` is a share like any `%`, whatever its `span`. A bound `%` (`{"expr": "60%"}`) is
+overflow the col, which stays 100 px). A parent hugs an axis whenever its size there is its content's: a `min-*` or `max-*` only bounds the size it is measured at. A grid stretches nothing, so in a grid that hugs a `100%` is a share like any `%`, whatever its `span`. A bound `%` (`"{60%}"`) is
 such a share too, at every value a patch gives it, built before its name had one or not (its `min` until then). A `col` or `row` that `align`s `center` or `end` and is stretched by its parent takes a `100%` child across it as a share too (sized from the start, then set back): placed by the
 size it had a pass ago, a centred pair settles taller than the sibling that stretches it and an end-aligned one grows without end. In a wrapping row or col
 that hugs, a `%` child - `"fill"` across its lines among them - is its own
@@ -495,13 +495,12 @@ A reference may be **conditional on state**, in the comparison form a
 `hidden` binding uses (§6):
 
 ```json
-"class": ["row", { "$": "on", "eq": 1, "then": "lit", "else": "dim" }]
+"class": ["row", "{on == 1 ? 'lit' : 'dim'}"]
 ```
 
 `then` and `else` are style references (a name, a list, another condition);
 either may be omitted. Evaluated at render; a state update re-evaluates.
-`expr` in place of `$` tests an expression (§6), `{"expr": "level > i",
-"then": "lit", "else": "dim"}`; `i` and `total` read the enclosing `repeat`.
+`expr` in place of `$` tests an expression (§6), `"{level > i ? 'lit' : 'dim'}"`; `i` and `total` read the enclosing `repeat`.
 
 A node may carry one **nameless class** of its own, `style`, taking exactly a
 class's keys, its own `when` included:
@@ -676,8 +675,7 @@ with it: a polar ring there is an ellipse. A coordinate may be a decimal,
 `[13.5, 40.25]`, two places at most (`lumilangcheck` refuses a third): the panel
 keeps 1/640 of a percent and rounds to a pixel only when it lays the box out,
 so `13.5` draws apart from `13` and `14`. Any coordinate may be
-`{"expr": ...}`, which for a constant (`{"expr": "45.52"}`) only costs
-memory: `lumilangcheck` notes that it can be written `45.52`.
+a value string; a constant one (`"{45.52}"`) draws as `45.52` but is compiled as a value, so write the number.
 In `at` a number is already percent of the box, so a `%` or `mm` on one in an `expr` (`i * 30%`) is refused
 by `lumilangcheck`; a panel that is sent one anyway reads that coordinate as 0, counts it and logs it. A `points`
 expression takes both units.
@@ -697,7 +695,7 @@ widget again without a rebuild (`UI-55`):
 ```json
 { "type": "box", "width": "60%", "height": "80%", "children": [
   { "type": "repeat", "count": 12, "children": [
-    { "type": "label", "text": "·", "at": { "radius": 45, "angle": { "expr": "i*30 + spin" } } } ] } ] }
+    { "type": "label", "text": "·", "at": { "radius": 45, "angle": "{i*30 + spin}" } } ] } ] }
 ```
 
 `rotate`, on a `line` or a `polygon`, turns every point clockwise about the
@@ -782,8 +780,8 @@ A meter's cells cost the pool one object rather than one each (`UI-59`):
 { "type": "shapes", "width": "3mm", "height": "100%",
   "binding": { "level": { "expr": "clamp(floor(fader / 3) + 13, 0, 14)", "ease": "follow" } },
   "children": [ { "type": "repeat", "count": 14, "children": [
-    { "type": "box", "class": ["cell", { "expr": "level > i", "then": "lit", "else": "dim" }],
-      "at": { "x": 50, "y": { "expr": "100 - (i + 0.5) * 100 / 14" } } } ] } ] }
+    { "type": "box", "class": ["cell", "{level > i ? 'lit' : 'dim'}"],
+      "at": { "x": 50, "y": "{100 - (i + 0.5) * 100 / 14}" } } ] } ] }
 ```
 
 | | |
@@ -791,7 +789,7 @@ A meter's cells cost the pool one object rather than one each (`UI-59`):
 | Children | `box`, a filled rectangle painted by its class (background, gradient, border, radius, `opacity`); `polygon` and `line` with `points` and `rotate`, filled and stroked at their class's `opacity`; `label`, a line of text (below); `repeat` of these, and of repeats one level deep (below). |
 | Box | `at`, the child's centre in the group (default `[50, 50]`), and `width`/`height` in pixels, millimetres, `%` of the group or `fill`, also from a class, default 100%. Any of them may be a binding. |
 | Paint | Only through `class` and `style`, conditions included; `hidden` hides a child. |
-| Label | A `label` child is one line of text: `text` a string, a `$` reading or a list of parts, its box the text's size, centred on `at`; font, `color` and `opacity` from its class. It takes no size, pick, alignment or overflow, and costs a 28-byte record and its text, not a widget; a `repeat` of one label of up to 240 instances, its class without a condition, is one record and about 8 bytes an instance (place, size, text). |
+| Label | A `label` child is one line of text: `text` a string or a value string, its box the text's size, centred on `at`; font, `color` and `opacity` from its class. It takes no size, pick, alignment or overflow, and costs a 28-byte record and its text, not a widget; a `repeat` of one label of up to 240 instances, its class without a condition, is one record and about 8 bytes an instance (place, size, text). |
 | `binding` | Named values computed once per update and read by name in every expression inside, a `$` or an `expr`, each with its own `ease`. A repeat's own `binding` name wins. |
 | `g.uptime` | Any expression inside may read it; the group then updates every frame. |
 | Size | At most 1024 shapes once every repeat, nested ones included, is expanded; a shape's storage is sized to the document, not to a fixed table. The schema's `children` cap is the same 1024, and lumilangcheck's count (repeats expanded) is the verdict past it; the device, which draws none of it, logs F102. A group also takes at most 255 repeat entries, one per repeat or, with `as`, one per outer instance of each inner repeat or run of shapes; past them both refuse it alike (F113). |
@@ -811,8 +809,8 @@ instance. These 12 ticks draw what 12 lines written out with `k` = 0..11 draw:
 ```json
 { "type": "repeat", "count": 12, "as": "k", "children": [
   { "type": "line", "class": "tick", "points": [
-    [{ "expr": "50 + 40 * cos(k * 30)" }, { "expr": "50 + 40 * sin(k * 30)" }],
-    [{ "expr": "50 + 48 * cos(k * 30)" }, { "expr": "50 + 48 * sin(k * 30)" }] ] } ] }
+    ["{50 + 40 * cos(k * 30)}", "{50 + 40 * sin(k * 30)}"],
+    ["{50 + 48 * cos(k * 30)}", "{50 + 48 * sin(k * 30)}"] ] } ] }
 ```
 
 A repeat in a group may hold repeats, one level deep, which makes a grid. The
@@ -823,8 +821,8 @@ repeat's, which takes no `as`, so its points cannot read the inner index
 ```json
 { "type": "repeat", "count": 16, "as": "row", "children": [
   { "type": "repeat", "count": 16, "children": [
-    { "type": "box", "width": "6%", "height": "6%", "class": { "expr": "(row + i) % 2", "then": "lit", "else": "dim" },
-      "at": { "x": { "expr": "(i + 0.5) * 100 / total" }, "y": { "expr": "(row + 0.5) * 100 / row_total" } } } ] } ] }
+    { "type": "box", "width": "6%", "height": "6%", "class": "{(row + i) % 2 ? 'lit' : 'dim'}",
+      "at": { "x": "{(i + 0.5) * 100 / total}", "y": "{(row + 0.5) * 100 / row_total}" } } ] } ] }
 ```
 
 `as` is a name no rule binds and no `binding` holds; inside the repeat it
@@ -843,7 +841,7 @@ document states a house once and the panel turns it (feature `scene3d`).
 
 ```json
 { "type": "shapes", "width": "100%", "height": "100%",
-  "camera": { "angle": {"expr": "yaw + 30"}, "pitch": 30, "scale": [3, 4], "at": [50, 60],
+  "camera": { "angle": "{yaw + 30}", "pitch": 30, "scale": [3, 4], "at": [50, 60],
               "light": [-0.3, 0.55, 0.78], "levels": [0.3, 0.6], "shadow": 0.5 },
   "children": [
     { "type": "cuboid", "id": "walls", "class": "wall", "position": [0, 0, 0], "size": [8, 6, 4], "children": [
@@ -949,7 +947,7 @@ convention).
 ```
 
 `value` is the same binding shape arc's/bar's own `value` already is
-(a number, or `{"$": key, "min", "max"}`); a bound needle **sweeps
+(a number, or a `$` reference with its `min` and `max`); a bound needle **sweeps
 continuously** between values, reusing §9's UI-28 animation bridge
 byte-for-byte (retarget, never a second concurrent sweep on the same
 line). A `line` states `points`, `needle` or `ticks` — never more than
@@ -1125,10 +1123,10 @@ nothing is dropped quietly. A 1-bit panel has two inks: a shadow is the ink wher
 
 | key | means |
 |---|---|
-| `src` | an icon name (§5, Icons come from somewhere): a built-in the manifest's `images` names, an icon the document's `icons` pushes or its provider serves; `{"data": "<base64>"}`, one LVGL binary image inline; an `http(s)://` link, an image the server serves (a camera, an entity picture, album art), which the panel fetches and revalidates by ETag, keeping the last frame while the link rotates (PLG-95); or a binding (`{"$": "art"}`) to any of these, so a state swaps the picture without re-sending the document. Required. |
+| `src` | an icon name (§5, Icons come from somewhere): a built-in the manifest's `images` names, an icon the document's `icons` pushes or its provider serves; `{"data": "<base64>"}`, one LVGL binary image inline; an `http(s)://` link, an image the server serves (a camera, an entity picture, album art), which the panel fetches and revalidates by ETag, keeping the last frame while the link rotates (PLG-95); or a binding (`"{art}"`) to any of these, so a state swaps the picture without re-sending the document. Required. |
 | `alt` | what the picture shows, in words; the placeholder draws it and the log names it. Required. |
 | `fit` | `contain` (the default: all of it, letterboxed), `cover` (all of the box, cropped), `fill` (stretched) or `none` (its own size, centred). |
-| `tint` | a colour for an `A8` image, which is a mask; `fg` when unstated. Any other format is refused a `tint`. It is paint, as `color` is a label's: a class and a `while` look (`checked`, `pressed`, ...) may set it, and the node's own beats its classes'. On the node it may be a binding (`{"$": "t0.tint"}`) or a condition (`{"$": "on", "eq": 1, "then": "light", "else": "muted"}`, `expr` in place of `$`), repainted in place when the state changes (UI-60). |
+| `tint` | a colour for an `A8` image, which is a mask; `fg` when unstated. Any other format is refused a `tint`. It is paint, as `color` is a label's: a class and a `while` look (`checked`, `pressed`, ...) may set it, and the node's own beats its classes'. On the node it may be a binding (`"{t0.tint}"`) or a condition (`"{on == 1 ? 'light' : 'muted'}"`, `expr` in place of `$`), repainted in place when the state changes (UI-60). |
 | `radius` | rounds the corners, clipping the picture, as `border-radius` rounds a box. |
 
 The panel decodes nothing: a server converts to the size and format the
@@ -1214,7 +1212,7 @@ and state data is another:
 
 | | |
 |---|---|
-| Condition | Exactly one: `{"state": ...}` - `pressed` (a finger holds the node's control: itself, or its nearest tappable ancestor; a scrolling container, clickable only to scroll, is no node's control), `checked`, `disabled` (the node's `disabled` is true), `focused` (keypad or encoder focus, §12 Keys; never on a touch-only panel), `edited` (a text field while its keyboard is up, §7 Text entry; a slider in key edit mode, §12 Keys), `dragging` (a finger moves the drag node it sits in, §6 Drag), each LVGL's own state - or `{"$": key}` or `{"expr": ...}`, with `eq`/`ne`/`gt`/`lt`/`ge`/`le` as a flag takes them. |
+| Condition | Exactly one: `{"state": ...}` - `pressed` (a finger holds the node's control: itself, or its nearest tappable ancestor; a scrolling container, clickable only to scroll, is no node's control), `checked`, `disabled` (the node's `disabled` is true), `focused` (keypad or encoder focus, §12 Keys; never on a touch-only panel), `edited` (a text field while its keyboard is up, §7 Text entry; a slider in key edit mode, §12 Keys), `dragging` (a finger moves the drag node it sits in, §6 Drag), each LVGL's own state - or a value string (`"{open == 1}"`, `"{pressed && on}"`), read as a flag. |
 | Look | **Paint and layout-free properties**: `background-color`, `background-opacity`, `color`, `tint`, `border-color`, `border-radius`, `opacity`, `arc-color`, `track-color`, `rotate`, `scale` (motion.json `while.props`). A size, padding, gap or border width would reflow the siblings under a finger and is refused. An entry holds at least one. `rotate` and `scale` pivot on the node's centre, and an image keeps its `fit`: `scale: 90` is 90% of the fitted picture, still centred in its box. |
 | Layering | Every entry whose condition holds applies, in list order - a class's entries first, in `class` order, then the node's own: a later entry overrides an earlier one only on the properties it names. No kind of condition ranks above another; the author orders them. So in the example a disabled key is muted even while pressed, and a pressed one dims its checked fill. |
 | Where | A class's top level, a `style`, or a node - never inside `when`. |
@@ -1353,19 +1351,62 @@ pixels to fit `body` will not fit `title`.
 ## 6. State binding
 
 Layout changes rarely, values constantly; they travel separately, and a value
-update is a few bytes. Any value property may be a **binding**:
+update is a few bytes. Any value property may be a **value string** (`FMT-29`): text outside braces, one expression
+inside each brace.
 
 ```json
-{ "type": "label",  "text":  { "$": "temp_txt" } }
-{ "type": "arc",    "value": { "$": "setpoint", "min": 5, "max": 30 } }
-{ "type": "box",    "hidden": { "$": "heating", "eq": 0 } }
+{ "type": "label", "text": "Temp {fixed(temp, 1)} °C" }
+{ "type": "box",   "hidden": "{heating == 0}" }
+{ "type": "box",   "class": ["chip", "{open == 1 ? 'chip_open' : ''}"] }
+{ "type": "arc",   "value": { "$": "setpoint", "min": 5, "max": 30 } }
 ```
 
-`{"$": "key"}` binds a state key; on a `text`, `min`, `max` and `step` format
-a number and reserve its width (§2). Comparison forms `eq`, `ne`, `gt`, `lt`, `ge`, `le`
-produce a boolean, for `hidden`, `disabled` and `checked`, which also take an
-expression: `"hidden": {"expr": "open == 0"}`. A bound `value`, `width`, `height`, `at` coordinate or
-`rotate`, or a repeat's `binding` entry, may also carry `ease` (§9).
+**The language.** Only a document is read so: state, a patch, a theme and globals never are. Outside a brace is text, where
+`\{`, `\}` and `\\` are the letters. Inside a brace is one expression:
+
+- a number (`12`, `0.5`), a unit after a number: `mm`, `%` (of the box), `px`, `deg`;
+- a name: a state key (`temp`, `g.time.hour`), `/key` the document's own key inside a component, `.key` a field of the
+  `each` item, a component's parameter, a repeat's `binding` name, `i` and `total` (a repeat's index and count, so no state
+  key may be called that) and `g.uptime` (milliseconds since boot);
+- a quoted text `'...'`, itself a template (`'{n}px'`), nested at most four deep;
+- the operators, loosest first: `c ? a : b`, `||`, `&&`, `== !=`, `< > <= >=`, `+ -`, `* / %` (a `%` after an operand is
+  the remainder, after a number the unit), and the unary `-` and `!`;
+- the functions `cos sin tan asin acos floor ceil round abs sqrt sign log10 rand min max pow atan2 hypot wrap clamp map`,
+  `fixed(x, d)` (d decimals, a half rounded up), `pad(x, n)` (the whole part zero-filled to n digits, a wider number never
+  cut), and `has(key)`: whether the state holds `key`. `has` takes a bare name only: `has(level)`; `has('level')` and
+  `has(level + 1)` are refused, by the panel as by the fleet API.
+
+**Kinds.** A brace that is the whole string keeps its kind, so `"{level}"` is a number; a template is text. A number shows its
+shortest decimal, up to four places, unless `fixed()` says how many. Arithmetic is IEEE single precision (float32), the
+same bits on every panel and host: a 24-bit mantissa, so every whole number up to 16,777,216 is exact and a larger one
+or a fraction is its nearest float; every operator rounds once; a result past ±3.4e38 is held there, counted in
+`lumilang_guard().numbers_held` and logged (F170), never infinity or NaN. A division or a remainder by zero is 0. `g.uptime`
+wraps at 15,120,000 ms (4 h 12 min), so every millisecond stays exact: a period that divides it (30,000, 1,440 or 7,000
+ms do) runs on across the wrap, any other jumps once a wrap, and lumilangcheck warns (`uptime-period`). In a size, a bare
+number is whole pixels, rounded half away from zero; `mm` rounds to the nearest thousandth of a millimetre, then to
+pixels at the board's dpi, up past a slack of 1/20 px so a stated floor is never under it; `%` is held in hundredths and
+taken of the parent's content box in integers. A key the state does not hold reads as nothing: 0 in arithmetic and in
+a compare with a number, false in `has()`, nothing in a template (`"a{gone}b{gone + 1}c"` reads `ab1c`). A text in
+arithmetic, or a text where a number is read, reads 0, is counted in `lumilang_guard().kinds_refused` and logged (F187,
+UI-142). A flag holds for a number but 0 and a text but `''`.
+
+**Bounds, none silent.** A value is at most 255 bytes, reads at most 8 names and writes at most 12 texts; a template writes at
+most 160 bytes and a label's line holds what fits; a cut is on a whole character and logged (F166). A value that does not
+compile shows as written and is logged (F190); both at the 1st, 2nd and 4th. `lumilang/value_corpus.json` holds what each value reads, its keys and
+its refusals; the panel's host test and the fleet API read the same cases.
+
+**Where a value goes.** A `text` shows the result; a flag (`hidden`, `disabled`, `checked`) holds when it is true; a size, an
+`at` coordinate and `rotate` take a number; a `class` the class it names (`''` none); a `tint` a colour token; an image's
+`src` an icon name. A label whose value picks between written texts (`{on ? 'ON' : 'OFF'}`) fades between them on a
+patch (UI-66); a reading snaps to its new value.
+
+**References.** A `$` reference stays only where a control writes back or a list reads an array: `value`, `checked`, `src`,
+`each`, `emit`, a watched `on.change`, and the entries of a `binding`; and a `$` or an `expr` object carrying `min`, `max` or
+`ease` keeps its range or its sweep until the bindings plan replaces it. These places are one table in the panel's parser
+(`VALUE_REFERENCES`, `lumilang/engine/luminode.c`), and the list only shrinks. Any other `$`, an `expr` object, a compare
+(`eq` ... `le`) or a pick (`then`/`else`) refuses the document with one message naming its line (`old_value_form`);
+`tools/valuemigrate.py` writes the value string for one, and `valuemigrate.py check --repo` holds this repository to it in
+CI. A panel announces `inline_values` (§8), and a sender does not send a value string to one that does not.
 
 **Range and reading.** An `arc`, `bar`, `slider`, `needle`, `flow` and `trend` keep a bound value and its `min`/`max` as
 whole steps of 2^-n of the document's unit, so `{"$": "v", "min": 0, "max": 1}` draws 0.5 as half of the range and a
@@ -1377,34 +1418,11 @@ an arc's sweep and a needle's angle a whole number of degrees, truncated as lv_a
 a finger or a key moves an `arc` or `slider` in steps and a change reports the nearest whole number, so an `arc` or `slider`
 over a range with fractional ends, or one unit wide, is counted in `sizes_clamped` and logged (F176) at the 1st, 2nd and
 4th. A `toggle` is on for any whole number but 0 (a fraction reads off), and a `scale` prints whole numbers. A `min` or `max`
-that is no number (an `expr`, a binding) reads as 0 or 100 and is counted and logged (F175).
+that is no number reads as 0 or 100 and is counted and logged (F175).
 
-**A text joined from parts** (UI-132). A `label`'s, `button`'s or `arc`'s `text` may be a list of 1 to 8 parts, read
-in order and joined on the device:
-
-```json
-{ "type": "label", "text": ["home ", { "$": "home" }, " of ", { "$": "people" }, " home"] }
-{ "type": "label", "text": [{ "expr": "floor(t / 60)", "digits": 2 }, ":", { "expr": "wrap(t, 60)", "digits": 2 }] }
-{ "type": "label", "text": ["Temp ", { "$": "temp", "step": 0.1 }, " °C"] }
-```
-
-A part is a string as written; `{"$": key}`, a number or a string shown as a bare `$` text shows it; or `{"expr": "..."}`,
-a number (an expression, below). There is no operator, no format string and no string function: the list is the join.
-**Precision is per part.** `step` shows the decimals of that step at every value (0.1 one decimal, 0.01 two, up to six);
-without it a number shows six significant digits, as a bare `$` does (a million reads `1e+06`: give it `step` 1). Numbers round as `printf`
-does, half to even on the exact binary value (`7.25` at `step` 0.1 reads `7.2`); write `round()` in the `expr` for
-half up. `digits` (1 to 10) zero-fills the whole-number part (`7` reads `07`, `-7` reads `-07`) and never cuts a wider
-number. A string value takes neither. A unit is a literal part (`" kg"`); there is no thousands separator or locale.
-A part that names no value (an absent key, an unresolved name, a number that is not finite) prints nothing.
-
-The label reads again only when a key one of its parts reads moved, as a bound label does, so a drag that writes the
-key updates it under the finger, in a `repeat`, a `shapes` group (the label is a record there) and a `row` or `col` of
-plain texts alike. `min`/`max` do not apply (the parts' widths vary): give the label `reserve`, the widest line, when
-something sits beside it. **Bounds, none silent.** The literal parts hold at most 96 bytes together (lumilangcheck
-refuses more) and the joined line at most 128 bytes: a value that does not fit is cut on a whole character, one decoding
-to more than the room left in the 256-byte line buffer is left out, a ninth part is dropped, and the device logs F166. A list is
-charged its literal bytes, 64 for each key and 20 for each expression, at most 129. It is not a pick:
-`then` and `else` stay plain strings.
+**A text with values in it** (UI-132) reads again only when a key it reads moved, as any bound label does, so a drag that
+writes the key updates it under the finger, in a `repeat`, a `shapes` group and a `row` or `col` of plain texts alike. Give
+the label `reserve`, its widest line, when something sits beside it and its width must not move.
 
 **`checked`** is a flag like `disabled` on any node but `toggle` (whose `value`
 is its checked): while true, a `{"state": "checked"}` look shows (§5).
@@ -1438,7 +1456,7 @@ value: it keeps the default quietly, as state arrives in pieces. @req UI-142
 pixels rather than `$defs/size`'s fill/hug/pct/mm vocabulary:
 
 ```json
-{ "type": "box", "height": { "$": "slat0_h" } }
+{ "type": "box", "height": "{slat0_h}" }
 ```
 
 A state change re-sets it without rebuilding the tree, the same fast path as
@@ -1451,11 +1469,11 @@ millimetres and `%` is of the parent's content box, so the size follows
 that box when it resizes; `%` inside a function is refused (`UI-55`):
 
 ```json
-{ "type": "box", "height": { "expr": "slat0_h * 2" } }
-{ "type": "box", "height": "fill", "width": { "expr": "vol * 1%" } }
+{ "type": "box", "height": "{slat0_h * 2}" }
+{ "type": "box", "height": "fill", "width": "{vol * 1%}" }
 ```
 
-A small arithmetic grammar (`+ - * / %`, comparisons, `&&`, `||`, `? :`,
+The value language above (`+ - * / %`, comparisons, `!`, `&&`, `||`, `? :`,
 `min`/`max`/`clamp`/`floor`/`ceil`/`round`/`abs`/`pow`, `cos`/`sin`/`tan`/`atan2`/`asin`/`acos`
 in degrees, `hypot`/`sqrt`/`sign`/`wrap`/`map`/`log10`) re-evaluates it
 whenever a name it reads changes. Out of its domain a function gives a
@@ -1463,17 +1481,14 @@ stated number, never NaN or infinity: `sqrt`/`log10` of 0 or less,
 `asin`/`acos` outside [-1, 1], `tan` where `cos` is 0 and
 `atan2(0, 0)` are 0, and so is a `pow` whose result is not a real number
 (`pow(-8, 1/3)`, `pow(0, -1)`; `pow(-2, 2)` is 4). An expression computes
-in fixed point, the same bits on every panel and host: a number is a
-multiple of 2^-16 (1.5e-5) up to ±2^46 (7.0e13), a literal or state value
-rounds once to its nearest step, every operator rounds once, and a number
-past ±2^46 (`pow(10, 400)`, a huge state value or literal) is held there, counted and logged. Whole
-numbers stay exact, `g.uptime`, timestamps and counters included; a
-fraction is its nearest step, so `g.uptime * 0.36` runs 1.7 ppm slow where
-`g.uptime / 1000 * 360` does not, and a `set` value is written to 4
+in float32 as **Kinds** says: a literal or state value rounds once to its nearest float, every operator rounds once,
+and a number past ±3.4e38 (`pow(10, 400)`, a huge state value or literal) is held there, counted and logged. Whole
+numbers up to 16,777,216 stay exact, `g.uptime` and counters included; a fraction is its nearest float, so `g.uptime *
+0.36` drifts by a float's rounding where `g.uptime / 1000 * 360` does not, and a `set` value is written to 4
 decimals. `atan2(y, x)` is the angle `cos`/`sin` take, in (-180, 180]. The
-trig is a panel's fast form, not libm's: `sin`/`cos` within 5.1e-5 of the
-exact value, `atan2`/`asin`/`acos` within 2e-5 degrees, `sqrt`/`hypot`
-exact to the step, `log10` within 1e-7 and `pow` within 1e-6 relative. `wrap(x, n)` is `x` mod `n` in [0, `n`), 0 when `n` is 0 or
+trig is a panel's fast form, not libm's: `sin`/`cos` within 6e-5 of the
+exact value, `tan` within 2e-4 relative, `atan2`/`asin`/`acos` within 4e-3 degrees, `sqrt` correctly rounded,
+`hypot` within 2.5e-7 relative, `log10` within 2e-6 and `pow` within 3e-6 relative (`panel/test/test_lumilang_expr.c`). `wrap(x, n)` is `x` mod `n` in [0, `n`), 0 when `n` is 0 or
 less. `map(x, a, b, c, d)` moves `x` linearly from [`a`, `b`] to [`c`, `d`]
 unclamped (wrap it in `clamp`), and is `c` when `a` equals `b`. A bare word
 inside the expression is the same state-key binding the `$` form makes,
@@ -1481,7 +1496,7 @@ usable in arithmetic; the reserved pair `i`/`total` is refused everywhere
 except under a `repeat` node — see below. An expression nests at most 8 deep (a
 parenthesis, a function's argument or a ternary's middle each add one, and
 in `points` so does each `mm`/`%`/`vw`/`vh` literal, read as `(n*unit)`) and
-compiles to at most 64 nodes; deeper or larger is refused.
+compiles to at most 255 program bytes; deeper or larger is refused.
 
 `a || b` is `a` unless `a` is 0, and then `b`; `a && b` is `a` when `a` is 0, and otherwise `b`. A comparison is 1
 or 0, so between comparisons they are or and and. Both sides always evaluate, which cannot matter: an expression is
@@ -1490,8 +1505,8 @@ declared 0, and a real reading of 0 takes the fallback too: keep it with a secon
 State has no null, only that default, so there is no `??`. A key read without a declaration is refused by lumilangcheck
 given the state; a panel sent such a document anyway gives the whole binding its own `min`, as without `||`.
 Precedence is JavaScript's: `||` is below `&&`, which is below `==` and `!=`, then `<` `>` `<=` `>=`, `+ -` and
-`* / %`; `? :` is below all of them, and `a || b || c` is the first of the three that is not 0. There is no `!`, `|`
-or `&`: write `x == 0` for not `x`; lumilangcheck says so. A string never takes part in an `expr`.
+`* / %`; `? :` is below all of them, and `a || b || c` is the first of the three that is not 0. There is no `|`, `&`
+or `??`: lumilangcheck says what to write instead. A string never takes part in an `expr`.
 
 ### Drag
 
@@ -1504,8 +1519,8 @@ bindings of that key:
 { "type": "box", "id": "vol", "width": "fill", "height": "7mm",
   "drag": { "x": { "set": "vol", "min": 0, "max": 100, "step": 1 } },
   "on": { "drag-end": "vol.set" }, "children": [
-  { "type": "box", "height": "fill", "width": { "expr": "vol * 1%" } },
-  { "type": "box", "width": "5mm", "height": "5mm", "at": { "x": { "expr": "vol" }, "y": 50 } } ] }
+  { "type": "box", "height": "fill", "width": "{vol * 1%}" },
+  { "type": "box", "width": "5mm", "height": "5mm", "at": { "x": "{vol}", "y": 50 } } ] }
 ```
 
 | key | on | meaning |
@@ -1602,7 +1617,7 @@ reads `floor()` or `<`, not `==`. A history scrub:
             "start": "press", "pressed": "scrub", "release": "restore" } }
 ```
 
-A label `while` `{"$": "scrub", "eq": 1}` shows the reading under the finger,
+A label `while` `"{scrub == 1}"` shows the reading under the finger,
 read with `round(hr)`; a slider's value bubble is `pressed` on an ordinary
 `keep` drag, a hue strip or an x+y pad `start: press` alone.
 
@@ -1646,7 +1661,7 @@ A `repeat` node draws nothing: its `children` are built `count` times in
 its place, as siblings in its parent (`UI-51`):
 
 ```json
-{ "type": "repeat", "count": 9, "children": [ { "type": "box", "height": { "expr": "..." } } ] }
+{ "type": "repeat", "count": 9, "children": [ { "type": "box", "height": "{...}" } ] }
 ```
 
 `count` is 0 to 255, a literal integer so a document's node budget stays
@@ -1662,7 +1677,7 @@ an `emit`, a `hidden` - as that element itself:
   "binding": { "value": { "$": "levels", "ease": "follow" } }, "children": [ ... ] }
 { "type": "repeat", "count": 8,
   "binding": { "name": { "$": "apps" }, "verb": { "$": "verbs" } }, "children": [
-  { "type": "button", "id": "app", "text": { "$": "name" }, "on": { "tap": { "emit": { "$": "verb" } } } } ] }
+  { "type": "button", "id": "app", "text": "{name}", "on": { "tap": { "emit": { "$": "verb" } } } } ] }
 ```
 
 A name read by an expression needs numbers in its array; a checker refuses a
@@ -1680,9 +1695,9 @@ column, a spacer down to its own top edge, then the slat:
 
 ```json
 { "type": "repeat", "count": 9, "children": [ { "type": "col", "height": "fill", "gap": 0, "children": [
-  { "type": "box", "height": { "expr": "max(max(0, i*4+(max(edge0+9*pitch, 10)-100)*26/90), edge0+i*pitch)" } },
+  { "type": "box", "height": "{max(max(0, i*4+(max(edge0+9*pitch, 10)-100)*26/90), edge0+i*pitch)}" },
   { "type": "box", "id": "slat",
-    "height": { "expr": "max(edge0+9*pitch, 10) - round(max(max(0, i*4+(max(edge0+9*pitch, 10)-100)*26/90), edge0+i*pitch))" } } ] } ] }
+    "height": "{max(edge0+9*pitch, 10) - round(max(max(0, i*4+(max(edge0+9*pitch, 10)-100)*26/90), edge0+i*pitch))}" } ] } ] }
 ```
 
 `edge0` and `pitch` are two ordinary bound scalars, pushed once and shared
@@ -1698,8 +1713,8 @@ A container may be built once per item of a state array:
 { "type": "col", "id": "rooms", "scroll": "y", "scroll-snap": "child",
   "each": { "$": "rooms", "limit": 8 },
   "children": [
-    { "type": "button", "class": ["row", { "$": ".on", "eq": 1, "then": "lit", "else": "dim" }],
-      "text": { "$": ".name" }, "on": { "tap": { "emit": { "$": ".verb" } } } }
+    { "type": "button", "class": ["row", "{.on == 1 ? 'lit' : 'dim'}"],
+      "text": "{.name}", "on": { "tap": { "emit": { "$": ".verb" } } } }
   ] }
 ```
 
@@ -1767,7 +1782,7 @@ name:
     { "type": "box", "id": "fader", "height": "fill",
       "drag": { "y": { "set": "gain", "max": { "param": "range" }, "direction": "to-top" } },
       "on": { "drag-end": "gain.set" },
-      "children": [ { "type": "box", "height": { "expr": "gain / range * 100%" } } ] } ] } } },
+      "children": [ { "type": "box", "height": "{gain / range * 100%}" } ] } ] } } },
 "root": { "type": "row", "children": [
   { "type": "channel_strip", "id": "ch1", "label": "CH 1", "grow": 1 },
   { "type": "channel_strip", "id": "ch2", "label": "CH 2", "grow": 1 } ] }
@@ -1776,7 +1791,7 @@ name:
 - **`params`** declares every parameter with its default; `null` makes it
   required. `{"param": "label"}` stands for its value anywhere in the body,
   and a bare parameter name in an `expr` reads it. A parameter's value is
-  read in the *instance's* scope, so `"master": {"$": "master"}` passes a
+  read in the *instance's* scope, so `"master": "{master}"` passes a
   global key in. A value the place it fills does not take (a string for a
   `width`, a number for a `text`, anything but a number, a state key or an
   `expr` where an expression reads it) is refused, naming the instance and the parameter.
@@ -1828,8 +1843,8 @@ shows where the firmware provides none:
 
 ```json
 { "lumilang": 1, "id": "clock", "globals": { "g.time.hour": 12, "g.time.valid": 0 },
-  "root": { "type": "label", "text": { "$": "g.time.hour" },
-            "hidden": { "expr": "g.time.valid == 0" } } }
+  "root": { "type": "label", "text": "{g.time.hour}",
+            "hidden": "{g.time.valid == 0}" } }
 ```
 
 It is read as a state key is (`$`, `eq`, `expr`, `while`), in any component,
@@ -1860,7 +1875,7 @@ key a change carries an **origin** and a **stamp**, and the newest wins:
 
 ```json
 { "lumilang": 1, "id": "pages", "shared": ["page"], "root": { "type": "col", "children": [
-  { "type": "label", "text": { "$": "page" } },
+  { "type": "label", "text": "{page}" },
   { "type": "button", "text": "next", "on": { "tap": { "set": { "page": 2 }, "emit": "page.next" } } } ] } }
 ```
 
@@ -1892,17 +1907,17 @@ Navigation and local state resolve on the device; only real side effects
 cost a round trip.
 
 Today: `emit` is delivered to the plugin as written, and may be bound
-(`{"$": ".verb"}`) in a list. `nav` reaches the runtime as the verb
+(`"{.verb}"`) in a list. `nav` reaches the runtime as the verb
 `nav.<target>`, which pushes the app's navigation stack (§12). A string in
 place of the action is `emit` written short: `"on": {"tap": "setpoint.up"}`. `set`
 writes each key to the device's own state: bound nodes redraw at once,
 and the value is pending as a released drag's is (§6, Drag): it holds until
 the server's value equals it, or until the server's value has changed and
 about 3 s have passed since the write (`UI-57`). A value
-is a literal or an expression over state: `{"set": {"sp": {"expr": "clamp(sp + 0.5, 16, 30)"}}}`.
+is a literal or an expression over state: `{"set": {"sp": "{clamp(sp + 0.5, 16, 30)}"}}`.
 Every expression of one action reads the state from before the action, and
 then all its keys are written together (`FMT-16`), so key order means nothing:
-`{"a": {"expr": "b"}, "b": {"expr": "a"}}` swaps them. One action writes at
+`{"a": "{b}", "b": "{a}"}` swaps them. One action writes at
 most 16 keys, as many as the device's local store holds; a key past them is
 dropped and logged. `set` and `emit` may share one action. The emit's verb is
 the one built, and once every key is written the emit reports each number the
@@ -1921,8 +1936,8 @@ document's, so a held key cannot flood the server.
 
 ```json
 { "type": "button", "id": "up", "text": "+",
-  "on": { "tap":    { "set": { "t": { "expr": "clamp(t + 0.5, 5, 30)" } } },
-          "repeat": { "set": { "t": { "expr": "clamp(t + 0.5, 5, 30)" } } } } }
+  "on": { "tap":    { "set": { "t": "{clamp(t + 0.5, 5, 30)}" } },
+          "repeat": { "set": { "t": "{clamp(t + 0.5, 5, 30)}" } } } }
 ```
 
 A node with `on.tap` or `on.hold` takes a press a finger's width round it
@@ -2065,7 +2080,7 @@ by the finger's travel (in from the left edge is `right`, from the right edge
 back or home: a literal `emit`, a `set`, or both. A `set` is a tap's (above):
 written on the panel once per committed stroke, no round trip, and an `emit`
 beside it reports each number it wrote, `from` its key - `{"set": {"page":
-{"expr": "page >= 2 ? 0 : page + 1"}}, "emit": "page.show"}`. A panel
+"{page >= 2 ? 0 : page + 1}"}, "emit": "page.show"}`. A panel
 announcing no `swipe_set` cap ignores the `set` and sends only the `emit`,
 so a server gates on the cap. A direction left out keeps its system meaning. There is
 no `down`: the pull-down is the panel's settings. Only edge strokes the
@@ -2161,7 +2176,7 @@ manifest carries `max_nodes` and `pool_bytes`; the validator counts widgets
 and bytes as the panel does and refuses either over. A widget costs a 32-bit
 board less than a 64-bit build of the renderer, so the table is the board's
 unless the manifest says `pointer_bytes: 8`. A parent that holds a page (a child
-hidden by `{"expr": "KEY != N"}`, with no `when`) has at most 128 children: the panel
+hidden by `"{KEY != N}"`, with no `when`) has at most 128 children: the panel
 refuses a document with a parent over that, whole, at its first page (F189).
 `CAP-1`, closed by arithmetic. The document's *text* has no length limit on
 the panel - it is parsed as it arrives and never held (`CAP-6`); its parsed
@@ -2268,14 +2283,9 @@ carried across the build by its node instance - no restart, no jump - and
 change. An `each` item's and a sheet's looks are drawn with the item or sheet.
 
 ```json
-{ "type": "box", "while": [
-  { "$": "armed", "background-color": "danger", "duration": 300 },
-  { "$": "triggered", "opacity": 40, "repeat": -1, "duration": 600 },
-  { "state": "pressed", "scale": { "to": 92, "duration": 0 }, "background-color": "surface-3",
-    "duration": [80, 300], "min": 80 } ] }
+{ "type": "box", "while": [{"state": "{armed}", "background-color": "danger", "duration": 300}, {"state": "{triggered}", "opacity": 40, "repeat": -1, "duration": 600}, {"state": "pressed", "scale": {"to": 92, "duration": 0}, "background-color": "surface-3", "duration": [80, 300], "min": 80}] }
 { "type": "image", "src": "fan", "alt": "Fan",
-  "while": [ { "$": "fan.on", "rotate": { "from": 0, "to": 90 }, "duration": 250,
-               "timing-function": "linear", "repeat": -1, "alternate": false } ] }
+  "while": [ {"state": "{fan.on}", "rotate": {"from": 0, "to": 90}, "duration": 250, "timing-function": "linear", "repeat": -1, "alternate": false} ] }
 { "type": "box", "on": { "tap": { "emit": "b.go", "scale": 92, "duration": 120 } } }
 { "type": "row", "on": { "change": { "$": "page", "direction": "up", "background-color": "accent" } } }
 ```
@@ -2333,7 +2343,7 @@ and is warned.
 
 **Content a condition picks fades through.** A label's `text` or an image's
 `src` may be a pick, written as a conditional `tint` is:
-`{"$": "on", "then": "On", "else": "Off"}`. When the pick flips, the one
+`"{on ? 'On' : 'Off'}"`. When the pick flips, the one
 object fades out through its own part opacity, takes the other content at
 the midpoint and fades back in, over the `state` role - no second object, no
 layer, never two contents at once. An image whose bound `src` names another
@@ -2389,11 +2399,11 @@ Overlays — a confirmation, a bottom sheet — without coordinates:
 ```json
 "layers": [
   { "id": "sheet", "anchor": "bottom", "dismiss": "tap-outside",
-    "hidden": { "$": "sheet_open", "eq": 0 },
+    "hidden": "{sheet_open == 0}",
     "on": { "dismiss": { "emit": "sheet.close" } },
     "root": { "type": "col", "class": "card", "children": [ ... ] } },
   { "id": "confirm", "anchor": "center", "dismiss": "button",
-    "hidden": { "$": "asking", "eq": 0 },
+    "hidden": "{asking == 0}",
     "root": { "type": "col", "class": "card", "children": [ ..., { "type": "button", "text": "Delete",
               "on": { "tap": { "emit": "confirm.yes" } } } ] } }
 ]

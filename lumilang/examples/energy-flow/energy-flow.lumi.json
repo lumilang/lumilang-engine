@@ -58,7 +58,7 @@
             "align": "center",
             "children": [
               { "type": "label", "class": "cap", "text": "Solar" },
-              { "type": "label", "class": "num", "text": { "$": "solar_txt" } }
+              { "type": "label", "class": "num", "text": "{solar_txt}" }
             ]
           },
           {
@@ -70,7 +70,7 @@
             "align": "center",
             "children": [
               { "type": "label", "class": "cap", "text": "Grid" },
-              { "type": "label", "class": "num", "text": { "$": "mains_txt" } }
+              { "type": "label", "class": "num", "text": "{mains_txt}" }
             ]
           },
           {
@@ -82,7 +82,7 @@
             "align": "center",
             "children": [
               { "type": "label", "class": "cap", "text": "Battery" },
-              { "type": "label", "class": "num", "text": { "$": "batt_txt" } }
+              { "type": "label", "class": "num", "text": "{batt_txt}" }
             ]
           }
         ]
@@ -96,7 +96,7 @@
         "gap": "1mm",
         "children": [
           { "type": "label", "class": "cap", "text": "House" },
-          { "type": "label", "class": "num", "text": { "$": "house_txt" } }
+          { "type": "label", "class": "num", "text": "{house_txt}" }
         ]
       }
     ]

@@ -19,7 +19,7 @@
   "cop": 3,
   "cop_txt": "3.4",
   "cop_today_txt": "today 3.1",
-  "curve_caption_txt": "what -2.0° out asks for",
+  "curve_note_txt": "what -2.0° out asks for",
   "wants_txt": "wants 44.3°",
   "running_txt": "running 42.1°",
   "setpoint_txt": "21.0°",

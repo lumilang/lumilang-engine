@@ -11,6 +11,7 @@ from os.path import dirname, realpath
 
 sys.path.append(dirname(dirname(realpath(__file__))))
 import _art  # noqa: E402
+from _values import calc, pick, read  # noqa: E402
 
 
 K, W, P = "#111111", "#FFFFFF", "#FFFDF4"
@@ -74,7 +75,7 @@ ARROW = {"r": [[0, 0], [100, 50], [0, 100]], "l": [[100, 0], [0, 50], [100, 100]
 def arrow(tip, d, cls, hidden, key=None):
     x, y = tip
     if key:
-        cls = [cls, {"$": key, "lt": 2, "then": cls + "_t"}, {"$": key, "gt": 6, "then": cls + "_k"}]
+        cls = [cls, pick(read(key, lt=2), cls + "_t"), pick(read(key, gt=6), cls + "_k")]
     cx, cy = {"r": (x - AX, y), "l": (x + AX, y), "d": (x, y - AY), "u": (x, y + AY)}[d]
     return {"type": "polygon", "class": cls, "at": [r2(cx), r2(cy)], "points": ARROW[d], "hidden": hidden}
 
@@ -83,13 +84,13 @@ def flow(pts, kind, key, hidden):
     """Outline + inner line, thickness stepped by `key` (<2 thin, 2-6 medium, >6 thick)."""
     o, i = f"{kind}o", f"{kind}i"
     return [
-        line(pts, [o, {"$": key, "lt": 2, "then": o + "_t"}, {"$": key, "gt": 6, "then": o + "_k"}], hidden=hidden),
-        line(pts, [i, {"$": key, "lt": 2, "then": i + "_t"}, {"$": key, "gt": 6, "then": i + "_k"}], hidden=hidden),
+        line(pts, [o, pick(read(key, lt=2), o + "_t"), pick(read(key, gt=6), o + "_k")], hidden=hidden),
+        line(pts, [i, pick(read(key, lt=2), i + "_t"), pick(read(key, gt=6), i + "_k")], hidden=hidden),
     ]
 
 
 def hx(e):
-    return {"expr": e}
+    return calc(e)
 
 
 # ---- text helpers -----------------------------------------------------------
@@ -340,22 +341,22 @@ def tank(sil):
 
 
 # ---- energy group -----------------------------------------------------------
-E_HID = {"$": "view", "ne": 0}
-H_HID = {"$": "view", "ne": 1}
+E_HID = read("view", ne=0)
+H_HID = read("view", ne=1)
 
 e_shapes = []
 e_shapes += heatpump(True) + tank(True)          # heat devices as quiet silhouettes
-e_shapes.append(poly([(28, 15), (32, 15), (37.6, 24.5)], "p_wht", hidden={"$": "pv_kw", "lt": 0.05}))
+e_shapes.append(poly([(28, 15), (32, 15), (37.6, 24.5)], "p_wht", hidden=read("pv_kw", lt=0.05)))
 e_shapes += pylon(False) + panel(False) + inverter(False) + tv(False) + battery(False) + wallbox(False)
 # flows
-e_shapes += flow([(40.5, 31.5), (40.5, 46)], "e", "pv_kw", {"$": "pv_kw", "lt": 0.05})
-e_shapes.append(arrow((40.5, 47.5), "d", "ae", {"$": "pv_kw", "lt": 0.05}, "pv_kw"))
-e_shapes += flow([(43.5, 54), (57, 54)], "e", "inv_kw", {"$": "inv_kw", "lt": 0.05})
-e_shapes.append(arrow((58.3, 54), "r", "ae", {"$": "inv_kw", "lt": 0.05}, "inv_kw"))
-e_shapes += flow([(40.5, 60), (40.5, 68.5)], "e", "bat_kw", {"$": "bat_kw", "lt": 0.05})
+e_shapes += flow([(40.5, 31.5), (40.5, 46)], "e", "pv_kw", read("pv_kw", lt=0.05))
+e_shapes.append(arrow((40.5, 47.5), "d", "ae", read("pv_kw", lt=0.05), "pv_kw"))
+e_shapes += flow([(43.5, 54), (57, 54)], "e", "inv_kw", read("inv_kw", lt=0.05))
+e_shapes.append(arrow((58.3, 54), "r", "ae", read("inv_kw", lt=0.05), "inv_kw"))
+e_shapes += flow([(40.5, 60), (40.5, 68.5)], "e", "bat_kw", read("bat_kw", lt=0.05))
 e_shapes.append(arrow((40.5, 68.8), "d", "ae", hx("(bat_dir > 0.5) * (bat_kw >= 0.05) < 1"), "bat_kw"))
 e_shapes.append(arrow((40.5, 60.2), "u", "ae", hx("(bat_dir < -0.5) * (bat_kw >= 0.05) < 1"), "bat_kw"))
-e_shapes += flow([(72, 51), (93.4, 51)], "e", "grid_kw", {"$": "grid_kw", "lt": 0.05})
+e_shapes += flow([(72, 51), (93.4, 51)], "e", "grid_kw", read("grid_kw", lt=0.05))
 e_shapes.append(arrow((72.3, 51), "l", "ae", hx("(grid_dir > 0.5) * (grid_kw >= 0.05) < 1"), "grid_kw"))
 e_shapes.append(arrow((93.4, 51), "r", "ae", hx("(grid_dir < -0.5) * (grid_kw >= 0.05) < 1"), "grid_kw"))
 EVC = "ev_present * ev_plugged * (ev_kw >= 0.05) < 1"
@@ -364,21 +365,21 @@ e_shapes.append(arrow((25.3, 71), "l", "ae", hx(EVC), "ev_kw"))
 
 # car: four states
 car = []
-car.append({"type": "box", "class": "park", "at": [12.5, 86.5], "hidden": {"$": "ev_present", "eq": 1}})
-CARH = {"$": "ev_present", "eq": 0}
+car.append({"type": "box", "class": "park", "at": [12.5, 86.5], "hidden": read("ev_present", eq=1)})
+CARH = read("ev_present", eq=0)
 car += [dict(n, hidden=CARH) for n in car_body("p_red") + car_wheels()]
 # cable: plugged (wallbox -> charge port) or hanging on the wallbox
 car.append(line([(23.5, 77), (23.5, 81), (21.4, 86.8)],
-                ["l_ink", {"$": "ev_kw", "ge": 0.05, "then": "l_yel"}], hidden=hx("ev_present * ev_plugged < 1")))
+                ["l_ink", pick(read("ev_kw", ge=0.05), "l_yel")], hidden=hx("ev_present * ev_plugged < 1")))
 car.append(line([(23.5, 77), (24.2, 84), (25, 84), (25.2, 79)], "l_ink", hidden=hx("ev_present * ev_plugged > 0")))
-car.append(dot(23.5, 72, ["led", {"$": "ev_kw", "ge": 0.05, "then": "led_on"}]))
+car.append(dot(23.5, 72, ["led", pick(read("ev_kw", ge=0.05), "led_on")]))
 
 # battery as a widget (fill level follows bat_pct), with comic shading
 bat_w = {"type": "box", "id": "bat", "at": [40.5, 81], "width": "6%", "height": "20%",
          "style": {"background-color": W, "border-color": K, "border-width": 3, "border-radius": 3, "clip": True},
          "children": [
-             {"type": "box", "id": "bat_fill", "width": "fill", "height": {"expr": "bat_pct * 1%"},
-              "at": {"x": 50, "y": {"expr": "100 - bat_pct / 2"}},
+             {"type": "box", "id": "bat_fill", "width": "fill", "height": calc("bat_pct * 1%"),
+              "at": {"x": 50, "y": calc("100 - bat_pct / 2")},
               "style": {"background-color": B}},
              {"type": "shapes", "id": "bat_dots", "width": "100%", "height": "100%", "at": [50, 50],
               "children": [dot(75, 12 + i * 11, "d_blue") for i in range(8)] +
@@ -389,12 +390,12 @@ bat_w = {"type": "box", "id": "bat", "at": [40.5, 81], "width": "6%", "height": 
 e_labels = [
     # solar: ZAP! balloon with a tail toward the panel
     {"type": "row", "id": "pv", "class": "bal", "at": [25.5, 13], "gap": 3, "align": "end",
-     "hidden": {"$": "pv_kw", "lt": 0.05},
+     "hidden": read("pv_kw", lt=0.05),
      "children": [{"type": "label", "class": "val", "style": {"color": R, "font": "title"}, "text": "ZAP!"},
                   {"type": "label", "id": "pv_v", "class": "val", "text": num("pv_kw", 0, 99.9)},
                   {"type": "label", "class": "unit", "text": "kW"}]},
     {"type": "row", "id": "pv0", "class": "bal", "at": [25.5, 13], "gap": 3, "align": "end",
-     "hidden": {"$": "pv_kw", "ge": 0.05},
+     "hidden": read("pv_kw", ge=0.05),
      "children": [{"type": "label", "class": "val", "text": "0.0"}, {"type": "label", "class": "unit", "text": "kW  zzz"}]},
     bal("inv", [49, 40], num("inv_kw", 0, 99.9), "kW"),
     bal("home", [64.5, 41], num("home_kw", 0, 99.9), "kW"),
@@ -404,11 +405,11 @@ e_labels = [
     # EV
     bal("evkw", [13, 60], num("ev_kw", 0, 99.9), "kW", hidden=hx(EVC)),
     {"type": "label", "id": "evst", "class": ["unit", "bal"], "at": [13, 60], "style": {"font": "label"},
-     "text": {"$": "ev_plugged", "eq": 1, "then": "Plugged in", "else": "Not plugged"},
+     "text": pick(read("ev_plugged", eq=1), "Plugged in", "Not plugged"),
      "hidden": hx("ev_present * (ev_plugged * (ev_kw >= 0.05) < 1) < 1")},
-    bal("evsoc", [13, 71.5], num("ev_soc", 0, 100, 1), "%", hidden={"$": "ev_present", "eq": 0}),
+    bal("evsoc", [13, 71.5], num("ev_soc", 0, 100, 1), "%", hidden=read("ev_present", eq=0)),
     {"type": "label", "id": "nocar", "at": [12.5, 86.5], "text": "No car",
-     "style": {"font": "caption", "color": K}, "hidden": {"$": "ev_present", "eq": 1}},
+     "style": {"font": "caption", "color": K}, "hidden": read("ev_present", eq=1)},
 ]
 
 energy = {"type": "box", "id": "g_energy", "width": "100%", "height": "100%", "at": [50, 50],
@@ -423,9 +424,9 @@ h_shapes += heatpump(False) + tank(False)
 
 
 def slab(y0, y1, key):
-    out = [rect(36.3, y0, 71.7, y1, "p_hot", hidden={"$": key, "eq": 0})]
+    out = [rect(36.3, y0, 71.7, y1, "p_hot", hidden=read(key, eq=0))]
     for i in range(14):
-        out.append(dot(38 + i * 2.5, (y0 + y1) / 2, "d_wht", hidden={"$": key, "eq": 0}))
+        out.append(dot(38 + i * 2.5, (y0 + y1) / 2, "d_wht", hidden=read(key, eq=0)))
     return out
 
 
@@ -455,7 +456,7 @@ h_labels = [
             {"type": "label", "id": "dhw_v", "class": "val", "text": num("dhw_t", 0, 99, 1)},
             {"type": "label", "class": "unit", "text": "°C"}]},
         {"type": "label", "class": "unit", "text": "hot water"}]},
-    bal("hp", [86.3, 62], num("hp_kw", 0, 99.9), {"$": "hp_on", "eq": 1, "then": "kW", "else": "kW off"}),
+    bal("hp", [86.3, 62], num("hp_kw", 0, 99.9), pick(read("hp_on", eq=1), "kW", "kW off")),
 ]
 
 heat = {"type": "box", "id": "g_heat", "width": "100%", "height": "100%", "at": [50, 50],
@@ -464,7 +465,7 @@ heat = {"type": "box", "id": "g_heat", "width": "100%", "height": "100%", "at": 
 # ---- header -----------------------------------------------------------------
 def tab(id_, text, v, w, ww):
     return {"type": "row", "id": id_, "height": "8mm", "width": w, "when": {"wide": {"width": ww}}, "align": "center", "justify": "center",
-            "class": ["tab", {"$": "view", "eq": v, "then": "tab_on"}],
+            "class": ["tab", pick(read("view", eq=v), "tab_on")],
             "on": {"tap": {"set": {"view": v}}},
             "children": [{"type": "label", "text": text, "class": "tabt"}]}
 
@@ -488,15 +489,15 @@ def hero_grid(id_, word, sub, color, hidden):
 
 hero_e = {"type": "box", "id": "hero_e", "width": "fill", "height": "fill", "hidden": E_HID, "children": [
     {"type": "shapes", "id": "burst", "width": "100%", "height": "100%", "at": [50, 50],
-     "hidden": {"$": "grid_dir", "lt": 1},
+     "hidden": read("grid_dir", lt=1),
      "children": [{"type": "polygon", "at": [50, 50], "width": "100%", "height": "100%",
                    "class": "p_yel", "points": [[2, 50], [10, 8], [24, 30], [38, 0], [50, 24], [64, 2],
                                                 [74, 26], [92, 6], [88, 36], [100, 50], [88, 64],
                                                 [94, 96], [72, 76], [50, 100], [30, 76], [8, 92]]}]},
     {"type": "box", "id": "hero_eb", "width": "fill", "height": "fill", "children": [
-        dict(hero_grid("imp", "Importing", "from the grid", R, {"$": "grid_dir", "lt": 1}), at=[50, 50]),
-        dict(hero_grid("exp", "Exporting", "to the grid", G, {"$": "grid_dir", "gt": -1}), at=[50, 50]),
-        dict(hero_grid("idl", "Balanced", "with the grid", K, {"$": "grid_dir", "ne": 0}), at=[50, 50]),
+        dict(hero_grid("imp", "Importing", "from the grid", R, read("grid_dir", lt=1)), at=[50, 50]),
+        dict(hero_grid("exp", "Exporting", "to the grid", G, read("grid_dir", gt=-1)), at=[50, 50]),
+        dict(hero_grid("idl", "Balanced", "with the grid", K, read("grid_dir", ne=0)), at=[50, 50]),
     ]}]}
 
 

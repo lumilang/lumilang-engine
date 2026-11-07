@@ -8,9 +8,7 @@
     "children": [
       {
         "type": "box",
-        "width": {
-          "expr": "a.n + a.n + a.m + a.m"
-        },
+        "width": "{a.n + a.n + a.m + a.m}",
         "height": 8,
         "id": "a"
       }

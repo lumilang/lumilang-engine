@@ -15,7 +15,7 @@ the face is written out.
   face, centred; the dome draws its button in the middle 38 % of that box,
   and the soft shadow falls around a disc 80 % wide.
 - **A bound value passes in as a parameter.** The lance's `needle` carries
-  `{"$": "sp"}`, read in the document's own scope, so the lance follows the
+  `"{sp}"`, read in the document's own scope, so the lance follows the
   same setpoint the drag ring writes.
 - **Recipes become one instance each.** The face's own document is 5.2 KB
   where the hand-copied face was 9.5 KB. The library is written into it

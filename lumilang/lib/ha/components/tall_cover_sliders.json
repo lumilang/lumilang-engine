@@ -3,7 +3,7 @@
     "icon": null,
     "name": null,
     "tone": "accent",
-    "lit": { "expr": "v > 0" },
+    "lit": "{v > 0}",
     "lo": 0,
     "hi": 100,
     "step": 1,
@@ -25,7 +25,7 @@
           {
             "type": "row",
             "class": "ico",
-            "checked": { "expr": "lit" },
+            "checked": "{lit}",
             "style": { "while": [{ "state": "checked", "background-color": { "param": "tone" } }] },
             "children": [
               {
@@ -33,10 +33,7 @@
                 "src": { "param": "icon" },
                 "alt": "icon",
                 "tint": "fg",
-                "while": [
-                  { "expr": "lit", "tint": "bg" },
-                  { "state": "pressed", "scale": 90 }
-                ]
+                "while": [{"state": "{lit}", "tint": "bg"}, {"state": "pressed", "scale": 90}]
               }
             ],
             "when": { "round": { "hidden": true } }
@@ -99,14 +96,14 @@
               {
                 "type": "box",
                 "height": "fill",
-                "width": { "expr": "(v - lo) * 100 / (hi - lo) * 1%" },
+                "width": "{(v - lo) * 100 / (hi - lo) * 1%}",
                 "style": { "border-radius": "1mm", "background-color": { "param": "tone" } }
               },
               {
                 "type": "box",
                 "width": "1.5mm",
                 "height": "fill",
-                "at": { "x": { "expr": "(v - lo) * 100 / (hi - lo)" }, "y": 50 },
+                "at": { "x": "{(v - lo) * 100 / (hi - lo)}", "y": 50 },
                 "style": {
                   "while": [{ "state": "dragging", "background-color": "accent" }],
                   "background-color": "fg",
@@ -142,14 +139,14 @@
               {
                 "type": "box",
                 "height": "fill",
-                "width": { "expr": "(t - 0) * 100 / (100 - 0) * 1%" },
+                "width": "{(t - 0) * 100 / (100 - 0) * 1%}",
                 "style": { "border-radius": "1mm", "background-color": { "param": "tone" } }
               },
               {
                 "type": "box",
                 "width": "1.5mm",
                 "height": "fill",
-                "at": { "x": { "expr": "(t - 0) * 100 / (100 - 0)" }, "y": 50 },
+                "at": { "x": "{(t - 0) * 100 / (100 - 0)}", "y": 50 },
                 "style": {
                   "while": [{ "state": "dragging", "background-color": "accent" }],
                   "background-color": "fg",

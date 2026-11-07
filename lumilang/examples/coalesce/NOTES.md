@@ -14,8 +14,7 @@
 - **A real 0 takes the fallback.** A level of exactly 0 cannot be told from no reading; where 0 is a real value,
   send a second key saying a reading exists and pick on that. A key the document never declares is not a
   fallback case: the whole value takes its `min`.
-- **Numbers only.** A label's words come from a text pick (`{"expr": "level", "then": "Level", "else":
-  "Level (default)"}`), never from an expression.
+- **Numbers only.** A label's words come from a text pick (`"{level ? 'Level' : 'Level (default)'}"`), never from an expression.
 
 ## What it costs
 

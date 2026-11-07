@@ -16,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
 from _instrument import ATTITUDE_CLASSES, attitude_children, inline_single_use  # noqa: E402
+from _values import read  # noqa: E402
 
 
 def build_doc():
@@ -26,18 +27,18 @@ def build_doc():
     def reading(label, key):
         return {"type": "col", "gap": "0.5mm", "align": "start", "children": [
             {"type": "label", "class": "cap", "text": label},
-            {"type": "label", "style": {"font": "title"}, "text": {"$": key}}]}
+            {"type": "label", "style": {"font": "title"}, "text": read(key)}]}
 
     advice = {"type": "repeat", "count": 2, "binding": {"line": {"$": "lift_txt"}}, "children": [
-        {"type": "label", "style": {"font": "body"}, "width": "fill", "text-overflow": "wrap", "text": {"$": "line"}}]}
+        {"type": "label", "style": {"font": "body"}, "width": "fill", "text-overflow": "wrap", "text": read("line")}]}
     side = {"type": "col", "id": "side", "width": "36%", "height": "fill", "gap": "2mm", "padding": "3mm",
             "align": "start", "justify": "center",
             "when": {"portrait": {"width": "fill", "height": "hug"}, "round": {"hidden": True}},
-            "children": [{"type": "label", "style": {"font": "title"}, "text": {"$": "title"}},
+            "children": [{"type": "label", "style": {"font": "title"}, "text": read("title")},
                          {"type": "row", "gap": "4mm", "children": [reading("Pitch", "pitch_txt"),
                                                                      reading("Roll", "roll_txt")]},
                          {"type": "label", "class": "cap", "text": "To level"}, advice]}
-    overlay = {"type": "label", "id": "overlay", "class": "cap", "text": {"$": "summary_txt"}, "at": [50, 72],
+    overlay = {"type": "label", "id": "overlay", "class": "cap", "text": read("summary_txt"), "at": [50, 72],
                "hidden": True, "when": {"round": {"hidden": False}}}
     return inline_single_use({
         "lumilang": 1,

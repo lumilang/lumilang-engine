@@ -18,9 +18,12 @@ import tempfile
 
 import test_while as while_test
 from test_while import Run, fail
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from lumilangvalues import read  # noqa: E402
 
 ITEM = {"type": "box", "id": "item", "width": "12mm", "height": "6mm", "style": {"background-color": "accent"},
-        "children": [{"type": "label", "id": "name", "text": {"$": ".name"}}]}
+        "children": [{"type": "label", "id": "name", "text": read(".name")}]}
 NAMES = [f"n{index}" for index in range(8)]
 
 # the list as the challenge wrote it, the items it held

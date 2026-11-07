@@ -5,16 +5,17 @@ never a ramp (a two-stop ramp bands past ~32 px). Anything that moves reads `g.u
 name, `beat()`, so the group repaints once a beat and not on every frame. A group draws at most 64
 shapes, repeats counted out (LUMILANG_SHAPES_MAX), and nothing reports the rest: keep each group under it.
 """
+import _values as fv  # noqa: E402
 
 
 def num(v):
     """A coordinate: a plain number when it is one the schema takes (0 to 100, two decimals), else an expression."""
-    return (int(v) if float(v).is_integer() else v) if 0 <= v <= 100 and round(v, 2) == v else {"expr": f"{v:g}"}
+    return (int(v) if float(v).is_integer() else v) if 0 <= v <= 100 and round(v, 2) == v else fv.calc(f"{v:g}")
 
 
 def pct(v):
     """A share of the group: a literal where whole, else an expression (a literal percent is whole)."""
-    return f"{v:g}%" if float(v).is_integer() else {"expr": f"{v:g}%"}
+    return f"{v:g}%" if float(v).is_integer() else fv.calc(f"{v:g}%")
 
 
 def shape(kind, cls, kw, **geometry):
@@ -28,7 +29,7 @@ def rect(x0, y0, x1, y1, cls=None, **kw):
 
 def poly(pts, cls=None, kind="polygon", **kw):
     """`pts` in percent of the shape's box; in a `points` expression `i` is the point's index, not the repeat's."""
-    return shape(kind, cls, kw, points=[[c if isinstance(c, dict) else num(c) for c in p] for p in pts])
+    return shape(kind, cls, kw, points=[[c if isinstance(c, (dict, fv.Val)) else num(c) for c in p] for p in pts])
 
 
 def line(pts, cls, **kw):
@@ -46,12 +47,12 @@ def rep(count, *children):
 
 def beat(on, ms=150):
     """A group binding that steps with `g.uptime` every `ms` while `on` holds and is 0 otherwise."""
-    return {"expr": f"({on}) ? floor(g.uptime / {ms}) : 0"}
+    return fv.calc(f"({on}) ? floor(g.uptime / {ms}) : 0")
 
 
 def day(key, then, other):
     """A class that follows daylight: `then` by day, `other` by night."""
-    return {"$": key, "eq": 1, "then": then, "else": other}
+    return fv.pick(fv.read(key, eq=1), then, other)
 
 
 # Sky: four flat bands, lightest at the horizon; the classes a document adds (`CLASSES`).
@@ -100,15 +101,15 @@ def sky(key):
 
 def stars(key, count=12, top=2, depth=30):
     """Stars scattered over the sky's top `depth` percent, by night only."""
-    return rep(count, {"type": "box", "class": "star", "hidden": {"$": key, "eq": 1},
-                       "at": [{"expr": "(i * 37 + 23) % 100"}, {"expr": f"(i * 53 + 5) % {depth} + {top}"}]})
+    return rep(count, {"type": "box", "class": "star", "hidden": fv.read(key, eq=1),
+                       "at": [fv.calc("(i * 37 + 23) % 100"), fv.calc(f"(i * 53 + 5) % {depth} + {top}")]})
 
 
 def sun_moon(key, at, clear, hide_sun="0"):
     """The sun, its rays as long as `clear` (an expression, 0-100) says, or by night the moon: one group in a
     box a round panel draws smaller, so it stays inside the disc. `hide_sun` hides the sun by day too."""
-    sun_off, moon_off = {"expr": f"{key} == 0 ? 1 : {hide_sun}"}, {"$": key, "eq": 1}
-    ray = line([(50, 0), (50, 100)], "ray", rotate={"expr": "i * 45"}, height={"expr": f"({clear}) * 0.45% + 55%"},
+    sun_off, moon_off = fv.calc(f"{key} == 0 ? 1 : {hide_sun}"), fv.read(key, eq=1)
+    ray = line([(50, 0), (50, 100)], "ray", rotate=fv.calc("i * 45"), height=fv.calc(f"({clear}) * 0.45% + 55%"),
                hidden=sun_off)
     group = canvas([rep(4, ray), rect(25, 25, 75, 75, "sun", hidden=sun_off),
                     rect(22, 22, 78, 78, "moon", hidden=moon_off), rect(34, 34, 48, 48, "crater", hidden=moon_off),
@@ -125,17 +126,16 @@ def clouds(cover, rain, key, spots):
         return " : ".join(f"{c} == {n} ? {s[k]}" for n, s in enumerate(spots[:-1])) + f" : {spots[-1][k]}"
 
     def tone(lo, hi):
-        return {"expr": f"{part} == 0", "then": lo, "else": hi}
+        return fv.pick(fv.calc(f"{part} == 0"), lo, hi)
 
-    cls = {"$": rain, "eq": 1, "then": tone("storm_lo", "storm"),
-           "else": {"$": key, "eq": 1, "then": tone("puff_lo", "puff"), "else": tone("dusk_lo", "dusk")}}
+    cls = fv.pick(fv.read(rain, eq=1), tone("storm_lo", "storm"), fv.pick(fv.read(key, eq=1), tone("puff_lo", "puff"), tone("dusk_lo", "dusk")))
     # the base is wide and low; the two puffs sit on it, the second taller
     puff = {"type": "box", "class": cls,
-            "at": [{"expr": f"({pick(0)}) + ({part} == 1 ? -2.5 : {part} == 2 ? 2.5 : 0)"},
-                   {"expr": f"({pick(1)}) + ({part} == 0 ? 2 : {part} == 1 ? -0.5 : -1.5)"}],
-            "width": {"expr": f"{part} == 0 ? 14% : 8%"},
-            "height": {"expr": f"{part} == 0 ? 5% : {part} == 1 ? 7% : 9%"},
-            "hidden": {"expr": f"{cover} <= {c} * 25 + 5"}}
+            "at": [fv.calc(f"({pick(0)}) + ({part} == 1 ? -2.5 : {part} == 2 ? 2.5 : 0)"),
+                   fv.calc(f"({pick(1)}) + ({part} == 0 ? 2 : {part} == 1 ? -0.5 : -1.5)")],
+            "width": fv.calc(f"{part} == 0 ? 14% : 8%"),
+            "height": fv.calc(f"{part} == 0 ? 5% : {part} == 1 ? 7% : 9%"),
+            "hidden": fv.calc(f"{cover} <= {c} * 25 + 5")}
     return rep(3 * len(spots), puff)
 
 
@@ -155,4 +155,4 @@ def hill(pts, base, key, cls):
 
 def veil(key, top=0, bottom=100):
     """Night over everything drawn before it in its group, from `top` to `bottom`."""
-    return rect(0, top, 100, bottom, "veil", hidden={"$": key, "eq": 1})
+    return rect(0, top, 100, bottom, "veil", hidden=fv.read(key, eq=1))

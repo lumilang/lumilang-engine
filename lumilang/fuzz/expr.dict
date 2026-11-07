@@ -1,4 +1,4 @@
-# lumiexpr's grammar as libFuzzer tokens (lumilang/engine/lumilang_expr.h): operators, functions, names, unit suffixes
+# the value language as libFuzzer tokens (lumilang/engine/lumilang_value.inc): braces, operators, functions, names, unit suffixes
 "+"
 "-"
 "*"
@@ -49,3 +49,14 @@
 "360"
 "((((((((("
 ")))))))))"
+"{"
+"}"
+"!"
+"'"
+"\\"
+"fixed("
+"pad("
+"has("
+"16"
+"17"
+"3.5e38"

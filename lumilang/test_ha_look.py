@@ -30,6 +30,8 @@ ROOT = HERE.parent
 BIN = HERE / "render_harness" / "build" / "render_harness"
 sys.path.insert(0, str(HERE))
 import libdoc  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from lumilangvalues import calc, read  # noqa: E402
 
 SIZE, DPI = "320x240", 167
 BUSY_SIZE = "452x340"   # the 68.8 mm the busy_*.json grids are laid out for; rendered at 320x240 they do not pulse
@@ -134,8 +136,8 @@ def check_pairs(p):
 def pairs_seen():
     """The control: a tile reverted to hidden pairs (the retired form, opposite conditions) is found."""
     reverted = {"root": {"type": "row", "children": [
-        {"type": "label", "text": "On", "hidden": {"$": "on", "eq": 0}},
-        {"type": "label", "text": "Off", "hidden": {"expr": "on == 1"}}]}}
+        {"type": "label", "text": "On", "hidden": read("on", eq=0)},
+        {"type": "label", "text": "Off", "hidden": calc("on == 1")}]}}
     return bool(pairs_in(reverted))
 
 

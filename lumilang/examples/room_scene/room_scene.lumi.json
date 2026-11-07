@@ -119,16 +119,16 @@
           { "type": "box", "at": [50, 76], "width": "100%", "height": "2%", "class": "wood" },
           {
             "type": "box",
-            "at": [23, { "expr": "77 + open * 0.08" }],
+            "at": [23, "{77 + open * 0.08}"],
             "width": "26%",
-            "height": { "expr": "open * 0.16%" },
+            "height": "{open * 0.16%}",
             "style": {
               "background-color": "light",
               "gradient-to": "surface-2",
               "gradient-direction": "to-bottom",
               "background-opacity": 22
             },
-            "hidden": { "expr": "min(sun.up, open - 3) <= 0" }
+            "hidden": "{min(sun.up, open - 3) <= 0}"
           },
           { "type": "box", "at": [23, 61.5], "width": "30%", "height": "3%", "class": "wood" },
           {
@@ -150,44 +150,44 @@
             "type": "box",
             "class": "glow",
             "at": [63, 90],
-            "width": { "expr": "38% * (0.55 + 0.45 * b / 100)" },
+            "width": "{38% * (0.55 + 0.45 * b / 100)}",
             "height": "10%",
-            "hidden": { "expr": "ceiling.on == 0" }
+            "hidden": "{ceiling.on == 0}"
           },
           {
             "type": "box",
             "class": "glow",
             "at": [63, 27],
             "style": { "width": "44%", "height": "66%", "when": { "round": { "width": "66%" } } },
-            "hidden": { "expr": "min(ceiling.on, b - 67) <= 0" }
+            "hidden": "{min(ceiling.on, b - 67) <= 0}"
           },
           {
             "type": "box",
             "class": "glow",
             "at": [63, 27],
             "style": { "width": "30%", "height": "46%", "when": { "round": { "width": "46%" } } },
-            "hidden": { "expr": "min(ceiling.on, b - 34) <= 0" }
+            "hidden": "{min(ceiling.on, b - 34) <= 0}"
           },
           {
             "type": "box",
             "class": "glow",
             "at": [63, 27],
             "style": { "width": "18%", "height": "28%", "when": { "round": { "width": "28%" } } },
-            "hidden": { "expr": "min(ceiling.on, b - 0) <= 0" }
+            "hidden": "{min(ceiling.on, b - 0) <= 0}"
           },
           {
             "type": "box",
             "class": "glow",
             "at": [81, 46],
             "style": { "width": "26%", "height": "40%", "when": { "round": { "width": "40%" } } },
-            "hidden": { "expr": "lamp.on == 0" }
+            "hidden": "{lamp.on == 0}"
           },
           {
             "type": "box",
             "class": "glow",
             "at": [81, 46],
             "style": { "width": "16%", "height": "24%", "when": { "round": { "width": "24%" } } },
-            "hidden": { "expr": "lamp.on == 0" }
+            "hidden": "{lamp.on == 0}"
           },
           {
             "type": "box",
@@ -195,18 +195,18 @@
             "at": [83, 77],
             "width": "12%",
             "height": "4%",
-            "hidden": { "expr": "lamp.on == 0" }
+            "hidden": "{lamp.on == 0}"
           },
           { "type": "box", "at": [63, 6], "width": "6%", "height": "2%", "class": "wood" },
           { "type": "line", "points": [[63, 7], [63, 18]], "class": "wire" },
           {
             "type": "polygon",
             "points": [[60, 18], [66, 18], [69, 28], [57, 28]],
-            "class": { "$": "ceiling.on", "eq": 1, "then": "lit", "else": "unlit" }
+            "class": "{ceiling.on == 1 ? 'lit' : 'unlit'}"
           },
           {
             "type": "box",
-            "class": { "$": "ceiling.on", "eq": 1, "then": "lit", "else": "unlit" },
+            "class": "{ceiling.on == 1 ? 'lit' : 'unlit'}",
             "at": [63, 29],
             "width": "1.6mm",
             "height": "1.6mm",
@@ -217,7 +217,7 @@
           {
             "type": "polygon",
             "points": [[78, 41], [84, 41], [86, 51], [76, 51]],
-            "class": { "$": "lamp.on", "eq": 1, "then": "lit", "else": "unlit" }
+            "class": "{lamp.on == 1 ? 'lit' : 'unlit'}"
           }
         ],
         "binding": {
@@ -238,20 +238,16 @@
             "at": [50, 49],
             "width": "84%",
             "height": "82%",
-            "class": { "$": "sun.up", "eq": 1, "then": "day", "else": "night" }
+            "class": "{sun.up == 1 ? 'day' : 'night'}"
           },
-          {
-            "type": "box",
-            "class": { "$": "sun.up", "eq": 1, "then": "sun", "else": "moon" },
-            "at": [72, 40]
-          },
+          { "type": "box", "class": "{sun.up == 1 ? 'sun' : 'moon'}", "at": [72, 40] },
           { "type": "line", "points": [[50, 8], [50, 90]], "class": "frame" },
           { "type": "line", "points": [[8, 49], [92, 49]], "class": "frame" },
           {
             "type": "box",
-            "at": [50, { "expr": "8 + (100 - open) * 0.41" }],
+            "at": [50, "{8 + (100 - open) * 0.41}"],
             "width": "84%",
-            "height": { "expr": "(100 - open) * 0.82%" },
+            "height": "{(100 - open) * 0.82%}",
             "style": {
               "background-color": "shade",
               "gradient-to": "surface-3",
@@ -269,8 +265,8 @@
                 "class": "seam",
                 "width": "84%",
                 "height": "4%",
-                "at": [50, { "expr": "8 + (i + 1) * 82 / 9" }],
-                "hidden": { "expr": "8 + (i + 1) * 82 / 9 > 8 + (100 - open) * 0.82 - 3" }
+                "at": [50, "{8 + (i + 1) * 82 / 9}"],
+                "hidden": "{8 + (i + 1) * 82 / 9 > 8 + (100 - open) * 0.82 - 3}"
               }
             ]
           },
@@ -278,7 +274,7 @@
           {
             "type": "box",
             "class": "wood",
-            "at": [50, { "expr": "8 + (100 - open) * 0.82" }],
+            "at": [50, "{8 + (100 - open) * 0.82}"],
             "width": "88%",
             "height": "3%"
           }
@@ -331,7 +327,7 @@
         "height": "18%",
         "min-width": "7mm",
         "min-height": "7mm",
-        "checked": { "$": "ceiling.on", "eq": 1 },
+        "checked": "{ceiling.on == 1}",
         "on": { "tap": "light.toggle" }
       },
       {
@@ -343,7 +339,7 @@
         "height": "38%",
         "min-width": "7mm",
         "min-height": "7mm",
-        "checked": { "$": "lamp.on", "eq": 1 },
+        "checked": "{lamp.on == 1}",
         "on": { "tap": "light.toggle" },
         "when": { "round": { "hidden": true } }
       },
@@ -356,7 +352,7 @@
         "height": "38%",
         "min-width": "7mm",
         "min-height": "7mm",
-        "checked": { "$": "tv.playing", "eq": 1 },
+        "checked": "{tv.playing == 1}",
         "on": { "tap": "media.toggle" },
         "when": { "compact": { "hidden": true } },
         "children": [
@@ -388,25 +384,25 @@
                   "gradient-to": "accent-container",
                   "gradient-direction": "to-bottom"
                 },
-                "hidden": { "$": "tv.playing", "eq": 0 }
+                "hidden": "{tv.playing == 0}"
               },
               {
                 "type": "polygon",
                 "points": [[10, 40], [38, 18], [62, 40]],
                 "style": { "fill-color": "accent-container" },
-                "hidden": { "$": "tv.playing", "eq": 0 }
+                "hidden": "{tv.playing == 0}"
               },
               {
                 "type": "polygon",
                 "points": [[40, 40], [68, 14], [92, 40]],
                 "style": { "fill-color": "on-accent-container" },
-                "hidden": { "$": "tv.playing", "eq": 0 }
+                "hidden": "{tv.playing == 0}"
               },
               {
                 "type": "polygon",
                 "points": [[41, 18], [61, 23], [41, 28]],
                 "style": { "fill-color": "muted" },
-                "hidden": { "$": "tv.playing", "eq": 1 }
+                "hidden": "{tv.playing == 1}"
               },
               { "type": "box", "at": [50, 54], "width": "8%", "height": "16%", "class": "wood" },
               { "type": "box", "at": [50, 81], "width": "100%", "height": "38%", "class": "wood" },

@@ -193,7 +193,7 @@ def command_files(args):
 def command_selftest(_args):
     """A planted copy and a planted lumilangcheck warning are both found; a clean document is not; FIXED and GONE fire."""
     card = {"type": "col", "children": [{"type": "row", "children": [
-        {"type": "label", "text": {"$": "v"}}, {"type": "label", "text": "kW"}]},
+        {"type": "label", "text": "{v}"}, {"type": "label", "text": "kW"}]},
         {"type": "label", "text": "Solar"}, {"type": "label", "text": "now"}]}
     planted = {"lumilang": 1, "id": "planted", "root": {"type": "row", "children": [card, card, card,
                {"type": "col", "scroll": "y", "children": [{"type": "label", "text": "x"}]}]}}

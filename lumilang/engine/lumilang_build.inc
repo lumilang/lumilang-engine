@@ -280,7 +280,6 @@ static __attribute__((noinline)) bool build_copies(ctx_t *c, lv_obj_t *o, lumiv_
 }
 
 typedef struct { const char *key; unsigned len; long n; } page_t;   /* a page's KEY and N: page_of() */
-static bool page_room(ctx_t *c, lumiv_t kids, lumiv_t k);
 
 /* @cost O(shapes x (pts x count x instr + ptx x len)) per node; a shapes node builds its group */
 LEVEL_PART void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow)
@@ -305,7 +304,6 @@ LEVEL_PART void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t
             if (!build_copies(c, o, k, flow)) build_repeat(c, o, k, flow);
             continue;
         }
-        if (!page_room(c, kids, k)) continue;
         lv_obj_t *k_obj = build(c, o, k, flow);
         if (centred && k_obj) lv_obj_center(k_obj);
     }
@@ -650,27 +648,9 @@ static line_draw_t *line_draw_init(ctx_t *c, lumiv_t node, lv_obj_t *o, bool clo
     return ld;
 }
 
-/* `line_pt_coord_expr()`'s own two refusal reasons (a desugar overflow, a
- * real compile error) report and count identically - one place for that,
- * so the shape is written once rather than twice. Always returns false. */
-static bool line_pt_expr_refuse(ctx_t *c, bool report, const char *why)
-{
-    if (report) {
-        LUMILOG(W, 23, "line point expression: %s", why);
-        c->rep->ignored_props++;
-    }
-    return false;
-}
-
-/* A `points` coordinate, or a `repeat` block's own `x`/`y`, written as
- * `{"expr": "..."}` (POC, UI-43), compiled - the source is desugared first
- * (`points_expr_desugar()`, lumilang_line_expr.inc) so a unit suffix reaches
- * lumiexpr_compile() as an ordinary named-identifier reference. False for a
- * plain literal or a malformed object - `*out` uninitialized, the same
- * fall-back-to-0 cue a non-numeric literal already has. A compile (or
- * desugar-overflow) failure is reported unless `report` is false
- * (build_line_points() looks each up twice; only the second pass's failure
- * counts). @req UI-43 */
+/* A `points` coordinate, or a `repeat` block's own `x`/`y`, written as `{"expr": "..."}` (UI-43), compiled with a
+ * line's units; NULL for a plain literal or a malformed object. A failed compile is reported unless `report` is false
+ * (build_line_points() looks each up twice; only the second pass's failure counts). @req UI-43 */
 /* @cost O(len) per coordinate; len <= 200 */
 static expr_pool_entry_t *line_pt_coord_expr(ctx_t *c, lumiv_t coord, bool report)
 {
@@ -684,39 +664,25 @@ static expr_pool_entry_t *line_pt_coord_expr(ctx_t *c, lumiv_t coord, bool repor
     if (entry) return entry;
     unsigned len = 0;
     const char *src = lumiv_span(e, &len);
-    /* 4x the source: the most a suffix grows is "1%" to "(1*pct)", 3.5x. Heap, not stack, and only as
-     * much as this expression needs: this runs at the bottom of a deep build (DEV-21). */
-    unsigned cap = 4u * len + 1u;
-    char *buf = lumilang_malloc(cap);
-    if (!buf) {
-        line_pt_expr_refuse(c, report, lumiexpr_strerror(LUMIEXPR_E_NOMEM));
-        return NULL;
-    }
-    if (!points_expr_desugar(src, len, buf, cap)) {
-        free(buf);
-        line_pt_expr_refuse(c, report, "too long once its unit suffixes are expanded");
-        return NULL;
-    }
-    lumiexpr_err_t err;
-    entry = expr_pool_intern(serial, off, buf, (unsigned) strlen(buf), &err);
-    free(buf);
-    if (!entry) {
-        line_pt_expr_refuse(c, report, lumiexpr_strerror(err));
-        return NULL;
+    value_status_t status;
+    entry = expr_pool_intern(serial, off, src, len, &status);
+    if (!entry && report) {
+        LUMILOG(W, 23, "line point expression: %s", status == VALUE_NO_MEMORY ? "no memory for its compile" : "it does not compile");
+        c->rep->ignored_props++;
     }
     return entry;
 }
 
 /* True: `e` needs its own re-evaluation trigger (`tick` or any name, a state key or a box
  * identifier), not a one-off value baked into `ld->pt[]` at build. @req UI-43 */
-static bool line_pt_coord_dynamic(const lumiexpr_t *e)
+static bool line_pt_coord_dynamic(const value_code_t *e)
 {
     return e->uses_tick || e->n_names > 0;
 }
 
 /* `e` is dynamic (line_pt_coord_dynamic()): counts one more dynamic run and folds its tick use into `any_tick`. */
 /* @cost O(xnames) per point; xnames <= 8 */
-static uint8_t line_pt_note_dynamic(const lumiexpr_t *e, bool *any_tick, uint8_t runs)
+static uint8_t line_pt_note_dynamic(const value_code_t *e, bool *any_tick, uint8_t runs)
 {
     /* `progress` needs the tick path a literal `tick` does, though `uses_tick` never saw it; else it freezes. @req UI-44 */
     *any_tick |= e->uses_tick || (line_pt_expr_names(e) >> PT_PROGRESS & 1u);
@@ -777,12 +743,12 @@ static uint8_t line_pt_classify(ctx_t *c, lumiv_t pts, unsigned n_expanded, bool
 }
 
 /* @cost O(xnames x names) per point expression; xnames <= 8, names = state names */
-static bool line_pt_run_eased(const lumiexpr_t *e, lumiv_t binding)
+static bool line_pt_run_eased(const value_code_t *e, lumiv_t binding)
 {
     if (e->uses_tick) return true;
     for (uint8_t k = 0; k < e->n_names; k++) {
         unsigned len = 0;
-        const char *nm = lumiexpr_name(e, k, &len);
+        const char *nm = value_key(e, k, &len);
         if (lumiv_eased(lumiv_get_name(binding, nm, len))) return true;
     }
     return false;
@@ -832,7 +798,7 @@ static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, uns
     for (uint8_t coord = 0; coord < 2; coord++) {
         lumiv_t raw = comp[coord];
         if (lumiv_is_num(raw)) {
-            line_pt_put(ld, (uint8_t) seen, coord, (lumiexpr_num_t) lumiv_dbl(raw));
+            line_pt_put(ld, (uint8_t) seen, coord, lumiv_number(raw));
             continue;
         }
         expr_pool_entry_t *entry = line_pt_coord_expr(c, raw, true);
@@ -846,12 +812,8 @@ static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, uns
          * `progress` reference with no `period` sibling in scope at
          * author time, same as a `repeat`'s own missing `period`).
          * @req UI-44 */
-        uint32_t tick = lv_tick_get();
-        pt_expr_lookup_ctx_t lc = { .axis = coord, .tick = tick, .period_ms = 0,
-                                    .inner = ctx_expr_lookup, .inner_user = (void *) c };
-        line_pt_put(ld, (uint8_t) seen, coord,
-                    lumiexpr_eval_num(&entry->expr, (int32_t) seen, (int32_t) n_expanded,
-                                   tick, pt_expr_lookup, &lc));
+        pt_expr_lookup_ctx_t lc = { .axis = coord, .tick = lv_tick_get(), .context = c };
+        line_pt_put(ld, (uint8_t) seen, coord, line_point_evaluate(&entry->expr, (int32_t) seen, (int32_t) n_expanded, &lc));
         next_dyn = line_pt_expr_store(ld, (uint8_t) seen, 1, coord, entry, 0, n_dyn, next_dyn);
     }
     return next_dyn;
@@ -873,17 +835,13 @@ static uint8_t line_pt_seed_repeat(ctx_t *c, line_draw_t *ld, lumiv_t rep, unsig
      * read once here, not duplicated per axis. 0: no `period` stated (a
      * document with no `progress` reference has no reason to). */
     uint32_t period_ms = (uint32_t) lumiv_int(lumiv_get(rep, LUMIK_PERIOD), 0);
-    uint32_t tick = lv_tick_get();
-    pt_expr_lookup_ctx_t lc = { .tick = tick, .period_ms = period_ms,
-                                .inner = ctx_expr_lookup, .inner_user = (void *) c };
+    pt_expr_lookup_ctx_t lc = { .tick = lv_tick_get(), .period_ms = period_ms, .context = c };
     for (unsigned k = 0; k < count; k++) {
         uint8_t idx = (uint8_t) (seen + k);
         lc.axis = 0;
-        line_pt_put(ld, idx, 0, ex ? lumiexpr_eval_num(&ex->expr, (int32_t) k, (int32_t) count,
-                                                     tick, pt_expr_lookup, &lc) : 0);
+        line_pt_put(ld, idx, 0, ex ? line_point_evaluate(&ex->expr, (int32_t) k, (int32_t) count, &lc) : 0.0f);
         lc.axis = 1;
-        line_pt_put(ld, idx, 1, ey ? lumiexpr_eval_num(&ey->expr, (int32_t) k, (int32_t) count,
-                                                     tick, pt_expr_lookup, &lc) : 0);
+        line_pt_put(ld, idx, 1, ey ? line_point_evaluate(&ey->expr, (int32_t) k, (int32_t) count, &lc) : 0.0f);
     }
     next_dyn = line_pt_expr_store(ld, (uint8_t) seen, (uint8_t) count, 0, ex, period_ms, n_dyn, next_dyn);
     next_dyn = line_pt_expr_store(ld, (uint8_t) seen, (uint8_t) count, 1, ey, period_ms, n_dyn, next_dyn);
@@ -920,14 +878,15 @@ static uint8_t line_pt_seed(ctx_t *c, line_draw_t *ld, lumiv_t pts, unsigned n_e
 
 /* `rotate`'s degrees now: a number, a `$` binding or an `expr`, through its own
  * `ease`. `*reads` (may be NULL): it reads state, so a patch must re-read it. @req UI-50 */
-/* @cost O(texts + instr) per node; as expr_binding_eval */
+/* @cost O(texts + program) per node; as value_number */
 static double rotate_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, bool *reads)
 {
     if (reads) *reads = state_binding(v);
     if (lumiv_is_num(v)) return lumiv_dbl(v);
     double raw = 0.0;
     if (lumiv_is_expr_binding(v)) {
-        if (!expr_binding_eval(c, v, i, total, &raw, reads)) raw = 0.0;
+        float number = 0.0f;
+        raw = value_number(c, v, i, total, &number, reads) ? number_to_double(number) : 0.0;
     } else {
         lumiv_t n = bound(c, v);
         raw = read_as_number(n) ? lumiv_dbl(n) : 0.0;
@@ -1245,11 +1204,11 @@ static void label_max_lines(lv_obj_t *o, int32_t n)
     lv_obj_set_style_max_height(o, n * lh + label_chrome(o, false), LV_PART_MAIN);
 }
 
-/* What a node's text shows: a label's whole bound text, a button's or an arc's only a string or a list. */
+/* What a node's text shows: a label's whole bound text, a button's or an arc's only a string or a value string. */
 /* @cost O(1) per node; as label_text */
 static const char *node_text(const ctx_t *context, int type, lumiv_t value, lumiv_t binding, char *line, size_t capacity, bool *reads)
 {
-    bool shows = type == LUMIVV_LABEL || lumiv_is_str(value) || lumiv_is_arr(value);
+    bool shows = type == LUMIVV_LABEL || lumiv_is_str(value) || value_is(binding);   /* a value string on any text @req FMT-29 */
     return shows ? label_text(context, value, binding, line, capacity, reads) : NULL;
 }
 
@@ -1263,7 +1222,7 @@ static int32_t reserve_width(ctx_t *c, lumiv_t node, lumiv_t text, const lv_font
     if (!lumiv_is_str(reserve) && !ends) return -1;
     int32_t width = 0;
     for (int end_index = 0; end_index < (ends ? 2 : 1); end_index++) {
-        if (ends) number_at_decimals(lumiv_dbl(end_index ? high : low), step_decimals(text), scratch, capacity);
+        if (ends) number_node_text(end_index ? high : low, step_decimals(text), scratch, capacity);
         else lumiv_text(reserve, scratch, capacity);
         lv_point_t size;
         lv_text_get_size(&size, scratch, font, letter_space, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
@@ -1310,7 +1269,6 @@ static void build_text(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
 {
     lumiv_t txt = P(c, node, LUMIK_TEXT);
     if (!lumiv_ok(txt)) return;
-    if (lumiv_is_pick(txt)) txt = trig_pick(c, o, node, txt, t == LUMIVV_LABEL);   /* @req UI-66 */
     lumiv_t sv = lumiv_is_obj(txt) ? bound(c, txt) : txt;
     bool reads = false;
     /* LVGL copies the text, so a stack buffer is its whole lifetime. */
@@ -1720,50 +1678,75 @@ static void percent_unresolved(const ctx_t *context, lv_obj_t *widget, lumiv_t s
     lv_obj_t *box = lv_obj_get_parent(widget);
     if (!hugs || !box || !lumiv_is_expr_binding(size) || carried(widget, wide, &(size_val_t) {0}) ||
         event_dsc_of(box, wrap_carrier)) return;
-    lumiexpr_t scratch = {0};
-    const lumiexpr_t *expression = expr_compiled(context, size, &scratch);
-    if (expression && lumiexpr_has_pct(expression))
+    value_code_t scratch = {0};
+    const value_code_t *code = expr_compiled(context, size, &scratch);
+    if (code && value_holds(code, OP_PERCENT, OP_PERCENT))
         percent_mark(box, wide, parent_flow == FLOW_GRID || parent_flow == (wide ? FLOW_ROW : FLOW_COL));
-    lumiexpr_free(&scratch);
+    value_free(&scratch);
 }
 
-/* The EXPR arm, compiled once and read twice - with 100% as 0 px and as
- * 10000 - so a `%` enters as its own part (lumilangcheck refuses one inside a
- * function, where it would not). False on a compile error or an unresolved name. */
-/* @cost O(texts + instr) per size; as expr_compiled */
-static bool size_expr_eval(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, size_val_t *out)
+/* A size in whole pixels from a float: half away from zero, held far past LUMILANG_SIZE_MAX for size_in_range_int(). */
+static int32_t size_round(float px)
 {
-    lumiexpr_t e = {0};
-    const lumiexpr_t *x = expr_compiled(c, v, &e);
-    bool ok = x != NULL;
-    if (!c->in_repeat) lumis_counted(c->scopes, lumiv_scope(v), &i, &total);   /* read in a copy: its own numbers, UI-58 */
-    expr_binding_lookup_t lc = { c, v.s, false, x == &e ? NULL : x };   /* a kept compile memoises its names */
-    if (ok) {
-        out->pct = lumiexpr_has_pct(x);
-        s_lumiexpr_pct_full = 0.0;
-        double px = lumiexpr_eval(x, i, total, c->tick, expr_binding_lookup, &lc);
-        s_lumiexpr_pct_full = 10000.0;
-        double full = out->pct ? lumiexpr_eval(x, i, total, c->tick, expr_binding_lookup, &lc) : px;
-        s_lumiexpr_pct_full = 1.0;
-        out->px = (int32_t) lround(size_in_range(px, out->pct ? -LUMILANG_SIZE_MAX : 0));   /* `100% - 8` takes some away */
-        double pct = full - px;
-        out->pct100 = pct == pct ? (int32_t) lround(LV_MAX(-INT16_MAX, LV_MIN(pct, INT16_MAX))) : 0;   /* as size_pack holds it */
+    return lumilang_round_float(px > 65536.0f ? 65536.0f : px < -65536.0f ? -65536.0f : px);
+}
+
+/* A size a value gives as text: px, %, mm or fill, as a written size reads. @req FMT-29 */
+/* @cost O(len) per size text; len <= 255 */
+static bool value_size_text(const char *p, unsigned n, size_val_t *out)
+{
+    unsigned k = 0;
+    if (n == 4 && !memcmp(p, "fill", 4)) return *out = (size_val_t) { 0, 10000, true }, true;
+    while (k < n && (is_digit(p[k]) || p[k] == '.')) k++;
+    if (!k) return false;
+    float v = number_of_text(p, k);
+    p += k, n -= k;
+    if (n == 1 && *p == '%') return *out = (size_val_t) { 0, size_round(v * 100.0f), true }, true;
+    if (n == 2 && !memcmp(p, "mm", 2)) return out->px = size_round(number_of_mm(v)), true;
+    if (n && (n != 2 || memcmp(p, "px", 2))) return false;
+    out->px = size_round(v);
+    return true;
+}
+
+/* A size slot's value, a value string or an `expr`: a number in px with its % part apart, read twice (100% as 0 px,
+ * then as 10000) so a `%` enters as its own part; a text through value_size_text(). False on a compile error or an
+ * absent key. @req UI-55 @req FMT-29 */
+/* @cost O(program) per size; program <= VALUE_PROGRAM_MAX; bounded: a program runs once, twice for a % part */
+static bool value_size(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, size_val_t *out)
+{
+    value_context_t x;
+    value_result_t r, full;
+    s_percent_full = 0.0f;
+    s_units_read = 0;
+    bool ok = value_read(c, v, i, total, &x, &r, NULL, value_lookup, NULL);
+    s_percent_full = 10000.0f;
+    full = r;
+    if (ok && !r.is_text && (s_units_read & UNIT_PERCENT)) value_read(c, v, i, total, &x, &full, NULL, value_lookup, NULL);
+    s_percent_full = 1.0f;
+    if (!ok) return false;
+    if (r.is_text) {
+        if (value_size_text(r.chars, r.length, out)) return true;
+        kind_refused();
+        return false;
     }
-    lumiexpr_free(&e);
-    return ok && !lc.unresolved;
+    float percent = full.number - r.number;
+    out->pct = number_nonzero(percent);
+    out->px = size_round(r.number);
+    out->pct100 = size_round(percent > INT16_MAX ? INT16_MAX : percent < -INT16_MAX ? -INT16_MAX : percent);
+    return !x.missing;
 }
 
 /* A bound `width`/`height`, either arm, falling back to its `min` on an
  * absent value or an unresolved name. `ease` sweeps the part that moves: the
  * percent when there is one. Build and patch both read it here. @req UI-41 */
-/* @cost O(texts + instr) per size; as size_expr_eval */
+/* @cost O(texts + program) per size; as value_size */
 static size_val_t size_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total)
 {
     lumiv_t a = lumiv_get(v, LUMIK_MIN);
     int32_t min = lumiv_ok(a) ? lumiv_int(a, 0) : 0;
     size_val_t s = { min, 0, false };
-    if (lumiv_is_expr_binding(v)) {
-        if (!size_expr_eval(c, v, i, total, &s)) s = (size_val_t) { min, 0, false };
+    if (value_is(v) || lumiv_is_expr_binding(v)) {
+        if (!value_size(c, v, i, total, &s)) s = (size_val_t) { min, 0, false };
     } else {
         lumiv_t n = bound(c, v);
         s.px = read_as_number(n) ? lumiv_int(n, min) : min;
@@ -2104,16 +2087,18 @@ static void at_unit_refused(void)
 
 /* One coordinate of `at`: a number, a `$` or an `expr`, through its own
  * `ease`; `*reads` (NULL: not asked) is set when a state change must place it again. @req UI-55 */
-/* @cost O(texts + instr) per coordinate; as expr_binding_eval */
+/* @cost O(texts + program) per coordinate; as value_number */
 static double at_coord(const ctx_t *c, lumiv_t comp, int32_t i, int32_t total, bool *reads)
 {
     double v = 0.0;
     if (lumiv_is_num(comp)) return lumiv_dbl(comp);
     if (lumiv_is_expr_binding(comp)) {
         bool r = false;
-        s_lumiexpr_unit_read = false;
-        expr_binding_eval(c, comp, i, total, &v, reads ? &r : NULL);   /* what it reads is a walk of its names: asked once, at build */
-        if (s_lumiexpr_unit_read) {
+        float number = 0.0f;
+        s_units_read = 0;
+        value_number(c, comp, i, total, &number, reads ? &r : NULL);   /* what it reads is a walk of its names: asked once, at build */
+        v = number_to_double(number);
+        if (s_units_read) {
             v = 0.0;
             at_unit_refused();
         }
@@ -2138,6 +2123,14 @@ static bool at_written_units(lumiv_t comp, int32_t *units)
                          : text ? luminode_decimal_hundredths(text, length) : -1;
     *units = (hundredths * (AT_UNIT / 20) + 2) / 5;   /* x 640 / 100, to the nearest */
     return hundredths >= 0;
+}
+
+/* Clamped into its coordinate's range: 0-100, a polar radius 0-50, an angle only finite. */
+static double line_pt_clamp(bool polar, uint8_t coord, double v)
+{
+    if (polar && coord) return isfinite(v) ? v : 0.0;
+    v = line_pt_clamp_pct(v);
+    return polar && v > 50.0 ? 50.0 : v;
 }
 
 /* `at` as the packed position at_place() reads. @req UI-51 @req UI-55 */
@@ -2654,12 +2647,7 @@ static bool keys_within(lumiv_t object, const unsigned char *keys, size_t count)
 /* @cost O(keys) per text; keys <= 4; bounded: a binding holds a few keys */
 static bool run_text_ok(lumiv_t text)
 {
-    static const unsigned char BINDING[] = { LUMIK__, LUMIK_STEP, LUMIK_MIN, LUMIK_MAX }, PART[] = { LUMIK__, LUMIK_EXPR, LUMIK_STEP, LUMIK_DIGITS };
-    if (lumiv_is_arr(text)) {   /* a text list: strings, and keys and expressions plainly bound (UI-132) */
-        LUMIV_FOREACH(part, text)
-            if (!lumiv_is_str(part) && !(lumiv_is_obj(part) && (state_binding(part) || lumiv_is_expr_binding(part)) && keys_within(part, PART, sizeof PART))) return false;
-        return true;
-    }
+    static const unsigned char BINDING[] = { LUMIK__, LUMIK_STEP, LUMIK_MIN, LUMIK_MAX };
     if (lumiv_is_obj(text)) return state_binding(text) && keys_within(text, BINDING, sizeof BINDING);
     return !lumiv_ok(text) || lumiv_is_str(text) || lumiv_is_num(text);
 }

@@ -73,28 +73,28 @@
             "at": [50, 25],
             "width": "100%",
             "height": "50%",
-            "class": { "$": "sun.up", "eq": 1, "then": "sky_d0", "else": "sky_n0" }
+            "class": "{sun.up == 1 ? 'sky_d0' : 'sky_n0'}"
           },
           {
             "type": "box",
             "at": [50, 31],
             "width": "100%",
             "height": "38%",
-            "class": { "$": "sun.up", "eq": 1, "then": "sky_d1", "else": "sky_n1" }
+            "class": "{sun.up == 1 ? 'sky_d1' : 'sky_n1'}"
           },
           {
             "type": "box",
             "at": [50, 37],
             "width": "100%",
             "height": "26%",
-            "class": { "$": "sun.up", "eq": 1, "then": "sky_d2", "else": "sky_n2" }
+            "class": "{sun.up == 1 ? 'sky_d2' : 'sky_n2'}"
           },
           {
             "type": "box",
             "at": [50, 42.5],
             "width": "100%",
             "height": "15%",
-            "class": { "$": "sun.up", "eq": 1, "then": "sky_d3", "else": "sky_n3" }
+            "class": "{sun.up == 1 ? 'sky_d3' : 'sky_n3'}"
           },
           {
             "type": "repeat",
@@ -102,8 +102,8 @@
             "children": [
               {
                 "type": "box",
-                "hidden": { "$": "sun.up", "eq": 1 },
-                "at": [{ "expr": "(i * 37 + 23) % 100" }, { "expr": "(i * 53 + 5) % 30 + 2" }],
+                "hidden": "{sun.up == 1}",
+                "at": ["{(i * 37 + 23) % 100}", "{(i * 53 + 5) % 30 + 2}"],
                 "style": {
                   "background-color": "fg",
                   "border-radius": 256,
@@ -120,28 +120,14 @@
             "children": [
               {
                 "type": "box",
-                "class": {
-                  "$": "rain",
-                  "eq": 1,
-                  "then": { "expr": "i % 3 == 0", "then": "storm_lo", "else": "storm" },
-                  "else": {
-                    "$": "sun.up",
-                    "eq": 1,
-                    "then": { "expr": "i % 3 == 0", "then": "puff_lo", "else": "puff" },
-                    "else": { "expr": "i % 3 == 0", "then": "dusk_lo", "else": "dusk" }
-                  }
-                },
+                "class": "{rain == 1 ? (i % 3 == 0 ? 'storm_lo' : 'storm') : (sun.up == 1 ? (i % 3 == 0 ? 'puff_lo' : 'puff') : (i % 3 == 0 ? 'dusk_lo' : 'dusk'))}",
                 "at": [
-                  {
-                    "expr": "(floor(i / 3) == 0 ? 24 : floor(i / 3) == 1 ? 52 : 36) + (i % 3 == 1 ? -2.5 : i % 3 == 2 ? 2.5 : 0)"
-                  },
-                  {
-                    "expr": "(floor(i / 3) == 0 ? 12 : floor(i / 3) == 1 ? 7 : 22) + (i % 3 == 0 ? 2 : i % 3 == 1 ? -0.5 : -1.5)"
-                  }
+                  "{(floor(i / 3) == 0 ? 24 : floor(i / 3) == 1 ? 52 : 36) + (i % 3 == 1 ? -2.5 : i % 3 == 2 ? 2.5 : 0)}",
+                  "{(floor(i / 3) == 0 ? 12 : floor(i / 3) == 1 ? 7 : 22) + (i % 3 == 0 ? 2 : i % 3 == 1 ? -0.5 : -1.5)}"
                 ],
-                "width": { "expr": "i % 3 == 0 ? 14% : 8%" },
-                "height": { "expr": "i % 3 == 0 ? 5% : i % 3 == 1 ? 7% : 9%" },
-                "hidden": { "expr": "cloud <= floor(i / 3) * 25 + 5" }
+                "width": "{i % 3 == 0 ? 14% : 8%}",
+                "height": "{i % 3 == 0 ? 5% : i % 3 == 1 ? 7% : 9%}",
+                "hidden": "{cloud <= floor(i / 3) * 25 + 5}"
               }
             ]
           },
@@ -154,8 +140,8 @@
                 "points": [[0, 0], [50, 70], [100, 0]],
                 "width": "3%",
                 "height": "2%",
-                "hidden": { "expr": "sun.up == 0 ? 1 : rain" },
-                "at": [{ "expr": "57 + i * 5" }, { "expr": "9 + i * 3" }],
+                "hidden": "{sun.up == 0 ? 1 : rain}",
+                "at": ["{57 + i * 5}", "{9 + i * 3}"],
                 "style": {
                   "stroke-color": "surface-3",
                   "stroke-width": "0.4mm",
@@ -185,9 +171,9 @@
                   {
                     "type": "line",
                     "points": [[50, 0], [50, 100]],
-                    "rotate": { "expr": "i * 45" },
-                    "height": { "expr": "(100 - cloud) * 0.45% + 55%" },
-                    "hidden": { "expr": "sun.up == 0 ? 1 : rain == 1" },
+                    "rotate": "{i * 45}",
+                    "height": "{(100 - cloud) * 0.45% + 55%}",
+                    "hidden": "{sun.up == 0 ? 1 : rain == 1}",
                     "style": {
                       "stroke-color": "light",
                       "stroke-width": "0.5mm",
@@ -201,7 +187,7 @@
                 "at": [50, 50],
                 "width": "50%",
                 "height": "50%",
-                "hidden": { "expr": "sun.up == 0 ? 1 : rain == 1" },
+                "hidden": "{sun.up == 0 ? 1 : rain == 1}",
                 "style": { "background-color": "light", "border-radius": 256 }
               },
               {
@@ -209,7 +195,7 @@
                 "at": [50, 50],
                 "width": "56%",
                 "height": "56%",
-                "hidden": { "$": "sun.up", "eq": 1 },
+                "hidden": "{sun.up == 1}",
                 "style": { "background-color": "muted", "border-radius": 256 }
               },
               {
@@ -218,7 +204,7 @@
                 "width": "14%",
                 "height": "14%",
                 "class": "crater",
-                "hidden": { "$": "sun.up", "eq": 1 }
+                "hidden": "{sun.up == 1}"
               },
               {
                 "type": "box",
@@ -226,7 +212,7 @@
                 "width": "10%",
                 "height": "10%",
                 "class": "crater",
-                "hidden": { "$": "sun.up", "eq": 1 }
+                "hidden": "{sun.up == 1}"
               }
             ],
             "style": {
@@ -262,7 +248,7 @@
               [100, 50],
               [0, 50]
             ],
-            "class": { "$": "sun.up", "eq": 1, "then": "hill_far", "else": "hill_far_n" }
+            "class": "{sun.up == 1 ? 'hill_far' : 'hill_far_n'}"
           },
           {
             "type": "polygon",
@@ -278,7 +264,7 @@
               [100, 57],
               [0, 57]
             ],
-            "class": { "$": "sun.up", "eq": 1, "then": "hill_near", "else": "hill_near_n" }
+            "class": "{sun.up == 1 ? 'hill_near' : 'hill_near_n'}"
           },
           {
             "type": "box",
@@ -321,7 +307,7 @@
             "at": [50, 78],
             "width": "100%",
             "height": "44%",
-            "hidden": { "$": "sun.up", "eq": 1 },
+            "hidden": "{sun.up == 1}",
             "style": { "background-color": "bg", "background-opacity": 55 }
           },
           {
@@ -330,10 +316,10 @@
             "children": [
               {
                 "type": "box",
-                "at": [{ "expr": "i * 6.25 + 3" }, 53],
+                "at": ["{i * 6.25 + 3}", 53],
                 "width": "3%",
                 "height": "10%",
-                "class": { "$": "sun.up", "eq": 1, "then": "fence", "else": "fence_n" }
+                "class": "{sun.up == 1 ? 'fence' : 'fence_n'}"
               }
             ]
           },
@@ -342,42 +328,42 @@
             "at": [50, 50.5],
             "width": "100%",
             "height": "1%",
-            "class": { "$": "sun.up", "eq": 1, "then": "rail", "else": "rail_n" }
+            "class": "{sun.up == 1 ? 'rail' : 'rail_n'}"
           },
           {
             "type": "box",
             "at": [50, 54.5],
             "width": "100%",
             "height": "1%",
-            "class": { "$": "sun.up", "eq": 1, "then": "rail", "else": "rail_n" }
+            "class": "{sun.up == 1 ? 'rail' : 'rail_n'}"
           },
           {
             "type": "box",
             "at": [42, 38.5],
             "width": "2%",
             "height": "17%",
-            "class": { "$": "sun.up", "eq": 1, "then": "bark", "else": "bark_n" }
+            "class": "{sun.up == 1 ? 'bark' : 'bark_n'}"
           },
           {
             "type": "box",
             "at": [42, 26],
             "width": "12%",
             "height": "16%",
-            "class": { "$": "sun.up", "eq": 1, "then": "crown", "else": "crown_n" }
+            "class": "{sun.up == 1 ? 'crown' : 'crown_n'}"
           },
           {
             "type": "box",
             "at": [38, 31.5],
             "width": "8%",
             "height": "11%",
-            "class": { "$": "sun.up", "eq": 1, "then": "crown", "else": "crown_n" }
+            "class": "{sun.up == 1 ? 'crown' : 'crown_n'}"
           },
           {
             "type": "box",
             "at": [42.5, 24.5],
             "width": "5%",
             "height": "7%",
-            "class": { "$": "sun.up", "eq": 1, "then": "crown_hi", "else": "crown_n" }
+            "class": "{sun.up == 1 ? 'crown_hi' : 'crown_n'}"
           },
           {
             "type": "box",
@@ -392,7 +378,7 @@
             "at": [5, 33],
             "width": "4%",
             "height": "10%",
-            "class": { "$": "sun.up", "eq": 1, "then": "pane_day", "else": "pane_lit" }
+            "class": "{sun.up == 1 ? 'pane_day' : 'pane_lit'}"
           },
           {
             "type": "box",
@@ -418,14 +404,14 @@
                 "points": [[100, 0], [0, 100]],
                 "width": "2%",
                 "height": "22%",
-                "at": [{ "expr": "i * 10 + 5" }, { "expr": "(i * 37 + ph * 11) % 100" }],
+                "at": ["{i * 10 + 5}", "{(i * 37 + ph * 11) % 100}"],
                 "style": { "stroke-color": "fg", "stroke-width": "0.3mm", "opacity": 70 }
               }
             ]
           }
         ],
-        "binding": { "ph": { "expr": "(rain == 1) ? floor(g.uptime / 250) : 0" } },
-        "hidden": { "$": "rain", "eq": 0 }
+        "binding": { "ph": "{(rain == 1) ? floor(g.uptime / 250) : 0}" },
+        "hidden": "{rain == 0}"
       },
       {
         "type": "shapes",
@@ -439,7 +425,7 @@
             "width": "20%",
             "height": "30%",
             "class": "pool",
-            "hidden": { "$": "lamp.on", "eq": 0 }
+            "hidden": "{lamp.on == 0}"
           },
           {
             "type": "box",
@@ -447,7 +433,7 @@
             "width": "16%",
             "height": "10%",
             "class": "pool",
-            "hidden": { "$": "lamp.on", "eq": 0 }
+            "hidden": "{lamp.on == 0}"
           },
           {
             "type": "line",
@@ -460,7 +446,7 @@
             "at": [92, 39.5],
             "width": "4%",
             "height": "7%",
-            "class": { "$": "lamp.on", "eq": 1, "then": "lantern_on", "else": "lantern_off" }
+            "class": "{lamp.on == 1 ? 'lantern_on' : 'lantern_off'}"
           }
         ],
         "when": { "round": { "hidden": true } }
@@ -485,18 +471,10 @@
                 "children": [
                   {
                     "type": "box",
-                    "at": [{ "expr": "20 + i * 30" }, 51],
+                    "at": ["{20 + i * 30}", 51],
                     "width": "22%",
                     "height": "13%",
-                    "class": {
-                      "expr": "(i == 0 ? w1 : i == 1 ? w2 : w3) == 0",
-                      "then": "dry",
-                      "else": {
-                        "expr": "(i == 0 ? w1 : i == 1 ? w2 : w3) == 2",
-                        "then": "wet",
-                        "else": "damp"
-                      }
-                    }
+                    "class": "{(i == 0 ? w1 : i == 1 ? w2 : w3) == 0 ? 'dry' : ((i == 0 ? w1 : i == 1 ? w2 : w3) == 2 ? 'wet' : 'damp')}"
                   }
                 ]
               },
@@ -507,14 +485,10 @@
                   {
                     "type": "box",
                     "at": [
-                      { "expr": "i % 5 * 4 + floor(i / 5) * 30 + 12" },
-                      {
-                        "expr": "(floor(i / 5) == 0 ? w1 : floor(i / 5) == 1 ? w2 : w3) == 0 ? 45 : 37.5"
-                      }
+                      "{i % 5 * 4 + floor(i / 5) * 30 + 12}",
+                      "{(floor(i / 5) == 0 ? w1 : floor(i / 5) == 1 ? w2 : w3) == 0 ? 45 : 37.5}"
                     ],
-                    "height": {
-                      "expr": "(floor(i / 5) == 0 ? w1 : floor(i / 5) == 1 ? w2 : w3) == 0 ? 10% : 25%"
-                    },
+                    "height": "{(floor(i / 5) == 0 ? w1 : floor(i / 5) == 1 ? w2 : w3) == 0 ? 10% : 25%}",
                     "style": {
                       "background-color": "ok",
                       "width": "0.5mm",
@@ -524,10 +498,8 @@
                   {
                     "type": "box",
                     "at": [
-                      { "expr": "i % 5 * 4 + floor(i / 5) * 30 + 12" },
-                      {
-                        "expr": "(floor(i / 5) == 0 ? w1 : floor(i / 5) == 1 ? w2 : w3) == 0 ? 40 : 25"
-                      }
+                      "{i % 5 * 4 + floor(i / 5) * 30 + 12}",
+                      "{(floor(i / 5) == 0 ? w1 : floor(i / 5) == 1 ? w2 : w3) == 0 ? 40 : 25}"
                     ],
                     "style": {
                       "border-radius": 256,
@@ -538,15 +510,7 @@
                         "round": { "width": "0.6mm", "height": "0.6mm" }
                       }
                     },
-                    "class": {
-                      "expr": "(floor(i / 5) == 0 ? w1 : floor(i / 5) == 1 ? w2 : w3) == 0",
-                      "then": "wilted",
-                      "else": {
-                        "expr": "i < 5",
-                        "then": "rose",
-                        "else": { "expr": "i < 10", "then": "herb", "else": "veg" }
-                      }
-                    }
+                    "class": "{(floor(i / 5) == 0 ? w1 : floor(i / 5) == 1 ? w2 : w3) == 0 ? 'wilted' : (i < 5 ? 'rose' : (i < 10 ? 'herb' : 'veg'))}"
                   }
                 ]
               },
@@ -556,7 +520,7 @@
                 "children": [
                   {
                     "type": "box",
-                    "at": [{ "expr": "20 + i * 30 + 2" }, 45],
+                    "at": ["{20 + i * 30 + 2}", 45],
                     "width": "1%",
                     "height": "15%",
                     "style": { "background-color": "outline", "width": "0.6mm" }
@@ -569,18 +533,18 @@
                 "children": [
                   {
                     "type": "box",
-                    "at": [{ "expr": "20 + i * 30" }, 66],
+                    "at": ["{20 + i * 30}", 66],
                     "width": "24%",
                     "height": "28%",
-                    "class": { "$": "sun.up", "eq": 1, "then": "plank", "else": "plank_n" }
+                    "class": "{sun.up == 1 ? 'plank' : 'plank_n'}"
                   }
                 ]
               }
             ],
             "binding": {
-              "w1": { "expr": "z1.moist < 30 ? 0 : z1.moist > 65 ? 2 : 1" },
-              "w2": { "expr": "z2.moist < 30 ? 0 : z2.moist > 65 ? 2 : 1" },
-              "w3": { "expr": "z3.moist < 30 ? 0 : z3.moist > 65 ? 2 : 1" }
+              "w1": "{z1.moist < 30 ? 0 : z1.moist > 65 ? 2 : 1}",
+              "w2": "{z2.moist < 30 ? 0 : z2.moist > 65 ? 2 : 1}",
+              "w3": "{z3.moist < 30 ? 0 : z3.moist > 65 ? 2 : 1}"
             }
           },
           {
@@ -595,16 +559,10 @@
                 "children": [
                   {
                     "type": "box",
-                    "hidden": {
-                      "expr": "(floor(i / 5) == 0 ? z1.on : floor(i / 5) == 1 ? z2.on : z3.on) == 0"
-                    },
+                    "hidden": "{(floor(i / 5) == 0 ? z1.on : floor(i / 5) == 1 ? z2.on : z3.on) == 0}",
                     "at": [
-                      {
-                        "expr": "10 + floor(i / 5) * 30 + 24 * ((ph + i % 5 * 2) % 10 + 0.5) / 10"
-                      },
-                      {
-                        "expr": "100 - 360 * ((ph + i % 5 * 2) % 10 + 0.5) / 10 * (1 - ((ph + i % 5 * 2) % 10 + 0.5) / 10)"
-                      }
+                      "{10 + floor(i / 5) * 30 + 24 * ((ph + i % 5 * 2) % 10 + 0.5) / 10}",
+                      "{100 - 360 * ((ph + i % 5 * 2) % 10 + 0.5) / 10 * (1 - ((ph + i % 5 * 2) % 10 + 0.5) / 10)}"
                     ],
                     "style": {
                       "background-color": "water",
@@ -620,10 +578,8 @@
                 ]
               }
             ],
-            "binding": {
-              "ph": { "expr": "(z1.on + z2.on + z3.on > 0) ? floor(g.uptime / 200) : 0" }
-            },
-            "hidden": { "expr": "z1.on + z2.on + z3.on == 0" }
+            "binding": { "ph": "{(z1.on + z2.on + z3.on > 0) ? floor(g.uptime / 200) : 0}" },
+            "hidden": "{z1.on + z2.on + z3.on == 0}"
           },
           {
             "type": "box",
@@ -634,7 +590,7 @@
             "height": "22%",
             "min-width": "7mm",
             "min-height": "7mm",
-            "checked": { "$": "z1.on", "eq": 1 },
+            "checked": "{z1.on == 1}",
             "on": { "tap": "valve.toggle" }
           },
           {
@@ -663,7 +619,7 @@
             "height": "22%",
             "min-width": "7mm",
             "min-height": "7mm",
-            "checked": { "$": "z2.on", "eq": 1 },
+            "checked": "{z2.on == 1}",
             "on": { "tap": "valve.toggle" },
             "when": { "round": { "hidden": true } }
           },
@@ -693,7 +649,7 @@
             "height": "22%",
             "min-width": "7mm",
             "min-height": "7mm",
-            "checked": { "$": "z3.on", "eq": 1 },
+            "checked": "{z3.on == 1}",
             "on": { "tap": "valve.toggle" }
           },
           {
@@ -724,7 +680,7 @@
         "height": "44%",
         "min-width": "7mm",
         "min-height": "7mm",
-        "checked": { "$": "lamp.on", "eq": 1 },
+        "checked": "{lamp.on == 1}",
         "on": { "tap": "light.toggle" },
         "when": { "round": { "hidden": true } }
       },

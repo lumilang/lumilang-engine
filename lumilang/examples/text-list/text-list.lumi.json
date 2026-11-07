@@ -16,18 +16,14 @@
         "id": "home",
         "class": "muted",
         "reserve": "00 of 00 home",
-        "text": [{ "$": "home" }, " of ", { "$": "people" }, " home"]
+        "text": "{home} of {people} home"
       },
       {
         "type": "label",
         "id": "start",
         "style": { "font": "numeral" },
         "reserve": "00:00",
-        "text": [
-          { "expr": "floor(start / 60)", "digits": 2 },
-          ":",
-          { "expr": "wrap(start, 60)", "digits": 2 }
-        ]
+        "text": "{pad(floor(start / 60), 2)}:{pad(wrap(start, 60), 2)}"
       },
       {
         "type": "box",
@@ -50,7 +46,7 @@
             },
             "width": "3mm",
             "height": "6mm",
-            "at": { "x": { "expr": "start / 14.25" }, "y": 50 }
+            "at": { "x": "{start / 14.25}", "y": 50 }
           }
         ]
       },
@@ -65,21 +61,16 @@
             "id": "left",
             "class": "muted",
             "reserve": "00 min left",
-            "text": [{ "$": "left" }, " min left"]
+            "text": "{left} min left"
           },
           {
             "type": "label",
             "id": "energy",
             "class": "muted",
             "reserve": "0.00 kWh",
-            "text": [{ "$": "energy", "step": 0.01 }, " kWh"]
+            "text": "{fixed(energy, 2)} kWh"
           },
-          {
-            "type": "label",
-            "id": "temp",
-            "class": "muted",
-            "text": [{ "$": "temp", "step": 0.1 }, " °C"]
-          }
+          { "type": "label", "id": "temp", "class": "muted", "text": "{fixed(temp, 1)} °C" }
         ]
       }
     ]

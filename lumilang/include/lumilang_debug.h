@@ -22,17 +22,45 @@ bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t 
  * for a node that is not a line or has no active flow. @req UI-36 */
 bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop_ms);
 
-/* Test-only introspection into the lumiexpr interning pool (UI-44 part 2) - no
+/* Test-only introspection into the value interning pool (UI-44 part 2) - no
  * production caller. How many distinct compiled expressions are pooled
  * right now, and the live refcount for a given AUTHORED (pre-desugar)
  * points-expr source string (0 if it is not currently interned).
  * plugin/host/render/test_expr_pool_dedup.py is what uses these. */
 int lumilang_expr_pool_debug_count(void);
 uint16_t lumilang_expr_pool_debug_refcount(const char *src, unsigned len);
-/* Test-only: compiled-expression templates and names alive now, every document's and the pool's (UI-44). */
-void lumilang_expr_debug_counts(int *templates, int *names);
-/* Test-only: trig results computed rather than recalled, an expression's or a shape's turn. */
-uint32_t lumilang_expr_debug_trig_runs(void);
+/* Test-only: the keys compiled values read, alive now, every document's and the pool's (UI-44). */
+int lumilang_value_debug_keys_live(void);
+/* Test-only: trig results computed rather than recalled, a value's or a shape's turn. */
+uint32_t lumilang_value_debug_trig_runs(void);
+/* Test and fuzzer seam into the value language (FMT-29): a key's number, or its text in `*text` (`*n` bytes); false
+ * when the state lacks it. */
+typedef bool (*lumilang_value_debug_key_fn)(const char *key, unsigned len, float *number, const char **text, unsigned *n);
+/* What one run reads: its index and count, the clock, its keys by `key` or as numbers in their order (`named`), and
+ * which keys are a repeat's index and count (bits, for the index class). */
+typedef struct {
+    int32_t index, total;
+    uint32_t uptime;
+    lumilang_value_debug_key_fn key;
+    const float *named;
+    uint8_t index_keys, total_keys;
+} lumilang_value_debug_in_t;
+/* What a compile made and its run gave: `status` 0, or 1 empty, 2 refused, 3 no memory; the result's number, a
+ * text, an absent key, a key the state lacked; the program's size, keys and their names, whether it reads the clock,
+ * is a constant, reads a percent, picks between written texts, and its index class (0 varies, 1 same, 2 linear). */
+typedef struct {
+    int status;
+    float number;
+    bool text, absent, missing, ticks, constant, percent, picks;
+    unsigned keys, size;
+    int index_class;
+    const char *key[8];
+    char line[161];   /* a template's whole line, 160 bytes */
+} lumilang_value_debug_t;
+int lumilang_value_debug_eval(const char *src, size_t len, const lumilang_value_debug_in_t *in, lumilang_value_debug_t *out);
+/* `src`'s keys as its program reads them, one a line in `out`; 0, or why it did not compile (1 empty, 2 refused, 3 no
+ * memory). */
+int lumilang_value_debug_keys(const char *src, char *out, size_t cap);
 
 /* Test-only: how many times a shape or an `at` box has been laid out since
  * boot - one per change of its size, never more (UI-50, UI-51). */

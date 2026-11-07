@@ -267,9 +267,7 @@
        "children": [
         {
          "type": "label",
-         "text": {
-          "$": ".name"
-         }
+         "text": "{.name}"
         }
        ]
       }
@@ -381,9 +379,7 @@
        "width": "fill",
        "height": "fill",
        "camera": {
-        "angle": {
-         "$": "yaw"
-        },
+        "angle": "{yaw}",
         "pitch": 30,
         "scale": [
          3,

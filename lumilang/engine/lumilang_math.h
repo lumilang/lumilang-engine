@@ -1,8 +1,7 @@
-/* Trig in degrees from one table (5.1e-5), as the Q16 fixed point the expression evaluator computes in (UI-42) and as
- * the float or double a line or a dial computes in: atan2, asin, acos, sqrt, hypot, log2 and exp2 in Q16, atan2 in degrees
- * x 2^24 for a drag's angle. Not libm: an esp32c3 has no FPU, an esp32s3 single precision only, and fixed point gives the
- * same bits on every target. A packed line point's percent of a box, a document's decimal as Q16, libm's rounding and
- * remainder in integers.
+/* Trig in degrees from one table (5.1e-5), for the value language's float kernels (UI-42) and the float or double a
+ * line or a dial computes in; a drag's atan2, sqrt, log2 and exp2 in Q16 and its angle in degrees x 2^24. Not libm: an
+ * esp32c3 has no FPU, an esp32s3 single precision only, and integers give the same bits on every target. A packed line
+ * point's percent of a box, a document's decimal, libm's rounding and remainder in integers.
  * @req UI-42 */
 #ifndef LUMILANG_MATH_H
 #define LUMILANG_MATH_H
@@ -173,12 +172,7 @@ LUMIM_CALL float fx_sin_f(float a)
     return fx_sin_u(lumilang_round_float(a * FX_STEPS));
 }
 
-/* ------------------------------------------------------ Q16 fixed point --- */
-/* A number as value x 2^16 in an int64 (its `raw`): the expression evaluator's (UI-42). Every rounding to the grid
- * is to nearest, ties to even. A caller keeps |raw| <= 2^62, so a sum or a rounding step never overflows. */
-typedef int64_t q16_t;
-#define Q16_ONE ((q16_t) 1 << 16)
-
+/* ------------------------------------------------------ fixed point --- */
 /* `value` / 2^`shift` rounded to nearest, ties to even; shift 1..62, |value| <= 2^62 (an arithmetic >> floors). */
 LUMIM_FN inline int64_t q16_shift_round(int64_t value, unsigned shift)
 {
@@ -207,18 +201,6 @@ __attribute__((noinline)) LUMIM_FN int64_t double_steps(double value, unsigned s
     return negative ? -(int64_t) raw : (int64_t) raw;
 }
 
-/* raw / 2^16 as a double, built from its bits: exact below 2^53 raw (every value under 2^37); past it the conversion
- * rounds once. No target here has a double FPU, and libgcc's int64 conversion and multiply are soft-double calls. */
-LUMIM_FN double q16_to_double(int64_t raw)
-{
-    uint64_t magnitude = raw < 0 ? 0 - (uint64_t) raw : (uint64_t) raw, bits;
-    if (!magnitude || magnitude >> 53) return (double) raw * (1.0 / 65536);
-    int top = 63 - __builtin_clzll(magnitude);   /* the leading bit, 0..52 */
-    bits = (uint64_t) (raw < 0) << 63 | (uint64_t) (top - 16 + 1023) << 52 | ((magnitude << (52 - top)) & ((1ull << 52) - 1));
-    double value;
-    memcpy(&value, &bits, sizeof value);
-    return value;
-}
 
 /* raw / 2^`fraction` as a float, rounded to nearest, ties to even, as (float) raw / 2^fraction is: from its bits, for a
  * target without an FPU (c3), where the conversion and the multiply are soft-float calls. fraction 0..62. */
@@ -246,8 +228,6 @@ LUMIM_FN float fixed_to_float(int64_t raw, int fraction)
     return value;
 }
 
-/* raw / 2^16 as a float: (float) raw / 65536 without the soft-float calls. */
-LUMIM_FN float q16_to_float(int64_t raw) { return fixed_to_float(raw, 16); }
 
 /* `numerator` / `divisor` rounded to nearest, ties to even; `divisor` not 0, |numerator| < 2^63. */
 LUMIM_FN int64_t q16_divide_round(int64_t numerator, int64_t divisor)
@@ -260,23 +240,8 @@ LUMIM_FN int64_t q16_divide_round(int64_t numerator, int64_t divisor)
     return negative ? -(int64_t) quotient : (int64_t) quotient;
 }
 
-/* `degrees` (Q16) in 1/4096 degrees, rounded half away from zero as fx_sin_d() rounds, reduced to [0, FX_TURN). */
-LUMIM_FN int32_t fixed_turn_steps(q16_t degrees)
-{
-    int64_t steps = degrees >= 0 ? (degrees + 8) >> 4 : -((8 - degrees) >> 4);
-    int32_t step = steps == (int32_t) steps ? (int32_t) steps % FX_TURN : (int32_t) (steps % FX_TURN);
-    return step < 0 ? step + FX_TURN : step;
-}
 
-/* sin of `degrees` (Q16) as Q16: the table's exact interpolation, rounded once. */
-LUMIM_CALL q16_t fixed_sine_q16(q16_t degrees) { return q16_shift_round(fixed_sine_q27(fixed_turn_steps(degrees)), 11); }
 
-/* tan of `degrees` (Q16) as Q16: the two interpolations' quotient, rounded once; 0 where cos is 0. */
-LUMIM_CALL q16_t fixed_tangent_q16(q16_t degrees)
-{
-    int32_t step = fixed_turn_steps(degrees), cosine = fixed_sine_q27((step + FX_TURN / 4) % FX_TURN);
-    return cosine ? q16_divide_round((int64_t) fixed_sine_q27(step) * Q16_ONE, cosine) : 0;
-}
 
 /* atan(2^-k) in degrees x 2^24, k = 0..27: one vectoring step each. */
 static const int32_t FIXED_ARCTANGENT_STEPS[28] = {
@@ -317,8 +282,6 @@ LUMIM_CALL int64_t fixed_arctangent_two_q24(int64_t y, int64_t x)
     return y < 0 ? -degrees : degrees;
 }
 
-/* fixed_arctangent_two_q24() in Q16, rounded to nearest, ties to even. */
-LUMIM_CALL q16_t fixed_arctangent_two_q16(int64_t y, int64_t x) { return q16_shift_round(fixed_arctangent_two_q24(y, x), 8); }
 
 /* round(sqrt(value)), bit by bit: no division. */
 LUMIM_FN uint64_t integer_square_root_64(uint64_t value)
@@ -336,36 +299,8 @@ LUMIM_FN uint64_t integer_square_root_64(uint64_t value)
     return root + (value > root);   /* value is now the remainder: above root, sqrt is past root + 1/2 */
 }
 
-/* asin and acos of `value` (Q16) in degrees, [-90, 90] and [0, 180]; 0 outside [-1, 1]. cos as (1-x)(1+x), exact. */
-LUMIM_CALL q16_t fixed_arcsine_q16(q16_t value, bool cosine)
-{
-    if (value > Q16_ONE || value < -Q16_ONE) return 0;
-    int64_t side = (int64_t) integer_square_root_64((uint64_t) ((Q16_ONE - value) * (Q16_ONE + value)) << 30), along = value * (1 << 15);
-    return cosine ? fixed_arctangent_two_q16(side, along) : fixed_arctangent_two_q16(along, side);
-}
 
-/* sqrt of `value` (Q16) as Q16, rounded once below 2^31 (past it within 2^-31 relative); 0 for 0 or less. */
-LUMIM_CALL q16_t fixed_square_root_q16(q16_t value)
-{
-    if (value <= 0) return 0;
-    uint64_t magnitude = (uint64_t) value;
-    unsigned shift = 0;
-    for (; magnitude >> 47; shift++) magnitude >>= 2;   /* magnitude << 16 stays below 2^63 */
-    return (q16_t) (integer_square_root_64(magnitude << 16) << shift);
-}
 
-/* hypot of two Q16 numbers as Q16: the root of a 64-bit sum of squares, rounded once below 2^15. */
-LUMIM_CALL q16_t fixed_hypotenuse_q16(q16_t x, q16_t y)
-{
-    uint64_t across = x < 0 ? 0 - (uint64_t) x : (uint64_t) x, up = y < 0 ? 0 - (uint64_t) y : (uint64_t) y;
-    unsigned shift = 0;
-    for (; (across | up) >> 31; shift++) {
-        across >>= 1;
-        up >>= 1;
-    }
-    uint64_t sum = (uint64_t) (uint32_t) across * (uint32_t) across + (uint64_t) (uint32_t) up * (uint32_t) up;
-    return (q16_t) (integer_square_root_64(sum) << shift);
-}
 
 /* log2 of a positive Q16 `raw`, x 2^32: the exponent, then 32 bits by squaring a 32-bit mantissa; within 2^-26. */
 LUMIM_CALL int64_t fixed_log_base_two_q32(uint64_t raw)
@@ -394,7 +329,7 @@ static const uint32_t FIXED_EXPONENT_STEPS[30] = {
 };
 
 /* 2^(`exponent` / 2^32) as Q16, within 2^-24 relative; `exponent` below 46 x 2^32, 0 under the grid. */
-LUMIM_CALL q16_t fixed_power_of_two_q16(int64_t exponent)
+LUMIM_CALL int64_t fixed_power_of_two_q16(int64_t exponent)
 {
     int32_t whole = (int32_t) (exponent >> 32);
     uint32_t fraction = (uint32_t) exponent;
@@ -402,7 +337,7 @@ LUMIM_CALL q16_t fixed_power_of_two_q16(int64_t exponent)
     for (int bit = 0; bit < 30; bit++)
         if (fraction >> (31 - bit) & 1) power = power * FIXED_EXPONENT_STEPS[bit] >> 30;
     int shift = whole + 16 - 30;
-    if (shift >= 0) return (q16_t) (power << shift);
+    if (shift >= 0) return (int64_t) (power << shift);
     return shift < -40 ? 0 : q16_shift_round((int64_t) power, (unsigned) -shift);
 }
 
@@ -454,49 +389,8 @@ LUMIM_FN double lumilang_decimal_double(lumilang_decimal_t number)
     return (double) (unscaled / power) + (double) (unscaled % power) / (double) power;
 }
 
-/* `number` on the Q16 grid with one rounding (to nearest, ties to even): the evaluator's literal. */
-LUMIM_FN q16_t lumilang_decimal_q16(lumilang_decimal_t number)
-{
-    return q16_divide_round((int64_t) number.unscaled * Q16_ONE, (int64_t) LUMILANG_POWERS_OF_TEN[number.scale]);
-}
 
-/* The digits after a point at `text`, up to `end`, as 17 decimals; `*beyond`: a non-zero digit past them. */
-/* @cost O(len) per call; len <= 200 (an expression's source) */
-LUMIM_FN uint64_t lumilang_fraction_17(const char *text, const char *end, bool *beyond)
-{
-    uint64_t fraction = 0;
-    unsigned decimals = 0;
-    *beyond = false;
-    for (; text < end && *text >= '0' && *text <= '9'; text++) {
-        if (decimals == 17) {
-            *beyond |= *text != '0';
-            continue;
-        }
-        fraction = fraction * 10 + (uint64_t) (*text - '0');
-        decimals++;
-    }
-    for (; decimals < 17; decimals++) fraction *= 10;
-    return fraction;
-}
 
-/* The leading `D*[.D*]` of [text, end) on the Q16 grid, exactly rounded once, held at `limit`: what
- * lumilang_decimal_parse() refuses (past 9 decimals or an int32). A rounding boundary (k + 1/2) / 2^16 has at most 17
- * decimals, so 17 decide the step and a later non-zero digit only breaks a tie. */
-/* @cost O(len) per call; len <= 200 (an expression's source) */
-LUMIM_FN q16_t lumilang_digits_q16(const char *text, const char *end, q16_t limit)
-{
-    uint64_t whole = 0, fraction = 0;   /* fraction: 17 decimals, x 2^16 / 10^17 = / (2 x 5^17) */
-    bool beyond = false;
-    for (; text < end && *text >= '0' && *text <= '9'; text++)
-        whole = whole > (uint64_t) (limit >> 16) ? whole : whole * 10 + (uint64_t) (*text - '0');
-    if (text < end && *text == '.') fraction = lumilang_fraction_17(text + 1, end, &beyond);
-    if (whole > (uint64_t) (limit >> 16)) return limit;
-    const uint64_t step = 1525878906250ull;   /* 10^17 / 2^16 */
-    uint64_t quotient = fraction / step, rest = fraction - quotient * step;
-    quotient += rest > step - rest || (rest == step - rest && (beyond || (quotient & 1)));
-    q16_t raw = (q16_t) (whole << 16) + (q16_t) quotient;
-    return raw > limit ? limit : raw;
-}
 
 /* The double nearest the decimal, as a correct strtod() reads its text: both terms are exact doubles (under 2^31 and
  * 10^9), so IEEE's one division rounds the quotient once (Clinger's fast path). */
@@ -507,54 +401,4 @@ LUMIM_FN double lumilang_decimal_nearest(lumilang_decimal_t number, bool negativ
     return negative ? -value : value;
 }
 
-/* `fraction` / 2^`shift` (below 1) at `decimals` places onto `*whole`, a tie to even as printf rounds; the digits. */
-/* @cost O(decimals) per call; decimals <= 9 */
-LUMIM_FN LUMIM_LEAN uint32_t lumilang_fraction_digits(uint64_t fraction, unsigned shift, int decimals, uint32_t *whole)
-{
-    uint64_t mask = (1ull << shift) - 1u, half = 1ull << (shift - 1);   /* shift 1..60 */
-    uint32_t digits = 0;
-    for (int place = 0; place < decimals; place++) {
-        fraction *= 10u;   /* below 2^64: fraction < 2^60 */
-        digits = digits * 10u + (uint32_t) (fraction >> shift);
-        fraction &= mask;
-    }
-    if (fraction > half || (fraction == half && ((decimals ? digits : *whole) & 1u))) digits++;
-    if (digits == LUMILANG_POWERS_OF_TEN[decimals]) {
-        digits = 0;
-        ++*whole;
-    }
-    return digits;
-}
-
-/* snprintf("%.*f", decimals, value) bit for bit, a negative zero's sign dropped, from the double's exact binary value
- * (a tie to even, as printf); false, `buffer` untouched, outside zero and 2^-8 <= |value| < 2^31, 0..9 decimals or a
- * 22-byte buffer. */
-/* @cost O(decimals) per call; decimals <= 9 */
-LUMIM_FN LUMIM_LEAN bool lumilang_decimal_text(double value, int decimals, char *buffer, size_t capacity)
-{
-    char text[22];   /* '-', 10 digits, '.', 9 decimals */
-    uint64_t bits;
-    memcpy(&bits, &value, sizeof bits);
-    unsigned exponent = (unsigned) (bits >> 52) & 0x7FFu, shift = 1075u - exponent;   /* value = binary / 2^shift */
-    uint64_t binary = (bits & ((1ull << 52) - 1u)) | (1ull << 52);
-    if (!(bits << 1)) {
-        binary = 0;
-        shift = 1;
-    } else if (exponent < 1023u - 8u || exponent >= 1023u + 31u) {
-        return false;
-    }
-    if (decimals < 0 || decimals > LUMILANG_DECIMAL_SCALE_MAX || capacity < sizeof text) return false;
-    uint32_t whole = (uint32_t) (binary >> shift);
-    uint32_t digits = lumilang_fraction_digits(binary & ((1ull << shift) - 1u), shift, decimals, &whole);
-    bool shown = whole || digits;
-    size_t at = sizeof text;
-    for (int place = 0; place < decimals; place++, digits /= 10u) text[--at] = (char) ('0' + digits % 10u);
-    if (decimals) text[--at] = '.';
-    do text[--at] = (char) ('0' + whole % 10u);
-    while (whole /= 10u);
-    if (shown && bits >> 63) text[--at] = '-';
-    memcpy(buffer, text + at, sizeof text - at);
-    buffer[sizeof text - at] = '\0';
-    return true;
-}
 #endif

@@ -4,18 +4,12 @@
   "components": {
     "pair": {
       "params": {
-        "p0": {
-          "$": "n"
-        },
-        "p1": {
-          "$": "m"
-        }
+        "p0": "{n}",
+        "p1": "{m}"
       },
       "root": {
         "type": "box",
-        "width": {
-          "expr": "p0 + n + p1 + m"
-        },
+        "width": "{p0 + n + p1 + m}",
         "height": 8
       }
     }

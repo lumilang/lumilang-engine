@@ -5,6 +5,7 @@ from os.path import dirname, realpath
 
 sys.path.append(dirname(dirname(realpath(__file__))))
 import _art  # noqa: E402
+from _values import calc, pick, read  # noqa: E402
 
 
 W, H = 480, 320
@@ -29,7 +30,7 @@ def bcls(tok):
 def dev(view, tok, kind="p"):
     """Colour in its own view, a quiet grey silhouette in the other."""
     f = pcls if kind == "p" else bcls
-    return [{"$": "view", "eq": view, "then": f(tok), "else": f("outline")}]
+    return [pick(read("view", eq=view), f(tok), f("outline"))]
 
 
 def poly(pts, cls, hidden=None, dx=0, dy=0):
@@ -114,13 +115,13 @@ pole = [
     key([(6, 128), (38, 128)], 4, False),
     key([(0, 112), (8, 126)], 1, False), key([(0, 140), (36, 126)], 1, False),
 ]
-pole_lamps = [disc(8, 124, 7, [{"$": "view", "eq": 0, "then": "d_danger", "else": "d_outline"}]),
-              disc(36, 124, 7, [{"$": "view", "eq": 0, "then": "d_danger", "else": "d_outline"}])]
+pole_lamps = [disc(8, 124, 7, [pick(read("view", eq=0), "d_danger", "d_outline")]),
+              disc(36, 124, 7, [pick(read("view", eq=0), "d_danger", "d_outline")])]
 
 # heat pump: outdoor unit with a fan and grille
 hp = (plate(rect(40, 252, 116, GROUND), dev(1, "cool"))
-      + [disc(66, 275, 34, [{"$": "view", "eq": 1, "then": "d_bg", "else": "d_outline"}]),
-         disc(66, 275, 10, [{"$": "view", "eq": 1, "then": "d_fg", "else": "d_muted"}])]
+      + [disc(66, 275, 34, [pick(read("view", eq=1), "d_bg", "d_outline")]),
+         disc(66, 275, 10, [pick(read("view", eq=1), "d_fg", "d_muted")])]
       + [key([(92, y), (110, y)], 2, False) for y in (262, 270, 278, 286)])
 
 # the house: pink roof, two storeys, printed off-register
@@ -166,7 +167,7 @@ def can(cx, w, top, bottom, view, rim="muted"):
              + plate(rect(x0, low, x1, bottom), dev(view, rim)))
     lid = [poly([(x0, top), (x0 + 6, top - 6), (x1 - 6, top - 6), (x1, top)], dev(view, rim)),
            key([(x0, top), (x0 + 6, top - 6), (x1 - 6, top - 6), (x1, top)], 2, False)]
-    medal = [disc(x0 + 6, low, 9, [{"$": "view", "eq": view, "then": "d_light", "else": "d_outline"}])]
+    medal = [disc(x0 + 6, low, 9, [pick(read("view", eq=view), "d_light", "d_outline")])]
     return lid + parts + medal
 
 BAT = dict(cx=340, w=56, top=214, bottom=GROUND)
@@ -179,10 +180,10 @@ garage = (plate(rect(376, 196, 478, 206), pcls("danger"), keyw=3)
           + plate(rect(380, 206, 476, GROUND), pcls("shade"), keyw=3)
           + [poly(rect(386, 212, 470, GROUND), pcls("bg"))])
 wallbox = plate(rect(388, 236, 398, 266), dev(0, "light")) + [
-    disc(393, 244, 5, [{"$": "view", "eq": 0, "then": "d_bg", "else": "d_outline"}])]
+    disc(393, 244, 5, [pick(read("view", eq=0), "d_bg", "d_outline")])]
 
 # car: pop coupe in hot pink, wheels in black and white
-CAR_H = {"$": "ev_present", "eq": 0}
+CAR_H = read("ev_present", eq=0)
 car = [poly([(410, 278), (418, 266), (448, 264), (466, 276), (470, 290), (410, 290)],
             dev(0, "danger"), CAR_H, MX, MY),
        key([(410, 278), (418, 266), (448, 264), (466, 276), (470, 290), (410, 290), (410, 278)], 2,
@@ -190,7 +191,7 @@ car = [poly([(410, 278), (418, 266), (448, 264), (466, 276), (470, 290), (410, 2
        poly([(422, 268), (444, 267), (452, 275), (422, 276)], dev(0, "cool"), CAR_H),
        disc(422, 291, 12, "d_bg", CAR_H), disc(422, 291, 5, "d_fg", CAR_H),
        disc(458, 291, 12, "d_bg", CAR_H), disc(458, 291, 5, "d_fg", CAR_H)]
-PLUG = {"expr": "ev_present * ev_plugged < 1"}
+PLUG = calc("ev_present * ev_plugged < 1")
 cable = [key([(398, 258), (404, 258), (404, 282), (408, 282)], 2, False, PLUG, "keyw")]
 
 # ---------------------------------------------------------------- flows
@@ -212,11 +213,11 @@ def flow(fid, path, key_, heads, colour, gate):
     for w, hid in (("0.4mm", f"{key_} >= 2"), ("0.75mm", f"({key_} < 2) + ({key_} >= 6)"),
                    ("1.25mm", f"{key_} < 6")):
         ch.append({"type": "line", "points": sh, "class": "fl_k", "style": {"stroke-width": w},
-                   "hidden": {"expr": hid}})
+                   "hidden": calc(hid)})
         ch.append({"type": "line", "points": pts, "class": colour, "style": {"stroke-width": w},
-                   "hidden": {"expr": hid}})
+                   "hidden": calc(hid)})
     for h in heads: ch += h
-    return shapes(fid, ch, {"expr": gate})
+    return shapes(fid, ch, calc(gate))
 
 
 CLASSES.update({"fl_k": {"stroke-color": "bg"}, "fl_e": {"stroke-color": "fg"},
@@ -228,11 +229,11 @@ f_pv = flow("f_pv", [(268, 122), (340, 122), (340, 142)], "pv_kw",
 f_home = flow("f_home", [(316, 178), (306, 178)], "inv_kw",
               [head((294, 178), "l", HE)], "fl_e", "inv_kw < 0.05")
 f_bat = flow("f_bat", [(340, 190), (340, 204)], "bat_kw",
-             [head((340, 207), "d", HE, {"$": "bat_dir", "ne": 1}),
-              head((340, 187), "u", HE, {"$": "bat_dir", "eq": 1})], "fl_e", "bat_kw < 0.05")
+             [head((340, 207), "d", HE, read("bat_dir", ne=1)),
+              head((340, 187), "u", HE, read("bat_dir", eq=1))], "fl_e", "bat_kw < 0.05")
 f_grid = flow("f_grid", [(30, 200), (132, 200)], "grid_kw",
-              [head((144, 200), "r", HE, {"$": "grid_dir", "ne": 1}),
-               head((26, 200), "l", HE, {"$": "grid_dir", "eq": 1})], "fl_e", "grid_kw < 0.05")
+              [head((144, 200), "r", HE, read("grid_dir", ne=1)),
+               head((26, 200), "l", HE, read("grid_dir", eq=1))], "fl_e", "grid_kw < 0.05")
 f_car = flow("f_car", [(404, 270), (404, 282)], "ev_kw", [head((411, 282), "r", HE)], "fl_e",
              "ev_present * ev_plugged * ev_kw < 0.05")
 f_ev = flow("f_ev", [(200, GROUND), (200, 310), (393, 310), (393, 280)], "ev_kw",
@@ -274,7 +275,7 @@ def chip(cid, at, rows, name, hidden=None, name_id=None, w=68):
 
 def leader(pts, hidden=None): return key(pts, 2, False, hidden)
 
-EV_CHG = {"expr": "ev_present * ev_plugged * ev_kw < 0.05"}
+EV_CHG = calc("ev_present * ev_plugged * ev_kw < 0.05")
 energy_read = [
     chip("c_pv", (348, 86), [vrow("pv", num("pv_kw", 0, 99.9), "kW")], "Solar"),
     chip("c_inv", (438, 86), [vrow("inv", num("inv_kw", 0, 99.9), "kW")], "Inverter"),
@@ -288,23 +289,23 @@ energy_read = [
     # car: power while charging, charge level while present, status, or "No car"
     {**chip("c_car", (432, 160), w=74, rows=[
         vrow("evkw", num("ev_kw", 0, 22), "kW", EV_CHG),
-        vrow("evsoc", num("ev_soc", 0, 100, 1), "%")], name=None, hidden={"$": "ev_present", "eq": 0})},
-    lab("No car", "capw", "nocar", at=P(440, 278), hidden={"$": "ev_present", "eq": 1}),
+        vrow("evsoc", num("ev_soc", 0, 100, 1), "%")], name=None, hidden=read("ev_present", eq=0))},
+    lab("No car", "capw", "nocar", at=P(440, 278), hidden=read("ev_present", eq=1)),
 ]
 for c in energy_read:
     if c.get("id") == "c_car":
         c["children"] += [
             lab("Charging", "band", "ev_chg", EV_CHG, width="fill"),
-            lab("Plugged in", "band", "ev_idle", {"expr": "ev_present * ev_plugged * (ev_kw < 0.05) < 1"}, width="fill"),
-            lab("Unplugged", "band", "ev_unpl", {"expr": "ev_present * (ev_plugged < 1) < 1"}, width="fill")]
+            lab("Plugged in", "band", "ev_idle", calc("ev_present * ev_plugged * (ev_kw < 0.05) < 1"), width="fill"),
+            lab("Unplugged", "band", "ev_unpl", calc("ev_present * (ev_plugged < 1) < 1"), width="fill")]
 energy_lines = [leader([(412, 106), (366, 156)])]
 
 heat_read = [
     chip("c_hp", (72, 228), [vrow("hp", num("hp_kw", 0, 99.9), "kW")], "Heat pump", w=72),
     chip("c_z2", (219, 194), [vrow("z2sp", num("z2_sp", 5, 35), "°C set"),
-        lab({"$": "z2_on", "eq": 1, "then": "heating", "else": "idle"}, "cap", "z2st")], "Zone 2", w=80),
+        lab(pick(read("z2_on", eq=1), "heating", "idle"), "cap", "z2st")], "Zone 2", w=80),
     chip("c_z1", (189, 262), [vrow("z1sp", num("z1_sp", 5, 35), "°C set"),
-        lab({"$": "z1_on", "eq": 1, "then": "heating", "else": "idle"}, "cap", "z1st")], "Zone 1", w=80),
+        lab(pick(read("z1_on", eq=1), "heating", "idle"), "cap", "z1st")], "Zone 1", w=80),
     {"type": "col", "id": "c_dhw", "at": P(DHW["cx"], 274), "align": "center", "gap": 0,
      "padding": 0, "children": [vrow("dhw", num("dhw_t", 0, 99, 1), "°C")]},
     lab("Hot water", "cap", "dhwname", at=P(DHW["cx"], 249)),
@@ -313,16 +314,16 @@ heat_read = [
 # ---------------------------------------------------------------- header
 def tab(tid, x0, x1, text, v):
     return {"type": "box", "id": tid, "at": P((x0 + x1) / 2, 26), "width": pc((x1 - x0) / 4.8),
-            "height": "15%", "class": ["tab", {"$": "view", "eq": v, "then": "tab_on"}],
+            "height": "15%", "class": ["tab", pick(read("view", eq=v), "tab_on")],
             "on": {"tap": {"set": {"view": v}}},
             "children": [lab(text, "tabt", at=[50, 50])]}
 
 hero_e = {"type": "box", "id": "hero_e", "at": P(327, 26), "width": "62%", "height": "15%",
-          "class": {"$": "grid_dir", "eq": 1, "then": "hero_bad", "else": "hero_ok"},
+          "class": pick(read("grid_dir", eq=1), "hero_bad", "hero_ok"),
           "children": [
               {"type": "col", "at": [26, 50], "align": "start", "gap": 0, "padding": 0, "children": [
-                  lab({"$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting"}, "htit", "hero_word"),
-                  lab({"$": "grid_dir", "eq": 1, "then": "from the grid", "else": "to the grid"}, "cap", "hero_sub")]},
+                  lab(pick(read("grid_dir", eq=1), "Importing", "Exporting"), "htit", "hero_word"),
+                  lab(pick(read("grid_dir", eq=1), "from the grid", "to the grid"), "cap", "hero_sub")]},
               {"type": "row", "at": [76, 50], "gap": "0.8mm", "align": "end", "padding": 0, "children": [
                   lab(num("grid_kw", 0, 99.9), "hnum", "grid"), lab("kW", "htit")]}]}
 
@@ -345,11 +346,11 @@ art = sky + flowers + pole + hp + house + solar + inverter + battery + tank + ga
 root_children = (
     shapes("art", art) + shapes("car", car)
     + [{"type": "box", "id": "bay", "class": "bay", "at": P(440, 278), "width": pc(68 / 4.8),
-        "height": pc(34 / 3.2), "hidden": {"$": "ev_present", "eq": 1}}]
+        "height": pc(34 / 3.2), "hidden": read("ev_present", eq=1)}]
     + [tab("tab_e", 3, 75, "Energy", 0), tab("tab_h", 79, 172, "Heat pump", 1),
        group("energy", f_pv + f_home + f_bat + f_grid + f_ev + shapes("cable", cable) + f_car
-             + shapes("leads", energy_lines) + [hero_e] + energy_read, {"$": "view", "ne": 0}),
-       group("heat", f_z1 + f_z2 + f_dhw + heat_head + heat_read, {"$": "view", "ne": 1})])
+             + shapes("leads", energy_lines) + [hero_e] + energy_read, read("view", ne=0)),
+       group("heat", f_z1 + f_z2 + f_dhw + heat_head + heat_read, read("view", ne=1))])
 
 doc = {"lumilang": 1, "id": "warhol_house", "classes": CLASSES,
        "root": {"type": "box", "id": "print", "width": "fill", "height": "fill", "padding": 0,

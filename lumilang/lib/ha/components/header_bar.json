@@ -29,7 +29,7 @@
                 "class": "chip",
                 "children": [
                   { "type": "image", "src": { "$": "glyph" }, "alt": "icon", "tint": "fg" },
-                  { "type": "label", "text": { "$": "text" }, "width": "hug" }
+                  { "type": "label", "text": "{text}", "width": "hug" }
                 ]
               }
             ]

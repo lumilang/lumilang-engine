@@ -57,7 +57,7 @@
         "type": "line",
         "id": "pour",
         "style": { "stroke-color": "cool", "stroke-width": "1.2mm" },
-        "hidden": { "$": "brewing", "eq": 0 },
+        "hidden": "{brewing == 0}",
         "when": { "round": { "hidden": true } },
         "route": { "from": "tank_bar.s", "to": "shot.w" },
         "motion": { "kind": "flow", "count": 3, "value": { "$": "pump_mlps", "min": 0, "max": 5 } }
@@ -110,7 +110,7 @@
                         "text": "Boiler",
                         "when": { "compact": { "hidden": true }, "round": { "hidden": true } }
                       },
-                      { "type": "label", "class": "num", "text": { "$": "boiler_txt" } }
+                      { "type": "label", "class": "num", "text": "{boiler_txt}" }
                     ]
                   }
                 ]
@@ -132,10 +132,8 @@
                           {
                             "repeat": {
                               "count": 8,
-                              "x": { "expr": "i / (total - 1) * 100" },
-                              "y": {
-                                "expr": "100% - tank_l * 50% - 4% * sin(progress * 360 + i * 51)"
-                              },
+                              "x": "{i / (total - 1) * 100}",
+                              "y": "{100% - tank_l * 50% - 4% * sin(progress * 360 + i * 51)}",
                               "period": 3000
                             }
                           },
@@ -165,7 +163,7 @@
                         "text": "Tank",
                         "when": { "compact": { "hidden": true } }
                       },
-                      { "type": "label", "class": "num", "text": { "$": "tank_txt" } }
+                      { "type": "label", "class": "num", "text": "{tank_txt}" }
                     ]
                   }
                 ]
@@ -218,7 +216,7 @@
                         "text": "Pressure",
                         "when": { "compact": { "hidden": true }, "round": { "hidden": true } }
                       },
-                      { "type": "label", "class": "num", "text": { "$": "bar_txt" } }
+                      { "type": "label", "class": "num", "text": "{bar_txt}" }
                     ]
                   }
                 ]
@@ -241,14 +239,14 @@
                       {
                         "type": "label",
                         "id": "state",
-                        "class": ["pill", { "$": "brewing", "eq": 1, "then": "pill_on" }],
+                        "class": ["pill", "{brewing == 1 ? 'pill_on' : ''}"],
                         "when": { "compact": { "hidden": true } },
-                        "text": { "$": "phase" },
+                        "text": "{phase}",
                         "transition-property": "background-color"
                       },
                       {
                         "type": "label",
-                        "text": { "$": "shot_txt" },
+                        "text": "{shot_txt}",
                         "style": {
                           "color": "fg",
                           "font": "numeral",
@@ -286,7 +284,7 @@
         "id": "brew",
         "class": "brew",
         "text": "Brew",
-        "hidden": { "$": "brewing", "eq": 1 },
+        "hidden": "{brewing == 1}",
         "on": { "tap": { "emit": "brew" } },
         "note": "7 mm on round: the inscribed square is 16 mm tall and the reading has to fit above the control"
       },
@@ -295,7 +293,7 @@
         "id": "stop",
         "class": "brew",
         "text": "Stop",
-        "hidden": { "$": "brewing", "eq": 0 },
+        "hidden": "{brewing == 0}",
         "on": { "tap": { "emit": "stop" } }
       }
     ]

@@ -251,7 +251,8 @@ def check_gallery_routes(aux):
     """Every aux tile in the gallery leads somewhere: a layer its `<id>.more` opens - the consumer's job, shown."""
     seen = 0
     for page, doc in gallery():
-        opens = {(layer.get("hidden") or {}).get("$") for layer in doc.get("layers", []) if isinstance(layer, dict)}
+        opens = {m[1] for layer in doc.get("layers", []) if isinstance(layer, dict)
+                 if (m := re.match(r"\{([\w.]+)", layer.get("hidden") or ""))}
         for n in (k for k in nodes(doc["root"]) if comp_of(k) in aux and k.get("id")):
             seen += 1
             if f"{n['id']}.more" not in opens:

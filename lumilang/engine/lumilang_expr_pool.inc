@@ -1,4 +1,4 @@
-/* The lumiexpr interning pool a line's point expressions share (UI-44). A part of lumilang.c. */
+/* The interning pool a line's point expressions share (UI-44): one compiled value per distinct program. A part of lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
 #error "lumilang_expr_pool.inc is a part of lumilang.c, not a unit of its own"
 #endif
@@ -11,8 +11,7 @@ typedef struct expr_pool_entry_s {
     struct expr_pool_entry_s *next_at;   /* its bucket of s_pool.at: (serial, off) hashing alike */
     uint32_t    serial;    /* a parse's serial, never a pointer: unique per parse, so a freed document cannot match */
     uint16_t    off, refcount;
-    lumiexpr_t     expr;      /* its code a shared template, its literals in `lit` */
-    lumiexpr_lit_t lit[];
+    value_code_t expr;
 } expr_pool_entry_t;
 
 /* Two tables of mask + 1 buckets each, about two entries a bucket; freed when the last entry goes. */
@@ -31,17 +30,10 @@ static uint32_t pool_fin(uint32_t h)
     return h ^ h >> 16;
 }
 
-/* @cost O(lits) per call; lits <= 64 (an expression's literals) */
-static uint32_t same_hash(const lumiexpr_t *x)
+/* @cost O(program) per call; program <= VALUE_PROGRAM_MAX (255) bytes */
+static uint32_t same_hash(const value_code_t *x)
 {
-    uint32_t h = lumim_fnv_word(lumim_fnv_word(LUMIM_FNV0, (uint32_t) (uintptr_t) x->instr), x->valid);
-    unsigned n = lumiexpr_n_lit(x);
-    for (unsigned i = 0; i < n; i++) {
-        uint32_t v;
-        memcpy(&v, &x->lit[i], sizeof v);
-        h = lumim_fnv_word(h, v);
-    }
-    return pool_fin(h);
+    return pool_fin(lumim_fnv(lumim_fnv_word(LUMIM_FNV0, x->valid), x->program, x->valid ? x->size : 0));
 }
 
 static uint32_t at_hash(uint32_t serial, uint16_t off) { return pool_fin(lumim_fnv_word(lumim_fnv_word(LUMIM_FNV0, serial), off)); }
@@ -101,12 +93,12 @@ static bool pool_room(void)
     return true;
 }
 
-/* The entry that evaluates as `x` does: same template, same literals. */
+/* The entry that runs as `x` does: the same program. */
 /* @cost O(1) per intern; bounded: one hash bucket */
-static expr_pool_entry_t *expr_pool_find_same(const lumiexpr_t *x)
+static expr_pool_entry_t *expr_pool_find_same(const value_code_t *x)
 {
     for (expr_pool_entry_t *e = s_pool.same ? s_pool.same[same_hash(x) & s_pool.mask] : NULL; e; e = e->next, s_pool_probes++)
-        if (lumiexpr_same(&e->expr, x)) return e;
+        if (value_same(&e->expr, x)) return e;
     return NULL;
 }
 
@@ -119,35 +111,31 @@ static expr_pool_entry_t *expr_pool_hit(uint32_t serial, uint16_t off)
     return NULL;
 }
 
-/* Intern the compile of `desugared`, the text at pool offset `off` of the parse `serial`, after expr_pool_hit() missed.
+/* Intern the compile of `text`, a line's point at pool offset `off` of the parse `serial`, after expr_pool_hit() missed.
  * An equal compile bumps refcount, a new one inserts at refcount 1; every successful call hands the caller exactly one
- * reference, released by `expr_pool_release()`. NULL on a compile error or no memory, `*err_out` saying which. Serial 0: no text key. */
+ * reference, released by `expr_pool_release()`. NULL on a compile error or no memory, `*status` saying which. Serial 0: no text key. */
 /* @cost O(1) per intern; bounded: one hash bucket (#1687) */
-static expr_pool_entry_t *expr_pool_intern(uint32_t serial, uint16_t off, const char *desugared, unsigned desugared_len,
-                                           lumiexpr_err_t *err_out)
+static expr_pool_entry_t *expr_pool_intern(uint32_t serial, uint16_t off, const char *text, unsigned length, value_status_t *status)
 {
-    if (err_out) *err_out = LUMIEXPR_OK;
-    lumiexpr_t x;
-    lumiexpr_err_t err = lumiexpr_compile(desugared, desugared_len, &x);
-    if (err_out) *err_out = err;
-    if (err != LUMIEXPR_OK) return NULL;
+    value_code_t x;
+    *status = value_compile(text, length, &x, true);
+    if (*status != VALUE_OK) return NULL;
     expr_pool_entry_t *e = expr_pool_find_same(&x);
     if (e && e->refcount < UINT16_MAX) {
-        lumiexpr_free(&x);
+        value_free(&x);
         e->refcount++;
         at_unlink(e);
-    } else if (pool_room() && (e = lumilang_calloc(1, sizeof *e + lumiexpr_n_lit(&x) * sizeof(lumiexpr_lit_t)))) {
+    } else if (pool_room() && (e = lumilang_calloc(1, sizeof *e))) {
         e->expr = x;
-        lumiexpr_lit_inline(&e->expr, e->lit);
         e->refcount = 1;
         expr_pool_entry_t **q = &s_pool.same[same_hash(&e->expr) & s_pool.mask];
         e->next = *q;
         *q = e;
         s_pool.n++;
     } else {
-        lumiexpr_free(&x);
+        value_free(&x);
         if (!s_pool.n) pool_drop();
-        if (err_out) *err_out = LUMIEXPR_E_NOMEM;
+        *status = VALUE_NO_MEMORY;
         return NULL;
     }
     e->serial = serial;   /* the newest parse to read it hits next time */
@@ -163,14 +151,12 @@ static expr_pool_entry_t *expr_pool_intern(uint32_t serial, uint16_t off, const 
 static void pool_free(expr_pool_entry_t *e)
 {
     at_unlink(e);
-    lumiexpr_free(&e->expr);
+    value_free(&e->expr);
     free(e);
     if (!--s_pool.n) pool_drop();
 }
 
-/* Drops one reference; frees the entry at zero unless a hold keeps it. A
- * NULL entry is a no-op, matching lumiexpr_free()'s own "safe on nothing"
- * contract. */
+/* Drops one reference; frees the entry at zero unless a hold keeps it. A NULL entry is a no-op. */
 /* @cost O(1) per release; bounded: one hash bucket */
 static void expr_pool_release(expr_pool_entry_t *e)
 {

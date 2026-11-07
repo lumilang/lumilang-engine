@@ -22,9 +22,7 @@
             "param": "tint"
           }
         ],
-        "width": {
-          "expr": "w * 2"
-        },
+        "width": "{w * 2}",
         "height": 8
       },
       "params": {
@@ -37,12 +35,8 @@
         "width": 40,
         "height": 40,
         "binding": {
-          "turn": {
-            "expr": "v * 10"
-          },
-          "half": {
-            "expr": "turn / 2"
-          }
+          "turn": "{v * 10}",
+          "half": "{turn / 2}"
         },
         "children": [
           {
@@ -51,15 +45,10 @@
             "height": 8,
             "class": [
               "cell",
-              {
-                "expr": "turn > 50",
-                "else": "dim"
-              }
+              "{turn > 50 ? '' : 'dim'}"
             ],
             "at": {
-              "x": {
-                "expr": "half + turn / 4"
-              },
+              "x": "{half + turn / 4}",
               "y": {
                 "param": "lift"
               }
@@ -81,9 +70,7 @@
         "children": [
           {
             "type": "label",
-            "text": {
-              "$": "name"
-            }
+            "text": "{name}"
           },
           {
             "type": "bar",
@@ -107,9 +94,7 @@
             "class": "lit",
             "width": 10,
             "height": 10,
-            "hidden": {
-              "expr": "v + /g > 12"
-            }
+            "hidden": "{v + /g > 12}"
           },
           {
             "type": "pad",
@@ -119,9 +104,7 @@
           {
             "type": "dial",
             "id": "d",
-            "lift": {
-              "expr": "turn / 4 + 30"
-            }
+            "lift": "{turn / 4 + 30}"
           },
           {
             "type": "trace",
@@ -137,10 +120,7 @@
         "height": 20,
         "class": [
           "cell",
-          {
-            "expr": "v > 4",
-            "else": "dim"
-          }
+          "{v > 4 ? '' : 'dim'}"
         ]
       }
     },
@@ -155,9 +135,7 @@
             "y": 50
           },
           {
-            "x": {
-              "expr": "min(w * 8, g.uptime)"
-            },
+            "x": "{min(w * 8, g.uptime)}",
             "y": 50
           }
         ]
@@ -193,17 +171,13 @@
           {
             "type": "dot",
             "id": "q",
-            "width": {
-              "expr": "i * 10 + 20"
-            }
+            "width": "{i * 10 + 20}"
           }
         ]
       },
       {
         "type": "label",
-        "text": {
-          "$": "g"
-        }
+        "text": "{g}"
       }
     ],
     "height": "fill",

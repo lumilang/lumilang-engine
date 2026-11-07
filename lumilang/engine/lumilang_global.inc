@@ -11,7 +11,7 @@
 #define LUMILANG_GLOBAL_STR 16   /* a schema string default's 15 bytes and its NUL */
 enum { G_UNSET, G_NUM, G_STR };
 typedef struct {
-    char    key[LUMIEXPR_NAME_LEN];
+    char    key[LUMILANG_NAME_LENGTH];
     union { double num; char str[LUMILANG_GLOBAL_STR]; } v;
     uint8_t kind;
 } global_t;
@@ -72,7 +72,7 @@ static int global_member(char *out, size_t cap, const global_t *g, bool first)
 static void global_refresh(void)
 {
     if (!s_g_stale) return;
-    char buf[LUMILANG_GLOBAL_MAX * (LUMIEXPR_NAME_LEN + 2 * LUMILANG_GLOBAL_STR + 8) + 2];
+    char buf[LUMILANG_GLOBAL_MAX * (LUMILANG_NAME_LENGTH + 2 * LUMILANG_GLOBAL_STR + 8) + 2];
     size_t at = 0;
     buf[at++] = '{';
     for (uint8_t i = 0; i < s_n_global; i++) {
@@ -135,9 +135,9 @@ static global_t *global_take(const char *key)
     size_t len = key ? strlen(key) : 0;
     global_t *g = len ? global_slot(key, (unsigned) len) : NULL;
     if (g) return g;
-    if (!len || len >= LUMIEXPR_NAME_LEN || strpbrk(key, "\"\\") || s_n_global >= LUMILANG_GLOBAL_MAX) {   /* a quote would break the values tree */
+    if (!len || len >= LUMILANG_NAME_LENGTH || strpbrk(key, "\"\\") || s_n_global >= LUMILANG_GLOBAL_MAX) {   /* a quote would break the values tree */
         LUMILOG(W, 105, "global '%s' refused: more than %d keys, a key over %d bytes or with a quote",
-             key ? key : "", LUMILANG_GLOBAL_MAX, LUMIEXPR_NAME_LEN - 1);
+             key ? key : "", LUMILANG_GLOBAL_MAX, LUMILANG_NAME_LENGTH - 1);
         return NULL;
     }
     g = &s_global[s_n_global];
@@ -197,7 +197,7 @@ int lumilang_values_set_json(const char *json)
     LUMIV_FOREACH(m, root) {
         unsigned kl = 0, sl = 0;
         const char *k = luminode_key_span(m.d, m.h, &kl), *sp = lumiv_is_str(m) ? lumiv_span(m, &sl) : NULL;
-        char key[2 * LUMIEXPR_NAME_LEN], str[2 * LUMILANG_GLOBAL_STR];   /* room to be refused by name */
+        char key[2 * LUMILANG_NAME_LENGTH], str[2 * LUMILANG_GLOBAL_STR];   /* room to be refused by name */
         snprintf(key, sizeof key, "%.*s", (int) kl, k ? k : "");
         snprintf(str, sizeof str, "%.*s", (int) sl, sp ? sp : "");
         n += lumiv_is_num(m) ? lumilang_value_set_number(key, lumiv_dbl(m))

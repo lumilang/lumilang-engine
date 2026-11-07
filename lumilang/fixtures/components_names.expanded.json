@@ -39,9 +39,7 @@
             "on": {
               "tap": {
                 "set": {
-                  "a.n": {
-                    "expr": "a.n + 1"
-                  }
+                  "a.n": "{a.n + 1}"
                 },
                 "emit": "a.bumped"
               }
@@ -80,9 +78,7 @@
                 "width": 6,
                 "height": "fill",
                 "at": {
-                  "x": {
-                    "expr": "a.v * 10"
-                  },
+                  "x": "{a.v * 10}",
                   "y": 50
                 }
               }
@@ -135,9 +131,7 @@
               {
                 "type": "label",
                 "id": "a.row",
-                "text": {
-                  "$": ".name"
-                }
+                "text": "{.name}"
               }
             ]
           }
@@ -168,9 +162,7 @@
             "on": {
               "tap": {
                 "set": {
-                  "r_0.n": {
-                    "expr": "r_0.n + 1"
-                  }
+                  "r_0.n": "{r_0.n + 1}"
                 },
                 "emit": "r_0.bumped"
               }
@@ -209,9 +201,7 @@
                 "width": 6,
                 "height": "fill",
                 "at": {
-                  "x": {
-                    "expr": "r_0.v * 10"
-                  },
+                  "x": "{r_0.v * 10}",
                   "y": 50
                 }
               }
@@ -264,9 +254,7 @@
               {
                 "type": "label",
                 "id": "r_0.row",
-                "text": {
-                  "$": ".name"
-                }
+                "text": "{.name}"
               }
             ]
           }
@@ -302,9 +290,7 @@
             "on": {
               "tap": {
                 "set": {
-                  "r_1.n": {
-                    "expr": "r_1.n + 1"
-                  }
+                  "r_1.n": "{r_1.n + 1}"
                 },
                 "emit": "r_1.bumped"
               }
@@ -343,9 +329,7 @@
                 "width": 6,
                 "height": "fill",
                 "at": {
-                  "x": {
-                    "expr": "r_1.v * 10"
-                  },
+                  "x": "{r_1.v * 10}",
                   "y": 50
                 }
               }
@@ -398,9 +382,7 @@
               {
                 "type": "label",
                 "id": "r_1.row",
-                "text": {
-                  "$": ".name"
-                }
+                "text": "{.name}"
               }
             ]
           }

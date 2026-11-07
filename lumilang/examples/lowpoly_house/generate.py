@@ -10,6 +10,7 @@ from os.path import dirname, realpath
 sys.path.append(dirname(dirname(realpath(__file__))))
 import _art  # noqa: E402
 from _engine import *  # noqa: E402, F403 - the painter's kit, star-imported as the painter wrote it
+from _values import calc, pick, read  # noqa: E402
 
 rnd = random.Random(11)
 
@@ -65,14 +66,14 @@ def cls_for(mat, level):
     q = f"q_{int(round(level * 100))}"
     if q not in CLASSES:
         CLASSES[q] = {"fill-color": SH.colour(QUIET, level)}
-    return {"$": "view", "eq": view, "then": name, "else": q}
+    return pick(read("view", eq=view), name, q)
 
 def flat_cls(name, hexcol, view=None, quiet=None):
     if name not in CLASSES: CLASSES[name] = {"fill-color": hexcol}
     if view is None: return name
     qn = f"{name}_q"
     if qn not in CLASSES: CLASSES[qn] = {"fill-color": quiet or QUIET}
-    return {"$": "view", "eq": view, "then": name, "else": qn}
+    return pick(read("view", eq=view), name, qn)
 
 def P2(p):  # screen px -> percent pair
     return [X(p[0]), Y(p[1])]
@@ -342,7 +343,7 @@ def all_casters():
 def ground_shadows(receivers):
     for c in all_casters():
         cast(c, receivers)
-    cast(car_body + car_cab, receivers, {"$": "ev_present", "eq": 0})
+    cast(car_body + car_cab, receivers, read("ev_present", eq=0))
 
 # lawn shadows are drawn after the lawn, pavement shadows after the pavement
 # (the pavement was emitted after the lawn already, so re-emit order: lawn, lawn shadow, pave, pave shadow)
@@ -491,7 +492,7 @@ for f in pv_faces:
 CLASSES["l_cell"] = {"stroke-color": "#5d7fc4", "stroke-width": 1}
 CLASSES["l_cell_q"] = {"stroke-color": "#c4cad1", "stroke-width": 1}
 for a, b in pv_lines:
-    emit_line3([a, b], {"$": "view", "eq": 0, "then": "l_cell", "else": "l_cell_q"})
+    emit_line3([a, b], pick(read("view", eq=0), "l_cell", "l_cell_q"))
 
 # devices on the facade
 emit(inverter)
@@ -503,7 +504,7 @@ for i in range(5):
     cell = [(6.8, y0, BAT[4] - 0.006), (7.3, y0, BAT[4] - 0.006), (7.3, y1, BAT[4] - 0.006), (6.8, y1, BAT[4] - 0.006)]
     pts = [CAM.proj(p) for p in cell]
     LAYERS.append((None, poly2(pts, flat_cls("cell_off", "#1c2830"))))
-    LAYERS.append(({"expr": f"bat_pct < {i * 20 + 10}"}, poly2(pts, flat_cls("cell_on", "#46e08a", 0, "#c9ced4"))))
+    LAYERS.append((calc(f"bat_pct < {i * 20 + 10}"), poly2(pts, flat_cls("cell_on", "#46e08a", 0, "#c9ced4"))))
 emit(tank); emit_faces(tank_cap)
 emit(heatpump)
 # heat pump fan: an octagonal grille on the outward (-x) face, louvres beside it
@@ -512,7 +513,7 @@ fc = (fx, 0.68, 0.95)
 oct8 = [(fx, fc[1] + 0.47 * math.sin(2 * math.pi * i / 8 + math.pi / 8), fc[2] + 0.47 * math.cos(2 * math.pi * i / 8 + math.pi / 8)) for i in range(8)]
 emit_sheet([Face(oct8, "hp_d", (-1, 0, 0))])
 CLASSES["l_fan"] = {"stroke-color": "#8796a5", "stroke-width": 1}
-FANL = {"$": "view", "eq": 1, "then": "l_fan", "else": "l_cell_q"}
+FANL = pick(read("view", eq=1), "l_fan", "l_cell_q")
 for i in range(4):
     emit_line3([oct8[i], oct8[i + 4]], FANL)
 for y in (0.35, 0.6, 0.85, 1.1):
@@ -523,7 +524,7 @@ for b in BUSHES: emit(b)
 emit(wallbox)
 
 # ------------------------------------------------------------------ car states
-CAR_ON = {"$": "ev_present", "eq": 0}
+CAR_ON = read("ev_present", eq=0)
 for w in wheels[:2]: emit(w, CAR_ON)       # far-side wheels first
 emit(car_body, CAR_ON)
 emit(car_cab, CAR_ON)
@@ -534,7 +535,7 @@ for x0 in (CX0 + 0.35, CX1 - 0.75):
 # empty bay: painted outline on the drive (in perspective)
 CLASSES["l_bay"] = {"stroke-color": "#f4f1ea", "stroke-width": 2}
 bay = [(CX0 - 0.3, 0.02, -0.4), (CX0 - 0.3, 0.02, CZ0 - 0.4), (CX1 + 0.3, 0.02, CZ0 - 0.4), (CX1 + 0.3, 0.02, -0.4)]
-emit_line3(bay, "l_bay", {"$": "ev_present", "eq": 1})
+emit_line3(bay, "l_bay", read("ev_present", eq=1))
 
 # ------------------------------------------------------------------ front trees last
 for t in FRONT_TREES:
@@ -595,7 +596,7 @@ def tube(path3, col, key, heads, extra=None):
     rim, body, core, spec, glow = TUBE_COL[col]
     out = []
     for nm, w, hexpr in STEPS:
-        hid = {"expr": hexpr.format(k=key)}
+        hid = calc(hexpr.format(k=key))
         out.append(line2(pts, lcls(f"tg_{col}_{nm}", glow, w + 6), hid))
         out.append(line2(pts, lcls(f"tr_{col}_{nm}", rim, w + 2), hid))
         out.append(line2(pts, lcls(f"tb_{col}_{nm}", body, w), hid))
@@ -607,7 +608,7 @@ def tube(path3, col, key, heads, extra=None):
         tip, frm = CAM.proj(tip3), CAM.proj(frm3)
         for _nm, w, hexpr in STEPS:
             e = hexpr.format(k=key)
-            hid = {"expr": e} if hh is None else {"expr": f"({e}) + ({hh})"}
+            hid = calc(e) if hh is None else calc(f"({e}) + ({hh})")
             out += cone_head(tip, frm, w, col, hid)
     TUBES.append((path3, col, key, heads, out))
     return out
@@ -615,28 +616,28 @@ def tube(path3, col, key, heads, extra=None):
 def put(nodes, hidden):
     for n in nodes: LAYERS.append((hidden, n))
 
-EV = {"expr": "view != 0"}
+EV = calc("view != 0")
 # solar: down the facade between the upper windows into the inverter's side
 put(tube([(5.6, 5.0, -0.24), (5.6, 2.74, -0.24)], "sun", "pv_kw", [(1, 0, None)]),
-    {"expr": "(view == 0) * (pv_kw >= 0.05) < 1"})
+    calc("(view == 0) * (pv_kw >= 0.05) < 1"))
 # home: inverter -> the front door
 put(tube([(4.92, 1.95, -0.2), (4.2, 1.95, -0.2)], "use", "home_kw", [(1, 0, None)]),
-    {"expr": "(view == 0) * (home_kw >= 0.05) < 1"})
+    calc("(view == 0) * (home_kw >= 0.05) < 1"))
 # battery <-> inverter (bat_dir 1 = charging: head at the battery)
 put(tube([(5.95, 1.58, -0.2), (5.95, 0.85, -0.2), (6.5, 0.85, -0.2)], "bat", "bat_kw",
          [(2, 1, "bat_dir != 1"), (0, 1, "bat_dir == 1")]),
-    {"expr": "(view == 0) * (bat_kw >= 0.05) < 1"})
+    calc("(view == 0) * (bat_kw >= 0.05) < 1"))
 # grid: along the service drop from the pole, down the corner, into the inverter (grid_dir 1 = import)
 GRID_P = [(POLE_C[0] - 0.95, 6.95, POLE_C[1]), (13.95, 3.15, -0.42), (8.3, 3.15, -0.42), (7.95, 3.15, -0.25), (7.95, 2.3, -0.25), (6.3, 2.3, -0.25)]
 put(tube(GRID_P, "grid", "grid_kw", [(5, 4, "grid_dir != 1"), (0, 1, "grid_dir == 1")]),
-    {"expr": "(view == 0) * (grid_kw >= 0.05) < 1"})
+    calc("(view == 0) * (grid_kw >= 0.05) < 1"))
 # house -> wallbox, then along the cable into the car while it charges
 put(tube([(7.8, 1.3, 0.0), (7.8, 1.3, -0.3), (8.8, 1.3, -0.3)], "use", "ev_kw", [(2, 1, None)]),
-    {"expr": "(view == 0) * ev_present * ev_plugged * (ev_kw >= 0.05) < 1"})
+    calc("(view == 0) * ev_present * ev_plugged * (ev_kw >= 0.05) < 1"))
 CABLE = [(9.2, 0.95, -0.15), (9.35, 0.45, -0.5), (9.7, 0.12, -1.0), (10.05, 0.4, -1.45), (10.27, 0.82, -1.7)]
 CLASSES["l_cable"] = {"stroke-color": "#22262b", "stroke-width": 2, "when": {"wide": {"stroke-width": 3}}}
-put([line2([CAM.proj(p) for p in CABLE], "l_cable")], {"expr": "ev_present * ev_plugged < 1"})
-put(tube(CABLE, "use", "ev_kw", [(4, 3, None)]), {"expr": "(view == 0) * ev_present * ev_plugged * (ev_kw >= 0.05) < 1"})
+put([line2([CAM.proj(p) for p in CABLE], "l_cable")], calc("ev_present * ev_plugged < 1"))
+put(tube(CABLE, "use", "ev_kw", [(4, 3, None)]), calc("(view == 0) * ev_present * ev_plugged * (ev_kw >= 0.05) < 1"))
 ENERGY = LAYERS[:]; LAYERS.clear()
 
 # ================================================================== HEAT
@@ -650,7 +651,7 @@ def glow_left(w, hid):
     z0, z1, y0, y1 = w; x = 0.16
     put([poly2([CAM.proj(p) for p in [(x, y0, z0), (x, y0, z1), (x, y1, z1), (x, y1, z0)]], flat_cls("glow_a", "#ffc27a"), None),
          poly2([CAM.proj(p) for p in [(x, y0, z0), (x, y1, z1), (x, y1, z0)]], flat_cls("glow_b", "#ffad5c"), None)], hid)
-Z1 = {"expr": "(view == 1) * z1_on < 1"}; Z2 = {"expr": "(view == 1) * z2_on < 1"}
+Z1 = calc("(view == 1) * z1_on < 1"); Z2 = calc("(view == 1) * z2_on < 1")
 for w in WIN_G: glow_front(w, Z1)
 glow_left(WIN_L[1], Z1)
 for w in WIN_U: glow_front(w, Z2)
@@ -658,13 +659,13 @@ glow_left(WIN_L[0], Z2)
 HV = "(view == 1) * hp_on"
 # zone 1: from the unit's front, along the facade into the ground-floor window
 put(tube([(-0.62, 1.0, 0.28), (-0.62, 1.0, -0.25), (0.6, 1.0, -0.25), (0.6, 1.65, -0.25), (0.66, 1.65, -0.25)], "heat", "hp_kw", [(4, 3, None)]),
-    {"expr": HV + " * z1_on < 1"})
+    calc(HV + " * z1_on < 1"))
 # zone 2: up the gable wall into the upper-floor window
 put(tube([(-0.2, 1.36, 0.75), (-0.2, 3.95, 0.75), (-0.2, 3.95, 1.5)], "heat", "hp_kw", [(2, 1, None)]),
-    {"expr": HV + " * z2_on < 1"})
+    calc(HV + " * z2_on < 1"))
 # hot water: out of the back of the unit into the tank
 put(tube([(-0.62, 1.36, 2.0), (-0.62, 1.9, 2.0), (-0.62, 1.9, 2.98)], "heat", "hp_kw", [(2, 1, None)]),
-    {"expr": HV + " * dhw_on < 1"})
+    calc(HV + " * dhw_on < 1"))
 HEAT = LAYERS[:]; LAYERS.clear()
 
 # ================================================================== CALLOUTS
@@ -725,20 +726,20 @@ LBL_E += card("c_inv", (174, 148), 66, 32, [vrow(lab(num("inv_kw", 0, 99.9), "va
 LEAD_E += leader(A((7.05, 0.1, -0.6)), (196, 290))
 LBL_E += card("c_bat", (196, 290), 118, 32, [
     vrow(lab(num("bat_pct", 0, 100, 1), "val", "batp"), lab("%", "unit"), lab(num("bat_kw", 0, 99.9), "val", "batk"), lab("kW", "unit")),
-    lab({"$": "bat_dir", "eq": 1, "then": "Battery charging", "else": "Battery discharging"}, "nm_bat", "batst")])
+    lab(pick(read("bat_dir", eq=1), "Battery charging", "Battery discharging"), "nm_bat", "batst")])
 LEAD_E += leader(A((3.5, 0.4, -0.05)), (296, 290))
 LBL_E += card("c_home", (296, 290), 66, 32, [vrow(lab(num("home_kw", 0, 99.9), "val", "home"), lab("kW", "unit")), lab("Home", "nm_use")])
-LEAD_E += leader(A((11.3, 0.4, -4.4)), (60, 290), {"$": "ev_present", "eq": 0})
+LEAD_E += leader(A((11.3, 0.4, -4.4)), (60, 290), read("ev_present", eq=0))
 EVC = "ev_present * ev_plugged * (ev_kw >= 0.05) < 1"
-CHG = {"expr": EVC}
+CHG = calc(EVC)
 LBL_E += card("c_ev", (64, 290), 112, 32, [
     vrow(lab(num("ev_kw", 0, 22), "val", "evkw", CHG), lab("kW", "unit", "evkwu", CHG),
          lab(num("ev_soc", 0, 100, 1), "val", "evsoc"), lab("%", "unit"), rid="ev_r1"),
     lab("Car charging", "nm_use", "ev_chg", CHG),
-    lab("Car plugged in", "nm_use", "ev_idle", {"expr": "ev_present * ev_plugged * (ev_kw < 0.05) < 1"}),
-    lab("Car not plugged in", "nm_use", "ev_unpl", {"expr": "ev_present * (ev_plugged < 1) < 1"})],
-    {"$": "ev_present", "eq": 0})
-LBL_E += card("c_noev", (60, 290), 50, 18, [lab("No car", "unit", "nocar")], {"$": "ev_present", "eq": 1})
+    lab("Car plugged in", "nm_use", "ev_idle", calc("ev_present * ev_plugged * (ev_kw < 0.05) < 1")),
+    lab("Car not plugged in", "nm_use", "ev_unpl", calc("ev_present * (ev_plugged < 1) < 1"))],
+    read("ev_present", eq=0))
+LBL_E += card("c_noev", (60, 290), 50, 18, [lab("No car", "unit", "nocar")], read("ev_present", eq=1))
 LEAD_E += leader(A((POLE_C[0] + 1.0, 7.0, POLE_C[1])), (42, 122))
 LBL_E += card("c_grid", (42, 122), 36, 18, [lab("Grid", "nm_grid", "gridn")])
 
@@ -746,7 +747,7 @@ LBL_E += card("c_grid", (42, 122), 36, 18, [lab("Grid", "nm_grid", "gridn")])
 def zone_card(cid, at, n, on_key, sp_key):
     return card(cid, at, 96, 32, [
         vrow(lab("set", "unit"), lab(num(sp_key, 5, 35), "val", cid + "sp"), lab("°C", "unit")),
-        lab({"$": on_key, "eq": 1, "then": f"Zone {n} heating", "else": f"Zone {n} idle"}, "nm_heat", cid + "st")])
+        lab(pick(read(on_key, eq=1), f"Zone {n} heating", f"Zone {n} idle"), "nm_heat", cid + "st")])
 LEAD_H += leader(A((-0.0, 4.2, 2.6)), (428, 128))
 LBL_H += zone_card("z2c", (428, 128), 2, "z2_on", "z2_sp")
 LEAD_H += leader(A((1.7, 1.4, 0.0)), (322, 290))
@@ -756,7 +757,7 @@ LBL_H += card("c_dhw", (440, 196), 72, 32, [vrow(lab(num("dhw_t", 0, 99, 1), "va
                                             lab("Hot water", "nm_heat")])
 LEAD_H += leader(A((-1.15, 0.4, 1.9)), (430, 290))
 LBL_H += card("c_hp", (430, 290), 72, 32, [vrow(lab(num("hp_kw", 0, 99.9), "val", "hp"), lab("kW", "unit")),
-                                          lab({"$": "hp_on", "eq": 1, "then": "Heat pump", "else": "Heat pump off"}, "nm_heat", "hpst")])
+                                          lab(pick(read("hp_on", eq=1), "Heat pump", "Heat pump off"), "nm_heat", "hpst")])
 
 # ================================================================== assemble
 def chunk_groups(SRC, prefix):
@@ -801,31 +802,31 @@ CLASSES.update({
 })
 def tab(tid, cx, w, text, v):
     base = {"type": "box", "at": [cx, 9.8], "width": w, "height": "7mm",
-            "class": ["tab_base", {"$": "view", "eq": v, "then": "tab_base_on"}]}
+            "class": ["tab_base", pick(read("view", eq=v), "tab_base_on")]}
     face = {"type": "box", "id": tid, "at": [cx, 8.6], "width": w, "height": "7mm",
-            "class": ["tab", {"$": "view", "eq": v, "then": "tab_on"}],
+            "class": ["tab", pick(read("view", eq=v), "tab_on")],
             "on": {"tap": {"set": {"view": v}}},
-            "children": [lab(text, ["tabt", {"$": "view", "eq": v, "then": "tabt_on"}])],
+            "children": [lab(text, ["tabt", pick(read("view", eq=v), "tabt_on")])],
             "align": "center", "justify": "center", "padding": 0}
     face["type"] = "row"
     return [base, face]
 
 HERO_E = {"type": "row", "id": "hero_e", "class": "hero", "at": [70.6, 10.3], "width": "57%", "height": 64,
-          "padding": "0.4mm", "gap": "1.5mm", "align": "center", "justify": "center", "hidden": {"$": "view", "ne": 0},
+          "padding": "0.4mm", "gap": "1.5mm", "align": "center", "justify": "center", "hidden": read("view", ne=0),
           "children": [
               {"type": "col", "gap": 0, "padding": 0, "align": "end", "children": [
-                  lab({"$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting"},
-                      {"$": "grid_dir", "eq": 1, "then": "ht_bad", "else": "ht_ok"}, "hero_w"),
-                  lab({"$": "grid_dir", "eq": 1, "then": "from the grid", "else": "to the grid"}, "hcap", "hero_s")]},
-              lab(num("grid_kw", 0, 99.9), {"$": "grid_dir", "eq": 1, "then": "h_bad", "else": "h_ok"}, "grid"),
-              lab("kW", {"$": "grid_dir", "eq": 1, "then": "ht_bad", "else": "ht_ok"})]}
+                  lab(pick(read("grid_dir", eq=1), "Importing", "Exporting"),
+                      pick(read("grid_dir", eq=1), "ht_bad", "ht_ok"), "hero_w"),
+                  lab(pick(read("grid_dir", eq=1), "from the grid", "to the grid"), "hcap", "hero_s")]},
+              lab(num("grid_kw", 0, 99.9), pick(read("grid_dir", eq=1), "h_bad", "h_ok"), "grid"),
+              lab("kW", pick(read("grid_dir", eq=1), "ht_bad", "ht_ok"))]}
 def zhero(zid, n, key):
     return {"type": "col", "gap": 0, "padding": 0, "align": "start", "children": [
         lab(f"Zone {n}", "hzl"),
         {"type": "row", "gap": "0.5mm", "padding": 0, "align": "end", "children": [
             lab(num(key, 0, 99.9), "hz", zid), lab("°C", "hzu")]}]}
 HERO_H = {"type": "row", "id": "hero_h", "class": "hero", "at": [70.6, 10.3], "width": "57%", "height": 64,
-          "padding": 0, "gap": "4mm", "align": "center", "justify": "center", "hidden": {"$": "view", "ne": 1},
+          "padding": 0, "gap": "4mm", "align": "center", "justify": "center", "hidden": read("view", ne=1),
           "children": [zhero("z1t", 1, "z1_t"), zhero("z2t", 2, "z2_t")]}
 HEADER = tab("tab_e", 9.5, 78, "Energy", 0) + tab("tab_h", 30.5, 96, "Heat pump", 1) + [HERO_E, HERO_H]
 
@@ -837,7 +838,7 @@ def document():
     eg = chunk_groups(ENERGY, "e"); hg = chunk_groups(HEAT, "h")
     def grp(gid, ch, v):
         return {"type": "box", "id": gid, "at": [50, 50], "width": "100%", "height": "100%", "padding": 0,
-                "hidden": {"$": "view", "ne": v}, "children": ch}
+                "hidden": read("view", ne=v), "children": ch}
     stage = {"type": "box", "id": "stage", "at": [50, 50], "width": "100%", "height": "100%", "padding": 0,
              "children": skyg + groups + [grp("energy", eg + [shapes_of("le", LEAD_E)] + LBL_E, 0),
                                    grp("heat", hg + [shapes_of("lh", LEAD_H)] + LBL_H, 1)]}
@@ -849,7 +850,7 @@ def document():
     txt = json.dumps(doc["root"])
     used = set()
     import re as _re
-    for m in _re.finditer(r'"([a-z][a-z0-9_]*)"', txt): used.add(m.group(1))
+    for m in _re.finditer(r'["\']([a-z][a-z0-9_]*)["\']', txt): used.add(m.group(1))
     doc["classes"] = {k: v for k, v in CLASSES.items() if k in used}
     return doc
 

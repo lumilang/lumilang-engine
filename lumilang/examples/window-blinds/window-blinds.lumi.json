@@ -33,14 +33,14 @@
             "class": "cap",
             "reserve": "90°",
             "text-align": "end",
-            "text": { "$": "tilt_txt" }
+            "text": "{tilt_txt}"
           },
           {
             "type": "label",
             "class": "num",
             "reserve": "100%",
             "text-align": "end",
-            "text": { "$": "pos_txt" }
+            "text": "{pos_txt}"
           }
         ]
       },
@@ -70,9 +70,7 @@
                     "children": [
                       {
                         "type": "box",
-                        "height": {
-                          "expr": "max(max(0, i * 4 + (max(edge0 + 9 * pitch, 10) - 100) * 26 / 90), edge0 + i * pitch)"
-                        }
+                        "height": "{max(max(0, i * 4 + (max(edge0 + 9 * pitch, 10) - 100) * 26 / 90), edge0 + i * pitch)}"
                       },
                       {
                         "type": "box",
@@ -83,9 +81,7 @@
                           "border-color": "outline",
                           "border-width": 1
                         },
-                        "height": {
-                          "expr": "max(edge0 + 9 * pitch, 10) - round(max(max(0, i * 4 + (max(edge0 + 9 * pitch, 10) - 100) * 26 / 90), edge0 + i * pitch))"
-                        }
+                        "height": "{max(edge0 + 9 * pitch, 10) - round(max(max(0, i * 4 + (max(edge0 + 9 * pitch, 10) - 100) * 26 / 90), edge0 + i * pitch))}"
                       }
                     ]
                   }
@@ -110,7 +106,7 @@
                     "id": "open",
                     "grow": 1,
                     "text": "Open",
-                    "class": ["tall", "key", { "$": "drive", "eq": 1, "then": "key_on" }],
+                    "class": ["tall", "key", "{drive == 1 ? 'key_on' : ''}"],
                     "on": { "tap": { "emit": "blind.open" } }
                   },
                   {
@@ -126,7 +122,7 @@
                     "id": "close",
                     "grow": 1,
                     "text": "Close",
-                    "class": ["tall", "key", { "$": "drive", "eq": -1, "then": "key_on" }],
+                    "class": ["tall", "key", "{drive == -1 ? 'key_on' : ''}"],
                     "on": { "tap": { "emit": "blind.close" } }
                   }
                 ]

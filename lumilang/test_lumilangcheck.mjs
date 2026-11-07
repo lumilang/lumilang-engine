@@ -18,7 +18,11 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 const LIBS = fs.existsSync(`${ROOT}/lumilang/lib`) ? loadLibs([`${ROOT}/lumilang/lib`]) : [];
 const bad = [];
 const fail = (msg) => bad.push(msg);
-const problems = (fn, doc, ...args) => { const out = []; fn(doc, ...args, out); return out; };
+/* A single check reads the document as check() hands it on: its value strings lowered to the wire form (FMT-29). What
+ * check() refuses before any single check runs, a value string that does not compile or an old form, comes first. */
+const low = (doc, state = null) => fc.lowerValues(doc, state).doc;
+const refusals = (doc, state = null) => fc.check(doc, { state }).filter((f) => f.ref === "FMT-29" && f.severity === "error");
+const problems = (fn, doc, ...args) => { const out = refusals(doc); fn(low(doc), ...args, out); return out; };
 const kinds = (p) => new Set(p.map(fc.label));
 const says = (p, text, kind = null) => p.some((f) => fc.line(f).includes(text) && (kind === null || fc.label(f) === kind));
 const MANIFEST = json(`${HERE}/manifest.example.json`);
@@ -113,7 +117,8 @@ function anchored(doc, state, f) {
       if (!(v && typeof v === "object" && seg in v)) return false;
       v = v[seg];
     }
-    return v !== undefined && (!f.token || (typeof v.expr === "string" && f.token.at < f.token.end && f.token.end <= v.expr.length));
+    const text = typeof v === "string" ? v : v?.expr;   /* a token sits in a value string, or in an `expr` the panel writes back */
+    return v !== undefined && (!f.token || (typeof text === "string" && f.token.at < f.token.end && f.token.end <= text.length));
   }
   if (f.style) return !!doc.classes && f.style in doc.classes;
   return !!f.state && !!state && f.state in state;
@@ -129,28 +134,27 @@ function testEveryFindingIsLocated() {
       if (!anchored(doc, state, f)) fail(`${path.relative(ROOT, p)}: [${fc.label(f)}] names no node, style or state key: ${fc.line(f)}`);
     }
   }
-  const lone = { lumilang: 1, id: "t", root: { type: "col", children: [{ type: "label", text: "x", height: { expr: "ab" } }] } };
+  const lone = { lumilang: 1, id: "t", root: { type: "col", children: [{ type: "label", text: "x", height: "{ab}" }] } };
   if (anchored(lone, null, { message: "a document-level remark" }) || anchored(lone, null, { path: "root/5" })
-    || anchored(lone, null, { path: "root/0", property: ["nope"] }) || anchored(lone, null, { path: "root/0", property: ["height"], token: { at: 1, end: 3 } })
-    || !anchored(lone, null, { path: "root/0", property: ["height"], token: { at: 0, end: 2 } })) {
+    || anchored(lone, null, { path: "root/0", property: ["nope"] }) || anchored(lone, null, { path: "root/0", property: ["height"], token: { at: 3, end: 5 } })
+    || !anchored(lone, null, { path: "root/0", property: ["height"], token: { at: 1, end: 3 } })) {
     fail("anchored() must refuse a finding with no anchor, or a path, property or token that resolves to nothing");
   }
 }
 
 /* A finding carries severity, rule, node path, property and the token inside its expression; the CLI line is built from them. @req WEB-12 */
 function testStructuredFindings() {
-  const doc = { lumilang: 1, id: "t", root: { type: "box", children: [
-    { type: "label", text: "a", at: { x: { expr: "i * 3 +" }, y: 0 } },
-    { type: "box", height: { expr: "4 + tick" } }] } };
-  const found = fc.check(doc);
-  const at = found.find((f) => f.data?.code === "end" && f.message.startsWith("the expression ends too early"));
-  const want = { severity: "error", rule: "schema", where: "root/0.at.x", path: "root/0", property: ["at", "x"], token: { at: 7, end: 7 } };
-  if (!at || Object.entries(want).some(([k, v]) => JSON.stringify(at[k]) !== JSON.stringify(v)) || at.data?.code !== "end") {
+  const doc = { lumilang: 1, id: "t", root: { type: "box", children: [{ type: "label", text: "a", at: { x: "{i * 3 +}", y: 0 } }] } };
+  const at = fc.check(doc).find((f) => f.data?.code === "value-end" && f.message.startsWith("the expression ends too early"));
+  const want = { severity: "error", rule: "value-end", where: "root/0.at.x", path: "root/0", property: ["at", "x"], token: { at: 8, end: 9 } };
+  if (!at || Object.entries(want).some(([k, v]) => JSON.stringify(at[k]) !== JSON.stringify(v))) {
     fail(`an at expression's syntax error: ${JSON.stringify(at)}, want ${JSON.stringify(want)}`);
   }
-  const tick = found.find((f) => /the `height` expression reads 'tick'/.test(f.message));
-  if (!tick || fc.line(tick) !== `root/1: ${tick.message}. ${tick.fix}.` || JSON.stringify(tick.property) !== '["height"]' || JSON.stringify(tick.token) !== '{"at":4,"end":8}') {
-    fail(`a bound height reading tick is marked on the tick: ${JSON.stringify(tick)}`);
+  /* check() says nothing past a value it refuses, so the frozen read is a document of its own */
+  const frozen = fc.check({ lumilang: 1, id: "t", root: { type: "box", children: [{ type: "label", text: "a" }, { type: "box", height: "{4 + g.uptime}" }] } });
+  const uptime = frozen.find((f) => /the `height` expression reads 'g.uptime'/.test(f.message));
+  if (!uptime || fc.line(uptime) !== `root/1: ${uptime.message}. ${uptime.fix}.` || JSON.stringify(uptime.property) !== '["height"]' || JSON.stringify(uptime.token) !== '{"at":5,"end":13}') {
+    fail(`a bound height reading g.uptime is marked on g.uptime: ${JSON.stringify(uptime)}`);
   }
   const typo = fc.check({ lumilang: 1, id: "t", root: { type: "label", txet: "a" } })[0];
   if (typo?.path !== "root/txet" || typo.data?.code !== "unknown-property" || typo.data.name !== "txet") fail(`a schema finding carries its fault: ${JSON.stringify(typo)}`);
@@ -167,16 +171,16 @@ function testStructuredFindings() {
 function testExpressionContexts() {
   const line = (points) => ({ lumilang: 1, id: "t", root: { type: "line", width: 100, height: 100, points } });
   const errors = (document) => fc.check(document).filter((finding) => finding.severity === "error").map(fc.line);
-  const rep = { repeat: { count: 4, period: 1000, x: { expr: "i * 10 + progress * 5" }, y: { expr: "50% + 2vw" } } };
+  const rep = { repeat: { count: 4, period: 1000, x: "{i * 10 + progress * 5}", y: "{50% + 2mm}" } };
   if (errors(line([rep, [0, 0]])).length) fail(`\`progress\` in a points repeat block with a period is valid: ${errors(line([rep, [0, 0]]))}`);
-  if (!errors(line([[{ expr: "progress * 100" }, 0], [0, 0]])).some((message) => message.includes("reads 'progress' outside a repeat block with a `period`"))) {
+  if (!errors(line([["{progress * 100}", 0], [0, 0]])).some((message) => message.includes("reads 'progress' outside a repeat block with a `period`"))) {
     fail("`progress` in a plain points coordinate is refused");
   }
-  const bound = (expression) => errors({ lumilang: 1, id: "t", root: { type: "box", height: { expr: expression } } });
+  const bound = (expression) => errors({ lumilang: 1, id: "t", root: { type: "box", height: `{${expression}}` } });
   for (const name of ["progress", "vw", "g.uptime", "tick", "i"]) if (!bound(`${name} * 2`).length) fail(`a bound height reading '${name}' is refused`);
   if (bound("level * 2").length || bound("constructor * 2").length) fail("a bound height reading a state key, even one named like an Object member, is not refused");
-  const at = (expr) => errors({ lumilang: 1, id: "t", root: { type: "box", children: [{ type: "label", text: "a", at: { x: { expr }, y: 0 } }] } });  // namecheck: ok fixture helper: the expression under test
-  if (!at("g.uptime").length || !at("tick").length || at("level").length) fail("`at` reads a state key and refuses `tick` (UI-55)");
+  const at = (expr) => errors({ lumilang: 1, id: "t", root: { type: "box", children: [{ type: "label", text: "a", at: { x: `{${expr}}`, y: 0 } }] } });  // namecheck: ok fixture helper: the expression under test
+  if (!at("g.uptime").length || at("level").length) fail("`at` reads a state key and refuses `g.uptime` (UI-55)");
 }
 
 /* lumilangnames.js groups names.json's words; a word it names is one the format defines. @req FMT-4 */
@@ -213,7 +217,7 @@ function testRouteRules() {
 function testMotionFeedback() {
   const flow = { type: "line", id: "p", width: "fill", height: 10, points: [[0, 5], [100, 5]],
     motion: { kind: "flow", value: { $: "watts", min: 0, max: 5000 } } };
-  const label = { type: "label", text: { $: "watts" } };
+  const label = { type: "label", text: "{watts}" };
   const run = (doc, strict = false) => problems((d, out) => fc.checkMotion(d, null, out, strict), doc);
   const base = { lumilang: 1, id: "m", root: { type: "col", children: [flow] } };
   const p = run(base);
@@ -258,18 +262,18 @@ function testShapesMax() {
 
 function testEachRules() {
   const doc = { lumilang: 1, id: "t", root: { type: "col", each: { $: "rooms", limit: 4 },
-    children: [{ type: "label", text: { $: ".name" } }, { type: "label", text: "second" }] } };
+    children: [{ type: "label", text: "{.name}" }, { type: "label", text: "second" }] } };
   if (!says(problems(fc.checkBindings, doc, { rooms: [{ name: "a" }] }), "it takes exactly one, the template for every item")) fail("an each container with two children is not a template");
   doc.root.children.pop();
   if (!says(problems(fc.checkBindings, doc, { rooms: 3 }), "which is not a list in the state")) fail("each over a state key that is not a list must be refused");
-  const stray = { lumilang: 1, id: "t", root: { type: "label", text: { $: ".name" } } };
+  const stray = { lumilang: 1, id: "t", root: { type: "label", text: "{.name}" } };
   if (!says(problems(fc.checkBindings, stray, {}), "reads the list item field '.name' outside an `each`")) fail("a `.field` binding outside an each reads nothing and must say so");
   const n = fc.countNodes(doc.root);
   if (n !== 5) fail(`budget counts template x max: expected 5, got ${n}`);
 }
 
 const repeatDoc = (count) => ({ lumilang: 1, id: "t", root: { type: "col", children: [
-  { type: "repeat", count, children: [{ type: "box", id: "slat", width: 10, height: { expr: "i * 10" } }] }] } });
+  { type: "repeat", count, children: [{ type: "box", id: "slat", width: 10, height: "{i * 10}" }] }] } });
 
 /* @req UI-51 */
 function testRepeatRules() {
@@ -296,7 +300,7 @@ function testRepeatRules() {
   const inEach = { lumilang: 1, id: "t", root: { type: "col", each: { $: "rows" }, children: [{ type: "row", children: [inner] }] } };
   if (!says(problems(fc.checkRepeat, inEach), "this repeat is inside an `each` list's template")) fail("a `repeat` inside an `each` row template must be refused by name");
   if (fc.countNodes(ok.root) !== 4) fail(`repeat budget counts template x count: expected 4, got ${fc.countNodes(ok.root)}`);
-  const outside = { lumilang: 1, id: "t", root: { type: "col", children: [{ type: "box", id: "b", width: 10, height: { expr: "i" } }] } };
+  const outside = { lumilang: 1, id: "t", root: { type: "col", children: [{ type: "box", id: "b", width: 10, height: "{i}" }] } };
   if (!kinds(problems(fc.checkExprs, outside)).has("schema")) fail("an h-expr referencing `i` outside any repeat must be refused");
   if (problems(fc.checkExprs, ok).length) fail(`an h-expr referencing \`i\` under a repeat must not be refused: ${JSON.stringify(problems(fc.checkExprs, ok))}`);
 }
@@ -325,7 +329,7 @@ function testPercentAndGrow() {
 
 /* @req UI-7: a bound number beside a sibling states its width and its decimals. */
 function testStableText() {
-  const num = { type: "label", text: { $: "sp" } };
+  const num = { type: "label", text: "{sp}" };
   const doc = { lumilang: 1, id: "t", root: { type: "box", drag: { x: { set: "sp", min: 16, max: 30, step: 0.5 } },
     children: [{ type: "row", children: [num, { type: "label", text: "°C" }] }] } };
   const p = () => problems(fc.checkStableText, doc);
@@ -333,18 +337,18 @@ function testStableText() {
   if (!says(p(), "this number's width changes with its value")) fail("a bound number beside a sibling with no reserve must warn");
   num.text = { $: "sp", min: 16, max: 30, step: 0.5 };
   if (p().length) fail("a binding stating min, max and step is stable and must not warn");
-  num.text = { $: "sp", step: 0.5 };
+  num.text = "{fixed(sp, 1)}";
   num.reserve = "30.0";
   if (p().length) fail("a label with a `reserve` must not warn");
   delete num.reserve;
   num.width = "12mm";
   if (p().length) fail("a label with a definite width must not warn");
-  doc.root = { type: "row", on: { tap: { set: { n: { expr: "n + 1" } } } },
-    children: [{ type: "label", text: { $: "n" } }, { type: "label", text: "x" }] };
+  doc.root = { type: "row", on: { tap: { set: { n: "{n + 1}" } } },
+    children: [{ type: "label", text: "{n}" }, { type: "label", text: "x" }] };
   if (!says(p(), "this number's width changes with its value")) fail("a key a `set` writes a number into is a bound number");
   // display-fleet#3217: a bound string, or a pick between two written strings, is just as free to
   // change width as a number - and nothing auto-reserves either the way a number's min/max does.
-  doc.root.children[0].text = { $: "name" };
+  doc.root.children[0].text = "{name}";
   if (!says(p(), "whose width is not held")) fail("a text nothing says is a number, before a sibling with no width or reserve, must warn");
   doc.root.children[0].reserve = "Ada Lindstrom";
   if (p().length) fail("the same string with a `reserve` must not warn");
@@ -353,7 +357,7 @@ function testStableText() {
   if (p().length) fail("a bound string with no sibling after it must not warn");
   doc.root.children.push({ type: "label", text: "x" });
 
-  doc.root.children[0].text = { $: "on", eq: 1, then: "Unlocked", else: "Slide to unlock" };
+  doc.root.children[0].text = "{on == 1 ? 'Unlocked' : 'Slide to unlock'}";
   if (!says(p(), "this text picks between 'Unlocked' and 'Slide to unlock'")) fail("a picked string before a sibling, with no width or reserve, must warn and name the longer branch");
   doc.root.children[0].width = "40mm";
   if (p().length) fail("the same pick with a definite width must not warn");
@@ -362,7 +366,7 @@ function testStableText() {
   // array it came from - a string or a pick inside one is not reachable by path, so it is left
   // unchecked, same as a repeat-expanded number already was (instrument_ais, instrument_radar).
   doc.root.children = [{ type: "label", text: "fixed" },
-    { type: "repeat", count: 2, binding: { line: { $: "near_txt" } }, children: [{ type: "label", text: { $: "line" } }] },
+    { type: "repeat", count: 2, binding: { line: { $: "near_txt" } }, children: [{ type: "label", text: "{line}" }] },
     { type: "label", text: "after" }];
   if (p().length) fail("a string binding inside a repeat's one child must not warn: not reachable by path");
 }
@@ -407,7 +411,7 @@ function testFontRoles() {
   if (problems(fc.checkFontRoles, doc).length) fail("digits and a decimal point are exactly what `display` carries");
   doc.root.children[0].text = "Kitchen 21.5";
   if (!says(problems(fc.checkFontRoles, doc), "those letters fall back to a small 14 px font")) fail("letters at `display` fall back to a 14 px face");
-  doc.root.children[0].text = { $: "reading" };
+  doc.root.children[0].text = "{reading}";
   if (problems(fc.checkFontRoles, doc).length) fail("a bound text is the server's; the check must not guess");
 }
 
@@ -451,30 +455,32 @@ function testCaseFiles() {
   const cases = (f) => json(`${HERE}/fixtures/${f}`);
   for (const c of cases("ease_cases.json")) {
     const found = problems(fc.checkSchema, c.doc);
-    if (!found.length) fc.checkEase(c.doc, found);
+    if (!found.length) fc.checkEase(low(c.doc), found);
     if (verdict(found, ["schema", "ease", "warn"]) !== c.expect) fail(`ease case '${c.name}': expected ${c.expect}: ${JSON.stringify(found)}`);
   }
   // @req UI-66 @req FMT-16
   for (const c of cases("while_cases.json")) {
-    const found = problems(fc.checkSchema, c.doc);
-    fc.checkRetiredMotion(c.doc, found);
-    fc.checkReaction(c.doc, found);
+    const doc = low(c.doc, c.state ?? null), found = refusals(c.doc, c.state ?? null);
+    fc.checkSchema(doc, found);
+    fc.checkRetiredMotion(doc, found);
+    fc.checkReaction(doc, found);
     if (!found.length) {
-      fc.checkExprs(c.doc, found);
-      fc.checkBindings(c.doc, c.state ?? null, found);
-      if (c.manifest) fc.checkCapability(c.doc, MANIFEST, found);
-      fc.checkWhile(c.doc, found, c.manifest ? MANIFEST : null);
+      fc.checkExprs(doc, found);
+      fc.checkBindings(doc, c.state ?? null, found);
+      if (c.manifest) fc.checkCapability(doc, MANIFEST, found);
+      fc.checkWhile(doc, found, c.manifest ? MANIFEST : null);
     }
     const order = ["schema", "reaction", "expr", "binding", "capability", "while", "warn"];
     if (verdict(found, order) !== c.expect) fail(`while case '${c.name}': expected ${c.expect}: ${JSON.stringify(found)}`);
   }
   for (const c of cases("geometry_cases.json")) {
     const found = problems(fc.checkSchema, c.doc);
-    if (!found.length) for (const f of [fc.checkLine, fc.checkExprs, fc.checkEase, fc.checkRepeat, fc.checkAt]) f(c.doc, found);
+    if (!found.length) for (const f of [fc.checkLine, fc.checkExprs, fc.checkEase, fc.checkRepeat, fc.checkAt]) f(low(c.doc), found);
     if (verdict(found, ["schema", "budget", "ease", "warn"]) !== c.expect) fail(`shape case '${c.name}': expected ${c.expect}: ${JSON.stringify(found)}`);
   }
   for (const c of cases("binding_cases.json")) {
-    const found = problems(fc.checkBindings, c.doc, c.state);
+    const found = refusals(c.doc, c.state);
+    fc.checkBindings(low(c.doc, c.state), c.state, found);
     if (verdict(found, ["binding"]) !== c.expect) fail(`binding case '${c.name}': expected ${c.expect}: ${JSON.stringify(found)}`);
   }
 }
@@ -500,12 +506,12 @@ function testNodeDispatchRefusesUnknownKind() {
 function testShorthandAndExpressionFlags() {
   const doc = { lumilang: 1, id: "s", root: { type: "col", children: [
     { type: "button", id: "go", text: "Go", on: { tap: "go.pressed" } },
-    { type: "label", text: "x", hidden: { expr: "n * 2 >= 4" } },
-    { type: "label", text: "y", disabled: { $: "n", ge: 1 } }] } };
+    { type: "label", text: "x", hidden: "{n * 2 >= 4}" },
+    { type: "label", text: "y", disabled: "{n >= 1}" }] } };
   const found = problems(fc.checkSchema, doc);
   if (found.length) fail(`the shorthand and expression flags are valid: ${JSON.stringify(found)}`);
   if (says(fc.check(doc, { manifest: MANIFEST }), "is an action this panel does not do")) fail("a string trigger is the emit action");
-  doc.root.children[1].hidden = { expr: "i > 1" };
+  doc.root.children[1].hidden = "{i > 1}";
   if (!kinds(problems(fc.checkExprs, doc)).has("schema")) fail("an expression flag reading `i` outside a repeat is refused");
 }
 
@@ -544,7 +550,7 @@ function testStates() {
   const old = { ...MANIFEST, states: ["pressed"] };
   if (!says(fc.check(good, { manifest: old }), "looks for the state 'checked', which this panel lacks", "capability")) fail("a state the device lacks is refused");
   // @req UI-56
-  const chk = doc({ while: [{ state: "pressed", color: "fg" }, { state: "checked", color: "accent" }] }, { checked: { $: "on", eq: 1 } });
+  const chk = doc({ while: [{ state: "pressed", color: "fg" }, { state: "checked", color: "accent" }] }, { checked: "{on == 1}" });
   if (fc.check(chk, { manifest: MANIFEST }).some((f) => f.severity === "error")) fail("a bound `checked` is sendable");
   const noChecked = { ...MANIFEST, features: MANIFEST.features.filter((f) => f !== "checked") };
   if (!says(fc.check(chk, { manifest: noChecked }), "this node uses checked, which this panel lacks", "capability")) fail("a device without `checked` refuses it");
@@ -552,24 +558,24 @@ function testStates() {
   if (!says(fc.check({ lumilang: 1, id: "s", root: { type: "slider", id: "s", checked: true, on: { change: "s.set" } } }), "has `checked` and an on.change action", "warn")) {
     fail("`checked` beside `on.change` warns");
   }
-  const frozen = fc.check({ lumilang: 1, id: "e", root: { type: "row", id: "r", checked: { expr: "tick % 2" } } });
-  if (!says(frozen, "the `checked` expression reads 'tick', which never changes here")) fail("a `checked` expression is checked like a `disabled` one");
+  const frozen = fc.check({ lumilang: 1, id: "e", root: { type: "row", id: "r", checked: "{g.uptime % 2}" } });
+  if (!says(frozen, "the `checked` expression reads 'g.uptime', which never changes here")) fail("a `checked` expression is checked like a `disabled` one");
   const older = { ...MANIFEST, style_keys: MANIFEST.style_keys.filter((k) => k !== "while") };
   if (!says(fc.check(good, { manifest: older }), "has `while` looks, which this panel does not play", "capability")) fail("a device without `while` is refused");
 }
 
 /* @req UI-66 - what motion can run at once, against motion.json's budget; nothing is a fixed count. */
 function testMotionBudget() {
-  const spin = { type: "label", text: "x", style: { font: "icon" }, while: [{ $: "on", rotate: 360, repeat: -1 }] };
+  const spin = { type: "label", text: "x", style: { font: "icon" }, while: [{ state: "{on}", rotate: 360, repeat: -1 }] };
   const col = (n) => ({ lumilang: 1, id: "b", root: { type: "col", children: Array.from({ length: n }, () => ({ ...spin })) } });
   const over = fc.check(col(12), { state: { on: 1 } });
   if (!says(over, "moving looks can run at once", "warn")) fail("twelve turning 24 px glyph layers pass the CPU budget");
   if (says(fc.check(col(7), { state: { on: 1 } }), "moving looks can run at once")) fail("seven are inside it");
-  const held = { type: "box", width: "5mm", height: "5mm", style: { "background-color": "surface-2" }, while: [{ $: "on", "background-color": "danger" }] };
+  const held = { type: "box", width: "5mm", height: "5mm", style: { "background-color": "surface-2" }, while: [{ state: "{on}", "background-color": "danger" }] };
   const many = { lumilang: 1, id: "m", root: { type: "col", children: Array.from({ length: 64 }, () => ({ ...held })) } };
   const found = fc.check(many, { state: { on: 1 } });
   if (found.some((f) => f.severity !== "info")) fail(`64 held looks cost nothing once on: ${JSON.stringify(found.slice(0, 3))}`);
-  const load = fc.motionLoad(col(3));
+  const load = fc.motionLoad(low(col(3)));
   if (load.loops !== 3 || Math.abs(load.cpu_pct - 3 * 5.08) > 0.01 || load.layer_bytes !== 3 * fc.layerBytes(24, 24)) {
     fail(`three 24 px glyph layers: 3 loops, 15.24% and 3 x ${fc.layerBytes(24, 24)} B: ${JSON.stringify(load)}`);
   }
@@ -590,7 +596,7 @@ function testLayerFits() {
   if (limit >= budget.colour.pool_bytes || limit > budget.colour.layer_bytes) fail("one layer's limit is a share of the pool and of all motion's");
   const warned = (doc, st = {}) => fc.check(doc, { state: st }).filter((f) => /^this look draws the node through .*off-screen copy.*, past \d+ KB: if memory is short/.test(f.message));
   const docOf = (n, classes = {}) => ({ lumilang: 1, id: "l", classes, root: { type: "col", id: "r", children: [n] } });
-  const box = (side, extra = {}) => ({ type: "box", id: "b", width: side, height: side, while: [{ $: "on", scale: 90 }], ...extra });
+  const box = (side, extra = {}) => ({ type: "box", id: "b", width: side, height: side, while: [{ state: "{on}", scale: 90 }], ...extra });
   let under = 1;
   while (fc.layerBytes(under + 1, under + 1) <= limit) under++;
   if (warned(docOf(box(under)), { on: 1 }).length) fail(`a ${under} px box's layer, at the limit, is not warned`);
@@ -604,14 +610,14 @@ function testLayerFits() {
   const hugs = { type: "row", id: "h", on: { tap: "h.go" }, while: [{ state: "pressed", scale: 96 }],
                  children: [{ type: "box", id: "a", width: 20, height: 20 }, { type: "box", id: "z", width: 20, height: 20 }] };
   if (warned(docOf(hugs)).length) fail("a row hugging two 20 px boxes is 40 x 20 px, and fits");
-  const bigClass = { big: { width: 300, height: 200, while: [{ $: "on", scale: 90 }] } };
+  const bigClass = { big: { width: 300, height: 200, while: [{ state: "{on}", scale: 90 }] } };
   if (!warned(docOf({ type: "box", id: "g", class: "big" }, bigClass), { on: 1 }).length) fail("a class-sized 300 x 200 px box's layer is warned");
-  if (!warned(docOf({ type: "box", id: "f", width: "fill", height: "50%", while: [{ $: "on", scale: 90 }] }), { on: 1 }).length) {
+  if (!warned(docOf({ type: "box", id: "f", width: "fill", height: "50%", while: [{ state: "{on}", scale: 90 }] }), { on: 1 }).length) {
     fail("a box `fill` and `%` size is layout-sized, and warned");
   }
   const tapped = { type: "box", id: "b", width: 100, height: 100, on: { tap: { emit: "b.go", scale: { to: 90 } } } };
   if (!warned(docOf(tapped)).length) fail("a tap's one-shot scale on a 100 px box draws a layer too big, and is warned");
-  if (warned(docOf(box(300, { while: [{ $: "on", opacity: 50 }] })), { on: 1 }).length) fail("opacity alone draws no layer in LVGL 9.6");
+  if (warned(docOf(box(300, { while: [{ state: "{on}", opacity: 50 }] })), { on: 1 }).length) fail("opacity alone draws no layer in LVGL 9.6");
 }
 
 /* @req UI-66 - the rules lumilang-tools#18's review asked for, each held to its verdict. */
@@ -635,24 +641,25 @@ function testWhileRules() {
   if (!kinds(fc.check(docOf(drag))).has("schema")) fail("a motion on `drag-end` is refused: only tap, hold and change carry one");
   if (!says(fc.check(docOf(node({ ...pressed, on: { tap: { rotate: 20 } } }))), "on.tap has a motion and no action", "schema")) fail("a tap with a motion and no action is refused");
   if (!says(fc.check(docOf(node({ while: [{ state: "pressed", duration: 100 }] }))), "this while entry changes nothing", "schema")) fail("a look-less entry is refused");
-  if (!says(fc.check(docOf(node({ while: [{ state: "pressed", $: "on", color: "fg" }] }))), "this while entry has 2 conditions, `state` and `$`", "schema")) {
-    fail("an entry with two conditions is refused in the document's words");
+  // old form on purpose: a second condition can only be written as an old `$` beside `state`, and that is refused (FMT-29)
+  if (!says(fc.check(docOf(node({ while: [{ state: "pressed", $: "on", color: "fg" }] }))), "this value is an object or a list", "old-value-form")) {
+    fail("an entry with a `$` beside its `state` is refused as an old form");
   }
   if (!says(fc.check(docOf(node({ while: [{ color: "fg" }] }))), "this while entry has no condition", "schema")) fail("an entry with none is refused in the document's words");
   // 3b: a screen built again on every change says so for its data looks, not for a pressed one (#1167 review 8)
   const list = (look) => ({ lumilang: 1, id: "l", root: { type: "col", scroll: "y", height: 100, each: { $: "rooms" },
     children: [node({ on: { tap: "b.go" }, while: [look] })] } });
   const rebuilt = "so every state change builds it again";
-  if (!says(fc.check(list({ $: ".on", color: "fg" }), { state: { rooms: [] } }), rebuilt, "info")) fail("an `each` screen's data look is reported as rebuilt per change");
+  if (!says(fc.check(list({ state: "{.on}", color: "fg" }), { state: { rooms: [] } }), rebuilt, "info")) fail("an `each` screen's data look is reported as rebuilt per change");
   if (says(fc.check(list({ state: "pressed", color: "fg" }), { state: { rooms: [] } }), rebuilt)) fail("a pressed look on an `each` screen is patched by LVGL, not reported");
-  const both = { ...list({ $: ".on", color: "fg" }), layers: [{ id: "m", root: { type: "label", text: "x" } }] };
+  const both = { ...list({ state: "{.on}", color: "fg" }), layers: [{ id: "m", root: { type: "label", text: "x" } }] };
   if (!says(fc.check(both, { state: { rooms: [] } }), "this screen has an `each` list and `layers`, so every state change builds it again")) fail("a screen with `each` and `layers` names both");
-  const unused = { ...list({ state: "pressed", color: "fg" }), classes: { k: { while: [{ $: "on", color: "fg" }] } } };
+  const unused = { ...list({ state: "pressed", color: "fg" }), classes: { k: { while: [{ state: "{on}", color: "fg" }] } } };
   if (says(fc.check(unused, { state: { rooms: [], on: 1 } }), rebuilt)) fail("a class no node uses is never built, so its data look is not reported");
   unused.root.children[0].class = "k";
   if (!says(fc.check(unused, { state: { rooms: [], on: 1 } }), rebuilt)) fail("a used class's data look is reported");
   // 4: a class's conditions are bindings
-  const cls = docOf(node({ class: "k" }), { k: { while: [{ $: "nope", color: "fg" }, { expr: "on > 1", color: "ok" }] } });
+  const cls = docOf(node({ class: "k" }), { k: { while: [{ state: "{nope}", color: "fg" }, { state: "{on > 1}", color: "ok" }] } });
   const bound = fc.check(cls, { state: { on: 1 } });
   if (!says(bound, "style 'k' reads 'nope' in while.0, which the state does not declare", "binding")) fail("a class's `while` `$` is checked against the declared state");
   if (says(bound, "state 'on' is declared and nothing reads it")) fail("a class's `while` `expr` binds its names");
@@ -662,14 +669,14 @@ function testWhileRules() {
     fail("a node's own entry on a state the device lacks is refused");
   }
   // 7: cost by the box, one layer per node, image and shape their own ways, watched changes counted
-  const big = docOf(node({ width: 200, height: 200, while: [{ $: "on", opacity: 40, rotate: 20, repeat: -1 }] }));
-  const load = fc.motionLoad(big);
+  const big = docOf(node({ width: 200, height: 200, while: [{ state: "{on}", opacity: 40, rotate: 20, repeat: -1 }] }));
+  const load = fc.motionLoad(low(big));
   if (load.loops !== 1 || load.layer_bytes !== fc.layerBytes(200, 200)) fail(`a 200 px box: one layer for two properties, sized by its box: ${JSON.stringify(load)}`);
-  const img = fc.motionLoad(docOf({ type: "image", src: "play", alt: "p", width: 24, height: 24, while: [{ $: "on", scale: 90, repeat: -1 }] }));
+  const img = fc.motionLoad(low(docOf({ type: "image", src: "play", alt: "p", width: 24, height: 24, while: [{ state: "{on}", scale: 90, repeat: -1 }] })));
   if (img.layer_bytes !== 0) fail(`an image scales by its own transform, no layer: ${JSON.stringify(img)}`);
-  const ch = fc.motionLoad(docOf(node({ width: 24, height: 24, on: { change: { $: "v", opacity: 40 } } })));
+  const ch = fc.motionLoad(low(docOf(node({ width: 24, height: 24, on: { change: { $: "v", opacity: 40 } } }))));
   if (ch.loops !== 1) fail(`a watched change's motion counts: ${JSON.stringify(ch)}`);
-  if (says(fc.check(docOf(node({ width: 24, height: 24, while: [{ $: "on", opacity: 40, repeat: -1 }] })), { state: { on: 1 }, manifest: { ...MANIFEST, display: "grey" } }), "moving looks can run at once")) {
+  if (says(fc.check(docOf(node({ width: 24, height: 24, while: [{ state: "{on}", opacity: 40, repeat: -1 }] })), { state: { on: 1 }, manifest: { ...MANIFEST, display: "grey" } }), "moving looks can run at once")) {
     fail("a class that does not animate has no motion budget");
   }
   // 8: `from` in a one-shot is read
@@ -678,8 +685,8 @@ function testWhileRules() {
   }
   // 9: warned only where lumilang-format folds, an expression by its tokens
   const twice = (a, b) => fc.check(docOf(node({ while: [a, b] })), { state: { on: 1 } });
-  if (!says(twice({ expr: "on+1", color: "fg" }, { expr: "on + 1", "border-color": "warn" }), "they act as one, the later keys winning")) fail("spacing is no part of an expr condition");
-  if (says(twice({ $: "on", color: "fg", repeat: 2 }, { $: "on", "border-color": "warn" }), "they act as one, the later keys winning")) fail("a held and a repeating entry are not folded, so not warned");
+  if (!says(twice({ state: "{on+1}", color: "fg" }, { state: "{on + 1}", "border-color": "warn" }), "they act as one, the later keys winning")) fail("spacing is no part of an expr condition");
+  if (says(twice({ state: "{on}", color: "fg", repeat: 2 }, { state: "{on}", "border-color": "warn" }), "they act as one, the later keys winning")) fail("a held and a repeating entry are not folded, so not warned");
 }
 
 function testModels() {
@@ -722,7 +729,7 @@ function testDragRules() {
   refused(doc(ring({ inner: "3cm" })), "schema", "an inner that is not a length");
   const cap = /#define LUMILANG_FAST_ENTRIES (\d+)/.exec(read(`${ROOT}/lumilang/engine/lumilang_prop.inc`))?.[1];
   if (Number(cap) !== fc.FAST_PATCH_ENTRIES) fail(`lumilangcheck's table (${fc.FAST_PATCH_ENTRIES}) is the device's (${cap})`);
-  const labels = (n) => ({ type: "col", children: [slider(x), ...Array.from({ length: n }, () => ({ type: "label", text: { $: "t" } }))] });
+  const labels = (n) => ({ type: "col", children: [slider(x), ...Array.from({ length: n }, () => ({ type: "label", text: "{t}" }))] });
   const table = (n) => fc.check(doc(labels(n))).find((f) => /state-bound properties/.test(f.message));
   if (table(48)) fail("a screen of 48 bound properties gets no note");
   const note = table(49);
@@ -769,12 +776,12 @@ function testPressTrackRules() {
   refused(doc({ type: "box", id: "x", drag: { start: "press" } }), "schema", "a drag with neither a part nor pressed");
   const hid = (hidden, size = {}) => all(doc({ type: "col", ...size, children: [scrub({}), { type: "label", text: "Humidity", hidden }] }))
     .some((f) => f.severity === "warning" && f.rule === "drag" && /^`hidden` reads '\w+', which a drag writes, and nothing around it has a size of its own: the change waits until the finger lifts$/.test(f.message));
-  if (!hid({ $: "down", eq: 1 }) || !hid({ expr: "hr < 0" })) fail("a hidden that reads a key a finger writes is warned");
-  if (hid({ $: "other", eq: 1 })) fail("a hidden that reads another key is not warned");
-  if (hid({ $: "down", eq: 1 }, { width: "40mm", height: "30mm" })) fail("a drag's sibling in a box of fixed width and height is rebuilt in place: no warning");
+  if (!hid("{down == 1}") || !hid("{hr < 0}")) fail("a hidden that reads a key a finger writes is warned");
+  if (hid("{other == 1}")) fail("a hidden that reads another key is not warned");
+  if (hid("{down == 1}", { width: "40mm", height: "30mm" })) fail("a drag's sibling in a box of fixed width and height is rebuilt in place: no warning");
   const picked = (node) => all(doc({ type: "col", children: [scrub({}), node] }))
     .some((f) => f.severity === "warning" && f.rule === "drag" && /^`class` reads 'hr', which a drag writes, and nothing around it has a size of its own/.test(f.message));
-  const cls = ["c", { expr: "round(hr) == 3", then: "on" }];
+  const cls = "c {round(hr) == 3 ? 'on' : ''}";
   if (!picked({ type: "box", class: cls })) fail("a class picked by a key a finger writes is warned outside shapes");
   if (picked({ type: "shapes", children: [{ type: "box", class: cls, at: [50, 50], width: 4, height: 4 }] })) fail("inside shapes a picked class patches: no warning");
   const box = (drag, on = {}) => doc({ type: "box", id: "s", width: "40mm", height: "8mm", on, drag });
@@ -783,7 +790,7 @@ function testPressTrackRules() {
   ok(box({ x: part({ rest: 0 }), release: "spring" }), "a spring with a rest");
   ok(box({ x: { ...part(), set: "jx", rest: 0 }, y: { ...part(), set: "jy", rest: 0 }, start: "press", release: "spring" }), "a joystick");
   ok(box({ x: part({ threshold: 90, rest: 0 }), past: "armed", release: "spring" }, { threshold: "door.open" }), "a slide-to-confirm");
-  ok(box({ x: part({ threshold: 50 }), release: "restore" }, { threshold: { set: { n: { expr: "n + 1" } }, emit: "count" } }), "a threshold's set and emit");
+  ok(box({ x: part({ threshold: 50 }), release: "restore" }, { threshold: { set: { n: "{n + 1}" }, emit: "count" } }), "a threshold's set and emit");
   ok(box({ mode: "relative", x: part({ cyclic: true }), release: "fling" }, { "drag-end": "s.set" }), "a fling that reports where it lands");
   refused(box({ x: part({ rest: 0 }) }), "drag", "rest without release: spring");
   refused(box({ x: part({ rest: 200 }), release: "spring" }), "drag", "a rest outside the range");
@@ -803,18 +810,18 @@ function testPressTrackRules() {
 function testSetRules() {
   const btn = (tap) => ({ lumilang: 1, id: "s", root: { type: "box", id: "up", style: { while: [{ state: "pressed", "background-color": "surface-3" }] }, on: { tap } } });
   const found = (tap) => fc.check(btn(tap), { manifest: MANIFEST, state: { sp: 20 } }).filter((f) => f.severity === "error");
-  const step = { set: { sp: { expr: "clamp(sp + 0.5, 16, 30)" } }, emit: "heat.setpoint" };
+  const step = { set: { sp: "{clamp(sp + 0.5, 16, 30)}" }, emit: "heat.setpoint" };
   if (found(step).length) fail(`a set expression with an emit beside it is sendable: ${JSON.stringify(found(step))}`);
   if (!found({ set: { sp: 1 }, nav: "other" }).length) fail("set beside nav is refused");
-  if (!found({ set: { sp: { expr: "sp +" } } }).length) fail("a set expression that does not compile is refused");
-  if (!found({ set: { sp: { expr: "sp + i" } } }).some((f) => /this `set` reads 'i', which has no value at the tap/.test(f.message))) fail("a set expression reading `i` is refused");
+  if (!found({ set: { sp: "{sp +}" } }).length) fail("a set expression that does not compile is refused");
+  if (!found({ set: { sp: "{sp + i}" } }).some((f) => /this `set` reads 'i', which has no value at the tap/.test(f.message))) fail("a set expression reading `i` is refused");
 }
 
 /* @req UI-58 */
 function testComponentRules() {
   const strip = { params: { label: null, top: 100 }, root: { type: "col", children: [
     { type: "label", id: "name", text: { param: "label" } },
-    { type: "box", id: "bar", width: "fill", height: { expr: "gain / top * 100%" } }] } };
+    { type: "box", id: "bar", width: "fill", height: "{gain / top * 100%}" }] } };
   const doc = (root, comps = { strip }) => ({ lumilang: 1, id: "c", components: comps, root });
   const use = (extra = {}) => ({ type: "strip", id: "ch1", label: "CH 1", ...extra });
   const errors = (document) => fc.check(document, { manifest: MANIFEST }).filter((finding) => finding.severity === "error");
@@ -832,8 +839,8 @@ function testComponentRules() {
   refused(doc({ type: "col", each: { $: "rows" }, children: [use()] }), "this component instance is an `each` template", "an instance as an each template");
   refused(doc({ type: "row", children: [{ type: "repeat", count: 2, children: [{ type: "col", children: [{ type: "repeat", count: 2, children: [use()] }] }] }] }),
     "this repeat is inside another repeat", "a repeat of an instance inside a repeat");
-  refused(doc({ type: "label", text: { $: "/master" } }), "'/master' starts with /, outside any component", "/key outside a component");
-  if (!errors({ lumilang: 1, id: "p", root: { type: "label", text: { $: "/master" } } }).length) fail("refused: /key in a document without components");
+  refused(doc({ type: "label", text: "{/master}" }), "'/master' starts with /, outside any component", "/key outside a component");
+  if (!errors({ lumilang: 1, id: "p", root: { type: "label", text: "{/master}" } }).length) fail("refused: /key in a document without components");
   refused(doc({ type: "label", text: { param: "label" } }), "`param` is used outside a component", "param outside a component");
   refused(doc(use(), { strip: { ...strip, root: { ...strip.root, children: [{ type: "label", text: { param: "nope" } }] } } }),
     "has no parameter `nope`", "a param the component does not declare");
@@ -920,8 +927,8 @@ function testImageRules() {
   const doc = (img) => ({ lumilang: 1, id: "img", root: { type: "row", children: [{ type: "image", alt: "Art", ...img }] } });
   const RGB565 = { data: "GRIAAAIAAgAEAAAAAAAAAAAAAAA=" }, ARGB8888 = { data: "GRAAAAIAAgAIAAAAAAAAAAAAAAAAAAAAAAAAAA==" };
   const accepted = [{ src: "play", tint: "accent" }, { src: RGB565, fit: "cover", radius: "1mm" }, { src: { $: "art" } },
-    { src: `sha256:${"0".repeat(64)}`, width: 120, height: 120 }, { src: "play", tint: { $: "t" } },
-    { src: "play", tint: { $: "on", eq: 1, then: "light", else: "muted" } }, { src: "play", tint: { expr: "on > 0", then: "light" } }];
+    { src: `sha256:${"0".repeat(64)}`, width: 120, height: 120 }, { src: "play", tint: "{t}" },
+    { src: "play", tint: "{on == 1 ? 'light' : 'muted'}" }, { src: "play", tint: "{on > 0 ? 'light' : ''}" }];
   for (const img of accepted) {
     const found = fc.check(doc(img), { manifest: MANIFEST }).filter((f) => f.severity === "error");
     if (found.length) fail(`image ${JSON.stringify(img)} is refused: ${found.map(fc.line).join("; ")}`);
@@ -936,7 +943,7 @@ function testImageRules() {
   refused({ src: RGB565, tint: "accent" }, "`tint` is set on a RGB565 image: only an A8 (alpha-only) image takes a tint", "image", "`tint` on RGB565");
   refused({ src: { data: "bm90IGFuIGltYWdlIGF0IGFsbA==" } }, "`data` is not a panel image file in base64", "image", "data that is no LVGL image");
   refused({ src: "sha256:ABC" }, "this `sha256:` source is not 64 lower-case hex digits", "image", "a malformed hash");
-  if (!kinds(fc.check(doc({ src: "play", tint: { $: "on", then: "lite" } }), { manifest: MANIFEST })).has("schema")) {
+  if (!kinds(fc.check(doc({ src: "play", tint: "{on ? 'lite' : ''}" }), { manifest: MANIFEST })).has("schema")) {
     fail("refused: a condition's unknown token");
   }
   const classed = (style) => ({ ...doc({ src: "play", class: "ic" }), classes: { ic: style } });
@@ -1016,7 +1023,7 @@ function testAtBoxClassSize() {
 
 /* #1142: an `expr` where only `$` or a pick is taken says so, not that `$` is missing. */
 function testBareExpr() {
-  const doc = { lumilang: 1, id: "t", root: { type: "label", text: { expr: "on ? 'On' : 'Off'" } } };
+  const doc = { lumilang: 1, id: "t", root: { type: "label", text: { expr: "on ? 'On' : 'Off'" } } };   // old form on purpose: what the schema says of it
   const found = problems(fc.checkSchema, doc);
   if (!says(found, "a bare `expr` is not computed here", "schema") || found.some((f) => f.data?.code === "required" && f.data.name === "$")) fail(`a bare expr: ${JSON.stringify(found)}`);
 }
@@ -1067,7 +1074,7 @@ function testHitShapes() {
     "hit piece 0 has 9 points, outside 3 to 8", "nine vertices");
   refused(Array.from({ length: 9 }, () => rect(0, 0, 10, 10)), "`hit` has 9 pieces, outside 1 to 8", "nine pieces");
   refused([], "`hit` has 0 pieces, outside 1 to 8", "no pieces");
-  schemaRefused({ shape: "poly", points: [[0, 0], [100, 0], [{ expr: "x" }, 100]] }, "an expression coordinate");
+  schemaRefused({ shape: "poly", points: [[0, 0], [100, 0], ["{x}", 100]] }, "an expression coordinate");
   refused({ shape: "poly", points: [[0, 0], [100, 0], [250, 100]] }, "-100 to 200", "a coordinate out of range");
   schemaRefused({ shape: "poly", points: [[0, 0], ["10mm", 0], [50, 100]] }, "a unit");
   schemaRefused({ shape: "poly", points: [{ radius: 40, angle: 0 }, { radius: 40, angle: 120 }, { radius: 40, angle: 240 }] }, "a polar point");
@@ -1142,10 +1149,11 @@ function testPoolBudget() {
   for (const [col, fcBudget] of [[0, fc.BUDGET_BYTES], [1, fc.BUDGET_BYTES_64]]) {
     const want = { node_max: pair(h, "LUMILANG_NODE_BYTES_MAX")[col], screen: pair(h, "LUMILANG_SCREEN_BYTES")[col],
       reserve: def(h, "LUMILANG_POOL_RESERVE"), grid_cell: def(inc, "LUMILANG_GRID_CELL_BYTES"),
-      binding_text: Number((/lumiv_ok\(text\) \? (\d+) : 0/.exec(inc) || [])[1]),
-      expr_text: def(inc, "LUMILANG_TEXT_EXPRESSION_BYTES"), list_text_max: def(inc, "LUMILANG_TEXT_LIST_MAX_BYTES"),
+      text_key: def(inc, "LUMILANG_TEXT_KEY_BYTES"),
+      expr_text: def(inc, "LUMILANG_TEXT_EXPRESSION_BYTES"), text_template_max: def(inc, "LUMILANG_TEXT_TEMPLATE_MAX_BYTES"),
       at: pair(inc, "LUMILANG_AT_BYTES")[col], at_box: pair(inc, "LUMILANG_AT_BOX_BYTES")[col], fill: pair(inc, "LUMILANG_FILL_BYTES")[col],
-      shadow: pair(inc, "LUMILANG_SHADOW_BYTES")[col] };
+      shadow: pair(inc, "LUMILANG_SHADOW_BYTES")[col], action: pair(inc, "LUMILANG_ACTION_BYTES")[col],
+      hit_items: pair(inc, "LUMILANG_HIT_ITEMS_BYTES")[col] };
     if (JSON.stringify(fcBudget) !== JSON.stringify(want)) fail(`BUDGET_BYTES[${col}] ${JSON.stringify(fcBudget)} != the panel's ${JSON.stringify(want)}`);
   }
   const tables = [{}, {}], body = /static size_t node_bytes\(int t\)\s*\{([\s\S]*?)\n\}/.exec(inc)[1];
@@ -1177,7 +1185,7 @@ function testPoolBudget() {
   if (bytes({ type: "label", text: "a\nb°" }) !== fc.BUDGET_BYTES.screen + fc.NODE_BYTES.label + 11) fail("a label's text is not charged as sent, escapes included");
   // #1445: three pages on one key, 1/3/2 spacers, are charged the dearest - test_lumilang_algo.c's
   // pages_are_charged_the_dearest() holds the 64-bit host to the same 2,496 B (512 + 416 + 416 + 3 x 384).
-  const pg = (n, k) => ({ type: "col", hidden: { expr: `page != ${n}` }, children: Array.from({ length: k }, () => ({ type: "spacer" })) });
+  const pg = (n, k) => ({ type: "col", hidden: `{page != ${n}}`, children: Array.from({ length: k }, () => ({ type: "spacer" })) });
   const pages = { type: "col", children: [pg(0, 1), pg(1, 3), pg(2, 2)] };
   if (bytes(pages, undefined, { pointer_bytes: 8 }) !== 2496) fail("pages on one key are not charged their dearest, as the panel charges them");
   if (bytes(pages) !== fc.BUDGET_BYTES.screen + 2 * fc.NODE_BYTES.col + 3 * fc.NODE_BYTES.spacer) fail("a board's manifest is not charged the 32-bit table");
@@ -1190,7 +1198,7 @@ function testPoolBudget() {
   if (kids({ ...held, when: { wide: { at: [50, 50] } } }) - kids(held) !== B.at + B.at_box) fail("a size class's `at` is not charged");
   if (kids({ ...held, at: [0, 0] }, { ...held, at: [9, 9] }) - kids(held, held) !== 2 * B.at + B.at_box) fail("a box's record is charged more than once");
   if (kids({ ...held, width: "50.5%" }) - kids({ ...held, width: "50%" }) !== B.at_box) fail("a fractional size is not charged its box's hook alone");
-  if (kids({ ...held, width: { expr: "50.5%" } }) - kids({ ...held, width: "50%" }) !== B.at_box) fail("a bound percent is not charged its box's hook");
+  if (kids({ ...held, width: "{50.5%}" }) - kids({ ...held, width: "50%" }) !== B.at_box) fail("a bound percent is not charged its box's hook");
   if (kids({ ...held, width: "50.5%", at: [0, 0] }) !== kids({ ...held, width: "50%", at: [0, 0] })) fail("a placed fractional size pays its box's hook twice");
 }
 

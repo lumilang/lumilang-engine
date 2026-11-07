@@ -11,6 +11,7 @@ import _readings as readings  # noqa: E402
 from _geo import (Sink, cuboid, solid, cylinder, sphere, lit, mix, proj, P, pct, clip,
                  ground_shadow, wall_shadow_y, box_pts, ellipse_pts, point_at, arrow3, offset2, shadow_of,
                  seg_normal, SHADE_TINT)  # noqa: E402
+from _values import calc, read  # noqa: E402
 
 
 
@@ -70,9 +71,9 @@ fit([(0, 0, 0), (SX, 0, 0), (0, SY, -ST), (SX, SY, -ST), (HX0 - OVH, HYM, HZR), 
     (84, 8, 472, 300))
 
 # ------------------------------------------------------------------ state expressions (hidden = true hides)
-EV_CAR = {"$": "ev_present", "eq": 0}
-EV_NOCAR = {"$": "ev_present", "eq": 1}
-EV_PLUG = {"expr": "ev_present * ev_plugged < 1"}
+EV_CAR = read("ev_present", eq=0)
+EV_NOCAR = read("ev_present", eq=1)
+EV_PLUG = calc("ev_present * ev_plugged < 1")
 def weights(key):
     """Hidden expressions for thin (<2 kW), medium (<6 kW) and thick (>=6) strokes; all hide at ~0."""
     return [("t", f"({key} < 0.05) + ({key} >= 2)"), ("m", f"({key} < 2) + ({key} >= 6)"), ("k", f"{key} < 6")]
@@ -133,7 +134,7 @@ def flow(s, path, key, fk, heads=(0.55,), walls=None, gate=None, reverse=False):
     under them (wall or ground), pointing along the path (or against it with reverse)."""
     core, rim = F[fk]
     for wk, expr in weights(key):
-        hid = {"expr": f"({expr})" + (f" + ({gate})" if gate else "")}
+        hid = calc(f"({expr})" + (f" + ({gate})" if gate else ""))
         tube(s, path, core, rim, WPX[wk], hid)
         L, Wd = AHD[wk]
         for f in heads:
@@ -397,7 +398,7 @@ def battery(s, sil):
         za, zb = 0.3 + i * 0.22, 0.3 + i * 0.22 + 0.15
         xa, xb = x0 + 0.2, x1 - 0.2
         s.face([(xa, y1, za), (xb, y1, za), (xb, y1, zb), (xa, y1, zb)], mix(lit(BAT, (0, 1, 0)), SHADE_TINT, 0.35))
-        s.face([(xa, y1, za), (xb, y1, za), (xb, y1, zb), (xa, y1, zb)], "#f4fff9", {"expr": f"bat_pct < {i * 20 + 10}"})
+        s.face([(xa, y1, za), (xb, y1, za), (xb, y1, zb), (xa, y1, zb)], "#f4fff9", calc(f"bat_pct < {i * 20 + 10}"))
 
 def heatpump(s, sil, on_hidden=None):
     x0, x1, y0, y1, z0, z1 = HPB
@@ -471,9 +472,9 @@ def wallbox(s, sil):
     cuboid(s, x0, x1, y0, y1, z0, z1, SIL if sil else WB, bevel=True)
     if not sil:
         s.face([(x0 + 0.15, y1, z1 - 0.35), (x1 - 0.15, y1, z1 - 0.35), (x1 - 0.15, y1, z1 - 0.2), (x0 + 0.15, y1, z1 - 0.2)], "#56b6ff",
-               {"expr": "ev_present * ev_plugged * ev_kw < 0.05"})
+               calc("ev_present * ev_plugged * ev_kw < 0.05"))
         s.face([(x0 + 0.15, y1, z1 - 0.35), (x1 - 0.15, y1, z1 - 0.35), (x1 - 0.15, y1, z1 - 0.2), (x0 + 0.15, y1, z1 - 0.2)], "#8a939c",
-               {"expr": "ev_present * ev_plugged * ev_kw >= 0.05"})
+               calc("ev_present * ev_plugged * ev_kw >= 0.05"))
 
 # ------------------------------------------------------------------ flow paths (3D)
 INV_C = ((INVB[0] + INVB[1]) / 2, INVB[3], (INVB[4] + INVB[5]) / 2)
@@ -523,7 +524,7 @@ def heat_group():
     solar(s, True)
     # floors that are heating glow warm (wall bands + windows), others stay cool
     for zk, za, zb in (("z1_on", 0.0, FL), ("z2_on", FL, HZ)):
-        hid = {"$": zk, "eq": 0}
+        hid = read(zk, eq=0)
         s.face([(HX0, HY1, za), (HX1, HY1, za), (HX1, HY1, zb), (HX0, HY1, zb)], mix(lit(WALL, (0, 1, 0)), WARM_WALL, 0.55), hid)
         s.face([(HX1, HY0, za), (HX1, HY1, za), (HX1, HY1, zb), (HX1, HY0, zb)], mix(lit(WALL, (1, 0, 0)), WARM_WALL, 0.35), hid)
         glass = WARM_GLASS
@@ -545,7 +546,7 @@ def heat_group():
     gate1, gate2 = "(z1_on < 1) + (hp_on < 1)", "(z2_on < 1) + (hp_on < 1)"
     flow(s, Z1_PATH, "hp_kw", "heat", heads=(0.3, 0.9), walls={1: WALL_X, 2: WALL_X}, gate=gate1)
     flow(s, Z2_PATH, "hp_kw", "heat", heads=(0.3, 0.93), walls={1: WALL_X, 2: WALL_X}, gate=gate2)
-    heatpump(s, False, {"$": "hp_on", "eq": 0})
+    heatpump(s, False, read("hp_on", eq=0))
     tank(s, False)
     conduit(s, DHW_PATH, 3)
     flow(s, DHW_PATH, "hp_kw", "dhw", heads=(0.45,), gate="(dhw_on < 1) + (hp_on < 1)")
@@ -578,9 +579,9 @@ def main():
                         "children": sink.items[i:i + _art.SHAPES_MAX]})
         return out
     e_labels, h_labels, header = readings.build(CLASSES, globals(), en, ht)
-    energy = {"type": "box", "id": "energy", "width": "100%", "height": "100%", "at": [50, 50], "hidden": {"$": "view", "eq": 1},
+    energy = {"type": "box", "id": "energy", "width": "100%", "height": "100%", "at": [50, 50], "hidden": read("view", eq=1),
               "children": shp("e_geo", en) + e_labels}
-    heat = {"type": "box", "id": "heat", "width": "100%", "height": "100%", "at": [50, 50], "hidden": {"$": "view", "eq": 0},
+    heat = {"type": "box", "id": "heat", "width": "100%", "height": "100%", "at": [50, 50], "hidden": read("view", eq=0),
             "children": shp("h_geo", ht) + h_labels}
     doc = {
         "lumilang": 1, "id": "diorama_house", "classes": CLASSES,

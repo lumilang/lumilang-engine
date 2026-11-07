@@ -80,17 +80,10 @@
             "children": [
               {
                 "type": "box",
-                "class": {
-                  "expr": "rand(i * 7 + 3) < 0.5",
-                  "then": "cloud_dim",
-                  "else": "cloud_pale"
-                },
-                "at": {
-                  "x": { "expr": "10 + 80 * rand(i * 11 + 3)" },
-                  "y": { "expr": "10 + 80 * rand(i * 17 + 3)" }
-                },
-                "width": { "expr": "(30 + 50 * rand(i * 23 + 3)) * 1%" },
-                "height": { "expr": "(30 + 50 * rand(i * 23 + 3)) * 1%" }
+                "class": "{rand(i * 7 + 3) < 0.5 ? 'cloud_dim' : 'cloud_pale'}",
+                "at": { "x": "{10 + 80 * rand(i * 11 + 3)}", "y": "{10 + 80 * rand(i * 17 + 3)}" },
+                "width": "{(30 + 50 * rand(i * 23 + 3)) * 1%}",
+                "height": "{(30 + 50 * rand(i * 23 + 3)) * 1%}"
               }
             ]
           },
@@ -1517,7 +1510,7 @@
                   {
                     "type": "label",
                     "class": "cap",
-                    "text": { "expr": "sp > room", "then": "Heating", "else": "Holding" },
+                    "text": "{sp > room ? 'Heating' : 'Holding'}",
                     "reserve": "Heating"
                   },
                   {
@@ -1627,7 +1620,7 @@
                   }
                 ],
                 "id": "down",
-                "on": { "tap": { "set": { "sp": { "expr": "clamp(sp - 0.5, 16, 28)" } } } }
+                "on": { "tap": { "set": { "sp": "{clamp(sp - 0.5, 16, 28)}" } } }
               },
               {
                 "type": "box",
@@ -1683,7 +1676,7 @@
                   }
                 ],
                 "id": "up",
-                "on": { "tap": { "set": { "sp": { "expr": "clamp(sp + 0.5, 16, 28)" } } } }
+                "on": { "tap": { "set": { "sp": "{clamp(sp + 0.5, 16, 28)}" } } }
               }
             ]
           }

@@ -31,7 +31,7 @@ const line = (cls, pts) => ({ type: "line", class: cls, points: pts });
 // A box is an ellipse or rounded rectangle by its class; sizes are whole percents.
 const blob = (cls, cx, cy, w, h, extra) => ({ type: "box", class: cls, at: [r2(cx), r2(cy)], width: `${Math.max(1, Math.round(w))}%`, height: `${Math.max(1, Math.round(h))}%`, ...(extra || {}) });
 // A class that depends on a lamp: `on` while it is 1, `off` otherwise.
-const lit = (key, on, off) => [{ $: key, eq: 1, then: on, else: off }];
+const lit = (key, on, off) => [`{${key} == 1 ? '${on}' : '${off}'}`];
 
 // ---- the room: ceiling, walls, floor ----
 function shell(S) {
@@ -81,8 +81,8 @@ function door(S) {
 // A roller blind over opening `b`: the cloth grows from the roller at the top by `key` percent; `y` is an expression of the state.
 function blind(S, key, b, roll) {
   const k = r2((b.y1 - b.y0) / 100), edge = `${b.y0} + ${key} * ${k}`;
-  S.push(poly("cloth", [[b.x0, b.y0], [b.x1, b.y0], { x: b.x1, y: { expr: edge } }, { x: b.x0, y: { expr: edge } }]));
-  S.push(line("rail", [{ x: b.x0, y: { expr: edge } }, { x: b.x1, y: { expr: edge } }]));
+  S.push(poly("cloth", [[b.x0, b.y0], [b.x1, b.y0], { x: b.x1, y: `{${edge}}` }, { x: b.x0, y: `{${edge}}` }]));
+  S.push(line("rail", [{ x: b.x0, y: `{${edge}}` }, { x: b.x1, y: `{${edge}}` }]));
   S.push(rect("roller", b.x0 - 0.6, roll - 1.2, b.x1 + 0.6, roll + 0.4));
 }
 
@@ -134,8 +134,8 @@ function foreground(S) {
 // One pendant lamp: its glow (hidden while off), cord, wire cage and bulb; returns its tap box.
 function pendant(S, i, L) {
   const key = `lamp${i + 1}`, x = L.x, t = L.top, h = 13, w = 4.2;
-  S.push(blob("glow_far", x, t + 7, 22, 34, { hidden: { $: key, eq: 0 } }));
-  S.push(blob("glow_near", x, t + 8, 11, 17, { hidden: { $: key, eq: 0 } }));
+  S.push(blob("glow_far", x, t + 7, 22, 34, { hidden: `{${key} == 0}` }));
+  S.push(blob("glow_near", x, t + 8, 11, 17, { hidden: `{${key} == 0}` }));
   S.push(line("cord", [[x, 0], [x, t]]));
   S.push(poly(lit(key, "cage_on", "cage_off"), [[x - 1, t], [x + 1, t], [x + w, t + h * 0.55], [x, t + h], [x - w, t + h * 0.55]]));
   S.push(line(lit(key, "wire_on", "wire_off"), [[x - w, t + h * 0.55], [x, t + 1], [x + w, t + h * 0.55]]));

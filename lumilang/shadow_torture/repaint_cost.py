@@ -22,6 +22,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from generate import CARD, INK, PAGE  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+from lumilangvalues import calc, pick, read, template  # noqa: E402
 
 COMPARE = "lumilangcompare"   # the repo tool that runs a document under QEMU; named without its suffix so CI, which never runs this file, does not count it a read
 FRAME = 2_500_000   # instructions in a frame at 30 fps (an assumption: MEASURING.md)
@@ -38,15 +40,15 @@ LAYERS = ((3, 12), (7, 8), (11, 5))   # a stacked shadow's boxes: grown by, opac
 
 def at_share(left, width, whole):
     """`at` for a node whose left edge is `left` and size `width` (both px expressions in strings): its centre as a share of `whole`."""
-    return {"expr": f"(({left}) + ({width}) / 2) * 100 / {whole}"}
+    return calc(f"(({left}) + ({width}) / 2) * 100 / {whole}")
 
 
 def card_node(name, left, top, mover, size=CARD_SIZE, grown=0, layer=None):
     """A box: where it stands (px, expressions when it is the mover, which follows x and y), its size (which follows w), its class."""
     moving_x, moving_y, growing = (" + x", " + y", " + w") if mover else ("", "", "")
     width = f"{size}{growing}"
-    node = {"type": "box", "id": name, "class": name, "width": {"expr": f"{width} + {2 * grown}"} if mover else size + 2 * grown,
-            "height": {"expr": f"{width} + {2 * grown}"} if mover else size + 2 * grown,
+    node = {"type": "box", "id": name, "class": name, "width": calc(f"{width} + {2 * grown}") if mover else size + 2 * grown,
+            "height": calc(f"{width} + {2 * grown}") if mover else size + 2 * grown,
             "at": [at_share(f"{left - grown}{moving_x}", f"{width} + {2 * grown}", SIZE), at_share(f"{top - grown + (BASE['y'] if layer else 0)}{moving_y}", f"{width} + {2 * grown}", SIZE)]}
     return node
 
@@ -65,7 +67,7 @@ def classes_for(kind, name, colour, mover, radius=14, blur=10):
 
 def picker(name):
     """The class list of the mover: its own, or a variant by `mode` 1 (blur), 2 (opacity), 3 (colour)."""
-    return [{"$": "mode", "eq": 1, "then": f"{name}_blur", "else": [{"$": "mode", "eq": 2, "then": f"{name}_opac", "else": [{"$": "mode", "eq": 3, "then": f"{name}_col", "else": name}]}]}]
+    return pick(read("mode", eq=1), f"{name}_blur", template(pick(read("mode", eq=2), f"{name}_opac", template(pick(read("mode", eq=3), f"{name}_col", name)))))
 
 
 def document(kind, cards, mover, blur=10):
@@ -82,7 +84,7 @@ def document(kind, cards, mover, blur=10):
         classes.update(classes_for(kind, name, colour, moves, blur=blur))
         kids.append({**card_node(name, left, top, moves), "class": picker(name) if moves and kind != "stacked" else name})
     classes["clock"] = {"color": "#e8ecf4"}
-    kids.append({"type": "label", "id": "clk", "text": {"$": "t"}, "reserve": "00", "class": "clock", "at": [50, 6]})
+    kids.append({"type": "label", "id": "clk", "text": read("t"), "reserve": "00", "class": "clock", "at": [50, 6]})
     return {"lumilang": 1, "id": f"repaint_{kind}", "classes": classes, "root": {"type": "box", "id": "p", "width": "fill", "height": "fill", "style": {"background-color": PAGE}, "children": kids}}
 
 

@@ -37,12 +37,7 @@
               {
                 "type": "arc",
                 "id": "setpoint_ring",
-                "class": {
-                  "$": "hvac",
-                  "gt": 0,
-                  "then": "ring_heat",
-                  "else": { "$": "hvac", "lt": 0, "then": "ring_cool", "else": "ring_idle" }
-                },
+                "class": "{hvac > 0 ? 'ring_heat' : (hvac < 0 ? 'ring_cool' : 'ring_idle')}",
                 "at": [50, 50],
                 "width": "92%",
                 "height": "92%",
@@ -64,7 +59,7 @@
                     "children": [
                       {
                         "type": "label",
-                        "text": { "$": "caption" },
+                        "text": "{caption}",
                         "style": { "font": "caption", "color": "muted" },
                         "reserve": "Cooling to",
                         "text-align": "center"
@@ -76,7 +71,7 @@
                       },
                       {
                         "type": "label",
-                        "text": { "$": "now_text" },
+                        "text": "{now_text}",
                         "style": { "font": "caption", "color": "muted" },
                         "reserve": "now 26.1°",
                         "text-align": "center"
@@ -141,7 +136,7 @@
                     "class": "platter_off",
                     "on": {
                       "tap": {
-                        "set": { "setpoint": { "expr": "clamp(setpoint - 0.5, 16, 30)" } },
+                        "set": { "setpoint": "{clamp(setpoint - 0.5, 16, 30)}" },
                         "emit": "thermostat.setpoint"
                       }
                     },
@@ -157,7 +152,7 @@
                     "class": "platter_off",
                     "on": {
                       "tap": {
-                        "set": { "setpoint": { "expr": "clamp(setpoint + 0.5, 16, 30)" } },
+                        "set": { "setpoint": "{clamp(setpoint + 0.5, 16, 30)}" },
                         "emit": "thermostat.setpoint"
                       }
                     },
@@ -169,7 +164,7 @@
               },
               {
                 "type": "label",
-                "text": { "$": "mode_text" },
+                "text": "{mode_text}",
                 "style": { "font": "caption", "color": "muted" },
                 "reserve": "Cool, auto",
                 "text-align": "center"

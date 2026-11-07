@@ -8,9 +8,9 @@ shape is the one LVGL's own music demo draws its spectrum with.
 ## What this demonstrates
 
 - **A petal is a 3-point `polygon`**: the tip at `[50, 50]`, the box's
-  centre, and two polar corners, `{"radius": {"expr": "29+value"}, "angle":
+  centre, and two polar corners, `{"radius": "{29+value}", "angle":
   ±10}`, in one list. Written once at three o'clock and turned into place by
-  `"rotate": {"expr": "i*360/total"}`, all sixteen from one `repeat` node.
+  `"rotate": "{i*360/total}"`, all sixteen from one `repeat` node.
 - **Three points draw like any polygon.** Every polygon fills in one pass
   with soft edges; what it costs follows the area it covers, the hidden tip
   included.

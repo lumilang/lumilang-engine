@@ -10,6 +10,7 @@ shadow away and turns its bevel over, which is what a key pushed into the stone 
 paper in an ink edge and a key is paper in an ink outline with a hard shadow.
 """
 from _stone import group, ladder, number, tones
+from _values import calc  # noqa: E402
 
 
 ECHO = 0.25   # how far, in millimetres, the copy of lettering that is its cut wall lies from the letters
@@ -159,7 +160,7 @@ class Kit:
                         put(f"{prefix}_face_in", *centre, face_width - bevel, face_height - bevel, total),
                         put("inlay", centre[0], centre[1] + face_height / 2 - 1.5, face_width * 0.35, 0.5, total)]   # a brass bar under the letters
             whole = {"type": "box", "width": "100%", "height": "100%", "at": [50, 50], "padding": 0}
-            shapes = [{**whole, "hidden": {"expr": f"({state}) != 0"}, "children": up}, {**whole, "hidden": {"expr": f"({state}) == 0"}, "children": down}]
+            shapes = [{**whole, "hidden": calc(f"({state}) != 0"), "children": up}, {**whole, "hidden": calc(f"({state}) == 0"), "children": down}]
         lettering = self.engraved(text, font, face_width - 1, 4 if font in ("label", "caption") else 6, tone="fg", pressed_tone="bg" if self.ink else None,
                                   at=[round(centre[0] / width * 100, 2), round(centre[1] / height * 100, 2)])
         return {"type": "box", "width": millimetres(width), "height": millimetres(height), "padding": 0,

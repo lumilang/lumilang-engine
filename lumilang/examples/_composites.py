@@ -14,6 +14,7 @@ patch resizes or hides what the 240 round has no room for (a `when` patch cannot
 elsewhere on a round is a second node, hidden on the other shape).
 """
 import _surfaces as surfaces
+from _values import calc, pick, read  # noqa: E402
 
 MARK_KEYS = ("fill-pattern", "fill-color", "fill-alpha", "fill-level", "fill-pitch", "fill-angle", "fill-jitter",
              "fill-count")
@@ -102,7 +103,7 @@ def screen(children, **more):
 def step_key(node_id, symbol, delta, key, low, high):
     """A step key: a flat lift platter (the press dims it, SPEC.md's look rule for a painted fill)."""
     return {"type": "row", "id": node_id, "width": "12mm", "height": "12mm", "class": "platter_off",
-            "on": {"tap": {"set": {key: {"expr": f"clamp({key} {delta}, {low}, {high})"}}, "emit": f"thermostat.{key}"}},
+            "on": {"tap": {"set": {key: calc(f"clamp({key} {delta}, {low}, {high})")}, "emit": f"thermostat.{key}"}},
             "children": [text(symbol, "title")]}
 
 
@@ -119,7 +120,7 @@ def by_code(key, pairs, default=None):
     """A class condition over a numeric code: `pairs` of (class, code), the rest `default` (or the first pair)."""
     picked = default or pairs[0][0]
     for name, code in reversed(pairs):
-        picked = {"$": key, "eq": code, "then": name, "else": picked}
+        picked = pick(read(key, eq=code), name, picked)
     return picked
 
 
@@ -135,9 +136,9 @@ def thermostat(marks=True):
         classes[name] = surfaces.ring_face(halo(tint, strength) if strength else {}, {**ring, "arc-color": tint})
     call = surfaces.bands("hvac", [("ring_heat", {"gt": 0}), ("ring_cool", {"lt": 0}), ("ring_idle", None)])
     reading = chip("18mm", "18mm", surfaces.CIRCLE, [
-        text({"$": "caption"}, "caption", "muted", reserve="Cooling to"),
+        text(read("caption"), "caption", "muted", reserve="Cooling to"),
         text({"$": "setpoint", "min": 16, "max": 30, "step": 0.5}, "numeral"),
-        text({"$": "now_text"}, "caption", "muted", reserve="now 26.1°")], id="reading")
+        text(read("now_text"), "caption", "muted", reserve="now 26.1°")], id="reading")
     ring_node = {"type": "arc", "id": "setpoint_ring", "class": call, "at": [50, 50], "width": "92%", "height": "92%",
                  "value": {"$": "setpoint", "min": 16, "max": 30}, "children": [reading]}
     dial = on_round(surfaces.plate(material(surfaces.engraved("rings", alpha=22, level=20, pitch="0.8mm"), marks, True), size="32mm",
@@ -149,7 +150,7 @@ def thermostat(marks=True):
         text("Living room", "label", "muted"),
         {"type": "row", "gap": "3mm", "children": [step_key("down", "-", "- 0.5", "setpoint", 16, 30),
                                                     step_key("up", "+", "+ 0.5", "setpoint", 16, 30)]},
-        text({"$": "mode_text"}, "caption", "muted", reserve="Cool, auto")], "3mm"))
+        text(read("mode_text"), "caption", "muted", reserve="Cool, auto")], "3mm"))
     return surfaces.document("thermostat", surfaces.Recipe(ground(marks), classes), screen([dial, keys]))
 
 
@@ -162,23 +163,23 @@ def media(marks=True):
     for name, ink, alpha in (("speaker_idle", "outline", 25), ("speaker_lit", "accent", 25)):
         classes[name] = {**material(surfaces.grille(ink=ink, pitch="1.8mm", level=25, alpha=alpha, base="surface-2"), marks),
                          "border-width": 1, "border-color": "outline"}
-    playing = {"$": "playing", "eq": 1, "then": "speaker_lit", "else": "speaker_idle"}
+    playing = pick(read("playing", eq=1), "speaker_lit", "speaker_idle")
     side = {"type": "box", "id": "speaker_side", "at": [0, 50], "width": "40mm", "height": "100%", "padding": 0,
             "class": playing, "when": {ROUND: {"hidden": True}}}
     floor = {"type": "box", "id": "speaker_floor", "at": [50, 100], "width": "100%", "height": "14mm", "padding": 0,
              "class": playing, "hidden": True, "when": {ROUND: {"hidden": False}}}
-    now_playing = [text({"$": "title"}, "label", reserve="Blue in Green"), text({"$": "artist"}, "caption", "muted", reserve="Miles Davis")]
+    now_playing = [text(read("title"), "label", reserve="Blue in Green"), text(read("artist"), "caption", "muted", reserve="Miles Davis")]
 
     def transport(node_id, name, lit, size="10mm", round_size="7.5mm"):
-        cls = {"$": "playing", "eq": 1, "then": "platter_on", "else": "platter_off"} if lit else "platter_off"
-        tint = {"$": "playing", "eq": 1, "then": "on-accent", "else": "fg"} if lit else "fg"
+        cls = pick(read("playing", eq=1), "platter_on", "platter_off") if lit else "platter_off"
+        tint = pick(read("playing", eq=1), "on-accent", "fg") if lit else "fg"
         return {"type": "row", "id": node_id, "width": size, "height": size, "class": cls,
                 "when": {ROUND: {"width": round_size, "height": round_size}},
                 "on": {"tap": {"emit": f"media.{node_id}"}},
                 "children": [icon(name, tint, description="play or pause" if lit else None)]}
     keys = {"type": "row", "id": "transport", "gap": "3mm", "align": "center", "justify": "center", "when": {ROUND: {"gap": "2mm"}},
             "children": [transport("previous", "mdi:skip-previous", False),
-                         transport("play", {"$": "playing", "eq": 1, "then": "mdi:pause", "else": "mdi:play"}, True,
+                         transport("play", pick(read("playing", eq=1), "mdi:pause", "mdi:play"), True,
                                    "12mm", "9mm"),
                          transport("next", "mdi:skip-next", False)]}
     content = {"type": "col", "id": "faceplate_content", "width": "100%", "height": "100%", "at": [50, 50], "gap": "3mm",
@@ -211,9 +212,9 @@ def lock(marks=True):
                   "class": surfaces.bands("lock", [(f"state_{tone}", condition) for tone, condition in ladder])}
     knob = {"type": "row", "id": "thumb_turn", "at": [50, 36], "width": "12mm", "height": "12mm", "padding": 0,
             "class": surfaces.bands("lock", [(f"knob_{tone}", condition) for tone, condition in ladder]), "on": {"tap": {"emit": "lock.toggle"}},
-            "children": [icon({"$": "lock_icon"}, "fg", description="lock state")]}
-    reading_lines = [text({"$": "door"}, "caption", "muted", reserve="Front door"), text({"$": "lock_text"}, "title", reserve="Unlocked"),
-                     text({"$": "battery_text"}, "caption", "muted", reserve="Battery 86 %")]
+            "children": [icon({"$": "lock_icon"}, "fg", description="lock state")]}   # write-back: src
+    reading_lines = [text(read("door"), "caption", "muted", reserve="Front door"), text(read("lock_text"), "title", reserve="Unlocked"),
+                     text(read("battery_text"), "caption", "muted", reserve="Battery 86 %")]
     reading_round = {**chip("21mm", "7.5mm", "2mm", reading_lines[1:2], id="reading_round"), "at": [50, 74], "hidden": True,
                      "when": {ROUND: {"hidden": False}}}
     plate = on_round(surfaces.plate(material(surfaces.brushed("to-bottom", depth=10, grain=4), marks, True), size=("22mm", "40mm"),
@@ -240,15 +241,15 @@ def washer(marks=True):
                               ("glass_wash", None)])
     glass = {"type": "arc", "id": "progress_ring", "class": cycle, "at": [50, 50], "width": "82%", "height": "82%",
              "value": {"$": "progress", "min": 0, "max": 100}}
-    pill = {**chip("15mm", "9.5mm", "3mm", [text({"$": "phase_text"}, "caption", "muted", reserve="Rinse"),
-                                           text({"$": "remaining_text"}, "title", reserve="0:38")], id="remaining"),
+    pill = {**chip("15mm", "9.5mm", "3mm", [text(read("phase_text"), "caption", "muted", reserve="Rinse"),
+                                           text(read("remaining_text"), "title", reserve="0:38")], id="remaining"),
             "at": [50, 58], "hidden": True, "when": {ROUND: {"hidden": False}}}
     door = on_round(surfaces.plate(material(surfaces.engraved("rings", alpha=22, level=20, pitch="0.6mm", base=("surface-3", "surface-1")),
                                     marks, True), size="34mm", children=[glass, pill, rim()], id="door"),
                     width="30mm", height="30mm")
     side = rectangle_only(side_column("side", [
-        text({"$": "program"}, "label", "muted", reserve="Cottons 40°"), text({"$": "remaining_text"}, "numeral", reserve="0:38"),
-        text({"$": "phase_text"}, "caption", "muted", reserve="Rinse"),
+        text(read("program"), "label", "muted", reserve="Cottons 40°"), text(read("remaining_text"), "numeral", reserve="0:38"),
+        text(read("phase_text"), "caption", "muted", reserve="Rinse"),
         {"type": "row", "id": "pause", "width": "26mm", "height": "10mm", "class": "platter_off",
          "on": {"tap": {"emit": "washer.pause"}}, "children": [text("Pause", "label")]}]))
     return surfaces.document("washer", surfaces.Recipe(ground(marks), classes), screen([door, side]))
@@ -277,21 +278,20 @@ def power(marks=True, bars=6):
     classes["trough"] = {"background-color": "surface-2", "border-width": 1, "border-color": "outline",
                          "border-radius": "1mm"}
     charge_bands = surfaces.bands("soc", [("soc_danger", {"lt": 15}), ("soc_warn", {"lt": 30}), ("soc_ok", None)])
-    charge = on_round(chip("15mm", "15mm", surfaces.CIRCLE, [text({"$": "soc_text"}, "title", reserve="100%"),
+    charge = on_round(chip("15mm", "15mm", surfaces.CIRCLE, [text(read("soc_text"), "title", reserve="100%"),
                                                       text("Battery", "caption", "muted")], id="charge"),
                       width="13mm", height="13mm")
     dial = on_round({"type": "arc", "id": "charge_ring", "class": charge_bands, "width": "28mm", "height": "28mm",
                      "value": {"$": "soc", "min": 0, "max": 100}, "children": [charge]}, width="20mm", height="20mm")
 
     def production(node_id, hours, columns="4.5mm", **more):
-        columns = [{**surfaces.level(f"p{hour}", f"{node_id}_{hour}", {"$": "hour", "ge": hour, "then": "column_measured",
-                                                                  "else": "column_forecast"}),
+        columns = [{**surfaces.level(f"p{hour}", f"{node_id}_{hour}", pick(read("hour", ge=hour), "column_measured", "column_forecast")),
                     "width": columns, "height": "fill"} for hour in range(hours)]
         return {"type": "row", "id": node_id, "gap": "1mm", "padding": "1mm", "children": columns,
                 "style": {"background-color": "surface-1", "border-width": 1, "border-color": "outline",
                           "border-radius": "2mm"}, **more}
     side = rectangle_only(side_column("readings", [
-        text("Solar", "caption", "muted"), text({"$": "solar_text"}, "numeral", reserve="3.2 kW"),
+        text("Solar", "caption", "muted"), text(read("solar_text"), "numeral", reserve="3.2 kW"),
         production("production", bars, width="36mm", height="17mm"), text("Hatched: forecast", "caption", "muted")]))
     strip = round_only(production("production_round", 4, width="16mm", height="5.5mm", columns="2.8mm"))
     return surfaces.document("power", surfaces.Recipe(ground(marks), classes),
@@ -328,14 +328,14 @@ def weather(marks=True):
     band = {"type": "box", "id": "precipitation", "at": [50, 0], "width": "100%", "height": "16mm", "padding": 0,
             "class": deck, "when": {ROUND: {"height": "14mm"}}}
     now = chip("34mm", "32mm", "8mm", [
-        icon({"$": "sky_icon"}, {"$": "sky", "eq": 0, "then": "light", "else": "fg"}, description="weather"),
+        icon({"$": "sky_icon"}, pick(read("sky", eq=0), "light", "fg"), description="weather"),   # write-back: src
         {"type": "row", "gap": "0.5mm", "align": "start", "justify": "center", "width": "fill",
-         "children": [text({"$": "temp_text"}, "display", reserve="-88°")]},
-        text({"$": "sky_text"}, "title", reserve="Light rain"),
-        rectangle_only(text({"$": "range_text"}, "caption", "muted", reserve="H 16°  L 9°"))], id="now",
+         "children": [text(read("temp_text"), "display", reserve="-88°")]},
+        text(read("sky_text"), "title", reserve="Light rain"),
+        rectangle_only(text(read("range_text"), "caption", "muted", reserve="H 16°  L 9°"))], id="now",
         when={ROUND: {"width": "22mm", "height": "22mm"}})
     hours = rectangle_only(side_column("next_hours", [
-        chip("20mm", "10mm", "2mm", [text({"$": f"h{slot}_hour"}, "caption", "muted", reserve="14h"),
-                                     text({"$": f"h{slot}_temp"}, "label", reserve="14°")], id=f"hour_{slot}")
+        chip("20mm", "10mm", "2mm", [text(read(f"h{slot}_hour"), "caption", "muted", reserve="14h"),
+                                     text(read(f"h{slot}_temp"), "label", reserve="14°")], id=f"hour_{slot}")
         for slot in range(3)]))
     return surfaces.document("weather", surfaces.Recipe(wall, classes), band, screen([now, hours]))

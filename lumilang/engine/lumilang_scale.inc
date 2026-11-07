@@ -322,14 +322,14 @@ static void scale_doc_dial_run(scale_doc_t *doc, const scale_dial_t *dial, const
     scale_doc_tick_points(doc, dial->box, edge - direction * into, tip, line->width, direction);
     scale_doc_print(doc, ",\"rotate\":");   /* the shape's axis is at twelve o'clock, 270 degrees */
     if (run) {
-        scale_doc_print(doc, "{\"expr\":\"i * ");
+        scale_doc_print(doc, "\"{i * ");
         scale_doc_fixed(doc, scale_angle(params, every, params->rotation), 6);
         scale_doc_term(doc, scale_angle(params, first, 270));
-        scale_doc_print(doc, "\"}");
+        scale_doc_print(doc, "}\"");
     } else {
         scale_doc_fixed(doc, scale_angle(params, first, 270), 6);
     }
-    if (run && hide_majors) scale_doc_print(doc, ",\"hidden\":{\"expr\":\"(i + %u) %% %u == 0\"}", (unsigned) first, (unsigned) params->major_every);
+    if (run && hide_majors) scale_doc_print(doc, ",\"hidden\":\"{(i + %u) %% %u == 0}\"", (unsigned) first, (unsigned) params->major_every);
     scale_doc_print(doc, "}");
     if (run) scale_doc_print(doc, "]}");
 }
@@ -338,7 +338,7 @@ static void scale_doc_dial_run(scale_doc_t *doc, const scale_dial_t *dial, const
 static void scale_doc_label_text(scale_doc_t *doc, const scale_params_t *params, uint32_t every)
 {
     int64_t span = (int64_t) params->max - params->min, per = span * every, ticks = params->ticks - 1;
-    scale_doc_print(doc, "\"text\":[{\"expr\":\"");
+    scale_doc_print(doc, "\"text\":\"{");
     if (per % ticks == 0) {
         if (params->min) scale_doc_print(doc, "%ld + ", (long) params->min);
         scale_doc_print(doc, "i * %lld", (long long) (per / ticks));
@@ -346,7 +346,7 @@ static void scale_doc_label_text(scale_doc_t *doc, const scale_params_t *params,
         scale_doc_print(doc, "%ld %c floor((i * %lld + 0.5) / %lld)", (long) params->min, span < 0 ? '-' : '+', (long long) (per < 0 ? -per : per),
            (long long) ticks);
     }
-    scale_doc_print(doc, "\",\"step\":1}]");
+    scale_doc_print(doc, "}\"");
 }
 
 /* A dial's numbers: one label a major tick, on the circle the gap past the major ticks, centred on it as lv_scale's. */
@@ -358,9 +358,9 @@ static void scale_doc_dial_labels(scale_doc_t *doc, const scale_dial_t *dial, co
     scale_doc_repeat(doc, scale_majors(params));
     scale_doc_print(doc, "{\"type\":\"label\",\"class\":\"t\",\"at\":{\"radius\":");
     scale_doc_fixed(doc, scale_quotient_rounded((radius < 0 ? -radius : radius) * 100000000, dial->box), 6);
-    scale_doc_print(doc, ",\"angle\":{\"expr\":\"i * ");
+    scale_doc_print(doc, ",\"angle\":\"{i * ");
     scale_doc_fixed(doc, scale_angle(params, params->major_every, params->rotation), 6);
-    scale_doc_print(doc, " + %d\"}},", params->rotation + (radius < 0 ? 180 : 0));   /* inside the centre: across it */
+    scale_doc_print(doc, " + %d}\"},", params->rotation + (radius < 0 ? 180 : 0));   /* inside the centre: across it */
     scale_doc_label_text(doc, params, params->major_every);
     scale_doc_print(doc, "}]}");
 }
@@ -398,13 +398,13 @@ static void scale_doc_bar_at(scale_doc_t *doc, const scale_bar_t *bar, const sca
                       const int32_t *middle, int32_t side)
 {
     int32_t span_ticks = params->ticks - 1, sign = bar->vertical ? -1 : 1;
-    scale_doc_print(doc, "{\"expr\":\"%s(%ld %c floor((i * %ld + 0.5) / %ld)", middle ? "50 + " : "", (long) (bar->along - (middle ? *middle : 0)),
+    scale_doc_print(doc, "\"{%s(%ld %c floor((i * %ld + 0.5) / %ld)", middle ? "50 + " : "", (long) (bar->along - (middle ? *middle : 0)),
        sign < 0 ? '-' : '+', (long) every * bar->span, (long) span_ticks);
     uint32_t at_last = (uint32_t) span_ticks / every;
     int32_t past = bar->last - (bar->along + sign * bar->span);   /* the last tick sits at `last`, not at its share */
     if (past && at_last * every == (uint32_t) span_ticks && at_last < count)
         scale_doc_print(doc, " + (i == %u) * %ld", (unsigned) at_last, (long) past);
-    scale_doc_print(doc, ") * 100 / %ld\"}", (long) side);
+    scale_doc_print(doc, ") * 100 / %ld}\"", (long) side);
 }
 
 /* A bar tick's rectangle, `near` to `far` across its line and `low` to `high` along it: low-near, high-near, high-far,
@@ -439,7 +439,7 @@ static void scale_doc_bar_run(scale_doc_t *doc, const scale_bar_t *bar, const sc
     scale_doc_print(doc, "],\"at\":{\"%s\":", bar->vertical ? "y" : "x");
     scale_doc_bar_at(doc, bar, params, every, count, &middle, bar->vertical ? height : width);
     scale_doc_print(doc, ",\"%s\":50}", bar->vertical ? "x" : "y");
-    if (hide_majors) scale_doc_print(doc, ",\"hidden\":{\"expr\":\"i %% %u == 0\"}", (unsigned) params->major_every);
+    if (hide_majors) scale_doc_print(doc, ",\"hidden\":\"{i %% %u == 0}\"", (unsigned) params->major_every);
     scale_doc_print(doc, "}]}");
 }
 

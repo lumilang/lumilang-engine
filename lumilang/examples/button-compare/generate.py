@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import read  # noqa: E402
 
 # One face for both, so the only difference is where the state looks come
 # from: the native button draws its own pressed colour, `key` states all four.
@@ -21,7 +22,7 @@ KEY = {"align": "center", "justify": "center",
                  {"state": "checked", "background-color": "accent", "color": "on-accent"},
                  {"state": "disabled", "background-opacity": 40, "color": "muted"}]}
 
-ROWS = [("rest", {}), ("press", {}), ("checked", {"checked": {"$": "on", "eq": 1}}), ("off", {"disabled": True})]
+ROWS = [("rest", {}), ("press", {}), ("checked", {"checked": read("on", eq=1)}), ("off", {"disabled": True})]
 CAPTION = {"rest": "Rest", "press": "Pressed", "checked": "Checked", "off": "Disabled"}
 
 

@@ -3,7 +3,7 @@
     "icon": null,
     "name": null,
     "tone": "accent",
-    "lit": { "expr": "muted == 0" },
+    "lit": "{muted == 0}",
     "lo": 0,
     "hi": 100,
     "step": 1,
@@ -16,7 +16,7 @@
       {
         "type": "row",
         "class": "ico",
-        "checked": { "expr": "lit" },
+        "checked": "{lit}",
         "style": { "while": [{ "state": "checked", "background-color": { "param": "tone" } }] },
         "children": [
           {
@@ -24,10 +24,7 @@
             "src": { "param": "icon" },
             "alt": "icon",
             "tint": "fg",
-            "while": [
-              { "expr": "lit", "tint": "bg" },
-              { "state": "pressed", "scale": 90 }
-            ]
+            "while": [{"state": "{lit}", "tint": "bg"}, {"state": "pressed", "scale": 90}]
           }
         ],
         "when": { "round": { "hidden": true } }
@@ -71,12 +68,12 @@
             "type": "row",
             "class": "key",
             "id": "mute",
-            "on": { "tap": { "set": { "muted": { "expr": "1 - muted" } }, "emit": "mute" } },
-            "checked": { "expr": "muted" },
+            "on": { "tap": { "set": { "muted": "{1 - muted}" }, "emit": "mute" } },
+            "checked": "{muted}",
             "children": [
               {
                 "type": "image",
-                "src": { "expr": "muted", "then": "mdi:volume-off", "else": "mdi:volume-high" },
+                "src": "{muted ? 'mdi:volume-off' : 'mdi:volume-high'}",
                 "alt": "volume high or volume off",
                 "tint": "fg"
               }
@@ -102,14 +99,14 @@
               {
                 "type": "box",
                 "height": "fill",
-                "width": { "expr": "(v - lo) * 100 / (hi - lo) * 1%" },
+                "width": "{(v - lo) * 100 / (hi - lo) * 1%}",
                 "style": { "border-radius": "1mm", "background-color": { "param": "tone" } }
               },
               {
                 "type": "box",
                 "width": "1.5mm",
                 "height": "fill",
-                "at": { "x": { "expr": "(v - lo) * 100 / (hi - lo)" }, "y": 50 },
+                "at": { "x": "{(v - lo) * 100 / (hi - lo)}", "y": 50 },
                 "style": {
                   "while": [{ "state": "dragging", "background-color": "accent" }],
                   "background-color": "fg",

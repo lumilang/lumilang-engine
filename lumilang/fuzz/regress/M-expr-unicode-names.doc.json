@@ -1,1 +1,1 @@
-{"lumilang": 1, "id": "t", "root": {"type": "box", "width": "fill", "height": "fill", "children": [{"type": "box", "height": "10mm", "width": {"expr": "\u00e9 + \u00fc"}}]}}
+{"lumilang": 1, "id": "t", "root": {"type": "box", "width": "fill", "height": "fill", "children": [{"type": "box", "height": "10mm", "width": "{é + ü}"}]}}

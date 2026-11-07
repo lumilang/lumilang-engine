@@ -60,7 +60,7 @@
                             "children": [
                               {
                                 "type": "label",
-                                "text": { "$": "ena.use", "step": 0.1 },
+                                "text": "{fixed(ena.use, 1)}",
                                 "style": { "font": "display", "color": "fg" }
                               },
                               {
@@ -80,19 +80,19 @@
                               {
                                 "type": "box",
                                 "height": "fill",
-                                "width": { "expr": "ena.pv / ena.use * 94%" },
+                                "width": "{ena.pv / ena.use * 94%}",
                                 "style": { "background-color": "light", "border-radius": "1mm" }
                               },
                               {
                                 "type": "box",
                                 "height": "fill",
-                                "width": { "expr": "ena.bat / ena.use * 94%" },
+                                "width": "{ena.bat / ena.use * 94%}",
                                 "style": { "background-color": "grass", "border-radius": "1mm" }
                               },
                               {
                                 "type": "box",
                                 "height": "fill",
-                                "width": { "expr": "ena.grid / ena.use * 94%" },
+                                "width": "{ena.grid / ena.use * 94%}",
                                 "style": { "background-color": "outline", "border-radius": "1mm" }
                               }
                             ]
@@ -104,17 +104,17 @@
                             "children": [
                               {
                                 "type": "label",
-                                "text": { "$": "ena.pv_t" },
+                                "text": "{ena.pv_t}",
                                 "style": { "font": "caption", "color": "fg" }
                               },
                               {
                                 "type": "label",
-                                "text": { "$": "ena.bat_t" },
+                                "text": "{ena.bat_t}",
                                 "style": { "font": "caption", "color": "fg" }
                               },
                               {
                                 "type": "label",
-                                "text": { "$": "ena.grid_t" },
+                                "text": "{ena.grid_t}",
                                 "style": { "font": "caption", "color": "fg" }
                               }
                             ]

@@ -126,8 +126,7 @@
                         "style": {
                           "while": [
                             {
-                              "$": "nma.held",
-                              "eq": 1,
+                              "state": "{nma.held == 1}",
                               "background-color": "heat",
                               "background-opacity": 35,
                               "duration": 200
@@ -179,7 +178,7 @@
                                   {
                                     "type": "label",
                                     "class": "g_big",
-                                    "text": { "$": "nma.sp", "step": 0.5 }
+                                    "text": "{fixed(nma.sp, 1)}"
                                   },
                                   {
                                     "type": "label",
@@ -203,7 +202,7 @@
                                 "style": { "width": "8mm", "height": "8mm" },
                                 "on": {
                                   "tap": {
-                                    "set": { "nma.sp": { "expr": "clamp(nma.sp - 0.5, 16, 28)" } },
+                                    "set": { "nma.sp": "{clamp(nma.sp - 0.5, 16, 28)}" },
                                     "emit": "nma.sp"
                                   }
                                 },
@@ -218,7 +217,7 @@
                               },
                               {
                                 "type": "label",
-                                "text": { "$": "nma.cur" },
+                                "text": "{nma.cur}",
                                 "style": { "font": "caption", "color": "fg" },
                                 "width": "fill",
                                 "text-align": "center"
@@ -230,7 +229,7 @@
                                 "style": { "width": "8mm", "height": "8mm" },
                                 "on": {
                                   "tap": {
-                                    "set": { "nma.sp": { "expr": "clamp(nma.sp + 0.5, 16, 28)" } },
+                                    "set": { "nma.sp": "{clamp(nma.sp + 0.5, 16, 28)}" },
                                     "emit": "nma.sp"
                                   }
                                 },
@@ -275,8 +274,7 @@
                         "style": {
                           "while": [
                             {
-                              "$": "nmb.held",
-                              "eq": 1,
+                              "state": "{nmb.held == 1}",
                               "background-color": "heat",
                               "background-opacity": 35,
                               "duration": 200
@@ -328,7 +326,7 @@
                                   {
                                     "type": "label",
                                     "class": "g_big",
-                                    "text": { "$": "nmb.sp", "step": 0.5 }
+                                    "text": "{fixed(nmb.sp, 1)}"
                                   },
                                   {
                                     "type": "label",
@@ -352,7 +350,7 @@
                                 "style": { "width": "8mm", "height": "8mm" },
                                 "on": {
                                   "tap": {
-                                    "set": { "nmb.sp": { "expr": "clamp(nmb.sp - 0.5, 16, 28)" } },
+                                    "set": { "nmb.sp": "{clamp(nmb.sp - 0.5, 16, 28)}" },
                                     "emit": "nmb.sp"
                                   }
                                 },
@@ -367,7 +365,7 @@
                               },
                               {
                                 "type": "label",
-                                "text": { "$": "nmb.cur" },
+                                "text": "{nmb.cur}",
                                 "style": { "font": "caption", "color": "fg" },
                                 "width": "fill",
                                 "text-align": "center"
@@ -379,7 +377,7 @@
                                 "style": { "width": "8mm", "height": "8mm" },
                                 "on": {
                                   "tap": {
-                                    "set": { "nmb.sp": { "expr": "clamp(nmb.sp + 0.5, 16, 28)" } },
+                                    "set": { "nmb.sp": "{clamp(nmb.sp + 0.5, 16, 28)}" },
                                     "emit": "nmb.sp"
                                   }
                                 },

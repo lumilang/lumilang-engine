@@ -134,7 +134,7 @@
         "icon": null,
         "name": null,
         "tone": "accent",
-        "lit": { "expr": "v > 0" },
+        "lit": "{v > 0}",
         "lo": 0,
         "hi": 100,
         "step": 1,
@@ -148,7 +148,7 @@
             "type": "row",
             "id": "ico",
             "class": "ico",
-            "checked": { "expr": "lit" },
+            "checked": "{lit}",
             "style": { "while": [{ "state": "checked", "background-color": { "param": "tone" } }] },
             "children": [
               {
@@ -156,7 +156,7 @@
                 "src": { "param": "icon" },
                 "alt": "icon",
                 "tint": "fg",
-                "while": [{ "expr": "lit", "tint": "bg" }, { "state": "pressed", "scale": 90 }]
+                "while": [{ "state": "{lit}", "tint": "bg" }, { "state": "pressed", "scale": 90 }]
               }
             ],
             "when": { "round": { "hidden": true } },
@@ -217,14 +217,14 @@
                   {
                     "type": "box",
                     "height": "fill",
-                    "width": { "expr": "(v - lo) * 100 / (hi - lo) * 1%" },
+                    "width": "{(v - lo) * 100 / (hi - lo) * 1%}",
                     "style": { "border-radius": "1mm", "background-color": { "param": "tone" } }
                   },
                   {
                     "type": "box",
                     "width": "1.5mm",
                     "height": "fill",
-                    "at": { "x": { "expr": "(v - lo) * 100 / (hi - lo)" }, "y": 50 },
+                    "at": { "x": "{(v - lo) * 100 / (hi - lo)}", "y": 50 },
                     "style": {
                       "while": [{ "state": "dragging", "background-color": "accent" }],
                       "background-color": "fg",
@@ -268,7 +268,7 @@
                     "type": "row",
                     "children": [
                       { "type": "image", "src": { "$": "glyph" }, "alt": "icon", "tint": "fg" },
-                      { "type": "label", "text": { "$": "text" }, "width": "hug" }
+                      { "type": "label", "text": "{text}", "width": "hug" }
                     ],
                     "style": {
                       "background-color": "surface-1",
@@ -312,10 +312,10 @@
         "icon": null,
         "name": null,
         "tone": "accent",
-        "lit": { "expr": "on" },
+        "lit": "{on}",
         "spin": 0,
         "spin_symmetry": 4,
-        "note": { "expr": "on == 1", "then": "On", "else": "Off" },
+        "note": "{on == 1 ? 'On' : 'Off'}",
         "lines": 1,
         "lit_fill": 100,
         "lit_icon": "bg",
@@ -324,12 +324,12 @@
       "root": {
         "type": "row",
         "class": "tile",
-        "on": { "tap": { "set": { "on": { "expr": "1 - on" } }, "emit": "toggle" } },
+        "on": { "tap": { "set": { "on": "{1 - on}" }, "emit": "toggle" } },
         "children": [
           {
             "type": "row",
             "class": "ico",
-            "checked": { "expr": "lit" },
+            "checked": "{lit}",
             "style": {
               "while": [
                 {
@@ -338,20 +338,20 @@
                   "background-opacity": { "param": "lit_fill" }
                 },
                 {
-                  "expr": "busy * 2 + lit == 2",
+                  "state": "{busy * 2 + lit == 2}",
                   "background-color": "accent",
                   "duration": 700,
                   "timing-function": "ease-in-out",
                   "repeat": -1
                 },
                 {
-                  "expr": "busy * 2 + lit == 3",
+                  "state": "{busy * 2 + lit == 3}",
                   "background-color": "surface-3",
                   "duration": 700,
                   "timing-function": "ease-in-out",
                   "repeat": -1
                 },
-                { "expr": "busy == 2", "background-color": "danger", "duration": 150 }
+                { "state": "{busy == 2}", "background-color": "danger", "duration": 150 }
               ]
             },
             "children": [
@@ -361,9 +361,9 @@
                 "alt": "icon",
                 "tint": "fg",
                 "while": [
-                  { "expr": "lit", "tint": { "param": "lit_icon" } },
+                  { "state": "{lit}", "tint": { "param": "lit_icon" } },
                   {
-                    "expr": "spin * on",
+                    "state": "{spin * on}",
                     "rotate": { "from": 0, "to": 90 },
                     "duration": 375,
                     "timing-function": "linear",
@@ -396,7 +396,7 @@
       }
     },
     "tile_run": {
-      "params": { "icon": null, "name": null, "tone": "accent", "lit": 0 },
+      "params": { "icon": null, "name": null, "tone": "accent", "lit": false },
       "root": {
         "type": "row",
         "class": "tile",
@@ -405,7 +405,7 @@
           {
             "type": "row",
             "class": "ico",
-            "checked": { "expr": "lit" },
+            "checked": { "param": "lit" },
             "style": { "while": [{ "state": "checked", "background-color": { "param": "tone" } }] },
             "children": [
               {
@@ -413,7 +413,11 @@
                 "src": { "param": "icon" },
                 "alt": "icon",
                 "tint": "fg",
-                "while": [{ "expr": "lit", "tint": "bg" }, { "state": "pressed", "scale": 90 }]
+                "checked": { "param": "lit" },
+                "while": [
+                  { "state": "checked", "tint": "bg" },
+                  { "state": "pressed", "scale": 90 }
+                ]
               }
             ],
             "when": { "round": { "hidden": true } }
@@ -424,7 +428,7 @@
             "gap": 0,
             "children": [
               { "type": "label", "class": "name", "text": { "param": "name" } },
-              { "type": "label", "class": "note", "text": { "$": "state" } }
+              { "type": "label", "class": "note", "text": "{state}" }
             ]
           }
         ]
@@ -438,7 +442,7 @@
         "width": "fill",
         "height": "fill",
         "padding": "2mm",
-        "disabled": { "expr": "off" },
+        "disabled": "{off}",
         "drag": { "y": { "set": "v", "min": 0, "max": 100, "step": 1, "direction": "to-top" } },
         "on": { "drag-end": "v.set" },
         "children": [
@@ -456,7 +460,7 @@
             "class": "cap",
             "width": "7mm",
             "height": "4mm",
-            "disabled": { "expr": "off" },
+            "disabled": "{off}",
             "at": { "x": 50, "y": { "expr": "100 - v", "ease": {} } }
           }
         ]
@@ -470,8 +474,8 @@
         "height": "fill",
         "gap": "0.5mm",
         "when": { "round": { "padding": "0.5mm" } },
-        "checked": { "expr": "/sel == k" },
-        "disabled": { "$": "ok", "eq": 0 },
+        "checked": "{/sel == k}",
+        "disabled": "{ok == 0}",
         "style": {
           "border-width": 1,
           "border-color": "surface-1",
@@ -484,7 +488,7 @@
           {
             "type": "label",
             "width": "fill",
-            "text": { "$": "name" },
+            "text": "{name}",
             "style": { "font": "label", "text-align": "center" }
           },
           {
@@ -493,7 +497,7 @@
             "height": "fill",
             "gap": "2mm",
             "children": [
-              { "type": "fader", "id": "vol", "off": { "expr": "ok == 0" } },
+              { "type": "fader", "id": "vol", "off": "{ok == 0}" },
               {
                 "type": "col",
                 "height": "fill",
@@ -509,8 +513,8 @@
                     "height": "7mm",
                     "justify": "center",
                     "align": "center",
-                    "on": { "tap": { "set": { "/sel": { "expr": "k" } }, "emit": "/sel" } },
-                    "checked": { "expr": "/sel == k" },
+                    "on": { "tap": { "set": { "/sel": "{k}" }, "emit": "/sel" } },
+                    "checked": "{/sel == k}",
                     "style": {
                       "border-width": "0.5mm",
                       "while": [
@@ -531,13 +535,9 @@
                     "on": { "tap": "play.set" },
                     "checked": { "$": "play" },
                     "children": [
-                      {
-                        "type": "label",
-                        "class": "glyph",
-                        "text": { "$": "play", "eq": 1, "then": "", "else": "" }
-                      }
+                      { "type": "label", "class": "glyph", "text": "{play == 1 ? '' : ''}" }
                     ],
-                    "disabled": { "$": "ok", "eq": 0 }
+                    "disabled": "{ok == 0}"
                   }
                 ]
               }
@@ -651,7 +651,7 @@
             "id": "p1",
             "width": "fill",
             "height": "fill",
-            "hidden": { "expr": "page != 1" },
+            "hidden": "{page != 1}",
             "children": [
               {
                 "type": "col",
@@ -714,7 +714,7 @@
             "id": "p2",
             "width": "fill",
             "height": "fill",
-            "hidden": { "expr": "page != 2" },
+            "hidden": "{page != 2}",
             "children": [
               {
                 "type": "col",
@@ -740,7 +740,7 @@
                         "tint": "c0",
                         "width": "fill",
                         "min-width": "19mm",
-                        "hidden": { "expr": "n < 1" },
+                        "hidden": "{n < 1}",
                         "when": { "round": { "width": "100%", "min-width": 0 } }
                       },
                       {
@@ -751,7 +751,7 @@
                         "tint": "c1",
                         "width": "fill",
                         "min-width": "19mm",
-                        "hidden": { "expr": "n < 2" },
+                        "hidden": "{n < 2}",
                         "when": { "round": { "width": "100%", "min-width": 0 } }
                       },
                       {
@@ -762,7 +762,7 @@
                         "tint": "c2",
                         "width": "fill",
                         "min-width": "19mm",
-                        "hidden": { "expr": "n < 3" },
+                        "hidden": "{n < 3}",
                         "when": { "round": { "width": "100%", "min-width": 0 } }
                       },
                       {
@@ -773,7 +773,7 @@
                         "tint": "c3",
                         "width": "fill",
                         "min-width": "19mm",
-                        "hidden": { "expr": "n < 4" },
+                        "hidden": "{n < 4}",
                         "when": { "round": { "width": "100%", "min-width": 0 } }
                       },
                       {
@@ -784,7 +784,7 @@
                         "tint": "c4",
                         "width": "fill",
                         "min-width": "19mm",
-                        "hidden": { "expr": "n < 5" },
+                        "hidden": "{n < 5}",
                         "when": { "round": { "width": "100%", "min-width": 0 } }
                       },
                       {
@@ -795,7 +795,7 @@
                         "tint": "c5",
                         "width": "fill",
                         "min-width": "19mm",
-                        "hidden": { "expr": "n < 6" },
+                        "hidden": "{n < 6}",
                         "when": { "round": { "width": "100%", "min-width": 0 } }
                       },
                       {
@@ -806,7 +806,7 @@
                         "tint": "c6",
                         "width": "fill",
                         "min-width": "19mm",
-                        "hidden": { "expr": "n < 7" },
+                        "hidden": "{n < 7}",
                         "when": { "round": { "width": "100%", "min-width": 0 } }
                       },
                       {
@@ -817,7 +817,7 @@
                         "tint": "c7",
                         "width": "fill",
                         "min-width": "19mm",
-                        "hidden": { "expr": "n < 8" },
+                        "hidden": "{n < 8}",
                         "when": { "round": { "width": "100%", "min-width": 0 } }
                       },
                       {
@@ -828,7 +828,7 @@
                         "tint": "c0",
                         "width": "fill",
                         "min-width": "19mm",
-                        "hidden": { "expr": "n < 9" },
+                        "hidden": "{n < 9}",
                         "when": { "round": { "width": "100%", "min-width": 0 } }
                       },
                       {
@@ -839,7 +839,7 @@
                         "tint": "c1",
                         "width": "fill",
                         "min-width": "19mm",
-                        "hidden": { "expr": "n < 10" },
+                        "hidden": "{n < 10}",
                         "when": { "round": { "width": "100%", "min-width": 0 } }
                       },
                       {
@@ -850,7 +850,7 @@
                         "tint": "c2",
                         "width": "fill",
                         "min-width": "19mm",
-                        "hidden": { "expr": "n < 11" },
+                        "hidden": "{n < 11}",
                         "when": { "round": { "width": "100%", "min-width": 0 } }
                       },
                       {
@@ -861,7 +861,7 @@
                         "tint": "c3",
                         "width": "fill",
                         "min-width": "19mm",
-                        "hidden": { "expr": "n < 12" },
+                        "hidden": "{n < 12}",
                         "when": { "round": { "width": "100%", "min-width": 0 } }
                       }
                     ]
@@ -875,31 +875,7 @@
                     "children": [
                       {
                         "type": "row",
-                        "class": {
-                          "expr": "sel % 8 == 1",
-                          "then": "c0",
-                          "else": {
-                            "expr": "sel % 8 == 2",
-                            "then": "c1",
-                            "else": {
-                              "expr": "sel % 8 == 3",
-                              "then": "c2",
-                              "else": {
-                                "expr": "sel % 8 == 4",
-                                "then": "c3",
-                                "else": {
-                                  "expr": "sel % 8 == 5",
-                                  "then": "c4",
-                                  "else": {
-                                    "expr": "sel % 8 == 6",
-                                    "then": "c5",
-                                    "else": { "expr": "sel % 8 == 7", "then": "c6", "else": "c7" }
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        },
+                        "class": "{sel % 8 == 1 ? 'c0' : (sel % 8 == 2 ? 'c1' : (sel % 8 == 3 ? 'c2' : (sel % 8 == 4 ? 'c3' : (sel % 8 == 5 ? 'c4' : (sel % 8 == 6 ? 'c5' : (sel % 8 == 7 ? 'c6' : 'c7'))))))}",
                         "width": "7mm",
                         "height": "7mm",
                         "justify": "center",
@@ -914,7 +890,7 @@
                       },
                       {
                         "type": "label",
-                        "text": { "$": "sname" },
+                        "text": "{sname}",
                         "width": "22%",
                         "style": { "font": "body" },
                         "when": { "compact": { "hidden": true } }
@@ -931,7 +907,7 @@
                         "width": "fill",
                         "height": "7mm",
                         "padding": "2mm",
-                        "disabled": { "$": "sok", "eq": 0 },
+                        "disabled": "{sok == 0}",
                         "drag": { "x": { "set": "treble", "min": -10, "max": 10, "step": 1 } },
                         "on": { "drag-end": "treble.set" },
                         "children": [
@@ -958,7 +934,7 @@
                             "class": "cap",
                             "width": "4mm",
                             "height": "6mm",
-                            "disabled": { "$": "sok", "eq": 0 },
+                            "disabled": "{sok == 0}",
                             "at": { "x": { "expr": "(treble + 10) * 5", "ease": {} }, "y": 50 }
                           }
                         ]
@@ -979,13 +955,9 @@
                         "on": { "tap": "splay.set" },
                         "checked": { "$": "splay" },
                         "children": [
-                          {
-                            "type": "label",
-                            "class": "glyph",
-                            "text": { "$": "splay", "eq": 1, "then": "", "else": "" }
-                          }
+                          { "type": "label", "class": "glyph", "text": "{splay == 1 ? '' : ''}" }
                         ],
-                        "disabled": { "$": "sok", "eq": 0 },
+                        "disabled": "{sok == 0}",
                         "when": { "compact": { "width": "7mm", "height": "7mm" } }
                       }
                     ],
@@ -1004,7 +976,7 @@
             "id": "p4",
             "width": "fill",
             "height": "fill",
-            "hidden": { "expr": "page != 4" },
+            "hidden": "{page != 4}",
             "children": [
               {
                 "type": "box",
@@ -1270,16 +1242,16 @@
                             "points": [
                               [10, 13.7],
                               [32.8, 13.7],
-                              { "x": 32.8, "y": { "expr": "13.7 + blind_w * 0.25" } },
-                              { "x": 10, "y": { "expr": "13.7 + blind_w * 0.25" } }
+                              { "x": 32.8, "y": "{13.7 + blind_w * 0.25}" },
+                              { "x": 10, "y": "{13.7 + blind_w * 0.25}" }
                             ]
                           },
                           {
                             "type": "line",
                             "class": "rail",
                             "points": [
-                              { "x": 10, "y": { "expr": "13.7 + blind_w * 0.25" } },
-                              { "x": 32.8, "y": { "expr": "13.7 + blind_w * 0.25" } }
+                              { "x": 10, "y": "{13.7 + blind_w * 0.25}" },
+                              { "x": 32.8, "y": "{13.7 + blind_w * 0.25}" }
                             ]
                           },
                           {
@@ -1293,16 +1265,16 @@
                             "points": [
                               [47.6, 17.6],
                               [70, 17.6],
-                              { "x": 70, "y": { "expr": "17.6 + blind_d * 0.35" } },
-                              { "x": 47.6, "y": { "expr": "17.6 + blind_d * 0.35" } }
+                              { "x": 70, "y": "{17.6 + blind_d * 0.35}" },
+                              { "x": 47.6, "y": "{17.6 + blind_d * 0.35}" }
                             ]
                           },
                           {
                             "type": "line",
                             "class": "rail",
                             "points": [
-                              { "x": 47.6, "y": { "expr": "17.6 + blind_d * 0.35" } },
-                              { "x": 70, "y": { "expr": "17.6 + blind_d * 0.35" } }
+                              { "x": 47.6, "y": "{17.6 + blind_d * 0.35}" },
+                              { "x": 70, "y": "{17.6 + blind_d * 0.35}" }
                             ]
                           },
                           {
@@ -1608,7 +1580,7 @@
                             "at": [52, 27.5],
                             "width": "22%",
                             "height": "34%",
-                            "hidden": { "$": "lamp1", "eq": 0 }
+                            "hidden": "{lamp1 == 0}"
                           },
                           {
                             "type": "box",
@@ -1616,14 +1588,12 @@
                             "at": [52, 28.5],
                             "width": "11%",
                             "height": "17%",
-                            "hidden": { "$": "lamp1", "eq": 0 }
+                            "hidden": "{lamp1 == 0}"
                           },
                           { "type": "line", "class": "cord", "points": [[52, 0], [52, 20.5]] },
                           {
                             "type": "polygon",
-                            "class": [
-                              { "$": "lamp1", "eq": 1, "then": "cage_on", "else": "cage_off" }
-                            ],
+                            "class": ["{lamp1 == 1 ? 'cage_on' : 'cage_off'}"],
                             "points": [
                               [51, 20.5],
                               [53, 20.5],
@@ -1634,16 +1604,12 @@
                           },
                           {
                             "type": "line",
-                            "class": [
-                              { "$": "lamp1", "eq": 1, "then": "wire_on", "else": "wire_off" }
-                            ],
+                            "class": ["{lamp1 == 1 ? 'wire_on' : 'wire_off'}"],
                             "points": [[47.8, 27.65], [52, 21.5], [56.2, 27.65]]
                           },
                           {
                             "type": "box",
-                            "class": [
-                              { "$": "lamp1", "eq": 1, "then": "bulb_on", "else": "bulb_off" }
-                            ],
+                            "class": ["{lamp1 == 1 ? 'bulb_on' : 'bulb_off'}"],
                             "at": [52, 27],
                             "width": "2%",
                             "height": "5%"
@@ -1654,7 +1620,7 @@
                             "at": [66, 25],
                             "width": "22%",
                             "height": "34%",
-                            "hidden": { "$": "lamp2", "eq": 0 }
+                            "hidden": "{lamp2 == 0}"
                           },
                           {
                             "type": "box",
@@ -1662,28 +1628,22 @@
                             "at": [66, 26],
                             "width": "11%",
                             "height": "17%",
-                            "hidden": { "$": "lamp2", "eq": 0 }
+                            "hidden": "{lamp2 == 0}"
                           },
                           { "type": "line", "class": "cord", "points": [[66, 0], [66, 18]] },
                           {
                             "type": "polygon",
-                            "class": [
-                              { "$": "lamp2", "eq": 1, "then": "cage_on", "else": "cage_off" }
-                            ],
+                            "class": ["{lamp2 == 1 ? 'cage_on' : 'cage_off'}"],
                             "points": [[65, 18], [67, 18], [70.2, 25.15], [66, 31], [61.8, 25.15]]
                           },
                           {
                             "type": "line",
-                            "class": [
-                              { "$": "lamp2", "eq": 1, "then": "wire_on", "else": "wire_off" }
-                            ],
+                            "class": ["{lamp2 == 1 ? 'wire_on' : 'wire_off'}"],
                             "points": [[61.8, 25.15], [66, 19], [70.2, 25.15]]
                           },
                           {
                             "type": "box",
-                            "class": [
-                              { "$": "lamp2", "eq": 1, "then": "bulb_on", "else": "bulb_off" }
-                            ],
+                            "class": ["{lamp2 == 1 ? 'bulb_on' : 'bulb_off'}"],
                             "at": [66, 24.5],
                             "width": "2%",
                             "height": "5%"
@@ -1694,7 +1654,7 @@
                             "at": [80, 26],
                             "width": "22%",
                             "height": "34%",
-                            "hidden": { "$": "lamp3", "eq": 0 }
+                            "hidden": "{lamp3 == 0}"
                           },
                           {
                             "type": "box",
@@ -1702,28 +1662,22 @@
                             "at": [80, 27],
                             "width": "11%",
                             "height": "17%",
-                            "hidden": { "$": "lamp3", "eq": 0 }
+                            "hidden": "{lamp3 == 0}"
                           },
                           { "type": "line", "class": "cord", "points": [[80, 0], [80, 19]] },
                           {
                             "type": "polygon",
-                            "class": [
-                              { "$": "lamp3", "eq": 1, "then": "cage_on", "else": "cage_off" }
-                            ],
+                            "class": ["{lamp3 == 1 ? 'cage_on' : 'cage_off'}"],
                             "points": [[79, 19], [81, 19], [84.2, 26.15], [80, 32], [75.8, 26.15]]
                           },
                           {
                             "type": "line",
-                            "class": [
-                              { "$": "lamp3", "eq": 1, "then": "wire_on", "else": "wire_off" }
-                            ],
+                            "class": ["{lamp3 == 1 ? 'wire_on' : 'wire_off'}"],
                             "points": [[75.8, 26.15], [80, 20], [84.2, 26.15]]
                           },
                           {
                             "type": "box",
-                            "class": [
-                              { "$": "lamp3", "eq": 1, "then": "bulb_on", "else": "bulb_off" }
-                            ],
+                            "class": ["{lamp3 == 1 ? 'bulb_on' : 'bulb_off'}"],
                             "at": [80, 25.5],
                             "width": "2%",
                             "height": "5%"
@@ -1846,7 +1800,7 @@
             "id": "p5",
             "width": "fill",
             "height": "fill",
-            "hidden": { "expr": "page != 5" },
+            "hidden": "{page != 5}",
             "children": [
               {
                 "type": "clock",
@@ -1868,28 +1822,28 @@
             "type": "box",
             "class": "dot",
             "id": "dot1",
-            "checked": { "expr": "page == 1" },
+            "checked": "{page == 1}",
             "on": { "tap": { "set": { "page": 1 } } }
           },
           {
             "type": "box",
             "class": "dot",
             "id": "dot2",
-            "checked": { "expr": "page == 2" },
+            "checked": "{page == 2}",
             "on": { "tap": { "set": { "page": 2 } } }
           },
           {
             "type": "box",
             "class": "dot",
             "id": "dot4",
-            "checked": { "expr": "page == 4" },
+            "checked": "{page == 4}",
             "on": { "tap": { "set": { "page": 4 } } }
           },
           {
             "type": "box",
             "class": "dot",
             "id": "dot5",
-            "checked": { "expr": "page == 5" },
+            "checked": "{page == 5}",
             "on": { "tap": { "set": { "page": 5 } } }
           }
         ],

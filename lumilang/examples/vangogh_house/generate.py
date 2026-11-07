@@ -11,6 +11,7 @@ from os.path import dirname, realpath
 
 sys.path.append(dirname(dirname(realpath(__file__))))
 import _art  # noqa: E402
+from _values import calc, pick, read  # noqa: E402
 
 
 # ---------------- palette (pre-mixed, post-impressionist) ----------------
@@ -118,7 +119,7 @@ def roundel(gid, at, px, rings, hidden=None, wide=1.6):
 # ---------------- flows ----------------
 def tclass(key, base):
     # thin < 2 kW, medium 2..6 kW, thick > 6 kW
-    return [base, {"$": key, "gt": 2, "then": base + "_m"}, {"$": key, "gt": 6, "then": base + "_t"}]
+    return [base, pick(read(key, gt=2), base + "_m"), pick(read(key, gt=6), base + "_t")]
 
 def flow(pts, key, kind="flow", hidden=None):
     return [line(pts, cls=tclass(key, "u"), hidden=hidden), line(pts, cls=tclass(key, kind), hidden=hidden)]
@@ -131,7 +132,7 @@ def arrow(tip, direction, kind="flow", hidden=None, size=(2.6, 5.2)):
     else: pts = [[x, y], [x - h / 2.6, y + w * 1.9], [x + h / 2.6, y + w * 1.9]]
     return poly(pts, None, cls="a_" + kind, hidden=hidden)
 
-def lt(k): return {"expr": k}
+def lt(k): return calc(k)
 
 # ---------------- reading tags ----------------
 def tag(tid, at, parts, hidden=None):
@@ -283,8 +284,8 @@ bat_live = [
     rect(13.5, 73.5, 17.5, 84.5, "ultra"),
 ]
 EV = "ev_present"
-nocar_h = {"$": EV, "eq": 1}
-car_h = {"$": EV, "eq": 0}
+nocar_h = read(EV, eq=1)
+car_h = read(EV, eq=0)
 plug_h = lt("ev_present * ev_plugged < 1")
 chg_h = lt("ev_present * ev_plugged * (ev_kw > 0.05) < 1")
 wallbox_live = [rect(63.5, 70, 66, 77, "dev", radius=2), rect(64.2, 71.5, 65.3, 73, "led", radius=4)]
@@ -330,13 +331,13 @@ energy_tags = [
     tag("t_bat", [15, 94.2], [("bat_pct", 0, 100, 1), "%", ("bat_kw", 0, 99.9, 0.1), "kW"]),
     tag("t_home", [44, 61.5], [("home_kw", 0, 99.9, 0.1), "kW home"]),
     tag("t_ev", [71, 45.5], [("ev_kw", 0, 99.9, 0.1), "kW", ("ev_soc", 0, 100, 1), "% car"], hidden=chg_h),
-    tag("t_ev2", [71, 45.5], [("ev_soc", 0, 100, 1), {"$": "ev_plugged", "eq": 1, "then": "% plugged in", "else": "% unplugged"}],
+    tag("t_ev2", [71, 45.5], [("ev_soc", 0, 100, 1), pick(read("ev_plugged", eq=1), "% plugged in", "% unplugged")],
         hidden=lt("ev_present * (1 - ev_plugged * (ev_kw > 0.05)) < 1")),
     tag("t_nocar", [71, 45.5], ["No car"], hidden=nocar_h),
 ]
 
 energy = {"type": "box", "id": "v_energy", "width": "100%", "height": "100%", "at": [50, 50],
-          "hidden": {"$": "view", "ne": 0}, "children": [
+          "hidden": read("view", ne=0), "children": [
     group("e_dev", inv_live + bat_live + wallbox_live + pv_panels("pv", "pv_lt") + ev_parts),
     car_group,
     group("e_flow", energy_flows[:24]),
@@ -351,13 +352,13 @@ heat_dev = [
 ]
 fan = roundel("hp_fan", [26.5, 81.3], 22, [(100, "sil_dk", 0, 0), (70, "dim", 0, 0), (26, "sil", 0, 0)])
 fan_on = roundel("hp_fan_on", [26.5, 81.3], 22, [(100, "sil_dk", 0, 0), (70, "heat", 0, 0), (26, "warm", 0, 0)],
-                 hidden={"$": "hp_on", "eq": 0})
+                 hidden=read("hp_on", eq=0))
 tank = [rect(49, 69, 52.5, 86, "dev", radius=6), rect(49.6, 71, 51.9, 74,
-        None, cls=["tk", {"$": "dhw_on", "eq": 1, "then": "tk_on"}])]
+        None, cls=["tk", pick(read("dhw_on", eq=1), "tk_on")])]
 zones = []
 for wx in (35.5, 43, 50.5):
-    zones.append(rect(wx - 1.8, 43, wx + 1.8, 53, None, cls=["zw", {"$": "z2_on", "eq": 1, "then": "zw_on"}]))
-zones.append(rect(39, 70, 45, 79, None, cls=["zw", {"$": "z1_on", "eq": 1, "then": "zw_on"}]))
+    zones.append(rect(wx - 1.8, 43, wx + 1.8, 53, None, cls=["zw", pick(read("z2_on", eq=1), "zw_on")]))
+zones.append(rect(39, 70, 45, 79, None, cls=["zw", pick(read("z1_on", eq=1), "zw_on")]))
 heat_flows = []
 heat_flows += flow([[27, 74], [27, 71], [30.4, 71]], "hp_kw", kind="heat", hidden=lt("hp_on * z1_on < 1"))
 heat_flows.append(arrow([31.6, 71], "r", kind="heat", hidden=lt("hp_on * z1_on < 1"), size=(2.0, 4.0)))
@@ -370,13 +371,13 @@ def zone_txt(k):
     return "°C set"
 
 heat_tags = [
-    tag("t_hp", [18, 94.2], [("hp_kw", 0, 99.9, 0.1), {"$": "hp_on", "eq": 1, "then": "kW heat pump", "else": "kW heat pump off"}]),
+    tag("t_hp", [18, 94.2], [("hp_kw", 0, 99.9, 0.1), pick(read("hp_on", eq=1), "kW heat pump", "kW heat pump off")]),
     tag("t_z2", [65, 45], [("z2_sp", 0, 99.9, 0.1), zone_txt("z2_on")]),
     tag("t_z1", [44.5, 94.2], [("z1_sp", 0, 99.9, 0.1), zone_txt("z1_on")]),
-    tag("t_dhw", [75, 94.2], [("dhw_t", 0, 99, 1), {"$": "dhw_on", "eq": 1, "then": "°C hot water", "else": "°C hot water"}]),
+    tag("t_dhw", [75, 94.2], [("dhw_t", 0, 99, 1), pick(read("dhw_on", eq=1), "°C hot water", "°C hot water")]),
 ]
 heat = {"type": "box", "id": "v_heat", "width": "100%", "height": "100%", "at": [50, 50],
-        "hidden": {"$": "view", "ne": 1}, "children": [
+        "hidden": read("view", ne=1), "children": [
     group("h_dev", heat_dev + tank + zones + [line([[55.4, 48.5], [60, 46.5]], "tag_line", 1)]), fan, fan_on, group("h_flow", heat_flows)] + heat_tags}
 
 # silhouettes of the other view's devices that need extra detail
@@ -403,16 +404,16 @@ scene = {"type": "box", "id": "scene", "width": "fill", "height": "fill", "style
 # =====================================================================
 def tab(tid, text, v):
     return {"type": "button", "id": tid, "text": text, "height": "8mm",
-            "class": ["tab", {"$": "view", "eq": v, "then": "tab_on"}],
+            "class": ["tab", pick(read("view", eq=v), "tab_on")],
             "on": {"tap": {"set": {"view": v}}}}
 
-hero_energy = {"type": "row", "id": "hero_e", "gap": "1.5mm", "align": "center", "hidden": {"$": "view", "ne": 0},
-               "class": ["hero", {"$": "grid_dir", "eq": 1, "then": "imp", "else": "exp"}], "children": [
+hero_energy = {"type": "row", "id": "hero_e", "gap": "1.5mm", "align": "center", "hidden": read("view", ne=0),
+               "class": ["hero", pick(read("grid_dir", eq=1), "imp", "exp")], "children": [
     {"type": "col", "align": "end", "children": [
         {"type": "label", "id": "g_word", "style": {"font": "body", "text-align": "end"},
-         "text": {"$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting"}},
+         "text": pick(read("grid_dir", eq=1), "Importing", "Exporting")},
         {"type": "label", "id": "g_sub", "style": {"font": "caption", "text-align": "end"},
-         "text": {"$": "grid_dir", "eq": 1, "then": "from the grid", "else": "to the grid"}}]},
+         "text": pick(read("grid_dir", eq=1), "from the grid", "to the grid")}]},
     {"type": "label", "id": "g_kw", "style": {"font": "numeral", "text-align": "end"}, "text": {"$": "grid_kw", "min": 0, "max": 99.9, "step": 0.1}},
     {"type": "label", "style": {"font": "body"}, "text": "kW"}]}
 
@@ -423,7 +424,7 @@ def zone_hero(z, name, sub):
                     {"type": "label", "id": f"h_{z}", "class": "hnum", "text": {"$": f"{z}_t", "min": 0, "max": 99.9, "step": 0.1}},
                     {"type": "label", "class": "hz", "text": "°C"}]}]}]
 
-hero_heat = {"type": "row", "id": "hero_h", "gap": "3mm", "align": "center", "hidden": {"$": "view", "ne": 1},
+hero_heat = {"type": "row", "id": "hero_h", "gap": "3mm", "align": "center", "hidden": read("view", ne=1),
              "children": zone_hero("z1", "Zone 1", "ground") + zone_hero("z2", "Zone 2", "upper")}
 
 header = {"type": "row", "id": "header", "width": "fill", "height": 92, "padding": "1.2mm", "gap": "1mm", "align": "center",

@@ -160,13 +160,13 @@
                             "children": [
                               {
                                 "type": "label",
-                                "text": { "$": "mp.title" },
+                                "text": "{mp.title}",
                                 "style": { "font": "title", "color": "fg" },
                                 "width": "fill"
                               },
                               {
                                 "type": "label",
-                                "text": { "$": "mp.artist" },
+                                "text": "{mp.artist}",
                                 "style": { "font": "label", "color": "fg" },
                                 "width": "fill"
                               },
@@ -183,8 +183,8 @@
                                   {
                                     "type": "box",
                                     "height": "100%",
-                                    "width": { "expr": "mp.pos * 1%" },
-                                    "at": { "x": { "expr": "mp.pos / 2" }, "y": 50 },
+                                    "width": "{mp.pos * 1%}",
+                                    "at": { "x": "{mp.pos / 2}", "y": 50 },
                                     "style": {
                                       "background-color": "accent",
                                       "border-radius": "0.6mm"
@@ -225,10 +225,10 @@
                             "class": "m_fab",
                             "width": "13mm",
                             "height": "9.5mm",
-                            "checked": { "$": "mp.playing", "eq": 1 },
+                            "checked": "{mp.playing == 1}",
                             "on": {
                               "tap": {
-                                "set": { "mp.playing": { "expr": "1 - mp.playing" } },
+                                "set": { "mp.playing": "{1 - mp.playing}" },
                                 "emit": "mp.play_pause"
                               }
                             },
@@ -266,7 +266,7 @@
                               "background-color": "surface-3",
                               "border-radius": "3mm",
                               "clip": true,
-                              "while": [{ "$": "mp.vheld", "eq": 1, "border-radius": "1.5mm" }]
+                              "while": [{ "state": "{mp.vheld == 1}", "border-radius": "1.5mm" }]
                             },
                             "drag": {
                               "x": { "set": "mp.vol", "min": 0, "max": 100, "step": 1 },
@@ -279,12 +279,7 @@
                                 "width": "100%",
                                 "height": "100%",
                                 "at": [50, 50],
-                                "points": [
-                                  [0, 0],
-                                  [{ "expr": "mp.vol" }, 0],
-                                  [{ "expr": "mp.vol" }, 100],
-                                  [0, 100]
-                                ],
+                                "points": [[0, 0], ["{mp.vol}", 0], ["{mp.vol}", 100], [0, 100]],
                                 "style": { "fill-color": "accent-container" }
                               },
                               {
@@ -305,9 +300,9 @@
                                   { "type": "spacer" },
                                   {
                                     "type": "label",
-                                    "text": { "$": "mp.vol", "step": 1 },
+                                    "text": "{fixed(mp.vol, 0)}",
                                     "style": { "font": "label", "color": "on-accent-container" },
-                                    "hidden": { "$": "mp.vheld", "ne": 1 }
+                                    "hidden": "{mp.vheld != 1}"
                                   }
                                 ]
                               }
@@ -329,7 +324,7 @@
                     "type": "box",
                     "id": "ml_lv",
                     "class": "m_tile",
-                    "checked": { "$": "ml.on", "eq": 1 },
+                    "checked": "{ml.on == 1}",
                     "width": "fill",
                     "height": "fill",
                     "drag": {
@@ -348,7 +343,7 @@
                     "style": {
                       "clip": true,
                       "while": [
-                        { "$": "ml.held", "eq": 1, "border-radius": "5mm", "duration": 120 }
+                        { "state": "{ml.held == 1}", "border-radius": "5mm", "duration": 120 }
                       ]
                     },
                     "children": [
@@ -359,8 +354,8 @@
                         "at": [50, 50],
                         "points": [
                           [0, 100],
-                          [0, { "expr": "100 - ml.lvl * ml.on" }],
-                          [100, { "expr": "100 - ml.lvl * ml.on" }],
+                          [0, "{100 - ml.lvl * ml.on}"],
+                          [100, "{100 - ml.lvl * ml.on}"],
                           [100, 100]
                         ],
                         "style": { "fill-color": "light" }
@@ -377,12 +372,9 @@
                           {
                             "type": "row",
                             "id": "ml_pw",
-                            "checked": { "$": "ml.on", "eq": 1 },
+                            "checked": "{ml.on == 1}",
                             "on": {
-                              "tap": {
-                                "set": { "ml.on": { "expr": "1 - ml.on" } },
-                                "emit": "ml.toggle"
-                              }
+                              "tap": { "set": { "ml.on": "{1 - ml.on}" }, "emit": "ml.toggle" }
                             },
                             "children": [
                               {
@@ -391,7 +383,7 @@
                                 "alt": "ceiling-light",
                                 "tint": "fg",
                                 "style": { "while": [{ "state": "checked", "tint": "light" }] },
-                                "checked": { "$": "ml.on", "eq": 1 }
+                                "checked": "{ml.on == 1}"
                               }
                             ],
                             "style": {
@@ -433,11 +425,11 @@
                                 "type": "row",
                                 "gap": "0.5mm",
                                 "align": "end",
-                                "hidden": { "$": "ml.on", "ne": 1 },
+                                "hidden": "{ml.on != 1}",
                                 "children": [
                                   {
                                     "type": "label",
-                                    "text": { "$": "ml.lvl", "step": 1 },
+                                    "text": "{fixed(ml.lvl, 0)}",
                                     "style": { "font": "numeral", "color": "fg" }
                                   },
                                   {
@@ -451,7 +443,7 @@
                                 "type": "label",
                                 "text": "Off",
                                 "style": { "font": "title", "color": "fg" },
-                                "hidden": { "$": "ml.on", "eq": 1 }
+                                "hidden": "{ml.on == 1}"
                               },
                               {
                                 "type": "label",
@@ -518,10 +510,7 @@
                             "type": "box",
                             "width": "4.6mm",
                             "height": "4.6mm",
-                            "at": {
-                              "radius": 40.4,
-                              "angle": { "expr": "135 + (md.sp - 16) / 12 * 270" }
-                            },
+                            "at": { "radius": 40.4, "angle": "{135 + (md.sp - 16) / 12 * 270}" },
                             "style": {
                               "background-color": "fg",
                               "border-radius": "1.6mm",
@@ -529,8 +518,7 @@
                               "border-color": "surface-1",
                               "while": [
                                 {
-                                  "$": "md.held",
-                                  "eq": 1,
+                                  "state": "{md.held == 1}",
                                   "background-color": "heat",
                                   "border-radius": "2.3mm",
                                   "duration": 200
@@ -563,7 +551,7 @@
                               },
                               {
                                 "type": "label",
-                                "text": { "$": "md.cur" },
+                                "text": "{md.cur}",
                                 "style": { "font": "caption", "color": "fg" }
                               }
                             ]
@@ -587,7 +575,7 @@
                         "children": [
                           {
                             "type": "label",
-                            "text": { "$": "mw.t", "step": 1 },
+                            "text": "{fixed(mw.t, 0)}",
                             "style": { "font": "display", "color": "fg" }
                           },
                           {
@@ -611,7 +599,7 @@
                           },
                           {
                             "type": "label",
-                            "text": { "$": "mw.hl" },
+                            "text": "{mw.hl}",
                             "style": { "font": "caption", "color": "fg" },
                             "width": "fill"
                           }
@@ -655,7 +643,7 @@
                             "type": "row",
                             "id": "ms_c0",
                             "class": "m_chip",
-                            "checked": { "$": "ms.scene", "eq": 0 },
+                            "checked": "{ms.scene == 0}",
                             "on": { "tap": { "set": { "ms.scene": 0 }, "emit": "ms.scene" } },
                             "children": [
                               {
@@ -666,7 +654,7 @@
                                 "style": {
                                   "while": [{ "state": "checked", "tint": "on-accent-container" }]
                                 },
-                                "checked": { "$": "ms.scene", "eq": 0 }
+                                "checked": "{ms.scene == 0}"
                               },
                               { "type": "label", "text": "Movie", "style": { "font": "label" } }
                             ]
@@ -675,7 +663,7 @@
                             "type": "row",
                             "id": "ms_c1",
                             "class": "m_chip",
-                            "checked": { "$": "ms.scene", "eq": 1 },
+                            "checked": "{ms.scene == 1}",
                             "on": { "tap": { "set": { "ms.scene": 1 }, "emit": "ms.scene" } },
                             "children": [
                               {
@@ -686,7 +674,7 @@
                                 "style": {
                                   "while": [{ "state": "checked", "tint": "on-accent-container" }]
                                 },
-                                "checked": { "$": "ms.scene", "eq": 1 }
+                                "checked": "{ms.scene == 1}"
                               },
                               { "type": "label", "text": "Dinner", "style": { "font": "label" } }
                             ]
@@ -695,7 +683,7 @@
                             "type": "row",
                             "id": "ms_c2",
                             "class": "m_chip",
-                            "checked": { "$": "ms.scene", "eq": 2 },
+                            "checked": "{ms.scene == 2}",
                             "on": { "tap": { "set": { "ms.scene": 2 }, "emit": "ms.scene" } },
                             "children": [
                               {
@@ -706,7 +694,7 @@
                                 "style": {
                                   "while": [{ "state": "checked", "tint": "on-accent-container" }]
                                 },
-                                "checked": { "$": "ms.scene", "eq": 2 }
+                                "checked": "{ms.scene == 2}"
                               },
                               { "type": "label", "text": "Away", "style": { "font": "label" } }
                             ]
@@ -758,7 +746,7 @@
                         "children": [
                           {
                             "type": "label",
-                            "text": { "$": "me.use", "step": 0.1 },
+                            "text": "{fixed(me.use, 1)}",
                             "style": { "font": "display", "color": "fg" }
                           },
                           {
@@ -778,19 +766,19 @@
                           {
                             "type": "box",
                             "height": "fill",
-                            "width": { "expr": "me.pv / me.use * 94%" },
+                            "width": "{me.pv / me.use * 94%}",
                             "style": { "background-color": "light", "border-radius": "1mm" }
                           },
                           {
                             "type": "box",
                             "height": "fill",
-                            "width": { "expr": "me.bat / me.use * 94%" },
+                            "width": "{me.bat / me.use * 94%}",
                             "style": { "background-color": "grass", "border-radius": "1mm" }
                           },
                           {
                             "type": "box",
                             "height": "fill",
-                            "width": { "expr": "me.grid / me.use * 94%" },
+                            "width": "{me.grid / me.use * 94%}",
                             "style": { "background-color": "outline", "border-radius": "1mm" }
                           }
                         ]
@@ -802,17 +790,17 @@
                         "children": [
                           {
                             "type": "label",
-                            "text": { "$": "me.pv_t" },
+                            "text": "{me.pv_t}",
                             "style": { "font": "caption", "color": "fg" }
                           },
                           {
                             "type": "label",
-                            "text": { "$": "me.bat_t" },
+                            "text": "{me.bat_t}",
                             "style": { "font": "caption", "color": "fg" }
                           },
                           {
                             "type": "label",
-                            "text": { "$": "me.grid_t" },
+                            "text": "{me.grid_t}",
                             "style": { "font": "caption", "color": "fg" }
                           }
                         ]
@@ -831,7 +819,7 @@
                     "type": "box",
                     "id": "mc_sh",
                     "class": "m_tile",
-                    "checked": { "$": "mc.pos", "gt": 0 },
+                    "checked": "{mc.pos > 0}",
                     "width": "fill",
                     "height": "fill",
                     "style": { "clip": true },
@@ -857,8 +845,8 @@
                         "points": [
                           [0, 0],
                           [100, 0],
-                          [100, { "expr": "(100 - mc.pos) * 0.86" }],
-                          [0, { "expr": "(100 - mc.pos) * 0.86" }]
+                          [100, "{(100 - mc.pos) * 0.86}"],
+                          [0, "{(100 - mc.pos) * 0.86}"]
                         ],
                         "style": { "fill-color": "accent-container" }
                       },
@@ -868,16 +856,10 @@
                         "height": "100%",
                         "at": [50, 50],
                         "points": [
-                          [0, { "expr": "0.1433 * (100 - mc.pos)" }],
-                          [100, { "expr": "0.1433 * (100 - mc.pos)" }],
-                          [
-                            100,
-                            { "expr": "0.1433 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
-                          ],
-                          [
-                            0,
-                            { "expr": "0.1433 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
-                          ]
+                          [0, "{0.1433 * (100 - mc.pos)}"],
+                          [100, "{0.1433 * (100 - mc.pos)}"],
+                          [100, "{0.1433 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)}"],
+                          [0, "{0.1433 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)}"]
                         ],
                         "style": { "fill-color": "outline" }
                       },
@@ -887,16 +869,10 @@
                         "height": "100%",
                         "at": [50, 50],
                         "points": [
-                          [0, { "expr": "0.2867 * (100 - mc.pos)" }],
-                          [100, { "expr": "0.2867 * (100 - mc.pos)" }],
-                          [
-                            100,
-                            { "expr": "0.2867 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
-                          ],
-                          [
-                            0,
-                            { "expr": "0.2867 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
-                          ]
+                          [0, "{0.2867 * (100 - mc.pos)}"],
+                          [100, "{0.2867 * (100 - mc.pos)}"],
+                          [100, "{0.2867 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)}"],
+                          [0, "{0.2867 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)}"]
                         ],
                         "style": { "fill-color": "outline" }
                       },
@@ -906,16 +882,10 @@
                         "height": "100%",
                         "at": [50, 50],
                         "points": [
-                          [0, { "expr": "0.4300 * (100 - mc.pos)" }],
-                          [100, { "expr": "0.4300 * (100 - mc.pos)" }],
-                          [
-                            100,
-                            { "expr": "0.4300 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
-                          ],
-                          [
-                            0,
-                            { "expr": "0.4300 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
-                          ]
+                          [0, "{0.4300 * (100 - mc.pos)}"],
+                          [100, "{0.4300 * (100 - mc.pos)}"],
+                          [100, "{0.4300 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)}"],
+                          [0, "{0.4300 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)}"]
                         ],
                         "style": { "fill-color": "outline" }
                       },
@@ -925,16 +895,10 @@
                         "height": "100%",
                         "at": [50, 50],
                         "points": [
-                          [0, { "expr": "0.5733 * (100 - mc.pos)" }],
-                          [100, { "expr": "0.5733 * (100 - mc.pos)" }],
-                          [
-                            100,
-                            { "expr": "0.5733 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
-                          ],
-                          [
-                            0,
-                            { "expr": "0.5733 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
-                          ]
+                          [0, "{0.5733 * (100 - mc.pos)}"],
+                          [100, "{0.5733 * (100 - mc.pos)}"],
+                          [100, "{0.5733 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)}"],
+                          [0, "{0.5733 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)}"]
                         ],
                         "style": { "fill-color": "outline" }
                       },
@@ -944,16 +908,10 @@
                         "height": "100%",
                         "at": [50, 50],
                         "points": [
-                          [0, { "expr": "0.7167 * (100 - mc.pos)" }],
-                          [100, { "expr": "0.7167 * (100 - mc.pos)" }],
-                          [
-                            100,
-                            { "expr": "0.7167 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
-                          ],
-                          [
-                            0,
-                            { "expr": "0.7167 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
-                          ]
+                          [0, "{0.7167 * (100 - mc.pos)}"],
+                          [100, "{0.7167 * (100 - mc.pos)}"],
+                          [100, "{0.7167 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)}"],
+                          [0, "{0.7167 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)}"]
                         ],
                         "style": { "fill-color": "outline" }
                       },
@@ -973,7 +931,7 @@
                             "children": [
                               {
                                 "type": "label",
-                                "text": { "$": "mc.pos", "step": 1 },
+                                "text": "{fixed(mc.pos, 0)}",
                                 "style": { "font": "numeral", "color": "on-accent-container" }
                               },
                               {
@@ -998,7 +956,7 @@
                                 "type": "row",
                                 "id": "mc_b1",
                                 "class": "m_seg",
-                                "checked": { "$": "mc.moving", "eq": 1 },
+                                "checked": "{mc.moving == 1}",
                                 "on": { "tap": { "set": { "mc.moving": 1 }, "emit": "mc.open" } },
                                 "children": [
                                   {
@@ -1009,7 +967,7 @@
                                     "style": {
                                       "while": [{ "state": "checked", "tint": "on-accent" }]
                                     },
-                                    "checked": { "$": "mc.moving", "eq": 1 }
+                                    "checked": "{mc.moving == 1}"
                                   }
                                 ]
                               },
@@ -1017,7 +975,7 @@
                                 "type": "row",
                                 "id": "mc_b0",
                                 "class": "m_seg",
-                                "checked": { "$": "mc.moving", "eq": 0 },
+                                "checked": "{mc.moving == 0}",
                                 "on": { "tap": { "set": { "mc.moving": 0 }, "emit": "mc.stop" } },
                                 "children": [
                                   {
@@ -1028,7 +986,7 @@
                                     "style": {
                                       "while": [{ "state": "checked", "tint": "on-accent" }]
                                     },
-                                    "checked": { "$": "mc.moving", "eq": 0 }
+                                    "checked": "{mc.moving == 0}"
                                   }
                                 ]
                               },
@@ -1036,7 +994,7 @@
                                 "type": "row",
                                 "id": "mc_b2",
                                 "class": "m_seg",
-                                "checked": { "$": "mc.moving", "eq": 2 },
+                                "checked": "{mc.moving == 2}",
                                 "on": { "tap": { "set": { "mc.moving": 2 }, "emit": "mc.close" } },
                                 "children": [
                                   {
@@ -1047,7 +1005,7 @@
                                     "style": {
                                       "while": [{ "state": "checked", "tint": "on-accent" }]
                                     },
-                                    "checked": { "$": "mc.moving", "eq": 2 }
+                                    "checked": "{mc.moving == 2}"
                                   }
                                 ]
                               }

@@ -20,7 +20,6 @@
 #include "lumilang.h"
 #include "lumilang_assets.h"
 #include "lumilang_debug.h"
-#include "lumilang_expr.h"
 #include "lumilang_icons.h"
 
 void host_clock_set_us(int64_t us);
@@ -777,39 +776,36 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
 }
 
 #elif defined(FUZZ_TARGET_EXPR)
-static double lookup(void *user, const char *name, unsigned len, bool *found)
+static bool lookup(const char *name, unsigned len, float *number, const char **text, unsigned *text_length)
 {
-    (void) user;
-    *found = len != 1;   /* one-letter names absent, the rest present */
-    uint32_t h = 2166136261u;
-    for (unsigned i = 0; i < len; i++) h = (h ^ (uint8_t) name[i]) * 16777619u;
-    static const double V[] = { 0, 1, -1, 0.5, 1e30, -1e30, 360, 2147483647.0, -2147483648.0, 1e-30, 16777217.0 };
-    return V[h % (sizeof V / sizeof V[0])];
+    uint32_t hash = 2166136261u;
+    for (unsigned at = 0; at < len; at++) hash = (hash ^ (uint8_t) name[at]) * 16777619u;
+    static const float VALUES[] = { 0, 1, -1, 0.5f, 1e30f, -1e30f, 360, 2147483647.0f, -2147483648.0f, 1e-30f, 16777217.0f };
+    if (len == 1) return false;   /* one-letter names absent, the rest present */
+    if (hash % 13 == 0) {
+        *text = "on", *text_length = 2;
+        return true;
+    }
+    *number = VALUES[hash % (sizeof VALUES / sizeof VALUES[0])];
+    return true;
 }
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
 {
     setup();
     char *src = text_of(data, n);
-    lumiexpr_t e = { 0 };
-    if (lumiexpr_compile(src, n, &e) == LUMIEXPR_OK) {
-        static const int32_t I[][2] = { { 0, 1 }, { 3, 10 }, { -1, 0 }, { INT32_MAX, INT32_MAX }, { INT32_MIN, -1 } };
-        static const uint32_t T[] = { 0, 1000, UINT32_MAX };
-        for (size_t k = 0; k < sizeof I / sizeof I[0]; k++)
-            for (size_t t = 0; t < sizeof T / sizeof T[0]; t++) {
-                volatile double d = lumiexpr_eval(&e, I[k][0], I[k][1], T[t], lookup, NULL);
-                volatile lumiexpr_num_t f = lumiexpr_eval_num(&e, I[k][0], I[k][1], T[t], lookup, NULL);
-                (void) d;
-                (void) f;
-            }
-        (void) lumiexpr_is_const(&e);
-        unsigned len;
-        for (unsigned k = 0; k < e.n_names; k++) (void) lumiexpr_name(&e, k, &len);   /* its contract: k < n_names */
-    }
-    lumiexpr_free(&e);
-    lumiexpr_free(&e);   /* documented as safe on an already-freed lumiexpr_t */
-    double v;
-    (void) lumiexpr_constant(src, n, &v);
+    static const int32_t RUNS[][2] = { { 0, 1 }, { 3, 10 }, { -1, 0 }, { INT32_MAX, INT32_MAX }, { INT32_MIN, -1 } };
+    static const uint32_t CLOCKS[] = { 0, 1000, UINT32_MAX };
+    static const float NAMED[8] = { 0, 1, -1, 1e30f, -1e30f, 0.5f, 360, 16777217.0f };
+    for (size_t run = 0; run < sizeof RUNS / sizeof RUNS[0]; run++)
+        for (size_t clock = 0; clock < sizeof CLOCKS / sizeof CLOCKS[0]; clock++) {
+            lumilang_value_debug_in_t in = { RUNS[run][0], RUNS[run][1], CLOCKS[clock], clock ? lookup : NULL,
+                                          clock ? NULL : NAMED, 1, 2 };
+            lumilang_value_debug_t out;
+            if (lumilang_value_debug_eval(src, n, &in, &out) != 0) break;   /* refused once is refused for every run */
+        }
+    char keys[256];
+    (void) lumilang_value_debug_keys(src, keys, sizeof keys);
     free(src);
     return 0;
 }

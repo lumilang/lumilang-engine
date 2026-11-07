@@ -3,13 +3,13 @@
  "date": "2026-10-21",
  "documents": {
   "lumilang/examples/animations/animations.lumi.json": {
-   "lumilangcheck:while": {
-    "count": 2,
-    "issue": 2997
-   },
    "lumilangcheck:touch-gap": {
     "count": 1,
     "issue": 3703
+   },
+   "lumilangcheck:while": {
+    "count": 2,
+    "issue": 2997
    }
   },
   "lumilang/examples/bar-progress/bar-progress.lumi.json": {
@@ -136,7 +136,7 @@
   },
   "lumilang/examples/ha_concepts/ha_concepts-material-home-800.lumi.json": {
    "lumilangcheck:stable-text": {
-    "count": 7,
+    "count": 6,
     "issue": 3217
    }
   },
@@ -160,10 +160,6 @@
    "copied-subtree": {
     "count": 1,
     "issue": 2999
-   },
-   "lumilangcheck:stable-text": {
-    "count": 3,
-    "issue": 2997
    }
   },
   "lumilang/examples/ha_concepts/ha_concepts-material-weather.lumi.json": {
@@ -178,10 +174,20 @@
     "issue": 2997
    }
   },
+  "lumilang/examples/ha_widgets/ha_widgets.lumi.json": {
+   "lumilangcheck:while": {
+    "count": 9,
+    "issue": "lumilang-tools#308"
+   }
+  },
   "lumilang/examples/ha_widgets_header/ha_widgets_header.lumi.json": {
    "lumilangcheck:stable-text": {
     "count": 1,
     "issue": 3217
+   },
+   "lumilangcheck:while": {
+    "count": 3,
+    "issue": "lumilang-tools#308"
    }
   },
   "lumilang/examples/ha_widgets_history/ha_widgets_history.lumi.json": {
@@ -332,6 +338,12 @@
     "issue": 3217
    }
   },
+  "lumilang/examples/meadow_cats_clock/meadow_cats_clock.lumi.json": {
+   "lumilangcheck:uptime-period": {
+    "count": 2,
+    "issue": 3983
+   }
+  },
   "lumilang/examples/mondrian_house/mondrian_house.lumi.json": {
    "lumilangcheck:stable-text": {
     "count": 1,
@@ -360,24 +372,64 @@
    "lumilangcheck:touch-size": {
     "count": 4,
     "issue": 3703
+   },
+   "lumilangcheck:while": {
+    "count": 2,
+    "issue": "lumilang-tools#308"
+   }
+  },
+  "lumilang/examples/pages_carousel/pages_carousel.lumi.json": {
+   "lumilangcheck:while": {
+    "count": 2,
+    "issue": "lumilang-tools#308"
    }
   },
   "lumilang/examples/pages_drill/pages_drill.lumi.json": {
    "lumilangcheck:touch-gap": {
     "count": 1,
     "issue": 3703
+   },
+   "lumilangcheck:while": {
+    "count": 2,
+    "issue": "lumilang-tools#308"
+   }
+  },
+  "lumilang/examples/pages_overview/pages_overview.lumi.json": {
+   "lumilangcheck:while": {
+    "count": 2,
+    "issue": "lumilang-tools#308"
+   }
+  },
+  "lumilang/examples/pages_scroll/pages_scroll.lumi.json": {
+   "lumilangcheck:while": {
+    "count": 2,
+    "issue": "lumilang-tools#308"
    }
   },
   "lumilang/examples/pages_sheet/pages_sheet.lumi.json": {
    "lumilangcheck:touch-size": {
     "count": 5,
     "issue": 3703
+   },
+   "lumilangcheck:while": {
+    "count": 2,
+    "issue": "lumilang-tools#308"
+   }
+  },
+  "lumilang/examples/pages_snap/pages_snap.lumi.json": {
+   "lumilangcheck:while": {
+    "count": 2,
+    "issue": "lumilang-tools#308"
    }
   },
   "lumilang/examples/pages_sonos/pages_sonos.lumi.json": {
    "lumilangcheck:touch-size": {
     "count": 4,
     "issue": 3703
+   },
+   "lumilangcheck:while": {
+    "count": 2,
+    "issue": "lumilang-tools#308"
    }
   },
   "lumilang/examples/perspective_house/perspective_house.lumi.json": {
@@ -418,6 +470,16 @@
    "lumilangcheck:stable-text": {
     "count": 1,
     "issue": 3217
+   },
+   "lumilangcheck:while": {
+    "count": 1,
+    "issue": "lumilang-tools#308"
+   }
+  },
+  "lumilang/examples/room_glass/room_glass.lumi.json": {
+   "lumilangcheck:while": {
+    "count": 4,
+    "issue": "lumilang-tools#308"
    }
   },
   "lumilang/examples/room_pixel/room_pixel.lumi.json": {
@@ -457,10 +519,6 @@
    }
   },
   "lumilang/examples/torture_home/over_budget/torture_home_full.lumi.json": {
-   "copied-subtree": {
-    "count": 1,
-    "issue": 2999
-   },
    "lumilangcheck:budget": {
     "count": 1,
     "issue": 2998
@@ -484,6 +542,10 @@
    "lumilangcheck:touch-gap": {
     "count": 1,
     "issue": 3703
+   },
+   "lumilangcheck:while": {
+    "count": 9,
+    "issue": "lumilang-tools#308"
    }
   },
   "lumilang/examples/torture_home/torture_home.lumi.json": {
@@ -510,6 +572,10 @@
    "lumilangcheck:touch-gap": {
     "count": 1,
     "issue": 3703
+   },
+   "lumilangcheck:while": {
+    "count": 9,
+    "issue": "lumilang-tools#308"
    }
   },
   "lumilang/examples/touch_arbitration/touch_arbitration.lumi.json": {
@@ -562,6 +628,10 @@
    "lumilangcheck:stable-text": {
     "count": 1,
     "issue": 3217
+   },
+   "lumilangcheck:uptime-period": {
+    "count": 54,
+    "issue": 3983
    }
   },
   "lumilang/examples/warhol_house/warhol_house.lumi.json": {

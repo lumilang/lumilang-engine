@@ -229,16 +229,16 @@
                 "points": [
                   [10, 13.7],
                   [32.8, 13.7],
-                  { "x": 32.8, "y": { "expr": "13.7 + blind_w * 0.25" } },
-                  { "x": 10, "y": { "expr": "13.7 + blind_w * 0.25" } }
+                  { "x": 32.8, "y": "{13.7 + blind_w * 0.25}" },
+                  { "x": 10, "y": "{13.7 + blind_w * 0.25}" }
                 ]
               },
               {
                 "type": "line",
                 "class": "rail",
                 "points": [
-                  { "x": 10, "y": { "expr": "13.7 + blind_w * 0.25" } },
-                  { "x": 32.8, "y": { "expr": "13.7 + blind_w * 0.25" } }
+                  { "x": 10, "y": "{13.7 + blind_w * 0.25}" },
+                  { "x": 32.8, "y": "{13.7 + blind_w * 0.25}" }
                 ]
               },
               {
@@ -252,16 +252,16 @@
                 "points": [
                   [47.6, 17.6],
                   [70, 17.6],
-                  { "x": 70, "y": { "expr": "17.6 + blind_d * 0.35" } },
-                  { "x": 47.6, "y": { "expr": "17.6 + blind_d * 0.35" } }
+                  { "x": 70, "y": "{17.6 + blind_d * 0.35}" },
+                  { "x": 47.6, "y": "{17.6 + blind_d * 0.35}" }
                 ]
               },
               {
                 "type": "line",
                 "class": "rail",
                 "points": [
-                  { "x": 47.6, "y": { "expr": "17.6 + blind_d * 0.35" } },
-                  { "x": 70, "y": { "expr": "17.6 + blind_d * 0.35" } }
+                  { "x": 47.6, "y": "{17.6 + blind_d * 0.35}" },
+                  { "x": 70, "y": "{17.6 + blind_d * 0.35}" }
                 ]
               },
               {
@@ -500,7 +500,7 @@
                 "at": [52, 27.5],
                 "width": "22%",
                 "height": "34%",
-                "hidden": { "$": "lamp1", "eq": 0 }
+                "hidden": "{lamp1 == 0}"
               },
               {
                 "type": "box",
@@ -508,22 +508,22 @@
                 "at": [52, 28.5],
                 "width": "11%",
                 "height": "17%",
-                "hidden": { "$": "lamp1", "eq": 0 }
+                "hidden": "{lamp1 == 0}"
               },
               { "type": "line", "class": "cord", "points": [[52, 0], [52, 20.5]] },
               {
                 "type": "polygon",
-                "class": [{ "$": "lamp1", "eq": 1, "then": "cage_on", "else": "cage_off" }],
+                "class": ["{lamp1 == 1 ? 'cage_on' : 'cage_off'}"],
                 "points": [[51, 20.5], [53, 20.5], [56.2, 27.65], [52, 33.5], [47.8, 27.65]]
               },
               {
                 "type": "line",
-                "class": [{ "$": "lamp1", "eq": 1, "then": "wire_on", "else": "wire_off" }],
+                "class": ["{lamp1 == 1 ? 'wire_on' : 'wire_off'}"],
                 "points": [[47.8, 27.65], [52, 21.5], [56.2, 27.65]]
               },
               {
                 "type": "box",
-                "class": [{ "$": "lamp1", "eq": 1, "then": "bulb_on", "else": "bulb_off" }],
+                "class": ["{lamp1 == 1 ? 'bulb_on' : 'bulb_off'}"],
                 "at": [52, 27],
                 "width": "2%",
                 "height": "5%"
@@ -534,7 +534,7 @@
                 "at": [66, 25],
                 "width": "22%",
                 "height": "34%",
-                "hidden": { "$": "lamp2", "eq": 0 }
+                "hidden": "{lamp2 == 0}"
               },
               {
                 "type": "box",
@@ -542,22 +542,22 @@
                 "at": [66, 26],
                 "width": "11%",
                 "height": "17%",
-                "hidden": { "$": "lamp2", "eq": 0 }
+                "hidden": "{lamp2 == 0}"
               },
               { "type": "line", "class": "cord", "points": [[66, 0], [66, 18]] },
               {
                 "type": "polygon",
-                "class": [{ "$": "lamp2", "eq": 1, "then": "cage_on", "else": "cage_off" }],
+                "class": ["{lamp2 == 1 ? 'cage_on' : 'cage_off'}"],
                 "points": [[65, 18], [67, 18], [70.2, 25.15], [66, 31], [61.8, 25.15]]
               },
               {
                 "type": "line",
-                "class": [{ "$": "lamp2", "eq": 1, "then": "wire_on", "else": "wire_off" }],
+                "class": ["{lamp2 == 1 ? 'wire_on' : 'wire_off'}"],
                 "points": [[61.8, 25.15], [66, 19], [70.2, 25.15]]
               },
               {
                 "type": "box",
-                "class": [{ "$": "lamp2", "eq": 1, "then": "bulb_on", "else": "bulb_off" }],
+                "class": ["{lamp2 == 1 ? 'bulb_on' : 'bulb_off'}"],
                 "at": [66, 24.5],
                 "width": "2%",
                 "height": "5%"
@@ -568,7 +568,7 @@
                 "at": [80, 26],
                 "width": "22%",
                 "height": "34%",
-                "hidden": { "$": "lamp3", "eq": 0 }
+                "hidden": "{lamp3 == 0}"
               },
               {
                 "type": "box",
@@ -576,22 +576,22 @@
                 "at": [80, 27],
                 "width": "11%",
                 "height": "17%",
-                "hidden": { "$": "lamp3", "eq": 0 }
+                "hidden": "{lamp3 == 0}"
               },
               { "type": "line", "class": "cord", "points": [[80, 0], [80, 19]] },
               {
                 "type": "polygon",
-                "class": [{ "$": "lamp3", "eq": 1, "then": "cage_on", "else": "cage_off" }],
+                "class": ["{lamp3 == 1 ? 'cage_on' : 'cage_off'}"],
                 "points": [[79, 19], [81, 19], [84.2, 26.15], [80, 32], [75.8, 26.15]]
               },
               {
                 "type": "line",
-                "class": [{ "$": "lamp3", "eq": 1, "then": "wire_on", "else": "wire_off" }],
+                "class": ["{lamp3 == 1 ? 'wire_on' : 'wire_off'}"],
                 "points": [[75.8, 26.15], [80, 20], [84.2, 26.15]]
               },
               {
                 "type": "box",
-                "class": [{ "$": "lamp3", "eq": 1, "then": "bulb_on", "else": "bulb_off" }],
+                "class": ["{lamp3 == 1 ? 'bulb_on' : 'bulb_off'}"],
                 "at": [80, 25.5],
                 "width": "2%",
                 "height": "5%"

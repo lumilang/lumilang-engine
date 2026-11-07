@@ -15,27 +15,7 @@
         "padding": 0,
         "cache": true,
         "children": [],
-        "class": {
-          "$": "sky",
-          "eq": 0,
-          "then": "sky_clear",
-          "else": {
-            "$": "sky",
-            "eq": 1,
-            "then": "sky_cloud",
-            "else": {
-              "$": "sky",
-              "eq": 2,
-              "then": "sky_rain",
-              "else": {
-                "$": "sky",
-                "eq": 3,
-                "then": "sky_snow",
-                "else": { "$": "sky", "eq": 4, "then": "sky_fog", "else": "sky_clear" }
-              }
-            }
-          }
-        }
+        "class": "{sky == 0 ? 'sky_clear' : (sky == 1 ? 'sky_cloud' : (sky == 2 ? 'sky_rain' : (sky == 3 ? 'sky_snow' : (sky == 4 ? 'sky_fog' : 'sky_clear'))))}"
       },
       {
         "type": "box",
@@ -44,17 +24,7 @@
         "width": "100%",
         "height": "16mm",
         "padding": 0,
-        "class": {
-          "$": "sky",
-          "eq": 2,
-          "then": "deck_rain",
-          "else": {
-            "$": "sky",
-            "eq": 3,
-            "then": "deck_snow",
-            "else": { "$": "sky", "eq": 4, "then": "deck_fog", "else": "deck_dry" }
-          }
-        },
+        "class": "{sky == 2 ? 'deck_rain' : (sky == 3 ? 'deck_snow' : (sky == 4 ? 'deck_fog' : 'deck_dry'))}",
         "when": { "round": { "height": "14mm" } }
       },
       {
@@ -85,7 +55,7 @@
                 "type": "image",
                 "src": { "$": "sky_icon" },
                 "alt": "weather",
-                "tint": { "$": "sky", "eq": 0, "then": "light", "else": "fg" }
+                "tint": "{sky == 0 ? 'light' : 'fg'}"
               },
               {
                 "type": "row",
@@ -96,7 +66,7 @@
                 "children": [
                   {
                     "type": "label",
-                    "text": { "$": "temp_text" },
+                    "text": "{temp_text}",
                     "style": { "font": "display", "color": "fg" },
                     "reserve": "-88°",
                     "text-align": "center"
@@ -105,14 +75,14 @@
               },
               {
                 "type": "label",
-                "text": { "$": "sky_text" },
+                "text": "{sky_text}",
                 "style": { "font": "title", "color": "fg" },
                 "reserve": "Light rain",
                 "text-align": "center"
               },
               {
                 "type": "label",
-                "text": { "$": "range_text" },
+                "text": "{range_text}",
                 "style": { "font": "caption", "color": "muted" },
                 "reserve": "H 16°  L 9°",
                 "text-align": "center",
@@ -146,14 +116,14 @@
                 "children": [
                   {
                     "type": "label",
-                    "text": { "$": "h0_hour" },
+                    "text": "{h0_hour}",
                     "style": { "font": "caption", "color": "muted" },
                     "reserve": "14h",
                     "text-align": "center"
                   },
                   {
                     "type": "label",
-                    "text": { "$": "h0_temp" },
+                    "text": "{h0_temp}",
                     "style": { "font": "label", "color": "fg" },
                     "reserve": "14°",
                     "text-align": "center"
@@ -177,14 +147,14 @@
                 "children": [
                   {
                     "type": "label",
-                    "text": { "$": "h1_hour" },
+                    "text": "{h1_hour}",
                     "style": { "font": "caption", "color": "muted" },
                     "reserve": "14h",
                     "text-align": "center"
                   },
                   {
                     "type": "label",
-                    "text": { "$": "h1_temp" },
+                    "text": "{h1_temp}",
                     "style": { "font": "label", "color": "fg" },
                     "reserve": "14°",
                     "text-align": "center"
@@ -208,14 +178,14 @@
                 "children": [
                   {
                     "type": "label",
-                    "text": { "$": "h2_hour" },
+                    "text": "{h2_hour}",
                     "style": { "font": "caption", "color": "muted" },
                     "reserve": "14h",
                     "text-align": "center"
                   },
                   {
                     "type": "label",
-                    "text": { "$": "h2_temp" },
+                    "text": "{h2_temp}",
                     "style": { "font": "label", "color": "fg" },
                     "reserve": "14°",
                     "text-align": "center"

@@ -15,6 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import calc, read  # noqa: E402
 
 # (icon, verb): Phosphor Regular codepoints this build's icon face carries.
 APPS = [
@@ -57,14 +58,14 @@ def build_doc():
                         {"type": "button", "id": "app",
                          "style": {"font": "icon", "border-radius": 256, "background-color": "surface-2",
                                    "color": "fg"},
-                         "width": BUTTON, "height": BUTTON, "text": {"$": "icon"},
-                         "at": {"radius": RADIUS, "angle": {"expr": "i*360/total + spin"}},
+                         "width": BUTTON, "height": BUTTON, "text": read("icon"),
+                         "at": {"radius": RADIUS, "angle": calc("i*360/total + spin")},
                          "on": {"tap": {"emit": {"$": "verb"}}},
                          "note": NOTE},
                     ],
                 },
                 {"type": "label", "id": "time", "style": {"font": "title"},
-                 "text": {"$": "time"}, "at": [50, 50]},
+                 "text": read("time"), "at": [50, 50]},
             ],
         },
     }

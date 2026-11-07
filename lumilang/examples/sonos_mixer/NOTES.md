@@ -8,7 +8,7 @@ play/pause.
 ## What this demonstrates
 
 - **The speaker count is state.** `strip` is written out once per slot,
-  `s1` to `s12`, and each carries `hidden: {"expr": "n < k"}`, so three
+  `s1` to `s12`, and each carries `hidden: "{n < k}"`, so three
   speakers show three strips and twelve show twelve, with no new document.
   Every key is the slot's own (`s3.vol.v`, `s3.play`, `s3.ok`); the server
   says which speaker sits in which slot.

@@ -12,13 +12,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
 from sunburst import generate as sunburst  # noqa: E402
+from _values import calc  # noqa: E402
 
 _HALF_DEG = 10  # of an 11.25-degree half-sector (360/16/2): the seam between petals
 
 
 def _petal_points():
     """The tip at the centre, under the disc; two corners at the eased reach."""
-    reach = {"expr": "29+value"}  # `value`: this petal's eased slot of `levels`
+    reach = calc("29+value")  # `value`: this petal's eased slot of `levels`
     return [[50, 50], {"radius": reach, "angle": -_HALF_DEG},
             {"radius": reach, "angle": _HALF_DEG}]
 

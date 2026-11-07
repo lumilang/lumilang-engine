@@ -123,8 +123,7 @@
                               "background-opacity": 0,
                               "while": [
                                 {
-                                  "$": "sca.scene",
-                                  "ge": 0,
+                                  "state": "{sca.scene >= 0}",
                                   "background-opacity": 28,
                                   "duration": 300
                                 }
@@ -145,7 +144,7 @@
                                 "width": "fill",
                                 "height": "fill",
                                 "gap": 0,
-                                "checked": { "$": "sca.scene", "eq": 0 },
+                                "checked": "{sca.scene == 0}",
                                 "style": {
                                   "border-radius": "3.5mm",
                                   "while": [
@@ -171,13 +170,13 @@
                                     "src": "mdi:television",
                                     "alt": "television",
                                     "tint": "fg",
-                                    "checked": { "$": "sca.scene", "eq": 0 },
+                                    "checked": "{sca.scene == 0}",
                                     "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                                   },
                                   {
                                     "type": "label",
                                     "text": "Movie",
-                                    "checked": { "$": "sca.scene", "eq": 0 },
+                                    "checked": "{sca.scene == 0}",
                                     "style": {
                                       "font": "caption",
                                       "color": "fg",
@@ -193,7 +192,7 @@
                                 "width": "fill",
                                 "height": "fill",
                                 "gap": 0,
-                                "checked": { "$": "sca.scene", "eq": 1 },
+                                "checked": "{sca.scene == 1}",
                                 "style": {
                                   "border-radius": "3.5mm",
                                   "while": [
@@ -219,13 +218,13 @@
                                     "src": "mdi:lamp",
                                     "alt": "lamp",
                                     "tint": "fg",
-                                    "checked": { "$": "sca.scene", "eq": 1 },
+                                    "checked": "{sca.scene == 1}",
                                     "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                                   },
                                   {
                                     "type": "label",
                                     "text": "Dinner",
-                                    "checked": { "$": "sca.scene", "eq": 1 },
+                                    "checked": "{sca.scene == 1}",
                                     "style": {
                                       "font": "caption",
                                       "color": "fg",
@@ -241,7 +240,7 @@
                                 "width": "fill",
                                 "height": "fill",
                                 "gap": 0,
-                                "checked": { "$": "sca.scene", "eq": 2 },
+                                "checked": "{sca.scene == 2}",
                                 "style": {
                                   "border-radius": "3.5mm",
                                   "while": [
@@ -267,13 +266,13 @@
                                     "src": "mdi:weather-night",
                                     "alt": "weather-night",
                                     "tint": "fg",
-                                    "checked": { "$": "sca.scene", "eq": 2 },
+                                    "checked": "{sca.scene == 2}",
                                     "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                                   },
                                   {
                                     "type": "label",
                                     "text": "Night",
-                                    "checked": { "$": "sca.scene", "eq": 2 },
+                                    "checked": "{sca.scene == 2}",
                                     "style": {
                                       "font": "caption",
                                       "color": "fg",
@@ -324,8 +323,7 @@
                               "background-opacity": 0,
                               "while": [
                                 {
-                                  "$": "scb.scene",
-                                  "ge": 0,
+                                  "state": "{scb.scene >= 0}",
                                   "background-opacity": 28,
                                   "duration": 300
                                 }
@@ -346,7 +344,7 @@
                                 "width": "fill",
                                 "height": "fill",
                                 "gap": 0,
-                                "checked": { "$": "scb.scene", "eq": 0 },
+                                "checked": "{scb.scene == 0}",
                                 "style": {
                                   "border-radius": "3.5mm",
                                   "while": [
@@ -372,13 +370,13 @@
                                     "src": "mdi:television",
                                     "alt": "television",
                                     "tint": "fg",
-                                    "checked": { "$": "scb.scene", "eq": 0 },
+                                    "checked": "{scb.scene == 0}",
                                     "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                                   },
                                   {
                                     "type": "label",
                                     "text": "Movie",
-                                    "checked": { "$": "scb.scene", "eq": 0 },
+                                    "checked": "{scb.scene == 0}",
                                     "style": {
                                       "font": "caption",
                                       "color": "fg",
@@ -394,7 +392,7 @@
                                 "width": "fill",
                                 "height": "fill",
                                 "gap": 0,
-                                "checked": { "$": "scb.scene", "eq": 1 },
+                                "checked": "{scb.scene == 1}",
                                 "style": {
                                   "border-radius": "3.5mm",
                                   "while": [
@@ -420,13 +418,13 @@
                                     "src": "mdi:lamp",
                                     "alt": "lamp",
                                     "tint": "fg",
-                                    "checked": { "$": "scb.scene", "eq": 1 },
+                                    "checked": "{scb.scene == 1}",
                                     "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                                   },
                                   {
                                     "type": "label",
                                     "text": "Dinner",
-                                    "checked": { "$": "scb.scene", "eq": 1 },
+                                    "checked": "{scb.scene == 1}",
                                     "style": {
                                       "font": "caption",
                                       "color": "fg",
@@ -442,7 +440,7 @@
                                 "width": "fill",
                                 "height": "fill",
                                 "gap": 0,
-                                "checked": { "$": "scb.scene", "eq": 2 },
+                                "checked": "{scb.scene == 2}",
                                 "style": {
                                   "border-radius": "3.5mm",
                                   "while": [
@@ -468,13 +466,13 @@
                                     "src": "mdi:weather-night",
                                     "alt": "weather-night",
                                     "tint": "fg",
-                                    "checked": { "$": "scb.scene", "eq": 2 },
+                                    "checked": "{scb.scene == 2}",
                                     "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                                   },
                                   {
                                     "type": "label",
                                     "text": "Night",
-                                    "checked": { "$": "scb.scene", "eq": 2 },
+                                    "checked": "{scb.scene == 2}",
                                     "style": {
                                       "font": "caption",
                                       "color": "fg",

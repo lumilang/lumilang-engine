@@ -9,6 +9,9 @@ from pathlib import Path
 
 from generate import BANDS, BOARDS, CARD, INK, LIT, PAGE, Case, page
 from runner import node_box
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+from lumilangvalues import Val, calc, pick, read  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 LUMILANG = HERE.parent
@@ -31,8 +34,8 @@ def place(left, top, width, height, parent=(320, 240)):
 
 def share(pixels, size, whole):
     """A node's edge at `pixels` (a number, or an expression of state in px) as the share of `whole` its centre is at."""
-    if isinstance(pixels, dict):
-        return {"expr": f"(({pixels['expr']}) + {size / 2}) * 100 / {whole}"}
+    if isinstance(pixels, Val):
+        return calc(f"(({pixels.expr}) + {size / 2}) * 100 / {whole}")
     return round((pixels + size / 2) * 100 / whole, 2)
 
 
@@ -54,7 +57,7 @@ def scene_document(nodes, parent=(320, 240)):
 
 def inside_of(value, origin):
     """An edge `origin` px from the page's, as an edge from a surface's (a number, or an expression of state)."""
-    return {"expr": f"({value['expr']}) - {origin}"} if isinstance(value, dict) else value - origin
+    return calc(f"({value.expr}) - {origin}") if isinstance(value, Val) else value - origin
 
 
 def relocated(child, member, around):
@@ -367,14 +370,14 @@ def group_overlaps():
 def moving_overlaps():
     """One node moved across two static shadowed nodes, and one resized over them; each step equals the frame built fresh and the last one the reference."""
     still = [node(70, 70, 64, body=BODY_TWO), node(110, 96, 64, body=BODY_THREE)]
-    mover = node({"expr": "10 + x"}, {"expr": "70 + x * 0.3"}, 56, body=CARD)
+    mover = node(calc("10 + x"), calc("70 + x * 0.3"), 56, body=CARD)
     out = []
     steps = [{"x": 0}, {"x": 30}, {"x": 60}, {"x": 90}, {"x": 140}, {"x": 20}]
     out.append(make("ov_move_across", still + [mover], states=steps, steps_each=True, note="a moved node's shadow crosses static shadowed nodes and leaves no residue"))
     out.append(make("ov_move_under", [mover] + still, states=steps, steps_each=True, full=True))
     grower = node(70, 80, 40)
     doc, scene = scene_document(still + [grower])
-    doc["root"]["children"][-1]["width"] = {"expr": "40 + x"}
+    doc["root"]["children"][-1]["width"] = calc("40 + x")
     out.append(make("ov_resize_across", still + [grower], doc_and_scene=(doc, scene), states=[{"x": 0}, {"x": 40}, {"x": 90}, {"x": 10}], steps_each=True, full=True))
     out.append(make("ov_move_banded", still + [mover], states=steps[:4], harness=("--band", "7"), full=True))
     out.append(make("ov_move_there_and_back", still + [mover], states=[{"x": 0}, {"x": 70}, {"x": 0}], steps_each=True, note="a node moved over shadows and back leaves the picture it began with"))
@@ -392,7 +395,7 @@ def surface_overlaps():
         index = nodes.index(inside)
         doc, scene = cached_document(nodes, [index], around)
         out.append(make(f"ov_surface_{name}", nodes, doc_and_scene=(doc, scene), full=name == "before", note="a cache surface is drawn where it stands in the order"))
-    mover = node({"expr": "100 + x"}, {"expr": "90 + x * 0.3"}, 56, body=CARD)
+    mover = node(calc("100 + x"), calc("90 + x * 0.3"), 56, body=CARD)
     steps = [{"x": 0}, {"x": 30}, {"x": 70}, {"x": 10}]
     for name, held in (("outside", [0]), ("inside", [0, 2])):
         nodes = [node(100, 100, 60, body=BODY_TWO), node(150, 120, 60, body=BODY_THREE), mover]
@@ -411,7 +414,7 @@ def layered_overlaps():
     out = [Case("ov_parent_translucent", "overlap", doc, board=BOARD, bands=(7, 51), reach=False, note="overlapping shadows inside a translucent parent")]
     nodes = [node(60, 70, 64), node(90, 90, 64, body=BODY_TWO), node(120, 110, 64, body=BODY_THREE)]
     doc, scene = scene_document(nodes)
-    doc["root"]["children"][1]["hidden"] = {"$": "h"}
+    doc["root"]["children"][1]["hidden"] = read("h")
     out.append(make("ov_hidden_middle", nodes, doc_and_scene=(doc, scene), states=[{"h": 0}, {"h": 1}, {"h": 0}], steps_each=True, note="a node hidden and shown among overlapping ones"))
     out.append(make("ov_hidden_middle_last", nodes, doc_and_scene=(doc, [scene[0], scene[2]]), states=[{"h": 0}, {"h": 1}], steps_each=True, full=True))
     return out
@@ -421,7 +424,7 @@ def removal_overlaps():
     """The middle of three overlapping nodes loses and regains its shadow by a state-picked class; the last step equals the frame built fresh."""
     nodes = [node(60, 70, 64), node(90, 90, 64, body=BODY_TWO), node(120, 110, 64, body=BODY_THREE)]
     doc, scene = scene_document(nodes)
-    doc["root"]["children"][1]["class"] = [{"$": "mode", "eq": 1, "then": "n1", "else": "bare"}]
+    doc["root"]["children"][1]["class"] = pick(read("mode", eq=1), "n1", "bare")
     doc["classes"]["bare"] = {"background-color": BODY_TWO, "border-radius": 14}
     modes = [{"mode": 1}, {"mode": 0}, {"mode": 1}]
     out = [make("ov_remove_middle", nodes, doc_and_scene=(doc, scene), states=modes, steps_each=True, note="no residue of a removed shadow among overlapping ones")]

@@ -1,7 +1,7 @@
 {
   "lumilang": 1,
   "id": "ha_widgets_effects",
-  "use": { "ha": "ha@3" },
+  "use": { "ha": "ha@4" },
   "root": {
     "type": "col",
     "padding": "2mm",
@@ -16,7 +16,7 @@
       "id": "picker",
       "anchor": "center",
       "dismiss": "tap-outside",
-      "hidden": { "$": "pick.open", "eq": 0 },
+      "hidden": "{pick.open == 0}",
       "on": { "dismiss": { "set": { "pick.open": 0 }, "emit": "pick.dismiss" } },
       "root": {
         "type": "col",

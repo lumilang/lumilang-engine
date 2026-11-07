@@ -38,7 +38,7 @@
         "children": [
           {
             "type": "row",
-            "class": [{ "expr": "locked == 1", "then": "safe", "else": "open" }],
+            "class": ["{locked == 1 ? 'safe' : 'open'}"],
             "id": "face",
             "width": "24mm",
             "height": "24mm",
@@ -48,29 +48,21 @@
             "children": [
               {
                 "type": "image",
-                "src": { "expr": "locked", "then": "mdi:lock", "else": "mdi:lock-open-variant" },
+                "src": "{locked ? 'mdi:lock' : 'mdi:lock-open-variant'}",
                 "alt": "lock open variant or lock",
                 "tint": "bg"
               }
             ],
             "when": { "round": { "width": "fill", "max-width": "24mm" } },
-            "while": [
-              {
-                "$": "busy",
-                "background-color": "warn",
-                "duration": 600,
-                "timing-function": "ease-in-out",
-                "repeat": -1
-              }
-            ]
+            "while": [{"state": "{busy}", "background-color": "warn", "duration": 600, "timing-function": "ease-in-out", "repeat": -1}]
           },
-          { "type": "label", "class": "note", "width": "hug", "text": { "$": "state" } },
+          { "type": "label", "class": "note", "width": "hug", "text": "{state}" },
           {
             "type": "label",
             "class": "note",
             "width": "hug",
             "text": { "param": "busy_txt" },
-            "hidden": { "$": "busy", "eq": 0 }
+            "hidden": "{busy == 0}"
           }
         ]
       },

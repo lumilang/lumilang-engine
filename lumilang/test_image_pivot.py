@@ -23,11 +23,13 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from displaysim import read_png  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from lumilangvalues import read  # noqa: E402
 
 BIN = HERE / "render_harness" / "build" / "render_harness"
 BOARDS = (("320x240", 167, "rect"), ("480x320", 165, "rect"), ("800x480", 133, "rect"),
           ("240x240", 188, "round"), ("466x466", 461, "round"))   # tools/lumilangdump/test_ha_dump.py's
-TURN = [{"$": "on", "rotate": {"from": 0, "to": 360}, "duration": 1000, "timing-function": "linear", "repeat": -1}]
+TURN = [{"state": read("on"), "rotate": {"from": 0, "to": 360}, "duration": 1000, "timing-function": "linear", "repeat": -1}]
 FAILS = []
 
 

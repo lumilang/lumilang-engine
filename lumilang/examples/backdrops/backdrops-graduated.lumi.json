@@ -70,12 +70,7 @@
         "padding": 0,
         "children": [
           { "type": "label", "text": "Signal", "at": [50, 34], "style": { "color": "muted" } },
-          {
-            "type": "label",
-            "text": { "$": "signal_txt" },
-            "at": [50, 68],
-            "style": { "color": "fg" }
-          }
+          { "type": "label", "text": "{signal_txt}", "at": [50, 68], "style": { "color": "fg" } }
         ]
       },
       {
@@ -104,11 +99,8 @@
                     "children": [
                       {
                         "type": "box",
-                        "at": {
-                          "x": { "expr": "((k % 2) * 20 + 30) / 2" },
-                          "y": { "expr": "(k + 1) * 10" }
-                        },
-                        "width": { "expr": "((k % 2) * 20 + 30) * 1%" },
+                        "at": { "x": "{((k % 2) * 20 + 30) / 2}", "y": "{(k + 1) * 10}" },
+                        "width": "{((k % 2) * 20 + 30) * 1%}",
                         "height": 1,
                         "style": { "background-color": "muted", "opacity": 55 }
                       }
@@ -127,15 +119,10 @@
                   {
                     "type": "box",
                     "width": "fill",
-                    "height": { "expr": "signal * 1%" },
-                    "class": {
-                      "$": "signal",
-                      "lt": 15,
-                      "then": "level_danger",
-                      "else": { "$": "signal", "lt": 30, "then": "level_warn", "else": "level_ok" }
-                    },
+                    "height": "{signal * 1%}",
+                    "class": "{signal < 15 ? 'level_danger' : (signal < 30 ? 'level_warn' : 'level_ok')}",
                     "style": { "border-radius": "1.5mm" },
-                    "hidden": { "$": "signal", "le": 0 }
+                    "hidden": "{signal <= 0}"
                   }
                 ]
               }

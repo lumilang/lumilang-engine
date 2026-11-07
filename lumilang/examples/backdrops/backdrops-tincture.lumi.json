@@ -130,14 +130,9 @@
             "id": "signal_ring",
             "width": "20mm",
             "height": "20mm",
-            "class": {
-              "$": "signal",
-              "lt": 15,
-              "then": "ring_danger",
-              "else": { "$": "signal", "lt": 30, "then": "ring_warn", "else": "ring_ok" }
-            },
+            "class": "{signal < 15 ? 'ring_danger' : (signal < 30 ? 'ring_warn' : 'ring_ok')}",
             "value": { "$": "signal", "min": 0, "max": 100 },
-            "text": { "$": "signal_txt" }
+            "text": "{signal_txt}"
           },
           {
             "type": "col",
@@ -156,15 +151,10 @@
                   {
                     "type": "box",
                     "width": "fill",
-                    "height": { "expr": "signal * 1%" },
-                    "class": {
-                      "$": "signal",
-                      "lt": 15,
-                      "then": "level_danger",
-                      "else": { "$": "signal", "lt": 30, "then": "level_warn", "else": "level_ok" }
-                    },
+                    "height": "{signal * 1%}",
+                    "class": "{signal < 15 ? 'level_danger' : (signal < 30 ? 'level_warn' : 'level_ok')}",
                     "style": { "border-radius": "1.5mm" },
-                    "hidden": { "$": "signal", "le": 0 }
+                    "hidden": "{signal <= 0}"
                   }
                 ],
                 "style": {

@@ -3,7 +3,7 @@
     "icon": null,
     "name": null,
     "tone": "accent",
-    "lit": { "expr": "on" },
+    "lit": "{on}",
     "on_txt": "On",
     "off_txt": "Off"
   },
@@ -27,7 +27,7 @@
           {
             "type": "row",
             "class": "ico",
-            "checked": { "expr": "lit" },
+            "checked": "{lit}",
             "style": { "while": [{ "state": "checked", "background-color": { "param": "tone" } }] },
             "children": [
               {
@@ -35,7 +35,7 @@
                 "src": { "param": "icon" },
                 "alt": "icon",
                 "tint": "fg",
-                "while": [{ "expr": "lit", "tint": "bg" }, { "state": "pressed", "scale": 90 }]
+                "while": [{"state": "{lit}", "tint": "bg"}, {"state": "pressed", "scale": 90}]
               }
             ],
             "when": { "round": { "hidden": true } }
@@ -49,11 +49,7 @@
               {
                 "type": "label",
                 "class": "note",
-                "text": {
-                  "expr": "on == 1",
-                  "then": { "param": "on_txt" },
-                  "else": { "param": "off_txt" }
-                }
+                "text": "{on == 1 ? on_txt : off_txt}"
               }
             ]
           }
@@ -71,12 +67,12 @@
             "type": "row",
             "class": "key",
             "id": "start_pause",
-            "on": { "tap": { "set": { "on": { "expr": "1 - on" } }, "emit": "start_pause" } },
-            "checked": { "expr": "on" },
+            "on": { "tap": { "set": { "on": "{1 - on}" }, "emit": "start_pause" } },
+            "checked": "{on}",
             "children": [
               {
                 "type": "image",
-                "src": { "expr": "on", "then": "mdi:pause", "else": "mdi:play" },
+                "src": "{on ? 'mdi:pause' : 'mdi:play'}",
                 "alt": "play or pause",
                 "tint": "fg"
               }

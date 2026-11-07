@@ -24,7 +24,7 @@
  * block's own `count` otherwise: ONE compiled expression, `pt[pt_idx ..
  * pt_idx+count)` all written from it via `line_pt_expr_apply()`, `i`/
  * `total` bound per point at EVAL time rather than compiled once per
- * point - up to 2xN byte-identical `lumiexpr_t` becomes at most 2
+ * point - up to 2xN byte-identical compiles become at most 2
  * (requirements/UI-43.md's own RAM point), and now, across widgets
  * sharing one identical source string, at most ONE COMPILE TOTAL, shared
  * by every run that names it (UI-44 part 2). */

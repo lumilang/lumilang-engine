@@ -207,7 +207,7 @@ static void context_group_set(ctx_t *context, const shapes_t *group)
 }
 
 /* @cost O(log xrefs) per call; binary search */
-static const lumiexpr_t *shapes_expr(const shapes_t *g, uint16_t h)
+static const value_code_t *shapes_expr(const shapes_t *g, uint16_t h)
 {
     return lumis_expr_find(lumis_table_of(g->doc), h);   /* compiled once for every instance, UI-58 */
 }
@@ -234,7 +234,7 @@ static void shapes_compile(shapes_t *g, lumiv_t v, bool *reads)
     }
     if (!lumiv_is_obj(v)) return;
     lumiv_t src = lumiv_get(v, LUMIK_EXPR);
-    const lumiexpr_t *shared = lumiv_is_str(src) ? lumis_expr_compile(lumis_table_of(g->doc), v) : NULL;
+    const value_code_t *shared = lumiv_is_str(src) ? lumis_expr_compile(lumis_table_of(g->doc), v) : NULL;
     if (shared) g->tick |= shared->uses_tick;
     *reads |= lumiv_ok(src) || lumiv_ok(lumiv_get(v, LUMIK__));
     LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS) shapes_compile(g, k, reads);
@@ -245,12 +245,12 @@ static uint16_t s_build_as;   /* the outer repeat's `as` node while a group buil
 
 /* Whether `e` names anything but the outer repeat's index and count. */
 /* @cost O(xnames x names) per call; xnames <= 8, names = state names (turntable 22); bounded: xnames <= 8 */
-static bool names_state(const luminode_doc_t *d, const lumiexpr_t *e)
+static bool names_state(const luminode_doc_t *d, const value_code_t *e)
 {
     for (unsigned k = 0; k < e->n_names; k++) {
         unsigned len = 0;
         bool tot;
-        const char *n = lumiexpr_name(e, k, &len);
+        const char *n = value_key(e, k, &len);
         if (!outer_name(d, s_build_as, n, len, &tot)) return true;
     }
     return false;
@@ -262,7 +262,7 @@ static uint8_t value_reads(const luminode_doc_t *doc, lumiv_t v)
 {
     uint8_t r = 0;
     if (lumiv_is_obj(v) && lumiv_ok(lumiv_get(v, LUMIK__))) r |= READ_STATE;
-    const lumiexpr_t *e = lumiv_is_obj(v) && lumiv_is_str(lumiv_get(v, LUMIK_EXPR)) ? lumis_expr_compile(lumis_table_of(doc), v) : NULL;
+    const value_code_t *e = lumiv_is_obj(v) && lumiv_is_str(lumiv_get(v, LUMIK_EXPR)) ? lumis_expr_compile(lumis_table_of(doc), v) : NULL;
     if (e && names_state(doc, e)) r |= READ_STATE;
     if (e && e->uses_tick) r |= READ_TICK;
     LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS) r |= value_reads(doc, k);
@@ -494,7 +494,7 @@ static int32_t shape_side(ctx_t *c, lumiv_t v, int32_t full, int32_t i, int32_t 
 /* @cost O(1) per call; bounded: a value's keys */
 static bool value_ticks(const shapes_t *g, lumiv_t v)
 {
-    const lumiexpr_t *e = lumiv_is_obj(v) ? shapes_expr(g, v.h) : NULL;
+    const value_code_t *e = lumiv_is_obj(v) ? shapes_expr(g, v.h) : NULL;
     if (e && e->uses_tick) return true;
     LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS && value_ticks(g, k)) return true;
     return false;
@@ -546,7 +546,7 @@ static bool shape_points(ctx_t *c, lumiv_t node, shape_t *sh)
     lumiv_t rv = lumiv_get(node, LUMIK_ROTATE);
     if (lumiv_ok(rv)) ld->rot = (float) rotate_value(c, rv, sh->i, sh->total, NULL);
     int32_t w = sh->box.x2 - sh->box.x1 + 1, h = sh->box.y2 - sh->box.y1 + 1;
-    if (ld->n_pt_expr) return line_pt_expr_apply(ld, w, h, c->tick, ctx_expr_lookup, c);
+    if (ld->n_pt_expr) return line_pt_expr_apply(ld, w, h, c->tick, c);
     return line_project(ld, w, h);
 }
 
@@ -1124,8 +1124,8 @@ enum { TURN_EACH, TURN_SAME, TURN_LINEAR };
 typedef struct {
     bool box, hide, fast, cached, painted, kept;   /* painted: the class holds a condition; kept: the hiding is the held table's */
     uint8_t turn, index, total;   /* `code`'s names that are the index and the count */
-    const lumiexpr_t *flag;          /* the hiding's code, when it reads only the indexes */
-    lumiexpr_t code;                 /* where `flag` is not kept for the document; freed with lumiexpr_free() */
+    const value_code_t *flag;          /* the hiding's code, when it reads only the indexes */
+    value_code_t code;            /* where `flag` is not kept for the document; freed with value_free() */
     float one, far, step;
     char *text;                   /* a text run's scratch for an instance's text, LUMILANG_TEXT_MAX bytes; NULL: not a text run */
 } run_known_t;
@@ -1207,22 +1207,22 @@ static shape_t *run_instance_table(ctx_t *context, shapes_t *group, uint16_t sha
     return placed;
 }
 
-/* How the `expr` of `v` varies with the run's instances, LUMIEXPR_SAME when it has none; `as` names the outer index. With
+/* How the `expr` of `v` varies with the run's instances, VALUE_SAME when it has none; `as` names the outer index. With
  * `known`: the code (`scratch` kept for it, if it must be) and the names that are the indexes, if it reads nothing else. */
 /* @cost O(instr) per call; instr <= 64 */
 static int run_class(const ctx_t *context, lumiv_t value, uint16_t as, run_known_t *known)
 {
-    if (!lumiv_is_expr_binding(value)) return LUMIEXPR_SAME;
-    lumiexpr_t scratch = { 0 };
-    const lumiexpr_t *code = expr_compiled(context, value, &scratch);
+    if (!lumiv_is_expr_binding(value)) return VALUE_SAME;
+    value_code_t scratch = { 0 };
+    const value_code_t *code = expr_compiled(context, value, &scratch);
     uint8_t index = 0, total = 0;
     for (uint8_t at = 0; code && at < code->n_names; at++) {
         unsigned length;
         bool is_total;
-        const char *name = lumiexpr_name(code, at, &length);
+        const char *name = value_key(code, at, &length);
         if (outer_name(context->doc, as, name, length, &is_total)) *(is_total ? &total : &index) |= (uint8_t) (1u << at);
     }
-    int kind = code ? lumiexpr_index_class(code, index, total) : LUMIEXPR_VARIES;
+    int kind = code ? value_index_class(code, index, total) : VALUE_VARIES;
     if (known && code && !code->uses_tick && (uint8_t) (index | total) == (uint8_t) ((1u << code->n_names) - 1u)) {
         known->code = scratch;
         known->flag = code == &scratch ? &known->code : code;
@@ -1230,7 +1230,7 @@ static int run_class(const ctx_t *context, lumiv_t value, uint16_t as, run_known
         known->total = total;
         return kind;
     }
-    lumiexpr_free(&scratch);
+    value_free(&scratch);
     return kind;
 }
 
@@ -1239,7 +1239,7 @@ static int run_class(const ctx_t *context, lumiv_t value, uint16_t as, run_known
 static bool run_same(const ctx_t *context, lumiv_t value, uint16_t as)
 {
     if (!lumiv_is_obj(value) && !lumiv_is_arr(value)) return true;
-    if (lumiv_eased(value) || run_class(context, value, as, NULL) != LUMIEXPR_SAME) return false;
+    if (lumiv_eased(value) || run_class(context, value, as, NULL) != VALUE_SAME) return false;
     LUMIV_FOREACH(part, value) if (!run_same(context, part, as)) return false;
     return true;
 }
@@ -1249,10 +1249,7 @@ static bool run_same(const ctx_t *context, lumiv_t value, uint16_t as)
 /* @cost O(keys + instr) per call; bounded: a node's keys */
 static bool run_flag(const ctx_t *context, lumiv_t value, uint16_t as, run_known_t *known)
 {
-    static const int compares[] = { LUMIK_EQ, LUMIK_NE, LUMIK_GT, LUMIK_LT, LUMIK_GE, LUMIK_LE };
     if (!lumiv_is_expr_binding(value) || state_binding(value) || lumiv_eased(value)) return false;
-    for (unsigned at = 0; at < sizeof compares / sizeof *compares; at++)
-        if (lumiv_ok(lumiv_get(value, compares[at]))) return false;
     run_class(context, value, as, known);
     return known->flag != NULL;
 }
@@ -1262,23 +1259,35 @@ static bool run_flag(const ctx_t *context, lumiv_t value, uint16_t as, run_known
 static bool run_flag_at(const shapes_rep_t *run, const run_known_t *known, uint32_t instance)
 {
     bool nested = RUN_KIND(run->run) == RUN_NESTED;
-    double outer = nested ? instance / run->total : instance, named[LUMIEXPR_MAX_NAMES];
-    for (uint8_t at = 0; at < known->flag->n_names; at++) named[at] = known->index >> at & 1u ? outer : run->ot;
-    return lumiexpr_evaluate_named(known->flag, (int32_t) (nested ? instance % run->total : instance), run->total, 0, named) != 0.0;
+    float outer = (float) (nested ? instance / run->total : instance), named[VALUE_KEYS];
+    for (uint8_t at = 0; at < known->flag->n_names; at++) named[at] = known->index >> at & 1u ? outer : (float) run->ot;
+    return number_nonzero(value_run_named(known->flag, (int32_t) (nested ? instance % run->total : instance), run->total, 0, named));
 }
 
 /* A class's test: `style`, named in a condition's branch if `branch`. */
 typedef bool class_test_fn(ctx_t *context, lumiv_t style, bool branch);
 
-/* Whether `test` holds for a class `ref` names, a condition's branches included. */
-/* @cost O(refs) per class reference; refs <= LUMILANG_NODE_CLASSES (8), depth <= 8; bounded: class_get is indexed */
+typedef struct { ctx_t *c; lumiv_t v; class_test_fn *test; bool any; } class_any_t;
+
+/* One name a class value can give, tested as a branch. */
+/* @cost O(1) per name; bounded: class_by_name is indexed */
+static bool class_any_name(void *user, const char *name, unsigned len)
+{
+    class_any_t *a = user;
+    a->any = a->any || (len && a->test(a->c, class_by_name(a->c, a->v, name, len), true));
+    return true;
+}
+
+/* Whether `test` holds for a class `ref` names, each name a value can give included. */
+/* @cost O(refs) per class reference; refs <= LUMILANG_NODE_CLASSES (8), depth <= 8, a value's texts <= VALUE_TEXTS (12); bounded: class_get is indexed */
 static bool class_any(ctx_t *context, lumiv_t reference, bool branch, int depth, class_test_fn *test)
 {
     if (depth > LUMILANG_NODE_CLASSES) return false;
     if (lumiv_is_str(reference)) return test(context, class_named(context, reference), branch);
-    if (is_cond_ref(reference))
-        return class_any(context, lumiv_get(reference, LUMIK_THEN), true, depth + 1, test)
-            || class_any(context, lumiv_get(reference, LUMIK_ELSE), true, depth + 1, test);
+    if (value_is(reference)) {   /* each name the value can give, as a branch; one it cannot list may be any @req FMT-29 */
+        class_any_t a = { context, reference, test, false };
+        return !value_names_each(context, reference, class_any_name, &a) || a.any;
+    }
     LUMIV_FOREACH(item, lumiv_is_arr(reference) ? reference : lumiv_none()) if (class_any(context, item, branch, depth + 1, test)) return true;
     return false;
 }
@@ -1332,7 +1341,7 @@ static void run_classify(ctx_t *context, shapes_t *group, uint16_t shape, run_kn
     repeat_scope_swap(context, &scope);
     lumiv_t turn = lumiv_get(node, LUMIK_ROTATE);
     known->turn = !placed->ld || !lumiv_ok(turn) || run_same(context, turn, run->as) ? TURN_SAME : TURN_EACH;   /* a box does not turn */
-    if (known->turn == TURN_EACH && !state_binding(turn) && !lumiv_eased(turn) && run_class(context, turn, run->as, NULL) == LUMIEXPR_LINEAR)
+    if (known->turn == TURN_EACH && !state_binding(turn) && !lumiv_eased(turn) && run_class(context, turn, run->as, NULL) == VALUE_LINEAR)
         known->turn = TURN_LINEAR;
     if (!known->hide) run_flag(context, hid, run->as, known);   /* last: the code is kept to the end */
 }
@@ -1635,7 +1644,7 @@ static void run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape, shapes
         }
         if (!per) break;
     }
-    lumiexpr_free(&known.code);
+    value_free(&known.code);
     made.kind = held ? was.kind : run_kind(&known, classified_box);
     if (per && run_keep(per, count, &read, &made)) *table = made;   /* instance 0's values are the record's own */
     free(read.texts);
@@ -1865,7 +1874,9 @@ static uint8_t shapes_bindings(ctx_t *context, shapes_t *group, bool frame)
         double raw = named->ease.self || lumiv_eased(value) ? named->raw : named->v;   /* no ease: its value is what it read */
         if (!frame || group->tick || !named->read) {   /* a frame moved no state: only an ease or `tick` moves */
             lumiv_t number = lumiv_is_expr_binding(value) ? lumiv_none() : bound(context, value);
-            bool ok = lumiv_is_expr_binding(value) ? expr_binding_eval(context, value, 0, 0, &raw, NULL) : lumiv_is_num(number);
+            float read = 0.0f;
+            bool ok = lumiv_is_expr_binding(value) ? value_number(context, value, 0, 0, &read, NULL) : lumiv_is_num(number);
+            if (lumiv_is_expr_binding(value)) raw = number_to_double(read);
             if (lumiv_is_num(number)) raw = lumiv_dbl(number);
             if (!ok) raw = lumiv_is_num(lumiv_get(value, LUMIK_MIN)) ? lumiv_dbl(lumiv_get(value, LUMIK_MIN)) : 0.0;
             named->raw = (float) raw;
@@ -3848,7 +3859,7 @@ static void shape_box_reads(ctx_t *c, const shapes_t *g, lumiv_t node, shape_t *
 
 /* Whether point expression `expression` names nothing but the outer repeat's index and count: it holds one value an instance. */
 /* @cost O(xnames x names) per expression; xnames <= 8, names = state names; as names_state */
-LUMIV_INLINE bool shape_run_fixed(const shapes_t *group, const lumiexpr_t *expression)
+LUMIV_INLINE bool shape_run_fixed(const shapes_t *group, const value_code_t *expression)
 {
     return !expression->uses_tick && !names_state(group->doc, expression);
 }
@@ -3979,9 +3990,8 @@ static bool line_template_apply(ctx_t *context, shapes_t *group, lumiv_t node, l
     memcpy(line_src(line), template->source, 2u * template->points * sizeof *template->source);
     for (uint8_t run = 0; run < template->runs; run++) {
         const line_pt_expr_t *dynamic = &template->run[run];
-        uint32_t tick = lv_tick_get();
-        pt_expr_lookup_ctx_t lookup = { .axis = dynamic->coord, .tick = tick, .period_ms = 0, .inner = ctx_expr_lookup, .inner_user = context };
-        line_pt_put(line, dynamic->pt_idx, dynamic->coord, lumiexpr_eval_num(&dynamic->pool->expr, dynamic->pt_idx, template->points, tick, pt_expr_lookup, &lookup));
+        pt_expr_lookup_ctx_t lookup = { .axis = dynamic->coord, .tick = lv_tick_get(), .context = context };
+        line_pt_put(line, dynamic->pt_idx, dynamic->coord, line_point_evaluate(&dynamic->pool->expr, dynamic->pt_idx, template->points, &lookup));
         if (template->fixed >> run & 1u) continue;
         line->pt_expr[line->n_pt_expr++] = *dynamic;
         dynamic->pool->refcount++;
@@ -4342,15 +4352,15 @@ static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
 }
 
 /* Whether expression text `text` names `g.uptime`, `tick` or `progress`. */
-/* @cost O(len) per call; len <= 200 (an expression's text); bounded: one cursor, lumiexpr_name_end() advances it */
+/* @cost O(len) per call; len <= 200 (an expression's text); bounded: one cursor, value_name_end() advances it */
 static bool text_reads_tick(lumiv_t text)
 {
     unsigned len = 0;
     const char *chars = lumiv_is_str(text) ? lumiv_span(text, &len) : NULL;
     for (unsigned at = 0; chars && at < len; at++) {   /* only a name's first letter can start one of the three */
         const char *name = chars + at;
-        if ((*name != 't' && *name != 'p' && *name != 'g') || (at && (lumiexpr_is_alnum(name[-1]) || name[-1] == '.'))) continue;
-        unsigned length = (unsigned) (lumiexpr_name_end(name, chars + len) - name);
+        if ((*name != 't' && *name != 'p' && *name != 'g') || (at && (is_letter(name[-1]) || is_digit(name[-1]) || name[-1] == '.'))) continue;
+        unsigned length = (unsigned) (value_name_end(name, chars + len) - name);
         if ((length == 4 && !memcmp(name, "tick", 4)) || (length == 8 && (!memcmp(name, "progress", 8) || !memcmp(name, "g.uptime", 8))))
             return true;
         at += length - 1;

@@ -527,7 +527,7 @@
                   {
                     "type": "line",
                     "points": [[50, 9.8], [50, 11.4]],
-                    "rotate": { "expr": "i * 6" },
+                    "rotate": "{i * 6}",
                     "class": "tick"
                   }
                 ]
@@ -539,7 +539,7 @@
                   {
                     "type": "polygon",
                     "points": [[49.3, 9.4], [50.7, 9.4], [50.7, 12.6], [49.3, 12.6]],
-                    "rotate": { "expr": "i * 30" },
+                    "rotate": "{i * 30}",
                     "style": { "fill-color": "fg" }
                   }
                 ]
@@ -664,22 +664,22 @@
           {
             "type": "polygon",
             "points": [
-              { "x": { "expr": "26.5 + side * 0.0" }, "y": 41.6 },
-              { "x": { "expr": "26.5 + side * 3.21" }, "y": 42.24 },
-              { "x": { "expr": "26.5 + side * 5.94" }, "y": 44.06 },
-              { "x": { "expr": "26.5 + side * 7.76" }, "y": 46.79 },
-              { "x": { "expr": "26.5 + side * 8.4" }, "y": 50 },
-              { "x": { "expr": "26.5 + side * 7.76" }, "y": 53.21 },
-              { "x": { "expr": "26.5 + side * 5.94" }, "y": 55.94 },
-              { "x": { "expr": "26.5 + side * 3.21" }, "y": 57.76 },
-              { "x": { "expr": "26.5 + side * 0.0" }, "y": 58.4 },
-              { "x": { "expr": "26.5 + side * shape * 3.21" }, "y": 57.76 },
-              { "x": { "expr": "26.5 + side * shape * 5.94" }, "y": 55.94 },
-              { "x": { "expr": "26.5 + side * shape * 7.76" }, "y": 53.21 },
-              { "x": { "expr": "26.5 + side * shape * 8.4" }, "y": 50 },
-              { "x": { "expr": "26.5 + side * shape * 7.76" }, "y": 46.79 },
-              { "x": { "expr": "26.5 + side * shape * 5.94" }, "y": 44.06 },
-              { "x": { "expr": "26.5 + side * shape * 3.21" }, "y": 42.24 }
+              { "x": "{26.5 + side * 0.0}", "y": 41.6 },
+              { "x": "{26.5 + side * 3.21}", "y": 42.24 },
+              { "x": "{26.5 + side * 5.94}", "y": 44.06 },
+              { "x": "{26.5 + side * 7.76}", "y": 46.79 },
+              { "x": "{26.5 + side * 8.4}", "y": 50 },
+              { "x": "{26.5 + side * 7.76}", "y": 53.21 },
+              { "x": "{26.5 + side * 5.94}", "y": 55.94 },
+              { "x": "{26.5 + side * 3.21}", "y": 57.76 },
+              { "x": "{26.5 + side * 0.0}", "y": 58.4 },
+              { "x": "{26.5 + side * shape * 3.21}", "y": 57.76 },
+              { "x": "{26.5 + side * shape * 5.94}", "y": 55.94 },
+              { "x": "{26.5 + side * shape * 7.76}", "y": 53.21 },
+              { "x": "{26.5 + side * shape * 8.4}", "y": 50 },
+              { "x": "{26.5 + side * shape * 7.76}", "y": 46.79 },
+              { "x": "{26.5 + side * shape * 5.94}", "y": 44.06 },
+              { "x": "{26.5 + side * shape * 3.21}", "y": 42.24 }
             ],
             "style": { "fill-color": "muted" }
           },
@@ -721,15 +721,13 @@
           { "type": "label", "at": [50, 27.5], "text": "BRAID", "class": "weekday" }
         ],
         "binding": {
-          "serial": {
-            "expr": "367 * g.time.year - floor(7 * (g.time.year + floor((g.time.month + 9) / 12)) / 4) + floor(275 * g.time.month / 9) + g.time.day"
-          },
-          "age": { "expr": "wrap(serial - 730536.26, 29.530588)" },
-          "side": { "expr": "age < 14.765 ? 1 : -1" },
-          "shape": { "expr": "cos(age * 12.1907)" }
+          "serial": "{367 * g.time.year - floor(7 * (g.time.year + floor((g.time.month + 9) / 12)) / 4) + floor(275 * g.time.month / 9) + g.time.day}",
+          "age": "{wrap(serial - 730536.26, 29.530588)}",
+          "side": "{age < 14.765 ? 1 : -1}",
+          "shape": "{cos(age * 12.1907)}"
         },
         "id": "calendar",
-        "hidden": { "expr": "g.time.valid == 0" }
+        "hidden": "{g.time.valid == 0}"
       },
       {
         "type": "shapes",
@@ -743,12 +741,8 @@
             "width": "100%",
             "height": "100%",
             "points": [[49.2, 51.2], [50.8, 51.2], [50.4, 42.2], [49.6, 42.2]],
-            "rotate": { "expr": "-120 + g.batt.level * 2.4" },
-            "class": {
-              "expr": "g.batt.alert > 1",
-              "then": "gauge_danger",
-              "else": { "expr": "g.batt.alert > 0", "then": "gauge_warn", "else": "gauge_ok" }
-            }
+            "rotate": "{-120 + g.batt.level * 2.4}",
+            "class": "{g.batt.alert > 1 ? 'gauge_danger' : (g.batt.alert > 0 ? 'gauge_warn' : 'gauge_ok')}"
           },
           {
             "type": "box",
@@ -759,7 +753,7 @@
           }
         ],
         "id": "power",
-        "hidden": { "expr": "g.batt.present == 0" }
+        "hidden": "{g.batt.present == 0}"
       },
       {
         "type": "shapes",
@@ -802,61 +796,61 @@
             "at": [64, 50],
             "text": "SUN",
             "class": "weekday",
-            "hidden": { "expr": "(g.time.weekday + 1) * g.time.valid != 1" }
+            "hidden": "{(g.time.weekday + 1) * g.time.valid != 1}"
           },
           {
             "type": "label",
             "at": [64, 50],
             "text": "MON",
             "class": "weekday",
-            "hidden": { "expr": "(g.time.weekday + 1) * g.time.valid != 2" }
+            "hidden": "{(g.time.weekday + 1) * g.time.valid != 2}"
           },
           {
             "type": "label",
             "at": [64, 50],
             "text": "TUE",
             "class": "weekday",
-            "hidden": { "expr": "(g.time.weekday + 1) * g.time.valid != 3" }
+            "hidden": "{(g.time.weekday + 1) * g.time.valid != 3}"
           },
           {
             "type": "label",
             "at": [64, 50],
             "text": "WED",
             "class": "weekday",
-            "hidden": { "expr": "(g.time.weekday + 1) * g.time.valid != 4" }
+            "hidden": "{(g.time.weekday + 1) * g.time.valid != 4}"
           },
           {
             "type": "label",
             "at": [64, 50],
             "text": "THU",
             "class": "weekday",
-            "hidden": { "expr": "(g.time.weekday + 1) * g.time.valid != 5" }
+            "hidden": "{(g.time.weekday + 1) * g.time.valid != 5}"
           },
           {
             "type": "label",
             "at": [64, 50],
             "text": "FRI",
             "class": "weekday",
-            "hidden": { "expr": "(g.time.weekday + 1) * g.time.valid != 6" }
+            "hidden": "{(g.time.weekday + 1) * g.time.valid != 6}"
           },
           {
             "type": "label",
             "at": [64, 50],
             "text": "SAT",
             "class": "weekday",
-            "hidden": { "expr": "(g.time.weekday + 1) * g.time.valid != 7" }
+            "hidden": "{(g.time.weekday + 1) * g.time.valid != 7}"
           },
           {
             "type": "label",
             "at": [79.2, 50],
-            "text": { "$": "g.time.day" },
-            "hidden": { "expr": "g.time.valid == 0" },
+            "text": "{g.time.day}",
+            "hidden": "{g.time.valid == 0}",
             "style": { "font": "body", "color": "fg" }
           },
           {
             "type": "line",
             "points": [[70.4, 46.6], [70.4, 53.4]],
-            "hidden": { "expr": "g.time.valid == 0" },
+            "hidden": "{g.time.valid == 0}",
             "style": { "stroke-color": "outline", "stroke-width": 1 }
           }
         ],
@@ -883,16 +877,12 @@
           {
             "type": "label",
             "at": [50, 78.9],
-            "text": [{ "$": "g.batt.level" }, "%"],
-            "class": {
-              "expr": "g.batt.alert > 1",
-              "then": "read_danger",
-              "else": { "expr": "g.batt.alert > 0", "then": "read_warn", "else": "read_ok" }
-            }
+            "text": "{g.batt.level}%",
+            "class": "{g.batt.alert > 1 ? 'read_danger' : (g.batt.alert > 0 ? 'read_warn' : 'read_ok')}"
           }
         ],
         "id": "level",
-        "hidden": { "expr": "g.batt.present == 0" }
+        "hidden": "{g.batt.present == 0}"
       },
       {
         "type": "shapes",
@@ -905,7 +895,7 @@
             "at": [50, 50],
             "width": "100%",
             "height": "100%",
-            "rotate": { "expr": "(g.time.hour % 12) * 30 + g.time.minute * 0.5" },
+            "rotate": "{(g.time.hour % 12) * 30 + g.time.minute * 0.5}",
             "points": [[52.25, 56.55], [53.45, 41], [50, 24.18], [46.55, 41], [47.75, 56.55]],
             "class": "hand_rim",
             "style": { "shadow-x": 4, "shadow-y": 4, "shadow-blur": 4, "shadow-opacity": 74 }
@@ -915,33 +905,25 @@
             "at": [50, 50],
             "width": "100%",
             "height": "100%",
-            "rotate": { "expr": "(g.time.hour % 12) * 30 + g.time.minute * 0.5" },
+            "rotate": "{(g.time.hour % 12) * 30 + g.time.minute * 0.5}",
             "points": [[48.3, 56], [47.1, 41], [50, 25], [50, 25], [50, 56]],
-            "class": {
-              "expr": "cos((g.time.hour % 12) * 30 + g.time.minute * 0.5 - 45) > 0",
-              "then": "lumilang_lit",
-              "else": "lumilang_dark"
-            }
+            "class": "{cos((g.time.hour % 12) * 30 + g.time.minute * 0.5 - 45) > 0 ? 'lumilang_lit' : 'lumilang_dark'}"
           },
           {
             "type": "polygon",
             "at": [50, 50],
             "width": "100%",
             "height": "100%",
-            "rotate": { "expr": "(g.time.hour % 12) * 30 + g.time.minute * 0.5" },
+            "rotate": "{(g.time.hour % 12) * 30 + g.time.minute * 0.5}",
             "points": [[51.7, 56], [52.9, 41], [50, 25], [50, 25], [50, 56]],
-            "class": {
-              "expr": "cos((g.time.hour % 12) * 30 + g.time.minute * 0.5 - 45) > 0",
-              "then": "lumilang_dark",
-              "else": "lumilang_lit"
-            }
+            "class": "{cos((g.time.hour % 12) * 30 + g.time.minute * 0.5 - 45) > 0 ? 'lumilang_dark' : 'lumilang_lit'}"
           },
           {
             "type": "polygon",
             "at": [50, 50],
             "width": "100%",
             "height": "100%",
-            "rotate": { "expr": "g.time.minute * 6" },
+            "rotate": "{g.time.minute * 6}",
             "points": [[52.05, 57.55], [52.85, 36], [50, 14.57], [47.15, 36], [47.95, 57.55]],
             "class": "hand_rim",
             "style": { "shadow-x": 6, "shadow-y": 6, "shadow-blur": 6, "shadow-opacity": 80 }
@@ -951,33 +933,25 @@
             "at": [50, 50],
             "width": "100%",
             "height": "100%",
-            "rotate": { "expr": "g.time.minute * 6" },
+            "rotate": "{g.time.minute * 6}",
             "points": [[48.5, 57], [47.7, 36], [50, 15.4], [50, 15.4], [50, 57]],
-            "class": {
-              "expr": "cos(g.time.minute * 6 - 45) > 0",
-              "then": "lumilang_lit",
-              "else": "lumilang_dark"
-            }
+            "class": "{cos(g.time.minute * 6 - 45) > 0 ? 'lumilang_lit' : 'lumilang_dark'}"
           },
           {
             "type": "polygon",
             "at": [50, 50],
             "width": "100%",
             "height": "100%",
-            "rotate": { "expr": "g.time.minute * 6" },
+            "rotate": "{g.time.minute * 6}",
             "points": [[51.5, 57], [52.3, 36], [50, 15.4], [50, 15.4], [50, 57]],
-            "class": {
-              "expr": "cos(g.time.minute * 6 - 45) > 0",
-              "then": "lumilang_dark",
-              "else": "lumilang_lit"
-            }
+            "class": "{cos(g.time.minute * 6 - 45) > 0 ? 'lumilang_dark' : 'lumilang_lit'}"
           },
           {
             "type": "polygon",
             "at": [50, 50],
             "width": "100%",
             "height": "100%",
-            "rotate": { "expr": "g.time.second * 6" },
+            "rotate": "{g.time.second * 6}",
             "points": [[49.55, 59.5], [50.45, 59.5], [50.45, 13.8], [49.55, 13.8]],
             "class": "second_blade",
             "style": { "shadow-x": 8, "shadow-y": 8, "shadow-blur": 3, "shadow-opacity": 85 }
@@ -987,14 +961,14 @@
             "at": [50, 50],
             "width": "100%",
             "height": "100%",
-            "rotate": { "expr": "g.time.second * 6" },
+            "rotate": "{g.time.second * 6}",
             "points": [[48.9, 59.5], [51.1, 59.5], [51.1, 53.5], [48.9, 53.5]],
             "class": "second_blade",
             "style": { "shadow-x": 6, "shadow-y": 6, "shadow-blur": 6, "shadow-opacity": 60 }
           }
         ],
         "id": "hands",
-        "hidden": { "expr": "g.time.valid == 0" }
+        "hidden": "{g.time.valid == 0}"
       },
       {
         "type": "box",

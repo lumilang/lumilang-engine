@@ -16,15 +16,18 @@ import tempfile
 
 import test_while as while_test
 from test_while import Run, fail
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from lumilangvalues import calc, read  # noqa: E402
 
-DIGIT = {"n": {"expr": "n + 1"}, "pin": {"expr": "n < 4 ? pin * 10 + 7 : pin"}}
-SWAP = {"a": {"expr": "b"}, "b": {"expr": "a"}}
+DIGIT = {"n": calc("n + 1"), "pin": calc("n < 4 ? pin * 10 + 7 : pin")}
+SWAP = {"a": calc("b"), "b": calc("a")}
 
 
 def keypad(order):
     """A digit key whose `set` lists its keys in `order`, a swap key, and a label per key."""
     digit = {name: DIGIT[name] for name in order}
-    labels = [{"type": "label", "id": f"show_{name}", "text": {"$": name}} for name in ("n", "pin", "a", "b")]
+    labels = [{"type": "label", "id": f"show_{name}", "text": read(name)} for name in ("n", "pin", "a", "b")]
     keys = [{"type": "button", "id": "seven", "text": "7", "width": "12mm", "height": "10mm",
              "on": {"tap": {"set": digit, "emit": "alarm.code"}}},
             {"type": "button", "id": "swap", "text": "swap", "width": "12mm", "height": "10mm",

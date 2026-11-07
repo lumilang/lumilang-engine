@@ -87,9 +87,7 @@
           {
             "type": "box",
             "id": "sum",
-            "width": {
-              "expr": "l.v + r.v"
-            },
+            "width": "{l.v + r.v}",
             "height": "2mm"
           }
         ]

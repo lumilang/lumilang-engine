@@ -10,6 +10,7 @@ import json
 import subprocess
 import tempfile
 from pathlib import Path
+from _values import calc, read  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -53,7 +54,7 @@ def _inline(doc):
 def controls_doc():
     """Page 1: the ha library's header bar over two light tiles, a scene and a dimmer; a 2.4" shows the tiles."""
     return {
-        "lumilang": 1, "id": "pages_controls", "use": {"ha": "ha@3"},
+        "lumilang": 1, "id": "pages_controls", "use": {"ha": "ha@4"},
         "root": {
             "type": "col", "width": "fill", "height": "fill", "padding": "1.5mm", "gap": "1.5mm",
             "children": [
@@ -187,7 +188,7 @@ def dots(current=None, key=None):
     for number, _title in PAGES:
         d = {"type": "box", "class": "dot"}
         if key:
-            d.update(id=f"dot{number}", checked={"expr": f"{key} == {number}"},
+            d.update(id=f"dot{number}", checked=calc(f"{key} == {number}"),
                      on={"tap": {"set": {key: number}}})
         elif number == current:
             d["checked"] = True
@@ -202,7 +203,7 @@ def page(number, root, **extra):
 
 def shown_by(key, number):
     """A page built only while `key` names it: a hidden node builds nothing."""
-    return {"hidden": {"expr": f"{key} != {number}"}}
+    return {"hidden": calc(f"{key} != {number}")}
 
 
 def _bar(*children):
@@ -275,7 +276,7 @@ def opener(kind):
 SHEET = {
     # dismiss "button": a tap outside cannot close a layer on the panel, its `set` is not applied
     "id": "more", "anchor": "bottom", "dismiss": "button",
-    "hidden": {"$": "more", "eq": 0},
+    "hidden": read("more", eq=0),
     "root": {"type": "col", "width": "fill", "gap": "1mm", "padding": "2mm",
              "style": {"background-color": "surface-2", "border-radius": "2mm"}, "children": [
         {"type": "row", "width": "fill", "align": "center", "children": [
@@ -286,7 +287,7 @@ SHEET = {
         {"type": "col", "id": "spk", "width": "fill", "height": "30mm", "scroll": "y",
          "each": {"$": "speakers", "limit": 12},
          "children": [{"type": "label", "width": "fill", "height": "7mm",
-                       "text": {"$": ".line"}}]}]},
+                       "text": read(".line")}]}]},
 }
 
 

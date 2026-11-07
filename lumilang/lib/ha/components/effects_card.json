@@ -51,7 +51,7 @@
                 "width": "18mm",
                 "when": { "round": { "width": "hug" } }
               },
-              { "type": "label", "class": "note", "text": { "$": "effect" } },
+              { "type": "label", "class": "note", "text": "{effect}" },
               { "type": "image", "src": "mdi:chevron-right", "alt": "chevron-right", "tint": "fg" }
             ]
           },
@@ -71,7 +71,7 @@
                 "width": "18mm",
                 "when": { "round": { "width": "hug" } }
               },
-              { "type": "label", "class": "note", "text": { "$": "palette" } },
+              { "type": "label", "class": "note", "text": "{palette}" },
               { "type": "image", "src": "mdi:chevron-right", "alt": "chevron-right", "tint": "fg" }
             ]
           },
@@ -91,7 +91,7 @@
                 "width": "18mm",
                 "when": { "round": { "width": "hug" } }
               },
-              { "type": "label", "class": "note", "text": { "$": "preset" } },
+              { "type": "label", "class": "note", "text": "{preset}" },
               { "type": "image", "src": "mdi:chevron-right", "alt": "chevron-right", "tint": "fg" }
             ]
           }
@@ -127,14 +127,14 @@
                   {
                     "type": "box",
                     "height": "fill",
-                    "width": { "expr": "(speed - 0) * 100 / (255 - 0) * 1%" },
+                    "width": "{(speed - 0) * 100 / (255 - 0) * 1%}",
                     "style": { "border-radius": "1mm", "background-color": { "param": "tone" } }
                   },
                   {
                     "type": "box",
                     "width": "1.5mm",
                     "height": "fill",
-                    "at": { "x": { "expr": "(speed - 0) * 100 / (255 - 0)" }, "y": 50 },
+                    "at": { "x": "{(speed - 0) * 100 / (255 - 0)}", "y": 50 },
                     "style": {
                       "while": [{ "state": "dragging", "background-color": "accent" }],
                       "background-color": "fg",
@@ -170,14 +170,14 @@
                   {
                     "type": "box",
                     "height": "fill",
-                    "width": { "expr": "(intensity - 0) * 100 / (255 - 0) * 1%" },
+                    "width": "{(intensity - 0) * 100 / (255 - 0) * 1%}",
                     "style": { "border-radius": "1mm", "background-color": { "param": "tone" } }
                   },
                   {
                     "type": "box",
                     "width": "1.5mm",
                     "height": "fill",
-                    "at": { "x": { "expr": "(intensity - 0) * 100 / (255 - 0)" }, "y": 50 },
+                    "at": { "x": "{(intensity - 0) * 100 / (255 - 0)}", "y": 50 },
                     "style": {
                       "while": [{ "state": "dragging", "background-color": "accent" }],
                       "background-color": "fg",

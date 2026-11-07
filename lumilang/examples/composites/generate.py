@@ -18,6 +18,7 @@ import tempfile
 sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent))
 import _common  # noqa: E402
 import _composites  # noqa: E402
+from _values import Pick  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 
@@ -84,14 +85,14 @@ def _named(node):
     found = []
 
     def look(reference):
-        if isinstance(reference, str):
+        if isinstance(reference, Pick):
+            look(reference.then)
+            look(reference.other)
+        elif isinstance(reference, str):
             found.append(reference)
         elif isinstance(reference, list):
             for item in reference:
                 look(item)
-        elif isinstance(reference, dict):
-            look(reference.get("then"))
-            look(reference.get("else"))
     look(node.get("class"))
     return found
 

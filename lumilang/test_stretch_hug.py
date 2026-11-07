@@ -20,6 +20,9 @@ import tempfile
 
 import test_while as tw
 from test_while import Run, fail, read_png
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from lumilangvalues import calc, read  # noqa: E402
 
 
 def keys(ids, width, prefix="k", tap=False):
@@ -115,7 +118,7 @@ def bound_doc(width, sibling):
 
 def check_bound(r):
     """A bound `%` is the written one at its value, built or patched (to a px): 30% to 100% and back land where a document at that value does."""
-    bound = {"expr": "w * 1%"}
+    bound = calc("w * 1%")
     for sibling in (False, True):
         for was, now in ((30, 100), (100, 30)):
             written = boxes(r, bound_doc(f"{now}%", sibling))[0]
@@ -134,8 +137,8 @@ def content_doc():
     """A col that hugs, with a `%` share, a bound text in it and one a row deeper."""
     return {"lumilang": 1, "id": "grows", "root": {"type": "col", "padding": 10, "children": [
         {"type": "col", "id": "o", "width": "hug", "children": [
-            {"type": "label", "id": "t", "text": {"$": "t"}},
-            {"type": "row", "id": "n", "children": [{"type": "label", "id": "u", "text": {"$": "u"}}]},
+            {"type": "label", "id": "t", "text": read("t")},
+            {"type": "row", "id": "n", "children": [{"type": "label", "id": "u", "text": read("u")}]},
             {"type": "box", "id": "half", "width": "50%", "height": "2mm"}]}]}}
 
 

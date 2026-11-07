@@ -139,8 +139,7 @@
                               "background-opacity": 0,
                               "while": [
                                 {
-                                  "$": "cpa.on",
-                                  "eq": 1,
+                                  "state": "{cpa.on == 1}",
                                   "background-opacity": 28,
                                   "duration": 300
                                 }
@@ -173,8 +172,7 @@
                                 "style": {
                                   "while": [
                                     {
-                                      "$": "cpa.held",
-                                      "eq": 1,
+                                      "state": "{cpa.held == 1}",
                                       "border-radius": "4mm",
                                       "duration": 150
                                     }
@@ -189,8 +187,8 @@
                                     "at": [50, 50],
                                     "points": [
                                       [0, 100],
-                                      [0, { "expr": "100 - cpa.lvl * cpa.on" }],
-                                      [100, { "expr": "100 - cpa.lvl * cpa.on" }],
+                                      [0, "{100 - cpa.lvl * cpa.on}"],
+                                      [100, "{100 - cpa.lvl * cpa.on}"],
                                       [100, 100]
                                     ],
                                     "style": { "fill-color": "light" }
@@ -202,17 +200,17 @@
                                     "tint": "fg",
                                     "at": [50, 84],
                                     "style": {
-                                      "while": [{ "$": "cpa.on", "eq": 1, "tint": "bg" }]
+                                      "while": [{ "state": "{cpa.on == 1}", "tint": "bg" }]
                                     }
                                   },
                                   {
                                     "type": "label",
-                                    "text": { "$": "cpa.lvl", "step": 1 },
+                                    "text": "{fixed(cpa.lvl, 0)}",
                                     "style": {
                                       "font": "label",
                                       "color": "fg",
                                       "opacity": 0,
-                                      "while": [{ "$": "cpa.held", "eq": 1, "opacity": 100 }]
+                                      "while": [{ "state": "{cpa.held == 1}", "opacity": 100 }]
                                     },
                                     "at": [50, 14]
                                   }
@@ -228,7 +226,7 @@
                                     "type": "row",
                                     "id": "cpa_hd",
                                     "class": "g_disc",
-                                    "checked": { "$": "cpa.on", "eq": 1 },
+                                    "checked": "{cpa.on == 1}",
                                     "style": {
                                       "while": [
                                         {
@@ -245,7 +243,7 @@
                                     },
                                     "on": {
                                       "tap": {
-                                        "set": { "cpa.on": { "expr": "1 - cpa.on" } },
+                                        "set": { "cpa.on": "{1 - cpa.on}" },
                                         "emit": "cpa.toggle"
                                       }
                                     },
@@ -255,7 +253,7 @@
                                         "src": "mdi:power",
                                         "alt": "power",
                                         "tint": "fg",
-                                        "checked": { "$": "cpa.on", "eq": 1 },
+                                        "checked": "{cpa.on == 1}",
                                         "style": {
                                           "while": [{ "state": "checked", "tint": "bg" }]
                                         }
@@ -271,7 +269,7 @@
                                   },
                                   {
                                     "type": "label",
-                                    "text": { "$": "cpa.on", "eq": 1, "then": "On", "else": "Off" },
+                                    "text": "{cpa.on == 1 ? 'On' : 'Off'}",
                                     "style": { "font": "caption", "color": "fg" }
                                   }
                                 ]
@@ -319,8 +317,7 @@
                               "background-opacity": 0,
                               "while": [
                                 {
-                                  "$": "cpb.on",
-                                  "eq": 1,
+                                  "state": "{cpb.on == 1}",
                                   "background-opacity": 28,
                                   "duration": 300
                                 }
@@ -353,8 +350,7 @@
                                 "style": {
                                   "while": [
                                     {
-                                      "$": "cpb.held",
-                                      "eq": 1,
+                                      "state": "{cpb.held == 1}",
                                       "border-radius": "4mm",
                                       "duration": 150
                                     }
@@ -369,8 +365,8 @@
                                     "at": [50, 50],
                                     "points": [
                                       [0, 100],
-                                      [0, { "expr": "100 - cpb.lvl * cpb.on" }],
-                                      [100, { "expr": "100 - cpb.lvl * cpb.on" }],
+                                      [0, "{100 - cpb.lvl * cpb.on}"],
+                                      [100, "{100 - cpb.lvl * cpb.on}"],
                                       [100, 100]
                                     ],
                                     "style": { "fill-color": "light" }
@@ -382,17 +378,17 @@
                                     "tint": "fg",
                                     "at": [50, 84],
                                     "style": {
-                                      "while": [{ "$": "cpb.on", "eq": 1, "tint": "bg" }]
+                                      "while": [{ "state": "{cpb.on == 1}", "tint": "bg" }]
                                     }
                                   },
                                   {
                                     "type": "label",
-                                    "text": { "$": "cpb.lvl", "step": 1 },
+                                    "text": "{fixed(cpb.lvl, 0)}",
                                     "style": {
                                       "font": "label",
                                       "color": "fg",
                                       "opacity": 0,
-                                      "while": [{ "$": "cpb.held", "eq": 1, "opacity": 100 }]
+                                      "while": [{ "state": "{cpb.held == 1}", "opacity": 100 }]
                                     },
                                     "at": [50, 14]
                                   }
@@ -408,7 +404,7 @@
                                     "type": "row",
                                     "id": "cpb_hd",
                                     "class": "g_disc",
-                                    "checked": { "$": "cpb.on", "eq": 1 },
+                                    "checked": "{cpb.on == 1}",
                                     "style": {
                                       "while": [
                                         {
@@ -425,7 +421,7 @@
                                     },
                                     "on": {
                                       "tap": {
-                                        "set": { "cpb.on": { "expr": "1 - cpb.on" } },
+                                        "set": { "cpb.on": "{1 - cpb.on}" },
                                         "emit": "cpb.toggle"
                                       }
                                     },
@@ -435,7 +431,7 @@
                                         "src": "mdi:power",
                                         "alt": "power",
                                         "tint": "fg",
-                                        "checked": { "$": "cpb.on", "eq": 1 },
+                                        "checked": "{cpb.on == 1}",
                                         "style": {
                                           "while": [{ "state": "checked", "tint": "bg" }]
                                         }
@@ -451,7 +447,7 @@
                                   },
                                   {
                                     "type": "label",
-                                    "text": { "$": "cpb.on", "eq": 1, "then": "On", "else": "Off" },
+                                    "text": "{cpb.on == 1 ? 'On' : 'Off'}",
                                     "style": { "font": "caption", "color": "fg" }
                                   }
                                 ]
@@ -499,8 +495,7 @@
                               "background-opacity": 0,
                               "while": [
                                 {
-                                  "$": "cpc.on",
-                                  "eq": 1,
+                                  "state": "{cpc.on == 1}",
                                   "background-opacity": 28,
                                   "duration": 300
                                 }
@@ -533,8 +528,7 @@
                                 "style": {
                                   "while": [
                                     {
-                                      "$": "cpc.held",
-                                      "eq": 1,
+                                      "state": "{cpc.held == 1}",
                                       "border-radius": "4mm",
                                       "duration": 150
                                     }
@@ -549,8 +543,8 @@
                                     "at": [50, 50],
                                     "points": [
                                       [0, 100],
-                                      [0, { "expr": "100 - cpc.lvl * cpc.on" }],
-                                      [100, { "expr": "100 - cpc.lvl * cpc.on" }],
+                                      [0, "{100 - cpc.lvl * cpc.on}"],
+                                      [100, "{100 - cpc.lvl * cpc.on}"],
                                       [100, 100]
                                     ],
                                     "style": { "fill-color": "light" }
@@ -562,17 +556,17 @@
                                     "tint": "fg",
                                     "at": [50, 84],
                                     "style": {
-                                      "while": [{ "$": "cpc.on", "eq": 1, "tint": "bg" }]
+                                      "while": [{ "state": "{cpc.on == 1}", "tint": "bg" }]
                                     }
                                   },
                                   {
                                     "type": "label",
-                                    "text": { "$": "cpc.lvl", "step": 1 },
+                                    "text": "{fixed(cpc.lvl, 0)}",
                                     "style": {
                                       "font": "label",
                                       "color": "fg",
                                       "opacity": 0,
-                                      "while": [{ "$": "cpc.held", "eq": 1, "opacity": 100 }]
+                                      "while": [{ "state": "{cpc.held == 1}", "opacity": 100 }]
                                     },
                                     "at": [50, 14]
                                   }
@@ -588,7 +582,7 @@
                                     "type": "row",
                                     "id": "cpc_hd",
                                     "class": "g_disc",
-                                    "checked": { "$": "cpc.on", "eq": 1 },
+                                    "checked": "{cpc.on == 1}",
                                     "style": {
                                       "while": [
                                         {
@@ -605,7 +599,7 @@
                                     },
                                     "on": {
                                       "tap": {
-                                        "set": { "cpc.on": { "expr": "1 - cpc.on" } },
+                                        "set": { "cpc.on": "{1 - cpc.on}" },
                                         "emit": "cpc.toggle"
                                       }
                                     },
@@ -615,7 +609,7 @@
                                         "src": "mdi:power",
                                         "alt": "power",
                                         "tint": "fg",
-                                        "checked": { "$": "cpc.on", "eq": 1 },
+                                        "checked": "{cpc.on == 1}",
                                         "style": {
                                           "while": [{ "state": "checked", "tint": "bg" }]
                                         }
@@ -631,7 +625,7 @@
                                   },
                                   {
                                     "type": "label",
-                                    "text": { "$": "cpc.on", "eq": 1, "then": "On", "else": "Off" },
+                                    "text": "{cpc.on == 1 ? 'On' : 'Off'}",
                                     "style": { "font": "caption", "color": "fg" }
                                   }
                                 ]

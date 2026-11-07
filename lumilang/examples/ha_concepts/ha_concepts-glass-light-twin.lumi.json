@@ -129,8 +129,7 @@
                               "background-opacity": 0,
                               "while": [
                                 {
-                                  "$": "twa.on",
-                                  "eq": 1,
+                                  "state": "{twa.on == 1}",
                                   "background-opacity": 28,
                                   "duration": 300
                                 }
@@ -153,7 +152,7 @@
                                 "style": { "justify": "start", "padding": "1mm" },
                                 "on": {
                                   "tap": {
-                                    "set": { "twa.on": { "expr": "1 - twa.on" } },
+                                    "set": { "twa.on": "{1 - twa.on}" },
                                     "emit": "twa.toggle"
                                   }
                                 },
@@ -172,7 +171,7 @@
                                   },
                                   {
                                     "type": "label",
-                                    "text": { "$": "twa.on", "eq": 1, "then": "On", "else": "Off" },
+                                    "text": "{twa.on == 1 ? 'On' : 'Off'}",
                                     "style": { "font": "caption", "color": "fg" }
                                   }
                                 ]
@@ -203,8 +202,7 @@
                                     "style": {
                                       "while": [
                                         {
-                                          "$": "twa.held",
-                                          "eq": 1,
+                                          "state": "{twa.held == 1}",
                                           "border-radius": "4mm",
                                           "duration": 150
                                         }
@@ -218,8 +216,8 @@
                                         "at": [50, 50],
                                         "points": [
                                           [0, 100],
-                                          [0, { "expr": "100 - twa.lvl * twa.on" }],
-                                          [100, { "expr": "100 - twa.lvl * twa.on" }],
+                                          [0, "{100 - twa.lvl * twa.on}"],
+                                          [100, "{100 - twa.lvl * twa.on}"],
                                           [100, 100]
                                         ],
                                         "style": { "fill-color": "light" }
@@ -231,17 +229,17 @@
                                         "tint": "fg",
                                         "at": [50, 84],
                                         "style": {
-                                          "while": [{ "$": "twa.on", "eq": 1, "tint": "bg" }]
+                                          "while": [{ "state": "{twa.on == 1}", "tint": "bg" }]
                                         }
                                       },
                                       {
                                         "type": "label",
-                                        "text": { "$": "twa.lvl", "step": 1 },
+                                        "text": "{fixed(twa.lvl, 0)}",
                                         "style": {
                                           "font": "label",
                                           "color": "fg",
                                           "opacity": 0,
-                                          "while": [{ "$": "twa.held", "eq": 1, "opacity": 100 }]
+                                          "while": [{ "state": "{twa.held == 1}", "opacity": 100 }]
                                         },
                                         "at": [50, 14]
                                       }
@@ -275,7 +273,7 @@
                                         "type": "box",
                                         "width": "70%",
                                         "height": "1.6mm",
-                                        "at": { "x": 50, "y": { "expr": "92 - twa.ct * 0.84" } },
+                                        "at": { "x": 50, "y": "{92 - twa.ct * 0.84}" },
                                         "style": {
                                           "background-color": "fg",
                                           "border-radius": "0.8mm",
@@ -283,8 +281,7 @@
                                           "border-color": "bg",
                                           "while": [
                                             {
-                                              "$": "twa.cheld",
-                                              "eq": 1,
+                                              "state": "{twa.cheld == 1}",
                                               "background-color": "bg",
                                               "border-color": "fg"
                                             }
@@ -338,8 +335,7 @@
                               "background-opacity": 0,
                               "while": [
                                 {
-                                  "$": "twb.on",
-                                  "eq": 1,
+                                  "state": "{twb.on == 1}",
                                   "background-opacity": 28,
                                   "duration": 300
                                 }
@@ -362,7 +358,7 @@
                                 "style": { "justify": "start", "padding": "1mm" },
                                 "on": {
                                   "tap": {
-                                    "set": { "twb.on": { "expr": "1 - twb.on" } },
+                                    "set": { "twb.on": "{1 - twb.on}" },
                                     "emit": "twb.toggle"
                                   }
                                 },
@@ -381,7 +377,7 @@
                                   },
                                   {
                                     "type": "label",
-                                    "text": { "$": "twb.on", "eq": 1, "then": "On", "else": "Off" },
+                                    "text": "{twb.on == 1 ? 'On' : 'Off'}",
                                     "style": { "font": "caption", "color": "fg" }
                                   }
                                 ]
@@ -412,8 +408,7 @@
                                     "style": {
                                       "while": [
                                         {
-                                          "$": "twb.held",
-                                          "eq": 1,
+                                          "state": "{twb.held == 1}",
                                           "border-radius": "4mm",
                                           "duration": 150
                                         }
@@ -427,8 +422,8 @@
                                         "at": [50, 50],
                                         "points": [
                                           [0, 100],
-                                          [0, { "expr": "100 - twb.lvl * twb.on" }],
-                                          [100, { "expr": "100 - twb.lvl * twb.on" }],
+                                          [0, "{100 - twb.lvl * twb.on}"],
+                                          [100, "{100 - twb.lvl * twb.on}"],
                                           [100, 100]
                                         ],
                                         "style": { "fill-color": "light" }
@@ -440,17 +435,17 @@
                                         "tint": "fg",
                                         "at": [50, 84],
                                         "style": {
-                                          "while": [{ "$": "twb.on", "eq": 1, "tint": "bg" }]
+                                          "while": [{ "state": "{twb.on == 1}", "tint": "bg" }]
                                         }
                                       },
                                       {
                                         "type": "label",
-                                        "text": { "$": "twb.lvl", "step": 1 },
+                                        "text": "{fixed(twb.lvl, 0)}",
                                         "style": {
                                           "font": "label",
                                           "color": "fg",
                                           "opacity": 0,
-                                          "while": [{ "$": "twb.held", "eq": 1, "opacity": 100 }]
+                                          "while": [{ "state": "{twb.held == 1}", "opacity": 100 }]
                                         },
                                         "at": [50, 14]
                                       }
@@ -484,7 +479,7 @@
                                         "type": "box",
                                         "width": "70%",
                                         "height": "1.6mm",
-                                        "at": { "x": 50, "y": { "expr": "92 - twb.ct * 0.84" } },
+                                        "at": { "x": 50, "y": "{92 - twb.ct * 0.84}" },
                                         "style": {
                                           "background-color": "fg",
                                           "border-radius": "0.8mm",
@@ -492,8 +487,7 @@
                                           "border-color": "bg",
                                           "while": [
                                             {
-                                              "$": "twb.cheld",
-                                              "eq": 1,
+                                              "state": "{twb.cheld == 1}",
                                               "background-color": "bg",
                                               "border-color": "fg"
                                             }
@@ -547,8 +541,7 @@
                               "background-opacity": 0,
                               "while": [
                                 {
-                                  "$": "twc.on",
-                                  "eq": 1,
+                                  "state": "{twc.on == 1}",
                                   "background-opacity": 28,
                                   "duration": 300
                                 }
@@ -571,7 +564,7 @@
                                 "style": { "justify": "start", "padding": "1mm" },
                                 "on": {
                                   "tap": {
-                                    "set": { "twc.on": { "expr": "1 - twc.on" } },
+                                    "set": { "twc.on": "{1 - twc.on}" },
                                     "emit": "twc.toggle"
                                   }
                                 },
@@ -590,7 +583,7 @@
                                   },
                                   {
                                     "type": "label",
-                                    "text": { "$": "twc.on", "eq": 1, "then": "On", "else": "Off" },
+                                    "text": "{twc.on == 1 ? 'On' : 'Off'}",
                                     "style": { "font": "caption", "color": "fg" }
                                   }
                                 ]
@@ -621,8 +614,7 @@
                                     "style": {
                                       "while": [
                                         {
-                                          "$": "twc.held",
-                                          "eq": 1,
+                                          "state": "{twc.held == 1}",
                                           "border-radius": "4mm",
                                           "duration": 150
                                         }
@@ -636,8 +628,8 @@
                                         "at": [50, 50],
                                         "points": [
                                           [0, 100],
-                                          [0, { "expr": "100 - twc.lvl * twc.on" }],
-                                          [100, { "expr": "100 - twc.lvl * twc.on" }],
+                                          [0, "{100 - twc.lvl * twc.on}"],
+                                          [100, "{100 - twc.lvl * twc.on}"],
                                           [100, 100]
                                         ],
                                         "style": { "fill-color": "light" }
@@ -649,17 +641,17 @@
                                         "tint": "fg",
                                         "at": [50, 84],
                                         "style": {
-                                          "while": [{ "$": "twc.on", "eq": 1, "tint": "bg" }]
+                                          "while": [{ "state": "{twc.on == 1}", "tint": "bg" }]
                                         }
                                       },
                                       {
                                         "type": "label",
-                                        "text": { "$": "twc.lvl", "step": 1 },
+                                        "text": "{fixed(twc.lvl, 0)}",
                                         "style": {
                                           "font": "label",
                                           "color": "fg",
                                           "opacity": 0,
-                                          "while": [{ "$": "twc.held", "eq": 1, "opacity": 100 }]
+                                          "while": [{ "state": "{twc.held == 1}", "opacity": 100 }]
                                         },
                                         "at": [50, 14]
                                       }
@@ -693,7 +685,7 @@
                                         "type": "box",
                                         "width": "70%",
                                         "height": "1.6mm",
-                                        "at": { "x": 50, "y": { "expr": "92 - twc.ct * 0.84" } },
+                                        "at": { "x": 50, "y": "{92 - twc.ct * 0.84}" },
                                         "style": {
                                           "background-color": "fg",
                                           "border-radius": "0.8mm",
@@ -701,8 +693,7 @@
                                           "border-color": "bg",
                                           "while": [
                                             {
-                                              "$": "twc.cheld",
-                                              "eq": 1,
+                                              "state": "{twc.cheld == 1}",
                                               "background-color": "bg",
                                               "border-color": "fg"
                                             }

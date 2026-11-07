@@ -6,6 +6,7 @@ from os.path import dirname, realpath
 
 sys.path.append(dirname(dirname(realpath(__file__))))
 import _art  # noqa: E402
+from _values import calc, pick, read  # noqa: E402
 
 
 PXX, PXY = 4.8, 3.2
@@ -98,7 +99,7 @@ def leaf(cx, cy, len_px, wid_px, ang, cls, lobes=3):
 
 def dev(view, cls, kind="b"):
     """A device piece: its colour in its own view, a quiet silhouette in the other."""
-    return {"$": "view", "eq": view, "then": f"{kind}_{cls}", "else": f"{kind}_quiet"}
+    return pick(read("view", eq=view), f"{kind}_{cls}", f"{kind}_quiet")
 
 
 def shapes(sid, ch, hidden=None):
@@ -190,8 +191,8 @@ house.append(poly([(64.2, 47), (66.6, 27), (63.2, 27), (63.2, 24.6), (66.9, 24.6
                   dev(0, "ink", "p")))
 # battery charge: green paper rising from the bottom of the battery
 bat_h = BAT[3] - BAT[1] - 2
-bat_fill = {"type": "box", "id": "batfill", "at": [r2((BAT[0] + BAT[2]) / 2), {"expr": f"{BAT[3] - 1} - bat_pct * {bat_h / 200:.4f}"}],
-            "width": f"{round(BAT[2] - BAT[0] - 2)}%", "height": {"expr": f"bat_pct * {bat_h / 100:.4f} * 1%"},
+bat_fill = {"type": "box", "id": "batfill", "at": [r2((BAT[0] + BAT[2]) / 2), calc(f"{BAT[3] - 1} - bat_pct * {bat_h / 200:.4f}")],
+            "width": f"{round(BAT[2] - BAT[0] - 2)}%", "height": calc(f"bat_pct * {bat_h / 100:.4f} * 1%"),
             "class": dev(0, "green")}
 
 # the heat pump: a snail of paper pieces spiralling inward
@@ -209,7 +210,7 @@ for i, ((fa, fb), (fc, fd), c) in enumerate(SNAIL):
          (bx - g, by - g * 1.5 - rnd.uniform(0, .5)), (ax + g + rnd.uniform(0, .3), by - g * 1.5)]
     snail.append(poly(q, dev(1, c, "p")))
 snail.insert(0, poly(torn(x0 - 0.4, y0 - 0.6, x1 + 0.4, y1 + 0.6, seed=31, j=0.2, n_top=2, n_side=1), dev(1, "orange", "p")))
-snail[0]["class"] = {"$": "view", "eq": 1, "then": "p_paper", "else": "p_quiet"}
+snail[0]["class"] = pick(read("view", eq=1), "p_paper", "p_quiet")
 
 # the car: a red cut-out with black wheels and a paper window
 car = shapes("car", [
@@ -218,12 +219,12 @@ car = shapes("car", [
     poly([(82.6, 74), (88, 73.5), (90.8, 77.6), (81.3, 77.8)], "p_paper"),
     {"type": "box", "class": "wheel", "at": [76.5, 89.5], "width": "4mm", "height": "4mm"},
     {"type": "box", "class": "wheel", "at": [91.5, 89.5], "width": "4mm", "height": "4mm"},
-], hidden={"$": "ev_present", "eq": 0})
+], hidden=read("ev_present", eq=0))
 nocar = [
     {"type": "box", "id": "bay", "class": "bay", "at": [84, 82.5], "width": "25%", "height": "17%",
-     "hidden": {"$": "ev_present", "eq": 1}},
+     "hidden": read("ev_present", eq=1)},
     {"type": "label", "id": "nocar", "class": "cap", "text": "No car", "at": [84, 82.5],
-     "hidden": {"$": "ev_present", "eq": 1}},
+     "hidden": read("ev_present", eq=1)},
 ]
 
 # energy-only: a leaf spray in a red pot in the upper room
@@ -248,9 +249,9 @@ def flow(fid, path, key, heads, kind, gate):
     ch = []
     for w, hid in (("0.45mm", f"{key} >= 2"), ("0.8mm", f"({key} < 2) + ({key} >= 6)"), ("1.3mm", f"{key} < 6")):
         ch.append({"type": "line", "points": P(path), "class": f"fl_{kind}", "style": {"stroke-width": w},
-                   "hidden": {"expr": hid}})
+                   "hidden": calc(hid)})
     ch += heads
-    return shapes(fid, ch, hidden={"expr": gate})
+    return shapes(fid, ch, hidden=calc(gate))
 
 
 f_pv = flow("f_pv", [(25, 30.5), (25, 37), (39.75, 37), (39.75, 41.5), (41.5, 41.5)], "pv_kw",
@@ -258,15 +259,15 @@ f_pv = flow("f_pv", [(25, 30.5), (25, 37), (39.75, 37), (39.75, 41.5), (41.5, 41
 f_home = flow("f_home", [(41, 47.5), (39.75, 47.5), (39.75, 80), (37, 80)], "home_kw",
               [head((35.5, 80), "l", "hd_e")], "e", "home_kw < 0.05")
 f_grid = flow("f_grid", [(64.4, 41.8), (58, 41.8)], "grid_kw",
-              [head((57.6, 41.8), "l", "hd_e", {"$": "grid_dir", "ne": 1}),
-               head((64.9, 41.8), "r", "hd_e", {"$": "grid_dir", "eq": 1})], "e", "grid_kw < 0.05")
+              [head((57.6, 41.8), "l", "hd_e", read("grid_dir", ne=1)),
+               head((64.9, 41.8), "r", "hd_e", read("grid_dir", eq=1))], "e", "grid_kw < 0.05")
 f_bat = flow("f_bat", [(57.5, 49.2), (61, 49.2), (61, 63), (58, 63)], "bat_kw",
-             [head((57.6, 63), "l", "hd_e", {"$": "bat_dir", "ne": 1}),
-              head((57.6, 49.2), "l", "hd_e", {"$": "bat_dir", "eq": 1})], "e", "bat_kw < 0.05")
+             [head((57.6, 63), "l", "hd_e", read("bat_dir", ne=1)),
+              head((57.6, 49.2), "l", "hd_e", read("bat_dir", eq=1))], "e", "bat_kw < 0.05")
 f_ev = flow("f_ev", [(58.5, 91.5), (58.5, 96.5), (67, 96.5), (67, 80.5)], "ev_kw",
             [head((67, 79.4), "u", "hd_e")], "e", "ev_present * ev_plugged * ev_kw < 0.05")
 cable = shapes("cable", [{"type": "line", "points": [[68.5, 74], [70, 74], [70, 84], [71.5, 84]], "class": "cable"}],
-               hidden={"expr": "ev_present * ev_plugged < 1"})
+               hidden=calc("ev_present * ev_plugged < 1"))
 f_car = flow("f_car", [(68.5, 74), (70, 74), (70, 84), (71, 84)], "ev_kw",
              [head((73.6, 84), "r", "hd_e")], "e", "ev_present * ev_plugged * ev_kw < 0.05")
 
@@ -312,19 +313,19 @@ energy_labels = [
     lab("Grid", at=[76.5, 42], lid="gridname"),
     col((82.5, 65), [
         {"type": "row", "gap": "2mm", "align": "end", "children": [
-            vrow("evkw", num("ev_kw", 0, 22), "kW", {"expr": "ev_present * ev_plugged * ev_kw < 0.05"}),
-            vrow("evsoc", num("ev_soc", 0, 100, 1), "%", {"$": "ev_present", "eq": 0})]},
-        lab("Car charging", lid="ev_chg", hidden={"expr": "ev_present * ev_plugged * ev_kw < 0.05"}),
-        lab("Car plugged in", lid="ev_idle", hidden={"expr": "ev_present * ev_plugged * (ev_kw < 0.05) < 1"}),
-        lab("Car not plugged in", lid="ev_unpl", hidden={"expr": "ev_present * (ev_plugged < 1) < 1"}),
-        lab("Garage", lid="ev_gar", hidden={"$": "ev_present", "eq": 1})]),
+            vrow("evkw", num("ev_kw", 0, 22), "kW", calc("ev_present * ev_plugged * ev_kw < 0.05")),
+            vrow("evsoc", num("ev_soc", 0, 100, 1), "%", read("ev_present", eq=0))]},
+        lab("Car charging", lid="ev_chg", hidden=calc("ev_present * ev_plugged * ev_kw < 0.05")),
+        lab("Car plugged in", lid="ev_idle", hidden=calc("ev_present * ev_plugged * (ev_kw < 0.05) < 1")),
+        lab("Car not plugged in", lid="ev_unpl", hidden=calc("ev_present * (ev_plugged < 1) < 1")),
+        lab("Garage", lid="ev_gar", hidden=read("ev_present", eq=1))]),
 ]
 
 
 def zone(n, key_on, key_sp, at, zid):
     return col(at, [
         {"type": "row", "gap": "1.2mm", "children": [lab(f"Zone {n}", "val"),
-                                                    lab({"$": key_on, "eq": 1, "then": "heating", "else": "idle"}, lid=f"{zid}st")]},
+                                                    lab(pick(read(key_on, eq=1), "heating", "idle"), lid=f"{zid}st")]},
         {"type": "row", "gap": "0.6mm", "align": "end", "children": [lab("set"), lab(num(key_sp, 5, 35), "val", f"{zid}sp"), lab("°C")]}])
 
 
@@ -338,7 +339,7 @@ heat_labels = [
 # ---------------------------------------------------------------- header
 def tab(tid, x0, x1, text, v):
     return {"type": "box", "id": tid, "at": [r2((x0 + x1) / 2), 8.5], "width": f"{x1 - x0}%", "height": "15%",
-            "class": ["tab", {"$": "view", "eq": v, "then": "tab_on"}], "on": {"tap": {"set": {"view": v}}},
+            "class": ["tab", pick(read("view", eq=v), "tab_on")], "on": {"tap": {"set": {"view": v}}},
             "children": [lab(text, "tabt", at=[50, 50])]}
 
 
@@ -352,11 +353,11 @@ def paper_bg(seed, cls, hidden=None):
 
 hero_e = {"type": "box", "id": "hero_e", "at": [r2(mid(HERO)[0]), r2(mid(HERO)[1])], "width": "58%", "height": "15%",
           "children": [
-              paper_bg(41, "p_green", {"$": "grid_dir", "eq": 1}),
-              paper_bg(42, "p_red", {"$": "grid_dir", "ne": 1}),
+              paper_bg(41, "p_green", read("grid_dir", eq=1)),
+              paper_bg(42, "p_red", read("grid_dir", ne=1)),
               {"type": "col", "at": [27, 50], "align": "start", "gap": 0, "children": [
-                  lab({"$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting"}, "htit", "hero_word"),
-                  lab({"$": "grid_dir", "eq": 1, "then": "from the grid", "else": "to the grid"}, "cap", "hero_sub")]},
+                  lab(pick(read("grid_dir", eq=1), "Importing", "Exporting"), "htit", "hero_word"),
+                  lab(pick(read("grid_dir", eq=1), "from the grid", "to the grid"), "cap", "hero_sub")]},
               {"type": "row", "at": [73, 50], "gap": "0.8mm", "align": "end", "children": [
                   lab(num("grid_kw", 0, 99.9), "hnum", "grid"), lab("kW", "htit")]}]}
 
@@ -385,8 +386,8 @@ root_children = [
     tab("tab_e", 1, 18, "Energy", 0),
     tab("tab_h", 19, 39, "Heat pump", 1),
     group("energy", [room_deco, f_pv, f_home, f_grid, f_bat, f_ev, cable, f_car, hero_e, *energy_labels],
-          {"$": "view", "ne": 0}),
-    group("heat", [f_z1, f_z2, f_dhw, *heat_head, *heat_labels], {"$": "view", "ne": 1}),
+          read("view", ne=0)),
+    group("heat", [f_z1, f_z2, f_dhw, *heat_head, *heat_labels], read("view", ne=1)),
 ]
 
 doc = {"lumilang": 1, "id": "matisse_house", "classes": CLASSES,

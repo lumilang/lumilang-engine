@@ -181,7 +181,7 @@ typedef struct {
     unsigned states_refused;       /* a state over LUMILANG_STATE_MAX_BYTES, refused whole (SEC-22) */
     unsigned duplicate_keys;    /* a document or state with a member name twice in one object (SEC-7) */
     unsigned sizes_clamped;        /* a size, length or line count outside the schema's range, held at its edge (SEC-22) */
-    unsigned numbers_held;         /* an expression's number past +-2^46, held at that edge, logged at the 1st, 2nd, 4th... (UI-42, SEC-22) */
+    unsigned numbers_held;         /* a value's number past +-3.4e38, held at that edge, logged at the 1st, 2nd, 4th... (UI-42, SEC-22) */
     unsigned units_refused;        /* a `%` or `mm` read in a key that takes none (`at`): the coordinate reads 0, logged at the 1st, 2nd, 4th... (UI-139) */
     unsigned kinds_refused;        /* a state value of another kind than its place reads (a string for a number, a number for an image's name): the place's default, logged at the 1st, 2nd, 4th... (UI-142) */
     unsigned pages_refused;        /* a parent that holds a page and more than LUMILANG_PAGE_KIDS_MAX children: its document is refused whole, logged each time (CAP-1) */
@@ -323,6 +323,9 @@ bool lumilang_python_ready(void);
  * at 128 the worst shape is some 10 frames on an esp32c3 (inferred), at 800 some 380. The busiest shipped parent has 57.
  * @req CAP-1 */
 #define LUMILANG_PAGE_KIDS_MAX 128
+
+/* A state key the device writes itself, instance prefix and all ("F63815ch3.fader.v"), NUL included. */
+#define LUMILANG_LOCAL_KEY 32
 
 void lumilang_set_max_nodes(int n);
 int  lumilang_max_nodes(void);

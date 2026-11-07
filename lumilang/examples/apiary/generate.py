@@ -26,6 +26,7 @@ import _common  # noqa: E402
 import _recipes  # noqa: E402
 from _surfaces import bands, group as shapes, repeat  # noqa: E402
 from _scene import BUTTON_PRIMARY, label  # noqa: E402
+from _values import calc, read, template  # noqa: E402
 
 NAME = "apiary"
 COLUMNS, ROWS = 12, 15
@@ -36,10 +37,10 @@ def comb():
     # x in % of the group: (cols + 0.5) cell widths across; y: (0.75 * (rows - 1) + 1) cell heights down
     x_unit = 100 / (COLUMNS + 0.5)
     y_unit = 100 / (0.75 * (ROWS - 1) + 1)
-    cell = {"type": "polygon", "points": HEX, "width": {"expr": f"{x_unit * 0.92:.2f} * 1%"}, "height": {"expr": f"{y_unit * 0.92:.2f} * 1%"},
+    cell = {"type": "polygon", "points": HEX, "width": calc(f"{x_unit * 0.92:.2f} * 1%"), "height": calc(f"{y_unit * 0.92:.2f} * 1%"),
             "class": _recipes.class_gate("hive * 7919", "stores / 100 * (1.4 - row * 0.05)", "cell_capped", "cell_open"),
-            "at": {"x": {"expr": f"(i + 0.5 + wrap(row, 2) * 0.5) * {x_unit:.4f}"},
-                   "y": {"expr": f"(0.5 + 0.75 * row) * {y_unit:.4f}"}}}
+            "at": {"x": calc(f"(i + 0.5 + wrap(row, 2) * 0.5) * {x_unit:.4f}"),
+                   "y": calc(f"(0.5 + 0.75 * row) * {y_unit:.4f}")}}
     return shapes([repeat(ROWS, [repeat(COLUMNS, [cell])], "row")])
 
 
@@ -50,26 +51,26 @@ def frame():
 def readings():
     delta = {"type": "row", "gap": "1mm", "align": "center", "children": [
         label("today", cls="cap"),
-        label(["+", {"$": "delta", "step": 0.1}, " kg"], cls="cap", reserve="+0.0 kg", hidden={"$": "delta", "lt": 0}),
-        label([{"$": "delta", "step": 0.1}, " kg"], cls="cap", reserve="-0.0 kg", hidden={"$": "delta", "ge": 0})]}
+        label(template("+", read("delta", step=0.1), " kg"), cls="cap", reserve="+0.0 kg", hidden=read("delta", lt=0)),
+        label(template(read("delta", step=0.1), " kg"), cls="cap", reserve="-0.0 kg", hidden=read("delta", ge=0))]}
     brood_class = bands("brood_t", [("ring_cold", {"lt": 33}), ("ring_hot", {"gt": 36.5}), ("ring_ok", None)])
     brood = {"type": "row", "gap": "2mm", "align": "center", "children": [
         {"type": "arc", "class": brood_class, "width": "14mm", "height": "14mm", "value": {"$": "brood_t", "min": 25, "max": 40},
-         "children": [label([{"$": "brood_t", "step": 1}, "°"], cls="body")]},
+         "children": [label(template(read("brood_t", step=1), "°"), cls="body")]},
         {"type": "col", "gap": "0.5mm", "align": "start", "children": [
             label("brood", cls="cap"),
-            label("cold", cls="body", reserve="healthy", hidden={"$": "brood_t", "ge": 33}),
-            label("healthy", cls="body", reserve="healthy", hidden={"expr": "brood_t < 33 || brood_t > 36.5"}),
-            label("hot", cls="body", reserve="healthy", hidden={"$": "brood_t", "le": 36.5})]}]}
+            label("cold", cls="body", reserve="healthy", hidden=read("brood_t", ge=33)),
+            label("healthy", cls="body", reserve="healthy", hidden=calc("brood_t < 33 || brood_t > 36.5")),
+            label("hot", cls="body", reserve="healthy", hidden=read("brood_t", le=36.5))]}]}
     return {"type": "col", "width": "fill", "height": "fill", "gap": "2mm", "align": "start", "justify": "space-between",
             "children": [
                 {"type": "col", "gap": "0.5mm", "align": "start", "children": [
-                    label([{"$": "weight", "step": 0.1}, " kg"], cls="numeral", reserve="000.0 kg"), delta]},
+                    label(template(read("weight", step=0.1), " kg"), cls="numeral", reserve="000.0 kg"), delta]},
                 brood,
                 {"type": "col", "gap": "0.5mm", "align": "start", "children": [
-                    label([{"$": "stores", "step": 1}, " % capped stores"], cls="cap", reserve="00 % capped stores"),
-                    label([{"$": "humidity", "step": 1}, " % RH"], cls="cap", reserve="00 % RH"),
-                    label(["inspected ", {"$": "days", "step": 1}, " d ago"], cls="cap")]},
+                    label(template(read("stores", step=1), " % capped stores"), cls="cap", reserve="00 % capped stores"),
+                    label(template(read("humidity", step=1), " % RH"), cls="cap", reserve="00 % RH"),
+                    label(template("inspected ", read("days", step=1), " d ago"), cls="cap")]},
                 {"type": "button", "id": "inspect", "text": "Log inspection", "class": "btn_primary", "width": "fill",
                  "height": "9mm", "on": {"tap": {"emit": "inspection.log"}}}]}
 

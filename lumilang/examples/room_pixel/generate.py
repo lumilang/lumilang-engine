@@ -19,6 +19,8 @@ EXAMPLES = dirname(dirname(realpath(__file__)))
 sys.path.append(EXAMPLES)
 import _room as room  # noqa: E402
 from _common import main  # noqa: E402
+from _values import read  # noqa: E402
+import _values as fv  # noqa: E402
 
 W, H = 50, 36          # the art grid: 100 / 50 puts every column on a whole percent
 X0 = 3                 # the room's left margin: it is drawn 44 wide, centred
@@ -59,11 +61,11 @@ def px(name):
 
 def pick(key, then, other):
     """A class by a 0/1 state key: `then` while it is 1."""
-    return {"$": key, "eq": 1, "then": px(then), "else": px(other)}
+    return fv.pick(fv.read(key, eq=1), px(then), px(other))
 
 
 def off(key):
-    return {"$": key, "eq": 0}
+    return fv.read(key, eq=0)
 
 
 class Lin:
@@ -111,9 +113,9 @@ class Lin:
         if not self.t:
             c = Fraction(self.c)   # whole, or a quotient: the schema takes no decimal position or percentage
             if c.denominator > 1:
-                return {"expr": f"{c.numerator}{unit} / {c.denominator}"}
+                return fv.calc(f"{c.numerator}{unit} / {c.denominator}")
             return f"{c.numerator}%" if unit else c.numerator
-        return {"expr": f"({self.text()}) * 1%" if unit else self.text()}
+        return fv.calc(f"({self.text()}) * 1%" if unit else self.text())
 
 
 I = Lin(0, {"i": 1})   # noqa: E741 - a repeat's index
@@ -134,7 +136,7 @@ class Grid:
 
     def rect(self, x, y, w, h, ink, **kw):
         """Those art pixels painted `ink` (or a `pick` of two)."""
-        look = {"style": paint(ink)} if ink in SOLO else {"class": ink if isinstance(ink, dict) else px(ink)}
+        look = {"style": paint(ink)} if ink in SOLO else {"class": ink if isinstance(ink, fv.Val) else px(ink)}
         return self.box(x, y, w, h, **look, **kw)
 
 
@@ -193,12 +195,12 @@ def pool():
     hh = Lin(0, {"hh": 1})
     rows_out = "floor(abs(i - 5.5))"       # a row's distance from the middle two
     hw = 2 * (hh - Lin(0, {rows_out: 1}))   # its half-width
-    beyond = {"expr": f"{rows_out} >= hh"}
+    beyond = fv.calc(f"{rows_out} >= hh")
 
     def draw(g):
-        return [rep(6, g.rect(14 - 2 * (hh - I), 5 - I, 4 * (hh - I), 2 + 2 * I, "lit", hidden={"expr": "i >= hh"})),
+        return [rep(6, g.rect(14 - 2 * (hh - I), 5 - I, 4 * (hh - I), 2 + 2 * I, "lit", hidden=fv.calc("i >= hh"))),
                 rep(12, g.rect(12 - hw, I, 1, 1, "lit", hidden=beyond), g.rect(15 + hw, I, 1, 1, "lit", hidden=beyond))]
-    node = picture(8, 19, 28, 12, draw, binding={"hh": {"expr": f"clamp(2 + ceil({LEVEL} / 25), 3, 6)"}})
+    node = picture(8, 19, 28, 12, draw, binding={"hh": fv.calc(f"clamp(2 + ceil({LEVEL} / 25), 3, 6)")})
     return dict(node, hidden=off(ON[room.CEILING]))
 
 
@@ -206,7 +208,7 @@ def dusk():
     """After dark with no light on the room dims: every pixel keeps its edge, only darker."""
     lights = " + ".join((SUN, ON[room.CEILING], ON[room.LAMP]))
     return Grid(W, H).box(0, 0, W, H, style={"background-color": "bg", "background-opacity": 55, "border-width": 0},
-                          hidden={"expr": f"{lights} > 0"})
+                          hidden=fv.calc(f"{lights} > 0"))
 
 
 def frame():
@@ -229,11 +231,11 @@ def window():
         return [rep(5, g.rect(2 * I, 4 - I, 2, 10, "line")),
                 rep(5, g.rect(2 * I, 5 - I, 2, 8, pick(SUN, "day", "night"))),
                 g.rect(5, 2, 2, 2, "lit", hidden=off(SUN)),
-                *[g.rect(x, y, 1, 1, "lit", hidden={"$": SUN, "eq": 1}) for x, y in ((3, 4), (7, 1))],
+                *[g.rect(x, y, 1, 1, "lit", hidden=fv.read(SUN, eq=1)) for x, y in ((3, 4), (7, 1))],
                 rep(5, g.rect(2 * I, 5 - I, 2, down, "fabric"),
-                    *(g.rect(2 * I, y - I, 2, 1, "slat", hidden={"expr": f"round(b) <= {y - 4}"}) for y in (7, 10)),
+                    *(g.rect(2 * I, y - I, 2, 1, "slat", hidden=fv.calc(f"round(b) <= {y - 4}")) for y in (7, 10)),
                     # hidden when open: it would sit on the frame's top, and the sun laps over that
-                    g.rect(2 * I, 4 - I + down, 2, 1, "line", hidden={"expr": "round(b) == 0"})),
+                    g.rect(2 * I, 4 - I + down, 2, 1, "line", hidden=fv.calc("round(b) == 0"))),
                 # the frame's two sides, over the panes and the blind
                 g.rect(0, 5, 1, 8, "line"), g.rect(9, 1, 1, 8, "line")]
     return picture(4, 6, 10, 14, draw, binding={"b": rows})
@@ -260,8 +262,7 @@ def tv():
     """A set on a sideboard against the right wall, its face stepping with the wall; three pixels play on it."""
     # step-end holds a pixel lit or dark for a whole period: a pixel animation, not a fade
     def blink(ms):
-        return [{"$": TV_ON, "eq": 1, "opacity": {"from": 0, "to": 100}, "duration": ms,
-                 "timing-function": "step-end", "repeat": -1}]
+        return [{"state": fv.read(TV_ON, eq=1), "opacity": {"from": 0, "to": 100}, "duration": ms, "timing-function": "step-end", "repeat": -1}]
     box, g = canvas(28, 10, (12, 19))
     dots = [dict(g.rect(x, y, 2, 1, ink), hidden=off(TV_ON), **{"while": blink(ms)})
             for x, y, ink, ms in ((2, 5, "lit", 400), (4, 7, "shade", 600), (6, 6, "fabric", 1000))]
@@ -283,7 +284,7 @@ def target(eid, x, y, w, h, **kw):
 def controls():
     """Each light and the set: a tap. The blind: a drag moves its edge, a hold toggles it (a relative drag
     reports nothing below its slop). A round face keeps the ceiling alone."""
-    lit = lambda key: {"checked": {"$": ON[key], "eq": 1}, "on": {"tap": room.VERB[key]}}  # noqa: E731
+    lit = lambda key: {"checked": read(ON[key], eq=1), "on": {"tap": room.VERB[key]}}  # noqa: E731
     return [target(room.BLIND, 4, 5, 9, 11, **NOT_ROUND,
                    drag={"mode": "relative", "y": {"set": POS, "min": 0, "max": 100, "step": 1, "direction": "to-top"}},
                    on={"drag-end": room.SET[POS], "hold": room.VERB[room.BLIND]}),
@@ -297,8 +298,8 @@ def sizers():
     size = lambda p: {"width": p * W, "height": p * H}   # noqa: E731
     rect = {"type": "box", **size(ART_PX["compact"]), "when": {
         "regular": size(ART_PX["regular"]), "wide": size(ART_PX["wide"]), "round": {"hidden": True}}}
-    round_ = {"type": "box", "width": {"expr": f"{2 * W} * {ROUND_PX}"},
-              "height": {"expr": f"{2 * H} * {ROUND_PX}"}, "hidden": True, "when": {"round": {"hidden": False}}}
+    round_ = {"type": "box", "width": fv.calc(f"{2 * W} * {ROUND_PX}"),
+              "height": fv.calc(f"{2 * H} * {ROUND_PX}"), "hidden": True, "when": {"round": {"hidden": False}}}
     return [rect, round_]
 
 

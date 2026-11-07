@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import Pick, calc, pick, read  # noqa: E402
 
 ROUND = 512   # the largest radius a class takes: a disc on every board up to 1024 px
 LAWN = (50, 47)   # the lawn's centre; beds and drip lines are arcs about it
@@ -92,7 +93,7 @@ def drip_path(h):
 
 
 def bow(zone, **kw):
-    return poly(["bow", {"$": zone, "eq": 1, "then": "bow_open"}], BOW, **kw)
+    return poly(["bow", pick(read(zone, eq=1), "bow_open")], BOW, **kw)
 
 
 def beds():
@@ -137,7 +138,7 @@ def wet():
     """What each running head waters, in the cached garden: still while it runs, so it costs no frame."""
     kids = []
     for h in HEADS:
-        hide = {"expr": f"{running(h)} == 0"}
+        hide = calc(f"{running(h)} == 0")
         if h[3] == "drip":
             kids.append(poly("damp", bed(h), hidden=hide))
         elif h[0] == "popup_c":
@@ -160,21 +161,21 @@ def drips():
     """A running drip line: dots along the tube in its bed."""
     out = []
     for h in (h for h in HEADS if h[3] == "drip"):
-        out.append(placed("drip", drip_path(h), hidden={"expr": f"{running(h)} == 0"},
+        out.append(placed("drip", drip_path(h), hidden=calc(f"{running(h)} == 0"),
                           motion={"kind": "flow", "count": 4, "value": {"$": h[2], "min": 0, "max": 1}}))
     return out
 
 
 def sprays():
     """A running head's droplets: dots along the edge of what it waters, a rotor's arc or a spray's circle."""
-    return [placed("spray", throw_arc(h, 16), hidden={"expr": f"{running(h)} == 0"},
+    return [placed("spray", throw_arc(h, 16), hidden=calc(f"{running(h)} == 0"),
                    motion={"kind": "flow", "count": 3, "value": {"$": h[2], "min": 0, "max": 2}})
             for h in HEADS if h[3] != "drip"]
 
 
 def glyph(h):
     """What kind of head, drawn, not lettered: a rotor's nozzle, a spray's dot, a drip line's emitters."""
-    cls = ["gl", {"expr": f"{running(h)} > 0", "then": "gl_run"}]
+    cls = ["gl", pick(calc(f"{running(h)} > 0"), "gl_run")]
     kind = h[3]
     if kind == "rotor":
         kids = [shape_box(cls, 50, 50, 26, 26),
@@ -190,8 +191,8 @@ def head(h):
     """A sprinkler: a 7.5 mm disc. On, it opens its zone's valve; off as its zone's last, it closes it."""
     hid, sw, zone, _, x, y = h
     other = sibling(h)[1]
-    act = {"set": {zone: {"expr": f"{sw} ? ({other} ? {zone} : 0) : 1"}, sw: {"expr": f"1 - {sw}"}}, "emit": f"{hid}.set"}
-    cls = ["head", {"expr": f"{sw} > 0", "then": "h_armed"}, {"expr": f"{running(h)} > 0", "then": "h_run"}]
+    act = {"set": {zone: calc(f"{sw} ? ({other} ? {zone} : 0) : 1"), sw: calc(f"1 - {sw}")}, "emit": f"{hid}.set"}
+    cls = ["head", pick(calc(f"{sw} > 0"), "h_armed"), pick(calc(f"{running(h)} > 0"), "h_run")]
     # a disc, not its square: rule 3's 2 mm is then measured between the discs a finger sees
     return {"type": "box", "id": hid, "class": cls, "at": at(x, y), "on": {"tap": act},
             "hit": {"shape": "circle", "at": [50, 50], "radius": 50},
@@ -217,8 +218,8 @@ def plan():
 # ---------------------------------------------------------------- the manifold
 def valve(zone, label, y):
     """A zone valve, drawn as the schematic bowtie; it opens or shuts the zone without touching its heads."""
-    return {"type": "row", "id": "v_" + zone.split(".")[1], "class": ["valve", {"$": zone, "eq": 1, "then": "v_open"}],
-            "at": at(45, y), "on": {"tap": {"set": {zone: {"expr": f"1 - {zone}"}}, "emit": f"{zone}.set"}},
+    return {"type": "row", "id": "v_" + zone.split(".")[1], "class": ["valve", pick(read(zone, eq=1), "v_open")],
+            "at": at(45, y), "on": {"tap": {"set": {zone: calc(f"1 - {zone}")}, "emit": f"{zone}.set"}},
             "children": [bow(zone, width="3.5mm", height="2.6mm"), {"type": "label", "class": "vname", "text": label}]}
 
 
@@ -292,7 +293,7 @@ def inline_single(doc):
     uses = {}
     for n in nodes(doc["root"]):
         for c in (n["class"] if isinstance(n.get("class"), list) else [n.get("class")]):
-            for name in ([c.get("then"), c.get("else")] if isinstance(c, dict) else [c]):
+            for name in ([c.then, c.other] if isinstance(c, Pick) else [c]):
                 uses[name] = uses.get(name, 0) + 1
     for n in named:
         if uses[n["class"]] == 1:

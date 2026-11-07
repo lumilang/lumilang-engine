@@ -13,7 +13,7 @@ only reads.
   as parameters. This page uses two: `tile`, for what a tap switches, and
   `tile_run`, for a one-shot action that reports `run`.
 - **A tap acts on the panel and tells the server.** A `tile`'s tap is
-  `{"set": {"on": {"expr": "1 - on"}}, "emit": "toggle"}`. Inside the
+  `{"set": {"on": "{1 - on}"}, "emit": "toggle"}`. Inside the
   instance `kitchen` that writes `kitchen.on` and reports `kitchen.toggle`
   with the value written, so the tile goes dark in the frame the finger
   lifts, with no server. The server's next state wins.

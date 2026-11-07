@@ -54,7 +54,7 @@
         "width": "fill",
         "height": "fill",
         "padding": "2mm",
-        "disabled": { "expr": "off" },
+        "disabled": "{off}",
         "drag": { "y": { "set": "v", "min": 0, "max": 100, "step": 1, "direction": "to-top" } },
         "on": { "drag-end": "v.set" },
         "children": [
@@ -72,7 +72,7 @@
             "class": "cap",
             "width": "7mm",
             "height": "4mm",
-            "disabled": { "expr": "off" },
+            "disabled": "{off}",
             "at": { "x": 50, "y": { "expr": "100 - v", "ease": {} } }
           }
         ]
@@ -86,8 +86,8 @@
         "height": "fill",
         "gap": "0.5mm",
         "when": { "round": { "padding": "0.5mm" } },
-        "checked": { "expr": "/sel == k" },
-        "disabled": { "$": "ok", "eq": 0 },
+        "checked": "{/sel == k}",
+        "disabled": "{ok == 0}",
         "style": {
           "border-width": 1,
           "border-color": "surface-1",
@@ -100,7 +100,7 @@
           {
             "type": "label",
             "width": "fill",
-            "text": { "$": "name" },
+            "text": "{name}",
             "style": { "font": "label", "text-align": "center" }
           },
           {
@@ -109,7 +109,7 @@
             "height": "fill",
             "gap": "2mm",
             "children": [
-              { "type": "fader", "id": "vol", "off": { "expr": "ok == 0" } },
+              { "type": "fader", "id": "vol", "off": "{ok == 0}" },
               {
                 "type": "col",
                 "height": "fill",
@@ -125,8 +125,8 @@
                     "height": "7mm",
                     "justify": "center",
                     "align": "center",
-                    "on": { "tap": { "set": { "/sel": { "expr": "k" } }, "emit": "/sel" } },
-                    "checked": { "expr": "/sel == k" },
+                    "on": { "tap": { "set": { "/sel": "{k}" }, "emit": "/sel" } },
+                    "checked": "{/sel == k}",
                     "style": {
                       "border-width": "0.5mm",
                       "while": [
@@ -147,13 +147,9 @@
                     "on": { "tap": "play.set" },
                     "checked": { "$": "play" },
                     "children": [
-                      {
-                        "type": "label",
-                        "class": "glyph",
-                        "text": { "$": "play", "eq": 1, "then": "", "else": "" }
-                      }
+                      { "type": "label", "class": "glyph", "text": "{play == 1 ? '' : ''}" }
                     ],
-                    "disabled": { "$": "ok", "eq": 0 }
+                    "disabled": "{ok == 0}"
                   }
                 ]
               }
@@ -187,7 +183,7 @@
             "tint": "c0",
             "width": "fill",
             "min-width": "19mm",
-            "hidden": { "expr": "n < 1" },
+            "hidden": "{n < 1}",
             "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
@@ -198,7 +194,7 @@
             "tint": "c1",
             "width": "fill",
             "min-width": "19mm",
-            "hidden": { "expr": "n < 2" },
+            "hidden": "{n < 2}",
             "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
@@ -209,7 +205,7 @@
             "tint": "c2",
             "width": "fill",
             "min-width": "19mm",
-            "hidden": { "expr": "n < 3" },
+            "hidden": "{n < 3}",
             "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
@@ -220,7 +216,7 @@
             "tint": "c3",
             "width": "fill",
             "min-width": "19mm",
-            "hidden": { "expr": "n < 4" },
+            "hidden": "{n < 4}",
             "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
@@ -231,7 +227,7 @@
             "tint": "c4",
             "width": "fill",
             "min-width": "19mm",
-            "hidden": { "expr": "n < 5" },
+            "hidden": "{n < 5}",
             "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
@@ -242,7 +238,7 @@
             "tint": "c5",
             "width": "fill",
             "min-width": "19mm",
-            "hidden": { "expr": "n < 6" },
+            "hidden": "{n < 6}",
             "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
@@ -253,7 +249,7 @@
             "tint": "c6",
             "width": "fill",
             "min-width": "19mm",
-            "hidden": { "expr": "n < 7" },
+            "hidden": "{n < 7}",
             "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
@@ -264,7 +260,7 @@
             "tint": "c7",
             "width": "fill",
             "min-width": "19mm",
-            "hidden": { "expr": "n < 8" },
+            "hidden": "{n < 8}",
             "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
@@ -275,7 +271,7 @@
             "tint": "c0",
             "width": "fill",
             "min-width": "19mm",
-            "hidden": { "expr": "n < 9" },
+            "hidden": "{n < 9}",
             "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
@@ -286,7 +282,7 @@
             "tint": "c1",
             "width": "fill",
             "min-width": "19mm",
-            "hidden": { "expr": "n < 10" },
+            "hidden": "{n < 10}",
             "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
@@ -297,7 +293,7 @@
             "tint": "c2",
             "width": "fill",
             "min-width": "19mm",
-            "hidden": { "expr": "n < 11" },
+            "hidden": "{n < 11}",
             "when": { "round": { "width": "100%", "min-width": 0 } }
           },
           {
@@ -308,7 +304,7 @@
             "tint": "c3",
             "width": "fill",
             "min-width": "19mm",
-            "hidden": { "expr": "n < 12" },
+            "hidden": "{n < 12}",
             "when": { "round": { "width": "100%", "min-width": 0 } }
           }
         ]
@@ -322,31 +318,7 @@
         "children": [
           {
             "type": "row",
-            "class": {
-              "expr": "sel % 8 == 1",
-              "then": "c0",
-              "else": {
-                "expr": "sel % 8 == 2",
-                "then": "c1",
-                "else": {
-                  "expr": "sel % 8 == 3",
-                  "then": "c2",
-                  "else": {
-                    "expr": "sel % 8 == 4",
-                    "then": "c3",
-                    "else": {
-                      "expr": "sel % 8 == 5",
-                      "then": "c4",
-                      "else": {
-                        "expr": "sel % 8 == 6",
-                        "then": "c5",
-                        "else": { "expr": "sel % 8 == 7", "then": "c6", "else": "c7" }
-                      }
-                    }
-                  }
-                }
-              }
-            },
+            "class": "{sel % 8 == 1 ? 'c0' : (sel % 8 == 2 ? 'c1' : (sel % 8 == 3 ? 'c2' : (sel % 8 == 4 ? 'c3' : (sel % 8 == 5 ? 'c4' : (sel % 8 == 6 ? 'c5' : (sel % 8 == 7 ? 'c6' : 'c7'))))))}",
             "width": "7mm",
             "height": "7mm",
             "justify": "center",
@@ -358,7 +330,7 @@
           },
           {
             "type": "label",
-            "text": { "$": "sname" },
+            "text": "{sname}",
             "width": "22%",
             "style": { "font": "body" },
             "when": { "compact": { "hidden": true } }
@@ -375,7 +347,7 @@
             "width": "fill",
             "height": "7mm",
             "padding": "2mm",
-            "disabled": { "$": "sok", "eq": 0 },
+            "disabled": "{sok == 0}",
             "drag": { "x": { "set": "treble", "min": -10, "max": 10, "step": 1 } },
             "on": { "drag-end": "treble.set" },
             "children": [
@@ -402,7 +374,7 @@
                 "class": "cap",
                 "width": "4mm",
                 "height": "6mm",
-                "disabled": { "$": "sok", "eq": 0 },
+                "disabled": "{sok == 0}",
                 "at": { "x": { "expr": "(treble + 10) * 5", "ease": {} }, "y": 50 }
               }
             ]
@@ -422,14 +394,8 @@
             "align": "center",
             "on": { "tap": "splay.set" },
             "checked": { "$": "splay" },
-            "children": [
-              {
-                "type": "label",
-                "class": "glyph",
-                "text": { "$": "splay", "eq": 1, "then": "", "else": "" }
-              }
-            ],
-            "disabled": { "$": "sok", "eq": 0 },
+            "children": [{ "type": "label", "class": "glyph", "text": "{splay == 1 ? '' : ''}" }],
+            "disabled": "{sok == 0}",
             "when": { "compact": { "width": "7mm", "height": "7mm" } }
           }
         ],

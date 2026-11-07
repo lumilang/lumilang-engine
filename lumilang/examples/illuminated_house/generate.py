@@ -6,6 +6,7 @@ from os.path import dirname, realpath
 
 sys.path.append(dirname(dirname(realpath(__file__))))
 import _art  # noqa: E402
+from _values import Pick, calc, pick, read  # noqa: E402
 
 # ---- lib.py, the painter's own drawing kit ----
 
@@ -126,17 +127,17 @@ def flow(fid, path, key, line_cls, edge_cls, head_cls, gate, fwd_hidden=None, re
     if both:
         body = trim_start(body, 8)
     for _thin, thick, hid in WEIGHTS:
-        h = {"expr": hid.format(k=key)}
+        h = calc(hid.format(k=key))
         ch.append(ln(body, edge_cls, h, thick))
     for thin, _thick, hid in WEIGHTS:
-        h = {"expr": hid.format(k=key)}
+        h = calc(hid.format(k=key))
         ch.append(ln(body, line_cls, h, thin))
     ch.append(head(path[-1], path[-2], head_cls, fwd_hidden))
     if both:
         ch.append(head(path[0], path[1], head_cls, rev_hidden))
     if extra:
         ch += extra
-    return shapes(fid, ch, {"expr": gate})
+    return shapes(fid, ch, calc(gate))
 
 
 def num(key, lo, hi, step=0.1):
@@ -188,12 +189,12 @@ def count_nodes(o):
 
 
 def _cls_names(c):
+    if isinstance(c, Pick):
+        return [n for arm in (c.then, c.other) for n in _cls_names(arm)]
     if isinstance(c, str):
         return [c]
     if isinstance(c, list):
         return [n for x in c for n in _cls_names(x)]
-    if isinstance(c, dict):
-        return [n for k in ("then", "else") if isinstance(c.get(k), str) for n in [c[k]]]
     return []
 
 
@@ -278,7 +279,7 @@ def tc(name, font, color, **kw):
 
 def dv(view, cls, q="q"):
     """Device paint: its colours in its own view, a quiet silhouette in the other."""
-    return [{"$": "view", "eq": view, "then": cls, "else": q}]
+    return [pick(read("view", eq=view), cls, q)]
 
 
 fc("q", Q, Q_S)
@@ -441,8 +442,8 @@ house += [
     # rooms
     rectp(54.2, 54.2, 72.8, 69.8, "room"), rectp(54.2, 71.4, 72.8, 87.6, "room"),
     rectp(54.2, 67.6, 72.8, 69.8, "floor"), rectp(54.2, 85.4, 72.8, 87.6, "floor"),
-    rectp(54.2, 54.2, 72.8, 69.8, "warm", {"expr": "view * z2_on < 1"}),
-    rectp(54.2, 71.4, 72.8, 85.4, "warm", {"expr": "view * z1_on < 1"}),
+    rectp(54.2, 54.2, 72.8, 69.8, "warm", calc("view * z2_on < 1")),
+    rectp(54.2, 71.4, 72.8, 85.4, "warm", calc("view * z1_on < 1")),
     rectp(53, 69.8, 74, 71.4, "tim"),
     ln([(53.3, 53), (53.3, 88.6)], "timl"), ln([(73.7, 53), (73.7, 88.6)], "timl"),
     rectp(31.8, 88.2, 74.6, 89.6, "tim"),
@@ -482,8 +483,8 @@ bat_dev = [
     rectp(BX + 1.7, BY0 - 1.0, BX + 2.4, BY1, dv(0, "iron", "qd")),
     rectp(BX - 3.3, 81.6, BX + 3.3, 84.6, dv(0, "slot", "qd")),
     {"type": "box", "class": dv(0, "coin", "q"), "height": "2%",
-     "width": {"expr": "bat_pct * 0.064 * 1%"},
-     "at": [{"expr": f"{BX - 3.2} + bat_pct * 0.032"}, 83.1]},
+     "width": calc("bat_pct * 0.064 * 1%"),
+     "at": [calc(f"{BX - 3.2} + bat_pct * 0.032"), 83.1]},
 ]
 
 # heat pump: a stone housing with a fan; hot-water tank: a copper cylinder
@@ -531,9 +532,9 @@ car_body = [
     dot(12.4, 86.0, 13, dv(0, "wheel", "qd")), dot(22.6, 86.0, 13, dv(0, "wheel", "qd")),
     dot(12.4, 86.0, 5, dv(0, "hub", "q")), dot(22.6, 86.0, 5, dv(0, "hub", "q")),
 ]
-car_g = shapes("car", car_body, {"$": "ev_present", "eq": 0})
+car_g = shapes("car", car_body, read("ev_present", eq=0))
 cable_g = shapes("cable", [ln([(WBX, WBY + 2.8), (WBX, 72.5), (27.6, 79.0), (26.6, 81.2)], dv(0, "cable", "ql"))],
-                 {"expr": "ev_present * ev_plugged < 1"})
+                 calc("ev_present * ev_plugged < 1"))
 bay = []
 for (a, b) in [((8.6, 76.0), (27.0, 76.0)), ((27.0, 76.0), (27.0, 88.0)), ((27.0, 88.0), (8.6, 88.0)),
                ((8.6, 88.0), (8.6, 76.0))]:
@@ -542,8 +543,8 @@ for (a, b) in [((8.6, 76.0), (27.0, 76.0)), ((27.0, 76.0), (27.0, 88.0)), ((27.0
         t0, t1 = i / n, (i + 0.55) / n
         bay.append(ln([(a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0),
                        (a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1)], "chalk"))
-bay_g = shapes("bay", bay, {"$": "ev_present", "eq": 1})
-nocar = lab("No car", "nocar", "nocar", {"$": "ev_present", "eq": 1}, at=(17.8, 82))
+bay_g = shapes("bay", bay, read("ev_present", eq=1))
+nocar = lab("No car", "nocar", "nocar", read("ev_present", eq=1), at=(17.8, 82))
 
 # frame: thin rubric line outside, gold leaf band, ink hairline inside
 frame = [
@@ -559,10 +560,10 @@ hf = dict(line_cls="fh", edge_cls="fh_edge", head_cls="fh_h")
 f_pv = flow("f_pv", [(38.6, 45.0), (37.6, 54.0)], "pv_kw", gate="pv_kw < 0.05", **ef)
 f_home = flow("f_home", [(39.4, 60.9), (39.4, 66.0), (56.2, 66.0)], "home_kw", gate="home_kw < 0.05", **ef)
 f_bat = flow("f_bat", [(35.8, 61.0), (35.8, 77.4)], "bat_kw", gate="bat_kw < 0.05", both=True,
-             fwd_hidden={"$": "bat_dir", "ne": 1}, rev_hidden={"$": "bat_dir", "eq": 1}, **ef)
+             fwd_hidden=read("bat_dir", ne=1), rev_hidden=read("bat_dir", eq=1), **ef)
 f_grid = flow("f_grid", [(PX - 3.4, 33.6), (86, 40.0), (78, 44.7), (72.4, 46.9)], "grid_kw",
               gate="grid_kw < 0.05", both=True,
-              fwd_hidden={"$": "grid_dir", "ne": 1}, rev_hidden={"$": "grid_dir", "eq": 1}, **ef)
+              fwd_hidden=read("grid_dir", ne=1), rev_hidden=read("grid_dir", eq=1), **ef)
 f_ev = flow("f_ev", [(34.6, 57.5), (WBX, 57.5), (WBX, 62.9)], "ev_kw",
             gate="ev_present * ev_plugged * ev_kw < 0.05", **ef)
 f_chg = flow("f_chg", [(WBX - 1.6, 70.0), (25.0, 76.4)], "ev_kw",
@@ -599,12 +600,12 @@ e_bands = [
     band("b_grid", 86.0, 26.4, 44, [lab("Grid", "n")], 18),
     band("b_car", 18.6, 41.5, 112, [
         row([row([lab(num("ev_kw", 0, 22), "v", "evkw"), lab("kW", "u")],
-                 hidden={"expr": "ev_present * ev_plugged * ev_kw < 0.05"}, rid="ev_l1"),
+                 hidden=calc("ev_present * ev_plugged * ev_kw < 0.05"), rid="ev_l1"),
              row([lab(num("ev_soc", 0, 100, 1), "v", "evsoc"), lab("%", "u")], rid="ev_l2")], gap="2mm"),
-        lab("Car charging", "n", "ev_chg", {"expr": "ev_present * ev_plugged * ev_kw < 0.05"}),
-        lab("Car plugged in", "n", "ev_idle", {"expr": "ev_present * ev_plugged * (ev_kw < 0.05) < 1"}),
-        lab("Car not plugged", "n", "ev_unpl", {"expr": "ev_present * (ev_plugged < 1) < 1"}),
-    ], 34, hidden={"$": "ev_present", "eq": 0}),
+        lab("Car charging", "n", "ev_chg", calc("ev_present * ev_plugged * ev_kw < 0.05")),
+        lab("Car plugged in", "n", "ev_idle", calc("ev_present * ev_plugged * (ev_kw < 0.05) < 1")),
+        lab("Car not plugged", "n", "ev_unpl", calc("ev_present * (ev_plugged < 1) < 1")),
+    ], 34, hidden=read("ev_present", eq=0)),
 ]
 e_leaders = shapes("e_lead", [ln([(89.6, 27.6), (PX - 1.6, 31.2)], "leader")])
 
@@ -613,7 +614,7 @@ def zone_band(bid, cx, cy, z, sp, on):
     return band(bid, cx, cy, 74, [
         lab(f"Zone {z}", "n"),
         row([lab("set", "u"), lab(num(sp, 5, 35), "v", f"z{z}sp"), lab("°C", "u")]),
-        lab({"$": on, "eq": 1, "then": "heating", "else": "idle"}, "s", f"z{z}st")], 46)
+        lab(pick(read(on, eq=1), "heating", "idle"), "s", f"z{z}st")], 46)
 
 
 h_bands = [
@@ -642,7 +643,7 @@ LET_H = [(22, 16), (40, 16), (40, 43), (60, 43), (60, 16), (78, 16), (78, 79), (
 
 def initial(v, pts):
     def k(c):
-        return [{"$": "view", "eq": v, "then": c, "else": c + "_q"}]
+        return [pick(read("view", eq=v), c, c + "_q")]
     ch = [{"type": "polygon", "points": [[0, 0], [100, 0], [100, 100], [0, 100]], "class": k("ini_frame")},
           {"type": "polygon", "points": [[9, 9], [91, 9], [91, 91], [9, 91]], "class": k("ini_ground")},
           {"type": "polygon", "points": [[round(x, 2), round(y, 2)] for x, y in pts], "class": k("ini_let")}]
@@ -655,10 +656,10 @@ def initial(v, pts):
 
 def tab(tid, x0, x1, rest, v, pts):
     return {"type": "box", "id": tid, "at": [r2((x0 + x1) / 2), 9.7], "width": f"{round(x1 - x0)}%", "height": "15%",
-            "padding": 0, "class": ["tab", {"$": "view", "eq": v, "then": "tab_on"}],
+            "padding": 0, "class": ["tab", pick(read("view", eq=v), "tab_on")],
             "on": {"tap": {"set": {"view": v}}},
             "children": [row([initial(v, pts),
-                              lab(rest, [{"$": "view", "eq": v, "then": "tabt", "else": "tabt_q"}])],
+                              lab(rest, [pick(read("view", eq=v), "tabt", "tabt_q")])],
                              gap="0.4mm", align="center", at=[50, 50])]}
 
 
@@ -670,15 +671,15 @@ tc("pilcrow", "title", AZ)
 
 
 def gd(a, b):
-    return [{"$": "grid_dir", "eq": 1, "then": b, "else": a}]
+    return [pick(read("grid_dir", eq=1), b, a)]
 
 
 hero_e = {"type": "box", "id": "hero_e", "at": [72.5, 9.7], "width": "53%", "height": 62, "padding": 0,
           "children": [row([
               lab("¶", "pilcrow"),
-              col([lab({"$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting"}, gd("hw_exp", "hw_imp"),
+              col([lab(pick(read("grid_dir", eq=1), "Importing", "Exporting"), gd("hw_exp", "hw_imp"),
                        "hero_word"),
-                   lab({"$": "grid_dir", "eq": 1, "then": "from the grid", "else": "to the grid"}, "hsub", "hero_sub")],
+                   lab(pick(read("grid_dir", eq=1), "from the grid", "to the grid"), "hsub", "hero_sub")],
                   align="end"),
               lab(num("grid_kw", 0, 99.9), gd("hn_exp", "hn_imp"), "grid"),
               lab("kW", gd("hu_exp", "hu_imp"))], gap="0.8mm", align="center", at=[50, 50])]}
@@ -740,8 +741,8 @@ art = [
     shapes("border", border),
 ]
 energy = group("energy", [f_pv, f_home, f_bat, f_grid, f_ev, f_chg, e_leaders, *e_bands, hero_e],
-               {"$": "view", "ne": 0})
-heat = group("heat", [f_z1, f_z2, f_dhw, h_leaders, *h_bands, hero_h], {"$": "view", "ne": 1})
+               read("view", ne=0))
+heat = group("heat", [f_z1, f_z2, f_dhw, h_leaders, *h_bands, hero_h], read("view", ne=1))
 tabs = [tab("tab_e", 2.5, 20, "nergy", 0, LET_E), tab("tab_h", 21, 45, "eat pump", 1, LET_H)]
 
 doc = {"lumilang": 1, "id": "illuminated_house", "classes": C,

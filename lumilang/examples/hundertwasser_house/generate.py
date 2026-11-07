@@ -11,6 +11,7 @@ from os.path import dirname, realpath
 
 sys.path.append(dirname(dirname(realpath(__file__))))
 import _art  # noqa: E402
+from _values import Val, calc, pick, read  # noqa: E402
 
 
 A = 1.92  # scene width / height in px, so 1 y-unit = A x-units on glass
@@ -107,14 +108,14 @@ def tag(tid, at, parts, hidden=None, cls="tag"):
     kids = []
     for i, (t, c) in enumerate(parts):
         k = {"type": "label", "text": t, "class": c}
-        if isinstance(t, dict): k["id"] = f"{tid}_v{i}"
+        if isinstance(t, (dict, Val)): k["id"] = f"{tid}_v{i}"
         kids.append(k)
     n = {"type": "row", "id": tid, "at": at, "class": cls, "align": "center", "children": kids}
     if hidden is not None: n["hidden"] = hidden
     return n
 
-V0 = {"$": "view", "ne": 0}  # hidden unless energy view
-V1 = {"$": "view", "ne": 1}  # hidden unless heat view
+V0 = read("view", ne=0)  # hidden unless energy view
+V1 = read("view", ne=1)  # hidden unless heat view
 
 # ---------------------------------------------------------------- scenery
 sky = shapes("sky", [
@@ -256,15 +257,15 @@ ev_sil = shapes("e_sil", [
     *[poly(p, QUIET2, QUIET, 1) for p in PANELS],
     rect(*INV, QUIET, "1mm"), rect(*BAT, QUIET, "1mm"), rect(*WB, QUIET, "1mm"),
     *pole_shape(QUIET),
-    *[dict(n, hidden={"$": "ev_present", "eq": 0}) for n in car_shape(QUIET, QUIET2, QUIET2)],
-], hidden={"$": "view", "eq": 0})
+    *[dict(n, hidden=read("ev_present", eq=0)) for n in car_shape(QUIET, QUIET2, QUIET2)],
+], hidden=read("view", eq=0))
 ht_sil = shapes("h_sil", [
     *hp_shape(QUIET, QUIET2), *tank_shape(QUIET, QUIET2), *rad_shape(RAD1, QUIET, QUIET2), *rad_shape(RAD2, QUIET, QUIET2),
-], hidden={"$": "view", "eq": 1})
+], hidden=read("view", eq=1))
 
 # ---------------------------------------------------------------- flows
 def fcls(key, base):
-    return [base, {"$": key, "ge": 2, "then": "fm"}, {"$": key, "gt": 6, "then": "fh"}]
+    return [base, pick(read(key, ge=2), "fm"), pick(read(key, gt=6), "fh")]
 
 def flow(key, pts, base, head_dir, hidden, rev=None, rev_hidden=None):
     """line + arrowhead at the end (and an optional reverse arrowhead at the start)."""
@@ -292,28 +293,28 @@ energy_shapes += [rect(*INV, INK, "1mm"), rect(INV[0] + 0.8, INV[1] + 1.6, INV[2
 energy_shapes += [rect(BAT[0] - 1, BAT[1] - 1.8, BAT[2] + 1, BAT[3] + 1.8, INK, "1mm"), rect(BAT[0] + 0.6, BAT[1] - 3.4, BAT[2] - 0.6, BAT[1] - 1.6, INK)]
 energy_shapes += [rect(*WB, INK, "1mm"), rect(WB[0] + 0.6, WB[1] + 1.4, WB[2] - 0.6, WB[1] + 3.4, LGREEN, "1mm")]
 energy_shapes += pole_shape(INK, 4)
-energy_shapes += flow("pv_kw", F_PV, "fe", 90, {"$": "pv_kw", "lt": 0.05})
-energy_shapes += flow("home_kw", F_HOME, "fe", -100, {"$": "home_kw", "lt": 0.05})
+energy_shapes += flow("pv_kw", F_PV, "fe", 90, read("pv_kw", lt=0.05))
+energy_shapes += flow("home_kw", F_HOME, "fe", -100, read("home_kw", lt=0.05))
 energy_shapes += flow("bat_kw", F_BAT, "fe", 175, None, rev=-15,
-                      rev_hidden=[{"expr": "(bat_dir < 1) + (bat_kw < 0.05) > 0"}, {"expr": "(bat_dir > -1) + (bat_kw < 0.05) > 0"}])
+                      rev_hidden=[calc("(bat_dir < 1) + (bat_kw < 0.05) > 0"), calc("(bat_dir > -1) + (bat_kw < 0.05) > 0")])
 # the grid line: green when exporting, red when importing, arrowhead follows grid_dir
-g_hide = {"$": "grid_kw", "lt": 0.05}
-energy_shapes += [line(F_GRID + F_GRID2[1:], cls=fcls("grid_kw", "fg") + [{"$": "grid_dir", "eq": 1, "then": "fr"}], hidden=g_hide)]
-energy_shapes += [poly(arrow(F_GRID[0], -112), FLOW_G, hidden={"expr": "(grid_dir > -1) + (grid_kw < 0.05) > 0"}),
-                  poly(arrow(F_GRID2[-1], 30), FLOW_R, hidden={"expr": "(grid_dir < 1) + (grid_kw < 0.05) > 0"})]
-ev_flow_hide = {"expr": "ev_present * ev_plugged * ev_kw < 0.05"}
+g_hide = read("grid_kw", lt=0.05)
+energy_shapes += [line(F_GRID + F_GRID2[1:], cls=fcls("grid_kw", "fg") + [pick(read("grid_dir", eq=1), "fr")], hidden=g_hide)]
+energy_shapes += [poly(arrow(F_GRID[0], -112), FLOW_G, hidden=calc("(grid_dir > -1) + (grid_kw < 0.05) > 0")),
+                  poly(arrow(F_GRID2[-1], 30), FLOW_R, hidden=calc("(grid_dir < 1) + (grid_kw < 0.05) > 0"))]
+ev_flow_hide = calc("ev_present * ev_plugged * ev_kw < 0.05")
 energy_shapes += flow("ev_kw", F_EV, "fe", -75, ev_flow_hide)
 energy_e = shapes("e_dev", energy_shapes)
 
 # the car: four states
-car_kids = [*[dict(n, hidden={"$": "ev_present", "eq": 0}) for n in car_shape(RED, "#bfe3ff", INK)],
+car_kids = [*[dict(n, hidden=read("ev_present", eq=0)) for n in car_shape(RED, "#bfe3ff", INK)],
             # parking outline when there is no car
-            line([(77.4, 87.4), (77.6, 77.6), (91.6, 77.4), (91.4, 87.4)], WHITE, 3) | {"hidden": {"$": "ev_present", "ne": 0}},
+            line([(77.4, 87.4), (77.6, 77.6), (91.6, 77.4), (91.4, 87.4)], WHITE, 3) | {"hidden": read("ev_present", ne=0)},
             # charge cable when plugged in
-            line(F_CAB, INK, 3) | {"hidden": {"expr": "ev_present * ev_plugged < 1"}},
+            line(F_CAB, INK, 3) | {"hidden": calc("ev_present * ev_plugged < 1")},
             poly(arrow(F_CAB[-1], 55, 2.2), FLOW_E, hidden=ev_flow_hide),
             # leader from the car's reading down to the car
-            line([(84, 50.5), (84.6, 60), (84.2, 77.6)], WHITE, 2) | {"hidden": {"$": "ev_present", "eq": 0}},
+            line([(84, 50.5), (84.6, 60), (84.2, 77.6)], WHITE, 2) | {"hidden": read("ev_present", eq=0)},
             ]
 car = shapes("car", car_kids)
 
@@ -321,19 +322,19 @@ car = shapes("car", car_kids)
 F_Z1 = [(15.6, 83), (22, 86.3), (32, 86.8), (40, 86.4), (46, 85.2), (48.4, 78.8)]
 F_Z2 = [(15.6, 78), (18, 70), (20.5, 62), (24, 57), (31, 54.4), (38, 52.8), (41.2, 50.6)]
 F_DHW = [(46, 85.6), (53, 86.8), (57, 86.2), (59.2, 82.4)]
-hp_off = {"$": "hp_on", "eq": 0}
+hp_off = read("hp_on", eq=0)
 heat_shapes = []
 heat_shapes += hp_shape("#e9e2d0", HEAT)
 heat_shapes += tank_shape(RED, WHITE)
-heat_shapes += [dict(n, **({"class": ["rad", {"$": "z1_on", "eq": 1, "then": "rad_on"}]} if i == 0 else {}))
+heat_shapes += [dict(n, **({"class": ["rad", pick(read("z1_on", eq=1), "rad_on")]} if i == 0 else {}))
                 for i, n in enumerate(rad_shape(RAD1, None, INK))]
-heat_shapes += [dict(n, **({"class": ["rad", {"$": "z2_on", "eq": 1, "then": "rad_on"}]} if i == 0 else {}))
+heat_shapes += [dict(n, **({"class": ["rad", pick(read("z2_on", eq=1), "rad_on")]} if i == 0 else {}))
                 for i, n in enumerate(rad_shape(RAD2, None, INK))]
 for n in heat_shapes:
     if n.get("class") and "style" in n: del n["style"]
-heat_shapes += flow("hp_kw", F_Z1, "fhp", -80, {"expr": "hp_on * z1_on < 1"})
-heat_shapes += flow("hp_kw", F_Z2, "fhp", -20, {"expr": "hp_on * z2_on < 1"})
-heat_shapes += flow("hp_kw", F_DHW, "fhp", -60, {"expr": "hp_on * dhw_on < 1"})
+heat_shapes += flow("hp_kw", F_Z1, "fhp", -80, calc("hp_on * z1_on < 1"))
+heat_shapes += flow("hp_kw", F_Z2, "fhp", -20, calc("hp_on * z2_on < 1"))
+heat_shapes += flow("hp_kw", F_DHW, "fhp", -60, calc("hp_on * dhw_on < 1"))
 heat_h = shapes("h_dev", heat_shapes)
 
 # ---------------------------------------------------------------- readings (value first, solid tags)
@@ -344,12 +345,12 @@ e_tags = [
     tag("t_inv", [47, 64.5], [(num("inv_kw", 99.9), "val"), KW]),
     tag("t_bat", [27, 94], [(num("bat_pct", 100, 1), "val"), ("%", "unit"), (num("bat_kw", 99.9), "val"), KW]),
     tag("t_ev", [83, 46.5], [(num("ev_kw", 99.9), "val"), KW, (num("ev_soc", 100, 1), "val"), ("%", "unit")],
-        hidden={"expr": "ev_present * ev_plugged * ev_kw < 0.05"}),
+        hidden=calc("ev_present * ev_plugged * ev_kw < 0.05")),
     tag("t_evp", [83, 46.5], [(num("ev_soc", 100, 1), "val"), ("%", "unit"), ("plugged in", "name")],
-        hidden={"expr": "ev_present * ev_plugged * (ev_kw < 0.05) < 1"}),
+        hidden=calc("ev_present * ev_plugged * (ev_kw < 0.05) < 1")),
     tag("t_evu", [83, 46.5], [(num("ev_soc", 100, 1), "val"), ("%", "unit"), ("not plugged", "name")],
-        hidden={"expr": "ev_present * (ev_plugged < 1) < 1"}),
-    tag("t_noev", [84.4, 72], [("No car", "name")], hidden={"$": "ev_present", "ne": 0}, cls="tag_q"),
+        hidden=calc("ev_present * (ev_plugged < 1) < 1")),
+    tag("t_noev", [84.4, 72], [("No car", "name")], hidden=read("ev_present", ne=0), cls="tag_q"),
 ]
 bat_bar = {"type": "bar", "id": "bat_bar", "at": [r2((BAT[0] + BAT[2]) / 2), r2((BAT[1] + BAT[3]) / 2)],
            "width": f"{round(BAT[2] - BAT[0])}%", "height": f"{round(BAT[3] - BAT[1])}%", "class": "batt",
@@ -371,11 +372,11 @@ scene = {"type": "box", "id": "scene", "width": "fill", "height": "fill", "style
 # ---------------------------------------------------------------- header
 tabs = {"type": "row", "gap": "2mm", "align": "center", "children": [
     {"type": "row", "id": "tab_e", "width": "12mm", "height": "7.5mm", "align": "center", "justify": "center",
-     "class": ["tab", {"$": "view", "eq": 0, "then": "tab_on_e"}], "on": {"tap": {"set": {"view": 0}}},
-     "children": [{"type": "label", "class": ["tabt", {"$": "view", "eq": 0, "then": "tabt_on"}], "text": "Energy"}]},
+     "class": ["tab", pick(read("view", eq=0), "tab_on_e")], "on": {"tap": {"set": {"view": 0}}},
+     "children": [{"type": "label", "class": ["tabt", pick(read("view", eq=0), "tabt_on")], "text": "Energy"}]},
     {"type": "row", "id": "tab_h", "width": "17mm", "height": "7.5mm", "align": "center", "justify": "center",
-     "class": ["tab", {"$": "view", "eq": 1, "then": "tab_on_h"}], "on": {"tap": {"set": {"view": 1}}},
-     "children": [{"type": "label", "class": ["tabt", {"$": "view", "eq": 1, "then": "tabt_on"}], "text": "Heat pump"}]},
+     "class": ["tab", pick(read("view", eq=1), "tab_on_h")], "on": {"tap": {"set": {"view": 1}}},
+     "children": [{"type": "label", "class": ["tabt", pick(read("view", eq=1), "tabt_on")], "text": "Heat pump"}]},
 ]}
 def hero_block(hid, cap_text, cap_cls, key, unit, mx, mn, num_cls, hidden=None):
     n = {"type": "col", "id": hid, "align": "end", "gap": 0, "children": [
@@ -386,8 +387,8 @@ def hero_block(hid, cap_text, cap_cls, key, unit, mx, mn, num_cls, hidden=None):
     if hidden is not None: n["hidden"] = hidden
     return n
 
-GD = {"$": "grid_dir", "eq": 1, "then": "imp", "else": "exp"}
-hero_e = hero_block("hero_e", {"$": "grid_dir", "eq": 1, "then": "Importing from the grid", "else": "Exporting to the grid"},
+GD = pick(read("grid_dir", eq=1), "imp", "exp")
+hero_e = hero_block("hero_e", pick(read("grid_dir", eq=1), "Importing from the grid", "Exporting to the grid"),
                     ["hcap", GD], "grid_kw", "kW", 99.9, 0, ["hnum", GD], V0)
 hero_h = {"type": "row", "id": "hero_h", "gap": "2mm", "align": "center", "hidden": V1, "children": [
     hero_block("h_z1", "Zone 1 · ground", "hcap", "z1_t", "°C", 50, 0, "hnum"),

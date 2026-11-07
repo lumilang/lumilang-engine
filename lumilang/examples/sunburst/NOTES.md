@@ -9,7 +9,7 @@ a seam between neighbours rather than sixteen separately outlined pieces.
 
 - **A petal is a 4-point `polygon` written once, at three o'clock**: two
   polar points at a fixed inner radius, two at an outer one, then turned
-  into place by `"rotate": {"expr": "i*360/total"}` - no `cos` or
+  into place by `"rotate": "{i*360/total}"` - no `cos` or
   `sin` in any coordinate. All sixteen petals come from one `repeat`
   node.
 - **Nothing is sized in millimetres.** The dial is 66% by 88% of the

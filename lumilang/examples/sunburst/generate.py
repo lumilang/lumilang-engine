@@ -15,19 +15,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import calc  # noqa: E402
 
 N_PETALS = 16
 # Of the screen: square on a 4:3 panel. The two sides resolve independently.
 DIAL_W, DIAL_H = "66%", "88%"
 LEVEL_MAX = 15  # a petal's reach past its base, in percent of the dial
 
-_TURN = {"expr": "i*360/total"}  # each instance's own place on the ring
+_TURN = calc("i*360/total")  # each instance's own place on the ring
 
 # --- petal ---------------------------------------------------------------
 _INNER_R = 26
 _INNER_HALF_DEG = 9.5
 _OUTER_HALF_DEG = 10.7  # of an 11.25-degree half-sector (360/16/2)
-_OUTER_R = {"expr": "29+value"}  # `value`: this petal's eased slot of `levels`
+_OUTER_R = calc("29+value")  # `value`: this petal's eased slot of `levels`
 
 
 def _petal_points():

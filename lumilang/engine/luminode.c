@@ -72,6 +72,7 @@ const char *luminode_strerror(luminode_err_t e)
     case LUMINODE_E_TOO_DEEP:return "nested deeper than LUMINODE_MAX_DEPTH";
     case LUMINODE_E_NOMEM:   return "out of memory";
     case LUMINODE_E_DUPLICATE: return "a member name appears twice in one object";
+    case LUMINODE_E_OLD_FORM: return "an old value form: write it as a value string, \"{key}\"";
     }
     return "?";
 }
@@ -240,8 +241,21 @@ static int held_in_node(int vkey, const char *p, unsigned len, unsigned *type, u
 /* An open object or array; an object's member names are members[base..]. */
 typedef struct {
     uint16_t h, prev, base;
-    uint8_t  obj, vkey;
+    uint8_t  obj, vkey;   /* obj: 1 an object, OLD_* above it in a document */
 } frame_t;
+
+/* The keys a `$` stays a reference under, a control writing back (a `binding`: its entries); with a `$` or an `expr`
+ * carrying `min`, `max` or `ease` (UI-49), the only old forms a document holds. This list only shrinks;
+ * tools/valuemigrate.py reads it. @req FMT-29 */
+static const uint8_t VALUE_REFERENCES[] = { LUMIK_VALUE, LUMIK_CHECKED, LUMIK_SRC, LUMIK_BINDING, LUMIK_EACH, LUMIK_EMIT, LUMIK_CHANGE };
+enum { OLD_REF = 2, OLD_EXPR = 4, OLD_KEPT = 8, OLD_NEVER = 16 };
+
+/* A document's member `id` as an old form's part: `$`, `expr`, an option kept, a compare or a pick's branch. */
+static unsigned old_bits(int id)
+{
+    return id == LUMIK__ ? OLD_REF : id == LUMIK_EXPR ? OLD_REF | OLD_EXPR : id == LUMIK_MIN || id == LUMIK_MAX || id == LUMIK_EASE ? OLD_KEPT
+         : (id >= LUMIK_EQ && id <= LUMIK_LE) || id == LUMIK_THEN || id == LUMIK_ELSE ? OLD_NEVER : 0;
+}
 
 /* One member name of an open object, decoded: a known key's id with MEMBER_KNOWN, else its text's pool offset. */
 typedef uint32_t member_t;
@@ -267,6 +281,7 @@ struct luminode_stream {
     char          *s;                    /* a key or string that came in parts */
     unsigned       s_len, s_cap;
     int            depth, root_seen, have_key, key_id, key_esc, cur_vkey;
+    bool           document;             /* luminode_stream_document(): strings holding a brace are value programs */
     int            skip;                 /* a `_` member's value: 1 awaited, then 1 + its open containers */
     bool           replaying;            /* luminode_stream_member(): text a parse checked once, names unique already */
     bool           plain;                /* every byte of the open key or string came through string_run() */
@@ -555,7 +570,6 @@ static void on_container(luminode_stream_t *b, int obj)
     b->st[b->depth++] = (frame_t) { h, 0, (uint16_t) b->n_members, (uint8_t) obj, (uint8_t) b->cur_vkey };
 }
 
-int (*luminode_fold)(const char *src, unsigned len, int32_t *iv);
 bool luminode_pack_points;
 
 /* Node chunks past the one `d->n` ends in: trim() reallocs the last chunk to the nodes in it, and none is not a size. */
@@ -670,25 +684,6 @@ static void pack_points(luminode_stream_t *b, const frame_t *f)
     arr->pl = (uint16_t) (n + 1u);   /* the array with its pairs */
 }
 
-/* `{"expr": "S"}` under `at`, closed with nothing else in it, and S a constant: one number node in its place. */
-static void fold_expr(luminode_stream_t *b, const frame_t *f)
-{
-    if (!luminode_fold || !f->obj || f->vkey != LUMIK_AT || b->doc->n != f->h + 2u) return;
-    luminode_t *o = luminode_nd(b->doc, f->h), *s = luminode_nd(b->doc, (uint16_t) (f->h + 1u));
-    if (luminode_ky(s) != LUMIK_EXPR || (luminode_mt(s) & (LUMINODE_TYPE_MASK | LUMINODE_F_ESCAPED)) != LUMIN_STRING) return;
-    int32_t v = 0;
-    const char *src = luminode_pool_at(b->doc, s->pl);
-    int how = luminode_fold(src, (unsigned) strlen(src), &v);
-    if (!how) return;
-    bool wide = how == 1 && is_wide(LUMIN_INT, (uint32_t) v);
-    luminode_set_mt(o, (luminode_mt(o) & LUMINODE_F_KEY_ESC) | (how == 1 ? LUMIN_INT : LUMIN_NUMBER) | (wide ? LUMINODE_F_WIDE : 0u));
-    o->pl = how == 1 ? (uint16_t) v : s->pl;
-    *s = (luminode_t) { 0, wide ? (uint16_t) ((uint32_t) v >> 16) : 0u };   /* the string's node is the high half */
-    if (wide) return;
-    b->doc->n--;
-    drop_chunks(b->doc);
-}
-
 /* ------------------------------------------------- a member name once */
 
 unsigned luminode_duplicates_refused;
@@ -793,8 +788,12 @@ static void on_end(luminode_stream_t *b)
     if (f->obj) members_close(b, f);
     if (f->prev) luminode_set_mt(luminode_nd(b->doc, f->prev), luminode_mt(luminode_nd(b->doc, f->prev)) | LUMINODE_F_LAST);
     luminode_nd(b->doc, f->h)->pl = (uint16_t) (b->doc->n - f->h);   /* its subtree: the next sibling is that far on */
-    fold_expr(b, f);
     pack_points(b, f);
+    unsigned o = f->obj;   /* an old read form: a compare or a pick, else an `expr` or a `$` no reference, none kept */
+    const frame_t *up = b->depth ? f - 1 : NULL;
+    if ((o & OLD_REF) && ((o & OLD_NEVER) || (!(o & OLD_KEPT) && ((o & OLD_EXPR) || (!memchr(VALUE_REFERENCES, f->vkey, sizeof VALUE_REFERENCES)
+                                                                                   && !(up && up->obj && up->vkey == LUMIK_BINDING))))))
+        fail(b, LUMINODE_E_OLD_FORM);
 }
 
 /* Member name `text`, whose id is `id`. */
@@ -816,12 +815,30 @@ static void on_key_id(luminode_stream_t *stream, const char *text, unsigned leng
 
 static void on_key(luminode_stream_t *b, const char *p, unsigned n)
 {
-    on_key_id(b, p, n, lumilang_key_id(p, n));
+    int id = lumilang_key_id(p, n);
+    if (b->document && b->depth && b->st[b->depth - 1].obj) b->st[b->depth - 1].obj |= (uint8_t) old_bits(id);
+    on_key_id(b, p, n, id);
+}
+
+/* A node's string holding a brace is a value; a root member (the script) and an `expr`'s own text are text. @req FMT-29 */
+static bool value_string(const luminode_stream_t *stream, const char *text, unsigned length)
+{
+    return stream->document && stream->depth > 1 && !(stream->have_key && stream->key_id == LUMIK_EXPR) && memchr(text, '{', length);
 }
 
 static void on_string(luminode_stream_t *b, const char *p, unsigned n)
 {
     if (!text_ok(b, p, n)) return;
+    if (value_string(b, p, n)) {
+        char text[256];   /* decoded, so the compile reads it from the pool as it is: no escape left to undo */
+        int m = memchr(p, '\\', n) ? decode(p, n, text, sizeof text) : -1;
+        uint16_t h, off;
+        on_container(b, 1);   /* a string holding a brace is {"expr": string}, a value program (lumilang_value.inc) */
+        on_key_id(b, "expr", 4, LUMIK_EXPR);
+        if ((h = value_begin(b)) && pool_ref(b, m >= 0 ? text : p, m >= 0 ? (unsigned) m : n, &off)) value_set(b, h, LUMIN_STRING, off);
+        on_end(b);
+        return;
+    }
     uint16_t h = value_begin(b), off;
     unsigned type;
     uint32_t v;
@@ -1189,7 +1206,12 @@ luminode_doc_t *luminode_stream_finish(luminode_stream_t *b, luminode_err_t *err
 
 /* The stream parser fed the whole text in one piece. The input may leave as
  * soon as this returns. @req FMT-2 @req CAP-3 @req CAP-5 */
-luminode_doc_t *luminode_parse_at(const char *text, size_t len, luminode_err_t *err, luminode_pos_t *at)
+void luminode_stream_document(luminode_stream_t *s)
+{
+    s->document = true;
+}
+
+static luminode_doc_t *parse_whole(const char *text, size_t len, luminode_err_t *err, luminode_pos_t *at, bool document)
 {
     luminode_err_t dummy;
     if (!err) err = &dummy;
@@ -1197,9 +1219,20 @@ luminode_doc_t *luminode_parse_at(const char *text, size_t len, luminode_err_t *
     luminode_stream_t *b = luminode_stream_new();
     if (b) {
         b->whole = len < LUMINODE_POOL_CHUNK ? (uint8_t) len : 0;
+        b->document = document;
         luminode_stream_feed(b, text, len);
     }
     return luminode_stream_finish_at(b, err, at);
+}
+
+luminode_doc_t *luminode_parse_at(const char *text, size_t len, luminode_err_t *err, luminode_pos_t *at)
+{
+    return parse_whole(text, len, err, at, false);
+}
+
+luminode_doc_t *luminode_parse_document_at(const char *text, size_t len, luminode_err_t *err, luminode_pos_t *at)
+{
+    return parse_whole(text, len, err, at, true);
 }
 
 luminode_doc_t *luminode_parse(const char *text, size_t len, luminode_err_t *err)

@@ -40,8 +40,8 @@
             "type": "row",
             "class": "key",
             "id": "power",
-            "on": { "tap": { "set": { "on": { "expr": "1 - on" } }, "emit": "toggle" } },
-            "checked": { "expr": "on" },
+            "on": { "tap": { "set": { "on": "{1 - on}" }, "emit": "toggle" } },
+            "checked": "{on}",
             "children": [{ "type": "image", "src": "mdi:power", "alt": "power", "tint": "fg" }]
           }
         ],
@@ -67,15 +67,15 @@
               {
                 "type": "box",
                 "width": "fill",
-                "height": { "expr": "v * 1%" },
-                "at": { "x": 50, "y": { "expr": "100 - v / 2" } },
+                "height": "{v * 1%}",
+                "at": { "x": 50, "y": "{100 - v / 2}" },
                 "style": { "background-color": { "param": "tone" }, "border-radius": "3mm" }
               },
               {
                 "type": "box",
                 "width": "fill",
                 "height": "1.5mm",
-                "at": { "x": 50, "y": { "expr": "100 - v" } },
+                "at": { "x": 50, "y": "{100 - v}" },
                 "style": {
                   "background-color": "fg",
                   "border-radius": "0.75mm",
@@ -114,7 +114,7 @@
                 "width": "hug",
                 "height": "hug"
               },
-              { "type": "label", "class": "note", "width": "hug", "text": { "$": "state" } }
+              { "type": "label", "class": "note", "width": "hug", "text": "{state}" }
             ]
           }
         ],

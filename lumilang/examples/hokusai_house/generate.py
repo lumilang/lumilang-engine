@@ -10,6 +10,7 @@ from os.path import dirname, realpath
 
 sys.path.append(dirname(dirname(realpath(__file__))))
 import _art  # noqa: E402
+from _values import Pick, Val, calc, pick, read  # noqa: E402
 
 
 # ---------------- palette (Hokusai: Prussian blue, indigo, cream paper) -------------
@@ -68,13 +69,13 @@ def arrow(x, y, d):
 def flow(id_, pts, key, kind, hidden, ends):
     """ends: list of (x,y,dir,hidden-or-None). Line thickness steps with `key`."""
     out = [{"type": "line", "id": id_ + "_c", "width": "100%", "height": "100%", "at": [50, 50], "points": P(pts),
-            "class": ["fcase", {"$": key, "ge": 2, "then": "cmed"}, {"$": key, "gt": 6, "then": "cthick"}],
+            "class": ["fcase", pick(read(key, ge=2), "cmed"), pick(read(key, gt=6), "cthick")],
             "hidden": hidden},
            {"type": "line", "id": id_, "width": "100%", "height": "100%", "at": [50, 50], "points": P(pts),
-            "class": [kind, {"$": key, "ge": 2, "then": "fmed"}, {"$": key, "gt": 6, "then": "fthick"}],
+            "class": [kind, pick(read(key, ge=2), "fmed"), pick(read(key, gt=6), "fthick")],
             "hidden": hidden}]
     for i, (x, y, d, h) in enumerate(ends):
-        hh = hidden if h is None else {"expr": f"({hidden['expr']}) + ({h}) > 0.5"} if "expr" in hidden else h
+        hh = hidden if h is None else calc(f"({hidden.expr}) + ({h}) > 0.5") if hidden.calculated else h
         out.append({"type": "polygon", "id": f"{id_}_a{i}", "width": "100%", "height": "100%", "at": [50, 50],
                     "points": P(arrow(x, y, d)), "class": kind + "_head", "hidden": hh})
     return out
@@ -85,8 +86,8 @@ def cart(id_, x, y, parts, hidden=None, tall=False):
     kids = []
     for j, (txt, c) in enumerate(parts):
         lab = {"type": "label", "text": txt, "class": c}
-        if isinstance(txt, dict) and "$" in txt and "then" not in txt: lab["id"] = f"{id_}_v{j}"
-        if isinstance(txt, dict) and "then" in txt: lab["id"] = f"{id_}_t{j}"
+        if isinstance(txt, Pick): lab["id"] = f"{id_}_t{j}"
+        elif isinstance(txt, dict) and "$" in txt or isinstance(txt, Val) and not txt.calculated: lab["id"] = f"{id_}_v{j}"
         kids.append(lab)
     n = {"type": "row", "id": id_, "class": "cart", "at": [r2(x), r2(y)], "gap": 3, "align": "center", "children": kids}
     if hidden is not None: n["hidden"] = hidden
@@ -193,11 +194,11 @@ quiet = shapes("quiet", [
 car_quiet = shapes("carq", [
     spoly([(80, 87), (80, 81), (83, 80), (85.5, 76.5), (92, 76.5), (94.5, 80), (97.5, 81), (97.5, 87)], QUIET2),
     sbox(83.5, 87, "3mm", "3mm", QUIET, "2mm"), sbox(94, 87, "3mm", "3mm", QUIET, "2mm"),
-], hidden={"$": "ev_present", "eq": 0})
+], hidden=read("ev_present", eq=0))
 
 parking = {"type": "box", "id": "parking", "at": [88.75, 82], "width": "19%", "height": "12%",
            "style": {"border-color": INDIGO, "border-width": 1, "border-radius": "1mm", "background-opacity": 0},
-           "hidden": {"$": "ev_present", "eq": 1}}
+           "hidden": read("ev_present", eq=1)}
 
 # =====================================================================================
 # ENERGY VIEW
@@ -225,19 +226,19 @@ car = shapes("car", [
     sline([(81, 83.5), (97, 83.5)], MIDBLUE, 1),
     sbox(83.5, 87, "3mm", "3mm", INDIGO, "2mm"), sbox(94, 87, "3mm", "3mm", INDIGO, "2mm"),
     sbox(83.5, 87, "1.2mm", "1.2mm", STONE, "1mm"), sbox(94, 87, "1.2mm", "1.2mm", STONE, "1mm"),
-], hidden={"$": "ev_present", "eq": 0})
+], hidden=read("ev_present", eq=0))
 cable = {"type": "line", "id": "cable", "width": "100%", "height": "100%", "at": [50, 50],
          "points": P([(76.5, 77.5), (77.5, 84), (79.5, 85), (80.5, 82.5)]), "class": "cable",
-         "hidden": {"expr": "ev_present * ev_plugged < 0.5"}}
+         "hidden": calc("ev_present * ev_plugged < 0.5")}
 
 e_flows = []
-e_flows += flow("f_pv", [(28.5, 52), (23, 52), (23, 63.5)], "pv_kw", "fe", {"expr": "pv_kw < 0.05"}, [(23, 63.8, "d", None)])
-e_flows += flow("f_home", [(25.5, 70), (31.5, 70)], "home_kw", "fe", {"expr": "home_kw < 0.05"}, [(32, 70, "r", None)])
-e_flows += flow("f_bat", [(17, 71), (20.5, 71)], "bat_kw", "fe", {"expr": "bat_kw < 0.05"},
+e_flows += flow("f_pv", [(28.5, 52), (23, 52), (23, 63.5)], "pv_kw", "fe", calc("pv_kw < 0.05"), [(23, 63.8, "d", None)])
+e_flows += flow("f_home", [(25.5, 70), (31.5, 70)], "home_kw", "fe", calc("home_kw < 0.05"), [(32, 70, "r", None)])
+e_flows += flow("f_bat", [(17, 71), (20.5, 71)], "bat_kw", "fe", calc("bat_kw < 0.05"),
                 [(16.6, 71, "l", "bat_dir < 0"), (20.6, 71, "r", "bat_dir > 0")])
-e_flows += flow("f_grid", [(33, 88), (33, 95.5), (8.5, 95.5)], "grid_kw", "fe", {"expr": "grid_kw < 0.05"},
+e_flows += flow("f_grid", [(33, 88), (33, 95.5), (8.5, 95.5)], "grid_kw", "fe", calc("grid_kw < 0.05"),
                 [(8.1, 95.5, "l", "grid_dir > 0"), (33, 88.2, "u", "grid_dir < 0")])
-e_flows += flow("f_ev", [(59, 87), (59, 95.5), (76.5, 95.5), (76.5, 78.5)], "ev_kw", "fe", {"expr": EV_CHG}, [(76.5, 78.4, "u", None)])
+e_flows += flow("f_ev", [(59, 87), (59, 95.5), (76.5, 95.5), (76.5, 78.5)], "ev_kw", "fe", calc(EV_CHG), [(76.5, 78.4, "u", None)])
 
 CC = ["cart_v", "cart_u"]
 e_read = [
@@ -248,26 +249,26 @@ e_read = [
         {"type": "row", "gap": 2, "children": [{"type": "label", "id": "r_bat_k", "class": "cart_v", "text": num("bat_kw", 0, 99)}, {"type": "label", "class": "cart_u", "text": "kW"}]}]},
     cart("r_home", 44.5, 66, [(num("home_kw", 0, 99), "cart_v"), ("kW home", "cart_u")]),
     {"type": "col", "id": "r_ev", "class": "cart", "at": [83, 45], "gap": 0, "align": "center",
-     "hidden": {"$": "ev_present", "eq": 0}, "children": [
-        {"type": "row", "id": "r_ev_kw", "gap": 2, "hidden": {"expr": EV_CHG}, "children": [
+     "hidden": read("ev_present", eq=0), "children": [
+        {"type": "row", "id": "r_ev_kw", "gap": 2, "hidden": calc(EV_CHG), "children": [
             {"type": "label", "id": "r_ev_k", "class": "cart_v", "text": num("ev_kw", 0, 99)}, {"type": "label", "class": "cart_u", "text": "kW"}]},
         {"type": "row", "gap": 2, "children": [
             {"type": "label", "id": "r_ev_s", "class": "cart_v", "text": num("ev_soc", 0, 100, 1)}, {"type": "label", "class": "cart_u", "text": "%"}]},
-        {"type": "label", "id": "r_ev_c", "class": "cart_u", "text": "Charging", "hidden": {"expr": EV_CHG}},
-        {"type": "label", "id": "r_ev_p", "class": "cart_u", "text": "Plugged in", "hidden": {"expr": "ev_plugged * (ev_kw < 0.05) < 0.5"}},
-        {"type": "label", "id": "r_ev_u", "class": "cart_u", "text": "Not plugged", "hidden": {"$": "ev_plugged", "eq": 1}},
+        {"type": "label", "id": "r_ev_c", "class": "cart_u", "text": "Charging", "hidden": calc(EV_CHG)},
+        {"type": "label", "id": "r_ev_p", "class": "cart_u", "text": "Plugged in", "hidden": calc("ev_plugged * (ev_kw < 0.05) < 0.5")},
+        {"type": "label", "id": "r_ev_u", "class": "cart_u", "text": "Not plugged", "hidden": read("ev_plugged", eq=1)},
     ]},
-    {"type": "label", "id": "r_nocar", "class": "cart_u", "at": [88.75, 82], "text": "No car", "hidden": {"$": "ev_present", "eq": 1}},
+    {"type": "label", "id": "r_nocar", "class": "cart_u", "at": [88.75, 82], "text": "No car", "hidden": read("ev_present", eq=1)},
 ]
-energy = group("v_energy", [e_dev, car, cable] + e_flows + e_read, hidden={"$": "view", "ne": 0})
+energy = group("v_energy", [e_dev, car, cable] + e_flows + e_read, hidden=read("view", ne=0))
 
 # =====================================================================================
 # HEAT VIEW
 # =====================================================================================
 h_dev = shapes("h_dev", [
     # warm wash on the heated floors
-    sbox(44.5, 68.5, 30, 22, "#f2b98a", opacity=45, hidden={"$": "z1_on", "eq": 0}),
-    sbox(45, 41, 19, 12, "#f2b98a", opacity=45, hidden={"$": "z2_on", "eq": 0}),
+    sbox(44.5, 68.5, 30, 22, "#f2b98a", opacity=45, hidden=read("z1_on", eq=0)),
+    sbox(45, 41, 19, 12, "#f2b98a", opacity=45, hidden=read("z2_on", eq=0)),
     # heat pump: lacquer cabinet, fan as a whirlpool
     sbox(66.5, 80, 7, 12, INDIGO, "1mm"), sbox(66.5, 80, "4mm", "4mm", MIDBLUE, "3mm"), sbox(66.5, 80, "1.6mm", "1.6mm", FOAM, "1mm"),
     sbox(66.5, 74.8, 6, 1, VERMILION),
@@ -275,16 +276,16 @@ h_dev = shapes("h_dev", [
     sbox(55, 72, 4, 15, COPPER, "1.5mm"), sbox(55, 67.5, 4, 1, WOOD2), sbox(55, 76.5, 4, 1, WOOD2),
 ])
 h_flows = []
-h_flows += flow("f_z1", [(64.5, 74), (64.5, 61.5), (52.5, 61.5)], "hp_kw", "fh", {"expr": "z1_on * hp_on < 0.5"}, [(52, 61.5, "l", None)])
-h_flows += flow("f_z2", [(68.5, 74), (68.5, 40), (56, 40)], "hp_kw", "fh", {"expr": "z2_on * hp_on < 0.5"}, [(55.5, 40, "l", None)])
-h_flows += flow("f_dhw", [(63, 77), (58, 77)], "hp_kw", "fh", {"expr": "dhw_on * hp_on < 0.5"}, [(57.4, 77, "l", None)])
+h_flows += flow("f_z1", [(64.5, 74), (64.5, 61.5), (52.5, 61.5)], "hp_kw", "fh", calc("z1_on * hp_on < 0.5"), [(52, 61.5, "l", None)])
+h_flows += flow("f_z2", [(68.5, 74), (68.5, 40), (56, 40)], "hp_kw", "fh", calc("z2_on * hp_on < 0.5"), [(55.5, 40, "l", None)])
+h_flows += flow("f_dhw", [(63, 77), (58, 77)], "hp_kw", "fh", calc("dhw_on * hp_on < 0.5"), [(57.4, 77, "l", None)])
 h_read = [
     cart("r_hp", 66.5, 94, [(num("hp_kw", 0, 99), "cart_v"), ("kW", "cart_u")]),
     cart("r_z1", 41, 72, [(num("z1_sp", 5, 40), "cart_v"), ("set", "cart_u")]),
     cart("r_z2", 44.5, 41, [(num("z2_sp", 5, 40), "cart_v"), ("set", "cart_u")]),
     cart("r_dhw", 50, 94, [(num("dhw_t", 0, 99, 1), "cart_v"), ("°C water", "cart_u")]),
 ]
-heat = group("v_heat", [h_dev] + h_flows + h_read, hidden={"$": "view", "ne": 1})
+heat = group("v_heat", [h_dev] + h_flows + h_read, hidden=read("view", ne=1))
 
 scene = {"type": "box", "id": "scene", "width": "fill", "height": "fill", "padding": 0, "class": "print",
          "children": [sky, far, wave, land, house, quiet, car_quiet, parking, energy, heat]}
@@ -294,20 +295,20 @@ scene = {"type": "box", "id": "scene", "width": "fill", "height": "fill", "paddi
 # =====================================================================================
 tabs = {"type": "row", "gap": "2mm", "align": "center", "children": [
     {"type": "row", "id": "tab_e", "width": "hug", "min-width": "12mm", "padding": "2mm", "height": "8mm", "align": "center", "justify": "center",
-     "class": ["tab", {"$": "view", "eq": 0, "then": "tab_on"}], "on": {"tap": {"set": {"view": 0}}},
-     "children": [{"type": "label", "text": "Energy", "class": ["tab_t", {"$": "view", "eq": 0, "then": "tab_ton"}]}]},
+     "class": ["tab", pick(read("view", eq=0), "tab_on")], "on": {"tap": {"set": {"view": 0}}},
+     "children": [{"type": "label", "text": "Energy", "class": ["tab_t", pick(read("view", eq=0), "tab_ton")]}]},
     {"type": "row", "id": "tab_h", "width": "hug", "min-width": "12mm", "padding": "2mm", "height": "8mm", "align": "center", "justify": "center",
-     "class": ["tab", {"$": "view", "eq": 1, "then": "tab_on"}], "on": {"tap": {"set": {"view": 1}}},
-     "children": [{"type": "label", "text": "Heat pump", "class": ["tab_t", {"$": "view", "eq": 1, "then": "tab_ton"}]}]},
+     "class": ["tab", pick(read("view", eq=1), "tab_on")], "on": {"tap": {"set": {"view": 1}}},
+     "children": [{"type": "label", "text": "Heat pump", "class": ["tab_t", pick(read("view", eq=1), "tab_ton")]}]},
 ]}
-hero_e = {"type": "row", "id": "hero_e", "class": "seal", "gap": 4, "align": "end", "hidden": {"$": "view", "ne": 0}, "children": [
+hero_e = {"type": "row", "id": "hero_e", "class": "seal", "gap": 4, "align": "end", "hidden": read("view", ne=0), "children": [
     {"type": "col", "gap": 0, "children": [
-        {"type": "label", "id": "hero_e1", "class": ["hero_cap", {"$": "grid_dir", "gt": 0, "then": "imp", "else": "exp"}],
-         "text": {"$": "grid_dir", "gt": 0, "then": "Importing", "else": "Exporting"}},
-        {"type": "label", "id": "hero_e2", "class": ["hero_sub", {"$": "grid_dir", "gt": 0, "then": "imp", "else": "exp"}],
-         "text": {"$": "grid_dir", "gt": 0, "then": "from the grid", "else": "to the grid"}}]},
-    {"type": "label", "id": "hero_ev", "class": ["hero_num", {"$": "grid_dir", "gt": 0, "then": "imp", "else": "exp"}], "text": num("grid_kw", 0, 99)},
-    {"type": "label", "id": "hero_eu", "class": ["hero_sub", {"$": "grid_dir", "gt": 0, "then": "imp", "else": "exp"}], "text": "kW"},
+        {"type": "label", "id": "hero_e1", "class": ["hero_cap", pick(read("grid_dir", gt=0), "imp", "exp")],
+         "text": pick(read("grid_dir", gt=0), "Importing", "Exporting")},
+        {"type": "label", "id": "hero_e2", "class": ["hero_sub", pick(read("grid_dir", gt=0), "imp", "exp")],
+         "text": pick(read("grid_dir", gt=0), "from the grid", "to the grid")}]},
+    {"type": "label", "id": "hero_ev", "class": ["hero_num", pick(read("grid_dir", gt=0), "imp", "exp")], "text": num("grid_kw", 0, 99)},
+    {"type": "label", "id": "hero_eu", "class": ["hero_sub", pick(read("grid_dir", gt=0), "imp", "exp")], "text": "kW"},
 ]}
 def zone(i, key):
     return {"type": "col", "gap": 0, "align": "center", "children": [
@@ -315,7 +316,7 @@ def zone(i, key):
         {"type": "row", "gap": 1, "children": [
             {"type": "label", "id": f"hero_z{i}", "class": "hero_num", "text": num(key, 0, 50)},
             {"type": "label", "class": "hero_sub", "text": "°C"}]}]}
-hero_h = {"type": "row", "id": "hero_h", "class": "seal", "gap": "1.5mm", "align": "center", "hidden": {"$": "view", "ne": 1},
+hero_h = {"type": "row", "id": "hero_h", "class": "seal", "gap": "1.5mm", "align": "center", "hidden": read("view", ne=1),
           "children": [zone(1, "z1_t"), {"type": "box", "width": 1, "height": "8mm", "style": {"background-color": VERMILION}}, zone(2, "z2_t")]}
 
 header = {"type": "row", "id": "header", "width": "fill", "height": 80, "align": "center", "justify": "space-between",

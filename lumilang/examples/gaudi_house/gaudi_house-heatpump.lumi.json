@@ -1838,7 +1838,7 @@
                       [22.19, 51.86],
                       [23.18, 49.81]
                     ],
-                    "class": ["pane", { "$": "z2_on", "eq": 1, "then": "pane_on" }]
+                    "class": ["pane", "{z2_on == 1 ? 'pane_on' : ''}"]
                   },
                   {
                     "type": "polygon",
@@ -1908,7 +1908,7 @@
                       [48.44, 51.86],
                       [49.43, 49.81]
                     ],
-                    "class": ["pane", { "$": "z2_on", "eq": 1, "then": "pane_on" }]
+                    "class": ["pane", "{z2_on == 1 ? 'pane_on' : ''}"]
                   },
                   {
                     "type": "polygon",
@@ -1975,7 +1975,7 @@
                       [35.42, 76.12],
                       [35.42, 86.57]
                     ],
-                    "class": ["pane", { "$": "z1_on", "eq": 1, "then": "pane_on" }]
+                    "class": ["pane", "{z1_on == 1 ? 'pane_on' : ''}"]
                   },
                   {
                     "type": "polygon",
@@ -2347,7 +2347,7 @@
                       [92.92, 85.82]
                     ],
                     "class": "sil_cave",
-                    "hidden": { "expr": "ev_present < 1" }
+                    "hidden": "{ev_present < 1}"
                   },
                   {
                     "type": "polygon",
@@ -2367,7 +2367,7 @@
                       [80.1, 87.95]
                     ],
                     "class": "sil_cave",
-                    "hidden": { "expr": "ev_present < 1" }
+                    "hidden": "{ev_present < 1}"
                   },
                   {
                     "type": "polygon",
@@ -2387,7 +2387,7 @@
                       [90.93, 87.95]
                     ],
                     "class": "sil_cave",
-                    "hidden": { "expr": "ev_present < 1" }
+                    "hidden": "{ev_present < 1}"
                   }
                 ]
               },
@@ -2414,12 +2414,8 @@
                       [26.67, 58.96],
                       [28.14, 58.52]
                     ],
-                    "class": [
-                      "vine_dk",
-                      { "$": "hp_kw", "ge": 2, "then": "fm" },
-                      { "$": "hp_kw", "gt": 6, "then": "ft" }
-                    ],
-                    "hidden": { "expr": "(hp_on * hp_kw < 0.05) + (z2_on < 1)" }
+                    "class": ["vine_dk", "{hp_kw >= 2 ? 'fm' : ''}", "{hp_kw > 6 ? 'ft' : ''}"],
+                    "hidden": "{(hp_on * hp_kw < 0.05) + (z2_on < 1)}"
                   },
                   {
                     "type": "line",
@@ -2437,12 +2433,8 @@
                       [26.67, 58.96],
                       [28.14, 58.52]
                     ],
-                    "class": [
-                      "f_heat",
-                      { "$": "hp_kw", "ge": 2, "then": "fm" },
-                      { "$": "hp_kw", "gt": 6, "then": "ft" }
-                    ],
-                    "hidden": { "expr": "(hp_on * hp_kw < 0.05) + (z2_on < 1)" }
+                    "class": ["f_heat", "{hp_kw >= 2 ? 'fm' : ''}", "{hp_kw > 6 ? 'ft' : ''}"],
+                    "hidden": "{(hp_on * hp_kw < 0.05) + (z2_on < 1)}"
                   },
                   {
                     "type": "polygon",
@@ -2450,7 +2442,7 @@
                     "width": "100%",
                     "height": "100%",
                     "points": [[14.37, 69.4], [13.54, 67.54], [12.5, 67.91], [13.33, 69.4]],
-                    "hidden": { "expr": "(hp_on * hp_kw < 0.05) + (z2_on < 1)" },
+                    "hidden": "{(hp_on * hp_kw < 0.05) + (z2_on < 1)}",
                     "style": { "fill-color": "#7fcf5a" }
                   },
                   {
@@ -2460,7 +2452,7 @@
                     "height": "100%",
                     "points": [[29.17, 58.21], [27.96, 59.99], [27.7, 57.23]],
                     "class": "h_f_heat",
-                    "hidden": { "expr": "(hp_on * hp_kw < 0.05) + (z2_on < 1) + hp_kw >= 2" }
+                    "hidden": "{(hp_on * hp_kw < 0.05) + (z2_on < 1) + hp_kw >= 2}"
                   },
                   {
                     "type": "polygon",
@@ -2469,9 +2461,7 @@
                     "height": "100%",
                     "points": [[29.17, 58.21], [27.48, 60.7], [27.12, 56.83]],
                     "class": "h_f_heat",
-                    "hidden": {
-                      "expr": "(hp_on * hp_kw < 0.05) + (z2_on < 1) + (hp_kw < 2) + (hp_kw > 6)"
-                    }
+                    "hidden": "{(hp_on * hp_kw < 0.05) + (z2_on < 1) + (hp_kw < 2) + (hp_kw > 6)}"
                   },
                   {
                     "type": "polygon",
@@ -2480,7 +2470,7 @@
                     "height": "100%",
                     "points": [[29.17, 58.21], [26.75, 61.77], [26.24, 56.25]],
                     "class": "h_f_heat",
-                    "hidden": { "expr": "(hp_on * hp_kw < 0.05) + (z2_on < 1) + hp_kw <= 6" }
+                    "hidden": "{(hp_on * hp_kw < 0.05) + (z2_on < 1) + hp_kw <= 6}"
                   },
                   {
                     "type": "line",
@@ -2496,12 +2486,8 @@
                       [25.83, 85.07],
                       [27.31, 84.64]
                     ],
-                    "class": [
-                      "vine_dk",
-                      { "$": "hp_kw", "ge": 2, "then": "fm" },
-                      { "$": "hp_kw", "gt": 6, "then": "ft" }
-                    ],
-                    "hidden": { "expr": "(hp_on * hp_kw < 0.05) + (z1_on < 1)" }
+                    "class": ["vine_dk", "{hp_kw >= 2 ? 'fm' : ''}", "{hp_kw > 6 ? 'ft' : ''}"],
+                    "hidden": "{(hp_on * hp_kw < 0.05) + (z1_on < 1)}"
                   },
                   {
                     "type": "line",
@@ -2517,12 +2503,8 @@
                       [25.83, 85.07],
                       [27.31, 84.64]
                     ],
-                    "class": [
-                      "f_heat",
-                      { "$": "hp_kw", "ge": 2, "then": "fm" },
-                      { "$": "hp_kw", "gt": 6, "then": "ft" }
-                    ],
-                    "hidden": { "expr": "(hp_on * hp_kw < 0.05) + (z1_on < 1)" }
+                    "class": ["f_heat", "{hp_kw >= 2 ? 'fm' : ''}", "{hp_kw > 6 ? 'ft' : ''}"],
+                    "hidden": "{(hp_on * hp_kw < 0.05) + (z1_on < 1)}"
                   },
                   {
                     "type": "polygon",
@@ -2531,7 +2513,7 @@
                     "height": "100%",
                     "points": [[28.33, 84.33], [27.13, 86.11], [26.87, 83.35]],
                     "class": "h_f_heat",
-                    "hidden": { "expr": "(hp_on * hp_kw < 0.05) + (z1_on < 1) + hp_kw >= 2" }
+                    "hidden": "{(hp_on * hp_kw < 0.05) + (z1_on < 1) + hp_kw >= 2}"
                   },
                   {
                     "type": "polygon",
@@ -2540,9 +2522,7 @@
                     "height": "100%",
                     "points": [[28.33, 84.33], [26.64, 86.82], [26.28, 82.95]],
                     "class": "h_f_heat",
-                    "hidden": {
-                      "expr": "(hp_on * hp_kw < 0.05) + (z1_on < 1) + (hp_kw < 2) + (hp_kw > 6)"
-                    }
+                    "hidden": "{(hp_on * hp_kw < 0.05) + (z1_on < 1) + (hp_kw < 2) + (hp_kw > 6)}"
                   },
                   {
                     "type": "polygon",
@@ -2551,7 +2531,7 @@
                     "height": "100%",
                     "points": [[28.33, 84.33], [25.92, 87.89], [25.4, 82.37]],
                     "class": "h_f_heat",
-                    "hidden": { "expr": "(hp_on * hp_kw < 0.05) + (z1_on < 1) + hp_kw <= 6" }
+                    "hidden": "{(hp_on * hp_kw < 0.05) + (z1_on < 1) + hp_kw <= 6}"
                   },
                   {
                     "type": "line",
@@ -2568,12 +2548,8 @@
                       [46.46, 89.55],
                       [46.46, 89.55]
                     ],
-                    "class": [
-                      "vine_dk",
-                      { "$": "hp_kw", "ge": 2, "then": "fm" },
-                      { "$": "hp_kw", "gt": 6, "then": "ft" }
-                    ],
-                    "hidden": { "expr": "(hp_on * hp_kw < 0.05) + (dhw_on < 1)" }
+                    "class": ["vine_dk", "{hp_kw >= 2 ? 'fm' : ''}", "{hp_kw > 6 ? 'ft' : ''}"],
+                    "hidden": "{(hp_on * hp_kw < 0.05) + (dhw_on < 1)}"
                   },
                   {
                     "type": "line",
@@ -2590,12 +2566,8 @@
                       [46.46, 89.55],
                       [46.46, 89.55]
                     ],
-                    "class": [
-                      "f_dhw",
-                      { "$": "hp_kw", "ge": 2, "then": "fm" },
-                      { "$": "hp_kw", "gt": 6, "then": "ft" }
-                    ],
-                    "hidden": { "expr": "(hp_on * hp_kw < 0.05) + (dhw_on < 1)" }
+                    "class": ["f_dhw", "{hp_kw >= 2 ? 'fm' : ''}", "{hp_kw > 6 ? 'ft' : ''}"],
+                    "hidden": "{(hp_on * hp_kw < 0.05) + (dhw_on < 1)}"
                   },
                   {
                     "type": "polygon",
@@ -2604,7 +2576,7 @@
                     "height": "100%",
                     "points": [[46.46, 87.69], [47.24, 90.11], [45.68, 90.11]],
                     "class": "h_f_dhw",
-                    "hidden": { "expr": "(hp_on * hp_kw < 0.05) + (dhw_on < 1) + hp_kw >= 2" }
+                    "hidden": "{(hp_on * hp_kw < 0.05) + (dhw_on < 1) + hp_kw >= 2}"
                   },
                   {
                     "type": "polygon",
@@ -2613,9 +2585,7 @@
                     "height": "100%",
                     "points": [[46.46, 87.69], [47.55, 91.08], [45.36, 91.08]],
                     "class": "h_f_dhw",
-                    "hidden": {
-                      "expr": "(hp_on * hp_kw < 0.05) + (dhw_on < 1) + (hp_kw < 2) + (hp_kw > 6)"
-                    }
+                    "hidden": "{(hp_on * hp_kw < 0.05) + (dhw_on < 1) + (hp_kw < 2) + (hp_kw > 6)}"
                   },
                   {
                     "type": "polygon",
@@ -2624,7 +2594,7 @@
                     "height": "100%",
                     "points": [[46.46, 87.69], [48.02, 92.54], [44.9, 92.54]],
                     "class": "h_f_dhw",
-                    "hidden": { "expr": "(hp_on * hp_kw < 0.05) + (dhw_on < 1) + hp_kw <= 6" }
+                    "hidden": "{(hp_on * hp_kw < 0.05) + (dhw_on < 1) + hp_kw <= 6}"
                   }
                 ]
               },
@@ -2649,12 +2619,7 @@
                       },
                       {
                         "type": "label",
-                        "text": {
-                          "$": "hp_on",
-                          "eq": 1,
-                          "then": "kW heat pump",
-                          "else": "kW pump off"
-                        },
+                        "text": "{hp_on == 1 ? 'kW heat pump' : 'kW pump off'}",
                         "class": "g_unit",
                         "id": "hp_s"
                       }

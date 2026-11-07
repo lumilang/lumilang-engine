@@ -39,7 +39,8 @@ void lumilang_json_escape(char *out, size_t n, const char *in)
         } else {
             esc[0] = (char) *p; len = 1;
         }
-        if (at + (size_t) len + 1 > n) break;
+        size_t whole = *p >= 0xF0 ? 4 : *p >= 0xE0 ? 3 : *p >= 0xC0 ? 2 : (size_t) len;   /* a character goes whole or not at all */
+        if (at + whole + 1 > n) break;
         memcpy(out + at, esc, (size_t) len);
         at += (size_t) len;
     }

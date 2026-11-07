@@ -1037,7 +1037,7 @@
                   {
                     "type": "label",
                     "class": "cap",
-                    "text": { "expr": "sp > room", "then": "Heating", "else": "Holding" },
+                    "text": "{sp > room ? 'Heating' : 'Holding'}",
                     "reserve": "Heating"
                   },
                   {
@@ -1119,7 +1119,7 @@
                   }
                 ],
                 "id": "down",
-                "on": { "tap": { "set": { "sp": { "expr": "clamp(sp - 0.5, 16, 28)" } } } }
+                "on": { "tap": { "set": { "sp": "{clamp(sp - 0.5, 16, 28)}" } } }
               },
               {
                 "type": "box",
@@ -1153,7 +1153,7 @@
                   }
                 ],
                 "id": "up",
-                "on": { "tap": { "set": { "sp": { "expr": "clamp(sp + 0.5, 16, 28)" } } } }
+                "on": { "tap": { "set": { "sp": "{clamp(sp + 0.5, 16, 28)}" } } }
               }
             ]
           }

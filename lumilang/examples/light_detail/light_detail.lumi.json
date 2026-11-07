@@ -51,7 +51,7 @@
             "type": "box",
             "id": "fill",
             "height": "fill",
-            "width": { "expr": "lvl * 1%" },
+            "width": "{lvl * 1%}",
             "style": { "background-color": "accent", "border-radius": "1mm" }
           },
           {
@@ -59,7 +59,7 @@
             "id": "thumb",
             "width": "7mm",
             "height": "7mm",
-            "at": { "x": { "expr": "lvl" }, "y": 50 },
+            "at": { "x": "{lvl}", "y": 50 },
             "style": { "background-color": "fg", "border-radius": "3.5mm" }
           }
         ]
@@ -69,7 +69,7 @@
         "id": "off",
         "width": "fill",
         "gap": "2mm",
-        "hidden": { "expr": "lvl > 0" },
+        "hidden": "{lvl > 0}",
         "children": [
           {
             "type": "box",
@@ -85,7 +85,7 @@
         "id": "detail",
         "width": "fill",
         "gap": "2mm",
-        "hidden": { "expr": "lvl < 1" },
+        "hidden": "{lvl < 1}",
         "children": [
           {
             "type": "row",
@@ -100,7 +100,7 @@
                 "justify": "center",
                 "align": "center",
                 "on": { "tap": "light.ct_2700" },
-                "class": ["chip", { "$": "ct", "eq": 2700, "then": "chip_on" }],
+                "class": ["chip", "{ct == 2700 ? 'chip_on' : ''}"],
                 "children": [{ "type": "label", "text": "2700 K", "style": { "font": "caption" } }]
               },
               {
@@ -111,7 +111,7 @@
                 "justify": "center",
                 "align": "center",
                 "on": { "tap": "light.ct_3000" },
-                "class": ["chip", { "$": "ct", "eq": 3000, "then": "chip_on" }],
+                "class": ["chip", "{ct == 3000 ? 'chip_on' : ''}"],
                 "children": [{ "type": "label", "text": "3000 K", "style": { "font": "caption" } }]
               },
               {
@@ -122,7 +122,7 @@
                 "justify": "center",
                 "align": "center",
                 "on": { "tap": "light.ct_4000" },
-                "class": ["chip", { "$": "ct", "eq": 4000, "then": "chip_on" }],
+                "class": ["chip", "{ct == 4000 ? 'chip_on' : ''}"],
                 "children": [{ "type": "label", "text": "4000 K", "style": { "font": "caption" } }]
               },
               {
@@ -133,7 +133,7 @@
                 "justify": "center",
                 "align": "center",
                 "on": { "tap": "light.ct_5000" },
-                "class": ["chip", { "$": "ct", "eq": 5000, "then": "chip_on" }],
+                "class": ["chip", "{ct == 5000 ? 'chip_on' : ''}"],
                 "children": [{ "type": "label", "text": "5000 K", "style": { "font": "caption" } }]
               }
             ]
@@ -184,7 +184,7 @@
             "children": [
               { "type": "label", "style": { "color": "muted" }, "text": "Drawing" },
               { "type": "spacer" },
-              { "type": "label", "text": { "$": "w" } },
+              { "type": "label", "text": "{w}" },
               { "type": "label", "style": { "color": "muted" }, "text": " W" }
             ]
           }

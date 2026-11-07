@@ -97,12 +97,8 @@
           {
             "type": "label",
             "id": "a.sum",
-            "text": {
-              "$": "a.gain.v"
-            },
-            "hidden": {
-              "expr": "a.pan.v > a.gain.v"
-            }
+            "text": "{a.gain.v}",
+            "hidden": "{a.pan.v > a.gain.v}"
           }
         ],
         "id": "a"
@@ -199,12 +195,8 @@
           {
             "type": "label",
             "id": "b.sum",
-            "text": {
-              "$": "b.gain.v"
-            },
-            "hidden": {
-              "expr": "b.pan.v > b.gain.v"
-            }
+            "text": "{b.gain.v}",
+            "hidden": "{b.pan.v > b.gain.v}"
           }
         ],
         "id": "b"

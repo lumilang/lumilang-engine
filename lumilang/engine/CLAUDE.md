@@ -34,7 +34,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 | # | layer | parts |
 |---|---|---|
 | 0 | base | `lumilang_display.inc` `lumilang_pixel_meter.inc` `lumilang_theme.inc` `lumilang_line_geom.inc` `lumilang_image_bin.inc` `lumilang_claim.inc` `lumilang_stamp.inc` |
-| 1 | value | `lumilang_expr.inc` `lumilang_expr_num.inc` `lumilang_expr_pool.inc` `lumilang_scope.inc` `lumilang_document.inc` `lumilang_hold.inc` `lumilang_prop.inc` `lumilang_layout.inc` `lumilang_local.inc` `lumilang_global.inc` |
+| 1 | value | `lumilang_value.inc` `lumilang_value_number.inc` `lumilang_value_use.inc` `lumilang_expr_pool.inc` `lumilang_scope.inc` `lumilang_document.inc` `lumilang_hold.inc` `lumilang_prop.inc` `lumilang_layout.inc` `lumilang_local.inc` `lumilang_global.inc` |
 | 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_paint.inc` `lumilang_native.inc` `lumilang_arc.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_shadow.inc` `lumilang_bar.inc` `lumilang_icons.inc` `lumilang_slider.inc` `lumilang_text.inc` `lumilang_toggle.inc` `lumilang_button.inc` `lumilang_image_object.inc` |
 | 3 | look | `lumilang_style.inc` `lumilang_motion.inc` `lumilang_trigger.inc` `lumilang_look.inc` |
 | 4 | input | `lumilang_report.inc` `lumilang_set.inc` `lumilang_action.inc` `lumilang_press.inc` `lumilang_hit.inc` `lumilang_zone.inc` `lumilang_drag.inc` |
@@ -56,16 +56,17 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `generated/lumilang_tables.h` — generated key/class tables; not edited by hand (`tools/lumilanggen.py`).
 - `lumilang_display.inc` — the display's shape, dpi and density, a millimetre in pixels (`mm_to_px`), the range a size is held to and the counters of what was held (`s_guard`); not a length read from a node (`lumilang_layout.inc`).
 - `lumilang_pixel_meter.inc` — the pixel meter: the one-line counters the drawing parts call (nothing unless LUMILANG_PIXEL_METER), the first, last and total draw it files at each refresh, and the JSON of them (`lumilang/fuzz/README.md`); not what is drawn.
-- `lumilang_expr.inc` — the expression evaluator `lumilang_expr.h` describes, and the keys one evaluation has read (`s_xr`), which `lumilang_scope.inc`'s lookup fills; not property lookup, any widget, or the maths (`lumilang_math.h`).
-- `lumilang_expr_num.inc` — the evaluator's arithmetic in Q16 fixed point: rounding, holding at 2^46, the operators and functions, the opcode kinds and rand's hash, included by `lumilang_expr.inc` after its opcode enum; not parsing.
-- `lumilang_expr_pool.inc` — the interning pool a line's point expressions share; not their desugar or evaluation.
+- `lumilang_value.inc` — the value language (FMT-29), its one evaluator: a value string or bare expression compiled to one program (keys interned, refcounted), run on a float32 stack with a typed result, its templates, texts and functions, and the keys one evaluation has read (`s_xr`); not where a value goes.
+- `lumilang_value_number.inc` — the evaluator's float32 arithmetic in integers from the float's bits: a decimal read and written exactly, holding at +-3.4e38, square root, log2, 2^x, atan2 and sine, rand's hash, mm and percent; included by `lumilang_value.inc` after its opcode enum; not parsing.
+- `lumilang_expr_pool.inc` — the interning pool a line's point expressions share; not their compile or evaluation.
 - `lumilang_document.inc` — the documents held: the screen's with its state and scopes, the one being built, a sheet's, and `parsed_t`; the scope table's and the fragment's types and the screen they built (`s_tracked_scr`); the live-state reads over them and the document fingerprint; not building or patching one.
 - `lumilang_hold.inc` — the records beside each object: its id and what its box re-places (`%` sizes, `at`), in LumiLang's memory and not LVGL's pool; not the placing, which is `lumilang_build.inc`'s.
 - `lumilang_claim.inc` — a press that became a drag: the claim, its release one timer pass late, and `press_answer`, which a tap or hold asks before it answers; not which nodes answer a press (`lumilang_press.inc`).
 - `lumilang_stamp.inc` — the stamp rule for a document's `shared` keys (PRO-7): the clock, one record per key, `lumilang_stamp_admit` / `lumilang_stamp_emit`; not the local store, which it tells when to give way.
 - `lumilang_global.inc` — keys the host feeds (`s_global`), read where a document declares them in `globals`; not the patch a moved one triggers (`lumilang_values_apply`, in `lumilang.c`) and not a key a document writes.
 - `lumilang_local.inc` — keys the device wrote itself (`s_local`), read before the server's state; not the `set` action or a gesture.
-- `lumilang_scope.inc` — component scopes: building an instance from its definition and reading a name through its scope, and the fragment (a widget's own document with its table) one scale writes, made once for every scale of the same text; not their table's types (`lumilang_document.inc`) or a widget.
+- `lumilang_scope.inc` — component scopes: building an instance from its definition and reading a name or a value through its scope (`value_read`, the lookup its keys resolve by, the room escaped texts are decoded into, the class a name picks), and the fragment (a widget's own document with its table) one scale writes, made once for every scale of the same text; not their table's types (`lumilang_document.inc`) or a widget.
+- `lumilang_value_use.inc` — a value where it goes once read: a number slot, a flag, a text, a name (class, colour, icon), a pick's texts and a parameter's typed value; not the language or the lookup (`lumilang_scope.inc`).
 - `lumilang_theme.inc` — mixed: split pending
   - colour token, font role, display scale
   - per-device seed and its random source
@@ -79,7 +80,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
   - lengths, the default for a side a document leaves unstated, flex, grid tracks and cells, scroll limit
   - the grid a bound value and its range keep (`bound_range_of`, `bound_reading`, 2^-shift of a unit)
 - `lumilang_line_geom.inc` — a `line`'s state, points, box and projection; not point expressions or painting.
-- `lumilang_line_expr.inc` — a `line`'s point expressions: unit desugar, name classes, lookup, apply; not the pool.
+- `lumilang_line_expr.inc` — a `line`'s point expressions: name classes, lookup, apply; not the pool or their units (`lumilang_value.inc` compiles them).
 - `lumilang_dial.inc` — scale ticks, needle placement and a loop's wrap; not an arc or painting a line.
 - `lumilang_paint_math.h` — a fill's pixel as a function of its place in the box, in 32-bit integers, LVGL-free; not where the pixel goes.
 - `lumilang_flow.inc` — `flow` particles along a line; not the line's own stroke.
@@ -143,8 +144,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_zone_math.h` — a grab area's geometry, LVGL-free; not a drag's value.
 - `lumilang_keyboard_math.h` — the keyboard's model, LVGL-free: layouts per language, pages, key geometry, multi-tap, the UTF-8 edits a key makes; not drawing or pressing.
 - `lumilang_hit_math.h` — a hit shape's integer arithmetic (convexity, point in a union), LVGL-free; not the document's syntax.
-- `lumilang_expr.h` — the expression evaluator's public API and ownership rule; not its opcodes.
-- `lumilang_math.h` — the sine table and trig, roots, log2 and exp2 in Q16 fixed point, a decimal on the Q16 grid, a packed line point's percent of a box in integers, a drag's angle from pixel offsets, the float sine a line uses, lroundf inline, fmodf, roundf and a turn's steps from the float's bits; LVGL-free, one copy for every caller; not a memo or the theme's colour maths.
+- `lumilang_math.h` — the sine table and trig, a drag's roots, log2 and exp2 in Q16 fixed point, a document's decimal as a double, a packed line point's percent of a box in integers, a drag's angle from pixel offsets, the float sine a line uses, lroundf inline, fmodf, roundf and a turn's steps from the float's bits; LVGL-free, one copy for every caller; not a memo or the theme's colour maths.
 - `../include/lumilang_imath.h` — integer maths (square root) for units that take no float; nothing with floating point.
 - `../include/lumilang_icons.h` — the icon store a firmware sets: get, streamed put, release, hint, reclaim; not an icon.
 - `lumilang_dump.c` — the widget tree as one JSON line per widget; not rendering.

@@ -7,7 +7,7 @@ Three fields a wall panel types into with its own keyboard: a network name, a pa
 - **A field is one node.** `input` draws its own line of text; a tap opens the panel's keyboard over the
   screen, in the language the panel is set to, sized to its glass: ten keys across where they fit, a
   multi-tap pad where they do not, a number pad for a pin.
-- **A value the server knows.** The network name is `value: {"$": "ssid"}`: it shows the server's name
+- **A value the server knows.** The network name is `value: "{ssid}"`: it shows the server's name
   until someone types, and the server's next value shows again after enter.
 - **A password never comes from the server.** It has no `value`, draws a bullet a character and leaves
   the panel only once, when enter sends it.

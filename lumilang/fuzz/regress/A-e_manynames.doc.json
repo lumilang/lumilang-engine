@@ -9,9 +9,7 @@
    {
     "type": "box",
     "height": "10mm",
-    "width": {
-     "expr": "a+b+c+d+e+f+g+h+j"
-    }
+    "width": "{a+b+c+d+e+f+g+h+j}"
    }
   ]
  }

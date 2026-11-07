@@ -18,6 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
 from _instrument import M, ring, polar, inline_single_use  # noqa: E402
+from _values import calc, pick, read  # noqa: E402
 
 R = 46                      # the outer ring's radius, in units of the shorter side
 N = 12                      # vessel slots
@@ -29,40 +30,39 @@ COAST_NM = [(-9, -9), (-1.9, -9), (-1.7, -2.4), (-1.1, -1.6), (-1.4, -0.4), (-0.
 def vessel_pt(d, turn):
     """The vessel's position (bearing b, range r) plus d units along its course turned by `turn` degrees."""
     def ax(f):
-        return {"expr": f"50 + (r / range * {R}*{f}(b - 90 - {UP}) + {d}*{f}(c - 90 - {UP} + {turn}))*{M}"}
+        return calc(f"50 + (r / range * {R}*{f}(b - 90 - {UP}) + {d}*{f}(c - 90 - {UP} + {turn}))*{M}")
     return {"x": ax("cos"), "y": ax("sin")}
 
 
-KIND = {"expr": "k == 0", "then": "cargo", "else": {"expr": "k == 1", "then": "tanker", "else": {
-    "expr": "k == 2", "then": "passenger", "else": {"expr": "k == 3", "then": "pleasure", "else": "other"}}}}
+KIND = pick(calc("k == 0"), "cargo", pick(calc("k == 1"), "tanker", pick(calc("k == 2"), "passenger", pick(calc("k == 3"), "pleasure", "other"))))
 
 
 def build_doc():
     sea = {"type": "box", "class": "sea"}
     land = {"_doc": "Coastline in nautical miles from the boat: scaled by range, turned for head-up.",
-            "type": "polygon", "class": "land", "rotate": {"expr": f"-{UP}"},
-            "points": [{"x": {"expr": f"50 + {x} / range * {R}*{M}"}, "y": {"expr": f"50 + {y} / range * {R}*{M}"}}
+            "type": "polygon", "class": "land", "rotate": calc(f"-{UP}"),
+            "points": [{"x": calc(f"50 + {x} / range * {R}*{M}"), "y": calc(f"50 + {y} / range * {R}*{M}")}
                        for x, y in COAST_NM]}
     rings = [s for k in (1, 2) for s in ring(R * k / 3, "ring")] + ring(R, "ring", 3)
     marks = {"type": "repeat", "count": 12, "children": [
         {"type": "line", "class": "ring", "points": [polar(R, -90), polar(R - 2, -90)],
-         "rotate": {"expr": f"i * 30 - {UP}"}}]}
-    north = {"type": "polygon", "class": "north", "rotate": {"expr": f"-{UP}"},
+         "rotate": calc(f"i * 30 - {UP}")}]}
+    north = {"type": "polygon", "class": "north", "rotate": calc(f"-{UP}"),
              "points": [polar(R + 3.5, -90), polar(R, -92.5), polar(R, -87.5)]}
     heading = {"type": "line", "class": "heading", "points": [[50, 50], polar(R, -90)],
-               "rotate": {"expr": "hdg - " + UP}}
-    gone = {"expr": "abs(r - range * 0.5) > range * 0.5"}   # an empty slot (r < 0) or off the chart
+               "rotate": calc("hdg - " + UP)}
+    gone = calc("abs(r - range * 0.5) > range * 0.5")   # an empty slot (r < 0) or off the chart
     binding = {"b": {"$": "ais_brg"}, "r": {"$": "ais_rng"}, "c": {"$": "ais_cog"}, "s": {"$": "ais_sog"},
                "k": {"$": "ais_kind"}}
     vectors = {"_doc": "Where the vessel will be in six minutes: speed in knots / 10 nautical miles ahead.",
                "type": "repeat", "count": N, "binding": binding, "children": [
-                   {"type": "line", "class": "vector", "hidden": {"expr": "max(abs(r - range * 0.5) - range * 0.5, 0.3 - s) > 0"},
+                   {"type": "line", "class": "vector", "hidden": calc("max(abs(r - range * 0.5) - range * 0.5, 0.3 - s) > 0"),
                     "points": [vessel_pt(0, 0), vessel_pt(f"s / 10 / range * {R}", 0)]}]}
     vessels = {"type": "repeat", "count": N, "binding": binding, "children": [
-        {"type": "polygon", "hidden": gone, "class": [KIND, {"expr": "i == sel", "then": "selected", "else": "plain"}],
+        {"type": "polygon", "hidden": gone, "class": [KIND, pick(calc("i == sel"), "selected", "plain")],
          "points": [vessel_pt(2.8, 0), vessel_pt(2, 140), vessel_pt(2, -140)]}]}
-    own = {"type": "polygon", "class": "own", "rotate": {"expr": "hdg - " + UP},
-           "points": [{"x": {"expr": f"50 + {x}*{M}"}, "y": {"expr": f"50 + {y}*{M}"}}
+    own = {"type": "polygon", "class": "own", "rotate": calc("hdg - " + UP),
+           "points": [{"x": calc(f"50 + {x}*{M}"), "y": calc(f"50 + {y}*{M}")}
                       for x, y in ((0, -3.6), (1.5, -0.8), (1.5, 2.6), (-1.5, 2.6), (-1.5, -0.8))]}
     chart = {"type": "shapes", "id": "chart", "width": "fill", "height": "fill",
              "children": [sea, land, *rings, marks, north, heading, vectors, vessels, own]}
@@ -71,20 +71,20 @@ def build_doc():
         return {"type": "label", "class": "cap", "text": text}
 
     nearest = {"type": "repeat", "count": 3, "binding": {"line": {"$": "near_txt"}}, "children": [
-        {"type": "label", "class": "cap", "text": {"$": "line"}}]}
+        {"type": "label", "class": "cap", "text": read("line")}]}
     side = {"type": "col", "id": "side", "width": "38%", "height": "fill", "gap": "1.5mm", "padding": "3mm",
             "align": "start",
             "when": {"portrait": {"width": "fill", "height": "hug"}, "round": {"hidden": True}},
             "children": [
-                {"type": "label", "style": {"font": "label"}, "text": {"$": "mode_txt"}},
-                cap({"$": "range_txt"}),
-                {"type": "label", "style": {"font": "title"}, "text": {"$": "sel_name"}},
-                cap({"$": "sel_type"}),
-                {"type": "label", "style": {"font": "label"}, "text": {"$": "sel_motion"}},
+                {"type": "label", "style": {"font": "label"}, "text": read("mode_txt")},
+                cap(read("range_txt")),
+                {"type": "label", "style": {"font": "title"}, "text": read("sel_name")},
+                cap(read("sel_type")),
+                {"type": "label", "style": {"font": "label"}, "text": read("sel_motion")},
                 {"type": "label", "style": {"font": "label"},
-                 "class": {"$": "sel_danger", "eq": 1, "then": "alert", "else": "calm"}, "text": {"$": "sel_cpa"}},
+                 "class": pick(read("sel_danger", eq=1), "alert", "calm"), "text": read("sel_cpa")},
                 cap("Nearest"), nearest]}
-    overlay = {"type": "label", "id": "overlay", "class": "cap", "text": {"$": "range_txt"}, "at": [50, 90],
+    overlay = {"type": "label", "id": "overlay", "class": "cap", "text": read("range_txt"), "at": [50, 90],
                "hidden": True, "when": {"round": {"hidden": False}}}
     return inline_single_use({
         "lumilang": 1,

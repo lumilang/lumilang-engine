@@ -70,12 +70,7 @@
             ]
           },
           { "type": "label", "text": "Living room", "at": [50, 34], "style": { "color": "muted" } },
-          {
-            "type": "label",
-            "text": { "$": "living" },
-            "at": [50, 68],
-            "style": { "color": "fg" }
-          }
+          { "type": "label", "text": "{living}", "at": [50, 68], "style": { "color": "fg" } }
         ]
       },
       {
@@ -115,12 +110,7 @@
             ]
           },
           { "type": "label", "text": "Kitchen", "at": [50, 34], "style": { "color": "muted" } },
-          {
-            "type": "label",
-            "text": { "$": "kitchen" },
-            "at": [50, 68],
-            "style": { "color": "fg" }
-          }
+          { "type": "label", "text": "{kitchen}", "at": [50, 68], "style": { "color": "fg" } }
         ]
       }
     ]

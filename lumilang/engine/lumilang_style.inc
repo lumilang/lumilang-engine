@@ -290,10 +290,15 @@ static void record_cond_refs(ctx_t *c, lv_obj_t *o, lumiv_t ref, int depth)
     if (!lumiv_ok(ref) || depth > LUMILANG_NODE_CLASSES) return;
     if (lumiv_is_arr(ref)) {
         LUMIV_FOREACH(r, ref) record_cond_refs(c, o, r, depth + 1);
-    } else if (is_cond_ref(ref)) {
-        bool on = truthy(c, ref);
-        if (state_binding(ref) || expr_reads(c, ref)) lumip_add(c, o, ref, LUMIP_COND, on);
-        record_cond_refs(c, o, lumiv_get(ref, on ? LUMIK_THEN : LUMIK_ELSE), depth + 1);
+    } else if (value_is(ref) && value_string_reads(c, ref)) {   /* a patch compares the style it picks */
+        lumip_entry_t *e = lumip_add(c, o, ref, LUMIP_COND, true);
+        if (!e) return;
+        if (e->anim_target >> 16) {   /* a repeat.binding takes the half the style goes in */
+            lumip_stop_recording();
+            return;
+        }
+        e->flags |= LUMIP_NAMED;
+        e->anim_target |= (int32_t) ((uint32_t) value_class_sig(c, ref) << 16);
     }
 }
 

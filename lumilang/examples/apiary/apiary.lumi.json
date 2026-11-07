@@ -63,16 +63,12 @@
                       {
                         "type": "polygon",
                         "points": [[50, 0], [100, 25], [100, 75], [50, 100], [0, 75], [0, 25]],
-                        "width": { "expr": "7.36 * 1%" },
-                        "height": { "expr": "8.00 * 1%" },
-                        "class": {
-                          "expr": "rand(i * 131 + row * 17 + hive * 7919) < (stores / 100 * (1.4 - row * 0.05))",
-                          "then": "cell_capped",
-                          "else": "cell_open"
-                        },
+                        "width": "{7.36 * 1%}",
+                        "height": "{8.00 * 1%}",
+                        "class": "{rand(i * 131 + row * 17 + hive * 7919) < (stores / 100 * (1.4 - row * 0.05)) ? 'cell_capped' : 'cell_open'}",
                         "at": {
-                          "x": { "expr": "(i + 0.5 + wrap(row, 2) * 0.5) * 8.0000" },
-                          "y": { "expr": "(0.5 + 0.75 * row) * 8.6957" }
+                          "x": "{(i + 0.5 + wrap(row, 2) * 0.5) * 8.0000}",
+                          "y": "{(0.5 + 0.75 * row) * 8.6957}"
                         }
                       }
                     ]
@@ -105,7 +101,7 @@
             "children": [
               {
                 "type": "label",
-                "text": [{ "$": "weight", "step": 0.1 }, " kg"],
+                "text": "{fixed(weight, 1)} kg",
                 "reserve": "000.0 kg",
                 "style": { "font": "numeral", "color": "fg" }
               },
@@ -117,17 +113,17 @@
                   { "type": "label", "text": "today", "class": "cap" },
                   {
                     "type": "label",
-                    "text": ["+", { "$": "delta", "step": 0.1 }, " kg"],
+                    "text": "+{fixed(delta, 1)} kg",
                     "class": "cap",
                     "reserve": "+0.0 kg",
-                    "hidden": { "$": "delta", "lt": 0 }
+                    "hidden": "{delta < 0}"
                   },
                   {
                     "type": "label",
-                    "text": [{ "$": "delta", "step": 0.1 }, " kg"],
+                    "text": "{fixed(delta, 1)} kg",
                     "class": "cap",
                     "reserve": "-0.0 kg",
-                    "hidden": { "$": "delta", "ge": 0 }
+                    "hidden": "{delta >= 0}"
                   }
                 ]
               }
@@ -140,22 +136,11 @@
             "children": [
               {
                 "type": "arc",
-                "class": {
-                  "$": "brood_t",
-                  "lt": 33,
-                  "then": "ring_cold",
-                  "else": { "$": "brood_t", "gt": 36.5, "then": "ring_hot", "else": "ring_ok" }
-                },
+                "class": "{brood_t < 33 ? 'ring_cold' : (brood_t > 36.5 ? 'ring_hot' : 'ring_ok')}",
                 "width": "14mm",
                 "height": "14mm",
                 "value": { "$": "brood_t", "min": 25, "max": 40 },
-                "children": [
-                  {
-                    "type": "label",
-                    "text": [{ "$": "brood_t", "step": 1 }, "°"],
-                    "class": "body"
-                  }
-                ]
+                "children": [{ "type": "label", "text": "{fixed(brood_t, 0)}°", "class": "body" }]
               },
               {
                 "type": "col",
@@ -168,21 +153,21 @@
                     "text": "cold",
                     "class": "body",
                     "reserve": "healthy",
-                    "hidden": { "$": "brood_t", "ge": 33 }
+                    "hidden": "{brood_t >= 33}"
                   },
                   {
                     "type": "label",
                     "text": "healthy",
                     "class": "body",
                     "reserve": "healthy",
-                    "hidden": { "expr": "brood_t < 33 || brood_t > 36.5" }
+                    "hidden": "{brood_t < 33 || brood_t > 36.5}"
                   },
                   {
                     "type": "label",
                     "text": "hot",
                     "class": "body",
                     "reserve": "healthy",
-                    "hidden": { "$": "brood_t", "le": 36.5 }
+                    "hidden": "{brood_t <= 36.5}"
                   }
                 ]
               }
@@ -195,21 +180,17 @@
             "children": [
               {
                 "type": "label",
-                "text": [{ "$": "stores", "step": 1 }, " % capped stores"],
+                "text": "{fixed(stores, 0)} % capped stores",
                 "class": "cap",
                 "reserve": "00 % capped stores"
               },
               {
                 "type": "label",
-                "text": [{ "$": "humidity", "step": 1 }, " % RH"],
+                "text": "{fixed(humidity, 0)} % RH",
                 "class": "cap",
                 "reserve": "00 % RH"
               },
-              {
-                "type": "label",
-                "text": ["inspected ", { "$": "days", "step": 1 }, " d ago"],
-                "class": "cap"
-              }
+              { "type": "label", "text": "inspected {fixed(days, 0)} d ago", "class": "cap" }
             ]
           },
           {

@@ -8,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import calc  # noqa: E402
 
 
 def build_doc():
@@ -37,7 +38,7 @@ def build_doc():
                       "style": {"background-color": "outline"}},
                      # pan -90..90 onto 0..100 across, tilt 45..-45 onto 0..100 down
                      {"type": "box", "id": "puck", "width": "8mm", "height": "8mm",
-                      "at": {"x": {"expr": "(pan + 90) / 1.8"}, "y": {"expr": "(45 - tilt) / 0.9"}},
+                      "at": {"x": calc("(pan + 90) / 1.8"), "y": calc("(45 - tilt) / 0.9")},
                       "style": {"background-color": "accent", "border-radius": "4mm",
                                 "while": [{"state": "dragging", "background-color": "fg"}]}},
                  ]},

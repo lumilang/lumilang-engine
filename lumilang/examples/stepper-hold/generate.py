@@ -8,12 +8,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import calc, read  # noqa: E402
 
 STEP = 0.5
 
 
 def key(id_, text, delta):
-    step = {"set": {"t": {"expr": f"clamp(t + {delta}, 5, 30)"}}}
+    step = {"set": {"t": calc(f"clamp(t + {delta}, 5, 30)")}}
     return {"type": "button", "id": id_, "text": text, "width": "16mm", "height": "16mm",
             "style": {"font": "display", "background-color": "surface-2", "border-radius": "3mm"},
             "while": [{"state": "pressed", "background-color": "accent"}], "on": {"tap": step, "repeat": step}}
@@ -30,13 +31,13 @@ def build_doc():
                 {"type": "row", "gap": "3mm", "align": "center", "justify": "center", "children": [
                     key("down", "-", -STEP),
                     {"type": "label", "id": "value", "width": "24mm", "style": {"font": "display", "text-align": "center"},
-                     "text": {"$": "t"}},
+                     "text": read("t")},
                     key("up", "+", STEP),
                 ]},
                 {"type": "label", "style": {"color": "muted"}, "text": "Hold a key to run"},
                 {"type": "button", "id": "apply", "text": "Set", "width": "40mm", "height": "12mm",
                  "style": {"background-color": "accent", "color": "on-accent", "border-radius": "3mm"},
-                 "on": {"tap": {"set": {"t": {"expr": "t"}}, "emit": "climate.setpoint"}}},   # reports t once
+                 "on": {"tap": {"set": {"t": calc("t")}, "emit": "climate.setpoint"}}},   # reports t once
             ],
         },
     }

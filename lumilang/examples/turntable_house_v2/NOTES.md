@@ -53,7 +53,7 @@ The quarter groups are not a saving on their own. They are only the place where 
 
 Tried and not kept, measured:
 
-- **Polar points for shapes on the ground**, `{"radius": r, "angle": {"expr": "g - yaw"}}` in a box with the camera's tilt as its aspect. This saves 11.8 KB of heap and 11 M instructions at open. But the box is laid out in whole pixels, so ground corners move by a pixel: 10,460 pixels differ across the ten renders.
+- **Polar points for shapes on the ground**, `{"radius": r, "angle": "{g - yaw}"}` in a box with the camera's tilt as its aspect. This saves 11.8 KB of heap and 11 M instructions at open. But the box is laid out in whole pixels, so ground corners move by a pixel: 10,460 pixels differ across the ten renders.
 - **One group per quarter and tab**, which takes the tab out of every quiet look. It saves 0.67 M per drag step but adds 26 KB of heap and 104 KB of text.
 - **Both tabs' readings in one group**, each line hidden by the tab. This adds 1.7 KB of heap and 0.16 M per step, because a hidden shape is still built.
 - **`repeat` for the garage door's ribs and the heat pump's grille.** Their step is not a whole number of pixels, so the copies land one pixel away from where the written-out lines did.

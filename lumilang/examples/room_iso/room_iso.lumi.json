@@ -100,9 +100,9 @@
               {
                 "type": "box",
                 "at": [76, 32],
-                "hidden": { "$": "ceiling.on", "eq": 0 },
-                "width": { "expr": "24.4 * dim * 1%" },
-                "height": { "expr": "26.4 * dim * 1%" },
+                "hidden": "{ceiling.on == 0}",
+                "width": "{24.4 * dim * 1%}",
+                "height": "{26.4 * dim * 1%}",
                 "style": {
                   "background-color": "light",
                   "background-opacity": 11,
@@ -113,9 +113,9 @@
               {
                 "type": "box",
                 "at": [29, 30],
-                "hidden": { "$": "ceiling.on", "eq": 0 },
-                "width": { "expr": "24.4 * dim * 1%" },
-                "height": { "expr": "26.4 * dim * 1%" },
+                "hidden": "{ceiling.on == 0}",
+                "width": "{24.4 * dim * 1%}",
+                "height": "{26.4 * dim * 1%}",
                 "style": {
                   "background-color": "light",
                   "background-opacity": 11,
@@ -126,9 +126,9 @@
               {
                 "type": "box",
                 "at": [76, 32],
-                "hidden": { "$": "ceiling.on", "eq": 0 },
-                "width": { "expr": "16.9 * dim * 1%" },
-                "height": { "expr": "18.3 * dim * 1%" },
+                "hidden": "{ceiling.on == 0}",
+                "width": "{16.9 * dim * 1%}",
+                "height": "{18.3 * dim * 1%}",
                 "style": {
                   "background-color": "light",
                   "background-opacity": 11,
@@ -139,9 +139,9 @@
               {
                 "type": "box",
                 "at": [29, 30],
-                "hidden": { "$": "ceiling.on", "eq": 0 },
-                "width": { "expr": "16.9 * dim * 1%" },
-                "height": { "expr": "18.3 * dim * 1%" },
+                "hidden": "{ceiling.on == 0}",
+                "width": "{16.9 * dim * 1%}",
+                "height": "{18.3 * dim * 1%}",
                 "style": {
                   "background-color": "light",
                   "background-opacity": 11,
@@ -152,9 +152,9 @@
               {
                 "type": "box",
                 "at": [76, 32],
-                "hidden": { "$": "ceiling.on", "eq": 0 },
-                "width": { "expr": "9.4 * dim * 1%" },
-                "height": { "expr": "10.1 * dim * 1%" },
+                "hidden": "{ceiling.on == 0}",
+                "width": "{9.4 * dim * 1%}",
+                "height": "{10.1 * dim * 1%}",
                 "style": {
                   "background-color": "light",
                   "background-opacity": 11,
@@ -165,9 +165,9 @@
               {
                 "type": "box",
                 "at": [29, 30],
-                "hidden": { "$": "ceiling.on", "eq": 0 },
-                "width": { "expr": "9.4 * dim * 1%" },
-                "height": { "expr": "10.1 * dim * 1%" },
+                "hidden": "{ceiling.on == 0}",
+                "width": "{9.4 * dim * 1%}",
+                "height": "{10.1 * dim * 1%}",
                 "style": {
                   "background-color": "light",
                   "background-opacity": 11,
@@ -187,9 +187,9 @@
               {
                 "type": "box",
                 "at": [55, 70],
-                "hidden": { "$": "ceiling.on", "eq": 0 },
-                "width": { "expr": "31.9 * dim * 1%" },
-                "height": { "expr": "17.2 * dim * 1%" },
+                "hidden": "{ceiling.on == 0}",
+                "width": "{31.9 * dim * 1%}",
+                "height": "{17.2 * dim * 1%}",
                 "style": {
                   "background-color": "light",
                   "background-opacity": 11,
@@ -200,9 +200,9 @@
               {
                 "type": "box",
                 "at": [55, 70],
-                "hidden": { "$": "ceiling.on", "eq": 0 },
-                "width": { "expr": "22.6 * dim * 1%" },
-                "height": { "expr": "12.2 * dim * 1%" },
+                "hidden": "{ceiling.on == 0}",
+                "width": "{22.6 * dim * 1%}",
+                "height": "{12.2 * dim * 1%}",
                 "style": {
                   "background-color": "light",
                   "background-opacity": 11,
@@ -213,9 +213,9 @@
               {
                 "type": "box",
                 "at": [55, 70],
-                "hidden": { "$": "ceiling.on", "eq": 0 },
-                "width": { "expr": "13.3 * dim * 1%" },
-                "height": { "expr": "7.2 * dim * 1%" },
+                "hidden": "{ceiling.on == 0}",
+                "width": "{13.3 * dim * 1%}",
+                "height": "{7.2 * dim * 1%}",
                 "style": {
                   "background-color": "light",
                   "background-opacity": 11,
@@ -226,9 +226,9 @@
               {
                 "type": "box",
                 "at": [42, 87],
-                "hidden": { "$": "lamp.on", "eq": 0 },
-                "width": { "expr": "17.3 * 1%" },
-                "height": { "expr": "9.3 * 1%" },
+                "hidden": "{lamp.on == 0}",
+                "width": "{17.3 * 1%}",
+                "height": "{9.3 * 1%}",
                 "style": {
                   "background-color": "light",
                   "background-opacity": 11,
@@ -250,7 +250,7 @@
               },
               {
                 "type": "polygon",
-                "class": [{ "$": "sun.up", "eq": 1, "then": "sky_day", "else": "sky_night" }],
+                "class": ["{sun.up == 1 ? 'sky_day' : 'sky_night'}"],
                 "style": { "stroke-color": "outline", "stroke-width": 1 },
                 "points": [[18, 62], [18, 7], [89, 32], [89, 87]],
                 "at": [82, 39],
@@ -306,8 +306,8 @@
                 "points": [
                   [2, 2],
                   [96, 32],
-                  { "x": 96, "y": { "expr": "32 + drop * 0.6614" } },
-                  { "x": 2, "y": { "expr": "2 + drop * 0.6614" } }
+                  { "x": 96, "y": "{32 + drop * 0.6614}" },
+                  { "x": 2, "y": "{2 + drop * 0.6614}" }
                 ],
                 "style": { "fill-color": "shade" },
                 "at": [83, 38],
@@ -317,8 +317,8 @@
               {
                 "type": "line",
                 "points": [
-                  { "x": 96, "y": { "expr": "32 + drop * 0.1654" } },
-                  { "x": 2, "y": { "expr": "2 + drop * 0.1654" } }
+                  { "x": 96, "y": "{32 + drop * 0.1654}" },
+                  { "x": 2, "y": "{2 + drop * 0.1654}" }
                 ],
                 "style": { "stroke-color": "bg", "stroke-width": 1 },
                 "at": [83, 38],
@@ -328,8 +328,8 @@
               {
                 "type": "line",
                 "points": [
-                  { "x": 96, "y": { "expr": "32 + drop * 0.3307" } },
-                  { "x": 2, "y": { "expr": "2 + drop * 0.3307" } }
+                  { "x": 96, "y": "{32 + drop * 0.3307}" },
+                  { "x": 2, "y": "{2 + drop * 0.3307}" }
                 ],
                 "style": { "stroke-color": "bg", "stroke-width": 1 },
                 "at": [83, 38],
@@ -339,8 +339,8 @@
               {
                 "type": "line",
                 "points": [
-                  { "x": 96, "y": { "expr": "32 + drop * 0.4961" } },
-                  { "x": 2, "y": { "expr": "2 + drop * 0.4961" } }
+                  { "x": 96, "y": "{32 + drop * 0.4961}" },
+                  { "x": 2, "y": "{2 + drop * 0.4961}" }
                 ],
                 "style": { "stroke-color": "bg", "stroke-width": 1 },
                 "at": [83, 38],
@@ -350,8 +350,8 @@
               {
                 "type": "line",
                 "points": [
-                  { "x": 96, "y": { "expr": "32 + drop * 0.6614" } },
-                  { "x": 2, "y": { "expr": "2 + drop * 0.6614" } }
+                  { "x": 96, "y": "{32 + drop * 0.6614}" },
+                  { "x": 2, "y": "{2 + drop * 0.6614}" }
                 ],
                 "style": { "stroke-color": "bg", "stroke-width": "0.5mm" },
                 "at": [83, 38],
@@ -456,9 +456,7 @@
               },
               {
                 "type": "polygon",
-                "class": [
-                  { "$": "tv.playing", "eq": 1, "then": "screen_on", "else": "screen_off" }
-                ],
+                "class": ["{tv.playing == 1 ? 'screen_on' : 'screen_off'}"],
                 "style": { "stroke-color": "outline", "stroke-width": 1 },
                 "points": [[93, 56], [93, 8], [8, 46], [8, 95]],
                 "at": [19, 39],
@@ -648,7 +646,7 @@
               },
               {
                 "type": "polygon",
-                "class": [{ "$": "lamp.on", "eq": 1, "then": "lamp_on", "else": "shade_off" }],
+                "class": ["{lamp.on == 1 ? 'lamp_on' : 'shade_off'}"],
                 "style": { "stroke-color": "outline", "stroke-width": 1 },
                 "points": [
                   [94, 26],
@@ -703,7 +701,7 @@
               },
               {
                 "type": "polygon",
-                "class": [{ "$": "ceiling.on", "eq": 1, "then": "lamp_on", "else": "shade_off" }],
+                "class": ["{ceiling.on == 1 ? 'lamp_on' : 'shade_off'}"],
                 "style": { "stroke-color": "outline", "stroke-width": 1 },
                 "points": [
                   [93, 87],
@@ -750,7 +748,7 @@
               },
               {
                 "type": "polygon",
-                "class": [{ "$": "ceiling.on", "eq": 1, "then": "lamp_on", "else": "shade_off" }],
+                "class": ["{ceiling.on == 1 ? 'lamp_on' : 'shade_off'}"],
                 "style": { "stroke-color": "outline", "stroke-width": 1 },
                 "points": [
                   [68, 74],
@@ -776,7 +774,7 @@
             "class": "hit",
             "min-width": "7mm",
             "min-height": "7mm",
-            "checked": { "$": "tv.playing", "eq": 1 },
+            "checked": "{tv.playing == 1}",
             "on": { "tap": "media.toggle" },
             "when": { "round": { "hidden": true } },
             "at": [19, 39],
@@ -789,7 +787,7 @@
             "class": "hit",
             "min-width": "7mm",
             "min-height": "7mm",
-            "checked": { "$": "lamp.on", "eq": 1 },
+            "checked": "{lamp.on == 1}",
             "on": { "tap": "light.toggle" },
             "when": { "round": { "hidden": true } },
             "at": [42, 69],
@@ -824,7 +822,7 @@
             "class": "hit",
             "min-width": "7mm",
             "min-height": "7mm",
-            "checked": { "$": "ceiling.on", "eq": 1 },
+            "checked": "{ceiling.on == 1}",
             "on": { "tap": "light.toggle" },
             "at": [55, 36],
             "width": "18%",
@@ -874,7 +872,7 @@
               { "type": "spacer" },
               {
                 "type": "label",
-                "text": { "$": "ceiling.on", "eq": 1, "then": "On", "else": "Off" },
+                "text": "{ceiling.on == 1 ? 'On' : 'Off'}",
                 "style": { "font": "label", "text-align": "end" }
               }
             ]
@@ -924,7 +922,7 @@
               { "type": "spacer" },
               {
                 "type": "label",
-                "text": { "$": "lamp.on", "eq": 1, "then": "On", "else": "Off" },
+                "text": "{lamp.on == 1 ? 'On' : 'Off'}",
                 "style": { "font": "label", "text-align": "end" }
               }
             ]
@@ -938,7 +936,7 @@
               { "type": "spacer" },
               {
                 "type": "label",
-                "text": { "$": "tv.playing", "eq": 1, "then": "Playing", "else": "Off" },
+                "text": "{tv.playing == 1 ? 'Playing' : 'Off'}",
                 "style": { "font": "label", "text-align": "end" }
               }
             ]

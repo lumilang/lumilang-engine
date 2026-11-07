@@ -17,8 +17,8 @@
                 {
                 "repeat": {
 "count": 8,
-                  "x": { "expr": "i (total - 1) * 100" },
-                  "y": { "expr": "100% - tank_l * 100% - 4% * sin(progress * 360 + i * 51)" },
+                  "x": "{i (total - 1) * 100}",
+                  "y": "{100% - tank_l * 100% - 4% * sin(progress * 360 + i * 51)}",
                   "period": 3000
                 }
               },

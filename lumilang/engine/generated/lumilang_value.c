@@ -25,6 +25,7 @@ static const struct {
 } LUMIDIM_SUFFIX[] = {
     { "mm", 2, LUMIVV_MM, 1,    0,    0, LUMIC_MM,  },   /* ^[0-9]+(\.[0-9]+)?mm$ */
     { "%", 1, LUMIVV_PCT, 1,    0,  100, LUMIC_PCT, },   /* ^(100|[1-9]?[0-9])(\.[0-9]{1,2})?%$ */
+    { "%", 1, LUMIVV_PCT, 0,    1,  100, LUMIC_PCT, },   /* ^(100|[1-9][0-9]?)%$ */
     { "", 0, LUMIVV_PX, 0,    0,    0, 0,      },   /* a bare integer alternative */
 };
 

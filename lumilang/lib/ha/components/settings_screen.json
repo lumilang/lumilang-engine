@@ -56,14 +56,14 @@
                   {
                     "type": "box",
                     "height": "fill",
-                    "width": { "expr": "(light - 5) * 100 / (100 - 5) * 1%" },
+                    "width": "{(light - 5) * 100 / (100 - 5) * 1%}",
                     "style": { "border-radius": "1mm", "background-color": { "param": "tone" } }
                   },
                   {
                     "type": "box",
                     "width": "1.5mm",
                     "height": "fill",
-                    "at": { "x": { "expr": "(light - 5) * 100 / (100 - 5)" }, "y": 50 },
+                    "at": { "x": "{(light - 5) * 100 / (100 - 5)}", "y": 50 },
                     "style": {
                       "while": [{ "state": "dragging", "background-color": "accent" }],
                       "background-color": "fg",
@@ -87,8 +87,8 @@
                 "width": "11mm",
                 "height": "7mm",
                 "id": "dark",
-                "on": { "tap": { "set": { "dark": { "expr": "1 - dark" } }, "emit": "dark" } },
-                "checked": { "expr": "dark" },
+                "on": { "tap": { "set": { "dark": "{1 - dark}" }, "emit": "dark" } },
+                "checked": "{dark}",
                 "style": {
                   "border-radius": "3mm",
                   "background-color": "surface-3",
@@ -123,7 +123,7 @@
                 "id": "minus",
                 "on": {
                   "tap": {
-                    "set": { "home_s": { "expr": "clamp(home_s - 30, 0, 600)" } },
+                    "set": { "home_s": "{clamp(home_s - 30, 0, 600)}" },
                     "emit": "home_s"
                   }
                 },
@@ -131,7 +131,7 @@
               },
               {
                 "type": "label",
-                "text": { "$": "home_s" },
+                "text": "{home_s}",
                 "width": "10mm",
                 "style": { "text-align": "center" },
                 "when": { "round": { "width": "hug" } }
@@ -142,7 +142,7 @@
                 "id": "plus",
                 "on": {
                   "tap": {
-                    "set": { "home_s": { "expr": "clamp(home_s + 30, 0, 600)" } },
+                    "set": { "home_s": "{clamp(home_s + 30, 0, 600)}" },
                     "emit": "home_s"
                   }
                 },
@@ -159,7 +159,7 @@
             "min-height": "8mm",
             "children": [
               { "type": "label", "text": "Screen", "width": "fill" },
-              { "type": "label", "class": "note", "width": "hug", "text": { "$": "screen" } }
+              { "type": "label", "class": "note", "width": "hug", "text": "{screen}" }
             ]
           },
           {
@@ -170,7 +170,7 @@
             "min-height": "8mm",
             "children": [
               { "type": "label", "text": "Address", "width": "fill" },
-              { "type": "label", "class": "note", "width": "hug", "text": { "$": "address" } }
+              { "type": "label", "class": "note", "width": "hug", "text": "{address}" }
             ]
           },
           {
@@ -186,7 +186,7 @@
                 "class": "seg",
                 "id": "arm",
                 "width": "30mm",
-                "hidden": { "expr": "armed" },
+                "hidden": "{armed}",
                 "on": { "tap": { "set": { "armed": 1 } } },
                 "children": [{ "type": "label", "text": "Restart" }],
                 "when": { "round": { "width": "fill", "max-width": "30mm" } }
@@ -197,7 +197,7 @@
                 "id": "restart",
                 "width": "30mm",
                 "checked": true,
-                "hidden": { "expr": "armed == 0" },
+                "hidden": "{armed == 0}",
                 "on": { "tap": { "set": { "armed": 0 }, "emit": "restart" } },
                 "children": [{ "type": "label", "text": "Tap again" }],
                 "when": { "round": { "width": "fill", "max-width": "30mm" } }

@@ -1229,7 +1229,7 @@
                         "at": [50, 50]
                       }
                     ],
-                    "hidden": { "expr": "scene != 0" }
+                    "hidden": "{scene != 0}"
                   },
                   {
                     "type": "box",
@@ -1250,7 +1250,7 @@
                         "at": [50, 50]
                       }
                     ],
-                    "hidden": { "expr": "scene != 1" }
+                    "hidden": "{scene != 1}"
                   },
                   {
                     "type": "box",
@@ -1271,7 +1271,7 @@
                         "at": [50, 50]
                       }
                     ],
-                    "hidden": { "expr": "scene != 2" }
+                    "hidden": "{scene != 2}"
                   },
                   {
                     "type": "box",
@@ -1287,7 +1287,7 @@
                       },
                       { "type": "label", "class": "cut_title_fg", "text": "Away", "at": [50, 50] }
                     ],
-                    "hidden": { "expr": "scene != 3" }
+                    "hidden": "{scene != 3}"
                   },
                   {
                     "type": "box",
@@ -1303,7 +1303,7 @@
                       },
                       { "type": "label", "class": "cut_title_fg", "text": "Night", "at": [50, 50] }
                     ],
-                    "hidden": { "expr": "scene != 4" }
+                    "hidden": "{scene != 4}"
                   },
                   {
                     "type": "box",
@@ -1319,7 +1319,7 @@
                       },
                       { "type": "label", "class": "cut_title_fg", "text": "Wake", "at": [50, 50] }
                     ],
-                    "hidden": { "expr": "scene != 5" }
+                    "hidden": "{scene != 5}"
                   }
                 ]
               }
@@ -1353,7 +1353,7 @@
                             "height": "100%",
                             "at": [50, 50],
                             "padding": 0,
-                            "hidden": { "expr": "(scene == i + 0) != 0" },
+                            "hidden": "{(scene == i + 0) != 0}",
                             "children": [
                               {
                                 "type": "box",
@@ -1398,7 +1398,7 @@
                             "height": "100%",
                             "at": [50, 50],
                             "padding": 0,
-                            "hidden": { "expr": "(scene == i + 0) == 0" },
+                            "hidden": "{(scene == i + 0) == 0}",
                             "children": [
                               {
                                 "type": "box",
@@ -1439,13 +1439,13 @@
                               {
                                 "type": "label",
                                 "class": "echo_label",
-                                "text": { "$": "name" },
+                                "text": "{name}",
                                 "at": [49.02, 54.42]
                               },
                               {
                                 "type": "label",
                                 "class": "cut_label_fg",
-                                "text": { "$": "name" },
+                                "text": "{name}",
                                 "at": [50, 50]
                               }
                             ],
@@ -1482,7 +1482,7 @@
                             "height": "100%",
                             "at": [50, 50],
                             "padding": 0,
-                            "hidden": { "expr": "(scene == i + 3) != 0" },
+                            "hidden": "{(scene == i + 3) != 0}",
                             "children": [
                               {
                                 "type": "box",
@@ -1527,7 +1527,7 @@
                             "height": "100%",
                             "at": [50, 50],
                             "padding": 0,
-                            "hidden": { "expr": "(scene == i + 3) == 0" },
+                            "hidden": "{(scene == i + 3) == 0}",
                             "children": [
                               {
                                 "type": "box",
@@ -1568,13 +1568,13 @@
                               {
                                 "type": "label",
                                 "class": "echo_label",
-                                "text": { "$": "name" },
+                                "text": "{name}",
                                 "at": [49.02, 54.42]
                               },
                               {
                                 "type": "label",
                                 "class": "cut_label_fg",
-                                "text": { "$": "name" },
+                                "text": "{name}",
                                 "at": [50, 50]
                               }
                             ],

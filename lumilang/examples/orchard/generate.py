@@ -11,6 +11,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import _common  # noqa: E402
+from _values import calc, pick, read  # noqa: E402
 
 PANEL_WIDTH, PANEL_HEIGHT = 480.0, 320.0
 HOUSE = (12, 8, 128, 56)         # the farmhouse's box: left, top, right, bottom
@@ -54,7 +55,7 @@ def head(block):
 
 def across_blocks(x):
     """An x expression that steps by one block with `i`."""
-    return {"expr": f"{percent_x(x)} + i * {percent_x(BLOCK_X[1] - BLOCK_X[0])}"}
+    return calc(f"{percent_x(x)} + i * {percent_x(BLOCK_X[1] - BLOCK_X[0])}")
 
 
 BLOCK = {"width": width_percent(BLOCK_WIDTH), "height": height_percent(BLOCK_BOTTOM - BLOCK_TOP)}
@@ -100,18 +101,18 @@ def land():
         {"type": "line", "class": "hip", "at": at(171, 32), "width": width_percent(50), "height": height_percent(36),
          "points": [[0, 50], [100, 50]]},
         {"type": "repeat", "count": 9, "children": [
-            {"type": "box", "class": "crown", "at": [{"expr": f"{percent_x(282)} + i * {percent_x(22)}"}, percent_y(32)]}]},
+            {"type": "box", "class": "crown", "at": [calc(f"{percent_x(282)} + i * {percent_x(22)}"), percent_y(32)]}]},
         {"type": "repeat", "count": 3, "children": [
             {"type": "box", "class": "turf", "at": [across_blocks(head(0)[0]), percent_y(head(0)[1])]}]},
         {"type": "repeat", "count": 3, "as": "blk", "children": [{"type": "repeat", "count": 24, "children": [
-            {"type": "box", "class": "shadow", "at": [{"expr": tree_x(3)}, {"expr": tree_y(4)}]},
-            {"type": "box", "class": "crown", "at": [{"expr": tree_x(0)}, {"expr": tree_y(0)}]},
-            {"type": "box", "class": "crown_lit", "at": [{"expr": tree_x(-4)}, {"expr": tree_y(-4)}]}]}]},
+            {"type": "box", "class": "shadow", "at": [calc(tree_x(3)), calc(tree_y(4))]},
+            {"type": "box", "class": "crown", "at": [calc(tree_x(0)), calc(tree_y(0))]},
+            {"type": "box", "class": "crown_lit", "at": [calc(tree_x(-4)), calc(tree_y(-4))]}]}]},
         {"type": "repeat", "count": 3, "children": [
             {"type": "box", "class": "pad", "at": [across_blocks(head(0)[0]), percent_y(head(0)[1])]}]},
     ]
     for block in range(3):
-        kids.append({"type": "box", "class": "rime", "at": at(*head(block)), "hidden": {"expr": f"frost == 0 || fan{block + 1} == 1"}})
+        kids.append({"type": "box", "class": "rime", "at": at(*head(block)), "hidden": calc(f"frost == 0 || fan{block + 1} == 1")})
     return {"type": "shapes", "id": "land", "width": "100%", "height": "100%", "children": kids}
 
 
@@ -133,11 +134,11 @@ def house():
 def throw(block):
     """While fan `block` runs: a wedge of warm air and two arcs, turned 30 degrees a beat (a third of a turn apart per fan)."""
     fan = f"fan{block + 1}"
-    turn = {"expr": f"ph * 30 + {120 * block}" if block else "ph * 30"}
+    turn = calc(f"ph * 30 + {120 * block}" if block else "ph * 30")
     arc = lambda radius, angles: [{"radius": radius, "angle": angle} for angle in angles]
     return {"type": "shapes", "id": f"air{block + 1}", "at": at(*head(block)), "width": width_percent(2 * REACH),
-            "height": height_percent(2 * REACH), "hidden": {"$": fan, "eq": 0},
-            "binding": {"ph": {"expr": f"{fan} == 1 ? floor(g.uptime / {BEAT}) : 0"}},
+            "height": height_percent(2 * REACH), "hidden": read(fan, eq=0),
+            "binding": {"ph": calc(f"{fan} == 1 ? floor(g.uptime / {BEAT}) : 0")},
             "children": [
                 {"type": "polygon", "class": "air", "rotate": turn, "points": [[50, 50], *arc(50, (-45, -15, 15, 45))]},
                 {"type": "line", "class": "rim", "rotate": turn, "points": arc(30, (-40, -20, 0, 20, 40))},
@@ -147,24 +148,24 @@ def throw(block):
 def icon(block):
     """The fan on its pad: an icon whose picture and tint the key picks."""
     fan = f"fan{block + 1}"
-    return {"type": "image", "id": f"icon{block + 1}", "src": {"$": fan, "eq": 1, "then": "mdi:fan", "else": "mdi:fan-off"},
-            "alt": "fan", "width": "3.6mm", "height": "3.6mm", "tint": {"$": fan, "eq": 1, "then": "heat", "else": "muted"},
+    return {"type": "image", "id": f"icon{block + 1}", "src": pick(read(fan, eq=1), "mdi:fan", "mdi:fan-off"),
+            "alt": "fan", "width": "3.6mm", "height": "3.6mm", "tint": pick(read(fan, eq=1), "heat", "muted"),
             "at": at(*head(block))}
 
 
 def chip(block):
     """The block's name, and the time the running fans have left while its own fan runs."""
     fan = f"fan{block + 1}"
-    return {"type": "col", "id": f"chip{block + 1}", "class": ["chip", {"$": fan, "eq": 1, "then": "chip_on"}],
+    return {"type": "col", "id": f"chip{block + 1}", "class": ["chip", pick(read(fan, eq=1), "chip_on")],
             "at": at(head(block)[0], BLOCK_TOP + 18),
             "children": [{"type": "label", "class": "name", "text": NAMES[block]},
-                         {"type": "label", "id": f"left{block + 1}", "class": "time", "text": {"$": "run_left"},
-                          "hidden": {"$": fan, "eq": 0}}]}
+                         {"type": "label", "id": f"left{block + 1}", "class": "time", "text": read("run_left"),
+                          "hidden": read(fan, eq=0)}]}
 
 
 def frost_chip():
     return {"type": "row", "id": "frost", "class": "chip", "at": at(238, 40),
-            "hidden": {"$": "frost", "eq": 0}, "when": {"round": {"hidden": True}},
+            "hidden": read("frost", eq=0), "when": {"round": {"hidden": True}},
             "children": [{"type": "image", "src": "mdi:snowflake", "alt": "frost", "tint": "cool", "width": "3mm", "height": "3mm"},
                          {"type": "label", "class": "time", "text": "Frost"}]}
 

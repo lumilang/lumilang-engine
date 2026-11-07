@@ -6,6 +6,7 @@ from os.path import dirname, realpath
 
 sys.path.append(dirname(dirname(realpath(__file__))))
 import _art  # noqa: E402
+from _values import Val, Pick, calc, pick, read  # noqa: E402
 
 
 
@@ -51,14 +52,14 @@ def pX(x, y, du=0.0):
     r, g = polar(x, y)
     c = CX + du * KX
     if r < 1e-6: return round(c, 2)
-    return {"expr": f"{f(c)}+{f(KX * r, 3)}*cos({f(g, 1)}-yaw)"}
+    return calc(f"{f(c)}+{f(KX * r, 3)}*cos({f(g, 1)}-yaw)")
 
 
 def pY(x, y, z, dd=0.0):
     r, g = polar(x, y)
     c = CY - KZ * z + dd * KD
     if r < 1e-6: return round(c, 2)
-    return {"expr": f"{f(c)}+{f(KD * r, 3)}*sin({f(g, 1)}-yaw)"}
+    return calc(f"{f(c)}+{f(KD * r, 3)}*sin({f(g, 1)}-yaw)")
 
 
 def P(x, y, z, sh=None):
@@ -68,11 +69,11 @@ def P(x, y, z, sh=None):
 
 
 def anchor_x(x, y):
-    return pX(x, y)["expr"]
+    return pX(x, y).expr
 
 
 def anchor_y(x, y, z):
-    return pY(x, y, z)["expr"]
+    return pY(x, y, z).expr
 
 
 # ---------------------------------------------------------------- face maths
@@ -95,7 +96,7 @@ def vis_hidden(n):
     t = -nz * sinp / (nh * cosp)
     if t <= -0.999: return None
     if t >= 0.999: return 1
-    return {"expr": f"sin({f(a, 1)}-yaw)<{f(t, 3)}"}
+    return calc(f"sin({f(a, 1)}-yaw)<{f(t, 3)}")
 
 
 def shade_picks(n, ramp, levels=None):
@@ -112,7 +113,7 @@ def shade_picks(n, ramp, levels=None):
         c = (t - nz * LZ) / (nh * AL)
         if c <= -1: out = [ramp[i + 1]]; continue
         if c >= 1: break
-        out.append({"expr": f"cos({f(a, 1)}-yaw)>{f(c, 3)}", "then": ramp[i + 1]})
+        out.append(pick(calc(f"cos({f(a, 1)}-yaw)>{f(c, 3)}"), ramp[i + 1]))
     return out
 
 
@@ -130,16 +131,12 @@ def and_hidden(*hs):
     if len(hs) == 1: return hs[0]
     ex = []
     for h in hs:
-        if isinstance(h, dict) and "expr" in h: ex.append(f"({h['expr']})")
-        elif isinstance(h, dict) and "$" in h:
-            op = [k for k in ("eq", "ne", "gt", "lt", "ge", "le") if k in h][0]
-            sym = {"eq": "==", "ne": "!=", "gt": ">", "lt": "<", "ge": ">=", "le": "<="}[op]
-            ex.append(f"({h['$']}{sym}{h[op]})")
-    return {"expr": "+".join(ex) + ">0"}
+        if isinstance(h, Val): ex.append(f"({h.expr})")
+    return calc("+".join(ex) + ">0")
 
 
-QUIET_E = {"$": "view", "eq": 1}     # energy devices go quiet in the heat view
-QUIET_H = {"$": "view", "eq": 0}
+QUIET_E = read("view", eq=1)     # energy devices go quiet in the heat view
+QUIET_H = read("view", eq=0)
 
 
 CENTRE = [None]
@@ -161,11 +158,11 @@ def face(pts3, ramp, quiet=None, extra_hidden=None, n=None, emissive=None):
     cls = shade_picks(n, ramp)
     if quiet is not None:
         q = shade_picks(n, [RAMPS["quiet"][1], RAMPS["quiet"][3]], [0.3])
-        cond = f"view=={quiet['eq']}"
+        cond = quiet.expr
         for c in q:
-            if isinstance(c, str): cls.append({"expr": cond, "then": c})
-            else: cls.append({"expr": f"({cond})*({c['expr']})", "then": c["then"]})
-    if emissive: cls.append({"expr": emissive[0], "then": emissive[1]})
+            if isinstance(c, Pick): cls.append(pick(calc(f"({cond})*({c.cond})"), c.then))
+            else: cls.append(pick(calc(cond), c))
+    if emissive: cls.append(pick(calc(emissive[0]), emissive[1]))
     return poly(pts3, cls if len(cls) > 1 else cls[0], and_hidden(vis_hidden(n), extra_hidden))
 
 
@@ -374,16 +371,16 @@ def flow(path, key, lcls, acls, plane, gate=None, rev=None, rev_acls=None, rev_l
     for w, h in tiers(key):
         hid = f"({h})" + (f"+({gate})" if gate else "")
         if rev:
-            out.append(line3(trimmed(path, True), lcls, {"expr": f"{hid}+{fwd_h}>0"}, w))
-            out.append(line3(trimmed(path, False), rev_lcls or lcls, {"expr": f"{hid}+({rev}<1)>0"}, w))
+            out.append(line3(trimmed(path, True), lcls, calc(f"{hid}+{fwd_h}>0"), w))
+            out.append(line3(trimmed(path, False), rev_lcls or lcls, calc(f"{hid}+({rev}<1)>0"), w))
         else:
-            out.append(line3(trimmed(path, True), lcls, {"expr": f"{hid}>0"}, w))
+            out.append(line3(trimmed(path, True), lcls, calc(f"{hid}>0"), w))
     g = f"({gate})" if gate else None
     out.append(arrow3(path[-1], path[-2], plane, acls,
-                      hidden=({"expr": "+".join(x for x in (g, fwd_h) if x) + ">0"} if (g or fwd_h) else None)))
+                      hidden=(calc("+".join(x for x in (g, fwd_h) if x) + ">0") if (g or fwd_h) else None)))
     if rev:
         out.append(arrow3(path[0], path[1], plane, rev_acls or acls,
-                          hidden={"expr": "+".join(x for x in (g, f"({rev}<1)") if x) + ">0"}))
+                          hidden=calc("+".join(x for x in (g, f"({rev}<1)") if x) + ">0")))
     return out
 
 
@@ -396,7 +393,7 @@ def house():
         for a0, a1, z0, z1 in spans:
             zone = 1 if z1 <= FL else 2
             res.append(poly(on_face(axis, c, a0, a1, z0, z1, o),
-                            [RAMPS["glass"][2], {"expr": win_e if zone == 1 else win_u, "then": "glow"}]))
+                            [RAMPS["glass"][2], pick(calc(win_e if zone == 1 else win_u), "glow")]))
         return res
     walls = {
         "s": [(HX1, HY0, 0), (HX0, HY0, 0), (HX0, HY0, HE), (HX1, HY0, HE)],
@@ -457,18 +454,18 @@ def garage():
     # the wallbox: a small box proud of the front wall
     out += box_faces(wb[0], wb[1], GY1, GY1 + 0.22, wb[2], wb[3], RAMPS["cab"], quiet=QUIET_E,
                      decals={"n": [poly(on_face("y", GY1 + 0.22, 5.33, 5.57, 1.25, 1.42, 0.02),
-                                        ["lamp_off", {"expr": "(view<1)*(ev_kw>0.05)*ev_plugged>0.5", "then": "lamp_ok"}])]})
+                                        ["lamp_off", pick(calc("(view<1)*(ev_kw>0.05)*ev_plugged>0.5"), "lamp_ok")])]})
     return out
 
 
 def car():
     x0, x1, y0, y1 = CAR
-    gate = {"$": "ev_present", "eq": 0}
+    gate = read("ev_present", eq=0)
     out = []
     zb0, zb1 = 0.22, 0.92
     wheels_w = [poly(octagon("x", x0, y, 0.36, 0.36, -0.04), "wheel") for y in (y0 + 0.85, y1 - 0.85)]
     wheels_e = [poly(octagon("x", x1, y, 0.36, 0.36, 0.04), "wheel") for y in (y0 + 0.85, y1 - 0.85)]
-    qh = lambda c: [c, {"$": "view", "eq": 1, "then": "quiet2"}]
+    qh = lambda c: [c, pick(read("view", eq=1), "quiet2")]
     lights_n = [poly(on_face("y", y1, x0 + 0.15, x0 + 0.55, 0.6, 0.8, 0.03), qh("head")),
                 poly(on_face("y", y1, x1 - 0.55, x1 - 0.15, 0.6, 0.8, 0.03), qh("head"))]
     lights_s = [poly(on_face("y", y0, x0 + 0.15, x1 - 0.15, 0.62, 0.74, -0.03), qh("tail"))]
@@ -485,7 +482,7 @@ def car():
     out.append(face(T, RAMPS["car"], quiet=QUIET_E))
     # charging cable from the wallbox to the rear charge port
     cab = [(5.45, GY1 + 0.25, 1.0), (5.5, 1.9, 0.35), (5.25, 2.35, 0.3), (x1 + 0.02, y0 + 0.35, 0.7)]
-    out.append(line3(cab, "cable", {"expr": "(ev_plugged<1)+(view>0)>0"}, "0.45mm"))
+    out.append(line3(cab, "cable", calc("(ev_plugged<1)+(view>0)>0"), "0.45mm"))
     return out, gate
 
 
@@ -498,7 +495,7 @@ def inverter():
     x0, x1, y0, y1, h = INV
     dec = {"n": [poly(on_face("y", y1, x0 + 0.15, x1 - 0.15, 0.75, 1.05, 0.02), "screen"),
                  poly(on_face("y", y1, x0 + 0.3, x1 - 0.3, 0.45, 0.55, 0.02),
-                      ["lamp_off", {"expr": "(view<1)*(inv_kw>0.05)>0.5", "then": "lamp_ok"}])]}
+                      ["lamp_off", pick(calc("(view<1)*(inv_kw>0.05)>0.5"), "lamp_ok")])]}
     return cabinet(INV, "inv", dec)
 
 
@@ -512,8 +509,8 @@ def battery():
     def ptop(x):
         r, g = polar(x, y1 + 0.03)
         return [pX(x, y1 + 0.03),
-                {"expr": f"{f(CY - KZ * zb)}-{f(KZ * (zt - zb) / 100, 4)}*bat_pct+{f(KD * r, 3)}*sin({f(g, 1)}-yaw)"}]
-    soc = {"type": "polygon", "class": "soc", "hidden": {"expr": "(view>0)+(bat_pct<1)>0"},
+                calc(f"{f(CY - KZ * zb)}-{f(KZ * (zt - zb) / 100, 4)}*bat_pct+{f(KD * r, 3)}*sin({f(g, 1)}-yaw)")]
+    soc = {"type": "polygon", "class": "soc", "hidden": calc("(view>0)+(bat_pct<1)>0"),
            "points": [P(*lvl[0]), P(*lvl[1]), ptop(a1), ptop(a0)]}
     dec = {"n": [poly(track, "soc_track"), soc]}
     return cabinet(BAT, "cab", dec)
@@ -525,7 +522,7 @@ def heatpump():
     hub = poly(octagon("x", x0, (y0 + y1) / 2 - 0.25, h / 2, 0.1, -0.05), "hub")
     grille = [line3([(x0 - 0.03, y1 - 0.45, z), (x0 - 0.03, y1 - 0.15, z)], "wire") for z in (0.3, 0.5, 0.7, 0.9)]
     lamp = poly(on_face("x", x0, y1 - 0.4, y1 - 0.2, 0.98, 1.06, -0.03),
-                ["lamp_off", {"expr": "view*hp_on>0.5", "then": "lamp_ok"}])
+                ["lamp_off", pick(calc("view*hp_on>0.5"), "lamp_ok")])
     return box_faces(x0, x1, y0, y1, 0, h, RAMPS["hp"], quiet=QUIET_H, decals={"w": [fan, hub] + grille + [lamp]})
 
 
@@ -537,15 +534,15 @@ def tank_nodes():
     bh = h * KZ
     xs = anchor_x(cx, cy)
     ybase = lambda z: anchor_y(cx, cy, z)
-    common_q = lambda cls, q: [cls, {"$": "view", "eq": 0, "then": q}]
+    common_q = lambda cls, q: [cls, pick(read("view", eq=0), q)]
     return [
-        {"type": "box", "at": {"x": {"expr": xs}, "y": {"expr": ybase(0)}}, "width": w, "height": f"{max(1, round(eh))}%",
+        {"type": "box", "at": {"x": calc(xs), "y": calc(ybase(0))}, "width": w, "height": f"{max(1, round(eh))}%",
          "class": common_q("tank_bot", "tank_q"), "style": {"border-radius": 200}},
-        {"type": "box", "at": {"x": {"expr": xs}, "y": {"expr": ybase(h / 2)}}, "width": w, "height": f"{round(bh)}%",
+        {"type": "box", "at": {"x": calc(xs), "y": calc(ybase(h / 2))}, "width": w, "height": f"{round(bh)}%",
          "class": common_q("tank_body", "tank_q")},
-        {"type": "box", "at": {"x": {"expr": xs}, "y": {"expr": ybase(h * 0.62)}}, "width": w, "height": 3,
-         "class": "tank_band", "hidden": {"expr": "(view<1)+(dhw_on<1)>0"}},
-        {"type": "box", "at": {"x": {"expr": xs}, "y": {"expr": ybase(h)}}, "width": w, "height": f"{max(1, round(eh))}%",
+        {"type": "box", "at": {"x": calc(xs), "y": calc(ybase(h * 0.62))}, "width": w, "height": 3,
+         "class": "tank_band", "hidden": calc("(view<1)+(dhw_on<1)>0")},
+        {"type": "box", "at": {"x": calc(xs), "y": calc(ybase(h))}, "width": w, "height": f"{max(1, round(eh))}%",
          "class": common_q("tank_top", "tank_qt"), "style": {"border-radius": 200}},
     ]
 
@@ -637,7 +634,7 @@ def shadows():
         out.append({"type": "polygon", "class": "shadow", "points": [
             P(HX0, ye, 0, sh=(du, dd)), P(HX1, ye, 0, sh=(du, dd)), P(HX1, 0, 0, sh=(rdu, rdd)), P(HX0, 0, 0, sh=(rdu, rdd))]})
     out += shadow_box(GX0, GX1, GY0, GY1, GH)
-    out += shadow_box(CAR[0], CAR[1], CAR[2], CAR[3], 1.2, hidden={"$": "ev_present", "eq": 0})
+    out += shadow_box(CAR[0], CAR[1], CAR[2], CAR[3], 1.2, hidden=read("ev_present", eq=0))
     out += shadow_box(INV[0], INV[1], INV[2], INV[3], INV[4])
     out += shadow_box(BAT[0], BAT[1], BAT[2], BAT[3], BAT[4])
     out += shadow_box(HPU[0], HPU[1], HPU[2], HPU[3], HPU[4])
@@ -645,7 +642,7 @@ def shadows():
     out += shadow_box(cx - r * 0.85, cx + r * 0.85, cy - r * 0.85, cy + r * 0.85, h)
     px, py = POLE
     out += shadow_box(px - 0.13, px + 0.13, py - 0.13, py + 0.13, 4.3)
-    out += [ao(HX0, HX1, HY0, HY1), ao(GX0, GX1, GY0, GY1), ao(*CAR[:4], e=0.05, hidden={"$": "ev_present", "eq": 0}),
+    out += [ao(HX0, HX1, HY0, HY1), ao(GX0, GX1, GY0, GY1), ao(*CAR[:4], e=0.05, hidden=read("ev_present", eq=0)),
             ao(*INV[:4]), ao(*BAT[:4]), ao(*HPU[:4]), ao(cx - r, cx + r, cy - r, cy + r, e=0.1)]
     return out
 
@@ -655,7 +652,7 @@ def ground():
     out = [poly([(GX0 + 0.25, GY1, 0), (GX1 - 0.25, GY1, 0), (GX1 - 0.25, 6.8, 0),
                  (GX0 + 0.25, 6.8, 0)], "drive")]
     out.append(line3([(x0, y0, 0), (x1, y0, 0), (x1, y1, 0), (x0, y1, 0), (x0, y0, 0)], "park",
-                     {"$": "ev_present", "eq": 1}))
+                     read("ev_present", eq=1)))
     return out
 
 
@@ -749,8 +746,8 @@ def to_nodes(seq):
         hid = None
         conds = [c for c in conds if c]
         if conds:
-            hid = {"expr": "+".join(f"({c})" for c in conds) + ">0"}
-            if len(hid["expr"]) > 200: raise SystemExit(f"hidden too long: {nm}")
+            hid = calc("+".join(f"({c})" for c in conds) + ">0")
+            if len(hid.expr) > 200: raise SystemExit(f"hidden too long: {nm}")
         if nm.startswith("tank"):
             # widget boxes, not a shapes group: wrap in a box
             box = {"type": "box", "width": "100%", "height": "100%", "at": [50, 50], "children": children}
@@ -774,13 +771,13 @@ def callout(cid, anchor, row_y, line1, line2, hidden=None):
     r, g = polar(anchor[0], anchor[1])
     side = f"cos({f(g, 1)}-yaw)<0"
     xl, xr = CHIP_W / 2 + 0.5, 100 - CHIP_W / 2 - 0.5
-    chip = {"type": "col", "id": cid, "class": ["chip", {"expr": side, "then": "chip_l"}], "width": f"{CHIP_W}%",
-            "at": {"x": {"expr": f"{side} ? {f(xl)} : {f(xr)}"}, "y": row_y},
-            "children": [{"type": "row", "class": ["ln1", {"expr": side, "then": "ln_l"}], "width": "fill", "children": line1},
-                         {"type": "row", "class": ["ln2", {"expr": side, "then": "ln_l"}], "width": "fill", "children": line2}]}
+    chip = {"type": "col", "id": cid, "class": ["chip", pick(calc(side), "chip_l")], "width": f"{CHIP_W}%",
+            "at": {"x": calc(f"{side} ? {f(xl)} : {f(xr)}"), "y": row_y},
+            "children": [{"type": "row", "class": ["ln1", pick(calc(side), "ln_l")], "width": "fill", "children": line1},
+                         {"type": "row", "class": ["ln2", pick(calc(side), "ln_l")], "width": "fill", "children": line2}]}
     lead = {"type": "line", "class": "lead",
-            "points": [[{"expr": f"{side} ? {f(CHIP_W + 0.5)} : {f(100 - CHIP_W - 0.5)}"}, row_y], [{"expr": ax}, {"expr": ay}]]}
-    dot = {"type": "box", "class": "dot", "width": 5, "height": 5, "at": [{"expr": ax}, {"expr": ay}]}
+            "points": [[calc(f"{side} ? {f(CHIP_W + 0.5)} : {f(100 - CHIP_W - 0.5)}"), row_y], [calc(ax), calc(ay)]]}
+    dot = {"type": "box", "class": "dot", "width": 5, "height": 5, "at": [calc(ax), calc(ay)]}
     for n in (chip, lead, dot):
         if hidden is not None: n["hidden"] = hidden
     return chip, [lead, dot]
@@ -812,18 +809,18 @@ def energy_callouts():
         ("c_bat", ((BAT[0] + BAT[1]) / 2, BAT[3], 1.2), ROWS_E[3],
          [vnum("v_bat", "bat_pct", 0, 100, 1), cap("%", cls="unit"), cap("battery", cls="name")],
          [cap({"$": "bat_kw", "min": 0, "max": 20, "step": 0.1}, "v_batkw", cls="capv"),
-          cap({"$": "bat_dir", "eq": 1, "then": "kW in", "else": "kW out"}, "v_batdir")]),
+          cap(pick(read("bat_dir", eq=1), "kW in", "kW out"), "v_batdir")]),
         ("c_car", ((CAR[0] + CAR[1]) / 2, (CAR[2] + CAR[3]) / 2, 1.3), ROWS_E[4],
-         [vnum("v_soc", "ev_soc", 0, 100, 1, {"$": "ev_present", "eq": 0}),
-          cap("%", cls="unit", hidden={"$": "ev_present", "eq": 0}),
-          cap("car", cls="name", hidden={"$": "ev_present", "eq": 0}),
-          cap("No car", "v_nocar", {"$": "ev_present", "eq": 1}, cls="val")],
+         [vnum("v_soc", "ev_soc", 0, 100, 1, read("ev_present", eq=0)),
+          cap("%", cls="unit", hidden=read("ev_present", eq=0)),
+          cap("car", cls="name", hidden=read("ev_present", eq=0)),
+          cap("No car", "v_nocar", read("ev_present", eq=1), cls="val")],
          [          cap({"$": "ev_kw", "min": 0, "max": 22, "step": 0.1}, "v_evkw",
-              {"expr": f"(ev_kw<0.05)+(ev_plugged<1)+{no_ev}>0"}, cls="capv"),
-          cap("kW in", "v_evin", {"expr": f"(ev_kw<0.05)+(ev_plugged<1)+{no_ev}>0"}),
-          cap("plugged in", "v_evidle", {"expr": f"(ev_kw>=0.05)+(ev_plugged<1)+{no_ev}>0"}),
-          cap("not plugged", "v_evunpl", {"expr": f"(ev_plugged>0)+{no_ev}>0"}),
-          cap("parking bay free", "v_evfree", {"$": "ev_present", "eq": 1})]),
+              calc(f"(ev_kw<0.05)+(ev_plugged<1)+{no_ev}>0"), cls="capv"),
+          cap("kW in", "v_evin", calc(f"(ev_kw<0.05)+(ev_plugged<1)+{no_ev}>0")),
+          cap("plugged in", "v_evidle", calc(f"(ev_kw>=0.05)+(ev_plugged<1)+{no_ev}>0")),
+          cap("not plugged", "v_evunpl", calc(f"(ev_plugged>0)+{no_ev}>0")),
+          cap("parking bay free", "v_evfree", read("ev_present", eq=1))]),
     ]
     for cid, anc, ry, l1, l2 in specs:
         c, l = callout(cid, anc, ry, l1, l2); chips.append(c); leads += l
@@ -835,16 +832,16 @@ def heat_callouts():
     specs = [
         ("c_z2", (HX0 + 0.6, 0.0, 2.3), ROWS_H[0],
          [vnum("v_z2sp", "z2_sp", 5, 30, 0.5), cap("°C set", cls="unit")],
-         [cap("zone 2"), cap({"$": "z2_on", "eq": 1, "then": "heating", "else": "idle"}, "v_z2on", cls="capv")]),
+         [cap("zone 2"), cap(pick(read("z2_on", eq=1), "heating", "idle"), "v_z2on", cls="capv")]),
         ("c_z1", (HX0 + 0.6, 0.0, 0.8), ROWS_H[1],
          [vnum("v_z1sp", "z1_sp", 5, 30, 0.5), cap("°C set", cls="unit")],
-         [cap("zone 1"), cap({"$": "z1_on", "eq": 1, "then": "heating", "else": "idle"}, "v_z1on", cls="capv")]),
+         [cap("zone 1"), cap(pick(read("z1_on", eq=1), "heating", "idle"), "v_z1on", cls="capv")]),
         ("c_hp", ((HPU[0] + HPU[1]) / 2, (HPU[2] + HPU[3]) / 2, HPU[4]), ROWS_H[2],
          [vnum("v_hp", "hp_kw", 0, 30, 0.1), cap("kW", cls="unit")],
-         [cap("heat pump"), cap({"$": "hp_on", "eq": 1, "then": "on", "else": "off"}, "v_hpon", cls="capv")]),
+         [cap("heat pump"), cap(pick(read("hp_on", eq=1), "on", "off"), "v_hpon", cls="capv")]),
         ("c_dhw", (TANK[0], TANK[1], TANK[3]), ROWS_H[3],
          [vnum("v_dhw", "dhw_t", 0, 99, 1), cap("°C", cls="unit")],
-         [cap("hot water"), cap({"$": "dhw_on", "eq": 1, "then": "heating", "else": "idle"}, "v_dhwon", cls="capv")]),
+         [cap("hot water"), cap(pick(read("dhw_on", eq=1), "heating", "idle"), "v_dhwon", cls="capv")]),
     ]
     for cid, anc, ry, l1, l2 in specs:
         c, l = callout(cid, anc, ry, l1, l2); chips.append(c); leads += l
@@ -853,19 +850,19 @@ def heat_callouts():
 
 def tab(tid, text, v, width):
     return {"type": "row", "id": tid, "width": width, "height": "7mm", "align": "center", "justify": "center",
-            "class": ["tab", {"$": "view", "eq": v, "then": "tab_on"}], "on": {"tap": {"set": {"view": v}}},
-            "children": [{"type": "label", "class": ["tabt", {"$": "view", "eq": v, "then": "tabt_on"}], "text": text}]}
+            "class": ["tab", pick(read("view", eq=v), "tab_on")], "on": {"tap": {"set": {"view": v}}},
+            "children": [{"type": "label", "class": ["tabt", pick(read("view", eq=v), "tabt_on")], "text": text}]}
 
 
 def header():
-    gpick = {"$": "grid_dir", "eq": 1, "then": "imp", "else": "exp"}
-    hero_e = {"type": "row", "id": "hero_e", "gap": "1.5mm", "align": "center", "hidden": {"$": "view", "eq": 1},
+    gpick = pick(read("grid_dir", eq=1), "imp", "exp")
+    hero_e = {"type": "row", "id": "hero_e", "gap": "1.5mm", "align": "center", "hidden": read("view", eq=1),
               "children": [
         {"type": "col", "gap": 0, "align": "end", "children": [
             {"type": "label", "id": "h_dir", "class": ["hdir", gpick],
-             "text": {"$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting"}},
+             "text": pick(read("grid_dir", eq=1), "Importing", "Exporting")},
             {"type": "label", "id": "h_dir2", "class": "cap",
-             "text": {"$": "grid_dir", "eq": 1, "then": "from the grid", "else": "to the grid"}}]},
+             "text": pick(read("grid_dir", eq=1), "from the grid", "to the grid")}]},
         {"type": "label", "id": "h_grid", "class": ["hnum", gpick], "text": {"$": "grid_kw", "min": 0, "max": 99, "step": 0.1}},
         {"type": "label", "class": ["hunit", gpick], "text": "kW"}]}
     def zone(lid, key, name):
@@ -874,7 +871,7 @@ def header():
                 {"type": "label", "id": lid, "class": "hnum2", "text": {"$": key, "min": 0, "max": 50, "step": 0.1}},
                 {"type": "label", "class": "hunit2", "text": "°C"}]},
             {"type": "label", "class": "cap", "text": name}]}
-    hero_h = {"type": "row", "id": "hero_h", "gap": "2mm", "align": "start", "hidden": {"$": "view", "eq": 0},
+    hero_h = {"type": "row", "id": "hero_h", "gap": "2mm", "align": "start", "hidden": read("view", eq=0),
               "children": [zone("h_z1", "z1_t", "zone 1 · ground"), zone("h_z2", "z2_t", "zone 2 · upper")]}
     return {"type": "row", "id": "header", "width": "fill", "padding": "1.5mm", "gap": "1mm",
             "align": "start", "justify": "space-between", "children": [
@@ -908,15 +905,15 @@ def build():
     model = {"type": "box", "id": "model", "width": "100%", "height": "100%", "at": [50, 50],
              "when": {"wide": {"width": "90%"}}, "children": [
         *grp("ground", ground_children),
-        *grp("flows_e", energy_ground_flows(), {"$": "view", "eq": 1}),
-        *grp("flows_h", heat_ground_flows(), {"$": "view", "eq": 0}),
+        *grp("flows_e", energy_ground_flows(), read("view", eq=1)),
+        *grp("flows_h", heat_ground_flows(), read("view", eq=0)),
         *to_nodes(m),
-        *grp("leads_e", e_leads, {"$": "view", "eq": 1}),
-        *grp("leads_h", h_leads, {"$": "view", "eq": 0}),
+        *grp("leads_e", e_leads, read("view", eq=1)),
+        *grp("leads_h", h_leads, read("view", eq=0)),
         {"type": "box", "id": "chips_e", "width": "100%", "height": "100%", "at": [50, 50],
-         "hidden": {"$": "view", "eq": 1}, "children": e_chips},
+         "hidden": read("view", eq=1), "children": e_chips},
         {"type": "box", "id": "chips_h", "width": "100%", "height": "100%", "at": [50, 50],
-         "hidden": {"$": "view", "eq": 0}, "children": h_chips},
+         "hidden": read("view", eq=0), "children": h_chips},
         {"type": "label", "id": "drag_hint", "class": "hint", "at": [50, 96], "text": "drag to turn"},
     ]}
     root = {"type": "box", "id": "stage", "width": "fill", "height": "fill", "style": {"background-color": "bg"},

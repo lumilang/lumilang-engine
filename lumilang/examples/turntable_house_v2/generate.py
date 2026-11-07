@@ -20,6 +20,7 @@ from os.path import dirname, realpath
 HERE = dirname(realpath(__file__))
 sys.path.append(dirname(HERE))
 import _art  # noqa: E402
+from _values import Val, Pick, calc, pick, read  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("turntable_house", f"{dirname(HERE)}/turntable_house/generate.py")
 V1 = importlib.util.module_from_spec(_spec)
@@ -54,8 +55,8 @@ YAWS = {q: [y for y in (k / 8 for k in range(-1440, 1440)) if quarter_of(y) == q
 
 def quarter_hidden(q):
     a, b = f"({QA})", f"({QB})"
-    return {"expr": {(1, 1): f"{a} + {b} < 2", (0, 0): f"{a} + {b} > 0",
-                     (1, 0): f"{a} - {b} < 1", (0, 1): f"{b} - {a} < 1"}[q]}
+    return calc({(1, 1): f"{a} + {b} < 2", (0, 0): f"{a} + {b} > 0",
+                     (1, 0): f"{a} - {b} < 1", (0, 1): f"{b} - {a} < 1"}[q])
 
 
 # ---------------------------------------------------------------- conditions, decided here where they can be
@@ -81,12 +82,11 @@ REV = {ast.Eq: "eq", ast.NotEq: "ne", ast.Gt: "gt", ast.Lt: "lt", ast.GtE: "ge",
 
 def text_of(c):
     """A condition in any of turntable_house's forms, as expression text."""
-    if isinstance(c, str):
-        return c
-    if "expr" in c:
-        return c["expr"]
-    op = next(k for k in OPS if k in c)
-    return f"{c['$']} {OPS[op]} {c[op]}"
+    if isinstance(c, Pick):
+        return c.cond
+    if isinstance(c, Val):
+        return c.expr
+    return c
 
 
 def _names(n):
@@ -128,8 +128,8 @@ def as_binding(s):
     t = ast.parse(s, mode="eval").body
     if isinstance(t, ast.Compare) and len(t.ops) == 1 and isinstance(t.left, ast.Name) \
             and isinstance(t.comparators[0], ast.Constant) and type(t.ops[0]) in REV:
-        return {"$": t.left.id, REV[type(t.ops[0])]: t.comparators[0].value}
-    return {"expr": s}
+        return read(t.left.id, **{REV[type(t.ops[0])]: t.comparators[0].value})
+    return calc(s)
 
 
 # ---------------------------------------------------------------- turntable_house's builders, handing back geometry
@@ -181,10 +181,10 @@ def flow(path, key, lcls, acls, plane, gate=None, rev=None, rev_acls=None, rev_l
         pts[-1 if at_end else 0] = tuple(a[i] - d[i] / L * shorten for i in range(3))
         return pts
 
-    weight = lambda c: [c, "w0", {"expr": f"{key} >= 2", "then": "w1"}, {"expr": f"{key} >= 6", "then": "w2"}]
+    weight = lambda c: [c, "w0", pick(calc(f"{key} >= 2"), "w1"), pick(calc(f"{key} >= 6"), "w2")]
     g = f"({gate})" if gate else None
     fwd, back = (f"({rev})", f"({rev} < 1)") if rev else (None, None)
-    either = lambda *xs: {"expr": " + ".join(x for x in xs if x) + " > 0"} if any(xs) else None
+    either = lambda *xs: calc(" + ".join(x for x in xs if x) + " > 0") if any(xs) else None
     out = [ir("line", trimmed(path, True), weight(lcls), either(g, fwd))]
     if rev:
         out.append(ir("line", trimmed(path, False), weight(rev_lcls or lcls), either(g, back)))
@@ -266,7 +266,7 @@ def shadows():
     out = shadow_hull([(p, (0.0, 0.0)) for p in foot] + [(p, e) for p in foot]
                       + [((v.HX0, 0, 0), r), ((v.HX1, 0, 0), r)])
     out += shadow_box(v.GX0, v.GX1, v.GY0, v.GY1, v.GH)
-    out += shadow_box(*v.CAR, 1.2, hidden={"$": "ev_present", "eq": 0})
+    out += shadow_box(*v.CAR, 1.2, hidden=read("ev_present", eq=0))
     for c in (v.INV, v.BAT, v.HPU):
         out += shadow_box(*c)
     cx, cy, rt, h = v.TANK
@@ -274,7 +274,7 @@ def shadows():
     px, py = v.POLE
     out += shadow_box(px - 0.13, px + 0.13, py - 0.13, py + 0.13, 4.3)
     return out + [v.ao(v.HX0, v.HX1, v.HY0, v.HY1), v.ao(v.GX0, v.GX1, v.GY0, v.GY1),
-                  v.ao(*v.CAR[:4], e=0.05, hidden={"$": "ev_present", "eq": 0}), v.ao(*v.INV[:4]),
+                  v.ao(*v.CAR[:4], e=0.05, hidden=read("ev_present", eq=0)), v.ao(*v.INV[:4]),
                   v.ao(*v.BAT[:4]), v.ao(*v.HPU[:4]), v.ao(cx - rt, cx + rt, cy - rt, cy + rt, e=0.1)]
 
 
@@ -304,7 +304,7 @@ def hidden_in(h, q):
     keep = list(dict.fromkeys(keep))
     if not keep:
         return None
-    return as_binding(keep[0]) if len(keep) == 1 else {"expr": " + ".join(f"({k})" for k in keep) + " > 0"}
+    return as_binding(keep[0]) if len(keep) == 1 else calc(" + ".join(f"({k})" for k in keep) + " > 0")
 
 
 def shade_list(shade):
@@ -312,12 +312,11 @@ def shade_list(shade):
     n, ramp, quiet, emissive = shade
     cls = V1.shade_picks(n, ramp)
     if quiet is not None:
-        cond = f"view == {quiet['eq']}"
+        cond = quiet.expr
         for c in V1.shade_picks(n, [V1.RAMPS["quiet"][1], V1.RAMPS["quiet"][3]], [0.3]):
-            cls.append({"expr": cond, "then": c} if isinstance(c, str)
-                       else {"expr": f"({cond}) * ({c['expr']})", "then": c["then"]})
+            cls.append(pick(calc(f"({cond}) * ({c.cond})"), c.then) if isinstance(c, Pick) else pick(calc(cond), c))
     if emissive:
-        cls.append({"expr": emissive[0], "then": emissive[1]})
+        cls.append(pick(calc(emissive[0]), emissive[1]))
     return cls
 
 
@@ -327,14 +326,14 @@ def paint_in(cls, q):
         return cls
     out = []
     for c in cls:
-        if isinstance(c, str):
+        if not isinstance(c, Pick):
             out.append(c)
             continue
         v = decide(ast.parse(text_of(c), mode="eval").body, q)
         if v is True:
-            out = [c["then"]]
+            out = [c.then]
         elif v is not False:
-            out.append({**as_binding(v), "then": c["then"]})
+            out.append(pick(as_binding(v), c.then))
     return out if len(out) > 1 else out[0]
 
 
@@ -389,7 +388,7 @@ def hot_first(doc):
     def walk(n, weight):
         cl = n.get("class")
         for c in [cl] if isinstance(cl, str) else cl or []:
-            for name in [c] if isinstance(c, str) else [c.get("then"), c.get("else")]:
+            for name in [c.then, c.other] if isinstance(c, Pick) else [c]:
                 if name:
                     uses[name] = uses.get(name, 0) + weight
         for k in n.get("children", []):
@@ -409,11 +408,11 @@ def build():
     model["children"] = [
         *V1.grp("ground", ground),
         # a tab's flows in a group of their own: a hidden group is not built at all, a hidden shape is
-        *V1.grp("flows_e", emit_all(V1.energy_ground_flows()), {"$": "view", "eq": 1}),
-        *V1.grp("flows_h", emit_all(V1.heat_ground_flows()), {"$": "view", "eq": 0}),
+        *V1.grp("flows_e", emit_all(V1.energy_ground_flows()), read("view", eq=1)),
+        *V1.grp("flows_h", emit_all(V1.heat_ground_flows()), read("view", eq=0)),
         *[g for k, q in enumerate(QUARTERS) for g in V1.grp(f"q{k}", emit_all(painter_sequence(seq, q), q), quarter_hidden(q))],
-        *V1.grp("leads_e", emit_all(e_leads), {"$": "view", "eq": 1}),
-        *V1.grp("leads_h", emit_all(h_leads), {"$": "view", "eq": 0}),
+        *V1.grp("leads_e", emit_all(e_leads), read("view", eq=1)),
+        *V1.grp("leads_h", emit_all(h_leads), read("view", eq=0)),
         *[n for n in model["children"] if n.get("id") in ("chips_e", "chips_h", "drag_hint")],
     ]
     return hot_first({**doc, "id": "turntable_house_v2", "classes": {**doc["classes"], **CLASSES}})

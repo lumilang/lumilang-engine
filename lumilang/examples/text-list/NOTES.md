@@ -5,8 +5,7 @@ decimals at a stated precision. Every line is one label whose `text` is a list o
 
 ## What this demonstrates
 
-The finger writes `start` in minutes; `[{"expr": "floor(start / 60)", "digits": 2}, ":", {"expr": "wrap(start, 60)",
-"digits": 2}]` reads `07:45` from it on every move, with no string from the server and no hidden digit labels. `home`
+The finger writes `start` in minutes; `["{pad(floor(start / 60), 2)}", ":", "{pad(wrap(start, 60), 2)}"]` reads `07:45` from it on every move, with no string from the server and no hidden digit labels. `home`
 and `people` read `2 of 4 home`; `step` fixes the decimals of `1.20 kWh` and `21.5 °C` at every value. Each label
 holds its width with `reserve`, so the lane and the lines under it stay where they are as the digits change.
 `plugin/host/scenarios/text-list-drag.yml` drags the knob and reads the time back.

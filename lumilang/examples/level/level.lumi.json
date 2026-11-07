@@ -24,8 +24,8 @@
             "type": "box",
             "id": "water",
             "width": "fill",
-            "height": { "expr": "lvl * 1%" },
-            "at": { "x": 50, "y": { "expr": "100 - lvl / 2" } },
+            "height": "{lvl * 1%}",
+            "at": { "x": 50, "y": "{100 - lvl / 2}" },
             "style": {
               "background-color": "water",
               "border-radius": "1.5mm",

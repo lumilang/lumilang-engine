@@ -563,12 +563,14 @@ static const char *const ENUM_WORDS[] = { "start", "center", "end", "space-betwe
                                           "display", "icon", "bogus" };
 static const char *const FUNCTIONS[] = { "cos", "sin", "min", "max", "clamp", "floor", "ceil", "round", "abs",
                                          "pow", "rand", "atan2", "hypot", "sqrt", "sign", "wrap", "map", "log10",
-                                         "tan", "asin", "acos" };
-static const int FUNCTION_ARGUMENTS[] = { 1, 1, 2, 2, 3, 1, 1, 1, 1, 2, 1, 2, 2, 1, 1, 2, 5, 1, 1, 1, 1 };
-static const char *const OPERATORS[] = { "+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">=" };
-static const char *const EDGE_NUMBERS[] = { "0", "-0", "1", "-1", "0.5", "2", "100", "360", "4095", "4096",
-                                            "4097", "65535", "65536", "2147483647", "2147483648", "-2147483649",
-                                            "16777217", "1e30", "-1e30", "1e308", "1e-30", "0.0001", "1e400" };
+                                         "tan", "asin", "acos", "fixed", "pad", "has" };
+static const int FUNCTION_ARGUMENTS[] = { 1, 1, 2, 2, 3, 1, 1, 1, 1, 2, 1, 2, 2, 1, 1, 2, 5, 1, 1, 1, 1, 2, 2, 1 };
+static const char *const OPERATORS[] = { "+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">=", "||", "&&" };
+/* 16 and 17: pad()'s width at and past its bound (VALUE_PAD_MAX); 16777217: the first integer a float cannot hold */
+static const char *const EDGE_NUMBERS[] = { "0", "-0", "1", "-1", "0.5", "2", "16", "17", "100", "360", "4095",
+                                            "4096", "4097", "65535", "65536", "2147483647", "2147483648",
+                                            "-2147483649", "16777217", "1e30", "-1e30", "3.5e38", "1e308", "1e-30",
+                                            "0.0001", "1e400" };
 
 static value_class_t class_of(const char *key)
 {
@@ -598,10 +600,11 @@ static const char *generate_name(const survey_t *survey)
     return PICK(OTHERS);
 }
 
-/* An expression from lumiexpr's grammar: SPEC's 21 functions, its operators, numbers with units, state names. */
+/* An expression from the value language (SPEC section 6): its functions, operators, `!`, quoted texts, numbers with
+ * units, state names. */
 static void expression_text(const survey_t *survey, writer_t *writer, int depth)
 {
-    size_t choice = depth <= 0 ? random_below(3) : random_below(8);
+    size_t choice = depth <= 0 ? random_below(3) : random_below(10);
     char number[48];
     switch (choice) {
     case 0: {
@@ -643,6 +646,16 @@ static void expression_text(const survey_t *survey, writer_t *writer, int depth)
         expression_text(survey, writer, depth - 1);
         write_bytes(writer, ")", 1);
         return;
+    case 7:
+        write_bytes(writer, "!", 1);
+        expression_text(survey, writer, depth - 1);
+        return;
+    case 8: {
+        static const char *const TEXTS[] = { "'on'", "'off'", "''", "'{x} mm'", "'a\\'b'" };
+        const char *text = PICK(TEXTS);
+        write_bytes(writer, text, strlen(text));
+        return;
+    }
     default: {
         const char *operator = PICK(OPERATORS);
         expression_text(survey, writer, depth - 1);
@@ -659,7 +672,11 @@ static value_t *generate_expression(const survey_t *survey, int depth)
     (void) depth;
     char text[1024];
     writer_t writer = { (uint8_t *) text, 0, sizeof text - 1 };
+    bool braced = random_percent(80);   /* a value string; else a bare `expr` */
+    const char *opening = random_percent(30) ? "at {" : "{";
+    if (braced) write_bytes(&writer, opening, strlen(opening));
     expression_text(survey, &writer, random_percent(10) ? 10 : 1 + (int) random_below(4));
+    if (braced) write_bytes(&writer, "}", 1);
     if (writer.length > writer.capacity) writer.length = 0;
     text[writer.length] = 0;
     return value_text(VALUE_STRING, text);

@@ -1,7 +1,7 @@
 {
   "lumilang": 1,
   "id": "ha_widgets_header",
-  "use": { "ha": "ha@3" },
+  "use": { "ha": "ha@4" },
   "root": {
     "type": "col",
     "padding": "1.5mm",
@@ -30,7 +30,7 @@
                 "name": "Kitchen",
                 "icon": "mdi:lightbulb",
                 "tone": "heat",
-                "note": { "expr": "kitchen.on == 1", "then": "64 %", "else": "Off" },
+                "note": "{kitchen.on == 1 ? '64 %' : 'Off'}",
                 "lit_fill": 20,
                 "lit_icon": "heat"
               },
@@ -78,7 +78,7 @@
       "id": "notice",
       "anchor": "center",
       "dismiss": "button",
-      "hidden": { "$": "alert.up", "eq": 0 },
+      "hidden": "{alert.up == 0}",
       "root": {
         "type": "col",
         "width": "fill",

@@ -14,6 +14,7 @@ import _common  # noqa: E402
 import _metal  # noqa: E402
 import _surfaces  # noqa: E402
 from _metal import length, placed  # noqa: E402
+from _values import calc, pick, read  # noqa: E402
 
 STATE = {"vol": 62, "vol_txt": "62%", "living": "21.5°"}
 LEVEL_TWO = ("fill-pattern", '"conic"')   # what an esp32c3 does not draw
@@ -44,7 +45,7 @@ def caption(text, at, color="fg"):
 
 
 def reading(source, at, color="fg", font="body"):
-    return {"type": "label", "text": {"$": source}, "at": list(at), "style": {"font": font, "color": color}}
+    return {"type": "label", "text": read(source), "at": list(at), "style": {"font": font, "color": color}}
 
 
 def screws(tones, tier):
@@ -84,12 +85,12 @@ def level_bar(centre, pane, across=24.0):
     """Ten cells on the glass in one `shapes` group, a cell lit while it is under `vol` (rounded to the nearest cell);
     an unlit cell is the glass's ink dimmed. In percent of a pane `pane` mm wide, the cells `across` mm of it."""
     pitch = across / SEGMENTS
-    cell = {"type": "box", "class": ["seg", {"expr": "lit > i", "else": "dim"}],
-            "at": {"x": {"expr": f"{round(100 * ((pane - across) / 2 + pitch / 2) / pane, 2)}"
-                                 f" + i * {round(100 * pitch / pane, 2)}"},
+    cell = {"type": "box", "class": ["seg", pick(calc("lit > i"), "", "dim")],
+            "at": {"x": calc(f"{round(100 * ((pane - across) / 2 + pitch / 2) / pane, 2)}"
+                                 f" + i * {round(100 * pitch / pane, 2)}"),
                    "y": 50}}
     return {"type": "shapes", "width": "100%", "height": "12%", "at": [50, centre],
-            "binding": {"lit": {"expr": f"clamp(floor((vol + 5) / {100 // SEGMENTS}), 0, {SEGMENTS})"}},
+            "binding": {"lit": calc(f"clamp(floor((vol + 5) / {100 // SEGMENTS}), 0, {SEGMENTS})")},
             "children": [{"type": "repeat", "count": SEGMENTS, "children": [cell]}]}
 
 

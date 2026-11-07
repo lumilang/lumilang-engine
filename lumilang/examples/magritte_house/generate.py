@@ -5,6 +5,7 @@ from os.path import dirname, realpath
 
 sys.path.append(dirname(dirname(realpath(__file__))))
 import _art  # noqa: E402
+from _values import Pick, calc, pick, read  # noqa: E402
 
 
 PXX, PXY = 4.8, 3.2
@@ -60,7 +61,7 @@ def group(gid, ch, hidden):
 
 def dev(view, cls):
     """Device paint in its own view, a quiet silhouette in the other."""
-    return [{"$": "view", "eq": view, "then": cls, "else": "quiet"}]
+    return [pick(read("view", eq=view), cls, "quiet")]
 
 
 # ------------------------------------------------------------------ palette
@@ -186,13 +187,13 @@ def flow(fid, path, key, cls, gate, heads):
     ch = []
     for w, hid in (("0.45mm", f"{key} >= 2"), ("0.9mm", f"({key} < 2) + ({key} >= 6)"),
                    ("1.4mm", f"{key} < 6")):
-        ch.append(line(path, "fl_" + cls, {"expr": hid}, {"stroke-width": w}))
+        ch.append(line(path, "fl_" + cls, calc(hid), {"stroke-width": w}))
     for end, hid in heads:
         if end == "end":
             ch.append(head(path[-1], seg_dir(path[-2], path[-1]), "hd_" + cls, hid))
         else:
             ch.append(head(path[0], seg_dir(path[1], path[0]), "hd_" + cls, hid))
-    return shapes(fid, ch, {"expr": gate})
+    return shapes(fid, ch, calc(gate))
 
 
 # ------------------------------------------------------------------ text helpers
@@ -322,8 +323,8 @@ stone = [
     poly([(71.5, 39.5), (75.5, 41.5), (82.5, 40.5), (86, 36), (81.5, 38), (74.5, 38.5)], dev(0, "stone_sh")),
     rect(75.5, 26, 80.5, 38.5, dev(0, "slot"), box=True),
 ]
-bat_fill = {"type": "box", "at": [78, {"expr": "38.5 - bat_pct * 0.0625"}], "width": "5%",
-            "height": {"expr": "bat_pct * 0.125 * 1%"}, "class": dev(0, "batfill")}
+bat_fill = {"type": "box", "at": [78, calc("38.5 - bat_pct * 0.0625")], "width": "5%",
+            "height": calc("bat_pct * 0.125 * 1%"), "class": dev(0, "batfill")}
 
 # car: a maroon saloon with a bowler hat left on its roof
 car = [
@@ -337,10 +338,10 @@ car = [
     poly([(84.6, 76.9), (84.9, 75), (86, 74.3), (87.1, 75), (87.4, 76.9)], dev(0, "hat")),
 ]
 cable = shapes("cable", [line([(72.6, 80), (73.4, 80), (73.4, 86.5), (74.4, 86.5)], "cable")],
-               {"expr": "ev_present * ev_plugged < 1"})
+               calc("ev_present * ev_plugged < 1"))
 nocar = [
     {"type": "box", "id": "bay", "class": "bay", "at": [86, 85.5], "width": "20%", "height": "12%",
-     "hidden": {"$": "ev_present", "eq": 1}, "children": [
+     "hidden": read("ev_present", eq=1), "children": [
          lab("No car", "cap_n", "nocar", at=[50, 50])]},
 ]
 
@@ -350,19 +351,19 @@ f_pv = flow("f_pv", [(42, 50), (50.5, 50), (50.5, 55.3)], "pv_kw", "e",
             "pv_kw < 0.05", [("end", None)])
 f_home = flow("f_home", [(48.8, 66), (45.3, 66)], "home_kw", "e", "home_kw < 0.05", [("end", None)])
 f_bat = flow("f_bat", [(53.5, 55.8), (53.5, 46.5), (70.8, 46.5), (70.8, 39.6)], "bat_kw", "e", "bat_kw < 0.05",
-             [("end", {"$": "bat_dir", "ne": 1}), ("start", {"$": "bat_dir", "eq": 1})])
+             [("end", read("bat_dir", ne=1)), ("start", read("bat_dir", eq=1))])
 f_grid = flow("f_grid", [(4.8, 68), (17.7, 68)], "grid_kw", "e", "grid_kw < 0.05",
-              [("end", {"$": "grid_dir", "ne": 1}), ("start", {"$": "grid_dir", "eq": 1})])
+              [("end", read("grid_dir", ne=1)), ("start", read("grid_dir", eq=1))])
 f_ev = flow("f_ev", [(44, 92.3), (44, 96.2), (71.2, 96.2), (71.2, 83.6)], "ev_kw", "e",
             "ev_present * ev_plugged * ev_kw < 0.05", [("end", None)])
 f_car = flow("f_car", [(72.6, 77.5), (73.9, 77.5), (73.9, 84.2), (74.9, 84.2)], "ev_kw", "e",
              "ev_present * ev_plugged * ev_kw < 0.05", [("end", None)])
 # bat_dir: 1 = charging (arrow into the stone). f_bat path runs inverter -> stone.
-f_bat["children"][-2]["hidden"] = {"$": "bat_dir", "ne": 1}   # end head (at stone) when charging
-f_bat["children"][-1]["hidden"] = {"$": "bat_dir", "eq": 1}   # start head (at inverter) when discharging
+f_bat["children"][-2]["hidden"] = read("bat_dir", ne=1)   # end head (at stone) when charging
+f_bat["children"][-1]["hidden"] = read("bat_dir", eq=1)   # start head (at inverter) when discharging
 # grid_dir: 1 = importing (arrow into the house); path runs meter -> house.
-f_grid["children"][-2]["hidden"] = {"$": "grid_dir", "ne": 1}
-f_grid["children"][-1]["hidden"] = {"$": "grid_dir", "eq": 1}
+f_grid["children"][-2]["hidden"] = read("grid_dir", ne=1)
+f_grid["children"][-1]["hidden"] = read("grid_dir", eq=1)
 
 solar_leader = shapes("sol_lead", [line([(31, 37.6), (31, 43.2)], "leader")])
 
@@ -380,24 +381,24 @@ energy_labels = [
                  lab(num("home_kw", 0, 99.9), "zval", "home"), lab("kW", "zcap")]},
              lab("Home", "zcap")]}]},
     {"type": "col", "id": "ev_rd", "at": [85, 69.5], "align": "center", "gap": 0,
-     "hidden": {"$": "ev_present", "eq": 0}, "children": [
+     "hidden": read("ev_present", eq=0), "children": [
          {"type": "row", "gap": "2mm", "align": "end", "children": [
-             vu("evkw", num("ev_kw", 0, 22), "kW", "n", {"expr": ev_on}),
+             vu("evkw", num("ev_kw", 0, 22), "kW", "n", calc(ev_on)),
              vu("evsoc", num("ev_soc", 0, 100, 1), "%", "n")]},
-         lab("Charging", "cap_n", "ev_chg", {"expr": ev_on}),
-         lab("Plugged in", "cap_n", "ev_idle", {"expr": "ev_present * ev_plugged * (ev_kw < 0.05) < 1"}),
-         lab("Not plugged in", "cap_n", "ev_unpl", {"expr": "ev_present * (ev_plugged < 1) < 1"})]},
+         lab("Charging", "cap_n", "ev_chg", calc(ev_on)),
+         lab("Plugged in", "cap_n", "ev_idle", calc("ev_present * ev_plugged * (ev_kw < 0.05) < 1")),
+         lab("Not plugged in", "cap_n", "ev_unpl", calc("ev_present * (ev_plugged < 1) < 1"))]},
     {"type": "col", "id": "ceci_car", "at": [83.5, 70.5], "align": "center", "gap": 0,
-     "hidden": {"$": "ev_present", "eq": 1},
+     "hidden": read("ev_present", eq=1),
      "children": [lab("Ceci n'est pas", "ceci_n"), lab("une voiture.", "ceci_n")]},
 ]
 
 hero_e = {"type": "box", "id": "hero_e", "at": [66.5, 8], "width": "65%", "height": "15%", "padding": 0,
-          "class": {"$": "grid_dir", "eq": 1, "then": "hero_bad", "else": "hero_ok"},
+          "class": pick(read("grid_dir", eq=1), "hero_bad", "hero_ok"),
           "children": [
               {"type": "col", "at": [24, 50], "align": "start", "gap": 0, "children": [
-                  lab({"$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting"}, "htit", "hero_word"),
-                  lab({"$": "grid_dir", "eq": 1, "then": "from the grid", "else": "to the grid"}, "hcap", "hero_sub")]},
+                  lab(pick(read("grid_dir", eq=1), "Importing", "Exporting"), "htit", "hero_word"),
+                  lab(pick(read("grid_dir", eq=1), "from the grid", "to the grid"), "hcap", "hero_sub")]},
               {"type": "row", "at": [72, 50], "gap": "0.8mm", "align": "end", "children": [
                   lab(num("grid_kw", 0, 99.9), "hnum", "grid"), lab("kW", "htit")]}]}
 
@@ -407,10 +408,10 @@ f_z2 = flow("f_z2", [(15.2, 82.5), (17.4, 82.5), (17.4, 68), (20.6, 68)], "hp_kw
 f_dhw = flow("f_dhw", [(11, 92.3), (11, 96.2), (52, 96.2), (52, 92.6)], "hp_kw", "h",
              "hp_on * dhw_on < 1", [("end", None)])
 warm = shapes("warm", [
-    rect(37.5, 64, 42.5, 72, "win_dim", {"$": "z2_on", "eq": 1}),
-    rect(37.5, 64, 42.5, 72, "win_warm", {"$": "z2_on", "eq": 0}),
-    rect(37.5, 79, 42.5, 92, "win_dim", {"$": "z1_on", "eq": 1}),
-    rect(37.5, 79, 42.5, 92, "win_warm", {"$": "z1_on", "eq": 0}),
+    rect(37.5, 64, 42.5, 72, "win_dim", read("z2_on", eq=1)),
+    rect(37.5, 64, 42.5, 72, "win_warm", read("z2_on", eq=0)),
+    rect(37.5, 79, 42.5, 92, "win_dim", read("z1_on", eq=1)),
+    rect(37.5, 79, 42.5, 92, "win_warm", read("z1_on", eq=0)),
     rect(39.7, 64, 40.3, 72, "mullion"), rect(39.7, 79, 40.3, 92, "mullion"),
 ])
 
@@ -419,7 +420,7 @@ def zone_plaque(zid, n, y, on_key, sp_key):
     return {"type": "box", "id": zid + "_pl", "class": "plaque", "at": [29, y], "width": "16%",
             "height": "13%", "padding": 0, "children": [
                 {"type": "col", "at": [50, 50], "align": "center", "gap": 0, "children": [
-                    lab({"$": on_key, "eq": 1, "then": f"Zone {n} heats", "else": f"Zone {n} idle"},
+                    lab(pick(read(on_key, eq=1), f"Zone {n} heats", f"Zone {n} idle"),
                         "zcap", zid + "_st"),
                     {"type": "row", "gap": "0.5mm", "align": "end", "children": [
                         lab("set", "zcap"), lab(num(sp_key, 5, 35), "zval", zid + "_sp"), lab("°C", "zcap")]}]}]}
@@ -449,7 +450,7 @@ heat_head = [zone_hero("z1t", 34, 66, "1", "z1_t"), zone_hero("z2t", 67, 99, "2"
 # ------------------------------------------------------------------ header
 def tab(tid, x0, x1, text, v):
     return {"type": "box", "id": tid, "at": [r2((x0 + x1) / 2), 7.8], "width": f"{x1 - x0}%", "height": "14%",
-            "padding": 0, "class": ["tab", {"$": "view", "eq": v, "then": "tab_on"}],
+            "padding": 0, "class": ["tab", pick(read("view", eq=v), "tab_on")],
             "on": {"tap": {"set": {"view": v}}},
             "children": [lab(text, "tabt", at=[50, 50])]}
 
@@ -467,15 +468,15 @@ root_children = [
     shapes("devs", inverter + tank + hp),
     shapes("garage", garage),
     shapes("stone", stone + [bat_fill]),
-    shapes("car", car, {"$": "ev_present", "eq": 0}),
+    shapes("car", car, read("ev_present", eq=0)),
     cable,
     *nocar,
     ceci,
     tab("tab_e", 1, 15, "Energy", 0),
     tab("tab_h", 16, 33, "Heat pump", 1),
     group("energy", [f_pv, f_home, f_bat, f_grid, f_ev, f_car, solar_leader, hero_e, *energy_labels],
-          {"$": "view", "ne": 0}),
-    group("heat", [warm, f_z1, f_z2, f_dhw, *heat_head, *heat_labels], {"$": "view", "ne": 1}),
+          read("view", ne=0)),
+    group("heat", [warm, f_z1, f_z2, f_dhw, *heat_head, *heat_labels], read("view", ne=1)),
 ]
 
 doc = {"lumilang": 1, "id": "magritte_house", "classes": CLASSES,
@@ -498,8 +499,8 @@ def walk(o):
         if o.get("type") == "polygon":
             c = o.get("class"); cs = c if isinstance(c, list) else [c]
             for x in cs:
-                if isinstance(x, str): used.add(x)
-                elif isinstance(x, dict): used.update(v for k, v in x.items() if k in ("then", "else"))
+                if isinstance(x, Pick): used.update((x.then, x.other))
+                elif isinstance(x, str): used.add(x)
         for v in o.values(): walk(v)
     elif isinstance(o, list):
         for v in o: walk(v)

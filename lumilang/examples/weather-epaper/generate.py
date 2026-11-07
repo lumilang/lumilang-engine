@@ -23,6 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import calc, read  # noqa: E402
 
 # HA's weather states in code order, 1..14: the forecast binding's `map` keeps a falsy 0 from reaching the document.
 CONDS = ["sunny", "clear-night", "partlycloudy", "cloudy", "fog", "rainy", "pouring",
@@ -41,7 +42,7 @@ def num(v):
 def size(v):
     """A shape's width or height in percent of its group: whole percents are a plain string, the rest an `expr`."""
     v = num(v)
-    return f"{int(v)}%" if v == int(v) and 1 <= v <= 100 else {"expr": f"{v}%"}
+    return f"{int(v)}%" if v == int(v) and 1 <= v <= 100 else calc(f"{v}%")
 
 
 def pts(ps):
@@ -117,7 +118,7 @@ class Pic:
         codes = sorted(codes)
         cv, lo, hi = self.cv, codes[0], codes[-1]
         if lo == hi:
-            return {"expr": f"{cv} != {lo}"}
+            return calc(f"{cv} != {lo}")
         terms = [f"({cv} < {lo})", f"({cv} > {hi})"]
         gap = [c for c in range(lo, hi + 1) if c not in codes]
         while gap:
@@ -125,7 +126,7 @@ class Pic:
             while gap and gap[0] == run[-1] + 1:
                 run.append(gap.pop(0))
             terms.append(f"({cv} == {run[0]})" if len(run) == 1 else f"({cv} > {run[0] - 1}) * ({cv} < {run[-1] + 1})")
-        return {"expr": " + ".join(terms) + " > 0"}
+        return calc(" + ".join(terms) + " > 0")
 
     def gate(self, codes, shapes):
         self.gates.append({"type": "shapes", "width": "100%", "height": "100%", "hidden": self.show(codes),
@@ -165,7 +166,7 @@ class Pic:
             "type": "polygon", "class": "pink", "at": [num(x), num(y)],
             "points": pts([(50 - t / 2, 50 - ray1), (50 + t / 2, 50 - ray1),
                            (50 + t / 2, 50 - ray0), (50 - t / 2, 50 - ray0)]),
-            "rotate": {"expr": "(i + 3*(i > 1))*45" if skip else "i*45"}}]}]
+            "rotate": calc("(i + 3*(i > 1))*45" if skip else "i*45")}]}]
         return rays + [self.disc("sunring", x, y, 2 * r + 2 * self.s)]
 
     def drops(self, xs, y0, length, t):
@@ -174,17 +175,17 @@ class Pic:
             # one drop drawn at the middle, its box moved to each place
             step = (xs[-1] - xs[0]) / (n - 1)
             drop = self.bar(50, y0 + length / 2, length, t, -18)
-            drop["at"] = {"x": {"expr": f"{num(xs[0])} + {num(step)}*i"}, "y": 50}
+            drop["at"] = {"x": calc(f"{num(xs[0])} + {num(step)}*i"), "y": 50}
             return [{"type": "repeat", "count": n, "children": [drop]}]
         return [self.bar(x, y0 + length / 2, length, t, -18) for x in xs]
 
     def flakes(self, xs, y, r, t):
         """An asterisk of three strokes at each x, one stroke turned into place."""
         stroke = self.poly("pink", [(50 - t / 2, 50 - r), (50 + t / 2, 50 - r), (50 + t / 2, 50 + r), (50 - t / 2, 50 + r)])
-        stroke["rotate"] = {"expr": "i*60"}
+        stroke["rotate"] = calc("i*60")
         if len(xs) == 1:
             return [{"type": "repeat", "count": 3, "children": [dict(stroke, at=[num(xs[0]), y])]}]
-        stroke["at"] = {"x": {"expr": f"{num(xs[0])} + {num((xs[-1] - xs[0]) / (len(xs) - 1))}*k"}, "y": y}
+        stroke["at"] = {"x": calc(f"{num(xs[0])} + {num((xs[-1] - xs[0]) / (len(xs) - 1))}*k"), "y": y}
         return [{"type": "repeat", "count": len(xs), "as": "k", "children": [
             {"type": "repeat", "count": 3, "children": [stroke]}]}]
 
@@ -211,7 +212,7 @@ def picture(cv, s):
     # a cloud over every kind of weather that falls; partly cloudy's is the cloudy cloud, lower and to the right
     y = 38 if cv == "code" else 36
     cl = c.cloud(50, y, 0.8)
-    cl[0]["at"] = {"x": {"expr": f"50 + 10*({cv} == {PARTLY})"}, "y": {"expr": f"50 + {62 - y}*({cv} == {PARTLY})"}}
+    cl[0]["at"] = {"x": calc(f"50 + 10*({cv} == {PARTLY})"), "y": calc(f"50 + {62 - y}*({cv} == {PARTLY})")}
     c.gate([PARTLY, FOG, RAIN, POUR, STORM, STORMRAIN, SNOW, SLEET, HAIL], cl)
     c.gate([FOG], [c.pill("ink", 46 + (w - 56) * 0.3, y, w, t * 1.1) for y, w in ((66, 62), (77, 50), (88, 60))])
     c.gate([RAIN], c.drops((30, 50, 70), 64, 24, t))
@@ -270,26 +271,25 @@ def chart(gid, wide, hidden):
 
         def hours(side):
             k, off = "ab"[side], side * HALF
-            x = {"expr": f"(i + {num(off + 0.5)})*{num(step)}"}
-            seg = {"type": "box", "class": "sq", "at": {"x": x, "y": {"expr": "4 + p*0.5"}},
-                   "width": size(step + 0.1), "height": {"expr": "2.5*1%"}, "hidden": {"expr": "h < 1"}}
-            join = {"type": "box", "class": "sq", "at": {"x": {"expr": f"(i + {off})*{num(step)}"}, "y": {
-                "expr": "4 + p*0.5 + j*0.25"}}, "width": size(0.7), "height": {"expr": "(max(j, -j)*0.5 + 2.5)*1%"},
-                "hidden": {"expr": "j == 0"}}
-            bar = {"type": "box", "class": "sq", "at": {"x": x, "y": {"expr": "100 - r*0.17"}},
-                   "width": size(step * 0.6), "height": {"expr": "r*0.34*1%"}, "hidden": {"expr": "w < 1"}}
-            paper = {"type": "box", "class": "paper_sq", "at": {"x": x, "y": {"expr": "100 - r*0.17 + 1.25"}},
-                     "width": size(step * 0.6 - 1.2), "height": {"expr": "max(r*0.34 - 2.5, 0)*1%"},
-                     "hidden": {"expr": "w != 1"}}
+            x = calc(f"(i + {num(off + 0.5)})*{num(step)}")
+            seg = {"type": "box", "class": "sq", "at": {"x": x, "y": calc("4 + p*0.5")},
+                   "width": size(step + 0.1), "height": calc("2.5*1%"), "hidden": calc("h < 1")}
+            join = {"type": "box", "class": "sq", "at": {"x": calc(f"(i + {off})*{num(step)}"), "y": calc("4 + p*0.5 + j*0.25")}, "width": size(0.7), "height": calc("(max(j, -j)*0.5 + 2.5)*1%"),
+                "hidden": calc("j == 0")}
+            bar = {"type": "box", "class": "sq", "at": {"x": x, "y": calc("100 - r*0.17")},
+                   "width": size(step * 0.6), "height": calc("r*0.34*1%"), "hidden": calc("w < 1")}
+            paper = {"type": "box", "class": "paper_sq", "at": {"x": x, "y": calc("100 - r*0.17 + 1.25")},
+                     "width": size(step * 0.6 - 1.2), "height": calc("max(r*0.34 - 2.5, 0)*1%"),
+                     "hidden": calc("w != 1")}
             # a dotted 1 mm/h line behind the bars; `hmark` is that amount's bar height, so a storm's scale squeezes it onto the baseline and hides it
-            dash = {"type": "box", "class": "sq", "at": {"x": x, "y": {"expr": "100 - hmark*0.34"}}, "width": size(step * 0.3),
-                    "height": {"expr": "1*1%"}, "hidden": {"expr": "hmark < 8"}}
+            dash = {"type": "box", "class": "sq", "at": {"x": x, "y": calc("100 - hmark*0.34")}, "width": size(step * 0.3),
+                    "height": calc("1*1%"), "hidden": calc("hmark < 8")}
             return {"type": "repeat", "count": HALF, "binding": {
                 "p": {"$": f"hp_{k}"}, "j": {"$": f"hj_{k}"}, "h": {"$": f"hh_{k}"}, "r": {"$": f"hr_{k}"},
                 "w": {"$": f"hw_{k}"}}, "children": ([dash] if wide else []) + [seg, join, bar, paper]}
 
-        base = {"type": "box", "class": "sq", "at": [50, 98.4], "width": "100%", "height": {"expr": "1.6*1%"}}
-        div = {"type": "box", "class": "sq", "at": [50, 62], "width": "100%", "height": {"expr": "1.6*1%"}}
+        base = {"type": "box", "class": "sq", "at": [50, 98.4], "width": "100%", "height": calc("1.6*1%")}
+        div = {"type": "box", "class": "sq", "at": [50, 62], "width": "100%", "height": calc("1.6*1%")}
         return {"type": "shapes", "id": f"{gid}_h", "width": f"{num(half * 2)}mm", "height": f"{h}mm",
                 "children": [div, base, hours(0), hours(1)]}
 
@@ -302,7 +302,7 @@ def chart(gid, wide, hidden):
         def side(half_name, off):
             return {"type": "repeat", "count": HALF, "binding": {"t": {"$": f"ht_{half_name}"}}, "children": [
                 {"type": "label", "class": ["cell", "tick"], "width": f"{num(half / 3)}mm",
-                 "at": {"x": {"expr": f"(i + {off + 0.5})*{num(scale)}"}, "y": 50}, "text": {"$": "t"}}]}
+                 "at": {"x": calc(f"(i + {off + 0.5})*{num(scale)}"), "y": 50}, "text": read("t")}]}
         return {"type": "box", "width": f"{num(2 * half + pad)}mm", "height": "4.5mm", "children": [
             side("a", 0), side("b", HALF)]}
 
@@ -311,20 +311,20 @@ def chart(gid, wide, hidden):
     return {
         "type": "col", "id": gid, "width": f"{w}mm", "gap": "0.5mm", "hidden": hidden, "children": [
             {"type": "row", "width": "fill", "gap": "2mm", "children": [
-                {"type": "label", "class": ["small", "left"], "text": {"$": "htitle"}},
-                {"type": "label", "class": ["small", "right"], "text": {"$": "htotal"}},
-                {"type": "label", "class": ["small", "right"], "text": {"$": "hchance"}}]},
+                {"type": "label", "class": ["small", "left"], "text": read("htitle")},
+                {"type": "label", "class": ["small", "right"], "text": read("htotal")},
+                {"type": "label", "class": ["small", "right"], "text": read("hchance")}]},
             {"type": "row", "width": "fill", "gap": 0, "align": "start", "children": [
                 {"type": "col", "width": f"{ax}mm", "height": f"{h}mm", "justify": "space-between", "children": [
                     {"type": "col", "width": "fill", "height": f"{num(h * 0.62)}mm", "justify": "space-between", "children": [
-                        {"type": "label", "class": ["small", "right"], "width": "fill", "text": {"$": "htop"}},
-                        {"type": "label", "class": ["small", "right"], "width": "fill", "text": {"$": "hbot"}}]},
+                        {"type": "label", "class": ["small", "right"], "width": "fill", "text": read("htop")},
+                        {"type": "label", "class": ["small", "right"], "width": "fill", "text": read("hbot")}]},
                     # the rain band's axis: the full-scale amount with its unit at the top, the 1 mm/h line's mark; the integration scales in millimetres an hour whatever the house's unit
                     {"type": "box", "width": "fill", "height": f"{num(h * 0.38)}mm", "children": [
                         {"type": "label", "class": ["small", "right"], "width": "fill", "at": {"x": 50, "y": 16 if wide else 50},
-                         "text": {"$": "hscale"}}] + ([
-                        {"type": "label", "class": ["small", "right"], "width": "fill", "at": {"x": 50, "y": {"expr": "min((100 - hmark*0.34 - 62)/0.38, 78)"}},
-                         "text": "1", "hidden": {"expr": "hmark < 8"}}] if wide else [])}]},
+                         "text": read("hscale")}] + ([
+                        {"type": "label", "class": ["small", "right"], "width": "fill", "at": {"x": 50, "y": calc("min((100 - hmark*0.34 - 62)/0.38, 78)")},
+                         "text": "1", "hidden": calc("hmark < 8")}] if wide else [])}]},
                 group()]},
             {"type": "row", "width": "fill", "gap": 0, "children": [spacer, ticks()]},
         ]}
@@ -347,13 +347,13 @@ def build_doc():
         return {"type": "row", "id": gid, "width": f"{CELL[0] * 5}mm", "gap": 0, "when": {
             "wide": {"width": f"{CELL[1] * 5}mm"}}, "children": [{
                 "type": "repeat", "count": 5, "binding": {"t": {"$": text}}, "children": [
-                    {"type": "label", "class": ["cell", cls], "text": {"$": "t"},
+                    {"type": "label", "class": ["cell", cls], "text": read("t"),
                      **({"when": {"wide": {"class": ["cell", wide_cls]}}} if wide_cls else {})}]}]}
 
-    day = chart("day", 0, {"expr": "view < 1"}) | {"when": {"wide": {"hidden": True}}}
+    day = chart("day", 0, calc("view < 1")) | {"when": {"wide": {"hidden": True}}}
     day_wide = chart("day_wide", 1, True) | {"when": {"wide": {"hidden": False}}}
     strip = {"type": "col", "id": "strip", "width": "hug", "gap": "0.5mm", "align": "center",
-             "hidden": {"expr": "view > 0"}, "when": {"wide": {"hidden": False}}, "children": [
+             "hidden": calc("view > 0"), "when": {"wide": {"hidden": False}}, "children": [
         cells("days", "tick", "days_row", "word"),  # day names: body, title on the wide panel
         strip_art,
         cells("his", "word", "his_row"),
@@ -371,16 +371,16 @@ def build_doc():
                     {"type": "col", "width": "46mm", "gap": "0.5mm", "justify": "center", "when": {
                         "wide": {"width": "44mm"}}, "children": [
                         {"type": "label", "id": "temp", "class": "cell", "style": {"font": "display"},
-                         "text": {"$": "temp"}},
-                        {"type": "label", "id": "word", "class": ["cell", "word"], "text": {"$": "word"}},
-                        {"type": "label", "id": "place", "class": ["cell", "small"], "text": {"$": "place"}},
-                        {"type": "label", "id": "detail", "class": ["cell", "small"], "text": {"$": "detail"}},
+                         "text": read("temp")},
+                        {"type": "label", "id": "word", "class": ["cell", "word"], "text": read("word")},
+                        {"type": "label", "id": "place", "class": ["cell", "small"], "text": read("place")},
+                        {"type": "label", "id": "detail", "class": ["cell", "small"], "text": read("detail")},
                     ]},
                     day_wide,
                 ]},
                 {"type": "col", "id": "slot", "width": "fill", "align": "center", "padding": "1.5mm",
                  "when": {"wide": {"padding": "2mm"}},
-                 "on": {"tap": {"set": {"view": {"expr": "view > 0 ? 0 : 1"}}}},
+                 "on": {"tap": {"set": {"view": calc("view > 0 ? 0 : 1")}}},
                  "while": [{"state": "pressed", "background-color": "fg", "color": "bg"}], "children": [strip, day]},
             ],
         },

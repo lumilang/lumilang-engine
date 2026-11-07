@@ -16,6 +16,7 @@ import sys
 EXAMPLES = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(EXAMPLES))
 from _common import knob_drag, main  # noqa: E402
+import _values as fv  # noqa: E402
 
 CIRCLE = 256
 ROUND_HIDE = {"round": {"hidden": True}}
@@ -95,7 +96,7 @@ def contact(radius=CIRCLE):
 
 
 def flip(key):
-    return {"set": {key: {"expr": f"1 - {key}"}}, "emit": key}
+    return {"set": {key: fv.calc(f"1 - {key}")}, "emit": key}
 
 
 BTN = sizes("9mm", "8mm", "14mm", "12mm")
@@ -116,12 +117,12 @@ def push_dome():
 
 def lamp_key():
     """A jewel lamp in a chrome bezel: unlit a smoked amber lens with a glint, lit amber with a glow ring."""
-    lit = {"$": "on", "eq": 1}
+    lit = fv.read("on", eq=1)
     knob_group = group([disc(92, (53, 56), **SHADOW),
-               {"type": "box", "width": "100%", "height": "100%", "class": {**lit, "then": "glow_on", "else": "clear"}},
+               {"type": "box", "width": "100%", "height": "100%", "class": fv.pick(lit, "glow_on", "clear")},
                disc(88, **ALU, **{"border-width": 1}, **{"border-color": ALU_EDGE}), disc(72, **{"background-color": WELL}),
-               {"type": "box", "width": "62%", "height": "62%", "at": [50, 50], "class": {**lit, "then": "lens_on", "else": "lens_off"}},
-               {"type": "box", "width": "22%", "height": "10%", "at": [42, 32], "class": {**lit, "then": "spec_on", "else": "spec_off"}}])
+               {"type": "box", "width": "62%", "height": "62%", "at": [50, 50], "class": fv.pick(lit, "lens_on", "lens_off")},
+               {"type": "box", "width": "22%", "height": "10%", "at": [42, 32], "class": fv.pick(lit, "spec_on", "spec_off")}])
     classes = {
         "glow_on": {"border-radius": CIRCLE, "background-color": "#ffb23e", "background-opacity": 40},
         "clear": {"border-radius": CIRCLE, "background-opacity": 0},
@@ -139,15 +140,15 @@ LEVER = {"t": {"expr": "on", "ease": {"duration": 120}}}
 
 def bat_lever(base=50):
     """A chrome bat-handle lever through its pivot, read from the group's eased `t` (LEVER): up at 1, turned 180 degrees at 0."""
-    turn = {"expr": "180 - t * 180"}
+    turn = fv.calc("180 - t * 180")
     ys = (f"{base + 32} - t * 64", f"{base + 38} - t * 64")
     return [{"type": "box", "width": "16%", "height": "10%", "style": {"border-radius": CIRCLE, **SHADOW, "background-opacity": 35},
-             "at": {"x": 54, "y": {"expr": ys[1]}}},
+             "at": {"x": 54, "y": fv.calc(ys[1])}},
             poly([[46, base], [54, base], [56, base - 30], [44, base - 30]], rotate=turn,
                  style={"fill-color": "#d9d8d3", "stroke-color": ALU_EDGE, "stroke-width": 1}),
             {"type": "box", "width": "18%", "height": "18%", "style": {"border-radius": CIRCLE, **ALU,
                                                                     "border-width": 1, "border-color": ALU_EDGE},
-             "at": {"x": 50, "y": {"expr": ys[0]}}}]
+             "at": {"x": 50, "y": fv.calc(ys[0])}}]
 
 
 def bat_toggle():
@@ -160,12 +161,12 @@ def bat_toggle():
 
 def rocker_switch():
     """A black rocker in its bezel: the pressed-in half is flat and dark, the raised half carries the ramp and casts onto the crease."""
-    on = {"$": "on", "eq": 1}
+    on = fv.read("on", eq=1)
     switch_group = group([box("74%", "100%", (52, 52), **{"border-radius": "1.2mm"}, **SHADOW),
                box("74%", "100%", **{"border-radius": "1.2mm"}, **{"background-color": WELL}, **{"border-width": 1}, **{"border-color": RIM}),
-               {"type": "box", "width": "60%", "height": "44%", "at": [50, 28], "class": {**on, "then": "sunk", "else": "raised"}},
-               {"type": "box", "width": "60%", "height": "44%", "at": [50, 72], "class": {**on, "then": "raised", "else": "sunk"}},
-               {"type": "box", "width": "60%", "height": "6%", "at": {"x": 50, "y": {"expr": "on ? 47 : 53"}},
+               {"type": "box", "width": "60%", "height": "44%", "at": [50, 28], "class": fv.pick(on, "sunk", "raised")},
+               {"type": "box", "width": "60%", "height": "44%", "at": [50, 72], "class": fv.pick(on, "raised", "sunk")},
+               {"type": "box", "width": "60%", "height": "6%", "at": {"x": 50, "y": fv.calc("on ? 47 : 53")},
                 "style": {**SHADOW, "background-opacity": 55}},
                box("6%", "18%", (50, 28), **{"background-color": PRINT}, **{"border-radius": CIRCLE}),
                box("18%", "18%", (50, 72), **{"border-radius": CIRCLE}, **{"background-opacity": 0}, **{"border-width": 2}, **{"border-color": PRINT})])
@@ -185,16 +186,16 @@ def guard_switch():
                     box("84%", "62%", (50, 69), **{"border-radius": "1.2mm"}, **{"background-color": "#c4362c"}, **{"background-opacity": 60},
                         **{"border-width": 2}, **{"border-color": "#8e211b"}),
                     box("70%", "4%", (50, 46), **{"border-radius": CIRCLE}, **{"background-color": "#ffffff"}, **{"background-opacity": 35}), hinge],
-                   hidden={"$": "open", "eq": 1})
+                   hidden=fv.read("open", eq=1))
     opened = group([box("84%", "30%", (50, 18), **{"border-radius": "1.2mm"}, **{"background-color": "#c4362c"}, **{"background-opacity": 85},
-                        **{"border-width": 2}, **{"border-color": "#8e211b"}), hinge], hidden={"$": "open", "ne": 1})
+                        **{"border-width": 2}, **{"border-color": "#8e211b"}), hinge], hidden=fv.read("open", ne=1))
     pressed = contact("1.2mm")
     lift = {"type": "box", "id": "lift", "width": "100%", "height": "100%", "at": [50, 50], "style": pressed,
-            "hidden": {"$": "open", "eq": 1}, "on": {"tap": {"set": {"open": 1}, "emit": "open"}}}
+            "hidden": fv.read("open", eq=1), "on": {"tap": {"set": {"open": 1}, "emit": "open"}}}
     shut = {"type": "box", "id": "shut", "width": "100%", "height": "38%", "at": [50, 19], "style": pressed,
-            "hidden": {"$": "open", "ne": 1}, "on": {"tap": {"set": {"open": 0}, "emit": "open"}}}
+            "hidden": fv.read("open", ne=1), "on": {"tap": {"set": {"open": 0}, "emit": "open"}}}
     lever = {"type": "box", "id": "lever", "width": "100%", "height": "58%", "at": [50, 71], "style": pressed,
-             "hidden": {"$": "open", "ne": 1}, "on": {"tap": flip("on")}}
+             "hidden": fv.read("open", ne=1), "on": {"tap": flip("on")}}
     return {"root": {"type": "box", "padding": 0, "style": sizes("12mm", "10mm", "13mm", h=("19mm", "17mm", "20mm", None)),
                      "children": [switch_group, closed, opened, lift, shut, lever]}}
 
@@ -219,9 +220,9 @@ SEL_FROM, SEL_SPAN = 150, 80
 
 def selector():
     """A black chicken-head pointer on an aluminium skirt over four detents; the legends stay put, the head turns."""
-    turn = {"expr": "a"}
+    turn = fv.calc("a")
     marks = {"type": "repeat", "count": 4, "children": [
-        box("6%", "6%", {"radius": 33, "angle": {"expr": f"{SEL_FROM} + i * {SEL_SPAN}"}}, **{"border-radius": CIRCLE}, **{"background-color": "muted"})]}
+        box("6%", "6%", {"radius": 33, "angle": fv.calc(f"{SEL_FROM} + i * {SEL_SPAN}")}, **{"border-radius": CIRCLE}, **{"background-color": "muted"})]}
     head = poly([[50, 22], [57, 36], [57, 64], [54, 76], [46, 76], [43, 64], [43, 36]], rotate=turn,
                 style={"fill-color": "#2a2927", "stroke-color": "#62615c", "stroke-width": 1})
     index = poly([[49, 25], [51, 25], [51, 44], [49, 44]], rotate=turn, style={"fill-color": PRINT})
@@ -242,7 +243,7 @@ def knob():
     deg = "v * 3 - 150"
     switch_group = group([disc(86, (53, 56), **SHADOW), disc(84, **BLACK, **{"border-width": 1}, **{"border-color": "#6a6965"}),
                disc(62, **ALU, **{"border-width": 1}, **{"border-color": RIM}),
-               {"type": "line", "points": [[50, 21], [50, 36]], "rotate": {"expr": deg},
+               {"type": "line", "points": [[50, 21], [50, 36]], "rotate": fv.calc(deg),
                 "style": {"stroke-color": INK, "stroke-width": "0.5mm"}}])
     scale = {"type": "line", "width": "100%", "height": "100%", "at": [50, 50], "style": {"stroke-color": "muted", "stroke-width": 1},
              "ticks": {"count": 11, "from": 120, "to": 60, "inner": 46, "outer": 50}}
@@ -253,11 +254,11 @@ def knob():
 
 def fader():
     """A black cap with a white line on a slot, 0..100; the padding is half the cap so its centre reaches both ends."""
-    y = {"expr": "100 - f"}
+    y = fv.calc("100 - f")
     slider_group = group([box("10%", "100%", **{"border-radius": CIRCLE}, **{"background-color": WELL}, **{"border-width": 1}, **{"border-color": RIM}),
-               box("70%", "6mm", {"x": 53, "y": {"expr": "min(100, 101.5 - f)"}}, **{"border-radius": "0.8mm"}, **SHADOW),
+               box("70%", "6mm", {"x": 53, "y": fv.calc("min(100, 101.5 - f)")}, **{"border-radius": "0.8mm"}, **SHADOW),
                box("70%", "6mm", {"x": 50, "y": y}, **{"border-radius": "0.8mm"}, **BLACK, **EDGE)]
-              + [box("56%", 1, {"x": 50, "y": {"expr": f"100 - f + {dy}"}}, **{"background-color": "#121211"}) for dy in (-3, 3)]
+              + [box("56%", 1, {"x": 50, "y": fv.calc(f"100 - f + {dy}")}, **{"background-color": "#121211"}) for dy in (-3, 3)]
               + [box("70%", "0.5mm", {"x": 50, "y": y}, **{"background-color": PRINT})], binding={"f": {"expr": "v", "ease": {}}})
     marks = {"type": "scale", "width": "100%", "height": "100%", "at": [50, 50],
              "style": {"scale-color": "muted", "scale-width": 1, "scale-tick-length": "1mm"},
@@ -343,9 +344,9 @@ def compass_dial():
     """A black heading card that turns under a fixed lubber mark: 36 ticks in one group, the four points as labels."""
     card = group(bezel({"background-color": "#1c1b1a"}) + [
         *({"type": "repeat", "count": 12, "children": [
-            {"type": "line", "points": [[50, 11], [50, 14 + 3 * (index == 0)]], "rotate": {"expr": f"i * 30 + {index * 10} - h"},
+            {"type": "line", "points": [[50, 11], [50, 14 + 3 * (index == 0)]], "rotate": fv.calc(f"i * 30 + {index * 10} - h"),
              "style": {"stroke-color": PRINT, "stroke-width": 1}}]} for index in range(3)),
-        poly([[50, 18], [53, 25], [47, 25]], rotate={"expr": "-h"}, style={"fill-color": "#de4a3f"}),
+        poly([[50, 18], [53, 25], [47, 25]], rotate=fv.calc("-h"), style={"fill-color": "#de4a3f"}),
         poly([[50, 9], [53, 15], [47, 15]], style={"fill-color": "#ffb23e"})],
         binding={"h": {"expr": "value", "ease": {}}})
     points = [{"type": "label", "text": t, "at": {"radius": 27, "angle": {"expr": f"{k * 90 - 90} - value", "ease": {}}},
@@ -372,13 +373,13 @@ def seg_display():
     """Three amber seven-segment digits and a point behind black glass, 0.0..99.9: each digit computed once, each segment lit by a product over it."""
     cw = 100 / (DIGITS + 0.4)
     segs = [poly([[round((x * 0.9 + 0.5) * cw / 10 + k * cw + cw * 0.2, 2), round(y * 100 / 18 * 0.8 + 10, 2)] for x, y in pts],
-                 **{"class": {"expr": lit.replace("d", f"d{k}"), "then": "seg_on", "else": "seg_off"}})
+                 **{"class": fv.pick(fv.calc(lit.replace("d", f"d{k}")), "seg_on", "seg_off")})
             for k in range(DIGITS) for pts, lit in SEG.values()]
     panel_group = group([box("100%", "100%", **{"border-radius": "1mm"}, **BLACK, **{"border-width": 1}, **{"border-color": "#6a6965"}),
                box("94%", "86%", **{"border-radius": "0.6mm"}, **{"background-color": "#0f0e0d"})]
               + segs + [box("3%", "5%", (round(cw * (DIGITS - 1) + cw * 0.18, 2), 84), **{"border-radius": CIRCLE}, **{"background-color": "#ffab2e"}),
                         box("90%", "24%", (50, 22), **{"border-radius": "0.6mm"}, **{"background-color": "#ffffff"}, **{"background-opacity": 7})],
-              binding={f"d{k}": {"expr": f"floor(clamp(value, 0, 99.9) * 10 / {10 ** (DIGITS - 1 - k)}) % 10"} for k in range(DIGITS)})
+              binding={f"d{k}": fv.calc(f"floor(clamp(value, 0, 99.9) * 10 / {10 ** (DIGITS - 1 - k)}) % 10") for k in range(DIGITS)})
     classes = {"seg_on": {"fill-color": "#ffab2e"}, "seg_off": {"fill-color": "#2a1f16"}}
     return {"params": {"value": 0}, "classes": classes,
             "root": {"type": "box", "padding": 0, "style": sizes("20mm", "16mm", "34mm", h=("9mm", "8mm", "15mm", None)), "children": [panel_group]}}

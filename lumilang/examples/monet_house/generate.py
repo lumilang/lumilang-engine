@@ -12,6 +12,7 @@ from os.path import dirname, realpath
 
 sys.path.append(dirname(dirname(realpath(__file__))))
 import _art  # noqa: E402
+from _values import Val, calc, pick, read  # noqa: E402
 
 
 W, H = 480, 320          # base board for arrowhead geometry
@@ -96,7 +97,7 @@ def line(pts, color, width=None, cls=None, hidden=None):
     return fix_cls(box_node, "stroke", color, ["stroke-color"])
 
 def sil_if(view):  # silhouette class when the other view is up
-    return {"$": "view", "eq": view, "then": "sil"}
+    return pick(read("view", eq=view), "sil")
 
 def arrowhead(p_from, p_to, color, size=9, hidden=None):
     # triangle at p_to pointing away from p_from, built in px on the base board
@@ -110,21 +111,21 @@ def arrowhead(p_from, p_to, color, size=9, hidden=None):
     return poly(pts, color, hidden=hidden)
 
 def thick(key):
-    return ["f1", {"$": key, "ge": 2, "then": "f2"}, {"$": key, "gt": 6, "then": "f3"}]
+    return ["f1", pick(read(key, ge=2), "f2"), pick(read(key, gt=6), "f3")]
 
 def flow(pts, key, color, hide_expr, fwd_hidden=None, back_hidden=None):
     """A flow line with arrowheads; fwd arrow at the end, optional back arrow at the start."""
     out = [line(pts, color, cls=thick(key), hidden=hide_expr)]
     def comb(h):
         if h is None: return hide_expr
-        return {"expr": f"({h_expr(hide_expr)}) + ({h}) > 0"}
+        return calc(f"({h_expr(hide_expr)}) + ({h}) > 0")
     out.append(arrowhead(pts[-2], pts[-1], color, hidden=comb(fwd_hidden)))
     if back_hidden is not None:
         out.append(arrowhead(pts[1], pts[0], color, hidden=comb(back_hidden)))
     return out
 
 def h_expr(h):
-    return h["expr"]
+    return h.expr
 
 # ---------------------------------------------------------------- backdrop
 def soft(n, xr, yr, wr, hr, cols, opr=(30, 60), rad=12):
@@ -194,7 +195,7 @@ bridge += soft(12, (4, 32), (76, 85), (2, 5), (2, 4), [P["lilac"], "#a690d0", P[
 # ---------------------------------------------------------------- devices (silhouette in the other view)
 E, Hv = 1, 0   # sil_if(E): silhouette when view==1 (energy devices); sil_if(Hv): when view==0
 def sil(view): return sil_if(view)
-def sill(view): return {"$": "view", "eq": view, "then": "sil_l"}
+def sill(view): return pick(read("view", eq=view), "sil_l")
 
 house = []
 # Giverny pink house: two floors, green shutters
@@ -229,7 +230,7 @@ garage = [poly([(72, 38), (98, 38), (99, 44), (71, 44)], P["roof"], cls=[sil(E)]
           box(87, 56, 15, 14, "#7e7290", rad=0, cls=[sil(E)]),
           box(87, 50, 15, 1, P["shutter"], rad=0, cls=[sil(E)])]
 wallbox = [box(76, 54, 3, 7, "#f6f1e8", rad=2, cls=[sil(E)]), box(76, 53, 1, 2, P["flow_bat"], rad=0, cls=[sil(E)])]
-car_hidden = {"$": "ev_present", "eq": 0}
+car_hidden = read("ev_present", eq=0)
 car = [
     poly([(77, 77), (78, 71), (82, 70), (85, 66), (92, 66), (95, 70), (98, 71), (98.5, 77)], "#5d74b0", cls=[sil(E)], hidden=car_hidden),
     poly([(85.8, 70), (87.5, 67.3), (91.5, 67.3), (93.6, 70)], "#d9e6f2", cls=[sil(E)], hidden=car_hidden),
@@ -237,23 +238,23 @@ car = [
     box(93.5, 77.5, 14, 14, "#2d2840", rad=7, cls=[sil(E)], hidden=car_hidden, pxsize=True),
 ]
 cable = [line([(76, 57.5), (76, 66), (77.5, 73)], "#2d2840", 2, cls=[sill(E)],
-              hidden={"expr": "ev_present * ev_plugged == 0"})]
+              hidden=calc("ev_present * ev_plugged == 0"))]
 nocar = [{"type": "box", "at": [87.5, 72], "width": "22%", "height": "12%",
           "style": {"background-color": "#000000", "background-opacity": 0, "border-color": "#8c80a0", "border-width": 2, "border-radius": 4, "opacity": 80},
-          "hidden": {"$": "ev_present", "eq": 1}}]
+          "hidden": read("ev_present", eq=1)}]
 
 heatpump = [box(68, 59.5, 5, 7, "#f2ece0", rad=2, cls=[sil(Hv)]),
             box(68, 59.5, 18, 18, "#9fb8c8", rad=9, cls=[sil(Hv)], pxsize=True)]
 tank = [box(61, 58, 3, 7, "#f3f0ea", rad=4, cls=[sil(Hv)])]
 # zone tints (heat view only)
-zones = [box(51, 42.3, 26, 13, "#f4a27a", op=45, rad=0, hidden={"expr": "(view != 1) + (z2_on == 0) > 0"}),
-         box(51, 55.5, 26, 13, "#f4a27a", op=45, rad=0, hidden={"expr": "(view != 1) + (z1_on == 0) > 0"})]
+zones = [box(51, 42.3, 26, 13, "#f4a27a", op=45, rad=0, hidden=calc("(view != 1) + (z2_on == 0) > 0")),
+         box(51, 55.5, 26, 13, "#f4a27a", op=45, rad=0, hidden=calc("(view != 1) + (z1_on == 0) > 0"))]
 
 # ---------------------------------------------------------------- flows
-ev0 = {"expr": "view != 0"}
-def V0(e): return {"expr": f"(view != 0) + ({e}) > 0"}
-def V1(e): return {"expr": f"(view != 1) + ({e}) > 0"}
-eflows = [line([(24.5, 65.2), (26, 62.6)], "#8c80a0", 1, hidden={"expr": "view != 0"})]
+ev0 = calc("view != 0")
+def V0(e): return calc(f"(view != 0) + ({e}) > 0")
+def V1(e): return calc(f"(view != 1) + ({e}) > 0")
+eflows = [line([(24.5, 65.2), (26, 62.6)], "#8c80a0", 1, hidden=calc("view != 0"))]
 eflows += flow([(44, 33.8), (30.8, 42.5)], "pv_kw", P["flow_pv"], V0("pv_kw <= 0"))
 eflows += flow([(30.5, 47), (37.6, 47)], "inv_kw", P["flow_home"], V0("inv_kw <= 0"))
 # battery: bat_dir 1 = charging (inverter -> battery)
@@ -269,7 +270,7 @@ hflows += flow([(67, 56.4), (67, 52.5), (57, 52.5)], "hp_kw", P["flow_heat"], V1
 hflows += flow([(69.5, 56.4), (69.5, 42), (60, 42)], "hp_kw", P["flow_heat"], V1("z2_on * hp_on == 0"))
 # idle heat lines (thin, pale) so the plumbing is always visible in heat view
 for pts in ([(65.4, 60.5), (62.8, 60.5)], [(67, 56.4), (67, 52.5), (57, 52.5)], [(69.5, 56.4), (69.5, 42), (60, 42)]):
-    hflows.insert(0, line(pts, "#c9b8b0", 2, hidden={"expr": "view != 1"}))
+    hflows.insert(0, line(pts, "#c9b8b0", 2, hidden=calc("view != 1")))
 
 # ---------------------------------------------------------------- readings (tags)
 def num(key, mx=99.9, step=0.1):
@@ -280,7 +281,7 @@ def tag(tid, x, y, parts):
     for p in parts:
         if isinstance(p, tuple):
             kind, val = p
-            kids.append({"type": "label", "class": "tv" if kind == "v" else "tu", "text": val} | ({"id": f"{tid}_{len(kids)}"} if isinstance(val, dict) else {}))
+            kids.append({"type": "label", "class": "tv" if kind == "v" else "tu", "text": val} | ({"id": f"{tid}_{len(kids)}"} if isinstance(val, (dict, Val)) else {}))
         else:
             kids.append(p)
     return {"type": "row", "id": tid, "class": "tag", "align": "center", "at": [x, y], "children": kids}
@@ -292,17 +293,17 @@ energy_tags = [
                           ("v", num("bat_kw")), ("u", "kW")]),
     tag("t_home", 51, 66.8, [("v", num("home_kw")), ("u", "kW home")]),
 ]
-ev_tag = {"type": "row", "id": "t_ev", "class": "tag", "align": "center", "at": [87, 86], "hidden": {"$": "ev_present", "eq": 0},
+ev_tag = {"type": "row", "id": "t_ev", "class": "tag", "align": "center", "at": [87, 86], "hidden": read("ev_present", eq=0),
           "children": [
-              {"type": "label", "id": "t_ev_kw", "class": "tv", "text": num("ev_kw", 22), "hidden": {"expr": "ev_plugged * (ev_kw > 0) == 0"}},
-              {"type": "label", "id": "t_ev_kwu", "class": "tu", "text": "kW", "hidden": {"expr": "ev_plugged * (ev_kw > 0) == 0"}},
+              {"type": "label", "id": "t_ev_kw", "class": "tv", "text": num("ev_kw", 22), "hidden": calc("ev_plugged * (ev_kw > 0) == 0")},
+              {"type": "label", "id": "t_ev_kwu", "class": "tu", "text": "kW", "hidden": calc("ev_plugged * (ev_kw > 0) == 0")},
               {"type": "label", "id": "t_ev_soc", "class": "tv", "text": {"$": "ev_soc", "step": 1, "min": 0, "max": 100}},
               {"type": "label", "class": "tu", "text": "%"},
-              {"type": "label", "id": "t_ev_st", "class": "tu", "text": {"$": "ev_plugged", "eq": 1, "then": "plugged in", "else": "unplugged"},
-               "hidden": {"expr": "ev_plugged * (ev_kw > 0) == 1"}},
+              {"type": "label", "id": "t_ev_st", "class": "tu", "text": pick(read("ev_plugged", eq=1), "plugged in", "unplugged"),
+               "hidden": calc("ev_plugged * (ev_kw > 0) == 1")},
           ]}
 nocar_tag = {"type": "label", "id": "t_nocar", "at": [87.5, 72], "text": "No car", "style": {"font": "caption", "color": "#5e5578"},
-             "hidden": {"$": "ev_present", "eq": 1}}
+             "hidden": read("ev_present", eq=1)}
 
 heat_tags = [
     tag("t_hp", 74, 67.5, [("v", num("hp_kw")), ("u", "kW")]),
@@ -312,17 +313,17 @@ heat_tags = [
 # ---------------------------------------------------------------- header
 tabs = {"type": "row", "gap": "2mm", "align": "center", "children": [
     {"type": "button", "id": "tab_e", "text": "Energy", "height": "8mm", "padding": "2mm",
-     "class": ["tab", {"$": "view", "eq": 0, "then": "tab_on"}], "on": {"tap": {"set": {"view": 0}}}},
+     "class": ["tab", pick(read("view", eq=0), "tab_on")], "on": {"tap": {"set": {"view": 0}}}},
     {"type": "button", "id": "tab_h", "text": "Heat pump", "height": "8mm", "padding": "2mm",
-     "class": ["tab", {"$": "view", "eq": 1, "then": "tab_on"}], "on": {"tap": {"set": {"view": 1}}}},
+     "class": ["tab", pick(read("view", eq=1), "tab_on")], "on": {"tap": {"set": {"view": 1}}}},
 ]}
-hero_e = {"type": "row", "id": "hero_e", "gap": "1.5mm", "align": "center", "hidden": {"$": "view", "ne": 0},
-          "class": ["hero", {"$": "grid_dir", "eq": -1, "then": "hero_ok", "else": "hero_bad"}],
+hero_e = {"type": "row", "id": "hero_e", "gap": "1.5mm", "align": "center", "hidden": read("view", ne=0),
+          "class": ["hero", pick(read("grid_dir", eq=-1), "hero_ok", "hero_bad")],
           "children": [
               {"type": "col", "align": "end", "children": [
-                  {"type": "label", "id": "hero_e1", "class": "hcap", "text": {"$": "grid_dir", "eq": -1, "then": "Exporting", "else": "Importing"}},
-                  {"type": "label", "id": "hero_e2", "class": "hcap", "text": {"$": "grid_dir", "eq": -1, "then": "to the grid", "else": "from the grid"}}]},
-              {"type": "label", "id": "hero_ev", "class": ["hnum", {"$": "grid_dir", "eq": -1, "then": "c_ok", "else": "c_bad"}], "text": num("grid_kw")},
+                  {"type": "label", "id": "hero_e1", "class": "hcap", "text": pick(read("grid_dir", eq=-1), "Exporting", "Importing")},
+                  {"type": "label", "id": "hero_e2", "class": "hcap", "text": pick(read("grid_dir", eq=-1), "to the grid", "from the grid")}]},
+              {"type": "label", "id": "hero_ev", "class": ["hnum", pick(read("grid_dir", eq=-1), "c_ok", "c_bad")], "text": num("grid_kw")},
               {"type": "label", "class": "hunit", "text": "kW"}]}
 def zone_hero(zid, key, sp, name):
     return {"type": "col", "align": "end", "children": [
@@ -332,7 +333,7 @@ def zone_hero(zid, key, sp, name):
         {"type": "row", "align": "start", "children": [
             {"type": "label", "id": zid, "class": "hnum", "text": {"$": key, "step": 0.1, "min": 0, "max": 50}},
             {"type": "label", "class": "hunit", "text": "°"}]}]}
-hero_h = {"type": "row", "id": "hero_h", "gap": "3mm", "align": "center", "hidden": {"$": "view", "ne": 1},
+hero_h = {"type": "row", "id": "hero_h", "gap": "3mm", "align": "center", "hidden": read("view", ne=1),
           "class": ["hero", "hero_h"],
           "children": [zone_hero("hero_z1", "z1_t", "z1_sp", "Z1 ground · set"), zone_hero("hero_z2", "z2_t", "z2_sp", "Z2 upper · set")]}
 classes.update({
@@ -361,9 +362,9 @@ doc = {
                  sh(nocar + car + cable, "car"),
                  sh(eflows, "eflows"), sh(hflows, "hflows"),
                  {"type": "box", "id": "etags", "width": "100%", "height": "100%", "at": [50, 50], "padding": 0,
-                  "hidden": {"$": "view", "ne": 0}, "children": energy_tags + [ev_tag, nocar_tag]},
+                  "hidden": read("view", ne=0), "children": energy_tags + [ev_tag, nocar_tag]},
                  {"type": "box", "id": "htags", "width": "100%", "height": "100%", "at": [50, 50], "padding": 0,
-                  "hidden": {"$": "view", "ne": 1}, "children": heat_tags},
+                  "hidden": read("view", ne=1), "children": heat_tags},
                  header,
              ]},
 }

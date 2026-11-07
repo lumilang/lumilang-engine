@@ -15,6 +15,7 @@ EXAMPLES = dirname(HERE)
 sys.path.append(EXAMPLES)
 import _art  # noqa: E402
 from _common import main  # noqa: E402
+from _values import Val, Pick, calc, pick, read  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("turntable_house_v2", f"{EXAMPLES}/turntable_house_v2/generate.py")
 V2 = importlib.util.module_from_spec(_spec)
@@ -44,7 +45,7 @@ def f(v):
 
 def W(p):
     x, y, z = p
-    return [f(x - SX), f(y - SY), z if isinstance(z, dict) else f(z)]
+    return [f(x - SX), f(y - SY), z if isinstance(z, Val) else f(z)]
 
 
 # ---------------------------------------------------------------- V2's IR as 3D nodes
@@ -57,7 +58,7 @@ def hidden_of(h):
     texts = list(dict.fromkeys(V2.text_of(p) for p in parts))
     if not texts:
         return None
-    return V2.as_binding(texts[0]) if len(texts) == 1 else {"expr": " + ".join(f"({t})" for t in texts) + " > 0"}
+    return V2.as_binding(texts[0]) if len(texts) == 1 else calc(" + ".join(f"({t})" for t in texts) + " > 0")
 
 
 def also_hidden(node, cond):
@@ -67,7 +68,7 @@ def also_hidden(node, cond):
         node["hidden"] = cond
     else:
         a = V2.text_of(h)
-        node["hidden"] = {"expr": f"({a}) + ({V2.text_of(cond)}) > 0"}
+        node["hidden"] = calc(f"({a}) + ({V2.text_of(cond)}) > 0")
     return node
 
 
@@ -76,9 +77,9 @@ def ramp_class(shade):
     n, ramp, quiet, emissive = shade
     cls = [ramp[0][:-1]]
     if quiet is not None:
-        cls.append({"$": "view", "eq": quiet["eq"], "then": "qs"})
+        cls.append(pick(read("view", eq=quiet["eq"]), "qs"))
     if emissive:
-        cls.append({"expr": emissive[0], "then": emissive[1]})
+        cls.append(pick(calc(emissive[0]), emissive[1]))
     return cls if len(cls) > 1 else cls[0]
 
 
@@ -106,8 +107,8 @@ def decals(irs, on=None):
 
 # ---------------------------------------------------------------- solids
 F_S, F_N, F_W, F_E, F_TOP = 0, 1, 2, 3, 4   # a cuboid's faces: -y, +y, -x, +x, top
-QUIET_E = {"$": "view", "eq": 1, "then": "qs"}
-QUIET_H = {"$": "view", "eq": 0, "then": "qs"}
+QUIET_E = pick(read("view", eq=1), "qs")
+QUIET_H = pick(read("view", eq=0), "qs")
 
 
 def box(x0, x1, y0, y1, z0, z1, cls, kids=(), top=None, **kw):
@@ -136,7 +137,7 @@ def house():
 
     def wins(axis, c, o, spans):
         return [v.poly(v.on_face(axis, c, a0, a1, z0, z1, o),
-                       ["glass2", {"expr": win_e if z1 <= v.FL else win_u, "then": "glow"}]) for a0, a1, z0, z1 in spans]
+                       ["glass2", pick(calc(win_e if z1 <= v.FL else win_u), "glow")]) for a0, a1, z0, z1 in spans]
     kids = decals([v.poly(v.on_face("y", v.HY1, -0.45, 0.45, 0, 1.3, 0.03), "door2")]
                   + wins("y", v.HY1, 0.03, [(-2.2, -1.3, 0.45, 1.15), (0.9, 1.9, 0.45, 1.15), (-2.2, -1.3, 1.95, 2.65),
                                             (-0.4, 0.5, 1.95, 2.65), (0.9, 1.9, 1.95, 2.65)])
@@ -174,23 +175,23 @@ def garage():
                   gate="(view>0)+(ev_kw<0.05)+(ev_present<1)+(ev_plugged<1)")
     g = box(v.GX0, v.GX1, v.GY0, v.GY1, 0, v.GH, "garage", decals(dec, F_N), open=[F_W])
     lamp = v.poly(v.on_face("y", v.GY1 + 0.22, 5.33, 5.57, 1.25, 1.42, 0.02),
-                  ["lamp_off", {"expr": "(view<1)*(ev_kw>0.05)*ev_plugged>0.5", "then": "lamp_ok"}])
+                  ["lamp_off", pick(calc("(view<1)*(ev_kw>0.05)*ev_plugged>0.5"), "lamp_ok")])
     wbox = box(wb[0], wb[1], v.GY1, v.GY1 + 0.22, wb[2], wb[3], ["cab", QUIET_E], decals([lamp], F_N))
     return [g, wbox]
 
 
 def car():
     x0, x1, y0, y1 = v.CAR
-    gone = {"$": "ev_present", "eq": 0}
+    gone = read("ev_present", eq=0)
     zb0, zb1 = 0.22, 0.92
-    qh = lambda c: [c, {"$": "view", "eq": 1, "then": "quiet2"}]
+    qh = lambda c: [c, pick(read("view", eq=1), "quiet2")]
     kids = decals([v.poly(v.octagon("x", x0, y, 0.36, 0.36, -0.04), "wheel") for y in (y0 + 0.85, y1 - 0.85)], F_W)
     kids += decals([v.poly(v.octagon("x", x1, y, 0.36, 0.36, 0.04), "wheel") for y in (y0 + 0.85, y1 - 0.85)], F_E)
     kids += decals([v.poly(v.on_face("y", y1, x0 + 0.15, x0 + 0.55, 0.6, 0.8, 0.03), qh("head")),
                     v.poly(v.on_face("y", y1, x1 - 0.55, x1 - 0.15, 0.6, 0.8, 0.03), qh("head"))], F_N)
     kids += decals([v.poly(v.on_face("y", y0, x0 + 0.15, x1 - 0.15, 0.62, 0.74, -0.03), qh("tail"))], F_S)
     cab = [(5.45, v.GY1 + 0.25, 1.0), (5.5, 1.9, 0.35), (5.25, 2.35, 0.3), (x1 + 0.02, y0 + 0.35, 0.7)]
-    kids += decals([v.line3(cab, "cable", {"expr": "(ev_plugged<1)+(view>0)>0"}, "0.45mm")])
+    kids += decals([v.line3(cab, "cable", calc("(ev_plugged<1)+(view>0)>0"), "0.45mm")])
     body = box(x0, x1, y0, y1, zb0, zb1, ["car", QUIET_E], kids, hidden=gone)
     b = (x0 + 0.12, x1 - 0.12, y0 + 0.9, y1 - 1.25)
     t = (x0 + 0.32, x1 - 0.32, y0 + 1.35, y1 - 1.7)
@@ -205,7 +206,7 @@ def inverter():
     x0, x1, y0, y1, h = v.INV
     dec = [v.poly(v.on_face("y", y1, x0 + 0.15, x1 - 0.15, 0.75, 1.05, 0.02), "screen"),
            v.poly(v.on_face("y", y1, x0 + 0.3, x1 - 0.3, 0.45, 0.55, 0.02),
-                  ["lamp_off", {"expr": "(view<1)*(inv_kw>0.05)>0.5", "then": "lamp_ok"}])]
+                  ["lamp_off", pick(calc("(view<1)*(inv_kw>0.05)>0.5"), "lamp_ok")])]
     return box(x0, x1, y0, y1, 0, h, ["inv", QUIET_E], decals(dec, F_N))
 
 
@@ -213,8 +214,8 @@ def battery():
     x0, x1, y0, y1, h = v.BAT
     a0, a1, zb, zt = x0 + 0.25, x1 - 0.25, 0.2, h - 0.2
     yy = y1 + 0.03
-    ztop = {"expr": f"{f(zb)} + {V1.f((zt - zb) / 100, 4)} * bat_pct"}
-    socket = {"type": "face", "class": "soc", "hidden": {"expr": "(view>0)+(bat_pct<1)>0"}, "on-face": F_N,
+    ztop = calc(f"{f(zb)} + {V1.f((zt - zb) / 100, 4)} * bat_pct")
+    socket = {"type": "face", "class": "soc", "hidden": calc("(view>0)+(bat_pct<1)>0"), "on-face": F_N,
            "points": [W((a0, yy, zb)), W((a1, yy, zb)), W((a1, yy, ztop)), W((a0, yy, ztop))]}
     return box(x0, x1, y0, y1, 0, h, ["cab", QUIET_E],
                decals([v.poly(v.on_face("y", y1, a0, a1, zb, zt, 0.02), "soc_track")], F_N) + [socket])
@@ -226,7 +227,7 @@ def heatpump():
            v.poly(v.octagon("x", x0, (y0 + y1) / 2 - 0.25, h / 2, 0.1, -0.05), "hub")]
     dec += [v.line3([(x0 - 0.03, y1 - 0.45, z), (x0 - 0.03, y1 - 0.15, z)], "wire") for z in (0.3, 0.5, 0.7, 0.9)]
     dec += [v.poly(v.on_face("x", x0, y1 - 0.4, y1 - 0.2, 0.98, 1.06, -0.03),
-                   ["lamp_off", {"expr": "view*hp_on>0.5", "then": "lamp_ok"}])]
+                   ["lamp_off", pick(calc("view*hp_on>0.5"), "lamp_ok")])]
     return box(x0, x1, y0, y1, 0, h, ["hp", QUIET_H], decals(dec, F_W))
 
 
@@ -256,7 +257,7 @@ def shadows():
     """Each solid's shadow, drawn by the panel as the hull of its corners moved along the light."""
     cx, cy, r, h = v.TANK
     px, py = v.POLE
-    gone = {"$": "ev_present", "eq": 0}
+    gone = read("ev_present", eq=0)
     house = {"type": "extrusion", "position": W(((v.HX0 + v.HX1) / 2, 0, 0)), "size": [f(v.HX1 - v.HX0)],
              "points": [[f(y), f(z)] for y, z in [(v.HY0 - v.OV, 0), (v.HY1 + v.OV, 0), (v.HY1 + v.OV, v.HE),
                                                            (0, v.HR), (v.HY0 - v.OV, v.HE)]]}
@@ -273,10 +274,10 @@ def shadows():
 
 
 def scene():
-    flows_e = [also_hidden(n, {"$": "view", "eq": 1}) for n in decals(v.energy_ground_flows())]
-    flows_h = [also_hidden(n, {"$": "view", "eq": 0}) for n in decals(v.heat_ground_flows())]
+    flows_e = [also_hidden(n, read("view", eq=1)) for n in decals(v.energy_ground_flows())]
+    flows_h = [also_hidden(n, read("view", eq=0)) for n in decals(v.heat_ground_flows())]
     model = house() + garage() + car() + [inverter(), battery(), heatpump(), tank()] + pole()
-    camera = {"angle": {"expr": f"yaw + {f(v.Y0)}"}, "pitch": f(v.PHI),
+    camera = {"angle": calc(f"yaw + {f(v.Y0)}"), "pitch": f(v.PHI),
               "scale": [round(v.KX, 4), round(v.S / v.H0 * 100, 4)], "at": [f(v.CX), f(v.CY)],
               "light": [round(v.LU, 4), round(v.LD, 4), round(v.LZ, 4)], "levels": v.LEVELS,
               "ramps": {"qs": [0.3]}, "shadow": v.SH_K}
@@ -294,7 +295,7 @@ def leads():
     the camera's axis the anchor turned to as `side_<chip>` (1 left), which the chip reads instead of a sine."""
     out = []
     for cid, anc, row, hid in CALLOUTS:
-        view = {"$": "view", "eq": 1 if cid in ENERGY_CHIPS else 0}
+        view = read("view", eq=1 if cid in ENERGY_CHIPS else 0)
         hidden = view if hid is None else hid
         at = W(anc)
         out.append({"type": "polyline", "class": "lead", "points": [at], "side": {"set": side_key(cid)}, "hidden": hidden,
@@ -307,13 +308,12 @@ def on_side(n, key):
     """A chip with its side read from `key`: V1's `cos(...)<0` picks become reads of the key."""
     if isinstance(n, list):
         return [on_side(x, key) for x in n]
+    if isinstance(n, Pick) and "cos(" in n.cond:
+        return pick(read(key, eq=1), n.then)
+    if isinstance(n, Val) and n.calculated and "cos(" in n.expr:
+        return calc(f"{key} ? {n.expr.split('?')[1].strip()}")   # a place takes no condition: an expression, no sine
     if not isinstance(n, dict):
         return n
-    if isinstance(n.get("expr"), str) and "cos(" in n["expr"]:
-        e = n["expr"]
-        if "then" in n:
-            return {"$": key, "eq": 1, "then": n["then"]}
-        return {"expr": f"{key} ? {e.split('?')[1].strip()}"}   # a place takes no condition: an expression, no sine
     return {k: on_side(v, key) for k, v in n.items()}
 
 
@@ -330,7 +330,7 @@ def flowing(kids):
     the kW its stroke steps on, its direction toward its arrowhead (V2 draws some paths tip first: those turn round)."""
     def key_of(n):
         for c in n.get("class", []) if isinstance(n.get("class"), list) else []:
-            e = c.get("expr", "") if isinstance(c, dict) else ""
+            e = c.cond if isinstance(c, Pick) else ""
             if e.endswith(">= 2"):
                 return e.split()[0]
         return None
@@ -370,12 +370,12 @@ def build():
 
 def class_names(v):
     """Every class name `v` holds, conditions taken both ways."""
+    if isinstance(v, Pick):
+        return class_names(v.then) | class_names(v.other)
     if isinstance(v, str):
         return {v}
     if isinstance(v, list):
         return set().union(*map(class_names, v)) if v else set()
-    if isinstance(v, dict):
-        return class_names(v.get("then")) | class_names(v.get("else"))
     return set()
 
 

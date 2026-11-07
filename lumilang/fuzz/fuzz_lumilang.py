@@ -29,7 +29,7 @@ Targets (fuzz_lumilang.c has what each input is):
              reload) with rules a script must never break (CI-35); mutated as a document, a state and a script
     image    an LVGL binary image, inline (base64 `src.data`) or delivered to a link slot; scaled in two boxes
     scene3d  a 3D document, loaded and dragged once through a real pointer
-    expr     an expression: lumiexpr_compile() and lumiexpr_eval()
+    expr     a value string or bare expression: compiled and run by the value language (lumilang_value.inc)
     perf     a document, kept when it raises a cost_probe.h counter per input byte past every input before (CI-33)
     estimate a document, kept when real cost over budget_check()'s estimate rises; one over its estimate aborts
     patchperf a document, its state and a patch of one top-level key: widgets built past those changed, pixels
@@ -69,6 +69,7 @@ sys.path.insert(0, str(ROOT / "lumilang" / "render_harness"))
 sys.path.insert(0, str(ROOT / "lumilang"))
 import mkdict  # noqa: E402
 import build as rh  # noqa: E402  - render_harness/build.py: imports plugin/host/harness.py once
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 harness = rh.harness
 
 TARGETS = ("doc", "state", "seq", "image", "scene3d", "expr", "perf", "estimate", "patchperf")
@@ -80,7 +81,7 @@ EDGE_COUNT = ["-fsanitize-coverage=trace-pc"]
 EDGE_HOOK = "__sanitizer_cov_trace_pc=cost_probe_edge"
 NARROW = ["-m32"]   # estimate: an esp32s3's pointer width (needs g++-multilib)
 BUILD = Path(os.environ.get("FUZZ_LUMILANG_BUILD", HERE / "build"))   # a runner keeps it off the checkout
-DICT = {"expr": HERE / "expr.dict"}
+DICT = {"expr": HERE / "expr.dict"}   # not a value: the fuzzer each dictionary is for
 MAX_LEN = {"image": 65536, "expr": 1024}
 INPUT_SECONDS = {"patchperf": 30}   # five loads and up to 270 frames an input; 5 s elsewhere
 LV_SAN = ["-fsanitize=address", "-fno-omit-frame-pointer"]
@@ -282,13 +283,12 @@ def resolved(docs, into):
 def exprs(texts):
     found = set()
 
-    def walk(v):
-        if isinstance(v, dict):
+    def walk(v, key=None):
+        if isinstance(v, str) and (key == "expr" or "{" in v):   # a bare expression, or a value string
+            found.add(v)
+        elif isinstance(v, dict):
             for k, x in v.items():
-                if k == "expr" and isinstance(x, str):
-                    found.add(x)
-                else:
-                    walk(x)
+                walk(x, k)
         elif isinstance(v, list):
             for x in v:
                 walk(x)

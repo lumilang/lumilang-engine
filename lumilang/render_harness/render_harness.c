@@ -687,18 +687,27 @@ static esp_err_t render_step(const char *doc_json, int i, lumilang_report_t *rep
 static bool s_verdict;
 static size_t s_pool_limit;   /* --pool: the LVGL pool another board has, held from a larger one */
 
-static void verdict_print(esp_err_t result, const lumilang_report_t *report, const lumilang_guard_t *before, size_t pool_free)
+/* `pool`: the pool before the load. pool_need is the engine's charge (lumilang_budget.inc, lumilangcheck's mirror), pool_used
+ * what the load holds after it, both in the pool's free bytes: the charge is calibrated against it (CAP-1). */
+static void verdict_print(esp_err_t result, const lumilang_report_t *report, const lumilang_guard_t *before, const lv_mem_monitor_t *pool)
 {
     lumilang_guard_t after = lumilang_guard();
+    lv_mem_monitor_t now;
+    lv_mem_monitor(&now);
+    size_t need = 0;
+    int counted = 0;
+    lumilang_budget_debug_estimate(&need, &counted);
     fprintf(stderr,
             "@@VERDICT {\"result\":\"%s\",\"parsed\":%s,\"nodes\":%d,\"unknown_types\":%d,\"ignored_props\":%d,"
             "\"truncated\":%d,\"percent_of_content\":%u,\"states_refused\":%u,\"duplicate_keys\":%u,"
-            "\"sizes_clamped\":%u,\"numbers_held\":%u,\"kinds_refused\":%u,\"max_nodes\":%d,\"pool_free\":%zu,\"pointer_bytes\":%d}\n",
+            "\"sizes_clamped\":%u,\"numbers_held\":%u,\"kinds_refused\":%u,\"max_nodes\":%d,\"pool_free\":%zu,\"pool_need\":%zu,"
+            "\"pool_used\":%zu,\"pointer_bytes\":%d}\n",
             esp_err_to_name(result), report->err_line || report->err_col ? "false" : "true", report->nodes,
             report->unknown_types, report->ignored_props, report->truncated,
             after.percent_of_content - before->percent_of_content, after.states_refused - before->states_refused,
             after.duplicate_keys - before->duplicate_keys, after.sizes_clamped - before->sizes_clamped,
-            after.numbers_held - before->numbers_held, after.kinds_refused - before->kinds_refused, lumilang_max_nodes(), pool_free, (int) sizeof(void *));
+            after.numbers_held - before->numbers_held, after.kinds_refused - before->kinds_refused, lumilang_max_nodes(), pool->free_size,
+            need, pool->free_size > now.free_size ? pool->free_size - now.free_size : 0, (int) sizeof(void *));
 }
 
 /* The pool cut to `limit` bytes as a board with that pool has it: the rest held, the node ceiling scaled alike. */
@@ -727,7 +736,7 @@ static esp_err_t load_document(const char *doc_json, lumilang_report_t *report, 
                                : lumilang_load(doc_json, s_state_json, report);
     for (int step = 0; result == ESP_OK && step < s_n_state_steps; step++)
         result = render_step(doc_json, step, report, now);
-    if (s_verdict) verdict_print(result, report, &guard_before, pool_before.free_size);
+    if (s_verdict) verdict_print(result, report, &guard_before, &pool_before);
     return result;
 }
 

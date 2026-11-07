@@ -257,7 +257,7 @@ static luminode_doc_t *parsed_join(uint32_t *len, lumilang_err_t *why)
         char *text = join(len);
         luminode_err_t err = LUMINODE_E_NOMEM;
         bool joined = text != NULL;
-        luminode_doc_t *d = joined ? luminode_parse(text, *len, &err) : NULL;
+        luminode_doc_t *d = joined ? luminode_parse_document_at(text, *len, &err, NULL) : NULL;   /* @req FMT-29 */
         free(text);
         screen_t *blame = d ? NULL : added();
         if (d || !blame) {

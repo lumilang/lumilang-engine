@@ -1,7 +1,7 @@
 {
   "lumilang": 1,
   "id": "ha_widgets_keys",
-  "use": { "ha": "ha@3" },
+  "use": { "ha": "ha@4" },
   "root": {
     "type": "col",
     "padding": "1.5mm",
@@ -103,7 +103,7 @@
       "id": "robot_more",
       "anchor": "center",
       "dismiss": "tap-outside",
-      "hidden": { "$": "robot.more", "eq": 0 },
+      "hidden": "{robot.more == 0}",
       "on": { "dismiss": { "set": { "robot.more": 0 } } },
       "root": {
         "type": "col",
@@ -148,7 +148,7 @@
       "id": "gate_more",
       "anchor": "center",
       "dismiss": "tap-outside",
-      "hidden": { "$": "gate.more", "eq": 0 },
+      "hidden": "{gate.more == 0}",
       "on": { "dismiss": { "set": { "gate.more": 0 } } },
       "root": {
         "type": "col",

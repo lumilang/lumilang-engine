@@ -7,6 +7,7 @@ from os.path import dirname, realpath
 
 sys.path.append(dirname(dirname(realpath(__file__))))
 import _art  # noqa: E402
+from _values import Pick, calc, pick, read  # noqa: E402
 
 # ---- lib.py, the painter's own drawing kit ----
 
@@ -127,17 +128,17 @@ def flow(fid, path, key, line_cls, edge_cls, head_cls, gate, fwd_hidden=None, re
     if both:
         body = trim_start(body, 8)
     for _thin, thick, hid in WEIGHTS:
-        h = {"expr": hid.format(k=key)}
+        h = calc(hid.format(k=key))
         ch.append(ln(body, edge_cls, h, thick))
     for thin, _thick, hid in WEIGHTS:
-        h = {"expr": hid.format(k=key)}
+        h = calc(hid.format(k=key))
         ch.append(ln(body, line_cls, h, thin))
     ch.append(head(path[-1], path[-2], head_cls, fwd_hidden))
     if both:
         ch.append(head(path[0], path[1], head_cls, rev_hidden))
     if extra:
         ch += extra
-    return shapes(fid, ch, {"expr": gate})
+    return shapes(fid, ch, calc(gate))
 
 
 def num(key, lo, hi, step=0.1):
@@ -189,12 +190,12 @@ def count_nodes(o):
 
 
 def _cls_names(c):
+    if isinstance(c, Pick):
+        return [n for arm in (c.then, c.other) for n in _cls_names(arm)]
     if isinstance(c, str):
         return [c]
     if isinstance(c, list):
         return [n for x in c for n in _cls_names(x)]
-    if isinstance(c, dict):
-        return [n for k in ("then", "else") if isinstance(c.get(k), str) for n in [c[k]]]
     return []
 
 
@@ -272,12 +273,12 @@ def stitch_flow(fid, path, key, cls, head_cls, gate, fwd_hidden=None, rev_hidden
     groups = []
     for (w, (_, _, hid)) in zip(widths, WEIGHTS):
         segs = [ln(s, cls, None, w) for s in dashes(body, dash, gap)]
-        groups.append(shapes(f"{fid}_{w.replace('.', '')}", segs, {"expr": hid.format(k=key)}))
+        groups.append(shapes(f"{fid}_{w.replace('.', '')}", segs, calc(hid.format(k=key))))
     heads = [head(path[-1], path[-2], head_cls, fwd_hidden)]
     if both:
         heads.append(head(path[0], path[1], head_cls, rev_hidden))
     groups.append(shapes(f"{fid}_hd", heads))
-    return group(fid, groups, {"expr": gate})
+    return group(fid, groups, calc(gate))
 
 
 # ------------------------------------------------------------------ wool palette
@@ -314,7 +315,7 @@ def tc(name, font, color, **kw):
 
 
 def dv(view, cls, q="q"):
-    return [{"$": "view", "eq": view, "then": cls, "else": q}]
+    return [pick(read("view", eq=view), cls, q)]
 
 
 fc("q", Q, Q_S); fc("qf", Q); sc("ql", Q_S, 2); sc("ql1", Q_S, 1)
@@ -441,8 +442,8 @@ cauldron = [ln([(KX - 2.6, GY), (KX, 66.5)], dv(1, "stick", "ql")), ln([(KX + 2.
             poly([(KX - 2.4, 71), (KX + 2.4, 71), (KX + 2.0, 75.5), (KX + 1.0, 77.2), (KX - 1.0, 77.2),
                   (KX - 2.0, 75.5)], dv(1, "pot")),
             poly([(KX - 1.8, GY), (KX - 1.0, 78.6), (KX - 0.4, 80.2), (KX + 0.3, 78.2), (KX + 1.0, 80.0),
-                  (KX + 1.8, GY)], "fire", {"expr": "view * hp_on * dhw_on < 1"}),
-            poly([(KX - 0.9, GY), (KX - 0.2, 80.0), (KX + 0.8, GY)], "fire2", {"expr": "view * hp_on * dhw_on < 1"})]
+                  (KX + 1.8, GY)], "fire", calc("view * hp_on * dhw_on < 1")),
+            poly([(KX - 0.9, GY), (KX - 0.2, 80.0), (KX + 0.8, GY)], "fire2", calc("view * hp_on * dhw_on < 1"))]
 
 # --- the hall (home): two storeys of arcades under a shingled roof
 HX0, HX1 = 20.0, 42.0
@@ -464,8 +465,8 @@ hall += [
     rectp(HX0, HY2, HX1, GY, "hall_w"),
     rectp(HX0 + 1.4, HY2 + 1.6, HX1 - 1.4, HY1 - 0.8, "hall_in"),
     rectp(HX0 + 1.4, HY1 + 1.2, HX1 - 1.4, GY, "hall_in"),
-    rectp(HX0 + 1.4, HY2 + 1.6, HX1 - 1.4, HY1 - 0.8, "warm", {"expr": "view * z2_on < 1"}),
-    rectp(HX0 + 1.4, HY1 + 1.2, HX1 - 1.4, GY, "warm", {"expr": "view * z1_on < 1"}),
+    rectp(HX0 + 1.4, HY2 + 1.6, HX1 - 1.4, HY1 - 0.8, "warm", calc("view * z2_on < 1")),
+    rectp(HX0 + 1.4, HY1 + 1.2, HX1 - 1.4, GY, "warm", calc("view * z1_on < 1")),
     # arches over each storey (blue stitched spandrels) and the floor band
     poly([(HX0 + 1.4, HY2 + 1.6), (HX1 - 1.4, HY2 + 1.6), (HX1 - 1.4, HY2 + 3.6), ((HX0 + HX1) / 2 + 3, HY2 + 2.4),
           ((HX0 + HX1) / 2, HY2 + 3.0), ((HX0 + HX1) / 2 - 3, HY2 + 2.4), (HX0 + 1.4, HY2 + 3.6)], "arch"),
@@ -487,8 +488,8 @@ for j in range(4):
 keep += [
     rectp(KX0 + 1.4, KYT + 3.0, KX1 - 1.4, GY - 4.4, dv(0, "store", "qf")),
     {"type": "box", "class": dv(0, "grain", "q"), "width": "4%",
-     "height": {"expr": f"bat_pct * {(GY - 4.4 - KYT - 3.0) / 100:.4f} * 1%"},
-     "at": [r2((KX0 + KX1) / 2), {"expr": f"{GY - 4.4} - bat_pct * {(GY - 4.4 - KYT - 3.0) / 200:.4f}"}]},
+     "height": calc(f"bat_pct * {(GY - 4.4 - KYT - 3.0) / 100:.4f} * 1%"),
+     "at": [r2((KX0 + KX1) / 2), calc(f"{GY - 4.4} - bat_pct * {(GY - 4.4 - KYT - 3.0) / 200:.4f}")]},
     poly([((KX0 + KX1) / 2 - 1.3, GY), ((KX0 + KX1) / 2 - 1.3, GY - 2.6), ((KX0 + KX1) / 2, GY - 3.6),
           ((KX0 + KX1) / 2 + 1.3, GY - 2.6), ((KX0 + KX1) / 2 + 1.3, GY)], dv(0, "door", "qf")),
     ln([(KX0 + 0.5, KYT + 1), (KX0 + 0.5, GY - 0.5)], dv(0, "couch_t", "ql1")),
@@ -541,17 +542,17 @@ ship = [
 ]
 for i, x in enumerate([68.2, 70.6, 73.0, 75.4, 77.8]):
     ship.append(dot(sx(x), 75.6, 9, dv(0, "shield1" if i % 2 == 0 else "shield2", "q")))
-ship_g = shapes("car", ship, {"$": "ev_present", "eq": 0})
+ship_g = shapes("car", ship, read("ev_present", eq=0))
 RING = (PX_ + 0.6 + 4 / PXX, 71.0)
 rope_g = shapes("cable", [ln([(RING[0] + 3 / PXX, 71.6), (sx(63.6), 73.6), (sx(64.8), 72.4)], dv(0, "rope", "ql"))],
-                {"expr": "ev_present * ev_plugged < 1"})
+                calc("ev_present * ev_plugged < 1"))
 berth = []
 B0, B1 = sx(65.0), sx(81.0)
 for (a, b) in [((B0, 70.0), (B1, 70.0)), ((B1, 70.0), (B1, 79.6)), ((B1, 79.6), (B0, 79.6)), ((B0, 79.6), (B0, 70.0))]:
     berth += [ln(s, "chalk") for s in dashes([a, b], 6, 4)]
-berth_g = shapes("bay", berth, {"$": "ev_present", "eq": 1})
+berth_g = shapes("bay", berth, read("ev_present", eq=1))
 tc("nocar", "caption", "#fbf5e6")
-nocar = lab("No car", "nocar", "nocar", {"$": "ev_present", "eq": 1}, at=((B0 + B1) / 2, 74.8))
+nocar = lab("No car", "nocar", "nocar", read("ev_present", eq=1), at=((B0 + B1) / 2, 74.8))
 
 # --- feasting in the upper hall (energy view only; the heat view shows zone 2 there)
 fc("table", OLV, IND_D, 1)
@@ -561,7 +562,7 @@ for i, x in enumerate([HX0 + 5.0, HX0 + 9.5, HX1 - 9.5, HX1 - 5.0]):
               dot(x, 54.8, 9, "skin")]
 feast += [poly([(HX0 + 7.2, 61.0), (HX0 + 7.6, 59.4), (HX0 + 8.0, 61.0)], "bag"),
           poly([(HX1 - 7.6, 61.0), (HX1 - 7.2, 59.4), (HX1 - 6.8, 61.0)], "bag")]
-feast_g = shapes("feast", feast, {"$": "view", "ne": 0})
+feast_g = shapes("feast", feast, read("view", ne=0))
 
 # --- messenger road (grid): a road leaving the strip, with a running messenger
 
@@ -586,11 +587,11 @@ def messenger(cx, cy, facing, hidden):
 road = [poly([(86.0, GY - 0.2), (99.4, GY - 1.6), (99.4, GY + 2.6), (86.0, GY + 1.4)], dv(0, "road", "qf"))]
 grid_marker = [ln([(97.6, GY - 9.0), (97.6, GY - 0.8)], dv(0, "post", "ql")),
                poly([(96.2, GY - 9.6), (99.0, GY - 9.6), (99.0, GY - 7.0), (96.2, GY - 7.0)], dv(0, "gate_r", "qf"))]
-msg_in = messenger(91.2, 72.0, -1, {"expr": "(view > 0) + (grid_dir < 1)"})          # importing: walks to the house
-msg_out = messenger(91.2, 72.0, 1, {"expr": "(view > 0) + (grid_dir > 0)"})          # exporting: walks away
+msg_in = messenger(91.2, 72.0, -1, calc("(view > 0) + (grid_dir < 1)"))          # importing: walks to the house
+msg_out = messenger(91.2, 72.0, 1, calc("(view > 0) + (grid_dir > 0)"))          # exporting: walks away
 msg_q = [poly([(89.9, 70.0), (92.3, 70.0), (93.0, 75.4), (89.4, 75.4)], "q"), dot(91.2, 67.6, 9, "q"),
          ln([(90.4, 75.4), (89.0, 79.4)], "ql"), ln([(92.0, 75.4), (93.4, 79.4)], "ql")]
-msg_quiet = shapes("msgq", msg_q, {"$": "view", "eq": 0})
+msg_quiet = shapes("msgq", msg_q, read("view", eq=0))
 
 # --- scene-divider trees (Bayeux's interlaced trees)
 
@@ -610,12 +611,12 @@ E = dict(cls="fe", head_cls="fe_h")
 H = dict(cls="fh", head_cls="fh_h")
 f_pv = stitch_flow("f_pv", [(SUN[0], 40.2), (SUN[0], 51.0)], "pv_kw", gate="pv_kw < 0.05", **E)
 f_bat = stitch_flow("f_bat", [(GX0 - 0.4, 69.0), (KX1 + 0.4, 69.0)], "bat_kw", gate="bat_kw < 0.05", both=True,
-                    fwd_hidden={"$": "bat_dir", "ne": 1}, rev_hidden={"$": "bat_dir", "eq": 1}, **E)
+                    fwd_hidden=read("bat_dir", ne=1), rev_hidden=read("bat_dir", eq=1), **E)
 f_home = stitch_flow("f_home", [(GX0 + 1.2, GY + 0.4), (GX0 + 1.2, 85.6), (39.4, 85.6), (39.4, GY - 1.2)], "home_kw",
                      gate="home_kw < 0.05", **E)
 f_grid = stitch_flow("f_grid", [(97.0, 85.6), (GX1 - 1.2, 85.6), (GX1 - 1.2, GY + 0.2)], "grid_kw",
                      gate="grid_kw < 0.05", both=True,
-                     fwd_hidden={"$": "grid_dir", "ne": 1}, rev_hidden={"$": "grid_dir", "eq": 1}, **E)
+                     fwd_hidden=read("grid_dir", ne=1), rev_hidden=read("grid_dir", eq=1), **E)
 f_ev = stitch_flow("f_ev", [(GX1 + 0.3, 64.0), (PX_, 64.0), (PX_, PYT - 0.3)], "ev_kw",
                    gate="ev_present * ev_plugged * ev_kw < 0.05", **E)
 f_chg = stitch_flow("f_chg", [(PX_ + 0.6 + 8 / PXX, 74.0), (66.2, 75.4)], "ev_kw",
@@ -648,19 +649,19 @@ e_tit = [
     tit("t_home", 31.0, 75.8, [vrow("home", "home_kw", 0, 99.9, "kW"), lab("HOME", "n")]),
     tit("t_car", 74.0, 35.6, [
         row([row([lab(num("ev_kw", 0, 22), "v", "evkw"), lab("kW", "u")],
-                 hidden={"expr": "ev_present * ev_plugged * ev_kw < 0.05"}, rid="ev_l1"),
+                 hidden=calc("ev_present * ev_plugged * ev_kw < 0.05"), rid="ev_l1"),
              row([lab(num("ev_soc", 0, 100, 1), "v", "evsoc"), lab("%", "u")], rid="ev_l2")], gap="2mm"),
-        lab("CAR CHARGING", "n", "ev_chg", {"expr": "ev_present * ev_plugged * ev_kw < 0.05"}),
-        lab("CAR PLUGGED IN", "n", "ev_idle", {"expr": "ev_present * ev_plugged * (ev_kw < 0.05) < 1"}),
-        lab("CAR NOT PLUGGED", "n", "ev_unpl", {"expr": "ev_present * (ev_plugged < 1) < 1"}),
-    ], hidden={"$": "ev_present", "eq": 0}),
+        lab("CAR CHARGING", "n", "ev_chg", calc("ev_present * ev_plugged * ev_kw < 0.05")),
+        lab("CAR PLUGGED IN", "n", "ev_idle", calc("ev_present * ev_plugged * (ev_kw < 0.05) < 1")),
+        lab("CAR NOT PLUGGED", "n", "ev_unpl", calc("ev_present * (ev_plugged < 1) < 1")),
+    ], hidden=read("ev_present", eq=0)),
     tit("t_grid", 92.6, 54.0, [lab("GRID", "n")]),
 ]
 
 
 def ztit(tid, cx, cy, z, sp, on):
     return tit(tid, cx, cy, [
-        row([lab(f"ZONE {z}", "n"), lab({"$": on, "eq": 1, "then": "heating", "else": "idle"}, "s", f"z{z}st")],
+        row([lab(f"ZONE {z}", "n"), lab(pick(read(on, eq=1), "heating", "idle"), "s", f"z{z}st")],
             gap="1.2mm", align="center"),
         row([lab("set", "u"), lab(num(sp, 5, 35), "v", f"z{z}sp"), lab("°C", "u")])])
 
@@ -684,9 +685,9 @@ C["tab_on"] = {"background-color": IND, "background-opacity": 100, "border-color
 
 def tab(tid, x0, x1, text, v):
     return {"type": "box", "id": tid, "at": [r2((x0 + x1) / 2), 9.7], "width": f"{round(x1 - x0)}%", "height": "15%",
-            "padding": 0, "class": ["tab", {"$": "view", "eq": v, "then": "tab_on"}],
+            "padding": 0, "class": ["tab", pick(read("view", eq=v), "tab_on")],
             "on": {"tap": {"set": {"view": v}}},
-            "children": [lab(text, [{"$": "view", "eq": v, "then": "tabt", "else": "tabt_q"}], at=(50, 50))]}
+            "children": [lab(text, [pick(read("view", eq=v), "tabt", "tabt_q")], at=(50, 50))]}
 
 
 tc("hw_exp", "title", OLV_D); tc("hw_imp", "title", TER_D)
@@ -696,14 +697,14 @@ tc("hsub", "caption", INK)
 
 
 def gd(a, b):
-    return [{"$": "grid_dir", "eq": 1, "then": b, "else": a}]
+    return [pick(read("grid_dir", eq=1), b, a)]
 
 
 hero_e = {"type": "box", "id": "hero_e", "at": [72.2, 9.7], "width": "54%", "height": 62, "padding": 0,
           "children": [row([
-              col([lab({"$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting"}, gd("hw_exp", "hw_imp"),
+              col([lab(pick(read("grid_dir", eq=1), "Importing", "Exporting"), gd("hw_exp", "hw_imp"),
                        "hero_word"),
-                   lab({"$": "grid_dir", "eq": 1, "then": "from the grid", "else": "to the grid"}, "hsub", "hero_sub")],
+                   lab(pick(read("grid_dir", eq=1), "from the grid", "to the grid"), "hsub", "hero_sub")],
                   align="end"),
               lab(num("grid_kw", 0, 99.9), gd("hn_exp", "hn_imp"), "grid"),
               lab("kW", gd("hu_exp", "hu_imp"))], gap="0.8mm", align="center", at=[50, 50])]}
@@ -730,8 +731,8 @@ art = [
     shapes("keep", keep), shapes("gate", gate), shapes("shed", shed), shapes("road", road + grid_marker),
     shapes("mpost", mpost), feast_g, berth_g, nocar, ship_g, rope_g, msg_in, msg_out, msg_quiet,
 ]
-energy = group("energy", [f_pv, f_bat, f_home, f_grid, f_ev, f_chg, e_lead, *e_tit, hero_e], {"$": "view", "ne": 0})
-heat = group("heat", [f_z2, f_z1, f_dhw, h_lead, *h_tit, hero_h], {"$": "view", "ne": 1})
+energy = group("energy", [f_pv, f_bat, f_home, f_grid, f_ev, f_chg, e_lead, *e_tit, hero_e], read("view", ne=0))
+heat = group("heat", [f_z2, f_z1, f_dhw, h_lead, *h_tit, hero_h], read("view", ne=1))
 tabs = [tab("tab_e", 1.5, 18.5, "Energy", 0), tab("tab_h", 19.5, 44, "Heat pump", 1)]
 
 doc = {"lumilang": 1, "id": "tapestry_house", "classes": C,

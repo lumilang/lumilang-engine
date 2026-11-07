@@ -14,9 +14,7 @@
             "type": "box",
             "id": "swatch",
             "width": "8mm",
-            "height": {
-              "$": "/level"
-            },
+            "height": "{/level}",
             "style": {
               "background-color": {
                 "param": "tint"

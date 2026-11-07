@@ -791,7 +791,7 @@
                 "type": "line",
                 "width": "3%",
                 "height": "7%",
-                "points": [[50, 100], [{ "expr": "50 + (wrap(b * 7, 5) - 2) * 6" }, 0]],
+                "points": [[50, 100], ["{50 + (wrap(b * 7, 5) - 2) * 6}", 0]],
                 "style": {
                   "stroke-color": "#6a9f2a",
                   "stroke-width": "0.5mm",
@@ -801,10 +801,7 @@
                     "round": { "stroke-width": "0.3mm" }
                   }
                 },
-                "at": {
-                  "x": { "expr": "wrap(i * 37 + 5, 100)" },
-                  "y": { "expr": "84 + wrap(i * 13, 14)" }
-                }
+                "at": { "x": "{wrap(i * 37 + 5, 100)}", "y": "{84 + wrap(i * 13, 14)}" }
               }
             ]
           },
@@ -815,8 +812,8 @@
               {
                 "type": "box",
                 "at": {
-                  "x": { "expr": "wrap(i * 29 + 56.44, 96) + 2" },
-                  "y": { "expr": "wrap(i * 17 + 0.11, 60) + 36" }
+                  "x": "{wrap(i * 29 + 56.44, 96) + 2}",
+                  "y": "{wrap(i * 17 + 0.11, 60) + 36}"
                 },
                 "style": {
                   "width": "0.9mm",
@@ -840,8 +837,8 @@
               {
                 "type": "box",
                 "at": {
-                  "x": { "expr": "wrap(i * 41 + 47.47, 96) + 2" },
-                  "y": { "expr": "wrap(i * 22 + 39.24, 52) + 40" }
+                  "x": "{wrap(i * 41 + 47.47, 96) + 2}",
+                  "y": "{wrap(i * 22 + 39.24, 52) + 40}"
                 },
                 "style": {
                   "width": "0.9mm",
@@ -865,8 +862,8 @@
               {
                 "type": "box",
                 "at": {
-                  "x": { "expr": "wrap(i * 53 + 87.15, 96) + 2" },
-                  "y": { "expr": "wrap(i * 27 + 11.24, 44) + 44" }
+                  "x": "{wrap(i * 53 + 87.15, 96) + 2}",
+                  "y": "{wrap(i * 27 + 11.24, 44) + 44}"
                 },
                 "style": {
                   "width": "0.9mm",
@@ -1343,32 +1340,22 @@
                   { "type": "box", "at": [69.49, 32.5], "class": "m24" },
                   { "type": "box", "at": [64.92, 29.3], "class": "m25" },
                   { "type": "box", "at": [73.61, 34.43], "class": "m26" },
-                  {
-                    "type": "box",
-                    "at": [30.51, 32],
-                    "hidden": { "expr": "bl == 0" },
-                    "class": "m27"
-                  },
+                  { "type": "box", "at": [30.51, 32], "hidden": "{bl == 0}", "class": "m27" },
                   {
                     "type": "line",
                     "width": "100%",
                     "height": "100%",
                     "points": [[19.07, 32], [30.51, 34], [41.95, 32]],
-                    "hidden": { "expr": "bl == 0" },
+                    "hidden": "{bl == 0}",
                     "class": "m28"
                   },
-                  {
-                    "type": "box",
-                    "at": [69.49, 32],
-                    "hidden": { "expr": "bl == 0" },
-                    "class": "m27"
-                  },
+                  { "type": "box", "at": [69.49, 32], "hidden": "{bl == 0}", "class": "m27" },
                   {
                     "type": "line",
                     "width": "100%",
                     "height": "100%",
                     "points": [[58.05, 32], [69.49, 34], [80.93, 32]],
-                    "hidden": { "expr": "bl == 0" },
+                    "hidden": "{bl == 0}",
                     "class": "m28"
                   },
                   {
@@ -1441,7 +1428,7 @@
                     "class": "m29"
                   }
                 ],
-                "binding": { "bl": { "expr": "wrap(floor(g.uptime / 150) + 0, 40) == 0" } }
+                "binding": { "bl": "{wrap(floor(g.uptime / 150) + 0, 40) == 0}" }
               },
               {
                 "type": "shapes",
@@ -1730,32 +1717,22 @@
                   { "type": "box", "at": [69.49, 32.5], "class": "m40" },
                   { "type": "box", "at": [64.92, 29.3], "class": "m41" },
                   { "type": "box", "at": [73.61, 34.43], "class": "m42" },
-                  {
-                    "type": "box",
-                    "at": [30.51, 32],
-                    "hidden": { "expr": "bl == 0" },
-                    "class": "m43"
-                  },
+                  { "type": "box", "at": [30.51, 32], "hidden": "{bl == 0}", "class": "m43" },
                   {
                     "type": "line",
                     "width": "100%",
                     "height": "100%",
                     "points": [[19.07, 32], [30.51, 34], [41.95, 32]],
-                    "hidden": { "expr": "bl == 0" },
+                    "hidden": "{bl == 0}",
                     "class": "m44"
                   },
-                  {
-                    "type": "box",
-                    "at": [69.49, 32],
-                    "hidden": { "expr": "bl == 0" },
-                    "class": "m43"
-                  },
+                  { "type": "box", "at": [69.49, 32], "hidden": "{bl == 0}", "class": "m43" },
                   {
                     "type": "line",
                     "width": "100%",
                     "height": "100%",
                     "points": [[58.05, 32], [69.49, 34], [80.93, 32]],
-                    "hidden": { "expr": "bl == 0" },
+                    "hidden": "{bl == 0}",
                     "class": "m44"
                   },
                   {
@@ -1829,7 +1806,7 @@
                     "class": "m46"
                   }
                 ],
-                "binding": { "bl": { "expr": "wrap(floor(g.uptime / 150) + 13, 47) == 0" } }
+                "binding": { "bl": "{wrap(floor(g.uptime / 150) + 13, 47) == 0}" }
               },
               {
                 "type": "shapes",
@@ -1905,7 +1882,7 @@
                       [97.46, 85],
                       [92.37, 96],
                       [78.81, 97],
-                      [65.25, { "expr": "97 - fl * 11" }]
+                      [65.25, "{97 - fl * 11}"]
                     ],
                     "style": {
                       "stroke-color": "#7d7876",
@@ -2105,32 +2082,22 @@
                   { "type": "box", "at": [69.49, 32.5], "class": "m24" },
                   { "type": "box", "at": [64.92, 29.3], "class": "m25" },
                   { "type": "box", "at": [73.61, 34.43], "class": "m26" },
-                  {
-                    "type": "box",
-                    "at": [30.51, 32],
-                    "hidden": { "expr": "bl == 0" },
-                    "class": "m56"
-                  },
+                  { "type": "box", "at": [30.51, 32], "hidden": "{bl == 0}", "class": "m56" },
                   {
                     "type": "line",
                     "width": "100%",
                     "height": "100%",
                     "points": [[19.07, 32], [30.51, 34], [41.95, 32]],
-                    "hidden": { "expr": "bl == 0" },
+                    "hidden": "{bl == 0}",
                     "class": "m57"
                   },
-                  {
-                    "type": "box",
-                    "at": [69.49, 32],
-                    "hidden": { "expr": "bl == 0" },
-                    "class": "m56"
-                  },
+                  { "type": "box", "at": [69.49, 32], "hidden": "{bl == 0}", "class": "m56" },
                   {
                     "type": "line",
                     "width": "100%",
                     "height": "100%",
                     "points": [[58.05, 32], [69.49, 34], [80.93, 32]],
-                    "hidden": { "expr": "bl == 0" },
+                    "hidden": "{bl == 0}",
                     "class": "m57"
                   },
                   {
@@ -2204,8 +2171,8 @@
                   }
                 ],
                 "binding": {
-                  "bl": { "expr": "wrap(floor(g.uptime / 150) + 27, 53) == 0" },
-                  "fl": { "expr": "wrap(floor(g.uptime / 300), 20) < 2" }
+                  "bl": "{wrap(floor(g.uptime / 150) + 27, 53) == 0}",
+                  "fl": "{wrap(floor(g.uptime / 300), 20) < 2}"
                 }
               }
             ]
@@ -2275,14 +2242,14 @@
         "type": "box",
         "width": "100%",
         "height": "100%",
-        "class": { "expr": "wrap(g.time.hour - 21, 24) < 9", "then": "night", "else": "dusk" },
-        "hidden": { "expr": "wrap(g.time.hour - 18, 24) < 13 == 0" }
+        "class": "{wrap(g.time.hour - 21, 24) < 9 ? 'night' : 'dusk'}",
+        "hidden": "{wrap(g.time.hour - 18, 24) < 13 == 0}"
       },
       {
         "type": "shapes",
         "width": "100%",
         "height": "100%",
-        "hidden": { "expr": "wrap(g.time.hour - 21, 24) < 9 == 0" },
+        "hidden": "{wrap(g.time.hour - 21, 24) < 9 == 0}",
         "children": [
           {
             "type": "polygon",
@@ -2342,68 +2309,18 @@
               "border-width": 0
             }
           },
-          {
-            "type": "box",
-            "at": [14, 34],
-            "hidden": { "expr": "wrap(ff + 0, 5) > 2" },
-            "class": "m60"
-          },
-          {
-            "type": "box",
-            "at": [14, 34],
-            "hidden": { "expr": "wrap(ff + 0, 5) > 2" },
-            "class": "m61"
-          },
-          {
-            "type": "box",
-            "at": [55, 41],
-            "hidden": { "expr": "wrap(ff + 2, 5) > 2" },
-            "class": "m60"
-          },
-          {
-            "type": "box",
-            "at": [55, 41],
-            "hidden": { "expr": "wrap(ff + 2, 5) > 2" },
-            "class": "m61"
-          },
-          {
-            "type": "box",
-            "at": [6, 48],
-            "hidden": { "expr": "wrap(ff + 4, 5) > 2" },
-            "class": "m60"
-          },
-          {
-            "type": "box",
-            "at": [6, 48],
-            "hidden": { "expr": "wrap(ff + 4, 5) > 2" },
-            "class": "m61"
-          },
-          {
-            "type": "box",
-            "at": [47, 33],
-            "hidden": { "expr": "wrap(ff + 6, 5) > 2" },
-            "class": "m60"
-          },
-          {
-            "type": "box",
-            "at": [47, 33],
-            "hidden": { "expr": "wrap(ff + 6, 5) > 2" },
-            "class": "m61"
-          },
-          {
-            "type": "box",
-            "at": [88, 40],
-            "hidden": { "expr": "wrap(ff + 8, 5) > 2" },
-            "class": "m60"
-          },
-          {
-            "type": "box",
-            "at": [88, 40],
-            "hidden": { "expr": "wrap(ff + 8, 5) > 2" },
-            "class": "m61"
-          }
+          { "type": "box", "at": [14, 34], "hidden": "{wrap(ff + 0, 5) > 2}", "class": "m60" },
+          { "type": "box", "at": [14, 34], "hidden": "{wrap(ff + 0, 5) > 2}", "class": "m61" },
+          { "type": "box", "at": [55, 41], "hidden": "{wrap(ff + 2, 5) > 2}", "class": "m60" },
+          { "type": "box", "at": [55, 41], "hidden": "{wrap(ff + 2, 5) > 2}", "class": "m61" },
+          { "type": "box", "at": [6, 48], "hidden": "{wrap(ff + 4, 5) > 2}", "class": "m60" },
+          { "type": "box", "at": [6, 48], "hidden": "{wrap(ff + 4, 5) > 2}", "class": "m61" },
+          { "type": "box", "at": [47, 33], "hidden": "{wrap(ff + 6, 5) > 2}", "class": "m60" },
+          { "type": "box", "at": [47, 33], "hidden": "{wrap(ff + 6, 5) > 2}", "class": "m61" },
+          { "type": "box", "at": [88, 40], "hidden": "{wrap(ff + 8, 5) > 2}", "class": "m60" },
+          { "type": "box", "at": [88, 40], "hidden": "{wrap(ff + 8, 5) > 2}", "class": "m61" }
         ],
-        "binding": { "ff": { "expr": "floor(g.uptime / 600)" } }
+        "binding": { "ff": "{floor(g.uptime / 600)}" }
       },
       {
         "type": "col",
@@ -2430,12 +2347,12 @@
               "wide": { "width": "81.6mm", "height": "22.8mm" },
               "round": { "width": "17mm", "height": "4.75mm" }
             },
-            "hidden": { "expr": "g.time.valid == 0" },
+            "hidden": "{g.time.valid == 0}",
             "binding": {
-              "d0": { "expr": "floor(g.time.hour / 10)" },
-              "d1": { "expr": "wrap(g.time.hour, 10)" },
-              "d2": { "expr": "floor(g.time.minute / 10)" },
-              "d3": { "expr": "wrap(g.time.minute, 10)" }
+              "d0": "{floor(g.time.hour / 10)}",
+              "d1": "{wrap(g.time.hour, 10)}",
+              "d2": "{floor(g.time.minute / 10)}",
+              "d3": "{wrap(g.time.minute, 10)}"
             },
             "children": [
               {
@@ -2444,7 +2361,7 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [
@@ -2460,7 +2377,7 @@
                       [31.83, 22.05],
                       [50, 17.5]
                     ],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 0" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 0}",
                     "class": "m62"
                   }
                 ]
@@ -2471,11 +2388,11 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [[32.9, 30.5], [55.34, 17.5], [55.34, 82.5]],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 1" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 1}",
                     "class": "m62"
                   }
                 ]
@@ -2486,7 +2403,7 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [
@@ -2499,7 +2416,7 @@
                       [23.28, 82.5],
                       [76.72, 82.5]
                     ],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 2" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 2}",
                     "class": "m62"
                   }
                 ]
@@ -2510,7 +2427,7 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [
@@ -2529,7 +2446,7 @@
                       [31.83, 80.55],
                       [23.28, 73.4]
                     ],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 3" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 3}",
                     "class": "m62"
                   }
                 ]
@@ -2540,11 +2457,11 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [[62.82, 82.5], [62.82, 17.5], [23.28, 61.7], [76.72, 61.7]],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 4" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 4}",
                     "class": "m62"
                   }
                 ]
@@ -2555,7 +2472,7 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [
@@ -2570,7 +2487,7 @@
                       [36.64, 81.2],
                       [23.28, 73.4]
                     ],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 5" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 5}",
                     "class": "m62"
                   }
                 ]
@@ -2581,7 +2498,7 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [
@@ -2599,7 +2516,7 @@
                       [33.97, 47.4],
                       [24.35, 57.8]
                     ],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 6" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 6}",
                     "class": "m62"
                   }
                 ]
@@ -2610,11 +2527,11 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [[23.28, 17.5], [76.72, 17.5], [57.48, 46.75], [45.73, 82.5]],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 7" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 7}",
                     "class": "m62"
                   }
                 ]
@@ -2625,7 +2542,7 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [
@@ -2639,7 +2556,7 @@
                       [68.7, 42.2],
                       [50, 47.4]
                     ],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 8" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 8}",
                     "class": "m62"
                   }
                 ]
@@ -2650,7 +2567,7 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [
@@ -2664,7 +2581,7 @@
                       [71.37, 54.55],
                       [50, 47.4]
                     ],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 8" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 8}",
                     "class": "m62"
                   }
                 ]
@@ -2675,7 +2592,7 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [
@@ -2693,7 +2610,7 @@
                       [66.03, 52.6],
                       [75.65, 42.2]
                     ],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 9" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 9}",
                     "class": "m62"
                   }
                 ]
@@ -2706,7 +2623,7 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [
@@ -2722,7 +2639,7 @@
                       [31.83, 22.05],
                       [50, 17.5]
                     ],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 0" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 0}",
                     "class": "m64"
                   }
                 ]
@@ -2733,11 +2650,11 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [[32.9, 30.5], [55.34, 17.5], [55.34, 82.5]],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 1" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 1}",
                     "class": "m64"
                   }
                 ]
@@ -2748,7 +2665,7 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [
@@ -2761,7 +2678,7 @@
                       [23.28, 82.5],
                       [76.72, 82.5]
                     ],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 2" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 2}",
                     "class": "m64"
                   }
                 ]
@@ -2772,7 +2689,7 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [
@@ -2791,7 +2708,7 @@
                       [31.83, 80.55],
                       [23.28, 73.4]
                     ],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 3" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 3}",
                     "class": "m64"
                   }
                 ]
@@ -2802,11 +2719,11 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [[62.82, 82.5], [62.82, 17.5], [23.28, 61.7], [76.72, 61.7]],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 4" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 4}",
                     "class": "m64"
                   }
                 ]
@@ -2817,7 +2734,7 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [
@@ -2832,7 +2749,7 @@
                       [36.64, 81.2],
                       [23.28, 73.4]
                     ],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 5" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 5}",
                     "class": "m64"
                   }
                 ]
@@ -2843,7 +2760,7 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [
@@ -2861,7 +2778,7 @@
                       [33.97, 47.4],
                       [24.35, 57.8]
                     ],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 6" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 6}",
                     "class": "m64"
                   }
                 ]
@@ -2872,11 +2789,11 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [[23.28, 17.5], [76.72, 17.5], [57.48, 46.75], [45.73, 82.5]],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 7" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 7}",
                     "class": "m64"
                   }
                 ]
@@ -2887,7 +2804,7 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [
@@ -2901,7 +2818,7 @@
                       [68.7, 42.2],
                       [50, 47.4]
                     ],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 8" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 8}",
                     "class": "m64"
                   }
                 ]
@@ -2912,7 +2829,7 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [
@@ -2926,7 +2843,7 @@
                       [71.37, 54.55],
                       [50, 47.4]
                     ],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 8" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 8}",
                     "class": "m64"
                   }
                 ]
@@ -2937,7 +2854,7 @@
                 "children": [
                   {
                     "type": "line",
-                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "at": ["{12 + i * 21 + (i > 1) * 13}", 50],
                     "width": "21%",
                     "height": "100%",
                     "points": [
@@ -2955,7 +2872,7 @@
                       [66.03, 52.6],
                       [75.65, 42.2]
                     ],
-                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 9" },
+                    "hidden": "{(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 9}",
                     "class": "m64"
                   }
                 ]

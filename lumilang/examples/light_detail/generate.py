@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import calc, pick, read  # noqa: E402
 
 CT = [2700, 3000, 4000, 5000]
 SCENES = [("Read", "light.scene_read"), ("Relax", "light.scene_relax"), ("Night", "light.scene_night")]
@@ -18,7 +19,7 @@ SCENES = [("Read", "light.scene_read"), ("Relax", "light.scene_relax"), ("Night"
 def chip(k):
     return {"type": "row", "id": f"ct_{k}", "width": "fill", "height": "8mm", "justify": "center", "align": "center",
             "on": {"tap": f"light.ct_{k}"},
-            "class": ["chip", {"$": "ct", "eq": k, "then": "chip_on"}],
+            "class": ["chip", pick(read("ct", eq=k), "chip_on")],
             "children": [{"type": "label", "text": f"{k} K", "style": {"font": "caption"}}]}
 
 
@@ -53,25 +54,25 @@ def build_doc():
                  "children": [
                      {"type": "box", "id": "rail", "width": "fill", "height": "fill",
                       "style": {"background-color": "surface-3", "border-radius": "1mm"}},
-                     {"type": "box", "id": "fill", "height": "fill", "width": {"expr": "lvl * 1%"},
+                     {"type": "box", "id": "fill", "height": "fill", "width": calc("lvl * 1%"),
                       "style": {"background-color": "accent", "border-radius": "1mm"}},
                      {"type": "box", "id": "thumb", "width": "7mm", "height": "7mm",
-                      "at": {"x": {"expr": "lvl"}, "y": 50},
+                      "at": {"x": calc("lvl"), "y": 50},
                       "style": {"background-color": "fg", "border-radius": "3.5mm"}},
                  ]},
                 # at 0 the light is off: a badge says so and the controls go
-                {"type": "row", "id": "off", "width": "fill", "gap": "2mm", "hidden": {"expr": "lvl > 0"}, "children": [
+                {"type": "row", "id": "off", "width": "fill", "gap": "2mm", "hidden": calc("lvl > 0"), "children": [
                     {"type": "box", "padding": "1.5mm", "style": {"background-color": "surface-3", "border-radius": "2mm"},
                      "children": [{"type": "label", "text": "Off"}]},
                     {"type": "label", "style": {"color": "muted"}, "text": "Drag right to turn it on"},
                 ]},
-                {"type": "col", "id": "detail", "width": "fill", "gap": "2mm", "hidden": {"expr": "lvl < 1"}, "children": [
+                {"type": "col", "id": "detail", "width": "fill", "gap": "2mm", "hidden": calc("lvl < 1"), "children": [
                     {"type": "row", "width": "fill", "gap": "1.5mm", "children": [chip(k) for k in CT]},
                     {"type": "row", "width": "fill", "gap": "1.5mm", "children": [scene(n, v) for n, v in SCENES]},
                     {"type": "row", "width": "fill", "children": [
                         {"type": "label", "style": {"color": "muted"}, "text": "Drawing"},
                         {"type": "spacer"},
-                        {"type": "label", "text": {"$": "w"}},
+                        {"type": "label", "text": read("w")},
                         {"type": "label", "style": {"color": "muted"}, "text": " W"},
                     ]},
                 ]},

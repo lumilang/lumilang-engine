@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
 from _instrument import ATTITUDE_CLASSES, attitude_children, inline_single_use  # noqa: E402
+from _values import calc, pick, read  # noqa: E402
 
 
 ROLL, PITCH = 45, 20       # the stick's travel: bank and pitch at full deflection
@@ -32,7 +33,6 @@ def fcap(text, **kw):
 
 def stick():
     """The attitude indicator is the stick: absolute from touch-down, x banks, y pitches, springs to level (#1666)."""
-    num = {"min": -99, "max": 99, "step": 1}
     return {"type": "box", "id": "stick", "width": "fill", "height": "fill", "padding": 0,
             "drag": {"x": {"set": "roll", "min": -ROLL, "max": ROLL, "rest": 0, "ease": SPRING},
                      "y": {"set": "pitch", "min": -PITCH, "max": PITCH, "rest": 0, "ease": SPRING},
@@ -40,11 +40,11 @@ def stick():
             "children": [
                 attitude_dial(),
                 {"type": "col", "at": [9, 14], "gap": 0, "when": {"round": {"hidden": True}}, "children": [
-                    fcap("Stick", style={"while": [{"$": "stick_dn", "eq": 1, "color": "fg", "duration": 0}]}),
+                    fcap("Stick", style={"while": [{"state": read("stick_dn", eq=1), "color": "fg", "duration": 0}]}),
                     fcap("springs")]},
                 {"type": "col", "at": [91, 14], "gap": 0, "align": "end", "when": {"round": {"hidden": True}}, "children": [
-                    {"type": "row", "gap": "1mm", "children": [fcap("P"), {"type": "label", "class": "fnum", "text": {"$": "pitch", **num}}]},
-                    {"type": "row", "gap": "1mm", "children": [fcap("R"), {"type": "label", "class": "fnum", "text": {"$": "roll", **num}}]}]}]}
+                    {"type": "row", "gap": "1mm", "children": [fcap("P"), {"type": "label", "class": "fnum", "text": {"$": "pitch", "min": -99, "max": 99, "step": 1}}]},
+                    {"type": "row", "gap": "1mm", "children": [fcap("R"), {"type": "label", "class": "fnum", "text": {"$": "roll", "min": -99, "max": 99, "step": 1}}]}]}]}
 
 
 def tape(tid, key, k, step, labels, side, trend):
@@ -53,50 +53,50 @@ def tape(tid, key, k, step, labels, side, trend):
     tick_x, label_x = (88, 40) if side == "right" else (12, 60)
     base = f"floor({key} / {step}) * {step} - {7 * step}"
     ticks = {"type": "repeat", "count": 15, "children": [
-        {"type": "box", "class": {"expr": f"(tb + i * {step}) % {2 * step} == 0", "then": "tick_major", "else": "tick"},
-         "at": {"x": tick_x, "y": {"expr": f"50 - (tb + i * {step} - {key}) * {k:.4f}"}}}]}
-    bar = {"type": "box", "class": "trend", "height": {"expr": "abs(pitch) * 1.5 * 1%"},
-           "at": {"x": tick_x, "y": {"expr": f"50 + pitch * {0.75 * trend}"}}}
+        {"type": "box", "class": pick(calc(f"(tb + i * {step}) % {2 * step} == 0"), "tick_major", "tick"),
+         "at": {"x": tick_x, "y": calc(f"50 - (tb + i * {step} - {key}) * {k:.4f}")}}]}
+    bar = {"type": "box", "class": "trend", "height": calc("abs(pitch) * 1.5 * 1%"),
+           "at": {"x": tick_x, "y": calc(f"50 + pitch * {0.75 * trend}")}}
     marks = {"type": "repeat", "count": len(STATE[f"{labels}_d"]),
              "binding": {"t": {"$": f"{labels}_t"}, "d": {"$": f"{labels}_d"}}, "children": [
-                 {"type": "label", "class": "fcap", "text": {"$": "t"},
-                  "at": {"x": label_x, "y": {"expr": f"50 - (d - {key}) * {k:.4f}"}}}]}
+                 {"type": "label", "class": "fcap", "text": read("t"),
+                  "at": {"x": label_x, "y": calc(f"50 - (d - {key}) * {k:.4f}")}}]}
     reading = {"type": "box", "class": "readout", "width": "fill", "height": "5mm", "at": [50, 50], "children": [
         {"type": "label", "class": "fnum", "width": "fill", "text-align": "center",
          "text": {"$": key, "min": 0, "max": 99999, "step": 1}}]}
     return {"type": "box", "id": tid, "class": "tape", "height": "fill", "padding": 0,
             "when": {"round": {"hidden": True}},
             "children": [{"type": "shapes", "width": "fill", "height": "fill",
-                          "binding": {"tb": {"expr": base}}, "children": [ticks, bar]}, marks, reading]}
+                          "binding": {"tb": calc(base)}, "children": [ticks, bar]}, marks, reading]}
 
 
 def heading():
     """A heading tape; a drag along it moves the magenta bug, relative, the finger's own distance, kept."""
     off = "((hdg_bug - hdg + 540) % 360 - 180)"
     ticks = {"type": "repeat", "count": 15, "children": [
-        {"type": "box", "class": {"expr": "(hb + i * 5) % 10 == 0", "then": "htick_major", "else": "htick"},
-         "at": {"x": {"expr": f"50 + (hb + i * 5 - hdg) * {K_HDG:.4f}"}, "y": 0}}]}
-    bug = {"type": "box", "class": "bug", "at": {"x": {"expr": f"clamp(50 + {off} * {K_HDG:.4f}, 3, 97)"}, "y": 10}}
+        {"type": "box", "class": pick(calc("(hb + i * 5) % 10 == 0"), "htick_major", "htick"),
+         "at": {"x": calc(f"50 + (hb + i * 5 - hdg) * {K_HDG:.4f}"), "y": 0}}]}
+    bug = {"type": "box", "class": "bug", "at": {"x": calc(f"clamp(50 + {off} * {K_HDG:.4f}, 3, 97)"), "y": 10}}
     lubber = {"type": "polygon", "class": "lubber", "width": "3mm", "height": "2mm", "at": [50, 9],
               "points": [[0, 0], [100, 0], [50, 100]]}
     marks = {"type": "repeat", "count": len(STATE["hdg_d"]),
              "binding": {"t": {"$": "hdg_t"}, "d": {"$": "hdg_d"}}, "children": [
-                 {"type": "label", "class": "fcap", "text": {"$": "t"},
-                  "at": {"x": {"expr": f"50 + (d - hdg) * {K_HDG:.4f}"}, "y": 70}}]}
+                 {"type": "label", "class": "fcap", "text": read("t"),
+                  "at": {"x": calc(f"50 + (d - hdg) * {K_HDG:.4f}"), "y": 70}}]}
     return {"type": "box", "id": "hdg_tape", "class": "tape", "width": f"{HDG_W}mm", "height": "fill", "padding": 0,
             "drag": {"x": {"set": "hdg_bug", "min": 0, "max": 360, "cyclic": True,
                            "travel": f"{HDG_W * 360 // HDG_SPAN}mm"}, "mode": "relative"},
             "children": [{"type": "shapes", "width": "fill", "height": "fill",
-                          "binding": {"hb": {"expr": "floor(hdg / 5) * 5 - 35"}}, "children": [ticks, bug, lubber]},
+                          "binding": {"hb": calc("floor(hdg / 5) * 5 - 35")}, "children": [ticks, bug, lubber]},
                          marks]}
 
 
 def snap_pad():
     """A second stick on the same keys that lets go with `restore`: the dial jumps back instead of sweeping."""
-    dot = {"x": {"expr": f"50 + roll * {40 / ROLL:.4f}"}, "y": {"expr": f"50 + pitch * {40 / PITCH:.4f}"}}
+    dot = {"x": calc(f"50 + roll * {40 / ROLL:.4f}"), "y": calc(f"50 + pitch * {40 / PITCH:.4f}")}
     return {"type": "box", "id": "snap", "width": "14mm", "height": "fill", "padding": 0,
             "style": {"background-color": "surface-2", "border-radius": "2mm",
-                      "while": [{"$": "snap_dn", "eq": 1, "background-color": "accent-container", "duration": 0}]},
+                      "while": [{"state": read("snap_dn", eq=1), "background-color": "accent-container", "duration": 0}]},
             "drag": {"x": {"set": "roll", "min": -ROLL, "max": ROLL, "travel": "20mm"},
                      "y": {"set": "pitch", "min": -PITCH, "max": PITCH, "travel": "20mm"},
                      "mode": "relative", "start": "press", "pressed": "snap_dn", "release": "restore"},
@@ -105,7 +105,7 @@ def snap_pad():
                     {"type": "box", "class": "cross", "width": "70%", "height": 1},
                     {"type": "box", "class": "cross", "width": 1, "height": "70%"},
                     {"type": "box", "class": "dot", "width": "1.6mm", "height": "1.6mm", "at": dot}]},
-                fcap("Snap", at=[50, 18], style={"color": "fg", "while": [{"$": "snap_dn", "eq": 1, "color": "on-accent-container", "duration": 0}]})]}
+                fcap("Snap", at=[50, 18], style={"color": "fg", "while": [{"state": read("snap_dn", eq=1), "color": "on-accent-container", "duration": 0}]})]}
 
 
 def build_doc():

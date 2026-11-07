@@ -20,6 +20,7 @@ text; marks stay under 25 % alpha on a colour panel; colour is state. Colours ar
 document serves dark, light and e-paper themes. `lumilang/BACKDROPS.md` says what each costs and which board fits.
 """
 from collections import namedtuple
+from _values import Val, calc, pick, read  # noqa: E402
 
 Recipe = namedtuple("Recipe", "wall classes components", defaults=({}, {}))
 
@@ -34,7 +35,7 @@ def percent(value):
     """A whole percent as a string; a fraction through an expression, as the schema takes no fraction there."""
     if isinstance(value, (str, dict)):
         return value
-    return f"{int(round(value))}%" if abs(value - round(value)) < 1e-6 else {"expr": f"{round_to(value)} * 1%"}
+    return f"{int(round(value))}%" if abs(value - round(value)) < 1e-6 else calc(f"{round_to(value)} * 1%")
 
 
 def ramp(top, bottom, direction="to-bottom"):
@@ -44,7 +45,7 @@ def ramp(top, bottom, direction="to-bottom"):
 
 def shape_box(centre_x, centre_y, width, height, style=None, **more):
     """A box in a `shapes` group, or a placed box, by centre and size in percent; an expression stays one."""
-    at = {"x": round_to(centre_x), "y": round_to(centre_y)} if isinstance(centre_x, dict) or isinstance(centre_y, dict) \
+    at = {"x": round_to(centre_x), "y": round_to(centre_y)} if isinstance(centre_x, Val) or isinstance(centre_y, Val) \
         else [round_to(centre_x), round_to(centre_y)]
     node = {"type": "box", "at": at, "width": percent(width), "height": percent(height)}
     if style:
@@ -173,7 +174,7 @@ def bands(key, worst_first):
     colours a wash, a platter, a level and a ring together."""
     picked = worst_first[-1][0]
     for name, condition in reversed(worst_first[:-1]):
-        picked = {"$": key, **condition, "then": name, "else": picked}
+        picked = pick(read(key, **condition), name, picked)
     return picked
 
 
@@ -236,8 +237,8 @@ def level(key, node_id, fill_class, trough_class="trough", radius="1.5mm"):
     """A bar as a column of liquid: a `col` trough packing one fill box at its base, the fill's height the value in
     percent and its class the band. A native `bar` keeps LVGL's flat indicator (the kernel does not reach it), so a
     shaded or washed level is this composition. `fill_class` is a class name or a `bands()` condition."""
-    fill = {"type": "box", "width": "fill", "height": {"expr": f"{key} * 1%"}, "class": fill_class,
-            "style": {"border-radius": radius}, "hidden": {"$": key, "le": 0}}
+    fill = {"type": "box", "width": "fill", "height": calc(f"{key} * 1%"), "class": fill_class,
+            "style": {"border-radius": radius}, "hidden": read(key, le=0)}
     return {"type": "col", "id": node_id, "width": "fill", "height": "fill", "justify": "end", "class": trough_class,
             "children": [fill]}
 
@@ -255,7 +256,7 @@ def ring_face(material, ring):
 
 def _turn_angle(period_ms, phase_ms):
     """One pass 0..360 every `period_ms` of `g.uptime`, offset by `phase_ms` so two accents never lock in step."""
-    return {"expr": f"(g.uptime + {phase_ms}) % {period_ms} / {period_ms} * 360"}
+    return calc(f"(g.uptime + {phase_ms}) % {period_ms} / {period_ms} * 360")
 
 
 def drift_dot(radius=32, period_ms=6000, size="2.4mm", color="accent", phase_ms=0, at=(50, 50), box="100%"):
@@ -295,7 +296,7 @@ def reading_card(centre_x, centre_y, width, height, caption, key, opacity=85, fr
     return shape_box(centre_x, centre_y, width, height, style, padding=0, children=[
         *shapes,
         {"type": "label", "text": caption, "at": [50, 34], "style": {"color": "muted"}},
-        {"type": "label", "text": {"$": key}, "at": [50, 68], "style": {"color": "fg"}}])
+        {"type": "label", "text": read(key), "at": [50, 68], "style": {"color": "fg"}}])
 
 
 def document(name, recipe, *foreground):
@@ -368,8 +369,8 @@ def hatch(lines=32):
         pitch = 200 / lines
         at = f"({first} + k) * {pitch:g}"
         return {"type": "line", "width": "100%", "height": "100%", "style": {"stroke-color": "fg", "stroke-width": 1},
-                "points": [[{"expr": f"max(0, {at} - 100)"}, {"expr": f"max(0, 100 - {at})"}],
-                           [{"expr": f"min(100, {at})"}, {"expr": f"min(100, 200 - {at})"}]]}
+                "points": [[calc(f"max(0, {at} - 100)"), calc(f"max(0, 100 - {at})")],
+                           [calc(f"min(100, {at})"), calc(f"min(100, 200 - {at})")]]}
     return Recipe(wall([group([repeat(lines // 2, [stroke(first)], "k") for first in (0, lines // 2)])], "bg"))
 
 
@@ -400,7 +401,7 @@ def state_dome(key, worst_first, at=(50, 50), size="34mm"):
         terms = [f"({key} {_relation(other[2])})" for other in worst_first[:index]]   # a worse band holds
         if condition:
             terms.append(f"(({key} {_relation(condition)}) == 0)")   # this band's own condition does not
-        hidden = {"expr": " + ".join(terms) + " > 0"} if terms else None
+        hidden = calc(" + ".join(terms) + " > 0") if terms else None
         domes.append(plate(wash(tint, strength, "radial", to="surface-1"), at=at, size=size, id=f"dome_{index}",
                            **({"hidden": hidden} if hidden else {})))
     return Recipe(wall(domes, style=lift(grain=2)))
@@ -427,8 +428,8 @@ def chart_graticule(divisions=(10, 8), division="2.5mm", at=(50, 58), data=None)
     land on the rim exactly, which a pitch rounded to whole pixels does not. `data` is a polyline over it."""
     columns, rows = divisions
     size = (f"{round_to(columns * float(division[:-2]))}mm", f"{round_to(rows * float(division[:-2]))}mm")
-    rules = [repeat(columns - 1, [hairline("x", {"expr": f"(k + 1) * {100 / columns:g}"})], "k"),
-             repeat(rows - 1, [hairline("y", {"expr": f"(k + 1) * {100 / rows:g}"})], "k"),
+    rules = [repeat(columns - 1, [hairline("x", calc(f"(k + 1) * {100 / columns:g}"))], "k"),
+             repeat(rows - 1, [hairline("y", calc(f"(k + 1) * {100 / rows:g}"))], "k"),
              hairline("x", 50, "muted", 70), hairline("y", 50, "muted", 70)]
     children = [group(rules)]
     if data:
@@ -447,13 +448,13 @@ def polar_graticule(rings=4, bearings=12, reach=84, hub=26):
     and a kernel spoke is at least a hundredth of a turn wide, a wedge on a bearing line. The rules are `outline` at
     full opacity, the quiet tone a border has, and solid ink on a two-ink panel. The arc's own `text` draws under its
     children, so the reading is a `label` child after the hub, not the arc's `text`."""
-    ring = {"type": "box", "at": [50, 50], "width": {"expr": f"(k + 1) * {100 / rings:g}"},
-            "height": {"expr": f"(k + 1) * {100 / rings:g}"},
+    ring = {"type": "box", "at": [50, 50], "width": calc(f"(k + 1) * {100 / rings:g}"),
+            "height": calc(f"(k + 1) * {100 / rings:g}"),
             "style": {"background-opacity": 0, "border-width": 1, "border-color": "outline", "border-radius": CIRCLE}}
     def bearing(turn, width):
         return {"type": "line", "width": "100%", "height": "100%", "points": [[50, 0], [50, 100]], "rotate": turn,
                 "style": {"stroke-color": "outline", "stroke-width": width}}
-    lines = [repeat(bearings // 2, [bearing({"expr": f"k * {360 / bearings:g}"}, 1)], "k"), bearing(0, 2), bearing(90, 2)]
+    lines = [repeat(bearings // 2, [bearing(calc(f"k * {360 / bearings:g}"), 1)], "k"), bearing(0, 2), bearing(90, 2)]
     hub_disc = shape_box(50, 50, hub, hub, {"background-color": "surface-1", "border-radius": CIRCLE})  # namecheck: ok a hub is a whole word
     face = {**group([repeat(rings, [ring], "k"), *lines, hub_disc]), "width": f"{reach}%", "height": f"{reach}%"}
     del face["at"]   # an arc centres its children; `at` is for a box
@@ -473,8 +474,8 @@ def graduated_level(key, node_id, fill_class, ticks=10, trough_class="trough", r
     tick every tenth and a longer one every fifth, as hairline boxes placed by one repeat (sparse: nine rules). The
     liquid draws over them, so the empty part of the tube reads as a scale of what is left. `opacity` is the ticks'
     (a shape's opacity is one integer, so length alone tells a long tick from a short); 100 is ink on a two-ink panel."""
-    tick = {"type": "box", "at": {"x": {"expr": "((k % 2) * 20 + 30) / 2"}, "y": {"expr": f"(k + 1) * {100 / ticks:g}"}},
-            "width": {"expr": "((k % 2) * 20 + 30) * 1%"}, "height": 1,
+    tick = {"type": "box", "at": {"x": calc("((k % 2) * 20 + 30) / 2"), "y": calc(f"(k + 1) * {100 / ticks:g}")},
+            "width": calc("((k % 2) * 20 + 30) * 1%"), "height": 1,
             "style": {"background-color": "muted", "opacity": opacity}}
     scale = {**group([repeat(ticks - 1, [tick], "k")]), "at": [50, 50]}
     liquid = level(key, node_id, fill_class, trough_class=None, radius=radius)

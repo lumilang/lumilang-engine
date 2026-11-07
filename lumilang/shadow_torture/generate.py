@@ -18,6 +18,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import kind_table
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+from lumilangvalues import calc, pick, read  # noqa: E402
 
 PAGE, CARD, INK, LIT = "#c8ccd4", "#f4f6fa", "#1c2433", "#ffb84a"
 BANDS = (1, 7, 24, 51, 80)   # draw-buffer lines: 1 and 7 odd, 24 the 240 round board's, 51 the 480x320's, 80 two of 40
@@ -189,7 +191,7 @@ def vanish_cases(full):
 def colour_cases(full):
     """The colour's spellings: the schema's two, and the forms it refuses (the engine takes those as it takes any colour it has no name for)."""
     colours = {"hex": INK, "hex_upper": INK.upper(), "hex_short": "#123", "hex_alpha": INK + "80", "token_fg": "fg", "token_accent": "accent", "token_unknown": "red",
-               "transparent": "transparent", "page": PAGE, "bound": {"$": "c"}, "empty": "", "number": 255}
+               "transparent": "transparent", "page": PAGE, "bound": read("c"), "empty": "", "number": 255}
     out = []
     for name, colour in colours.items():
         case = Case(f"colour_{name}", "parameters", card(**{"shadow-y": 6}, **{"shadow-blur": 6}, **{"shadow-opacity": 80}, **{"shadow-color": colour}), full=name not in ("hex", "transparent", "page", "hex_short", "token_fg"))
@@ -287,7 +289,7 @@ def lines_and_polygons(full):
     for name, points in shapes.items():
         out.append(Case(f"polygon_{name}", "shapes", polygon(points), accept=name not in ("outside_box", "one", "two"), quiet=name in ("outside_box", "one", "two"), full=name not in ("arrow", "collinear", "duplicates", "star", "outside_box")))
     for count in (16, 17, 32, 64, 65, 128, 129):
-        blocks = [{"repeat": {"count": min(16, count - first), "x": {"expr": f"50 + 40 * cos(({first} + i) * 360 / {count})"}, "y": {"expr": f"50 + 40 * sin(({first} + i) * 360 / {count})"}}}
+        blocks = [{"repeat": {"count": min(16, count - first), "x": calc(f"50 + 40 * cos(({first} + i) * 360 / {count})"), "y": calc(f"50 + 40 * sin(({first} + i) * 360 / {count})")}}
                   for first in range(0, count, 16)]
         out.append(Case(f"polygon_points_{count}", "shapes", polygon(blocks), accept=count <= 16, quiet=count > 16, full=count not in (17, 64), note="more points than a hull takes: no shadow, named once"))
     out.append(Case("polygon_rotated", "shapes", polygon([[50, 10], [90, 90], [10, 90]], rotate=33), full=False))
@@ -304,9 +306,9 @@ def shape_repeats(count, shape):
     kids = []
     if rows:
         kids.append({"type": "repeat", "as": "r", "count": rows, "children": [{"type": "repeat", "count": 127, "children": [
-            {**shape, "at": [{"expr": "3 + 94 * i / 127"}, {"expr": f"3 + 88 * r / {rows}"}]}]}]})
+            {**shape, "at": [calc("3 + 94 * i / 127"), calc(f"3 + 88 * r / {rows}")]}]}]})
     if rest:
-        kids.append({"type": "repeat", "count": rest, "children": [{**shape, "at": [{"expr": f"3 + 94 * i / {rest}"}, 96]}]})
+        kids.append({"type": "repeat", "count": rest, "children": [{**shape, "at": [calc(f"3 + 94 * i / {rest}"), 96]}]})
     return kids
 
 
@@ -430,25 +432,25 @@ def dynamics(full):
         return page([node], {"f": base})
 
     moves = [{"x": 0}, {"x": 20}, {"x": 40}, {"x": 5}, {"x": 60}]
-    out.append(Case("patch_resize", "dynamics", moving({"expr": "40 + x"}), states=moves, steps_each=True))
-    out.append(Case("patch_move", "dynamics", moving(at=[{"expr": "20 + x"}, 50]), states=moves, steps_each=True))
-    out.append(Case("patch_move_xy", "dynamics", moving(at=[{"expr": "20 + x"}, {"expr": "20 + x * 0.5"}]), states=moves, steps_each=True, board="round240"))
-    out.append(Case("patch_move_banded", "dynamics", moving(at=[{"expr": "20 + x"}, 50]), states=moves, bands=(1, 7), harness=("--band", "7"), full=True))
-    out.append(Case("patch_move_far", "dynamics", moving(at=[{"expr": "x"}, 50]), states=[{"x": 0}, {"x": 100}, {"x": 0}, {"x": 100}], steps_each=True, full=True))
+    out.append(Case("patch_resize", "dynamics", moving(calc("40 + x")), states=moves, steps_each=True))
+    out.append(Case("patch_move", "dynamics", moving(at=[calc("20 + x"), 50]), states=moves, steps_each=True))
+    out.append(Case("patch_move_xy", "dynamics", moving(at=[calc("20 + x"), calc("20 + x * 0.5")]), states=moves, steps_each=True, board="round240"))
+    out.append(Case("patch_move_banded", "dynamics", moving(at=[calc("20 + x"), 50]), states=moves, bands=(1, 7), harness=("--band", "7"), full=True))
+    out.append(Case("patch_move_far", "dynamics", moving(at=[calc("x"), 50]), states=[{"x": 0}, {"x": 100}, {"x": 0}, {"x": 100}], steps_each=True, full=True))
     # a state-picked class: none, some and back, and the swap that removes a shadow leaves no residue
     classes = {"lit": base, "dim": {"background-color": CARD, "border-radius": 14}, "glow": {**base, "shadow-blur": 30, "shadow-spread": 4, "shadow-y": 0, "shadow-color": LIT, "shadow-opacity": 90}}
-    swap = page([{"type": "box", "id": "s", "class": [{"$": "mode", "eq": 1, "then": "lit", "else": [{"$": "mode", "eq": 2, "then": "glow", "else": "dim"}]}], "width": 70, "height": 70, "at": [50, 50]}], classes)
+    swap = page([{"type": "box", "id": "s", "class": [pick(read("mode", eq=1), "lit", pick(read("mode", eq=2), "glow", "dim"))], "width": 70, "height": 70, "at": [50, 50]}], classes)
     out.append(Case("class_none_some_none", "dynamics", swap, states=[{"mode": 0}, {"mode": 1}, {"mode": 0}], steps_each=True, unshadowed=plain(swap)))
     out.append(Case("class_some_none_some", "dynamics", swap, states=[{"mode": 1}, {"mode": 0}, {"mode": 1}], steps_each=True))
     out.append(Case("class_three_ways", "dynamics", swap, states=[{"mode": 0}, {"mode": 2}, {"mode": 1}, {"mode": 0}, {"mode": 2}], steps_each=True, full=True))
     out.append(Case("class_removed_residue", "dynamics", swap, states=[{"mode": 2}, {"mode": 0}], unshadowed=plain(swap), note="no residue of the removed glow"))
     # a key bound to state: lumilangcheck refuses, the engine takes the key's default
-    for key, value in (("shadow-blur", {"$": "x"}), ("shadow-y", {"expr": "x"}), ("shadow-opacity", {"$": "x"}), ("shadow-color", {"$": "x"})):
+    for key, value in (("shadow-blur", read("x")), ("shadow-y", calc("x")), ("shadow-opacity", read("x")), ("shadow-color", read("x"))):
         doc = card(**{"shadow-y": 4}, **{"shadow-blur": 8}, **{"shadow-color": INK})
         doc["classes"]["f"][key] = value
         out.append(Case(f"bound_{key}", "dynamics", doc, states=[{"x": 5}, {"x": 20}], accept=False, note="a shadow key is not bindable (DEC-234)", full=key != "shadow-blur"))
     # a hand over a dial, the hand turning with its shadow
-    hand = {"type": "polygon", "class": "hand", "points": [[52, 56], [53, 40], [50, 18], [47, 40], [48, 56]], "rotate": {"expr": "a"}}
+    hand = {"type": "polygon", "class": "hand", "points": [[52, 56], [53, 40], [50, 18], [47, 40], [48, 56]], "rotate": calc("a")}
     dial = {"type": "box", "class": "dial", "at": [50, 50], "width": 130, "height": 130}
     group = {"type": "shapes", "id": "s", "width": 140, "height": 140, "at": [50, 50], "children": [hand]}
     over = page([dial, group], {"dial": {"background-color": "#e8ebf2", "border-radius": 65, "border-width": 3, "border-color": "#8890a0"},
@@ -457,10 +459,10 @@ def dynamics(full):
     out.append(Case("hand_over_dial_banded", "dynamics", over, states=[{"a": 0}, {"a": 30}, {"a": 95}], harness=("--band", "24"), board="round240", full=True))
     # animation: a node moving on the clock, drawn at 30 fps ticks
     clock = page([{"type": "shapes", "id": "s", "width": "fill", "height": 100, "at": [50, 50], "children": [
-        {"type": "box", "class": "f", "width": 50, "height": 50, "at": [{"expr": "15 + wrap(g.uptime / 40, 70)"}, 50]}]}], {"f": base})
+        {"type": "box", "class": "f", "width": 50, "height": 50, "at": [calc("15 + wrap(g.uptime / 40, 70)"), 50]}]}], {"f": base})
     out.append(Case("tick_move", "dynamics", clock, ticks=(0, 33, 66, 100, 500, 1000) if full else (33, 100, 1000), bands=(7, 24)))
     spin = {"type": "shapes", "id": "s", "width": 140, "height": 140, "at": [50, 50], "children": [
-        {"type": "polygon", "class": "hand", "points": [[52, 56], [53, 40], [50, 18], [47, 40], [48, 56]], "rotate": {"expr": "g.uptime * 0.1"}}]}
+        {"type": "polygon", "class": "hand", "points": [[52, 56], [53, 40], [50, 18], [47, 40], [48, 56]], "rotate": calc("g.uptime * 0.1")}]}
     out.append(Case("tick_hand", "dynamics", page([spin], {"hand": {"fill-color": "#ffffff", "shadow-x": 4, "shadow-y": 5, "shadow-blur": 5, "shadow-opacity": 60, "shadow-color": INK}}),
                     ticks=(33, 100, 1000), bands=(7,), full=True))
     return out
@@ -493,7 +495,7 @@ def group_shapes(count, shadowed=True, blur=4):
     """One shapes group of `count` boxes, each shadowed or not, a repeat's own."""
     classes = {"f": {"background-color": CARD, "border-radius": 2, **(shadow(blur=blur, y=1, opacity=40, color=INK) if shadowed else {})}}
     inner = min(127, count)
-    kids = [{"type": "repeat", "count": inner, "children": [{"type": "box", "class": "f", "at": [{"expr": f"3 + 94 * i / {inner}"}, 50], "width": 4, "height": 4}]}]
+    kids = [{"type": "repeat", "count": inner, "children": [{"type": "box", "class": "f", "at": [calc(f"3 + 94 * i / {inner}"), 50], "width": 4, "height": 4}]}]
     return page([{"type": "shapes", "id": "s", "width": "fill", "height": 40, "children": kids}], classes)
 
 
@@ -507,7 +509,7 @@ def many_shapes(count, shadowed=True, blur=2):
 def cost_card(width=118, height=118, radius=20, blur=10, spread=0, offset_y=6, offset_x=0, shadowed=True, steps=False):
     """The card of benchmarks/shadow.yml: what a shadow's blur and size cost to draw, with the shadow keys left out for the baseline."""
     keys = shadow(blur=blur, spread=spread, y=offset_y, x=offset_x, opacity=40, color=INK) if shadowed else {}
-    node = {"type": "box", "id": "s", "class": "f", "width": width, "height": height, "at": [{"expr": "50 + x"}, 50] if steps else [50, 50]}
+    node = {"type": "box", "id": "s", "class": "f", "width": width, "height": height, "at": [calc("50 + x"), 50] if steps else [50, 50]}
     return page([node], {"f": {"background-color": CARD, "border-radius": radius, **keys}})
 
 
@@ -552,7 +554,7 @@ def mutations(count, seed=137):
 
 # ----------------------------------------------------------------------- drift --
 
-ODD = [True, None, "x", [1], {"$": "x"}, 1.5, -0.5, "", "5px", "2mm", 10 ** 12, -10 ** 12]
+ODD = [True, None, "x", [1], read("x"), 1.5, -0.5, "", "5px", "2mm", 10 ** 12, -10 ** 12]
 
 
 def drift(count, seed=3608):

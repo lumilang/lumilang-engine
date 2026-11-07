@@ -18,6 +18,7 @@ EXAMPLES = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(EXAMPLES))
 from _common import knob_drag, main  # noqa: E402
 from _meter import vu_meter  # noqa: E402
+from _values import calc  # noqa: E402
 
 # Knob: clockwise from 120 to 60 degrees, so its middle, 0 dB, is 270 - twelve o'clock.
 EQ_LO, EQ_HI, EQ_FROM, EQ_TO = -12, 12, 120, 60
@@ -87,7 +88,7 @@ def knob():
 
 def meter():
     """The shared `vu_meter`, its signal the fader's reading, on the fader's right."""
-    return [{"type": "vu_meter", "id": "vu", "db": {"expr": "fader"}, "height": "100%", "at": [94, 50]}]
+    return [{"type": "vu_meter", "id": "vu", "db": calc("fader"), "height": "100%", "at": [94, 50]}]
 
 
 def grip(y):
@@ -101,7 +102,7 @@ def fader():
              "scale-mode": "vertical-left", "scale-labels": False, "min": F_LO, "max": F_HI,
              "scale-ticks": 15, "scale-major-every": 2}]
     kids += [{"type": "label", "class": "legend", "text": f"+{m}" if m > 0 else str(m),
-              "at": {"x": 8, "y": {"expr": f"{F_HI - m} * 100 / {F_HI - F_LO}"}}} for m in F_MARKS]
+              "at": {"x": 8, "y": calc(f"{F_HI - m} * 100 / {F_HI - F_LO}")}} for m in F_MARKS]
     kids.append({"type": "box", "id": "slot", "width": "1.6mm", "height": "100%", "at": [58, 50],
                  "style": {"background-color": "bg", "border-radius": "0.8mm", "border-width": 1,
                            "border-color": "outline"}})

@@ -11,14 +11,7 @@
     "id": "b",
     "width": "20mm",
     "height": "20mm",
-    "while": [
-     {
-      "$": "on",
-      "gt": 0,
-      "background-color": "accent",
-      "duration": 0
-     }
-    ]
+    "while": [{"state": "{on > 0}", "background-color": "accent", "duration": 0}]
    }
   ]
  }

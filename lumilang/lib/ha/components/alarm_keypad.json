@@ -41,7 +41,7 @@
             "class": "seg",
             "id": "want0",
             "grow": 1,
-            "checked": { "expr": "want == 0" },
+            "checked": "{want == 0}",
             "on": { "tap": { "set": { "want": 0 }, "emit": "mode" } },
             "children": [{ "type": "label", "text": "Off" }]
           },
@@ -50,7 +50,7 @@
             "class": "seg",
             "id": "want1",
             "grow": 1,
-            "checked": { "expr": "want == 1" },
+            "checked": "{want == 1}",
             "on": { "tap": { "set": { "want": 1 }, "emit": "mode" } },
             "children": [{ "type": "label", "text": "Home" }]
           },
@@ -59,7 +59,7 @@
             "class": "seg",
             "id": "want2",
             "grow": 1,
-            "checked": { "expr": "want == 2" },
+            "checked": "{want == 2}",
             "on": { "tap": { "set": { "want": 2 }, "emit": "mode" } },
             "children": [{ "type": "label", "text": "Away" }]
           },
@@ -68,7 +68,7 @@
             "class": "seg",
             "id": "want3",
             "grow": 1,
-            "checked": { "expr": "want == 3" },
+            "checked": "{want == 3}",
             "on": { "tap": { "set": { "want": 3 }, "emit": "mode" } },
             "children": [{ "type": "label", "text": "Night" }]
           }
@@ -84,16 +84,8 @@
           {
             "type": "label",
             "class": "note",
-            "text": { "$": "state" },
-            "while": [
-              {
-                "$": "triggered",
-                "color": "danger",
-                "duration": 600,
-                "timing-function": "ease-in-out",
-                "repeat": -1
-              }
-            ]
+            "text": "{state}",
+            "while": [{"state": "{triggered}", "color": "danger", "duration": 600, "timing-function": "ease-in-out", "repeat": -1}]
           },
           {
             "type": "shapes",
@@ -106,10 +98,10 @@
                 "children": [
                   {
                     "type": "box",
-                    "class": ["dot", { "expr": "i < len", "then": "lit" }],
+                    "class": ["dot", "{i < len ? 'lit' : ''}"],
                     "width": "10%",
                     "height": "60%",
-                    "at": { "x": { "expr": "i * 16 + 10" }, "y": 50 }
+                    "at": { "x": "{i * 16 + 10}", "y": 50 }
                   }
                 ]
               }
@@ -135,8 +127,8 @@
             "on": {
               "tap": {
                 "set": {
-                  "code": { "expr": "len < 6 ? code * 10 + 1 : code" },
-                  "len": { "expr": "min(len + 1, 6)" }
+                  "code": "{len < 6 ? code * 10 + 1 : code}",
+                  "len": "{min(len + 1, 6)}"
                 }
               }
             },
@@ -151,8 +143,8 @@
             "on": {
               "tap": {
                 "set": {
-                  "code": { "expr": "len < 6 ? code * 10 + 2 : code" },
-                  "len": { "expr": "min(len + 1, 6)" }
+                  "code": "{len < 6 ? code * 10 + 2 : code}",
+                  "len": "{min(len + 1, 6)}"
                 }
               }
             },
@@ -167,8 +159,8 @@
             "on": {
               "tap": {
                 "set": {
-                  "code": { "expr": "len < 6 ? code * 10 + 3 : code" },
-                  "len": { "expr": "min(len + 1, 6)" }
+                  "code": "{len < 6 ? code * 10 + 3 : code}",
+                  "len": "{min(len + 1, 6)}"
                 }
               }
             },
@@ -183,8 +175,8 @@
             "on": {
               "tap": {
                 "set": {
-                  "code": { "expr": "len < 6 ? code * 10 + 4 : code" },
-                  "len": { "expr": "min(len + 1, 6)" }
+                  "code": "{len < 6 ? code * 10 + 4 : code}",
+                  "len": "{min(len + 1, 6)}"
                 }
               }
             },
@@ -199,8 +191,8 @@
             "on": {
               "tap": {
                 "set": {
-                  "code": { "expr": "len < 6 ? code * 10 + 5 : code" },
-                  "len": { "expr": "min(len + 1, 6)" }
+                  "code": "{len < 6 ? code * 10 + 5 : code}",
+                  "len": "{min(len + 1, 6)}"
                 }
               }
             },
@@ -215,8 +207,8 @@
             "on": {
               "tap": {
                 "set": {
-                  "code": { "expr": "len < 6 ? code * 10 + 6 : code" },
-                  "len": { "expr": "min(len + 1, 6)" }
+                  "code": "{len < 6 ? code * 10 + 6 : code}",
+                  "len": "{min(len + 1, 6)}"
                 }
               }
             },
@@ -231,8 +223,8 @@
             "on": {
               "tap": {
                 "set": {
-                  "code": { "expr": "len < 6 ? code * 10 + 7 : code" },
-                  "len": { "expr": "min(len + 1, 6)" }
+                  "code": "{len < 6 ? code * 10 + 7 : code}",
+                  "len": "{min(len + 1, 6)}"
                 }
               }
             },
@@ -247,8 +239,8 @@
             "on": {
               "tap": {
                 "set": {
-                  "code": { "expr": "len < 6 ? code * 10 + 8 : code" },
-                  "len": { "expr": "min(len + 1, 6)" }
+                  "code": "{len < 6 ? code * 10 + 8 : code}",
+                  "len": "{min(len + 1, 6)}"
                 }
               }
             },
@@ -263,8 +255,8 @@
             "on": {
               "tap": {
                 "set": {
-                  "code": { "expr": "len < 6 ? code * 10 + 9 : code" },
-                  "len": { "expr": "min(len + 1, 6)" }
+                  "code": "{len < 6 ? code * 10 + 9 : code}",
+                  "len": "{min(len + 1, 6)}"
                 }
               }
             },
@@ -288,8 +280,8 @@
             "on": {
               "tap": {
                 "set": {
-                  "code": { "expr": "len < 6 ? code * 10 + 0 : code" },
-                  "len": { "expr": "min(len + 1, 6)" }
+                  "code": "{len < 6 ? code * 10 + 0 : code}",
+                  "len": "{min(len + 1, 6)}"
                 }
               }
             },
@@ -304,8 +296,8 @@
             "on": {
               "tap": {
                 "set": {
-                  "sent": { "expr": "code" },
-                  "target": { "expr": "want" },
+                  "sent": "{code}",
+                  "target": "{want}",
                   "code": 0,
                   "len": 0
                 },

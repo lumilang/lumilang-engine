@@ -17,7 +17,9 @@ An outcome is `ok` (lumilangcheck accepts, the renderer builds it), `check:RULE,
 it is never sent), `render:ERR` (lumilangcheck accepts and the renderer refuses it cleanly) or `crash` (a sanitizer report,
 an LVGL assert, an exit other than 0 or 3, or no answer in TIMEOUT seconds). boards.json holds every outcome that is
 not `ok`, keyed `example/document.lumi.json@board`. The check fails on any crash, on any outcome boards.json does not
-hold, and on a held outcome that has changed or gone: refusing on a board is a fact to record, never a silent skip.
+hold, on a held outcome that has changed or gone: refusing on a board is a fact to record, never a silent skip; and on
+a built document whose load holds more pool than the engine charged it (the verdict's pool_used over pool_need), since
+lumilangcheck charges the same and would send a document the panel cannot hold. @req CAP-1
 Needs `npm ci` and `python3 lumilang/render_harness/build.py --sanitize`.
 """
 import collections
@@ -131,6 +133,8 @@ def judge(servers, manifests, board, key, document, sent, states):
     finally:
         servers.put(server)
     kind, verdict = render(board, sent, drawn)
+    if kind == "built" and verdict.get("pool_used", 0) > verdict.get("pool_need", 0):
+        return key, outcome(check, kind, verdict), f"undercharged: its load holds {verdict['pool_used']} B of pool, the charge {verdict['pool_need']} B"
     return key, outcome(check, kind, verdict), verdict if kind == "crash" else ""
 
 
@@ -192,6 +196,15 @@ def compared(got, expect, seen, write):
     return moved
 
 
+def failures(results):
+    """Each crash, and each load that holds more pool than its charge, printed; how many."""
+    found = [(f"CRASH {key}", why) for key, value, why in results if value == "crash"]
+    found += [(f"UNDERCHARGED {key}", why) for key, _, why in results if isinstance(why, str) and why.startswith("undercharged")]
+    for head, why in found:
+        print(f"{head}: {why}")
+    return len(found)
+
+
 def main():
     parser = scope_parser(__doc__)
     parser.add_argument("--boards", help="comma-separated board ids (default: every board in boards/*.yml)")
@@ -205,14 +218,12 @@ def main():
     expect = json.loads(EXPECT.read_text()) if EXPECT.exists() else {}
     results = judge_all(documents, boards, arguments.jobs)
     got = {key: value for key, value, _ in results}
-    crashes = [(key, why) for key, value, why in results if value == "crash"]
     tally = collections.Counter(value.split(":")[0] for value in got.values())
-    for key, why in crashes:
-        print(f"CRASH {key}: {why}")
+    broken = failures(results)
     moved = compared(got, expect, set(got), arguments.write)
     print(f"check_boards: {len(documents)} documents x {len(boards)} boards = {len(got)} pairs: "
           + ", ".join(f"{count} {kind}" for kind, count in sorted(tally.items())))
-    return 1 if crashes or moved else 0
+    return 1 if broken or moved else 0
 
 
 if __name__ == "__main__":

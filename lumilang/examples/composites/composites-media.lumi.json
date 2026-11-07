@@ -31,7 +31,7 @@
         "width": "40mm",
         "height": "100%",
         "padding": 0,
-        "class": { "$": "playing", "eq": 1, "then": "speaker_lit", "else": "speaker_idle" },
+        "class": "{playing == 1 ? 'speaker_lit' : 'speaker_idle'}",
         "when": { "round": { "hidden": true } }
       },
       {
@@ -41,7 +41,7 @@
         "width": "100%",
         "height": "14mm",
         "padding": 0,
-        "class": { "$": "playing", "eq": 1, "then": "speaker_lit", "else": "speaker_idle" },
+        "class": "{playing == 1 ? 'speaker_lit' : 'speaker_idle'}",
         "hidden": true,
         "when": { "round": { "hidden": false } }
       },
@@ -71,14 +71,14 @@
             "children": [
               {
                 "type": "label",
-                "text": { "$": "title" },
+                "text": "{title}",
                 "style": { "font": "label", "color": "fg" },
                 "reserve": "Blue in Green",
                 "text-align": "center"
               },
               {
                 "type": "label",
-                "text": { "$": "artist" },
+                "text": "{artist}",
                 "style": { "font": "caption", "color": "muted" },
                 "reserve": "Miles Davis",
                 "text-align": "center"
@@ -130,14 +130,14 @@
                     "children": [
                       {
                         "type": "label",
-                        "text": { "$": "title" },
+                        "text": "{title}",
                         "style": { "font": "label", "color": "fg" },
                         "reserve": "Blue in Green",
                         "text-align": "center"
                       },
                       {
                         "type": "label",
-                        "text": { "$": "artist" },
+                        "text": "{artist}",
                         "style": { "font": "caption", "color": "muted" },
                         "reserve": "Miles Davis",
                         "text-align": "center"
@@ -176,25 +176,15 @@
                         "id": "play",
                         "width": "12mm",
                         "height": "12mm",
-                        "class": {
-                          "$": "playing",
-                          "eq": 1,
-                          "then": "platter_on",
-                          "else": "platter_off"
-                        },
+                        "class": "{playing == 1 ? 'platter_on' : 'platter_off'}",
                         "when": { "round": { "width": "9mm", "height": "9mm" } },
                         "on": { "tap": { "emit": "media.play" } },
                         "children": [
                           {
                             "type": "image",
-                            "src": {
-                              "$": "playing",
-                              "eq": 1,
-                              "then": "mdi:pause",
-                              "else": "mdi:play"
-                            },
+                            "src": "{playing == 1 ? 'mdi:pause' : 'mdi:play'}",
                             "alt": "play or pause",
-                            "tint": { "$": "playing", "eq": 1, "then": "on-accent", "else": "fg" }
+                            "tint": "{playing == 1 ? 'on-accent' : 'fg'}"
                           }
                         ]
                       },

@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from components import tank  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import pick, read  # noqa: E402
 
 
 # A `line` with `ticks`, `needle` or `points` refuses a relative size - it
@@ -134,7 +135,7 @@ def _boiler_card():
                    "when": {"compact": {"arc-width": "1.2mm"},
                             "wide": {"arc-width": "2.4mm"}}},
          "value": {"$": "boiler_c", "min": 20, "max": 130}},
-        "Boiler", {"$": "boiler_txt"})
+        "Boiler", read("boiler_txt"))
 
 
 def _pressure_card():
@@ -155,7 +156,7 @@ def _pressure_card():
              "style": {"stroke-color": "fg", "stroke-width": "0.6mm"},
              "needle": {"value": {"$": "bar_dbar", "min": 0, "max": 120},
                         "from": 135, "to": 45, "length": 33}}]},
-        "Pressure", {"$": "bar_txt"})
+        "Pressure", read("bar_txt"))
 
 
 def _tank_meter():
@@ -171,7 +172,7 @@ def _tank_meter():
     return {"type": "row", "grow": 1, "align": "start",
             "padding": "1.5mm", "gap": "1.5mm", "children": [
                 meter,
-                _reading_block("Tank", {"$": "tank_txt"}, ("compact",),
+                _reading_block("Tank", read("tank_txt"), ("compact",),
                                align="start"),
             ]}
 
@@ -192,12 +193,11 @@ def _shot_card():
                      # lands. It says what the word "Shot" would have said
                      # and the phase as well, in the same space.
                      {"type": "label", "id": "state",
-                      "class": ["pill", {"$": "brewing", "eq": 1,
-                                     "then": "pill_on"}],
+                      "class": ["pill", pick(read("brewing", eq=1), "pill_on")],
                       "when": gone_on("compact"),
-                      "text": {"$": "phase"},
+                      "text": read("phase"),
                       "transition-property": "background-color"},
-                     {"type": "label", "text": {"$": "shot_txt"},
+                     {"type": "label", "text": read("shot_txt"),
                       "style": {"color": "fg", "font": "numeral",
                                 "when": {"compact": {"font": "title"}}}}]},
                 # The one gradient in this document: the fill's near stop is
@@ -231,7 +231,7 @@ def _pour():
     visible than the height it costs here on the sheet's bottom margin."""
     return {"type": "line", "id": "pour",
             "style": {"stroke-color": "cool", "stroke-width": "1.2mm"},
-            "hidden": {"$": "brewing", "eq": 0},
+            "hidden": read("brewing", eq=0),
             "when": gone_on("round"),
             "route": {"from": "tank_bar.s", "to": "shot.w"},
             "motion": {"kind": "flow", "count": 3,
@@ -268,7 +268,7 @@ def _action(verb, text, gone_when, note=None):
     "Stop" carries 0 - a state with no `brewing` at all reads as 0, which
     hides Stop and leaves the harmless one."""
     node = {"type": "button", "id": verb, "class": "brew", "text": text,
-            "hidden": {"$": "brewing", "eq": gone_when},
+            "hidden": read("brewing", eq=gone_when),
             "on": {"tap": {"emit": verb}}}
     if note:
         node["note"] = note

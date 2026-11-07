@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""CI's entry to test_lumiexpr.mjs: the checker counts an expression the way
-lumilang_expr.inc compiles it. @req UI-42"""
+"""CI's entry to test_lumiexpr.mjs: the checker refuses a value string where
+lumilang_value.inc does. @req UI-42 @req FMT-29"""
 import subprocess
 import sys
 from pathlib import Path

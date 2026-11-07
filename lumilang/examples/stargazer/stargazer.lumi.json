@@ -51,27 +51,13 @@
                     "children": [
                       {
                         "type": "box",
-                        "class": {
-                          "expr": "rand(i * 53 + row * 61 + night * 7919) < 0.12",
-                          "then": "star_bright",
-                          "else": {
-                            "expr": "rand(i * 53 + row * 61 + night * 7919) < 0.45",
-                            "then": "star_mid",
-                            "else": "star_faint"
-                          }
-                        },
-                        "width": { "expr": "1.5 + 2 * rand(i * 31 + row * 7 + night * 7919)" },
-                        "height": { "expr": "1.5 + 2 * rand(i * 31 + row * 7 + night * 7919)" },
-                        "hidden": {
-                          "expr": "rand(i * 17 + row * 89 + night * 7919) * 100 < cloud"
-                        },
+                        "class": "{rand(i * 53 + row * 61 + night * 7919) < 0.12 ? 'star_bright' : (rand(i * 53 + row * 61 + night * 7919) < 0.45 ? 'star_mid' : 'star_faint')}",
+                        "width": "{1.5 + 2 * rand(i * 31 + row * 7 + night * 7919)}",
+                        "height": "{1.5 + 2 * rand(i * 31 + row * 7 + night * 7919)}",
+                        "hidden": "{rand(i * 17 + row * 89 + night * 7919) * 100 < cloud}",
                         "at": {
-                          "x": {
-                            "expr": "(i + 0.5) * 100 / total + (rand(i * 97 + row * 13 + night * 7919) - 0.5) * 9"
-                          },
-                          "y": {
-                            "expr": "(row + 0.5) * 100 / row_total + (rand(i * 193 + row * 251 + night * 7919) - 0.5) * 9"
-                          }
+                          "x": "{(i + 0.5) * 100 / total + (rand(i * 97 + row * 13 + night * 7919) - 0.5) * 9}",
+                          "y": "{(row + 0.5) * 100 / row_total + (rand(i * 193 + row * 251 + night * 7919) - 0.5) * 9}"
                         }
                       }
                     ]
@@ -109,11 +95,7 @@
       },
       {
         "type": "label",
-        "text": [
-          { "expr": "floor(dawn_min / 60)" },
-          ":",
-          { "expr": "wrap(dawn_min, 60)", "digits": 2 }
-        ],
+        "text": "{floor(dawn_min / 60)}:{pad(wrap(dawn_min, 60), 2)}",
         "at": [50, 46],
         "style": { "font": "numeral", "color": "fg" }
       },
@@ -123,28 +105,23 @@
         "text": "clear",
         "at": [50, 71],
         "class": "word",
-        "hidden": { "expr": "cloud >= 25" }
+        "hidden": "{cloud >= 25}"
       },
       {
         "type": "label",
         "text": "some cloud",
         "at": [50, 71],
         "class": "word",
-        "hidden": { "expr": "cloud < 25 || cloud >= 70" }
+        "hidden": "{cloud < 25 || cloud >= 70}"
       },
       {
         "type": "label",
         "text": "overcast",
         "at": [50, 71],
         "class": "word",
-        "hidden": { "expr": "cloud < 70" }
+        "hidden": "{cloud < 70}"
       },
-      {
-        "type": "label",
-        "text": [{ "$": "moon_illum", "step": 1 }, " % moon"],
-        "at": [50, 80],
-        "class": "cap"
-      }
+      { "type": "label", "text": "{fixed(moon_illum, 0)} % moon", "at": [50, 80], "class": "cap" }
     ]
   }
 }

@@ -21,9 +21,7 @@
        {
         "type": "label",
         "id": "l",
-        "text": {
-         "$": "name"
-        }
+        "text": "{name}"
        }
       ]
      }
@@ -106,9 +104,7 @@
        {
         "type": "label",
         "id": "l",
-        "text": {
-         "$": "nme"
-        }
+        "text": "{nme}"
        }
       ]
      }
@@ -144,18 +140,14 @@
        {
         "type": "label",
         "id": "l",
-        "text": {
-         "$": "name"
-        }
+        "text": "{name}"
        }
       ]
      },
      {
       "type": "label",
       "id": "o",
-      "text": {
-       "$": "name"
-      }
+      "text": "{name}"
      }
     ]
    }
@@ -189,9 +181,7 @@
        {
         "type": "label",
         "id": "l",
-        "text": {
-         "$": "name"
-        }
+        "text": "{name}"
        }
       ]
      }
@@ -229,9 +219,7 @@
         "type": "box",
         "id": "b",
         "width": 10,
-        "height": {
-         "expr": "name*2"
-        }
+        "height": "{name*2}"
        }
       ]
      }
@@ -270,9 +258,7 @@
         "type": "box",
         "id": "b",
         "width": 10,
-        "height": {
-         "expr": "lv*2"
-        }
+        "height": "{lv*2}"
        }
       ]
      }

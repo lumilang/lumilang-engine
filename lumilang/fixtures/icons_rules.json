@@ -52,7 +52,7 @@
       "icons": { "provider": "https://icons.example/mdi/" }, "srcs": ["mdi:a"],
       "expect": [["info", "budget", "(at least: list rows and bound names are not counted)"]] },
     { "name": "a bound name is unknown, not counted", "store": "roomy",
-      "icons": { "provider": "https://icons.example/mdi/" }, "srcs": ["mdi:a", { "$": "icon" }],
+      "icons": { "provider": "https://icons.example/mdi/" }, "srcs": ["mdi:a", "{icon}"],
       "expect": [["info", "budget", "(at least: list rows and bound names are not counted)"], ["info", "budget", "1 icon source reads state: their size is unknown and not counted"]] },
     { "name": "no provider and no pushed entry: unresolved", "store": "roomy", "icons": {}, "srcs": ["mdi:unlisted"],
       "expect": [["error", "capability", "the icon 'mdi:unlisted' comes from nowhere"], ["info", "budget", "0 B pinned"]] },

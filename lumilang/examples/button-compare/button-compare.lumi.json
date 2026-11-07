@@ -81,14 +81,14 @@
             "class": "face",
             "text": "Native",
             "on": { "tap": "compare.checked" },
-            "checked": { "$": "on", "eq": 1 }
+            "checked": "{on == 1}"
           },
           {
             "type": "row",
             "id": "c_checked",
             "class": ["face", "key"],
             "on": { "tap": "compare.checked" },
-            "checked": { "$": "on", "eq": 1 },
+            "checked": "{on == 1}",
             "children": [{ "type": "label", "text": "Composed" }]
           }
         ]

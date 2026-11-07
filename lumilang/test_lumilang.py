@@ -44,6 +44,7 @@ PANEL_MAIN = ROOT / "panel" / "main"
 ENGINE = ROOT / "lumilang" / "engine"
 sys.path.insert(0, str(ROOT / "tools"))
 import fetchdep  # noqa: E402
+from kindkeys import PENDING  # noqa: E402   keys lumilangcheck accepts that the firmware reads once their pull request lands
 import lumilanggen  # noqa: E402
 LUMILANG_C = ROOT / "lumilang" / "engine" / "lumilang.c"
 # lumilang.c is an amalgamation: it #includes lumilang/engine/lumilang_*.inc, and most of
@@ -233,9 +234,13 @@ def test_schema_matches_renderer(fail):
     style = set(defs["style"]["properties"])
 
     reads, known = renderer_node_props(src)
-    for k in sorted(node - reads):
+    for k in sorted(node - reads - set(PENDING)):
         fail(f"schema accepts node property '{k}' and lumilang.c never reads it "
              f"- the `wrap` failure again")
+    for k in sorted(set(PENDING) & reads):
+        fail(f"lumilang.c reads '{k}' now: drop it from tools/kindkeys.py PENDING")
+    for k in sorted(set(PENDING) - node):
+        fail(f"'{k}' in tools/kindkeys.py PENDING is no node property the schema takes: drop it")
     for k in sorted(reads - node):
         fail(f"lumilang.c reads node property '{k}' and the schema refuses it: "
              f"a feature nobody can use")

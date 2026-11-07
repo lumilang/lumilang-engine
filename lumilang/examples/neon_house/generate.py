@@ -6,6 +6,7 @@ from os.path import dirname, realpath
 
 sys.path.append(dirname(dirname(realpath(__file__))))
 import _art  # noqa: E402
+from _values import calc, pick, read  # noqa: E402
 
 
 W, H = 480.0, 320.0
@@ -103,7 +104,7 @@ cls_box("fan_off", C["quiet"], "4mm", None, C["quiet_e"], 1)
 cls_box("seg_on", C["cyan"]); cls_box("seg_off", "#1a2a48")
 
 def dev(view, on, off):
-    return {"$": "view", "eq": view, "then": on, "else": off}
+    return pick(read("view", eq=view), on, off)
 
 # ---------------------------------------------------------------- primitives
 def poly(p, cls, hidden=None):
@@ -252,7 +253,7 @@ house = [
     line([(245, 223), (255, 223)], "lantern_rib_l"), line([(245, 231), (255, 231)], "lantern_rib_l"),
     # rooftop water tank (hot water) on legs
     line([(122, 132), (122, 142)], "l_trim"), line([(144, 132), (144, 142)], "l_trim"),
-    dot(133, 114, 52, 56, "halo_p", {"expr": "(view == 1) * dhw_on < 1"}),
+    dot(133, 114, 52, 56, "halo_p", calc("(view == 1) * dhw_on < 1")),
     rect(116, 96, 150, 132, dev(1, "dev_p", "dev_off")),
     line([(116, 106), (150, 106)], dev(1, "l_pink_g", "l_quiet")),
     line([(116, 122), (150, 122)], dev(1, "l_pink_g", "l_quiet")),
@@ -291,8 +292,8 @@ alley += sign("車", 454, 198, 22, 16, 0, "cyan")
 
 # battery level: five product rows in the machine's window
 bat_segs = [dot(287 + i * 8, 270, 6, 10, dev(0, "seg_on", "f_quiet"),
-                {"expr": f"bat_pct < {i * 20 + 10}"}) for i in range(5)]
-bat_segs += [dot(287 + i * 8, 270, 6, 10, "seg_off", {"expr": f"bat_pct >= {i * 20 + 10}"}) for i in range(5)]
+                calc(f"bat_pct < {i * 20 + 10}")) for i in range(5)]
+bat_segs += [dot(287 + i * 8, 270, 6, 10, "seg_off", calc(f"bat_pct >= {i * 20 + 10}")) for i in range(5)]
 
 car = [
     poly([(368, 284), (368, 268), (378, 260), (392, 250), (440, 248), (456, 250), (466, 262), (472, 274), (472, 284)],
@@ -330,26 +331,26 @@ def flow(fid, path, key, heads, col, gate):
     a wide dim glow under a bright core, with arrowheads."""
     ch = []
     for _core, glow, hid in STEPS:
-        ch.append(line(path, f"l_{col}_g", {"expr": hid.format(k=key)}, sw=int(glow)))
+        ch.append(line(path, f"l_{col}_g", calc(hid.format(k=key)), sw=int(glow)))
     for core, _glow, hid in STEPS:
-        ch.append(line(path, f"l_{col}", {"expr": hid.format(k=key)}, sw=int(core)))
+        ch.append(line(path, f"l_{col}", calc(hid.format(k=key)), sw=int(core)))
     ch += heads
-    return shapes(fid, ch, {"expr": gate})
+    return shapes(fid, ch, calc(gate))
 
 f_pv = flow("f_pv", [(250, 126), (300, 126), (300, 144)], "pv_kw", [head((300, 155), "d", "f_amber")], "amber", "pv_kw < 0.05")
 f_home = flow("f_home", [(288, 176), (276, 176)], "home_kw",
               [head((265, 176), "l", "f_cyan", L=10)], "cyan", "home_kw < 0.05")
 f_bat = flow("f_bat", [(300, 192), (300, 210)], "bat_kw",
-             [head((300, 212), "d", "f_cyan", {"$": "bat_dir", "ne": 1}),
-              head((300, 190), "u", "f_cyan", {"$": "bat_dir", "eq": 1})], "cyan", "bat_kw < 0.05")
+             [head((300, 212), "d", "f_cyan", read("bat_dir", ne=1)),
+              head((300, 190), "u", "f_cyan", read("bat_dir", eq=1))], "cyan", "bat_kw < 0.05")
 f_grid = flow("f_grid", [(29, 130), (29, 170), (100, 170)], "grid_kw",
-              [head((110, 170), "r", "f_cyan", {"$": "grid_dir", "ne": 1}, L=10),
-               head((29, 129), "u", "f_cyan", {"$": "grid_dir", "eq": 1})], "cyan", "grid_kw < 0.05")
+              [head((110, 170), "r", "f_cyan", read("grid_dir", ne=1), L=10),
+               head((29, 129), "u", "f_cyan", read("grid_dir", eq=1))], "cyan", "grid_kw < 0.05")
 f_ev = flow("f_ev", [(318, 184), (338, 184), (338, 236), (336, 236)], "ev_kw",
             [head((344, 236), "r", "f_cyan", L=8, hw=6)], "cyan", "ev_present * ev_plugged * ev_kw < 0.05")
 f_car = shapes("f_car", [line([(353, 250), (356, 262), (361, 270), (362, 270)], "l_cyan", sw=3),
                          head((368, 270), "r", "f_cyan", L=8, hw=5)],
-               {"expr": "ev_present * ev_plugged * ev_kw < 0.05"})
+               calc("ev_present * ev_plugged * ev_kw < 0.05"))
 
 f_dhw = flow("f_dhw", [(76, 258), (84, 258), (84, 114), (106, 114)], "hp_kw",
              [head((115, 114), "r", "f_pink", L=10)], "pink", "hp_on * dhw_on < 1")
@@ -405,22 +406,22 @@ energy_labels = [
     lab("Battery", "bat_t", "batname", at=P(303, 222)),
     {"type": "col", "at": P(404, 220), "align": "center", "gap": 0, "padding": 0, "children": [
         {"type": "row", "id": "ev_l1", "gap": "0.6mm", "align": "end", "padding": 0,
-         "hidden": {"expr": "ev_present * ev_plugged * ev_kw < 0.05"}, "children": [
+         "hidden": calc("ev_present * ev_plugged * ev_kw < 0.05"), "children": [
             lab(num("ev_kw", 0, 22), "val", "evkw"), lab("kW", "unit")]},
         {"type": "row", "id": "ev_l2", "gap": "0.6mm", "align": "end", "padding": 0,
-         "hidden": {"$": "ev_present", "eq": 0}, "children": [
+         "hidden": read("ev_present", eq=0), "children": [
             lab(num("ev_soc", 0, 100, 1), "val", "evsoc"), lab("%", "unit")]},
-        lab("Charging", "nm_c", "ev_chg", {"expr": "ev_present * ev_plugged * ev_kw < 0.05"}),
-        lab("Plugged in", "nm_c", "ev_idle", {"expr": "ev_present * ev_plugged * (ev_kw < 0.05) < 1"}),
-        lab("Not plugged in", "nm_c", "ev_unpl", {"expr": "ev_present * (ev_plugged < 1) < 1"})]},
-    lab("No car", "unit", "nocar", {"$": "ev_present", "eq": 1}, at=P(420, 270)),
+        lab("Charging", "nm_c", "ev_chg", calc("ev_present * ev_plugged * ev_kw < 0.05")),
+        lab("Plugged in", "nm_c", "ev_idle", calc("ev_present * ev_plugged * (ev_kw < 0.05) < 1")),
+        lab("Not plugged in", "nm_c", "ev_unpl", calc("ev_present * (ev_plugged < 1) < 1"))]},
+    lab("No car", "unit", "nocar", read("ev_present", eq=1), at=P(420, 270)),
 ]
 
 def zone(zid, at, n, on_key, sp_key):
     return {"type": "col", "at": P(*at), "align": "center", "gap": 0, "padding": 0, "children": [
         {"type": "row", "gap": "1.2mm", "padding": 0, "children": [
             lab(f"Zone {n}", "nm_p"),
-            lab({"$": on_key, "eq": 1, "then": "heating", "else": "idle"}, "unit", f"{zid}st")]},
+            lab(pick(read(on_key, eq=1), "heating", "idle"), "unit", f"{zid}st")]},
         {"type": "row", "gap": "0.6mm", "align": "end", "padding": 0, "children": [
             lab("set", "unit"), lab(num(sp_key, 5, 35), "val", f"{zid}sp"), lab("°C", "unit")]}]}
 
@@ -432,29 +433,29 @@ heat_labels = [
 ]
 # rooms glow pink while they are heated; the tank glows while it heats water
 heat_glow = shapes("hglow", [
-    rect(119, 159, 261, 204, "f_pink_g", {"$": "z2_on", "eq": 0}),
-    line([(118, 158), (262, 158), (262, 205), (118, 205), (118, 158)], "l_pink", {"$": "z2_on", "eq": 0}),
-    rect(119, 225, 229, 281, "f_pink_g", {"$": "z1_on", "eq": 0}),
-    line([(118, 224), (230, 224), (230, 282), (118, 282), (118, 224)], "l_pink", {"$": "z1_on", "eq": 0}),
+    rect(119, 159, 261, 204, "f_pink_g", read("z2_on", eq=0)),
+    line([(118, 158), (262, 158), (262, 205), (118, 205), (118, 158)], "l_pink", read("z2_on", eq=0)),
+    rect(119, 225, 229, 281, "f_pink_g", read("z1_on", eq=0)),
+    line([(118, 224), (230, 224), (230, 282), (118, 282), (118, 224)], "l_pink", read("z1_on", eq=0)),
 ])
 
 # ---------------------------------------------------------------- header
 def tab(tid, cx, wpc, text, v):
     return {"type": "box", "id": tid, "at": [cx, 9], "width": f"{wpc}%", "height": "15%",
-            "class": ["tab", {"$": "view", "eq": v, "then": "tab_on"}],
+            "class": ["tab", pick(read("view", eq=v), "tab_on")],
             "on": {"tap": {"set": {"view": v}}},
-            "children": [lab(text, ["tabt", {"$": "view", "eq": v, "then": "tabt_on"}], at=[50, 50])]}
+            "children": [lab(text, ["tabt", pick(read("view", eq=v), "tabt_on")], at=[50, 50])]}
 
 hero_e = {"type": "box", "id": "hero_e", "at": [67, 9], "width": "63%", "height": "15%",
-          "class": {"$": "grid_dir", "eq": 1, "then": "hero_bad", "else": "hero_ok"},
+          "class": pick(read("grid_dir", eq=1), "hero_bad", "hero_ok"),
           "children": [
               {"type": "col", "at": [27, 50], "align": "start", "gap": 0, "padding": 0, "children": [
-                  lab({"$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting"},
-                      {"$": "grid_dir", "eq": 1, "then": "htit_bad", "else": "htit_ok"}, "hero_word"),
-                  lab({"$": "grid_dir", "eq": 1, "then": "from the grid", "else": "to the grid"}, "hcap", "hero_sub")]},
+                  lab(pick(read("grid_dir", eq=1), "Importing", "Exporting"),
+                      pick(read("grid_dir", eq=1), "htit_bad", "htit_ok"), "hero_word"),
+                  lab(pick(read("grid_dir", eq=1), "from the grid", "to the grid"), "hcap", "hero_sub")]},
               {"type": "row", "at": [76, 50], "gap": "0.8mm", "align": "end", "padding": 0, "children": [
-                  lab(num("grid_kw", 0, 99.9), {"$": "grid_dir", "eq": 1, "then": "hnum_bad", "else": "hnum_ok"}, "grid"),
-                  lab("kW", {"$": "grid_dir", "eq": 1, "then": "htit_bad", "else": "htit_ok"})]}]}
+                  lab(num("grid_kw", 0, 99.9), pick(read("grid_dir", eq=1), "hnum_bad", "hnum_ok"), "grid"),
+                  lab("kW", pick(read("grid_dir", eq=1), "htit_bad", "htit_ok"))]}]}
 
 def zone_hero(zid, cx, n, key):
     return {"type": "box", "at": [cx, 9], "width": "32%", "height": "15%", "class": "hero_z", "children": [
@@ -477,19 +478,19 @@ root_children = [
     shapes("solar", solar),
     *chunked("alley", alley),
     shapes("batlvl", bat_segs),
-    shapes("bay", bay, {"$": "ev_present", "eq": 1}),
-    shapes("car", car, {"$": "ev_present", "eq": 0}),
-    shapes("cable", cable, {"expr": "ev_present * ev_plugged < 1"}),
+    shapes("bay", bay, read("ev_present", eq=1)),
+    shapes("car", car, read("ev_present", eq=0)),
+    shapes("cable", cable, calc("ev_present * ev_plugged < 1")),
     shapes("hpunit", hp),
     {"type": "box", "id": "hdr", "at": [50, 9], "width": "100%", "height": "18%", "class": "band"},
     shapes("hdrline", [line([(0, 57), (480, 57)], "l_pink_g", sw=4), line([(0, 57), (480, 57)], "l_pink", sw=1)]),
     tab("tab_e", 7.5, 13, "Energy", 0),
     tab("tab_h", 24.5, 19, "Heat pump", 1),
     group("energy", [shapes("blinds", blinds), f_pv, f_home, f_bat, f_grid, f_ev, f_car,
-                     hero_e, *energy_labels], {"$": "view", "ne": 0}),
+                     hero_e, *energy_labels], read("view", ne=0)),
     group("heat", [heat_glow, f_dhw, f_z2, f_z1,
                    zone_hero("z1t", 50.5, 1, "z1_t"), zone_hero("z2t", 83.5, 2, "z2_t"),
-                   *heat_labels], {"$": "view", "ne": 1}),
+                   *heat_labels], read("view", ne=1)),
 ]
 
 doc = {"lumilang": 1, "id": "neon_house", "classes": CLASSES,
@@ -503,8 +504,8 @@ GROUND = {
     "16.14": "#31f3ff",
     "17.6": "#081431",
     "17.7": "#080829",
-    "17.8": {"$": "z2_on", "eq": 1, "then": "#5a144a", "else": "#080c21"},
-    "17.9": {"$": "z1_on", "eq": 1, "then": "#5a144a", "else": "#080c21"},
+    "17.8": pick(read("z2_on", eq=1), "#5a144a", "#080c21"),
+    "17.9": pick(read("z1_on", eq=1), "#5a144a", "#080c21"),
 }
 
 __name__ == "__main__" and sys.exit(_art.house(__file__, lambda: doc, GROUND))

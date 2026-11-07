@@ -425,7 +425,7 @@
           {
             "type": "polygon",
             "points": [[95.3, 22], [97.7, 22], [99.1, 92.5], [93.9, 92.5]],
-            "class": { "$": "view", "eq": 0, "then": "p_light", "else": "p_surface_3" }
+            "class": "{view == 0 ? 'p_light' : 'p_surface_3'}"
           },
           { "type": "box", "at": [96.5, 27.5], "width": 6, "height": 6, "class": "f_bg" },
           {
@@ -434,7 +434,7 @@
             "width": 2,
             "height": 2,
             "class": "f_warn",
-            "hidden": { "$": "view", "ne": 0 }
+            "hidden": "{view != 0}"
           },
           { "type": "box", "at": [96.5, 34.7], "width": 6, "height": 6, "class": "f_bg" },
           {
@@ -443,7 +443,7 @@
             "width": 2,
             "height": 2,
             "class": "f_warn",
-            "hidden": { "$": "view", "ne": 0 }
+            "hidden": "{view != 0}"
           },
           { "type": "box", "at": [96.5, 41.9], "width": 6, "height": 6, "class": "f_bg" },
           {
@@ -452,7 +452,7 @@
             "width": 2,
             "height": 2,
             "class": "f_warn",
-            "hidden": { "$": "view", "ne": 0 }
+            "hidden": "{view != 0}"
           },
           { "type": "box", "at": [96.5, 49.1], "width": 6, "height": 6, "class": "f_bg" },
           {
@@ -461,7 +461,7 @@
             "width": 2,
             "height": 2,
             "class": "f_warn",
-            "hidden": { "$": "view", "ne": 0 }
+            "hidden": "{view != 0}"
           },
           { "type": "box", "at": [96.5, 56.3], "width": 6, "height": 6, "class": "f_bg" },
           {
@@ -470,7 +470,7 @@
             "width": 2,
             "height": 2,
             "class": "f_warn",
-            "hidden": { "$": "view", "ne": 0 }
+            "hidden": "{view != 0}"
           },
           { "type": "box", "at": [96.5, 63.5], "width": 6, "height": 6, "class": "f_bg" },
           {
@@ -479,7 +479,7 @@
             "width": 2,
             "height": 2,
             "class": "f_warn",
-            "hidden": { "$": "view", "ne": 0 }
+            "hidden": "{view != 0}"
           },
           { "type": "box", "at": [96.5, 70.7], "width": 6, "height": 6, "class": "f_bg" },
           {
@@ -488,7 +488,7 @@
             "width": 2,
             "height": 2,
             "class": "f_warn",
-            "hidden": { "$": "view", "ne": 0 }
+            "hidden": "{view != 0}"
           },
           { "type": "box", "at": [96.5, 77.9], "width": 6, "height": 6, "class": "f_bg" },
           {
@@ -497,7 +497,7 @@
             "width": 2,
             "height": 2,
             "class": "f_warn",
-            "hidden": { "$": "view", "ne": 0 }
+            "hidden": "{view != 0}"
           },
           { "type": "box", "at": [96.5, 85.1], "width": 6, "height": 6, "class": "f_bg" },
           {
@@ -506,21 +506,21 @@
             "width": 2,
             "height": 2,
             "class": "f_warn",
-            "hidden": { "$": "view", "ne": 0 }
+            "hidden": "{view != 0}"
           },
           {
             "type": "box",
             "at": [96.1, 45.6],
             "width": "7%",
             "height": "2%",
-            "class": { "$": "view", "eq": 0, "then": "f_light", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_light' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [93.3, 43.4],
             "width": 6,
             "height": 6,
-            "class": { "$": "view", "eq": 0, "then": "o_warn", "else": "o_surface_3" }
+            "class": "{view == 0 ? 'o_warn' : 'o_surface_3'}"
           },
           { "type": "box", "at": [93.3, 43.4], "width": 2, "height": 2, "class": "o_bg" },
           {
@@ -528,7 +528,7 @@
             "at": [96.5, 21.5],
             "width": 8,
             "height": 8,
-            "class": { "$": "view", "eq": 0, "then": "o_warn", "else": "o_surface_3" }
+            "class": "{view == 0 ? 'o_warn' : 'o_surface_3'}"
           }
         ]
       },
@@ -597,21 +597,21 @@
             "at": [70.5, 69],
             "width": "4%",
             "height": "12%",
-            "class": { "$": "view", "eq": 0, "then": "f_light", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_light' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [70.5, 67],
             "width": "1%",
             "height": "2%",
-            "class": { "$": "view", "eq": 0, "then": "f_bg", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_bg' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [70.5, 71.6],
             "width": 6,
             "height": 6,
-            "class": { "$": "view", "eq": 0, "then": "o_ok", "else": "o_surface_3" }
+            "class": "{view == 0 ? 'o_ok' : 'o_surface_3'}"
           }
         ]
       },
@@ -621,7 +621,7 @@
         "at": [83.25, 81.5],
         "width": "16%",
         "height": "16%",
-        "hidden": { "$": "ev_present", "eq": 1 },
+        "hidden": "{ev_present == 1}",
         "style": { "border-color": "muted", "border-width": 1, "border-radius": 4 }
       },
       {
@@ -647,7 +647,7 @@
               [91, 83.42],
               [91, 87.22]
             ],
-            "class": { "$": "view", "eq": 0, "then": "p_light", "else": "p_surface_3" }
+            "class": "{view == 0 ? 'p_light' : 'p_surface_3'}"
           },
           {
             "type": "polygon",
@@ -665,7 +665,7 @@
             "width": 7,
             "height": 7,
             "class": "o_bg",
-            "hidden": { "$": "view", "ne": 0 }
+            "hidden": "{view != 0}"
           },
           {
             "type": "box",
@@ -673,7 +673,7 @@
             "width": 3,
             "height": 3,
             "class": "o_warn",
-            "hidden": { "$": "view", "ne": 0 }
+            "hidden": "{view != 0}"
           },
           {
             "type": "box",
@@ -681,7 +681,7 @@
             "width": 7,
             "height": 7,
             "class": "o_danger",
-            "hidden": { "$": "view", "ne": 0 }
+            "hidden": "{view != 0}"
           },
           {
             "type": "box",
@@ -689,7 +689,7 @@
             "width": 3,
             "height": 3,
             "class": "o_warn",
-            "hidden": { "$": "view", "ne": 0 }
+            "hidden": "{view != 0}"
           },
           {
             "type": "box",
@@ -697,7 +697,7 @@
             "width": 7,
             "height": 7,
             "class": "o_cool",
-            "hidden": { "$": "view", "ne": 0 }
+            "hidden": "{view != 0}"
           },
           {
             "type": "box",
@@ -705,7 +705,7 @@
             "width": 3,
             "height": 3,
             "class": "o_warn",
-            "hidden": { "$": "view", "ne": 0 }
+            "hidden": "{view != 0}"
           },
           {
             "type": "box",
@@ -713,7 +713,7 @@
             "width": 7,
             "height": 7,
             "class": "o_bg",
-            "hidden": { "$": "view", "ne": 0 }
+            "hidden": "{view != 0}"
           },
           {
             "type": "box",
@@ -721,7 +721,7 @@
             "width": 3,
             "height": 3,
             "class": "o_warn",
-            "hidden": { "$": "view", "ne": 0 }
+            "hidden": "{view != 0}"
           },
           {
             "type": "box",
@@ -729,7 +729,7 @@
             "width": "1%",
             "height": "6%",
             "class": "f_bg",
-            "hidden": { "$": "view", "ne": 0 }
+            "hidden": "{view != 0}"
           },
           {
             "type": "box",
@@ -737,7 +737,7 @@
             "width": "1%",
             "height": "6%",
             "class": "f_fg",
-            "hidden": { "$": "view", "ne": 0 }
+            "hidden": "{view != 0}"
           },
           { "type": "box", "at": [79.1, 89.3], "width": 17, "height": 17, "class": "o_bg" },
           {
@@ -745,7 +745,7 @@
             "at": [79.1, 89.3],
             "width": 11,
             "height": 11,
-            "class": { "$": "view", "eq": 0, "then": "o_warn", "else": "o_surface_3" }
+            "class": "{view == 0 ? 'o_warn' : 'o_surface_3'}"
           },
           { "type": "box", "at": [79.1, 89.3], "width": 5, "height": 5, "class": "o_bg" },
           { "type": "box", "at": [87.4, 89.3], "width": 17, "height": 17, "class": "o_bg" },
@@ -754,11 +754,11 @@
             "at": [87.4, 89.3],
             "width": 11,
             "height": 11,
-            "class": { "$": "view", "eq": 0, "then": "o_warn", "else": "o_surface_3" }
+            "class": "{view == 0 ? 'o_warn' : 'o_surface_3'}"
           },
           { "type": "box", "at": [87.4, 89.3], "width": 5, "height": 5, "class": "o_bg" }
         ],
-        "hidden": { "$": "ev_present", "eq": 0 }
+        "hidden": "{ev_present == 0}"
       },
       {
         "type": "shapes",
@@ -770,11 +770,11 @@
           {
             "type": "line",
             "points": [[72.2, 70.5], [73.5, 70.5], [73.5, 80.5], [75.7, 80.5]],
-            "class": { "$": "view", "eq": 0, "then": "l_fg", "else": "l_surface_3" },
+            "class": "{view == 0 ? 'l_fg' : 'l_surface_3'}",
             "style": { "stroke-width": 2 }
           }
         ],
-        "hidden": { "expr": "ev_present * ev_plugged < 1" }
+        "hidden": "{ev_present * ev_plugged < 1}"
       },
       {
         "type": "shapes",
@@ -936,161 +936,161 @@
             "at": [31.25, 28.12],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [33.75, 28.12],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [27.5, 31.88],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [30, 31.88],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [32.5, 31.88],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [35, 31.88],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [37.5, 31.88],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [25, 35.62],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [27.5, 35.62],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [30, 35.62],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [32.5, 35.62],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [35, 35.62],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [37.5, 35.62],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [40, 35.62],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [22.5, 38.75],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [25, 38.75],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [27.5, 38.75],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [30, 38.75],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [32.5, 38.75],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [35, 38.75],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [37.5, 38.75],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [40, 38.75],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [42.5, 38.75],
             "width": 10,
             "height": 10,
-            "class": { "$": "view", "eq": 0, "then": "f_cool", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_cool' : 'f_surface_3'}"
           }
         ]
       },
@@ -1106,112 +1106,112 @@
             "at": [56.75, 48],
             "width": "17%",
             "height": "15%",
-            "class": { "$": "view", "eq": 0, "then": "f_light", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_light' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [56.75, 48],
             "width": "16%",
             "height": "13%",
-            "class": { "$": "view", "eq": 0, "then": "f_bg", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_bg' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [52.75, 71.8],
             "width": "4%",
             "height": "2%",
-            "class": { "$": "view", "eq": 0, "then": "f_light", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_light' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [60.75, 71.8],
             "width": "4%",
             "height": "2%",
-            "class": { "$": "view", "eq": 0, "then": "f_light", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_light' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [56.75, 82.5],
             "width": "17%",
             "height": "21%",
-            "class": { "$": "view", "eq": 0, "then": "f_light", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_light' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [56.75, 82.5],
             "width": "16%",
             "height": "18%",
-            "class": { "$": "view", "eq": 0, "then": "f_bg", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_bg' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [50.95, 86.6],
             "width": "2%",
             "height": "3%",
-            "class": { "$": "view", "eq": 0, "then": "f_surface_2", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_surface_2' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [53.85, 86.6],
             "width": "2%",
             "height": "3%",
-            "class": { "$": "view", "eq": 0, "then": "f_surface_2", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_surface_2' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [56.75, 86.6],
             "width": "2%",
             "height": "3%",
-            "class": { "$": "view", "eq": 0, "then": "f_surface_2", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_surface_2' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [59.65, 86.6],
             "width": "2%",
             "height": "3%",
-            "class": { "$": "view", "eq": 0, "then": "f_surface_2", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_surface_2' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [62.55, 86.6],
             "width": "2%",
             "height": "3%",
-            "class": { "$": "view", "eq": 0, "then": "f_surface_2", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_surface_2' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [50.95, 82],
             "width": "2%",
             "height": "3%",
-            "class": { "$": "view", "eq": 0, "then": "f_surface_2", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_surface_2' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [53.85, 82],
             "width": "2%",
             "height": "3%",
-            "class": { "$": "view", "eq": 0, "then": "f_surface_2", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_surface_2' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [56.75, 82],
             "width": "2%",
             "height": "3%",
-            "class": { "$": "view", "eq": 0, "then": "f_surface_2", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_surface_2' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [59.65, 82],
             "width": "2%",
             "height": "3%",
-            "class": { "$": "view", "eq": 0, "then": "f_surface_2", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_surface_2' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [62.55, 82],
             "width": "2%",
             "height": "3%",
-            "class": { "$": "view", "eq": 0, "then": "f_surface_2", "else": "f_surface_3" }
+            "class": "{view == 0 ? 'f_surface_2' : 'f_surface_3'}"
           }
         ]
       },
@@ -1228,7 +1228,7 @@
             "width": "2%",
             "height": "3%",
             "class": "f_warn",
-            "hidden": { "expr": "(bat_pct < 5) + (view > 0)" }
+            "hidden": "{(bat_pct < 5) + (view > 0)}"
           },
           {
             "type": "box",
@@ -1236,7 +1236,7 @@
             "width": "2%",
             "height": "3%",
             "class": "f_warn",
-            "hidden": { "expr": "(bat_pct < 15) + (view > 0)" }
+            "hidden": "{(bat_pct < 15) + (view > 0)}"
           },
           {
             "type": "box",
@@ -1244,7 +1244,7 @@
             "width": "2%",
             "height": "3%",
             "class": "f_warn",
-            "hidden": { "expr": "(bat_pct < 25) + (view > 0)" }
+            "hidden": "{(bat_pct < 25) + (view > 0)}"
           },
           {
             "type": "box",
@@ -1252,7 +1252,7 @@
             "width": "2%",
             "height": "3%",
             "class": "f_warn",
-            "hidden": { "expr": "(bat_pct < 35) + (view > 0)" }
+            "hidden": "{(bat_pct < 35) + (view > 0)}"
           },
           {
             "type": "box",
@@ -1260,7 +1260,7 @@
             "width": "2%",
             "height": "3%",
             "class": "f_warn",
-            "hidden": { "expr": "(bat_pct < 45) + (view > 0)" }
+            "hidden": "{(bat_pct < 45) + (view > 0)}"
           },
           {
             "type": "box",
@@ -1268,7 +1268,7 @@
             "width": "2%",
             "height": "3%",
             "class": "f_warn",
-            "hidden": { "expr": "(bat_pct < 55) + (view > 0)" }
+            "hidden": "{(bat_pct < 55) + (view > 0)}"
           },
           {
             "type": "box",
@@ -1276,7 +1276,7 @@
             "width": "2%",
             "height": "3%",
             "class": "f_warn",
-            "hidden": { "expr": "(bat_pct < 65) + (view > 0)" }
+            "hidden": "{(bat_pct < 65) + (view > 0)}"
           },
           {
             "type": "box",
@@ -1284,7 +1284,7 @@
             "width": "2%",
             "height": "3%",
             "class": "f_warn",
-            "hidden": { "expr": "(bat_pct < 75) + (view > 0)" }
+            "hidden": "{(bat_pct < 75) + (view > 0)}"
           },
           {
             "type": "box",
@@ -1292,7 +1292,7 @@
             "width": "2%",
             "height": "3%",
             "class": "f_warn",
-            "hidden": { "expr": "(bat_pct < 85) + (view > 0)" }
+            "hidden": "{(bat_pct < 85) + (view > 0)}"
           },
           {
             "type": "box",
@@ -1300,7 +1300,7 @@
             "width": "2%",
             "height": "3%",
             "class": "f_warn",
-            "hidden": { "expr": "(bat_pct < 95) + (view > 0)" }
+            "hidden": "{(bat_pct < 95) + (view > 0)}"
           }
         ]
       },
@@ -1316,21 +1316,21 @@
             "at": [8.25, 47],
             "width": "10%",
             "height": "26%",
-            "class": { "$": "view", "eq": 1, "then": "t_light", "else": "t_surface_3" }
+            "class": "{view == 1 ? 't_light' : 't_surface_3'}"
           },
           {
             "type": "box",
             "at": [8.25, 47],
             "width": "8%",
             "height": "24%",
-            "class": { "$": "view", "eq": 1, "then": "t_bg", "else": "t_surface_3" }
+            "class": "{view == 1 ? 't_bg' : 't_surface_3'}"
           },
           {
             "type": "box",
             "at": [8.25, 39.5],
             "width": 14,
             "height": 14,
-            "class": { "$": "view", "eq": 1, "then": "o_warn", "else": "o_surface_3" }
+            "class": "{view == 1 ? 'o_warn' : 'o_surface_3'}"
           },
           {
             "type": "box",
@@ -1338,7 +1338,7 @@
             "width": 7,
             "height": 7,
             "class": "o_bg",
-            "hidden": { "$": "view", "ne": 1 }
+            "hidden": "{view != 1}"
           },
           {
             "type": "box",
@@ -1346,14 +1346,14 @@
             "width": 3,
             "height": 3,
             "class": "o_fg",
-            "hidden": { "$": "view", "ne": 1 }
+            "hidden": "{view != 1}"
           },
           {
             "type": "box",
             "at": [8.25, 45.5],
             "width": 14,
             "height": 14,
-            "class": { "$": "view", "eq": 1, "then": "o_accent", "else": "o_surface_3" }
+            "class": "{view == 1 ? 'o_accent' : 'o_surface_3'}"
           },
           {
             "type": "box",
@@ -1361,7 +1361,7 @@
             "width": 7,
             "height": 7,
             "class": "o_bg",
-            "hidden": { "$": "view", "ne": 1 }
+            "hidden": "{view != 1}"
           },
           {
             "type": "box",
@@ -1369,14 +1369,14 @@
             "width": 3,
             "height": 3,
             "class": "o_warn",
-            "hidden": { "$": "view", "ne": 1 }
+            "hidden": "{view != 1}"
           },
           {
             "type": "box",
             "at": [8.25, 51.5],
             "width": 14,
             "height": 14,
-            "class": { "$": "view", "eq": 1, "then": "o_warn", "else": "o_surface_3" }
+            "class": "{view == 1 ? 'o_warn' : 'o_surface_3'}"
           },
           {
             "type": "box",
@@ -1384,7 +1384,7 @@
             "width": 7,
             "height": 7,
             "class": "o_bg",
-            "hidden": { "$": "view", "ne": 1 }
+            "hidden": "{view != 1}"
           },
           {
             "type": "box",
@@ -1392,14 +1392,14 @@
             "width": 3,
             "height": 3,
             "class": "o_fg",
-            "hidden": { "$": "view", "ne": 1 }
+            "hidden": "{view != 1}"
           },
           {
             "type": "box",
             "at": [8.25, 57.5],
             "width": 14,
             "height": 14,
-            "class": { "$": "view", "eq": 1, "then": "o_danger", "else": "o_surface_3" }
+            "class": "{view == 1 ? 'o_danger' : 'o_surface_3'}"
           },
           {
             "type": "box",
@@ -1407,7 +1407,7 @@
             "width": 7,
             "height": 7,
             "class": "o_bg",
-            "hidden": { "$": "view", "ne": 1 }
+            "hidden": "{view != 1}"
           },
           {
             "type": "box",
@@ -1415,28 +1415,28 @@
             "width": 3,
             "height": 3,
             "class": "o_warn",
-            "hidden": { "$": "view", "ne": 1 }
+            "hidden": "{view != 1}"
           },
           {
             "type": "box",
             "at": [8.25, 82.5],
             "width": "16%",
             "height": "21%",
-            "class": { "$": "view", "eq": 1, "then": "f_light", "else": "f_surface_3" }
+            "class": "{view == 1 ? 'f_light' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [8.25, 82.5],
             "width": "14%",
             "height": "18%",
-            "class": { "$": "view", "eq": 1, "then": "f_bg", "else": "f_surface_3" }
+            "class": "{view == 1 ? 'f_bg' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [8.25, 78.3],
             "width": 24,
             "height": 24,
-            "class": { "$": "view", "eq": 1, "then": "o_warn", "else": "o_surface_3" }
+            "class": "{view == 1 ? 'o_warn' : 'o_surface_3'}"
           },
           { "type": "box", "at": [8.25, 78.3], "width": 18, "height": 18, "class": "o_bg" },
           {
@@ -1459,7 +1459,7 @@
               [8.67, 76.73],
               [8.99, 77.1]
             ],
-            "class": { "$": "view", "eq": 1, "then": "l_warn", "else": "l_surface_3" },
+            "class": "{view == 1 ? 'l_warn' : 'l_surface_3'}",
             "style": { "stroke-width": 2 }
           },
           {
@@ -1482,7 +1482,7 @@
               [8.01, 77.56],
               [8.21, 77.54]
             ],
-            "class": { "$": "view", "eq": 1, "then": "l_warn", "else": "l_surface_3" },
+            "class": "{view == 1 ? 'l_warn' : 'l_surface_3'}",
             "style": { "stroke-width": 2 }
           },
           {
@@ -1498,7 +1498,7 @@
               [8.4, 78.58],
               [8.31, 78.59]
             ],
-            "class": { "$": "view", "eq": 1, "then": "l_warn", "else": "l_surface_3" },
+            "class": "{view == 1 ? 'l_warn' : 'l_surface_3'}",
             "style": { "stroke-width": 2 }
           },
           { "type": "box", "at": [3.05, 92.55], "width": "2%", "height": "1%", "class": "f_bg" },
@@ -1510,42 +1510,42 @@
             "at": [1.95, 73.7],
             "width": "1%",
             "height": "1%",
-            "class": { "$": "view", "eq": 1, "then": "f_accent", "else": "f_surface_3" }
+            "class": "{view == 1 ? 'f_accent' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [4.35, 73.7],
             "width": "1%",
             "height": "1%",
-            "class": { "$": "view", "eq": 1, "then": "f_accent", "else": "f_surface_3" }
+            "class": "{view == 1 ? 'f_accent' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [6.75, 73.7],
             "width": "1%",
             "height": "1%",
-            "class": { "$": "view", "eq": 1, "then": "f_accent", "else": "f_surface_3" }
+            "class": "{view == 1 ? 'f_accent' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [9.15, 73.7],
             "width": "1%",
             "height": "1%",
-            "class": { "$": "view", "eq": 1, "then": "f_accent", "else": "f_surface_3" }
+            "class": "{view == 1 ? 'f_accent' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [11.55, 73.7],
             "width": "1%",
             "height": "1%",
-            "class": { "$": "view", "eq": 1, "then": "f_accent", "else": "f_surface_3" }
+            "class": "{view == 1 ? 'f_accent' : 'f_surface_3'}"
           },
           {
             "type": "box",
             "at": [13.95, 73.7],
             "width": "1%",
             "height": "1%",
-            "class": { "$": "view", "eq": 1, "then": "f_accent", "else": "f_surface_3" }
+            "class": "{view == 1 ? 'f_accent' : 'f_surface_3'}"
           }
         ]
       },
@@ -1642,12 +1642,12 @@
         "at": [7.5, 8.7],
         "width": "13%",
         "height": "7.5mm",
-        "class": ["tab", { "$": "view", "eq": 0, "then": "tab_on" }],
+        "class": ["tab", "{view == 0 ? 'tab_on' : ''}"],
         "on": { "tap": { "set": { "view": 0 } } },
         "children": [
           {
             "type": "label",
-            "class": { "$": "view", "eq": 0, "then": "tabt_on", "else": "tabt" },
+            "class": "{view == 0 ? 'tabt_on' : 'tabt'}",
             "text": "Energy",
             "at": [50, 50]
           }
@@ -1659,12 +1659,12 @@
         "at": [24.5, 8.7],
         "width": "19%",
         "height": "7.5mm",
-        "class": ["tab", { "$": "view", "eq": 1, "then": "tab_on" }],
+        "class": ["tab", "{view == 1 ? 'tab_on' : ''}"],
         "on": { "tap": { "set": { "view": 1 } } },
         "children": [
           {
             "type": "label",
-            "class": { "$": "view", "eq": 1, "then": "tabt_on", "else": "tabt" },
+            "class": "{view == 1 ? 'tabt_on' : 'tabt'}",
             "text": "Heat pump",
             "at": [50, 50]
           }
@@ -1677,7 +1677,7 @@
         "at": [67, 8.7],
         "width": "65%",
         "height": "17%",
-        "hidden": { "$": "view", "ne": 0 },
+        "hidden": "{view != 0}",
         "children": [
           {
             "type": "row",
@@ -1693,19 +1693,14 @@
                 "children": [
                   {
                     "type": "label",
-                    "class": { "$": "grid_dir", "eq": 1, "then": "htit_bad", "else": "htit_ok" },
-                    "text": { "$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting" },
+                    "class": "{grid_dir == 1 ? 'htit_bad' : 'htit_ok'}",
+                    "text": "{grid_dir == 1 ? 'Importing' : 'Exporting'}",
                     "id": "hero_w"
                   },
                   {
                     "type": "label",
                     "class": "hcap",
-                    "text": {
-                      "$": "grid_dir",
-                      "eq": 1,
-                      "then": "from the grid",
-                      "else": "to the grid"
-                    },
+                    "text": "{grid_dir == 1 ? 'from the grid' : 'to the grid'}",
                     "id": "hero_s"
                   }
                 ]
@@ -1718,18 +1713,13 @@
                 "children": [
                   {
                     "type": "label",
-                    "class": {
-                      "$": "grid_dir",
-                      "eq": 1,
-                      "then": "hnum_e_bad",
-                      "else": "hnum_e_ok"
-                    },
+                    "class": "{grid_dir == 1 ? 'hnum_e_bad' : 'hnum_e_ok'}",
                     "text": { "$": "grid_kw", "min": 0, "max": 99.9, "step": 0.1 },
                     "id": "grid"
                   },
                   {
                     "type": "label",
-                    "class": { "$": "grid_dir", "eq": 1, "then": "hunit_bad", "else": "hunit_ok" },
+                    "class": "{grid_dir == 1 ? 'hunit_bad' : 'hunit_ok'}",
                     "text": "kW"
                   }
                 ]
@@ -1745,7 +1735,7 @@
         "at": [67, 8.7],
         "width": "65%",
         "height": "17%",
-        "hidden": { "$": "view", "ne": 1 },
+        "hidden": "{view != 1}",
         "children": [
           {
             "type": "row",
@@ -1812,7 +1802,7 @@
         "at": [50, 50],
         "width": "100%",
         "height": "100%",
-        "hidden": { "$": "view", "ne": 0 },
+        "hidden": "{view != 0}",
         "children": [
           {
             "type": "box",
@@ -1820,7 +1810,7 @@
             "width": "100%",
             "height": "100%",
             "at": [50, 50],
-            "hidden": { "expr": "pv_kw < 0.05" },
+            "hidden": "{pv_kw < 0.05}",
             "children": [
               {
                 "type": "shapes",
@@ -1834,42 +1824,42 @@
                     "points": [[44.35, 38.75], [53.75, 38.75], [53.75, 39.65]],
                     "class": "l_bg",
                     "style": { "stroke-width": 6 },
-                    "hidden": { "expr": "pv_kw >= 2" }
+                    "hidden": "{pv_kw >= 2}"
                   },
                   {
                     "type": "line",
                     "points": [[44.35, 38.75], [53.75, 38.75], [53.75, 39.65]],
                     "class": "l_bg",
                     "style": { "stroke-width": 8 },
-                    "hidden": { "expr": "(pv_kw < 2) + (pv_kw >= 6)" }
+                    "hidden": "{(pv_kw < 2) + (pv_kw >= 6)}"
                   },
                   {
                     "type": "line",
                     "points": [[44.35, 38.75], [53.75, 38.75], [53.75, 39.65]],
                     "class": "l_bg",
                     "style": { "stroke-width": 11 },
-                    "hidden": { "expr": "pv_kw < 6" }
+                    "hidden": "{pv_kw < 6}"
                   },
                   {
                     "type": "line",
                     "points": [[44.35, 38.75], [53.75, 38.75], [53.75, 39.65]],
                     "class": "l_warn",
                     "style": { "stroke-width": 3 },
-                    "hidden": { "expr": "pv_kw >= 2" }
+                    "hidden": "{pv_kw >= 2}"
                   },
                   {
                     "type": "line",
                     "points": [[44.35, 38.75], [53.75, 38.75], [53.75, 39.65]],
                     "class": "l_warn",
                     "style": { "stroke-width": 5 },
-                    "hidden": { "expr": "(pv_kw < 2) + (pv_kw >= 6)" }
+                    "hidden": "{(pv_kw < 2) + (pv_kw >= 6)}"
                   },
                   {
                     "type": "line",
                     "points": [[44.35, 38.75], [53.75, 38.75], [53.75, 39.65]],
                     "class": "l_warn",
                     "style": { "stroke-width": 8 },
-                    "hidden": { "expr": "pv_kw < 6" }
+                    "hidden": "{pv_kw < 6}"
                   },
                   { "type": "box", "at": [47.35, 38.75], "width": 5, "height": 5, "class": "o_fg" },
                   {
@@ -1887,7 +1877,7 @@
             "width": "100%",
             "height": "100%",
             "at": [50, 50],
-            "hidden": { "expr": "inv_kw < 0.05" },
+            "hidden": "{inv_kw < 0.05}",
             "children": [
               {
                 "type": "shapes",
@@ -1901,42 +1891,42 @@
                     "points": [[48.15, 53.5], [44.05, 53.5]],
                     "class": "l_bg",
                     "style": { "stroke-width": 6 },
-                    "hidden": { "expr": "inv_kw >= 2" }
+                    "hidden": "{inv_kw >= 2}"
                   },
                   {
                     "type": "line",
                     "points": [[48.15, 53.5], [44.05, 53.5]],
                     "class": "l_bg",
                     "style": { "stroke-width": 8 },
-                    "hidden": { "expr": "(inv_kw < 2) + (inv_kw >= 6)" }
+                    "hidden": "{(inv_kw < 2) + (inv_kw >= 6)}"
                   },
                   {
                     "type": "line",
                     "points": [[48.15, 53.5], [44.05, 53.5]],
                     "class": "l_bg",
                     "style": { "stroke-width": 11 },
-                    "hidden": { "expr": "inv_kw < 6" }
+                    "hidden": "{inv_kw < 6}"
                   },
                   {
                     "type": "line",
                     "points": [[48.15, 53.5], [44.05, 53.5]],
                     "class": "l_warn",
                     "style": { "stroke-width": 3 },
-                    "hidden": { "expr": "inv_kw >= 2" }
+                    "hidden": "{inv_kw >= 2}"
                   },
                   {
                     "type": "line",
                     "points": [[48.15, 53.5], [44.05, 53.5]],
                     "class": "l_warn",
                     "style": { "stroke-width": 5 },
-                    "hidden": { "expr": "(inv_kw < 2) + (inv_kw >= 6)" }
+                    "hidden": "{(inv_kw < 2) + (inv_kw >= 6)}"
                   },
                   {
                     "type": "line",
                     "points": [[48.15, 53.5], [44.05, 53.5]],
                     "class": "l_warn",
                     "style": { "stroke-width": 8 },
-                    "hidden": { "expr": "inv_kw < 6" }
+                    "hidden": "{inv_kw < 6}"
                   },
                   {
                     "type": "polygon",
@@ -1953,7 +1943,7 @@
             "width": "100%",
             "height": "100%",
             "at": [50, 50],
-            "hidden": { "expr": "bat_kw < 0.05" },
+            "hidden": "{bat_kw < 0.05}",
             "children": [
               {
                 "type": "shapes",
@@ -1967,54 +1957,54 @@
                     "points": [[50.95, 55.65], [50.95, 72]],
                     "class": "l_bg",
                     "style": { "stroke-width": 6 },
-                    "hidden": { "expr": "bat_kw >= 2" }
+                    "hidden": "{bat_kw >= 2}"
                   },
                   {
                     "type": "line",
                     "points": [[50.95, 55.65], [50.95, 72]],
                     "class": "l_bg",
                     "style": { "stroke-width": 8 },
-                    "hidden": { "expr": "(bat_kw < 2) + (bat_kw >= 6)" }
+                    "hidden": "{(bat_kw < 2) + (bat_kw >= 6)}"
                   },
                   {
                     "type": "line",
                     "points": [[50.95, 55.65], [50.95, 72]],
                     "class": "l_bg",
                     "style": { "stroke-width": 11 },
-                    "hidden": { "expr": "bat_kw < 6" }
+                    "hidden": "{bat_kw < 6}"
                   },
                   {
                     "type": "line",
                     "points": [[50.95, 55.65], [50.95, 72]],
                     "class": "l_warn",
                     "style": { "stroke-width": 3 },
-                    "hidden": { "expr": "bat_kw >= 2" }
+                    "hidden": "{bat_kw >= 2}"
                   },
                   {
                     "type": "line",
                     "points": [[50.95, 55.65], [50.95, 72]],
                     "class": "l_warn",
                     "style": { "stroke-width": 5 },
-                    "hidden": { "expr": "(bat_kw < 2) + (bat_kw >= 6)" }
+                    "hidden": "{(bat_kw < 2) + (bat_kw >= 6)}"
                   },
                   {
                     "type": "line",
                     "points": [[50.95, 55.65], [50.95, 72]],
                     "class": "l_warn",
                     "style": { "stroke-width": 8 },
-                    "hidden": { "expr": "bat_kw < 6" }
+                    "hidden": "{bat_kw < 6}"
                   },
                   {
                     "type": "polygon",
                     "points": [[50.95, 72.1], [49.39, 68.04], [52.51, 68.04]],
                     "class": "p_warn",
-                    "hidden": { "$": "bat_dir", "ne": 1 }
+                    "hidden": "{bat_dir != 1}"
                   },
                   {
                     "type": "polygon",
                     "points": [[50.95, 55.65], [52.51, 59.71], [49.39, 59.71]],
                     "class": "p_warn",
-                    "hidden": { "$": "bat_dir", "eq": 1 }
+                    "hidden": "{bat_dir == 1}"
                   }
                 ]
               }
@@ -2026,7 +2016,7 @@
             "width": "100%",
             "height": "100%",
             "at": [50, 50],
-            "hidden": { "expr": "grid_kw < 0.05" },
+            "hidden": "{grid_kw < 0.05}",
             "children": [
               {
                 "type": "shapes",
@@ -2040,42 +2030,42 @@
                     "points": [[92.3, 45.6], [65.75, 45.6]],
                     "class": "l_bg",
                     "style": { "stroke-width": 6 },
-                    "hidden": { "expr": "grid_kw >= 2" }
+                    "hidden": "{grid_kw >= 2}"
                   },
                   {
                     "type": "line",
                     "points": [[92.3, 45.6], [65.75, 45.6]],
                     "class": "l_bg",
                     "style": { "stroke-width": 8 },
-                    "hidden": { "expr": "(grid_kw < 2) + (grid_kw >= 6)" }
+                    "hidden": "{(grid_kw < 2) + (grid_kw >= 6)}"
                   },
                   {
                     "type": "line",
                     "points": [[92.3, 45.6], [65.75, 45.6]],
                     "class": "l_bg",
                     "style": { "stroke-width": 11 },
-                    "hidden": { "expr": "grid_kw < 6" }
+                    "hidden": "{grid_kw < 6}"
                   },
                   {
                     "type": "line",
                     "points": [[92.3, 45.6], [65.75, 45.6]],
                     "class": "l_warn",
                     "style": { "stroke-width": 3 },
-                    "hidden": { "expr": "grid_kw >= 2" }
+                    "hidden": "{grid_kw >= 2}"
                   },
                   {
                     "type": "line",
                     "points": [[92.3, 45.6], [65.75, 45.6]],
                     "class": "l_warn",
                     "style": { "stroke-width": 5 },
-                    "hidden": { "expr": "(grid_kw < 2) + (grid_kw >= 6)" }
+                    "hidden": "{(grid_kw < 2) + (grid_kw >= 6)}"
                   },
                   {
                     "type": "line",
                     "points": [[92.3, 45.6], [65.75, 45.6]],
                     "class": "l_warn",
                     "style": { "stroke-width": 8 },
-                    "hidden": { "expr": "grid_kw < 6" }
+                    "hidden": "{grid_kw < 6}"
                   },
                   { "type": "box", "at": [84.3, 45.6], "width": 5, "height": 5, "class": "o_fg" },
                   {
@@ -2090,13 +2080,13 @@
                     "type": "polygon",
                     "points": [[65.65, 45.6], [68.36, 43.26], [68.36, 47.94]],
                     "class": "p_warn",
-                    "hidden": { "$": "grid_dir", "ne": 1 }
+                    "hidden": "{grid_dir != 1}"
                   },
                   {
                     "type": "polygon",
                     "points": [[92.2, 45.6], [89.49, 47.94], [89.49, 43.26]],
                     "class": "p_warn",
-                    "hidden": { "$": "grid_dir", "eq": 1 }
+                    "hidden": "{grid_dir == 1}"
                   }
                 ]
               }
@@ -2108,7 +2098,7 @@
             "width": "100%",
             "height": "100%",
             "at": [50, 50],
-            "hidden": { "expr": "ev_present * ev_plugged * (ev_kw >= 0.05) < 1" },
+            "hidden": "{ev_present * ev_plugged * (ev_kw >= 0.05) < 1}",
             "children": [
               {
                 "type": "shapes",
@@ -2122,42 +2112,42 @@
                     "points": [[38.5, 93.1], [38.5, 96.6], [70.5, 96.6], [70.5, 76.1]],
                     "class": "l_bg",
                     "style": { "stroke-width": 6 },
-                    "hidden": { "expr": "ev_kw >= 2" }
+                    "hidden": "{ev_kw >= 2}"
                   },
                   {
                     "type": "line",
                     "points": [[38.5, 93.1], [38.5, 96.6], [70.5, 96.6], [70.5, 76.1]],
                     "class": "l_bg",
                     "style": { "stroke-width": 8 },
-                    "hidden": { "expr": "(ev_kw < 2) + (ev_kw >= 6)" }
+                    "hidden": "{(ev_kw < 2) + (ev_kw >= 6)}"
                   },
                   {
                     "type": "line",
                     "points": [[38.5, 93.1], [38.5, 96.6], [70.5, 96.6], [70.5, 76.1]],
                     "class": "l_bg",
                     "style": { "stroke-width": 11 },
-                    "hidden": { "expr": "ev_kw < 6" }
+                    "hidden": "{ev_kw < 6}"
                   },
                   {
                     "type": "line",
                     "points": [[38.5, 93.1], [38.5, 96.6], [70.5, 96.6], [70.5, 76.1]],
                     "class": "l_warn",
                     "style": { "stroke-width": 3 },
-                    "hidden": { "expr": "ev_kw >= 2" }
+                    "hidden": "{ev_kw >= 2}"
                   },
                   {
                     "type": "line",
                     "points": [[38.5, 93.1], [38.5, 96.6], [70.5, 96.6], [70.5, 76.1]],
                     "class": "l_warn",
                     "style": { "stroke-width": 5 },
-                    "hidden": { "expr": "(ev_kw < 2) + (ev_kw >= 6)" }
+                    "hidden": "{(ev_kw < 2) + (ev_kw >= 6)}"
                   },
                   {
                     "type": "line",
                     "points": [[38.5, 93.1], [38.5, 96.6], [70.5, 96.6], [70.5, 76.1]],
                     "class": "l_warn",
                     "style": { "stroke-width": 8 },
-                    "hidden": { "expr": "ev_kw < 6" }
+                    "hidden": "{ev_kw < 6}"
                   },
                   { "type": "box", "at": [39.42, 96.6], "width": 5, "height": 5, "class": "o_fg" },
                   {
@@ -2365,30 +2355,30 @@
                   },
                   { "type": "label", "class": "unit", "text": "kW" }
                 ],
-                "hidden": { "expr": "ev_present * ev_plugged * (ev_kw >= 0.05) < 1" }
+                "hidden": "{ev_present * ev_plugged * (ev_kw >= 0.05) < 1}"
               },
               {
                 "type": "label",
                 "class": "cap",
                 "text": "Charging",
                 "id": "ev_chg",
-                "hidden": { "expr": "ev_present * ev_plugged * (ev_kw >= 0.05) < 1" }
+                "hidden": "{ev_present * ev_plugged * (ev_kw >= 0.05) < 1}"
               },
               {
                 "type": "label",
                 "class": "cap",
-                "text": { "$": "ev_plugged", "eq": 1, "then": "Plugged in", "else": "Not plugged" },
+                "text": "{ev_plugged == 1 ? 'Plugged in' : 'Not plugged'}",
                 "id": "ev_st",
-                "hidden": { "expr": "(ev_present * ev_plugged * (ev_kw >= 0.05) < 1) < 1" }
+                "hidden": "{(ev_present * ev_plugged * (ev_kw >= 0.05) < 1) < 1}"
               }
             ],
-            "hidden": { "$": "ev_present", "eq": 0 }
+            "hidden": "{ev_present == 0}"
           },
           {
             "type": "label",
             "text": "No car",
             "id": "nocar",
-            "hidden": { "$": "ev_present", "eq": 1 },
+            "hidden": "{ev_present == 1}",
             "at": [83.25, 81.5],
             "style": { "font": "caption", "color": "muted" }
           }
@@ -2400,7 +2390,7 @@
         "at": [50, 50],
         "width": "100%",
         "height": "100%",
-        "hidden": { "$": "view", "ne": 1 },
+        "hidden": "{view != 1}",
         "children": [
           {
             "type": "box",
@@ -2408,7 +2398,7 @@
             "width": "100%",
             "height": "100%",
             "at": [50, 50],
-            "hidden": { "expr": "hp_on * z1_on < 1" },
+            "hidden": "{hp_on * z1_on < 1}",
             "children": [
               {
                 "type": "shapes",
@@ -2422,42 +2412,42 @@
                     "points": [[16.35, 79.5], [20.95, 79.5]],
                     "class": "l_bg",
                     "style": { "stroke-width": 6 },
-                    "hidden": { "expr": "hp_kw >= 2" }
+                    "hidden": "{hp_kw >= 2}"
                   },
                   {
                     "type": "line",
                     "points": [[16.35, 79.5], [20.95, 79.5]],
                     "class": "l_bg",
                     "style": { "stroke-width": 8 },
-                    "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+                    "hidden": "{(hp_kw < 2) + (hp_kw >= 6)}"
                   },
                   {
                     "type": "line",
                     "points": [[16.35, 79.5], [20.95, 79.5]],
                     "class": "l_bg",
                     "style": { "stroke-width": 11 },
-                    "hidden": { "expr": "hp_kw < 6" }
+                    "hidden": "{hp_kw < 6}"
                   },
                   {
                     "type": "line",
                     "points": [[16.35, 79.5], [20.95, 79.5]],
                     "class": "l_heat",
                     "style": { "stroke-width": 3 },
-                    "hidden": { "expr": "hp_kw >= 2" }
+                    "hidden": "{hp_kw >= 2}"
                   },
                   {
                     "type": "line",
                     "points": [[16.35, 79.5], [20.95, 79.5]],
                     "class": "l_heat",
                     "style": { "stroke-width": 5 },
-                    "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+                    "hidden": "{(hp_kw < 2) + (hp_kw >= 6)}"
                   },
                   {
                     "type": "line",
                     "points": [[16.35, 79.5], [20.95, 79.5]],
                     "class": "l_heat",
                     "style": { "stroke-width": 8 },
-                    "hidden": { "expr": "hp_kw < 6" }
+                    "hidden": "{hp_kw < 6}"
                   },
                   {
                     "type": "polygon",
@@ -2474,7 +2464,7 @@
             "width": "100%",
             "height": "100%",
             "at": [50, 50],
-            "hidden": { "expr": "hp_on * z2_on < 1" },
+            "hidden": "{hp_on * z2_on < 1}",
             "children": [
               {
                 "type": "shapes",
@@ -2488,42 +2478,42 @@
                     "points": [[16.35, 76], [17.4, 76], [17.4, 53.5], [20.95, 53.5]],
                     "class": "l_bg",
                     "style": { "stroke-width": 6 },
-                    "hidden": { "expr": "hp_kw >= 2" }
+                    "hidden": "{hp_kw >= 2}"
                   },
                   {
                     "type": "line",
                     "points": [[16.35, 76], [17.4, 76], [17.4, 53.5], [20.95, 53.5]],
                     "class": "l_bg",
                     "style": { "stroke-width": 8 },
-                    "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+                    "hidden": "{(hp_kw < 2) + (hp_kw >= 6)}"
                   },
                   {
                     "type": "line",
                     "points": [[16.35, 76], [17.4, 76], [17.4, 53.5], [20.95, 53.5]],
                     "class": "l_bg",
                     "style": { "stroke-width": 11 },
-                    "hidden": { "expr": "hp_kw < 6" }
+                    "hidden": "{hp_kw < 6}"
                   },
                   {
                     "type": "line",
                     "points": [[16.35, 76], [17.4, 76], [17.4, 53.5], [20.95, 53.5]],
                     "class": "l_heat",
                     "style": { "stroke-width": 3 },
-                    "hidden": { "expr": "hp_kw >= 2" }
+                    "hidden": "{hp_kw >= 2}"
                   },
                   {
                     "type": "line",
                     "points": [[16.35, 76], [17.4, 76], [17.4, 53.5], [20.95, 53.5]],
                     "class": "l_heat",
                     "style": { "stroke-width": 5 },
-                    "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+                    "hidden": "{(hp_kw < 2) + (hp_kw >= 6)}"
                   },
                   {
                     "type": "line",
                     "points": [[16.35, 76], [17.4, 76], [17.4, 53.5], [20.95, 53.5]],
                     "class": "l_heat",
                     "style": { "stroke-width": 8 },
-                    "hidden": { "expr": "hp_kw < 6" }
+                    "hidden": "{hp_kw < 6}"
                   },
                   {
                     "type": "box",
@@ -2555,7 +2545,7 @@
             "width": "100%",
             "height": "100%",
             "at": [50, 50],
-            "hidden": { "expr": "hp_on * dhw_on < 1" },
+            "hidden": "{hp_on * dhw_on < 1}",
             "children": [
               {
                 "type": "shapes",
@@ -2569,42 +2559,42 @@
                     "points": [[10.85, 72], [10.85, 61.7]],
                     "class": "l_bg",
                     "style": { "stroke-width": 6 },
-                    "hidden": { "expr": "hp_kw >= 2" }
+                    "hidden": "{hp_kw >= 2}"
                   },
                   {
                     "type": "line",
                     "points": [[10.85, 72], [10.85, 61.7]],
                     "class": "l_bg",
                     "style": { "stroke-width": 8 },
-                    "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+                    "hidden": "{(hp_kw < 2) + (hp_kw >= 6)}"
                   },
                   {
                     "type": "line",
                     "points": [[10.85, 72], [10.85, 61.7]],
                     "class": "l_bg",
                     "style": { "stroke-width": 11 },
-                    "hidden": { "expr": "hp_kw < 6" }
+                    "hidden": "{hp_kw < 6}"
                   },
                   {
                     "type": "line",
                     "points": [[10.85, 72], [10.85, 61.7]],
                     "class": "l_heat",
                     "style": { "stroke-width": 3 },
-                    "hidden": { "expr": "hp_kw >= 2" }
+                    "hidden": "{hp_kw >= 2}"
                   },
                   {
                     "type": "line",
                     "points": [[10.85, 72], [10.85, 61.7]],
                     "class": "l_heat",
                     "style": { "stroke-width": 5 },
-                    "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+                    "hidden": "{(hp_kw < 2) + (hp_kw >= 6)}"
                   },
                   {
                     "type": "line",
                     "points": [[10.85, 72], [10.85, 61.7]],
                     "class": "l_heat",
                     "style": { "stroke-width": 8 },
-                    "hidden": { "expr": "hp_kw < 6" }
+                    "hidden": "{hp_kw < 6}"
                   },
                   {
                     "type": "polygon",
@@ -2693,7 +2683,7 @@
               {
                 "type": "label",
                 "class": "cap",
-                "text": { "$": "z2_on", "eq": 1, "then": "Zone 2 heating", "else": "Zone 2 idle" },
+                "text": "{z2_on == 1 ? 'Zone 2 heating' : 'Zone 2 idle'}",
                 "id": "z2st"
               }
             ]
@@ -2724,7 +2714,7 @@
               {
                 "type": "label",
                 "class": "cap",
-                "text": { "$": "z1_on", "eq": 1, "then": "Zone 1 heating", "else": "Zone 1 idle" },
+                "text": "{z1_on == 1 ? 'Zone 1 heating' : 'Zone 1 idle'}",
                 "id": "z1st"
               }
             ]

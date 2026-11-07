@@ -48,7 +48,7 @@
                     "children": [
                       {
                         "type": "box",
-                        "at": { "x": { "expr": "(k + 1) * 10" }, "y": 50 },
+                        "at": { "x": "{(k + 1) * 10}", "y": 50 },
                         "width": 1,
                         "height": "100%",
                         "style": { "background-color": "outline", "opacity": 45 }
@@ -62,7 +62,7 @@
                     "children": [
                       {
                         "type": "box",
-                        "at": { "x": 50, "y": { "expr": "(k + 1) * 12.5" } },
+                        "at": { "x": 50, "y": "{(k + 1) * 12.5}" },
                         "width": "100%",
                         "height": 1,
                         "style": { "background-color": "outline", "opacity": 45 }
@@ -124,12 +124,7 @@
         "padding": 0,
         "children": [
           { "type": "label", "text": "Living room", "at": [50, 34], "style": { "color": "muted" } },
-          {
-            "type": "label",
-            "text": { "$": "living" },
-            "at": [50, 68],
-            "style": { "color": "fg" }
-          }
+          { "type": "label", "text": "{living}", "at": [50, 68], "style": { "color": "fg" } }
         ]
       }
     ]

@@ -7,7 +7,7 @@
     "hi": 100,
     "step": 1,
     "unit": "%",
-    "lit": { "expr": "v > 0" }
+    "lit": "{v > 0}"
   },
   "root": {
     "type": "col",
@@ -69,8 +69,8 @@
             "height": "hug",
             "gap": "2mm",
             "children": [
-              { "type": "label", "text": { "$": "title" }, "style": { "font": "title" } },
-              { "type": "label", "class": "note", "text": { "$": "artist" } },
+              { "type": "label", "text": "{title}", "style": { "font": "title" } },
+              { "type": "label", "class": "note", "text": "{artist}" },
               {
                 "type": "box",
                 "width": "fill",
@@ -80,7 +80,7 @@
                   {
                     "type": "box",
                     "height": "fill",
-                    "width": { "expr": "pos * 100 / dur * 1%" },
+                    "width": "{pos * 100 / dur * 1%}",
                     "style": { "background-color": { "param": "tone" }, "border-radius": "1mm" }
                   }
                 ]
@@ -91,9 +91,9 @@
                 "gap": "2mm",
                 "align": "center",
                 "children": [
-                  { "type": "label", "class": "note", "width": "hug", "text": { "$": "elapsed" } },
+                  { "type": "label", "class": "note", "width": "hug", "text": "{elapsed}" },
                   { "type": "spacer" },
-                  { "type": "label", "class": "note", "width": "hug", "text": { "$": "total" } }
+                  { "type": "label", "class": "note", "width": "hug", "text": "{duration}" }
                 ]
               },
               {
@@ -122,13 +122,13 @@
                     "class": "key",
                     "id": "play_pause",
                     "on": {
-                      "tap": { "set": { "on": { "expr": "1 - on" } }, "emit": "play_pause" }
+                      "tap": { "set": { "on": "{1 - on}" }, "emit": "play_pause" }
                     },
-                    "checked": { "expr": "on" },
+                    "checked": "{on}",
                     "children": [
                       {
                         "type": "image",
-                        "src": { "expr": "on", "then": "mdi:pause", "else": "mdi:play" },
+                        "src": "{on ? 'mdi:pause' : 'mdi:play'}",
                         "alt": "play or pause",
                         "tint": "fg"
                       }
@@ -157,17 +157,13 @@
                     "class": "key",
                     "id": "mute",
                     "on": {
-                      "tap": { "set": { "muted": { "expr": "1 - muted" } }, "emit": "mute" }
+                      "tap": { "set": { "muted": "{1 - muted}" }, "emit": "mute" }
                     },
-                    "checked": { "expr": "muted" },
+                    "checked": "{muted}",
                     "children": [
                       {
                         "type": "image",
-                        "src": {
-                          "expr": "muted",
-                          "then": "mdi:volume-off",
-                          "else": "mdi:volume-high"
-                        },
+                        "src": "{muted ? 'mdi:volume-off' : 'mdi:volume-high'}",
                         "alt": "volume high or volume off",
                         "tint": "fg"
                       }
@@ -193,7 +189,7 @@
                       {
                         "type": "box",
                         "height": "fill",
-                        "width": { "expr": "(v - lo) * 100 / (hi - lo) * 1%" },
+                        "width": "{(v - lo) * 100 / (hi - lo) * 1%}",
                         "style": {
                           "border-radius": "1mm",
                           "background-color": { "param": "tone" }
@@ -203,7 +199,7 @@
                         "type": "box",
                         "width": "1.5mm",
                         "height": "fill",
-                        "at": { "x": { "expr": "(v - lo) * 100 / (hi - lo)" }, "y": 50 },
+                        "at": { "x": "{(v - lo) * 100 / (hi - lo)}", "y": 50 },
                         "style": {
                           "while": [{ "state": "dragging", "background-color": "accent" }],
                           "background-color": "fg",

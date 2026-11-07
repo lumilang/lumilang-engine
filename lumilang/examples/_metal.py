@@ -16,6 +16,7 @@ what an esp32c3 draws (ramps, grain and glow, no conic and no mark): a finish ke
 from collections import namedtuple
 
 from _surfaces import CIRCLE, group, plate, round_to
+from _values import calc  # noqa: E402
 
 # dark to bright, in the theme the ladder is made for. `scratch` is the grooves' tone. The neutral tokens reverse between
 # themes, so a document is drawn from the ladder of the theme it is sent with (`ladder`); a dark ladder in the light theme
@@ -194,7 +195,7 @@ def feathered(edges, lean, color, opacity):
     its neighbour: a lobe, not a parallelogram."""
     def at(x, shift=0):
         if isinstance(x, str):
-            return {"expr": f"{x}-{round_to(shift)}" if shift else x}
+            return calc(f"{x}-{round_to(shift)}" if shift else x)
         return round_to(x - shift)
     return [{"type": "polygon", "width": "100%", "height": "100%", "at": [50, 50],
              "points": [[at(left), 0], [at(right), 0], [at(right, lean), 100], [at(left, lean), 100]],
@@ -244,7 +245,7 @@ def turned_knob(key, size, tones=STEEL, turn=135, at=(50, 50), tier=2, travel="3
                    rim_lobe(tones, tier, tones.sheen, tones.body, 50))
     cap = dished_cap(size * 0.34, tones)
     pointer = {"type": "line", "points": [[50, round_to(50 - 0.5 * reach)], [50, round_to(50 - 0.92 * reach)]],
-               "rotate": {"expr": f"({key} - 50) * {2 * turn / 100:g}"},
+               "rotate": calc(f"({key} - 50) * {2 * turn / 100:g}"),
                "style": {"stroke-color": "accent", "stroke-width": "1.4mm"}}
     parts = [shadow, placed([50, 50], length(size), length(size), rim_lobe(tones, tier)), slope, face, *cap]
     if tier > 0:

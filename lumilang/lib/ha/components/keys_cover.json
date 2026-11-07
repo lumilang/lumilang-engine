@@ -3,7 +3,7 @@
     "icon": null,
     "name": null,
     "tone": "accent",
-    "lit": { "expr": "on" },
+    "lit": "{on}",
     "moving_txt": "Moving"
   },
   "root": {
@@ -26,7 +26,7 @@
           {
             "type": "row",
             "class": "ico",
-            "checked": { "expr": "lit" },
+            "checked": "{lit}",
             "style": { "while": [{ "state": "checked", "background-color": { "param": "tone" } }] },
             "children": [
               {
@@ -34,19 +34,11 @@
                 "src": { "param": "icon" },
                 "alt": "icon",
                 "tint": "fg",
-                "while": [{ "expr": "lit", "tint": "bg" }, { "state": "pressed", "scale": 90 }]
+                "while": [{"state": "{lit}", "tint": "bg"}, {"state": "pressed", "scale": 90}]
               }
             ],
             "when": { "round": { "hidden": true } },
-            "while": [
-              {
-                "$": "moving",
-                "background-color": "warn",
-                "duration": 600,
-                "timing-function": "ease-in-out",
-                "repeat": -1
-              }
-            ]
+            "while": [{"state": "{moving}", "background-color": "warn", "duration": 600, "timing-function": "ease-in-out", "repeat": -1}]
           },
           {
             "type": "col",
@@ -54,12 +46,12 @@
             "gap": 0,
             "children": [
               { "type": "label", "class": "name", "text": { "param": "name" } },
-              { "type": "label", "class": "note", "text": { "$": "state" } },
+              { "type": "label", "class": "note", "text": "{state}" },
               {
                 "type": "label",
                 "class": "note",
                 "text": { "param": "moving_txt" },
-                "hidden": { "$": "moving", "eq": 0 }
+                "hidden": "{moving == 0}"
               }
             ]
           }

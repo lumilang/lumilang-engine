@@ -12,7 +12,7 @@
     ] },
   "layers": [
     { "id": "sheet", "anchor": "bottom", "dismiss": "tap-outside",
-      "hidden": { "$": "sheet_open", "eq": 0 },
+      "hidden": "{sheet_open == 0}",
       "on": { "dismiss": { "emit": "sheet.close" } },
       "root": { "type": "col", "width": "fill", "height": "hug", "padding": "2mm", "gap": "2mm", "style": { "background-color": "surface-1", "border-radius": "2mm" },
         "children": [
@@ -21,7 +21,7 @@
           { "type": "button", "id": "sheet_ok", "width": "fill", "height": "7mm", "class": "key", "text": "OK", "on": { "tap": { "emit": "sheet.ok" } } }
         ] } },
     { "id": "confirm", "anchor": "center", "dismiss": "button",
-      "hidden": { "$": "confirm_open", "eq": 0 },
+      "hidden": "{confirm_open == 0}",
       "root": { "type": "col", "width": "fill", "height": "hug", "padding": "2mm", "gap": "2mm", "style": { "background-color": "surface-1", "border-radius": "2mm" },
         "children": [
           { "type": "label", "class": "title", "text": "Really?" },

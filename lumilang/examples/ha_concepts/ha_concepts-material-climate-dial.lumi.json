@@ -125,7 +125,7 @@
                                 "height": "4.6mm",
                                 "at": {
                                   "radius": 40.4,
-                                  "angle": { "expr": "135 + (dla.sp - 16) / 12 * 270" }
+                                  "angle": "{135 + (dla.sp - 16) / 12 * 270}"
                                 },
                                 "style": {
                                   "background-color": "fg",
@@ -134,8 +134,7 @@
                                   "border-color": "surface-1",
                                   "while": [
                                     {
-                                      "$": "dla.held",
-                                      "eq": 1,
+                                      "state": "{dla.held == 1}",
                                       "background-color": "heat",
                                       "border-radius": "2.3mm",
                                       "duration": 200
@@ -173,7 +172,7 @@
                                   },
                                   {
                                     "type": "label",
-                                    "text": { "$": "dla.cur" },
+                                    "text": "{dla.cur}",
                                     "style": { "font": "caption", "color": "fg" }
                                   }
                                 ]
@@ -209,7 +208,7 @@
                                     "id": "dlam_s0",
                                     "class": "m_seg",
                                     "gap": "1mm",
-                                    "checked": { "$": "dla.mode", "eq": 0 },
+                                    "checked": "{dla.mode == 0}",
                                     "on": {
                                       "tap": { "set": { "dla.mode": 0 }, "emit": "dlam.mode" }
                                     },
@@ -222,7 +221,7 @@
                                         "style": {
                                           "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
-                                        "checked": { "$": "dla.mode", "eq": 0 }
+                                        "checked": "{dla.mode == 0}"
                                       }
                                     ]
                                   },
@@ -231,7 +230,7 @@
                                     "id": "dlam_s1",
                                     "class": "m_seg",
                                     "gap": "1mm",
-                                    "checked": { "$": "dla.mode", "eq": 1 },
+                                    "checked": "{dla.mode == 1}",
                                     "on": {
                                       "tap": { "set": { "dla.mode": 1 }, "emit": "dlam.mode" }
                                     },
@@ -244,7 +243,7 @@
                                         "style": {
                                           "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
-                                        "checked": { "$": "dla.mode", "eq": 1 }
+                                        "checked": "{dla.mode == 1}"
                                       }
                                     ]
                                   },
@@ -253,7 +252,7 @@
                                     "id": "dlam_s2",
                                     "class": "m_seg",
                                     "gap": "1mm",
-                                    "checked": { "$": "dla.mode", "eq": 2 },
+                                    "checked": "{dla.mode == 2}",
                                     "on": {
                                       "tap": { "set": { "dla.mode": 2 }, "emit": "dlam.mode" }
                                     },
@@ -266,7 +265,7 @@
                                         "style": {
                                           "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
-                                        "checked": { "$": "dla.mode", "eq": 2 }
+                                        "checked": "{dla.mode == 2}"
                                       }
                                     ]
                                   }
@@ -342,7 +341,7 @@
                                 "height": "4.6mm",
                                 "at": {
                                   "radius": 40.4,
-                                  "angle": { "expr": "135 + (dlb.sp - 16) / 12 * 270" }
+                                  "angle": "{135 + (dlb.sp - 16) / 12 * 270}"
                                 },
                                 "style": {
                                   "background-color": "fg",
@@ -351,8 +350,7 @@
                                   "border-color": "surface-1",
                                   "while": [
                                     {
-                                      "$": "dlb.held",
-                                      "eq": 1,
+                                      "state": "{dlb.held == 1}",
                                       "background-color": "heat",
                                       "border-radius": "2.3mm",
                                       "duration": 200
@@ -390,7 +388,7 @@
                                   },
                                   {
                                     "type": "label",
-                                    "text": { "$": "dlb.cur" },
+                                    "text": "{dlb.cur}",
                                     "style": { "font": "caption", "color": "fg" }
                                   }
                                 ]
@@ -426,7 +424,7 @@
                                     "id": "dlbm_s0",
                                     "class": "m_seg",
                                     "gap": "1mm",
-                                    "checked": { "$": "dlb.mode", "eq": 0 },
+                                    "checked": "{dlb.mode == 0}",
                                     "on": {
                                       "tap": { "set": { "dlb.mode": 0 }, "emit": "dlbm.mode" }
                                     },
@@ -439,7 +437,7 @@
                                         "style": {
                                           "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
-                                        "checked": { "$": "dlb.mode", "eq": 0 }
+                                        "checked": "{dlb.mode == 0}"
                                       }
                                     ]
                                   },
@@ -448,7 +446,7 @@
                                     "id": "dlbm_s1",
                                     "class": "m_seg",
                                     "gap": "1mm",
-                                    "checked": { "$": "dlb.mode", "eq": 1 },
+                                    "checked": "{dlb.mode == 1}",
                                     "on": {
                                       "tap": { "set": { "dlb.mode": 1 }, "emit": "dlbm.mode" }
                                     },
@@ -461,7 +459,7 @@
                                         "style": {
                                           "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
-                                        "checked": { "$": "dlb.mode", "eq": 1 }
+                                        "checked": "{dlb.mode == 1}"
                                       }
                                     ]
                                   },
@@ -470,7 +468,7 @@
                                     "id": "dlbm_s2",
                                     "class": "m_seg",
                                     "gap": "1mm",
-                                    "checked": { "$": "dlb.mode", "eq": 2 },
+                                    "checked": "{dlb.mode == 2}",
                                     "on": {
                                       "tap": { "set": { "dlb.mode": 2 }, "emit": "dlbm.mode" }
                                     },
@@ -483,7 +481,7 @@
                                         "style": {
                                           "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
-                                        "checked": { "$": "dlb.mode", "eq": 2 }
+                                        "checked": "{dlb.mode == 2}"
                                       }
                                     ]
                                   }

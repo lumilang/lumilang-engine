@@ -212,7 +212,7 @@ def dial_marks():
             {
                 "type": "line",
                 "points": [[50, 50 - 40.2], [50, 50 - 38.6]],
-                "rotate": {"expr": "i * 6"},
+                "rotate": "{i * 6}",
                 "class": "tick",
             }
         ],
@@ -228,7 +228,7 @@ def dial_marks():
                     [50.7, 50 - 37.4],
                     [49.3, 50 - 37.4],
                 ],
-                "rotate": {"expr": "i * 30"},
+                "rotate": "{i * 30}",
                 "class": "bar",
             }
         ],
@@ -294,7 +294,7 @@ def calendar():
         [*moon(MOON_AT, 8.4), name],
         binding=moon_bindings(),
         id="calendar",
-        hidden={"expr": "g.time.valid == 0"},
+        hidden="{g.time.valid == 0}",
     )
 
 
@@ -310,15 +310,15 @@ def readings(plasma_mode):
                 "at": [DATE_AT[0] - 8.2, DATE_AT[1]],
                 "text": name,
                 "class": "weekday",
-                "hidden": {"expr": f"(g.time.weekday + 1) * g.time.valid != {index + 1}"},
+                "hidden": f"{{(g.time.weekday + 1) * g.time.valid != {index + 1}}}",
             }
         )
-    waiting = {"expr": "g.time.valid == 0"}
+    waiting = "{g.time.valid == 0}"
     date.append(
         {
             "type": "label",
             "at": [DATE_AT[0] + 7.0, DATE_AT[1]],
-            "text": {"$": "g.time.day"},
+            "text": "{g.time.day}",
             "class": "day",
             "hidden": waiting,
         }
@@ -347,13 +347,13 @@ def readings(plasma_mode):
         {
             "type": "label",
             "at": list(at),
-            "text": [{"$": "g.batt.level"}, "%"],
+            "text": "{g.batt.level}%",
             "class": band_class("read"),
         },
     ]
     return [
         group(date, id="date"),
-        group(level, id="level", hidden={"expr": "g.batt.present == 0"}),
+        group(level, id="level", hidden="{g.batt.present == 0}"),
     ]
 
 
@@ -366,18 +366,18 @@ def gauge():
         "width": "100%",
         "height": "100%",
         "points": [[49.2, 51.2], [50.8, 51.2], [50.4, 42.2], [49.6, 42.2]],
-        "rotate": {"expr": "-120 + g.batt.level * 2.4"},
+        "rotate": "{-120 + g.batt.level * 2.4}",
         "class": band_class("gauge"),
     }
     pivot = chip(GAUGE_AT, 5, 5, {"background-color": "surface-3", "border-radius": CIRCLE})
-    return group([pointer, pivot], id="power", hidden={"expr": "g.batt.present == 0"})
+    return group([pointer, pivot], id="power", hidden="{g.batt.present == 0}")
 
 
 def plasma_halo():
     """The cold glow behind the filaments: a widget, so a low battery can turn it amber with a class (no fill key binds)."""
     node = disc(PLASMA_AT, 2 * PLASMA_RADIUS * UNIT - 2, {})
     node["class"] = band_class("halo")
-    node["hidden"] = {"expr": "g.batt.present == 0"}
+    node["hidden"] = "{g.batt.present == 0}"
     return node
 
 
@@ -386,10 +386,10 @@ def plasma(flicker):
     and how large the core is. The seed moves every filament's kinks (`rand()` of seed, filament and joint, so every panel
     draws the same plasma at the same seed); `flicker` is how often it changes."""
     bindings = {
-        "seed": {"expr": f"({FLICKER[flicker]}) * 29"},
-        "level": {"expr": "g.batt.level / 100"},
-        "burning": {"expr": "ceil(g.batt.level * 12 / 100)"},
-        "reach": {"expr": f"{to_hundredths(PLASMA_RADIUS - 1.7)} * (0.42 + 0.58 * level)"},
+        "seed": f"{{({FLICKER[flicker]}) * 29}}",
+        "level": "{g.batt.level / 100}",
+        "burning": "{ceil(g.batt.level * 12 / 100)}",
+        "reach": f"{{{to_hundredths(PLASMA_RADIUS - 1.7)} * (0.42 + 0.58 * level)}}",
     }
     sweep = 300  # degrees covered; the gap at six o'clock is where the reading sits
     angle = f"{-sweep // 2}+k*{to_hundredths(sweep / (FILAMENTS - 1))}"
@@ -404,12 +404,12 @@ def plasma(flicker):
             else "0"
         )
         return [
-            {"expr": f"50+{fraction}*{length}*sin({angle})+{kink}*cos({angle})"},
-            {"expr": f"50-{fraction}*{length}*cos({angle})+{kink}*sin({angle})"},
+            f"{{50+{fraction}*{length}*sin({angle})+{kink}*cos({angle})}}",
+            f"{{50-{fraction}*{length}*cos({angle})+{kink}*sin({angle})}}",
         ]
 
     points = [[50, 50], joint(0.25, 2), joint(0.5, 3), joint(0.75, 4), joint(1, 0)]
-    hidden = {"expr": "(k * 5) % 12 >= burning"}
+    hidden = "{(k * 5) % 12 >= burning}"
     filament = {
         "type": "line",
         "at": list(PLASMA_AT),
@@ -422,8 +422,8 @@ def plasma(flicker):
         {
             "type": "box",
             "at": list(PLASMA_AT),
-            "width": {"expr": f"{to_hundredths(2 * UNIT)} * ({size})"},
-            "height": {"expr": f"{to_hundredths(2 * UNIT)} * ({size})"},
+            "width": f"{{{to_hundredths(2 * UNIT)} * ({size})}}",
+            "height": f"{{{to_hundredths(2 * UNIT)} * ({size})}}",
             "class": band_class(layer),
         }
         for size, layer in (
@@ -435,8 +435,8 @@ def plasma(flicker):
         {
             "type": "box",
             "at": list(PLASMA_AT),
-            "width": {"expr": f"{to_hundredths(2 * UNIT)} * (1.1 + 1.4 * level)"},
-            "height": {"expr": f"{to_hundredths(2 * UNIT)} * (1.1 + 1.4 * level)"},
+            "width": f"{{{to_hundredths(2 * UNIT)} * (1.1 + 1.4 * level)}}",
+            "height": f"{{{to_hundredths(2 * UNIT)} * (1.1 + 1.4 * level)}}",
             "class": "core_white",
         }
     )
@@ -448,7 +448,7 @@ def plasma(flicker):
         ],
         binding=bindings,
         id="power",
-        hidden={"expr": "g.batt.present == 0"},
+        hidden="{g.batt.present == 0}",
     )
 
 
@@ -479,7 +479,7 @@ def hands():
             }
         ]
     return [
-        group(layers, id="hands", hidden={"expr": "g.time.valid == 0"}),
+        group(layers, id="hands", hidden="{g.time.valid == 0}"),
         *cap((50, 50), 2.6),
     ]
 

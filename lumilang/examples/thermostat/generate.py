@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import calc  # noqa: E402
 
 LO, HI, STEP, FROM, SWEEP = 16, 30, 0.5, 135, 270
 VERB = "heat.setpoint"
@@ -18,7 +19,7 @@ VERB = "heat.setpoint"
 def key(node_id, text, delta):
     # icon glyphs: Phosphor `plus` and `minus`; `set` steps the value on the device in the tap's frame; the `emit` beside it reports it as drag-end does
     return {"type": "row", "id": node_id, "class": "step",
-            "on": {"tap": {"set": {"sp": {"expr": f"clamp(sp {delta}, {LO}, {HI})"}}, "emit": VERB}},
+            "on": {"tap": {"set": {"sp": calc(f"clamp(sp {delta}, {LO}, {HI})")}, "emit": VERB}},
             "children": [{"type": "label", "class": "glyph", "text": text}]}
 
 
@@ -47,7 +48,7 @@ def build_doc():
                       "value": {"$": "sp", "min": LO, "max": HI}},
                      {"type": "box", "id": "dot", "width": "5mm", "height": "5mm",
                       # on the arc's centre line: 2 mm of stroke inside a 31 mm ring
-                      "at": {"radius": 47, "angle": {"expr": f"{FROM} + (sp - {LO}) / {HI - LO} * {SWEEP}"}},
+                      "at": {"radius": 47, "angle": calc(f"{FROM} + (sp - {LO}) / {HI - LO} * {SWEEP}")},
                       "style": {"background-color": "fg", "border-radius": "2.5mm",
                                 "while": [{"state": "dragging", "background-color": "heat"}]}},
                      {"type": "row", "id": "readout", "gap": "0.5mm", "align": "start", "at": [50, 50],

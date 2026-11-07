@@ -16,17 +16,18 @@ import tempfile
 
 import test_while as tw
 from test_while import Run, fail, read_png
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from lumilangvalues import calc  # noqa: E402
 
 KNOB = (247, 239, 239)   # `fg` on the default theme, the knob's fill
 
 
 def pill_doc(ease):
-    x = {"expr": "k * 80 + 10"}
-    if ease:
-        x["ease"] = {"duration": 300, "timing-function": "linear"}
+    x = {"expr": "k * 80 + 10", "ease": {"duration": 300, "timing-function": "linear"}} if ease else calc("k * 80 + 10")
     knob = {"type": "box", "width": "5mm", "height": "5mm", "at": {"x": x, "y": 50},
             "style": {"background-color": "fg", "border-radius": "2.5mm"}}
-    pill = {"type": "box", "id": "p", "width": "40mm", "height": "8mm", "on": {"tap": {"set": {"k": {"expr": "1 - k"}}}},
+    pill = {"type": "box", "id": "p", "width": "40mm", "height": "8mm", "on": {"tap": {"set": {"k": calc("1 - k")}}},
             "style": {"background-color": "surface-3", "border-radius": "4mm"}, "children": [knob]}
     return {"lumilang": 1, "id": "pill",
             "root": {"type": "col", "padding": "3mm", "children": [pill]}}

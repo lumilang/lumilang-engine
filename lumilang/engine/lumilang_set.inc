@@ -26,11 +26,13 @@ static bool set_key(uint16_t fs, const char *k, unsigned klen, char *out, size_t
 }
 
 /* One `set` expression read against the state as it is now; false when it does not resolve to a finite number. */
-/* @cost O(instr) per expression; as expr_binding_eval */
+/* @cost O(program) per expression; as value_number */
 static bool set_value(lumiv_t value, uint16_t fs, double *number)
 {
     ctx_t context = screen_ctx(fs);
-    bool known = expr_binding_eval(&context, value, 0, 0, number, NULL);
+    float read = 0.0f;
+    bool known = value_number(&context, value, 0, 0, &read, NULL);
+    *number = number_to_double(read);
     if (known && *number > -1e9 && *number < 1e9)   /* to 4 decimals: the Q16 step 299.4 - 300 lands on prints as -0.6 */
         *number = (*number < 0 ? -floor(-*number * 10000.0 + 0.5) : floor(*number * 10000.0 + 0.5)) / 10000.0;   /* llround() without its libm member */
     return known && isfinite(*number);
@@ -123,7 +125,7 @@ static bool set_reported(uint16_t h, uint16_t fs, const char *verb)
     LUMIV_FOREACH(v, lumiv_at_scope(s_doc_owned, h, fs)) {
         unsigned klen = 0;
         const char *k = luminode_key_span(v.d, v.h, &klen);
-        char key[LUMIEXPR_NAME_LEN];
+        char key[LUMILANG_NAME_LENGTH];
         lumiv_t now = k && set_key(fs, k, klen, key, sizeof key) ? local_get(key, (unsigned) strlen(key)) : lumiv_none();
         if (!lumiv_is_num(now)) continue;
         double num = lumiv_dbl(now);

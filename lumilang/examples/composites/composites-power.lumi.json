@@ -37,12 +37,7 @@
           {
             "type": "arc",
             "id": "charge_ring",
-            "class": {
-              "$": "soc",
-              "lt": 15,
-              "then": "soc_danger",
-              "else": { "$": "soc", "lt": 30, "then": "soc_warn", "else": "soc_ok" }
-            },
+            "class": "{soc < 15 ? 'soc_danger' : (soc < 30 ? 'soc_warn' : 'soc_ok')}",
             "width": "28mm",
             "height": "28mm",
             "value": { "$": "soc", "min": 0, "max": 100 },
@@ -63,7 +58,7 @@
                 "children": [
                   {
                     "type": "label",
-                    "text": { "$": "soc_text" },
+                    "text": "{soc_text}",
                     "style": { "font": "title", "color": "fg" },
                     "reserve": "100%",
                     "text-align": "center"
@@ -95,7 +90,7 @@
               },
               {
                 "type": "label",
-                "text": { "$": "solar_text" },
+                "text": "{solar_text}",
                 "style": { "font": "numeral", "color": "fg" },
                 "reserve": "3.2 kW",
                 "text-align": "center"
@@ -117,15 +112,10 @@
                       {
                         "type": "box",
                         "width": "fill",
-                        "height": { "expr": "p0 * 1%" },
-                        "class": {
-                          "$": "hour",
-                          "ge": 0,
-                          "then": "column_measured",
-                          "else": "column_forecast"
-                        },
+                        "height": "{p0 * 1%}",
+                        "class": "{hour >= 0 ? 'column_measured' : 'column_forecast'}",
                         "style": { "border-radius": "1.5mm" },
-                        "hidden": { "$": "p0", "le": 0 }
+                        "hidden": "{p0 <= 0}"
                       }
                     ]
                   },
@@ -140,15 +130,10 @@
                       {
                         "type": "box",
                         "width": "fill",
-                        "height": { "expr": "p1 * 1%" },
-                        "class": {
-                          "$": "hour",
-                          "ge": 1,
-                          "then": "column_measured",
-                          "else": "column_forecast"
-                        },
+                        "height": "{p1 * 1%}",
+                        "class": "{hour >= 1 ? 'column_measured' : 'column_forecast'}",
                         "style": { "border-radius": "1.5mm" },
-                        "hidden": { "$": "p1", "le": 0 }
+                        "hidden": "{p1 <= 0}"
                       }
                     ]
                   },
@@ -163,15 +148,10 @@
                       {
                         "type": "box",
                         "width": "fill",
-                        "height": { "expr": "p2 * 1%" },
-                        "class": {
-                          "$": "hour",
-                          "ge": 2,
-                          "then": "column_measured",
-                          "else": "column_forecast"
-                        },
+                        "height": "{p2 * 1%}",
+                        "class": "{hour >= 2 ? 'column_measured' : 'column_forecast'}",
                         "style": { "border-radius": "1.5mm" },
-                        "hidden": { "$": "p2", "le": 0 }
+                        "hidden": "{p2 <= 0}"
                       }
                     ]
                   },
@@ -186,15 +166,10 @@
                       {
                         "type": "box",
                         "width": "fill",
-                        "height": { "expr": "p3 * 1%" },
-                        "class": {
-                          "$": "hour",
-                          "ge": 3,
-                          "then": "column_measured",
-                          "else": "column_forecast"
-                        },
+                        "height": "{p3 * 1%}",
+                        "class": "{hour >= 3 ? 'column_measured' : 'column_forecast'}",
                         "style": { "border-radius": "1.5mm" },
-                        "hidden": { "$": "p3", "le": 0 }
+                        "hidden": "{p3 <= 0}"
                       }
                     ]
                   },
@@ -209,15 +184,10 @@
                       {
                         "type": "box",
                         "width": "fill",
-                        "height": { "expr": "p4 * 1%" },
-                        "class": {
-                          "$": "hour",
-                          "ge": 4,
-                          "then": "column_measured",
-                          "else": "column_forecast"
-                        },
+                        "height": "{p4 * 1%}",
+                        "class": "{hour >= 4 ? 'column_measured' : 'column_forecast'}",
                         "style": { "border-radius": "1.5mm" },
-                        "hidden": { "$": "p4", "le": 0 }
+                        "hidden": "{p4 <= 0}"
                       }
                     ]
                   },
@@ -232,15 +202,10 @@
                       {
                         "type": "box",
                         "width": "fill",
-                        "height": { "expr": "p5 * 1%" },
-                        "class": {
-                          "$": "hour",
-                          "ge": 5,
-                          "then": "column_measured",
-                          "else": "column_forecast"
-                        },
+                        "height": "{p5 * 1%}",
+                        "class": "{hour >= 5 ? 'column_measured' : 'column_forecast'}",
                         "style": { "border-radius": "1.5mm" },
-                        "hidden": { "$": "p5", "le": 0 }
+                        "hidden": "{p5 <= 0}"
                       }
                     ]
                   }
@@ -279,15 +244,10 @@
                   {
                     "type": "box",
                     "width": "fill",
-                    "height": { "expr": "p0 * 1%" },
-                    "class": {
-                      "$": "hour",
-                      "ge": 0,
-                      "then": "column_measured",
-                      "else": "column_forecast"
-                    },
+                    "height": "{p0 * 1%}",
+                    "class": "{hour >= 0 ? 'column_measured' : 'column_forecast'}",
                     "style": { "border-radius": "1.5mm" },
-                    "hidden": { "$": "p0", "le": 0 }
+                    "hidden": "{p0 <= 0}"
                   }
                 ]
               },
@@ -302,15 +262,10 @@
                   {
                     "type": "box",
                     "width": "fill",
-                    "height": { "expr": "p1 * 1%" },
-                    "class": {
-                      "$": "hour",
-                      "ge": 1,
-                      "then": "column_measured",
-                      "else": "column_forecast"
-                    },
+                    "height": "{p1 * 1%}",
+                    "class": "{hour >= 1 ? 'column_measured' : 'column_forecast'}",
                     "style": { "border-radius": "1.5mm" },
-                    "hidden": { "$": "p1", "le": 0 }
+                    "hidden": "{p1 <= 0}"
                   }
                 ]
               },
@@ -325,15 +280,10 @@
                   {
                     "type": "box",
                     "width": "fill",
-                    "height": { "expr": "p2 * 1%" },
-                    "class": {
-                      "$": "hour",
-                      "ge": 2,
-                      "then": "column_measured",
-                      "else": "column_forecast"
-                    },
+                    "height": "{p2 * 1%}",
+                    "class": "{hour >= 2 ? 'column_measured' : 'column_forecast'}",
                     "style": { "border-radius": "1.5mm" },
-                    "hidden": { "$": "p2", "le": 0 }
+                    "hidden": "{p2 <= 0}"
                   }
                 ]
               },
@@ -348,15 +298,10 @@
                   {
                     "type": "box",
                     "width": "fill",
-                    "height": { "expr": "p3 * 1%" },
-                    "class": {
-                      "$": "hour",
-                      "ge": 3,
-                      "then": "column_measured",
-                      "else": "column_forecast"
-                    },
+                    "height": "{p3 * 1%}",
+                    "class": "{hour >= 3 ? 'column_measured' : 'column_forecast'}",
                     "style": { "border-radius": "1.5mm" },
-                    "hidden": { "$": "p3", "le": 0 }
+                    "hidden": "{p3 <= 0}"
                   }
                 ]
               }

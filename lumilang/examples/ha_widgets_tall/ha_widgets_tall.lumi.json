@@ -1,7 +1,7 @@
 {
   "lumilang": 1,
   "id": "ha_widgets_tall",
-  "use": { "ha": "ha@3" },
+  "use": { "ha": "ha@4" },
   "root": {
     "type": "col",
     "padding": "1.5mm",
@@ -54,7 +54,7 @@
       "id": "blind_more",
       "anchor": "center",
       "dismiss": "tap-outside",
-      "hidden": { "$": "blind.more", "eq": 0 },
+      "hidden": "{blind.more == 0}",
       "on": { "dismiss": { "set": { "blind.more": 0 } } },
       "root": {
         "type": "col",
@@ -99,7 +99,7 @@
       "id": "living_more",
       "anchor": "center",
       "dismiss": "tap-outside",
-      "hidden": { "$": "living.more", "eq": 0 },
+      "hidden": "{living.more == 0}",
       "on": { "dismiss": { "set": { "living.more": 0 } } },
       "root": {
         "type": "col",

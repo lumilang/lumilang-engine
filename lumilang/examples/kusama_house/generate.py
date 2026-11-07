@@ -6,6 +6,7 @@ from os.path import dirname, realpath
 
 sys.path.append(dirname(dirname(realpath(__file__))))
 import _art  # noqa: E402
+from _values import calc, pick, read  # noqa: E402
 
 
 BOARDS = {"base": (480, 320, 1.0), "wide": (800, 480, 1.6)}
@@ -60,7 +61,7 @@ CLASSES = {
 
 def dev(v, cls, q="c_q"):
     """A device colour in its own view, a quiet silhouette in the other one."""
-    return {"$": "view", "eq": v, "then": cls, "else": q}
+    return pick(read("view", eq=v), cls, q)
 
 def dot(x, y, d, cls, **kw):
     n = {"type": "box", "at": [r2(x), r2(y)], "width": max(1, round(d)), "height": max(1, round(d)),
@@ -217,12 +218,12 @@ def art_devices(tag, board_px, percent_of_width, percent_of_height):
     inv += [rect(a, b, c, d, dev(0, "c_red", "c_q"), radius=True),
             rect(a + percent_of_width(4), b + percent_of_height(4), c - percent_of_width(4), d - percent_of_height(4), dev(0, "c_bg", "c_qd"), radius=True),
             {"type": "box", "class": ["rd", dev(0, "c_yel", "c_q")],
-             "at": [r2((a + c) / 2), {"expr": f"{r2(d - percent_of_height(4))} - bat_pct * {r2(battery_height / 200)}"}],
+             "at": [r2((a + c) / 2), calc(f"{r2(d - percent_of_height(4))} - bat_pct * {r2(battery_height / 200)}")],
              "width": f"{round(c - a - percent_of_width(8))}%" if c - a - percent_of_width(8) >= 1 else 1,
-             "height": {"expr": f"bat_pct * {r2(battery_height / 100)} * 1%"}}]
+             "height": calc(f"bat_pct * {r2(battery_height / 100)} * 1%")}]
     for j in range(4):
         inv.append(dot((a + c) / 2, d - percent_of_height(4) - battery_height * (j + 0.5) / 4, board_px(5), dev(0, "c_bg", "c_q"),
-                       hidden={"expr": f"bat_pct < {(j + 0.5) * 25}"}))
+                       hidden=calc(f"bat_pct < {(j + 0.5) * 25}")))
     # wallbox: a yellow capsule with a black dot face
     a, b, c, d = WBOX
     inv += [rect(a, b, c, d, dev(0, "c_yel", "c_q"), radius=True),
@@ -275,7 +276,7 @@ def art_car(tag, board_px):
     for xx in (a + 4.5, c - 4.5):
         car.append(dot(xx, d - 3.5, board_px(17), "c_bg"))
         car.append(dot(xx, d - 3.5, board_px(7), dev(0, "c_fg", "c_qd")))
-    out = chunked(f"{tag}_car", car, hidden={"$": "ev_present", "eq": 0})
+    out = chunked(f"{tag}_car", car, hidden=read("ev_present", eq=0))
     spot = []
     for i in range(9):
         xx = a + (c - a) * i / 8
@@ -283,11 +284,11 @@ def art_car(tag, board_px):
     for j in range(1, 5):
         yy = b + 2 + (d - 3 - b) * j / 5
         spot += [dot(a, yy, board_px(4), "c_red"), dot(c, yy, board_px(4), "c_red")]
-    out += chunked(f"{tag}_spot", spot, hidden={"$": "ev_present", "eq": 1})
+    out += chunked(f"{tag}_spot", spot, hidden=read("ev_present", eq=1))
     # charging cable (plugged in)
     out.append(shapes(f"{tag}_cable", [{"type": "line", "points": CABLE, "class": "l_cable",
                                         "style": {"stroke-width": max(2, round(board_px(3)))}}],
-                      hidden={"expr": "ev_present * ev_plugged < 1"}))
+                      hidden=calc("ev_present * ev_plugged < 1")))
     return out
 
 def art(width, height, scale, tag):
@@ -349,7 +350,7 @@ def flow(fid, path, key, heads, gate, kind="e"):
     for tag, (W, H, s) in BOARDS.items():
         ch = []
         for wi, (sw, dd, spc, hid) in enumerate(WEIGHTS):
-            wh = {"expr": hid.format(k=key)}
+            wh = calc(hid.format(k=key))
             ch += [{"type": "line", "points": pts, "class": halo_c, "hidden": wh,
                     "style": {"stroke-width": round((sw + 4) * s)}},
                    {"type": "line", "points": pts, "class": line_c, "hidden": wh,
@@ -359,9 +360,9 @@ def flow(fid, path, key, heads, gate, kind="e"):
                     ch.append(dot(x, y, dd * s, dot_c, hidden=wh))
             big = 1 + 0.25 * wi
             for (tip, d, hh) in heads:
-                h = wh if hh is None else {"expr": f"({hid.format(k=key)}) + ({hh})"}
+                h = wh if hh is None else calc(f"({hid.format(k=key)}) + ({hh})")
                 ch.append(head(tip, d, W, H, s, head_c, L=12 * big, hw=7 * big, hidden=h))
-        hidden = {"expr": gate}
+        hidden = calc(gate)
         n = shapes(f"{fid}_{tag}", ch)
         if tag == "base":
             n["hidden"] = hidden; n["when"] = {"wide": {"hidden": True}}
@@ -423,16 +424,16 @@ energy_labels = [
     plate("pl_bat", (66.7, 93), [vrow("batp", num("bat_pct", 0, 100, 1), "%"),
                                  vrow("batk", num("bat_kw", 0, 99.9), "kW"), lab("Battery", "cap")], direction="row"),
     plate("pl_grid", (POLE_X + 4, 93), [lab("Grid", "cap")]),
-    plate("pl_nocar", (89.5, 77), [lab("No car", "cap", "nocar")], hidden={"$": "ev_present", "eq": 1}),
-    plate("pl_ev", (91.5, 33), hidden={"$": "ev_present", "eq": 0}, rows=[
-        vrow("evkw", num("ev_kw", 0, 22), "kW", {"expr": ev_on}),
-        vrow("evsoc", num("ev_soc", 0, 100, 1), "%", {"$": "ev_present", "eq": 0}),
-        lab("Charging", "cap", "ev_chg", {"expr": ev_on}),
-        lab("Plugged in", "cap", "ev_idle", {"expr": "ev_present * ev_plugged * (ev_kw < 0.05) < 1"}),
-        lab("Unplugged", "cap", "ev_unpl", {"expr": "ev_present * (ev_plugged < 1) < 1"}),
+    plate("pl_nocar", (89.5, 77), [lab("No car", "cap", "nocar")], hidden=read("ev_present", eq=1)),
+    plate("pl_ev", (91.5, 33), hidden=read("ev_present", eq=0), rows=[
+        vrow("evkw", num("ev_kw", 0, 22), "kW", calc(ev_on)),
+        vrow("evsoc", num("ev_soc", 0, 100, 1), "%", read("ev_present", eq=0)),
+        lab("Charging", "cap", "ev_chg", calc(ev_on)),
+        lab("Plugged in", "cap", "ev_idle", calc("ev_present * ev_plugged * (ev_kw < 0.05) < 1")),
+        lab("Unplugged", "cap", "ev_unpl", calc("ev_present * (ev_plugged < 1) < 1")),
         lab("Car", "cap", "ev_name")]),
     shapes("leads_e", [lead([(72.5, 42), (69, 48)]), lead([(16.5, 30), (28, 32)])]),
-    shapes("lead_ev", [lead([(91.5, 43.5), (91.5, 48)])], hidden={"expr": "ev_present < 1"}),
+    shapes("lead_ev", [lead([(91.5, 43.5), (91.5, 48)])], hidden=calc("ev_present < 1")),
 ]
 
 def zone_plate(pid, at, n, spkey):
@@ -458,22 +459,22 @@ def bar(bid, children, justify, y=HEAD_Y):
 
 def tab(tid, text, v):
     return {"type": "row", "id": tid, "height": "8mm", "padding": "1.3mm", "align": "center",
-            "class": ["tab", {"$": "view", "eq": v, "then": "tab_on"}],
+            "class": ["tab", pick(read("view", eq=v), "tab_on")],
             "on": {"tap": {"set": {"view": v}}},
-            "children": [lab(text, ["tabt", {"$": "view", "eq": v, "then": "tabt_on"}])]}
+            "children": [lab(text, ["tabt", pick(read("view", eq=v), "tabt_on")])]}
 
 hero_e = {"type": "row", "id": "hero_e", "gap": "2mm", "align": "center", "padding": "1.2mm",
-          "class": {"$": "grid_dir", "eq": 1, "then": "hero_bad", "else": "hero_ok"},
+          "class": pick(read("grid_dir", eq=1), "hero_bad", "hero_ok"),
           "children": [
               {"type": "col", "gap": 0, "children": [
-                  lab({"$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting"}, "htit", "hero_word"),
-                  lab({"$": "grid_dir", "eq": 1, "then": "from the grid", "else": "to the grid"}, "hcap", "hero_sub")]},
+                  lab(pick(read("grid_dir", eq=1), "Importing", "Exporting"), "htit", "hero_word"),
+                  lab(pick(read("grid_dir", eq=1), "from the grid", "to the grid"), "hcap", "hero_sub")]},
               {"type": "row", "gap": "0.6mm", "align": "end", "children": [
                   lab(num("grid_kw", 0, 99.9), "hnum", "grid"), lab("kW", "htit")]}]}
 
 def zone_hero(n, key, onkey):
     return {"type": "col", "gap": 0, "align": "start", "children": [
-        lab({"$": onkey, "eq": 1, "then": f"Zone {n} · heating", "else": f"Zone {n} · idle"}, "hcap", f"zh{n}"),
+        lab(pick(read(onkey, eq=1), f"Zone {n} · heating", f"Zone {n} · idle"), "hcap", f"zh{n}"),
         {"type": "row", "gap": "0.5mm", "align": "end", "children": [
             lab(num(key, 0, 99.9), "hnum", f"z{n}t"), lab("°C", "hval")]}]}
 
@@ -493,8 +494,8 @@ art_wide["when"] = {"wide": {"hidden": False}}
 
 root_children = [
     art_base, art_wide,
-    group("energy", E_FLOWS + energy_labels + [bar("bar_e", [hero_e], "end", 12)], {"$": "view", "ne": 0}),
-    group("heat", H_FLOWS + heat_labels + [dict(bar("bar_h", [hero_h], "end", 12.2), padding="0.5mm")], {"$": "view", "ne": 1}),
+    group("energy", E_FLOWS + energy_labels + [bar("bar_e", [hero_e], "end", 12)], read("view", ne=0)),
+    group("heat", H_FLOWS + heat_labels + [dict(bar("bar_h", [hero_h], "end", 12.2), padding="0.5mm")], read("view", ne=1)),
     bar("tabs", [tab("tab_e", "Energy", 0), tab("tab_h", "Heat pump", 1)], "start"),
 ]
 

@@ -19,6 +19,7 @@ from _room import BLIND, CEILING, LAMP, TV  # noqa: E402
 from _room import BRIGHTNESS, DAYLIGHT, ON, POSITION, SET, VERB  # noqa: E402
 from _room import HIT, PAINT, SCENES, extra, hides  # noqa: E402
 from _common import main  # noqa: E402
+from _values import Val, calc, pick, read  # noqa: E402
 
 # World units: the floor is L x L at z = 0, the back corner at the origin; x runs
 # down-right on the glass, y down-left, z up. Walls are H high and T thick, on a slab S deep.
@@ -106,7 +107,7 @@ def part(*shapes, whole=False):
 
 def lit(key, on, off):
     """A class that follows a 0/1 key."""
-    return {"class": [{"$": key, "eq": 1, "then": on, "else": off}]}
+    return {"class": [pick(read(key, eq=1), on, off)]}
 
 
 def arc(x, y, z, r, a0, a1, n):
@@ -153,8 +154,8 @@ def room():
 
 def glow(c, w, h, key, grow=""):
     """Light falling on a face: a translucent disc (only a box has opacity), `grow` scaling it by the dimmer."""
-    return {"type": "box", "at": [round(c[0]), round(c[1])], "hidden": {"$": key, "eq": 0},
-            "width": {"expr": f"{w:.1f}{grow} * 1%"}, "height": {"expr": f"{h:.1f}{grow} * 1%"},
+    return {"type": "box", "at": [round(c[0]), round(c[1])], "hidden": read(key, eq=0),
+            "width": calc(f"{w:.1f}{grow} * 1%"), "height": calc(f"{h:.1f}{grow} * 1%"),
             "style": {"background-color": PAINT["lit"], "background-opacity": 11, "border-radius": 256,
                       "border-width": 0}}   # no hairline where a 1-bit panel has no surface ladder
 
@@ -183,7 +184,7 @@ def window():
     tl, tr = fr.local(glass[1]), fr.local(glass[2])
     hz = ZK * (z1 - z0) * SV * 100 / fr.h / 100       # the blind's drop per point of `drop`, in the frame's percent
     def at(share):      # a line across the blind, `share` of the way from its head to its edge
-        return [{"x": p[0], "y": {"expr": f"{p[1]} + drop * {hz * share:.4f}"}} for p in (tr, tl)]
+        return [{"x": p[0], "y": calc(f"{p[1]} + drop * {hz * share:.4f}")} for p in (tr, tl)]
     edge = at(1)
     blind = [fr.place({"type": "polygon", "points": [tl, tr, *edge], "style": {"fill-color": FABRIC}}),
              *(fr.place({"type": "line", "points": at(k / 4), "style": {"stroke-color": "bg", "stroke-width": 1}})
@@ -265,13 +266,13 @@ def targets():
     cord = pt(px, py, CORD_Z)
     return [
         target([pt(0.12, y, z) for y in (y0 - 0.15, y1 + 0.15) for z in (s0 - 0.15, s1 + 0.15)], TV,
-               checked={"$": ON[TV], "eq": 1}, on={"tap": VERB[TV]}, **small),
-        target(cone(lx, ly, *LAMP_SHADE), LAMP, checked={"$": ON[LAMP], "eq": 1}, on={"tap": VERB[LAMP]},
+               checked=read(ON[TV], eq=1), on={"tap": VERB[TV]}, **small),
+        target(cone(lx, ly, *LAMP_SHADE), LAMP, checked=read(ON[LAMP], eq=1), on={"tap": VERB[LAMP]},
                **small),
         target([(cx - hw, cy - hh), (cx + hw, cy + hh)], BLIND,
                drag=pull(POSITION),
                on={"drag-end": SET[POSITION], "hold": VERB[BLIND]}, **small),
-        target(cone(px, py, pz, 1.2, pz + 0.9, 0.35), CEILING, checked={"$": ON[CEILING], "eq": 1},
+        target(cone(px, py, pz, 1.2, pz + 0.9, 0.35), CEILING, checked=read(ON[CEILING], eq=1),
                on={"tap": VERB[CEILING]}),
         # the cord above the shade dims it: a hold beside the tap would fire the tap too on release
         target([(cord[0] - 1, cord[1] - 1), (cord[0] + 1, cord[1] + 1)], "cord",
@@ -281,7 +282,7 @@ def targets():
 
 
 def readout(name, text):
-    if isinstance(text, str):
+    if isinstance(text, str) and not isinstance(text, Val):
         text = {"$": text, "step": 1, "min": 0, "max": 100}     # a 0-100 key, read whole
     name = {"type": "label", "text": name, "style": {"font": "caption", "color": "muted"}}
     value = {"type": "label", "text": text, "style": {"font": "label", "text-align": "end"}}
@@ -291,7 +292,7 @@ def readout(name, text):
 def side():
     """What the picture shows, in words: the reading a still or 1-bit panel keeps."""
     def onoff(key, on="On"):
-        return {"$": key, "eq": 1, "then": on, "else": "Off"}
+        return pick(read(key, eq=1), on, "Off")
     rows = [{"type": "label", "text": "Living room", "style": {"font": "title"}},
             readout("Ceiling", onoff(ON[CEILING])), readout("Brightness", BRIGHTNESS),
             readout("Blind open", POSITION), readout("Lamp", onoff(ON[LAMP])), readout("TV", onoff(ON[TV], "Playing"))]

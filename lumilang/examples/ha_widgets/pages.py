@@ -10,6 +10,10 @@ generate.py names it.
 """
 import base64
 import struct
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools"))
+from lumilangvalues import calc, pick, read  # noqa: E402
 
 
 # The entities' Material Design Icons by Home Assistant's own names (UI-63), each in panel/main/images/mdi.txt
@@ -28,7 +32,7 @@ ICON = {
 }
 
 
-USE = {"ha": "ha@3"}
+USE = {"ha": "ha@4"}
 
 
 def _doc(doc_id, content, padding, layers=()):
@@ -98,7 +102,7 @@ RUN = {"movie.state": "Scene", "night.state": "Script", "restart.state": "Press"
 
 def note(node_id, on, off="Off"):
     """A tile's note in the consumer's words: `on` while it is on, else `off`."""
-    return {"note": {"expr": f"{node_id}.on == 1", "then": on, "else": off}}
+    return {"note": pick(calc(f"{node_id}.on == 1"), on, off)}
 
 
 # the first page's tiles and state, which the header page shows again; the kitchen light wears Home Assistant's own
@@ -249,7 +253,7 @@ PAGES = {
         ("media_player", "tv", "media_card", "Living room TV", None, None, {"back": "ha_widgets"}),
     ], None, {
         "tv.title": "Blue in Green", "tv.artist": "Miles Davis, Kind of Blue", "tv.pos": 124, "tv.dur": 337,
-        "tv.elapsed": "2:04", "tv.total": "5:37", "tv.art": sample("art", 48, 48), "tv.on": 1, "tv.muted": 0, "tv.v": 35,
+        "tv.elapsed": "2:04", "tv.duration": "5:37", "tv.art": sample("art", 48, 48), "tv.on": 1, "tv.muted": 0, "tv.v": 35,
     }, None),
     "ha_widgets_camera": ([
         ("camera", "porch", "camera_view", "Porch camera", None, None, {"back": "ha_widgets_readings"}),
@@ -294,9 +298,9 @@ def grounded(node):
 
 
 LAYERS = {"ha_widgets_effects": [{
-    "id": "picker", "anchor": "center", "dismiss": "tap-outside", "hidden": {"$": "pick.open", "eq": 0},
+    "id": "picker", "anchor": "center", "dismiss": "tap-outside", "hidden": read("pick.open", eq=0),
     "on": {"dismiss": {"set": {"pick.open": 0}, "emit": "pick.dismiss"}}, "root": grounded({"type": "ha.picker", "id": "pick"})}],
-    "ha_widgets_header": [{"id": "notice", "anchor": "center", "dismiss": "button", "hidden": {"$": "alert.up", "eq": 0},
+    "ha_widgets_header": [{"id": "notice", "anchor": "center", "dismiss": "button", "hidden": read("alert.up", eq=0),
                            "root": grounded({"type": "ha.alert", "id": "alert"})}]}
 
 def more_sheets(rows):
@@ -313,7 +317,7 @@ def more_sheets(rows):
         buttons = [{"type": "button", "id": f"{node_id}_all_{k}", "text": k.replace("_", " "), "height": "7mm",
                     "on": {"tap": f"{node_id}.{k}"}} for k in keys]
         out.append({"id": f"{node_id}_more", "anchor": "center", "dismiss": "tap-outside",
-                    "hidden": {"$": f"{node_id}.more", "eq": 0}, "on": {"dismiss": {"set": {f"{node_id}.more": 0}}},
+                    "hidden": read(f"{node_id}.more", eq=0), "on": {"dismiss": {"set": {f"{node_id}.more": 0}}},
                     "root": grounded({"type": "col", "width": "hug", "gap": "2mm", "padding": "2mm", "children": [
                         {"type": "label", "text": title}, *buttons]})})
     return out
@@ -355,5 +359,5 @@ def write(gen_file):
     sys.path.append(str(here.parent))
     from _common import main
     rows, _, state, _ = PAGES[here.name]
-    sheets = {layer["hidden"]["$"]: 0 for layer in more_sheets(rows)}   # each demo sheet closed
+    sheets = {layer["hidden"].expr.split()[0]: 0 for layer in more_sheets(rows)}   # each demo sheet closed
     return main(gen_file, lambda: build(here.name), {**state, **sheets})

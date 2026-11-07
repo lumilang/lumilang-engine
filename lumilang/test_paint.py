@@ -21,6 +21,8 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "plugin" / "host" / "render"))
 from render_test_util import png_rgb  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from lumilangvalues import read  # noqa: E402
 
 HARNESS = HERE / "render_harness" / "build" / "render_harness"
 GOLDEN = HERE / "fixtures" / "paint_kernel.golden"
@@ -81,7 +83,7 @@ def every_kind():
 
 def over_label():
     classes = {"back": {"background-color": "#202830", "gradient-to": "#8090b0", "gradient-shape": "radial", "fill-pattern": "lines", "fill-color": "#ffffff", "fill-alpha": 30}}
-    label = {"type": "label", "text": {"$": "n"}, "reserve": "00000", "style": {"color": "#ffffff"}}
+    label = {"type": "label", "text": read("n"), "reserve": "00000", "style": {"color": "#ffffff"}}
     return {"lumilang": 1, "id": "patch", "classes": classes,
             "root": {"type": "box", "class": "back", "width": "fill", "height": "fill", "children": [label]}}
 

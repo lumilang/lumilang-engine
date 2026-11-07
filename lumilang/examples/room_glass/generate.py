@@ -15,6 +15,7 @@ sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent))
 import _common  # noqa: E402
 import _room  # noqa: E402
 from _room import BRIGHTNESS, CEILING, DAYLIGHT, FINGER, LAMP, ON, POSITION, TV, VERB, canvas, lit  # noqa: E402
+from _values import calc, pick, read  # noqa: E402
 
 FLOOR = 70                 # the wall meets the floor slab, percent of the panel's height
 WX, WY, WW, WH = 23, 38, 26, 40   # the window: centre and size
@@ -63,7 +64,7 @@ CLASSES = {
 
 def num(v):
     """A coordinate: a plain number when the schema takes it (0 to 100, two decimals), else an expression."""
-    return (int(v) if float(v).is_integer() else v) if 0 <= v <= 100 and round(v, 2) == v else {"expr": f"{v:g}"}
+    return (int(v) if float(v).is_integer() else v) if 0 <= v <= 100 and round(v, 2) == v else calc(f"{v:g}")
 
 
 def rect(x0, y0, x1, y1, cls=None, **kw):
@@ -90,7 +91,7 @@ COMPONENTS = {"glow": {
     "root": {"type": "image", "src": {"data": glow_a8()}, "alt": "glow", "fit": "fill", "tint": {"param": "tint"},
              "style": {"opacity": 0},
              # snapped: a fade repaints the scaled glows every frame it runs, 7x a toggle's cost
-             "while": [{"expr": f"level >= {at}", "opacity": op, "duration": 0}
+             "while": [{"state": calc(f"level >= {at}"), "opacity": op, "duration": 0}
                        for at, op in ((1, 30), (34, 50), (67, 70), (100, 100))]}}}
 
 
@@ -135,41 +136,41 @@ def light():
     open_ = "8 + (100 - open) * 0.84"   # the blind's rail, 8 (open) to 92 (closed), percent of the pane's frame
     x0, x1, y0, y1 = WX - WW / 2, WX + WW / 2, WY - WH / 2, WY + WH / 2
     fy = lambda v: f"{y0} + ({v}) * {WH / 100:g}"   # noqa: E731  a y in the frame's percent, as the panel's
-    stopped = {"$": ON[TV], "eq": 0}
+    stopped = read(ON[TV], eq=0)
     seam = line([(x0 + 2, 0), (x1 - 2, 0)], None, style={"stroke-color": "surface-3", "stroke-width": 1},
-                at=[50, {"expr": fy("8 + (i + 1) * 84 / 9")}], height="1%",
-                hidden={"expr": f"8 + (i + 1) * 84 / 9 > {open_} - 3"})
+                at=[50, calc(fy("8 + (i + 1) * 84 / 9"))], height="1%",
+                hidden=calc(f"8 + (i + 1) * 84 / 9 > {open_} - 3"))
     shapes = canvas([
         # the light the window lets in, a ring for each third the blind is open: shapes, not a glow image, because
         # the blind moves under it and a scaled image repaints whole under every frame of that (2.4x the glide)
-        *(rect(x0 - d, y0 - 1.5 * d, x1 + d, y1 + 1.5 * d, {"$": DAYLIGHT, "eq": 1, "then": "daylight", "else": "moonlight"},
-               hidden={"expr": f"{POSITION} <= {t}"}) for d, t in ((8, 66), (5, 33), (2, 0))),
+        *(rect(x0 - d, y0 - 1.5 * d, x1 + d, y1 + 1.5 * d, pick(read(DAYLIGHT, eq=1), "daylight", "moonlight"),
+               hidden=calc(f"{POSITION} <= {t}")) for d, t in ((8, 66), (5, 33), (2, 0))),
         # the window: a frosted frame, the sky, sun or moon, the blind over it, the rail
         rect(x0, y0, x1, y1, "glass"),
-        rect(x0 + 1.5, y0 + 3, x1 - 1.5, y1 - 3, {"$": DAYLIGHT, "eq": 1, "then": "day", "else": "night"}),
-        {"type": "box", "class": {"$": DAYLIGHT, "eq": 1, "then": "sun", "else": "moon"}, "at": [x1 - 7, y0 + 16]},
+        rect(x0 + 1.5, y0 + 3, x1 - 1.5, y1 - 3, pick(read(DAYLIGHT, eq=1), "day", "night")),
+        {"type": "box", "class": pick(read(DAYLIGHT, eq=1), "sun", "moon"), "at": [x1 - 7, y0 + 16]},
         line([(WX, y0 + 3), (WX, y1 - 3)], "rim"),
-        {"type": "box", "class": "glass", "at": [WX, {"expr": fy("8 + (100 - open) * 0.42")}],
-         "width": f"{WW - 3:g}%", "height": {"expr": f"(100 - open) * {0.84 * WH / 100:g}%"},
+        {"type": "box", "class": "glass", "at": [WX, calc(fy("8 + (100 - open) * 0.42"))],
+         "width": f"{WW - 3:g}%", "height": calc(f"(100 - open) * {0.84 * WH / 100:g}%"),
          "style": {"background-color": "surface-1", "gradient-to": "surface-3", "background-opacity": 88,
                    "border-width": 0, "border-radius": 0}},
         {"type": "repeat", "count": 8, "children": [seam]},
-        {"type": "box", "class": "glass", "at": [WX, {"expr": fy(open_)}], "width": f"{WW + 1:g}%", "height": "3%"},
+        {"type": "box", "class": "glass", "at": [WX, calc(fy(open_))], "width": f"{WW + 1:g}%", "height": "3%"},
         # in front of that light: a plant in a glass pot, in the corner beside the window
         poly([(2, 56), (4, 68), (0, 68)], "leaf"), poly([(4, 52), (6, 68), (2, 68)], "leaf"),
         poly([(7, 57), (8, 68), (4, 68)], "leaf"),
         rect(1, 67, 7, 78, "glass"),
         # the pendant's shade and bulb, its light on the table top
         rect(PX - 9, 81, PX + 9, 84, style={"background-color": "light", "background-opacity": 28, "border-radius": 256},
-             hidden={"expr": f"{ON[CEILING]} == 0"}, width={"expr": "18% * (0.5 + 0.5 * b / 100)"}),
+             hidden=calc(f"{ON[CEILING]} == 0"), width=calc("18% * (0.5 + 0.5 * b / 100)")),
         poly([(PX - 3, PY - 5), (PX + 3, PY - 5), (PX + 7, PY + 5), (PX - 7, PY + 5)], lit(ON[CEILING])),
         {"type": "box", "class": lit(ON[CEILING]), "at": [PX, PY + 6], "width": "1.6mm", "height": "1.6mm",
          "style": {"border-radius": 256}},
         # the floor lamp: its pool on the slab and its reflection, clear of everything in front; then pole, base, shade
         # nested ellipses at a tenth each: a pool whose edge steps off softly, as a halo's rings do
-        *(rect(LX - w, 80 - h, LX + w, 80 + h, "pool", hidden={"expr": f"{ON[LAMP]} == 0"})
+        *(rect(LX - w, 80 - h, LX + w, 80 + h, "pool", hidden=calc(f"{ON[LAMP]} == 0"))
           for w, h in ((8, 3), (5.5, 2), (3, 1))),
-        rect(LX - 1, 82, LX + 1, 94, hidden={"expr": f"{ON[LAMP]} == 0"},
+        rect(LX - 1, 82, LX + 1, 94, hidden=calc(f"{ON[LAMP]} == 0"),
              style={"background-color": "light", "gradient-to": "surface-1", "gradient-direction": "to-bottom",
                     "background-opacity": 18, "border-radius": 256}),
         line([(LX, 44), (LX, 77)], "wire"),
@@ -180,12 +181,12 @@ def light():
              style={"background-color": "accent", "gradient-to": "accent-container", "gradient-direction": "to-bottom"}),
         poly([(TX - 4.5, 46), (TX - 1, 38), (TX + 2.5, 46)], hidden=stopped, style={"fill-color": "accent-container"}),
         poly([(TX, 46), (TX + 2.5, 36), (TX + 5, 46)], hidden=stopped, style={"fill-color": "on-accent-container"}),
-        poly([(TX - 1.5, 35), (TX + 2, 39), (TX - 1.5, 43)], hidden={"$": ON[TV], "eq": 1}, style={"fill-color": "muted"}),
+        poly([(TX - 1.5, 35), (TX + 2, 39), (TX - 1.5, 43)], hidden=read(ON[TV], eq=1), style={"fill-color": "muted"}),
     ], binding={"b": {"$": BRIGHTNESS, "ease": {}}, "open": {"$": POSITION, "ease": EASE}})
     glows = [
-        glow("gp", "light", PX, PY + 4, 34, 46, {"expr": f"{ON[CEILING]} * {BRIGHTNESS} * 0.7"}),
-        glow("gl", "light", LX, 41, 24, 36, {"expr": f"{ON[LAMP]} * 70"}),
-        glow("gt", "accent", TX - 2, 38, 16, 40, {"expr": f"{ON[TV]} * 50"}),
+        glow("gp", "light", PX, PY + 4, 34, 46, calc(f"{ON[CEILING]} * {BRIGHTNESS} * 0.7")),
+        glow("gl", "light", LX, 41, 24, 36, calc(f"{ON[LAMP]} * 70")),
+        glow("gt", "accent", TX - 2, 38, 16, 40, calc(f"{ON[TV]} * 50")),
     ]
     return [*glows, shapes]
 
@@ -195,7 +196,7 @@ def controls():
     pendant, the lamp and the TV, each at least a finger's width."""
     def target(key, x, y, w, h, **more):
         return {"type": "box", "id": key, "class": "hit", "at": [x, y], "width": f"{w}%", "height": f"{h}%", **FINGER,
-                "checked": {"$": ON[key], "eq": 1}, "on": {"tap": VERB[key]}, **more}
+                "checked": read(ON[key], eq=1), "on": {"tap": VERB[key]}, **more}
     return [_room.blind(WX, WY, f"{WW - 2}%", f"{round(WH * 0.84)}%"), _room.dimmer(PX, 50),
             target(CEILING, PX, PY + 3, 16, 18), target(LAMP, LX, 60, 8, 38, when=ROUND_HIDES),
             target(TV, TX, 50, 10, 50, when=COMPACT_HIDES)]

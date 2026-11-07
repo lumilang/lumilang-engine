@@ -325,7 +325,7 @@
                   [41.45, 43.39],
                   [39.56, 45.56]
                 ],
-                "hidden": { "expr": "valve.rotors * switch.rotor_w == 0" }
+                "hidden": "{valve.rotors * switch.rotor_w == 0}"
               },
               {
                 "type": "polygon",
@@ -346,7 +346,7 @@
                   [58.55, 16.61],
                   [60.44, 14.44]
                 ],
-                "hidden": { "expr": "valve.rotors * switch.rotor_e == 0" }
+                "hidden": "{valve.rotors * switch.rotor_e == 0}"
               },
               {
                 "type": "polygon",
@@ -367,14 +367,14 @@
                   [35.51, 17.88],
                   [35, 14]
                 ],
-                "hidden": { "expr": "valve.sprays * switch.popup_n == 0" }
+                "hidden": "{valve.sprays * switch.popup_n == 0}"
               },
               {
                 "type": "box",
                 "at": [50, 50],
                 "width": "26%",
                 "height": "26%",
-                "hidden": { "expr": "valve.sprays * switch.popup_c == 0" },
+                "hidden": "{valve.sprays * switch.popup_c == 0}",
                 "style": { "background-color": "water", "opacity": 24, "border-radius": 512 }
               },
               {
@@ -396,7 +396,7 @@
                   [40.11, 77.43],
                   [46.1, 78.76]
                 ],
-                "hidden": { "expr": "valve.drip * switch.drip_w == 0" }
+                "hidden": "{valve.drip * switch.drip_w == 0}"
               },
               {
                 "type": "polygon",
@@ -417,7 +417,7 @@
                   [78.25, 62.02],
                   [80.6, 56.36]
                 ],
-                "hidden": { "expr": "valve.drip * switch.drip_e == 0" }
+                "hidden": "{valve.drip * switch.drip_e == 0}"
               }
             ]
           },
@@ -470,7 +470,7 @@
             "children": [
               {
                 "type": "polygon",
-                "class": ["bow", { "$": "valve.rotors", "eq": 1, "then": "bow_open" }],
+                "class": ["bow", "{valve.rotors == 1 ? 'bow_open' : ''}"],
                 "points": [[0, 0], [100, 100], [100, 0], [0, 100]],
                 "at": [90, 30],
                 "width": "5%",
@@ -478,7 +478,7 @@
               },
               {
                 "type": "polygon",
-                "class": ["bow", { "$": "valve.sprays", "eq": 1, "then": "bow_open" }],
+                "class": ["bow", "{valve.sprays == 1 ? 'bow_open' : ''}"],
                 "points": [[0, 0], [100, 100], [100, 0], [0, 100]],
                 "at": [88, 57],
                 "width": "5%",
@@ -486,7 +486,7 @@
               },
               {
                 "type": "polygon",
-                "class": ["bow", { "$": "valve.drip", "eq": 1, "then": "bow_open" }],
+                "class": ["bow", "{valve.drip == 1 ? 'bow_open' : ''}"],
                 "points": [[0, 0], [100, 100], [100, 0], [0, 100]],
                 "at": [85, 82],
                 "width": "5%",
@@ -516,7 +516,7 @@
             "at": { "x": 27, "y": 73 },
             "width": "34%",
             "height": "30%",
-            "hidden": { "expr": "valve.drip * switch.drip_w == 0" },
+            "hidden": "{valve.drip * switch.drip_w == 0}",
             "motion": {
               "kind": "flow",
               "count": 4,
@@ -545,7 +545,7 @@
             "at": { "x": 73, "y": 73 },
             "width": "34%",
             "height": "30%",
-            "hidden": { "expr": "valve.drip * switch.drip_e == 0" },
+            "hidden": "{valve.drip * switch.drip_e == 0}",
             "motion": {
               "kind": "flow",
               "count": 4,
@@ -576,7 +576,7 @@
             "at": { "x": 42.5, "y": 30 },
             "width": "9%",
             "height": "34%",
-            "hidden": { "expr": "valve.rotors * switch.rotor_w == 0" },
+            "hidden": "{valve.rotors * switch.rotor_w == 0}",
             "motion": {
               "kind": "flow",
               "count": 3,
@@ -607,7 +607,7 @@
             "at": { "x": 57.5, "y": 30 },
             "width": "9%",
             "height": "34%",
-            "hidden": { "expr": "valve.rotors * switch.rotor_e == 0" },
+            "hidden": "{valve.rotors * switch.rotor_e == 0}",
             "motion": {
               "kind": "flow",
               "count": 3,
@@ -638,7 +638,7 @@
             "at": { "x": 50, "y": 21.5 },
             "width": "32%",
             "height": "17%",
-            "hidden": { "expr": "valve.sprays * switch.popup_n == 0" },
+            "hidden": "{valve.sprays * switch.popup_n == 0}",
             "motion": {
               "kind": "flow",
               "count": 3,
@@ -669,7 +669,7 @@
             "at": { "x": 50, "y": 50 },
             "width": "28%",
             "height": "28%",
-            "hidden": { "expr": "valve.sprays * switch.popup_c == 0" },
+            "hidden": "{valve.sprays * switch.popup_c == 0}",
             "motion": {
               "kind": "flow",
               "count": 3,
@@ -681,17 +681,15 @@
             "id": "rotor_w",
             "class": [
               "head",
-              { "expr": "switch.rotor_w > 0", "then": "h_armed" },
-              { "expr": "valve.rotors * switch.rotor_w > 0", "then": "h_run" }
+              "{switch.rotor_w > 0 ? 'h_armed' : ''}",
+              "{valve.rotors * switch.rotor_w > 0 ? 'h_run' : ''}"
             ],
             "at": { "x": 24, "y": 30 },
             "on": {
               "tap": {
                 "set": {
-                  "valve.rotors": {
-                    "expr": "switch.rotor_w ? (switch.rotor_e ? valve.rotors : 0) : 1"
-                  },
-                  "switch.rotor_w": { "expr": "1 - switch.rotor_w" }
+                  "valve.rotors": "{switch.rotor_w ? (switch.rotor_e ? valve.rotors : 0) : 1}",
+                  "switch.rotor_w": "{1 - switch.rotor_w}"
                 },
                 "emit": "rotor_w.set"
               }
@@ -706,20 +704,14 @@
                 "children": [
                   {
                     "type": "box",
-                    "class": [
-                      "gl",
-                      { "expr": "valve.rotors * switch.rotor_w > 0", "then": "gl_run" }
-                    ],
+                    "class": ["gl", "{valve.rotors * switch.rotor_w > 0 ? 'gl_run' : ''}"],
                     "at": [50, 50],
                     "width": "26%",
                     "height": "26%"
                   },
                   {
                     "type": "line",
-                    "class": [
-                      "gl",
-                      { "expr": "valve.rotors * switch.rotor_w > 0", "then": "gl_run" }
-                    ],
+                    "class": ["gl", "{valve.rotors * switch.rotor_w > 0 ? 'gl_run' : ''}"],
                     "points": [[50, 50], [78, 50]],
                     "style": { "stroke-width": "0.6mm" },
                     "rotate": 0
@@ -733,17 +725,15 @@
             "id": "rotor_e",
             "class": [
               "head",
-              { "expr": "switch.rotor_e > 0", "then": "h_armed" },
-              { "expr": "valve.rotors * switch.rotor_e > 0", "then": "h_run" }
+              "{switch.rotor_e > 0 ? 'h_armed' : ''}",
+              "{valve.rotors * switch.rotor_e > 0 ? 'h_run' : ''}"
             ],
             "at": { "x": 76, "y": 30 },
             "on": {
               "tap": {
                 "set": {
-                  "valve.rotors": {
-                    "expr": "switch.rotor_e ? (switch.rotor_w ? valve.rotors : 0) : 1"
-                  },
-                  "switch.rotor_e": { "expr": "1 - switch.rotor_e" }
+                  "valve.rotors": "{switch.rotor_e ? (switch.rotor_w ? valve.rotors : 0) : 1}",
+                  "switch.rotor_e": "{1 - switch.rotor_e}"
                 },
                 "emit": "rotor_e.set"
               }
@@ -758,20 +748,14 @@
                 "children": [
                   {
                     "type": "box",
-                    "class": [
-                      "gl",
-                      { "expr": "valve.rotors * switch.rotor_e > 0", "then": "gl_run" }
-                    ],
+                    "class": ["gl", "{valve.rotors * switch.rotor_e > 0 ? 'gl_run' : ''}"],
                     "at": [50, 50],
                     "width": "26%",
                     "height": "26%"
                   },
                   {
                     "type": "line",
-                    "class": [
-                      "gl",
-                      { "expr": "valve.rotors * switch.rotor_e > 0", "then": "gl_run" }
-                    ],
+                    "class": ["gl", "{valve.rotors * switch.rotor_e > 0 ? 'gl_run' : ''}"],
                     "points": [[50, 50], [78, 50]],
                     "style": { "stroke-width": "0.6mm" },
                     "rotate": 180
@@ -785,17 +769,15 @@
             "id": "popup_n",
             "class": [
               "head",
-              { "expr": "switch.popup_n > 0", "then": "h_armed" },
-              { "expr": "valve.sprays * switch.popup_n > 0", "then": "h_run" }
+              "{switch.popup_n > 0 ? 'h_armed' : ''}",
+              "{valve.sprays * switch.popup_n > 0 ? 'h_run' : ''}"
             ],
             "at": { "x": 50, "y": 14 },
             "on": {
               "tap": {
                 "set": {
-                  "valve.sprays": {
-                    "expr": "switch.popup_n ? (switch.popup_c ? valve.sprays : 0) : 1"
-                  },
-                  "switch.popup_n": { "expr": "1 - switch.popup_n" }
+                  "valve.sprays": "{switch.popup_n ? (switch.popup_c ? valve.sprays : 0) : 1}",
+                  "switch.popup_n": "{1 - switch.popup_n}"
                 },
                 "emit": "popup_n.set"
               }
@@ -810,10 +792,7 @@
                 "children": [
                   {
                     "type": "box",
-                    "class": [
-                      "gl",
-                      { "expr": "valve.sprays * switch.popup_n > 0", "then": "gl_run" }
-                    ],
+                    "class": ["gl", "{valve.sprays * switch.popup_n > 0 ? 'gl_run' : ''}"],
                     "at": [50, 50],
                     "width": "34%",
                     "height": "34%"
@@ -827,17 +806,15 @@
             "id": "popup_c",
             "class": [
               "head",
-              { "expr": "switch.popup_c > 0", "then": "h_armed" },
-              { "expr": "valve.sprays * switch.popup_c > 0", "then": "h_run" }
+              "{switch.popup_c > 0 ? 'h_armed' : ''}",
+              "{valve.sprays * switch.popup_c > 0 ? 'h_run' : ''}"
             ],
             "at": { "x": 50, "y": 50 },
             "on": {
               "tap": {
                 "set": {
-                  "valve.sprays": {
-                    "expr": "switch.popup_c ? (switch.popup_n ? valve.sprays : 0) : 1"
-                  },
-                  "switch.popup_c": { "expr": "1 - switch.popup_c" }
+                  "valve.sprays": "{switch.popup_c ? (switch.popup_n ? valve.sprays : 0) : 1}",
+                  "switch.popup_c": "{1 - switch.popup_c}"
                 },
                 "emit": "popup_c.set"
               }
@@ -852,10 +829,7 @@
                 "children": [
                   {
                     "type": "box",
-                    "class": [
-                      "gl",
-                      { "expr": "valve.sprays * switch.popup_c > 0", "then": "gl_run" }
-                    ],
+                    "class": ["gl", "{valve.sprays * switch.popup_c > 0 ? 'gl_run' : ''}"],
                     "at": [50, 50],
                     "width": "34%",
                     "height": "34%"
@@ -869,15 +843,15 @@
             "id": "drip_w",
             "class": [
               "head",
-              { "expr": "switch.drip_w > 0", "then": "h_armed" },
-              { "expr": "valve.drip * switch.drip_w > 0", "then": "h_run" }
+              "{switch.drip_w > 0 ? 'h_armed' : ''}",
+              "{valve.drip * switch.drip_w > 0 ? 'h_run' : ''}"
             ],
             "at": { "x": 20, "y": 64 },
             "on": {
               "tap": {
                 "set": {
-                  "valve.drip": { "expr": "switch.drip_w ? (switch.drip_e ? valve.drip : 0) : 1" },
-                  "switch.drip_w": { "expr": "1 - switch.drip_w" }
+                  "valve.drip": "{switch.drip_w ? (switch.drip_e ? valve.drip : 0) : 1}",
+                  "switch.drip_w": "{1 - switch.drip_w}"
                 },
                 "emit": "drip_w.set"
               }
@@ -892,21 +866,21 @@
                 "children": [
                   {
                     "type": "box",
-                    "class": ["gl", { "expr": "valve.drip * switch.drip_w > 0", "then": "gl_run" }],
+                    "class": ["gl", "{valve.drip * switch.drip_w > 0 ? 'gl_run' : ''}"],
                     "at": [28, 50],
                     "width": "16%",
                     "height": "16%"
                   },
                   {
                     "type": "box",
-                    "class": ["gl", { "expr": "valve.drip * switch.drip_w > 0", "then": "gl_run" }],
+                    "class": ["gl", "{valve.drip * switch.drip_w > 0 ? 'gl_run' : ''}"],
                     "at": [50, 50],
                     "width": "16%",
                     "height": "16%"
                   },
                   {
                     "type": "box",
-                    "class": ["gl", { "expr": "valve.drip * switch.drip_w > 0", "then": "gl_run" }],
+                    "class": ["gl", "{valve.drip * switch.drip_w > 0 ? 'gl_run' : ''}"],
                     "at": [72, 50],
                     "width": "16%",
                     "height": "16%"
@@ -920,15 +894,15 @@
             "id": "drip_e",
             "class": [
               "head",
-              { "expr": "switch.drip_e > 0", "then": "h_armed" },
-              { "expr": "valve.drip * switch.drip_e > 0", "then": "h_run" }
+              "{switch.drip_e > 0 ? 'h_armed' : ''}",
+              "{valve.drip * switch.drip_e > 0 ? 'h_run' : ''}"
             ],
             "at": { "x": 80, "y": 64 },
             "on": {
               "tap": {
                 "set": {
-                  "valve.drip": { "expr": "switch.drip_e ? (switch.drip_w ? valve.drip : 0) : 1" },
-                  "switch.drip_e": { "expr": "1 - switch.drip_e" }
+                  "valve.drip": "{switch.drip_e ? (switch.drip_w ? valve.drip : 0) : 1}",
+                  "switch.drip_e": "{1 - switch.drip_e}"
                 },
                 "emit": "drip_e.set"
               }
@@ -943,21 +917,21 @@
                 "children": [
                   {
                     "type": "box",
-                    "class": ["gl", { "expr": "valve.drip * switch.drip_e > 0", "then": "gl_run" }],
+                    "class": ["gl", "{valve.drip * switch.drip_e > 0 ? 'gl_run' : ''}"],
                     "at": [28, 50],
                     "width": "16%",
                     "height": "16%"
                   },
                   {
                     "type": "box",
-                    "class": ["gl", { "expr": "valve.drip * switch.drip_e > 0", "then": "gl_run" }],
+                    "class": ["gl", "{valve.drip * switch.drip_e > 0 ? 'gl_run' : ''}"],
                     "at": [50, 50],
                     "width": "16%",
                     "height": "16%"
                   },
                   {
                     "type": "box",
-                    "class": ["gl", { "expr": "valve.drip * switch.drip_e > 0", "then": "gl_run" }],
+                    "class": ["gl", "{valve.drip * switch.drip_e > 0 ? 'gl_run' : ''}"],
                     "at": [72, 50],
                     "width": "16%",
                     "height": "16%"
@@ -1035,18 +1009,18 @@
           {
             "type": "row",
             "id": "v_rotors",
-            "class": ["valve", { "$": "valve.rotors", "eq": 1, "then": "v_open" }],
+            "class": ["valve", "{valve.rotors == 1 ? 'v_open' : ''}"],
             "at": { "x": 45, "y": 30 },
             "on": {
               "tap": {
-                "set": { "valve.rotors": { "expr": "1 - valve.rotors" } },
+                "set": { "valve.rotors": "{1 - valve.rotors}" },
                 "emit": "valve.rotors.set"
               }
             },
             "children": [
               {
                 "type": "polygon",
-                "class": ["bow", { "$": "valve.rotors", "eq": 1, "then": "bow_open" }],
+                "class": ["bow", "{valve.rotors == 1 ? 'bow_open' : ''}"],
                 "points": [[0, 0], [100, 100], [100, 0], [0, 100]],
                 "width": "3.5mm",
                 "height": "2.6mm"
@@ -1057,18 +1031,18 @@
           {
             "type": "row",
             "id": "v_sprays",
-            "class": ["valve", { "$": "valve.sprays", "eq": 1, "then": "v_open" }],
+            "class": ["valve", "{valve.sprays == 1 ? 'v_open' : ''}"],
             "at": { "x": 45, "y": 57 },
             "on": {
               "tap": {
-                "set": { "valve.sprays": { "expr": "1 - valve.sprays" } },
+                "set": { "valve.sprays": "{1 - valve.sprays}" },
                 "emit": "valve.sprays.set"
               }
             },
             "children": [
               {
                 "type": "polygon",
-                "class": ["bow", { "$": "valve.sprays", "eq": 1, "then": "bow_open" }],
+                "class": ["bow", "{valve.sprays == 1 ? 'bow_open' : ''}"],
                 "points": [[0, 0], [100, 100], [100, 0], [0, 100]],
                 "width": "3.5mm",
                 "height": "2.6mm"
@@ -1079,18 +1053,15 @@
           {
             "type": "row",
             "id": "v_drip",
-            "class": ["valve", { "$": "valve.drip", "eq": 1, "then": "v_open" }],
+            "class": ["valve", "{valve.drip == 1 ? 'v_open' : ''}"],
             "at": { "x": 45, "y": 82 },
             "on": {
-              "tap": {
-                "set": { "valve.drip": { "expr": "1 - valve.drip" } },
-                "emit": "valve.drip.set"
-              }
+              "tap": { "set": { "valve.drip": "{1 - valve.drip}" }, "emit": "valve.drip.set" }
             },
             "children": [
               {
                 "type": "polygon",
-                "class": ["bow", { "$": "valve.drip", "eq": 1, "then": "bow_open" }],
+                "class": ["bow", "{valve.drip == 1 ? 'bow_open' : ''}"],
                 "points": [[0, 0], [100, 100], [100, 0], [0, 100]],
                 "width": "3.5mm",
                 "height": "2.6mm"

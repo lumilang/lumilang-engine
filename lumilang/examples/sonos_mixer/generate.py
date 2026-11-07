@@ -24,6 +24,7 @@ import sys
 EXAMPLES = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(EXAMPLES))
 from _common import main  # noqa: E402
+import _values as fv  # noqa: E402
 
 # The node and pool budget's share for strips: 12 strips of 11 nodes beside the detail row.
 SLOTS = 12
@@ -57,7 +58,7 @@ def sel_tint():
     """The selected speaker's colour class: one condition per colour."""
     cond = tint(len(TINTS))
     for k in reversed(range(1, len(TINTS))):
-        cond = {"expr": f"sel % {len(TINTS)} == {k}", "then": tint(k), "else": cond}
+        cond = fv.pick(fv.calc(f"sel % {len(TINTS)} == {k}"), tint(k), cond)
     return cond
 
 
@@ -69,7 +70,7 @@ def key(id_, size, label, tap, cls="key", **kw):
 
 def play_key(k, size):
     """Play/pause: checked while `k` plays; a tap reports the other state as `<k>.set`."""
-    glyph = {"type": "label", "class": "glyph", "text": {"$": k, "eq": 1, "then": PAUSE, "else": PLAY}}
+    glyph = {"type": "label", "class": "glyph", "text": fv.pick(fv.read(k, eq=1), PAUSE, PLAY)}
     return key(k, size, glyph, f"{k}.set", checked={"$": k})
 
 
@@ -77,11 +78,11 @@ def fader():
     """A vertical cap on a slot, 0..100; `off` greys it and takes the finger away."""
     kids = [
         {"type": "box", "id": "slot", "class": "slot", "width": "1.2mm", "height": "100%", "at": [50, 50]},
-        {"type": "box", "id": "cap", "class": "cap", "width": "7mm", "height": "4mm", "disabled": {"expr": "off"},
+        {"type": "box", "id": "cap", "class": "cap", "width": "7mm", "height": "4mm", "disabled": fv.calc("off"),
          "at": {"x": 50, "y": {"expr": "100 - v", "ease": {}}}},
     ]
     root = {"_doc": "The padding is half the cap's height, so the cap's centre reaches both ends of the slot.",
-            "type": "box", "width": "fill", "height": "fill", "padding": "2mm", "disabled": {"expr": "off"},
+            "type": "box", "width": "fill", "height": "fill", "padding": "2mm", "disabled": fv.calc("off"),
             "drag": {"y": {"set": "v", "min": 0, "max": 100, "step": 1, "direction": "to-top"}},
             "on": {"drag-end": "v.set"}, "children": kids}
     return {"params": {"off": 0}, "root": root}
@@ -89,23 +90,23 @@ def fader():
 
 def strip():
     """One speaker: its name over its volume fader, and beside the fader its select key and play/pause."""
-    off = {"$": "ok", "eq": 0}
-    pick = key("pick", "7mm", {"type": "label", "text": {"param": "num"}}, {"set": {"/sel": {"expr": "k"}}, "emit": "/sel"},
-               cls=["key", {"param": "tint"}], checked={"expr": "/sel == k"},
+    off = fv.read("ok", eq=0)
+    pick = key("pick", "7mm", {"type": "label", "text": {"param": "num"}}, {"set": {"/sel": fv.calc("k")}, "emit": "/sel"},
+               cls=["key", {"param": "tint"}], checked=fv.calc("/sel == k"),
                style={"border-width": "0.5mm",
                       "while": [{"state": "checked", "background-color": "accent", "color": "on-accent"}]})
     side = {"type": "col", "height": "fill", "gap": "2mm", "justify": "end", "when": {"round": {"justify": "center"}},
             "children": [{**pick, "when": {"round": {"hidden": True}}}, {**play_key("play", "7mm"), "disabled": off}]}
     return {"params": {"k": None, "num": None, "tint": None}, "root": {
         "type": "col", "class": "panel", "height": "fill", "gap": "0.5mm", "when": {"round": {"padding": "0.5mm"}},
-        "checked": {"expr": "/sel == k"}, "disabled": off,
+        "checked": fv.calc("/sel == k"), "disabled": off,
         "style": {"border-width": 1, "border-color": "surface-1",
                   "while": [{"state": "checked", "border-color": "accent"},
                             {"state": "disabled", "background-opacity": 40}]},
         "children": [
-            {"type": "label", "width": "fill", "text": {"$": "name"}, "style": {"font": "label", "text-align": "center"}},
+            {"type": "label", "width": "fill", "text": fv.read("name"), "style": {"font": "label", "text-align": "center"}},
             {"type": "row", "width": "fill", "height": "fill", "gap": "2mm",
-             "children": [{"type": "fader", "id": "vol", "off": {"expr": "ok == 0"}}, side]}]}}
+             "children": [{"type": "fader", "id": "vol", "off": fv.calc("ok == 0")}, side]}]}}
 
 
 def treble(off):
@@ -122,13 +123,13 @@ def treble(off):
 
 def detail():
     """The selected speaker: its colour and number, name, treble and a larger play/pause."""
-    off = {"$": "sok", "eq": 0}
+    off = fv.read("sok", eq=0)
     badge = {"type": "row", "class": sel_tint(), "width": "7mm", "height": "7mm", "justify": "center",
              "align": "center", "style": {"border-width": "0.5mm", "border-radius": "1mm"},
              "children": [{"type": "label", "text": {"$": "sel", "min": 1, "max": SLOTS, "step": 1}}]}
     return {"type": "row", "class": "panel", "width": "fill", "gap": "1.5mm", "align": "center", "children": [
         badge,
-        {"type": "label", "text": {"$": "sname"}, "width": "22%", "style": {"font": "body"},
+        {"type": "label", "text": fv.read("sname"), "width": "22%", "style": {"font": "body"},
          "when": {"compact": {"hidden": True}}},
         {"type": "label", "text": "TREBLE", "style": {"font": "caption", "color": "muted"},
          "when": {"compact": {"hidden": True}}},
@@ -141,7 +142,7 @@ def detail():
 
 def build_doc():
     strips = [{"type": "strip", "id": f"s{slot}", "k": slot, "num": str(slot), "tint": tint(slot), "width": "fill",
-               "min-width": STRIP_MIN, "hidden": {"expr": f"n < {slot}"},
+               "min-width": STRIP_MIN, "hidden": fv.calc(f"n < {slot}"),
                "when": {"round": {"width": "100%", "min-width": 0}}} for slot in range(1, SLOTS + 1)]
     bank = {"type": "row", "id": "bank", "width": "fill", "height": "fill", "gap": "1.5mm",
             "scroll": "x", "scroll-snap": "child", "children": strips}

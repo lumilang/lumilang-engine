@@ -11,6 +11,7 @@ from os.path import dirname, realpath
 
 sys.path.append(dirname(dirname(realpath(__file__))))
 import _art  # noqa: E402
+from _values import Val, Pick, calc, pick, read  # noqa: E402
 
 
 # ---------------------------------------------------------------- palette
@@ -77,7 +78,7 @@ ARROW_PTS = {"r": [[0, 15], [50, 50], [0, 85]], "l": [[100, 15], [50, 50], [100,
 
 def steps(base, key):
     """class list whose stroke steps with power: thin <2 kW, medium 2..6, thick >6."""
-    return [base, {"$": key, "ge": 2, "then": base + "_m"}, {"$": key, "gt": 6, "then": base + "_t"}]
+    return [base, pick(read(key, ge=2), base + "_m"), pick(read(key, gt=6), base + "_t")]
 
 def shorten(pts, end=True, start=False):
     pts = [list(p) for p in pts]
@@ -125,7 +126,7 @@ def tag(tid, x, y, parts, hidden=None):
         lab = {"type": "label", "class": "t_v" if kind == "v" else "t_u", "text": text}
         if rest and rest[0] is not None:
             lab["hidden"] = rest[0]
-        if isinstance(text, dict) and "$" in text and "then" not in text:
+        if isinstance(text, dict) and "$" in text or isinstance(text, Val) and not text.calculated and not isinstance(text, Pick):
             lab["id"] = f"{tid}_{i}"
         kids.append(lab)
     n = {"type": "row", "id": tid, "class": "tag", "at": [x, y], "gap": 3, "align": "center", "children": kids}
@@ -192,7 +193,7 @@ def quiet_energy():
         rect(66, 58, 94, 88, cls=q),                                                    # garage
         rect(66.5, 70, 69, 77, cls=q),                                                  # wallbox
         poly([(71.6, 85), (71.6, 79.5), (74, 77.6), (76.5, 72.6), (85, 72.6), (87.6, 77.4), (89.4, 78.6), (89.4, 85)],
-             cls="qt_car", hidden={"$": "ev_present", "eq": 0}),                         # car, when present
+             cls="qt_car", hidden=read("ev_present", eq=0)),                         # car, when present
     ])
 
 def quiet_heat():
@@ -268,10 +269,10 @@ def energy_devices():
         rect(70, 65, 91, 88, style={"background-color": C["garage_in"]}),
         rect(66.6, 70, 69.2, 77, style={"background-color": C["wallbox"], "border-radius": 2}),
         dot(67.9, 72, 5, style={"background-color": C["led"], "border-radius": 3},
-            hidden={"expr": "ev_present * ev_plugged < 1"}),
+            hidden=calc("ev_present * ev_plugged < 1")),
         # empty bay outline
         rect(72, 72, 89, 87, style={"border-color": C["tag"], "border-width": 1, "border-radius": 3},
-             hidden={"$": "ev_present", "eq": 1}),
+             hidden=read("ev_present", eq=1)),
     ])
 
 
@@ -285,9 +286,9 @@ def energy_car():
         dot(85.6, 85.3, 15, style={"background-color": C["tyre"], "border-radius": 8}),
         # charge cable, only while plugged in
         line([(68.4, 77), (69.2, 83), (70.6, 84), (71.6, 81)], style={"stroke-color": "#111111", "stroke-width": 2},
-             hidden={"expr": "ev_plugged < 1"}),
+             hidden=calc("ev_plugged < 1")),
     ])
-    car["hidden"] = {"$": "ev_present", "eq": 0}
+    car["hidden"] = read("ev_present", eq=0)
     return car
 
 
@@ -296,17 +297,17 @@ def energy_flows(vehicle_charging_hidden):
     heads = []
     # PV -> inverter
     casing, core, arrow_heads = flow([(23, 15.5), (19.75, 15.5), (19.75, 55)], "pv_kw", "fe", head="d",
-                                     hidden={"expr": "pv_kw < 0.05"})
+                                     hidden=calc("pv_kw < 0.05"))
     flow_lines += [casing, core]; heads += arrow_heads
     # grid <-> inverter (tail arrow = export to the pylon, head = import)
-    casing, core, arrow_heads = flow([(9.5, 35), (13, 35), (13, 60), (17.5, 60)], "grid_kw", "fe", hidden={"expr": "grid_kw < 0.05"},
-                                     mids=[(13, 48.5, "d", {"expr": "grid_kw * (grid_dir > 0) < 0.05"}),
-                                           (13, 46.5, "u", {"expr": "grid_kw * (grid_dir < 0) < 0.05"})])
+    casing, core, arrow_heads = flow([(9.5, 35), (13, 35), (13, 60), (17.5, 60)], "grid_kw", "fe", hidden=calc("grid_kw < 0.05"),
+                                     mids=[(13, 48.5, "d", calc("grid_kw * (grid_dir > 0) < 0.05")),
+                                           (13, 46.5, "u", calc("grid_kw * (grid_dir < 0) < 0.05"))])
     flow_lines += [casing, core]; heads += arrow_heads
     # inverter <-> battery (head into battery = charging)
-    casing, core, arrow_heads = flow([(19, 65), (19, 74)], "bat_kw", "fe", hidden={"expr": "bat_kw < 0.05"},
-                                     mids=[(19, 71, "d", {"expr": "bat_kw * (bat_dir > 0) < 0.05"}),
-                                           (19, 68, "u", {"expr": "bat_kw * (bat_dir < 0) < 0.05"})])
+    casing, core, arrow_heads = flow([(19, 65), (19, 74)], "bat_kw", "fe", hidden=calc("bat_kw < 0.05"),
+                                     mids=[(19, 71, "d", calc("bat_kw * (bat_dir > 0) < 0.05")),
+                                           (19, 68, "u", calc("bat_kw * (bat_dir < 0) < 0.05"))])
     flow_lines += [casing, core]; heads += arrow_heads
     # house -> wallbox, only while charging
     casing, core, arrow_heads = flow([(50, 74), (66.6, 74)], "ev_kw", "fe", head="r", hidden=vehicle_charging_hidden)
@@ -320,8 +321,8 @@ def energy_battery():
             "style": {"background-color": C["face"], "border-color": C["watch"], "border-width": 3,
                       "border-radius": 9, "padding": 0},
             "children": [{"type": "box", "id": "bat_liq", "width": "100%",
-                          "height": {"expr": "clamp(bat_pct, 4, 100) * 1%"},
-                          "at": {"x": 50, "y": {"expr": "100 - clamp(bat_pct, 4, 100) / 2"}},
+                          "height": calc("clamp(bat_pct, 4, 100) * 1%"),
+                          "at": {"x": 50, "y": calc("100 - clamp(bat_pct, 4, 100) / 2")},
                           "style": {"background-color": C["liquid"], "border-radius": 6}}]}
 
 
@@ -336,29 +337,29 @@ def energy_tags(vehicle_charging_hidden):
             ("kW ·", "u", vehicle_charging_hidden),
             (num("ev_soc", 0, 100, 1), "v"), ("%", "u"),
             ("charging", "u", vehicle_charging_hidden),
-            ("plugged in", "u", {"expr": "ev_plugged - ev_kw * 100 < 0.5"}),
-            ("not plugged", "u", {"expr": "ev_present - ev_plugged < 0.5"}),
-        ], hidden={"$": "ev_present", "eq": 0}),
+            ("plugged in", "u", calc("ev_plugged - ev_kw * 100 < 0.5")),
+            ("not plugged", "u", calc("ev_present - ev_plugged < 0.5")),
+        ], hidden=read("ev_present", eq=0)),
         {"type": "label", "id": "nocar", "class": "t_u", "at": [80.5, 79.5], "text": "No car",
-         "style": {"color": C["tag"]}, "hidden": {"$": "ev_present", "eq": 1}},
+         "style": {"color": C["tag"]}, "hidden": read("ev_present", eq=1)},
     ]
 
 
 def energy_hero():
     return {"type": "row", "id": "hero", "gap": 4, "align": "center", "children": [
         {"type": "col", "gap": 0, "align": "end", "children": [
-            {"type": "label", "id": "hero_w", "class": ["hero_w", {"$": "grid_dir", "eq": 1, "then": "imp", "else": "exp"}],
-             "text": {"$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting"}},
+            {"type": "label", "id": "hero_w", "class": ["hero_w", pick(read("grid_dir", eq=1), "imp", "exp")],
+             "text": pick(read("grid_dir", eq=1), "Importing", "Exporting")},
             {"type": "label", "id": "hero_s", "class": "hero_s",
-             "text": {"$": "grid_dir", "eq": 1, "then": "from the grid", "else": "to the grid"}}]},
-        {"type": "label", "id": "hero_v", "class": ["hero_v", {"$": "grid_dir", "eq": 1, "then": "imp", "else": "exp"}],
+             "text": pick(read("grid_dir", eq=1), "from the grid", "to the grid")}]},
+        {"type": "label", "id": "hero_v", "class": ["hero_v", pick(read("grid_dir", eq=1), "imp", "exp")],
          "text": num("grid_kw", 0, 99.9)},
-        {"type": "label", "class": ["hero_w", {"$": "grid_dir", "eq": 1, "then": "imp", "else": "exp"}], "text": "kW"},
+        {"type": "label", "class": ["hero_w", pick(read("grid_dir", eq=1), "imp", "exp")], "text": "kW"},
     ]}
 
 
 def energy():
-    vehicle_charging_hidden = {"expr": "ev_present * ev_plugged * ev_kw < 0.05"}
+    vehicle_charging_hidden = calc("ev_present * ev_plugged * ev_kw < 0.05")
     devices = energy_devices()
     car = energy_car()
     flows = energy_flows(vehicle_charging_hidden)
@@ -383,8 +384,8 @@ def energy():
 # ---------------------------------------------------------------- heat pump screen
 def heatpump():
     zones = group("zones", [
-        rect(22, 46, 46, 66, cls=["zone", {"$": "z2_on", "eq": 1, "then": "zone_on"}]),
-        rect(22, 66, 46, 86, cls=["zone", {"$": "z1_on", "eq": 1, "then": "zone_on"}]),
+        rect(22, 46, 46, 66, cls=["zone", pick(read("z2_on", eq=1), "zone_on")]),
+        rect(22, 66, 46, 86, cls=["zone", pick(read("z1_on", eq=1), "zone_on")]),
         line([(22, 66), (46, 66)], style={"stroke-color": C["wall_side"], "stroke-width": 1}),
         rect(42, 49, 45.5, 57, style={"background-color": C["window"], "border-color": C["ink"], "border-width": 1}),
         rect(42, 72, 45.5, 86, style={"background-color": C["door"]}),
@@ -406,28 +407,28 @@ def heatpump():
             "style": {"background-color": "#ece7dc", "border-color": C["ink"], "border-width": 1,
                       "border-radius": 12, "padding": 0},
             "children": [{"type": "box", "id": "tank_liq", "width": "100%",
-                          "height": {"expr": "clamp((dhw_t - 20) * 1.6, 6, 100) * 1%"},
-                          "at": {"x": 50, "y": {"expr": "100 - clamp((dhw_t - 20) * 1.6, 6, 100) / 2"}},
+                          "height": calc("clamp((dhw_t - 20) * 1.6, 6, 100) * 1%"),
+                          "at": {"x": 50, "y": calc("100 - clamp((dhw_t - 20) * 1.6, 6, 100) / 2")},
                           "style": {"background-color": C["tank_fill"], "border-radius": 10}}]}
     branch_front = group("branch", [
         poly([(96.4, 33), (88, 30.2), (80, 29.4), (76, 30.6), (80, 30.6), (88, 31.8), (96.4, 35.2)],
              style={"fill-color": C["tree"]}),
     ])
     fl, heads = [], []
-    a, b, h = flow([(56, 84), (50, 84)], "hp_kw", "fh", head="l", hidden={"expr": "hp_on * z1_on < 1"})
+    a, b, h = flow([(56, 84), (50, 84)], "hp_kw", "fh", head="l", hidden=calc("hp_on * z1_on < 1"))
     fl += [a, b]; heads += h
-    a, b, h = flow([(58, 78), (58, 56), (50, 56)], "hp_kw", "fh", head="l", hidden={"expr": "hp_on * z2_on < 1"})
+    a, b, h = flow([(58, 78), (58, 56), (50, 56)], "hp_kw", "fh", head="l", hidden=calc("hp_on * z2_on < 1"))
     fl += [a, b]; heads += h
-    a, b, h = flow([(62, 78), (62, 40), (80.5, 40)], "hp_kw", "fh", head="r", hidden={"expr": "hp_on * dhw_on < 1"})
+    a, b, h = flow([(62, 78), (62, 40), (80.5, 40)], "hp_kw", "fh", head="r", hidden=calc("hp_on * dhw_on < 1"))
     fl += [a, b]; heads += h
     flows = group("flows", fl + heads)
 
     tags = [
         tag("tg_z2", 30.5, 56, [(num("z2_sp", 5, 35), "v"), ("° set", "u")]),
         tag("tg_z1", 30.5, 76, [(num("z1_sp", 5, 35), "v"), ("° set", "u")]),
-        tag("tg_hp", 60, 94.5, [(num("hp_kw", 0, 99.9), "v", {"$": "hp_on", "eq": 0}),
-                                ("kW heat pump", "u", {"$": "hp_on", "eq": 0}),
-                                ("heat pump off", "u", {"$": "hp_on", "eq": 1})]),
+        tag("tg_hp", 60, 94.5, [(num("hp_kw", 0, 99.9), "v", read("hp_on", eq=0)),
+                                ("kW heat pump", "u", read("hp_on", eq=0)),
+                                ("heat pump off", "u", read("hp_on", eq=1))]),
         tag("tg_dhw", 71, 29, [(num("dhw_t", 0, 99, 1), "v"), ("° hot water", "u")]),
     ]
 
@@ -461,10 +462,8 @@ def prune(doc):
         if isinstance(n, dict):
             c = n.get("class")
             for x in (c if isinstance(c, list) else [c]):
-                if isinstance(x, str): used.add(x)
-                elif isinstance(x, dict):
-                    for k in ("then", "else"):
-                        if k in x: used.add(x[k])
+                if isinstance(x, Pick): used.update((x.then, x.other))
+                elif isinstance(x, str): used.add(x)
             for v in n.values(): walk(v)
         elif isinstance(n, list):
             for v in n: walk(v)
@@ -487,12 +486,8 @@ def rename_classes(node, mapping):
         lst = c if isinstance(c, list) else [c]
         out = []
         for x in lst:
-            if isinstance(x, str): out.append(mapping.get(x, x))
-            else:
-                x = dict(x)
-                for k in ("then", "else"):
-                    if k in x: x[k] = mapping.get(x[k], x[k])
-                out.append(x)
+            if isinstance(x, Pick): out.append(pick(x.cond, mapping.get(x.then, x.then), mapping.get(x.other, x.other)))
+            else: out.append(mapping.get(x, x))
         n["class"] = out if isinstance(c, list) else out[0]
     walk(node, fn)
 
@@ -501,7 +496,7 @@ def by_id(children, i):
 
 def view_box(vid, kids, show_when):
     return {"type": "box", "id": vid, "at": [50, 50], "width": "100%", "height": "100%", "padding": 0,
-            "hidden": {"$": "view", "ne": show_when}, "children": kids}
+            "hidden": read("view", ne=show_when), "children": kids}
 
 def merged():
     e, h = energy(), heatpump()
@@ -517,16 +512,16 @@ def merged():
     # header: one tab row whose look follows `view`, both heroes, one shown per view
     tabs = ehead["children"][0]
     te, th = tabs["children"]
-    te["class"] = ["tab", {"$": "view", "eq": 0, "then": "tab_on"}]
-    th["class"] = ["tab", {"$": "view", "eq": 1, "then": "tab_on"}]
+    te["class"] = ["tab", pick(read("view", eq=0), "tab_on")]
+    th["class"] = ["tab", pick(read("view", eq=1), "tab_on")]
     te["on"] = {"tap": {"set": {"view": 0}}}
     th["on"] = {"tap": {"set": {"view": 1}}}
-    ehero = ehead["children"][2]; ehero["id"] = "hero_e"; ehero["hidden"] = {"$": "view", "ne": 0}
-    hhero = hhead["children"][2]; hhero["id"] = "hero_h"; hhero["hidden"] = {"$": "view", "ne": 1}
+    ehero = ehead["children"][2]; ehero["id"] = "hero_e"; ehero["hidden"] = read("view", ne=0)
+    hhero = hhead["children"][2]; hhero["id"] = "hero_h"; hhero["hidden"] = read("view", ne=1)
     ehead["children"] = [tabs, ehead["children"][1], ehero, hhero]
 
-    q_heat = by_id(ek, "quiet"); q_heat["id"] = "q_heat"; q_heat["hidden"] = {"$": "view", "ne": 0}
-    q_en = by_id(hk, "quiet"); q_en["id"] = "q_energy"; q_en["hidden"] = {"$": "view", "ne": 1}
+    q_heat = by_id(ek, "quiet"); q_heat["id"] = "q_heat"; q_heat["hidden"] = read("view", ne=0)
+    q_en = by_id(hk, "quiet"); q_en["id"] = "q_energy"; q_en["hidden"] = read("view", ne=1)
     common = ek[:3] + [by_id(ek, "land")]
     house = by_id(ek, "house")
     e_parts = [n for n in ek[3:] if n.get("id") not in ("land", "house", "q_heat", "q_energy")]

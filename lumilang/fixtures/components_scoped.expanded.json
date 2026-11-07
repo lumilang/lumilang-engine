@@ -44,11 +44,7 @@
             "height": "fill",
             "class": [
               "meter.cell",
-              {
-                "$": "m1.on",
-                "eq": 1,
-                "then": "meter.dim"
-              }
+              "{m1.on == 1 ? 'meter.dim' : ''}"
             ]
           },
           {
@@ -85,11 +81,7 @@
             "height": "fill",
             "class": [
               "meter.cell",
-              {
-                "$": "m2.on",
-                "eq": 1,
-                "then": "meter.dim"
-              }
+              "{m2.on == 1 ? 'meter.dim' : ''}"
             ]
           },
           {
@@ -126,11 +118,7 @@
             "height": "fill",
             "class": [
               "meter.cell",
-              {
-                "$": "m3.on",
-                "eq": 1,
-                "then": "meter.dim"
-              }
+              "{m3.on == 1 ? 'meter.dim' : ''}"
             ]
           },
           {
@@ -193,11 +181,7 @@
                 "height": "fill",
                 "class": [
                   "meter.cell",
-                  {
-                    "$": "q1.in.on",
-                    "eq": 1,
-                    "then": "meter.dim"
-                  }
+                  "{q1.in.on == 1 ? 'meter.dim' : ''}"
                 ]
               },
               {

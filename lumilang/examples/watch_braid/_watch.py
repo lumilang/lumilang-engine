@@ -168,11 +168,7 @@ def window(at, width, height, radius, ground="bg"):
 
 def band_class(prefix):
     """The class for the battery's alert: critical `danger`, low `warn`, else the plain one."""
-    return {
-        "expr": "g.batt.alert > 1",
-        "then": f"{prefix}_danger",
-        "else": {"expr": "g.batt.alert > 0", "then": f"{prefix}_warn", "else": f"{prefix}_ok"},
-    }
+    return f"{{g.batt.alert > 1 ? '{prefix}_danger' : (g.batt.alert > 0 ? '{prefix}_warn' : '{prefix}_ok')}}"
 
 
 # ------------------------------------------------------------------ the moon
@@ -183,13 +179,11 @@ SEAS = ((-2.6, -2.4, 2.1), (1.9, -3.7, 1.4), (0.9, 2.5, 2.5), (-4.0, 2.7, 1.2), 
 def moon_bindings():
     """The moon's age from the Julian day number of the synced date: days since the new moon of 2000-01-06 18:14."""
     return {
-        "serial": {
-            "expr": "367 * g.time.year - floor(7 * (g.time.year + floor((g.time.month + 9) / 12)) / 4) "
-            "+ floor(275 * g.time.month / 9) + g.time.day"
-        },
-        "age": {"expr": "wrap(serial - 730536.26, 29.530588)"},
-        "side": {"expr": "age < 14.765 ? 1 : -1"},
-        "shape": {"expr": "cos(age * 12.1907)"},
+        "serial": "{367 * g.time.year - floor(7 * (g.time.year + floor((g.time.month + 9) / 12)) / 4) "
+        "+ floor(275 * g.time.month / 9) + g.time.day}",
+        "age": "{wrap(serial - 730536.26, 29.530588)}",
+        "side": "{age < 14.765 ? 1 : -1}",
+        "shape": "{cos(age * 12.1907)}",
     }
 
 
@@ -201,7 +195,7 @@ def moon_polygon(at, radius):
     def edge(factor, degrees):
         cosine = to_hundredths(radius * math.cos(math.radians(degrees)))
         return {
-            "x": {"expr": f"{at[0]} + side * {factor}{cosine}"},
+            "x": f"{{{at[0]} + side * {factor}{cosine}}}",
             "y": to_hundredths(at[1] + radius * math.sin(math.radians(degrees))),
         }
 
@@ -265,7 +259,7 @@ def cast(hand):
 
 def body(parts, angle, layer, at=(50, 50)):
     """A hand's polygons, each `(points, LIFT name)` and casting that shadow; a rim, or a hand of one colour."""
-    sheet = {"width": "100%", "height": "100%", "rotate": {"expr": angle}}
+    sheet = {"width": "100%", "height": "100%", "rotate": f"{{{angle}}}"}
     return [
         {
             "type": "polygon",
@@ -281,7 +275,7 @@ def body(parts, angle, layer, at=(50, 50)):
 
 def angular(outline, angle, at=(50, 50)):
     """The two faces of a bevelled hand; the one facing within 90 degrees of the lamp is lit."""
-    sheet = {"width": "100%", "height": "100%", "rotate": {"expr": angle}}
+    sheet = {"width": "100%", "height": "100%", "rotate": f"{{{angle}}}"}
     left_lit = (
         f"cos({angle} - {LIGHT - 270}) > 0"  # the left lumilang faces 90 degrees left of the hand
     )
@@ -291,7 +285,7 @@ def angular(outline, angle, at=(50, 50)):
             "at": list(at),
             **sheet,
             "points": lumilang_points(outline, side),
-            "class": {"expr": left_lit, "then": lit, "else": dark},
+            "class": f"{{{left_lit} ? '{lit}' : '{dark}'}}",
         }
         for side, lit, dark in ((-1, "lumilang_lit", "lumilang_dark"), (1, "lumilang_dark", "lumilang_lit"))
     ]

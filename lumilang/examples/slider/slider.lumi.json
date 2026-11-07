@@ -44,7 +44,7 @@
             "type": "box",
             "id": "fill",
             "height": "fill",
-            "width": { "expr": "vol * 1%" },
+            "width": "{vol * 1%}",
             "style": { "background-color": "accent", "border-radius": "1mm" }
           },
           {
@@ -52,7 +52,7 @@
             "id": "thumb",
             "width": "7mm",
             "height": "7mm",
-            "at": { "x": { "expr": "vol" }, "y": 50 },
+            "at": { "x": "{vol}", "y": 50 },
             "style": {
               "background-color": "fg",
               "border-radius": "3.5mm",

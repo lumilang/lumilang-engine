@@ -47,8 +47,8 @@
                 "children": [
                   {
                     "type": "label",
-                    "text": { "$": "txt" },
-                    "hidden": { "expr": "i != hour" },
+                    "text": "{txt}",
+                    "hidden": "{i != hour}",
                     "style": { "font": "title" },
                     "when": { "round": { "width": "fill" } }
                   }
@@ -61,7 +61,7 @@
             "type": "label",
             "class": "note",
             "width": "hug",
-            "text": { "$": "span" },
+            "text": "{span}",
             "when": { "round": { "width": "fill" } }
           }
         ],
@@ -93,12 +93,12 @@
                     "children": [
                       {
                         "type": "box",
-                        "class": ["bar", { "expr": "i == hour", "then": "now" }],
+                        "class": ["bar", "{i == hour ? 'now' : ''}"],
                         "width": "4%",
-                        "height": { "expr": "((v - lo) * 90 / (hi - lo) + 2) * 1%" },
+                        "height": "{((v - lo) * 90 / (hi - lo) + 2) * 1%}",
                         "at": {
-                          "x": { "expr": "i * 6.25 + 3" },
-                          "y": { "expr": "100 - ((v - lo) * 90 / (hi - lo) + 2) / 2" }
+                          "x": "{i * 6.25 + 3}",
+                          "y": "{100 - ((v - lo) * 90 / (hi - lo) + 2) / 2}"
                         }
                       }
                     ]
@@ -109,7 +109,7 @@
                 "type": "box",
                 "width": "1.5mm",
                 "height": "fill",
-                "at": { "x": { "expr": "hour * 6.25 + 3" }, "y": 50 },
+                "at": { "x": "{hour * 6.25 + 3}", "y": 50 },
                 "style": {
                   "background-color": "fg",
                   "border-radius": "0.75mm",
@@ -131,9 +131,9 @@
                 "children": [
                   {
                     "type": "box",
-                    "class": ["run", { "expr": "lit == 1", "then": "lit" }],
+                    "class": ["run", "{lit == 1 ? 'lit' : ''}"],
                     "height": "fill",
-                    "width": { "expr": "run * 1%" }
+                    "width": "{run * 1%}"
                   }
                 ]
               }

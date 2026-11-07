@@ -65,7 +65,7 @@
             "id": "puck",
             "width": "8mm",
             "height": "8mm",
-            "at": { "x": { "expr": "(pan + 90) / 1.8" }, "y": { "expr": "(45 - tilt) / 0.9" } },
+            "at": { "x": "{(pan + 90) / 1.8}", "y": "{(45 - tilt) / 0.9}" },
             "style": {
               "background-color": "accent",
               "border-radius": "4mm",

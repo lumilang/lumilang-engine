@@ -41,7 +41,7 @@ static void engine_counts(uint64_t counts[COST_COUNTERS])
     counts[COST_STATE_READS] = state_reads;
     counts[COST_POINT_EVALS] = point_evals;
     counts[COST_NUMBER_PARSES] = lumilang_eval_debug_parses();
-    counts[COST_TRIG_RUNS] = lumilang_expr_debug_trig_runs();
+    counts[COST_TRIG_RUNS] = lumilang_value_debug_trig_runs();
     counts[COST_CLASS_RESOLVES] = lumilang_class_debug_count();
     counts[COST_CLASS_PROBES] = lumilang_class_debug_probes();
     counts[COST_EXPR_POOL_PROBES] = lumilang_expr_pool_debug_probes();

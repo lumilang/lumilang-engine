@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import calc, pick, read  # noqa: E402
 
 
 def star():
@@ -31,8 +32,8 @@ U_PIECES = [{"shape": "poly", "points": p} for p in (
 def shape(key, ring, pieces):
     """A box that takes the press in `pieces`, with the outline drawn inside it as a polygon."""
     return {"type": "box", "id": key, "width": "20mm", "height": "20mm", "hit": pieces,
-            "on": {"tap": {"set": {key: {"expr": f"1 - {key}"}}}},
-            "children": [{"type": "polygon", "class": {"$": key, "eq": 1, "then": "lit", "else": "dim"},
+            "on": {"tap": {"set": {key: calc(f"1 - {key}")}}},
+            "children": [{"type": "polygon", "class": pick(read(key, eq=1), "lit", "dim"),
                           "width": "100%", "height": "100%", "points": ring,
                           # the press shows on the outline the finger is on (TOUCH.md 6)
                           "while": [{"state": "pressed", "opacity": 70}]}]}

@@ -117,7 +117,7 @@
         "id": "now_pip",
         "width": "0.9mm",
         "height": "0.9mm",
-        "at": { "radius": 46.6, "angle": { "expr": "135 + clamp(cur - 10, 0, 20) * 13.5" } },
+        "at": { "radius": 46.6, "angle": "{135 + clamp(cur - 10, 0, 20) * 13.5}" },
         "style": { "background-color": "#ece8df", "border-radius": "60mm" }
       },
       {
@@ -142,7 +142,7 @@
         "align": "center",
         "justify": "center",
         "gap": 0,
-        "on": { "tap": { "set": { "mode": { "expr": "1 - mode" } }, "emit": "climate.mode" } },
+        "on": { "tap": { "set": { "mode": "{1 - mode}" }, "emit": "climate.mode" } },
         "style": {
           "border-radius": "60mm",
           "while": [{ "state": "pressed", "background-color": "#2b2e33" }]
@@ -152,7 +152,7 @@
             "type": "label",
             "id": "mode_txt",
             "style": { "font": "caption", "color": "#ff9a6b", "text-align": "center" },
-            "text": { "$": "mode", "eq": 1, "then": "ECO", "else": "HEATING" }
+            "text": "{mode == 1 ? 'ECO' : 'HEATING'}"
           },
           {
             "type": "label",
@@ -160,7 +160,7 @@
             "style": { "font": "numeral", "color": "#ece8df", "text-align": "center" },
             "text": { "$": "sp", "min": 10, "max": 30, "step": 0.5 }
           },
-          { "type": "label", "id": "cur_txt", "class": "cap", "text": { "$": "cur_txt" } }
+          { "type": "label", "id": "cur_txt", "class": "cap", "text": "{cur_txt}" }
         ]
       },
       { "type": "label", "id": "room", "at": [50, 90], "class": "cap", "text": "LIVING ROOM" }

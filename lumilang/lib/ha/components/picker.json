@@ -12,7 +12,7 @@
         "children": [
           {
             "type": "label",
-            "text": { "$": "title" },
+            "text": "{title}",
             "width": "fill",
             "style": { "font": "title" }
           },
@@ -39,54 +39,54 @@
             "class": "seg",
             "id": "n0",
             "width": "fill",
-            "checked": { "expr": "sel == 0" },
+            "checked": "{sel == 0}",
             "on": { "tap": { "set": { "sel": 0 }, "emit": "choose" } },
-            "children": [{ "type": "label", "text": { "$": "n0" } }]
+            "children": [{ "type": "label", "text": "{n0}" }]
           },
           {
             "type": "row",
             "class": "seg",
             "id": "n1",
             "width": "fill",
-            "checked": { "expr": "sel == 1" },
+            "checked": "{sel == 1}",
             "on": { "tap": { "set": { "sel": 1 }, "emit": "choose" } },
-            "children": [{ "type": "label", "text": { "$": "n1" } }]
+            "children": [{ "type": "label", "text": "{n1}" }]
           },
           {
             "type": "row",
             "class": "seg",
             "id": "n2",
             "width": "fill",
-            "checked": { "expr": "sel == 2" },
+            "checked": "{sel == 2}",
             "on": { "tap": { "set": { "sel": 2 }, "emit": "choose" } },
-            "children": [{ "type": "label", "text": { "$": "n2" } }]
+            "children": [{ "type": "label", "text": "{n2}" }]
           },
           {
             "type": "row",
             "class": "seg",
             "id": "n3",
             "width": "fill",
-            "checked": { "expr": "sel == 3" },
+            "checked": "{sel == 3}",
             "on": { "tap": { "set": { "sel": 3 }, "emit": "choose" } },
-            "children": [{ "type": "label", "text": { "$": "n3" } }]
+            "children": [{ "type": "label", "text": "{n3}" }]
           },
           {
             "type": "row",
             "class": "seg",
             "id": "n4",
             "width": "fill",
-            "checked": { "expr": "sel == 4" },
+            "checked": "{sel == 4}",
             "on": { "tap": { "set": { "sel": 4 }, "emit": "choose" } },
-            "children": [{ "type": "label", "text": { "$": "n4" } }]
+            "children": [{ "type": "label", "text": "{n4}" }]
           },
           {
             "type": "row",
             "class": "seg",
             "id": "n5",
             "width": "fill",
-            "checked": { "expr": "sel == 5" },
+            "checked": "{sel == 5}",
             "on": { "tap": { "set": { "sel": 5 }, "emit": "choose" } },
-            "children": [{ "type": "label", "text": { "$": "n5" } }]
+            "children": [{ "type": "label", "text": "{n5}" }]
           }
         ]
       }

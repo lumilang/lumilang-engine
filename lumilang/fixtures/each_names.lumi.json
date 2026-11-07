@@ -24,9 +24,7 @@
                 "emit": "pick"
               }
             },
-            "text": {
-              "$": ".name"
-            },
+            "text": "{.name}",
             "height": 30
           }
         ]

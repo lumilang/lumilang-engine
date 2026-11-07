@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import calc  # noqa: E402
 
 DIAL = "40mm"
 TICKS, EVERY, SWEEP, START = 41, 5, 270, 135   # START: the first tick, degrees clockwise from three o'clock
@@ -16,9 +17,9 @@ TICKS, EVERY, SWEEP, START = 41, 5, 270, 135   # START: the first tick, degrees 
 
 def tick(length, style, turn, hidden=None):
     """One tick from the rim inwards, at twelve o'clock in its own 0-100 box, turned into place."""
-    shape = {"type": "line", "style": style, "points": [[50, 0], [50, length]], "rotate": {"expr": turn}}
+    shape = {"type": "line", "style": style, "points": [[50, 0], [50, length]], "rotate": calc(turn)}
     if hidden:
-        shape["hidden"] = {"expr": hidden}
+        shape["hidden"] = calc(hidden)
     return shape
 
 

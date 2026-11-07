@@ -39,6 +39,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import lumilangvalues as fv  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 BIN = HERE / "render_harness" / "build" / "render_harness"
@@ -58,12 +60,12 @@ CLASSES = {
 }
 
 CELL = {"type": "box", "width": "2.2mm", "height": "1.2mm",
-        "at": {"x": 50, "y": {"expr": "100 - (i + 0.5) * 100 / 14"}},
-        "class": {"expr": "lvl > i", "then": "lit", "else": "dim"}}
+        "at": {"x": 50, "y": fv.calc("100 - (i + 0.5) * 100 / 14")},
+        "class": fv.pick(fv.calc("lvl > i"), "lit", "dim")}
 PETAL = {"type": "polygon", "class": "petal", "width": "100%", "height": "100%",
          "points": [{"radius": 20, "angle": -8}, {"radius": 45, "angle": -10},
                     {"radius": 45, "angle": 10}, {"radius": 20, "angle": 8}],
-         "rotate": {"expr": "i * 45 + spin"}}
+         "rotate": fv.calc("i * 45 + spin")}
 PANELS = [
     ("cells", {"type": "repeat", "count": 14, "children": [CELL]}),
     ("boxes", [{"type": "box", "class": "card", "width": "60%", "height": "25%", "at": [50, 20]},
@@ -74,44 +76,44 @@ PANELS = [
                  "points": [[10, 90], [50, 10], [90, 90]]}]),
     ("texts", [{"type": "box", "class": "card", "width": "80%", "height": "20%", "at": [50, 15]},
                {"type": "label", "class": "tag", "text": "Kitchen", "at": [50, 15]},
-               {"type": "label", "text": {"$": "word"}, "at": [40, 40]},
+               {"type": "label", "text": fv.read("word"), "at": [40, 40]},
                {"type": "repeat", "count": 3, "children": [
-                   {"type": "label", "class": "ghost", "text": "88", "at": {"radius": 30, "angle": {"expr": "i * 120 + spin"}}}]},
-               {"type": "label", "text": "shown", "hidden": {"expr": "lvl < 5"}, "at": [50, 90]}]),
+                   {"type": "label", "class": "ghost", "text": "88", "at": {"radius": 30, "angle": fv.calc("i * 120 + spin")}}]},
+               {"type": "label", "text": "shown", "hidden": fv.calc("lvl < 5"), "at": [50, 90]}]),
 ]
 
 
 KEY_CLASSES = {"lit": {"background-color": "ok"}, "dim": {"background-color": "surface-3"},
                "p": {"fill-color": "accent"}, "s": {"stroke-color": "fg", "stroke-width": 2}, "q": {"fill-color": "danger"},
                "hot": {"color": "danger", "font": "title"}, "cold": {"color": "accent"}}
-DIAL = {"root": {"type": "shapes", "width": 60, "height": 60, "binding": {"turn": {"expr": "v * 10"}}, "children": [
-    {"type": "box", "width": 8, "height": 8, "class": {"expr": "turn > 50", "then": "lit", "else": "dim"},
-     "at": {"x": {"expr": "turn / 4"}, "y": {"expr": "/g * 10"}}},
-    {"type": "polygon", "class": "p", "width": "100%", "height": "100%", "hidden": {"expr": "v > 8"},
-     "points": [[10, 10], [50, {"expr": "10 + v * 4"}], [90, 10]]}]}}
+DIAL = {"root": {"type": "shapes", "width": 60, "height": 60, "binding": {"turn": fv.calc("v * 10")}, "children": [
+    {"type": "box", "width": 8, "height": 8, "class": fv.pick(fv.calc("turn > 50"), "lit", "dim"),
+     "at": {"x": fv.calc("turn / 4"), "y": fv.calc("/g * 10")}},
+    {"type": "polygon", "class": "p", "width": "100%", "height": "100%", "hidden": fv.calc("v > 8"),
+     "points": [[10, 10], [50, fv.calc("10 + v * 4")], [90, 10]]}]}}
 MIXED = {"lumilang": 1, "id": "keys", "classes": KEY_CLASSES, "components": {"dial": DIAL},
          "root": {"type": "box", "width": "fill", "height": "fill", "children": [
              {"type": "shapes", "width": 200, "height": 120, "at": [35, 40],
               "binding": {"spin": {"$": "s", "ease": {"duration": 200}}}, "children": [
                  {"type": "repeat", "count": 6, "binding": {"h": {"$": "hs"}}, "children": [
-                     {"type": "box", "width": 10, "height": {"expr": "h * 3 + 2"}, "at": {"x": {"expr": "10 + i * 15"}, "y": 50},
-                      "class": {"expr": "a > i", "then": "lit", "else": "dim"}}]},
-                 {"type": "polygon", "class": "p", "width": "100%", "height": "100%", "rotate": {"expr": "spin"},
-                  "hidden": {"$": "hb", "eq": 1}, "points": [[60, 20], [80, {"expr": "20 + b * 5"}], [100, 20]]},
+                     {"type": "box", "width": 10, "height": fv.calc("h * 3 + 2"), "at": {"x": fv.calc("10 + i * 15"), "y": 50},
+                      "class": fv.pick(fv.calc("a > i"), "lit", "dim")}]},
+                 {"type": "polygon", "class": "p", "width": "100%", "height": "100%", "rotate": fv.calc("spin"),
+                  "hidden": fv.read("hb", eq=1), "points": [[60, 20], [80, fv.calc("20 + b * 5")], [100, 20]]},
                  {"type": "line", "class": "s", "width": "100%", "height": "100%",
-                  "points": [[{"expr": "c * 5"}, 90], [{"expr": "c * 5 + 30"}, 100]]},
-                 {"type": "label", "text": {"$": "a"}, "hidden": {"$": "hb", "eq": 1},
-                  "class": {"expr": "c > 10", "then": "hot", "else": "cold"}, "at": {"x": {"expr": "a * 10 + 20"}, "y": 30}},
+                  "points": [[fv.calc("c * 5"), 90], [fv.calc("c * 5 + 30"), 100]]},
+                 {"type": "label", "text": fv.read("a"), "hidden": fv.read("hb", eq=1),
+                  "class": fv.pick(fv.calc("c > 10"), "hot", "cold"), "at": {"x": fv.calc("a * 10 + 20"), "y": 30}},
                  {"type": "polygon", "width": "100%", "height": "100%",
-                  "class": ["p", {"expr": "a > 3", "then": "q"}, {"expr": "c > 10", "then": "s"}],
-                  "points": [[{"expr": "c * 4"}, 60], [{"expr": "c * 4 + 20"}, 60], [{"expr": "c * 4 + 10"}, 75]]}]},
+                  "class": ["p", fv.pick(fv.calc("a > 3"), "q"), fv.pick(fv.calc("c > 10"), "s")],
+                  "points": [[fv.calc("c * 4"), 60], [fv.calc("c * 4 + 20"), 60], [fv.calc("c * 4 + 10"), 75]]}]},
              {"type": "dial", "id": "d1", "at": [80, 25]},
              {"type": "dial", "id": "d2", "at": [80, 75]}]}}
 GRID = {"lumilang": 1, "id": "grid", "classes": KEY_CLASSES, "root": {"type": "box", "width": "fill", "height": "fill", "children": [
     {"type": "shapes", "width": 160, "height": 160, "at": [50, 50], "children": [
         {"type": "repeat", "count": 64, "children": [
-            {"type": "box", "width": 2, "height": 40, "at": {"x": {"expr": "1 + i * 1.5"}, "y": 50},
-             "class": {"expr": "cell == i", "then": "lit", "else": "dim"}}]}]}]}}
+            {"type": "box", "width": 2, "height": 40, "at": {"x": fv.calc("1 + i * 1.5"), "y": 50},
+             "class": fv.pick(fv.calc("cell == i"), "lit", "dim")}]}]}]}}
 
 KEYS = {
     "keys": {"a": lambda r: r.randint(0, 6), "b": lambda r: r.randint(0, 8), "c": lambda r: r.randint(0, 20),
@@ -141,7 +143,7 @@ def meter(level):
             "root": {"type": "box", "width": "fill", "height": "fill", "children": [
                 {"type": "shapes", "width": "10mm", "height": "40mm", "binding": {"level": level},
                  "children": [{"type": "repeat", "count": 14, "children": [
-                     dict(CELL, **{"class": {"expr": "level > i", "then": "lit", "else": "dim"}})]}]}]}}
+                     dict(CELL, **{"class": fv.pick(fv.calc("level > i"), "lit", "dim")})]}]}]}}
 
 
 def render(tmp, name, document, state, display, extra=()):
@@ -204,9 +206,10 @@ def keyed(tmp, rng, runs=12):
 def written_out(document):
     """`document` with every repeat in its one group expanded, each index a literal in the expressions it reads."""
     def put(v, names):
+        if isinstance(v, str) and "{" in v:   # a value: each index a literal where its braces read it
+            return re.sub(r"\{[^{}]*\}", lambda braces: re.sub(
+                r"\b[a-z_]+\b", lambda m: str(names.get(m.group(), m.group())), braces.group()), v)
         if isinstance(v, dict):
-            if isinstance(v.get("expr"), str):
-                v = dict(v, expr=re.sub(r"\b[a-z_]+\b", lambda m: str(names.get(m.group(), m.group())), v["expr"]))
             return {k: put(x, names) for k, x in v.items()}
         return [put(x, names) for x in v] if isinstance(v, list) else v
 
@@ -247,9 +250,9 @@ def in_repeat(tmp):
         disc = {"type": "box", "class": "lit", "at": [50, 50], "width": "60%", "height": "60%"}
         petal = {"type": "polygon", "class": "petal", "width": "100%", "height": "100%", "points": [[50, 10], [90, 90], [10, 90]]}
         dots = {"type": "repeat", "count": 3, "children": [
-            {"type": "box", "class": "lit", "at": {"x": {"expr": "20 + 30*i"}, "y": 50}, "width": "16%", "height": "16%"}]}
+            {"type": "box", "class": "lit", "at": {"x": fv.calc("20 + 30*i"), "y": 50}, "width": "16%", "height": "16%"}]}
         gates = [(2, [disc]), (3, [petal]), (4, [dots])]
-        kids = [{"type": group, "width": "100%", "height": "100%", "hidden": {"expr": f"code != {c}"}, "children": k}
+        kids = [{"type": group, "width": "100%", "height": "100%", "hidden": fv.calc(f"code != {c}"), "children": k}
                 for c, k in copy.deepcopy(gates)]
         return {"lumilang": 1, "id": "in_repeat", "classes": CLASSES,
                 "root": {"type": "row", "width": "fill", "height": "30mm", "children": [
@@ -269,9 +272,9 @@ def as_repeat(directory):
     """AS: instance b of an `as` repeat holds a line, a repeat of three lines and a line; its entry in the group's repeat
     table (255 at most) is found by the children after the first, so 100 instances draw 500 shapes, as written out do."""
     def tick(x, y0, y1, at=None):
-        return dict({"type": "line", "class": "rim", "points": [[{"expr": x}, y0], [{"expr": x}, y1]]}, **({"at": at} if at else {}))
+        return dict({"type": "line", "class": "rim", "points": [[fv.calc(x), y0], [fv.calc(x), y1]]}, **({"at": at} if at else {}))
     def instance(base):
-        return [tick(f"b + {base + 0.5}", 5, 30), {"type": "repeat", "count": 3, "children": [tick(f"b + {base + 0.2}", 35, 60, {"x": {"expr": "i * 0.2"}, "y": 0})]},
+        return [tick(f"b + {base + 0.5}", 5, 30), {"type": "repeat", "count": 3, "children": [tick(f"b + {base + 0.2}", 35, 60, {"x": fv.calc("i * 0.2"), "y": 0})]},
                 tick(f"b + {base + 0.1}", 65, 95)]
     def document_of(siblings):
         kids = [{"type": "repeat", "count": 100 // siblings, "as": "b", "children": instance(100 // siblings * sibling)}
@@ -294,15 +297,15 @@ def as_points(directory):
     def line(points, kind="line", **more):
         return dict({"type": kind, "class": "rim" if kind == "line" else "petal", "points": points}, **more)
     def lines(with_tick):
-        kids = [line([[{"expr": "b * 8 + 2"}, 90], [{"expr": "30 + (wrap(b * 7, 5) - 2) * 6 + v"}, 10]]),
-                line([[{"expr": "b * 8 + 4"}, 80], [{"expr": "b * 8 + 6"}, 20]]),
-                line([[{"expr": "b * 8"}, 20], [{"expr": "b * 8 + 6"}, {"expr": "20 + vw / 10"}], [{"expr": "b * 8 + 3"}, 40]], "polygon"),
-                line([{"radius": 20, "angle": {"expr": "b * 30"}}, {"radius": {"expr": "15 + b"}, "angle": 100}, {"radius": 25, "angle": 200}], "polygon"),
-                line([[{"expr": f"b * 8 + {step}"}, 5 + 8 * step] if step % 3 else [step * 9, 50] for step in range(10)]),
-                line([[{"expr": "b +"}, 10], [50, 20]]),
-                {"type": "repeat", "count": 2, "children": [line([[{"expr": "b * 8 + 1"}, {"expr": "10 + b"}], [{"expr": "b * 8 + 3"}, 30]])]}]
+        kids = [line([[fv.calc("b * 8 + 2"), 90], [fv.calc("30 + (wrap(b * 7, 5) - 2) * 6 + v"), 10]]),
+                line([[fv.calc("b * 8 + 4"), 80], [fv.calc("b * 8 + 6"), 20]]),
+                line([[fv.calc("b * 8"), 20], [fv.calc("b * 8 + 6"), fv.calc("20 + vw / 10")], [fv.calc("b * 8 + 3"), 40]], "polygon"),
+                line([{"radius": 20, "angle": fv.calc("b * 30")}, {"radius": fv.calc("15 + b"), "angle": 100}, {"radius": 25, "angle": 200}], "polygon"),
+                line([[fv.calc(f"b * 8 + {step}"), 5 + 8 * step] if step % 3 else [step * 9, 50] for step in range(10)]),
+                line([[fv.calc("b +"), 10], [50, 20]]),
+                {"type": "repeat", "count": 2, "children": [line([[fv.calc("b * 8 + 1"), fv.calc("10 + b")], [fv.calc("b * 8 + 3"), 30]])]}]
         if with_tick:
-            kids.append(line([[{"expr": "b * 8 + tick / 1000"}, 60], [{"expr": "b * 8 + 5"}, 70]]))
+            kids.append(line([[fv.calc("b * 8 + tick / 1000"), 60], [fv.calc("b * 8 + 5"), 70]]))
         return kids
     def document_of(with_tick, count=12):
         return {"lumilang": 1, "id": "as_points", "classes": CLASSES, "root": {"type": "box", "width": "fill", "height": "fill", "children": [
@@ -325,13 +328,13 @@ def as_points(directory):
 def hugged(tmp):
     """HUGGED (#3091): a hugging box holding a gate `a` hides and a group whose share is an `expr` is built again by the
     patch and laid out inside it; the group's `$` pick and `hidden` read the patched state, as a fresh build does."""
-    group = {"type": "shapes", "width": "100%", "height": {"expr": "50%"}, "at": [50, 75], "children": [
-        {"type": "box", "width": "40%", "height": "40%", "at": [30, 50], "class": {"$": "a", "eq": 1, "then": "lit", "else": "dim"}},
-        {"type": "box", "width": "20%", "height": "40%", "at": [75, 50], "class": "lit", "hidden": {"$": "a", "eq": 0}}]}
+    group = {"type": "shapes", "width": "100%", "height": fv.calc("50%"), "at": [50, 75], "children": [
+        {"type": "box", "width": "40%", "height": "40%", "at": [30, 50], "class": fv.pick(fv.read("a", eq=1), "lit", "dim")},
+        {"type": "box", "width": "20%", "height": "40%", "at": [75, 50], "class": "lit", "hidden": fv.read("a", eq=0)}]}
     document = {"lumilang": 1, "id": "hugged", "classes": CLASSES, "root": {"type": "box", "width": "fill", "height": "fill", "children": [
         {"type": "box", "width": "hug", "height": "hug", "at": [50, 50], "children": [
             {"type": "box", "width": 300, "height": 200},
-            {"type": "box", "class": "lit", "width": "100%", "height": "40%", "at": [50, 20], "hidden": {"$": "a", "eq": 0}},
+            {"type": "box", "class": "lit", "width": "100%", "height": "40%", "at": [50, 20], "hidden": fv.read("a", eq=0)},
             group]}]}}
     for was, now in ((1, 0), (0, 1)):
         fresh = render(tmp, f"hugged-{now}", document, {"a": now}, "colour")
@@ -351,18 +354,18 @@ SCENE_STATE = {"yaw": 20, "slide": 1, "rise": 1, "gone": 0, "lit": 1}
 def scene_doc(targets=()):
     """One camera group, and a full-size `hit-items` box over it for each of `targets`, each tapping `<item>.tap`."""
     stage = {"type": "shapes", "id": "stage", "width": "100%", "height": "100%",
-             "camera": {"angle": {"expr": "yaw"}, "pitch": 30, "scale": [3, 4], "at": [50, 60], "light": [-0.3, 0.55, 0.78], "levels": [0.3], "shadow": 0.5},
+             "camera": {"angle": fv.calc("yaw"), "pitch": 30, "scale": [3, 4], "at": [50, 60], "light": [-0.3, 0.55, 0.78], "levels": [0.3], "shadow": 0.5},
              "children": [
                  {"type": "cuboid", "id": "ghost", "class": "shade", "cast": True, "position": [-6, -2, 0], "size": [2, 2, 3]},
-                 {"type": "cuboid", "id": "slab", "class": {"expr": "lit == 1", "then": "slab", "else": "dim"}, "position": [0, 0, 0],
+                 {"type": "cuboid", "id": "slab", "class": fv.pick(fv.calc("lit == 1"), "slab", "dim"), "position": [0, 0, 0],
                   "size": [8, 6, 2], "children": [
                       {"type": "face", "id": "mark", "class": "decal", "on-face": 4,
                        "points": [[-2, -1, 2], [2, -1, 2], [2, 1, 2], [-2, 1, 2]]}]},
-                 {"type": "box", "id": "sign", "class": "sign", "position": [{"expr": "slide"}, 0, 4], "width": "8mm", "height": "5mm",
-                  "hidden": {"expr": "gone == 1"}, "children": [
-                      {"type": "box", "id": "tag", "class": "tag", "position": [{"expr": "slide"}, 0, 5], "width": "3mm", "height": "3mm"}]},
+                 {"type": "box", "id": "sign", "class": "sign", "position": [fv.calc("slide"), 0, 4], "width": "8mm", "height": "5mm",
+                  "hidden": fv.calc("gone == 1"), "children": [
+                      {"type": "box", "id": "tag", "class": "tag", "position": [fv.calc("slide"), 0, 5], "width": "3mm", "height": "3mm"}]},
                  {"type": "polyline", "id": "path", "class": "wire",
-                  "points": [[-4, -3, 0], [{"expr": "slide"}, 2, {"expr": "rise"}], [4, 3, 0]]}]}
+                  "points": [[-4, -3, 0], [fv.calc("slide"), 2, fv.calc("rise")], [4, 3, 0]]}]}
     over = [{"type": "box", "id": f"hit_{name}", "hit-items": name, "at": [50, 50], "width": "100%", "height": "100%",
              "on": {"tap": f"{name}.tap"}} for name in targets]
     return {"lumilang": 1, "id": "scene_twin", "classes": SCENE_CLASSES,
@@ -447,7 +450,7 @@ def scene_ramps(directory):
 def group_names(directory):
     """NAMES: inside a component, a group's binding `level` is read by what is built in the group's own scope, and by nothing built outside it."""
     cell = {"type": "box", "width": 20, "height": 20, "at": [50, 50]}
-    group = {"type": "shapes", "width": 40, "height": 40, "binding": {"level": {"expr": "0"}}}
+    group = {"type": "shapes", "width": 40, "height": 40, "binding": {"level": fv.calc("0")}}
     gauge = {"params": {"off": False}, "root": dict(group, children=[dict(cell, **{"class": "lit", "hidden": {"param": "off"}})])}
 
     def nested(argument):
@@ -457,13 +460,13 @@ def group_names(directory):
                 "root": {"type": "pane", "id": "p"}}
 
     state = {"p.level": 9, "level": 0}
-    shown = render(directory, "named-shown", nested({"$": "level", "eq": 0}), state, "colour")
+    shown = render(directory, "named-shown", nested(fv.read("level", eq=0)), state, "colour")
     check(shown is not None and shown == render(directory, "named-visible", nested(False), state, "colour"),
           "a flag read in the pane's scope took the gauge group's binding `level` (0), not the pane's key (9)")
     check(shown != render(directory, "named-hidden", nested(True), state, "colour"), "a shown gauge and a hidden one drew the same frame")
     pane = {"type": "pane", "id": "p"}
     after = {"lumilang": 1, "id": "after", "classes": KEY_CLASSES, "components": {"pane": {"root": {"type": "col", "children": [
-                dict(group, children=[dict(cell, **{"class": "lit"})]), {"type": "label", "id": "after", "text": {"$": "level"}}]}}},
+                dict(group, children=[dict(cell, **{"class": "lit"})]), {"type": "label", "id": "after", "text": fv.read("level")}]}}},
              "root": pane}
     dump = directory / "after.tree.json"
     render(directory, "after", after, state, "colour", ("--dump", str(dump)))
@@ -493,15 +496,15 @@ def main():
         check(a is not None and a == b, f"{display}: a group draws other than its widget twin")
         check(a is not None and a != c, f"{display}: relighting the group's cells changed nothing")
     at = ("--tick", "650")
-    ticked = render(tmp, "tick", meter({"expr": "floor(tick / 100) % 14"}), {}, "colour", at)
-    check(ticked is not None and ticked == render(tmp, "tick-6", meter({"expr": "6"}), {}, "colour", at),
+    ticked = render(tmp, "tick", meter(fv.calc("floor(tick / 100) % 14")), {}, "colour", at)
+    check(ticked is not None and ticked == render(tmp, "tick-6", meter(fv.calc("6")), {}, "colour", at),
           "a level read from tick draws other than level 6 at 650 ms")
-    uptime = render(tmp, "uptime", meter({"expr": "floor(g.uptime / 100) % 14"}), {}, "colour", at)
+    uptime = render(tmp, "uptime", meter(fv.calc("floor(g.uptime / 100) % 14")), {}, "colour", at)
     check(uptime is not None and uptime == ticked, "a level read from g.uptime draws other than one read from tick")
     eased = meter({"$": "lvl", "ease": {"timing-function": "linear", "duration": 400}})
     steps = [{"lvl": 0}, {"lvl": 14}]
     mid = render(tmp, "eased", eased, steps, "colour", ("--step-ms", "400", "--tick", "600"))
-    check(mid is not None and mid == render(tmp, "eased-7", meter({"expr": "7"}), {}, "colour", ("--tick", "600")),
+    check(mid is not None and mid == render(tmp, "eased-7", meter(fv.calc("7")), {}, "colour", ("--tick", "600")),
           "an eased level halfway through its sweep draws other than level 7")
     end = render(tmp, "eased-end", eased, steps, "colour", ("--step-ms", "400", "--tick", "1200"))
     check(end is not None and end != mid, "an eased level drew the same frame mid-sweep and settled")
@@ -509,15 +512,15 @@ def main():
         """A group whose pointer, box and flag read its `binding` through `read(name)`: a `$` or an `expr`."""
         pointer = {"points": [[50, 50], [50, 5]], "rotate": read("turn"), "type": "line", "class": "rim"}
         slider = {"at": {"x": read("x"), "y": 70}, "type": "box", "class": "card", "width": "20%", "height": "20%"}
-        flag = {"hidden": dict(read("turn"), gt=10), "at": [20, 20], "type": "box", "class": "faint"}
-        names = {"turn": {"expr": "spin * 3"}, "x": {"expr": "spin + 20"}}
+        flag = {"hidden": fv.read("turn", gt=10), "at": [20, 20], "type": "box", "class": "faint"}
+        names = {"turn": fv.calc("spin * 3"), "x": fv.calc("spin + 20")}
         group = {"binding": names, "children": [pointer, slider, flag], "type": "shapes", "width": "30mm", "height": "30mm"}
         return dict(lumilang=1, id="dial", classes=CLASSES, root={"type": "col", "children": [group]})
 
-    by_expr = render(tmp, "dial-expr", dial(lambda n: {"expr": n}), {"spin": 10}, "colour")
-    check(by_expr != render(tmp, "dial-0", dial(lambda n: {"expr": "0"}), {"spin": 10}, "colour"),
+    by_expr = render(tmp, "dial-expr", dial(lambda n: fv.calc(n)), {"spin": 10}, "colour")
+    check(by_expr != render(tmp, "dial-0", dial(lambda n: fv.calc("0")), {"spin": 10}, "colour"),
           "reading a group binding draws what reading 0 draws")
-    check(by_expr == render(tmp, "dial-dollar", dial(lambda n: {"$": n}), {"spin": 10}, "colour"),
+    check(by_expr == render(tmp, "dial-dollar", dial(lambda n: fv.read(n)), {"spin": 10}, "colour"),
           "a group binding read by `$` draws other than read by `expr` (#1011)")
     # CAP-1: a group sized to its children draws every one, the 100th included; past the ceiling it draws none and says so.
     for n, drawn in ((100, 100), (1024, 1024), (1025, 0)):

@@ -18,9 +18,7 @@
   "swipe": {
    "left": {
     "set": {
-     "page": {
-      "expr": "page + 1"
-     }
+     "page": "{page + 1}"
     },
     "emit": "page.next"
    },
@@ -38,9 +36,7 @@
    {
     "type": "label",
     "id": "page_label",
-    "text": {
-     "$": "page"
-    },
+    "text": "{page}",
     "motion": {
      "kind": "reveal"
     }
@@ -102,9 +98,7 @@
     "on": {
      "tap": {
       "set": {
-       "page": {
-        "expr": "page + 1"
-       }
+       "page": "{page + 1}"
       },
       "emit": "page.next"
      }

@@ -175,13 +175,13 @@
                                     "children": [
                                       {
                                         "type": "label",
-                                        "text": { "$": "npa.title" },
+                                        "text": "{npa.title}",
                                         "style": { "font": "title", "color": "fg" },
                                         "width": "fill"
                                       },
                                       {
                                         "type": "label",
-                                        "text": { "$": "npa.artist" },
+                                        "text": "{npa.artist}",
                                         "style": { "font": "label", "color": "fg" },
                                         "width": "fill"
                                       }
@@ -253,7 +253,7 @@
                                     "style": {
                                       "border-radius": "3.5mm",
                                       "while": [
-                                        { "$": "npa.vheld", "eq": 1, "background-opacity": 95 }
+                                        { "state": "{npa.vheld == 1}", "background-opacity": 95 }
                                       ]
                                     },
                                     "drag": {
@@ -269,8 +269,8 @@
                                         "at": [50, 50],
                                         "points": [
                                           [0, 0],
-                                          [{ "expr": "npa.vol" }, 0],
-                                          [{ "expr": "npa.vol" }, 100],
+                                          ["{npa.vol}", 0],
+                                          ["{npa.vol}", 100],
                                           [0, 100]
                                         ],
                                         "style": { "fill-color": "fg" }
@@ -282,7 +282,7 @@
                                         "tint": "fg",
                                         "at": [12, 50],
                                         "style": {
-                                          "while": [{ "expr": "npa.vol > 20", "tint": "bg" }]
+                                          "while": [{ "state": "{npa.vol > 20}", "tint": "bg" }]
                                         }
                                       }
                                     ]
@@ -372,13 +372,13 @@
                                     "children": [
                                       {
                                         "type": "label",
-                                        "text": { "$": "npb.title" },
+                                        "text": "{npb.title}",
                                         "style": { "font": "title", "color": "fg" },
                                         "width": "fill"
                                       },
                                       {
                                         "type": "label",
-                                        "text": { "$": "npb.artist" },
+                                        "text": "{npb.artist}",
                                         "style": { "font": "label", "color": "fg" },
                                         "width": "fill"
                                       }
@@ -450,7 +450,7 @@
                                     "style": {
                                       "border-radius": "3.5mm",
                                       "while": [
-                                        { "$": "npb.vheld", "eq": 1, "background-opacity": 95 }
+                                        { "state": "{npb.vheld == 1}", "background-opacity": 95 }
                                       ]
                                     },
                                     "drag": {
@@ -466,8 +466,8 @@
                                         "at": [50, 50],
                                         "points": [
                                           [0, 0],
-                                          [{ "expr": "npb.vol" }, 0],
-                                          [{ "expr": "npb.vol" }, 100],
+                                          ["{npb.vol}", 0],
+                                          ["{npb.vol}", 100],
                                           [0, 100]
                                         ],
                                         "style": { "fill-color": "fg" }
@@ -479,7 +479,7 @@
                                         "tint": "fg",
                                         "at": [12, 50],
                                         "style": {
-                                          "while": [{ "expr": "npb.vol > 20", "tint": "bg" }]
+                                          "while": [{ "state": "{npb.vol > 20}", "tint": "bg" }]
                                         }
                                       }
                                     ]

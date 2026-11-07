@@ -90,7 +90,7 @@
                   {
                     "type": "label",
                     "class": "c_cool",
-                    "text": { "$": "outside_txt" },
+                    "text": "{outside_txt}",
                     "reserve": "-88.8°",
                     "text-align": "end"
                   }
@@ -106,7 +106,7 @@
                   {
                     "type": "label",
                     "class": "cap",
-                    "text": { "$": "inside_txt" },
+                    "text": "{inside_txt}",
                     "reserve": "88.8°",
                     "text-align": "end"
                   }
@@ -118,7 +118,7 @@
                 }
               },
               { "type": "spacer" },
-              { "type": "label", "class": "cap", "text": { "$": "time_txt" } }
+              { "type": "label", "class": "cap", "text": "{time_txt}" }
             ]
           },
           {
@@ -143,29 +143,14 @@
                             "type": "label",
                             "class": [
                               "headline",
-                              {
-                                "$": "mode",
-                                "eq": 2,
-                                "then": "c_cool",
-                                "else": {
-                                  "$": "mode",
-                                  "eq": 1,
-                                  "then": "c_heat",
-                                  "else": {
-                                    "$": "mode",
-                                    "eq": 3,
-                                    "then": "c_accent",
-                                    "else": "c_fg"
-                                  }
-                                }
-                              }
+                              "{mode == 2 ? 'c_cool' : (mode == 1 ? 'c_heat' : (mode == 3 ? 'c_accent' : 'c_fg'))}"
                             ],
-                            "text": { "$": "mode_txt" }
+                            "text": "{mode_txt}"
                           },
                           {
                             "type": "label",
                             "class": "cap",
-                            "text": { "$": "elapsed_txt" },
+                            "text": "{elapsed_txt}",
                             "when": { "compact": { "hidden": true } }
                           }
                         ]
@@ -184,18 +169,14 @@
                             "gap": "0.6mm",
                             "align": "center",
                             "children": [
-                              {
-                                "type": "label",
-                                "class": "title_lbl",
-                                "text": { "$": "kw_in_txt" }
-                              },
+                              { "type": "label", "class": "title_lbl", "text": "{kw_in_txt}" },
                               { "type": "label", "class": "cap", "text": "kW" }
                             ]
                           },
                           {
                             "type": "label",
                             "class": "cap",
-                            "text": { "$": "kw_out_txt" },
+                            "text": "{kw_out_txt}",
                             "when": {
                               "compact": { "hidden": true },
                               "regular": { "hidden": true },
@@ -220,9 +201,9 @@
                             "gap": "0.6mm",
                             "children": [
                               { "type": "label", "class": "cap", "text": "target" },
-                              { "type": "label", "class": "cap", "text": { "$": "target_txt" } },
+                              { "type": "label", "class": "cap", "text": "{target_txt}" },
                               { "type": "label", "class": "cap", "text": "· dT" },
-                              { "type": "label", "class": "cap", "text": { "$": "dt_txt" } }
+                              { "type": "label", "class": "cap", "text": "{dt_txt}" }
                             ],
                             "when": { "compact": { "hidden": true } }
                           }
@@ -242,11 +223,8 @@
                           },
                           {
                             "type": "label",
-                            "class": [
-                              "rowvalue",
-                              { "$": "flow_temp", "eq": 1, "then": "c_heat", "else": "c_cool" }
-                            ],
-                            "text": { "$": "flow_txt" }
+                            "class": ["rowvalue", "{flow_temp == 1 ? 'c_heat' : 'c_cool'}"],
+                            "text": "{flow_txt}"
                           }
                         ]
                       },
@@ -264,11 +242,8 @@
                           },
                           {
                             "type": "label",
-                            "class": [
-                              "rowvalue",
-                              { "$": "return_temp", "eq": 1, "then": "c_heat", "else": "c_cool" }
-                            ],
-                            "text": { "$": "return_txt" }
+                            "class": ["rowvalue", "{return_temp == 1 ? 'c_heat' : 'c_cool'}"],
+                            "text": "{return_txt}"
                           }
                         ]
                       },
@@ -299,7 +274,7 @@
                         "id": "boost_on",
                         "class": ["ctrl", "ctrl_primary"],
                         "text": "Boost water",
-                        "hidden": { "$": "boost_active", "eq": 1 },
+                        "hidden": "{boost_active == 1}",
                         "on": { "tap": { "emit": "boost.on" } },
                         "width": "fill",
                         "grow": 1
@@ -309,7 +284,7 @@
                         "id": "boost_off",
                         "class": ["ctrl", "ctrl_primary", "boosting"],
                         "text": "Cancel boost",
-                        "hidden": { "$": "boost_active", "eq": 0 },
+                        "hidden": "{boost_active == 0}",
                         "on": { "tap": { "emit": "boost.off" } },
                         "width": "fill",
                         "grow": 1
@@ -342,7 +317,7 @@
                         "width": "18mm",
                         "hidden": true,
                         "when": { "regular": { "hidden": false }, "wide": { "hidden": false } },
-                        "text": { "$": "setpoint_txt" },
+                        "text": "{setpoint_txt}",
                         "on": { "tap": { "emit": "setpoint" } }
                       },
                       {
@@ -375,7 +350,7 @@
                         "children": [
                           { "type": "label", "class": "cap", "text": "weather curve" },
                           { "type": "spacer" },
-                          { "type": "label", "class": "cap", "text": { "$": "curve_caption_txt" } }
+                          { "type": "label", "class": "cap", "text": "{curve_note_txt}" }
                         ]
                       },
                       {
@@ -397,8 +372,8 @@
                         "type": "row",
                         "justify": "space-between",
                         "children": [
-                          { "type": "label", "class": "cap", "text": { "$": "wants_txt" } },
-                          { "type": "label", "class": "c_heat", "text": { "$": "running_txt" } }
+                          { "type": "label", "class": "cap", "text": "{wants_txt}" },
+                          { "type": "label", "class": "c_heat", "text": "{running_txt}" }
                         ]
                       }
                     ]
@@ -415,7 +390,7 @@
                         "children": [
                           { "type": "label", "class": "cap", "text": "heat out per kW in" },
                           { "type": "spacer" },
-                          { "type": "label", "class": "cap", "text": { "$": "cop_today_txt" } }
+                          { "type": "label", "class": "cap", "text": "{cop_today_txt}" }
                         ]
                       },
                       {
@@ -431,7 +406,7 @@
                           },
                           {
                             "type": "label",
-                            "text": { "$": "cop_txt" },
+                            "text": "{cop_txt}",
                             "style": {
                               "font": "label",
                               "color": "ok",
@@ -450,7 +425,7 @@
                           {
                             "type": "label",
                             "class": "cap",
-                            "text": { "$": "cop_today_txt" },
+                            "text": "{cop_today_txt}",
                             "when": { "wide": { "hidden": true } }
                           }
                         ]
@@ -483,7 +458,7 @@
             "children": [
               { "type": "label", "class": "cap", "text": "the last 24 hours" },
               { "type": "spacer" },
-              { "type": "label", "class": "cap", "text": { "$": "daysum_txt" } }
+              { "type": "label", "class": "cap", "text": "{daysum_txt}" }
             ]
           }
         ]
@@ -510,17 +485,7 @@
                   {
                     "type": "arc",
                     "id": "flow_ring",
-                    "class": {
-                      "$": "mode",
-                      "eq": 2,
-                      "then": "a_cool",
-                      "else": {
-                        "$": "mode",
-                        "eq": 1,
-                        "then": "a_heat",
-                        "else": { "$": "mode", "eq": 3, "then": "a_accent", "else": "a_muted" }
-                      }
-                    },
+                    "class": "{mode == 2 ? 'a_cool' : (mode == 1 ? 'a_heat' : (mode == 3 ? 'a_accent' : 'a_muted'))}",
                     "style": {
                       "track-color": "surface-3",
                       "arc-width": "2.4mm",
@@ -546,7 +511,7 @@
                           "arc-knob": false
                         },
                         "value": { "$": "defrost_pct", "min": 0, "max": 100 },
-                        "hidden": { "$": "mode", "ne": 2 }
+                        "hidden": "{mode != 2}"
                       }
                     ]
                   },
@@ -581,37 +546,27 @@
                 "type": "label",
                 "class": [
                   "headline",
-                  {
-                    "$": "mode",
-                    "eq": 2,
-                    "then": "c_cool",
-                    "else": {
-                      "$": "mode",
-                      "eq": 1,
-                      "then": "c_heat",
-                      "else": { "$": "mode", "eq": 3, "then": "c_accent", "else": "c_fg" }
-                    }
-                  }
+                  "{mode == 2 ? 'c_cool' : (mode == 1 ? 'c_heat' : (mode == 3 ? 'c_accent' : 'c_fg'))}"
                 ],
-                "text": { "$": "mode_txt" }
+                "text": "{mode_txt}"
               },
               {
                 "type": "label",
                 "class": "cap",
                 "max-lines": 2,
                 "text-align": "center",
-                "text": { "$": "state_sub_txt" }
+                "text": "{state_sub_txt}"
               },
               {
                 "type": "label",
                 "style": { "font": "label", "color": "fg" },
-                "text": { "$": "state_time_txt" }
+                "text": "{state_time_txt}"
               },
               {
                 "type": "label",
                 "class": "cap",
-                "text": { "$": "state_note_txt" },
-                "hidden": { "$": "mode", "ne": 2 }
+                "text": "{state_note_txt}",
+                "hidden": "{mode != 2}"
               },
               {
                 "type": "row",
@@ -627,8 +582,8 @@
                       { "type": "label", "class": "cap", "text": "flow" },
                       {
                         "type": "label",
-                        "class": { "$": "flow_temp", "eq": 1, "then": "c_heat", "else": "c_cool" },
-                        "text": { "$": "flow_txt" }
+                        "class": "{flow_temp == 1 ? 'c_heat' : 'c_cool'}",
+                        "text": "{flow_txt}"
                       }
                     ]
                   },
@@ -641,13 +596,8 @@
                       { "type": "label", "class": "cap", "text": "return" },
                       {
                         "type": "label",
-                        "class": {
-                          "$": "return_temp",
-                          "eq": 1,
-                          "then": "c_heat",
-                          "else": "c_cool"
-                        },
-                        "text": { "$": "return_txt" }
+                        "class": "{return_temp == 1 ? 'c_heat' : 'c_cool'}",
+                        "text": "{return_txt}"
                       }
                     ]
                   },
@@ -658,7 +608,7 @@
                     "height": "hug",
                     "children": [
                       { "type": "label", "class": "cap", "text": "today" },
-                      { "type": "label", "text": { "$": "today_txt" }, "style": { "color": "ok" } }
+                      { "type": "label", "text": "{today_txt}", "style": { "color": "ok" } }
                     ]
                   }
                 ]
@@ -668,7 +618,7 @@
                 "id": "boost_round_on",
                 "class": ["ctrl", "ctrl_primary"],
                 "text": "Boost water",
-                "hidden": { "$": "boost_active", "eq": 1 },
+                "hidden": "{boost_active == 1}",
                 "on": { "tap": { "emit": "boost.on" } },
                 "width": "hug",
                 "min-width": "26mm"
@@ -678,7 +628,7 @@
                 "id": "boost_round_off",
                 "class": ["ctrl", "ctrl_primary", "boosting"],
                 "text": "Cancel boost",
-                "hidden": { "$": "boost_active", "eq": 0 },
+                "hidden": "{boost_active == 0}",
                 "on": { "tap": { "emit": "boost.off" } },
                 "width": "hug",
                 "min-width": "26mm"

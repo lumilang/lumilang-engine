@@ -9,9 +9,7 @@
    {
     "type": "box",
     "id": "b",
-    "width": {
-     "$": "w"
-    },
+    "width": "{w}",
     "height": "10mm"
    },
    {

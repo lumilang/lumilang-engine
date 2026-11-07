@@ -8,7 +8,7 @@ timer.
 ## What this demonstrates
 
 - **A step computed on the panel.** A stepper's `+` is
-  `{"set": {"v": {"expr": "clamp(v + step, lo, hi)"}}, "emit": "set"}`:
+  `{"set": {"v": "{clamp(v + step, lo, hi)}"}, "emit": "set"}`:
   `lo`, `hi` and `step` are the instance's parameters, `v` its own key, so
   the thermostat steps by 0.5 °C and stops at 30.
 - **A chooser over a list the server sent.** `ctl_select`'s keys step `sel`

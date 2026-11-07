@@ -144,37 +144,15 @@ const lumilang_icon_store_t lumilang_icons_ram = {
 
 static const lumilang_icon_store_t *s_icons = &lumilang_icons_ram;
 
-/* `{"expr": S}` under `at` with S a number or arithmetic on numbers: set with the icons, before any document is read. */
-/* @cost O(len) per call; len <= 200 (expr.maxLength) */
-static bool plain_decimal(const char *src, unsigned len)
-{
-    unsigned i = 0, dots = 0;
-    while (i < len && ((src[i] >= '0' && src[i] <= '9') || (src[i] == '.' && !dots++))) i++;
-    return i == len && dots && len < 24 && src[0] != '.' && src[len - 1] != '.';   /* lumiv_dbl() reads 31 characters */
-}
-
-/* @cost O(len) per call; as plain_decimal */
-static int fold_at_expr(const char *src, unsigned len, int32_t *iv)
-{
-    if (plain_decimal(src, len)) return 2;
-    double v;   /* parsed on the transport's task: lumiexpr_compile() would touch the UI task's shared tables */
-    if (!lumiexpr_constant(src, len, &v) || !(v > -2147483648.0 && v < 2147483647.0 && v == (double) (int32_t) v)) return 0;
-    *iv = (int32_t) v;
-    return 1;
-}
-
 void lumilang_icons_set(const lumilang_icon_store_t *s)
 {
     s_icons = s ? s : &lumilang_icons_ram;
-    luminode_fold = fold_at_expr;
     luminode_pack_points = true;
 }
 
 /* `v`'s picture, held until icon_release(*held); NULL when the store has none. */
-static const lv_image_dsc_t *icon_get(lumiv_t v, lumilang_icon_t *held)
+static const lv_image_dsc_t *icon_get(const char *key, unsigned len, lumilang_icon_t *held)
 {
-    unsigned len = 0;
-    const char *key = lumiv_is_str(v) ? lumiv_span(v, &len) : NULL;
     *held = 0;
     return key && s_icons->get ? s_icons->get(key, len, held) : NULL;
 }
@@ -184,11 +162,11 @@ static void icon_release(lumilang_icon_t h)
     if (h && s_icons->release) s_icons->release(h);
 }
 
-/* The icon `v` names where nothing need hold it, or NULL - not logged. A fade lands only these. */
-static const lv_image_dsc_t *image_icon_static(lumiv_t v)
+/* The icon `key` names where nothing need hold it, or NULL - not logged. A fade lands only these. */
+static const lv_image_dsc_t *image_icon_static(const char *key, unsigned len)
 {
     lumilang_icon_t held;
-    const lv_image_dsc_t *pic = icon_get(v, &held);
+    const lv_image_dsc_t *pic = icon_get(key, len, &held);
     if (!held) return pic;
     icon_release(held);
     return NULL;

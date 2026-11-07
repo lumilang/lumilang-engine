@@ -16,6 +16,7 @@ from pathlib import Path
 
 from _common import main
 from _house import tidy
+from _values import Pick, pick  # noqa: E402
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 from theme import apca, unhex  # noqa: E402  lumilang/theme.py: the model lumilang-lsp's grading mirrors
@@ -122,8 +123,12 @@ def _plain(c):
     return [c] if isinstance(c, str) else [x for x in c if isinstance(x, str)] if isinstance(c, list) else []
 
 
+def _arm(pick_, arm):
+    return pick_.then if arm == "then" else pick_.other
+
+
 def _conds(c):
-    return [x for x in (c if isinstance(c, list) else [c]) if isinstance(x, dict)]
+    return [x for x in (c if isinstance(c, list) else [c]) if isinstance(x, Pick)]
 
 
 def _styled(classes, node, key):
@@ -139,7 +144,7 @@ def _styled(classes, node, key):
 
 def _branch(classes, node, key):
     """The class names a node's conditions pick between that set `key`."""
-    return [n for c in _conds(node.get("class")) for n in (c.get("then"), c.get("else"))
+    return [n for c in _conds(node.get("class")) for n in (c.then, c.other)
             if isinstance(n, str) and isinstance((classes.get(n) or {}).get(key), str)]
 
 
@@ -193,7 +198,7 @@ def _chain(parents):
 
 
 def _same(a, b):
-    return {k: v for k, v in a.items() if k not in ("then", "else")} == {k: v for k, v in b.items() if k not in ("then", "else")}
+    return a.cond == b.cond
 
 
 def _grounds(classes, plate):
@@ -209,7 +214,7 @@ def _grounds(classes, plate):
     for c in _conds(plate.get("class")):
         pair = {}
         for arm in ("then", "else"):
-            name = c.get(arm)
+            name = _arm(c, arm)
             if isinstance(name, str) and isinstance((classes.get(name) or {}).get(key), str):
                 classes[name][key] = _hex(classes[name][key]); pair[arm] = (classes[name], key)
         if pair:
@@ -239,25 +244,21 @@ def _list(c):
     return c if isinstance(c, list) else [] if c is None else [c]
 
 
-def _cond_of(c):
-    return {k: v for k, v in c.items() if k not in ("then", "else")}
-
-
 def _colour_conds(classes, node):
     return [c for c in _conds(node.get("class")) if any(
-        isinstance((classes.get(c.get(a)) or {}).get("color"), str) for a in ("then", "else"))]
+        isinstance((classes.get(_arm(c, a)) or {}).get("color"), str) for a in ("then", "else"))]
 
 
 def _paint(classes, plate, paint):
     """Lay the sampled paint on a plate: one colour, or two a condition picks between as the art's own does."""
-    if not isinstance(paint, dict):
+    if not isinstance(paint, Pick):
         plate.setdefault("style", {})["background-color"] = paint
         return
     arms = {}
     for arm in ("then", "else"):
-        arms[arm] = f"lcg_{paint[arm][1:]}"
-        classes[arms[arm]] = {"background-color": paint[arm]}
-    plate["class"] = [*_plain(plate.get("class")), arms["else"], {**_cond_of(paint), **arms}]
+        arms[arm] = f"lcg_{_arm(paint, arm)[1:]}"
+        classes[arms[arm]] = {"background-color": _arm(paint, arm)}
+    plate["class"] = [*_plain(plate.get("class")), arms["else"], pick(paint.cond, arms["then"], arms["else"])]
 
 
 def _plate(doc, classes, ground, paths, node, path, parents):
@@ -295,8 +296,8 @@ def _inherit(classes, node, parents):
         classes[f"lci_{hexed[1:]}"] = {"color": hexed}
         return f"lci_{hexed[1:]}"
     node["class"] = [*_plain(node.get("class")), *[
-        {**_cond_of(c), "then": colour_only(c.get("then") if isinstance((classes.get(c.get("then")) or {}).get("color"), str) else None),
-         "else": colour_only(c.get("else") if isinstance((classes.get(c.get("else")) or {}).get("color"), str) else None)}
+        pick(c.cond, *[colour_only(_arm(c, arm) if isinstance((classes.get(_arm(c, arm)) or {}).get("color"), str) else None)
+                       for arm in ("then", "else")])
         for c in conds]]
 
 
@@ -306,11 +307,11 @@ def _fit_conds(classes, node, texts, holders, branches):
     for c in texts:
         match = next((pair for pc, pair in branches if _same(pc, c)), None)
         for arm in ("then", "else"):
-            name = c.get(arm)
+            name = _arm(c, arm)
             if isinstance(name, str) and isinstance((classes.get(name) or {}).get("color"), str):
                 on = [match[arm]] if match and arm in match else holders if match and holders else every
                 classes[name]["color"] = _settle(_hex(classes[name]["color"]), on)
-    base = classes[texts[-1].get("else") or texts[-1]["then"]]["color"]
+    base = classes[texts[-1].other or texts[-1].then]["color"]
     classes[f"lc_{base[1:]}"] = {"color": base}
     node["class"] = [f"lc_{base[1:]}", *_list(node["class"])]
 
@@ -324,7 +325,7 @@ def _mirror(classes, node, holders, branches):
         fit = _settle(colour, [pair[arm]] if arm in pair else holders or list(pair.values()))
         arms[arm] = f"lc_{fit[1:]}"
         classes[arms[arm]] = {"color": fit}
-    node["class"] = [*_plain(node.get("class")), arms["else"], {**_cond_of(cond), **arms}]
+    node["class"] = [*_plain(node.get("class")), arms["else"], pick(cond.cond, arms["then"], arms["else"])]
     (node.get("style") or {}).pop("color", None)
     node.pop("color", None)
 

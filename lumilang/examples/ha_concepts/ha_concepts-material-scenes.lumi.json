@@ -115,7 +115,7 @@
                                 "type": "row",
                                 "id": "cha_c0",
                                 "class": "m_chip",
-                                "checked": { "$": "cha.scene", "eq": 0 },
+                                "checked": "{cha.scene == 0}",
                                 "on": { "tap": { "set": { "cha.scene": 0 }, "emit": "cha.scene" } },
                                 "children": [
                                   {
@@ -128,7 +128,7 @@
                                         { "state": "checked", "tint": "on-accent-container" }
                                       ]
                                     },
-                                    "checked": { "$": "cha.scene", "eq": 0 }
+                                    "checked": "{cha.scene == 0}"
                                   },
                                   {
                                     "type": "label",
@@ -141,7 +141,7 @@
                                 "type": "row",
                                 "id": "cha_c1",
                                 "class": "m_chip",
-                                "checked": { "$": "cha.scene", "eq": 1 },
+                                "checked": "{cha.scene == 1}",
                                 "on": { "tap": { "set": { "cha.scene": 1 }, "emit": "cha.scene" } },
                                 "children": [
                                   {
@@ -154,7 +154,7 @@
                                         { "state": "checked", "tint": "on-accent-container" }
                                       ]
                                     },
-                                    "checked": { "$": "cha.scene", "eq": 1 }
+                                    "checked": "{cha.scene == 1}"
                                   },
                                   {
                                     "type": "label",
@@ -167,7 +167,7 @@
                                 "type": "row",
                                 "id": "cha_c2",
                                 "class": "m_chip",
-                                "checked": { "$": "cha.scene", "eq": 2 },
+                                "checked": "{cha.scene == 2}",
                                 "on": { "tap": { "set": { "cha.scene": 2 }, "emit": "cha.scene" } },
                                 "children": [
                                   {
@@ -180,7 +180,7 @@
                                         { "state": "checked", "tint": "on-accent-container" }
                                       ]
                                     },
-                                    "checked": { "$": "cha.scene", "eq": 2 }
+                                    "checked": "{cha.scene == 2}"
                                   },
                                   { "type": "label", "text": "Away", "style": { "font": "label" } }
                                 ]
@@ -242,7 +242,7 @@
                                 "type": "row",
                                 "id": "chb_c0",
                                 "class": "m_chip",
-                                "checked": { "$": "chb.scene", "eq": 0 },
+                                "checked": "{chb.scene == 0}",
                                 "on": { "tap": { "set": { "chb.scene": 0 }, "emit": "chb.scene" } },
                                 "children": [
                                   {
@@ -255,7 +255,7 @@
                                         { "state": "checked", "tint": "on-accent-container" }
                                       ]
                                     },
-                                    "checked": { "$": "chb.scene", "eq": 0 }
+                                    "checked": "{chb.scene == 0}"
                                   },
                                   {
                                     "type": "label",
@@ -268,7 +268,7 @@
                                 "type": "row",
                                 "id": "chb_c1",
                                 "class": "m_chip",
-                                "checked": { "$": "chb.scene", "eq": 1 },
+                                "checked": "{chb.scene == 1}",
                                 "on": { "tap": { "set": { "chb.scene": 1 }, "emit": "chb.scene" } },
                                 "children": [
                                   {
@@ -281,7 +281,7 @@
                                         { "state": "checked", "tint": "on-accent-container" }
                                       ]
                                     },
-                                    "checked": { "$": "chb.scene", "eq": 1 }
+                                    "checked": "{chb.scene == 1}"
                                   },
                                   {
                                     "type": "label",
@@ -294,7 +294,7 @@
                                 "type": "row",
                                 "id": "chb_c2",
                                 "class": "m_chip",
-                                "checked": { "$": "chb.scene", "eq": 2 },
+                                "checked": "{chb.scene == 2}",
                                 "on": { "tap": { "set": { "chb.scene": 2 }, "emit": "chb.scene" } },
                                 "children": [
                                   {
@@ -307,7 +307,7 @@
                                         { "state": "checked", "tint": "on-accent-container" }
                                       ]
                                     },
-                                    "checked": { "$": "chb.scene", "eq": 2 }
+                                    "checked": "{chb.scene == 2}"
                                   },
                                   { "type": "label", "text": "Away", "style": { "font": "label" } }
                                 ]

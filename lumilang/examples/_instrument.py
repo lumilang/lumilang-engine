@@ -5,6 +5,7 @@ so a round instrument writes every point as `50 + n*min(vh,vw)`: n percent of th
 the centre, on either axis.
 """
 import math
+from _values import Pick, calc  # noqa: E402
 
 M = "min(vh,vw)"   # one percent of the box's shorter side, on either axis
 
@@ -16,7 +17,7 @@ def r2(v):
 def polar(r, ang):
     """A static point r units from the centre at screen angle ang (0 = three o'clock, clockwise)."""
     a = math.radians(ang)
-    return {"x": {"expr": f"50 + {r2(r * math.cos(a))}*{M}"}, "y": {"expr": f"50 + {r2(r * math.sin(a))}*{M}"}}
+    return {"x": calc(f"50 + {r2(r * math.cos(a))}*{M}"), "y": calc(f"50 + {r2(r * math.sin(a))}*{M}")}
 
 
 def ring(r, cls, parts=2):
@@ -31,15 +32,15 @@ def inline_single_use(doc):
     refs = {}
 
     def names(c):
-        if isinstance(c, str):
+        if isinstance(c, Pick):
+            for arm in (c.then, c.other):
+                if arm:
+                    yield from names(arm)
+        elif isinstance(c, str):
             yield c
         elif isinstance(c, list):
             for x in c:
                 yield from names(x)
-        elif isinstance(c, dict):
-            for k in ("then", "else"):
-                if k in c:
-                    yield from names(c[k])
 
     def walk(n, visit):
         if isinstance(n, dict):
@@ -62,7 +63,7 @@ def inline_single_use(doc):
 
 def dial_at(dx, dy):
     """A point dx, dy units from the centre (dy may be an expression)."""
-    return {"x": {"expr": f"50 + {dx}*{M}"}, "y": {"expr": f"50 + ({dy})*{M}"}}
+    return {"x": calc(f"50 + {dx}*{M}"), "y": calc(f"50 + ({dy})*{M}")}
 
 
 def corner_mask(r, qx, qy):
@@ -98,12 +99,12 @@ def attitude_children(hide_far_rungs, r=45, p=1.5):
     aircraft symbol. Rolling right turns the horizon anticlockwise; r is the radius in units of the box's shorter
     side, p units per degree of pitch (1.5: the dial shows +-30 degrees).
     `hide_far_rungs` hides a rung 18 degrees off; a dial a finger pitches leaves them to the masks."""
-    at, turn, horizon_y = dial_at, {"expr": "-roll"}, f"pitch*{p}"
+    at, turn, horizon_y = dial_at, calc("-roll"), f"pitch*{p}"
     ground = {"type": "polygon", "class": "ground", "rotate": turn,
               "points": [at(-80, horizon_y), at(80, horizon_y), at(80, 90), at(-80, 90)]}
     line = {"type": "line", "class": "horizon", "rotate": turn, "points": [at(-80, horizon_y), at(80, horizon_y)]}
     ladder = [{"type": "line", "class": "rung", "rotate": turn,
-               **({"hidden": {"expr": f"abs(pitch - {v}) > 18"}} if hide_far_rungs else {}),
+               **({"hidden": calc(f"abs(pitch - {v}) > 18")} if hide_far_rungs else {}),
                "points": [at(-half, f"(pitch - {v})*{p}"), at(half, f"(pitch - {v})*{p}")]}
               for v in (-20, -15, -10, -5, 5, 10, 15, 20) for half in [11 if v % 10 == 0 else 6]]
     roll_marks = [{"type": "line", "class": "mark" if a % 30 else "mark_major", "rotate": a,

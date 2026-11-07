@@ -8,6 +8,7 @@ sys.path.append(dirname(dirname(realpath(__file__))))
 import _art  # noqa: E402
 import _vox as vox  # noqa: E402
 from _vox import Box, S, P, pc, r2  # noqa: E402
+from _values import Pick, calc, pick, read  # noqa: E402
 
 
 
@@ -107,7 +108,7 @@ def add(b):
 
 def vq(view, cls):
     """A deco class in its own view, a quiet grey in the other."""
-    return [cls, {"$": "view", "ne": view, "then": "q_r"}]
+    return [cls, pick(read("view", ne=view), "q_r")]
 
 GX, GY = 25.0, 15.0
 # the floating chunk: grass skin, dirt, stone, with a few blocks hanging below
@@ -143,13 +144,13 @@ def window(b, f, a0, a1, v0, v1, zone=None):
     In the heat view a zone's windows glow while that zone heats."""
     g = "glass" if f == "l" else "glass_r"
     w = "warm" if f == "l" else "warm_r"
-    cls = g if zone is None else [g, {"$": f"{zone}_on", "eq": 1, "then": w}, {"$": "view", "eq": 0, "then": g}]
+    cls = g if zone is None else [g, pick(read(f"{zone}_on", eq=1), w), pick(read("view", eq=0), g)]
     b.decos.append({"type": "polygon", "points": P(vox.on_face(b.b, f, a0, a1, v0, v1)), "class": cls})
     m = vox.face_map(b.b, f)
     d = 0.22
     L = [m(a0, v1), m(a1, v1), m(a1, v1 - d), m(a0 + d, v1 - d), m(a0 + d, v0), m(a0, v0)]
     b.decos.append({"type": "polygon", "points": P(L), "class": "recess" if zone is None else
-                    ["recess", {"$": f"{zone}_on", "eq": 1, "then": "recess_w"}, {"$": "view", "eq": 0, "then": "recess"}]})
+                    ["recess", pick(read(f"{zone}_on", eq=1), "recess_w"), pick(read("view", eq=0), "recess")]})
     am = (a0 + a1) / 2
     b.deco_line([m(am, v1 - d), m(am, v0)], "seam_wr" if f == "r" else "seam_w")
 
@@ -217,7 +218,7 @@ WB.deco_poly(vox.on_face(WB.b, "l", 20.75, 21.1, 1.6, 1.9, 0.01), vq(0, "led"))
 WB.deco_poly(vox.on_face(WB.b, "l", 20.8, 21.05, 1.05, 1.3, 0.01), "dark")
 
 # the car, nose into the garage (hidden when ev_present = 0)
-CAR_H = {"$": "ev_present", "eq": 0}
+CAR_H = read("ev_present", eq=0)
 CX0, CX1, CY0, CY1 = 16.3, 20.0, 8.4, 13.4
 car = []
 for wx in (CX0 - 0.15, CX1 - 0.75):
@@ -305,7 +306,7 @@ for b in boxes:
 gpoly([(CX0, CY1, 0), (CX1, CY1, 0), (CX1 + 0.2, CY1 + 0.3, 0), (CX0 + 0.15, CY1 + 0.3, 0)], "ao", CAR_H)
 bay_pts = [(CX0 - 0.2, CY0 - 0.2, 0), (CX1 + 0.2, CY0 - 0.2, 0), (CX1 + 0.2, CY1 + 0.2, 0), (CX0 - 0.2, CY1 + 0.2, 0),
            (CX0 - 0.2, CY0 - 0.2, 0)]
-bay = {"type": "line", "points": P(bay_pts), "class": "bay", "hidden": {"$": "ev_present", "eq": 1}}
+bay = {"type": "line", "points": P(bay_pts), "class": "bay", "hidden": read("ev_present", eq=1)}
 for (fx, fy, c) in [(1.9, 11.4, "flower"), (23.4, 13.6, "flower2"), (24.0, 14.2, "flower"), (23.6, 7.0, "flower2"),
                     (4.6, 13.6, "flower"), (8.6, 13.2, "flower2")]:
     add(Box(fx, fy, 0, fx + 0.35, fy + 0.35, 0.35, c, name="flower"))
@@ -337,7 +338,7 @@ def trim3(path, cells, end=True):
 def size_expr(key, base, axis):
     w, h = vox.cube_box_pct(base)
     v = w if axis == "w" else h
-    return {"expr": f"({r2(v)} + {r2(v * 0.45)} * ({key} >= 2) + {r2(v * 0.45)} * ({key} >= 6)) * 1%"}
+    return calc(f"({r2(v)} + {r2(v * 0.45)} * ({key} >= 2) + {r2(v * 0.45)} * ({key} >= 6)) * 1%")
 
 def pos_expr(pts, fr, g):
     """Piecewise-linear position along screen points `pts` (percent) at fraction g."""
@@ -349,7 +350,7 @@ def pos_expr(pts, fr, g):
             if abs(d) < 0.01: continue
             w = fr[i + 1] - fr[i]
             e += f" + {d} * clamp(({g} - {round(fr[i], 3)}) / {round(w, 3)}, 0, 1)"
-        out.append({"expr": e})
+        out.append(calc(e))
     return {"x": out[0], "y": out[1]}
 
 def arrow3(tip, frm, n, cls_side, cls_top, hidden, L=1.05, hw=0.7, th=0.25):
@@ -370,7 +371,7 @@ def arrow3(tip, frm, n, cls_side, cls_top, hidden, L=1.05, hw=0.7, th=0.25):
 def flow_rails(path, key, kind):
     """The cable: three weights by power."""
     return [{"type": "line", "points": P(path), "class": f"rail_{kind}", "style": {"stroke-width": width},
-             "hidden": {"expr": hidden}}
+             "hidden": calc(hidden)}
             for width, hidden in ((2, f"{key} >= 2"), (3, f"({key} < 2) + ({key} >= 6)"), (5, f"{key} < 6"))]
 
 def cube_at(start, end, phase, forward_expression):
@@ -379,9 +380,9 @@ def cube_at(start, end, phase, forward_expression):
     for axis, name in ((0, "x"), (1, "y")):
         delta = r2(end[axis] - start[axis])
         if forward_expression is None:
-            at[name] = {"expr": f"{start[axis]} + {delta} * {phase}"} if abs(delta) >= 0.01 else start[axis]
+            at[name] = calc(f"{start[axis]} + {delta} * {phase}") if abs(delta) >= 0.01 else start[axis]
         else:
-            at[name] = ({"expr": f"{start[axis]} + {delta} * (1 - {forward_expression}) + {delta} * (2 * {forward_expression} - 1) * {phase}"}
+            at[name] = (calc(f"{start[axis]} + {delta} * (1 - {forward_expression}) + {delta} * (2 * {forward_expression} - 1) * {phase}")
                         if abs(delta) >= 0.01 else start[axis])
     return at
 
@@ -416,7 +417,7 @@ def flow(fid, path, key, kind, gate, normals, fwd=None, back=None, dirx=None, ba
     if back is not None:
         children += arrow3(path[0], path[1], normals[0], f"hd_{kind}", f"hdc_{kind}", back)
     groups = [children[start:start + _art.SHAPES_MAX] for start in range(0, len(children), _art.SHAPES_MAX)]
-    return [shapes(f"{fid}{index}" if index else fid, group, {"expr": gate}) for index, group in enumerate(groups)]
+    return [shapes(f"{fid}{index}" if index else fid, group, calc(gate)) for index, group in enumerate(groups)]
 
 def shapes(sid, ch, hidden=None):
     n = {"type": "shapes", "id": sid, "width": "100%", "height": "100%", "at": [50, 50], "children": ch}
@@ -454,23 +455,23 @@ P_DHW = [(3.35, HPY1 + 0.05, 0.4), (3.35, 14.35, 0.05), ((TX0 + TX1) / 2, 14.35,
 G = lambda key: f"{key} < 0.05"
 ev_gate = "ev_present * ev_plugged * ev_kw < 0.05"
 E_FLOWS = (
-    flow("f_pv", P_PV, "pv_kw", "e", G("pv_kw"), (NX, NX), fwd={"$": "view", "ne": 0})
-    + flow("f_home", P_HOME, "home_kw", "e", G("home_kw"), (NY, NY), fwd={"$": "view", "ne": 0})
-    + flow("f_bat", P_BAT, "bat_kw", "e", G("bat_kw"), (NX, NX), fwd={"$": "bat_dir", "ne": 1},
-           back={"$": "bat_dir", "eq": 1}, dirx="(bat_dir > 0)")
-    + flow("f_ev", P_EV, "ev_kw", "e", ev_gate, (NY, NY), fwd={"$": "view", "ne": 0})
-    + flow("f_cord", P_CORD, "ev_kw", "e", ev_gate, (NY, NX), fwd={"$": "view", "ne": 0})
-    + flow("f_grid", P_GRID, "grid_kw", "e", G("grid_kw"), (NY, NY), fwd={"$": "grid_dir", "ne": 1},
-           back={"$": "grid_dir", "eq": 1}, dirx="(grid_dir > 0)")
+    flow("f_pv", P_PV, "pv_kw", "e", G("pv_kw"), (NX, NX), fwd=read("view", ne=0))
+    + flow("f_home", P_HOME, "home_kw", "e", G("home_kw"), (NY, NY), fwd=read("view", ne=0))
+    + flow("f_bat", P_BAT, "bat_kw", "e", G("bat_kw"), (NX, NX), fwd=read("bat_dir", ne=1),
+           back=read("bat_dir", eq=1), dirx="(bat_dir > 0)")
+    + flow("f_ev", P_EV, "ev_kw", "e", ev_gate, (NY, NY), fwd=read("view", ne=0))
+    + flow("f_cord", P_CORD, "ev_kw", "e", ev_gate, (NY, NX), fwd=read("view", ne=0))
+    + flow("f_grid", P_GRID, "grid_kw", "e", G("grid_kw"), (NY, NY), fwd=read("grid_dir", ne=1),
+           back=read("grid_dir", eq=1), dirx="(grid_dir > 0)")
 )
 H_FLOWS = (
-    flow("f_z1", P_Z1, "hp_kw", "h", "hp_on * z1_on < 1", (NZ, NZ), fwd={"$": "view", "ne": 1})
-    + flow("f_z2", P_Z2, "hp_kw", "h", "hp_on * z2_on < 1", (NZ, NY), fwd={"$": "view", "ne": 1})
-    + flow("f_dhw", P_DHW, "hp_kw", "h", "hp_on * dhw_on < 1", (NY, NZ), fwd={"$": "view", "ne": 1})
+    flow("f_z1", P_Z1, "hp_kw", "h", "hp_on * z1_on < 1", (NZ, NZ), fwd=read("view", ne=1))
+    + flow("f_z2", P_Z2, "hp_kw", "h", "hp_on * z2_on < 1", (NZ, NY), fwd=read("view", ne=1))
+    + flow("f_dhw", P_DHW, "hp_kw", "h", "hp_on * dhw_on < 1", (NY, NZ), fwd=read("view", ne=1))
 )
 # static cords that exist whatever the power: the plugged-in cable
 CORD_STATIC = shapes("cord", [{"type": "line", "points": P(P_CORD), "class": "cable"}],
-                     {"expr": "ev_present * ev_plugged < 1"})
+                     calc("ev_present * ev_plugged < 1"))
 WIRE_STATIC = shapes("wire", [{"type": "line", "points": P(P_GRID), "class": "wire"}])
 
 C.update({
@@ -532,7 +533,7 @@ def _rows(rows, sh):
 SH_E, SH_H = [], []
 
 def _cap_w(t):
-    if isinstance(t, dict): return max(_cap_w(t["then"]), _cap_w(t["else"]))
+    if isinstance(t, Pick): return max(_cap_w(t.then), _cap_w(t.other))
     return round(5.7 * len(t) + 2)
 
 def _size(rows):
@@ -594,29 +595,29 @@ READ_E = (
     + card("r_home", 154, 236, [("v", "home", num("home_kw", 0, 99.9), "kW"), ("c", "Home")])
     + card("r_inv", 228, 214, [("v", "inv", num("inv_kw", 0, 99.9), "kW"), ("c", "Inverter")])
     + card("r_bat", 372, 92, [("v", "batp", num("bat_pct", 0, 100, 1), "%"), ("v", "batk", num("bat_kw", 0, 99.9), "kW"),
-                              ("c", {"$": "bat_dir", "eq": 1, "then": "Battery charging", "else": "Battery discharging"}, "batst")])
+                              ("c", pick(read("bat_dir", eq=1), "Battery charging", "Battery discharging"), "batst")])
     + card("r_ev", 340, 290, [
-        ("v", "evkw", num("ev_kw", 0, 22), "kW", {"expr": ev_chg}),
+        ("v", "evkw", num("ev_kw", 0, 22), "kW", calc(ev_chg)),
         ("v", "evsoc", num("ev_soc", 0, 100, 1), "%"),
-        ("c", "Car charging", "ev_chg", {"expr": ev_chg}),
-        ("c", "Car plugged in", "ev_idle", {"expr": "ev_present * ev_plugged * (ev_kw < 0.05) < 1"}),
-        ("c", "Car not plugged in", "ev_unpl", {"expr": "ev_present * (ev_plugged < 1) < 1"})],
-        {"$": "ev_present", "eq": 0}, size=(120, 56))
-    + card("r_nocar", *[round(c) for c in S((CX0 + CX1) / 2, (CY0 + CY1) / 2, 0)], [("c", "No car")], {"$": "ev_present", "eq": 1})
+        ("c", "Car charging", "ev_chg", calc(ev_chg)),
+        ("c", "Car plugged in", "ev_idle", calc("ev_present * ev_plugged * (ev_kw < 0.05) < 1")),
+        ("c", "Car not plugged in", "ev_unpl", calc("ev_present * (ev_plugged < 1) < 1"))],
+        read("ev_present", eq=0), size=(120, 56))
+    + card("r_nocar", *[round(c) for c in S((CX0 + CX1) / 2, (CY0 + CY1) / 2, 0)], [("c", "No car")], read("ev_present", eq=1))
 )
 LEAD_E = (leaders([((160, 84), AN["pv"]), ((104, 118), AN["pole"]), ((166, 222), AN["door"]),
                     ((246, 202), AN["inv"]), ((350, 112), AN["bat"])])
-          + leaders([((306, 262), AN["car"])], {"$": "ev_present", "eq": 0}))
+          + leaders([((306, 262), AN["car"])], read("ev_present", eq=0)))
 
 READ_H = (
     card("r_hp", 70, 236, [("v", "hp", num("hp_kw", 0, 99.9), "kW"),
-                           ("c", {"$": "hp_on", "eq": 1, "then": "Heat pump on", "else": "Heat pump off"}, "hpst")], sh=SH_H)
+                           ("c", pick(read("hp_on", eq=1), "Heat pump on", "Heat pump off"), "hpst")], sh=SH_H)
     + card("r_z2", 120, 76, [("c", "Zone 2 upstairs"), ("v", "z2sp", num("z2_sp", 5, 35), "°C set"),
-                             ("c", {"$": "z2_on", "eq": 1, "then": "heating", "else": "idle"}, "z2st")], sh=SH_H)
+                             ("c", pick(read("z2_on", eq=1), "heating", "idle"), "z2st")], sh=SH_H)
     + card("r_z1", 196, 266, [("c", "Zone 1 ground floor"), ("v", "z1sp", num("z1_sp", 5, 35), "°C set"),
-                             ("c", {"$": "z1_on", "eq": 1, "then": "heating", "else": "idle"}, "z1st")], sh=SH_H)
+                             ("c", pick(read("z1_on", eq=1), "heating", "idle"), "z1st")], sh=SH_H)
     + card("r_dhw", 62, 150, [("v", "dhw", num("dhw_t", 0, 99, 1), "°C"),
-                               ("c", {"$": "dhw_on", "eq": 1, "then": "Hot water heating", "else": "Hot water"}, "dhwst")], sh=SH_H)
+                               ("c", pick(read("dhw_on", eq=1), "Hot water heating", "Hot water"), "dhwst")], sh=SH_H)
 )
 LEAD_H = leaders([((100, 228), AN["hp"]), ((150, 92), AN["z2"]), ((214, 240), AN["z1"]), ((96, 152), AN["tank"])])
 
@@ -624,12 +625,12 @@ LEAD_H = leaders([((100, 228), AN["hp"]), ((150, 92), AN["z2"]), ((214, 240), AN
 def tab(tid, cx, w, text, v):
     sel = "(view < 0.5)" if v == 0 else "(view > 0.5)"
     return {"type": "box", "id": tid, "at": pct_xy(cx, 25), "width": w, "height": "7mm", "padding": 0,
-            "class": ["tab", {"$": "view", "eq": v, "then": "tab_on"}],
+            "class": ["tab", pick(read("view", eq=v), "tab_on")],
             "on": {"tap": {"set": {"view": v}}},
-            "children": [{"type": "box", "at": {"x": 50, "y": {"expr": f"44 + 6 * {sel}"}}, "width": "100%",
-                          "height": "86%", "padding": 0, "class": ["tabf", {"$": "view", "eq": v, "then": "tabf_on"}],
+            "children": [{"type": "box", "at": {"x": 50, "y": calc(f"44 + 6 * {sel}")}, "width": "100%",
+                          "height": "86%", "padding": 0, "class": ["tabf", pick(read("view", eq=v), "tabf_on")],
                           "children": [{"type": "label", "at": [50, 50], "text": text,
-                                        "class": ["tabt", {"$": "view", "eq": v, "then": "tabt_on"}]}]}]}
+                                        "class": ["tabt", pick(read("view", eq=v), "tabt_on")]}]}]}
 
 def block(bid, cx, w, face, side, children, sh, face_pick=None, side_pick=None, **kw):
     """A header block; its darker extrusion 4 px below is a box child of the view's shapes group."""
@@ -641,13 +642,13 @@ def block(bid, cx, w, face, side, children, sh, face_pick=None, side_pick=None, 
 
 HERO_E = block("hero_e", 346, 260, "hero_ok", "hero_ok_s", [
     {"type": "col", "gap": 0, "width": 116, "padding": 4, "_keep_pad": True, "children": [
-        {"type": "label", "id": "hero_word", "class": "htit", "text": {"$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting"}},
-        {"type": "label", "id": "hero_sub", "class": "hcap", "text": {"$": "grid_dir", "eq": 1, "then": "from the grid", "else": "to the grid"}}]},
+        {"type": "label", "id": "hero_word", "class": "htit", "text": pick(read("grid_dir", eq=1), "Importing", "Exporting")},
+        {"type": "label", "id": "hero_sub", "class": "hcap", "text": pick(read("grid_dir", eq=1), "from the grid", "to the grid")}]},
     {"type": "row", "gap": "0.8mm", "align": "end", "children": [
         {"type": "label", "id": "grid", "class": "hnum", "text": num("grid_kw", 0, 99.9), "text-align": "end"},
         {"type": "label", "class": "htit", "text": "kW"}], "width": 140}],
-    SH_E, face_pick={"$": "grid_dir", "eq": 1, "then": "hero_bad", "else": "hero_ok"},
-    side_pick={"$": "grid_dir", "eq": 1, "then": "hero_bad_s", "else": "hero_ok_s"}, justify="space-between")
+    SH_E, face_pick=pick(read("grid_dir", eq=1), "hero_bad", "hero_ok"),
+    side_pick=pick(read("grid_dir", eq=1), "hero_bad_s", "hero_ok_s"), justify="space-between")
 
 def zone_hero(zid, n, key):
     return {"type": "row", "gap": 3, "align": "center", "children": [
@@ -679,7 +680,7 @@ SUNC = (40, 92)
 sun = [{"type": "polygon", "points": [pc(p) for p in [(SUNC[0] - 12, SUNC[1] - 12), (SUNC[0] + 12, SUNC[1] - 12), (SUNC[0] + 12, SUNC[1] + 12), (SUNC[0] - 12, SUNC[1] + 12)]], "class": "sun_t"},
        {"type": "polygon", "points": [pc(p) for p in [(SUNC[0] - 7, SUNC[1] - 7), (SUNC[0] + 7, SUNC[1] - 7), (SUNC[0] + 7, SUNC[1] + 7), (SUNC[0] - 7, SUNC[1] + 7)]], "class": "light"}]
 
-VIEW_E, VIEW_H = {"$": "view", "ne": 0}, {"$": "view", "ne": 1}
+VIEW_E, VIEW_H = read("view", ne=0), read("view", ne=1)
 def group(gid, children, hidden):
     return {"type": "box", "id": gid, "at": [50, 50], "width": "100%", "height": "100%", "padding": 0,
             "hidden": hidden, "children": children}

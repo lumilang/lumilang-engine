@@ -3,7 +3,7 @@
     "icon": null,
     "name": null,
     "tone": "accent",
-    "lit": { "expr": "mode > 0" },
+    "lit": "{mode > 0}",
     "m0": "mdi:power",
     "m1": "mdi:fire",
     "m2": "mdi:snowflake",
@@ -29,7 +29,7 @@
           {
             "type": "row",
             "class": "ico",
-            "checked": { "expr": "lit" },
+            "checked": "{lit}",
             "style": { "while": [{ "state": "checked", "background-color": { "param": "tone" } }] },
             "children": [
               {
@@ -37,7 +37,7 @@
                 "src": { "param": "icon" },
                 "alt": "icon",
                 "tint": "fg",
-                "while": [{ "expr": "lit", "tint": "bg" }, { "state": "pressed", "scale": 90 }]
+                "while": [{"state": "{lit}", "tint": "bg"}, {"state": "pressed", "scale": 90}]
               }
             ],
             "when": { "round": { "hidden": true } }
@@ -48,7 +48,7 @@
             "gap": 0,
             "children": [
               { "type": "label", "class": "name", "text": { "param": "name" } },
-              { "type": "label", "class": "note", "text": { "$": "state" } }
+              { "type": "label", "class": "note", "text": "{state}" }
             ]
           }
         ],
@@ -66,7 +66,7 @@
             "class": "key",
             "id": "m0",
             "on": { "tap": { "set": { "mode": 0 }, "emit": "mode" } },
-            "checked": { "expr": "mode == 0" },
+            "checked": "{mode == 0}",
             "children": [
               { "type": "image", "src": { "param": "m0" }, "alt": "icon", "tint": "fg" }
             ]
@@ -76,7 +76,7 @@
             "class": "key",
             "id": "m1",
             "on": { "tap": { "set": { "mode": 1 }, "emit": "mode" } },
-            "checked": { "expr": "mode == 1" },
+            "checked": "{mode == 1}",
             "children": [
               { "type": "image", "src": { "param": "m1" }, "alt": "icon", "tint": "fg" }
             ]
@@ -86,7 +86,7 @@
             "class": ["key", "aux"],
             "id": "m2",
             "on": { "tap": { "set": { "mode": 2 }, "emit": "mode" } },
-            "checked": { "expr": "mode == 2" },
+            "checked": "{mode == 2}",
             "children": [
               { "type": "image", "src": { "param": "m2" }, "alt": "icon", "tint": "fg" }
             ],
@@ -97,7 +97,7 @@
             "class": ["key", "aux"],
             "id": "m3",
             "on": { "tap": { "set": { "mode": 3 }, "emit": "mode" } },
-            "checked": { "expr": "mode == 3" },
+            "checked": "{mode == 3}",
             "children": [
               { "type": "image", "src": { "param": "m3" }, "alt": "icon", "tint": "fg" }
             ],

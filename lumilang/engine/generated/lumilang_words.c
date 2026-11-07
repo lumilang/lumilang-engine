@@ -12,67 +12,67 @@ static const char lumilang_word_pool[] =
     "$\0""_\0""x\0""y\0""as\0""at\0""bg\0""eq\0""fg\0""ge\0""gt\0""id\0"
     "le\0""lt\0""ne\0""ok\0""on\0""to\0""up\0""alt\0""arc\0""bar\0""box\0"
     "col\0""end\0""fit\0""gap\0""hit\0""hug\0""lie\0""max\0""min\0""nav\0"
-    "pad\0""pin\0""row\0""set\0""src\0""tap\0""top\0""body\0""both\0"
-    "cast\0""clip\0""cool\0""data\0""dots\0""down\0""drag\0""each\0""ease\0"
-    "else\0""emit\0""expr\0""face\0""fill\0""font\0""from\0""grid\0""grow\0"
-    "heat\0""hold\0""icon\0""keep\0""kind\0""lead\0""left\0""line\0""mode\0"
-    "none\0""note\0""open\0""page\0""past\0""poly\0""rest\0""ring\0""root\0"
-    "side\0""size\0""slop\0""span\0""step\0""text\0""then\0""tint\0""type\0"
-    "warn\0""when\0""wide\0""wrap\0""zone\0""align\0""angle\0""cache\0"
-    "child\0""class\0""clear\0""color\0""conic\0""count\0""cover\0""curve\0"
-    "email\0""lumilang\0""fling\0""grass\0""icons\0""image\0""inner\0""input\0"
-    "label\0""light\0""limit\0""lines\0""muted\0""outer\0""param\0""pitch\0"
-    "press\0""prism\0""ramps\0""right\0""rings\0""round\0""route\0""scale\0"
-    "shade\0""shape\0""start\0""state\0""still\0""style\0""swipe\0""ticks\0"
-    "title\0""value\0""water\0""while\0""width\0""accent\0""anchor\0"
-    "bottom\0""bounce\0""button\0""camera\0""center\0""change\0""circle\0"
-    "cuboid\0""cyclic\0""danger\0""digits\0""dither\0""edited\0""follow\0"
-    "height\0""hidden\0""inward\0""layers\0""length\0""levels\0""linear\0"
-    "margin\0""motion\0""needle\0""normal\0""number\0""params\0""period\0"
-    "points\0""pushed\0""radial\0""radius\0""repeat\0""rotate\0""scroll\0"
-    "select\0""shadow\0""shapes\0""shared\0""slider\0""spacer\0""spokes\0"
-    "spring\0""submit\0""to-top\0""toggle\0""travel\0""binding\0""caption\0"
-    "checked\0""classes\0""columns\0""compact\0""contain\0""dismiss\0"
-    "display\0""ease-in\0""ellipse\0""focused\0""globals\0""justify\0"
-    "numeral\0""on-face\0""opacity\0""options\0""outline\0""outward\0"
-    "padding\0""pattern\0""polygon\0""pressed\0""regular\0""release\0"
-    "reserve\0""restore\0""reverse\0""streaks\0""to-left\0""absolute\0"
-    "arc-knob\0""arc-mode\0""children\0""decimals\0""disabled\0""drag-end\0"
-    "dragging\0""duration\0""ease-out\0""ellipsis\0""hostname\0""overflow\0"
-    "overscan\0""password\0""polyline\0""portrait\0""position\0""provider\0"
-    "relative\0""shadow-x\0""shadow-y\0""step-end\0""straight\0""to-right\0"
-    "alternate\0""arc-color\0""arc-width\0""clockwise\0""direction\0"
-    "extrusion\0""fill-blur\0""fill-glow\0""fill-seed\0""hit-items\0"
-    "icon-fill\0""landscape\0""max-angle\0""max-lines\0""max-width\0"
-    "min-angle\0""min-width\0""on-accent\0""overshoot\0""poc-trend\0"
-    "route-gap\0""segmented\0""surface-1\0""surface-2\0""surface-3\0"
-    "threshold\0""to-bottom\0""components\0""fill-alpha\0""fill-angle\0"
-    "fill-color\0""fill-count\0""fill-grain\0""fill-level\0""fill-pitch\0"
-    "margin-top\0""max-height\0""max-length\0""max-radius\0""min-height\0"
-    "min-length\0""min-radius\0""orthogonal\0""scale-mode\0""text-align\0"
-    "drag-cancel\0""ease-in-out\0""fill-dither\0""fill-jitter\0"
-    "gradient-to\0""hexadecimal\0""margin-left\0""multiselect\0"
-    "placeholder\0""round-inner\0""round-outer\0""scale-color\0"
-    "scale-ticks\0""scale-width\0""scroll-snap\0""shadow-blur\0"
-    "symmetrical\0""tap-outside\0""track-color\0""border-color\0"
-    "border-width\0""fill-pattern\0""gradient-via\0""margin-right\0"
-    "scale-labels\0""shadow-color\0""stroke-color\0""stroke-width\0"
-    "touch-action\0""border-radius\0""margin-bottom\0""shadow-spread\0"
-    "space-between\0""text-overflow\0""vertical-left\0""gradient-shape\0"
-    "horizontal-top\0""shadow-opacity\0""vertical-right\0"
-    "gradient-via-at\0""timing-function\0""accent-container\0"
-    "background-color\0""counter-clockwise\0""horizontal-bottom\0"
-    "scale-major-every\0""scale-tick-length\0""background-opacity\0"
-    "gradient-direction\0""on-accent-container\0""transition-duration\0"
-    "transition-property\0";
+    "pad\0""pin\0""row\0""set\0""src\0""tap\0""top\0""bind\0""body\0"
+    "both\0""cast\0""clip\0""cool\0""data\0""dots\0""down\0""drag\0""each\0"
+    "ease\0""else\0""emit\0""expr\0""face\0""fill\0""font\0""from\0""grid\0"
+    "grow\0""heat\0""hold\0""icon\0""keep\0""kind\0""lead\0""left\0""line\0"
+    "mode\0""none\0""note\0""open\0""page\0""past\0""poly\0""rest\0""ring\0"
+    "root\0""side\0""size\0""slop\0""span\0""step\0""text\0""then\0""tint\0"
+    "type\0""warn\0""when\0""wide\0""wrap\0""zone\0""align\0""angle\0"
+    "cache\0""child\0""class\0""clear\0""color\0""conic\0""count\0""cover\0"
+    "curve\0""email\0""lumilang\0""fling\0""grass\0""icons\0""image\0""inner\0"
+    "input\0""label\0""light\0""limit\0""lines\0""muted\0""outer\0""param\0"
+    "pitch\0""press\0""prism\0""ramps\0""right\0""rings\0""round\0""route\0"
+    "scale\0""shade\0""shape\0""start\0""state\0""still\0""style\0""swipe\0"
+    "ticks\0""title\0""value\0""water\0""while\0""width\0""accent\0"
+    "anchor\0""bottom\0""bounce\0""button\0""camera\0""center\0""change\0"
+    "circle\0""cuboid\0""cyclic\0""danger\0""digits\0""dither\0""edited\0"
+    "follow\0""height\0""hidden\0""inward\0""layers\0""length\0""levels\0"
+    "linear\0""margin\0""motion\0""needle\0""normal\0""number\0""params\0"
+    "period\0""points\0""pushed\0""radial\0""radius\0""repeat\0""rotate\0"
+    "scroll\0""select\0""shadow\0""shapes\0""shared\0""slider\0""spacer\0"
+    "spokes\0""spring\0""submit\0""to-top\0""toggle\0""travel\0""binding\0"
+    "caption\0""checked\0""classes\0""columns\0""compact\0""contain\0"
+    "dismiss\0""display\0""ease-in\0""ellipse\0""focused\0""globals\0"
+    "justify\0""numeral\0""on-face\0""opacity\0""options\0""outline\0"
+    "outward\0""padding\0""pattern\0""polygon\0""pressed\0""regular\0"
+    "release\0""reserve\0""restore\0""reverse\0""streaks\0""to-left\0"
+    "absolute\0""arc-knob\0""arc-mode\0""children\0""debounce\0""decimals\0"
+    "disabled\0""drag-end\0""dragging\0""duration\0""ease-out\0""ellipsis\0"
+    "hostname\0""overflow\0""overscan\0""password\0""polyline\0""portrait\0"
+    "position\0""provider\0""relative\0""shadow-x\0""shadow-y\0""step-end\0"
+    "straight\0""throttle\0""to-right\0""alternate\0""arc-color\0"
+    "arc-width\0""clockwise\0""direction\0""extrusion\0""fill-blur\0"
+    "fill-glow\0""fill-seed\0""hit-items\0""icon-fill\0""landscape\0"
+    "max-angle\0""max-lines\0""max-width\0""min-angle\0""min-width\0"
+    "on-accent\0""overshoot\0""poc-trend\0""route-gap\0""segmented\0"
+    "surface-1\0""surface-2\0""surface-3\0""threshold\0""to-bottom\0"
+    "components\0""fill-alpha\0""fill-angle\0""fill-color\0""fill-count\0"
+    "fill-grain\0""fill-level\0""fill-pitch\0""margin-top\0""max-height\0"
+    "max-length\0""max-radius\0""min-height\0""min-length\0""min-radius\0"
+    "orthogonal\0""scale-mode\0""text-align\0""drag-cancel\0""ease-in-out\0"
+    "fill-dither\0""fill-jitter\0""gradient-to\0""hexadecimal\0"
+    "margin-left\0""multiselect\0""placeholder\0""round-inner\0"
+    "round-outer\0""scale-color\0""scale-ticks\0""scale-width\0"
+    "scroll-snap\0""shadow-blur\0""symmetrical\0""tap-outside\0"
+    "track-color\0""border-color\0""border-width\0""fill-pattern\0"
+    "gradient-via\0""margin-right\0""scale-labels\0""shadow-color\0"
+    "stroke-color\0""stroke-width\0""touch-action\0""border-radius\0"
+    "margin-bottom\0""shadow-spread\0""space-between\0""text-overflow\0"
+    "vertical-left\0""gradient-shape\0""horizontal-top\0""shadow-opacity\0"
+    "vertical-right\0""gradient-via-at\0""timing-function\0"
+    "accent-container\0""background-color\0""counter-clockwise\0"
+    "horizontal-bottom\0""scale-major-every\0""scale-tick-length\0"
+    "background-opacity\0""gradient-direction\0""on-accent-container\0"
+    "transition-duration\0""transition-property\0";
 
-#define N_WORDS 342
+#define N_WORDS 345
 #define LONGEST_WORD 19
 
 /* Words are sorted by length, then bytes: those of length k are
  * [by_len[k], by_len[k + 1]). */
 static const uint16_t lumilang_word_by_len[LONGEST_WORD + 2] = {
-    0, 0, 4, 19, 40, 92, 140, 189, 220, 245, 272, 290, 309, 319, 325, 329, 331, 333, 337, 339, 342,
+    0, 0, 4, 19, 40, 93, 141, 190, 221, 248, 275, 293, 312, 322, 328, 332, 334, 336, 340, 342, 345,
 };
 
 /* Word n spans lumilang_word_pool[off[n]] .. off[n + 1] - 1, its NUL excluded. */
@@ -84,29 +84,29 @@ static const uint16_t lumilang_word_off[N_WORDS + 1] = {
     177, 182, 187, 192, 197, 202, 207, 212, 217, 222, 227, 232,
     237, 242, 247, 252, 257, 262, 267, 272, 277, 282, 287, 292,
     297, 302, 307, 312, 317, 322, 327, 332, 337, 342, 347, 352,
-    357, 362, 367, 372, 377, 382, 387, 392, 397, 403, 409, 415,
-    421, 427, 433, 439, 445, 451, 457, 463, 469, 475, 481, 487,
-    493, 499, 505, 511, 517, 523, 529, 535, 541, 547, 553, 559,
-    565, 571, 577, 583, 589, 595, 601, 607, 613, 619, 625, 631,
-    637, 643, 649, 655, 661, 667, 673, 679, 685, 692, 699, 706,
-    713, 720, 727, 734, 741, 748, 755, 762, 769, 776, 783, 790,
-    797, 804, 811, 818, 825, 832, 839, 846, 853, 860, 867, 874,
-    881, 888, 895, 902, 909, 916, 923, 930, 937, 944, 951, 958,
-    965, 972, 979, 986, 993, 1000, 1007, 1014, 1021, 1028, 1036, 1044,
-    1052, 1060, 1068, 1076, 1084, 1092, 1100, 1108, 1116, 1124, 1132, 1140,
-    1148, 1156, 1164, 1172, 1180, 1188, 1196, 1204, 1212, 1220, 1228, 1236,
-    1244, 1252, 1260, 1268, 1276, 1285, 1294, 1303, 1312, 1321, 1330, 1339,
-    1348, 1357, 1366, 1375, 1384, 1393, 1402, 1411, 1420, 1429, 1438, 1447,
-    1456, 1465, 1474, 1483, 1492, 1501, 1511, 1521, 1531, 1541, 1551, 1561,
-    1571, 1581, 1591, 1601, 1611, 1621, 1631, 1641, 1651, 1661, 1671, 1681,
-    1691, 1701, 1711, 1721, 1731, 1741, 1751, 1761, 1771, 1782, 1793, 1804,
-    1815, 1826, 1837, 1848, 1859, 1870, 1881, 1892, 1903, 1914, 1925, 1936,
-    1947, 1958, 1969, 1981, 1993, 2005, 2017, 2029, 2041, 2053, 2065, 2077,
-    2089, 2101, 2113, 2125, 2137, 2149, 2161, 2173, 2185, 2197, 2210, 2223,
-    2236, 2249, 2262, 2275, 2288, 2301, 2314, 2327, 2341, 2355, 2369, 2383,
-    2397, 2411, 2426, 2441, 2456, 2471, 2487, 2503, 2520, 2537, 2555, 2573,
-    2591, 2609, 2628, 2647, 2667, 2687,
-    2707,
+    357, 362, 367, 372, 377, 382, 387, 392, 397, 402, 408, 414,
+    420, 426, 432, 438, 444, 450, 456, 462, 468, 474, 480, 486,
+    492, 498, 504, 510, 516, 522, 528, 534, 540, 546, 552, 558,
+    564, 570, 576, 582, 588, 594, 600, 606, 612, 618, 624, 630,
+    636, 642, 648, 654, 660, 666, 672, 678, 684, 690, 697, 704,
+    711, 718, 725, 732, 739, 746, 753, 760, 767, 774, 781, 788,
+    795, 802, 809, 816, 823, 830, 837, 844, 851, 858, 865, 872,
+    879, 886, 893, 900, 907, 914, 921, 928, 935, 942, 949, 956,
+    963, 970, 977, 984, 991, 998, 1005, 1012, 1019, 1026, 1033, 1041,
+    1049, 1057, 1065, 1073, 1081, 1089, 1097, 1105, 1113, 1121, 1129, 1137,
+    1145, 1153, 1161, 1169, 1177, 1185, 1193, 1201, 1209, 1217, 1225, 1233,
+    1241, 1249, 1257, 1265, 1273, 1281, 1290, 1299, 1308, 1317, 1326, 1335,
+    1344, 1353, 1362, 1371, 1380, 1389, 1398, 1407, 1416, 1425, 1434, 1443,
+    1452, 1461, 1470, 1479, 1488, 1497, 1506, 1515, 1524, 1534, 1544, 1554,
+    1564, 1574, 1584, 1594, 1604, 1614, 1624, 1634, 1644, 1654, 1664, 1674,
+    1684, 1694, 1704, 1714, 1724, 1734, 1744, 1754, 1764, 1774, 1784, 1794,
+    1805, 1816, 1827, 1838, 1849, 1860, 1871, 1882, 1893, 1904, 1915, 1926,
+    1937, 1948, 1959, 1970, 1981, 1992, 2004, 2016, 2028, 2040, 2052, 2064,
+    2076, 2088, 2100, 2112, 2124, 2136, 2148, 2160, 2172, 2184, 2196, 2208,
+    2220, 2233, 2246, 2259, 2272, 2285, 2298, 2311, 2324, 2337, 2350, 2364,
+    2378, 2392, 2406, 2420, 2434, 2449, 2464, 2479, 2494, 2510, 2526, 2543,
+    2560, 2578, 2596, 2614, 2632, 2651, 2670, 2690, 2710,
+    2730,
 };
 
 /* A word as a key (LUMIK_UNKNOWN when it is not one) and as a value (LUMIVV_FREE). */
@@ -151,6 +151,7 @@ static const uint8_t lumilang_word_key[N_WORDS] = {
     LUMIK_SRC,
     LUMIK_TAP,
     LUMIK_UNKNOWN,
+    LUMIK_BIND,
     LUMIK_UNKNOWN,
     LUMIK_UNKNOWN,
     LUMIK_CAST,
@@ -335,6 +336,7 @@ static const uint8_t lumilang_word_key[N_WORDS] = {
     LUMIK_ARC_KNOB,
     LUMIK_ARC_MODE,
     LUMIK_CHILDREN,
+    LUMIK_DEBOUNCE,
     LUMIK_DECIMALS,
     LUMIK_DISABLED,
     LUMIK_DRAG_END,
@@ -355,6 +357,7 @@ static const uint8_t lumilang_word_key[N_WORDS] = {
     LUMIK_SHADOW_Y,
     LUMIK_UNKNOWN,
     LUMIK_UNKNOWN,
+    LUMIK_THROTTLE,
     LUMIK_UNKNOWN,
     LUMIK_ALTERNATE,
     LUMIK_ARC_COLOR,
@@ -496,6 +499,7 @@ static const uint8_t lumilang_word_val[N_WORDS] = {
     LUMIVV_FREE,
     LUMIVV_FREE,
     LUMIVV_TOP,
+    LUMIVV_FREE,
     LUMIVV_BODY,
     LUMIVV_BOTH,
     LUMIVV_FREE,
@@ -681,6 +685,7 @@ static const uint8_t lumilang_word_val[N_WORDS] = {
     LUMIVV_FREE,
     LUMIVV_FREE,
     LUMIVV_FREE,
+    LUMIVV_FREE,
     LUMIVV_DISABLED,
     LUMIVV_FREE,
     LUMIVV_DRAGGING,
@@ -700,6 +705,7 @@ static const uint8_t lumilang_word_val[N_WORDS] = {
     LUMIVV_FREE,
     LUMIVV_STEP_END,
     LUMIVV_STRAIGHT,
+    LUMIVV_FREE,
     LUMIVV_TO_RIGHT,
     LUMIVV_FREE,
     LUMIVV_FREE,
@@ -804,29 +810,29 @@ static const uint8_t lumilang_word_val[N_WORDS] = {
 static const uint64_t lumilang_word_voc[N_WORDS] = {
     0x0000000000000000ull,   /* $ */
     0x0000000000000000ull,   /* _ */
-    0x0000000000080000ull,   /* x */
-    0x0000000000080000ull,   /* y */
+    0x0000000000100000ull,   /* x */
+    0x0000000000100000ull,   /* y */
     0x0000000000000000ull,   /* as */
     0x0000000000000000ull,   /* at */
-    0x0000000040002080ull,   /* bg */
+    0x0000000080002080ull,   /* bg */
     0x0000000000000000ull,   /* eq */
-    0x0000000040002080ull,   /* fg */
+    0x0000000080002080ull,   /* fg */
     0x0000000000000000ull,   /* ge */
     0x0000000000000000ull,   /* gt */
     0x0000000000000000ull,   /* id */
     0x0000000000000000ull,   /* le */
     0x0000000000000000ull,   /* lt */
     0x0000000000000000ull,   /* ne */
-    0x0000000040002080ull,   /* ok */
+    0x0000000080002080ull,   /* ok */
     0x0000000000000000ull,   /* on */
     0x0000000000000000ull,   /* to */
-    0x0000000080000000ull,   /* up */
+    0x0000000100000000ull,   /* up */
     0x0000000000000000ull,   /* alt */
-    0x0000000000200000ull,   /* arc */
-    0x0000000000200000ull,   /* bar */
-    0x0000000000200000ull,   /* box */
-    0x0000000000200000ull,   /* col */
-    0x0000000000030000ull,   /* end */
+    0x0000000000400000ull,   /* arc */
+    0x0000000000400000ull,   /* bar */
+    0x0000000000400000ull,   /* box */
+    0x0000000000400000ull,   /* col */
+    0x0000000000060000ull,   /* end */
     0x0000000000000000ull,   /* fit */
     0x0000000000000000ull,   /* gap */
     0x0000000000000000ull,   /* hit */
@@ -836,102 +842,103 @@ static const uint64_t lumilang_word_voc[N_WORDS] = {
     0x0000000000000000ull,   /* min */
     0x0000000000000000ull,   /* nav */
     0x0000000000000000ull,   /* pad */
-    0x0000000002000000ull,   /* pin */
-    0x0000000000200000ull,   /* row */
+    0x0000000004000000ull,   /* pin */
+    0x0000000000400000ull,   /* row */
     0x0000000000000000ull,   /* set */
     0x0000000000000000ull,   /* src */
     0x0000000000000000ull,   /* tap */
     0x0000000000000004ull,   /* top */
+    0x0000000000000000ull,   /* bind */
     0x0000000000001000ull,   /* body */
-    0x0000000000080000ull,   /* both */
+    0x0000000000100000ull,   /* both */
     0x0000000000000000ull,   /* cast */
-    0x0000000000040000ull,   /* clip */
-    0x0000000040002080ull,   /* cool */
+    0x0000000000080000ull,   /* clip */
+    0x0000000080002080ull,   /* cool */
     0x0000000000000000ull,   /* data */
     0x0000000000000400ull,   /* dots */
-    0x0000000080000000ull,   /* down */
+    0x0000000100000000ull,   /* down */
     0x0000000000000000ull,   /* drag */
     0x0000000000000000ull,   /* each */
     0x0000000000000000ull,   /* ease */
     0x0000000000000000ull,   /* else */
     0x0000000000000000ull,   /* emit */
     0x0000000000000000ull,   /* expr */
-    0x0000000000200000ull,   /* face */
-    0x0000000020008004ull,   /* fill */
+    0x0000000000400000ull,   /* face */
+    0x0000000040008004ull,   /* fill */
     0x0000000000000000ull,   /* font */
     0x0000000000000000ull,   /* from */
     0x0000000000000400ull,   /* grid */
     0x0000000000000000ull,   /* grow */
-    0x0000000040002080ull,   /* heat */
+    0x0000000080002080ull,   /* heat */
     0x0000000000000000ull,   /* hold */
     0x0000000000001000ull,   /* icon */
-    0x0000000400000000ull,   /* keep */
+    0x0000000800000000ull,   /* keep */
     0x0000000000000000ull,   /* kind */
     0x0000000000000000ull,   /* lead */
     0x0000000000000000ull,   /* left */
-    0x0000000000200000ull,   /* line */
+    0x0000000000400000ull,   /* line */
     0x0000000000000000ull,   /* mode */
-    0x0000000020480008ull,   /* none */
+    0x0000000040900008ull,   /* none */
     0x0000000000000000ull,   /* note */
     0x0000000000000000ull,   /* open */
-    0x0000000001000000ull,   /* page */
+    0x0000000002000000ull,   /* page */
     0x0000000000000000ull,   /* past */
-    0x0000000010000000ull,   /* poly */
+    0x0000000020000000ull,   /* poly */
     0x0000000000000000ull,   /* rest */
     0x0000000000000000ull,   /* ring */
     0x0000000000000000ull,   /* root */
     0x0000000000000000ull,   /* side */
     0x0000000000000000ull,   /* size */
-    0x0000000200000000ull,   /* slop */
+    0x0000000400000000ull,   /* slop */
     0x0000000000000000ull,   /* span */
     0x0000000000000000ull,   /* step */
-    0x0000000002000000ull,   /* text */
+    0x0000000004000000ull,   /* text */
     0x0000000000000000ull,   /* then */
     0x0000000000000000ull,   /* tint */
     0x0000000000000000ull,   /* type */
-    0x0000000040002080ull,   /* warn */
+    0x0000000080002080ull,   /* warn */
     0x0000000000000000ull,   /* when */
     0x0000000000000000ull,   /* wide */
-    0x0000000000040000ull,   /* wrap */
+    0x0000000000080000ull,   /* wrap */
     0x0000000000000000ull,   /* zone */
     0x0000000000000000ull,   /* align */
     0x0000000000000000ull,   /* angle */
     0x0000000000000000ull,   /* cache */
-    0x0000000000100000ull,   /* child */
+    0x0000000000200000ull,   /* child */
     0x0000000000000000ull,   /* class */
-    0x0000000400000000ull,   /* clear */
-    0x0000000000800000ull,   /* color */
+    0x0000000800000000ull,   /* clear */
+    0x0000000001000000ull,   /* color */
     0x0000000000000200ull,   /* conic */
     0x0000000000000000ull,   /* count */
-    0x0000000020000000ull,   /* cover */
-    0x0000000010000000ull,   /* curve */
-    0x0000000004000000ull,   /* email */
+    0x0000000040000000ull,   /* cover */
+    0x0000000020000000ull,   /* curve */
+    0x0000000008000000ull,   /* email */
     0x0000000000000000ull,   /* lumilang */
-    0x0000000400000000ull,   /* fling */
-    0x0000000040002080ull,   /* grass */
+    0x0000000800000000ull,   /* fling */
+    0x0000000080002080ull,   /* grass */
     0x0000000000000000ull,   /* icons */
-    0x0000000000200000ull,   /* image */
+    0x0000000000400000ull,   /* image */
     0x0000000000000000ull,   /* inner */
-    0x0000000000200000ull,   /* input */
-    0x0000000000201000ull,   /* label */
-    0x0000000040002080ull,   /* light */
+    0x0000000000400000ull,   /* input */
+    0x0000000000401000ull,   /* label */
+    0x0000000080002080ull,   /* light */
     0x0000000000000000ull,   /* limit */
     0x0000000000000400ull,   /* lines */
-    0x0000000040002080ull,   /* muted */
+    0x0000000080002080ull,   /* muted */
     0x0000000000000000ull,   /* outer */
     0x0000000000000000ull,   /* param */
     0x0000000000000000ull,   /* pitch */
-    0x0000000200000000ull,   /* press */
-    0x0000000000200000ull,   /* prism */
+    0x0000000400000000ull,   /* press */
+    0x0000000000400000ull,   /* prism */
     0x0000000000000000ull,   /* ramps */
     0x0000000000000000ull,   /* right */
     0x0000000000000400ull,   /* rings */
     0x0000000000000000ull,   /* round */
     0x0000000000000000ull,   /* route */
-    0x0000000000200000ull,   /* scale */
-    0x0000000040002080ull,   /* shade */
+    0x0000000000400000ull,   /* scale */
+    0x0000000080002080ull,   /* shade */
     0x0000000000000000ull,   /* shape */
-    0x0000000000030000ull,   /* start */
+    0x0000000000060000ull,   /* start */
     0x0000000000000000ull,   /* state */
     0x0000000000000000ull,   /* still */
     0x0000000000000000ull,   /* style */
@@ -939,28 +946,28 @@ static const uint64_t lumilang_word_voc[N_WORDS] = {
     0x0000000000000000ull,   /* ticks */
     0x0000000000001000ull,   /* title */
     0x0000000000000000ull,   /* value */
-    0x0000000040002080ull,   /* water */
+    0x0000000080002080ull,   /* water */
     0x0000000000000000ull,   /* while */
     0x0000000000000000ull,   /* width */
-    0x0000000040002080ull,   /* accent */
+    0x0000000080002080ull,   /* accent */
     0x0000000000000000ull,   /* anchor */
     0x0000000000000004ull,   /* bottom */
     0x0000000000000040ull,   /* bounce */
-    0x0000000000200008ull,   /* button */
+    0x0000000000400008ull,   /* button */
     0x0000000000000000ull,   /* camera */
-    0x0000000000030004ull,   /* center */
+    0x0000000000060004ull,   /* center */
     0x0000000000000000ull,   /* change */
-    0x0000000010000000ull,   /* circle */
-    0x0000000000200000ull,   /* cuboid */
+    0x0000000020000000ull,   /* circle */
+    0x0000000000400000ull,   /* cuboid */
     0x0000000000000000ull,   /* cyclic */
-    0x0000000040002080ull,   /* danger */
-    0x0000000004000000ull,   /* digits */
+    0x0000000080002080ull,   /* danger */
+    0x0000000008000000ull,   /* digits */
     0x0000000000000400ull,   /* dither */
-    0x0000001000000000ull,   /* edited */
+    0x0000002000000000ull,   /* edited */
     0x0000000000000020ull,   /* follow */
     0x0000000000000000ull,   /* height */
     0x0000000000000000ull,   /* hidden */
-    0x0000000080000000ull,   /* inward */
+    0x0000000100000000ull,   /* inward */
     0x0000000000000000ull,   /* layers */
     0x0000000000000000ull,   /* length */
     0x0000000000000000ull,   /* levels */
@@ -969,90 +976,92 @@ static const uint64_t lumilang_word_voc[N_WORDS] = {
     0x0000000000000000ull,   /* motion */
     0x0000000000000000ull,   /* needle */
     0x0000000000004000ull,   /* normal */
-    0x0000000002000000ull,   /* number */
+    0x0000000004000000ull,   /* number */
     0x0000000000000000ull,   /* params */
     0x0000000000000000ull,   /* period */
     0x0000000000000000ull,   /* points */
     0x0000000000000000ull,   /* pushed */
     0x0000000000000200ull,   /* radial */
     0x0000000000000000ull,   /* radius */
-    0x0000000000200000ull,   /* repeat */
+    0x0000000000400000ull,   /* repeat */
     0x0000000000000000ull,   /* rotate */
-    0x0000000001000000ull,   /* scroll */
-    0x0000000002000000ull,   /* select */
+    0x0000000002000000ull,   /* scroll */
+    0x0000000004000000ull,   /* select */
     0x0000000000000000ull,   /* shadow */
-    0x0000000000200000ull,   /* shapes */
+    0x0000000000400000ull,   /* shapes */
     0x0000000000000000ull,   /* shared */
-    0x0000000000200000ull,   /* slider */
-    0x0000000000200000ull,   /* spacer */
+    0x0000000000400000ull,   /* slider */
+    0x0000000000400000ull,   /* spacer */
     0x0000000000000400ull,   /* spokes */
-    0x0000000400000000ull,   /* spring */
+    0x0000000800000000ull,   /* spring */
     0x0000000000000000ull,   /* submit */
-    0x0000000080000000ull,   /* to-top */
-    0x0000000000200000ull,   /* toggle */
+    0x0000000100000000ull,   /* to-top */
+    0x0000000000400000ull,   /* toggle */
     0x0000000000000000ull,   /* travel */
     0x0000000000000000ull,   /* binding */
     0x0000000000001000ull,   /* caption */
-    0x0000001000000000ull,   /* checked */
+    0x0000002000000000ull,   /* checked */
     0x0000000000000000ull,   /* classes */
     0x0000000000000000ull,   /* columns */
     0x0000000000000000ull,   /* compact */
-    0x0000000020000000ull,   /* contain */
+    0x0000000040000000ull,   /* contain */
     0x0000000000000000ull,   /* dismiss */
     0x0000000000001000ull,   /* display */
     0x0000000000000040ull,   /* ease-in */
-    0x0000000010000000ull,   /* ellipse */
-    0x0000001000000000ull,   /* focused */
+    0x0000000020000000ull,   /* ellipse */
+    0x0000002000000000ull,   /* focused */
     0x0000000000000000ull,   /* globals */
     0x0000000000000000ull,   /* justify */
     0x0000000000001000ull,   /* numeral */
     0x0000000000000000ull,   /* on-face */
-    0x0000000000800000ull,   /* opacity */
+    0x0000000001000000ull,   /* opacity */
     0x0000000000000000ull,   /* options */
-    0x0000000040002080ull,   /* outline */
-    0x0000000080000000ull,   /* outward */
+    0x0000000080002080ull,   /* outline */
+    0x0000000100000000ull,   /* outward */
     0x0000000000000000ull,   /* padding */
     0x0000000000000000ull,   /* pattern */
-    0x0000000000200000ull,   /* polygon */
-    0x0000001000000000ull,   /* pressed */
+    0x0000000000400000ull,   /* polygon */
+    0x0000002000000000ull,   /* pressed */
     0x0000000000000000ull,   /* regular */
     0x0000000000000000ull,   /* release */
     0x0000000000000000ull,   /* reserve */
-    0x0000000400000000ull,   /* restore */
+    0x0000000800000000ull,   /* restore */
     0x0000000000004000ull,   /* reverse */
     0x0000000000000400ull,   /* streaks */
-    0x0000000080000000ull,   /* to-left */
-    0x0000000100000000ull,   /* absolute */
+    0x0000000100000000ull,   /* to-left */
+    0x0000000200000000ull,   /* absolute */
     0x0000000000000000ull,   /* arc-knob */
     0x0000000000000000ull,   /* arc-mode */
     0x0000000000000000ull,   /* children */
+    0x0000000000000000ull,   /* debounce */
     0x0000000000000000ull,   /* decimals */
-    0x0000001000000000ull,   /* disabled */
+    0x0000002000000000ull,   /* disabled */
     0x0000000000000000ull,   /* drag-end */
-    0x0000001000000000ull,   /* dragging */
+    0x0000002000000000ull,   /* dragging */
     0x0000000000000000ull,   /* duration */
     0x0000000000000040ull,   /* ease-out */
-    0x0000000000040000ull,   /* ellipsis */
-    0x0000000004000000ull,   /* hostname */
+    0x0000000000080000ull,   /* ellipsis */
+    0x0000000008000000ull,   /* hostname */
     0x0000000000000000ull,   /* overflow */
     0x0000000000000000ull,   /* overscan */
-    0x0000000002000000ull,   /* password */
-    0x0000000000200000ull,   /* polyline */
+    0x0000000004000000ull,   /* password */
+    0x0000000000400000ull,   /* polyline */
     0x0000000000000000ull,   /* portrait */
     0x0000000000000000ull,   /* position */
     0x0000000000000000ull,   /* provider */
-    0x0000000100000000ull,   /* relative */
+    0x0000000200000000ull,   /* relative */
     0x0000000000000000ull,   /* shadow-x */
     0x0000000000000000ull,   /* shadow-y */
     0x0000000000000040ull,   /* step-end */
-    0x0000000010000000ull,   /* straight */
-    0x0000000080000100ull,   /* to-right */
+    0x0000000020000000ull,   /* straight */
+    0x0000000000000000ull,   /* throttle */
+    0x0000000100000100ull,   /* to-right */
     0x0000000000000000ull,   /* alternate */
     0x0000000000000000ull,   /* arc-color */
     0x0000000000000000ull,   /* arc-width */
-    0x0000000080000000ull,   /* clockwise */
+    0x0000000100000000ull,   /* clockwise */
     0x0000000000000000ull,   /* direction */
-    0x0000000000200000ull,   /* extrusion */
+    0x0000000000400000ull,   /* extrusion */
     0x0000000000000000ull,   /* fill-blur */
     0x0000000000000000ull,   /* fill-glow */
     0x0000000000000000ull,   /* fill-seed */
@@ -1064,16 +1073,16 @@ static const uint64_t lumilang_word_voc[N_WORDS] = {
     0x0000000000000000ull,   /* max-width */
     0x0000000000000000ull,   /* min-angle */
     0x0000000000000000ull,   /* min-width */
-    0x0000000040002080ull,   /* on-accent */
+    0x0000000080002080ull,   /* on-accent */
     0x0000000000000040ull,   /* overshoot */
     0x0000000000000000ull,   /* poc-trend */
     0x0000000000000000ull,   /* route-gap */
-    0x0000000002000000ull,   /* segmented */
-    0x0000000040002080ull,   /* surface-1 */
-    0x0000000040002080ull,   /* surface-2 */
-    0x0000000040002080ull,   /* surface-3 */
+    0x0000000004000000ull,   /* segmented */
+    0x0000000080002080ull,   /* surface-1 */
+    0x0000000080002080ull,   /* surface-2 */
+    0x0000000080002080ull,   /* surface-3 */
     0x0000000000000000ull,   /* threshold */
-    0x0000000080000100ull,   /* to-bottom */
+    0x0000000100000100ull,   /* to-bottom */
     0x0000000000000000ull,   /* components */
     0x0000000000000000ull,   /* fill-alpha */
     0x0000000000000000ull,   /* fill-angle */
@@ -1089,7 +1098,7 @@ static const uint64_t lumilang_word_voc[N_WORDS] = {
     0x0000000000000000ull,   /* min-height */
     0x0000000000000000ull,   /* min-length */
     0x0000000000000000ull,   /* min-radius */
-    0x0000000010000000ull,   /* orthogonal */
+    0x0000000020000000ull,   /* orthogonal */
     0x0000000000000000ull,   /* scale-mode */
     0x0000000000000000ull,   /* text-align */
     0x0000000000000000ull,   /* drag-cancel */
@@ -1097,12 +1106,12 @@ static const uint64_t lumilang_word_voc[N_WORDS] = {
     0x0000000000000000ull,   /* fill-dither */
     0x0000000000000000ull,   /* fill-jitter */
     0x0000000000000000ull,   /* gradient-to */
-    0x0000000004000000ull,   /* hexadecimal */
+    0x0000000008000000ull,   /* hexadecimal */
     0x0000000000000000ull,   /* margin-left */
-    0x0000000002000000ull,   /* multiselect */
+    0x0000000004000000ull,   /* multiselect */
     0x0000000000000000ull,   /* placeholder */
-    0x0000000008000000ull,   /* round-inner */
-    0x0000000008000000ull,   /* round-outer */
+    0x0000000010000000ull,   /* round-inner */
+    0x0000000010000000ull,   /* round-outer */
     0x0000000000000000ull,   /* scale-color */
     0x0000000000000000ull,   /* scale-ticks */
     0x0000000000000000ull,   /* scale-width */
@@ -1111,56 +1120,56 @@ static const uint64_t lumilang_word_voc[N_WORDS] = {
     0x0000000000004000ull,   /* symmetrical */
     0x0000000000000008ull,   /* tap-outside */
     0x0000000000000000ull,   /* track-color */
-    0x0000000000800000ull,   /* border-color */
+    0x0000000001000000ull,   /* border-color */
     0x0000000000000000ull,   /* border-width */
     0x0000000000000000ull,   /* fill-pattern */
     0x0000000000000000ull,   /* gradient-via */
     0x0000000000000000ull,   /* margin-right */
     0x0000000000000000ull,   /* scale-labels */
     0x0000000000000000ull,   /* shadow-color */
-    0x0000000000800000ull,   /* stroke-color */
-    0x0000000000800000ull,   /* stroke-width */
+    0x0000000001000000ull,   /* stroke-color */
+    0x0000000001000000ull,   /* stroke-width */
     0x0000000000000000ull,   /* touch-action */
-    0x0000000000800000ull,   /* border-radius */
+    0x0000000001000000ull,   /* border-radius */
     0x0000000000000000ull,   /* margin-bottom */
     0x0000000000000000ull,   /* shadow-spread */
-    0x0000000000020000ull,   /* space-between */
+    0x0000000000040000ull,   /* space-between */
     0x0000000000000000ull,   /* text-overflow */
-    0x0000000008000000ull,   /* vertical-left */
+    0x0000000010000000ull,   /* vertical-left */
     0x0000000000000000ull,   /* gradient-shape */
-    0x0000000008000000ull,   /* horizontal-top */
+    0x0000000010000000ull,   /* horizontal-top */
     0x0000000000000000ull,   /* shadow-opacity */
-    0x0000000008000000ull,   /* vertical-right */
+    0x0000000010000000ull,   /* vertical-right */
     0x0000000000000000ull,   /* gradient-via-at */
     0x0000000000000000ull,   /* timing-function */
-    0x0000000040002080ull,   /* accent-container */
-    0x0000000000800000ull,   /* background-color */
-    0x0000000080000000ull,   /* counter-clockwise */
-    0x0000000008000000ull,   /* horizontal-bottom */
+    0x0000000080002080ull,   /* accent-container */
+    0x0000000001000000ull,   /* background-color */
+    0x0000000100000000ull,   /* counter-clockwise */
+    0x0000000010000000ull,   /* horizontal-bottom */
     0x0000000000000000ull,   /* scale-major-every */
     0x0000000000000000ull,   /* scale-tick-length */
-    0x0000000000800000ull,   /* background-opacity */
+    0x0000000001000000ull,   /* background-opacity */
     0x0000000000000000ull,   /* gradient-direction */
-    0x0000000040002080ull,   /* on-accent-container */
+    0x0000000080002080ull,   /* on-accent-container */
     0x0000000000000000ull,   /* transition-duration */
     0x0000000000000000ull,   /* transition-property */
 };
 
 /* Each key's and each value's word, for its schema spelling. */
 static const uint16_t lumilang_key_word[LUMIK__COUNT] = {
-    [LUMIK_LUMILANG] = 104,
+    [LUMIK_LUMILANG] = 105,
     [LUMIK_ID] = 11,
-    [LUMIK_CLASSES] = 192,
-    [LUMIK_ROOT] = 77,
-    [LUMIK_LAYERS] = 159,
+    [LUMIK_CLASSES] = 193,
+    [LUMIK_ROOT] = 78,
+    [LUMIK_LAYERS] = 160,
     [LUMIK_ON] = 16,
-    [LUMIK_STILL] = 131,
-    [LUMIK_ANCHOR] = 141,
-    [LUMIK_DISMISS] = 196,
-    [LUMIK_HIDDEN] = 157,
-    [LUMIK_SWIPE] = 133,
-    [LUMIK_LEFT] = 66,
-    [LUMIK_RIGHT] = 122,
+    [LUMIK_STILL] = 132,
+    [LUMIK_ANCHOR] = 142,
+    [LUMIK_DISMISS] = 197,
+    [LUMIK_HIDDEN] = 158,
+    [LUMIK_SWIPE] = 134,
+    [LUMIK_LEFT] = 67,
+    [LUMIK_RIGHT] = 123,
     [LUMIK_UP] = 18,
     [LUMIK__] = 0,
     [LUMIK_MIN] = 31,
@@ -1171,359 +1180,362 @@ static const uint16_t lumilang_key_word[LUMIK__COUNT] = {
     [LUMIK_LT] = 13,
     [LUMIK_GE] = 9,
     [LUMIK_LE] = 12,
-    [LUMIK_EASE] = 50,
-    [LUMIK_EXPR] = 53,
-    [LUMIK_TIMING_FUNCTION] = 330,
-    [LUMIK_DURATION] = 228,
-    [LUMIK_BACKGROUND_COLOR] = 332,
-    [LUMIK_BACKGROUND_OPACITY] = 337,
-    [LUMIK_GRADIENT_TO] = 294,
-    [LUMIK_GRADIENT_DIRECTION] = 338,
-    [LUMIK_COLOR] = 98,
-    [LUMIK_BORDER_COLOR] = 309,
-    [LUMIK_BORDER_WIDTH] = 310,
-    [LUMIK_BORDER_RADIUS] = 319,
-    [LUMIK_CLIP] = 43,
-    [LUMIK_PADDING] = 209,
-    [LUMIK_FONT] = 56,
-    [LUMIK_OPACITY] = 205,
-    [LUMIK_ARC_COLOR] = 246,
-    [LUMIK_TRACK_COLOR] = 308,
-    [LUMIK_ARC_WIDTH] = 247,
-    [LUMIK_FROM] = 57,
+    [LUMIK_EASE] = 51,
+    [LUMIK_EXPR] = 54,
+    [LUMIK_TIMING_FUNCTION] = 333,
+    [LUMIK_DURATION] = 230,
+    [LUMIK_BACKGROUND_COLOR] = 335,
+    [LUMIK_BACKGROUND_OPACITY] = 340,
+    [LUMIK_GRADIENT_TO] = 297,
+    [LUMIK_GRADIENT_DIRECTION] = 341,
+    [LUMIK_COLOR] = 99,
+    [LUMIK_BORDER_COLOR] = 312,
+    [LUMIK_BORDER_WIDTH] = 313,
+    [LUMIK_BORDER_RADIUS] = 322,
+    [LUMIK_CLIP] = 44,
+    [LUMIK_PADDING] = 210,
+    [LUMIK_FONT] = 57,
+    [LUMIK_OPACITY] = 206,
+    [LUMIK_ARC_COLOR] = 249,
+    [LUMIK_TRACK_COLOR] = 311,
+    [LUMIK_ARC_WIDTH] = 250,
+    [LUMIK_FROM] = 58,
     [LUMIK_TO] = 17,
-    [LUMIK_ARC_KNOB] = 221,
-    [LUMIK_ARC_MODE] = 222,
-    [LUMIK_STROKE_COLOR] = 316,
-    [LUMIK_FILL_COLOR] = 275,
-    [LUMIK_STROKE_WIDTH] = 317,
-    [LUMIK_WIDTH] = 139,
-    [LUMIK_HEIGHT] = 156,
-    [LUMIK_MIN_WIDTH] = 261,
-    [LUMIK_MIN_HEIGHT] = 284,
-    [LUMIK_MAX_WIDTH] = 259,
-    [LUMIK_MAX_HEIGHT] = 281,
-    [LUMIK_GROW] = 59,
-    [LUMIK_SPAN] = 81,
+    [LUMIK_ARC_KNOB] = 222,
+    [LUMIK_ARC_MODE] = 223,
+    [LUMIK_STROKE_COLOR] = 319,
+    [LUMIK_FILL_COLOR] = 278,
+    [LUMIK_STROKE_WIDTH] = 320,
+    [LUMIK_WIDTH] = 140,
+    [LUMIK_HEIGHT] = 157,
+    [LUMIK_MIN_WIDTH] = 264,
+    [LUMIK_MIN_HEIGHT] = 287,
+    [LUMIK_MAX_WIDTH] = 262,
+    [LUMIK_MAX_HEIGHT] = 284,
+    [LUMIK_GROW] = 60,
+    [LUMIK_SPAN] = 82,
     [LUMIK_GAP] = 26,
-    [LUMIK_ALIGN] = 92,
-    [LUMIK_JUSTIFY] = 202,
-    [LUMIK_WRAP] = 90,
-    [LUMIK_COLUMNS] = 193,
-    [LUMIK_MAX_LINES] = 258,
-    [LUMIK_TEXT_ALIGN] = 289,
-    [LUMIK_TEXT_OVERFLOW] = 323,
-    [LUMIK_RESERVE] = 215,
-    [LUMIK_SCROLL] = 176,
-    [LUMIK_SCROLL_SNAP] = 304,
-    [LUMIK_WHEN] = 88,
-    [LUMIK_SCALE_COLOR] = 301,
-    [LUMIK_SCALE_WIDTH] = 303,
-    [LUMIK_SCALE_TICK_LENGTH] = 336,
-    [LUMIK_ROUTE_GAP] = 265,
-    [LUMIK_ROUND] = 124,
-    [LUMIK_COMPACT] = 194,
-    [LUMIK_REGULAR] = 213,
-    [LUMIK_WIDE] = 89,
-    [LUMIK_PORTRAIT] = 236,
-    [LUMIK_LANDSCAPE] = 256,
-    [LUMIK_EMIT] = 52,
+    [LUMIK_ALIGN] = 93,
+    [LUMIK_JUSTIFY] = 203,
+    [LUMIK_WRAP] = 91,
+    [LUMIK_COLUMNS] = 194,
+    [LUMIK_MAX_LINES] = 261,
+    [LUMIK_TEXT_ALIGN] = 292,
+    [LUMIK_TEXT_OVERFLOW] = 326,
+    [LUMIK_RESERVE] = 216,
+    [LUMIK_SCROLL] = 177,
+    [LUMIK_SCROLL_SNAP] = 307,
+    [LUMIK_WHEN] = 89,
+    [LUMIK_SCALE_COLOR] = 304,
+    [LUMIK_SCALE_WIDTH] = 306,
+    [LUMIK_SCALE_TICK_LENGTH] = 339,
+    [LUMIK_ROUTE_GAP] = 268,
+    [LUMIK_ROUND] = 125,
+    [LUMIK_COMPACT] = 195,
+    [LUMIK_REGULAR] = 214,
+    [LUMIK_WIDE] = 90,
+    [LUMIK_PORTRAIT] = 238,
+    [LUMIK_LANDSCAPE] = 259,
+    [LUMIK_EMIT] = 53,
     [LUMIK_NAV] = 32,
     [LUMIK_SET] = 36,
-    [LUMIK_TYPE] = 86,
+    [LUMIK_TYPE] = 87,
     [LUMIK_AT] = 5,
-    [LUMIK_CLASS] = 96,
-    [LUMIK_STYLE] = 132,
-    [LUMIK_CHECKED] = 191,
-    [LUMIK_DISABLED] = 225,
-    [LUMIK_NOTE] = 70,
-    [LUMIK_TOUCH_ACTION] = 318,
-    [LUMIK_TRANSITION_PROPERTY] = 341,
-    [LUMIK_TRANSITION_DURATION] = 340,
-    [LUMIK_MOTION] = 164,
-    [LUMIK_CHILDREN] = 223,
-    [LUMIK_EACH] = 49,
+    [LUMIK_CLASS] = 97,
+    [LUMIK_STYLE] = 133,
+    [LUMIK_CHECKED] = 192,
+    [LUMIK_DISABLED] = 227,
+    [LUMIK_NOTE] = 71,
+    [LUMIK_TOUCH_ACTION] = 321,
+    [LUMIK_TRANSITION_PROPERTY] = 344,
+    [LUMIK_TRANSITION_DURATION] = 343,
+    [LUMIK_MOTION] = 165,
+    [LUMIK_CHILDREN] = 224,
+    [LUMIK_EACH] = 50,
     [LUMIK_TAP] = 38,
-    [LUMIK_HOLD] = 61,
-    [LUMIK_CHANGE] = 147,
-    [LUMIK_LIMIT] = 113,
-    [LUMIK_OVERFLOW] = 232,
-    [LUMIK_OVERSCAN] = 233,
-    [LUMIK_TEXT] = 83,
-    [LUMIK_VALUE] = 136,
-    [LUMIK_SCALE_MODE] = 288,
-    [LUMIK_SCALE_LABELS] = 314,
-    [LUMIK_SCALE_TICKS] = 302,
-    [LUMIK_SCALE_MAJOR_EVERY] = 335,
-    [LUMIK_POINTS] = 170,
-    [LUMIK_ROTATE] = 175,
-    [LUMIK_NEEDLE] = 165,
-    [LUMIK_TICKS] = 134,
-    [LUMIK_ROUTE] = 125,
-    [LUMIK_POC_TREND] = 264,
-    [LUMIK_LENGTH] = 160,
-    [LUMIK_COUNT] = 100,
-    [LUMIK_INNER] = 109,
-    [LUMIK_OUTER] = 116,
-    [LUMIK_SHAPE] = 128,
-    [LUMIK_BINDING] = 189,
-    [LUMIK_THEN] = 84,
-    [LUMIK_ELSE] = 51,
-    [LUMIK_KIND] = 64,
+    [LUMIK_HOLD] = 62,
+    [LUMIK_CHANGE] = 148,
+    [LUMIK_LIMIT] = 114,
+    [LUMIK_OVERFLOW] = 234,
+    [LUMIK_OVERSCAN] = 235,
+    [LUMIK_TEXT] = 84,
+    [LUMIK_VALUE] = 137,
+    [LUMIK_SCALE_MODE] = 291,
+    [LUMIK_SCALE_LABELS] = 317,
+    [LUMIK_SCALE_TICKS] = 305,
+    [LUMIK_SCALE_MAJOR_EVERY] = 338,
+    [LUMIK_POINTS] = 171,
+    [LUMIK_ROTATE] = 176,
+    [LUMIK_NEEDLE] = 166,
+    [LUMIK_TICKS] = 135,
+    [LUMIK_ROUTE] = 126,
+    [LUMIK_POC_TREND] = 267,
+    [LUMIK_LENGTH] = 161,
+    [LUMIK_COUNT] = 101,
+    [LUMIK_INNER] = 110,
+    [LUMIK_OUTER] = 117,
+    [LUMIK_SHAPE] = 129,
+    [LUMIK_BINDING] = 190,
+    [LUMIK_THEN] = 85,
+    [LUMIK_ELSE] = 52,
+    [LUMIK_KIND] = 65,
     [LUMIK_X] = 2,
     [LUMIK_Y] = 3,
-    [LUMIK_RADIUS] = 173,
-    [LUMIK_ANGLE] = 93,
-    [LUMIK_PERIOD] = 169,
-    [LUMIK_REPEAT] = 174,
-    [LUMIK_DRAG] = 48,
-    [LUMIK_DRAG_END] = 226,
-    [LUMIK_DRAG_CANCEL] = 290,
-    [LUMIK_MODE] = 68,
-    [LUMIK_STEP] = 82,
-    [LUMIK_DIRECTION] = 249,
-    [LUMIK_MIN_ANGLE] = 260,
-    [LUMIK_MAX_ANGLE] = 257,
-    [LUMIK_MIN_RADIUS] = 286,
-    [LUMIK_MAX_RADIUS] = 283,
-    [LUMIK_CYCLIC] = 150,
-    [LUMIK_COMPONENTS] = 272,
-    [LUMIK_PARAMS] = 168,
-    [LUMIK_PARAM] = 117,
+    [LUMIK_RADIUS] = 174,
+    [LUMIK_ANGLE] = 94,
+    [LUMIK_PERIOD] = 170,
+    [LUMIK_REPEAT] = 175,
+    [LUMIK_DRAG] = 49,
+    [LUMIK_BIND] = 40,
+    [LUMIK_DRAG_END] = 228,
+    [LUMIK_DRAG_CANCEL] = 293,
+    [LUMIK_MODE] = 69,
+    [LUMIK_STEP] = 83,
+    [LUMIK_DIRECTION] = 252,
+    [LUMIK_MIN_ANGLE] = 263,
+    [LUMIK_MAX_ANGLE] = 260,
+    [LUMIK_MIN_RADIUS] = 289,
+    [LUMIK_MAX_RADIUS] = 286,
+    [LUMIK_CYCLIC] = 151,
+    [LUMIK_COMPONENTS] = 275,
+    [LUMIK_PARAMS] = 169,
+    [LUMIK_PARAM] = 118,
     [LUMIK_SRC] = 37,
     [LUMIK_ALT] = 19,
     [LUMIK_FIT] = 25,
-    [LUMIK_TINT] = 85,
-    [LUMIK_DATA] = 45,
-    [LUMIK_SLOP] = 80,
-    [LUMIK_ZONE] = 91,
+    [LUMIK_TINT] = 86,
+    [LUMIK_DATA] = 46,
+    [LUMIK_SLOP] = 81,
+    [LUMIK_ZONE] = 92,
     [LUMIK_PAD] = 33,
-    [LUMIK_RING] = 76,
-    [LUMIK_TRAVEL] = 188,
+    [LUMIK_RING] = 77,
+    [LUMIK_TRAVEL] = 189,
     [LUMIK___2] = 1,
-    [LUMIK_WHILE] = 138,
-    [LUMIK_STATE] = 130,
-    [LUMIK_ALTERNATE] = 245,
-    [LUMIK_SCALE] = 126,
-    [LUMIK_ICONS] = 107,
-    [LUMIK_PROVIDER] = 238,
-    [LUMIK_PUSHED] = 171,
+    [LUMIK_WHILE] = 139,
+    [LUMIK_STATE] = 131,
+    [LUMIK_ALTERNATE] = 248,
+    [LUMIK_SCALE] = 127,
+    [LUMIK_ICONS] = 108,
+    [LUMIK_PROVIDER] = 240,
+    [LUMIK_PUSHED] = 172,
     [LUMIK_HIT] = 27,
-    [LUMIK_GLOBALS] = 201,
-    [LUMIK_SHARED] = 180,
+    [LUMIK_GLOBALS] = 202,
+    [LUMIK_SHARED] = 181,
     [LUMIK_AS] = 4,
-    [LUMIK_START] = 129,
-    [LUMIK_PRESSED] = 212,
-    [LUMIK_RELEASE] = 214,
-    [LUMIK_REST] = 75,
-    [LUMIK_THRESHOLD] = 270,
-    [LUMIK_PAST] = 73,
-    [LUMIK_CACHE] = 94,
-    [LUMIK_CAMERA] = 145,
-    [LUMIK_PITCH] = 118,
-    [LUMIK_LIGHT] = 112,
-    [LUMIK_LEVELS] = 161,
-    [LUMIK_RAMPS] = 121,
-    [LUMIK_SHADOW] = 178,
-    [LUMIK_POSITION] = 237,
-    [LUMIK_SIZE] = 79,
-    [LUMIK_ON_FACE] = 204,
-    [LUMIK_OPEN] = 71,
-    [LUMIK_CAST] = 42,
-    [LUMIK_LEAD] = 65,
-    [LUMIK_SIDE] = 78,
-    [LUMIK_HIT_ITEMS] = 254,
+    [LUMIK_START] = 130,
+    [LUMIK_PRESSED] = 213,
+    [LUMIK_RELEASE] = 215,
+    [LUMIK_REST] = 76,
+    [LUMIK_THRESHOLD] = 273,
+    [LUMIK_PAST] = 74,
+    [LUMIK_CACHE] = 95,
+    [LUMIK_CAMERA] = 146,
+    [LUMIK_PITCH] = 119,
+    [LUMIK_LIGHT] = 113,
+    [LUMIK_LEVELS] = 162,
+    [LUMIK_RAMPS] = 122,
+    [LUMIK_SHADOW] = 179,
+    [LUMIK_POSITION] = 239,
+    [LUMIK_SIZE] = 80,
+    [LUMIK_ON_FACE] = 205,
+    [LUMIK_OPEN] = 72,
+    [LUMIK_CAST] = 43,
+    [LUMIK_LEAD] = 66,
+    [LUMIK_SIDE] = 79,
+    [LUMIK_HIT_ITEMS] = 257,
     [LUMIK_LIE] = 29,
-    [LUMIK_PLACEHOLDER] = 298,
-    [LUMIK_MAX_LENGTH] = 282,
-    [LUMIK_MIN_LENGTH] = 285,
-    [LUMIK_SUBMIT] = 185,
-    [LUMIK_DECIMALS] = 224,
-    [LUMIK_OPTIONS] = 206,
-    [LUMIK_LABEL] = 111,
-    [LUMIK_PATTERN] = 210,
-    [LUMIK_DIGITS] = 152,
-    [LUMIK_GRADIENT_SHAPE] = 325,
-    [LUMIK_GRADIENT_VIA] = 312,
-    [LUMIK_GRADIENT_VIA_AT] = 329,
-    [LUMIK_FILL_DITHER] = 292,
-    [LUMIK_FILL_GRAIN] = 277,
-    [LUMIK_FILL_SEED] = 253,
-    [LUMIK_FILL_PATTERN] = 311,
-    [LUMIK_FILL_LEVEL] = 278,
-    [LUMIK_FILL_PITCH] = 279,
-    [LUMIK_FILL_ANGLE] = 274,
-    [LUMIK_FILL_JITTER] = 293,
-    [LUMIK_FILL_ALPHA] = 273,
-    [LUMIK_FILL_COUNT] = 276,
-    [LUMIK_FILL_GLOW] = 252,
-    [LUMIK_FILL_BLUR] = 251,
-    [LUMIK_SHADOW_X] = 240,
-    [LUMIK_SHADOW_Y] = 241,
-    [LUMIK_SHADOW_BLUR] = 305,
-    [LUMIK_SHADOW_SPREAD] = 321,
-    [LUMIK_SHADOW_COLOR] = 315,
-    [LUMIK_SHADOW_OPACITY] = 327,
-    [LUMIK_MARGIN] = 163,
-    [LUMIK_MARGIN_TOP] = 280,
-    [LUMIK_MARGIN_RIGHT] = 313,
-    [LUMIK_MARGIN_BOTTOM] = 320,
-    [LUMIK_MARGIN_LEFT] = 296,
+    [LUMIK_PLACEHOLDER] = 301,
+    [LUMIK_MAX_LENGTH] = 285,
+    [LUMIK_MIN_LENGTH] = 288,
+    [LUMIK_SUBMIT] = 186,
+    [LUMIK_DECIMALS] = 226,
+    [LUMIK_OPTIONS] = 207,
+    [LUMIK_LABEL] = 112,
+    [LUMIK_PATTERN] = 211,
+    [LUMIK_DIGITS] = 153,
+    [LUMIK_GRADIENT_SHAPE] = 328,
+    [LUMIK_GRADIENT_VIA] = 315,
+    [LUMIK_GRADIENT_VIA_AT] = 332,
+    [LUMIK_FILL_DITHER] = 295,
+    [LUMIK_FILL_GRAIN] = 280,
+    [LUMIK_FILL_SEED] = 256,
+    [LUMIK_FILL_PATTERN] = 314,
+    [LUMIK_FILL_LEVEL] = 281,
+    [LUMIK_FILL_PITCH] = 282,
+    [LUMIK_FILL_ANGLE] = 277,
+    [LUMIK_FILL_JITTER] = 296,
+    [LUMIK_FILL_ALPHA] = 276,
+    [LUMIK_FILL_COUNT] = 279,
+    [LUMIK_FILL_GLOW] = 255,
+    [LUMIK_FILL_BLUR] = 254,
+    [LUMIK_SHADOW_X] = 242,
+    [LUMIK_SHADOW_Y] = 243,
+    [LUMIK_SHADOW_BLUR] = 308,
+    [LUMIK_SHADOW_SPREAD] = 324,
+    [LUMIK_SHADOW_COLOR] = 318,
+    [LUMIK_SHADOW_OPACITY] = 330,
+    [LUMIK_MARGIN] = 164,
+    [LUMIK_MARGIN_TOP] = 283,
+    [LUMIK_MARGIN_RIGHT] = 316,
+    [LUMIK_MARGIN_BOTTOM] = 323,
+    [LUMIK_MARGIN_LEFT] = 299,
+    [LUMIK_THROTTLE] = 246,
+    [LUMIK_DEBOUNCE] = 225,
 };
 
 static const uint16_t lumilang_value_word[LUMIVV__COUNT] = {
     [LUMIVV_TOP] = 39,
-    [LUMIVV_BOTTOM] = 142,
-    [LUMIVV_CENTER] = 146,
-    [LUMIVV_FILL] = 55,
-    [LUMIVV_TAP_OUTSIDE] = 307,
-    [LUMIVV_BUTTON] = 144,
-    [LUMIVV_NONE] = 69,
+    [LUMIVV_BOTTOM] = 143,
+    [LUMIVV_CENTER] = 147,
+    [LUMIVV_FILL] = 56,
+    [LUMIVV_TAP_OUTSIDE] = 310,
+    [LUMIVV_BUTTON] = 145,
+    [LUMIVV_NONE] = 70,
     [LUMIVV_HUG] = 28,
     [LUMIVV_BG] = 6,
-    [LUMIVV_SURFACE_1] = 267,
-    [LUMIVV_SURFACE_2] = 268,
-    [LUMIVV_SURFACE_3] = 269,
-    [LUMIVV_OUTLINE] = 207,
-    [LUMIVV_MUTED] = 115,
+    [LUMIVV_SURFACE_1] = 270,
+    [LUMIVV_SURFACE_2] = 271,
+    [LUMIVV_SURFACE_3] = 272,
+    [LUMIVV_OUTLINE] = 208,
+    [LUMIVV_MUTED] = 116,
     [LUMIVV_FG] = 8,
-    [LUMIVV_ACCENT] = 140,
-    [LUMIVV_ON_ACCENT] = 262,
-    [LUMIVV_ACCENT_CONTAINER] = 331,
-    [LUMIVV_ON_ACCENT_CONTAINER] = 339,
+    [LUMIVV_ACCENT] = 141,
+    [LUMIVV_ON_ACCENT] = 265,
+    [LUMIVV_ACCENT_CONTAINER] = 334,
+    [LUMIVV_ON_ACCENT_CONTAINER] = 342,
     [LUMIVV_OK] = 15,
-    [LUMIVV_WARN] = 87,
-    [LUMIVV_DANGER] = 151,
-    [LUMIVV_HEAT] = 60,
-    [LUMIVV_COOL] = 44,
-    [LUMIVV_WATER] = 137,
-    [LUMIVV_GRASS] = 106,
-    [LUMIVV_LIGHT] = 112,
-    [LUMIVV_SHADE] = 127,
-    [LUMIVV_CAPTION] = 190,
-    [LUMIVV_LABEL] = 111,
-    [LUMIVV_BODY] = 40,
-    [LUMIVV_TITLE] = 135,
-    [LUMIVV_NUMERAL] = 203,
-    [LUMIVV_DISPLAY] = 197,
-    [LUMIVV_ICON] = 62,
-    [LUMIVV_ICON_FILL] = 255,
-    [LUMIVV_FOLLOW] = 155,
-    [LUMIVV_LINEAR] = 162,
-    [LUMIVV_EASE_IN] = 198,
-    [LUMIVV_EASE_OUT] = 229,
-    [LUMIVV_EASE_IN_OUT] = 291,
-    [LUMIVV_STEP_END] = 242,
-    [LUMIVV_OVERSHOOT] = 263,
-    [LUMIVV_BOUNCE] = 143,
-    [LUMIVV_TO_RIGHT] = 244,
-    [LUMIVV_TO_BOTTOM] = 271,
-    [LUMIVV_NORMAL] = 166,
-    [LUMIVV_REVERSE] = 217,
-    [LUMIVV_SYMMETRICAL] = 306,
-    [LUMIVV_START] = 129,
+    [LUMIVV_WARN] = 88,
+    [LUMIVV_DANGER] = 152,
+    [LUMIVV_HEAT] = 61,
+    [LUMIVV_COOL] = 45,
+    [LUMIVV_WATER] = 138,
+    [LUMIVV_GRASS] = 107,
+    [LUMIVV_LIGHT] = 113,
+    [LUMIVV_SHADE] = 128,
+    [LUMIVV_CAPTION] = 191,
+    [LUMIVV_LABEL] = 112,
+    [LUMIVV_BODY] = 41,
+    [LUMIVV_TITLE] = 136,
+    [LUMIVV_NUMERAL] = 204,
+    [LUMIVV_DISPLAY] = 198,
+    [LUMIVV_ICON] = 63,
+    [LUMIVV_ICON_FILL] = 258,
+    [LUMIVV_FOLLOW] = 156,
+    [LUMIVV_LINEAR] = 163,
+    [LUMIVV_EASE_IN] = 199,
+    [LUMIVV_EASE_OUT] = 231,
+    [LUMIVV_EASE_IN_OUT] = 294,
+    [LUMIVV_STEP_END] = 244,
+    [LUMIVV_OVERSHOOT] = 266,
+    [LUMIVV_BOUNCE] = 144,
+    [LUMIVV_TO_RIGHT] = 247,
+    [LUMIVV_TO_BOTTOM] = 274,
+    [LUMIVV_NORMAL] = 167,
+    [LUMIVV_REVERSE] = 218,
+    [LUMIVV_SYMMETRICAL] = 309,
+    [LUMIVV_START] = 130,
     [LUMIVV_END] = 24,
-    [LUMIVV_SPACE_BETWEEN] = 322,
-    [LUMIVV_CLIP] = 43,
-    [LUMIVV_ELLIPSIS] = 230,
-    [LUMIVV_WRAP] = 90,
+    [LUMIVV_SPACE_BETWEEN] = 325,
+    [LUMIVV_CLIP] = 44,
+    [LUMIVV_ELLIPSIS] = 232,
+    [LUMIVV_WRAP] = 91,
     [LUMIVV_X] = 2,
     [LUMIVV_Y] = 3,
-    [LUMIVV_BOTH] = 41,
-    [LUMIVV_CHILD] = 95,
+    [LUMIVV_BOTH] = 42,
+    [LUMIVV_CHILD] = 96,
     [LUMIVV_BOX] = 22,
     [LUMIVV_ROW] = 35,
     [LUMIVV_COL] = 23,
-    [LUMIVV_SPACER] = 182,
+    [LUMIVV_SPACER] = 183,
     [LUMIVV_ARC] = 20,
     [LUMIVV_BAR] = 21,
-    [LUMIVV_SLIDER] = 181,
-    [LUMIVV_TOGGLE] = 187,
-    [LUMIVV_SCALE] = 126,
-    [LUMIVV_LINE] = 67,
-    [LUMIVV_POLYGON] = 211,
-    [LUMIVV_REPEAT] = 174,
-    [LUMIVV_ROUND] = 124,
-    [LUMIVV_COMPACT] = 194,
-    [LUMIVV_REGULAR] = 213,
-    [LUMIVV_WIDE] = 89,
-    [LUMIVV_PORTRAIT] = 236,
-    [LUMIVV_LANDSCAPE] = 256,
-    [LUMIVV_BACKGROUND_COLOR] = 332,
-    [LUMIVV_BACKGROUND_OPACITY] = 337,
-    [LUMIVV_COLOR] = 98,
-    [LUMIVV_OPACITY] = 205,
-    [LUMIVV_BORDER_COLOR] = 309,
-    [LUMIVV_BORDER_RADIUS] = 319,
-    [LUMIVV_STROKE_COLOR] = 316,
-    [LUMIVV_STROKE_WIDTH] = 317,
-    [LUMIVV_SCROLL] = 176,
-    [LUMIVV_PAGE] = 72,
-    [LUMIVV_ROUND_INNER] = 299,
-    [LUMIVV_ROUND_OUTER] = 300,
-    [LUMIVV_HORIZONTAL_TOP] = 326,
-    [LUMIVV_HORIZONTAL_BOTTOM] = 334,
-    [LUMIVV_VERTICAL_LEFT] = 324,
-    [LUMIVV_VERTICAL_RIGHT] = 328,
-    [LUMIVV_CURVE] = 102,
-    [LUMIVV_ORTHOGONAL] = 287,
-    [LUMIVV_STRAIGHT] = 243,
-    [LUMIVV_ABSOLUTE] = 220,
-    [LUMIVV_RELATIVE] = 239,
-    [LUMIVV_TO_LEFT] = 219,
-    [LUMIVV_TO_TOP] = 186,
-    [LUMIVV_CLOCKWISE] = 248,
-    [LUMIVV_COUNTER_CLOCKWISE] = 333,
-    [LUMIVV_OUTWARD] = 208,
-    [LUMIVV_INWARD] = 158,
-    [LUMIVV_SHAPES] = 179,
-    [LUMIVV_IMAGE] = 108,
-    [LUMIVV_CONTAIN] = 195,
-    [LUMIVV_COVER] = 101,
+    [LUMIVV_SLIDER] = 182,
+    [LUMIVV_TOGGLE] = 188,
+    [LUMIVV_SCALE] = 127,
+    [LUMIVV_LINE] = 68,
+    [LUMIVV_POLYGON] = 212,
+    [LUMIVV_REPEAT] = 175,
+    [LUMIVV_ROUND] = 125,
+    [LUMIVV_COMPACT] = 195,
+    [LUMIVV_REGULAR] = 214,
+    [LUMIVV_WIDE] = 90,
+    [LUMIVV_PORTRAIT] = 238,
+    [LUMIVV_LANDSCAPE] = 259,
+    [LUMIVV_BACKGROUND_COLOR] = 335,
+    [LUMIVV_BACKGROUND_OPACITY] = 340,
+    [LUMIVV_COLOR] = 99,
+    [LUMIVV_OPACITY] = 206,
+    [LUMIVV_BORDER_COLOR] = 312,
+    [LUMIVV_BORDER_RADIUS] = 322,
+    [LUMIVV_STROKE_COLOR] = 319,
+    [LUMIVV_STROKE_WIDTH] = 320,
+    [LUMIVV_SCROLL] = 177,
+    [LUMIVV_PAGE] = 73,
+    [LUMIVV_ROUND_INNER] = 302,
+    [LUMIVV_ROUND_OUTER] = 303,
+    [LUMIVV_HORIZONTAL_TOP] = 329,
+    [LUMIVV_HORIZONTAL_BOTTOM] = 337,
+    [LUMIVV_VERTICAL_LEFT] = 327,
+    [LUMIVV_VERTICAL_RIGHT] = 331,
+    [LUMIVV_CURVE] = 103,
+    [LUMIVV_ORTHOGONAL] = 290,
+    [LUMIVV_STRAIGHT] = 245,
+    [LUMIVV_ABSOLUTE] = 221,
+    [LUMIVV_RELATIVE] = 241,
+    [LUMIVV_TO_LEFT] = 220,
+    [LUMIVV_TO_TOP] = 187,
+    [LUMIVV_CLOCKWISE] = 251,
+    [LUMIVV_COUNTER_CLOCKWISE] = 336,
+    [LUMIVV_OUTWARD] = 209,
+    [LUMIVV_INWARD] = 159,
+    [LUMIVV_SHAPES] = 180,
+    [LUMIVV_IMAGE] = 109,
+    [LUMIVV_CONTAIN] = 196,
+    [LUMIVV_COVER] = 102,
     [LUMIVV_UP] = 18,
-    [LUMIVV_DOWN] = 47,
-    [LUMIVV_PRESSED] = 212,
-    [LUMIVV_CHECKED] = 191,
-    [LUMIVV_DISABLED] = 225,
-    [LUMIVV_FOCUSED] = 200,
-    [LUMIVV_DRAGGING] = 227,
-    [LUMIVV_POLY] = 74,
-    [LUMIVV_CIRCLE] = 148,
-    [LUMIVV_ELLIPSE] = 199,
-    [LUMIVV_PRESS] = 119,
-    [LUMIVV_SLOP] = 80,
-    [LUMIVV_KEEP] = 63,
-    [LUMIVV_RESTORE] = 216,
-    [LUMIVV_CLEAR] = 97,
-    [LUMIVV_SPRING] = 184,
-    [LUMIVV_FLING] = 105,
-    [LUMIVV_CUBOID] = 149,
-    [LUMIVV_PRISM] = 120,
-    [LUMIVV_EXTRUSION] = 250,
-    [LUMIVV_FACE] = 54,
-    [LUMIVV_POLYLINE] = 235,
-    [LUMIVV_INPUT] = 110,
-    [LUMIVV_TEXT] = 83,
-    [LUMIVV_PASSWORD] = 234,
+    [LUMIVV_DOWN] = 48,
+    [LUMIVV_PRESSED] = 213,
+    [LUMIVV_CHECKED] = 192,
+    [LUMIVV_DISABLED] = 227,
+    [LUMIVV_FOCUSED] = 201,
+    [LUMIVV_DRAGGING] = 229,
+    [LUMIVV_POLY] = 75,
+    [LUMIVV_CIRCLE] = 149,
+    [LUMIVV_ELLIPSE] = 200,
+    [LUMIVV_PRESS] = 120,
+    [LUMIVV_SLOP] = 81,
+    [LUMIVV_KEEP] = 64,
+    [LUMIVV_RESTORE] = 217,
+    [LUMIVV_CLEAR] = 98,
+    [LUMIVV_SPRING] = 185,
+    [LUMIVV_FLING] = 106,
+    [LUMIVV_CUBOID] = 150,
+    [LUMIVV_PRISM] = 121,
+    [LUMIVV_EXTRUSION] = 253,
+    [LUMIVV_FACE] = 55,
+    [LUMIVV_POLYLINE] = 237,
+    [LUMIVV_INPUT] = 111,
+    [LUMIVV_TEXT] = 84,
+    [LUMIVV_PASSWORD] = 236,
     [LUMIVV_PIN] = 34,
-    [LUMIVV_EDITED] = 154,
-    [LUMIVV_NUMBER] = 167,
-    [LUMIVV_SELECT] = 177,
-    [LUMIVV_SEGMENTED] = 266,
-    [LUMIVV_MULTISELECT] = 297,
-    [LUMIVV_EMAIL] = 103,
-    [LUMIVV_DIGITS] = 152,
-    [LUMIVV_HOSTNAME] = 231,
-    [LUMIVV_HEXADECIMAL] = 295,
-    [LUMIVV_RADIAL] = 172,
-    [LUMIVV_CONIC] = 99,
-    [LUMIVV_LINES] = 114,
-    [LUMIVV_GRID] = 58,
-    [LUMIVV_STREAKS] = 218,
-    [LUMIVV_RINGS] = 123,
-    [LUMIVV_SPOKES] = 183,
-    [LUMIVV_DOTS] = 46,
-    [LUMIVV_DITHER] = 153,
+    [LUMIVV_EDITED] = 155,
+    [LUMIVV_NUMBER] = 168,
+    [LUMIVV_SELECT] = 178,
+    [LUMIVV_SEGMENTED] = 269,
+    [LUMIVV_MULTISELECT] = 300,
+    [LUMIVV_EMAIL] = 104,
+    [LUMIVV_DIGITS] = 153,
+    [LUMIVV_HOSTNAME] = 233,
+    [LUMIVV_HEXADECIMAL] = 298,
+    [LUMIVV_RADIAL] = 173,
+    [LUMIVV_CONIC] = 100,
+    [LUMIVV_LINES] = 115,
+    [LUMIVV_GRID] = 59,
+    [LUMIVV_STREAKS] = 219,
+    [LUMIVV_RINGS] = 124,
+    [LUMIVV_SPOKES] = 184,
+    [LUMIVV_DOTS] = 47,
+    [LUMIVV_DITHER] = 154,
 };
 
 /* Which vocabulary each key draws its words from. */
@@ -1554,50 +1566,50 @@ static const unsigned char lumilang_voc_of_key[LUMIK__COUNT] = {
     [LUMIK_STROKE_WIDTH] = 11,
     [LUMIK_WIDTH] = 15,
     [LUMIK_HEIGHT] = 15,
-    [LUMIK_MIN_WIDTH] = 11,
-    [LUMIK_MIN_HEIGHT] = 11,
-    [LUMIK_MAX_WIDTH] = 11,
-    [LUMIK_MAX_HEIGHT] = 11,
+    [LUMIK_MIN_WIDTH] = 16,
+    [LUMIK_MIN_HEIGHT] = 16,
+    [LUMIK_MAX_WIDTH] = 16,
+    [LUMIK_MAX_HEIGHT] = 16,
     [LUMIK_GAP] = 11,
-    [LUMIK_ALIGN] = 16,
-    [LUMIK_JUSTIFY] = 17,
-    [LUMIK_TEXT_ALIGN] = 16,
-    [LUMIK_TEXT_OVERFLOW] = 18,
-    [LUMIK_SCROLL] = 19,
-    [LUMIK_SCROLL_SNAP] = 20,
+    [LUMIK_ALIGN] = 17,
+    [LUMIK_JUSTIFY] = 18,
+    [LUMIK_TEXT_ALIGN] = 17,
+    [LUMIK_TEXT_OVERFLOW] = 19,
+    [LUMIK_SCROLL] = 20,
+    [LUMIK_SCROLL_SNAP] = 21,
     [LUMIK_SCALE_COLOR] = 7,
     [LUMIK_SCALE_WIDTH] = 11,
     [LUMIK_SCALE_TICK_LENGTH] = 11,
     [LUMIK_ROUTE_GAP] = 11,
     [LUMIK_NAV] = 1,
     [LUMIK_SET] = 1,
-    [LUMIK_TYPE] = 21,
+    [LUMIK_TYPE] = 22,
     [LUMIK_CLASS] = 1,
-    [LUMIK_TOUCH_ACTION] = 22,
-    [LUMIK_TRANSITION_PROPERTY] = 23,
-    [LUMIK_OVERFLOW] = 24,
-    [LUMIK_SCALE_MODE] = 27,
+    [LUMIK_TOUCH_ACTION] = 23,
+    [LUMIK_TRANSITION_PROPERTY] = 24,
+    [LUMIK_OVERFLOW] = 25,
+    [LUMIK_SCALE_MODE] = 28,
     [LUMIK_INNER] = 11,
     [LUMIK_OUTER] = 11,
-    [LUMIK_SHAPE] = 28,
-    [LUMIK_THEN] = 30,
-    [LUMIK_ELSE] = 30,
-    [LUMIK_KIND] = 25,
+    [LUMIK_SHAPE] = 29,
+    [LUMIK_THEN] = 31,
+    [LUMIK_ELSE] = 31,
+    [LUMIK_KIND] = 26,
     [LUMIK_RADIUS] = 11,
-    [LUMIK_MODE] = 32,
-    [LUMIK_DIRECTION] = 31,
-    [LUMIK_PARAM] = 35,
-    [LUMIK_FIT] = 29,
+    [LUMIK_MODE] = 33,
+    [LUMIK_DIRECTION] = 32,
+    [LUMIK_PARAM] = 36,
+    [LUMIK_FIT] = 30,
     [LUMIK_TINT] = 7,
     [LUMIK_SLOP] = 11,
     [LUMIK_PAD] = 11,
     [LUMIK_TRAVEL] = 11,
-    [LUMIK_STATE] = 36,
+    [LUMIK_STATE] = 37,
     [LUMIK_AS] = 1,
-    [LUMIK_START] = 33,
-    [LUMIK_RELEASE] = 34,
+    [LUMIK_START] = 34,
+    [LUMIK_RELEASE] = 35,
     [LUMIK_HIT_ITEMS] = 1,
-    [LUMIK_PATTERN] = 26,
+    [LUMIK_PATTERN] = 27,
     [LUMIK_GRADIENT_SHAPE] = 9,
     [LUMIK_GRADIENT_VIA] = 7,
     [LUMIK_FILL_PATTERN] = 10,
@@ -1632,10 +1644,10 @@ static const unsigned char lumilang_cls_of_key[LUMIK__COUNT] = {
     [LUMIK_STROKE_WIDTH] = LUMIC_MM,
     [LUMIK_WIDTH] = LUMIC_MM | LUMIC_PCT,
     [LUMIK_HEIGHT] = LUMIC_MM | LUMIC_PCT,
-    [LUMIK_MIN_WIDTH] = LUMIC_MM,
-    [LUMIK_MIN_HEIGHT] = LUMIC_MM,
-    [LUMIK_MAX_WIDTH] = LUMIC_MM,
-    [LUMIK_MAX_HEIGHT] = LUMIC_MM,
+    [LUMIK_MIN_WIDTH] = LUMIC_MM | LUMIC_PCT,
+    [LUMIK_MIN_HEIGHT] = LUMIC_MM | LUMIC_PCT,
+    [LUMIK_MAX_WIDTH] = LUMIC_MM | LUMIC_PCT,
+    [LUMIK_MAX_HEIGHT] = LUMIC_MM | LUMIC_PCT,
     [LUMIK_GAP] = LUMIC_MM,
     [LUMIK_SCALE_COLOR] = LUMIC_HEX,
     [LUMIK_SCALE_WIDTH] = LUMIC_MM,

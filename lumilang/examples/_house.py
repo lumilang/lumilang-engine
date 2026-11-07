@@ -20,6 +20,7 @@ millimetre frame around it, so a reading stays beside its pictogram.
 import re
 
 from _common import tidy
+from _values import calc, pick  # noqa: E402
 
 STROKE = {"stroke-width": "0.35mm", "when": {"wide": {"stroke-width": "0.5mm"}}}
 
@@ -94,7 +95,7 @@ def house(pv=None):
              (WALL_R, round(roof_y(WALL_R))), (WALL_R, FLOOR)]
     parts = [ln([[0, FLOOR], [100, FLOOR]], "h_dim"), ln(shell)]
     if pv:
-        lit = ["h_pv", {"expr": f"{pv} > 0", "then": "h_s_warn", "else": "h_s_muted"}]
+        lit = ["h_pv", pick(calc(f"{pv} > 0"), "h_s_warn", "h_s_muted")]
         parts.append(ln([[8, round(roof_y(8)) - 3], [31, round(roof_y(31)) - 3]], lit))
         # Seams in the ground's colour cut the bar into modules.
         parts += [ln([[x, round(roof_y(x)) - 6], [x + 2, round(roof_y(x))]], None,
@@ -123,7 +124,7 @@ def document(id_, *stages, classes=()):
 def sun():
     # Four strokes through the middle are eight rays once the ground's disc covers their crossing.
     rays = ln([{"radius": 46, "angle": 0}, {"radius": 46, "angle": 180}], ["h_ink", "h_s_warn"],
-              rotate={"expr": "i * 45"})
+              rotate=calc("i * 45"))
     return [{"type": "repeat", "count": 4, "children": [rays]},
             rect([50, 50], "66%", "66%", **{"background-color": "bg"}, **{"border-radius": "10mm"}),
             rect([50, 50], "44%", "44%", **{"background-color": "warn"}, **{"border-radius": "10mm"})]
@@ -143,10 +144,10 @@ def inverter():
 
 def battery(soc, low=20):
     """Upright cell whose fill stands on its floor: `soc` is a state key, 0-100."""
-    ink = {"expr": f"{soc} > {low}", "then": "h_f_ok", "else": "h_f_warn"}
+    ink = pick(calc(f"{soc} > {low}"), "h_f_ok", "h_f_warn")
     fill = {"type": "box", "class": ink, "width": "40%", "style": {"border-radius": "0.3mm"},
-            "height": {"expr": f"clamp({soc}, 0, 100) * 0.68%"},
-            "at": {"x": 50, "y": {"expr": f"90 - clamp({soc}, 0, 100) * 0.34"}}}
+            "height": calc(f"clamp({soc}, 0, 100) * 0.68%"),
+            "at": {"x": 50, "y": calc(f"90 - clamp({soc}, 0, 100) * 0.34")}}
     return [rect([50, 10], "26%", "8%", **{"background-color": "fg"}, **{"border-radius": "0.3mm"}),
             outline_box([50, 56], "60%", "80%", "1mm"), fill]
 
@@ -210,20 +211,20 @@ def link(id_, a, b, p, ink, steps=(0, 1.5, 3.5), ms=1800, beat=150, thick="3mm")
     away = "p > 0" if fwd else "p < 0"
     n = len(steps)
     run = f"(ph * {beat * 100 / ms:.4g} + i * {100 // n}) % 100"
-    pos = {"expr": f"{away} ? {run} : 100 - {run}"}
+    pos = calc(f"{away} ? {run} : 100 - {run}")
     gate = "abs(p) <= (" + " : ".join(f"i == {k} ? {s:g}" for k, s in list(enumerate(steps))[:-1]) \
         + f" : {steps[-1]:g})"
-    dot = {"type": "box", "class": ["h_dot", f"h_f_{ink}"], "hidden": {"expr": gate},
+    dot = {"type": "box", "class": ["h_dot", f"h_f_{ink}"], "hidden": calc(gate),
            "at": {"x": pos, "y": 50} if across else {"x": 50, "y": pos}}
     ends = ((0, 50), (100, 50)) if across else ((50, 0), (50, 100))
-    track = ln(ends, ["h_dim", {"expr": "p != 0", "then": f"h_s_{ink}"}])
+    track = ln(ends, ["h_dim", pick(calc("p != 0"), f"h_s_{ink}")])
     turn = (0, 180) if across else (90, 270)
     chevron = ln([[30, 15], [75, 50], [30, 85]], ["h_ink", "h_chev", f"h_s_{ink}"], at=[50, 50],
-                 hidden={"expr": "p == 0"},
-                 rotate={"expr": f"{away} ? {turn[0]} : {turn[1]}"})
+                 hidden=calc("p == 0"),
+                 rotate=calc(f"{away} ? {turn[0]} : {turn[1]}"))
     return {"type": "shapes", "id": id_, "at": [round((ax + bx) / 2), round((ay + by) / 2)],
             "width": f"{span}%" if across else thick, "height": thick if across else f"{span}%",
-            "binding": {"p": {"expr": p}, "ph": {"expr": f"({p}) == 0 ? 0 : floor(g.uptime / {beat})"}},
+            "binding": {"p": calc(p), "ph": calc(f"({p}) == 0 ? 0 : floor(g.uptime / {beat})")},
             "children": [track, chevron, {"type": "repeat", "count": n, "children": [dot]}]}
 
 
@@ -254,7 +255,7 @@ CLASSES.update({
 
 def lit(cond, ink):
     """A pictogram stroke in `ink` while `cond` holds, the plain line otherwise."""
-    return ["h_ink", {**cond, "then": f"h_s_{ink}"}]
+    return ["h_ink", pick(cond, f"h_s_{ink}")]
 
 
 def radiator(heating):
@@ -269,9 +270,9 @@ def cylinder(temp, lo, hi, charging):
     """A hot-water cylinder, for a box about 2:3: its warm layer stands as high as
     `temp` (a state key) lies between `lo` and `hi`, solid while `charging` (a condition) holds."""
     level = f"clamp(({temp} - {lo}) / {hi - lo}, 0.08, 1)"
-    layer = {"type": "box", "class": ["h_f_heat", {**charging, "else": "h_faint"}],
+    layer = {"type": "box", "class": ["h_f_heat", pick(charging, "", "h_faint")],
              "style": {"border-radius": "0.8mm"}, "width": "60%",
-             "height": {"expr": f"{level} * 78%"}, "at": {"x": 50, "y": {"expr": f"88 - {level} * 39"}}}
+             "height": calc(f"{level} * 78%"), "at": {"x": 50, "y": calc(f"88 - {level} * 39")}}
     return [layer, outline_box([50, 48], "90%", "92%", "1.6mm"), *[ln([[x, 94], [x, 100]]) for x in (28, 72)]]
 
 
@@ -280,8 +281,8 @@ def heat_pump(running, thawed):
     off `g.uptime` in steps, and frost lies over it unless `thawed` (a flag) holds."""
     fan = {"at": [36, 46], "width": "48%", "height": "64%"}
     # a twelfth of a turn at a time: the group repaints when the blades move, not every frame
-    blade = ln([[50, 50], [50, 10]], rotate={"expr": f"i * 120 + ({running}) * floor(g.uptime / 150) * 30"}, **fan)
-    ice = ln([[50, 0], [50, 100]], ["h_ink", "h_s_cool"], rotate={"expr": "i * 60"}, hidden=thawed, **fan)
+    blade = ln([[50, 50], [50, 10]], rotate=calc(f"i * 120 + ({running}) * floor(g.uptime / 150) * 30"), **fan)
+    ice = ln([[50, 0], [50, 100]], ["h_ink", "h_s_cool"], rotate=calc("i * 60"), hidden=thawed, **fan)
     ring = rect(fan["at"], fan["width"], fan["height"],
                 **{"border-color": "fg"}, **{"border-width": STROKE["stroke-width"]}, **{"border-radius": "10mm"})
     return [outline_box([50, 46], "98%", "88%"), ring,
@@ -308,9 +309,9 @@ def pipe(points, ink, rate, still, dots=3, steps=5):
             arms = arm if k == len(run) - 1 else f"{along} < {ends[k]:.3g} ? {arm} : {arms}"
         if re.fullmatch(r"-?\d+(\.\d{1,2})?", arms):   # a straight run's fixed axis is a number, as house.js writes it
             return int(float(arms)) if float(arms).is_integer() else float(arms)
-        return {"expr": arms}
+        return calc(arms)
     # its own millimetre, not h_dot's: a pipe's dot stays one size while the link's grows on the wide panel
     dot = rect({"x": place(0), "y": place(1)}, "1mm", "1mm", **{"background-color": "fg"}, **{"border-radius": "2mm"})
     return {"type": "shapes", "width": "100%", "height": "100%", "hidden": still,
-            "binding": {"hop": {"expr": f"floor(g.uptime * ({rate}) / 1000) % {steps} / {steps}"}},
+            "binding": {"hop": calc(f"floor(g.uptime * ({rate}) / 1000) % {steps} / {steps}")},
             "children": [ln(points, ["h_pipe", ink]), {"type": "repeat", "count": dots, "children": [dot]}]}

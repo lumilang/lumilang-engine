@@ -10,8 +10,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import calc, read  # noqa: E402
 
-TAP = lambda name: {"set": {"taps": {"expr": "taps + 1"}, "last": name}}  # noqa: E731
+TAP = lambda name: {"set": {"taps": calc("taps + 1"), "last": name}}  # noqa: E731
 
 
 def reading(label, value, nid):
@@ -22,7 +23,7 @@ def reading(label, value, nid):
 
 def bar(nid, axis, key, flag, **size):
     """A drag box writing `key` 0-100 along `axis`; `flag` is 1 while the finger holds it."""
-    span = {"expr": f"{key} * 1%"}
+    span = calc(f"{key} * 1%")
     fill = {"width": span, "height": "fill"} if axis == "x" else {"width": "fill", "height": span, "at": {"x": 50, "y": 100}}
     return {"type": "box", "id": nid, "class": "rail", "padding": 0, **size,
             "drag": {axis: {"set": key, "min": 0, "max": 100, "step": 1}, "pressed": flag},
@@ -39,18 +40,18 @@ DIMMER = {
     "params": {"name": None, "icon": None, "lines": 1, "lo": 0, "hi": 100, "step": 1, "fill": "fill"},
     "root": {"type": "col", "gap": "2mm", "style": {"background-color": "surface-1", "border-radius": "2.5mm", "padding": "1.5mm", "while": [{"state": "pressed", "background-color": "surface-2"}]}, "children": [
         {"type": "row", "gap": "2mm", "align": "center", "width": "fill", "id": "head", "style": {"border-radius": "2mm", "while": [{"state": "pressed", "background-color": "surface-2"}]},
-         "checked": {"$": "on", "eq": 1}, "on": {"tap": "tap"}, "children": [
+         "checked": read("on", eq=1), "on": {"tap": "tap"}, "children": [
              {"type": "col", "style": {"background-color": "surface-2", "border-radius": "3.75mm", "width": "7.5mm", "height": "7.5mm"}, "justify": "center", "align": "center",
               "children": [{"type": "label", "style": {"font": "icon", "color": "muted"}, "text": {"param": "icon"}}]},
              {"type": "col", "width": "fill", "justify": "center", "gap": "0.5mm", "children": [
                  {"type": "label", "style": {"font": "label", "color": "fg"}, "width": "fill", "max-lines": {"param": "lines"},
                   "text-overflow": "ellipsis", "text": {"param": "name"}},
-                 {"type": "label", "style": {"font": "label", "color": "muted"}, "width": "fill", "text": {"$": "txt"}}]}]},
+                 {"type": "label", "style": {"font": "label", "color": "muted"}, "width": "fill", "text": read("txt")}]}]},
         {"type": "box", "id": "lvl", "class": "rail", "width": "fill", "height": "9mm",
          "drag": {"x": {"set": "lvl", "min": {"param": "lo"}, "max": {"param": "hi"}, "step": {"param": "step"}}},
          "on": {"drag-end": "lvl"},
          "children": [{"type": "box", "class": {"param": "fill"}, "height": "fill",
-                       "width": {"expr": "(lvl - lo) * 100 / (hi - lo) * 1%"}}]}]},
+                       "width": calc("(lvl - lo) * 100 / (hi - lo) * 1%")}]}]},
 }
 
 CLASSES = {
@@ -68,13 +69,13 @@ def PLAIN(i):  # noqa: N802
 
 REGISTER = {"type": "col", "id": "register", "style": {"background-color": "surface-1", "border-radius": "2mm", "padding": "1.5mm", "gap": "1mm"}, "width": "40%", "height": "fill", "children": [
     {"type": "label", "style": {"font": "label", "color": "fg"}, "text": "Touch register"},
-    reading("taps", {"$": "taps"}, "r_taps"),
-    reading("last tap", {"$": "last"}, "r_last"),
-    reading("blind", {"$": "blind"}, "r_blind"),
-    reading("slider", {"$": "h"}, "r_h"),
-    reading("cover", {"$": "cov.lvl"}, "r_cov"),
-    reading("blind held", {"$": "blind_on"}, "r_bon"),
-    reading("slider held", {"$": "h_on"}, "r_hon"),
+    reading("taps", read("taps"), "r_taps"),
+    reading("last tap", read("last"), "r_last"),
+    reading("blind", read("blind"), "r_blind"),
+    reading("slider", read("h"), "r_h"),
+    reading("cover", read("cov.lvl"), "r_cov"),
+    reading("blind held", read("blind_on"), "r_bon"),
+    reading("slider held", read("h_on"), "r_hon"),
     {"type": "label", "style": {"font": "caption", "color": "muted"}, "width": "fill", "max-lines": 2, "text": "scroll offset: not in state"},
 ]}
 

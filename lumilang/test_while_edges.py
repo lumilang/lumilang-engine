@@ -23,13 +23,15 @@ from pathlib import Path
 
 import test_while as tw
 from test_while import PULSE, Run, between, box_doc, fail, frac, near
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from lumilangvalues import calc, pick, read  # noqa: E402
 
 EPOCH = 4294966296   # 1000 ms short of the 32-bit millisecond wrap
 ROW_Y = (30, 95)     # inside the first and second `each` items (8 mm tall, 2 mm apart, 3 mm in)
 
 
 def list_doc(look):
-    look = [dict(e, **{"$": "." + e["$"]}) for e in look]   # an item's own field
+    look = [dict(e, state="{." + e["state"][1:]) for e in look]   # an item's own field
     item = {"type": "box", "id": "it", "width": "20mm", "height": "8mm",
             "style": {"background-color": "surface-2"}, "while": look}
     lst = {"type": "col", "id": "l", "width": "fill", "height": "fill", "gap": "2mm", "each": {"$": "rooms"},
@@ -41,7 +43,7 @@ def list_doc(look):
 def check_items(r, c):
     """An `each` item's looks: its own item's state, moving, and carried across the rebuild a state change makes."""
     base, red = c["surface-2"], c["danger"]
-    held = [{"$": "on", "background-color": "danger", "duration": 400, "timing-function": "linear"}]
+    held = [{"state": read("on"), "background-color": "danger", "duration": 400, "timing-function": "linear"}]
     two = r.state("i2", {"rooms": [{"on": 1}, {"on": 0}]})
     got = [r.px(list_doc(held), "--state", two, "--tick", 0, at=(40, y)) for y in ROW_Y]
     if not near(got[0], red) or not near(got[1], base):
@@ -104,13 +106,12 @@ def check_drops(r, c):
 
 def check_counted_drops(r, base, red):
     """A finished round trip stays where it ended; a held count runs straight back over one pass."""
-    trip = [{"$": "on", "background-color": "danger", "duration": 200, "timing-function": "linear", "repeat": 1,
-             "alternate": True}]
+    trip = [{"state": read("on"), "background-color": "danger", "duration": 200, "timing-function": "linear", "repeat": 1, "alternate": True}]
     drop = r.state("d-trip", [{"on": 1}] * 6 + [{"on": 0}])   # the round trip ended at 400; dropped at 600
     got = [r.px(box_doc(trip), "--state", drop, "--step-ms", 100, "--tick", t) for t in (620, 700, 800)]
     if not all(near(g, base) for g in got):
         fail(f"drops: a finished round trip dropped stays where it ended, no dip: {got}")
-    three = [{"$": "on", "background-color": "danger", "duration": 200, "timing-function": "linear", "repeat": 3}]
+    three = [{"state": read("on"), "background-color": "danger", "duration": 200, "timing-function": "linear", "repeat": 3}]
     drop = r.state("d-three", [{"on": 1}] * 8 + [{"on": 0}])   # held from 600; dropped at 800
     got = [r.px(box_doc(three), "--state", drop, "--step-ms", 100, "--tick", t) for t in (850, 900, 950, 1050)]
     fr = [frac(g, base, red) for g in got]
@@ -121,8 +122,7 @@ def check_counted_drops(r, base, red):
 def check_pass_duration(r, c):
     """A property's own `duration` times its passes: a 200 ms colour in a 400 ms entry turns at 200."""
     base, red = c["surface-2"], c["danger"]
-    look = [{"$": "on", "background-color": {"to": "danger", "duration": 200}, "duration": 400,
-             "timing-function": "linear", "repeat": -1}]
+    look = [{"state": read("on"), "background-color": {"to": "danger", "duration": 200}, "duration": 400, "timing-function": "linear", "repeat": -1}]
     on = r.state("pd", {"on": 1})
     got = {t: r.px(box_doc(look), "--state", on, "--tick", t) for t in (100, 200, 400)}
     if abs(frac(got[100], base, red) - 0.5) > 0.12 or not near(got[200], red) or not near(got[400], base):
@@ -164,7 +164,7 @@ def check_wrap(r):
         b = r.png(box_doc(PULSE), "--state", r.state("w-on", {"on": 1}), "--tick", t)
         if a and b and a.read_bytes() != b.read_bytes():
             fail(f"wrap: a loop across the wrap draws its frame at {t} ms as it does elsewhere")
-    held = [{"$": "on", "background-color": "danger", "duration": 400, "timing-function": "linear"}]
+    held = [{"state": read("on"), "background-color": "danger", "duration": 400, "timing-function": "linear"}]
     for t in (1100, 1500):
         a = r.png(box_doc(held), "--state", late, "--step-ms", 100, "--epoch", EPOCH, "--tick", t)
         b = r.png(box_doc(held), "--state", late, "--step-ms", 100, "--tick", t)
@@ -220,7 +220,7 @@ def check_grey_drop():
     import os
     exe = clock_faces_render_binary(tw.ROOT, f"{tw.W}x{tw.H}")
     tmp = Path(tempfile.mkdtemp())
-    counted = [{"$": "on", "background-color": "danger", "duration": 400, "repeat": 2}]
+    counted = [{"state": read("on"), "background-color": "danger", "duration": 400, "repeat": 2}]
     kept = [{"$": "on", "background-color": "danger", "duration": [80, 300], "min": 500}]
     paths = {}
     for name, d in (("counted", box_doc(counted)), ("kept", box_doc(kept)), ("plain", box_doc())):
@@ -241,8 +241,7 @@ def check_grey_drop():
 def check_own_phase(r, c):
     """#1167 verification 1: a property keeps its own phase in its own cycle - no jump when its entry's cycle wraps."""
     base, red = c["surface-2"], c["danger"]
-    look = [{"$": "on", "background-color": {"to": "danger", "duration": 200}, "border-radius": "1mm", "duration": 300,
-             "timing-function": "linear", "repeat": -1}]
+    look = [{"state": read("on"), "background-color": {"to": "danger", "duration": 200}, "border-radius": "1mm", "duration": 300, "timing-function": "linear", "repeat": -1}]
     on = r.state("ph", {"on": 1})
     got = [r.px(box_doc(look), "--state", on, "--tick", t) for t in (50, 450, 850, 1250, 1650)]
     if not all(near(g, got[0], 4) for g in got) or not between(got[0], base, red):
@@ -255,8 +254,7 @@ def check_own_phase(r, c):
 
 def check_snap(r, c):
     """#1167 verification 2: `duration: 0` inside a loop snaps - it holds `to` while its entry holds."""
-    look = [{"$": "on", "background-color": {"to": "danger", "duration": 0}, "border-radius": "2mm", "duration": 400,
-             "repeat": -1}]
+    look = [{"state": read("on"), "background-color": {"to": "danger", "duration": 0}, "border-radius": "2mm", "duration": 400, "repeat": -1}]
     on = r.state("sn", {"on": 1})
     got = [r.px(box_doc(look), "--state", on, "--tick", t) for t in (0, 101, 237, 399, 810)]
     if not all(near(g, c["danger"]) for g in got):
@@ -274,15 +272,15 @@ def button_doc(look, checked):
 def check_checked_base(r, c):
     """#1167 verification 3: a checked button's look moves back to its checked surface, not the unchecked one."""
     at = (60, 40)
-    look = [{"$": "hot", "background-color": "danger", "duration": 400, "timing-function": "linear"}]
-    checked = r.px(button_doc(None, {"$": "c"}), "--state", r.state("cb1", {"c": 1}), "--tick", 800, at=at)
-    unchecked = r.px(button_doc(None, {"$": "c"}), "--state", r.state("cb0", {"c": 0}), "--tick", 800, at=at)
+    look = [{"state": read("hot"), "background-color": "danger", "duration": 400, "timing-function": "linear"}]
+    checked = r.px(button_doc(None, read("c")), "--state", r.state("cb1", {"c": 1}), "--tick", 800, at=at)
+    unchecked = r.px(button_doc(None, read("c")), "--state", r.state("cb0", {"c": 0}), "--tick", 800, at=at)
     if near(checked, unchecked, 8):
         fail(f"checked base: a checked button draws as an unchecked one - the check would prove nothing: {checked}")
         return
     drop = r.state("cb-drop", [{"hot": 1, "c": 1}, {"hot": 0, "c": 1}])
-    mid = r.px(button_doc(look, {"$": "c"}), "--state", drop, "--step-ms", 100, "--tick", 300, at=at)
-    end = r.px(button_doc(look, {"$": "c"}), "--state", drop, "--step-ms", 100, "--tick", 800, at=at)
+    mid = r.px(button_doc(look, read("c")), "--state", drop, "--step-ms", 100, "--tick", 300, at=at)
+    end = r.px(button_doc(look, read("c")), "--state", drop, "--step-ms", 100, "--tick", 800, at=at)
     if not near(end, checked, 4) or abs(frac(mid, c["danger"], checked) - 0.5) > 0.15:
         fail(f"checked base: the look leaves toward the checked surface {checked} and settles on it: {mid} {end}")
 
@@ -301,8 +299,7 @@ def check_live_press(r, c):
 def check_from_boundary(r, c):
     """#1167 verification 6: a loop with its own `from`, dropped at a cycle's end, moves back from `from` - no snap."""
     base, green = c["surface-2"], c["ok"]
-    look = [{"$": "on", "background-color": {"from": "ok", "to": "danger"}, "duration": 400, "timing-function": "linear",
-             "repeat": -1}]
+    look = [{"state": read("on"), "background-color": {"from": "ok", "to": "danger"}, "duration": 400, "timing-function": "linear", "repeat": -1}]
     drop = r.state("fb", [{"on": 1}] * 8 + [{"on": 0}])   # dropped at 800: the end of a cycle, at `from`
     got = {t: r.px(box_doc(look), "--state", drop, "--step-ms", 100, "--tick", t) for t in (805, 1000, 1400)}
     if not near(got[805], green, 8) or not between(got[1000], base, green) or not near(got[1400], base):
@@ -312,8 +309,8 @@ def check_from_boundary(r, c):
 def check_pick_scale(r):
     """#1167 verification 7: a picked image's fade-through keeps its `scale` look, and settles back onto it."""
     img = lambda: {"type": "image", "id": "i", "alt": "x", "width": "12mm", "height": "12mm",
-                   "src": {"$": "on", "then": "pause", "else": "play"},
-                   "while": [{"$": "big", "scale": 150, "duration": 0}]}
+                   "src": pick(read("on"), "pause", "play"),
+                   "while": [{"state": read("big"), "scale": 150, "duration": 0}]}
     doc = {"lumilang": 1, "id": "pk", "root": {"type": "col", "padding": "6mm", "children": [img()]}}
     flip = r.state("pk", [{"on": 0, "big": 1}, {"on": 1, "big": 1}])
     a = r.png(doc, "--state", flip, "--step-ms", 100, "--tick", 800)
@@ -324,10 +321,10 @@ def check_pick_scale(r):
 
 def check_class_swap(r, c):
     """#1167 verification 8: a class swapping looks across a rebuild draws the new class's look, not the old one's tracks."""
-    doc = box_doc(extra={"class": [{"expr": "mode == 1", "then": "a", "else": "b"}]})
+    doc = box_doc(extra={"class": [pick(calc("mode == 1"), "a", "b")]})
     doc["root"]["children"][0]["style"]["border-width"] = "1mm"
-    doc["classes"] = {"a": {"while": [{"$": "on", "background-color": "danger", "duration": 400}]},
-                      "b": {"while": [{"$": "on", "border-color": "danger", "duration": 400}]}}
+    doc["classes"] = {"a": {"while": [{"state": read("on"), "background-color": "danger", "duration": 400}]},
+                      "b": {"while": [{"state": read("on"), "border-color": "danger", "duration": 400}]}}
     swap = r.state("cs", [{"mode": 1, "on": 1}, {"mode": 0, "on": 1}])
     fill = r.px(doc, "--state", swap, "--step-ms", 100, "--tick", 150)
     edge = r.px(doc, "--state", swap, "--step-ms", 100, "--tick", 150, at=(19, 40))
@@ -347,7 +344,7 @@ def check_states_named(r):
         fail(f"states: a class's and an inline style's `states` are each named, not read: {named}")
 
 def duration_doc(duration):
-    return box_doc([{"$": "on", "background-color": "danger", "duration": duration, "timing-function": "linear"}])
+    return box_doc([{"state": read("on"), "background-color": "danger", "duration": duration, "timing-function": "linear"}])
 
 
 def clamped_count(run):
@@ -375,7 +372,7 @@ def check_duration_edges(run, fills):
             fail(f"duration {ms}: complete 100 ms after its end: {done}")
         if clamped_count(run) != 0:
             fail(f"duration {ms}: in range, so nothing is counted as held: sizes_clamped {clamped_count(run)}")
-    pair = run.px(box_doc([{"$": "on", "background-color": "danger", "duration": [1500, 200], "timing-function": "linear"}]),
+    pair = run.px(box_doc([{"state": read("on"), "background-color": "danger", "duration": [1500, 200], "timing-function": "linear"}]),
                   "--state", run.state("dur-on", [{"on": 0}, {"on": 1}]), "--step-ms", 100, "--tick", 850)
     if abs(frac(pair, base, red) - 0.5) > 0.15:
         fail(f"duration [1500, 200]: the way in takes 1500 ms, half way at 750: {pair}")
@@ -393,17 +390,17 @@ def check_duration_held(run, fills, cap):
     duration_fraction(run, [cap + 1, 5000], 0, "--verdict")   # both ends of an [in, out] are held and counted
     if clamped_count(run) != 2:
         fail(f"duration [{cap + 1}, 5000]: both times are held and counted: sizes_clamped {clamped_count(run)}")
-    run.png(box_doc([{"$": "on", "background-color": {"to": "danger", "duration": 70000}}]), "--state", run.state("dur-on", {"on": 1}), "--verdict")
+    run.png(box_doc([{"state": read("on"), "background-color": {"to": "danger", "duration": 70000}}]), "--state", run.state("dur-on", {"on": 1}), "--verdict")
     if clamped_count(run) != 1:
         fail(f"a property's own duration of 70000 is held and counted once: sizes_clamped {clamped_count(run)}")
     five = box_doc(children=[
         {"type": "repeat", "count": 5, "children": [{"type": "box", "width": "4mm", "height": "4mm", "class": "slow"}]}])
-    five["classes"] = {"slow": {"while": [{"$": "on", "background-color": "danger", "duration": 3000}]}}
+    five["classes"] = {"slow": {"while": [{"state": read("on"), "background-color": "danger", "duration": 3000}]}}
     run.png(five, "--state", run.state("dur-on", {"on": 1}), "--verdict")
     said = len(re.findall(r"outside 0\.\.2000", run.log))
     if clamped_count(run) != 5 or not 1 <= said <= 3:
         fail(f"one class used by five boxes: five counted, logged at the 1st, 2nd and 4th, not each: sizes_clamped {clamped_count(run)}, {said} lines")
-    for bad in ({"expr": "1500"}, {"$": "ms"}, [1500], "1500"):
+    for bad in (calc("1500"), read("ms"), [1500], "1500"):
         duration_fraction(run, bad, 0, "--verdict")
         if clamped_count(run) != 1 or "duration" not in run.log:
             fail(f"duration {bad!r} is not a number of ms: the default is used, counted and logged: sizes_clamped {clamped_count(run)}")
@@ -466,7 +463,7 @@ LAYER_SAID = "does not fit the LVGL pool"
 def held_boxes(widths_mm, scale=80):
     """Boxes stacked from the top-left, each holding a `scale` look, as the board draws them: 40-line partial bands."""
     boxes = [{"type": "box", "id": f"h{i}", "width": f"{w}mm", "height": "17mm",
-              "style": {"background-color": "danger"}, "while": [{"$": "on", "scale": scale, "duration": 0}]}
+              "style": {"background-color": "danger"}, "while": [{"state": read("on"), "scale": scale, "duration": 0}]}
              for i, w in enumerate(widths_mm)]
     return {"lumilang": 1, "id": "lg", "root": {"type": "col", "gap": "0mm", "width": "fill", "height": "fill",
                                              "children": boxes}}

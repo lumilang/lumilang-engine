@@ -187,22 +187,20 @@ static bool image_shows_static(lv_obj_t *o)
 }
 
 /* The static icon a patch's `src` names, where a swap may land it: NULL cuts. */
-static const lv_image_dsc_t *trig_swap_pic(lumiv_t src)
+static const lv_image_dsc_t *trig_swap_pic(const char *str, unsigned len)
 {
-    unsigned len = 0;
-    const char *str = lumiv_is_str(src) ? lumiv_span(src, &len) : NULL;
     bool fades = str && !image_is_link(str, len) && !s_local_pass && trig_state_motion().ms > 1;
-    return fades ? image_icon_static(src) : NULL;
+    return fades ? image_icon_static(str, len) : NULL;
 }
 
 /* An image's bound `src` on a patch: a fade-through from the static icon on glass to another, retargeted by every later patch - to a new one it lands instead, to anything else it stops and the caller cuts. False: cut. */
 /* @cost O(slots + memories) per patch; as trig_swap_of and trig_mem */
-static bool trig_swap_image(lv_obj_t *o, lumiv_t src)
+static bool trig_swap_image(lv_obj_t *o, const char *str, unsigned len)
 {
     trig_slot_t *s = trig_swap_of(o);
     trig_mem_t *m = s ? slot_mem(s) : NULL;
     bool running = m && m->phase == TM_PLAY;
-    const lv_image_dsc_t *pic = trig_swap_pic(src);
+    const lv_image_dsc_t *pic = trig_swap_pic(str, len);
     if (!pic) {
         if (running) trig_settle(s, m);
         return false;
@@ -215,7 +213,7 @@ static bool trig_swap_image(lv_obj_t *o, lumiv_t src)
     if (!image_shows_static(o) || picture_source(o) == pic) return false;
     if (!s) {
         m = trig_mem((uint32_t) (uintptr_t) o * 2654435761u | TRIG_PICK, true);
-        s = trig_swap_slot(o, m, src);
+        s = trig_swap_slot(o, m);
         if (!s) return false;
     }
     s->swap_pic = pic;
@@ -226,12 +224,10 @@ static bool trig_swap_image(lv_obj_t *o, lumiv_t src)
 }
 
 /* An icon by name; `sha256:` is not delivered (PLG-95) and draws its placeholder quietly. */
-static const lv_image_dsc_t *image_icon(lumiv_t v, lumilang_icon_t *held)
+static const lv_image_dsc_t *image_icon(const char *want, unsigned len, lumilang_icon_t *held)
 {
-    const lv_image_dsc_t *pic = icon_get(v, held);
+    const lv_image_dsc_t *pic = icon_get(want, len, held);
     if (pic) return pic;
-    unsigned len;
-    const char *want = lumiv_span(v, &len);
     if (len < 7 || memcmp(want, "sha256:", 7))
         LUMILOG(W, 95, "image '%.*s' is not in the icon store; placeholder", (int) len, want);
     return NULL;
@@ -261,17 +257,16 @@ static void image_placeholder(lv_obj_t *o, lumiv_t altv)
 /* A picture for `v` (an icon's name, a link or `{"data"}`); `*blk` is set when
  * it is held: inline, or the last frame a link's slot was given; `*held` for a held icon. */
 /* @cost O(len) per image; as image_inline */
-static const lv_image_dsc_t *image_resolve(lumiv_t v, image_block_t *had, image_block_t **blk, lumilang_icon_t *held)
+static const lv_image_dsc_t *image_resolve(lumiv_t v, const char *s, unsigned len, image_block_t *had, image_block_t **blk,
+                                           lumilang_icon_t *held)
 {
     *blk = NULL;
     *held = 0;
-    unsigned len = 0;
-    const char *s = lumiv_is_str(v) ? lumiv_span(v, &len) : NULL;
     if (s && image_is_link(s, len)) {
         *blk = had && had->frame ? had : NULL;   /* a rotated link keeps its frame */
         return *blk ? &had->dsc : NULL;
     }
-    if (s) return image_icon(v, held);
+    if (s) return image_icon(s, len, held);
     if (lumiv_is_obj(v)) *blk = image_inline(lumiv_get(v, LUMIK_DATA), had);
     else if (lumiv_ok(v)) kind_refused();
     return *blk ? &(*blk)->dsc : NULL;
@@ -300,14 +295,12 @@ static void image_attach(lv_obj_t *o, const lv_image_dsc_t *pic, image_block_t *
 
 /* NULL when it drew the placeholder. */
 /* @cost O(slots + len) per image; as image_slot_set, image_resolve */
-static const lv_image_dsc_t *image_show(lv_obj_t *o, lumiv_t v, lumiv_t altv)
+static const lv_image_dsc_t *image_show(lv_obj_t *o, lumiv_t v, const char *s, unsigned len, lumiv_t altv)
 {
     image_block_t *had = event_user_data(o, image_block_free), *blk;
-    unsigned len = 0;
-    const char *s = lumiv_is_str(v) ? lumiv_span(v, &len) : NULL;
     image_slot_set(o, s, len);
     lumilang_icon_t held;
-    const lv_image_dsc_t *pic = image_resolve(v, had, &blk, &held);
+    const lv_image_dsc_t *pic = image_resolve(v, s, len, had, &blk, &held);
     if (pic && pic == picture_source(o)) {
         icon_release(held);   /* `o` holds it already */
         return pic;
@@ -412,11 +405,15 @@ bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
     return true;
 }
 
-/* What `src` names now: a binding's value, or itself. */
-/* @cost O(keys) per call; as bound */
-static lumiv_t image_src(const ctx_t *c, lumiv_t src)
+/* What `src` names now: a binding's value, or itself; `*s` its text (a value string's in `line`), NULL for none. */
+/* @cost O(keys + prog) per call; as bound and value_name */
+static lumiv_t image_src(const ctx_t *c, lumiv_t src, char *line, size_t cap, const char **s, unsigned *len)
 {
-    return lumiv_ok(lumiv_get(src, LUMIK__)) ? bound(c, src) : src;
+    lumiv_t v = lumiv_ok(lumiv_get(src, LUMIK__)) ? bound(c, src) : src;
+    *len = 0;
+    *s = value_is(src) ? value_name(c, src, line, cap) : lumiv_is_str(v) ? lumiv_span(v, len) : NULL;   /* @req FMT-29 */
+    if (*s && !*len) *len = (unsigned) strlen(*s);
+    return value_is(src) ? lumiv_none() : v;
 }
 
 /* Before the source: LVGL lays the screen out when both are set. */
@@ -432,22 +429,16 @@ static void image_fit(ctx_t *c, lv_obj_t *img, lumiv_t node)
     if (r) lv_obj_set_style_radius(img, r, LV_PART_MAIN);
 }
 
-/* A `tint`'s colour now: a condition's branch, else the literal or the bound value. */
-/* @cost O(texts + instr) per call; as bound and truthy */
-static lumiv_t tint_value(ctx_t *c, lumiv_t tint)
-{
-    if (lumiv_is_pick(tint)) return lumiv_get(tint, truthy(c, tint) ? LUMIK_THEN : LUMIK_ELSE);
-    return bound(c, tint);
-}
-
 /* 1 if the colour changed; an absent value keeps the last one. @req UI-60 */
 /* @cost O(texts + instr) per call; as tint_value */
 static int tint_set(ctx_t *c, lv_obj_t *o, lumiv_t tint)
 {
-    lumiv_t v = tint_value(c, tint);
-    if (!lumiv_ok(v)) return 0;
+    char line[48];
+    const char *name = value_is(tint) ? value_name(c, tint, line, sizeof line) : NULL;   /* a value names it @req FMT-29 */
+    lumiv_t v = bound(c, tint);
+    if (!name && (value_is(tint) || !lumiv_ok(v))) return 0;
     lv_style_value_t was;
-    lv_color_t now = token_of(v);
+    lv_color_t now = name ? lumilang_token(name) : token_of(v);
     if (lv_obj_get_local_style_prop(o, LV_STYLE_IMAGE_RECOLOR, &was, LV_PART_MAIN) == LV_STYLE_RES_FOUND &&
         lv_color_eq(was.color, now))
         return 0;
@@ -502,23 +493,25 @@ static void image_build(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t wv, lumiv_t
         lv_obj_get_local_style_prop(o, LV_STYLE_IMAGE_RECOLOR, &had, LV_PART_MAIN) != LV_STYLE_RES_FOUND)
         lv_obj_set_style_image_recolor(o, lumilang_token("fg"), LV_PART_MAIN);
     image_fit(c, o, node);
-    bool picked = lumiv_is_pick(src);
-    if (picked) src = trig_pick(c, o, node, src, true);   /* @req UI-66 */
-    const lv_image_dsc_t *pic = image_show(o, image_src(c, src), altv);
+    char line[LUMILANG_TEXT_MAX];
+    const char *s;
+    unsigned len;
+    lumiv_t v = image_src(c, src, line, sizeof line, &s, &len);
+    const lv_image_dsc_t *pic = image_show(o, v, s, len, altv);
     if (!pic) c->rep->image_placeholders++;
     /* Fixed now, so an arrival moves no sibling. */
     size_default(wv, hv, LUMILANG_PX(pic ? PIC_SIDE(pic, w) : IMAGE_SIDE),
                  LUMILANG_PX(pic ? PIC_SIDE(pic, h) : IMAGE_SIDE), w, h);
     if (image_may_scale(c, node, wv, hv, pic, *w, *h)) scaled_watch(o);   /* @req UI-94 */
-    lumip_entry_t *e = !picked && state_binding(src) ? lumip_add(c, o, src, LUMIP_IMAGE, false) : NULL;
+    lumip_entry_t *e = state_binding(src) || (value_is(src) && expr_reads(c, src)) ? lumip_add(c, o, src, LUMIP_IMAGE, false) : NULL;
     if (e && !repeat_bound(c, src)) e->anim_target = altv.h;
     else if (e) lv_obj_add_event_cb(o, alt_carrier, LV_EVENT_DELETE, (void *) (uintptr_t) altv.h);   /* anim_target: its instance */
 }
 
 /* 1 if the picture changed. */
 /* @cost O(slots + len) per patch; as image_show */
-static int image_patch(lv_obj_t *img, lumiv_t now, lumiv_t alt)
+static int image_patch(lv_obj_t *img, lumiv_t now, const char *s, unsigned len, lumiv_t alt)
 {
     const void *was = picture_source(img);
-    return image_show(img, now, alt) != was;
+    return image_show(img, now, s, len, alt) != was;
 }

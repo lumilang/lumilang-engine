@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import calc  # noqa: E402
 
 RAY_COUNT = 7
 
@@ -31,10 +32,10 @@ def _rays():
     # 2N+1 points (closing repeat) must fit LUMILANG_POINTS_MAX_EXPANDED (16).
     step = 360.0 / (RAY_COUNT * 2)
     pts = {"repeat": {"count": RAY_COUNT * 2 + 1,
-                      "x": {"expr": "50%% + (42%%+8%%*cos(i*180))"
-                                    "*cos(i*%g)" % step},
-                      "y": {"expr": "50%% + (42%%+8%%*cos(i*180))"
-                                    "*sin(i*%g)" % step}}}
+                      "x": calc("50%% + (42%%+8%%*cos(i*180))"
+                                    "*cos(i*%g)" % step),
+                      "y": calc("50%% + (42%%+8%%*cos(i*180))"
+                                    "*sin(i*%g)" % step)}}
     return {"type": "line", "width": "44mm", "height": "44mm",
             "style": {"stroke-color": "#a6b8ff", "stroke-width": "0.6mm"},
             "points": [pts]}

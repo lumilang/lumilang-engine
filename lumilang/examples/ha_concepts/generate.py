@@ -22,6 +22,7 @@ sys.path.append(str(HERE.parent.parent))
 import _common  # noqa: E402
 from _house import tidy  # noqa: E402  a class one node names becomes its style, an unused one goes
 import theme  # noqa: E402  lumilang/theme.py: the theme messages are derived, never typed
+from _values import calc, pick, read  # noqa: E402
 
 _rg = importlib.util.spec_from_file_location("room_glass_gen", HERE.parent / "room_glass" / "generate.py")
 _room_glass = importlib.util.module_from_spec(_rg)
@@ -105,7 +106,7 @@ def L(text, font="label", color="fg", **kw):
 
 
 def num(key, lo, hi, step=1, font="numeral", color="fg", reserve=False, **kw):
-    b = {"$": key, "min": lo, "max": hi, "step": step} if reserve else {"$": key, "step": step}
+    b = {"$": key, "min": lo, "max": hi, "step": step} if reserve else read(key, step=step)
     return L(b, font, color, **kw)
 
 
@@ -115,12 +116,16 @@ def icon(name, tint="fg", **kw):
     return n
 
 
+def checked_on(k):
+    return read(k, eq=1)   # write-back: checked
+
+
 def on(k):
-    return {"$": k, "eq": 1}
+    return read(k, eq=1)
 
 
 def off(k):
-    return {"$": k, "ne": 1}
+    return read(k, ne=1)
 
 
 # ---------------------------------------------------------------- Material (enamel)
@@ -153,7 +158,7 @@ M_CLASSES = {
 
 def rise(lvl, on_, style):
     """A level standing on the box's floor, `lvl` percent high while `on_`: a polygon, so a `clip` box cuts it at its corners."""
-    top = {"expr": f"100 - {lvl} * {on_}"}
+    top = calc(f"100 - {lvl} * {on_}")
     return {"type": "polygon", "width": "100%", "height": "100%", "at": [50, 50],
             "points": [[0, 100], [0, top], [100, top], [100, 100]], "style": style}
 
@@ -161,26 +166,26 @@ def rise(lvl, on_, style):
 def across(key, style):
     """A fill from the left edge to `key` percent: the value of a horizontal drag."""
     return {"type": "polygon", "width": "100%", "height": "100%", "at": [50, 50],
-            "points": [[0, 0], [{"expr": key}, 0], [{"expr": key}, 100], [0, 100]], "style": style}
+            "points": [[0, 0], [calc(key), 0], [calc(key), 100], [0, 100]], "style": style}
 
 
 def m_level(p, name="Ceiling", ico="mdi:ceiling-light"):
     """Light, 1x2: the tile is the dimmer. A tonal level rises from the bottom, its top edge in the lamp's tone."""
     k = lambda s: f"{p}.{s}"
-    return {"type": "box", "id": f"{p}_lv", "class": "m_tile", "checked": on(k("on")),
+    return {"type": "box", "id": f"{p}_lv", "class": "m_tile", "checked": checked_on(k("on")),
             "width": "fill", "height": "fill",
             "drag": {"y": {"set": k("lvl"), "min": 1, "max": 100, "step": 1, "direction": "to-top", "travel": "24mm"},
                      "mode": "relative", "pressed": k("held")},
             "on": {"drag-end": k("lvl")},
-            "style": {"clip": True, "while": [{"$": k("held"), "eq": 1, "border-radius": "5mm", "duration": 120}]},
+            "style": {"clip": True, "while": [{"state": read(k("held"), eq=1), "border-radius": "5mm", "duration": 120}]},
             "children": [
                 # the lamp's own tone, solid (a polygon's opacity is drawn only inside `shapes`, which is not clipped)
                 rise(k("lvl"), k("on"), {"fill-color": "light"}),
                 {"type": "col", "width": "100%", "height": "100%", "at": [50, 50], "padding": "2mm", "gap": "0.5mm", "align": "start",
                  "children": [
-                     {"type": "row", "id": f"{p}_pw", "class": "m_icobtn", "checked": on(k("on")),
-                      "on": {"tap": {"set": {k("on"): {"expr": f"1 - {k('on')}"}}, "emit": f"{p}.toggle"}},
-                      "children": [icon(ico, "fg", style={"while": [{"state": "checked", "tint": "light"}]}, checked=on(k("on")))]},
+                     {"type": "row", "id": f"{p}_pw", "class": "m_icobtn", "checked": checked_on(k("on")),
+                      "on": {"tap": {"set": {k("on"): calc(f"1 - {k('on')}")}, "emit": f"{p}.toggle"}},
+                      "children": [icon(ico, "fg", style={"while": [{"state": "checked", "tint": "light"}]}, checked=checked_on(k("on")))]},
                      {"type": "spacer"},
                      # a tonal tag, so the reading stays legible whether the level is above or below it
                      {"type": "col", "gap": 0, "align": "start", "width": "hug", "style": {"background-color": "surface-1", "border-radius": "3mm", "padding": "1.5mm"}, "children": [
@@ -193,10 +198,10 @@ def m_level(p, name="Ceiling", ico="mdi:ceiling-light"):
 def m_seg_group(p, key, items, vertical=False):
     kids = []
     for i, (lab, glyph) in enumerate(items):
-        content = [icon(glyph, "fg", style={"while": [{"state": "checked", "tint": "on-accent"}]}, checked={"$": key, "eq": i})] if glyph else []
+        content = [icon(glyph, "fg", style={"while": [{"state": "checked", "tint": "on-accent"}]}, checked=read(key, eq=i))] if glyph else []
         if lab:
             content.append({"type": "label", "text": lab, "style": {"font": "label"}})
-        kids.append({"type": "row", "id": f"{p}_s{i}", "class": "m_seg", "gap": "1mm", "checked": {"$": key, "eq": i},
+        kids.append({"type": "row", "id": f"{p}_s{i}", "class": "m_seg", "gap": "1mm", "checked": read(key, eq=i),
                      "on": {"tap": {"set": {key: i}, "emit": f"{p}.mode"}}, "children": content})
     return {"type": "col" if vertical else "row", "width": "fill", "gap": "2mm",
             "height": "fill" if vertical else "hug", "children": kids}
@@ -207,7 +212,7 @@ def m_lighttone(p):
     k = lambda s: f"{p}.{s}"
     chips = []
     for i, tone in enumerate(["light", "heat", "cool"]):
-        chips.append({"type": "box", "id": f"{p}_c{i}", "width": "8mm", "height": "8mm", "checked": {"$": k("hue"), "eq": i},
+        chips.append({"type": "box", "id": f"{p}_c{i}", "width": "8mm", "height": "8mm", "checked": read(k("hue"), eq=i),
                       "on": {"tap": {"set": {k("hue"): i}, "emit": f"{p}.colour"}},
                       "style": {"background-color": tone, "border-radius": "4mm", "border-color": "fg", "border-width": 0,
                                 "while": [{"state": "checked", "border-radius": "2mm", "border-color": "fg", "duration": 200},
@@ -231,13 +236,13 @@ def m_dial(p, compact=False):
                 {"type": "arc", "width": "90%", "height": "90%", "at": [50, 50], "value": {"$": k("sp"), "min": 16, "max": 28},
                  "style": {"arc-width": "2.2mm", "arc-color": "heat", "track-color": "surface-3", "from": 135, "to": 45, "arc-knob": False}},
                 {"type": "box", "width": "4.6mm", "height": "4.6mm",
-                 "at": {"radius": 40.4, "angle": {"expr": f"135 + ({k('sp')} - 16) / 12 * 270"}},
+                 "at": {"radius": 40.4, "angle": calc(f"135 + ({k('sp')} - 16) / 12 * 270")},
                  "style": {"background-color": "fg", "border-radius": "1.6mm", "border-width": 2, "border-color": "surface-1",
-                           "while": [{"$": k("held"), "eq": 1, "background-color": "heat", "border-radius": "2.3mm", "duration": 200}]}},
+                           "while": [{"state": read(k("held"), eq=1), "background-color": "heat", "border-radius": "2.3mm", "duration": 200}]}},
                 {"type": "col", "at": [50, 60], "align": "center", "gap": 0, "children": [
                     {"type": "row", "gap": "0.5mm", "align": "start", "children": [
                         num(k("sp"), 16, 28, 0.5, "numeral", "fg", reserve=True), L("°", "label", "fg")]},
-                    L({"$": k("cur")}, "caption", "fg")]}]}
+                    L(read(k("cur")), "caption", "fg")]}]}
     if compact:
         return {"type": "row", "width": "fill", "height": "fill", "class": "m_card", "justify": "center", "children": [dial]}
     return {"type": "row", "width": "fill", "height": "fill", "gap": "2mm", "class": "m_card", "align": "center", "children": [
@@ -256,24 +261,24 @@ def m_player(p, art=96):
         {"type": "row", "width": "fill", "gap": "2mm", "children": [
             {"type": "image", "src": {"data": art_rgb565(art)}, "alt": "album art", "width": art, "height": art, "radius": "3mm"},
             {"type": "col", "width": "fill", "gap": 0, "children": [
-                L({"$": k("title")}, "title", "fg", width="fill"),
-                L({"$": k("artist")}, "label", "fg", width="fill"),
+                L(read(k("title")), "title", "fg", width="fill"),
+                L(read(k("artist")), "label", "fg", width="fill"),
                 {"type": "spacer"},
                 {"type": "box", "width": "fill", "height": "1.2mm", "style": {"background-color": "surface-3", "border-radius": "0.6mm"}, "children": [
-                    {"type": "box", "height": "100%", "width": {"expr": f"{k('pos')} * 1%"}, "at": {"x": {"expr": f"{k('pos')} / 2"}, "y": 50},
+                    {"type": "box", "height": "100%", "width": calc(f"{k('pos')} * 1%"), "at": {"x": calc(f"{k('pos')} / 2"), "y": 50},
                      "style": {"background-color": "accent", "border-radius": "0.6mm"}}]}]}]},
         {"type": "spacer"},
         {"type": "row", "width": "fill", "gap": "2mm", "align": "center", "children": [
             {"type": "row", "id": f"{p}_prev", "class": "m_tonal", "width": "9mm", "height": "9mm",
              "on": {"tap": {"emit": f"{p}.prev"}}, "children": [icon("mdi:skip-previous")]},
-            {"type": "row", "id": f"{p}_play", "class": "m_fab", "width": "13mm", "height": "9.5mm", "checked": on(k("playing")),
-             "on": {"tap": {"set": {k("playing"): {"expr": f"1 - {k('playing')}"}}, "emit": f"{p}.play_pause"}},
-             "children": [icon({"$": k("pp")}, "on-accent")]},
+            {"type": "row", "id": f"{p}_play", "class": "m_fab", "width": "13mm", "height": "9.5mm", "checked": checked_on(k("playing")),
+             "on": {"tap": {"set": {k("playing"): calc(f"1 - {k('playing')}")}, "emit": f"{p}.play_pause"}},
+             "children": [icon({"$": k("pp")}, "on-accent")]},   # write-back: src
             {"type": "row", "id": f"{p}_next", "class": "m_tonal", "width": "9mm", "height": "9mm",
              "on": {"tap": {"emit": f"{p}.next"}}, "children": [icon("mdi:skip-next")]},
             {"type": "box", "id": f"{p}_vol", "width": "fill", "height": "9mm",
              "style": {"background-color": "surface-3", "border-radius": "3mm", "clip": True,
-                       "while": [{"$": k("vheld"), "eq": 1, "border-radius": "1.5mm"}]},
+                       "while": [{"state": read(k("vheld"), eq=1), "border-radius": "1.5mm"}]},
              "drag": {"x": {"set": k("vol"), "min": 0, "max": 100, "step": 1}, "pressed": k("vheld")},
              "on": {"drag-end": k("vol")},
              "children": [
@@ -290,7 +295,7 @@ def slat_polys(drop, n, scale, th, style):
         y = f"{(i + 1) / (n + 1) * scale:.4f} * {drop}"
         t = f"clamp({drop}, 0, {th})"
         out.append({"type": "polygon", "width": "100%", "height": "100%", "at": [50, 50],
-                    "points": [[0, {"expr": y}], [100, {"expr": y}], [100, {"expr": f"{y} + {t}"}], [0, {"expr": f"{y} + {t}"}]],
+                    "points": [[0, calc(y)], [100, calc(y)], [100, calc(f"{y} + {t}")], [0, calc(f"{y} + {t}")]],
                     "style": dict(style)})
     return out
 
@@ -300,17 +305,17 @@ def m_shade(p):
     k = lambda s: f"{p}.{s}"
     drop = f"(100 - {k('pos')})"
     slats = slat_polys(drop, 5, 0.86, 1.2, {"fill-color": "outline"})
-    btn = lambda i, glyph, verb: {"type": "row", "id": f"{p}_b{i}", "class": "m_seg", "checked": {"$": k("moving"), "eq": i},
+    btn = lambda i, glyph, verb: {"type": "row", "id": f"{p}_b{i}", "class": "m_seg", "checked": read(k("moving"), eq=i),
                                   "on": {"tap": {"set": {k("moving"): i}, "emit": f"{p}.{verb}"}},
-                                  "children": [icon(glyph, "fg", style={"while": [{"state": "checked", "tint": "on-accent"}]}, checked={"$": k("moving"), "eq": i})]}
-    return {"type": "box", "id": f"{p}_sh", "class": "m_tile", "checked": {"$": k("pos"), "gt": 0},
+                                  "children": [icon(glyph, "fg", style={"while": [{"state": "checked", "tint": "on-accent"}]}, checked=read(k("moving"), eq=i))]}
+    return {"type": "box", "id": f"{p}_sh", "class": "m_tile", "checked": read(k("pos"), gt=0),
             "width": "fill", "height": "fill", "style": {"clip": True},
             "drag": {"y": {"set": k("pos"), "min": 0, "max": 100, "step": 1, "direction": "to-top", "travel": "24mm"},
                      "mode": "relative", "pressed": k("held")},
             "on": {"drag-end": k("pos")},
             "children": [
                 {"type": "polygon", "width": "100%", "height": "100%", "at": [50, 50],
-                 "points": [[0, 0], [100, 0], [100, {"expr": f"{drop} * 0.86"}], [0, {"expr": f"{drop} * 0.86"}]],
+                 "points": [[0, 0], [100, 0], [100, calc(f"{drop} * 0.86")], [0, calc(f"{drop} * 0.86")]],
                  "style": {"fill-color": "accent-container"}},
                 *slats,
                 {"type": "col", "width": "100%", "height": "100%", "at": [50, 50], "padding": "2mm", "gap": "0.5mm", "align": "start", "children": [
@@ -326,9 +331,9 @@ def m_chips(p, fab=True):
     """Scenes, 2x1: filter chips that turn pill-shaped and tonal when active; an icon FAB for the primary action."""
     k = lambda s: f"{p}.{s}"
     items = [("Movie", "mdi:television"), ("Dinner", "mdi:lamp"), ("Away", "mdi:home-account")]
-    kids = [{"type": "row", "id": f"{p}_c{i}", "class": "m_chip", "checked": {"$": k("scene"), "eq": i},
+    kids = [{"type": "row", "id": f"{p}_c{i}", "class": "m_chip", "checked": read(k("scene"), eq=i),
              "on": {"tap": {"set": {k("scene"): i}, "emit": f"{p}.scene"}},
-             "children": [icon(g, "fg", style={"while": [{"state": "checked", "tint": "on-accent-container"}]}, checked={"$": k("scene"), "eq": i}),
+             "children": [icon(g, "fg", style={"while": [{"state": "checked", "tint": "on-accent-container"}]}, checked=read(k("scene"), eq=i)),
                           {"type": "label", "text": t, "style": {"font": "label"}}]} for i, (t, g) in enumerate(items)]
     row = [{"type": "row", "width": "fill", "gap": "2mm", "align": "center", "wrap": True, "children": kids}]
     if fab:
@@ -340,11 +345,11 @@ def m_chips(p, fab=True):
 def m_energy(p, tall=True):
     """Energy: one large value, a small label, a tonal split bar of where it comes from."""
     k = lambda s: f"{p}.{s}"
-    seg = lambda key, tone: {"type": "box", "height": "fill", "width": {"expr": f"{k(key)} / {k('use')} * 94%"},
+    seg = lambda key, tone: {"type": "box", "height": "fill", "width": calc(f"{k(key)} / {k('use')} * 94%"),
                              "style": {"background-color": tone, "border-radius": "1mm"}}
     bar = {"type": "row", "width": "fill", "height": "3mm", "gap": "0.5mm", "children": [seg("pv", "light"), seg("bat", "grass"), seg("grid", "outline")]}
     legend = {"type": "row", "width": "fill", "gap": "1.5mm", "children": [
-        L({"$": k("pv_t")}, "caption", "fg"), L({"$": k("bat_t")}, "caption", "fg"), L({"$": k("grid_t")}, "caption", "fg")]}
+        L(read(k("pv_t")), "caption", "fg"), L(read(k("bat_t")), "caption", "fg"), L(read(k("grid_t")), "caption", "fg")]}
     big = {"type": "row", "gap": "0.5mm", "align": "end", "children": [num(k("use"), 0, 99, 0.1, "display", "fg"), L("kW", "title", "fg")]}
     if tall:
         kids = [L("Home now", "label", "fg"), big, {"type": "spacer"}, bar, legend]
@@ -360,7 +365,7 @@ def m_weather(p):
         {"type": "row", "gap": 0, "align": "start", "children": [num(k("t"), -30, 45, 1, "display", "fg"), L("°", "title", "fg")]},
         {"type": "col", "width": "fill", "gap": 0, "align": "end", "children": [
             icon("mdi:weather-partly-cloudy", "light"),
-            L({"$": k("hl")}, "caption", "fg", width="fill")]}]}
+            L(read(k("hl")), "caption", "fg", width="fill")]}]}
 
 
 # ---------------------------------------------------------------- Glass (lumen)
@@ -400,7 +405,7 @@ def lit_platter(node, cond):
             "style": {"padding": 0}, "children": [
                 {"type": "box", "width": "100%", "height": "100%", "at": [50, 50],
                  "style": {"background-color": "light", "border-radius": "5mm", "background-opacity": 0,
-                           "while": [{**cond, "background-opacity": 28, "duration": 300}]}},
+                           "while": [{"state": cond, "background-opacity": 28, "duration": 300}]}},
                 node]}
 
 
@@ -410,41 +415,41 @@ def g_capsules(p, name="Ceiling", twin=False):
     bright = {"type": "box", "id": f"{p}_br", "class": "g_cap", "width": "fill", "height": "fill",
               "drag": {"y": {"set": k("lvl"), "min": 0, "max": 100, "step": 1, "direction": "to-top"}, "pressed": k("held")},
               "on": {"drag-end": k("lvl")},
-              "style": {"while": [{"$": k("held"), "eq": 1, "border-radius": "4mm", "duration": 150}]},
+              "style": {"while": [{"state": read(k("held"), eq=1), "border-radius": "4mm", "duration": 150}]},
               "children": [
                   rise(k("lvl"), k("on"), {"fill-color": "light"}),
-                  icon("mdi:brightness-5", "fg", at=[50, 84], style={"while": [{"$": k("on"), "eq": 1, "tint": "bg"}]}),
+                  icon("mdi:brightness-5", "fg", at=[50, 84], style={"while": [{"state": read(k("on"), eq=1), "tint": "bg"}]}),
                   {**num(k("lvl"), 0, 100, 1, "label", "fg", at=[50, 14]),
-                   "style": {"font": "label", "color": "fg", "opacity": 0, "while": [{"$": k("held"), "eq": 1, "opacity": 100}]}}]}
+                   "style": {"font": "label", "color": "fg", "opacity": 0, "while": [{"state": read(k("held"), eq=1), "opacity": 100}]}}]}
     white = {"type": "box", "id": f"{p}_ct", "width": "fill", "height": "fill",
              "style": {"background-color": "cool", "gradient-to": "heat", "gradient-direction": "to-bottom", "border-radius": "6mm",
                        "background-opacity": 85},
              "drag": {"y": {"set": k("ct"), "min": 0, "max": 100, "step": 1, "direction": "to-top"}, "pressed": k("cheld")},
              "on": {"drag-end": k("ct")},
-             "children": [{"type": "box", "width": "70%", "height": "1.6mm", "at": {"x": 50, "y": {"expr": f"92 - {k('ct')} * 0.84"}},
+             "children": [{"type": "box", "width": "70%", "height": "1.6mm", "at": {"x": 50, "y": calc(f"92 - {k('ct')} * 0.84")},
                            "style": {"background-color": "fg", "border-radius": "0.8mm", "border-width": 1, "border-color": "bg",
-                                     "while": [{"$": k("cheld"), "eq": 1, "background-color": "bg", "border-color": "fg"}]}}]}
+                                     "while": [{"state": read(k("cheld"), eq=1), "background-color": "bg", "border-color": "fg"}]}}]}
     if not twin:
         bright["style"]["width"] = "13mm"
-        return lit_platter({"type": "row", "id": f"{p}_pl", "class": ["g_plat", "g_lit"], "checked": on(k("on")),
+        return lit_platter({"type": "row", "id": f"{p}_pl", "class": ["g_plat", "g_lit"], "checked": checked_on(k("on")),
                 "width": "fill", "height": "fill", "gap": "2mm", "children": [
                     bright,
                     {"type": "col", "width": "fill", "height": "fill", "gap": 0, "children": [
-                        {"type": "row", "id": f"{p}_hd", "class": "g_disc", "checked": on(k("on")),
+                        {"type": "row", "id": f"{p}_hd", "class": "g_disc", "checked": checked_on(k("on")),
                          "style": {"while": [{"state": "checked", "background-color": "light", "duration": 150},
                                              {"state": "pressed", "background-color": "outline", "duration": 0}]},
-                         "on": {"tap": {"set": {k("on"): {"expr": f"1 - {k('on')}"}}, "emit": f"{p}.toggle"}},
-                         "children": [icon("mdi:power", "fg", checked=on(k("on")), style={"while": [{"state": "checked", "tint": "bg"}]})]},
+                         "on": {"tap": {"set": {k("on"): calc(f"1 - {k('on')}")}, "emit": f"{p}.toggle"}},
+                         "children": [icon("mdi:power", "fg", checked=checked_on(k("on")), style={"while": [{"state": "checked", "tint": "bg"}]})]},
                         {"type": "spacer"},
                         L(name, "label", "fg", width="fill"),
-                        L({"$": k("on"), "eq": 1, "then": "On", "else": "Off"}, "caption", "fg")]}]}, on(k("on")))
-    return lit_platter({"type": "col", "id": f"{p}_pl", "class": ["g_plat", "g_lit"], "checked": on(k("on")),
+                        L(pick(read(k("on"), eq=1), "On", "Off"), "caption", "fg")]}]}, on(k("on")))
+    return lit_platter({"type": "col", "id": f"{p}_pl", "class": ["g_plat", "g_lit"], "checked": checked_on(k("on")),
             "width": "fill", "height": "fill", "gap": "2mm", "children": [
                 {"type": "row", "id": f"{p}_hd", "class": "g_key", "width": "fill", "height": "7mm", "gap": "1.5mm",
                  "style": {"justify": "start", "padding": "1mm"},
-                 "on": {"tap": {"set": {k("on"): {"expr": f"1 - {k('on')}"}}, "emit": f"{p}.toggle"}},
+                 "on": {"tap": {"set": {k("on"): calc(f"1 - {k('on')}")}, "emit": f"{p}.toggle"}},
                  "children": [icon("mdi:power", "fg"), L(name, "label", "fg", width="fill"),
-                              L({"$": k("on"), "eq": 1, "then": "On", "else": "Off"}, "caption", "fg")]},
+                              L(pick(read(k("on"), eq=1), "On", "Off"), "caption", "fg")]},
                 {"type": "row", "width": "fill", "height": "fill", "gap": "2mm", "children": [bright, white]}]}, on(k("on")))
 
 
@@ -453,13 +458,13 @@ def g_cluster(p):
     k = lambda s: f"{p}.{s}"
     items = [("l", "mdi:ceiling-light", "light"), ("f", "mdi:fan", "cool"), ("s", "mdi:power-plug", "grass"),
              ("t", "mdi:television", "accent"), ("k", "mdi:lamp", "light")]
-    kids = [{"type": "row", "id": f"{p}_{key}", "class": "g_disc", "checked": on(k(key)),
+    kids = [{"type": "row", "id": f"{p}_{key}", "class": "g_disc", "checked": checked_on(k(key)),
              # two discs fewer where a short side holds less than five 10 mm discs
              **({"when": {"compact": {"hidden": True}, "round": {"hidden": True}}} if key in ("t", "k") else {}),
              "style": {"while": [{"state": "checked", "background-color": tone, "background-opacity": 100, "duration": 150},
                                  {"state": "pressed", "background-color": "outline", "background-opacity": 100, "duration": 0}]},
-             "on": {"tap": {"set": {k(key): {"expr": f"1 - {k(key)}"}}, "emit": f"{p}.{key}"}},
-             "children": [icon(g, "fg", checked=on(k(key)), style={"while": [{"state": "checked", "tint": "bg"}]})]}
+             "on": {"tap": {"set": {k(key): calc(f"1 - {k(key)}")}, "emit": f"{p}.{key}"}},
+             "children": [icon(g, "fg", checked=checked_on(k(key)), style={"while": [{"state": "checked", "tint": "bg"}]})]}
             for key, g, tone in items]
     return {"type": "row", "width": "fill", "height": "fill", "class": "g_plat", "justify": "space-between", "align": "center",
             "wrap": True, "style": {"padding": "1.5mm"}, "children": kids}
@@ -469,7 +474,7 @@ def g_climate(p):
     """Climate, 1x2: big numerals; a drag up or down anywhere on them steps the setpoint, the glass warming while held."""
     k = lambda s: f"{p}.{s}"
     return {"type": "col", "id": f"{p}_pl", "class": "g_plat", "width": "fill", "height": "fill", "gap": "2mm",
-            "style": {"while": [{"$": k("held"), "eq": 1, "background-color": "heat", "background-opacity": 35, "duration": 200}]},
+            "style": {"while": [{"state": read(k("held"), eq=1), "background-color": "heat", "background-opacity": 35, "duration": 200}]},
             "children": [
                 {"type": "row", "width": "fill", "gap": "1mm", "align": "center", "children": [
                     icon("mdi:fire", "heat"), L("Living · heating", "caption", "fg", width="fill")]},
@@ -478,14 +483,14 @@ def g_climate(p):
                           "mode": "relative", "pressed": k("held")},
                  "on": {"drag-end": k("sp")},
                  "children": [{"type": "row", "at": [50, 50], "gap": 0, "align": "start", "children": [
-                     {"type": "label", "class": "g_big", "text": {"$": k("sp"), "step": 0.5}}, L("°", "title", "fg")]}]},
+                     {"type": "label", "class": "g_big", "text": read(k("sp"), step=0.5)}, L("°", "title", "fg")]}]},
                 {"type": "row", "width": "fill", "align": "center", "gap": "2mm", "children": [
                     {"type": "row", "id": f"{p}_dn", "class": "g_disc", "style": {"width": "8mm", "height": "8mm"},
-                     "on": {"tap": {"set": {k("sp"): {"expr": f"clamp({k('sp')} - 0.5, 16, 28)"}}, "emit": f"{p}.sp"}},
+                     "on": {"tap": {"set": {k("sp"): calc(f"clamp({k('sp')} - 0.5, 16, 28)")}, "emit": f"{p}.sp"}},
                      "children": [icon("mdi:minus")]},
-                    L({"$": k("cur")}, "caption", "fg", width="fill", **{"text-align": "center"}),
+                    L(read(k("cur")), "caption", "fg", width="fill", **{"text-align": "center"}),
                     {"type": "row", "id": f"{p}_up", "class": "g_disc", "style": {"width": "8mm", "height": "8mm"},
-                     "on": {"tap": {"set": {k("sp"): {"expr": f"clamp({k('sp')} + 0.5, 16, 28)"}}, "emit": f"{p}.sp"}},
+                     "on": {"tap": {"set": {k("sp"): calc(f"clamp({k('sp')} + 0.5, 16, 28)")}, "emit": f"{p}.sp"}},
                      "children": [icon("mdi:plus")]}]}]}
 
 
@@ -499,22 +504,22 @@ def g_nowplaying(p, art=96):
             {"type": "row", "width": "fill", "gap": "2mm", "children": [
                 {"type": "image", "src": {"data": art_rgb565(art)}, "alt": "album art", "width": art, "height": art, "radius": "2mm"},
                 {"type": "col", "width": "fill", "gap": 0, "justify": "center", "children": [
-                    L({"$": k("title")}, "title", "fg", width="fill"), L({"$": k("artist")}, "label", "fg", width="fill")]}]},
+                    L(read(k("title")), "title", "fg", width="fill"), L(read(k("artist")), "label", "fg", width="fill")]}]},
             {"type": "spacer"},
             {"type": "row", "width": "fill", "gap": "2mm", "align": "center", "children": [
                 {"type": "row", "id": f"{p}_prev", "class": "g_key", "width": "8.5mm", "height": "8.5mm",
                  "on": {"tap": {"emit": f"{p}.prev"}}, "children": [icon("mdi:skip-previous")]},
                 {"type": "row", "id": f"{p}_play", "class": "g_key", "width": "8.5mm", "height": "8.5mm",
-                 "on": {"tap": {"emit": f"{p}.play_pause"}}, "children": [icon({"$": k("pp")})]},
+                 "on": {"tap": {"emit": f"{p}.play_pause"}}, "children": [icon({"$": k("pp")})]},   # write-back: src
                 {"type": "row", "id": f"{p}_next", "class": "g_key", "width": "8.5mm", "height": "8.5mm",
                  "on": {"tap": {"emit": f"{p}.next"}}, "children": [icon("mdi:skip-next")]},
                 {"type": "box", "id": f"{p}_vol", "class": "g_cap", "width": "fill", "height": "7mm",
-                 "style": {"border-radius": "3.5mm", "while": [{"$": k("vheld"), "eq": 1, "background-opacity": 95}]},
+                 "style": {"border-radius": "3.5mm", "while": [{"state": read(k("vheld"), eq=1), "background-opacity": 95}]},
                  "drag": {"x": {"set": k("vol"), "min": 0, "max": 100, "step": 1}, "pressed": k("vheld")},
                  "on": {"drag-end": k("vol")},
                  "children": [
                      across(k("vol"), {"fill-color": "fg"}),
-                     icon("mdi:volume-medium", "fg", at=[12, 50], style={"while": [{"expr": f"{k('vol')} > 20", "tint": "bg"}]})]}]}]}]}
+                     icon("mdi:volume-medium", "fg", at=[12, 50], style={"while": [{"state": calc(f"{k('vol')} > 20"), "tint": "bg"}]})]}]}]}]}
 
 
 def g_shade(p):
@@ -523,9 +528,9 @@ def g_shade(p):
     cap = {"type": "box", "id": f"{p}_cap", "class": "g_cap", "width": "10.5mm", "height": "fill",
            "drag": {"y": {"set": k("pos"), "min": 0, "max": 100, "step": 1, "direction": "to-top"}, "pressed": k("held")},
            "on": {"drag-end": k("pos")},
-           "style": {"while": [{"$": k("held"), "eq": 1, "border-radius": "4mm"}]},
+           "style": {"while": [{"state": read(k("held"), eq=1), "border-radius": "4mm"}]},
            "children": [{"type": "polygon", "width": "100%", "height": "100%", "at": [50, 50],
-                         "points": [[0, 0], [100, 0], [100, {"expr": f"100 - {k('pos')}"}], [0, {"expr": f"100 - {k('pos')}"}]],
+                         "points": [[0, 0], [100, 0], [100, calc(f"100 - {k('pos')}")], [0, calc(f"100 - {k('pos')}")]],
                          "style": {"fill-color": "shade"}},
                         *slat_polys(f"(100 - {k('pos')})", 4, 1, 1, {"fill-color": "bg", "opacity": 40})]}
     return {"type": "row", "class": "g_plat", "width": "fill", "height": "fill", "gap": "2mm", "children": [
@@ -546,16 +551,16 @@ def g_scenes(p):
     k = lambda s: f"{p}.{s}"
     items = [("Movie", "mdi:television"), ("Dinner", "mdi:lamp"), ("Night", "mdi:weather-night")]
     kids = [{"type": "col", "id": f"{p}_s{i}", "class": "g_key", "width": "fill", "height": "fill", "gap": 0,
-             "checked": {"$": k("scene"), "eq": i},
+             "checked": read(k("scene"), eq=i),
              "style": {"border-radius": "3.5mm", "while": [{"state": "checked", "background-opacity": 100, "background-color": "fg", "color": "bg", "duration": 200},
                                                            {"state": "pressed", "background-color": "outline", "background-opacity": 100, "duration": 0}]},
              "on": {"tap": {"set": {k("scene"): i}, "emit": f"{p}.scene"}},
-             "children": [icon(g, "fg", checked={"$": k("scene"), "eq": i}, style={"while": [{"state": "checked", "tint": "bg"}]}),
-                          {"type": "label", "text": t, "checked": {"$": k("scene"), "eq": i},
+             "children": [icon(g, "fg", checked=read(k("scene"), eq=i), style={"while": [{"state": "checked", "tint": "bg"}]}),
+                          {"type": "label", "text": t, "checked": read(k("scene"), eq=i),
                            "style": {"font": "caption", "color": "fg", "while": [{"state": "checked", "color": "bg"}]}}]}
             for i, (t, g) in enumerate(items)]
-    return lit_platter({"type": "row", "class": ["g_plat", "g_lit"], "checked": {"$": k("scene"), "ge": 0},
-            "width": "fill", "height": "fill", "gap": "2mm", "style": {"padding": "1.5mm"}, "children": kids}, {"$": k("scene"), "ge": 0})
+    return lit_platter({"type": "row", "class": ["g_plat", "g_lit"], "checked": read(k("scene"), ge=0),
+            "width": "fill", "height": "fill", "gap": "2mm", "style": {"padding": "1.5mm"}, "children": kids}, read(k("scene"), ge=0))
 
 
 def g_energy(p):
@@ -578,9 +583,9 @@ def g_stack(p):
         {"type": "row", "width": "fill", "align": "center", "children": [L("Garden", "label", "fg", width="fill"), icon("mdi:weather-partly-cloudy", "light")]},
         {"type": "row", "gap": 0, "align": "start", "children": [num(k("t"), -30, 45, 1, "display", "fg"), L("°", "title", "fg")]},
         {"type": "spacer"},
-        L({"$": k("hl")}, "caption", "fg")]}
+        L(read(k("hl")), "caption", "fg")]}
     page_c = {"type": "col", "width": "fill", "height": "100%", "gap": 0, "padding": "2mm", "children": [
-        L("Tuesday 6", "label", "fg"), L({"$": k("time")}, "display", "fg"), {"type": "spacer"}, L("Bins out 19:00", "caption", "fg")]}
+        L("Tuesday 6", "label", "fg"), L(read(k("time")), "display", "fg"), {"type": "spacer"}, L("Bins out 19:00", "caption", "fg")]}
     return {"type": "col", "id": f"{p}_st", "class": "g_plat", "width": "fill", "height": "fill",
             "scroll": "y", "scroll-snap": "child", "gap": 0, "style": {"padding": 0}, "children": [page_w, page_c]}
 

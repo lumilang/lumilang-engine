@@ -35,11 +35,7 @@
             "height": "fill",
             "class": [
               "cell",
-              {
-                "$": "on",
-                "eq": 1,
-                "then": "dim"
-              }
+              "{on == 1 ? 'dim' : ''}"
             ]
           },
           {

@@ -66,25 +66,13 @@
                     "type": "line",
                     "points": [[50, 0], [50, 100]],
                     "width": "1mm",
-                    "height": { "expr": "(3 + 4 * rand(i * 53 + row * 61 + frame * 7919)) * 1mm" },
-                    "class": {
-                      "expr": "rand(i * 17 + row * 89 + frame * 7919) < 0.3",
-                      "then": "drop_near",
-                      "else": {
-                        "expr": "rand(i * 17 + row * 89 + frame * 7919) < 0.65",
-                        "then": "drop_mid",
-                        "else": "drop_far"
-                      }
-                    },
-                    "hidden": { "expr": "rand(i * 31 + row * 7 + frame * 7919) * 8 >= rate" },
-                    "rotate": { "expr": "sin(wind_direction) * min(wind_kmh, 45)" },
+                    "height": "{(3 + 4 * rand(i * 53 + row * 61 + frame * 7919)) * 1mm}",
+                    "class": "{rand(i * 17 + row * 89 + frame * 7919) < 0.3 ? 'drop_near' : (rand(i * 17 + row * 89 + frame * 7919) < 0.65 ? 'drop_mid' : 'drop_far')}",
+                    "hidden": "{rand(i * 31 + row * 7 + frame * 7919) * 8 >= rate}",
+                    "rotate": "{sin(wind_direction) * min(wind_kmh, 45)}",
                     "at": {
-                      "x": {
-                        "expr": "(i + 0.5) * 100 / total + (rand(i * 97 + row * 13 + frame * 7919) - 0.5) * 9"
-                      },
-                      "y": {
-                        "expr": "(row + 0.5) * 100 / row_total + (rand(i * 193 + row * 251 + frame * 7919) - 0.5) * 9"
-                      }
+                      "x": "{(i + 0.5) * 100 / total + (rand(i * 97 + row * 13 + frame * 7919) - 0.5) * 9}",
+                      "y": "{(row + 0.5) * 100 / row_total + (rand(i * 193 + row * 251 + frame * 7919) - 0.5) * 9}"
                     }
                   }
                 ]
@@ -121,7 +109,7 @@
                     "children": [
                       {
                         "type": "label",
-                        "text": [{ "$": "rate", "step": 0.1 }],
+                        "text": "{fixed(rate, 1)}",
                         "style": { "font": "display", "color": "fg" },
                         "reserve": "00.0"
                       },
@@ -137,30 +125,30 @@
                         "type": "label",
                         "text": "dry",
                         "class": "word",
-                        "hidden": { "expr": "rate >= 0.1" }
+                        "hidden": "{rate >= 0.1}"
                       },
                       {
                         "type": "label",
                         "text": "drizzle",
                         "class": "word",
-                        "hidden": { "expr": "rate < 0.1 || rate >= 1" }
+                        "hidden": "{rate < 0.1 || rate >= 1}"
                       },
                       {
                         "type": "label",
                         "text": "rain",
                         "class": "word",
-                        "hidden": { "expr": "rate < 1 || rate >= 6" }
+                        "hidden": "{rate < 1 || rate >= 6}"
                       },
                       {
                         "type": "label",
                         "text": "heavy rain",
                         "class": "word",
-                        "hidden": { "expr": "rate < 6" }
+                        "hidden": "{rate < 6}"
                       },
                       { "type": "label", "text": "·", "class": "word" },
                       {
                         "type": "label",
-                        "text": [{ "$": "last_hour", "step": 0.1 }, " mm last hour"],
+                        "text": "{fixed(last_hour, 1)} mm last hour",
                         "class": "word"
                       }
                     ]
@@ -190,7 +178,7 @@
                             "width": "4mm",
                             "height": "4mm",
                             "style": { "fill-color": "muted" },
-                            "rotate": { "expr": "wind_direction + 180" }
+                            "rotate": "{wind_direction + 180}"
                           }
                         ]
                       }
@@ -200,55 +188,51 @@
                     "type": "label",
                     "text": "N",
                     "class": "body",
-                    "hidden": { "expr": "wind_direction >= 22.5 && wind_direction < 337.5" }
+                    "hidden": "{wind_direction >= 22.5 && wind_direction < 337.5}"
                   },
                   {
                     "type": "label",
                     "text": "NE",
                     "class": "body",
-                    "hidden": { "expr": "wind_direction < 22.5 || wind_direction >= 67.5" }
+                    "hidden": "{wind_direction < 22.5 || wind_direction >= 67.5}"
                   },
                   {
                     "type": "label",
                     "text": "E",
                     "class": "body",
-                    "hidden": { "expr": "wind_direction < 67.5 || wind_direction >= 112.5" }
+                    "hidden": "{wind_direction < 67.5 || wind_direction >= 112.5}"
                   },
                   {
                     "type": "label",
                     "text": "SE",
                     "class": "body",
-                    "hidden": { "expr": "wind_direction < 112.5 || wind_direction >= 157.5" }
+                    "hidden": "{wind_direction < 112.5 || wind_direction >= 157.5}"
                   },
                   {
                     "type": "label",
                     "text": "S",
                     "class": "body",
-                    "hidden": { "expr": "wind_direction < 157.5 || wind_direction >= 202.5" }
+                    "hidden": "{wind_direction < 157.5 || wind_direction >= 202.5}"
                   },
                   {
                     "type": "label",
                     "text": "SW",
                     "class": "body",
-                    "hidden": { "expr": "wind_direction < 202.5 || wind_direction >= 247.5" }
+                    "hidden": "{wind_direction < 202.5 || wind_direction >= 247.5}"
                   },
                   {
                     "type": "label",
                     "text": "W",
                     "class": "body",
-                    "hidden": { "expr": "wind_direction < 247.5 || wind_direction >= 292.5" }
+                    "hidden": "{wind_direction < 247.5 || wind_direction >= 292.5}"
                   },
                   {
                     "type": "label",
                     "text": "NW",
                     "class": "body",
-                    "hidden": { "expr": "wind_direction < 292.5 || wind_direction >= 337.5" }
+                    "hidden": "{wind_direction < 292.5 || wind_direction >= 337.5}"
                   },
-                  {
-                    "type": "label",
-                    "text": [{ "$": "wind_kmh", "step": 1 }, " km/h"],
-                    "class": "body"
-                  }
+                  { "type": "label", "text": "{fixed(wind_kmh, 0)} km/h", "class": "body" }
                 ]
               }
             ]
@@ -285,7 +269,7 @@
                               {
                                 "type": "box",
                                 "width": "fill",
-                                "height": { "expr": "clamp(v, 0, 8) * 12.5%" },
+                                "height": "{clamp(v, 0, 8) * 12.5%}",
                                 "style": {
                                   "background-color": "water",
                                   "gradient-to": "outline",
@@ -295,7 +279,7 @@
                                   "gradient-via-at": 70,
                                   "border-radius": "1.5mm"
                                 },
-                                "hidden": { "$": "v", "le": 0 }
+                                "hidden": "{v <= 0}"
                               }
                             ],
                             "style": { "background-color": "surface-2", "border-radius": "1mm" }

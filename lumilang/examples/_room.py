@@ -5,6 +5,7 @@ alike. A tap reports `{"verb": "light.toggle", "from": "ceiling", "value": 0|1}`
 (the node's id is the entity); a drag's release reports its key,
 `{"verb": "cover.set", "from": "blind.position", "value": N}`.
 """
+from _values import pick, read  # noqa: E402
 
 # Node ids: the entity each drawn part stands for.
 CEILING, LAMP, BLIND, TV = "ceiling", "lamp", "blind", "tv"
@@ -56,7 +57,7 @@ FINGER = {"min-width": "7mm", "min-height": "7mm"}   # a target's floor, grown r
 
 def lit(key):
     """The class pair a fixture's glass switches between with its entity."""
-    return {"$": key, "eq": 1, "then": "lit", "else": "unlit"}
+    return pick(read(key, eq=1), "lit", "unlit")
 
 
 def canvas(children, **kw):

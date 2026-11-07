@@ -22,30 +22,31 @@ BIN = HERE / "render_harness" / "build" / "render_harness"
 GOLDEN = HERE / "fixtures" / "text_list.golden.json"
 sys.path.insert(0, str(HERE))
 from displaysim import read_png  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from lumilangvalues import calc, read, template  # noqa: E402
 
 FAILS = []
-CLOCK = [{"expr": "floor(t / 60)", "digits": 2}, ":", {"expr": "wrap(t, 60)", "digits": 2}]
+CLOCK = template(calc("floor(t / 60)", digits=2), ":", calc("wrap(t, 60)", digits=2))
 CASES = {
-    "count": (["home ", {"$": "home"}, " of ", {"$": "people"}, " home"], {"home": 2, "people": 4}, "home 2 of 4 home"),
+    "count": (template("home ", read("home"), " of ", read("people"), " home"), {"home": 2, "people": 4}, "home 2 of 4 home"),
     "clock": (CLOCK, {"t": 425}, "07:05"),
     "clock_midnight": (CLOCK, {"t": 0}, "00:00"),
     "clock_wide": (CLOCK, {"t": 1439}, "23:59"),
     "clock_negative": (CLOCK, {"t": -1}, "-01:59"),
-    "unit": ([{"$": "kg"}, " kg"], {"kg": 12}, "12 kg"),
-    "step": (["Temp ", {"$": "temp", "step": 0.1}, " °C"], {"temp": 21}, "Temp 21.0 °C"),
-    "step_even": ([{"$": "temp", "step": 0.1}], {"temp": 7.25}, "7.2"),
-    "step_expr": ([{"expr": "w / 1000", "step": 0.01}, " kW"], {"w": 1234}, "1.23 kW"),
-    "digits_negative": ([{"$": "n", "digits": 3}], {"n": -7}, "-007"),
-    "digits_wider": ([{"$": "n", "digits": 2}], {"n": 123}, "123"),
-    "digits_step": ([{"$": "n", "step": 0.5, "digits": 2}], {"n": 7}, "07.0"),
-    "string": (["Hi ", {"$": "who"}, "!"], {"who": "Küche"}, "Hi Küche!"),
-    "string_digits": ([{"$": "who", "digits": 4}], {"who": "ab"}, "ab"),
-    "missing": (["a", {"$": "gone"}, "b", {"expr": "gone + 1"}, "c"], {}, "abc"),
-    "escape": (["tab\t", {"$": "n"}], {"n": 1}, "tab\t1"),
-    "cut_whole_characters": ([{"$": "long"}], {"long": "é" * 100}, "é" * 64),
-    "cut_after_literal": (["x" * 20, {"$": "long"}], {"long": "é" * 100}, "x" * 20 + "é" * 54),
-    "left_out_when_longer_than_the_room": (["x", {"$": "long"}, "y"], {"long": "é" * 150}, "xy"),
-    "ninth_part_dropped": ([str(digit) for digit in range(9)], {}, "01234567"),
+    "unit": (template(read("kg"), " kg"), {"kg": 12}, "12 kg"),
+    "step": (template("Temp ", read("temp", step=0.1), " °C"), {"temp": 21}, "Temp 21.0 °C"),
+    "step_even": (read("temp", step=0.1), {"temp": 7.25}, "7.3"),   # fixed() rounds a half up (FMT-29)
+    "step_expr": (template(calc("w / 1000", step=0.01), " kW"), {"w": 1234}, "1.23 kW"),
+    "digits_negative": (read("n", digits=3), {"n": -7}, "-007"),
+    "digits_wider": (read("n", digits=2), {"n": 123}, "123"),
+    "digits_step": (read("n", step=0.5, digits=2), {"n": 7}, "07.0"),
+    "string": (template("Hi ", read("who"), "!"), {"who": "Küche"}, "Hi Küche!"),
+    "string_digits": (read("who", digits=4), {"who": "ab"}, "ab"),
+    "missing": (template("a", read("gone"), "b", calc("gone + 1"), "c"), {}, "ab1c"),   # an absent key is 0 in arithmetic (FMT-29)
+    "escape": (template("tab\t", read("n")), {"n": 1}, "tab\t1"),
+    # A template writes at most 160 bytes, cut on a whole character; what does not fit is left off (FMT-29).
+    "cut_whole_characters": (template(read("long"), "!"), {"long": "é" * 100}, "é" * 80),
+    "cut_inside_the_template": (template("x", read("long"), "y"), {"long": "é" * 150}, "x" + "é" * 79 + "y"),
 }
 SIZE = {"w": 320, "h": 240}
 

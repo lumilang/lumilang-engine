@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
 
 from blind_state import N, WINDOW_H, bottom_expr, state_for, top_expr  # noqa: E402
+from _values import calc, pick, read  # noqa: E402
 
 
 def slats():
@@ -34,14 +35,14 @@ def slats():
     pushes (issue #787)."""
     return {"type": "repeat", "count": N, "children": [
         {"type": "col", "width": "fill", "height": "fill", "gap": 0, "children": [
-            {"type": "box", "height": {"expr": top_expr()}},
+            {"type": "box", "height": calc(top_expr())},
             # border/border_w (tank-fill's pattern) so same-colour,
             # overlapping slats read as seams, not one block.
             {"type": "box", "id": "slat",
              "style": {"width": "fill", "background-color": "surface-3", "border-color": "outline", "border-width": 1},
              # round(): the device rounds each h on its own, and
              # every slat must end on the same pixel row as the rest.
-             "height": {"expr": f"{bottom_expr()} - round({top_expr()})"}},
+             "height": calc(f"{bottom_expr()} - round({top_expr()})")},
         ]}]}
 
 
@@ -51,7 +52,7 @@ def key(id_, text, drive=None):
     is running without the plugin having to send a second key back. Stop
     takes no condition - a screen at rest lights nothing up."""
     s = (["tall", "key"] if drive is None
-         else ["tall", "key", {"$": "drive", "eq": drive, "then": "key_on"}])
+         else ["tall", "key", pick(read("drive", eq=drive), "key_on")])
     return {"type": "button", "id": id_, "grow": 1, "text": text, "class": s,
             "on": {"tap": {"emit": f"blind.{id_}"}}}
 
@@ -80,8 +81,8 @@ def build_doc():
                  "children": [
                      {"type": "label", "id": "room", "class": "num", "grow": 1,
                       "text": "Living room"},
-                     {"type": "label", "class": "cap", "reserve": "90°", "text-align": "end", "text": {"$": "tilt_txt"}},
-                     {"type": "label", "class": "num", "reserve": "100%", "text-align": "end", "text": {"$": "pos_txt"}},
+                     {"type": "label", "class": "cap", "reserve": "90°", "text-align": "end", "text": read("tilt_txt")},
+                     {"type": "label", "class": "num", "reserve": "100%", "text-align": "end", "text": read("pos_txt")},
                  ]},
                 {"type": "col", "id": "stage", "width": "fill", "grow": 1, "gap": "2mm",
                  "children": [

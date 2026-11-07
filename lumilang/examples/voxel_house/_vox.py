@@ -4,6 +4,10 @@ Grid axes: x runs down-right on screen, y runs down-left, z up. The viewer sits 
 +x +y +z, so a cuboid shows its top, its +x face ("r", right, in shade) and its +y
 face ("l", left, lit). The sun is at the upper left (-x side): shadows fall to +x.
 Screen coordinates are px on the 480x320 base board, emitted as percent of the scene."""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools"))
+from lumilangvalues import pick, read  # noqa: E402
 
 W, H = 480.0, 320.0
 U, HZ = 9.0, 10.8          # px: half-width of a cell's top, height of one cell
@@ -64,9 +68,9 @@ class Box:
             return base
         out = [base]
         for key, op, val, then in self.picks:
-            out.append({"$": key, op: val, "then": f"{then}_{f}"})
+            out.append(pick(read(key, **{op: val}), f"{then}_{f}"))
         if self.view is not None:
-            out.append({"$": "view", "ne": self.view, "then": f"q_{f}"})
+            out.append(pick(read("view", ne=self.view), f"q_{f}"))
         return out
 
     def nodes(self):

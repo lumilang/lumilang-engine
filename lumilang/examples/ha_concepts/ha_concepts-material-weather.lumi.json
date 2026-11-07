@@ -56,7 +56,7 @@
                             "children": [
                               {
                                 "type": "label",
-                                "text": { "$": "wxa.t", "step": 1 },
+                                "text": "{fixed(wxa.t, 0)}",
                                 "style": { "font": "display", "color": "fg" }
                               },
                               {
@@ -80,7 +80,7 @@
                               },
                               {
                                 "type": "label",
-                                "text": { "$": "wxa.hl" },
+                                "text": "{wxa.hl}",
                                 "style": { "font": "caption", "color": "fg" },
                                 "width": "fill"
                               }

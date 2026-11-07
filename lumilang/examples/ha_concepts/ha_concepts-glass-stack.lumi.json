@@ -138,7 +138,7 @@
                                 "children": [
                                   {
                                     "type": "label",
-                                    "text": { "$": "sta.t", "step": 1 },
+                                    "text": "{fixed(sta.t, 0)}",
                                     "style": { "font": "display", "color": "fg" }
                                   },
                                   {
@@ -151,7 +151,7 @@
                               { "type": "spacer" },
                               {
                                 "type": "label",
-                                "text": { "$": "sta.hl" },
+                                "text": "{sta.hl}",
                                 "style": { "font": "caption", "color": "fg" }
                               }
                             ]
@@ -170,7 +170,7 @@
                               },
                               {
                                 "type": "label",
-                                "text": { "$": "sta.time" },
+                                "text": "{sta.time}",
                                 "style": { "font": "display", "color": "fg" }
                               },
                               { "type": "spacer" },

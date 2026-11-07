@@ -116,7 +116,7 @@
                           "border-radius": "5mm",
                           "background-opacity": 0,
                           "while": [
-                            { "$": "gl.on", "eq": 1, "background-opacity": 28, "duration": 300 }
+                            { "state": "{gl.on == 1}", "background-opacity": 28, "duration": 300 }
                           ]
                         }
                       },
@@ -151,8 +151,7 @@
                               "border-color": "outline",
                               "while": [
                                 {
-                                  "$": "gl.held",
-                                  "eq": 1,
+                                  "state": "{gl.held == 1}",
                                   "border-radius": "4mm",
                                   "duration": 150
                                 }
@@ -167,8 +166,8 @@
                                 "at": [50, 50],
                                 "points": [
                                   [0, 100],
-                                  [0, { "expr": "100 - gl.lvl * gl.on" }],
-                                  [100, { "expr": "100 - gl.lvl * gl.on" }],
+                                  [0, "{100 - gl.lvl * gl.on}"],
+                                  [100, "{100 - gl.lvl * gl.on}"],
                                   [100, 100]
                                 ],
                                 "style": { "fill-color": "light" }
@@ -179,16 +178,16 @@
                                 "alt": "brightness-5",
                                 "tint": "fg",
                                 "at": [50, 84],
-                                "style": { "while": [{ "$": "gl.on", "eq": 1, "tint": "bg" }] }
+                                "style": { "while": [{ "state": "{gl.on == 1}", "tint": "bg" }] }
                               },
                               {
                                 "type": "label",
-                                "text": { "$": "gl.lvl", "step": 1 },
+                                "text": "{fixed(gl.lvl, 0)}",
                                 "style": {
                                   "font": "label",
                                   "color": "fg",
                                   "opacity": 0,
-                                  "while": [{ "$": "gl.held", "eq": 1, "opacity": 100 }]
+                                  "while": [{ "state": "{gl.held == 1}", "opacity": 100 }]
                                 },
                                 "at": [50, 14]
                               }
@@ -204,7 +203,7 @@
                                 "type": "row",
                                 "id": "gl_hd",
                                 "class": "g_disc",
-                                "checked": { "$": "gl.on", "eq": 1 },
+                                "checked": "{gl.on == 1}",
                                 "style": {
                                   "while": [
                                     {
@@ -220,10 +219,7 @@
                                   ]
                                 },
                                 "on": {
-                                  "tap": {
-                                    "set": { "gl.on": { "expr": "1 - gl.on" } },
-                                    "emit": "gl.toggle"
-                                  }
+                                  "tap": { "set": { "gl.on": "{1 - gl.on}" }, "emit": "gl.toggle" }
                                 },
                                 "children": [
                                   {
@@ -231,7 +227,7 @@
                                     "src": "mdi:power",
                                     "alt": "power",
                                     "tint": "fg",
-                                    "checked": { "$": "gl.on", "eq": 1 },
+                                    "checked": "{gl.on == 1}",
                                     "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                                   }
                                 ]
@@ -245,7 +241,7 @@
                               },
                               {
                                 "type": "label",
-                                "text": { "$": "gl.on", "eq": 1, "then": "On", "else": "Off" },
+                                "text": "{gl.on == 1 ? 'On' : 'Off'}",
                                 "style": { "font": "caption", "color": "fg" }
                               }
                             ]
@@ -274,8 +270,7 @@
                     "style": {
                       "while": [
                         {
-                          "$": "gc.held",
-                          "eq": 1,
+                          "state": "{gc.held == 1}",
                           "background-color": "heat",
                           "background-opacity": 35,
                           "duration": 200
@@ -326,7 +321,7 @@
                             "children": [
                               {
                                 "type": "label",
-                                "text": { "$": "gc.sp", "step": 0.5 },
+                                "text": "{fixed(gc.sp, 1)}",
                                 "style": {
                                   "font": "display",
                                   "color": "fg",
@@ -355,7 +350,7 @@
                             "style": { "width": "8mm", "height": "8mm" },
                             "on": {
                               "tap": {
-                                "set": { "gc.sp": { "expr": "clamp(gc.sp - 0.5, 16, 28)" } },
+                                "set": { "gc.sp": "{clamp(gc.sp - 0.5, 16, 28)}" },
                                 "emit": "gc.sp"
                               }
                             },
@@ -365,7 +360,7 @@
                           },
                           {
                             "type": "label",
-                            "text": { "$": "gc.cur" },
+                            "text": "{gc.cur}",
                             "style": { "font": "caption", "color": "fg" },
                             "width": "fill",
                             "text-align": "center"
@@ -377,7 +372,7 @@
                             "style": { "width": "8mm", "height": "8mm" },
                             "on": {
                               "tap": {
-                                "set": { "gc.sp": { "expr": "clamp(gc.sp + 0.5, 16, 28)" } },
+                                "set": { "gc.sp": "{clamp(gc.sp + 0.5, 16, 28)}" },
                                 "emit": "gc.sp"
                               }
                             },
@@ -420,7 +415,7 @@
                         "type": "row",
                         "id": "gk_l",
                         "class": "g_disc",
-                        "checked": { "$": "gk.l", "eq": 1 },
+                        "checked": "{gk.l == 1}",
                         "style": {
                           "while": [
                             {
@@ -437,16 +432,14 @@
                             }
                           ]
                         },
-                        "on": {
-                          "tap": { "set": { "gk.l": { "expr": "1 - gk.l" } }, "emit": "gk.l" }
-                        },
+                        "on": { "tap": { "set": { "gk.l": "{1 - gk.l}" }, "emit": "gk.l" } },
                         "children": [
                           {
                             "type": "image",
                             "src": "mdi:ceiling-light",
                             "alt": "ceiling-light",
                             "tint": "fg",
-                            "checked": { "$": "gk.l", "eq": 1 },
+                            "checked": "{gk.l == 1}",
                             "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                           }
                         ]
@@ -455,7 +448,7 @@
                         "type": "row",
                         "id": "gk_f",
                         "class": "g_disc",
-                        "checked": { "$": "gk.f", "eq": 1 },
+                        "checked": "{gk.f == 1}",
                         "style": {
                           "while": [
                             {
@@ -472,16 +465,14 @@
                             }
                           ]
                         },
-                        "on": {
-                          "tap": { "set": { "gk.f": { "expr": "1 - gk.f" } }, "emit": "gk.f" }
-                        },
+                        "on": { "tap": { "set": { "gk.f": "{1 - gk.f}" }, "emit": "gk.f" } },
                         "children": [
                           {
                             "type": "image",
                             "src": "mdi:fan",
                             "alt": "fan",
                             "tint": "fg",
-                            "checked": { "$": "gk.f", "eq": 1 },
+                            "checked": "{gk.f == 1}",
                             "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                           }
                         ]
@@ -490,7 +481,7 @@
                         "type": "row",
                         "id": "gk_s",
                         "class": "g_disc",
-                        "checked": { "$": "gk.s", "eq": 1 },
+                        "checked": "{gk.s == 1}",
                         "style": {
                           "while": [
                             {
@@ -507,16 +498,14 @@
                             }
                           ]
                         },
-                        "on": {
-                          "tap": { "set": { "gk.s": { "expr": "1 - gk.s" } }, "emit": "gk.s" }
-                        },
+                        "on": { "tap": { "set": { "gk.s": "{1 - gk.s}" }, "emit": "gk.s" } },
                         "children": [
                           {
                             "type": "image",
                             "src": "mdi:power-plug",
                             "alt": "power-plug",
                             "tint": "fg",
-                            "checked": { "$": "gk.s", "eq": 1 },
+                            "checked": "{gk.s == 1}",
                             "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                           }
                         ]
@@ -525,7 +514,7 @@
                         "type": "row",
                         "id": "gk_t",
                         "class": "g_disc",
-                        "checked": { "$": "gk.t", "eq": 1 },
+                        "checked": "{gk.t == 1}",
                         "when": { "compact": { "hidden": true }, "round": { "hidden": true } },
                         "style": {
                           "while": [
@@ -543,16 +532,14 @@
                             }
                           ]
                         },
-                        "on": {
-                          "tap": { "set": { "gk.t": { "expr": "1 - gk.t" } }, "emit": "gk.t" }
-                        },
+                        "on": { "tap": { "set": { "gk.t": "{1 - gk.t}" }, "emit": "gk.t" } },
                         "children": [
                           {
                             "type": "image",
                             "src": "mdi:television",
                             "alt": "television",
                             "tint": "fg",
-                            "checked": { "$": "gk.t", "eq": 1 },
+                            "checked": "{gk.t == 1}",
                             "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                           }
                         ]
@@ -561,7 +548,7 @@
                         "type": "row",
                         "id": "gk_k",
                         "class": "g_disc",
-                        "checked": { "$": "gk.k", "eq": 1 },
+                        "checked": "{gk.k == 1}",
                         "when": { "compact": { "hidden": true }, "round": { "hidden": true } },
                         "style": {
                           "while": [
@@ -579,16 +566,14 @@
                             }
                           ]
                         },
-                        "on": {
-                          "tap": { "set": { "gk.k": { "expr": "1 - gk.k" } }, "emit": "gk.k" }
-                        },
+                        "on": { "tap": { "set": { "gk.k": "{1 - gk.k}" }, "emit": "gk.k" } },
                         "children": [
                           {
                             "type": "image",
                             "src": "mdi:lamp",
                             "alt": "lamp",
                             "tint": "fg",
-                            "checked": { "$": "gk.k", "eq": 1 },
+                            "checked": "{gk.k == 1}",
                             "style": { "while": [{ "state": "checked", "tint": "bg" }] }
                           }
                         ]

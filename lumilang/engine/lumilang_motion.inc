@@ -61,7 +61,7 @@ static double ease_live(uint16_t binding, int32_t inst, double raw)
 
 /* An eased frame runs between patches, so the slot's target is `el` already. */
 /* @cost O(eases) per eased name; as ease_find */
-static double ease_name(uint16_t entry, int32_t inst, lumiv_t el)
+__attribute__((noinline)) static double ease_name(uint16_t entry, int32_t inst, lumiv_t el)   /* FMT-30: its double stays here */
 {
     if (s_ease_mode == EASE_FRAME) {
         const ease_slot_t *s = ease_find(entry, inst);

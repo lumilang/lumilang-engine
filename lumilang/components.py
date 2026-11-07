@@ -23,6 +23,10 @@ parse time - a component call happens in the generator script that builds a
     from lumilang.components import axis
     axis(6, length="80%")   # -> a `row` node, six evenly spaced `line` ticks
 """
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from lumilangvalues import calc  # noqa: E402
 
 
 def axis(count, *, orientation="h", tick_len="4mm", length="fill",
@@ -195,7 +199,7 @@ def tank(*, value, w=None, h=None, capacity=1.0, points=8, amplitude=4,
              f"{amplitude}%*sin(progress*360 + i*{spread})")
     wave_points = [
         [0, 100],
-        {"repeat": {"count": points, "x": {"expr": x_expr}, "y": {"expr": y_expr},
+        {"repeat": {"count": points, "x": calc(x_expr), "y": calc(y_expr),
                  "period": period_ms}},
         [100, 100],
     ]

@@ -7,7 +7,7 @@ for a round panel.
 
 - **One template, eight buttons.** A single `repeat` node holds one button;
   `i` and `total` place each copy with `at` at
-  `{"radius": 37, "angle": {"expr": "i*360/total + spin"}}`, upright, from the
+  `{"radius": 37, "angle": "{i*360/total + spin}"}`, upright, from the
   centre of a `fill` box.
 - **Each copy says and does something different.** `repeat.binding` names
   two string arrays, `icons` and `verbs`; each button's `text` and its tap's

@@ -87,12 +87,8 @@
           {
             "type": "label",
             "id": "sum",
-            "text": {
-              "$": "gain.v"
-            },
-            "hidden": {
-              "expr": "pan.v > gain.v"
-            }
+            "text": "{gain.v}",
+            "hidden": "{pan.v > gain.v}"
           }
         ]
       }

@@ -19,6 +19,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / "tools"))
 import keywordcheck  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+from lumilangvalues import pick, read  # noqa: E402
 
 OUT = HERE / "colour_sweep.lumi.json"
 WHILE_ENTRIES = 16   # `while`'s own maxItems; lumilangcheck refuses more
@@ -34,8 +36,8 @@ def document():
     colour_keys = sorted(key for key, words in vocabulary.items() if words == vocabulary["color"])
     classes = {"c_" + token.replace("-", "_"): {key: token for key in colour_keys} for token in tokens}
     images = [{"type": "image", "src": "play", "alt": token, "class": "c_" + token.replace("-", "_"),
-               "tint": {"$": "on", "gt": 0, "then": token, "else": token}} for token in tokens]
-    fades = [{"$": "f_" + token.replace("-", "_"), "repeat": 2, "background-color": {"from": token, "to": token}} for token in tokens]
+               "tint": pick(read("on", gt=0), token, token)} for token in tokens]
+    fades = [{"state": read("f_" + token.replace("-", "_")), "repeat": 2, "background-color": {"from": token, "to": token}} for token in tokens]
     names = ["c_" + token.replace("-", "_") for token in tokens]
     readers = [{**reader, "class": names[start:start + CLASSES_PER_NODE]}
                for start in range(0, len(names), CLASSES_PER_NODE) for reader in READERS]

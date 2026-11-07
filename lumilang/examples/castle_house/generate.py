@@ -7,6 +7,7 @@ from os.path import dirname, realpath
 
 sys.path.append(dirname(dirname(realpath(__file__))))
 import _art  # noqa: E402
+from _values import Pick, calc, pick, read  # noqa: E402
 
 # ---- lib.py, the painter's own drawing kit ----
 
@@ -127,17 +128,17 @@ def flow(fid, path, key, line_cls, edge_cls, head_cls, gate, fwd_hidden=None, re
     if both:
         body = trim_start(body, 8)
     for _thin, thick, hid in WEIGHTS:
-        h = {"expr": hid.format(k=key)}
+        h = calc(hid.format(k=key))
         ch.append(ln(body, edge_cls, h, thick))
     for thin, _thick, hid in WEIGHTS:
-        h = {"expr": hid.format(k=key)}
+        h = calc(hid.format(k=key))
         ch.append(ln(body, line_cls, h, thin))
     ch.append(head(path[-1], path[-2], head_cls, fwd_hidden))
     if both:
         ch.append(head(path[0], path[1], head_cls, rev_hidden))
     if extra:
         ch += extra
-    return shapes(fid, ch, {"expr": gate})
+    return shapes(fid, ch, calc(gate))
 
 
 def num(key, lo, hi, step=0.1):
@@ -189,12 +190,12 @@ def count_nodes(o):
 
 
 def _cls_names(c):
+    if isinstance(c, Pick):
+        return [n for arm in (c.then, c.other) for n in _cls_names(arm)]
     if isinstance(c, str):
         return [c]
     if isinstance(c, list):
         return [n for x in c for n in _cls_names(x)]
-    if isinstance(c, dict):
-        return [n for k in ("then", "else") if isinstance(c.get(k), str) for n in [c[k]]]
     return []
 
 
@@ -331,11 +332,11 @@ def dpaint(view, fill, stk=None, sw=1):
     """Device paint: full colour in its own view, a quiet stone-grey (still shaded) in the other."""
     q = quiet_of(fill)
     qs = quiet_of(stk) if stk else None
-    return [{"$": "view", "eq": view, "then": paint(fill, stk, sw), "else": paint(q, qs, sw)}]
+    return [pick(read("view", eq=view), paint(fill, stk, sw), paint(q, qs, sw))]
 
 
 def dstroke(view, col, w=1):
-    return [{"$": "view", "eq": view, "then": stroke(col, w), "else": stroke(quiet_of(col), w)}]
+    return [pick(read("view", eq=view), stroke(col, w), stroke(quiet_of(col), w))]
 
 
 OUT = "#3b342c"         # outline thread
@@ -515,7 +516,7 @@ def win_y(x, z0, z1, zone=None):
           (x, KY1 + 0.01, z1), (x - 0.2, KY1 + 0.01, z1 - 0.12)]
     n = [face(ws, paint(WIN))]
     if zone:
-        n.append(face(ws, paint(WIN_WARM), {"expr": f"view * z{zone}_on < 1"}))
+        n.append(face(ws, paint(WIN_WARM), calc(f"view * z{zone}_on < 1")))
     return n
 
 
@@ -524,7 +525,7 @@ def win_x(y, z0, z1, zone=None):
           (KX1 + 0.01, y, z1), (KX1 + 0.01, y - 0.2, z1 - 0.12)]
     n = [face(ws, paint(WIN))]
     if zone:
-        n.append(face(ws, paint(mixc(WIN_WARM, "#c98a3a", 0.35)), {"expr": f"view * z{zone}_on < 1"}))
+        n.append(face(ws, paint(mixc(WIN_WARM, "#c98a3a", 0.35)), calc(f"view * z{zone}_on < 1")))
     return n
 
 
@@ -587,8 +588,8 @@ FRX, FRY = BX + BR * 0.72, BY + BR * 0.72          # front-most point of the tow
 g_top, g_bot = p(FRX, FRY, 1.6), p(FRX, FRY, 0.3)
 gauge = [rectp(g_top[0] - 0.75, g_top[1], g_top[0] + 0.75, g_bot[1], dpaint(0, "#2a2018", "#2a2018")),
          {"type": "box", "class": dpaint(0, GOLD), "width": 5,
-          "height": {"expr": f"bat_pct * {(g_bot[1] - g_top[1]) / 100:.4f} * 1%"},
-          "at": [r2(g_top[0]), {"expr": f"{g_bot[1]:.2f} - bat_pct * {(g_bot[1] - g_top[1]) / 200:.4f}"}]}]
+          "height": calc(f"bat_pct * {(g_bot[1] - g_top[1]) / 100:.4f} * 1%"),
+          "at": [r2(g_top[0]), calc(f"{g_bot[1]:.2f} - bat_pct * {(g_bot[1] - g_top[1]) / 200:.4f}")]}]
 
 # grid: a road leaving through a gate arch at the right edge, with a banner
 GY0, GY1 = 2.25, 2.85
@@ -610,11 +611,11 @@ forge = box(0.95, 5.95, 0, 1.85, 6.75, 0.5, "#cfc4ae", "#9f937c", "#71675a", vie
 forge.append(face([(1.05, 6.05, 0.51), (1.75, 6.05, 0.51), (1.75, 6.65, 0.51), (1.05, 6.65, 0.51)],
                   dpaint(1, "#ff8c2e", "#a3410f")))
 glow = [face([(1.15, 6.15, 0.52), (1.65, 6.15, 0.52), (1.65, 6.55, 0.52), (1.15, 6.55, 0.52)], paint("#ffe07a"),
-             {"expr": "view * hp_on < 1"})]
+             calc("view * hp_on < 1"))]
 gh = p(1.4, 6.35, 0.9)
 glow_halo = {"type": "box", "at": [r2(gh[0]), r2(gh[1])], "width": 40, "height": 30,
              "style": {"background-color": "#ffb04a", "border-radius": 20, "opacity": 38},
-             "hidden": {"expr": "view * hp_on < 1"}}
+             "hidden": calc("view * hp_on < 1")}
 anvil = box(2.0, 6.8, 0, 2.3, 7.0, 0.3, "#55565c", "#3e3f44", "#2c2d31", view=1)
 chimney = box(0.75, 5.72, 0.5, 1.15, 6.12, SHh + 0.75, "#cfc4ae", "#9f937c", "#71675a", view=1)
 smithy_roof = [
@@ -648,7 +649,7 @@ for _k, (dx, dz, d) in enumerate([(0.0, 1.0, 12), (0.2, 1.35, 10), (-0.1, 1.7, 8
     a = p(WX + dx, WY + 0.1, dz)
     steam.append({"type": "box", "at": [r2(a[0]), r2(a[1])], "width": d, "height": d,
                   "style": {"background-color": "#ffffff", "border-radius": d, "opacity": 70},
-                  "hidden": {"expr": "view * hp_on * dhw_on < 1"}})
+                  "hidden": calc("view * hp_on * dhw_on < 1")})
 
 # stable (garage): open timber stable, hitching post (wallbox), cart (car)
 TX0, TY0, TX1, TY1, THh = 6.6, 5.2, 8.7, 7.2, 1.1
@@ -684,20 +685,20 @@ for k in range(4):
     wheel.append(wline([(wheel_c[0] - 0.34 * math.cos(a), wheel_c[1] + 0.01, wheel_c[2] - 0.34 * math.sin(a)),
                         (wheel_c[0] + 0.34 * math.cos(a), wheel_c[1] + 0.01, wheel_c[2] + 0.34 * math.sin(a))],
                        dstroke(0, "#c9a35a", 1)))
-cart_g = shapes("car", cart + wheel, {"$": "ev_present", "eq": 0})
-cart_shadow = shapes("car_sh", [shadow_box(7.0, CY0, 8.4, CY1, 0.5, paint("#957f55"))], {"$": "ev_present", "eq": 0})
+cart_g = shapes("car", cart + wheel, read("ev_present", eq=0))
+cart_shadow = shapes("car_sh", [shadow_box(7.0, CY0, 8.4, CY1, 0.5, paint("#957f55"))], read("ev_present", eq=0))
 bay = []
 for (a, b) in [((7.0, 6.0), (8.45, 6.0)), ((8.45, 6.0), (8.45, 7.0)), ((8.45, 7.0), (7.0, 7.0)), ((7.0, 7.0), (7.0, 6.0))]:
     for s in dashes([p(*a, 0.02), p(*b, 0.02)], 5, 4):
         bay.append(ln(s, stroke("#fff6dc", 2)))
-bay_g = shapes("bay", bay, {"$": "ev_present", "eq": 1})
+bay_g = shapes("bay", bay, read("ev_present", eq=1))
 POST = (6.3, 7.6)
 post = box(POST[0] - 0.08, POST[1] - 0.08, 0, POST[0] + 0.08, POST[1] + 0.08, 0.95, TIM_T, TIM_L, TIM_R, view=0)
 post += box(POST[0] - 0.13, POST[1] - 0.13, 0.95, POST[0] + 0.13, POST[1] + 0.13, 1.2, "#6d7a88", "#4f5a66", "#38404a", view=0)
 post.append(face([(POST[0] - 0.08, POST[1] + 0.135, 1.0), (POST[0] + 0.08, POST[1] + 0.135, 1.0),
                   (POST[0] + 0.08, POST[1] + 0.135, 1.15), (POST[0] - 0.08, POST[1] + 0.135, 1.15)], dpaint(0, GOLD)))
 cable_g = shapes("cable", [wline([(POST[0] + 0.05, POST[1] + 0.13, 1.0), (6.75, 7.3, 0.3), (7.0, CY1, 0.5)],
-                                 dstroke(0, "#2a2018", 2))], {"expr": "ev_present * ev_plugged < 1"})
+                                 dstroke(0, "#2a2018", 2))], calc("ev_present * ev_plugged < 1"))
 obj(TX0 + TY0 + 0.4, stable_back + stall)
 obj_stable_roof = stable_roof
 shadows.append(shadow_box(TX0, TY0, TX1, TY0 + 0.75, THh + 0.3, SHC))
@@ -751,10 +752,10 @@ def zp(r):
 
 f_pv = wflow("f_pv", [(KX1 + 0.05, 3.0, KH - 0.15), (5.1, 2.65, 1.7), (5.85, 2.3, 0.97)], "pv_kw", "pv_kw < 0.05")
 f_home = wflow("f_home", zp(R_HOME), "home_kw", "home_kw < 0.05")
-f_bat = wflow("f_bat", zp(R_BAT), "bat_kw", "bat_kw < 0.05", both=True, fh={"$": "bat_dir", "ne": 1},
-              rh={"$": "bat_dir", "eq": 1})
-f_grid = wflow("f_grid", zp(R_GRID), "grid_kw", "grid_kw < 0.05", both=True, fh={"$": "grid_dir", "eq": 1},
-               rh={"$": "grid_dir", "ne": 1})
+f_bat = wflow("f_bat", zp(R_BAT), "bat_kw", "bat_kw < 0.05", both=True, fh=read("bat_dir", ne=1),
+              rh=read("bat_dir", eq=1))
+f_grid = wflow("f_grid", zp(R_GRID), "grid_kw", "grid_kw < 0.05", both=True, fh=read("grid_dir", eq=1),
+               rh=read("grid_dir", ne=1))
 f_ev = wflow("f_ev", zp(R_EV), "ev_kw", "ev_present * ev_plugged * ev_kw < 0.05")
 f_z1 = wflow("f_z1", zp(R_Z1), "hp_kw", "hp_on * z1_on < 1", heat=True)
 f_z2 = wflow("f_z2", zp(R_Z2) + [(3.55, KY1 + 0.03, 1.75)], "hp_kw", "hp_on * z2_on < 1", heat=True)
@@ -844,12 +845,12 @@ e_tags = [
     tag("t_grid", T["grid"][0], 40, 18, [lab("Grid", "n")]),
     tag("t_car", T["car"][0], 110, 34, [
         row([row([lab(num("ev_kw", 0, 22), "v", "evkw"), lab("kW", "u")],
-                 hidden={"expr": "ev_present * ev_plugged * ev_kw < 0.05"}, rid="ev_l1"),
+                 hidden=calc("ev_present * ev_plugged * ev_kw < 0.05"), rid="ev_l1"),
              row([lab(num("ev_soc", 0, 100, 1), "v", "evsoc"), lab("%", "u")], rid="ev_l2")], gap="2mm"),
-        lab("Car charging", "n", "ev_chg", {"expr": "ev_present * ev_plugged * ev_kw < 0.05"}),
-        lab("Car plugged in", "n", "ev_idle", {"expr": "ev_present * ev_plugged * (ev_kw < 0.05) < 1"}),
-        lab("Car not plugged", "n", "ev_unpl", {"expr": "ev_present * (ev_plugged < 1) < 1"}),
-    ], hidden={"$": "ev_present", "eq": 0}),
+        lab("Car charging", "n", "ev_chg", calc("ev_present * ev_plugged * ev_kw < 0.05")),
+        lab("Car plugged in", "n", "ev_idle", calc("ev_present * ev_plugged * (ev_kw < 0.05) < 1")),
+        lab("Car not plugged", "n", "ev_unpl", calc("ev_present * (ev_plugged < 1) < 1")),
+    ], hidden=read("ev_present", eq=0)),
 ]
 
 
@@ -859,14 +860,14 @@ def lead(k):
 
 
 e_lead = shapes("e_lead", lead("pv") + lead("inv") + lead("home") + lead("bat") + lead("grid"))
-car_lead = shapes("car_lead", lead("car"), {"$": "ev_present", "eq": 0})
+car_lead = shapes("car_lead", lead("car"), read("ev_present", eq=0))
 C["nocar"] = {"font": "caption", "color": "#4a3b2a"}
-nocar = lab("No car", "nocar", "nocar", {"$": "ev_present", "eq": 1}, at=p(7.72, 6.5, 0.02))
+nocar = lab("No car", "nocar", "nocar", read("ev_present", eq=1), at=p(7.72, 6.5, 0.02))
 
 
 def ztag(tid, at, z, sp, on):
     return tag(tid, at, 92, 34, [
-        row([lab(f"Zone {z}", "n"), lab({"$": on, "eq": 1, "then": "heating", "else": "idle"}, "s", f"z{z}st")],
+        row([lab(f"Zone {z}", "n"), lab(pick(read(on, eq=1), "heating", "idle"), "s", f"z{z}st")],
             gap="1.2mm", align="center"),
         row([lab("set", "u"), lab(num(sp, 5, 35), "v", f"z{z}sp"), lab("°C", "u")])])
 
@@ -889,9 +890,9 @@ C["tab_on"] = {"background-color": BLUE, "border-color": GOLD, "border-width": 2
 
 def tab(tid, x0, x1, text, v):
     return {"type": "box", "id": tid, "at": [r2((x0 + x1) / 2), 9.0], "width": f"{round(x1 - x0)}%", "height": "15%",
-            "padding": 0, "class": ["tab", {"$": "view", "eq": v, "then": "tab_on"}],
+            "padding": 0, "class": ["tab", pick(read("view", eq=v), "tab_on")],
             "on": {"tap": {"set": {"view": v}}},
-            "children": [lab(text, [{"$": "view", "eq": v, "then": "tabt", "else": "tabt_q"}], at=(50, 50))]}
+            "children": [lab(text, [pick(read("view", eq=v), "tabt", "tabt_q")], at=(50, 50))]}
 
 
 EXP, IMP = "#2c6a2a", "#a3271b"
@@ -905,14 +906,14 @@ C["hsub"] = {"font": "caption", "color": "#3b342c"}
 
 
 def gd(a, b):
-    return [{"$": "grid_dir", "eq": 1, "then": b, "else": a}]
+    return [pick(read("grid_dir", eq=1), b, a)]
 
 
 hero_e = {"type": "box", "id": "hero_e", "at": [72.2, 9.7], "width": "54%", "height": 62, "padding": 0,
           "children": [row([
-              col([lab({"$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting"}, gd("hw_exp", "hw_imp"),
+              col([lab(pick(read("grid_dir", eq=1), "Importing", "Exporting"), gd("hw_exp", "hw_imp"),
                        "hero_word"),
-                   lab({"$": "grid_dir", "eq": 1, "then": "from the grid", "else": "to the grid"}, "hsub", "hero_sub")],
+                   lab(pick(read("grid_dir", eq=1), "from the grid", "to the grid"), "hsub", "hero_sub")],
                   align="end"),
               lab(num("grid_kw", 0, 99.9), gd("hn_exp", "hn_imp"), "grid"),
               lab("kW", gd("hu_exp", "hu_imp"))], gap="0.8mm", align="center", at=[50, 50])]}
@@ -959,8 +960,8 @@ art.insert(5, shapes("tree_sh", tree_sh))
 art += [bay_g, cart_shadow, cart_g, shapes("stable_roof", obj_stable_roof), nocar, cable_g,
         shapes("post", post), shapes("gauge", gauge), glow_halo, *steam,
         shapes("trees", trees)]
-energy = group("energy", [f_pv, f_home, f_bat, f_grid, f_ev, e_lead, car_lead, *e_tags, hero_e], {"$": "view", "ne": 0})
-heat = group("heat", [f_z1, f_z2, f_dhw, h_lead, *h_tags, hero_h], {"$": "view", "ne": 1})
+energy = group("energy", [f_pv, f_home, f_bat, f_grid, f_ev, e_lead, car_lead, *e_tags, hero_e], read("view", ne=0))
+heat = group("heat", [f_z1, f_z2, f_dhw, h_lead, *h_tags, hero_h], read("view", ne=1))
 tabs = [tab("tab_e", 1.5, 18.5, "Energy", 0), tab("tab_h", 19.5, 44, "Heat pump", 1)]
 
 doc = {"lumilang": 1, "id": "castle_house", "classes": C,

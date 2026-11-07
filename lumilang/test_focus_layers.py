@@ -17,6 +17,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from lumilangvalues import read  # noqa: E402
 
 HARNESS = Path(__file__).resolve().parent / "render_harness" / "build" / "render_harness"
 BIN = Path(__import__("os").environ.get("LUMILANG_RENDER_HARNESS", HARNESS))
@@ -32,13 +34,13 @@ def button(name, emit, more=None):
 DOCUMENT = {"lumilang": 1, "id": "focus_layers", "root": {"type": "col", "width": "fill", "height": "fill", "children": [
     button("first", "first.tap"), button("ask", "ask.tap", {"set": {"asking": 1}}), button("open", "open.tap", {"set": {"sheet_open": 1}})]},
     "layers": [
-        {"id": "sheet", "anchor": "bottom", "dismiss": "tap-outside", "hidden": {"$": "sheet_open", "eq": 0},
+        {"id": "sheet", "anchor": "bottom", "dismiss": "tap-outside", "hidden": read("sheet_open", eq=0),
          "on": {"dismiss": {"emit": "sheet.close"}},
          "root": {"type": "col", "children": [button("in1", "in1.tap"), button("in2", "in2.tap", {"set": {"asking": 1}}),
                                               button("done", "done.tap", {"set": {"sheet_open": 0}})]}},
-        {"id": "confirm", "anchor": "center", "dismiss": "button", "hidden": {"$": "asking", "eq": 0},
+        {"id": "confirm", "anchor": "center", "dismiss": "button", "hidden": read("asking", eq=0),
          "root": {"type": "col", "children": [button("yes", "yes.tap", {"set": {"asking": 0}})]}},
-        {"id": "notice", "anchor": "center", "dismiss": "none", "hidden": {"$": "notice", "eq": 0},
+        {"id": "notice", "anchor": "center", "dismiss": "none", "hidden": read("notice", eq=0),
          "root": {"type": "col", "children": [{"type": "text", "text": "Pairing code 1234"}]}},
     ]}
 

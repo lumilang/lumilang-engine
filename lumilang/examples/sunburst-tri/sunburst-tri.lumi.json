@@ -26,10 +26,10 @@
                 "height": "fill",
                 "points": [
                   [50, 50],
-                  { "radius": { "expr": "29 + value" }, "angle": -10 },
-                  { "radius": { "expr": "29 + value" }, "angle": 10 }
+                  { "radius": "{29 + value}", "angle": -10 },
+                  { "radius": "{29 + value}", "angle": 10 }
                 ],
-                "rotate": { "expr": "i * 360 / total" }
+                "rotate": "{i * 360 / total}"
               }
             ]
           },

@@ -13,9 +13,7 @@
             "type": "box",
             "id": "a.swatch",
             "width": "8mm",
-            "height": {
-              "$": "level"
-            },
+            "height": "{level}",
             "style": {
               "background-color": "accent",
               "border-width": 1,
@@ -75,9 +73,7 @@
             "type": "box",
             "id": "b.swatch",
             "width": "8mm",
-            "height": {
-              "$": "level"
-            },
+            "height": "{level}",
             "style": {
               "background-color": "surface-3",
               "border-width": 1,

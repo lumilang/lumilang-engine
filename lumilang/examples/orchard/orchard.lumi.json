@@ -84,9 +84,7 @@
               {
                 "type": "repeat",
                 "count": 9,
-                "children": [
-                  { "type": "box", "class": "crown", "at": [{ "expr": "58.75 + i * 4.58" }, 10] }
-                ]
+                "children": [{ "type": "box", "class": "crown", "at": ["{58.75 + i * 4.58}", 10] }]
               },
               {
                 "type": "repeat",
@@ -94,7 +92,7 @@
                 "children": [
                   {
                     "type": "box",
-                    "at": [{ "expr": "16.67 + i * 33.33" }, 62.19],
+                    "at": ["{16.67 + i * 33.33}", 62.19],
                     "style": {
                       "width": "28.33%",
                       "height": "70.62%",
@@ -117,8 +115,8 @@
                       {
                         "type": "box",
                         "at": [
-                          { "expr": "6.46 + blk * 33.33 + i % 4 * 6.94 + (i * 7 + blk) % 5 * 0.4" },
-                          { "expr": "33.12 + floor(i / 4) * 11.88 + i * 3 % 4 * 0.5" }
+                          "{6.46 + blk * 33.33 + i % 4 * 6.94 + (i * 7 + blk) % 5 * 0.4}",
+                          "{33.12 + floor(i / 4) * 11.88 + i * 3 % 4 * 0.5}"
                         ],
                         "style": {
                           "width": "5.83%",
@@ -132,15 +130,15 @@
                         "type": "box",
                         "class": "crown",
                         "at": [
-                          { "expr": "5.83 + blk * 33.33 + i % 4 * 6.94 + (i * 7 + blk) % 5 * 0.4" },
-                          { "expr": "31.88 + floor(i / 4) * 11.88 + i * 3 % 4 * 0.5" }
+                          "{5.83 + blk * 33.33 + i % 4 * 6.94 + (i * 7 + blk) % 5 * 0.4}",
+                          "{31.88 + floor(i / 4) * 11.88 + i * 3 % 4 * 0.5}"
                         ]
                       },
                       {
                         "type": "box",
                         "at": [
-                          { "expr": "5 + blk * 33.33 + i % 4 * 6.94 + (i * 7 + blk) % 5 * 0.4" },
-                          { "expr": "30.62 + floor(i / 4) * 11.88 + i * 3 % 4 * 0.5" }
+                          "{5 + blk * 33.33 + i % 4 * 6.94 + (i * 7 + blk) % 5 * 0.4}",
+                          "{30.62 + floor(i / 4) * 11.88 + i * 3 % 4 * 0.5}"
                         ],
                         "style": {
                           "width": "2.71%",
@@ -159,7 +157,7 @@
                 "children": [
                   {
                     "type": "box",
-                    "at": [{ "expr": "16.67 + i * 33.33" }, 62.19],
+                    "at": ["{16.67 + i * 33.33}", 62.19],
                     "style": {
                       "width": "4.6mm",
                       "height": "4.6mm",
@@ -175,19 +173,19 @@
                 "type": "box",
                 "class": "rime",
                 "at": [16.67, 62.19],
-                "hidden": { "expr": "frost == 0 || fan1 == 1" }
+                "hidden": "{frost == 0 || fan1 == 1}"
               },
               {
                 "type": "box",
                 "class": "rime",
                 "at": [50, 62.19],
-                "hidden": { "expr": "frost == 0 || fan2 == 1" }
+                "hidden": "{frost == 0 || fan2 == 1}"
               },
               {
                 "type": "box",
                 "class": "rime",
                 "at": [83.33, 62.19],
-                "hidden": { "expr": "frost == 0 || fan3 == 1" }
+                "hidden": "{frost == 0 || fan3 == 1}"
               }
             ]
           },
@@ -242,13 +240,13 @@
             "at": [16.67, 62.19],
             "width": "26.67%",
             "height": "40%",
-            "hidden": { "$": "fan1", "eq": 0 },
-            "binding": { "ph": { "expr": "fan1 == 1 ? floor(g.uptime / 500) : 0" } },
+            "hidden": "{fan1 == 0}",
+            "binding": { "ph": "{fan1 == 1 ? floor(g.uptime / 500) : 0}" },
             "children": [
               {
                 "type": "polygon",
                 "class": "air",
-                "rotate": { "expr": "ph * 30" },
+                "rotate": "{ph * 30}",
                 "points": [
                   [50, 50],
                   { "radius": 50, "angle": -45 },
@@ -260,7 +258,7 @@
               {
                 "type": "line",
                 "class": "rim",
-                "rotate": { "expr": "ph * 30" },
+                "rotate": "{ph * 30}",
                 "points": [
                   { "radius": 30, "angle": -40 },
                   { "radius": 30, "angle": -20 },
@@ -272,7 +270,7 @@
               {
                 "type": "line",
                 "class": "rim",
-                "rotate": { "expr": "ph * 30" },
+                "rotate": "{ph * 30}",
                 "points": [
                   { "radius": 48, "angle": -44 },
                   { "radius": 48, "angle": -22 },
@@ -289,13 +287,13 @@
             "at": [50, 62.19],
             "width": "26.67%",
             "height": "40%",
-            "hidden": { "$": "fan2", "eq": 0 },
-            "binding": { "ph": { "expr": "fan2 == 1 ? floor(g.uptime / 500) : 0" } },
+            "hidden": "{fan2 == 0}",
+            "binding": { "ph": "{fan2 == 1 ? floor(g.uptime / 500) : 0}" },
             "children": [
               {
                 "type": "polygon",
                 "class": "air",
-                "rotate": { "expr": "ph * 30 + 120" },
+                "rotate": "{ph * 30 + 120}",
                 "points": [
                   [50, 50],
                   { "radius": 50, "angle": -45 },
@@ -307,7 +305,7 @@
               {
                 "type": "line",
                 "class": "rim",
-                "rotate": { "expr": "ph * 30 + 120" },
+                "rotate": "{ph * 30 + 120}",
                 "points": [
                   { "radius": 30, "angle": -40 },
                   { "radius": 30, "angle": -20 },
@@ -319,7 +317,7 @@
               {
                 "type": "line",
                 "class": "rim",
-                "rotate": { "expr": "ph * 30 + 120" },
+                "rotate": "{ph * 30 + 120}",
                 "points": [
                   { "radius": 48, "angle": -44 },
                   { "radius": 48, "angle": -22 },
@@ -336,13 +334,13 @@
             "at": [83.33, 62.19],
             "width": "26.67%",
             "height": "40%",
-            "hidden": { "$": "fan3", "eq": 0 },
-            "binding": { "ph": { "expr": "fan3 == 1 ? floor(g.uptime / 500) : 0" } },
+            "hidden": "{fan3 == 0}",
+            "binding": { "ph": "{fan3 == 1 ? floor(g.uptime / 500) : 0}" },
             "children": [
               {
                 "type": "polygon",
                 "class": "air",
-                "rotate": { "expr": "ph * 30 + 240" },
+                "rotate": "{ph * 30 + 240}",
                 "points": [
                   [50, 50],
                   { "radius": 50, "angle": -45 },
@@ -354,7 +352,7 @@
               {
                 "type": "line",
                 "class": "rim",
-                "rotate": { "expr": "ph * 30 + 240" },
+                "rotate": "{ph * 30 + 240}",
                 "points": [
                   { "radius": 30, "angle": -40 },
                   { "radius": 30, "angle": -20 },
@@ -366,7 +364,7 @@
               {
                 "type": "line",
                 "class": "rim",
-                "rotate": { "expr": "ph * 30 + 240" },
+                "rotate": "{ph * 30 + 240}",
                 "points": [
                   { "radius": 48, "angle": -44 },
                   { "radius": 48, "angle": -22 },
@@ -380,31 +378,31 @@
           {
             "type": "image",
             "id": "icon1",
-            "src": { "$": "fan1", "eq": 1, "then": "mdi:fan", "else": "mdi:fan-off" },
+            "src": "{fan1 == 1 ? 'mdi:fan' : 'mdi:fan-off'}",
             "alt": "fan",
             "width": "3.6mm",
             "height": "3.6mm",
-            "tint": { "$": "fan1", "eq": 1, "then": "heat", "else": "muted" },
+            "tint": "{fan1 == 1 ? 'heat' : 'muted'}",
             "at": [16.67, 62.19]
           },
           {
             "type": "image",
             "id": "icon2",
-            "src": { "$": "fan2", "eq": 1, "then": "mdi:fan", "else": "mdi:fan-off" },
+            "src": "{fan2 == 1 ? 'mdi:fan' : 'mdi:fan-off'}",
             "alt": "fan",
             "width": "3.6mm",
             "height": "3.6mm",
-            "tint": { "$": "fan2", "eq": 1, "then": "heat", "else": "muted" },
+            "tint": "{fan2 == 1 ? 'heat' : 'muted'}",
             "at": [50, 62.19]
           },
           {
             "type": "image",
             "id": "icon3",
-            "src": { "$": "fan3", "eq": 1, "then": "mdi:fan", "else": "mdi:fan-off" },
+            "src": "{fan3 == 1 ? 'mdi:fan' : 'mdi:fan-off'}",
             "alt": "fan",
             "width": "3.6mm",
             "height": "3.6mm",
-            "tint": { "$": "fan3", "eq": 1, "then": "heat", "else": "muted" },
+            "tint": "{fan3 == 1 ? 'heat' : 'muted'}",
             "at": [83.33, 62.19]
           },
           {
@@ -412,7 +410,7 @@
             "id": "frost",
             "class": "chip",
             "at": [49.58, 12.5],
-            "hidden": { "$": "frost", "eq": 0 },
+            "hidden": "{frost == 0}",
             "when": { "round": { "hidden": true } },
             "children": [
               {
@@ -429,7 +427,7 @@
           {
             "type": "col",
             "id": "chip1",
-            "class": ["chip", { "$": "fan1", "eq": 1, "then": "chip_on" }],
+            "class": ["chip", "{fan1 == 1 ? 'chip_on' : ''}"],
             "at": [16.67, 32.5],
             "children": [
               { "type": "label", "class": "name", "text": "Apples" },
@@ -437,15 +435,15 @@
                 "type": "label",
                 "id": "left1",
                 "class": "time",
-                "text": { "$": "run_left" },
-                "hidden": { "$": "fan1", "eq": 0 }
+                "text": "{run_left}",
+                "hidden": "{fan1 == 0}"
               }
             ]
           },
           {
             "type": "col",
             "id": "chip2",
-            "class": ["chip", { "$": "fan2", "eq": 1, "then": "chip_on" }],
+            "class": ["chip", "{fan2 == 1 ? 'chip_on' : ''}"],
             "at": [50, 32.5],
             "children": [
               { "type": "label", "class": "name", "text": "Pears" },
@@ -453,15 +451,15 @@
                 "type": "label",
                 "id": "left2",
                 "class": "time",
-                "text": { "$": "run_left" },
-                "hidden": { "$": "fan2", "eq": 0 }
+                "text": "{run_left}",
+                "hidden": "{fan2 == 0}"
               }
             ]
           },
           {
             "type": "col",
             "id": "chip3",
-            "class": ["chip", { "$": "fan3", "eq": 1, "then": "chip_on" }],
+            "class": ["chip", "{fan3 == 1 ? 'chip_on' : ''}"],
             "at": [83.33, 32.5],
             "children": [
               { "type": "label", "class": "name", "text": "Plums" },
@@ -469,8 +467,8 @@
                 "type": "label",
                 "id": "left3",
                 "class": "time",
-                "text": { "$": "run_left" },
-                "hidden": { "$": "fan3", "eq": 0 }
+                "text": "{run_left}",
+                "hidden": "{fan3 == 0}"
               }
             ]
           },

@@ -195,13 +195,14 @@ static int16_t s3_q8(float v)
 
 static int32_t s3_fix(float v, float one) { return (int32_t) lroundf(v * one); }
 
-/* A `levels` or `ramps` entry as normal·light. */
-static int32_t scene_level(lumiv_t level) { return s3_fix((float) lumiv_dbl(level), (float) SCENE_SHADE_ONE); }
+/* A `levels` or `ramps` entry as normal·light, read as a float (no double, FMT-30). */
+/* @cost O(len) per entry; len <= 40 (LUMINODE_MAX_NUMBER) */
+static int32_t scene_level(lumiv_t level) { return s3_fix(lumiv_number(level), (float) SCENE_SHADE_ONE); }
 
 /* ------------------------------------------------------------- the ramps --- */
 
 /* Where each of `r`'s colours is reached: the middle of its span of the camera's `levels` or its own `ramps` entry. */
-/* @cost O(steps) per ramp; steps <= 8 */
+/* @cost O(steps) per ramp; steps <= 8; bounded: a level read is one literal of at most 40 bytes */
 static void s3_knots(const s3_t *g, s3_ramp_t *r)
 {
     int32_t lv[S3_STEPS - 1];
@@ -232,15 +233,19 @@ static int scene_ramp_make(s3_t *scene, const ctx_t *context, const char *name, 
         return -1;
     }
     memcpy(step_name, name, length);
-    s3_ramp_t ramp = { .name = name, .len = (uint8_t) length };
+    s3_ramp_t ramp = { .len = (uint8_t) length };
+    unsigned key_length;   /* a name is held as its class's key, which outlives a class value's pick */
     for (int step = 0; step < S3_STEPS; step++) {
         step_name[length] = (char) ('0' + step);
         lumiv_t style = lumiv_get_name(context->styles, step_name, length + 1);
         if (!lumiv_ok(style)) break;
+        if (!step) ramp.name = luminode_key_span(style.d, style.h, &key_length);
         ramp.col[ramp.n++] = token_of(lumiv_get(style, LUMIK_FILL_COLOR));
     }
     if (!ramp.n) {
-        if (scene->n_flat < S3_RAMPS * 2) scene->flat[scene->n_flat++] = (typeof(scene->flat[0])) { name, (uint8_t) length };
+        lumiv_t plain = lumiv_get_name(context->styles, name, length);   /* a name that is no class is not held */
+        if (lumiv_ok(plain) && scene->n_flat < S3_RAMPS * 2)
+            scene->flat[scene->n_flat++] = (typeof(scene->flat[0])) { luminode_key_span(plain.d, plain.h, &key_length), (uint8_t) length };
         return -1;
     }
     s3_knots(scene, &ramp);
@@ -259,9 +264,11 @@ static int s3_ramp_of(s3_t *g, const ctx_t *c, const char *name, unsigned len)
     return scene_ramp_make(g, c, name, len);
 }
 
-/* The last class name `ref` resolves to, conditions taken, as a span; NULL for none. */
-/* @cost O(cls) per call; cls <= 8 a node's classes */
-static const char *s3_last_name(ctx_t *c, lumiv_t ref, unsigned *len, int depth)
+#define S3_NAME_ROOM 48   /* a class name a value picks, as value_class() reads one */
+
+/* The last class name `ref` resolves to, a class value's pick written into `line`, as a span; NULL for none. */
+/* @cost O(cls x program) per call; cls <= 8 a node's classes, program <= VALUE_PROGRAM_MAX (255) a class value's */
+static const char *s3_last_name(ctx_t *c, lumiv_t ref, unsigned *len, int depth, char *line)
 {
     if (depth > LUMILANG_NODE_CLASSES) return NULL;
     ref = lumiv_val(ref);
@@ -270,12 +277,11 @@ static const char *s3_last_name(ctx_t *c, lumiv_t ref, unsigned *len, int depth)
     if (lumiv_is_arr(ref)) {
         LUMIV_FOREACH(r, ref) {
             unsigned l = 0;
-            const char *n = s3_last_name(c, r, &l, depth + 1);
+            const char *n = s3_last_name(c, r, &l, depth + 1, line);
             if (n) { out = n; *len = l; }
         }
-    } else if (is_cond_ref(ref)) {
-        lumiv_t branch = lumiv_get(ref, truthy(c, ref) ? LUMIK_THEN : LUMIK_ELSE);
-        if (lumiv_ok(branch)) out = s3_last_name(c, branch, len, depth + 1);
+    } else if (value_is(ref) && (out = value_name(c, ref, line, S3_NAME_ROOM))) {   /* a class value: the name it picks @req FMT-29 */
+        *len = (unsigned) strlen(out);
     }
     return out;
 }
@@ -397,7 +403,8 @@ static void s3_paint(s3_t *g, ctx_t *c, s3_item_t *it)
         return;
     }
     unsigned len = 0;
-    const char *name = s3_last_name(c, lumiv_get(node, LUMIK_CLASS), &len, 0);
+    char line[S3_NAME_ROOM];
+    const char *name = s3_last_name(c, lumiv_get(node, LUMIK_CLASS), &len, 0, line);
     int r = name && it->kind != S3_LINE ? s3_ramp_of(g, c, name, len) : -1;
     it->ramp = (uint8_t) (r + 1);
     if (r >= 0) return;
@@ -511,13 +518,14 @@ static void s3_count(lumiv_t k, unsigned n[S3N_ALL])
 }
 
 /* A number, a binding or an expression, read now; `missing` when `v` is absent, 0 when it reads no number. */
-/* @cost O(instr) per call; instr <= 64, as expr_binding_eval */
+/* @cost O(program) per call; as value_number */
 static double s3_number(ctx_t *c, lumiv_t v, double missing)
 {
     double n = 0;
     if (!lumiv_ok(v)) return missing;
     if (lumiv_is_num(v)) return lumiv_dbl(v);
-    if (lumiv_is_expr_binding(v)) expr_binding_eval(c, v, 0, 0, &n, NULL);
+    float number = 0.0f;
+    if (lumiv_is_expr_binding(v)) value_number(c, v, 0, 0, &number, NULL), n = number_to_double(number);   /* absent keys as 0 */
     else if (lumiv_is_num(bound(c, v))) n = lumiv_dbl(bound(c, v));
     return n > -SCENE_NUMBER_MAX && n < SCENE_NUMBER_MAX ? n : 0;   /* NaN too */
 }
@@ -1011,7 +1019,7 @@ static __attribute__((noinline)) int32_t scene_shadow_offset(float slope)
 }
 
 /* The camera's fixed parts: light, levels, the shadow's direction; its pitch, scale and at as they read now. */
-/* @cost O(levels) per build; levels <= 7 */
+/* @cost O(levels) per build; levels <= 7; bounded: a level read is one literal of at most 40 bytes */
 static void s3_camera(s3_t *g, ctx_t *c, lumiv_t cam)
 {
     g->cam = cam;
@@ -1036,7 +1044,7 @@ static void s3_pub_arm(s3_t *g);   /* also ends the marker for tools that read d
 /* ------------------------------------------------------------ an update --- */
 
 /* The camera's turn, 1/4096 degree: fmodf(angle, 360) rounded, from the float's bits (a NaN or infinity reads 0). */
-/* @cost O(instr) per update; instr <= 64, as expr_binding_eval; the reduction's loops are bounded (53 bits, 88 doublings) */
+/* @cost O(instr) per update; instr <= 64, as value_number; the reduction's loops are bounded (53 bits, 88 doublings) */
 static S3_ONCE int32_t s3_turn(const s3_t *g, ctx_t *c)
 {
     return fixed_turn_steps_double((float) s3_number(c, g->angle, 0));

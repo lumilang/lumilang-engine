@@ -15,6 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import read  # noqa: E402
 
 
 # (id, label, peak watts, stroke weight, theme token)
@@ -28,7 +29,7 @@ def source(id_, label):
             "align": "center",
             "children": [{"type": "label", "class": "cap", "text": label},
                          {"type": "label", "class": "num",
-                          "text": {"$": f"{id_}_txt"}}]}
+                          "text": read(f"{id_}_txt")}]}
 
 
 def link(id_, peak, width, token):
@@ -66,7 +67,7 @@ def build_doc():
                  "align": "center", "gap": "1mm",
                  "children": [{"type": "label", "class": "cap", "text": "House"},
                               {"type": "label", "class": "num",
-                               "text": {"$": "house_txt"}}]},
+                               "text": read("house_txt")}]},
             ],
         },
     }

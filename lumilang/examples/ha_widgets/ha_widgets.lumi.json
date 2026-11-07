@@ -1,7 +1,7 @@
 {
   "lumilang": 1,
   "id": "ha_widgets",
-  "use": { "ha": "ha@3" },
+  "use": { "ha": "ha@4" },
   "root": {
     "type": "col",
     "padding": "1.5mm",
@@ -23,7 +23,7 @@
             "name": "Kitchen",
             "icon": "mdi:lightbulb",
             "tone": "heat",
-            "note": { "expr": "kitchen.on == 1", "then": "64 %", "else": "Off" },
+            "note": "{kitchen.on == 1 ? '64 %' : 'Off'}",
             "lit_fill": 20,
             "lit_icon": "heat"
           },
@@ -55,7 +55,7 @@
             "name": "Ceiling fan",
             "icon": "mdi:fan",
             "tone": "cool",
-            "note": { "expr": "fan.on == 1", "then": "Speed 2", "else": "Off" },
+            "note": "{fan.on == 1 ? 'Speed 2' : 'Off'}",
             "spin": 1
           },
           {
@@ -64,7 +64,7 @@
             "name": "Living room",
             "icon": "mdi:thermostat",
             "tone": "heat",
-            "note": { "expr": "living.on == 1", "then": "Heat 21.5 °C", "else": "Off 19.8 °C" }
+            "note": "{living.on == 1 ? 'Heat 21.5 °C' : 'Off 19.8 °C'}"
           },
           {
             "type": "ha.tile",
@@ -72,7 +72,7 @@
             "name": "Television",
             "icon": "mdi:television",
             "tone": "accent",
-            "note": { "expr": "tv.on == 1", "then": "Playing", "else": "Off" }
+            "note": "{tv.on == 1 ? 'Playing' : 'Off'}"
           },
           {
             "type": "ha.tile",
@@ -80,7 +80,7 @@
             "name": "Front door",
             "icon": "mdi:lock",
             "tone": "ok",
-            "note": { "expr": "front.on == 1", "then": "Locked", "else": "Unlocked" }
+            "note": "{front.on == 1 ? 'Locked' : 'Unlocked'}"
           },
           {
             "type": "ha.tile",
@@ -88,7 +88,7 @@
             "name": "Robot",
             "icon": "mdi:robot-vacuum",
             "tone": "accent",
-            "note": { "expr": "robot.on == 1", "then": "Cleaning", "else": "Docked" }
+            "note": "{robot.on == 1 ? 'Cleaning' : 'Docked'}"
           },
           {
             "type": "ha.tile",
@@ -96,7 +96,7 @@
             "name": "Garage",
             "icon": "mdi:garage",
             "tone": "cool",
-            "note": { "expr": "garage.on == 1", "then": "Open", "else": "Closed" }
+            "note": "{garage.on == 1 ? 'Open' : 'Closed'}"
           },
           {
             "type": "ha.tile_run",

@@ -40,15 +40,9 @@
           "height": "1mm",
           "at": {
            "x": 50,
-           "y": {
-            "expr": "100 - (i + 0.5) * 100 / 14"
-           }
+           "y": "{100 - (i + 0.5) * 100 / 14}"
           },
-          "class": {
-           "expr": "level > i",
-           "then": "lit",
-           "else": "dim"
-          }
+          "class": "{level > i ? 'lit' : 'dim'}"
          }
         ]
        }
@@ -109,9 +103,7 @@
           90
          ]
         ],
-        "rotate": {
-         "expr": "g.uptime / 10"
-        }
+        "rotate": "{g.uptime / 10}"
        },
        {
         "type": "line",
@@ -178,19 +170,13 @@
        },
        {
         "type": "label",
-        "text": {
-         "$": "lvl"
-        },
+        "text": "{lvl}",
         "class": "tag",
         "at": {
          "radius": 40,
-         "angle": {
-          "expr": "level * 10"
-         }
+         "angle": "{level * 10}"
         },
-        "hidden": {
-         "expr": "lvl > 9"
-        }
+        "hidden": "{lvl > 9}"
        },
        {
         "type": "repeat",
@@ -200,9 +186,7 @@
           "type": "label",
           "text": "o",
           "at": {
-           "x": {
-            "expr": "i * 30 + 20"
-           },
+           "x": "{i * 30 + 20}",
            "y": 50
           }
          }
@@ -297,12 +281,7 @@
       "children": [
        {
         "type": "label",
-        "text": {
-         "$": "lvl",
-         "gt": 3,
-         "then": "hi",
-         "else": "lo"
-        }
+        "text": "{lvl > 3 ? 'hi' : 'lo'}"
        }
       ]
      }
@@ -396,15 +375,9 @@
         "height": "1mm",
         "at": {
          "x": 50,
-         "y": {
-          "expr": "100 - (i + 0.5) * 100 / 14"
-         }
+         "y": "{100 - (i + 0.5) * 100 / 14}"
         },
-        "class": {
-         "expr": "level > i",
-         "then": "lit",
-         "else": "dim"
-        },
+        "class": "{level > i ? 'lit' : 'dim'}",
         "on": {
          "tap": "x"
         }
@@ -456,15 +429,9 @@
         "height": "1mm",
         "at": {
          "x": 50,
-         "y": {
-          "expr": "100 - (i + 0.5) * 100 / 14"
-         }
+         "y": "{100 - (i + 0.5) * 100 / 14}"
         },
-        "class": {
-         "expr": "level > i",
-         "then": "lit",
-         "else": "dim"
-        },
+        "class": "{level > i ? 'lit' : 'dim'}",
         "drag": {
          "x": {
           "set": "v",
@@ -520,15 +487,9 @@
         "height": "1mm",
         "at": {
          "x": 50,
-         "y": {
-          "expr": "100 - (i + 0.5) * 100 / 14"
-         }
+         "y": "{100 - (i + 0.5) * 100 / 14}"
         },
-        "class": {
-         "expr": "level > i",
-         "then": "lit",
-         "else": "dim"
-        },
+        "class": "{level > i ? 'lit' : 'dim'}",
         "id": "c"
        }
       ]
@@ -578,15 +539,9 @@
         "height": "1mm",
         "at": {
          "x": 50,
-         "y": {
-          "expr": "100 - (i + 0.5) * 100 / 14"
-         }
+         "y": "{100 - (i + 0.5) * 100 / 14}"
         },
-        "class": {
-         "expr": "level > i",
-         "then": "lit",
-         "else": "dim"
-        },
+        "class": "{level > i ? 'lit' : 'dim'}",
         "children": []
        }
       ]
@@ -691,15 +646,9 @@
           "height": "1mm",
           "at": {
            "x": 50,
-           "y": {
-            "expr": "100 - (i + 0.5) * 100 / 14"
-           }
+           "y": "{100 - (i + 0.5) * 100 / 14}"
           },
-          "class": {
-           "expr": "level > i",
-           "then": "lit",
-           "else": "dim"
-          }
+          "class": "{level > i ? 'lit' : 'dim'}"
          }
         ]
        }
@@ -754,15 +703,9 @@
           "height": "1mm",
           "at": {
            "x": 50,
-           "y": {
-            "expr": "100 - (i + 0.5) * 100 / 14"
-           }
+           "y": "{100 - (i + 0.5) * 100 / 14}"
           },
-          "class": {
-           "expr": "level > i",
-           "then": "lit",
-           "else": "dim"
-          }
+          "class": "{level > i ? 'lit' : 'dim'}"
          }
         ]
        }
@@ -817,15 +760,9 @@
           "height": "1mm",
           "at": {
            "x": 50,
-           "y": {
-            "expr": "100 - (i + 0.5) * 100 / 14"
-           }
+           "y": "{100 - (i + 0.5) * 100 / 14}"
           },
-          "class": {
-           "expr": "level > i",
-           "then": "lit",
-           "else": "dim"
-          },
+          "class": "{level > i ? 'lit' : 'dim'}",
           "style": {
            "padding": "1mm"
           }
@@ -935,9 +872,7 @@
           "type": "shapes",
           "width": "100%",
           "height": "100%",
-          "hidden": {
-           "expr": "code != 1"
-          },
+          "hidden": "{code != 1}",
           "children": [
            {
             "type": "box",
@@ -948,9 +883,7 @@
             ],
             "width": "60%",
             "height": "60%",
-            "hidden": {
-             "expr": "code != 2"
-            }
+            "hidden": "{code != 2}"
            }
           ]
          }
@@ -1002,9 +935,7 @@
           "type": "shapes",
           "width": "100%",
           "height": "100%",
-          "hidden": {
-           "expr": "code != 1"
-          },
+          "hidden": "{code != 1}",
           "children": [
            {
             "type": "repeat",
@@ -1019,9 +950,7 @@
               ],
               "width": "60%",
               "height": "60%",
-              "hidden": {
-               "expr": "code != 2 + i"
-              }
+              "hidden": "{code != 2 + i}"
              }
             ]
            }
@@ -1082,15 +1011,9 @@
           "height": "1mm",
           "at": {
            "x": 50,
-           "y": {
-            "expr": "100 - (i + 0.5) * 100 / 14"
-           }
+           "y": "{100 - (i + 0.5) * 100 / 14}"
           },
-          "class": {
-           "expr": "level > i",
-           "then": "lit",
-           "else": "dim"
-          }
+          "class": "{level > i ? 'lit' : 'dim'}"
          }
         ]
        }
@@ -1144,15 +1067,9 @@
           "height": "1mm",
           "at": {
            "x": 50,
-           "y": {
-            "expr": "100 - (i + 0.5) * 100 / 14"
-           }
+           "y": "{100 - (i + 0.5) * 100 / 14}"
           },
-          "class": {
-           "expr": "level > i",
-           "then": "lit",
-           "else": "dim"
-          }
+          "class": "{level > i ? 'lit' : 'dim'}"
          }
         ]
        }
@@ -1181,9 +1098,7 @@
       "width": 10,
       "height": 10,
       "at": {
-       "x": {
-        "expr": "g.uptime % 100"
-       },
+       "x": "{g.uptime % 100}",
        "y": 50
       }
      }
@@ -1232,15 +1147,9 @@
           "height": "1mm",
           "at": {
            "x": 50,
-           "y": {
-            "expr": "100 - (i + 0.5) * 100 / 14"
-           }
+           "y": "{100 - (i + 0.5) * 100 / 14}"
           },
-          "class": {
-           "expr": "level > i",
-           "then": "lit",
-           "else": "dim"
-          }
+          "class": "{level > i ? 'lit' : 'dim'}"
          }
         ]
        }

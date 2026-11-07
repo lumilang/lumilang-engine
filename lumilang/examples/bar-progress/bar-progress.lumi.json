@@ -21,7 +21,7 @@
         "gap": "0.6mm",
         "style": { "background-color": "surface-1", "border-radius": "1.5mm", "padding": "1.2mm" },
         "children": [
-          { "type": "label", "id": "version", "class": "muted", "text": { "$": "version_txt" } },
+          { "type": "label", "id": "version", "class": "muted", "text": "{version_txt}" },
           {
             "type": "bar",
             "id": "progress",
@@ -34,18 +34,8 @@
             "width": "fill",
             "justify": "space-between",
             "children": [
-              {
-                "type": "label",
-                "id": "bytes_txt",
-                "class": "muted",
-                "text": { "$": "bytes_txt" }
-              },
-              {
-                "type": "label",
-                "id": "progress_txt",
-                "class": "muted",
-                "text": { "$": "pct_txt" }
-              }
+              { "type": "label", "id": "bytes_txt", "class": "muted", "text": "{bytes_txt}" },
+              { "type": "label", "id": "progress_txt", "class": "muted", "text": "{pct_txt}" }
             ]
           }
         ]

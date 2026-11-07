@@ -44,25 +44,13 @@
                 "children": [
                   {
                     "type": "box",
-                    "class": {
-                      "expr": "rand(k * 19 + 5) < 0.34",
-                      "then": "chip_a",
-                      "else": {
-                        "expr": "rand(k * 19 + 5) < 0.62",
-                        "then": "chip_b",
-                        "else": {
-                          "expr": "rand(k * 19 + 5) < 0.86",
-                          "then": "none",
-                          "else": "chip_d"
-                        }
-                      }
-                    },
+                    "class": "{rand(k * 19 + 5) < 0.34 ? 'chip_a' : (rand(k * 19 + 5) < 0.62 ? 'chip_b' : (rand(k * 19 + 5) < 0.86 ? 'none' : 'chip_d'))}",
                     "at": {
-                      "x": { "expr": "1 + 98 * rand(k * 59 + 5)" },
-                      "y": { "expr": "1 + 98 * rand(k * 65 + 5)" }
+                      "x": "{1 + 98 * rand(k * 59 + 5)}",
+                      "y": "{1 + 98 * rand(k * 65 + 5)}"
                     },
-                    "width": { "expr": "(0.8 + 1.5 * rand(k * 31 + 5)) * 1mm" },
-                    "height": { "expr": "(0.7 + 1.3 * rand(k * 37 + 5)) * 1mm" }
+                    "width": "{(0.8 + 1.5 * rand(k * 31 + 5)) * 1mm}",
+                    "height": "{(0.7 + 1.3 * rand(k * 37 + 5)) * 1mm}"
                   }
                 ]
               },
@@ -457,7 +445,7 @@
                                   {
                                     "type": "label",
                                     "class": "cap",
-                                    "text": { "$": "name" },
+                                    "text": "{name}",
                                     "reserve": "Pasta"
                                   },
                                   {
@@ -468,11 +456,7 @@
                                     "children": [
                                       {
                                         "type": "label",
-                                        "text": [
-                                          { "expr": "floor(left / 60)", "digits": 2 },
-                                          ":",
-                                          { "expr": "wrap(left, 60)", "digits": 2 }
-                                        ],
+                                        "text": "{pad(floor(left / 60), 2)}:{pad(wrap(left, 60), 2)}",
                                         "at": [50, 50],
                                         "style": { "font": "display", "color": "fg" }
                                       }
@@ -481,7 +465,7 @@
                                   {
                                     "type": "label",
                                     "class": "cap",
-                                    "text": { "$": "run", "then": "running", "else": "paused" },
+                                    "text": "{run ? 'running' : 'paused'}",
                                     "reserve": "running"
                                   }
                                 ]
@@ -502,7 +486,7 @@
                             "height": "100%",
                             "at": [50, 50],
                             "padding": 0,
-                            "hidden": { "expr": "(run == 1) != 0" },
+                            "hidden": "{(run == 1) != 0}",
                             "children": [
                               {
                                 "type": "box",
@@ -536,7 +520,7 @@
                             "height": "100%",
                             "at": [50, 50],
                             "padding": 0,
-                            "hidden": { "expr": "(run == 1) == 0" },
+                            "hidden": "{(run == 1) == 0}",
                             "children": [
                               {
                                 "type": "box",
@@ -561,7 +545,7 @@
                             "children": [
                               {
                                 "type": "label",
-                                "text": { "$": "run", "then": "Pause", "else": "Start" },
+                                "text": "{run ? 'Pause' : 'Start'}",
                                 "at": [50, 50],
                                 "style": {
                                   "font": "label",

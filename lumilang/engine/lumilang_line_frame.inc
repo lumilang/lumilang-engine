@@ -151,7 +151,7 @@ static void line_layout(line_draw_t *ld)
         line_needle_point(w, h, ld->x->n_min, ld->x->n_max, ld->x->n_from, ld->x->n_to,
                           ld->x->n_length, ld->x->cur_value, &ld->pt[0], &ld->pt[1]);
     else if (ld->projects && ld->pt_expr_resize)
-        line_pt_expr_apply(ld, w, h, lv_tick_get(), line_pt_expr_tick_lookup, ld);
+        line_pt_expr_apply(ld, w, h, lv_tick_get(), NULL);
     else if (ld->projects)
         line_project(ld, w, h);
     else if (ld->paired && !ld->routed)
@@ -180,8 +180,7 @@ static void line_pt_expr_anim_exec_cb(void *var, int32_t v)
     line_layout(ld);
     line_was_t was;
     line_was_take(ld, &was);
-    line_repaint(ld, &was, line_pt_expr_apply(ld, ld->lay_w, ld->lay_h, lv_tick_get(),
-                                              line_pt_expr_tick_lookup, ld), NULL);
+    line_repaint(ld, &was, line_pt_expr_apply(ld, ld->lay_w, ld->lay_h, lv_tick_get(), NULL), NULL);
 }
 
 /* One infinite anim calling `cb(var)` every frame; `v` carries nothing. */

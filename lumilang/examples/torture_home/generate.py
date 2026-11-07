@@ -28,6 +28,7 @@ ROOT = EXAMPLES.parent.parent
 sys.path.insert(0, str(EXAMPLES))
 from _common import main  # noqa: E402
 from check_examples import _refs  # noqa: E402
+import _values as fv  # noqa: E402
 
 
 def _read(name, suffix):
@@ -207,25 +208,25 @@ CLASSES = {
 # The menu key reads and writes the document's own `/page` from inside its scope. The value is an `expr`: a
 # `{"param": "n"}` there writes the wrong key on the panel (render.wasm b55c171: key `k3`, value 1).
 MENU_KEY = {"params": {"label": None, "n": None}, "root": {
-    "type": "row", "class": "mkey", "checked": {"expr": "/page == n"},
-    "on": {"tap": {"set": {"/page": {"expr": "n"}}}},
+    "type": "row", "class": "mkey", "checked": fv.calc("/page == n"),
+    "on": {"tap": {"set": {"/page": fv.calc("n")}}},
     "children": [{"type": "label", "text": {"param": "label"}}]}}
 
 # A breaker is on while its own `on` and the document's `/main` both are; a tap flips its own.
 LIT = "on + /main == 2"
 BREAKER = {"params": {"label": None, "amps": "16 A"}, "root": {
-    "type": "row", "on": {"tap": {"set": {"on": {"expr": "1 - on"}}, "emit": "toggle"}},
+    "type": "row", "on": {"tap": {"set": {"on": fv.calc("1 - on")}, "emit": "toggle"}},
     "style": {"width": "fill", "height": "11mm", "padding": "1mm", "gap": "1mm", "border-radius": "1mm",
               "background-color": "surface-2", "align": "center",
               "while": [{"state": "pressed", "background-color": "surface-3"}]},
     "children": [
-        {"type": "box", "checked": {"expr": LIT},
+        {"type": "box", "checked": fv.calc(LIT),
          "style": {"width": "4mm", "height": "8mm", "border-radius": "0.8mm", "background-color": "danger",
                    "while": [{"state": "checked", "background-color": "ok"}]}},
         {"type": "col", "width": "fill", "gap": 0, "children": [
             {"type": "label", "text": {"param": "label"}, "width": "fill"},
             {"type": "label", "width": "fill", "style": {"font": "caption", "color": "muted"},
-             "text": {"expr": LIT, "then": {"param": "amps"}, "else": "off"}}]}]}}
+             "text": fv.pick(fv.calc(LIT), {"param": "amps"}, "off")}]}]}}
 
 FUSES = [("Kitchen", "16 A"), ("Oven", "32 A"), ("Hob", "32 A"), ("Dishwasher", "16 A"),
          ("Washer", "16 A"), ("Dryer", "16 A"), ("Living", "16 A"), ("Bedrooms", "10 A"),
@@ -239,7 +240,7 @@ PAGES = ["Home", "Energy", "House", "Mixer", "Flight", "Weather"]
 def _page(number, *children):
     """A page is built only while `page` names it: a hidden node builds nothing, and pages on one key cost the dearest."""
     return {"type": "col", "id": f"pg{number}", "width": "fill", "height": "fill", "gap": "1mm",
-            "hidden": {"expr": f"page != {number}"}, "children": list(children)}
+            "hidden": fv.calc(f"page != {number}"), "children": list(children)}
 
 
 def _fusebox():
@@ -249,9 +250,9 @@ def _fusebox():
             "style": {"background-color": "surface-1", "border-radius": "2mm", "padding": "1.5mm", "gap": "1mm"}, "height": "fill", "children": [
         {"type": "row", "width": "fill", "align": "center", "children": [
             {"type": "label", "text": "Fuse box", "class": "h_title", "width": "fill"},
-            {"type": "row", "id": "rcd", "class": "mkey", "checked": {"expr": "main == 1"},
-             "on": {"tap": {"set": {"main": {"expr": "1 - main"}}, "emit": "main.toggle"}},
-             "children": [{"type": "label", "text": {"expr": "main == 1", "then": "RCD on", "else": "RCD tripped"}}]}]},
+            {"type": "row", "id": "rcd", "class": "mkey", "checked": fv.calc("main == 1"),
+             "on": {"tap": {"set": {"main": fv.calc("1 - main")}, "emit": "main.toggle"}},
+             "children": [{"type": "label", "text": fv.pick(fv.calc("main == 1"), "RCD on", "RCD tripped")}]}]},
         {"type": "row", "width": "fill", "height": "fill", "columns": 2, "gap": "1mm", "scroll": "y",
          "children": keys}]}
 
@@ -259,8 +260,7 @@ def _fusebox():
 def _short_master(root):
     """audio_mixer's master meter without its cross-fade terms: scoped one level deeper, its parameter written into
     the meter's expression is 202 bytes, past the 200 an expression may be."""
-    _find(lambda node: node.get("id") == "mix")(root)["children"][0]["db"] = {
-        "expr": "master.v + max(max(ch1.fader.v, ch2.fader.v), max(ch3.fader.v, ch4.fader.v))"}
+    _find(lambda node: node.get("id") == "mix")(root)["children"][0]["db"] = fv.calc("master.v + max(max(ch1.fader.v, ch2.fader.v), max(ch3.fader.v, ch4.fader.v))")
     return root
 
 

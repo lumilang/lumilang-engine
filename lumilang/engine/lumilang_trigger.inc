@@ -1,26 +1,24 @@
 #pragma once
-/* The fade-through of picked content, the clock every look runs on, and the build hooks of lumilang_look.inc: one timer over a table, each frame from the tick a play started, so a rebuild neither restarts nor jumps it. A part of lumilang.c. @req UI-66 */
+/* The fade-through of an image's bound source and a label's picked text, the clock every look runs on, and the build hooks of lumilang_look.inc: one timer over a table, each frame from the tick a play started, so a rebuild neither restarts nor jumps it. A part of lumilang.c. @req UI-66 */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
 #define TRIG_SPAN 1024
-#define TRIG_PICK 7           /* the memory slot a node's picked content takes */
+#define TRIG_PICK 7           /* the memory slot an image's swapped source takes */
 #define TRIG_SWAP_DIP 26      /* an image dips to 90% of its scale at a swap's midpoint, of 256 */
 
 enum { DIR_ANY, DIR_UP, DIR_DOWN };
 enum { TM_IDLE, TM_PLAY };
-enum { MEM_SEEN = 1, MEM_HAS_LAST = 2 };
+enum { MEM_SEEN = 1 };
 enum { TP_MOVING, TP_DONE };
 
-/* What survives a rebuild, per picked content. */
+/* What survives a rebuild, per swapped source. */
 typedef struct {
     uint32_t key;
     lv_obj_t *obj;        /* the object the last build made for it: a patch finds it by that */
     uint32_t t0;          /* when the swap started */
-    double last;          /* the branch it points at */
     uint8_t phase, flags;
-    uint8_t from_branch;  /* the branch that was on glass when the swap started */
 } trig_mem_t;
 
 /* One swap in flight on its one object, freed with the widgets. */
@@ -33,7 +31,7 @@ typedef struct {
     uint8_t curve;
     bool have_base, have_drawn, swapped;
     const void *swap_pic; /* a swap lands this static icon, or ... */
-    char *swap_text;      /* ... this text, owned: the state it came from is freed on the next patch */
+    char *swap_text;      /* ... this text, owned */
 } trig_slot_t;
 
 static trig_slot_t *s_trig;   /* read by index: a slot moves as the table grows */
@@ -105,7 +103,7 @@ static lumilang_motion_t trig_state_motion(void)
     return lumilang_motion_for(LUMILANG_MOTION_STATE, lumilang_theme_cfg()->display, 0);
 }
 
-/* A swap's content lands on its one object: owned text, or a static icon. */
+/* A swap's static icon or text lands on its one object. */
 static void trig_land(trig_slot_t *s)
 {
     if (s->swapped) return;
@@ -250,65 +248,19 @@ static trig_slot_t *trig_slot(lv_obj_t *o, trig_mem_t *m)
     return s;
 }
 
-/* A `then`/`else` pick, as a `tint` or a label's `text` takes one. */
-static bool lumiv_is_pick(lumiv_t v)
-{
-    return lumiv_is_obj(v) && (lumiv_ok(lumiv_get(v, LUMIK_THEN)) || lumiv_ok(lumiv_get(v, LUMIK_ELSE)));
-}
-
-/* Whether a pick fades between its branches on `o`: two strings, and on an image two static icons. A link, inline data, a placeholder or a binding cuts. */
-static bool trig_pick_fades(lv_obj_t *o, lumiv_t pick)
-{
-    lumiv_t b[2] = { lumiv_get(pick, LUMIK_THEN), lumiv_get(pick, LUMIK_ELSE) };
-    bool image = picture_is(o);
-    for (int i = 0; i < 2; i++)
-        if (!lumiv_is_str(b[i]) || (image && !image_icon_static(b[i]))) return false;
-    return image || text_is(o);
-}
-
-/* What a swap on `o` lands: `to`, owned, so no state it came from is read again. */
-static void trig_swap_to(trig_slot_t *s, lv_obj_t *o, lumiv_t to)
-{
-    free(s->swap_text);
-    s->swap_text = NULL;
-    s->swap_pic = NULL;
-    if (picture_is(o)) {
-        s->prop = LV_STYLE_IMAGE_OPA;
-        s->swap_pic = image_icon_static(to);
-    } else {
-        char tb[LUMILANG_TEXT_MAX];
-        s->prop = LV_STYLE_TEXT_OPA;
-        const char *text = lumiv_text(to, tb, sizeof tb);
-        size_t n = strlen(text) + 1;
-        if ((s->swap_text = lumilang_malloc(n))) memcpy(s->swap_text, text, n);
-    }
-}
-
-static trig_slot_t *trig_swap_slot(lv_obj_t *o, trig_mem_t *m, lumiv_t to)
+/* A swap on image `o`; the caller sets the icon it lands. */
+static trig_slot_t *trig_swap_slot(lv_obj_t *o, trig_mem_t *m)
 {
     lumilang_motion_t fm = trig_state_motion();
     trig_slot_t *s = trig_slot(o, m);
     if (!s) return NULL;
     s->ms = (uint16_t) fm.ms;
     s->curve = (uint8_t) fm.curve;
-    trig_swap_to(s, o, to);
+    s->prop = LV_STYLE_IMAGE_OPA;
     return s;
 }
 
-/* The pick turned to `now`: a swap from the branch on glass, or none where that is `now` or it cuts. */
-static void trig_pick_turn(trig_mem_t *m, lv_obj_t *o, lumiv_t pick, bool now, uint32_t t)
-{
-    lumilang_motion_t fm = trig_state_motion();
-    uint32_t e = t - m->t0;
-    bool playing = m->phase == TM_PLAY && e < fm.ms;
-    bool glass = playing && e < fm.ms / 2 ? m->from_branch : m->last != 0;
-    bool fades = glass != now && fm.ms > 1 && !s_local_finger && trig_pick_fades(o, pick);   /* a finger's write lands now */
-    m->phase = fades ? TM_PLAY : TM_IDLE;
-    m->t0 = t;
-    m->from_branch = glass;
-}
-
-/* `o` is going: its swaps go, and a pick's memory lets go of it as trig_begin() does, keeping its phase. */
+/* `o` is going: its swaps go, and its memory lets go of it as trig_begin() does, keeping its phase. */
 /* @cost O(slots + memories) per widget deleted; slots = s_n_trig, memories = s_n_trig_mem */
 static void trig_let_go(const lv_obj_t *o)
 {
@@ -320,45 +272,6 @@ static void trig_let_go(const lv_obj_t *o)
     for (uint16_t i = 0; i < s_n_trig_mem; i++) if (s_trig_mem[i].obj == o) s_trig_mem[i].obj = NULL;
 }
 
-/* A pick's memory, where its swaps are drawn: the screen's own label or image. */
-/* @cost O(memories) per node; as trig_mem */
-static trig_mem_t *trig_pick_mem(const ctx_t *c, lumiv_t node, bool swaps)
-{
-    return swaps && c->record && !c->template_mode ? trig_mem(node_key(c, node, TRIG_PICK), true) : NULL;
-}
-
-/* A build inside a swap still running: its slot, drawing the branch that is on glass until the midpoint. */
-static lumiv_t trig_pick_resume(trig_mem_t *m, lv_obj_t *o, lumiv_t pick, lumiv_t want)
-{
-    lumilang_motion_t fm = trig_state_motion();
-    uint32_t e = lv_tick_get() - m->t0;
-    trig_slot_t *s = m->phase == TM_PLAY && e < fm.ms ? trig_swap_slot(o, m, want) : NULL;
-    if (!s) {
-        m->phase = TM_IDLE;
-        return want;
-    }
-    s->swapped = e >= fm.ms / 2;
-    trig_run();
-    return s->swapped ? want : lumiv_get(pick, m->from_branch ? LUMIK_THEN : LUMIK_ELSE);
-}
-
-/* @cost O(texts + instr + memories) per node; truthy() as expr_compiled, trig_pick_mem() as trig_mem */
-static lumiv_t trig_pick(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t pick, bool swaps)
-{
-    bool now = truthy(c, pick);
-    lumiv_t want = lumiv_get(pick, now ? LUMIK_THEN : LUMIK_ELSE);
-    trig_mem_t *m = trig_pick_mem(c, node, swaps);
-    /* Patched in place where it fades; a cut to a link, a placeholder or a bound branch builds again. */
-    bool fades = swaps && m && trig_pick_fades(o, pick);
-    if (state_binding(pick) || expr_reads(c, pick)) lumip_add(c, o, pick, fades ? LUMIP_PICK : LUMIP_COND, now);
-    if (!m) return want;
-    m->obj = o;
-    if ((m->flags & MEM_HAS_LAST) && !s_trig_fresh && now != (m->last != 0)) trig_pick_turn(m, o, pick, now, lv_tick_get());
-    m->flags |= MEM_HAS_LAST | MEM_SEEN;
-    m->last = now;
-    return trig_pick_resume(m, o, pick, want);
-}
-
 /* A swap already on `o`, or NULL. */
 /* @cost O(slots) per call; slots = s_n_trig */
 static trig_slot_t *trig_swap_of(lv_obj_t *o)
@@ -368,29 +281,34 @@ static trig_slot_t *trig_swap_of(lv_obj_t *o)
     return NULL;
 }
 
-/* A pick that flipped on a patch, on the object built for it: `want`, the branch now, fades in where both branches fade, retargeting a swap in flight. 1: a swap runs; 0: nothing moved; -1: it cuts, and the caller sets `want`. */
-/* @cost O(memories + slots) per patch; memories = s_n_trig_mem, then trig_swap_of() once */
-static int trig_pick_patch(lv_obj_t *o, lumiv_t pick, bool now, lumiv_t want)
+/* A label's picked text on a patch: faded through to `text`, retargeted by a later patch; false: the caller sets it. @req UI-66 */
+/* @cost O(slots + memories + len) per patch; as trig_swap_of and trig_mem */
+static bool trig_swap_text(lv_obj_t *o, const char *text)
 {
-    trig_mem_t *m = NULL;
-    for (uint16_t i = 0; !m && i < s_n_trig_mem; i++)
-        if (s_trig_mem[i].obj == o) m = &s_trig_mem[i];
-    if (!m) return -1;
-    if ((m->last != 0) == now) return 0;
-    uint32_t t = lv_tick_get();
-    trig_pick_turn(m, o, pick, now, t);
-    m->last = now;
     trig_slot_t *s = trig_swap_of(o);
-    if (m->phase != TM_PLAY) {
-        if (s) trig_settle(s, slot_mem(s));
-        return -1;
+    trig_mem_t *m = s ? slot_mem(s) : NULL;
+    size_t n = strlen(text) + 1;
+    char *own = !s_local_pass && trig_state_motion().ms > 1 ? lumilang_malloc(n) : NULL;
+    if (!own) {
+        if (m && m->phase == TM_PLAY) trig_settle(s, m);
+        return false;
     }
-    if (s) trig_swap_to(s, o, want);
-    else s = trig_swap_slot(o, m, want);
-    if (!s) return -1;
+    memcpy(own, text, n);
+    if (!s && (!(m = trig_mem((uint32_t) (uintptr_t) o * 2654435761u | TRIG_PICK, true)) || !(s = trig_swap_slot(o, m)))) {
+        free(own);
+        return false;
+    }
+    s->prop = LV_STYLE_TEXT_OPA;
+    free(s->swap_text);
+    s->swap_text = own;
+    if (m->phase == TM_PLAY) {   /* retargeted: past the midpoint it shows at once */
+        if (s->swapped) text_set(o, own);
+        return true;
+    }
     s->swapped = false;
-    trig_start(s, m, t);
-    return 1;
+    m->flags |= MEM_SEEN;
+    trig_start(s, m, lv_tick_get());
+    return true;
 }
 
 /* The looks, lumilang_look.inc, after this part's clock. */
@@ -409,7 +327,7 @@ static void trig_restate(ctx_t base)
 }
 
 /* The widgets go: their slots with them. The memory stays for the next build. */
-/* @cost O(slots) per screen build; each slot's swap text freed once */
+/* @cost O(slots) per screen build; each slot's text freed once */
 static void trig_stop(void)
 {
     for (uint16_t i = 0; i < s_n_trig; i++) free(s_trig[i].swap_text);

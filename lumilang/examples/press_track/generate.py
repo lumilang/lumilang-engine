@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import calc, pick, read  # noqa: E402
 
 HOURS = 24
 # A day's humidity, the hour's average, the last hour still filling.
@@ -23,11 +24,11 @@ HALF = HOURS // 2   # a repeat holds at most 16: the day in two runs of 12
 
 def shown_while(cond):
     """Drawn only while `cond` holds: a look, so a finger's key repaints in place."""
-    return {"opacity": 0, "while": [{**cond, "opacity": 100, "duration": 0}]}   # instant: a fade under a moving finger redraws for 30 frames
+    return {"opacity": 0, "while": [{"state": cond, "opacity": 100, "duration": 0}]}   # instant: a fade under a moving finger redraws for 30 frames
 
 
 def gone_while(cond):
-    return {"while": [{**cond, "opacity": 0, "duration": 0}]}
+    return {"while": [{"state": cond, "opacity": 0, "duration": 0}]}
 
 
 def card(cid, *children, **kw):
@@ -51,28 +52,28 @@ def history():
                 {"type": "repeat", "count": HALF, "binding": {"v": {"$": f"humid_{h}"}}, "children": [
                     # the bars read no finger key, so a scrub never re-evaluates the group; the column below lights the hour
                     {"type": "box", "class": "bar",
-                     "width": "3%", "height": {"expr": f"{bar_h} * 1%"},
-                     "at": {"x": {"expr": f"(i + {h * HALF + 0.5}) * {100 / HOURS:.4f}"}, "y": {"expr": f"100 - {bar_h} / 2"}}}]}
+                     "width": "3%", "height": calc(f"{bar_h} * 1%"),
+                     "at": {"x": calc(f"(i + {h * HALF + 0.5}) * {100 / HOURS:.4f}"), "y": calc(f"100 - {bar_h} / 2")}}]}
                 for h in (0, 1)]},
             # the hour under the finger: a column lit behind its bar, drawn only while it is down
             {"type": "box", "width": "4%", "height": "fill",
-             "at": {"x": {"expr": f"(round(hr) + 0.5) * {100 / HOURS:.4f}"}, "y": 50},
+             "at": {"x": calc(f"(round(hr) + 0.5) * {100 / HOURS:.4f}"), "y": 50},
              "style": {"background-color": "accent", "border-radius": "0.5mm",
-                       **shown_while({"$": "scrub", "eq": 1}), "while": [{"$": "scrub", "eq": 1, "opacity": 35, "duration": 0}]}},
+                       **shown_while(read("scrub", eq=1)), "while": [{"state": read("scrub", eq=1), "opacity": 35, "duration": 0}]}},
             # the cursor: at the finger's hour, drawn only while it is down
             {"type": "box", "width": "0.6mm", "height": "fill",
-             "at": {"x": {"expr": f"(round(hr) + 0.5) * {100 / HOURS:.4f}"}, "y": 50},
-             "style": {"background-color": "fg", **shown_while({"$": "scrub", "eq": 1})}},
+             "at": {"x": calc(f"(round(hr) + 0.5) * {100 / HOURS:.4f}"), "y": 50},
+             "style": {"background-color": "fg", **shown_while(read("scrub", eq=1))}},
         ]}
     # the header: the name and the reading now; while the finger is down, that hour's reading and time
     # one label an hour, not a repeat: a look may not read `i`, and a class picked by state rebuilds outside `shapes`
-    readouts = [{"type": "label", "class": "big", "width": "fill", "at": {"x": 50, "y": 50}, "text": {"$": f"rd{k}"},
-                 "style": shown_while({"expr": f"round(hr) == {k}"})} for k in range(HOURS)]
+    readouts = [{"type": "label", "class": "big", "width": "fill", "at": {"x": 50, "y": 50}, "text": read(f"rd{k}"),
+                 "style": shown_while(calc(f"round(hr) == {k}"))} for k in range(HOURS)]
     head = {"type": "box", "width": "fill", "height": "9mm", "padding": 0, "children": [
         {"type": "row", "width": "fill", "height": "fill", "align": "center", "gap": "2mm",
-         "style": gone_while({"$": "scrub", "eq": 1}), "children": [
+         "style": gone_while(read("scrub", eq=1)), "children": [
              {"type": "label", "class": "big", "text": "Humidity", "width": "fill"},
-             {"type": "label", "class": "big", "text": {"$": "now_txt"}}]},
+             {"type": "label", "class": "big", "text": read("now_txt")}]},
         *readouts]}
     axis = {"type": "row", "width": "fill", "justify": "space-between", "children": [
         caption(t) for t in ("00", "06", "12", "18", "now")]}
@@ -90,15 +91,15 @@ def bubble_slider():
                  "children": [
                      {"type": "box", "width": "fill", "height": "1.5mm", "at": {"x": 50, "y": 82},
                       "style": {"background-color": "surface-3", "border-radius": "0.75mm"}},
-                     {"type": "box", "height": "1.5mm", "width": {"expr": "vol * 1%"}, "at": {"x": {"expr": "vol / 2"}, "y": 82},
+                     {"type": "box", "height": "1.5mm", "width": calc("vol * 1%"), "at": {"x": calc("vol / 2"), "y": 82},
                       "style": {"background-color": "accent", "border-radius": "0.75mm"}},
-                     {"type": "box", "width": "4mm", "height": "4mm", "at": {"x": {"expr": "vol"}, "y": 82},
+                     {"type": "box", "width": "4mm", "height": "4mm", "at": {"x": calc("vol"), "y": 82},
                       "style": {"background-color": "fg", "border-radius": "2mm",
                                 "while": [{"state": "dragging", "background-color": "accent"}]}},
                      # the bubble rides above the thumb while the finger is down
-                     {"type": "box", "width": "8mm", "height": "4.5mm", "at": {"x": {"expr": "vol"}, "y": 12},
+                     {"type": "box", "width": "8mm", "height": "4.5mm", "at": {"x": calc("vol"), "y": 12},
                       "style": {"background-color": "accent-container", "border-radius": "1.5mm",
-                                **shown_while({"$": "vol_dn", "eq": 1})},
+                                **shown_while(read("vol_dn", eq=1))},
                       "children": [{"type": "label", "width": "fill", "text-align": "center",
                                     "style": {"font": "label", "color": "on-accent-container"},
                                     "text": {"$": "vol", "min": 0, "max": 100, "step": 1}}]}]})
@@ -107,7 +108,7 @@ def bubble_slider():
 def hue_strip():
     n = len(HUES)
     segments = [{"type": "box", "width": "fill", "height": "fill", "style": {"background-color": token}} for token in HUES]
-    swatch = {"border-radius": "2mm", "border-width": 1, "border-color": "outline", "while": [{"expr": f"round(hue) == {index}", "background-color": token} for index, token in enumerate(HUES)]}
+    swatch = {"border-radius": "2mm", "border-width": 1, "border-color": "outline", "while": [{"state": calc(f"round(hue) == {index}"), "background-color": token} for index, token in enumerate(HUES)]}
     return card("hue",
                 {"type": "row", "width": "fill", "align": "center", "gap": "2mm", "children": [
                     {"type": "label", "class": "cap", "text": "Colour", "width": "fill"},
@@ -120,7 +121,7 @@ def hue_strip():
                      {"type": "row", "width": "fill", "height": "fill", "gap": 0, "children": segments},
                      {"type": "box", "width": "4mm", "height": "fill",
                       "style": {"border-width": 2, "border-color": "fg", "border-radius": "1mm", "background-opacity": 0},
-                      "at": {"x": {"expr": f"(round(hue) + 0.5) * {100 / n:.4f}"}, "y": 50}}]})
+                      "at": {"x": calc(f"(round(hue) + 0.5) * {100 / n:.4f}"), "y": 50}}]})
 
 
 def peek():
@@ -130,17 +131,17 @@ def peek():
                  "drag": {"pressed": "peek"},
                  "children": [
                      {"type": "col", "width": "fill", "height": "fill", "justify": "center", "gap": "1mm",
-                      "style": gone_while({"$": "peek", "eq": 1}), "children": [
+                      "style": gone_while(read("peek", eq=1)), "children": [
                           {"type": "label", "class": "big", "text": "Tomorrow"},
                           caption("Hold to peek")]},
                      {"type": "col", "width": "fill", "height": "fill", "justify": "center", "gap": "1mm",
-                      "style": shown_while({"$": "peek", "eq": 1}), "children": [
-                          {"type": "label", "class": "big", "text": {"$": "tmrw"}},
-                          caption({"$": "tmrw_sky"})]}]})
+                      "style": shown_while(read("peek", eq=1)), "children": [
+                          {"type": "label", "class": "big", "text": read("tmrw")},
+                          caption(read("tmrw_sky"))]}]})
 
 
 def joystick():
-    knob = {"x": {"expr": "50 + jx"}, "y": {"expr": "50 + jy"}}   # 1:1: the knob stays under the finger
+    knob = {"x": calc("50 + jx"), "y": calc("50 + jy")}   # 1:1: the knob stays under the finger
     return card("joy",
                 {"type": "row", "width": "fill", "children": [
                     caption("Camera", width="fill"),
@@ -171,34 +172,34 @@ def spring_fader():
                  "children": [
                      {"type": "box", "width": "fill", "height": "1.5mm", "at": {"x": 50, "y": 50},
                       "style": {"background-color": "surface-3", "border-radius": "0.75mm"}},
-                     {"type": "box", "height": "1.5mm", "width": {"expr": "abs(nudge) * 0.5%"},
-                      "at": {"x": {"expr": "50 + nudge / 4"}, "y": 50}, "style": {"background-color": "accent"}},
+                     {"type": "box", "height": "1.5mm", "width": calc("abs(nudge) * 0.5%"),
+                      "at": {"x": calc("50 + nudge / 4"), "y": 50}, "style": {"background-color": "accent"}},
                      {"type": "box", "width": "0.6mm", "height": "4mm", "at": {"x": 50, "y": 50}, "style": {"background-color": "muted"}},
-                     {"type": "box", "width": "4mm", "height": "4mm", "at": {"x": {"expr": "50 + nudge / 2"}, "y": 50},
+                     {"type": "box", "width": "4mm", "height": "4mm", "at": {"x": calc("50 + nudge / 2"), "y": 50},
                       "style": {"background-color": "fg", "border-radius": "2mm",
                                 "while": [{"state": "dragging", "background-color": "accent"}]}}]})
 
 
 def slide_confirm():
-    word = {"$": "unlocked", "eq": 1, "then": "Unlocked", "else": "Slide to unlock"}
+    word = pick(read("unlocked", eq=1), "Unlocked", "Slide to unlock")
     return card("door",
                 {"type": "label", "text": word, "style": {"font": "title"}},
                 {"type": "box", "id": "door_slide", "width": "fill", "height": "fill", "min-height": "8mm", "max-height": "12mm", "padding": "4mm",
                  "style": {"background-color": "surface-2", "border-radius": "4mm",
-                           "while": [{"$": "armed", "eq": 1, "background-color": "accent-container"}]},
+                           "while": [{"state": read("armed", eq=1), "background-color": "accent-container"}]},
                  # past 90 the door's verb goes once, with the new state; the thumb springs home either way
                  # relative: the thumb moves by the slide, so a tap at the track's end confirms nothing
                  "drag": {"x": {"set": "door_x", "min": 0, "max": 100, "rest": 0, "threshold": 90},
                           "mode": "relative", "past": "armed", "release": "spring"},
-                 "on": {"threshold": {"set": {"unlocked": {"expr": "1 - unlocked"}}, "emit": "door.lock"}},
+                 "on": {"threshold": {"set": {"unlocked": calc("1 - unlocked")}, "emit": "door.lock"}},
                  "children": [
-                     {"type": "box", "width": "7mm", "height": "7mm", "at": {"x": {"expr": "door_x"}, "y": 50},
+                     {"type": "box", "width": "7mm", "height": "7mm", "at": {"x": calc("door_x"), "y": 50},
                       "style": {"background-color": "fg", "border-radius": "3.5mm",
-                                "while": [{"$": "armed", "eq": 1, "background-color": "accent"}]}}]})
+                                "while": [{"state": read("armed", eq=1), "background-color": "accent"}]}}]})
 
 
 def fling_dial():
-    dot = {"x": {"expr": "50 + 36 * sin(dial)"}, "y": {"expr": "50 - 36 * cos(dial)"}}
+    dot = {"x": calc("50 + 36 * sin(dial)"), "y": calc("50 - 36 * cos(dial)")}
     return card("tune",
                 {"type": "row", "width": "fill", "children": [
                     caption("Station", width="fill"), caption({"$": "dial", "min": 0, "max": 360, "step": 30})]},

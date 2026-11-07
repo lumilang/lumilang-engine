@@ -14,6 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
 from check_examples import _class_uses, _keys, _nodes, _refs  # noqa: E402
+from _values import calc, pick, read  # noqa: E402
 
 W, H = 480.0, 268.0
 
@@ -79,7 +80,7 @@ def group(gid, children):
 
 
 def hid(expr):
-    return {"expr": expr}
+    return calc(expr)
 
 
 GY = 236  # the ground line
@@ -176,7 +177,7 @@ def house_group(heat):
 
 def lit(key):
     """A pane that glows while `key` heats."""
-    return ["pane", {"$": key, "eq": 1, "then": "pane_on"}]
+    return ["pane", pick(read(key, eq=1), "pane_on")]
 
 
 def flower():
@@ -273,8 +274,8 @@ def plant_children(on):
                poly([(ix - 3, iy - 3), (ix, iy - 8), (ix + 1, iy - 4), (ix + 3, iy - 5), (ix, iy), (ix - 1, iy - 4)], "t_ochre"),
                poly(rrect(*BAT, 16, 32, 4), "cave"),
                # the level: a box whose height and centre follow bat_pct over the 30 px inside the capsule
-               {"type": "box", "class": "batlvl", "width": "3%", "height": {"expr": "bat_pct * %s%%" % round(30 / H, 5)},
-                "at": {"x": P(BAT[0], 0)[0], "y": {"expr": "%s - bat_pct * %s" % (round((BAT[1] + 15) / H * 100, 2), round(15 / H, 5))}}},
+               {"type": "box", "class": "batlvl", "width": "3%", "height": calc("bat_pct * %s%%" % round(30 / H, 5)),
+                "at": {"x": P(BAT[0], 0)[0], "y": calc("%s - bat_pct * %s" % (round((BAT[1] + 15) / H * 100, 2), round(15 / H, 5)))}},
                poly(ell(WB[0], WB[1] - 4, 2.5, 2.5, 6), "t_turq")]
     return ch
 
@@ -305,7 +306,7 @@ def tank_children(active):
 
 def thick(base, key):
     """A vine's classes: thin under 2 kW, medium to 6, thick above."""
-    return [base, {"$": key, "ge": 2, "then": "fm"}, {"$": key, "gt": 6, "then": "ft"}]
+    return [base, pick(read(key, ge=2), "fm"), pick(read(key, gt=6), "ft")]
 
 
 def arrow(tip, frm, size):
@@ -356,7 +357,7 @@ def energy_flows():
     ev.append((WB[0] - 3, WB[1] - 12))
     grid = [(16, GY + 1), (18, 252), (40, 256), (100, 252), (160, 256), (220, 252), (276, 256), (288, 246), (290, 210),
             (292, 190), (297, 180)]
-    grid_vine = ["g_imp", {"$": "grid_dir", "lt": 0, "then": "g_exp"}] + thick("g_imp", "grid_kw")[1:]
+    grid_vine = ["g_imp", pick(read("grid_dir", lt=0), "g_exp")] + thick("g_imp", "grid_kw")[1:]
     return (flow(pv, "pv_kw", thick("f_pv", "pv_kw"), "(pv_kw < 0.05)", end=("", "h_f_pv"), leaves=[((266, 116), 1)])
             + flow(home, "home_kw", thick("f_home", "home_kw"), "(home_kw < 0.05)", end=("", "h_f_home"))
             + flow([(308, 182), (306, 188), (308, 197)], "bat_kw", thick("f_bat", "bat_kw"), "(bat_kw < 0.05)",
@@ -486,7 +487,7 @@ def energy_labels():
 def heat_labels():
     return [
         reading("r_hp", 60, 257, [pair(num("hp_kw", 99.9, 0.1, "g_num", id="hp_v"),
-                                       txt({"$": "hp_on", "eq": 1, "then": "kW heat pump", "else": "kW pump off"}, "g_unit", id="hp_s"))]),
+                                       txt(pick(read("hp_on", eq=1), "kW heat pump", "kW pump off"), "g_unit", id="hp_s"))]),
         on_plaque("rim_turq", reading("r_z2", 163, 128, [pair(num("z2_sp", 30, 0.5, "p_num", lo=5, id="z2sp_v"), txt("°C", "p_unit")),
                                                        txt("zone 2 set", "p_name")])),
         on_plaque("rim_cob", reading("r_z1", 108, 198, [pair(num("z1_sp", 30, 0.5, "p_num", lo=5, id="z1sp_v"), txt("°C", "p_unit")),

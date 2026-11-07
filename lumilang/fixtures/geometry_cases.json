@@ -161,12 +161,8 @@
        {
         "repeat": {
          "count": 2,
-         "x": {
-          "expr": "i*100"
-         },
-         "y": {
-          "expr": "50"
-         }
+         "x": "{i*100}",
+         "y": "{50}"
         }
        }
       ]
@@ -230,12 +226,8 @@
         "angle": 0
        },
        {
-        "radius": {
-         "expr": "20+level"
-        },
-        "angle": {
-         "expr": "level*3.6"
-        }
+        "radius": "{20+level}",
+        "angle": "{level*3.6}"
        }
       ]
      }
@@ -377,9 +369,7 @@
         90
        ]
       ],
-      "rotate": {
-       "$": "heading"
-      }
+      "rotate": "{heading}"
      }
     ]
    }
@@ -474,9 +464,7 @@
         90
        ]
       ],
-      "rotate": {
-       "expr": "g.uptime/10"
-      }
+      "rotate": "{g.uptime/10}"
      }
     ]
    }
@@ -511,9 +499,7 @@
         90
        ]
       ],
-      "rotate": {
-       "expr": "i*30"
-      }
+      "rotate": "{i*30}"
      }
     ]
    }
@@ -552,9 +538,7 @@
           90
          ]
         ],
-        "rotate": {
-         "expr": "i*360/total"
-        }
+        "rotate": "{i*360/total}"
        }
       ]
      }
@@ -770,9 +754,7 @@
         "height": 20,
         "at": {
          "radius": 40,
-         "angle": {
-          "expr": "i*360/total"
-         }
+         "angle": "{i*360/total}"
         }
        }
       ]
@@ -876,9 +858,7 @@
           "height": 20,
           "at": {
            "radius": 40,
-           "angle": {
-            "expr": "i*180"
-           }
+           "angle": "{i*180}"
           }
          }
         ]
@@ -1002,9 +982,7 @@
       "width": 20,
       "height": 20,
       "at": {
-       "x": {
-        "expr": "level"
-       },
+       "x": "{level}",
        "y": 50
       }
      }
@@ -1028,9 +1006,7 @@
       "width": 20,
       "height": 20,
       "at": {
-       "x": {
-        "expr": "g.uptime"
-       },
+       "x": "{g.uptime}",
        "y": 50
       }
      }
@@ -1051,9 +1027,7 @@
     "children": [
      {
       "type": "box",
-      "width": {
-       "expr": "max(level * 1%, 2mm)"
-      },
+      "width": "{max(level * 1%, 2mm)}",
       "height": 20
      }
     ]
@@ -1073,9 +1047,7 @@
     "children": [
      {
       "type": "box",
-      "width": {
-       "expr": "level * 1% + 2mm"
-      },
+      "width": "{level * 1% + 2mm}",
       "height": 20
      }
     ]
@@ -1098,9 +1070,7 @@
       "width": 20,
       "height": 20,
       "at": {
-       "x": {
-        "expr": "i*10"
-       },
+       "x": "{i*10}",
        "y": 50
       }
      }

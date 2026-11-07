@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import Val, calc, pick  # noqa: E402
 
 HOURS = 24
 ANGLE, PITCH = 30, 38                  # degrees: about z, and above the ground
@@ -58,7 +59,7 @@ def on_group(x, y, z):
 
 
 def number(value):
-    return round(value, 2)   # the schema refuses more decimals than the panel draws
+    return value if isinstance(value, str) else round(value, 2)   # the schema refuses more decimals than the panel draws
 
 
 def slot_edges(hour):
@@ -74,7 +75,7 @@ def facing(points, outward):
     normal = [0.0, 0.0, 0.0]
     for index, here in enumerate(points):
         there = points[(index + 1) % len(points)]
-        height_here, height_there = (1.0 if isinstance(end[2], dict) else end[2] for end in (here, there))
+        height_here, height_there = (1.0 if isinstance(end[2], str) else end[2] for end in (here, there))
         normal[0] += (here[1] - there[1]) * (height_here + height_there)
         normal[1] += (height_here - height_there) * (here[0] + there[0])
         normal[2] += (here[0] - there[0]) * (here[1] + there[1])
@@ -82,7 +83,7 @@ def facing(points, outward):
 
 
 def face(points, outward, paint=None, item_id=None, style=None):
-    node = {"type": "face", "points": [[coordinate if isinstance(coordinate, dict) else number(coordinate) for coordinate in point]
+    node = {"type": "face", "points": [[coordinate if isinstance(coordinate, (dict, Val)) else number(coordinate) for coordinate in point]
                                        for point in facing(points, outward)]}
     for key, value in (("class", paint), ("id", item_id), ("style", style)):
         if value:
@@ -91,11 +92,11 @@ def face(points, outward, paint=None, item_id=None, style=None):
 
 
 def selected(hour):
-    return {"expr": f"sel == {hour}", "then": "hot", "else": "bar"}
+    return pick(calc(f"sel == {hour}"), "hot", "bar")
 
 
 def tile_paint(hour):
-    return {"expr": f"sel == {hour}", "then": "tile_hot", "else": "tile_night" if hour < 6 or hour >= 21 else "tile_day"}
+    return pick(calc(f"sel == {hour}"), "tile_hot", "tile_night" if hour < 6 or hour >= 21 else "tile_day")
 
 
 def floor_corners(start, end):
@@ -118,7 +119,7 @@ def bar_faces(hour):
     """Front (+y), left side (-x: the one this angle shows) and top, each ending at the bar's bound height."""
     x0, x1 = slot_centre(hour) - BAR / 2, slot_centre(hour) + BAR / 2
     y0, y1 = -BAR / 2, BAR / 2
-    top = {"expr": f"kw{hour} * {UNITS_PER_KW}"}
+    top = calc(f"kw{hour} * {UNITS_PER_KW}")
     return [
         face([[x0, y1, 0], [x1, y1, 0], [x1, y1, top], [x0, y1, top]], (0, 1, 0), selected(hour), f"front{hour}"),
         face([[x0, y0, 0], [x0, y1, 0], [x0, y1, top], [x0, y0, top]], (-1, 0, 0), selected(hour), f"side{hour}"),
@@ -155,11 +156,11 @@ def tags():
     labels = []
     for hour in range(HOURS):
         x, y = on_group(slot_centre(hour), 0, 0)
-        hidden = {"expr": f"sel != {hour}"}
+        hidden = calc(f"sel != {hour}")
         labels.append({"type": "label", "class": "tag", "text": {"$": f"kw{hour}", "min": 0, "max": 9.9, "step": 0.1}, "hidden": hidden,
-                       "at": {"x": number(x), "y": {"expr": f"{number(y - 6.5)} - kw{hour} * {number(RISE)}"}}})
+                       "at": {"x": number(x), "y": calc(f"{number(y - 6.5)} - kw{hour} * {number(RISE)}")}})
         labels.append({"type": "label", "class": "axis", "text": f"{hour:02d}:00", "hidden": hidden,
-                       "at": {"x": number(x), "y": {"expr": f"{number(y - 12.5)} - kw{hour} * {number(RISE)}"}}})
+                       "at": {"x": number(x), "y": calc(f"{number(y - 12.5)} - kw{hour} * {number(RISE)}")}})
     return labels
 
 
@@ -190,15 +191,15 @@ def repeated_bars(base, binding):
     def corner(x_offset, y, raised):
         right, down = unit_projection(slot_centre(base) + x_offset, y, 0)
         lift = f" - v * {number(RISE)}" if raised else ""
-        return [{"expr": f"{number(ORIGIN[0] + right * SCALE[0])} - bar * {number(SLOT * COSINE * SCALE[0])}"},
-                {"expr": f"{number(ORIGIN[1] + down * SCALE[1])} + bar * {number(SLOT * SINE * PITCH_SINE * SCALE[1])}{lift}"}]
+        return [calc(f"{number(ORIGIN[0] + right * SCALE[0])} - bar * {number(SLOT * COSINE * SCALE[0])}"),
+                calc(f"{number(ORIGIN[1] + down * SCALE[1])} + bar * {number(SLOT * SINE * PITCH_SINE * SCALE[1])}{lift}")]
     half = BAR / 2
     shapes = {"front": [(-half, half, 0), (half, half, 0), (half, half, 1), (-half, half, 1)],
               "side": [(-half, -half, 0), (-half, half, 0), (-half, half, 1), (-half, -half, 1)],
               "top": [(-half, -half, 1), (half, -half, 1), (half, half, 1), (-half, half, 1)]}
 
     def paint(role):
-        return {"expr": f"sel == {base} - bar", "then": f"hot_{role}", "else": f"bar_{role}"}
+        return pick(calc(f"sel == {base} - bar"), f"hot_{role}", f"bar_{role}")
 
     return {"type": "repeat", "count": RUN_BARS, "as": "bar", "binding": {"v": {"$": binding}}, "children": [
         {"type": "polygon", "class": paint(role), "points": [corner(x, y, raised) for x, y, raised in corners]} for role, corners in shapes.items()]}
@@ -208,9 +209,9 @@ def repeated_tags(base, binding):
     """The value label of tags() for RUN_BARS hours as a repeat, placed along the slots by `bar`."""
     x, y = on_group(slot_centre(base), 0, 0)
     return {"type": "repeat", "count": RUN_BARS, "as": "bar", "binding": {"v": {"$": binding}}, "children": [
-        {"type": "label", "class": "tag", "text": {"$": "v", "min": 0, "max": 9.9, "step": 0.1}, "hidden": {"expr": f"sel != {base} - bar"},
-         "at": {"x": {"expr": f"{number(x)} - bar * {number(SLOT * COSINE * SCALE[0])}"},
-                "y": {"expr": f"{number(y - 6.5)} - bar * {number(-SLOT * SINE * PITCH_SINE * SCALE[1])} - v * {number(RISE)}"}}}]}
+        {"type": "label", "class": "tag", "text": {"$": "v", "min": 0, "max": 9.9, "step": 0.1}, "hidden": calc(f"sel != {base} - bar"),
+         "at": {"x": calc(f"{number(x)} - bar * {number(SLOT * COSINE * SCALE[0])}"),
+                "y": calc(f"{number(y - 6.5)} - bar * {number(-SLOT * SINE * PITCH_SINE * SCALE[1])} - v * {number(RISE)}")}}]}
 
 
 def repeat_scene():

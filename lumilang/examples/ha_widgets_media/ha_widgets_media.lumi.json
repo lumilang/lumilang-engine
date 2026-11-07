@@ -1,7 +1,7 @@
 {
   "lumilang": 1,
   "id": "ha_widgets_media",
-  "use": { "ha": "ha@3" },
+  "use": { "ha": "ha@4" },
   "root": {
     "type": "col",
     "padding": "1.5mm",
@@ -83,7 +83,7 @@
       "id": "study_more",
       "anchor": "center",
       "dismiss": "tap-outside",
-      "hidden": { "$": "study.more", "eq": 0 },
+      "hidden": "{study.more == 0}",
       "on": { "dismiss": { "set": { "study.more": 0 } } },
       "root": {
         "type": "col",
@@ -135,7 +135,7 @@
       "id": "speaker_more",
       "anchor": "center",
       "dismiss": "tap-outside",
-      "hidden": { "$": "speaker.more", "eq": 0 },
+      "hidden": "{speaker.more == 0}",
       "on": { "dismiss": { "set": { "speaker.more": 0 } } },
       "root": {
         "type": "col",

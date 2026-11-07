@@ -11,6 +11,7 @@ from os.path import dirname, realpath
 
 sys.path.append(dirname(dirname(realpath(__file__))))
 import _art  # noqa: E402
+from _values import Val, calc, pick, read  # noqa: E402
 
 
 W, H = 480, 320  # aspect used to shape arrowheads
@@ -36,7 +37,7 @@ def head(p0, p1, ln=13, hw=7):
     return [(x*100/W, y*100/H) for x, y in pts]
 
 def thick(base, key):
-    return [base, {"$": key, "ge": 2, "then": "t2"}, {"$": key, "gt": 6, "then": "t3"}]
+    return [base, pick(read(key, ge=2), "t2"), pick(read(key, gt=6), "t3")]
 
 def flow(p0, p1, base, key, hid, fwd_hidden=None, rev_hidden=None, hcls="ah"):
     """line + arrowhead at p1 (forward) and optionally at p0 (reverse)"""
@@ -58,7 +59,7 @@ def chip(id_, at, parts, hidden=None, leader=None):
             ch.append({"type": "label", "class": "cu", "text": p[1]})
         elif kind == "w":
             n = {"type": "label", "class": "cw", "text": p[1]}
-            if isinstance(p[1], dict): n["id"] = f"{id_}_{i}"
+            if isinstance(p[1], (dict, Val)): n["id"] = f"{id_}_{i}"
             if len(p) > 2: n["hidden"] = p[2]; n["id"] = f"{id_}_{i}"
             ch.append(n)
     n = {"type": "row", "id": id_, "class": "chip", "at": at, "align": "end", "gap": 2, "children": ch}
@@ -154,7 +155,7 @@ quiet = []
 quiet += [L(p, "q1") for p in PYLON]
 quiet += battery("qf", "qs") + inverter("qf", "qs") + wallbox("qf", "qs") + heatpump("qf", "qs") + tank("qf", "qs")
 qcar = car("qf", "qs", "qs")
-for n in qcar: n["hidden"] = {"$": "ev_present", "eq": 0}
+for n in qcar: n["hidden"] = read("ev_present", eq=0)
 quiet += qcar
 
 # ---------------- energy view ----------------
@@ -169,21 +170,21 @@ e_dev += inverter("invf", "invs") + [L([(23, 59), (24.5, 56), (25.5, 59), (27, 5
 e_dev += [L([(59.5, 29), (53.5, 34)], "lead")]
 e_dev += wallbox("wbf", "wbs") + [L([(65.5, 60), (70, 60), (70, 72), (65.5, 72), (65.5, 60)], "k2")]
 
-on_ = lambda k: {"expr": f"{k} < 0.05"}
+on_ = lambda k: calc(f"{k} < 0.05")
 e_flow = []
 # solar panels -> inverter
 e_flow += flow((40, 37), (26.5, 51), "fe", "pv_kw", on_("pv_kw"), fwd_hidden=on_("pv_kw"))
 # inverter <-> grid (export = toward the pylon)
 e_flow += flow((21.5, 57), (11, 57), "fe", "grid_kw", on_("grid_kw"),
-               fwd_hidden={"expr": "grid_dir * grid_kw > -0.05"}, rev_hidden={"expr": "grid_dir * grid_kw < 0.05"})
+               fwd_hidden=calc("grid_dir * grid_kw > -0.05"), rev_hidden=calc("grid_dir * grid_kw < 0.05"))
 # inverter <-> battery (charge = toward battery)
 e_flow += flow((22.5, 63.5), (18.5, 68.5), "fe", "bat_kw", on_("bat_kw"),
-               fwd_hidden={"expr": "bat_dir * bat_kw < 0.05"}, rev_hidden={"expr": "bat_dir * bat_kw > -0.05"})
+               fwd_hidden=calc("bat_dir * bat_kw < 0.05"), rev_hidden=calc("bat_dir * bat_kw > -0.05"))
 # inverter -> home
 e_flow += flow((25, 63.5), (25, 72.5), "fe", "home_kw", on_("home_kw"), fwd_hidden=on_("home_kw"))
 # inverter -> wallbox along the floor line
-e_flow += flow((28.5, 64), (65, 64), "fe", "ev_kw", {"expr": "ev_present * ev_plugged * ev_kw < 0.05"},
-               fwd_hidden={"expr": "ev_present * ev_plugged * ev_kw < 0.05"})
+e_flow += flow((28.5, 64), (65, 64), "fe", "ev_kw", calc("ev_present * ev_plugged * ev_kw < 0.05"),
+               fwd_hidden=calc("ev_present * ev_plugged * ev_kw < 0.05"))
 
 car_v = car("carb", "car34", "carw")
 def rnd(id_, cls, at, w, h, hidden=None):
@@ -191,71 +192,71 @@ def rnd(id_, cls, at, w, h, hidden=None):
          "when": {"wide": {"width": round(w * 1.6), "height": round(h * 1.6)}}}
     if hidden is not None: n["hidden"] = hidden
     return n
-wheels = [rnd("wh1", "wheel", [77.5, 86.5], 20, 20, {"$": "ev_present", "eq": 0}),
-          rnd("wh2", "wheel", [91, 86.5], 20, 20, {"$": "ev_present", "eq": 0})]
-cable = [L([(81, 45.5), (81, 48)], "lead", hidden={"$": "ev_present", "eq": 0}),
-         L([(68, 72), (68.5, 80), (73.5, 81)], "cable", hidden={"expr": "ev_present * ev_plugged < 0.5"}),
-         L([(68, 72), (68.5, 80), (73.5, 81)], thick("fe", "ev_kw"), hidden={"expr": "ev_present * ev_plugged * ev_kw < 0.05"}),
-         P(head((68.5, 80), (73.5, 81)), "ah", hidden={"expr": "ev_present * ev_plugged * ev_kw < 0.05"})]
+wheels = [rnd("wh1", "wheel", [77.5, 86.5], 20, 20, read("ev_present", eq=0)),
+          rnd("wh2", "wheel", [91, 86.5], 20, 20, read("ev_present", eq=0))]
+cable = [L([(81, 45.5), (81, 48)], "lead", hidden=read("ev_present", eq=0)),
+         L([(68, 72), (68.5, 80), (73.5, 81)], "cable", hidden=calc("ev_present * ev_plugged < 0.5")),
+         L([(68, 72), (68.5, 80), (73.5, 81)], thick("fe", "ev_kw"), hidden=calc("ev_present * ev_plugged * ev_kw < 0.05")),
+         P(head((68.5, 80), (73.5, 81)), "ah", hidden=calc("ev_present * ev_plugged * ev_kw < 0.05"))]
 
 energy_group = {"type": "box", "id": "g_energy", "width": "100%", "height": "100%", "at": [50, 50],
-  "hidden": {"$": "view", "ne": 0}, "children": [
+  "hidden": read("view", ne=0), "children": [
     {"type": "shapes", "id": "e_dev", "width": "100%", "height": "100%", "at": [50, 50], "children": e_dev},
     {"type": "shapes", "id": "e_car", "width": "100%", "height": "100%", "at": [50, 50],
-     "hidden": {"$": "ev_present", "eq": 0}, "children": car_v},
+     "hidden": read("ev_present", eq=0), "children": car_v},
     {"type": "shapes", "id": "e_flow", "width": "100%", "height": "100%", "at": [50, 50], "children": e_flow + cable},
     *wheels,
     {"type": "box", "id": "nocar", "class": "park", "at": [84, 80], "width": "22%", "height": "20%",
-     "hidden": {"$": "ev_present", "eq": 1}, "children": [
+     "hidden": read("ev_present", eq=1), "children": [
         {"type": "label", "class": "cw", "style": {"color": "muted"}, "text": "No car", "at": [50, 50]}]},
     chip("c_pv", [66, 27], [("v", "pv_kw", *KW), ("u", "kW"), ("w", "solar")]),
     chip("c_inv", [36.5, 57.5], [("v", "inv_kw", *KW), ("u", "kW"), ("w", "inv")]),
     chip("c_home", [32.5, 79], [("v", "home_kw", *KW), ("u", "kW"), ("w", "home")]),
     chip("c_bat", [16, 94], [("v", "bat_pct", 0, 100, 1), ("u", "%"), ("v", "bat_kw", *KW), ("u", "kW")]),
     chip("c_ev", [81, 42.5], [("v", "ev_soc", 0, 100, 1), ("u", "%"),
-        ("w", {"$": "ev_plugged", "eq": 1, "then": "plugged", "else": "unplugged"}, {"expr": "ev_plugged * ev_kw > 0.05"}),
-        ("w", "charging", {"expr": "ev_plugged * ev_kw < 0.05"})], hidden={"$": "ev_present", "eq": 0}),
-    chip("c_evkw", [81, 35.5], [("v", "ev_kw", *KW), ("u", "kW")], hidden={"expr": "ev_present * ev_plugged * ev_kw < 0.05"}),
+        ("w", pick(read("ev_plugged", eq=1), "plugged", "unplugged"), calc("ev_plugged * ev_kw > 0.05")),
+        ("w", "charging", calc("ev_plugged * ev_kw < 0.05"))], hidden=read("ev_present", eq=0)),
+    chip("c_evkw", [81, 35.5], [("v", "ev_kw", *KW), ("u", "kW")], hidden=calc("ev_present * ev_plugged * ev_kw < 0.05")),
     # hero: grid import / export
     {"type": "row", "id": "hero_ew", "at": [49, 9], "width": "96%", "justify": "end", "children": [{"type": "col", "id": "hero_e", "align": "end", "gap": 0, "children": [
-        {"type": "label", "id": "hero_e1", "class": ["hero", {"$": "grid_dir", "eq": 1, "then": "imp", "else": "exp"}],
-         "text": {"$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting"}},
+        {"type": "label", "id": "hero_e1", "class": ["hero", pick(read("grid_dir", eq=1), "imp", "exp")],
+         "text": pick(read("grid_dir", eq=1), "Importing", "Exporting")},
         {"type": "row", "gap": 3, "align": "end", "children": [
-            {"type": "label", "id": "hero_e2", "class": ["herow", {"$": "grid_dir", "eq": 1, "then": "imp", "else": "exp"}],
-             "text": {"$": "grid_dir", "eq": 1, "then": "from the grid", "else": "to the grid"}},
-            {"type": "label", "id": "hero_e3", "class": ["hero", {"$": "grid_dir", "eq": 1, "then": "imp", "else": "exp"}],
+            {"type": "label", "id": "hero_e2", "class": ["herow", pick(read("grid_dir", eq=1), "imp", "exp")],
+             "text": pick(read("grid_dir", eq=1), "from the grid", "to the grid")},
+            {"type": "label", "id": "hero_e3", "class": ["hero", pick(read("grid_dir", eq=1), "imp", "exp")],
              "text": {"$": "grid_kw", "min": 0, "max": 99.9, "step": 0.1}},
-            {"type": "label", "id": "hero_e4", "class": ["herow", {"$": "grid_dir", "eq": 1, "then": "imp", "else": "exp"}], "text": "kW"}]}]}]},
+            {"type": "label", "id": "hero_e4", "class": ["herow", pick(read("grid_dir", eq=1), "imp", "exp")], "text": "kW"}]}]}]},
 ]}
 
 # ---------------- heat view ----------------
 h_dev = [
-    P(rect(20, 67.5, 46, 88), "zone", hidden={"$": "z1_on", "eq": 0}),
-    P(rect(20, 48, 46, 67.5), "zone", hidden={"$": "z2_on", "eq": 0}),
+    P(rect(20, 67.5, 46, 88), "zone", hidden=read("z1_on", eq=0)),
+    P(rect(20, 48, 46, 67.5), "zone", hidden=read("z2_on", eq=0)),
     L([(20, 48), (46, 48), (46, 88), (20, 88), (20, 48)], "k3"), L([(20, 67.5), (46, 67.5)], "k2"),
 ]
 h_dev += heatpump("hpf", "hps") + [L([(57.5, 75), (63.5, 75), (63.5, 88), (57.5, 88), (57.5, 75)], "k2")]
 
 h_dev += tank("tkf", "tks") + [L([(39.5, 76), (44.5, 76), (44.5, 87), (39.5, 87), (39.5, 76)], "k2")]
 h_flow = []
-h_flow += flow((57.5, 77), (46.5, 64.5), "fh", "hp_kw", {"expr": "hp_on * z2_on < 0.5"}, fwd_hidden={"expr": "hp_on * z2_on < 0.5"})
-h_flow += flow((57.5, 73), (33, 73), "fh", "hp_kw", {"expr": "hp_on * z1_on < 0.5"}, fwd_hidden={"expr": "hp_on * z1_on < 0.5"})
-h_flow += flow((57.5, 82), (44.8, 82), "fh", "hp_kw", {"expr": "hp_on * dhw_on < 0.5"}, fwd_hidden={"expr": "hp_on * dhw_on < 0.5"})
+h_flow += flow((57.5, 77), (46.5, 64.5), "fh", "hp_kw", calc("hp_on * z2_on < 0.5"), fwd_hidden=calc("hp_on * z2_on < 0.5"))
+h_flow += flow((57.5, 73), (33, 73), "fh", "hp_kw", calc("hp_on * z1_on < 0.5"), fwd_hidden=calc("hp_on * z1_on < 0.5"))
+h_flow += flow((57.5, 82), (44.8, 82), "fh", "hp_kw", calc("hp_on * dhw_on < 0.5"), fwd_hidden=calc("hp_on * dhw_on < 0.5"))
 
 def zone_hero(i, key):
     return [{"type": "label", "id": f"hero_z{i}", "class": "num", "text": {"$": key, "min": 0, "max": 99.9, "step": 0.1}},
             {"type": "col", "children": [{"type": "label", "class": "herow2", "text": "°C"},
                                          {"type": "label", "class": "herow2", "text": "Z%d" % i}]}]
 heat_group = {"type": "box", "id": "g_heat", "width": "100%", "height": "100%", "at": [50, 50],
-  "hidden": {"$": "view", "ne": 1}, "children": [
+  "hidden": read("view", ne=1), "children": [
     {"type": "shapes", "id": "h_dev", "width": "100%", "height": "100%", "at": [50, 50], "children": h_dev},
     {"type": "shapes", "id": "h_flow", "width": "100%", "height": "100%", "at": [50, 50], "children": h_flow},
     rnd("fan", "fan", [60.5, 82.5], 20, 20),
     {"type": "col", "id": "c_z2", "class": "chip", "at": [37, 57.5], "align": "end", "children": [
         chip("c_z2r", None, [("w", "set"), ("v", "z2_sp", 5, 30, 0.5), ("u", "°C")]),
-        {"type": "label", "id": "c_z2s", "class": "cw", "text": {"$": "z2_on", "eq": 1, "then": "heating", "else": "idle"}}]},
+        {"type": "label", "id": "c_z2s", "class": "cw", "text": pick(read("z2_on", eq=1), "heating", "idle")}]},
     chip("c_z1", [29.5, 81.5], [("w", "set"), ("v", "z1_sp", 5, 30, 0.5), ("u", "°C"),
-         ("w", {"$": "z1_on", "eq": 1, "then": "heating", "else": "idle"})]),
+         ("w", pick(read("z1_on", eq=1), "heating", "idle"))]),
     chip("c_dhw", [37, 94], [("v", "dhw_t", 0, 99, 1), ("u", "°C"), ("w", "hot water")]),
     chip("c_hp", [64, 94], [("v", "hp_kw", *KW), ("u", "kW"), ("w", "heat pump")]),
     {"type": "row", "id": "hero_hw", "at": [49, 9], "width": "97%", "justify": "end", "children": [
@@ -264,9 +265,9 @@ heat_group = {"type": "box", "id": "g_heat", "width": "100%", "height": "100%", 
 ]}
 
 tabs = {"type": "row", "id": "tabs", "at": [21, 9], "gap": "2mm", "children": [
-    {"type": "button", "id": "tab_energy", "class": ["tab", {"$": "view", "eq": 0, "then": "tab_on"}], "text": "Energy",
+    {"type": "button", "id": "tab_energy", "class": ["tab", pick(read("view", eq=0), "tab_on")], "text": "Energy",
      "height": "7.5mm", "on": {"tap": {"set": {"view": 0}}}},
-    {"type": "button", "id": "tab_heat", "class": ["tab", {"$": "view", "eq": 1, "then": "tab_on2"}], "text": "Heat pump",
+    {"type": "button", "id": "tab_heat", "class": ["tab", pick(read("view", eq=1), "tab_on2")], "text": "Heat pump",
      "height": "7.5mm", "on": {"tap": {"set": {"view": 1}}}},
 ]}
 

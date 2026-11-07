@@ -88,7 +88,7 @@
                         "type": "box",
                         "id": "sha_sh",
                         "class": "m_tile",
-                        "checked": { "$": "sha.pos", "gt": 0 },
+                        "checked": "{sha.pos > 0}",
                         "width": "fill",
                         "height": "fill",
                         "style": { "clip": true },
@@ -114,8 +114,8 @@
                             "points": [
                               [0, 0],
                               [100, 0],
-                              [100, { "expr": "(100 - sha.pos) * 0.86" }],
-                              [0, { "expr": "(100 - sha.pos) * 0.86" }]
+                              [100, "{(100 - sha.pos) * 0.86}"],
+                              [0, "{(100 - sha.pos) * 0.86}"]
                             ],
                             "style": { "fill-color": "accent-container" }
                           },
@@ -125,20 +125,10 @@
                             "height": "100%",
                             "at": [50, 50],
                             "points": [
-                              [0, { "expr": "0.1433 * (100 - sha.pos)" }],
-                              [100, { "expr": "0.1433 * (100 - sha.pos)" }],
-                              [
-                                100,
-                                {
-                                  "expr": "0.1433 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)"
-                                }
-                              ],
-                              [
-                                0,
-                                {
-                                  "expr": "0.1433 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)"
-                                }
-                              ]
+                              [0, "{0.1433 * (100 - sha.pos)}"],
+                              [100, "{0.1433 * (100 - sha.pos)}"],
+                              [100, "{0.1433 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)}"],
+                              [0, "{0.1433 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)}"]
                             ],
                             "style": { "fill-color": "outline" }
                           },
@@ -148,20 +138,10 @@
                             "height": "100%",
                             "at": [50, 50],
                             "points": [
-                              [0, { "expr": "0.2867 * (100 - sha.pos)" }],
-                              [100, { "expr": "0.2867 * (100 - sha.pos)" }],
-                              [
-                                100,
-                                {
-                                  "expr": "0.2867 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)"
-                                }
-                              ],
-                              [
-                                0,
-                                {
-                                  "expr": "0.2867 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)"
-                                }
-                              ]
+                              [0, "{0.2867 * (100 - sha.pos)}"],
+                              [100, "{0.2867 * (100 - sha.pos)}"],
+                              [100, "{0.2867 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)}"],
+                              [0, "{0.2867 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)}"]
                             ],
                             "style": { "fill-color": "outline" }
                           },
@@ -171,20 +151,10 @@
                             "height": "100%",
                             "at": [50, 50],
                             "points": [
-                              [0, { "expr": "0.4300 * (100 - sha.pos)" }],
-                              [100, { "expr": "0.4300 * (100 - sha.pos)" }],
-                              [
-                                100,
-                                {
-                                  "expr": "0.4300 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)"
-                                }
-                              ],
-                              [
-                                0,
-                                {
-                                  "expr": "0.4300 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)"
-                                }
-                              ]
+                              [0, "{0.4300 * (100 - sha.pos)}"],
+                              [100, "{0.4300 * (100 - sha.pos)}"],
+                              [100, "{0.4300 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)}"],
+                              [0, "{0.4300 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)}"]
                             ],
                             "style": { "fill-color": "outline" }
                           },
@@ -194,20 +164,10 @@
                             "height": "100%",
                             "at": [50, 50],
                             "points": [
-                              [0, { "expr": "0.5733 * (100 - sha.pos)" }],
-                              [100, { "expr": "0.5733 * (100 - sha.pos)" }],
-                              [
-                                100,
-                                {
-                                  "expr": "0.5733 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)"
-                                }
-                              ],
-                              [
-                                0,
-                                {
-                                  "expr": "0.5733 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)"
-                                }
-                              ]
+                              [0, "{0.5733 * (100 - sha.pos)}"],
+                              [100, "{0.5733 * (100 - sha.pos)}"],
+                              [100, "{0.5733 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)}"],
+                              [0, "{0.5733 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)}"]
                             ],
                             "style": { "fill-color": "outline" }
                           },
@@ -217,20 +177,10 @@
                             "height": "100%",
                             "at": [50, 50],
                             "points": [
-                              [0, { "expr": "0.7167 * (100 - sha.pos)" }],
-                              [100, { "expr": "0.7167 * (100 - sha.pos)" }],
-                              [
-                                100,
-                                {
-                                  "expr": "0.7167 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)"
-                                }
-                              ],
-                              [
-                                0,
-                                {
-                                  "expr": "0.7167 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)"
-                                }
-                              ]
+                              [0, "{0.7167 * (100 - sha.pos)}"],
+                              [100, "{0.7167 * (100 - sha.pos)}"],
+                              [100, "{0.7167 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)}"],
+                              [0, "{0.7167 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)}"]
                             ],
                             "style": { "fill-color": "outline" }
                           },
@@ -250,7 +200,7 @@
                                 "children": [
                                   {
                                     "type": "label",
-                                    "text": { "$": "sha.pos", "step": 1 },
+                                    "text": "{fixed(sha.pos, 0)}",
                                     "style": { "font": "numeral", "color": "on-accent-container" }
                                   },
                                   {
@@ -275,7 +225,7 @@
                                     "type": "row",
                                     "id": "sha_b1",
                                     "class": "m_seg",
-                                    "checked": { "$": "sha.moving", "eq": 1 },
+                                    "checked": "{sha.moving == 1}",
                                     "on": {
                                       "tap": { "set": { "sha.moving": 1 }, "emit": "sha.open" }
                                     },
@@ -288,7 +238,7 @@
                                         "style": {
                                           "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
-                                        "checked": { "$": "sha.moving", "eq": 1 }
+                                        "checked": "{sha.moving == 1}"
                                       }
                                     ]
                                   },
@@ -296,7 +246,7 @@
                                     "type": "row",
                                     "id": "sha_b0",
                                     "class": "m_seg",
-                                    "checked": { "$": "sha.moving", "eq": 0 },
+                                    "checked": "{sha.moving == 0}",
                                     "on": {
                                       "tap": { "set": { "sha.moving": 0 }, "emit": "sha.stop" }
                                     },
@@ -309,7 +259,7 @@
                                         "style": {
                                           "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
-                                        "checked": { "$": "sha.moving", "eq": 0 }
+                                        "checked": "{sha.moving == 0}"
                                       }
                                     ]
                                   },
@@ -317,7 +267,7 @@
                                     "type": "row",
                                     "id": "sha_b2",
                                     "class": "m_seg",
-                                    "checked": { "$": "sha.moving", "eq": 2 },
+                                    "checked": "{sha.moving == 2}",
                                     "on": {
                                       "tap": { "set": { "sha.moving": 2 }, "emit": "sha.close" }
                                     },
@@ -330,7 +280,7 @@
                                         "style": {
                                           "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
-                                        "checked": { "$": "sha.moving", "eq": 2 }
+                                        "checked": "{sha.moving == 2}"
                                       }
                                     ]
                                   }
@@ -362,7 +312,7 @@
                         "type": "box",
                         "id": "shb_sh",
                         "class": "m_tile",
-                        "checked": { "$": "shb.pos", "gt": 0 },
+                        "checked": "{shb.pos > 0}",
                         "width": "fill",
                         "height": "fill",
                         "style": { "clip": true },
@@ -388,8 +338,8 @@
                             "points": [
                               [0, 0],
                               [100, 0],
-                              [100, { "expr": "(100 - shb.pos) * 0.86" }],
-                              [0, { "expr": "(100 - shb.pos) * 0.86" }]
+                              [100, "{(100 - shb.pos) * 0.86}"],
+                              [0, "{(100 - shb.pos) * 0.86}"]
                             ],
                             "style": { "fill-color": "accent-container" }
                           },
@@ -399,20 +349,10 @@
                             "height": "100%",
                             "at": [50, 50],
                             "points": [
-                              [0, { "expr": "0.1433 * (100 - shb.pos)" }],
-                              [100, { "expr": "0.1433 * (100 - shb.pos)" }],
-                              [
-                                100,
-                                {
-                                  "expr": "0.1433 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)"
-                                }
-                              ],
-                              [
-                                0,
-                                {
-                                  "expr": "0.1433 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)"
-                                }
-                              ]
+                              [0, "{0.1433 * (100 - shb.pos)}"],
+                              [100, "{0.1433 * (100 - shb.pos)}"],
+                              [100, "{0.1433 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)}"],
+                              [0, "{0.1433 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)}"]
                             ],
                             "style": { "fill-color": "outline" }
                           },
@@ -422,20 +362,10 @@
                             "height": "100%",
                             "at": [50, 50],
                             "points": [
-                              [0, { "expr": "0.2867 * (100 - shb.pos)" }],
-                              [100, { "expr": "0.2867 * (100 - shb.pos)" }],
-                              [
-                                100,
-                                {
-                                  "expr": "0.2867 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)"
-                                }
-                              ],
-                              [
-                                0,
-                                {
-                                  "expr": "0.2867 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)"
-                                }
-                              ]
+                              [0, "{0.2867 * (100 - shb.pos)}"],
+                              [100, "{0.2867 * (100 - shb.pos)}"],
+                              [100, "{0.2867 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)}"],
+                              [0, "{0.2867 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)}"]
                             ],
                             "style": { "fill-color": "outline" }
                           },
@@ -445,20 +375,10 @@
                             "height": "100%",
                             "at": [50, 50],
                             "points": [
-                              [0, { "expr": "0.4300 * (100 - shb.pos)" }],
-                              [100, { "expr": "0.4300 * (100 - shb.pos)" }],
-                              [
-                                100,
-                                {
-                                  "expr": "0.4300 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)"
-                                }
-                              ],
-                              [
-                                0,
-                                {
-                                  "expr": "0.4300 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)"
-                                }
-                              ]
+                              [0, "{0.4300 * (100 - shb.pos)}"],
+                              [100, "{0.4300 * (100 - shb.pos)}"],
+                              [100, "{0.4300 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)}"],
+                              [0, "{0.4300 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)}"]
                             ],
                             "style": { "fill-color": "outline" }
                           },
@@ -468,20 +388,10 @@
                             "height": "100%",
                             "at": [50, 50],
                             "points": [
-                              [0, { "expr": "0.5733 * (100 - shb.pos)" }],
-                              [100, { "expr": "0.5733 * (100 - shb.pos)" }],
-                              [
-                                100,
-                                {
-                                  "expr": "0.5733 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)"
-                                }
-                              ],
-                              [
-                                0,
-                                {
-                                  "expr": "0.5733 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)"
-                                }
-                              ]
+                              [0, "{0.5733 * (100 - shb.pos)}"],
+                              [100, "{0.5733 * (100 - shb.pos)}"],
+                              [100, "{0.5733 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)}"],
+                              [0, "{0.5733 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)}"]
                             ],
                             "style": { "fill-color": "outline" }
                           },
@@ -491,20 +401,10 @@
                             "height": "100%",
                             "at": [50, 50],
                             "points": [
-                              [0, { "expr": "0.7167 * (100 - shb.pos)" }],
-                              [100, { "expr": "0.7167 * (100 - shb.pos)" }],
-                              [
-                                100,
-                                {
-                                  "expr": "0.7167 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)"
-                                }
-                              ],
-                              [
-                                0,
-                                {
-                                  "expr": "0.7167 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)"
-                                }
-                              ]
+                              [0, "{0.7167 * (100 - shb.pos)}"],
+                              [100, "{0.7167 * (100 - shb.pos)}"],
+                              [100, "{0.7167 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)}"],
+                              [0, "{0.7167 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)}"]
                             ],
                             "style": { "fill-color": "outline" }
                           },
@@ -524,7 +424,7 @@
                                 "children": [
                                   {
                                     "type": "label",
-                                    "text": { "$": "shb.pos", "step": 1 },
+                                    "text": "{fixed(shb.pos, 0)}",
                                     "style": { "font": "numeral", "color": "on-accent-container" }
                                   },
                                   {
@@ -549,7 +449,7 @@
                                     "type": "row",
                                     "id": "shb_b1",
                                     "class": "m_seg",
-                                    "checked": { "$": "shb.moving", "eq": 1 },
+                                    "checked": "{shb.moving == 1}",
                                     "on": {
                                       "tap": { "set": { "shb.moving": 1 }, "emit": "shb.open" }
                                     },
@@ -562,7 +462,7 @@
                                         "style": {
                                           "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
-                                        "checked": { "$": "shb.moving", "eq": 1 }
+                                        "checked": "{shb.moving == 1}"
                                       }
                                     ]
                                   },
@@ -570,7 +470,7 @@
                                     "type": "row",
                                     "id": "shb_b0",
                                     "class": "m_seg",
-                                    "checked": { "$": "shb.moving", "eq": 0 },
+                                    "checked": "{shb.moving == 0}",
                                     "on": {
                                       "tap": { "set": { "shb.moving": 0 }, "emit": "shb.stop" }
                                     },
@@ -583,7 +483,7 @@
                                         "style": {
                                           "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
-                                        "checked": { "$": "shb.moving", "eq": 0 }
+                                        "checked": "{shb.moving == 0}"
                                       }
                                     ]
                                   },
@@ -591,7 +491,7 @@
                                     "type": "row",
                                     "id": "shb_b2",
                                     "class": "m_seg",
-                                    "checked": { "$": "shb.moving", "eq": 2 },
+                                    "checked": "{shb.moving == 2}",
                                     "on": {
                                       "tap": { "set": { "shb.moving": 2 }, "emit": "shb.close" }
                                     },
@@ -604,7 +504,7 @@
                                         "style": {
                                           "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
-                                        "checked": { "$": "shb.moving", "eq": 2 }
+                                        "checked": "{shb.moving == 2}"
                                       }
                                     ]
                                   }
@@ -636,7 +536,7 @@
                         "type": "box",
                         "id": "shc_sh",
                         "class": "m_tile",
-                        "checked": { "$": "shc.pos", "gt": 0 },
+                        "checked": "{shc.pos > 0}",
                         "width": "fill",
                         "height": "fill",
                         "style": { "clip": true },
@@ -662,8 +562,8 @@
                             "points": [
                               [0, 0],
                               [100, 0],
-                              [100, { "expr": "(100 - shc.pos) * 0.86" }],
-                              [0, { "expr": "(100 - shc.pos) * 0.86" }]
+                              [100, "{(100 - shc.pos) * 0.86}"],
+                              [0, "{(100 - shc.pos) * 0.86}"]
                             ],
                             "style": { "fill-color": "accent-container" }
                           },
@@ -673,20 +573,10 @@
                             "height": "100%",
                             "at": [50, 50],
                             "points": [
-                              [0, { "expr": "0.1433 * (100 - shc.pos)" }],
-                              [100, { "expr": "0.1433 * (100 - shc.pos)" }],
-                              [
-                                100,
-                                {
-                                  "expr": "0.1433 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)"
-                                }
-                              ],
-                              [
-                                0,
-                                {
-                                  "expr": "0.1433 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)"
-                                }
-                              ]
+                              [0, "{0.1433 * (100 - shc.pos)}"],
+                              [100, "{0.1433 * (100 - shc.pos)}"],
+                              [100, "{0.1433 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)}"],
+                              [0, "{0.1433 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)}"]
                             ],
                             "style": { "fill-color": "outline" }
                           },
@@ -696,20 +586,10 @@
                             "height": "100%",
                             "at": [50, 50],
                             "points": [
-                              [0, { "expr": "0.2867 * (100 - shc.pos)" }],
-                              [100, { "expr": "0.2867 * (100 - shc.pos)" }],
-                              [
-                                100,
-                                {
-                                  "expr": "0.2867 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)"
-                                }
-                              ],
-                              [
-                                0,
-                                {
-                                  "expr": "0.2867 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)"
-                                }
-                              ]
+                              [0, "{0.2867 * (100 - shc.pos)}"],
+                              [100, "{0.2867 * (100 - shc.pos)}"],
+                              [100, "{0.2867 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)}"],
+                              [0, "{0.2867 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)}"]
                             ],
                             "style": { "fill-color": "outline" }
                           },
@@ -719,20 +599,10 @@
                             "height": "100%",
                             "at": [50, 50],
                             "points": [
-                              [0, { "expr": "0.4300 * (100 - shc.pos)" }],
-                              [100, { "expr": "0.4300 * (100 - shc.pos)" }],
-                              [
-                                100,
-                                {
-                                  "expr": "0.4300 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)"
-                                }
-                              ],
-                              [
-                                0,
-                                {
-                                  "expr": "0.4300 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)"
-                                }
-                              ]
+                              [0, "{0.4300 * (100 - shc.pos)}"],
+                              [100, "{0.4300 * (100 - shc.pos)}"],
+                              [100, "{0.4300 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)}"],
+                              [0, "{0.4300 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)}"]
                             ],
                             "style": { "fill-color": "outline" }
                           },
@@ -742,20 +612,10 @@
                             "height": "100%",
                             "at": [50, 50],
                             "points": [
-                              [0, { "expr": "0.5733 * (100 - shc.pos)" }],
-                              [100, { "expr": "0.5733 * (100 - shc.pos)" }],
-                              [
-                                100,
-                                {
-                                  "expr": "0.5733 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)"
-                                }
-                              ],
-                              [
-                                0,
-                                {
-                                  "expr": "0.5733 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)"
-                                }
-                              ]
+                              [0, "{0.5733 * (100 - shc.pos)}"],
+                              [100, "{0.5733 * (100 - shc.pos)}"],
+                              [100, "{0.5733 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)}"],
+                              [0, "{0.5733 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)}"]
                             ],
                             "style": { "fill-color": "outline" }
                           },
@@ -765,20 +625,10 @@
                             "height": "100%",
                             "at": [50, 50],
                             "points": [
-                              [0, { "expr": "0.7167 * (100 - shc.pos)" }],
-                              [100, { "expr": "0.7167 * (100 - shc.pos)" }],
-                              [
-                                100,
-                                {
-                                  "expr": "0.7167 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)"
-                                }
-                              ],
-                              [
-                                0,
-                                {
-                                  "expr": "0.7167 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)"
-                                }
-                              ]
+                              [0, "{0.7167 * (100 - shc.pos)}"],
+                              [100, "{0.7167 * (100 - shc.pos)}"],
+                              [100, "{0.7167 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)}"],
+                              [0, "{0.7167 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)}"]
                             ],
                             "style": { "fill-color": "outline" }
                           },
@@ -798,7 +648,7 @@
                                 "children": [
                                   {
                                     "type": "label",
-                                    "text": { "$": "shc.pos", "step": 1 },
+                                    "text": "{fixed(shc.pos, 0)}",
                                     "style": { "font": "numeral", "color": "on-accent-container" }
                                   },
                                   {
@@ -823,7 +673,7 @@
                                     "type": "row",
                                     "id": "shc_b1",
                                     "class": "m_seg",
-                                    "checked": { "$": "shc.moving", "eq": 1 },
+                                    "checked": "{shc.moving == 1}",
                                     "on": {
                                       "tap": { "set": { "shc.moving": 1 }, "emit": "shc.open" }
                                     },
@@ -836,7 +686,7 @@
                                         "style": {
                                           "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
-                                        "checked": { "$": "shc.moving", "eq": 1 }
+                                        "checked": "{shc.moving == 1}"
                                       }
                                     ]
                                   },
@@ -844,7 +694,7 @@
                                     "type": "row",
                                     "id": "shc_b0",
                                     "class": "m_seg",
-                                    "checked": { "$": "shc.moving", "eq": 0 },
+                                    "checked": "{shc.moving == 0}",
                                     "on": {
                                       "tap": { "set": { "shc.moving": 0 }, "emit": "shc.stop" }
                                     },
@@ -857,7 +707,7 @@
                                         "style": {
                                           "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
-                                        "checked": { "$": "shc.moving", "eq": 0 }
+                                        "checked": "{shc.moving == 0}"
                                       }
                                     ]
                                   },
@@ -865,7 +715,7 @@
                                     "type": "row",
                                     "id": "shc_b2",
                                     "class": "m_seg",
-                                    "checked": { "$": "shc.moving", "eq": 2 },
+                                    "checked": "{shc.moving == 2}",
                                     "on": {
                                       "tap": { "set": { "shc.moving": 2 }, "emit": "shc.close" }
                                     },
@@ -878,7 +728,7 @@
                                         "style": {
                                           "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
-                                        "checked": { "$": "shc.moving", "eq": 2 }
+                                        "checked": "{shc.moving == 2}"
                                       }
                                     ]
                                   }
@@ -910,7 +760,7 @@
                         "type": "box",
                         "id": "shd_sh",
                         "class": "m_tile",
-                        "checked": { "$": "shd.pos", "gt": 0 },
+                        "checked": "{shd.pos > 0}",
                         "width": "fill",
                         "height": "fill",
                         "style": { "clip": true },
@@ -936,8 +786,8 @@
                             "points": [
                               [0, 0],
                               [100, 0],
-                              [100, { "expr": "(100 - shd.pos) * 0.86" }],
-                              [0, { "expr": "(100 - shd.pos) * 0.86" }]
+                              [100, "{(100 - shd.pos) * 0.86}"],
+                              [0, "{(100 - shd.pos) * 0.86}"]
                             ],
                             "style": { "fill-color": "accent-container" }
                           },
@@ -947,20 +797,10 @@
                             "height": "100%",
                             "at": [50, 50],
                             "points": [
-                              [0, { "expr": "0.1433 * (100 - shd.pos)" }],
-                              [100, { "expr": "0.1433 * (100 - shd.pos)" }],
-                              [
-                                100,
-                                {
-                                  "expr": "0.1433 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)"
-                                }
-                              ],
-                              [
-                                0,
-                                {
-                                  "expr": "0.1433 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)"
-                                }
-                              ]
+                              [0, "{0.1433 * (100 - shd.pos)}"],
+                              [100, "{0.1433 * (100 - shd.pos)}"],
+                              [100, "{0.1433 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)}"],
+                              [0, "{0.1433 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)}"]
                             ],
                             "style": { "fill-color": "outline" }
                           },
@@ -970,20 +810,10 @@
                             "height": "100%",
                             "at": [50, 50],
                             "points": [
-                              [0, { "expr": "0.2867 * (100 - shd.pos)" }],
-                              [100, { "expr": "0.2867 * (100 - shd.pos)" }],
-                              [
-                                100,
-                                {
-                                  "expr": "0.2867 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)"
-                                }
-                              ],
-                              [
-                                0,
-                                {
-                                  "expr": "0.2867 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)"
-                                }
-                              ]
+                              [0, "{0.2867 * (100 - shd.pos)}"],
+                              [100, "{0.2867 * (100 - shd.pos)}"],
+                              [100, "{0.2867 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)}"],
+                              [0, "{0.2867 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)}"]
                             ],
                             "style": { "fill-color": "outline" }
                           },
@@ -993,20 +823,10 @@
                             "height": "100%",
                             "at": [50, 50],
                             "points": [
-                              [0, { "expr": "0.4300 * (100 - shd.pos)" }],
-                              [100, { "expr": "0.4300 * (100 - shd.pos)" }],
-                              [
-                                100,
-                                {
-                                  "expr": "0.4300 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)"
-                                }
-                              ],
-                              [
-                                0,
-                                {
-                                  "expr": "0.4300 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)"
-                                }
-                              ]
+                              [0, "{0.4300 * (100 - shd.pos)}"],
+                              [100, "{0.4300 * (100 - shd.pos)}"],
+                              [100, "{0.4300 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)}"],
+                              [0, "{0.4300 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)}"]
                             ],
                             "style": { "fill-color": "outline" }
                           },
@@ -1016,20 +836,10 @@
                             "height": "100%",
                             "at": [50, 50],
                             "points": [
-                              [0, { "expr": "0.5733 * (100 - shd.pos)" }],
-                              [100, { "expr": "0.5733 * (100 - shd.pos)" }],
-                              [
-                                100,
-                                {
-                                  "expr": "0.5733 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)"
-                                }
-                              ],
-                              [
-                                0,
-                                {
-                                  "expr": "0.5733 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)"
-                                }
-                              ]
+                              [0, "{0.5733 * (100 - shd.pos)}"],
+                              [100, "{0.5733 * (100 - shd.pos)}"],
+                              [100, "{0.5733 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)}"],
+                              [0, "{0.5733 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)}"]
                             ],
                             "style": { "fill-color": "outline" }
                           },
@@ -1039,20 +849,10 @@
                             "height": "100%",
                             "at": [50, 50],
                             "points": [
-                              [0, { "expr": "0.7167 * (100 - shd.pos)" }],
-                              [100, { "expr": "0.7167 * (100 - shd.pos)" }],
-                              [
-                                100,
-                                {
-                                  "expr": "0.7167 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)"
-                                }
-                              ],
-                              [
-                                0,
-                                {
-                                  "expr": "0.7167 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)"
-                                }
-                              ]
+                              [0, "{0.7167 * (100 - shd.pos)}"],
+                              [100, "{0.7167 * (100 - shd.pos)}"],
+                              [100, "{0.7167 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)}"],
+                              [0, "{0.7167 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)}"]
                             ],
                             "style": { "fill-color": "outline" }
                           },
@@ -1072,7 +872,7 @@
                                 "children": [
                                   {
                                     "type": "label",
-                                    "text": { "$": "shd.pos", "step": 1 },
+                                    "text": "{fixed(shd.pos, 0)}",
                                     "style": { "font": "numeral", "color": "on-accent-container" }
                                   },
                                   {
@@ -1097,7 +897,7 @@
                                     "type": "row",
                                     "id": "shd_b1",
                                     "class": "m_seg",
-                                    "checked": { "$": "shd.moving", "eq": 1 },
+                                    "checked": "{shd.moving == 1}",
                                     "on": {
                                       "tap": { "set": { "shd.moving": 1 }, "emit": "shd.open" }
                                     },
@@ -1110,7 +910,7 @@
                                         "style": {
                                           "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
-                                        "checked": { "$": "shd.moving", "eq": 1 }
+                                        "checked": "{shd.moving == 1}"
                                       }
                                     ]
                                   },
@@ -1118,7 +918,7 @@
                                     "type": "row",
                                     "id": "shd_b0",
                                     "class": "m_seg",
-                                    "checked": { "$": "shd.moving", "eq": 0 },
+                                    "checked": "{shd.moving == 0}",
                                     "on": {
                                       "tap": { "set": { "shd.moving": 0 }, "emit": "shd.stop" }
                                     },
@@ -1131,7 +931,7 @@
                                         "style": {
                                           "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
-                                        "checked": { "$": "shd.moving", "eq": 0 }
+                                        "checked": "{shd.moving == 0}"
                                       }
                                     ]
                                   },
@@ -1139,7 +939,7 @@
                                     "type": "row",
                                     "id": "shd_b2",
                                     "class": "m_seg",
-                                    "checked": { "$": "shd.moving", "eq": 2 },
+                                    "checked": "{shd.moving == 2}",
                                     "on": {
                                       "tap": { "set": { "shd.moving": 2 }, "emit": "shd.close" }
                                     },
@@ -1152,7 +952,7 @@
                                         "style": {
                                           "while": [{ "state": "checked", "tint": "on-accent" }]
                                         },
-                                        "checked": { "$": "shd.moving", "eq": 2 }
+                                        "checked": "{shd.moving == 2}"
                                       }
                                     ]
                                   }

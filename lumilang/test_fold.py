@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # @req UI-42
-"""A constant `expr` under `at` is read as one number; nothing else changes.
+"""A constant value string under `at` draws as its number; nothing else changes.
 
     python3 lumilang/test_fold.py
 
@@ -16,6 +16,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_shapes as ts  # noqa: E402  (its render(), check() and BIN are this file's too)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from lumilangvalues import calc, read  # noqa: E402
 
 # (source, value): the value the twin reads from state, exact in binary so both draw the same pixel
 CASES = [("100/4", 25), ("2*3+1", 7), ("(1+2)*(3-1)/4", 1.5), ("min(80, 3*30)", 80), ("max(2, 9) - 4", 5),
@@ -35,13 +37,13 @@ def box(x, y, w, h, cls="cell"):
 
 
 def expr(s):
-    return {"expr": s}
+    return calc(s)
 
 
 def static_polygons(draw, rows):
     # a static polygon (kept as a record, projected at each draw) draws what the same polygon does when something reads state
     still = {"type": "polygon", "class": "ink", "width": "60%", "height": "60%", "at": [50, 50], "rotate": 25, "points": rows}
-    live = dict(still, hidden={"$": "gone", "eq": 1})
+    live = dict(still, hidden=read("gone", eq=1))
     two = [still, dict(still, at=[30, 40])]
     for name, shapes in (("one", [still]), ("two", two)):
         left = draw(f"static-{name}", group(shapes), {"gone": 0})
@@ -94,7 +96,7 @@ def main():
 
     # literal `points` are packed by the parser; one expression item keeps the generic path, and both draw alike
     rows = [[10, 90], [50, 10], [90.5, 90], [30.25, 60]]
-    rows_x = [[10, 90], [{"expr": "50"}, 10], [90.5, 90], [30.25, 60]]
+    rows_x = [[10, 90], [calc("50"), 10], [90.5, 90], [30.25, 60]]
     for kind, wrap in (("shape", lambda p: group([p])),
                        ("widget", lambda points: {"lumilang": 1, "id": "pts", "classes": {"fl": {"fill-color": "accent"}},
                                              "root": {"type": "box", "width": "fill", "height": "fill", "children": [points]}})):

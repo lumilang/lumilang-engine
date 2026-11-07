@@ -85,9 +85,7 @@
             "id": "status",
             "class": "status",
             "grow": 1,
-            "text": {
-              "$": "status"
-            }
+            "text": "{status}"
           }
         ]
       },
@@ -178,9 +176,7 @@
               "key",
               "key_box"
             ],
-            "text": {
-              "$": "pw"
-            },
+            "text": "{pw}",
             "on": {
               "tap": {
                 "emit": "key.power"
@@ -194,9 +190,7 @@
               "key",
               "key_box"
             ],
-            "text": {
-              "$": "sw"
-            },
+            "text": "{sw}",
             "on": {
               "tap": {
                 "emit": "key.source"
@@ -365,18 +359,13 @@
               "key_box",
               "app_box"
             ],
-            "text": {
-              "$": "app1"
-            },
+            "text": "{app1}",
             "on": {
               "tap": {
                 "emit": "launch.1"
               }
             },
-            "hidden": {
-              "$": "a1",
-              "eq": 0
-            }
+            "hidden": "{a1 == 0}"
           },
           {
             "type": "button",
@@ -386,18 +375,13 @@
               "key_box",
               "app_box"
             ],
-            "text": {
-              "$": "app2"
-            },
+            "text": "{app2}",
             "on": {
               "tap": {
                 "emit": "launch.2"
               }
             },
-            "hidden": {
-              "$": "a2",
-              "eq": 0
-            }
+            "hidden": "{a2 == 0}"
           },
           {
             "type": "button",
@@ -407,18 +391,13 @@
               "key_box",
               "app_box"
             ],
-            "text": {
-              "$": "app3"
-            },
+            "text": "{app3}",
             "on": {
               "tap": {
                 "emit": "launch.3"
               }
             },
-            "hidden": {
-              "$": "a3",
-              "eq": 0
-            }
+            "hidden": "{a3 == 0}"
           },
           {
             "type": "button",
@@ -428,18 +407,13 @@
               "key_box",
               "app_box"
             ],
-            "text": {
-              "$": "app4"
-            },
+            "text": "{app4}",
             "on": {
               "tap": {
                 "emit": "launch.4"
               }
             },
-            "hidden": {
-              "$": "a4",
-              "eq": 0
-            }
+            "hidden": "{a4 == 0}"
           },
           {
             "type": "button",
@@ -449,18 +423,13 @@
               "key_box",
               "app_box"
             ],
-            "text": {
-              "$": "app5"
-            },
+            "text": "{app5}",
             "on": {
               "tap": {
                 "emit": "launch.5"
               }
             },
-            "hidden": {
-              "$": "a5",
-              "eq": 0
-            }
+            "hidden": "{a5 == 0}"
           },
           {
             "type": "button",
@@ -470,18 +439,13 @@
               "key_box",
               "app_box"
             ],
-            "text": {
-              "$": "app6"
-            },
+            "text": "{app6}",
             "on": {
               "tap": {
                 "emit": "launch.6"
               }
             },
-            "hidden": {
-              "$": "a6",
-              "eq": 0
-            }
+            "hidden": "{a6 == 0}"
           },
           {
             "type": "button",
@@ -491,18 +455,13 @@
               "key_box",
               "app_box"
             ],
-            "text": {
-              "$": "app7"
-            },
+            "text": "{app7}",
             "on": {
               "tap": {
                 "emit": "launch.7"
               }
             },
-            "hidden": {
-              "$": "a7",
-              "eq": 0
-            }
+            "hidden": "{a7 == 0}"
           },
           {
             "type": "button",
@@ -512,18 +471,13 @@
               "key_box",
               "app_box"
             ],
-            "text": {
-              "$": "app8"
-            },
+            "text": "{app8}",
             "on": {
               "tap": {
                 "emit": "launch.8"
               }
             },
-            "hidden": {
-              "$": "a8",
-              "eq": 0
-            }
+            "hidden": "{a8 == 0}"
           },
           {
             "type": "button",
@@ -533,18 +487,13 @@
               "key_box",
               "app_box"
             ],
-            "text": {
-              "$": "app9"
-            },
+            "text": "{app9}",
             "on": {
               "tap": {
                 "emit": "launch.9"
               }
             },
-            "hidden": {
-              "$": "a9",
-              "eq": 0
-            }
+            "hidden": "{a9 == 0}"
           }
         ]
       }

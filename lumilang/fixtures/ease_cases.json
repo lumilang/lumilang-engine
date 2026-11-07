@@ -183,9 +183,7 @@
             0
            ],
            [
-            {
-             "expr": "level"
-            },
+            "{level}",
             50
            ]
           ]
@@ -252,9 +250,7 @@
             0
            ],
            [
-            {
-             "expr": "level"
-            },
+            "{level}",
             50
            ]
           ]
@@ -309,7 +305,6 @@
       "type": "box",
       "hidden": {
        "$": "off",
-       "eq": 1,
        "ease": "follow"
       }
      }

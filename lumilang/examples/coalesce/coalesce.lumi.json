@@ -21,7 +21,7 @@
         "style": { "font": "label", "color": "muted" },
         "reserve": "Level (default)",
         "text-align": "center",
-        "text": { "expr": "level", "then": "Level", "else": "Level (default)" }
+        "text": "{level ? 'Level' : 'Level (default)'}"
       },
       {
         "type": "row",
@@ -34,7 +34,7 @@
             "type": "box",
             "id": "fill",
             "height": "fill",
-            "width": { "expr": "(level || 50) * 1%" },
+            "width": "{(level || 50) * 1%}",
             "style": { "background-color": "accent", "border-radius": "2mm" }
           }
         ]
@@ -42,13 +42,13 @@
       {
         "type": "row",
         "id": "open_any",
-        "class": ["chip", { "expr": "door || window", "then": "lit", "else": "dim" }],
+        "class": ["chip", "{door || window ? 'lit' : 'dim'}"],
         "children": [{ "type": "label", "text": "Door or window open" }]
       },
       {
         "type": "row",
         "id": "open_both",
-        "class": ["chip", { "expr": "door && window", "then": "lit", "else": "dim" }],
+        "class": ["chip", "{door && window ? 'lit' : 'dim'}"],
         "children": [{ "type": "label", "text": "Door and window open" }]
       }
     ]

@@ -127,7 +127,7 @@
                                 "type": "box",
                                 "id": "lta_lv",
                                 "class": "m_tile",
-                                "checked": { "$": "lta.on", "eq": 1 },
+                                "checked": "{lta.on == 1}",
                                 "width": "fill",
                                 "height": "fill",
                                 "drag": {
@@ -147,8 +147,7 @@
                                   "clip": true,
                                   "while": [
                                     {
-                                      "$": "lta.held",
-                                      "eq": 1,
+                                      "state": "{lta.held == 1}",
                                       "border-radius": "5mm",
                                       "duration": 120
                                     }
@@ -162,8 +161,8 @@
                                     "at": [50, 50],
                                     "points": [
                                       [0, 100],
-                                      [0, { "expr": "100 - lta.lvl * lta.on" }],
-                                      [100, { "expr": "100 - lta.lvl * lta.on" }],
+                                      [0, "{100 - lta.lvl * lta.on}"],
+                                      [100, "{100 - lta.lvl * lta.on}"],
                                       [100, 100]
                                     ],
                                     "style": { "fill-color": "light" }
@@ -181,10 +180,10 @@
                                         "type": "row",
                                         "id": "lta_pw",
                                         "class": "m_icobtn",
-                                        "checked": { "$": "lta.on", "eq": 1 },
+                                        "checked": "{lta.on == 1}",
                                         "on": {
                                           "tap": {
-                                            "set": { "lta.on": { "expr": "1 - lta.on" } },
+                                            "set": { "lta.on": "{1 - lta.on}" },
                                             "emit": "lta.toggle"
                                           }
                                         },
@@ -197,7 +196,7 @@
                                             "style": {
                                               "while": [{ "state": "checked", "tint": "light" }]
                                             },
-                                            "checked": { "$": "lta.on", "eq": 1 }
+                                            "checked": "{lta.on == 1}"
                                           }
                                         ]
                                       },
@@ -217,11 +216,11 @@
                                             "type": "row",
                                             "gap": "0.5mm",
                                             "align": "end",
-                                            "hidden": { "$": "lta.on", "ne": 1 },
+                                            "hidden": "{lta.on != 1}",
                                             "children": [
                                               {
                                                 "type": "label",
-                                                "text": { "$": "lta.lvl", "step": 1 },
+                                                "text": "{fixed(lta.lvl, 0)}",
                                                 "style": { "font": "numeral", "color": "fg" }
                                               },
                                               {
@@ -235,7 +234,7 @@
                                             "type": "label",
                                             "text": "Off",
                                             "style": { "font": "title", "color": "fg" },
-                                            "hidden": { "$": "lta.on", "eq": 1 }
+                                            "hidden": "{lta.on == 1}"
                                           },
                                           {
                                             "type": "label",
@@ -273,7 +272,7 @@
                                     "id": "ltat_s0",
                                     "class": "m_seg",
                                     "gap": "1mm",
-                                    "checked": { "$": "lta.ct", "eq": 0 },
+                                    "checked": "{lta.ct == 0}",
                                     "on": {
                                       "tap": { "set": { "lta.ct": 0 }, "emit": "ltat.mode" }
                                     },
@@ -290,7 +289,7 @@
                                     "id": "ltat_s1",
                                     "class": "m_seg",
                                     "gap": "1mm",
-                                    "checked": { "$": "lta.ct", "eq": 1 },
+                                    "checked": "{lta.ct == 1}",
                                     "on": {
                                       "tap": { "set": { "lta.ct": 1 }, "emit": "ltat.mode" }
                                     },
@@ -307,7 +306,7 @@
                                     "id": "ltat_s2",
                                     "class": "m_seg",
                                     "gap": "1mm",
-                                    "checked": { "$": "lta.ct", "eq": 2 },
+                                    "checked": "{lta.ct == 2}",
                                     "on": {
                                       "tap": { "set": { "lta.ct": 2 }, "emit": "ltat.mode" }
                                     },
@@ -330,7 +329,7 @@
                                     "id": "lta_c0",
                                     "width": "8mm",
                                     "height": "8mm",
-                                    "checked": { "$": "lta.hue", "eq": 0 },
+                                    "checked": "{lta.hue == 0}",
                                     "on": {
                                       "tap": { "set": { "lta.hue": 0 }, "emit": "lta.colour" }
                                     },
@@ -359,7 +358,7 @@
                                     "id": "lta_c1",
                                     "width": "8mm",
                                     "height": "8mm",
-                                    "checked": { "$": "lta.hue", "eq": 1 },
+                                    "checked": "{lta.hue == 1}",
                                     "on": {
                                       "tap": { "set": { "lta.hue": 1 }, "emit": "lta.colour" }
                                     },
@@ -388,7 +387,7 @@
                                     "id": "lta_c2",
                                     "width": "8mm",
                                     "height": "8mm",
-                                    "checked": { "$": "lta.hue", "eq": 2 },
+                                    "checked": "{lta.hue == 2}",
                                     "on": {
                                       "tap": { "set": { "lta.hue": 2 }, "emit": "lta.colour" }
                                     },
@@ -451,7 +450,7 @@
                                 "type": "box",
                                 "id": "ltb_lv",
                                 "class": "m_tile",
-                                "checked": { "$": "ltb.on", "eq": 1 },
+                                "checked": "{ltb.on == 1}",
                                 "width": "fill",
                                 "height": "fill",
                                 "drag": {
@@ -471,8 +470,7 @@
                                   "clip": true,
                                   "while": [
                                     {
-                                      "$": "ltb.held",
-                                      "eq": 1,
+                                      "state": "{ltb.held == 1}",
                                       "border-radius": "5mm",
                                       "duration": 120
                                     }
@@ -486,8 +484,8 @@
                                     "at": [50, 50],
                                     "points": [
                                       [0, 100],
-                                      [0, { "expr": "100 - ltb.lvl * ltb.on" }],
-                                      [100, { "expr": "100 - ltb.lvl * ltb.on" }],
+                                      [0, "{100 - ltb.lvl * ltb.on}"],
+                                      [100, "{100 - ltb.lvl * ltb.on}"],
                                       [100, 100]
                                     ],
                                     "style": { "fill-color": "light" }
@@ -505,10 +503,10 @@
                                         "type": "row",
                                         "id": "ltb_pw",
                                         "class": "m_icobtn",
-                                        "checked": { "$": "ltb.on", "eq": 1 },
+                                        "checked": "{ltb.on == 1}",
                                         "on": {
                                           "tap": {
-                                            "set": { "ltb.on": { "expr": "1 - ltb.on" } },
+                                            "set": { "ltb.on": "{1 - ltb.on}" },
                                             "emit": "ltb.toggle"
                                           }
                                         },
@@ -521,7 +519,7 @@
                                             "style": {
                                               "while": [{ "state": "checked", "tint": "light" }]
                                             },
-                                            "checked": { "$": "ltb.on", "eq": 1 }
+                                            "checked": "{ltb.on == 1}"
                                           }
                                         ]
                                       },
@@ -541,11 +539,11 @@
                                             "type": "row",
                                             "gap": "0.5mm",
                                             "align": "end",
-                                            "hidden": { "$": "ltb.on", "ne": 1 },
+                                            "hidden": "{ltb.on != 1}",
                                             "children": [
                                               {
                                                 "type": "label",
-                                                "text": { "$": "ltb.lvl", "step": 1 },
+                                                "text": "{fixed(ltb.lvl, 0)}",
                                                 "style": { "font": "numeral", "color": "fg" }
                                               },
                                               {
@@ -559,7 +557,7 @@
                                             "type": "label",
                                             "text": "Off",
                                             "style": { "font": "title", "color": "fg" },
-                                            "hidden": { "$": "ltb.on", "eq": 1 }
+                                            "hidden": "{ltb.on == 1}"
                                           },
                                           {
                                             "type": "label",
@@ -597,7 +595,7 @@
                                     "id": "ltbt_s0",
                                     "class": "m_seg",
                                     "gap": "1mm",
-                                    "checked": { "$": "ltb.ct", "eq": 0 },
+                                    "checked": "{ltb.ct == 0}",
                                     "on": {
                                       "tap": { "set": { "ltb.ct": 0 }, "emit": "ltbt.mode" }
                                     },
@@ -614,7 +612,7 @@
                                     "id": "ltbt_s1",
                                     "class": "m_seg",
                                     "gap": "1mm",
-                                    "checked": { "$": "ltb.ct", "eq": 1 },
+                                    "checked": "{ltb.ct == 1}",
                                     "on": {
                                       "tap": { "set": { "ltb.ct": 1 }, "emit": "ltbt.mode" }
                                     },
@@ -631,7 +629,7 @@
                                     "id": "ltbt_s2",
                                     "class": "m_seg",
                                     "gap": "1mm",
-                                    "checked": { "$": "ltb.ct", "eq": 2 },
+                                    "checked": "{ltb.ct == 2}",
                                     "on": {
                                       "tap": { "set": { "ltb.ct": 2 }, "emit": "ltbt.mode" }
                                     },
@@ -654,7 +652,7 @@
                                     "id": "ltb_c0",
                                     "width": "8mm",
                                     "height": "8mm",
-                                    "checked": { "$": "ltb.hue", "eq": 0 },
+                                    "checked": "{ltb.hue == 0}",
                                     "on": {
                                       "tap": { "set": { "ltb.hue": 0 }, "emit": "ltb.colour" }
                                     },
@@ -683,7 +681,7 @@
                                     "id": "ltb_c1",
                                     "width": "8mm",
                                     "height": "8mm",
-                                    "checked": { "$": "ltb.hue", "eq": 1 },
+                                    "checked": "{ltb.hue == 1}",
                                     "on": {
                                       "tap": { "set": { "ltb.hue": 1 }, "emit": "ltb.colour" }
                                     },
@@ -712,7 +710,7 @@
                                     "id": "ltb_c2",
                                     "width": "8mm",
                                     "height": "8mm",
-                                    "checked": { "$": "ltb.hue", "eq": 2 },
+                                    "checked": "{ltb.hue == 2}",
                                     "on": {
                                       "tap": { "set": { "ltb.hue": 2 }, "emit": "ltb.colour" }
                                     },

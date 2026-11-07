@@ -41,12 +41,7 @@
                 "width": "20mm",
                 "height": "20mm",
                 "padding": 0,
-                "class": {
-                  "$": "lock",
-                  "ge": 2,
-                  "then": "state_danger",
-                  "else": { "$": "lock", "ge": 1, "then": "state_warn", "else": "state_ok" }
-                }
+                "class": "{lock >= 2 ? 'state_danger' : (lock >= 1 ? 'state_warn' : 'state_ok')}"
               },
               {
                 "type": "row",
@@ -55,12 +50,7 @@
                 "width": "12mm",
                 "height": "12mm",
                 "padding": 0,
-                "class": {
-                  "$": "lock",
-                  "ge": 2,
-                  "then": "knob_danger",
-                  "else": { "$": "lock", "ge": 1, "then": "knob_warn", "else": "knob_ok" }
-                },
+                "class": "{lock >= 2 ? 'knob_danger' : (lock >= 1 ? 'knob_warn' : 'knob_ok')}",
                 "on": { "tap": { "emit": "lock.toggle" } },
                 "children": [
                   {
@@ -87,7 +77,7 @@
                 "children": [
                   {
                     "type": "label",
-                    "text": { "$": "lock_text" },
+                    "text": "{lock_text}",
                     "style": { "font": "title", "color": "fg" },
                     "reserve": "Unlocked",
                     "text-align": "center"
@@ -132,21 +122,21 @@
             "children": [
               {
                 "type": "label",
-                "text": { "$": "door" },
+                "text": "{door}",
                 "style": { "font": "caption", "color": "muted" },
                 "reserve": "Front door",
                 "text-align": "center"
               },
               {
                 "type": "label",
-                "text": { "$": "lock_text" },
+                "text": "{lock_text}",
                 "style": { "font": "title", "color": "fg" },
                 "reserve": "Unlocked",
                 "text-align": "center"
               },
               {
                 "type": "label",
-                "text": { "$": "battery_text" },
+                "text": "{battery_text}",
                 "style": { "font": "caption", "color": "muted" },
                 "reserve": "Battery 86 %",
                 "text-align": "center"

@@ -14,6 +14,8 @@ import shadow_measure as measure
 import runner
 from render_test_util import clock_faces_render_binary, render_binary
 from runner import Session, differing
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+from lumilangvalues import calc, read  # noqa: E402
 
 LUMILANG = Path(__file__).resolve().parent.parent
 ROOT = LUMILANG.parent
@@ -109,9 +111,9 @@ def cache_documents(full):
         variants.update({"far_back": {"shadow-x": -64, "shadow-y": -64}, "opaque": {"shadow-opacity": 100}, "faint": {"shadow-opacity": 1}, "spread_far": {"shadow-spread": 32, "shadow-x": 64}})
     for name, keys in variants.items():
         for moving in (False, True):
-            node = {"type": "box", "width": 80, "height": 80, "at": [{"expr": "30 + a / 4"} if moving else 30, 45], "class": "f"}
+            node = {"type": "box", "width": 80, "height": 80, "at": [calc("30 + a / 4") if moving else 30, 45], "class": "f"}
             group = {"type": "shapes", "width": 160, "height": 140, "at": [72, 50], "children": [
-                {"type": "polygon", "class": "f", "rotate": {"$": "a"} if moving else 20, "points": [[56, 72], [57, 46], [50, 8], [43, 46], [44, 72]]},
+                {"type": "polygon", "class": "f", "rotate": read("a") if moving else 20, "points": [[56, 72], [57, 46], [50, 8], [43, 46], [44, 72]]},
                 {"type": "line", "class": "f", "points": [[10, 90], [60, 95]]}]}
             yield f"{name}{'_moving' if moving else ''}", {**soft, **keys, "fill-color": "#ffffff", "stroke-color": "#ffffff", "stroke-width": 4}, [node, group]
 
@@ -157,7 +159,7 @@ def finger_documents(full):
     scroller = {"type": "col", "id": "q", "width": 200, "height": 160, "at": [50, 50], "scroll": "y", "gap": 10, "padding": 10, "style": {"background-color": "#aab0bc"},
                 "children": [{"type": "box", "class": "f", "width": "fill", "height": 40} for _ in range(12)]}
     track = {"type": "box", "id": "track", "width": 240, "height": 50, "at": [50, 70], "style": {"background-color": "#aab0bc", "border-radius": 10},
-             "drag": {"x": {"set": "px", "min": 10, "max": 90}}, "children": [{"type": "box", "class": "f", "width": 40, "height": 30, "at": [{"$": "px"}, 50]}]}
+             "drag": {"x": {"set": "px", "min": 10, "max": 90}}, "children": [{"type": "box", "class": "f", "width": 40, "height": 30, "at": [read("px"), 50]}]}
     gestures = {"scroll": (scroller, ["--drag", "160,190,70,12"]), "thumb": (track, ["--drag-xy", "60,170,260,170,12"])}
     if full:
         gestures["scroll_far"] = (scroller, ["--drag", "160,200,20,30"])

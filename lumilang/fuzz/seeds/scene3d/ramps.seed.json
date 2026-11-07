@@ -54,9 +54,7 @@
     "width": "100%",
     "height": "100%",
     "camera": {
-     "angle": {
-      "expr": "yaw + 30"
-     },
+     "angle": "{yaw + 30}",
      "pitch": 30,
      "scale": [
       3,

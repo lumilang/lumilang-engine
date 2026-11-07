@@ -16,9 +16,7 @@
       {
         "type": "label",
         "id": "w",
-        "text": {
-          "$": "watts_txt"
-        }
+        "text": "{watts_txt}"
       },
       {
         "type": "line",

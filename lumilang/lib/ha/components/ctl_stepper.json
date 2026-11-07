@@ -3,7 +3,7 @@
     "icon": null,
     "name": null,
     "tone": "accent",
-    "lit": 1,
+    "lit": true,
     "lo": 0,
     "hi": 100,
     "step": 1,
@@ -16,7 +16,7 @@
       {
         "type": "row",
         "class": "ico",
-        "checked": { "expr": "lit" },
+        "checked": { "param": "lit" },
         "style": { "while": [{ "state": "checked", "background-color": { "param": "tone" } }] },
         "children": [
           {
@@ -24,10 +24,8 @@
             "src": { "param": "icon" },
             "alt": "icon",
             "tint": "fg",
-            "while": [
-              { "expr": "lit", "tint": "bg" },
-              { "state": "pressed", "scale": 90 }
-            ]
+            "checked": { "param": "lit" },
+            "while": [{"state": "checked", "tint": "bg"}, {"state": "pressed", "scale": 90}]
           }
         ],
         "when": { "round": { "hidden": true }, "compact": { "hidden": true } }
@@ -38,7 +36,7 @@
         "gap": 0,
         "children": [
           { "type": "label", "class": "name", "text": { "param": "name" } },
-          { "type": "label", "class": "note", "text": { "$": "state" } }
+          { "type": "label", "class": "note", "text": "{state}" }
         ]
       },
       {
@@ -53,7 +51,7 @@
             "class": "key",
             "id": "minus",
             "on": {
-              "tap": { "set": { "v": { "expr": "clamp(v - step, lo, hi)" } }, "emit": "set" }
+              "tap": { "set": { "v": "{clamp(v - step, lo, hi)}" }, "emit": "set" }
             },
             "children": [{ "type": "image", "src": "mdi:minus", "alt": "minus", "tint": "fg" }]
           },
@@ -82,7 +80,7 @@
             "class": "key",
             "id": "plus",
             "on": {
-              "tap": { "set": { "v": { "expr": "clamp(v + step, lo, hi)" } }, "emit": "set" }
+              "tap": { "set": { "v": "{clamp(v + step, lo, hi)}" }, "emit": "set" }
             },
             "children": [{ "type": "image", "src": "mdi:plus", "alt": "plus", "tint": "fg" }]
           }

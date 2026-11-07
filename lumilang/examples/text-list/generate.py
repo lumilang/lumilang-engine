@@ -10,9 +10,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import calc, read, template  # noqa: E402
 
 # Minutes since midnight: the finger writes `start` in quarter hours.
-CLOCK = [{"expr": "floor(start / 60)", "digits": 2}, ":", {"expr": "wrap(start, 60)", "digits": 2}]
+CLOCK = template(calc("floor(start / 60)", digits=2), ":", calc("wrap(start, 60)", digits=2))
 
 CLASSES = {
     "muted": {"font": "label", "color": "muted"},
@@ -29,19 +30,19 @@ def build_doc():
             "type": "col", "width": "fill", "height": "fill", "padding": "5mm", "gap": "1.5mm", "align": "center", "justify": "center",
             "children": [
                 {"type": "label", "id": "home", "class": "muted", "reserve": "00 of 00 home",
-                 "text": [{"$": "home"}, " of ", {"$": "people"}, " home"]},
+                 "text": template(read("home"), " of ", read("people"), " home")},
                 {"type": "label", "id": "start", "style": {"font": "numeral"}, "reserve": "00:00", "text": CLOCK},
                 {"type": "box", "id": "lane", "style": {"background-color": "surface-2", "border-radius": "2mm"}, "width": "fill", "max-width": "70mm", "height": "9mm",
                  "padding": "3mm",
                  "drag": {"x": {"set": "start", "min": 0, "max": 1425, "step": 15}},
                  "on": {"drag-end": "start.set"},
                  "children": [{"type": "box", "id": "knob", "style": {"background-color": "accent", "border-radius": "2mm", "while": [{"state": "dragging", "background-color": "accent-container"}]}, "width": "3mm", "height": "6mm",
-                               "at": {"x": {"expr": "start / 14.25"}, "y": 50}}]},
+                               "at": {"x": calc("start / 14.25"), "y": 50}}]},
                 {"type": "col", "id": "readings", "gap": "0.5mm", "align": "center",
                  "children": [
-                     {"type": "label", "id": "left", "class": "muted", "reserve": "00 min left", "text": [{"$": "left"}, " min left"]},
-                     {"type": "label", "id": "energy", "class": "muted", "reserve": "0.00 kWh", "text": [{"$": "energy", "step": 0.01}, " kWh"]},
-                     {"type": "label", "id": "temp", "class": "muted", "text": [{"$": "temp", "step": 0.1}, " °C"]},
+                     {"type": "label", "id": "left", "class": "muted", "reserve": "00 min left", "text": template(read("left"), " min left")},
+                     {"type": "label", "id": "energy", "class": "muted", "reserve": "0.00 kWh", "text": template(read("energy", step=0.01), " kWh")},
+                     {"type": "label", "id": "temp", "class": "muted", "text": template(read("temp", step=0.1), " °C")},
                  ]},
             ],
         },

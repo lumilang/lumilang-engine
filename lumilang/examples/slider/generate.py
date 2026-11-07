@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+from _values import calc  # noqa: E402
 
 
 def build_doc():
@@ -33,10 +34,10 @@ def build_doc():
                  "children": [
                      {"type": "box", "id": "rail", "width": "fill", "height": "fill",
                       "style": {"background-color": "surface-3", "border-radius": "1mm"}},
-                     {"type": "box", "id": "fill", "height": "fill", "width": {"expr": "vol * 1%"},
+                     {"type": "box", "id": "fill", "height": "fill", "width": calc("vol * 1%"),
                       "style": {"background-color": "accent", "border-radius": "1mm"}},
                      {"type": "box", "id": "thumb", "width": "7mm", "height": "7mm",
-                      "at": {"x": {"expr": "vol"}, "y": 50},
+                      "at": {"x": calc("vol"), "y": 50},
                       "style": {"background-color": "fg", "border-radius": "3.5mm",
                                 "while": [{"state": "dragging", "background-color": "accent"}]}},
                  ]},

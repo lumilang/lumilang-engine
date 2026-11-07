@@ -7,6 +7,7 @@ from os.path import dirname, realpath
 
 sys.path.append(dirname(dirname(realpath(__file__))))
 import _art  # noqa: E402
+from _values import Pick, calc, pick, read  # noqa: E402
 
 
 PXX, PXY = 4.8, 3.2
@@ -37,7 +38,7 @@ QUIET = "surface-3"
 
 def view_cls(prefix, colour, v):
     """Device colour in its own view, a quiet silhouette in the other."""
-    return {"$": "view", "eq": v, "then": prefix + class_word(colour), "else": prefix + class_word(QUIET)}
+    return pick(read("view", eq=v), prefix + class_word(colour), prefix + class_word(QUIET))
 
 def box(x, y, w, h, c, hidden=None):
     """Rectangle tile; w/h in percent of the scene."""
@@ -276,7 +277,7 @@ for k in range(10):
     ty = by + 4.1 - row * 4.6
     util.append(box(tx, ty, 2, 3, view_cls("f_", "surface-2", 0)))
     BAT_TILES.append(box(tx, ty, 2, 3, "f_warn",
-                        hidden={"expr": f"(bat_pct < {k * 10 + 5}) + (view > 0)"}))
+                        hidden=calc(f"(bat_pct < {k * 10 + 5}) + (view > 0)")))
 
 # ---------------------------------------------------------------- left column: hot water, heat pump
 TANK = (8.25, 47.0, 9.5, 25.0)
@@ -291,8 +292,8 @@ heatdev.append({"type": "box", "at": P(tx_, ty_), "width": f"{round(tw_ - 1)}%",
 for k in range(4):
     cy = ty_ - th_ / 2 + 5.0 + k * 6.0
     heatdev.append(dot(tx_, cy, 14, ("warn", "accent", "warn", "danger")[k], view=1))
-    heatdev.append(dot(tx_, cy, 7, "bg", hidden={"$": "view", "ne": 1}))
-    heatdev.append(dot(tx_, cy, 3, ("fg", "warn", "fg", "warn")[k], hidden={"$": "view", "ne": 1}))
+    heatdev.append(dot(tx_, cy, 7, "bg", hidden=read("view", ne=1)))
+    heatdev.append(dot(tx_, cy, 3, ("fg", "warn", "fg", "warn")[k], hidden=read("view", ne=1)))
 hx, hy, hw_, hh = HP
 heatdev.append(box(hx, hy, hw_ + 1.0, hh + 1.6, view_cls("f_", "light", 1)))
 heatdev.append(box(hx, hy, hw_ - 0.6, hh - 0.8, view_cls("f_", "bg", 1)))
@@ -341,18 +342,18 @@ car.append(poly([(CAR_X0 + 6.0, 77.0), (CAR_X0 + 7.0, 74.0), (CAR_X0 + 9.4, 74.0
 car.append(poly([(CAR_X0 + 10.3, 77.0), (CAR_X0 + 10.3, 74.0), (CAR_X0 + 11.7, 74.0), (CAR_X0 + 13.0, 77.0)], "p_bg"))
 # robe ornament on the car body: rectangles and spiral eyes
 for k, (ox, oy) in enumerate(((2.2, 82.0), (5.2, 83.5), (10.2, 83.5), (13.4, 82.0))):
-    car += [dot(CAR_X0 + ox, oy, 7, ("bg", "danger", "cool", "bg")[k], hidden={"$": "view", "ne": 0}),
-            dot(CAR_X0 + ox, oy, 3, "warn", hidden={"$": "view", "ne": 0})]
-car.append(rect(CAR_X0 + 7.2, 80.0, CAR_X0 + 8.2, 86.0, "f_bg", hidden={"$": "view", "ne": 0}))
-car.append(rect(CAR_X0 + 8.5, 80.0, CAR_X0 + 9.0, 86.0, "f_fg", hidden={"$": "view", "ne": 0}))
+    car += [dot(CAR_X0 + ox, oy, 7, ("bg", "danger", "cool", "bg")[k], hidden=read("view", ne=0)),
+            dot(CAR_X0 + ox, oy, 3, "warn", hidden=read("view", ne=0))]
+car.append(rect(CAR_X0 + 7.2, 80.0, CAR_X0 + 8.2, 86.0, "f_bg", hidden=read("view", ne=0)))
+car.append(rect(CAR_X0 + 8.5, 80.0, CAR_X0 + 9.0, 86.0, "f_fg", hidden=read("view", ne=0)))
 for wx in (CAR_X0 + 3.6, CAR_X1 - 3.6):   # wheels: concentric circles
     car += [dot(wx, CAR_Y1, 17, "bg"), dot(wx, CAR_Y1, 11, "warn", view=0), dot(wx, CAR_Y1, 5, "bg")]
-car_groups = shapes_groups("car", car, hidden={"$": "ev_present", "eq": 0})
+car_groups = shapes_groups("car", car, hidden=read("ev_present", eq=0))
 cable = shapes_groups("cable", [
     line([(WB[0] + 1.7, WB[1] + 1.5), (73.5, WB[1] + 1.5), (73.5, 80.5), (CAR_X0 + 0.2, 80.5)], view_cls("l_", "fg", 0), 2)],
-    hidden={"expr": "ev_present * ev_plugged < 1"})
+    hidden=calc("ev_present * ev_plugged < 1"))
 bay = [{"type": "box", "id": "bay", "class": "bay", "at": P((CAR_X0 + CAR_X1) / 2, 81.5),
-        "width": f"{round(CAR_X1 - CAR_X0)}%", "height": "16%", "hidden": {"$": "ev_present", "eq": 1}}]
+        "width": f"{round(CAR_X1 - CAR_X0)}%", "height": "16%", "hidden": read("ev_present", eq=1)}]
 
 # pylon: a column of mosaic squares with a crossarm, the grid connection
 pylon = []
@@ -360,7 +361,7 @@ pylon.append(poly([(PY_X - 1.2, 22), (PY_X + 1.2, 22), (PY_X + 2.6, GROUND), (PY
 for k in range(9):
     yy = 27.5 + k * 7.2
     pylon.append(sq(PY_X, yy, 6, "bg"))
-    pylon.append(sq(PY_X, yy, 2, "warn", hidden={"$": "view", "ne": 0}))
+    pylon.append(sq(PY_X, yy, 2, "warn", hidden=read("view", ne=0)))
 pylon.append(rect(PY_X - 4.0, 44.6, PY_X + 3.2, 46.6, view_cls("f_", "light", 0)))
 pylon.append(dot(PY_X - 3.2, 43.4, 6, "warn", view=0))
 pylon.append(dot(PY_X - 3.2, 43.4, 2, "bg"))
@@ -393,9 +394,9 @@ def flow(fid, path, key, heads, colour, beads, gate, step=24, trim_end=0, trim_s
     """A gold flow: dark casing, line in three weights (<2, 2-6, >=6 kW), jewel beads, arrowheads."""
     ch = []
     for w, hid in WEIGHTS:
-        ch.append(line(path, "l_bg", w + 3, {"expr": hid.format(k=key)}))
+        ch.append(line(path, "l_bg", w + 3, calc(hid.format(k=key))))
     for w, hid in WEIGHTS:
-        ch.append(line(path, "l_" + class_word(colour), w, {"expr": hid.format(k=key)}))
+        ch.append(line(path, "l_" + class_word(colour), w, calc(hid.format(k=key))))
     bp = along(path, step)
     if trim_end: bp = bp[:-trim_end]
     if trim_start: bp = bp[trim_start:]
@@ -404,7 +405,7 @@ def flow(fid, path, key, heads, colour, beads, gate, step=24, trim_end=0, trim_s
     ch += heads
     groups = shapes_groups(fid, ch)
     return {"type": "box", "id": fid, "width": "100%", "height": "100%", "at": [50, 50],
-            "hidden": {"expr": gate}, "children": groups}
+            "hidden": calc(gate), "children": groups}
 
 E_BEADS = ("fg", "danger", "cool")
 H_BEADS = ("warn", "fg", "warn", "bg")
@@ -422,15 +423,15 @@ f_inv = flow("f_inv", inv_path, "inv_kw", [head(home_tip, (ix - iw / 2, UP[1]), 
 BL = H_X1 + 1.25
 bat_path = [(ix - iw / 2 + 2.2, iy + ih / 2 + 0.9), (ix - iw / 2 + 2.2, by - bh / 2 - 1.0)]
 f_bat = flow("f_bat", bat_path, "bat_kw",
-             [head((ix - iw / 2 + 2.2, by - bh / 2 - 0.9), (ix - iw / 2 + 2.2, iy), "p_warn", hidden={"$": "bat_dir", "ne": 1}),
-              head((ix - iw / 2 + 2.2, iy + ih / 2 + 0.9), (ix - iw / 2 + 2.2, by), "p_warn", hidden={"$": "bat_dir", "eq": 1})],
+             [head((ix - iw / 2 + 2.2, by - bh / 2 - 0.9), (ix - iw / 2 + 2.2, iy), "p_warn", hidden=read("bat_dir", ne=1)),
+              head((ix - iw / 2 + 2.2, iy + ih / 2 + 0.9), (ix - iw / 2 + 2.2, by), "p_warn", hidden=read("bat_dir", eq=1))],
              "warn", E_BEADS, "bat_kw < 0.05", step=20, trim_end=1, trim_start=1)
 # grid <-> inverter: the overhead wire to the pylon's crossarm
 GW_Y = 45.6
 grid_path = [(PY_X - 4.2, GW_Y), (ix + iw / 2 + 1.0, GW_Y)]
 f_grid = flow("f_grid", grid_path, "grid_kw",
-              [head((ix + iw / 2 + 0.9, GW_Y), (PY_X, GW_Y), "p_warn", hidden={"$": "grid_dir", "ne": 1}),
-               head((PY_X - 4.3, GW_Y), (ix, GW_Y), "p_warn", hidden={"$": "grid_dir", "eq": 1})],
+              [head((ix + iw / 2 + 0.9, GW_Y), (PY_X, GW_Y), "p_warn", hidden=read("grid_dir", ne=1)),
+               head((PY_X - 4.3, GW_Y), (ix, GW_Y), "p_warn", hidden=read("grid_dir", eq=1))],
               "warn", E_BEADS, "grid_kw < 0.05", trim_end=1, trim_start=1)
 # home -> car: from under the house, along the meadow, up into the wallbox
 ev_path = [(H_MID + 6, GROUND + 0.6), (H_MID + 6, 96.6), (WB[0], 96.6), (WB[0], WB[1] + WB[3] / 2 + 1.6)]
@@ -462,17 +463,17 @@ energy_labels = [
     plate("grid_r", (PY_X - 6.0, 38.6), [lab("Grid", "cap")]),
     plate("ev_r", (83.0, 65.5), [
         vrow("evsoc", num("ev_soc", 0, 100, 1), "%"),
-        vrow("evkw", num("ev_kw", 0, 22), "kW", hidden={"expr": CHG}),
-        lab("Charging", "cap", "ev_chg", hidden={"expr": CHG}),
-        lab({"$": "ev_plugged", "eq": 1, "then": "Plugged in", "else": "Not plugged"}, "cap", "ev_st",
-            hidden={"expr": f"({CHG}) < 1"})], hidden={"$": "ev_present", "eq": 0}),
-    lab("No car", "nocar", "nocar", hidden={"$": "ev_present", "eq": 1}, at=((CAR_X0 + CAR_X1) / 2, 81.5)),
+        vrow("evkw", num("ev_kw", 0, 22), "kW", hidden=calc(CHG)),
+        lab("Charging", "cap", "ev_chg", hidden=calc(CHG)),
+        lab(pick(read("ev_plugged", eq=1), "Plugged in", "Not plugged"), "cap", "ev_st",
+            hidden=calc(f"({CHG}) < 1"))], hidden=read("ev_present", eq=0)),
+    lab("No car", "nocar", "nocar", hidden=read("ev_present", eq=1), at=((CAR_X0 + CAR_X1) / 2, 81.5)),
 ]
 
 def zone_plate(pid, at, n, sp, on):
     return plate(pid, at, [
         vrow(pid + "sp", num(sp, 5, 35), "°C set"),
-        lab({"$": on, "eq": 1, "then": f"Zone {n} heating", "else": f"Zone {n} idle"}, "cap", pid + "st")])
+        lab(pick(read(on, eq=1), f"Zone {n} heating", f"Zone {n} idle"), "cap", pid + "st")])
 
 heat_labels = [
     plate("dhw_r", (tx_, 26.4), [vrow("dhw", num("dhw_t", 0, 99, 1), "°C"), lab("Hot water", "cap")]),
@@ -492,18 +493,18 @@ while xx < 100:
 
 def tab(tid, x0, x1, text, v):
     return {"type": "box", "id": tid, "at": P((x0 + x1) / 2, 8.7), "width": f"{x1 - x0}%", "height": "7.5mm",
-            "class": ["tab", {"$": "view", "eq": v, "then": "tab_on"}],
+            "class": ["tab", pick(read("view", eq=v), "tab_on")],
             "on": {"tap": {"set": {"view": v}}},
-            "children": [lab(text, {"$": "view", "eq": v, "then": "tabt_on", "else": "tabt"}, at=(50, 50))]}
+            "children": [lab(text, pick(read("view", eq=v), "tabt_on", "tabt"), at=(50, 50))]}
 
-IMP = {"$": "grid_dir", "eq": 1}
-def gsel(a, b): return {"$": "grid_dir", "eq": 1, "then": b, "else": a}
+IMP = read("grid_dir", eq=1)
+def gsel(a, b): return pick(read("grid_dir", eq=1), b, a)
 hero_e = {"type": "box", "id": "hero_e", "class": "hero", "at": P(67.0, 8.7), "width": "65%", "height": "17%",
-          "hidden": {"$": "view", "ne": 0}, "children": [
+          "hidden": read("view", ne=0), "children": [
               {"type": "row", "at": P(50, 50), "gap": "3mm", "align": "center", "padding": 0, "children": [
                   {"type": "col", "gap": 0, "padding": 0, "children": [
-                      lab({"$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting"}, gsel("htit_ok", "htit_bad"), "hero_w"),
-                      lab({"$": "grid_dir", "eq": 1, "then": "from the grid", "else": "to the grid"}, "hcap", "hero_s")]},
+                      lab(pick(read("grid_dir", eq=1), "Importing", "Exporting"), gsel("htit_ok", "htit_bad"), "hero_w"),
+                      lab(pick(read("grid_dir", eq=1), "from the grid", "to the grid"), "hcap", "hero_s")]},
                   {"type": "row", "gap": "1mm", "align": "end", "padding": 0, "children": [
                       lab(num("grid_kw", 0, 99.9), gsel("hnum_e_ok", "hnum_e_bad"), "grid"),
                       lab("kW", gsel("hunit_ok", "hunit_bad"))]}]}]}
@@ -514,7 +515,7 @@ def zone_hero(zid, key, n):
         {"type": "col", "gap": 0, "padding": 0, "align": "start", "children": [
             lab("°C", "hunit_h"), lab("Zone " + n, "hcap")]}]}
 hero_h = {"type": "box", "id": "hero_h", "class": "hero", "at": P(67.0, 8.7), "width": "65%", "height": "17%",
-          "hidden": {"$": "view", "ne": 1}, "children": [
+          "hidden": read("view", ne=1), "children": [
               {"type": "row", "at": P(50, 50), "gap": "2.5mm", "align": "center", "padding": 0, "children": [
                   zone_hero("z1t", "z1_t", "1"), zone_hero("z2t", "z2_t", "2")]}]}
 
@@ -530,8 +531,8 @@ root_children = (
     + shapes_groups("util", util) + shapes_groups("battiles", BAT_TILES) + shapes_groups("heatdev", heatdev)
     + shapes_groups("band", band)
     + [tab("tab_e", 1, 14, "Energy", 0), tab("tab_h", 15, 34, "Heat pump", 1), hero_e, hero_h,
-       group("energy", [f_pv, f_inv, f_bat, f_grid, f_ev] + energy_labels, {"$": "view", "ne": 0}),
-       group("heat", [f_z1, f_z2, f_dhw] + heat_labels, {"$": "view", "ne": 1})]
+       group("energy", [f_pv, f_inv, f_bat, f_grid, f_ev] + energy_labels, read("view", ne=0)),
+       group("heat", [f_z1, f_z2, f_dhw] + heat_labels, read("view", ne=1))]
 )
 
 doc = {"lumilang": 1, "id": "klimt_house", "classes": CLASSES,
@@ -545,10 +546,9 @@ def walk(o):
         c = o.get("class")
         if c is not None:
             for x in (c if isinstance(c, list) else [c]):
-                if isinstance(x, str): used.add(x)
-                elif isinstance(x, dict):
-                    for k in ("then", "else"):
-                        if x.get(k): used.add(x[k])
+                if isinstance(x, Pick):
+                    used.update(arm for arm in (x.then, x.other) if arm)
+                elif isinstance(x, str): used.add(x)
         for v in o.values(): walk(v)
     elif isinstance(o, list):
         for v in o: walk(v)

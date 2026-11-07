@@ -12,6 +12,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from lumilangvalues import calc  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 BIN = HERE / "render_harness" / "build" / "render_harness"
@@ -21,7 +23,7 @@ SIZES = {   # id -> the expression its width reads
     "both": "level * 2 || door && 30", "ghost": "never_sent || 50",
 }
 DOCUMENT = {"lumilang": 1, "id": "logic", "root": {"type": "col", "width": "fill", "height": "fill", "children": [
-    {"type": "box", "id": name, "height": 4, "width": {"expr": expression, **({"min": 7} if name == "ghost" else {})}}
+    {"type": "box", "id": name, "height": 4, "width": {"expr": expression, "min": 7} if name == "ghost" else calc(expression)}
     for name, expression in SIZES.items()]}}
 START = {"level": 0, "door": 0, "a": 0, "b": 0}
 

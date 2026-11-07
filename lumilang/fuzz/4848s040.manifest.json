@@ -55,7 +55,7 @@
   "swipe_set",
   "checked",
   "drag",
-  "scene3d"
+  "scene3d", "inline_values"
  ],
  "fonts": [
   "caption",

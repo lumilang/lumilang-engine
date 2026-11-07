@@ -149,7 +149,7 @@
                             },
                             "on": { "drag-end": "hca.pos" },
                             "style": {
-                              "while": [{ "$": "hca.held", "eq": 1, "border-radius": "4mm" }]
+                              "while": [{ "state": "{hca.held == 1}", "border-radius": "4mm" }]
                             },
                             "children": [
                               {
@@ -160,8 +160,8 @@
                                 "points": [
                                   [0, 0],
                                   [100, 0],
-                                  [100, { "expr": "100 - hca.pos" }],
-                                  [0, { "expr": "100 - hca.pos" }]
+                                  [100, "{100 - hca.pos}"],
+                                  [0, "{100 - hca.pos}"]
                                 ],
                                 "style": { "fill-color": "shade" }
                               },
@@ -171,20 +171,13 @@
                                 "height": "100%",
                                 "at": [50, 50],
                                 "points": [
-                                  [0, { "expr": "0.2000 * (100 - hca.pos)" }],
-                                  [100, { "expr": "0.2000 * (100 - hca.pos)" }],
+                                  [0, "{0.2000 * (100 - hca.pos)}"],
+                                  [100, "{0.2000 * (100 - hca.pos)}"],
                                   [
                                     100,
-                                    {
-                                      "expr": "0.2000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)"
-                                    }
+                                    "{0.2000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)}"
                                   ],
-                                  [
-                                    0,
-                                    {
-                                      "expr": "0.2000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)"
-                                    }
-                                  ]
+                                  [0, "{0.2000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)}"]
                                 ],
                                 "style": { "fill-color": "bg", "opacity": 40 }
                               },
@@ -194,20 +187,13 @@
                                 "height": "100%",
                                 "at": [50, 50],
                                 "points": [
-                                  [0, { "expr": "0.4000 * (100 - hca.pos)" }],
-                                  [100, { "expr": "0.4000 * (100 - hca.pos)" }],
+                                  [0, "{0.4000 * (100 - hca.pos)}"],
+                                  [100, "{0.4000 * (100 - hca.pos)}"],
                                   [
                                     100,
-                                    {
-                                      "expr": "0.4000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)"
-                                    }
+                                    "{0.4000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)}"
                                   ],
-                                  [
-                                    0,
-                                    {
-                                      "expr": "0.4000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)"
-                                    }
-                                  ]
+                                  [0, "{0.4000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)}"]
                                 ],
                                 "style": { "fill-color": "bg", "opacity": 40 }
                               },
@@ -217,20 +203,13 @@
                                 "height": "100%",
                                 "at": [50, 50],
                                 "points": [
-                                  [0, { "expr": "0.6000 * (100 - hca.pos)" }],
-                                  [100, { "expr": "0.6000 * (100 - hca.pos)" }],
+                                  [0, "{0.6000 * (100 - hca.pos)}"],
+                                  [100, "{0.6000 * (100 - hca.pos)}"],
                                   [
                                     100,
-                                    {
-                                      "expr": "0.6000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)"
-                                    }
+                                    "{0.6000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)}"
                                   ],
-                                  [
-                                    0,
-                                    {
-                                      "expr": "0.6000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)"
-                                    }
-                                  ]
+                                  [0, "{0.6000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)}"]
                                 ],
                                 "style": { "fill-color": "bg", "opacity": 40 }
                               },
@@ -240,20 +219,13 @@
                                 "height": "100%",
                                 "at": [50, 50],
                                 "points": [
-                                  [0, { "expr": "0.8000 * (100 - hca.pos)" }],
-                                  [100, { "expr": "0.8000 * (100 - hca.pos)" }],
+                                  [0, "{0.8000 * (100 - hca.pos)}"],
+                                  [100, "{0.8000 * (100 - hca.pos)}"],
                                   [
                                     100,
-                                    {
-                                      "expr": "0.8000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)"
-                                    }
+                                    "{0.8000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)}"
                                   ],
-                                  [
-                                    0,
-                                    {
-                                      "expr": "0.8000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)"
-                                    }
-                                  ]
+                                  [0, "{0.8000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)}"]
                                 ],
                                 "style": { "fill-color": "bg", "opacity": 40 }
                               }
@@ -283,7 +255,7 @@
                                 "children": [
                                   {
                                     "type": "label",
-                                    "text": { "$": "hca.pos", "step": 1 },
+                                    "text": "{fixed(hca.pos, 0)}",
                                     "style": { "font": "numeral", "color": "fg" }
                                   },
                                   {
@@ -381,7 +353,7 @@
                             },
                             "on": { "drag-end": "hcb.pos" },
                             "style": {
-                              "while": [{ "$": "hcb.held", "eq": 1, "border-radius": "4mm" }]
+                              "while": [{ "state": "{hcb.held == 1}", "border-radius": "4mm" }]
                             },
                             "children": [
                               {
@@ -392,8 +364,8 @@
                                 "points": [
                                   [0, 0],
                                   [100, 0],
-                                  [100, { "expr": "100 - hcb.pos" }],
-                                  [0, { "expr": "100 - hcb.pos" }]
+                                  [100, "{100 - hcb.pos}"],
+                                  [0, "{100 - hcb.pos}"]
                                 ],
                                 "style": { "fill-color": "shade" }
                               },
@@ -403,20 +375,13 @@
                                 "height": "100%",
                                 "at": [50, 50],
                                 "points": [
-                                  [0, { "expr": "0.2000 * (100 - hcb.pos)" }],
-                                  [100, { "expr": "0.2000 * (100 - hcb.pos)" }],
+                                  [0, "{0.2000 * (100 - hcb.pos)}"],
+                                  [100, "{0.2000 * (100 - hcb.pos)}"],
                                   [
                                     100,
-                                    {
-                                      "expr": "0.2000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)"
-                                    }
+                                    "{0.2000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)}"
                                   ],
-                                  [
-                                    0,
-                                    {
-                                      "expr": "0.2000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)"
-                                    }
-                                  ]
+                                  [0, "{0.2000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)}"]
                                 ],
                                 "style": { "fill-color": "bg", "opacity": 40 }
                               },
@@ -426,20 +391,13 @@
                                 "height": "100%",
                                 "at": [50, 50],
                                 "points": [
-                                  [0, { "expr": "0.4000 * (100 - hcb.pos)" }],
-                                  [100, { "expr": "0.4000 * (100 - hcb.pos)" }],
+                                  [0, "{0.4000 * (100 - hcb.pos)}"],
+                                  [100, "{0.4000 * (100 - hcb.pos)}"],
                                   [
                                     100,
-                                    {
-                                      "expr": "0.4000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)"
-                                    }
+                                    "{0.4000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)}"
                                   ],
-                                  [
-                                    0,
-                                    {
-                                      "expr": "0.4000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)"
-                                    }
-                                  ]
+                                  [0, "{0.4000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)}"]
                                 ],
                                 "style": { "fill-color": "bg", "opacity": 40 }
                               },
@@ -449,20 +407,13 @@
                                 "height": "100%",
                                 "at": [50, 50],
                                 "points": [
-                                  [0, { "expr": "0.6000 * (100 - hcb.pos)" }],
-                                  [100, { "expr": "0.6000 * (100 - hcb.pos)" }],
+                                  [0, "{0.6000 * (100 - hcb.pos)}"],
+                                  [100, "{0.6000 * (100 - hcb.pos)}"],
                                   [
                                     100,
-                                    {
-                                      "expr": "0.6000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)"
-                                    }
+                                    "{0.6000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)}"
                                   ],
-                                  [
-                                    0,
-                                    {
-                                      "expr": "0.6000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)"
-                                    }
-                                  ]
+                                  [0, "{0.6000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)}"]
                                 ],
                                 "style": { "fill-color": "bg", "opacity": 40 }
                               },
@@ -472,20 +423,13 @@
                                 "height": "100%",
                                 "at": [50, 50],
                                 "points": [
-                                  [0, { "expr": "0.8000 * (100 - hcb.pos)" }],
-                                  [100, { "expr": "0.8000 * (100 - hcb.pos)" }],
+                                  [0, "{0.8000 * (100 - hcb.pos)}"],
+                                  [100, "{0.8000 * (100 - hcb.pos)}"],
                                   [
                                     100,
-                                    {
-                                      "expr": "0.8000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)"
-                                    }
+                                    "{0.8000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)}"
                                   ],
-                                  [
-                                    0,
-                                    {
-                                      "expr": "0.8000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)"
-                                    }
-                                  ]
+                                  [0, "{0.8000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)}"]
                                 ],
                                 "style": { "fill-color": "bg", "opacity": 40 }
                               }
@@ -515,7 +459,7 @@
                                 "children": [
                                   {
                                     "type": "label",
-                                    "text": { "$": "hcb.pos", "step": 1 },
+                                    "text": "{fixed(hcb.pos, 0)}",
                                     "style": { "font": "numeral", "color": "fg" }
                                   },
                                   {

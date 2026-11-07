@@ -8,7 +8,7 @@
     "hi": 100,
     "step": 1,
     "unit": "%",
-    "lit": { "expr": "v > 0" },
+    "lit": "{v > 0}",
     "tone": "heat"
   },
   "root": {
@@ -62,8 +62,8 @@
             "type": "row",
             "class": "key",
             "id": "power",
-            "on": { "tap": { "set": { "on": { "expr": "1 - on" } }, "emit": "toggle" } },
-            "checked": { "expr": "on" },
+            "on": { "tap": { "set": { "on": "{1 - on}" }, "emit": "toggle" } },
+            "checked": "{on}",
             "children": [{ "type": "image", "src": "mdi:power", "alt": "power", "tint": "fg" }]
           }
         ],
@@ -101,14 +101,14 @@
                   {
                     "type": "box",
                     "height": "fill",
-                    "width": { "expr": "(v - lo) * 100 / (hi - lo) * 1%" },
+                    "width": "{(v - lo) * 100 / (hi - lo) * 1%}",
                     "style": { "border-radius": "1mm", "background-color": { "param": "tone" } }
                   },
                   {
                     "type": "box",
                     "width": "1.5mm",
                     "height": "fill",
-                    "at": { "x": { "expr": "(v - lo) * 100 / (hi - lo)" }, "y": 50 },
+                    "at": { "x": "{(v - lo) * 100 / (hi - lo)}", "y": 50 },
                     "style": {
                       "while": [{ "state": "dragging", "background-color": "accent" }],
                       "background-color": "fg",
@@ -212,7 +212,7 @@
                     "type": "box",
                     "width": "1.5mm",
                     "height": "fill",
-                    "at": { "x": { "expr": "(hue - 0) * 100 / (360 - 0)" }, "y": 50 },
+                    "at": { "x": "{(hue - 0) * 100 / (360 - 0)}", "y": 50 },
                     "style": {
                       "while": [{ "state": "dragging", "background-color": "accent" }],
                       "background-color": "fg",
@@ -259,7 +259,7 @@
                     "type": "box",
                     "width": "1.5mm",
                     "height": "fill",
-                    "at": { "x": { "expr": "(k - 2200) * 100 / (6500 - 2200)" }, "y": 50 },
+                    "at": { "x": "{(k - 2200) * 100 / (6500 - 2200)}", "y": 50 },
                     "style": {
                       "while": [{ "state": "dragging", "background-color": "accent" }],
                       "background-color": "fg",

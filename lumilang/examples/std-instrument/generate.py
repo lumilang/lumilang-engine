@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main, tidy  # noqa: E402
+from _values import calc, pick, read  # noqa: E402
 
 SETPOINT = {"$": "sp", "min": 10, "max": 30}
 SWEEP = {"from": 135, "to": 45}
@@ -38,7 +39,7 @@ def ring_box(size, style, at=None):
 def copied_bezel():
     """Recipe 6 as the cookbook wrote it: case and knurl."""
     wedge = {"type": "polygon", "class": "sb", "points": [[50, 50], [49.4, 3.4], [50.6, 3.4]],
-             "rotate": {"expr": "(k*16+i)*11.25"}}
+             "rotate": calc("(k*16+i)*11.25")}
     case = {"type": "shapes", "id": "case", **CENTRE, "children": [
         ring_box(None, ramp(BEZEL["steel_top"], BEZEL["steel_bottom"])),
         ring_box("97%", ramp(BEZEL["bevel_top"], BEZEL["bevel_bottom"])),
@@ -65,7 +66,7 @@ def copied_line(node_id, at, shape, color, width, opacity=None):
 
 def copied_dome():
     """Recipe 8 as the cookbook wrote it."""
-    rings = ring_box({"expr": "(34 - i * 4) * 1%"}, {"border-color": DOME["rings"], "border-width": 1, "opacity": 5})
+    rings = ring_box(calc("(34 - i * 4) * 1%"), {"border-color": DOME["rings"], "border-width": 1, "opacity": 5})
     return {"type": "shapes", "id": "dome", **CENTRE, "children": [
         ring_box("39%", {"background-color": "#000000", "opacity": 45}, [50.4, 51.6]),
         ring_box("38%", ramp(DOME["steel_top"], DOME["steel_bottom"])),
@@ -89,18 +90,18 @@ def face(bezel, batons, lance, dome):
                      "angle": {"set": "sp", "min": 10, "max": 30, "step": 0.5, "min-angle": 135, "max-angle": 45}},
             "on": {"drag-end": "climate.setpoint"}}
     pip = {"type": "box", "id": "now_pip", "width": "0.9mm", "height": "0.9mm",
-           "at": {"radius": 46.6, "angle": {"expr": "135 + clamp(cur - 10, 0, 20) * 13.5"}},
+           "at": {"radius": 46.6, "angle": calc("135 + clamp(cur - 10, 0, 20) * 13.5")},
            "style": {"background-color": "#ece8df", "border-radius": "60mm"}}
     hero = {"type": "col", "id": "hero", "width": "36%", "height": "36%", "at": [50, 50],
             "align": "center", "justify": "center", "gap": 0,
-            "on": {"tap": {"set": {"mode": {"expr": "1 - mode"}}, "emit": "climate.mode"}},
+            "on": {"tap": {"set": {"mode": calc("1 - mode")}, "emit": "climate.mode"}},
             "style": {"border-radius": "60mm", "while": [{"state": "pressed", "background-color": "#2b2e33"}]},
             "children": [
                 {"type": "label", "id": "mode_txt", "style": {"font": "caption", "color": "#ff9a6b", "text-align": "center"},
-                 "text": {"$": "mode", "eq": 1, "then": "ECO", "else": "HEATING"}},
+                 "text": pick(read("mode", eq=1), "ECO", "HEATING")},
                 {"type": "label", "id": "sp_txt", "style": {"font": "numeral", "color": "#ece8df", "text-align": "center"},
                  "text": {**SETPOINT, "step": 0.5}},
-                {"type": "label", "id": "cur_txt", "class": "cap", "text": {"$": "cur_txt"}},
+                {"type": "label", "id": "cur_txt", "class": "cap", "text": read("cur_txt")},
             ]}
     room = {"type": "label", "id": "room", "at": [50, 90], "class": "cap", "text": "LIVING ROOM"}
     children = [*bezel, arc, minor, *batons, *lance, *numbers, dial, pip, dome, hero, room]

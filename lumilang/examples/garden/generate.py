@@ -14,6 +14,7 @@ import _common  # noqa: E402
 import _room  # noqa: E402
 import _scenery as sc  # noqa: E402
 from _scenery import canvas, line, poly, rect, rep  # noqa: E402
+from _values import calc, pick, read  # noqa: E402
 
 SUN, CLOUD, RAIN, LAMP = "sun.up", "cloud", "rain", "lamp.on"
 ZONES = ("z1", "z2", "z3")                     # node ids: the valve each bed stands for
@@ -71,8 +72,8 @@ CLASSES = {
 
 def sky():
     """Sky bands, stars and clouds by cover over the whole panel; the sun or moon in its own group."""
-    bird = line([(0, 0), (50, 70), (100, 0)], "bird", width="3%", height="2%", hidden={"expr": f"{SUN} == 0 ? 1 : {RAIN}"},
-                at=[{"expr": "57 + i * 5"}, {"expr": "9 + i * 3"}])
+    bird = line([(0, 0), (50, 70), (100, 0)], "bird", width="3%", height="2%", hidden=calc(f"{SUN} == 0 ? 1 : {RAIN}"),
+                at=[calc("57 + i * 5"), calc("9 + i * 3")])
     return [canvas([*sc.sky(SUN), sc.stars(SUN, 8), sc.clouds(CLOUD, RAIN, SUN, [(24, 12), (52, 7), (36, 22)]),
                     rep(2, bird)]),
             sc.sun_moon(SUN, (74, 20), f"100 - {CLOUD}", hide_sun=f"{RAIN} == 1")]
@@ -81,7 +82,7 @@ def sky():
 def land():
     """Hills, lawn, fence, a tree and the house's corner, each with its own night; night over the lawn."""
     # boxes, not polygons: a polygon holds its own points, and twelve of them cost kilobytes
-    picket = rect(0, 48, 3, 58, sc.day(SUN, "fence", "fence_n"), at=[{"expr": "i * 6.25 + 3"}, 53])
+    picket = rect(0, 48, 3, 58, sc.day(SUN, "fence", "fence_n"), at=[calc("i * 6.25 + 3"), 53])
     crown = sc.day(SUN, "crown", "crown_n")
     return canvas([
         sc.hill(FAR, 50, SUN, "hill_far"),
@@ -100,9 +101,9 @@ def land():
 def rain():
     """Rain from the sensor: short streaks from the lowest cloud's base down over the hills, every 250 ms."""
     streak = line([(100, 0), (0, 100)], "drop", width="2%", height="22%",
-                  at=[{"expr": "i * 10 + 5"}, {"expr": "(i * 37 + ph * 11) % 100"}])
+                  at=[calc("i * 10 + 5"), calc("(i * 37 + ph * 11) % 100")])
     return canvas([rep(10, streak)], at=(50, 37), h="20%", binding={"ph": sc.beat(f"{RAIN} == 1", 250)},
-                  hidden={"$": RAIN, "eq": 0})
+                  hidden=read(RAIN, eq=0))
 
 
 def of_bed(b, key):
@@ -115,20 +116,18 @@ def beds():
     five plants each that droop when it is dry, the sprinklers' risers between two plants, the front planks."""
     x = "20 + i * 30"
     wet = {z: f"w{z[1]}" for z in ZONES}   # a bed's soil: 0 dry, 1 damp, 2 wet, one named value per bed
-    soil = {"expr": f"{of_bed('i', wet)} == 0", "then": "dry",
-            "else": {"expr": f"{of_bed('i', wet)} == 2", "then": "wet", "else": "damp"}}
+    soil = pick(calc(f"{of_bed('i', wet)} == 0"), "dry", pick(calc(f"{of_bed('i', wet)} == 2"), "wet", "damp"))
     dry = f"{of_bed('floor(i / 5)', wet)} == 0"
     px = "i % 5 * 4 + floor(i / 5) * 30 + 12"
-    stem = {"type": "box", "class": "stem", "at": [{"expr": px}, {"expr": f"{dry} ? 45 : 37.5"}],
-            "height": {"expr": f"{dry} ? 10% : 25%"}}
-    head = {"type": "box", "class": ["head", {"expr": dry, "then": "wilted", "else": {
-                "expr": "i < 5", "then": "rose", "else": {"expr": "i < 10", "then": "herb", "else": "veg"}}}],
-            "at": [{"expr": px}, {"expr": f"{dry} ? 40 : 25"}]}
-    return canvas([rep(3, rect(0, 45, 22, 58, soil, at=[{"expr": x}, 51])), rep(15, stem, head),
-                   rep(3, rect(0, 37, 1, 52, "riser", at=[{"expr": f"{x} + 2"}, 45])),
-                   rep(3, rect(0, 52, 24, 80, sc.day(SUN, "plank", "plank_n"), at=[{"expr": x}, 66]))],
+    stem = {"type": "box", "class": "stem", "at": [calc(px), calc(f"{dry} ? 45 : 37.5")],
+            "height": calc(f"{dry} ? 10% : 25%")}
+    head = {"type": "box", "class": ["head", pick(calc(dry), "wilted", pick(calc("i < 5"), "rose", pick(calc("i < 10"), "herb", "veg")))],
+            "at": [calc(px), calc(f"{dry} ? 40 : 25")]}
+    return canvas([rep(3, rect(0, 45, 22, 58, soil, at=[calc(x), 51])), rep(15, stem, head),
+                   rep(3, rect(0, 37, 1, 52, "riser", at=[calc(f"{x} + 2"), 45])),
+                   rep(3, rect(0, 52, 24, 80, sc.day(SUN, "plank", "plank_n"), at=[calc(x), 66]))],
                   at=(50, 80), h="40%",
-                  binding={wet[z]: {"expr": f"{MOIST[z]} < 30 ? 0 : {MOIST[z]} > 65 ? 2 : 1"} for z in ZONES})
+                  binding={wet[z]: calc(f"{MOIST[z]} < 30 ? 0 : {MOIST[z]} > 65 ? 2 : 1") for z in ZONES})
 
 
 def sprays():
@@ -136,17 +135,17 @@ def sprays():
     b = "floor(i / 5)"
     # every other of ten slots, one slot on per beat: five drops over five fixed slots would only trade places
     t = "((ph + i % 5 * 2) % 10 + 0.5) / 10"
-    drop = {"type": "box", "class": "spray", "hidden": {"expr": f"{of_bed(b, ON)} == 0"},
-            "at": [{"expr": f"10 + {b} * 30 + 24 * {t}"}, {"expr": f"100 - 360 * {t} * (1 - {t})"}]}
+    drop = {"type": "box", "class": "spray", "hidden": calc(f"{of_bed(b, ON)} == 0"),
+            "at": [calc(f"10 + {b} * 30 + 24 * {t}"), calc(f"100 - 360 * {t} * (1 - {t})")]}
     on = " + ".join(ON[z] for z in ZONES)
     return canvas([rep(15, drop)], at=(50, 66), h="18%", binding={"ph": sc.beat(f"{on} > 0", 200)},
-                  hidden={"expr": f"{on} == 0"})
+                  hidden=calc(f"{on} == 0"))
 
 
 def zone(z):
     """A bed's target and its reading; a round panel keeps the drawing of the middle one but not its target."""
     target = {"type": "box", "id": z, "class": "hit", "at": [BED_X[z], 80], "width": "24%", "height": "22%",
-              **FINGER, "checked": {"$": ON[z], "eq": 1}, "on": {"tap": VERB["zone"]}}
+              **FINGER, "checked": read(ON[z], eq=1), "on": {"tap": VERB["zone"]}}
     reading = {"type": "row", "at": [BED_X[z], 96], "width": "hug", "height": "hug", "gap": "0.6mm", "when": COMPACT_HIDES,
                "children": [{"type": "label", "class": "name", "text": NAME[z]},
                             {"type": "label", "class": "reading", "text": {"$": MOIST[z], "min": 0, "max": 100, "step": 1}},
@@ -163,15 +162,15 @@ def garden():
 
 def lamp():
     """The garden lamp behind the beds, its lantern lit and a pool of light round it while on; and its target."""
-    off = {"$": LAMP, "eq": 0}
+    off = read(LAMP, eq=0)
     body = canvas([
         rect(80, 30, 100, 60, "pool", hidden=off), rect(84, 70, 100, 80, "pool", hidden=off),
         line([(92, 42), (92, 76)], "post"),
         poly([(89, 36), (95, 36), (92, 33)], "roof"),
-        rect(90, 36, 94, 43, {"$": LAMP, "eq": 1, "then": "lantern_on", "else": "lantern_off"}),
+        rect(90, 36, 94, 43, pick(read(LAMP, eq=1), "lantern_on", "lantern_off")),
     ], when=ROUND_HIDES)
     hit = {"type": "box", "id": "lamp", "class": "hit", "at": [92, 57], "width": "7%", "height": "44%", **FINGER,
-           "checked": {"$": LAMP, "eq": 1}, "on": {"tap": VERB[LAMP]}, "when": ROUND_HIDES}
+           "checked": read(LAMP, eq=1), "on": {"tap": VERB[LAMP]}, "when": ROUND_HIDES}
     return [body, hit]
 
 

@@ -16,6 +16,8 @@ import argparse
 import json
 import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+from lumilangvalues import calc, read  # noqa: E402
 
 OUT = Path(__file__).resolve().parent / "regress"
 BOX = b'{"lumilang":1,"id":"t","root":{"type":"box","width":"fill","height":"fill","children":['
@@ -43,7 +45,8 @@ def numbers(literal):
 
 
 def expression(source):
-    return json.dumps(doc([{"type": "box", "height": "10mm", "width": {"expr": source}}])).encode()
+    """`source` in a brace as written: calc() would tidy away the spaces, the cut and the letters the case is about."""
+    return json.dumps(doc([{"type": "box", "height": "10mm", "width": "{%s}" % source}]), ensure_ascii=False).encode()
 
 
 def repeat(count):
@@ -119,13 +122,13 @@ def cases():
     for name, literal in (("256", b"256"), ("1e9", b"1000000000"), ("-1", b"-1"), ("1.5", b"1.5"), ("string", b'"16"'),
                     ("null", b"null"), ("true", b"true"), ("array", b"[16]"), ("object", b"{}")):
         found[f"repeat-count-{name}"] = (repeat(literal), None)
-    each = bound({"type": "repeat", "each": {"$": "items"}, "children": [{"type": "label", "text": {"$": ".n"}}]})
+    each = bound({"type": "repeat", "each": {"$": "items"}, "children": [{"type": "label", "text": read(".n")}]})
     found["repeat-each-1000"] = (each, json.dumps({"items": [{"n": index} for index in range(1000)]}).encode())
-    reads = bound({"type": "label", "text": {"$": "a"}})
+    reads = bound({"type": "label", "text": read("a")})
     found["state-depth-40"] = (reads, b'{"a":' + b"[" * 40 + b"]" * 40 + b"}")
     found["state-utf8"] = (reads, b'{"a":"\xff\xfe"}')
-    found["state-1e308"] = (bound({"type": "label", "text": {"$": "a"}},
-                              {"type": "box", "width": {"$": "a"}, "height": {"expr": "a * a"}}), b'{"a":1e308}')
+    found["state-1e308"] = (bound({"type": "label", "text": read("a")},
+                              {"type": "box", "width": read("a"), "height": calc("a * a")}), b'{"a":1e308}')
     # Valid documents lumilangcheck accepts at the edge of a board's budget, whose round boxes' draw outgrew the fixed
     # pool reserve and halted the board in LV_ASSERT_MALLOC (#3358): one circle or sixteen at 90% of the board's short
     # side, and N small boxes.

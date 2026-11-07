@@ -16,6 +16,7 @@ import _common  # noqa: E402
 import _room  # noqa: E402
 from _scenery import line, poly, rect  # noqa: E402
 from _room import BRIGHTNESS, CEILING, DAYLIGHT, FINGER, LAMP, ON, PAINT, POSITION, TV, VERB, canvas, lit  # noqa: E402
+from _values import calc, pick, read  # noqa: E402
 
 FLOOR = 76                 # the skirting's line, percent of the panel's height
 WX, WY = 23, 41            # the window's centre
@@ -52,12 +53,12 @@ CLASSES = {
 
 def sized(x, y, w, h, **kw):
     """A box whose place `y` and height `h` are expressions: it follows what they read."""
-    return {"type": "box", "at": [x, {"expr": y}], "width": w, "height": {"expr": h}, **kw}
+    return {"type": "box", "at": [x, calc(y)], "width": w, "height": calc(h), **kw}
 
 
 def glow(cx, cy, off, **size):
     """A pool of light: a translucent ellipse, gone while `off` holds."""
-    return {"type": "box", "class": "glow", "at": [cx, cy], **size, "hidden": {"expr": off}}
+    return {"type": "box", "class": "glow", "at": [cx, cy], **size, "hidden": calc(off)}
 
 
 def halo(cx, cy, d, off):
@@ -83,7 +84,7 @@ def room():
         rect(0, FLOOR - 1, 100, FLOOR + 1, "wood"),
         # the sun through the blind, as deep as the blind is open, by day only
         sized(WX, f"{FLOOR + 1} + open * 0.08", "26%", "open * 0.16%", style=BEAM,
-              hidden={"expr": f"min({DAYLIGHT}, open - 3) <= 0"}),
+              hidden=calc(f"min({DAYLIGHT}, open - 3) <= 0")),
         rect(WX - 15, 60, WX + 15, 63, "wood"),
         rect(PX - 19, 86, PX + 19, 97, style={"background-color": "surface-3", "border-radius": 256}),
         rect(46, 57, 74, 70, "sofa"),
@@ -94,7 +95,7 @@ def room():
         rect(PX - 8, 80, PX + 8, 82, "wood"),
         line([(PX - 6, 82), (PX - 6, 89)], "wire"),
         line([(PX + 6, 82), (PX + 6, 89)], "wire"),
-        glow(PX, 90, ceiling_off, width={"expr": f"38% * {k}"}, height="10%"),
+        glow(PX, 90, ceiling_off, width=calc(f"38% * {k}"), height="10%"),
         # brighter is more rings: a ring for each third of the range
         *(halo(PX, PY + 2, d, f"min({ON[CEILING]}, b - {t}) <= 0") for d, t in ((66, 67), (46, 34), (28, 0))),
         *(halo(LX, 46, d, lamp_off) for d in (40, 24)),
@@ -115,33 +116,33 @@ def room():
 def window():
     """The window and its blind, drawn; the rail follows `blind.position`, eased when the server moves it."""
     edge = "8 + (100 - open) * 0.82"   # the rail's y in the frame, 8 (open) to 90 (closed)
-    seam = line([(0, 50), (100, 50)], "seam", width="84%", height="4%", at=[50, {"expr": "8 + (i + 1) * 82 / 9"}],
-                hidden={"expr": f"8 + (i + 1) * 82 / 9 > {edge} - 3"})
+    seam = line([(0, 50), (100, 50)], "seam", width="84%", height="4%", at=[50, calc("8 + (i + 1) * 82 / 9")],
+                hidden=calc(f"8 + (i + 1) * 82 / 9 > {edge} - 3"))
     seams = dict(type="repeat", count=8, children=[seam])
     return {"type": "shapes", "id": "window", "at": [WX, WY], "width": "26%", "height": "38%", "children": [
         rect(0, 0, 100, 100, "wood"),
-        rect(8, 8, 92, 90, {"$": DAYLIGHT, "eq": 1, "then": "day", "else": "night"}),
-        {"type": "box", "class": {"$": DAYLIGHT, "eq": 1, "then": "sun", "else": "moon"}, "at": [72, 40]},
+        rect(8, 8, 92, 90, pick(read(DAYLIGHT, eq=1), "day", "night")),
+        {"type": "box", "class": pick(read(DAYLIGHT, eq=1), "sun", "moon"), "at": [72, 40]},
         line([(50, 8), (50, 90)], "frame"),
         line([(8, 49), (92, 49)], "frame"),
         sized(50, "8 + (100 - open) * 0.41", "84%", "(100 - open) * 0.82%", style=FABRIC),
         seams,
         rect(4, 3, 96, 10, "wood"),
-        {"type": "box", "class": "wood", "at": [50, {"expr": edge}], "width": "88%", "height": "3%"},
+        {"type": "box", "class": "wood", "at": [50, calc(edge)], "width": "88%", "height": "3%"},
     ], "binding": OPEN}
 
 
 def controls():
     """The targets, over what they operate: a drag on the glass moves the blind's edge as far as the finger (the drag
     is as tall as the rail's travel) and a hold toggles it; the pendant toggles and the light under it dims."""
-    lights = [target(key, x, y, w, h, checked={"$": ON[key], "eq": 1}, on={"tap": VERB[key]}, **more)
+    lights = [target(key, x, y, w, h, checked=read(ON[key], eq=1), on={"tap": VERB[key]}, **more)
               for key, x, y, w, h, more in ((CEILING, PX, PY, 16, 18, {}), (LAMP, LX, 60, 8, 38, {"when": ROUND_HIDES}))]
     return [_room.blind(WX, WY, "22%", "31%"), _room.dimmer(PX, 50), *lights]
 
 
 def television():
     """Wall-mounted over its console; the screen shows a picture while playing, a play mark while not."""
-    stopped = {"$": ON[TV], "eq": 0}
+    stopped = read(ON[TV], eq=0)
     body = canvas([
         rect(0, 0, 100, 46, style={"background-color": "bg", "border-radius": "0.8mm", "border-width": 1,
                                   "border-color": "outline"}),
@@ -149,12 +150,12 @@ def television():
                                  "gradient-direction": "to-bottom"}, hidden=stopped),
         poly([(10, 40), (38, 18), (62, 40)], style={"fill-color": "accent-container"}, hidden=stopped),
         poly([(40, 40), (68, 14), (92, 40)], style={"fill-color": "on-accent-container"}, hidden=stopped),
-        poly([(41, 18), (61, 23), (41, 28)], style={"fill-color": "muted"}, hidden={"$": ON[TV], "eq": 1}),
+        poly([(41, 18), (61, 23), (41, 28)], style={"fill-color": "muted"}, hidden=read(ON[TV], eq=1)),
         rect(46, 46, 54, 62, "wood"),
         rect(0, 62, 100, 100, "wood"),
         line([(50, 66), (50, 96)], "seam"),
     ])
-    return target(TV, 94, 57, 10, 38, checked={"$": ON[TV], "eq": 1}, on={"tap": VERB[TV]}, when=COMPACT_HIDES,
+    return target(TV, 94, 57, 10, 38, checked=read(ON[TV], eq=1), on={"tap": VERB[TV]}, when=COMPACT_HIDES,
                   children=[body])
 
 

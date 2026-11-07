@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
+import _values as fv  # noqa: E402
 
 PRESSED = {"background-color": "surface-3", "state": "pressed"}
 
@@ -41,7 +42,7 @@ def key(id_, verb, *children, **extra):
 def toggle(id_, k, *children, **extra):
     """A key whose tap flips `k` on the panel itself and reports the new value."""
     node = key(id_, f"anim.{k}", *children, **extra)
-    node["on"]["tap"]["set"] = {k: {"expr": f"1 - {k}"}}
+    node["on"]["tap"]["set"] = {k: fv.calc(f"1 - {k}")}
     return node
 
 
@@ -61,7 +62,7 @@ def switch():
             "at": {"x": {"expr": "sw * 50 + 25", "ease": {"duration": 200}}, "y": 50},
             "style": {"background-color": "fg", "border-radius": "1.9mm"}}
     # 9 mm: the key inside a 240 px round face's single column is 11 mm wide.
-    pill = {"type": "box", "width": "9mm", "height": "5mm", "checked": {"expr": "sw"},
+    pill = {"type": "box", "width": "9mm", "height": "5mm", "checked": fv.calc("sw"),
             "style": {"border-radius": "2.5mm", "background-color": "surface-3"},
             "while": [{"state": "checked", "background-color": "accent", "duration": 200}],
             "children": [knob]}
@@ -73,32 +74,30 @@ def layering():
     return card("Layers", {
         "type": "row", "id": "layers", "class": "key",
         "style": {"border-color": "surface-2", "border-width": "0.5mm"},
-        "on": {"tap": {"set": {"n": {"expr": "(n + 1) % 5"}}, "emit": "anim.n"}},
-        "while": [{"expr": "n % 2 == 1", "background-color": "accent-container"},
-                  {"expr": "n >= 3", "border-color": "warn"}, PRESSED],
-        "children": [{"type": "label", "text": {"$": "n"}}]})
+        "on": {"tap": {"set": {"n": fv.calc("(n + 1) % 5")}, "emit": "anim.n"}},
+        "while": [{"state": fv.calc("n % 2 == 1"), "background-color": "accent-container"},
+                  {"state": fv.calc("n >= 3"), "border-color": "warn"}, PRESSED],
+        "children": [{"type": "label", "text": fv.read("n")}]})
 
 
 def pulse():
     # repeat -1 alternates by default: there and back for as long as it holds.
     return card("Pulse", toggle("pulse", "alarm", icon("mdi:bell-ring", "alarm"), **{"while": [
-        {"$": "alarm", "repeat": -1, "duration": 600, "background-color": "danger", "background-opacity": 40},
+        {"state": fv.read("alarm"), "repeat": -1, "duration": 600, "background-color": "danger", "background-opacity": 40},
         PRESSED]}))
 
 
 def spin():
     # alternate false: a quarter turn again and again, one way, 1000 ms a turn; the four-bladed fan looks the same each time.
     return card("Spin", toggle("spin", "fan", icon("mdi:fan", "fan", **{"while": [
-        {"$": "fan", "rotate": {"from": 0, "to": 90}, "duration": 250,
-         "timing-function": "linear", "repeat": -1, "alternate": False}]})))
+        {"state": fv.read("fan"), "rotate": {"from": 0, "to": 90}, "duration": 250, "timing-function": "linear", "repeat": -1, "alternate": False}]})))
 
 
 def counted():
     # Three passes, then it holds at `to`; the tap that drops `held` runs it back.
     return card("Hold", toggle("held", "held", {"type": "label", "reserve": "Held",
-                                                 "text": {"$": "held", "then": "Held", "else": "Rest"}},
-                               **{"while": [{"$": "held", "background-color": "ok", "repeat": 3,
-                                             "duration": 300}, PRESSED]}))
+                                                 "text": fv.pick(fv.read("held"), "Held", "Rest")},
+                               **{"while": [{"state": fv.read("held"), "background-color": "ok", "repeat": 3, "duration": 300}, PRESSED]}))
 
 
 def change():
@@ -128,14 +127,14 @@ def change():
 def timing():
     # One entry, two timings: the icon's scale snaps while its tint fades.
     return card("Timing", toggle("timing", "big", icon("mdi:lightbulb", "bulb", tint="muted", **{"while": [
-        {"$": "big", "scale": {"to": 120, "duration": 0}, "tint": {"to": "light", "duration": 600}}]})))
+        {"state": fv.read("big"), "scale": {"to": 120, "duration": 0}, "tint": {"to": "light", "duration": 600}}]})))
 
 
 def pick():
     # A picked icon and word fade out, swap at the midpoint and fade back in.
     return card("Pick", toggle(
-        "pick", "lock", icon({"$": "lock", "then": "mdi:lock", "else": "mdi:lock-open-variant"}, "lock"),
-        {"type": "label", "text": {"$": "lock", "then": "Locked", "else": "Open"}, "reserve": "Locked"}))
+        "pick", "lock", icon(fv.pick(fv.read("lock"), "mdi:lock", "mdi:lock-open-variant"), "lock"),
+        {"type": "label", "text": fv.pick(fv.read("lock"), "Locked", "Open"), "reserve": "Locked"}))
 
 
 def build_doc():

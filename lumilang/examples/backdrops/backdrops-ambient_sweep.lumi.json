@@ -41,12 +41,7 @@
         "padding": 0,
         "children": [
           { "type": "label", "text": "Living room", "at": [50, 34], "style": { "color": "muted" } },
-          {
-            "type": "label",
-            "text": { "$": "living" },
-            "at": [50, 68],
-            "style": { "color": "fg" }
-          }
+          { "type": "label", "text": "{living}", "at": [50, 68], "style": { "color": "fg" } }
         ]
       },
       {
@@ -58,7 +53,7 @@
           {
             "type": "line",
             "points": [[50, 50], [50, 10]],
-            "rotate": { "expr": "(g.uptime + 0) % 3000 / 3000 * 360" },
+            "rotate": "{(g.uptime + 0) % 3000 / 3000 * 360}",
             "style": { "stroke-color": "accent", "stroke-width": "1.4mm", "opacity": 35 }
           }
         ],

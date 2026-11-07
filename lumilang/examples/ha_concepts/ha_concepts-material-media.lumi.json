@@ -113,13 +113,13 @@
                                 "children": [
                                   {
                                     "type": "label",
-                                    "text": { "$": "pla.title" },
+                                    "text": "{pla.title}",
                                     "style": { "font": "title", "color": "fg" },
                                     "width": "fill"
                                   },
                                   {
                                     "type": "label",
-                                    "text": { "$": "pla.artist" },
+                                    "text": "{pla.artist}",
                                     "style": { "font": "label", "color": "fg" },
                                     "width": "fill"
                                   },
@@ -136,8 +136,8 @@
                                       {
                                         "type": "box",
                                         "height": "100%",
-                                        "width": { "expr": "pla.pos * 1%" },
-                                        "at": { "x": { "expr": "pla.pos / 2" }, "y": 50 },
+                                        "width": "{pla.pos * 1%}",
+                                        "at": { "x": "{pla.pos / 2}", "y": 50 },
                                         "style": {
                                           "background-color": "accent",
                                           "border-radius": "0.6mm"
@@ -178,10 +178,10 @@
                                 "class": "m_fab",
                                 "width": "13mm",
                                 "height": "9.5mm",
-                                "checked": { "$": "pla.playing", "eq": 1 },
+                                "checked": "{pla.playing == 1}",
                                 "on": {
                                   "tap": {
-                                    "set": { "pla.playing": { "expr": "1 - pla.playing" } },
+                                    "set": { "pla.playing": "{1 - pla.playing}" },
                                     "emit": "pla.play_pause"
                                   }
                                 },
@@ -220,7 +220,7 @@
                                   "border-radius": "3mm",
                                   "clip": true,
                                   "while": [
-                                    { "$": "pla.vheld", "eq": 1, "border-radius": "1.5mm" }
+                                    { "state": "{pla.vheld == 1}", "border-radius": "1.5mm" }
                                   ]
                                 },
                                 "drag": {
@@ -236,8 +236,8 @@
                                     "at": [50, 50],
                                     "points": [
                                       [0, 0],
-                                      [{ "expr": "pla.vol" }, 0],
-                                      [{ "expr": "pla.vol" }, 100],
+                                      ["{pla.vol}", 0],
+                                      ["{pla.vol}", 100],
                                       [0, 100]
                                     ],
                                     "style": { "fill-color": "accent-container" }
@@ -260,12 +260,12 @@
                                       { "type": "spacer" },
                                       {
                                         "type": "label",
-                                        "text": { "$": "pla.vol", "step": 1 },
+                                        "text": "{fixed(pla.vol, 0)}",
                                         "style": {
                                           "font": "label",
                                           "color": "on-accent-container"
                                         },
-                                        "hidden": { "$": "pla.vheld", "ne": 1 }
+                                        "hidden": "{pla.vheld != 1}"
                                       }
                                     ]
                                   }
@@ -323,13 +323,13 @@
                                 "children": [
                                   {
                                     "type": "label",
-                                    "text": { "$": "plb.title" },
+                                    "text": "{plb.title}",
                                     "style": { "font": "title", "color": "fg" },
                                     "width": "fill"
                                   },
                                   {
                                     "type": "label",
-                                    "text": { "$": "plb.artist" },
+                                    "text": "{plb.artist}",
                                     "style": { "font": "label", "color": "fg" },
                                     "width": "fill"
                                   },
@@ -346,8 +346,8 @@
                                       {
                                         "type": "box",
                                         "height": "100%",
-                                        "width": { "expr": "plb.pos * 1%" },
-                                        "at": { "x": { "expr": "plb.pos / 2" }, "y": 50 },
+                                        "width": "{plb.pos * 1%}",
+                                        "at": { "x": "{plb.pos / 2}", "y": 50 },
                                         "style": {
                                           "background-color": "accent",
                                           "border-radius": "0.6mm"
@@ -388,10 +388,10 @@
                                 "class": "m_fab",
                                 "width": "13mm",
                                 "height": "9.5mm",
-                                "checked": { "$": "plb.playing", "eq": 1 },
+                                "checked": "{plb.playing == 1}",
                                 "on": {
                                   "tap": {
-                                    "set": { "plb.playing": { "expr": "1 - plb.playing" } },
+                                    "set": { "plb.playing": "{1 - plb.playing}" },
                                     "emit": "plb.play_pause"
                                   }
                                 },
@@ -430,7 +430,7 @@
                                   "border-radius": "3mm",
                                   "clip": true,
                                   "while": [
-                                    { "$": "plb.vheld", "eq": 1, "border-radius": "1.5mm" }
+                                    { "state": "{plb.vheld == 1}", "border-radius": "1.5mm" }
                                   ]
                                 },
                                 "drag": {
@@ -446,8 +446,8 @@
                                     "at": [50, 50],
                                     "points": [
                                       [0, 0],
-                                      [{ "expr": "plb.vol" }, 0],
-                                      [{ "expr": "plb.vol" }, 100],
+                                      ["{plb.vol}", 0],
+                                      ["{plb.vol}", 100],
                                       [0, 100]
                                     ],
                                     "style": { "fill-color": "accent-container" }
@@ -470,12 +470,12 @@
                                       { "type": "spacer" },
                                       {
                                         "type": "label",
-                                        "text": { "$": "plb.vol", "step": 1 },
+                                        "text": "{fixed(plb.vol, 0)}",
                                         "style": {
                                           "font": "label",
                                           "color": "on-accent-container"
                                         },
-                                        "hidden": { "$": "plb.vheld", "ne": 1 }
+                                        "hidden": "{plb.vheld != 1}"
                                       }
                                     ]
                                   }
@@ -539,13 +539,13 @@
                                 "children": [
                                   {
                                     "type": "label",
-                                    "text": { "$": "plc.title" },
+                                    "text": "{plc.title}",
                                     "style": { "font": "title", "color": "fg" },
                                     "width": "fill"
                                   },
                                   {
                                     "type": "label",
-                                    "text": { "$": "plc.artist" },
+                                    "text": "{plc.artist}",
                                     "style": { "font": "label", "color": "fg" },
                                     "width": "fill"
                                   },
@@ -562,8 +562,8 @@
                                       {
                                         "type": "box",
                                         "height": "100%",
-                                        "width": { "expr": "plc.pos * 1%" },
-                                        "at": { "x": { "expr": "plc.pos / 2" }, "y": 50 },
+                                        "width": "{plc.pos * 1%}",
+                                        "at": { "x": "{plc.pos / 2}", "y": 50 },
                                         "style": {
                                           "background-color": "accent",
                                           "border-radius": "0.6mm"
@@ -604,10 +604,10 @@
                                 "class": "m_fab",
                                 "width": "13mm",
                                 "height": "9.5mm",
-                                "checked": { "$": "plc.playing", "eq": 1 },
+                                "checked": "{plc.playing == 1}",
                                 "on": {
                                   "tap": {
-                                    "set": { "plc.playing": { "expr": "1 - plc.playing" } },
+                                    "set": { "plc.playing": "{1 - plc.playing}" },
                                     "emit": "plc.play_pause"
                                   }
                                 },
@@ -646,7 +646,7 @@
                                   "border-radius": "3mm",
                                   "clip": true,
                                   "while": [
-                                    { "$": "plc.vheld", "eq": 1, "border-radius": "1.5mm" }
+                                    { "state": "{plc.vheld == 1}", "border-radius": "1.5mm" }
                                   ]
                                 },
                                 "drag": {
@@ -662,8 +662,8 @@
                                     "at": [50, 50],
                                     "points": [
                                       [0, 0],
-                                      [{ "expr": "plc.vol" }, 0],
-                                      [{ "expr": "plc.vol" }, 100],
+                                      ["{plc.vol}", 0],
+                                      ["{plc.vol}", 100],
                                       [0, 100]
                                     ],
                                     "style": { "fill-color": "accent-container" }
@@ -686,12 +686,12 @@
                                       { "type": "spacer" },
                                       {
                                         "type": "label",
-                                        "text": { "$": "plc.vol", "step": 1 },
+                                        "text": "{fixed(plc.vol, 0)}",
                                         "style": {
                                           "font": "label",
                                           "color": "on-accent-container"
                                         },
-                                        "hidden": { "$": "plc.vheld", "ne": 1 }
+                                        "hidden": "{plc.vheld != 1}"
                                       }
                                     ]
                                   }

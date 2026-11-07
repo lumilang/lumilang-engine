@@ -16,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
 from _instrument import M, inline_single_use, polar, ring  # noqa: E402
+from _values import calc, pick, read  # noqa: E402
 
 R = 46                    # the scope's radius, in those units
 DEG_MS = 0.09             # beam speed: 360 degrees in 4 s
@@ -28,55 +29,53 @@ N_BLIPS = 8
 def blip_xy(axis, dr, dang):
     """A blip vertex: the blip's centre (bearing b, range r) plus an offset dr at screen angle dang."""
     f = "cos" if axis == "x" else "sin"
-    return {"expr": f"50 + (r / range * {R}*{f}(b - 90) + {dr}*{f}({dang}))*{M}"}
+    return calc(f"50 + (r / range * {R}*{f}(b - 90) + {dr}*{f}({dang}))*{M}")
 
 
 def build_doc():
     cover = {"_doc": "The sensor's field of view: an LD2450 sees 120 degrees ahead, a flight feed all round.",
              "type": "polygon", "class": "cover",
-             "points": [[50, 50]] + [{"x": {"expr": f"50 + {R}*{M}*cos(-90 - fov + {k}*fov/7)"},
-                                      "y": {"expr": f"50 + {R}*{M}*sin(-90 - fov + {k}*fov/7)"}}
+             "points": [[50, 50]] + [{"x": calc(f"50 + {R}*{M}*cos(-90 - fov + {k}*fov/7)"),
+                                      "y": calc(f"50 + {R}*{M}*sin(-90 - fov + {k}*fov/7)")}
                                      for k in range(15)]}
     rings = [shape for k in (1, 2, 3) for shape in ring(R * k / 4, "ring")]
     spokes = {"type": "repeat", "count": 6, "children": [
-        {"type": "line", "class": "ring", "points": [polar(R, 0), polar(R, 180)], "rotate": {"expr": "i * 30"}}]}
+        {"type": "line", "class": "ring", "points": [polar(R, 0), polar(R, 180)], "rotate": calc("i * 30")}]}
     trail = {"_doc": "Wedge i trails the beam by i wedges, fading by opacity over the rings and spokes, which then "
                      "stay in the group's cached layer while the beam turns.",
              "type": "repeat", "count": N_TRAIL, "children": [
                  {"type": "polygon", "points": [[50, 50], polar(R, -90 - TRAIL_W), polar(R, -90)],
-                  "rotate": {"expr": f"{BEAM} - i * {TRAIL_W}"},
-                  "class": {"expr": "i < 2", "then": "trail0", "else": {
-                      "expr": "i < 5", "then": "trail1", "else": {"expr": "i < 8", "then": "trail2", "else": "trail3"}}}}]}
-    beam = {"type": "line", "class": "beam", "points": [[50, 50], polar(R, -90)], "rotate": {"expr": BEAM}}
+                  "rotate": calc(f"{BEAM} - i * {TRAIL_W}"),
+                  "class": pick(calc("i < 2"), "trail0", pick(calc("i < 5"), "trail1", pick(calc("i < 8"), "trail2", "trail3")))}]}
+    beam = {"type": "line", "class": "beam", "points": [[50, 50], polar(R, -90)], "rotate": calc(BEAM)}
     age = f"wrap({BEAM} - b, 360)"   # degrees since the beam last passed this blip
     blips = {"_doc": "A diamond per target; it flares as the beam passes, then dims for the rest of the turn.",
              "type": "repeat", "count": N_BLIPS,
              "binding": {"b": {"$": "tgt_brg"}, "r": {"$": "tgt_rng", "ease": "follow"}},
              "children": [{"type": "polygon",
-                           "hidden": {"expr": "abs(r - range * 0.5) > range * 0.5"},
-                           "class": {"expr": f"{age} < 30", "then": "blip_hot", "else": {
-                               "expr": f"{age} < 200", "then": "blip_warm", "else": "blip_dim"}},
+                           "hidden": calc("abs(r - range * 0.5) > range * 0.5"),
+                           "class": pick(calc(f"{age} < 30"), "blip_hot", pick(calc(f"{age} < 200"), "blip_warm", "blip_dim")),
                            "points": [{"x": blip_xy("x", d, a), "y": blip_xy("y", d, a)}
                                       for d, a in ((1.8, -90), (1.8, 0), (1.8, 90), (1.8, 180))]}]}
     marks = {"type": "repeat", "count": 12, "children": [
-        {"type": "line", "class": "mark", "points": [polar(R, -90), polar(R + 3, -90)], "rotate": {"expr": "i * 30"}}]}
+        {"type": "line", "class": "mark", "points": [polar(R, -90), polar(R + 3, -90)], "rotate": calc("i * 30")}]}
     scope = {"type": "shapes", "id": "scope", "width": "fill", "height": "fill", "cache": True,
              "children": [cover, *rings, spokes, *ring(R, "rim", 3), marks, trail, beam, blips]}
 
     def stat(label, key, numeral=False):
         return {"type": "col", "gap": "0.5mm", "align": "start", "children": [
             {"type": "label", "class": "cap", "text": label},
-            {"type": "label", "class": "lit", "style": {"font": "numeral" if numeral else "body"}, "text": {"$": key}}]}
+            {"type": "label", "class": "lit", "style": {"font": "numeral" if numeral else "body"}, "text": read(key)}]}
 
     targets = {"type": "repeat", "count": 4, "binding": {"line": {"$": "tgt_txt"}}, "children": [
-        {"type": "label", "class": "cap", "text": {"$": "line"}}]}
+        {"type": "label", "class": "cap", "text": read("line")}]}
     side = {"type": "col", "id": "side", "width": "34%", "height": "fill", "gap": "2mm", "padding": "3mm", "align": "start",
             "when": {"portrait": {"width": "fill", "height": "hug"}, "round": {"hidden": True}},
-            "children": [{"type": "label", "class": "lit", "style": {"font": "title"}, "text": {"$": "title"}},
+            "children": [{"type": "label", "class": "lit", "style": {"font": "title"}, "text": read("title")},
                          stat("Tracked", "count_txt", numeral=True),
                          stat("Ring spacing", "ring_txt"), targets]}
     overlay = {"_doc": "On a round panel the side column is gone; the count sits low in the scope.",
-               "type": "label", "id": "overlay", "class": "cap", "text": {"$": "count_txt"}, "at": [50, 84],
+               "type": "label", "id": "overlay", "class": "cap", "text": read("count_txt"), "at": [50, 84],
                "hidden": True, "when": {"round": {"hidden": False}}}
     return inline_single_use({
         "lumilang": 1,

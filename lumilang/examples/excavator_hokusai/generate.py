@@ -10,6 +10,7 @@ from os.path import dirname, realpath
 
 sys.path.append(dirname(dirname(realpath(__file__))))
 import _art  # noqa: E402
+from _values import Pick, calc, pick, read  # noqa: E402
 
 # Design space: the static drawing was drawn in 480x247 px. The real scene box on
 # 480x320 is 480x222 px (HR), and the machine is scaled by K about a ground anchor
@@ -132,7 +133,7 @@ class P:
     def xy(self):
         if not self.t:
             return pct(*self.c)
-        return [{"expr": self.expr(0)}, {"expr": self.expr(1)}]
+        return [calc(self.expr(0)), calc(self.expr(1))]
 
 
 def boom_pt(x, y):
@@ -189,7 +190,7 @@ def rigid(cls, frame, pts):
     cp = origin.add(frame, dist(piv, c), ang(piv, c))
     xy = cp.xy()
     return {"type": "polygon", "class": cls, "points": local, "width": f"{wp}%", "height": f"{hp}%",
-            "at": {"x": xy[0], "y": xy[1]}, "rotate": {"expr": ROT[frame]()}}
+            "at": {"x": xy[0], "y": xy[1]}, "rotate": calc(ROT[frame]())}
 
 
 def dpin(cls, p, d):
@@ -226,10 +227,10 @@ def cylinder(base, rod_end, barrel_cls, rod_cls):
         inner = (f"{gc:+.1f}" if (abs(gx) > 1e-6 or abs(gy) > 1e-6) else "") + "".join(terms)
         inner = inner.lstrip("+")
         return f"{base.expr(axis)}+({inner})*{s}"
-    end = [{"expr": eexpr(0)}, {"expr": eexpr(1)}]
+    end = [calc(eexpr(0)), calc(eexpr(1))]
     for e in end:
-        EXPRS.append(e["expr"])
-        assert len(e["expr"]) <= 200, (len(e["expr"]), e["expr"])
+        EXPRS.append(e.expr)
+        assert len(e.expr) <= 200, (len(e.expr), e.expr)
     rod = {"type": "line", "class": rod_cls, "points": [base.xy(), rod_end.xy()]}
     barrel = {"type": "line", "class": barrel_cls, "points": [base.xy(), end]}
     info = (key, round(L, 1), round(min(lens), 1), round(max(lens), 1))
@@ -258,9 +259,9 @@ def conds(key, base, w, a):
     ww, aa = THR.get(key, (None, None))
     out = [base]
     if ww and w:
-        out.append({"expr": f"{ww} > 0" if "+" in ww else ww, "then": w})
+        out.append(pick(calc(f"{ww} > 0" if "+" in ww else ww), w))
     if aa:
-        out.append({"expr": aa, "then": a})
+        out.append(pick(calc(aa), a))
     return out
 
 
@@ -437,7 +438,7 @@ def local(frame, pivot, r_px, psi):
         k = r_px / ((W if axis == "x" else HR) * size / 100) * 100
         here = pivot.expr(0 if axis == "x" else 1)
         lo, hi = (f"{50 + edge * 100 / size:.2f}-({here})*{100 / size:.4f}" for edge in GRIP_IN[axis])
-        out[axis] = {"expr": f"clamp(50{sign}{k:.2f}*{fn}({FR[frame][0]}{off:+.1f}),{lo},{hi})"}
+        out[axis] = calc(f"clamp(50{sign}{k:.2f}*{fn}({FR[frame][0]}{off:+.1f}),{lo},{hi})")
     return out
 
 
@@ -446,7 +447,7 @@ for did, key, frame, pivot, (r_mm, psi), direction, verb in DRAGS:
     lo, hi = RANGES[key]
     xy = pivot.xy()
     DRAG_NODES.append({
-        "type": "box", "id": did, "width": {"expr": f"{DRAG_W}%"}, "height": {"expr": f"{DRAG_H}%"},
+        "type": "box", "id": did, "width": calc(f"{DRAG_W}%"), "height": calc(f"{DRAG_H}%"),
         "at": {"x": xy[0], "y": xy[1]} if pivot.t else xy,
         "hit": {"shape": "poly", "points": [[0, 0], [15, 0], [0, 15]]},
         "drag": {"mode": "relative", "slop": 0, "min-radius": 1,
@@ -483,7 +484,7 @@ def chunks(exprs, cls):
         else:
             cur = cand
     out.append(cur)
-    return [{"expr": " + ".join(c) + " > 0", "then": cls} for c in out]
+    return [pick(calc(" + ".join(c) + " > 0"), cls) for c in out]
 
 
 WARNS = [w for w, _ in THR.values() if w]
@@ -585,7 +586,7 @@ doc = {
              "children": [
                  {"type": "label", "id": "hero_txt", "width": "fill", "text-overflow": "ellipsis", "max-lines": 1,
                   "class": "htxt",
-                  "text": {"$": "status_text"}},
+                  "text": read("status_text")},
              ]},
             {"type": "box", "id": "scene", "class": "print", "width": "fill", "height": "fill", "children": scene_children},
             {"type": "row", "id": "footer", "class": "foot", "width": "fill", "height": "4.6mm",
@@ -604,7 +605,7 @@ def _cls(o):
     if isinstance(o, dict):
         c = o.get("class")
         for x in (c if isinstance(c, list) else [c]):
-            if x: _used.add(x if isinstance(x, str) else x["then"])
+            if x: _used.add(x.then if isinstance(x, Pick) else x)
         for v in o.values(): _cls(v)
     elif isinstance(o, list):
         for v in o: _cls(v)

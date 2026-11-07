@@ -48,8 +48,8 @@
           {
             "type": "box",
             "class": "ring",
-            "width": { "expr": "(34 - i * 4) * 1%" },
-            "height": { "expr": "(34 - i * 4) * 1%" },
+            "width": "{(34 - i * 4) * 1%}",
+            "height": "{(34 - i * 4) * 1%}",
             "style": { "border-color": { "param": "rings" }, "border-width": 1, "opacity": 5 }
           }
         ]

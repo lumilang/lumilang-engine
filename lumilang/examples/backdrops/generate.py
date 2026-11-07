@@ -17,6 +17,7 @@ import sys
 sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent))
 import _common  # noqa: E402
 import _surfaces  # noqa: E402
+from _values import pick, read  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 STATE = {"living": "21.5°", "kitchen": "19.0°", "signal": 72, "signal_txt": "72%", "pump_on": 1, "heater_on": 0}
@@ -76,12 +77,12 @@ def surfaces_doc():
 
     def switch(node_id, name, key):
         return {"type": "button", "id": node_id, "width": "fill", "height": "fill", "text": name,
-                "class": {"$": key, "then": "platter_on", "else": "platter_off"}, "on": {"tap": f"{node_id}.toggle"}}
+                "class": pick(read(key), "platter_on", "platter_off"), "on": {"tap": f"{node_id}.toggle"}}
 
     foreground = {"type": "col", "width": "fill", "height": "fill", "padding": "3mm", "gap": "2mm", "at": [50, 50], "children": [
         {"type": "row", "width": "fill", "height": "fill", "gap": "2mm", "align": "center", "children": [
             {"type": "arc", "id": "signal_ring", "class": ring_bands, "width": "18mm", "height": "18mm",
-             "value": {"$": "signal", "min": 0, "max": 100}, "text": {"$": "signal_txt"}},
+             "value": {"$": "signal", "min": 0, "max": 100}, "text": read("signal_txt")},
             {"type": "col", "width": "8mm", "height": "fill", "gap": "1mm", "align": "center", "children": [
                 _surfaces.level("signal", "signal_level", level_bands),
                 {"type": "label", "class": "cap", "text": "Signal"}]},
@@ -98,7 +99,7 @@ def surfaces_doc():
 def ring_doc(name, ring_classes, children, card):
     """An arc whose face carries a backdrop, over the lit face, with the reading card below it. The reading is a
     label child after the face, as the arc's own `text` would draw under it."""
-    reading = {"type": "label", "text": {"$": "signal_txt"}, "style": {"color": "fg"}}
+    reading = {"type": "label", "text": read("signal_txt"), "style": {"color": "fg"}}
     ring = {"type": "arc", "id": "signal_ring", "at": [50, 42], "width": "26mm", "height": "26mm",
             "class": _surfaces.bands("signal", [(f"ring_{band}", condition) for band, condition in LADDER]),
             "value": {"$": "signal", "min": 0, "max": 100}, "children": [*children, reading]}
@@ -139,7 +140,7 @@ def tincture_doc(ink=False):
     level_bands = _surfaces.bands("signal", [(f"level_{band}", condition) for band, condition in LADDER])
     ring = {"type": "arc", "id": "signal_ring", "width": "20mm", "height": "20mm",
             "class": _surfaces.bands("signal", [(f"ring_{band}", condition) for band, condition in LADDER]),
-            "value": {"$": "signal", "min": 0, "max": 100}, "text": {"$": "signal_txt"}}
+            "value": {"$": "signal", "min": 0, "max": 100}, "text": read("signal_txt")}
     foreground = {"type": "row", "at": [50, 50], "width": "34mm", "height": "22mm", "gap": "3mm", "align": "center", "justify": "center", "children": [
         ring,
         {"type": "col", "width": "8mm", "height": "fill", "gap": "1mm", "align": "center", "children": [

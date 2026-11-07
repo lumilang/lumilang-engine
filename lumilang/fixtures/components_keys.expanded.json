@@ -25,9 +25,7 @@
         "children": [
           {
             "type": "label",
-            "text": {
-              "$": "a.name"
-            }
+            "text": "{a.name}"
           },
           {
             "type": "bar",
@@ -51,9 +49,7 @@
             "class": "lit",
             "width": 10,
             "height": 10,
-            "hidden": {
-              "expr": "a.v + g > 12"
-            }
+            "hidden": "{a.v + g > 12}"
           },
           {
             "type": "box",
@@ -61,9 +57,7 @@
               "cell",
               "dim"
             ],
-            "width": {
-              "expr": "a.p.w * 2"
-            },
+            "width": "{a.p.w * 2}",
             "height": 8,
             "id": "a.p"
           },
@@ -72,12 +66,8 @@
             "width": 40,
             "height": 40,
             "binding": {
-              "turn": {
-                "expr": "a.d.v * 10"
-              },
-              "half": {
-                "expr": "a.d.turn / 2"
-              }
+              "turn": "{a.d.v * 10}",
+              "half": "{a.d.turn / 2}"
             },
             "children": [
               {
@@ -86,18 +76,11 @@
                 "height": 8,
                 "class": [
                   "cell",
-                  {
-                    "expr": "turn > 50",
-                    "else": "dim"
-                  }
+                  "{turn > 50 ? '' : 'dim'}"
                 ],
                 "at": {
-                  "x": {
-                    "expr": "half + turn / 4"
-                  },
-                  "y": {
-                    "expr": "a.turn / 4 + 30"
-                  }
+                  "x": "{half + turn / 4}",
+                  "y": "{a.turn / 4 + 30}"
                 }
               }
             ],
@@ -113,9 +96,7 @@
                 "y": 50
               },
               {
-                "x": {
-                  "expr": "min(a.t.w * 8, g.uptime)"
-                },
+                "x": "{min(a.t.w * 8, g.uptime)}",
                 "y": 50
               }
             ],
@@ -133,9 +114,7 @@
         "children": [
           {
             "type": "label",
-            "text": {
-              "$": "b.name"
-            }
+            "text": "{b.name}"
           },
           {
             "type": "bar",
@@ -159,9 +138,7 @@
             "class": "lit",
             "width": 10,
             "height": 10,
-            "hidden": {
-              "expr": "b.v + g > 12"
-            }
+            "hidden": "{b.v + g > 12}"
           },
           {
             "type": "box",
@@ -169,9 +146,7 @@
               "cell",
               "dim"
             ],
-            "width": {
-              "expr": "b.p.w * 2"
-            },
+            "width": "{b.p.w * 2}",
             "height": 8,
             "id": "b.p"
           },
@@ -180,12 +155,8 @@
             "width": 40,
             "height": 40,
             "binding": {
-              "turn": {
-                "expr": "b.d.v * 10"
-              },
-              "half": {
-                "expr": "b.d.turn / 2"
-              }
+              "turn": "{b.d.v * 10}",
+              "half": "{b.d.turn / 2}"
             },
             "children": [
               {
@@ -194,18 +165,11 @@
                 "height": 8,
                 "class": [
                   "cell",
-                  {
-                    "expr": "turn > 50",
-                    "else": "dim"
-                  }
+                  "{turn > 50 ? '' : 'dim'}"
                 ],
                 "at": {
-                  "x": {
-                    "expr": "half + turn / 4"
-                  },
-                  "y": {
-                    "expr": "b.turn / 4 + 30"
-                  }
+                  "x": "{half + turn / 4}",
+                  "y": "{b.turn / 4 + 30}"
                 }
               }
             ],
@@ -221,9 +185,7 @@
                 "y": 50
               },
               {
-                "x": {
-                  "expr": "min(b.t.w * 8, g.uptime)"
-                },
+                "x": "{min(b.t.w * 8, g.uptime)}",
                 "y": 50
               }
             ],
@@ -241,9 +203,7 @@
         "children": [
           {
             "type": "label",
-            "text": {
-              "$": "r_0.name"
-            }
+            "text": "{r_0.name}"
           },
           {
             "type": "bar",
@@ -267,9 +227,7 @@
             "class": "lit",
             "width": 10,
             "height": 10,
-            "hidden": {
-              "expr": "r_0.v + g > 12"
-            }
+            "hidden": "{r_0.v + g > 12}"
           },
           {
             "type": "box",
@@ -277,9 +235,7 @@
               "cell",
               "dim"
             ],
-            "width": {
-              "expr": "r_0.p.w * 2"
-            },
+            "width": "{r_0.p.w * 2}",
             "height": 8,
             "id": "r_0.p"
           },
@@ -288,12 +244,8 @@
             "width": 40,
             "height": 40,
             "binding": {
-              "turn": {
-                "expr": "r_0.d.v * 10"
-              },
-              "half": {
-                "expr": "r_0.d.turn / 2"
-              }
+              "turn": "{r_0.d.v * 10}",
+              "half": "{r_0.d.turn / 2}"
             },
             "children": [
               {
@@ -302,18 +254,11 @@
                 "height": 8,
                 "class": [
                   "cell",
-                  {
-                    "expr": "turn > 50",
-                    "else": "dim"
-                  }
+                  "{turn > 50 ? '' : 'dim'}"
                 ],
                 "at": {
-                  "x": {
-                    "expr": "half + turn / 4"
-                  },
-                  "y": {
-                    "expr": "r_0.turn / 4 + 30"
-                  }
+                  "x": "{half + turn / 4}",
+                  "y": "{r_0.turn / 4 + 30}"
                 }
               }
             ],
@@ -329,9 +274,7 @@
                 "y": 50
               },
               {
-                "x": {
-                  "expr": "min(r_0.t.w * 8, g.uptime)"
-                },
+                "x": "{min(r_0.t.w * 8, g.uptime)}",
                 "y": 50
               }
             ],
@@ -349,9 +292,7 @@
         "children": [
           {
             "type": "label",
-            "text": {
-              "$": "r_1.name"
-            }
+            "text": "{r_1.name}"
           },
           {
             "type": "bar",
@@ -375,9 +316,7 @@
             "class": "lit",
             "width": 10,
             "height": 10,
-            "hidden": {
-              "expr": "r_1.v + g > 12"
-            }
+            "hidden": "{r_1.v + g > 12}"
           },
           {
             "type": "box",
@@ -385,9 +324,7 @@
               "cell",
               "dim"
             ],
-            "width": {
-              "expr": "r_1.p.w * 2"
-            },
+            "width": "{r_1.p.w * 2}",
             "height": 8,
             "id": "r_1.p"
           },
@@ -396,12 +333,8 @@
             "width": 40,
             "height": 40,
             "binding": {
-              "turn": {
-                "expr": "r_1.d.v * 10"
-              },
-              "half": {
-                "expr": "r_1.d.turn / 2"
-              }
+              "turn": "{r_1.d.v * 10}",
+              "half": "{r_1.d.turn / 2}"
             },
             "children": [
               {
@@ -410,18 +343,11 @@
                 "height": 8,
                 "class": [
                   "cell",
-                  {
-                    "expr": "turn > 50",
-                    "else": "dim"
-                  }
+                  "{turn > 50 ? '' : 'dim'}"
                 ],
                 "at": {
-                  "x": {
-                    "expr": "half + turn / 4"
-                  },
-                  "y": {
-                    "expr": "r_1.turn / 4 + 30"
-                  }
+                  "x": "{half + turn / 4}",
+                  "y": "{r_1.turn / 4 + 30}"
                 }
               }
             ],
@@ -437,9 +363,7 @@
                 "y": 50
               },
               {
-                "x": {
-                  "expr": "min(r_1.t.w * 8, g.uptime)"
-                },
+                "x": "{min(r_1.t.w * 8, g.uptime)}",
                 "y": 50
               }
             ],
@@ -453,36 +377,24 @@
         "height": 20,
         "class": [
           "cell",
-          {
-            "expr": "q_0.v > 4",
-            "else": "dim"
-          }
+          "{q_0.v > 4 ? '' : 'dim'}"
         ],
         "id": "q_0",
-        "width": {
-          "expr": "0 * 10 + 20"
-        }
+        "width": "{0 * 10 + 20}"
       },
       {
         "type": "box",
         "height": 20,
         "class": [
           "cell",
-          {
-            "expr": "q_1.v > 4",
-            "else": "dim"
-          }
+          "{q_1.v > 4 ? '' : 'dim'}"
         ],
         "id": "q_1",
-        "width": {
-          "expr": "1 * 10 + 20"
-        }
+        "width": "{1 * 10 + 20}"
       },
       {
         "type": "label",
-        "text": {
-          "$": "g"
-        }
+        "text": "{g}"
       }
     ],
     "height": "fill",

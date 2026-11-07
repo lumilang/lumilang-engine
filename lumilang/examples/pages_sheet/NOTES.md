@@ -6,7 +6,7 @@ mixer page has no room for, every channel of the desk.
 ## What this demonstrates
 
 - **A sheet is a layer shown by a key.** `layers` holds one sheet,
-  `"hidden": {"$": "more", "eq": 0}`; More sets `more` to 1 and Close, inside
+  `"hidden": "{more == 0}"`; More sets `more` to 1 and Close, inside
   the sheet, sets it to 0. The scrim under the sheet takes every press
   outside it, so the page beneath cannot be touched while the sheet is up.
 - **The list builds only what is in view.** The twelve channels are an `each`

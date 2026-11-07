@@ -53,7 +53,7 @@
           {
             "type": "label",
             "at": [50, 85],
-            "text": { "$": "stamp" },
+            "text": "{stamp}",
             "style": {
               "font": "caption",
               "background-color": "surface-1",

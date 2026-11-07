@@ -128,9 +128,7 @@
           {
             "type": "box",
             "id": "p1.sum",
-            "width": {
-              "expr": "p1.l.v + p1.r.v"
-            },
+            "width": "{p1.l.v + p1.r.v}",
             "height": "2mm"
           }
         ],
@@ -222,9 +220,7 @@
           {
             "type": "box",
             "id": "p2.sum",
-            "width": {
-              "expr": "p2.l.v + p2.r.v"
-            },
+            "width": "{p2.l.v + p2.r.v}",
             "height": "2mm"
           }
         ],
@@ -319,9 +315,7 @@
               {
                 "type": "box",
                 "id": "w.in.sum",
-                "width": {
-                  "expr": "w.in.l.v + w.in.r.v"
-                },
+                "width": "{w.in.l.v + w.in.r.v}",
                 "height": "2mm"
               }
             ],
@@ -416,9 +410,7 @@
           {
             "type": "box",
             "id": "q_0.sum",
-            "width": {
-              "expr": "q_0.l.v + q_0.r.v"
-            },
+            "width": "{q_0.l.v + q_0.r.v}",
             "height": "2mm"
           }
         ],
@@ -510,9 +502,7 @@
           {
             "type": "box",
             "id": "q_1.sum",
-            "width": {
-              "expr": "q_1.l.v + q_1.r.v"
-            },
+            "width": "{q_1.l.v + q_1.r.v}",
             "height": "2mm"
           }
         ],

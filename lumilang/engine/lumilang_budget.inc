@@ -25,13 +25,13 @@ static size_t node_bytes(int t)
     case LUMIVV_ROW: case LUMIVV_COL:
                      return LUMILANG_BYTES(384, 416);   /* 340; host 360 - a row's flex costs more than a box */
     case LUMIVV_BOX:    return LUMILANG_BYTES(368, 416);   /* 317; host 312 */
-    case LUMIVV_SHAPES: return LUMILANG_BYTES(432, 416);   /* 371 */
+    case LUMIVV_SHAPES: return LUMILANG_BYTES(512, 576);   /* host 572 a group, the first one +84; the board column scaled */
     case LUMIVV_LABEL:  return LUMILANG_BYTES(384, 512);   /* 336 as lumilang_text.inc's object, plus the text below; host 448 */
     case LUMIVV_BUTTON: return LUMILANG_BYTES(480, 640);   /* 415; host 565. The label it centres is a widget
                                                         of its own and is charged as one */
     case LUMIVV_BAR:    return LUMILANG_BYTES(576, 704);   /* 504; host 615 */
     case LUMIVV_ARC:    return LUMILANG_BYTES(576, 736);   /* 507; host 668 */
-    case LUMIVV_TOGGLE: return LUMILANG_BYTES(640, 800);   /* 562; host 735 */
+    case LUMIVV_TOGGLE: return LUMILANG_BYTES(656, 816);   /* 562; host 735, 802 with its on.change */
     case LUMIVV_SLIDER: return LUMILANG_NODE_BYTES_MAX;    /* 582; host 804 */
     case LUMIVV_SCALE:  return LUMILANG_BYTES(560, 896);   /* 489 @req UI-31 */
     case LUMIVV_INPUT:  return LUMILANG_BYTES(512, 448);   /* 445: one box that draws its own text; the text is on
@@ -43,31 +43,51 @@ static size_t node_bytes(int t)
     }
 }
 
-/* A text list is charged its literals, a key a line's worth and an expression a number's, at most its longest line and
- * its end (TEXT_LIST_MAX); lumilangcheck's listBytes() charges the same. @req CAP-1 @req UI-132 */
+/* A template is charged its literals, a key a line's worth and any other expression a number's, at most a label's
+ * longest line and its end; one brace alone is a line's worth, as a bound value is. lumilangcheck charges the same.
+ * @req CAP-1 @req UI-132 @req FMT-29 */
+#define LUMILANG_TEXT_KEY_BYTES 64
 #define LUMILANG_TEXT_EXPRESSION_BYTES 20
-#define LUMILANG_TEXT_LIST_MAX_BYTES 129
-_Static_assert(LUMILANG_TEXT_LIST_MAX_BYTES == TEXT_LIST_MAX + 1, "a text list is charged its longest line and its end");
-/* @cost O(parts) per list; parts <= TEXT_LIST_PARTS */
-static size_t text_list_bytes(lumiv_t list)
+#define LUMILANG_TEXT_TEMPLATE_MAX_BYTES 129   /* a label's 128 bytes and its end */
+static bool name_letter(char letter)
 {
-    size_t bytes = 1;
-    int parts = 0;
-    LUMIV_FOREACH(part, list) {
-        unsigned length = 0;
-        if (++parts > TEXT_LIST_PARTS) break;
-        if (lumiv_is_str(part)) { lumiv_span(part, &length); bytes += length; }
-        else if (lumiv_is_expr_binding(part)) bytes += LUMILANG_TEXT_EXPRESSION_BYTES;
-        else if (lumiv_is_obj(part)) bytes += 64;
+    return letter == '_' || letter == '.' || letter == '/' || letter == ' ' || (letter >= '0' && letter <= '9') || ((letter | 32) >= 'a' && (letter | 32) <= 'z');
+}
+
+/* One brace from `*cursor`, past its `{`, to past its `}`: a key a line's worth, any other expression a number's. */
+/* @cost O(length) per brace; length <= 255 (a value's bytes) */
+static size_t brace_bytes(const char **cursor, const char *end)
+{
+    const char *at = *cursor, *first = at;
+    bool name = at < end && !(*at >= '0' && *at <= '9');
+    for (char quote = 0; at < end && (quote || *at != '}'); at++) {   /* a quoted text may hold braces */
+        if (quote && *at == '\\' && at + 1 < end) at++;
+        else if (*at == '\'') quote = !quote;
+        name = name && !quote && name_letter(*at);
     }
-    return bytes < LUMILANG_TEXT_LIST_MAX_BYTES ? bytes : LUMILANG_TEXT_LIST_MAX_BYTES;
+    *cursor = at + (at < end);
+    return name && at > first ? LUMILANG_TEXT_KEY_BYTES : LUMILANG_TEXT_EXPRESSION_BYTES;
+}
+
+/* @cost O(length) per value; length <= 255 (a value's bytes); bounded: each byte is read once, here or by brace_bytes */
+static size_t value_text_bytes(const char *text, unsigned length)
+{
+    const char *at = text, *end = text + length;
+    size_t bytes = 1;
+    unsigned braces = 0;
+    while (at < end) {
+        if (*at == '{') at++, braces++, bytes += brace_bytes(&at, end);
+        else at += *at == '\\' && at + 1 < end ? 2 : 1, bytes++;
+    }
+    if (braces == 1 && text[0] == '{' && end[-1] == '}') return LUMILANG_TEXT_KEY_BYTES;
+    return bytes < LUMILANG_TEXT_TEMPLATE_MAX_BYTES ? bytes : LUMILANG_TEXT_TEMPLATE_MAX_BYTES;
 }
 
 /* A label copies its text into the pool. A binding is charged a line's worth,
  * because its value is not known until the state arrives. The span's length
  * over-estimates a string carrying escapes, which is the direction CAP-1
  * requires. */
-/* @cost O(parts) per text; as text_list_bytes */
+/* @cost O(len) per text; as value_text_bytes */
 static size_t text_bytes(lumiv_t text)
 {
     if (lumiv_is_str(text)) {
@@ -75,8 +95,12 @@ static size_t text_bytes(lumiv_t text)
         lumiv_span(text, &len);
         return (size_t) len + 1;
     }
-    if (lumiv_is_arr(text)) return text_list_bytes(text);
-    return lumiv_ok(text) ? 64 : 0;
+    if (value_is(text)) {
+        unsigned len = 0;
+        const char *src = lumiv_span(lumis_expr_src(text), &len);
+        return value_text_bytes(src, len);
+    }
+    return lumiv_ok(text) ? LUMILANG_TEXT_KEY_BYTES : 0;
 }
 
 /* A cell is NOT A WIDGET: lv_obj_set_grid_cell() creates nothing and writes six
@@ -145,11 +169,7 @@ static bool any_class_named_by(const cost_ctx_t *cc, lumiv_t ref, int depth,
             if (any_class_named_by(cc, r, depth + 1, pred)) return true;
         return false;
     }
-    if (is_cond_ref(ref))
-        return any_class_named_by(cc, lumiv_get(ref, LUMIK_THEN), depth + 1, pred)
-            || any_class_named_by(cc, lumiv_get(ref, LUMIK_ELSE), depth + 1,
-                                  pred);
-    return false;
+    return false;   /* a class value names its class at run time */
 }
 
 /* The node and every class it names, including one a `class` inside a `when` patch
@@ -244,6 +264,18 @@ static size_t own_cost(int type, lumiv_t text, int *nodes)
 static size_t hit_bytes(lumiv_t hit)
 {
     return lumiv_ok(hit) ? LUMILANG_HIT_BYTES_BASE + LUMILANG_HIT_PIECE_BYTES * (lumiv_is_arr(hit) ? lumiv_len(hit) : 1) : 0;
+}
+
+/* A finger on a plain container: its event and pressed records (`on`, `drag`), and a hit-items lookup whatever its
+ * count. Host, 2026-11-07 (render_harness --verdict): a box 305 B, a tap 461, a hold or drag 482, a pressed look 560,
+ * hit-items +112; the board column scaled. A control's own kind charge holds its events. @req CAP-1 */
+#define LUMILANG_ACTION_BYTES    LUMILANG_BYTES(160, 176)
+#define LUMILANG_HIT_ITEMS_BYTES LUMILANG_BYTES(104, 112)
+static size_t touch_bytes(int type, lumiv_t node)
+{
+    bool plain = type == LUMIVV_BOX || type == LUMIVV_ROW || type == LUMIVV_COL || type == LUMIVV_SPACER;
+    size_t bytes = plain && (lumiv_ok(lumiv_get(node, LUMIK_ON)) || lumiv_ok(lumiv_get(node, LUMIK_DRAG))) ? LUMILANG_ACTION_BYTES : 0;
+    return bytes + (lumiv_ok(lumiv_get(node, LUMIK_HIT_ITEMS)) ? LUMILANG_HIT_ITEMS_BYTES : 0);
 }
 
 /* `at`: lv_obj_align()'s align, x and y in the widget's local style, and once a box, its resize hook; the record the
@@ -353,7 +385,6 @@ static size_t cost_node(const cost_ctx_t *cc, lumiv_t node, int *nodes);
 /* A page: `hidden: {"expr": "KEY != N"}` and no `when`, shown only while KEY is N, so siblings on one
  * KEY with a different N each show one at a time (page_t: lumilang_build.inc). lumilangcheck's pageOf()
  * reads the same. @req CAP-1 */
-static bool is_digit(char ch) { return ch >= '0' && ch <= '9'; }
 static bool is_word(char ch) { return is_digit(ch) || ch == '_' || ch == '.' || ((ch | 32) >= 'a' && (ch | 32) <= 'z'); }
 
 /* @cost O(len) per call; len <= 200 (a `hidden` expression's text) */
@@ -375,13 +406,10 @@ static bool page_n(const char *s, const char *end, long *out)
     return digits && spaces(s, end) == end;
 }
 
-/* While set, every page is charged, as if none were one. @req CAP-1 */
-static bool s_cost_summed;
-
 /* The `hidden` expr text of a node that may be a page: no `when`, not a repeat. */
 static lumiv_t page_expr(lumiv_t node)
 {
-    if (s_cost_summed || !lumiv_is_obj(node) || lumiv_ok(lumiv_get(node, LUMIK_WHEN))) return lumiv_none();
+    if (!lumiv_is_obj(node) || lumiv_ok(lumiv_get(node, LUMIK_WHEN))) return lumiv_none();
     lumiv_t t = lumiv_get(node, LUMIK_TYPE);
     if (lumiv_is_str(t) && lumiv_vocab(t) == LUMIVV_REPEAT) return lumiv_none();
     return lumis_expr_src(lumiv_get(node, LUMIK_HIDDEN));
@@ -394,6 +422,7 @@ static bool page_of(lumiv_t node, page_t *pg)
     if (!lumiv_is_str(e)) return false;
     unsigned len = 0;
     const char *s = lumiv_span(e, &len), *end = s + len;
+    if (len > 1 && *s == '{' && end[-1] == '}') s++, end--;   /* a value string: its one expression @req FMT-29 */
     pg->key = s = spaces(s, end);
     while (s < end && is_word(*s)) s++;
     pg->len = (unsigned) (s - pg->key);
@@ -536,7 +565,7 @@ static size_t cost_node(const cost_ctx_t *cc, lumiv_t node, int *nodes)
 
     if (type == LUMIVV_REPEAT) return cost_repeat(cc, node, kids, nodes);
 
-    size_t own = own_cost(type, text, nodes) + hit_bytes(lumiv_get(node, LUMIK_HIT)) + box_charged_bytes(cc, node);
+    size_t own = own_cost(type, text, nodes) + hit_bytes(lumiv_get(node, LUMIK_HIT)) + touch_bytes(type, node) + box_charged_bytes(cc, node);
     if (node_or_class_states(cc, cc->any_fill, node, fill_states)) own += LUMILANG_FILL_BYTES;
     if (cost_shadow(cc, node)) own += LUMILANG_SHADOW_BYTES;
     if (type == LUMIVV_SHAPES) return own;   /* @req UI-59 */
@@ -613,46 +642,19 @@ int lumilang_fit_nodes(void)
     return (int) (free_now / LUMILANG_NODE_BYTES_TYPICAL);
 }
 
-/* A build about to show `k`, a page, when an earlier sibling page on its KEY shows too (KEY absent or
- * not a number): the pages are not exclusive, so the document gets the verdict budget_check() gave it
- * charged every page, and short of that the build is refused whole and the previous screen goes back.
- * Decided at admission, not against a pool half built: the table is no ceiling on a 64-bit host.
- * Out of line: build()'s recursion keeps its frame (DEV-21). @req CAP-1 */
-static bool s_page_refused;   /* the refusal is F111's, not F110's */
-static bool s_all_pages_fit;
-static size_t s_all_pages_bytes;
-static int s_all_pages_nodes;
-
-/* @cost O(texts + instr) per call; as truthy */
-static bool page_shown(ctx_t *c, lumiv_t node)
-{
-    lumiv_t hid = P(c, node, LUMIK_HIDDEN);
-    return !lumiv_is_true(hid) && !truthy(c, hid);
-}
-
-/* @cost O(kids x len + kids x instr) per shown page; kids = its siblings before the first shown page on its KEY, len <= 200, instr <= 64 as truthy; nothing when every page fits */
-__attribute__((noinline)) static bool page_room(ctx_t *c, lumiv_t kids, lumiv_t k)
-{
-    page_t pg, b;
-    if (s_all_pages_fit || !page_of(k, &pg) || !page_shown(c, k)) return true;
-    if (s_page_refused) return false;
-    LUMIV_FOREACH(j, kids) {
-        if (j.h == k.h) return true;
-        if (page_of(j, &b) && same_key(&b, &pg) && page_shown(c, j)) break;
-    }
-    LUMILOG(E, 111, "refusing the build: page '%.*s' shows with the others, %d widgets and about %u B of pool "
-                 "in all. The screen that was up comes back.",
-         (int) pg.len, pg.key, s_all_pages_nodes, (unsigned) s_all_pages_bytes);
-    s_page_refused = true;
-    s_mem_refused++;
-    return false;
-}
-
 /* The document budget_check() last refused and the pool it wanted: the same one is not built again until
  * that much is free, so a state that moves every second does not rebuild and refuse it every second. @req CAP-1 */
 static uint64_t s_refused_fingerprint;
 static size_t s_refused_want;
 static size_t s_admitted_free;   /* the pool budget_check() last admitted a document against */
+static const lv_obj_t *s_built_screen;   /* fresh_screen()'s screen, made before the check and charged in its `need` */
+static size_t s_built_from;              /* the pool before it was made */
+
+static void budget_screen(const lv_obj_t *screen, size_t free_before)
+{
+    s_built_screen = screen;
+    s_built_from = free_before;
+}
 
 static bool refused_again(uint64_t fingerprint)
 {
@@ -668,13 +670,18 @@ static bool refused_again(uint64_t fingerprint)
  * not yet drawn, so a document admitted with nothing to spare would build and
  * then halt in the draw. @req CAP-1 */
 /* @cost O(subtree + components x classes) per document; the second cost_doc() pass with every page charged, as cost_doc */
-static lumilang_err_t budget_check(const parsed_t *p)
+static lumilang_err_t budget_check(const parsed_t *p, const lv_obj_t *parent)
 {
     int nodes = p->node_count;
     size_t need = p->pool_bytes, want = need + LUMILANG_POOL_RESERVE;
 
     lv_mem_monitor_t m;
     lv_mem_monitor(&m);
+    /* The screen this build made is in `need` and already out of the pool: held against the pool before it, as
+     * lumilangcheck holds the charge against the board's free pool, not counted twice. */
+    size_t made = parent == s_built_screen && s_built_from > m.free_size ? s_built_from - m.free_size : 0;
+    s_built_screen = NULL;
+    want = want > made ? want - made : 0;
     /* Frees pool only where the icon store keeps its bytes in it. @req UI-71 */
     if (want > m.free_size && icons_reclaim(want - m.free_size)) lv_mem_monitor(&m);
     if (want > m.free_size) {
@@ -690,11 +697,6 @@ static lumilang_err_t budget_check(const parsed_t *p)
     }
     if (p->doc_fingerprint == s_refused_fingerprint) s_refused_fingerprint = 0;   /* not the screen restored after it */
     s_admitted_free = m.free_size;
-    s_page_refused = false;
-    s_cost_summed = true;
-    s_all_pages_bytes = cost_doc(lumiv_of(p->doc, luminode_root(p->doc)), p->scopes, &s_all_pages_nodes);
-    s_cost_summed = false;
-    s_all_pages_fit = s_all_pages_bytes + LUMILANG_POOL_RESERVE <= m.free_size && s_all_pages_nodes <= lumilang_max_nodes();
     return LUMILANG_OK;
 }
 

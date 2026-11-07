@@ -13,6 +13,7 @@ import math
 import random
 import re
 from collections import namedtuple
+import _values as fv  # noqa: E402
 
 Recipe = namedtuple("Recipe", "wall classes over", defaults=((),))   # `over`: what moves, a sibling of the cached wall, never inside it
 Panel = namedtuple("Panel", "width_millimetres height_millimetres")   # the glass the document is made for: boxes are placed in percent, so a millimetre needs it
@@ -72,7 +73,7 @@ def repeat(count, children, name="k"):
 
 
 def expression(text):
-    return {"expr": text}
+    return fv.calc(text)
 
 
 def wall(children, ground):
@@ -146,12 +147,12 @@ def strip(centre_x, centre_y, width, height, name, **more):
 
 def class_names(reference):
     """Every class name a `class` value can pick: a name, a list, or a condition's branches."""
+    if isinstance(reference, fv.Pick):
+        return class_names(reference.then) | class_names(reference.other)
     if isinstance(reference, str):
         return {reference}
     if isinstance(reference, list):
         return set().union(*(class_names(part) for part in reference)) if reference else set()
-    if isinstance(reference, dict):
-        return class_names(reference.get("then", [])) | class_names(reference.get("else", []))
     return set()
 
 
@@ -162,10 +163,10 @@ def inked(recipe, ground):
     kept = ink_classes(recipe.classes)
 
     def restrict(reference):
+        if isinstance(reference, fv.Pick):
+            return fv.pick(reference.cond, restrict(reference.then), restrict(reference.other))
         if isinstance(reference, str):
             return reference if reference in kept else "none"
-        if isinstance(reference, dict) and "expr" in reference:
-            return {**reference, "then": restrict(reference["then"]), "else": restrict(reference["else"])}
         return reference
 
     def keep(node):
@@ -411,8 +412,7 @@ def terrazzo(light=None, panel=DEFAULT_PANEL, small=120, large=34, seed=5, mode=
     ranks = ladder(mode)
     across, down = percent_of(panel)
     chance = random.Random(seed)
-    pick = {"expr": f"rand(k*19+{seed})<0.34", "then": "chip_a", "else": {
-        "expr": f"rand(k*19+{seed})<0.62", "then": "chip_b", "else": {"expr": f"rand(k*19+{seed})<0.86", "then": "chip_c", "else": "chip_d"}}}
+    pick = fv.pick(fv.calc(f"rand(k*19+{seed})<0.34"), "chip_a", fv.pick(fv.calc(f"rand(k*19+{seed})<0.62"), "chip_b", fv.pick(fv.calc(f"rand(k*19+{seed})<0.86"), "chip_c", "chip_d")))
     chips = repeat(small, [{"type": "box", "class": pick, "at": {"x": expression(f"1+98*rand(k*59+{seed})"), "y": expression(f"1+98*rand(k*65+{seed})")},
                             "width": expression(f"(0.8+1.5*rand(k*31+{seed}))*1mm"), "height": expression(f"(0.7+1.3*rand(k*37+{seed}))*1mm")}])
     fragments = []
@@ -539,7 +539,7 @@ def marble(light=None, panel=DEFAULT_PANEL, veins=5, branches=10, cracks=2, clou
         brim = [(x + away[0] / panel.width_millimetres * 100, y + away[1] / panel.height_millimetres * 100) for x, y in line]
         drawn += [stroke(brim, "crack_lit"), stroke(line, "crack")]
     mist = {"type": "repeat", "count": clouds, "children": [{
-        "type": "box", "class": {"expr": f"rand(i*7+{seed})<0.5", "then": "cloud_dim", "else": "cloud_pale"},
+        "type": "box", "class": fv.pick(fv.calc(f"rand(i*7+{seed})<0.5"), "cloud_dim", "cloud_pale"),
         "at": {"x": expression(f"10+80*rand(i*11+{seed})"), "y": expression(f"10+80*rand(i*17+{seed})")},
         "width": expression(f"(30+50*rand(i*23+{seed}))*1%"), "height": expression(f"(30+50*rand(i*23+{seed}))*1%")}]}
     radial = {"gradient-shape": "radial", "fill-dither": True, "border-radius": CIRCLE, "background-opacity": 70}
@@ -563,7 +563,7 @@ def plaque(light=None, panel=DEFAULT_PANEL, seed=9, mode="dark", rung=3, bevel_m
     shade, lit = tones(mode)
     ranks = ladder(mode)
     across, down = percent_of(panel)
-    flecks = repeat(specks, [{"type": "box", "class": {"expr": f"rand(k*19+{seed})<0.5", "then": "fleck_dark", "else": "fleck_pale"},
+    flecks = repeat(specks, [{"type": "box", "class": fv.pick(fv.calc(f"rand(k*19+{seed})<0.5"), "fleck_dark", "fleck_pale"),
                               "at": {"x": expression(f"1+98*rand(k*59+{seed})"), "y": expression(f"1+98*rand(k*65+{seed})")},
                               "width": expression(f"(0.35+0.7*rand(k*31+{seed}))*1mm"), "height": expression(f"(0.3+0.5*rand(k*37+{seed}))*1mm")}])
     base = {"background-color": ranks[rung], "fill-grain": 12, "fill-seed": seed}
@@ -593,14 +593,14 @@ def daylight(panel=DEFAULT_PANEL, seed=17, mode="dark", rows=4, blocks=3, dimple
     shade, lit = tones(mode)
     steps = ladder(mode)
     bond = Courses(rows, blocks, seed, 0.25)
-    tint = {"expr": f"rand(k*13+{seed})<0.5", "then": "flag_lit", "else": "flag_shade"}
+    tint = fv.pick(fv.calc(f"rand(k*13+{seed})<0.5"), "flag_lit", "flag_shade")
     flags = repeat(bond.total, [bond.tinted(tint), *bond.joints(0.5)])
     dents = [dimple_field(dimples, seed, Light(270, 45), panel)] if dimples else []   # the window's light: from the top edge
     near, far = steps[rung + 1], steps[rung]
     east, west = ((near, far), (far, near)) if rotated else ((far, near), (near, far))   # east is the left edge of a plan with south up
     south = (near, far) if rotated else (far, near)
     grain = {"fill-grain": 7, "fill-seed": seed}   # in the classes, not the node's own style: a style with a fill and no colour of its own has nothing to start from
-    which = {"expr": f"{azimuth}<135", "then": "ground_east", "else": {"expr": f"{azimuth}<225", "then": "ground_south", "else": "ground_west"}}
+    which = fv.pick(fv.calc(f"{azimuth}<135"), "ground_east", fv.pick(fv.calc(f"{azimuth}<225"), "ground_south", "ground_west"))
     classes = {
         "ground_east": {"background-color": east[0], "gradient-to": east[1], **grain, "gradient-direction": "to-right"},
         "ground_south": {"background-color": south[0], "gradient-to": south[1], **grain, "gradient-direction": "to-bottom"},
