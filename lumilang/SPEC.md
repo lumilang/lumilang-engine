@@ -356,11 +356,26 @@ nothing to move; `space-between` with one child is `start`.
 
 ### Place by position: `at`
 
-Inside a `box`, `"at": [50, 50]` puts a child's centre at that percent of the
-box's content box; a size is then as in a `box` above. An `at` child takes no
-space, so a `box` that holds only `at` children needs its own size. `at` is a
-number from 0 to 100, never pixels, never a string; a `row`, `col` or `button`
-refuses it. The forms, `expr` and state: §5, Coordinates.
+Children of a `row`, `col` or grid flow by order, and `margin` adds room
+between a child and its neighbour or the parent's edge. In a `box`, `at` puts
+the child's centre at that point of the box's content, in percent: `[x, y]`
+counts from the box's top-left corner, `{radius, angle}` from its centre,
+where radius 50 is the edge and angle is degrees from three o'clock,
+clockwise. An `at` child is out of flow, takes no space and is clipped to its
+box, and its size is as in a `box` above, so a `box` that holds only `at`
+children needs its own size; `at` is refused on a child of a `row`, `col` or `button`. A bare number is 0 to 100,
+never pixels, never a string; one outside it (a radius outside 0 to 50) is
+refused by `lumilangcheck`, and a panel that is sent one holds it at the edge.
+The forms, `expr` and state: §5, Coordinates.
+
+| Where | A child sits | Origin and unit |
+|---|---|---|
+| `row`, `col`, grid | by order; `margin` adds room beside it | lengths |
+| `box`, `at: [x, y]` | its centre at the point | the box's top-left corner; 0 to 100 of the content |
+| `box`, `at: {radius, angle}` | its centre at the point | the box's centre; radius 0 to 50, 50 the edge; degrees from three o'clock, clockwise |
+| `shapes` group, a child's `at` | its centre at the point, default `[50, 50]` | as in a `box`, of the group |
+| `line`, `polygon`, `points` | each vertex at its point | as `at`, of the shape's own box |
+| `layers`, `anchor` | the sheet at that place on the display | `top`, `bottom`, `center`, `fill`; no coordinates |
 
 ```json
 { "type": "box", "id": "scene", "width": "fill", "height": "30mm", "children": [
@@ -668,12 +683,14 @@ by `lumilangcheck`; a panel that is sent one anyway reads that coordinate as 0, 
 expression takes both units.
 
 `at`, on any widget inside a `box`, puts the widget's centre at a position
-of that box's content area, always upright (`UI-51`). The box may take any
-size; `at` inside a row or col is refused. An `at` child is out of flow: it
+of that box's content, always upright (`UI-51`). The box may take any size;
+`at` on a child of a row, col or button is refused. An `at` child is out of flow: it
 never changes its box's size, so a box that hugs and holds only `at`
 children is as small as its padding and they all sit at its centre,
 clipped to it like any box's children (`lumilangcheck` warns). A coordinate
-may read state, as a `$` key or an `expr` over state keys and a `repeat`'s
+that comes out outside its range, written or computed, is held at the edge:
+the child's centre sits on the box's edge and half of it shows; `lumilangcheck`
+refuses a written one. A coordinate may read state, as a `$` key or an `expr` over state keys and a `repeat`'s
 `i`/`total`, each with its own `ease` (§9); a state change places the
 widget again without a rebuild (`UI-55`):
 

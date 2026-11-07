@@ -393,8 +393,8 @@ case("root, a margin is refused and ignored", "'Only a row, col or grid keeps a 
 # ---------------------------------------------------------------------------------------------------------------------
 # `at` is a percent of the content box, takes no space, and is cut by the box.
 # ---------------------------------------------------------------------------------------------------------------------
-# 100,100 puts the corner child's centre on the corner: 90..110, half of it past the box. What the panel does with 150 or
-# -20 is not in SPEC (the checker refuses them): only the row is held, and nothing is drawn outside the frame.
+# 100,100 puts the corner child's centre on the corner: 90..110, half of it past the box. SPEC (Place by position) says the
+# panel holds 150 or -20 at the edge and the checker refuses them: only the row is held, and nothing is drawn outside the frame.
 case("box, at beyond 0 to 100", "'`at` is a number from 0 to 100'; 'puts a child's centre at that percent of the box'",
      node("box", "frame", 100, 100, children=[painted("a", 20, 20, at=[150, 50]), painted("b", 20, 20, at=[-20, 50]), painted("c", 20, 20, at=[100, 100])]),
      at(("frame", whole(100, 100)), ("a", (None, 40, 20, 20)), ("b", (None, 40, 20, 20)), ("c", (90, 90, 20, 20))), origin=40,
