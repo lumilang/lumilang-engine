@@ -905,7 +905,10 @@ orthogonal routing and edge spacing, dagre's port ordering, draw.io's
 orthogonal edge style, d3-shape's link curve.
 
 - `from`/`to` are an `id`, optionally with a Graphviz compass port -
-  `house.n`, `n e s w`. Without a port the router picks the side pair with
+  `house.n`, `n e s w`. A panel reads only those letters: the tools rewrite
+  `top`, `right`, `bottom` and `left` to `n`, `e`, `s` and `w` (`lumilangcheck`
+  refuses the words and names the letter), unless the whole end is a node's id.
+  Without a port the router picks the side pair with
   the shortest straight distance; ties break in `n e s w` order.
 - `shape` is `curve` (default: a cubic leaving each side perpendicular to
   it, at most 16 segments), `orthogonal` (at most two bends; routes whose middle
