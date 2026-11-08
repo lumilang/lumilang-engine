@@ -28,7 +28,7 @@ typedef enum {
     COST_TRIG_RUNS,
     COST_CLASS_RESOLVES,
     COST_CLASS_PROBES,
-    COST_EXPR_POOL_PROBES,
+    COST_EXPR_PROBES,
     COST_SCOPE_COMPILES,
     COST_RASTER_PIXELS,        /* pixels rasterised by every draw since the document was built (lumilang_pixel_meter, lumilang_debug.h): 0 in a build without LUMILANG_PIXEL_METER */
     COST_RASTER_CALLS,         /* the blend calls, polygon fills and kernel nodes that wrote them */

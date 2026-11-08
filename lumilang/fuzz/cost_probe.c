@@ -16,7 +16,7 @@
 const char *const cost_counter_names[COST_COUNTERS] = {
     "invalidated_pixels", "drawn_pixels", "frame_pixels_max", "frames", "work_units", "pool_built", "pool_peak",
     "pool_estimate", "nodes", "nodes_estimate", "layouts", "state_reads", "point_evals", "number_parses",
-    "trig_runs", "class_resolves", "class_probes", "expr_pool_probes", "scope_compiles", "raster_pixels", "raster_calls",
+    "trig_runs", "class_resolves", "class_probes", "expr_probes", "scope_compiles", "raster_pixels", "raster_calls",
     "raster_kernel_pixels", "screen_pixels",
 };
 
@@ -34,9 +34,7 @@ static size_t s_pool_before;
 static void engine_counts(uint64_t counts[COST_COUNTERS])
 {
     uint32_t state_reads, point_evals;
-    int texts, template_nodes;
     lumilang_eval_debug_counts(&state_reads, &point_evals);
-    lumilang_scope_debug_compiles(&texts, &template_nodes);
     counts[COST_LAYOUTS] = lumilang_layout_debug_count();
     counts[COST_STATE_READS] = state_reads;
     counts[COST_POINT_EVALS] = point_evals;
@@ -44,8 +42,8 @@ static void engine_counts(uint64_t counts[COST_COUNTERS])
     counts[COST_TRIG_RUNS] = lumilang_value_debug_trig_runs();
     counts[COST_CLASS_RESOLVES] = lumilang_class_debug_count();
     counts[COST_CLASS_PROBES] = lumilang_class_debug_probes();
-    counts[COST_EXPR_POOL_PROBES] = lumilang_expr_pool_debug_probes();
-    counts[COST_SCOPE_COMPILES] = (uint64_t) texts;
+    counts[COST_EXPR_PROBES] = lumilang_expr_debug_probes();
+    counts[COST_SCOPE_COMPILES] = (uint64_t) lumilang_scope_debug_compiles();
 }
 
 static uint64_t area_pixels(const lv_area_t *area)

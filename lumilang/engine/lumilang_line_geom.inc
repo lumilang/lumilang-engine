@@ -25,27 +25,17 @@
  * pt_idx+count)` all written from it via `line_pt_expr_apply()`, `i`/
  * `total` bound per point at EVAL time rather than compiled once per
  * point - up to 2xN byte-identical compiles become at most 2
- * (requirements/UI-43.md's own RAM point), and now, across widgets
- * sharing one identical source string, at most ONE COMPILE TOTAL, shared
- * by every run that names it (UI-44 part 2). */
+ * (requirements/UI-43.md's own RAM point), and across the document one
+ * compile per source text, its table's (UI-44). */
 typedef struct {
     uint8_t pt_idx;   /* first ld->pt[] entry this run writes */
     uint8_t count;    /* how many consecutive entries, from pt_idx - 1 for
                        * a plain point-expr, a repeat block's own count */
     uint8_t coord;    /* 0 = x, 1 = y */
     bool eased;       /* names an eased entry: the only run an eased frame can move */
-    expr_pool_entry_t *pool;  /* a reference into lumilang_expr_pool.inc's pool - not an
-                               * owned compile; released, not freed, by
-                               * whatever tears this run down. @req UI-44 */
-    /* Milliseconds, from this run's own `repeat.period` (0: unset, or this
-     * run isn't part of a `repeat` block at all - a plain point's own
-     * `{"expr":...}` has no `period` sibling in the schema). Shared by
-     * both the x- and y-run one `repeat` block produces; NOT part of the
-     * pool key (`progress`'s value is caller-supplied context at eval
-     * time, like box width/height already is - the compiled bytecode
-     * itself is identical regardless of period, so two `repeat` blocks with
-     * the same formula but different `period` still share one pool
-     * entry). @req UI-44 */
+    lumis_expr_t *compile;   /* its document's compile (lumilang_scope.inc), kept for the table's life: never freed here. @req UI-44 */
+    /* Milliseconds, this run's `repeat.period` (0: unset or no `repeat` block), shared by the block's x and y runs:
+     * eval-time context, not part of the compile, so two blocks of one formula and different periods share it. @req UI-44 */
     uint32_t period_ms;
 } line_pt_expr_t;
 

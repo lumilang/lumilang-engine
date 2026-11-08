@@ -241,8 +241,6 @@ static void line_draw_free(line_draw_t *ld)
     if (ld->pt_expr_tick) lv_anim_delete(ld, line_pt_expr_anim_exec_cb);
     free(ld->trend_val);
     free(ld->x->flow_kept);
-    /* References into the shared pool, freed when the last holder lets go. @req UI-44 */
-    for (uint8_t k = 0; k < ld->n_pt_expr; k++) expr_pool_release(ld->pt_expr[k].pool);
     free(ld->pt_expr);
     free(ld);
 }

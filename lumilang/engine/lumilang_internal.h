@@ -661,6 +661,7 @@ static inline bool lumiv_is_expr_binding(lumiv_t v)
 #define READ_STATE 1u
 #define READ_TICK  2u
 static const luminode_doc_t *s_doc_building;   /* lumilang_document.inc */
+static uint8_t s_building;   /* a screen or sheet build is open: what it alone reads is compiled for it (lumis_trim()) */
 
 static bool value_number(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, float *out, bool *reads);   /* lumilang_value_use.inc: a parameter's value read inside a value */
 static unsigned expr_reads_in(const ctx_t *c, const value_code_t *x, uint16_t s, int depth);   /* lumilang_scope.inc */

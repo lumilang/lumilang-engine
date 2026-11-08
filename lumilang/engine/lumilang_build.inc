@@ -648,29 +648,22 @@ static line_draw_t *line_draw_init(ctx_t *c, lumiv_t node, lv_obj_t *o, bool clo
     return ld;
 }
 
-/* A `points` coordinate, or a `repeat` block's own `x`/`y`, written as `{"expr": "..."}` (UI-43), compiled with a
- * line's units; NULL for a plain literal or a malformed object. A failed compile is reported unless `report` is false
- * (build_line_points() looks each up twice; only the second pass's failure counts). @req UI-43 */
-/* @cost O(len) per coordinate; len <= 200 */
-static expr_pool_entry_t *line_pt_coord_expr(ctx_t *c, lumiv_t coord, bool report)
+/* A `points` coordinate, or a `repeat` block's own `x`/`y`, written as `{"expr": "..."}` (UI-43): its document's one
+ * compile of the text with a line's units (lumis_expr_take()); NULL for a plain literal, a malformed object or a failed
+ * compile, reported unless `report` is false (build_line_points() looks each up twice; only the second pass's failure
+ * counts). @req UI-43 @req UI-44 */
+/* @cost O(log compiles + len) per coordinate; len <= 200, compiled once a document */
+static lumis_expr_t *line_pt_coord_expr(ctx_t *c, lumiv_t coord, bool report)
 {
-    if (!lumiv_is_obj(coord)) return NULL;
-    lumiv_t e = lumiv_get(coord, LUMIK_EXPR);
-    if (!lumiv_is_str(e)) return NULL;
-    bool pooled = (luminode_meta(e.d, e.h) & LUMINODE_TYPE_MASK) == LUMIN_STRING;   /* its payload a pool offset: the key */
-    uint32_t serial = pooled ? e.d->serial : 0;
-    uint16_t off = pooled ? luminode_at(e.d, e.h)->pl : 0;
-    expr_pool_entry_t *entry = expr_pool_hit(serial, off);
-    if (entry) return entry;
-    unsigned len = 0;
-    const char *src = lumiv_span(e, &len);
-    value_status_t status;
-    entry = expr_pool_intern(serial, off, src, len, &status);
-    if (!entry && report) {
-        LUMILOG(W, 23, "line point expression: %s", status == VALUE_NO_MEMORY ? "no memory for its compile" : "it does not compile");
+    const lumilang_scopes_t *table = lumiv_is_obj(coord) ? lumis_table_of(coord.d) : NULL;   /* none: not a document's point */
+    if (!table || !lumiv_is_str(lumiv_get(coord, LUMIK_EXPR))) return NULL;
+    lumis_expr_t *entry = lumis_expr_take(table, coord, true, false);
+    if (entry && entry->e.valid) return entry;
+    if (report) {
+        LUMILOG(W, 23, "line point expression: %s", entry ? "it does not compile" : "no memory for its compile");
         c->rep->ignored_props++;
     }
-    return entry;
+    return NULL;
 }
 
 /* True: `e` needs its own re-evaluation trigger (`tick` or any name, a state key or a box
@@ -689,19 +682,12 @@ static uint8_t line_pt_note_dynamic(const value_code_t *e, bool *any_tick, uint8
     return (uint8_t) (runs + 1);
 }
 
-/* One `repeat` block's own x or y (`key` is LUMIK_X or LUMIK_Y): compile-classify-
- * discard, the identical throwaway-compile shape both axes need - kept
- * once here rather than copy-pasted per axis in line_pt_classify() below. */
-/* @cost O(len) per point; len <= 200 */
-static uint8_t line_pt_classify_repeat_axis(ctx_t *c, lumiv_t rep, int key, bool *any_tick,
-                                            uint8_t n_dyn)
+/* A coordinate's compile counted: one more dynamic run when it is dynamic. */
+/* @cost O(log compiles + len) per point; as line_pt_coord_expr */
+static uint8_t line_pt_classify_coord(ctx_t *c, lumiv_t coord, bool *any_tick, uint8_t n_dyn)
 {
-    /* Released at once: the build's pool hold keeps the compile for the seed pass. @req UI-44 */
-    expr_pool_entry_t *entry = line_pt_coord_expr(c, lumiv_get(rep, key), false);
-    if (!entry) return n_dyn;
-    if (line_pt_coord_dynamic(&entry->expr)) n_dyn = line_pt_note_dynamic(&entry->expr, any_tick, n_dyn);
-    expr_pool_release(entry);
-    return n_dyn;
+    const lumis_expr_t *entry = line_pt_coord_expr(c, coord, false);
+    return entry && line_pt_coord_dynamic(&entry->e) ? line_pt_note_dynamic(&entry->e, any_tick, n_dyn) : n_dyn;
 }
 
 /* Pass 1 of build_line_points(): how many dynamic runs the expanded points need (one per
@@ -719,24 +705,14 @@ static uint8_t line_pt_classify(ctx_t *c, lumiv_t pts, unsigned n_expanded, bool
         if (line_pt_is_position(item)) {
             lumiv_t comp[2];
             line_pt_comps(item, comp);
-            for (uint8_t coord = 0; coord < 2; coord++) {
-                /* Classify-only: intern (a hit costs no compile - UI-44
-                 * part 2), read what's needed, release immediately - this
-                 * pass never keeps a reference of its own. */
-                expr_pool_entry_t *entry = line_pt_coord_expr(c, comp[coord], false);
-                if (entry) {
-                    if (line_pt_coord_dynamic(&entry->expr))
-                        n_dyn = line_pt_note_dynamic(&entry->expr, any_tick, n_dyn);
-                    expr_pool_release(entry);
-                }
-            }
+            for (uint8_t coord = 0; coord < 2; coord++) n_dyn = line_pt_classify_coord(c, comp[coord], any_tick, n_dyn);
             seen += count;
             continue;
         }
         lumiv_t rep = lumiv_get(item, LUMIK_REPEAT);
         if (!lumiv_is_obj(rep) || count == 0) continue;
-        n_dyn = line_pt_classify_repeat_axis(c, rep, LUMIK_X, any_tick, n_dyn);
-        n_dyn = line_pt_classify_repeat_axis(c, rep, LUMIK_Y, any_tick, n_dyn);
+        n_dyn = line_pt_classify_coord(c, lumiv_get(rep, LUMIK_X), any_tick, n_dyn);
+        n_dyn = line_pt_classify_coord(c, lumiv_get(rep, LUMIK_Y), any_tick, n_dyn);
         seen += count;
     }
     return n_dyn;
@@ -754,36 +730,19 @@ static bool line_pt_run_eased(const value_code_t *e, lumiv_t binding)
     return false;
 }
 
-/* Stores one dynamic run into `ld->pt_expr[next_dyn]` when it needs one,
- * transferring the pool reference `entry` already holds; otherwise (a
- * static one-off, no room, or `entry` NULL) releases it. One shared
- * store-or-release site for every seed call. @req UI-43 @req UI-44 */
+/* Stores one dynamic run into `ld->pt_expr[next_dyn]` when it needs one: a static one-off was seeded and needs nothing
+ * more. `keep`: the line reads it after the build (a shapes group decides that in shape_points_fix()). `period_ms` is
+ * this run's share of its `repeat` block's `period` (0 for a plain point), eval-time context like `pt_idx`. @req UI-43
+ * @req UI-44 */
 /* @cost O(xnames x names) per point expression; as line_pt_run_eased */
-static uint8_t line_pt_expr_store(line_draw_t *ld, uint8_t pt_idx, uint8_t count, uint8_t coord,
-                                  expr_pool_entry_t *entry, uint32_t period_ms,
-                                  uint8_t n_dyn, uint8_t next_dyn)
+static uint8_t line_pt_expr_store(line_draw_t *ld, uint8_t pt_idx, uint8_t count, uint8_t coord, lumis_expr_t *entry,
+                                  uint32_t period_ms, bool keep, uint8_t n_dyn, uint8_t next_dyn)
 {
-    if (!entry) return next_dyn;
-    if (line_pt_coord_dynamic(&entry->expr) && ld->pt_expr && next_dyn < n_dyn) {
-        /* Ownership transfers into ld->pt_expr[] - the reference
-         * line_pt_coord_expr() handed this caller is now that array
-         * slot's, released by line_draw_free(), not here. `period_ms` is
-         * this run's own share of the `repeat` block's `period` (0 for a
-         * plain point's own `{"expr":...}`, which has no `period` sibling
-         * to read at all) - not part of the pool key, purely eval-time
-         * context, same as `pt_idx`/`count`/`coord`. @req UI-44 */
-        ld->pt_expr[next_dyn] = (line_pt_expr_t) { .pt_idx = pt_idx, .count = count,
-                                                   .coord = coord, .pool = entry,
-                                                   .period_ms = period_ms,
-                                                   .eased = line_pt_run_eased(&entry->expr,
-                                                                              ld->repeat_binding) };
-        next_dyn++;
-        return next_dyn;
-    }
-    /* A static (non-dynamic) one-off, or no room: this run never needed to
-     * persist, so the reference this call was handed goes back now. */
-    expr_pool_release(entry);
-    return next_dyn;
+    if (!entry || !line_pt_coord_dynamic(&entry->e) || !ld->pt_expr || next_dyn >= n_dyn) return next_dyn;
+    entry->keep |= keep;
+    ld->pt_expr[next_dyn] = (line_pt_expr_t) { .pt_idx = pt_idx, .count = count, .coord = coord, .compile = entry,
+                                               .period_ms = period_ms, .eased = line_pt_run_eased(&entry->e, ld->repeat_binding) };
+    return (uint8_t) (next_dyn + 1u);
 }
 
 /* One literal `[x, y]` item's own two coordinates, into `ld->pt[seen]` and,
@@ -801,7 +760,7 @@ static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, uns
             line_pt_put(ld, (uint8_t) seen, coord, lumiv_number(raw));
             continue;
         }
-        expr_pool_entry_t *entry = line_pt_coord_expr(c, raw, true);
+        lumis_expr_t *entry = line_pt_coord_expr(c, raw, true);
         if (!entry) {
             line_pt_put(ld, (uint8_t) seen, coord, 0);
             continue;
@@ -813,8 +772,8 @@ static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, uns
          * author time, same as a `repeat`'s own missing `period`).
          * @req UI-44 */
         pt_expr_lookup_ctx_t lc = { .axis = coord, .tick = lv_tick_get(), .context = c };
-        line_pt_put(ld, (uint8_t) seen, coord, line_point_evaluate(&entry->expr, (int32_t) seen, (int32_t) n_expanded, &lc));
-        next_dyn = line_pt_expr_store(ld, (uint8_t) seen, 1, coord, entry, 0, n_dyn, next_dyn);
+        line_pt_put(ld, (uint8_t) seen, coord, line_point_evaluate(&entry->e, (int32_t) seen, (int32_t) n_expanded, &lc));
+        next_dyn = line_pt_expr_store(ld, (uint8_t) seen, 1, coord, entry, 0, !c->shapes, n_dyn, next_dyn);
     }
     return next_dyn;
 }
@@ -828,8 +787,8 @@ static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, uns
 static uint8_t line_pt_seed_repeat(ctx_t *c, line_draw_t *ld, lumiv_t rep, unsigned seen,
                                    unsigned count, uint8_t n_dyn, uint8_t next_dyn)
 {
-    expr_pool_entry_t *ex = line_pt_coord_expr(c, lumiv_get(rep, LUMIK_X), true);
-    expr_pool_entry_t *ey = line_pt_coord_expr(c, lumiv_get(rep, LUMIK_Y), true);
+    lumis_expr_t *ex = line_pt_coord_expr(c, lumiv_get(rep, LUMIK_X), true);
+    lumis_expr_t *ey = line_pt_coord_expr(c, lumiv_get(rep, LUMIK_Y), true);
     /* ONE period for the whole block, shared by its x- and y-run alike
      * (UI-44's own `need`: "one period per repeat block, not per-axis") -
      * read once here, not duplicated per axis. 0: no `period` stated (a
@@ -839,12 +798,12 @@ static uint8_t line_pt_seed_repeat(ctx_t *c, line_draw_t *ld, lumiv_t rep, unsig
     for (unsigned k = 0; k < count; k++) {
         uint8_t idx = (uint8_t) (seen + k);
         lc.axis = 0;
-        line_pt_put(ld, idx, 0, ex ? line_point_evaluate(&ex->expr, (int32_t) k, (int32_t) count, &lc) : 0.0f);
+        line_pt_put(ld, idx, 0, ex ? line_point_evaluate(&ex->e, (int32_t) k, (int32_t) count, &lc) : 0.0f);
         lc.axis = 1;
-        line_pt_put(ld, idx, 1, ey ? line_point_evaluate(&ey->expr, (int32_t) k, (int32_t) count, &lc) : 0.0f);
+        line_pt_put(ld, idx, 1, ey ? line_point_evaluate(&ey->e, (int32_t) k, (int32_t) count, &lc) : 0.0f);
     }
-    next_dyn = line_pt_expr_store(ld, (uint8_t) seen, (uint8_t) count, 0, ex, period_ms, n_dyn, next_dyn);
-    next_dyn = line_pt_expr_store(ld, (uint8_t) seen, (uint8_t) count, 1, ey, period_ms, n_dyn, next_dyn);
+    next_dyn = line_pt_expr_store(ld, (uint8_t) seen, (uint8_t) count, 0, ex, period_ms, !c->shapes, n_dyn, next_dyn);
+    next_dyn = line_pt_expr_store(ld, (uint8_t) seen, (uint8_t) count, 1, ey, period_ms, !c->shapes, n_dyn, next_dyn);
     return next_dyn;
 }
 
@@ -970,7 +929,7 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
      * line_layout() - independent, and a single dynamic run may need both
      * (`"vh - level"` with no `tick`). */
     unsigned names = 0;
-    for (uint8_t k = 0; k < ld->n_pt_expr; k++) names |= line_pt_expr_names(&ld->pt_expr[k].pool->expr);
+    for (uint8_t k = 0; k < ld->n_pt_expr; k++) names |= line_pt_expr_names(&ld->pt_expr[k].compile->e);
     ld->pt_expr_resize = (names & PT_NAMES_BOX) != 0;
     if (c->shapes) ld->pt_expr_tick = any_tick;
     else if (any_tick) line_pt_expr_run(ld);
@@ -1672,7 +1631,7 @@ static int32_t percent_of_hug(lv_obj_t *widget, int32_t size, bool hugs, bool wi
 }
 
 /* A bound `%` whose names are unresolved at build: unmarked, its hugging box would grow with a patch's share until LVGL asserts. */
-/* @cost O(log xrefs + texts) per bound size; as expr_compiled */
+/* @cost O(compiles + program) per bound size; as expr_compiled and value_holds */
 static void percent_unresolved(const ctx_t *context, lv_obj_t *widget, lumiv_t size, bool hugs, bool wide, flow_t parent_flow)
 {
     lv_obj_t *box = lv_obj_get_parent(widget);

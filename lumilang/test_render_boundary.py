@@ -181,7 +181,6 @@ RENDERER = [
     "lumilang/engine/lumilang_hold.inc",
     "lumilang/engine/lumilang_prop.inc",
     "lumilang/engine/lumilang_layout.inc",
-    "lumilang/engine/lumilang_expr_pool.inc",
     "lumilang/engine/lumilang_line_geom.inc",
     "lumilang/engine/lumilang_line_expr.inc",
     "lumilang/engine/lumilang_dial.inc",

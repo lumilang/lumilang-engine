@@ -173,7 +173,7 @@ static void line_pt_put(line_draw_t *ld, uint8_t idx, uint8_t coord, float v)
 /* @cost O(count x program) per expression; count <= 255, program <= VALUE_PROGRAM_MAX (255) bytes; bounded: a program runs once a point */
 static void line_expression_points(line_draw_t *line, const line_pt_expr_t *entry, uint32_t tick, const float *named)
 {
-    const value_code_t *expression = &entry->pool->expr;
+    const value_code_t *expression = &entry->compile->e;
     uint8_t count = entry->count ? entry->count : 1;
     for (uint8_t point = 0; point < count; point++) {
         int32_t index = (count == 1) ? entry->pt_idx : point;   /* one point: its own index of the line's */
@@ -198,8 +198,8 @@ static bool line_pt_expr_apply(line_draw_t *ld, int32_t w, int32_t h, uint32_t t
         if (eased_only && !pe->eased) continue;
         pt_expr_lookup_ctx_t lc = { .box_w = w, .box_h = h, .axis = pe->coord, .tick = tick, .period_ms = pe->period_ms,
                                     .context = context, .binding = ld->repeat_binding, .repeat_i = ld->repeat_i,
-                                    .tx = &pe->pool->expr };
-        const value_code_t *expression = &pe->pool->expr;
+                                    .tx = &pe->compile->e };
+        const value_code_t *expression = &pe->compile->e;
         float named[VALUE_KEYS];
         if (expression->valid && expression->n_names) {
             if (s_xr) point_names_read(expression, &lc, &names, named);

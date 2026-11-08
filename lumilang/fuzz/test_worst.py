@@ -30,8 +30,8 @@ TIMEOUT = 30
 
 
 def fixed_layout():
-    """`setarch -R` (no address randomisation) where the kernel allows it: expr_pool_probes counts the collisions of a
-    hash of heap addresses, 172 to 205 from run to run when they move, 180 every time when they do not."""
+    """`setarch -R` (no address randomisation) where the kernel allows it, so a count that follows heap addresses is
+    equal from run to run."""
     tool = shutil.which("setarch")
     if tool and subprocess.run([tool, platform.machine(), "-R", "true"], capture_output=True).returncode == 0:
         return [tool, platform.machine(), "-R"]

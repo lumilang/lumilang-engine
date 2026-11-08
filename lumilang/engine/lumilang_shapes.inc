@@ -119,7 +119,7 @@ typedef struct point_runs {
     uint16_t node;          /* the line's document node */
     uint8_t count;
     bool usable;            /* false: its instances stay shape_t */
-    line_pt_expr_t run[];   /* each `pool` a reference this holds */
+    line_pt_expr_t run[];   /* the line's runs, their compiles the document's */
 } point_runs_t;
 
 /* A group's turn cache, one block: the point runs its records evaluate, then record_slot()'s words. */
@@ -204,12 +204,6 @@ static void context_group_set(ctx_t *context, const shapes_t *group)
 {
     context->shapes = group;
     context->group_names = group ? (shapes_names_t) { .bind = group->n_bind ? group_bind(group) : NULL, .scope = LUMIS_INDEX(group->scope), .count = group->n_bind } : (shapes_names_t) { 0 };
-}
-
-/* @cost O(log xrefs) per call; binary search */
-static const value_code_t *shapes_expr(const shapes_t *g, uint16_t h)
-{
-    return lumis_expr_find(lumis_table_of(g->doc), h);   /* compiled once for every instance, UI-58 */
 }
 
 /* An eased value a group re-reads: its slot, seeded by a recording build. */
@@ -494,7 +488,7 @@ static int32_t shape_side(ctx_t *c, lumiv_t v, int32_t full, int32_t i, int32_t 
 /* @cost O(1) per call; bounded: a value's keys */
 static bool value_ticks(const shapes_t *g, lumiv_t v)
 {
-    const value_code_t *e = lumiv_is_obj(v) ? shapes_expr(g, v.h) : NULL;
+    const value_code_t *e = lumiv_is_obj(v) ? lumis_expr_find(lumis_table_of(g->doc), v) : NULL;   /* compiled once for every instance, UI-58 */
     if (e && e->uses_tick) return true;
     LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS && value_ticks(g, k)) return true;
     return false;
@@ -801,7 +795,7 @@ static bool point_runs_same(const point_runs_t *held, const line_draw_t *line)
     if (held->count != line->n_pt_expr) return false;
     for (uint8_t run = 0; run < held->count; run++) {
         const line_pt_expr_t *mine = &held->run[run], *its = &line->pt_expr[run];
-        if (mine->pool != its->pool || mine->pt_idx != its->pt_idx || mine->count != its->count || mine->coord != its->coord
+        if (mine->compile != its->compile || mine->pt_idx != its->pt_idx || mine->count != its->count || mine->coord != its->coord
             || mine->eased != its->eased || mine->period_ms != its->period_ms) return false;
     }
     return true;
@@ -816,12 +810,8 @@ static point_runs_t *point_runs_make(uint16_t node, const line_draw_t *line, boo
     if (!held) return NULL;
     *held = (point_runs_t) { .next = s_point_runs, .node = node, .usable = !wide };
     s_point_runs = held;
-    for (uint8_t run = 0; run < line->n_pt_expr; run++)
-        held->usable &= !line->pt_expr[run].eased && line->pt_expr[run].pool->refcount < UINT16_MAX;
-    for (uint8_t run = 0; held->usable && run < line->n_pt_expr; run++) {
-        held->run[held->count++] = line->pt_expr[run];
-        line->pt_expr[run].pool->refcount++;
-    }
+    for (uint8_t run = 0; run < line->n_pt_expr; run++) held->usable &= !line->pt_expr[run].eased;
+    for (uint8_t run = 0; held->usable && run < line->n_pt_expr; run++) held->run[held->count++] = line->pt_expr[run];
     return held;
 }
 
@@ -832,7 +822,6 @@ static void point_runs_drop(point_runs_t **head)
     while (*head) {
         point_runs_t *held = *head;
         *head = held->next;
-        for (uint8_t run = 0; run < held->count; run++) expr_pool_release(held->run[run].pool);
         free(held);
     }
 }
@@ -3871,8 +3860,9 @@ static void shape_points_fix(const shapes_t *group, line_draw_t *line)
 {
     uint8_t kept = 0;
     for (uint8_t run = 0; run < line->n_pt_expr; run++) {
-        if (shape_run_fixed(group, &line->pt_expr[run].pool->expr)) expr_pool_release(line->pt_expr[run].pool);
-        else line->pt_expr[kept++] = line->pt_expr[run];
+        if (shape_run_fixed(group, &line->pt_expr[run].compile->e)) continue;
+        line->pt_expr[run].compile->keep = true;   /* read by every patch: past the build (lumis_trim()) */
+        line->pt_expr[kept++] = line->pt_expr[run];
     }
     if (kept == line->n_pt_expr) return;
     line_pt_expr_t *fitted = kept ? lumilang_trim(line->pt_expr, kept * sizeof *line->pt_expr) : NULL;
@@ -3887,7 +3877,7 @@ static uint16_t line_runs_fixed(const shapes_t *group, const line_draw_t *line)
 {
     uint16_t fixed = 0;
     for (uint8_t run = 0; run < line->n_pt_expr; run++)
-        fixed |= (uint16_t) (shape_run_fixed(group, &line->pt_expr[run].pool->expr) << run);
+        fixed |= (uint16_t) (shape_run_fixed(group, &line->pt_expr[run].compile->e) << run);
     return fixed;
 }
 
@@ -3905,7 +3895,7 @@ typedef struct line_template_node {
     bool usable, tick, resize;   /* tick, resize: line_draw_t.pt_expr_tick, pt_expr_resize */
     uint16_t fixed;     /* bit k: run k is shape_run_fixed(): evaluated for each instance, not kept */
     float source[2 * LINE_TEMPLATE_POINTS];   /* the line's src[] as the first instance built it: the dynamic ones are overwritten */
-    line_pt_expr_t run[];   /* `runs` of them, in the line's order: each `pool` a reference the template holds */
+    line_pt_expr_t run[];   /* `runs` of them, in the line's order, their compiles the document's */
 } line_template_t;
 static line_template_t *s_line_templates;   /* newest first */
 static bool s_line_templates_open;   /* the top-level repeat of a group is building: its lines may hold templates */
@@ -3925,7 +3915,6 @@ static void line_templates_drop(void)
     while (s_line_templates) {
         line_template_t *template = s_line_templates;
         s_line_templates = template->next;
-        for (uint8_t run = 0; run < template->runs; run++) expr_pool_release(template->run[run].pool);
         free(template);
     }
     s_line_templates_open = false;
@@ -3958,13 +3947,8 @@ static void line_template_record(ctx_t *context, const shapes_t *group, lumiv_t 
     template->node = node.h;
     template->usable = clean && line->projects && !line->packed && line->n >= 2 && line->n <= LINE_TEMPLATE_POINTS
                     && line_template_positions(context, node, &positions) && positions == line->n;
-    for (uint8_t run = 0; template->usable && run < line->n_pt_expr; run++)
-        template->usable = line->pt_expr[run].pool->refcount < UINT16_MAX;
     if (!template->usable) return;
-    for (uint8_t run = 0; run < line->n_pt_expr; run++) {
-        template->run[run] = line->pt_expr[run];
-        template->run[run].pool->refcount++;
-    }
+    if (line->n_pt_expr) memcpy(template->run, line->pt_expr, line->n_pt_expr * sizeof *template->run);
     template->runs = line->n_pt_expr;
     template->points = line->n;
     template->polar = line->polar;
@@ -3981,8 +3965,6 @@ static bool line_template_apply(ctx_t *context, shapes_t *group, lumiv_t node, l
 {
     uint8_t kept = 0;   /* the runs a patch evaluates stay with the line */
     for (uint8_t run = 0; run < template->runs; run++) kept += !(template->fixed >> run & 1u);
-    for (uint8_t run = 0; kept && run < template->runs; run++)
-        if (template->run[run].pool->refcount > UINT16_MAX - template->runs) return false;
     if (kept && !(line->pt_expr = lumilang_calloc(kept, sizeof *line->pt_expr))) return false;
     build_line_rotate(context, group->obj, node, line);
     line->n = template->points;
@@ -3991,10 +3973,9 @@ static bool line_template_apply(ctx_t *context, shapes_t *group, lumiv_t node, l
     for (uint8_t run = 0; run < template->runs; run++) {
         const line_pt_expr_t *dynamic = &template->run[run];
         pt_expr_lookup_ctx_t lookup = { .axis = dynamic->coord, .tick = lv_tick_get(), .context = context };
-        line_pt_put(line, dynamic->pt_idx, dynamic->coord, line_point_evaluate(&dynamic->pool->expr, dynamic->pt_idx, template->points, &lookup));
+        line_pt_put(line, dynamic->pt_idx, dynamic->coord, line_point_evaluate(&dynamic->compile->e, dynamic->pt_idx, template->points, &lookup));
         if (template->fixed >> run & 1u) continue;
         line->pt_expr[line->n_pt_expr++] = *dynamic;
-        dynamic->pool->refcount++;
     }
     line->pt_expr_tick = template->tick;
     line->pt_expr_resize = template->resize;

@@ -71,7 +71,6 @@ static const char *TAG = "lumilang";
 #include "lumilang_display.inc"
 #include "lumilang_pixel_meter.inc"
 #include "lumilang_value.inc"
-#include "lumilang_expr_pool.inc"
 #include "lumilang_document.inc"
 #include "lumilang_hold.inc"
 #include "lumilang_claim.inc"
@@ -574,9 +573,10 @@ static lumilang_err_t build_screen_reads(lv_obj_t *scr, const parsed_t *p, lumil
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
 static lumilang_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
 {
-    expr_pool_hold();
+    s_building++;
     lumilang_err_t err = build_screen_reads(scr, p, report);
-    expr_pool_unhold();
+    s_building--;
+    lumis_trim(p->scopes);
     luminode_names_release();
     return err;
 }
@@ -1476,18 +1476,14 @@ static bool gate_flip(lumip_entry_t *t, int i, lumiv_t state, int *moved)
         return false;
     }
     int was = g->nodes, nodes = 0;
-    expr_pool_hold();   /* what the old subtree compiled, the new one takes again */
     int32_t at = gate_unbuild(t, i, g);
     lv_obj_t *o = NULL;
     lumip_entry_t anchor;
     unsigned mark = s_mem_refused;
     int st = gate_build(g, state, &o, &anchor, &nodes);
-    expr_pool_unhold();
     if (st == GB_FAIL && s_mem_refused != mark && gate_yield(state)) {   /* the order before #1806: the hidden go first */
         at = gate_unbuild(t, i, g);   /* down now: where it goes, siblings that yielded no longer counted */
-        expr_pool_hold();
         st = gate_build(g, state, &o, &anchor, &nodes);
-        expr_pool_unhold();
     }
     if (st == GB_FAIL) {
         WHY_FAILED(mark);
@@ -1599,23 +1595,34 @@ static bool fast_patch(luminode_doc_t *state, int *moved, bool flips)
     return ok;
 }
 
-/* Test-only introspection (UI-44 part 2) - see lumilang.h's own comment. */
-int lumilang_expr_pool_debug_count(void)
+/* Test-only: the line point compiles `table` holds, those running as `code` alone when it is given. @req UI-44 */
+/* @cost O(compiles x program) per call; test-only, program <= VALUE_PROGRAM_MAX */
+static int line_compiles_in(const lumilang_scopes_t *table, const value_code_t *code)
 {
     int count = 0;
-    count = s_pool.n;
+    for (uint16_t at = 0; table && at < table->n_u; at++)
+        count += (table->u[at]->form & LUMIS_FORM_LINE) && (!code || value_same(&table->u[at]->e, code));
     return count;
 }
 
-/* @cost O(len) per call; test-only, len <= 200: one compile, one pool lookup */
-uint16_t lumilang_expr_pool_debug_refcount(const char *src, unsigned len)
+/* Test-only: line_compiles_in() over the screen's table, the one being built, the sheets' and the fragments'. */
+/* @cost O(tables x compiles) per call; test-only; bounded: value_same compares one program, <= VALUE_PROGRAM_MAX */
+static int line_compiles_up(const char *source, unsigned length)
 {
-    value_code_t x;
-    if (value_compile(src, len, &x, true) != VALUE_OK) return 0;
-    expr_pool_entry_t *e = expr_pool_find_same(&x);
-    value_free(&x);
-    return e ? e->refcount : 0;
+    value_code_t code = { 0 };
+    if (source && value_compile(source, length, &code, true) != VALUE_OK) return 0;
+    const value_code_t *only = source ? &code : NULL;
+    int count = line_compiles_in(s_scopes_owned, only) + (s_scopes_building != s_scopes_owned ? line_compiles_in(s_scopes_building, only) : 0);
+    for (int sheet = 0; sheet < LUMILANG_SHEETS; sheet++) count += s_sheets[sheet].at ? line_compiles_in(s_sheets[sheet].p.scopes, only) : 0;
+    for (const lumilang_fragment_t *fragment = s_fragments; fragment; fragment = fragment->next) count += line_compiles_in(fragment->scopes, only);
+    value_free(&code);
+    return count;
 }
+
+/* @cost O(tables x compiles) per call; as line_compiles_up */
+int lumilang_expr_debug_count(void) { return line_compiles_up(NULL, 0); }
+/* @cost O(tables x compiles) per call; as line_compiles_up */
+int lumilang_expr_debug_compiles_of(const char *source, unsigned length) { return line_compiles_up(source, length); }
 
 uint32_t lumilang_layout_debug_count(void) { return s_layouts; }
 void lumilang_budget_debug_estimate(size_t *pool_bytes, int *nodes)   /* @req MEA-8 */
@@ -1625,7 +1632,7 @@ void lumilang_budget_debug_estimate(size_t *pool_bytes, int *nodes)   /* @req ME
 }
 uint32_t lumilang_class_debug_count(void) { return s_class_resolves; }
 uint32_t lumilang_class_debug_probes(void) { return s_name_probes; }
-uint32_t lumilang_expr_pool_debug_probes(void) { return s_pool_probes; }
+uint32_t lumilang_expr_debug_probes(void) { return s_expr_probes; }
 uint32_t lumilang_eval_debug_parses(void) { return s_number_parses; }
 
 void lumilang_eval_debug_counts(uint32_t *state_reads, uint32_t *point_evals)
@@ -1654,11 +1661,7 @@ bool lumilang_display_classes(char *out, size_t n)
 
 size_t lumilang_names_debug_cap(void) { return s_names_owned ? s_names_owned->cap : 0; }
 
-void lumilang_scope_debug_compiles(int *texts, int *nodes)
-{
-    *texts = s_scopes_owned ? s_scopes_owned->n_u : 0;
-    *nodes = s_scopes_owned ? s_scopes_owned->n_x : 0;
-}
+int lumilang_scope_debug_compiles(void) { return s_scopes_owned ? s_scopes_owned->n_u : 0; }
 
 /* @cost O(ptx x instr + pts) per call; test-only, as line_settle and line_flow_point */
 bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t *y)
@@ -1975,10 +1978,8 @@ static lumilang_err_t rebuild_retained(const char *state_json, lumilang_report_t
     if (nomem) return LUMILANG_ERR_NO_MEM;   /* before the screen up is touched */
     local_on_server(st);
     lv_obj_t *scr = fresh_screen(old);
-    expr_pool_hold();   /* the same document: what the old screen compiled, the new one takes again */
     swap_out(scr, old);
     lumilang_err_t err = build_screen(scr, &q, report);
-    expr_pool_unhold();
     if (err != LUMILANG_OK) {
         luminode_free(st);
         restore_screen(scr, err);
@@ -2132,10 +2133,8 @@ static void local_rebuild(void *unused)
     lumilang_report_t report = {0};
     parsed_t q = retained_parsed();
     lv_obj_t *scr = fresh_screen(old);
-    expr_pool_hold();   /* the same document: what the old screen compiled, the new one takes again */
     swap_out(scr, old);
     lumilang_err_t err = build_screen(scr, &q, &report);
-    expr_pool_unhold();
     if (err != LUMILANG_OK) {
         restore_screen(scr, err);
         return;
@@ -2479,6 +2478,7 @@ lumilang_err_t lumilang_load_parsed_into(lv_obj_t *parent, luminode_doc_t *doc, 
 static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *report)
 {
     unsigned mark = s_mem_refused;
+    s_building++;
     lumilang_err_t err = render_tree(parent, p, report, false, false);
     if (err == LUMILANG_OK) {
         /* A virtualised container's own box has to be a real number before its
@@ -2489,6 +2489,8 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
         if (err == LUMILANG_OK) err = draw_room(parent, p, report->nodes);
         if (err == LUMILANG_OK) focus_end(parent, false);
     }
+    s_building--;
+    lumis_trim(p->scopes);
     if (err != LUMILANG_OK) {
         /* Empty, never widgets pointing into the document freed next. */
         lv_obj_clean(parent);

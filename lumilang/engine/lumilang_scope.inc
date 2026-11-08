@@ -7,51 +7,62 @@
 #error "lumilang_scope.inc is #included by lumilang.c, not compiled on its own"
 #endif
 
+/* The name memos gone: what is read again makes its own. UI-84 */
+/* @cost O(memos) per call */
+static void lumis_memos_drop(lumilang_scopes_t *scopes)
+{
+    lumis_memos_t *memo = scopes ? scopes->memo : NULL;
+    if (!memo) return;
+    for (uint16_t entry_index = 0; entry_index < memo->n; entry_index++)
+        value_key_drop(memo->chunk[entry_index / LUMIS_MEMO_CHUNK][entry_index % LUMIS_MEMO_CHUNK].id);
+    for (uint16_t chunk_index = 0; chunk_index < memo->n_chunk; chunk_index++) free(memo->chunk[chunk_index]);
+    free(memo->chunk);
+    free(memo->idx);
+    free(memo);
+    scopes->memo = NULL;
+}
+
 /* @cost O(compiles + memos) per document; compiles = a table's compiled texts (turntable_house 124, 256 in the largest pattern), memos = the name memo's entries; bounded: each compile and memo freed once */
 static void lumis_free(lumilang_scopes_t **t)
 {
-    for (uint16_t i = 0; *t && i < (*t)->n_u; i++) {
-        value_free(&(*t)->u[i]->e);
-        free((*t)->u[i]);
+    for (uint16_t at = 0; *t && at < (*t)->n_u; at++) {
+        value_free(&(*t)->u[at]->e);
+        free((*t)->u[at]);
     }
     if (*t) free((*t)->u);
-    lumis_memos_t *m = *t ? (*t)->memo : NULL;
-    for (uint16_t i = 0; m && i < m->n; i++) value_key_drop(m->chunk[i / LUMIS_MEMO_CHUNK][i % LUMIS_MEMO_CHUNK].id);
-    for (uint16_t i = 0; m && i < m->n_chunk; i++) free(m->chunk[i]);
-    if (m) { free(m->chunk); free(m->idx); free(m); }
-    if (*t) free((*t)->x);
+    lumis_memos_drop(*t);
     free(*t);
     *t = NULL;
 }
 
-/* Where node `h` is, or would go, in the table's node index. */
-/* @cost O(log xrefs) per call; xrefs = a table's compiled expressions; bounded: binary search */
-static uint16_t lumis_xref_at(const lumilang_scopes_t *t, uint16_t h)
+/* An `{"expr": ...}`'s source as written, before any scope. */
+static lumiv_t lumis_expr_src(lumiv_t value) { return lumiv_ok(value) ? lumiv_in(value, luminode_get(value.d, value.h, LUMIK_EXPR)) : lumiv_none(); }
+
+static uint32_t s_expr_probes;   /* test-only: compiles a lookup compared, lumilang_expr_debug_probes() */
+
+/* The key `value`'s compile is found by: its text's pool offset, as luminode interns equal strings, or the node of a text held
+ * in place; with a line's units apart. */
+static uint32_t lumis_expr_key(lumiv_t value, lumiv_t source, bool line)
 {
-    uint16_t lo = 0, hi = t->n_x;
-    while (lo < hi) {
-        uint16_t mid = (uint16_t) ((lo + hi) / 2u);
-        if (t->x[mid].h < h) lo = (uint16_t) (mid + 1u);
-        else hi = mid;
+    bool pooled = (luminode_meta(source.d, source.h) & LUMINODE_TYPE_MASK) == LUMIN_STRING;
+    uint32_t form = (pooled ? 0u : LUMIS_FORM_NODE) | (line ? LUMIS_FORM_LINE : 0u);
+    return (pooled ? luminode_at(source.d, source.h)->pl : value.h) | form << 16;
+}
+
+static uint32_t lumis_entry_key(const lumis_expr_t *entry) { return entry->text | (uint32_t) entry->form << 16; }
+
+/* Where `key` is, or would go, among the table's compiles. */
+/* @cost O(log compiles) per call; compiles = a table's compiled texts; bounded: binary search */
+LUMILANG_HOT static uint16_t lumis_expr_at(const lumilang_scopes_t *table, uint32_t key)
+{
+    uint16_t low = 0, high = table->n_u;
+    while (low < high) {
+        uint16_t middle = (uint16_t) ((low + high) / 2u);
+        s_expr_probes++;
+        if (lumis_entry_key(table->u[middle]) < key) low = (uint16_t) (middle + 1u);
+        else high = middle;
     }
-    return lo;
-}
-
-/* The compiled `expr` of template node `h`, or NULL when none was. */
-/* @cost O(log xrefs) per call; binary search */
-LUMILANG_HOT static const value_code_t *lumis_expr_find(const lumilang_scopes_t *t, uint16_t h)
-{
-    uint16_t i = lumis_xref_at(t, h);
-    return i < t->n_x && t->x[i].h == h ? &t->u[t->x[i].k]->e : NULL;
-}
-
-/* `v`'s `expr`, compiled once for every instance that reads it; NULL when it cannot be kept. @req UI-58 */
-static const value_code_t *lumis_expr_compile_new(const lumilang_scopes_t *ct, lumiv_t v);
-/* @cost O(texts) per call; texts = a scope table's compiled texts */
-static const value_code_t *lumis_expr_compile(const lumilang_scopes_t *ct, lumiv_t v)
-{
-    const value_code_t *hit = lumis_expr_find(ct, v.h);
-    return hit ? hit : lumis_expr_compile_new(ct, v);
+    return low;
 }
 
 /* Room for one more of `size` bytes in `*arr`, which holds `n` rounded up to `step`: no capacity is kept. False when
@@ -66,44 +77,83 @@ static bool lumis_grow(void **arr, uint16_t n, size_t size, uint16_t step)
     return true;
 }
 
-/* The compile of text `src` at pool offset `off`, made if this table has none; its index, or n_u when memory is short. */
-/* @cost O(texts) per call; texts = a scope table's compiled texts, a linear search (turntable_house 124) */
-static uint16_t lumis_text_compile(lumilang_scopes_t *t, uint16_t off, const char *src, unsigned len)
+/* The compile of `value`'s `expr` (`line`: with a line's units) the table holds, else NULL; `*at` and `*key` where it
+ * goes. */
+/* @cost O(log compiles) per call; binary search */
+LUMILANG_HOT static lumis_expr_t *lumis_expr_lookup(const lumilang_scopes_t *table, lumiv_t value, lumiv_t source, bool line, uint16_t *at, uint32_t *key)
 {
-    uint16_t k = 0;
-    while (off != LUMIS_TEXT_NONE && k < t->n_u && t->u[k]->off != off) k++;
-    if (off != LUMIS_TEXT_NONE && k < t->n_u) return k;
-    if (!lumis_grow((void **) &t->u, t->n_u, sizeof *t->u, 4)) return t->n_u;
-    value_code_t x;
-    value_compile(src, len, &x, false);   /* a failed compile is kept as such: its text is not compiled again */
-    lumis_expr_t *e = lumilang_malloc(sizeof *e);
-    if (!e) { value_free(&x); return t->n_u; }
-    e->off = off;
-    e->e = x;
-    t->u[t->n_u] = e;
-    return t->n_u++;
+    *key = lumis_expr_key(value, source, line);
+    *at = lumis_expr_at(table, *key);
+    return *at < table->n_u && lumis_entry_key(table->u[*at]) == *key ? table->u[*at] : NULL;
 }
 
-/* An `{"expr": ...}`'s source as written, before any scope. */
-static lumiv_t lumis_expr_src(lumiv_t v) { return lumiv_get(v, LUMIK_EXPR); }
-
-/* @cost O(texts) per call; texts = a scope table's compiled texts */
-static const value_code_t *lumis_expr_compile_new(const lumilang_scopes_t *ct, lumiv_t v)
+/* `value`'s `expr`, compiled once for every node, instance and line point of the document that reads its text (`line`:
+ * with a line's units); NULL with no table, no text or no memory. `keep`: read again after the build, so lumis_trim()
+ * leaves it. A failed compile is kept as such: its text is not compiled again. @req UI-58 @req UI-44 */
+/* @cost O(log compiles + compiles) per call; the memmove of a new compile's slot; bounded: compiles <= UINT16_MAX */
+static lumis_expr_t *lumis_expr_take(const lumilang_scopes_t *shared, lumiv_t value, bool line, bool keep)
 {
-    unsigned len = 0;
-    lumiv_t sv = lumis_expr_src(v);
-    const char *src = lumiv_span(sv, &len);
-    if (!src) return NULL;
-    lumilang_scopes_t *t = (lumilang_scopes_t *) ct;   /* the shared table only grows */
-    if (!lumis_grow((void **) &t->x, t->n_x, sizeof *t->x, 8)) return NULL;
-    bool pooled = (luminode_meta(sv.d, sv.h) & LUMINODE_TYPE_MASK) == LUMIN_STRING;   /* its payload a pool offset: the key */
-    uint16_t k = lumis_text_compile(t, pooled ? luminode_at(sv.d, sv.h)->pl : LUMIS_TEXT_NONE, src, len);
-    if (k == t->n_u) return NULL;
-    uint16_t at = lumis_xref_at(t, v.h);
-    memmove(&t->x[at + 1u], &t->x[at], (size_t) (t->n_x - at) * sizeof *t->x);
-    t->x[at] = (lumis_xref_t) { v.h, k };
-    t->n_x++;
-    return &t->u[k]->e;
+    lumiv_t source = lumis_expr_src(value);
+    if (!shared || !lumiv_is_str(source)) return NULL;
+    lumilang_scopes_t *table = (lumilang_scopes_t *) shared;   /* its compiles come and go, its scopes stay */
+    uint16_t at;
+    uint32_t key;
+    lumis_expr_t *entry = lumis_expr_lookup(table, value, source, line, &at, &key);
+    if (!entry) {
+        unsigned length = 0;
+        const char *text = lumiv_span(source, &length);
+        if (!lumis_grow((void **) &table->u, table->n_u, sizeof *table->u, 4) || !(entry = lumilang_malloc(sizeof *entry))) return NULL;
+        *entry = (lumis_expr_t) { .text = (uint16_t) key, .form = (uint8_t) (key >> 16) };
+        value_compile(text, length, &entry->e, line);
+        memmove(&table->u[at + 1u], &table->u[at], (size_t) (table->n_u - at) * sizeof *table->u);
+        table->u[at] = entry;
+        table->n_u++;
+    }
+    entry->keep |= keep;
+    return entry;
+}
+
+/* The compiled `expr` of `value` if the table holds one, else NULL. */
+/* @cost O(log compiles) per call; binary search */
+static const value_code_t *lumis_expr_find(const lumilang_scopes_t *table, lumiv_t value)
+{
+    lumiv_t source = lumis_expr_src(value);
+    uint16_t at;
+    uint32_t key;
+    const lumis_expr_t *entry = table && lumiv_is_str(source) ? lumis_expr_lookup(table, value, source, false, &at, &key) : NULL;
+    return entry ? &entry->e : NULL;
+}
+
+/* lumis_expr_take() of a compile read after the build: a shapes group's, every update. */
+/* @cost O(log compiles + compiles) per call; as lumis_expr_take */
+static const value_code_t *lumis_expr_compile(const lumilang_scopes_t *table, lumiv_t value)
+{
+    const lumis_expr_t *entry = lumis_expr_take(table, value, false, true);
+    return entry ? &entry->e : NULL;
+}
+
+/* A build's end: the compiles nothing reads again (not kept, lumis_expr_take()) freed, and the build's name memos. */
+/* @cost O(compiles + memos) per build; bounded: value_free drops a program's keys, <= VALUE_KEYS (8) */
+static void lumis_trim(lumilang_scopes_t *table)
+{
+    if (!table) return;
+    lumis_memos_drop(table);
+    uint16_t kept = 0;
+    for (uint16_t at = 0; at < table->n_u; at++) {
+        lumis_expr_t *entry = table->u[at];
+        if (entry->keep) {
+            table->u[kept++] = entry;
+            continue;
+        }
+        value_free(&entry->e);
+        free(entry);
+    }
+    table->n_u = kept;
+    void *cut = kept ? lumilang_realloc(table->u, (size_t) ((kept + 3u) / 4u * 4u) * sizeof *table->u) : NULL;
+    if (cut || !kept) {
+        if (!kept) free(table->u);
+        table->u = cut;
+    }
 }
 
 static unsigned lumis_memo_hash(uint16_t s, uint16_t id) { return ((uint32_t) s << 16 | id) * 2654435761u >> 16; }
@@ -713,14 +763,14 @@ static bool expr_param(const ctx_t *c, uint16_t s, const char *name, unsigned le
     return true;
 }
 
-/* A value's program: the scope table's kept compile where it is read again (a group every frame, a patch, an ease or a
- * drag step, and its keys' memo with it), else compiled into `scratch`, which the caller frees; NULL on a compile
- * error. A build reads most values once. @req UI-59 */
-/* @cost O(log xrefs + texts) per call; as lumis_expr_compile */
+/* A value's program: the scope table's one compile of its text, kept past the build where it is read again (a group every
+ * frame, a patch, an ease or a drag step, and its keys' memo with it), else freed at the build's end (lumis_trim()); into
+ * `scratch`, which the caller frees, only with no table or memory; NULL on a compile error. @req UI-59 */
+/* @cost O(log compiles + compiles) per call; as lumis_expr_take: the slot's memmove on a text's first read */
 static const value_code_t *expr_compiled(const ctx_t *c, lumiv_t v, value_code_t *scratch)
 {
-    const value_code_t *hit = c->shapes || c->doc != s_doc_building ? lumis_expr_compile(c->scopes, v) : NULL;
-    if (hit) return hit->valid ? hit : NULL;
+    const lumis_expr_t *hit = lumis_expr_take(c->scopes, v, false, c->shapes || !s_building || c->doc != s_doc_building);
+    if (hit) return hit->e.valid ? &hit->e : NULL;
     unsigned len = 0;
     const char *src = lumiv_span(lumiv_get(v, LUMIK_EXPR), &len);
     if (value_compile(src, len, scratch, false) == VALUE_OK) return scratch;

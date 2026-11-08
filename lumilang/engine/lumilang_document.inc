@@ -29,11 +29,12 @@ typedef struct {                  /* 16 B; index 0 is the document scope */
 } lumilang_scope_t;
 _Static_assert(sizeof(lumilang_scope_t) == 16, "lumilang_scope_t is 16 B on every target");  /* LUMILANG_REPEAT_MAX_COUNT's uint8_t fit is asserted once, at its #define (lumilang_internal.h) */
 
-/* An `expr` compiled once per distinct text of the document - its pool offset `off`, as luminode interns equal strings -
- * and read by every template node with that text and every instance; its literals in its own block. */
-#define LUMIS_TEXT_NONE 0xFFFFu   /* a text held in its node, not the pool: compiled for its node alone */
-typedef struct { uint16_t off; value_code_t e; } lumis_expr_t;
-typedef struct { uint16_t h, k; } lumis_xref_t;   /* template node `h` reads compile `k`; sorted by `h` */
+/* An `expr` compiled once per distinct text of the document - its pool offset `text`, as luminode interns equal strings,
+ * or with LUMIS_FORM_NODE the node of a text held in place - and read by every node, instance and line point with that
+ * text; sorted by text and form. `keep`: read after the build, so lumis_trim() leaves it. @req UI-58 @req UI-44 */
+#define LUMIS_FORM_LINE 1u   /* compiled with a line's units (lumilang_line_expr.inc) */
+#define LUMIS_FORM_NODE 2u   /* `text` is a node handle */
+typedef struct { uint16_t text; uint8_t form; bool keep; value_code_t e; } lumis_expr_t;
 
 /* What a name read in a scope resolved to, kept once per (scope, name id) for every table expression that reads it:
  * a resolution depends on nothing else. Entries live in chunks that never move, so a slot handed out stays put across
@@ -44,17 +45,16 @@ typedef struct { lumis_pm_t pm; uint16_t s, id; } lumis_memo_t;
 typedef struct { uint16_t n, n_chunk, cap; uint16_t *idx; lumis_memo_t **chunk; } lumis_memos_t;
 
 /* One heap block per document: `n` scopes, then their prefixes from byte `text`;
- * `x` the expressions a shapes group compiled, shared by its instances (grown on
- * use, the one mutable part). `rewrites`: the document has `components`, so its
+ * `u` the compiles its readers share (grown on use, trimmed after a build: the
+ * mutable part). `rewrites`: the document has `components`, so its
  * names are spelled by their scopes; else scope 0 alone and names read as written. */
 typedef struct lumilang_scopes_s {
-    uint16_t n, text, n_x, n_u;   /* x and u hold n_x and n_u rounded up to their step (lumis_grow()) */
+    uint16_t n, text, n_u;        /* u holds n_u rounded up to its step (lumis_grow()) */
     bool rewrites;
     bool sizes_own;               /* proven: no class of the document states a size (shapes_drop_defaults()) */
     uint32_t names;               /* the arena bytes the names its scopes compose take */
     lumiv_t globals;                 /* the document's `globals`: the host keys it reads (UI-89) */
-    lumis_xref_t *x;                 /* node -> compile, n_x of them, by node */
-    lumis_expr_t **u;                /* the compiles, n_u of them; each its own block: an eval in flight holds a pointer across a compile */
+    lumis_expr_t **u;                /* the compiles, n_u of them, by key; each its own block: a line and an eval in flight hold one */
     lumis_memos_t *memo;             /* the name memo, made on first use */
     lumilang_scope_t s[];
 } lumilang_scopes_t;

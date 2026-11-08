@@ -22,14 +22,11 @@ bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t 
  * for a node that is not a line or has no active flow. @req UI-36 */
 bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop_ms);
 
-/* Test-only introspection into the value interning pool (UI-44 part 2) - no
- * production caller. How many distinct compiled expressions are pooled
- * right now, and the live refcount for a given AUTHORED (pre-desugar)
- * points-expr source string (0 if it is not currently interned).
- * plugin/host/render/test_expr_pool_dedup.py is what uses these. */
-int lumilang_expr_pool_debug_count(void);
-uint16_t lumilang_expr_pool_debug_refcount(const char *src, unsigned len);
-/* Test-only: the keys compiled values read, alive now, every document's and the pool's (UI-44). */
+/* Test-only: the line point compiles the documents up hold, and of them the compiles of AUTHORED points text `source`
+ * (one per document that reads it). plugin/host/render/test_expr_pool_dedup.py reads these (UI-44). */
+int lumilang_expr_debug_count(void);
+int lumilang_expr_debug_compiles_of(const char *source, unsigned length);
+/* Test-only: the keys compiled values read, alive now, every document's (UI-44). */
 int lumilang_value_debug_keys_live(void);
 /* Test-only: trig results computed rather than recalled, a value's or a shape's turn. */
 uint32_t lumilang_value_debug_trig_runs(void);
@@ -73,8 +70,8 @@ void lumilang_budget_debug_estimate(size_t *pool_bytes, int *nodes);
 /* Test-only: the bytes this document's names arena was sized for (CAP-5); 0 when it has none. */
 size_t lumilang_names_debug_cap(void);
 
-/* Test-only: this document's scope compiles - one per distinct text - and the template nodes that read them (UI-58). */
-void lumilang_scope_debug_compiles(int *texts, int *nodes);
+/* Test-only: the compiles the screen's document keeps past its build, one per distinct text (UI-58). */
+int lumilang_scope_debug_compiles(void);
 
 /* Test-only, since boot: state keys looked up past the name memo, and point coordinates evaluated (UI-84, UI-59). */
 void lumilang_eval_debug_counts(uint32_t *state_reads, uint32_t *point_evals);
@@ -88,8 +85,8 @@ uint32_t lumilang_class_debug_count(void);
 uint32_t lumilang_set_debug_writes(void);
 /* Test-only: members compared by lookups by name, a class's among them. */
 uint32_t lumilang_class_debug_probes(void);
-/* Test-only: expression pool entries compared by lookups (UI-44). */
-uint32_t lumilang_expr_pool_debug_probes(void);
+/* Test-only: compiles compared by lookups in a document's table (UI-44). */
+uint32_t lumilang_expr_debug_probes(void);
 /* Test-only: numbers parsed from a document or state text (UI-84). */
 uint32_t lumilang_eval_debug_parses(void);
 
