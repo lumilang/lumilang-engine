@@ -1038,18 +1038,20 @@ changed label or on another panel of the same colour depth. A node that states n
 | `fill-pattern` | marks over the fill, in `fill-color` (default `outline`): `lines`, `grid` (lines and the set 90 degrees on), `streaks` (each row, or column at 90 degrees, takes an intensity from a hash of its place: brushed metal), `rings` and `spokes` about the centre, `dots`, `dither` (a halftone). |
 | `fill-level` (1-99), `fill-alpha` (1-100) | how much of the fill the marks cover (a line's width, a dot's area, a halftone's density, a streak's depth), and how opaque they are. |
 | `fill-pitch` (2-64 px or mm), `fill-angle` (0, 45, 90, 135), `fill-jitter` (0-100 %), `fill-count` (2-128) | the marks' spacing, direction, stray from their even place, and how many rays `spokes` draws. |
-| `fill-glow` (0-100, default 0) | a radial soft halo: this percentage of the fill's own opacity fades out from the box's centre to its `reach` (half the shorter side), so the box's own edge is never a hard line. Independent of `gradient-shape` - a flat fill glows as a soft disc, a ramp glows through its own colours - and of the fill tier: LumiLang's kernel reuses a radial ramp's own distance sweep for the alpha instead of the colour, so it needs no mark and runs where `fill_ramp` does (an esp32c3's `PANEL_FILL 1`, not only `PANEL_FILL 2`). |
+| `fill-glow` (0-100, default 0) | a radial soft light: this percentage of the fill's own opacity fades out from the box's centre to its `reach` (half the shorter side) along `(1 - q)^2`, q the squared distance over the reach's square in 1/4096, so it has no cone point and no rim, and it is mixed with the 4x4 ordered dither at the panel pixel, so it has no rings; the box's own edge is never a hard line. On two inks it is the ink where its alpha passes the matrix, a stipple, and it takes no hairline. Independent of `gradient-shape` - a flat fill glows as a soft disc, a ramp glows through its own colours - and of the fill tier: it needs no mark and runs where `fill_ramp` does (an esp32c3's `PANEL_FILL 1`, not only `PANEL_FILL 2`). A glow covers none of its box, so as its own `cache` surface it lies over the one plain colour under it, and over anything else it is drawn directly and named. |
 | `fill-blur` (0-100, default 0) | softens `fill-pattern`'s own edge: this percentage of a mark's own period is a linear fade straddling each edge instead of a hard step, for `lines`, `grid`, `rings` and `spokes` (one shared edge function); `streaks` has no edge to soften and `dots`/`dither` keep theirs. Needs `fill-pattern`, so it needs `PANEL_FILL 2` as every pattern does - nothing on an esp32c3. The cheap stand-in for a real per-pixel blur: a procedural kernel with no neighbour-pixel access cannot afford one (`research/arc-glow-options.md` priced a real blur at 10-20x budget and rejected it). |
 
 The fill lies under the node's border and children and takes its `border-radius` and `background-opacity`. Its colours
 follow the theme. **A 1-bit panel** has two inks: a ramp is an ordered dither of `background-color` and `gradient-to`,
 grain speckles the other ink, a mark is the ink where its alpha passes the matrix, and the middle stop is dropped, named
 in the report. `uicheck` grades text over a fill against its near and far stop, not against the marks. **Cost** is per pixel drawn, whatever the number of marks: a ramp, `dither` or a mark is a few dozen
-instructions a pixel and `radial`, `conic`, `rings` and `spokes` a few dozen more. `fill-glow` is in the `radial` class
-(it reuses the same distance sweep) and forces every pixel of the box through the blended path rather than the flat
-fast copy a `background-opacity`-free box otherwise takes: a 240x240 round box's full `fill-glow` over a flat colour
-measured 12.11 M c3 / 10.64 M s3 retired instructions (`-icount`, 4.84 / 4.26 frames at 2.5 M/frame) against 0.34 M /
-0.25 M (0.14 / 0.10 frame) flat, or +47 % / +41 % over an equal-size radial ramp alone (8.25 M c3 / 7.57 M s3). A
+instructions a pixel and `radial`, `conic`, `rings` and `spokes` a few dozen more. A flat fill (one stop, no grain, no
+mark) skips the colour kernel and writes its stop. `fill-glow` forces every pixel of the box through the blended path
+rather than the flat fast copy a `background-opacity`-free box otherwise takes; on a flat fill it costs about 80 host
+instructions a box pixel (callgrind, the -Os native renderer: a 140 px box 1.48 M, where the cone it replaced took 4.09 M)
+and a full-board glow 80 at 320x240 6.5 M against 16.8 M. Before the soft-light kernel a 240x240 round box's full
+`fill-glow` over a flat colour measured 12.11 M c3 / 10.64 M s3 retired instructions (`-icount`, 4.84 / 4.26 frames at
+2.5 M/frame) against 0.34 M / 0.25 M (0.14 / 0.10 frame) flat; not yet measured on QEMU since. A
 static `fill-glow` or `fill-blur` costs this once a draw, like any other fill; it is not bindable to state (no `fill-*`
 key is, DEC-234) and adds nothing to a steady frame unless something else animates over it. `fill-blur` reuses the
 same per-pixel mark loop (no new sweep): +14 % over the same pattern's own cost without it (12.00 M vs 10.48 M s3);

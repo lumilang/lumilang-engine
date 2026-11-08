@@ -63,7 +63,9 @@ typedef struct {
     int32_t blur_soft;                /* fill-blur in phase units: 0 keeps the hard step */
 } paint_frame_t;
 
+#ifndef PAINT_BAYER_HELD   /* the engine's is lumilang_poly_raster.inc's, one table for fills and shadows */
 static const uint8_t PAINT_BAYER[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+#endif
 
 static inline uint32_t paint_hash(int32_t first, int32_t second, int32_t seed)
 {
@@ -160,27 +162,28 @@ static void paint_radius_run(const paint_frame_t *frame, int32_t column, int32_t
 }
 
 /* `count` pixels of row `row`'s glow coverage from column `column`, as a fraction of the node's own opacity (0..255):
- * 255 at the box's centre, fading by `glow` percent of the way to 0 at `reach` (half the shorter side) - the same
- * radius sweep a radial ramp's colour already runs, reused for alpha instead. 255 everywhere (a no-op multiplier)
- * when the fill states no glow, so an unchanged document costs exactly what it did before this existed. */
-/* @cost O(count) per call; count <= 800, the same sweep as paint_radius_run's own */
+ * the soft profile (1 - q)^2 of q, the squared distance from the box's centre over the reach's square (half the shorter
+ * side) in 1/4096, so it has no cone point and no rim; `glow` percent of it fades out by the reach. The squared distance
+ * is stepped along the row exactly. 255 everywhere (a no-op multiplier) when the fill states no glow. */
+/* @cost O(count) per call; count <= 800, one division a pixel inside the reach */
 static void paint_glow_row(const paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint8_t *out)
 {
-    int32_t radius[PAINT_CHUNK];
-    int32_t glow = frame->recipe->glow;
+    const int32_t glow = frame->recipe->glow;
     if (!glow) {
         memset(out, 255, (size_t) count);
         return;
     }
-    for (int32_t done = 0; done < count; done += PAINT_CHUNK) {
-        int32_t length = count - done < PAINT_CHUNK ? count - done : PAINT_CHUNK, at = column + done;
-        paint_radius_run(frame, at, row, length, radius);
-        for (int32_t index = 0; index < length; index++) {
-            int32_t r = radius[index] > frame->reach ? frame->reach : radius[index];
-            int32_t parameter = (r * frame->step_r) >> 12;          /* 0..4095, a radial ramp's own scale */
-            int32_t fade = 255 - (parameter * glow * 255) / (4095 * 100);
-            out[done + index] = (uint8_t) (fade < 0 ? 0 : fade > 255 ? 255 : fade);
+    const int32_t shorter = frame->width < frame->height ? frame->width : frame->height, square = shorter * shorter;
+    int32_t across = 2 * column - (frame->width - 1), down = 2 * row - (frame->height - 1);
+    int32_t sum = across * across + down * down;   /* half pixels */
+    for (int32_t index = 0; index < count; index++, sum += 4 * across + 4, across += 2) {
+        int32_t soft = 0;
+        if (sum < square) {   /* inside the reach; past 1024 px on the shorter side q keeps 12 bits less of the square */
+            int32_t u = 4096 - (int32_t) (square <= 1 << 20 ? ((uint32_t) sum << 12) / (uint32_t) square : (uint32_t) sum / (uint32_t) (square >> 12));
+            soft = (u * u + 32768) >> 16;
+            soft = soft > 255 ? 255 : soft;
         }
+        out[index] = (uint8_t) (255 - (255 - soft) * glow / 100);
     }
 }
 
@@ -433,6 +436,10 @@ static void paint_row(const paint_frame_t *frame, int32_t column, int32_t row, i
 {
     int32_t ramp[PAINT_CHUNK];
     uint8_t mark[PAINT_CHUNK];
+    if (!frame->recipe->ramp && !frame->recipe->grain && !frame->recipe->mark) {   /* flat: paint_pixel() is the near stop */
+        for (int32_t index = 0; index < count; index++) out[index] = frame->colour[0];
+        return;
+    }
     for (int32_t done = 0; done < count; done += PAINT_CHUNK) {
         int32_t length = count - done < PAINT_CHUNK ? count - done : PAINT_CHUNK, at = column + done;
         paint_ramp_chunk(frame, at, row, length, ramp);

@@ -62,6 +62,9 @@ sys.path.insert(0, str(HERE))
 import libdoc  # noqa: E402
 
 
+# Style keys the checker's schema takes ahead of the renderer: fill-glow-at is read by the lights change (lumilang-tools #303 charges it first). Drop each as lumilang.c reads it.
+STYLE_PENDING = {"fill-glow-at"}
+
 def node(*args):
     """Runs node in lumilang/ and returns (exit status, stdout+stderr)."""
     r = subprocess.run(["node", "--no-warnings", *args], cwd=HERE, capture_output=True, text=True)
@@ -258,7 +261,7 @@ def test_schema_matches_renderer(fail):
     # Three kinds of class key: what becomes an lv_style_t, what the layout
     # reads, and what only the build context carries (STYLE_CTX_ID).
     carried = paint | layout | renderer_table(src, "STYLE_CTX_ID") | {"when"}
-    for k in sorted(style - carried):
+    for k in sorted(style - carried - STYLE_PENDING):
         fail(f"schema accepts style key '{k}' and lumilang.c never reads it")
     for k in sorted(carried - style):
         fail(f"lumilang.c reads style key '{k}' and the schema refuses it")

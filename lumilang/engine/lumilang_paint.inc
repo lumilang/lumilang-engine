@@ -45,15 +45,18 @@ static lv_color_t paint_color_of(uint16_t pixel)
     return lv_color_make((uint8_t) (red << 3 | red >> 2), (uint8_t) (green << 2 | green >> 4), (uint8_t) (blue << 3 | blue >> 2));
 }
 
-/* `fresh` mixed into `destination` at each pixel's coverage under the node's opacity; `cover` NULL is whole. */
+/* `fresh` mixed into `destination`, the panel's pixels from (x, y), at each pixel's coverage under the node's opacity;
+ * `cover` NULL is whole. A coverage that changes (a glow, a rounded edge) mixes dithered, so its levels never band. */
 /* @cost O(count) per call; count <= PAINT_CHUNK */
-static void paint_blend(uint16_t *destination, const uint16_t *fresh, const lv_opa_t *cover, int32_t count, lv_opa_t opacity, bool swap)
+static void paint_blend(uint16_t *destination, const uint16_t *fresh, const lv_opa_t *cover, int32_t count, lv_opa_t opacity, bool swap,
+                        int32_t x, int32_t y)
 {
     for (int32_t index = 0; index < count; index++) {
         lv_opa_t alpha = cover ? LV_OPA_MIX2(cover[index], opacity) : opacity;
         if (alpha <= LV_OPA_MIN) continue;
+        uint32_t dither = cover ? (PAINT_BAYER[((y & 3) << 2) + ((x + index) & 3)] * 2u + 1u) * 0x200801U : 0;
         uint16_t under = swap ? (uint16_t) ((destination[index] >> 8) | (destination[index] << 8)) : destination[index];
-        uint16_t mixed = alpha >= LV_OPA_MAX ? fresh[index] : rast_mix565(fresh[index], under, alpha);
+        uint16_t mixed = alpha >= LV_OPA_MAX ? fresh[index] : rast_mix565d(fresh[index], under, alpha, dither);
         destination[index] = swap ? (uint16_t) ((mixed >> 8) | (mixed << 8)) : mixed;
     }
 }
@@ -98,7 +101,7 @@ static void paint_row_direct(const paint_frame_t *frame, const rast_target_t *ta
     for (int32_t done = 0; done < count; done += PAINT_CHUNK) {
         int32_t span = count - done < PAINT_CHUNK ? count - done : PAINT_CHUNK;
         paint_row(frame, x + done - box->x1, y - box->y1, span, fresh);
-        paint_blend(destination + done, fresh, cover ? cover + done : NULL, span, opacity, swap);
+        paint_blend(destination + done, fresh, cover ? cover + done : NULL, span, opacity, swap, x + done, y);
     }
 }
 
@@ -112,13 +115,13 @@ static void paint_frame_open(paint_frame_t *frame, paint_recipe_t *recipe, const
 }
 #endif
 
-/* The row's coverage: LVGL's own corner mask where the row crosses it, folded with fill-glow's own alpha when the
- * fill states one - one combined array either way, so the caller's blend path never sees which gave it. `glow_buf`
- * NULL (the fill states no glow) costs this nothing beyond the mask it already paid for. False (nothing in `*cover`)
- * when the mask leaves the row fully transparent: the caller draws nothing. */
+/* The row's coverage: LVGL's corner mask where the row crosses it, folded with fill-glow's alpha when the fill states
+ * one, one array either way; `glow_buf` NULL (no glow) costs nothing past the mask. On two inks a glow is the ink where
+ * its alpha under `opacity` passes the ordered threshold at the panel pixel, else nothing: a stipple, never a grey.
+ * False (nothing in `*cover`) when the mask leaves the row fully transparent: the caller draws nothing. */
 /* @cost O(w) per row; w <= 800; the mask's own cost plus, with glow, paint_glow_row's (same order as a radial ramp's) */
 static bool paint_row_cover(const paint_frame_t *frame, const lv_area_t *box, rast_clip_t *clip, lv_opa_t *glow_buf,
-                            int32_t x, int32_t y, int32_t count, const lv_opa_t **cover)
+                            int32_t x, int32_t y, int32_t count, lv_opa_t opacity, const lv_opa_t **cover)
 {
     *cover = NULL;
     if (clip && (y < clip->rect.y1 + clip->rout || y > clip->rect.y2 - clip->rout)) {
@@ -128,11 +131,23 @@ static bool paint_row_cover(const paint_frame_t *frame, const lv_area_t *box, ra
         if (result == LV_DRAW_SW_MASK_RES_CHANGED) *cover = clip->buf;
     }
     if (glow_buf) {
+        const bool inks = PAINT_WITH_INKS && (frame->recipe->flags & PAINT_INKS);
         paint_glow_row(frame, x - box->x1, y - box->y1, count, glow_buf);
-        if (*cover) for (int32_t index = 0; index < count; index++) glow_buf[index] = LV_OPA_MIX2((*cover)[index], glow_buf[index]);
+        for (int32_t index = 0; (*cover || inks) && index < count; index++) {
+            lv_opa_t alpha = *cover ? LV_OPA_MIX2((*cover)[index], glow_buf[index]) : glow_buf[index];
+            if (inks) alpha = LV_OPA_MIX2(alpha, opacity) > PAINT_BAYER[((y & 3) << 2) + ((x + index) & 3)] * 16 + 8 ? 255 : 0;
+            glow_buf[index] = alpha;
+        }
         *cover = glow_buf;
     }
     return true;
+}
+
+/* The opacity a row's cover is blended under: on two inks a glow's cover is already the ink or nothing under the opacity, and blending it again would be a grey. */
+/* @cost O(1) per node */
+static lv_opa_t paint_cover_opacity(const paint_recipe_t *recipe, const lv_opa_t *glow_buf, lv_opa_t opacity)
+{
+    return PAINT_WITH_INKS && glow_buf && (recipe->flags & PAINT_INKS) ? LV_OPA_COVER : opacity;
 }
 
 /* The node's box painted, in the band the layer holds; rounded under LVGL's own corner mask. Drawn before the node's
@@ -160,13 +175,14 @@ static void paint_draw_callback(lv_event_t *event)
                       && (target.cf == LV_COLOR_FORMAT_RGB565 || target.cf == LV_COLOR_FORMAT_RGB565_SWAPPED);
         int32_t full_count = target.clip.x2 - target.clip.x1 + 1;
         lv_opa_t *glow_buf = recipe.glow ? lv_malloc((size_t) full_count) : NULL;
+        const lv_opa_t blend = paint_cover_opacity(&recipe, glow_buf, opacity);
         int32_t rows = 0;   /* rows the kernel ran: the meter counts the node once, not each row */
         for (int32_t y = target.clip.y1; y <= target.clip.y2; y++) {
             int32_t x = target.clip.x1, count = target.clip.x2 - x + 1;
             const lv_opa_t *cover;
-            if (!paint_row_cover(&frame, &box, clip, glow_buf, x, y, count, &cover)) continue;
-            if (direct) paint_row_direct(&frame, &target, &box, y, cover, opacity);
-            else paint_row_runs(layer, &frame, &box, x, y, count, cover, opacity);
+            if (!paint_row_cover(&frame, &box, clip, glow_buf, x, y, count, opacity, &cover)) continue;
+            if (direct) paint_row_direct(&frame, &target, &box, y, cover, blend);
+            else paint_row_runs(layer, &frame, &box, x, y, count, cover, blend);
             rows++;
         }
         PIXEL_METER_CALL(LUMILANG_PX_KERNEL);
@@ -182,11 +198,13 @@ static void paint_draw_callback(lv_event_t *event)
 
 static paint_t *paint_of(lv_obj_t *widget) { return event_user_data(widget, paint_draw_callback); }
 
-/* Whether the fill covers every pixel of its square box: then what lies under it never shows. */
+/* Whether the fill covers every pixel of its square box: then what lies under it never shows. A glow never does, so as
+ * its own cached surface it is drawn over the one plain colour under it, or refused and named, never over nothing. */
 static bool paint_opaque(lv_obj_t *widget)
 {
     const paint_t *paint = paint_of(widget);
-    return paint->opacity >= LV_OPA_MAX && !lv_obj_get_style_radius(widget, LV_PART_MAIN) && !lv_obj_get_ext_draw_size(widget);
+    return paint->opacity >= LV_OPA_MAX && !paint->recipe.glow && !lv_obj_get_style_radius(widget, LV_PART_MAIN)
+        && !lv_obj_get_ext_draw_size(widget);
 }
 
 static void paint_delete_callback(lv_event_t *event)

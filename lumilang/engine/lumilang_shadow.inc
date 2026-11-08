@@ -63,9 +63,6 @@ static bool shadow_knock_span(const shadow_knock_t *knock, int32_t y, int32_t *f
     return *from <= *to;
 }
 
-/* A 4x4 ordered matrix for a panel with two inks: a shadow is the ink where its alpha passes it, as a fill's mark is. */
-static const uint8_t SHADOW_BAYER[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
-
 /* `count` pixels of an RGB565 layer, either byte order, from (x, y) mixed with the target's colour at `alpha` each. */
 /* @cost O(count) per call; count <= SHADOW_CHUNK */
 static void shadow_blend565(const rast_target_t *target, int32_t x, int32_t y, int32_t count, const uint8_t *alpha)
@@ -101,7 +98,7 @@ static void shadow_blend(const rast_target_t *target, int32_t x, int32_t y, int3
     for (int32_t index = 0, end; index < count; index = end) {   /* any other format: runs of one alpha, as a polygon fills */
         uint8_t level = alpha[index];
         end = index + 1;
-        if (target->whole) level = level > SHADOW_BAYER[((y & 3) << 2) + ((x + index) & 3)] * 16 + 8 ? LV_OPA_COVER : 0;
+        if (target->whole) level = level > PAINT_BAYER[((y & 3) << 2) + ((x + index) & 3)] * 16 + 8 ? LV_OPA_COVER : 0;
         else while (end < count && alpha[end] == level) end++;
         if (level) rast_span(target, x + index, y, end - index, level);
     }

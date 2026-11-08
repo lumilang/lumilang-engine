@@ -280,15 +280,23 @@ typedef struct {
 } rast_target_t;
 
 #ifndef LUMILANG_LVGL_MOCK
-/* RGB565 mixing as LVGL's own blend does it (lv_draw_sw_blend_to_rgb565.c). */
-static inline uint16_t rast_mix565(uint16_t fg, uint16_t bg, lv_opa_t a)
+/* The 4x4 ordered threshold every dithered draw reads: a fill's ramp and marks, a glow's mix, two inks. */
+static const uint8_t PAINT_BAYER[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+#define PAINT_BAYER_HELD 1
+
+/* RGB565 mixing as LVGL's own blend does it (lv_draw_sw_blend_to_rgb565.c), each channel rounded by `dither`, the
+ * pixel's ordered threshold (1..31 of 32) in each packed channel, or down at 0: a changing alpha (a glow) dithered
+ * never bands, and a channel moves by at most one level. @req UI-134 */
+static inline uint16_t rast_mix565d(uint16_t fg, uint16_t bg, lv_opa_t a, uint32_t dither)
 {
     if (fg == bg) return fg;
     uint32_t m = ((uint32_t) a + 4) >> 3;
     uint32_t b = (bg | ((uint32_t) bg << 16)) & 0x7E0F81FU, f = (fg | ((uint32_t) fg << 16)) & 0x7E0F81FU;
-    uint32_t res = ((((f - b) * m) >> 5) + b) & 0x7E0F81FU;
+    uint32_t res = ((((f - b) * m + dither) >> 5) + b) & 0x7E0F81FU;
     return (uint16_t) ((res >> 16) | res);
 }
+
+static inline uint16_t rast_mix565(uint16_t fg, uint16_t bg, lv_opa_t a) { return rast_mix565d(fg, bg, a, 0); }
 
 typedef uint32_t __attribute__((may_alias)) rast_u32_t;
 
