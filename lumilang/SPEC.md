@@ -1110,7 +1110,7 @@ directly and says so once. A node that states a shadow costs 28 to 56 bytes of p
 box, one event and no widget (three stacked copies: 804 B of pool, 252 B of heap, three widgets).
 
 **What an image draws.** `PANEL_SHADOW` 1 builds the shadow, 0 leaves its code and tables out of the image. An image class
-whose app slot would keep under 128 KiB free with it (`esp32s3-4mb`, `esp32s3-4mb-quad`, `esp32p4`) builds 0, the rest 1;
+whose app slot would keep under 128 KiB free with it (`esp32s3-4mb`, `esp32s3-4mb-quad`) builds 0, the rest 1;
 the shell's `PANEL_SHADOW` overrides either. An image with shadows lists `shadow` in its announce's `caps`. One without
 refuses a whole document that states any `shadow-*` key, and lumilangcheck refuses it first against the panel's `features`;
 nothing is dropped quietly. A 1-bit panel has two inks: a shadow is the ink where its alpha passes a 4x4 ordered matrix.
