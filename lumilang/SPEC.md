@@ -66,7 +66,7 @@ Core types in v1:
 | `label` | Text. |
 | `button` | Tappable. Children are its content. |
 | `arc` | A value display, and the one leaf that hosts children: they are centred on it, which is what makes concentric rings (§5). |
-| `bar`, `slider` | Value displays; `slider` is also an input. |
+| `bar`, `slider` | Value displays; `slider` is also an input (§6 Bind). |
 | `toggle` | Boolean input. |
 | `scale` | A tick ring or graduated bar, written as one `shapes` group of repeats however many ticks; a hand is a separate `line.needle` beside it (§5). |
 | `line` | An open stroke through its own `points` (§5). A primitive, not a canvas: a document states vertices relative to its own box, never a device pixel, and composes it into a higher-level shape — a gauge's ticks, a chart's gridlines — rather than drawing one bare. `lumilang/components.py` is where that composition lives. |
@@ -1415,7 +1415,7 @@ range keeps under 2^18 steps and its ends under 2^29, so 0..1 has 65,536 steps, 
 200,000 (n = 1) and a range of 131,072 units or more has whole units. A reading or an end past 2^29 steps is held there and
 counted in `lumilang_guard().sizes_clamped`. A bar's or slider's fill is a whole number of pixels, floor(width x fraction), and
 an arc's sweep and a needle's angle a whole number of degrees, truncated as lv_arc and lv_scale do. This is for drawing only:
-a finger or a key moves an `arc` or `slider` in steps and a change reports the nearest whole number, so an `arc` or `slider`
+a finger or a key moves an `arc` or `slider` with a bound `value` in steps and a change reports the nearest whole number, so such an `arc` or `slider`
 over a range with fractional ends, or one unit wide, is counted in `sizes_clamped` and logged (F176) at the 1st, 2nd and
 4th. A `toggle` is on for any whole number but 0 (a fraction reads off), and a `scale` prints whole numbers. A `min` or `max`
 that is no number reads as 0 or 100 and is counted and logged (F175).
@@ -1767,6 +1767,25 @@ The budget (§8) still counts the template once per `limit`: until the renderer
 builds windows rather than lists, that is what the pool sees, and
 under-counting would exhaust it silently (`CAP-1`). `UI-15` carries which
 half has landed.
+
+### Bind
+
+A `slider` or `arc` takes `bind` in place of `value`: it shows one key and a finger writes that key on the panel.
+`bind` is a binding of `$`, `min`, `max` and `step`, with the range in the key's own units:
+
+```json
+{ "type": "slider", "bind": { "$": "sp", "min": 16, "max": 30, "step": 0.5 } }
+{ "type": "bar", "value": { "$": "sp", "min": 16, "max": 30 } }
+```
+
+`bind` is a one-part drag with no `drag` object: `x` on a slider at least as wide as tall, else `y` running upwards,
+and `angle` over an arc's track, all as Drag says for the press, the slop, a tap, the release and a server value. So a
+finger writes the key each move, every node reading the key follows in that frame, a fractional `step` works, a release
+lands on the step, and a press anywhere on a slider's track counts. `bind` reaches nothing outside the panel: nothing is
+reported, and `on.tap` or `on.change` beside it is refused. A key edit (§12) writes the key on the commit, on the step.
+`bind` beside `value` or `drag`, on any other kind, in a list, a repeat or a layer, or with a range not running forwards
+is refused; the panel ignores it, counts it and logs F188 or F65. A repeated control is a component instance. A panel
+built before `bind` ignores the key, so a bound slider there shows its range's start and writes nothing.
 
 ### Components
 

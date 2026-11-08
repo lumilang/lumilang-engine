@@ -5,6 +5,12 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
+/* As lv_slider: along its width when at least as wide as tall. */
+static bool slider_across(lv_obj_t *object)
+{
+    return lv_obj_get_width(object) >= lv_obj_get_height(object);
+}
+
 #ifndef LUMILANG_LVGL_MOCK   /* lvmock has no object classes: there a slider is the mock's */
 
 typedef struct {
@@ -27,12 +33,6 @@ static LV_STYLE_CONST_INIT(s_slider_knob, SLIDER_KNOB);
 static int32_t slider_knob_pad(void)
 {
     return LUMILANG_PX(lv_dpx(6));
-}
-
-/* As lv_slider: along its width when at least as wide as tall. */
-static bool slider_across(lv_obj_t *object)
-{
-    return lv_obj_get_width(object) >= lv_obj_get_height(object);
 }
 
 /* The fill runs from the far end: a range given high to low, or right to left. */
@@ -98,6 +98,7 @@ static int32_t slider_value_under(lv_obj_t *object, lv_point_t at)
  * under it, the axis's scroll chain released for as long as it holds. */
 static void slider_follow(lv_obj_t *object, bool now)
 {
+    if (lv_obj_has_flag(object, LV_OBJ_FLAG_USER_1)) return;   /* `bind`: the drag has the finger */
     lumilang_slider_t *slider = (lumilang_slider_t *) object;
     lv_indev_t *indev = lv_indev_active();
     if (!indev || lv_indev_get_type(indev) != LV_INDEV_TYPE_POINTER) return;
@@ -159,7 +160,7 @@ static void slider_event(lv_obj_t *object, lv_event_t *event)
 {
     lv_event_code_t code = lv_event_get_code(event);
     lumilang_slider_t *slider = (lumilang_slider_t *) object;
-    if (code == LV_EVENT_HIT_TEST) {   /* the knob only, with the click area round it */
+    if (code == LV_EVENT_HIT_TEST) {   /* the knob only, with the click area round it; a drag's zone then widens it */
         lv_hit_test_info_t *info = lv_event_get_param(event);
         lv_area_t knob = slider->knob;
         int32_t pad = object->spec_attr ? object->spec_attr->ext_click_pad : 0;

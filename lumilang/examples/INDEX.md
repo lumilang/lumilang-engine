@@ -222,6 +222,8 @@ this and see what it looks like".
   app per step, and a tap still opens the app it lands on.
 - `margin/` — room outside one child: `margin` and its sides add to the
   parent's `gap` beside that node alone, with no node of their own.
+- `bind/` — a slider and an arc `bind` one local key, in steps of 0.5: a bar and a
+  label follow the finger in that frame, and nothing is reported (UI-57).
 - `slider/` — a volume slider from three boxes: `drag.x` on the track
   writes `vol` on the panel as the finger moves (UI-57), a fill sized
   `vol * 1%` (UI-55) and a thumb placed with `at` follow, the thumb lights

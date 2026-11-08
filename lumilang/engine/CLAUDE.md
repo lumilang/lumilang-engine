@@ -97,7 +97,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_image_bin.inc` — an LVGL binary image: its header, the formats taken, the bytes a header promises; not a node or a store.
 - `lumilang_bar.inc` — the object a `bar` becomes: its value and range, the fill drawn and clipped as lv_bar drew it, the span a moved value repaints; not an eased value (`lumilang_motion.inc`) or a class's gradient (`lumilang_style.inc`).
 - `lumilang_icons.inc` — the icon store a name is asked of, lumilang's own RAM store, reclaim on the UI task; not the `image` node.
-- `lumilang_slider.inc` — the object a `slider` becomes: a bar with a knob, the finger dragging it and the knob's repaint; not a key's step (`lumilang_focus.inc`) or an eased value (`lumilang_motion.inc`).
+- `lumilang_slider.inc` — the object a `slider` becomes: a bar with a knob, the finger dragging it and the knob's repaint; not a bound slider's finger (`lumilang_drag.inc`) or a key's step (`lumilang_focus.inc`) or an eased value (`lumilang_motion.inc`).
 - `lumilang_text.inc` — the object a text node becomes, or the run a `row`/`col` of plain texts lays out and draws itself (#3183); its size, "..." and drawing, the text API the renderer calls, and `lumilang_text_*` (lumilang.h) the panel's own screens draw with; not a node's styles.
 - `lumilang_toggle.inc` — the object a `toggle` becomes: its track and knob drawn, the knob's slide, the look it took from lv_switch; not what a tap reports (`lumilang_action.inc`) or the checked state's patch (`lumilang.c`).
 - `lumilang_button.inc` — the object a `button` becomes: a host for its children with LumiLang's press look; not what a tap reports (`lumilang_action.inc`) or its colours (`lumilang_build.inc`).
@@ -114,7 +114,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_press.inc` — which nodes answer a press (a drag's, a hold's, a tap's, a `set`) and the handler every drag node carries; not the claim a drag makes (`lumilang_claim.inc`), the drag, the tap or the grab area.
 - `lumilang_hit.inc` — a node's `hit` shape: the pieces compiled once into a blob, `LV_EVENT_HIT_TEST` answering from it; not a grab pad (a shaped node takes none).
 - `lumilang_zone.inc` — a widget's pressable area: `grab`, `zone.pad`, exclusions, the pad redirect, a tap's press handed to the drag under it, the dump's `hit` and `pad`; not the drag itself.
-- `lumilang_drag.inc` — the drag gesture: press, move, release, its ease and readout; not a grab area or local storage.
+- `lumilang_drag.inc` — the drag gesture and `bind`, a control's one-part drag: press, move, release, its ease and readout; not a grab area or local storage.
 - `lumilang_trigger.inc` — mixed: split pending
   - fade-through of picked content (`pick`, swap)
   - the clock every look runs on and `lumilang_look.inc`'s build hooks

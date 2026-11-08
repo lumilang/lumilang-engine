@@ -164,13 +164,19 @@ static void arc_repaint(lv_obj_t *object, int32_t was_from, int32_t was_to)
                    arc_knob_area(arc, centre, radius, arc_knob_angle(arc, from, to)), 0);
 }
 
-/* The gesture range of the ring's turn: the track, rotation included; reversed where the value runs back. */
+/* The ring's track on `axis`: its angles, rotation included; reversed where the value runs back. */
+static void arc_track(const lumilang_arc_t *arc, drag_axis_t *axis)
+{
+    axis->reverse = arc->mode == ARC_REVERSE;
+    axis->min_angle = drag_wrap360((float) (arc->start + arc->rotation));
+    axis->max_angle = drag_wrap360((float) (arc->end + arc->rotation));
+}
+
+/* The gesture range of the ring's turn: its track over the arc's range. */
 static drag_axis_t arc_axis(const lumilang_arc_t *arc)
 {
-    drag_axis_t axis = { .min = (float) arc->min, .max = (float) arc->max, .reverse = arc->mode == ARC_REVERSE,
-                         .kind = DRAG_ANGLE };
-    axis.min_angle = drag_wrap360((float) (arc->start + arc->rotation));
-    axis.max_angle = drag_wrap360((float) (arc->end + arc->rotation));
+    drag_axis_t axis = { .min = (float) arc->min, .max = (float) arc->max, .kind = DRAG_ANGLE };
+    arc_track(arc, &axis);
     return axis;
 }
 
@@ -190,6 +196,7 @@ static void arc_turn(lv_obj_t *object)
     lumilang_arc_t *arc = (lumilang_arc_t *) object;
     lv_indev_t *pointer = lv_indev_active();
     if (!pointer || lv_indev_get_type(pointer) != LV_INDEV_TYPE_POINTER) return;
+    if (lv_obj_has_flag(object, LV_OBJ_FLAG_USER_1)) return;   /* `bind`: the drag has the finger */
     lv_point_t at, centre;
     lv_indev_get_point(pointer, &at);
     int32_t radius = arc_centre(object, &centre), dx = at.x - centre.x, dy = at.y - centre.y;

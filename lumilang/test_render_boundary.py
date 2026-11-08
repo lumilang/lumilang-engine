@@ -402,6 +402,7 @@ DOUBLE = [
     "panel/test/test_lumilang_value_v5.c",  # FMT-29: test_lumilang_algo.c's class, a value string read off the faked tree
     "panel/test/test_lumilang_ease.c",  # UI-49: test_lumilang_swipe.c's class, an eased binding's frames read off the faked tree
     "panel/test/test_lumilang_press.c",  # UI-57: test_lumilang_ease.c's class, a drag's lift, tap and cancel read off the faked tree
+    "panel/test/test_lumilang_bind.c",  # UI-141: test_lumilang_press.c's class, a bound control's finger and key commit read off the faked tree
     "panel/test/test_lumilang_fling.c",  # UI-91: test_lumilang_ease.c's class, a flung release read off the faked tree
     # DEV-49: test_lumilang_action.c's class again. lumilang.render()/lumilang.document() from a dev Python session are asked
     # "is the document I rendered on the tree, and only it" - the probe is the same lv_obj_get_user_data() walked over

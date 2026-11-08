@@ -2044,14 +2044,31 @@ static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
     }
 }
 
+/* A bound `value` moved in steps reports the nearest whole number: a fractional range is counted and logged. */
+static void whole_reports(bound_range_t range)
+{
+    if (bound_is_whole(range)) return;
+    unsigned counted = ++s_guard.sizes_clamped;
+    if (!(counted & (counted - 1))) LUMILOG(W, 176, "an arc or slider over a range of fractions or one unit reports whole numbers");
+}
+
+/* The type of a slider or arc with no `value`, which shows its `bind` instead; else 0. @req UI-141 */
+static int control_bound(lumiv_t value, int type)
+{
+    return !lumiv_ok(value) && (type == LUMIVV_ARC || type == LUMIVV_SLIDER) ? type : 0;
+}
+
 /* SPEC.md section 2 gives arc/bar/slider/toggle one generic bound `value` -
  * `scale` is the one exception (scale_build(), called from build() - a dial
- * has a RANGE, not one number). @req UI-31 */
+ * has a RANGE, not one number). Returns control_bound()'s type when `bind`
+ * stands in, else 0. @req UI-31 */
 /* @cost O(names) per node; names = state names */
-static void apply_bound_value(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
+static int apply_bound_value(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)   // namecheck: ok the apply_* parts' own ctx, object and type
 {
     lumiv_t val = P(c, node, LUMIK_VALUE);
-    if (!lumiv_ok(val)) return;
+    int bound_type = control_bound(val, t);
+    if (bound_type) val = lumiv_get(node, LUMIK_BIND);
+    if (!lumiv_ok(val)) return 0;
     lumiv_t number = bound(c, val);
     int32_t reading = 0;
     lumip_kind_t k = 0;
@@ -2063,10 +2080,7 @@ static void apply_bound_value(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
     } else if (t == LUMIVV_ARC || t == LUMIVV_BAR || t == LUMIVV_SLIDER) {
         bound_range_t range = bound_range_of(val);
         reading = bound_reading(number, range, range.min);
-        if ((t == LUMIVV_ARC || t == LUMIVV_SLIDER) && !bound_is_whole(range)) {   /* a finger moves it in steps, but it reports the nearest whole number */
-            unsigned counted = ++s_guard.sizes_clamped;
-            if (!(counted & (counted - 1))) LUMILOG(W, 176, "an arc or slider over a range of fractions or one unit reports whole numbers");
-        }
+        if (t != LUMIVV_BAR && !bound_type) whole_reports(range);
         native_range_set(o, range);
         native_value_set(o, reading);
         k = t == LUMIVV_ARC ? LUMIP_VALUE_ARC : t == LUMIVV_BAR ? LUMIP_VALUE_BAR : LUMIP_VALUE_SLIDER;
@@ -2075,6 +2089,7 @@ static void apply_bound_value(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
      * document's and does not move, so the patch re-sets the value alone.
      */
     if (k && state_binding(val)) lumip_add_value(c, o, val, k, reading);
+    return bound_type;
 }
 
 /* A `%` or `mm` read in an `at` coordinate: `at` is percent of the box as a bare number, so the coordinate reads 0 and is
@@ -2194,6 +2209,12 @@ static void apply_set(ctx_t *c, lv_obj_t *o, lumiv_t act, lv_event_code_t code)
 
 /* The keypad's focus lives in lumilang_focus.inc, which comes after the sheets it reads. */
 static void focus_join(ctx_t *c, lv_obj_t *o);
+
+/* A value display takes no press unless it has an action or a `bind`. */
+static bool press_refused(ctx_t *context, lumiv_t node, int bound_type, bool value_display)
+{
+    return value_display && !bound_type && !lumiv_ok(P(context, node, LUMIK_ON));
+}
 
 /* @cost O(1) per node; bounded: a node's keys */
 static void apply_actions(ctx_t *c, lv_obj_t *o, lumiv_t node)
@@ -2873,7 +2894,7 @@ static __attribute__((noinline)) lv_obj_t *build_self(ctx_t *c, lv_obj_t *parent
     /* After `padding`: the lane is added to the document's padding, not instead. */
     if (k.container && t != LUMIVV_SPACER) apply_scroll(c, o, node);
 
-    apply_bound_value(c, o, node, t);
+    int bound_type = apply_bound_value(c, o, node, t);
     /* A dial has a RANGE, not one `value`. @req UI-31 */
     if (t == LUMIVV_SCALE) scale_build(c, o, node);   /* lumilang_scale.inc */
     build_text(c, o, node, t);
@@ -2884,13 +2905,13 @@ static __attribute__((noinline)) lv_obj_t *build_self(ctx_t *c, lv_obj_t *parent
         apply_set(c, o, lumiv_get(P(c, node, LUMIK_ON), LUMIK_SUBMIT), LV_EVENT_READY);   /* after the report: a `set` may rebuild */
         focus_join(c, o);
     }
-    b->drag_outer = apply_drag(c, o, node);
+    b->drag_outer = apply_drag(c, o, node, bound_type);
+    if (bound_type) focus_join(c, o);   /* a bound control is a keypad stop */
     apply_hit(c, o, node);
     apply_at(c, o, node, parent, pflow);
-    /* A value DISPLAY takes no press unless it has an action: a clickable arc,
-     * bar, scale or line eats a tap meant for its ancestor (UI-31.md, UI-32.md).
+    /* A clickable arc, bar, scale or line eats a tap meant for its ancestor (UI-31.md, UI-32.md).
      * @req UI-2 @req UI-10 @req UI-31 @req UI-32 */
-    if (k.value_display && !lumiv_ok(P(c, node, LUMIK_ON)))
+    if (press_refused(c, node, bound_type, k.value_display))
         lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
     apply_note(c, o, node);
     apply_gesture(c, o, node);
