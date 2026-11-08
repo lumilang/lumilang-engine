@@ -1915,21 +1915,67 @@ static void kind_size_default(int t, lumiv_t wv, lumiv_t hv, int32_t *w, int32_t
 
 /* What a node's kind decides at construction: build() reads these after. */
 typedef struct {
-    bool container, hosts_children, value_display;
+    bool container, hosts_children, value_display, boxed;
     flow_t flow;
     int grid_cols, grid_rows;
 } node_kind_t;
 
 enum { NK_CONTAINER = 1, NK_HOSTS = 2, NK_VALUE = 4 };
 
+#ifndef LUMILANG_LVGL_MOCK
+/* The one look every row, col, box, spacer and shapes group starts from: lv_theme_default's card with what no container
+ * keeps of it taken off. A style slot in place of three and of eight local properties: 59 B of pool a bare box, 18 B a
+ * styled one (benchmarks/box-shared-look.yml). A box that scrolls keeps the theme, for its scrollbar's styles. @req CAP-1 */
+static struct { lv_style_t look; lv_color_t text; uint32_t key; } s_box;
+
+/* @cost O(1) per render; bounded: the rebuild below runs once a display and a theme */
+static void box_look_made(void)
+{
+    lv_color_t text = lumilang_token("fg");
+    /* The theme sizes its card by the display. */
+    uint32_t key = (uint32_t) (lv_dpx(100) * lumilang_density()) << 20 ^ (uint32_t) lv_display_get_horizontal_resolution(NULL) << 10
+                   ^ (uint32_t) lv_display_get_vertical_resolution(NULL);
+    if (s_box.key == key && lv_color_eq(s_box.text, text)) return;
+    lv_obj_t *probe = lv_obj_create(lv_layer_sys());
+    s_box.key = key;
+    s_box.text = text;
+    lv_style_copy(&s_box.look, probe->styles[probe->style_cnt - 1].style);   /* the theme adds its card first, so it is last */
+    lv_obj_delete(probe);
+    batch_rearm(NULL);
+    lv_style_set_radius(&s_box.look, 0);
+    lv_style_set_bg_opa(&s_box.look, LV_OPA_TRANSP);
+    lv_style_set_border_width(&s_box.look, 0);
+    lv_style_set_pad_all(&s_box.look, 0);
+    lv_style_set_text_color(&s_box.look, text);
+    lv_obj_report_style_change(&s_box.look);
+}
+
+/* A plain object no theme is applied to, as on a display with none: its styles would only be overridden. */
+static lv_obj_t *box_create(lv_obj_t *parent)
+{
+    lv_display_t *display = lv_obj_get_display(parent);
+    lv_theme_t *theme = display->theme;
+    display->theme = NULL;
+    lv_obj_t *box = batch_rearm(lv_obj_create(parent));
+    display->theme = theme;
+    lv_obj_add_style(box, &s_box.look, LV_PART_MAIN);
+    return box;
+}
+enum { NK_BOX = 16 };
+#else
+enum { NK_BOX = 0 };
+#define box_create lv_obj_create
+#define box_look_made() ((void) 0)
+#endif
+
 /* No lv_line_create(): a shape draws itself onto a plain lv_obj. @req UI-29 */
 static const struct {
     uint8_t t, flags, flow;
     lv_obj_t *(*create)(lv_obj_t *parent);
 } NODE_KINDS[] = {
-    { LUMIVV_ROW, NK_CONTAINER | NK_HOSTS, FLOW_ROW, lv_obj_create },
-    { LUMIVV_COL, NK_CONTAINER | NK_HOSTS, FLOW_COL, lv_obj_create },
-    { LUMIVV_BOX, NK_CONTAINER | NK_HOSTS, FLOW_NONE, lv_obj_create },
+    { LUMIVV_ROW, NK_CONTAINER | NK_HOSTS | NK_BOX, FLOW_ROW, lv_obj_create },
+    { LUMIVV_COL, NK_CONTAINER | NK_HOSTS | NK_BOX, FLOW_COL, lv_obj_create },
+    { LUMIVV_BOX, NK_CONTAINER | NK_HOSTS | NK_BOX, FLOW_NONE, lv_obj_create },
     { LUMIVV_LABEL, 0, FLOW_NONE, text_create },
     { LUMIVV_BUTTON, NK_CONTAINER | NK_HOSTS, FLOW_NONE, button_create },   /* @req UI-124 */
     { LUMIVV_ARC, NK_HOSTS | NK_VALUE, FLOW_CENTER, arc_create },   /* @req UI-124 */
@@ -1940,7 +1986,7 @@ static const struct {
     { LUMIVV_LINE, NK_VALUE, FLOW_NONE, lv_obj_create },
     { LUMIVV_POLYGON, NK_VALUE, FLOW_NONE, lv_obj_create },
     { LUMIVV_IMAGE, NK_VALUE, FLOW_NONE, picture_create },   /* @req UI-60 @req UI-124 */
-    { LUMIVV_SHAPES, NK_CONTAINER | NK_HOSTS, FLOW_SHAPES, lv_obj_create },
+    { LUMIVV_SHAPES, NK_CONTAINER | NK_HOSTS | NK_BOX, FLOW_SHAPES, lv_obj_create },
     { LUMIVV_INPUT, 0, FLOW_NONE, lv_obj_create },   /* @req UI-106 */
 };
 
@@ -1953,7 +1999,8 @@ static lv_obj_t *create_node_obj(ctx_t *c, lv_obj_t *parent, lumiv_t node, int t
     for (size_t i = 0; i < sizeof NODE_KINDS / sizeof NODE_KINDS[0]; i++) {
         if (NODE_KINDS[i].t != (t == LUMIVV_SPACER ? LUMIVV_BOX : t)) continue;   /* a spacer is a box: spacer_defaults() */
         unsigned f = NODE_KINDS[i].flags;
-        lv_obj_t *o = NODE_KINDS[i].create(parent);
+        k->boxed = (f & NK_BOX) && !lumiv_ok(P(c, node, LUMIK_SCROLL));
+        lv_obj_t *o = k->boxed ? box_create(parent) : NODE_KINDS[i].create(parent);
         k->container = f & NK_CONTAINER;
         k->hosts_children = (f & NK_HOSTS) && t != LUMIVV_SPACER;   /* set_clip_flag() on a host allocates LVGL's per-object record */
         k->value_display = f & NK_VALUE;
@@ -2333,18 +2380,20 @@ static void fresh_unscrollable(lv_obj_t *widget)
 #endif
 }
 
-/* LVGL's container default is a scrollable, clickable, theme-grey card. */
-static void container_defaults(lv_obj_t *o)
+/* LVGL's container default is a scrollable, clickable, theme-grey card. A box_create() object has its look already. */
+static void container_defaults(lv_obj_t *o, bool boxed)
 {
-    no_card(o);
-    lv_obj_set_style_pad_all(o, 0, LV_PART_MAIN);
-    lv_obj_set_style_radius(o, 0, LV_PART_MAIN);
+    if (!boxed) {
+        no_card(o);
+        lv_obj_set_style_pad_all(o, 0, LV_PART_MAIN);
+        lv_obj_set_style_radius(o, 0, LV_PART_MAIN);
+        /* The theme's text colour on every lv_obj blocks inheritance from the screen. */
+        lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
+    }
     fresh_unscrollable(o);
     /* LVGL hit-tests the TOPMOST clickable object, so a row inside a button ate
      * the tap; apply_actions() puts CLICKABLE back where it was asked for. */
     lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
-    /* The theme's text colour on every lv_obj blocks inheritance from the screen. */
-    lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
 }
 
 /* A node's id as the names arena keeps it; NULL with none. */
@@ -2877,7 +2926,7 @@ static __attribute__((noinline)) lv_obj_t *build_self(ctx_t *c, lv_obj_t *parent
     /* LVGL sets SCROLLABLE in the base constructor, so every leaf reported
      * `"scroll":"xy"` to the dump. @req UI-5 */
     fresh_unscrollable(o);
-    if (k.container) container_defaults(o);
+    if (k.container) container_defaults(o, k.boxed);
     apply_id(c, o, node);
 
     b->route_gap_outer = c->route_gap;   /* a class's route_gap is the subtree's */
