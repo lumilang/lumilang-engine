@@ -1,9 +1,8 @@
 #pragma once
-/* POC, not for merge: a document drawn from LumiLang's own node records, with no lv_obj per node. The screen object is the
- * one lv_obj: it hands its draw event a layer and its press events the pointer; layout, paint, hit test, scroll, a
- * tap's `set`, a bound slider, looks (press, disabled, checked, `while`) that move on LumiLang's own clock, the repaint of
- * what moved and, under LUMILANG_TREE_REFR, the dirty-area policy, the band loop and the flush are this file's. Kinds:
- * row, col, box, spacer, label, button (its `text`), image (an icon by name), slider (`bind`). A part of lumilang.c. */
+/* POC, not for merge: a document drawn from LumiLang's own node records, with no lv_obj per node; the screen is the one
+ * object. Layout, paint, hit test, scroll, taps, holds, a bound slider, looks on LumiLang's own clock and, under
+ * LUMILANG_TREE_REFR, the dirty areas, bands and flushes are this file's. Kinds: row, col, box, spacer, label, button,
+ * image, slider. A part of lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -324,7 +323,7 @@ static void tree_image(ctx_t *c, tree_node_t *r, lumiv_t node)
     else if (held) {   /* no room to hold it: drawn as nothing rather than from a released icon */
         icon_release(held);
         r->pic = NULL;
-        LUMILOG(W, 195, "tree POC: more than %d held icons; '%.*s' not drawn", (int) (sizeof s_tree_icons / sizeof s_tree_icons[0]),
+        LUMILOG(W, 193, "tree POC: more than %d held icons; '%.*s' not drawn", (int) (sizeof s_tree_icons / sizeof s_tree_icons[0]),
              (int) len, s);
     }
     lumiv_t tint = P(c, node, LUMIK_TINT);
@@ -1800,7 +1799,7 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
     s_tree.theme_gap = (int16_t) lv_obj_get_style_pad_column(probe, LV_PART_MAIN);
     lv_obj_delete(probe);
     if (tree_add(c, root, TREE_NONE, -1) < 0) {
-        LUMILOG(W, 194, "tree POC: a kind it does not draw, or more than %u nodes", TREE_MAX);
+        LUMILOG(W, 192, "tree POC: a kind it does not draw, or more than %u nodes", TREE_MAX);
         tree_free();
         return NULL;
     }
