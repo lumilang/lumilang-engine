@@ -10,15 +10,16 @@
 /* A parameter's value that is no number, typed: a `$` key's state value, a value string's result (its text kept in the
  * room, as a lookup's text must outlive the read), or a text as written. */
 /* @cost O(keys + program) per parameter; as bound and value_read; bounded: a program runs once */
-static bool value_param(const value_user_t *u, lumiv_t param, value_result_t *out, value_lookup_fn lookup)
+static bool value_param(const value_user_t *u, lumiv_t param, value_result_t *out, value_lookup_fn lookup, lumis_pm_t *memo)
 {
     if (value_is(param)) {
         value_context_t x;
         value_result_t r;
+        bool reads = true;
         /* a number that read an absent key is absent, as the same expression written out in the body is */
-        if (!value_read(u->c, param, repeat_i_of(u->c), repeat_total_of(u->c), &x, &r, NULL, lookup, NULL) || r.absent
+        if (!value_read(u->c, param, repeat_i_of(u->c), repeat_total_of(u->c), &x, &r, &reads, lookup, NULL) || r.absent
             || (!r.is_text && x.missing)) return false;
-        if (!r.is_text) return *out = r, true;
+        if (!r.is_text) return param_memo_keep(memo, !reads, r.number), *out = r, true;
         unsigned n = r.length;
         const char *chars = value_room_put(r.chars, &n);
         return *out = (value_result_t) { .chars = chars, .length = (uint16_t) n, .is_text = 1 }, true;
@@ -53,11 +54,13 @@ static bool value_lookup(void *user, const char *name, unsigned len, value_resul
         v = lumiv_ok(u->c->scope) ? lumiv_get_name(u->c->scope, name + 1, len - 1) : lumiv_none();
     } else if (v = ctx_binding_el(u->c, name, len, &entry), !lumiv_ok(entry)) {   /* a binding's slot, any kind */
         lumiv_t param = lumiv_none(), *had = s_value_param;
-        s_value_node = &v, s_value_param = &param;   /* the node found, its kind not counted here: a text is a value's */
+        lumis_pm_t *memo_had = s_value_memo;
+        s_value_node = &v, s_value_param = &param, s_value_memo = NULL;   /* the node found, its kind not counted here: a text is a value's */
         bool found = ctx_lookup_in(u->c, u->s, name, len, &out->number, u->tx);
-        s_value_node = was, s_value_param = had;
+        lumis_pm_t *memo = s_value_memo;
+        s_value_node = was, s_value_param = had, s_value_memo = memo_had;
         if (found) return true;
-        if (lumiv_ok(param)) return value_param(u, param, out, value_lookup);
+        if (lumiv_ok(param)) return value_param(u, param, out, value_lookup, memo);
     }
     if (lumiv_ok(entry) && lumiv_is_num(v))   /* a slot, eased or not, in its instance @req UI-49 */
         return out->number = binding_number(entry, u->c->repeat_binding, u->c->repeat_i, v), true;
