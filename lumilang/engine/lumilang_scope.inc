@@ -36,6 +36,7 @@ static void lumis_free(lumilang_scopes_t **t)
         free((*t)->u[at]);
     }
     if (*t) free((*t)->u);
+    if (*t) free((*t)->find);
     s_param_memo_n = 0;
     lumis_memos_drop(*t);
     free(*t);
@@ -241,18 +242,42 @@ static uint16_t lumis_owner(const lumilang_scope_t *s, uint16_t at)
 
 /* Param `p` of the instance owning scope `at`, and the scope it is read in:
  * the instance's own value in the instance's caller, else the definition's
- * default in `at`, which reads no other param (`*bare`). */
-/* @cost O(1) per call; bounded: an instance's params, <= 11 in every example (pages_sheet tile) */
-static lumiv_t lumis_member(const luminode_doc_t *d, const lumilang_scope_t *s, uint16_t at,
-                      const char *p, unsigned n, uint16_t *in, bool *bare)
+ * default in `at`, which reads no other param (`*bare`). `*declared`: the definition declares it. */
+/* @cost O(params) per call; params <= 33 (a dial) */
+static lumiv_t lumis_member_scan(const luminode_doc_t *d, const lumilang_scope_t *s, uint16_t at,
+                           const char *p, unsigned n, uint16_t *in, bool *bare, bool *declared)
 {
     uint16_t o = lumis_owner(s, at);
-    lumiv_t v = lumiv_get_name(lumiv_of(d, s[o].node), p, n);
-    if (o && lumiv_ok(v)) { *in = s[o].caller; *bare = s[o].bare; return v; }
-    v = lumiv_get_name(lumiv_of(d, s[o].params), p, n);
+    lumiv_t v = o ? lumiv_get_name(lumiv_of(d, s[o].node), p, n) : lumiv_none();
+    lumiv_t given = lumiv_get_name(lumiv_of(d, s[o].params), p, n);
+    *declared = lumiv_ok(given);
+    if (lumiv_ok(v)) { *in = s[o].caller; *bare = s[o].bare; return v; }
     *in = at;
     *bare = false;   /* a default reads the instance's other params (one naming itself stops at LUMIS_EXPR_DEPTH) */
-    return v;   /* a null default reads as the null the written-out copy holds */
+    return given;   /* a null default reads as the null the written-out copy holds */
+}
+
+/* lumis_member_scan() through the table's finds: an instance's params are read by every expression of every repeat
+ * instance, so the scan over them runs once per scope and name (by its pointer: a pooled text or a program's key),
+ * not once per read. Direct-mapped, a later name in the slot replacing the earlier. @req UI-58 */
+/* @cost O(1) per hit; a miss as lumis_member_scan */
+static lumiv_t lumis_member(const luminode_doc_t *d, const lumilang_scopes_t *table, uint16_t at,
+                      const char *p, unsigned n, uint16_t *in, bool *bare, bool *declared)
+{
+    lumilang_scopes_t *mutable = (lumilang_scopes_t *) table;   /* the finds are the table's mutable part, with its memo */
+    if (!mutable->find && !(mutable->find = lumilang_calloc(LUMIS_FINDS, sizeof *mutable->find)))
+        return lumis_member_scan(d, table->s, at, p, n, in, bare, declared);
+    lumis_find_t *slot = &mutable->find[(((uintptr_t) p >> 2) ^ (uintptr_t) at * 2654435761u) & (LUMIS_FINDS - 1u)];
+    if (slot->name != p || slot->len != n || slot->at != at) {
+        bool found_bare, found_declared;
+        lumiv_t v = lumis_member_scan(d, table->s, at, p, n, in, &found_bare, &found_declared);
+        *slot = (lumis_find_t) { .name = p, .at = at, .h = v.h, .in = *in, .len = (uint16_t) n, .bare = found_bare,
+                              .declared = found_declared };
+    }
+    *in = slot->in;
+    *bare = slot->bare;
+    *declared = slot->declared;
+    return lumiv_of(d, slot->h);
 }
 
 /* Style `ref` names in scope `s`: its component's own first, then the document's `styles`. @req UI-69 */
@@ -646,7 +671,8 @@ static lumiv_t lumis_param_in(const lumilang_scopes_t *t, lumiv_t v)
         unsigned n;
         const char *p = at < t->n && lumis_owner(t->s, at) ? lumis_text(lumiv_first(v), &n) : NULL;
         if (!p) break;
-        lumiv_t pv = lumis_member(v.d, t->s, at, p, n, &in, &bare);
+        bool declared;
+        lumiv_t pv = lumis_member(v.d, t, at, p, n, &in, &bare, &declared);
         if (!lumiv_ok(pv) || (lumis_text(pv, &n) && !n)) return lumiv_none();   /* "": the key it fills stays unstated */
         v = lumiv_at_scope(pv.d, pv.h, (uint16_t) (in | (bare ? LUMIS_BARE : 0u)));
     }
@@ -677,11 +703,11 @@ static lumiv_t lumis_placed(lumiv_t node, int key)
 LUMILANG_HOT static bool lumis_expr_param_at(const lumilang_scopes_t *t, const luminode_doc_t *d, uint16_t s, const char *name,
                              unsigned len, lumiv_t *out)
 {
-    uint16_t at = LUMIS_INDEX(s), o, in;
-    bool bare;
-    if ((s & LUMIS_BARE) || at >= t->n || !(o = lumis_owner(t->s, at))) return false;
-    if (!lumiv_ok(lumiv_get_name(lumiv_of(d, t->s[o].params), name, len))) return false;
-    lumiv_t pv = lumis_member(d, t->s, at, name, len, &in, &bare);
+    uint16_t at = LUMIS_INDEX(s), in;
+    bool bare, declared;
+    if ((s & LUMIS_BARE) || at >= t->n || !lumis_owner(t->s, at)) return false;
+    lumiv_t pv = lumis_member(d, t, at, name, len, &in, &bare, &declared);
+    if (!declared) return false;
     *out = lumiv_ok(pv) ? lumiv_val(lumiv_at_scope(d, pv.h, (uint16_t) (in | (bare ? LUMIS_BARE : 0u)))) : lumiv_none();
     return true;
 }
@@ -1058,8 +1084,9 @@ LEVEL_PART void lumis_array(lumis_builder_t *b, lumis_at_t at, lumiv_t v, int ke
 static __attribute__((noinline)) lumiv_t lumis_param_value(lumis_builder_t *b, lumis_at_t *in, lumiv_t v)
 {
     unsigned n;
+    bool declared;
     const char *p = lumis_text(lumiv_first(v), &n);
-    lumiv_t pv = p ? lumis_member(b->d, b->s, in->s, p, n, &in->s, &in->bare) : lumiv_none();
+    lumiv_t pv = p ? lumis_member_scan(b->d, b->s, in->s, p, n, &in->s, &in->bare, &declared) : lumiv_none();
     if (p && !lumiv_ok(pv)) LUMILOG(W, 67, "param '%.*s' is neither set nor given a default: it reads as nothing", (int) n, p);
     return lumiv_ok(pv) && lumiv_type(pv) != LUMIN_NULL ? pv : lumiv_none();
 }
