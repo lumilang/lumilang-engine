@@ -254,7 +254,7 @@ static uint16_t lumis_owner(const lumilang_scope_t *s, uint16_t at)
 
 /* Param `p` of the instance owning scope `at`, and the scope it is read in:
  * the instance's own value in the instance's caller, else the definition's
- * default in `at`, which reads no other param (`*bare`). `*declared`: the definition declares it. */
+ * default in `at`, where it reads the instance's other params (never `*bare`). `*declared`: the definition declares it. */
 /* @cost O(params) per call; params <= 33 (a dial) */
 static lumiv_t lumis_member_scan(const luminode_doc_t *d, const lumilang_scope_t *s, uint16_t at,
                            const char *p, unsigned n, uint16_t *in, bool *bare, bool *declared)
