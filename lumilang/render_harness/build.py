@@ -47,7 +47,15 @@ spec.loader.exec_module(harness)
 BUILD = HERE / "build"
 
 
-def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shadow=None, trace=False, meter=True):   # namecheck: ok `sanitize` is the existing parameter
+def part_variant(**parts):
+    """The binary suffix and the -D flags of an image built with fewer parts: fewer fills (LUMILANG_FILL, UI-134), without
+    shadows (LUMILANG_SHADOW, UI-137) or without `cache` (LUMILANG_CACHE, UI-94). Each part given is its own binary,
+    render_harness-<part><n>, and the engine's LUMILANG_<PART>=<n>."""
+    given = {name: value for name, value in parts.items() if value is not None}
+    return "".join(f"-{name}{value}" for name, value in given.items()), [f"-DLUMILANG_{name.upper()}={value}" for name, value in given.items()]
+
+
+def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shadow=None, cache=None, trace=False, meter=True):   # namecheck: ok `sanitize` is the existing parameter
     """Build render_harness, or - with `depth` - its full-colour-depth
     twin: the identical sources, LVGL configured at LV_COLOR_DEPTH=`depth`
     instead of the real panel's 16 (harness.ref_lv_config()), into its own
@@ -57,8 +65,9 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     anything a board would show - lumilang/vivid's banding measurements are
     the worked example.
     """
-    suffix = (harness.depth_suffix(depth) + ("-san" if sanitize else "") + variant + ("" if fill is None else f"-fill{fill}")
-              + ("" if shadow is None else f"-shadow{shadow}") + ("-trace" if trace else "") + ("" if meter else "-nometer"))
+    parts_suffix, parts_flags = part_variant(fill=fill, shadow=shadow, cache=cache)
+    suffix = (harness.depth_suffix(depth) + ("-san" if sanitize else "") + variant + parts_suffix
+              + ("-trace" if trace else "") + ("" if meter else "-nometer"))
     # float-cast-overflow: gcc's undefined leaves it out, and a cast past an int's range is UB all the same (B-F04/B-F05)
     san = ["-fsanitize=address,undefined,float-cast-overflow", "-fno-omit-frame-pointer"] if sanitize else []
     exe = BUILD / f"render_harness{suffix}"
@@ -89,8 +98,7 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     flags = ([harness.OPT, "-std=gnu17", "-g"] + harness.WARN
             + [f"-I{p}" for p in incs] + harness.lv_flags(depth) + san
             + (["-DLUMILANG_DEBUG_HOOKS=1"] if extra_srcs else [])   # an internal tool's seams (WEB-22)
-            + ([] if fill is None else [f"-DLUMILANG_FILL={fill}"])   # an image built with fewer fills (UI-134)
-            + ([] if shadow is None else [f"-DLUMILANG_SHADOW={shadow}"])   # an image built without shadows (UI-137)
+            + parts_flags
             + (["-DLUMILANG_KEY_TRACE=1"] if trace else [])   # every key lumiv_get() finds, counted for --probe (FMT-24)
             + ([] if meter else ["-ULUMILANG_PIXEL_METER"]))   # the engine as a board's image has it, no pixel meter (MEA-8)
 
@@ -125,9 +133,11 @@ if __name__ == "__main__":
                     help="build render_harness-fillN, an image that draws no fills (0), ramps only (1) or all (2)")
     ap.add_argument("--shadow", type=int, choices=(0, 1), default=None,
                     help="build render_harness-shadowN, an image built without shadows (0) or with them (1)")
+    ap.add_argument("--cache", type=int, choices=(0, 1), default=None,
+                    help="build render_harness-cacheN, an image built without the `cache` part (0) or with it (1)")
     ap.add_argument("--trace", action="store_true",
                     help="build render_harness-trace, whose --probe also counts the keys the renderer reads")
     ap.add_argument("--no-pixel-meter", action="store_true",
                     help="build render_harness-nometer, the engine without the pixel meter, as a board image has it (MEA-8)")
     a = ap.parse_args()
-    sys.exit(main(a.depth, a.sanitize, fill=a.fill, shadow=a.shadow, trace=a.trace, meter=not a.no_pixel_meter))
+    sys.exit(main(a.depth, a.sanitize, fill=a.fill, shadow=a.shadow, cache=a.cache, trace=a.trace, meter=not a.no_pixel_meter))

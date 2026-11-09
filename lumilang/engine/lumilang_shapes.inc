@@ -152,7 +152,9 @@ struct shapes_s {
     uint8_t *km;                      /* per shape (ord order) the keys it read: SHAPES_KEY_*; none while one key is read */
     uint8_t *name_mask;               /* after km in its block, per shape the `binding` names it read, a bit each; NULL
                                        * unless the group names two or more */
+#if LUMILANG_CACHE_PART
     cache_px_t *cache;                /* `cache`: shapes [0, pre) over the one colour under the group, in PSRAM (#1660) */
+#endif
     uint16_t n_st, n_dyn, cap_st, cap_dyn, pre;
     uint8_t n_key;
     bool fickle;                      /* a shape reads `tick` or a name a frame moves: what it reads moves between patches */
@@ -3509,7 +3511,7 @@ LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const
     rast_release();
 }
 
-#ifndef LUMILANG_LVGL_MOCK   /* lvmock has no draw buffers or image draw: its groups draw directly */
+#if LUMILANG_CACHE_PART   /* groups draw directly where lvmock has no draw buffers or image draw, or an image has no external RAM */
 /* lv_canvas_finish_layer()'s loop; shapes open no sub-layer. Drained per shape: the queued tasks live in LVGL's pool. */
 /* @cost O(tasks) per fill; tasks = draw tasks queued */
 static void cache_drain(lv_layer_t *layer)

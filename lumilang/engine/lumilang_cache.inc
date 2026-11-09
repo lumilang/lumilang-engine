@@ -29,7 +29,13 @@ void lumilang_get_cache_policy(lumilang_cache_policy_t *policy)
     *policy = *cache_policy();
 }
 
-#ifndef LUMILANG_LVGL_MOCK   /* lvmock has no draw buffers or image draw: its surfaces draw directly */
+/* Whether any copy is kept: the policy, in an image that has the part. */
+static inline bool cache_enabled(void)
+{
+    return LUMILANG_CACHE && cache_policy()->enabled;
+}
+
+#if LUMILANG_CACHE_PART   /* surfaces draw directly where lvmock has no draw buffers or image draw, or an image has no external RAM */
 /* An RGB565 copy of what a surface draws; its pixels follow it in the same PSRAM block. */
 struct cache_px_s {
     lv_draw_buf_t buf;
@@ -156,6 +162,8 @@ static void cache_tell_base(lv_obj_t *o)
     LUMILOG(W, 115, "cache: '%s' is neither opaque nor over one plain colour; drawn directly", cache_name(o));
 }
 
+#endif
+#ifndef LUMILANG_LVGL_MOCK   /* what lies under a node: the cache and the rest of the engine both ask */
 static bool style_paints(lv_obj_t *p)
 {
     const lv_part_t m = LV_PART_MAIN;
@@ -180,6 +188,8 @@ static bool draw_hooked_but(lv_obj_t *widget, lv_event_cb_t except)
 
 /* @cost O(1) per call; as draw_hooked_but */
 static bool draw_hooked(lv_obj_t *widget) { return draw_hooked_but(widget, NULL); }
+#endif
+#if LUMILANG_CACHE_PART
 
 /* Whether `p` paints under the surface: its style, another class's drawing or a draw hook. `own`: the surface. */
 /* @cost O(1) per call; bounded: as draw_hooked */
@@ -199,6 +209,8 @@ static bool composited(lv_obj_t *p)
         || lv_obj_get_style_bitmap_mask_src(p, m) || lv_obj_get_style_blend_mode(p, m) != LV_BLEND_MODE_NORMAL;
 }
 
+#endif
+#ifndef LUMILANG_LVGL_MOCK   /* what lies under a node: the cache and the rest of the engine both ask */
 /* @cost O(siblings) per call; siblings = a parent's children */
 static bool lower_sibling_over(lv_obj_t *parent, lv_obj_t *child, const lv_area_t *a)
 {
@@ -215,6 +227,8 @@ static bool lower_sibling_over(lv_obj_t *parent, lv_obj_t *child, const lv_area_
     return false;
 }
 
+#endif
+#if LUMILANG_CACHE_PART
 /* Whether `p`'s background is one opaque plain colour all over `a`. */
 static bool plain_over(lv_obj_t *p, const lv_area_t *a)
 {
@@ -268,12 +282,16 @@ static uint32_t s_refr;      /* refreshes started */
 static bool s_surf_filling;  /* a surface's copy is being drawn: it and what changes in it draw as ever */
 
 extern bool (*lv_obj_redraw_hook)(lv_layer_t *layer, lv_obj_t *obj);   /* patches/lvgl/0003: asked by lv_obj_refr() */
-extern bool (*lv_obj_invalidate_hook)(const lv_obj_t *obj);   /* false drops the invalidation */
 static bool s_cache_heard;          /* a surface or backdrop hears every invalidation */
+#endif
+#ifndef LUMILANG_LVGL_MOCK
+extern bool (*lv_obj_invalidate_hook)(const lv_obj_t *obj);   /* false drops the invalidation */
 /* The gates built this patch and not yet laid out (lumilang_ink.inc keeps them): what they invalidate is dropped. */
 #define FRESH_MAX 16
 static lv_obj_t *s_fresh[FRESH_MAX];
 static uint8_t s_n_fresh;
+#endif
+#if LUMILANG_CACHE_PART
 
 /* @cost O(surfs) per call; surfs = cached surfaces, a linked list (one per `cache` group) */
 static surf_t *surf_of(const lv_obj_t *o)
@@ -382,6 +400,8 @@ uint32_t lumilang_backdrop_refused;   /* test-only: copies the cache policy had 
 #endif
 extern lv_obj_t *(*lv_refr_top_hook)(lv_layer_t *layer, lv_obj_t *top);   /* patches/lvgl/0006 */
 
+#endif
+#ifndef LUMILANG_LVGL_MOCK   /* what lies under a node: the cache and the rest of the engine both ask */
 static void obj_draw_area(const lv_obj_t *o, lv_area_t *a)
 {
     int32_t e = lv_obj_get_ext_draw_size(o);
@@ -389,6 +409,8 @@ static void obj_draw_area(const lv_obj_t *o, lv_area_t *a)
     lv_area_increase(a, e, e);
 }
 
+#endif
+#if LUMILANG_CACHE_PART
 /* @cost O(depth) per call; depth <= 18 (lv_obj_refr's levels, tools/stackbound.json) */
 static int obj_depth(const lv_obj_t *o)
 {
@@ -584,6 +606,8 @@ static void cache_inval(const lv_obj_t *o)
     bd_touch(o, &a);
 }
 
+#endif
+#ifndef LUMILANG_LVGL_MOCK
 /* @cost O(fresh x depth) per invalidation while a gate built this patch awaits its layout; fresh <= 16 */
 static bool in_fresh(const lv_obj_t *object)
 {
@@ -597,14 +621,22 @@ static bool in_fresh(const lv_obj_t *object)
 /* @cost O(depth x surfs + fresh x depth) per invalidation; as cache_inval and in_fresh */
 static bool invalidation_hook(const lv_obj_t *object)
 {
+#if LUMILANG_CACHE_PART
     if (s_cache_heard) cache_inval(object);
+#endif
     return !s_n_fresh || !in_fresh(object);
 }
 
 static void invalidation_hook_set(void)
 {
+#if LUMILANG_CACHE_PART
     lv_obj_invalidate_hook = s_cache_heard || s_n_fresh ? invalidation_hook : NULL;
+#else
+    lv_obj_invalidate_hook = s_n_fresh ? invalidation_hook : NULL;
+#endif
 }
+#endif
+#if LUMILANG_CACHE_PART
 
 static void surf_hooks(void)
 {
@@ -1017,7 +1049,16 @@ static void scaled_drop(const void *data) { (void) data; }
 static size_t s_scaled_bytes;
 size_t lumilang_cache_debug_bytes(void) { return 0; }
 static void cache_touch(const lv_obj_t *o) { (void) o; }
+#if LUMILANG_CACHE
 static void surf_add(lv_obj_t *o) { (void) o; }
+#else
+/* A `cache` this image cannot keep: told once a surface, where a copy with no room for it is told at its first draw. */
+static void surf_add(lv_obj_t *object)
+{
+    const char *id = lumilang_obj_id(object);
+    LUMILOG(W, 192, "cache: this image has no external RAM; '%s' is drawn directly", id ? id : "(no id)");
+}
+#endif
 static void bd_want(lv_obj_t *o) { (void) o; }
 static void bd_end(lv_obj_t *o, bool now) { (void) o; (void) now; }
 static void bd_linger(lv_obj_t *o, uint32_t refreshes) { (void) o; (void) refreshes; }
@@ -1026,9 +1067,10 @@ static bool s_inval_owned;
 #if LUMILANG_TEST_COUNTERS
 uint32_t lumilang_backdrop_fills, lumilang_backdrop_blits, lumilang_backdrop_refused;
 #endif
-static uint32_t s_refr;
+static void cache_refresh_start(void) {}
 #endif
 
+#if LUMILANG_CACHE_PART
 /* A line's dots moved: what lies under it kept a refresh past this one. */
 /* @cost O(backdrops) per frame; as bd_want */
 static void flow_backdrop(lv_obj_t *line)
@@ -1043,11 +1085,10 @@ static void cache_refresh_start(void)
 {
     s_refr++;
     s_flow_moving = flow_backdrop;
-#ifndef LUMILANG_LVGL_MOCK
     lv_draw_sw_mask_hook = kept_mask;
     if (s_bds) bd_sweep();
-#endif
 }
+#endif
 
 /* ---------------------------------------------------- cache policy --- */
 

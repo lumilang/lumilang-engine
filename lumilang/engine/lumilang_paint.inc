@@ -200,12 +200,14 @@ static paint_t *paint_of(lv_obj_t *widget) { return event_user_data(widget, pain
 
 /* Whether the fill covers every pixel of its square box: then what lies under it never shows. A glow never does, so as
  * its own cached surface it is drawn over the one plain colour under it, or refused and named, never over nothing. */
+#if LUMILANG_CACHE_PART
 static bool paint_opaque(lv_obj_t *widget)
 {
     const paint_t *paint = paint_of(widget);
     return paint->opacity >= LV_OPA_MAX && !paint->recipe.glow && !lv_obj_get_style_radius(widget, LV_PART_MAIN)
         && !lv_obj_get_ext_draw_size(widget);
 }
+#endif
 
 static void paint_delete_callback(lv_event_t *event)
 {
