@@ -33,6 +33,7 @@
     "extrusion",
     "face",
     "polyline",
+    "path",
     "input"
   ],
   "actions": [

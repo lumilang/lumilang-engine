@@ -656,6 +656,54 @@
      ]
     }
    }
+  },
+  {
+   "case": "a path filled even-odd: the inner contour of a ring is a hole whichever way it runs",
+   "doc": {
+    "lumilang": 1,
+    "id": "w_path",
+    "classes": {
+     "ink": {
+      "fill-color": "#204080"
+     }
+    },
+    "root": {
+     "type": "box",
+     "width": "fill",
+     "height": "fill",
+     "children": [
+      {
+       "type": "shapes",
+       "width": 120,
+       "height": 120,
+       "at": [
+        50,
+        50
+       ],
+       "children": [
+        {
+         "type": "path",
+         "class": "ink",
+         "width": "80%",
+         "height": "80%",
+         "at": [
+          50,
+          50
+         ],
+         "view": [
+          0,
+          0,
+          24,
+          24
+         ],
+         "fill-rule": "even-odd",
+         "d": "M12 2 C6.48 2 2 6.48 2 12 C2 17.52 6.48 22 12 22 C17.52 22 22 17.52 22 12 C22 6.48 17.52 2 12 2 Z M12 6 C15.31 6 18 8.69 18 12 C18 15.31 15.31 18 12 18 C8.69 18 6 15.31 6 12 C6 8.69 8.69 6 12 6 Z"
+        }
+       ]
+      }
+     ]
+    }
+   }
   }
  ]
 }

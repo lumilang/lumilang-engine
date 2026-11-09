@@ -23,6 +23,7 @@ typedef struct {
     int8_t shadow_x, shadow_y;   /* that shadow's offset, and how far past it reaches: what shape_bounds() grows `drawn` by */
     uint8_t shadow_grow;
 } shape_paint_t;
+#define SHAPE_PATH_RADIUS INT16_MIN   /* a box's radius no class gives: the box is a path's (lumilang_path.inc) */
 
 typedef struct {
     uint16_t node, rbind;       /* the template, and its repeat's `binding` */
@@ -367,6 +368,9 @@ static void shape_paint(ctx_t *c, lumiv_t node, shape_t *sh)
         ld->width = LUMILANG_PX(2);
         ld->stroke = !ld->closed;
     }
+    bool path = lumiv_vocab(lumiv_get(node, LUMIK_TYPE)) == LUMIVV_PATH;
+    lv_color_t fill = c->shapes->outline;   /* a path is a box record whose background is its fill: its class's fill-color */
+    if (path) p->bg_opa = LV_OPA_COVER;
     c->cls_valid = false;
     resolve_node_classes(c, node);
     lumiv_t opa = lumiv_none();
@@ -377,13 +381,20 @@ static void shape_paint(ctx_t *c, lumiv_t node, shape_t *sh)
         lumiv_t st = cls_node(c, k), when = lumiv_get(st, LUMIK_WHEN), v;
         shape_paint_class(c, st, when, p);
         if (ld) apply_line_style_ld(c, ld, st, when);
-        if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BACKGROUND_OPACITY))) opa = v;
+        if (path && lumiv_ok(v = patched_in(c, st, when, LUMIK_FILL_COLOR))) fill = token_of(v);
+        if (!path && lumiv_ok(v = patched_in(c, st, when, LUMIK_BACKGROUND_OPACITY))) opa = v;   /* a path fades by `opacity` alone */
         if (shadow_states(st)) {
             apply_shadow_keys(c, st, when, &shadow);
             shadowed = true;
         }
     }
     if (lumiv_ok(opa)) p->bg_opa = opa_of_percent(lumiv_int(opa, 100));
+    if (path) {   /* its fill alone (no background-color): no border, no shadow, and the radius that marks it */
+        p->bg = fill;
+        p->border_w = 0;
+        p->radius = SHAPE_PATH_RADIUS;
+        return;
+    }
     if (shadowed) {   /* the group's own table, filled as a class states a shadow */
         p->shadow = shapes_shadow(c, (shapes_t *) c->shapes, &shadow);
         shadow_reach_of(&shadow, p->shadow != 0, &p->shadow_x, &p->shadow_y, &p->shadow_grow);
@@ -3378,6 +3389,14 @@ static void shape_fill_fine(const shape_t *shape, lv_layer_t *layer, const lv_ar
 LUMILANG_HOT static __attribute__((noinline)) void shape_drawn(shapes_t *group, uint16_t shape, const shapes_rep_t *run, uint32_t instance,
                                                             shape_t *placed, lv_layer_t *layer, const lv_area_t *content, held_fill_t *held)
 {
+    if (!placed->ld && placed->paint.radius == SHAPE_PATH_RADIUS) {
+        held_draw(held, layer);   /* what lies under it first */
+        const path_entry_t *path = path_of(group, placed->node);
+        lv_area_t box = area_on_screen(&placed->box, content);
+        if (path) path_fill(layer, path, &box, placed->paint.bg, LV_OPA_MIX2(placed->paint.bg_opa, placed->paint.opa));
+        LUMILANG_COUNT(lumilang_shapes_drawn++);
+        return;
+    }
     bool fills = placed->ld && placed->ld->closed;
     if (fills) shapes_snap(group, content);   /* once a refresh, and only once a band fills a polygon */
     uint32_t snap = fills && group->snap ? group->snap[snap_slot(group, shape, run, instance)] : 0;
@@ -3591,6 +3610,7 @@ static void shapes_free(shapes_t *g)
     free(g->key);
     free(g->km);
     free(g->look);
+    paths_drop(g);
 #if LUMILANG_SHADOW
     group_shadows_free(g);
 #endif
@@ -4057,8 +4077,12 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
         shape_text_init(c, g, node);
         return;
     }
+    if (t == LUMIVV_PATH) {
+        path_keep(c, g, node);
+        t = LUMIVV_BOX;   /* placed and painted as a box, drawn from its path */
+    }
     if (t != LUMIVV_BOX && t != LUMIVV_POLYGON && t != LUMIVV_LINE) {
-        LUMILOG(W, 90, "a shapes group draws box, polygon, line, label and repeat; a child is not drawn");
+        LUMILOG(W, 90, "a shapes group draws box, polygon, path, line, label and repeat; a child is not drawn");
         c->rep->ignored_props++;
         return;
     }

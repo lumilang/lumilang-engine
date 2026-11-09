@@ -259,6 +259,19 @@ shadow is 1.5 KB of heap lighter.
 *Enforced, partly.* `lumilangcheck` refuses a shadow on `ticks` and on a polyline, and charges 56 B of pool a shadowed node; it
 does not price the reach.
 
+## Rule 9 — a vector path costs its first draw, not its frames
+
+**Twelve Material Design icons at 40 px as `path`s draw in 1.23 M instructions, 0.10 M an icon; the same twelve as inline
+A8 images in 0.20 M** `[host x86-64, callgrind, render_harness, 480x320]`; neither draws again while nothing moves (a 3 s
+tick drew the twelve once). Building them reads each `d` once, 0.38 M for the twelve. A path keeps 16 B, 4 B a point and
+1 B a command (median panel icon 189 B, plus its `d` in the document, median 322 B), and a screen with any path keeps one
+edge buffer of the polygon rasteriser's edges, 52 B each, sized to the most edges one draw cut (a 24 px panel icon cuts
+53 at the median, 320 at most: 2.8 KB and 16.6 KB; at most 1,024 edges, 53 KB, past which curves are cut coarser).
+A document's strings stop at 64 KB, about 200 median icons. The feature costs 3,928 B of esp32c3 image and 3,176 B of esp32s3
+`[plugc build, flashcost's ship set, IDF v6.1, -Os, against main 94dd971]`.
+
+*Enforced, partly.* `lumilangcheck` refuses more than 255 commands a path; it does not price the draw.
+
 ## What no check can decide
 
 So the absence of a warning is not read as approval:

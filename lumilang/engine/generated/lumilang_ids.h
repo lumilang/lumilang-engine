@@ -238,7 +238,10 @@ enum lumilang_key {
     LUMIK_THROTTLE                  = 224,   /* "throttle" */
     LUMIK_DEBOUNCE                  = 225,   /* "debounce" */
     LUMIK_FILL_GLOW_AT              = 226,   /* "fill-glow-at" */
-    LUMIK__COUNT = 227,
+    LUMIK_D                         = 227,   /* "d" */
+    LUMIK_VIEW                      = 228,   /* "view" */
+    LUMIK_FILL_RULE                 = 229,   /* "fill-rule" */
+    LUMIK__COUNT = 230,
 };
 
 /* A value drawn from a closed vocabulary the schema states, or
@@ -398,14 +401,17 @@ enum lumilang_value {
     LUMIVV_SPOKES                   = 150,   /* "spokes" */
     LUMIVV_DOTS                     = 151,   /* "dots" */
     LUMIVV_DITHER                   = 152,   /* "dither" */
+    LUMIVV_PATH                     = 153,   /* "path" */
+    LUMIVV_NON_ZERO                 = 154,   /* "non-zero" */
+    LUMIVV_EVEN_ODD                 = 155,   /* "even-odd" */
 
     /* The value syntaxes that are not words. `luminode.c` decodes
      * these by hand; there is no generated automaton. */
-    LUMIVV_PX                       = 153,   /* a bare integer: device pixels */
-    LUMIVV_MM                       = 154,   /* millimetres, "14mm" or "1.5mm" */
-    LUMIVV_PCT                      = 155,   /* per cent of the parent, 1..100 */
-    LUMIVV_HEX                      = 156,   /* #rrggbb */
-    LUMIVV__COUNT = 157,
+    LUMIVV_PX                       = 156,   /* a bare integer: device pixels */
+    LUMIVV_MM                       = 157,   /* millimetres, "14mm" or "1.5mm" */
+    LUMIVV_PCT                      = 158,   /* per cent of the parent, 1..100 */
+    LUMIVV_HEX                      = 159,   /* #rrggbb */
+    LUMIVV__COUNT = 160,
 };
 
 /* What a key's value syntax may be, beyond its vocabulary of words.
@@ -418,10 +424,10 @@ enum lumilang_value {
 
 /* What the generator found in the schema. A test asserts these, so
  * a schema that grows a key without a regeneration is caught. */
-#define LUMILANG_N_KEYS      225
-#define LUMILANG_N_VALUES    152
+#define LUMILANG_N_KEYS      228
+#define LUMILANG_N_VALUES    155
 #define LUMILANG_N_PATTERNS  8
-#define LUMILANG_N_VOCABS    37
+#define LUMILANG_N_VOCABS    38
 /* The value syntaxes that are not words: LUMIVV_PX/MM/PCT/HEX. */
 #define LUMILANG_N_SYNTAXES  4
 
