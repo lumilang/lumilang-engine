@@ -1523,17 +1523,21 @@ static void tree_refresh(lv_display_t *d)
     lv_display_send_event(d, LV_EVENT_REFR_READY, NULL);
 }
 
-/* LVGL's refresh timer deleted while a record screen is shown; put back when it goes. */
+/* LVGL's refresh timer stood down while a record screen is shown: paused with a period it never reaches (an
+ * invalidation resumes it, so a deletion is not enough); lv_refr_now() still runs LVGL's walk of the one object, so a
+ * tool that forces a frame gets one. Put back when the screen goes. */
 /* @cost O(areas) per call; areas <= TREE_INV_MAX, handed back to LVGL */
 static void tree_refr_own(bool own)
 {
     lv_display_t *d = lv_display_get_default();
-    if (!d) return;
-    if (own && d->refr_timer) {
-        lv_display_delete_refr_timer(d);
+    if (!d || !d->refr_timer) return;
+    if (own && !s_tree.refr_owned) {
+        lv_timer_set_period(d->refr_timer, INT32_MAX);
+        lv_timer_pause(d->refr_timer);
         s_tree.refr_owned = true;
     } else if (!own && s_tree.refr_owned) {
-        if (!d->refr_timer) d->refr_timer = lv_timer_create(lv_display_refr_timer, LV_DEF_REFR_PERIOD, d);
+        lv_timer_set_period(d->refr_timer, LV_DEF_REFR_PERIOD);
+        lv_timer_resume(d->refr_timer);
         s_tree.refr_owned = false;
         for (uint16_t i = 0; i < s_tree.n_inv; i++) lv_inv_area(d, &s_tree.inv[i]);   /* what was owed is LVGL's again */
         s_tree.n_inv = 0;
@@ -1663,7 +1667,7 @@ static void tree_fire(ctx_t *c, const tree_node_t *r, int verb)
     if (lumiv_ok(set)) set_write(set.h, set.s);
 }
 
-/* @cost O(nodes x depth + looks x entries x tracks x sets) per press; as tree_hit and tree_pressed */
+/* @cost O(nodes x depth + looks x entries x tracks x entries x sets) per press; as tree_hit and tree_pressed; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_on_press(ctx_t *c, lv_point_t p)
 {
     int hit = tree_hit(p);
@@ -1677,7 +1681,7 @@ static void tree_on_press(ctx_t *c, lv_point_t p)
 
 /* A slider follows the finger; past the 2 mm slop a scroller does, and the press is no longer the target's; a hold
  * fires once at TREE_HOLD_MS. */
-/* @cost O(nodes + locals) per move; as tree_scroll_by and tree_slide */
+/* @cost O(nodes + locals + fp x names + groups x shapes x ptx x instr + looks x entries x tracks x entries x sets) per move; as tree_scroll_by, tree_slide and tree_pressed; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_on_move(ctx_t *c, tree_node_t *pressed, lv_point_t p)
 {
     if (pressed && pressed->kind == TK_SLIDER) {
@@ -1699,7 +1703,7 @@ static void tree_on_move(ctx_t *c, tree_node_t *pressed, lv_point_t p)
 
 /* A lift that was no drag: a slider lands on its step, a tap target fires its `set` (LVGL's CLICKED: anywhere the
  * press began on it, as the indev keeps its target). */
-/* @cost O(keys + locals) per lift; as tree_fire and tree_slide */
+/* @cost O(keys + locals + fp x names + groups x shapes x ptx x instr) per lift; as tree_fire and tree_slide */
 static void tree_on_release(ctx_t *c, tree_node_t *pressed, lv_point_t p)
 {
     if (pressed->kind == TK_SLIDER) {
