@@ -187,7 +187,7 @@ static inline lumiv_t lumiv_next(lumiv_t v) { return lumiv_next_pinned(v); }
 
 #define LUMIV_FOREACH(it, parent) \
     for (lumiv_t it = lumiv_first(parent); lumiv_ok(it); it = lumiv_next(it))
-/* LUMIV_FOREACH in a level's frame (LEVEL_PART); forced inline everywhere, the two cost 4.3 KB of s3 text. */
+/* LUMIV_FOREACH in a level's frame (LEVEL_PART). Forcing the two is the smaller form: plain static inline costs +932 B c3, +2,492 s3 (main fa423d0, -Os, tools/lumilangcensus.py). */
 #define LEVEL_FOREACH(it, parent) \
     for (lumiv_t it = lumiv_first_pinned(parent); lumiv_ok(it); it = lumiv_next_pinned(it))
 
