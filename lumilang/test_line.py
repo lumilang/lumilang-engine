@@ -199,6 +199,43 @@ def test_needle(tmp):
              "value")
 
 
+def ink(tmp, name, document, state=None):
+    """The box of the pixels `document` draws that the same box without its node does not: (left, top, right, bottom)."""
+    render(tmp, name, document, state)
+    w, h, rows = read_png(tmp / f"{name}-{SIZE}.png")
+    _, _, bare = read_png(tmp / f"needle_bare-{SIZE}.png")
+    lit = [(x, y) for y in range(h) for x in range(w) if rows[y][3 * x:3 * x + 3] != bare[y][3 * x:3 * x + 3]]
+    if not lit:
+        return None
+    return (min(x for x, _ in lit), min(y for _, y in lit), max(x for x, _ in lit), max(y for _, y in lit))
+
+
+# (what, value, from, to, the pixels it inks: left, top, right, bottom of a 2 px stroke in the 100 px box)
+NEEDLE_TIPS = (
+    ("value 0 of a full turn from 0 points at three o'clock", 0, 0, 360, (49, 49, 99, 50)),
+    ("a quarter turn points at six o'clock", 25, 0, 360, (49, 49, 50, 99)),
+    ("half a turn points at nine o'clock", 50, 0, 360, (0, 49, 50, 50)),
+    ("from equal to to is the full circle from there, its minimum at twelve o'clock", 0, 270, 270, (49, 0, 50, 50)),
+    ("halfway round that circle is six o'clock", 50, 270, 270, (49, 49, 50, 99)),
+    ("315 to 45 is the 90 degrees across the right, its midpoint three o'clock", 50, 315, 45, (49, 49, 99, 50)),
+    ("135 to 45 is 270 degrees the long way, its midpoint twelve o'clock", 50, 135, 45, (49, 0, 50, 50)),
+)
+
+
+def test_needle_points(tmp):
+    """A needle is one stroke from its box's centre to the point its value turns to, `length` in radius units (50 reaches
+    the edge); a value bound to state draws what the same number written draws. @req UI-30"""
+    render(tmp, "needle_bare", box_doc({"type": "box", "id": "nd", "width": 100, "height": 100}, "needle_probe"))
+    for at, (what, value, from_deg, to_deg, want) in enumerate(NEEDLE_TIPS):
+        got = ink(tmp, f"needle_tip{at}", doc_needle(value, 50, from_deg, to_deg))
+        if got is None or max(abs(g - w) for g, w in zip(got, want)) > 1:
+            fail(f"a needle: {what}: it inks {got}, not {want}")
+    written = render(tmp, "needle_written", doc_needle(25, 50, 0, 360))
+    bound = render(tmp, "needle_bound", doc_needle({"$": "v", "min": 0, "max": 100}, 50, 0, 360), state={"v": 25})
+    if written is None or written != bound:
+        fail("a needle bound to a state value of 25 does not draw what the written 25 draws")
+
+
 def doc_trend(count=8):
     """A trend: the fourth alternative, its own point count read from the
     document rather than the schema's worst case. @req UI-32"""
@@ -925,6 +962,7 @@ def main():
         test_points(tmp)
         test_ticks(tmp)
         test_needle(tmp)
+        test_needle_points(tmp)
         test_trend(tmp)
         test_route(tmp)
         test_points_repeat(tmp)
