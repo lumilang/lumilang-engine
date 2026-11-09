@@ -1867,7 +1867,8 @@ static const lv_font_fmt_txt_glyph_dsc_t icons_regular_24_glyph_dsc[] = {
  *  CHARACTER MAPPING
  *--------------------*/
 
-static const uint16_t icons_regular_24_unicode_list_0[] = {
+/* Not static: icons_fill_24.c lists the same codepoints, so its cmap points here (one copy of the 70). */
+const uint16_t icons_regular_24_unicode_list_0[] = {
     0x0, 0x46, 0x5a, 0xb4, 0xba, 0xbc, 0xc2, 0xe0,
     0xf6, 0xfc, 0x100, 0x124, 0x126, 0x128, 0x12a, 0x170,
     0x188, 0x1a2, 0x1ec, 0x1fe, 0x20e, 0x212, 0x250, 0x25e,

@@ -154,6 +154,15 @@ def node_property_union(defs):
     return out
 
 
+def shape_child_property_union(defs):
+    """Every property a shapes group's child may carry (`shape_*`): the renderer reads those as nodes too."""
+    out = set()
+    for name, definition in defs.items():
+        if name.startswith("shape_") and isinstance(definition, dict):
+            out |= set(definition.get("properties", {}))
+    return out
+
+
 def known_kinds_masks(src):
     """LUMIK_* -> the KNOWN_KINDS bitmask it was written with."""
     out = {}
@@ -244,7 +253,7 @@ def test_schema_matches_renderer(fail):
         fail(f"lumilang.c reads '{k}' now: drop it from tools/kindkeys.py PENDING")
     for k in sorted(set(PENDING) - node):
         fail(f"'{k}' in tools/kindkeys.py PENDING is no node property the schema takes: drop it")
-    for k in sorted(reads - node):
+    for k in sorted(reads - node - shape_child_property_union(defs)):
         fail(f"lumilang.c reads node property '{k}' and the schema refuses it: "
              f"a feature nobody can use")
     for k in sorted(node - known):

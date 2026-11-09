@@ -27,6 +27,7 @@ import json
 import math
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -304,6 +305,16 @@ class TestClosedSet(unittest.TestCase):
         m = json.loads((ROOT / "lumilang" / "manifest.example.json").read_text())
         self.assertEqual(sorted(m["tokens"]),
                          sorted(T.DATA["tokens"]))
+
+    def test_vocabulary_lists_the_tokens_in_the_themes_order(self):
+        """The engine finds a token by its vocabulary id less LUMIVV_BG (token_by_id()), with no name compared, so the
+        generated vocabulary's colour run and the theme's token list have to be one list."""
+        ids = (PANEL / "generated" / "lumilang_ids.h").read_text()
+        run = [(int(number), word) for number, word in re.findall(r'LUMIVV_\w+\s*=\s*(\d+),\s*/\* "([^"]+)" \*/', ids[ids.index("LUMIVV_FREE"):])]
+        names = dict((word, number) for number, word in run)
+        first = names[T.DATA["tokens"][0]]
+        self.assertEqual(T.DATA["tokens"], [word for number, word in run if first <= number < first + len(T.DATA["tokens"])])
+        self.assertEqual(first, int(re.search(r"LUMIVV_BG\s*=\s*(\d+)", ids).group(1)))
 
     def test_pairs_name_real_tokens(self):
         for a, b in T.DATA["pairs"]:

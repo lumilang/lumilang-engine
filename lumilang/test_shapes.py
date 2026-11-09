@@ -474,6 +474,62 @@ def group_names(directory):
     check(texts == ["9"], f"a label built after a group read the group's binding `level` and not the pane's key: {texts}")
 
 
+def paths(tmp):
+    """PATH: a vector `path` fills where its polygon twin fills, holes by winding or even-odd, a straight cubic as its chord,
+    each instance of a repeat as written out, and a malformed `d` draws nothing and says why (UI-59)."""
+    def group(kids):
+        return {"lumilang": 1, "id": "path", "classes": CLASSES, "root": {"type": "box", "width": "fill", "height": "fill", "children": [
+            {"type": "shapes", "width": 120, "height": 120, "at": [50, 50], "children": kids}]}}
+
+    def shape(kind, outline, **extra):
+        return {"type": kind, "class": "petal", "width": "80%", "height": "60%", "at": [45, 55], **outline, **extra}
+
+    def largest_difference(drawn_name, twin_name):
+        """The largest channel difference between two renders' pixels."""
+        from displaysim import read_png
+        rows = [read_png(tmp / f"{name}-colour.png")[2] for name in (drawn_name, twin_name)]
+        return max(abs(drawn - twin) for drawn_row, twin_row in zip(*rows) for drawn, twin in zip(drawn_row, twin_row))
+
+    # The triangle's corners land on whole pixels of the 96 x 72 box, where a polygon puts its own.
+    square, triangle = [[0, 0], [100, 0], [100, 100], [0, 100]], [[50, 0], [100, 75], [25, 100]]
+    path_text = lambda points: "M" + " L".join(f"{x} {y}" for x, y in points) + "Z"
+    pairs = [("square", square, {}), ("triangle", triangle, {}), ("triangle in a view", [[x / 4, y / 4] for x, y in triangle], {"view": [0, 0, 25, 25]})]
+    for name, points, extra in pairs:
+        drawn = render(tmp, f"path-{name}", group([shape("path", {"d": path_text(points)}, **extra)]), {}, "colour")
+        twin = render(tmp, f"polygon-{name}", group([shape("polygon", {"points": triangle if "view" in extra else points})]), {}, "colour")
+        # one 1/256 px step of a slanted edge may round a pixel's 565 level by one: 8 in a byte
+        check(drawn is not None and twin is not None and largest_difference(f"path-{name}", f"polygon-{name}") <= 8,
+              f"a path drew other than its polygon twin: {name}")
+    ring = "M10 10 L90 10 L90 90 L10 90 Z M30 30 L30 70 L70 70 L70 30 Z"   # the hole runs the other way
+    same = "M10 10 L90 10 L90 90 L10 90 Z M30 30 L70 30 L70 70 L30 70 Z"   # the hole runs the same way
+    full = render(tmp, "path-full", group([shape("path", {"d": "M10 10 L90 10 L90 90 L10 90 Z"})]), {}, "colour")
+    holed = render(tmp, "path-ring", group([shape("path", {"d": ring})]), {}, "colour")
+    check(holed is not None and holed != full, "a contour wound the other way cut no hole")
+    check(render(tmp, "path-same", group([shape("path", {"d": same, "fill-rule": "non-zero"})]), {}, "colour") == full,
+          "non-zero: a contour wound the same way cut a hole")
+    check(render(tmp, "path-even-odd", group([shape("path", {"d": same, "fill-rule": "even-odd"})]), {}, "colour") == holed,
+          "even-odd: a contour inside another drew other than the hole")
+    after_z = "M10 10 L90 10 L90 90 L10 90 Z L50 20 L50 80"   # drawn on from the start a Z left, closed back to it
+    check(render(tmp, "path-after-z", group([shape("path", {"d": after_z, "fill-rule": "even-odd"})]), {}, "colour")
+          == render(tmp, "path-after-z-written", group([shape("path", {"d": "M10 10 L90 10 L90 90 L10 90 Z M10 10 L50 20 L50 80 Z", "fill-rule": "even-odd"})]), {}, "colour"),
+          "a contour drawn after a Z did not close back to its start")
+    chord = render(tmp, "path-chord", group([shape("path", {"d": "M0 0 C25 0 75 0 100 0 L100 100 L0 100 Z"})]), {}, "colour")
+    check(chord is not None and chord == render(tmp, "path-lines", group([shape("path", {"d": path_text(square)})]), {}, "colour"),
+          "a cubic whose controls lie on its chord drew other than the chord")
+    star = {"type": "path", "class": "petal", "width": "30%", "height": "30%", "d": "M50 0 C60 40 60 40 100 50 C60 60 60 60 50 100 C40 60 40 60 0 50 C40 40 40 40 50 0 Z"}
+    repeated = render(tmp, "path-repeat", group([{"type": "repeat", "count": 3, "children": [{**star, "at": {"x": fv.calc("20 + i * 30"), "y": 50}}]}]), {}, "colour")
+    check(repeated is not None and repeated == render(tmp, "path-written", group([{**star, "at": [20 + instance * 30, 50]} for instance in range(3)]), {}, "colour"),
+          "a repeat of paths drew other than its instances written out")
+    empty = render(tmp, "path-none", group([]), {}, "colour")
+    for bad in ("M10 10 Q50 50 90 10 Z", "L10 10 L20 20", "M10 10 L20", "M1e2 0 L0 0 L0 1 Z", "M900 0 L0 0 L0 1 Z"):
+        src, png = tmp / "path-bad.lumi.json", tmp / "path-bad.png"
+        src.write_text(json.dumps(group([shape("path", {"d": bad})])))
+        run = subprocess.run([str(BIN), "--doc", str(src), "--size", "480x320", "--dpi", "150", "--display", "colour", "--out", str(png)],
+                             capture_output=True, text=True, check=True)   # a refused d still draws the rest: the run succeeds
+        check(png.exists() and hashlib.sha256(png.read_bytes()).hexdigest() == empty, f"a malformed d drew something: {bad}")
+        check("a path's d holds" in run.stderr + run.stdout, f"a malformed d was not logged: {bad}")
+
+
 def check(ok, msg):
     if not ok:
         FAILS.append(msg)
@@ -536,6 +592,7 @@ def main():
     scene_patched(tmp, random.Random(104))
     scene_press(tmp)
     scene_ramps(tmp)
+    paths(tmp)
     print(f"test_shapes: {len(FAILS)} failure(s)" if FAILS else "test_shapes: ok")
     return 1 if FAILS else 0
 

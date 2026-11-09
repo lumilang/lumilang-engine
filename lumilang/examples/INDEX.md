@@ -33,6 +33,9 @@ this and see what it looks like".
   (UI-124) beside the round cookbook's recipe 3: 51 polygons from a `repeat`
   turned by a `drag.angle` box. Both write `v`; the arc reports through
   `on.change`, the drag box through `on.drag-end`.
+- `vector-path/` — a shapes group of `path` children: one Material Design outline at three sizes from one `d`
+  on its `view`, a ring holed by its winding (`non-zero`) beside one holed by `even-odd`, and a star of cubics;
+  the outline form every built-in icon can take.
 - `toggle-settings/` — a settings card of native `toggle`s, on, off and
   disabled, each `value` bound to state and its `change` only asking: the
   example the toggle LumiLang draws itself (UI-124) is held to, as no other

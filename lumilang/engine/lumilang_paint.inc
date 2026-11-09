@@ -244,8 +244,8 @@ static paint_t *paint_make(lv_obj_t *widget)
     if (!paint) return NULL;
     paint->recipe = (paint_recipe_t) { .stops = 1, .level = 25, .pitch = 6, .angle_step = 1, .alpha = 100, .count = 16, .via_at = 50,
                                    .flags = PAINT_DITHER };
-    paint->stop[0] = paint->stop[1] = paint->stop[2] = lumilang_token("bg");
-    paint->ink = lumilang_token("outline");
+    paint->stop[0] = paint->stop[1] = paint->stop[2] = token_by_id(LUMIVV_BG);
+    paint->ink = token_by_id(LUMIVV_OUTLINE);
     paint->opacity = LV_OPA_COVER;
     lv_obj_add_event_cb(widget, paint_draw_callback, LV_EVENT_DRAW_MAIN_BEGIN, paint);
     lv_obj_add_event_cb(widget, paint_delete_callback, LV_EVENT_DELETE, paint);

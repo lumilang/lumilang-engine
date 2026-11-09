@@ -170,7 +170,7 @@ static void draw_text_line(lv_layer_t *layer, const lv_area_t *area, const char 
     if (caret) {
         lv_draw_rect_dsc_t bar;
         lv_draw_rect_dsc_init(&bar);
-        bar.bg_color = lumilang_token("accent");
+        bar.bg_color = token_by_id(LUMIVV_ACCENT);
         lv_area_t at = { box.x2 + 1, box.y1, box.x2 + 2, box.y2 };
         lv_draw_rect(layer, &bar, &at);
     }
@@ -200,15 +200,15 @@ static void input_draw_segments(lv_layer_t *layer, lv_obj_t *o, const input_fiel
             lv_draw_rect_dsc_t fill;
             lv_draw_rect_dsc_init(&fill);
             fill.radius = mm_milli_px(800);
-            fill.bg_color = lumilang_token(paper ? "bg" : "accent");
-            fill.border_color = lumilang_token("fg");
+            fill.bg_color = token_by_id(paper ? LUMIVV_BG : LUMIVV_ACCENT);
+            fill.border_color = token_by_id(LUMIVV_FG);
             fill.border_width = paper ? LV_MAX(2, mm_milli_px(500)) : 0;
             lv_draw_rect(layer, &fill, &segment);
         }
         const char *label = input_option_label(field, index);
         int32_t inset = LV_MAX(0, (lv_area_get_width(&segment) - text_width(label, font)) / 2);
         lv_area_t text = { segment.x1 + inset, segment.y1, segment.x2, segment.y2 };
-        draw_text_line(layer, &text, label, font, lumilang_token(index == chosen && !paper ? "on-accent" : "fg"), false);
+        draw_text_line(layer, &text, label, font, token_by_id(index == chosen && !paper ? LUMIVV_ON_ACCENT : LUMIVV_FG), false);
     }
 }
 
@@ -243,8 +243,8 @@ static void input_draw(lv_event_t *e)
     char mask[LUMILANG_INPUT_BYTES];
     bool placeholder;
     const char *shown = input_shown(field, mask, sizeof mask, &placeholder);
-    lv_color_t colour = placeholder ? lumilang_token("muted") : lv_obj_get_style_text_color(o, LV_PART_MAIN);
-    if (field->kind == LUMIVV_SELECT || field->kind == LUMIVV_MULTISELECT) input_draw_chevron(lv_event_get_layer(e), &area, lumilang_token("muted"));
+    lv_color_t colour = placeholder ? token_by_id(LUMIVV_MUTED) : lv_obj_get_style_text_color(o, LV_PART_MAIN);
+    if (field->kind == LUMIVV_SELECT || field->kind == LUMIVV_MULTISELECT) input_draw_chevron(lv_event_get_layer(e), &area, token_by_id(LUMIVV_MUTED));
     draw_text_line(lv_event_get_layer(e), &area, shown, lv_obj_get_style_text_font(o, LV_PART_MAIN), colour,
                    s_kb.field == o && !placeholder && !input_choice(field));
 }
@@ -461,12 +461,12 @@ static void keyboard_invalidate_preview(void)
 }
 
 /* A key's face token: accent while lit, surface-3 for a special key, surface-2 for a character; shift shows once and locked. */
-static const char *key_token(const keyboard_key_t *key, bool lit)
+static int key_token(const keyboard_key_t *key, bool lit)
 {
-    if (key->action == KEY_SHIFT && s_live->shift) return s_live->shift == 2 ? "accent" : "surface-2";
-    if (lit) return "accent";
+    if (key->action == KEY_SHIFT && s_live->shift) return s_live->shift == 2 ? LUMIVV_ACCENT : LUMIVV_SURFACE_2;
+    if (lit) return LUMIVV_ACCENT;
     bool special = key->action != KEY_TYPE && key->action != KEY_CYCLE && key->action != KEY_SPACE;
-    return special ? "surface-3" : "surface-2";
+    return special ? LUMIVV_SURFACE_3 : LUMIVV_SURFACE_2;
 }
 
 /* A key's face: accent while pressed (never on paper) and for enter; shift shows once and locked; the ring. */
@@ -475,8 +475,8 @@ static bool key_face(int index, const keyboard_key_t *key, bool paper, bool chos
     bool lit = (index == s_live->pressed || key->action == KEY_ENTER || chosen) && !paper;
     lv_draw_rect_dsc_init(face);
     face->radius = mm_milli_px(800);
-    face->bg_color = lumilang_token(paper ? "bg" : key_token(key, lit));
-    face->border_color = lumilang_token("fg");
+    face->bg_color = token_by_id(paper ? LUMIVV_BG : key_token(key, lit));
+    face->border_color = token_by_id(LUMIVV_FG);
     face->border_width = index == s_live->cursor ? LV_MAX(2, mm_milli_px(paper ? 1200 : 600)) : paper ? 1 : 0;
     return lit;
 }
@@ -503,7 +503,7 @@ static void keyboard_draw_keys(lv_layer_t *layer)
         lv_draw_label_dsc_init(&label);
         label.text = text;
         label.font = font_role_v(key->action == KEY_CYCLE || key->action == KEY_PAGE ? LUMIVV_CAPTION : LUMIVV_BODY);
-        label.color = lumilang_token(lit ? "on-accent" : "fg");
+        label.color = token_by_id(lit ? LUMIVV_ON_ACCENT : LUMIVV_FG);
         label.align = LV_TEXT_ALIGN_CENTER;
         int32_t line = lv_font_get_line_height(label.font), height = lv_area_get_height(&area);
         lv_area_t box = { area.x1, area.y1 + (height - line) / 2, area.x2, area.y1 + (height + line) / 2 };
@@ -528,14 +528,14 @@ static void keyboard_draw_preview(lv_layer_t *layer, const lv_area_t *sheet)
     else snprintf(count, sizeof count, "%u/%u", keyboard_char_count(field->text), field->max_chars);
     int32_t count_width = text_width(count, small);
     lv_area_t count_box = { row.x2 - pad - count_width, row.y1, row.x2 - pad, row.y2 };
-    draw_text_line(layer, &count_box, count, small, lumilang_token(s_live->short_of_min ? "danger" : "muted"), false);
+    draw_text_line(layer, &count_box, count, small, token_by_id(s_live->short_of_min ? LUMIVV_DANGER : LUMIVV_MUTED), false);
     lv_area_t close = { row.x1, row.y1, row.x1 + s_live->preview_height - 1, row.y2 };
-    draw_text_line(layer, &(lv_area_t) { close.x1 + pad, close.y1, close.x2, close.y2 }, "\xc3\x97", font_role_v(LUMIVV_TITLE), lumilang_token("fg"), false);
+    draw_text_line(layer, &(lv_area_t) { close.x1 + pad, close.y1, close.x2, close.y2 }, "\xc3\x97", font_role_v(LUMIVV_TITLE), token_by_id(LUMIVV_FG), false);
     char mask[LUMILANG_INPUT_BYTES];
     bool placeholder;
     const char *shown = input_shown(field, mask, sizeof mask, &placeholder);
     lv_area_t text = { close.x2 + 1, row.y1, count_box.x1 - pad, row.y2 };
-    draw_text_line(layer, &text, shown, font, lumilang_token(placeholder ? "muted" : "fg"), !placeholder && !input_choice(field));
+    draw_text_line(layer, &text, shown, font, token_by_id(placeholder ? LUMIVV_MUTED : LUMIVV_FG), !placeholder && !input_choice(field));
 }
 
 /* @cost O(keys x chars) per draw; as keyboard_draw_keys */
@@ -850,10 +850,10 @@ static void keyboard_show(lv_obj_t *field)
         s_kb.sheet = lv_obj_create(s_kb.holder);
         lv_obj_set_user_data(s_kb.sheet, (void *) "sys_kb.sheet");
         lv_obj_remove_style_all(s_kb.sheet);
-        lv_obj_set_style_bg_color(s_kb.sheet, lumilang_token("bg"), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(s_kb.sheet, token_by_id(LUMIVV_BG), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(s_kb.sheet, LV_OPA_COVER, LV_PART_MAIN);
         lv_obj_set_style_border_side(s_kb.sheet, LV_BORDER_SIDE_TOP, LV_PART_MAIN);
-        lv_obj_set_style_border_color(s_kb.sheet, lumilang_token("outline"), LV_PART_MAIN);
+        lv_obj_set_style_border_color(s_kb.sheet, token_by_id(LUMIVV_OUTLINE), LV_PART_MAIN);
         lv_obj_set_style_border_width(s_kb.sheet, 1, LV_PART_MAIN);
         lv_obj_add_flag(s_kb.sheet, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_remove_flag(s_kb.sheet, LV_OBJ_FLAG_SCROLLABLE);

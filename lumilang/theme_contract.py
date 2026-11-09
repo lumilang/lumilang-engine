@@ -7,7 +7,7 @@ lumilang-tools/packages/lumilangcheck/theme-contract.json says which theme token
 document may name on this panel, their type and default. This checks that the
 firmware provides exactly those: theme.json's token list, the reference theme's
 derived defaults, the font faces and their ladder, the tokens the renderer
-paints by itself, every lumilang_token("...") literal in panel/ and plugin/, and
+paints by itself (lumilang_token("...") literals and token_by_id(LUMIVV_...) ids), every literal in panel/ and plugin/, and
 manifest.example.json. `write` regenerates SPEC.md's token table from it.
 
     python3 lumilang/theme_contract.py check
@@ -29,6 +29,20 @@ BEGIN, END = "<!-- theme-contract:begin -->", "<!-- theme-contract:end -->"
 # A literal that is no token draws `fg`; this list may only shrink. Each names its fix.
 NOT_TOKENS = {}
 LITERAL = re.compile(r'lumilang_token\("([^"]*)"\)')
+TOKEN_FUNCTION = re.compile(r"static int \w*token\w*\(.*?\n}\n", re.S)   # key_token(): a function that answers a token id
+
+
+def token_ids(text):
+    """The tokens a renderer part names by vocabulary id: every LUMIVV_ in a token_by_id(...) call and in a function returning one."""
+    spans = []
+    for call in re.finditer(r"token_by_id\(", text):
+        depth, end = 1, call.end()
+        while depth:
+            depth += (text[end] == "(") - (text[end] == ")")
+            end += 1
+        spans.append(text[call.end():end])
+    spans += [function.group(0) for function in TOKEN_FUNCTION.finditer(text)]
+    return {word.lower().replace("_", "-") for span in spans for word in re.findall(r"LUMIVV_([A-Z0-9_]+)", span)}
 
 
 def of_type(c, t):
@@ -76,8 +90,14 @@ def font_problems(c):
         yield f"lumilang_theme.inc's ROLE_LADDER_V {rungs} is not the contract's ladder"
 
 
+def renderer_tokens():
+    """The tokens the renderer paints by itself: lumilang_token("...") literals and token_by_id(LUMIVV_...) ids."""
+    texts = [part.read_text() for part in [MAIN / "lumilang.c", *MAIN.glob("lumilang_*.inc")]]
+    return {name for text in texts for name in LITERAL.findall(text) + sorted(token_ids(text))}
+
+
 def literal_problems(c):
-    renderer = {m for f in [MAIN / "lumilang.c", *MAIN.glob("lumilang_*.inc")] for m in LITERAL.findall(f.read_text())}
+    renderer = renderer_tokens()
     painted = {k for k in of_type(c, "color") if c["tokens"][k].get("firmware")}
     if renderer != painted:
         yield f"the renderer paints {sorted(renderer)} itself, the contract marks {sorted(painted)} `firmware`"

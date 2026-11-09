@@ -322,8 +322,9 @@ def snapper(display, palette_name):
 # -------------------------------------------------------------- contrast ----
 
 def lum(rgb):
-    r, g, b = [srgb_to_lin(v / 255) for v in rgb]
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    """WCAG's relative luminance of a colour's bytes, from the same Q28 channel table the panel reads (rel_lum())."""
+    red, green, blue = [LIN_Q[value] / ONE for value in rgb]
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 
 
 def wcag(a, b):
@@ -936,12 +937,11 @@ def srgb_linear(value):
     return channel / 12.92 if channel <= 0.04045 else exact_power((channel + 0.055) / 1.055, 2.4)
 
 
-def channel_tables(literal):
-    """Each 8-bit channel's linear value for WCAG, by srgb_to_lin()'s expression: the panel looks them up rather
-    than run a soft-double pow per channel; and the derivation's integer tables. @req UI-11"""
+def channel_tables():
+    """The derivation's integer tables; the panel looks a channel up rather than run a soft-double pow per channel,
+    WCAG's ratio included (rel_lum() reads LUMILANG_LIN_Q). @req UI-11"""
     ints = ",".join
-    return ["static const double LUMILANG_SRGB_LIN[256] = {%s};" % ",".join(literal(srgb_linear(v)) for v in range(256)),
-            "/* Q30, apca()'s: each channel's (v / 255)^2.4, the reciprocal of each log2 step 1 + i/32 and log2 of",
+    return ["/* Q30, apca()'s: each channel's (v / 255)^2.4, the reciprocal of each log2 step 1 + i/32 and log2 of",
             " * its inverse, and 2^(j/32). */",
             "static const int32_t LUMILANG_APCA_CHANNEL_Q[256] = {%s};" % ints(map(str, APCA_CHANNEL)),
             "static const int32_t LUMILANG_LOG_RECIPROCAL_Q[%d] = {%s};" % (CONTRAST_STEPS, ints(map(str, LOG_RECIPROCAL))),
@@ -951,7 +951,8 @@ def channel_tables(literal):
             " * degree 0..90, and atan(2^-i) in Q20 degrees (the CORDIC's steps). */",
             "static const int32_t LUMILANG_LIN_Q[256] = {%s};" % ints(map(str, LIN_Q)),
             "static const int32_t LUMILANG_ENC_Q[255] = {%s};" % ints(map(str, ENC_Q)),
-            "static const int32_t LUMILANG_SIN_Q[91] = {%s};" % ints(map(str, SIN)),
+            "/* Not static: lumilang_math.h's fx_sin_deg() reads it too, round(sin * 32768) as (v + 4096) >> 13. */",
+            "const int32_t LUMILANG_SIN_Q[91] = {%s};" % ints(map(str, SIN)),
             "static const int32_t LUMILANG_ATAN_Q[%d] = {%s};" % (len(ATAN), ints(map(str, ATAN))),
             "#define LUMILANG_DEG2RAD_Q %d" % DEG2RAD,
             ""]
@@ -1151,7 +1152,7 @@ def header(out=None):
     be honoured, which is the entire user-facing promise of the model.
     """
     _chroma_fits()
-    lines = [*HEADER_PREAMBLE, *HEADER_TYPES, *_header_directions(), *channel_tables(_double_literal),
+    lines = [*HEADER_PREAMBLE, *HEADER_TYPES, *_header_directions(), *channel_tables(),
              *_header_night(), *_header_semantics(), *_header_tokens(), *_header_grey_and_mono(),
              *_header_palettes(), *_header_floors(), *_header_walk()]
     text = "\n".join(lines) + "\n"

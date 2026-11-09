@@ -406,14 +406,8 @@ static float number_log2(float value)
     return (float) (exponent + 23) + (float) fraction * (1.0f / 16777216.0f);
 }
 
-/* 2^(2^-k) x 2^30, k = 1..24. */
-static const uint32_t EXPONENT_STEPS[24] = {
-    1518500250, 1276901417, 1170923762, 1121280436, 1097253708, 1085434106, 1079572136, 1076653033, 1075196443,
-    1074468888, 1074105294, 1073923544, 1073832680, 1073787251, 1073764537, 1073753181, 1073747502, 1073744663,
-    1073743244, 1073742534, 1073742179, 1073742001, 1073741913, 1073741868,
-};
-
-/* 2^`power`: its floor as the exponent, 24 bits of its fraction by the table; held past 2^128, 0 under 2^-126. */
+/* 2^`power`: its floor as the exponent, 24 bits of its fraction by the first 24 steps of lumilang_math.h's FIXED_EXPONENT_STEPS;
+ * held past 2^128, 0 under 2^-126. */
 /* @cost O(24) per call; bounded: one bit of the fraction a pass */
 static float number_power_of_two(float power)
 {
@@ -424,7 +418,7 @@ static float number_power_of_two(float power)
     for (int bit = 0; bit < 24; bit++) {
         if (!(fraction >> (23 - bit) & 1u)) continue;
         uint32_t high, low;
-        multiply_wide(result, EXPONENT_STEPS[bit], &high, &low);
+        multiply_wide(result, FIXED_EXPONENT_STEPS[bit], &high, &low);
         result = high << 2 | low >> 30;
     }
     result = (result + 64u) >> 7;   /* Q30 to 24 bits */

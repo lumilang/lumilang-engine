@@ -38,6 +38,8 @@ typedef struct {
     bool runs;        /* a convex outline: no list, its entering and its leaving edges each touch one run of cells */
     bool open;        /* a convex outline whose columns the clip does not cut: every cell lands, unchecked */
     bool coarse;      /* its edges RAST_COARSE but the ones it snaps */
+    bool even_odd;    /* a path's coverage folds its winding even-odd, not non-zero */
+    bool hard;        /* a path on a whole-pixel target: a pixel at half coverage or more is whole, else empty */
     int32_t run[2][2];   /* [entering, leaving] cells, first and last */
     int32_t tj[RAST_TOUCH];
 } rast_row_t;
@@ -610,6 +612,19 @@ static inline lv_opa_t rast_opa(int32_t sum)
     return v >= RAST_ONE ? LV_OPA_COVER : (lv_opa_t) ((v * 255 + RAST_ONE / 2) >> (2 * RAST_FX));
 }
 
+/* A row's coverage from its winding sum as `row`'s fill rule and target take it. */
+static inline lv_opa_t rast_cover(const rast_row_t *row, int32_t sum)
+{
+    if (!row->even_odd && !row->hard) return rast_opa(sum);
+    int32_t wound = sum < 0 ? -sum : sum;
+    if (row->even_odd) {
+        wound %= 2 * RAST_ONE;
+        if (wound > RAST_ONE) wound = 2 * RAST_ONE - wound;
+    }
+    lv_opa_t cover = rast_opa(wound);
+    return row->hard ? (cover >= LV_OPA_50 ? LV_OPA_COVER : LV_OPA_TRANSP) : cover;
+}
+
 /* @cost O(edges^2) per row; edges <= 32 crossings, insertion sort */
 static void rast_sort(int32_t *v, uint8_t n)
 {
@@ -643,7 +658,7 @@ static void rast_flush_row(rast_row_t *r, const rast_target_t *t, int32_t y)
             next = i < r->nt ? r->tj[i] : n + 1;
         }
         int32_t from = LV_MAX(c, 1);
-        rast_span(t, r->lo + from - 1, y, next - from, rast_opa(sum));
+        rast_span(t, r->lo + from - 1, y, next - from, rast_cover(r, sum));
         c = next;
     }
     r->nt = 0;
@@ -757,16 +772,14 @@ static void rast_edge_at(rast_row_t *r, rast_edge_t *k, int32_t y, int8_t in)
     else rast_put_in(r, (LV_MAX(xt, xb) + RAST_PX - 1) >> RAST_FX, k->d * (RAST_ONE / RAST_PX) * h, run);
 }
 
-#ifdef __XTENSA__
-#define RAST_OWN_FRAME __attribute__((noinline))   /* inlined into rast_fill(), a row loop's spills sat past l32i's 1 KB reach: 3 instructions a load */
-#else
-#define RAST_OWN_FRAME
-#endif
+/* One copy, called: inlined into rast_fill() on an esp32s3 a row loop's spills sat past l32i's 1 KB reach (3 instructions
+ * a load), and a path's fill is its second caller, which a host build would otherwise inline twice (7 KB). */
+#define RAST_OWN_FRAME __attribute__((noinline))
 
 /* Each row of the clip: its edges' cells, then the row's pixels from the runs or the sorted list. Out of rast_fill() on
- * an esp32s3, whose frame holds the edges. */
+ * an esp32s3, whose frame holds the edges; a path's edges come through here too (lumilang_path.inc). */
 /* @cost O(rows x (pts + w)) per draw; rows <= 40 per band, pts <= 32, w <= 800; bounded: an edge row writes only the cells that edge crosses */
-static RAST_OWN_FRAME void rast_rows(rast_row_t *r, rast_target_t *t, rast_edge_t *e, uint8_t ne, int8_t in)
+static RAST_OWN_FRAME void rast_rows(rast_row_t *r, rast_target_t *t, rast_edge_t *e, uint16_t ne, int8_t in)
 {
 #ifndef LUMILANG_LVGL_MOCK
     bool plain = rast_plain(t);
@@ -778,7 +791,7 @@ static RAST_OWN_FRAME void rast_rows(rast_row_t *r, rast_target_t *t, rast_edge_
         r->t0 = r->run[0][0] = r->run[1][0] = INT32_MAX;
         r->t1 = r->run[0][1] = r->run[1][1] = -1;
         r->nt = 0;
-        for (uint8_t edge = 0; edge < ne; edge++)
+        for (uint16_t edge = 0; edge < ne; edge++)
             if (y >= e[edge].row0 && y < e[edge].row1) rast_edge_at(r, &e[edge], y, in);
         if (r->runs && (r->run[0][1] >= 0 || r->run[1][1] >= 0)) rast_flush_runs(r, t, y);
         else if (r->t1 >= 0) rast_flush_row(r, t, y);

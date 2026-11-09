@@ -194,7 +194,7 @@ static int repaint_unsettable(const ctx_t *context, lv_obj_t *widget, lumiv_t no
     for (unsigned key_index = 0; key_index < REPAINT_PAINT_KEY_COUNT; key_index++) {
         if (!(unset >> key_index & 1) || lv_obj_get_local_style_prop(widget, REPAINT_PROPERTY[key_index], &held, LV_PART_MAIN) != LV_STYLE_RES_FOUND)
             continue;
-        if (REPAINT_KEY[key_index] != LUMIK_COLOR || !lv_color_eq(held.color, lumilang_token("fg"))) return -1;
+        if (REPAINT_KEY[key_index] != LUMIK_COLOR || !lv_color_eq(held.color, token_by_id(LUMIVV_FG))) return -1;
         unset |= REPAINT_TEXT_FOREGROUND;
     }
     return unset;

@@ -187,7 +187,7 @@ static inline lumiv_t lumiv_next(lumiv_t v) { return lumiv_next_pinned(v); }
 
 #define LUMIV_FOREACH(it, parent) \
     for (lumiv_t it = lumiv_first(parent); lumiv_ok(it); it = lumiv_next(it))
-/* LUMIV_FOREACH in a level's frame (LEVEL_PART); forced inline everywhere, the two cost 4.3 KB of s3 text. */
+/* LUMIV_FOREACH in a level's frame (LEVEL_PART). Forcing the two is the smaller form: plain static inline costs +932 B c3, +2,492 s3 (main fa423d0, -Os, tools/lumilangcensus.py). */
 #define LEVEL_FOREACH(it, parent) \
     for (lumiv_t it = lumiv_first_pinned(parent); lumiv_ok(it); it = lumiv_next_pinned(it))
 
@@ -336,11 +336,9 @@ static int32_t repeat_count(lumiv_t node)
     return clampi(lumiv_int(lumiv_get(node, LUMIK_COUNT), 0), 0, LUMILANG_REPEAT_MAX_COUNT);
 }
 
-/* In application order - a later class wins. Key ids: a `when` names them. */
+/* In application order - a later class wins. Key ids: a `when` names them, and lumilang_key_name() spells them. */
 #define LUMIK_CLASS_FIRST LUMIK_ROUND
 #define N_CLASSES 6
-static const char *CLASS_NAMES[N_CLASSES] = {"round", "compact", "regular",
-                                             "wide", "portrait", "landscape"};
 _Static_assert(LUMIK_LANDSCAPE - LUMIK_ROUND == N_CLASSES - 1,
                "the six size-class keys are no longer contiguous in lumilang_ids.h");
 
