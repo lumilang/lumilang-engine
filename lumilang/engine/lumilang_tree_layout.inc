@@ -310,6 +310,21 @@ static int32_t tree_grid_content(uint16_t at, bool horizontal)
     return columns * widest + (columns - 1) * r->gap;
 }
 
+/* How a child counts in its parent's content on one axis: not at all (hidden, placed by `at`, a share in a parent that
+ * does not wrap), by its measure (a stated or hugging size), by its content (a floored stretch, a share in a wrapping
+ * parent), or by its margins alone (any other flexible size). */
+typedef enum { TREE_COUNTS_NOT, TREE_COUNTS_MEASURE, TREE_COUNTS_CONTENT, TREE_COUNTS_MARGINS } tree_counts_t;
+
+/* @cost O(depth) per call; as tree_floored */
+static tree_counts_t tree_counts(const tree_node_t *r, const tree_node_t *q, bool horizontal)
+{
+    if (!tree_shown(q) || tree_floats(q)) return TREE_COUNTS_NOT;
+    if (!tree_flexible(horizontal ? q->w_spec : q->h_spec)) return TREE_COUNTS_MEASURE;
+    if (tree_floored(q, horizontal)) return TREE_COUNTS_CONTENT;
+    if (!tree_share(r, q, horizontal)) return TREE_COUNTS_MARGINS;
+    return (r->flags & TF_WRAP) ? TREE_COUNTS_CONTENT : TREE_COUNTS_NOT;
+}
+
 /* A record's content on one axis: its text, a grid's tracks, a wrapping container's tracks across its flow (as one
  * track where its length is not known: lv_flex's calc_min_size cannot wrap), else its children with the gap, and the
  * padding. `at` children never size their box; a share counts as nothing; a floored stretch counts its content. */
@@ -326,15 +341,11 @@ static int32_t tree_content(uint16_t at, bool horizontal)
     int32_t along = 0, across = tree_text_extent(r, horizontal), count = 0;
     for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
         const tree_node_t *q = &s_tree.n[k];
-        if (!tree_shown(q) || tree_floats(q)) continue;
-        int32_t size = 0;
-        if (!tree_flexible(horizontal ? q->w_spec : q->h_spec)) size = tree_measure(k, horizontal, 0);
-        else if (tree_floored(q, horizontal)) size = tree_content(k, horizontal);
-        else if (tree_share(r, q, horizontal)) {
-            if (!(r->flags & TF_WRAP)) continue;
-            size = tree_content(k, horizontal);
-        }
-        size += tree_margin_sum(q, horizontal);
+        tree_counts_t counts = tree_counts(r, q, horizontal);
+        if (counts == TREE_COUNTS_NOT) continue;
+        int32_t size = tree_margin_sum(q, horizontal);
+        if (counts == TREE_COUNTS_MEASURE) size += tree_measure(k, horizontal, 0);
+        else if (counts == TREE_COUNTS_CONTENT) size += tree_content(k, horizontal);
         along += size;
         across = LV_MAX(across, size);
         count++;
@@ -421,6 +432,37 @@ static void tree_place_box(const tree_node_t *r, const tree_flow_t *f)
     }
 }
 
+/* The next shown child after `k`, or TREE_NONE. */
+/* @cost O(children) per call; bounded: skips hidden children only */
+static uint16_t tree_next_shown(uint16_t k)
+{
+    for (k = k == TREE_NONE ? TREE_NONE : s_tree.n[k].next; k != TREE_NONE && !tree_shown(&s_tree.n[k]); k = s_tree.n[k].next) {}
+    return k;
+}
+
+/* A container's first shown child, or TREE_NONE. */
+/* @cost O(children) per call; as tree_next_shown */
+static uint16_t tree_first_shown(const tree_node_t *r)
+{
+    return r->first != TREE_NONE && tree_shown(&s_tree.n[r->first]) ? r->first : tree_next_shown(r->first);
+}
+
+/* A grid's children in turn, each with the cell grid_place() gives it. */
+typedef struct {
+    int row, column, placed_row, placed_column, span;
+} tree_cells_t;
+
+/* The grid's shown child after `k`, its first for TREE_NONE, and its cell in `cells`. */
+/* @cost O(children) per call; as tree_next_shown; a whole walk visits each child once */
+static uint16_t tree_cell_walk(const tree_node_t *r, uint16_t k, int columns, tree_cells_t *cells)
+{
+    k = k == TREE_NONE ? tree_first_shown(r) : tree_next_shown(k);
+    if (k == TREE_NONE) return k;
+    cells->span = tree_span(&s_tree.n[k], columns);
+    grid_place(&cells->row, &cells->column, cells->span, columns, &cells->placed_row, &cells->placed_column);
+    return k;
+}
+
 /* A child's place in its cell, lv_grid's item_repos(): at its start, its end, or centred, its margins `before` and
  * `after` it. */
 static int32_t tree_cell_offset(lv_grid_align_t fit, int32_t cell, int32_t size, int32_t before, int32_t after)
@@ -439,38 +481,23 @@ static void tree_place_grid(tree_node_t *r, const tree_flow_t *f)
     int columns = tree_lay(r)->columns;
     int32_t width[LUMILANG_GRID_MAX_COLS], height[LUMILANG_GRID_MAX_ROWS];
     tree_equal_tracks(f->cw, r->gap, columns, width);
-    int row = 0, column = 0, placed_row = 0, placed_column = 0;
-    for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {   /* widths first: a height may follow from one */
-        tree_node_t *q = &s_tree.n[k];
-        if (!tree_shown(q)) continue;
-        int span = tree_span(q, columns);
-        grid_place(&row, &column, span, columns, &placed_row, &placed_column);
+    tree_cells_t widths = { 0 }, cells = { 0 };
+    for (uint16_t k = tree_cell_walk(r, TREE_NONE, columns, &widths); k != TREE_NONE; k = tree_cell_walk(r, k, columns, &widths)) {
+        tree_node_t *q = &s_tree.n[k];   /* widths first: a height may follow from one */
         if (tree_cell_fit(q, true) == LV_GRID_ALIGN_STRETCH)
-            q->w = (int16_t) (tree_tracks_span(width, placed_column, span, r->gap) - tree_margin_sum(q, true));
+            q->w = (int16_t) (tree_tracks_span(width, widths.placed_column, widths.span, r->gap) - tree_margin_sum(q, true));
     }
     int rows = tree_grid_rows((uint16_t) (r - s_tree.n), f->ch, height);
-    row = column = 0;
-    for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
+    for (uint16_t k = tree_cell_walk(r, TREE_NONE, columns, &cells); k != TREE_NONE; k = tree_cell_walk(r, k, columns, &cells)) {
         tree_node_t *q = &s_tree.n[k];
-        if (!tree_shown(q)) continue;
-        int span = tree_span(q, columns);
-        grid_place(&row, &column, span, columns, &placed_row, &placed_column);
-        placed_row = LV_MIN(placed_row, rows - 1);
-        int32_t cell_w = tree_tracks_span(width, placed_column, span, r->gap), cell_h = height[placed_row];
+        int placed_row = LV_MIN(cells.placed_row, rows - 1);
+        int32_t cell_w = tree_tracks_span(width, cells.placed_column, cells.span, r->gap), cell_h = height[placed_row];
         q->h = (int16_t) (tree_cell_fit(q, false) == LV_GRID_ALIGN_STRETCH ? cell_h - tree_margin_sum(q, false) : tree_measure(k, false, f->ch));
-        q->x = (int16_t) (f->cx + tree_track_start(width, placed_column, r->gap)
+        q->x = (int16_t) (f->cx + tree_track_start(width, cells.placed_column, r->gap)
                           + tree_cell_offset(tree_cell_fit(q, true), cell_w, q->w, tree_margin(q, 3), tree_margin(q, 1)));
         q->y = (int16_t) (f->cy + tree_track_start(height, placed_row, r->gap)
                           + tree_cell_offset(tree_cell_fit(q, false), cell_h, q->h, tree_margin(q, 0), tree_margin(q, 2)));
     }
-}
-
-/* The next shown child after `k`, or TREE_NONE. */
-/* @cost O(children) per call; bounded: skips hidden children only */
-static uint16_t tree_next_shown(uint16_t k)
-{
-    for (k = k == TREE_NONE ? TREE_NONE : s_tree.n[k].next; k != TREE_NONE && !tree_shown(&s_tree.n[k]); k = s_tree.n[k].next) {}
-    return k;
 }
 
 /* The track starting at `first` (lv_flex's find_track_end): children taken until one would not fit a wrapping flow,
@@ -598,7 +625,7 @@ static void tree_place_flow(tree_node_t *r, const tree_flow_t *f)
     lv_flex_align_t cross = unstated ? LV_FLEX_ALIGN_CENTER : (lv_flex_align_t) r->align;
     lv_flex_align_t tracks_place = unstated || (f->row ? r->h_spec : r->w_spec) == TS_HUG ? LV_FLEX_ALIGN_START : cross;
     int32_t count = 0;
-    uint16_t first = r->first != TREE_NONE && tree_shown(&s_tree.n[r->first]) ? r->first : tree_next_shown(r->first);
+    uint16_t first = tree_first_shown(r);
     int32_t total = tree_tracks_total(r, f, first, room, &count);
     int32_t track_at = f->row ? f->cy : f->cx, track_gap = 0;
     runs_place(tracks_place, cross_room, total, count, &track_at, &track_gap);
