@@ -33,6 +33,13 @@ licence reasons (LIC-1). An old "SPEC.md section 13" citation means
 `GAPS.md`'s "Proved on one document, then over-generalised" section is the
 worked example.
 
+## A valid form a model writes wrongly is a teaching gap
+
+When models keep writing a form the checker accepts (an icon name drawn as
+text), fix the guide: a rule line and a verified partial example, saying what
+the wrong form draws. Add no checker rule or repair hack for it; a checker that
+is actually wrong is a separate defect.
+
 ## Where the renderer is
 
 **The renderer is `lumilang/engine/lumilang.c`, and it is the only one.** This

@@ -70,3 +70,15 @@ They, and `plugin/plugins/`'s, are how LumiLang looks to a model, so they follow
 - A reviewer judges from the committed renders: one focal point, one accent, at most three font
   roles, hex only for art (MCP guide topic `design`).
 - Not yet checked: clipping, overflow and targets under 7 mm after layout (#3000).
+
+## A PR that changes what a screen shows
+
+It carries `owner-test` until the owner has seen the renders, as one contact
+sheet per PR (before|after crops folded in). It commits only the renders the gates
+force: one per document on the reference board, dark; a light or ink variant only
+where light is the point. The PR says the PNG count before and after.
+
+Look at a render yourself and measure it (bbox centres, edge offsets, a diff
+against the baseline; "pixel-identical" is a diff of zero, shown). Before it is called
+fine, a context-free reviewer gets the images under neutral names with no hint.
+A builder's "fixed" is no evidence.
