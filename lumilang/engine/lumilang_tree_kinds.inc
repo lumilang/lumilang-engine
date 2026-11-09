@@ -1,8 +1,7 @@
 /* POC, not for merge. The record path, kinds that are more than a box. A shapes group is hosted by a record and has no
- * object: the group is lumilang_shapes.inc's own, built, laid out, updated and drawn by the code the object path runs,
- * and what that code asks its object (its boxes, its inherited text style, an area to repaint) the record answers
- * here. A bar and a slider keep their value and range beside the record, read by the object path's own range and
- * reading functions; lumilang_tree_paint.inc draws them with lumilang_bar.inc's fill and lumilang_slider.inc's knob. Included by lumilang_tree.inc. */
+ * object: lumilang_shapes.inc builds, lays out, updates and draws it as on the object path, and what that code asks its
+ * object (boxes, inherited text style, an area to repaint) the record answers here. A bar and a slider keep value and
+ * range beside the record, read by the object path's range and reading functions. Included by lumilang_tree.inc. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -266,6 +265,39 @@ static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
     if (state_binding(value)) s_tree.n[at].flags |= TF_DYN;
     tree_reading_set(c, have, value);
     return true;
+}
+
+/* -------------------------------------------------------------------------------------------- the build's hooks -- */
+
+/* A kind's default sizes where none is stated: a group stretches across its parent's flow as a box does, a bar is
+ * 14 px high (kind_size_default()). */
+static void tree_kind_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
+{
+    if (r->kind == TK_SHAPES && pkind == TK_COL) r->w_spec = tree_size_spec(P(c, node, LUMIK_WIDTH), TS_FILL);
+    if (r->kind == TK_SHAPES && pkind == TK_ROW) r->h_spec = tree_size_spec(P(c, node, LUMIK_HEIGHT), TS_FILL);
+    if (r->kind == TK_BAR && r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(14);
+}
+
+/* What record `at`'s kind keeps beside it: a group, hosted; a bar's or a slider's value and range. False: the
+ * document is drawn by objects, as tree_group_build() and tree_reading_build() say. */
+/* @cost O(shapes x (pts x count x instr + ptx x len) + binds x (texts + instr) + names + len + classes) per build; as tree_group_build and tree_reading_build */
+static bool tree_kind_build(ctx_t *c, uint16_t at, lumiv_t node)
+{
+    uint8_t kind = s_tree.n[at].kind;
+    if (kind == TK_SHAPES) return tree_group_build(c, at, node);
+    if (kind == TK_BAR || kind == TK_SLIDER) return tree_reading_build(c, at, node);
+    return true;
+}
+
+/* A state change at record `at`: its group reads its bindings, its bar or slider its value on its own grid; a value
+ * that moved repaints, with the knob's reach for a slider. */
+/* @cost O(log hosts + shapes x ptx x instr + readings + names + len) per record; as tree_group_patch and tree_reading_read */
+static void tree_kind_patch(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state)
+{
+    tree_node_t *r = &s_tree.n[at];
+    if (r->kind == TK_SHAPES) tree_group_patch(at, state);
+    if ((r->kind == TK_BAR || r->kind == TK_SLIDER) && tree_reading_read(c, r, node))
+        tree_invalidate(r, r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) : 0);
 }
 
 /* @cost O(hosts x dyn x ptx) per free; as shapes_free */

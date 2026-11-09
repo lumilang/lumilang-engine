@@ -121,9 +121,55 @@ static void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *r)
     lv_draw_rect(layer, &paint, &a);
 }
 
-/* A record and its subtree into `layer`, clipped: its fill (grown by its press look), its text, icon or slider, its
+/* A record's own fill, grown by its press look (transform_width/height: the fill grows, the children stay). A label
+ * has none; a bar and a slider draw theirs as their track. */
+static void tree_draw_fill(lv_layer_t *layer, const tree_node_t *r, const lv_area_t *box, int32_t grow, tree_recolor_t rc)
+{
+    if (r->bg_opa <= LV_OPA_MIN || r->kind == TK_LABEL || r->kind == TK_SLIDER || r->kind == TK_BAR) return;
+    lv_draw_rect_dsc_t paint;
+    lv_draw_rect_dsc_init(&paint);
+    paint.bg_color = tree_recolored(r->bg, rc);
+    paint.bg_opa = r->bg_opa;
+    paint.radius = r->radius;
+    lv_area_t grown = *box;
+    lv_area_increase(&grown, grow, grow);
+    lv_draw_rect(layer, &paint, &grown);
+}
+
+/* An image record's picture: centred in its box, scaled about its centre to fit it, in the record's tint. */
+static void tree_draw_image(lv_layer_t *layer, const tree_node_t *r, tree_recolor_t rc)
+{
+    lv_draw_image_dsc_t image;
+    lv_draw_image_dsc_init(&image);
+    image.base.layer = layer;
+    image.src = r->pic;
+    int32_t iw = r->pic->header.w, ih = r->pic->header.h;
+    int32_t scale = LV_MIN(r->w * LV_SCALE_NONE / LV_MAX(iw, 1), r->h * LV_SCALE_NONE / LV_MAX(ih, 1));
+    image.scale_x = image.scale_y = scale;
+    image.pivot.x = iw / 2;
+    image.pivot.y = ih / 2;
+    image.recolor = tree_recolored(r->color, rc);
+    image.antialias = PICTURE_ANTIALIAS;
+    lv_area_set(&image.image_area, r->x + (r->w - iw) / 2, r->y + (r->h - ih) / 2, r->x + (r->w - iw) / 2 + iw - 1,
+                r->y + (r->h - ih) / 2 + ih - 1);
+    lv_draw_image(layer, &image, &image.image_area);
+}
+
+/* What a record's kind draws over its fill: a text, a value on its track, a hosted group, a picture. */
+/* @cost O(bytes + depth + readings + log hosts + shapes x pts x rows x w) per draw; as tree_draw_text, tree_draw_reading and tree_draw_group */
+static void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_area_t *box, tree_recolor_t rc)
+{
+    const tree_node_t *r = &s_tree.n[at];
+    if (r->kind == TK_LABEL) tree_draw_text(layer, r, box, false, rc);
+    else if (r->kind == TK_BUTTON) tree_draw_text(layer, r, box, true, rc);
+    else if (r->kind == TK_SLIDER || r->kind == TK_BAR) tree_draw_reading(layer, r, box, rc);
+    else if (r->kind == TK_SHAPES) tree_draw_group(layer, at, lv_color_to_32(rc.color, rc.opa));
+    else if (r->kind == TK_IMAGE && r->pic) tree_draw_image(layer, r, rc);
+}
+
+/* A record and its subtree into `layer`, clipped: its fill (grown by its press look), what its kind draws, its
  * children, its scrollbar; a darken over all of it as LVGL's recolor layers it. */
-/* @cost O(nodes x tracks + shapes x pts x rows x w) per draw; nodes = the records whose box meets the clip, as tlook_darken_of; a hosted group as tree_draw_group */
+/* @cost O(nodes x tracks + shapes x pts x rows x w) per draw; nodes = the records whose box meets the clip, as tlook_darken_of; a hosted group as tree_draw_kind */
 static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t *clip, tree_recolor_t rc)
 {
     const tree_node_t *r = &s_tree.n[at];
@@ -138,36 +184,8 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     if (!lv_area_intersect(&here, &reach, clip)) return;
     const lv_area_t clip_was = layer->_clip_area;
     layer->_clip_area = here;
-    if (r->bg_opa > LV_OPA_MIN && r->kind != TK_LABEL && r->kind != TK_SLIDER && r->kind != TK_BAR) {
-        lv_draw_rect_dsc_t paint;
-        lv_draw_rect_dsc_init(&paint);
-        paint.bg_color = tree_recolored(r->bg, rc);
-        paint.bg_opa = r->bg_opa;
-        paint.radius = r->radius;
-        lv_area_t grown = box;
-        lv_area_increase(&grown, grow, grow);   /* transform_width/height: the fill grows, the children stay */
-        lv_draw_rect(layer, &paint, &grown);
-    }
-    if (r->kind == TK_LABEL) tree_draw_text(layer, r, &box, false, rc);
-    else if (r->kind == TK_BUTTON) tree_draw_text(layer, r, &box, true, rc);
-    else if (r->kind == TK_SLIDER || r->kind == TK_BAR) tree_draw_reading(layer, r, &box, rc);
-    else if (r->kind == TK_SHAPES) tree_draw_group(layer, at, lv_color_to_32(rc.color, rc.opa));
-    else if (r->kind == TK_IMAGE && r->pic) {
-        lv_draw_image_dsc_t image;
-        lv_draw_image_dsc_init(&image);
-        image.base.layer = layer;
-        image.src = r->pic;
-        int32_t iw = r->pic->header.w, ih = r->pic->header.h;
-        int32_t scale = LV_MIN(r->w * LV_SCALE_NONE / LV_MAX(iw, 1), r->h * LV_SCALE_NONE / LV_MAX(ih, 1));
-        image.scale_x = image.scale_y = scale;
-        image.pivot.x = iw / 2;
-        image.pivot.y = ih / 2;
-        image.recolor = tree_recolored(r->color, rc);
-        image.antialias = PICTURE_ANTIALIAS;
-        lv_area_set(&image.image_area, r->x + (r->w - iw) / 2, r->y + (r->h - ih) / 2, r->x + (r->w - iw) / 2 + iw - 1,
-                    r->y + (r->h - ih) / 2 + ih - 1);   /* centred, scaled about its centre */
-        lv_draw_image(layer, &image, &image.image_area);
-    }
+    tree_draw_fill(layer, r, &box, grow, rc);
+    tree_draw_kind(layer, at, &box, rc);
     if (tree_container(r)) {
         lv_area_t kids;
         if (lv_area_intersect(&kids, &box, clip))
