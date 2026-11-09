@@ -1,12 +1,14 @@
 /* POC, not for merge. The record path, what layout reads off a node beyond its sizes: `at`, a written percent's
- * hundredths, a border's inset, a label's alignment and reserved width, kept in a block beside the records that state one. Included by lumilang_tree.inc ahead of the build. */
+ * hundredths, a border's inset, a label's alignment and reserved width, a grid's columns and a child's cell, kept in a
+ * block beside the records that state one. Included by lumilang_tree.inc ahead of the build. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
 /* ------------------------------------------------------------------------------------------- what layout reads -- */
 
-enum { TL_AT = 1, TL_AT_READS = 2 };
+enum { TL_AT = 1, TL_AT_READS = 2, TL_ROWS_CONTENT = 4 };
+_Static_assert(LV_GRID_ALIGN_STRETCH <= 3 && LV_GRID_ALIGN_END <= 3, "a cell's alignment is held in two bits");
 
 /* What only some records state: one block each, by tree_node_t.lay - 1. */
 typedef struct tree_lay {
@@ -15,12 +17,30 @@ typedef struct tree_lay {
     uint8_t flags;        /* TL_* */
     uint8_t border;       /* `border-width`: what LVGL takes off a box's content on every side beside its padding */
     uint8_t text_align;   /* a label's `text-align` as LVGL's alignment; 0 (auto) unstated */
+    uint8_t columns;      /* a grid's column count, 1..LUMILANG_GRID_MAX_COLS; 0: not a grid */
+    uint8_t place;        /* a grid's `justify` and `align` as its children's alignment in a cell: x | y << 2 */
+    uint8_t cell;         /* a grid child's span, and its alignment in the cell: x << 4 | y << 6 */
 } tree_lay_t;
 
 static const tree_lay_t *tree_lay(const tree_node_t *r) { return r->lay ? &s_tree.lay[r->lay - 1] : NULL; }
 
 /* Whether `at` takes the record out of its box's flow and measure (the objects' LV_OBJ_FLAG_FLOATING). */
 static bool tree_floats(const tree_node_t *r) { return r->lay && (s_tree.lay[r->lay - 1].flags & TL_AT); }
+
+/* Whether the record is a grid: a row whose `columns` apply_cols() took. */
+static bool tree_grid(const tree_node_t *r) { return r->lay && s_tree.lay[r->lay - 1].columns; }
+
+/* A grid child's alignment in its cell on one axis, grid_cell_align()'s; LV_GRID_ALIGN_STRETCH takes the cell's size. */
+static lv_grid_align_t tree_cell_fit(const tree_node_t *r, bool horizontal)
+{
+    return (lv_grid_align_t) (r->lay ? (s_tree.lay[r->lay - 1].cell >> (horizontal ? 4 : 6)) & 3 : LV_GRID_ALIGN_START);
+}
+
+/* Whether a grid stretches the record over its cell on this axis. */
+static bool tree_stretched(const tree_node_t *r, bool horizontal)
+{
+    return r->parent != TREE_NONE && tree_grid(&s_tree.n[r->parent]) && tree_cell_fit(r, horizontal) == LV_GRID_ALIGN_STRETCH;
+}
 
 /* The record's block, made at its first use; NULL with no room for one, and the document is built as objects. */
 static tree_lay_t *tree_lay_make(tree_node_t *r)
@@ -106,12 +126,75 @@ static void tree_reserve_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (width >= 0) r->min_w = (int16_t) tree_clamp(0, width, INT16_MAX);
 }
 
-/* What layout reads off `node` into `r`'s block, after its sizes. False: no room, and the objects draw the document. */
-/* @cost O(texts + instr) per node; as tree_at_read */
+static flow_t tree_flow_of(int kind) { return kind == TK_ROW ? FLOW_ROW : kind == TK_COL ? FLOW_COL : FLOW_NONE; }
+
+/* A grid child's cell, apply_cell()'s reading: its span, and on each axis the cell's size where it states none or
+ * `fill`, else the grid's alignment; a grid has no flow to grow along. `span` under anything else is refused as there.
+ * False: no room for its block. */
+static bool tree_cell_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
+{
+    const tree_node_t *parent = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent];
+    if (!parent || !tree_grid(parent)) {
+        if (lumiv_ok(P(c, node, LUMIK_SPAN))) span_refused(c, tree_flow_of(pkind));
+        return true;
+    }
+    uint8_t columns = tree_lay(parent)->columns, place = tree_lay(parent)->place;   /* read ahead of the blocks moving */
+    tree_lay_t *lay = tree_lay_make(r);
+    if (!lay) return false;
+    lv_grid_align_t fit_x = grid_cell_align(P(c, node, LUMIK_WIDTH), (lv_grid_align_t) (place & 3));
+    lv_grid_align_t fit_y = grid_cell_align(P(c, node, LUMIK_HEIGHT), (lv_grid_align_t) (place >> 2));
+    lay->cell = (uint8_t) (grid_span_of(c, node, columns) | fit_x << 4 | fit_y << 6);
+    r->grow = 0;
+    if (fit_x == LV_GRID_ALIGN_STRETCH && r->w_spec == TS_FILL) r->w_spec = TS_HUG;   /* its content until the cell stretches it */
+    if (fit_y == LV_GRID_ALIGN_STRETCH && r->h_spec == TS_FILL) r->h_spec = TS_HUG;
+    return true;
+}
+
+/* Whether every child of `node` fits a grid of `columns`, hidden ones counted: what a later state can show never
+ * needs a row past the bound (the objects count again at the rebuild a shown child takes). */
+/* @cost O(children) per grid; the node's children */
+static bool tree_grid_holds(ctx_t *c, lumiv_t node, int columns)
+{
+    int row = 0, column = 0, placed_row, placed_column;
+    LUMIV_FOREACH(child, P(c, node, LUMIK_CHILDREN)) grid_place(&row, &column, grid_span_of(c, child, columns), columns, &placed_row, &placed_column);
+    return row + (column ? 1 : 0) <= LUMILANG_GRID_MAX_ROWS;
+}
+
+/* `columns` on a row: a grid, taken or refused by the objects' apply_cols(), its rows FR or content by their
+ * grid_rows_dsc(), its children's alignment by grid_align_of(). False: no room for its block, or a grid the records
+ * do not lay out as LVGL does (one as wide as its content, whose width LVGL finds by passes over its own guess; one
+ * that could need more rows than the bound once a hidden child shows), and the objects draw the document. */
+/* @cost O(children x (texts + instr)) per node; as apply_cols and tree_grid_holds */
+static bool tree_grid_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
+{
+    if (r->kind > TK_COL || !lumiv_ok(P(c, node, LUMIK_COLUMNS))) return true;
+    char scratch[24];
+    const char *type_name = lumiv_text(P(c, node, LUMIK_TYPE), scratch, sizeof scratch);
+    flow_t flow = tree_flow_of(r->kind);
+    int columns = 0, rows = 0;
+    apply_cols(c, node, type_name, (unsigned) strlen(type_name), &flow, &columns, &rows);
+    if (flow != FLOW_GRID) return true;
+    bool hugs_width = r->w_spec == TS_HUG && !tree_stretched(r, true) && !(pkind == TK_ROW && r->grow);
+    if (hugs_width || !tree_grid_holds(c, node, columns)) return false;
+    tree_lay_t *lay = tree_lay_make(r);
+    if (!lay) return false;
+    grid_wrap_refused(c, node);
+    r->flags = (uint8_t) (r->flags & ~TF_WRAP);
+    lay->columns = (uint8_t) columns;
+    lay->place = (uint8_t) (grid_align_of(c, P(c, node, LUMIK_JUSTIFY)) | grid_align_of(c, P(c, node, LUMIK_ALIGN)) << 2);
+    flow_t parent_flow = r->parent != TREE_NONE && tree_grid(&s_tree.n[r->parent]) ? FLOW_GRID : tree_flow_of(pkind);
+    if (grid_rows_dsc(c, node, parent_flow, rows) == GRID_TRACK(GRID_CONTENT_TRACKS, rows)) lay->flags |= TL_ROWS_CONTENT;
+    return true;
+}
+
+/* What layout reads off `node` into `r`'s block, after its sizes. False: no room, or a grid the records do not lay
+ * out, and the objects draw the document. */
+/* @cost O(children x (texts + instr)) per node; as tree_at_read and tree_grid_read */
 static bool tree_layout_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
 {
     tree_reserve_read(c, r, node);
-    return tree_at_read(c, r, node, pkind) && tree_percent_read(c, r, node) && tree_box_read(c, r, node);
+    return tree_at_read(c, r, node, pkind) && tree_percent_read(c, r, node) && tree_box_read(c, r, node)
+        && tree_cell_read(c, r, node, pkind) && tree_grid_read(c, r, node, pkind);
 }
 
 /* A state change on a record whose layout reads state: an `at` read again. True when it moved, and the tree is laid

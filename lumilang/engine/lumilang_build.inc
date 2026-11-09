@@ -2412,15 +2412,20 @@ static void apply_checked(ctx_t *c, lv_obj_t *o, lumiv_t node)
     apply_state_flag(c, o, v, LV_STATE_CHECKED, LUMIP_CHECKED);
 }
 
+/* `wrap` on a grid: logged and counted, by objects and by records alike. */
+static void grid_wrap_refused(ctx_t *c, lumiv_t node)
+{
+    if (!lumiv_ok(P(c, node, LUMIK_WRAP))) return;
+    LUMILOG(W, 39, "wrap beside columns: the column count is the wrap point");
+    c->rep->ignored_props++;
+}
+
 static void apply_layout(ctx_t *c, lv_obj_t *o, lumiv_t node, const node_kind_t *k, flow_t pflow)
 {
     if (k->flow == FLOW_GRID) {
         /* The columns are equal by construction, so `justify` and `align` place a
          * child inside its CELL; `columns` IS the wrap point. @req UI-16 */
-        if (lumiv_ok(P(c, node, LUMIK_WRAP))) {
-            LUMILOG(W, 39, "wrap beside columns: the column count is the wrap point");
-            c->rep->ignored_props++;
-        }
+        grid_wrap_refused(c, node);
         lv_obj_set_grid_dsc_array(o, GRID_TRACK(GRID_FR, k->grid_cols),
                                   grid_rows_dsc(c, node, pflow, k->grid_rows));
     } else if (k->flow == FLOW_ROW || k->flow == FLOW_COL) {
@@ -2621,6 +2626,14 @@ static void apply_margin(ctx_t *context, lv_obj_t *widget, lumiv_t node, const c
         if (side[side_index]) MARGIN_SETTERS[side_index](widget, side[side_index], LV_PART_MAIN);
 }
 
+/* `span` on a child of anything but a grid: reported, not ignored, by objects and by records alike; it gets a plain row. */
+static void span_refused(ctx_t *c, flow_t pflow)
+{
+    LUMILOG(W, 40, "'span' on a child of a %s: only a grid has cells",
+             pflow == FLOW_ROW ? "row" : pflow == FLOW_COL ? "col" : "non-container");
+    c->rep->ignored_props++;
+}
+
 /* lv_obj_set_grid_cell() writes six local style properties and creates
  * NOTHING, so a grid costs less than the nested rows it replaces. */
 static void apply_cell(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t pflow)
@@ -2633,10 +2646,7 @@ static void apply_cell(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t pflow)
         lv_obj_set_grid_cell(o, grid_cell_align(P(c, node, LUMIK_WIDTH), c->grid_x), cell_col, span,
                                 grid_cell_align(P(c, node, LUMIK_HEIGHT), c->grid_y), cell_row, 1);
     } else if (lumiv_ok(P(c, node, LUMIK_SPAN))) {
-        /* Reported, not ignored: `span` without a grid parent gets a plain row. */
-        LUMILOG(W, 40, "'span' on a child of a %s: only a grid has cells",
-                 pflow == FLOW_ROW ? "row" : pflow == FLOW_COL ? "col" : "non-container");
-        c->rep->ignored_props++;
+        span_refused(c, pflow);
     }
 }
 
