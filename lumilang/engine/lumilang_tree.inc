@@ -195,7 +195,12 @@ static void tree_image(ctx_t *c, tree_node_t *r, lumiv_t node)
     lumilang_icon_t held = 0;
     r->pic = s ? image_icon(s, len, &held) : NULL;
     if (held && s_tree_n_icons < (int) (sizeof s_tree_icons / sizeof s_tree_icons[0])) s_tree_icons[s_tree_n_icons++] = held;
-    else if (held) icon_release(held);
+    else if (held) {   /* no room to hold it: drawn as nothing rather than from a released icon */
+        icon_release(held);
+        r->pic = NULL;
+        LUMILOG(W, 193, "tree POC: more than %d held icons; '%.*s' not drawn", (int) (sizeof s_tree_icons / sizeof s_tree_icons[0]),
+             (int) len, s);
+    }
     lumiv_t tint = P(c, node, LUMIK_TINT);
     r->color = lumiv_ok(tint) ? token_of(tint) : token_by_id(LUMIVV_FG);
     if (r->w_spec == TS_HUG) r->w_spec = (int16_t) LUMILANG_PX(r->pic ? PIC_SIDE(r->pic, w) : IMAGE_SIDE);
