@@ -1561,7 +1561,7 @@ static void tree_refr_area(lv_display_t *d, ctx_t *c, const lv_area_t *area, boo
 
 /* The areas of this refresh: what the one object asked LVGL for and this file's, joined; the last one to draw, -1
  * when there is nothing or no buffer. */
-/* @cost O(areas x areas) per refresh; as tree_inv_add and tree_inv_join */
+/* @cost O(areas x areas) per refresh; as tree_inv_add for each area LVGL kept and tree_inv_join; bounded: both lists hold at most TREE_INV_MAX areas */
 static int tree_refr_collect(lv_display_t *d, bool joined[TREE_INV_MAX])
 {
     for (uint32_t i = 0; i < d->inv_p; i++) tree_inv_add(&d->inv_areas[i]);
