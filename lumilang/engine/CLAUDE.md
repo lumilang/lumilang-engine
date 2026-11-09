@@ -38,7 +38,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 | 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_paint.inc` `lumilang_path.inc` `lumilang_native.inc` `lumilang_arc.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_shadow.inc` `lumilang_bar.inc` `lumilang_icons.inc` `lumilang_slider.inc` `lumilang_text.inc` `lumilang_toggle.inc` `lumilang_button.inc` `lumilang_image_object.inc` |
 | 3 | look | `lumilang_style.inc` `lumilang_motion.inc` `lumilang_trigger.inc` `lumilang_look.inc` |
 | 4 | input | `lumilang_report.inc` `lumilang_set.inc` `lumilang_action.inc` `lumilang_press.inc` `lumilang_hit.inc` `lumilang_zone.inc` `lumilang_drag.inc` |
-| 5 | build | `lumilang_input.inc` `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scale.inc` `lumilang_scene3d.inc` `lumilang_ink.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_text_value.inc` `lumilang_budget.inc` `lumilang_focus.inc` `lumilang_layer.inc` `lumilang_screen.inc` |
+| 5 | build | `lumilang_input.inc` `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scale.inc` `lumilang_scene3d.inc` `lumilang_ink.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_text_value.inc` `lumilang_budget.inc` `lumilang_tree.inc` `lumilang_focus.inc` `lumilang_layer.inc` `lumilang_screen.inc` |
 | 6 | entry | `lumilang.c` `lumilang_python.inc` |
 
 ## Files
@@ -138,6 +138,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_layer.inc` — a document's overlays: sheet and scrim on the top layer; not a screen.
 - `lumilang_focus.inc` — the keypad's focus: stops, tree order, sheet and group confinement, scroll into view, slider edit mode, a key role's move; not the ring's paint (`lumilang_style.inc`) or the keys' scheme (`keyscheme.c`).
 - `lumilang_budget.inc` — what a document costs before it is built and what an over-budget pool does; not building.
+- `lumilang_tree.inc` — POC, not for merge: a document whose `id` begins `tree` drawn from LumiLang's own records with no lv_obj per node (layout, paint, hit test, scroll, tap `set`, bound slider, repaint); not the object path.
 - `lumilang_scene3d.inc` — a `shapes` group with a `camera`: its 3D items projected, culled, shaded, sorted, drawn and pressed on the panel, and the scene limits; not a 2D shape.
 - `lumilang_python.inc` — a document's `script` (PLG-102, only under PANEL_PYTHON): its start, stop, frame timer and the state it reads and writes; not the interpreter (`plugin/caps/cap_python`).
 - `lumilang_drag_math.h` — a drag's arithmetic, LVGL-free, its polar read in integers from the pixel offsets; not gesture state or a grab area.
