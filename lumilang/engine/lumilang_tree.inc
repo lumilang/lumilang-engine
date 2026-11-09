@@ -324,7 +324,7 @@ static void tree_image(ctx_t *c, tree_node_t *r, lumiv_t node)
     else if (held) {   /* no room to hold it: drawn as nothing rather than from a released icon */
         icon_release(held);
         r->pic = NULL;
-        LUMILOG(W, 193, "tree POC: more than %d held icons; '%.*s' not drawn", (int) (sizeof s_tree_icons / sizeof s_tree_icons[0]),
+        LUMILOG(W, 195, "tree POC: more than %d held icons; '%.*s' not drawn", (int) (sizeof s_tree_icons / sizeof s_tree_icons[0]),
              (int) len, s);
     }
     lumiv_t tint = P(c, node, LUMIK_TINT);
@@ -1800,7 +1800,7 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
     s_tree.theme_gap = (int16_t) lv_obj_get_style_pad_column(probe, LV_PART_MAIN);
     lv_obj_delete(probe);
     if (tree_add(c, root, TREE_NONE, -1) < 0) {
-        LUMILOG(W, 192, "tree POC: a kind it does not draw, or more than %u nodes", TREE_MAX);
+        LUMILOG(W, 194, "tree POC: a kind it does not draw, or more than %u nodes", TREE_MAX);
         tree_free();
         return NULL;
     }
