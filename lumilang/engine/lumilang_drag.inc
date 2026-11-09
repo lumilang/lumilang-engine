@@ -132,6 +132,7 @@ static double num_or(lumiv_t v, double d)
 }
 
 /* One part; `w`, `h` the content box, for a relative linear part's `travel`. */
+/* @cost O(program) per call; a length may be a value string, one program of <= 64 instructions */
 static void drag_axis_read(lumiv_t part, unsigned char kind, double w, double h, drag_axis_t *a)
 {
     memset(a, 0, sizeof *a);
@@ -153,6 +154,7 @@ static void drag_axis_read(lumiv_t part, unsigned char kind, double w, double h,
 }
 
 /* One edge of the ring in the box's units: `ring`'s length at `key`, else the number at `num` on the drag, else `dflt`. */
+/* @cost O(program) per call; a length may be a value string, one program of <= 64 instructions */
 static double drag_edge(lumiv_t cfg, lumiv_t ring, int key, int num, double unit, double dflt)
 {
     lumiv_t len = lumiv_get(ring, key);
@@ -162,6 +164,7 @@ static double drag_edge(lumiv_t cfg, lumiv_t ring, int key, int num, double unit
 /* The ring every part reads, in the box's units (50 reaches the shorter
  * side's edge): `zone.ring` in lengths, else min_/max_radius, else the default.
  * @lumilang-cap drag_zones */
+/* @cost O(lengths) per drag start; three lengths, each a number, millimetres or a value string's program (<= 64 instructions) */
 static void drag_ring(lumiv_t cfg, double unit, double *inner, double *outer)
 {
     lumiv_t ring = lumiv_get(lumiv_get(cfg, LUMIK_ZONE), LUMIK_RING);

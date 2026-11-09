@@ -144,6 +144,7 @@ static void size_default(lumiv_t wv, lumiv_t hv, int32_t dw, int32_t dh,
 
 /* A LENGTH: pixels or millimetres. Every caller whose destination is a raw
  * int32_t takes this one, never size_of(). @req UI-7 */
+/* @cost O(program) per call; a length may be a value string, one program of <= 64 instructions */
 static int32_t length_of(ctx_t *c, lumiv_t v, int key, const char *what,
                          int32_t dflt)
 {

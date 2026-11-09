@@ -366,6 +366,7 @@ static void apply_arc_sweep(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
 }
 
 /* GUARDED ON THE KIND: apply_styles() runs the same class over the label an `arc` carrying `text` centres. @req UI-26 */
+/* @cost O(keys) per node; the arc's style keys, a width among them a value string's program of <= 64 instructions */
 static void apply_arc_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
 {
     if (!arc_is(o)) return;

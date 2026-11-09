@@ -243,6 +243,7 @@ static void shadow_draw_line(lv_layer_t *layer, const shadow_t *shadow, const lv
 }
 
 /* A key's length in px held to its range; one past it is named, not taken quietly. */
+/* @cost O(program) per call; a length may be a value string, one program of <= 64 instructions */
 static int32_t shadow_number(ctx_t *context, lumiv_t value, int key, int32_t fallback, int32_t low, int32_t high)
 {
     if (!lumiv_ok(value)) return fallback;

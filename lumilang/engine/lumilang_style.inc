@@ -308,6 +308,7 @@ static void record_cond_refs(ctx_t *c, lv_obj_t *o, lumiv_t ref, int depth)
  * way out). Deliberately not on apply_style_obj()'s (c, o, st, when) chain -
  * that chain is the paint path lumilang/test_lumilang.py holds lumilangcheck's LVGL
  * pool model to. @req UI-37 */
+/* @cost O(keys) per node; a few context keys, a length among them a value string's program of <= 64 instructions */
 static void apply_style_ctx(ctx_t *c, lumiv_t st)
 {
     lumiv_t when = lumiv_get(st, LUMIK_WHEN), v;

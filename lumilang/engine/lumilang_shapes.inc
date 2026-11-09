@@ -524,6 +524,7 @@ static int32_t shape_frame_side(ctx_t *c, const shapes_t *g, lumiv_t node, const
 
 /* One coordinate of a shape's `anchor`, in px of its `side`: a number or a value string (which reads the group's `w`
  * and `h`), percent of the side, so an anchor past 0..100 puts the shape anywhere about its `at`. */
+/* @cost O(program) per shape; a value string's program <= 64 instructions */
 static int32_t anchor_part(const ctx_t *c, const shapes_t *g, lumiv_t v, int32_t side, int32_t i, int32_t total)
 {
     float a = 50.0f;
@@ -1342,6 +1343,7 @@ static bool style_sizes_branch(ctx_t *context, lumiv_t style, bool branch)
 static bool swaps_size(ctx_t *context, lumiv_t reference) { return class_any(context, reference, false, 0, style_sizes_branch); }
 
 /* A stroke a record's 8-bit width cannot hold (shape_keep()). */
+/* @cost O(program) per call; a length may be a value string, one program of <= 64 instructions */
 static bool style_strokes_wide(ctx_t *context, lumiv_t style, bool branch)
 {
     (void) branch;

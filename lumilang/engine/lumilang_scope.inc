@@ -272,7 +272,7 @@ static lumiv_t lumis_member_scan(const luminode_doc_t *d, const lumilang_scope_t
 /* lumis_member_scan() through the table's finds: an instance's params are read by every expression of every repeat
  * instance, so the scan over them runs once per scope and name (by its pointer: a pooled text or a program's key),
  * not once per read. Direct-mapped, a later name in the slot replacing the earlier. @req UI-58 */
-/* @cost O(1) per hit; a miss as lumis_member_scan */
+/* @cost O(params) per miss, once per scope and name; params <= 33 (a dial); a hit O(1) */
 static lumiv_t lumis_member(const luminode_doc_t *d, const lumilang_scopes_t *table, uint16_t at,
                       const char *p, unsigned n, uint16_t *in, bool *bare, bool *declared)
 {
@@ -1098,6 +1098,7 @@ LEVEL_PART void lumis_array(lumis_builder_t *b, lumis_at_t at, lumiv_t v, int ke
 
 /* The value param reference `v` reads, and the scope it is read in, `*in`; none when it reads nothing.
  * Out of line: its log call's frame stays off lumis_value()'s, which the walk repeats once a JSON level. */
+/* @cost O(params) per reference; params <= 33 (a dial); as lumis_member_scan */
 static __attribute__((noinline)) lumiv_t lumis_param_value(lumis_builder_t *b, lumis_at_t *in, lumiv_t v)
 {
     unsigned n;

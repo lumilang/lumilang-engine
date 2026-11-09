@@ -417,6 +417,7 @@ static lumiv_t image_src(const ctx_t *c, lumiv_t src, char *line, size_t cap, co
 }
 
 /* Before the source: LVGL lays the screen out when both are set. */
+/* @cost O(program) per call; a length may be a value string, one program of <= 64 instructions */
 static void image_fit(ctx_t *c, lv_obj_t *img, lumiv_t node)
 {
     lumiv_t fit = P(c, node, LUMIK_FIT), corner = P(c, node, LUMIK_RADIUS);
