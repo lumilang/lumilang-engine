@@ -1840,7 +1840,7 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
 }
 
 /* The tree laid out again; what moved repaints where it was and where it is. */
-/* @cost O(nodes) per relayout; as tree_layout_all, then every record once */
+/* @cost O(nodes x areas x areas) per relayout; as tree_layout_all, then every record once through tree_inv; areas <= TREE_INV_MAX */
 static void tree_relayout(void)
 {
     lv_area_t *was = lumilang_malloc(sizeof(lv_area_t) * s_tree.count);
@@ -1858,6 +1858,7 @@ static void tree_relayout(void)
 }
 
 /* render_tree()'s choice: the records for a screen document that asks for them, else NULL and the objects. */
+/* @cost O(nodes x classes x items x keys + looks x entries x tracks x entries x sets) per build; as tree_build; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static lv_obj_t *tree_or_objects(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t root, bool record)
 {
     return lumiv_ok(root) && record && tree_wanted(doc) ? tree_build(c, parent, root) : NULL;
