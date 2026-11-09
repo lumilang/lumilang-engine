@@ -26,6 +26,8 @@ sys.path.insert(0, str(ROOT / "tools" / "lumilangpack"))
 import lumilangpack  # noqa: E402
 import lumilangsplit  # noqa: E402
 from lumibundle import parse  # noqa: E402
+sys.path.insert(0, str(HERE))
+import libdoc  # noqa: E402
 
 # example: (size, the tap target that shows each screen, in screen order)
 CASES = {
@@ -48,10 +50,15 @@ def render(doc, size, state, taps, extra, out):
     return out.read_bytes(), m and tuple(map(int, m.groups()))
 
 
+def sent(name, tmp):
+    """The example as a panel is sent it: its `use` inlined and its `scale`, `ticks` and `needle` lowered, in `tmp`."""
+    return libdoc.resolved_path(EX / name / f"{name}.lumi.json", tmp)
+
+
 def one_screen(name, k, tmp, bundle, n_screens, before):
     """Screen k of `name`, reached by tapping through every screen up to it, four ways; its PNG, or None on failure."""
     size, keys = CASES[name]
-    doc, state = EX / name / f"{name}.lumi.json", EX / name / f"{name}.state.json"
+    doc, state = sent(name, tmp), EX / name / f"{name}.state.json"
     taps = keys[:k + 1]   # from the state's own screen, every screen up to this one
     got = {way: render(doc if way == "doc" else bundle, size, state, taps, extra, tmp / f"{name}-{k}-{way}.png")
            for way, extra in WAYS.items()}
@@ -70,7 +77,7 @@ def server_steps(tmp):
     """A server state naming another screen (a patch, not a tap) reaches it the same way."""
     name = "pages"
     size, _ = CASES[name]
-    doc = EX / name / f"{name}.lumi.json"
+    doc = sent(name, tmp)
     st = json.loads((EX / name / f"{name}.state.json").read_text())
     steps = tmp / "steps.json"
     steps.write_text(json.dumps([dict(st, page=1), dict(st, page=4), dict(st, page=2)]))
@@ -91,7 +98,7 @@ def main():
     tmp = Path(tempfile.mkdtemp())
     fails = 0
     for name, (_, keys) in CASES.items():
-        doc = json.loads((EX / name / f"{name}.lumi.json").read_text())
+        doc = json.loads(sent(name, tmp).read_text())
         bundle = tmp / f"{name}.fbnd"
         bundle.write_bytes(lumilangpack.build(doc, screens=True))
         n_screens = len(json.loads(lumilangsplit.fragments(doc)["doc/index"])["screens"])
@@ -108,7 +115,7 @@ def broken_piece(tmp):
     """A screen whose piece does not decode is left out, counted once, never read again; the others are untouched."""
     name = "pages"
     size, _ = CASES[name]
-    doc = EX / name / f"{name}.lumi.json"
+    doc = sent(name, tmp)
     state = EX / name / f"{name}.state.json"
     good = lumilangpack.build(json.loads(doc.read_text()), screens=True)
     body = next(e.body for e in parse(good)[1] if e.name == "doc/screen/p4")   # deflated: checked when decoded
