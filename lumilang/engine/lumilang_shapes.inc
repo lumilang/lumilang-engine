@@ -4350,7 +4350,7 @@ static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
     }
     *g = (shapes_t) { .obj = o, .doc = c->doc, .state = c->state.d, .node = node.h,
                       .end = luminode_end(node.d, node.h), .layout_width = -1, .layout_height = -1,
-                      .outline = lumilang_token("outline"), .scope = node.s,
+                      .outline = token_by_id(LUMIVV_OUTLINE), .scope = node.s,
                       .cap_bind = (uint8_t) nb,
                       .cap_runs = (uint8_t) templates,
                       .ord = (uint16_t *) ((char *) g + order_at), .cap_order = (uint16_t) (n - spared) };

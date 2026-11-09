@@ -388,7 +388,7 @@ static void button_release_motion(lv_obj_t *o)
  * document that might forget; on a colour panel the release eases back. */
 static void button_pressed_styles(ctx_t *c, lv_obj_t *o)
 {
-    lv_obj_set_style_bg_color(o, lumilang_token("surface-3"),
+    lv_obj_set_style_bg_color(o, token_by_id(LUMIVV_SURFACE_3),
                               LV_PART_MAIN | LV_STATE_PRESSED);
     button_release_motion(o);
     hairline_if_no_ladder(c, o, lumiv_none(), lumiv_none(), LUMIVV_SURFACE_2);
@@ -620,7 +620,7 @@ static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, lv_obj_t *o, bool cl
     ld->x = has_ext ? (line_ext_t *) ((char *) ld + tail) : (line_ext_t *) &line_ext_none;
     ld->projects = projects;
     ld->self = o;
-    ld->color = lumilang_token("outline");
+    ld->color = token_by_id(LUMIVV_OUTLINE);
     ld->fill_color = ld->color;
     ld->closed = closed;
     ld->stroke = !closed;
@@ -1890,7 +1890,7 @@ static struct { lv_style_t look; lv_color_t text; uint32_t key; } s_box;
 /* @cost O(1) per render; bounded: the rebuild below runs once a display and a theme */
 static void box_look_made(void)
 {
-    lv_color_t text = lumilang_token("fg");
+    lv_color_t text = token_by_id(LUMIVV_FG);
     /* The theme sizes its card by the display. */
     uint32_t key = (uint32_t) (lv_dpx(100) * lumilang_density()) << 20 ^ (uint32_t) lv_display_get_horizontal_resolution(NULL) << 10
                    ^ (uint32_t) lv_display_get_vertical_resolution(NULL);
@@ -1986,24 +1986,24 @@ static void no_card(lv_obj_t *obj)
 static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
 {
     if (t == LUMIVV_ARC) {
-        lv_obj_set_style_arc_color(o, lumilang_token("surface-3"), LV_PART_MAIN);
-        lv_obj_set_style_arc_color(o, lumilang_token("accent"), LV_PART_INDICATOR);
+        lv_obj_set_style_arc_color(o, token_by_id(LUMIVV_SURFACE_3), LV_PART_MAIN);
+        lv_obj_set_style_arc_color(o, token_by_id(LUMIVV_ACCENT), LV_PART_INDICATOR);
     } else if (t == LUMIVV_BAR || t == LUMIVV_SLIDER) {
-        lv_obj_set_style_bg_color(o, lumilang_token("surface-3"), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(o, token_by_id(LUMIVV_SURFACE_3), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
-        lv_obj_set_style_bg_color(o, lumilang_token("accent"), LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(o, token_by_id(LUMIVV_ACCENT), LV_PART_INDICATOR);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_INDICATOR);
-        lv_obj_set_style_bg_color(o, lumilang_token("fg"), LV_PART_KNOB);
+        lv_obj_set_style_bg_color(o, token_by_id(LUMIVV_FG), LV_PART_KNOB);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_KNOB);
         lv_obj_set_style_border_width(o, 0, LV_PART_KNOB);
         lv_obj_set_style_shadow_width(o, 0, LV_PART_KNOB);
     } else if (t == LUMIVV_TOGGLE) {
-        lv_obj_set_style_bg_color(o, lumilang_token("surface-3"), LV_PART_MAIN);
-        lv_obj_set_style_bg_color(o, lumilang_token("surface-3"), LV_PART_INDICATOR);
-        lv_obj_set_style_bg_color(o, lumilang_token("accent"),
+        lv_obj_set_style_bg_color(o, token_by_id(LUMIVV_SURFACE_3), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(o, token_by_id(LUMIVV_SURFACE_3), LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(o, token_by_id(LUMIVV_ACCENT),
                                   LV_PART_INDICATOR | LV_STATE_CHECKED);
-        lv_obj_set_style_bg_color(o, lumilang_token("muted"), LV_PART_KNOB);
-        lv_obj_set_style_bg_color(o, lumilang_token("on-accent"),
+        lv_obj_set_style_bg_color(o, token_by_id(LUMIVV_MUTED), LV_PART_KNOB);
+        lv_obj_set_style_bg_color(o, token_by_id(LUMIVV_ON_ACCENT),
                                   LV_PART_KNOB | LV_STATE_CHECKED);
         lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
         lv_obj_set_style_border_width(o, 0, LV_PART_KNOB);
@@ -2020,21 +2020,21 @@ static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
         no_card(o);
         line_draw_init(c, node, o, t == LUMIVV_POLYGON);
     } else if (t == LUMIVV_BUTTON) {
-        lv_obj_set_style_bg_color(o, lumilang_token("surface-2"), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(o, token_by_id(LUMIVV_SURFACE_2), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
-        lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
+        lv_obj_set_style_text_color(o, token_by_id(LUMIVV_FG), LV_PART_MAIN);
         lv_obj_set_style_shadow_width(o, 0, LV_PART_MAIN);
         button_pressed_styles(c, o);
     } else if (t == LUMIVV_INPUT) {   /* a field: a box with an edge, the accent's while it types @req UI-106 */
-        lv_obj_set_style_bg_color(o, lumilang_token("surface-2"), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(o, token_by_id(LUMIVV_SURFACE_2), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
-        lv_obj_set_style_border_color(o, lumilang_token("outline"), LV_PART_MAIN);
+        lv_obj_set_style_border_color(o, token_by_id(LUMIVV_OUTLINE), LV_PART_MAIN);
         lv_obj_set_style_border_width(o, 1, LV_PART_MAIN);
-        lv_obj_set_style_border_color(o, lumilang_token("accent"), LV_PART_MAIN | LV_STATE_EDITED);
+        lv_obj_set_style_border_color(o, token_by_id(LUMIVV_ACCENT), LV_PART_MAIN | LV_STATE_EDITED);
         lv_obj_set_style_border_width(o, LV_MAX(2, mm_milli_px(500)), LV_PART_MAIN | LV_STATE_EDITED);
         lv_obj_set_style_radius(o, mm_milli_px(1000), LV_PART_MAIN);
         lv_obj_set_style_pad_all(o, mm_milli_px(1500), LV_PART_MAIN);
-        lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
+        lv_obj_set_style_text_color(o, token_by_id(LUMIVV_FG), LV_PART_MAIN);
         lv_obj_set_style_text_font(o, font_role_v(LUMIVV_BODY), LV_PART_MAIN);
         lv_obj_set_style_shadow_width(o, 0, LV_PART_MAIN);
     } else if (t == LUMIVV_SCALE) {
@@ -2043,10 +2043,10 @@ static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
          * major ticks readable, minor ticks quieter. A class's `scale-color`
          * overrides all three at once. */
         no_card(o);
-        lv_obj_set_style_line_color(o, lumilang_token("surface-3"), LV_PART_MAIN);
-        lv_obj_set_style_arc_color(o, lumilang_token("surface-3"), LV_PART_MAIN);
-        lv_obj_set_style_line_color(o, lumilang_token("fg"), LV_PART_INDICATOR);
-        lv_obj_set_style_line_color(o, lumilang_token("muted"), LV_PART_ITEMS);
+        lv_obj_set_style_line_color(o, token_by_id(LUMIVV_SURFACE_3), LV_PART_MAIN);
+        lv_obj_set_style_arc_color(o, token_by_id(LUMIVV_SURFACE_3), LV_PART_MAIN);
+        lv_obj_set_style_line_color(o, token_by_id(LUMIVV_FG), LV_PART_INDICATOR);
+        lv_obj_set_style_line_color(o, token_by_id(LUMIVV_MUTED), LV_PART_ITEMS);
     }
 }
 
@@ -2308,7 +2308,7 @@ static lv_obj_t *build_placeholder(ctx_t *c, lv_obj_t *parent, const char *tname
     c->rep->unknown_types++;
     lv_obj_t *o = batch_rearm(lv_obj_create(parent));
     lv_obj_set_size(o, LUMILANG_PX(24), LUMILANG_PX(24));
-    lv_obj_set_style_bg_color(o, lumilang_token("danger"), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(o, token_by_id(LUMIVV_DANGER), LV_PART_MAIN);
     batch_finish(o);
     return o;
 }
@@ -2347,7 +2347,7 @@ static void container_defaults(lv_obj_t *o, bool boxed)
         lv_obj_set_style_pad_all(o, 0, LV_PART_MAIN);
         lv_obj_set_style_radius(o, 0, LV_PART_MAIN);
         /* The theme's text colour on every lv_obj blocks inheritance from the screen. */
-        lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
+        lv_obj_set_style_text_color(o, token_by_id(LUMIVV_FG), LV_PART_MAIN);
     }
     fresh_unscrollable(o);
     /* LVGL hit-tests the TOPMOST clickable object, so a row inside a button ate

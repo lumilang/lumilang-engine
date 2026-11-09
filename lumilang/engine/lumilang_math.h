@@ -95,20 +95,15 @@ LUMIM_FN float lumilang_remainder_float(float x, float y)
 #define FX_STEPS 4096                               /* interpolation steps a degree */
 #define FX_TURN  (360 * FX_STEPS)
 
-/* round(sin(d degrees) * 32768), d 0..90: lv_trigo_sin()'s own table, restated so the evaluator needs no LVGL (UI-20). */
-static const uint16_t FX_SIN90[91] = {
-    0, 572, 1144, 1715, 2286, 2856, 3425, 3993, 4560, 5126, 5690, 6252, 6813, 7371, 7927, 8481, 9032, 9580, 10126,
-    10668, 11207, 11743, 12275, 12803, 13328, 13848, 14365, 14876, 15384, 15886, 16384, 16877, 17364, 17847, 18324,
-    18795, 19261, 19720, 20174, 20622, 21063, 21498, 21926, 22348, 22763, 23170, 23571, 23965, 24351, 24730, 25102,
-    25466, 25822, 26170, 26510, 26842, 27166, 27482, 27789, 28088, 28378, 28660, 28932, 29197, 29452, 29698, 29935,
-    30163, 30382, 30592, 30792, 30983, 31164, 31336, 31499, 31651, 31795, 31928, 32052, 32166, 32270, 32365, 32449,
-    32524, 32588, 32643, 32688, 32723, 32748, 32763, 32768,
-};
+/* sin(d degrees) in Q28, d 0..90: the theme's table (theme/lumilang_theme_data.h), the engine's one sine table. */
+extern const int32_t LUMILANG_SIN_Q[91];   // namecheck: ok the name theme.py generates
 
-/* sin(d degrees) * 32768 for a whole d in 0..360. */
-LUMIM_FN int32_t fx_sin_deg(int32_t d)
+/* round(sin(d degrees) * 32768) for a whole d in 0..360. */
+LUMIM_CALL int32_t fx_sin_deg(int32_t d)   // namecheck: ok the name the dial, scale and 3D parts call
 {
-    return d <= 90 ? FX_SIN90[d] : d <= 180 ? FX_SIN90[180 - d] : d <= 270 ? -FX_SIN90[d - 180] : -FX_SIN90[360 - d];
+    int32_t quarter = d <= 90 ? d : d <= 180 ? 180 - d : d <= 270 ? d - 180 : 360 - d;
+    int32_t sine = (LUMILANG_SIN_Q[quarter] + 4096) >> 13;
+    return d <= 180 ? sine : -sine;
 }
 
 /* `radius` x sin(`d` degrees), d whole in 0..360, truncated toward zero: a dial tick or needle end's offset. */
@@ -320,7 +315,7 @@ LUMIM_CALL int64_t fixed_log_base_two_q32(uint64_t raw)
     return result;
 }
 
-/* 2^(2^-k) x 2^30, k = 1..30. */
+/* 2^(2^-k) x 2^30, k = 1..30; the value language's pow reads the first 24. */
 static const uint32_t FIXED_EXPONENT_STEPS[30] = {
     1518500250, 1276901417, 1170923762, 1121280436, 1097253708, 1085434106, 1079572136, 1076653033, 1075196443,
     1074468888, 1074105294, 1073923544, 1073832680, 1073787251, 1073764537, 1073753181, 1073747502, 1073744663,

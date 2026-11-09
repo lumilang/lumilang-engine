@@ -469,7 +469,7 @@ static void apply_scroll(ctx_t *c, lv_obj_t *o, lumiv_t node)
 
     int32_t bar = mm_milli_px(1500), clear = mm_milli_px(1000);
     lv_obj_set_scrollbar_mode(o, LV_SCROLLBAR_MODE_AUTO);
-    lv_obj_set_style_bg_color(o, lumilang_token("muted"), LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_color(o, token_by_id(LUMIVV_MUTED), LV_PART_SCROLLBAR);
     /* @req UI-96. A 1-bit panel has no 70 %: there the bar is solid. */
     lv_obj_set_style_bg_opa(o, lumilang_theme_inks_only() ? LV_OPA_COVER : LV_OPA_70,
                             LV_PART_SCROLLBAR);

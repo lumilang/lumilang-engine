@@ -96,7 +96,7 @@ static void layer_scrim(ctx_t *c, lv_obj_t *hold, lumiv_t l, int dismiss, const 
     lv_obj_remove_style_all(scrim);
     lv_obj_set_pos(scrim, 0, 0);
     lv_obj_set_size(scrim, disp_w, disp_h - s_bar_inset);
-    lv_obj_set_style_bg_color(scrim, lumilang_token("bg"), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(scrim, token_by_id(LUMIVV_BG), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(scrim, LV_OPA_60, LV_PART_MAIN);
     lv_obj_add_flag(scrim, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_remove_flag(scrim, LV_OBJ_FLAG_SCROLLABLE);

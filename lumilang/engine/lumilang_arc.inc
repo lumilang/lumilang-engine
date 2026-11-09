@@ -120,7 +120,7 @@ static void arc_draw(lv_obj_t *object, lv_layer_t *layer)
     lv_draw_rect_dsc_t disc;
     lv_draw_rect_dsc_init(&disc);
     disc.base.layer = layer;
-    disc.bg_color = lumilang_token("fg");
+    disc.bg_color = token_by_id(LUMIVV_FG);
     disc.bg_opa = lv_obj_get_style_opa_recursive(object, LV_PART_KNOB);
     disc.radius = LV_RADIUS_CIRCLE;
     lv_draw_rect(layer, &disc, &knob);

@@ -175,7 +175,7 @@ void (*lumilang_s3_shade_hook)(unsigned face, uint16_t rgb565);   /* test: each 
 
 /* ------------------------------------------------------------ fixed point --- */
 
-/* sin of `u` 1/4096 degree, Q15, between FX_SIN90's whole degrees. */
+/* sin of `u` 1/4096 degree, Q15, between fx_sin_deg()'s whole degrees. */
 LUMILANG_HOT static int32_t s3_sin(int32_t u)
 {
     u %= FX_TURN;
@@ -337,7 +337,7 @@ static void scene_text_read(s3_t *scene, ctx_t *context, s3_item_t *it, lumiv_t 
     scene_text_t *x = &scene->texts[it->bill];
     context->cls_valid = false;
     resolve_node_classes(context, node);
-    x->color = lumilang_token("fg");
+    x->color = token_by_id(LUMIVV_FG);
     for (int index = 0; index < context->n_cls; index++) {
         lumiv_t color = patched(context, cls_node(context, index), LUMIK_COLOR);
         if (lumiv_ok(color)) x->color = token_of(color);
@@ -2598,7 +2598,7 @@ static bool s3_retheme(lv_obj_t *o)
     if (!g) return false;
     g->n_ramp = g->n_flat = 0;
     g->ramp_full = false;
-    g->host->outline = lumilang_token("outline");
+    g->host->outline = token_by_id(LUMIVV_OUTLINE);
     s3_update(g, s3_state(g), true);
     return true;
 }
@@ -2661,7 +2661,7 @@ static void scene_sizes(lumiv_t node, unsigned counts[S3N_ALL])
 static void scene_set_up(s3_t *scene, ctx_t *context, lv_obj_t *object, lumiv_t node)
 {
     *scene->host = (shapes_t) { .obj = object, .doc = context->doc, .state = context->state.d, .node = node.h,
-                                .end = luminode_end(node.d, node.h), .layout_width = -1, .layout_height = -1, .outline = lumilang_token("outline"),
+                                .end = luminode_end(node.d, node.h), .layout_width = -1, .layout_height = -1, .outline = token_by_id(LUMIVV_OUTLINE),
                                 .scope = node.s };
     memcpy(scene->host->active, context->active, sizeof scene->host->active);
     scene->obj = object;

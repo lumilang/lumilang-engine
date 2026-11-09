@@ -65,7 +65,7 @@ _CMAP_ENTRY = re.compile(
 )
 
 _UNI_LIST = re.compile(
-    r"static\s+const\s+uint16_t\s+([A-Za-z_][A-Za-z0-9_]*)\s*\[\s*\]\s*=\s*\{(.*?)\}\s*;",
+    r"(?:static\s+)?const\s+uint16_t\s+([A-Za-z_][A-Za-z0-9_]*)\s*\[\s*\]\s*=\s*\{(.*?)\}\s*;",
     re.S,
 )
 
@@ -136,14 +136,23 @@ def _cmap_offsets(path, rl, ulist, llen, kind, lists):
     return got
 
 
+def codepoint_lists(src):
+    """{name: codepoints} of every uint16_t unicode list in a comment-free lv_font_conv source."""
+    found = {}
+    for name, body in _UNI_LIST.findall(src):
+        found[name] = [int(value, 0) for value in (item.strip() for item in body.replace("\n", " ").split(",")) if value]
+    return found
+
+
 def parse_font(path):
     """(symbol, {codepoint: advance or None}, line_height) from one lv_font_conv .c file."""
     src = strip_c_comments(path.read_text(errors="replace"))
 
-    lists = {}
-    for name, body in _UNI_LIST.findall(src):
-        vals = [v.strip() for v in body.replace("\n", " ").split(",") if v.strip()]
-        lists[name] = [int(v, 0) for v in vals]
+    lists = codepoint_lists(src)
+    for entry in _CMAP_ENTRY.findall(src):
+        if entry[3] != "NULL" and entry[3] not in lists:   # icons_fill_24.c names icons_regular_24.c's list
+            for sibling in sorted(path.parent.glob("icons_*.c")):
+                lists.update(codepoint_lists(strip_c_comments(sibling.read_text(errors="replace"))))
 
     adv = [int(a) for a in _ADV_W.findall(src)]
     cps = {}

@@ -42,7 +42,7 @@ static const uint8_t LUMILANG_FLOW_TRAIL_OPA[LUMILANG_FLOW_TRAIL] = {255, 110, 4
 static lv_color_t line_track_color(const line_draw_t *ld)
 {
     if (!ld->flow_active) return ld->color;
-    return lv_color_mix(ld->color, lumilang_token("bg"), LUMILANG_FLOW_TRACK_MIX);
+    return lv_color_mix(ld->color, token_by_id(LUMIVV_BG), LUMILANG_FLOW_TRACK_MIX);
 }
 
 static int32_t line_flow_dot_r(const line_draw_t *ld)

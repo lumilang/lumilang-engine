@@ -967,7 +967,7 @@ static void patch_repaint(lumip_entry_t *e, ctx_t *c, lumiv_t node, int *moved)
     e->anim_target = (int32_t) (unset << 24 | keys << 16 | picks);
     for (unsigned key_index = 0; key_index < REPAINT_PAINT_KEY_COUNT; key_index++)   /* as the build left them before the classes */
         if (unset >> key_index & 1u) lv_obj_remove_local_style_prop(e->obj, REPAINT_PROPERTY[key_index], LV_PART_MAIN);
-    if (unset & REPAINT_TEXT_FOREGROUND) lv_obj_set_style_text_color(e->obj, lumilang_token("fg"), LV_PART_MAIN);
+    if (unset & REPAINT_TEXT_FOREGROUND) lv_obj_set_style_text_color(e->obj, token_by_id(LUMIVV_FG), LV_PART_MAIN);
     bool reshape = keys & REPAINT_RESHAPE;
     resolve_node_classes(&r, node);
     r.text_label = text_is(e->obj) && lumiv_vocab(P(&r, node, LUMIK_TYPE)) != LUMIVV_LABEL;   /* @req UI-19 */

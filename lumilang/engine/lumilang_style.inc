@@ -30,9 +30,9 @@ static void ring_set(lv_style_t *st, int32_t w, lv_color_t c)
 
 static void ring_values(void)
 {
-    lv_color_t fg = lumilang_token("fg");   /* the theme of the document being built */
-    ring_set(&s_ring, ring_px(s_ring_hold ? 1200 : 600), fg);
-    ring_set(&s_ring_edit, ring_px(1200), fg);
+    lv_color_t foreground = token_by_id(LUMIVV_FG);   /* the theme of the document being built */
+    ring_set(&s_ring, ring_px(s_ring_hold ? 1200 : 600), foreground);
+    ring_set(&s_ring_edit, ring_px(1200), foreground);
 }
 
 /* Restyles every node wearing the ring: for a change after the build, not once per node. */
@@ -50,7 +50,7 @@ static lv_color_t ring_fill(lv_obj_t *node)
     for (; node; node = lv_obj_get_parent(node)) {
         if (lv_obj_get_style_bg_opa(node, LV_PART_MAIN) >= LV_OPA_50) return lv_obj_get_style_bg_color(node, LV_PART_MAIN);
     }
-    return lumilang_token("bg");
+    return token_by_id(LUMIVV_BG);
 }
 
 /* Draws inside the node's own box, so the state change dirties no more than the ring did.
@@ -60,7 +60,7 @@ static void ring_band_draw(lv_event_t *event)
     lv_obj_t *node = lv_event_get_target_obj(event);
     int32_t width = lv_obj_get_style_outline_width(node, LV_PART_MAIN);
     if (!lv_obj_has_state(node, LV_STATE_FOCUS_KEY) || width <= 0 || lv_obj_get_style_outline_opa(node, LV_PART_MAIN) == LV_OPA_TRANSP) return;
-    lv_color_t paper = lumilang_token("bg");
+    lv_color_t paper = token_by_id(LUMIVV_BG);
     if (LV_ABS((int) lv_color_brightness(ring_fill(node)) - (int) lv_color_brightness(paper)) < RING_PAPER_GAP) return;
     lv_draw_rect_dsc_t band;
     lv_draw_rect_dsc_init(&band);
@@ -109,7 +109,7 @@ static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, lumiv_t st,
     if (lumiv_ok(patched_in(c, st, when, LUMIK_FILL_GLOW))) return;   /* a glow is light, not a card */
 #endif
     lv_obj_set_style_border_width(o, LUMILANG_PX(1), LV_PART_MAIN);
-    lv_obj_set_style_border_color(o, lumilang_token("outline"), LV_PART_MAIN);
+    lv_obj_set_style_border_color(o, token_by_id(LUMIVV_OUTLINE), LV_PART_MAIN);
     lv_obj_set_style_border_opa(o, LV_OPA_COVER, LV_PART_MAIN);
 }
 
@@ -563,11 +563,11 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow);
 /* @cost O(roles) per screen or sheet built; as scaled_role_v */
 static void style_ground(lv_obj_t *o)
 {
-    lv_obj_set_style_bg_color(o, lumilang_token("bg"), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(o, token_by_id(LUMIVV_BG), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
     /* LVGL's theme grey would otherwise win, and a label that named no style
      * rendered dim - which reads as a bug in the document. */
-    lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
+    lv_obj_set_style_text_color(o, token_by_id(LUMIVV_FG), LV_PART_MAIN);
     lv_obj_set_style_text_font(o, font_role_v(scaled_role_v(LUMIVV_BODY)), LV_PART_MAIN);
     lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
     lv_obj_set_style_radius(o, 0, LV_PART_MAIN);

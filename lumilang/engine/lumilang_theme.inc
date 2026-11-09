@@ -22,6 +22,13 @@ lv_color_t lumilang_token(const char *name)
     return lv_color_hex(lumilang_theme_rgb(name));
 }
 
+/* A token by its vocabulary id, LUMIVV_BG to LUMIVV_SHADE: the vocabulary lists the theme's tokens in the theme's own order
+ * (test_theme.py holds the two lists equal), so the id less LUMIVV_BG is the token's index and no name is compared. */
+static lv_color_t token_by_id(int vocabulary)
+{
+    return lv_color_hex(lumilang_theme_rgb_at(vocabulary - LUMIVV_BG));
+}
+
 /* Truncates on a WHOLE escape: half a six-character \u sequence is a document
  * that does not parse, which is the failure this exists to prevent. */
 /* @cost O(n) per call; n = out's size, the copy stops on a whole escape that no longer fits */
@@ -114,10 +121,7 @@ uint32_t lumilang_rand(void)
 static lv_color_t token_of(lumiv_t v)
 {
     int voc = lumiv_vocab(v);
-    if (voc > LUMIVV_FREE && voc < LUMIVV_PX) {
-        const char *n = lumilang_value_name(voc);
-        if (n) return lumilang_token(n);
-    }
+    if (voc >= LUMIVV_BG && voc <= LUMIVV_SHADE) return token_by_id(voc);
     if (voc == LUMIVV_HEX) {
         s_theme_literal = true;
         return lv_color_hex((uint32_t) luminode_int(v.d, v.h));

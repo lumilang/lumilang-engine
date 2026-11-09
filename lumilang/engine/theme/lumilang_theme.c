@@ -18,7 +18,7 @@
  * cubed stays inside int32 (+-8) because theme.py's header() holds theme.json's chroma under CHROMA_MAX. A
  * right shift of a negative value is arithmetic, as GCC and Clang define it and Python's >> is. APCA is Q30
  * integers as well (apca() below), so uicheck, which grades with theme.py's, reads the same Lc; only WCAG's ratio
- * stays double, its channels looked up in the generated LUMILANG_SRGB_LIN. */
+ * stays double, its channels looked up in the generated LUMILANG_LIN_Q. */
 
 typedef int32_t fx_t;
 #define FX_Q 28
@@ -408,9 +408,9 @@ typedef struct {
  * derivation has to clear the same two floors the check grades against. */
 static double rel_lum(uint32_t c)
 {
-    return 0.2126 * LUMILANG_SRGB_LIN[(c >> 16) & 0xff] +
-           0.7152 * LUMILANG_SRGB_LIN[(c >> 8) & 0xff] +
-           0.0722 * LUMILANG_SRGB_LIN[c & 0xff];
+    return 0.2126 * ((double) LUMILANG_LIN_Q[(c >> 16) & 0xff] * (1.0 / 268435456.0)) +
+           0.7152 * ((double) LUMILANG_LIN_Q[(c >> 8) & 0xff] * (1.0 / 268435456.0)) +
+           0.0722 * ((double) LUMILANG_LIN_Q[c & 0xff] * (1.0 / 268435456.0));
 }
 
 static double wcag(uint32_t a, uint32_t b)

@@ -11,7 +11,7 @@
 #define CLASS_COMPACT_MM  42.0
 #define CLASS_WIDE_MM    100.0
 
-/* The size classes `w`x`h` device pixels resolve to at this panel's dpi and shape, in CLASS_NAMES order. */
+/* The size classes `w`x`h` device pixels resolve to at this panel's dpi and shape, in LUMIK_CLASS_FIRST order. */
 static void classes_of(int32_t w, int32_t h, bool active[N_CLASSES])
 {
     int32_t lo = LUMILANG_UNPX(w < h ? w : h), hi = LUMILANG_UNPX(w > h ? w : h);
@@ -32,7 +32,7 @@ static void classes_text(const bool active[N_CLASSES], char *out, size_t n)
     for (int i = 0; i < N_CLASSES; i++) {
         if (!active[i]) continue;
         if (out[0]) strncat(out, ",", n - strlen(out) - 1);
-        strncat(out, CLASS_NAMES[i], n - strlen(out) - 1);
+        strncat(out, lumilang_key_name(LUMIK_CLASS_FIRST + i), n - strlen(out) - 1);
     }
 }
 

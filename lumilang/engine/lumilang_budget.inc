@@ -113,32 +113,28 @@ static size_t text_bytes(lumiv_t text)
 /* A node that states a shadow: one event in the pool, 28 to 56 B measured on QEMU c3 (the order of the pool's allocations moves it); the host column is inferred. @req UI-137 */
 #define LUMILANG_SHADOW_BYTES LUMILANG_BYTES(56, 96)
 
-/* Its own property or any `when` patch, whatever size class: the budget counts
- * the document, not the panel. Reading the patches is a DELIBERATE behaviour
- * change - a `columns` under a breakpoint used to buy its cells for nothing - so
- * some documents cost more and none costs less. @req CAP-1 */
+/* Its own property `key` or any `when` patch's, whatever size class, stated as a number or, for `truth`, as `true` and
+ * not mere presence: a document writing `wrap: false` says it does not wrap, and charging it `max` would refuse long
+ * lists for nothing. The budget counts the document, not the panel. Reading the patches is a DELIBERATE behaviour
+ * change - a `columns` under a breakpoint used to buy its cells for nothing - so some documents cost more and none
+ * costs less. @req CAP-1 @req UI-15 */
 /* @cost O(patches) per node; patches <= 48 (a node's `when` keys) */
-static bool states_cols(lumiv_t obj)
+static __attribute__((noinline)) bool states_key(lumiv_t node, int key, bool truth)
 {
-    if (lumiv_is_num(lumiv_get(obj, LUMIK_COLUMNS))) return true;
-    LUMIV_FOREACH(patch, lumiv_get(obj, LUMIK_WHEN))
-        if (lumiv_is_obj(patch) && lumiv_is_num(lumiv_get(patch, LUMIK_COLUMNS)))
-            return true;
+    lumiv_t own = lumiv_get(node, key);
+    if (truth ? lumiv_is_true(own) : lumiv_is_num(own)) return true;
+    LUMIV_FOREACH(patch, lumiv_get(node, LUMIK_WHEN)) {
+        lumiv_t value = lumiv_is_obj(patch) ? lumiv_get(patch, key) : lumiv_none();
+        if (truth ? lumiv_is_true(value) : lumiv_is_num(value)) return true;
+    }
     return false;
 }
 
-/* `true` and not mere presence: a document writing `wrap: false` says it does
- * not wrap, and charging it `max` would refuse long lists for nothing.
- * @req CAP-1 @req UI-15 */
-/* @cost O(patches) per node; patches <= 48 (a node's `when` keys) */
-static bool states_wrap(lumiv_t obj)
-{
-    if (lumiv_is_true(lumiv_get(obj, LUMIK_WRAP))) return true;
-    LUMIV_FOREACH(patch, lumiv_get(obj, LUMIK_WHEN))
-        if (lumiv_is_obj(patch) && lumiv_is_true(lumiv_get(patch, LUMIK_WRAP)))
-            return true;
-    return false;
-}
+/* @cost O(patches) per node; patches <= 48 (a node's `when` keys), as states_key */
+static bool states_columns(lumiv_t node) { return states_key(node, LUMIK_COLUMNS, false); }
+
+/* @cost O(patches) per node; patches <= 48 (a node's `when` keys), as states_key */
+static bool states_wrap(lumiv_t node) { return states_key(node, LUMIK_WRAP, true); }
 
 /* `any_cols`/`any_wrap` are a cache of a question about the `classes` MAP, not
  * about any node, which is why one answer serves the whole walk: no class in
@@ -155,7 +151,7 @@ typedef struct {
 /* EVERY branch of a conditional reference, not the one the state picks: a
  * ceiling that depended on the state would not be a ceiling.
  * @req CAP-1 @req UI-19 */
-/* @cost O(refs) per node; refs <= LUMILANG_NODE_CLASSES (8), depth <= 8; pred reads one class body, as states_cols */
+/* @cost O(refs) per node; refs <= LUMILANG_NODE_CLASSES (8), depth <= 8; pred reads one class body, as states_columns */
 static bool any_class_named_by(const cost_ctx_t *cc, lumiv_t ref, int depth,
                                bool (*pred)(lumiv_t))
 {
@@ -191,7 +187,7 @@ static bool node_or_class_states(const cost_ctx_t *cc, bool any, lumiv_t node,
     return false;
 }
 
-/* @cost O(classes) per document; classes = its `classes` (voxel 130); pred reads one class body, as states_cols */
+/* @cost O(classes) per document; classes = its `classes` (voxel 130); pred reads one class body, as states_columns */
 static bool any_class_states(lumiv_t styles, bool (*pred)(lumiv_t))
 {
     LUMIV_FOREACH(st, styles)
@@ -212,7 +208,7 @@ static bool any_component_class_states(lumiv_t doc, bool (*pred)(lumiv_t))
 static void cost_ctx_init(cost_ctx_t *cc, lumiv_t doc)
 {
     cc->styles = lumiv_get(doc, LUMIK_CLASSES);
-    cc->any_cols = any_class_states(cc->styles, states_cols) || any_component_class_states(doc, states_cols);
+    cc->any_cols = any_class_states(cc->styles, states_columns) || any_component_class_states(doc, states_columns);
     cc->any_wrap = any_class_states(cc->styles, states_wrap) || any_component_class_states(doc, states_wrap);
     cc->any_fill = any_class_states(cc->styles, fill_states) || any_component_class_states(doc, fill_states);
     cc->any_shadow = any_class_states(cc->styles, shadow_states) || any_component_class_states(doc, shadow_states);
@@ -229,7 +225,7 @@ static bool cost_shadow(const cost_ctx_t *costs, lumiv_t node)
 /* @cost O(patches x refs) per node; as node_or_class_states */
 static bool cost_cols(const cost_ctx_t *cc, lumiv_t node)
 {
-    return node_or_class_states(cc, cc->any_cols, node, states_cols);
+    return node_or_class_states(cc, cc->any_cols, node, states_columns);
 }
 
 /* Whether a virtualised `each` could put more than one item on a line, in which
