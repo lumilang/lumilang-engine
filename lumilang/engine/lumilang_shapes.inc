@@ -533,6 +533,21 @@ static int32_t anchor_part(const ctx_t *c, const shapes_t *g, lumiv_t v, int32_t
     return x < (float) whole ? whole - 1 : whole;   /* floor, no libm */
 }
 
+/* An anchored shape's `at` coordinate held at its edge (0 or 100, `pos` as at_pos() packed it) may lie past it: the
+ * shape stands outside its group, its offset read again unheld into `*dx`, `*dy`. */
+/* @cost O(at) per shape; as at_coord */
+static void at_past_edge(const ctx_t *c, const shapes_t *g, lumiv_t at, uintptr_t pos, int32_t i, int32_t total, int32_t *dx, int32_t *dy)
+{
+    lumiv_t comp[2];
+    if (line_pt_comps(at, comp)) return;   /* polar: never held */
+    for (int k = 0; k < 2; k++) {
+        uint32_t units = k ? (uint32_t) (pos & 0xFFFFu) : (uint32_t) (pos >> 16);
+        if (units != 0 && units != 100u * AT_UNIT) continue;
+        double v = lumiv_is_num(comp[k]) ? lumiv_dbl(comp[k]) : at_coord(c, comp[k], i, total, NULL);
+        if (v < 0.0 || v > 100.0) *(k ? dy : dx) = (int32_t) lround((v - 50.0) * (k ? g->layout_height : g->layout_width) / 100.0);
+    }
+}
+
 /* Where a shape of `w` x `h` px sits in its group: its `anchor` (the point of its own box, in percent, default its
  * centre) on its `at`; an `at` expression reads the group's laid-out size as `w` and `h` (px). @req UI-31 */
 /* @cost O(at) per shape; as at_pos */
@@ -543,15 +558,7 @@ static lv_area_t shape_at_box(const ctx_t *c, const shapes_t *g, lumiv_t node, i
     s_group_w = g->layout_width, s_group_h = g->layout_height;
     uintptr_t pos = lumiv_ok(at) ? at_pos(c, at, i, total, NULL) : 0;
     if (lumiv_ok(at)) at_offset(pos, g->layout_width, g->layout_height, &dx, &dy);
-    lumiv_t comp[2];
-    if (lumiv_ok(at) && lumiv_is_arr(anchor) && !line_pt_comps(at, comp)) {   /* anchored, a coordinate held at its edge may lie past it: the shape stands outside its group */
-        for (int k = 0; k < 2; k++) {
-            uint32_t units = k ? (uint32_t) (pos & 0xFFFFu) : (uint32_t) (pos >> 16);
-            if (units != 0 && units != 100u * AT_UNIT) continue;
-            double v = lumiv_is_num(comp[k]) ? lumiv_dbl(comp[k]) : at_coord(c, comp[k], i, total, NULL);
-            if (v < 0.0 || v > 100.0) *(k ? &dy : &dx) = (int32_t) lround((v - 50.0) * (k ? g->layout_height : g->layout_width) / 100.0);
-        }
-    }
+    if (lumiv_ok(at) && lumiv_is_arr(anchor)) at_past_edge(c, g, at, pos, i, total, &dx, &dy);
     if (lumiv_is_arr(anchor)) {
         ax = anchor_part(c, g, lumiv_first(anchor), w, i, total);
         ay = anchor_part(c, g, lumiv_next(lumiv_first(anchor)), h, i, total);
@@ -1901,6 +1908,21 @@ static double cyclic_near(ctx_t *context, lumiv_t cyclic, double raw, double was
     return raw - loop * (double) (int64_t) (turns + (turns >= 0 ? 0.5 : -0.5));
 }
 
+/* `named`'s value read now into its raw: a number, a value string, else its `min` or 0; on a loop, the turn nearest
+ * what it read last. */
+/* @cost O(texts + instr) per binding; as value_number */
+static void binding_read(ctx_t *context, shapes_bind_t *named, lumiv_t value)
+{
+    lumiv_t number = lumiv_is_expr_binding(value) ? lumiv_none() : bound(context, value);
+    float read = 0.0f;
+    bool ok = lumiv_is_expr_binding(value) ? value_number(context, value, 0, 0, &read, NULL) : lumiv_is_num(number);
+    double raw = lumiv_is_expr_binding(value) ? number_to_double(read) : lumiv_is_num(number) ? lumiv_dbl(number) : 0.0;
+    if (!ok) raw = lumiv_is_num(lumiv_get(value, LUMIK_MIN)) ? lumiv_dbl(lumiv_get(value, LUMIK_MIN)) : 0.0;
+    if (named->read) raw = cyclic_near(context, lumiv_get(value, LUMIK_CYCLIC), raw, named->raw);
+    named->raw = (float) raw;
+    named->read = true;
+}
+
 /* The group's named values, once per update, each through its own `ease`; the ones that moved, a bit each. */
 /* @cost O(binds x (texts + instr)) per patch; binds <= 8; bounded: binds <= 8 by the schema */
 static uint8_t shapes_bindings(ctx_t *context, shapes_t *group, bool frame)
@@ -1910,18 +1932,9 @@ static uint8_t shapes_bindings(ctx_t *context, shapes_t *group, bool frame)
     for (uint8_t index = 0; index < group->n_bind; index++) {
         shapes_bind_t *named = &group_bind(group)[index];
         lumiv_t value = lumiv_val(lumiv_at_scope(group->doc, named->h, group->scope));   /* a param binding reads its value */
-        double raw = named->ease.self || lumiv_eased(value) ? named->raw : named->v;   /* no ease: its value is what it read */
-        if (!frame || group->tick || !named->read) {   /* a frame moved no state: only an ease or `tick` moves */
-            lumiv_t number = lumiv_is_expr_binding(value) ? lumiv_none() : bound(context, value);
-            float read = 0.0f;
-            bool ok = lumiv_is_expr_binding(value) ? value_number(context, value, 0, 0, &read, NULL) : lumiv_is_num(number);
-            if (lumiv_is_expr_binding(value)) raw = number_to_double(read);
-            if (lumiv_is_num(number)) raw = lumiv_dbl(number);
-            if (!ok) raw = lumiv_is_num(lumiv_get(value, LUMIK_MIN)) ? lumiv_dbl(lumiv_get(value, LUMIK_MIN)) : 0.0;
-            if (named->read) raw = cyclic_near(context, lumiv_get(value, LUMIK_CYCLIC), raw, named->raw);
-            named->raw = (float) raw;
-            named->read = true;
-        }
+        bool fresh = !frame || group->tick || !named->read;   /* a frame moved no state: only an ease or `tick` moves */
+        if (fresh) binding_read(context, named, value);
+        double raw = fresh || named->ease.self || lumiv_eased(value) ? named->raw : named->v;   /* no ease: its value is what it read */
         double now = raw;
         if (named->ease.self) {
             now = shapes_eased(&named->ease, lumiv_get(value, LUMIK_EASE), raw, context->tick);
