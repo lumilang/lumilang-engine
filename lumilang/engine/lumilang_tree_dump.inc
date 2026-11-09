@@ -6,7 +6,7 @@
 
 /* --------------------------------------------------------------------------------------------------------- dump -- */
 
-static const char *TREE_KIND_NAME[] = { "box", "row", "col", "spacer", "label", "button", "image", "slider" };
+static const char *TREE_KIND_NAME[] = { "box", "row", "col", "spacer", "label", "button", "image", "slider", "shapes" };
 
 /* Every record as one node of --dump's flat array, after the screen's own row (lumilang_dump.c's dump_node_json()): the
  * fields a layout or hit comparison reads; the rest of a widget's row is not kept by a record. */

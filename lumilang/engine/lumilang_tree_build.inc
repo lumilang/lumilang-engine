@@ -17,6 +17,7 @@ static int tree_kind(int t)
     case LUMIVV_BUTTON: return TK_BUTTON;
     case LUMIVV_IMAGE: return TK_IMAGE;
     case LUMIVV_SLIDER: return TK_SLIDER;
+    case LUMIVV_SHAPES: return TK_SHAPES;
     default: return -1;
     }
 }
@@ -78,7 +79,7 @@ static void tree_grow(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
  * along the flow is a weight of 1; `wrap` breaks a row or col into tracks. */
 static void tree_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind, bool root)
 {
-    bool box = r->kind <= TK_COL;
+    bool box = r->kind <= TK_COL || r->kind == TK_SHAPES;   /* kinds: a group is a box that draws its children itself */
     int16_t cross = box ? TS_FILL : TS_HUG, other = root ? TS_FILL : TS_HUG;
     r->w_spec = tree_size_spec(P(c, node, LUMIK_WIDTH), pkind == TK_COL ? cross : other);
     r->h_spec = tree_size_spec(P(c, node, LUMIK_HEIGHT), pkind == TK_ROW ? cross : other);
@@ -110,6 +111,8 @@ static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
 }
 
 static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node);
+static bool tree_group_build(ctx_t *c, uint16_t at, lumiv_t node);
+static lumiv_t tree_instance(const ctx_t *c, lumiv_t node);
 
 /* What a kind reads beyond its box: a text, an icon, a bound value, a tap's or a hold's `set`, its states, its looks. */
 /* @cost O(classes x items x keys) per node; as tlook_collect */
@@ -130,6 +133,7 @@ static void tree_kind_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 /* @cost O(nodes x classes x items x keys) per build; nodes <= TREE_MAX, as tree_kind_read */
 static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
 {
+    node = tree_instance(c, node);   /* kinds: an instance is its definition's root, in its scope */
     lumiv_t tv = P(c, node, LUMIK_TYPE);
     int kind = lumiv_is_str(tv) ? tree_kind(lumiv_vocab(tv)) : -1;
     if (kind < 0 || s_tree.count >= TREE_MAX) return -1;
@@ -155,6 +159,7 @@ static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
     tree_spacing(c, r, node);
     tree_paint(c, r, node);
     tree_kind_read(c, r, node);
+    if (kind == TK_SHAPES && !tree_group_build(c, at, node)) return -1;   /* kinds: its group, hosted */
     if (!tree_container(r) || kind == TK_SPACER) return at;
     uint16_t last = TREE_NONE;
     LUMIV_FOREACH(child, P(c, node, LUMIK_CHILDREN)) {

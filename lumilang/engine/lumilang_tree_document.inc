@@ -7,10 +7,11 @@
 
 /* ------------------------------------------------------------------------------------------- build, patch, free -- */
 
-/* @cost O(nodes + looks) per free; nodes <= TREE_MAX */
+/* @cost O(nodes + looks) per free; nodes <= TREE_MAX; bounded: tree_kinds_free frees each hosted group once, as shapes_free */
 static void tree_free(void)
 {
     tree_refr_own(false);
+    tree_kinds_free();
     for (uint16_t i = 0; s_tree.n && i < s_tree.count; i++) free(s_tree.n[i].text);
     free(s_tree.n);
     for (uint16_t i = 0; i < s_tree.n_look; i++) free(s_tree.look[i]);
@@ -140,8 +141,11 @@ static void tree_patch(lumiv_t state)
         if (r->kind == TK_LABEL || r->kind == TK_BUTTON) moved |= tree_patch_text(c, r, node, &relayout);
         if (r->kind == TK_SLIDER && tree_value(c, r, node))
             tree_invalidate(r, LUMILANG_PX(lv_dpx(6)) + r->h);
+        if (r->kind == TK_SHAPES) tree_group_patch(i, state);
         if (tree_states(c, r, node)) moved = true;
+        bool hidden_was = r->flags & TF_HIDDEN;   /* kinds: a record that hides or shows where it stays repaints */
         if (tree_hidden(c, r, node)) relayout = true;
+        if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_invalidate(r, 0);
         if (r->look) tlook_binds(c, r, now);
         if (moved) tree_invalidate(r, 0);
     }

@@ -264,6 +264,7 @@ static void tree_timer_cb(lv_timer_t *t)
 {
     if (!tree_active() || !s_doc_owned) { lv_timer_pause(t); return; }
     bool moving = tlook_tick(lv_tick_get());
+    tree_kinds_frame();
     if (s_tree.refr_owned) tree_refresh(lv_display_get_default());
     if (!moving && !s_tree.refr_owned) lv_timer_pause(t);
 }

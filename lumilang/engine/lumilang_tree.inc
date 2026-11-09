@@ -2,7 +2,7 @@
 /* POC, not for merge: a document drawn from LumiLang's own node records, with no lv_obj per node; the screen is the one
  * object. Layout, paint, hit test, scroll, taps, holds, a bound slider, looks on LumiLang's own clock and, under
  * LUMILANG_TREE_REFR, the dirty areas, bands and flushes are this part's. Kinds: row, col, box, spacer, label, button,
- * image, slider. This file: the switches, the constants, the record, the tree's state, what every section shares and
+ * image, slider, shapes. This file: the switches, the constants, the record, the tree's state, what every section shares and
  * the sections in order (lumilang_tree_*.inc; who owns which: research/lv-obj-poc/r3/README.md). A part of lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
@@ -24,7 +24,7 @@
 #define TREE_LOOK_ENTRIES 16u       /* a record's `while` entries, the schema's maxItems, plus its native looks */
 #define TREE_LOOK_SETS 32u
 #define TREE_HOLD_MS 400            /* LV_INDEV_DEF_LONG_PRESS_TIME: a hold fires at this */
-enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER };
+enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER, TK_SHAPES };
 enum { TF_SCROLL_X = 1, TF_SCROLL_Y = 2, TF_TAP = 4, TF_DYN = 8, TF_GROW = 16, TF_WRAP = 32, TF_HIDDEN = 64, TF_HOLD = 128 };
 enum { TST_PRESSED = 1, TST_DISABLED = 2, TST_CHECKED = 4, TST_OWN_COLOR = 8 };   /* a record's own states; OWN_COLOR: it states a `color` */
 /* A size as stated: px >= 0, else one of these, or TS_PCT - percent */
@@ -141,6 +141,7 @@ static int32_t tree_clamp(int32_t low, int32_t v, int32_t high) { return v < low
 #define TREE_REFRESH_AREAS
 #include "lumilang_tree_refresh.inc"    /* the invalid areas */
 #undef TREE_REFRESH_AREAS
+#include "lumilang_tree_kinds.inc"
 #include "lumilang_tree_paint.inc"
 #include "lumilang_tree_looks.inc"
 #include "lumilang_tree_refresh.inc"    /* the band loop, the flush and the heartbeat */
@@ -157,4 +158,5 @@ static lv_obj_t *tree_or_objects(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_
 }
 static void tree_patch(lumiv_t state) { (void) state; }
 static void tree_free(void) {}
+static void tree_eased(uint16_t binding, uint16_t scope) { (void) binding; (void) scope; }
 #endif

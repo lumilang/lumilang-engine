@@ -1,5 +1,5 @@
 /* POC, not for merge. The record path, paint: a record and its subtree drawn into a layer (fill, text, picture,
- * slider, scrollbar), the recolour and the grow a look lays on it, and the one object's draw event. Included by
+ * slider, hosted group, scrollbar), the recolour and the grow a look lays on it, and the one object's draw event. Included by
  * lumilang_tree.inc. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
@@ -110,7 +110,7 @@ static void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *r)
 
 /* A record and its subtree into `layer`, clipped: its fill (grown by its press look), its text, icon or slider, its
  * children, its scrollbar; a darken over all of it as LVGL's recolor layers it. */
-/* @cost O(nodes x tracks) per draw; nodes = the records whose box meets the clip, as tlook_darken_of */
+/* @cost O(nodes x tracks + shapes x pts x rows x w) per draw; nodes = the records whose box meets the clip, as tlook_darken_of; a hosted group as tree_draw_group */
 static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t *clip, tree_recolor_t rc)
 {
     const tree_node_t *r = &s_tree.n[at];
@@ -138,6 +138,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     if (r->kind == TK_LABEL) tree_draw_text(layer, r, &box, false, rc);
     else if (r->kind == TK_BUTTON) tree_draw_text(layer, r, &box, true, rc);
     else if (r->kind == TK_SLIDER) tree_draw_slider(layer, r, c, &box, rc);
+    else if (r->kind == TK_SHAPES) tree_draw_group(layer, at, lv_color_to_32(rc.color, rc.opa));
     else if (r->kind == TK_IMAGE && r->pic) {
         lv_draw_image_dsc_t image;
         lv_draw_image_dsc_init(&image);
@@ -173,7 +174,7 @@ static ctx_t tree_ctx(void)
 }
 
 /* The screen's DRAW_MAIN: LVGL's refresh walking the one object, when this file does not own the refresh. */
-/* @cost O(nodes x tracks) per draw event; as tree_draw */
+/* @cost O(nodes x tracks + shapes x pts x rows x w) per draw event; as tree_draw */
 static void tree_draw_cb(lv_event_t *e)
 {
     if (!tree_active() || !s_doc_owned) return;
