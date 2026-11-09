@@ -69,5 +69,7 @@ lv_obj_t *lumilang_text_run_find(lv_obj_t *root, const char *id, size_t length, 
 /* Extra fields appended to every non-template node, set by a tool that links one
  * (tools/lumilangdump); NULL in a shipped image. `widget` is NULL for a text run, whose widget is `parent`; `font` is what
  * the node's text is drawn in, NULL with no text. */
+/* POC (lumilang_tree.inc): the records of a screen drawn without objects, appended after the screen's own row. */
+extern void (*lumilang_dump_records_fn)(FILE *out, int screen, int *count);
 extern void (*lumilang_dump_extra_fn)(lv_obj_t *widget, lv_obj_t *parent, const lv_area_t *area, const char *text,   // namecheck: ok the hook's name predates #3183; tools/lumilangdump sets it
                                    const lv_font_t *font, FILE *out);

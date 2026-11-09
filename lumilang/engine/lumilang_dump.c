@@ -76,6 +76,7 @@ __attribute__((noinline)) static const char *widget_text(lv_obj_t *widget, const
  * exactly what happened the first time this was fed to uicheck.py. @req UI-2 */
 static const char *s_layer = "screen";
 
+void (*lumilang_dump_records_fn)(FILE *out, int screen, int *count);   /* POC: lumilang_tree.inc's records after the screen's row */
 void (*lumilang_dump_extra_fn)(lv_obj_t *widget, lv_obj_t *parent, const lv_area_t *area, const char *text,   // namecheck: ok the hook's name predates #3183; tools/lumilangdump sets it
                             const lv_font_t *font, FILE *out);
 
@@ -427,6 +428,7 @@ static void dump_node_json(lv_obj_t *obj, int parent, int *n, FILE *out)
         fputc('}', out);
         (*n)++;
     }
+    if (parent < 0 && lumilang_dump_records_fn) lumilang_dump_records_fn(out, me, n);   /* POC: a record screen's nodes */
 }
 
 /* --dump's whole document: `{"panel":{...},"nodes":[...]}`, one flat array

@@ -231,6 +231,7 @@ RENDERER = [
     "lumilang/engine/lumilang_layer.inc",
     "lumilang/engine/lumilang_focus.inc",
     "lumilang/engine/lumilang_budget.inc",
+    "lumilang/engine/lumilang_tree.inc",
     "lumilang/engine/lumilang_motion.inc",
     "lumilang/engine/lumilang_local.inc",
     "lumilang/engine/lumilang_global.inc",
