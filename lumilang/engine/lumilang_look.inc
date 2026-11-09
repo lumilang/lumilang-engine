@@ -88,7 +88,6 @@ typedef struct look_node_s {
 } look_node_t;
 
 static look_node_t *s_looks, *s_moving, *s_pending;
-static uint16_t s_n_layered;
 static bool s_layer_said, s_layer_dirty;
 static size_t s_look_bytes;                   /* every node's block: the looks' heap */
 #if LUMILANG_TEST_COUNTERS
@@ -1548,10 +1547,7 @@ static void look_on_delete(lv_event_t *e)
     look_unlink(&s_pending, n, offsetof(look_node_t, next_pending));
     bd_end(n->obj, true);   /* a copy kept for its last frame, too */
     s_look_bytes -= look_bytes(n);
-    if (n->layered) {
-        s_n_layered--;
-        s_layer_dirty = true;
-    }
+    if (n->layered) s_layer_dirty = true;
     if (n->control && n->control != n->obj) lv_obj_remove_event_cb_with_user_data(n->control, look_on_event, n);
     if (n->in_ctl) look_off_control(n);
     free(n);
@@ -1716,7 +1712,6 @@ static void look_node(ctx_t *c, lv_obj_t *o, lumiv_t node)
     if (!n) return;
     bool carried = look_restore(n);
     for (uint8_t i = 0; i < n->n_tracks; i++) n->layered |= look_layer_lp(n, n->track[i].lp);
-    s_n_layered += n->layered;
     s_layer_dirty |= n->layered;
     bool stateful = lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE) || lv_obj_has_flag(o, LV_OBJ_FLAG_CHECKABLE) ||
                     lumiv_ok(P(c, node, LUMIK_CHECKED)) || lumiv_ok(P(c, node, LUMIK_DISABLED));

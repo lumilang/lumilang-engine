@@ -16,7 +16,7 @@ idf_component_register(SRCS ${lumilang_sources} "${CMAKE_CURRENT_LIST_DIR}/../lu
                        REQUIRES lvgl
                        PRIV_REQUIRES heap freertos log esp_common esp_rom mbedtls)
 
-# The port logs through ESP_LOGx itself, numbered (lumilang_port_esp_config.h).
+# The engine's log sites call lumilang_port_log(), which prints the ESP_LOGx line; numbered (lumilang_port_esp_config.h).
 target_compile_definitions(${COMPONENT_LIB} PRIVATE "LUMILANG_PORT_CONFIG=\"lumilang_port_esp_config.h\"")
 
 # An esp32s3 fuses a float a*b+c into one rounding (madd.s), a host and an esp32c3 round twice: unfused, an
@@ -41,6 +41,15 @@ if(NOT lumilang_fill MATCHES "^[012]$")
     message(FATAL_ERROR "lumilang: PANEL_FILL=${lumilang_fill} is none of 0 1 2")
 endif()
 target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_FILL=${lumilang_fill})
+
+# @req UI-94. Whether an image builds `cache`: its copies live in external RAM alone (lumilang_port_cache_policy()), so an image whose
+# sdkconfig has none (CONFIG_SPIRAM unset: the esp32c3, the 4 MB classes) leaves the part out.
+if(CONFIG_SPIRAM)
+    set(lumilang_cache 1)
+else()
+    set(lumilang_cache 0)
+endif()
+target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_CACHE=${lumilang_cache})
 
 # @req UI-137. Whether an image draws shadows: PANEL_SHADOW 1 yes, 0 no shadow code, and a document stating one is
 # refused. The shell's PANEL_SHADOW wins over the image class's (plugin/targets.json `defines`); else 1.

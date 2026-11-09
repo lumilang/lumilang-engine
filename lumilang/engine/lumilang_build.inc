@@ -162,7 +162,7 @@ static int32_t repeat_count_reported(lumiv_t node)
     int32_t written = lumiv_int(lumiv_get(node, LUMIK_COUNT), 0);
     if (written > LUMILANG_REPEAT_MAX_COUNT) {
         s_guard.sizes_clamped++;
-        LUMILOG(W, 171, "a repeat count of %d is past %d: %d copies are built, the rest dropped", written,
+        LUMILOG(W, 171, "a repeat count of %d is past %d: %d copies are built, the rest dropped", (int) written,
              LUMILANG_REPEAT_MAX_COUNT, LUMILANG_REPEAT_MAX_COUNT);
     }
     return repeat_count(node);

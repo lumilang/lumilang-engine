@@ -259,7 +259,7 @@ static void picture_draw(lv_obj_t *object, lv_layer_t *layer)
     lv_draw_image_dsc_t draw;
     lv_area_t drawn;
     picture_describe(object, layer, &draw, &drawn);
-    const lv_image_dsc_t *source = s_surf_filling || !cache_policy()->enabled ? NULL : picture_cache_source(image);
+    const lv_image_dsc_t *source = s_surf_filling || !cache_enabled() ? NULL : picture_cache_source(image);
     lv_area_t copy;
     if (source && scaled_copy(object, &draw, image->width, image->height, &copy)) drawn = copy;
     lv_draw_image(layer, &draw, &drawn);

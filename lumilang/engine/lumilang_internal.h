@@ -47,6 +47,14 @@ extern int lumilang_density_d;
 #define LUMILOG(lvl, n, text, ...) LUMILANG_LOG(lvl, TAG, text, ##__VA_ARGS__)
 #endif
 
+/* Whether lumilang_cache.inc is the cache itself (1) or its no-op stubs (0): lvmock has no draw buffers or image draw, and an image
+ * with no external RAM (LUMILANG_CACHE 0) never enables a cache policy. */
+#if defined(LUMILANG_LVGL_MOCK) || !LUMILANG_CACHE
+#define LUMILANG_CACHE_PART 0
+#else
+#define LUMILANG_CACHE_PART 1
+#endif
+
 /* The renderer's per-document memory, as malloc/calloc/realloc, where the
  * parser's goes (luminode_mem(): PSRAM where the board has it, else internal RAM)
  * and under its rule: NULL rather than cut into LUMINODE_HEAP_RESERVE, every NULL

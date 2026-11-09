@@ -1,7 +1,7 @@
 #pragma once
 /* What a platform supplies to the LumiLang engine: link-time functions, no registration and no RAM.
  * The engine runs on the LVGL thread; its two cross-thread paths use C11 atomics, so a port owes no lock.
- * A build may name a header of port macros in LUMILANG_PORT_CONFIG (LUMILANG_LOG, LUMILANG_LOG_NUMBERED,
+ * A build may name a header of port macros in LUMILANG_PORT_CONFIG (LUMILANG_LOG_MAX_LEVEL, LUMILANG_LOG_NUMBERED,
  * LUMILANG_TEST_HOOKS, LUMILANG_TEST_COUNTERS); left out, each takes the default below. @req FMT-12 */
 #include <stdarg.h>
 #include <stdbool.h>
@@ -37,13 +37,19 @@ typedef enum { LUMILANG_LOG_ERROR = 1, LUMILANG_LOG_WARN, LUMILANG_LOG_INFO, LUM
 void lumilang_port_log(lumilang_log_level_t level, const char *tag, const char *format, ...)
     __attribute__((format(printf, 3, 4)));
 
-/* A port with a native logger defines LUMILANG_LOG in its config and keeps its line format byte for byte. */
-#ifndef LUMILANG_LOG
+/* The most verbose level a build keeps: a site above it is gone from the image. A port with a compile-time level (ESP-IDF's
+ * LOG_LOCAL_LEVEL) sets it in its config. */
+#ifndef LUMILANG_LOG_MAX_LEVEL
+#define LUMILANG_LOG_MAX_LEVEL LUMILANG_LOG_DEBUG
+#endif
 #define LUMILANG_LOG_LEVEL_E LUMILANG_LOG_ERROR
 #define LUMILANG_LOG_LEVEL_W LUMILANG_LOG_WARN
 #define LUMILANG_LOG_LEVEL_I LUMILANG_LOG_INFO
 #define LUMILANG_LOG_LEVEL_D LUMILANG_LOG_DEBUG
-#define LUMILANG_LOG(letter, tag, format, ...) lumilang_port_log(LUMILANG_LOG_LEVEL_##letter, tag, format, ##__VA_ARGS__)
+/* Every site goes through lumilang_port_log(): a port keeps its native line format byte for byte there, once, not in each site. */
+#ifndef LUMILANG_LOG
+#define LUMILANG_LOG(letter, tag, format, ...) \
+    do { if (LUMILANG_LOG_LEVEL_##letter <= LUMILANG_LOG_MAX_LEVEL) lumilang_port_log(LUMILANG_LOG_LEVEL_##letter, tag, format, ##__VA_ARGS__); } while (0)
 #endif
 /* 1: a warning prints `F<n>` and its values (tools/lumilanglog.py decodes it), not its text. */
 #ifndef LUMILANG_LOG_NUMBERED
@@ -57,4 +63,9 @@ void lumilang_port_log(lumilang_log_level_t level, const char *tag, const char *
  * image counts nothing (the ESP-IDF port config says 0). */
 #ifndef LUMILANG_TEST_COUNTERS
 #define LUMILANG_TEST_COUNTERS 1
+#endif
+/* 1: the `cache` part (surfaces, backdrop copies, kept masks, scaled copies) is compiled in. An image whose lumilang_port_cache_policy()
+ * never enables it (no external RAM) builds it out: the build sets 0 (lumilang/ports/esp-idf/lumilang/CMakeLists.txt). */
+#ifndef LUMILANG_CACHE
+#define LUMILANG_CACHE 1
 #endif
