@@ -1,785 +1,776 @@
 {
-  "lumilang": 1,
-  "id": "fx_colour_sweep",
-  "classes": {
-    "c_accent": {
-      "arc-color": "accent",
-      "background-color": "accent",
-      "border-color": "accent",
-      "color": "accent",
-      "fill-color": "accent",
-      "gradient-to": "accent",
-      "gradient-via": "accent",
-      "scale-color": "accent",
-      "shadow-color": "accent",
-      "stroke-color": "accent",
-      "tint": "accent",
-      "track-color": "accent"
-    },
-    "c_accent_container": {
-      "arc-color": "accent-container",
-      "background-color": "accent-container",
-      "border-color": "accent-container",
-      "color": "accent-container",
-      "fill-color": "accent-container",
-      "gradient-to": "accent-container",
-      "gradient-via": "accent-container",
-      "scale-color": "accent-container",
-      "shadow-color": "accent-container",
-      "stroke-color": "accent-container",
-      "tint": "accent-container",
-      "track-color": "accent-container"
-    },
-    "c_bg": {
-      "arc-color": "bg",
-      "background-color": "bg",
-      "border-color": "bg",
-      "color": "bg",
-      "fill-color": "bg",
-      "gradient-to": "bg",
-      "gradient-via": "bg",
-      "scale-color": "bg",
-      "shadow-color": "bg",
-      "stroke-color": "bg",
-      "tint": "bg",
-      "track-color": "bg"
-    },
-    "c_cool": {
-      "arc-color": "cool",
-      "background-color": "cool",
-      "border-color": "cool",
-      "color": "cool",
-      "fill-color": "cool",
-      "gradient-to": "cool",
-      "gradient-via": "cool",
-      "scale-color": "cool",
-      "shadow-color": "cool",
-      "stroke-color": "cool",
-      "tint": "cool",
-      "track-color": "cool"
-    },
-    "c_danger": {
-      "arc-color": "danger",
-      "background-color": "danger",
-      "border-color": "danger",
-      "color": "danger",
-      "fill-color": "danger",
-      "gradient-to": "danger",
-      "gradient-via": "danger",
-      "scale-color": "danger",
-      "shadow-color": "danger",
-      "stroke-color": "danger",
-      "tint": "danger",
-      "track-color": "danger"
-    },
-    "c_fg": {
-      "arc-color": "fg",
-      "background-color": "fg",
-      "border-color": "fg",
-      "color": "fg",
-      "fill-color": "fg",
-      "gradient-to": "fg",
-      "gradient-via": "fg",
-      "scale-color": "fg",
-      "shadow-color": "fg",
-      "stroke-color": "fg",
-      "tint": "fg",
-      "track-color": "fg"
-    },
-    "c_grass": {
-      "arc-color": "grass",
-      "background-color": "grass",
-      "border-color": "grass",
-      "color": "grass",
-      "fill-color": "grass",
-      "gradient-to": "grass",
-      "gradient-via": "grass",
-      "scale-color": "grass",
-      "shadow-color": "grass",
-      "stroke-color": "grass",
-      "tint": "grass",
-      "track-color": "grass"
-    },
-    "c_heat": {
-      "arc-color": "heat",
-      "background-color": "heat",
-      "border-color": "heat",
-      "color": "heat",
-      "fill-color": "heat",
-      "gradient-to": "heat",
-      "gradient-via": "heat",
-      "scale-color": "heat",
-      "shadow-color": "heat",
-      "stroke-color": "heat",
-      "tint": "heat",
-      "track-color": "heat"
-    },
-    "c_light": {
-      "arc-color": "light",
-      "background-color": "light",
-      "border-color": "light",
-      "color": "light",
-      "fill-color": "light",
-      "gradient-to": "light",
-      "gradient-via": "light",
-      "scale-color": "light",
-      "shadow-color": "light",
-      "stroke-color": "light",
-      "tint": "light",
-      "track-color": "light"
-    },
-    "c_muted": {
-      "arc-color": "muted",
-      "background-color": "muted",
-      "border-color": "muted",
-      "color": "muted",
-      "fill-color": "muted",
-      "gradient-to": "muted",
-      "gradient-via": "muted",
-      "scale-color": "muted",
-      "shadow-color": "muted",
-      "stroke-color": "muted",
-      "tint": "muted",
-      "track-color": "muted"
-    },
-    "c_ok": {
-      "arc-color": "ok",
-      "background-color": "ok",
-      "border-color": "ok",
-      "color": "ok",
-      "fill-color": "ok",
-      "gradient-to": "ok",
-      "gradient-via": "ok",
-      "scale-color": "ok",
-      "shadow-color": "ok",
-      "stroke-color": "ok",
-      "tint": "ok",
-      "track-color": "ok"
-    },
-    "c_on_accent": {
-      "arc-color": "on-accent",
-      "background-color": "on-accent",
-      "border-color": "on-accent",
-      "color": "on-accent",
-      "fill-color": "on-accent",
-      "gradient-to": "on-accent",
-      "gradient-via": "on-accent",
-      "scale-color": "on-accent",
-      "shadow-color": "on-accent",
-      "stroke-color": "on-accent",
-      "tint": "on-accent",
-      "track-color": "on-accent"
-    },
-    "c_on_accent_container": {
-      "arc-color": "on-accent-container",
-      "background-color": "on-accent-container",
-      "border-color": "on-accent-container",
-      "color": "on-accent-container",
-      "fill-color": "on-accent-container",
-      "gradient-to": "on-accent-container",
-      "gradient-via": "on-accent-container",
-      "scale-color": "on-accent-container",
-      "shadow-color": "on-accent-container",
-      "stroke-color": "on-accent-container",
-      "tint": "on-accent-container",
-      "track-color": "on-accent-container"
-    },
-    "c_outline": {
-      "arc-color": "outline",
-      "background-color": "outline",
-      "border-color": "outline",
-      "color": "outline",
-      "fill-color": "outline",
-      "gradient-to": "outline",
-      "gradient-via": "outline",
-      "scale-color": "outline",
-      "shadow-color": "outline",
-      "stroke-color": "outline",
-      "tint": "outline",
-      "track-color": "outline"
-    },
-    "c_shade": {
-      "arc-color": "shade",
-      "background-color": "shade",
-      "border-color": "shade",
-      "color": "shade",
-      "fill-color": "shade",
-      "gradient-to": "shade",
-      "gradient-via": "shade",
-      "scale-color": "shade",
-      "shadow-color": "shade",
-      "stroke-color": "shade",
-      "tint": "shade",
-      "track-color": "shade"
-    },
-    "c_surface_1": {
-      "arc-color": "surface-1",
-      "background-color": "surface-1",
-      "border-color": "surface-1",
-      "color": "surface-1",
-      "fill-color": "surface-1",
-      "gradient-to": "surface-1",
-      "gradient-via": "surface-1",
-      "scale-color": "surface-1",
-      "shadow-color": "surface-1",
-      "stroke-color": "surface-1",
-      "tint": "surface-1",
-      "track-color": "surface-1"
-    },
-    "c_surface_2": {
-      "arc-color": "surface-2",
-      "background-color": "surface-2",
-      "border-color": "surface-2",
-      "color": "surface-2",
-      "fill-color": "surface-2",
-      "gradient-to": "surface-2",
-      "gradient-via": "surface-2",
-      "scale-color": "surface-2",
-      "shadow-color": "surface-2",
-      "stroke-color": "surface-2",
-      "tint": "surface-2",
-      "track-color": "surface-2"
-    },
-    "c_surface_3": {
-      "arc-color": "surface-3",
-      "background-color": "surface-3",
-      "border-color": "surface-3",
-      "color": "surface-3",
-      "fill-color": "surface-3",
-      "gradient-to": "surface-3",
-      "gradient-via": "surface-3",
-      "scale-color": "surface-3",
-      "shadow-color": "surface-3",
-      "stroke-color": "surface-3",
-      "tint": "surface-3",
-      "track-color": "surface-3"
-    },
-    "c_warn": {
-      "arc-color": "warn",
-      "background-color": "warn",
-      "border-color": "warn",
-      "color": "warn",
-      "fill-color": "warn",
-      "gradient-to": "warn",
-      "gradient-via": "warn",
-      "scale-color": "warn",
-      "shadow-color": "warn",
-      "stroke-color": "warn",
-      "tint": "warn",
-      "track-color": "warn"
-    },
-    "c_water": {
-      "arc-color": "water",
-      "background-color": "water",
-      "border-color": "water",
-      "color": "water",
-      "fill-color": "water",
-      "gradient-to": "water",
-      "gradient-via": "water",
-      "scale-color": "water",
-      "shadow-color": "water",
-      "stroke-color": "water",
-      "tint": "water",
-      "track-color": "water"
-    }
+ "lumilang": 1,
+ "id": "fx_colour_sweep",
+ "classes": {
+  "c_accent": {
+   "arc-color": "accent",
+   "background-color": "accent",
+   "border-color": "accent",
+   "color": "accent",
+   "fill-color": "accent",
+   "gradient-to": "accent",
+   "gradient-via": "accent",
+   "scale-color": "accent",
+   "shadow-color": "accent",
+   "stroke-color": "accent",
+   "tint": "accent",
+   "track-color": "accent"
   },
-  "use": {
-    "std": "std@2"
+  "c_accent_container": {
+   "arc-color": "accent-container",
+   "background-color": "accent-container",
+   "border-color": "accent-container",
+   "color": "accent-container",
+   "fill-color": "accent-container",
+   "gradient-to": "accent-container",
+   "gradient-via": "accent-container",
+   "scale-color": "accent-container",
+   "shadow-color": "accent-container",
+   "stroke-color": "accent-container",
+   "tint": "accent-container",
+   "track-color": "accent-container"
   },
-  "root": {
-    "type": "col",
+  "c_bg": {
+   "arc-color": "bg",
+   "background-color": "bg",
+   "border-color": "bg",
+   "color": "bg",
+   "fill-color": "bg",
+   "gradient-to": "bg",
+   "gradient-via": "bg",
+   "scale-color": "bg",
+   "shadow-color": "bg",
+   "stroke-color": "bg",
+   "tint": "bg",
+   "track-color": "bg"
+  },
+  "c_cool": {
+   "arc-color": "cool",
+   "background-color": "cool",
+   "border-color": "cool",
+   "color": "cool",
+   "fill-color": "cool",
+   "gradient-to": "cool",
+   "gradient-via": "cool",
+   "scale-color": "cool",
+   "shadow-color": "cool",
+   "stroke-color": "cool",
+   "tint": "cool",
+   "track-color": "cool"
+  },
+  "c_danger": {
+   "arc-color": "danger",
+   "background-color": "danger",
+   "border-color": "danger",
+   "color": "danger",
+   "fill-color": "danger",
+   "gradient-to": "danger",
+   "gradient-via": "danger",
+   "scale-color": "danger",
+   "shadow-color": "danger",
+   "stroke-color": "danger",
+   "tint": "danger",
+   "track-color": "danger"
+  },
+  "c_fg": {
+   "arc-color": "fg",
+   "background-color": "fg",
+   "border-color": "fg",
+   "color": "fg",
+   "fill-color": "fg",
+   "gradient-to": "fg",
+   "gradient-via": "fg",
+   "scale-color": "fg",
+   "shadow-color": "fg",
+   "stroke-color": "fg",
+   "tint": "fg",
+   "track-color": "fg"
+  },
+  "c_grass": {
+   "arc-color": "grass",
+   "background-color": "grass",
+   "border-color": "grass",
+   "color": "grass",
+   "fill-color": "grass",
+   "gradient-to": "grass",
+   "gradient-via": "grass",
+   "scale-color": "grass",
+   "shadow-color": "grass",
+   "stroke-color": "grass",
+   "tint": "grass",
+   "track-color": "grass"
+  },
+  "c_heat": {
+   "arc-color": "heat",
+   "background-color": "heat",
+   "border-color": "heat",
+   "color": "heat",
+   "fill-color": "heat",
+   "gradient-to": "heat",
+   "gradient-via": "heat",
+   "scale-color": "heat",
+   "shadow-color": "heat",
+   "stroke-color": "heat",
+   "tint": "heat",
+   "track-color": "heat"
+  },
+  "c_light": {
+   "arc-color": "light",
+   "background-color": "light",
+   "border-color": "light",
+   "color": "light",
+   "fill-color": "light",
+   "gradient-to": "light",
+   "gradient-via": "light",
+   "scale-color": "light",
+   "shadow-color": "light",
+   "stroke-color": "light",
+   "tint": "light",
+   "track-color": "light"
+  },
+  "c_muted": {
+   "arc-color": "muted",
+   "background-color": "muted",
+   "border-color": "muted",
+   "color": "muted",
+   "fill-color": "muted",
+   "gradient-to": "muted",
+   "gradient-via": "muted",
+   "scale-color": "muted",
+   "shadow-color": "muted",
+   "stroke-color": "muted",
+   "tint": "muted",
+   "track-color": "muted"
+  },
+  "c_ok": {
+   "arc-color": "ok",
+   "background-color": "ok",
+   "border-color": "ok",
+   "color": "ok",
+   "fill-color": "ok",
+   "gradient-to": "ok",
+   "gradient-via": "ok",
+   "scale-color": "ok",
+   "shadow-color": "ok",
+   "stroke-color": "ok",
+   "tint": "ok",
+   "track-color": "ok"
+  },
+  "c_on_accent": {
+   "arc-color": "on-accent",
+   "background-color": "on-accent",
+   "border-color": "on-accent",
+   "color": "on-accent",
+   "fill-color": "on-accent",
+   "gradient-to": "on-accent",
+   "gradient-via": "on-accent",
+   "scale-color": "on-accent",
+   "shadow-color": "on-accent",
+   "stroke-color": "on-accent",
+   "tint": "on-accent",
+   "track-color": "on-accent"
+  },
+  "c_on_accent_container": {
+   "arc-color": "on-accent-container",
+   "background-color": "on-accent-container",
+   "border-color": "on-accent-container",
+   "color": "on-accent-container",
+   "fill-color": "on-accent-container",
+   "gradient-to": "on-accent-container",
+   "gradient-via": "on-accent-container",
+   "scale-color": "on-accent-container",
+   "shadow-color": "on-accent-container",
+   "stroke-color": "on-accent-container",
+   "tint": "on-accent-container",
+   "track-color": "on-accent-container"
+  },
+  "c_outline": {
+   "arc-color": "outline",
+   "background-color": "outline",
+   "border-color": "outline",
+   "color": "outline",
+   "fill-color": "outline",
+   "gradient-to": "outline",
+   "gradient-via": "outline",
+   "scale-color": "outline",
+   "shadow-color": "outline",
+   "stroke-color": "outline",
+   "tint": "outline",
+   "track-color": "outline"
+  },
+  "c_shade": {
+   "arc-color": "shade",
+   "background-color": "shade",
+   "border-color": "shade",
+   "color": "shade",
+   "fill-color": "shade",
+   "gradient-to": "shade",
+   "gradient-via": "shade",
+   "scale-color": "shade",
+   "shadow-color": "shade",
+   "stroke-color": "shade",
+   "tint": "shade",
+   "track-color": "shade"
+  },
+  "c_surface_1": {
+   "arc-color": "surface-1",
+   "background-color": "surface-1",
+   "border-color": "surface-1",
+   "color": "surface-1",
+   "fill-color": "surface-1",
+   "gradient-to": "surface-1",
+   "gradient-via": "surface-1",
+   "scale-color": "surface-1",
+   "shadow-color": "surface-1",
+   "stroke-color": "surface-1",
+   "tint": "surface-1",
+   "track-color": "surface-1"
+  },
+  "c_surface_2": {
+   "arc-color": "surface-2",
+   "background-color": "surface-2",
+   "border-color": "surface-2",
+   "color": "surface-2",
+   "fill-color": "surface-2",
+   "gradient-to": "surface-2",
+   "gradient-via": "surface-2",
+   "scale-color": "surface-2",
+   "shadow-color": "surface-2",
+   "stroke-color": "surface-2",
+   "tint": "surface-2",
+   "track-color": "surface-2"
+  },
+  "c_surface_3": {
+   "arc-color": "surface-3",
+   "background-color": "surface-3",
+   "border-color": "surface-3",
+   "color": "surface-3",
+   "fill-color": "surface-3",
+   "gradient-to": "surface-3",
+   "gradient-via": "surface-3",
+   "scale-color": "surface-3",
+   "shadow-color": "surface-3",
+   "stroke-color": "surface-3",
+   "tint": "surface-3",
+   "track-color": "surface-3"
+  },
+  "c_warn": {
+   "arc-color": "warn",
+   "background-color": "warn",
+   "border-color": "warn",
+   "color": "warn",
+   "fill-color": "warn",
+   "gradient-to": "warn",
+   "gradient-via": "warn",
+   "scale-color": "warn",
+   "shadow-color": "warn",
+   "stroke-color": "warn",
+   "tint": "warn",
+   "track-color": "warn"
+  },
+  "c_water": {
+   "arc-color": "water",
+   "background-color": "water",
+   "border-color": "water",
+   "color": "water",
+   "fill-color": "water",
+   "gradient-to": "water",
+   "gradient-via": "water",
+   "scale-color": "water",
+   "shadow-color": "water",
+   "stroke-color": "water",
+   "tint": "water",
+   "track-color": "water"
+  }
+ },
+ "root": {
+  "type": "col",
+  "gap": "1mm",
+  "children": [
+   {
+    "type": "row",
     "gap": "1mm",
     "children": [
-      {
-        "type": "row",
-        "gap": "1mm",
-        "children": [
-          {
-            "type": "image",
-            "src": "play",
-            "alt": "accent",
-            "class": "c_accent",
-            "tint": "{on > 0 ? 'accent' : 'accent'}"
-          },
-          {
-            "type": "image",
-            "src": "play",
-            "alt": "accent-container",
-            "class": "c_accent_container",
-            "tint": "{on > 0 ? 'accent-container' : 'accent-container'}"
-          },
-          {
-            "type": "image",
-            "src": "play",
-            "alt": "bg",
-            "class": "c_bg",
-            "tint": "{on > 0 ? 'bg' : 'bg'}"
-          },
-          {
-            "type": "image",
-            "src": "play",
-            "alt": "cool",
-            "class": "c_cool",
-            "tint": "{on > 0 ? 'cool' : 'cool'}"
-          },
-          {
-            "type": "image",
-            "src": "play",
-            "alt": "danger",
-            "class": "c_danger",
-            "tint": "{on > 0 ? 'danger' : 'danger'}"
-          },
-          {
-            "type": "image",
-            "src": "play",
-            "alt": "fg",
-            "class": "c_fg",
-            "tint": "{on > 0 ? 'fg' : 'fg'}"
-          },
-          {
-            "type": "image",
-            "src": "play",
-            "alt": "grass",
-            "class": "c_grass",
-            "tint": "{on > 0 ? 'grass' : 'grass'}"
-          },
-          {
-            "type": "image",
-            "src": "play",
-            "alt": "heat",
-            "class": "c_heat",
-            "tint": "{on > 0 ? 'heat' : 'heat'}"
-          },
-          {
-            "type": "image",
-            "src": "play",
-            "alt": "light",
-            "class": "c_light",
-            "tint": "{on > 0 ? 'light' : 'light'}"
-          },
-          {
-            "type": "image",
-            "src": "play",
-            "alt": "muted",
-            "class": "c_muted",
-            "tint": "{on > 0 ? 'muted' : 'muted'}"
-          },
-          {
-            "type": "image",
-            "src": "play",
-            "alt": "ok",
-            "class": "c_ok",
-            "tint": "{on > 0 ? 'ok' : 'ok'}"
-          },
-          {
-            "type": "image",
-            "src": "play",
-            "alt": "on-accent",
-            "class": "c_on_accent",
-            "tint": "{on > 0 ? 'on-accent' : 'on-accent'}"
-          },
-          {
-            "type": "image",
-            "src": "play",
-            "alt": "on-accent-container",
-            "class": "c_on_accent_container",
-            "tint": "{on > 0 ? 'on-accent-container' : 'on-accent-container'}"
-          },
-          {
-            "type": "image",
-            "src": "play",
-            "alt": "outline",
-            "class": "c_outline",
-            "tint": "{on > 0 ? 'outline' : 'outline'}"
-          },
-          {
-            "type": "image",
-            "src": "play",
-            "alt": "shade",
-            "class": "c_shade",
-            "tint": "{on > 0 ? 'shade' : 'shade'}"
-          },
-          {
-            "type": "image",
-            "src": "play",
-            "alt": "surface-1",
-            "class": "c_surface_1",
-            "tint": "{on > 0 ? 'surface-1' : 'surface-1'}"
-          },
-          {
-            "type": "image",
-            "src": "play",
-            "alt": "surface-2",
-            "class": "c_surface_2",
-            "tint": "{on > 0 ? 'surface-2' : 'surface-2'}"
-          },
-          {
-            "type": "image",
-            "src": "play",
-            "alt": "surface-3",
-            "class": "c_surface_3",
-            "tint": "{on > 0 ? 'surface-3' : 'surface-3'}"
-          },
-          {
-            "type": "image",
-            "src": "play",
-            "alt": "warn",
-            "class": "c_warn",
-            "tint": "{on > 0 ? 'warn' : 'warn'}"
-          },
-          {
-            "type": "image",
-            "src": "play",
-            "alt": "water",
-            "class": "c_water",
-            "tint": "{on > 0 ? 'water' : 'water'}"
-          }
-        ]
-      },
-      {
-        "type": "row",
-        "gap": "1mm",
-        "children": [
-          {
-            "type": "arc",
-            "width": "8mm",
-            "height": "8mm",
-            "value": 50,
-            "class": [
-              "c_accent",
-              "c_accent_container",
-              "c_bg",
-              "c_cool",
-              "c_danger",
-              "c_fg",
-              "c_grass",
-              "c_heat"
-            ]
-          },
-          {
-            "type": "std.scale_dial",
-            "id": "scale1",
-            "width": "8mm",
-            "height": "8mm",
-            "tint": "heat",
-            "class": [
-              "c_accent",
-              "c_accent_container",
-              "c_bg",
-              "c_cool",
-              "c_danger",
-              "c_fg",
-              "c_grass",
-              "c_heat"
-            ]
-          },
-          {
-            "type": "line",
-            "width": "8mm",
-            "height": "4mm",
-            "points": [
-              [
-                0,
-                0
-              ],
-              [
-                100,
-                100
-              ]
-            ],
-            "class": [
-              "c_accent",
-              "c_accent_container",
-              "c_bg",
-              "c_cool",
-              "c_danger",
-              "c_fg",
-              "c_grass",
-              "c_heat"
-            ]
-          },
-          {
-            "type": "arc",
-            "width": "8mm",
-            "height": "8mm",
-            "value": 50,
-            "class": [
-              "c_light",
-              "c_muted",
-              "c_ok",
-              "c_on_accent",
-              "c_on_accent_container",
-              "c_outline",
-              "c_shade",
-              "c_surface_1"
-            ]
-          },
-          {
-            "type": "std.scale_dial",
-            "id": "scale2",
-            "width": "8mm",
-            "height": "8mm",
-            "tint": "surface-1",
-            "class": [
-              "c_light",
-              "c_muted",
-              "c_ok",
-              "c_on_accent",
-              "c_on_accent_container",
-              "c_outline",
-              "c_shade",
-              "c_surface_1"
-            ]
-          },
-          {
-            "type": "line",
-            "width": "8mm",
-            "height": "4mm",
-            "points": [
-              [
-                0,
-                0
-              ],
-              [
-                100,
-                100
-              ]
-            ],
-            "class": [
-              "c_light",
-              "c_muted",
-              "c_ok",
-              "c_on_accent",
-              "c_on_accent_container",
-              "c_outline",
-              "c_shade",
-              "c_surface_1"
-            ]
-          },
-          {
-            "type": "arc",
-            "width": "8mm",
-            "height": "8mm",
-            "value": 50,
-            "class": [
-              "c_surface_2",
-              "c_surface_3",
-              "c_warn",
-              "c_water"
-            ]
-          },
-          {
-            "type": "std.scale_dial",
-            "id": "scale3",
-            "width": "8mm",
-            "height": "8mm",
-            "tint": "water",
-            "class": [
-              "c_surface_2",
-              "c_surface_3",
-              "c_warn",
-              "c_water"
-            ]
-          },
-          {
-            "type": "line",
-            "width": "8mm",
-            "height": "4mm",
-            "points": [
-              [
-                0,
-                0
-              ],
-              [
-                100,
-                100
-              ]
-            ],
-            "class": [
-              "c_surface_2",
-              "c_surface_3",
-              "c_warn",
-              "c_water"
-            ]
-          }
-        ]
-      },
-      {
-        "type": "box",
-        "id": "fade0",
-        "width": "fill",
-        "height": "4mm",
-        "while": [
-          {
-            "state": "{f_accent}",
-            "repeat": 2,
-            "background-color": {
-              "from": "accent",
-              "to": "accent"
-            }
-          },
-          {
-            "state": "{f_accent_container}",
-            "repeat": 2,
-            "background-color": {
-              "from": "accent-container",
-              "to": "accent-container"
-            }
-          },
-          {
-            "state": "{f_bg}",
-            "repeat": 2,
-            "background-color": {
-              "from": "bg",
-              "to": "bg"
-            }
-          },
-          {
-            "state": "{f_cool}",
-            "repeat": 2,
-            "background-color": {
-              "from": "cool",
-              "to": "cool"
-            }
-          },
-          {
-            "state": "{f_danger}",
-            "repeat": 2,
-            "background-color": {
-              "from": "danger",
-              "to": "danger"
-            }
-          },
-          {
-            "state": "{f_fg}",
-            "repeat": 2,
-            "background-color": {
-              "from": "fg",
-              "to": "fg"
-            }
-          },
-          {
-            "state": "{f_grass}",
-            "repeat": 2,
-            "background-color": {
-              "from": "grass",
-              "to": "grass"
-            }
-          },
-          {
-            "state": "{f_heat}",
-            "repeat": 2,
-            "background-color": {
-              "from": "heat",
-              "to": "heat"
-            }
-          },
-          {
-            "state": "{f_light}",
-            "repeat": 2,
-            "background-color": {
-              "from": "light",
-              "to": "light"
-            }
-          },
-          {
-            "state": "{f_muted}",
-            "repeat": 2,
-            "background-color": {
-              "from": "muted",
-              "to": "muted"
-            }
-          },
-          {
-            "state": "{f_ok}",
-            "repeat": 2,
-            "background-color": {
-              "from": "ok",
-              "to": "ok"
-            }
-          },
-          {
-            "state": "{f_on_accent}",
-            "repeat": 2,
-            "background-color": {
-              "from": "on-accent",
-              "to": "on-accent"
-            }
-          },
-          {
-            "state": "{f_on_accent_container}",
-            "repeat": 2,
-            "background-color": {
-              "from": "on-accent-container",
-              "to": "on-accent-container"
-            }
-          },
-          {
-            "state": "{f_outline}",
-            "repeat": 2,
-            "background-color": {
-              "from": "outline",
-              "to": "outline"
-            }
-          },
-          {
-            "state": "{f_shade}",
-            "repeat": 2,
-            "background-color": {
-              "from": "shade",
-              "to": "shade"
-            }
-          },
-          {
-            "state": "{f_surface_1}",
-            "repeat": 2,
-            "background-color": {
-              "from": "surface-1",
-              "to": "surface-1"
-            }
-          }
-        ]
-      },
-      {
-        "type": "box",
-        "id": "fade1",
-        "width": "fill",
-        "height": "4mm",
-        "while": [
-          {
-            "state": "{f_surface_2}",
-            "repeat": 2,
-            "background-color": {
-              "from": "surface-2",
-              "to": "surface-2"
-            }
-          },
-          {
-            "state": "{f_surface_3}",
-            "repeat": 2,
-            "background-color": {
-              "from": "surface-3",
-              "to": "surface-3"
-            }
-          },
-          {
-            "state": "{f_warn}",
-            "repeat": 2,
-            "background-color": {
-              "from": "warn",
-              "to": "warn"
-            }
-          },
-          {
-            "state": "{f_water}",
-            "repeat": 2,
-            "background-color": {
-              "from": "water",
-              "to": "water"
-            }
-          }
-        ]
-      }
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "accent",
+      "class": "c_accent",
+      "tint": "{on > 0 ? 'accent' : 'accent'}"
+     },
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "accent-container",
+      "class": "c_accent_container",
+      "tint": "{on > 0 ? 'accent-container' : 'accent-container'}"
+     },
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "bg",
+      "class": "c_bg",
+      "tint": "{on > 0 ? 'bg' : 'bg'}"
+     },
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "cool",
+      "class": "c_cool",
+      "tint": "{on > 0 ? 'cool' : 'cool'}"
+     },
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "danger",
+      "class": "c_danger",
+      "tint": "{on > 0 ? 'danger' : 'danger'}"
+     },
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "fg",
+      "class": "c_fg",
+      "tint": "{on > 0 ? 'fg' : 'fg'}"
+     },
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "grass",
+      "class": "c_grass",
+      "tint": "{on > 0 ? 'grass' : 'grass'}"
+     },
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "heat",
+      "class": "c_heat",
+      "tint": "{on > 0 ? 'heat' : 'heat'}"
+     },
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "light",
+      "class": "c_light",
+      "tint": "{on > 0 ? 'light' : 'light'}"
+     },
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "muted",
+      "class": "c_muted",
+      "tint": "{on > 0 ? 'muted' : 'muted'}"
+     },
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "ok",
+      "class": "c_ok",
+      "tint": "{on > 0 ? 'ok' : 'ok'}"
+     },
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "on-accent",
+      "class": "c_on_accent",
+      "tint": "{on > 0 ? 'on-accent' : 'on-accent'}"
+     },
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "on-accent-container",
+      "class": "c_on_accent_container",
+      "tint": "{on > 0 ? 'on-accent-container' : 'on-accent-container'}"
+     },
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "outline",
+      "class": "c_outline",
+      "tint": "{on > 0 ? 'outline' : 'outline'}"
+     },
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "shade",
+      "class": "c_shade",
+      "tint": "{on > 0 ? 'shade' : 'shade'}"
+     },
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "surface-1",
+      "class": "c_surface_1",
+      "tint": "{on > 0 ? 'surface-1' : 'surface-1'}"
+     },
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "surface-2",
+      "class": "c_surface_2",
+      "tint": "{on > 0 ? 'surface-2' : 'surface-2'}"
+     },
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "surface-3",
+      "class": "c_surface_3",
+      "tint": "{on > 0 ? 'surface-3' : 'surface-3'}"
+     },
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "warn",
+      "class": "c_warn",
+      "tint": "{on > 0 ? 'warn' : 'warn'}"
+     },
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "water",
+      "class": "c_water",
+      "tint": "{on > 0 ? 'water' : 'water'}"
+     }
     ]
-  }
+   },
+   {
+    "type": "row",
+    "gap": "1mm",
+    "children": [
+     {
+      "type": "arc",
+      "width": "8mm",
+      "height": "8mm",
+      "value": 50,
+      "class": [
+       "c_accent",
+       "c_accent_container",
+       "c_bg",
+       "c_cool",
+       "c_danger",
+       "c_fg",
+       "c_grass",
+       "c_heat"
+      ]
+     },
+     {
+      "type": "scale",
+      "width": "8mm",
+      "height": "8mm",
+      "class": [
+       "c_accent",
+       "c_accent_container",
+       "c_bg",
+       "c_cool",
+       "c_danger",
+       "c_fg",
+       "c_grass",
+       "c_heat"
+      ]
+     },
+     {
+      "type": "line",
+      "width": "8mm",
+      "height": "4mm",
+      "points": [
+       [
+        0,
+        0
+       ],
+       [
+        100,
+        100
+       ]
+      ],
+      "class": [
+       "c_accent",
+       "c_accent_container",
+       "c_bg",
+       "c_cool",
+       "c_danger",
+       "c_fg",
+       "c_grass",
+       "c_heat"
+      ]
+     },
+     {
+      "type": "arc",
+      "width": "8mm",
+      "height": "8mm",
+      "value": 50,
+      "class": [
+       "c_light",
+       "c_muted",
+       "c_ok",
+       "c_on_accent",
+       "c_on_accent_container",
+       "c_outline",
+       "c_shade",
+       "c_surface_1"
+      ]
+     },
+     {
+      "type": "scale",
+      "width": "8mm",
+      "height": "8mm",
+      "class": [
+       "c_light",
+       "c_muted",
+       "c_ok",
+       "c_on_accent",
+       "c_on_accent_container",
+       "c_outline",
+       "c_shade",
+       "c_surface_1"
+      ]
+     },
+     {
+      "type": "line",
+      "width": "8mm",
+      "height": "4mm",
+      "points": [
+       [
+        0,
+        0
+       ],
+       [
+        100,
+        100
+       ]
+      ],
+      "class": [
+       "c_light",
+       "c_muted",
+       "c_ok",
+       "c_on_accent",
+       "c_on_accent_container",
+       "c_outline",
+       "c_shade",
+       "c_surface_1"
+      ]
+     },
+     {
+      "type": "arc",
+      "width": "8mm",
+      "height": "8mm",
+      "value": 50,
+      "class": [
+       "c_surface_2",
+       "c_surface_3",
+       "c_warn",
+       "c_water"
+      ]
+     },
+     {
+      "type": "scale",
+      "width": "8mm",
+      "height": "8mm",
+      "class": [
+       "c_surface_2",
+       "c_surface_3",
+       "c_warn",
+       "c_water"
+      ]
+     },
+     {
+      "type": "line",
+      "width": "8mm",
+      "height": "4mm",
+      "points": [
+       [
+        0,
+        0
+       ],
+       [
+        100,
+        100
+       ]
+      ],
+      "class": [
+       "c_surface_2",
+       "c_surface_3",
+       "c_warn",
+       "c_water"
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "id": "fade0",
+    "width": "fill",
+    "height": "4mm",
+    "while": [
+     {
+      "state": "{f_accent}",
+      "repeat": 2,
+      "background-color": {
+       "from": "accent",
+       "to": "accent"
+      }
+     },
+     {
+      "state": "{f_accent_container}",
+      "repeat": 2,
+      "background-color": {
+       "from": "accent-container",
+       "to": "accent-container"
+      }
+     },
+     {
+      "state": "{f_bg}",
+      "repeat": 2,
+      "background-color": {
+       "from": "bg",
+       "to": "bg"
+      }
+     },
+     {
+      "state": "{f_cool}",
+      "repeat": 2,
+      "background-color": {
+       "from": "cool",
+       "to": "cool"
+      }
+     },
+     {
+      "state": "{f_danger}",
+      "repeat": 2,
+      "background-color": {
+       "from": "danger",
+       "to": "danger"
+      }
+     },
+     {
+      "state": "{f_fg}",
+      "repeat": 2,
+      "background-color": {
+       "from": "fg",
+       "to": "fg"
+      }
+     },
+     {
+      "state": "{f_grass}",
+      "repeat": 2,
+      "background-color": {
+       "from": "grass",
+       "to": "grass"
+      }
+     },
+     {
+      "state": "{f_heat}",
+      "repeat": 2,
+      "background-color": {
+       "from": "heat",
+       "to": "heat"
+      }
+     },
+     {
+      "state": "{f_light}",
+      "repeat": 2,
+      "background-color": {
+       "from": "light",
+       "to": "light"
+      }
+     },
+     {
+      "state": "{f_muted}",
+      "repeat": 2,
+      "background-color": {
+       "from": "muted",
+       "to": "muted"
+      }
+     },
+     {
+      "state": "{f_ok}",
+      "repeat": 2,
+      "background-color": {
+       "from": "ok",
+       "to": "ok"
+      }
+     },
+     {
+      "state": "{f_on_accent}",
+      "repeat": 2,
+      "background-color": {
+       "from": "on-accent",
+       "to": "on-accent"
+      }
+     },
+     {
+      "state": "{f_on_accent_container}",
+      "repeat": 2,
+      "background-color": {
+       "from": "on-accent-container",
+       "to": "on-accent-container"
+      }
+     },
+     {
+      "state": "{f_outline}",
+      "repeat": 2,
+      "background-color": {
+       "from": "outline",
+       "to": "outline"
+      }
+     },
+     {
+      "state": "{f_shade}",
+      "repeat": 2,
+      "background-color": {
+       "from": "shade",
+       "to": "shade"
+      }
+     },
+     {
+      "state": "{f_surface_1}",
+      "repeat": 2,
+      "background-color": {
+       "from": "surface-1",
+       "to": "surface-1"
+      }
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "id": "fade1",
+    "width": "fill",
+    "height": "4mm",
+    "while": [
+     {
+      "state": "{f_surface_2}",
+      "repeat": 2,
+      "background-color": {
+       "from": "surface-2",
+       "to": "surface-2"
+      }
+     },
+     {
+      "state": "{f_surface_3}",
+      "repeat": 2,
+      "background-color": {
+       "from": "surface-3",
+       "to": "surface-3"
+      }
+     },
+     {
+      "state": "{f_warn}",
+      "repeat": 2,
+      "background-color": {
+       "from": "warn",
+       "to": "warn"
+      }
+     },
+     {
+      "state": "{f_water}",
+      "repeat": 2,
+      "background-color": {
+       "from": "water",
+       "to": "water"
+      }
+     }
+    ]
+   }
+  ]
+ }
 }

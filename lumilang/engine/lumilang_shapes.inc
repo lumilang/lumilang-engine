@@ -2715,10 +2715,11 @@ static void shape_draw_box(lv_layer_t *layer, const shape_paint_t *p, const lv_a
     d.border_color = p->border;
     d.border_opa = p->border_w ? p->border_opa : LV_OPA_TRANSP;
     d.border_side = LV_BORDER_SIDE_FULL;
-    /* lv_obj_init_draw_rect_dsc()'s whole-node `opa`. */
-    if (p->opa < LV_OPA_MAX) {
-        d.bg_opa = LV_OPA_MIX2(d.bg_opa, p->opa);
-        d.border_opa = LV_OPA_MIX2(d.border_opa, p->opa);
+    /* lv_obj_init_draw_rect_dsc()'s whole-node `opa`, under its ancestors' (the layer's). */
+    lv_opa_t opa = layer->opa < LV_OPA_MAX ? LV_OPA_MIX2(p->opa, layer->opa) : p->opa;
+    if (opa < LV_OPA_MAX) {
+        d.bg_opa = LV_OPA_MIX2(d.bg_opa, opa);
+        d.border_opa = LV_OPA_MIX2(d.border_opa, opa);
     }
     lv_draw_rect(layer, &d, a);
 }
@@ -2731,7 +2732,7 @@ LUMILANG_HOT static void shape_draw(const shape_t *sh, lv_layer_t *layer, const 
         shape_draw_box(layer, &sh->paint, &a);
         return;
     }
-    lv_opa_t opa = sh->paint.opa;   /* the class's `opacity`, on fill and stroke alike (#1658) */
+    lv_opa_t opa = layer->opa < LV_OPA_MAX ? LV_OPA_MIX2(sh->paint.opa, layer->opa) : sh->paint.opa;   /* the class's `opacity` on fill and stroke alike (#1658), under its ancestors' */
     if (sh->ld->closed) line_fill(sh->ld, layer, &a, NULL, opa, snap);
     if (sh->ld->stroke) line_draw_segments(sh->ld, layer, &a, line_track_color(sh->ld), opa, 1, NULL);
 }

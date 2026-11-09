@@ -12,9 +12,6 @@
       "shadow-color": "#1c2433"
     }
   },
-  "use": {
-    "std": "std@2"
-  },
   "root": {
     "type": "row",
     "width": "fill",
@@ -22,9 +19,7 @@
     "columns": 3,
     "gap": 4,
     "padding": 4,
-    "style": {
-      "background-color": "#cfd3dc"
-    },
+    "style": { "background-color": "#cfd3dc" },
     "children": [
       {
         "type": "box",
@@ -44,10 +39,7 @@
             },
             "width": 34,
             "height": 34,
-            "at": [
-              50,
-              50
-            ]
+            "at": [50, 50]
           }
         ]
       },
@@ -70,10 +62,7 @@
             },
             "width": 34,
             "height": 34,
-            "at": [
-              50,
-              50
-            ]
+            "at": [50, 50]
           }
         ]
       },
@@ -95,10 +84,7 @@
             },
             "width": 46,
             "height": 18,
-            "at": [
-              50,
-              50
-            ]
+            "at": [50, 50]
           }
         ]
       },
@@ -107,10 +93,7 @@
         "id": "tile_glow",
         "width": "fill",
         "height": "fill",
-        "style": {
-          "background-color": "#151822",
-          "border-radius": 6
-        },
+        "style": { "background-color": "#151822", "border-radius": 6 },
         "children": [
           {
             "type": "box",
@@ -124,10 +107,7 @@
             },
             "width": 24,
             "height": 24,
-            "at": [
-              50,
-              50
-            ]
+            "at": [50, 50]
           }
         ]
       },
@@ -149,10 +129,7 @@
             },
             "width": 34,
             "height": 34,
-            "at": [
-              50,
-              50
-            ]
+            "at": [50, 50]
           }
         ]
       },
@@ -175,10 +152,7 @@
             "text": "OK",
             "width": 44,
             "height": 24,
-            "at": [
-              50,
-              50
-            ]
+            "at": [50, 50]
           }
         ]
       },
@@ -193,20 +167,8 @@
             "class": "stroke",
             "width": 48,
             "height": 48,
-            "points": [
-              [
-                8,
-                78
-              ],
-              [
-                92,
-                22
-              ]
-            ],
-            "at": [
-              50,
-              50
-            ]
+            "points": [[8, 78], [92, 22]],
+            "at": [50, 50]
           }
         ]
       },
@@ -217,17 +179,12 @@
         "height": "fill",
         "children": [
           {
-            "type": "std.hand",
-            "id": "hand1",
+            "type": "line",
+            "class": "stroke",
             "width": 56,
             "height": 56,
-            "at": [
-              50,
-              50
-            ],
-            "length": 44,
-            "value": 60,
-            "class": "stroke"
+            "needle": { "length": 44, "value": 60 },
+            "at": [50, 50]
           }
         ]
       },
@@ -241,10 +198,7 @@
             "type": "shapes",
             "width": 64,
             "height": 64,
-            "at": [
-              50,
-              50
-            ],
+            "at": [50, 50],
             "children": [
               {
                 "type": "polygon",
@@ -259,28 +213,7 @@
                 "width": "100%",
                 "height": "100%",
                 "rotate": 40,
-                "points": [
-                  [
-                    56,
-                    72
-                  ],
-                  [
-                    57,
-                    46
-                  ],
-                  [
-                    50,
-                    8
-                  ],
-                  [
-                    43,
-                    46
-                  ],
-                  [
-                    44,
-                    72
-                  ]
-                ]
+                "points": [[56, 72], [57, 46], [50, 8], [43, 46], [44, 72]]
               }
             ]
           }

@@ -1,15 +1,7 @@
 {
   "lumilang": 1,
   "id": "scale_repeat",
-  "classes": {
-    "number": {
-      "font": "caption",
-      "color": "fg"
-    }
-  },
-  "use": {
-    "std": "std@2"
-  },
+  "classes": { "number": { "font": "caption", "color": "fg" } },
   "root": {
     "type": "col",
     "width": "fill",
@@ -39,20 +31,8 @@
                     "children": [
                       {
                         "type": "line",
-                        "style": {
-                          "stroke-color": "muted",
-                          "stroke-width": "0.3mm"
-                        },
-                        "points": [
-                          [
-                            50,
-                            0
-                          ],
-                          [
-                            50,
-                            4
-                          ]
-                        ],
+                        "style": { "stroke-color": "muted", "stroke-width": "0.3mm" },
+                        "points": [[50, 0], [50, 4]],
                         "rotate": "{(k * 11 + i) * 6.75 - 135}",
                         "hidden": "{((k * 11 + i) > 40) + ((k * 11 + i) % 5 == 0)}"
                       }
@@ -66,20 +46,8 @@
                 "children": [
                   {
                     "type": "line",
-                    "style": {
-                      "stroke-color": "fg",
-                      "stroke-width": "0.4mm"
-                    },
-                    "points": [
-                      [
-                        50,
-                        0
-                      ],
-                      [
-                        50,
-                        7
-                      ]
-                    ],
+                    "style": { "stroke-color": "fg", "stroke-width": "0.4mm" },
+                    "points": [[50, 0], [50, 7]],
                     "rotate": "{i * 33.75 - 135}"
                   }
                 ]
@@ -88,115 +56,76 @@
                 "type": "label",
                 "class": "number",
                 "text": "0",
-                "at": {
-                  "radius": 33,
-                  "angle": 135
-                }
+                "at": { "radius": 33, "angle": 135 }
               },
               {
                 "type": "label",
                 "class": "number",
                 "text": "10",
-                "at": {
-                  "radius": 33,
-                  "angle": 168.75
-                }
+                "at": { "radius": 33, "angle": 168.75 }
               },
               {
                 "type": "label",
                 "class": "number",
                 "text": "20",
-                "at": {
-                  "radius": 33,
-                  "angle": 202.5
-                }
+                "at": { "radius": 33, "angle": 202.5 }
               },
               {
                 "type": "label",
                 "class": "number",
                 "text": "30",
-                "at": {
-                  "radius": 33,
-                  "angle": 236.25
-                }
+                "at": { "radius": 33, "angle": 236.25 }
               },
               {
                 "type": "label",
                 "class": "number",
                 "text": "40",
-                "at": {
-                  "radius": 33,
-                  "angle": 270
-                }
+                "at": { "radius": 33, "angle": 270 }
               },
               {
                 "type": "label",
                 "class": "number",
                 "text": "50",
-                "at": {
-                  "radius": 33,
-                  "angle": 303.75
-                }
+                "at": { "radius": 33, "angle": 303.75 }
               },
               {
                 "type": "label",
                 "class": "number",
                 "text": "60",
-                "at": {
-                  "radius": 33,
-                  "angle": 337.5
-                }
+                "at": { "radius": 33, "angle": 337.5 }
               },
               {
                 "type": "label",
                 "class": "number",
                 "text": "70",
-                "at": {
-                  "radius": 33,
-                  "angle": 11.25
-                }
+                "at": { "radius": 33, "angle": 11.25 }
               },
               {
                 "type": "label",
                 "class": "number",
                 "text": "80",
-                "at": {
-                  "radius": 33,
-                  "angle": 45
-                }
+                "at": { "radius": 33, "angle": 45 }
               }
             ]
           },
           {
-            "type": "std.hand",
-            "id": "hand1",
+            "type": "line",
+            "style": { "stroke-color": "accent", "stroke-width": "0.6mm" },
             "width": "100%",
             "height": "100%",
-            "length": 40,
-            "from": 135,
-            "to": 45,
-            "value": "{speed}",
-            "min": 0,
-            "max": 80,
-            "style": {
-              "stroke-color": "accent",
-              "stroke-width": "0.6mm"
+            "needle": {
+              "value": { "$": "speed", "min": 0, "max": 80 },
+              "length": 40,
+              "from": 135,
+              "to": 45
             }
           }
         ]
       },
       {
         "type": "label",
-        "style": {
-          "font": "title",
-          "color": "fg"
-        },
-        "text": {
-          "$": "speed",
-          "step": 1,
-          "min": 0,
-          "max": 80
-        }
+        "style": { "font": "title", "color": "fg" },
+        "text": { "$": "speed", "step": 1, "min": 0, "max": 80 }
       }
     ]
   }

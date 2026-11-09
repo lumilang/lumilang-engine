@@ -106,9 +106,6 @@ LUMIM_CALL int32_t fx_sin_deg(int32_t d)   // namecheck: ok the name the dial, s
     return d <= 180 ? sine : -sine;
 }
 
-/* `radius` x sin(`d` degrees), d whole in 0..360, truncated toward zero: a dial tick or needle end's offset. */
-LUMIM_FN int32_t fixed_sine_offset(int32_t radius, int32_t d) { return radius * fx_sin_deg(d) / 32768; }
-
 /* sin of `steps` 1/4096 degrees (0 <= steps < FX_TURN) x 2^27, interpolated between whole degrees: exact, no rounding. */
 LUMIM_FN int32_t fixed_sine_q27(int32_t steps)
 {

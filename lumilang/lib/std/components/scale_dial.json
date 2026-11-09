@@ -22,8 +22,8 @@
     "into": "{min(sw, 2) / 2}",
     "jo": "{outer ? -into : into - sw}",
     "je": "{outer ? 0 : -sw}",
-    "cM": "{outer ? max(tl - sw * 1.5, -into) : min(sw / 2 - sw - tl, into - sw)}",
-    "cm": "{outer ? max(ml - sw * 1.5, -into) : min(sw / 2 - sw - ml, into - sw)}",
+    "major_end": "{outer ? max(tl - sw * 1.5, -into) : min(sw / 2 - sw - tl, into - sw)}",
+    "minor_end": "{outer ? max(ml - sw * 1.5, -into) : min(sw / 2 - sw - ml, into - sw)}",
     "shown_major": "{outer ? tl > sw : tl > 0}",
     "shown_minor": "{outer ? ml > sw : ml > 0}",
     "part": "{wrap(to - from, 360) != 0}",
@@ -90,12 +90,12 @@
                 "hidden": "{k == ticks - 1 || k == 0 && part || !(k % major_every == 0 ? shown_major : shown_minor)}",
                 "points": [
                   [
-                    "{(floor(min(w, h) / 2) + (floor(min(w, h) / 2) + jo) * cos((wrap(from, 360) + k * st))) * 100 / w}",
-                    "{(floor(min(w, h) / 2) + (floor(min(w, h) / 2) + jo) * sin((wrap(from, 360) + k * st))) * 100 / h}"
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + jo) * cos((wrap(from, 360) + k * st))) * 100 / w}",
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + jo) * sin((wrap(from, 360) + k * st))) * 100 / h}"
                   ],
                   [
-                    "{(floor(min(w, h) / 2) + (floor(min(w, h) / 2) + (k % major_every == 0 ? cM : cm)) * cos((wrap(from, 360) + k * st))) * 100 / w}",
-                    "{(floor(min(w, h) / 2) + (floor(min(w, h) / 2) + (k % major_every == 0 ? cM : cm)) * sin((wrap(from, 360) + k * st))) * 100 / h}"
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + (k % major_every == 0 ? major_end : minor_end)) * cos((wrap(from, 360) + k * st))) * 100 / w}",
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + (k % major_every == 0 ? major_end : minor_end)) * sin((wrap(from, 360) + k * st))) * 100 / h}"
                   ]
                 ]
               },
@@ -142,12 +142,12 @@
             "hidden": "{!(part && shown_major)}",
             "points": [
               [
-                "{(floor(min(w, h) / 2) + (floor(min(w, h) / 2) + je) * cos(wrap(from, 360))) * 100 / w}",
-                "{(floor(min(w, h) / 2) + (floor(min(w, h) / 2) + je) * sin(wrap(from, 360))) * 100 / h}"
+                "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + je) * cos(wrap(from, 360))) * 100 / w}",
+                "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + je) * sin(wrap(from, 360))) * 100 / h}"
               ],
               [
-                "{(floor(min(w, h) / 2) + (floor(min(w, h) / 2) + cM) * cos(wrap(from, 360))) * 100 / w}",
-                "{(floor(min(w, h) / 2) + (floor(min(w, h) / 2) + cM) * sin(wrap(from, 360))) * 100 / h}"
+                "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + major_end) * cos(wrap(from, 360))) * 100 / w}",
+                "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + major_end) * sin(wrap(from, 360))) * 100 / h}"
               ]
             ]
           },
@@ -173,12 +173,12 @@
             "hidden": "{!(part && (ticks - 1) % major_every == 0 && shown_major)}",
             "points": [
               [
-                "{(floor(min(w, h) / 2) + (floor(min(w, h) / 2) + je) * cos((wrap(from, 360) + (ticks - 1) * st))) * 100 / w}",
-                "{(floor(min(w, h) / 2) + (floor(min(w, h) / 2) + je) * sin((wrap(from, 360) + (ticks - 1) * st))) * 100 / h}"
+                "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + je) * cos((wrap(from, 360) + (ticks - 1) * st))) * 100 / w}",
+                "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + je) * sin((wrap(from, 360) + (ticks - 1) * st))) * 100 / h}"
               ],
               [
-                "{(floor(min(w, h) / 2) + (floor(min(w, h) / 2) + cM) * cos((wrap(from, 360) + (ticks - 1) * st))) * 100 / w}",
-                "{(floor(min(w, h) / 2) + (floor(min(w, h) / 2) + cM) * sin((wrap(from, 360) + (ticks - 1) * st))) * 100 / h}"
+                "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + major_end) * cos((wrap(from, 360) + (ticks - 1) * st))) * 100 / w}",
+                "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + major_end) * sin((wrap(from, 360) + (ticks - 1) * st))) * 100 / h}"
               ]
             ]
           },
@@ -204,12 +204,12 @@
             "hidden": "{!(part && (ticks - 1) % major_every != 0 && shown_minor)}",
             "points": [
               [
-                "{(floor(min(w, h) / 2) + (floor(min(w, h) / 2) + je) * cos((wrap(from, 360) + (ticks - 1) * st))) * 100 / w}",
-                "{(floor(min(w, h) / 2) + (floor(min(w, h) / 2) + je) * sin((wrap(from, 360) + (ticks - 1) * st))) * 100 / h}"
+                "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + je) * cos((wrap(from, 360) + (ticks - 1) * st))) * 100 / w}",
+                "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + je) * sin((wrap(from, 360) + (ticks - 1) * st))) * 100 / h}"
               ],
               [
-                "{(floor(min(w, h) / 2) + (floor(min(w, h) / 2) + cm) * cos((wrap(from, 360) + (ticks - 1) * st))) * 100 / w}",
-                "{(floor(min(w, h) / 2) + (floor(min(w, h) / 2) + cm) * sin((wrap(from, 360) + (ticks - 1) * st))) * 100 / h}"
+                "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + minor_end) * cos((wrap(from, 360) + (ticks - 1) * st))) * 100 / w}",
+                "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + minor_end) * sin((wrap(from, 360) + (ticks - 1) * st))) * 100 / h}"
               ]
             ]
           }

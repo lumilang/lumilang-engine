@@ -33,7 +33,9 @@ from pixelrun import FAILS, fail, sendable
 from displaysim import read_png
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lumilangvalues import calc, read  # noqa: E402
+import libdoc  # noqa: E402
 
 CARRIER = "clock-face"
 SIZE = "320x240"
@@ -58,6 +60,7 @@ def render(tmp, name, document, state=None, again=None, extra=()):
     """The framebuffer's digest; `again` is a second state, patched in; `extra`, more harness flags."""
     src = tmp / f"{name}.lumi.json"
     src.write_text(json.dumps(document, indent=1))
+    src.write_text(libdoc.resolved_text(src))   # a `ticks` or `needle` reaches the panel lowered to its std instance
     args = ["--doc", str(src), "--png", str(tmp / name), "--no-tree", *extra]
     if state is not None:
         args += ["--state", json.dumps(state)]

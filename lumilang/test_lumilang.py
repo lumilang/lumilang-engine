@@ -64,6 +64,10 @@ import libdoc  # noqa: E402
 
 # Style keys the checker's schema takes ahead of the renderer: fill-glow-at is read by the lights change (lumilang-tools #303 charges it first). Drop each as lumilang.c reads it.
 STYLE_PENDING = {"fill-glow-at"}
+# Node properties and style keys lumilanglib lowers before a document reaches the panel (lumilang-tools lower.js): a `scale`
+# and a `line`'s `ticks` and `needle` become std library instances, so the renderer never reads them. @req UI-31
+LOWERED = {"scale-mode", "scale-labels", "scale-ticks", "scale-major-every", "from", "to", "ticks", "needle"}
+STYLE_LOWERED = {"scale-color", "scale-width", "scale-tick-length"}
 
 def node(*args):
     """Runs node in lumilang/ and returns (exit status, stdout+stderr)."""
@@ -246,9 +250,11 @@ def test_schema_matches_renderer(fail):
     style = set(defs["style"]["properties"])
 
     reads, known = renderer_node_props(src)
-    for k in sorted(node - reads - set(PENDING)):
+    for k in sorted(node - reads - set(PENDING) - LOWERED):
         fail(f"schema accepts node property '{k}' and lumilang.c never reads it "
              f"- the `wrap` failure again")
+    for k in sorted(LOWERED & reads):
+        fail(f"lumilang.c reads '{k}' now: drop it from lumilang/test_lumilang.py LOWERED")
     for k in sorted(set(PENDING) & reads):
         fail(f"lumilang.c reads '{k}' now: drop it from tools/kindkeys.py PENDING")
     for k in sorted(set(PENDING) - node):
@@ -256,7 +262,7 @@ def test_schema_matches_renderer(fail):
     for k in sorted(reads - node - shape_child_property_union(defs)):
         fail(f"lumilang.c reads node property '{k}' and the schema refuses it: "
              f"a feature nobody can use")
-    for k in sorted(node - known):
+    for k in sorted(node - known - LOWERED):
         fail(f"'{k}' is in the schema and not in lumilang.c's KNOWN_KINDS, so a "
              f"document using it is counted as ignored_props")
     for k in sorted(patch - node):
@@ -270,7 +276,7 @@ def test_schema_matches_renderer(fail):
     # Three kinds of class key: what becomes an lv_style_t, what the layout
     # reads, and what only the build context carries (STYLE_CTX_ID).
     carried = paint | layout | renderer_table(src, "STYLE_CTX_ID") | {"when"}
-    for k in sorted(style - carried - STYLE_PENDING):
+    for k in sorted(style - carried - STYLE_PENDING - STYLE_LOWERED):
         fail(f"schema accepts style key '{k}' and lumilang.c never reads it")
     for k in sorted(carried - style):
         fail(f"lumilang.c reads style key '{k}' and the schema refuses it")

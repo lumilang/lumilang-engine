@@ -2,40 +2,22 @@
   "lumilang": 1,
   "id": "atelier_thermostat",
   "classes": {
-    "num": {
-      "font": "label",
-      "color": "#ece8df",
-      "text-align": "center"
-    },
-    "cap": {
-      "font": "caption",
-      "color": "#b0b4ba",
-      "text-align": "center"
-    },
-    "ring": {
-      "border-radius": "60mm"
-    }
-  },
-  "use": {
-    "std": "std@2"
+    "num": { "font": "label", "color": "#ece8df", "text-align": "center" },
+    "cap": { "font": "caption", "color": "#b0b4ba", "text-align": "center" },
+    "ring": { "border-radius": "60mm" }
   },
   "root": {
     "type": "box",
     "width": "fill",
     "height": "fill",
-    "style": {
-      "background-color": "#111315"
-    },
+    "style": { "background-color": "#111315" },
     "children": [
       {
         "type": "shapes",
         "id": "case",
         "width": "100%",
         "height": "100%",
-        "at": [
-          50,
-          50
-        ],
+        "at": [50, 50],
         "children": [
           {
             "type": "box",
@@ -62,9 +44,7 @@
             "class": "ring",
             "width": "95%",
             "height": "95%",
-            "style": {
-              "background-color": "#08090a"
-            }
+            "style": { "background-color": "#08090a" }
           },
           {
             "type": "box",
@@ -88,25 +68,9 @@
                 "children": [
                   {
                     "type": "polygon",
-                    "points": [
-                      [
-                        50,
-                        50
-                      ],
-                      [
-                        49.4,
-                        3.4
-                      ],
-                      [
-                        50.6,
-                        3.4
-                      ]
-                    ],
+                    "points": [[50, 50], [49.4, 3.4], [50.6, 3.4]],
                     "rotate": "{(k * 16 + i) * 11.25}",
-                    "style": {
-                      "fill-color": "#ffffff",
-                      "opacity": 3
-                    }
+                    "style": { "fill-color": "#ffffff", "opacity": 3 }
                   }
                 ]
               }
@@ -117,82 +81,40 @@
             "class": "ring",
             "width": "94%",
             "height": "94%",
-            "style": {
-              "border-color": "#000000",
-              "border-width": "1.2mm",
-              "opacity": 30
-            }
+            "style": { "border-color": "#000000", "border-width": "1.2mm", "opacity": 30 }
           },
           {
             "type": "box",
             "class": "ring",
             "width": "94%",
             "height": "94%",
-            "style": {
-              "border-color": "#000000",
-              "border-width": "0.6mm",
-              "opacity": 35
-            }
+            "style": { "border-color": "#000000", "border-width": "0.6mm", "opacity": 35 }
           },
           {
             "type": "polygon",
-            "points": [
-              [
-                9,
-                40
-              ],
-              [
-                22,
-                18
-              ],
-              [
-                42,
-                7
-              ],
-              [
-                64,
-                7
-              ],
-              [
-                40,
-                16
-              ],
-              [
-                24,
-                30
-              ],
-              [
-                12,
-                52
-              ]
-            ],
-            "style": {
-              "fill-color": "#ffffff",
-              "opacity": 7
-            }
+            "points": [[9, 40], [22, 18], [42, 7], [64, 7], [40, 16], [24, 30], [12, 52]],
+            "style": { "fill-color": "#ffffff", "opacity": 7 }
           }
         ]
       },
       {
-        "type": "std.scale_dial",
+        "type": "scale",
         "id": "knurl",
         "width": "100%",
         "height": "100%",
-        "at": [
-          50,
-          50
-        ],
-        "labels": 0,
-        "ticks": 121,
-        "major_every": 1,
+        "at": [50, 50],
+        "scale-mode": "round-inner",
         "min": 0,
         "max": 120,
+        "scale-ticks": 121,
+        "scale-major-every": 1,
+        "scale-labels": false,
         "from": 270,
         "to": 270,
-        "tint": "#000000",
-        "stroke": 1,
-        "tick_length": "{0.5mm}",
         "style": {
+          "scale-color": "#000000",
+          "scale-width": 1,
+          "scale-tick-length": "0.5mm",
           "opacity": 40
         }
       },
@@ -201,15 +123,8 @@
         "id": "demand",
         "width": "88%",
         "height": "88%",
-        "at": [
-          50,
-          50
-        ],
-        "value": {
-          "$": "sp",
-          "min": 10,
-          "max": 30
-        },
+        "at": [50, 50],
+        "value": { "$": "sp", "min": 10, "max": 30 },
         "style": {
           "arc-color": "#7a3418",
           "track-color": "#000000",
@@ -220,176 +135,83 @@
         }
       },
       {
-        "type": "std.scale_dial",
+        "type": "scale",
         "id": "minor",
         "width": "83%",
         "height": "83%",
-        "at": [
-          50,
-          50
-        ],
-        "labels": 0,
-        "ticks": 41,
-        "major_every": 2,
+        "at": [50, 50],
+        "scale-mode": "round-inner",
         "min": 10,
         "max": 30,
+        "scale-ticks": 41,
+        "scale-major-every": 2,
+        "scale-labels": false,
         "from": 135,
         "to": 45,
-        "tint": "#8b9097",
-        "stroke": 1,
-        "tick_length": 6
+        "style": { "scale-color": "#8b9097", "scale-width": 1, "scale-tick-length": 6 }
       },
       {
-        "type": "std.ticks",
+        "type": "line",
         "id": "bat_sh",
         "width": "100%",
         "height": "100%",
-        "at": [
-          50.6,
-          51
-        ],
-        "count": 11,
-        "from": 135,
-        "to": 45,
-        "inner": 37.5,
-        "outer": 41.6,
-        "style": {
-          "stroke-color": "#000000",
-          "stroke-width": 3,
-          "opacity": 45
-        }
+        "at": [50.6, 51],
+        "ticks": { "count": 11, "from": 135, "to": 45, "inner": 37.5, "outer": 41.6 },
+        "style": { "stroke-color": "#000000", "stroke-width": 3, "opacity": 45 }
       },
       {
-        "type": "std.ticks",
+        "type": "line",
         "id": "bat",
         "width": "100%",
         "height": "100%",
-        "at": [
-          50,
-          50
-        ],
-        "count": 11,
-        "from": 135,
-        "to": 45,
-        "inner": 37.5,
-        "outer": 41.6,
-        "style": {
-          "stroke-color": "#f4f1ea",
-          "stroke-width": 3
-        }
+        "at": [50, 50],
+        "ticks": { "count": 11, "from": 135, "to": 45, "inner": 37.5, "outer": 41.6 },
+        "style": { "stroke-color": "#f4f1ea", "stroke-width": 3 }
       },
       {
-        "type": "std.hand",
+        "type": "line",
         "id": "lance_sh",
         "width": "100%",
         "height": "100%",
-        "at": [
-          50.7,
-          51.1
-        ],
-        "length": 43,
-        "from": 135,
-        "to": 45,
-        "value": "{sp}",
-        "min": 10,
-        "max": 30,
-        "style": {
-          "stroke-color": "#000000",
-          "stroke-width": 5,
-          "opacity": 40
-        }
+        "at": [50.7, 51.1],
+        "needle": {
+          "value": { "$": "sp", "min": 10, "max": 30 },
+          "length": 43,
+          "from": 135,
+          "to": 45
+        },
+        "style": { "stroke-color": "#000000", "stroke-width": 5, "opacity": 40 }
       },
       {
-        "type": "std.hand",
+        "type": "line",
         "id": "lance",
         "width": "100%",
         "height": "100%",
-        "at": [
-          50,
-          50
-        ],
-        "length": 43,
-        "from": 135,
-        "to": 45,
-        "value": "{sp}",
-        "min": 10,
-        "max": 30,
-        "style": {
-          "stroke-color": "#ff6a2b",
-          "stroke-width": 5
-        }
-      },
-      {
-        "type": "label",
-        "class": "num",
-        "at": {
-          "radius": 33.5,
-          "angle": 45
+        "at": [50, 50],
+        "needle": {
+          "value": { "$": "sp", "min": 10, "max": 30 },
+          "length": 43,
+          "from": 135,
+          "to": 45
         },
-        "text": "30"
+        "style": { "stroke-color": "#ff6a2b", "stroke-width": 5 }
       },
-      {
-        "type": "label",
-        "class": "num",
-        "at": {
-          "radius": 33.5,
-          "angle": 351
-        },
-        "text": "26"
-      },
-      {
-        "type": "label",
-        "class": "num",
-        "at": {
-          "radius": 33.5,
-          "angle": 297
-        },
-        "text": "22"
-      },
-      {
-        "type": "label",
-        "class": "num",
-        "at": {
-          "radius": 33.5,
-          "angle": 243
-        },
-        "text": "18"
-      },
-      {
-        "type": "label",
-        "class": "num",
-        "at": {
-          "radius": 33.5,
-          "angle": 189
-        },
-        "text": "14"
-      },
-      {
-        "type": "label",
-        "class": "num",
-        "at": {
-          "radius": 33.5,
-          "angle": 135
-        },
-        "text": "10"
-      },
+      { "type": "label", "class": "num", "at": { "radius": 33.5, "angle": 45 }, "text": "30" },
+      { "type": "label", "class": "num", "at": { "radius": 33.5, "angle": 351 }, "text": "26" },
+      { "type": "label", "class": "num", "at": { "radius": 33.5, "angle": 297 }, "text": "22" },
+      { "type": "label", "class": "num", "at": { "radius": 33.5, "angle": 243 }, "text": "18" },
+      { "type": "label", "class": "num", "at": { "radius": 33.5, "angle": 189 }, "text": "14" },
+      { "type": "label", "class": "num", "at": { "radius": 33.5, "angle": 135 }, "text": "10" },
       {
         "type": "box",
         "id": "dial",
         "width": "100%",
         "height": "100%",
-        "at": [
-          50,
-          50
-        ],
+        "at": [50, 50],
         "drag": {
           "mode": "relative",
           "slop": "1mm",
-          "zone": {
-            "ring": {
-              "inner": "5mm"
-            }
-          },
+          "zone": { "ring": { "inner": "5mm" } },
           "angle": {
             "set": "sp",
             "min": 10,
@@ -399,47 +221,30 @@
             "max-angle": 45
           }
         },
-        "on": {
-          "drag-end": "climate.setpoint"
-        }
+        "on": { "drag-end": "climate.setpoint" }
       },
       {
         "type": "box",
         "id": "now_pip",
         "width": "0.9mm",
         "height": "0.9mm",
-        "at": {
-          "radius": 46.6,
-          "angle": "{135 + clamp(cur - 10, 0, 20) * 13.5}"
-        },
-        "style": {
-          "background-color": "#ece8df",
-          "border-radius": "60mm"
-        }
+        "at": { "radius": 46.6, "angle": "{135 + clamp(cur - 10, 0, 20) * 13.5}" },
+        "style": { "background-color": "#ece8df", "border-radius": "60mm" }
       },
       {
         "type": "shapes",
         "id": "dome",
         "width": "100%",
         "height": "100%",
-        "at": [
-          50,
-          50
-        ],
+        "at": [50, 50],
         "children": [
           {
             "type": "box",
             "class": "ring",
             "width": "39%",
             "height": "39%",
-            "at": [
-              50.4,
-              51.6
-            ],
-            "style": {
-              "background-color": "#000000",
-              "opacity": 45
-            }
+            "at": [50.4, 51.6],
+            "style": { "background-color": "#000000", "opacity": 45 }
           },
           {
             "type": "box",
@@ -472,11 +277,7 @@
                 "class": "ring",
                 "width": "{(34 - i * 4) * 1%}",
                 "height": "{(34 - i * 4) * 1%}",
-                "style": {
-                  "border-color": "#ece8df",
-                  "border-width": 1,
-                  "opacity": 5
-                }
+                "style": { "border-color": "#ece8df", "border-width": 1, "opacity": 5 }
               }
             ]
           }
@@ -487,74 +288,32 @@
         "id": "hero",
         "width": "36%",
         "height": "36%",
-        "at": [
-          50,
-          50
-        ],
+        "at": [50, 50],
         "align": "center",
         "justify": "center",
         "gap": 0,
-        "on": {
-          "tap": {
-            "set": {
-              "mode": "{1 - mode}"
-            },
-            "emit": "climate.mode"
-          }
-        },
+        "on": { "tap": { "set": { "mode": "{1 - mode}" }, "emit": "climate.mode" } },
         "style": {
           "border-radius": "60mm",
-          "while": [
-            {
-              "state": "pressed",
-              "background-color": "#2b2e33"
-            }
-          ]
+          "while": [{ "state": "pressed", "background-color": "#2b2e33" }]
         },
         "children": [
           {
             "type": "label",
             "id": "mode_txt",
-            "style": {
-              "font": "caption",
-              "color": "#ff9a6b",
-              "text-align": "center"
-            },
+            "style": { "font": "caption", "color": "#ff9a6b", "text-align": "center" },
             "text": "{mode == 1 ? 'ECO' : 'HEATING'}"
           },
           {
             "type": "label",
             "id": "sp_txt",
-            "style": {
-              "font": "numeral",
-              "color": "#ece8df",
-              "text-align": "center"
-            },
-            "text": {
-              "$": "sp",
-              "min": 10,
-              "max": 30,
-              "step": 0.5
-            }
+            "style": { "font": "numeral", "color": "#ece8df", "text-align": "center" },
+            "text": { "$": "sp", "min": 10, "max": 30, "step": 0.5 }
           },
-          {
-            "type": "label",
-            "id": "cur_txt",
-            "class": "cap",
-            "text": "{cur_txt}"
-          }
+          { "type": "label", "id": "cur_txt", "class": "cap", "text": "{cur_txt}" }
         ]
       },
-      {
-        "type": "label",
-        "id": "room",
-        "at": [
-          50,
-          90
-        ],
-        "class": "cap",
-        "text": "LIVING ROOM"
-      }
+      { "type": "label", "id": "room", "at": [50, 90], "class": "cap", "text": "LIVING ROOM" }
     ]
   }
 }

@@ -1,16 +1,7 @@
 {
   "lumilang": 1,
   "id": "line_opacity",
-  "classes": {
-    "grid": {
-      "stroke-color": "fg",
-      "stroke-width": 1,
-      "opacity": 25
-    }
-  },
-  "use": {
-    "std": "std@2"
-  },
+  "classes": { "grid": { "stroke-color": "fg", "stroke-width": 1, "opacity": 25 } },
   "root": {
     "type": "col",
     "width": "fill",
@@ -22,10 +13,7 @@
         "type": "label",
         "id": "heading",
         "text": "Line opacity",
-        "style": {
-          "font": "title",
-          "color": "fg"
-        }
+        "style": { "font": "title", "color": "fg" }
       },
       {
         "type": "row",
@@ -38,90 +26,51 @@
             "id": "dial",
             "width": 150,
             "height": 150,
-            "style": {
-              "background-color": "surface-1",
-              "border-radius": 75
-            },
+            "style": { "background-color": "surface-1", "border-radius": 75 },
             "children": [
               {
-                "type": "std.ticks",
-                "id": "ticks1",
+                "type": "line",
                 "width": "100%",
                 "height": "100%",
-                "at": [
-                  50.6,
-                  51
-                ],
-                "count": 11,
-                "from": 135,
-                "to": 45,
-                "inner": 38,
-                "outer": 46,
-                "style": {
-                  "stroke-color": "bg",
-                  "stroke-width": 3,
-                  "opacity": 45
-                }
+                "at": [50.6, 51],
+                "ticks": { "from": 135, "to": 45, "count": 11, "inner": 38, "outer": 46 },
+                "style": { "stroke-color": "bg", "stroke-width": 3, "opacity": 45 }
               },
               {
-                "type": "std.ticks",
-                "id": "ticks2",
+                "type": "line",
                 "width": "100%",
                 "height": "100%",
-                "at": [
-                  50,
-                  50
-                ],
-                "count": 11,
-                "from": 135,
-                "to": 45,
-                "inner": 38,
-                "outer": 46,
-                "style": {
-                  "stroke-color": "fg",
-                  "stroke-width": 3
-                }
+                "at": [50, 50],
+                "ticks": { "from": 135, "to": 45, "count": 11, "inner": 38, "outer": 46 },
+                "style": { "stroke-color": "fg", "stroke-width": 3 }
               },
               {
-                "type": "std.hand",
+                "type": "line",
                 "id": "ghost",
                 "width": "100%",
                 "height": "100%",
-                "at": [
-                  50,
-                  50
-                ],
-                "length": 34,
-                "from": 135,
-                "to": 45,
-                "value": "{previous}",
-                "min": 0,
-                "max": 100,
-                "style": {
-                  "stroke-color": "accent",
-                  "stroke-width": 5,
-                  "opacity": 30
-                }
+                "at": [50, 50],
+                "needle": {
+                  "from": 135,
+                  "to": 45,
+                  "value": { "$": "previous", "min": 0, "max": 100 },
+                  "length": 34
+                },
+                "style": { "stroke-color": "accent", "stroke-width": 5, "opacity": 30 }
               },
               {
-                "type": "std.hand",
+                "type": "line",
                 "id": "hand",
                 "width": "100%",
                 "height": "100%",
-                "at": [
-                  50,
-                  50
-                ],
-                "length": 34,
-                "from": 135,
-                "to": 45,
-                "value": "{reading}",
-                "min": 0,
-                "max": 100,
-                "style": {
-                  "stroke-color": "accent",
-                  "stroke-width": 5
-                }
+                "at": [50, 50],
+                "needle": {
+                  "from": 135,
+                  "to": 45,
+                  "value": { "$": "reading", "min": 0, "max": 100 },
+                  "length": 34
+                },
+                "style": { "stroke-color": "accent", "stroke-width": 5 }
               }
             ]
           },
@@ -136,110 +85,40 @@
                 "id": "chart",
                 "width": "fill",
                 "height": "fill",
-                "style": {
-                  "background-color": "surface-1",
-                  "border-radius": "1mm"
-                },
+                "style": { "background-color": "surface-1", "border-radius": "1mm" },
                 "children": [
                   {
                     "type": "line",
                     "width": "100%",
                     "height": "100%",
                     "class": "grid",
-                    "at": [
-                      50,
-                      50
-                    ],
-                    "points": [
-                      [
-                        0,
-                        25
-                      ],
-                      [
-                        100,
-                        25
-                      ]
-                    ]
+                    "at": [50, 50],
+                    "points": [[0, 25], [100, 25]]
                   },
                   {
                     "type": "line",
                     "width": "100%",
                     "height": "100%",
                     "class": "grid",
-                    "at": [
-                      50,
-                      50
-                    ],
-                    "points": [
-                      [
-                        0,
-                        50
-                      ],
-                      [
-                        100,
-                        50
-                      ]
-                    ]
+                    "at": [50, 50],
+                    "points": [[0, 50], [100, 50]]
                   },
                   {
                     "type": "line",
                     "width": "100%",
                     "height": "100%",
                     "class": "grid",
-                    "at": [
-                      50,
-                      50
-                    ],
-                    "points": [
-                      [
-                        0,
-                        75
-                      ],
-                      [
-                        100,
-                        75
-                      ]
-                    ]
+                    "at": [50, 50],
+                    "points": [[0, 75], [100, 75]]
                   },
                   {
                     "type": "line",
                     "id": "history",
                     "width": "100%",
                     "height": "100%",
-                    "at": [
-                      50,
-                      50
-                    ],
-                    "style": {
-                      "stroke-color": "accent",
-                      "stroke-width": 2
-                    },
-                    "points": [
-                      [
-                        0,
-                        70
-                      ],
-                      [
-                        20,
-                        55
-                      ],
-                      [
-                        40,
-                        62
-                      ],
-                      [
-                        60,
-                        35
-                      ],
-                      [
-                        80,
-                        42
-                      ],
-                      [
-                        100,
-                        20
-                      ]
-                    ]
+                    "at": [50, 50],
+                    "style": { "stroke-color": "accent", "stroke-width": 2 },
+                    "points": [[0, 70], [20, 55], [40, 62], [60, 35], [80, 42], [100, 20]]
                   }
                 ]
               },
@@ -248,29 +127,12 @@
                 "id": "feed",
                 "width": "fill",
                 "height": 12,
-                "style": {
-                  "stroke-color": "ok",
-                  "stroke-width": 4,
-                  "opacity": 60
-                },
-                "points": [
-                  [
-                    0,
-                    50
-                  ],
-                  [
-                    100,
-                    50
-                  ]
-                ],
+                "style": { "stroke-color": "ok", "stroke-width": 4, "opacity": 60 },
+                "points": [[0, 50], [100, 50]],
                 "motion": {
                   "kind": "flow",
                   "count": 3,
-                  "value": {
-                    "$": "power",
-                    "min": 0,
-                    "max": 100
-                  }
+                  "value": { "$": "power", "min": 0, "max": 100 }
                 }
               }
             ]

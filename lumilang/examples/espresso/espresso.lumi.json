@@ -12,28 +12,10 @@
       "height": "9mm",
       "gap": "1.5mm",
       "align": "center",
-      "when": {
-        "regular": {
-          "height": "16mm"
-        },
-        "wide": {
-          "height": "26mm"
-        }
-      }
+      "when": { "regular": { "height": "16mm" }, "wide": { "height": "26mm" } }
     },
-    "cap": {
-      "color": "fg",
-      "font": "caption"
-    },
-    "num": {
-      "color": "fg",
-      "font": "title",
-      "when": {
-        "compact": {
-          "font": "label"
-        }
-      }
-    },
+    "cap": { "color": "fg", "font": "caption" },
+    "num": { "color": "fg", "font": "title", "when": { "compact": { "font": "label" } } },
     "pill": {
       "background-color": "surface-2",
       "color": "fg",
@@ -41,22 +23,13 @@
       "padding": "1.2mm",
       "font": "caption"
     },
-    "pill_on": {
-      "background-color": "accent",
-      "color": "on-accent"
-    },
+    "pill_on": { "background-color": "accent", "color": "on-accent" },
     "gauge": {
       "width": "5mm",
       "height": "5mm",
       "when": {
-        "regular": {
-          "width": "11mm",
-          "height": "11mm"
-        },
-        "wide": {
-          "width": "22mm",
-          "height": "22mm"
-        }
+        "regular": { "width": "11mm", "height": "11mm" },
+        "wide": { "width": "22mm", "height": "22mm" }
       }
     },
     "brew": {
@@ -66,15 +39,8 @@
       "font": "title",
       "width": "fill",
       "height": "10mm",
-      "when": {
-        "round": {
-          "height": "7mm"
-        }
-      }
+      "when": { "round": { "height": "7mm" } }
     }
-  },
-  "use": {
-    "std": "std@2"
   },
   "root": {
     "type": "col",
@@ -84,39 +50,17 @@
       "padding": "2mm",
       "gap": "1.5mm",
       "route-gap": "1.5mm",
-      "when": {
-        "round": {
-          "padding": "3.4mm"
-        }
-      }
+      "when": { "round": { "padding": "3.4mm" } }
     },
     "children": [
       {
         "type": "line",
         "id": "pour",
-        "style": {
-          "stroke-color": "cool",
-          "stroke-width": "1.2mm"
-        },
+        "style": { "stroke-color": "cool", "stroke-width": "1.2mm" },
         "hidden": "{brewing == 0}",
-        "when": {
-          "round": {
-            "hidden": true
-          }
-        },
-        "route": {
-          "from": "tank_bar.s",
-          "to": "shot.w"
-        },
-        "motion": {
-          "kind": "flow",
-          "count": 3,
-          "value": {
-            "$": "pump_mlps",
-            "min": 0,
-            "max": 5
-          }
-        }
+        "when": { "round": { "hidden": true } },
+        "route": { "from": "tank_bar.s", "to": "shot.w" },
+        "motion": { "kind": "flow", "count": 3, "value": { "$": "pump_mlps", "min": 0, "max": 5 } }
       },
       {
         "type": "row",
@@ -128,24 +72,13 @@
             "type": "col",
             "grow": 1,
             "gap": "1.5mm",
-            "when": {
-              "round": {
-                "hidden": true
-              }
-            },
+            "when": { "round": { "hidden": true } },
             "align": "start",
             "children": [
               {
                 "type": "row",
-                "class": [
-                  "card",
-                  "gaugecard"
-                ],
-                "when": {
-                  "round": {
-                    "hidden": true
-                  }
-                },
+                "class": ["card", "gaugecard"],
+                "when": { "round": { "hidden": true } },
                 "children": [
                   {
                     "type": "arc",
@@ -159,19 +92,11 @@
                       "from": 135,
                       "to": 45,
                       "when": {
-                        "compact": {
-                          "arc-width": "1.2mm"
-                        },
-                        "wide": {
-                          "arc-width": "2.4mm"
-                        }
+                        "compact": { "arc-width": "1.2mm" },
+                        "wide": { "arc-width": "2.4mm" }
                       }
                     },
-                    "value": {
-                      "$": "boiler_c",
-                      "min": 20,
-                      "max": 130
-                    }
+                    "value": { "$": "boiler_c", "min": 20, "max": 130 }
                   },
                   {
                     "type": "col",
@@ -183,20 +108,9 @@
                         "type": "label",
                         "class": "cap",
                         "text": "Boiler",
-                        "when": {
-                          "compact": {
-                            "hidden": true
-                          },
-                          "round": {
-                            "hidden": true
-                          }
-                        }
+                        "when": { "compact": { "hidden": true }, "round": { "hidden": true } }
                       },
-                      {
-                        "type": "label",
-                        "class": "num",
-                        "text": "{boiler_txt}"
-                      }
+                      { "type": "label", "class": "num", "text": "{boiler_txt}" }
                     ]
                   }
                 ]
@@ -214,10 +128,7 @@
                       {
                         "type": "polygon",
                         "points": [
-                          [
-                            0,
-                            100
-                          ],
+                          [0, 100],
                           {
                             "repeat": {
                               "count": 8,
@@ -226,16 +137,10 @@
                               "period": 3000
                             }
                           },
-                          [
-                            100,
-                            100
-                          ]
+                          [100, 100]
                         ],
                         "class": "gauge",
-                        "style": {
-                          "stroke-color": "water",
-                          "fill-color": "water"
-                        }
+                        "style": { "stroke-color": "water", "fill-color": "water" }
                       }
                     ],
                     "class": "gauge",
@@ -256,17 +161,9 @@
                         "type": "label",
                         "class": "cap",
                         "text": "Tank",
-                        "when": {
-                          "compact": {
-                            "hidden": true
-                          }
-                        }
+                        "when": { "compact": { "hidden": true } }
                       },
-                      {
-                        "type": "label",
-                        "class": "num",
-                        "text": "{tank_txt}"
-                      }
+                      { "type": "label", "class": "num", "text": "{tank_txt}" }
                     ]
                   }
                 ]
@@ -280,71 +177,29 @@
             "children": [
               {
                 "type": "row",
-                "class": [
-                  "card",
-                  "gaugecard"
-                ],
-                "when": {
-                  "round": {
-                    "hidden": true
-                  }
-                },
+                "class": ["card", "gaugecard"],
+                "when": { "round": { "hidden": true } },
                 "children": [
                   {
                     "type": "box",
                     "class": "gauge",
                     "children": [
                       {
-                        "type": "std.ticks",
-                        "id": "ticks1",
-                        "width": "5mm",
-                        "height": "5mm",
-                        "when": {
-                          "regular": {
-                            "width": "11mm",
-                            "height": "11mm"
-                          },
-                          "wide": {
-                            "width": "22mm",
-                            "height": "22mm"
-                          }
-                        },
-                        "count": 9,
-                        "from": 135,
-                        "to": 45,
-                        "inner": 37,
-                        "outer": 48,
+                        "type": "line",
                         "class": "gauge",
-                        "style": {
-                          "stroke-color": "outline",
-                          "stroke-width": "0.3mm"
-                        }
+                        "style": { "stroke-color": "outline", "stroke-width": "0.3mm" },
+                        "ticks": { "count": 9, "from": 135, "to": 45, "inner": 37, "outer": 48 }
                       },
                       {
-                        "type": "std.hand",
+                        "type": "line",
                         "id": "needle",
-                        "width": "5mm",
-                        "height": "5mm",
-                        "when": {
-                          "regular": {
-                            "width": "11mm",
-                            "height": "11mm"
-                          },
-                          "wide": {
-                            "width": "22mm",
-                            "height": "22mm"
-                          }
-                        },
-                        "length": 33,
-                        "from": 135,
-                        "to": 45,
-                        "value": "{bar_dbar}",
-                        "min": 0,
-                        "max": 120,
                         "class": "gauge",
-                        "style": {
-                          "stroke-color": "fg",
-                          "stroke-width": "0.6mm"
+                        "style": { "stroke-color": "fg", "stroke-width": "0.6mm" },
+                        "needle": {
+                          "value": { "$": "bar_dbar", "min": 0, "max": 120 },
+                          "from": 135,
+                          "to": 45,
+                          "length": 33
                         }
                       }
                     ]
@@ -359,20 +214,9 @@
                         "type": "label",
                         "class": "cap",
                         "text": "Pressure",
-                        "when": {
-                          "compact": {
-                            "hidden": true
-                          },
-                          "round": {
-                            "hidden": true
-                          }
-                        }
+                        "when": { "compact": { "hidden": true }, "round": { "hidden": true } }
                       },
-                      {
-                        "type": "label",
-                        "class": "num",
-                        "text": "{bar_txt}"
-                      }
+                      { "type": "label", "class": "num", "text": "{bar_txt}" }
                     ]
                   }
                 ]
@@ -381,9 +225,7 @@
                 "type": "col",
                 "id": "shot",
                 "class": "card",
-                "style": {
-                  "background-color": "surface-3"
-                },
+                "style": { "background-color": "surface-3" },
                 "grow": 1,
                 "justify": "center",
                 "children": [
@@ -392,24 +234,13 @@
                     "width": "fill",
                     "justify": "space-between",
                     "align": "center",
-                    "when": {
-                      "compact": {
-                        "justify": "end"
-                      }
-                    },
+                    "when": { "compact": { "justify": "end" } },
                     "children": [
                       {
                         "type": "label",
                         "id": "state",
-                        "class": [
-                          "pill",
-                          "{brewing == 1 ? 'pill_on' : ''}"
-                        ],
-                        "when": {
-                          "compact": {
-                            "hidden": true
-                          }
-                        },
+                        "class": ["pill", "{brewing == 1 ? 'pill_on' : ''}"],
+                        "when": { "compact": { "hidden": true } },
                         "text": "{phase}",
                         "transition-property": "background-color"
                       },
@@ -419,11 +250,7 @@
                         "style": {
                           "color": "fg",
                           "font": "numeral",
-                          "when": {
-                            "compact": {
-                              "font": "title"
-                            }
-                          }
+                          "when": { "compact": { "font": "title" } }
                         }
                       }
                     ]
@@ -431,45 +258,20 @@
                   {
                     "type": "bar",
                     "id": "shot_ml",
-                    "style": {
-                      "gradient-to": "heat",
-                      "gradient-direction": "to-right"
-                    },
+                    "style": { "gradient-to": "heat", "gradient-direction": "to-right" },
                     "width": "fill",
                     "height": "1.6mm",
-                    "when": {
-                      "compact": {
-                        "hidden": true
-                      }
-                    },
-                    "value": {
-                      "$": "shot_ml",
-                      "min": 0,
-                      "max": 40
-                    }
+                    "when": { "compact": { "hidden": true } },
+                    "value": { "$": "shot_ml", "min": 0, "max": 40 }
                   },
                   {
                     "type": "line",
                     "id": "shot_trace",
-                    "style": {
-                      "stroke-color": "accent",
-                      "stroke-width": "0.5mm"
-                    },
+                    "style": { "stroke-color": "accent", "stroke-width": "0.5mm" },
                     "width": "fill",
                     "grow": 1,
-                    "when": {
-                      "round": {
-                        "hidden": true
-                      }
-                    },
-                    "poc-trend": {
-                      "value": {
-                        "$": "shot_ml"
-                      },
-                      "count": 16,
-                      "min": 0,
-                      "max": 40
-                    }
+                    "when": { "round": { "hidden": true } },
+                    "poc-trend": { "value": { "$": "shot_ml" }, "count": 16, "min": 0, "max": 40 }
                   }
                 ]
               }
@@ -483,11 +285,7 @@
         "class": "brew",
         "text": "Brew",
         "hidden": "{brewing == 1}",
-        "on": {
-          "tap": {
-            "emit": "brew"
-          }
-        },
+        "on": { "tap": { "emit": "brew" } },
         "note": "7 mm on round: the inscribed square is 16 mm tall and the reading has to fit above the control"
       },
       {
@@ -496,11 +294,7 @@
         "class": "brew",
         "text": "Stop",
         "hidden": "{brewing == 0}",
-        "on": {
-          "tap": {
-            "emit": "stop"
-          }
-        }
+        "on": { "tap": { "emit": "stop" } }
       }
     ]
   }

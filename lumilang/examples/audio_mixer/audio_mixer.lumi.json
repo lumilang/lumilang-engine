@@ -2,15 +2,8 @@
   "lumilang": 1,
   "id": "audio_mixer",
   "classes": {
-    "strip": {
-      "background-color": "surface-1",
-      "border-radius": "1.5mm",
-      "padding": "1mm"
-    },
-    "name": {
-      "font": "label",
-      "text-align": "center"
-    },
+    "strip": { "background-color": "surface-1", "border-radius": "1.5mm", "padding": "1mm" },
+    "name": { "font": "label", "text-align": "center" },
     "cap": {
       "background-color": "surface-3",
       "gradient-to": "surface-1",
@@ -18,21 +11,12 @@
       "border-width": 1,
       "border-color": "outline",
       "border-radius": "1mm",
-      "while": [
-        {
-          "state": "dragging",
-          "border-color": "accent"
-        }
-      ]
+      "while": [{ "state": "dragging", "border-color": "accent" }]
     }
   },
   "components": {
     "knob": {
-      "params": {
-        "label": null,
-        "lo": -12,
-        "hi": 12
-      },
+      "params": { "label": null, "lo": -12, "hi": 12 },
       "root": {
         "type": "col",
         "gap": "0.3mm",
@@ -47,124 +31,56 @@
             "drag": {
               "mode": "relative",
               "slop": "2mm",
-              "zone": {
-                "pad": "2mm"
-              },
+              "zone": { "pad": "2mm" },
               "y": {
                 "set": "v",
-                "min": {
-                  "param": "lo"
-                },
-                "max": {
-                  "param": "hi"
-                },
+                "min": { "param": "lo" },
+                "max": { "param": "hi" },
                 "step": 0.5,
                 "direction": "to-top",
                 "travel": "30mm"
               }
             },
-            "on": {
-              "drag-end": "v.set"
-            },
+            "on": { "drag-end": "v.set" },
             "children": [
               {
-                "type": "std.ticks",
-                "id": "ticks1",
                 "_doc": "Eleven fixed marks in one widget. A bolder min/centre/max line cost 3 KB of heap and 3 KB of pool.",
+                "type": "line",
                 "width": "fill",
                 "height": "fill",
-                "count": 11,
-                "from": 120,
-                "to": 60,
-                "inner": 44,
-                "outer": 50,
-                "style": {
-                  "stroke-color": "muted",
-                  "stroke-width": 1
-                }
+                "style": { "stroke-color": "muted", "stroke-width": 1 },
+                "ticks": { "count": 11, "from": 120, "to": 60, "inner": 44, "outer": 50 }
               },
               {
                 "_doc": "`turn`: degrees from twelve o'clock, -150..150: v's share of lo..hi over the 300 degree travel, less half of it. The skirt and the pointer rotate by it.",
                 "type": "shapes",
                 "width": "fill",
                 "height": "fill",
-                "binding": {
-                  "turn": "{(v - lo) * 300 / (hi - lo) - 150}"
-                },
+                "binding": { "turn": "{(v - lo) * 300 / (hi - lo) - 150}" },
                 "children": [
                   {
                     "_doc": "One 8-tooth star as 16 points, radius alternating 35/41 every 22.5 degrees. Two overlapped stars would look the same and cost each of the eight instances ~1 KB of heap.",
                     "type": "polygon",
                     "points": [
-                      {
-                        "radius": 35,
-                        "angle": 0
-                      },
-                      {
-                        "radius": 41,
-                        "angle": 22.5
-                      },
-                      {
-                        "radius": 35,
-                        "angle": 45
-                      },
-                      {
-                        "radius": 41,
-                        "angle": 67.5
-                      },
-                      {
-                        "radius": 35,
-                        "angle": 90
-                      },
-                      {
-                        "radius": 41,
-                        "angle": 112.5
-                      },
-                      {
-                        "radius": 35,
-                        "angle": 135
-                      },
-                      {
-                        "radius": 41,
-                        "angle": 157.5
-                      },
-                      {
-                        "radius": 35,
-                        "angle": 180
-                      },
-                      {
-                        "radius": 41,
-                        "angle": 202.5
-                      },
-                      {
-                        "radius": 35,
-                        "angle": 225
-                      },
-                      {
-                        "radius": 41,
-                        "angle": 247.5
-                      },
-                      {
-                        "radius": 35,
-                        "angle": 270
-                      },
-                      {
-                        "radius": 41,
-                        "angle": 292.5
-                      },
-                      {
-                        "radius": 35,
-                        "angle": 315
-                      },
-                      {
-                        "radius": 41,
-                        "angle": 337.5
-                      }
+                      { "radius": 35, "angle": 0 },
+                      { "radius": 41, "angle": 22.5 },
+                      { "radius": 35, "angle": 45 },
+                      { "radius": 41, "angle": 67.5 },
+                      { "radius": 35, "angle": 90 },
+                      { "radius": 41, "angle": 112.5 },
+                      { "radius": 35, "angle": 135 },
+                      { "radius": 41, "angle": 157.5 },
+                      { "radius": 35, "angle": 180 },
+                      { "radius": 41, "angle": 202.5 },
+                      { "radius": 35, "angle": 225 },
+                      { "radius": 41, "angle": 247.5 },
+                      { "radius": 35, "angle": 270 },
+                      { "radius": 41, "angle": 292.5 },
+                      { "radius": 35, "angle": 315 },
+                      { "radius": 41, "angle": 337.5 }
                     ],
                     "rotate": "{turn}",
-                    "style": {
-                      "fill-color": "surface-3"
-                    }
+                    "style": { "fill-color": "surface-3" }
                   },
                   {
                     "type": "box",
@@ -181,21 +97,9 @@
                   },
                   {
                     "type": "line",
-                    "points": [
-                      [
-                        50,
-                        8
-                      ],
-                      [
-                        50,
-                        42
-                      ]
-                    ],
+                    "points": [[50, 8], [50, 42]],
                     "rotate": "{turn}",
-                    "style": {
-                      "stroke-color": "accent",
-                      "stroke-width": "0.4mm"
-                    }
+                    "style": { "stroke-color": "accent", "stroke-width": "0.4mm" }
                   }
                 ]
               }
@@ -203,14 +107,8 @@
           },
           {
             "type": "label",
-            "text": {
-              "param": "label"
-            },
-            "style": {
-              "font": "caption",
-              "color": "muted",
-              "text-align": "center"
-            }
+            "text": { "param": "label" },
+            "style": { "font": "caption", "color": "muted", "text-align": "center" }
           }
         ]
       }
@@ -223,47 +121,29 @@
         "max-width": "11mm",
         "height": "fill",
         "padding": "2.5mm",
-        "drag": {
-          "y": {
-            "set": "v",
-            "min": -60,
-            "max": 10,
-            "step": 0.5,
-            "direction": "to-top"
-          }
-        },
-        "on": {
-          "drag-end": "v.set"
-        },
+        "drag": { "y": { "set": "v", "min": -60, "max": 10, "step": 0.5, "direction": "to-top" } },
+        "on": { "drag-end": "v.set" },
         "children": [
           {
-            "type": "std.scale_vbar",
+            "type": "scale",
             "id": "marks",
             "width": "2mm",
             "height": "100%",
-            "at": [
-              12,
-              50
-            ],
-            "labels": 0,
-            "ticks": 15,
-            "major_every": 2,
+            "at": [12, 50],
+            "style": { "scale-color": "muted", "scale-width": 1, "scale-tick-length": "1.2mm" },
+            "scale-mode": "vertical-left",
+            "scale-labels": false,
             "min": -60,
             "max": 10,
-            "flip": 0,
-            "tint": "muted",
-            "stroke": 1,
-            "tick_length": "{1.2mm}"
+            "scale-ticks": 15,
+            "scale-major-every": 2
           },
           {
             "type": "box",
             "id": "slot",
             "width": "1.2mm",
             "height": "100%",
-            "at": [
-              60,
-              50
-            ],
+            "at": [60, 50],
             "style": {
               "background-color": "bg",
               "border-radius": "0.6mm",
@@ -277,31 +157,16 @@
             "class": "cap",
             "width": "7mm",
             "height": "5mm",
-            "at": {
-              "x": 60,
-              "y": {
-                "expr": "(10 - v) * 100 / 70",
-                "ease": {}
-              }
-            }
+            "at": { "x": 60, "y": { "expr": "(10 - v) * 100 / 70", "ease": {} } }
           }
         ]
       }
     },
     "vu_meter": {
-      "params": {
-        "db": -60,
-        "seed": 0
-      },
+      "params": { "db": -60, "seed": 0 },
       "classes": {
-        "cell": {
-          "width": "100%",
-          "height": "8%",
-          "border-radius": "0.3mm"
-        },
-        "dim": {
-          "background-opacity": 25
-        }
+        "cell": { "width": "100%", "height": "8%", "border-radius": "0.3mm" },
+        "dim": { "background-opacity": 25 }
       },
       "root": {
         "type": "shapes",
@@ -317,17 +182,9 @@
             "children": [
               {
                 "type": "box",
-                "class": [
-                  "cell",
-                  "{level > i + 0 ? '' : 'dim'}"
-                ],
-                "style": {
-                  "background-color": "ok"
-                },
-                "at": {
-                  "x": 50,
-                  "y": "{95 - (i + 0) * 10}"
-                }
+                "class": ["cell", "{level > i + 0 ? '' : 'dim'}"],
+                "style": { "background-color": "ok" },
+                "at": { "x": 50, "y": "{95 - (i + 0) * 10}" }
               }
             ]
           },
@@ -337,17 +194,9 @@
             "children": [
               {
                 "type": "box",
-                "class": [
-                  "cell",
-                  "{level > i + 7 ? '' : 'dim'}"
-                ],
-                "style": {
-                  "background-color": "warn"
-                },
-                "at": {
-                  "x": 50,
-                  "y": "{95 - (i + 7) * 10}"
-                }
+                "class": ["cell", "{level > i + 7 ? '' : 'dim'}"],
+                "style": { "background-color": "warn" },
+                "at": { "x": 50, "y": "{95 - (i + 7) * 10}" }
               }
             ]
           },
@@ -357,17 +206,9 @@
             "children": [
               {
                 "type": "box",
-                "class": [
-                  "cell",
-                  "{level > i + 9 ? '' : 'dim'}"
-                ],
-                "style": {
-                  "background-color": "danger"
-                },
-                "at": {
-                  "x": 50,
-                  "y": "{95 - (i + 9) * 10}"
-                }
+                "class": ["cell", "{level > i + 9 ? '' : 'dim'}"],
+                "style": { "background-color": "danger" },
+                "at": { "x": 50, "y": "{95 - (i + 9) * 10}" }
               }
             ]
           }
@@ -375,11 +216,7 @@
       }
     },
     "channel_strip": {
-      "params": {
-        "label": null,
-        "xfade": 0,
-        "seed": 0
-      },
+      "params": { "label": null, "xfade": 0, "seed": 0 },
       "root": {
         "type": "col",
         "class": "strip",
@@ -387,34 +224,14 @@
         "gap": "1mm",
         "align": "center",
         "children": [
-          {
-            "type": "label",
-            "class": "name",
-            "width": "fill",
-            "text": {
-              "param": "label"
-            }
-          },
+          { "type": "label", "class": "name", "width": "fill", "text": { "param": "label" } },
           {
             "type": "knob",
             "id": "gain",
             "label": "GAIN",
-            "when": {
-              "compact": {
-                "hidden": true
-              }
-            }
+            "when": { "compact": { "hidden": true } }
           },
-          {
-            "type": "knob",
-            "id": "eq",
-            "label": "EQ",
-            "when": {
-              "compact": {
-                "hidden": true
-              }
-            }
-          },
+          { "type": "knob", "id": "eq", "label": "EQ", "when": { "compact": { "hidden": true } } },
           {
             "type": "row",
             "width": "fill",
@@ -422,26 +239,18 @@
             "gap": "1mm",
             "justify": "center",
             "children": [
-              {
-                "type": "fader",
-                "id": "fader"
-              },
+              { "type": "fader", "id": "fader" },
               {
                 "type": "vu_meter",
                 "id": "vu",
                 "db": "{fader.v + gain.v / 4 + xfade + /master.v}",
-                "seed": {
-                  "param": "seed"
-                }
+                "seed": { "param": "seed" }
               }
             ]
           }
         ]
       }
     }
-  },
-  "use": {
-    "std": "std@2"
   },
   "root": {
     "type": "col",
@@ -496,22 +305,14 @@
             "gap": "1mm",
             "align": "center",
             "children": [
-              {
-                "type": "label",
-                "class": "name",
-                "width": "fill",
-                "text": "MASTER"
-              },
+              { "type": "label", "class": "name", "width": "fill", "text": "MASTER" },
               {
                 "type": "row",
                 "height": "fill",
                 "gap": "1mm",
                 "justify": "center",
                 "children": [
-                  {
-                    "type": "fader",
-                    "id": "master"
-                  },
+                  { "type": "fader", "id": "master" },
                   {
                     "_doc": "The louder group, each through its side of the cross fade.",
                     "type": "vu_meter",
@@ -531,38 +332,22 @@
         "gap": "2mm",
         "align": "center",
         "children": [
-          {
-            "type": "label",
-            "class": "name",
-            "text": "A"
-          },
+          { "type": "label", "class": "name", "text": "A" },
           {
             "type": "box",
             "id": "xfader",
             "width": "fill",
             "height": "9mm",
             "padding": "3mm",
-            "drag": {
-              "x": {
-                "set": "xf",
-                "min": -50,
-                "max": 50,
-                "step": 1
-              }
-            },
-            "on": {
-              "drag-end": "xf.set"
-            },
+            "drag": { "x": { "set": "xf", "min": -50, "max": 50, "step": 1 } },
+            "on": { "drag-end": "xf.set" },
             "children": [
               {
                 "type": "box",
                 "id": "xf_track",
                 "width": "100%",
                 "height": "1.2mm",
-                "at": [
-                  50,
-                  50
-                ],
+                "at": [50, 50],
                 "style": {
                   "background-color": "bg",
                   "border-radius": "0.6mm",
@@ -575,24 +360,9 @@
                 "id": "xf_centre",
                 "width": "100%",
                 "height": "100%",
-                "at": [
-                  50,
-                  50
-                ],
-                "style": {
-                  "stroke-color": "muted",
-                  "stroke-width": 1
-                },
-                "points": [
-                  [
-                    50,
-                    10
-                  ],
-                  [
-                    50,
-                    90
-                  ]
-                ]
+                "at": [50, 50],
+                "style": { "stroke-color": "muted", "stroke-width": 1 },
+                "points": [[50, 10], [50, 90]]
               },
               {
                 "type": "box",
@@ -600,21 +370,11 @@
                 "class": "cap",
                 "width": "6mm",
                 "height": "7mm",
-                "at": {
-                  "x": {
-                    "expr": "xf + 50",
-                    "ease": {}
-                  },
-                  "y": 50
-                }
+                "at": { "x": { "expr": "xf + 50", "ease": {} }, "y": 50 }
               }
             ]
           },
-          {
-            "type": "label",
-            "class": "name",
-            "text": "B"
-          }
+          { "type": "label", "class": "name", "text": "B" }
         ]
       }
     ]

@@ -1,9 +1,6 @@
 {
   "lumilang": 1,
   "id": "clock_face",
-  "use": {
-    "std": "std@2"
-  },
   "root": {
     "type": "col",
     "width": "fill",
@@ -17,146 +14,87 @@
         "width": "30mm",
         "height": "30mm",
         "when": {
-          "round": {
-            "width": "15mm",
-            "height": "15mm"
-          },
-          "wide": {
-            "width": "60mm",
-            "height": "60mm"
-          }
+          "round": { "width": "15mm", "height": "15mm" },
+          "wide": { "width": "60mm", "height": "60mm" }
         },
         "children": [
           {
-            "type": "std.ticks",
-            "id": "dial",
+            "type": "line",
             "width": "30mm",
             "height": "30mm",
-            "when": {
-              "round": {
-                "width": "15mm",
-                "height": "15mm"
-              },
-              "wide": {
-                "width": "60mm",
-                "height": "60mm"
-              }
-            },
-            "count": 12,
-            "from": 270,
-            "to": 270,
-            "inner": 35,
-            "outer": 46,
+            "ticks": { "count": 12, "from": 270, "to": 270, "inner": 35, "outer": 46 },
+            "id": "dial",
             "style": {
               "stroke-color": "outline",
               "stroke-width": 2,
-              "when": {
-                "round": {
-                  "stroke-width": 1
-                },
-                "wide": {
-                  "stroke-width": 4
-                }
-              }
+              "when": { "round": { "stroke-width": 1 }, "wide": { "stroke-width": 4 } }
+            },
+            "when": {
+              "round": { "width": "15mm", "height": "15mm" },
+              "wide": { "width": "60mm", "height": "60mm" }
             }
           },
           {
-            "type": "std.hand",
-            "id": "hour",
+            "type": "line",
             "width": "30mm",
             "height": "30mm",
-            "when": {
-              "round": {
-                "width": "15mm",
-                "height": "15mm"
-              },
-              "wide": {
-                "width": "60mm",
-                "height": "60mm"
-              }
+            "needle": {
+              "value": { "$": "h12m", "min": 0, "max": 720 },
+              "length": 20,
+              "from": 270,
+              "to": 270
             },
-            "length": 20,
-            "from": 270,
-            "to": 270,
-            "value": "{h12m}",
-            "min": 0,
-            "max": 720,
+            "id": "hour",
             "style": {
               "stroke-color": "fg",
               "stroke-width": 4,
-              "when": {
-                "round": {
-                  "stroke-width": 2
-                },
-                "wide": {
-                  "stroke-width": 8
-                }
-              }
+              "when": { "round": { "stroke-width": 2 }, "wide": { "stroke-width": 8 } }
+            },
+            "when": {
+              "round": { "width": "15mm", "height": "15mm" },
+              "wide": { "width": "60mm", "height": "60mm" }
             }
           },
           {
-            "type": "std.hand",
-            "id": "minute",
+            "type": "line",
             "width": "30mm",
             "height": "30mm",
-            "when": {
-              "round": {
-                "width": "15mm",
-                "height": "15mm"
-              },
-              "wide": {
-                "width": "60mm",
-                "height": "60mm"
-              }
+            "needle": {
+              "value": { "$": "mm_n", "min": 0, "max": 60 },
+              "length": 31,
+              "from": 270,
+              "to": 270
             },
-            "length": 31,
-            "from": 270,
-            "to": 270,
-            "value": "{mm_n}",
-            "min": 0,
-            "max": 60,
+            "id": "minute",
             "style": {
               "stroke-color": "fg",
               "stroke-width": 2,
-              "when": {
-                "round": {
-                  "stroke-width": 1
-                },
-                "wide": {
-                  "stroke-width": 4
-                }
-              }
+              "when": { "round": { "stroke-width": 1 }, "wide": { "stroke-width": 4 } }
+            },
+            "when": {
+              "round": { "width": "15mm", "height": "15mm" },
+              "wide": { "width": "60mm", "height": "60mm" }
             }
           },
           {
-            "type": "std.hand",
-            "id": "second",
+            "type": "line",
             "width": "30mm",
             "height": "30mm",
-            "when": {
-              "round": {
-                "width": "15mm",
-                "height": "15mm"
-              },
-              "wide": {
-                "width": "60mm",
-                "height": "60mm"
-              }
+            "needle": {
+              "value": { "$": "sec_n", "min": 0, "max": 60 },
+              "length": 43,
+              "from": 270,
+              "to": 270
             },
-            "length": 43,
-            "from": 270,
-            "to": 270,
-            "value": "{sec_n}",
-            "min": 0,
-            "max": 60,
+            "id": "second",
             "style": {
               "stroke-color": "accent",
               "stroke-width": 1,
-              "when": {
-                "wide": {
-                  "stroke-width": 2
-                }
-              }
+              "when": { "wide": { "stroke-width": 2 } }
+            },
+            "when": {
+              "round": { "width": "15mm", "height": "15mm" },
+              "wide": { "width": "60mm", "height": "60mm" }
             }
           }
         ]
