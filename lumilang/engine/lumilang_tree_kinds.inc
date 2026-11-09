@@ -1,7 +1,8 @@
 /* POC, not for merge. The record path, kinds that are more than a box. A shapes group is hosted by a record and has no
  * object: the group is lumilang_shapes.inc's own, built, laid out, updated and drawn by the code the object path runs,
  * and what that code asks its object (its boxes, its inherited text style, an area to repaint) the record answers
- * here. Included by lumilang_tree.inc. */
+ * here. A bar and a slider keep their value and range beside the record, read by the object path's own range and
+ * reading functions; lumilang_tree_paint.inc draws them with lumilang_bar.inc's fill and lumilang_slider.inc's knob. Included by lumilang_tree.inc. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -11,9 +12,24 @@
 /* What only a shapes record has, outside the record: its group. In record order. */
 typedef struct { uint16_t record; shapes_t *group; } tree_host_t;
 
+/* What only a bar or a slider record has, outside the record: its value and range on the bound grid (steps of
+ * 2^-shift of the document's unit), as lumilang_bar_t keeps them: min <= max, `reversed` a range given high to low. In
+ * record order. */
+typedef struct {
+    uint16_t record;
+    uint8_t shift;
+    bool reversed;
+    int32_t value, min, max;
+    lv_color_t ramp_to;   /* `gradient-to`: the far stop of the fill's ramp */
+    uint8_t ramp;         /* LV_GRAD_DIR_NONE, or the way that ramp runs */
+    bool own_radius;      /* a `border-radius` is stated: the track's rounding is the record's, not the round default */
+} tree_reading_t;
+
 static struct {
     tree_host_t *host;
     uint16_t count, cap;
+    tree_reading_t *reading;
+    uint16_t readings, readings_cap;
     uint16_t building;   /* 1 + the record whose group is being built, which host[] does not hold yet; 0 none */
     bool drawing;        /* a group is laid out inside a draw: what its layout moved is in the pass being drawn */
     bool framing;        /* the owned refresh is reading its groups again: their areas go to its own list */
@@ -169,10 +185,94 @@ static lumiv_t tree_instance(const ctx_t *c, lumiv_t node)
     return node;
 }
 
+/* ------------------------------------------------------------------------------------------------- bound values -- */
+
+/* @cost O(readings) per call; readings = the document's bars and sliders, <= TREE_MAX; bounded: a binary search, log readings steps */
+static tree_reading_t *tree_reading_of(uint16_t record)
+{
+    for (uint16_t low = 0, high = s_tree_kinds.readings; low < high;) {
+        uint16_t middle = (uint16_t) ((low + high) / 2u);
+        if (s_tree_kinds.reading[middle].record == record) return &s_tree_kinds.reading[middle];
+        if (s_tree_kinds.reading[middle].record < record) low = (uint16_t) (middle + 1u);
+        else high = middle;
+    }
+    return NULL;
+}
+
+/* The value a bar or a slider shows: its `value`, or for a slider that states none its `bind` (control_bound()). */
+static lumiv_t tree_reading_source(ctx_t *c, const tree_node_t *r, lumiv_t node, int *stands_in)
+{
+    lumiv_t value = P(c, node, LUMIK_VALUE);
+    int bound_type = control_bound(value, r->kind == TK_SLIDER ? LUMIVV_SLIDER : LUMIVV_BAR);
+    if (stands_in) *stands_in = bound_type;
+    return bound_type ? lumiv_get(node, LUMIK_BIND) : value;
+}
+
+/* `value` read into a kept reading, as apply_bound_value() and the patch of the object path read it: the range on its
+ * grid (bound_range_of()), the reading on that grid (bound_reading()), held to the range as bar_range_set() and
+ * bar_value_set() hold it. True when what the record draws moved. */
+/* @cost O(names + len) per read; as bound and bound_range_of */
+static bool tree_reading_set(ctx_t *c, tree_reading_t *have, lumiv_t value)
+{
+    bound_range_t range = bound_range_of(value);
+    int32_t low = LV_MIN(range.min, range.max), high = LV_MAX(range.min, range.max);
+    int32_t reading = LV_CLAMP(low, bound_reading(bound(c, value), range, range.min), high);
+    bool reversed = range.min > range.max;
+    bool moved = have->value != reading || have->min != low || have->max != high || have->shift != range.shift || have->reversed != reversed;
+    have->shift = range.shift;
+    have->reversed = reversed;
+    have->value = reading;
+    have->min = low;
+    have->max = high;
+    return moved;
+}
+
+/* A state change: a bar's or a slider's value read again where it is bound to a state name, which is what the object
+ * path keeps a patch entry for. True when what the record draws moved. */
+/* @cost O(readings + names + len) per read; as tree_reading_of and tree_reading_set */
+static bool tree_reading_read(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    tree_reading_t *have = tree_reading_of((uint16_t) (r - s_tree.n));
+    lumiv_t value = tree_reading_source(c, r, node, NULL);
+    return have && state_binding(value) && tree_reading_set(c, have, value);
+}
+
+/* Record `at`'s value and range, kept: 0 in 0..100 until it reads one, as a bar object starts; and what its classes
+ * give the fill and the track, as apply_grad_style() gives the bar object's fill a `gradient-to`. False: no room to
+ * keep it, a value with an `ease`, whose frames this file does not feed to a record, or a ramp on a panel with only
+ * its inks, which the object path names and counts; the document is then drawn by objects. */
+/* @cost O(names + len + classes) per build; as tree_reading_set and tree_key */
+static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
+{
+    int stands_in = 0;
+    lumiv_t value = tree_reading_source(c, &s_tree.n[at], node, &stands_in);
+    lumiv_t ramp_to = tree_key(c, node, LUMIK_GRADIENT_TO), ramp_way = tree_key(c, node, LUMIK_GRADIENT_DIRECTION);
+    if ((lumiv_ok(value) && lumiv_eased(value)) || (lumiv_ok(ramp_to) && lumilang_theme_inks_only())) return false;
+    if (s_tree_kinds.readings == s_tree_kinds.readings_cap) {
+        uint16_t cap = s_tree_kinds.readings_cap ? (uint16_t) (s_tree_kinds.readings_cap * 2u) : 4;
+        tree_reading_t *more = lumilang_realloc(s_tree_kinds.reading, sizeof(tree_reading_t) * cap);
+        if (!more) return false;
+        s_tree_kinds.reading = more;
+        s_tree_kinds.readings_cap = cap;
+    }
+    tree_reading_t *have = &s_tree_kinds.reading[s_tree_kinds.readings++];
+    *have = (tree_reading_t) { .record = at, .max = 100, .own_radius = lumiv_ok(tree_key(c, node, LUMIK_BORDER_RADIUS)) };
+    if (lumiv_ok(ramp_to)) {
+        have->ramp_to = token_of(ramp_to);
+        have->ramp = lumiv_ok(ramp_way) && lumiv_vocab(ramp_way) == LUMIVV_TO_BOTTOM ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR;
+    }
+    if (!lumiv_ok(value)) return true;
+    if (s_tree.n[at].kind == TK_SLIDER && !stands_in) whole_reports(bound_range_of(value));
+    if (state_binding(value)) s_tree.n[at].flags |= TF_DYN;
+    tree_reading_set(c, have, value);
+    return true;
+}
+
 /* @cost O(hosts x dyn x ptx) per free; as shapes_free */
 static void tree_kinds_free(void)
 {
     for (uint16_t i = 0; i < s_tree_kinds.count; i++) shapes_free(s_tree_kinds.host[i].group);
     free(s_tree_kinds.host);
+    free(s_tree_kinds.reading);
     memset(&s_tree_kinds, 0, sizeof s_tree_kinds);
 }

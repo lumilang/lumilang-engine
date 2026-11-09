@@ -142,6 +142,8 @@ static void tree_patch(lumiv_t state)
         if (r->kind == TK_SLIDER && tree_value(c, r, node))
             tree_invalidate(r, LUMILANG_PX(lv_dpx(6)) + r->h);
         if (r->kind == TK_SHAPES) tree_group_patch(i, state);
+        if ((r->kind == TK_BAR || r->kind == TK_SLIDER) && tree_reading_read(c, r, node))   /* kinds: a bound value on its own grid */
+            tree_invalidate(r, r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) : 0);
         if (tree_states(c, r, node)) moved = true;
         bool hidden_was = r->flags & TF_HIDDEN;   /* kinds: a record that hides or shows where it stays repaints */
         if (tree_hidden(c, r, node)) relayout = true;

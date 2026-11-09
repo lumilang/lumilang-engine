@@ -18,6 +18,7 @@ static int tree_kind(int t)
     case LUMIVV_IMAGE: return TK_IMAGE;
     case LUMIVV_SLIDER: return TK_SLIDER;
     case LUMIVV_SHAPES: return TK_SHAPES;
+    case LUMIVV_BAR: return TK_BAR;
     default: return -1;
     }
 }
@@ -88,6 +89,7 @@ static void tree_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind, bool r
         if (!lumiv_ok(P(c, node, LUMIK_HEIGHT))) r->h_spec = pkind == TK_COL ? TS_FILL : (int16_t) LUMILANG_PX(1);
     }
     if (r->kind == TK_SLIDER && r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(14);
+    if (r->kind == TK_BAR && r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(14);   /* kinds: kind_size_default() */
     tree_bounds(c, r, node);
     tree_grow(c, r, node, pkind);
     if (r->kind <= TK_COL && r->kind != TK_BOX && lumiv_is_true(P(c, node, LUMIK_WRAP))) r->flags |= TF_WRAP;
@@ -112,6 +114,7 @@ static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
 
 static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node);
 static bool tree_group_build(ctx_t *c, uint16_t at, lumiv_t node);
+static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node);
 static lumiv_t tree_instance(const ctx_t *c, lumiv_t node);
 
 /* What a kind reads beyond its box: a text, an icon, a bound value, a tap's or a hold's `set`, its states, its looks. */
@@ -160,6 +163,7 @@ static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
     tree_paint(c, r, node);
     tree_kind_read(c, r, node);
     if (kind == TK_SHAPES && !tree_group_build(c, at, node)) return -1;   /* kinds: its group, hosted */
+    if ((kind == TK_BAR || kind == TK_SLIDER) && !tree_reading_build(c, at, node)) return -1;   /* kinds: its value and range */
     if (!tree_container(r) || kind == TK_SPACER) return at;
     uint16_t last = TREE_NONE;
     LUMIV_FOREACH(child, P(c, node, LUMIK_CHILDREN)) {

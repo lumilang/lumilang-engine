@@ -69,23 +69,36 @@ static void tree_draw_text(lv_layer_t *layer, const tree_node_t *r, const lv_are
     lv_draw_label(layer, &label, &at);
 }
 
-static void tree_draw_slider(lv_layer_t *layer, const tree_node_t *r, ctx_t *c, const lv_area_t *box, tree_recolor_t rc)
+/* A bar's or a slider's track, the fill its reading reaches (lumilang_bar.inc's bar_fill_in() and bar_draw_in(), which
+ * the bar object draws with) and a slider's knob (lumilang_slider.inc's slider_knob_in()), in the kinds' default paints:
+ * a stated `background-color` and `border-radius` are the track's, a `gradient-to` ramps the fill. */
+/* @cost O(readings) per draw; as tree_reading_of */
+static void tree_draw_reading(lv_layer_t *layer, const tree_node_t *r, const lv_area_t *box, tree_recolor_t rc)
 {
-    int32_t min, max, step;
-    tree_bind(c, lumiv_at_scope(c->doc, r->node, r->scope), &min, &max, &step);
-    int32_t total = (max - min) / step;
+    const tree_reading_t *reading = tree_reading_of((uint16_t) (r - s_tree.n));
+    if (!reading) return;
     lv_draw_rect_dsc_t paint;
     lv_draw_rect_dsc_init(&paint);
-    paint.bg_color = tree_recolored(token_by_id(LUMIVV_SURFACE_3), rc);
-    paint.radius = LV_RADIUS_CIRCLE;
+    paint.base.layer = layer;
+    int32_t track_radius = reading->own_radius ? r->radius : LV_RADIUS_CIRCLE;
+    paint.bg_color = tree_recolored(r->bg_opa > LV_OPA_MIN ? r->bg : token_by_id(LUMIVV_SURFACE_3), rc);
+    paint.radius = track_radius;
     lv_draw_rect(layer, &paint, box);
-    lv_area_t fill = *box;
-    fill.x2 = box->x1 + (int32_t) ((int64_t) lv_area_get_width(box) * LV_MAX(r->value, 0) / LV_MAX(total, 1)) - 1;
+    static const int32_t no_padding[4] = { 0, 0, 0, 0 };
+    bool along;
+    lv_area_t fill = bar_fill_in(box, *box, no_padding, reading->value, reading->min, reading->max, reading->reversed, false, &along);
     paint.bg_color = tree_recolored(token_by_id(LUMIVV_ACCENT), rc);
-    if (fill.x2 >= fill.x1) lv_draw_rect(layer, &paint, &fill);
-    int32_t size = lv_area_get_height(box), pad = LUMILANG_PX(lv_dpx(6));
-    lv_area_t knob = { fill.x2 - (size >> 1), box->y1, fill.x2 - (size >> 1) + size - 1, box->y2 };
-    lv_area_increase(&knob, pad, pad);
+    paint.radius = LV_RADIUS_CIRCLE;
+    if (reading->ramp) {   /* lv_obj_init_draw_rect_dsc()'s two stops: the fill's colour to `gradient-to` */
+        paint.bg_grad.dir = (lv_grad_dir_t) reading->ramp;
+        paint.bg_grad.stops[0] = (lv_grad_stop_t) { .color = paint.bg_color, .opa = LV_OPA_COVER, .frac = 0 };
+        paint.bg_grad.stops[1] = (lv_grad_stop_t) { .color = tree_recolored(reading->ramp_to, rc), .opa = LV_OPA_COVER, .frac = 255 };
+    }
+    if ((along ? lv_area_get_width(&fill) : lv_area_get_height(&fill)) > 1)
+        bar_draw_in(layer, &paint, &fill, box, box, along, track_radius);
+    if (r->kind != TK_SLIDER) return;
+    paint.bg_grad.dir = LV_GRAD_DIR_NONE;
+    lv_area_t knob = slider_knob_in(*box, &fill, reading->reversed, 0, 0);
     paint.bg_color = tree_recolored(token_by_id(LUMIVV_FG), rc);
     lv_draw_rect(layer, &paint, &knob);
 }
@@ -121,11 +134,11 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     int32_t grow = tlook_grow_of(r);
     lv_area_t reach = box;
     lv_area_increase(&reach, grow, grow);
-    if (r->kind == TK_SLIDER) lv_area_increase(&reach, LUMILANG_PX(lv_dpx(6)) + r->h / 2, LUMILANG_PX(lv_dpx(6)));
+    if (r->kind == TK_SLIDER) lv_area_increase(&reach, LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) / 2, LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) / 2);
     if (!lv_area_intersect(&here, &reach, clip)) return;
     const lv_area_t clip_was = layer->_clip_area;
     layer->_clip_area = here;
-    if (r->bg_opa > LV_OPA_MIN && r->kind != TK_LABEL) {
+    if (r->bg_opa > LV_OPA_MIN && r->kind != TK_LABEL && r->kind != TK_SLIDER && r->kind != TK_BAR) {
         lv_draw_rect_dsc_t paint;
         lv_draw_rect_dsc_init(&paint);
         paint.bg_color = tree_recolored(r->bg, rc);
@@ -137,7 +150,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     }
     if (r->kind == TK_LABEL) tree_draw_text(layer, r, &box, false, rc);
     else if (r->kind == TK_BUTTON) tree_draw_text(layer, r, &box, true, rc);
-    else if (r->kind == TK_SLIDER) tree_draw_slider(layer, r, c, &box, rc);
+    else if (r->kind == TK_SLIDER || r->kind == TK_BAR) tree_draw_reading(layer, r, &box, rc);
     else if (r->kind == TK_SHAPES) tree_draw_group(layer, at, lv_color_to_32(rc.color, rc.opa));
     else if (r->kind == TK_IMAGE && r->pic) {
         lv_draw_image_dsc_t image;
