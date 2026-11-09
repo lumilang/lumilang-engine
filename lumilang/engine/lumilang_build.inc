@@ -2176,6 +2176,13 @@ static uintptr_t at_pos(const ctx_t *c, lumiv_t at, int32_t i, int32_t total, bo
     return (uintptr_t) units[0] << 16 | (uintptr_t) units[1];
 }
 
+/* `at` under a row, a col or a grid: logged, counted and not placed, by objects and by records alike. */
+static void at_refused(ctx_t *c)
+{
+    LUMILOG(W, 37, "'at' places a widget in a box, not a row, col or grid; not placed");
+    c->rep->ignored_props++;
+}
+
 /* `at`: this widget's centre at a position of its parent box, offset from the
  * box's content centre, out of flow so it never sizes the box. Placed now,
  * again whenever the box's size changes, and on a state change when it
@@ -2186,8 +2193,7 @@ static void apply_at(ctx_t *c, lv_obj_t *o, lumiv_t node, lv_obj_t *parent, flow
     lumiv_t at = P(c, node, LUMIK_AT);
     if (!lumiv_ok(at)) return;
     if (pflow != FLOW_NONE) {
-        LUMILOG(W, 37, "'at' places a widget in a box, not a row, col or grid; not placed");
-        c->rep->ignored_props++;
+        at_refused(c);
         return;
     }
     bool reads = false;

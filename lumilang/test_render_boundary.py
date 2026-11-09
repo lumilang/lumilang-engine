@@ -233,6 +233,7 @@ RENDERER = [
     "lumilang/engine/lumilang_budget.inc",
     "lumilang/engine/lumilang_tree.inc",
     "lumilang/engine/lumilang_tree_read.inc",
+    "lumilang/engine/lumilang_tree_layout_read.inc",
     "lumilang/engine/lumilang_tree_build.inc",
     "lumilang/engine/lumilang_tree_layout.inc",
     "lumilang/engine/lumilang_tree_refresh.inc",

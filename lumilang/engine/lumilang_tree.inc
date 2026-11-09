@@ -52,6 +52,8 @@ typedef struct {
     int16_t value;                     /* a slider's value in steps from min */
     char *text;                        /* lumilang_malloc'd; a label's or a button's */
     const lv_image_dsc_t *pic;
+    /* layout: */
+    uint16_t lay;                      /* 1 + the record's layout block (`at`, a percent's hundredths); 0 none */
 } tree_node_t;
 
 #define TREE_LOOKS_TYPES
@@ -77,6 +79,9 @@ typedef struct {
     uint16_t n_inv, n_sync;
     bool refr_owned;                   /* LVGL's refresh timer is deleted: this file refreshes the display */
     uint32_t refreshes, bands, px;     /* what the owned refresh drew, for a measurement */
+    /* layout: */
+    struct tree_lay *lay;              /* the layout blocks, by tree_node_t.lay - 1 */
+    uint16_t n_lay, cap_lay;
 } tree_t;
 
 static tree_t s_tree;
@@ -136,6 +141,7 @@ static uint8_t tree_place(lumiv_t v, uint8_t dflt)
 static int32_t tree_clamp(int32_t low, int32_t v, int32_t high) { return v < low ? low : v > high ? high : v; }
 
 #include "lumilang_tree_read.inc"
+#include "lumilang_tree_layout_read.inc"
 #include "lumilang_tree_build.inc"
 #include "lumilang_tree_layout.inc"
 #define TREE_REFRESH_AREAS

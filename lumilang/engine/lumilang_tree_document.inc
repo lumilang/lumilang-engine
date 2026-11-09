@@ -15,6 +15,7 @@ static void tree_free(void)
     free(s_tree.n);
     for (uint16_t i = 0; i < s_tree.n_look; i++) free(s_tree.look[i]);
     free(s_tree.look);
+    free(s_tree.lay);
     for (int i = 0; i < s_tree_n_icons; i++) icon_release(s_tree_icons[i]);
     s_tree_n_icons = 0;
     if (s_tree.timer) lv_timer_pause(s_tree.timer);
@@ -142,6 +143,7 @@ static void tree_patch(lumiv_t state)
             tree_invalidate(r, LUMILANG_PX(lv_dpx(6)) + r->h);
         if (tree_states(c, r, node)) moved = true;
         if (tree_hidden(c, r, node)) relayout = true;
+        if (tree_layout_patch(c, r, node)) relayout = true;
         if (r->look) tlook_binds(c, r, now);
         if (moved) tree_invalidate(r, 0);
     }
