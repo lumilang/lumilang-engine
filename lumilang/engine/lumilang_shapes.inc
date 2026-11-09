@@ -523,21 +523,24 @@ static int32_t shape_frame_side(ctx_t *c, const shapes_t *g, lumiv_t node, const
 }
 
 /* One coordinate of a shape's `anchor`, in px of its `side`: a number or a value string (which reads the group's `w`
- * and `h`), percent of the side, so an anchor past 0..100 puts the shape anywhere about its `at`. */
+ * and `h`), percent of the side to the hundredth and within +-ANCHOR_MAX, so an anchor past 0..100 puts the shape
+ * anywhere about its `at`. */
+#define ANCHOR_MAX 100000   /* hundredths of a percent: +-1000 %, whose product with a side stays in int32 */
 /* @cost O(program) per shape; a value string's program <= 64 instructions */
-static int32_t anchor_part(const ctx_t *c, const shapes_t *g, lumiv_t v, int32_t side, int32_t i, int32_t total)
+static int32_t anchor_part(const ctx_t *c, lumiv_t v, int32_t side, int32_t i, int32_t total)
 {
-    float a = 50.0f;
-    if (lumiv_is_num(v)) a = (float) lumiv_dbl(v);
-    else if (lumiv_is_expr_binding(v)) value_number(c, v, i, total, &a, NULL);
-    (void) g;
-    float x = (float) side * a / 100.0f + 0.0001f;
-    int32_t whole = (int32_t) x;
-    return x < (float) whole ? whole - 1 : whole;   /* floor, no libm */
+    float percent = 0.0f;
+    if (lumiv_is_num(v)) percent = lumiv_number(v);
+    else if (lumiv_is_expr_binding(v)) value_number(c, v, i, total, &percent, NULL);
+    else return side / 2;
+    int32_t part = side * clampi(number_scaled(percent, 100, 0), -ANCHOR_MAX, ANCHOR_MAX);
+    return part >= 0 ? part / 10000 : -((9999 - part) / 10000);   /* floor */
 }
 
 /* An anchored shape's `at` coordinate held at its edge (0 or 100, `pos` as at_pos() packed it) may lie past it: the
- * shape stands outside its group, its offset read again unheld into `*dx`, `*dy`. */
+ * shape stands outside its group, its offset read again into `*dx`, `*dy`, held only at +-AT_PAST and placed by
+ * at_offset()'s own arithmetic. */
+#define AT_PAST (500 * AT_UNIT)   /* +-500 %: as far as int32 carries a LUMILANG_SIZE_MAX side */
 /* @cost O(at) per shape; as at_coord */
 static void at_past_edge(const ctx_t *c, const shapes_t *g, lumiv_t at, uintptr_t pos, int32_t i, int32_t total, int32_t *dx, int32_t *dy)
 {
@@ -546,8 +549,9 @@ static void at_past_edge(const ctx_t *c, const shapes_t *g, lumiv_t at, uintptr_
     for (int k = 0; k < 2; k++) {
         uint32_t units = k ? (uint32_t) (pos & 0xFFFFu) : (uint32_t) (pos >> 16);
         if (units != 0 && units != 100u * AT_UNIT) continue;
-        double v = lumiv_is_num(comp[k]) ? lumiv_dbl(comp[k]) : at_coord(c, comp[k], i, total, NULL);
-        if (v < 0.0 || v > 100.0) *(k ? dy : dx) = (int32_t) lround((v - 50.0) * (k ? g->layout_height : g->layout_width) / 100.0);
+        int32_t unheld = clampi(number_scaled(number_of_double(at_coord(c, comp[k], i, total, NULL)), 5, 7), -AT_PAST, AT_PAST);   /* x AT_UNIT */
+        if (unheld < 0 || unheld > 100 * AT_UNIT)
+            *(k ? dy : dx) = lumim_scale_rounded(unheld - 50 * AT_UNIT, k ? g->layout_height : g->layout_width, 100 * AT_UNIT);
     }
 }
 
@@ -563,8 +567,8 @@ static lv_area_t shape_at_box(const ctx_t *c, const shapes_t *g, lumiv_t node, i
     if (lumiv_ok(at)) at_offset(pos, g->layout_width, g->layout_height, &dx, &dy);
     if (lumiv_ok(at) && lumiv_is_arr(anchor)) at_past_edge(c, g, at, pos, i, total, &dx, &dy);
     if (lumiv_is_arr(anchor)) {
-        ax = anchor_part(c, g, lumiv_first(anchor), w, i, total);
-        ay = anchor_part(c, g, lumiv_next(lumiv_first(anchor)), h, i, total);
+        ax = anchor_part(c, lumiv_first(anchor), w, i, total);
+        ay = anchor_part(c, lumiv_next(lumiv_first(anchor)), h, i, total);
     }
     s_group_w = -1;
     int32_t x = g->layout_width / 2 - ax + dx, y = g->layout_height / 2 - ay + dy;
@@ -1900,16 +1904,20 @@ static double shapes_eased(shapes_ease_t *e, lumiv_t spec, double raw, uint32_t 
 }
 
 /* A value on a loop `cyclic` long (a number or a value string; 0 or absent: none), moved to the turn nearest `was`,
- * so an ease takes the short way round: 59 after 1 on a loop of 60 is -1. @req UI-30 */
+ * so an ease takes the short way round: 59 after 1 on a loop of 60 is -1. The turns are counted in integers, the loop
+ * and the way there to 1/4096; half a loop away turns on, either way. @req UI-30 */
+#define CYCLIC_SHIFT 12
 /* @cost O(program) per call; as value_number */
-static double cyclic_near(ctx_t *context, lumiv_t cyclic, double raw, double was)
+static float cyclic_near(ctx_t *context, lumiv_t cyclic, float raw, float was)
 {
     float loop = 0.0f;
-    if (lumiv_is_num(cyclic)) loop = (float) lumiv_dbl(cyclic);
+    if (lumiv_is_num(cyclic)) loop = lumiv_number(cyclic);
     else if (lumiv_ok(cyclic)) value_number(context, cyclic, 0, 0, &loop, NULL);
-    if (!(loop > 0.0f)) return raw;
-    double turns = (raw - was) / loop;
-    return raw - loop * (double) (int64_t) (turns + (turns >= 0 ? 0.5 : -0.5));
+    int32_t length = number_scaled(loop, 1, CYCLIC_SHIFT), away = number_scaled(raw - was, 1, CYCLIC_SHIFT);
+    if (length <= 0) return raw;
+    int32_t turns = ((away < 0 ? -away : away) + (length >> 1)) / length;   /* both held at 2^30: the sum stays in int32 */
+    if (!turns) return raw;
+    return raw - (float) (away < 0 ? -turns : turns) * loop;
 }
 
 /* `named`'s value read now into its raw: a number, a value string, else its `min` or 0; on a loop, the turn nearest
@@ -1922,8 +1930,8 @@ static void binding_read(ctx_t *context, shapes_bind_t *named, lumiv_t value)
     bool ok = lumiv_is_expr_binding(value) ? value_number(context, value, 0, 0, &read, NULL) : lumiv_is_num(number);
     double raw = lumiv_is_expr_binding(value) ? number_to_double(read) : lumiv_is_num(number) ? lumiv_dbl(number) : 0.0;
     if (!ok) raw = lumiv_is_num(lumiv_get(value, LUMIK_MIN)) ? lumiv_dbl(lumiv_get(value, LUMIK_MIN)) : 0.0;
-    if (named->read) raw = cyclic_near(context, lumiv_get(value, LUMIK_CYCLIC), raw, named->raw);
-    named->raw = (float) raw;
+    float now = (float) raw;
+    named->raw = named->read ? cyclic_near(context, lumiv_get(value, LUMIK_CYCLIC), now, named->raw) : now;
     named->read = true;
 }
 

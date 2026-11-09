@@ -151,7 +151,7 @@ static int32_t length_of(ctx_t *c, lumiv_t v, int key, const char *what,
     if (lumiv_type(v) == LUMIN_INT) return LUMILANG_PX(size_in_range_int(luminode_int(v.d, v.h), -LUMILANG_SIZE_MAX));   /* px */
     float n = 0.0f;
     if (c && lumiv_is_expr_binding(v) && value_number(c, v, 0, 0, &n, NULL))   /* a value string: px, an mm read as px */
-        return LUMILANG_PX(size_in_range_int((int32_t) (n + (n < 0 ? -0.5f : 0.5f)), -LUMILANG_SIZE_MAX));
+        return LUMILANG_PX(size_in_range_int(number_scaled(n, 1, 0), -LUMILANG_SIZE_MAX));
     if (lumiv_is_str(v)) {
         if (lumiv_vocab(v) == LUMIVV_MM) return mm_length_px(v);
         unsigned len = 0;
