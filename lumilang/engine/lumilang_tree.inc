@@ -323,7 +323,7 @@ static void tree_image(ctx_t *c, tree_node_t *r, lumiv_t node)
     else if (held) {   /* no room to hold it: drawn as nothing rather than from a released icon */
         icon_release(held);
         r->pic = NULL;
-        LUMILOG(W, 193, "tree POC: more than %d held icons; '%.*s' not drawn", (int) (sizeof s_tree_icons / sizeof s_tree_icons[0]),
+        LUMILOG(W, 195, "tree POC: more than %d held icons; '%.*s' not drawn", (int) (sizeof s_tree_icons / sizeof s_tree_icons[0]),
              (int) len, s);
     }
     lumiv_t tint = P(c, node, LUMIK_TINT);
@@ -337,6 +337,25 @@ static int16_t tree_bound(lumiv_t v, int32_t dflt)
 {
     int32_t px = lumiv_ok(v) ? size_of(v, dflt) : dflt;
     return (int16_t) tree_clamp(0, px, INT16_MAX);
+}
+
+/* `min_*` and `max_*`: a floor and a ceiling on a worked-out size. */
+static void tree_bounds(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    r->min_w = tree_bound(P(c, node, LUMIK_MIN_WIDTH), 0);
+    r->min_h = tree_bound(P(c, node, LUMIK_MIN_HEIGHT), 0);
+    r->max_w = tree_bound(P(c, node, LUMIK_MAX_WIDTH), INT16_MAX);
+    r->max_h = tree_bound(P(c, node, LUMIK_MAX_HEIGHT), INT16_MAX);
+}
+
+/* `grow` as a flex weight along the parent's flow; `fill` along it is a weight of 1, as is a spacer's. */
+static void tree_grow(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
+{
+    lumiv_t grow = P(c, node, LUMIK_GROW);
+    bool fills = (pkind == TK_ROW ? r->w_spec : r->h_spec) == TS_FILL;
+    int32_t weight = lumiv_ok(grow) ? lumiv_int(grow, 0) : fills;
+    r->grow = (uint8_t) tree_clamp(0, weight, 255);
+    if (r->kind == TK_SPACER && fills) r->grow = 1;
 }
 
 /* Its sizes as stated, else the defaults: a container stretches across its parent's flow, the rest hugs, a spacer
@@ -353,14 +372,8 @@ static void tree_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind, bool r
         if (!lumiv_ok(P(c, node, LUMIK_HEIGHT))) r->h_spec = pkind == TK_COL ? TS_FILL : (int16_t) LUMILANG_PX(1);
     }
     if (r->kind == TK_SLIDER && r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(14);
-    r->min_w = tree_bound(P(c, node, LUMIK_MIN_WIDTH), 0);
-    r->min_h = tree_bound(P(c, node, LUMIK_MIN_HEIGHT), 0);
-    r->max_w = tree_bound(P(c, node, LUMIK_MAX_WIDTH), INT16_MAX);
-    r->max_h = tree_bound(P(c, node, LUMIK_MAX_HEIGHT), INT16_MAX);
-    lumiv_t grow = P(c, node, LUMIK_GROW);
-    int32_t weight = lumiv_ok(grow) ? lumiv_int(grow, 0) : (pkind == TK_ROW ? r->w_spec : r->h_spec) == TS_FILL;
-    r->grow = (uint8_t) tree_clamp(0, weight, 255);
-    if (r->kind == TK_SPACER && (pkind == TK_ROW ? r->w_spec : r->h_spec) == TS_FILL) r->grow = 1;
+    tree_bounds(c, r, node);
+    tree_grow(c, r, node, pkind);
     if (r->kind <= TK_COL && r->kind != TK_BOX && lumiv_is_true(P(c, node, LUMIK_WRAP))) r->flags |= TF_WRAP;
 }
 
@@ -482,6 +495,16 @@ static int32_t tree_bounded(const tree_node_t *r, bool horizontal, int32_t size)
 
 static int32_t tree_measure(uint16_t at, bool horizontal, int32_t room);
 
+/* A child's extent on one axis as a wrap measure counts it: a grow child its minimum along the flow, a flexible
+ * size nothing, else its measure. */
+/* @cost O(nodes) per call; as tree_measure */
+static int32_t tree_child_extent(uint16_t k, bool horizontal, bool along)
+{
+    const tree_node_t *q = &s_tree.n[k];
+    if (along && q->grow) return horizontal ? q->min_w : q->min_h;
+    return tree_flexible(horizontal ? q->w_spec : q->h_spec) ? 0 : tree_measure(k, horizontal, 0);
+}
+
 /* A wrapping container's extent across its flow: its children broken into tracks over its length along the flow (a
  * stated length, else the one its parent measured first), each track as tall as its tallest child, the gap between
  * them (lv_flex's wrap, then lv_obj_refr_size over the laid-out children); -1 when the length is not known yet. */
@@ -496,10 +519,8 @@ static int32_t tree_measure_tracks(uint16_t at, bool horizontal)
     along -= tree_pad_sum(r, row);
     int32_t used = 0, track = 0, total = 0, count = 0, tracks = 0;
     for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
-        const tree_node_t *q = &s_tree.n[k];
-        if (!tree_shown(q)) continue;
-        int32_t main = q->grow ? (row ? q->min_w : q->min_h) : tree_flexible(row ? q->w_spec : q->h_spec) ? 0 : tree_measure(k, row, 0);
-        int32_t cross = tree_flexible(horizontal ? q->w_spec : q->h_spec) ? 0 : tree_measure(k, horizontal, 0);
+        if (!tree_shown(&s_tree.n[k])) continue;
+        int32_t main = tree_child_extent(k, row, true), cross = tree_child_extent(k, horizontal, false);
         int32_t need = main + (count ? r->gap : 0);
         if (count && used + need > along) {
             total += track + (tracks ? r->gap : 0);
@@ -666,6 +687,20 @@ static void tree_place_track(const tree_node_t *r, const tree_flow_t *f, const t
     }
 }
 
+/* The tracks' extent across the flow with the gaps between them, and how many there are. */
+/* @cost O(children) per layout; as tree_track over the tracks; bounded: tree_track reads each child once over all tracks */
+static int32_t tree_tracks_total(const tree_node_t *r, const tree_flow_t *f, uint16_t first, int32_t room, int32_t *count)
+{
+    int32_t total = 0;
+    for (uint16_t head = first; head != TREE_NONE;) {
+        tree_track_t t = tree_track(r, f, head, room);
+        total += t.cross + (*count ? r->gap : 0);
+        (*count)++;
+        head = t.end;
+    }
+    return total;
+}
+
 /* lv_flex's placement: the children broken into tracks (one unless `wrap`), the tracks placed across by `align`
  * (start when unstated, and start on a container hugging across its flow) with the gap between them, each child in its
  * track by `align` (centred when unstated, on lv_flex.c's even track), `justify` along the flow; a scroller's offset
@@ -677,14 +712,9 @@ static void tree_place_flow(tree_node_t *r, const tree_flow_t *f)
     bool unstated = r->align == 0xFF;
     lv_flex_align_t cross = unstated ? LV_FLEX_ALIGN_CENTER : (lv_flex_align_t) r->align;
     lv_flex_align_t tracks_place = unstated || (f->row ? r->h_spec : r->w_spec) == TS_HUG ? LV_FLEX_ALIGN_START : cross;
-    int32_t total = 0, count = 0;
+    int32_t count = 0;
     uint16_t first = r->first != TREE_NONE && tree_shown(&s_tree.n[r->first]) ? r->first : tree_next_shown(r->first);
-    for (uint16_t head = first; head != TREE_NONE;) {
-        tree_track_t t = tree_track(r, f, head, room);
-        total += t.cross + (count ? r->gap : 0);
-        count++;
-        head = t.end;
-    }
+    int32_t total = tree_tracks_total(r, f, first, room, &count);
     int32_t track_at = f->row ? f->cy : f->cx, track_gap = 0;
     runs_place(tracks_place, cross_room, total, count, &track_at, &track_gap);
     track_gap += r->gap;
@@ -771,6 +801,26 @@ static int32_t tree_bands(const lv_display_t *d, const lv_area_t *area)
     return rows < 1 ? 1 : (lv_area_get_height(area) + rows - 1) / rows;
 }
 
+/* Whether `from` joins into `into`: their union is smaller than both, or, with a slack, the pixels it adds cost less
+ * than the bands it saves; joined, `into` is the union and its bands are counted again. */
+static bool tree_inv_pair(const lv_display_t *d, int64_t slack, int32_t bands[TREE_INV_MAX], uint16_t into, uint16_t from)
+{
+    if (slack == 0 && !lv_area_is_on(&s_tree.inv[into], &s_tree.inv[from])) return false;
+    lv_area_t u;
+    lv_area_join(&u, &s_tree.inv[into], &s_tree.inv[from]);
+    int64_t extra = (int64_t) lv_area_get_size(&u) - (int64_t) lv_area_get_size(&s_tree.inv[into]) - (int64_t) lv_area_get_size(&s_tree.inv[from]);
+    bool join = extra < 0;
+    int32_t joined_bands = 0;
+    if (!join && slack && extra < slack * LV_MIN(bands[into], bands[from])) {
+        joined_bands = tree_bands(d, &u);
+        join = extra < slack * (bands[into] + bands[from] - joined_bands);
+    }
+    if (!join) return false;
+    s_tree.inv[into] = u;
+    if (slack) bands[into] = joined_bands ? joined_bands : tree_bands(d, &u);
+    return true;
+}
+
 /* lv_refr_join_area() with patch 0019's slack: two areas join when their union is smaller than both, or when the
  * pixels it adds cost less than the bands it saves (the port's slack, lv_refr_join_slack_px, a band's cost in px).
  * Joined areas are marked, not removed, as LVGL keeps them. */
@@ -784,24 +834,8 @@ static void tree_inv_join(const lv_display_t *d, bool joined[TREE_INV_MAX])
         for (uint16_t i = 0; i < s_tree.n_inv; i++) bands[i] = tree_bands(d, &s_tree.inv[i]);
     for (uint16_t into = 0; into < s_tree.n_inv; into++) {
         if (joined[into]) continue;
-        for (uint16_t from = 0; from < s_tree.n_inv; from++) {
-            if (joined[from] || from == into) continue;
-            if (slack == 0 && !lv_area_is_on(&s_tree.inv[into], &s_tree.inv[from])) continue;
-            lv_area_t u;
-            lv_area_join(&u, &s_tree.inv[into], &s_tree.inv[from]);
-            int64_t extra = (int64_t) lv_area_get_size(&u) - (int64_t) lv_area_get_size(&s_tree.inv[into]) -
-                            (int64_t) lv_area_get_size(&s_tree.inv[from]);
-            bool join = extra < 0;
-            int32_t joined_bands = 0;
-            if (!join && slack && extra < slack * LV_MIN(bands[into], bands[from])) {
-                joined_bands = tree_bands(d, &u);
-                join = extra < slack * (bands[into] + bands[from] - joined_bands);
-            }
-            if (!join) continue;
-            s_tree.inv[into] = u;
-            if (slack) bands[into] = joined_bands ? joined_bands : tree_bands(d, &u);
-            joined[from] = true;
-        }
+        for (uint16_t from = 0; from < s_tree.n_inv; from++)
+            if (!joined[from] && from != into && tree_inv_pair(d, slack, bands, into, from)) joined[from] = true;
     }
 }
 
@@ -1108,6 +1142,41 @@ static uint16_t tlook_ms(lumiv_t v, uint16_t dflt)
     return (uint16_t) tree_clamp(0, ms, (int32_t) lumilang_motion_ease_cap_ms());
 }
 
+/* An entry's timing: its own `duration` (one time, or [in, out]) and `timing_function` over the state role's, a
+ * pressed look over press_down and press_up. */
+/* @cost O(1) per entry; bounded: lumiv_at reads index 0 and 1 of a two-element array */
+static void tlook_timing(lumiv_t obj, bool press, uint16_t *in, uint16_t *out, uint8_t *curve)
+{
+    lumilang_display_t disp = lumilang_theme_cfg()->display;
+    lumilang_motion_t role = lumilang_motion_for(LUMILANG_MOTION_STATE, disp, 0);
+    *in = press ? (uint16_t) lumilang_motion_for(LUMILANG_MOTION_PRESS_DOWN, disp, 0).ms : (uint16_t) role.ms;
+    *out = press ? (uint16_t) lumilang_motion_for(LUMILANG_MOTION_PRESS_UP, disp, 0).ms : (uint16_t) role.ms;
+    lumiv_t d = lumiv_get(obj, LUMIK_DURATION);
+    if (lumiv_is_arr(d) && lumiv_len(d) == 2) { *in = tlook_ms(lumiv_at(d, 0), *in); *out = tlook_ms(lumiv_at(d, 1), *out); }
+    else if (lumiv_ok(d)) *in = *out = tlook_ms(d, *in);
+    char name[16];
+    lumilang_curve_t c = press ? LUMILANG_ROLE_PRESS_UP_CURVE : role.curve;
+    lumiv_t tf = lumiv_get(obj, LUMIK_TIMING_FUNCTION);
+    if (lumiv_is_str(tf)) lumilang_curve_from(lumiv_text(tf, name, sizeof name), &c);
+    *curve = (uint8_t) c;
+}
+
+/* The looks an entry names, as its sets; a fill with no opacity named paints opaque (look_fill_opaque). */
+/* @cost O(props) per entry; props = TLP__N looks tried */
+static void tlook_sets(ctx_t *c, tlook_entry_t *en, lumiv_t obj, uint16_t in, uint16_t out, uint8_t curve)
+{
+    bool fill = false, opacity = false;
+    for (uint8_t lp = 0; lp < TLP__N; lp++) {
+        lumiv_t v = TLOOK_KEY[lp] ? lumiv_get(obj, TLOOK_KEY[lp]) : lumiv_none();
+        if (!lumiv_ok(v)) continue;
+        if (lumiv_is_obj(v)) v = lumiv_get(v, LUMIK_TO);   /* a property's own timing is not read: its `to` is */
+        tlook_add_set(en, lp, tlook_value(c, lp, v), in, out, 0, 0, curve, TLM_LOOK);
+        fill |= lp == TLP_BG;
+        opacity |= lp == TLP_BG_OPA;
+    }
+    if (fill && !opacity) tlook_add_set(en, TLP_BG_OPA, tlook_val(lv_color_black(), LV_OPA_COVER), in, out, 0, 0, curve, TLM_LOOK);
+}
+
 /* One `while` entry of a class or the node: `state` (pressed, disabled, checked) or a truthy binding; `duration` (one
  * time, or [in, out]) and `timing_function` over the state role's, a `pressed` entry over press_down/press_up; `min`.
  * Not read here (toy): repeat, alternate, from, a property's own timing, opacity, tint, arc looks, `on` motions. */
@@ -1121,31 +1190,13 @@ static void tlook_entry(ctx_t *c, lumiv_t obj)
     uint8_t state = voc == LUMIVV_PRESSED ? TST_PRESSED : voc == LUMIVV_DISABLED ? TST_DISABLED : voc == LUMIVV_CHECKED ? TST_CHECKED : 0;
     uint8_t cond = state ? TLC_STATE : TLC_BIND;
     if (cond == TLC_BIND && voc >= 0) return;   /* focused, dragging, edited: not a record state in this POC */
-    lumilang_display_t disp = lumilang_theme_cfg()->display;
-    lumilang_motion_t role = lumilang_motion_for(LUMILANG_MOTION_STATE, disp, 0);
-    bool press = state == TST_PRESSED;
-    uint16_t in = press ? (uint16_t) lumilang_motion_for(LUMILANG_MOTION_PRESS_DOWN, disp, 0).ms : (uint16_t) role.ms;
-    uint16_t out = press ? (uint16_t) lumilang_motion_for(LUMILANG_MOTION_PRESS_UP, disp, 0).ms : (uint16_t) role.ms;
-    lumiv_t d = lumiv_get(obj, LUMIK_DURATION);
-    if (lumiv_is_arr(d) && lumiv_len(d) == 2) { in = tlook_ms(lumiv_at(d, 0), in); out = tlook_ms(lumiv_at(d, 1), out); }
-    else if (lumiv_ok(d)) in = out = tlook_ms(d, in);
-    char name[16];
-    lumilang_curve_t curve = press ? LUMILANG_ROLE_PRESS_UP_CURVE : role.curve;
-    lumiv_t tf = lumiv_get(obj, LUMIK_TIMING_FUNCTION);
-    if (lumiv_is_str(tf)) lumilang_curve_from(lumiv_text(tf, name, sizeof name), &curve);
+    uint16_t in, out;
+    uint8_t curve;
+    tlook_timing(obj, state == TST_PRESSED, &in, &out, &curve);
     tlook_entry_t *en = tlook_add_entry(cond, state, st);
     if (!en) return;
     en->min = tlook_ms(lumiv_get(obj, LUMIK_MIN), 0);
-    bool fill = false, opacity = false;
-    for (uint8_t lp = 0; lp < TLP__N; lp++) {
-        lumiv_t v = TLOOK_KEY[lp] ? lumiv_get(obj, TLOOK_KEY[lp]) : lumiv_none();
-        if (!lumiv_ok(v)) continue;
-        if (lumiv_is_obj(v)) v = lumiv_get(v, LUMIK_TO);   /* a property's own timing is not read: its `to` is */
-        tlook_add_set(en, lp, tlook_value(c, lp, v), in, out, 0, 0, (uint8_t) curve, TLM_LOOK);
-        fill |= lp == TLP_BG;
-        opacity |= lp == TLP_BG_OPA;
-    }
-    if (fill && !opacity) tlook_add_set(en, TLP_BG_OPA, tlook_val(lv_color_black(), LV_OPA_COVER), in, out, 0, 0, (uint8_t) curve, TLM_LOOK);
+    tlook_sets(c, en, obj, in, out, curve);
     if (!en->n_sets) s_tl_n_entries--;
 }
 
@@ -1475,6 +1526,31 @@ static int32_t tree_max_rows(const lv_display_t *d, const lv_area_t *area)
     return rows < 1 ? 1 : LV_MIN(rows, lv_area_get_height(area));
 }
 
+/* A double-buffered full or direct display: what the last refresh drew copied into the buffer about to be drawn
+ * (refr_sync_areas()), and this refresh's areas kept for the next. */
+/* @cost O(areas) per refresh; areas <= TREE_INV_MAX */
+static void tree_refr_sync(lv_display_t *d, const bool joined[TREE_INV_MAX])
+{
+    while (d->flushing) {}
+    lv_draw_buf_t *other = d->buf_act == d->buf_1 ? d->buf_2 : d->buf_1;
+    for (uint16_t i = 0; i < s_tree.n_sync; i++) lv_draw_buf_copy(d->buf_act, &s_tree.sync[i], other, &s_tree.sync[i]);
+    s_tree.n_sync = 0;
+    for (uint16_t i = 0; i < s_tree.n_inv; i++) if (!joined[i]) s_tree.sync[s_tree.n_sync++] = s_tree.inv[i];
+}
+
+/* One invalid area: in partial mode band by band, as many rows as the draw buffer holds; else at once. */
+/* @cost O(bands x nodes x tracks) per area; as tree_refr_band */
+static void tree_refr_area(lv_display_t *d, ctx_t *c, const lv_area_t *area, bool last)
+{
+    if (d->render_mode != LV_DISPLAY_RENDER_MODE_PARTIAL) { tree_refr_band(d, c, area, 0, last); return; }
+    int32_t rows = tree_max_rows(d, area), y_off = 0;
+    for (int32_t y = area->y1; y <= area->y2; y += rows) {
+        lv_area_t band = { area->x1, y, area->x2, LV_MIN(y + rows - 1, area->y2) };
+        tree_refr_band(d, c, &band, y_off, last && band.y2 == area->y2);
+        y_off += lv_area_get_height(&band);
+    }
+}
+
 /* One refresh of the record screen (lv_display_refr_timer()): the areas LVGL's own invalidations left and this file's,
  * joined, each drawn band by band and flushed. */
 /* @cost O(areas x areas + areas x bands x nodes x tracks) per refresh; areas <= TREE_INV_MAX, as tree_inv_join and tree_refr_band */
@@ -1490,27 +1566,12 @@ static void tree_refresh(lv_display_t *d)
     int last = -1;
     for (uint16_t i = 0; i < s_tree.n_inv; i++) if (!joined[i]) last = i;
     ctx_t c = tree_ctx();
-    if (lv_display_is_double_buffered(d) && d->render_mode != LV_DISPLAY_RENDER_MODE_PARTIAL) {   /* refr_sync_areas() */
-        while (d->flushing) {}
-        lv_draw_buf_t *other = d->buf_act == d->buf_1 ? d->buf_2 : d->buf_1;
-        for (uint16_t i = 0; i < s_tree.n_sync; i++) lv_draw_buf_copy(d->buf_act, &s_tree.sync[i], other, &s_tree.sync[i]);
-        s_tree.n_sync = 0;
-        for (uint16_t i = 0; i < s_tree.n_inv; i++) if (!joined[i]) s_tree.sync[s_tree.n_sync++] = s_tree.inv[i];
-    }
+    if (lv_display_is_double_buffered(d) && d->render_mode != LV_DISPLAY_RENDER_MODE_PARTIAL) tree_refr_sync(d, joined);
     d->rendering_in_progress = true;
     lv_refr_set_disp_refreshing(d);   /* lv_draw_dispatch() walks the refreshing display's layers */
     lv_display_send_event(d, LV_EVENT_RENDER_START, NULL);
-    for (uint16_t i = 0; i < s_tree.n_inv; i++) {
-        if (joined[i]) continue;
-        lv_area_t area = s_tree.inv[i];
-        if (d->render_mode != LV_DISPLAY_RENDER_MODE_PARTIAL) { tree_refr_band(d, &c, &area, 0, i == last); continue; }
-        int32_t rows = tree_max_rows(d, &area), y_off = 0;
-        for (int32_t y = area.y1; y <= area.y2; y += rows) {
-            lv_area_t band = { area.x1, y, area.x2, LV_MIN(y + rows - 1, area.y2) };
-            tree_refr_band(d, &c, &band, y_off, i == last && band.y2 == area.y2);
-            y_off += lv_area_get_height(&band);
-        }
-    }
+    for (uint16_t i = 0; i < s_tree.n_inv; i++)
+        if (!joined[i]) tree_refr_area(d, &c, &s_tree.inv[i], i == last);
     lv_display_send_event(d, LV_EVENT_RENDER_READY, NULL);
     lv_refr_set_disp_refreshing(NULL);
     d->rendering_in_progress = false;
@@ -1799,7 +1860,7 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
     s_tree.theme_gap = (int16_t) lv_obj_get_style_pad_column(probe, LV_PART_MAIN);
     lv_obj_delete(probe);
     if (tree_add(c, root, TREE_NONE, -1) < 0) {
-        LUMILOG(W, 192, "tree POC: a kind it does not draw, or more than %u nodes", TREE_MAX);
+        LUMILOG(W, 194, "tree POC: a kind it does not draw, or more than %u nodes", TREE_MAX);
         tree_free();
         return NULL;
     }
@@ -1863,6 +1924,19 @@ static lv_obj_t *tree_or_objects(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_
     return lumiv_ok(root) && record && tree_wanted(doc) ? tree_build(c, parent, root) : NULL;
 }
 
+/* A label's or a button's text read again; a label whose size moved lays the tree out again. */
+/* @cost O(len + bytes + depth) per record; as tree_text and tree_text_size */
+static bool tree_patch_text(ctx_t *c, tree_node_t *r, lumiv_t node, bool *relayout)
+{
+    lv_point_t was = r->kind == TK_LABEL ? tree_text_size(r) : (lv_point_t) { 0, 0 };
+    if (!tree_text(c, r, node)) return false;
+    if (r->kind == TK_LABEL) {
+        lv_point_t size = tree_text_size(r);
+        *relayout |= was.x != size.x || was.y != size.y;
+    }
+    return true;
+}
+
 /* Every record that reads the state, read again; what moved repaints, a size or a hidden that moved lays the tree out again. */
 /* @cost O(nodes x (classes + len + entries x tracks x entries x sets)) per patch; nodes <= TREE_MAX, as tree_paint, tree_text, tlook_binds and tlook_states; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_patch(lumiv_t state)
@@ -1878,16 +1952,7 @@ static void tree_patch(lumiv_t state)
         lumiv_t node = lumiv_at_scope(c->doc, r->node, r->scope);
         c->fs = LUMIS_INDEX(r->scope);
         bool moved = tree_paint(c, r, node);
-        if (r->kind == TK_LABEL || r->kind == TK_BUTTON) {
-            lv_point_t was = r->kind == TK_LABEL ? tree_text_size(r) : (lv_point_t) { 0, 0 };
-            if (tree_text(c, r, node)) {
-                moved = true;
-                if (r->kind == TK_LABEL) {
-                    lv_point_t size = tree_text_size(r);
-                    relayout |= was.x != size.x || was.y != size.y;
-                }
-            }
-        }
+        if (r->kind == TK_LABEL || r->kind == TK_BUTTON) moved |= tree_patch_text(c, r, node, &relayout);
         if (r->kind == TK_SLIDER && tree_value(c, r, node))
             tree_invalidate(r, LUMILANG_PX(lv_dpx(6)) + r->h);
         if (tree_states(c, r, node)) moved = true;
