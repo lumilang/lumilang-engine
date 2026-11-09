@@ -6,7 +6,9 @@
 #endif
 
 #define LUMILANG_CACHE_RESERVE (1u << 20)   /* memory a cache never takes: documents, images, TLS */
+#if LUMILANG_TEST_COUNTERS
 uint32_t lumilang_cache_fills, lumilang_cache_blits;   /* test-only: layers drawn, and blitted */
+#endif
 
 typedef struct cache_px_s cache_px_t;
 static lumilang_cache_policy_t s_cache_policy;
@@ -309,7 +311,7 @@ static bool surf_fill(surf_t *s, const lv_area_t *at, bool own, lv_color_t base)
     s_surf_filling = true;
     cache_draw(s->px, at, s->obj, lv_obj_redraw, base);
     s_surf_filling = false;
-    lumilang_cache_fills++;
+    LUMILANG_COUNT(lumilang_cache_fills++);
     return true;
 }
 
@@ -352,7 +354,7 @@ static bool surf_redraw(lv_layer_t *layer, lv_obj_t *o)
      * first draw draws it whole anyway */
     if (!surf_fresh(s->px, &at, own, base) && ((s->px && s->dirty_at + 1 >= s_refr) || !surf_fill(s, &at, own, base))) return false;
     cache_blit(layer, s->px, &at);
-    lumilang_cache_blits++;
+    LUMILANG_COUNT(lumilang_cache_blits++);
     o->rendered = 1;   /* what lv_obj_redraw() would have marked */
     return true;
 }
@@ -374,8 +376,10 @@ typedef struct bd_s {
 static bd_t *s_bds;
 static bool s_bd_filling;
 static bool s_inval_owned;    /* the screen asked to repaint for an object told already (a line's moved edges) */
+#if LUMILANG_TEST_COUNTERS
 uint32_t lumilang_backdrop_fills, lumilang_backdrop_blits;   /* test-only: copies drawn, and blitted */
-uint32_t lumilang_backdrop_refused;   /* copies the cache policy had no room for: the node drew over its layers */
+uint32_t lumilang_backdrop_refused;   /* test-only: copies the cache policy had no room for: the node drew over its layers */
+#endif
 extern lv_obj_t *(*lv_refr_top_hook)(lv_layer_t *layer, lv_obj_t *top);   /* patches/lvgl/0006 */
 
 static void obj_draw_area(const lv_obj_t *o, lv_area_t *a)
@@ -508,7 +512,7 @@ static bool bd_fill(bd_t *b)
         top = lv_refr_get_top_obj(&at, scr);
     if (!top || top == b->obj || !drawn_before(top, b->obj)
         || !cache_px_get(&b->px, (uint32_t) lv_area_get_width(&at), (uint32_t) lv_area_get_height(&at))) {
-        lumilang_backdrop_refused += top && top != b->obj && drawn_before(top, b->obj);   /* no room, not no need */
+        LUMILANG_COUNT(lumilang_backdrop_refused += top && top != b->obj && drawn_before(top, b->obj));   /* no room, not no need */
         b->off = true;
         cache_px_drop(&b->px);
         return false;
@@ -518,7 +522,7 @@ static bool bd_fill(bd_t *b)
     s_bd_filling = true;
     cache_draw(b->px, &at, top, bd_draw_under, lv_color_black());
     s_bd_filling = false;
-    lumilang_backdrop_fills++;
+    LUMILANG_COUNT(lumilang_backdrop_fills++);
     return true;
 }
 
@@ -545,7 +549,7 @@ static lv_obj_t *bd_top(lv_layer_t *layer, lv_obj_t *top)
     }
     if (!use) return top;
     cache_blit(layer, use->px, &use->at);
-    lumilang_backdrop_blits++;
+    LUMILANG_COUNT(lumilang_backdrop_blits++);
     return use->obj;
 }
 
@@ -622,7 +626,7 @@ static void bd_want(lv_obj_t *o)
     }
     bd_t *b = cache_mem(sizeof *b);
     if (!b) {
-        lumilang_backdrop_refused++;
+        LUMILANG_COUNT(lumilang_backdrop_refused++);
         return;
     }
     *b = (bd_t) { .next = s_bds, .obj = o };
@@ -1019,7 +1023,9 @@ static void bd_end(lv_obj_t *o, bool now) { (void) o; (void) now; }
 static void bd_linger(lv_obj_t *o, uint32_t refreshes) { (void) o; (void) refreshes; }
 static void bd_touch(const lv_obj_t *o, const lv_area_t *a) { (void) o; (void) a; }
 static bool s_inval_owned;
+#if LUMILANG_TEST_COUNTERS
 uint32_t lumilang_backdrop_fills, lumilang_backdrop_blits, lumilang_backdrop_refused;
+#endif
 static uint32_t s_refr;
 #endif
 

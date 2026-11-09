@@ -344,8 +344,10 @@ static uint32_t number_hash(uint32_t x)
     return x;
 }
 
+#if LUMILANG_TEST_COUNTERS
 static uint32_t s_fx_trig_runs;   /* test-only: trig results computed, lumilang_value_debug_trig_runs() */
 uint32_t lumilang_value_debug_trig_runs(void) { return s_fx_trig_runs; }
+#endif
 
 /* A float's mantissa (24 bits, the leading one at 23) and the power of two it is scaled by; false for 0. */
 static bool float_parts(float value, uint32_t *mantissa, int *exponent)
@@ -505,7 +507,7 @@ static float number_sine(float degrees)
 
 static float number_trig(uint8_t op, float a)
 {
-    s_fx_trig_runs++;
+    LUMILANG_COUNT(s_fx_trig_runs++);
     if (op == OP_ASIN || op == OP_ACOS) {   /* 0 outside [-1, 1]; the side as sqrt((1-x)(1+x)) */
         if ((float_bits(a) & 0x7FFFFFFFu) > 0x3F800000u) return 0.0f;   /* |a| > 1 */
         float side = number_square_root((1.0f - a) * (1.0f + a));

@@ -210,11 +210,19 @@ static const char *lumiv_span(lumiv_t v, unsigned *len)
     return luminode_span(v.d, v.h, len);
 }
 
+/* A test counter's update, left out of a board image (LUMILANG_TEST_COUNTERS, lumilang_port.h). */
+#if LUMILANG_TEST_COUNTERS
+#define LUMILANG_COUNT(update) ((void) (update))
+static uint32_t s_name_probes;   /* test-only: members a lookup by name compared, lumilang_class_debug_probes() */
+static uint32_t s_number_parses;   /* test-only: parses, lumilang_eval_debug_parses() */
+#else
+#define LUMILANG_COUNT(update) ((void) 0)
+#endif
+
 /* A member named by a string of the SAME document - a `class` naming one of
  * `classes`. The pool holds one copy of each string, so an unknown member
  * name matches by address and a known one by key id: no bytes compared.
  * @req CAP-5 */
-static uint32_t s_name_probes;   /* test-only: members a lookup by name compared, lumilang_class_debug_probes() */
 /* @cost O(1) per call; bounded: a node's keys <= 48 (the schema's widest object) */
 static lumiv_t lumiv_get_ref(lumiv_t obj, lumiv_t name)
 {
@@ -227,7 +235,7 @@ static lumiv_t lumiv_get_ref(lumiv_t obj, lumiv_t name)
     /* A vocabulary word's span is the word table's, never the pool's: its bytes are compared (#3103). */
     bool word = (luminode_meta(name.d, name.h) & LUMINODE_TYPE_MASK) == LUMINODE_STRING_WORD;
     for (uint16_t k = luminode_first(obj.d, obj.h); k; k = luminode_next(obj.d, k)) {
-        s_name_probes++;
+        LUMILANG_COUNT(s_name_probes++);
         if (luminode_key(obj.d, k) != key) continue;
         if (key != LUMIK_UNKNOWN) return lumiv_in(obj, k);
         unsigned klen = 0;
@@ -269,7 +277,6 @@ static LUMIM_LEAN double text_number(const char *text, unsigned length)
 
 /* text_number() of a number's span, the last two answers kept by their text: a drag's key is read by every point that
  * reads it, a thousand and more parses of one span a step. The text is compared, so a reused span cannot hit. @req UI-84 */
-static uint32_t s_number_parses;   /* test-only: parses, lumilang_eval_debug_parses() */
 static double num_of(const char *p, unsigned len)
 {
     static struct { const char *p; double v; uint8_t len; char text[23]; } memo[2];
@@ -277,7 +284,7 @@ static double num_of(const char *p, unsigned len)
     for (int k = 0; k < 2; k++)
         if (memo[k].p == p && memo[k].len == len && !memcmp(memo[k].text, p, len)) return memo[k].v;
     double value = text_number(p, len);   /* the pool keeps a span NUL-terminated, whatever its length (LUMINODE_MAX_NUMBER) */
-    s_number_parses++;
+    LUMILANG_COUNT(s_number_parses++);
     if (len <= sizeof memo[0].text) {
         memo[next].p = p;
         memo[next].len = (uint8_t) len;

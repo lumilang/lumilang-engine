@@ -518,7 +518,7 @@ static void line_turn(float turn, float *cr, float *sr)
         s_turn = turn;
         s_cos = fx_sin_f(turn + 90.0f);
         s_sin = fx_sin_f(turn);
-        s_fx_trig_runs += 2;
+        LUMILANG_COUNT(s_fx_trig_runs += 2);
     }
     *cr = s_cos;
     *sr = s_sin;

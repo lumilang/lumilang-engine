@@ -190,7 +190,6 @@ void lumilang_set_density(int d);
 #endif
 
 /* The renderer's one random source, seeded by lumilang_set_seed(): the picture at tick N the same picture twice. */
-uint32_t lumilang_seed(void);
 uint32_t lumilang_rand(void);
 /* Test-only: patches lumilang_values_apply() made, and the keys registered. */
 int  lumilang_values_debug(int *n_keys);

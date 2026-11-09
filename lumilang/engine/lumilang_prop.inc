@@ -293,7 +293,9 @@ static uint32_t class_keys_cached(ctx_t *c, lumiv_t st)
     return class_key_mask(c, st);
 }
 
+#if LUMILANG_TEST_COUNTERS
 static uint32_t s_class_resolves;   /* test-only: lumilang_class_debug_count() */
+#endif
 
 /* The instance a resolution holds for: per scope (UI-58), and per outer index in a nested repeat. */
 static int32_t class_instance(const ctx_t *context, lumiv_t node)
@@ -319,7 +321,7 @@ static void resolve_node_classes(ctx_t *c, lumiv_t node)
     c->cls_inst = class_instance(c, node);
     c->cls_scope = c->scope;
     c->cls_valid = true;
-    s_class_resolves++;
+    LUMILANG_COUNT(s_class_resolves++);
     c->n_cls = 0;
     c->cls_picks = 1;
     c->cls_keys = 0;
@@ -765,8 +767,12 @@ static bool s_wr_on;
 static bool s_server_pass;   /* kind_read_by_server()'s kinds are read whatever moved */
 static uint8_t s_wr_mask;
 static const luminode_doc_t *s_write_was, *s_write_now;   /* both alive until write_mask() has diffed them or the pass ends */
+#if LUMILANG_TEST_COUNTERS
 static uint32_t s_keys_skipped, s_keys_missed;   /* test-only: lumilang_keys_debug_counts() */
 static bool s_keys_verify;                       /* test-only: lumilang_keys_debug_verify() */
+#else
+#define s_keys_verify false                      /* a board image never verifies a skipped entry */
+#endif
 static bool s_lumip_unpatchable;
 static bool s_lumip_describes_screen;
 

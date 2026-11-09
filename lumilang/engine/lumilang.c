@@ -121,7 +121,9 @@ LUMILANG_HOT_END
 #include "lumilang_trigger.inc"
 #include "lumilang_look.inc"
 
-static int s_screen_builds;   /* lumilang_builds_debug() */
+#if LUMILANG_TEST_COUNTERS
+static int s_screen_builds;   /* test-only: lumilang_builds_debug() */
+#endif
 #include "lumilang_input.inc"
 #include "lumilang_virt.inc"
 #include "lumilang_text_value.inc"
@@ -478,7 +480,7 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     lv_obj_t *built = lumiv_ok(root) ? build(&c, parent, root, FLOW_NONE) : NULL;
     s_ease_mode = EASE_READ;
     if (record) trig_end();
-    if (record) s_screen_builds++;
+    if (record) LUMILANG_COUNT(s_screen_builds++);
 
     /* @req DEV-5 */
     lumilang_err_t refused = built_verdict(built, report->nodes, mark);
@@ -1211,9 +1213,9 @@ static int s_n_dirty;   /* gates lumip_check() marked LUMIP_DIRTY */
 static bool entry_holds_keyed(lumip_entry_t *e, ctx_t *c)
 {
     if (s_wr_on && e->keys && !(e->keys & write_mask())) {
-        s_keys_skipped++;
+        LUMILANG_COUNT(s_keys_skipped++);
         bool h = !s_keys_verify || entry_holds(e, c);
-        s_keys_missed += !h;
+        LUMILANG_COUNT(s_keys_missed += !h);
         return h;
     }
     if (!lumip_gated(e) && e->kind != LUMIP_COND) return entry_holds(e, c);
@@ -1525,10 +1527,11 @@ static bool gate_flip(lumip_entry_t *t, int i, lumiv_t state, int *moved)
 static void patch_keyed(lumip_entry_t *e, ctx_t *c, int *moved)
 {
     if (s_wr_on && e->keys && !(e->keys & write_mask()) && e->kind != LUMIP_SHAPES && !(s_server_pass && kind_read_by_server(e->kind))) {
-        s_keys_skipped++;
+        LUMILANG_COUNT(s_keys_skipped++);
         int was = *moved;
         if (s_keys_verify) patch_one(e, c, moved);
-        s_keys_missed += *moved != was;
+        LUMILANG_COUNT(s_keys_missed += *moved != was);
+        (void) was;
         return;
     }
     bool on = s_rd_on;
@@ -1624,12 +1627,15 @@ int lumilang_expr_debug_count(void) { return line_compiles_up(NULL, 0); }
 /* @cost O(tables x compiles) per call; as line_compiles_up */
 int lumilang_expr_debug_compiles_of(const char *source, unsigned length) { return line_compiles_up(source, length); }
 
+#if LUMILANG_TEST_COUNTERS
 uint32_t lumilang_layout_debug_count(void) { return s_layouts; }
+#endif
 void lumilang_budget_debug_estimate(size_t *pool_bytes, int *nodes)   /* @req MEA-8 */
 {
     *pool_bytes = s_pool_bytes;
     *nodes = s_node_count;
 }
+#if LUMILANG_TEST_COUNTERS
 uint32_t lumilang_class_debug_count(void) { return s_class_resolves; }
 uint32_t lumilang_class_debug_probes(void) { return s_name_probes; }
 uint32_t lumilang_expr_debug_probes(void) { return s_expr_probes; }
@@ -1648,6 +1654,7 @@ void lumilang_keys_debug_counts(uint32_t *skipped, uint32_t *missed)
     *skipped = s_keys_skipped;
     *missed = s_keys_missed;
 }
+#endif
 
 bool lumilang_display_classes(char *out, size_t n)
 {
@@ -1709,6 +1716,7 @@ int32_t lumilang_trig_debug(bool *building)
     return -1;
 }
 
+#if LUMILANG_TEST_COUNTERS
 /* Test-only (render_harness --looks): the looks' heap in bytes, their nodes, those moving, the frames drawn and nodes visited, the carry. @req UI-66 */
 /* @cost O(looks) per call; test-only, looks = nodes with a look */
 size_t lumilang_looks_debug(int *nodes, int *moving, uint32_t *frames, uint32_t *visits, int *carried)
@@ -1727,6 +1735,7 @@ int lumilang_builds_debug(void)
 {
     return s_screen_builds;
 }
+#endif
 
 /* Two parses of one state: the parser is deterministic, so equal text gives
  * an equal document, and an equal document is an equal state. */

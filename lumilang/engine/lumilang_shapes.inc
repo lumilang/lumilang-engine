@@ -2717,7 +2717,9 @@ static bool shapes_layout(shapes_t *g)
  * under it each frame, not rasterised again (#1660). Exact only over one flat colour, so the cache is made where
  * nothing but an opaque ancestor's plain background lies under the group: a translucent, transformed or custom-drawn
  * object between them, or a lower sibling over it, and the group draws directly. @req UI-59 @req UI-94 */
+#if LUMILANG_TEST_COUNTERS
 uint32_t lumilang_shapes_drawn;
+#endif
 
 /* Shapes [0, pre) read no `tick`: a frame moves none of them. Worth a cache only with a shape above them that does. */
 /* @cost O(shapes) per call; shapes <= 1024 */
@@ -3391,7 +3393,7 @@ LUMILANG_HOT static __attribute__((noinline)) void shape_drawn(shapes_t *group, 
     } else if (!held_take(held, placed, layer, content, snap)) {
         shape_draw(placed, layer, content, snap);
     }
-    lumilang_shapes_drawn++;
+    LUMILANG_COUNT(lumilang_shapes_drawn++);
 }
 
 /* Text instance `instance` of a run read per frame (RV_LOOSE), drawn as `one`'s record at the box it reads now. */

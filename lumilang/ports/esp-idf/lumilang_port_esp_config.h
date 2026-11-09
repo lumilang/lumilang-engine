@@ -4,3 +4,4 @@
 
 #define LUMILANG_LOG(letter, tag, format, ...) ESP_LOG##letter(tag, format, ##__VA_ARGS__)
 #define LUMILANG_LOG_NUMBERED 1
+#define LUMILANG_TEST_COUNTERS 0   /* no reader of a test counter is linked into a board image */

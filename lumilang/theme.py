@@ -1112,16 +1112,20 @@ def _header_floors():
     token_index = {token: index for index, token in enumerate(DATA["tokens"])}
     lines.append("static const lumilang_pair_t LUMILANG_PAIRS[] = {%s};" % ",".join(
         "{%d,%d}" % (token_index[first], token_index[second]) for first, second in DATA["pairs"]))
-    lines += ["#define LUMILANG_N_PAIRS (sizeof(LUMILANG_PAIRS) / sizeof(LUMILANG_PAIRS[0]))", "",
-              "typedef struct { const char *id; uint8_t lc[LUMILANG_N_PAIRS];",
-              "                 double wc[LUMILANG_N_PAIRS]; } lumilang_floors_t;",
-              "static const lumilang_floors_t LUMILANG_FLOORS[] = {"]
     classes = ("colour", "night", "grey", "mono", "palette")
+    table = {name: [DATA["floors"][name].get("%s/%s" % (first, second), DATA["floors"][name].get("*", (30, 3.0)))
+                    for first, second in DATA["pairs"]] for name in classes}
+    ratios = sorted({float(row[1]) for rows in table.values() for row in rows})
+    lines += ["#define LUMILANG_N_PAIRS (sizeof(LUMILANG_PAIRS) / sizeof(LUMILANG_PAIRS[0]))", "",
+              "/* The WCAG ratios the floors state, each once; a class names each pair's ratio by index. */",
+              "static const double LUMILANG_WCAG_FLOORS[] = {%s};" % ",".join(_double_literal(ratio) for ratio in ratios),
+              "typedef struct { uint8_t lc[LUMILANG_N_PAIRS];   /* by LUMILANG_FLOOR_*, below */",
+              "                 uint8_t wc[LUMILANG_N_PAIRS]; } lumilang_floors_t;   /* wc: LUMILANG_WCAG_FLOORS index */",
+              "static const lumilang_floors_t LUMILANG_FLOORS[] = {"]
     for name in classes:
-        floors = DATA["floors"][name]
-        rows = [floors.get("%s/%s" % (first, second), floors.get("*", (30, 3.0))) for first, second in DATA["pairs"]]
-        lines.append('  {"%s", {%s},' % (name, ",".join(str(int(row[0])) for row in rows)))
-        lines.append("   {%s}}," % ",".join(_double_literal(float(row[1])) for row in rows))
+        rows = table[name]
+        lines.append('  /* %s */ {{%s},' % (name, ",".join(str(int(row[0])) for row in rows)))
+        lines.append("   {%s}}," % ",".join(str(ratios.index(float(row[1]))) for row in rows))
     lines.append("};")
     lines += ["#define LUMILANG_FLOOR_%s %d" % (name.upper(), index) for index, name in enumerate(classes)]
     return lines + [""]

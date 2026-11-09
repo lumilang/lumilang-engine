@@ -91,7 +91,9 @@ static look_node_t *s_looks, *s_moving, *s_pending;
 static uint16_t s_n_layered;
 static bool s_layer_said, s_layer_dirty;
 static size_t s_look_bytes;                   /* every node's block: the looks' heap */
-static uint32_t s_look_frames, s_look_visits;   /* frames drawn, and the nodes they visited */
+#if LUMILANG_TEST_COUNTERS
+static uint32_t s_look_frames, s_look_visits;   /* test-only: frames drawn, and the nodes they visited */
+#endif
 /* The recorded screen's nodes as they stood before a rebuild, by key, until its first frames. */
 static look_node_t **s_carry;
 static uint16_t s_n_carry;
@@ -903,10 +905,10 @@ static bool look_draw(uint32_t now)
     if (s_pending) look_first_frames(now);
     if (s_n_carry) look_carry_drop();   /* the build and its lists' first items are done: the carry is spent */
     bool any = false;
-    s_look_frames++;
+    LUMILANG_COUNT(s_look_frames++);
     for (look_node_t **p = &s_moving; *p;) {
         look_node_t *n = *p;
-        s_look_visits++;
+        LUMILANG_COUNT(s_look_visits++);
         bool ended = false, moving = false;
         for (uint8_t k = 0; k < n->n; k++) ended |= look_tick(n, &n->entry[k], now) | look_release(n, &n->entry[k], now, &moving);
         if (ended) moving |= look_resolve(n, now);
@@ -1012,7 +1014,7 @@ static void look_layer_size(void)
     for (look_node_t *n = s_looks; n; n = n->next) {
         n->layer_need = 0;
         if (!n->layered || (!look_away(n) && !n->unlayered)) continue;
-        s_look_visits++;
+        LUMILANG_COUNT(s_look_visits++);
         lv_obj_update_layout(n->obj);
         bool live = look_layer_live(n);
         n->layer_need = live ? look_layer_bytes(n) + (n->unlayered ? LOOK_LAYER_HYST : 0) : 0;
@@ -1735,11 +1737,11 @@ static void look_node(ctx_t *c, lv_obj_t *o, lumiv_t node)
 static bool look_eval_keyed(look_node_t *n, look_entry_t *en, const ctx_t *c, uint32_t now)
 {
     if (s_wr_on && en->keys && !(en->keys & write_mask())) {
-        s_keys_skipped++;
+        LUMILANG_COUNT(s_keys_skipped++);
         if (!s_keys_verify) return false;
         look_entry_t was = *en;
         bool any = look_eval(n, en, c, now);
-        s_keys_missed += any || memcmp(&was, en, sizeof was) != 0;
+        LUMILANG_COUNT(s_keys_missed += any || memcmp(&was, en, sizeof was) != 0);
         return any;
     }
     bool on = s_rd_on;

@@ -81,7 +81,9 @@ static unsigned line_pt_expr_names(const value_code_t *e)
 #define PT_NAMES_BOX   ((1u << PT_PROGRESS) - 1u)
 #define PT_NAMES_STATE (1u << PT_PROGRESS | 1u << PT_N_RESERVED)
 
+#if LUMILANG_TEST_COUNTERS
 static uint32_t s_point_evals;   /* test-only: lumilang_eval_debug_counts() */
+#endif
 
 /* A state key a point names: through the context's lookup (its params, repeat slots, group names and state), else the
  * screen's live state in the line's instance; false when it is no number. */
@@ -178,7 +180,7 @@ static void line_expression_points(line_draw_t *line, const line_pt_expr_t *entr
     for (uint8_t point = 0; point < count; point++) {
         int32_t index = (count == 1) ? entry->pt_idx : point;   /* one point: its own index of the line's */
         int32_t total = (count == 1) ? line->n : count;
-        s_point_evals++;
+        LUMILANG_COUNT(s_point_evals++);
         line_pt_put(line, (uint8_t) (entry->pt_idx + point), entry->coord, value_run_named(expression, index, total, tick, named));
     }
 }

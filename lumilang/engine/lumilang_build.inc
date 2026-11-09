@@ -1395,7 +1395,7 @@ static void box_child_placed(lv_obj_t *o, lv_obj_t *box)
 static void box_resized(lv_event_t *e)
 {
     lv_obj_t *box = lv_event_get_target_obj(e);
-    s_layouts++;
+    LUMILANG_COUNT(s_layouts++);
     for (uint32_t k = 0; k < lv_obj_get_child_count(box); k++) box_child_placed(lv_obj_get_child(box, (int32_t) k), box);
 }
 

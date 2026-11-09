@@ -47,8 +47,10 @@ _Static_assert(LUMILANG_LOCAL_MAX <= 16, "s_set_before.known has a bit per key")
  * runs after on_set(), both on the same event). */
 static struct { lv_obj_t *obj; uint16_t set, fs; lv_event_code_t code; } s_set_done;
 
+#if LUMILANG_TEST_COUNTERS
 static uint32_t s_set_writes;
 uint32_t lumilang_set_debug_writes(void) { return s_set_writes; }
+#endif
 
 /* Each expression of `set` read into s_set_before, all against the state before the action. */
 /* @cost O(keys x instr) per action; keys <= LUMILANG_LOCAL_MAX, instr <= 64 (set_value() evaluates each) */
@@ -90,8 +92,10 @@ static lumiv_t set_write(uint16_t h, uint16_t fs)
                  LUMILANG_LOCAL_MAX);
             continue;
         }
-        if (name && set_key(fs, name, key_length, key, sizeof key) && set_text(value, index, text, sizeof text))
-            s_set_writes += local_put(key, (unsigned) strlen(key), text, false);
+        if (name && set_key(fs, name, key_length, key, sizeof key) && set_text(value, index, text, sizeof text)) {
+            bool wrote = local_put(key, (unsigned) strlen(key), text, false);
+            LUMILANG_COUNT(s_set_writes += wrote);
+        }
         else LUMILOG(W, 64, "set: '%.*s' is not a number, a boolean, a short plain string or an expression that resolves",
                   (int) key_length, name ? name : "");
         index++;

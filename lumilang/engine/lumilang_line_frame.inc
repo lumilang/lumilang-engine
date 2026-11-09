@@ -134,7 +134,9 @@ static void line_repaint(line_draw_t *ld, const line_was_t *was, bool moved_pts,
     line_dirty_add(&a);
 }
 
-static uint32_t s_layouts;
+#if LUMILANG_TEST_COUNTERS
+static uint32_t s_layouts;   /* test-only: lumilang_layout_debug_count() */
+#endif
 
 /* pt[] against the box as laid out, into lay_w/lay_h: `points`, `needle`
  * and `ticks` resolve here, never at build, and again only once the box's
@@ -146,7 +148,7 @@ static void line_layout(line_draw_t *ld)
     if (w == ld->lay_w && h == ld->lay_h) return;
     ld->lay_w = w;
     ld->lay_h = h;
-    s_layouts++;
+    LUMILANG_COUNT(s_layouts++);
     if (ld->has_needle)
         line_needle_point(w, h, ld->x->n_min, ld->x->n_max, ld->x->n_from, ld->x->n_to,
                           ld->x->n_length, ld->x->cur_value, &ld->pt[0], &ld->pt[1]);

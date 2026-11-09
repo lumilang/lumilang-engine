@@ -6,7 +6,8 @@
 
 #include "lumilang_zone_math.h"
 
-/* Never called: its user_data carries a stated `zone.pad` + 1, px. */
+/* A marker, not a handler: LVGL calls it on delete and it does nothing. zone_tag() finds it among an
+ * object's descriptors; its user_data carries a stated `zone.pad` + 1, px. */
 static void zone_pad_mark(lv_event_t *e)
 {
     (void) e;

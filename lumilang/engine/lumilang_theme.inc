@@ -100,11 +100,6 @@ void lumilang_set_seed(uint32_t seed)
     s_rng = s_seed;
 }
 
-uint32_t lumilang_seed(void)
-{
-    return s_seed;
-}
-
 uint32_t lumilang_rand(void)
 {
     uint32_t x = s_rng;

@@ -1237,7 +1237,7 @@ luminode_doc_t *luminode_parse_document_at(const char *text, size_t len, luminod
 
 luminode_doc_t *luminode_parse(const char *text, size_t len, luminode_err_t *err)
 {
-    return luminode_parse_at(text, len, err, NULL);
+    return parse_whole(text, len, err, NULL, false);
 }
 
 /* The name hash of the last big root read: one at a time, keyed by the document and its parse. */

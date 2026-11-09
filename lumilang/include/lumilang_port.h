@@ -2,7 +2,7 @@
 /* What a platform supplies to the LumiLang engine: link-time functions, no registration and no RAM.
  * The engine runs on the LVGL thread; its two cross-thread paths use C11 atomics, so a port owes no lock.
  * A build may name a header of port macros in LUMILANG_PORT_CONFIG (LUMILANG_LOG, LUMILANG_LOG_NUMBERED,
- * LUMILANG_TEST_HOOKS); left out, each takes the default below. @req FMT-12 */
+ * LUMILANG_TEST_HOOKS, LUMILANG_TEST_COUNTERS); left out, each takes the default below. @req FMT-12 */
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -52,4 +52,9 @@ void lumilang_port_log(lumilang_log_level_t level, const char *tag, const char *
 /* 1: the test seams (lumilang_s3_shade_hook) are compiled in; never on a shipped image. */
 #ifndef LUMILANG_TEST_HOOKS
 #define LUMILANG_TEST_HOOKS 0
+#endif
+/* 1: the counters only a test reads (lumilang_debug.h's lumilang_*_debug_* readers, lumilang_cache_fills) are kept; a board
+ * image counts nothing (the ESP-IDF port config says 0). */
+#ifndef LUMILANG_TEST_COUNTERS
+#define LUMILANG_TEST_COUNTERS 1
 #endif

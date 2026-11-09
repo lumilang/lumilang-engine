@@ -614,10 +614,10 @@ static int bindings(lumilang_bind_t *b, int idx, const uint32_t *tok,
     for (unsigned i = 0; i < LUMILANG_N_PAIRS; i++) {
         int pa = LUMILANG_PAIRS[i].a, pb = LUMILANG_PAIRS[i].b;
         if (pa == idx && placed[pb]) {
-            lumilang_bind_t x = {BIND_APCA, pa, pb, tok[pb], 1, fl->lc[i], fl->wc[i], 0.0, 0, 0};
+            lumilang_bind_t x = {BIND_APCA, pa, pb, tok[pb], 1, fl->lc[i], LUMILANG_WCAG_FLOORS[fl->wc[i]], 0.0, 0, 0};
             b[n++] = x;
         } else if (pb == idx && placed[pa]) {
-            lumilang_bind_t x = {BIND_APCA, pa, pb, tok[pa], -1, fl->lc[i], fl->wc[i], 0.0, 0, 0};
+            lumilang_bind_t x = {BIND_APCA, pa, pb, tok[pa], -1, fl->lc[i], LUMILANG_WCAG_FLOORS[fl->wc[i]], 0.0, 0, 0};
             b[n++] = x;
         }
     }
@@ -836,7 +836,7 @@ static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_
                 continue;
             }
             int flc = LUMILANG_FLOORS[fclass].lc[i_oa_pair];
-            double fw = LUMILANG_FLOORS[fclass].wc[i_oa_pair];
+            double fw = LUMILANG_WCAG_FLOORS[LUMILANG_FLOORS[fclass].wc[i_oa_pair]];
             int nb = bindings(b, i_on_accent, tok, placed, fl, lad_prev, lad_sign, lad_dl, lad_floor);
             if (!pole_reaches(tok[i_accent], first, tint, nh, snap, flc, fw))
                 first = 1 - first;
@@ -873,7 +873,7 @@ static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_
              * 0.52 for every seed. */
             lumilang_bind_t x = {BIND_LEGIBLE, i_on_accent, i_accent, 0, 0,
                               LUMILANG_FLOORS[fclass].lc[i_oa_pair],
-                              LUMILANG_FLOORS[fclass].wc[i_oa_pair], 0.0, 0, 0};
+                              LUMILANG_WCAG_FLOORS[LUMILANG_FLOORS[fclass].wc[i_oa_pair]], 0.0, 0, 0};
             b[nb++] = x;
         }
         if (!lattice_walk(spec[si].L, spec[si].C, spec[si].h, ts, b, nb,

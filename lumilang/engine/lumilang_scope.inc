@@ -38,7 +38,9 @@ static void lumis_free(lumilang_scopes_t **t)
 /* An `{"expr": ...}`'s source as written, before any scope. */
 static lumiv_t lumis_expr_src(lumiv_t value) { return lumiv_ok(value) ? lumiv_in(value, luminode_get(value.d, value.h, LUMIK_EXPR)) : lumiv_none(); }
 
+#if LUMILANG_TEST_COUNTERS
 static uint32_t s_expr_probes;   /* test-only: compiles a lookup compared, lumilang_expr_debug_probes() */
+#endif
 
 /* The key `value`'s compile is found by: its text's pool offset, as luminode interns equal strings, or the node of a text held
  * in place; with a line's units apart. */
@@ -58,7 +60,7 @@ LUMILANG_HOT static uint16_t lumis_expr_at(const lumilang_scopes_t *table, uint3
     uint16_t low = 0, high = table->n_u;
     while (low < high) {
         uint16_t middle = (uint16_t) ((low + high) / 2u);
-        s_expr_probes++;
+        LUMILANG_COUNT(s_expr_probes++);
         if (lumis_entry_key(table->u[middle]) < key) low = (uint16_t) (middle + 1u);
         else high = middle;
     }
@@ -263,7 +265,7 @@ static uint32_t off_hash(uint16_t off) { return (uint32_t) off * 2654435761u; }
 static uint16_t cls_ix_find(const cls_ix_t *ix, const luminode_doc_t *d, uint16_t off)
 {
     for (uint32_t h = off_hash(off) >> 16 & ix->mask; ix->slot[h]; h = (h + 1u) & ix->mask) {
-        s_name_probes++;
+        LUMILANG_COUNT(s_name_probes++);
         uint16_t o;
         if (luminode_key_off(d, ix->slot[h], &o) && o == off) return ix->slot[h];
     }
@@ -425,7 +427,9 @@ static lumiv_t lumis_globals(const lumilang_scopes_t *t) { return t ? t->globals
 /* THE reader of a state key: `name` read in scope `s` (a `/k`, `.k` or `local` name
  * takes the document's), as the written-out key: the device's own value, then the server's.
  * A declared global is neither, and never scoped: the host's (lumilang_global.inc). */
+#if LUMILANG_TEST_COUNTERS
 static uint32_t s_state_reads;   /* test-only: lumilang_eval_debug_counts() */
+#endif
 static uint8_t s_rd_last = KEY_NO_BUCKET;   /* the bucket lumis_state() last read, for the memo slot it fills */
 
 /* A read key falls in bucket 0 when the device wrote it itself (`v` came from the local document, a finger's among them),
@@ -476,7 +480,7 @@ static lumiv_t lumis_xr_put(const char *pre, unsigned plen, const char *name, un
 LUMILANG_HOT static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *t, uint16_t s, const char *name, unsigned len, bool local)
 {
     lumiv_t g;
-    s_state_reads++;
+    LUMILANG_COUNT(s_state_reads++);
     s_rd_last = KEY_NO_BUCKET;
     if (s_tr_g) s_trace_key_read(s, name, len, local);
     if (global_of(lumis_globals(t), name, len, &g)) {
