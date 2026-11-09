@@ -671,15 +671,15 @@ static inline const int16_t *run_places(const shapes_run_t *table)
     return (const int16_t *) ((const char *) table->per + (run_headed(table->varies) ? RUN_HEADER : 0u));
 }
 
-/* Instance `instance`'s box from its run's table of `count`, grown by `grow` on every side. */
-static inline lv_area_t run_box(const shapes_run_t *table, const shape_st_t *record, uint32_t instance, int32_t grow)
+/* Instance `instance`'s box from its run's table. */
+static inline lv_area_t run_box(const shapes_run_t *table, const shape_st_t *record, uint32_t instance)
 {
     const int16_t *places = (table->varies & RV_PLACE) ? run_places(table) : NULL;
     const int16_t *sizes = (table->varies & RV_SIZE) ? (const int16_t *) run_part(table, PART_SIZE) : NULL;
     int32_t dx = places ? places[2u * instance] : (int32_t) instance * table->step_x;
     int32_t dy = places ? places[2u * instance + 1u] : (int32_t) instance * table->step_y;
     int32_t wider = sizes ? sizes[2u * instance] : 0, taller = sizes ? sizes[2u * instance + 1u] : 0;
-    return (lv_area_t) { record->x1 + dx - grow, record->y1 + dy - grow, record->x2 + dx + wider + grow, record->y2 + dy + taller + grow };
+    return (lv_area_t) { record->x1 + dx, record->y1 + dy, record->x2 + dx + wider, record->y2 + dy + taller };
 }
 
 /* What a run's table holds for instance `instance` of `count`: whether it is hidden, and its turn (a line's). */
@@ -748,7 +748,7 @@ static bool run_place_at(const shapes_run_t *table, const shape_st_t *record,
 {
     if (table->varies & RV_LOOSE) return false;
     placed->hidden = run_hidden(table, instance);
-    placed->box = run_box(table, record, instance, 0);
+    placed->box = run_box(table, record, instance);
     if (table->varies & RV_PAINT) run_look_apply(placed, run_look_at(table, instance));
     if (placed->ld) placed->ld->rot = run_turn(table, record, instance);
     shape_place(placed);
@@ -1195,7 +1195,7 @@ static shape_t *run_instance_table(ctx_t *context, shapes_t *group, uint16_t sha
     if (known && known->kept) placed->hidden = run_hidden(held, instance);
     else if (!known || !known->hide || !instance) placed->hidden = lumiv_ok(hid) && truthy(context, hid);   /* else the record's */
     if (held) {
-        placed->box = run_box(held, record, instance, 0);
+        placed->box = run_box(held, record, instance);
         if (placed->ld) placed->ld->rot = run_turn(held, record, instance);
         if (known && known->painted) run_instance_paint(context, group, node, placed);
     } else if (st_text(record)) {   /* a text: its text and its box the text's size on `at`, no paint or turn of its own */
@@ -2238,7 +2238,7 @@ static bool run_paint_same(const shapes_run_t *before, const shape_st_t *was, co
 static bool run_repaint_text(const shape_st_t *was, const shapes_run_t *before, const shape_st_t *record, const shapes_run_t *now,
                              uint32_t count, uint32_t instance, shapes_dirty_t *dirty)
 {
-    lv_area_t left = run_box(before, was, instance, 0), took = run_box(now, record, instance, 0);
+    lv_area_t left = run_box(before, was, instance), took = run_box(now, record, instance);
     bool hidden_was = run_hidden(before, instance), hidden_now = run_hidden(now, instance);
     bool same = !memcmp(&left, &took, sizeof left) && !strcmp(run_text_at(before, count, instance), run_text_at(now, count, instance))
              && was->t.role == record->t.role && lv_color_eq(was->t.color, record->t.color) && was->t.opa == record->t.opa;
@@ -2257,7 +2257,7 @@ static bool run_repaint(const shapes_t *group, uint16_t shape, const shape_st_t 
     const shape_st_t *record = &group->st[group->ord[shape]];
     if (st_text(record)) return run_repaint_text(was, before, record, now, run_instances(record_run(group, record)), instance, dirty);
     bool line = !(record->flags & ST_BOX);
-    lv_area_t left = run_box(before, was, instance, 0), took = run_box(now, record, instance, 0);
+    lv_area_t left = run_box(before, was, instance), took = run_box(now, record, instance);
     bool box_same = !memcmp(&left, &took, sizeof left), hidden_was = run_hidden(before, instance);
     shapes_look_t paint_was, paint_now;
     bool paint_same = run_paint_same(before, was, now, record, instance, &paint_was, &paint_now);

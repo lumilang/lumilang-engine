@@ -656,13 +656,12 @@ static bool input_complete(const input_field_t *field)
     return keyboard_char_count(field->text) >= field->min_chars && keyboard_pattern_matches(field->text, field->pattern);
 }
 
-/* A choice field takes option `index` as its value; false past its options. */
-static bool input_pick(input_field_t *field, int index)
+/* A choice field takes option `index` as its value; nothing past its options. */
+static void input_pick(input_field_t *field, int index)
 {
-    if (!input_choice(field) || index < 0 || index >= field->choices->count) return false;
+    if (!input_choice(field) || index < 0 || index >= field->choices->count) return;
     snprintf(field->text, sizeof field->text, "%s", field->choices->option[index].value);
     field->typed = true;
-    return true;
 }
 
 /* A multiselect's option `index` ticked or unticked: the text is rebuilt in the options' order, so it never holds a
