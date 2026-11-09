@@ -701,6 +701,23 @@ static int32_t tree_tracks_total(const tree_node_t *r, const tree_flow_t *f, uin
     return total;
 }
 
+/* Every track placed in turn from `track_at`, the gap between them; the longest track's extent along the flow. */
+/* @cost O(children) per layout; as tree_track, tree_grow_shares and tree_place_track over the tracks; bounded: each child is in one track */
+static int32_t tree_place_tracks(const tree_node_t *r, const tree_flow_t *f, uint16_t first, int32_t room, int32_t start, int32_t track_at,
+                                 int32_t track_gap, lv_flex_align_t cross)
+{
+    int32_t extent_max = 0;
+    for (uint16_t head = first; head != TREE_NONE;) {
+        tree_track_t t = tree_track(r, f, head, room);
+        int32_t extent = t.grow ? tree_grow_shares(r, f, &t, room) : t.fixed;
+        extent_max = LV_MAX(extent_max, extent);
+        tree_place_track(r, f, &t, extent, start, track_at, cross);
+        track_at += t.cross + track_gap;
+        head = t.end;
+    }
+    return extent_max;
+}
+
 /* lv_flex's placement: the children broken into tracks (one unless `wrap`), the tracks placed across by `align`
  * (start when unstated, and start on a container hugging across its flow) with the gap between them, each child in its
  * track by `align` (centred when unstated, on lv_flex.c's even track), `justify` along the flow; a scroller's offset
@@ -718,19 +735,10 @@ static void tree_place_flow(tree_node_t *r, const tree_flow_t *f)
     int32_t track_at = f->row ? f->cy : f->cx, track_gap = 0;
     runs_place(tracks_place, cross_room, total, count, &track_at, &track_gap);
     track_gap += r->gap;
-    int32_t start0 = f->row ? f->cx : f->cy;
-    if (r->flags & (f->row ? TF_SCROLL_X : TF_SCROLL_Y)) start0 -= r->scroll;
-    int32_t extent_max = 0;
-    for (uint16_t head = first; head != TREE_NONE;) {
-        tree_track_t t = tree_track(r, f, head, room);
-        int32_t extent = tree_grow_shares(r, f, &t, room);
-        if (!t.grow) extent = t.fixed;
-        extent_max = LV_MAX(extent_max, extent);
-        tree_place_track(r, f, &t, extent, start0, track_at, cross);
-        track_at += t.cross + track_gap;
-        head = t.end;
-    }
-    if (r->flags & (f->row ? TF_SCROLL_X : TF_SCROLL_Y)) r->extent = (int16_t) extent_max;
+    bool scrolls = r->flags & (f->row ? TF_SCROLL_X : TF_SCROLL_Y);
+    int32_t start0 = (f->row ? f->cx : f->cy) - (scrolls ? r->scroll : 0);
+    int32_t extent_max = tree_place_tracks(r, f, first, room, start0, track_at, track_gap, cross);
+    if (scrolls) r->extent = (int16_t) extent_max;
 }
 
 /* @cost O(nodes) per layout; nodes = the record's subtree */
@@ -1551,20 +1559,30 @@ static void tree_refr_area(lv_display_t *d, ctx_t *c, const lv_area_t *area, boo
     }
 }
 
+/* The areas of this refresh: what the one object asked LVGL for and this file's, joined; the last one to draw, -1
+ * when there is nothing or no buffer. */
+/* @cost O(areas x areas) per refresh; as tree_inv_add and tree_inv_join */
+static int tree_refr_collect(lv_display_t *d, bool joined[TREE_INV_MAX])
+{
+    for (uint32_t i = 0; i < d->inv_p; i++) tree_inv_add(&d->inv_areas[i]);
+    d->inv_p = 0;
+    if (!s_tree.n_inv || !d->buf_act || !d->buf_act->data) return -1;
+    lv_display_send_event(d, LV_EVENT_REFR_START, NULL);
+    tree_inv_join(d, joined);
+    int last = -1;
+    for (uint16_t i = 0; i < s_tree.n_inv; i++) if (!joined[i]) last = i;
+    return last;
+}
+
 /* One refresh of the record screen (lv_display_refr_timer()): the areas LVGL's own invalidations left and this file's,
  * joined, each drawn band by band and flushed. */
 /* @cost O(areas x areas + areas x bands x nodes x tracks) per refresh; areas <= TREE_INV_MAX, as tree_inv_join and tree_refr_band */
 static void tree_refresh(lv_display_t *d)
 {
     if (!d || !tree_active() || !s_doc_owned || !s_tree.root) return;   /* between a document going and the next built */
-    for (uint32_t i = 0; i < d->inv_p; i++) tree_inv_add(&d->inv_areas[i]);   /* what the one object asked for */
-    d->inv_p = 0;
-    if (!s_tree.n_inv || !d->buf_act || !d->buf_act->data) return;
-    lv_display_send_event(d, LV_EVENT_REFR_START, NULL);
     bool joined[TREE_INV_MAX] = { false };
-    tree_inv_join(d, joined);
-    int last = -1;
-    for (uint16_t i = 0; i < s_tree.n_inv; i++) if (!joined[i]) last = i;
+    int last = tree_refr_collect(d, joined);
+    if (last < 0) return;
     ctx_t c = tree_ctx();
     if (lv_display_is_double_buffered(d) && d->render_mode != LV_DISPLAY_RENDER_MODE_PARTIAL) tree_refr_sync(d, joined);
     d->rendering_in_progress = true;
