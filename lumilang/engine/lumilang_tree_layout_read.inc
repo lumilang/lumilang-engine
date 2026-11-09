@@ -240,11 +240,12 @@ static bool tree_margin_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
     return true;
 }
 
-/* What layout reads off `node` into `r`'s block, after its sizes. False: no room, or a grid the records do not lay
- * out, and the objects draw the document. */
+/* What layout reads off `node` into `r`'s block, after its sizes. False: no room, a grid the records do not lay out
+ * or a list (`each`), and the objects draw the document. */
 /* @cost O(children x (texts + instr)) per node; as tree_at_read and tree_grid_read */
 static bool tree_layout_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
 {
+    if (lumiv_is_obj(lumiv_get_out(node, LUMIK_EACH))) return false;   /* a list's rows are not records yet: its template alone would be drawn */
     if (!tree_box_read(c, r, node)) return false;
     tree_reserve_read(c, r, node);
     return tree_at_read(c, r, node, pkind) && tree_percent_read(c, r, node)
