@@ -1,30 +1,46 @@
 {
   "lumilang": 1,
   "id": "backdrop_bezel",
+  "use": {
+    "std": "std@2"
+  },
   "root": {
     "type": "box",
     "width": "fill",
     "height": "fill",
-    "style": { "padding": 0 },
+    "style": {
+      "padding": 0
+    },
     "children": [
       {
         "type": "box",
         "width": "100%",
         "height": "100%",
-        "at": [50, 50],
+        "at": [
+          50,
+          50
+        ],
         "padding": 0,
         "cache": true,
-        "style": { "background-color": "bg" },
+        "style": {
+          "background-color": "bg"
+        },
         "children": [
           {
             "type": "shapes",
             "width": "100%",
             "height": "100%",
-            "at": [50, 50],
+            "at": [
+              50,
+              50
+            ],
             "children": [
               {
                 "type": "box",
-                "at": [50, 50],
+                "at": [
+                  50,
+                  50
+                ],
                 "width": "100%",
                 "height": "100%",
                 "style": {
@@ -36,7 +52,10 @@
               },
               {
                 "type": "box",
-                "at": [50, 50],
+                "at": [
+                  50,
+                  50
+                ],
                 "width": "92%",
                 "height": "92%",
                 "style": {
@@ -48,14 +67,23 @@
               },
               {
                 "type": "box",
-                "at": [50, 50],
+                "at": [
+                  50,
+                  50
+                ],
                 "width": "88%",
                 "height": "88%",
-                "style": { "background-color": "bg", "border-radius": "60mm" }
+                "style": {
+                  "background-color": "bg",
+                  "border-radius": "60mm"
+                }
               },
               {
                 "type": "box",
-                "at": [50, 50],
+                "at": [
+                  50,
+                  50
+                ],
                 "width": "87%",
                 "height": "87%",
                 "style": {
@@ -68,22 +96,25 @@
             ]
           },
           {
-            "type": "scale",
+            "type": "std.scale_dial",
+            "id": "scale1",
             "width": "100%",
             "height": "100%",
-            "at": [50, 50],
-            "scale-mode": "round-inner",
+            "at": [
+              50,
+              50
+            ],
+            "labels": 0,
+            "ticks": 121,
+            "major_every": 1,
             "min": 0,
             "max": 120,
-            "scale-ticks": 121,
-            "scale-major-every": 1,
-            "scale-labels": false,
             "from": 270,
             "to": 270,
+            "tint": "bg",
+            "stroke": 1,
+            "tick_length": "{0.6mm}",
             "style": {
-              "scale-color": "bg",
-              "scale-width": 1,
-              "scale-tick-length": "0.6mm",
               "opacity": 55
             }
           }
@@ -91,7 +122,10 @@
       },
       {
         "type": "box",
-        "at": [50, 50],
+        "at": [
+          50,
+          50
+        ],
         "width": "62%",
         "height": "26%",
         "style": {
@@ -105,8 +139,28 @@
         },
         "padding": 0,
         "children": [
-          { "type": "label", "text": "Living room", "at": [50, 34], "style": { "color": "muted" } },
-          { "type": "label", "text": "{living}", "at": [50, 68], "style": { "color": "fg" } }
+          {
+            "type": "label",
+            "text": "Living room",
+            "at": [
+              50,
+              34
+            ],
+            "style": {
+              "color": "muted"
+            }
+          },
+          {
+            "type": "label",
+            "text": "{living}",
+            "at": [
+              50,
+              68
+            ],
+            "style": {
+              "color": "fg"
+            }
+          }
         ]
       }
     ]

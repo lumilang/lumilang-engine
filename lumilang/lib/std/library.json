@@ -1,8 +1,19 @@
 {
   "lumilang": 1,
   "lib": "std",
-  "version": "2.1.0",
-  "export": ["bezel", "dome", "shadowed_needle", "shadowed_ticks", "soft_shadow"],
+  "version": "2.2.0",
+  "export": [
+    "bezel",
+    "dome",
+    "hand",
+    "scale_dial",
+    "scale_hbar",
+    "scale_vbar",
+    "shadowed_needle",
+    "shadowed_ticks",
+    "soft_shadow",
+    "ticks"
+  ],
   "meta": {
     "license": "UNLICENSED",
     "author": "display-fleet",

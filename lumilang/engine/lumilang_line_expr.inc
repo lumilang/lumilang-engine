@@ -3,10 +3,11 @@
 #error "lumilang_line_expr.inc is a part of lumilang.c, not a unit of its own"
 #endif
 
-/* Names an expression resolves itself, checked before any state key. The first four read the
- * box (a resize re-evaluates); `progress` reads the tick (every frame). @req UI-43 @req UI-44 */
-enum { PT_VW, PT_VH, PT_MM, PT_PCT, PT_PROGRESS, PT_N_RESERVED };
-static const char *const PT_EXPR_RESERVED[PT_N_RESERVED] = { "vw", "vh", "mm", "pct", "progress" };
+/* Names an expression resolves itself, checked before any state key. All but the last read the
+ * box (a resize re-evaluates); `w` and `h` are its size in pixels, `Npx` N pixels along the axis; `progress` reads the
+ * tick (every frame). @req UI-43 @req UI-44 @req UI-31 */
+enum { PT_VW, PT_VH, PT_MM, PT_PX, PT_PCT, PT_W, PT_H, PT_PROGRESS, PT_N_RESERVED };
+static const char *const PT_EXPR_RESERVED[PT_N_RESERVED] = { "vw", "vh", "mm", "px", "pct", "w", "h", "progress" };
 
 /* The names one line_pt_expr_apply() pass read, as the numbers the evaluator runs on: a name is classified and read
  * once a line (a box name once an axis), not once a point. Keyed by value_key()'s pointer, one per key id. */
@@ -53,6 +54,9 @@ static float reserved_name_number(int reserved, const pt_expr_lookup_ctx_t *cont
         numerator = reserved ? context->box_h : context->box_w;
         break;
     case PT_MM:  numerator = mm_milli_px(1000) * 100; break;
+    case PT_PX:  numerator = 100; break;
+    case PT_W:   return (float) context->box_w;
+    case PT_H:   return (float) context->box_h;
     case PT_PCT: return 1.0f;  /* `N%` is N itself, not UI-42's global n/100 */
     default:
         divisor = (int32_t) context->period_ms;

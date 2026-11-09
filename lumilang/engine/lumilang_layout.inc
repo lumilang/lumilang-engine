@@ -164,6 +164,9 @@ static int32_t length_of(ctx_t *c, lumiv_t v, int key, const char *what,
                          int32_t dflt)
 {
     if (lumiv_type(v) == LUMIN_INT) return LUMILANG_PX(size_in_range_int(luminode_int(v.d, v.h), -LUMILANG_SIZE_MAX));   /* px */
+    float n = 0.0f;
+    if (c && lumiv_is_expr_binding(v) && value_number(c, v, 0, 0, &n, NULL))   /* a value string: px, an mm read as px */
+        return LUMILANG_PX(size_in_range_int((int32_t) (n + (n < 0 ? -0.5f : 0.5f)), -LUMILANG_SIZE_MAX));
     if (lumiv_is_str(v)) {
         if (lumiv_vocab(v) == LUMIVV_MM) return mm_length_px(v);
         unsigned len = 0;
@@ -253,11 +256,11 @@ static void grid_place(int *row, int *col, int span, int cols,
     if (*col >= cols) { *col = 0; (*row)++; }
 }
 
-/* In build_line_shape()'s precedence: points, needle and ticks win over `route`. @req UI-37 */
+/* In build_line_shape()'s precedence: points win over `route`. @req UI-37 */
 static bool line_is_route(ctx_t *c, lumiv_t node)
 {
     return lumiv_ok(P(c, node, LUMIK_ROUTE)) && lumiv_vocab(P(c, node, LUMIK_TYPE)) == LUMIVV_LINE
-        && !lumiv_ok(P(c, node, LUMIK_POINTS)) && !lumiv_ok(P(c, node, LUMIK_NEEDLE)) && !lumiv_ok(P(c, node, LUMIK_TICKS));
+        && !lumiv_ok(P(c, node, LUMIK_POINTS));
 }
 
 /* Each instance's children take cells, as build_repeat() places them. */

@@ -10,8 +10,18 @@
       "width": "fill",
       "height": "12mm",
       "align": "center",
-      "while": [{ "state": "pressed", "background-color": "surface-2" }],
-      "when": { "round": { "padding": "1mm", "gap": "1mm" } }
+      "while": [
+        {
+          "state": "pressed",
+          "background-color": "surface-2"
+        }
+      ],
+      "when": {
+        "round": {
+          "padding": "1mm",
+          "gap": "1mm"
+        }
+      }
     },
     "ico": {
       "width": "6.5mm",
@@ -20,28 +30,65 @@
       "align": "center",
       "justify": "center",
       "background-color": "surface-3",
-      "when": { "regular": { "width": "8mm", "height": "8mm" } }
+      "when": {
+        "regular": {
+          "width": "8mm",
+          "height": "8mm"
+        }
+      }
     },
-    "name": { "font": "label", "width": "fill" },
-    "note": { "font": "caption", "color": "muted", "width": "fill" },
-    "reading": { "font": "title" },
-    "unit": { "color": "muted", "font": "label" },
-    "legend": { "font": "caption", "color": "muted" },
-    "grip": { "stroke-color": "outline", "stroke-width": 1 },
+    "name": {
+      "font": "label",
+      "width": "fill"
+    },
+    "note": {
+      "font": "caption",
+      "color": "muted",
+      "width": "fill"
+    },
+    "reading": {
+      "font": "title"
+    },
+    "unit": {
+      "color": "muted",
+      "font": "label"
+    },
+    "legend": {
+      "font": "caption",
+      "color": "muted"
+    },
+    "grip": {
+      "stroke-color": "outline",
+      "stroke-width": 1
+    },
     "cap": {
       "background-color": "surface-3",
       "gradient-to": "surface-1",
       "gradient-direction": "to-bottom",
       "border-width": 1,
       "border-color": "outline",
-      "while": [{ "state": "dragging", "border-color": "accent" }]
+      "while": [
+        {
+          "state": "dragging",
+          "border-color": "accent"
+        }
+      ]
     },
     "hit": {
       "background-color": "fg",
       "background-opacity": 0,
       "border-width": 0,
       "border-radius": "1.5mm",
-      "while": [{ "state": "pressed", "background-opacity": 18, "duration": [0, 120] }]
+      "while": [
+        {
+          "state": "pressed",
+          "background-opacity": 18,
+          "duration": [
+            0,
+            120
+          ]
+        }
+      ]
     },
     "chip": {
       "background-color": "bg",
@@ -49,30 +96,103 @@
       "border-radius": "1mm",
       "border-width": 0
     },
-    "chip_txt": { "font": "caption", "color": "fg" },
-    "wall_side": { "fill-color": "surface-2" },
-    "frame": { "fill-color": "muted" },
-    "glass": { "fill-color": "cool" },
-    "garden": { "fill-color": "grass" },
-    "frame_bar": { "stroke-color": "muted", "stroke-width": 3 },
-    "cloth": { "fill-color": "on-accent-container" },
-    "rail": { "stroke-color": "outline", "stroke-width": 2 },
-    "roller": { "fill-color": "fg" },
-    "leaf": { "background-color": "grass", "border-width": 0, "border-radius": 256 },
-    "pot_a": { "background-color": "danger", "border-width": 0, "border-radius": "0.5mm" },
-    "pot_b": { "background-color": "muted", "border-width": 0, "border-radius": "0.5mm" },
-    "rad_rib": { "stroke-color": "outline", "stroke-width": 1 },
-    "rug_mark": { "fill-color": "muted" },
-    "sofa": { "fill-color": "surface-1", "stroke-color": "outline", "stroke-width": 1 },
-    "leg": { "fill-color": "bg" },
-    "basket": { "fill-color": "muted", "stroke-color": "outline", "stroke-width": 1 },
-    "cord": { "stroke-color": "bg", "stroke-width": 1 },
-    "cage_off": { "fill-color": "accent-container", "stroke-color": "accent", "stroke-width": 1 },
-    "cage_on": { "fill-color": "light", "stroke-color": "warn", "stroke-width": 1 },
-    "wire_off": { "stroke-color": "accent", "stroke-width": 1 },
-    "wire_on": { "stroke-color": "warn", "stroke-width": 1 },
-    "bulb_off": { "background-color": "outline", "border-width": 0, "border-radius": 256 },
-    "bulb_on": { "background-color": "fg", "border-width": 0, "border-radius": 256 },
+    "chip_txt": {
+      "font": "caption",
+      "color": "fg"
+    },
+    "wall_side": {
+      "fill-color": "surface-2"
+    },
+    "frame": {
+      "fill-color": "muted"
+    },
+    "glass": {
+      "fill-color": "cool"
+    },
+    "garden": {
+      "fill-color": "grass"
+    },
+    "frame_bar": {
+      "stroke-color": "muted",
+      "stroke-width": 3
+    },
+    "cloth": {
+      "fill-color": "on-accent-container"
+    },
+    "rail": {
+      "stroke-color": "outline",
+      "stroke-width": 2
+    },
+    "roller": {
+      "fill-color": "fg"
+    },
+    "leaf": {
+      "background-color": "grass",
+      "border-width": 0,
+      "border-radius": 256
+    },
+    "pot_a": {
+      "background-color": "danger",
+      "border-width": 0,
+      "border-radius": "0.5mm"
+    },
+    "pot_b": {
+      "background-color": "muted",
+      "border-width": 0,
+      "border-radius": "0.5mm"
+    },
+    "rad_rib": {
+      "stroke-color": "outline",
+      "stroke-width": 1
+    },
+    "rug_mark": {
+      "fill-color": "muted"
+    },
+    "sofa": {
+      "fill-color": "surface-1",
+      "stroke-color": "outline",
+      "stroke-width": 1
+    },
+    "leg": {
+      "fill-color": "bg"
+    },
+    "basket": {
+      "fill-color": "muted",
+      "stroke-color": "outline",
+      "stroke-width": 1
+    },
+    "cord": {
+      "stroke-color": "bg",
+      "stroke-width": 1
+    },
+    "cage_off": {
+      "fill-color": "accent-container",
+      "stroke-color": "accent",
+      "stroke-width": 1
+    },
+    "cage_on": {
+      "fill-color": "light",
+      "stroke-color": "warn",
+      "stroke-width": 1
+    },
+    "wire_off": {
+      "stroke-color": "accent",
+      "stroke-width": 1
+    },
+    "wire_on": {
+      "stroke-color": "warn",
+      "stroke-width": 1
+    },
+    "bulb_off": {
+      "background-color": "outline",
+      "border-width": 0,
+      "border-radius": 256
+    },
+    "bulb_on": {
+      "background-color": "fg",
+      "border-width": 0,
+      "border-radius": 256
+    },
     "glow_far": {
       "background-color": "light",
       "border-width": 0,
@@ -85,16 +205,30 @@
       "border-radius": 256,
       "background-opacity": 22
     },
-    "toy_warn": { "background-color": "warn", "border-width": 0, "border-radius": "1mm" },
-    "toy_water": { "background-color": "water", "border-width": 0, "border-radius": "1mm" },
+    "toy_warn": {
+      "background-color": "warn",
+      "border-width": 0,
+      "border-radius": "1mm"
+    },
+    "toy_water": {
+      "background-color": "water",
+      "border-width": 0,
+      "border-radius": "1mm"
+    },
     "dot": {
       "width": "2.5mm",
       "height": "2.5mm",
       "border-radius": "1.25mm",
       "background-color": "outline",
       "while": [
-        { "state": "checked", "background-color": "accent" },
-        { "state": "pressed", "background-color": "fg" }
+        {
+          "state": "checked",
+          "background-color": "accent"
+        },
+        {
+          "state": "pressed",
+          "background-color": "fg"
+        }
       ]
     },
     "pg_key": {
@@ -104,7 +238,12 @@
       "gap": "1mm",
       "align": "center",
       "color": "fg",
-      "while": [{ "state": "pressed", "background-color": "surface-3" }]
+      "while": [
+        {
+          "state": "pressed",
+          "background-color": "surface-3"
+        }
+      ]
     }
   },
   "components": {
@@ -128,25 +267,59 @@
             "id": "ico",
             "class": "ico",
             "checked": "{lit}",
-            "style": { "while": [{ "state": "checked", "background-color": { "param": "tone" } }] },
+            "style": {
+              "while": [
+                {
+                  "state": "checked",
+                  "background-color": {
+                    "param": "tone"
+                  }
+                }
+              ]
+            },
             "children": [
               {
                 "type": "image",
-                "src": { "param": "icon" },
+                "src": {
+                  "param": "icon"
+                },
                 "alt": "icon",
                 "tint": "fg",
-                "while": [{ "state": "{lit}", "tint": "bg" }, { "state": "pressed", "scale": 90 }]
+                "while": [
+                  {
+                    "state": "{lit}",
+                    "tint": "bg"
+                  },
+                  {
+                    "state": "pressed",
+                    "scale": 90
+                  }
+                ]
               }
             ],
-            "when": { "round": { "hidden": true } },
-            "on": { "tap": { "emit": "toggle" } }
+            "when": {
+              "round": {
+                "hidden": true
+              }
+            },
+            "on": {
+              "tap": {
+                "emit": "toggle"
+              }
+            }
           },
           {
             "type": "col",
             "width": "fill",
             "gap": 0,
             "children": [
-              { "type": "label", "class": "name", "text": { "param": "name" } },
+              {
+                "type": "label",
+                "class": "name",
+                "text": {
+                  "param": "name"
+                }
+              },
               {
                 "type": "row",
                 "width": "fill",
@@ -158,13 +331,26 @@
                     "width": "hug",
                     "text": {
                       "$": "v",
-                      "min": { "param": "lo" },
-                      "max": { "param": "hi" },
-                      "step": { "param": "step" }
+                      "min": {
+                        "param": "lo"
+                      },
+                      "max": {
+                        "param": "hi"
+                      },
+                      "step": {
+                        "param": "step"
+                      }
                     },
                     "text-align": "end"
                   },
-                  { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
+                  {
+                    "type": "label",
+                    "class": "note",
+                    "width": "hug",
+                    "text": {
+                      "param": "unit"
+                    }
+                  }
                 ]
               }
             ]
@@ -179,33 +365,57 @@
               {
                 "type": "box",
                 "id": "slider",
-                "style": { "border-radius": "1mm", "background-color": "surface-3" },
+                "style": {
+                  "border-radius": "1mm",
+                  "background-color": "surface-3"
+                },
                 "width": "fill",
                 "height": "7mm",
                 "padding": "1mm",
                 "drag": {
                   "x": {
                     "set": "v",
-                    "min": { "param": "lo" },
-                    "max": { "param": "hi" },
-                    "step": { "param": "step" }
+                    "min": {
+                      "param": "lo"
+                    },
+                    "max": {
+                      "param": "hi"
+                    },
+                    "step": {
+                      "param": "step"
+                    }
                   }
                 },
-                "on": { "drag-end": "set" },
+                "on": {
+                  "drag-end": "set"
+                },
                 "children": [
                   {
                     "type": "box",
                     "height": "fill",
                     "width": "{(v - lo) * 100 / (hi - lo) * 1%}",
-                    "style": { "border-radius": "1mm", "background-color": { "param": "tone" } }
+                    "style": {
+                      "border-radius": "1mm",
+                      "background-color": {
+                        "param": "tone"
+                      }
+                    }
                   },
                   {
                     "type": "box",
                     "width": "1.5mm",
                     "height": "fill",
-                    "at": { "x": "{(v - lo) * 100 / (hi - lo)}", "y": 50 },
+                    "at": {
+                      "x": "{(v - lo) * 100 / (hi - lo)}",
+                      "y": 50
+                    },
                     "style": {
-                      "while": [{ "state": "dragging", "background-color": "accent" }],
+                      "while": [
+                        {
+                          "state": "dragging",
+                          "background-color": "accent"
+                        }
+                      ],
                       "background-color": "fg",
                       "border-radius": "0.75mm"
                     }
@@ -218,7 +428,9 @@
       }
     },
     "header_bar": {
-      "params": { "name": null },
+      "params": {
+        "name": null
+      },
       "root": {
         "type": "row",
         "width": "fill",
@@ -227,9 +439,13 @@
         "children": [
           {
             "type": "label",
-            "text": { "param": "name" },
+            "text": {
+              "param": "name"
+            },
             "width": "hug",
-            "style": { "font": "title" }
+            "style": {
+              "font": "title"
+            }
           },
           {
             "type": "row",
@@ -241,13 +457,31 @@
               {
                 "type": "repeat",
                 "count": 8,
-                "binding": { "glyph": { "$": "glyphs" }, "text": { "$": "texts" } },
+                "binding": {
+                  "glyph": {
+                    "$": "glyphs"
+                  },
+                  "text": {
+                    "$": "texts"
+                  }
+                },
                 "children": [
                   {
                     "type": "row",
                     "children": [
-                      { "type": "image", "src": { "$": "glyph" }, "alt": "icon", "tint": "fg" },
-                      { "type": "label", "text": "{text}", "width": "hug" }
+                      {
+                        "type": "image",
+                        "src": {
+                          "$": "glyph"
+                        },
+                        "alt": "icon",
+                        "tint": "fg"
+                      },
+                      {
+                        "type": "label",
+                        "text": "{text}",
+                        "width": "hug"
+                      }
                     ],
                     "style": {
                       "background-color": "surface-1",
@@ -256,7 +490,12 @@
                       "gap": "1mm",
                       "align": "center",
                       "height": "7mm",
-                      "when": { "round": { "height": "5mm", "padding": "0.5mm" } }
+                      "when": {
+                        "round": {
+                          "height": "5mm",
+                          "padding": "0.5mm"
+                        }
+                      }
                     }
                   }
                 ]
@@ -266,8 +505,22 @@
           {
             "type": "row",
             "id": "ring",
-            "on": { "tap": { "set": { "/alert.up": 1 }, "emit": "ring" } },
-            "children": [{ "type": "image", "src": "mdi:bell", "alt": "bell", "tint": "fg" }],
+            "on": {
+              "tap": {
+                "set": {
+                  "/alert.up": 1
+                },
+                "emit": "ring"
+              }
+            },
+            "children": [
+              {
+                "type": "image",
+                "src": "mdi:bell",
+                "alt": "bell",
+                "tint": "fg"
+              }
+            ],
             "style": {
               "width": "7mm",
               "height": "7mm",
@@ -275,15 +528,30 @@
               "align": "center",
               "justify": "center",
               "background-color": "surface-2",
-              "when": { "regular": { "width": "8mm", "height": "8mm" } },
+              "when": {
+                "regular": {
+                  "width": "8mm",
+                  "height": "8mm"
+                }
+              },
               "while": [
-                { "state": "checked", "background-color": "accent-container" },
-                { "state": "pressed", "background-color": "surface-3" }
+                {
+                  "state": "checked",
+                  "background-color": "accent-container"
+                },
+                {
+                  "state": "pressed",
+                  "background-color": "surface-3"
+                }
               ]
             }
           }
         ],
-        "when": { "round": { "wrap": true } }
+        "when": {
+          "round": {
+            "wrap": true
+          }
+        }
       }
     },
     "tile": {
@@ -303,7 +571,14 @@
       "root": {
         "type": "row",
         "class": "tile",
-        "on": { "tap": { "set": { "on": "{1 - on}" }, "emit": "toggle" } },
+        "on": {
+          "tap": {
+            "set": {
+              "on": "{1 - on}"
+            },
+            "emit": "toggle"
+          }
+        },
         "children": [
           {
             "type": "row",
@@ -313,8 +588,12 @@
               "while": [
                 {
                   "state": "checked",
-                  "background-color": { "param": "tone" },
-                  "background-opacity": { "param": "lit_fill" }
+                  "background-color": {
+                    "param": "tone"
+                  },
+                  "background-opacity": {
+                    "param": "lit_fill"
+                  }
                 },
                 {
                   "state": "{busy * 2 + lit == 2}",
@@ -330,30 +609,51 @@
                   "timing-function": "ease-in-out",
                   "repeat": -1
                 },
-                { "state": "{busy == 2}", "background-color": "danger", "duration": 150 }
+                {
+                  "state": "{busy == 2}",
+                  "background-color": "danger",
+                  "duration": 150
+                }
               ]
             },
             "children": [
               {
                 "type": "image",
-                "src": { "param": "icon" },
+                "src": {
+                  "param": "icon"
+                },
                 "alt": "icon",
                 "tint": "fg",
                 "while": [
-                  { "state": "{lit}", "tint": { "param": "lit_icon" } },
+                  {
+                    "state": "{lit}",
+                    "tint": {
+                      "param": "lit_icon"
+                    }
+                  },
                   {
                     "state": "{spin * on}",
-                    "rotate": { "from": 0, "to": 90 },
+                    "rotate": {
+                      "from": 0,
+                      "to": 90
+                    },
                     "duration": 375,
                     "timing-function": "linear",
                     "repeat": -1,
                     "alternate": false
                   },
-                  { "state": "pressed", "scale": 90 }
+                  {
+                    "state": "pressed",
+                    "scale": 90
+                  }
                 ]
               }
             ],
-            "when": { "round": { "hidden": true } }
+            "when": {
+              "round": {
+                "hidden": true
+              }
+            }
           },
           {
             "type": "col",
@@ -363,10 +663,20 @@
               {
                 "type": "label",
                 "class": "name",
-                "text": { "param": "name" },
-                "max-lines": { "param": "lines" }
+                "text": {
+                  "param": "name"
+                },
+                "max-lines": {
+                  "param": "lines"
+                }
               },
-              { "type": "label", "class": "note", "text": { "param": "note" } }
+              {
+                "type": "label",
+                "class": "note",
+                "text": {
+                  "param": "note"
+                }
+              }
             ]
           }
         ],
@@ -375,49 +685,102 @@
       }
     },
     "tile_run": {
-      "params": { "icon": null, "name": null, "tone": "accent", "lit": false },
+      "params": {
+        "icon": null,
+        "name": null,
+        "tone": "accent",
+        "lit": false
+      },
       "root": {
         "type": "row",
         "class": "tile",
-        "on": { "tap": { "emit": "run" } },
+        "on": {
+          "tap": {
+            "emit": "run"
+          }
+        },
         "children": [
           {
             "type": "row",
             "class": "ico",
-            "checked": { "param": "lit" },
-            "style": { "while": [{ "state": "checked", "background-color": { "param": "tone" } }] },
+            "checked": {
+              "param": "lit"
+            },
+            "style": {
+              "while": [
+                {
+                  "state": "checked",
+                  "background-color": {
+                    "param": "tone"
+                  }
+                }
+              ]
+            },
             "children": [
               {
                 "type": "image",
-                "src": { "param": "icon" },
+                "src": {
+                  "param": "icon"
+                },
                 "alt": "icon",
                 "tint": "fg",
-                "checked": { "param": "lit" },
+                "checked": {
+                  "param": "lit"
+                },
                 "while": [
-                  { "state": "checked", "tint": "bg" },
-                  { "state": "pressed", "scale": 90 }
+                  {
+                    "state": "checked",
+                    "tint": "bg"
+                  },
+                  {
+                    "state": "pressed",
+                    "scale": 90
+                  }
                 ]
               }
             ],
-            "when": { "round": { "hidden": true } }
+            "when": {
+              "round": {
+                "hidden": true
+              }
+            }
           },
           {
             "type": "col",
             "width": "fill",
             "gap": 0,
             "children": [
-              { "type": "label", "class": "name", "text": { "param": "name" } },
-              { "type": "label", "class": "note", "text": "{state}" }
+              {
+                "type": "label",
+                "class": "name",
+                "text": {
+                  "param": "name"
+                }
+              },
+              {
+                "type": "label",
+                "class": "note",
+                "text": "{state}"
+              }
             ]
           }
         ]
       }
     },
     "vu_meter": {
-      "params": { "db": -60, "seed": 0 },
+      "params": {
+        "db": -60,
+        "seed": 0
+      },
       "classes": {
-        "cell": { "width": "100%", "height": "8%", "border-radius": "0.3mm" },
-        "dim": { "background-opacity": 25 }
+        "cell": {
+          "width": "100%",
+          "height": "8%",
+          "border-radius": "0.3mm"
+        },
+        "dim": {
+          "background-opacity": 25
+        }
       },
       "root": {
         "type": "shapes",
@@ -433,9 +796,17 @@
             "children": [
               {
                 "type": "box",
-                "class": ["cell", "{level > i + 0 ? '' : 'dim'}"],
-                "style": { "background-color": "ok" },
-                "at": { "x": 50, "y": "{95 - (i + 0) * 10}" }
+                "class": [
+                  "cell",
+                  "{level > i + 0 ? '' : 'dim'}"
+                ],
+                "style": {
+                  "background-color": "ok"
+                },
+                "at": {
+                  "x": 50,
+                  "y": "{95 - (i + 0) * 10}"
+                }
               }
             ]
           },
@@ -445,9 +816,17 @@
             "children": [
               {
                 "type": "box",
-                "class": ["cell", "{level > i + 7 ? '' : 'dim'}"],
-                "style": { "background-color": "warn" },
-                "at": { "x": 50, "y": "{95 - (i + 7) * 10}" }
+                "class": [
+                  "cell",
+                  "{level > i + 7 ? '' : 'dim'}"
+                ],
+                "style": {
+                  "background-color": "warn"
+                },
+                "at": {
+                  "x": 50,
+                  "y": "{95 - (i + 7) * 10}"
+                }
               }
             ]
           },
@@ -457,9 +836,17 @@
             "children": [
               {
                 "type": "box",
-                "class": ["cell", "{level > i + 9 ? '' : 'dim'}"],
-                "style": { "background-color": "danger" },
-                "at": { "x": 50, "y": "{95 - (i + 9) * 10}" }
+                "class": [
+                  "cell",
+                  "{level > i + 9 ? '' : 'dim'}"
+                ],
+                "style": {
+                  "background-color": "danger"
+                },
+                "at": {
+                  "x": 50,
+                  "y": "{95 - (i + 9) * 10}"
+                }
               }
             ]
           }
@@ -467,7 +854,11 @@
       }
     },
     "clock": {
-      "params": { "hour": null, "minute": null, "second": null },
+      "params": {
+        "hour": null,
+        "minute": null,
+        "second": null
+      },
       "root": {
         "type": "col",
         "width": "fill",
@@ -481,72 +872,146 @@
             "width": "30mm",
             "height": "30mm",
             "when": {
-              "round": { "width": "15mm", "height": "15mm" },
-              "wide": { "width": "60mm", "height": "60mm" }
+              "round": {
+                "width": "15mm",
+                "height": "15mm"
+              },
+              "wide": {
+                "width": "60mm",
+                "height": "60mm"
+              }
             },
             "children": [
               {
-                "type": "line",
+                "type": "std.ticks",
+                "id": "dial",
                 "width": "30mm",
                 "height": "30mm",
-                "ticks": { "count": 12, "from": 270, "to": 270, "inner": 35, "outer": 46 },
-                "id": "dial",
+                "when": {
+                  "round": {
+                    "width": "15mm",
+                    "height": "15mm"
+                  },
+                  "wide": {
+                    "width": "60mm",
+                    "height": "60mm"
+                  }
+                },
+                "count": 12,
+                "from": 270,
+                "to": 270,
+                "inner": 35,
+                "outer": 46,
                 "style": {
                   "stroke-color": "outline",
                   "stroke-width": 2,
-                  "when": { "round": { "stroke-width": 1 }, "wide": { "stroke-width": 4 } }
-                },
-                "when": {
-                  "round": { "width": "15mm", "height": "15mm" },
-                  "wide": { "width": "60mm", "height": "60mm" }
+                  "when": {
+                    "round": {
+                      "stroke-width": 1
+                    },
+                    "wide": {
+                      "stroke-width": 4
+                    }
+                  }
                 }
               },
               {
-                "type": "line",
+                "type": "std.hand",
+                "id": "hour",
                 "width": "30mm",
                 "height": "30mm",
-                "needle": { "value": { "param": "hour" }, "length": 20, "from": 270, "to": 270 },
-                "id": "hour",
+                "when": {
+                  "round": {
+                    "width": "15mm",
+                    "height": "15mm"
+                  },
+                  "wide": {
+                    "width": "60mm",
+                    "height": "60mm"
+                  }
+                },
+                "length": 20,
+                "from": 270,
+                "to": 270,
+                "value": {
+                  "param": "hour"
+                },
                 "style": {
                   "stroke-color": "fg",
                   "stroke-width": 4,
-                  "when": { "round": { "stroke-width": 2 }, "wide": { "stroke-width": 8 } }
-                },
-                "when": {
-                  "round": { "width": "15mm", "height": "15mm" },
-                  "wide": { "width": "60mm", "height": "60mm" }
+                  "when": {
+                    "round": {
+                      "stroke-width": 2
+                    },
+                    "wide": {
+                      "stroke-width": 8
+                    }
+                  }
                 }
               },
               {
-                "type": "line",
+                "type": "std.hand",
+                "id": "minute",
                 "width": "30mm",
                 "height": "30mm",
-                "needle": { "value": { "param": "minute" }, "length": 31, "from": 270, "to": 270 },
-                "id": "minute",
+                "when": {
+                  "round": {
+                    "width": "15mm",
+                    "height": "15mm"
+                  },
+                  "wide": {
+                    "width": "60mm",
+                    "height": "60mm"
+                  }
+                },
+                "length": 31,
+                "from": 270,
+                "to": 270,
+                "value": {
+                  "param": "minute"
+                },
                 "style": {
                   "stroke-color": "fg",
                   "stroke-width": 2,
-                  "when": { "round": { "stroke-width": 1 }, "wide": { "stroke-width": 4 } }
-                },
-                "when": {
-                  "round": { "width": "15mm", "height": "15mm" },
-                  "wide": { "width": "60mm", "height": "60mm" }
+                  "when": {
+                    "round": {
+                      "stroke-width": 1
+                    },
+                    "wide": {
+                      "stroke-width": 4
+                    }
+                  }
                 }
               },
               {
-                "type": "line",
+                "type": "std.hand",
+                "id": "second",
                 "width": "30mm",
                 "height": "30mm",
-                "needle": { "value": { "param": "second" }, "length": 43, "from": 270, "to": 270 },
-                "id": "second",
+                "when": {
+                  "round": {
+                    "width": "15mm",
+                    "height": "15mm"
+                  },
+                  "wide": {
+                    "width": "60mm",
+                    "height": "60mm"
+                  }
+                },
+                "length": 43,
+                "from": 270,
+                "to": 270,
+                "value": {
+                  "param": "second"
+                },
                 "style": {
                   "stroke-color": "accent",
                   "stroke-width": 1,
-                  "when": { "wide": { "stroke-width": 2 } }
-                },
-                "when": {
-                  "round": { "width": "15mm", "height": "15mm" },
-                  "wide": { "width": "60mm", "height": "60mm" }
+                  "when": {
+                    "wide": {
+                      "stroke-width": 2
+                    }
+                  }
                 }
               }
             ]
@@ -554,6 +1019,9 @@
         ]
       }
     }
+  },
+  "use": {
+    "std": "std@2"
   },
   "root": {
     "type": "col",
@@ -584,7 +1052,11 @@
                     "type": "header_bar",
                     "id": "top",
                     "name": "Home",
-                    "when": { "compact": { "hidden": true } }
+                    "when": {
+                      "compact": {
+                        "hidden": true
+                      }
+                    }
                   },
                   {
                     "type": "row",
@@ -615,7 +1087,14 @@
                         "icon": "mdi:palette"
                       }
                     ],
-                    "when": { "compact": { "columns": 2 }, "round": { "columns": 1 } }
+                    "when": {
+                      "compact": {
+                        "columns": 2
+                      },
+                      "round": {
+                        "columns": 1
+                      }
+                    }
                   },
                   {
                     "type": "ctl_slider",
@@ -623,7 +1102,11 @@
                     "name": "Dimmer",
                     "icon": "mdi:lightbulb",
                     "tone": "heat",
-                    "when": { "compact": { "hidden": true } }
+                    "when": {
+                      "compact": {
+                        "hidden": true
+                      }
+                    }
                   }
                 ]
               }
@@ -659,9 +1142,18 @@
                             "id": "gain_txt",
                             "class": "reading",
                             "text-align": "end",
-                            "text": { "$": "gain", "min": -12, "max": 12, "step": 0.5 }
+                            "text": {
+                              "$": "gain",
+                              "min": -12,
+                              "max": 12,
+                              "step": 0.5
+                            }
                           },
-                          { "type": "label", "class": "unit", "text": "dB" }
+                          {
+                            "type": "label",
+                            "class": "unit",
+                            "text": "dB"
+                          }
                         ]
                       },
                       {
@@ -673,7 +1165,9 @@
                         "drag": {
                           "mode": "relative",
                           "slop": "2mm",
-                          "zone": { "pad": "2mm" },
+                          "zone": {
+                            "pad": "2mm"
+                          },
                           "y": {
                             "set": "gain",
                             "min": -12,
@@ -683,49 +1177,73 @@
                             "travel": "25mm"
                           }
                         },
-                        "on": { "drag-end": "eq.low" },
+                        "on": {
+                          "drag-end": "eq.low"
+                        },
                         "children": [
                           {
-                            "width": "100%",
-                            "height": "100%",
-                            "at": [50, 50],
-                            "type": "line",
+                            "type": "std.ticks",
                             "id": "minor",
-                            "style": { "stroke-color": "muted", "stroke-width": 1 },
-                            "ticks": {
-                              "count": 13,
-                              "from": 120,
-                              "to": 60,
-                              "inner": 40,
-                              "outer": 44
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [
+                              50,
+                              50
+                            ],
+                            "count": 13,
+                            "from": 120,
+                            "to": 60,
+                            "inner": 40,
+                            "outer": 44,
+                            "style": {
+                              "stroke-color": "muted",
+                              "stroke-width": 1
                             }
                           },
                           {
-                            "width": "100%",
-                            "height": "100%",
-                            "at": [50, 50],
-                            "type": "line",
+                            "type": "std.ticks",
                             "id": "major",
-                            "style": { "stroke-color": "fg", "stroke-width": 2 },
-                            "ticks": {
-                              "count": 5,
-                              "from": 120,
-                              "to": 60,
-                              "inner": 38,
-                              "outer": 45
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [
+                              50,
+                              50
+                            ],
+                            "count": 5,
+                            "from": 120,
+                            "to": 60,
+                            "inner": 38,
+                            "outer": 45,
+                            "style": {
+                              "stroke-color": "fg",
+                              "stroke-width": 2
                             }
                           },
                           {
                             "width": "100%",
                             "height": "100%",
-                            "at": [50, 50],
+                            "at": [
+                              50,
+                              50
+                            ],
                             "type": "polygon",
                             "id": "detent",
-                            "style": { "fill-color": "fg" },
+                            "style": {
+                              "fill-color": "fg"
+                            },
                             "points": [
-                              { "radius": 50, "angle": 265 },
-                              { "radius": 50, "angle": 275 },
-                              { "radius": 46, "angle": 270 }
+                              {
+                                "radius": 50,
+                                "angle": 265
+                              },
+                              {
+                                "radius": 50,
+                                "angle": 275
+                              },
+                              {
+                                "radius": 46,
+                                "angle": 270
+                              }
                             ]
                           },
                           {
@@ -733,13 +1251,21 @@
                             "id": "skirt",
                             "width": "16mm",
                             "height": "16mm",
-                            "at": [50, 50],
+                            "at": [
+                              50,
+                              50
+                            ],
                             "style": {
                               "background-color": "surface-2",
                               "border-radius": "8mm",
                               "border-width": 1,
                               "border-color": "outline",
-                              "while": [{ "state": "dragging", "border-color": "accent" }]
+                              "while": [
+                                {
+                                  "state": "dragging",
+                                  "border-color": "accent"
+                                }
+                              ]
                             }
                           },
                           {
@@ -748,25 +1274,49 @@
                             "class": "cap",
                             "width": "12.5mm",
                             "height": "12.5mm",
-                            "at": [50, 50],
-                            "style": { "border-radius": "6.25mm" }
+                            "at": [
+                              50,
+                              50
+                            ],
+                            "style": {
+                              "border-radius": "6.25mm"
+                            }
                           },
                           {
                             "width": "100%",
                             "height": "100%",
-                            "at": [50, 50],
+                            "at": [
+                              50,
+                              50
+                            ],
                             "type": "line",
                             "id": "pointer",
-                            "style": { "stroke-color": "fg", "stroke-width": "0.7mm" },
+                            "style": {
+                              "stroke-color": "fg",
+                              "stroke-width": "0.7mm"
+                            },
                             "points": [
-                              { "radius": 8, "angle": 270 },
-                              { "radius": 30, "angle": 270 }
+                              {
+                                "radius": 8,
+                                "angle": 270
+                              },
+                              {
+                                "radius": 30,
+                                "angle": 270
+                              }
                             ],
-                            "rotate": { "expr": "gain * 12.5", "ease": {} }
+                            "rotate": {
+                              "expr": "gain * 12.5",
+                              "ease": {}
+                            }
                           }
                         ]
                       },
-                      { "type": "label", "class": "legend", "text": "LOW" }
+                      {
+                        "type": "label",
+                        "class": "legend",
+                        "text": "LOW"
+                      }
                     ]
                   },
                   {
@@ -784,9 +1334,18 @@
                             "id": "fader_txt",
                             "class": "reading",
                             "text-align": "end",
-                            "text": { "$": "fader", "min": -60, "max": 10, "step": 0.5 }
+                            "text": {
+                              "$": "fader",
+                              "min": -60,
+                              "max": 10,
+                              "step": 0.5
+                            }
                           },
-                          { "type": "label", "class": "unit", "text": "dB" }
+                          {
+                            "type": "label",
+                            "class": "unit",
+                            "text": "dB"
+                          }
                         ]
                       },
                       {
@@ -804,80 +1363,110 @@
                             "direction": "to-top"
                           }
                         },
-                        "on": { "drag-end": "fader.set" },
+                        "on": {
+                          "drag-end": "fader.set"
+                        },
                         "children": [
                           {
-                            "type": "scale",
+                            "type": "std.scale_vbar",
                             "id": "f_scale",
                             "width": "3mm",
                             "height": "100%",
-                            "at": [30, 50],
-                            "style": {
-                              "scale-color": "muted",
-                              "scale-width": 1,
-                              "scale-tick-length": "1.5mm"
-                            },
-                            "scale-mode": "vertical-left",
-                            "scale-labels": false,
+                            "at": [
+                              30,
+                              50
+                            ],
+                            "labels": 0,
+                            "ticks": 15,
+                            "major_every": 2,
                             "min": -60,
                             "max": 10,
-                            "scale-ticks": 15,
-                            "scale-major-every": 2
+                            "flip": 0,
+                            "tint": "muted",
+                            "stroke": 1,
+                            "tick_length": "{1.5mm}"
                           },
                           {
                             "type": "label",
                             "class": "legend",
                             "text": "+10",
-                            "at": { "x": 8, "y": "{0 * 100 / 70}" }
+                            "at": {
+                              "x": 8,
+                              "y": "{0 * 100 / 70}"
+                            }
                           },
                           {
                             "type": "label",
                             "class": "legend",
                             "text": "0",
-                            "at": { "x": 8, "y": "{10 * 100 / 70}" }
+                            "at": {
+                              "x": 8,
+                              "y": "{10 * 100 / 70}"
+                            }
                           },
                           {
                             "type": "label",
                             "class": "legend",
                             "text": "-10",
-                            "at": { "x": 8, "y": "{20 * 100 / 70}" }
+                            "at": {
+                              "x": 8,
+                              "y": "{20 * 100 / 70}"
+                            }
                           },
                           {
                             "type": "label",
                             "class": "legend",
                             "text": "-20",
-                            "at": { "x": 8, "y": "{30 * 100 / 70}" }
+                            "at": {
+                              "x": 8,
+                              "y": "{30 * 100 / 70}"
+                            }
                           },
                           {
                             "type": "label",
                             "class": "legend",
                             "text": "-30",
-                            "at": { "x": 8, "y": "{40 * 100 / 70}" }
+                            "at": {
+                              "x": 8,
+                              "y": "{40 * 100 / 70}"
+                            }
                           },
                           {
                             "type": "label",
                             "class": "legend",
                             "text": "-40",
-                            "at": { "x": 8, "y": "{50 * 100 / 70}" }
+                            "at": {
+                              "x": 8,
+                              "y": "{50 * 100 / 70}"
+                            }
                           },
                           {
                             "type": "label",
                             "class": "legend",
                             "text": "-50",
-                            "at": { "x": 8, "y": "{60 * 100 / 70}" }
+                            "at": {
+                              "x": 8,
+                              "y": "{60 * 100 / 70}"
+                            }
                           },
                           {
                             "type": "label",
                             "class": "legend",
                             "text": "-60",
-                            "at": { "x": 8, "y": "{70 * 100 / 70}" }
+                            "at": {
+                              "x": 8,
+                              "y": "{70 * 100 / 70}"
+                            }
                           },
                           {
                             "type": "box",
                             "id": "slot",
                             "width": "1.6mm",
                             "height": "100%",
-                            "at": [58, 50],
+                            "at": [
+                              58,
+                              50
+                            ],
                             "style": {
                               "background-color": "bg",
                               "border-radius": "0.8mm",
@@ -890,7 +1479,10 @@
                             "id": "vu",
                             "db": "{fader}",
                             "height": "100%",
-                            "at": [94, 50]
+                            "at": [
+                              94,
+                              50
+                            ]
                           },
                           {
                             "type": "box",
@@ -901,40 +1493,88 @@
                             "padding": 0,
                             "at": {
                               "x": 58,
-                              "y": { "expr": "(10 - fader) * 100 / 70", "ease": {} }
+                              "y": {
+                                "expr": "(10 - fader) * 100 / 70",
+                                "ease": {}
+                              }
                             },
-                            "style": { "border-radius": "1mm" },
+                            "style": {
+                              "border-radius": "1mm"
+                            },
                             "children": [
                               {
                                 "type": "line",
                                 "class": "grip",
                                 "width": "100%",
                                 "height": "100%",
-                                "at": [50, 50],
-                                "points": [[15, 22], [85, 22]]
+                                "at": [
+                                  50,
+                                  50
+                                ],
+                                "points": [
+                                  [
+                                    15,
+                                    22
+                                  ],
+                                  [
+                                    85,
+                                    22
+                                  ]
+                                ]
                               },
                               {
                                 "type": "line",
                                 "id": "index",
                                 "width": "100%",
                                 "height": "100%",
-                                "at": [50, 50],
-                                "style": { "stroke-color": "fg", "stroke-width": 2 },
-                                "points": [[5, 50], [95, 50]]
+                                "at": [
+                                  50,
+                                  50
+                                ],
+                                "style": {
+                                  "stroke-color": "fg",
+                                  "stroke-width": 2
+                                },
+                                "points": [
+                                  [
+                                    5,
+                                    50
+                                  ],
+                                  [
+                                    95,
+                                    50
+                                  ]
+                                ]
                               },
                               {
                                 "type": "line",
                                 "class": "grip",
                                 "width": "100%",
                                 "height": "100%",
-                                "at": [50, 50],
-                                "points": [[15, 78], [85, 78]]
+                                "at": [
+                                  50,
+                                  50
+                                ],
+                                "points": [
+                                  [
+                                    15,
+                                    78
+                                  ],
+                                  [
+                                    85,
+                                    78
+                                  ]
+                                ]
                               }
                             ]
                           }
                         ]
                       },
-                      { "type": "label", "class": "legend", "text": "CH 1" }
+                      {
+                        "type": "label",
+                        "class": "legend",
+                        "text": "CH 1"
+                      }
                     ]
                   }
                 ]
@@ -956,7 +1596,10 @@
                   {
                     "type": "box",
                     "id": "room",
-                    "at": [50, 50],
+                    "at": [
+                      50,
+                      50
+                    ],
                     "width": "100%",
                     "height": "100%",
                     "children": [
@@ -964,188 +1607,536 @@
                         "type": "shapes",
                         "width": "100%",
                         "height": "100%",
-                        "at": [50, 50],
+                        "at": [
+                          50,
+                          50
+                        ],
                         "children": [
                           {
                             "type": "polygon",
-                            "style": { "fill-color": "surface-2" },
-                            "points": [[0, 0], [100, 0], [100, 8], [0, 8]]
+                            "style": {
+                              "fill-color": "surface-2"
+                            },
+                            "points": [
+                              [
+                                0,
+                                0
+                              ],
+                              [
+                                100,
+                                0
+                              ],
+                              [
+                                100,
+                                8
+                              ],
+                              [
+                                0,
+                                8
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
-                            "style": { "fill-color": "surface-3" },
-                            "points": [[0, 7], [100, 7], [100, 56], [0, 56]]
+                            "style": {
+                              "fill-color": "surface-3"
+                            },
+                            "points": [
+                              [
+                                0,
+                                7
+                              ],
+                              [
+                                100,
+                                7
+                              ],
+                              [
+                                100,
+                                56
+                              ],
+                              [
+                                0,
+                                56
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
                             "class": "wall_side",
-                            "points": [[82, 7.5], [100, 0], [100, 72], [82, 56]]
+                            "points": [
+                              [
+                                82,
+                                7.5
+                              ],
+                              [
+                                100,
+                                0
+                              ],
+                              [
+                                100,
+                                72
+                              ],
+                              [
+                                82,
+                                56
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
                             "class": "wall_side",
-                            "points": [[0, 6], [4.5, 7], [4.5, 56], [0, 58]]
+                            "points": [
+                              [
+                                0,
+                                6
+                              ],
+                              [
+                                4.5,
+                                7
+                              ],
+                              [
+                                4.5,
+                                56
+                              ],
+                              [
+                                0,
+                                58
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
-                            "style": { "fill-color": "accent-container" },
-                            "points": [[0, 55], [82, 55], [100, 72], [100, 100], [0, 100]]
+                            "style": {
+                              "fill-color": "accent-container"
+                            },
+                            "points": [
+                              [
+                                0,
+                                55
+                              ],
+                              [
+                                82,
+                                55
+                              ],
+                              [
+                                100,
+                                72
+                              ],
+                              [
+                                100,
+                                100
+                              ],
+                              [
+                                0,
+                                100
+                              ]
+                            ]
                           },
                           {
                             "type": "line",
-                            "style": { "stroke-color": "outline", "stroke-width": 1 },
-                            "points": [[4.5, 55.3], [82, 55.3]]
+                            "style": {
+                              "stroke-color": "outline",
+                              "stroke-width": 1
+                            },
+                            "points": [
+                              [
+                                4.5,
+                                55.3
+                              ],
+                              [
+                                82,
+                                55.3
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
                             "class": "frame",
-                            "points": [[9, 12.1], [33.8, 12.1], [33.8, 40.2], [9, 40.2]]
+                            "points": [
+                              [
+                                9,
+                                12.1
+                              ],
+                              [
+                                33.8,
+                                12.1
+                              ],
+                              [
+                                33.8,
+                                40.2
+                              ],
+                              [
+                                9,
+                                40.2
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
                             "class": "glass",
-                            "points": [[10, 13.7], [32.8, 13.7], [32.8, 39], [10, 39]]
+                            "points": [
+                              [
+                                10,
+                                13.7
+                              ],
+                              [
+                                32.8,
+                                13.7
+                              ],
+                              [
+                                32.8,
+                                39
+                              ],
+                              [
+                                10,
+                                39
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
                             "class": "garden",
                             "points": [
-                              [10, 31],
-                              [16, 28],
-                              [22, 30],
-                              [27, 27.5],
-                              [32.8, 29],
-                              [32.8, 39],
-                              [10, 39]
+                              [
+                                10,
+                                31
+                              ],
+                              [
+                                16,
+                                28
+                              ],
+                              [
+                                22,
+                                30
+                              ],
+                              [
+                                27,
+                                27.5
+                              ],
+                              [
+                                32.8,
+                                29
+                              ],
+                              [
+                                32.8,
+                                39
+                              ],
+                              [
+                                10,
+                                39
+                              ]
                             ]
                           },
                           {
                             "type": "line",
-                            "style": { "stroke-color": "muted", "stroke-width": 2 },
-                            "points": [[21.4, 13.7], [21.4, 39]]
+                            "style": {
+                              "stroke-color": "muted",
+                              "stroke-width": 2
+                            },
+                            "points": [
+                              [
+                                21.4,
+                                13.7
+                              ],
+                              [
+                                21.4,
+                                39
+                              ]
+                            ]
                           },
                           {
                             "type": "box",
                             "class": "leaf",
-                            "at": [12, 36.1],
+                            "at": [
+                              12,
+                              36.1
+                            ],
                             "width": "3%",
                             "height": "6%"
                           },
                           {
                             "type": "box",
                             "class": "pot_b",
-                            "at": [12, 38.2],
+                            "at": [
+                              12,
+                              38.2
+                            ],
                             "width": "2%",
                             "height": "2%"
                           },
                           {
                             "type": "box",
                             "class": "leaf",
-                            "at": [15.5, 36.3],
+                            "at": [
+                              15.5,
+                              36.3
+                            ],
                             "width": "3%",
                             "height": "5%"
                           },
                           {
                             "type": "box",
                             "class": "pot_a",
-                            "at": [15.5, 38.2],
+                            "at": [
+                              15.5,
+                              38.2
+                            ],
                             "width": "2%",
                             "height": "2%"
                           },
                           {
                             "type": "box",
                             "class": "leaf",
-                            "at": [19, 36],
+                            "at": [
+                              19,
+                              36
+                            ],
                             "width": "3%",
                             "height": "6%"
                           },
                           {
                             "type": "box",
                             "class": "pot_b",
-                            "at": [19, 38.2],
+                            "at": [
+                              19,
+                              38.2
+                            ],
                             "width": "2%",
                             "height": "2%"
                           },
                           {
                             "type": "box",
                             "class": "leaf",
-                            "at": [23, 35.8],
+                            "at": [
+                              23,
+                              35.8
+                            ],
                             "width": "3%",
                             "height": "7%"
                           },
                           {
                             "type": "box",
                             "class": "pot_a",
-                            "at": [23, 38.2],
+                            "at": [
+                              23,
+                              38.2
+                            ],
                             "width": "2%",
                             "height": "2%"
                           },
                           {
                             "type": "box",
                             "class": "leaf",
-                            "at": [26.5, 36.3],
+                            "at": [
+                              26.5,
+                              36.3
+                            ],
                             "width": "3%",
                             "height": "5%"
                           },
                           {
                             "type": "box",
                             "class": "pot_b",
-                            "at": [26.5, 38.2],
+                            "at": [
+                              26.5,
+                              38.2
+                            ],
                             "width": "2%",
                             "height": "2%"
                           },
                           {
                             "type": "box",
                             "class": "leaf",
-                            "at": [30.5, 36.2],
+                            "at": [
+                              30.5,
+                              36.2
+                            ],
                             "width": "3%",
                             "height": "5%"
                           },
                           {
                             "type": "box",
                             "class": "pot_a",
-                            "at": [30.5, 38.2],
+                            "at": [
+                              30.5,
+                              38.2
+                            ],
                             "width": "2%",
                             "height": "2%"
                           },
                           {
                             "type": "polygon",
-                            "style": { "fill-color": "muted" },
-                            "points": [[8.5, 39], [34.3, 39], [34.3, 40.6], [8.5, 40.6]]
+                            "style": {
+                              "fill-color": "muted"
+                            },
+                            "points": [
+                              [
+                                8.5,
+                                39
+                              ],
+                              [
+                                34.3,
+                                39
+                              ],
+                              [
+                                34.3,
+                                40.6
+                              ],
+                              [
+                                8.5,
+                                40.6
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
-                            "style": { "fill-color": "muted" },
-                            "points": [[16, 42.2], [31, 42.2], [31, 49.6], [16, 49.6]]
+                            "style": {
+                              "fill-color": "muted"
+                            },
+                            "points": [
+                              [
+                                16,
+                                42.2
+                              ],
+                              [
+                                31,
+                                42.2
+                              ],
+                              [
+                                31,
+                                49.6
+                              ],
+                              [
+                                16,
+                                49.6
+                              ]
+                            ]
                           },
                           {
                             "type": "line",
                             "class": "rad_rib",
-                            "points": [[17.5, 42.8], [17.5, 49]]
+                            "points": [
+                              [
+                                17.5,
+                                42.8
+                              ],
+                              [
+                                17.5,
+                                49
+                              ]
+                            ]
                           },
-                          { "type": "line", "class": "rad_rib", "points": [[19, 42.8], [19, 49]] },
                           {
                             "type": "line",
                             "class": "rad_rib",
-                            "points": [[20.5, 42.8], [20.5, 49]]
+                            "points": [
+                              [
+                                19,
+                                42.8
+                              ],
+                              [
+                                19,
+                                49
+                              ]
+                            ]
                           },
-                          { "type": "line", "class": "rad_rib", "points": [[22, 42.8], [22, 49]] },
                           {
                             "type": "line",
                             "class": "rad_rib",
-                            "points": [[23.5, 42.8], [23.5, 49]]
+                            "points": [
+                              [
+                                20.5,
+                                42.8
+                              ],
+                              [
+                                20.5,
+                                49
+                              ]
+                            ]
                           },
-                          { "type": "line", "class": "rad_rib", "points": [[25, 42.8], [25, 49]] },
                           {
                             "type": "line",
                             "class": "rad_rib",
-                            "points": [[26.5, 42.8], [26.5, 49]]
+                            "points": [
+                              [
+                                22,
+                                42.8
+                              ],
+                              [
+                                22,
+                                49
+                              ]
+                            ]
                           },
-                          { "type": "line", "class": "rad_rib", "points": [[28, 42.8], [28, 49]] },
                           {
                             "type": "line",
                             "class": "rad_rib",
-                            "points": [[29.5, 42.8], [29.5, 49]]
+                            "points": [
+                              [
+                                23.5,
+                                42.8
+                              ],
+                              [
+                                23.5,
+                                49
+                              ]
+                            ]
+                          },
+                          {
+                            "type": "line",
+                            "class": "rad_rib",
+                            "points": [
+                              [
+                                25,
+                                42.8
+                              ],
+                              [
+                                25,
+                                49
+                              ]
+                            ]
+                          },
+                          {
+                            "type": "line",
+                            "class": "rad_rib",
+                            "points": [
+                              [
+                                26.5,
+                                42.8
+                              ],
+                              [
+                                26.5,
+                                49
+                              ]
+                            ]
+                          },
+                          {
+                            "type": "line",
+                            "class": "rad_rib",
+                            "points": [
+                              [
+                                28,
+                                42.8
+                              ],
+                              [
+                                28,
+                                49
+                              ]
+                            ]
+                          },
+                          {
+                            "type": "line",
+                            "class": "rad_rib",
+                            "points": [
+                              [
+                                29.5,
+                                42.8
+                              ],
+                              [
+                                29.5,
+                                49
+                              ]
+                            ]
                           },
                           {
                             "type": "box",
@@ -1155,112 +2146,340 @@
                               "border-radius": 256,
                               "border-color": "bg"
                             },
-                            "at": [38.4, 16.4],
+                            "at": [
+                              38.4,
+                              16.4
+                            ],
                             "width": "4%",
                             "height": "6%"
                           },
                           {
                             "type": "line",
-                            "style": { "stroke-color": "bg", "stroke-width": 1 },
-                            "points": [[38.4, 14.6], [38.4, 16.4], [39.4, 17.2]]
+                            "style": {
+                              "stroke-color": "bg",
+                              "stroke-width": 1
+                            },
+                            "points": [
+                              [
+                                38.4,
+                                14.6
+                              ],
+                              [
+                                38.4,
+                                16.4
+                              ],
+                              [
+                                39.4,
+                                17.2
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
-                            "style": { "fill-color": "warn" },
-                            "points": [[35.9, 23.5], [41.9, 23.5], [41.9, 46], [35.9, 46]]
+                            "style": {
+                              "fill-color": "warn"
+                            },
+                            "points": [
+                              [
+                                35.9,
+                                23.5
+                              ],
+                              [
+                                41.9,
+                                23.5
+                              ],
+                              [
+                                41.9,
+                                46
+                              ],
+                              [
+                                35.9,
+                                46
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
-                            "style": { "fill-color": "surface-2" },
-                            "points": [[36.7, 24.6], [41.1, 24.6], [41.1, 44.9], [36.7, 44.9]]
+                            "style": {
+                              "fill-color": "surface-2"
+                            },
+                            "points": [
+                              [
+                                36.7,
+                                24.6
+                              ],
+                              [
+                                41.1,
+                                24.6
+                              ],
+                              [
+                                41.1,
+                                44.9
+                              ],
+                              [
+                                36.7,
+                                44.9
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
                             "class": "frame",
-                            "points": [[45.9, 15.2], [71.6, 15.2], [71.6, 55.3], [45.9, 55.3]]
+                            "points": [
+                              [
+                                45.9,
+                                15.2
+                              ],
+                              [
+                                71.6,
+                                15.2
+                              ],
+                              [
+                                71.6,
+                                55.3
+                              ],
+                              [
+                                45.9,
+                                55.3
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
                             "class": "glass",
-                            "points": [[47.6, 17.6], [70, 17.6], [70, 53], [47.6, 53]]
+                            "points": [
+                              [
+                                47.6,
+                                17.6
+                              ],
+                              [
+                                70,
+                                17.6
+                              ],
+                              [
+                                70,
+                                53
+                              ],
+                              [
+                                47.6,
+                                53
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
                             "class": "garden",
                             "points": [
-                              [47.6, 42],
-                              [55, 40],
-                              [62, 41.5],
-                              [70, 39.5],
-                              [70, 53],
-                              [47.6, 53]
+                              [
+                                47.6,
+                                42
+                              ],
+                              [
+                                55,
+                                40
+                              ],
+                              [
+                                62,
+                                41.5
+                              ],
+                              [
+                                70,
+                                39.5
+                              ],
+                              [
+                                70,
+                                53
+                              ],
+                              [
+                                47.6,
+                                53
+                              ]
                             ]
                           },
                           {
                             "type": "line",
                             "class": "frame_bar",
-                            "points": [[54.5, 17.6], [54.5, 53]]
+                            "points": [
+                              [
+                                54.5,
+                                17.6
+                              ],
+                              [
+                                54.5,
+                                53
+                              ]
+                            ]
                           },
                           {
                             "type": "line",
                             "class": "frame_bar",
-                            "points": [[62.3, 17.6], [62.3, 53]]
+                            "points": [
+                              [
+                                62.3,
+                                17.6
+                              ],
+                              [
+                                62.3,
+                                53
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
                             "class": "cloth",
                             "points": [
-                              [10, 13.7],
-                              [32.8, 13.7],
-                              { "x": 32.8, "y": "{13.7 + blind_w * 0.25}" },
-                              { "x": 10, "y": "{13.7 + blind_w * 0.25}" }
+                              [
+                                10,
+                                13.7
+                              ],
+                              [
+                                32.8,
+                                13.7
+                              ],
+                              {
+                                "x": 32.8,
+                                "y": "{13.7 + blind_w * 0.25}"
+                              },
+                              {
+                                "x": 10,
+                                "y": "{13.7 + blind_w * 0.25}"
+                              }
                             ]
                           },
                           {
                             "type": "line",
                             "class": "rail",
                             "points": [
-                              { "x": 10, "y": "{13.7 + blind_w * 0.25}" },
-                              { "x": 32.8, "y": "{13.7 + blind_w * 0.25}" }
+                              {
+                                "x": 10,
+                                "y": "{13.7 + blind_w * 0.25}"
+                              },
+                              {
+                                "x": 32.8,
+                                "y": "{13.7 + blind_w * 0.25}"
+                              }
                             ]
                           },
                           {
                             "type": "polygon",
                             "class": "roller",
-                            "points": [[9.4, 12.1], [33.4, 12.1], [33.4, 13.7], [9.4, 13.7]]
+                            "points": [
+                              [
+                                9.4,
+                                12.1
+                              ],
+                              [
+                                33.4,
+                                12.1
+                              ],
+                              [
+                                33.4,
+                                13.7
+                              ],
+                              [
+                                9.4,
+                                13.7
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
                             "class": "cloth",
                             "points": [
-                              [47.6, 17.6],
-                              [70, 17.6],
-                              { "x": 70, "y": "{17.6 + blind_d * 0.35}" },
-                              { "x": 47.6, "y": "{17.6 + blind_d * 0.35}" }
+                              [
+                                47.6,
+                                17.6
+                              ],
+                              [
+                                70,
+                                17.6
+                              ],
+                              {
+                                "x": 70,
+                                "y": "{17.6 + blind_d * 0.35}"
+                              },
+                              {
+                                "x": 47.6,
+                                "y": "{17.6 + blind_d * 0.35}"
+                              }
                             ]
                           },
                           {
                             "type": "line",
                             "class": "rail",
                             "points": [
-                              { "x": 47.6, "y": "{17.6 + blind_d * 0.35}" },
-                              { "x": 70, "y": "{17.6 + blind_d * 0.35}" }
+                              {
+                                "x": 47.6,
+                                "y": "{17.6 + blind_d * 0.35}"
+                              },
+                              {
+                                "x": 70,
+                                "y": "{17.6 + blind_d * 0.35}"
+                              }
                             ]
                           },
                           {
                             "type": "polygon",
                             "class": "roller",
-                            "points": [[47, 16], [70.6, 16], [70.6, 17.6], [47, 17.6]]
+                            "points": [
+                              [
+                                47,
+                                16
+                              ],
+                              [
+                                70.6,
+                                16
+                              ],
+                              [
+                                70.6,
+                                17.6
+                              ],
+                              [
+                                47,
+                                17.6
+                              ]
+                            ]
                           },
                           {
                             "type": "line",
-                            "style": { "stroke-color": "bg", "stroke-width": 2 },
-                            "points": [[26, 25], [26, 52]]
+                            "style": {
+                              "stroke-color": "bg",
+                              "stroke-width": 2
+                            },
+                            "points": [
+                              [
+                                26,
+                                25
+                              ],
+                              [
+                                26,
+                                52
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
-                            "style": { "fill-color": "bg" },
-                            "points": [[24.5, 51.6], [27.5, 51.6], [27.5, 52.6], [24.5, 52.6]]
+                            "style": {
+                              "fill-color": "bg"
+                            },
+                            "points": [
+                              [
+                                24.5,
+                                51.6
+                              ],
+                              [
+                                27.5,
+                                51.6
+                              ],
+                              [
+                                27.5,
+                                52.6
+                              ],
+                              [
+                                24.5,
+                                52.6
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
@@ -1269,47 +2488,192 @@
                               "stroke-color": "bg",
                               "stroke-width": 1
                             },
-                            "points": [[25.4, 18.5], [27.6, 18.5], [29.6, 25], [23.6, 25]]
+                            "points": [
+                              [
+                                25.4,
+                                18.5
+                              ],
+                              [
+                                27.6,
+                                18.5
+                              ],
+                              [
+                                29.6,
+                                25
+                              ],
+                              [
+                                23.6,
+                                25
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
-                            "style": { "fill-color": "outline" },
-                            "points": [[0, 54], [24, 54], [30, 77], [0, 77]]
+                            "style": {
+                              "fill-color": "outline"
+                            },
+                            "points": [
+                              [
+                                0,
+                                54
+                              ],
+                              [
+                                24,
+                                54
+                              ],
+                              [
+                                30,
+                                77
+                              ],
+                              [
+                                0,
+                                77
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
                             "class": "rug_mark",
-                            "points": [[2, 74], [4.5, 70], [7, 74]]
+                            "points": [
+                              [
+                                2,
+                                74
+                              ],
+                              [
+                                4.5,
+                                70
+                              ],
+                              [
+                                7,
+                                74
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
                             "class": "rug_mark",
-                            "points": [[7, 74], [9.5, 70], [12, 74]]
+                            "points": [
+                              [
+                                7,
+                                74
+                              ],
+                              [
+                                9.5,
+                                70
+                              ],
+                              [
+                                12,
+                                74
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
                             "class": "rug_mark",
-                            "points": [[12, 74], [14.5, 70], [17, 74]]
+                            "points": [
+                              [
+                                12,
+                                74
+                              ],
+                              [
+                                14.5,
+                                70
+                              ],
+                              [
+                                17,
+                                74
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
                             "class": "rug_mark",
-                            "points": [[17, 74], [19.5, 70], [22, 74]]
+                            "points": [
+                              [
+                                17,
+                                74
+                              ],
+                              [
+                                19.5,
+                                70
+                              ],
+                              [
+                                22,
+                                74
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
                             "class": "rug_mark",
-                            "points": [[22, 74], [24.5, 70], [27, 74]]
+                            "points": [
+                              [
+                                22,
+                                74
+                              ],
+                              [
+                                24.5,
+                                70
+                              ],
+                              [
+                                27,
+                                74
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
                             "class": "sofa",
-                            "points": [[0, 37], [6, 37.5], [22, 40.5], [22, 46.5], [0, 46.5]]
+                            "points": [
+                              [
+                                0,
+                                37
+                              ],
+                              [
+                                6,
+                                37.5
+                              ],
+                              [
+                                22,
+                                40.5
+                              ],
+                              [
+                                22,
+                                46.5
+                              ],
+                              [
+                                0,
+                                46.5
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
-                            "style": { "fill-color": "water" },
-                            "points": [[4, 38.5], [8, 34], [12, 37], [11, 43], [5, 43]]
+                            "style": {
+                              "fill-color": "water"
+                            },
+                            "points": [
+                              [
+                                4,
+                                38.5
+                              ],
+                              [
+                                8,
+                                34
+                              ],
+                              [
+                                12,
+                                37
+                              ],
+                              [
+                                11,
+                                43
+                              ],
+                              [
+                                5,
+                                43
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
@@ -1318,32 +2682,138 @@
                               "stroke-color": "outline",
                               "stroke-width": 1
                             },
-                            "points": [[0, 46], [23, 46], [23, 51.5], [0, 54]]
+                            "points": [
+                              [
+                                0,
+                                46
+                              ],
+                              [
+                                23,
+                                46
+                              ],
+                              [
+                                23,
+                                51.5
+                              ],
+                              [
+                                0,
+                                54
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
                             "class": "sofa",
-                            "points": [[0, 47], [6, 47], [6.5, 61], [0, 62]]
+                            "points": [
+                              [
+                                0,
+                                47
+                              ],
+                              [
+                                6,
+                                47
+                              ],
+                              [
+                                6.5,
+                                61
+                              ],
+                              [
+                                0,
+                                62
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
-                            "style": { "fill-color": "accent" },
-                            "points": [[5, 49.7], [22.7, 49.7], [22.7, 52], [5, 52]]
+                            "style": {
+                              "fill-color": "accent"
+                            },
+                            "points": [
+                              [
+                                5,
+                                49.7
+                              ],
+                              [
+                                22.7,
+                                49.7
+                              ],
+                              [
+                                22.7,
+                                52
+                              ],
+                              [
+                                5,
+                                52
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
                             "class": "leg",
-                            "points": [[5.4, 52], [6.2, 52], [6.2, 69], [5.4, 69]]
+                            "points": [
+                              [
+                                5.4,
+                                52
+                              ],
+                              [
+                                6.2,
+                                52
+                              ],
+                              [
+                                6.2,
+                                69
+                              ],
+                              [
+                                5.4,
+                                69
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
                             "class": "leg",
-                            "points": [[21.4, 52], [22.2, 52], [22.2, 64], [21.4, 64]]
+                            "points": [
+                              [
+                                21.4,
+                                52
+                              ],
+                              [
+                                22.2,
+                                52
+                              ],
+                              [
+                                22.2,
+                                64
+                              ],
+                              [
+                                21.4,
+                                64
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
-                            "style": { "fill-color": "bg" },
-                            "points": [[6, 61], [21.5, 61], [21.5, 62.4], [6, 62.4]]
+                            "style": {
+                              "fill-color": "bg"
+                            },
+                            "points": [
+                              [
+                                6,
+                                61
+                              ],
+                              [
+                                21.5,
+                                61
+                              ],
+                              [
+                                21.5,
+                                62.4
+                              ],
+                              [
+                                6,
+                                62.4
+                              ]
+                            ]
                           },
                           {
                             "type": "box",
@@ -1352,7 +2822,10 @@
                               "border-width": 0,
                               "border-radius": "0.5mm"
                             },
-                            "at": [9, 51.6],
+                            "at": [
+                              9,
+                              51.6
+                            ],
                             "width": "4%",
                             "height": "5%"
                           },
@@ -1363,29 +2836,88 @@
                               "stroke-color": "bg",
                               "stroke-width": 1
                             },
-                            "points": [[30.5, 52], [46, 52.5], [46, 61], [31, 60]]
+                            "points": [
+                              [
+                                30.5,
+                                52
+                              ],
+                              [
+                                46,
+                                52.5
+                              ],
+                              [
+                                46,
+                                61
+                              ],
+                              [
+                                31,
+                                60
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
-                            "style": { "fill-color": "outline" },
-                            "points": [[33, 52.6], [44.5, 53], [44.5, 55.6], [33.2, 55.2]]
+                            "style": {
+                              "fill-color": "outline"
+                            },
+                            "points": [
+                              [
+                                33,
+                                52.6
+                              ],
+                              [
+                                44.5,
+                                53
+                              ],
+                              [
+                                44.5,
+                                55.6
+                              ],
+                              [
+                                33.2,
+                                55.2
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
                             "class": "leg",
-                            "points": [[78, 45], [84, 45], [84, 58], [78, 58]]
+                            "points": [
+                              [
+                                78,
+                                45
+                              ],
+                              [
+                                84,
+                                45
+                              ],
+                              [
+                                84,
+                                58
+                              ],
+                              [
+                                78,
+                                58
+                              ]
+                            ]
                           },
                           {
                             "type": "box",
                             "class": "toy_warn",
-                            "at": [87, 41.5],
+                            "at": [
+                              87,
+                              41.5
+                            ],
                             "width": "9%",
                             "height": "3%"
                           },
                           {
                             "type": "box",
                             "class": "toy_water",
-                            "at": [87, 44.7],
+                            "at": [
+                              87,
+                              44.7
+                            ],
                             "width": "9%",
                             "height": "3%"
                           },
@@ -1396,14 +2928,20 @@
                               "border-width": 0,
                               "border-radius": "1mm"
                             },
-                            "at": [87, 47.9],
+                            "at": [
+                              87,
+                              47.9
+                            ],
                             "width": "9%",
                             "height": "3%"
                           },
                           {
                             "type": "box",
                             "class": "toy_water",
-                            "at": [87, 51.1],
+                            "at": [
+                              87,
+                              51.1
+                            ],
                             "width": "9%",
                             "height": "3%"
                           },
@@ -1414,14 +2952,20 @@
                               "border-width": 0,
                               "border-radius": "1mm"
                             },
-                            "at": [87, 54.3],
+                            "at": [
+                              87,
+                              54.3
+                            ],
                             "width": "9%",
                             "height": "3%"
                           },
                           {
                             "type": "box",
                             "class": "toy_warn",
-                            "at": [87, 57.5],
+                            "at": [
+                              87,
+                              57.5
+                            ],
                             "width": "9%",
                             "height": "3%"
                           },
@@ -1432,14 +2976,36 @@
                               "border-width": 0,
                               "border-radius": "1mm"
                             },
-                            "at": [87, 60.7],
+                            "at": [
+                              87,
+                              60.7
+                            ],
                             "width": "9%",
                             "height": "3%"
                           },
                           {
                             "type": "polygon",
-                            "style": { "fill-color": "muted" },
-                            "points": [[84, 59], [100, 59], [100, 63], [84, 63]]
+                            "style": {
+                              "fill-color": "muted"
+                            },
+                            "points": [
+                              [
+                                84,
+                                59
+                              ],
+                              [
+                                100,
+                                59
+                              ],
+                              [
+                                100,
+                                63
+                              ],
+                              [
+                                84,
+                                63
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
@@ -1449,12 +3015,30 @@
                               "stroke-width": 1
                             },
                             "points": [
-                              [50.5, 54],
-                              [52, 52],
-                              [62, 52],
-                              [64, 54.5],
-                              [64, 63],
-                              [50, 63]
+                              [
+                                50.5,
+                                54
+                              ],
+                              [
+                                52,
+                                52
+                              ],
+                              [
+                                62,
+                                52
+                              ],
+                              [
+                                64,
+                                54.5
+                              ],
+                              [
+                                64,
+                                63
+                              ],
+                              [
+                                50,
+                                63
+                              ]
                             ]
                           },
                           {
@@ -1465,12 +3049,30 @@
                               "stroke-width": 1
                             },
                             "points": [
-                              [70, 59.5],
-                              [72, 57.5],
-                              [83, 57.8],
-                              [85, 60],
-                              [85, 64],
-                              [70, 64]
+                              [
+                                70,
+                                59.5
+                              ],
+                              [
+                                72,
+                                57.5
+                              ],
+                              [
+                                83,
+                                57.8
+                              ],
+                              [
+                                85,
+                                60
+                              ],
+                              [
+                                85,
+                                64
+                              ],
+                              [
+                                70,
+                                64
+                              ]
                             ]
                           },
                           {
@@ -1481,48 +3083,172 @@
                               "stroke-width": 1
                             },
                             "points": [
-                              [39.5, 61.4],
-                              [78, 62.5],
-                              [100, 67.5],
-                              [100, 95.5],
-                              [27.8, 83.1]
+                              [
+                                39.5,
+                                61.4
+                              ],
+                              [
+                                78,
+                                62.5
+                              ],
+                              [
+                                100,
+                                67.5
+                              ],
+                              [
+                                100,
+                                95.5
+                              ],
+                              [
+                                27.8,
+                                83.1
+                              ]
                             ]
                           },
                           {
                             "type": "polygon",
-                            "style": { "fill-color": "heat" },
-                            "points": [[27.8, 83.1], [100, 95.5], [100, 98.2], [28.2, 85.6]]
+                            "style": {
+                              "fill-color": "heat"
+                            },
+                            "points": [
+                              [
+                                27.8,
+                                83.1
+                              ],
+                              [
+                                100,
+                                95.5
+                              ],
+                              [
+                                100,
+                                98.2
+                              ],
+                              [
+                                28.2,
+                                85.6
+                              ]
+                            ]
                           },
                           {
                             "type": "polygon",
                             "class": "leg",
-                            "points": [[41.5, 85.8], [44.8, 85.8], [44.8, 100], [41.5, 100]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "basket",
-                            "points": [[46.5, 59.5], [61.5, 59.5], [61.5, 69.5], [46.5, 69.5]]
-                          },
-                          {
-                            "type": "polygon",
-                            "class": "basket",
-                            "points": [[72, 66], [87, 66], [89.5, 79], [74, 80.5]]
-                          },
-                          {
-                            "type": "polygon",
-                            "style": { "fill-color": "fg" },
-                            "points": [[67.6, 59], [69.6, 59], [69.6, 67.6], [67.6, 67.6]]
-                          },
-                          {
-                            "type": "polygon",
-                            "style": { "fill-color": "surface-1" },
                             "points": [
-                              [24, 64],
-                              [29.5, 62],
-                              [33, 72],
-                              [35, 100],
-                              [27, 100],
-                              [26, 80]
+                              [
+                                41.5,
+                                85.8
+                              ],
+                              [
+                                44.8,
+                                85.8
+                              ],
+                              [
+                                44.8,
+                                100
+                              ],
+                              [
+                                41.5,
+                                100
+                              ]
+                            ]
+                          },
+                          {
+                            "type": "polygon",
+                            "class": "basket",
+                            "points": [
+                              [
+                                46.5,
+                                59.5
+                              ],
+                              [
+                                61.5,
+                                59.5
+                              ],
+                              [
+                                61.5,
+                                69.5
+                              ],
+                              [
+                                46.5,
+                                69.5
+                              ]
+                            ]
+                          },
+                          {
+                            "type": "polygon",
+                            "class": "basket",
+                            "points": [
+                              [
+                                72,
+                                66
+                              ],
+                              [
+                                87,
+                                66
+                              ],
+                              [
+                                89.5,
+                                79
+                              ],
+                              [
+                                74,
+                                80.5
+                              ]
+                            ]
+                          },
+                          {
+                            "type": "polygon",
+                            "style": {
+                              "fill-color": "fg"
+                            },
+                            "points": [
+                              [
+                                67.6,
+                                59
+                              ],
+                              [
+                                69.6,
+                                59
+                              ],
+                              [
+                                69.6,
+                                67.6
+                              ],
+                              [
+                                67.6,
+                                67.6
+                              ]
+                            ]
+                          },
+                          {
+                            "type": "polygon",
+                            "style": {
+                              "fill-color": "surface-1"
+                            },
+                            "points": [
+                              [
+                                24,
+                                64
+                              ],
+                              [
+                                29.5,
+                                62
+                              ],
+                              [
+                                33,
+                                72
+                              ],
+                              [
+                                35,
+                                100
+                              ],
+                              [
+                                27,
+                                100
+                              ],
+                              [
+                                26,
+                                80
+                              ]
                             ]
                           },
                           {
@@ -1533,21 +3259,51 @@
                               "stroke-width": 1
                             },
                             "points": [
-                              [19, 70],
-                              [21, 60],
-                              [27, 55],
-                              [35, 54.5],
-                              [39, 59],
-                              [40, 68],
-                              [35, 70],
-                              [29, 67],
-                              [24, 73]
+                              [
+                                19,
+                                70
+                              ],
+                              [
+                                21,
+                                60
+                              ],
+                              [
+                                27,
+                                55
+                              ],
+                              [
+                                35,
+                                54.5
+                              ],
+                              [
+                                39,
+                                59
+                              ],
+                              [
+                                40,
+                                68
+                              ],
+                              [
+                                35,
+                                70
+                              ],
+                              [
+                                29,
+                                67
+                              ],
+                              [
+                                24,
+                                73
+                              ]
                             ]
                           },
                           {
                             "type": "box",
                             "class": "glow_far",
-                            "at": [52, 27.5],
+                            "at": [
+                              52,
+                              27.5
+                            ],
                             "width": "22%",
                             "height": "34%",
                             "hidden": "{lamp1 == 0}"
@@ -1555,39 +3311,95 @@
                           {
                             "type": "box",
                             "class": "glow_near",
-                            "at": [52, 28.5],
+                            "at": [
+                              52,
+                              28.5
+                            ],
                             "width": "11%",
                             "height": "17%",
                             "hidden": "{lamp1 == 0}"
                           },
-                          { "type": "line", "class": "cord", "points": [[52, 0], [52, 20.5]] },
                           {
-                            "type": "polygon",
-                            "class": ["{lamp1 == 1 ? 'cage_on' : 'cage_off'}"],
+                            "type": "line",
+                            "class": "cord",
                             "points": [
-                              [51, 20.5],
-                              [53, 20.5],
-                              [56.2, 27.65],
-                              [52, 33.5],
-                              [47.8, 27.65]
+                              [
+                                52,
+                                0
+                              ],
+                              [
+                                52,
+                                20.5
+                              ]
+                            ]
+                          },
+                          {
+                            "type": "polygon",
+                            "class": [
+                              "{lamp1 == 1 ? 'cage_on' : 'cage_off'}"
+                            ],
+                            "points": [
+                              [
+                                51,
+                                20.5
+                              ],
+                              [
+                                53,
+                                20.5
+                              ],
+                              [
+                                56.2,
+                                27.65
+                              ],
+                              [
+                                52,
+                                33.5
+                              ],
+                              [
+                                47.8,
+                                27.65
+                              ]
                             ]
                           },
                           {
                             "type": "line",
-                            "class": ["{lamp1 == 1 ? 'wire_on' : 'wire_off'}"],
-                            "points": [[47.8, 27.65], [52, 21.5], [56.2, 27.65]]
+                            "class": [
+                              "{lamp1 == 1 ? 'wire_on' : 'wire_off'}"
+                            ],
+                            "points": [
+                              [
+                                47.8,
+                                27.65
+                              ],
+                              [
+                                52,
+                                21.5
+                              ],
+                              [
+                                56.2,
+                                27.65
+                              ]
+                            ]
                           },
                           {
                             "type": "box",
-                            "class": ["{lamp1 == 1 ? 'bulb_on' : 'bulb_off'}"],
-                            "at": [52, 27],
+                            "class": [
+                              "{lamp1 == 1 ? 'bulb_on' : 'bulb_off'}"
+                            ],
+                            "at": [
+                              52,
+                              27
+                            ],
                             "width": "2%",
                             "height": "5%"
                           },
                           {
                             "type": "box",
                             "class": "glow_far",
-                            "at": [66, 25],
+                            "at": [
+                              66,
+                              25
+                            ],
                             "width": "22%",
                             "height": "34%",
                             "hidden": "{lamp2 == 0}"
@@ -1595,33 +3407,95 @@
                           {
                             "type": "box",
                             "class": "glow_near",
-                            "at": [66, 26],
+                            "at": [
+                              66,
+                              26
+                            ],
                             "width": "11%",
                             "height": "17%",
                             "hidden": "{lamp2 == 0}"
                           },
-                          { "type": "line", "class": "cord", "points": [[66, 0], [66, 18]] },
+                          {
+                            "type": "line",
+                            "class": "cord",
+                            "points": [
+                              [
+                                66,
+                                0
+                              ],
+                              [
+                                66,
+                                18
+                              ]
+                            ]
+                          },
                           {
                             "type": "polygon",
-                            "class": ["{lamp2 == 1 ? 'cage_on' : 'cage_off'}"],
-                            "points": [[65, 18], [67, 18], [70.2, 25.15], [66, 31], [61.8, 25.15]]
+                            "class": [
+                              "{lamp2 == 1 ? 'cage_on' : 'cage_off'}"
+                            ],
+                            "points": [
+                              [
+                                65,
+                                18
+                              ],
+                              [
+                                67,
+                                18
+                              ],
+                              [
+                                70.2,
+                                25.15
+                              ],
+                              [
+                                66,
+                                31
+                              ],
+                              [
+                                61.8,
+                                25.15
+                              ]
+                            ]
                           },
                           {
                             "type": "line",
-                            "class": ["{lamp2 == 1 ? 'wire_on' : 'wire_off'}"],
-                            "points": [[61.8, 25.15], [66, 19], [70.2, 25.15]]
+                            "class": [
+                              "{lamp2 == 1 ? 'wire_on' : 'wire_off'}"
+                            ],
+                            "points": [
+                              [
+                                61.8,
+                                25.15
+                              ],
+                              [
+                                66,
+                                19
+                              ],
+                              [
+                                70.2,
+                                25.15
+                              ]
+                            ]
                           },
                           {
                             "type": "box",
-                            "class": ["{lamp2 == 1 ? 'bulb_on' : 'bulb_off'}"],
-                            "at": [66, 24.5],
+                            "class": [
+                              "{lamp2 == 1 ? 'bulb_on' : 'bulb_off'}"
+                            ],
+                            "at": [
+                              66,
+                              24.5
+                            ],
                             "width": "2%",
                             "height": "5%"
                           },
                           {
                             "type": "box",
                             "class": "glow_far",
-                            "at": [80, 26],
+                            "at": [
+                              80,
+                              26
+                            ],
                             "width": "22%",
                             "height": "34%",
                             "hidden": "{lamp3 == 0}"
@@ -1629,26 +3503,85 @@
                           {
                             "type": "box",
                             "class": "glow_near",
-                            "at": [80, 27],
+                            "at": [
+                              80,
+                              27
+                            ],
                             "width": "11%",
                             "height": "17%",
                             "hidden": "{lamp3 == 0}"
                           },
-                          { "type": "line", "class": "cord", "points": [[80, 0], [80, 19]] },
+                          {
+                            "type": "line",
+                            "class": "cord",
+                            "points": [
+                              [
+                                80,
+                                0
+                              ],
+                              [
+                                80,
+                                19
+                              ]
+                            ]
+                          },
                           {
                             "type": "polygon",
-                            "class": ["{lamp3 == 1 ? 'cage_on' : 'cage_off'}"],
-                            "points": [[79, 19], [81, 19], [84.2, 26.15], [80, 32], [75.8, 26.15]]
+                            "class": [
+                              "{lamp3 == 1 ? 'cage_on' : 'cage_off'}"
+                            ],
+                            "points": [
+                              [
+                                79,
+                                19
+                              ],
+                              [
+                                81,
+                                19
+                              ],
+                              [
+                                84.2,
+                                26.15
+                              ],
+                              [
+                                80,
+                                32
+                              ],
+                              [
+                                75.8,
+                                26.15
+                              ]
+                            ]
                           },
                           {
                             "type": "line",
-                            "class": ["{lamp3 == 1 ? 'wire_on' : 'wire_off'}"],
-                            "points": [[75.8, 26.15], [80, 20], [84.2, 26.15]]
+                            "class": [
+                              "{lamp3 == 1 ? 'wire_on' : 'wire_off'}"
+                            ],
+                            "points": [
+                              [
+                                75.8,
+                                26.15
+                              ],
+                              [
+                                80,
+                                20
+                              ],
+                              [
+                                84.2,
+                                26.15
+                              ]
+                            ]
                           },
                           {
                             "type": "box",
-                            "class": ["{lamp3 == 1 ? 'bulb_on' : 'bulb_off'}"],
-                            "at": [80, 25.5],
+                            "class": [
+                              "{lamp3 == 1 ? 'bulb_on' : 'bulb_off'}"
+                            ],
+                            "at": [
+                              80,
+                              25.5
+                            ],
                             "width": "2%",
                             "height": "5%"
                           }
@@ -1658,7 +3591,10 @@
                         "type": "box",
                         "id": "blind_w",
                         "class": "hit",
-                        "at": [21.4, 26.35],
+                        "at": [
+                          21.4,
+                          26.35
+                        ],
                         "width": "23%",
                         "height": "26%",
                         "drag": {
@@ -1673,13 +3609,18 @@
                             "travel": "25mm"
                           }
                         },
-                        "on": { "drag-end": "cover.set" }
+                        "on": {
+                          "drag-end": "cover.set"
+                        }
                       },
                       {
                         "type": "box",
                         "id": "blind_d",
                         "class": "hit",
-                        "at": [58.8, 36.3],
+                        "at": [
+                          58.8,
+                          36.3
+                        ],
                         "width": "23%",
                         "height": "38%",
                         "drag": {
@@ -1694,39 +3635,59 @@
                             "travel": "25mm"
                           }
                         },
-                        "on": { "drag-end": "cover.set" }
+                        "on": {
+                          "drag-end": "cover.set"
+                        }
                       },
                       {
                         "type": "box",
                         "id": "lamp1",
                         "class": "hit",
-                        "at": [52, 27],
+                        "at": [
+                          52,
+                          27
+                        ],
                         "width": "8mm",
                         "height": "8mm",
-                        "on": { "tap": "light.toggle" }
+                        "on": {
+                          "tap": "light.toggle"
+                        }
                       },
                       {
                         "type": "box",
                         "id": "lamp2",
                         "class": "hit",
-                        "at": [66, 24.5],
+                        "at": [
+                          66,
+                          24.5
+                        ],
                         "width": "8mm",
                         "height": "8mm",
-                        "on": { "tap": "light.toggle" }
+                        "on": {
+                          "tap": "light.toggle"
+                        }
                       },
                       {
                         "type": "box",
                         "id": "lamp3",
                         "class": "hit",
-                        "at": [80, 25.5],
+                        "at": [
+                          80,
+                          25.5
+                        ],
                         "width": "8mm",
                         "height": "8mm",
-                        "on": { "tap": "light.toggle" }
+                        "on": {
+                          "tap": "light.toggle"
+                        }
                       },
                       {
                         "type": "row",
                         "class": "chip",
-                        "at": [29, 35.5],
+                        "at": [
+                          29,
+                          35.5
+                        ],
                         "width": "hug",
                         "height": "hug",
                         "padding": "0.6mm",
@@ -1736,15 +3697,27 @@
                             "type": "label",
                             "id": "blind_w_pct",
                             "class": "chip_txt",
-                            "text": { "$": "blind_w", "min": 0, "max": 100, "step": 1 }
+                            "text": {
+                              "$": "blind_w",
+                              "min": 0,
+                              "max": 100,
+                              "step": 1
+                            }
                           },
-                          { "type": "label", "class": "chip_txt", "text": "%" }
+                          {
+                            "type": "label",
+                            "class": "chip_txt",
+                            "text": "%"
+                          }
                         ]
                       },
                       {
                         "type": "row",
                         "class": "chip",
-                        "at": [66.3, 49.5],
+                        "at": [
+                          66.3,
+                          49.5
+                        ],
                         "width": "hug",
                         "height": "hug",
                         "padding": "0.6mm",
@@ -1754,9 +3727,18 @@
                             "type": "label",
                             "id": "blind_d_pct",
                             "class": "chip_txt",
-                            "text": { "$": "blind_d", "min": 0, "max": 100, "step": 1 }
+                            "text": {
+                              "$": "blind_d",
+                              "min": 0,
+                              "max": 100,
+                              "step": 1
+                            }
                           },
-                          { "type": "label", "class": "chip_txt", "text": "%" }
+                          {
+                            "type": "label",
+                            "class": "chip_txt",
+                            "text": "%"
+                          }
                         ]
                       }
                     ]
@@ -1775,9 +3757,21 @@
               {
                 "type": "clock",
                 "id": "ck",
-                "hour": { "$": "h12m", "min": 0, "max": 720 },
-                "minute": { "$": "mm_n", "min": 0, "max": 60 },
-                "second": { "$": "sec_n", "min": 0, "max": 60 },
+                "hour": {
+                  "$": "h12m",
+                  "min": 0,
+                  "max": 720
+                },
+                "minute": {
+                  "$": "mm_n",
+                  "min": 0,
+                  "max": 60
+                },
+                "second": {
+                  "$": "sec_n",
+                  "min": 0,
+                  "max": 60
+                },
                 "width": "fill",
                 "height": "fill"
               }
@@ -1789,7 +3783,9 @@
         "type": "row",
         "width": "fill",
         "children": [
-          { "type": "spacer" },
+          {
+            "type": "spacer"
+          },
           {
             "type": "row",
             "children": [
@@ -1798,28 +3794,52 @@
                 "class": "dot",
                 "id": "dot1",
                 "checked": "{page == 1}",
-                "on": { "tap": { "set": { "page": 1 } } }
+                "on": {
+                  "tap": {
+                    "set": {
+                      "page": 1
+                    }
+                  }
+                }
               },
               {
                 "type": "box",
                 "class": "dot",
                 "id": "dot2",
                 "checked": "{page == 2}",
-                "on": { "tap": { "set": { "page": 2 } } }
+                "on": {
+                  "tap": {
+                    "set": {
+                      "page": 2
+                    }
+                  }
+                }
               },
               {
                 "type": "box",
                 "class": "dot",
                 "id": "dot4",
                 "checked": "{page == 4}",
-                "on": { "tap": { "set": { "page": 4 } } }
+                "on": {
+                  "tap": {
+                    "set": {
+                      "page": 4
+                    }
+                  }
+                }
               },
               {
                 "type": "box",
                 "class": "dot",
                 "id": "dot5",
                 "checked": "{page == 5}",
-                "on": { "tap": { "set": { "page": 5 } } }
+                "on": {
+                  "tap": {
+                    "set": {
+                      "page": 5
+                    }
+                  }
+                }
               }
             ],
             "style": {
@@ -1835,8 +3855,19 @@
             "id": "more_key",
             "class": "pg_key",
             "height": "6mm",
-            "on": { "tap": { "set": { "more": 1 } } },
-            "children": [{ "type": "label", "text": "More" }]
+            "on": {
+              "tap": {
+                "set": {
+                  "more": 1
+                }
+              }
+            },
+            "children": [
+              {
+                "type": "label",
+                "text": "More"
+              }
+            ]
           }
         ]
       }
@@ -1853,7 +3884,10 @@
         "width": "fill",
         "gap": "1mm",
         "padding": "2mm",
-        "style": { "background-color": "surface-2", "border-radius": "2mm" },
+        "style": {
+          "background-color": "surface-2",
+          "border-radius": "2mm"
+        },
         "children": [
           {
             "type": "row",
@@ -1864,15 +3898,28 @@
                 "type": "label",
                 "text": "Every channel",
                 "width": "fill",
-                "style": { "font": "title" }
+                "style": {
+                  "font": "title"
+                }
               },
               {
                 "type": "row",
                 "id": "close",
                 "class": "pg_key",
                 "height": "7mm",
-                "on": { "tap": { "set": { "more": 0 } } },
-                "children": [{ "type": "label", "text": "Close" }]
+                "on": {
+                  "tap": {
+                    "set": {
+                      "more": 0
+                    }
+                  }
+                },
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "Close"
+                  }
+                ]
               }
             ]
           },
@@ -1882,8 +3929,18 @@
             "width": "fill",
             "height": "30mm",
             "scroll": "y",
-            "each": { "$": "speakers", "limit": 12 },
-            "children": [{ "type": "label", "width": "fill", "height": "7mm", "text": "{.line}" }]
+            "each": {
+              "$": "speakers",
+              "limit": 12
+            },
+            "children": [
+              {
+                "type": "label",
+                "width": "fill",
+                "height": "7mm",
+                "text": "{.line}"
+              }
+            ]
           }
         ]
       }

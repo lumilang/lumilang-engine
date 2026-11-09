@@ -59,17 +59,6 @@ typedef struct lumilang_scopes_s {
     lumilang_scope_t s[];
 } lumilang_scopes_t;
 
-/* A document a widget writes for itself and builds from, and its table: a scale's ticks and numbers (lumilang_scale.inc).
- * One for every widget that wrote the same text, its compiled expressions with it; freed with the last. @req UI-31 */
-typedef struct lumilang_fragment_entry {
-    luminode_doc_t *doc;
-    lumilang_scopes_t *scopes;
-    struct lumilang_fragment_entry *next;
-    uint64_t print;                /* the text's fingerprint() */
-    uint32_t length;               /* and its length */
-    uint16_t holders;
-} lumilang_fragment_t;
-static lumilang_fragment_t *s_fragments;
 
 /* An luminode document owns its compact strings, so a parsed_t is self-contained.
  * Everything that can refuse a document without looking at the pool happens in
@@ -134,29 +123,14 @@ static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc
 #define LUMILANG_SHEETS 3
 static struct { lv_obj_t *at; parsed_t p; } s_sheets[LUMILANG_SHEETS];
 
-/* A build context over `fragment`'s document and table, with no state; returns its root object. */
-static lumiv_t fragment_context(const lumilang_fragment_t *fragment, ctx_t *context)
-{
-    memset(context, 0, sizeof *context);
-    lumiv_t top = lumiv_of(fragment->doc, luminode_root(fragment->doc));
-    context->doc = fragment->doc;
-    context->styles = lumiv_get(top, LUMIK_CLASSES);
-    context->state = lumiv_none();
-    context->scopes = fragment->scopes;
-    context->tick = lv_tick_get();
-    return top;
-}
-
 /* The table that indexes `doc`: the screen's, a sheet's, or a widget's own document's. @req UI-58 */
-/* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets, then one fragment per distinct scale on the screen (fragment_find()) */
+/* @cost O(1) per call; bounded: LUMILANG_SHEETS sheets */
 static const lumilang_scopes_t *lumis_table_of(const luminode_doc_t *doc)
 {
     if (doc == s_doc_owned) return s_scopes_owned;
     if (doc == s_doc_building) return s_scopes_building;
     for (int i = 0; i < LUMILANG_SHEETS; i++)
         if (s_sheets[i].at && s_sheets[i].p.doc == doc) return s_sheets[i].p.scopes;
-    for (const lumilang_fragment_t *fragment = s_fragments; fragment; fragment = fragment->next)
-        if (fragment->doc == doc) return fragment->scopes;
     return NULL;
 }
 

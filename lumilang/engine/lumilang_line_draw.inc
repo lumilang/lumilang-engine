@@ -135,15 +135,11 @@ static void line_draw_cb(lv_event_t *e)
     /* ld->pt[] is local to the box; a stroke is drawn in the layer's coordinates, so the box's position is added. */
     lv_area_t area;
     lv_obj_get_coords(lv_event_get_target_obj(e), &area);
-    /* `points` (and `needle`, always exactly 2) is a connected polyline -
-     * i to i+1, every i. `ticks` (ld->paired) is n/2 disjoint segments -
-     * 0-1, 2-3, ... - so consecutive marks are never joined into a zigzag.
-     * @req UI-32 */
     if (!line_in_pass(ld, layer, &area)) return;
     /* The node's `opa` and its ancestors', which LVGL applies only to its own draw descriptors. @req UI-29 */
     const lv_opa_t opacity = layer->opa;
     if (opacity <= LV_OPA_MIN) return;
-    uint8_t step = ld->paired ? 2 : 1;
+    const uint8_t step = 1;
     lv_color_t track = line_track_color(ld);
     /* Shared by the fill AND the stroke below (@req UI-48) - a segment
      * whose own stroke would otherwise run straight to the box's own SHARP

@@ -1,0 +1,148 @@
+{
+  "params": {
+    "flip": 0,
+    "labels": 1,
+    "min": 0,
+    "max": 100,
+    "ticks": 6,
+    "major_every": 1,
+    "stroke": 0,
+    "tick_length": 0,
+    "tint": "",
+    "look": "none",
+    "look_if": "none",
+    "label_style": {},
+    "class": [],
+    "style": {},
+    "sw": "{stroke > 0 ? ceil(stroke - 0.05) : floor((2 * floor(100mm * 0.254 + 0.1) + 80) / 160)}",
+    "tl": "{tick_length > 0 ? ceil(tick_length - 0.05) : floor((6 * floor(100mm * 0.254 + 0.1) + 80) / 160)}",
+    "ml": "{floor(tl * 3 / 5)}",
+    "q": "{major_every * (max - min) / (ticks - 1)}",
+    "dm": "{abs(min * 1 - round(min * 1)) < 0.001 ? 0 : abs(min * 10 - round(min * 10)) < 0.001 ? 1 : abs(min * 100 - round(min * 100)) < 0.001 ? 2 : abs(min * 1000 - round(min * 1000)) < 0.001 ? 3 : abs(min * 10000 - round(min * 10000)) < 0.001 ? 4 : 5}",
+    "dq": "{abs(q * 1 - round(q * 1)) < 0.001 ? 0 : abs(q * 10 - round(q * 10)) < 0.001 ? 1 : abs(q * 100 - round(q * 100)) < 0.001 ? 2 : abs(q * 1000 - round(q * 1000)) < 0.001 ? 3 : abs(q * 10000 - round(q * 10000)) < 0.001 ? 4 : 5}",
+    "dec": "{max(dm, dq) < 5 ? max(dm, dq) : clamp(ceil(1 - log10(abs(q)) - 0.00001), 1, 4)}",
+    "half": "{floor(sw / 2)}",
+    "high": "{ceil((sw - 1) / 2)}",
+    "sl": "{flip ? -tl : tl}",
+    "slm": "{flip ? -ml : ml}"
+  },
+  "classes": {
+    "major": {
+      "background-color": "fg"
+    },
+    "minor": {
+      "background-color": "muted"
+    },
+    "ring": {
+      "background-color": "surface-3"
+    },
+    "none": {}
+  },
+  "root": {
+    "type": "shapes",
+    "class": {
+      "param": "class"
+    },
+    "style": {
+      "param": "style"
+    },
+    "overflow": "{tl + 2 * sw + 48}",
+    "children": [
+      {
+        "type": "repeat",
+        "count": {
+          "param": "ticks"
+        },
+        "as": "k",
+        "children": [
+          {
+            "type": "box",
+            "class": [
+              "{k % major_every ? 'minor' : 'major'}",
+              {
+                "param": "look"
+              },
+              {
+                "param": "look_if"
+              }
+            ],
+            "style": {
+              "background-color": {
+                "param": "tint"
+              }
+            },
+            "hidden": "{k % major_every ? ml <= 0 : tl <= 0}",
+            "width": "{abs((k % major_every ? slm : sl))}",
+            "height": {
+              "param": "sw"
+            },
+            "anchor": [
+              0,
+              0
+            ],
+            "at": [
+              "{((flip ? half - 1 : w - 2 + half) - max((k % major_every ? slm : sl), 0)) * 100 / w}",
+              "{((k == ticks - 1 ? 0 : h - 1 - floor(k * h / (ticks - 1))) - high) * 100 / h}"
+            ]
+          },
+          {
+            "type": "label",
+            "class": {
+              "param": "class"
+            },
+            "style": {
+              "param": "label_style"
+            },
+            "text": "{fixed(min + k * (max - min) / (ticks - 1), dec)}",
+            "hidden": "{!labels || k % major_every != 0}",
+            "anchor": [
+              "{flip ? 0 : 100}",
+              50
+            ],
+            "at": [
+              "{((flip ? half - 1 : w - 2 + half) - sl) * 100 / w}",
+              "{(k == ticks - 1 ? 0 : h - 1 - floor(k * h / (ticks - 1))) * 100 / h}"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "class": [
+          "ring",
+          {
+            "param": "look"
+          },
+          {
+            "param": "look_if"
+          }
+        ],
+        "style": {
+          "background-color": {
+            "param": "tint"
+          }
+        },
+        "width": {
+          "param": "sw"
+        },
+        "height": "{100% + half - 1}",
+        "anchor": [
+          0,
+          0
+        ],
+        "at": [
+          "{((flip ? half - 1 : w - 2 + half) - high) * 100 / w}",
+          0
+        ]
+      }
+    ]
+  },
+  "example": {
+    "instance": {
+      "width": 40,
+      "height": 200,
+      "ticks": 11,
+      "major_every": 5
+    }
+  }
+}

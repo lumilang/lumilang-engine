@@ -244,7 +244,7 @@ static lumiv_t lumis_member(const luminode_doc_t *d, const lumilang_scope_t *s, 
     if (o && lumiv_ok(v)) { *in = s[o].caller; *bare = s[o].bare; return v; }
     v = lumiv_get_name(lumiv_of(d, s[o].params), p, n);
     *in = at;
-    *bare = true;
+    *bare = false;   /* a default reads the instance's other params (one naming itself stops at LUMIS_EXPR_DEPTH) */
     return v;   /* a null default reads as the null the written-out copy holds */
 }
 
@@ -628,8 +628,8 @@ LUMIV_INLINE bool lumis_placement(int k)
 
 
 /* The value `v` names when it is `{"param": name}` read in an instance: the
- * instance's own, read in its caller, else the default, which reads no other
- * param. @req UI-58 */
+ * instance's own, read in its caller, else the default; none when that is "", so a param can leave a key
+ * unstated (a colour a class gives otherwise). @req UI-58 */
 /* @cost O(1) per call; bounded: hops <= 8 (XP_DEPTH) over an instance's <= 11 params */
 static lumiv_t lumis_param_in(const lumilang_scopes_t *t, lumiv_t v)
 {
@@ -640,7 +640,7 @@ static lumiv_t lumis_param_in(const lumilang_scopes_t *t, lumiv_t v)
         const char *p = at < t->n && lumis_owner(t->s, at) ? lumis_text(lumiv_first(v), &n) : NULL;
         if (!p) break;
         lumiv_t pv = lumis_member(v.d, t->s, at, p, n, &in, &bare);
-        if (!lumiv_ok(pv)) return lumiv_none();
+        if (!lumiv_ok(pv) || (lumis_text(pv, &n) && !n)) return lumiv_none();   /* "": the key it fills stays unstated */
         v = lumiv_at_scope(pv.d, pv.h, (uint16_t) (in | (bare ? LUMIS_BARE : 0u)));
     }
     return v;
@@ -1107,63 +1107,6 @@ static int lumis_build(const luminode_doc_t *d, lumilang_scopes_t **t, unsigned 
     free(b.pre);
     free(b.room_of);
     return b.err;
-}
-
-/* The document already made of a text of fingerprint() `print`, `length` bytes long, held once more; NULL if none. */
-/* @cost O(fragments) per call; fragments = the distinct scales on screen, a linked list */
-static lumilang_fragment_t *fragment_find(uint64_t print, size_t length)
-{
-    for (lumilang_fragment_t *fragment = s_fragments; fragment; fragment = fragment->next) {
-        if (fragment->print != print || fragment->length != length || fragment->holders == UINT16_MAX) continue;
-        fragment->holders++;
-        return fragment;
-    }
-    return NULL;
-}
-
-/* `doc` made of a text of fingerprint() `print` and its table, held by one; NULL when memory is short, and the caller
- * frees them. */
-static lumilang_fragment_t *fragment_hold(luminode_doc_t *doc, lumilang_scopes_t *scopes, uint64_t print, size_t length)
-{
-    lumilang_fragment_t *fragment = lumilang_calloc(1, sizeof *fragment);
-    if (!fragment) return NULL;
-    *fragment = (lumilang_fragment_t) { .doc = doc, .scopes = scopes, .next = s_fragments, .print = print,
-                             .length = (uint32_t) length, .holders = 1 };
-    s_fragments = fragment;
-    return fragment;
-}
-
-/* The fragment of `text` with fingerprint() `print`: held once more if made, else parsed and indexed; NULL with `*error` why. */
-/* @cost O(len + lumis_build) per call; bounded: the text, parsed and indexed once for every scale that writes it */
-static lumilang_fragment_t *fragment_make(const char *text, size_t length, uint64_t print, luminode_err_t *error)
-{
-    lumilang_fragment_t *fragment = fragment_find(print, length);
-    if (fragment) return fragment;
-    luminode_pos_t at;
-    luminode_doc_t *doc = luminode_parse_document_at(text, length, error, &at);   /* its values are value strings @req FMT-29 */
-    lumilang_scopes_t *scopes = NULL;
-    if (doc && (*error = lumis_build(doc, &scopes, NULL)) == LUMINODE_OK && !(fragment = fragment_hold(doc, scopes, print, length)))
-        *error = LUMINODE_E_NOMEM;
-    if (!fragment) {
-        lumis_free(&scopes);
-        luminode_free(doc);
-    }
-    return fragment;
-}
-
-/* One holder fewer: the last frees the document and its table. */
-/* @cost O(fragments + lumis_free) per call; bounded: the last holder frees the table once, at lumis_free()'s cost */
-static void fragment_drop(lumilang_fragment_t *fragment)
-{
-    if (--fragment->holders) return;
-    for (lumilang_fragment_t **at = &s_fragments; *at; at = &(*at)->next) {
-        if (*at != fragment) continue;
-        *at = fragment->next;
-        break;
-    }
-    lumis_free(&fragment->scopes);
-    luminode_free(fragment->doc);
-    free(fragment);
 }
 
 /* Test-only (test_lumilang_scope): the JSON depth of `d` written out, as lumis_build() walks it, or minus its

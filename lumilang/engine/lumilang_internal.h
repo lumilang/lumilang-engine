@@ -488,7 +488,6 @@ int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap);
 /* Defined in lumilang_shapes.inc. @req UI-59 */
 static void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node);
 static void s3_build(ctx_t *c, lv_obj_t *o, lumiv_t node);   /* lumilang_scene3d.inc: a group with a `camera` */
-static void scale_build(ctx_t *context, lv_obj_t *object, lumiv_t node);   /* lumilang_scale.inc: a `scale` written as a group */
 /* lumilang_scene3d.inc's press test, set once a scene is built: whether (x, y) lands on a 3D item `names` lists. */
 static __attribute__((unused)) bool (*s_scene_hit)(lumiv_t names, int32_t x, int32_t y);
 /* lumilang_scene3d.inc's retheme, set once a scene is built: whether `o` is a scene, its paint then resolved again. */

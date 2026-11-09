@@ -38,7 +38,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 | 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_paint.inc` `lumilang_native.inc` `lumilang_arc.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_shadow.inc` `lumilang_bar.inc` `lumilang_icons.inc` `lumilang_slider.inc` `lumilang_text.inc` `lumilang_toggle.inc` `lumilang_button.inc` `lumilang_image_object.inc` |
 | 3 | look | `lumilang_style.inc` `lumilang_motion.inc` `lumilang_trigger.inc` `lumilang_look.inc` |
 | 4 | input | `lumilang_report.inc` `lumilang_set.inc` `lumilang_action.inc` `lumilang_press.inc` `lumilang_hit.inc` `lumilang_zone.inc` `lumilang_drag.inc` |
-| 5 | build | `lumilang_input.inc` `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scale.inc` `lumilang_scene3d.inc` `lumilang_ink.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_text_value.inc` `lumilang_budget.inc` `lumilang_focus.inc` `lumilang_layer.inc` `lumilang_screen.inc` |
+| 5 | build | `lumilang_input.inc` `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scene3d.inc` `lumilang_ink.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_text_value.inc` `lumilang_budget.inc` `lumilang_focus.inc` `lumilang_layer.inc` `lumilang_screen.inc` |
 | 6 | entry | `lumilang.c` `lumilang_python.inc` |
 
 ## Files
@@ -64,7 +64,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_stamp.inc` — the stamp rule for a document's `shared` keys (PRO-7): the clock, one record per key, `lumilang_stamp_admit` / `lumilang_stamp_emit`; not the local store, which it tells when to give way.
 - `lumilang_global.inc` — keys the host feeds (`s_global`), read where a document declares them in `globals`; not the patch a moved one triggers (`lumilang_values_apply`, in `lumilang.c`) and not a key a document writes.
 - `lumilang_local.inc` — keys the device wrote itself (`s_local`), read before the server's state; not the `set` action or a gesture.
-- `lumilang_scope.inc` — the document's one compile table (every node, instance and line point reads a text's one compile; what only a build read is freed at its end, `lumis_trim`); component scopes: building an instance from its definition and reading a name or a value through its scope (`value_read`, the lookup its keys resolve by, the room escaped texts are decoded into, the class a name picks), and the fragment (a widget's own document with its table) one scale writes, made once for every scale of the same text; not their table's types (`lumilang_document.inc`) or a widget.
+- `lumilang_scope.inc` — the document's one compile table (every node, instance and line point reads a text's one compile; what only a build read is freed at its end, `lumis_trim`); component scopes: building an instance from its definition and reading a name or a value through its scope (`value_read`, the lookup its keys resolve by, the room escaped texts are decoded into, the class a name picks); not their table's types (`lumilang_document.inc`) or a widget.
 - `lumilang_value_use.inc` — a value where it goes once read: a number slot, a flag, a text, a name (class, colour, icon), a pick's texts and a parameter's typed value; not the language or the lookup (`lumilang_scope.inc`).
 - `lumilang_theme.inc` — mixed: split pending
   - colour token, font role, display scale
@@ -80,7 +80,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
   - the grid a bound value and its range keep (`bound_range_of`, `bound_reading`, 2^-shift of a unit)
 - `lumilang_line_geom.inc` — a `line`'s state, points, box and projection; not point expressions or painting.
 - `lumilang_line_expr.inc` — a `line`'s point expressions: name classes, lookup, apply; not the pool or their units (`lumilang_value.inc` compiles them).
-- `lumilang_dial.inc` — scale ticks, needle placement and a loop's wrap; not an arc or painting a line.
+- `lumilang_dial.inc` — a loop's wrap (a sweep on a closed loop); a scale, ticks and a needle are the std library's documents; not an arc or painting a line.
 - `lumilang_paint_math.h` — a fill's pixel as a function of its place in the box, in 32-bit integers, LVGL-free; not where the pixel goes.
 - `lumilang_flow.inc` — `flow` particles along a line; not the line's own stroke.
 - `lumilang_route.inc` — glue between routed lines and `theme/lumilang_route.c`; not the router itself.
@@ -124,11 +124,10 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_build.inc` — mixed: split pending
   - one widget per node: children, `each`, `repeat`
   - size, `at` and cell placement
-  - `line`, `scale`, needle and ticks construction
+  - `line` construction
   - label and text construction
   - transitions, reveal, ambient motion and press motion
 - `lumilang_shapes.inc` — a `shapes` group drawing its children itself; not a `line`.
-- `lumilang_scale.inc` — a `scale` written as a `shapes` group over its own document: its ticks and numbers as repeats for its box and look, written again when either moves, its ring or line, how far it paints past its box; not a needle (`lumilang_dial.inc`) or how a group draws (`lumilang_shapes.inc`).
 - `lumilang_ink.inc` — what a subtree paints, invalidated when a gate tears it down or builds it; not drawing it.
 - `lumilang_image.inc` — the `image` node: blocks, inline images, icons by name, link slots, tint, and the fade-through of a patched `src`; not where an icon's bytes live.
 - `lumilang_screen.inc` — mixed: split pending

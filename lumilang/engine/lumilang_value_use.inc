@@ -34,12 +34,19 @@ static bool value_param(const value_user_t *u, lumiv_t param, value_result_t *ou
     return *out = (value_result_t) { .chars = chars, .length = (uint16_t) n, .is_text = 1 }, true;
 }
 
+/* A shapes group's laid-out size while a shape's `at` is read in it (shape_at_box()); -1 otherwise. @req UI-31 */
+static int32_t s_group_w = -1, s_group_h = -1;
+
 /* A key's value, typed: an item field, a number through the scope lookup (params, repeat entries, state), else a state
  * text. */
 /* @cost O(keys) per key; keys = a state object's names, as lumis_state */
 static bool value_lookup(void *user, const char *name, unsigned len, value_result_t *out)
 {
     const value_user_t *u = user;
+    if (s_group_w >= 0 && len == 1 && (*name == 'w' || *name == 'h')) {   /* a shape's `at` in its group: its size, px */
+        out->is_text = 0;
+        return out->number = (float) (*name == 'w' ? s_group_w : s_group_h), true;
+    }
     lumiv_t v = lumiv_none(), entry = lumiv_none(), *was = s_value_node;
     out->is_text = 0;
     if (name[0] == '.') {

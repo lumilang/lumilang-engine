@@ -137,10 +137,8 @@ struct shapes_s {
     struct shapes_s *next;            /* the groups an ease frame moved, updated once at refresh start */
     int16_t layout_width, layout_height;   /* the box it was laid out in (shapes_box()); -1 before its first layout */
     int16_t inset_x, inset_y;         /* that box's top left from the object's, as the last layout found it */
-    uint16_t ring;                    /* 0: its content box; else a dial's square, ring - 1 px past the circle
-                                       * at its content box's top left, its fills at 1/256 px (lumilang_scale.inc,
-                                       * shape_fine()). In padding */
     lv_color_t outline;
+    uint16_t reach;                   /* `overflow`: how far past its box it paints, px (a scale's numbers) */
     uint8_t cap_runs;                 /* runs' tables, after bind[] in this block (group_runs()): in padding */
     uint8_t repeat_from;              /* shapes_rep_of() reads rep[] from here: an `as` repeat's instance has none before it. In padding */
     uint16_t *ord;                    /* cap_order, in this block until it grows; a run of a repeat's instances one shape */
@@ -511,6 +509,47 @@ static int32_t shape_frame_side(ctx_t *c, const shapes_t *g, lumiv_t node, const
     return shape_side(c, v, wide ? g->layout_width : g->layout_height, sh->i, sh->total);
 }
 
+/* One coordinate of a shape's `anchor`, in px of its `side`: a number or a value string (which reads the group's `w`
+ * and `h`), percent of the side, so an anchor past 0..100 puts the shape anywhere about its `at`. */
+static int32_t anchor_part(const ctx_t *c, const shapes_t *g, lumiv_t v, int32_t side, int32_t i, int32_t total)
+{
+    float a = 50.0f;
+    if (lumiv_is_num(v)) a = (float) lumiv_dbl(v);
+    else if (lumiv_is_expr_binding(v)) value_number(c, v, i, total, &a, NULL);
+    (void) g;
+    float x = (float) side * a / 100.0f + 0.0001f;
+    int32_t whole = (int32_t) x;
+    return x < (float) whole ? whole - 1 : whole;   /* floor, no libm */
+}
+
+/* Where a shape of `w` x `h` px sits in its group: its `anchor` (the point of its own box, in percent, default its
+ * centre) on its `at`; an `at` expression reads the group's laid-out size as `w` and `h` (px). @req UI-31 */
+/* @cost O(at) per shape; as at_pos */
+static lv_area_t shape_at_box(const ctx_t *c, const shapes_t *g, lumiv_t node, int32_t w, int32_t h, int32_t i, int32_t total)
+{
+    int32_t dx = 0, dy = 0, ax = w / 2, ay = h / 2;
+    lumiv_t at = lumiv_get(node, LUMIK_AT), anchor = lumiv_get(node, LUMIK_ANCHOR);
+    s_group_w = g->layout_width, s_group_h = g->layout_height;
+    uintptr_t pos = lumiv_ok(at) ? at_pos(c, at, i, total, NULL) : 0;
+    if (lumiv_ok(at)) at_offset(pos, g->layout_width, g->layout_height, &dx, &dy);
+    lumiv_t comp[2];
+    if (lumiv_ok(at) && lumiv_is_arr(anchor) && !line_pt_comps(at, comp)) {   /* anchored, a coordinate held at its edge may lie past it: the shape stands outside its group */
+        for (int k = 0; k < 2; k++) {
+            uint32_t units = k ? (uint32_t) (pos & 0xFFFFu) : (uint32_t) (pos >> 16);
+            if (units != 0 && units != 100u * AT_UNIT) continue;
+            double v = lumiv_is_num(comp[k]) ? lumiv_dbl(comp[k]) : at_coord(c, comp[k], i, total, NULL);
+            if (v < 0.0 || v > 100.0) *(k ? &dy : &dx) = (int32_t) lround((v - 50.0) * (k ? g->layout_height : g->layout_width) / 100.0);
+        }
+    }
+    if (lumiv_is_arr(anchor)) {
+        ax = anchor_part(c, g, lumiv_first(anchor), w, i, total);
+        ay = anchor_part(c, g, lumiv_next(lumiv_first(anchor)), h, i, total);
+    }
+    s_group_w = -1;
+    int32_t x = g->layout_width / 2 - ax + dx, y = g->layout_height / 2 - ay + dy;
+    return (lv_area_t) { x, y, x + w - 1, y + h - 1 };
+}
+
 /* at_place()'s arithmetic: LVGL's centre alignment plus the offset `at` asks for. A `frame` re-reads the sides only
  * where `tick` reaches them: no class condition reading it, no clamped box, none a hidden shape_t left stale. */
 /* @cost O(1) per call; bounded: a node's keys */
@@ -524,11 +563,7 @@ static void shape_box(ctx_t *c, const shapes_t *g, lumiv_t node, shape_t *sh, bo
         w = shape_side(c, shape_size(c, node, LUMIK_WIDTH), g->layout_width, sh->i, sh->total);
         h = shape_side(c, shape_size(c, node, LUMIK_HEIGHT), g->layout_height, sh->i, sh->total);
     }
-    int32_t dx = 0, dy = 0;
-    lumiv_t at = lumiv_get(node, LUMIK_AT);
-    if (lumiv_ok(at)) at_offset(at_pos(c, at, sh->i, sh->total, NULL), g->layout_width, g->layout_height, &dx, &dy);
-    int32_t x = g->layout_width / 2 - w / 2 + dx, y = g->layout_height / 2 - h / 2 + dy;
-    sh->box = (lv_area_t) { x, y, x + w - 1, y + h - 1 };
+    sh->box = shape_at_box(c, g, node, w, h, sh->i, sh->total);
 }
 
 /* A polygon's or line's points in its box; true if a pixel moved. */
@@ -1163,11 +1198,7 @@ static __attribute__((noinline)) void run_instance_text(ctx_t *context, const sh
 #else
     (void) record;
 #endif
-    int32_t dx = 0, dy = 0;
-    lumiv_t at = lumiv_get(node, LUMIK_AT);
-    if (lumiv_ok(at)) at_offset(at_pos(context, at, placed->i, placed->total, NULL), group->layout_width, group->layout_height, &dx, &dy);
-    int32_t x = group->layout_width / 2 - size.x / 2 + dx, y = group->layout_height / 2 - size.y / 2 + dy;
-    placed->box = (lv_area_t) { x, y, x + size.x - 1, y + size.y - 1 };
+    placed->box = shape_at_box(context, group, node, size.x, size.y, placed->i, placed->total);
 }
 
 /* What a run's table keeps of instance `instance`: its hiding, box and turn as shape_eval() reads them, not its pixels;
@@ -1672,15 +1703,10 @@ LUMILANG_HOT static lv_area_t area_on_screen(const lv_area_t *a, const lv_area_t
     return (lv_area_t) { a->x1 + cc->x1, a->y1 + cc->y1, a->x2 + cc->x1, a->y2 + cc->y1 };
 }
 
-/* The box `g` is laid out in and drawn from, on the screen: its content box, or with `ring` a dial's square about the
- * circle lv_scale drew in it, centred at the content box's top left plus half its shorter side, so the dial's ticks
- * and numbers past that circle are inside the box. */
+/* The box `g` is laid out in and drawn from, on the screen: its content box. */
 static void shapes_box(const shapes_t *group, lv_area_t *box)
 {
     lv_obj_get_content_coords(group->obj, box);
-    if (!group->ring) return;
-    int32_t past = group->ring - 1, side = LV_MIN(lv_area_get_width(box), lv_area_get_height(box)) / 2 * 2 + past;
-    *box = (lv_area_t) { box->x1 - past, box->y1 - past, box->x1 + side - 1, box->y1 + side - 1 };
 }
 
 /* shapes_box() from the inset the last layout kept: no style walk. A style change between invalidates the whole object,
@@ -1794,7 +1820,7 @@ static void shape_moving(shapes_t *g, uint16_t k, const shape_t *sh)
 
 /* -------------------------------------------------------- the update --- */
 
-/* The report a group's own reads write into: nobody reads it back. Shared with lumilang_scale.inc's writer. */
+/* The report a group's own reads write into: nobody reads it back. */
 static lumilang_report_t s_shapes_scratch;
 
 static void shapes_ctx(const shapes_t *g, lumiv_t state, ctx_t *c)
@@ -1851,6 +1877,19 @@ static double shapes_eased(shapes_ease_t *e, lumiv_t spec, double raw, uint32_t 
     return m.ms ? cur : raw;   /* a snap lands now, as ease_retarget() does */
 }
 
+/* A value on a loop `cyclic` long (a number or a value string; 0 or absent: none), moved to the turn nearest `was`,
+ * so an ease takes the short way round: 59 after 1 on a loop of 60 is -1. @req UI-30 */
+/* @cost O(program) per call; as value_number */
+static double cyclic_near(ctx_t *context, lumiv_t cyclic, double raw, double was)
+{
+    float loop = 0.0f;
+    if (lumiv_is_num(cyclic)) loop = (float) lumiv_dbl(cyclic);
+    else if (lumiv_ok(cyclic)) value_number(context, cyclic, 0, 0, &loop, NULL);
+    if (!(loop > 0.0f)) return raw;
+    double turns = (raw - was) / loop;
+    return raw - loop * (double) (int64_t) (turns + (turns >= 0 ? 0.5 : -0.5));
+}
+
 /* The group's named values, once per update, each through its own `ease`; the ones that moved, a bit each. */
 /* @cost O(binds x (texts + instr)) per patch; binds <= 8; bounded: binds <= 8 by the schema */
 static uint8_t shapes_bindings(ctx_t *context, shapes_t *group, bool frame)
@@ -1868,6 +1907,7 @@ static uint8_t shapes_bindings(ctx_t *context, shapes_t *group, bool frame)
             if (lumiv_is_expr_binding(value)) raw = number_to_double(read);
             if (lumiv_is_num(number)) raw = lumiv_dbl(number);
             if (!ok) raw = lumiv_is_num(lumiv_get(value, LUMIK_MIN)) ? lumiv_dbl(lumiv_get(value, LUMIK_MIN)) : 0.0;
+            if (named->read) raw = cyclic_near(context, lumiv_get(value, LUMIK_CYCLIC), raw, named->raw);
             named->raw = (float) raw;
             named->read = true;
         }
@@ -2120,12 +2160,10 @@ static bool shape_text_read(ctx_t *context, shapes_t *group, lumiv_t node, shape
 /* @cost O(at) per text; as at_pos */
 static void shape_text_place(ctx_t *context, const shapes_t *group, lumiv_t node, shape_st_t *record)
 {
-    int32_t width = record->x2 - record->x1 + 1, height = record->y2 - record->y1 + 1, dx = 0, dy = 0;
-    lumiv_t at = lumiv_get(node, LUMIK_AT);
-    if (lumiv_ok(at)) at_offset(at_pos(context, at, record->i, repeat_total_of(context), NULL), group->layout_width, group->layout_height, &dx, &dy);
-    int32_t x = group->layout_width / 2 - width / 2 + dx, y = group->layout_height / 2 - height / 2 + dy;
-    *record = (shape_st_t) { .node = record->node, .x1 = to_i16(x), .y1 = to_i16(y), .x2 = to_i16(x + width - 1),
-                             .y2 = to_i16(y + height - 1), .flags = record->flags, .reads = record->reads, .i = record->i,
+    lv_area_t box = shape_at_box(context, group, node, record->x2 - record->x1 + 1, record->y2 - record->y1 + 1, record->i,
+                                 repeat_total_of(context));
+    *record = (shape_st_t) { .node = record->node, .x1 = to_i16(box.x1), .y1 = to_i16(box.y1), .x2 = to_i16(box.x2),
+                             .y2 = to_i16(box.y2), .flags = record->flags, .reads = record->reads, .i = record->i,
                              .t = record->t };
 }
 
@@ -2671,7 +2709,7 @@ LUMILANG_HOT static void shape_draw(const shape_t *sh, lv_layer_t *layer, const 
     }
     lv_opa_t opa = sh->paint.opa;   /* the class's `opacity`, on fill and stroke alike (#1658) */
     if (sh->ld->closed) line_fill(sh->ld, layer, &a, NULL, opa, snap);
-    if (sh->ld->stroke) line_draw_segments(sh->ld, layer, &a, line_track_color(sh->ld), opa, sh->ld->paired ? 2 : 1, NULL);
+    if (sh->ld->stroke) line_draw_segments(sh->ld, layer, &a, line_track_color(sh->ld), opa, 1, NULL);
 }
 
 /* ------------------------------------------------------- shared edges --- */
@@ -3276,7 +3314,7 @@ static void snap_read(shapes_t *group, const shared_edges_t *table, const uint16
 /* @cost O(shapes x pts) per refresh; shapes <= 1024, pts <= 32, as snap_note and snap_read */
 static void shapes_snap(shapes_t *group, const lv_area_t *content)
 {
-    if (group->snap || group->ring || !shapes_hold(group)) return;
+    if (group->snap || !shapes_hold(group)) return;
     uint32_t edges = 0, masks = group->n;
     for (uint16_t shape = 0; shape < group->n; shape++) {
         const shapes_rep_t *run = shape_run_of(group, shape);
@@ -3348,31 +3386,6 @@ static void shape_shadow(const shapes_t *group, const shape_t *shape, lv_layer_t
 #endif
 }
 
-/* Whether `placed` fills where its points lie rather than at the pixels they round to: a fill of a dial's group
- * (shapes_t.ring), opaque, with no edge a later polygon shares (`snap` 0), so no join or seam reads its pixels. A
- * dial's tick stays on its ring's centre and its angle to 1/256 px, turned or not. @req UI-31 */
-static bool shape_fine(const shapes_t *group, const shapes_rep_t *run, const shape_t *placed, uint32_t snap)
-{
-    const line_draw_t *line = placed->ld;
-    if (!group->ring || !line || !line->closed || line->stroke || line->n < 3 || snap || placed->paint.opa < LV_OPA_MAX
-        || (!line->packed && !line_src(line)))
-        return false;
-    return !run || !(run_table(group, run)->varies & RV_LOOSE);   /* frame_in() keeps no turn of its own for a loose one */
-}
-
-/* `sh` filled from its points in 1/256 px (shape_fine()). */
-/* @cost O(rows x (pts + w)) per draw; as line_fill_abs */
-static void shape_fill_fine(const shape_t *shape, lv_layer_t *layer, const lv_area_t *content)
-{
-    lv_area_t area = area_on_screen(&shape->box, content);
-    int32_t fine[2 * LUMILANG_LINE_MAX_POINTS];
-    line_project_fine(shape->ld, shape->box.x2 - shape->box.x1 + 1, shape->box.y2 - shape->box.y1 + 1, fine);
-    rast_pt_t outline[LUMILANG_LINE_MAX_POINTS];
-    for (uint8_t point = 0; point < shape->ld->n; point++)
-        outline[point] = (rast_pt_t) { fine[2 * point] + area.x1 * RAST_PX, fine[2 * point + 1] + area.y1 * RAST_PX };
-    rast_fill(layer, outline, shape->ld->n, shape->ld->fill_color, shape->paint.opa, 0, NULL);
-}
-
 /* Placed shape `placed`, the group's `shape`-th, drawn into `layer`, or held to join the next fill. */
 /* @cost O(pts x rows x w) per shape; as shape_draw */
 LUMILANG_HOT static __attribute__((noinline)) void shape_drawn(shapes_t *group, uint16_t shape, const shapes_rep_t *run, uint32_t instance,
@@ -3387,12 +3400,7 @@ LUMILANG_HOT static __attribute__((noinline)) void shape_drawn(shapes_t *group, 
         held_draw(held, layer);
         shape_shadow(group, placed, layer, content);
     }
-    if (fills && shape_fine(group, run, placed, snap)) {
-        held_draw(held, layer);   /* what lies under it first */
-        shape_fill_fine(placed, layer, content);
-    } else if (!held_take(held, placed, layer, content, snap)) {
-        shape_draw(placed, layer, content, snap);
-    }
+    if (!held_take(held, placed, layer, content, snap)) shape_draw(placed, layer, content, snap);
     LUMILANG_COUNT(lumilang_shapes_drawn++);
 }
 
@@ -3613,7 +3621,7 @@ static void shapes_cb(lv_event_t *e)
         if (g) bd_end(g->obj, true);   /* a lingering copy names this object: it goes with it */
         shapes_free(g);
     }
-    else if (!g) return;   /* a scale between two groups (lumilang_scale.inc) */
+    else if (!g) return;
     else if (code == LV_EVENT_SIZE_CHANGED) shapes_layout(g);
     else if (code == LV_EVENT_DRAW_MAIN) {
         shapes_layout(g);
@@ -4360,7 +4368,7 @@ LUMILANG_HOT static bool subtree_reads_tick(lumiv_t v)
     return false;
 }
 
-/* Group `node` built for `o` with no event of its own yet: shapes_build() adds them, a scale its own (lumilang_scale.inc).
+/* Group `node` built for `o` with no event of its own yet: shapes_build() adds them.
  * `dyn`: something in it reads state. */
 /* @cost O(shapes x (pts x count x instr + ptx x len) + binds x (texts + instr)) per build; shapes <= 1024, binds <= 8 */
 static __attribute__((noinline)) shapes_t *shapes_make(ctx_t *context, lv_obj_t *object, lumiv_t node, bool *dynamic)
@@ -4399,6 +4407,13 @@ static __attribute__((noinline)) shapes_t *shapes_make(ctx_t *context, lv_obj_t 
     return group;
 }
 
+/* A group stating `overflow` (a length) paints that far past its box: LVGL leaves it that much room. @req UI-31 */
+static void shapes_reach_cb(lv_event_t *e)
+{
+    const shapes_t *g = lv_event_get_user_data(e);
+    lv_event_set_ext_draw_size(e, g->reach);
+}
+
 /* @cost O(shapes x (pts x count x instr + ptx x len) + binds x (texts + instr)) per build; as shapes_make */
 static __attribute__((noinline)) void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
@@ -4409,6 +4424,11 @@ static __attribute__((noinline)) void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_
     lv_obj_add_event_cb(o, shapes_cb, LV_EVENT_SIZE_CHANGED, group);
     lv_obj_add_event_cb(o, shapes_cb, LV_EVENT_DRAW_MAIN, group);
     if (dynamic) lumip_add(c, o, node, LUMIP_SHAPES, false);
+    lumiv_t reach = P(c, node, LUMIK_OVERFLOW);
+    if (lumiv_ok(reach) && (group->reach = (uint16_t) clampi(length_of(c, reach, LUMIK_OVERFLOW, "shapes", 0), 0, INT16_MAX))) {
+        lv_obj_add_event_cb(o, shapes_reach_cb, LV_EVENT_REFR_EXT_DRAW_SIZE, group);
+        lv_obj_refresh_ext_draw_size(o);
+    }
     if (group->tick) anim_every_frame(group, shapes_frame_cb);
     if (!lumiv_is_true(P(c, node, LUMIK_CACHE))) return;
     if (group->tick) shapes_prefix(group);   /* a moving group: the shapes under its first moving one */

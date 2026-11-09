@@ -33,7 +33,6 @@ static size_t node_bytes(int t)
     case LUMIVV_ARC:    return LUMILANG_BYTES(576, 736);   /* 507; host 668 */
     case LUMIVV_TOGGLE: return LUMILANG_BYTES(656, 816);   /* 562; host 735, 802 with its on.change */
     case LUMIVV_SLIDER: return LUMILANG_NODE_BYTES_MAX;    /* 582; host 804 */
-    case LUMIVV_SCALE:  return LUMILANG_BYTES(560, 896);   /* 489 @req UI-31 */
     case LUMIVV_INPUT:  return LUMILANG_BYTES(512, 448);   /* 445: one box that draws its own text; the text is on
                                                         the lumilang heap @req UI-106 */
     default:
@@ -796,10 +795,6 @@ static lv_obj_tree_walk_res_t widget_radii(lv_obj_t *widget, void *data)
         radius_note(radii, radius);
         radius_note(radii, radius - width);
         radius_note(radii, width / 2);
-    } else if (scale_is(widget)) {
-        /* a scale sits on the content box; the count of distinct radii matters, not their last pixel */
-        int32_t radius = LV_MIN(lv_obj_get_content_width(widget), lv_obj_get_content_height(widget)) / 2;
-        arc_radii(radii, widget, LV_PART_MAIN, radius);
     }
     const shapes_t *group = shapes_of(widget);
     if (group) shapes_radii(radii, group);

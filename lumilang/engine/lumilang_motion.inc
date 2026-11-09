@@ -84,8 +84,7 @@ __attribute__((noinline)) static double ease_name(uint16_t entry, int32_t inst, 
  * without the wraparound UI-28's arc had. */
 static line_draw_t *entry_line(const lumip_entry_t *e)
 {
-    return e->kind == LUMIP_VALUE_LINE_NEEDLE || e->kind == LUMIP_VALUE_LINE_FLOW
-           ? line_draw_of(e->obj) : NULL;
+    return e->kind == LUMIP_VALUE_LINE_FLOW ? line_draw_of(e->obj) : NULL;
 }
 
 static int32_t entry_loop(const lumip_entry_t *e, int32_t *min)
@@ -95,14 +94,6 @@ static int32_t entry_loop(const lumip_entry_t *e, int32_t *min)
     case LUMIP_VALUE_ARC:
         if (arc_is_full_circle(e->obj)) arc_range(e->obj, &m, &range);
         break;
-    case LUMIP_VALUE_LINE_NEEDLE: {
-        const line_draw_t *ld = entry_line(e);
-        if (ld && line_needle_is_full_circle(ld)) {
-            m = ld->x->n_min;
-            range = ld->x->n_max - ld->x->n_min;
-        }
-        break;
-    }
     default:
         break;
     }
@@ -129,10 +120,6 @@ static int32_t entry_live(const lumip_entry_t *e)
     switch (e->kind) {
     case LUMIP_VALUE_ARC: case LUMIP_VALUE_BAR: case LUMIP_VALUE_SLIDER:
         return native_value(e->obj);
-    case LUMIP_VALUE_LINE_NEEDLE: {
-        const line_draw_t *ld = entry_line(e);
-        return ld ? ld->x->cur_value : e->anim_target;
-    }
     default:              return e->anim_target;
     }
 }
@@ -145,16 +132,6 @@ static void anim_apply(lumip_entry_t *e, int32_t v)
     case LUMIP_VALUE_ARC: case LUMIP_VALUE_BAR: case LUMIP_VALUE_SLIDER:
         native_value_set(e->obj, out);   /* holds an equal value: most frames of a slow sweep round to it (research/arc-glow-options.md 5) */
         break;
-    case LUMIP_VALUE_LINE_NEEDLE: {
-        line_draw_t *ld = entry_line(e);
-        if (!ld || !ld->has_needle) return;
-        ld->x->cur_value = out;
-        line_layout(ld);
-        line_needle_point(ld->lay_w, ld->lay_h, ld->x->n_min, ld->x->n_max, ld->x->n_from,
-                          ld->x->n_to, ld->x->n_length, out, &ld->pt[0], &ld->pt[1]);
-        lv_obj_invalidate(ld->self);
-        break;
-    }
     default:
         break;
     }

@@ -129,7 +129,6 @@ static int s_screen_builds;   /* test-only: lumilang_builds_debug() */
 #include "lumilang_text_value.inc"
 #include "lumilang_build.inc"
 #include "lumilang_shapes.inc"
-#include "lumilang_scale.inc"
 #include "lumilang_ink.inc"
 #include "lumilang_image.inc"
 #include "lumilang_screen.inc"
@@ -369,7 +368,6 @@ static void line_frame_cb(lv_event_t *e)
     cache_refresh_start();
     lumilang_route_refresh();
     shapes_flush_pending();
-    scale_flush_pending();   /* a scale whose look moved */
     line_dirty_flush();
 }
 
@@ -1038,7 +1036,6 @@ LUMILANG_HOT static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
         patch_text_value(e, c, entry_bound(e, c, binding), moved);
         break;
     case LUMIP_VALUE_ARC:
-    case LUMIP_VALUE_LINE_NEEDLE:
         patch_animated_value(e, bound_value(c, binding, bound_range_of(binding)), moved);
         break;
     case LUMIP_VALUE_BAR:
@@ -1608,7 +1605,7 @@ static int line_compiles_in(const lumilang_scopes_t *table, const value_code_t *
     return count;
 }
 
-/* Test-only: line_compiles_in() over the screen's table, the one being built, the sheets' and the fragments'. */
+/* Test-only: line_compiles_in() over the screen's table, the one being built, and the sheets'. */
 /* @cost O(tables x compiles) per call; test-only; bounded: value_same compares one program, <= VALUE_PROGRAM_MAX */
 static int line_compiles_up(const char *source, unsigned length)
 {
@@ -1617,7 +1614,6 @@ static int line_compiles_up(const char *source, unsigned length)
     const value_code_t *only = source ? &code : NULL;
     int count = line_compiles_in(s_scopes_owned, only) + (s_scopes_building != s_scopes_owned ? line_compiles_in(s_scopes_building, only) : 0);
     for (int sheet = 0; sheet < LUMILANG_SHEETS; sheet++) count += s_sheets[sheet].at ? line_compiles_in(s_sheets[sheet].p.scopes, only) : 0;
-    for (const lumilang_fragment_t *fragment = s_fragments; fragment; fragment = fragment->next) count += line_compiles_in(fragment->scopes, only);
     value_free(&code);
     return count;
 }

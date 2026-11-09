@@ -1,6 +1,9 @@
 {
   "lumilang": 1,
   "id": "scale_gauge",
+  "use": {
+    "std": "std@2"
+  },
   "root": {
     "type": "col",
     "width": "fill",
@@ -11,36 +14,50 @@
       {
         "type": "label",
         "id": "title",
-        "style": { "font": "title", "color": "fg" },
+        "style": {
+          "font": "title",
+          "color": "fg"
+        },
         "text": "Tank level"
       },
       {
         "type": "col",
         "width": "fill",
         "gap": "0.6mm",
-        "style": { "background-color": "surface-1", "border-radius": "1.5mm", "padding": "1.2mm" },
+        "style": {
+          "background-color": "surface-1",
+          "border-radius": "1.5mm",
+          "padding": "1.2mm"
+        },
         "children": [
-          { "type": "bar", "id": "level", "width": "fill", "height": 12, "value": 68 },
           {
-            "type": "scale",
+            "type": "bar",
+            "id": "level",
+            "width": "fill",
+            "height": 12,
+            "value": 68
+          },
+          {
+            "type": "std.scale_hbar",
             "id": "ticks",
-            "style": {
-              "scale-color": "outline",
-              "scale-width": "0.6mm",
-              "scale-tick-length": "1.4mm"
-            },
             "width": "fill",
             "height": 18,
-            "scale-mode": "horizontal-bottom",
+            "ticks": 11,
+            "major_every": 5,
             "min": 0,
             "max": 100,
-            "scale-ticks": 11,
-            "scale-major-every": 5
+            "flip": 0,
+            "tint": "outline",
+            "stroke": "{0.6mm}",
+            "tick_length": "{1.4mm}"
           },
           {
             "type": "label",
             "id": "level_txt",
-            "style": { "font": "label", "color": "muted" },
+            "style": {
+              "font": "label",
+              "color": "muted"
+            },
             "text": "68%"
           }
         ]
