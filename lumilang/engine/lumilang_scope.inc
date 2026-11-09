@@ -7,6 +7,12 @@
 #error "lumilang_scope.inc is #included by lumilang.c, not compiled on its own"
 #endif
 
+/* A param's value string that reads no state and no clock, the same number every read, kept once evaluated: a dial's
+ * ticks read its joint, length and step once each, not once a tick. Gone with any table (lumis_free()). @req UI-58 */
+#define PARAM_MEMO 32
+static struct { const luminode_doc_t *d; uint16_t h, s; float n; } s_param_memo[PARAM_MEMO];
+static uint8_t s_param_memo_n, s_param_memo_at;
+
 /* The name memos gone: what is read again makes its own. UI-84 */
 /* @cost O(memos) per call */
 static void lumis_memos_drop(lumilang_scopes_t *scopes)
@@ -30,6 +36,7 @@ static void lumis_free(lumilang_scopes_t **t)
         free((*t)->u[at]);
     }
     if (*t) free((*t)->u);
+    s_param_memo_n = 0;
     lumis_memos_drop(*t);
     free(*t);
     *t = NULL;
@@ -758,9 +765,18 @@ static bool expr_param(const ctx_t *c, uint16_t s, const char *name, unsigned le
     } else if (lumiv_is_expr_binding(pv)) {
         int32_t i = repeat_i_of(c), total = repeat_total_of(c);
         lumis_counted(c->scopes, LUMIS_INDEX(pv.s), &i, &total);
+        for (uint8_t m = 0; m < s_param_memo_n; m++)
+            if (s_param_memo[m].h == pv.h && s_param_memo[m].s == pv.s && s_param_memo[m].d == c->doc)   /* reads no index */
+                return *v = s_param_memo[m].n, true;
+        bool reads = true;
         depth++;
-        *found = value_number(c, pv, i, total, v, NULL);
+        *found = value_number(c, pv, i, total, v, &reads);
         depth--;
+        if (*found && !reads) {
+            s_param_memo[s_param_memo_at] = (typeof(s_param_memo[0])) { c->doc, pv.h, pv.s, *v };
+            s_param_memo_at = (uint8_t) ((s_param_memo_at + 1) % PARAM_MEMO);
+            if (s_param_memo_n < PARAM_MEMO) s_param_memo_n++;
+        }
     } else if (lumiv_ok(pv)) {
         kind_refused();   /* a string, flag, list or plain object is no number */
     }
