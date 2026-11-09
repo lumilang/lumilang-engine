@@ -1370,6 +1370,8 @@ static int parse_arg_probe(const char *a, int i, int argc, char **argv, struct c
 
 static int parse_arg_color(const char *a, int i, int argc, char **argv)
 {
+    if (!strcmp(a, "--fps"))    { s_fps = true; return i; }
+    if (!strcmp(a, "--direct")) { s_direct = true; return i; }
     if (strcmp(a, "--color") || i + 1 >= argc) return -1;
     if (fb_format_from(argv[i + 1], &s_cf)) return i + 1;
     fprintf(stderr, "--color is rgb565, i1 or l8, not %s\n", argv[i + 1]);
@@ -1392,8 +1394,6 @@ static int parse_arg_touch(const char *a, int i, int argc, char **argv)
 {
     if (!strcmp(a, "--builds"))                  { s_builds = true; return i; }
     if (!strcmp(a, "--partial"))                 { s_partial = true; return i; }
-    if (!strcmp(a, "--fps"))                     { s_fps = true; return i; }
-    if (!strcmp(a, "--direct"))                  { s_direct = true; return i; }
     if (!strcmp(a, "--band") && i + 1 < argc)    { s_partial = true; s_band = atoi(argv[i + 1]) > 0 ? atoi(argv[i + 1]) : 1; return i + 1; }
     if (!strcmp(a, "--looks"))                   { s_looks = true; return i; }
     if (!strcmp(a, "--counters"))                { s_counters = true; return i; }

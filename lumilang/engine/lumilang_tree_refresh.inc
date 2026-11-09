@@ -176,13 +176,8 @@ static bool tree_layer_draws(lv_obj_t *layer)
     return lv_obj_get_child_count(layer) || layer->style_cnt || lv_obj_get_event_count(layer);
 }
 
-/* One band of an area drawn into the display's buffer and flushed: refr_area(), refr_configured_layer(),
- * draw_buf_flush() and call_flush_cb() of lv_refr.c for a screen of records: LVGL's bottom layer where the screen
- * does not cover it, the screen's own ground, the records, then LVGL's top and system layers over them. The flush
- * callback gets what LVGL hands it (the area moved by the display's offset, the buffer's start, whether it is the
- * frame's last), so a port that turns the area and the pixels there (panel_rotation.c) needs nothing more. */
-/* @cost O(nodes x tracks) per band; as tree_draw, and LVGL's walk of what its three layers hold */
-static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int32_t y_off, bool last)
+/* The display's layer made ready for one band: refr_area()'s and refr_configured_layer()'s set-up of lv_refr.c. */
+static lv_layer_t *tree_refr_layer(lv_display_t *d, const lv_area_t *band, int32_t y_off)
 {
     lv_layer_t *layer = d->layer_head;
     layer->draw_buf = d->buf_act;
@@ -190,15 +185,40 @@ static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int
     layer->phy_clip_area = *band;
     layer->partial_y_offset = y_off;
     layer->all_tasks_added = false;
-    if (d->render_mode == LV_DISPLAY_RENDER_MODE_PARTIAL) {
-        layer->buf_area = *band;
-        lv_draw_buf_reshape(layer->draw_buf, layer->color_format, lv_area_get_width(band), lv_area_get_height(band), LV_STRIDE_AUTO);
-    } else {
-        lv_area_set(&layer->buf_area, 0, 0, lv_display_get_horizontal_resolution(d) - 1, lv_display_get_vertical_resolution(d) - 1);
-        lv_draw_buf_reshape(layer->draw_buf, layer->color_format, lv_area_get_width(&layer->buf_area), lv_area_get_height(&layer->buf_area),
-                            d->stride_is_auto ? LV_STRIDE_AUTO : layer->draw_buf->header.stride);
-    }
+    bool partial = d->render_mode == LV_DISPLAY_RENDER_MODE_PARTIAL;
+    if (partial) layer->buf_area = *band;
+    else lv_area_set(&layer->buf_area, 0, 0, lv_display_get_horizontal_resolution(d) - 1, lv_display_get_vertical_resolution(d) - 1);
+    lv_draw_buf_reshape(layer->draw_buf, layer->color_format, lv_area_get_width(&layer->buf_area), lv_area_get_height(&layer->buf_area),
+                        partial || d->stride_is_auto ? LV_STRIDE_AUTO : layer->draw_buf->header.stride);
     lv_layer_reset(layer);
+    return layer;
+}
+
+/* A drawn band handed to the port: draw_buf_flush() and call_flush_cb() of lv_refr.c. The flush callback gets what
+ * LVGL hands it (the area moved by the display's offset, the buffer's start, whether it is the frame's last), so a
+ * port that turns the area and the pixels there (panel_rotation.c) needs nothing more. */
+/* @cost O(spins) per band; as tree_refr_wait */
+static void tree_refr_flush(lv_display_t *d, const lv_layer_t *layer, const lv_area_t *band, bool last)
+{
+    bool double_buffered = lv_display_is_double_buffered(d);
+    d->refreshed_area = *band;
+    if (double_buffered) tree_refr_wait(d);
+    d->flushing = 1;
+    d->flushing_last = last;
+    lv_area_t offset = { band->x1 + d->offset_x, band->y1 + d->offset_y, band->x2 + d->offset_x, band->y2 + d->offset_y };
+    lv_display_send_event(d, LV_EVENT_FLUSH_START, &offset);
+    if (d->flush_cb) d->flush_cb(d, &offset, layer->draw_buf->data);
+    lv_display_send_event(d, LV_EVENT_FLUSH_FINISH, &offset);
+    if (double_buffered && (d->render_mode != LV_DISPLAY_RENDER_MODE_DIRECT || last))
+        d->buf_act = d->buf_act == d->buf_1 ? d->buf_2 : d->buf_act == d->buf_2 && d->buf_3 ? d->buf_3 : d->buf_1;
+}
+
+/* One band of an area drawn into the display's buffer and flushed, for a screen of records: LVGL's bottom layer where
+ * the screen does not cover it, the screen's own ground, the records, then LVGL's top and system layers over them. */
+/* @cost O(nodes x tracks) per band; as tree_draw, and LVGL's walk of what its three layers hold */
+static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int32_t y_off, bool last)
+{
+    lv_layer_t *layer = tree_refr_layer(d, band, y_off);
     if (!lv_display_is_double_buffered(d)) tree_refr_wait(d);   /* one buffer: not drawn into while it is still being sent */
     if (!lv_refr_get_top_obj(band, s_tree.root)) lv_obj_refr(layer, d->bottom_layer);
     lv_draw_rect_dsc_t ground;
@@ -216,16 +236,7 @@ static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int
         lv_draw_dispatch_wait_for_request();
         lv_draw_dispatch();
     }
-    d->refreshed_area = *band;
-    if (lv_display_is_double_buffered(d)) tree_refr_wait(d);
-    d->flushing = 1;
-    d->flushing_last = last;
-    lv_area_t offset = { band->x1 + d->offset_x, band->y1 + d->offset_y, band->x2 + d->offset_x, band->y2 + d->offset_y };
-    lv_display_send_event(d, LV_EVENT_FLUSH_START, &offset);
-    if (d->flush_cb) d->flush_cb(d, &offset, layer->draw_buf->data);
-    lv_display_send_event(d, LV_EVENT_FLUSH_FINISH, &offset);
-    if (lv_display_is_double_buffered(d) && (d->render_mode != LV_DISPLAY_RENDER_MODE_DIRECT || last))
-        d->buf_act = d->buf_act == d->buf_1 ? d->buf_2 : d->buf_act == d->buf_2 && d->buf_3 ? d->buf_3 : d->buf_1;
+    tree_refr_flush(d, layer, band, last);
     s_tree.bands++;
     s_tree.px += (uint32_t) lv_area_get_size(band);
 }

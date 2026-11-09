@@ -44,6 +44,12 @@ static void tree_tint_children(const tree_node_t *r, lv_color_t color)
     }
 }
 
+/* refresh: a record's paint against what it showed; a held look laid back over a patched base shows what it showed. */
+static bool tree_paint_differs(const tree_node_t *r, lv_color_t bg, lv_color_t color, lv_opa_t bg_opa, uint16_t font, int16_t radius)
+{
+    return !lv_color_eq(bg, r->bg) || !lv_color_eq(color, r->color) || bg_opa != r->bg_opa || font != r->font || radius != r->radius;
+}
+
 /* @cost O(classes + nodes x tracks) per read; as tree_key and tree_tint_children; bounded: the subtree walk runs only when the colour moved */
 static bool tree_paint(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
@@ -63,7 +69,7 @@ static bool tree_paint(ctx_t *c, tree_node_t *r, lumiv_t node)
     bool moved = !lv_color_eq(bg, r->bg) || !lv_color_eq(color, r->color) || bg_opa != r->bg_opa || font != r->font || radius != r->radius;
     if (!lv_color_eq(color, r->color)) tree_tint_children(r, r->color);
     if (r->look) tlook_rebase(r);   /* the record's own look is the base a look moves from */
-    if (r->look) moved = !lv_color_eq(bg, r->bg) || !lv_color_eq(color, r->color) || bg_opa != r->bg_opa || font != r->font || radius != r->radius;   /* refresh: a held look laid back over its base shows what it showed */
+    moved &= tree_paint_differs(r, bg, color, bg_opa, font, radius);   /* refresh: asked again once the look lies over its base */
     return moved;
 }
 
