@@ -221,21 +221,21 @@ def main():
 
 
 def check_busy(tmp):
-    """HA-23: the screens display-fleet-ha compiles (tests/fixtures/busy_*.json) draw a tap's wait from the state it
-    sends - `t0.busy` 1 pulses the icon disc, 2 turns it red - unlit and lit, for its own tile and the library's.
+    """HA-23: the screens display-fleet-ha compiles (copied to lumilang/fixtures/ha/busy_*.json, as value strings) draw
+    a tap's wait from the state it sends - `t0.busy` 1 pulses the icon disc, 2 turns it red - unlit and lit, for its own tile and the library's.
     Returns how many screens it rendered."""
     rendered = 0
     for name in ("busy_own", "busy_lib"):
-        rec = json.loads((ROOT / "display-fleet-ha" / "tests" / "fixtures" / f"{name}.json").read_text())
+        fixture = json.loads((ROOT / "lumilang" / "fixtures" / "ha" / f"{name}.json").read_text())
         p = Page.__new__(Page)
-        p.name, p.tmp, p.doc, p.state = name, tmp, tmp / f"{name}.doc.json", rec["state"]
-        p.doc.write_text(json.dumps(rec["document"]))
-        wait = [pt["t0.busy"] for pt in rec["patches"] if "t0.busy" in pt]
+        p.name, p.tmp, p.doc, p.state = name, tmp, tmp / f"{name}.doc.json", fixture["state"]
+        p.doc.write_text(json.dumps(fixture["document"]))
+        wait = [patch["t0.busy"] for patch in fixture["patches"] if "t0.busy" in patch]
         if wait != [1, 2]:
             fail(f"{name}: the tap sent busy {wait}, not [1, 2]")
             continue
         for lit in (0, 1):
-            base = {**rec["state"], "t0.on": lit, **({"t0.tone": lit} if "t0.tone" in rec["state"] else {})}
+            base = {**fixture["state"], "t0.on": lit, **({"t0.tone": lit} if "t0.tone" in fixture["state"] else {})}
             rest, one, two = (p.render({**base, "t0.busy": v}, "--tick", 350 if v == 1 else 1000, size=BUSY_SIZE)[0]
                               for v in (0, 1, 2))
             start = p.render({**base, "t0.busy": 1}, "--tick", 0, size=BUSY_SIZE)[0]   # the pulse moves: another tick, another frame
