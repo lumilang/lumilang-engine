@@ -894,7 +894,7 @@ static void tree_draw_text(lv_layer_t *layer, const tree_node_t *r, const lv_are
 static void tree_draw_slider(lv_layer_t *layer, const tree_node_t *r, ctx_t *c, const lv_area_t *box, tree_recolor_t rc)
 {
     int32_t min, max, step;
-    tree_bind(c, lumiv_at_scope(s_doc_owned, r->node, r->scope), &min, &max, &step);
+    tree_bind(c, lumiv_at_scope(c->doc, r->node, r->scope), &min, &max, &step);
     int32_t total = (max - min) / step;
     lv_draw_rect_dsc_t paint;
     lv_draw_rect_dsc_init(&paint);
@@ -1408,7 +1408,7 @@ static bool tlook_tick(uint32_t now)
 }
 
 /* The record a press holds, and what that moves. */
-/* @cost O(looks x entries x tracks x sets) per press change; as tlook_states */
+/* @cost O(looks x entries x tracks x entries x sets) per press change; as tlook_states; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_pressed(int16_t rec)
 {
     if (s_tree.press == rec) return;
@@ -1481,6 +1481,7 @@ static int32_t tree_max_rows(const lv_display_t *d, const lv_area_t *area)
 /* @cost O(areas x areas + areas x bands x nodes x tracks) per refresh; areas <= TREE_INV_MAX, as tree_inv_join and tree_refr_band */
 static void tree_refresh(lv_display_t *d)
 {
+    if (!d || !tree_active() || !s_doc_owned || !s_tree.root) return;   /* between a document going and the next built */
     for (uint32_t i = 0; i < d->inv_p; i++) tree_inv_add(&d->inv_areas[i]);   /* what the one object asked for */
     d->inv_p = 0;
     if (!s_tree.n_inv || !d->buf_act || !d->buf_act->data) return;
@@ -1546,9 +1547,10 @@ static void tree_refr_own(bool own) { (void) own; }
 /* The heartbeat: the looks' frame, then (owning the refresh) the display's. Paused when nothing moves; owning the
  * refresh it runs on, as LVGL's own refresh timer does, so an invalidation from the one object is seen (toy: an idle
  * pass a frame, measured as the idle figure). */
-/* @cost O(looks x (entries + tracks x entries x sets) + areas x areas + areas x bands x nodes x tracks) per frame; as tlook_tick and tree_refresh */
+/* @cost O(looks x entries x tracks x entries x sets + areas x areas + areas x bands x nodes x tracks) per frame; as tlook_tick and tree_refresh; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_timer_cb(lv_timer_t *t)
 {
+    if (!tree_active() || !s_doc_owned) { lv_timer_pause(t); return; }
     bool moving = tlook_tick(lv_tick_get());
     if (s_tree.refr_owned) tree_refresh(lv_display_get_default());
     if (!moving && !s_tree.refr_owned) lv_timer_pause(t);
@@ -1624,7 +1626,7 @@ static void tree_put_steps(const char *name, int32_t value, bool held)
     local_put(name, (unsigned) strlen(name), text, held);
 }
 
-/* @cost O(locals) per move; as local_put */
+/* @cost O(locals + fp x names + groups x shapes x ptx x instr) per move; as local_put and local_repaint's patch */
 static void tree_slide(ctx_t *c, tree_node_t *r, int32_t x, bool held)
 {
     int32_t min, max, step;
@@ -1642,7 +1644,7 @@ static void tree_slide(ctx_t *c, tree_node_t *r, int32_t x, bool held)
     local_repaint(true, true);
 }
 
-/* @cost O(nodes) per move; as tree_layout of the scroller */
+/* @cost O(nodes + areas x areas) per move; as tree_layout of the scroller and tree_invalidate */
 static void tree_scroll_by(tree_node_t *r, int32_t delta)
 {
     int32_t view = r->w - r->pad[1] - r->pad[3];
@@ -1654,7 +1656,7 @@ static void tree_scroll_by(tree_node_t *r, int32_t delta)
 }
 
 /* A `set` under `on.<verb>` of the record, written. */
-/* @cost O(keys) per call; as set_write */
+/* @cost O(keys + locals + fp x names + groups x shapes x ptx x instr) per call; as set_write and the patch it runs */
 static void tree_fire(ctx_t *c, const tree_node_t *r, int verb)
 {
     lumiv_t set = lumiv_get(lumiv_get(P(c, lumiv_at_scope(s_doc_owned, r->node, r->scope), LUMIK_ON), verb), LUMIK_SET);
