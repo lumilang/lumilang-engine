@@ -1713,7 +1713,7 @@ static void tree_on_release(ctx_t *c, tree_node_t *pressed, lv_point_t p)
     if ((pressed->flags & TF_TAP) && !(pressed->state & TST_DISABLED) && !s_tree.held) tree_fire(c, pressed, LUMIK_TAP);
 }
 
-/* @cost O(nodes x depth + looks x entries x tracks x sets + locals) per event; as tree_on_press, tree_on_move and tree_on_release */
+/* @cost O(nodes x depth + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per event; as tree_on_press, tree_on_move and tree_on_release; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_press_cb(lv_event_t *e)
 {
     if (!tree_active() || !s_doc_owned) return;
@@ -1737,7 +1737,7 @@ static const char *TREE_KIND_NAME[] = { "box", "row", "col", "spacer", "label", 
 
 /* Every record as one node of --dump's flat array, after the screen's own row (lumilang_dump.c's dump_node_json()): the
  * fields a layout or hit comparison reads; the rest of a widget's row is not kept by a record. */
-/* @cost O(nodes) per dump; nodes <= TREE_MAX */
+/* @cost O(nodes x len) per dump; nodes <= TREE_MAX, len <= LUMILANG_TEXT_MAX, a record's text escaped */
 static void tree_dump_json(FILE *out, int screen, int *count)
 {
     if (!tree_active()) return;
@@ -1787,7 +1787,7 @@ static bool tree_wanted(lumiv_t doc)
 }
 
 /* The screen object is `parent`, the only lv_obj: NULL when the document holds a kind the POC does not draw. */
-/* @cost O(nodes x classes x items x keys + looks x entries x tracks x sets) per build; as tree_add, tree_layout_all and tlook_binds */
+/* @cost O(nodes x classes x items x keys + looks x entries x tracks x entries x sets) per build; as tree_add, tree_layout_all, tlook_binds and tlook_states; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
 {
     tree_free();
@@ -1864,7 +1864,7 @@ static lv_obj_t *tree_or_objects(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_
 }
 
 /* Every record that reads the state, read again; what moved repaints, a size or a hidden that moved lays the tree out again. */
-/* @cost O(nodes x (classes + len + entries x tracks x sets)) per patch; nodes <= TREE_MAX, as tree_paint, tree_text and tlook_binds */
+/* @cost O(nodes x (classes + len + entries x tracks x entries x sets)) per patch; nodes <= TREE_MAX, as tree_paint, tree_text, tlook_binds and tlook_states; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_patch(lumiv_t state)
 {
     if (!tree_active()) return;
