@@ -3930,6 +3930,28 @@ typedef struct line_template_node {
 static line_template_t *s_line_templates;   /* newest first */
 static bool s_line_templates_open;   /* the top-level repeat of a group is building: its lines may hold templates */
 
+/* What an instance's node reads, found by its first instance and taken by the rest while their top-level repeat builds
+ * (as the line templates are): its compiles, what its `at`, sides, `hidden`, `text` and class read and whether a class
+ * swaps its size are the node's, not the instance's. */
+#define NODE_READS 8u   /* nodes of one repeat; past it the rest read in full */
+typedef struct { uint16_t node; uint8_t box, paint; bool still; } node_reads_t;
+static node_reads_t s_node_reads[NODE_READS];
+static uint8_t s_node_reads_n;
+
+/* @cost O(nodes) per shape; nodes <= NODE_READS */
+static const node_reads_t *node_reads_find(uint16_t node)
+{
+    for (uint8_t at = 0; s_line_templates_open && at < s_node_reads_n; at++)
+        if (s_node_reads[at].node == node) return &s_node_reads[at];
+    return NULL;
+}
+
+static void node_reads_keep(uint16_t node, uint8_t box, uint8_t paint, bool still)
+{
+    if (!s_line_templates_open || s_node_reads_n >= NODE_READS) return;
+    s_node_reads[s_node_reads_n++] = (node_reads_t) { node, box, paint, still };
+}
+
 /* @cost O(templates) per line; templates <= LINE_TEMPLATES */
 static line_template_t *line_template_find(uint16_t node)
 {
@@ -3948,6 +3970,7 @@ static void line_templates_drop(void)
         free(template);
     }
     s_line_templates_open = false;
+    s_node_reads_n = 0;
 }
 
 /* Whether every item of `node`'s points is a position, and how many of them there are. */
@@ -4016,12 +4039,20 @@ static bool line_template_apply(ctx_t *context, shapes_t *group, lumiv_t node, l
 /* @cost O(cls x keys + bytes) per text; as text_read */
 static __attribute__((noinline)) void shape_text_init(ctx_t *context, shapes_t *group, lumiv_t node)
 {
-    bool reads = false;
-    shapes_compile(group, node, &reads);
-    lumiv_t cls = lumiv_get(node, LUMIK_CLASS);
-    uint8_t box = value_reads(group->doc, lumiv_get(node, LUMIK_AT)) | value_reads(group->doc, lumiv_get(node, LUMIK_HIDDEN))
-                | value_reads(group->doc, lumiv_get(node, LUMIK_TEXT));
-    uint8_t paint = class_is_conditional(cls, 0) ? value_reads(group->doc, cls) : 0;
+    bool reads = false, still;
+    uint8_t box, paint;
+    const node_reads_t *known = node_reads_find(node.h);
+    if (known) {
+        box = known->box, paint = known->paint, still = known->still;
+    } else {
+        shapes_compile(group, node, &reads);
+        lumiv_t cls = lumiv_get(node, LUMIK_CLASS);
+        uint8_t at = value_reads(group->doc, lumiv_get(node, LUMIK_AT)), text = value_reads(group->doc, lumiv_get(node, LUMIK_TEXT));
+        box = (uint8_t) (at | value_reads(group->doc, lumiv_get(node, LUMIK_HIDDEN)) | text);
+        paint = class_is_conditional(cls, 0) ? value_reads(group->doc, cls) : 0;
+        still = box && !at && !text;
+        node_reads_keep(node.h, box, paint, still);
+    }
     shape_t probe = { .total = (uint8_t) repeat_total_of(context), .rbind = context->in_repeat ? context->repeat_binding.h : 0 };
     uint8_t rep = shapes_rep_of(group, &probe, context);
     if ((probe.total && !rep) || !order_room(group) || !shape_room((void **) &group->st, &group->cap_st, group->n_st, sizeof *group->st)) {
@@ -4032,7 +4063,7 @@ static __attribute__((noinline)) void shape_text_init(ctx_t *context, shapes_t *
     *record = (shape_st_t) { .node = node.h, .flags = ST_TEXT, .reads = (uint8_t) ((box & 3u) | (paint & 3u) << 2),
                              .i = (uint8_t) repeat_i_of(context) };
     record->t.rep = rep;
-    record->t.bits = box && !value_reads(group->doc, lumiv_get(node, LUMIK_AT)) && !value_reads(group->doc, lumiv_get(node, LUMIK_TEXT)) ? ST_STILL : 0u;
+    record->t.bits = still ? ST_STILL : 0u;
     group->kinds |= ST_KIND_TEXT;
     lumiv_t hidden = lumiv_get(node, LUMIK_HIDDEN);
     if (lumiv_ok(hidden) && truthy(context, hidden)) record->flags |= ST_HIDDEN;
@@ -4098,10 +4129,16 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
     *sh = (shape_t) { .node = node.h, .i = (uint8_t) repeat_i_of(c),
                       .total = (uint8_t) repeat_total_of(c), .rbind = c->in_repeat ? c->repeat_binding.h : 0 };
     bool reads = false;   /* shapes_compile() ORs into it: UBSan read an uninitialised bool */
-    shapes_compile(g, node, &reads);
+    const node_reads_t *known = node_reads_find(node.h);
+    if (!known) shapes_compile(g, node, &reads);
     lumiv_t at = lumiv_get(node, LUMIK_AT);
     lumiv_t sides[2] = { shape_size(c, node, LUMIK_WIDTH), shape_size(c, node, LUMIK_HEIGHT) };
-    shape_box_reads(c, g, node, sh, sides);
+    if (known) {
+        sh->box_dyn = known->box, sh->paint_dyn = known->paint;
+    } else {
+        shape_box_reads(c, g, node, sh, sides);
+        node_reads_keep(node.h, sh->box_dyn, sh->paint_dyn, false);
+    }
     if (t != LUMIVV_BOX && !(sh->ld = line_draw_alloc(c, node, g->obj, t == LUMIVV_POLYGON)))
         LUMILOG(W, 101, "no memory for a shape's points; it is not drawn");
     if (sh->ld) {
