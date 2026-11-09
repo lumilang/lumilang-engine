@@ -63,6 +63,7 @@ static bool tree_paint(ctx_t *c, tree_node_t *r, lumiv_t node)
     bool moved = !lv_color_eq(bg, r->bg) || !lv_color_eq(color, r->color) || bg_opa != r->bg_opa || font != r->font || radius != r->radius;
     if (!lv_color_eq(color, r->color)) tree_tint_children(r, r->color);
     if (r->look) tlook_rebase(r);   /* the record's own look is the base a look moves from */
+    if (r->look) moved = !lv_color_eq(bg, r->bg) || !lv_color_eq(color, r->color) || bg_opa != r->bg_opa || font != r->font || radius != r->radius;   /* refresh: a held look laid back over its base shows what it showed */
     return moved;
 }
 

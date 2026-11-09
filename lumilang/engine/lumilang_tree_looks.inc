@@ -443,6 +443,7 @@ static void tlook_binds(ctx_t *c, tree_node_t *r, uint32_t now)
 
 static void tree_timer_run(void);
 
+/* @cost O(looks) per move; as tree_timer_run */
 static void tlook_move(tlook_t *l)
 {
     l->moving = true;

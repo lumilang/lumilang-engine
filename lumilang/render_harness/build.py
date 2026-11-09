@@ -90,6 +90,7 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
         HERE / "dither.c",
         HERE / "render_harness.c",
         ROOT / "lumilang" / "fuzz" / "cost_probe.c",   # --counters (MEA-8)
+        harness.PANEL_MAIN / "fps_overlay.c",        # --fps: the panel's FPS chart, on the system layer
     ] + harness.theme_sources() + list(extra_srcs)   # a caller's own additions, e.g. an internal tool
 
     incs = [harness.HOST / "shim", harness.PANEL_MAIN, *harness.ENGINE_INCS, harness.lwjson_dir(), harness.mdi_dir(),
