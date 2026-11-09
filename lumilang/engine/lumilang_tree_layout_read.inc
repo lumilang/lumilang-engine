@@ -1,6 +1,6 @@
 /* POC, not for merge. The record path, what layout reads off a node beyond its sizes: `at`, a written percent's
  * hundredths, a border's inset, a label's alignment, lines, overflow and reserved width, a grid's columns and a
- * child's cell, kept in a block beside the records that state one. Included by lumilang_tree.inc ahead of the build. */
+ * child's cell and margins, kept in a block beside the records that state one. Included by lumilang_tree.inc ahead of the build. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -24,9 +24,17 @@ typedef struct tree_lay {
     uint8_t lines;        /* the most lines a label shows; 0: one; TREE_LINES_ANY: as many as its text wraps to */
     uint8_t overflow;     /* a label's LUMIVV_CLIP or LUMIVV_WRAP; 0: an ellipsis */
     int16_t wrap_w;       /* the width the last layout gave a label of more than one line; 0: none yet */
+    int16_t margin[4];    /* `margin`: the room a row, col or grid keeps around the record; top, right, bottom, left */
 } tree_lay_t;
 
 static const tree_lay_t *tree_lay(const tree_node_t *r) { return r->lay ? &s_tree.lay[r->lay - 1] : NULL; }
+
+/* The room kept on one side of the record, and on both sides of an axis. */
+static int32_t tree_margin(const tree_node_t *r, int side) { return r->lay ? s_tree.lay[r->lay - 1].margin[side] : 0; }
+static int32_t tree_margin_sum(const tree_node_t *r, bool horizontal)
+{
+    return horizontal ? tree_margin(r, 3) + tree_margin(r, 1) : tree_margin(r, 0) + tree_margin(r, 2);
+}
 
 /* Whether `at` takes the record out of its box's flow and measure (the objects' LV_OBJ_FLAG_FLOATING). */
 static bool tree_floats(const tree_node_t *r) { return r->lay && (s_tree.lay[r->lay - 1].flags & TL_AT); }
@@ -217,6 +225,21 @@ static bool tree_grid_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
     return true;
 }
 
+/* `margin`, by margin_kept() as the objects read and refuse it. False: no room for its block. */
+/* @cost O(1) per node; bounded: five keys */
+static bool tree_margin_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
+{
+    char scratch[24];
+    const char *type_name = lumiv_text(P(c, node, LUMIK_TYPE), scratch, sizeof scratch);
+    flow_t parent_flow = r->parent != TREE_NONE && tree_grid(&s_tree.n[r->parent]) ? FLOW_GRID : tree_flow_of(pkind);
+    int32_t side[4];
+    if (!margin_kept(c, node, type_name, parent_flow, r->grow != 0, side)) return true;
+    tree_lay_t *lay = tree_lay_make(r);
+    if (!lay) return false;
+    for (int side_index = 0; side_index < 4; side_index++) lay->margin[side_index] = (int16_t) tree_clamp(INT16_MIN, side[side_index], INT16_MAX);
+    return true;
+}
+
 /* What layout reads off `node` into `r`'s block, after its sizes. False: no room, or a grid the records do not lay
  * out, and the objects draw the document. */
 /* @cost O(children x (texts + instr)) per node; as tree_at_read and tree_grid_read */
@@ -225,7 +248,8 @@ static bool tree_layout_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
     if (!tree_box_read(c, r, node)) return false;
     tree_reserve_read(c, r, node);
     return tree_at_read(c, r, node, pkind) && tree_percent_read(c, r, node)
-        && tree_overflow_read(c, r, node) && tree_cell_read(c, r, node, pkind) && tree_grid_read(c, r, node, pkind);
+        && tree_overflow_read(c, r, node) && tree_cell_read(c, r, node, pkind) && tree_grid_read(c, r, node, pkind)
+        && tree_margin_read(c, r, node, pkind);
 }
 
 /* A state change on a record whose layout reads state: an `at` read again. True when it moved, and the tree is laid

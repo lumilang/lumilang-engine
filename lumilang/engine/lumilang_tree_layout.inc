@@ -176,7 +176,9 @@ static int32_t tree_measure_tracks(uint16_t at, bool horizontal)
     int32_t used = 0, track = 0, total = 0, count = 0, tracks = 0;
     for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
         if (!tree_shown(&s_tree.n[k])) continue;
-        int32_t main = tree_child_extent(k, row, true), cross = tree_child_extent(k, horizontal, false);
+        const tree_node_t *q = &s_tree.n[k];
+        int32_t main = tree_child_extent(k, row, true) + tree_margin_sum(q, row);
+        int32_t cross = tree_child_extent(k, horizontal, false) + tree_margin_sum(q, horizontal);
         int32_t need = main + (count ? r->gap : 0);
         if (count && used + need > along) {
             total += track + (tracks ? r->gap : 0);
@@ -332,6 +334,7 @@ static int32_t tree_content(uint16_t at, bool horizontal)
             if (!(r->flags & TF_WRAP)) continue;
             size = tree_content(k, horizontal);
         }
+        size += tree_margin_sum(q, horizontal);
         along += size;
         across = LV_MAX(across, size);
         count++;
@@ -353,6 +356,7 @@ static int32_t tree_measure(uint16_t at, bool horizontal, int32_t room)
     if (px < 0) px = tree_spec_px(spec, room);
     if (px < 0 && spec == TS_FILL) px = room;
     if (px < 0) return tree_bounded(r, horizontal, tree_content(at, horizontal));
+    if (spec < 0) px -= tree_margin_sum(r, horizontal);   /* a percent of the room is the box with its margins */
     px = tree_bounded(r, horizontal, px);
     return tree_floored(r, horizontal) ? LV_MAX(px, tree_content(at, horizontal)) : px;
 }
@@ -417,11 +421,12 @@ static void tree_place_box(const tree_node_t *r, const tree_flow_t *f)
     }
 }
 
-/* A child's place in its cell, lv_grid's item_repos(): at its start, its end, or centred. */
-static int32_t tree_cell_offset(lv_grid_align_t fit, int32_t cell, int32_t size)
+/* A child's place in its cell, lv_grid's item_repos(): at its start, its end, or centred, its margins `before` and
+ * `after` it. */
+static int32_t tree_cell_offset(lv_grid_align_t fit, int32_t cell, int32_t size, int32_t before, int32_t after)
 {
-    if (fit == LV_GRID_ALIGN_CENTER) return (cell - size) / 2;
-    return fit == LV_GRID_ALIGN_END ? cell - size : 0;
+    if (fit == LV_GRID_ALIGN_CENTER) return (cell - size) / 2 + (before - after) / 2;
+    return fit == LV_GRID_ALIGN_END ? cell - size - after : before;
 }
 
 /* lv_grid's placement: equal columns over the content's width, each shown child in the cell grid_place() gives it,
@@ -440,7 +445,8 @@ static void tree_place_grid(tree_node_t *r, const tree_flow_t *f)
         if (!tree_shown(q)) continue;
         int span = tree_span(q, columns);
         grid_place(&row, &column, span, columns, &placed_row, &placed_column);
-        if (tree_cell_fit(q, true) == LV_GRID_ALIGN_STRETCH) q->w = (int16_t) tree_tracks_span(width, placed_column, span, r->gap);
+        if (tree_cell_fit(q, true) == LV_GRID_ALIGN_STRETCH)
+            q->w = (int16_t) (tree_tracks_span(width, placed_column, span, r->gap) - tree_margin_sum(q, true));
     }
     int rows = tree_grid_rows((uint16_t) (r - s_tree.n), f->ch, height);
     row = column = 0;
@@ -451,9 +457,11 @@ static void tree_place_grid(tree_node_t *r, const tree_flow_t *f)
         grid_place(&row, &column, span, columns, &placed_row, &placed_column);
         placed_row = LV_MIN(placed_row, rows - 1);
         int32_t cell_w = tree_tracks_span(width, placed_column, span, r->gap), cell_h = height[placed_row];
-        q->h = (int16_t) (tree_cell_fit(q, false) == LV_GRID_ALIGN_STRETCH ? cell_h : tree_measure(k, false, f->ch));
-        q->x = (int16_t) (f->cx + tree_track_start(width, placed_column, r->gap) + tree_cell_offset(tree_cell_fit(q, true), cell_w, q->w));
-        q->y = (int16_t) (f->cy + tree_track_start(height, placed_row, r->gap) + tree_cell_offset(tree_cell_fit(q, false), cell_h, q->h));
+        q->h = (int16_t) (tree_cell_fit(q, false) == LV_GRID_ALIGN_STRETCH ? cell_h - tree_margin_sum(q, false) : tree_measure(k, false, f->ch));
+        q->x = (int16_t) (f->cx + tree_track_start(width, placed_column, r->gap)
+                          + tree_cell_offset(tree_cell_fit(q, true), cell_w, q->w, tree_margin(q, 3), tree_margin(q, 1)));
+        q->y = (int16_t) (f->cy + tree_track_start(height, placed_row, r->gap)
+                          + tree_cell_offset(tree_cell_fit(q, false), cell_h, q->h, tree_margin(q, 0), tree_margin(q, 2)));
     }
 }
 
@@ -475,11 +483,11 @@ static tree_track_t tree_track(const tree_node_t *r, const tree_flow_t *f, uint1
     for (uint16_t k = first; k != TREE_NONE; k = tree_next_shown(k)) {
         const tree_node_t *q = &s_tree.n[k];
         int32_t min = f->row ? q->min_w : q->min_h, size = (q->flags & TF_GROW) ? min : f->row ? q->w : q->h;
-        int32_t need = size + (t.n ? r->gap : 0);
+        int32_t need = size + tree_margin_sum(q, f->row) + (t.n ? r->gap : 0);
         if (wrap && t.n && t.fixed + need > room) { t.end = k; break; }
         t.fixed += need;
         if (q->flags & TF_GROW) t.grow += q->grow;
-        t.cross = LV_MAX(t.cross, f->row ? q->h : q->w);
+        t.cross = LV_MAX(t.cross, (f->row ? q->h : q->w) + tree_margin_sum(q, !f->row));
         t.n++;
     }
     return t;
@@ -521,11 +529,11 @@ static int32_t tree_grow_shares(const tree_flow_t *f, const tree_track_t *t, int
     return room;
 }
 
-/* A child's place across its track: lv_flex.c centres on an even track. */
-static int32_t tree_cross_offset(lv_flex_align_t cross, int32_t track, int32_t size)
+/* A child's place across its track, its margins `before` and `after` it: lv_flex.c centres on an even track. */
+static int32_t tree_cross_offset(lv_flex_align_t cross, int32_t track, int32_t size, int32_t before, int32_t after)
 {
-    if (cross == LV_FLEX_ALIGN_CENTER) return (((track + 1) & ~1) - size) / 2;
-    return cross == LV_FLEX_ALIGN_END ? track - size : 0;
+    if (cross == LV_FLEX_ALIGN_CENTER) return (((track + 1) & ~1) - size) / 2 + (before - after) / 2;
+    return cross == LV_FLEX_ALIGN_END ? track - size - after : before;
 }
 
 /* One track placed: justify along the flow from `start`, each child across its track by `cross` at `track_at`. */
@@ -538,10 +546,12 @@ static void tree_place_track(const tree_node_t *r, const tree_flow_t *f, const t
     gap += r->gap;
     for (uint16_t k = t->first; k != t->end; k = tree_next_shown(k)) {
         tree_node_t *q = &s_tree.n[k];
-        int32_t place = track_at + tree_cross_offset(cross, t->cross, f->row ? q->h : q->w);
-        q->x = (int16_t) (f->row ? start : place);
-        q->y = (int16_t) (f->row ? place : start);
-        start += (f->row ? q->w : q->h) + gap;
+        int32_t before = tree_margin(q, f->row ? 0 : 3), after = tree_margin(q, f->row ? 2 : 1);
+        int32_t place = track_at + tree_cross_offset(cross, t->cross, f->row ? q->h : q->w, before, after);
+        int32_t at = start + tree_margin(q, f->row ? 3 : 0);
+        q->x = (int16_t) (f->row ? at : place);
+        q->y = (int16_t) (f->row ? place : at);
+        start += (f->row ? q->w : q->h) + tree_margin_sum(q, f->row) + gap;
     }
 }
 

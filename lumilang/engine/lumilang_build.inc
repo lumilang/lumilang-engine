@@ -2611,15 +2611,16 @@ static bool margin_sides(ctx_t *context, lumiv_t node, const char *type_name, in
     return any;
 }
 
+/* `margin` as a layout keeps it, by objects and by records alike: the four sides, none outside a row, col or grid,
+ * and none along the main axis of a child that grows there. False: nothing to keep. */
 /* @cost O(1) per node; bounded: five keys */
-static void apply_margin(ctx_t *context, lv_obj_t *widget, lumiv_t node, const char *type_name, flow_t parent_flow, bool grows)
+static bool margin_kept(ctx_t *context, lumiv_t node, const char *type_name, flow_t parent_flow, bool grows, int32_t side[4])
 {
-    int32_t side[4];
-    if (!margin_sides(context, node, type_name, side)) return;
+    if (!margin_sides(context, node, type_name, side)) return false;
     if (parent_flow != FLOW_ROW && parent_flow != FLOW_COL && parent_flow != FLOW_GRID) {
         LUMILOG(W, 184, "'margin' on a %s outside a row, col or grid: nothing keeps room for it", type_name);
         context->rep->ignored_props++;
-        return;
+        return false;
     }
     int start = parent_flow == FLOW_ROW ? 3 : 0, end = parent_flow == FLOW_ROW ? 1 : 2;
     if (parent_flow != FLOW_GRID && grows && (side[start] || side[end])) {
@@ -2627,6 +2628,14 @@ static void apply_margin(ctx_t *context, lv_obj_t *widget, lumiv_t node, const c
         context->rep->ignored_props++;
         side[start] = side[end] = 0;
     }
+    return true;
+}
+
+/* @cost O(1) per node; bounded: five keys */
+static void apply_margin(ctx_t *context, lv_obj_t *widget, lumiv_t node, const char *type_name, flow_t parent_flow, bool grows)
+{
+    int32_t side[4];
+    if (!margin_kept(context, node, type_name, parent_flow, grows, side)) return;
     for (int side_index = 0; side_index < 4; side_index++)
         if (side[side_index]) MARGIN_SETTERS[side_index](widget, side[side_index], LV_PART_MAIN);
 }
