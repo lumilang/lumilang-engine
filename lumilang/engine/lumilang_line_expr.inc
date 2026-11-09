@@ -89,6 +89,10 @@ static unsigned line_pt_expr_names(const value_code_t *e)
 static uint32_t s_point_evals;   /* test-only: lumilang_eval_debug_counts() */
 #endif
 
+/* A shapes group is building before its first layout (shapes_make()): a point reading its box is not evaluated, since
+ * the layout evaluates every such run at the group's size and nothing draws before it. @req UI-59 */
+static bool s_points_unsized;
+
 /* A state key a point names: through the context's lookup (its params, repeat slots, group names and state), else the
  * screen's live state in the line's instance; false when it is no number. */
 /* @cost O(1) per lookup; bounded: as ctx_lookup_in */
@@ -151,7 +155,7 @@ static float line_point_evaluate(const value_code_t *expression, int32_t index, 
     pt_names_t memo;
     float named[VALUE_KEYS];
     memo.n = 0;
-    if (!expression->valid) return 0.0f;
+    if (!expression->valid || (s_points_unsized && (line_pt_expr_names(expression) & PT_NAMES_BOX))) return 0.0f;
     if (s_xr) point_names_read(expression, context, &memo, named);
     else point_names_read_outermost(expression, context, &memo, named);
     return value_run_named(expression, index, total, context->tick, named);

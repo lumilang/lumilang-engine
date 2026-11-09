@@ -4415,7 +4415,9 @@ static __attribute__((noinline)) shapes_t *shapes_make(ctx_t *context, lv_obj_t 
     context_group_set(context, group);
     context->tick = lv_tick_get();
     shapes_bindings(context, group, false);
+    s_points_unsized = true;   /* its first layout (shapes_layout()) evaluates every point reading its box */
     shapes_children(context, group, lumiv_get(node, LUMIK_CHILDREN));
+    s_points_unsized = false;
     shapes_looks_drop(group);
     shapes_name_masks(group);
     context_group_set(context, outer);
