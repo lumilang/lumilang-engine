@@ -1,5 +1,7 @@
 /* The LumiLang engine's ESP-IDF port: heap_caps memory classes, the FreeRTOS task as the thread. @req FMT-12 */
+#include <inttypes.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 
 #include "esp_err.h"
@@ -70,11 +72,32 @@ void *lumilang_port_thread_id(void)
     return xTaskGetCurrentTaskHandle();
 }
 
-/* The engine logs through ESP_LOGx (lumilang_port_esp_config.h); this is the interface's fallback. */
+/* The engine's log line, byte for byte what ESP_LOGx prints under log v1 (esp_log.h's LOG_FORMAT: colour, letter, time, tag, text,
+ * reset, newline), made here once and not at each of the engine's sites. One format goes to esp_log_va(), so the tag filter, the
+ * vprintf hook and one write per line stay ESP-IDF's. */
+#if ESP_LOG_VERSION != 1 || !CONFIG_LOG_TIMESTAMP_SOURCE_RTOS
+#error "lumilang_port_log() builds the log v1 line with the RTOS timestamp"
+#endif
+#define LOG_FORMAT_BYTES 112   /* the line's format: the longest message format is 62 bytes, a tag 5 */
+
 void lumilang_port_log(lumilang_log_level_t level, const char *tag, const char *format, ...)
 {
+    static const char *const heads[] = { LOG_COLOR_E "E (%" PRIu32 ") ", LOG_COLOR_W "W (%" PRIu32 ") ",
+                                         LOG_COLOR_I "I (%" PRIu32 ") ", LOG_COLOR_D "D (%" PRIu32 ") " };
+    if (!_ESP_LOG_ENABLED(level)) return;
+    char line[LOG_FORMAT_BYTES];
+    size_t used = (size_t) snprintf(line, sizeof line, heads[level - 1], esp_log_timestamp());
+    const char *cursor = tag;
+    for (; *cursor && used + 2 < sizeof line; cursor++) {   /* the tag is an argument in ESP_LOGx: a '%' in it stays text */
+        if (*cursor == '%') line[used++] = '%';
+        line[used++] = *cursor;
+    }
+    if (*cursor || snprintf(line + used, sizeof line - used, ": %s" LOG_RESET_COLOR "\n", format) >= (int) (sizeof line - used)) {
+        ESP_LOGE(tag, "a log line of %u bytes or more is not printed: %.40s", (unsigned) sizeof line, format);
+        return;
+    }
     va_list args;
     va_start(args, format);
-    esp_log_writev((esp_log_level_t) level, tag, format, args);
+    esp_log_va(ESP_LOG_CONFIG_INIT(level), tag, line, args);
     va_end(args);
 }

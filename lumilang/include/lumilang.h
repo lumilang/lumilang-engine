@@ -245,8 +245,8 @@ void lumilang_set_keyboard_language(const char *tag);
 void lumilang_touch_sample(int32_t x, int32_t y, bool down, uint32_t ms);
 
 /* The caches of drawn pixels, at runtime: what the port's lumilang_port_cache_policy() said until now. A surface
- * already held past a smaller budget is kept until its screen goes; a scaled image's copy is let go, same pixels.
- * @req UI-94 */
+ * already held past a smaller budget is kept until its screen goes; a scaled image's copy is let go, same pixels. An image
+ * built without the cache part (LUMILANG_CACHE 0, lumilang_port.h) keeps nothing whatever the policy. @req UI-94 */
 void lumilang_set_cache_policy(const lumilang_cache_policy_t *policy);
 void lumilang_get_cache_policy(lumilang_cache_policy_t *policy);
 
