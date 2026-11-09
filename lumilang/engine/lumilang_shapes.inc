@@ -2211,7 +2211,7 @@ static __attribute__((noinline)) void shape_text_update(ctx_t *context, shapes_t
     s_tr_bits = 0;
     s_names_read = 0;
     bool moved = reads && shape_text_reread(context, group, node, record);
-    shape_text_place(context, group, node, record);
+    if (!(record->flags & ST_HIDDEN)) shape_text_place(context, group, node, record);   /* placed once shown: its `at` is not read before */
     s_tr_g = NULL;
     repeat_scope_swap(context, &scope);
     shape_t now;
