@@ -202,6 +202,44 @@ static void tree_image(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(r->pic ? PIC_SIDE(r->pic, h) : IMAGE_SIDE);
 }
 
+/* Its sizes as stated, else the defaults: a container stretches across its parent's flow, the rest hugs, a spacer
+ * fills along it, a slider is 14 px high. */
+static void tree_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind, bool root)
+{
+    bool box = r->kind <= TK_COL;
+    int16_t cross = box ? TS_FILL : TS_HUG, other = root ? TS_FILL : TS_HUG;
+    r->w_spec = tree_size_spec(P(c, node, LUMIK_WIDTH), pkind == TK_COL ? cross : other);
+    r->h_spec = tree_size_spec(P(c, node, LUMIK_HEIGHT), pkind == TK_ROW ? cross : other);
+    if (r->kind == TK_SPACER && pkind == TK_ROW) r->w_spec = TS_FILL;
+    if (r->kind == TK_SPACER && pkind == TK_COL) r->h_spec = TS_FILL;
+    if (r->kind == TK_SLIDER && r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(14);
+}
+
+/* Padding, gap, placement, and a scroller's 2.5 mm scrollbar lane added to its padding (apply_scroll()). */
+static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    int16_t pad = tree_length(c, node, LUMIK_PADDING);
+    for (int side = 0; side < 4; side++) r->pad[side] = pad;
+    r->gap = tree_length(c, node, LUMIK_GAP);
+    r->justify = tree_place(P(c, node, LUMIK_JUSTIFY), LV_FLEX_ALIGN_START);
+    r->align = tree_place(P(c, node, LUMIK_ALIGN), 0xFF);   /* 0xFF: unstated, items centre in a track at the start */
+    lumiv_t scroll = P(c, node, LUMIK_SCROLL);
+    if (!lumiv_is_str(scroll) || r->kind > TK_COL) return;
+    int voc = lumiv_vocab(scroll);
+    int16_t lane = (int16_t) (mm_milli_px(1500) + mm_milli_px(1000));
+    if (voc == LUMIVV_X || voc == LUMIVV_BOTH) { r->flags |= TF_SCROLL_X; r->pad[2] += lane; }
+    if (voc == LUMIVV_Y || voc == LUMIVV_BOTH) { r->flags |= TF_SCROLL_Y; r->pad[1] += lane; }
+}
+
+/* What a kind reads beyond its box: a text, an icon, a bound value, a tap's `set`. */
+static void tree_kind_read(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    if (r->kind == TK_LABEL || r->kind == TK_BUTTON) tree_text(c, r, node);
+    if (r->kind == TK_IMAGE) tree_image(c, r, node);
+    if (r->kind == TK_SLIDER) tree_value(c, r, node);
+    if (r->kind == TK_BUTTON && lumiv_ok(lumiv_get(lumiv_get(P(c, node, LUMIK_ON), LUMIK_TAP), LUMIK_SET))) r->flags |= TF_TAP;
+}
+
 /* One record and, depth first, its children's. -1: the document has what this POC does not draw. */
 static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
 {
@@ -226,32 +264,10 @@ static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
     c->fs = LUMIS_INDEX(node.s);
     c->cls_valid = false;
     r->color = parent == TREE_NONE ? s_tree.color : s_tree.n[parent].color;
-    bool flows_row = pkind == TK_ROW, flows_col = pkind == TK_COL;
-    bool box = kind <= TK_COL;   /* a row, col or box: a container stretches across its parent's flow */
-    int16_t cross = box ? TS_FILL : TS_HUG;
-    r->w_spec = tree_size_spec(P(c, node, LUMIK_WIDTH), flows_col ? cross : parent == TREE_NONE ? TS_FILL : TS_HUG);
-    r->h_spec = tree_size_spec(P(c, node, LUMIK_HEIGHT), flows_row ? cross : parent == TREE_NONE ? TS_FILL : TS_HUG);
-    if (kind == TK_SPACER) {
-        if (flows_row) r->w_spec = TS_FILL;
-        if (flows_col) r->h_spec = TS_FILL;
-    }
-    if (kind == TK_SLIDER && r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(14);
-    int16_t pad = tree_length(c, node, LUMIK_PADDING);
-    for (int s = 0; s < 4; s++) r->pad[s] = pad;
-    r->gap = tree_length(c, node, LUMIK_GAP);
-    r->justify = tree_place(P(c, node, LUMIK_JUSTIFY), LV_FLEX_ALIGN_START);
-    r->align = tree_place(P(c, node, LUMIK_ALIGN), 0xFF);   /* 0xFF: unstated, items centre in a track at the start */
+    tree_sizes(c, r, node, pkind, parent == TREE_NONE);
+    tree_spacing(c, r, node);
     tree_paint(c, r, node);
-    lumiv_t scroll = P(c, node, LUMIK_SCROLL);
-    if (lumiv_is_str(scroll) && box) {
-        int32_t lane = mm_milli_px(1500) + mm_milli_px(1000);
-        if (lumiv_vocab(scroll) == LUMIVV_X || lumiv_vocab(scroll) == LUMIVV_BOTH) { r->flags |= TF_SCROLL_X; r->pad[2] += (int16_t) lane; }
-        if (lumiv_vocab(scroll) == LUMIVV_Y || lumiv_vocab(scroll) == LUMIVV_BOTH) { r->flags |= TF_SCROLL_Y; r->pad[1] += (int16_t) lane; }
-    }
-    if (kind == TK_LABEL || kind == TK_BUTTON) tree_text(c, r, node);
-    if (kind == TK_IMAGE) tree_image(c, r, node);
-    if (kind == TK_SLIDER) tree_value(c, r, node);
-    if (kind == TK_BUTTON && lumiv_ok(lumiv_get(lumiv_get(P(c, node, LUMIK_ON), LUMIK_TAP), LUMIK_SET))) r->flags |= TF_TAP;
+    tree_kind_read(c, r, node);
     if (!tree_container(r) || kind == TK_SPACER) return at;
     uint16_t last = TREE_NONE;
     LUMIV_FOREACH(child, P(c, node, LUMIK_CHILDREN)) {
@@ -284,6 +300,18 @@ static int32_t tree_spec_px(int16_t spec, int32_t room)
     return -1;
 }
 
+static int32_t tree_text_extent(const tree_node_t *r, bool horizontal)
+{
+    if (!r->text || (r->kind != TK_LABEL && r->kind != TK_BUTTON)) return 0;
+    lv_point_t size = tree_text_size(r);
+    return horizontal ? size.x : size.y;
+}
+
+/* Whether `r` lays its children out along this axis, and its padding across it. */
+static bool tree_flows_along(const tree_node_t *r, bool horizontal) { return (r->kind == TK_ROW) == horizontal && (r->kind == TK_ROW || r->kind == TK_COL); }
+static int32_t tree_pad_sum(const tree_node_t *r, bool horizontal) { return horizontal ? r->pad[1] + r->pad[3] : r->pad[0] + r->pad[2]; }
+static bool tree_flexible(int16_t spec) { return spec == TS_FILL || spec <= TS_PCT; }
+
 /* A record's size on one axis in `room`: stated, a share of it, all of it (fill), or, where it hugs, its text, else its
  * children with the gap and padding (recursing, so one function and no forward declaration). */
 static int32_t tree_measure(uint16_t at, bool horizontal, int32_t room)
@@ -293,92 +321,111 @@ static int32_t tree_measure(uint16_t at, bool horizontal, int32_t room)
     int32_t px = tree_spec_px(spec, room);
     if (px >= 0) return px;
     if (spec == TS_FILL) return room;
-    if (r->kind == TK_LABEL) {
-        lv_point_t size = tree_text_size(r);
-        return horizontal ? size.x : size.y;
-    }
-    int32_t along = 0, across = 0, n = 0;
-    bool main = (r->kind == TK_ROW) == horizontal && r->kind != TK_BOX && r->kind != TK_BUTTON;
+    if (r->kind == TK_LABEL) return tree_text_extent(r, horizontal);
+    int32_t along = 0, across = tree_text_extent(r, horizontal), n = 0;
     for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next, n++) {
-        int16_t kid = horizontal ? s_tree.n[k].w_spec : s_tree.n[k].h_spec;
-        int32_t size = kid == TS_FILL || kid <= TS_PCT ? 0 : tree_measure(k, horizontal, 0);
+        int32_t size = tree_flexible(horizontal ? s_tree.n[k].w_spec : s_tree.n[k].h_spec) ? 0 : tree_measure(k, horizontal, 0);
         along += size;
         across = LV_MAX(across, size);
     }
-    if (r->kind == TK_BUTTON && r->text) {
-        lv_point_t size = tree_text_size(r);
-        across = LV_MAX(across, horizontal ? size.x : size.y);
-    }
-    int32_t pad = horizontal ? r->pad[1] + r->pad[3] : r->pad[0] + r->pad[2];
-    return (main ? along + (n > 1 ? (n - 1) * r->gap : 0) : across) + pad;
+    if (n > 1) along += (n - 1) * r->gap;
+    return (tree_flows_along(r, horizontal) ? along : across) + tree_pad_sum(r, horizontal);
 }
 
 /* lv_flex.c's place_content(), as runs_place() ports it. */
+/* A container's content box and its children's track, measured once per layout. */
+typedef struct {
+    int32_t cx, cy, cw, ch;   /* content box */
+    int32_t fixed, n, grow, track;
+    bool row;
+} tree_flow_t;
+
+/* Every child sized in the content box; what the fixed ones take along the flow and the widest across it. */
+static tree_flow_t tree_measure_kids(tree_node_t *r)
+{
+    tree_flow_t f = { .cx = r->x + r->pad[3], .cy = r->y + r->pad[0], .cw = r->w - r->pad[1] - r->pad[3],
+                      .ch = r->h - r->pad[0] - r->pad[2] };
+    f.row = r->kind == TK_ROW;
+    bool flow = tree_flows_along(r, f.row);
+    for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next, f.n++) {
+        tree_node_t *q = &s_tree.n[k];
+        q->w = (int16_t) tree_measure(k, true, f.cw);
+        q->h = (int16_t) tree_measure(k, false, f.ch);
+        q->flags = (uint8_t) (q->flags & ~TF_GROW);
+        if (flow && (f.row ? q->w_spec : q->h_spec) == TS_FILL) { f.grow++; q->flags |= TF_GROW; }
+        else f.fixed += f.row ? q->w : q->h;
+        f.track = LV_MAX(f.track, f.row ? q->h : q->w);
+    }
+    return f;
+}
+
+/* A box's children at its content's start, a button's centred. */
+static void tree_place_box(const tree_node_t *r, const tree_flow_t *f)
+{
+    bool centre = r->kind == TK_BUTTON;
+    for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
+        tree_node_t *q = &s_tree.n[k];
+        q->x = (int16_t) (f->cx + (centre ? (f->cw - q->w) / 2 : 0));
+        q->y = (int16_t) (f->cy + (centre ? (f->ch - q->h) / 2 : 0));
+    }
+}
+
+/* `fill` children share what is left in whole pixels, the last taking what rounding left (patch 0010); the track's
+ * length along the flow. */
+static int32_t tree_grow_shares(const tree_node_t *r, const tree_flow_t *f)
+{
+    int32_t gaps = (f->n - 1) * r->gap, left = LV_MAX((f->row ? f->cw : f->ch) - f->fixed - gaps, 0);
+    if (!f->grow) return f->fixed + gaps;
+    int32_t share = left / f->grow, seen = 0, extent = f->fixed + gaps + left;
+    for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
+        tree_node_t *q = &s_tree.n[k];
+        if (!(q->flags & TF_GROW)) continue;
+        int32_t size = ++seen == f->grow ? left : share;
+        left -= size;
+        if (f->row) q->w = (int16_t) size; else q->h = (int16_t) size;
+    }
+    return extent;
+}
+
+/* A child's place across its track: lv_flex.c centres on an even track. */
+static int32_t tree_cross_offset(lv_flex_align_t cross, int32_t track, int32_t size)
+{
+    if (cross == LV_FLEX_ALIGN_CENTER) return (((track + 1) & ~1) - size) / 2;
+    return cross == LV_FLEX_ALIGN_END ? track - size : 0;
+}
+
+/* lv_flex's placement: justify along the flow, the track placed by `align` (start when unstated) and each child in it
+ * by `align` (centred when unstated, on lv_flex.c's even track); a scroller's offset applied. */
+static void tree_place_flow(tree_node_t *r, const tree_flow_t *f, int32_t extent)
+{
+    int32_t start = f->row ? f->cx : f->cy, gap = 0;
+    runs_place((lv_flex_align_t) r->justify, f->row ? f->cw : f->ch, extent, f->n, &start, &gap);
+    gap += r->gap;
+    bool unstated = r->align == 0xFF;
+    lv_flex_align_t cross = unstated ? LV_FLEX_ALIGN_CENTER : (lv_flex_align_t) r->align;
+    int32_t track_at = f->row ? f->cy : f->cx, unused = 0;
+    runs_place(unstated ? LV_FLEX_ALIGN_START : cross, f->row ? f->ch : f->cw, f->track, 1, &track_at, &unused);
+    if (r->flags & (f->row ? TF_SCROLL_X : TF_SCROLL_Y)) {
+        r->extent = (int16_t) extent;
+        start -= r->scroll;
+    }
+    for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
+        tree_node_t *q = &s_tree.n[k];
+        int32_t place = track_at + tree_cross_offset(cross, f->track, f->row ? q->h : q->w);
+        q->x = (int16_t) (f->row ? start : place);
+        q->y = (int16_t) (f->row ? place : start);
+        start += (f->row ? q->w : q->h) + gap;
+    }
+}
+
 static void tree_layout(uint16_t at)
 {
     tree_node_t *r = &s_tree.n[at];
     if (r->first == TREE_NONE) return;
-    int32_t cx = r->x + r->pad[3], cy = r->y + r->pad[0];
-    int32_t cw = r->w - r->pad[1] - r->pad[3], ch = r->h - r->pad[0] - r->pad[2];
-    bool row = r->kind == TK_ROW, flow = r->kind == TK_ROW || r->kind == TK_COL;
-    int32_t main_room = row ? cw : ch, cross_room = row ? ch : cw;
-    int32_t fixed = 0, n = 0, grow = 0, track = 0;
-    for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next, n++) {
-        tree_node_t *q = &s_tree.n[k];
-        int16_t mspec = row ? q->w_spec : q->h_spec;
-        q->w = (int16_t) tree_measure(k, true, cw);
-        q->h = (int16_t) tree_measure(k, false, ch);
-        if (flow && mspec == TS_FILL) { grow++; q->flags |= TF_GROW; }
-        else fixed += row ? q->w : q->h;
-        track = LV_MAX(track, row ? q->h : q->w);
-    }
-    if (!flow) {   /* a box or a button: its children at its content's start, a button's centred */
-        for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
-            tree_node_t *q = &s_tree.n[k];
-            q->x = (int16_t) (cx + (r->kind == TK_BUTTON ? (cw - q->w) / 2 : 0));
-            q->y = (int16_t) (cy + (r->kind == TK_BUTTON ? (ch - q->h) / 2 : 0));
-            tree_layout(k);
-        }
-        return;
-    }
-    int32_t gaps = (n - 1) * r->gap, free = main_room - fixed - gaps, share = grow ? LV_MAX(free, 0) / grow : 0;
-    int32_t extent = fixed + gaps + (grow ? LV_MAX(free, 0) : 0);
-    if (grow) {   /* patch 0010: whole shares, the last takes what rounding left */
-        int32_t left = LV_MAX(free, 0), seen = 0;
-        for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
-            tree_node_t *q = &s_tree.n[k];
-            if (!(q->flags & TF_GROW)) continue;
-            int32_t s = ++seen == grow ? left : share;
-            left -= s;
-            if (row) q->w = (int16_t) s; else q->h = (int16_t) s;
-        }
-    }
-    int32_t start = row ? cx : cy, gap = r->gap;
-    int32_t place_gap = 0;
-    int32_t ms = row ? cx : cy;
-    runs_place((lv_flex_align_t) r->justify, main_room, extent, n, &ms, &place_gap);
-    start = ms;
-    gap += place_gap;
-    bool unstated = r->align == 0xFF;
-    lv_flex_align_t cross = unstated ? LV_FLEX_ALIGN_CENTER : (lv_flex_align_t) r->align;
-    lv_flex_align_t track_place = unstated ? LV_FLEX_ALIGN_START : (lv_flex_align_t) r->align;
-    int32_t track_at = row ? cy : cx, track_gap = 0;
-    runs_place(track_place, cross_room, track, 1, &track_at, &track_gap);
-    if (r->flags & (row ? TF_SCROLL_X : TF_SCROLL_Y)) {
-        r->extent = (int16_t) extent;
-        start -= r->scroll;
-    }
-    int32_t at_main = start;
-    for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
-        tree_node_t *q = &s_tree.n[k];
-        int32_t size = row ? q->h : q->w, along = row ? q->w : q->h, place = track_at;
-        if (cross == LV_FLEX_ALIGN_CENTER) place += (((track + 1) & ~1) - size) / 2;   /* lv_flex.c's even track */
-        else if (cross == LV_FLEX_ALIGN_END) place += track - size;
-        if (row) { q->x = (int16_t) at_main; q->y = (int16_t) place; }
-        else { q->y = (int16_t) at_main; q->x = (int16_t) place; }
-        at_main += along + gap;
-        tree_layout(k);
-    }
+    tree_flow_t f = tree_measure_kids(r);
+    if (tree_flows_along(r, f.row)) tree_place_flow(r, &f, tree_grow_shares(r, &f));
+    else tree_place_box(r, &f);
+    for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) tree_layout(k);
 }
 
 static void tree_layout_all(void)
@@ -578,6 +625,44 @@ static void tree_scroll_by(tree_node_t *r, int32_t delta)
     tree_invalidate(r, 0);
 }
 
+static void tree_on_press(ctx_t *c, lv_point_t p)
+{
+    s_tree.press = (int16_t) tree_hit(0, p, false);
+    s_tree.scroller = (int16_t) tree_hit(0, p, true);
+    s_tree.down = s_tree.last = p;
+    s_tree.dragging = false;
+    if (s_tree.press >= 0 && s_tree.n[s_tree.press].kind == TK_SLIDER) tree_slide(c, &s_tree.n[s_tree.press], p.x, true);
+}
+
+/* A slider follows the finger; past the 2 mm slop a scroller does. */
+static void tree_on_move(ctx_t *c, tree_node_t *pressed, lv_point_t p)
+{
+    if (pressed && pressed->kind == TK_SLIDER) {
+        if (p.x != s_tree.last.x) tree_slide(c, pressed, p.x, true);
+    } else if (s_tree.scroller >= 0) {
+        if (!s_tree.dragging && LV_ABS(p.x - s_tree.down.x) >= tree_slop()) {
+            s_tree.dragging = true;
+            s_tree.last = s_tree.down;
+        }
+        if (s_tree.dragging) tree_scroll_by(&s_tree.n[s_tree.scroller], p.x - s_tree.last.x);
+    }
+    s_tree.last = p;
+}
+
+/* A lift that was no drag: a slider lands on its step, a button inside its box fires its `set`. */
+static void tree_on_release(ctx_t *c, tree_node_t *pressed, lv_point_t p)
+{
+    if (pressed->kind == TK_SLIDER) {
+        tree_slide(c, pressed, p.x, false);
+        return;
+    }
+    lv_area_t box;
+    tree_area(pressed, &box);
+    if (!(pressed->flags & TF_TAP) || !lv_area_is_point_on(&box, &p, 0)) return;
+    lumiv_t set = lumiv_get(lumiv_get(P(c, lumiv_at_scope(s_doc_owned, pressed->node, pressed->scope), LUMIK_ON), LUMIK_TAP), LUMIK_SET);
+    if (lumiv_ok(set)) set_write(set.h, set.s);
+}
+
 static void tree_press_cb(lv_event_t *e)
 {
     if (!tree_active() || !s_doc_owned) return;
@@ -585,37 +670,10 @@ static void tree_press_cb(lv_event_t *e)
     lv_point_t p;
     lv_indev_get_point(lv_indev_active(), &p);
     ctx_t c = tree_ctx();
-    if (code == LV_EVENT_PRESSED) {
-        s_tree.press = (int16_t) tree_hit(0, p, false);
-        s_tree.scroller = (int16_t) tree_hit(0, p, true);
-        s_tree.down = s_tree.last = p;
-        s_tree.dragging = false;
-        if (s_tree.press >= 0 && s_tree.n[s_tree.press].kind == TK_SLIDER) tree_slide(&c, &s_tree.n[s_tree.press], p.x, true);
-        return;
-    }
     tree_node_t *pressed = s_tree.press >= 0 ? &s_tree.n[s_tree.press] : NULL;
-    if (code == LV_EVENT_PRESSING) {
-        if (pressed && pressed->kind == TK_SLIDER) {
-            if (p.x != s_tree.last.x) tree_slide(&c, pressed, p.x, true);
-        } else if (s_tree.scroller >= 0) {
-            if (!s_tree.dragging && LV_ABS(p.x - s_tree.down.x) >= tree_slop()) {
-                s_tree.dragging = true;
-                s_tree.last = s_tree.down;
-            }
-            if (s_tree.dragging) tree_scroll_by(&s_tree.n[s_tree.scroller], p.x - s_tree.last.x);
-        }
-        s_tree.last = p;
-        return;
-    }
-    if (code == LV_EVENT_RELEASED && pressed && !s_tree.dragging) {
-        if (pressed->kind == TK_SLIDER) tree_slide(&c, pressed, p.x, false);
-        else if (pressed->flags & TF_TAP) {
-            lv_area_t box;
-            tree_area(pressed, &box);
-            lumiv_t set = lumiv_get(lumiv_get(P(&c, lumiv_at_scope(s_doc_owned, pressed->node, pressed->scope), LUMIK_ON), LUMIK_TAP), LUMIK_SET);
-            if (lv_area_is_point_on(&box, &p, 0) && lumiv_ok(set)) set_write(set.h, set.s);
-        }
-    }
+    if (code == LV_EVENT_PRESSED) tree_on_press(&c, p);
+    else if (code == LV_EVENT_PRESSING) tree_on_move(&c, pressed, p);
+    else if (code == LV_EVENT_RELEASED && pressed && !s_tree.dragging) tree_on_release(&c, pressed, p);
     if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) s_tree.press = s_tree.scroller = -1;
 }
 
@@ -649,7 +707,7 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
     s_tree.font = lv_obj_get_style_text_font(parent, LV_PART_MAIN);
     s_tree.color = lv_obj_get_style_text_color(parent, LV_PART_MAIN);
     if (tree_add(c, root, TREE_NONE, -1) < 0) {
-        LUMILOG(W, 5, "tree POC: a kind it does not draw, or more than %u nodes", TREE_MAX);
+        LUMILOG(W, 192, "tree POC: a kind it does not draw, or more than %u nodes", TREE_MAX);
         tree_free();
         return NULL;
     }
@@ -689,6 +747,12 @@ static void tree_relayout(void)
     free(was);
 }
 
+/* render_tree()'s choice: the records for a screen document that asks for them, else NULL and the objects. */
+static lv_obj_t *tree_or_objects(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t root, bool record)
+{
+    return lumiv_ok(root) && record && tree_wanted(doc) ? tree_build(c, parent, root) : NULL;
+}
+
 /* Every record that reads the state, read again; what moved repaints, a size that moved lays the tree out again. */
 static void tree_patch(lumiv_t state)
 {
@@ -721,8 +785,11 @@ static void tree_patch(lumiv_t state)
 
 #else
 static bool tree_active(void) { return false; }
-static bool tree_wanted(lumiv_t doc) { (void) doc; return false; }
-static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root) { (void) c; (void) parent; (void) root; return NULL; }
+static lv_obj_t *tree_or_objects(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t root, bool record)
+{
+    (void) c; (void) parent; (void) doc; (void) root; (void) record;
+    return NULL;
+}
 static void tree_patch(lumiv_t state) { (void) state; }
 static void tree_free(void) {}
 #endif

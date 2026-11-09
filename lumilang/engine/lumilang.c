@@ -479,8 +479,7 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     lumiv_t root = lumiv_get(doc, LUMIK_ROOT);
     s_ease_mode = record ? EASE_TRACK : EASE_OFF;
     focus_begin(parent, p->doc_fingerprint, record);   /* @req HW-33 */
-    lv_obj_t *built = NULL;
-    if (lumiv_ok(root) && record && tree_wanted(doc)) built = tree_build(&c, parent, root);   /* POC: no lv_obj per node */
+    lv_obj_t *built = tree_or_objects(&c, parent, doc, root, record);   /* POC: no lv_obj per node */
     if (!built && lumiv_ok(root)) built = build(&c, parent, root, FLOW_NONE);
     s_ease_mode = EASE_READ;
     if (record) trig_end();
