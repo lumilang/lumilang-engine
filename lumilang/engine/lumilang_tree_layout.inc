@@ -36,19 +36,110 @@ static int32_t tree_spec_px(int16_t spec, int32_t room)
     return -1;
 }
 
+/* Whether `r` lays its children out along this axis, and its padding across it. */
+static bool tree_flows_along(const tree_node_t *r, bool horizontal) { return (r->kind == TK_ROW) == horizontal && (r->kind == TK_ROW || r->kind == TK_COL); }
+
+/* What a side takes off the content box: the padding and the border, as LVGL's space of a side. */
+static int32_t tree_inset(const tree_node_t *r, int side) { return r->pad[side] + (r->lay ? s_tree.lay[r->lay - 1].border : 0); }
+static int32_t tree_pad_sum(const tree_node_t *r, bool horizontal) { return horizontal ? tree_inset(r, 1) + tree_inset(r, 3) : tree_inset(r, 0) + tree_inset(r, 2); }
+
+/* Whether a label's width is its text's: stated as content and given by no flow's share or grid's cell (the text
+ * object's LV_SIZE_CONTENT with no w_layout). */
+static bool tree_text_hugs(const tree_node_t *r)
+{
+    const tree_node_t *parent = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent];
+    bool shares = parent && ((tree_flows_along(parent, true) && r->grow) || tree_stretched(r, true));
+    return r->w_spec == TS_HUG && !shares;
+}
+
+/* text_attributes() on a label's record: a text as wide as itself with no maximum never wraps, a clip never does,
+ * anything else wraps at `max_width`. */
+static void tree_label_attributes(const tree_node_t *r, lv_text_attributes_t *attributes, int32_t max_width)
+{
+    *attributes = (lv_text_attributes_t) { 0 };
+    attributes->max_width = max_width;
+    if (tree_text_hugs(r) && r->max_w == INT16_MAX) attributes->text_flags = LV_TEXT_FLAG_FIT;
+    if (tree_text_mode(r) == LUMIVV_CLIP) attributes->text_flags |= LV_TEXT_FLAG_EXPAND;
+}
+
+/* Whether a label's height is measured at its box's width. Not where it is as wide as its text, and not in a cell the
+ * grid stretches both ways: that one keeps its first height, taken before the grid gave it a width (lv_obj_refr_size
+ * leaves a box alone that a layout sized on both axes). */
+static bool tree_wraps_at_box(const tree_node_t *r)
+{
+    return !tree_text_hugs(r) && !(tree_stretched(r, true) && tree_stretched(r, false));
+}
+
+/* A label's height, text_self_size(): one line; with more allowed, its text wrapped at the width the last layout gave
+ * its box (at no width before the first, at its maximum where it hugs), no higher than its lines. */
+/* @cost O(bytes + depth) per call; as tree_text_size */
+static int32_t tree_label_height(const tree_node_t *r)
+{
+    const lv_font_t *font = tree_font(r);
+    int32_t line = lv_font_get_line_height(font), lines = tree_text_lines(r);
+    if (lines == 1) return line;
+    int32_t given = !tree_wraps_at_box(r) || s_tree.lay[r->lay - 1].wrap_w <= 0 ? LV_COORD_MAX : s_tree.lay[r->lay - 1].wrap_w;
+    lv_text_attributes_t attributes;
+    tree_label_attributes(r, &attributes, LV_MIN(given, r->max_w == INT16_MAX ? LV_COORD_MAX : r->max_w));
+    lv_point_t size;
+    lv_text_get_size_attributes(&size, r->text, font, &attributes);
+    return lines ? LV_MIN(size.y, lines * line) : size.y;
+}
+
 /* @cost O(bytes + depth) per call; as tree_text_size */
 static int32_t tree_text_extent(const tree_node_t *r, bool horizontal)
 {
     if (!r->text || (r->kind != TK_LABEL && r->kind != TK_BUTTON)) return 0;
+    if (r->kind == TK_LABEL && !horizontal) return tree_label_height(r);
     lv_point_t size = tree_text_size(r);
     return horizontal ? size.x : size.y;
 }
 
-/* Whether `r` lays its children out along this axis, and its padding across it. */
-static bool tree_flows_along(const tree_node_t *r, bool horizontal) { return (r->kind == TK_ROW) == horizontal && (r->kind == TK_ROW || r->kind == TK_COL); }
-/* What a side takes off the content box: the padding and the border, as LVGL's space of a side. */
-static int32_t tree_inset(const tree_node_t *r, int side) { return r->pad[side] + (r->lay ? s_tree.lay[r->lay - 1].border : 0); }
-static int32_t tree_pad_sum(const tree_node_t *r, bool horizontal) { return horizontal ? tree_inset(r, 1) + tree_inset(r, 3) : tree_inset(r, 0) + tree_inset(r, 2); }
+/* Whether a wrapped label's width moved in this layout: the heights measured above it read the width before. */
+static bool s_tree_wrap_moved;
+
+/* The content width a label of more than one line was given, kept for the next measure of its height. */
+static void tree_wrap_keep(const tree_node_t *r)
+{
+    if (r->kind != TK_LABEL || tree_text_lines(r) == 1 || !tree_wraps_at_box(r)) return;
+    int32_t width = r->w - tree_pad_sum(r, true);
+    if (s_tree.lay[r->lay - 1].wrap_w == width) return;
+    s_tree.lay[r->lay - 1].wrap_w = (int16_t) width;
+    s_tree_wrap_moved = true;
+}
+
+/* A label's text as text_draw() draws it: wrapped at its box unless it never wraps, "..." where an ellipsis text is
+ * taller than its box (text_dots_in()), clipped at the box's foot, on every side for a clip; the box is the record's
+ * inside its padding and border. False: `r` is no label and the caller draws its text. */
+/* @cost O(bytes) per draw; bytes = the text, measured where it can wrap or clip and, where it is cut, read by text_dots_in */
+static bool tree_draw_label(lv_layer_t *layer, const tree_node_t *r, lv_draw_label_dsc_t *label, const lv_area_t *outer)
+{
+    if (r->kind != TK_LABEL) return false;
+    lv_area_t content = { outer->x1 + tree_inset(r, 3), outer->y1 + tree_inset(r, 0), outer->x2 - tree_inset(r, 1), outer->y2 - tree_inset(r, 2) };
+    const lv_area_t *box = &content;
+    lv_area_t clip;
+    if (!lv_area_intersect(&clip, box, &layer->_clip_area)) return true;
+    int mode = tree_text_mode(r);
+    int32_t width = lv_area_get_width(box), height = lv_area_get_height(box);
+    lv_text_attributes_t attributes;
+    tree_label_attributes(r, &attributes, width);
+    label->flag = attributes.text_flags;
+    bool one_line = (attributes.text_flags & LV_TEXT_FLAG_FIT) && !strchr(r->text, '\n');   /* never cut: not measured */
+    if (mode != LUMIVV_WRAP && !one_line) lv_text_get_size_attributes(&label->text_size, r->text, label->font, &attributes);
+    if (mode == LUMIVV_ELLIPSIS && !one_line && !text_whole(r->text, label->font, height, label->text_size)) {
+        lv_text_align_t align = label->align == LV_TEXT_ALIGN_AUTO ? LV_TEXT_ALIGN_LEFT : label->align;
+        text_box_t text_box = { r->text, label->font, width, height, align };
+        label->text = text_cut(r->text, text_dots_in(&text_box, &attributes, (lv_point_t) { r->pad[3], r->pad[0] }));
+        label->text_static = 0;
+        label->text_local = 1;   /* the draw task outlives the next cut text */
+    }
+    const lv_area_t clip_was = layer->_clip_area;
+    if (mode == LUMIVV_CLIP) layer->_clip_area = clip;
+    else layer->_clip_area.y2 = clip.y2;
+    lv_draw_label(layer, label, box);
+    layer->_clip_area = clip_was;
+    return true;
+}
 static bool tree_flexible(int16_t spec) { return spec == TS_FILL || spec <= TS_PCT; }
 static bool tree_shown(const tree_node_t *r) { return !(r->flags & TF_HIDDEN); }
 
@@ -224,7 +315,7 @@ static int32_t tree_grid_content(uint16_t at, bool horizontal)
 static int32_t tree_content(uint16_t at, bool horizontal)
 {
     const tree_node_t *r = &s_tree.n[at];
-    if (r->kind == TK_LABEL) return tree_text_extent(r, horizontal);
+    if (r->kind == TK_LABEL) return tree_text_extent(r, horizontal) + tree_pad_sum(r, horizontal);
     if (tree_grid(r)) return tree_grid_content(at, horizontal) + tree_pad_sum(r, horizontal);
     if ((r->flags & TF_WRAP) && !tree_flows_along(r, horizontal)) {
         int32_t tracks = tree_measure_tracks(at, horizontal);
@@ -512,6 +603,7 @@ static void tree_place_flow(tree_node_t *r, const tree_flow_t *f)
 static void tree_layout(uint16_t at)
 {
     tree_node_t *r = &s_tree.n[at];
+    tree_wrap_keep(r);
     if (r->first == TREE_NONE) return;
     tree_flow_t f = tree_measure_kids(r);
     if (tree_grid(r)) tree_place_grid(r, &f);
@@ -522,7 +614,7 @@ static void tree_layout(uint16_t at)
 }
 
 /* @cost O(nodes x depth) per layout; as tree_layout and tree_measure */
-static void tree_layout_all(void)
+static void tree_layout_pass(void)
 {
     tree_node_t *root = &s_tree.n[0];
     int32_t screen_w = lv_display_get_horizontal_resolution(NULL), screen_h = lv_display_get_vertical_resolution(NULL) - s_bar_inset;
@@ -532,6 +624,16 @@ static void tree_layout_all(void)
     root->h = (int16_t) tree_measure(0, false, screen_h);
     if (tree_floats(root)) tree_at_place(root, &(tree_flow_t) { .cw = screen_w, .ch = screen_h });   /* a root's box is the screen */
     tree_layout(0);
+}
+
+/* Every box worked out; once more where a wrapped label's width moved, since a height above it was measured from the
+ * width before (LVGL lays out again the same way). A width that follows from such a height is not followed further. */
+/* @cost O(nodes x depth) per layout; as tree_layout_pass, twice at most */
+static void tree_layout_all(void)
+{
+    s_tree_wrap_moved = false;
+    tree_layout_pass();
+    if (s_tree_wrap_moved) tree_layout_pass();
 }
 
 static void tree_area(const tree_node_t *r, lv_area_t *a)

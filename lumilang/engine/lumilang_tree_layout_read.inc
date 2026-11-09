@@ -1,6 +1,6 @@
 /* POC, not for merge. The record path, what layout reads off a node beyond its sizes: `at`, a written percent's
- * hundredths, a border's inset, a label's alignment and reserved width, a grid's columns and a child's cell, kept in a
- * block beside the records that state one. Included by lumilang_tree.inc ahead of the build. */
+ * hundredths, a border's inset, a label's alignment, lines, overflow and reserved width, a grid's columns and a
+ * child's cell, kept in a block beside the records that state one. Included by lumilang_tree.inc ahead of the build. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -8,6 +8,7 @@
 /* ------------------------------------------------------------------------------------------- what layout reads -- */
 
 enum { TL_AT = 1, TL_AT_READS = 2, TL_ROWS_CONTENT = 4 };
+#define TREE_LINES_ANY 0xFF   /* a wrapping label with no `max-lines` */
 _Static_assert(LV_GRID_ALIGN_STRETCH <= 3 && LV_GRID_ALIGN_END <= 3, "a cell's alignment is held in two bits");
 
 /* What only some records state: one block each, by tree_node_t.lay - 1. */
@@ -20,6 +21,9 @@ typedef struct tree_lay {
     uint8_t columns;      /* a grid's column count, 1..LUMILANG_GRID_MAX_COLS; 0: not a grid */
     uint8_t place;        /* a grid's `justify` and `align` as its children's alignment in a cell: x | y << 2 */
     uint8_t cell;         /* a grid child's span, and its alignment in the cell: x << 4 | y << 6 */
+    uint8_t lines;        /* the most lines a label shows; 0: one; TREE_LINES_ANY: as many as its text wraps to */
+    uint8_t overflow;     /* a label's LUMIVV_CLIP or LUMIVV_WRAP; 0: an ellipsis */
+    int16_t wrap_w;       /* the width the last layout gave a label of more than one line; 0: none yet */
 } tree_lay_t;
 
 static const tree_lay_t *tree_lay(const tree_node_t *r) { return r->lay ? &s_tree.lay[r->lay - 1] : NULL; }
@@ -98,12 +102,12 @@ static bool tree_percent_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     return true;
 }
 
-/* `border-width` on a container, which insets its content, and `text-align` on a label, which places its text in a
- * box wider than it. False: no room for its block. */
+/* `border-width`, which insets a record's content, and `text-align` on a label, which places its text in a box
+ * wider than it. False: no room for its block. */
 /* @cost O(classes) per node; as tree_length */
 static bool tree_box_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
-    int32_t border = r->kind == TK_LABEL ? 0 : tree_length(c, node, LUMIK_BORDER_WIDTH);
+    int32_t border = tree_length(c, node, LUMIK_BORDER_WIDTH);
     lumiv_t align = r->kind == TK_LABEL ? P(c, node, LUMIK_TEXT_ALIGN) : lumiv_none();
     if (border <= 0 && !lumiv_is_str(align)) return true;
     tree_lay_t *lay = tree_lay_make(r);
@@ -115,15 +119,41 @@ static bool tree_box_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 
 static lv_text_align_t tree_text_align(const tree_node_t *r) { return r->lay ? (lv_text_align_t) s_tree.lay[r->lay - 1].text_align : LV_TEXT_ALIGN_AUTO; }
 
+/* `max-lines` and `text-overflow` on a label, build_label_text()'s reading by its label_lines_of() and
+ * label_mode_of(); one line with an ellipsis, the default, needs no block. False: no room for its block. */
+static bool tree_overflow_read(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    if (r->kind != TK_LABEL) return true;
+    lumiv_t overflow = P(c, node, LUMIK_TEXT_OVERFLOW), max_lines = P(c, node, LUMIK_MAX_LINES);
+    if (!lumiv_ok(overflow) && !lumiv_ok(max_lines)) return true;
+    int lines = label_lines_of(max_lines), mode = label_mode_of(overflow, lines);
+    if (lines <= 1 && mode == LUMIVV_ELLIPSIS) return true;
+    tree_lay_t *lay = tree_lay_make(r);
+    if (!lay) return false;
+    lay->overflow = (uint8_t) (mode == LUMIVV_ELLIPSIS ? 0 : mode);
+    lay->lines = (uint8_t) (lines > 1 ? lines : lines == 0 && mode == LUMIVV_WRAP ? TREE_LINES_ANY : 0);
+    return true;
+}
+
+/* A label's overflow as the objects' text holds it, and the most lines it shows (label_max_lines()'s height in
+ * lines); 0 lines: no bound. */
+static int tree_text_mode(const tree_node_t *r) { return r->lay && s_tree.lay[r->lay - 1].overflow ? s_tree.lay[r->lay - 1].overflow : (int) LUMIVV_ELLIPSIS; }
+static int tree_text_lines(const tree_node_t *r)
+{
+    int lines = r->lay ? s_tree.lay[r->lay - 1].lines : 0;
+    return lines == TREE_LINES_ANY ? 0 : LV_MAX(lines, 1);
+}
+
 /* A label's `reserve`, else the wider end of a number bound with `min` and `max`: the width it keeps at every value,
- * its minimum as label_reserve() sets it, measured by the same reserve_width(). */
+ * its minimum as label_reserve() sets it, padding and border included, measured by the same reserve_width(). */
 /* @cost O(depth) per node; as reserve_width and tree_font */
 static void tree_reserve_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     if (r->kind != TK_LABEL) return;
     char scratch[LUMILANG_TEXT_MAX];
     int32_t width = reserve_width(c, node, P(c, node, LUMIK_TEXT), tree_font(r), 0, scratch, sizeof scratch);
-    if (width >= 0) r->min_w = (int16_t) tree_clamp(0, width, INT16_MAX);
+    int32_t chrome = r->pad[1] + r->pad[3] + 2 * (r->lay ? s_tree.lay[r->lay - 1].border : 0);
+    if (width >= 0) r->min_w = (int16_t) tree_clamp(0, width + chrome, INT16_MAX);
 }
 
 static flow_t tree_flow_of(int kind) { return kind == TK_ROW ? FLOW_ROW : kind == TK_COL ? FLOW_COL : FLOW_NONE; }
@@ -192,9 +222,10 @@ static bool tree_grid_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
 /* @cost O(children x (texts + instr)) per node; as tree_at_read and tree_grid_read */
 static bool tree_layout_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
 {
+    if (!tree_box_read(c, r, node)) return false;
     tree_reserve_read(c, r, node);
-    return tree_at_read(c, r, node, pkind) && tree_percent_read(c, r, node) && tree_box_read(c, r, node)
-        && tree_cell_read(c, r, node, pkind) && tree_grid_read(c, r, node, pkind);
+    return tree_at_read(c, r, node, pkind) && tree_percent_read(c, r, node)
+        && tree_overflow_read(c, r, node) && tree_cell_read(c, r, node, pkind) && tree_grid_read(c, r, node, pkind);
 }
 
 /* A state change on a record whose layout reads state: an `at` read again. True when it moved, and the tree is laid

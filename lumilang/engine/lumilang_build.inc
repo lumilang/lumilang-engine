@@ -1198,6 +1198,13 @@ static void label_reserve(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t txt, char
     if (width >= 0) lv_obj_set_style_min_width(o, width + label_chrome(o, true), LV_PART_MAIN);
 }
 
+/* A label's overflow: as written, else a wrap for more than one line and an ellipsis for one. */
+static int label_mode_of(lumiv_t overflow, int lines)
+{
+    int mode = lumiv_is_str(overflow) ? lumiv_vocab(overflow) : (lines > 1 ? (int) LUMIVV_WRAP : (int) LUMIVV_ELLIPSIS);
+    return mode == LUMIVV_CLIP || mode == LUMIVV_WRAP ? mode : LUMIVV_ELLIPSIS;
+}
+
 /* @cost O(1) per node; bounded: a node's keys */
 static void build_label_text(ctx_t *context, lv_obj_t *label, lumiv_t node, lumiv_t text, const char *shown, bool patched)
 {
@@ -1211,10 +1218,8 @@ static void build_label_text(ctx_t *context, lv_obj_t *label, lumiv_t node, lumi
      * no line count: DOTS truncates to the height the object has, so a
      * max height of N lines is exactly "N lines, then dots". */
     lumiv_t overflow = P(context, node, LUMIK_TEXT_OVERFLOW), max_lines = P(context, node, LUMIK_MAX_LINES);
-    int lines = label_lines_of(max_lines);
-    int mode = lumiv_is_str(overflow) ? lumiv_vocab(overflow)
-             : (lines > 1 ? (int) LUMIVV_WRAP : (int) LUMIVV_ELLIPSIS);
-    text_mode_set(label, mode == LUMIVV_CLIP || mode == LUMIVV_WRAP ? mode : LUMIVV_ELLIPSIS);
+    int lines = label_lines_of(max_lines), mode = label_mode_of(overflow, lines);
+    text_mode_set(label, mode);
     if (lines > 0 || mode != LUMIVV_WRAP) label_max_lines(label, lines > 0 ? lines : 1);
     lumiv_t text_alignment = P(context, node, LUMIK_TEXT_ALIGN);
     if (lumiv_is_str(text_alignment)) lv_obj_set_style_text_align(label, text_align_of(text_alignment), LV_PART_MAIN);
