@@ -243,6 +243,14 @@ def renderer_table(src, name):
     return spell(ids)
 
 
+def check_lowered(node, reads, fail):
+    """The keys lumilanglib lowers: the schema takes them and the renderer never reads them, both ways."""
+    for k in sorted(LOWERED & reads):
+        fail(f"lumilang.c reads '{k}' now: drop it from lumilang/test_lumilang.py LOWERED")
+    for k in sorted(LOWERED - node):
+        fail(f"'{k}' in lumilang/test_lumilang.py LOWERED is no node property the schema takes: drop it")
+
+
 def test_schema_matches_renderer(fail):
     src, defs = lumilang_src_and_schema()
     node = node_property_union(defs)
@@ -253,8 +261,7 @@ def test_schema_matches_renderer(fail):
     for k in sorted(node - reads - set(PENDING) - LOWERED):
         fail(f"schema accepts node property '{k}' and lumilang.c never reads it "
              f"- the `wrap` failure again")
-    for k in sorted(LOWERED & reads):
-        fail(f"lumilang.c reads '{k}' now: drop it from lumilang/test_lumilang.py LOWERED")
+    check_lowered(node, reads, fail)
     for k in sorted(set(PENDING) & reads):
         fail(f"lumilang.c reads '{k}' now: drop it from tools/kindkeys.py PENDING")
     for k in sorted(set(PENDING) - node):
