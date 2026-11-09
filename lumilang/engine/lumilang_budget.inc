@@ -743,16 +743,6 @@ static void part_radii(mask_radii_t *radii, lv_obj_t *widget, lv_part_t part, in
     radius_note(radii, outer - outline);
 }
 
-/* A scale's part: its two edges and, rounded, its ends. */
-/* @cost O(MASK_RADII) per call; three radius_note()s */
-static void arc_radii(mask_radii_t *radii, lv_obj_t *widget, lv_part_t part, int32_t radius)
-{
-    int32_t width = lv_obj_get_style_arc_width(widget, part);
-    radius_note(radii, radius);
-    radius_note(radii, radius - width);
-    if (lv_obj_get_style_arc_rounded(widget, part)) radius_note(radii, width / 2);
-}
-
 /* A shapes group's shown boxes, as shape_draw_box() draws them. */
 /* @cost O(shapes x MASK_RADII) per call; shapes <= LUMILANG_SHAPES_MAX (1024); bounded: MASK_RADII is 16 */
 static void shapes_radii(mask_radii_t *radii, const shapes_t *group)

@@ -82,11 +82,6 @@ __attribute__((noinline)) static double ease_name(uint16_t entry, int32_t inst, 
  * own early_apply); the loop a kind wraps on is data, not a second copy of
  * the wrap. Three copies of this once disagreed - UI-30's needle shipped
  * without the wraparound UI-28's arc had. */
-static line_draw_t *entry_line(const lumip_entry_t *e)
-{
-    return e->kind == LUMIP_VALUE_LINE_FLOW ? line_draw_of(e->obj) : NULL;
-}
-
 static int32_t entry_loop(const lumip_entry_t *e, int32_t *min)
 {
     int32_t range = 0, m = 0;
