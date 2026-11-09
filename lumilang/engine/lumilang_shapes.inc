@@ -4002,7 +4002,7 @@ static bool line_template_apply(ctx_t *context, shapes_t *group, lumiv_t node, l
     memcpy(line_src(line), template->source, 2u * template->points * sizeof *template->source);
     for (uint8_t run = 0; run < template->runs; run++) {
         const line_pt_expr_t *dynamic = &template->run[run];
-        pt_expr_lookup_ctx_t lookup = { .axis = dynamic->coord, .tick = lv_tick_get(), .context = context };
+        pt_expr_lookup_ctx_t lookup = { .axis = dynamic->coord, .tick = lv_tick_get(), .context = context, .tx = &dynamic->compile->e };
         line_pt_put(line, dynamic->pt_idx, dynamic->coord, line_point_evaluate(&dynamic->compile->e, dynamic->pt_idx, template->points, &lookup));
         if (template->fixed >> run & 1u) continue;
         line->pt_expr[line->n_pt_expr++] = *dynamic;

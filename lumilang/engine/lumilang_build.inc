@@ -749,7 +749,7 @@ static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, uns
          * `progress` reference with no `period` sibling in scope at
          * author time, same as a `repeat`'s own missing `period`).
          * @req UI-44 */
-        pt_expr_lookup_ctx_t lc = { .axis = coord, .tick = lv_tick_get(), .context = c };
+        pt_expr_lookup_ctx_t lc = { .axis = coord, .tick = lv_tick_get(), .context = c, .tx = &entry->e };
         line_pt_put(ld, (uint8_t) seen, coord, line_point_evaluate(&entry->e, (int32_t) seen, (int32_t) n_expanded, &lc));
         next_dyn = line_pt_expr_store(ld, (uint8_t) seen, 1, coord, entry, 0, !c->shapes, n_dyn, next_dyn);
     }
@@ -776,8 +776,10 @@ static uint8_t line_pt_seed_repeat(ctx_t *c, line_draw_t *ld, lumiv_t rep, unsig
     for (unsigned k = 0; k < count; k++) {
         uint8_t idx = (uint8_t) (seen + k);
         lc.axis = 0;
+        lc.tx = ex ? &ex->e : NULL;
         line_pt_put(ld, idx, 0, ex ? line_point_evaluate(&ex->e, (int32_t) k, (int32_t) count, &lc) : 0.0f);
         lc.axis = 1;
+        lc.tx = ey ? &ey->e : NULL;
         line_pt_put(ld, idx, 1, ey ? line_point_evaluate(&ey->e, (int32_t) k, (int32_t) count, &lc) : 0.0f);
     }
     next_dyn = line_pt_expr_store(ld, (uint8_t) seen, (uint8_t) count, 0, ex, period_ms, !c->shapes, n_dyn, next_dyn);
