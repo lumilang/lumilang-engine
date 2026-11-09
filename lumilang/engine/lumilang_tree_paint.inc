@@ -1,0 +1,183 @@
+/* POC, not for merge. The record path, paint: a record and its subtree drawn into a layer (fill, text, picture,
+ * slider, scrollbar), the recolour and the grow a look lays on it, and the one object's draw event. Included by
+ * lumilang_tree.inc. */
+#ifndef LUMILANG_AMALGAMATION
+#error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
+#endif
+
+/* -------------------------------------------------------------------------------------------------------- paint -- */
+
+/* A recolour over a subtree, as a layer's recolor is: nothing at alpha 0. */
+typedef struct { lv_color_t color; lv_opa_t opa; } tree_recolor_t;
+
+static lv_color_t tree_recolored(lv_color_t c, tree_recolor_t rc)
+{
+    return rc.opa ? lv_color_mix(rc.color, c, rc.opa) : c;   /* normal_apply_layer_recolor() */
+}
+
+/* The darken a record's looks put over it and its children (a native button's press and disabled looks). */
+/* @cost O(tracks) per call; tracks <= TLP__N */
+static tree_recolor_t tlook_darken_of(const tree_node_t *r)
+{
+    tree_recolor_t rc = { lv_color_black(), 0 };
+    if (!r->look) return rc;
+    const tlook_t *l = s_tree.look[r->look - 1];
+    for (uint8_t i = 0; i < l->n_tracks; i++)
+        if (l->track[i].lp == TLP_DARKEN) { rc.color = l->track[i].drawn.color; rc.opa = (lv_opa_t) tree_clamp(0, l->track[i].drawn.num, 255); }
+    return rc;
+}
+
+/* @cost O(tracks) per call; tracks <= TLP__N */
+static int32_t tlook_grow_of(const tree_node_t *r)
+{
+    if (!r->look) return 0;
+    const tlook_t *l = s_tree.look[r->look - 1];
+    for (uint8_t i = 0; i < l->n_tracks; i++)
+        if (l->track[i].lp == TLP_GROW) return l->track[i].drawn.num;
+    return 0;
+}
+
+/* A child's recolour under its parent's: LVGL stacks a child layer's recolor over the parent's (lv_color_over32). */
+static tree_recolor_t tree_recolor_under(tree_recolor_t parent, tree_recolor_t own)
+{
+    if (!own.opa) return parent;
+    if (!parent.opa) return own;
+    lv_color32_t over = lv_color_over32(lv_color_to_32(parent.color, parent.opa), lv_color_to_32(own.color, own.opa));
+    return (tree_recolor_t) { lv_color_make(over.red, over.green, over.blue), over.alpha };
+}
+
+/* @cost O(bytes + depth) per draw; as tree_text_size */
+static void tree_draw_text(lv_layer_t *layer, const tree_node_t *r, const lv_area_t *box, bool centre, tree_recolor_t rc)
+{
+    if (!r->text || !r->text[0]) return;
+    lv_draw_label_dsc_t label;
+    lv_draw_label_dsc_init(&label);
+    label.base.layer = layer;
+    label.font = tree_font(r);
+    label.color = tree_recolored(r->color, rc);
+    label.text = r->text;
+    label.text_static = 1;
+    label.flag = LV_TEXT_FLAG_FIT;
+    lv_area_t at = *box;
+    if (centre) {
+        lv_point_t size = tree_text_size(r);
+        at.x1 = box->x1 + lv_area_get_width(box) / 2 - size.x / 2;   /* lv_obj_center()'s halves, each truncated */
+        at.y1 = box->y1 + lv_area_get_height(box) / 2 - size.y / 2;
+        at.x2 = at.x1 + size.x - 1;
+        at.y2 = at.y1 + size.y - 1;
+    }
+    lv_draw_label(layer, &label, &at);
+}
+
+static void tree_draw_slider(lv_layer_t *layer, const tree_node_t *r, ctx_t *c, const lv_area_t *box, tree_recolor_t rc)
+{
+    int32_t min, max, step;
+    tree_bind(c, lumiv_at_scope(c->doc, r->node, r->scope), &min, &max, &step);
+    int32_t total = (max - min) / step;
+    lv_draw_rect_dsc_t paint;
+    lv_draw_rect_dsc_init(&paint);
+    paint.bg_color = tree_recolored(token_by_id(LUMIVV_SURFACE_3), rc);
+    paint.radius = LV_RADIUS_CIRCLE;
+    lv_draw_rect(layer, &paint, box);
+    lv_area_t fill = *box;
+    fill.x2 = box->x1 + (int32_t) ((int64_t) lv_area_get_width(box) * LV_MAX(r->value, 0) / LV_MAX(total, 1)) - 1;
+    paint.bg_color = tree_recolored(token_by_id(LUMIVV_ACCENT), rc);
+    if (fill.x2 >= fill.x1) lv_draw_rect(layer, &paint, &fill);
+    int32_t size = lv_area_get_height(box), pad = LUMILANG_PX(lv_dpx(6));
+    lv_area_t knob = { fill.x2 - (size >> 1), box->y1, fill.x2 - (size >> 1) + size - 1, box->y2 };
+    lv_area_increase(&knob, pad, pad);
+    paint.bg_color = tree_recolored(token_by_id(LUMIVV_FG), rc);
+    lv_draw_rect(layer, &paint, &knob);
+}
+
+static void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *r)
+{
+    /* lv_obj_get_scrollbar_area() with the default theme's scrollbar (its pad 7 and width 5 at LV_DPI_DEF) */
+    int32_t content = r->extent + r->pad[1] + r->pad[3];
+    if (!(r->flags & TF_SCROLL_X) || content <= r->w) return;
+    int32_t space = LV_DPX_CALC(LV_DPI_DEF, 7), thick = LV_DPX_CALC(LV_DPI_DEF, 5);
+    int32_t len = LV_MIN(LV_MAX((int32_t) ((int64_t) (r->w - 2 * space) * r->w / content), LV_DPX(10)), r->w);
+    int32_t rem = r->w - 2 * space - len, right = content - r->w - r->scroll;
+    int32_t x = r->x + space + rem - (int32_t) ((int64_t) rem * right / (content - r->w));
+    lv_area_t a = { x, r->y + r->h - space - thick, x + len - 1, r->y + r->h - 1 - space };
+    lv_draw_rect_dsc_t paint;
+    lv_draw_rect_dsc_init(&paint);
+    paint.bg_color = token_by_id(LUMIVV_MUTED);
+    paint.bg_opa = lumilang_theme_inks_only() ? LV_OPA_COVER : LV_OPA_70;
+    paint.radius = LV_RADIUS_CIRCLE;
+    lv_draw_rect(layer, &paint, &a);
+}
+
+/* A record and its subtree into `layer`, clipped: its fill (grown by its press look), its text, icon or slider, its
+ * children, its scrollbar; a darken over all of it as LVGL's recolor layers it. */
+/* @cost O(nodes x tracks) per draw; nodes = the records whose box meets the clip, as tlook_darken_of */
+static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t *clip, tree_recolor_t rc)
+{
+    const tree_node_t *r = &s_tree.n[at];
+    if (!tree_shown(r)) return;
+    lv_area_t box, here;
+    tree_area(r, &box);
+    rc = tree_recolor_under(rc, tlook_darken_of(r));
+    int32_t grow = tlook_grow_of(r);
+    lv_area_t reach = box;
+    lv_area_increase(&reach, grow, grow);
+    if (r->kind == TK_SLIDER) lv_area_increase(&reach, LUMILANG_PX(lv_dpx(6)) + r->h / 2, LUMILANG_PX(lv_dpx(6)));
+    if (!lv_area_intersect(&here, &reach, clip)) return;
+    const lv_area_t clip_was = layer->_clip_area;
+    layer->_clip_area = here;
+    if (r->bg_opa > LV_OPA_MIN && r->kind != TK_LABEL) {
+        lv_draw_rect_dsc_t paint;
+        lv_draw_rect_dsc_init(&paint);
+        paint.bg_color = tree_recolored(r->bg, rc);
+        paint.bg_opa = r->bg_opa;
+        paint.radius = r->radius;
+        lv_area_t grown = box;
+        lv_area_increase(&grown, grow, grow);   /* transform_width/height: the fill grows, the children stay */
+        lv_draw_rect(layer, &paint, &grown);
+    }
+    if (r->kind == TK_LABEL) tree_draw_text(layer, r, &box, false, rc);
+    else if (r->kind == TK_BUTTON) tree_draw_text(layer, r, &box, true, rc);
+    else if (r->kind == TK_SLIDER) tree_draw_slider(layer, r, c, &box, rc);
+    else if (r->kind == TK_IMAGE && r->pic) {
+        lv_draw_image_dsc_t image;
+        lv_draw_image_dsc_init(&image);
+        image.base.layer = layer;
+        image.src = r->pic;
+        int32_t iw = r->pic->header.w, ih = r->pic->header.h;
+        int32_t scale = LV_MIN(r->w * LV_SCALE_NONE / LV_MAX(iw, 1), r->h * LV_SCALE_NONE / LV_MAX(ih, 1));
+        image.scale_x = image.scale_y = scale;
+        image.pivot.x = iw / 2;
+        image.pivot.y = ih / 2;
+        image.recolor = tree_recolored(r->color, rc);
+        image.antialias = PICTURE_ANTIALIAS;
+        lv_area_set(&image.image_area, r->x + (r->w - iw) / 2, r->y + (r->h - ih) / 2, r->x + (r->w - iw) / 2 + iw - 1,
+                    r->y + (r->h - ih) / 2 + ih - 1);   /* centred, scaled about its centre */
+        lv_draw_image(layer, &image, &image.image_area);
+    }
+    if (tree_container(r)) {
+        lv_area_t kids;
+        if (lv_area_intersect(&kids, &box, clip))
+            for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) tree_draw(layer, c, k, &kids, rc);
+        layer->_clip_area = here;
+        tree_draw_scrollbar(layer, r);
+    }
+    layer->_clip_area = clip_was;
+}
+
+static lumilang_report_t s_tree_rep;
+
+static ctx_t tree_ctx(void)
+{
+    return (ctx_t) { .doc = s_doc_owned, .scopes = s_scopes_owned, .styles = lumiv_get(lumiv_of(s_doc_owned, luminode_root(s_doc_owned)), LUMIK_CLASSES),
+                     .state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none(), .rep = &s_tree_rep };
+}
+
+/* The screen's DRAW_MAIN: LVGL's refresh walking the one object, when this file does not own the refresh. */
+/* @cost O(nodes x tracks) per draw event; as tree_draw */
+static void tree_draw_cb(lv_event_t *e)
+{
+    if (!tree_active() || !s_doc_owned) return;
+    lv_layer_t *layer = lv_event_get_layer(e);
+    ctx_t c = tree_ctx();
+    tree_draw(layer, &c, 0, &layer->_clip_area, (tree_recolor_t) { lv_color_black(), 0 });
+}

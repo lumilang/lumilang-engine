@@ -1,0 +1,169 @@
+/* POC, not for merge. The record path, building: a node's kind (the kind table), picture, bounds, sizes and spacing
+ * read into one record, and a subtree's records added. Included by lumilang_tree.inc. */
+#ifndef LUMILANG_AMALGAMATION
+#error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
+#endif
+
+/* ----------------------------------------------------------------------------------------------------- building -- */
+
+static int tree_kind(int t)
+{
+    switch (t) {
+    case LUMIVV_ROW: return TK_ROW;
+    case LUMIVV_COL: return TK_COL;
+    case LUMIVV_BOX: return TK_BOX;
+    case LUMIVV_SPACER: return TK_SPACER;
+    case LUMIVV_LABEL: return TK_LABEL;
+    case LUMIVV_BUTTON: return TK_BUTTON;
+    case LUMIVV_IMAGE: return TK_IMAGE;
+    case LUMIVV_SLIDER: return TK_SLIDER;
+    default: return -1;
+    }
+}
+
+static bool tree_container(const tree_node_t *r) { return r->kind <= TK_SPACER || r->kind == TK_BUTTON; }
+static bool tree_takes_press(const tree_node_t *r) { return (r->flags & (TF_TAP | TF_HOLD)) || r->kind == TK_SLIDER; }
+
+/* @cost O(len) per node; len <= LUMILANG_TEXT_MAX, the source read (image_src) */
+static void tree_image(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    char line[LUMILANG_TEXT_MAX];
+    const char *s;
+    unsigned len;
+    lumiv_t v = image_src(c, P(c, node, LUMIK_SRC), line, sizeof line, &s, &len);
+    (void) v;
+    lumilang_icon_t held = 0;
+    r->pic = s ? image_icon(s, len, &held) : NULL;
+    if (held && s_tree_n_icons < (int) (sizeof s_tree_icons / sizeof s_tree_icons[0])) s_tree_icons[s_tree_n_icons++] = held;
+    else if (held) {   /* no room to hold it: drawn as nothing rather than from a released icon */
+        icon_release(held);
+        r->pic = NULL;
+        LUMILOG(W, 195, "tree POC: more than %d held icons; '%.*s' not drawn", (int) (sizeof s_tree_icons / sizeof s_tree_icons[0]),
+             (int) len, s);
+    }
+    lumiv_t tint = P(c, node, LUMIK_TINT);
+    r->color = lumiv_ok(tint) ? token_of(tint) : token_by_id(LUMIVV_FG);
+    if (r->w_spec == TS_HUG) r->w_spec = (int16_t) LUMILANG_PX(r->pic ? PIC_SIDE(r->pic, w) : IMAGE_SIDE);
+    if (r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(r->pic ? PIC_SIDE(r->pic, h) : IMAGE_SIDE);
+}
+
+/* A stated bound on a size, else `dflt`, held to int16. */
+static int16_t tree_bound(lumiv_t v, int32_t dflt)
+{
+    int32_t px = lumiv_ok(v) ? size_of(v, dflt) : dflt;
+    return (int16_t) tree_clamp(0, px, INT16_MAX);
+}
+
+/* `min_*` and `max_*`: a floor and a ceiling on a worked-out size. */
+static void tree_bounds(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    r->min_w = tree_bound(P(c, node, LUMIK_MIN_WIDTH), 0);
+    r->min_h = tree_bound(P(c, node, LUMIK_MIN_HEIGHT), 0);
+    r->max_w = tree_bound(P(c, node, LUMIK_MAX_WIDTH), INT16_MAX);
+    r->max_h = tree_bound(P(c, node, LUMIK_MAX_HEIGHT), INT16_MAX);
+}
+
+/* `grow` as a flex weight along the parent's flow; `fill` along it is a weight of 1, as is a spacer's. */
+static void tree_grow(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
+{
+    lumiv_t grow = P(c, node, LUMIK_GROW);
+    bool fills = (pkind == TK_ROW ? r->w_spec : r->h_spec) == TS_FILL;
+    int32_t weight = lumiv_ok(grow) ? lumiv_int(grow, 0) : fills;
+    r->grow = (uint8_t) tree_clamp(0, weight, 255);
+    if (r->kind == TK_SPACER && fills) r->grow = 1;
+}
+
+/* Its sizes as stated, else the defaults: a container stretches across its parent's flow, the rest hugs, a spacer
+ * fills along it, a slider is 14 px high; `min_*`/`max_*` bound a worked-out size; `grow` is a flex weight, `fill`
+ * along the flow is a weight of 1; `wrap` breaks a row or col into tracks. */
+static void tree_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind, bool root)
+{
+    bool box = r->kind <= TK_COL;
+    int16_t cross = box ? TS_FILL : TS_HUG, other = root ? TS_FILL : TS_HUG;
+    r->w_spec = tree_size_spec(P(c, node, LUMIK_WIDTH), pkind == TK_COL ? cross : other);
+    r->h_spec = tree_size_spec(P(c, node, LUMIK_HEIGHT), pkind == TK_ROW ? cross : other);
+    if (r->kind == TK_SPACER) {   /* spacer_defaults(): 1 px where no size is stated, growing along the flow */
+        if (!lumiv_ok(P(c, node, LUMIK_WIDTH))) r->w_spec = pkind == TK_ROW ? TS_FILL : (int16_t) LUMILANG_PX(1);
+        if (!lumiv_ok(P(c, node, LUMIK_HEIGHT))) r->h_spec = pkind == TK_COL ? TS_FILL : (int16_t) LUMILANG_PX(1);
+    }
+    if (r->kind == TK_SLIDER && r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(14);
+    tree_bounds(c, r, node);
+    tree_grow(c, r, node, pkind);
+    if (r->kind <= TK_COL && r->kind != TK_BOX && lumiv_is_true(P(c, node, LUMIK_WRAP))) r->flags |= TF_WRAP;
+}
+
+/* Padding, gap, placement, and a scroller's 2.5 mm scrollbar lane added to its padding (apply_scroll()). */
+/* @cost O(classes) per node; as tree_length */
+static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    int16_t pad = tree_length(c, node, LUMIK_PADDING);
+    for (int side = 0; side < 4; side++) r->pad[side] = pad;
+    r->gap = lumiv_ok(tree_key(c, node, LUMIK_GAP)) ? tree_length(c, node, LUMIK_GAP) : s_tree.theme_gap;
+    r->justify = tree_place(P(c, node, LUMIK_JUSTIFY), LV_FLEX_ALIGN_START);
+    r->align = tree_place(P(c, node, LUMIK_ALIGN), 0xFF);   /* 0xFF: unstated, items centre in a track at the start */
+    lumiv_t scroll = P(c, node, LUMIK_SCROLL);
+    if (!lumiv_is_str(scroll) || r->kind > TK_COL) return;
+    int voc = lumiv_vocab(scroll);
+    int16_t lane = (int16_t) (mm_milli_px(1500) + mm_milli_px(1000));
+    if (voc == LUMIVV_X || voc == LUMIVV_BOTH) { r->flags |= TF_SCROLL_X; r->pad[2] += lane; }
+    if (voc == LUMIVV_Y || voc == LUMIVV_BOTH) { r->flags |= TF_SCROLL_Y; r->pad[1] += lane; }
+}
+
+static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node);
+
+/* What a kind reads beyond its box: a text, an icon, a bound value, a tap's or a hold's `set`, its states, its looks. */
+/* @cost O(classes x items x keys) per node; as tlook_collect */
+static void tree_kind_read(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    if (r->kind == TK_LABEL || r->kind == TK_BUTTON) tree_text(c, r, node);
+    if (r->kind == TK_IMAGE) tree_image(c, r, node);
+    if (r->kind == TK_SLIDER) tree_value(c, r, node);
+    lumiv_t on = P(c, node, LUMIK_ON);
+    if (lumiv_ok(lumiv_get(lumiv_get(on, LUMIK_TAP), LUMIK_SET))) r->flags |= TF_TAP;
+    if (lumiv_ok(lumiv_get(lumiv_get(on, LUMIK_HOLD), LUMIK_SET))) r->flags |= TF_HOLD;
+    tree_states(c, r, node);
+    tree_hidden(c, r, node);
+    tlook_collect(c, r, node);
+}
+
+/* One record and, depth first, its children's. -1: the document has what this POC does not draw. */
+/* @cost O(nodes x classes x items x keys) per build; nodes <= TREE_MAX, as tree_kind_read */
+static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
+{
+    lumiv_t tv = P(c, node, LUMIK_TYPE);
+    int kind = lumiv_is_str(tv) ? tree_kind(lumiv_vocab(tv)) : -1;
+    if (kind < 0 || s_tree.count >= TREE_MAX) return -1;
+    if (s_tree.count == s_tree.cap) {   /* doubled as it fills, so a build holds at most twice its records */
+        tree_node_t *more = lumilang_realloc(s_tree.n, sizeof(tree_node_t) * s_tree.cap * 2u);
+        if (!more) return -1;
+        s_tree.n = more;
+        s_tree.cap = (uint16_t) (s_tree.cap * 2u);
+    }
+    uint16_t at = s_tree.count++;
+    tree_node_t *r = &s_tree.n[at];
+    memset(r, 0, sizeof *r);
+    r->node = node.h;
+    r->scope = node.s;
+    r->parent = parent;
+    r->first = r->next = TREE_NONE;
+    r->kind = (uint8_t) kind;
+    r->value = -1;
+    c->fs = LUMIS_INDEX(node.s);
+    c->cls_valid = false;
+    r->color = parent == TREE_NONE ? s_tree.color : s_tree.n[parent].color;
+    tree_sizes(c, r, node, pkind, parent == TREE_NONE);
+    tree_spacing(c, r, node);
+    tree_paint(c, r, node);
+    tree_kind_read(c, r, node);
+    if (!tree_container(r) || kind == TK_SPACER) return at;
+    uint16_t last = TREE_NONE;
+    LUMIV_FOREACH(child, P(c, node, LUMIK_CHILDREN)) {
+        int added = tree_add(c, child, at, kind);
+        if (added < 0) return -1;
+        r = &s_tree.n[at];
+        if (last == TREE_NONE) r->first = (uint16_t) added;
+        else s_tree.n[last].next = (uint16_t) added;
+        last = (uint16_t) added;
+    }
+    return at;
+}
