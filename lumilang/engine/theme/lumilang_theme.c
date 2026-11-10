@@ -962,6 +962,7 @@ static bool theme_derive(const char *direction, uint32_t seed, lumilang_mode_t m
     int pi = find_palette(palette);
     if (pi < 0) return false;
     if (seed > 0xFFFFFFu) seed = (uint32_t) strtoul(d->seed + 1, NULL, 16);
+    if (!LUMILANG_EPAPER) display = LUMILANG_DISPLAY_COLOUR;   /* UI-96: no grey, mono or palette, the last resort included */
 
     lumilang_mode_t eff = effective_mode(mode, display);
     /* Derived into a local and committed only if every token could be placed.

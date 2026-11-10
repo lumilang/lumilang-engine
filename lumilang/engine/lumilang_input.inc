@@ -192,7 +192,7 @@ static void input_draw_segments(lv_layer_t *layer, lv_obj_t *o, const input_fiel
 {
     const lv_font_t *font = lv_obj_get_style_text_font(o, LV_PART_MAIN);
     int chosen = input_chosen(field), count = field->choices->count;
-    bool paper = lumilang_theme_cfg()->display == LUMILANG_DISPLAY_MONO || lumilang_theme_cfg()->display == LUMILANG_DISPLAY_GREY;
+    bool paper = lumilang_theme_display() == LUMILANG_DISPLAY_MONO || lumilang_theme_display() == LUMILANG_DISPLAY_GREY;
     for (int index = 0; index < count; index++) {
         lv_area_t segment;
         input_segment_area(area, index, count, &segment);
@@ -423,7 +423,7 @@ static const char *key_name(const keyboard_key_t *key, char out[32])
 
 static bool keyboard_epaper(void)
 {
-    lumilang_display_t display = lumilang_theme_cfg()->display;
+    lumilang_display_t display = lumilang_theme_display();
     return display == LUMILANG_DISPLAY_MONO || display == LUMILANG_DISPLAY_GREY;
 }
 

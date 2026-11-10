@@ -49,13 +49,14 @@ BUILD = HERE / "build"
 
 def part_variant(**parts):
     """The binary suffix and the -D flags of an image built with fewer parts: fewer fills (LUMILANG_FILL, UI-134), without
-    shadows (LUMILANG_SHADOW, UI-137) or without `cache` (LUMILANG_CACHE, UI-94). Each part given is its own binary,
-    render_harness-<part><n>, and the engine's LUMILANG_<PART>=<n>."""
+    shadows (LUMILANG_SHADOW, UI-137), without `cache` (LUMILANG_CACHE, UI-94) or without e-paper (LUMILANG_EPAPER, UI-96). Each
+    part given is its own binary, render_harness-<part><n>, and the engine's LUMILANG_<PART>=<n>."""
     given = {name: value for name, value in parts.items() if value is not None}
     return "".join(f"-{name}{value}" for name, value in given.items()), [f"-DLUMILANG_{name.upper()}={value}" for name, value in given.items()]
 
 
-def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shadow=None, cache=None, trace=False, meter=True):   # namecheck: ok `sanitize` is the existing parameter
+def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shadow=None, cache=None, trace=False, meter=True,   # namecheck: ok `sanitize` is the existing parameter
+         epaper=None):
     """Build render_harness, or - with `depth` - its full-colour-depth
     twin: the identical sources, LVGL configured at LV_COLOR_DEPTH=`depth`
     instead of the real panel's 16 (harness.ref_lv_config()), into its own
@@ -65,7 +66,7 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
     anything a board would show - lumilang/vivid's banding measurements are
     the worked example.
     """
-    parts_suffix, parts_flags = part_variant(fill=fill, shadow=shadow, cache=cache)
+    parts_suffix, parts_flags = part_variant(fill=fill, shadow=shadow, cache=cache, epaper=epaper)
     suffix = (harness.depth_suffix(depth) + ("-san" if sanitize else "") + variant + parts_suffix
               + ("-trace" if trace else "") + ("" if meter else "-nometer"))
     # float-cast-overflow: gcc's undefined leaves it out, and a cast past an int's range is UB all the same (B-F04/B-F05)
@@ -92,6 +93,9 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant="", fill=None, shado
         ROOT / "lumilang" / "fuzz" / "cost_probe.c",   # --counters (MEA-8)
         harness.PANEL_MAIN / "fps_overlay.c",        # --fps: the panel's FPS chart, on the system layer
     ] + harness.theme_sources() + list(extra_srcs)   # a caller's own additions, e.g. an internal tool
+    if epaper == 0:   # the 1-bit faces left out as lumilang/ports/esp-idf leaves them, the Hearth cut named instead
+        srcs = [source for source in srcs if not source.name.startswith("mono_d_")]
+        parts_flags.append("-DLUMILANG_MONO_FACES=0")
 
     incs = [harness.HOST / "shim", harness.PANEL_MAIN, *harness.ENGINE_INCS, harness.lwjson_dir(), harness.mdi_dir(),
            PLUGIN_HOST / "render", HERE, ROOT / "lumilang" / "fuzz",
@@ -136,9 +140,12 @@ if __name__ == "__main__":
                     help="build render_harness-shadowN, an image built without shadows (0) or with them (1)")
     ap.add_argument("--cache", type=int, choices=(0, 1), default=None,
                     help="build render_harness-cacheN, an image built without the `cache` part (0) or with it (1)")
+    ap.add_argument("--epaper", type=int, choices=(0, 1), default=None,
+                    help="build render_harness-epaperN, an image built for colour glass alone (0) or with e-paper (1)")
     ap.add_argument("--trace", action="store_true",
                     help="build render_harness-trace, whose --probe also counts the keys the renderer reads")
     ap.add_argument("--no-pixel-meter", action="store_true",
                     help="build render_harness-nometer, the engine without the pixel meter, as a board image has it (MEA-8)")
     a = ap.parse_args()
-    sys.exit(main(a.depth, a.sanitize, fill=a.fill, shadow=a.shadow, cache=a.cache, trace=a.trace, meter=not a.no_pixel_meter))
+    sys.exit(main(a.depth, a.sanitize, fill=a.fill, shadow=a.shadow, cache=a.cache, trace=a.trace, meter=not a.no_pixel_meter,
+                  epaper=a.epaper))
