@@ -3383,7 +3383,7 @@ static void shape_fill_fine(const shape_t *shape, lv_layer_t *layer, const lv_ar
     rast_pt_t outline[LUMILANG_LINE_MAX_POINTS];
     for (uint8_t point = 0; point < shape->ld->n; point++)
         outline[point] = (rast_pt_t) { fine[2 * point] + area.x1 * RAST_PX, fine[2 * point + 1] + area.y1 * RAST_PX };
-    rast_fill(layer, outline, shape->ld->n, shape->ld->fill_color, shape->paint.opa, 0, NULL);
+    rast_fill(layer, outline, shape->ld->n, shape->ld->fill_color, shape->paint.opa, 0, NULL, 0);
 }
 
 /* Placed shape `placed`, the group's `shape`-th, drawn into `layer`, or held to join the next fill. */
