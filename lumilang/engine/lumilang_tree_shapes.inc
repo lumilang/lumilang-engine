@@ -1,8 +1,8 @@
 /* POC, not for merge. The record path's shape kinds and repeats. A `line` or a `polygon` the layout places is drawn by
- * the object path's own line code (lumilang_line_*.inc: one line_draw_t with no object, built, styled, laid out, patched
- * and drawn by the same functions); what that code asks its object, its box, the record answers. A `repeat` under a
- * record adds its children once per instance through the object path's own walk (repeat_first(), repeat_next(),
- * lumis_copy()'s copies); the instance a run of records was built in is kept for their later reads. */
+ * the object path's line code (lumilang_line_*.inc: one line_draw_t with no object), which asks the record for its
+ * box. An `arc` is drawn by lumilang_arc.inc's own ring code from a ring kept beside the record and its reading. A
+ * `repeat` under a record adds its children once per instance through the object path's own walk; the instance a
+ * run of records was built in is kept for their reads. Included after lumilang_tree_paint.inc. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -19,8 +19,6 @@ typedef struct {
 #else
 
 #define s_tree_shapes (s_tree.shapes)   /* the entered tree's */
-
-static lv_opa_t tlook_fade(const tree_node_t *r, lv_opa_t opa);
 
 /* -------------------------------------------------------------------------------------------------- hosted lines -- */
 
@@ -42,10 +40,13 @@ static void tree_line_box(const line_draw_t *line, lv_area_t *box)
     tree_leave(was);
 }
 
-/* How far record `at`'s line paints past its box: its stroke's caps and a turn's reach (line_ext_draw()). */
+/* How far record `at`'s shape paints past its box: a line's stroke caps and a turn's reach (line_ext_draw()), an
+ * arc's knob edge blend (its REFR_EXT_DRAW_SIZE answer, 2 px less its padding); 0 for another kind. */
 /* @cost O(trees x hosts) per call; as tree_line_of and line_ext_draw */
-static int32_t tree_line_reach(uint16_t at)
+static int32_t tree_shape_reach(uint16_t at)
 {
+    const tree_node_t *r = &s_tree.n[at];
+    if (r->kind == TK_ARC) return LV_MAX(2 - LV_MAX(LV_MAX(r->pad[0], r->pad[1]), LV_MAX(r->pad[2], r->pad[3])), 0);
     const line_draw_t *line = tree_line_of(at);
     return line ? line_ext_draw(line) : 0;
 }
@@ -143,6 +144,79 @@ static void tree_draw_line(lv_layer_t *layer, uint16_t at, lv_color32_t recolor)
     layer->recolor = recolor;
     line_draw_in(line, layer, &box, tlook_fade(r, LV_OPA_COVER), clip_r, clip_rect);
     layer->recolor = recolor_was;
+}
+
+/* --------------------------------------------------------------------------------------------------------- arcs -- */
+
+/* What only an arc record has, outside the record: its ring (lumilang_arc.inc's), its track and sweep colours, and
+ * whether it shows no value yet (lv_arc's unset sweep). Its value and range are its reading (tree_reading_t). */
+typedef struct {
+    arc_shape_t shape;
+    lv_color_t track, sweep;
+    bool unset;
+} tree_arc_t;
+
+/* The node's classes laid over its ring in apply_styles()' order (apply_arc_style_in(), the object's classes' way)
+ * and its colours read as apply_paint_in() leaves them: the last class stating `track-color` and `arc-color`, else
+ * the kind's defaults (apply_kind_part_styles()). True when the ring or a colour moved. */
+/* @cost O(classes) per call; classes <= 8 (LUMILANG_NODE_CLASSES), as apply_arc_style_in and tree_key */
+static bool tree_arc_style(ctx_t *c, tree_arc_t *arc, lumiv_t node)
+{
+    tree_arc_t was = *arc;
+    lumiv_t track = tree_key(c, node, LUMIK_TRACK_COLOR), sweep = tree_key(c, node, LUMIK_ARC_COLOR);
+    arc->track = lumiv_ok(track) ? token_of(track) : token_by_id(LUMIVV_SURFACE_3);
+    arc->sweep = lumiv_ok(sweep) ? token_of(sweep) : token_by_id(LUMIVV_ACCENT);
+    for (int class_index = 0; class_index < c->n_cls; class_index++) {   /* resolved by tree_key */
+        lumiv_t style = cls_node(c, class_index);
+        apply_arc_style_in(c, &arc->shape, style, lumiv_get(style, LUMIK_WHEN));
+    }
+    return memcmp(&was, arc, sizeof was) != 0;
+}
+
+/* Record `at`'s ring, kept beside its reading: lv_arc's defaults, its classes over them. False: no room to keep it. */
+/* @cost O(classes + reasons x len) per build; as tree_arc_style and tree_refused */
+static bool tree_arc_build(ctx_t *c, uint16_t at, lumiv_t node)
+{
+    tree_arc_t *arc = lumilang_calloc(1, sizeof *arc);
+    if (!arc || !tree_host_add(at, TK_ARC, arc)) {
+        free(arc);
+        tree_refused("memory");
+        return false;
+    }
+    arc_shape_init(&arc->shape);
+    arc->unset = !lumiv_ok(tree_reading_source(c, &s_tree.n[at], node, NULL));
+    tree_arc_style(c, arc, node);
+    return true;
+}
+
+/* A state change at record `at`: its classes laid over its ring again (a picked class); what moved repaints. */
+/* @cost O(hosts + classes + areas x areas) per patch; as tree_host_of, tree_arc_style and tree_invalidate */
+static void tree_arc_patch(ctx_t *c, uint16_t at, lumiv_t node)
+{
+    tree_arc_t *arc = tree_host_of(at);
+    if (arc && tree_arc_style(c, arc, node)) tree_invalidate(&s_tree.n[at], tree_shape_reach(at));
+}
+
+/* Record `at`'s ring into `layer` in `box`: its reading's value on the range as the document gave it (high to low
+ * stays so), drawn by arc_draw_in() in its colours under the looks' recolour and fade, the knob in the foreground. */
+/* @cost O(hosts + readings + depth x tracks) per draw; as tree_host_of, tree_reading_of and tlook_fade; the strokes are lv_draw_arc's */
+static void tree_draw_arc(lv_layer_t *layer, uint16_t at, const lv_area_t *box, tree_recolor_t rc)
+{
+    const tree_arc_t *block = tree_host_of(at);
+    const tree_reading_t *reading = tree_reading_of(at);
+    const tree_node_t *r = &s_tree.n[at];
+    if (!block || !reading) return;
+    arc_shape_t arc = block->shape;
+    arc.min = reading->reversed ? reading->max : reading->min;
+    arc.max = reading->reversed ? reading->min : reading->max;
+    arc.shift = reading->shift;
+    arc.value = block->unset ? ARC_UNSET : reading->value;
+    lv_point_t centre;
+    int32_t radius = arc_centre_in(box, r->pad[3], r->pad[1], r->pad[0], r->pad[2], &centre);
+    lv_opa_t fade = tlook_fade(r, LV_OPA_COVER);
+    lv_color_t color[3] = { tree_recolored(block->track, rc), tree_recolored(block->sweep, rc), tree_recolored(token_by_id(LUMIVV_FG), rc) };
+    lv_opa_t opa[3] = { fade, fade, fade };
+    arc_draw_in(&arc, layer, centre, radius, color, opa);
 }
 
 /* ------------------------------------------------------------------------------------------------------ repeats -- */

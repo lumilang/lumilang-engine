@@ -58,7 +58,7 @@ static int tree_side_of(const void *list, size_t stride, uint16_t count, uint16_
     return -1;
 }
 
-/* What record `record` hosts: its group, its line; NULL for none. */
+/* What record `record` hosts: its group, its line, its arc; NULL for none. */
 /* @cost O(hosts) per call; as tree_side_of; hosts = the document's hosted groups and lines, <= TREE_MAX */
 static void *tree_host_of(uint16_t record)
 {
@@ -291,7 +291,7 @@ static tree_reading_t *tree_reading_of(uint16_t record)
 static lumiv_t tree_reading_source(ctx_t *c, const tree_node_t *r, lumiv_t node, int *stands_in)
 {
     lumiv_t value = P(c, node, LUMIK_VALUE);
-    int bound_type = control_bound(value, r->kind == TK_SLIDER ? LUMIVV_SLIDER : LUMIVV_BAR);
+    int bound_type = control_bound(value, r->kind == TK_SLIDER ? LUMIVV_SLIDER : r->kind == TK_ARC ? LUMIVV_ARC : LUMIVV_BAR);   /* shapes: an arc's bind stands in too */
     if (stands_in) *stands_in = bound_type;
     return bound_type ? lumiv_get(node, LUMIK_BIND) : value;
 }
@@ -350,7 +350,7 @@ static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
         have->ramp = lumiv_ok(ramp_way) && lumiv_vocab(ramp_way) == LUMIVV_TO_BOTTOM ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR;
     }
     if (!lumiv_ok(value)) return true;
-    if (s_tree.n[at].kind == TK_SLIDER && !stands_in) whole_reports(bound_range_of(value));
+    if (s_tree.n[at].kind != TK_BAR && !stands_in) whole_reports(bound_range_of(value));   /* a slider's or an arc's, as apply_bound_value() */
     if (state_binding(value)) s_tree.n[at].flags |= TF_DYN;
     tree_reading_set(c, have, value);
     return true;
@@ -362,6 +362,8 @@ static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
  * 14 px high (kind_size_default()). */
 static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node);
 static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node);
+static bool tree_arc_build(ctx_t *c, uint16_t at, lumiv_t node);
+static void tree_arc_patch(ctx_t *c, uint16_t at, lumiv_t node);
 #define TK_SHAPE_KIND(kind) ((kind) == TK_LINE || (kind) == TK_POLYGON)   /* shapes: the kinds lumilang_tree_shapes.inc hosts */
 
 static void tree_kind_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
@@ -382,6 +384,7 @@ static bool tree_kind_build(ctx_t *c, uint16_t at, lumiv_t node)
     if (kind == TK_SHAPES) return tree_group_build(c, at, node);
     if (kind == TK_BAR || kind == TK_SLIDER) return tree_reading_build(c, at, node);
     if (TK_SHAPE_KIND(kind)) return tree_line_build(c, at, node);   /* shapes */
+    if (kind == TK_ARC) return tree_reading_build(c, at, node) && tree_arc_build(c, at, node);   /* shapes: its value as a bar's, its ring */
     return true;
 }
 
@@ -393,7 +396,8 @@ static void tree_kind_patch(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state)
     tree_node_t *r = &s_tree.n[at];
     if (r->kind == TK_SHAPES) tree_group_patch(at, state);
     if (TK_SHAPE_KIND(r->kind)) tree_line_patch(c, at, node);   /* shapes */
-    if ((r->kind == TK_BAR || r->kind == TK_SLIDER) && tree_reading_read(c, r, node))
+    if (r->kind == TK_ARC) tree_arc_patch(c, at, node);   /* shapes: its ring's classes */
+    if ((r->kind == TK_BAR || r->kind == TK_SLIDER || r->kind == TK_ARC) && tree_reading_read(c, r, node))
         tree_invalidate(r, r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) : 0);
 }
 
@@ -402,6 +406,7 @@ static void tree_kinds_free(void)
 {
     for (uint16_t i = 0; i < s_tree_kinds.count; i++) {
         if (s_tree_kinds.host[i].kind == TK_SHAPES) shapes_free(s_tree_kinds.host[i].group);
+        else if (s_tree_kinds.host[i].kind == TK_ARC) free(s_tree_kinds.host[i].hosted);   /* shapes: an arc's ring */
         else line_draw_free(s_tree_kinds.host[i].hosted);   /* shapes: a line's draw state */
     }
     free(s_tree_kinds.host);
