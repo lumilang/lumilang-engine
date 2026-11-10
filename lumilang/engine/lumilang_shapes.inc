@@ -3150,7 +3150,7 @@ LUMILANG_HOT static shape_t *frame_in(const shapes_t *group, const struct shapes
     const shape_st_t *record = &group->st[group->ord[shape]];
     const shapes_run_t *table = run_table(group, record_run(group, record));
     if (table->varies & RV_PAINT) run_look_apply(placed, run_look_at(table, instance));
-    if (placed->ld && !(table->varies & RV_LOOSE)) placed->ld->rot = run_turn(table, record, instance);   /* shape_fine() reads it */
+    if (placed->ld && !(table->varies & RV_LOOSE)) placed->ld->rot = run_turn(table, record, instance);   /* line_project() reads it */
     return placed;
 }
 
