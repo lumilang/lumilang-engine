@@ -1386,7 +1386,8 @@ static bool style_strokes_wide(ctx_t *context, lumiv_t style, bool branch)
 {
     (void) branch;
     lumiv_t width = patched(context, style, LUMIK_STROKE_WIDTH);
-    int32_t pixels = lumiv_ok(width) ? length_of(NULL, width, LUMIK_STROKE_WIDTH, "style", 0) : 0;
+    /* a value string (a component's param) is read in its scope; anything else is counted where it is drawn */
+    int32_t pixels = lumiv_ok(width) ? length_of(lumiv_is_expr_binding(width) ? context : NULL, width, LUMIK_STROKE_WIDTH, "style", 0) : 0;
     return pixels < 0 || pixels > UINT8_MAX;
 }
 
