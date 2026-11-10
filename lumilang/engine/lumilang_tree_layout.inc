@@ -339,6 +339,14 @@ static const char *tree_layout_kept(bool floored)
     return tree_first_height_stays(floored) ? "lines-in-stretch" : NULL;
 }
 
+/* tree_high_at_first() of an island's host: a wrapping row whose width no length states. */
+static bool tree_host_high_at_first(lv_obj_t *host)
+{
+    const tree_node_t *root = &s_tree.n[0];
+    if (root->kind != TK_ROW || !(root->flags & TF_WRAP)) return false;
+    return LV_COORD_IS_SPEC(lv_obj_get_style_width(host, LV_PART_MAIN)) || lv_obj_get_style_flex_grow(host, LV_PART_MAIN) > 0;
+}
+
 /* tree_layout_kept() under an island's host: the host hugs where the build says its children's parent does, and is
  * itself a floored stretch where floor_axis() made its content its minimum, as a box above it can be. */
 /* @cost O(nodes x children x depth + nodes x depth x depth + depth) per host; as tree_layout_kept, and the host's ancestors */
@@ -347,8 +355,9 @@ static const char *tree_host_layout_kept(lv_obj_t *host, bool hugs_wide, bool hu
     tree_node_t *root = &s_tree.n[0];
     if (lv_obj_get_style_min_width(host, LV_PART_MAIN) == LV_SIZE_CONTENT && tree_holds_share(root, true)) return "share-in-stretch";
     if (lv_obj_get_style_min_height(host, LV_PART_MAIN) == LV_SIZE_CONTENT && tree_holds_share(root, false)) return "share-in-stretch";
-    bool floored = false;
-    for (lv_obj_t *up = host; up && !floored; up = lv_obj_get_parent(up)) floored = lv_obj_get_style_min_height(up, LV_PART_MAIN) == LV_SIZE_CONTENT;
+    bool own = lv_obj_get_style_min_height(host, LV_PART_MAIN) == LV_SIZE_CONTENT, floored = own;
+    for (lv_obj_t *up = lv_obj_get_parent(host); up && !floored; up = lv_obj_get_parent(up)) floored = lv_obj_get_style_min_height(up, LV_PART_MAIN) == LV_SIZE_CONTENT;
+    if (tree_host_high_at_first(host) && (own || (hugs_high && floored))) return "lines-in-stretch";   /* the host as a row inside it would be */
     int16_t wide = root->w_spec, high = root->h_spec;
     if (hugs_wide) root->w_spec = TS_HUG;
     if (hugs_high) root->h_spec = TS_HUG;
@@ -571,7 +580,23 @@ typedef struct {
     uint32_t grow;
 } tree_track_t;
 
-/* Every shown child sized in the content box. */
+/* A row's weight that wraps and is as high as its tracks: its height follows from the width its share deals it. */
+static bool tree_rewraps(const tree_node_t *q, bool row) { return row && (q->flags & TF_GROW) && q->kind == TK_ROW && (q->flags & TF_WRAP) && q->h_spec < 0; }
+
+/* A record's height in `room` were it `width` wide: what a wrapping row breaks its tracks over. */
+/* @cost O(nodes x depth) per measure; as tree_measure */
+static int32_t tree_height_at(uint16_t at, int32_t width, int32_t room)
+{
+    tree_node_t *q = &s_tree.n[at];
+    int16_t own = q->w;
+    q->w = (int16_t) width;
+    int32_t height = tree_measure(at, false, room);
+    q->w = own;
+    return height;
+}
+
+/* Every shown child sized in the content box; a weight that wraps is as high as the width the layout before dealt it
+ * makes it (none at first: one track), and tree_rewrapped() asks for the layout again where its share moved. */
 /* @cost O(nodes) per layout; nodes = the record's subtree, each child's subtree measured once per axis; bounded: tree_measure's walk is the subtree's */
 static tree_flow_t tree_measure_kids(tree_node_t *r)
 {
@@ -582,10 +607,11 @@ static tree_flow_t tree_measure_kids(tree_node_t *r)
     for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
         tree_node_t *q = &s_tree.n[k];
         if (!tree_shown(q)) continue;
+        int16_t dealt = q->w;
         q->w = (int16_t) tree_measure(k, true, f.cw);
-        q->h = (int16_t) tree_measure(k, false, f.ch);
         q->flags = (uint8_t) (q->flags & ~TF_GROW);
         if (flow && q->grow) q->flags |= TF_GROW;
+        q->h = (int16_t) tree_height_at(k, tree_rewraps(q, f.row) ? dealt : q->w, f.ch);
     }
     return f;
 }
@@ -764,7 +790,15 @@ static int32_t tree_grow_shares(const tree_flow_t *f, const tree_track_t *t, int
     return room;
 }
 
-/* A child's place across its track, its margins `before` and `after` it: lv_flex.c centres on an even track. */
+/* Whether a share moved a wrapping weight's tracks: its height was measured over the width before, so the layout runs
+ * once more, as for a wrapped label (LVGL lays the weight out again at its share, then the row around it). */
+/* @cost O(children x nodes x depth) per track; each wrapping weight of the track measured as tree_measure; bounded: tree_next_shown skips hidden children only */
+static void tree_rewrapped(const tree_flow_t *f, const tree_track_t *t)
+{
+    for (uint16_t k = t->first; k != t->end; k = tree_next_shown(k))
+        if (tree_rewraps(&s_tree.n[k], f->row) && tree_measure(k, false, f->ch) != s_tree.n[k].h) s_tree_wrap_moved = true;
+}
+
 static int32_t tree_cross_offset(lv_flex_align_t cross, int32_t track, int32_t size, int32_t before, int32_t after)
 {
     if (cross == LV_FLEX_ALIGN_CENTER) return (((track + 1) & ~1) - size) / 2 + (before - after) / 2;
@@ -816,6 +850,7 @@ static int32_t tree_place_tracks(const tree_node_t *r, const tree_flow_t *f, uin
     for (uint16_t head = first; head != TREE_NONE;) {
         tree_track_t t = tree_track(r, f, head, room);
         int32_t extent = t.grow ? tree_grow_shares(f, &t, room) : t.fixed;
+        if (t.grow) tree_rewrapped(f, &t);
         int32_t placed = tree_place_track(r, f, &t, extent, start, track_at, cross);   /* a scroller's content: the children as placed */
         extent_max = LV_MAX(extent_max, LV_MAX(extent, placed));
         track_at += t.cross + track_gap;

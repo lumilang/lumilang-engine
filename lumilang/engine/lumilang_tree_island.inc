@@ -362,7 +362,6 @@ static const char *tree_island_refusal_place(const ctx_t *c)
 static const char *tree_island_refusal_keys(ctx_t *c, lumiv_t node)
 {
     if (lumiv_ok(P(c, node, LUMIK_SCROLL))) return "scroll";
-    if (lumiv_is_true(P(c, node, LUMIK_WRAP))) return "wrap";
     if (lumiv_ok(P(c, node, LUMIK_EACH))) return "each";
     if (lumiv_ok(P(c, node, LUMIK_CACHE))) return "cache";
     return NULL;
@@ -404,6 +403,7 @@ static void tree_island_root(ctx_t *c, lumiv_t node, int kind)
     root->color = s_tree.color;
     root->justify = tree_place(P(c, node, LUMIK_JUSTIFY), LV_FLEX_ALIGN_START);
     root->align = tree_place(P(c, node, LUMIK_ALIGN), 0xFF);
+    if (kind != TK_BOX && lumiv_is_true(P(c, node, LUMIK_WRAP))) root->flags |= TF_WRAP;   /* layout: a host that wraps, as a record does */
 }
 
 /* Whether a record of the entered tree takes a press. */
