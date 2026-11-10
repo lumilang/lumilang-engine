@@ -2801,7 +2801,7 @@ LUMILANG_HOT static void shape_draw(const shape_t *sh, lv_layer_t *layer, const 
     }
     lv_opa_t opacity = layer->opa < LV_OPA_MAX ? LV_OPA_MIX2(sh->paint.opa, layer->opa) : sh->paint.opa;   /* the class's `opacity` on fill and stroke alike (#1658), under its ancestors' */
     if (sh->ld->closed) line_fill(sh->ld, layer, &a, NULL, opacity, snap);
-    if (sh->ld->stroke) line_draw_segments(sh->ld, layer, &a, line_track_color(sh->ld), opacity, 1, NULL);
+    if (sh->ld->stroke) line_draw_segments(sh->ld, layer, &a, line_track_color(sh->ld), opacity, NULL);
 }
 
 /* ------------------------------------------------------- shared edges --- */

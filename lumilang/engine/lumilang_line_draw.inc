@@ -45,15 +45,15 @@ static void line_seg(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t
 #endif
 }
 
-/* One segment per `step`, through the caller's `clip` when the shape is closed. */
+/* Every segment, through the caller's `clip` when the shape is closed. */
 /* @cost O(pts x rows x w) per draw; pts <= 32, rows <= 40, w <= 800; bounded: pts <= 32 per line */
 static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area,
-                                lv_color_t track, lv_opa_t opa, uint8_t step, rast_clip_t *clip)
+                                lv_color_t track, lv_opa_t opa, rast_clip_t *clip)
 {
     bool clip_strokes = clip && ld->closed;
     int32_t local_w = area->x2 - area->x1, local_h = area->y2 - area->y1;
     uint8_t segs = ld->closed ? ld->n : ld->n - 1;
-    for (uint8_t i = 0; i < segs; i += step) {
+    for (uint8_t i = 0; i < segs; i++) {
         const lv_point_precise_t *p = &ld->pt[i], *q = &ld->pt[(i + 1) % ld->n];
         lv_value_precise_t x1 = p->x + area->x1, y1 = p->y + area->y1;
         lv_value_precise_t x2 = q->x + area->x1, y2 = q->y + area->y1;
@@ -139,7 +139,6 @@ static void line_draw_cb(lv_event_t *e)
     /* The node's `opa` and its ancestors', which LVGL applies only to its own draw descriptors. @req UI-29 */
     const lv_opa_t opacity = layer->opa;
     if (opacity <= LV_OPA_MIN) return;
-    const uint8_t step = 1;
     lv_color_t track = line_track_color(ld);
     /* Shared by the fill AND the stroke below (@req UI-48) - a segment
      * whose own stroke would otherwise run straight to the box's own SHARP
@@ -153,7 +152,7 @@ static void line_draw_cb(lv_event_t *e)
     rast_clip_t *clip = line_fill_clip_build(&clip_storage, clip_r, clip_rect);
     /* Fill first, so the stroke draws on top of it. */
     if (ld->closed) line_fill(ld, layer, &area, clip, opacity, 0);
-    if (ld->stroke) line_draw_segments(ld, layer, &area, track, opacity, step, clip);
+    if (ld->stroke) line_draw_segments(ld, layer, &area, track, opacity, clip);
     line_flow_draw(ld, layer, &area, opacity);
     line_fill_clip_free(clip);
     rast_release();
