@@ -150,7 +150,8 @@ static int32_t length_of(ctx_t *c, lumiv_t v, int key, const char *what,
 {
     if (lumiv_type(v) == LUMIN_INT) return LUMILANG_PX(size_in_range_int(luminode_int(v.d, v.h), -LUMILANG_SIZE_MAX));   /* px */
     float n = 0.0f;
-    if (c && lumiv_is_expr_binding(v) && value_number(c, v, 0, 0, &n, NULL))   /* a value string: px, an mm read as px */
+    bool reads = false;   /* no patch reads a length again: a value string that reads the state or the clock is named below */
+    if (c && lumiv_is_expr_binding(v) && value_number(c, v, 0, 0, &n, &reads) && !reads)   /* px, an mm read as px */
         return LUMILANG_PX(size_in_range_int(number_scaled(n, 1, 0), -LUMILANG_SIZE_MAX));
     if (lumiv_is_str(v)) {
         if (lumiv_vocab(v) == LUMIVV_MM) return mm_length_px(v);
