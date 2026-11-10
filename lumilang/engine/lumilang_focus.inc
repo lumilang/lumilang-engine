@@ -225,7 +225,8 @@ static void focus_show(focus_stop_t stop)
     lv_anim_enable_t anim = s_focus_anim ? LV_ANIM_ON : LV_ANIM_OFF;
     if (!stop.obj) {
         tree_focus_show(stop);
-        if (stop.tree->host) lv_obj_scroll_to_view_recursive(stop.tree->host, anim);   /* an island: the object scrollers above it */
+        lv_obj_t *host = tree_focus_host(stop);
+        if (host) lv_obj_scroll_to_view_recursive(host, anim);   /* an island: the object scrollers above it */
         return;
     }
     lv_obj_t *focused_obj = stop.obj;

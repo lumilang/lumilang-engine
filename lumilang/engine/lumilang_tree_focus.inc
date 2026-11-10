@@ -152,6 +152,9 @@ static int tree_focus_path(focus_stop_t stop, uint16_t *out, int room)
 
 static void tree_focus_coords(focus_stop_t stop, lv_area_t *area) { tree_area(&stop.tree->n[stop.record], area); }
 
+/* An island's host object, the object scrollers above it move for its stops; NULL for a whole document. */
+static lv_obj_t *tree_focus_host(focus_stop_t stop) { return stop.tree->host; }
+
 /* @cost O(bytes) per call; as tree_node_id */
 static const char *tree_focus_id(focus_stop_t stop, char *out, size_t cap)
 {

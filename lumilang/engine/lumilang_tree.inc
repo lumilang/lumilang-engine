@@ -302,6 +302,7 @@ static uint32_t tree_focus_count(void) { return 0; }
 static focus_stop_t tree_focus_at(uint32_t index) { (void) index; return tree_focus_none(); }
 static focus_stop_t tree_focus_focused(void) { return tree_focus_none(); }
 static lv_obj_t *tree_focus_root(focus_stop_t stop) { (void) stop; return NULL; }
+static lv_obj_t *tree_focus_host(focus_stop_t stop) { (void) stop; return NULL; }
 static bool tree_focus_plain(focus_stop_t stop) { (void) stop; return false; }
 static int tree_focus_path(focus_stop_t stop, uint16_t *out, int room) { (void) stop; (void) out; (void) room; return 0; }
 static void tree_focus_coords(focus_stop_t stop, lv_area_t *area) { (void) stop; lv_area_set(area, 0, 0, -1, -1); }
