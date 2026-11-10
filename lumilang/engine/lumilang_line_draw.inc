@@ -195,6 +195,19 @@ static void apply_line_style_ld(ctx_t *c, line_draw_t *ld, lumiv_t st, lumiv_t w
 }
 
 /* @cost O(1) per call; bounded: a node's keys */
+/* Every class of `node` laid over `line` in apply_styles()' order, the classes resolved anew so a picked class reads
+ * the state: stroke colour and width, a polygon's fill. */
+/* @cost O(classes) per call; classes <= 8 (LUMILANG_NODE_CLASSES), as apply_line_style_ld */
+static void line_style_classes(ctx_t *c, line_draw_t *line, lumiv_t node)
+{
+    c->cls_valid = false;
+    resolve_node_classes(c, node);
+    for (int class_index = 0; class_index < c->n_cls; class_index++) {
+        lumiv_t style = cls_node(c, class_index);
+        apply_line_style_ld(c, line, style, lumiv_get(style, LUMIK_WHEN));
+    }
+}
+
 static void apply_line_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
 {
     line_draw_t *ld = line_draw_of(o);

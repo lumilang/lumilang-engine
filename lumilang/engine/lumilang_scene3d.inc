@@ -412,12 +412,7 @@ static void s3_paint(s3_t *g, ctx_t *c, s3_item_t *it)
     memset(&b, 0, sizeof b);
     b.ld.color = b.ld.fill_color = g->host->outline;
     b.ld.width = LUMILANG_PX(2);
-    c->cls_valid = false;
-    resolve_node_classes(c, node);
-    for (int k = 0; k < c->n_cls; k++) {
-        lumiv_t st = cls_node(c, k);
-        apply_line_style_ld(c, &b.ld, st, lumiv_get(st, LUMIK_WHEN));
-    }
+    line_style_classes(c, &b.ld, node);
     it->col = it->kind == S3_LINE ? b.ld.color : b.ld.fill_color;
     it->width = (int16_t) b.ld.width;
 }

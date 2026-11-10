@@ -59,12 +59,7 @@ static bool tree_line_style(ctx_t *c, line_draw_t *line, lumiv_t node)
 {
     lv_color_t color = line->color, fill = line->fill_color;
     int32_t width = line->width;
-    c->cls_valid = false;   /* a picked class reads the state */
-    resolve_node_classes(c, node);
-    for (int class_index = 0; class_index < c->n_cls; class_index++) {
-        lumiv_t style = cls_node(c, class_index);
-        apply_line_style_ld(c, line, style, lumiv_get(style, LUMIK_WHEN));
-    }
+    line_style_classes(c, line, node);
     return !lv_color_eq(color, line->color) || !lv_color_eq(fill, line->fill_color) || width != line->width;
 }
 
