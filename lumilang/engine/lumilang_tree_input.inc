@@ -85,7 +85,6 @@ static void tree_on_press(ctx_t *c, lv_point_t p)
     s_tree_input.target = (int16_t) hit;
     tree_pressed((int16_t) hit);
     tree_drag_press(hit, under);
-    if (hit >= 0 && s_tree.n[hit].kind == TK_SLIDER) tree_slide(c, &s_tree.n[hit], p.x, true);
 }
 
 /* The drag hears the move first, as LVGL sends PRESSING before it looks for a scroll, and loses the press on the read
