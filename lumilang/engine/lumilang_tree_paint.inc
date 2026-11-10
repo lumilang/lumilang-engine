@@ -65,14 +65,18 @@ static void tree_draw_text(lv_layer_t *layer, const tree_node_t *r, const lv_are
     label.align = tree_text_align(r);
     if (!centre && tree_draw_label(layer, r, &label, box)) return;
     lv_area_t at = *box;
-    if (centre) {
-        lv_point_t size = tree_text_size(r);
-        at.x1 = box->x1 + lv_area_get_width(box) / 2 - size.x / 2;   /* lv_obj_center()'s halves, each truncated */
-        at.y1 = box->y1 + lv_area_get_height(box) / 2 - size.y / 2;
-        at.x2 = at.x1 + size.x - 1;
-        at.y2 = at.y1 + size.y - 1;
+    if (!centre) {
+        lv_draw_label(layer, &label, &at);
+        return;
     }
-    lv_draw_label(layer, &label, &at);
+    lv_point_t size = tree_text_size(r);
+    at.x1 = box->x1 + lv_area_get_width(box) / 2 - size.x / 2;   /* lv_obj_center()'s halves, each truncated */
+    at.y1 = box->y1 + lv_area_get_height(box) / 2 - size.y / 2;
+    at.x2 = at.x1 + size.x - 1;
+    at.y2 = at.y1 + size.y - 1;
+    const lv_area_t clip_was = layer->_clip_area;   /* the objects' caption is a label of the text's size: a glyph past its advance is cut at its box */
+    if (lv_area_intersect(&layer->_clip_area, &clip_was, &at)) lv_draw_label(layer, &label, &at);
+    layer->_clip_area = clip_was;
 }
 
 /* A bar's or a slider's track, the fill its reading reaches (lumilang_bar.inc's bar_fill_in() and bar_draw_in(), which
@@ -213,10 +217,13 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
 
 static lumilang_report_t s_tree_rep;
 
+/* The screen document read against its state (screen_ctx()), with its classes and this part's report. */
 static ctx_t tree_ctx(void)
 {
-    return (ctx_t) { .doc = s_doc_owned, .scopes = s_scopes_owned, .styles = lumiv_get(lumiv_of(s_doc_owned, luminode_root(s_doc_owned)), LUMIK_CLASSES),
-                     .state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none(), .rep = &s_tree_rep };
+    ctx_t c = screen_ctx(0);
+    c.styles = lumiv_get(lumiv_of(s_doc_owned, luminode_root(s_doc_owned)), LUMIK_CLASSES);
+    c.rep = &s_tree_rep;
+    return c;
 }
 
 /* The screen's DRAW_MAIN: LVGL's refresh walking the one object, when this file does not own the refresh. */

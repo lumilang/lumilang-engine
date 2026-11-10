@@ -156,9 +156,13 @@ static bool tree_flexible(int16_t spec) { return spec == TS_FILL || spec <= TS_P
 static bool tree_shown(const tree_node_t *r) { return !(r->flags & TF_HIDDEN); }
 
 /* A worked-out size held between the record's min and max (lv_obj_refr_size's clamp). */
+/* @cost O(depth) per call; as tree_font, for a label's line height */
 static int32_t tree_bounded(const tree_node_t *r, bool horizontal, int32_t size)
 {
-    return horizontal ? tree_clamp(r->min_w, size, r->max_w) : tree_clamp(r->min_h, size, r->max_h);
+    if (horizontal) return tree_clamp(r->min_w, size, r->max_w);
+    int32_t max = r->max_h, lines = r->kind == TK_LABEL ? tree_text_lines(r) : 0;
+    if (lines) max = LV_MIN(max, lines * lv_font_get_line_height(tree_font(r)) + tree_pad_sum(r, false));   /* label_max_lines(): its lines' height, whatever it states */
+    return tree_clamp(r->min_h, size, max);
 }
 
 static int32_t tree_measure(uint16_t at, bool horizontal, int32_t room);
@@ -635,7 +639,8 @@ static void tree_place_flow(tree_node_t *r, const tree_flow_t *f)
     int32_t room = f->row ? f->cw : f->ch, cross_room = f->row ? f->ch : f->cw;
     bool unstated = r->align == 0xFF;
     lv_flex_align_t cross = unstated ? LV_FLEX_ALIGN_CENTER : (lv_flex_align_t) r->align;
-    lv_flex_align_t tracks_place = unstated || (f->row ? r->h_spec : r->w_spec) == TS_HUG ? LV_FLEX_ALIGN_START : cross;
+    bool hugs_across = (f->row ? r->h_spec : r->w_spec) == TS_HUG && !tree_stretched(r, !f->row);   /* a cell's stretch sizes it (w_layout), as lv_flex reads it */
+    lv_flex_align_t tracks_place = unstated || hugs_across ? LV_FLEX_ALIGN_START : cross;
     int32_t count = 0;
     uint16_t first = tree_first_shown(r);
     int32_t total = tree_tracks_total(r, f, first, room, &count);

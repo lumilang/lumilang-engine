@@ -404,6 +404,7 @@ static bool s_counters; /* --counters: @@COUNTERS, cost_probe.h's render cost, o
 void lumilang_tree_mode_debug(int mode);
 void lumilang_tree_report_debug(FILE *out);
 bool lumilang_tree_find_debug(const char *id, size_t len, lv_area_t *box);   /* POC: lumilang_tree_dump.inc */
+bool lumilang_tree_press_debug(const char *id, size_t len, bool down);   /* POC: a record held or let go as --press holds an object */
 static char *s_first_doc;   /* --first DOCUMENT: POC, loaded and drawn on the display before --doc replaces it */
 static bool s_tree_report;   /* --tree MODE: POC, what picks records (0 objects, 1 id, 2 whole, 3 islands), and @@TREE on stderr */
 static bool s_events;   /* --events: @@EVENT, what the document reports, on stderr */
@@ -486,14 +487,26 @@ static void press_nodes(lv_obj_t *o, bool down)
     for (uint32_t i = 0; i < n; i++) press_nodes(lv_obj_get_child(o, i), down);
 }
 
+/* POC: the records the list names, each held or let go as press_nodes() holds an object. */
+static void press_records(bool down)
+{
+    for (const char *cursor = s_press_ids; cursor; cursor = strchr(cursor, ',')) {
+        if (*cursor == ',') cursor++;
+        size_t length = strcspn(cursor, ",");
+        if (length) lumilang_tree_press_debug(cursor, length, down);
+    }
+}
+
 /* Returns the clock where it leaves it. */
 static int64_t press_and_release(int64_t now)
 {
     if (!s_press_ids) return now;
     press_nodes(lv_screen_active(), true);
+    press_records(true);
     if (s_release_ms < 0 || s_release_ms >= s_tick_ms) return now;
     now = pump_ms(now, s_release_ms);
     press_nodes(lv_screen_active(), false);
+    press_records(false);
     return now;
 }
 

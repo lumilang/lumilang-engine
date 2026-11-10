@@ -214,6 +214,9 @@ static uint8_t tree_place(lumiv_t v, uint8_t dflt)
 
 static int32_t tree_clamp(int32_t low, int32_t v, int32_t high) { return v < low ? low : v > high ? high : v; }
 
+#define TREE_VALUES_COVER
+#include "lumilang_tree_values.inc"     /* the forms of `on` and `when` the cover takes, the placeholder */
+#undef TREE_VALUES_COVER
 #include "lumilang_tree_island_cover.inc"
 #include "lumilang_tree_read.inc"
 #include "lumilang_tree_layout_read.inc"
@@ -226,6 +229,7 @@ static int32_t tree_clamp(int32_t low, int32_t v, int32_t high) { return v < low
 #include "lumilang_tree_paint.inc"
 #include "lumilang_tree_looks.inc"
 #include "lumilang_tree_refresh.inc"    /* the band loop, the flush and the heartbeat */
+#include "lumilang_tree_values.inc"     /* a record's id, a tap's or a hold's `set` and report */
 #include "lumilang_tree_input.inc"
 #include "lumilang_tree_island.inc"
 #include "lumilang_tree_dump.inc"
@@ -249,6 +253,11 @@ void lumilang_tree_report_debug(FILE *out) { (void) out; }
 bool lumilang_tree_find_debug(const char *id, size_t len, lv_area_t *box)
 {
     (void) id; (void) len; (void) box;
+    return false;
+}
+bool lumilang_tree_press_debug(const char *id, size_t len, bool down)
+{
+    (void) id; (void) len; (void) down;
     return false;
 }
 static void tree_eased(uint16_t binding, uint16_t scope) { (void) binding; (void) scope; }

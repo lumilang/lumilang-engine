@@ -2213,7 +2213,7 @@ static void apply_at(ctx_t *c, lv_obj_t *o, lumiv_t node, lv_obj_t *parent, flow
  * alone - the handle is read back from it (on_set(), lumilang_set.inc). @req UI-57 */
 static void apply_set(ctx_t *c, lv_obj_t *o, lumiv_t act, lv_event_code_t code)
 {
-    lumiv_t set = lumiv_is_obj(act) ? lumiv_get(act, LUMIK_SET) : lumiv_none();
+    lumiv_t set = action_set(act);
     if (!lumiv_is_obj(set)) return;
     if (!c->record) {
         LUMILOG(W, 11, "set: only the screen's own document writes local state; ignored");
@@ -2843,9 +2843,9 @@ static bool build_runs(ctx_t *context, lv_obj_t *widget, lumiv_t node, flow_t fl
 /* @cost O(scopes) per instance; scopes <= 2047 (lumis_find searches linearly) */
 LEVEL_PART lv_obj_t *build_instance(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow, bool *was_one)
 {
-    uint16_t s = lumis_find(c->scopes, node.h, LUMIS_INDEX(node.s));
-    *was_one = s != 0;
-    return s ? build(c, parent, lumiv_at_scope(c->doc, c->scopes->s[s].def, s), pflow) : NULL;
+    lumiv_t root = instance_root_of(c, node);
+    *was_one = lumiv_ok(root);
+    return *was_one ? build(c, parent, root, pflow) : NULL;
 }
 
 LEVEL_PART lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow);
@@ -2859,7 +2859,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
     bool gated = gate_open(c, parent, pflow, &m);
     c->depth++;
     uint16_t was = c->fs;
-    c->fs = LUMIS_INDEX(node.s);
+    scope_read_in(c, node.s);
     bool instance = false;
     s_mark = gated ? &m : NULL;
     lv_obj_t *o = build_instance(c, parent, node, pflow, &instance);

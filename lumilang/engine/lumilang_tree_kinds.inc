@@ -239,9 +239,9 @@ static void tree_kinds_frame(void)
 static lumiv_t tree_instance(const ctx_t *c, lumiv_t node)
 {
     for (int depth = 0; depth < LUMILANG_MAX_DEPTH; depth++) {
-        uint16_t scope = lumis_find(c->scopes, node.h, LUMIS_INDEX(node.s));
-        if (!scope) return node;
-        node = lumiv_at_scope(c->doc, c->scopes->s[scope].def, scope);
+        lumiv_t root = instance_root_of(c, node);
+        if (!lumiv_ok(root)) return node;
+        node = root;
     }
     return node;
 }
