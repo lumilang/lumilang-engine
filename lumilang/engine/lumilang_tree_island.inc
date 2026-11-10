@@ -60,6 +60,9 @@ static void tree_drop(tree_t *tree, bool unhook)
     for (uint16_t at = 0; at < s_tree.n_look; at++) free(s_tree.look[at]);
     free(s_tree.look);
     for (uint16_t at = 0; at < s_tree.n_icons; at++) icon_release(s_tree.icons[at]);
+    for (uint16_t at = 0; at < s_tree.n_blocks; at++) image_block_release(s_tree.blocks[at]);
+    free(s_tree.blocks);
+    s_tree.blocks = NULL;
     free(s_tree.icons);
     free(s_tree.lay);
     tree_paint_free();   /* paint: the paint blocks and their fills */
@@ -69,7 +72,7 @@ static void tree_drop(tree_t *tree, bool unhook)
     s_tree.icons = NULL;
     s_tree.lay = NULL;
     s_tree.n_lay = s_tree.cap_lay = 0;
-    s_tree.count = s_tree.cap = s_tree.n_look = s_tree.cap_look = s_tree.n_icons = s_tree.cap_icons = 0;
+    s_tree.count = s_tree.cap = s_tree.n_look = s_tree.cap_look = s_tree.n_icons = s_tree.cap_icons = s_tree.n_blocks = s_tree.cap_blocks = 0;
     s_tree.n_inv = s_tree.n_sync = 0;
     s_tree.press = s_tree.scroller = -1;
     s_tree.root = s_tree.host = NULL;

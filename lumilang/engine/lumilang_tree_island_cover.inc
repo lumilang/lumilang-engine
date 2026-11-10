@@ -389,6 +389,7 @@ static void tree_cover_picked(tree_cover_t *cover, int kind)
 static bool tree_cover_bound(tree_cover_t *cover, lumiv_t member, const char *name, int where)
 {
     if (tree_cover_plain(member)) return true;
+    if (cover->kind == TK_IMAGE && lumiv_is_obj(member) && !h_binding(member) && lumiv_is_str(lumiv_get(member, LUMIK_DATA))) return true;   /* values: an inline picture */
     if (where != TC_NODE) return false;
     const char *detail = tree_bound_miss(member);
     if (detail && *detail) tree_cover_miss(cover, "value", name, detail);

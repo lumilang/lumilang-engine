@@ -160,6 +160,54 @@ static int tree_picture_put(tree_node_t *record, const char *name, unsigned byte
     return TB_PAINT;
 }
 
+/* The block of the inline picture `record` shows: its index in the entered tree's list, -1 for none. */
+/* @cost O(blocks) per call; blocks <= the document's image nodes */
+static int tree_block_of(const tree_node_t *record)
+{
+    for (int at = 0; record->pic && at < s_tree.n_blocks; at++)
+        if (&s_tree.blocks[at]->dsc == record->pic) return at;
+    return -1;
+}
+
+/* A record's inline picture let go of: its block released, the list closed up. */
+/* @cost O(blocks) per call; as tree_block_of */
+static void tree_block_drop(const tree_node_t *record)
+{
+    int at = tree_block_of(record);
+    if (at < 0) return;
+    image_block_release(s_tree.blocks[at]);
+    s_tree.blocks[at] = s_tree.blocks[--s_tree.n_blocks];
+}
+
+/* An inline `{"data"}` picture as a record's, decoded by image_inline() as the objects decode it (the same data keeps
+ * its block). The tree holds the block until it goes. Refused: data the objects draw a placeholder for, and no room. */
+/* @cost O(blocks + len) per read; as tree_block_of and image_inline; a refusal counted as tree_refused */
+static int tree_picture_inline(tree_node_t *record, lumiv_t value, bool build)
+{
+    int at = tree_block_of(record);
+    image_block_t *had = at < 0 ? NULL : s_tree.blocks[at];
+    image_block_t *block = image_inline(lumiv_get(value, LUMIK_DATA), had);
+    if (!block) {
+        if (build) tree_reason_once("value", "src=bad-data");
+        return TB_REFUSED;
+    }
+    if (block == had) return 0;
+    if (had) s_tree.blocks[at] = block;
+    else {
+        image_block_t **slot = tree_block_add(&s_tree.blocks, &s_tree.n_blocks, &s_tree.cap_blocks, sizeof *slot);
+        if (!slot) {
+            free(block);
+            tree_refused("memory");
+            return TB_REFUSED;
+        }
+        *slot = block;
+    }
+    record->pic = &block->dsc;
+    record->bound &= (uint16_t) ~TREE_BOUND_HELD;
+    if (had) image_block_release(had);
+    return TB_PAINT;
+}
+
 /* An image's picture, by the name image_src() reads for both paths: a patch fades a static icon through to the next
  * (tree_picture_swap()), else the picture is put at once (tree_picture_put()). */
 /* @cost O(len + swaps + reasons x len) per read; len <= LUMILANG_TEXT_MAX, as image_src, tree_picture_swap and tree_picture_put */
@@ -169,8 +217,10 @@ static int tree_bound_source(ctx_t *context, tree_node_t *record, lumiv_t node, 
     const char *name;
     unsigned bytes = 0;
     lumiv_t source = P(context, node, LUMIK_SRC);
-    image_src(context, source, line, sizeof line, &name, &bytes);
+    lumiv_t value = image_src(context, source, line, sizeof line, &name, &bytes);
     int reads = state_binding(source) || (value_is(source) && expr_reads(context, source)) ? TB_READS : 0;
+    if (!name && lumiv_is_obj(value)) return reads | tree_picture_inline(record, value, build);
+    if (name) tree_block_drop(record);
     if (!build && tree_picture_swap(context, record, name, bytes)) return reads;
     return reads | tree_picture_put(record, name, bytes, build);
 }

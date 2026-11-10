@@ -103,6 +103,8 @@ typedef struct tree_s {
     lv_area_t host_at;                 /* the host's box its records were last laid in */
     lumilang_icon_t *icons;               /* the icons its images hold, grown as they come */
     uint16_t n_icons, cap_icons;
+    image_block_t **blocks;            /* the inline pictures its images hold, grown as they come */
+    uint16_t n_blocks, cap_blocks;
     uint8_t entered;                   /* the entry points running on it; freed meanwhile, it goes when the last leaves */
     bool dead;
     bool cut;                          /* an island's label its parent cuts was counted */
