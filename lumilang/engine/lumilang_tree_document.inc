@@ -1,5 +1,6 @@
-/* POC, not for merge. The record path, a document's tree: built, laid out again, patched on a state change and
- * freed, and the switch that takes a document whose `id` begins `tree` to records instead of objects. Included by
+/* POC, not for merge. The record path, a document's trees: built, laid out again, patched on a state change and
+ * freed, and the choice of what a screen document is drawn from: records for an `id` that begins `tree` (the POC's
+ * switch) or for a document the cover table covers whole, islands in one it covers in part, else objects. Included by
  * lumilang_tree.inc. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
@@ -7,19 +8,16 @@
 
 /* ------------------------------------------------------------------------------------------- build, patch, free -- */
 
-/* @cost O(nodes + looks) per free; nodes <= TREE_MAX */
+/* Every tree goes but those of a document being built beside the held one: the held document's records are about to
+ * lose what they read. */
+/* @cost O(trees x (nodes + looks)) per free; as tree_drop; nodes <= TREE_MAX */
 static void tree_free(void)
 {
-    tree_refr_own(false);
-    for (uint16_t i = 0; s_tree.n && i < s_tree.count; i++) free(s_tree.n[i].text);
-    free(s_tree.n);
-    for (uint16_t i = 0; i < s_tree.n_look; i++) free(s_tree.look[i]);
-    free(s_tree.look);
-    for (int i = 0; i < s_tree_n_icons; i++) icon_release(s_tree_icons[i]);
-    s_tree_n_icons = 0;
-    if (s_tree.timer) lv_timer_pause(s_tree.timer);
-    s_tree = (tree_t) { .press = -1, .scroller = -1, .timer = s_tree.timer, .refreshes = s_tree.refreshes, .bands = s_tree.bands, .px = s_tree.px };
-    lumilang_dump_records_fn = NULL;
+    for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
+        next = tree->next;
+        if (tree->doc == s_doc_building && s_doc_building != s_doc_owned) continue;
+        tree_drop(tree, true);
+    }
 }
 
 /* A document whose `id` begins "tree" is drawn from records (the POC's switch, so one image runs both paths). */
@@ -31,82 +29,107 @@ static bool tree_wanted(lumiv_t doc)
     return s && len >= 4 && !memcmp(s, "tree", 4);
 }
 
-/* The screen object is `parent`, the only lv_obj: NULL when the document holds a kind the POC does not draw. */
-/* @cost O(nodes x classes x items x keys + looks x entries x tracks x entries x sets) per build; as tree_add, tree_layout_all, tlook_binds and tlook_states; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+/* A document whose `id` begins "objects" is drawn from objects alone, whatever the mode: the other side of one image. */
+static bool tree_unwanted(lumiv_t doc)
+{
+    unsigned len = 0;
+    lumiv_t id = lumiv_get(doc, LUMIK_ID);
+    const char *s = lumiv_is_str(id) ? lumiv_span(id, &len) : NULL;
+    return s && len >= 7 && !memcmp(s, "objects", 7);
+}
+
+/* A tree of its own on `parent`, the only lv_obj: NULL when the document holds a kind the POC does not draw or a
+ * limit turned the build back, and the objects build it. */
+/* @cost O(nodes x classes x items x keys + looks x entries x tracks x entries x sets) per build; as tree_add, tree_layout_all and tree_settle; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
 {
-    tree_free();
-    s_tree.cap = 8;
-    s_tree.n = lumilang_malloc(sizeof(tree_node_t) * s_tree.cap);
-    if (!s_tree.n) return NULL;
-    s_tree.font = lv_obj_get_style_text_font(parent, LV_PART_MAIN);
-    s_tree.color = lv_obj_get_style_text_color(parent, LV_PART_MAIN);
-    lv_obj_t *probe = lv_obj_create(parent);   /* toy: main's containers keep the theme's gap; a record path owns its default */
-    s_tree.theme_gap = (int16_t) lv_obj_get_style_pad_column(probe, LV_PART_MAIN);
-    lv_obj_delete(probe);
-    if (tree_add(c, root, TREE_NONE, -1) < 0) {
-        LUMILOG(W, 194, "tree POC: a kind it does not draw, or more than %u nodes", TREE_MAX);
-        tree_free();
+    tree_t *tree = tree_new(c->doc, parent, NULL);
+    if (!tree) {
+        tree_refused("memory");
+        tree_refusal_logged();
         return NULL;
     }
-    tree_node_t *fitted = lumilang_trim(s_tree.n, sizeof(tree_node_t) * s_tree.count);   /* the records, no room past them */
-    if (fitted) {
-        s_tree.n = fitted;
-        s_tree.cap = s_tree.count;
+    tree_t *was = tree_enter(tree);
+    uint16_t scope = c->fs;
+    bool built = tree_open(parent) && tree_add(c, root, TREE_NONE, -1) >= 0;
+    if (built && s_tree_strict && tree_fills_a_hug()) {
+        tree_reason_once("doc", "fill-in-hug");
+        built = false;
+    }
+    c->fs = scope;
+    c->cls_valid = false;
+    if (!built) {
+        tree_refusal_logged();
+        tree_drop(tree, false);
+        tree_leave(was);
+        return NULL;
     }
     c->rep->nodes += s_tree.count;
     tree_layout_all();
-    uint32_t now = lv_tick_get();
-    for (uint16_t i = 0; i < s_tree.count; i++)
-        if (s_tree.n[i].look) tlook_binds(c, &s_tree.n[i], now);
-    tlook_states(now);
-    for (uint16_t i = 0; i < s_tree.n_look; i++)   /* a look on at the build snaps: nothing was on the glass before */
-        for (uint8_t t = 0; t < s_tree.look[i]->n_tracks; t++) {
-            tlook_track_t *track = &s_tree.look[i]->track[t];
-            track->tween = false;
-            track->drawn = track->to;
-            tlook_put(&s_tree.n[s_tree.look[i]->rec], track->lp, track->to);
-        }
-    lv_obj_remove_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(parent, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(parent, tree_draw_cb, LV_EVENT_DRAW_MAIN, NULL);
-    lv_obj_add_event_cb(parent, tree_press_cb, LV_EVENT_PRESSED, NULL);
-    lv_obj_add_event_cb(parent, tree_press_cb, LV_EVENT_PRESSING, NULL);
-    lv_obj_add_event_cb(parent, tree_press_cb, LV_EVENT_RELEASED, NULL);
-    lv_obj_add_event_cb(parent, tree_press_cb, LV_EVENT_PRESS_LOST, NULL);
-    s_tree.root = parent;
-    s_tree.press = s_tree.scroller = -1;
-    lumilang_dump_records_fn = tree_dump_json;
-#if LUMILANG_TREE_REFR
-    tree_refr_own(true);
-    tree_timer_run();
-#endif
+    tree_settle(c);
+    c->fs = scope;
+    c->cls_valid = false;
+    tree_dump_hooked();
+    tree_root_hook(tree, parent);
+    tree_leave(was);
     return parent;
 }
 
-/* The tree laid out again; what moved repaints where it was and where it is. */
+/* The entered tree laid out again; what moved repaints where it was and where it is. An island asks its host for its
+ * size again and repaints the host. */
 /* @cost O(nodes x areas x areas) per relayout; as tree_layout_all, then every record once through tree_inv; areas <= TREE_INV_MAX */
 static void tree_relayout(void)
 {
+#ifndef LUMILANG_LVGL_MOCK
+    if (s_tree.host) {
+        tree_island_lay();
+        lv_obj_refresh_self_size(s_tree.host);
+        percent_content_moved(s_tree.host);   /* a box above that hugs with shares is measured again, as for an object's text */
+        lv_obj_invalidate(s_tree.host);
+        return;
+    }
+#endif
     lv_area_t *was = lumilang_malloc(sizeof(lv_area_t) * s_tree.count);
-    for (uint16_t i = 0; was && i < s_tree.count; i++) tree_area(&s_tree.n[i], &was[i]);
+    for (uint16_t at = 0; was && at < s_tree.count; at++) tree_area(&s_tree.n[at], &was[at]);
     tree_layout_all();
-    for (uint16_t i = 0; i < s_tree.count; i++) {
+    for (uint16_t at = 0; at < s_tree.count; at++) {
         lv_area_t now;
-        tree_area(&s_tree.n[i], &now);
-        if (was && !memcmp(&was[i], &now, sizeof now)) continue;
-        if (was) tree_inv(&was[i]);
+        tree_area(&s_tree.n[at], &now);
+        if (was && !memcmp(&was[at], &now, sizeof now)) continue;
+        if (was) tree_inv(&was[at]);
         tree_inv(&now);
         if (!was) break;   /* no room to compare: the root's box, the whole screen */
     }
     free(was);
 }
 
-/* render_tree()'s choice: the records for a screen document that asks for them, else NULL and the objects. */
-/* @cost O(nodes x classes x items x keys + looks x entries x tracks x entries x sets) per build; as tree_build; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+/* render_tree()'s choice. Records whole: the returned object. Else NULL and the objects, with islands where the mode
+ * and the cover table allow. A tree left from a document no longer held, or on `parent`, goes first. */
+/* @cost O(trees x nodes + nodes x (keys x rows + classes x items x keys) + looks x entries x tracks x entries x sets) per build; as tree_drop, tree_cover_document and tree_build; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static lv_obj_t *tree_or_objects(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t root, bool record)
 {
-    return lumiv_ok(root) && record && tree_wanted(doc) ? tree_build(c, parent, root) : NULL;
+    if (!lumiv_ok(root) || !record) return NULL;
+    for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
+        next = tree->next;
+        if (tree->doc != s_doc_owned || tree->root == parent) tree_drop(tree, true);
+    }
+    s_tree_island_doc = NULL;
+    tree_cover_reset();
+    int mode = tree_mode();
+    if (mode == TREE_MODE_OBJECTS || tree_unwanted(doc)) return NULL;
+    if (tree_wanted(doc)) {
+        s_tree_strict = false;
+        return tree_build(c, parent, root);
+    }
+    if (mode < TREE_MODE_WHOLE) return NULL;
+    s_tree_strict = true;
+    lv_obj_t *whole = tree_cover_document(c, doc, root) ? tree_build(c, parent, root) : NULL;
+    if (whole) return whole;
+    if (mode == TREE_MODE_ISLANDS) {
+        s_tree_island_doc = c->doc;
+        tree_dump_hooked();
+    }
+    return NULL;
 }
 
 /* A label's or a button's text read again; a label whose size moved lays the tree out again. */
@@ -122,17 +145,17 @@ static bool tree_patch_text(ctx_t *c, tree_node_t *r, lumiv_t node, bool *relayo
     return true;
 }
 
-/* Every record that reads the state, read again; what moved repaints, a size or a hidden that moved lays the tree out again. */
+/* Every record of the entered tree that reads the state, read again; what moved repaints, a size or a hidden that
+ * moved lays the tree out again. */
 /* @cost O(nodes x (classes + len + entries x tracks x entries x sets)) per patch; nodes <= TREE_MAX, as tree_paint, tree_text, tlook_binds and tlook_states; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
-static void tree_patch(lumiv_t state)
+static void tree_patch_one(lumiv_t state)
 {
-    if (!tree_active()) return;
     ctx_t context = tree_ctx(), *c = &context;
     context.state = state;
     bool relayout = false;
     uint32_t now = lv_tick_get();
-    for (uint16_t i = 0; i < s_tree.count; i++) {
-        tree_node_t *r = &s_tree.n[i];
+    for (uint16_t at = 0; at < s_tree.count; at++) {
+        tree_node_t *r = &s_tree.n[at];
         if (!(r->flags & TF_DYN)) continue;
         lumiv_t node = lumiv_at_scope(c->doc, r->node, r->scope);
         c->fs = LUMIS_INDEX(r->scope);
@@ -147,4 +170,17 @@ static void tree_patch(lumiv_t state)
     }
     tlook_states(now);
     if (relayout) tree_relayout();
+}
+
+/* A state change: every tree of the held document patched in its turn. */
+/* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as tree_patch_one over the trees alive */
+static void tree_patch(lumiv_t state)
+{
+    for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
+        next = tree->next;
+        if (!tree_live(tree)) continue;
+        tree_t *was = tree_enter(tree);
+        tree_patch_one(state);
+        tree_leave(was);
+    }
 }

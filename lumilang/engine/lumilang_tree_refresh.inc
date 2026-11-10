@@ -16,6 +16,7 @@ static void tree_inv_add(const lv_area_t *area)
 {
     lv_area_t screen = { 0, 0, lv_display_get_horizontal_resolution(NULL) - 1, lv_display_get_vertical_resolution(NULL) - 1 }, a;
     if (!lv_area_intersect(&a, area, &screen)) return;
+    if (lv_display_get_default()->render_mode == LV_DISPLAY_RENDER_MODE_FULL) a = screen;   /* island: such a display is flushed whole, as lv_inv_area() has it */
     for (uint16_t kept = 0; kept < s_tree.n_inv; kept++)
         if (lv_area_is_in(&a, &s_tree.inv[kept], 0)) return;
     if (s_tree.n_inv >= TREE_INV_MAX) {

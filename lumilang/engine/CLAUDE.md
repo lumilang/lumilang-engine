@@ -38,7 +38,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 | 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_paint.inc` `lumilang_path.inc` `lumilang_native.inc` `lumilang_arc.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_shadow.inc` `lumilang_bar.inc` `lumilang_icons.inc` `lumilang_slider.inc` `lumilang_text.inc` `lumilang_toggle.inc` `lumilang_button.inc` `lumilang_image_object.inc` |
 | 3 | look | `lumilang_style.inc` `lumilang_motion.inc` `lumilang_trigger.inc` `lumilang_look.inc` |
 | 4 | input | `lumilang_report.inc` `lumilang_set.inc` `lumilang_action.inc` `lumilang_press.inc` `lumilang_hit.inc` `lumilang_zone.inc` `lumilang_drag.inc` |
-| 5 | build | `lumilang_input.inc` `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scale.inc` `lumilang_scene3d.inc` `lumilang_ink.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_text_value.inc` `lumilang_budget.inc` `lumilang_tree.inc` `lumilang_tree_read.inc` `lumilang_tree_build.inc` `lumilang_tree_layout.inc` `lumilang_tree_refresh.inc` `lumilang_tree_paint.inc` `lumilang_tree_looks.inc` `lumilang_tree_input.inc` `lumilang_tree_dump.inc` `lumilang_tree_document.inc` `lumilang_focus.inc` `lumilang_layer.inc` `lumilang_screen.inc` |
+| 5 | build | `lumilang_input.inc` `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scale.inc` `lumilang_scene3d.inc` `lumilang_ink.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_text_value.inc` `lumilang_budget.inc` `lumilang_tree.inc` `lumilang_tree_island_cover.inc` `lumilang_tree_read.inc` `lumilang_tree_build.inc` `lumilang_tree_layout.inc` `lumilang_tree_refresh.inc` `lumilang_tree_paint.inc` `lumilang_tree_looks.inc` `lumilang_tree_input.inc` `lumilang_tree_island.inc` `lumilang_tree_dump.inc` `lumilang_tree_document.inc` `lumilang_focus.inc` `lumilang_layer.inc` `lumilang_screen.inc` |
 | 6 | entry | `lumilang.c` `lumilang_python.inc` |
 
 ## Files
@@ -138,16 +138,18 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_layer.inc` — a document's overlays: sheet and scrim on the top layer; not a screen.
 - `lumilang_focus.inc` — the keypad's focus: stops, tree order, sheet and group confinement, scroll into view, slider edit mode, a key role's move; not the ring's paint (`lumilang_style.inc`) or the keys' scheme (`keyscheme.c`).
 - `lumilang_budget.inc` — what a document costs before it is built and what an over-budget pool does; not building.
-- `lumilang_tree.inc` — POC, not for merge: a document whose `id` begins `tree` drawn from LumiLang's own records with no lv_obj per node; here the switches, the constants, the record, the tree's state, what its sections share and the sections below in order (owners: `research/lv-obj-poc/r3/README.md`); not the object path.
+- `lumilang_tree.inc` — POC, not for merge: a document, or a subtree under a host object, drawn from LumiLang's own records with no lv_obj per node; here the switches, the constants, the record, the tree's state, what its sections share and the sections below in order (owners: `research/lv-obj-poc/r3/README.md`); not the object path.
+- `lumilang_tree_island_cover.inc` — POC: what the record path covers, one row per kind and per key, the walk that holds a subtree to those rows, the counted reasons a node stays on objects, and the mode that says what records may take; not building records.
 - `lumilang_tree_read.inc` — POC: what a state change may move on a record (text, paint, slider value, states, hidden); not building it.
-- `lumilang_tree_build.inc` — POC: a node read into one record (the kind table, picture, bounds, sizes, spacing) and a subtree's records added; not their boxes.
+- `lumilang_tree_build.inc` — POC: a node read into one record (picture, bounds, sizes, spacing) and a subtree's records added to a tree that grows; not their boxes.
 - `lumilang_tree_layout.inc` — POC: every record's box (text and content sizes, tracks, wrap, grow, alignment); not paint.
 - `lumilang_tree_refresh.inc` — POC: a record screen's invalid areas and their join, the band loop, the flush and the heartbeat timer; included twice (the areas before paint, the loop after the looks); not what a band draws.
 - `lumilang_tree_paint.inc` — POC: a record and its subtree drawn into a layer, a look's recolour and grow applied; not when it is drawn.
 - `lumilang_tree_looks.inc` — POC: what a state or a condition changes about a record's paint, and the move between two looks; included twice (the types ahead of the tree's state, the code after paint); not the object path's styles.
 - `lumilang_tree_input.inc` — POC: the hit test, scroll, a slider's drag, tap and hold from the one object's press events; not what a press sets (`lumilang_set.inc`).
-- `lumilang_tree_dump.inc` — POC: a screen's records in a dump; not the objects' rows (`lumilang_dump.c`).
-- `lumilang_tree_document.inc` — POC: a document's records built, laid out again, patched and freed, and the `id` switch between records and objects; not one record.
+- `lumilang_tree_island.inc` — POC: the trees alive at one time and the one entered, a whole document's tree on its one object, a record island under a host object the object path built, and the report of what stayed on objects; not what a tree draws.
+- `lumilang_tree_dump.inc` — POC: the records an object draws as rows of a dump; not writing a row (`lumilang_dump.c`).
+- `lumilang_tree_document.inc` — POC: a document's trees built, laid out again, patched and freed, and the choice between records, islands and objects; not one record.
 - `lumilang_scene3d.inc` — a `shapes` group with a `camera`: its 3D items projected, culled, shaded, sorted, drawn and pressed on the panel, and the scene limits; not a 2D shape.
 - `lumilang_python.inc` — a document's `script` (PLG-102, only under PANEL_PYTHON): its start, stop, frame timer and the state it reads and writes; not the interpreter (`plugin/caps/cap_python`).
 - `lumilang_drag_math.h` — a drag's arithmetic, LVGL-free, its polar read in integers from the pixel offsets; not gesture state or a grab area.

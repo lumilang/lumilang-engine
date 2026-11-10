@@ -44,6 +44,16 @@ static const lv_font_t *text_font_of(lv_obj_t *widget)
     return lumilang_text_run(widget, 0, &first) ? first.font : NULL;
 }
 
+/* POC: the text of the first label among the records `widget` draws as its children, as text_owner_of() finds a child's. */
+/* @cost O(records) per widget; records = those the widget draws */
+static const char *dump_record_text(lv_obj_t *widget)
+{
+    lumilang_dump_record_t row;
+    for (int index = 0; lumilang_dump_record_fn && lumilang_dump_record_fn(widget, index, &row); index++)
+        if (row.parent < 0 && !strcmp(row.type, "label")) return row.text;
+    return "";
+}
+
 /* Best-effort text for a widget, via text_owner_of(), else its first run; a run's own with `run`. Not inlined: the
  * browser meter counts @@W lines by its calls (tools/wasmsim/wasmmeter.py). */
 __attribute__((noinline)) static const char *widget_text(lv_obj_t *widget, const lumilang_text_run_t *run)
@@ -60,7 +70,7 @@ __attribute__((noinline)) static const char *widget_text(lv_obj_t *widget, const
     }
     lv_obj_t *owner = text_owner_of(widget);
     lumilang_text_run_t first;
-    if (!owner) return lumilang_text_run(widget, 0, &first) ? first.text : "";
+    if (!owner) return lumilang_text_run(widget, 0, &first) ? first.text : dump_record_text(widget);
     return lumilang_text_shown(owner);   /* as drawn: "..." where it is cut */
 }
 
@@ -340,6 +350,28 @@ static void dump_run_body(lv_obj_t *host, const lumilang_text_run_t *run, bool i
     if (!in_template && lumilang_dump_extra_fn) lumilang_dump_extra_fn(NULL, host, &run->area, text, run->font, out);
 }
 
+bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dump_record_t *row);   /* POC: lumilang_tree.inc's records an object draws */
+
+/* POC: a record's fields, as dump_node_body() writes the object the record stands for, and `record` to tell them apart. */
+static void dump_record_body(lv_obj_t *host, const lumilang_dump_record_t *row, bool in_template, FILE *out)
+{
+    node_fields_t fields = { .area = &row->area, .type = row->type, .scroll = row->scroll, .snap = "", .gesture = "", .enabled = row->enabled,
+                        .hidden = row->hidden, .clickable = row->clickable, .font = lumilang_font_role(row->font), .foreground = row->color,
+                        .ground = row->ground, .ground_far = row->ground, .grid = in_template ? "" : ",\"cols\":0,\"span\":0",
+                        .live = in_template ? "" : row->pressed && row->checked ? ",\"state\":[\"pressed\",\"checked\"]"
+                                : row->pressed ? ",\"state\":[\"pressed\"]" : row->checked ? ",\"state\":[\"checked\"]" : ",\"state\":[]",
+                        .position = "" };
+    if (!row->grounded) {
+        fields.ground = lv_style_prop_get_default(LV_STYLE_BG_COLOR).color;
+        ground_at(host, &row->area, &fields.ground, &fields.ground_far);
+    }
+    lumilang_json_escape(fields.name, sizeof fields.name, row->id);
+    lumilang_json_escape(fields.text, sizeof fields.text, row->text);
+    dump_fields(&fields, out);
+    fputs(",\"record\":true", out);
+    if (!in_template && lumilang_dump_extra_fn) lumilang_dump_extra_fn(NULL, host, &row->area, row->text, row->font, out);
+}
+
 /* lumilang.c's sizer and template holder (see virt_measure()) are not document
  * nodes; the template reaches a dump once, as `@@TW` - never for the JSON
  * walk, which carries no templates and so never passes tmpl=true. */
@@ -386,6 +418,12 @@ static void dump_node(lv_obj_t *obj, int depth, bool tmpl)
         dump_run_body(obj, &run, tmpl, stdout);
         printf(",\"depth\":%d}\n", depth + 1);
     }
+    lumilang_dump_record_t record;
+    for (int index = 0; lumilang_dump_record_fn && lumilang_dump_record_fn(obj, index, &record); index++) {   /* POC */
+        printf("%s {", tmpl ? "@@TW" : "@@W");
+        dump_record_body(obj, &record, tmpl, stdout);
+        printf(",\"depth\":%d}\n", depth + record.depth);
+    }
     for (int key = 0, keys = tmpl ? 0 : lumilang_keyboard_keys(obj); key < keys; key++) {
         printf("@@W {");
         dump_key_body(obj, key, stdout);
@@ -419,6 +457,13 @@ static void dump_node_json(lv_obj_t *obj, int parent, int *n, FILE *out)
     for (int run_index = 0; lumilang_text_run(obj, run_index, &run); run_index++) {
         fprintf(out, ",{\"parent\":%d,", me);
         dump_run_body(obj, &run, false, out);
+        fputc('}', out);
+        (*n)++;
+    }
+    lumilang_dump_record_t record;
+    for (int index = 0, first = *n; lumilang_dump_record_fn && lumilang_dump_record_fn(obj, index, &record); index++) {   /* POC */
+        fprintf(out, ",{\"parent\":%d,", record.parent < 0 ? me : first + record.parent);
+        dump_record_body(obj, &record, false, out);
         fputc('}', out);
         (*n)++;
     }

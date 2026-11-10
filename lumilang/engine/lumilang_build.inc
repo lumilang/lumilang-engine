@@ -2934,6 +2934,8 @@ static __attribute__((noinline)) lv_obj_t *build_self(ctx_t *c, lv_obj_t *parent
     return o;
 }
 
+static bool tree_island(ctx_t *c, lv_obj_t *host, lumiv_t node, flow_t flow);   /* POC: lumilang_tree_island.inc */
+
 /* @cost O(cls x keys + pts x (count x instr + xnames x names)) per node; as build_self */
 LEVEL_PART lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
 {
@@ -2949,7 +2951,7 @@ LEVEL_PART lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t
     c->hug_h = b.hug[1];
     c->kids_chain = kids_chain_of(c, o, node, chain);
     gate_swap(c, node, o, b.flow);
-    if (!runs_host_ok(c, o, node, b.flow) || !build_runs(c, o, node, b.flow)) build_children(c, o, node, b.flow);
+    if (!tree_island(c, o, node, b.flow) && (!runs_host_ok(c, o, node, b.flow) || !build_runs(c, o, node, b.flow))) build_children(c, o, node, b.flow);
     c->hug_w = hug_w;
     c->hug_h = hug_h;
     c->kids_chain = chain;
