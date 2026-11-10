@@ -116,6 +116,25 @@ static void tree_dump_fields(int at, int skipped, lumilang_dump_record_t *row)
     row->pressed = (r->state & TST_PRESSED) != 0;
 }
 
+/* paint: the ground `ground` gives the row of `r`, as the dump's ground_at() reads an object's: a fill's two end stops
+ * (lumilang_node_fill_ends), else its colour at the two ends of `r` along an LVGL ramp (lumilang_dump_ground_stops). False:
+ * `ground` does not hide what is under it. */
+static bool tree_dump_grounds(const tree_node_t *ground, const tree_node_t *record, lumilang_dump_record_t *row)
+{
+    if (!tree_fill_ends(ground, &row->ground, &row->ground_far)) return false;
+    const tree_paint_t *keys = tree_paint_of(ground);
+#if LUMILANG_FILL
+    if (keys && keys->fill) return true;
+#endif
+    if (keys && keys->ramp != LV_GRAD_DIR_NONE) {
+        lv_area_t ground_box, box;
+        tree_area(ground, &ground_box);
+        tree_area(record, &box);
+        lumilang_dump_ground_stops(&ground_box, (lv_grad_dir_t) keys->ramp, ground->bg, keys->ramp_to, &box, &row->ground, &row->ground_far);
+    }
+    return true;
+}
+
 /* The row's depth under its object and the ground it is drawn on: the nearest record above that paints, or its own. */
 /* @cost O(depth) per row; depth <= LUMILANG_MAX_DEPTH */
 static void tree_dump_ground(const tree_node_t *r, int skipped, lumilang_dump_record_t *row)
@@ -123,17 +142,13 @@ static void tree_dump_ground(const tree_node_t *r, int skipped, lumilang_dump_re
     row->depth = 1;
     for (uint16_t up = r->parent; up != TREE_NONE; up = s_tree.n[up].parent) {
         if (up >= skipped) row->depth++;
-        if (!row->grounded && s_tree.n[up].bg_opa >= LV_OPA_80 && up >= skipped) {
-            row->grounded = true;
-            row->ground = s_tree.n[up].bg;
-        }
+        if (!row->grounded && up >= skipped && tree_dump_grounds(&s_tree.n[up], r, row)) row->grounded = true;   /* paint: a fill's or a ramp's two ends */
     }
     if (r->kind == TK_BAR) {   /* kinds: a bar's ground is its track, as tree_draw_reading paints it */
         row->grounded = true;
-        row->ground = r->bg_opa > LV_OPA_MIN ? r->bg : token_by_id(LUMIVV_SURFACE_3);
-    } else if (r->bg_opa >= LV_OPA_80 && r->kind != TK_LABEL) {   /* a record that paints is its own ground, as an object is */
+        row->ground = row->ground_far = r->bg_opa > LV_OPA_MIN ? r->bg : token_by_id(LUMIVV_SURFACE_3);
+    } else if (r->kind != TK_LABEL && tree_dump_grounds(r, r, row)) {   /* a record that paints is its own ground, as an object is */
         row->grounded = true;
-        row->ground = r->bg;
     }
 }
 

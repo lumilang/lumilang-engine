@@ -60,6 +60,7 @@ static void tree_drop(tree_t *tree, bool unhook)
     for (uint16_t at = 0; at < s_tree.n_icons; at++) icon_release(s_tree.icons[at]);
     free(s_tree.icons);
     free(s_tree.lay);
+    tree_paint_free();   /* paint: the paint blocks and their fills */
     if (s_tree.root) tree_unhook(tree, unhook);
     s_tree.n = NULL;
     s_tree.look = NULL;

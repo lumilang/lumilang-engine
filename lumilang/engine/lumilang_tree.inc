@@ -63,6 +63,8 @@ typedef struct {
     /* input: */
     uint8_t press_kind;                /* TIN_*: what its press does beyond a tap or a hold */
     uint8_t zone;                      /* 1 + its grab block (a hit shape, 3D items, a stated pad); 0 none */
+    /* paint: */
+    uint16_t paint;                    /* 1 + the record's paint block (a border's colour, a ramp, a fill); 0 none */
 } tree_node_t;
 
 #define TREE_KINDS_TYPES
@@ -115,6 +117,9 @@ typedef struct tree_s {
     /* input: */
     struct tree_grab_s **grab;         /* the grab blocks, by tree_node_t.zone - 1 */
     uint16_t n_grab, cap_grab;
+    /* paint: */
+    struct tree_paint *paint;          /* the paint blocks, by tree_node_t.paint - 1 */
+    uint16_t n_paint, cap_paint;
 } tree_t;
 
 /* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one. */
@@ -214,7 +219,27 @@ static uint8_t tree_place(lumiv_t v, uint8_t dflt)
 
 static int32_t tree_clamp(int32_t low, int32_t v, int32_t high) { return v < low ? low : v > high ? high : v; }
 
+/* One more block of `size` bytes, zeroed, in a list beside the records (`list_address` holds its pointer) that doubles
+ * as it fills; NULL with no memory for it, the list as it was. */
+static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capacity, size_t size)
+{
+    void *list;
+    memcpy(&list, list_address, sizeof list);
+    if (*count == *capacity) {
+        uint16_t room = (uint16_t) (*capacity ? *capacity * 2u : 8u);
+        void *more = lumilang_realloc(list, size * room);
+        if (!more) return NULL;
+        list = more;
+        memcpy(list_address, &list, sizeof list);
+        *capacity = room;
+    }
+    void *block = (char *) list + size * (*count)++;
+    memset(block, 0, size);
+    return block;
+}
+
 #include "lumilang_tree_island_cover.inc"
+#include "lumilang_tree_paint_read.inc"
 #include "lumilang_tree_read.inc"
 #include "lumilang_tree_layout_read.inc"
 #include "lumilang_tree_build.inc"

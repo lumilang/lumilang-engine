@@ -190,6 +190,7 @@ static lv_style_value_t tlook_field(const tree_node_t *r, uint8_t lp)
     case LP_TEXT: case LP_TINT: v.color = r->color; break;
     case LP_BG_OPA: v.num = r->bg_opa; break;
     case LP_RADIUS: v.num = r->radius; break;
+    case LP_BORDER: v.color = tree_border_color(r); break;   /* paint */
     case LP_OPA: v.num = LV_OPA_COVER; break;
     case LP_SCALE: v.num = LV_SCALE_NONE; break;
     default: break;
@@ -201,7 +202,7 @@ static lv_style_value_t tlook_field(const tree_node_t *r, uint8_t lp)
 static bool tlook_fielded(const tree_node_t *r, uint8_t lp)
 {
     if (lp == LP_TEXT) return r->kind != TK_IMAGE;
-    return lp == LP_BG || lp == LP_BG_OPA || lp == LP_RADIUS || lp == LP_TINT;
+    return lp == LP_BG || lp == LP_BG_OPA || lp == LP_RADIUS || lp == LP_TINT || lp == LP_BORDER;
 }
 
 /* @cost O(nodes x tracks) per write; as tree_tint_children, on a text colour only */
@@ -213,6 +214,7 @@ static void tlook_field_set(tree_node_t *r, uint8_t lp, lv_style_value_t v)
     case LP_TEXT: if (r->kind != TK_IMAGE) { r->color = v.color; tree_tint_children(r, v.color); } break;
     case LP_TINT: r->color = v.color; break;
     case LP_RADIUS: r->radius = (int16_t) v.num; break;
+    case LP_BORDER: tree_border_set(r, v.color); break;   /* paint */
     default: break;   /* opacity and scale are read off the track at draw */
     }
 }
@@ -476,8 +478,8 @@ static void tlook_own_tracks_make(ctx_t *c, tlook_t *l, tree_node_t *r, const ui
             track[i].base.num = l->opa;
             s_tree.fades = true;
         }
-        if (own_lp[i] != LP_BORDER && own_lp[i] != LP_ROTATE) continue;
-        LUMILOG(W, 198, "tree POC: a look's %s is not drawn from records", own_lp[i] == LP_BORDER ? "border-color" : "rotate");
+        if (own_lp[i] != LP_ROTATE) continue;
+        LUMILOG(W, 198, "tree POC: a look's %s is not drawn from records", "rotate");
         c->rep->ignored_props++;
     }
     l->n_own_tracks = n_own_tracks;
@@ -737,7 +739,7 @@ static void tlook_rebase_field(tree_node_t *r, tlook_t *l, uint8_t lp)
 static void tlook_rebase(tree_node_t *r)
 {
     tlook_t *l = s_tree.look[r->look - 1];
-    static const uint8_t FIELD[] = { LP_BG, LP_BG_OPA, LP_TEXT, LP_TINT, LP_RADIUS };
+    static const uint8_t FIELD[] = { LP_BG, LP_BG_OPA, LP_TEXT, LP_TINT, LP_RADIUS, LP_BORDER };
     for (uint8_t f = 0; f < sizeof FIELD; f++)
         if (tlook_fielded(r, FIELD[f])) tlook_rebase_field(r, l, FIELD[f]);
 }
