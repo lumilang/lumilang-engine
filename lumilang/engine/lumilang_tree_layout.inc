@@ -588,14 +588,16 @@ static int32_t tree_cross_offset(lv_flex_align_t cross, int32_t track, int32_t s
     return cross == LV_FLEX_ALIGN_END ? track - size - after : before;
 }
 
-/* One track placed: justify along the flow from `start`, each child across its track by `cross` at `track_at`. */
+/* One track placed: justify along the flow from `start`, each child across its track by `cross` at `track_at`. The
+ * length the children took with the gaps between them: more than `extent` where clamped grow children overflow. */
 /* @cost O(children) per track; bounded: tree_next_shown skips hidden children only */
-static void tree_place_track(const tree_node_t *r, const tree_flow_t *f, const tree_track_t *t, int32_t extent, int32_t start,
-                             int32_t track_at, lv_flex_align_t cross)
+static int32_t tree_place_track(const tree_node_t *r, const tree_flow_t *f, const tree_track_t *t, int32_t extent, int32_t start,
+                                int32_t track_at, lv_flex_align_t cross)
 {
     int32_t gap = 0;
     runs_place((lv_flex_align_t) r->justify, f->row ? f->cw : f->ch, extent, t->n, &start, &gap);
     gap += r->gap;
+    int32_t from = start;
     for (uint16_t k = t->first; k != t->end; k = tree_next_shown(k)) {
         tree_node_t *q = &s_tree.n[k];
         int32_t before = tree_margin(q, f->row ? 0 : 3), after = tree_margin(q, f->row ? 2 : 1);
@@ -605,6 +607,7 @@ static void tree_place_track(const tree_node_t *r, const tree_flow_t *f, const t
         q->y = (int16_t) (f->row ? place : at);
         start += (f->row ? q->w : q->h) + tree_margin_sum(q, f->row) + gap;
     }
+    return t->n ? start - gap - from : 0;
 }
 
 /* The tracks' extent across the flow with the gaps between them, and how many there are. */
@@ -630,8 +633,8 @@ static int32_t tree_place_tracks(const tree_node_t *r, const tree_flow_t *f, uin
     for (uint16_t head = first; head != TREE_NONE;) {
         tree_track_t t = tree_track(r, f, head, room);
         int32_t extent = t.grow ? tree_grow_shares(f, &t, room) : t.fixed;
-        extent_max = LV_MAX(extent_max, extent);
-        tree_place_track(r, f, &t, extent, start, track_at, cross);
+        int32_t placed = tree_place_track(r, f, &t, extent, start, track_at, cross);   /* a scroller's content: the children as placed */
+        extent_max = LV_MAX(extent_max, LV_MAX(extent, placed));
         track_at += t.cross + track_gap;
         head = t.end;
     }
