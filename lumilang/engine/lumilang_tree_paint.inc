@@ -46,6 +46,9 @@ static tree_recolor_t tree_recolor_under(tree_recolor_t parent, tree_recolor_t o
     return (tree_recolor_t) { lv_color_make(over.red, over.green, over.blue), over.alpha };
 }
 
+static lv_opa_t tlook_fade(const tree_node_t *r, lv_opa_t opa);
+static lv_opa_t tlook_fade_text(const tree_node_t *r, lv_opa_t opa);
+
 /* @cost O(bytes + depth) per draw; as tree_text_size */
 static void tree_draw_text(lv_layer_t *layer, const tree_node_t *r, const lv_area_t *box, bool centre, tree_recolor_t rc)
 {
@@ -55,6 +58,7 @@ static void tree_draw_text(lv_layer_t *layer, const tree_node_t *r, const lv_are
     label.base.layer = layer;
     label.font = tree_font(r);
     label.color = tree_recolored(r->color, rc);
+    label.opa = tlook_fade_text(r, label.opa);
     label.text = r->text;
     label.text_static = 1;
     label.flag = LV_TEXT_FLAG_FIT;
@@ -77,6 +81,7 @@ static void tree_draw_slider(lv_layer_t *layer, const tree_node_t *r, ctx_t *c, 
     lv_draw_rect_dsc_t paint;
     lv_draw_rect_dsc_init(&paint);
     paint.bg_color = tree_recolored(token_by_id(LUMIVV_SURFACE_3), rc);
+    paint.bg_opa = tlook_fade(r, paint.bg_opa);
     paint.radius = LV_RADIUS_CIRCLE;
     lv_draw_rect(layer, &paint, box);
     lv_area_t fill = *box;
@@ -104,6 +109,7 @@ static void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *r)
     lv_draw_rect_dsc_init(&paint);
     paint.bg_color = token_by_id(LUMIVV_MUTED);
     paint.bg_opa = lumilang_theme_inks_only() ? LV_OPA_COVER : LV_OPA_70;
+    paint.bg_opa = tlook_fade(r, paint.bg_opa);
     paint.radius = LV_RADIUS_CIRCLE;
     lv_draw_rect(layer, &paint, &a);
 }
@@ -115,6 +121,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
 {
     const tree_node_t *r = &s_tree.n[at];
     if (!tree_shown(r)) return;
+    if (!tlook_fade(r, LV_OPA_COVER)) return;
     lv_area_t box, here;
     tree_area(r, &box);
     rc = tree_recolor_under(rc, tlook_darken_of(r));
@@ -130,6 +137,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
         lv_draw_rect_dsc_init(&paint);
         paint.bg_color = tree_recolored(r->bg, rc);
         paint.bg_opa = r->bg_opa;
+        paint.bg_opa = tlook_fade(r, paint.bg_opa);
         paint.radius = r->radius;
         lv_area_t grown = box;
         lv_area_increase(&grown, grow, grow);   /* transform_width/height: the fill grows, the children stay */
@@ -149,6 +157,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
         image.pivot.x = iw / 2;
         image.pivot.y = ih / 2;
         image.recolor = tree_recolored(r->color, rc);
+        image.opa = tlook_fade(r, image.opa);
         image.antialias = PICTURE_ANTIALIAS;
         lv_area_set(&image.image_area, r->x + (r->w - iw) / 2, r->y + (r->h - ih) / 2, r->x + (r->w - iw) / 2 + iw - 1,
                     r->y + (r->h - ih) / 2 + ih - 1);   /* centred, scaled about its centre */

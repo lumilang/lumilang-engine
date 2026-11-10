@@ -48,6 +48,7 @@ typedef struct {
     bool eases;              /* `transition_property`: the document's transition in place of the release's (tlook_timing) */
     uint8_t ease_lp, ease_curve;
     uint16_t ease_ms;
+    uint8_t opa;             /* the record's stated `opacity`, cover without one */
     lv_state_t states;       /* the states its document looks last read */
     tlook_entry_t *entry;
     tlook_set_t *set;
@@ -202,6 +203,59 @@ static look_track_t *tlook_own_track(const tlook_t *l, uint8_t lp)
 
 static tlook_t *s_tl_on;   /* the block whose document looks lumilang_look.inc is running */
 
+/* The opacity a record is drawn under, of 255, as LVGL's refresh hands it down a layer (refr_obj()): the root's times
+ * each descendant's in turn, a record's own its `opacity` look or its stated one. */
+/* @cost O(depth x tracks) per call; depth <= LUMILANG_MAX_DEPTH, tracks <= LP__N */
+static int32_t tlook_opa_under(const tree_node_t *r)
+{
+    int32_t all = r->parent == TREE_NONE ? LV_OPA_COVER : tlook_opa_under(&s_tree.n[r->parent]);
+    if (!r->look) return all;
+    const tlook_t *l = s_tree.look[r->look - 1];
+    const look_track_t *t = tlook_own_track(l, LP_OPA);
+    int32_t own = t && (t->flags & LT_DRAWN) ? t->drawn.num : l->opa;
+    return own < LV_OPA_MAX ? LV_OPA_MIX2(all, own) : all;
+}
+
+/* `opa` of a record's fill, picture or text under its opacity: no layer, each draw fades on its own, nothing below LV_OPA_MIN. */
+/* @cost O(depth x tracks) per call; as tlook_opa_under; bounded: no walk on a tree where no record states or looks an opacity */
+static lv_opa_t tlook_fade(const tree_node_t *r, lv_opa_t opa)
+{
+    if (!s_tree.fades) return opa;
+    int32_t all = tlook_opa_under(r);
+    if (all <= LV_OPA_MIN) return LV_OPA_TRANSP;
+    return all < LV_OPA_MAX ? (lv_opa_t) LV_OPA_MIX2(opa, all) : opa;
+}
+
+/* A text's: a button's caption is under the button's stated opacity once more, as the object path's caption takes the node's styles. */
+/* @cost O(depth x tracks) per call; as tlook_fade */
+static lv_opa_t tlook_fade_text(const tree_node_t *r, lv_opa_t opa)
+{
+    opa = tlook_fade(r, opa);
+    if (!s_tree.fades || r->kind != TK_BUTTON || !r->look) return opa;
+    lv_opa_t stated = s_tree.look[r->look - 1]->opa;
+    return stated < LV_OPA_MAX ? (lv_opa_t) LV_OPA_MIX2(opa, stated) : opa;
+}
+
+/* The record's stated `opacity`: the last of its classes that states it, its own over them. */
+static lv_opa_t tlook_stated_opacity(ctx_t *c, lumiv_t node)
+{
+    lumiv_t opacity = tree_key(c, node, LUMIK_OPACITY);
+    return lumiv_ok(opacity) ? opa_of_percent(lumiv_int(opacity, 100)) : LV_OPA_COVER;
+}
+
+/* After a patch the stated `opacity` is read again: what is drawn where no opacity look is on, and what that look moves from. */
+/* @cost O(classes + areas x areas) per patch; as tree_key and tree_invalidate */
+static void tlook_opacity(ctx_t *c, tlook_t *l, tree_node_t *r)
+{
+    lv_opa_t opa = tlook_stated_opacity(c, lumiv_at_scope(c->doc, r->node, r->scope));
+    if (opa == l->opa) return;
+    l->opa = opa;
+    s_tree.fades = true;
+    look_track_t *t = tlook_own_track(l, LP_OPA);
+    if (t) t->base.num = opa;
+    tree_invalidate(r, 0);
+}
+
 /* lumilang_look.inc's write of a look, on a record: its field, and a repaint. */
 /* @cost O(nodes x tracks + areas x areas) per write; as tlook_field_set and tree_invalidate */
 static void tlook_own_put(look_track_t *t, lv_style_value_t v)
@@ -291,6 +345,7 @@ static void tlook_transition(ctx_t *c, tlook_t *l, lumiv_t node)
 static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     s_tl_n_entries = s_tl_n_sets = 0;
+    lv_opa_t opa = tlook_stated_opacity(c, node);
     if (r->kind == TK_BUTTON && r->bg_opa <= LV_OPA_MIN) r->bg = token_by_id(LUMIVV_SURFACE_2);   /* the colour a checked fill fades in from, as the object's */
     if (r->kind == TK_BUTTON) tlook_native((r->state & TST_OWN_COLOR) != 0);
     resolve_node_classes(c, node);
@@ -304,7 +359,7 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
     s_n_scr_entry = s_n_scr_set = 0;
     look_collect(c, &one, node);
     c->base_fill = base_fill;
-    if (!s_tl_n_entries && !s_n_scr_entry) return;
+    if (!s_tl_n_entries && !s_n_scr_entry && opa >= LV_OPA_MAX) return;
     bool named[TLP__N] = { false };
     uint8_t n_tracks = 0, own_lp[LP__N], n_own_tracks = 0;
     for (uint8_t i = 0; i < s_tl_n_sets; i++)
@@ -330,6 +385,8 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
     memset(l, 0, bytes);
     l->rec = (uint16_t) (r - s_tree.n);
     l->fresh = true;
+    l->opa = opa;
+    s_tree.fades |= opa < LV_OPA_MAX || own_named[LP_OPA];
     l->own_entry = (look_entry_t *) ((char *) l + at_own);
     l->own_set = (look_set_t *) (l->own_entry + s_n_scr_entry);
     l->own_track = (look_track_t *) (l->own_set + s_n_scr_set);
@@ -352,6 +409,7 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
     }
     for (uint8_t i = 0; i < n_own_tracks; i++) {
         l->own_track[i] = (look_track_t) { .owner = -1, .lp = own_lp[i], .base = tlook_field(r, own_lp[i]) };
+        if (own_lp[i] == LP_OPA) l->own_track[i].base.num = opa;
         if (own_lp[i] != LP_BORDER && own_lp[i] != LP_ROTATE) continue;
         LUMILOG(W, 198, "tree POC: a look's %s is not drawn from records", own_lp[i] == LP_BORDER ? "border-color" : "rotate");
         c->rep->ignored_props++;
@@ -578,6 +636,7 @@ static void tlook_states(uint32_t now)
 static void tlook_binds(ctx_t *c, tree_node_t *r, uint32_t now)
 {
     tlook_t *l = s_tree.look[r->look - 1];
+    if (!l->fresh) tlook_opacity(c, l, r);
     if (!l->n_own) return;
     look_node_t n = tlook_open(l);
     bool any = false;

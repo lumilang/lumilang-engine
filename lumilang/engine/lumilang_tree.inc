@@ -77,6 +77,8 @@ typedef struct {
     uint16_t n_inv, n_sync;
     bool refr_owned;                   /* LVGL's refresh timer is deleted: this file refreshes the display */
     uint32_t refreshes, bands, px;     /* what the owned refresh drew, for a measurement */
+    /* looks: */
+    bool fades;                        /* a record states an `opacity` or a look names one: tlook_fade() walks the ancestors */
 } tree_t;
 
 static tree_t s_tree;
