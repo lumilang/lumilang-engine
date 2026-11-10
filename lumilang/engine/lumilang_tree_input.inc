@@ -1,60 +1,45 @@
-/* POC, not for merge. The record path, input: the hit test, the scroller under a finger, a slider's drag, scroll,
- * tap and hold, from the one object's press events. Included by lumilang_tree.inc. */
+/* POC, not for merge. The record path, input: from the one object's press events, the press's target
+ * (lumilang_tree_input_zone.inc), a drag on a record (lumilang_tree_input_drag.inc), a slider's drag, scroll, tap and hold.
+ * Included by lumilang_tree.inc. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
+#include "lumilang_tree_input_zone.inc"
+#include "lumilang_tree_input_drag.inc"
+
 /* -------------------------------------------------------------------------------------------------------- input -- */
 
-/* A record's box as drawn: cut by every ancestor's box, as lv_obj_area_is_visible() cuts it. */
-/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
-static bool tree_visible_box(const tree_node_t *r, lv_area_t *box)
+/* What a record's press does beyond a tap or a hold, read at the build: a drag, a hit shape, 3D items, a grab pad. */
+/* @cost O(depth + pieces x pts^2) per node; as tree_drag_read and tree_grab_read */
+static void tree_input_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
-    tree_area(r, box);
-    for (const tree_node_t *a = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent]; a; a = a->parent == TREE_NONE ? NULL : &s_tree.n[a->parent]) {
-        lv_area_t cut;
-        tree_area(a, &cut);
-        if (!lv_area_intersect(box, box, &cut)) return false;
-    }
-    return true;
+    tree_drag_read(c, r, node);
+    tree_grab_read(c, r, node);
 }
 
-/* The record a press at `p` goes to (lumilang_zone.inc's arbitration for a flat screen): a record whose drawn box holds
- * the point, the topmost; else, among the records whose box grown by its pad holds it, the one whose centre is
- * nearest; -1 none. The pad grows a target's shorter side to 7 mm (zone_pad_auto()); a slider's knob reach is its
- * drawn box. */
-/* @cost O(nodes x depth) per press; as tree_visible_box over every record */
-static int tree_hit(lv_point_t p)
+/* @cost O(grabs + parts x locals) per free; grabs <= TREE_GRABS_MAX, as tree_drag_free */
+static void tree_input_free(void)
 {
-    int exact = -1, padded = -1;
-    int64_t best = 0;
-    int32_t floor = mm_milli_px(7000);
-    for (uint16_t i = 0; i < s_tree.count; i++) {
-        const tree_node_t *r = &s_tree.n[i];
-        if (!tree_takes_press(r) || !tree_shown(r)) continue;
-        lv_area_t box;
-        if (!tree_visible_box(r, &box)) continue;
-        if (r->kind == TK_SLIDER) lv_area_increase(&box, 0, LUMILANG_PX(lv_dpx(6)));
-        zone_box_t zb = { box.x1, box.y1, box.x2, box.y2 };
-        if (lv_area_is_point_on(&box, &p, 0)) { exact = i; continue; }   /* a later record draws over an earlier one */
-        int32_t pad = zone_pad_auto(r->w, r->h + (r->kind == TK_SLIDER ? 2 * LUMILANG_PX(lv_dpx(6)) : 0), floor);   /* its own size, not the cut box (zone_pad_of) */
-        if (!pad || !zone_holds(zb, pad, p.x, p.y)) continue;
-        int64_t d2 = zone_d2(zb, p.x, p.y);
-        if (padded < 0 || d2 < best) { padded = i; best = d2; }
-    }
-    return exact >= 0 ? exact : padded;
+    tree_drag_free();
+    for (uint16_t grab = 0; grab < s_tree_input.n_grab; grab++) free(s_tree_input.grab[grab]);
+    free(s_tree_input.grab);
+    s_tree_input.grab = NULL;
+    s_tree_input.n_grab = s_tree_input.cap_grab = 0;
+    s_tree_input.top = s_tree_input.target = s_tree_input.host = -1;
+    s_tree_input.hears = false;
 }
 
 /* The topmost scroller whose box holds `p`; -1 none. */
-/* @cost O(nodes x depth) per press; as tree_visible_box */
+/* @cost O(nodes x depth) per press; as tree_press_box */
 static int tree_scroller_at(lv_point_t p)
 {
     int found = -1;
-    for (uint16_t i = 0; i < s_tree.count; i++) {
-        const tree_node_t *r = &s_tree.n[i];
-        lv_area_t box;
-        if (!(r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) || !tree_shown(r) || !tree_visible_box(r, &box)) continue;
-        if (lv_area_is_point_on(&box, &p, 0)) found = i;
+    for (uint16_t record = 0; record < s_tree.count; record++) {
+        const tree_node_t *r = &s_tree.n[record];
+        lv_area_t area, seen;
+        if (!(r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) || !tree_press_box(r, &area, &seen)) continue;
+        if (lv_area_is_point_on(&seen, &p, 0)) found = record;
     }
     return found;
 }
@@ -105,53 +90,67 @@ static void tree_fire(ctx_t *c, const tree_node_t *r, int verb)
     if (lumiv_ok(set)) set_write(set.h, set.s);
 }
 
-/* @cost O(nodes x depth + looks x entries x tracks x entries x sets) per press; as tree_hit and tree_pressed; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+/* The press's target by lumilang_zone.inc's rules, moved into its box by a grab pad's win; the drag it is in or over hears it. */
+/* @cost O(nodes x depth + cands x cands x depth + looks x entries x tracks x entries x sets + parts x locals) per press; as tree_hit, tree_pressed and tree_drag_press; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_on_press(ctx_t *c, lv_point_t p)
 {
-    int hit = tree_hit(p);
+    int under;
+    int hit = tree_hit(p, &s_tree_input.shift, &under);
+    p.x += s_tree_input.shift.x;
+    p.y += s_tree_input.shift.y;
     s_tree.scroller = (int16_t) tree_scroller_at(p);
     s_tree.down = s_tree.last = p;
     s_tree.down_ms = lv_tick_get();
     s_tree.dragging = s_tree.held = false;
+    s_tree_input.target = (int16_t) hit;
     tree_pressed((int16_t) hit);
+    tree_drag_press(hit, under);
     if (hit >= 0 && s_tree.n[hit].kind == TK_SLIDER) tree_slide(c, &s_tree.n[hit], p.x, true);
 }
 
-/* A slider follows the finger; past the 2 mm slop a scroller does, and the press is no longer the target's; a hold
- * fires once at TREE_HOLD_MS. */
-/* @cost O(nodes + locals + fp x names + groups x shapes x ptx x instr + looks x entries x tracks x entries x sets) per move; as tree_scroll_by, tree_slide and tree_pressed; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
-static void tree_on_move(ctx_t *c, tree_node_t *pressed, lv_point_t p)
+/* The drag hears the move first, as LVGL sends PRESSING before it looks for a scroll; a slider follows the finger;
+ * past the 2 mm slop a scroller the drag leaves free does, and the press is no longer the target's or the drag's; a
+ * hold fires once at TREE_HOLD_MS unless a drag claimed the press, and ends the press as press_answer() does. */
+/* @cost O(nodes + locals + fp x names + groups x shapes x ptx x instr + looks x entries x tracks x entries x sets) per move; as tree_drag_send, tree_scroll_by, tree_slide and tree_pressed; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+static void tree_on_move(ctx_t *c, int target, lv_point_t p)
 {
+    if (s_tree_input.hears) tree_drag_send(LV_EVENT_PRESSING);
+    tree_node_t *pressed = target >= 0 ? &s_tree.n[target] : NULL;
     if (pressed && pressed->kind == TK_SLIDER) {
         if (p.x != s_tree.last.x) tree_slide(c, pressed, p.x, true);
-    } else if (s_tree.scroller >= 0) {
+    } else if (s_tree.scroller >= 0 && (s_tree.dragging || !tree_drag_blocks(s_tree.scroller, true))) {
         if (!s_tree.dragging && LV_ABS(p.x - s_tree.down.x) >= tree_slop()) {
             s_tree.dragging = true;
             s_tree.last = s_tree.down;
             tree_pressed(-1);   /* LVGL takes the pressed state off a target once the scroll has the finger */
+            tree_drag_end(LV_EVENT_PRESS_LOST);
         }
         if (s_tree.dragging) tree_scroll_by(&s_tree.n[s_tree.scroller], p.x - s_tree.last.x);
     }
-    if (pressed && (pressed->flags & TF_HOLD) && !s_tree.held && !s_tree.dragging && lv_tick_get() - s_tree.down_ms >= TREE_HOLD_MS) {
+    if (pressed && (pressed->flags & TF_HOLD) && !s_tree.held && !s_tree.dragging && !s_press_claimed && lv_tick_get() - s_tree.down_ms >= TREE_HOLD_MS) {
         s_tree.held = true;
         tree_fire(c, pressed, LUMIK_HOLD);
+        lv_indev_wait_release(lv_indev_active());   /* as press_answer(): no move reaches the drag, and the lift is its PRESS_LOST */
     }
     s_tree.last = p;
 }
 
-/* A lift that was no drag: a slider lands on its step, a tap target fires its `set` (LVGL's CLICKED: anywhere the
- * press began on it, as the indev keeps its target). */
-/* @cost O(keys + locals + fp x names + groups x shapes x ptx x instr) per lift; as tree_fire and tree_slide */
-static void tree_on_release(ctx_t *c, tree_node_t *pressed, lv_point_t p)
+/* The lift: the drag hears it first; if it was no scroll, a slider lands on its step and a tap target fires its
+ * `set` (LVGL's CLICKED: anywhere the press began on it), silent under a drag that claimed the press. */
+/* @cost O(keys + locals + fp x names + groups x shapes x ptx x instr + parts x moves) per lift; as tree_drag_end, tree_fire and tree_slide */
+static void tree_on_release(ctx_t *c, int target, lv_point_t p)
 {
+    tree_drag_end(LV_EVENT_RELEASED);
+    tree_node_t *pressed = target >= 0 ? &s_tree.n[target] : NULL;
+    if (!pressed || s_tree.dragging) return;
     if (pressed->kind == TK_SLIDER) {
         tree_slide(c, pressed, p.x, false);
         return;
     }
-    if ((pressed->flags & TF_TAP) && !(pressed->state & TST_DISABLED) && !s_tree.held) tree_fire(c, pressed, LUMIK_TAP);
+    if ((pressed->flags & TF_TAP) && !(pressed->state & TST_DISABLED) && !s_tree.held && !s_press_claimed) tree_fire(c, pressed, LUMIK_TAP);
 }
 
-/* @cost O(nodes x depth + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per event; as tree_on_press, tree_on_move and tree_on_release; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+/* @cost O(nodes x depth + cands x cands x depth + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per event; as tree_on_press, tree_on_move and tree_on_release; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_press_cb(lv_event_t *e)
 {
     if (!tree_active() || !s_doc_owned) return;
@@ -159,12 +158,18 @@ static void tree_press_cb(lv_event_t *e)
     lv_point_t p;
     lv_indev_get_point(lv_indev_active(), &p);
     ctx_t c = tree_ctx();
-    tree_node_t *pressed = s_tree.press >= 0 ? &s_tree.n[s_tree.press] : NULL;
-    if (code == LV_EVENT_PRESSED) tree_on_press(&c, p);
-    else if (code == LV_EVENT_PRESSING) tree_on_move(&c, pressed, p);
-    else if (code == LV_EVENT_RELEASED && pressed && !s_tree.dragging) tree_on_release(&c, pressed, p);
+    if (code == LV_EVENT_PRESSED) {
+        tree_on_press(&c, p);
+        return;
+    }
+    p.x += s_tree_input.shift.x;
+    p.y += s_tree_input.shift.y;
+    if (code == LV_EVENT_PRESSING) tree_on_move(&c, s_tree_input.target, p);
+    else if (code == LV_EVENT_RELEASED) tree_on_release(&c, s_tree_input.target, p);
+    else tree_drag_end(LV_EVENT_PRESS_LOST);
     if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
         tree_pressed(-1);
         s_tree.scroller = -1;
+        s_tree_input.target = -1;
     }
 }

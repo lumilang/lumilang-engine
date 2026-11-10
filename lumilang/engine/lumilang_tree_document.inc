@@ -11,6 +11,7 @@
 static void tree_free(void)
 {
     tree_refr_own(false);
+    tree_input_free();
     for (uint16_t i = 0; s_tree.n && i < s_tree.count; i++) free(s_tree.n[i].text);
     free(s_tree.n);
     for (uint16_t i = 0; i < s_tree.n_look; i++) free(s_tree.look[i]);
@@ -69,6 +70,7 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
         }
     lv_obj_remove_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(parent, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(parent, LV_OBJ_FLAG_PRESS_LOCK);   /* input: a finger that leaves the screen keeps its press, as an object's does */
     lv_obj_add_event_cb(parent, tree_draw_cb, LV_EVENT_DRAW_MAIN, NULL);
     lv_obj_add_event_cb(parent, tree_press_cb, LV_EVENT_PRESSED, NULL);
     lv_obj_add_event_cb(parent, tree_press_cb, LV_EVENT_PRESSING, NULL);

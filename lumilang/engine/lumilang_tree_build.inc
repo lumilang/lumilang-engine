@@ -110,6 +110,7 @@ static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
 }
 
 static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node);
+static void tree_input_read(ctx_t *c, tree_node_t *r, lumiv_t node);
 
 /* What a kind reads beyond its box: a text, an icon, a bound value, a tap's or a hold's `set`, its states, its looks. */
 /* @cost O(classes x items x keys) per node; as tlook_collect */
@@ -121,6 +122,7 @@ static void tree_kind_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     lumiv_t on = P(c, node, LUMIK_ON);
     if (lumiv_ok(lumiv_get(lumiv_get(on, LUMIK_TAP), LUMIK_SET))) r->flags |= TF_TAP;
     if (lumiv_ok(lumiv_get(lumiv_get(on, LUMIK_HOLD), LUMIK_SET))) r->flags |= TF_HOLD;
+    tree_input_read(c, r, node);
     tree_states(c, r, node);
     tree_hidden(c, r, node);
     tlook_collect(c, r, node);
