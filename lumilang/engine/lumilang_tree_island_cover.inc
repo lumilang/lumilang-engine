@@ -407,6 +407,15 @@ static bool tree_cover_nested(tree_cover_t *cover, const tree_cover_key_t *row, 
     }
 }
 
+/* The forms that read the node's place in the flow: a scroll along it and not under a host object, a margin under a
+ * row or a col. */
+static bool tree_cover_flow(const tree_cover_t *cover, int form, lumiv_t member, int kind)
+{
+    if (form == TV_MARGIN) return cover->parent == TK_ROW || cover->parent == TK_COL;
+    int along = form == TV_SCROLL || kind == TK_ROW ? LUMIVV_X : LUMIVV_Y;
+    return lumiv_is_str(member) && lumiv_vocab(member) == along && !cover->hosted;
+}
+
 /* Whether `member` is of its row's form. A form with reasons of its own counts them and answers true. */
 /* @cost O(classes x keys x rows) per key; as tree_cover_nested */
 static bool tree_cover_form(tree_cover_t *cover, const tree_cover_key_t *row, lumiv_t member, int kind, int where, const char *what)
@@ -418,10 +427,8 @@ static bool tree_cover_form(tree_cover_t *cover, const tree_cover_key_t *row, lu
     case TV_VALUE: return tree_cover_value(member);
     case TV_TEXT: return tree_cover_text(cover, member, name);
     case TV_CHILDREN: return lumiv_is_arr(member);
-    case TV_SCROLL: return lumiv_is_str(member) && lumiv_vocab(member) == LUMIVV_X && !cover->hosted;
-    case TV_ALONG: return lumiv_is_str(member) && lumiv_vocab(member) == (kind == TK_ROW ? LUMIVV_X : LUMIVV_Y) && !cover->hosted;
+    case TV_SCROLL: case TV_ALONG: case TV_MARGIN: return tree_cover_flow(cover, row->form, member, kind);
     case TV_AT: return !tree_cover_eased(member);
-    case TV_MARGIN: return cover->parent == TK_ROW || cover->parent == TK_COL;
     case TV_BIND: return tree_cover_bind(member);
     default: return tree_cover_nested(cover, row, member, kind, where, what);
     }
