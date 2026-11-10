@@ -121,6 +121,10 @@ static void tree_dump_fields(int at, int skipped, lumilang_dump_record_t *row)
     row->enabled = !(r->state & TST_DISABLED);
     row->checked = (r->state & TST_CHECKED) != 0;
     row->pressed = (r->state & TST_PRESSED) != 0;
+    row->focused = (r->state & TST_FOCUSED) != 0;   /* focus: the states the keys set, and the ring an object's row shows */
+    row->edited = (r->state & TST_EDITED) != 0;
+    row->dragging = (r->state & TST_DRAGGING) != 0;
+    row->ring = tree_focus_ringed((uint16_t) at) ? ring_width(row->edited) : 0;
 }
 
 /* paint: the ground `ground` gives the row of `r`, as the dump's ground_at() reads an object's: a fill's two end stops
@@ -176,7 +180,8 @@ static void tree_dump_label(const tree_node_t *r, int at, int skipped, lumilang_
     row->scrolling = false;
     row->parent = tree_dump_rows(skipped, at);
     row->depth++;
-    row->clickable = row->checked = row->pressed = false;
+    row->clickable = row->checked = row->pressed = row->focused = row->edited = row->dragging = false;
+    row->ring = 0;
     row->enabled = true;
     row->tap = row->hold = NULL;   /* values: the verbs are the button's */
     row->grab_pad = -1;

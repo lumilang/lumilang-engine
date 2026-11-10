@@ -370,13 +370,19 @@ static void dump_record_body(lv_obj_t *host, const lumilang_dump_record_t *row, 
     snprintf(grid, sizeof grid, ",\"cols\":%d,\"span\":%d", row->cols, row->span);
     const int32_t at[2] = { row->scroll_at, row->scroll_at }, left[2] = { row->scroll_max - row->scroll_at, row->scroll_max - row->scroll_at };
     if (!in_template) scroll_fields(row->scroll, at, left, !row->scrolling, pos, sizeof pos);   /* scroll_state()'s fields: a record's one axis, or a caption's resting two */
+char live[96] = ",\"state\":[";   /* state_list()'s names in its order, and a focused row's ring */
+    const struct { bool on; const char *name; } states[] = { { row->pressed, "pressed" }, { row->focused, "focused" }, { row->checked, "checked" },
+                                                               { row->dragging, "dragging" }, { row->edited, "edited" } };
+    size_t written = strlen(live);
+    for (size_t state = 0, named = 0; state < sizeof states / sizeof states[0]; state++)
+        if (states[state].on) written += (size_t) snprintf(live + written, sizeof live - written, "%s\"%s\"", named++ ? "," : "", states[state].name);
+    if (row->focused) snprintf(live + written, sizeof live - written, "],\"ring\":%d", row->ring);
+    else snprintf(live + written, sizeof live - written, "]");
     node_fields_t fields = { .area = &row->area, .type = row->type, .scroll = row->scroll, .snap = "", .gesture = row->drag ? "exclude" : "", .enabled = row->enabled,
                         .tap = row->tap, .hold = row->hold,
                         .hidden = row->hidden, .clickable = row->clickable, .font = lumilang_font_role(row->font), .foreground = row->color,
                         .ground = row->ground, .ground_far = row->ground_far, .grid = in_template ? "" : grid, .drag = row->drag,
-                        .live = in_template ? "" : row->pressed && row->checked ? ",\"state\":[\"pressed\",\"checked\"]"
-                                : row->pressed ? ",\"state\":[\"pressed\"]" : row->checked ? ",\"state\":[\"checked\"]" : ",\"state\":[]",
-                        .position = pos, .scrollbar = row->scrollbar };
+                        .live = in_template ? "" : live, .position = pos, .scrollbar = row->scrollbar };
     if (!row->grounded) {
         fields.ground = lv_style_prop_get_default(LV_STYLE_BG_COLOR).color;
         ground_at(host, &row->area, &fields.ground, &fields.ground_far);

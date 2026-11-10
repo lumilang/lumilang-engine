@@ -54,6 +54,7 @@ static void tree_drop(tree_t *tree, bool unhook)
     tree_shapes_free();   /* shapes: the repeat frames */
     tlook_swaps_drop();
     tree_input_free();
+    tree_focus_dropped(tree);   /* focus: off this tree's record */
     for (uint16_t at = 0; s_tree.n && at < s_tree.count; at++) free(s_tree.n[at].text);
     free(s_tree.n);
     for (uint16_t at = 0; at < s_tree.n_look; at++) free(s_tree.look[at]);
@@ -118,8 +119,8 @@ static bool tree_open(lv_obj_t *from)
         tree_refused("memory");
         return false;
     }
-    s_tree.font = lv_obj_get_style_text_font(from, LV_PART_MAIN);
-    s_tree.color = lv_obj_get_style_text_color(from, LV_PART_MAIN);
+    s_tree.font = s_tree.host ? lv_obj_get_style_text_font(from, LV_PART_MAIN) : font_role_v(scaled_role_v(LUMIVV_BODY));   /* focus: a whole document's are the theme's, as style_ground() gives its screen, no object asked */
+    s_tree.color = s_tree.host ? lv_obj_get_style_text_color(from, LV_PART_MAIN) : token_by_id(LUMIVV_FG);
     s_tree.theme_gap = tree_theme_gap();
     return true;
 }
@@ -154,6 +155,7 @@ static void tree_settle(ctx_t *c)
             track->drawn = track->to;
             tlook_put(&s_tree.n[s_tree.look[at]->rec], track->lp, track->to);
         }
+    tree_focus_stops(c);   /* focus: which records the keys stop on */
 }
 
 /* A record that fills a side, or takes a percent of it, on which its parent hugs: the objects stretch it to its widest

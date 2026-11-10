@@ -139,12 +139,8 @@ static void tree_on_release(ctx_t *c, int target, lv_point_t p)
 }
 
 /* @cost O(nodes x depth + cands x cands x depth + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per event; as tree_on_press, tree_on_move and tree_on_release; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
-static void tree_press_cb(lv_event_t *e)
+static void tree_touch(lv_event_code_t code, lv_point_t p)
 {
-    if (!tree_active() || !s_doc_owned) return;
-    lv_event_code_t code = lv_event_get_code(e);
-    lv_point_t p;
-    lv_indev_get_point(lv_indev_active(), &p);
     ctx_t c = tree_ctx();
     if (code == LV_EVENT_PRESSED) {
         s_tree_pointer = s_tree_now;
@@ -161,4 +157,15 @@ static void tree_press_cb(lv_event_t *e)
         s_tree.scroller = -1;
         s_tree_input.target = -1;
     }
+}
+
+/* The one object's press event: its phase and the pointer's point, one touch sample (focus: a display with no object
+ * world calls tree_touch itself, once per sample, as the indev sends PRESSING for the hold timer). */
+/* @cost O(nodes x depth + cands x cands x depth + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per event; as tree_touch */
+static void tree_press_cb(lv_event_t *e)
+{
+    if (!tree_active() || !s_doc_owned) return;
+    lv_point_t p;
+    lv_indev_get_point(lv_indev_active(), &p);
+    tree_touch(lv_event_get_code(e), p);
 }

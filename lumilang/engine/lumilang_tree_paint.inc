@@ -127,6 +127,7 @@ static void tree_draw_reading(lv_layer_t *layer, const tree_node_t *r, const lv_
     paint.bg_opa = tlook_fade(r, paint.bg_opa);
     paint.radius = track_radius;
     lv_draw_rect(layer, &paint, box);
+    tree_draw_ring(layer, (uint16_t) (r - s_tree.n), box, 0, tree_recolored(token_by_id(LUMIVV_FG), rc), true);   /* focus: the ring over the track */
     static const int32_t no_padding[4] = { 0, 0, 0, 0 };
     bool along;
     lv_area_t fill = bar_fill_in(box, *box, no_padding, reading->value, reading->min, reading->max, reading->reversed, false, &along);
@@ -273,6 +274,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     const lv_area_t clip_was = layer->_clip_area;
     layer->_clip_area = here;
     tree_draw_fill(layer, r, &box, grow, rc);
+    tree_draw_ring(layer, at, &box, grow, tree_recolored(token_by_id(LUMIVV_FG), rc), false);   /* focus: the keypad's ring */
     tree_draw_kind(layer, at, &box, rc);
     if (tree_container(r)) {
         lv_area_t kids;
@@ -283,6 +285,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
         tree_draw_scrollbar_down(layer, r);
     }
     tree_draw_border_after(layer, r, &box, grow, rc);
+    tree_draw_ring_band(layer, at, &box);   /* focus: the ring's paper band on 1-bit glass */
     layer->_clip_area = clip_was;
 }
 

@@ -20,6 +20,12 @@ static int32_t ring_px(uint32_t milli)
     return w < 2 ? 2 : w;
 }
 
+/* The ring's width: 1.2 mm while a slider is edited or a key is held, else 0.6 mm; whole pixels, at least 2. */
+static int32_t ring_width(bool edited)
+{
+    return ring_px(edited || s_ring_hold ? 1200 : 600);
+}
+
 static void ring_set(lv_style_t *st, int32_t w, lv_color_t c)
 {
     lv_style_set_outline_width(st, w);
@@ -31,8 +37,8 @@ static void ring_set(lv_style_t *st, int32_t w, lv_color_t c)
 static void ring_values(void)
 {
     lv_color_t foreground = token_by_id(LUMIVV_FG);   /* the theme of the document being built */
-    ring_set(&s_ring, ring_px(s_ring_hold ? 1200 : 600), foreground);
-    ring_set(&s_ring_edit, ring_px(1200), foreground);
+    ring_set(&s_ring, ring_width(false), foreground);
+    ring_set(&s_ring_edit, ring_width(true), foreground);
 }
 
 /* Restyles every node wearing the ring: for a change after the build, not once per node. */
@@ -53,15 +59,12 @@ static lv_color_t ring_fill(lv_obj_t *node)
     return token_by_id(LUMIVV_BG);
 }
 
-/* Draws inside the node's own box, so the state change dirties no more than the ring did.
- * @cost O(depth) per draw of a focused node; depth <= LUMILANG_MAX_DEPTH */
-static void ring_band_draw(lv_event_t *event)
+/* The band of `width` inside a ring of that width on `box` (rounded by `radius`), on a node that shows against `fill`;
+ * nothing when the fill is near paper. Drawn inside the box, so the state change dirties no more than the ring did. */
+static void ring_band_in(lv_layer_t *layer, const lv_area_t *box, int32_t radius, int32_t width, lv_color_t fill)
 {
-    lv_obj_t *node = lv_event_get_target_obj(event);
-    int32_t width = lv_obj_get_style_outline_width(node, LV_PART_MAIN);
-    if (!lv_obj_has_state(node, LV_STATE_FOCUS_KEY) || width <= 0 || lv_obj_get_style_outline_opa(node, LV_PART_MAIN) == LV_OPA_TRANSP) return;
     lv_color_t paper = token_by_id(LUMIVV_BG);
-    if (LV_ABS((int) lv_color_brightness(ring_fill(node)) - (int) lv_color_brightness(paper)) < RING_PAPER_GAP) return;
+    if (width <= 0 || LV_ABS((int) lv_color_brightness(fill) - (int) lv_color_brightness(paper)) < RING_PAPER_GAP) return;
     lv_draw_rect_dsc_t band;
     lv_draw_rect_dsc_init(&band);
     band.bg_opa = LV_OPA_TRANSP;
@@ -69,15 +72,19 @@ static void ring_band_draw(lv_event_t *event)
     band.border_color = paper;
     band.border_width = width;
     band.border_side = LV_BORDER_SIDE_FULL;
-    int32_t radius = lv_obj_get_style_radius(node, LV_PART_MAIN);
     band.radius = radius >= LV_RADIUS_CIRCLE ? LV_RADIUS_CIRCLE : LV_MAX(radius - width, 0);
+    lv_area_t inside = { box->x1 + width, box->y1 + width, box->x2 - width, box->y2 - width };
+    lv_draw_rect(layer, &band, &inside);
+}
+
+/* A focused object's band, its DRAW_POST. @cost O(depth) per draw of a focused node; depth <= LUMILANG_MAX_DEPTH */
+static void ring_band_draw(lv_event_t *event)
+{
+    lv_obj_t *node = lv_event_get_target_obj(event);
+    if (!lv_obj_has_state(node, LV_STATE_FOCUS_KEY) || lv_obj_get_style_outline_opa(node, LV_PART_MAIN) == LV_OPA_TRANSP) return;
     lv_area_t box;
     lv_obj_get_coords(node, &box);
-    box.x1 += width;
-    box.y1 += width;
-    box.x2 -= width;
-    box.y2 -= width;
-    lv_draw_rect(lv_event_get_layer(event), &band, &box);
+    ring_band_in(lv_event_get_layer(event), &box, lv_obj_get_style_radius(node, LV_PART_MAIN), lv_obj_get_style_outline_width(node, LV_PART_MAIN), ring_fill(node));
 }
 
 static void focus_ring(lv_obj_t *o)

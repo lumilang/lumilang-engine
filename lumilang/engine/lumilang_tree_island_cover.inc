@@ -558,7 +558,6 @@ static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
     if (kind == TK_SHAPES) return tree_cover_group(cover, node);
     bool pressed = kind == TK_BUTTON || kind == TK_SLIDER || lumiv_ok(lumiv_get(node, LUMIK_ON)) || lumiv_ok(lumiv_get(node, LUMIK_BIND));
     cover->control |= pressed;
-    if (pressed && s_focus) tree_cover_miss(cover, "keys", "stop", NULL);   /* a keypad's focus stops at objects */
     tree_cover_members(cover, node, kind, TC_NODE, "key");
     if (kind == TK_LABEL && !lumiv_ok(lumiv_get(node, LUMIK_TEXT))) tree_cover_miss(cover, "value", "text", "=none");   /* the objects' is a line high */
     if (lumiv_ok(lumiv_get(node, LUMIK_CLASS))) {

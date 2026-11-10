@@ -383,15 +383,21 @@ static void tree_refr_own(bool own)
         s_tree.timer = NULL;
     }
     lv_display_t *d = lv_display_get_default();
-    if (!d) return;
-    if (own && !s_tree.refr_owned) {
+    if (own && d && !s_tree.refr_owned) {
+        if (!s_tree.inv) s_tree.inv = lumilang_malloc(sizeof(lv_area_t) * 2 * TREE_INV_MAX);   /* an island never pays for these */
+        if (!s_tree.inv) return;   /* counted by the allocator; LVGL's walk draws this screen */
+        s_tree.sync = s_tree.inv + TREE_INV_MAX;
         lv_display_add_event_cb(d, tree_refr_start_cb, LV_EVENT_REFR_START, s_tree_now);
         s_tree.refr_owned = true;
         s_tree_inv_joined = 0;
     } else if (!own && s_tree.refr_owned) {
-        lv_display_remove_event_cb_with_user_data(d, tree_refr_start_cb, s_tree_now);
+        if (d) lv_display_remove_event_cb_with_user_data(d, tree_refr_start_cb, s_tree_now);
         s_tree.refr_owned = false;
-        tree_refr_hand_over(d);
+        if (d) tree_refr_hand_over(d);
+    }
+    if (!own) {
+        free(s_tree.inv);
+        s_tree.inv = s_tree.sync = NULL;
     }
 }
 #else
