@@ -143,7 +143,7 @@ typedef struct { uint16_t key; uint16_t kinds; uint8_t where, form; } tree_cover
 static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_TYPE, TCK_ALL, TC_NODE, TV_ANY },
     { LUMIK_ID, TCK_ALL, TC_NODE, TV_PLAIN },
-    { LUMIK_CHILDREN, TCK_HOSTS | TCK(TK_SHAPES), TC_NODE, TV_CHILDREN },
+    { LUMIK_CHILDREN, TCK_HOSTS | TCK(TK_SHAPES) | TCK(TK_ARC), TC_NODE, TV_CHILDREN },   /* shapes: an arc's, centred */
     { LUMIK_WIDTH, TCK_ALL, TC_NODE | TC_CLASS, TV_SIZE },
     { LUMIK_HEIGHT, TCK_ALL, TC_NODE | TC_CLASS, TV_SIZE },
     { LUMIK_MIN_WIDTH, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },

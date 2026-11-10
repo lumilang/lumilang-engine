@@ -419,16 +419,21 @@ static tree_flow_t tree_measure_kids(tree_node_t *r)
 
 /* at_place() on a record: its centre at `at`'s position of the box's content, which is LVGL's centre alignment plus
  * the offset at_offset() works out. */
-static void tree_at_place(tree_node_t *q, const tree_flow_t *f)
+static void tree_centre(tree_node_t *q, const tree_flow_t *f, int32_t dx, int32_t dy)
 {
-    int32_t dx, dy;
-    at_offset(tree_lay(q)->at, f->cw, f->ch, &dx, &dy);
     q->x = (int16_t) (f->cx + f->cw / 2 - q->w / 2 + dx);
     q->y = (int16_t) (f->cy + f->ch / 2 - q->h / 2 + dy);
 }
 
+static void tree_at_place(tree_node_t *q, const tree_flow_t *f)
+{
+    int32_t dx, dy;
+    at_offset(tree_lay(q)->at, f->cw, f->ch, &dx, &dy);
+    tree_centre(q, f, dx, dy);
+}
+
 /* A box's or a button's children at its content's start, as the objects stack them (a button centres its own text,
- * not its children), one with `at` where that puts it. */
+ * not its children), one with `at` where that puts it; an arc's centred, as lv_obj_center() puts them (shapes). */
 /* @cost O(children) per layout */
 static void tree_place_box(const tree_node_t *r, const tree_flow_t *f)
 {
@@ -437,6 +442,10 @@ static void tree_place_box(const tree_node_t *r, const tree_flow_t *f)
         if (!tree_shown(q)) continue;
         if (tree_floats(q)) {
             tree_at_place(q, f);
+            continue;
+        }
+        if (r->kind == TK_ARC) {
+            tree_centre(q, f, 0, 0);
             continue;
         }
         q->x = (int16_t) f->cx;

@@ -7,7 +7,7 @@
 
 /* ----------------------------------------------------------------------------------------------------- building -- */
 
-static bool tree_container(const tree_node_t *r) { return r->kind <= TK_SPACER || r->kind == TK_BUTTON; }
+static bool tree_container(const tree_node_t *r) { return r->kind <= TK_SPACER || r->kind == TK_BUTTON || r->kind == TK_ARC; }   /* shapes: an arc centres its children */
 static bool tree_takes_press(const tree_node_t *r) { return (r->flags & (TF_TAP | TF_HOLD)) || r->kind == TK_SLIDER; }
 
 /* An icon held by the entered tree until the tree goes, the list doubled as it fills. False: no memory for one more. */
