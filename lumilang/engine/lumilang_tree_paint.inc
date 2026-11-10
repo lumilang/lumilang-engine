@@ -223,6 +223,7 @@ static void tree_draw_border_after(lv_layer_t *layer, const tree_node_t *record,
 
 /* An image record's picture, contained in its box as the image object's is (picture_fit(), picture_describe()): scaled
  * about its corner, its scaled size centred, in the record's tint. */
+/* @cost O(depth x tracks) per draw; as tlook_fade and tlook_fade_text */
 static void tree_draw_image(lv_layer_t *layer, const tree_node_t *r, tree_recolor_t rc)
 {
     lv_draw_image_dsc_t image;
@@ -235,7 +236,7 @@ static void tree_draw_image(lv_layer_t *layer, const tree_node_t *r, tree_recolo
     picture_fit_scales(r->w, r->h, iw, ih, LV_IMAGE_ALIGN_CONTAIN, &image.scale_x, &image.scale_y);
     picture_fit_area(&box, iw, ih, image.scale_x, (lv_point_t) { 0, 0 }, &image.image_area);
     image.recolor = tree_recolored(r->color, rc);
-    image.opa = tlook_fade(r, image.opa);
+    image.opa = tlook_fade_text(r, image.opa);   /* values: a swap's while its picture fades through */
     image.antialias = PICTURE_ANTIALIAS;
     picture_paint(layer, &image, &image.image_area);
 }

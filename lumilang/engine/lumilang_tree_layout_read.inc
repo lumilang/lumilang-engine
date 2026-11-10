@@ -15,6 +15,7 @@ _Static_assert(LV_GRID_ALIGN_STRETCH <= 3 && LV_GRID_ALIGN_END <= 3, "a cell's a
 typedef struct tree_lay {
     uint32_t at;          /* at_pos()'s packed position, as the objects hold it (HOLD_AT) */
     int16_t pct100[2];    /* width, height: a written percent in hundredths where it is not a whole one; 0: none */
+    int16_t px[2];        /* values: the px a bound size adds to its percent ("50% - 8"); 0 on a written one */
     uint8_t flags;        /* TL_* */
     uint8_t border;       /* `border-width`: what LVGL takes off a box's content on every side beside its padding */
     uint8_t text_align;   /* a label's `text-align` as LVGL's alignment; 0 (auto) unstated */

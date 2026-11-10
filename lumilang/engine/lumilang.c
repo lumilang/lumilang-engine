@@ -1581,7 +1581,7 @@ static bool fast_patch(luminode_doc_t *state, int *moved, bool flips)
            && lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, false)
            && (!s_n_dirty || lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, true));
     WHY_FALLBACK(ok);
-    if (ok) tree_patch(c.state);   /* POC: the records that read the state */
+    if (ok) ok = tree_patch(c.state);   /* POC: the records that read the state; false: one needs a build */
     if (!ok) luminode_names_release();   /* patched, it lives on for trig_restate(), which gives it back */
     percent_settle();   /* the shares it moved, placed with their boxes resolved first (SEC-22) */
     s_state_patching = outer;

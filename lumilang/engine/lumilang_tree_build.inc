@@ -1,4 +1,4 @@
-/* POC, not for merge. The record path, building: a node's picture, bounds, sizes and spacing read into one record,
+/* POC, not for merge. The record path, building: a node's bounds, sizes and spacing read into one record,
  * and a subtree's records added to the entered tree, which grows as they come; a build a limit turns back is counted
  * by name (lumilang_tree_island_cover.inc). Included by lumilang_tree.inc. */
 #ifndef LUMILANG_AMALGAMATION
@@ -18,35 +18,12 @@ static bool tree_icon_hold(lumilang_icon_t held)
     return slot != NULL;
 }
 
-/* A node's picture, its icon held by the entered tree until the tree goes. False: the build is refused, counted by
- * name: the cover table chose records and the icon store has no such picture (the objects draw its `alt`), or there is
- * no memory to hold one more. */
-/* @cost O(len + reasons x len) per node; len <= LUMILANG_TEXT_MAX, the source read (image_src); a refusal counted as tree_refused */
-static bool tree_image(ctx_t *c, tree_node_t *r, lumiv_t node)
+/* An image with no stated size takes its first picture's, IMAGE_SIDE with none: fixed at the build, so a picture that
+ * arrives moves no sibling (size_default()). Its picture and tint are the bound table's (lumilang_tree_values_bound.inc). */
+static void tree_image(tree_node_t *r)
 {
-    char line[LUMILANG_TEXT_MAX];
-    const char *s;
-    unsigned len;
-    lumiv_t v = image_src(c, P(c, node, LUMIK_SRC), line, sizeof line, &s, &len);
-    (void) v;
-    lumilang_icon_t held = 0;
-    r->pic = s ? image_icon(s, len, &held) : NULL;
-    if (held && !tree_icon_hold(held)) {   /* no room to hold it: never drawn from a released icon */
-        icon_release(held);
-        r->pic = NULL;
-        LUMILOG(W, 195, "tree POC: more than %d held icons; '%.*s' not drawn", (int) s_tree.cap_icons, (int) len, s);
-        tree_refused("memory");
-        return false;
-    }
-    if (!r->pic && s_tree_strict) {
-        tree_reason_once("value", "src=no-icon");
-        return false;
-    }
-    lumiv_t tint = P(c, node, LUMIK_TINT);
-    r->color = lumiv_ok(tint) ? token_of(tint) : token_by_id(LUMIVV_FG);
     if (r->w_spec == TS_HUG) r->w_spec = (int16_t) LUMILANG_PX(r->pic ? PIC_SIDE(r->pic, w) : IMAGE_SIDE);
     if (r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(r->pic ? PIC_SIDE(r->pic, h) : IMAGE_SIDE);
-    return true;
 }
 
 /* A stated bound on a size, else `dflt`, held to int16. */
@@ -119,14 +96,16 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node);
 static bool tree_kind_build(ctx_t *c, uint16_t at, lumiv_t node);
 static bool tree_add_child(ctx_t *c, lumiv_t child, uint16_t at, int kind, uint16_t *last);
 static void tree_input_read(ctx_t *c, tree_node_t *r, lumiv_t node);
+static bool tree_bound_build(ctx_t *context, tree_node_t *record, lumiv_t node);
 
 /* What a kind reads beyond its box: a text, an icon, a bound value, a tap's or a hold's `set`, its states, its looks.
- * False: its picture refused the build. */
+ * False: its picture or a bound size refused the build. */
 /* @cost O(classes x items x keys) per node; as tlook_collect */
 static bool tree_kind_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
+    if (!tree_bound_build(c, r, node)) return false;   /* values: the keys a state change reads again */
     if (r->kind == TK_LABEL || r->kind == TK_BUTTON) tree_text(c, r, node);
-    if (r->kind == TK_IMAGE && !tree_image(c, r, node)) return false;
+    if (r->kind == TK_IMAGE) tree_image(r);
     if (r->kind == TK_SLIDER) tree_value(c, r, node);
     lumiv_t on = P(c, node, LUMIK_ON);
     if (tree_action_fires(lumiv_get(on, LUMIK_TAP))) r->flags |= TF_TAP;     /* values: a `set` to write or a verb to report */

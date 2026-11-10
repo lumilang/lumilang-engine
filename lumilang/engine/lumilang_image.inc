@@ -465,16 +465,25 @@ static void image_fit(ctx_t *c, lv_obj_t *img, lumiv_t node)
     if (r) lv_obj_set_style_radius(img, r, LV_PART_MAIN);
 }
 
-/* 1 if the colour changed; an absent value keeps the last one. @req UI-60 */
+/* The colour a `tint` names now, for an object and a record alike; false: its value is absent. */
 /* @cost O(texts + instr) per call; as tint_value */
-static int tint_set(ctx_t *c, lv_obj_t *o, lumiv_t tint)
+static bool tint_read(const ctx_t *context, lumiv_t tint, lv_color_t *now)
 {
     char line[48];
-    const char *name = value_is(tint) ? value_name(c, tint, line, sizeof line) : NULL;   /* a value names it @req FMT-29 */
-    lumiv_t v = bound(c, tint);
-    if (!name && (value_is(tint) || !lumiv_ok(v))) return 0;
+    const char *name = value_is(tint) ? value_name(context, tint, line, sizeof line) : NULL;   /* a value names it @req FMT-29 */
+    lumiv_t value = bound(context, tint);
+    if (!name && (value_is(tint) || !lumiv_ok(value))) return false;
+    *now = name ? lumilang_token(name) : token_of(value);
+    return true;
+}
+
+/* 1 if the colour changed; an absent value keeps the last one. @req UI-60 */
+/* @cost O(texts + instr) per call; as tint_read */
+static int tint_set(ctx_t *c, lv_obj_t *o, lumiv_t tint)
+{
     lv_style_value_t was;
-    lv_color_t now = name ? lumilang_token(name) : token_of(v);
+    lv_color_t now;
+    if (!tint_read(c, tint, &now)) return 0;
     if (lv_obj_get_local_style_prop(o, LV_STYLE_IMAGE_RECOLOR, &was, LV_PART_MAIN) == LV_STYLE_RES_FOUND &&
         lv_color_eq(was.color, now))
         return 0;

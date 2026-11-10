@@ -1,5 +1,5 @@
-/* POC, not for merge. The record path, values and events: the forms of `on` and `when` the cover takes, what a tap or a
- * hold on a record does (its `set` written, its verb reported as the objects report it), and a record's id and verbs
+/* POC, not for merge. The record path, values and events: the forms of `on`, of `when` and of a bound key the cover
+ * takes, what a tap or a hold on a record does (its `set` written, its verb reported as the objects report it), and a record's id and verbs
  * as a dump row and a report spell them. Included twice by lumilang_tree.inc: the cover's helpers ahead of
  * lumilang_tree_island_cover.inc (TREE_VALUES_COVER), the rest after the looks. */
 #ifndef LUMILANG_AMALGAMATION
@@ -35,6 +35,19 @@ static int tree_action_miss(int verb, lumiv_t action)
 /* Whether an action under on.tap or on.hold makes the record take the press: a `set` to write or a verb to report. */
 /* @cost O(keys) per action; as tree_action_miss */
 static bool tree_action_fires(lumiv_t action) { return lumiv_ok(action) && tree_action_miss(LUMIK_TAP, action) < 0; }
+
+/* ------------------------------------------------------------------------------------- the forms of a bound key -- */
+
+/* What keeps a value of a key the bound table reads (lumilang_tree_values_bound.inc) on objects: NULL nothing, "" a form
+ * the records do not read, else the name it is counted under. A binding, an expression and a value string are read. */
+/* @cost O(len + params) per value; as h_binding */
+static const char *tree_bound_miss(lumiv_t value)
+{
+    if (!lumiv_ok(value) || lumiv_is_arr(value)) return "";
+    if (!lumiv_is_obj(value)) return NULL;
+    if (lumiv_eased(value)) return "=eased";
+    return h_binding(value) ? NULL : "";
+}
 
 #else
 

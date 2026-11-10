@@ -64,6 +64,8 @@ typedef struct {
     uint8_t zone;                      /* 1 + its grab block (a hit shape, 3D items, a stated pad); 0 none */
     /* paint: */
     uint16_t paint;                    /* 1 + the record's paint block (a border's colour, a ramp, a fill); 0 none */
+    /* values: */
+    uint16_t bound;                    /* the TREE_BOUND rows the state moves on it, one bit each; TREE_BOUND_HELD */
 } tree_node_t;
 
 #define TREE_KINDS_TYPES
@@ -262,6 +264,7 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
 #include "lumilang_tree_looks.inc"
 #include "lumilang_tree_refresh.inc"    /* the band loop, the flush and the heartbeat */
 #include "lumilang_tree_values.inc"     /* a record's id, a tap's or a hold's `set` and report */
+#include "lumilang_tree_values_bound.inc"   /* the keys a state change reads again, by one table */
 #include "lumilang_tree_input.inc"
 #include "lumilang_tree_focus.inc"      /* the stops, a key's act and edit mode */
 #include "lumilang_tree_island.inc"
@@ -274,7 +277,7 @@ static lv_obj_t *tree_or_objects(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_
     (void) c; (void) parent; (void) doc; (void) root; (void) record;
     return NULL;
 }
-static void tree_patch(lumiv_t state) { (void) state; }
+static bool tree_patch(lumiv_t state) { (void) state; return true; }
 static void tree_free(void) {}
 static bool tree_island(ctx_t *c, lv_obj_t *host, lumiv_t node, flow_t flow)
 {

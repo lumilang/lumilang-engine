@@ -55,6 +55,7 @@ typedef struct {
 typedef struct {
     uint32_t t0;
     char *text;              /* the text to land; NULL once it has */
+    const lv_image_dsc_t *pic;   /* values: an image's picture to land in its place; NULL once it has */
     uint16_t rec, ms;
     uint8_t curve;
     lv_opa_t opa;            /* the text's own opacity on the last frame */
@@ -268,8 +269,8 @@ static tswap_t *tlook_swap_of(const tree_node_t *r)
     return NULL;
 }
 
-/* A text's: its own opacity a swap's while one fades it; a button's caption is under the button's stated opacity once
- * more, as the object path's caption takes the node's styles. */
+/* A text's or a picture's: its own opacity a swap's while one fades it; a button's caption is under the button's stated
+ * opacity once more, as the object path's caption takes the node's styles. */
 /* @cost O(depth x tracks) per call; as tlook_fade */
 static lv_opa_t tlook_fade_text(const tree_node_t *r, lv_opa_t opa)
 {
@@ -976,6 +977,11 @@ static void tree_relayout(void);
 static void tlook_swap_land(tswap_t *swap)
 {
     tree_node_t *r = &s_tree.n[swap->rec];
+    if (swap->pic) {   /* values: a picture lands in the box its first one fixed */
+        r->pic = swap->pic;
+        swap->pic = NULL;
+        tree_invalidate(r, 0);
+    }
     if (!swap->text) return;
     lv_point_t was = tree_text_size(r);
     free(r->text);

@@ -134,6 +134,7 @@ enum {
     TV_MARGIN,     /* layout: on a child of a row or a col, where the objects keep room for it */
     TV_UNEASED,    /* shapes: any value but one with an `ease` (an eased turn jumps on records) */
     TV_NEEDLE,     /* shapes: a needle whose `value` has no `ease` */
+    TV_BOUND,      /* values: plain, or on a node a binding or a value the bound table reads again (tree_bound_miss()) */
 };
 
 typedef struct { uint16_t key; uint16_t kinds; uint8_t where, form; } tree_cover_key_t;
@@ -161,9 +162,12 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_STYLE, TCK_ALL, TC_NODE, TV_STYLE },
     { LUMIK_WHEN, TCK_ALL, TC_NODE | TC_CLASS, TV_SIZES },
     { LUMIK_TEXT, TCK_TEXT, TC_NODE, TV_TEXT },
-    { LUMIK_SRC, TCK(TK_IMAGE), TC_NODE, TV_PLAIN },
     { LUMIK_ALT, TCK(TK_IMAGE), TC_NODE, TV_PLAIN },
-    { LUMIK_TINT, TCK(TK_IMAGE), TC_NODE | TC_LOOK, TV_PLAIN },
+    /* values: the keys the bound table reads again on a state change; a class's or a look's stays plain */
+    { LUMIK_SRC, TCK(TK_IMAGE), TC_NODE, TV_BOUND },
+    { LUMIK_TINT, TCK(TK_IMAGE), TC_NODE | TC_CLASS | TC_LOOK, TV_BOUND },
+    { LUMIK_TINT, TCK_ALL & ~TCK(TK_IMAGE), TC_CLASS, TV_PLAIN },   /* colours a picture alone (apply_paint_in()): nothing to read on another kind */
+    /* values: end */
     { LUMIK_BIND, TCK(TK_SLIDER), TC_NODE, TV_BIND },
     { LUMIK_ON, TCK_DRAWN, TC_NODE, TV_ON },
     { LUMIK_WHILE, TCK_DRAWN, TC_NODE | TC_CLASS, TV_WHILE },
@@ -294,7 +298,7 @@ static bool tree_cover_fraction(lumiv_t value) { return lumiv_is_str(value) && l
 /* A `when` entry's value: of a row whose form is a plain one, and plain itself. */
 static bool tree_cover_fixed(const tree_cover_key_t *row, lumiv_t value)
 {
-    if (row->form != TV_PLAIN && row->form != TV_SIZE && row->form != TV_VALUE) return false;
+    if (row->form != TV_PLAIN && row->form != TV_SIZE && row->form != TV_VALUE && row->form != TV_BOUND) return false;
     return tree_cover_plain(value) && !(row->form == TV_SIZE && tree_cover_fraction(value));
 }
 
@@ -379,11 +383,23 @@ static void tree_cover_picked(tree_cover_t *cover, int kind)
         if (lumiv_is_obj(style)) tree_cover_members(cover, style, kind, TC_CLASS, "class");
 }
 
-/* A size: plain. A fraction of a percent is counted under its own name. */
+/* values: a key the bound table reads again: plain, or on the node itself a binding or a value; a form counted by its
+ * own name stays on objects under that name. */
 /* @cost O(reasons x len) per miss; as tree_cover_miss */
-static bool tree_cover_size(tree_cover_t *cover, lumiv_t member, const char *name)
+static bool tree_cover_bound(tree_cover_t *cover, lumiv_t member, const char *name, int where)
 {
-    if (!tree_cover_plain(member)) return false;
+    if (tree_cover_plain(member)) return true;
+    if (where != TC_NODE) return false;
+    const char *detail = tree_bound_miss(member);
+    if (detail && *detail) tree_cover_miss(cover, "value", name, detail);
+    return !detail || *detail;
+}
+
+/* A size: plain, a fraction of a percent counted under its own name, or bound (tree_cover_bound()). */
+/* @cost O(reasons x len) per miss; as tree_cover_miss */
+static bool tree_cover_size(tree_cover_t *cover, lumiv_t member, const char *name, int where)
+{
+    if (!tree_cover_plain(member)) return tree_cover_bound(cover, member, name, where);
     if (tree_cover_fraction(member)) tree_cover_miss(cover, "value", name, "=fraction");
     return true;
 }
@@ -480,7 +496,8 @@ static bool tree_cover_form(tree_cover_t *cover, const tree_cover_key_t *row, lu
     const char *name = lumilang_key_name(row->key);
     switch (row->form) {
     case TV_PLAIN: return tree_cover_plain(member);
-    case TV_SIZE: return tree_cover_size(cover, member, name);
+    case TV_SIZE: return tree_cover_size(cover, member, name, where);
+    case TV_BOUND: return tree_cover_bound(cover, member, name, where);
     case TV_VALUE: return tree_cover_value(member);
     case TV_TEXT: return tree_cover_text(cover, member, name);
     case TV_CHILDREN: return lumiv_is_arr(member);
