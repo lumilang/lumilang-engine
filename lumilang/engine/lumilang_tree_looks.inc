@@ -120,7 +120,7 @@ static void tlook_native_move(tlook_t *l);
 static void tlook_frames(void);
 
 /* A button's native looks: [0] a plain one's, [1] one's that states a `color`; filled as a build reads its buttons. */
-static tlook_kind_t s_tl_kind[2];
+static tlook_kind_t s_tl_kind[3];   /* [2] a native slider's: its knob grown while pressed */
 
 static const tlook_kind_t *tlook_kind(const tlook_t *l) { return l->native ? &s_tl_kind[l->native - 1] : NULL; }
 
@@ -155,6 +155,18 @@ static void tlook_native(bool own_color)
     tlook_add_set(kind, 1, TLP_GROW, tlook_val(lv_color_black(), LUMILANG_PX(lv_dpx(3))));
     tlook_add_entry(kind, 2, TST_DISABLED);
     tlook_add_set(kind, 2, TLP_DARKEN, tlook_val(lv_color_make(0xE0, 0xE0, 0xE0), LV_OPA_50));
+}
+
+/* A native slider's one look (lumilang_slider.inc's s_native_look.grow on the knob): grown 3 dpx while pressed, on the button's
+ * pressed move. The knob alone grows; tree_draw_reading() reads the track. */
+static void tlook_native_slider(void)
+{
+    tlook_kind_t *kind = &s_tl_kind[2];
+    *kind = (tlook_kind_t) { .n_sets = 0 };
+    tlook_add_entry(kind, 0, TST_CHECKED);
+    tlook_add_entry(kind, 1, TST_PRESSED);
+    tlook_add_set(kind, 1, TLP_GROW, tlook_val(lv_color_black(), LUMILANG_PX(lv_dpx(3))));
+    tlook_add_entry(kind, 2, TST_DISABLED);
 }
 
 /* How a native property moves when a state turns, as LVGL picks a button's transition (obj_transition_states()): into
@@ -388,6 +400,7 @@ static uint8_t tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)
     bool own_color = (r->state & TST_OWN_COLOR) != 0;
     if (r->kind == TK_BUTTON && r->bg_opa <= LV_OPA_MIN) r->bg = token_by_id(LUMIVV_SURFACE_2);   /* the colour a checked fill fades in from, as the object's */
     if (r->kind == TK_BUTTON) tlook_native(own_color);
+    if (r->kind == TK_SLIDER) tlook_native_slider();
     resolve_node_classes(c, node);
     bool base_fill = c->base_fill;
     c->base_fill = false;   /* as apply_styles() leaves it: whether a class of the node paints its fill */
@@ -399,7 +412,7 @@ static uint8_t tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)
     s_n_scr_entry = s_n_scr_set = 0;
     look_collect(c, &one, node);
     c->base_fill = base_fill;
-    return r->kind == TK_BUTTON ? (uint8_t) (1 + own_color) : 0;
+    return r->kind == TK_SLIDER ? 3 : r->kind == TK_BUTTON ? (uint8_t) (1 + own_color) : 0;
 }
 
 /* How many native properties a kind's sets name, each marked in `named`. */

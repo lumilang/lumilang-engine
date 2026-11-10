@@ -37,6 +37,12 @@ static int32_t tlook_grow_of(const tree_node_t *r)
     return 0;
 }
 
+/* How far a slider's knob stands past its box beside the grow of its press look: its padding and half its thickness. */
+static int32_t tree_knob_draw_reach(const tree_node_t *r)
+{
+    return r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) / 2 : 0;
+}
+
 /* A child's recolour under its parent's: LVGL stacks a child layer's recolor over the parent's (lv_color_over32). */
 static tree_recolor_t tree_recolor_under(tree_recolor_t parent, tree_recolor_t own)
 {
@@ -138,7 +144,8 @@ static void tree_draw_reading(lv_layer_t *layer, const tree_node_t *r, const lv_
         bar_draw_in(layer, &paint, &fill, box, box, along, track_radius);
     if (r->kind != TK_SLIDER) return;
     paint.bg_grad.dir = LV_GRAD_DIR_NONE;
-    lv_area_t knob = slider_knob_in(*box, &fill, reading->reversed, 0, 0);
+    int32_t grow = tlook_grow_of(r);   /* looks: the press look's, on the knob alone */
+    lv_area_t knob = slider_knob_in(*box, &fill, reading->reversed, grow, grow);
     paint.bg_color = tree_recolored(token_by_id(LUMIVV_FG), rc);
     lv_draw_rect(layer, &paint, &knob);
 }
@@ -269,13 +276,13 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     int32_t grow = tlook_grow_of(r);
     lv_area_t reach = box;
     lv_area_increase(&reach, grow, grow);
-    if (r->kind == TK_SLIDER) lv_area_increase(&reach, LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) / 2, LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) / 2);
+    lv_area_increase(&reach, tree_knob_draw_reach(r), tree_knob_draw_reach(r));
     lv_area_increase(&reach, tree_shape_reach(at), tree_shape_reach(at));   /* shapes: a line's or an arc's ext draw size */
     if (!lv_area_intersect(&here, &reach, clip)) return;
     const lv_area_t clip_was = layer->_clip_area;
     layer->_clip_area = here;
     tree_draw_fill(layer, r, &box, grow, rc);
-    tree_draw_ring(layer, at, &box, grow, tree_recolored(token_by_id(LUMIVV_FG), rc), false);   /* focus: the keypad's ring */
+    tree_draw_ring(layer, at, &box, r->kind == TK_SLIDER ? 0 : grow, tree_recolored(token_by_id(LUMIVV_FG), rc), false);   /* focus: the keypad's ring */
     tree_draw_kind(layer, at, &box, rc);
     if (tree_container(r)) {
         lv_area_t kids;

@@ -30,10 +30,9 @@ static const char *tree_dump_text(ctx_t *c, const tree_node_t *r, lumiv_t node, 
         return shown;
     }
     if (r->text) return r->text;
-    if (r->kind == TK_SLIDER) {
-        int32_t min, max, step;
-        tree_bind(c, node, &min, &max, &step);
-        snprintf(number, room, "%d", (int) (min + r->value * step));
+    const tree_reading_t *reading = r->kind == TK_SLIDER ? tree_reading_of((uint16_t) (r - s_tree.n)) : NULL;
+    if (reading) {   /* the whole number lumilang_node_value() gives an object's slider */
+        snprintf(number, room, "%d", (int) bound_whole(reading->value, reading->shift));
         return number;
     }
     for (uint16_t child = r->first; child != TREE_NONE; child = s_tree.n[child].next)
@@ -157,7 +156,7 @@ static void tree_dump_ground(const tree_node_t *r, int skipped, lumilang_dump_re
         if (up >= skipped) row->depth++;
         if (!row->grounded && up >= skipped && tree_dump_grounds(&s_tree.n[up], r, row)) row->grounded = true;   /* paint: a fill's or a ramp's two ends */
     }
-    if (r->kind == TK_BAR) {   /* kinds: a bar's ground is its track, as tree_draw_reading paints it */
+    if (r->kind == TK_BAR || r->kind == TK_SLIDER) {   /* kinds: a bar's or a slider's ground is its track, as tree_draw_reading paints it */
         row->grounded = true;
         row->ground = row->ground_far = r->bg_opa > LV_OPA_MIN ? r->bg : token_by_id(LUMIVV_SURFACE_3);
     } else if (r->kind != TK_LABEL && tree_dump_grounds(r, r, row)) {   /* a record that paints is its own ground, as an object is */

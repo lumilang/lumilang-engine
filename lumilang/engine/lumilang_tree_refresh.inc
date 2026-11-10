@@ -71,14 +71,15 @@ static void tree_inv(const lv_area_t *a)
 }
 
 static int32_t tlook_grow_of(const tree_node_t *r);
+static int32_t tree_knob_draw_reach(const tree_node_t *r);
 
-/* A record's box grown by what its press look may add, and by `grow`. */
+/* A record's box grown by what its press look may add, a slider's knob past its track, and by `grow`. */
 /* @cost O(tracks + areas x areas) per call; as tlook_grow_of and tree_inv */
 static void tree_invalidate(const tree_node_t *r, int32_t grow)
 {
     lv_area_t a;
     tree_area(r, &a);
-    grow += tlook_grow_of(r);
+    grow += tlook_grow_of(r) + tree_knob_draw_reach(r);
     lv_area_increase(&a, grow, grow);
     tree_inv(&a);
 }
