@@ -23,7 +23,6 @@ _Static_assert(offsetof(lumilang_image_t, source) == sizeof(lv_obj_t), "lvmock's
 
 #define PICTURE_ANTIALIAS (LV_COLOR_DEPTH > 8)   /* lv_image's default, which LumiLang never changes */
 
-/* Whether an alignment fits a picture to its box (a scale per axis, contained, covering) and not just places it. */
 static bool picture_align_fits(lv_image_align_t align)
 {
     return align == LV_IMAGE_ALIGN_STRETCH || align == LV_IMAGE_ALIGN_CONTAIN || align == LV_IMAGE_ALIGN_COVER;
@@ -141,8 +140,7 @@ static void picture_set_offset_y(lv_obj_t *object, int32_t y)
     lv_obj_invalidate(object);
 }
 
-/* lv_image's fit of a `width` x `height` picture in a `box_width` x `box_height` box: a scale per axis (STRETCH),
- * the smaller (CONTAIN) or the larger (COVER) on both, of LV_SCALE_NONE, which an alignment that only places it keeps. */
+/* `width` and `height` are not 0; an alignment that only places a picture keeps LV_SCALE_NONE on both axes. */
 static void picture_fit_scales(int32_t box_width, int32_t box_height, int32_t width, int32_t height, lv_image_align_t align,
                                int32_t *scale_x, int32_t *scale_y)
 {
