@@ -9,6 +9,7 @@
 #if !defined(LUMILANG_TREE) || LUMILANG_TREE
 #define LINE_HOSTED(line) (!(line)->self)
 static void tree_line_box(const line_draw_t *line, lv_area_t *box);
+static void tree_line_touch(const line_draw_t *line);
 #else
 #define LINE_HOSTED(line) false
 #endif
@@ -144,12 +145,15 @@ static bool line_moved_box(const line_draw_t *ld, const line_was_t *w, lv_area_t
 }
 
 /* `was`: the points before the move; the new box alone leaves old pixels. @req UI-49 @req UI-92 */
-/* @cost O(pts + depth x surfs) per frame; pts <= 32, depth and surfs as cache_touch */
+/* @cost O(pts + depth x surfs + trees x hosts) per frame; pts <= 32, depth and surfs as cache_touch, a record's as tree_line_touch */
 static void line_repaint(line_draw_t *ld, const line_was_t *was, bool moved_pts, int *moved)
 {
     if (!moved_pts) return;
     if (moved) (*moved)++;
     if (ld->self) cache_touch(ld->self);   /* invalidated on the screen below, so a surface holding it hears it here */
+#if !defined(LUMILANG_TREE) || LUMILANG_TREE
+    else tree_line_touch(ld);   /* compose: a record's line, the copies its record lies in */
+#endif
     lv_area_t box, a = { 0, 0, -1, -1 };
     bool narrow = line_moved_box(ld, was, &a);
     if (narrow && a.x2 < a.x1) return;

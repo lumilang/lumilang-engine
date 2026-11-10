@@ -1,8 +1,8 @@
-/* POC, not for merge. The record path, composing: what the object path draws through a bitmap it keeps. A `cache`
- * record's subtree is one more surface of lumilang_cache.inc's store: the same budget, fill, blit, refusals and stale
- * rule as an object's. A record only answers the store's two questions itself: what its copy is drawn over
- * (tree_copy_ground) and who draws it (tree_draw). Included twice by lumilang_tree.inc: what the other record parts
- * call (TREE_COMPOSE_SEAMS) before them, the rest after the values. */
+/* POC, not for merge. The record path, composing: what the object path draws through a kept bitmap or a layer. A
+ * `cache` record's subtree is one more surface of lumilang_cache.inc's store, under its budget, refusals and stale
+ * rule; a record answers only what its copy is drawn over (tree_copy_ground). A `clip` record cuts its lines as an
+ * object does. Included twice by lumilang_tree.inc: what the other record parts call (TREE_COMPOSE_SEAMS) before them,
+ * the rest after the values. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -10,12 +10,14 @@
 #ifdef TREE_COMPOSE_SEAMS
 /* ---------------------------------------------------------------------------- what the other record parts call -- */
 
-static void tree_copy_read(ctx_t *context, uint16_t at, lumiv_t node);
+static bool tree_compose_read(ctx_t *context, uint16_t at, lumiv_t node);
 static bool tree_copy_shown(lv_layer_t *layer, ctx_t *context, uint16_t at, const lv_area_t *box, const lv_area_t *reach,
                             const lv_area_t *here, lv_color32_t above);
 static void tree_copy_touch(uint16_t at);
+static int32_t tree_clip_of(uint16_t parent, lv_area_t *box, const lv_area_t **cut);
 
-#elif LUMILANG_CACHE_PART
+#else
+#if LUMILANG_CACHE_PART
 /* ------------------------------------------------------------------------------------- a `cache` record's copy -- */
 
 /* One `cache` record and its surface in the store; the list in record order (tree_side_of). */
@@ -255,4 +257,65 @@ static bool tree_copy_shown(lv_layer_t *layer, ctx_t *context, uint16_t at, cons
 static void tree_copy_touch(uint16_t at) { (void) at; }
 static void tree_copy_moved(void) {}
 static void tree_copy_free(void) {}
+#endif
+
+/* ----------------------------------------------------------------------------------------------- a `clip` record -- */
+
+/* `clip` on a record that hosts children, read once at the build as set_clip_flag() sets it on an object: the last
+ * of its classes to state it. Kept in record order. False: no memory to keep it, the build refused. */
+/* @cost O(classes + reasons x len) per record; as class_paint_key and tree_refused */
+static bool tree_clip_read(ctx_t *context, uint16_t at, lumiv_t node)
+{
+    uint8_t kind = s_tree.n[at].kind;
+    bool hosts = kind <= TK_COL || kind == TK_BUTTON || kind == TK_ARC;
+    if (!hosts || !lumiv_is_true(class_paint_key(context, node, LUMIK_CLIP))) return true;
+    uint16_t *kept = tree_block_add(&s_tree.clip, &s_tree.clip_count, &s_tree.clip_room, sizeof *kept);
+    if (kept) *kept = at;
+    else tree_refused("memory");
+    return kept != NULL;
+}
+
+/* What a line or a polygon under record `parent` is cut by: line_parent_clip()'s answer for a record, its radius and,
+ * where that rounds, its box (`*cut` set to `box`). 0: the record states no `clip`. */
+/* @cost O(clips) per call; as tree_side_of; clips = the tree's `clip` records */
+static int32_t tree_clip_of(uint16_t parent, lv_area_t *box, const lv_area_t **cut)
+{
+    if (parent == TREE_NONE || tree_side_of(s_tree.clip, sizeof s_tree.clip[0], s_tree.clip_count, parent) < 0) return 0;
+    const tree_node_t *record = &s_tree.n[parent];
+    if (record->radius > 0) {
+        tree_area(record, box);
+        *cut = box;
+    }
+    return record->radius;
+}
+
+/* A record's line moved its points: the copies its record lies in are stale, a record's and an object's over the
+ * tree, as cache_touch() has it for a line with an object (line_repaint()). */
+/* @cost O(trees x hosts + depth x (log copies + surfs)) per repaint; as tree_enter_of_host, tree_copy_touch and cache_touch */
+static void tree_line_touch(const line_draw_t *line)
+{
+    tree_t *was = tree_enter_of_host(line);
+    const tree_node_t *record = tree_host_record(line);
+    if (record) {
+        tree_copy_touch((uint16_t) (record - s_tree.n));
+        cache_touch(s_tree.root);
+    }
+    tree_leave(was);
+}
+
+/* @cost O(classes + log hosts + shapes + reasons x len) per record; as tree_copy_read and tree_clip_read */
+static bool tree_compose_read(ctx_t *context, uint16_t at, lumiv_t node)
+{
+    tree_copy_read(context, at, node);
+    return tree_clip_read(context, at, node);
+}
+
+/* @cost O(copies x surfs) per drop; as tree_copy_free */
+static void tree_compose_free(void)
+{
+    tree_copy_free();
+    free(s_tree.clip);
+    s_tree.clip = NULL;
+    s_tree.clip_count = s_tree.clip_room = 0;
+}
 #endif
