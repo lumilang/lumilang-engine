@@ -729,10 +729,17 @@ static void tlook_own_resolve(tlook_t *l, look_node_t *n, bool turned, uint32_t 
     if (moving) tlook_move(l);
 }
 
+#ifndef ESP_PLATFORM
+static void tlook_test_arm(void);
+#endif
+
 /* Every record's state entries against its states now (a press, a patch of disabled or checked, tree_state_set()). */
 /* @cost O(looks x entries x tracks x node_sets) per call; looks = records with a look block, as tlook_want and look_resolve; bounded: entries <= LOOK_NODE_ENTRIES, a record's document entries read only when its states moved */
 static void tlook_states(uint32_t now)
 {
+#ifndef ESP_PLATFORM
+    tlook_test_arm();
+#endif
     for (uint16_t i = 0; i < s_tree.n_look; i++) {
         tlook_t *l = s_tree.look[i];
         const tree_node_t *r = &s_tree.n[l->rec];
@@ -1037,4 +1044,50 @@ static void tree_state_set(uint16_t rec, uint8_t state, bool on)
     s_tree.n[rec].state = now;
     tlook_states(lv_tick_get());
 }
+
+#ifndef ESP_PLATFORM
+/* ---- the host's test hook: TREE_STATES="X:Y:focused:1@100,X:Y:dragging:0@400", in time order ---- */
+
+static const char *s_tl_test;   /* the entries not yet due */
+
+/* The topmost shown record under a point; -1 none. */
+static int tlook_test_record(int x, int y)
+{
+    int rec = -1;
+    for (uint16_t i = 0; tree_active() && i < s_tree.count; i++) {
+        const tree_node_t *r = &s_tree.n[i];
+        if (tree_shown(r) && x >= r->x && x < r->x + r->w && y >= r->y && y < r->y + r->h) rec = i;
+    }
+    return rec;
+}
+
+/* Each entry that is due: its state set (1) or cleared (0) on the record under its point through tree_state_set(). */
+static void tlook_test_states(lv_timer_t *timer)
+{
+    static const struct { const char *name; uint8_t state; } STATES[] = { { "focused", TST_FOCUSED }, { "dragging", TST_DRAGGING }, { "edited", TST_EDITED } };
+    while (s_tl_test) {
+        int x, y, on;
+        unsigned ms;
+        char name[16];
+        if (sscanf(s_tl_test, "%d:%d:%15[a-z]:%d@%u", &x, &y, name, &on, &ms) != 5) break;
+        if (lv_tick_get() < ms) return;
+        int rec = tlook_test_record(x, y);
+        for (unsigned k = 0; rec >= 0 && k < 3; k++)
+            if (!strcmp(name, STATES[k].name)) tree_state_set((uint16_t) rec, STATES[k].state, on != 0);
+        s_tl_test = strchr(s_tl_test, ',');
+        if (s_tl_test) s_tl_test++;
+    }
+    s_tl_test = NULL;
+    lv_timer_delete(timer);
+}
+
+static void tlook_test_arm(void)
+{
+    static bool armed;
+    if (armed) return;
+    armed = true;
+    s_tl_test = getenv("TREE_STATES");
+    if (s_tl_test) lv_timer_create(tlook_test_states, 1, NULL);
+}
+#endif
 #endif
