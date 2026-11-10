@@ -196,7 +196,6 @@ RENDERER = [
     "lumilang/engine/lumilang_cache.inc",
     "lumilang/engine/lumilang_line_frame.inc",
     "lumilang/engine/lumilang_line_draw.inc",
-    "lumilang/engine/lumilang_scale.inc",
     "lumilang/engine/lumilang_text.inc",
     "lumilang/engine/lumilang_toggle.inc",
     "lumilang/engine/lumilang_button.inc",
