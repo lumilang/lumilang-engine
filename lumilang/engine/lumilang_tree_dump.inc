@@ -93,7 +93,9 @@ static void tree_dump_fields(int at, int skipped, lumilang_dump_record_t *row)
     const tree_node_t *r = &s_tree.n[at];
     ctx_t c = tree_ctx();
     lumiv_t node = lumiv_at_scope(s_doc_owned, r->node, r->scope);
+    repeat_scope_t frame = tree_frame_enter(&c, (uint16_t) at);   /* shapes: a repeated record's instance, its id_N */
     tree_node_id(&c, r, name, sizeof name);   /* values: the id a report carries, and the verbs a tap and a hold report */
+    repeat_scope_swap(&c, &frame);
     memset(row, 0, sizeof *row);
     row->tap = tree_verb_text(&c, lumiv_get(P(&c, node, LUMIK_ON), LUMIK_TAP), tap, sizeof tap);
     row->hold = tree_verb_text(&c, lumiv_get(P(&c, node, LUMIK_ON), LUMIK_HOLD), hold, sizeof hold);
