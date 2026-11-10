@@ -457,6 +457,9 @@ BENCHMARK = [
     "panel/test/lvglcmp/cmp_tree.c",
     "panel/test/lvglcmp/arm_lumilang.c",
     "panel/test/lvglcmp/arm_raw.c",
+    # The flash comparison app (flashcompare): LVGL linked on a chip, raw and behind LumiLang, is its subject.
+    "panel/test/lvglcmp/chip/main/chip_main.c",
+    "panel/test/lvglcmp/chip/main/raw_tier.c",
     # Measures nothing, but by the same argument: LVGL as patched (panel/main/patches/lvgl/) is its subject.
     "panel/test/test_lvgl_patches.c",
     # LVGL's own I1 draw buffer, palette first, is its subject (HW-23).
