@@ -75,15 +75,9 @@ static shapes_t *tree_group_of(uint16_t record)
 /* `hosted` kept beside record `at` (a group, a line), the list doubled as it fills. False: no memory for one more. */
 static bool tree_host_add(uint16_t at, uint8_t kind, void *hosted)
 {
-    if (s_tree_kinds.count == s_tree_kinds.cap) {
-        uint16_t cap = s_tree_kinds.cap ? (uint16_t) (s_tree_kinds.cap * 2u) : 4;
-        tree_host_t *more = lumilang_realloc(s_tree_kinds.host, sizeof(tree_host_t) * cap);
-        if (!more) return false;
-        s_tree_kinds.host = more;
-        s_tree_kinds.cap = cap;
-    }
-    s_tree_kinds.host[s_tree_kinds.count++] = (tree_host_t) { .record = at, .kind = kind, .hosted = hosted };
-    return true;
+    tree_host_t *host = tree_block_add(&s_tree_kinds.host, &s_tree_kinds.count, &s_tree_kinds.cap, sizeof *host);
+    if (host) *host = (tree_host_t) { .record = at, .kind = kind, .hosted = hosted };
+    return host != NULL;
 }
 
 /* The record hosting `hosted` (a group, a line); while a group is built, the record it is built for. */
@@ -336,14 +330,8 @@ static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
     lumiv_t value = tree_reading_source(c, &s_tree.n[at], node, &stands_in);
     lumiv_t ramp_to = tree_key(c, node, LUMIK_GRADIENT_TO), ramp_way = tree_key(c, node, LUMIK_GRADIENT_DIRECTION);
     if ((lumiv_ok(value) && lumiv_eased(value)) || (lumiv_ok(ramp_to) && lumilang_theme_inks_only())) return false;
-    if (s_tree_kinds.readings == s_tree_kinds.readings_cap) {
-        uint16_t cap = s_tree_kinds.readings_cap ? (uint16_t) (s_tree_kinds.readings_cap * 2u) : 4;
-        tree_reading_t *more = lumilang_realloc(s_tree_kinds.reading, sizeof(tree_reading_t) * cap);
-        if (!more) return false;
-        s_tree_kinds.reading = more;
-        s_tree_kinds.readings_cap = cap;
-    }
-    tree_reading_t *have = &s_tree_kinds.reading[s_tree_kinds.readings++];
+    tree_reading_t *have = tree_block_add(&s_tree_kinds.reading, &s_tree_kinds.readings, &s_tree_kinds.readings_cap, sizeof *have);
+    if (!have) return false;
     *have = (tree_reading_t) { .record = at, .max = 100, .own_radius = lumiv_ok(tree_key(c, node, LUMIK_BORDER_RADIUS)) };
     if (lumiv_ok(ramp_to)) {
         have->ramp_to = token_of(ramp_to);

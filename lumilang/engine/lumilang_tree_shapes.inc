@@ -246,16 +246,9 @@ static void tree_draw_arc(lv_layer_t *layer, uint16_t at, const lv_area_t *box, 
 /* Records first..end-1 were built in the `repeat` instance `c` holds: kept for their later reads. False: no memory. */
 static bool tree_frame_note(const ctx_t *c, uint16_t first, uint16_t end)
 {
-    if (s_tree_shapes.frames == s_tree_shapes.frames_cap) {
-        uint16_t cap = s_tree_shapes.frames_cap ? (uint16_t) (s_tree_shapes.frames_cap * 2u) : 4;
-        tree_frame_t *more = lumilang_realloc(s_tree_shapes.frame, sizeof(tree_frame_t) * cap);
-        if (!more) return false;
-        s_tree_shapes.frame = more;
-        s_tree_shapes.frames_cap = cap;
-    }
-    s_tree_shapes.frame[s_tree_shapes.frames++] =
-        (tree_frame_t) { first, end, lumip_repeat_pack(c->repeat_i, c->repeat_total, c->repeat_binding.h) };
-    return true;
+    tree_frame_t *frame = tree_block_add(&s_tree_shapes.frame, &s_tree_shapes.frames, &s_tree_shapes.frames_cap, sizeof *frame);
+    if (frame) *frame = (tree_frame_t) { first, end, lumip_repeat_pack(c->repeat_i, c->repeat_total, c->repeat_binding.h) };
+    return frame != NULL;
 }
 
 /* The `repeat` instance record `at` was built in put into `c` (none outside one; of nested instances the innermost,

@@ -13,15 +13,9 @@ static bool tree_takes_press(const tree_node_t *r) { return (r->flags & (TF_TAP 
 /* An icon held by the entered tree until the tree goes, the list doubled as it fills. False: no memory for one more. */
 static bool tree_icon_hold(lumilang_icon_t held)
 {
-    if (s_tree.n_icons == s_tree.cap_icons) {
-        uint16_t room = s_tree.cap_icons ? (uint16_t) (s_tree.cap_icons * 2u) : 4;
-        lumilang_icon_t *more = lumilang_realloc(s_tree.icons, sizeof(lumilang_icon_t) * room);
-        if (!more) return false;
-        s_tree.icons = more;
-        s_tree.cap_icons = room;
-    }
-    s_tree.icons[s_tree.n_icons++] = held;
-    return true;
+    lumilang_icon_t *slot = tree_block_add(&s_tree.icons, &s_tree.n_icons, &s_tree.cap_icons, sizeof *slot);
+    if (slot) *slot = held;
+    return slot != NULL;
 }
 
 /* A node's picture, its icon held by the entered tree until the tree goes. False: the build is refused, counted by
