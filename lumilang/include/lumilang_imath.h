@@ -62,6 +62,26 @@ static inline int32_t lumim_scale_rounded(int32_t value, int32_t multiplier, int
     return value * (multiplier / divisor) + lumim_divide_rounded(value * (multiplier % divisor), divisor);
 }
 
+/* floor(`value` x `multiplier` / `divisor`), exactly in 32 bits: split at the divisor, for (`divisor` - 1) x
+ * `multiplier` and the result within uint32. */
+static inline uint32_t lumim_scale_floor(uint32_t value, uint32_t multiplier, uint32_t divisor)   // namecheck: ok lumim_ is this header's prefix
+{
+    return value / divisor * multiplier + value % divisor * multiplier / divisor;
+}
+
+/* floor(255 x `part` / `whole`) for `part` < `whole` < 2^31, exactly in 32 bits: 256 x part / whole in eight
+ * restoring steps, one less where the remainder fell under `part` (255 x part = 256 x part - part). */
+static inline uint32_t lumim_share_of_255(uint32_t part, uint32_t whole)   // namecheck: ok lumim_ is this header's prefix
+{
+    uint32_t quotient = 0, rest = part;
+    for (int bit = 0; bit < 8; bit++) {
+        rest <<= 1;
+        quotient <<= 1;
+        if (rest >= whole) rest -= whole, quotient |= 1;
+    }
+    return quotient - (rest < part);
+}
+
 /* `milli` thousandths of a millimetre in px at `dpi`, rounded up past a slack of 1/20 px so a stated floor is never
  * under it (UI-7), exactly: px is milli x dpi / 25400 and the slack 1270 of those 25400ths. For milli x dpi within
  * uint32. */

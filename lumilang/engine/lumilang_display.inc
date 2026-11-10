@@ -89,6 +89,13 @@ static int32_t mm_to_px(double mm)
     return LUMILANG_PX((px - down <= 0.05) ? down : down + 1);   /* d x the rounded, so d=2 is exactly 2x */
 }
 
+/* `px` against `tenths` tenths of a millimetre at this panel's dpi, exactly: the sign of px x 254 - tenths x dpi (|px| < 2^23). */
+static int32_t px_versus_tenth_millimetres(int32_t px, int32_t tenths)
+{
+    int32_t length = px * 254, reach = tenths * s_dpi;
+    return (length > reach) - (length < reach);
+}
+
 /* mm_to_px() of `milli` thousandths of a millimetre, exactly and in no double. @req UI-7 */
 static int32_t mm_milli_px(uint32_t milli)
 {

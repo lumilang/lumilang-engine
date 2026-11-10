@@ -22,6 +22,9 @@ edit its entry in the same commit.
   host probe can call; the amalgamation reaches them through headers only.
 - lwjson is fetched (`deps/lwjson.json`, REG-7), never committed; only `luminode.c` calls it.
 - Callers outside this list: `plug_view.c`, `plug_doc.c`, `ctrl_channel.c`, `sim_control.c`.
+- Maths (FMT-30, #4055): no 64-bit integer or double maths in the engine. Per frame, node, pixel, band or drag
+  sample is 32-bit integer or fixed point; single float only outside those paths. `tools/mathhelpers.py` holds
+  the helper calls left to `tools/math-helpers.json`, which only shrinks.
 
 ## Layers
 
@@ -144,7 +147,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_keyboard_math.h` — the keyboard's model, LVGL-free: layouts per language, pages, key geometry, multi-tap, the UTF-8 edits a key makes; not drawing or pressing.
 - `lumilang_hit_math.h` — a hit shape's integer arithmetic (convexity, point in a union), LVGL-free; not the document's syntax.
 - `lumilang_math.h` — the sine table and trig, a drag's roots, log2 and exp2 in Q16 fixed point, a document's decimal as a double, a packed line point's percent of a box in integers, a drag's angle from pixel offsets, the float sine a line uses, lroundf inline, fmodf, roundf and a turn's steps from the float's bits; LVGL-free, one copy for every caller; not a memo or the theme's colour maths.
-- `../include/lumilang_imath.h` — integer maths (square root) for units that take no float; nothing with floating point.
+- `../include/lumilang_imath.h` — integer maths (square root, a scaled or 255-share quotient in 32 bits) for units that take no float; nothing with floating point.
 - `../include/lumilang_icons.h` — the icon store a firmware sets: get, streamed put, release, hint, reclaim; not an icon.
 - `lumilang_dump.c` — the widget tree as one JSON line per widget; not rendering.
 - `../include/lumilang_dump.h` — the dump's interface; not widget reads of its own.
