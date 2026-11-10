@@ -152,8 +152,7 @@ static void picture_fit_scales(int32_t box_width, int32_t box_height, int32_t wi
     else if (align == LV_IMAGE_ALIGN_COVER) *scale_x = *scale_y = LV_MAX(*scale_x, *scale_y);
 }
 
-/* Where lv_image draws a picture it contains or covers: its unscaled area at the box's corner, scaled about that
- * corner, moved so its scaled size is centred (lv_image centres both axes by the horizontal scale), then by `offset`. */
+/* `scale` is the horizontal one: lv_image centres both axes by it. */
 static void picture_fit_area(const lv_area_t *box, int32_t width, int32_t height, int32_t scale, lv_point_t offset,
                              lv_area_t *image_area)
 {
@@ -162,18 +161,19 @@ static void picture_fit_area(const lv_area_t *box, int32_t width, int32_t height
                  (lv_area_get_height(box) - height * scale / LV_SCALE_NONE) / 2 + offset.y);
 }
 
-/* Where lv_image draws a `width` x `height` picture in `box`: placed by a plain alignment, as picture_fit_area()
- * where it is contained or covers, at the corner where it stretches. */
+/* A picture that stretches or tiles stays at the box's corner. */
 static void picture_place(const lv_area_t *box, int32_t width, int32_t height, lv_image_align_t align, int32_t scale,
                           lv_point_t offset, lv_area_t *image_area)
 {
+    if (align == LV_IMAGE_ALIGN_CONTAIN || align == LV_IMAGE_ALIGN_COVER) {
+        picture_fit_area(box, width, height, scale, offset, image_area);
+        return;
+    }
     lv_area_set(image_area, box->x1, box->y1, box->x1 + width - 1, box->y1 + height - 1);
     if (align < _LV_IMAGE_ALIGN_AUTO_TRANSFORM) lv_area_align(box, image_area, (lv_align_t) align, offset.x, offset.y);
-    else if (align == LV_IMAGE_ALIGN_CONTAIN || align == LV_IMAGE_ALIGN_COVER)
-        picture_fit_area(box, width, height, scale, offset, image_area);
 }
 
-/* lv_image's ext draw size: how far a `width` x `height` box reaches past itself once turned and scaled into `area`. */
+/* `area` is relative to the box's corner, as picture_box_area() gives it; the result can be negative. */
 static int32_t picture_box_reach(const lv_area_t *area, int32_t width, int32_t height)
 {
     return LV_MAX(LV_MAX(-area->x1, -area->y1), LV_MAX(area->x2 - width, area->y2 - height));
@@ -362,7 +362,8 @@ static void picture_event(const lv_obj_class_t *object_class, lv_event_t *event)
         int32_t *size = lv_event_get_param(event);
         lv_area_t area;
         picture_box_area(object, &area);
-        *size = LV_MAX(*size, picture_box_reach(&area, lv_obj_get_width(object), lv_obj_get_height(object)));
+        int32_t reach = picture_box_reach(&area, lv_obj_get_width(object), lv_obj_get_height(object));
+        *size = LV_MAX(*size, reach);
     } else if (code == LV_EVENT_SIZE_CHANGED && picture_fitted(image)) {
         picture_fit(object);
         if (picture_transformed(image)) lv_obj_refresh_ext_draw_size(object);
