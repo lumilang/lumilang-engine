@@ -97,11 +97,11 @@ static void cache_px_clear(cache_px_t *px, lv_color_t base)
 }
 
 /* A layer over `px` at `at`, as LVGL's own layers draw: the pixels a band would get. */
-static void cache_layer_open(lv_layer_t *layer, cache_px_t *px, const lv_area_t *at, lv_obj_t *o)
+static void cache_layer_open(lv_layer_t *layer, cache_px_t *px, const lv_area_t *at, lv_display_t *display)
 {
     lv_layer_init(layer);
     layer->draw_buf = &px->buf;
-    layer->display = lv_obj_get_display(o);
+    layer->display = display;
     layer->color_format = LV_COLOR_FORMAT_RGB565;
     layer->buf_area = layer->_clip_area = layer->phy_clip_area = *at;
     lv_draw_unit_send_event(NULL, LV_EVENT_CHILD_CREATED, layer);
@@ -122,7 +122,7 @@ static __attribute__((noinline)) void cache_draw(cache_px_t *px, const lv_area_t
                                                 void (*draw)(lv_layer_t *, lv_obj_t *), lv_color_t base)
 {
     lv_layer_t layer;
-    cache_layer_open(&layer, px, at, o);
+    cache_layer_open(&layer, px, at, lv_obj_get_display(o));
     lv_display_t *disp = layer.display;
     lv_layer_t *head = disp->layer_head;
     disp->layer_head = &layer;
@@ -150,16 +150,16 @@ static const char *cache_name(lv_obj_t *o)
     return id ? id : "(no id)";
 }
 
-/* Told once a surface: why it draws directly. */
-static void cache_tell_room(lv_obj_t *o, size_t bytes)
+/* Told once a surface: why it draws directly. By name: an object's id, or a record's (lumilang_tree_compose.inc). */
+static void cache_tell_room(const char *name, size_t bytes)
 {
     LUMILOG(W, 114, "cache: no room for %u KB of PSRAM above its %u KB reserve; '%s' is drawn directly",
-         (unsigned) (bytes >> 10), LUMILANG_CACHE_RESERVE >> 10, cache_name(o));
+         (unsigned) (bytes >> 10), LUMILANG_CACHE_RESERVE >> 10, name);
 }
 
-static void cache_tell_base(lv_obj_t *o)
+static void cache_tell_base(const char *name)
 {
-    LUMILOG(W, 115, "cache: '%s' is neither opaque nor over one plain colour; drawn directly", cache_name(o));
+    LUMILOG(W, 115, "cache: '%s' is neither opaque nor over one plain colour; drawn directly", name);
 }
 
 #endif
@@ -257,6 +257,21 @@ static bool cache_base(lv_obj_t *p, lv_obj_t *child, const lv_area_t *a, lv_colo
     return false;
 }
 
+/* The one colour under `area` for what `object` draws over its own background through a hook of its own, a tree's
+ * records (lumilang_tree_compose.inc): its plain background, else, where it is a plain lv_obj that paints nothing, what
+ * lies under it. */
+/* @cost O(depth x siblings) per call; as cache_base */
+static bool cache_base_inside(lv_obj_t *object, const lv_area_t *area, lv_color_t *out)
+{
+    if (composited(object)) return false;
+    if (plain_over(object, area)) {
+        *out = lv_obj_get_style_bg_color(object, LV_PART_MAIN);
+        return true;
+    }
+    return !style_paints(object) && lv_obj_check_type(object, &lv_obj_class)
+           && cache_base(lv_obj_get_parent(object), object, area, out);
+}
+
 /* Whether `o` covers every pixel of its box itself: an opaque square background, gradient or not, and nothing past
  * its box. Then what lies under it never shows, and its copy holds wherever it is drawn. */
 static bool cache_opaque(lv_obj_t *o)
@@ -275,8 +290,16 @@ typedef struct surf_s {
     cache_px_t *px;
     uint32_t dirty_at;   /* the refresh count when something inside it last asked to be redrawn */
     bool off;            /* refused, and told: drawn directly till the document is built again */
+    bool record;         /* a record's (lumilang_tree_compose.inc), found through its tree; the object is then the one its tree is drawn under */
     struct surf_s *next;
 } surf_t;
+
+/* What a surface's copy is drawn over: nothing where it covers its box itself (`own`), else the one plain colour under
+ * it (`base`); `found` false: neither, and it draws directly. */
+typedef struct {
+    bool found, own;
+    lv_color_t base;
+} surf_ground_t;
 static surf_t *s_surfs;
 static uint32_t s_refr;      /* refreshes started */
 static bool s_surf_filling;  /* a surface's copy is being drawn: it and what changes in it draw as ever */
@@ -297,8 +320,17 @@ static uint8_t s_n_fresh;
 static surf_t *surf_of(const lv_obj_t *o)
 {
     for (surf_t *s = s_surfs; s; s = s->next)
-        if (s->obj == o) return s;
+        if (s->obj == o && !s->record) return s;
     return NULL;
+}
+
+/* Something inside `surface` asked to be redrawn: its copy is stale. Not while a copy is drawn: what changes in it
+ * draws as ever. */
+static void surf_stale(surf_t *surface)
+{
+    if (s_surf_filling) return;
+    surface->dirty_at = s_refr;
+    if (surface->px) surface->px->ok = false;
 }
 
 /* `o` asked to be redrawn: every surface holding it is stale. */
@@ -308,26 +340,23 @@ static void cache_touch(const lv_obj_t *o)
     if (s_surf_filling) return;
     for (; o; o = lv_obj_get_parent(o)) {
         surf_t *s = surf_of(o);
-        if (s) {
-            s->dirty_at = s_refr;
-            if (s->px) s->px->ok = false;
-        }
+        if (s) surf_stale(s);
     }
 }
 
-/* `s`'s subtree drawn into its copy, over `base` unless it covers its box itself. */
+/* The surface's subtree drawn into its copy by `draw`, over the ground's colour unless it covers its box itself.
+ * False: the store has no room for the copy, and the surface is off. */
 /* @cost O(w x h + tasks) per fill; a cached layer's pixels (w <= 800, h <= 480) and its draw tasks */
-static bool surf_fill(surf_t *s, const lv_area_t *at, bool own, lv_color_t base)
+static bool surf_fill(surf_t *surface, const lv_area_t *at, const surf_ground_t *ground, void (*draw)(lv_layer_t *, lv_obj_t *))
 {
     uint32_t w = (uint32_t) lv_area_get_width(at), h = (uint32_t) lv_area_get_height(at);
-    if (!cache_px_get(&s->px, w, h)) {
-        cache_tell_room(s->obj, (size_t) lv_draw_buf_width_to_stride(w, LV_COLOR_FORMAT_RGB565) * h);
-        s->off = true;
+    if (!cache_px_get(&surface->px, w, h)) {
+        surface->off = true;
         return false;
     }
-    if (!own) cache_px_clear(s->px, base);
+    if (!ground->own) cache_px_clear(surface->px, ground->base);
     s_surf_filling = true;
-    cache_draw(s->px, at, s->obj, lv_obj_redraw, base);
+    cache_draw(surface->px, at, surface->obj, draw, ground->base);
     s_surf_filling = false;
     LUMILANG_COUNT(lumilang_cache_fills++);
     return true;
@@ -350,6 +379,35 @@ static bool surf_fresh(const cache_px_t *px, const lv_area_t *at, bool own, lv_c
            && px->buf.header.h == (uint32_t) lv_area_get_height(at) && (own || lv_color_eq(base, px->base));
 }
 
+/* `surface` drawn from its copy over `at`, the copy made by `draw` now if it is due. False: it draws directly; where
+ * that turned the surface off (no ground under it, no room for its copy), its owner tells why by name (surf_tell).
+ * One copy for an object's surface and a record's. */
+/* @cost O(w x h + tasks) per call; as surf_fill */
+static bool surf_show(lv_layer_t *layer, surf_t *surface, const lv_area_t *at, const surf_ground_t *ground,
+                      void (*draw)(lv_layer_t *, lv_obj_t *))
+{
+    if (!ground->found) {
+        surface->off = true;
+        cache_px_drop(&surface->px);
+        return false;
+    }
+    /* changed since the last refresh: drawn directly till it rests, so a moving subtree never pays for copies; the
+     * first draw draws it whole anyway */
+    bool stale = surface->px && surface->dirty_at + 1 >= s_refr;
+    if (!surf_fresh(surface->px, at, ground->own, ground->base) && (stale || !surf_fill(surface, at, ground, draw))) return false;
+    cache_blit(layer, surface->px, at);
+    LUMILANG_COUNT(lumilang_cache_blits++);
+    return true;
+}
+
+/* Why the surface surf_show() just turned off draws directly from now on, told once, by `name`. */
+static void surf_tell(const char *name, const surf_ground_t *ground, const lv_area_t *at)
+{
+    if (!ground->found) cache_tell_base(name);
+    else cache_tell_room(name, (size_t) lv_draw_buf_width_to_stride((uint32_t) lv_area_get_width(at), LV_COLOR_FORMAT_RGB565)
+                                           * (uint32_t) lv_area_get_height(at));
+}
+
 /* lv_obj_refr()'s question: `o` drawn from its copy, made now if it is due. */
 /* @cost O(depth x siblings + tasks) per redraw; as cache_base and surf_fill */
 static bool surf_redraw(lv_layer_t *layer, lv_obj_t *o)
@@ -360,19 +418,12 @@ static bool surf_redraw(lv_layer_t *layer, lv_obj_t *o)
     lv_obj_get_coords(o, &at);
     lv_area_t on = at;
     if (!line_area_clip(&on, &layer->_clip_area)) return false;   /* asked before LVGL clips: off this band */
-    lv_color_t base;
-    bool own;
-    if (!surf_ground(o, &at, &own, &base)) {
-        cache_tell_base(o);
-        s->off = true;
-        cache_px_drop(&s->px);
+    surf_ground_t ground;
+    ground.found = surf_ground(o, &at, &ground.own, &ground.base);
+    if (!surf_show(layer, s, &at, &ground, lv_obj_redraw)) {
+        if (s->off) surf_tell(cache_name(o), &ground, &at);
         return false;
     }
-    /* changed since the last refresh: drawn directly till it rests, so a moving subtree never pays for copies; the
-     * first draw draws it whole anyway */
-    if (!surf_fresh(s->px, &at, own, base) && ((s->px && s->dirty_at + 1 >= s_refr) || !surf_fill(s, &at, own, base))) return false;
-    cache_blit(layer, s->px, &at);
-    LUMILANG_COUNT(lumilang_cache_blits++);
     o->rendered = 1;   /* what lv_obj_redraw() would have marked */
     return true;
 }
@@ -596,14 +647,30 @@ static void bd_touch(const lv_obj_t *o, const lv_area_t *a)
     }
 }
 
+/* `object` asked to repaint `asked` (NULL: what it draws on): the surfaces holding it and the backdrops it lies under
+ * are stale. */
 /* @cost O(depth x surfs + backdrops x (depth + siblings)) per invalidation; as cache_touch and bd_touch */
+static void cache_repaint_in(const lv_obj_t *object, const lv_area_t *asked)
+{
+    if (s_surfs) cache_touch(object);
+    if (!s_bds || s_inval_owned) return;
+    lv_area_t all;
+    if (!asked) obj_draw_area(object, &all);
+    bd_touch(object, asked ? asked : &all);
+}
+
+/* @cost O(depth x surfs + backdrops x (depth + siblings)) per invalidation; as cache_repaint_in */
 static void cache_inval(const lv_obj_t *o)
 {
-    if (s_surfs) cache_touch(o);
-    if (!s_bds || s_inval_owned) return;
-    lv_area_t a;
-    obj_draw_area(o, &a);
-    bd_touch(o, &a);
+    cache_repaint_in(o, NULL);
+}
+
+/* A record drawn under `object` asked to repaint `asked`, which no lv_obj_invalidate() tells of: heard as an object's
+ * own request is (lumilang_tree_refresh.inc). */
+/* @cost O(depth x surfs + backdrops x (depth + siblings)) per repaint; as cache_repaint_in; bounded: nothing with no surface and no backdrop */
+static void cache_hear_repaint(const lv_obj_t *object, const lv_area_t *asked)
+{
+    if (s_cache_heard) cache_repaint_in(object, asked);
 }
 
 #endif
@@ -709,30 +776,40 @@ static void bd_sweep(void)
     surf_hooks();
 }
 
+/* A surface gone from the store, its copy with it. */
 /* @cost O(surfs) per delete; surfs = cached surfaces, a linked list */
-static void surf_deleted(lv_event_t *e)
+static void surf_free(surf_t *surface)
 {
-    surf_t *s = lv_event_get_user_data(e);
-    for (surf_t **p = &s_surfs; *p; p = &(*p)->next) {
-        if (*p == s) {
-            *p = s->next;
+    for (surf_t **link = &s_surfs; *link; link = &(*link)->next) {
+        if (*link == surface) {
+            *link = surface->next;
             break;
         }
     }
-    cache_px_drop(&s->px);
-    free(s);
+    cache_px_drop(&surface->px);
+    free(surface);
     surf_hooks();
+}
+
+/* @cost O(surfs) per delete; as surf_free */
+static void surf_deleted(lv_event_t *event) { surf_free(lv_event_get_user_data(event)); }
+
+/* One more surface in the store: the object's own, or with `record` that of a record drawn under it. NULL: no memory. */
+static surf_t *surf_new(lv_obj_t *object, bool record)
+{
+    surf_t *surface = lumilang_calloc(1, sizeof *surface);
+    if (!surface) return NULL;
+    *surface = (surf_t) { .obj = object, .dirty_at = s_refr, .record = record, .next = s_surfs };
+    s_surfs = surface;
+    surf_hooks();
+    return surface;
 }
 
 /* `o` and its subtree drawn from a copy from now on, best effort. */
 static void surf_add(lv_obj_t *o)
 {
-    surf_t *s = lumilang_calloc(1, sizeof *s);
-    if (!s) return;
-    *s = (surf_t) { .obj = o, .dirty_at = s_refr, .next = s_surfs };
-    s_surfs = s;
-    lv_obj_add_event_cb(o, surf_deleted, LV_EVENT_DELETE, s);
-    surf_hooks();
+    surf_t *surface = surf_new(o, false);
+    if (surface) lv_obj_add_event_cb(o, surf_deleted, LV_EVENT_DELETE, surface);
 }
 /* ---------------------------------------------------- kept masks --- */
 
@@ -1049,14 +1126,21 @@ static void scaled_drop(const void *data) { (void) data; }
 static size_t s_scaled_bytes;
 size_t lumilang_cache_debug_bytes(void) { return 0; }
 static void cache_touch(const lv_obj_t *o) { (void) o; }
+static void cache_hear_repaint(const lv_obj_t *object, const lv_area_t *asked) { (void) object; (void) asked; }
 #if LUMILANG_CACHE
 static void surf_add(lv_obj_t *o) { (void) o; }
 #else
-/* A `cache` this image cannot keep: told once a surface, where a copy with no room for it is told at its first draw. */
+/* A `cache` this image cannot keep: told once a surface, where a copy with no room for it is told at its first draw.
+ * By name: an object's id, or a record's (lumilang_tree_compose.inc). */
+static void cache_tell_none(const char *name)
+{
+    LUMILOG(W, 192, "cache: this image has no external RAM; '%s' is drawn directly", name);
+}
+
 static void surf_add(lv_obj_t *object)
 {
     const char *id = lumilang_obj_id(object);
-    LUMILOG(W, 192, "cache: this image has no external RAM; '%s' is drawn directly", id ? id : "(no id)");
+    cache_tell_none(id ? id : "(no id)");
 }
 #endif
 static void bd_want(lv_obj_t *o) { (void) o; }

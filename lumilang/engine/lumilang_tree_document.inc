@@ -83,6 +83,7 @@ static void tree_relayout(void)
         tree_island_lay();
         lv_obj_refresh_self_size(s_tree.host);
         percent_content_moved(s_tree.host);   /* a box above that hugs with shares is measured again, as for an object's text */
+        tree_copy_moved();   /* compose: every copy of the island is stale */
         lv_obj_invalidate(s_tree.host);
         return;
     }
@@ -90,10 +91,12 @@ static void tree_relayout(void)
     lv_area_t *was = lumilang_malloc(sizeof(lv_area_t) * s_tree.count);
     for (uint16_t at = 0; was && at < s_tree.count; at++) tree_area(&s_tree.n[at], &was[at]);
     tree_layout_all();
+    if (!was) tree_copy_moved();   /* compose: nothing to compare, every copy is stale */
     for (uint16_t at = 0; at < s_tree.count; at++) {
         lv_area_t now;
         tree_area(&s_tree.n[at], &now);
         if (was && !memcmp(&was[at], &now, sizeof now)) continue;
+        tree_copy_touch(at);   /* compose: the copies holding what moved are stale */
         int32_t reach = tree_shape_reach(at);   /* shapes: a line's caps or an arc's edge past its box */
         lv_area_increase(&now, reach, reach);
         if (was) {

@@ -66,6 +66,7 @@ static void tree_inv_add(const lv_area_t *area)
 /* @cost O(areas x areas) per call; as tree_inv_add */
 static void tree_inv(const lv_area_t *a)
 {
+    cache_hear_repaint(s_tree.root, a);   /* compose: the surfaces and backdrops the tree's object lies in */
     if (s_tree.refr_owned) tree_inv_add(a);
     else lv_inv_area(NULL, a);
 }
@@ -80,6 +81,7 @@ static void tree_invalidate(const tree_node_t *r, int32_t grow)
     tree_area(r, &a);
     grow += tlook_grow_of(r);
     lv_area_increase(&a, grow, grow);
+    tree_copy_touch((uint16_t) (r - s_tree.n));   /* compose: the copies holding it are stale */
     tree_inv(&a);
 }
 #else

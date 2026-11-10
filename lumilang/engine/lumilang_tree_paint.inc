@@ -254,6 +254,19 @@ static void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_area_t *box,
     else if (r->kind == TK_IMAGE && r->pic) tree_draw_image(layer, r, rc);
 }
 
+/* How far record `at` draws: its box grown by its press look, a slider's knob and a line's or an arc's edge, as its
+ * object's ext draw size has it. */
+/* @cost O(1) per call; bounded: as tree_shape_reach */
+static void tree_reach(uint16_t at, const lv_area_t *box, int32_t grow, lv_area_t *reach)
+{
+    const tree_node_t *record = &s_tree.n[at];
+    int32_t knob = record->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(record->w, record->h) / 2 : 0;
+    *reach = *box;
+    lv_area_increase(reach, grow, grow);
+    lv_area_increase(reach, knob, knob);
+    lv_area_increase(reach, tree_shape_reach(at), tree_shape_reach(at));   /* shapes: a line's or an arc's ext draw size */
+}
+
 /* A record and its subtree into `layer`, clipped: its fill (grown by its press look), what its kind draws, its
  * children, its scrollbar; a darken over all of it as LVGL's recolor layers it. */
 /* @cost O(nodes x tracks + shapes x pts x rows x w) per draw; nodes = the records whose box meets the clip, as tlook_darken_of; a hosted group as tree_draw_kind */
@@ -266,11 +279,10 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     tree_area(r, &box);
     rc = tree_recolor_under(rc, tlook_darken_of(r));
     int32_t grow = tlook_grow_of(r);
-    lv_area_t reach = box;
-    lv_area_increase(&reach, grow, grow);
-    if (r->kind == TK_SLIDER) lv_area_increase(&reach, LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) / 2, LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) / 2);
-    lv_area_increase(&reach, tree_shape_reach(at), tree_shape_reach(at));   /* shapes: a line's or an arc's ext draw size */
+    lv_area_t reach;
+    tree_reach(at, &box, grow, &reach);
     if (!lv_area_intersect(&here, &reach, clip)) return;
+    if (tree_copy_shown(layer, c, at, &box, &reach, &here, lv_color_to_32(rc.color, rc.opa))) return;   /* compose: a `cache` record from its copy */
     const lv_area_t clip_was = layer->_clip_area;
     layer->_clip_area = here;
     tree_draw_fill(layer, r, &box, grow, rc);

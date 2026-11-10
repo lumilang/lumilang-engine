@@ -214,11 +214,12 @@ static paint_t *paint_of(lv_obj_t *widget) { return event_user_data(widget, pain
 /* Whether the fill covers every pixel of its square box: then what lies under it never shows. A glow never does, so as
  * its own cached surface it is drawn over the one plain colour under it, or refused and named, never over nothing. */
 #if LUMILANG_CACHE_PART
+/* The fill alone, whatever box it is drawn in: an object's, or a record's (lumilang_tree_compose.inc). */
+static bool paint_covers(const paint_t *paint) { return paint->opacity >= LV_OPA_MAX && !paint->recipe.light.glow; }
+
 static bool paint_opaque(lv_obj_t *widget)
 {
-    const paint_t *paint = paint_of(widget);
-    return paint->opacity >= LV_OPA_MAX && !paint->recipe.light.glow && !lv_obj_get_style_radius(widget, LV_PART_MAIN)
-        && !lv_obj_get_ext_draw_size(widget);
+    return paint_covers(paint_of(widget)) && !lv_obj_get_style_radius(widget, LV_PART_MAIN) && !lv_obj_get_ext_draw_size(widget);
 }
 #endif
 

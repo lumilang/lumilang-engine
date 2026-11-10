@@ -63,6 +63,7 @@ static void tree_drop(tree_t *tree, bool unhook)
     free(s_tree.icons);
     free(s_tree.lay);
     tree_paint_free();   /* paint: the paint blocks and their fills */
+    tree_copy_free();   /* compose: the `cache` records' surfaces */
     if (s_tree.root) tree_unhook(tree, unhook);
     s_tree.n = NULL;
     s_tree.look = NULL;
@@ -394,7 +395,6 @@ static const char *tree_island_refusal_keys(ctx_t *c, lumiv_t node)
     if (lumiv_ok(P(c, node, LUMIK_SCROLL))) return "scroll";
     if (lumiv_is_true(P(c, node, LUMIK_WRAP))) return "wrap";
     if (lumiv_ok(P(c, node, LUMIK_EACH))) return "each";
-    if (lumiv_ok(P(c, node, LUMIK_CACHE))) return "cache";
     return NULL;
 }
 
