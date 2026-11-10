@@ -137,7 +137,7 @@ static void tree_on_move(ctx_t *c, int target, lv_point_t p)
 static void tree_on_release(ctx_t *c, int target, lv_point_t p)
 {
     tree_drag_end(s_tree.dragging ? LV_EVENT_PRESS_LOST : LV_EVENT_RELEASED);
-    if (s_tree.dragging) tree_scroll_lift();
+    if (s_tree.dragging && s_tree.scroller >= 0) tree_scroll_lift();   /* island: an ancestor object scrolled, no record did */
     tree_node_t *pressed = target >= 0 ? &s_tree.n[target] : NULL;
     if (!pressed || s_tree.dragging) return;
     if (pressed->kind == TK_SLIDER) {
