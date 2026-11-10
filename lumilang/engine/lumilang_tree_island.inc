@@ -224,22 +224,6 @@ static void tree_island_tint(lv_obj_t *host, bool repaint)
     tree_tint_below(root, color, repaint);   /* a draw repaints nothing: it is the repaint */
 }
 
-/* A label of the island that its parent's box cuts: the objects end it in "...", a record draws it whole. Counted once. */
-/* @cost O(nodes x len) per layout; nodes = the island's records, each label's text measured; bounded: the one reason is counted once per tree */
-static void tree_island_cut(void)
-{
-    if (s_tree.cut) return;
-    for (uint16_t at = 1; at < s_tree.count; at++) {
-        const tree_node_t *r = &s_tree.n[at], *parent = &s_tree.n[r->parent];
-        if (r->kind != TK_LABEL || !r->text || (r->flags & TF_HIDDEN) || (parent->flags & (TF_SCROLL_X | TF_SCROLL_Y))
-            || (tree_text_lines(r) != 1 && tree_wraps_at_box(r))) continue;
-        if (r->x + r->w <= parent->x + parent->w - parent->pad[1] && tree_text_size(r).x <= r->w) continue;
-        s_tree.cut = true;
-        tree_reason_once("host", "text-cut");
-        return;
-    }
-}
-
 /* What the island's records take from their host: the padding and gap its style computed, whether it hugs across its
  * flow (lv_flex places the tracks at the start then), and the text font and colour its children would inherit. */
 /* @cost O(nodes x tracks) per read; as tree_tint_children, run only when the host's text colour moved */
@@ -258,7 +242,7 @@ static void tree_island_read(lv_obj_t *host)
 }
 
 /* The island's records laid in the host's box as it is now. */
-/* @cost O(nodes x len) per layout; as tree_layout and tree_island_cut */
+/* @cost O(nodes x len) per layout; as tree_layout */
 static void tree_island_lay(void)
 {
     tree_node_t *root = &s_tree.n[0];
@@ -268,7 +252,6 @@ static void tree_island_lay(void)
     root->w = (int16_t) lv_area_get_width(&s_tree.host_at);
     root->h = (int16_t) lv_area_get_height(&s_tree.host_at);
     tree_layout_twice(false);
-    if (root->w > 0) tree_island_cut();
 }
 
 /* The host where its records were laid: a host an ancestor moved carries them along, one resized lays them again. */

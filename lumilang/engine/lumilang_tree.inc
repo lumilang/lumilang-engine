@@ -103,7 +103,6 @@ typedef struct tree_s {
     uint16_t n_icons, cap_icons;
     uint8_t entered;                   /* the entry points running on it; freed meanwhile, it goes when the last leaves */
     bool dead;
-    bool cut;                          /* an island's label its parent cuts was counted */
     lv_opa_t host_opa;                 /* an island's host's opacity with its ancestors', as it was drawn last; LVGL fades an object's own draws by it, records here */
     /* layout: */
     struct tree_lay *lay;              /* the layout blocks, by tree_node_t.lay - 1 */

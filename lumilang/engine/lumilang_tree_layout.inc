@@ -92,11 +92,24 @@ static int32_t tree_label_height(const tree_node_t *r)
     return lines ? LV_MIN(size.y, lines * line) : size.y;
 }
 
+/* A label's width, text_self_size(): its text's on one line; one as wide as its text with a maximum stated wraps at
+ * that maximum, padding and all, and is as wide as its widest line. */
+/* @cost O(bytes + depth) per call; as tree_text_size */
+static int32_t tree_label_width(const tree_node_t *r)
+{
+    if (!tree_text_hugs(r) || r->max_w == INT16_MAX) return tree_text_size(r).x;
+    lv_text_attributes_t attributes;
+    tree_label_attributes(r, &attributes, r->max_w);
+    lv_point_t size;
+    lv_text_get_size_attributes(&size, r->text, tree_font(r), &attributes);
+    return size.x;
+}
+
 /* @cost O(bytes + depth) per call; as tree_text_size */
 static int32_t tree_text_extent(const tree_node_t *r, bool horizontal)
 {
     if (!r->text || (r->kind != TK_LABEL && r->kind != TK_BUTTON)) return 0;
-    if (r->kind == TK_LABEL && !horizontal) return tree_label_height(r);
+    if (r->kind == TK_LABEL) return horizontal ? tree_label_width(r) : tree_label_height(r);
     lv_point_t size = tree_text_size(r);
     return horizontal ? size.x : size.y;
 }
@@ -293,11 +306,36 @@ static bool tree_first_height_stays(bool floored)
     return false;
 }
 
+/* A grid child's span, held to the grid's columns; 1 for a record with no cell read. */
+static int tree_span(const tree_node_t *q, int columns)
+{
+    int span = q->lay ? s_tree.lay[q->lay - 1].cell & 15 : 1;
+    return tree_clamp(1, span, columns);
+}
+
+/* A grid of shared rows, more than one, that is as high as its content: lv_grid shares out the height the grid has,
+ * and that height is its content's, so the objects stay at their first layout's, the tallest child's, split over the
+ * rows. Records measure content rows, so a tree with such a grid stays on objects. A hidden child counts: it can show. */
+/* @cost O(nodes x depth) per build; nodes = the entered tree's records, each grid as tree_hugs; bounded: the children of all the grids together are the records, each placed once */
+static bool tree_rows_share_content(void)
+{
+    for (uint16_t at = 0; at < s_tree.count; at++) {
+        const tree_node_t *r = &s_tree.n[at];
+        if (!tree_grid(r) || (tree_lay(r)->flags & TL_ROWS_CONTENT) || !tree_hugs(r, false)) continue;
+        int columns = tree_lay(r)->columns, row = 0, column = 0, placed_row = 0, placed_column = 0;
+        for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next)
+            grid_place(&row, &column, tree_span(&s_tree.n[k], columns), columns, &placed_row, &placed_column);
+        if (placed_row > 0) return true;
+    }
+    return false;
+}
+
 /* Why the entered tree's layout stays with the objects, by the reason's name; NULL: the records lay it out. */
-/* @cost O(nodes x children x depth + nodes x depth x depth) per build; as tree_share_widens and tree_first_height_stays */
+/* @cost O(nodes x children x depth + nodes x depth x depth) per build; as tree_share_widens, tree_first_height_stays and tree_rows_share_content */
 static const char *tree_layout_kept(bool floored)
 {
     if (tree_share_widens()) return "share-in-stretch";
+    if (tree_rows_share_content()) return "rows-in-hug";
     return tree_first_height_stays(floored) ? "lines-in-stretch" : NULL;
 }
 
@@ -342,13 +380,6 @@ static int32_t tree_tracks_span(const int32_t *size, int first, int span, int32_
 }
 /* @cost O(tracks) per call; as tree_tracks_span */
 static int32_t tree_track_start(const int32_t *size, int index, int32_t gap) { return tree_tracks_span(size, 0, index, gap) + (index ? gap : 0); }
-
-/* A grid child's span, held to the grid's columns; 1 for a record with no cell read. */
-static int tree_span(const tree_node_t *q, int columns)
-{
-    int span = q->lay ? s_tree.lay[q->lay - 1].cell & 15 : 1;
-    return tree_clamp(1, span, columns);
-}
 
 /* A grid's rows: every shown child given its cell in turn by grid_place(), as the objects' build gives it; content
  * rows as high as their tallest child, FR rows sharing `room`. With `room` < 0 the grid is being measured: content
