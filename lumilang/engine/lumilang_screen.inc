@@ -267,8 +267,8 @@ static uint8_t s_nav;
 
 void lumilang_set_nav(const char *mode)
 {
-    for (uint8_t i = 0; mode && i < sizeof NAV_MODES / sizeof *NAV_MODES; i++)
-        if (!strcmp(mode, NAV_MODES[i])) s_nav = i;
+    int index = LUMILANG_NAME_INDEX(NAV_MODES, mode);
+    if (index >= 0) s_nav = (uint8_t) index;
 }
 
 const char *lumilang_nav(void)

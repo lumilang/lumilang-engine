@@ -25,6 +25,12 @@ static inline uint32_t lumim_fnv(uint32_t h, const void *p, size_t n)
     return h;
 }
 
+/* The one name-to-index lookup: the row of `count` rows, `stride` bytes apart, whose leading name is `name`, or -1
+ * (also for no `name`). A row is a `const char *` or a struct whose first member is one: the theme's tokens, modes, curves,
+ * sides, palettes, the screen's nav modes. */
+int lumilang_name_index(const void *rows, size_t stride, size_t count, const char *name);   /* one copy, in theme/lumilang_theme.c */
+#define LUMILANG_NAME_INDEX(table, name) lumilang_name_index((table), sizeof *(table), sizeof(table) / sizeof *(table), (name))
+
 #define LUMILANG_FNV64_BASIS 14695981039346656037ULL   /* FNV-1a 64's standard offset basis (0xCBF29CE484222325) */
 
 /* FNV-1a, 64 bits, over `n` bytes from `h`: a document's identity (lumilang.c's fingerprint, the plug_doc.c reader that
