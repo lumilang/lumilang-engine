@@ -222,12 +222,13 @@ static focus_stop_t stop_toward(focus_stop_t f, lumilang_key_role_t r)
  * A record's scrollers move at once. @cost O(depth x areas x areas) per move; depth <= LUMILANG_MAX_DEPTH, as tree_focus_show */
 static void focus_show(focus_stop_t stop)
 {
+    lv_anim_enable_t anim = s_focus_anim ? LV_ANIM_ON : LV_ANIM_OFF;
     if (!stop.obj) {
         tree_focus_show(stop);
+        if (stop.tree->host) lv_obj_scroll_to_view_recursive(stop.tree->host, anim);   /* an island: the object scrollers above it */
         return;
     }
     lv_obj_t *focused_obj = stop.obj;
-    lv_anim_enable_t anim = s_focus_anim ? LV_ANIM_ON : LV_ANIM_OFF;
     list_resync_hold();                             /* LVGL's scroll reads `focused` after each level @req UI-100 */
     lv_obj_scroll_to_view_recursive(focused_obj, anim);
     lv_obj_t *row = focused_obj, *a;
