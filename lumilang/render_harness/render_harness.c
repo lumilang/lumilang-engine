@@ -77,7 +77,7 @@ static void pointer_open(void);
 static void *s_buf, *s_buf2;
 static bool s_partial;      /* --partial: the board's two 40-line bands (panel_display.c DRAW_BUFFER_LINES), not one full buffer */
 static int s_band = 40;     /* --band LINES: partial, with bands this tall */
-static bool s_fps;          /* --fps: the panel's FPS chart on LVGL's system layer, over whatever the document draws */
+static bool s_fps;          /* --fps: the panel's FPS overlay setting; on this branch it draws nothing */
 static bool s_direct;       /* --direct: one whole-frame buffer drawn into in place and flushed area by area, the QEMU bench board's mode */
 
 /* A direct display's flush: the area's rows lie in the whole frame at `px`. */

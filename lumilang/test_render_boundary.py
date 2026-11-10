@@ -533,11 +533,6 @@ ALLOW = {
     # rather than by rendering a document of its own.
     "panel/main/navbar.c": (MIGRATE,
         "the navigation bar draws itself in LVGL rather than in lumilang (UI-6)"),
-    "panel/main/fps_overlay.c": (MIGRATE,
-        "the debug FPS chart counts the display's refreshes and draws an "
-        "lv_chart directly (UI-33) - LumiLang has no chart node kind, and this "
-        "is a debug overlay rather than something a document renders, the "
-        "same class as navbar.c one line up"),
 
     # Boot and the control channel.
     "panel/main/main.c": (MIGRATE,
@@ -632,7 +627,7 @@ ALLOW = {
 # cannot move until the work is finished says nothing about whether the work is
 # happening. Names per file, summed rather than unioned, so one file dropping a
 # name another still uses reads as the progress it is.
-EXPECTED_MIGRATE = 19
+EXPECTED_MIGRATE = 18
 EXPECTED_DELETE = 1
 
 INCLUDE = re.compile(r'^\s*#\s*include\s+[<"]([^>"]+)[>"]', re.M)
