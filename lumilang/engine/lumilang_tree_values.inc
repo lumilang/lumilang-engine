@@ -19,7 +19,8 @@ static int tree_action_miss(int verb, lumiv_t action)
 {
     bool tapped = verb == LUMIK_TAP || verb == LUMIK_HOLD, dragged = verb == LUMIK_DRAG_END || verb == LUMIK_THRESHOLD;
     if (!tapped && !dragged) return 0;
-    if (lumiv_is_str(action)) return -1;
+    action = lumiv_val(action);   /* a param's value, as lumiv_get() hands it to the press */
+    if (!lumiv_ok(action) || lumiv_is_str(action)) return -1;
     if (!lumiv_is_obj(action)) return 0;
     LUMIV_FOREACH(member, action) {
         int key = lumiv_key(member);

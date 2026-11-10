@@ -501,6 +501,8 @@ static void tree_cover_key(tree_cover_t *cover, lumiv_t member, int kind, int wh
     const tree_cover_key_t *row = tree_cover_row(key, kind);
     const char *name = lumilang_key_name(key);
     char detail[12];
+    member = lumiv_val(member);   /* values: a param reads as its value, as lumiv_get() hands it to both builds */
+    if (!lumiv_ok(member)) return;
     if (!row || !(row->where & where)) { tree_cover_miss(cover, what, name, NULL); return; }
     if (!(row->kinds & TCK(kind))) {
         snprintf(detail, sizeof detail, "@%s", TREE_KIND[kind].name);
