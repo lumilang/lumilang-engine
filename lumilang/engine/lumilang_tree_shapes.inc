@@ -280,13 +280,10 @@ static bool tree_add_child(ctx_t *c, lumiv_t child, uint16_t at, int kind, uint1
 /* @cost O(count x nodes x classes x items x keys) per repeat; count <= 255 (LUMILANG_REPEAT_MAX_COUNT), as tree_add_child */
 static bool tree_add_repeat(ctx_t *c, lumiv_t rep, uint16_t at, int kind, uint16_t *last)
 {
-    uint16_t scope_at = LUMIS_INDEX(rep.s), copy = lumis_copy(c->scopes, rep.h, scope_at, 0);
-    if (copy) {
-        for (int32_t index = 0; copy; copy = lumis_copy(c->scopes, rep.h, scope_at, ++index)) {
-            lumiv_t kids = lumiv_get_out(rep, LUMIK_CHILDREN);
-            kids.s = (uint16_t) (copy | (rep.s & LUMIS_BARE));
+    lumiv_t kids = repeat_copy_children(c, rep, 0);
+    if (lumiv_ok(kids)) {
+        for (int32_t index = 0; lumiv_ok(kids); kids = repeat_copy_children(c, rep, ++index))
             LEVEL_FOREACH(child, kids) if (!tree_add_child(c, child, at, kind, last)) return false;
-        }
         return true;
     }
     repeat_walk_t walk;

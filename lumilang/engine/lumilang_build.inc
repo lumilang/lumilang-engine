@@ -264,13 +264,23 @@ static __attribute__((noinline)) void build_repeat(ctx_t *c, lv_obj_t *o, lumiv_
 /* A repeat of instances, built as the copies it unrolls into, each in its
  * own scope; false when `rep` is not one. @req UI-58 */
 /* @cost O(copies x scopes) per build; copies = a repeat's instances, scopes <= 2047 (lumis_copy searches linearly) */
+/* The children of repeat `rep`'s copy number `index` (lumis_copy()), read in that copy's scope; none past the last copy,
+ * and for a repeat that is not one of instances. */
+/* @cost O(scopes) per call; scopes <= 2047 (lumis_copy searches linearly) */
+static lumiv_t repeat_copy_children(const ctx_t *c, lumiv_t rep, int32_t index)
+{
+    uint16_t copy = lumis_copy(c->scopes, rep.h, LUMIS_INDEX(rep.s), index);
+    if (!copy) return lumiv_none();
+    lumiv_t kids = lumiv_get_out(rep, LUMIK_CHILDREN);
+    kids.s = (uint16_t) (copy | (rep.s & LUMIS_BARE));
+    return kids;
+}
+
 static __attribute__((noinline)) bool build_copies(ctx_t *c, lv_obj_t *o, lumiv_t rep, flow_t flow)
 {
-    uint16_t at = LUMIS_INDEX(rep.s), copy = lumis_copy(c->scopes, rep.h, at, 0);
-    if (!copy) return false;
-    for (int32_t i = 0; copy; copy = lumis_copy(c->scopes, rep.h, at, ++i)) {
-        lumiv_t kids = lumiv_get_out(rep, LUMIK_CHILDREN);
-        kids.s = (uint16_t) (copy | (rep.s & LUMIS_BARE));
+    lumiv_t kids = repeat_copy_children(c, rep, 0);
+    if (!lumiv_ok(kids)) return false;
+    for (int32_t i = 0; lumiv_ok(kids); kids = repeat_copy_children(c, rep, ++i)) {
         LEVEL_FOREACH(k, kids) {
             lv_obj_t *k_obj = build(c, o, k, flow);
             if (flow == FLOW_CENTER && k_obj) lv_obj_center(k_obj);
