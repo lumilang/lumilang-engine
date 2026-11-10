@@ -69,28 +69,6 @@ static void tree_draw_ring_band(lv_layer_t *layer, uint16_t at, const lv_area_t 
 
 /* tree_ctx() for the entered tree's own document: the one being built is not held yet (focus_end runs before it is
  * adopted), and reads its scopes from the build. */
-static ctx_t tree_focus_ctx(void)
-{
-    const luminode_doc_t *doc = s_tree.doc;
-    bool held = doc == s_doc_owned;
-    return (ctx_t) { .doc = doc, .scopes = held ? s_scopes_owned : s_scopes_building, .styles = lumiv_get(lumiv_of(doc, luminode_root(doc)), LUMIK_CLASSES),
-                     .state = held && s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none(), .rep = &s_tree_rep };
-}
-
-/* Record `at`'s id as the objects carry theirs (id_text: an instance's prefix composed), in `out`. */
-static const char *tree_record_id(uint16_t at, char *out, size_t cap)
-{
-    const tree_node_t *r = &s_tree.n[at];
-    ctx_t c = tree_focus_ctx();
-    c.fs = LUMIS_INDEX(r->scope);
-    lumiv_t id = P(&c, lumiv_at_scope(c.doc, r->node, r->scope), LUMIK_ID);
-    unsigned length = 0;
-    char composed[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
-    const char *given = lumiv_is_str(id) ? id_text(&c, id, NULL, composed, sizeof composed, &length) : "";
-    snprintf(out, cap, "%.*s", (int) length, given);
-    return out;
-}
-
 /* Whether a record is a keypad stop, as focus_join() makes an object one: a tap or a hold it sets, a slider bound with no
  * value (control_bound), a slider with `on.change`. */
 /* @cost O(classes) per record; as P */
@@ -176,11 +154,12 @@ static int tree_focus_path(focus_stop_t stop, uint16_t *out, int room)
 
 static void tree_focus_coords(focus_stop_t stop, lv_area_t *area) { tree_area(&stop.tree->n[stop.record], area); }
 
-/* @cost O(classes) per call; as tree_record_id */
+/* @cost O(bytes) per call; as tree_node_id */
 static const char *tree_focus_id(focus_stop_t stop, char *out, size_t cap)
 {
     tree_t *was = tree_enter(stop.tree);
-    tree_record_id(stop.record, out, cap);
+    ctx_t c = tree_ctx();
+    tree_node_id(&c, &s_tree.n[stop.record], out, cap);
     tree_leave(was);
     return out;
 }
@@ -241,7 +220,7 @@ static void tree_focus_screen(lv_obj_t *screen)
 static void tree_focus_act(focus_stop_t stop)
 {
     tree_t *was = tree_enter(stop.tree);
-    ctx_t c = tree_focus_ctx();
+    ctx_t c = tree_ctx();
     const tree_node_t *r = &s_tree.n[stop.record];
     bool fires = (r->flags & TF_TAP) && !(r->state & TST_DISABLED);
     tree_pressed((int16_t) stop.record);
@@ -350,7 +329,7 @@ static void tree_focus_edited(focus_stop_t stop, bool on) { tree_focus_state(sto
 static void tree_focus_commit(focus_stop_t stop)
 {
     tree_t *was = tree_enter(stop.tree);
-    ctx_t c = tree_focus_ctx();
+    ctx_t c = tree_ctx();
     const tree_node_t *r = &s_tree.n[stop.record];
     const tree_reading_t *reading = tree_reading_of(stop.record);
     if (reading) bind_write(lumiv_get(lumiv_at_scope(c.doc, r->node, r->scope), LUMIK_BIND), reading->value, reading->shift);

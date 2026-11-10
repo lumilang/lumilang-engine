@@ -45,7 +45,7 @@ static bool tree_action_fires(lumiv_t action) { return lumiv_ok(action) && tree_
 static const char *tree_node_id(ctx_t *context, const tree_node_t *record, char *out, size_t capacity)
 {
     scope_read_in(context, record->scope);
-    const char *given = node_id_of(context, lumiv_at_scope(s_doc_owned, record->node, record->scope));
+    const char *given = node_id_of(context, lumiv_at_scope(context->doc, record->node, record->scope));
     snprintf(out, capacity, "%s", given ? given : "");
     return out;
 }
