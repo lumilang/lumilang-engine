@@ -45,8 +45,6 @@ static bool s_trig_known;   /* s_trig_doc names the document the memory is for *
 static bool s_trig_fresh;   /* the document's first build: nothing changed yet */
 static bool s_trig_building;
 
-static void trig_tick_cb(lv_timer_t *t);
-static void trig_frame_cb(lv_event_t *e);
 /* lumilang_look.inc's, on the same clock. */
 static bool look_draw(uint32_t now);
 static bool look_any(void);
@@ -183,34 +181,6 @@ static int trig_apply(trig_slot_t *s, trig_mem_t *m, uint32_t now)
     return how;
 }
 
-/* A display created where a deleted one was would otherwise pass as already hooked. @req WEB-10 */
-static void trig_disp_gone_cb(lv_event_t *e)
-{
-    s_trig_disp = lv_event_get_target(e) == s_trig_disp ? NULL : s_trig_disp;
-}
-
-static void trig_run(void)
-{
-    lv_display_t *d = lv_display_get_default();
-    if (d && d != s_trig_disp) {
-        lv_display_add_event_cb(d, trig_frame_cb, LV_EVENT_REFR_START, NULL);
-        lv_display_add_event_cb(d, trig_disp_gone_cb, LV_EVENT_DELETE, NULL);
-        s_trig_disp = d;
-    }
-    if (!s_trig_timer) s_trig_timer = lv_timer_create(trig_tick_cb, LV_DEF_REFR_PERIOD, NULL);
-    else lv_timer_resume(s_trig_timer);
-}
-
-/* A swap starting now. Outside a build it is drawn now, so a finger sees its first frame; inside one the first frame draws it, once the styles are on. */
-/* @cost O(looks + slots) per swap start; as trig_apply */
-static void trig_start(trig_slot_t *s, trig_mem_t *m, uint32_t now)
-{
-    m->phase = TM_PLAY;
-    m->t0 = now;
-    if (!s_trig_building) trig_apply(s, m, now);
-    trig_run();
-}
-
 /* Every swap and every look at `now`; whether any still moves. */
 /* @cost O(slots x looks + slots x slots + moving x entries x tracks x node_sets) per frame; slots = s_n_trig, a slot per running swap, the last term as look_draw */
 static bool trig_draw(uint32_t now)
@@ -237,6 +207,34 @@ static void trig_frame_cb(lv_event_t *e)
     (void) e;
     if ((s_n_trig || look_any()) && !s_trig_building) trig_draw(lv_tick_get());
     if (!s_trig_building) look_layer_guard();   /* after the frame's looks are written, before LVGL allocates their layers */
+}
+
+/* A display created where a deleted one was would otherwise pass as already hooked. @req WEB-10 */
+static void trig_disp_gone_cb(lv_event_t *e)
+{
+    s_trig_disp = lv_event_get_target(e) == s_trig_disp ? NULL : s_trig_disp;
+}
+
+static void trig_run(void)
+{
+    lv_display_t *d = lv_display_get_default();
+    if (d && d != s_trig_disp) {
+        lv_display_add_event_cb(d, trig_frame_cb, LV_EVENT_REFR_START, NULL);
+        lv_display_add_event_cb(d, trig_disp_gone_cb, LV_EVENT_DELETE, NULL);
+        s_trig_disp = d;
+    }
+    if (!s_trig_timer) s_trig_timer = lv_timer_create(trig_tick_cb, LV_DEF_REFR_PERIOD, NULL);
+    else lv_timer_resume(s_trig_timer);
+}
+
+/* A swap starting now. Outside a build it is drawn now, so a finger sees its first frame; inside one the first frame draws it, once the styles are on. */
+/* @cost O(looks + slots) per swap start; as trig_apply */
+static void trig_start(trig_slot_t *s, trig_mem_t *m, uint32_t now)
+{
+    m->phase = TM_PLAY;
+    m->t0 = now;
+    if (!s_trig_building) trig_apply(s, m, now);
+    trig_run();
 }
 
 /* A slot for this object and memory entry; the table grows by doubling, so a page with one swap holds two. */

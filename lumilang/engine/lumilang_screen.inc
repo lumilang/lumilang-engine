@@ -132,9 +132,9 @@ static void keep_one(lv_obj_t *o, uint32_t key)
     if (!x && !y && lv_obj_get_scroll_bottom(o) <= 0 && lv_obj_get_scroll_right(o) <= 0) return;
     scroll_pos_t *k = &s_keep[s_n_keep++];
     *k = (scroll_pos_t) { .box = key, .idx = -1, .x = x, .y = y };
-    const lumilang_virt_state_t *vt = event_user_data(o, virt_scroll_cb);
-    if (vt) {
-        if (vt->measured && vt->pub.items > 0) keep_virt(vt, k);
+    const lumilang_virt_state_t *list = virtual_list_state(o);
+    if (list) {
+        if (list->measured && list->pub.items > 0) keep_virt(list, k);
         return;
     }
     uint32_t at = 0;
@@ -170,8 +170,8 @@ static bool list_anchor_px(const lumilang_virt_state_t *list, const scroll_pos_t
 /* @cost O(children + items x keys) per scroller; items = the list's, keys as virt_key_at */
 static bool anchor_px(lv_obj_t *o, const scroll_pos_t *k, bool x, int32_t *px)
 {
-    const lumilang_virt_state_t *vt = event_user_data(o, virt_scroll_cb);
-    if (vt) return list_anchor_px(vt, k, px);
+    const lumilang_virt_state_t *list = virtual_list_state(o);
+    if (list) return list_anchor_px(list, k, px);
     lv_area_t view, a;
     lv_obj_get_content_coords(o, &view);
     uint32_t n = lv_obj_get_child_count(o);

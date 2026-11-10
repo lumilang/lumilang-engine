@@ -95,21 +95,6 @@ static void virt_free_cb(lv_event_t *e)
     free(lv_event_get_user_data(e));
 }
 
-/* See on_tap: the pointer is the tag. */
-static void virt_scroll_cb(lv_event_t *e);
-
-const lumilang_virt_t *lumilang_node_virt(lv_obj_t *obj)
-{
-    lumilang_virt_state_t *vt = event_user_data(obj, virt_scroll_cb);
-    return vt ? &vt->pub : NULL;
-}
-
-lv_obj_t *lumilang_node_template(lv_obj_t *obj)
-{
-    lumilang_virt_state_t *vt = event_user_data(obj, virt_scroll_cb);
-    return vt ? vt->tmpl_root : NULL;
-}
-
 /* The item's logical index in the DELETE callback's user data - one word, no
  * allocation, freed with the object. Never on a template node. */
 static void virt_item_cb(lv_event_t *e) { (void) e; }
@@ -433,6 +418,24 @@ static void virt_scroll_cb(lv_event_t *e)
     virt_resync(o, vt);
 }
 
+/* A virtualised list's state, NULL for any other object: the scroll callback is the tag (see on_tap). */
+static lumilang_virt_state_t *virtual_list_state(lv_obj_t *list)
+{
+    return event_user_data(list, virt_scroll_cb);
+}
+
+const lumilang_virt_t *lumilang_node_virt(lv_obj_t *obj)
+{
+    lumilang_virt_state_t *state = virtual_list_state(obj);
+    return state ? &state->pub : NULL;
+}
+
+lv_obj_t *lumilang_node_template(lv_obj_t *obj)
+{
+    lumilang_virt_state_t *state = virtual_list_state(obj);
+    return state ? state->tmpl_root : NULL;
+}
+
 static void list_resync_hold(void) { s_held_lists.held = true; }
 
 /* Innermost first, as the scroll reached them: a list's rebuild deletes the lists inside it, never one outside. */
@@ -444,7 +447,7 @@ static void list_resync_release(void)
     memcpy(lists, s_held_lists.lists, sizeof lists);
     s_held_lists.held = false;
     s_held_lists.count = 0;
-    for (int slot = 0; slot < count; slot++) virt_resync(lists[slot], event_user_data(lists[slot], virt_scroll_cb));
+    for (int slot = 0; slot < count; slot++) virt_resync(lists[slot], virtual_list_state(lists[slot]));
 }
 
 /* Whether value text `src` reads its item's fields alone (`.key`), no state key, no clock: a row's own. @req FMT-29 */
@@ -523,7 +526,7 @@ static __attribute__((noinline)) bool list_place_record(ctx_t *context, lv_obj_t
 /* The array `list`'s rows were built from, virtualised or in place; NULL for any other object. */
 static lumiv_t *list_items(lv_obj_t *list)
 {
-    lumilang_virt_state_t *view = event_user_data(list, virt_scroll_cb);
+    lumilang_virt_state_t *view = virtual_list_state(list);
     if (view) return &view->arr;
     list_place_t *place = event_user_data(list, list_place_tag);
     return place ? &place->items : NULL;
@@ -562,7 +565,7 @@ static void list_place_rows(lv_obj_t *list, const list_place_t *place, lumiv_t s
 /* @cost O(rows x nodes x (cls x keys + pts x count x instr)) per list; as list_place_rows and virt_rebuild, after one luminode_same_value over the array; bounded: rows <= the list's cap or window (each.limit, 16 by default), only when its array moved */
 static void list_restate(lv_obj_t *list, lumiv_t array, lumiv_t state, const bool active[N_CLASSES], int *moved)
 {
-    lumilang_virt_state_t *view = event_user_data(list, virt_scroll_cb);
+    lumilang_virt_state_t *view = virtual_list_state(list);
     lumiv_t *items = list_items(list);
     if (!items) return;
     bool same = luminode_same_value(items->d, items->h, array.d, array.h);
