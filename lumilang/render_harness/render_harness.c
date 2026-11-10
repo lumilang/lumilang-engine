@@ -789,6 +789,19 @@ static void warn_unbindable_paint_keys(const char *json)
     }
 }
 
+/* POC: --first's document loaded and drawn on the display --doc is about to replace it on; the time it ends at. */
+static int64_t first_document(lumilang_report_t *report, int64_t now)
+{
+    if (!s_first_doc || lumilang_load(s_first_doc, s_state_json, report) != ESP_OK) return now;
+    return pump_ms(now, 200);
+}
+
+/* POC: --tree's @@TREE line. */
+static void tree_report(void)
+{
+    if (s_tree_report) lumilang_tree_report_debug(stderr);
+}
+
 static bool render_document(const char *doc_json, int w, int h, int dpi,
                             const char *shape, const char *display,
                             const char *assets_dir, const char *out_path,
@@ -809,7 +822,7 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
     int64_t now = 0;
     if (s_events) lumilang_on_event(event_print);
     counters_start();
-    if (s_first_doc && lumilang_load(s_first_doc, s_state_json, &rep) == ESP_OK) now = pump_ms(now, 200);   /* POC */
+    now = first_document(&rep, now);
     esp_err_t result = load_document(doc_json, &rep, &now);
     if (result != ESP_OK) {
         fprintf(stderr, "render_harness: lumilang_load: %s\n", esp_err_to_name(result));
@@ -827,7 +840,7 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
     pump_ms(touch_all(press_and_release(now)), s_tick_ms);
     lv_refr_now(s_disp);
     if (s_builds) fprintf(stderr, "@@BUILDS %d\n", lumilang_builds_debug());
-    if (s_tree_report) lumilang_tree_report_debug(stderr);
+    tree_report();
     if (s_split) split_report();
     if (s_looks) looks_report(frames0, visits0);
     counters_report(rep.nodes);
@@ -1375,6 +1388,20 @@ static int parse_arg_theme(const char *a, int i, int argc, char **argv)
     return i + 1;
 }
 
+/* POC: --first DOCUMENT and --tree MODE. */
+static int parse_arg_tree(const char *a, int i, int argc, char **argv)
+{
+    if (i + 1 >= argc) return -1;
+    if (!strcmp(a, "--first")) {
+        FILE *file = fopen(argv[i + 1], "rb");
+        s_first_doc = file ? slurp_file(file) : NULL;
+    } else if (!strcmp(a, "--tree")) {
+        s_tree_report = true;
+        lumilang_tree_mode_debug(atoi(argv[i + 1]));
+    } else return -1;
+    return i + 1;
+}
+
 /* @req UI-66 */
 static int parse_arg_touch(const char *a, int i, int argc, char **argv)
 {
@@ -1383,8 +1410,6 @@ static int parse_arg_touch(const char *a, int i, int argc, char **argv)
     if (!strcmp(a, "--band") && i + 1 < argc)    { s_partial = true; s_band = atoi(argv[i + 1]) > 0 ? atoi(argv[i + 1]) : 1; return i + 1; }
     if (!strcmp(a, "--looks"))                   { s_looks = true; return i; }
     if (!strcmp(a, "--counters"))                { s_counters = true; return i; }
-    if (!strcmp(a, "--first") && i + 1 < argc)   { FILE *file = fopen(argv[i + 1], "rb"); s_first_doc = file ? slurp_file(file) : NULL; return i + 1; }
-    if (!strcmp(a, "--tree") && i + 1 < argc)    { s_tree_report = true; lumilang_tree_mode_debug(atoi(argv[i + 1])); return i + 1; }
     if (!strcmp(a, "--scale-text"))              { s_scale_text = true; return i; }
     if (!strcmp(a, "--events"))                  { s_events = true; return i; }
     if (!strcmp(a, "--epoch") && i + 1 < argc)   { s_epoch_ms = (uint32_t) strtoul(argv[i + 1], NULL, 0); return i + 1; }
@@ -1398,7 +1423,7 @@ static int parse_arg_touch(const char *a, int i, int argc, char **argv)
             return i + 1;
         }
     }
-    return -1;
+    return parse_arg_tree(a, i, argc, argv);   /* POC */
 }
 
 /* @req MEA-4 */

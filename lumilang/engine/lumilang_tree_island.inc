@@ -353,19 +353,10 @@ static int32_t tree_island_content(bool horizontal)
     return LV_MAX(content, 0);
 }
 
-/* An island's host: gone, measured, restyled, resized, drawn, hit and pressed. */
-/* @cost O(nodes x tracks + nodes x depth + trees) per event; as tree_draw, tree_hit, tree_press_cb, tree_island_lay and tree_drop; bounded: a press walks its own record's verbs and looks, held by the input section's limits */
-static void tree_host_cb(lv_event_t *e)
+/* The host measured, restyled or resized: what the island measures and lays out again. False: `code` is none of them. */
+/* @cost O(nodes x tracks) per event; as tree_island_content and tree_island_lay */
+static bool tree_host_sized(lv_event_t *e, lv_event_code_t code, lv_obj_t *host)
 {
-    tree_t *tree = lv_event_get_user_data(e);
-    lv_event_code_t code = lv_event_get_code(e);
-    if (code == LV_EVENT_DELETE) {
-        tree_drop(tree, false);
-        return;
-    }
-    if (tree->dead || !tree->n) return;
-    lv_obj_t *host = tree->host;
-    tree_t *was = tree_enter(tree);
     if (code == LV_EVENT_GET_SELF_SIZE) {
         lv_point_t *size = lv_event_get_param(e);
         size->x = LV_MAX(size->x, tree_island_content(true));
@@ -377,8 +368,15 @@ static void tree_host_cb(lv_event_t *e)
     } else if (code == LV_EVENT_SIZE_CHANGED) {
         tree_island_read(host);
         tree_island_lay();
-    } else if (!tree_live(tree)) {
-    } else if (code == LV_EVENT_DRAW_MAIN_END) {
+    } else return false;
+    return true;
+}
+
+/* The host drawn, hit and pressed, while its tree's entry points may run. */
+/* @cost O(nodes x tracks + nodes x depth) per event; as tree_draw, tree_hit and tree_press_cb; bounded: a press walks its own record's verbs and looks, held by the input section's limits */
+static void tree_host_shown(lv_event_t *e, lv_event_code_t code, lv_obj_t *host)
+{
+    if (code == LV_EVENT_DRAW_MAIN_END) {
         tree_island_sync();
         tree_island_tint(host, false);
         lv_layer_t *layer = lv_event_get_layer(e);
@@ -396,20 +394,48 @@ static void tree_host_cb(lv_event_t *e)
         if (code == LV_EVENT_RELEASED && lv_indev_get_scroll_obj(lv_indev_active())) s_tree.dragging = true;   /* an ancestor scrolled: no tap */
         tree_press_cb(e);
     }
+}
+
+/* An island's host: gone, measured, restyled, resized, drawn, hit and pressed. */
+/* @cost O(nodes x tracks + nodes x depth + trees) per event; as tree_host_sized, tree_host_shown and tree_drop */
+static void tree_host_cb(lv_event_t *e)
+{
+    tree_t *tree = lv_event_get_user_data(e);
+    lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_DELETE) {
+        tree_drop(tree, false);
+        return;
+    }
+    if (tree->dead || !tree->n) return;
+    lv_obj_t *host = tree->host;
+    tree_t *was = tree_enter(tree);
+    if (!tree_host_sized(e, code, host) && tree_live(tree)) tree_host_shown(e, code, host);
     tree_leave(was);
 }
 
-/* Why `host` cannot carry records in place of its children; NULL: it can. */
-static const char *tree_island_refusal(ctx_t *c, lv_obj_t *host, lumiv_t node)
+/* Why the place `host` is built in keeps its children on objects; NULL: it does not. */
+static const char *tree_island_refusal_place(const ctx_t *c)
 {
     if (c->in_repeat || c->keyed) return "repeat";
     if (c->template_mode) return "template";
     if (c->in_drag) return "drag";
     if (c->shapes) return "shapes";
+    return NULL;
+}
+
+/* Why the host's own keys keep its children on objects; NULL: they do not. */
+static const char *tree_island_refusal_keys(ctx_t *c, lumiv_t node)
+{
     if (lumiv_ok(P(c, node, LUMIK_SCROLL))) return "scroll";
     if (lumiv_is_true(P(c, node, LUMIK_WRAP))) return "wrap";
-    if (lumiv_ok(P(c, node, LUMIK_EACH)) || lumiv_ok(P(c, node, LUMIK_REPEAT))) return "each";
+    if (lumiv_ok(P(c, node, LUMIK_EACH))) return "each";
     if (lumiv_ok(P(c, node, LUMIK_CACHE))) return "cache";
+    return NULL;
+}
+
+/* Why the object built for the host keeps its children on objects; NULL: it does not. */
+static const char *tree_island_refusal_object(lv_obj_t *host)
+{
     if (lv_obj_get_child_count(host) > 0) return "children";
     if (lv_obj_has_flag(host, LV_OBJ_FLAG_ADV_HITTEST)) return "hit";
     if (lv_obj_get_style_text_letter_space(host, LV_PART_MAIN) || lv_obj_get_style_text_line_space(host, LV_PART_MAIN)
@@ -418,6 +444,14 @@ static const char *tree_island_refusal(ctx_t *c, lv_obj_t *host, lumiv_t node)
     lv_text_align_t align = lv_obj_get_style_text_align(host, LV_PART_MAIN);
     if (align != LV_TEXT_ALIGN_AUTO && align != LV_TEXT_ALIGN_LEFT) return "text-align";
     return NULL;
+}
+
+/* Why `host` cannot carry records in place of its children; NULL: it can. */
+static const char *tree_island_refusal(ctx_t *c, lv_obj_t *host, lumiv_t node)
+{
+    const char *refusal = tree_island_refusal_place(c);
+    if (!refusal) refusal = tree_island_refusal_keys(c, node);
+    return refusal ? refusal : tree_island_refusal_object(host);
 }
 
 /* Record 0 of an island: the host itself, never drawn, its box the host's and its children the records. */
@@ -446,6 +480,25 @@ static bool tree_island_pressable(void)
     return false;
 }
 
+/* The host's record and its children's under it, in the entered tree. False: a child was refused, and it is logged. */
+/* @cost O(nodes x classes x items x keys) per host; as tree_add; bounded: the children's subtrees together are the host's nodes, each added once */
+static bool tree_island_children(ctx_t *c, lumiv_t node, int kind)
+{
+    tree_island_root(c, node, kind);
+    uint16_t last = TREE_NONE;
+    LUMIV_FOREACH(child, P(c, node, LUMIK_CHILDREN)) {
+        int added = tree_add(c, child, 0, kind);
+        if (added < 0) {
+            tree_refusal_logged();
+            return false;
+        }
+        if (last == TREE_NONE) s_tree.n[0].first = (uint16_t) added;
+        else s_tree.n[last].next = (uint16_t) added;
+        last = (uint16_t) added;
+    }
+    return true;
+}
+
 /* The children of `node` as records under `host`, in place of objects: false, and the object path builds them. */
 /* @cost O(nodes x (keys x rows + classes x items x keys) + looks x entries x tracks x entries x sets) per host; as tree_cover_children, tree_add and tree_settle; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static bool tree_island_build(ctx_t *c, lv_obj_t *host, lumiv_t node, int kind)
@@ -457,19 +510,7 @@ static bool tree_island_build(ctx_t *c, lv_obj_t *host, lumiv_t node, int kind)
     }
     tree_t *was = tree_enter(tree);
     uint16_t scope = c->fs;
-    bool built = tree_open(host);
-    if (built) {
-        tree_island_root(c, node, kind);
-        uint16_t last = TREE_NONE;
-        LUMIV_FOREACH(child, P(c, node, LUMIK_CHILDREN)) {
-            int added = tree_add(c, child, 0, kind);
-            if (added < 0) { built = false; break; }
-            if (last == TREE_NONE) s_tree.n[0].first = (uint16_t) added;
-            else s_tree.n[last].next = (uint16_t) added;
-            last = (uint16_t) added;
-        }
-        if (!built) tree_refusal_logged();
-    }
+    bool built = tree_open(host) && tree_island_children(c, node, kind);
     c->fs = scope;
     c->cls_valid = false;
     if (built) tree_island_read(host);

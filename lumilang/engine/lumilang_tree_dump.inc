@@ -65,28 +65,11 @@ static int tree_dump_record(int from, int index, bool *label)
     return -1;
 }
 
-/* lumilang_dump.c's question per object: its `index`th record as a dump row. A whole document's root record is the first
- * row under its object; an island's is the host's own row, so its rows start at the host's children. */
-/* @cost O(trees + nodes x depth + classes) per row; as tree_dump_record and tree_dump_rows */
-static bool tree_dump_row(lv_obj_t *object, int index, lumilang_dump_record_t *row)
+/* Record `at`'s own fields of its dump row: its kind, name, text, paint and states. */
+/* @cost O(nodes x depth + classes + children) per row; as tree_dump_rows, the id's read and tree_dump_text */
+static void tree_dump_fields(int at, int skipped, lumilang_dump_record_t *row)
 {
     static char name[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN], number[12];
-    tree_t *tree = tree_drawing(object);
-    if (!tree || index < 0) return false;
-    tree_t *was = tree_enter(tree);
-    int skipped = s_tree.host ? 1 : 0;
-#ifndef LUMILANG_LVGL_MOCK
-    if (index == 0 && s_tree.host) {
-        tree_island_sync();
-        tree_island_tint(s_tree.host, true);
-    }
-#endif
-    bool label = false;
-    int at = tree_dump_record(skipped, index, &label);
-    if (at < 0) {
-        tree_leave(was);
-        return false;
-    }
     const tree_node_t *r = &s_tree.n[at];
     ctx_t c = tree_ctx();
     c.fs = LUMIS_INDEX(r->scope);
@@ -109,6 +92,12 @@ static bool tree_dump_row(lv_obj_t *object, int index, lumilang_dump_record_t *r
     row->enabled = !(r->state & TST_DISABLED);
     row->checked = (r->state & TST_CHECKED) != 0;
     row->pressed = (r->state & TST_PRESSED) != 0;
+}
+
+/* The row's depth under its object and the ground it is drawn on: the nearest record above that paints, or its own. */
+/* @cost O(depth) per row; depth <= LUMILANG_MAX_DEPTH */
+static void tree_dump_ground(const tree_node_t *r, int skipped, lumilang_dump_record_t *row)
+{
     row->depth = 1;
     for (uint16_t up = r->parent; up != TREE_NONE; up = s_tree.n[up].parent) {
         if (up >= skipped) row->depth++;
@@ -121,21 +110,49 @@ static bool tree_dump_row(lv_obj_t *object, int index, lumilang_dump_record_t *r
         row->grounded = true;
         row->ground = r->bg;
     }
-    if (label) {   /* the text's own row, where tree_draw_text() centres it */
-        lv_point_t size = tree_text_size(r);
-        row->area.x1 = r->x + r->w / 2 - size.x / 2;
-        row->area.y1 = r->y + r->h / 2 - size.y / 2;
-        row->area.x2 = row->area.x1 + size.x - 1;
-        row->area.y2 = row->area.y1 + size.y - 1;
-        row->type = "label";
-        row->id = row->scroll = "";
-        row->parent = tree_dump_rows(skipped, at);
-        row->depth++;
-        row->clickable = row->checked = row->pressed = false;
-        row->enabled = true;
+}
+
+/* A button's row turned into the row of its text: the label the objects' button holds, where tree_draw_text() centres it. */
+/* @cost O(nodes x depth) per row; as tree_dump_rows */
+static void tree_dump_label(const tree_node_t *r, int at, int skipped, lumilang_dump_record_t *row)
+{
+    lv_point_t size = tree_text_size(r);
+    row->area.x1 = r->x + r->w / 2 - size.x / 2;
+    row->area.y1 = r->y + r->h / 2 - size.y / 2;
+    row->area.x2 = row->area.x1 + size.x - 1;
+    row->area.y2 = row->area.y1 + size.y - 1;
+    row->type = "label";
+    row->id = row->scroll = "";
+    row->parent = tree_dump_rows(skipped, at);
+    row->depth++;
+    row->clickable = row->checked = row->pressed = false;
+    row->enabled = true;
+}
+
+/* lumilang_dump.c's question per object: its `index`th record as a dump row. A whole document's root record is the first
+ * row under its object; an island's is the host's own row, so its rows start at the host's children. */
+/* @cost O(trees + nodes x depth + classes) per row; as tree_dump_record and tree_dump_fields */
+static bool tree_dump_row(lv_obj_t *object, int index, lumilang_dump_record_t *row)
+{
+    tree_t *tree = tree_drawing(object);
+    if (!tree || index < 0) return false;
+    tree_t *was = tree_enter(tree);
+    int skipped = s_tree.host ? 1 : 0;
+#ifndef LUMILANG_LVGL_MOCK
+    if (index == 0 && s_tree.host) {
+        tree_island_sync();
+        tree_island_tint(s_tree.host, true);
+    }
+#endif
+    bool label = false;
+    int at = tree_dump_record(skipped, index, &label);
+    if (at >= 0) {
+        tree_dump_fields(at, skipped, row);
+        tree_dump_ground(&s_tree.n[at], skipped, row);
+        if (label) tree_dump_label(&s_tree.n[at], at, skipped, row);
     }
     tree_leave(was);
-    return true;
+    return at >= 0;
 }
 
 /* A test's finger by name: the box of the record the document calls `id`, in any tree alive; false: no such record. */

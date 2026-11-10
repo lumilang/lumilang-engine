@@ -10,6 +10,20 @@
 static bool tree_container(const tree_node_t *r) { return r->kind <= TK_SPACER || r->kind == TK_BUTTON; }
 static bool tree_takes_press(const tree_node_t *r) { return (r->flags & (TF_TAP | TF_HOLD)) || r->kind == TK_SLIDER; }
 
+/* An icon held by the entered tree until the tree goes, the list doubled as it fills. False: no memory for one more. */
+static bool tree_icon_hold(lumilang_icon_t held)
+{
+    if (s_tree.n_icons == s_tree.cap_icons) {
+        uint16_t room = s_tree.cap_icons ? (uint16_t) (s_tree.cap_icons * 2u) : 4;
+        lumilang_icon_t *more = lumilang_realloc(s_tree.icons, sizeof(lumilang_icon_t) * room);
+        if (!more) return false;
+        s_tree.icons = more;
+        s_tree.cap_icons = room;
+    }
+    s_tree.icons[s_tree.n_icons++] = held;
+    return true;
+}
+
 /* A node's picture, its icon held by the entered tree until the tree goes. False: the build is refused, counted by
  * name: the cover table chose records and the icon store has no such picture (the objects draw its `alt`), or there is
  * no memory to hold one more. */
@@ -23,16 +37,7 @@ static bool tree_image(ctx_t *c, tree_node_t *r, lumiv_t node)
     (void) v;
     lumilang_icon_t held = 0;
     r->pic = s ? image_icon(s, len, &held) : NULL;
-    if (held && s_tree.n_icons == s_tree.cap_icons) {   /* doubled as it fills */
-        uint16_t room = s_tree.cap_icons ? (uint16_t) (s_tree.cap_icons * 2u) : 4;
-        lumilang_icon_t *more = lumilang_realloc(s_tree.icons, sizeof(lumilang_icon_t) * room);
-        if (more) {
-            s_tree.icons = more;
-            s_tree.cap_icons = room;
-        }
-    }
-    if (held && s_tree.n_icons < s_tree.cap_icons) s_tree.icons[s_tree.n_icons++] = held;
-    else if (held) {   /* no room to hold it: never drawn from a released icon */
+    if (held && !tree_icon_hold(held)) {   /* no room to hold it: never drawn from a released icon */
         icon_release(held);
         r->pic = NULL;
         LUMILOG(W, 195, "tree POC: more than %d held icons; '%.*s' not drawn", (int) s_tree.cap_icons, (int) len, s);

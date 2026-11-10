@@ -1,10 +1,9 @@
 #pragma once
-/* POC, not for merge: a document drawn from LumiLang's own node records, with no lv_obj per node; the screen is the one
- * object, or the host object of a record island inside a document the objects build. Layout, paint, hit test, scroll,
- * taps, holds, a bound slider, looks on LumiLang's own clock and, under LUMILANG_TREE_REFR, the dirty areas, bands and
- * flushes are this part's. Kinds: row, col, box, spacer, label, button,
- * image, slider. This file: the switches, the constants, the record, the tree's state, what every section shares and
- * the sections in order (lumilang_tree_*.inc; who owns which: research/lv-obj-poc/r3/README.md). A part of lumilang.c. */
+/* POC, not for merge: a document drawn from LumiLang's own node records, with no lv_obj per node; the one object is the
+ * screen, or an island's host in a document the objects build. Layout, paint, hit test, scroll, taps, holds, a bound
+ * slider, looks on LumiLang's own clock and, under LUMILANG_TREE_REFR, the dirty areas, bands and flushes are this part's.
+ * Kinds: row, col, box, spacer, label, button, image, slider. This file: the switches, the constants, the record, the
+ * tree's state and the sections in order (owners: research/lv-obj-poc/r3/README.md). */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
