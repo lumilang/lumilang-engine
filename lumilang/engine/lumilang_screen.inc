@@ -8,8 +8,8 @@
 /* ------------------------------------------------------------- entry ------ */
 
 /* A size class is a physical size in units of TOUCH.md rule 1's 7 mm floor (UI-5 `need`); a panel told no density gets lumilang.h's default. @req UI-5 @req UI-7 */
-#define CLASS_COMPACT_MM  42.0
-#define CLASS_WIDE_MM    100.0
+#define CLASS_COMPACT_TENTH_MILLIMETRES  420
+#define CLASS_WIDE_TENTH_MILLIMETRES    1000
 
 /* The size classes `w`x`h` device pixels resolve to at this panel's dpi and shape, in LUMIK_CLASS_FIRST order. */
 static void classes_of(int32_t w, int32_t h, bool active[N_CLASSES])
@@ -17,10 +17,10 @@ static void classes_of(int32_t w, int32_t h, bool active[N_CLASSES])
     int32_t lo = LUMILANG_UNPX(w < h ? w : h), hi = LUMILANG_UNPX(w > h ? w : h);
     /* `round` is not a function of the resolution: the panel tells it, or a 466x466 round one comes out regular,landscape. */
     active[0] = s_round;                     /* round    */
-    double lo_mm = lo * 25.4 / s_dpi, hi_mm = hi * 25.4 / s_dpi;
-    active[1] = lo_mm < CLASS_COMPACT_MM;                     /* compact  */
-    active[2] = lo_mm >= CLASS_COMPACT_MM && lo_mm <= CLASS_WIDE_MM;
-    active[3] = hi_mm > CLASS_WIDE_MM;                        /* wide     */
+    int32_t shorter_versus_compact = px_versus_tenth_millimetres(lo, CLASS_COMPACT_TENTH_MILLIMETRES);
+    active[1] = shorter_versus_compact < 0;                                                      /* compact  */
+    active[2] = shorter_versus_compact >= 0 && px_versus_tenth_millimetres(lo, CLASS_WIDE_TENTH_MILLIMETRES) <= 0;
+    active[3] = px_versus_tenth_millimetres(hi, CLASS_WIDE_TENTH_MILLIMETRES) > 0;                    /* wide     */
     active[4] = h > w;                       /* portrait */
     active[5] = w >= h;                      /* landscape*/
 }
@@ -267,8 +267,8 @@ static uint8_t s_nav;
 
 void lumilang_set_nav(const char *mode)
 {
-    for (uint8_t i = 0; mode && i < sizeof NAV_MODES / sizeof *NAV_MODES; i++)
-        if (!strcmp(mode, NAV_MODES[i])) s_nav = i;
+    int index = LUMILANG_NAME_INDEX(NAV_MODES, mode);
+    if (index >= 0) s_nav = (uint8_t) index;
 }
 
 const char *lumilang_nav(void)

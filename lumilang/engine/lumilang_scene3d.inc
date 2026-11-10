@@ -530,12 +530,19 @@ static double s3_number(ctx_t *c, lumiv_t v, double missing)
     return n > -SCENE_NUMBER_MAX && n < SCENE_NUMBER_MAX ? n : 0;   /* NaN too */
 }
 
+/* s3_number() of `v` as a float, 0 when missing: the one place a scene's number narrows. */
+/* @cost O(instr) per call; as s3_number */
+static __attribute__((noinline)) float scene_number_float(ctx_t *context, lumiv_t value)
+{
+    return (float) s3_number(context, value, 0);
+}
+
 /* A world coordinate: a number, or a binding read now (and again each update, through g->dyn). */
 /* @cost O(instr) per call; as s3_number */
 static float s3_coord(ctx_t *c, lumiv_t v, bool *dyn)
 {
     *dyn |= !lumiv_is_num(v);
-    return (float) s3_number(c, v, 0);
+    return scene_number_float(c, v);
 }
 
 /* @cost O(1) per call; bounded: three members */
@@ -977,37 +984,39 @@ static void s3_inner_sides(s3_t *g)
 #define S3_SCALE_MAX 1000.0
 #define S3_AT_MAX    1000.0
 
-static double s3_held(double v, double lo, double hi, const char *what)
+static float scene_number_held(double value, double least, double most, const char *what)
 {
-    if (v >= lo && v <= hi) return v;
-    double held = v > hi ? hi : lo;
-    s_guard.camera_held++;
-    LUMILOG(W, 131, "a camera's %s of %.0f is outside %.0f..%.0f: %.0f used", what, v, lo, hi, held);
-    return held;
+    if (!(value >= least && value <= most)) {
+        double held = value > most ? most : least;
+        s_guard.camera_held++;
+        LUMILOG(W, 131, "a camera's %s of %.0f is outside %.0f..%.0f: %.0f used", what, value, least, most, held);
+        value = held;
+    }
+    return (float) value;
 }
 
 /* The camera's pitch, scale, at and position, each a number or a binding read now; whether one changed. */
 /* @cost O(instr) per read; five reads, as s3_number */
 static bool s3_view(s3_t *g, ctx_t *c)
 {
-    int32_t pitch = s3_fix((float) s3_held(s3_number(c, lumiv_get(g->cam, LUMIK_PITCH), SCENE_PITCH_DEFAULT), 0, 90, "pitch"), FX_STEPS);
+    int32_t pitch = s3_fix(scene_number_held(s3_number(c, lumiv_get(g->cam, LUMIK_PITCH), SCENE_PITCH_DEFAULT), 0, 90, "pitch"), FX_STEPS);
     bool changed = pitch != g->pitch;
     g->pitch = pitch;
     g->sp = s3_sin(pitch);
     g->cp = scene_cosine(pitch);
     lumiv_t scale = lumiv_get(g->cam, LUMIK_SCALE), at = lumiv_get(g->cam, LUMIK_AT);
     for (unsigned axis = 0; axis < 2; axis++) {
-        float s = (float) s3_held(s3_number(c, lumiv_at(scale, axis), 0), 0, S3_SCALE_MAX, "scale");
-        float a = (float) s3_held(s3_number(c, lumiv_at(at, axis), 0), -S3_AT_MAX, S3_AT_MAX, "at");
-        changed |= s != g->scale[axis] || a != g->at[axis];
-        g->scale[axis] = s;
-        g->at[axis] = a;
+        float scale_held = scene_number_held(s3_number(c, lumiv_at(scale, axis), 0), 0, S3_SCALE_MAX, "scale");
+        float at_held = scene_number_held(s3_number(c, lumiv_at(at, axis), 0), -S3_AT_MAX, S3_AT_MAX, "at");
+        changed |= scale_held != g->scale[axis] || at_held != g->at[axis];
+        g->scale[axis] = scale_held;
+        g->at[axis] = at_held;
     }
     lumiv_t shift = lumiv_get(g->cam, LUMIK_POSITION);
     for (unsigned axis = 0; axis < 3; axis++) {
-        int32_t q = s3_q8((float) s3_number(c, lumiv_at(shift, axis), 0));
-        changed |= q != g->shift[axis];
-        g->shift[axis] = q;
+        int32_t position = s3_q8(scene_number_float(c, lumiv_at(shift, axis)));
+        changed |= position != g->shift[axis];
+        g->shift[axis] = position;
     }
     return changed;
 }
@@ -1015,7 +1024,7 @@ static bool s3_view(s3_t *g, ctx_t *c)
 /* A shadow's offset per unit of height: +-255 keeps s3_project()'s int16 height times it in int32. */
 static __attribute__((noinline)) int32_t scene_shadow_offset(float slope)
 {
-    return s3_fix((float) s3_held(slope, -255, 255, "shadow reach"), S3_ONE);
+    return s3_fix(scene_number_held(slope, -255, 255, "shadow reach"), S3_ONE);
 }
 
 /* The camera's fixed parts: light, levels, the shadow's direction; its pitch, scale and at as they read now. */
@@ -1045,9 +1054,10 @@ static void s3_pub_arm(s3_t *g);   /* also ends the marker for tools that read d
 
 /* The camera's turn, 1/4096 degree: fmodf(angle, 360) rounded, from the float's bits (a NaN or infinity reads 0). */
 /* @cost O(instr) per update; instr <= 64, as value_number; the reduction's loops are bounded (53 bits, 88 doublings) */
+__attribute__((noinline))   /* one float-to-double widening, not one per caller */
 static S3_ONCE int32_t s3_turn(const s3_t *g, ctx_t *c)
 {
-    return fixed_turn_steps_double((float) s3_number(c, g->angle, 0));
+    return fixed_turn_steps_double(scene_number_float(c, g->angle));
 }
 
 /* World (x, y, z)'s point at turn (cosine, sine), Q8 px from `base`, unrounded: the camera's `position` from the scene's origin, then a label's corners. */
@@ -1136,8 +1146,8 @@ LUMILANG_HOT static lv_color_t s3_ramp_col(const s3_ramp_t *r, int32_t L)
     uint8_t k = 0;
     while (k + 1 < r->n && L >= r->kn[k + 1]) k++;
     if (k + 1 >= r->n || L <= r->kn[k]) return r->col[k];
-    int32_t span = r->kn[k + 1] - r->kn[k];
-    return lv_color_mix(r->col[k + 1], r->col[k], (uint8_t) (((int64_t) (L - r->kn[k]) * 255) / span));
+    uint32_t span = (uint32_t) r->kn[k + 1] - (uint32_t) r->kn[k];   /* kn[k] < L < kn[k + 1] */
+    return lv_color_mix(r->col[k + 1], r->col[k], (uint8_t) lumim_share_of_255((uint32_t) L - (uint32_t) r->kn[k], span));
 }
 
 /* Face `f`'s visibility and shade at turn (cs, sn); `parent` the face it is decal to, if any. */
@@ -1543,7 +1553,8 @@ static int64_t s3_reach(const s3_t *g, uint16_t k, const int32_t v[3])
 /* @cost O(run x S3_DEEP) per long run; bounded: an insertion into a list of at most S3_DEEP */
 static S3_ONCE uint16_t s3_take_deep(s3_t *g, uint16_t a, uint16_t b, const int32_t v[3], uint16_t *deep)
 {
-    int64_t span = ((int64_t) g->item[g->ord[b - 1]].depth - g->item[g->ord[a]].depth) * S3_STRIDE / (b - a);
+    uint32_t depth_span = (uint32_t) g->item[g->ord[b - 1]].depth - (uint32_t) g->item[g->ord[a]].depth;   /* sorted: >= 0 */
+    int64_t span = lumim_scale_floor(depth_span, S3_STRIDE, (uint32_t) (b - a));
     int64_t reach[S3_DEEP];
     uint16_t count = 0;
     for (uint16_t position = a; position < b; position++) {
@@ -2224,7 +2235,7 @@ static void s3_fill(s3_t *g, lv_layer_t *layer, const lv_area_t *cc, const s3_it
 #if LUMILANG_TEST_HOOKS
     lumilang_s3_moving_fills += s_rast_whole != RAST_FULL;
 #endif
-    rast_fill(layer, corners, count, col, LV_OPA_COVER, f->snap, NULL);
+    rast_fill(layer, corners, count, col, LV_OPA_COVER, f->snap, NULL, 0);
     s_rast_whole = RAST_FULL;
     lumilang_s3_faces_drawn++;
 }

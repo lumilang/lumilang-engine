@@ -591,15 +591,22 @@ static text_runs_t *text_runs_create(lv_obj_t *host, int count, bool row)
 }
 #endif
 
+/* `text` copied into the buffer `*held` owns, grown or shrunk to fit; false, and `*held` as it was, without memory. */
+static bool text_keep(char **held, const char *text)
+{
+    size_t length = strlen(text);
+    char *copy = lv_realloc(*held, length + 1);
+    if (!copy) return false;
+    memcpy(copy, text, length + 1);
+    *held = copy;
+    return true;
+}
+
 /* A run's text moved: repainted where it was, measured, the parent sized and the runs placed again. */
 /* @cost O(runs + bytes) per text patch; runs <= TEXT_RUNS_MAX */
 static void run_set(text_run_t *run, const char *text)
 {
-    size_t length = strlen(text);
-    char *copy = lv_realloc(run->text, length + 1);
-    if (!copy) return;
-    memcpy(copy, text, length + 1);
-    run->text = copy;
+    if (!text_keep(&run->text, text)) return;
     text_runs_t *runs = text_run_block(run);
     lv_area_t was;
     run_area(runs, run, &was);
@@ -649,13 +656,7 @@ static const char *text_get(lv_obj_t *handle)
 
 static void text_set(lv_obj_t *object, const char *text)
 {
-    lumilang_text_t *text_object = (lumilang_text_t *) object;
-    size_t length = strlen(text);
-    char *copy = lv_realloc(text_object->text, length + 1);
-    if (!copy) return;
-    memcpy(copy, text, length + 1);
-    text_object->text = copy;
-    text_changed(object);
+    if (text_keep(&((lumilang_text_t *) object)->text, text)) text_changed(object);
 }
 
 /* A bound text's new value, on a text object or a run. */

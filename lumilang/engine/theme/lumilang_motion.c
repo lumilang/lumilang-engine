@@ -1,8 +1,7 @@
 /* The motion model's derivation over lumilang_motion_data.h; no LVGL. */
 #include "theme/lumilang_motion.h"
 
-#include <string.h>
-
+#include "lumilang_imath.h"
 #include "theme/lumilang_motion_data.h"
 
 static const lumilang_motion_t STILL = {0, LUMILANG_CURVE_STEP};
@@ -71,12 +70,7 @@ bool lumilang_motion_draws(lumilang_display_t display, const char *kind)
 {
     const char *const *kinds;
     int n = lumilang_motion_kinds(display, &kinds);
-    for (int i = 0; i < n; i++) {
-        if (strcmp(kinds[i], kind) == 0) {
-            return true;
-        }
-    }
-    return false;
+    return lumilang_name_index(kinds, sizeof *kinds, (size_t) n, kind) >= 0;
 }
 
 uint32_t lumilang_motion_flow_loop_ms(lumilang_display_t display, uint32_t magnitude_x1000)
@@ -118,13 +112,9 @@ uint32_t lumilang_motion_reveal_delay_ms(lumilang_display_t display, uint32_t in
 
 bool lumilang_motion_role_from(const char *s, lumilang_motion_role_t *out)
 {
-    for (unsigned i = 0; i < LUMILANG_MOTION_ROLE_COUNT; i++) {
-        if (strcmp(LUMILANG_MOTION_ROLES[i].name, s) == 0) {
-            *out = (lumilang_motion_role_t) i;
-            return true;
-        }
-    }
-    return false;
+    int index = lumilang_name_index(LUMILANG_MOTION_ROLES, sizeof *LUMILANG_MOTION_ROLES, LUMILANG_MOTION_ROLE_COUNT, s);
+    if (index >= 0) *out = (lumilang_motion_role_t) index;
+    return index >= 0;
 }
 
 const char *lumilang_curve_name(lumilang_curve_t curve)
@@ -135,22 +125,14 @@ const char *lumilang_curve_name(lumilang_curve_t curve)
 
 bool lumilang_curve_from(const char *s, lumilang_curve_t *out)
 {
-    for (unsigned i = 0; i < sizeof LUMILANG_CURVES / sizeof LUMILANG_CURVES[0]; i++) {
-        if (strcmp(LUMILANG_CURVES[i], s) == 0) {
-            *out = (lumilang_curve_t) i;
-            return true;
-        }
-    }
-    return false;
+    int index = LUMILANG_NAME_INDEX(LUMILANG_CURVES, s);
+    if (index >= 0) *out = (lumilang_curve_t) index;
+    return index >= 0;
 }
 
 bool lumilang_motion_display_from(const char *s, lumilang_display_t *out)
 {
-    for (unsigned i = 0; i < sizeof LUMILANG_CLASS_NAMES / sizeof LUMILANG_CLASS_NAMES[0]; i++) {
-        if (strcmp(LUMILANG_CLASS_NAMES[i], s) == 0) {
-            *out = (lumilang_display_t) i;
-            return true;
-        }
-    }
-    return false;
+    int index = LUMILANG_NAME_INDEX(LUMILANG_CLASS_NAMES, s);
+    if (index >= 0) *out = (lumilang_display_t) index;
+    return index >= 0;
 }

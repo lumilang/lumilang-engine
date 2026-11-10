@@ -308,14 +308,9 @@ static lv_point_precise_t line_px_point(uint16_t across, uint16_t down, int32_t 
     return (lv_point_precise_t) { fixed_percent_pixels(across, width), fixed_percent_pixels(down, height) };
 }
 
-#ifndef LUMILANG_LINE_Q16
-#define LUMILANG_LINE_Q16 LUMILANG_SOFT_FLOAT   /* integer points where float is soft (esp32c3); an FPU keeps float */
-#endif
-
-/* Turned, polar and expression points in integers, no soft float (#3409): pixels in Q16, a percent in Q24, a turn's
- * cos and sin in Q27 from lumilang_math.h's table at its 1/4096 degree step. Within 2^-16 px of the float path but
- * for its own rounding, so a point at a rounding tie may land 1 px over. line_project() takes them where
- * LUMILANG_LINE_Q16 is set, line_project_fine() on every chip. @req UI-50 */
+/* Turned, polar and expression points in integers on every chip, no float (#3409): pixels in Q16, a percent in Q24, a
+ * turn's cos and sin in Q27 from lumilang_math.h's table at its 1/4096 degree step; line_project() rounds them to pixels,
+ * line_project_fine() keeps 1/256 px. @req UI-50 */
 #define LINE_Q27 (1 << 27)
 #define LINE_BOX_MAX 12800   /* a side past it projects as this: |w| * 2^24 / 100 stays in 32 bits */
 
@@ -412,7 +407,7 @@ static void line_point_q16(const line_draw_t *ld, int32_t w, int32_t h, int inde
 
 /* `rot` and a look's turn added as cos and sin in Q27; true unless they turn nothing. */
 /* @cost O(1) per call; bounded: line_cos_sin()'s reduction is at most 38 doublings */
-static bool line_turn_q27(const line_draw_t *draw, int32_t *cos_q27, int32_t *sin_q27)
+static __attribute__((noinline)) bool line_turn_q27(const line_draw_t *draw, int32_t *cos_q27, int32_t *sin_q27)
 {
     float turn = draw->rot;
     uint32_t spin;
@@ -434,14 +429,18 @@ typedef struct {
     bool turned, exact;
 } line_frame_q16_t;
 
-/* @cost O(1) per call; bounded: as line_turn_q27 */
-static line_frame_q16_t line_frame_q16(const line_draw_t *draw, int32_t width, int32_t height)
+/* `frame`'s box once its turn (turned, cos_q27, sin_q27) is read, so the turn is read once. */
+/* @cost O(1) per call */
+static void line_frame_box(line_frame_q16_t *frame, const line_draw_t *draw, int32_t width, int32_t height)
 {
-    line_frame_q16_t frame = { .width = width, .height = height, .scale_x = line_scale(width), .scale_y = line_scale(height),
-                               .centre_x = (int64_t) width << 15, .centre_y = (int64_t) height << 15, .src = line_src(draw),
-                               .exact = width >= 0 && height >= 0 && width <= LINE_PX_EXACT && height <= LINE_PX_EXACT };
-    frame.turned = line_turn_q27(draw, &frame.cos_q27, &frame.sin_q27);
-    return frame;
+    frame->width = width;
+    frame->height = height;
+    frame->scale_x = line_scale(width);
+    frame->scale_y = line_scale(height);
+    frame->centre_x = (int64_t) width << 15;
+    frame->centre_y = (int64_t) height << 15;
+    frame->src = line_src(draw);
+    frame->exact = width >= 0 && height >= 0 && width <= LINE_PX_EXACT && height <= LINE_PX_EXACT;
 }
 
 /* Point `index` in Q16 pixels, turned about the box centre. */
@@ -465,7 +464,9 @@ static int32_t line_fine_q16(int64_t value)
 /* @cost O(pts) per call; pts <= 32; bounded: as line_project */
 static void line_project_fine(const line_draw_t *draw, int32_t width, int32_t height, int32_t *fine)
 {
-    line_frame_q16_t frame = line_frame_q16(draw, width, height);
+    line_frame_q16_t frame;
+    frame.turned = line_turn_q27(draw, &frame.cos_q27, &frame.sin_q27);
+    line_frame_box(&frame, draw, width, height);
     for (int index = 0; index < draw->n; index++) {
         int64_t x, y;
         line_place_q16(draw, &frame, index, &x, &y);
@@ -474,7 +475,6 @@ static void line_project_fine(const line_draw_t *draw, int32_t width, int32_t he
     }
 }
 
-#if LUMILANG_LINE_Q16
 /* lroundf() of a Q16 value: halves away from zero. */
 static int32_t line_round_q16(int64_t value)
 {
@@ -486,95 +486,26 @@ static int32_t line_round_q16(int64_t value)
 /* @cost O(pts) per patch; pts <= 32; bounded: line_cos_sin()'s reduction is at most 38 doublings */
 static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
 {
-    line_frame_q16_t frame = line_frame_q16(ld, w, h);
+    line_frame_q16_t frame;
+    frame.turned = line_turn_q27(ld, &frame.cos_q27, &frame.sin_q27);
     bool ints = line_ints(ld, !frame.turned, w, h), moved = false;
+    if (!ints) line_frame_box(&frame, ld, w, h);   /* packed and unturned points need none */
     for (int index = 0; index < ld->n; index++) {
-        if (ld->packed && ints) {
+        lv_point_precise_t point;
+        if (ints) {
             uint16_t u = 0, v = 0;
             line_packed_pair(ld, (unsigned) index, &u, &v);
-            lv_point_precise_t point = line_px_point(u, v, w, h);
-            moved |= point.x != ld->pt[index].x || point.y != ld->pt[index].y;
-            ld->pt[index] = point;
-            continue;
+            point = line_px_point(u, v, w, h);
+        } else {
+            int64_t x, y;
+            line_place_q16(ld, &frame, index, &x, &y);
+            point = (lv_point_precise_t) { line_round_q16(x), line_round_q16(y) };
         }
-        int64_t x, y;
-        line_place_q16(ld, &frame, index, &x, &y);
-        lv_point_precise_t point = { line_round_q16(x), line_round_q16(y) };
         moved |= point.x != ld->pt[index].x || point.y != ld->pt[index].y;
         ld->pt[index] = point;
     }
     return moved;
 }
-#else
-/* cos and sin of a turn in degrees from the table; most shapes turn by 0 or by the last shape's angle, kept. */
-static void line_turn(float turn, float *cr, float *sr)
-{
-    static float s_turn, s_cos = 1.0f, s_sin;
-    if (turn == 0.0f) {
-        *cr = 1.0f, *sr = 0.0f;
-        return;
-    }
-    if (turn != s_turn) {
-        s_turn = turn;
-        s_cos = fx_sin_f(turn + 90.0f);
-        s_sin = fx_sin_f(turn);
-        LUMILANG_COUNT(s_fx_trig_runs += 2);
-    }
-    *cr = s_cos;
-    *sr = s_sin;
-}
-
-/* pt[] from src[]: a polar point measured from the box centre, then every
- * point turned by `rot` about it, in pixels so a turn is rigid in any box.
- * Single precision with the expressions' own trig (UI-42), as the points are. True if a pixel moved. @req UI-50 */
-/* @cost O(pts) per patch; pts <= 32 */
-static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
-{
-    float turn = ld->rot + ld->spin, cr, sr, cx = (float) w / 2.0f, cy = (float) h / 2.0f;
-    line_turn(turn, &cr, &sr);
-    bool turned = cr != 1.0f || sr != 0.0f;
-    const float *src = line_src(ld);
-    bool moved = false;
-    bool ints = line_ints(ld, turn == 0.0f, w, h);
-    for (int k = 0; k < ld->n; k++) {
-        float a, b, x, y;
-        uint16_t u = 0, v = 0;
-        if (ld->packed) {
-            line_packed_pair(ld, (unsigned) k, &u, &v);
-            if (ints) {
-                lv_point_precise_t point = line_px_point(u, v, w, h);
-                moved |= point.x != ld->pt[k].x || point.y != ld->pt[k].y;
-                ld->pt[k] = point;
-                continue;
-            }
-            a = (float) u / 100.0f;
-            b = (float) v / 100.0f;
-        } else {
-            a = src[2 * k];
-            b = src[2 * k + 1];
-        }
-        if (ld->polar >> k & 1u) {
-            x = (50.0f + a * fx_sin_f(b + 90.0f)) * (float) w / 100.0f;
-            y = (50.0f + a * fx_sin_f(b)) * (float) h / 100.0f;
-        } else if (ld->packed) {   /* hundredths of a percent: an exact product, one rounding */
-            x = (float) ((int64_t) u * w) / 10000.0f;   /* 64-bit: a box past 214748 px must not overflow */
-            y = (float) ((int64_t) v * h) / 10000.0f;
-        } else {
-            x = a * (float) w / 100.0f;
-            y = b * (float) h / 100.0f;
-        }
-        if (turned) {
-            float dx = x - cx, dy = y - cy;
-            x = cx + dx * cr - dy * sr;
-            y = cy + dx * sr + dy * cr;
-        }
-        lv_point_precise_t point = { (lv_value_precise_t) lumilang_round_float(x), (lv_value_precise_t) lumilang_round_float(y) };
-        if (point.x != ld->pt[k].x || point.y != ld->pt[k].y) moved = true;
-        ld->pt[k] = point;
-    }
-    return moved;
-}
-#endif
 
 /* The points' bounding box, inclusive of the last point. */
 /* @cost O(pts) per call; pts <= 32 */

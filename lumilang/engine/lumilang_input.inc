@@ -213,19 +213,15 @@ static void input_draw_segments(lv_layer_t *layer, lv_obj_t *o, const input_fiel
 }
 
 /* A select's chevron at the end of `area`, which it takes out of the text's room. */
+/* @cost O(rows x w) per chevron; two strokes, rows <= 40 per band, w <= 800 px */
 static void input_draw_chevron(lv_layer_t *layer, lv_area_t *area, lv_color_t colour)
 {
     int32_t half = LV_MAX(3, mm_milli_px(1200)), mid_y = (area->y1 + area->y2) / 2, mid_x = area->x2 - half;
-    lv_draw_line_dsc_t line;
-    lv_draw_line_dsc_init(&line);
-    line.color = colour;
-    line.width = LV_MAX(2, mm_milli_px(350));
-    line.round_start = line.round_end = 1;
-    line.p1 = (lv_point_precise_t) { mid_x - half, mid_y - half / 2 };
-    line.p2 = (lv_point_precise_t) { mid_x, mid_y + half / 2 };
-    lv_draw_line(layer, &line);
-    line.p1 = (lv_point_precise_t) { mid_x + half, mid_y - half / 2 };
-    lv_draw_line(layer, &line);
+    int32_t width = LV_MAX(2, mm_milli_px(350));
+    lv_point_precise_t tip = { mid_x, mid_y + half / 2 };   /* two round-capped strokes, as a `line` draws them */
+    line_seg(layer, (lv_point_precise_t) { mid_x - half, mid_y - half / 2 }, tip, colour, layer->opa, width, true, NULL);
+    line_seg(layer, (lv_point_precise_t) { mid_x + half, mid_y - half / 2 }, tip, colour, layer->opa, width, true, NULL);
+    rast_release();
     area->x2 -= 3 * half;
 }
 
@@ -576,7 +572,7 @@ static void keyboard_layout(void)
     lv_obj_get_coords(s_kb.sheet, &sheet);
     int16_t width = (int16_t) lv_area_get_width(&sheet), height = (int16_t) lv_area_get_height(&sheet);
     int16_t gap = (int16_t) LV_MAX(2, mm_milli_px(800));
-    s_live->form = width * 25.4 / lumilang_dpi() / 10 >= 6.0 ? KEYBOARD_FULL : KEYBOARD_COMPACT;
+    s_live->form = px_versus_tenth_millimetres(width, 600) >= 0 ? KEYBOARD_FULL : KEYBOARD_COMPACT;   /* 6 cm */
     if (field && keyboard_is_pad(field)) s_live->page = keyboard_pad_of(field);
     keyboard_plan(&s_live->plan, s_live->form, (keyboard_page_t) s_live->page, s_kb.language, &s_live->cycles, 0,
                   s_live->preview_height, width, (int16_t) ((height - s_live->preview_height) / KEYBOARD_MAX_ROWS), gap,

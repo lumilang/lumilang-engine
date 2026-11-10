@@ -62,8 +62,8 @@ sys.path.insert(0, str(HERE))
 import libdoc  # noqa: E402
 
 
-# Style keys the checker's schema takes ahead of the renderer: fill-glow-at is read by the lights change (lumilang-tools #303 charges it first). Drop each as lumilang.c reads it.
-STYLE_PENDING = {"fill-glow-at"}
+# Style keys the checker's schema takes ahead of the renderer. Drop each as lumilang.c reads it.
+STYLE_PENDING = set()
 
 def node(*args):
     """Runs node in lumilang/ and returns (exit status, stdout+stderr)."""

@@ -25,6 +25,12 @@ static inline uint32_t lumim_fnv(uint32_t h, const void *p, size_t n)
     return h;
 }
 
+/* The one name-to-index lookup: the row of `count` rows, `stride` bytes apart, whose leading name is `name`, or -1
+ * (also for no `name`). A row is a `const char *` or a struct whose first member is one: the theme's tokens, modes, curves,
+ * sides, palettes, the screen's nav modes. */
+int lumilang_name_index(const void *rows, size_t stride, size_t count, const char *name);   /* one copy, in theme/lumilang_theme.c */
+#define LUMILANG_NAME_INDEX(table, name) lumilang_name_index((table), sizeof *(table), sizeof(table) / sizeof *(table), (name))
+
 #define LUMILANG_FNV64_BASIS 14695981039346656037ULL   /* FNV-1a 64's standard offset basis (0xCBF29CE484222325) */
 
 /* FNV-1a, 64 bits, over `n` bytes from `h`: a document's identity (lumilang.c's fingerprint, the plug_doc.c reader that
@@ -60,6 +66,26 @@ static inline int32_t lumim_divide_rounded(int32_t numerator, int32_t divisor)
 static inline int32_t lumim_scale_rounded(int32_t value, int32_t multiplier, int32_t divisor)
 {
     return value * (multiplier / divisor) + lumim_divide_rounded(value * (multiplier % divisor), divisor);
+}
+
+/* floor(`value` x `multiplier` / `divisor`), exactly in 32 bits: split at the divisor, for (`divisor` - 1) x
+ * `multiplier` and the result within uint32. */
+static inline uint32_t lumim_scale_floor(uint32_t value, uint32_t multiplier, uint32_t divisor)   // namecheck: ok lumim_ is this header's prefix
+{
+    return value / divisor * multiplier + value % divisor * multiplier / divisor;
+}
+
+/* floor(255 x `part` / `whole`) for `part` < `whole` < 2^31, exactly in 32 bits: 256 x part / whole in eight
+ * restoring steps, one less where the remainder fell under `part` (255 x part = 256 x part - part). */
+static inline uint32_t lumim_share_of_255(uint32_t part, uint32_t whole)   // namecheck: ok lumim_ is this header's prefix
+{
+    uint32_t quotient = 0, rest = part;
+    for (int bit = 0; bit < 8; bit++) {
+        rest <<= 1;
+        quotient <<= 1;
+        if (rest >= whole) rest -= whole, quotient |= 1;
+    }
+    return quotient - (rest < part);
 }
 
 /* `milli` thousandths of a millimetre in px at `dpi`, rounded up past a slack of 1/20 px so a stated floor is never
