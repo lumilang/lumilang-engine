@@ -406,6 +406,7 @@ void lumilang_tree_report_debug(FILE *out);
 bool lumilang_tree_find_debug(const char *id, size_t len, lv_area_t *box);   /* POC: lumilang_tree_dump.inc */
 bool lumilang_tree_press_debug(const char *id, size_t len, bool down);   /* POC: a record held or let go as --press holds an object */
 static char *s_first_doc;   /* --first DOCUMENT: POC, loaded and drawn on the display before --doc replaces it */
+static const char *s_host_values[2];   /* --globals JSON, --globals-then JSON: POC, the host's values fed before the build and after the load */
 static bool s_tree_report;   /* --tree MODE: POC, what picks records (0 objects, 1 id, 2 whole, 3 islands), and @@TREE on stderr */
 static bool s_events;   /* --events: @@EVENT, what the document reports, on stderr */
 
@@ -830,6 +831,14 @@ static int64_t first_document(lumilang_report_t *report, int64_t now)
     return pump_ms(now, 200);
 }
 
+/* POC: --globals' values (`then` 0) or --globals-then's (1) fed as a host feeds them; @@GLOBALS says what the feed did. */
+static void host_values_feed(int then)
+{
+    if (!s_host_values[then]) return;
+    int taken = lumilang_values_set_json(s_host_values[then]);
+    fprintf(stderr, "@@GLOBALS %s taken=%d applied=%d\n", then ? "then" : "first", taken, lumilang_values_apply());
+}
+
 /* POC: --tree's @@TREE line. */
 static void tree_report(void)
 {
@@ -856,12 +865,14 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
     int64_t now = 0;
     if (s_events) lumilang_on_event(event_print);
     counters_start();
+    host_values_feed(0);
     now = first_document(&rep, now);
     esp_err_t result = load_document(doc_json, &rep, &now);
     if (result != ESP_OK) {
         fprintf(stderr, "render_harness: lumilang_load: %s\n", esp_err_to_name(result));
         return false;
     }
+    host_values_feed(1);
 
     s_assets_dir = (assets_dir && *assets_dir) ? assets_dir : NULL;
     if (s_assets_dir) overlay_images(lv_screen_active());
@@ -930,6 +941,7 @@ static void usage(void)
         "                      [--split [--lazy] [--budget BYTES]]  (--doc is a split bundle: lumilazy.h)\n"
         "                      [--verdict]  (@@VERDICT {...} on stderr: the load's result, report and guard counts)\n"
         "                      [--pool BYTES]  (an LVGL pool of BYTES, as a board with that pool has, e.g. 32768)\n"
+        "                      [--globals JSON] [--globals-then JSON]  (the host's values before the build, and fed after the load; @@GLOBALS on stderr)\n"
         "       render_harness --serve PORT [--assets DIR]\n"
         "       render_harness --probe FILE [--size WxH]  (one document a line; @@PROBE hashes, ignored_props, reads)\n");
 }
@@ -1426,7 +1438,7 @@ static int parse_arg_theme(const char *a, int i, int argc, char **argv)
     return i + 1;
 }
 
-/* POC: --first DOCUMENT and --tree MODE. */
+/* POC: --first DOCUMENT, --tree MODE, --globals JSON and --globals-then JSON. */
 static int parse_arg_tree(const char *a, int i, int argc, char **argv)
 {
     if (i + 1 >= argc) return -1;
@@ -1436,6 +1448,8 @@ static int parse_arg_tree(const char *a, int i, int argc, char **argv)
     } else if (!strcmp(a, "--tree")) {
         s_tree_report = true;
         lumilang_tree_mode_debug(atoi(argv[i + 1]));
+    } else if (!strcmp(a, "--globals") || !strcmp(a, "--globals-then")) {
+        s_host_values[!strcmp(a, "--globals-then")] = argv[i + 1];
     } else return -1;
     return i + 1;
 }
