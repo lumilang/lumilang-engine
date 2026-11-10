@@ -756,15 +756,7 @@ static void tlook_own_resolve(tlook_t *l, look_node_t *n, bool turned, uint32_t 
 {
     bool moving = false;
     if (l->fresh) {
-        for (uint8_t i = 0; i < n->n_tracks; i++) {
-            look_track_t *t = &n->track[i];
-            int owner = look_owner_below(n, t->lp, n->n);
-            if (owner != t->owner) {   /* as look_first_frame() snaps a node new to the glass */
-                t->owner = (int8_t) owner;
-                t->flags &= (uint8_t) ~(LT_TWEEN | LT_HELD);
-            }
-            moving |= look_frame(n, t, now);
-        }
+        for (uint8_t i = 0; i < n->n_tracks; i++) moving |= look_track_settle(n, &n->track[i], true, now);   /* snapped, as a node new to the glass */
     } else if (turned) {
         moving = look_resolve(n, now);
     }
