@@ -92,11 +92,14 @@ static void tree_drop(tree_t *tree, bool unhook)
     free(s_tree.look);
     for (uint16_t at = 0; at < s_tree.n_icons; at++) icon_release(s_tree.icons[at]);
     free(s_tree.icons);
+    free(s_tree.lay);
     if (s_tree.timer) lv_timer_pause(s_tree.timer);
     if (s_tree.root) tree_unhook(tree, unhook);
     s_tree.n = NULL;
     s_tree.look = NULL;
     s_tree.icons = NULL;
+    s_tree.lay = NULL;
+    s_tree.n_lay = s_tree.cap_lay = 0;
     s_tree.count = s_tree.cap = s_tree.n_look = s_tree.cap_look = s_tree.n_icons = s_tree.cap_icons = 0;
     s_tree.n_inv = s_tree.n_sync = 0;
     s_tree.press = s_tree.scroller = -1;

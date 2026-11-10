@@ -234,6 +234,7 @@ RENDERER = [
     "lumilang/engine/lumilang_tree.inc",
     "lumilang/engine/lumilang_tree_island_cover.inc",
     "lumilang/engine/lumilang_tree_read.inc",
+    "lumilang/engine/lumilang_tree_layout_read.inc",
     "lumilang/engine/lumilang_tree_build.inc",
     "lumilang/engine/lumilang_tree_layout.inc",
     "lumilang/engine/lumilang_tree_refresh.inc",

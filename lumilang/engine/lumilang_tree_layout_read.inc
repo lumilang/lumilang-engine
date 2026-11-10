@@ -1,0 +1,267 @@
+/* POC, not for merge. The record path, what layout reads off a node beyond its sizes: `at`, a written percent's
+ * hundredths, a border's inset, a label's alignment, lines, overflow and reserved width, a grid's columns and a
+ * child's cell and margins, kept in a block beside the records that state one. Included by lumilang_tree.inc ahead of the build. */
+#ifndef LUMILANG_AMALGAMATION
+#error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
+#endif
+
+/* ------------------------------------------------------------------------------------------- what layout reads -- */
+
+enum { TL_AT = 1, TL_AT_READS = 2, TL_ROWS_CONTENT = 4 };
+#define TREE_LINES_ANY 0xFF   /* a wrapping label with no `max-lines` */
+_Static_assert(LV_GRID_ALIGN_STRETCH <= 3 && LV_GRID_ALIGN_END <= 3, "a cell's alignment is held in two bits");
+
+/* What only some records state: one block each, by tree_node_t.lay - 1. */
+typedef struct tree_lay {
+    uint32_t at;          /* at_pos()'s packed position, as the objects hold it (HOLD_AT) */
+    int16_t pct100[2];    /* width, height: a written percent in hundredths where it is not a whole one; 0: none */
+    uint8_t flags;        /* TL_* */
+    uint8_t border;       /* `border-width`: what LVGL takes off a box's content on every side beside its padding */
+    uint8_t text_align;   /* a label's `text-align` as LVGL's alignment; 0 (auto) unstated */
+    uint8_t columns;      /* a grid's column count, 1..LUMILANG_GRID_MAX_COLS; 0: not a grid */
+    uint8_t place;        /* a grid's `justify` and `align` as its children's alignment in a cell: x | y << 2 */
+    uint8_t cell;         /* a grid child's span, and its alignment in the cell: x << 4 | y << 6 */
+    uint8_t lines;        /* the most lines a label shows; 0: one; TREE_LINES_ANY: as many as its text wraps to */
+    uint8_t overflow;     /* a label's LUMIVV_CLIP or LUMIVV_WRAP; 0: an ellipsis */
+    int16_t wrap_w;       /* the width the last layout gave a label of more than one line; 0: none yet */
+    int16_t margin[4];    /* `margin`: the room a row, col or grid keeps around the record; top, right, bottom, left */
+} tree_lay_t;
+
+static const tree_lay_t *tree_lay(const tree_node_t *r) { return r->lay ? &s_tree.lay[r->lay - 1] : NULL; }
+
+/* The room kept on one side of the record, and on both sides of an axis. */
+static int32_t tree_margin(const tree_node_t *r, int side) { return r->lay ? s_tree.lay[r->lay - 1].margin[side] : 0; }
+static int32_t tree_margin_sum(const tree_node_t *r, bool horizontal)
+{
+    return horizontal ? tree_margin(r, 3) + tree_margin(r, 1) : tree_margin(r, 0) + tree_margin(r, 2);
+}
+
+/* Whether `at` takes the record out of its box's flow and measure (the objects' LV_OBJ_FLAG_FLOATING). */
+static bool tree_floats(const tree_node_t *r) { return r->lay && (s_tree.lay[r->lay - 1].flags & TL_AT); }
+
+/* Whether the record is a grid: a row whose `columns` apply_cols() took. */
+static bool tree_grid(const tree_node_t *r) { return r->lay && s_tree.lay[r->lay - 1].columns; }
+
+/* A grid child's alignment in its cell on one axis, grid_cell_align()'s; LV_GRID_ALIGN_STRETCH takes the cell's size. */
+static lv_grid_align_t tree_cell_fit(const tree_node_t *r, bool horizontal)
+{
+    return (lv_grid_align_t) (r->lay ? (s_tree.lay[r->lay - 1].cell >> (horizontal ? 4 : 6)) & 3 : LV_GRID_ALIGN_START);
+}
+
+/* Whether a grid stretches the record over its cell on this axis. */
+static bool tree_stretched(const tree_node_t *r, bool horizontal)
+{
+    return r->parent != TREE_NONE && tree_grid(&s_tree.n[r->parent]) && tree_cell_fit(r, horizontal) == LV_GRID_ALIGN_STRETCH;
+}
+
+/* The record's block, made at its first use; NULL with no room for one, and the document is built as objects. */
+static tree_lay_t *tree_lay_make(tree_node_t *r)
+{
+    if (r->lay) return &s_tree.lay[r->lay - 1];
+    if (s_tree.n_lay == s_tree.cap_lay) {   /* doubled as it fills, as the records are */
+        uint16_t cap = (uint16_t) (s_tree.cap_lay ? s_tree.cap_lay * 2u : 8u);
+        tree_lay_t *more = lumilang_realloc(s_tree.lay, sizeof(tree_lay_t) * cap);
+        if (!more) return NULL;
+        s_tree.lay = more;
+        s_tree.cap_lay = cap;
+    }
+    tree_lay_t *lay = &s_tree.lay[s_tree.n_lay++];
+    memset(lay, 0, sizeof *lay);
+    r->lay = s_tree.n_lay;
+    return lay;
+}
+
+/* `at` on a record: the position apply_at() holds, read by the same at_pos(), and refused under a row, a col or a
+ * grid as there. One that reads state is read again at a patch. False: no room for its block. */
+/* @cost O(texts + instr) per node; as at_pos */
+static bool tree_at_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
+{
+    lumiv_t at = P(c, node, LUMIK_AT);
+    if (!lumiv_ok(at)) return true;
+    if (pkind == TK_ROW || pkind == TK_COL) {
+        at_refused(c);
+        return true;
+    }
+    bool reads = false;
+    uintptr_t pos = at_pos(c, at, repeat_i_of(c), repeat_total_of(c), &reads);
+    tree_lay_t *lay = tree_lay_make(r);
+    if (!lay) return false;
+    lay->at = (uint32_t) pos;
+    lay->flags |= TL_AT;
+    if (reads) {
+        lay->flags |= TL_AT_READS;
+        r->flags |= TF_DYN;
+    }
+    return true;
+}
+
+/* A written percent that is not a whole one keeps its hundredths, resolve_size()'s split: a whole percent is LVGL's,
+ * which truncates, a fraction is LumiLang's, which rounds (size_px()). False: no room for its block. */
+static bool tree_percent_read(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    for (int axis = 0; axis < 2; axis++) {
+        lumiv_t v = P(c, node, axis ? LUMIK_HEIGHT : LUMIK_WIDTH);
+        int32_t pct100 = lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_PCT ? (int32_t) luminode_int(v.d, v.h) : 0;
+        if (pct100 % 100 == 0) continue;
+        tree_lay_t *lay = tree_lay_make(r);
+        if (!lay) return false;
+        lay->pct100[axis] = to_i16(pct100);
+    }
+    return true;
+}
+
+/* `border-width`, which insets a record's content, and `text-align` on a label, which places its text in a box
+ * wider than it. False: no room for its block. */
+/* @cost O(classes) per node; as tree_length */
+static bool tree_box_read(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    int32_t border = tree_length(c, node, LUMIK_BORDER_WIDTH);
+    lumiv_t align = r->kind == TK_LABEL ? P(c, node, LUMIK_TEXT_ALIGN) : lumiv_none();
+    if (border <= 0 && !lumiv_is_str(align)) return true;
+    tree_lay_t *lay = tree_lay_make(r);
+    if (!lay) return false;
+    lay->border = (uint8_t) tree_clamp(0, border, UINT8_MAX);
+    if (lumiv_is_str(align)) lay->text_align = (uint8_t) text_align_of(align);
+    return true;
+}
+
+static lv_text_align_t tree_text_align(const tree_node_t *r) { return r->lay ? (lv_text_align_t) s_tree.lay[r->lay - 1].text_align : LV_TEXT_ALIGN_AUTO; }
+
+/* `max-lines` and `text-overflow` on a label, build_label_text()'s reading by its label_lines_of() and
+ * label_mode_of(); one line with an ellipsis, the default, needs no block. False: no room for its block. */
+static bool tree_overflow_read(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    if (r->kind != TK_LABEL) return true;
+    lumiv_t overflow = P(c, node, LUMIK_TEXT_OVERFLOW), max_lines = P(c, node, LUMIK_MAX_LINES);
+    if (!lumiv_ok(overflow) && !lumiv_ok(max_lines)) return true;
+    int lines = label_lines_of(max_lines), mode = label_mode_of(overflow, lines);
+    if (lines <= 1 && mode == LUMIVV_ELLIPSIS) return true;
+    tree_lay_t *lay = tree_lay_make(r);
+    if (!lay) return false;
+    lay->overflow = (uint8_t) (mode == LUMIVV_ELLIPSIS ? 0 : mode);
+    lay->lines = (uint8_t) (lines > 1 ? lines : lines == 0 && mode == LUMIVV_WRAP ? TREE_LINES_ANY : 0);
+    return true;
+}
+
+/* A label's overflow as the objects' text holds it, and the most lines it shows (label_max_lines()'s height in
+ * lines); 0 lines: no bound. */
+static int tree_text_mode(const tree_node_t *r) { return r->lay && s_tree.lay[r->lay - 1].overflow ? s_tree.lay[r->lay - 1].overflow : (int) LUMIVV_ELLIPSIS; }
+static int tree_text_lines(const tree_node_t *r)
+{
+    int lines = r->lay ? s_tree.lay[r->lay - 1].lines : 0;
+    return lines == TREE_LINES_ANY ? 0 : LV_MAX(lines, 1);
+}
+
+/* A label's `reserve`, else the wider end of a number bound with `min` and `max`: the width it keeps at every value,
+ * its minimum as label_reserve() sets it, padding and border included, measured by the same reserve_width(). */
+/* @cost O(depth) per node; as reserve_width and tree_font */
+static void tree_reserve_read(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    if (r->kind != TK_LABEL) return;
+    char scratch[LUMILANG_TEXT_MAX];
+    int32_t width = reserve_width(c, node, P(c, node, LUMIK_TEXT), tree_font(r), 0, scratch, sizeof scratch);
+    int32_t chrome = r->pad[1] + r->pad[3] + 2 * (r->lay ? s_tree.lay[r->lay - 1].border : 0);
+    if (width >= 0) r->min_w = (int16_t) tree_clamp(0, width + chrome, INT16_MAX);
+}
+
+static flow_t tree_flow_of(int kind) { return kind == TK_ROW ? FLOW_ROW : kind == TK_COL ? FLOW_COL : FLOW_NONE; }
+
+/* A grid child's cell, apply_cell()'s reading: its span, and on each axis the cell's size where it states none or
+ * `fill`, else the grid's alignment; a grid has no flow to grow along. `span` under anything else is refused as there.
+ * False: no room for its block. */
+static bool tree_cell_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
+{
+    const tree_node_t *parent = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent];
+    if (!parent || !tree_grid(parent)) {
+        if (lumiv_ok(P(c, node, LUMIK_SPAN))) span_refused(c, tree_flow_of(pkind));
+        return true;
+    }
+    uint8_t columns = tree_lay(parent)->columns, place = tree_lay(parent)->place;   /* read ahead of the blocks moving */
+    tree_lay_t *lay = tree_lay_make(r);
+    if (!lay) return false;
+    lv_grid_align_t fit_x = grid_cell_align(P(c, node, LUMIK_WIDTH), (lv_grid_align_t) (place & 3));
+    lv_grid_align_t fit_y = grid_cell_align(P(c, node, LUMIK_HEIGHT), (lv_grid_align_t) (place >> 2));
+    lay->cell = (uint8_t) (grid_span_of(c, node, columns) | fit_x << 4 | fit_y << 6);
+    r->grow = 0;
+    if (fit_x == LV_GRID_ALIGN_STRETCH && r->w_spec == TS_FILL) r->w_spec = TS_HUG;   /* its content until the cell stretches it */
+    if (fit_y == LV_GRID_ALIGN_STRETCH && r->h_spec == TS_FILL) r->h_spec = TS_HUG;
+    return true;
+}
+
+/* Whether every child of `node` fits a grid of `columns`, hidden ones counted: what a later state can show never
+ * needs a row past the bound (the objects count again at the rebuild a shown child takes). */
+/* @cost O(children) per grid; the node's children */
+static bool tree_grid_holds(ctx_t *c, lumiv_t node, int columns)
+{
+    int row = 0, column = 0, placed_row, placed_column;
+    LUMIV_FOREACH(child, P(c, node, LUMIK_CHILDREN)) grid_place(&row, &column, grid_span_of(c, child, columns), columns, &placed_row, &placed_column);
+    return row + (column ? 1 : 0) <= LUMILANG_GRID_MAX_ROWS;
+}
+
+/* `columns` on a row: a grid, taken or refused by the objects' apply_cols(), its rows FR or content by their
+ * grid_rows_dsc(), its children's alignment by grid_align_of(). False: no room for its block, or a grid the records
+ * do not lay out as LVGL does (one as wide as its content, whose width LVGL finds by passes over its own guess; one
+ * that could need more rows than the bound once a hidden child shows), and the objects draw the document. */
+/* @cost O(children x (texts + instr)) per node; as apply_cols and tree_grid_holds */
+static bool tree_grid_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
+{
+    if (r->kind > TK_COL || !lumiv_ok(P(c, node, LUMIK_COLUMNS))) return true;
+    char scratch[24];
+    const char *type_name = lumiv_text(P(c, node, LUMIK_TYPE), scratch, sizeof scratch);
+    flow_t flow = tree_flow_of(r->kind);
+    int columns = 0, rows = 0;
+    apply_cols(c, node, type_name, (unsigned) strlen(type_name), &flow, &columns, &rows);
+    if (flow != FLOW_GRID) return true;
+    bool hugs_width = r->w_spec == TS_HUG && !tree_stretched(r, true) && !(pkind == TK_ROW && r->grow);
+    if (hugs_width || !tree_grid_holds(c, node, columns)) return false;
+    tree_lay_t *lay = tree_lay_make(r);
+    if (!lay) return false;
+    grid_wrap_refused(c, node);
+    r->flags = (uint8_t) (r->flags & ~TF_WRAP);
+    lay->columns = (uint8_t) columns;
+    lay->place = (uint8_t) (grid_align_of(c, P(c, node, LUMIK_JUSTIFY)) | grid_align_of(c, P(c, node, LUMIK_ALIGN)) << 2);
+    flow_t parent_flow = r->parent != TREE_NONE && tree_grid(&s_tree.n[r->parent]) ? FLOW_GRID : tree_flow_of(pkind);
+    if (grid_rows_dsc(c, node, parent_flow, rows) == GRID_TRACK(GRID_CONTENT_TRACKS, rows)) lay->flags |= TL_ROWS_CONTENT;
+    return true;
+}
+
+/* `margin`, by margin_kept() as the objects read and refuse it. False: no room for its block. */
+/* @cost O(1) per node; bounded: five keys */
+static bool tree_margin_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
+{
+    char scratch[24];
+    const char *type_name = lumiv_text(P(c, node, LUMIK_TYPE), scratch, sizeof scratch);
+    flow_t parent_flow = r->parent != TREE_NONE && tree_grid(&s_tree.n[r->parent]) ? FLOW_GRID : tree_flow_of(pkind);
+    int32_t side[4];
+    if (!margin_kept(c, node, type_name, parent_flow, r->grow != 0, side)) return true;
+    tree_lay_t *lay = tree_lay_make(r);
+    if (!lay) return false;
+    for (int side_index = 0; side_index < 4; side_index++) lay->margin[side_index] = (int16_t) tree_clamp(INT16_MIN, side[side_index], INT16_MAX);
+    return true;
+}
+
+/* What layout reads off `node` into `r`'s block, after its sizes. False: no room, a grid the records do not lay out
+ * or a list (`each`), and the objects draw the document. */
+/* @cost O(children x (texts + instr)) per node; as tree_at_read and tree_grid_read */
+static bool tree_layout_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
+{
+    if (lumiv_is_obj(lumiv_get_out(node, LUMIK_EACH))) return false;   /* a list's rows are not records yet: its template alone would be drawn */
+    if (!tree_box_read(c, r, node)) return false;
+    tree_reserve_read(c, r, node);
+    return tree_at_read(c, r, node, pkind) && tree_percent_read(c, r, node)
+        && tree_overflow_read(c, r, node) && tree_cell_read(c, r, node, pkind) && tree_grid_read(c, r, node, pkind)
+        && tree_margin_read(c, r, node, pkind);
+}
+
+/* A state change on a record whose layout reads state: an `at` read again. True when it moved, and the tree is laid
+ * out again (patch_at() moves the one object; here every box is worked out again). */
+/* @cost O(texts + instr) per record; as at_pos */
+static bool tree_layout_patch(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    if (!r->lay || !(s_tree.lay[r->lay - 1].flags & TL_AT_READS)) return false;
+    tree_lay_t *lay = &s_tree.lay[r->lay - 1];
+    uint32_t pos = (uint32_t) at_pos(c, P(c, node, LUMIK_AT), repeat_i_of(c), repeat_total_of(c), NULL);
+    if (pos == lay->at) return false;
+    lay->at = pos;
+    return true;
+}

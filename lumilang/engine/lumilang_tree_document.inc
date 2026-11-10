@@ -165,6 +165,7 @@ static void tree_patch_one(lumiv_t state)
             tree_invalidate(r, LUMILANG_PX(lv_dpx(6)) + r->h);
         if (tree_states(c, r, node)) moved = true;
         if (tree_hidden(c, r, node)) relayout = true;
+        if (tree_layout_patch(c, r, node)) relayout = true;
         if (r->look) tlook_binds(c, r, now);
         if (moved) tree_invalidate(r, 0);
     }

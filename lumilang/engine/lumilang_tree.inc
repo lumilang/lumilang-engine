@@ -62,6 +62,8 @@ typedef struct {
     int16_t value;                     /* a slider's value in steps from min */
     char *text;                        /* lumilang_malloc'd; a label's or a button's */
     const lv_image_dsc_t *pic;
+    /* layout: */
+    uint16_t lay;                      /* 1 + the record's layout block (`at`, a percent's hundredths); 0 none */
 } tree_node_t;
 
 #define TREE_LOOKS_TYPES
@@ -97,6 +99,9 @@ typedef struct tree_s {
     uint8_t entered;                   /* the entry points running on it; freed meanwhile, it goes when the last leaves */
     bool dead;
     bool cut;                          /* an island's label its parent cuts was counted */
+    /* layout: */
+    struct tree_lay *lay;              /* the layout blocks, by tree_node_t.lay - 1 */
+    uint16_t n_lay, cap_lay;
 } tree_t;
 
 /* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one. */
@@ -158,6 +163,7 @@ static int32_t tree_clamp(int32_t low, int32_t v, int32_t high) { return v < low
 
 #include "lumilang_tree_island_cover.inc"
 #include "lumilang_tree_read.inc"
+#include "lumilang_tree_layout_read.inc"
 #include "lumilang_tree_build.inc"
 #include "lumilang_tree_layout.inc"
 #define TREE_REFRESH_AREAS

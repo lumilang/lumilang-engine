@@ -58,6 +58,8 @@ static void tree_draw_text(lv_layer_t *layer, const tree_node_t *r, const lv_are
     label.text = r->text;
     label.text_static = 1;
     label.flag = LV_TEXT_FLAG_FIT;
+    label.align = tree_text_align(r);
+    if (!centre && tree_draw_label(layer, r, &label, box)) return;
     lv_area_t at = *box;
     if (centre) {
         lv_point_t size = tree_text_size(r);

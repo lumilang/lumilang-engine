@@ -1198,6 +1198,13 @@ static void label_reserve(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t txt, char
     if (width >= 0) lv_obj_set_style_min_width(o, width + label_chrome(o, true), LV_PART_MAIN);
 }
 
+/* A label's overflow: as written, else a wrap for more than one line and an ellipsis for one. */
+static int label_mode_of(lumiv_t overflow, int lines)
+{
+    int mode = lumiv_is_str(overflow) ? lumiv_vocab(overflow) : (lines > 1 ? (int) LUMIVV_WRAP : (int) LUMIVV_ELLIPSIS);
+    return mode == LUMIVV_CLIP || mode == LUMIVV_WRAP ? mode : LUMIVV_ELLIPSIS;
+}
+
 /* @cost O(1) per node; bounded: a node's keys */
 static void build_label_text(ctx_t *context, lv_obj_t *label, lumiv_t node, lumiv_t text, const char *shown, bool patched)
 {
@@ -1211,10 +1218,8 @@ static void build_label_text(ctx_t *context, lv_obj_t *label, lumiv_t node, lumi
      * no line count: DOTS truncates to the height the object has, so a
      * max height of N lines is exactly "N lines, then dots". */
     lumiv_t overflow = P(context, node, LUMIK_TEXT_OVERFLOW), max_lines = P(context, node, LUMIK_MAX_LINES);
-    int lines = label_lines_of(max_lines);
-    int mode = lumiv_is_str(overflow) ? lumiv_vocab(overflow)
-             : (lines > 1 ? (int) LUMIVV_WRAP : (int) LUMIVV_ELLIPSIS);
-    text_mode_set(label, mode == LUMIVV_CLIP || mode == LUMIVV_WRAP ? mode : LUMIVV_ELLIPSIS);
+    int lines = label_lines_of(max_lines), mode = label_mode_of(overflow, lines);
+    text_mode_set(label, mode);
     if (lines > 0 || mode != LUMIVV_WRAP) label_max_lines(label, lines > 0 ? lines : 1);
     lumiv_t text_alignment = P(context, node, LUMIK_TEXT_ALIGN);
     if (lumiv_is_str(text_alignment)) lv_obj_set_style_text_align(label, text_align_of(text_alignment), LV_PART_MAIN);
@@ -2176,6 +2181,13 @@ static uintptr_t at_pos(const ctx_t *c, lumiv_t at, int32_t i, int32_t total, bo
     return (uintptr_t) units[0] << 16 | (uintptr_t) units[1];
 }
 
+/* `at` under a row, a col or a grid: logged, counted and not placed, by objects and by records alike. */
+static void at_refused(ctx_t *c)
+{
+    LUMILOG(W, 37, "'at' places a widget in a box, not a row, col or grid; not placed");
+    c->rep->ignored_props++;
+}
+
 /* `at`: this widget's centre at a position of its parent box, offset from the
  * box's content centre, out of flow so it never sizes the box. Placed now,
  * again whenever the box's size changes, and on a state change when it
@@ -2186,8 +2198,7 @@ static void apply_at(ctx_t *c, lv_obj_t *o, lumiv_t node, lv_obj_t *parent, flow
     lumiv_t at = P(c, node, LUMIK_AT);
     if (!lumiv_ok(at)) return;
     if (pflow != FLOW_NONE) {
-        LUMILOG(W, 37, "'at' places a widget in a box, not a row, col or grid; not placed");
-        c->rep->ignored_props++;
+        at_refused(c);
         return;
     }
     bool reads = false;
@@ -2406,15 +2417,20 @@ static void apply_checked(ctx_t *c, lv_obj_t *o, lumiv_t node)
     apply_state_flag(c, o, v, LV_STATE_CHECKED, LUMIP_CHECKED);
 }
 
+/* `wrap` on a grid: logged and counted, by objects and by records alike. */
+static void grid_wrap_refused(ctx_t *c, lumiv_t node)
+{
+    if (!lumiv_ok(P(c, node, LUMIK_WRAP))) return;
+    LUMILOG(W, 39, "wrap beside columns: the column count is the wrap point");
+    c->rep->ignored_props++;
+}
+
 static void apply_layout(ctx_t *c, lv_obj_t *o, lumiv_t node, const node_kind_t *k, flow_t pflow)
 {
     if (k->flow == FLOW_GRID) {
         /* The columns are equal by construction, so `justify` and `align` place a
          * child inside its CELL; `columns` IS the wrap point. @req UI-16 */
-        if (lumiv_ok(P(c, node, LUMIK_WRAP))) {
-            LUMILOG(W, 39, "wrap beside columns: the column count is the wrap point");
-            c->rep->ignored_props++;
-        }
+        grid_wrap_refused(c, node);
         lv_obj_set_grid_dsc_array(o, GRID_TRACK(GRID_FR, k->grid_cols),
                                   grid_rows_dsc(c, node, pflow, k->grid_rows));
     } else if (k->flow == FLOW_ROW || k->flow == FLOW_COL) {
@@ -2595,15 +2611,16 @@ static bool margin_sides(ctx_t *context, lumiv_t node, const char *type_name, in
     return any;
 }
 
+/* `margin` as a layout keeps it, by objects and by records alike: the four sides, none outside a row, col or grid,
+ * and none along the main axis of a child that grows there. False: nothing to keep. */
 /* @cost O(1) per node; bounded: five keys */
-static void apply_margin(ctx_t *context, lv_obj_t *widget, lumiv_t node, const char *type_name, flow_t parent_flow, bool grows)
+static bool margin_kept(ctx_t *context, lumiv_t node, const char *type_name, flow_t parent_flow, bool grows, int32_t side[4])
 {
-    int32_t side[4];
-    if (!margin_sides(context, node, type_name, side)) return;
+    if (!margin_sides(context, node, type_name, side)) return false;
     if (parent_flow != FLOW_ROW && parent_flow != FLOW_COL && parent_flow != FLOW_GRID) {
         LUMILOG(W, 184, "'margin' on a %s outside a row, col or grid: nothing keeps room for it", type_name);
         context->rep->ignored_props++;
-        return;
+        return false;
     }
     int start = parent_flow == FLOW_ROW ? 3 : 0, end = parent_flow == FLOW_ROW ? 1 : 2;
     if (parent_flow != FLOW_GRID && grows && (side[start] || side[end])) {
@@ -2611,8 +2628,24 @@ static void apply_margin(ctx_t *context, lv_obj_t *widget, lumiv_t node, const c
         context->rep->ignored_props++;
         side[start] = side[end] = 0;
     }
+    return true;
+}
+
+/* @cost O(1) per node; bounded: five keys */
+static void apply_margin(ctx_t *context, lv_obj_t *widget, lumiv_t node, const char *type_name, flow_t parent_flow, bool grows)
+{
+    int32_t side[4];
+    if (!margin_kept(context, node, type_name, parent_flow, grows, side)) return;
     for (int side_index = 0; side_index < 4; side_index++)
         if (side[side_index]) MARGIN_SETTERS[side_index](widget, side[side_index], LV_PART_MAIN);
+}
+
+/* `span` on a child of anything but a grid: reported, not ignored, by objects and by records alike; it gets a plain row. */
+static void span_refused(ctx_t *c, flow_t pflow)
+{
+    LUMILOG(W, 40, "'span' on a child of a %s: only a grid has cells",
+             pflow == FLOW_ROW ? "row" : pflow == FLOW_COL ? "col" : "non-container");
+    c->rep->ignored_props++;
 }
 
 /* lv_obj_set_grid_cell() writes six local style properties and creates
@@ -2627,10 +2660,7 @@ static void apply_cell(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t pflow)
         lv_obj_set_grid_cell(o, grid_cell_align(P(c, node, LUMIK_WIDTH), c->grid_x), cell_col, span,
                                 grid_cell_align(P(c, node, LUMIK_HEIGHT), c->grid_y), cell_row, 1);
     } else if (lumiv_ok(P(c, node, LUMIK_SPAN))) {
-        /* Reported, not ignored: `span` without a grid parent gets a plain row. */
-        LUMILOG(W, 40, "'span' on a child of a %s: only a grid has cells",
-                 pflow == FLOW_ROW ? "row" : pflow == FLOW_COL ? "col" : "non-container");
-        c->rep->ignored_props++;
+        span_refused(c, pflow);
     }
 }
 
