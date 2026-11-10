@@ -261,9 +261,6 @@ static __attribute__((noinline)) void build_repeat(ctx_t *c, lv_obj_t *o, lumiv_
     }
 }
 
-/* A repeat of instances, built as the copies it unrolls into, each in its
- * own scope; false when `rep` is not one. @req UI-58 */
-/* @cost O(copies x scopes) per build; copies = a repeat's instances, scopes <= 2047 (lumis_copy searches linearly) */
 /* The children of repeat `rep`'s copy number `index` (lumis_copy()), read in that copy's scope; none past the last copy,
  * and for a repeat that is not one of instances. */
 /* @cost O(scopes) per call; scopes <= 2047 (lumis_copy searches linearly) */
@@ -276,6 +273,9 @@ static lumiv_t repeat_copy_children(const ctx_t *c, lumiv_t rep, int32_t index)
     return kids;
 }
 
+/* A repeat of instances, built as the copies it unrolls into, each in its
+ * own scope; false when `rep` is not one. @req UI-58 */
+/* @cost O(copies x scopes) per build; copies = a repeat's instances, scopes <= 2047 (lumis_copy searches linearly) */
 static __attribute__((noinline)) bool build_copies(ctx_t *c, lv_obj_t *o, lumiv_t rep, flow_t flow)
 {
     lumiv_t kids = repeat_copy_children(c, rep, 0);

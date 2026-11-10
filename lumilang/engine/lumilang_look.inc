@@ -717,11 +717,9 @@ static void look_move(look_node_t *n)
     trig_run();
 }
 
-/* After any entry's condition changed: each property's owner again, and a move where it changed. */
-/* @cost O(tracks x node_sets + backdrops) per condition change; the write terms as look_frame; bounded: look_put's shape and image terms reach the rotate and scale tracks only */
 /* Track `t`'s owner found anew at `now`, then its frame: a node new to the glass (`snap`) shows the owner at once,
  * else a change of owner is retimed as a move. Whether the track moves. */
-/* @cost O(node_sets) per track; as look_owner_below and look_frame */
+/* @cost O(node_sets + backdrops) per track; the write terms as look_frame; bounded: look_put's shape and image terms reach the rotate and scale tracks only */
 static bool look_track_settle(look_node_t *n, look_track_t *t, bool snap, uint32_t now)
 {
     int owner = look_owner_below(n, t->lp, n->n);
@@ -734,6 +732,8 @@ static bool look_track_settle(look_node_t *n, look_track_t *t, bool snap, uint32
     return look_frame(n, t, now);
 }
 
+/* After any entry's condition changed: each property's owner again, and a move where it changed. */
+/* @cost O(tracks x node_sets + backdrops) per condition change; the write terms as look_frame; bounded: look_put's shape and image terms reach the rotate and scale tracks only */
 static bool look_resolve(look_node_t *n, uint32_t now)
 {
     bool moving = false;
