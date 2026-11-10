@@ -72,7 +72,7 @@ static void slider_knob_repaint(lv_obj_t *object, int32_t was)
 }
 
 /* In 64 bits until #4055: a finger far past a short track times a wide range overflows int32. No length counts as one pixel. */
-static int32_t slider_value_at(int32_t reach, int32_t length, int32_t min, int32_t max)
+static inline __attribute__((always_inline)) int32_t slider_value_at(int32_t reach, int32_t length, int32_t min, int32_t max)   /* FMT-30: its int64 stays in slider_follow */
 {
     int64_t range = (int64_t) max - min;
     length = LV_MAX(length, 1);
