@@ -249,7 +249,10 @@ static const tree_cover_key_t TREE_COVER[] = {
 
 /* The top-level keys a document may carry and still be drawn from records whole; a `_` key and an unknown one are no
  * key to either path. */
-static const uint16_t TREE_COVER_DOCUMENT[] = { LUMIK_LUMILANG, LUMIK_ROOT, LUMIK_ID, LUMIK_CLASSES, LUMIK_COMPONENTS };
+static const uint16_t TREE_COVER_DOCUMENT[] = {
+    LUMIK_LUMILANG, LUMIK_ROOT, LUMIK_ID, LUMIK_CLASSES, LUMIK_COMPONENTS,
+    LUMIK_LAYERS,   /* compose: build_layers() puts them on LVGL's top layer, over the records; their sheets host islands */
+};
 
 /* ---------------------------------------------------------------------------------------------------- the walk -- */
 

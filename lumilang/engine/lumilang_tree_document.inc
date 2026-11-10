@@ -130,12 +130,12 @@ static lv_obj_t *tree_or_objects(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_
     if (mode < TREE_MODE_WHOLE) return NULL;
     s_tree_strict = true;
     lv_obj_t *whole = tree_cover_document(c, doc, root) ? tree_build(c, parent, root) : NULL;
-    if (whole) return whole;
+    if (whole && !lumiv_ok(lumiv_get(doc, LUMIK_LAYERS))) return whole;   /* compose: a whole document's layers host islands, set below */
     if (mode == TREE_MODE_ISLANDS) {
         s_tree_island_doc = c->doc;
         tree_dump_hooked();
     }
-    return NULL;
+    return whole;
 }
 
 /* A label's or a button's text read again; a label whose size moved lays the tree out again. */
