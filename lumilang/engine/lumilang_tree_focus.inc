@@ -230,6 +230,18 @@ static void tree_focus_act(focus_stop_t stop)
     tree_leave(was);
 }
 
+/* A stop `f` in snapping scroller `a` (`scroll-snap: child`): out of view along the flow (`down`), it rests with its start
+ * at the view's start, as scroll_area_into_view() rests a START snap; in view it stays. */
+/* @cost O(children + nodes + areas x areas) per move; as tree_sweep_end, tree_scroll_room and tree_scroll_put */
+static void tree_focus_snap(tree_node_t *a, const tree_node_t *f, bool down)
+{
+    int32_t before, after, ahead = tree_sweep_end(a) - a->scroll;
+    tree_scroll_room(a, &before, &after);
+    int32_t to = (down ? f->y - (a->y + a->pad[0]) : f->x - (a->x + a->pad[3])) - ahead;
+    int32_t past = (down ? f->y + f->h - (a->y + a->h - a->pad[2]) : f->x + f->w - (a->x + a->w - a->pad[1])) - ahead;
+    if (to < 0 || past > 0) tree_scroll_put(a, tree_clamp(0, a->scroll + to, LV_MAX(before + after, 0)));
+}
+
 /* lv_obj_scroll_to_view_recursive() over record scrollers, which scroll along one axis, at once: each scrolling
  * ancestor moves until the record shows whole (scroll_area_into_view without a snap; a snapping scroller is left where
  * it is). */
@@ -240,12 +252,8 @@ static void tree_focus_into_view(const tree_node_t *f)
         tree_node_t *a = &s_tree.n[at];
         if (!tree_scrolls(a)) continue;
         bool down = tree_scroll_down(a);
-        if (a->press_kind & TIN_SNAP) {   /* scroll-snap child: a stop out of view rests with its start at the view's start (a START snap) */
-            int32_t before, after, ahead = tree_sweep_end(a) - a->scroll;
-            tree_scroll_room(a, &before, &after);
-            int32_t to = (down ? f->y - (a->y + a->pad[0]) : f->x - (a->x + a->pad[3])) - ahead;
-            int32_t past = (down ? f->y + f->h - (a->y + a->h - a->pad[2]) : f->x + f->w - (a->x + a->w - a->pad[1])) - ahead;
-            if (to < 0 || past > 0) tree_scroll_put(a, tree_clamp(0, a->scroll + to, LV_MAX(before + after, 0)));
+        if (a->press_kind & TIN_SNAP) {
+            tree_focus_snap(a, f, down);
             continue;
         }
         int32_t near_diff = down ? a->y + a->pad[0] - f->y : a->x + a->pad[3] - f->x;
