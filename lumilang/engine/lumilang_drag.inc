@@ -836,21 +836,28 @@ static void drag_cb(lv_event_t *e)
     drag_on(lv_event_get_current_target_obj(e), lv_event_get_code(e), lv_event_get_user_data(e));
 }
 
-/* A key's edit reached the control: its bound key follows, on its step. The finger never comes here. @req UI-57 */
-/* @cost O(keys + names + globals + fp x names + groups x shapes x ptx x instr) per commit; as local_put and local_repaint */
-static void bind_changed(lv_event_t *event)
+/* `value` counts steps of 2^-shift of the bound unit; it lands on `bind`'s own step, and a `bind` naming no key writes nothing. */
+/* @cost O(keys + names + globals + fp x names + groups x shapes x ptx x instr) per write; as local_put and local_repaint */
+static void bind_write(lumiv_t bind, int32_t value, int shift)
 {
-    if (!s_doc_owned) return;
-    uintptr_t handles = (uintptr_t) lv_event_get_user_data(event);
-    lumiv_t bind = lumiv_get(lumiv_at_scope(s_doc_owned, (uint16_t) handles, (uint16_t) (handles >> 16)), LUMIK_BIND);
     char key[LUMILANG_LOCAL_KEY];
     drag_key_of(lumiv_get(bind, LUMIK__), key, sizeof key);
     if (!key[0]) return;
     drag_axis_t axis;
     drag_axis_read(bind, DRAG_X, 1.0, 1.0, &axis);
-    lv_obj_t *object = lv_event_get_target_obj(event);
-    local_put_num(key, drag_snap(&axis, native_value(object) / (float) (1 << native_shift(object))), false);
+    local_put_num(key, drag_snap(&axis, value / (float) (1 << shift)), false);
     local_repaint(false, false);
+}
+
+/* A key's edit reached the control: its bound key follows, on its step. The finger never comes here. @req UI-57 */
+/* @cost O(keys + names + globals + fp x names + groups x shapes x ptx x instr) per commit; as bind_write */
+static void bind_changed(lv_event_t *event)
+{
+    if (!s_doc_owned) return;
+    uintptr_t handles = (uintptr_t) lv_event_get_user_data(event);
+    lumiv_t bind = lumiv_get(lumiv_at_scope(s_doc_owned, (uint16_t) handles, (uint16_t) (handles >> 16)), LUMIK_BIND);
+    lv_obj_t *object = lv_event_get_target_obj(event);
+    bind_write(bind, native_value(object), native_shift(object));
 }
 
 /* `bind` on a node that is no slider or arc, or beside `value`: counted and logged. @req UI-141 */
