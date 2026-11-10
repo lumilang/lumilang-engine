@@ -120,7 +120,6 @@ enum {
     TV_PLAIN,      /* a number, a flag or a word: read once at the build, so not a value the state may move */
     TV_VALUE,      /* that, or a value: a state change reads it again */
     TV_TEXT,       /* a text, but one with a `min` and a `max`: the label keeps the wider end's width, a record does not */
-    TV_SIZE,       /* that, a percent only in whole percents: a record keeps no fraction of one */
     TV_CHILDREN,   /* an array, each child held to the table in its turn */
     TV_SCROLL,     /* `x`, and not under a host object */
     TV_CLASS,      /* names; one a value picks holds every class of the document to the table */
@@ -145,8 +144,8 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_TYPE, TCK_ALL, TC_NODE, TV_ANY },
     { LUMIK_ID, TCK_ALL, TC_NODE, TV_PLAIN },
     { LUMIK_CHILDREN, TCK_HOSTS | TCK(TK_SHAPES) | TCK(TK_ARC), TC_NODE, TV_CHILDREN },   /* shapes: an arc's, centred */
-    { LUMIK_WIDTH, TCK_ALL, TC_NODE | TC_CLASS, TV_SIZE },
-    { LUMIK_HEIGHT, TCK_ALL, TC_NODE | TC_CLASS, TV_SIZE },
+    { LUMIK_WIDTH, TCK_ALL, TC_NODE | TC_CLASS, TV_BOUND },
+    { LUMIK_HEIGHT, TCK_ALL, TC_NODE | TC_CLASS, TV_BOUND },
     { LUMIK_MIN_WIDTH, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_MIN_HEIGHT, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_MAX_WIDTH, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
@@ -293,13 +292,11 @@ static bool tree_cover_value(lumiv_t value) { return lumiv_ok(value) && !lumiv_i
 
 static bool tree_cover_plain(lumiv_t value) { return tree_cover_value(value) && !value_is(value); }
 
-static bool tree_cover_fraction(lumiv_t value) { return lumiv_is_str(value) && lumiv_vocab(value) == LUMIVV_PCT && luminode_int(value.d, value.h) % 100; }
-
 /* A `when` entry's value: of a row whose form is a plain one, and plain itself. */
 static bool tree_cover_fixed(const tree_cover_key_t *row, lumiv_t value)
 {
-    if (row->form != TV_PLAIN && row->form != TV_SIZE && row->form != TV_VALUE && row->form != TV_BOUND) return false;
-    return tree_cover_plain(value) && !(row->form == TV_SIZE && tree_cover_fraction(value));
+    if (row->form != TV_PLAIN && row->form != TV_VALUE && row->form != TV_BOUND) return false;
+    return tree_cover_plain(value);
 }
 
 static void tree_cover_key(tree_cover_t *cover, lumiv_t member, int kind, int where, const char *what);
@@ -395,15 +392,6 @@ static bool tree_cover_bound(tree_cover_t *cover, lumiv_t member, const char *na
     return !detail || *detail;
 }
 
-/* A size: plain, a fraction of a percent counted under its own name, or bound (tree_cover_bound()). */
-/* @cost O(reasons x len) per miss; as tree_cover_miss */
-static bool tree_cover_size(tree_cover_t *cover, lumiv_t member, const char *name, int where)
-{
-    if (!tree_cover_plain(member)) return tree_cover_bound(cover, member, name, where);
-    if (tree_cover_fraction(member)) tree_cover_miss(cover, "value", name, "=fraction");
-    return true;
-}
-
 /* A text: any, a range's width kept as the objects keep it (tree_reserve_read()); one that fades between picked values
  * is counted under its own name. */
 /* @cost O(reasons x len) per miss; as tree_cover_miss */
@@ -496,7 +484,6 @@ static bool tree_cover_form(tree_cover_t *cover, const tree_cover_key_t *row, lu
     const char *name = lumilang_key_name(row->key);
     switch (row->form) {
     case TV_PLAIN: return tree_cover_plain(member);
-    case TV_SIZE: return tree_cover_size(cover, member, name, where);
     case TV_BOUND: return tree_cover_bound(cover, member, name, where);
     case TV_VALUE: return tree_cover_value(member);
     case TV_TEXT: return tree_cover_text(cover, member, name);
