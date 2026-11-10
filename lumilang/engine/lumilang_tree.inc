@@ -27,7 +27,7 @@
 enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER };
 enum { TF_SCROLL_X = 1, TF_SCROLL_Y = 2, TF_TAP = 4, TF_DYN = 8, TF_GROW = 16, TF_WRAP = 32, TF_HIDDEN = 64, TF_HOLD = 128 };
 enum { TST_PRESSED = 1, TST_DISABLED = 2, TST_CHECKED = 4, TST_OWN_COLOR = 8 };   /* a record's own states; OWN_COLOR: it states a `color` */
-enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64 };   /* input: the keypad's focus is on it, its value is being edited, a drag has it or the record it is in */
+enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 };   /* input: the keypad's focus is on it, its value is being edited, a drag has it or the record it is in, a scroll of it is under way */
 /* A size as stated: px >= 0, else one of these, or TS_PCT - percent */
 #define TS_HUG (-1)
 #define TS_FILL (-2)
