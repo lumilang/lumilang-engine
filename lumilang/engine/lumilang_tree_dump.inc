@@ -19,6 +19,16 @@ static tree_t *tree_drawing(const lv_obj_t *object)
 /* @cost O(children) per record; children = the record's own */
 static const char *tree_dump_text(ctx_t *c, const tree_node_t *r, lumiv_t node, char *number, size_t room)
 {
+    if (r->text && r->kind == TK_LABEL) {   /* layout: as drawn, a cut label with its "...", as the objects' label holds it */
+        static char shown[LUMILANG_TEXT_MAX];
+        lv_area_t box;
+        tree_area(r, &box);
+        box = (lv_area_t) { box.x1 + tree_inset(r, 3), box.y1 + tree_inset(r, 0), box.x2 - tree_inset(r, 1), box.y2 - tree_inset(r, 2) };
+        lv_text_attributes_t attributes;
+        lv_point_t size = { 0, 0 };
+        snprintf(shown, sizeof shown, "%s", tree_label_text(r, tree_font(r), tree_text_align(r), &box, &attributes, &size));
+        return shown;
+    }
     if (r->text) return r->text;
     if (r->kind == TK_SLIDER) {
         int32_t min, max, step;
@@ -84,6 +94,14 @@ static void tree_dump_fields(int at, int skipped, lumilang_dump_record_t *row)
     row->id = name;
     row->text = tree_dump_text(&c, r, node, number, sizeof number);
     row->scroll = (r->flags & TF_SCROLL_X) ? "x" : (r->flags & TF_SCROLL_Y) ? "y" : "";
+    if (*row->scroll) {   /* input: where it is, how far it goes and whether a sweep still moves it */
+        int32_t before, after;
+        tree_scroll_room(r, &before, &after);
+        row->scrollbar = true;
+        row->scroll_at = r->scroll;
+        row->scroll_max = r->scroll + LV_MAX(after, 0);
+        row->scrolling = lv_anim_get((void *) r, tree_sweep_step) != NULL;
+    }
     row->font = tree_font(r);
     row->color = r->kind != TK_IMAGE ? r->color : r->parent == TREE_NONE ? s_tree.color : s_tree.n[r->parent].color;   /* an image's is the text colour around it, its tint apart */
     row->parent = r->parent == TREE_NONE || (skipped && r->parent == 0) ? -1 : tree_dump_rows(skipped, r->parent);

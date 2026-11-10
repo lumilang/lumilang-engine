@@ -125,7 +125,10 @@ static bool tree_open(lv_obj_t *from)
 /* The one line a refused build logs, whatever refused it; the reason by name is in the report. */
 static void tree_refusal_logged(void)
 {
-    LUMILOG(W, 194, "tree POC: a kind it does not draw, or more than %u nodes", TREE_MAX);
+    if (s_tree_strict)   /* the cover table chose records and the build turned them back: a designed fallback, counted in @@TREE */
+        LUMILOG(I, 205, "tree POC: the build turned the cover table's choice back to objects");
+    else
+        LUMILOG(W, 194, "tree POC: a kind it does not draw, or more than %u nodes", TREE_MAX);
 }
 
 /* The entered tree's records with no room past them, and its looks started: one on at the build snaps, nothing was on

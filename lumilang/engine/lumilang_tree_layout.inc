@@ -108,6 +108,22 @@ static void tree_wrap_keep(const tree_node_t *r)
     s_tree_wrap_moved = true;
 }
 
+/* The text a label shows in `box`, its content: its own, or cut with "..." where an ellipsis text is taller than the
+ * box (text_dots_in()); *attributes and *size as measured. The draw and the dump read it. */
+/* @cost O(bytes) per call; bytes = the text, measured where it can wrap or clip and, where it is cut, read by text_dots_in */
+static const char *tree_label_text(const tree_node_t *r, const lv_font_t *font, lv_text_align_t align, const lv_area_t *box,
+                                   lv_text_attributes_t *attributes, lv_point_t *size)
+{
+    int32_t width = lv_area_get_width(box), height = lv_area_get_height(box);
+    int mode = tree_text_mode(r);
+    tree_label_attributes(r, attributes, width);
+    bool one_line = (attributes->text_flags & LV_TEXT_FLAG_FIT) && !strchr(r->text, '\n');   /* never cut: not measured */
+    if (mode != LUMIVV_WRAP && !one_line) lv_text_get_size_attributes(size, r->text, font, attributes);
+    if (mode != LUMIVV_ELLIPSIS || one_line || text_whole(r->text, font, height, *size)) return r->text;
+    text_box_t text_box = { r->text, font, width, height, align == LV_TEXT_ALIGN_AUTO ? LV_TEXT_ALIGN_LEFT : align };
+    return text_cut(r->text, text_dots_in(&text_box, attributes, (lv_point_t) { r->pad[3], r->pad[0] }));
+}
+
 /* A label's text as text_draw() draws it: wrapped at its box unless it never wraps, "..." where an ellipsis text is
  * taller than its box (text_dots_in()), clipped at the box's foot, on every side for a clip; the box is the record's
  * inside its padding and border. False: `r` is no label and the caller draws its text. */
@@ -120,16 +136,11 @@ static bool tree_draw_label(lv_layer_t *layer, const tree_node_t *r, lv_draw_lab
     lv_area_t clip;
     if (!lv_area_intersect(&clip, box, &layer->_clip_area)) return true;
     int mode = tree_text_mode(r);
-    int32_t width = lv_area_get_width(box), height = lv_area_get_height(box);
     lv_text_attributes_t attributes;
-    tree_label_attributes(r, &attributes, width);
+    const char *shown = tree_label_text(r, label->font, label->align, box, &attributes, &label->text_size);
     label->flag = attributes.text_flags;
-    bool one_line = (attributes.text_flags & LV_TEXT_FLAG_FIT) && !strchr(r->text, '\n');   /* never cut: not measured */
-    if (mode != LUMIVV_WRAP && !one_line) lv_text_get_size_attributes(&label->text_size, r->text, label->font, &attributes);
-    if (mode == LUMIVV_ELLIPSIS && !one_line && !text_whole(r->text, label->font, height, label->text_size)) {
-        lv_text_align_t align = label->align == LV_TEXT_ALIGN_AUTO ? LV_TEXT_ALIGN_LEFT : label->align;
-        text_box_t text_box = { r->text, label->font, width, height, align };
-        label->text = text_cut(r->text, text_dots_in(&text_box, &attributes, (lv_point_t) { r->pad[3], r->pad[0] }));
+    if (shown != r->text) {
+        label->text = shown;
         label->text_static = 0;
         label->text_local = 1;   /* the draw task outlives the next cut text */
     }
@@ -415,11 +426,11 @@ static void tree_at_place(tree_node_t *q, const tree_flow_t *f)
     q->y = (int16_t) (f->cy + f->ch / 2 - q->h / 2 + dy);
 }
 
-/* A box's children at its content's start, a button's centred, one with `at` where that puts it. */
+/* A box's or a button's children at its content's start, as the objects stack them (a button centres its own text,
+ * not its children), one with `at` where that puts it. */
 /* @cost O(children) per layout */
 static void tree_place_box(const tree_node_t *r, const tree_flow_t *f)
 {
-    bool centre = r->kind == TK_BUTTON;
     for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
         tree_node_t *q = &s_tree.n[k];
         if (!tree_shown(q)) continue;
@@ -427,8 +438,8 @@ static void tree_place_box(const tree_node_t *r, const tree_flow_t *f)
             tree_at_place(q, f);
             continue;
         }
-        q->x = (int16_t) (f->cx + (centre ? (f->cw - q->w) / 2 : 0));
-        q->y = (int16_t) (f->cy + (centre ? (f->ch - q->h) / 2 : 0));
+        q->x = (int16_t) f->cx;
+        q->y = (int16_t) f->cy;
     }
 }
 

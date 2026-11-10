@@ -128,6 +128,7 @@ enum {
     TV_SIZES,      /* `when`: per size class, keys of this table in a plain form */
     TV_AT,         /* layout: a place, not eased (an eased `at` jumps on records) */
     TV_ALONG,      /* input: a scroll along the flow, a row's `x`, a col's or a box's `y`, and not under a host object */
+    TV_MARGIN,     /* layout: on a child of a row or a col, where the objects keep room for it */
 };
 
 typedef struct { uint16_t key; uint16_t kinds; uint8_t where, form; } tree_cover_key_t;
@@ -181,11 +182,11 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_TEXT_ALIGN, TCK_TEXT, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_MAX_LINES, TCK_TEXT, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_TEXT_OVERFLOW, TCK_TEXT, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_MARGIN, TCK_ALL, TC_NODE | TC_CLASS, TV_ANY },
-    { LUMIK_MARGIN_TOP, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_MARGIN_RIGHT, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_MARGIN_BOTTOM, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_MARGIN_LEFT, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_MARGIN, TCK_ALL, TC_NODE | TC_CLASS, TV_MARGIN },
+    { LUMIK_MARGIN_TOP, TCK_ALL, TC_NODE | TC_CLASS, TV_MARGIN },
+    { LUMIK_MARGIN_RIGHT, TCK_ALL, TC_NODE | TC_CLASS, TV_MARGIN },
+    { LUMIK_MARGIN_BOTTOM, TCK_ALL, TC_NODE | TC_CLASS, TV_MARGIN },
+    { LUMIK_MARGIN_LEFT, TCK_ALL, TC_NODE | TC_CLASS, TV_MARGIN },
     /* looks */
     { LUMIK_OPACITY, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE), TC_NODE | TC_CLASS | TC_LOOK, TV_VALUE },
     { LUMIK_REPEAT, TCK_BOXES | TCK_TEXT, TC_LOOK, TV_ANY },
@@ -213,6 +214,7 @@ typedef struct {
     bool control;       /* the node being read takes a press, or a record above it would */
     bool missed;        /* the node being read has a reason */
     int8_t kind;        /* the node being read's TK_* */
+    int8_t parent;      /* its parent's TK_*, -1 a host object or none */
     int8_t found[6];    /* the reasons of the node being read, each once */
     uint8_t n_found;
 } tree_cover_t;
@@ -419,6 +421,7 @@ static bool tree_cover_form(tree_cover_t *cover, const tree_cover_key_t *row, lu
     case TV_SCROLL: return lumiv_is_str(member) && lumiv_vocab(member) == LUMIVV_X && !cover->hosted;
     case TV_ALONG: return lumiv_is_str(member) && lumiv_vocab(member) == (kind == TK_ROW ? LUMIVV_X : LUMIVV_Y) && !cover->hosted;
     case TV_AT: return !tree_cover_eased(member);
+    case TV_MARGIN: return cover->parent == TK_ROW || cover->parent == TK_COL;
     case TV_BIND: return tree_cover_bind(member);
     default: return tree_cover_nested(cover, row, member, kind, where, what);
     }
@@ -507,11 +510,14 @@ static bool tree_cover_node(tree_cover_t *cover, lumiv_t node)
     }
     if (!covered && !cover->count) return false;
     bool control = cover->control;
+    int8_t parent = cover->parent;
     lumiv_t children = kind == TK_SHAPES ? lumiv_none() : lumiv_get(tree_instance(cover->c, node), LUMIK_CHILDREN);   /* a group's children are its shapes */
     if (lumiv_is_arr(children)) LUMIV_FOREACH(child, children) {
         if (!lumiv_is_obj(child)) continue;
         cover->control = control;
+        cover->parent = (int8_t) kind;
         if (!tree_cover_node(cover, child)) covered = false;
+        cover->parent = parent;
         if (!covered && !cover->count) return false;
     }
     return covered;
@@ -542,7 +548,7 @@ static bool tree_cover_document(ctx_t *c, lumiv_t doc, lumiv_t root)
         tree_reason_once("doc", "root-size");
         covered = false;
     }
-    tree_cover_t cover = { .c = c, .count = true };
+    tree_cover_t cover = { .c = c, .count = true, .parent = -1 };
     uint16_t scope = c->fs;
     if (!tree_cover_node(&cover, root)) covered = false;
     c->fs = scope;
@@ -554,7 +560,8 @@ static bool tree_cover_document(ctx_t *c, lumiv_t doc, lumiv_t root)
 /* @cost O(nodes x (keys x rows + classes x keys x rows)) per host; as tree_cover_node; bounded: depth <= LUMILANG_MAX_DEPTH */
 static bool tree_cover_children(ctx_t *c, lumiv_t node)
 {
-    tree_cover_t cover = { .c = c, .hosted = true };
+    lumiv_t type = lumiv_get(node, LUMIK_TYPE);
+    tree_cover_t cover = { .c = c, .hosted = true, .parent = (int8_t) (lumiv_is_str(type) ? tree_kind(lumiv_vocab(type)) : -1) };   /* the host's kind */
     uint16_t scope = c->fs;
     bool covered = true, any = false;
     LUMIV_FOREACH(child, lumiv_get(node, LUMIK_CHILDREN)) {

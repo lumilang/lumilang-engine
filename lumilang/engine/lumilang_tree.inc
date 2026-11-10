@@ -9,13 +9,7 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-#ifndef LUMILANG_TREE
-#ifdef LUMILANG_LVGL_MOCK
-#define LUMILANG_TREE 0   /* the fake LVGL lacks what the refresh, the paint and the looks call: its tests read objects */
-#else
-#define LUMILANG_TREE 1
-#endif
-#endif
+/* LUMILANG_TREE, whether the record path is built, is decided in lumilang.c ahead of every part, as the seams to it read it. */
 #ifndef LUMILANG_TREE_REFR
 #define LUMILANG_TREE_REFR 1   /* LumiLang owns the refresh of a record screen: its invalid areas, bands and flushes */
 #endif

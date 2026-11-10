@@ -63,6 +63,13 @@ static const char *TAG = "lumilang";
 #define LUMILANG_AMALGAMATION 1
 
 #include "lumilang_internal.h"
+#ifndef LUMILANG_TREE   /* POC: the record path (lumilang_tree.inc), decided before the parts that declare a seam to it */
+#ifdef LUMILANG_LVGL_MOCK
+#define LUMILANG_TREE 0   /* the fake LVGL lacks what the refresh, the paint and the looks call: its tests read objects */
+#else
+#define LUMILANG_TREE 1
+#endif
+#endif
 #include "lumilang_caps.h"
 #include "generated/lumilang_tables.h"
 #ifdef LUMILANG_LEAN   /* -Os from here on, but for LUMILANG_HOT (lumilang_internal.h) */

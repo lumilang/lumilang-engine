@@ -355,14 +355,17 @@ bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dump_recor
 /* POC: a record's fields, as dump_node_body() writes the object the record stands for, and `record` to tell them apart. */
 static void dump_record_body(lv_obj_t *host, const lumilang_dump_record_t *row, bool in_template, FILE *out)
 {
-    char grid[24];
+    char grid[24], pos[112] = "";
     snprintf(grid, sizeof grid, ",\"cols\":%d,\"span\":%d", row->cols, row->span);
+    if (*row->scroll && !in_template)   /* scroll_state()'s fields, along the one axis a record scrolls */
+        snprintf(pos, sizeof pos, ",\"scroll_%s\":%d,\"scroll_%s_max\":%d,\"settled\":%s", row->scroll, row->scroll_at, row->scroll,
+                 row->scroll_max, tf(!row->scrolling));
     node_fields_t fields = { .area = &row->area, .type = row->type, .scroll = row->scroll, .snap = "", .gesture = row->drag ? "exclude" : "", .enabled = row->enabled,
                         .hidden = row->hidden, .clickable = row->clickable, .font = lumilang_font_role(row->font), .foreground = row->color,
                         .ground = row->ground, .ground_far = row->ground, .grid = in_template ? "" : grid, .drag = row->drag,
                         .live = in_template ? "" : row->pressed && row->checked ? ",\"state\":[\"pressed\",\"checked\"]"
                                 : row->pressed ? ",\"state\":[\"pressed\"]" : row->checked ? ",\"state\":[\"checked\"]" : ",\"state\":[]",
-                        .position = "" };
+                        .position = pos, .scrollbar = row->scrollbar };
     if (!row->grounded) {
         fields.ground = lv_style_prop_get_default(LV_STYLE_BG_COLOR).color;
         ground_at(host, &row->area, &fields.ground, &fields.ground_far);
