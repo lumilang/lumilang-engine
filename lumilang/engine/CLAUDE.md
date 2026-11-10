@@ -18,6 +18,8 @@ edit its entry in the same commit.
   → `lumilang_build` (widgets) → the patch pass in `lumilang.c` (state to widgets);
   `lumilang_look`, `lumilang_trigger`, `lumilang_motion`, `lumilang_drag` animate what it built;
   `lumilang_local`, `lumilang_press`, `lumilang_set` and `lumilang_zone` are what a press writes and reaches; `lumilang_global` is what the host feeds.
+- `LUMILANG_RECORDS` (`lumilang.c`, default 0, host only) is the records-only build (UI-157): a document drawn whole from
+  LumiLang's node records or refused, logged and counted (`@@RECORDS`), never built from objects.
 - `theme/` and `generated/` are separate translation units, pure C that a
   host probe can call; the amalgamation reaches them through headers only.
 - lwjson is fetched (`deps/lwjson.json`, REG-7), never committed; only `luminode.c` calls it.

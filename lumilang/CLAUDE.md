@@ -100,7 +100,7 @@ measures a fix on every example, pattern and stress document; method: skill `com
 - `tools/msgcheck.py check` — warnings and errors follow `lumilang-tools/MESSAGES.md`;
   an over-length exception goes in `tools/msg-baseline.json` with its reason (BIZ-2).
 - `render_harness/` — build-once render tool for static documents (UI-27):
-  `python3 render_harness/build.py` once, then any number of CLI renders or
+  `python3 render_harness/build.py` once (`--records 1`: the records-only `render_harness-records1`, UI-157), then any number of CLI renders or
   `--serve PORT` HTTP requests with no further compile; `--press ID` holds a
   node down (`--release MS` lets go); `--tap ID@MS` or `--tap X:Y@MS` taps a node's centre or a point through LumiLang's grab areas; `--key ROLE@MS` presses a keypad key, focus started (at most 16 keys and touches); `--theme-display mono` is an e-paper's theme; `--dump FILE.json` writes the
   laid-out tree as a flat, parent-linked node array, for a verify-retry
