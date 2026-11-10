@@ -7,6 +7,7 @@
 #endif
 
 #include "lumilang_drag_math.h"
+#include "lumilang_tree_input_seam.inc"
 
 /* One drag at a time: there is one pointer. */
 typedef struct {
@@ -63,6 +64,7 @@ static char s_drag_anim_var;   /* the release sweep's lv_anim var */
 /* The press landed on a tap inside or over the drag, not on the drag itself. */
 static bool drag_on_tap(void)
 {
+    if (tree_drag_hosts(s_drag.obj)) return tree_drag_on_tap();
     lv_obj_t *a = lv_indev_get_active_obj();
     return a && a != s_drag.obj && press_answers(a);
 }
@@ -117,6 +119,7 @@ static void drag_state_tree(lv_obj_t *o, bool on)
 /* @cost O(nodes) per press or lift; as drag_state_tree */
 static void drag_state(bool on)
 {
+    if (tree_drag_hosts(s_drag.obj)) return tree_drag_state(on);
     if (s_drag.obj) drag_state_tree(s_drag.obj, on);
 }
 
@@ -172,6 +175,7 @@ static void drag_ring(lumiv_t cfg, double unit, double *inner, double *outer)
 /* What `o`'s drag maps over: its content box, the whole box on an axis padding empties. */
 static drag_box_t drag_area_of(lv_obj_t *o)
 {
+    if (tree_drag_hosts(o)) return tree_drag_area();
     lv_area_t c, b;
     lv_obj_get_content_coords(o, &c);
     lv_obj_get_coords(o, &b);
@@ -277,6 +281,7 @@ static bool drag_animates(void)
 
 static drag_pt_t drag_point_at(lv_obj_t *o, lv_point_t p)
 {
+    if (tree_drag_hosts(o)) return tree_drag_point_at(p);
     lv_area_t box;
     lv_obj_get_coords(o, &box);
     int32_t side = LV_MAX(LV_MIN(lv_area_get_width(&box), lv_area_get_height(&box)), 1);
@@ -288,6 +293,7 @@ static drag_pt_t drag_point(lv_obj_t *o)
     lv_point_t p = { 0, 0 };
     lv_indev_t *in = lv_indev_active();
     if (in) lv_indev_get_point(in, &p);
+    tree_drag_shift(o, &p);
     return drag_point_at(o, p);
 }
 

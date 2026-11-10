@@ -58,6 +58,7 @@ static void tree_drop(tree_t *tree, bool unhook)
     tree_refr_own(false);
     tree_kinds_free();
     tlook_swaps_drop();
+    tree_input_free();
     for (uint16_t at = 0; s_tree.n && at < s_tree.count; at++) free(s_tree.n[at].text);
     free(s_tree.n);
     for (uint16_t at = 0; at < s_tree.n_look; at++) free(s_tree.look[at]);
@@ -222,6 +223,7 @@ static void tree_root_hook(tree_t *tree, lv_obj_t *parent)
                                              LV_EVENT_RELEASED, LV_EVENT_PRESS_LOST };
     lv_obj_remove_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(parent, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(parent, LV_OBJ_FLAG_PRESS_LOCK);   /* input: a finger that leaves the screen keeps its press, as an object's does */
     for (size_t at = 0; at < sizeof codes / sizeof codes[0]; at++) lv_obj_add_event_cb(parent, tree_root_cb, codes[at], tree);
 #ifndef LUMILANG_LVGL_MOCK
     lv_obj_t *screen = lv_obj_get_screen(parent);
@@ -360,7 +362,9 @@ static void tree_host_shown(lv_event_t *e, lv_event_code_t code, lv_obj_t *host)
     } else if (code == LV_EVENT_HIT_TEST) {
         tree_island_sync();
         lv_hit_test_info_t *info = lv_event_get_param(e);
-        info->res = tree_hit(*info->point) >= 0;
+        lv_point_t shift;
+        int under;
+        info->res = tree_hit(*info->point, &shift, &under) >= 0;   /* the input part's target choice, its pad's shift unused here */
     } else if (code == LV_EVENT_PRESSED || code == LV_EVENT_PRESSING || code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
         tree_island_sync();
         if (code == LV_EVENT_RELEASED && lv_indev_get_scroll_obj(lv_indev_active())) s_tree.dragging = true;   /* an ancestor scrolled: no tap */

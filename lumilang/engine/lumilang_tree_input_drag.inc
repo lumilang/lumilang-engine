@@ -1,0 +1,132 @@
+/* POC, not for merge. The record path, a drag on a record: lumilang_drag.inc's one gesture runs with the screen as its
+ * object, and this part answers what it reads off an object - the box, the finger, the `dragging` state, a tap over
+ * it - and sends it the press. Declared in lumilang_tree_input_seam.inc. Included by lumilang_tree_input.inc. */
+#ifndef LUMILANG_AMALGAMATION
+#error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
+#endif
+
+/* The drag part's gesture is on a record: every read of its object is this part's to answer. */
+static bool tree_drag_hosts(const lv_obj_t *object)
+{
+    const tree_t *tree = s_tree_pointer;
+    return tree && tree_live(tree) && object == tree->root && s_tree_input.host >= 0;
+}
+
+/* The press landed on a tap inside or over the drag record, not on it (drag_on_tap()). */
+static bool tree_drag_on_tap(void) { return s_tree_input.target != s_tree_input.host; }
+
+/* `dragging` on the drag record and everything in it (drag_state_tree()); a tap the press was handed over from stops looking pressed. */
+/* @cost O(nodes x depth + looks x entries x tracks x entries x sets) per claim or lift; the records after the host asked for their ancestor, then tlook_states; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+static void tree_drag_state(bool on)
+{
+    tree_t *was = tree_enter(s_tree_pointer);   /* the drag part asks from its own gesture, outside every tree */
+    uint16_t host = (uint16_t) s_tree_input.host;
+    for (uint16_t record = host; record < s_tree.count && (record == host || tree_is_above(host, record)); record++) {
+        tree_node_t *r = &s_tree.n[record];
+        r->state = (uint8_t) (on ? r->state | TST_DRAGGING : r->state & ~TST_DRAGGING);
+    }
+    if (on && tree_drag_on_tap()) tree_pressed(-1);
+    else tlook_states(lv_tick_get());
+    tree_leave(was);
+}
+
+/* What the drag maps over: the record's content box, the whole box on an axis padding empties (drag_area_of()). */
+static drag_box_t tree_drag_area_in(void);
+
+/* The drag part asks from its own gesture, outside every tree: the pointer's tree is entered for the answer. */
+static drag_box_t tree_drag_area(void)
+{
+    tree_t *was = tree_enter(s_tree_pointer);
+    drag_box_t box = tree_drag_area_in();
+    tree_leave(was);
+    return box;
+}
+
+static drag_box_t tree_drag_area_in(void)
+{
+    const tree_node_t *r = &s_tree.n[s_tree_input.host];
+    drag_box_t box = { r->x, r->y, r->x + r->w - 1, r->y + r->h - 1 };
+    return drag_area((drag_box_t) { box.x1 + r->pad[3], box.y1 + r->pad[0], box.x2 - r->pad[1], box.y2 - r->pad[2] }, box);
+}
+
+/* The finger as the pointer reads it, moved by a grab pad's win. */
+static void tree_drag_shift(const lv_obj_t *object, lv_point_t *point)
+{
+    if (!tree_drag_hosts(object)) return;
+    point->x += s_tree_input.shift.x;
+    point->y += s_tree_input.shift.y;
+}
+
+static drag_pt_t tree_drag_point_at_in(lv_point_t point);
+
+static drag_pt_t tree_drag_point_at(lv_point_t point)
+{
+    tree_t *was = tree_enter(s_tree_pointer);
+    drag_pt_t at = tree_drag_point_at_in(point);
+    tree_leave(was);
+    return at;
+}
+
+static drag_pt_t tree_drag_point_at_in(lv_point_t point)
+{
+    const tree_node_t *r = &s_tree.n[s_tree_input.host];
+    int32_t side = LV_MAX(LV_MIN(r->w, r->h), 1);
+    return drag_coordinates(tree_drag_area(), point.x, point.y, s_drag.parts, side, s_drag.parts & DRAG_PART(DRAG_ANGLE) ? tree_grab_pad(r, mm_milli_px(7000)) : 0);
+}
+
+/* One press event to the drag on the host record, as its node's callback would hear it bubbled. */
+/* @cost O(parts x moves + parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per event; as drag_on */
+static void tree_drag_send(lv_event_code_t code)
+{
+    const tree_node_t *r = &s_tree.n[s_tree_input.host];
+    drag_on(s_tree.root, code, (void *) (uintptr_t) (r->node | (uint32_t) r->scope << 16));
+}
+
+/* The drag record a press on `target` reaches: itself or the nearest drag it is in, else `under`, the drag a tap is handed over to; -1 none. */
+/* @cost O(depth) per press; depth <= LUMILANG_MAX_DEPTH */
+static int tree_drag_of(int target, int under)
+{
+    for (const tree_node_t *r = target >= 0 ? &s_tree.n[target] : NULL; r; r = tree_parent(r))
+        if (r->press_kind & TIN_DRAG) return (int) (r - s_tree.n);
+    return under;
+}
+
+/* A new press: a release sweep still running on the old host lands first (drag_settle()), then the drag hears PRESSED. */
+/* @cost O(depth + parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per press; as tree_drag_of, drag_settle and drag_on */
+static void tree_drag_press(int target, int under)
+{
+    int host = tree_drag_of(target, under);
+    s_tree_input.hears = host >= 0;
+    if (host < 0) return;
+    if (drag_obj() == s_tree.root) drag_settle();
+    s_tree_input.host = (int16_t) host;
+    tree_drag_send(LV_EVENT_PRESSED);
+}
+
+/* The press ends for the drag: the lift, or PRESS_LOST when a scroll or a hold took it. */
+/* @cost O(parts x moves + parts x locals + parts x depth x sheets + fp x names + groups x shapes x ptx x instr) per event; as drag_on */
+static void tree_drag_end(lv_event_code_t code)
+{
+    if (!s_tree_input.hears) return;
+    s_tree_input.hears = false;
+    tree_drag_send(code);
+}
+
+/* Whether the drag keeps a scroller above it from moving along x (`across`) or y: a part on that axis or a polar part
+ * (the chain flags apply_drag() takes off), and any axis once the press is the drag's (drag_pin()). */
+/* @cost O(depth) per move; as tree_is_above */
+static bool tree_drag_blocks(int scroller, bool across)
+{
+    if (!s_tree_input.hears || drag_obj() != s_tree.root) return false;
+    if (s_drag.claimed && !s_drag.yielded) return true;
+    if (scroller != s_tree_input.host && !tree_is_above(scroller, s_tree_input.host)) return false;
+    unsigned polar = DRAG_PART(DRAG_ANGLE) | DRAG_PART(DRAG_RADIUS);
+    return s_drag.parts & (polar | DRAG_PART(across ? DRAG_X : DRAG_Y));
+}
+
+/* A document freed with a drag on one of its records: the gesture goes with it, unreported. */
+/* @cost O(parts x locals) per free; as drag_cancel; bounded: the delete event only cancels, no move, patch or report runs */
+static void tree_drag_free(void)
+{
+    if (s_tree_input.host >= 0 && drag_obj() == s_tree.root) tree_drag_send(LV_EVENT_DELETE);
+}

@@ -110,6 +110,10 @@ static void tree_draw_reading(lv_layer_t *layer, const tree_node_t *r, const lv_
     lv_draw_rect(layer, &paint, &knob);
 }
 
+static void tree_draw_scrollbar_down(lv_layer_t *layer, const tree_node_t *r);
+static lv_opa_t tree_bar_opacity(const tree_node_t *r, lv_opa_t rest);
+static void tree_bar_hold(int32_t low, int32_t high, int32_t least, int32_t *from, int32_t *to);
+
 static void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *r)
 {
     /* lv_obj_get_scrollbar_area() with the default theme's scrollbar (its pad 7 and width 5 at LV_DPI_DEF) */
@@ -120,11 +124,12 @@ static void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *r)
     int32_t rem = r->w - 2 * space - len, right = content - r->w - r->scroll;
     int32_t x = r->x + space + rem - (int32_t) ((int64_t) rem * right / (content - r->w));
     lv_area_t a = { x, r->y + r->h - space - thick, x + len - 1, r->y + r->h - 1 - space };
+    tree_bar_hold(r->x + space, r->x + r->w - 1 - space, LV_DPX(10), &a.x1, &a.x2);
     lv_draw_rect_dsc_t paint;
     lv_draw_rect_dsc_init(&paint);
     paint.bg_color = token_by_id(LUMIVV_MUTED);
     paint.bg_opa = lumilang_theme_inks_only() ? LV_OPA_COVER : LV_OPA_70;
-    paint.bg_opa = tlook_fade(r, paint.bg_opa);
+    paint.bg_opa = tlook_fade(r, tree_bar_opacity(r, paint.bg_opa));
     paint.radius = LV_RADIUS_CIRCLE;
     lv_draw_rect(layer, &paint, &a);
 }
@@ -202,6 +207,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
             for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) tree_draw(layer, c, k, &kids, rc);
         layer->_clip_area = here;
         tree_draw_scrollbar(layer, r);
+        tree_draw_scrollbar_down(layer, r);
     }
     layer->_clip_area = clip_was;
 }

@@ -11,7 +11,6 @@
 /* ---- looks: what a state or a condition changes about a record's paint, and the move between two looks ---- */
 
 enum { TLP_BG, TLP_TEXT, TLP_DARKEN, TLP_GROW, TLP_BG_OPA, TLP__N };   /* a native look's properties; DARKEN: a recolour over the subtree; GROW: px each side */
-enum { TST_FOCUSED = 16, TST_DRAGGING = 32, TST_EDITED = 64 };   /* looks: more of a record's own states (tree_node_t.state), set through tree_state_set() */
 static const bool TLOOK_COLOUR[TLP__N] = { true, true, true, false, false };
 
 typedef struct { lv_color_t color; uint8_t num; } tval_t;   /* num: an opacity, or px grown */

@@ -38,6 +38,7 @@
 enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER, TK_SHAPES, TK_BAR };
 enum { TF_SCROLL_X = 1, TF_SCROLL_Y = 2, TF_TAP = 4, TF_DYN = 8, TF_GROW = 16, TF_WRAP = 32, TF_HIDDEN = 64, TF_HOLD = 128 };
 enum { TST_PRESSED = 1, TST_DISABLED = 2, TST_CHECKED = 4, TST_OWN_COLOR = 8 };   /* a record's own states; OWN_COLOR: it states a `color` */
+enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 };   /* the keypad's focus is on it, its value is being edited, a drag has it or the record it is in (input sets these, looks read them through tree_state_set), a scroll of it is under way */
 /* A size as stated: px >= 0, else one of these, or TS_PCT - percent */
 #define TS_HUG (-1)
 #define TS_FILL (-2)
@@ -65,6 +66,9 @@ typedef struct {
     const lv_image_dsc_t *pic;
     /* layout: */
     uint16_t lay;                      /* 1 + the record's layout block (`at`, a percent's hundredths); 0 none */
+    /* input: */
+    uint8_t press_kind;                /* TIN_*: what its press does beyond a tap or a hold */
+    uint8_t zone;                      /* 1 + its grab block (a hit shape, 3D items, a stated pad); 0 none */
 } tree_node_t;
 
 #define TREE_KINDS_TYPES
@@ -113,6 +117,9 @@ typedef struct tree_s {
     bool tl_running;                   /* a document look moved on the last pass */
     uint8_t n_swap;                    /* how many of `swap` are on */
     tswap_t swap[TREE_LOOK_SWAPS];     /* the picked texts fading through */
+    /* input: */
+    struct tree_grab_s **grab;         /* the grab blocks, by tree_node_t.zone - 1 */
+    uint16_t n_grab, cap_grab;
 } tree_t;
 
 /* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one. */
@@ -154,6 +161,17 @@ static void tree_leave(tree_t *was)
     tree_t *tree = s_tree_now;
     s_tree_now = was;
     if (--tree->entered == 0 && tree->dead) tree_release(tree);
+}
+
+/* The tree whose records hold `record` entered, else the one entered again: LVGL's animation timer runs a record's
+ * sweep or fade outside every tree. */
+/* @cost O(trees) per call; trees = the trees alive */
+static tree_t *tree_enter_of(const void *record)
+{
+    tree_t *holder = s_tree_now;
+    for (tree_t *tree = s_tree_list; tree; tree = tree->next)
+        if (tree->n && (const tree_node_t *) record >= tree->n && (const tree_node_t *) record < tree->n + tree->count) holder = tree;
+    return tree_enter(holder);
 }
 
 static int32_t tree_slop(void) { return mm_milli_px(2000); }   /* SCROLL_LIMIT_MILLI: the drag threshold main sets on LVGL's pointer */
