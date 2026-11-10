@@ -271,8 +271,8 @@ def snap_grey4(rgb):
     """16 levels, no hue. Rec.709 luma, which is what a grey panel's driver
     does to a colour it was handed."""
     y = round(0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2])
-    lvl = min(15, max(0, round(y / 17)))
-    return (lvl * 17,) * 3
+    level = round(y / 17)   # 0..15: a luma is 0..255
+    return (level * 17,) * 3
 
 
 def snap_mono(rgb):

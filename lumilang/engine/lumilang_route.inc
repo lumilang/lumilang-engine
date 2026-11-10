@@ -253,7 +253,7 @@ static void route_report(void)
 /* @cost O(routes x pts^2) per frame; routes = connector lines, pts <= 32; bounded: a fingerprint skips an unchanged layout */
 int lumilang_route_refresh(void)
 {
-    if (!s_route_head || !s_rt) return 0;
+    if (!s_route_head) return 0;   /* s_rt lives while a line is registered */
     route_input_t *g = &s_rt->g;
     memset(g, 0, sizeof *g);
     lv_obj_update_layout(lv_obj_get_screen(s_route_head->self));

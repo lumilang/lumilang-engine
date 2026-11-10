@@ -314,10 +314,8 @@ static double luma(uint32_t c)
 static uint32_t snap_grey4(uint32_t c)
 {
     long y = (long) py_round(luma(c));
-    long lvl = (long) py_round(y / 17.0);
-    if (lvl < 0) lvl = 0;
-    if (lvl > 15) lvl = 15;
-    uint32_t v = (uint32_t) (lvl * 17);
+    long level = (long) py_round(y / 17.0);   /* 0..15: a luma is 0..255 */
+    uint32_t v = (uint32_t) (level * 17);
     return (v << 16) | (v << 8) | v;
 }
 
@@ -1131,10 +1129,10 @@ const char *lumilang_theme_name_at(int i)
     return (unsigned) i < LUMILANG_N_TOKENS ? LUMILANG_TOKENS[i] : NULL;
 }
 
-uint32_t lumilang_theme_rgb_at(int i)
+uint32_t lumilang_theme_rgb_at(int i)   /* i: 0 to lumilang_theme_count() - 1 */
 {
     lumilang_theme_init();
-    return (unsigned) i < LUMILANG_N_TOKENS ? s_tok[i] : 0;
+    return s_tok[i];
 }
 
 bool lumilang_theme_has_ladder(void)

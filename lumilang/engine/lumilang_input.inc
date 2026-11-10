@@ -603,9 +603,8 @@ static void keyboard_place(void)
     lv_obj_update_layout(s_kb.sheet);
 }
 
-static void keyboard_type(const char *character)
+static void keyboard_type(input_field_t *field, const char *character)
 {
-    input_field_t *field = input_of(s_kb.field);
     char upper[KEYBOARD_CHAR_MAX + 1];
     if (field->kind == LUMIVV_NUMBER && !keyboard_number_takes(field->text, character[0], field->decimals)) return;
     if (s_live->shift) keyboard_upper(character, upper);
@@ -616,9 +615,8 @@ static void keyboard_type(const char *character)
 }
 
 /* A multi-tap key: a tap within KEYBOARD_CYCLE_MS of the last on the same key steps the character just typed. */
-static void keyboard_cycle(int index)
+static void keyboard_cycle(input_field_t *field, int index)
 {
-    input_field_t *field = input_of(s_kb.field);
     const char *cycle = s_live->plan.keys[index].key.text;
     uint32_t now = lv_tick_get();
     char character[KEYBOARD_CHAR_MAX + 1];
@@ -629,13 +627,13 @@ static void keyboard_cycle(int index)
         uint8_t shift = s_live->shift;
         s_live->shift = s_live->cycle_shift;
         keyboard_cycle_char(cycle, s_live->cycle_index, character);
-        keyboard_type(character);
+        keyboard_type(field, character);
         s_live->shift = shift;
     } else {
         s_live->cycle_index = 0;
         s_live->cycle_shift = s_live->shift;
         keyboard_cycle_char(cycle, 0, character);
-        keyboard_type(character);
+        keyboard_type(field, character);
     }
     s_live->cycle_key = (int8_t) index;
     s_live->cycle_at = now;
@@ -683,9 +681,8 @@ static void input_toggle(input_field_t *field, int index)
 }
 
 /* @cost O(chars + options) per enter; as input_complete */
-static void keyboard_submit(void)
+static void keyboard_submit(input_field_t *field)
 {
-    input_field_t *field = input_of(s_kb.field);
     if (!input_complete(field)) {
         s_live->short_of_min = true;
         keyboard_invalidate_preview();   /* the count or range turns `danger` now, not at the next key */
@@ -707,11 +704,10 @@ static void keyboard_page(uint8_t page)
 }
 
 /* A key that edits the text or the shift; a held delete clears, a held shift locks. */
-static void keyboard_edit(int index, const keyboard_key_t *key, bool hold)
+static void keyboard_edit(input_field_t *field, int index, const keyboard_key_t *key, bool hold)
 {
-    input_field_t *field = input_of(s_kb.field);
-    if (key->action == KEY_TYPE || key->action == KEY_SPACE) keyboard_type(key->action == KEY_SPACE ? " " : key->text);
-    else if (key->action == KEY_CYCLE) keyboard_cycle(index);
+    if (key->action == KEY_TYPE || key->action == KEY_SPACE) keyboard_type(field, key->action == KEY_SPACE ? " " : key->text);
+    else if (key->action == KEY_CYCLE) keyboard_cycle(field, index);
     else if (key->action == KEY_SHIFT) s_live->shift = hold ? 2 : s_live->shift ? 0 : 1;
     else if (key->action == KEY_SIGN) field->typed |= keyboard_number_negate(field->text, sizeof field->text, field->max_chars);
     else if (key->action == KEY_DELETE) {
@@ -721,35 +717,36 @@ static void keyboard_edit(int index, const keyboard_key_t *key, bool hold)
     }
 }
 
-/* What one key does to the field and the keyboard. */
+/* What one key does to the field and the keyboard; nothing before the submit's event replaces the field. */
 /* @cost O(options x chars) per key; options <= LUMILANG_CHOICES_MAX, chars <= LUMILANG_INPUT_BYTES */
 static void keyboard_act(int index, bool hold)
 {
-    if (index < 0 || index >= s_live->plan.count || !input_of(s_kb.field)) return;
+    input_field_t *field = index >= 0 && index < s_live->plan.count ? input_of(s_kb.field) : NULL;
+    if (!field) return;
     const keyboard_key_t *key = &s_live->plan.keys[index].key;
     uint8_t shift_before = s_live->shift;
     s_live->short_of_min = false;
     if (key->action != KEY_CYCLE) s_live->cycle_key = -1;
     if (key->action == KEY_ENTER) {
-        keyboard_submit();
+        keyboard_submit(field);
         return;
     }
     if (key->action == KEY_PAGE) {
         keyboard_page(key->page);
         return;
     }
-    if (key->action == KEY_OPTION && input_of(s_kb.field)->kind == LUMIVV_MULTISELECT) {
-        input_toggle(input_of(s_kb.field), key->page);
+    if (key->action == KEY_OPTION && field->kind == LUMIVV_MULTISELECT) {
+        input_toggle(field, key->page);
         keyboard_invalidate_key(index);
         keyboard_invalidate_preview();
         return;
     }
     if (key->action == KEY_OPTION) {
-        input_pick(input_of(s_kb.field), key->page);
-        keyboard_submit();
+        input_pick(field, key->page);
+        keyboard_submit(field);
         return;
     }
-    keyboard_edit(index, key, hold);
+    keyboard_edit(field, index, key, hold);
     if (s_live->shift != shift_before) lv_obj_invalidate(s_kb.sheet);
     else keyboard_invalidate_key(index);
     keyboard_invalidate_preview();

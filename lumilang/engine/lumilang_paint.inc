@@ -200,7 +200,6 @@ static void paint_draw_callback(lv_event_t *event)
 #ifndef LUMILANG_LVGL_MOCK
     const paint_t *paint = lv_event_get_user_data(event);
     lv_obj_t *widget = lv_event_get_target_obj(event);
-    if (!paint) return;
     lv_area_t box;
     lv_obj_get_coords(widget, &box);
     paint_draw(lv_event_get_layer(event), paint, &box, lv_obj_get_style_radius(widget, LV_PART_MAIN));

@@ -5,10 +5,12 @@
 
 static const lumilang_motion_t STILL = {0, LUMILANG_CURVE_STEP_END};
 
+_Static_assert(sizeof LUMILANG_CLASS_ANIMATES == LUMILANG_DISPLAY_PALETTE + 1, "a display class each");
+
+/* display: lumilang_theme_cfg()'s, or a lumilang_motion_display_from() answer. */
 static bool animates(lumilang_display_t display)
 {
-    unsigned d = (unsigned) display;
-    return d < sizeof LUMILANG_CLASS_ANIMATES && LUMILANG_CLASS_ANIMATES[d];
+    return LUMILANG_CLASS_ANIMATES[display];
 }
 
 uint32_t lumilang_motion_follow_period(uint32_t a_ms, uint32_t b_ms)
@@ -28,7 +30,7 @@ uint32_t lumilang_motion_follow_period(uint32_t a_ms, uint32_t b_ms)
 lumilang_motion_t lumilang_motion_for(lumilang_motion_role_t role, lumilang_display_t display,
                                 uint32_t period_ms)
 {
-    if ((unsigned) role >= LUMILANG_MOTION_ROLE_COUNT || !animates(display)) {
+    if (!animates(display)) {
         return STILL;
     }
     if (role == LUMILANG_MOTION_FOLLOW) {
