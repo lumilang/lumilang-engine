@@ -968,6 +968,7 @@ static void tlook_run(void)
     s_tree.tl_running = true;
 }
 
+/* @cost O(looks) per move; as tree_timer_run */
 static void tlook_move(tlook_t *l)
 {
     l->moving = true;

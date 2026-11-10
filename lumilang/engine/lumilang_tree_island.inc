@@ -10,11 +10,10 @@
 
 static const luminode_doc_t *s_tree_island_doc;     /* the document being built whose covered subtrees become islands */
 
-static void tree_beat_cb(lv_timer_t *timer);
 static void tree_root_cb(lv_event_t *e);
 static void tree_host_cb(lv_event_t *e);
 
-/* A tree with no records yet, on the list; its heartbeat waits paused. NULL: no memory. */
+/* A tree with no records yet, on the list; no clock until a look moves (tree_timer_run). NULL: no memory. */
 static tree_t *tree_new(const luminode_doc_t *doc, lv_obj_t *root, lv_obj_t *host)
 {
     tree_t *tree = lumilang_malloc(sizeof *tree);
@@ -24,12 +23,6 @@ static tree_t *tree_new(const luminode_doc_t *doc, lv_obj_t *root, lv_obj_t *hos
     tree->doc = doc;
     tree->root = root;
     tree->host = host;
-    tree->timer = lv_timer_create(tree_beat_cb, LV_DEF_REFR_PERIOD, NULL);
-    if (!tree->timer) {
-        free(tree);
-        return NULL;
-    }
-    lv_timer_pause(tree->timer);
     tree->next = s_tree_list;
     s_tree_list = tree;
     return tree;
@@ -66,7 +59,6 @@ static void tree_drop(tree_t *tree, bool unhook)
     for (uint16_t at = 0; at < s_tree.n_icons; at++) icon_release(s_tree.icons[at]);
     free(s_tree.icons);
     free(s_tree.lay);
-    if (s_tree.timer) lv_timer_pause(s_tree.timer);
     if (s_tree.root) tree_unhook(tree, unhook);
     s_tree.n = NULL;
     s_tree.look = NULL;
@@ -78,19 +70,6 @@ static void tree_drop(tree_t *tree, bool unhook)
     s_tree.press = s_tree.scroller = -1;
     s_tree.root = s_tree.host = NULL;
     s_tree.dead = true;
-    tree_leave(was);
-}
-
-/* A tree's heartbeat: the looks' frame and, owning the refresh, the display's, run on that tree. Its document not yet
- * the held one, it waits without pausing: the build that started it comes before the adoption. */
-/* @cost O(trees + looks x entries x tracks x entries x sets + areas x areas + areas x bands x nodes x tracks) per frame; as tree_timer_cb */
-static void tree_beat_cb(lv_timer_t *timer)
-{
-    tree_t *tree = s_tree_list;
-    while (tree && tree->timer != timer) tree = tree->next;
-    if (!tree || !tree_live(tree)) return;
-    tree_t *was = tree_enter(tree);
-    tree_timer_cb(timer);
     tree_leave(was);
 }
 
@@ -509,10 +488,6 @@ static bool tree_island_build(ctx_t *c, lv_obj_t *host, lumiv_t node, int kind)
     c->cls_valid = false;
     c->rep->nodes += s_tree.count - 1;
     tree_island_lay();
-    if (!s_tree.n_look) {   /* nothing of it ever moves: no heartbeat */
-        lv_timer_delete(s_tree.timer);
-        s_tree.timer = NULL;
-    }
     lv_obj_add_event_cb(host, tree_host_cb, LV_EVENT_ALL, tree);
     if (presses) lv_obj_add_flag(host, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_ADV_HITTEST);
     lv_obj_refresh_self_size(host);

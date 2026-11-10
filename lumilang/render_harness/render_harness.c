@@ -49,6 +49,7 @@
 #include "fb_format.h"
 #include "dither.h"
 #include "cost_probe.h"
+#include "fps_overlay.h"
 
 /* ------------------------------------------------------------- display -- */
 /* host_render.c's flush, through the same fb_format.h, in the board's colour format (--color). */
@@ -76,6 +77,20 @@ static void pointer_open(void);
 static void *s_buf, *s_buf2;
 static bool s_partial;      /* --partial: the board's two 40-line bands (panel_display.c DRAW_BUFFER_LINES), not one full buffer */
 static int s_band = 40;     /* --band LINES: partial, with bands this tall */
+static bool s_fps;          /* --fps: the panel's FPS chart on LVGL's system layer, over whatever the document draws */
+static bool s_direct;       /* --direct: one whole-frame buffer drawn into in place and flushed area by area, the QEMU bench board's mode */
+
+/* A direct display's flush: the area's rows lie in the whole frame at `px`. */
+static void flush_direct_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px)
+{
+    uint32_t stride = lv_draw_buf_width_to_stride((uint32_t) s_w, s_cf);
+    px += (size_t) area->y1 * stride + (size_t) area->x1 * lv_color_format_get_size(lv_display_get_color_format(disp));
+    for (int32_t y = area->y1; y <= area->y2; y++, px += stride) {
+        lv_area_t row = { area->x1, y, area->x2, y };
+        fb_flush(s_cf, &row, px, s_rgb, s_w, 3);
+    }
+    lv_display_flush_ready(disp);
+}
 
 /* A fresh display of this size, every render: a render harness is asked for
  * many different documents in one server process and a document that
@@ -95,6 +110,7 @@ static void display_open(int w, int h, int dpi, const char *shape)
     s_buf = malloc(bytes);
     s_buf2 = s_partial ? malloc(bytes) : NULL;
 
+    if (s_disp) fps_overlay_set_enabled(false);   /* its chart and its count are the old display's */
     if (s_disp) lv_display_delete(s_disp);
     lv_theme_default_deinit();   /* else lv_display_create() keeps the last display's theme paddings */
     s_disp = lv_display_create(w, h);
@@ -102,12 +118,17 @@ static void display_open(int w, int h, int dpi, const char *shape)
     lv_display_set_flush_cb(s_disp, flush_cb);
     lv_display_set_buffers(s_disp, s_buf, s_buf2, (uint32_t) bytes,
                            s_partial ? LV_DISPLAY_RENDER_MODE_PARTIAL : LV_DISPLAY_RENDER_MODE_FULL);
+    if (s_direct && !s_partial && s_cf != LV_COLOR_FORMAT_I1) {   /* a 1-bit frame is whole bytes across: not flushed by rows here */
+        lv_display_set_flush_cb(s_disp, flush_direct_cb);
+        lv_display_set_buffers(s_disp, s_buf, NULL, (uint32_t) bytes, LV_DISPLAY_RENDER_MODE_DIRECT);
+    }
     lv_display_set_default(s_disp);
     lumilang_icons_set(&icons_compiled);
     lumilang_set_dpi(dpi);
     lumilang_set_shape(shape ? shape : "rect");
     lumilang_set_scale(1.0f);
     pointer_open();   /* before the load: LumiLang wraps the one pointer for grab areas, as a board's */
+    if (s_fps) fps_overlay_set_enabled(true);
 }
 
 /* ------------------------------------------------------ runtime images -- */
@@ -885,6 +906,8 @@ static void usage(void)
         "                      [--epoch MS]  (the ms tick starts at MS: 4294966296 is 1 s short of its wrap)\n"
         "                      [--partial]  (the board's two 40-line bands, RENDER_MODE_PARTIAL)\n"
         "                      [--band LINES]  (--partial with bands LINES tall)\n"
+        "                      [--direct]  (one whole-frame buffer, RENDER_MODE_DIRECT, flushed area by area)\n"
+        "                      [--fps]  (the panel's FPS chart on the system layer)\n"
         "                      [--release MS]  (the pressed ids let go at MS)\n"
         "                      [--tap ID@MS[,...]] [--hold ID@MS[,...]]  (a click / long press at MS; ID or X:Y in px)\n"
         "                      [--down ID@MS]  (a finger down at MS and kept there: a live press after the build)\n"
@@ -1371,6 +1394,8 @@ static int parse_arg_probe(const char *a, int i, int argc, char **argv, struct c
 
 static int parse_arg_color(const char *a, int i, int argc, char **argv)
 {
+    if (!strcmp(a, "--fps"))    { s_fps = true; return i; }
+    if (!strcmp(a, "--direct")) { s_direct = true; return i; }
     if (strcmp(a, "--color") || i + 1 >= argc) return -1;
     if (fb_format_from(argv[i + 1], &s_cf)) return i + 1;
     fprintf(stderr, "--color is rgb565, i1 or l8, not %s\n", argv[i + 1]);
