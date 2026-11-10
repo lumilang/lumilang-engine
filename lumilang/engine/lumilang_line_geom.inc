@@ -407,7 +407,7 @@ static void line_point_q16(const line_draw_t *ld, int32_t w, int32_t h, int inde
 
 /* `rot` and a look's turn added as cos and sin in Q27; true unless they turn nothing. */
 /* @cost O(1) per call; bounded: line_cos_sin()'s reduction is at most 38 doublings */
-static bool line_turn_q27(const line_draw_t *draw, int32_t *cos_q27, int32_t *sin_q27)
+static __attribute__((noinline)) bool line_turn_q27(const line_draw_t *draw, int32_t *cos_q27, int32_t *sin_q27)
 {
     float turn = draw->rot;
     uint32_t spin;
