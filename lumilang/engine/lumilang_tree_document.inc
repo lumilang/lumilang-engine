@@ -164,6 +164,7 @@ static void tree_patch_one(lumiv_t state)
         if (!(r->flags & TF_DYN)) continue;
         lumiv_t node = lumiv_at_scope(c->doc, r->node, r->scope);
         c->fs = LUMIS_INDEX(r->scope);
+        repeat_scope_t frame = tree_frame_enter(c, at);   /* shapes: the repeat instance it was built in */
         bool moved = tree_paint(c, r, node);
         if (r->kind == TK_LABEL || r->kind == TK_BUTTON) moved |= tree_patch_text(c, r, node, &relayout);
         if (r->kind == TK_SLIDER && tree_value(c, r, node))
@@ -176,6 +177,7 @@ static void tree_patch_one(lumiv_t state)
         if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_invalidate(r, tree_line_reach(at));   /* shapes: with a line's caps */
         if (r->look) tlook_binds(c, r, now);
         if (moved) tree_invalidate(r, 0);
+        repeat_scope_swap(c, &frame);
     }
     tlook_states(now);
     if (relayout) tree_relayout();

@@ -882,7 +882,7 @@ static void build_line_rotate(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
     ld->turns = true;
     ld->rot = (float) rotate_value(c, rv, repeat_i_of(c), repeat_total_of(c), &reads);
     if (reads && c->shapes) shapes_track(c, rv, ld->rot);
-    else if (reads) lumip_add_scoped(c, o, rv, LUMIP_VALUE_LINE_ROTATE, ld->rot);
+    else if (reads && o) lumip_add_scoped(c, o, rv, LUMIP_VALUE_LINE_ROTATE, ld->rot);   /* no object: a record's line, which its tree patches */
 }
 
 /* A shape's vertices, kept as the document states them (src[]) until
@@ -933,7 +933,7 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
     ld->pt_expr_resize = (names & PT_NAMES_BOX) != 0;
     if (c->shapes) ld->pt_expr_tick = any_tick;
     else if (any_tick) line_pt_expr_run(ld);
-    else if (names & PT_NAMES_STATE) lumip_add(c, o, lumiv_none(), LUMIP_VALUE_LINE_POINTS, false);
+    else if ((names & PT_NAMES_STATE) && o) lumip_add(c, o, lumiv_none(), LUMIP_VALUE_LINE_POINTS, false);   /* no object: a record's line */
 }
 
 /* `needle`'s closed set (lumilang.schema.json), read once here at the value
@@ -956,7 +956,7 @@ static void build_line_needle_value(ctx_t *c, line_draw_t *ld, lumiv_t needle, l
     int32_t reading = bound_reading(bound(c, val), range, range.min);
     ld->x->cur_value = reading;
     ld->n = 2;
-    if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_NEEDLE, reading);
+    if (o && state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_NEEDLE, reading);   /* no object: a record's line */
 }
 
 /* @cost O(names) per node; as build_line_needle_value */
@@ -1044,7 +1044,7 @@ static void build_line_trend(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
     ld->x->trend_count = (uint8_t) count;
     for (int32_t index = 0; index < count; index++) ld->trend_val[index] = first_reading;
     ld->n = (uint8_t) count;
-    if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_TREND, first_reading);
+    if (o && state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_TREND, first_reading);
 }
 
 /* `house.n` -> the id span and a port; `house` alone -> the id and ANY; in a

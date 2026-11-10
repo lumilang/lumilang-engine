@@ -481,6 +481,20 @@ static int tree_cover_group(tree_cover_t *cover, lumiv_t node)
     return TK_SHAPES;
 }
 
+/* shapes: a `repeat` is no record: its children are added to its parent once per instance (tree_add_repeat()); its own
+ * keys are a literal count and a binding. Answers the parent's kind, which its children are under. */
+/* @cost O(keys x reasons x len) per node; keys <= 8, as tree_cover_miss */
+static int tree_cover_repeat(tree_cover_t *cover, lumiv_t node)
+{
+    LUMIV_FOREACH(member, node) {
+        int key = lumiv_key(member);
+        if (key == LUMIK_NONE || key == LUMIK_UNKNOWN || key == LUMIK_TYPE || key == LUMIK_ID || key == LUMIK_CHILDREN || key == LUMIK_BINDING) continue;
+        if (key == LUMIK_COUNT && lumiv_type(member) == LUMIN_INT) continue;
+        tree_cover_miss(cover, "key", lumilang_key_name(key), "@repeat");
+    }
+    return cover->parent;
+}
+
 /* The node's own keys and its classes' against the table; its kind, -1 for one the records do not draw. */
 /* @cost O(keys x rows + classes x keys x rows) per node; classes <= 8, the node's names */
 static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
@@ -511,6 +525,14 @@ static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
     return kind;
 }
 
+/* shapes: the node's kind as tree_cover_own() reads it, a `repeat` as tree_cover_repeat() reads it. */
+/* @cost O(keys x rows + classes x keys x rows) per node; as tree_cover_own */
+static int tree_cover_kind(tree_cover_t *cover, lumiv_t node)
+{
+    lumiv_t type = lumiv_get(node, LUMIK_TYPE);
+    return lumiv_is_str(type) && lumiv_vocab(type) == LUMIVV_REPEAT ? tree_cover_repeat(cover, node) : tree_cover_own(cover, node);
+}
+
 /* Whether the subtree at `node` is covered. The counting walk visits every node it can reach and files each node's
  * reasons; the other stops at the first. */
 /* @cost O(nodes x (keys x rows + classes x keys x rows)) per subtree; as tree_cover_own; depth <= LUMILANG_MAX_DEPTH */
@@ -518,7 +540,7 @@ static bool tree_cover_node(tree_cover_t *cover, lumiv_t node)
 {
     cover->missed = false;
     cover->n_found = 0;
-    int kind = tree_cover_own(cover, node);
+    int kind = tree_cover_kind(cover, node);
     bool covered = !cover->missed;
     if (cover->count) {
         s_tree_cover.walked++;

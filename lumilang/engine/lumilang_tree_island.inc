@@ -51,6 +51,7 @@ static void tree_drop(tree_t *tree, bool unhook)
     tree_t *was = tree_enter(tree);
     tree_refr_own(false);
     tree_kinds_free();
+    tree_shapes_free();   /* shapes: the repeat frames */
     tlook_swaps_drop();
     tree_input_free();
     for (uint16_t at = 0; s_tree.n && at < s_tree.count; at++) free(s_tree.n[at].text);
@@ -448,14 +449,9 @@ static bool tree_island_children(ctx_t *c, lumiv_t node, int kind)
     tree_island_root(c, node, kind);
     uint16_t last = TREE_NONE;
     LUMIV_FOREACH(child, P(c, node, LUMIK_CHILDREN)) {
-        int added = tree_add(c, child, 0, kind);
-        if (added < 0) {
-            tree_refusal_logged();
-            return false;
-        }
-        if (last == TREE_NONE) s_tree.n[0].first = (uint16_t) added;
-        else s_tree.n[last].next = (uint16_t) added;
-        last = (uint16_t) added;
+        if (tree_add_child(c, child, 0, kind, &last)) continue;   /* shapes: linked after the last; a repeat's children once per instance */
+        tree_refusal_logged();
+        return false;
     }
     return true;
 }

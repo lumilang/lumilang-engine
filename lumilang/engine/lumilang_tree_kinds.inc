@@ -43,17 +43,27 @@ typedef struct {
 
 #define s_tree_kinds (s_tree.kinds)   /* the entered tree's */
 
-/* What record `record` hosts: its group, its line; NULL for none. */
-/* @cost O(hosts) per call; hosts = the document's hosted groups and lines, <= TREE_MAX; bounded: a binary search, log hosts steps */
-static void *tree_host_of(uint16_t record)
+/* The entry for `record` in a list of `count` side blocks kept in record order, each `stride` bytes and beginning
+ * with its record's index; -1 for none. The hosted groups and lines, the readings and the repeat frames share it. */
+/* @cost O(count) per call; count <= TREE_MAX; bounded: a binary search, log count steps */
+static int tree_side_of(const void *list, size_t stride, uint16_t count, uint16_t record)
 {
-    for (uint16_t low = 0, high = s_tree_kinds.count; low < high;) {
+    for (uint16_t low = 0, high = count; low < high;) {
         uint16_t middle = (uint16_t) ((low + high) / 2u);
-        if (s_tree_kinds.host[middle].record == record) return s_tree_kinds.host[middle].hosted;
-        if (s_tree_kinds.host[middle].record < record) low = (uint16_t) (middle + 1u);
+        uint16_t at = *(const uint16_t *) ((const char *) list + middle * stride);
+        if (at == record) return middle;
+        if (at < record) low = (uint16_t) (middle + 1u);
         else high = middle;
     }
-    return NULL;
+    return -1;
+}
+
+/* What record `record` hosts: its group, its line; NULL for none. */
+/* @cost O(hosts) per call; as tree_side_of; hosts = the document's hosted groups and lines, <= TREE_MAX */
+static void *tree_host_of(uint16_t record)
+{
+    int at = tree_side_of(s_tree_kinds.host, sizeof s_tree_kinds.host[0], s_tree_kinds.count, record);
+    return at < 0 ? NULL : s_tree_kinds.host[at].hosted;
 }
 
 /* @cost O(hosts) per call; as tree_host_of; bounded: a binary search, log hosts steps */
@@ -270,16 +280,11 @@ static lumiv_t tree_instance(const ctx_t *c, lumiv_t node)
 
 /* ------------------------------------------------------------------------------------------------- bound values -- */
 
-/* @cost O(readings) per call; readings = the document's bars and sliders, <= TREE_MAX; bounded: a binary search, log readings steps */
+/* @cost O(readings) per call; as tree_side_of; readings = the document's bars and sliders, <= TREE_MAX */
 static tree_reading_t *tree_reading_of(uint16_t record)
 {
-    for (uint16_t low = 0, high = s_tree_kinds.readings; low < high;) {
-        uint16_t middle = (uint16_t) ((low + high) / 2u);
-        if (s_tree_kinds.reading[middle].record == record) return &s_tree_kinds.reading[middle];
-        if (s_tree_kinds.reading[middle].record < record) low = (uint16_t) (middle + 1u);
-        else high = middle;
-    }
-    return NULL;
+    int at = tree_side_of(s_tree_kinds.reading, sizeof s_tree_kinds.reading[0], s_tree_kinds.readings, record);
+    return at < 0 ? NULL : &s_tree_kinds.reading[at];
 }
 
 /* The value a bar or a slider shows: its `value`, or for a slider that states none its `bind` (control_bound()). */

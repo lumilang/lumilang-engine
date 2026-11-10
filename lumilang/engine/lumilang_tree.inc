@@ -3,8 +3,7 @@
  * screen, or an island's host in a document the objects build. Layout, paint, hit test, scroll, taps, holds, a bound
  * slider, looks on LumiLang's own clock and, under LUMILANG_TREE_REFR, the dirty areas, bands and flushes are this part's.
  * Kinds: row, col, box, spacer, label, button, image, slider, shapes, bar, line, polygon.
- * This file: the switches, the constants, the record, the
- * tree's state and the sections in order (owners: research/lv-obj-poc/r3/README.md). */
+ * This file: the switches, constants, record, tree state and the sections in order (owners: research/lv-obj-poc/r3/README.md). */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -71,6 +70,9 @@ typedef struct {
 #define TREE_LOOKS_TYPES
 #include "lumilang_tree_looks.inc"      /* its types, which the tree's state holds */
 #undef TREE_LOOKS_TYPES
+#define TREE_SHAPES_TYPES
+#include "lumilang_tree_shapes.inc"     /* its types, which the tree's state holds */
+#undef TREE_SHAPES_TYPES
 
 typedef struct tree_s {
     tree_node_t *n;
@@ -115,6 +117,8 @@ typedef struct tree_s {
     /* input: */
     struct tree_grab_s **grab;         /* the grab blocks, by tree_node_t.zone - 1 */
     uint16_t n_grab, cap_grab;
+    /* shapes: */
+    tree_shapes_t shapes;              /* the repeat instances runs of records were built in */
 } tree_t;
 
 /* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one. */

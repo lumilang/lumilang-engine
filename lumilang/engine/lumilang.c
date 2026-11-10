@@ -788,13 +788,7 @@ static void patch_state(lumip_entry_t *e, lv_state_t state, bool on, int *moved)
  * repeat_scope_swap() takes to leave it. @req UI-49 @req UI-50 @req UI-51 */
 static repeat_scope_t entry_enter(const lumip_entry_t *e, ctx_t *c)
 {
-    int32_t ri, rt;
-    uint16_t rb;
-    lumip_repeat_unpack(e->anim_target, &ri, &rt, &rb);
-    repeat_scope_t rs = { rt != 0 || rb != 0, ri, rt, rb ? lumiv_of(s_doc_owned, rb) : lumiv_none() };
-    rs.binding.s = c->fs;
-    repeat_scope_swap(c, &rs);
-    return rs;
+    return repeat_enter_packed(e->anim_target, c);
 }
 
 /* An LUMIP_VALUE_LINE_ROTATE's value, in its instance. */
