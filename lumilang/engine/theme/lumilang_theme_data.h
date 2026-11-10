@@ -15,7 +15,7 @@
 typedef struct { int32_t bg, s1, s2, s3, outline, muted, fg, accent, acc_c, on_acc_c; } lumilang_ramp_t;
 typedef struct { const char *id; int32_t default_hue, tint, accent_c_lo, accent_c_hi;
                  const char *seed; lumilang_ramp_t dark, light; } lumilang_dir_t;
-typedef struct { const char *name; int32_t h, c, L_dark, L_light, L_night; } lumilang_sem_t;
+typedef struct { uint8_t token; int32_t h, c, L_dark, L_light, L_night; } lumilang_sem_t;   /* token: a LUMILANG_TOKEN_* */
 
 static const lumilang_dir_t LUMILANG_DIRS[] = {
   {"hearth", 41943040, 4294967, 21474836, 40265318, "#c9743a",
@@ -63,19 +63,6 @@ static const lumilang_ramp_t LUMILANG_NIGHT = {32212255,42949673,53687091,657666
 #define LUMILANG_GREY_SEED_C 8053064
 #define LUMILANG_GREY_SEED_ACCENT_C 29527900
 
-static const lumilang_sem_t LUMILANG_SEM[] = {
-  {"ok", 157286400,34896609,204010947,139586437,177167401},
-  {"warn", 81788928,40265318,222801428,166429983,193273528},
-  {"danger", 26214400,45634028,187904819,144955146,169114337},
-  {"heat", 50331648,42949673,206695301,161061274,187904819},
-  {"cool", 246415360,32212255,201326592,150323855,177167401},
-  {"water", 209715200,34896609,166429983,118111601,147639501},
-  {"grass", 127926272,42949673,155692564,102005473,134217728},
-  {"light", 85983232,45634028,214748365,161061274,187904819},
-  {"shade", 316669952,37580964,187904819,155692564,166429983},
-};
-#define LUMILANG_N_SEM (sizeof(LUMILANG_SEM) / sizeof(LUMILANG_SEM[0]))
-
 /* The closed set. A name not here is not a token, and lumilang_token()
  * says so rather than guessing. Order is the lookup order and index 6
  * is `fg`, which is what an unknown name falls back to. */
@@ -102,6 +89,42 @@ static const char *const LUMILANG_TOKENS[] = {
   "shade",
 };
 #define LUMILANG_N_TOKENS (sizeof(LUMILANG_TOKENS) / sizeof(LUMILANG_TOKENS[0]))
+/* Each token's index in LUMILANG_TOKENS: the derivation names a token by these, never by its text. */
+enum {
+  LUMILANG_TOKEN_BG,
+  LUMILANG_TOKEN_SURFACE_1,
+  LUMILANG_TOKEN_SURFACE_2,
+  LUMILANG_TOKEN_SURFACE_3,
+  LUMILANG_TOKEN_OUTLINE,
+  LUMILANG_TOKEN_MUTED,
+  LUMILANG_TOKEN_FG,
+  LUMILANG_TOKEN_ACCENT,
+  LUMILANG_TOKEN_ON_ACCENT,
+  LUMILANG_TOKEN_ACCENT_CONTAINER,
+  LUMILANG_TOKEN_ON_ACCENT_CONTAINER,
+  LUMILANG_TOKEN_OK,
+  LUMILANG_TOKEN_WARN,
+  LUMILANG_TOKEN_DANGER,
+  LUMILANG_TOKEN_HEAT,
+  LUMILANG_TOKEN_COOL,
+  LUMILANG_TOKEN_WATER,
+  LUMILANG_TOKEN_GRASS,
+  LUMILANG_TOKEN_LIGHT,
+  LUMILANG_TOKEN_SHADE,
+};
+
+static const lumilang_sem_t LUMILANG_SEM[] = {
+  {LUMILANG_TOKEN_OK, 157286400,34896609,204010947,139586437,177167401},
+  {LUMILANG_TOKEN_WARN, 81788928,40265318,222801428,166429983,193273528},
+  {LUMILANG_TOKEN_DANGER, 26214400,45634028,187904819,144955146,169114337},
+  {LUMILANG_TOKEN_HEAT, 50331648,42949673,206695301,161061274,187904819},
+  {LUMILANG_TOKEN_COOL, 246415360,32212255,201326592,150323855,177167401},
+  {LUMILANG_TOKEN_WATER, 209715200,34896609,166429983,118111601,147639501},
+  {LUMILANG_TOKEN_GRASS, 127926272,42949673,155692564,102005473,134217728},
+  {LUMILANG_TOKEN_LIGHT, 85983232,45634028,214748365,161061274,187904819},
+  {LUMILANG_TOKEN_SHADE, 316669952,37580964,187904819,155692564,166429983},
+};
+#define LUMILANG_N_SEM (sizeof(LUMILANG_SEM) / sizeof(LUMILANG_SEM[0]))
 
 /* 4-bit grey and 1-bit: not derived, chosen. See theme.json. */
 static const uint8_t LUMILANG_GREY_LIGHT[LUMILANG_N_TOKENS] = {15,13,12,11,8,5,0,2,15,13,2,6,4,1,3,8,8,7,3,7};

@@ -544,8 +544,6 @@ static int tok_index(const char *name)
     return LUMILANG_NAME_INDEX(LUMILANG_TOKENS, name);
 }
 
-#define T(name) tok[tok_index(name)]
-
 static const lumilang_dir_t *find_dir(const char *id)
 {
     int index = LUMILANG_NAME_INDEX(LUMILANG_DIRS, id);
@@ -599,7 +597,7 @@ const char *lumilang_theme_error(void) { return s_err; }
  * A pair binds when the LATER of its two tokens is placed, so one pass over
  * the tokens in order enforces each pair exactly once, always against a
  * partner that is already a colour the panel can show. */
-static const char *const LUMILANG_SURFACES[] = {"bg", "surface-1", "surface-2", "surface-3"};
+static const uint8_t LUMILANG_SURFACES[] = {LUMILANG_TOKEN_BG, LUMILANG_TOKEN_SURFACE_1, LUMILANG_TOKEN_SURFACE_2, LUMILANG_TOKEN_SURFACE_3};
 #define LUMILANG_N_SURFACES (sizeof(LUMILANG_SURFACES) / sizeof(LUMILANG_SURFACES[0]))
 
 static int bindings(lumilang_bind_t *b, int idx, const uint32_t *tok,
@@ -630,7 +628,7 @@ static int bindings(lumilang_bind_t *b, int idx, const uint32_t *tok,
          * surface-2 on exactly the level bg was already using. A card the same
          * colour as the page is not an elevation. */
         for (unsigned j = 0; j < LUMILANG_N_SURFACES; j++) {
-            int sj = tok_index(LUMILANG_SURFACES[j]);
+            int sj = LUMILANG_SURFACES[j];
             if (sj == idx) break;
             lumilang_bind_t y = {BIND_DISTINCT, sj, idx, tok[sj], 0, 0, 0.0, lad_floor, lad_dl, 0};
             b[n++] = y;
@@ -653,7 +651,7 @@ static void refuse(const lumilang_bind_t *w, int idx, lumilang_display_t display
              (unsigned) miss);
 }
 
-typedef struct { const char *name; fx_t L, C, h; } lumilang_spec_t;
+typedef struct { int token; fx_t L, C, h; } lumilang_spec_t;   /* token: a LUMILANG_TOKEN_*; -1 is on-accent, decided below */
 
 /* Every token, derived ONTO what the panel can show.
  *
@@ -734,31 +732,28 @@ static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_
 
     lumilang_spec_t *spec = w->spec;
     int ns = 0;
-    spec[ns].name = "bg";       spec[ns].L = r->bg;      spec[ns].C = tint;         spec[ns++].h = nh;
-    spec[ns].name = "surface-1"; spec[ns].L = r->s1;      spec[ns].C = tint;         spec[ns++].h = nh;
-    spec[ns].name = "surface-2"; spec[ns].L = r->s2;      spec[ns].C = tint;         spec[ns++].h = nh;
-    spec[ns].name = "surface-3"; spec[ns].L = r->s3;      spec[ns].C = tint;         spec[ns++].h = nh;
+    spec[ns++] = (lumilang_spec_t) { LUMILANG_TOKEN_BG, r->bg, tint, nh };
+    spec[ns++] = (lumilang_spec_t) { LUMILANG_TOKEN_SURFACE_1, r->s1, tint, nh };
+    spec[ns++] = (lumilang_spec_t) { LUMILANG_TOKEN_SURFACE_2, r->s2, tint, nh };
+    spec[ns++] = (lumilang_spec_t) { LUMILANG_TOKEN_SURFACE_3, r->s3, tint, nh };
+    if (mode == LUMILANG_MODE_NIGHT) spec[ns++] = (lumilang_spec_t) { LUMILANG_TOKEN_FG, r->fg, FX(0.045), DEG(75) };
+    else spec[ns++] = (lumilang_spec_t) { LUMILANG_TOKEN_FG, r->fg, mul(tint, FX(0.6)), hue };
+    spec[ns++] = (lumilang_spec_t) { LUMILANG_TOKEN_MUTED, r->muted, mul(tint, muted_k), nh };
+    spec[ns++] = (lumilang_spec_t) { LUMILANG_TOKEN_OUTLINE, r->outline, mul(tint, FX(1.6)), nh };
     if (mode == LUMILANG_MODE_NIGHT) {
-        spec[ns].name = "fg";   spec[ns].L = r->fg;      spec[ns].C = FX(0.045);        spec[ns++].h = DEG(75);
+        spec[ns++] = (lumilang_spec_t) { LUMILANG_TOKEN_ACCENT, r->accent, FX(0.09), ah };
+        spec[ns++] = (lumilang_spec_t) { -1, 0, 0, 0 };
+        spec[ns++] = (lumilang_spec_t) { LUMILANG_TOKEN_ACCENT_CONTAINER, r->acc_c, FX(0.05), ah };
+        spec[ns++] = (lumilang_spec_t) { LUMILANG_TOKEN_ON_ACCENT_CONTAINER, r->on_acc_c, FX(0.06), ah };
     } else {
-        spec[ns].name = "fg";   spec[ns].L = r->fg;      spec[ns].C = mul(tint, FX(0.6)); spec[ns++].h = hue;
-    }
-    spec[ns].name = "muted";    spec[ns].L = r->muted;   spec[ns].C = mul(tint, muted_k); spec[ns++].h = nh;
-    spec[ns].name = "outline";  spec[ns].L = r->outline; spec[ns].C = mul(tint, FX(1.6)); spec[ns++].h = nh;
-    if (mode == LUMILANG_MODE_NIGHT) {
-        spec[ns].name = "accent";              spec[ns].L = r->accent;   spec[ns].C = FX(0.09); spec[ns++].h = ah;
-        spec[ns].name = NULL;                  spec[ns].L = 0;           spec[ns].C = 0;        spec[ns++].h = 0;
-        spec[ns].name = "accent-container";    spec[ns].L = r->acc_c;    spec[ns].C = FX(0.05); spec[ns++].h = ah;
-        spec[ns].name = "on-accent-container"; spec[ns].L = r->on_acc_c; spec[ns].C = FX(0.06); spec[ns++].h = ah;
-    } else {
-        spec[ns].name = "accent";              spec[ns].L = r->accent;   spec[ns].C = accC;              spec[ns++].h = hue;
-        spec[ns].name = NULL;                  spec[ns].L = 0;           spec[ns].C = 0;                 spec[ns++].h = 0;
-        spec[ns].name = "accent-container";    spec[ns].L = r->acc_c;    spec[ns].C = mul(accC, FX(0.5)); spec[ns++].h = hue;
-        spec[ns].name = "on-accent-container"; spec[ns].L = r->on_acc_c; spec[ns].C = mul(accC, FX(0.6)); spec[ns++].h = hue;
+        spec[ns++] = (lumilang_spec_t) { LUMILANG_TOKEN_ACCENT, r->accent, accC, hue };
+        spec[ns++] = (lumilang_spec_t) { -1, 0, 0, 0 };
+        spec[ns++] = (lumilang_spec_t) { LUMILANG_TOKEN_ACCENT_CONTAINER, r->acc_c, mul(accC, FX(0.5)), hue };
+        spec[ns++] = (lumilang_spec_t) { LUMILANG_TOKEN_ON_ACCENT_CONTAINER, r->on_acc_c, mul(accC, FX(0.6)), hue };
     }
     for (unsigned i = 0; i < LUMILANG_N_SEM; i++) {
         const lumilang_sem_t *e = &LUMILANG_SEM[i];
-        spec[ns].name = e->name;
+        spec[ns].token = e->token;
         spec[ns].L = mode == LUMILANG_MODE_DARK ? e->L_dark
                    : mode == LUMILANG_MODE_LIGHT ? e->L_light : e->L_night;
         spec[ns].C = mul(e->c, sem_c);
@@ -781,8 +776,8 @@ static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_
     }
     const fx_t rung[LUMILANG_N_SURFACES] = {r->bg, r->s1, r->s2, r->s3};
     for (unsigned i = 1; i < LUMILANG_N_SURFACES; i++) {
-        int idx = tok_index(LUMILANG_SURFACES[i]);
-        lad_prev[idx] = tok_index(LUMILANG_SURFACES[i - 1]);
+        int idx = LUMILANG_SURFACES[i];
+        lad_prev[idx] = LUMILANG_SURFACES[i - 1];
         lad_sign[idx] = rung[i] >= rung[i - 1] ? 1 : -1;
     }
 
@@ -791,7 +786,7 @@ static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_
         if (giv[i] >= 0) lad_prev[i] = -1;
 
     const lumilang_floors_t *fl = &LUMILANG_FLOORS[fclass];
-    int i_accent = tok_index("accent"), i_on_accent = tok_index("on-accent");
+    const int i_accent = LUMILANG_TOKEN_ACCENT, i_on_accent = LUMILANG_TOKEN_ON_ACCENT;
     int i_oa_pair = -1;
     for (unsigned i = 0; i < LUMILANG_N_PAIRS; i++)
         if (LUMILANG_PAIRS[i].a == i_on_accent && LUMILANG_PAIRS[i].b == i_accent)
@@ -799,20 +794,21 @@ static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_
 
     for (int si = 0; si < ns; si++) {
         lumilang_bind_t b[LUMILANG_MAX_BINDS];
-        int gi = spec[si].name ? tok_index(spec[si].name) : i_on_accent;
+        bool decided = spec[si].token < 0;
+        int gi = decided ? i_on_accent : spec[si].token;
         lumilang_snap_fn ts = snap;
         if (giv && giv[gi] >= 0) {
             /* A server's colour is the ideal, walked like a derived one. @req UI-61 */
             uint32_t g = (uint32_t) giv[gi];
             lch_t k = oklch(g);
             bool grey = ((g >> 16) & 0xff) == (g & 0xff) && ((g >> 8) & 0xff) == (g & 0xff);
-            spec[si].name = LUMILANG_TOKENS[gi];
+            decided = false;
             spec[si].L = k.L;
             spec[si].C = grey ? 0 : k.C;
             spec[si].h = grey ? 0 : k.h;
             if (grey && snap == snap565) ts = snap565_axis;
         }
-        if (spec[si].name == NULL) {
+        if (decided) {
             /* on-accent is DECIDED, not fixed: whichever of near-black and
              * near-white has the larger |Lc| on the accent the panel will
              * SHOW, not on the one that was meant. Then it walks that pole
@@ -933,30 +929,29 @@ static void derive_palette(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed
     int nm = 0;
     for (int i = 0; i < n; i++) if (pal[i] != paper) marks[nm++] = pal[i];
 
-    uint32_t danger = snap_palette(base[tok_index("danger")], marks, nm);
+    uint32_t danger = snap_palette(base[LUMILANG_TOKEN_DANGER], marks, nm);
     uint32_t free_[8] = {0};
     int nf = 0;
     /* One colour ink and the ink: nothing to leave, so `danger` claims none of it. @req UI-102 */
     for (int i = 0; i < nm; i++) if ((nm == 2 && danger != ink) || marks[i] != danger) free_[nf++] = marks[i];
     if (nf == 0) free_[nf++] = ink;
 
-    static const char *const PAPER_T[] = {"bg", "surface-1", "surface-2", "surface-3"};
-    static const char *const INK_T[] = {"outline", "muted", "fg"};
-    for (unsigned i = 0; i < sizeof(PAPER_T) / sizeof(*PAPER_T); i++) T(PAPER_T[i]) = paper;
-    for (unsigned i = 0; i < sizeof(INK_T) / sizeof(*INK_T); i++) T(INK_T[i]) = ink;
-    T("danger") = danger;
-    T("accent") = snap_palette(base[tok_index("accent")], free_, nf);
+    static const uint8_t INK_TOKENS[] = {LUMILANG_TOKEN_OUTLINE, LUMILANG_TOKEN_MUTED, LUMILANG_TOKEN_FG};
+    for (unsigned i = 0; i < LUMILANG_N_SURFACES; i++) tok[LUMILANG_SURFACES[i]] = paper;
+    for (unsigned i = 0; i < sizeof(INK_TOKENS) / sizeof(*INK_TOKENS); i++) tok[INK_TOKENS[i]] = ink;
+    tok[LUMILANG_TOKEN_DANGER] = danger;
+    tok[LUMILANG_TOKEN_ACCENT] = snap_palette(base[LUMILANG_TOKEN_ACCENT], free_, nf);
     /* @req UI-62 */
     for (unsigned i = 0; i < LUMILANG_N_SEM; i++) {
-        int k = tok_index(LUMILANG_SEM[i].name);
-        if (strcmp(LUMILANG_SEM[i].name, "danger")) tok[k] = snap_palette(base[k], free_, nf);
+        int k = LUMILANG_SEM[i].token;
+        if (k != LUMILANG_TOKEN_DANGER) tok[k] = snap_palette(base[k], free_, nf);
     }
-    int64_t ap = llabs(apca(paper, T("accent"))), ai = llabs(apca(ink, T("accent")));
-    T("on-accent") = ai > ap ? ink : paper;
+    int64_t ap = llabs(apca(paper, tok[LUMILANG_TOKEN_ACCENT])), ai = llabs(apca(ink, tok[LUMILANG_TOKEN_ACCENT]));
+    tok[LUMILANG_TOKEN_ON_ACCENT] = ai > ap ? ink : paper;
     /* A container is the accent itself: a tinted fill needs a tone between
      * paper and ink and there is not one, so an "on" tile is drawn in the ink. */
-    T("accent-container") = T("accent");
-    T("on-accent-container") = T("on-accent");
+    tok[LUMILANG_TOKEN_ACCENT_CONTAINER] = tok[LUMILANG_TOKEN_ACCENT];
+    tok[LUMILANG_TOKEN_ON_ACCENT_CONTAINER] = tok[LUMILANG_TOKEN_ON_ACCENT];
 }
 
 static bool theme_derive(const char *direction, uint32_t seed, lumilang_mode_t mode,
@@ -1153,5 +1148,5 @@ uint32_t lumilang_theme_rgb(const char *name)
 {
     lumilang_theme_init();
     int i = name ? tok_index(name) : -1;
-    return s_tok[i >= 0 ? i : tok_index("fg")];
+    return s_tok[i >= 0 ? i : LUMILANG_TOKEN_FG];
 }
