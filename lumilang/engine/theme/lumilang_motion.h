@@ -9,26 +9,9 @@
 
 #include "lumilang_theme.h"
 
-typedef enum {
-    LUMILANG_MOTION_VALUE = 0,     /* a bound scalar moved */
-    LUMILANG_MOTION_FOLLOW,        /* value, at a steady retarget period */
-    LUMILANG_MOTION_STATE,         /* a conditional style flipped */
-    LUMILANG_MOTION_PRESS_DOWN,
-    LUMILANG_MOTION_PRESS_UP,
-    LUMILANG_MOTION_REVEAL,        /* an element's first appearance */
-    LUMILANG_MOTION_HISTORY,       /* a trend line: steps */
-    LUMILANG_MOTION_ROLE_COUNT     /* in motion.json's order: the table is indexed by this */
-} lumilang_motion_role_t;
+#include "theme/lumilang_motion_data.h"   /* lumilang_motion_role_t and lumilang_curve_t, from motion.json */
 
-typedef enum {
-    LUMILANG_CURVE_LINEAR = 0,
-    LUMILANG_CURVE_EASE_IN,
-    LUMILANG_CURVE_EASE_OUT,
-    LUMILANG_CURVE_EASE_IN_OUT,
-    LUMILANG_CURVE_STEP,
-    LUMILANG_CURVE_OVERSHOOT,
-    LUMILANG_CURVE_BOUNCE,
-} lumilang_curve_t;
+#define LUMILANG_CURVE_STEP LUMILANG_CURVE_STEP_END   /* the name the engine's parts use */
 
 typedef struct {
     uint16_t ms;                /* 0: snap */

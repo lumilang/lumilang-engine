@@ -2788,8 +2788,8 @@ static const lv_font_fmt_txt_cmap_t hearth_title_22_cmaps[] =
  *----------------*/
 
 
-/*Map glyph_ids to kern left classes*/
-static const uint8_t hearth_title_22_klc[] =
+/*Map glyph_ids to kern left classes, hearth_label_14, hearth_caption_12 point here (tools/fontshare.py)*/
+const uint8_t hearth_title_22_klc[] =
 {
     0, 0, 0, 0, 0, 0, 0, 0,
     0, 1, 0, 0, 0, 0, 0, 0,
@@ -2819,8 +2819,8 @@ static const uint8_t hearth_title_22_klc[] =
     0
 };
 
-/*Map glyph_ids to kern right classes*/
-static const uint8_t hearth_title_22_krc[] =
+/*Map glyph_ids to kern right classes, hearth_body_17, hearth_label_14, hearth_caption_12 point here (tools/fontshare.py)*/
+const uint8_t hearth_title_22_krc[] =
 {
     0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 1, 0, 0, 0, 0, 0,

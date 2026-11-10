@@ -105,12 +105,26 @@ void lumilang_theme_init(void);
 
 const lumilang_theme_cfg_t *lumilang_theme_cfg(void);
 
+/* @req UI-96. LUMILANG_EPAPER 0 (PANEL_EPAPER=0, a build for colour glass alone) carries no e-paper class: every
+ * display asked for derives `colour`, so what only grey, mono or palette glass draws is compiled out. */
+#ifndef LUMILANG_EPAPER
+#define LUMILANG_EPAPER 1
+#endif
+
+/* The display class the drawing code sees: always `colour` in a build without e-paper. A macro, so a build with
+ * e-paper compiles the very code it did before the flag existed. */
+#if LUMILANG_EPAPER
+#define lumilang_theme_display() (lumilang_theme_cfg()->display)
+#else
+#define lumilang_theme_display() LUMILANG_DISPLAY_COLOUR
+#endif
+
 /* The glass has its inks and nothing between: mono, or a fixed-ink palette. Faces, edges and fills are whole
  * there. @req UI-96 @req UI-102 */
 static inline bool lumilang_theme_inks_only(void)
 {
-    lumilang_display_t d = lumilang_theme_cfg()->display;
-    return d == LUMILANG_DISPLAY_MONO || d == LUMILANG_DISPLAY_PALETTE;
+    lumilang_display_t display = lumilang_theme_display();
+    return display == LUMILANG_DISPLAY_MONO || display == LUMILANG_DISPLAY_PALETTE;
 }
 
 /* "hearth-dark", "hearth-light-mono": direction, effective mode, and the

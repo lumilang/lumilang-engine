@@ -2,9 +2,8 @@
 #include "theme/lumilang_motion.h"
 
 #include "lumilang_imath.h"
-#include "theme/lumilang_motion_data.h"
 
-static const lumilang_motion_t STILL = {0, LUMILANG_CURVE_STEP};
+static const lumilang_motion_t STILL = {0, LUMILANG_CURVE_STEP_END};
 
 static bool animates(lumilang_display_t display)
 {
