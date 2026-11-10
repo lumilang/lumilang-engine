@@ -1009,37 +1009,30 @@ static void rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_colo
     if (!t.bpp) rast_pend_flush(&t);
 }
 
-#ifndef LUMILANG_LVGL_MOCK   /* lvmock records a stroke as LVGL's line: line_seg() */
-#if !LUMILANG_SOFT_FLOAT   /* RAST_CAPQ (below) is its soft-float twin; only one of the two tables ships per target */
-/* cos and sin of k*pi/(K+1), k = 1..K: a round cap's points from one side of the stroke round to the other. */
-static const float RAST_CAP[7][7][2] = {
-    {{0.000000f, 1.000000f}},
-    {{0.500000f, 0.866025f}, {-0.500000f, 0.866025f}},
-    {{0.707107f, 0.707107f}, {0.000000f, 1.000000f}, {-0.707107f, 0.707107f}},
-    {{0.809017f, 0.587785f}, {0.309017f, 0.951057f}, {-0.309017f, 0.951057f}, {-0.809017f, 0.587785f}},
-    {{0.866025f, 0.500000f}, {0.500000f, 0.866025f}, {0.000000f, 1.000000f}, {-0.500000f, 0.866025f}, {-0.866025f, 0.500000f}},
-    {{0.900969f, 0.433884f}, {0.623490f, 0.781831f}, {0.222521f, 0.974928f}, {-0.222521f, 0.974928f}, {-0.623490f, 0.781831f},
-     {-0.900969f, 0.433884f}},
-    {{0.923880f, 0.382683f}, {0.707107f, 0.707107f}, {0.382683f, 0.923880f}, {0.000000f, 1.000000f}, {-0.382683f, 0.923880f},
-     {-0.707107f, 0.707107f}, {-0.923880f, 0.382683f}},
+/* A round cap's points from one side of a stroke round to the other: cos and sin of k*pi/(steps+1), k = 1..steps, in
+ * Q15, a row for each step count stroke_cap_steps() picks; a `line`'s caps and a scale's round tick ends read it. */
+static const struct { int16_t cosine; uint16_t sine; } STROKE_CAP[] = {
+    {0, 32768},
+    {16384, 28378}, {-16384, 28378},
+    {23170, 23170}, {0, 32768}, {-23170, 23170},
+    {28378, 16384}, {16384, 28378}, {0, 32768}, {-16384, 28378}, {-28378, 16384},
+    {30274, 12540}, {23170, 23170}, {12540, 30274}, {0, 32768}, {-12540, 30274}, {-23170, 23170}, {-30274, 12540},
 };
-#endif
 
-#if LUMILANG_SOFT_FLOAT   /* no FPU: a Q8 integer outline is 17-19x fewer instructions than libm sqrtf (#3312) */
-static const int32_t RAST_CAPQ[7][7][2] = {   /* RAST_CAP * 2^15, rounded */
-    {{0, 32768}},
-    {{16384, 28378}, {-16384, 28378}},
-    {{23170, 23170}, {0, 32768}, {-23170, 23170}},
-    {{26510, 19261}, {10126, 31164}, {-10126, 31164}, {-26510, 19261}},
-    {{28378, 16384}, {16384, 28378}, {0, 32768}, {-16384, 28378}, {-28378, 16384}},
-    {{29523, 14218}, {20431, 25619}, {7292, 31946}, {-7292, 31946}, {-20431, 25619}, {-29523, 14218}},
-    {{30274, 12540}, {23170, 23170}, {12540, 30274}, {0, 32768}, {-12540, 30274}, {-23170, 23170}, {-30274, 12540}},
-};
+/* How many points a round cap `width` px wide takes, and its row's first entry in STROKE_CAP. */
+static int stroke_cap_steps(int32_t width, int *first)
+{
+    static const uint8_t STROKE_CAP_ROW[7] = { 0, 1, 3, 0, 6, 0, 11 };   /* by step count - 1 */
+    int steps = width < 2 ? 1 : width < 4 ? 2 : width < 8 ? 3 : width < 16 ? 5 : 7;
+    *first = STROKE_CAP_ROW[steps - 1];
+    return steps;
+}
+
+#ifndef LUMILANG_LVGL_MOCK   /* lvmock records a stroke as LVGL's line: line_seg() */
 static inline int32_t q15mul(int32_t a, int32_t b) { return (int32_t) (((int64_t) a * b + (1 << 14)) >> 15); }
 
-/* rast_stroke()'s outline in integers: Q8 points (RAST_PX), a Q15 unit tangent from one integer sqrt
- * (lumim_isqrt, lumilang_imath.h). Within 2/256 px of the float outline (#3312); gated to LUMILANG_SOFT_FLOAT only,
- * so esp32s3/P4 disassembly of this file is unaffected. */
+/* rast_stroke()'s outline: Q8 points (RAST_PX), a Q15 unit tangent from one integer sqrt (lumim_isqrt, lumilang_imath.h),
+ * integers on every chip (#3312). */
 /* @cost O(k) per segment; k <= 7, the round cap's step count */
 static uint8_t outline_q(int32_t ax0, int32_t ay0, int32_t bx0, int32_t by0, int32_t width, bool round, rast_pt_t *p)
 {
@@ -1051,66 +1044,30 @@ static uint8_t outline_q(int32_t ax0, int32_t ay0, int32_t bx0, int32_t by0, int
         int s = (__builtin_clz(d2) - 2) / 2;   /* d2 * 4^s below 2^30 */
         if (s < 0) s = 0;   /* d2 already past 2^30 (a segment past ~46000 px): skip the shift rather than one by a negative count (UB) */
         uint32_t len = lumim_isqrt(d2 << (2 * s));  /* |d| * 2^s */
-        tx = (dx << (15 + s)) / (int32_t) len;
-        ty = (dy << (15 + s)) / (int32_t) len;
+        tx = dx * (1 << (15 + s)) / (int32_t) len;   /* a product: dx may be negative */
+        ty = dy * (1 << (15 + s)) / (int32_t) len;
     }
-    int32_t nx = -q15mul(ty, r), ny = q15mul(tx, r), o = width & 1 ? RAST_PX / 2 : 0;
+    int32_t normal_x = -q15mul(ty, r), normal_y = q15mul(tx, r), o = width & 1 ? RAST_PX / 2 : 0;   /* an odd width centres on the pixel */
     int32_t ax = ax0 * RAST_PX + o, ay = ay0 * RAST_PX + o, bx = bx0 * RAST_PX + o, by = by0 * RAST_PX + o;
-    int k = !round ? 0 : width < 2 ? 1 : width < 4 ? 2 : width < 8 ? 3 : width < 16 ? 5 : 7;   /* cap step count; same thresholds as outline_f below, doubled since width = 2r */
+    int first = 0, k = round ? stroke_cap_steps(width, &first) : 0;
     uint8_t n = 0;
-    p[n++] = (rast_pt_t) { ax + nx, ay + ny };
+    p[n++] = (rast_pt_t) { ax + normal_x, ay + normal_y };
     for (int i = 0; i < k; i++) {
-        int32_t c = RAST_CAPQ[k - 1][i][0], sr = q15mul(RAST_CAPQ[k - 1][i][1], r);
-        p[n++] = (rast_pt_t) { ax + q15mul(c, nx) - q15mul(sr, tx), ay + q15mul(c, ny) - q15mul(sr, ty) };
+        int32_t cosine = STROKE_CAP[first + i].cosine, sr = q15mul(STROKE_CAP[first + i].sine, r);
+        p[n++] = (rast_pt_t) { ax + q15mul(cosine, normal_x) - q15mul(sr, tx), ay + q15mul(cosine, normal_y) - q15mul(sr, ty) };
     }
-    p[n++] = (rast_pt_t) { ax - nx, ay - ny };
-    p[n++] = (rast_pt_t) { bx - nx, by - ny };
+    p[n++] = (rast_pt_t) { ax - normal_x, ay - normal_y };
+    p[n++] = (rast_pt_t) { bx - normal_x, by - normal_y };
     for (int i = 0; i < k; i++) {
-        int32_t c = RAST_CAPQ[k - 1][i][0], sr = q15mul(RAST_CAPQ[k - 1][i][1], r);
-        p[n++] = (rast_pt_t) { bx - q15mul(c, nx) + q15mul(sr, tx), by - q15mul(c, ny) + q15mul(sr, ty) };
+        int32_t cosine = STROKE_CAP[first + i].cosine, sr = q15mul(STROKE_CAP[first + i].sine, r);
+        p[n++] = (rast_pt_t) { bx - q15mul(cosine, normal_x) + q15mul(sr, tx), by - q15mul(cosine, normal_y) + q15mul(sr, ty) };
     }
-    p[n++] = (rast_pt_t) { bx + nx, by + ny };
+    p[n++] = (rast_pt_t) { bx + normal_x, by + normal_y };
     return n;
 }
-#endif
-
-#if !LUMILANG_SOFT_FLOAT   /* hard float (esp32s3, P4, host): the code that was already here, just its own function now */
-static inline rast_pt_t rast_fx(float x, float y)
-{
-    return (rast_pt_t) { lumilang_round_float(x * RAST_PX), lumilang_round_float(y * RAST_PX) };
-}
-
-/* rast_stroke()'s outline in float, same shape as outline_q() above. */
-/* @cost O(k) per segment; k <= 7, the round cap's step count */
-static uint8_t outline_f(int32_t ax0, int32_t ay0, int32_t bx0, int32_t by0, int32_t width, bool round, rast_pt_t *p)
-{
-    float dx = (float) (bx0 - ax0), dy = (float) (by0 - ay0), len = sqrtf(dx * dx + dy * dy), r = (float) width * 0.5f;
-    if (!round && len == 0.0f) return 0;
-    float tx = len > 0.0f ? dx / len : 1.0f, ty = len > 0.0f ? dy / len : 0.0f, nx = -ty * r, ny = tx * r;
-    float o = width & 1 ? 0.5f : 0.0f;   /* as lv_draw_line(): an odd width centres on the pixel, an even one between two */
-    float ax = (float) ax0 + o, ay = (float) ay0 + o, bx = (float) bx0 + o, by = (float) by0 + o;
-    int k = !round ? 0 : r < 1.0f ? 1 : r < 2.0f ? 2 : r < 4.0f ? 3 : r < 8.0f ? 5 : 7;   /* cap step count; same thresholds as outline_q above, halved since r = width/2 */
-    uint8_t n = 0;
-    p[n++] = rast_fx(ax + nx, ay + ny);
-    for (int i = 0; i < k; i++) {
-        float c = RAST_CAP[k - 1][i][0], s = RAST_CAP[k - 1][i][1] * r;
-        p[n++] = rast_fx(ax + c * nx - s * tx, ay + c * ny - s * ty);
-    }
-    p[n++] = rast_fx(ax - nx, ay - ny);
-    p[n++] = rast_fx(bx - nx, by - ny);
-    for (int i = 0; i < k; i++) {
-        float c = RAST_CAP[k - 1][i][0], s = RAST_CAP[k - 1][i][1] * r;
-        p[n++] = rast_fx(bx - c * nx + s * tx, by - c * ny + s * ty);
-    }
-    p[n++] = rast_fx(bx + nx, by + ny);
-    return n;
-}
-#endif
 
 /* A segment `width` px wide from a to b, round-capped or cut square at its ends, as one outline
- * through rast_fill(): the same coverage wherever a band or clip edge falls (#1685). outline_q() (Q8 integer,
- * #3312) on a no-FPU chip, outline_f() (float, unchanged) everywhere else - picked at compile time so this
- * function's own branching stays flat. */
+ * through rast_fill(): the same coverage wherever a band or clip edge falls (#1685). */
 /* @cost O(rows x (pts + w)) per segment; rows <= 40 per band, pts <= 18, w <= 800 px */
 static void rast_stroke(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t b, int32_t width, lv_color_t color,
                         lv_opa_t opa, bool round, rast_clip_t *mask)
@@ -1119,11 +1076,7 @@ static void rast_stroke(lv_layer_t *layer, lv_point_precise_t a, lv_point_precis
     lv_area_t reach = { LV_MIN(a.x, b.x) - m, LV_MIN(a.y, b.y) - m, LV_MAX(a.x, b.x) + m, LV_MAX(a.y, b.y) + m };
     if (width <= 0 || !line_area_clip(&reach, &layer->_clip_area)) return;   /* this band: no outline to build */
     rast_pt_t p[4 + 2 * 7];
-#if LUMILANG_SOFT_FLOAT
     uint8_t n = outline_q(a.x, a.y, b.x, b.y, width, round, p);
-#else
-    uint8_t n = outline_f(a.x, a.y, b.x, b.y, width, round, p);
-#endif
     if (!n) return;
     rast_fill(layer, p, n, color, opa, 0, mask);
 }

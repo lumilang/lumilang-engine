@@ -284,16 +284,15 @@ static void scale_doc_tick_points(scale_doc_t *doc, int32_t side, int64_t joint,
 {
     int64_t half = (int64_t) width * 128, centre = (int64_t) side * 128, cap = tip - direction * half;
     if ((cap - joint) * direction < 0) cap = joint;   /* shorter than its cap: half a disc out of the ring */
-    int steps = width < 2 ? 1 : width < 4 ? 2 : width < 8 ? 3 : width < 16 ? 5 : 7;
+    int first, steps = stroke_cap_steps(width, &first);
     int64_t along[4 + 7], across[4 + 7];
     int point_count = 0;
     along[point_count] = joint, across[point_count++] = half;
     along[point_count] = joint, across[point_count++] = -half;
     along[point_count] = cap, across[point_count++] = -half;
-    for (int step = 1; step <= steps; step++) {   /* from one side round to the other in steps of 180/(steps+1) degrees */
-        int32_t turn = step * (180 * FX_STEPS / (steps + 1));
-        along[point_count] = cap + direction * ((half * fixed_sine_q27(turn) + (1 << 26)) >> 27);
-        across[point_count++] = -((half * fixed_sine_q27(turn + 90 * FX_STEPS) + (1 << 26)) >> 27);
+    for (int step = first; step < first + steps; step++) {   /* from one side round to the other, as a line's cap */
+        along[point_count] = cap + direction * ((half * STROKE_CAP[step].sine + (1 << 14)) >> 15);
+        across[point_count++] = -((half * STROKE_CAP[step].cosine + (1 << 14)) >> 15);
     }
     along[point_count] = cap, across[point_count++] = half;
     scale_doc_print(doc, "\"points\":[");
