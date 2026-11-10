@@ -5,16 +5,15 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-/* A `line` is one plain lv_obj whose draw callback strokes every segment, so a
- * 60-mark ring costs one widget. The ceiling on its points (16 ticks x 2); pt[] is
+/* A `line` is one plain lv_obj whose draw callback strokes every segment. The ceiling on its points; pt[] is
  * sized per node by line_draw_init(), so writers clamp to n_alloc. @req UI-29 @req UI-32 */
 #define LUMILANG_LINE_MAX_POINTS 32
 
 /* `points`' own expanded-point cap (UI-43) - literal entries plus every
  * `repeat.count`, once expanded. Up from UI-43's flat 8 so an authored anchor
  * point and a generated run can share one budget (the worked example in
- * requirements/UI-43.md is 2 anchors + an 8-point `repeat`). Matches `ticks`'
- * own 16-mark cap, well inside LUMILANG_LINE_MAX_POINTS (32).
+ * requirements/UI-43.md is 2 anchors + an 8-point `repeat`), well inside
+ * LUMILANG_LINE_MAX_POINTS (32).
  * `lumilang-tools/packages/lumilangcheck/lumilangcheck.js` restates this number,
  * because that file cannot read this one. */
 #define LUMILANG_POINTS_MAX_EXPANDED 16
@@ -82,8 +81,7 @@ typedef struct line_draw_s {
     uint8_t n;
     /* The real capacity of `pt[]` below, in elements - set once by
      * line_draw_init() and never changed, so every writer has one place to
-     * clamp against regardless of which kind (`points`/`needle`/`ticks`/
-     * `route`/`trend`) this node turned out to be. @req UI-32 */
+     * clamp against regardless of which kind (`points`/`route`/`trend`) this node turned out to be. @req UI-32 */
     uint8_t n_alloc;
     lv_color_t color;
     int32_t width;
@@ -99,10 +97,9 @@ typedef struct line_draw_s {
     /* `route` (UI-37): which of its two ends have been found. `routed` and `trend_val` below say which union arm is live. */
     bool routed;
     /* `trend` (UI-38): RAW READINGS, never pixels, oldest first. The ring
-     * is allocated only for a line that has one - a dial's twelve ticks
-     * are `line`s too, and none of them should carry a history buffer. */
+     * is allocated only for a line that has one. */
     int32_t *trend_val;
-    /* needle, ticks, route, trend and flow state: `x` is the zero block shared by every line that has none (reads
+    /* route, trend and flow state: `x` is the zero block shared by every line that has none (reads
      * see zeros, as a calloc'd line's did), else a tail of this block. A write to the shared one faults. */
     struct line_ext_s *x;
     /* `motion: {kind: flow}` @req UI-36: running, its state in `x` */
@@ -501,7 +498,7 @@ static bool line_area_clip(lv_area_t *a, const lv_area_t *b)
     return a->x1 <= a->x2 && a->y1 <= a->y2;
 }
 
-/* `trend`'s pt[] is not written at build (unlike points/needle/ticks): a
+/* `trend`'s pt[] is not written at build (unlike points): a
  * `grow` line's box is not known then. Recomputed here from the readings and
  * the live box - oldest at x=0, newest at the right edge, `min`..`max` onto
  * the full height (screen y grows downward). @req UI-38 */

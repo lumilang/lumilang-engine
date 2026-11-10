@@ -551,12 +551,11 @@ static unsigned line_pt_expand_count(lumiv_t pts)
 }
 
 /* How many lv_point_precise_t slots this node's own kind needs, in
- * build_line_shape()'s own precedence (points, needle, ticks, route,
- * trend). Called before line_draw_init() creates the struct; `route`'s
+ * build_line_shape()'s own precedence (points, route, trend). Called before line_draw_init() creates the struct; `route`'s
  * real count is only known later, repeatedly, by route_take()
  * (lumilang_route.inc), so it gets the router's own hard ceiling
  * (LUMILANG_ROUTE_CURVE_SEGMENTS + 1) instead of a guess. An ESTIMATE only:
- * every writer (build_line_points/ticks/trend, route_take) clamps against
+ * every writer (build_line_points/trend, route_take) clamps against
  * ld->n_alloc, the real allocated count, so a mismatch here truncates a
  * render rather than overflowing the allocation. @req UI-32 */
 /* @cost O(items) per line; as line_pt_expand_count */
@@ -591,7 +590,7 @@ static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, lv_obj_t *o, bool cl
     lumiv_t pts = P(c, node, LUMIK_POINTS);
     bool projects = closed || lumiv_ok(pts), packed = lumiv_packed_len(pts) > 0;
     size_t per_point = sizeof(lv_point_precise_t) + (projects && !packed ? 2 * sizeof(float) : 0);
-    bool has_ext = !projects || lumiv_ok(P(c, node, LUMIK_MOTION));   /* needle, ticks, route, trend, or a flow */
+    bool has_ext = !projects || lumiv_ok(P(c, node, LUMIK_MOTION));   /* route, trend, or a flow */
     size_t tail = (sizeof(line_draw_t) + n_alloc * per_point + 7u) & ~(size_t) 7u;
     line_draw_t *ld = lumilang_calloc(1, tail + (has_ext ? sizeof(line_ext_t) : 0));
     if (!ld) return NULL;
@@ -916,14 +915,6 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
     else if (names & PT_NAMES_STATE) lumip_add(c, o, lumiv_none(), LUMIP_VALUE_LINE_POINTS, false);
 }
 
-/* `points` wins if a document states more than one - `needle` and `ticks`
- * are both computed, not written, so a document that wrote real `points`
- * meant them, and `needle` (a single value) reads as more specific intent
- * than `ticks` (a whole ring) when both are somehow stated. Split out of
- * build() itself so its own dispatch chain does not grow build()'s own
- * complexity figure every time `line` gains a shape - tools/complexcheck.py
- * bounds build() the same as any other function. @req UI-29 @req UI-30
- * @req UI-32 */
 /* `trend`: its points are recomputed from the live box every paint. This
  * seeds the ring with the reading the document arrived with (so the first
  * frame is a flat line at the current value, not a spike from zero) and

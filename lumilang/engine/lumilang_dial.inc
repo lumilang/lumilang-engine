@@ -1,14 +1,11 @@
 #pragma once
-/* A sweep's wrap on a loop, an arc's; a scale, its ticks and a needle are the std library's documents.
- * placement; an arc's own parts are lumilang_arc.inc. A part of lumilang.c. */
+/* A sweep's wrap on a loop, an arc's; an arc's own parts are lumilang_arc.inc. A part of lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-/* The two closed-loop-sweep questions every widget that can wrap asks -
- * arc's and a line needle's. Shared rather than duplicated per widget kind:
- * a fix to either belongs in one place, not found and reapplied in as many
- * kinds as bind a value onto a loop. @req UI-28 @req UI-30 */
+/* The two closed-loop-sweep questions an arc that wraps asks, kept apart from lumilang_arc.inc so a kind that binds a
+ * value onto a loop takes them rather than a copy. @req UI-28 @req UI-30 */
 
 /* Where a value sits once wrapped into [min, min+range) - the exec_cb's
  * per-frame question. */

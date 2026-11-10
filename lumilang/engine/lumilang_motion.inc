@@ -106,8 +106,8 @@ static int32_t entry_wrap(const lumip_entry_t *e, int32_t v)
 static void anim_exec_cb(void *var, int32_t v);
 
 /* Where the widget visibly is: a sweep in flight answers from LVGL's own
- * running animation, a settled widget from its getter, and a line needle -
- * a plain lv_obj with no getter of its own - from the value it last drew. */
+ * running animation, a settled widget from its getter, and a kind with no
+ * getter of its own from the value it last drew. */
 static int32_t entry_live(const lumip_entry_t *e)
 {
     lv_anim_t *a = lv_anim_get((void *) e, anim_exec_cb);

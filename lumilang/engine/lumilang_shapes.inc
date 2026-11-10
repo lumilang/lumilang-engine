@@ -3401,8 +3401,7 @@ static void snap_read(shapes_t *group, const shared_edges_t *table, const uint16
     }
 }
 
-/* Each shape's shared edges, once a refresh for every band, in a table at most three quarters full; none for a dial's
- * group, whose ticks turn about its centre and share no edge, so it holds no table and its fills stay fine. */
+/* Each shape's shared edges, once a refresh for every band, in a table at most three quarters full. */
 /* @cost O(shapes x pts) per refresh; shapes <= 1024, pts <= 32, as snap_note and snap_read */
 static void shapes_snap(shapes_t *group, const lv_area_t *content)
 {
