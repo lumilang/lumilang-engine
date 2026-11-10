@@ -414,22 +414,29 @@ static lv_style_prop_t transition_prop(lumiv_t prop)
     }
 }
 
+/* False, logged and counted, when the pair is not a transition; the span is held to the motion cap. */
+/* @cost O(1) per node; bounded: a node's keys */
+static bool transition_read(ctx_t *context, lumiv_t property_name, lumiv_t duration, lumilang_motion_t role, lv_style_prop_t *named, int32_t *span_ms)
+{
+    *named = transition_prop(property_name);
+    *span_ms = lumiv_is_num(duration) ? lumiv_int(duration, 0) : (int32_t) role.ms;
+    if (*span_ms > (int32_t) lumilang_motion_cap_ms()) *span_ms = (int32_t) lumilang_motion_cap_ms();
+    if (*named && !(lumiv_ok(duration) && !lumiv_is_num(duration))) return true;
+    unsigned plen = 0;
+    const char *name_text = lumiv_span(property_name, &plen);
+    LUMILOG(W, 20, "transition-property '%.*s' / transition-duration: not a transition here",
+             (int) plen, name_text ? name_text : "");
+    context->rep->ignored_props++;
+    return false;
+}
+
 static void apply_transition(ctx_t *c, lv_obj_t *o, lumiv_t prop, lumiv_t ms,
                              lumilang_display_t disp)
 {
-    lv_style_prop_t sp = transition_prop(prop);
+    lv_style_prop_t style_property;
+    int32_t span_ms;
     lumilang_motion_t m = lumilang_motion_for(LUMILANG_MOTION_STATE, disp, 0);
-    int32_t msv = lumiv_is_num(ms) ? lumiv_int(ms, 0) : m.ms;
-    if (msv > (int32_t) lumilang_motion_cap_ms()) msv = (int32_t) lumilang_motion_cap_ms();
-    if (!sp || (lumiv_ok(ms) && !lumiv_is_num(ms))) {
-        unsigned plen = 0;
-        const char *pn = lumiv_span(prop, &plen);
-        LUMILOG(W, 20, "transition-property '%.*s' / transition-duration: not a transition here",
-                 (int) plen, pn ? pn : "");
-        c->rep->ignored_props++;
-    } else if (m.ms > 0 && msv > 0) {
-        add_transition(o, sp, m, (uint32_t) msv);
-    }
+    if (transition_read(c, prop, ms, m, &style_property, &span_ms) && m.ms > 0 && span_ms > 0) add_transition(o, style_property, m, (uint32_t) span_ms);
 }
 
 static void reveal_exec(void *var, int32_t v)
