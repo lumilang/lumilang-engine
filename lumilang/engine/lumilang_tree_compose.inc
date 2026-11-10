@@ -1,10 +1,8 @@
 /* POC, not for merge. The record path, composing: what the object path draws through a bitmap it keeps. A `cache`
- * record's subtree is one more surface of lumilang_cache.inc's store (surf_new, surf_show, surf_stale, surf_free): the
- * same budget, fill, blit, refusals and counters as an object's, and stale by the same rule, a repaint asked inside
- * it. What differs is only how a record answers the store's two questions: what its copy is drawn over
- * (tree_copy_ground, surf_ground()'s walk on records, then cache_base() from the tree's object up) and who draws it
- * (tree_draw). Included twice by lumilang_tree.inc: what the other record parts call (TREE_COMPOSE_SEAMS) before them,
- * the rest after the values. */
+ * record's subtree is one more surface of lumilang_cache.inc's store: the same budget, fill, blit, refusals and stale
+ * rule as an object's. A record only answers the store's two questions itself: what its copy is drawn over
+ * (tree_copy_ground) and who draws it (tree_draw). Included twice by lumilang_tree.inc: what the other record parts
+ * call (TREE_COMPOSE_SEAMS) before them, the rest after the values. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
