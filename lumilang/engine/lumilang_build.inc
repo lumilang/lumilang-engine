@@ -882,7 +882,7 @@ static void build_line_rotate(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
     ld->turns = true;
     ld->rot = (float) rotate_value(c, rv, repeat_i_of(c), repeat_total_of(c), &reads);
     if (reads && c->shapes) shapes_track(c, rv, ld->rot);
-    else if (reads) lumip_add_scoped(c, o, rv, LUMIP_VALUE_LINE_ROTATE, ld->rot);
+    else if (reads && o) lumip_add_scoped(c, o, rv, LUMIP_VALUE_LINE_ROTATE, ld->rot);   /* no object: a record's line, which its tree patches */
 }
 
 /* A shape's vertices, kept as the document states them (src[]) until
@@ -933,7 +933,7 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
     ld->pt_expr_resize = (names & PT_NAMES_BOX) != 0;
     if (c->shapes) ld->pt_expr_tick = any_tick;
     else if (any_tick) line_pt_expr_run(ld);
-    else if (names & PT_NAMES_STATE) lumip_add(c, o, lumiv_none(), LUMIP_VALUE_LINE_POINTS, false);
+    else if ((names & PT_NAMES_STATE) && o) lumip_add(c, o, lumiv_none(), LUMIP_VALUE_LINE_POINTS, false);   /* no object: a record's line */
 }
 
 /* `needle`'s closed set (lumilang.schema.json), read once here at the value
@@ -956,7 +956,7 @@ static void build_line_needle_value(ctx_t *c, line_draw_t *ld, lumiv_t needle, l
     int32_t reading = bound_reading(bound(c, val), range, range.min);
     ld->x->cur_value = reading;
     ld->n = 2;
-    if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_NEEDLE, reading);
+    if (o && state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_NEEDLE, reading);   /* no object: a record's line */
 }
 
 /* @cost O(names) per node; as build_line_needle_value */
@@ -1044,7 +1044,7 @@ static void build_line_trend(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
     ld->x->trend_count = (uint8_t) count;
     for (int32_t index = 0; index < count; index++) ld->trend_val[index] = first_reading;
     ld->n = (uint8_t) count;
-    if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_TREND, first_reading);
+    if (o && state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_TREND, first_reading);
 }
 
 /* `house.n` -> the id span and a port; `house` alone -> the id and ANY; in a
@@ -1102,15 +1102,11 @@ static void build_line_route(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
     ld->routed = true;
 }
 
+/* The shape read into `ld`: `points` (a polygon's always), else a needle, ticks, a route or a trend. `o` is NULL for
+ * a record's line (lumilang_tree_shapes.inc), which records no patch entry (lumip_add()) and hosts none of the last three. */
 /* @cost O(pts x (count x instr + xnames x names)) per line; as build_line_points */
-static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, bool closed)
+static void build_line_shape_in(ctx_t *c, lv_obj_t *o, lumiv_t node, bool closed, line_draw_t *ld)
 {
-    line_draw_t *ld = line_draw_of(o);
-    if (!ld) {
-        LUMILOG(W, 31, "line: no draw state (out of memory at build); not drawn");
-        c->rep->ignored_props++;
-        return;
-    }
     if (closed || lumiv_ok(P(c, node, LUMIK_POINTS))) {
         build_line_points(c, o, node, ld);
         return;
@@ -1123,6 +1119,18 @@ static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, bool closed)
     else if (lumiv_ok(P(c, node, LUMIK_TICKS))) build_line_ticks(c, node, ld);
     else if (lumiv_ok(P(c, node, LUMIK_ROUTE))) build_line_route(c, o, node, ld);
     else if (lumiv_ok(P(c, node, LUMIK_POC_TREND))) build_line_trend(c, o, node, ld);
+}
+
+/* @cost O(pts x (count x instr + xnames x names)) per line; as build_line_shape_in */
+static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, bool closed)
+{
+    line_draw_t *ld = line_draw_of(o);
+    if (!ld) {
+        LUMILOG(W, 31, "line: no draw state (out of memory at build); not drawn");
+        c->rep->ignored_props++;
+        return;
+    }
+    build_line_shape_in(c, o, node, closed, ld);
 }
 
 /* A stated `width`/`height` always wins; only an absent one gets this kind's own
@@ -1890,7 +1898,7 @@ enum { NK_CONTAINER = 1, NK_HOSTS = 2, NK_VALUE = 4 };
 /* The one look every row, col, box, spacer and shapes group starts from: lv_theme_default's card with what no container
  * keeps of it taken off. A style slot in place of three and of eight local properties: 59 B of pool a bare box, 18 B a
  * styled one (benchmarks/box-shared-look.yml). A box that scrolls keeps the theme, for its scrollbar's styles. @req CAP-1 */
-static struct { lv_style_t look; lv_color_t text; uint32_t key; } s_box;
+static struct { lv_style_t look; lv_color_t text, theme_text; uint32_t key; } s_box;   /* theme_text: the theme card's, which a line's object keeps (its dump's fg) */
 
 /* @cost O(1) per render; bounded: the rebuild below runs once a display and a theme */
 static void box_look_made(void)
@@ -1904,6 +1912,7 @@ static void box_look_made(void)
     s_box.key = key;
     s_box.text = text;
     lv_style_copy(&s_box.look, probe->styles[probe->style_cnt - 1].style);   /* the theme adds its card first, so it is last */
+    s_box.theme_text = lv_obj_get_style_text_color(probe, LV_PART_MAIN);
     lv_obj_delete(probe);
     batch_rearm(NULL);
     lv_style_set_radius(&s_box.look, 0);

@@ -7,7 +7,7 @@
 
 /* ----------------------------------------------------------------------------------------------------- building -- */
 
-static bool tree_container(const tree_node_t *r) { return r->kind <= TK_SPACER || r->kind == TK_BUTTON; }
+static bool tree_container(const tree_node_t *r) { return r->kind <= TK_SPACER || r->kind == TK_BUTTON || r->kind == TK_ARC; }   /* shapes: an arc centres its children */
 static bool tree_takes_press(const tree_node_t *r) { return (r->flags & (TF_TAP | TF_HOLD)) || r->kind == TK_SLIDER; }
 
 /* An icon held by the entered tree until the tree goes, the list doubled as it fills. False: no memory for one more. */
@@ -123,6 +123,7 @@ static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
 
 static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node);
 static bool tree_kind_build(ctx_t *c, uint16_t at, lumiv_t node);
+static bool tree_add_child(ctx_t *c, lumiv_t child, uint16_t at, int kind, uint16_t *last);
 static void tree_input_read(ctx_t *c, tree_node_t *r, lumiv_t node);
 
 /* What a kind reads beyond its box: a text, an icon, a bound value, a tap's or a hold's `set`, its states, its looks.
@@ -186,13 +187,7 @@ static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
     if (!tree_layout_read(c, r, node, pkind)) return -1;
     if (!tree_container(r) || kind == TK_SPACER) return at;
     uint16_t last = TREE_NONE;
-    LUMIV_FOREACH(child, P(c, node, LUMIK_CHILDREN)) {
-        int added = tree_add(c, child, at, kind);
-        if (added < 0) return -1;
-        r = &s_tree.n[at];
-        if (last == TREE_NONE) r->first = (uint16_t) added;
-        else s_tree.n[last].next = (uint16_t) added;
-        last = (uint16_t) added;
-    }
+    LUMIV_FOREACH(child, P(c, node, LUMIK_CHILDREN))
+        if (!tree_add_child(c, child, at, kind, &last)) return -1;   /* shapes: linked after the last; a repeat's children once per instance */
     return at;
 }

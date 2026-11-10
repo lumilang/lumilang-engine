@@ -755,16 +755,7 @@ static void patch_line_trend(lumip_entry_t *e, int32_t v, int *moved)
 static void patch_line_points_expr(lumip_entry_t *e, ctx_t *c, int *moved)
 {
     line_draw_t *ld = line_draw_of(e->obj);
-    if (!ld || !ld->pt_expr) return;
-    line_layout(ld);
-    /* The pass shares one ctx_t: put this line's own repeat instance in it. */
-    repeat_scope_t rs = { lumiv_ok(ld->repeat_binding), ld->repeat_i, 0, ld->repeat_binding };
-    repeat_scope_swap(c, &rs);
-    line_was_t was;
-    line_was_take(ld, &was);
-    bool moved_pts = line_pt_expr_apply(ld, ld->lay_w, ld->lay_h, lv_tick_get(), c);
-    repeat_scope_swap(c, &rs);
-    line_repaint(ld, &was, moved_pts, moved);
+    if (ld && ld->pt_expr) line_points_patch(ld, c, moved);   /* the pass shares one ctx_t: it enters this line's own repeat instance */
 }
 
 static void patch_native_value(lumip_entry_t *entry, int32_t value, int *moved)
@@ -797,13 +788,7 @@ static void patch_state(lumip_entry_t *e, lv_state_t state, bool on, int *moved)
  * repeat_scope_swap() takes to leave it. @req UI-49 @req UI-50 @req UI-51 */
 static repeat_scope_t entry_enter(const lumip_entry_t *e, ctx_t *c)
 {
-    int32_t ri, rt;
-    uint16_t rb;
-    lumip_repeat_unpack(e->anim_target, &ri, &rt, &rb);
-    repeat_scope_t rs = { rt != 0 || rb != 0, ri, rt, rb ? lumiv_of(s_doc_owned, rb) : lumiv_none() };
-    rs.binding.s = c->fs;
-    repeat_scope_swap(c, &rs);
-    return rs;
+    return repeat_enter_packed(e->anim_target, c);
 }
 
 /* An LUMIP_VALUE_LINE_ROTATE's value, in its instance. */
@@ -892,14 +877,7 @@ static bool text_sub_hidden(const lumip_entry_t *e, bool hide, int *moved)
 static void patch_line_rotate(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 {
     line_draw_t *ld = line_draw_of(e->obj);
-    if (!ld || !ld->projects) return;
-    float rot = (float) entry_value(e, c, binding);
-    if (rot == ld->rot) return;
-    ld->rot = rot;
-    line_layout(ld);
-    line_was_t was;
-    line_was_take(ld, &was);
-    line_repaint(ld, &was, line_project(ld, ld->lay_w, ld->lay_h), moved);
+    if (ld) line_rotate_set(ld, (float) entry_value(e, c, binding), moved);
 }
 
 /* @cost O(texts + nodes + shapes x pts) per entry; as label_text, and text_sub_hidden for a button's text */

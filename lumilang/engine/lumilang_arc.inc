@@ -10,15 +10,35 @@ enum { ARC_NORMAL, ARC_SYMMETRICAL, ARC_REVERSE };   /* lv_arc_mode_t's order */
 #define ARC_UNSET INT32_MIN   /* lv_arc's VALUE_UNSET: until a value, the swept part is 135 to 270 */
 
 
+/* The ring: its value and range, its track and its look, which the object below embeds and a record keeps without an
+ * object (lumilang_tree_shapes.inc). */
 typedef struct {
-    lv_obj_t base;
     int32_t value, min, max;        /* in steps of 2^-shift of the document's unit (lumilang_layout.inc) */
     uint8_t shift;                  /* where lumilang_bar_t keeps it: native_shift() reads either */
     int16_t start, end, rotation;   /* the track, degrees clockwise from three o'clock, and the turn of all of it */
     int16_t width;                  /* the track's and the swept part's stroke */
     uint8_t mode;                   /* ARC_NORMAL, ARC_REVERSE or ARC_SYMMETRICAL */
     bool knob;
+} arc_shape_t;
+
+typedef struct {
+    lv_obj_t base;
+    arc_shape_t arc;
 } lumilang_arc_t;
+
+static arc_shape_t *arc_of(lv_obj_t *object) { return &((lumilang_arc_t *) object)->arc; }
+
+/* lv_arc's defaults: 0..100 with no value yet, a track from 135 to 45, lv_theme_default's arc_indic width, a knob. */
+static void arc_shape_init(arc_shape_t *arc)
+{
+    arc->min = 0;
+    arc->max = 100;
+    arc->value = ARC_UNSET;
+    arc->start = 135;
+    arc->end = 45;
+    arc->width = (int16_t) lv_dpx(15);
+    arc->knob = true;
+}
 
 /* The one ring a finger turns: its value running past an end it must come back across, and its last angle. */
 static struct { lv_obj_t *object; float run, angle; } s_arc_turn;
@@ -30,7 +50,7 @@ static int32_t arc_angle_norm(int32_t angle)
 }
 
 /* The swept part's ends as lv_arc's value_update() places them, before the rotation. */
-static void arc_sweep_of(const lumilang_arc_t *arc, int32_t *from, int32_t *to)
+static void arc_sweep_of(const arc_shape_t *arc, int32_t *from, int32_t *to)
 {
     if (arc->value == ARC_UNSET) {
         *from = 135;
@@ -57,7 +77,7 @@ static void arc_sweep_of(const lumilang_arc_t *arc, int32_t *from, int32_t *to)
 }
 
 /* lv_arc's get_angle(): where the knob sits, rotation included. */
-static int32_t arc_knob_angle(const lumilang_arc_t *arc, int32_t from, int32_t to)
+static int32_t arc_knob_angle(const arc_shape_t *arc, int32_t from, int32_t to)
 {
     if (arc->mode == ARC_NORMAL) return arc->rotation + to;
     if (arc->mode == ARC_REVERSE) return arc->rotation + from;
@@ -66,19 +86,23 @@ static int32_t arc_knob_angle(const lumilang_arc_t *arc, int32_t from, int32_t t
     return arc->rotation + (from < middle ? from : to_unwrapped > middle ? to : middle);
 }
 
-/* The ring's centre and outer radius: lv_arc's get_center(), the content box's top-left square. */
-static int32_t arc_centre(lv_obj_t *object, lv_point_t *centre)
+/* The ring's centre and outer radius in `box` inside its padding: lv_arc's get_center(), the content box's top-left square. */
+static int32_t arc_centre_in(const lv_area_t *box, int32_t left, int32_t right, int32_t top, int32_t bottom, lv_point_t *centre)
 {
-    int32_t left = lv_obj_get_style_pad_left(object, LV_PART_MAIN), top = lv_obj_get_style_pad_top(object, LV_PART_MAIN);
-    int32_t radius = LV_MIN(lv_obj_get_width(object) - left - lv_obj_get_style_pad_right(object, LV_PART_MAIN),
-                            lv_obj_get_height(object) - top - lv_obj_get_style_pad_bottom(object, LV_PART_MAIN)) / 2;
-    centre->x = object->coords.x1 + radius + left;
-    centre->y = object->coords.y1 + radius + top;
+    int32_t radius = LV_MIN(lv_area_get_width(box) - left - right, lv_area_get_height(box) - top - bottom) / 2;
+    centre->x = box->x1 + radius + left;
+    centre->y = box->y1 + radius + top;
     return radius;
 }
 
+static int32_t arc_centre(lv_obj_t *object, lv_point_t *centre)
+{
+    return arc_centre_in(&object->coords, lv_obj_get_style_pad_left(object, LV_PART_MAIN), lv_obj_get_style_pad_right(object, LV_PART_MAIN),
+                         lv_obj_get_style_pad_top(object, LV_PART_MAIN), lv_obj_get_style_pad_bottom(object, LV_PART_MAIN), centre);
+}
+
 /* The knob's box at `angle`: a disc as wide as the stroke on its middle, as lv_arc's get_knob_area() puts it. */
-static lv_area_t arc_knob_area(const lumilang_arc_t *arc, lv_point_t centre, int32_t radius, int32_t angle)
+static lv_area_t arc_knob_area(const arc_shape_t *arc, lv_point_t centre, int32_t radius, int32_t angle)
 {
     int32_t half = arc->width / 2, middle = radius - half;
     int32_t x = centre.x + ((middle * lv_trigo_sin((int16_t) (angle + 90))) >> LV_TRIGO_SHIFT);
@@ -86,18 +110,16 @@ static lv_area_t arc_knob_area(const lumilang_arc_t *arc, lv_point_t centre, int
     return (lv_area_t) { x - half, y - half, x + half, y + half };
 }
 
-/* One stroke of the ring, `start` to `end` degrees, in `part`'s colour and opacity. */
-static void arc_stroke(lv_obj_t *object, lv_layer_t *layer, lv_part_t part, lv_point_t centre, int32_t radius,
+/* One stroke of the ring, `start` to `end` degrees, `width` wide. */
+static void arc_stroke(lv_layer_t *layer, lv_point_t centre, int32_t radius, int32_t width, lv_color_t color, lv_opa_t opa,
                        int32_t start, int32_t end)
 {
     lv_draw_arc_dsc_t stroke;
     lv_draw_arc_dsc_init(&stroke);
     stroke.base.layer = layer;
-    stroke.color = lv_obj_get_style_arc_color_filtered(object, part);
-    stroke.opa = lv_obj_get_style_arc_opa(object, part);
-    lv_opa_t layered = lv_obj_get_style_opa_recursive(object, part);
-    if (layered < LV_OPA_MAX) stroke.opa = LV_OPA_MIX2(stroke.opa, layered);
-    stroke.width = ((const lumilang_arc_t *) object)->width;
+    stroke.color = color;
+    stroke.opa = opa;
+    stroke.width = width;
     stroke.rounded = 1;
     stroke.center = centre;
     stroke.radius = radius;
@@ -106,24 +128,44 @@ static void arc_stroke(lv_obj_t *object, lv_layer_t *layer, lv_part_t part, lv_p
     lv_draw_arc(layer, &stroke);
 }
 
-static void arc_draw(lv_obj_t *object, lv_layer_t *layer)
+enum { ARC_TRACK, ARC_SWEEP, ARC_KNOB };   /* the parts of a ring, in the order its colours and opacities are given */
+
+/* The ring into `layer` about `centre`: its track, its swept part and its knob, each in its colour and opacity. */
+static void arc_draw_in(const arc_shape_t *arc, lv_layer_t *layer, lv_point_t centre, int32_t radius, const lv_color_t color[3],
+                        const lv_opa_t opa[3])
 {
-    const lumilang_arc_t *arc = (const lumilang_arc_t *) object;
-    lv_point_t centre;
-    int32_t radius = arc_centre(object, &centre), from, to;
+    int32_t from, to;
     if (radius <= 0) return;
-    arc_stroke(object, layer, LV_PART_MAIN, centre, radius, arc->start + arc->rotation, arc->end + arc->rotation);
+    arc_stroke(layer, centre, radius, arc->width, color[ARC_TRACK], opa[ARC_TRACK], arc->start + arc->rotation, arc->end + arc->rotation);
     arc_sweep_of(arc, &from, &to);
-    arc_stroke(object, layer, LV_PART_INDICATOR, centre, radius, from + arc->rotation, to + arc->rotation);
+    arc_stroke(layer, centre, radius, arc->width, color[ARC_SWEEP], opa[ARC_SWEEP], from + arc->rotation, to + arc->rotation);
     if (!arc->knob) return;
     lv_area_t knob = arc_knob_area(arc, centre, radius, arc_knob_angle(arc, from, to));
     lv_draw_rect_dsc_t disc;
     lv_draw_rect_dsc_init(&disc);
     disc.base.layer = layer;
-    disc.bg_color = token_by_id(LUMIVV_FG);
-    disc.bg_opa = lv_obj_get_style_opa_recursive(object, LV_PART_KNOB);
+    disc.bg_color = color[ARC_KNOB];
+    disc.bg_opa = opa[ARC_KNOB];
     disc.radius = LV_RADIUS_CIRCLE;
     lv_draw_rect(layer, &disc, &knob);
+}
+
+/* `part`'s opacity: its arc opacity under its own and its ancestors' `opa`. */
+static lv_opa_t arc_part_opa(lv_obj_t *object, lv_part_t part)
+{
+    lv_opa_t opa = lv_obj_get_style_arc_opa(object, part), layered = lv_obj_get_style_opa_recursive(object, part);
+    return layered < LV_OPA_MAX ? LV_OPA_MIX2(opa, layered) : opa;
+}
+
+static void arc_draw(lv_obj_t *object, lv_layer_t *layer)
+{
+    lv_point_t centre;
+    int32_t radius = arc_centre(object, &centre);
+    lv_color_t color[3] = { lv_obj_get_style_arc_color_filtered(object, LV_PART_MAIN),
+                            lv_obj_get_style_arc_color_filtered(object, LV_PART_INDICATOR), token_by_id(LUMIVV_FG) };
+    lv_opa_t opa[3] = { arc_part_opa(object, LV_PART_MAIN), arc_part_opa(object, LV_PART_INDICATOR),
+                        lv_obj_get_style_opa_recursive(object, LV_PART_KNOB) };
+    arc_draw_in(arc_of(object), layer, centre, radius, color, opa);
 }
 
 /* Degrees from `from` clockwise to `to`, 0..359. */
@@ -135,7 +177,7 @@ static int32_t arc_spread(int32_t from, int32_t to)
 /* What a moved value repaints: each moved end's sweep and the knob where it was and is, as lv_arc_set_angles(). */
 static void arc_repaint(lv_obj_t *object, int32_t was_from, int32_t was_to)
 {
-    lumilang_arc_t *arc = (lumilang_arc_t *) object;
+    const arc_shape_t *arc = arc_of(object);
     int32_t from, to;
     arc_sweep_of(arc, &from, &to);
     if (from == was_from && to == was_to) return;
@@ -165,7 +207,7 @@ static void arc_repaint(lv_obj_t *object, int32_t was_from, int32_t was_to)
 }
 
 /* The ring's track on `axis`: its angles, rotation included; reversed where the value runs back. */
-static void arc_track(const lumilang_arc_t *arc, drag_axis_t *axis)
+static void arc_track(const arc_shape_t *arc, drag_axis_t *axis)
 {
     axis->reverse = arc->mode == ARC_REVERSE;
     axis->min_angle = drag_wrap360((float) (arc->start + arc->rotation));
@@ -173,7 +215,7 @@ static void arc_track(const lumilang_arc_t *arc, drag_axis_t *axis)
 }
 
 /* The gesture range of the ring's turn: its track over the arc's range. */
-static drag_axis_t arc_axis(const lumilang_arc_t *arc)
+static drag_axis_t arc_axis(const arc_shape_t *arc)
 {
     drag_axis_t axis = { .min = (float) arc->min, .max = (float) arc->max, .kind = DRAG_ANGLE };
     arc_track(arc, &axis);
@@ -183,17 +225,17 @@ static drag_axis_t arc_axis(const lumilang_arc_t *arc)
 /* `value` kept in the range, the swept part repainted where it moved (an unset value is set to an end). */
 static void arc_value_put(lv_obj_t *object, int32_t value)
 {
-    lumilang_arc_t *arc = (lumilang_arc_t *) object;
+    arc_shape_t *arc = arc_of(object);
     int32_t was_from, was_to;
     arc_sweep_of(arc, &was_from, &was_to);
-    arc->value = LV_CLAMP(arc->min, value, arc->max);
+    arc->value = LV_CLAMP(LV_MIN(arc->min, arc->max), value, LV_MAX(arc->min, arc->max));   /* a range given high to low holds too */
     arc_repaint(object, was_from, was_to);
 }
 
 /* A finger on the ring: past lv_arc's dead centre it lands on its angle, then turns by each move; an end holds. */
 static void arc_turn(lv_obj_t *object)
 {
-    lumilang_arc_t *arc = (lumilang_arc_t *) object;
+    const arc_shape_t *arc = arc_of(object);
     lv_indev_t *pointer = lv_indev_active();
     if (!pointer || lv_indev_get_type(pointer) != LV_INDEV_TYPE_POINTER) return;
     if (lv_obj_has_flag(object, LV_OBJ_FLAG_USER_1)) return;   /* `bind`: the drag has the finger */
@@ -222,14 +264,7 @@ static void arc_turn(lv_obj_t *object)
 static void arc_init(const lv_obj_class_t *object_class, lv_obj_t *object)
 {
     (void) object_class;
-    lumilang_arc_t *arc = (lumilang_arc_t *) object;
-    arc->min = 0;
-    arc->max = 100;
-    arc->value = ARC_UNSET;
-    arc->start = 135;
-    arc->end = 45;
-    arc->width = (int16_t) lv_dpx(15);   /* lv_theme_default's arc_indic width */
-    arc->knob = true;
+    arc_shape_init(arc_of(object));
     lv_obj_set_clickable(object, true);
     lv_obj_set_scroll_chain(object, false);
     lv_obj_set_scrollable(object, false);
@@ -259,15 +294,15 @@ static void arc_event(lv_obj_t *object, lv_event_t *event)
 
 /* ---- the arc API the renderer calls ---- */
 
-static int32_t arc_value(lv_obj_t *object) { return ((lumilang_arc_t *) object)->value; }
-static int32_t arc_min(lv_obj_t *object) { return ((lumilang_arc_t *) object)->min; }
-static int32_t arc_max(lv_obj_t *object) { return ((lumilang_arc_t *) object)->max; }
-static int32_t arc_track_start(lv_obj_t *object) { return ((lumilang_arc_t *) object)->start; }
-static int32_t arc_track_end(lv_obj_t *object) { return ((lumilang_arc_t *) object)->end; }
+static int32_t arc_value(lv_obj_t *object) { return arc_of(object)->value; }
+static int32_t arc_min(lv_obj_t *object) { return arc_of(object)->min; }
+static int32_t arc_max(lv_obj_t *object) { return arc_of(object)->max; }
+static int32_t arc_track_start(lv_obj_t *object) { return arc_of(object)->start; }
+static int32_t arc_track_end(lv_obj_t *object) { return arc_of(object)->end; }
 
 static void arc_value_set(lv_obj_t *object, int32_t value)
 {
-    if (((lumilang_arc_t *) object)->value != value) arc_value_put(object, value);
+    if (arc_of(object)->value != value) arc_value_put(object, value);
 }
 
 static void arc_bounds(lv_obj_t *object, int32_t *min, int32_t *max)
@@ -278,7 +313,7 @@ static void arc_bounds(lv_obj_t *object, int32_t *min, int32_t *max)
 
 static void arc_range_set(lv_obj_t *object, bound_range_t range)
 {
-    lumilang_arc_t *arc = (lumilang_arc_t *) object;
+    arc_shape_t *arc = arc_of(object);
     if (arc->min == range.min && arc->max == range.max && arc->shift == range.shift) return;
     arc->min = range.min;
     arc->max = range.max;
@@ -309,40 +344,22 @@ static bool arc_is(const lv_obj_t *object) { return native_is(object, &lumilang_
 static lv_obj_t *arc_create(lv_obj_t *parent) { return native_create(&lumilang_arc_kind, parent); }
 
 /* The track, `start` to `end`; 0 to 360 is the whole ring. */
-static void arc_track_set(lv_obj_t *object, int32_t start, int32_t end)
+static void arc_shape_track(arc_shape_t *arc, int32_t start, int32_t end)
 {
-    lumilang_arc_t *arc = (lumilang_arc_t *) object;
     arc->start = (int16_t) arc_angle_norm(start);
     arc->end = (int16_t) arc_angle_norm(end);
-    lv_obj_invalidate(object);
 }
 
-static void arc_rotation_set(lv_obj_t *object, int32_t rotation)
+static void arc_shape_rotation(arc_shape_t *arc, int32_t rotation)
 {
-    ((lumilang_arc_t *) object)->rotation = (int16_t) (((rotation % 360) + 360) % 360);
-    lv_obj_invalidate(object);
+    arc->rotation = (int16_t) (((rotation % 360) + 360) % 360);
 }
 
 /* As lv_arc_set_mode(): the value is set again, so an unset one takes the low end. */
-static void arc_mode_set(lv_obj_t *object, int mode)
+static void arc_shape_mode(arc_shape_t *arc, int mode)
 {
-    lumilang_arc_t *arc = (lumilang_arc_t *) object;
     arc->mode = (uint8_t) mode;
     arc->value = LV_CLAMP(arc->min, arc->value, arc->max);
-    lv_obj_invalidate(object);
-}
-
-static void arc_width_set(lv_obj_t *object, int32_t width)
-{
-    ((lumilang_arc_t *) object)->width = (int16_t) LV_CLAMP(0, width, INT16_MAX);
-    lv_obj_refresh_ext_draw_size(object);
-    lv_obj_invalidate(object);
-}
-
-static void arc_knob_set(lv_obj_t *object, bool shown)
-{
-    ((lumilang_arc_t *) object)->knob = shown;
-    lv_obj_invalidate(object);
 }
 
 
@@ -350,18 +367,32 @@ static void arc_knob_set(lv_obj_t *object, bool shown)
 
 /* ONE SWEEP, not two independent ends: `from` == `to` is the whole ring, a 0..360 track turned to where the document
  * said it starts. The other end is read back off the arc, so one class can state `from` and a later one `to`. @req UI-26 */
-static void apply_arc_sweep(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
+static void apply_arc_sweep(ctx_t *c, arc_shape_t *arc, lumiv_t st, lumiv_t when)
 {
     lumiv_t from = patched_in(c, st, when, LUMIK_FROM);
     lumiv_t to   = patched_in(c, st, when, LUMIK_TO);
     if (!lumiv_ok(from) && !lumiv_ok(to)) return;
-    int start = lumiv_is_num(from) ? lumiv_int(from, 0) : (int) arc_track_start(o);
-    int end   = lumiv_is_num(to)   ? lumiv_int(to, 0)   : (int) arc_track_end(o);
+    int start = lumiv_is_num(from) ? lumiv_int(from, 0) : (int) arc->start;
+    int end   = lumiv_is_num(to)   ? lumiv_int(to, 0)   : (int) arc->end;
     if (start == end) {
-        arc_track_set(o, 0, 360);
-        arc_rotation_set(o, start);
+        arc_shape_track(arc, 0, 360);
+        arc_shape_rotation(arc, start);
     } else {
-        arc_track_set(o, start, end);
+        arc_shape_track(arc, start, end);
+    }
+}
+
+/* One class's arc keys onto the ring: its stroke width, its knob, its sweep and its mode. arc-color and track-color are
+ * apply_paint_in()'s, which states share; a record reads them off its classes (lumilang_tree_shapes.inc). */
+static void apply_arc_style_in(ctx_t *c, arc_shape_t *arc, lumiv_t st, lumiv_t when)
+{
+    lumiv_t v;
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_WIDTH))) arc->width = (int16_t) LV_CLAMP(0, length_of(c, v, LUMIK_ARC_WIDTH, "style", 0), INT16_MAX);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_KNOB))) arc->knob = lumiv_is_true(v);
+    apply_arc_sweep(c, arc, st, when);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_MODE))) {
+        int m = lumiv_vocab(v);
+        arc_shape_mode(arc, m == LUMIVV_REVERSE ? ARC_REVERSE : m == LUMIVV_SYMMETRICAL ? ARC_SYMMETRICAL : ARC_NORMAL);
     }
 }
 
@@ -369,15 +400,10 @@ static void apply_arc_sweep(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
 static void apply_arc_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
 {
     if (!arc_is(o)) return;
-    lumiv_t v;
-    /* arc-color/track-color: apply_paint_in(), which states share. */
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_WIDTH))) arc_width_set(o, length_of(c, v, LUMIK_ARC_WIDTH, "style", 0));
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_KNOB))) arc_knob_set(o, lumiv_is_true(v));
-    apply_arc_sweep(c, o, st, when);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_MODE))) {
-        int m = lumiv_vocab(v);
-        arc_mode_set(o, m == LUMIVV_REVERSE ? ARC_REVERSE : m == LUMIVV_SYMMETRICAL ? ARC_SYMMETRICAL : ARC_NORMAL);
-    }
+    arc_shape_t *arc = arc_of(o);
+    apply_arc_style_in(c, arc, st, when);   /* lumilang/test_lumilang.py follows the paint path by this call's shape */
+    lv_obj_refresh_ext_draw_size(o);   /* the width may have moved */
+    lv_obj_invalidate(o);
 }
 
 /* An arc's min and the span its value wraps over, read at both ends of an animation. */

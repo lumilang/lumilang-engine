@@ -94,7 +94,12 @@ static void tree_relayout(void)
         lv_area_t now;
         tree_area(&s_tree.n[at], &now);
         if (was && !memcmp(&was[at], &now, sizeof now)) continue;
-        if (was) tree_inv(&was[at]);
+        int32_t reach = tree_shape_reach(at);   /* shapes: a line's caps or an arc's edge past its box */
+        lv_area_increase(&now, reach, reach);
+        if (was) {
+            lv_area_increase(&was[at], reach, reach);
+            tree_inv(&was[at]);
+        }
         tree_inv(&now);
         if (!was) break;   /* no room to compare: the root's box, the whole screen */
     }
@@ -157,6 +162,7 @@ static void tree_patch_one(lumiv_t state)
         if (!(r->flags & TF_DYN)) continue;
         lumiv_t node = lumiv_at_scope(c->doc, r->node, r->scope);
         scope_read_in(c, r->scope);
+        repeat_scope_t frame = tree_frame_enter(c, at);   /* shapes: the repeat instance it was built in */
         bool moved = tree_paint(c, r, node);
         if (r->kind == TK_LABEL || r->kind == TK_BUTTON) moved |= tree_patch_text(c, r, node, &relayout);
         if (r->kind == TK_SLIDER && tree_value(c, r, node))
@@ -166,9 +172,10 @@ static void tree_patch_one(lumiv_t state)
         bool hidden_was = r->flags & TF_HIDDEN;   /* kinds: a record that hides or shows where it stays repaints */
         if (tree_hidden(c, r, node)) relayout = true;
         if (tree_layout_patch(c, r, node)) relayout = true;
-        if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_invalidate(r, 0);
+        if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_invalidate(r, tree_shape_reach(at));   /* shapes: with a line's caps or an arc's edge */
         if (r->look) tlook_binds(c, r, now);
         if (moved) tree_invalidate(r, 0);
+        repeat_scope_swap(c, &frame);
     }
     tlook_states(now);
     if (relayout) tree_relayout();

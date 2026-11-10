@@ -4,6 +4,40 @@
 #error "lumilang_line_frame.inc is a part of lumilang.c, not a unit of its own"
 #endif
 
+/* A line with no object is drawn from a record of the tree (lumilang_tree_shapes.inc), which answers its box. One line
+ * code serves both. */
+#if !defined(LUMILANG_TREE) || LUMILANG_TREE
+#define LINE_HOSTED(line) (!(line)->self)
+static void tree_line_box(const line_draw_t *line, lv_area_t *box);
+#else
+#define LINE_HOSTED(line) false
+#endif
+
+/* lv_obj_get_coords() of the line's object, or the box of the record that hosts it. */
+/* @cost O(trees x hosts) per call; as tree_line_box; O(1) with an object */
+static void line_box(const line_draw_t *line, lv_area_t *box)
+{
+#if !defined(LUMILANG_TREE) || LUMILANG_TREE
+    if (LINE_HOSTED(line)) { tree_line_box(line, box); return; }
+#endif
+    lv_obj_get_coords(line->self, box);
+}
+
+/* The line's box as laid out: the object's size (its layout updated first), or its record's. */
+/* @cost O(trees x hosts) per call; as line_box; O(1) with an object */
+static void line_size(const line_draw_t *line, int32_t *width, int32_t *height)
+{
+    if (!LINE_HOSTED(line)) {
+        *width = lv_obj_get_width(line->self);
+        *height = lv_obj_get_height(line->self);
+        return;
+    }
+    lv_area_t box;
+    line_box(line, &box);
+    *width = lv_area_get_width(&box);
+    *height = lv_area_get_height(&box);
+}
+
 /* Line-local bounds grown by stroke, cap and flow dot (a fill's edge alone: its coverage pixel), in screen pixels. */
 static void line_paint_box(const line_draw_t *ld, const lv_area_t *box, lv_area_t *b, bool fill_edge)
 {
@@ -115,7 +149,7 @@ static void line_repaint(line_draw_t *ld, const line_was_t *was, bool moved_pts,
 {
     if (!moved_pts) return;
     if (moved) (*moved)++;
-    cache_touch(ld->self);   /* invalidated on the screen below, so a surface holding it hears it here */
+    if (ld->self) cache_touch(ld->self);   /* invalidated on the screen below, so a surface holding it hears it here */
     lv_area_t box, a = { 0, 0, -1, -1 };
     bool narrow = line_moved_box(ld, was, &a);
     if (narrow && a.x2 < a.x1) return;
@@ -123,10 +157,10 @@ static void line_repaint(line_draw_t *ld, const line_was_t *was, bool moved_pts,
         a = line_bounds(ld);
         area_join(&a, &was->bounds);
     }
-    lv_obj_get_coords(ld->self, &box);
+    line_box(ld, &box);
     line_paint_box(ld, &box, &a, narrow && ld->closed && !ld->stroke);
-    if (!lv_obj_area_is_visible(ld->self, &a)) return;
-    bd_touch(ld->self, &a);
+    if (ld->self && !lv_obj_area_is_visible(ld->self, &a)) return;
+    if (ld->self) bd_touch(ld->self, &a);
     /* Marked now as well, so a patch's own refresh draws it before the frame hook flushes the list. */
     s_inval_owned = true;
     if (!s_n_line_dirty) lv_obj_invalidate_area(lv_screen_active(), &a);
@@ -144,7 +178,8 @@ static uint32_t s_layouts;   /* test-only: lumilang_layout_debug_count() */
 /* @cost O(ptx x instr) per patch; as line_pt_expr_apply */
 static void line_layout(line_draw_t *ld)
 {
-    int32_t w = lv_obj_get_width(ld->self), h = lv_obj_get_height(ld->self);
+    int32_t w, h;
+    line_size(ld, &w, &h);
     if (w == ld->lay_w && h == ld->lay_h) return;
     ld->lay_w = w;
     ld->lay_h = h;
@@ -161,9 +196,11 @@ static void line_layout(line_draw_t *ld)
 }
 
 /* A turned corner reaches half the diagonal from the centre, past the box. */
+/* @cost O(trees x hosts) per call; as line_size; O(1) with an object */
 static int32_t line_turn_ext(const line_draw_t *ld, int32_t ext)
 {
-    int32_t w = lv_obj_get_width(ld->self), h = lv_obj_get_height(ld->self);
+    int32_t w, h;
+    line_size(ld, &w, &h);
     int32_t over = (int32_t) (vec_len(w, h) / 2) - box_short_side(w, h) / 2 + LUMILANG_LINE_EXT_DRAW;
     return LV_MAX(over, ext);
 }
@@ -183,6 +220,56 @@ static void line_pt_expr_anim_exec_cb(void *var, int32_t v)
     line_was_t was;
     line_was_take(ld, &was);
     line_repaint(ld, &was, line_pt_expr_apply(ld, ld->lay_w, ld->lay_h, lv_tick_get(), NULL), NULL);
+}
+
+/* The `repeat` instance the line was built in put into `c` (none outside one); what repeat_scope_swap() takes to
+ * leave it. A later patch reads the line's binding names in that instance. @req UI-51 */
+static repeat_scope_t line_scope_enter(const line_draw_t *ld, ctx_t *c)
+{
+    repeat_scope_t scope = { lumiv_ok(ld->repeat_binding), ld->repeat_i, 0, ld->repeat_binding };
+    repeat_scope_swap(c, &scope);
+    return scope;
+}
+
+/* A line's `{"expr":...}` points bound to a name but never `tick`, recomputed on a state patch in the line's
+ * instance; what moved repaints. Never for a line that also references `tick`: line_pt_expr_run() covers it. @req UI-43 */
+/* @cost O(ptx x instr) per patch; as line_pt_expr_apply */
+static void line_points_patch(line_draw_t *ld, ctx_t *c, int *moved)
+{
+    line_layout(ld);
+    repeat_scope_t scope = line_scope_enter(ld, c);
+    line_was_t was;
+    line_was_take(ld, &was);
+    bool moved_pts = line_pt_expr_apply(ld, ld->lay_w, ld->lay_h, lv_tick_get(), c);
+    repeat_scope_swap(c, &scope);
+    line_repaint(ld, &was, moved_pts, moved);
+}
+
+/* `rotate` at `degrees`: the points turned again, what moved repainted. @req UI-50 */
+/* @cost O(pts + trees x hosts) per patch; as line_project and line_layout */
+static void line_rotate_set(line_draw_t *ld, float degrees, int *moved)
+{
+    if (!ld->projects || degrees == ld->rot) return;
+    ld->rot = degrees;
+    line_layout(ld);
+    line_was_t was;
+    line_was_take(ld, &was);
+    line_repaint(ld, &was, line_project(ld, ld->lay_w, ld->lay_h), moved);
+}
+
+/* The needle at `value`: its tip placed again on the box as laid out, the line repainted where it was and is. @req UI-30 */
+/* @cost O(ptx x instr) per call; as line_layout */
+static void line_needle_set(line_draw_t *ld, int32_t value)
+{
+    if (!ld->has_needle) return;
+    line_was_t was;
+    line_was_take(ld, &was);
+    ld->x->cur_value = value;
+    line_layout(ld);
+    line_needle_point(ld->lay_w, ld->lay_h, ld->x->n_min, ld->x->n_max, ld->x->n_from,
+                      ld->x->n_to, ld->x->n_length, value, &ld->pt[0], &ld->pt[1]);
+    if (ld->self) lv_obj_invalidate(ld->self);
+    else line_repaint(ld, &was, true, NULL);
 }
 
 /* One infinite anim calling `cb(var)` every frame; `v` carries nothing. */

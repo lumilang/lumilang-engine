@@ -960,7 +960,7 @@ static bool look_layer_live(const look_node_t *n)
 }
 
 /* One transform layer's pool: draw area + 5 px a side at 4 B, cut to the display and to a band's rows back through the scale. */
-/* @cost O(tracks) per call; tracks <= LP__N */
+/* @cost O(tracks) per call; tracks <= LP__N; bounded: line_ext_draw's tree walk runs only for a record's line, which carries no look layer */
 static uint32_t look_layer_bytes(const look_node_t *n)
 {
     lv_display_t *d = lv_display_get_default();

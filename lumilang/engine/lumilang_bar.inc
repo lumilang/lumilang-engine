@@ -18,7 +18,7 @@ typedef struct {
 _Static_assert(offsetof(lumilang_bar_t, value) == sizeof(lv_obj_t), "lvmock's lv_bar_get_value() reads the value that follows the lv_obj_t");
 
 #ifndef LUMILANG_LVGL_MOCK
-_Static_assert(offsetof(lumilang_arc_t, shift) == offsetof(lumilang_bar_t, shift) && offsetof(lumilang_arc_t, max) == offsetof(lumilang_bar_t, max), "an arc and a bar keep their grid in one place");
+_Static_assert(offsetof(lumilang_arc_t, arc.shift) == offsetof(lumilang_bar_t, shift) && offsetof(lumilang_arc_t, arc.max) == offsetof(lumilang_bar_t, max), "an arc and a bar keep their grid in one place");
 
 /* The grid of an arc, a bar or a slider (a bar), and its value in the document's unit, for a report. */
 static uint8_t native_shift(lv_obj_t *object) { return ((lumilang_bar_t *) object)->shift; }

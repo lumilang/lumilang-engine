@@ -7,8 +7,13 @@
 #endif
 
 #ifdef TREE_KINDS_TYPES
-/* What only a shapes record has, outside the record: its group. In record order. */
-typedef struct { uint16_t record; shapes_t *group; } tree_host_t;
+/* What a shapes, line or polygon record has outside the record: its group, or (shapes track) its line_draw_t, told
+ * apart by `kind`. In record order. */
+typedef struct {
+    uint16_t record;
+    uint8_t kind;   /* TK_* of the record */
+    union { shapes_t *group; void *hosted; };
+} tree_host_t;
 
 /* What only a bar or a slider record has, outside the record: its value and range on the bound grid (steps of
  * 2^-shift of the document's unit), as lumilang_bar_t keeps them: min <= max, `reversed` a range given high to low. In
@@ -38,36 +43,67 @@ typedef struct {
 
 #define s_tree_kinds (s_tree.kinds)   /* the entered tree's */
 
-/* @cost O(hosts) per call; hosts = the document's shapes groups, <= TREE_MAX; bounded: a binary search, log hosts steps */
-static shapes_t *tree_group_of(uint16_t record)
+/* The entry for `record` in a list of `count` side blocks kept in record order, each `stride` bytes and beginning
+ * with its record's index; -1 for none. The hosted groups and lines, the readings and the repeat frames share it. */
+/* @cost O(count) per call; count <= TREE_MAX; bounded: a binary search, log count steps */
+static int tree_side_of(const void *list, size_t stride, uint16_t count, uint16_t record)
 {
-    for (uint16_t low = 0, high = s_tree_kinds.count; low < high;) {
+    for (uint16_t low = 0, high = count; low < high;) {
         uint16_t middle = (uint16_t) ((low + high) / 2u);
-        if (s_tree_kinds.host[middle].record == record) return s_tree_kinds.host[middle].group;
-        if (s_tree_kinds.host[middle].record < record) low = (uint16_t) (middle + 1u);
+        uint16_t at = *(const uint16_t *) ((const char *) list + middle * stride);
+        if (at == record) return middle;
+        if (at < record) low = (uint16_t) (middle + 1u);
         else high = middle;
     }
-    return NULL;
+    return -1;
 }
 
-/* The record hosting `group`; while a group is built, the record it is built for. */
-/* @cost O(hosts) per call; hosts = the document's shapes groups, <= TREE_MAX */
-static const tree_node_t *tree_group_record(const shapes_t *group)
+/* What record `record` hosts: its group, its line, its arc; NULL for none. */
+/* @cost O(hosts) per call; as tree_side_of; hosts = the document's hosted groups and lines, <= TREE_MAX */
+static void *tree_host_of(uint16_t record)
+{
+    int at = tree_side_of(s_tree_kinds.host, sizeof s_tree_kinds.host[0], s_tree_kinds.count, record);
+    return at < 0 ? NULL : s_tree_kinds.host[at].hosted;
+}
+
+/* @cost O(hosts) per call; as tree_host_of; bounded: a binary search, log hosts steps */
+static shapes_t *tree_group_of(uint16_t record)
+{
+    return s_tree.n[record].kind == TK_SHAPES ? tree_host_of(record) : NULL;
+}
+
+/* `hosted` kept beside record `at` (a group, a line), the list doubled as it fills. False: no memory for one more. */
+static bool tree_host_add(uint16_t at, uint8_t kind, void *hosted)
+{
+    if (s_tree_kinds.count == s_tree_kinds.cap) {
+        uint16_t cap = s_tree_kinds.cap ? (uint16_t) (s_tree_kinds.cap * 2u) : 4;
+        tree_host_t *more = lumilang_realloc(s_tree_kinds.host, sizeof(tree_host_t) * cap);
+        if (!more) return false;
+        s_tree_kinds.host = more;
+        s_tree_kinds.cap = cap;
+    }
+    s_tree_kinds.host[s_tree_kinds.count++] = (tree_host_t) { .record = at, .kind = kind, .hosted = hosted };
+    return true;
+}
+
+/* The record hosting `hosted` (a group, a line); while a group is built, the record it is built for. */
+/* @cost O(hosts) per call; hosts = the document's hosted groups and lines, <= TREE_MAX */
+static const tree_node_t *tree_host_record(const void *hosted)
 {
     for (uint16_t i = 0; i < s_tree_kinds.count; i++)
-        if (s_tree_kinds.host[i].group == group) return &s_tree.n[s_tree_kinds.host[i].record];
+        if (s_tree_kinds.host[i].hosted == hosted) return &s_tree.n[s_tree_kinds.host[i].record];
     return s_tree_kinds.building ? &s_tree.n[s_tree_kinds.building - 1] : NULL;
 }
 
-/* The tree that hosts `group` entered, else the one entered again: lumilang_shapes.inc asks a group's questions from
- * LVGL's refresh start and an ease's frame too, outside every tree. */
-/* @cost O(trees x hosts) per call; trees = the trees alive, hosts = each one's groups */
-static tree_t *tree_enter_of_group(const shapes_t *group)
+/* The tree that hosts `hosted` (a group, a line) entered, else the one entered again: lumilang_shapes.inc asks a
+ * group's questions from LVGL's refresh start and an ease's frame too, outside every tree. */
+/* @cost O(trees x hosts) per call; trees = the trees alive, hosts = each one's groups and lines */
+static tree_t *tree_enter_of_host(const void *hosted)
 {
     tree_t *holder = s_tree_now;
     for (tree_t *tree = s_tree_list; tree && holder == s_tree_now; tree = tree->next)
         for (uint16_t i = 0; i < tree->kinds.count; i++)
-            if (tree->kinds.host[i].group == group) holder = tree;
+            if (tree->kinds.host[i].hosted == hosted) holder = tree;
     return tree_enter(holder);
 }
 
@@ -75,7 +111,7 @@ static tree_t *tree_enter_of_group(const shapes_t *group)
 /* @cost O(hosts) per call; as tree_group_record */
 static void tree_group_coords_in(const shapes_t *group, lv_area_t *outer, lv_area_t *content)
 {
-    const tree_node_t *r = tree_group_record(group);
+    const tree_node_t *r = tree_host_record(group);
     lv_area_t box = { 0, 0, -1, -1 };
     if (r) tree_area(r, &box);
     if (outer) *outer = box;
@@ -91,7 +127,7 @@ static void tree_group_invalidate_in(const shapes_t *group, const lv_area_t *are
 {
     if (s_tree_kinds.drawing) return;
     lv_area_t cut = *area, box;
-    const tree_node_t *r = tree_group_record(group);
+    const tree_node_t *r = tree_host_record(group);
     if (!r) return;
     for (; r; r = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent]) {
         tree_area(r, &box);
@@ -105,20 +141,20 @@ static void tree_group_invalidate_in(const shapes_t *group, const lv_area_t *are
 /* @cost O(hosts + depth) per call; as tree_group_record and tree_font */
 static const lv_font_t *tree_group_font_in(const shapes_t *group)
 {
-    return tree_font(tree_group_record(group));
+    return tree_font(tree_host_record(group));
 }
 
 /* @cost O(hosts) per call; as tree_group_record */
 static lv_color_t tree_group_color_in(const shapes_t *group)
 {
-    const tree_node_t *r = tree_group_record(group);
+    const tree_node_t *r = tree_host_record(group);
     return r ? r->color : s_tree.color;
 }
 
 /* @cost as tree_group_coords_in, entered in the group's tree; as tree_enter_of_group */
 static void tree_group_coords(const shapes_t *group, lv_area_t *outer, lv_area_t *content)
 {
-    tree_t *was = tree_enter_of_group(group);
+    tree_t *was = tree_enter_of_host(group);
     tree_group_coords_in(group, outer, content);
     tree_leave(was);
 }
@@ -126,7 +162,7 @@ static void tree_group_coords(const shapes_t *group, lv_area_t *outer, lv_area_t
 /* @cost as tree_group_invalidate_in, entered in the group's tree; as tree_enter_of_group */
 static void tree_group_invalidate(const shapes_t *group, const lv_area_t *area)
 {
-    tree_t *was = tree_enter_of_group(group);
+    tree_t *was = tree_enter_of_host(group);
     tree_group_invalidate_in(group, area);
     tree_leave(was);
 }
@@ -134,7 +170,7 @@ static void tree_group_invalidate(const shapes_t *group, const lv_area_t *area)
 /* @cost as tree_group_font_in, entered in the group's tree; as tree_enter_of_group */
 static const lv_font_t *tree_group_font(const shapes_t *group)
 {
-    tree_t *was = tree_enter_of_group(group);
+    tree_t *was = tree_enter_of_host(group);
     const lv_font_t *answer = tree_group_font_in(group);
     tree_leave(was);
     return answer;
@@ -143,7 +179,7 @@ static const lv_font_t *tree_group_font(const shapes_t *group)
 /* @cost as tree_group_color_in, entered in the group's tree; as tree_enter_of_group */
 static lv_color_t tree_group_color(const shapes_t *group)
 {
-    tree_t *was = tree_enter_of_group(group);
+    tree_t *was = tree_enter_of_host(group);
     lv_color_t answer = tree_group_color_in(group);
     tree_leave(was);
     return answer;
@@ -156,19 +192,15 @@ static lv_color_t tree_group_color(const shapes_t *group)
 static bool tree_group_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
     if (lumiv_ok(lumiv_get_out(node, LUMIK_CAMERA))) return false;
-    if (s_tree_kinds.count == s_tree_kinds.cap) {
-        uint16_t cap = s_tree_kinds.cap ? (uint16_t) (s_tree_kinds.cap * 2u) : 4;
-        tree_host_t *more = lumilang_realloc(s_tree_kinds.host, sizeof(tree_host_t) * cap);
-        if (!more) return false;
-        s_tree_kinds.host = more;
-        s_tree_kinds.cap = cap;
-    }
     bool dynamic = false;
     s_tree_kinds.building = (uint16_t) (at + 1u);
     shapes_t *group = shapes_make(c, NULL, node, &dynamic);
     s_tree_kinds.building = 0;
     if (!group) return true;   /* past a limit or out of memory, logged there: the record is its box, as the object is */
-    s_tree_kinds.host[s_tree_kinds.count++] = (tree_host_t) { at, group };
+    if (!tree_host_add(at, TK_SHAPES, group)) {
+        shapes_free(group);
+        return false;
+    }
     if (dynamic) s_tree.n[at].flags |= TF_DYN;
     if (group->tick) anim_every_frame(group, shapes_frame_cb);
     return true;
@@ -216,7 +248,7 @@ static void tree_eased(uint16_t binding, uint16_t scope)
 static void tree_kinds_eased(uint16_t binding, uint16_t scope)
 {
     for (uint16_t i = 0; i < s_tree_kinds.count; i++)
-        if (group_feeds(s_tree_kinds.host[i].group, binding, scope)) shapes_pend(s_tree_kinds.host[i].group);
+        if (s_tree_kinds.host[i].kind == TK_SHAPES && group_feeds(s_tree_kinds.host[i].group, binding, scope)) shapes_pend(s_tree_kinds.host[i].group);
 }
 
 /* Before a refresh collects its areas: the groups `tick` or an ease moved this frame read again. LVGL's refresh does
@@ -248,23 +280,18 @@ static lumiv_t tree_instance(const ctx_t *c, lumiv_t node)
 
 /* ------------------------------------------------------------------------------------------------- bound values -- */
 
-/* @cost O(readings) per call; readings = the document's bars and sliders, <= TREE_MAX; bounded: a binary search, log readings steps */
+/* @cost O(readings) per call; as tree_side_of; readings = the document's bars and sliders, <= TREE_MAX */
 static tree_reading_t *tree_reading_of(uint16_t record)
 {
-    for (uint16_t low = 0, high = s_tree_kinds.readings; low < high;) {
-        uint16_t middle = (uint16_t) ((low + high) / 2u);
-        if (s_tree_kinds.reading[middle].record == record) return &s_tree_kinds.reading[middle];
-        if (s_tree_kinds.reading[middle].record < record) low = (uint16_t) (middle + 1u);
-        else high = middle;
-    }
-    return NULL;
+    int at = tree_side_of(s_tree_kinds.reading, sizeof s_tree_kinds.reading[0], s_tree_kinds.readings, record);
+    return at < 0 ? NULL : &s_tree_kinds.reading[at];
 }
 
 /* The value a bar or a slider shows: its `value`, or for a slider that states none its `bind` (control_bound()). */
 static lumiv_t tree_reading_source(ctx_t *c, const tree_node_t *r, lumiv_t node, int *stands_in)
 {
     lumiv_t value = P(c, node, LUMIK_VALUE);
-    int bound_type = control_bound(value, r->kind == TK_SLIDER ? LUMIVV_SLIDER : LUMIVV_BAR);
+    int bound_type = control_bound(value, r->kind == TK_SLIDER ? LUMIVV_SLIDER : r->kind == TK_ARC ? LUMIVV_ARC : LUMIVV_BAR);   /* shapes: an arc's bind stands in too */
     if (stands_in) *stands_in = bound_type;
     return bound_type ? lumiv_get(node, LUMIK_BIND) : value;
 }
@@ -323,7 +350,7 @@ static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
         have->ramp = lumiv_ok(ramp_way) && lumiv_vocab(ramp_way) == LUMIVV_TO_BOTTOM ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR;
     }
     if (!lumiv_ok(value)) return true;
-    if (s_tree.n[at].kind == TK_SLIDER && !stands_in) whole_reports(bound_range_of(value));
+    if (s_tree.n[at].kind != TK_BAR && !stands_in) whole_reports(bound_range_of(value));   /* a slider's or an arc's, as apply_bound_value() */
     if (state_binding(value)) s_tree.n[at].flags |= TF_DYN;
     tree_reading_set(c, have, value);
     return true;
@@ -333,11 +360,19 @@ static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
 
 /* A kind's default sizes where none is stated: a group stretches across its parent's flow as a box does, a bar is
  * 14 px high (kind_size_default()). */
+static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node);
+static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node);
+static bool tree_arc_build(ctx_t *c, uint16_t at, lumiv_t node);
+static void tree_arc_patch(ctx_t *c, uint16_t at, lumiv_t node);
+#define TK_SHAPE_KIND(kind) ((kind) == TK_LINE || (kind) == TK_POLYGON)   /* shapes: the kinds lumilang_tree_shapes.inc hosts */
+
 static void tree_kind_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
 {
     if (r->kind == TK_SHAPES && pkind == TK_COL) r->w_spec = tree_size_spec(P(c, node, LUMIK_WIDTH), TS_FILL);
     if (r->kind == TK_SHAPES && pkind == TK_ROW) r->h_spec = tree_size_spec(P(c, node, LUMIK_HEIGHT), TS_FILL);
     if (r->kind == TK_BAR && r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(14);
+    if (TK_SHAPE_KIND(r->kind) && !lumiv_ok(P(c, node, LUMIK_WIDTH))) r->w_spec = (int16_t) LUMILANG_PX(24);   /* shapes: kind_size_default()'s side */
+    if (TK_SHAPE_KIND(r->kind) && !lumiv_ok(P(c, node, LUMIK_HEIGHT))) r->h_spec = (int16_t) LUMILANG_PX(24);
 }
 
 /* What record `at`'s kind keeps beside it: a group, hosted; a bar's or a slider's value and range. False: the
@@ -348,6 +383,8 @@ static bool tree_kind_build(ctx_t *c, uint16_t at, lumiv_t node)
     uint8_t kind = s_tree.n[at].kind;
     if (kind == TK_SHAPES) return tree_group_build(c, at, node);
     if (kind == TK_BAR || kind == TK_SLIDER) return tree_reading_build(c, at, node);
+    if (TK_SHAPE_KIND(kind)) return tree_line_build(c, at, node);   /* shapes */
+    if (kind == TK_ARC) return tree_reading_build(c, at, node) && tree_arc_build(c, at, node);   /* shapes: its value as a bar's, its ring */
     return true;
 }
 
@@ -358,14 +395,20 @@ static void tree_kind_patch(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state)
 {
     tree_node_t *r = &s_tree.n[at];
     if (r->kind == TK_SHAPES) tree_group_patch(at, state);
-    if ((r->kind == TK_BAR || r->kind == TK_SLIDER) && tree_reading_read(c, r, node))
+    if (TK_SHAPE_KIND(r->kind)) tree_line_patch(c, at, node);   /* shapes */
+    if (r->kind == TK_ARC) tree_arc_patch(c, at, node);   /* shapes: its ring's classes */
+    if ((r->kind == TK_BAR || r->kind == TK_SLIDER || r->kind == TK_ARC) && tree_reading_read(c, r, node))
         tree_invalidate(r, r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) : 0);
 }
 
-/* @cost O(hosts x dyn x ptx) per free; as shapes_free */
+/* @cost O(hosts x dyn x ptx) per free; as shapes_free and line_draw_free */
 static void tree_kinds_free(void)
 {
-    for (uint16_t i = 0; i < s_tree_kinds.count; i++) shapes_free(s_tree_kinds.host[i].group);
+    for (uint16_t i = 0; i < s_tree_kinds.count; i++) {
+        if (s_tree_kinds.host[i].kind == TK_SHAPES) shapes_free(s_tree_kinds.host[i].group);
+        else if (s_tree_kinds.host[i].kind == TK_ARC) free(s_tree_kinds.host[i].hosted);   /* shapes: an arc's ring */
+        else line_draw_free(s_tree_kinds.host[i].hosted);   /* shapes: a line's draw state */
+    }
     free(s_tree_kinds.host);
     free(s_tree_kinds.reading);
     memset(&s_tree_kinds, 0, sizeof s_tree_kinds);
