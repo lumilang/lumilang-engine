@@ -452,15 +452,22 @@ static lumiv_t image_src(const ctx_t *c, lumiv_t src, char *line, size_t cap, co
     return value_is(src) ? lumiv_none() : v;
 }
 
+/* `fit` as a picture's alignment in its box: covering, a scale per axis (fill), centred at its own size (none), else
+ * contained. The records' pictures read it the same way. */
+static lv_image_align_t image_fit_of(lumiv_t fit)
+{
+    int voc = lumiv_ok(fit) ? lumiv_vocab(fit) : LUMIVV_CONTAIN;
+    return voc == LUMIVV_COVER ? LV_IMAGE_ALIGN_COVER
+           : voc == LUMIVV_FILL ? LV_IMAGE_ALIGN_STRETCH
+           : voc == LUMIVV_NONE ? LV_IMAGE_ALIGN_CENTER
+           : LV_IMAGE_ALIGN_CONTAIN;
+}
+
 /* Before the source: LVGL lays the screen out when both are set. */
 static void image_fit(ctx_t *c, lv_obj_t *img, lumiv_t node)
 {
-    lumiv_t fit = P(c, node, LUMIK_FIT), corner = P(c, node, LUMIK_RADIUS);
-    int voc = lumiv_ok(fit) ? lumiv_vocab(fit) : LUMIVV_CONTAIN;
-    picture_set_align(img, voc == LUMIVV_COVER ? LV_IMAGE_ALIGN_COVER
-                           : voc == LUMIVV_FILL ? LV_IMAGE_ALIGN_STRETCH
-                           : voc == LUMIVV_NONE ? LV_IMAGE_ALIGN_CENTER
-                           : LV_IMAGE_ALIGN_CONTAIN);
+    lumiv_t corner = P(c, node, LUMIK_RADIUS);
+    picture_set_align(img, image_fit_of(P(c, node, LUMIK_FIT)));
     int32_t r = lumiv_ok(corner) ? length_of(c, corner, LUMIK_RADIUS, "image", 0) : 0;
     if (r) lv_obj_set_style_radius(img, r, LV_PART_MAIN);
 }

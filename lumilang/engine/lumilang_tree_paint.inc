@@ -221,8 +221,8 @@ static void tree_draw_border_after(lv_layer_t *layer, const tree_node_t *record,
     lv_draw_rect(layer, &paint, &grown);
 }
 
-/* An image record's picture, contained in its box as the image object's is (picture_fit(), picture_describe()): scaled
- * about its corner, its scaled size centred, in the record's tint. */
+/* An image record's picture, fitted in its box as the image object's is (picture_fit(), picture_describe()): scaled
+ * about its corner and placed by its fit, in the record's tint. */
 static void tree_draw_image(lv_layer_t *layer, const tree_node_t *r, tree_recolor_t rc)
 {
     lv_draw_image_dsc_t image;
@@ -232,8 +232,9 @@ static void tree_draw_image(lv_layer_t *layer, const tree_node_t *r, tree_recolo
     int32_t iw = LV_MAX((int32_t) r->pic->header.w, 1), ih = LV_MAX((int32_t) r->pic->header.h, 1);
     lv_area_t box;
     tree_area(r, &box);
-    picture_fit_scales(r->w, r->h, iw, ih, LV_IMAGE_ALIGN_CONTAIN, &image.scale_x, &image.scale_y);
-    picture_fit_area(&box, iw, ih, image.scale_x, (lv_point_t) { 0, 0 }, &image.image_area);
+    tree_fit_scales(r, &image.scale_x, &image.scale_y);   /* layout: by its fit */
+    if (!image.scale_x || !image.scale_y) return;
+    picture_place(&box, iw, ih, tree_fit(r), image.scale_x, (lv_point_t) { 0, 0 }, &image.image_area);
     image.recolor = tree_recolored(r->color, rc);
     image.opa = tlook_fade(r, image.opa);
     image.antialias = PICTURE_ANTIALIAS;
@@ -270,6 +271,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     lv_area_increase(&reach, grow, grow);
     if (r->kind == TK_SLIDER) lv_area_increase(&reach, LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) / 2, LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) / 2);
     lv_area_increase(&reach, tree_shape_reach(at), tree_shape_reach(at));   /* shapes: a line's or an arc's ext draw size */
+    lv_area_increase(&reach, tree_fit_reach(r), tree_fit_reach(r));   /* layout: a fitted picture's ext draw size */
     if (!lv_area_intersect(&here, &reach, clip)) return;
     const lv_area_t clip_was = layer->_clip_area;
     layer->_clip_area = here;

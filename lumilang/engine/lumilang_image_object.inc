@@ -23,11 +23,13 @@ _Static_assert(offsetof(lumilang_image_t, source) == sizeof(lv_obj_t), "lvmock's
 
 #define PICTURE_ANTIALIAS (LV_COLOR_DEPTH > 8)   /* lv_image's default, which LumiLang never changes */
 
-static bool picture_fitted(const lumilang_image_t *image)
+/* Whether an alignment fits a picture to its box (a scale per axis, contained, covering) and not just places it. */
+static bool picture_align_fits(lv_image_align_t align)
 {
-    return image->align == LV_IMAGE_ALIGN_STRETCH || image->align == LV_IMAGE_ALIGN_CONTAIN
-           || image->align == LV_IMAGE_ALIGN_COVER;
+    return align == LV_IMAGE_ALIGN_STRETCH || align == LV_IMAGE_ALIGN_CONTAIN || align == LV_IMAGE_ALIGN_COVER;
 }
+
+static bool picture_fitted(const lumilang_image_t *image) { return picture_align_fits((lv_image_align_t) image->align); }
 
 static void picture_pivot(lv_obj_t *object, lv_point_t *pivot)
 {
@@ -176,10 +178,13 @@ static void picture_set_offset_y(lv_obj_t *object, int32_t y)
 }
 
 /* lv_image's fit of a `width` x `height` picture in a `box_w` x `box_h` box: a scale per axis (STRETCH), the smaller
- * (CONTAIN) or the larger (COVER) on both, of LV_SCALE_NONE. The records' pictures fit the same way. */
+ * (CONTAIN) or the larger (COVER) on both, of LV_SCALE_NONE, which an alignment that only places the picture keeps.
+ * The records' pictures fit the same way. */
 static void picture_fit_scales(int32_t box_w, int32_t box_h, int32_t width, int32_t height, lv_image_align_t align,
                                int32_t *scale_x, int32_t *scale_y)
 {
+    *scale_x = *scale_y = LV_SCALE_NONE;
+    if (!picture_align_fits(align)) return;
     *scale_x = box_w * LV_SCALE_NONE / width;
     *scale_y = box_h * LV_SCALE_NONE / height;
     if (align == LV_IMAGE_ALIGN_CONTAIN) *scale_x = *scale_y = LV_MIN(*scale_x, *scale_y);
@@ -193,6 +198,22 @@ static void picture_fit_area(const lv_area_t *box, int32_t width, int32_t height
     lv_area_set(image_area, box->x1, box->y1, box->x1 + width - 1, box->y1 + height - 1);
     lv_area_move(image_area, (lv_area_get_width(box) - width * scale / LV_SCALE_NONE) / 2 + offset.x,
                  (lv_area_get_height(box) - height * scale / LV_SCALE_NONE) / 2 + offset.y);
+}
+
+/* Where lv_image draws a `width` x `height` picture in `box`: placed by a plain alignment, as picture_fit_area()
+ * where it is contained or covers, at the corner where it stretches. The records' pictures lie the same way. */
+static void picture_place(const lv_area_t *box, int32_t width, int32_t height, lv_image_align_t align, int32_t scale,
+                          lv_point_t offset, lv_area_t *image_area)
+{
+    lv_area_set(image_area, box->x1, box->y1, box->x1 + width - 1, box->y1 + height - 1);
+    if (align < _LV_IMAGE_ALIGN_AUTO_TRANSFORM) lv_area_align(box, image_area, (lv_align_t) align, offset.x, offset.y);
+    else if (align == LV_IMAGE_ALIGN_CONTAIN || align == LV_IMAGE_ALIGN_COVER) picture_fit_area(box, width, height, scale, offset, image_area);
+}
+
+/* lv_image's ext draw size: how far a `width` x `height` box reaches past itself once turned and scaled into `area`. */
+static int32_t picture_box_reach(const lv_area_t *area, int32_t width, int32_t height)
+{
+    return LV_MAX(LV_MAX(-area->x1, -area->y1), LV_MAX(area->x2 - width, area->y2 - height));
 }
 
 /* A fit's scale from the box and the picture, unturned about the corner. */
@@ -275,14 +296,9 @@ static void picture_describe(lv_obj_t *object, lv_layer_t *layer, lv_draw_image_
     draw->antialias = PICTURE_ANTIALIAS;
     draw->blend_mode = LV_BLEND_MODE_NORMAL;
     draw->src = image->source;
-    lv_area_set(&draw->image_area, object->coords.x1, object->coords.y1, object->coords.x1 + image->width - 1,
-                object->coords.y1 + image->height - 1);
     draw->clip_radius = lv_obj_get_style_radius(object, LV_PART_MAIN);
-    if (image->align < _LV_IMAGE_ALIGN_AUTO_TRANSFORM) {
-        lv_area_align(&object->coords, &draw->image_area, image->align, image->offset.x, image->offset.y);
-    } else if (image->align == LV_IMAGE_ALIGN_CONTAIN || image->align == LV_IMAGE_ALIGN_COVER) {
-        picture_fit_area(&object->coords, image->width, image->height, image->scale_x, image->offset, &draw->image_area);
-    }
+    picture_place(&object->coords, image->width, image->height, (lv_image_align_t) image->align, image->scale_x, image->offset,
+                  &draw->image_area);
     *drawn = draw->image_area;
 }
 
@@ -383,8 +399,7 @@ static void picture_event(const lv_obj_class_t *object_class, lv_event_t *event)
         int32_t *size = lv_event_get_param(event);
         lv_area_t area;
         picture_box_area(object, &area);
-        *size = LV_MAX(LV_MAX(*size, -area.x1), LV_MAX(-area.y1, area.x2 - lv_obj_get_width(object)));
-        *size = LV_MAX(*size, area.y2 - lv_obj_get_height(object));
+        *size = LV_MAX(*size, picture_box_reach(&area, lv_obj_get_width(object), lv_obj_get_height(object)));
     } else if (code == LV_EVENT_SIZE_CHANGED && picture_fitted(image)) {
         picture_fit(object);
         if (picture_transformed(image)) lv_obj_refresh_ext_draw_size(object);

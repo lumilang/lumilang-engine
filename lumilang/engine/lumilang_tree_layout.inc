@@ -800,3 +800,21 @@ static void tree_area(const tree_node_t *r, lv_area_t *a)
 {
     lv_area_set(a, r->x, r->y, r->x + r->w - 1, r->y + r->h - 1);
 }
+
+/* An image record's scales in its box by its fit, as picture_fit() sets the image object's. */
+static void tree_fit_scales(const tree_node_t *r, int32_t *scale_x, int32_t *scale_y)
+{
+    picture_fit_scales(r->w, r->h, LV_MAX((int32_t) r->pic->header.w, 1), LV_MAX((int32_t) r->pic->header.h, 1), tree_fit(r), scale_x, scale_y);
+}
+
+/* How far an image record's picture may draw past its box: the image object's ext draw size, its box scaled by the
+ * fit about its corner (a picture that covers a box larger than itself overhangs it by that much). */
+static int32_t tree_fit_reach(const tree_node_t *r)
+{
+    if (r->kind != TK_IMAGE || !r->pic) return 0;
+    int32_t scale_x, scale_y;
+    tree_fit_scales(r, &scale_x, &scale_y);
+    lv_area_t scaled;
+    lv_image_buf_get_transformed_area(&scaled, r->w, r->h, 0, (uint16_t) scale_x, (uint16_t) scale_y, &(lv_point_t) { 0, 0 });
+    return LV_MAX(picture_box_reach(&scaled, r->w, r->h), 0);
+}
