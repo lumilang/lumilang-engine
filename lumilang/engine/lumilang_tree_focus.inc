@@ -1,0 +1,359 @@
+/* POC, not for merge. The record path, the keypad's focus: which records are stops, their place in tree order, their
+ * box and id for lumilang_focus.inc's one stop list, the focused record's states (TST_FOCUSED, TST_EDITED and the key that
+ * put it there), the ring drawn in the paint with lumilang_style.inc's ring_width() and ring_band_in(), a key's act on a
+ * button record and a slider record's edit mode. Included twice by lumilang_tree.inc: the focused record and its ring
+ * (TREE_FOCUS_STATE) before paint, the rest after input. */
+#ifndef LUMILANG_AMALGAMATION
+#error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
+#endif
+
+#ifdef TREE_FOCUS_STATE
+/* ----------------------------------------------------------------------------------- the focused record (focus) -- */
+
+/* A stop the keys can reach: an object of the group, or a record of a tree (`obj` NULL). */
+typedef struct { lv_obj_t *obj; tree_t *tree; uint16_t record; } focus_stop_t;
+
+/* The one record focus is on, whether a key put it there (LV_STATE_FOCUS_KEY: the ring shows) and the screen whose
+ * trees hold stops (focus_end's). */
+static struct { tree_t *tree; uint16_t record; bool key; lv_obj_t *screen; } s_tree_focus;
+
+static bool tree_focus_ringed(uint16_t at)
+{
+    return s_tree_focus.tree == s_tree_now && s_tree_focus.record == at && s_tree_focus.key && s_ring_seen;
+}
+
+/* The record's rounding the ring follows, as the object's style radius: a bar's or a slider's is its track's (round
+ * unless it states a `border-radius`, tree_draw_reading), any other's its own. */
+/* @cost O(readings) per call; as tree_reading_of; bounded: a binary search */
+static int32_t tree_focus_radius(uint16_t at)
+{
+    const tree_node_t *r = &s_tree.n[at];
+    if (r->kind != TK_SLIDER && r->kind != TK_BAR) return r->radius;
+    const tree_reading_t *reading = tree_reading_of(at);
+    return reading && reading->own_radius ? r->radius : LV_RADIUS_CIRCLE;
+}
+
+/* The focus ring on record `at`, as the ring style draws it on an object: `fg` (recoloured as its fill is), inside the
+ * box its press look grew (outline_pad is minus the width), 1.2 mm while edited; over the record's own fill and under
+ * what its kind draws, so on a bar or a slider after its track (`on_track`), where the object's outline follows its bg. */
+/* @cost O(readings) per draw; as tree_focus_radius; bounded: a binary search */
+static void tree_draw_ring(lv_layer_t *layer, uint16_t at, const lv_area_t *box, int32_t grow, lv_color_t fg, bool on_track)
+{
+    const tree_node_t *r = &s_tree.n[at];
+    if (on_track != (r->kind == TK_SLIDER || r->kind == TK_BAR) || !tree_focus_ringed(at)) return;
+    lv_draw_rect_dsc_t ring;
+    lv_draw_rect_dsc_init(&ring);
+    ring.base.layer = layer;
+    ring.bg_opa = LV_OPA_TRANSP;
+    ring.radius = tree_focus_radius(at);
+    ring.outline_width = ring_width(r->state & TST_EDITED);
+    ring.outline_pad = -ring.outline_width;
+    ring.outline_color = fg;
+    lv_area_t grown = *box;
+    lv_area_increase(&grown, grow, grow);
+    lv_draw_rect(layer, &ring, &grown);
+}
+
+/* On 1-bit glass, the paper band inside the ring (ring_band_draw's DRAW_POST), after the record's children: the fill
+ * it shows against is its own, its nearest ancestor record's, else what the tree's object shows against. */
+/* @cost O(depth) per draw of the focused record; depth <= LUMILANG_MAX_DEPTH */
+static void tree_draw_ring_band(lv_layer_t *layer, uint16_t at, const lv_area_t *box)
+{
+    if (lumilang_theme_cfg()->display != LUMILANG_DISPLAY_MONO || !tree_focus_ringed(at)) return;
+    const tree_node_t *r = &s_tree.n[at], *painted = r;
+    while (painted && painted->bg_opa < LV_OPA_50) painted = painted->parent == TREE_NONE ? NULL : &s_tree.n[painted->parent];
+    ring_band_in(layer, box, tree_focus_radius(at), ring_width(r->state & TST_EDITED), painted ? painted->bg : ring_fill(s_tree.root));
+}
+#else
+/* --------------------------------------------------------------------------------------------------- stops (focus) -- */
+
+/* tree_ctx() for the entered tree's own document: the one being built is not held yet (focus_end runs before it is
+ * adopted), and reads its scopes from the build. */
+static ctx_t tree_focus_ctx(void)
+{
+    const luminode_doc_t *doc = s_tree.doc;
+    bool held = doc == s_doc_owned;
+    return (ctx_t) { .doc = doc, .scopes = held ? s_scopes_owned : s_scopes_building, .styles = lumiv_get(lumiv_of(doc, luminode_root(doc)), LUMIK_CLASSES),
+                     .state = held && s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none(), .rep = &s_tree_rep };
+}
+
+/* Record `at`'s id as the objects carry theirs (id_text: an instance's prefix composed), in `out`. */
+static const char *tree_record_id(uint16_t at, char *out, size_t cap)
+{
+    const tree_node_t *r = &s_tree.n[at];
+    ctx_t c = tree_focus_ctx();
+    c.fs = LUMIS_INDEX(r->scope);
+    lumiv_t id = P(&c, lumiv_at_scope(c.doc, r->node, r->scope), LUMIK_ID);
+    unsigned length = 0;
+    char composed[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
+    const char *given = lumiv_is_str(id) ? id_text(&c, id, NULL, composed, sizeof composed, &length) : "";
+    snprintf(out, cap, "%.*s", (int) length, given);
+    return out;
+}
+
+/* Whether a record is a keypad stop, as focus_join() makes an object one: a tap or a hold it sets, a slider bound with no
+ * value (control_bound), a slider with `on.change`. */
+/* @cost O(classes) per record; as P */
+static bool tree_focus_stop_node(ctx_t *c, const tree_node_t *r)
+{
+    if (r->flags & (TF_TAP | TF_HOLD)) return true;
+    if (r->kind != TK_SLIDER) return false;
+    lumiv_t node = lumiv_at_scope(c->doc, r->node, r->scope);
+    c->fs = LUMIS_INDEX(r->scope);
+    c->cls_valid = false;
+    if (lumiv_ok(lumiv_get(P(c, node, LUMIK_ON), LUMIK_CHANGE))) return true;
+    return !lumiv_ok(P(c, node, LUMIK_VALUE)) && lumiv_ok(lumiv_get(node, LUMIK_BIND));
+}
+
+/* The entered tree's stops marked (TIN_STOP), at the build; an island's record 0 is its host, an object. */
+/* @cost O(nodes x classes) per build; as tree_focus_stop_node */
+static void tree_focus_stops(ctx_t *c)
+{
+    for (uint16_t at = s_tree.host ? 1 : 0; at < s_tree.count; at++)
+        if (tree_focus_stop_node(c, &s_tree.n[at])) s_tree.n[at].press_kind |= TIN_STOP;
+}
+
+static focus_stop_t tree_focus_none(void) { return (focus_stop_t) { NULL, NULL, 0 }; }
+
+/* Whether a tree's stops are on the list: alive, with records, on the screen focus_end named. */
+static bool tree_focus_holds(const tree_t *tree)
+{
+    return !tree->dead && tree->n && s_tree_focus.screen && lv_obj_get_screen(tree->root) == s_tree_focus.screen;
+}
+
+/* @cost O(trees x nodes) per call; trees = the trees alive, nodes <= TREE_MAX each */
+static uint32_t tree_focus_count(void)
+{
+    uint32_t count = 0;
+    for (const tree_t *tree = s_tree_list; tree; tree = tree->next)
+        for (uint16_t at = 0; tree_focus_holds(tree) && at < tree->count; at++)
+            if (tree->n[at].press_kind & TIN_STOP) count++;
+    return count;
+}
+
+/* The `index`th record stop, trees newest first and records in tree order; none past the last. */
+/* @cost O(trees x nodes) per call; as tree_focus_count */
+static focus_stop_t tree_focus_at(uint32_t index)
+{
+    for (tree_t *tree = s_tree_list; tree; tree = tree->next)
+        for (uint16_t at = 0; tree_focus_holds(tree) && at < tree->count; at++)
+            if ((tree->n[at].press_kind & TIN_STOP) && !index--) return (focus_stop_t) { NULL, tree, at };
+    return tree_focus_none();
+}
+
+static lv_obj_t *tree_focus_root(focus_stop_t stop) { return stop.tree->root; }
+
+/* plain(): shown with every record above it, and not disabled. */
+/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
+static bool tree_focus_plain(focus_stop_t stop)
+{
+    const tree_node_t *records = stop.tree->n;
+    for (const tree_node_t *r = &records[stop.record]; r; r = r->parent == TREE_NONE ? NULL : &records[r->parent])
+        if (!tree_shown(r)) return false;
+    return !(records[stop.record].state & TST_DISABLED);
+}
+
+/* The record's place under its tree's object, as okey_of() numbers an object's: each record's index among its siblings
+ * from the object down; an island's record 0 is the host itself and adds nothing. The count written, at most `room`. */
+/* @cost O(depth x siblings) per call; depth <= LUMILANG_MAX_DEPTH */
+static int tree_focus_path(focus_stop_t stop, uint16_t *out, int room)
+{
+    const tree_node_t *records = stop.tree->n;
+    uint16_t reversed[LUMILANG_MAX_DEPTH + 1];
+    int count = 0;
+    for (uint16_t at = stop.record; at != TREE_NONE && count < room && count <= LUMILANG_MAX_DEPTH; at = records[at].parent) {
+        uint16_t parent = records[at].parent, index = 0;
+        if (parent == TREE_NONE) {
+            if (stop.tree->host) break;
+        } else {
+            for (uint16_t sibling = records[parent].first; sibling != TREE_NONE && sibling != at; sibling = records[sibling].next) index++;
+        }
+        reversed[count++] = index;
+    }
+    for (int step = 0; step < count; step++) out[step] = reversed[count - 1 - step];
+    return count;
+}
+
+static void tree_focus_coords(focus_stop_t stop, lv_area_t *area) { tree_area(&stop.tree->n[stop.record], area); }
+
+/* @cost O(classes) per call; as tree_record_id */
+static const char *tree_focus_id(focus_stop_t stop, char *out, size_t cap)
+{
+    tree_t *was = tree_enter(stop.tree);
+    tree_record_id(stop.record, out, cap);
+    tree_leave(was);
+    return out;
+}
+
+/* The focused record, or none. */
+static focus_stop_t tree_focus_focused(void)
+{
+    return s_tree_focus.tree ? (focus_stop_t) { NULL, s_tree_focus.tree, s_tree_focus.record } : tree_focus_none();
+}
+
+/* A focused or edited state set or cleared on a record: its looks move (tree_state_set) and its box repaints for the ring. */
+/* @cost O(looks x entries x tracks x node_sets) per change; as tree_state_set */
+static void tree_focus_state(focus_stop_t stop, uint8_t state, bool on)
+{
+    tree_t *was = tree_enter(stop.tree);
+    tree_state_set(stop.record, state, on);
+    tree_invalidate(&s_tree.n[stop.record], 0);
+    tree_leave(was);
+}
+
+/* Focus on record `stop` (none: off every record), by a key when `key`, which is what the ring shows on. */
+/* @cost O(looks x entries x tracks x node_sets) per move; as tree_focus_state */
+static void tree_focus_take(focus_stop_t stop, bool key)
+{
+    focus_stop_t had = tree_focus_focused();
+    if (had.tree && !(had.tree == stop.tree && had.record == stop.record)) tree_focus_state(had, TST_FOCUSED | TST_EDITED, false);
+    s_tree_focus.tree = stop.tree;
+    s_tree_focus.record = stop.record;
+    s_tree_focus.key = stop.tree && key;
+    if (stop.tree) tree_focus_state(stop, TST_FOCUSED, true);
+}
+
+/* The ring's look changed (shown, hidden, a held key): the focused record repaints, as ring_paint() restyles an object. */
+/* @cost O(looks x entries x tracks x node_sets) per change; as tree_focus_state */
+static void tree_focus_repaint(void)
+{
+    focus_stop_t on = tree_focus_focused();
+    if (on.tree) tree_focus_state(on, 0, false);
+}
+
+/* A tree going: focus off its record. */
+static void tree_focus_dropped(const tree_t *tree)
+{
+    if (s_tree_focus.tree == tree) s_tree_focus.tree = NULL;
+}
+
+/* The screen whose trees hold stops, at a screen's build; focus off a record of any other (focus_prune's drop). */
+/* @cost O(looks x entries x tracks x node_sets) per screen build; as tree_focus_take */
+static void tree_focus_screen(lv_obj_t *screen)
+{
+    s_tree_focus.screen = screen;
+    if (s_tree_focus.tree && lv_obj_get_screen(s_tree_focus.tree->root) != screen) tree_focus_take(tree_focus_none(), false);
+}
+
+/* ACT on a record: pressed and released as LVGL's ENTER presses the focused object, then its tap's `set` fires and its
+ * one-shots play (tree_fire), unless it is disabled, as a key does nothing on a disabled object. */
+/* @cost O(keys + locals + fp x names + groups x shapes x ptx x instr + looks x entries x tracks x node_sets) per act; as tree_fire and tree_pressed */
+static void tree_focus_act(focus_stop_t stop)
+{
+    tree_t *was = tree_enter(stop.tree);
+    ctx_t c = tree_focus_ctx();
+    const tree_node_t *r = &s_tree.n[stop.record];
+    bool fires = (r->flags & TF_TAP) && !(r->state & TST_DISABLED);
+    tree_pressed((int16_t) stop.record);
+    tree_pressed(-1);
+    if (fires) tree_fire(&c, r, LUMIK_TAP);
+    tree_leave(was);
+}
+
+/* lv_obj_scroll_to_view_recursive() over record scrollers, which scroll along one axis, at once: each scrolling
+ * ancestor moves until the record shows whole (scroll_area_into_view without a snap; a snapping scroller is left where
+ * it is). */
+/* @cost O(depth x (nodes + areas x areas)) per move; depth <= LUMILANG_MAX_DEPTH, as tree_scroll_put */
+static void tree_focus_into_view(const tree_node_t *f)
+{
+    for (uint16_t at = f->parent; at != TREE_NONE; at = s_tree.n[at].parent) {
+        tree_node_t *a = &s_tree.n[at];
+        if (!tree_scrolls(a) || (a->press_kind & TIN_SNAP)) continue;
+        bool down = tree_scroll_down(a);
+        int32_t near_diff = down ? a->y + a->pad[0] - f->y : a->x + a->pad[3] - f->x;
+        int32_t far_diff = down ? f->y + f->h - (a->y + a->h - a->pad[2]) : f->x + f->w - (a->x + a->w - a->pad[1]);
+        int32_t before, after, move = 0;
+        tree_scroll_room(a, &before, &after);
+        if (near_diff > 0 && before - near_diff >= 0) move = near_diff;
+        else if (near_diff <= 0 && far_diff > 0 && after - far_diff >= 0) move = -far_diff;
+        lv_anim_delete(a, tree_sweep_step);
+        if (move) tree_scroll_put(a, a->scroll - move);
+    }
+}
+
+/* focus_show()'s sliver: a vertical record scroller also shows the start of the next row, so a list reads as one
+ * (lv_obj_scroll_by_bounded, a running sweep's rest replaced). */
+/* @cost O(depth x (nodes + areas x areas)) per move; depth <= LUMILANG_MAX_DEPTH, as tree_scroll_put */
+static void tree_focus_sliver(uint16_t record)
+{
+    for (uint16_t row = record, at = s_tree.n[record].parent; at != TREE_NONE; row = at, at = s_tree.n[at].parent) {
+        tree_node_t *a = &s_tree.n[at];
+        if (!tree_scrolls(a) || !tree_scroll_down(a)) continue;
+        const tree_node_t *r = &s_tree.n[row];
+        int32_t before, after;
+        tree_scroll_room(a, &before, &after);
+        int32_t ahead = tree_sweep_end(a) - a->scroll;
+        int32_t bottom = after - ahead, top = before + ahead;
+        int32_t row_y1 = r->y - ahead, row_y2 = r->y + r->h - 1 - ahead, view_y1 = a->y + a->pad[0], view_y2 = a->y + a->h - 1 - a->pad[2];
+        int32_t cue = LV_MIN(r->h / 3, mm_milli_px(2000)), dy = 0;
+        if (row_y2 >= view_y2 && bottom > 0) dy = -LV_MIN(cue, bottom);
+        else if (row_y1 <= view_y1 && top > 0) dy = LV_MIN(cue, top);
+        if (dy) tree_scroll_put(a, -tree_clamp(-LV_MAX(before + after, 0), -a->scroll + dy - ahead, 0));
+    }
+}
+
+/* focus_show() over records: the record scrolled into view, then the sliver. */
+/* @cost O(depth x (nodes + areas x areas)) per move; as tree_focus_into_view and tree_focus_sliver */
+static void tree_focus_show(focus_stop_t stop)
+{
+    tree_t *was = tree_enter(stop.tree);
+    tree_focus_into_view(&s_tree.n[stop.record]);
+    tree_focus_sliver(stop.record);
+    tree_leave(was);
+}
+
+/* ------------------------------------------------------------------------------------------- edit mode (focus) -- */
+
+static bool tree_focus_editable(focus_stop_t stop) { return stop.tree->n[stop.record].kind == TK_SLIDER; }
+
+/* The record's value and range on its bound grid (tree_reading_t), as native_value() and native_range() read an object's. */
+/* @cost O(readings) per call; as tree_reading_of; bounded: a binary search */
+static int32_t tree_focus_value(focus_stop_t stop)
+{
+    tree_t *was = tree_enter(stop.tree);
+    const tree_reading_t *reading = tree_reading_of(stop.record);
+    int32_t value = reading ? reading->value : 0;
+    tree_leave(was);
+    return value;
+}
+
+/* @cost O(readings) per call; as tree_reading_of; bounded: a binary search */
+static void tree_focus_range(focus_stop_t stop, int32_t *min, int32_t *max)
+{
+    tree_t *was = tree_enter(stop.tree);
+    const tree_reading_t *reading = tree_reading_of(stop.record);
+    *min = reading ? reading->min : 0;
+    *max = reading ? reading->max : 100;
+    tree_leave(was);
+}
+
+/* The slider record shows `value`, held to its range, writing nothing, as lv_slider_set_value() shows an object's: the
+ * edit's commit writes. */
+/* @cost O(readings + areas x areas) per call; as tree_reading_of and tree_invalidate; bounded: a binary search */
+static void tree_focus_value_set(focus_stop_t stop, int32_t value)
+{
+    tree_t *was = tree_enter(stop.tree);
+    tree_reading_t *reading = tree_reading_of(stop.record);
+    const tree_node_t *r = &s_tree.n[stop.record];
+    if (reading && reading->value != value) {
+        reading->value = tree_clamp(reading->min, value, reading->max);
+        tree_invalidate(r, LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h));
+    }
+    tree_leave(was);
+}
+
+/* @cost O(looks x entries x tracks x node_sets) per change; as tree_focus_state */
+static void tree_focus_edited(focus_stop_t stop, bool on) { tree_focus_state(stop, TST_EDITED, on); }
+
+/* The edited value written to the record's `bind`, as bind_changed() writes an object's. */
+/* @cost O(readings + locals + fp x names + groups x shapes x ptx x instr) per commit; as tree_reading_of and bind_write */
+static void tree_focus_commit(focus_stop_t stop)
+{
+    tree_t *was = tree_enter(stop.tree);
+    ctx_t c = tree_focus_ctx();
+    const tree_node_t *r = &s_tree.n[stop.record];
+    const tree_reading_t *reading = tree_reading_of(stop.record);
+    if (reading) bind_write(lumiv_get(lumiv_at_scope(c.doc, r->node, r->scope), LUMIK_BIND), reading->value, reading->shift);
+    tree_leave(was);
+}
+#endif

@@ -83,11 +83,8 @@ static void tree_dump_fields(int at, int skipped, lumilang_dump_record_t *row)
     const tree_node_t *r = &s_tree.n[at];
     ctx_t c = tree_ctx();
     c.fs = LUMIS_INDEX(r->scope);
-    lumiv_t node = lumiv_at_scope(s_doc_owned, r->node, r->scope), id = P(&c, node, LUMIK_ID);
-    unsigned length = 0;
-    char composed[sizeof name];
-    const char *given = lumiv_is_str(id) ? id_text(&c, id, NULL, composed, sizeof composed, &length) : "";
-    snprintf(name, sizeof name, "%.*s", (int) length, given);
+    lumiv_t node = lumiv_at_scope(s_doc_owned, r->node, r->scope);
+    tree_record_id((uint16_t) at, name, sizeof name);   /* focus: the id the stops are found by */
     memset(row, 0, sizeof *row);
     tree_area(r, &row->area);
     row->type = TREE_KIND[r->kind].dumped;
@@ -114,6 +111,10 @@ static void tree_dump_fields(int at, int skipped, lumilang_dump_record_t *row)
     row->enabled = !(r->state & TST_DISABLED);
     row->checked = (r->state & TST_CHECKED) != 0;
     row->pressed = (r->state & TST_PRESSED) != 0;
+    row->focused = (r->state & TST_FOCUSED) != 0;   /* focus: the states the keys set, and the ring an object's row shows */
+    row->edited = (r->state & TST_EDITED) != 0;
+    row->dragging = (r->state & TST_DRAGGING) != 0;
+    row->ring = tree_focus_ringed((uint16_t) at) ? ring_width(row->edited) : 0;
 }
 
 /* The row's depth under its object and the ground it is drawn on: the nearest record above that paints, or its own. */
@@ -150,7 +151,8 @@ static void tree_dump_label(const tree_node_t *r, int at, int skipped, lumilang_
     row->id = row->scroll = "";
     row->parent = tree_dump_rows(skipped, at);
     row->depth++;
-    row->clickable = row->checked = row->pressed = false;
+    row->clickable = row->checked = row->pressed = row->focused = row->edited = row->dragging = false;
+    row->ring = 0;
     row->enabled = true;
 }
 

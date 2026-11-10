@@ -86,8 +86,7 @@ typedef struct tree_s {
     tlook_t **look;                    /* the look blocks, by tree_node_t.look - 1 */
     uint16_t n_look, cap_look;
     lv_timer_t *timer;                 /* the looks' heartbeat, and under LUMILANG_TREE_REFR the refresh */
-    lv_area_t inv[TREE_INV_MAX];       /* the dirty areas of the next refresh (LUMILANG_TREE_REFR) */
-    lv_area_t sync[TREE_INV_MAX];      /* what the last refresh drew, owed to the other buffer of a double-buffered full or direct display */
+    lv_area_t *inv, *sync;             /* TREE_INV_MAX each, one block held while this tree owns the refresh (tree_refr_own): the dirty areas of the next refresh, and what the last one drew, owed to the other buffer of a double-buffered full or direct display */
     uint16_t n_inv, n_sync;
     bool refr_owned;                   /* LVGL's refresh timer is deleted: this file refreshes the display */
     uint32_t refreshes, bands, px;     /* what the owned refresh drew, for a measurement */
@@ -223,10 +222,14 @@ static int32_t tree_clamp(int32_t low, int32_t v, int32_t high) { return v < low
 #include "lumilang_tree_refresh.inc"    /* the invalid areas */
 #undef TREE_REFRESH_AREAS
 #include "lumilang_tree_kinds.inc"
+#define TREE_FOCUS_STATE
+#include "lumilang_tree_focus.inc"      /* the focused record and its ring */
+#undef TREE_FOCUS_STATE
 #include "lumilang_tree_paint.inc"
 #include "lumilang_tree_looks.inc"
 #include "lumilang_tree_refresh.inc"    /* the band loop, the flush and the heartbeat */
 #include "lumilang_tree_input.inc"
+#include "lumilang_tree_focus.inc"      /* the stops, a key's act and edit mode */
 #include "lumilang_tree_island.inc"
 #include "lumilang_tree_dump.inc"
 #include "lumilang_tree_document.inc"
@@ -252,4 +255,27 @@ bool lumilang_tree_find_debug(const char *id, size_t len, lv_area_t *box)
     return false;
 }
 static void tree_eased(uint16_t binding, uint16_t scope) { (void) binding; (void) scope; }
+/* focus: no record is a stop */
+typedef struct tree_s tree_t;
+typedef struct { lv_obj_t *obj; tree_t *tree; uint16_t record; } focus_stop_t;
+static focus_stop_t tree_focus_none(void) { return (focus_stop_t) { NULL, NULL, 0 }; }
+static uint32_t tree_focus_count(void) { return 0; }
+static focus_stop_t tree_focus_at(uint32_t index) { (void) index; return tree_focus_none(); }
+static focus_stop_t tree_focus_focused(void) { return tree_focus_none(); }
+static lv_obj_t *tree_focus_root(focus_stop_t stop) { (void) stop; return NULL; }
+static bool tree_focus_plain(focus_stop_t stop) { (void) stop; return false; }
+static int tree_focus_path(focus_stop_t stop, uint16_t *out, int room) { (void) stop; (void) out; (void) room; return 0; }
+static void tree_focus_coords(focus_stop_t stop, lv_area_t *area) { (void) stop; lv_area_set(area, 0, 0, -1, -1); }
+static const char *tree_focus_id(focus_stop_t stop, char *out, size_t cap) { (void) stop; (void) cap; out[0] = '\0'; return out; }
+static void tree_focus_take(focus_stop_t stop, bool key) { (void) stop; (void) key; }
+static void tree_focus_repaint(void) {}
+static void tree_focus_show(focus_stop_t stop) { (void) stop; }
+static void tree_focus_screen(lv_obj_t *screen) { (void) screen; }
+static void tree_focus_act(focus_stop_t stop) { (void) stop; }
+static bool tree_focus_editable(focus_stop_t stop) { (void) stop; return false; }
+static int32_t tree_focus_value(focus_stop_t stop) { (void) stop; return 0; }
+static void tree_focus_range(focus_stop_t stop, int32_t *min, int32_t *max) { (void) stop; *min = 0; *max = 100; }
+static void tree_focus_value_set(focus_stop_t stop, int32_t value) { (void) stop; (void) value; }
+static void tree_focus_edited(focus_stop_t stop, bool on) { (void) stop; (void) on; }
+static void tree_focus_commit(focus_stop_t stop) { (void) stop; }
 #endif

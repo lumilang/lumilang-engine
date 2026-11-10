@@ -359,12 +359,18 @@ static void dump_record_body(lv_obj_t *host, const lumilang_dump_record_t *row, 
     if (*row->scroll && !in_template)   /* scroll_state()'s fields, along the one axis a record scrolls */
         snprintf(pos, sizeof pos, ",\"scroll_%s\":%d,\"scroll_%s_max\":%d,\"settled\":%s", row->scroll, row->scroll_at, row->scroll,
                  row->scroll_max, tf(!row->scrolling));
+    char live[96] = ",\"state\":[";   /* state_list()'s names in its order, and a focused row's ring */
+    const struct { bool on; const char *name; } states[] = { { row->pressed, "pressed" }, { row->focused, "focused" }, { row->checked, "checked" },
+                                                               { row->dragging, "dragging" }, { row->edited, "edited" } };
+    size_t at = strlen(live);
+    for (size_t state = 0, named = 0; state < sizeof states / sizeof states[0]; state++)
+        if (states[state].on) at += (size_t) snprintf(live + at, sizeof live - at, "%s\"%s\"", named++ ? "," : "", states[state].name);
+    if (row->focused) snprintf(live + at, sizeof live - at, "],\"ring\":%d", row->ring);
+    else snprintf(live + at, sizeof live - at, "]");
     node_fields_t fields = { .area = &row->area, .type = row->type, .scroll = row->scroll, .snap = "", .gesture = row->drag ? "exclude" : "", .enabled = row->enabled,
                         .hidden = row->hidden, .clickable = row->clickable, .font = lumilang_font_role(row->font), .foreground = row->color,
                         .ground = row->ground, .ground_far = row->ground, .grid = in_template ? "" : grid, .drag = row->drag,
-                        .live = in_template ? "" : row->pressed && row->checked ? ",\"state\":[\"pressed\",\"checked\"]"
-                                : row->pressed ? ",\"state\":[\"pressed\"]" : row->checked ? ",\"state\":[\"checked\"]" : ",\"state\":[]",
-                        .position = pos, .scrollbar = row->scrollbar };
+                        .live = in_template ? "" : live, .position = pos, .scrollbar = row->scrollbar };
     if (!row->grounded) {
         fields.ground = lv_style_prop_get_default(LV_STYLE_BG_COLOR).color;
         ground_at(host, &row->area, &fields.ground, &fields.ground_far);

@@ -142,9 +142,9 @@ static int s_screen_builds;   /* test-only: lumilang_builds_debug() */
 #include "lumilang_image.inc"
 #include "lumilang_screen.inc"
 #include "lumilang_layer.inc"
-#include "lumilang_focus.inc"
 #include "lumilang_budget.inc"
 #include "lumilang_tree.inc"
+#include "lumilang_focus.inc"   /* after the records: a stop is an object or a record */
 
 
 
