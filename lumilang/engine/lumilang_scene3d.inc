@@ -5,6 +5,8 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
+#include "lumilang_shadow_math.h"   /* a shadow's hull */
+
 #ifdef __XTENSA__
 #define S3_ONCE __attribute__((noinline))   /* once an update: -O2 inlined copies cost an s3 2 KB, the call nothing */
 #else
@@ -27,6 +29,7 @@
 #define S3_STEPS 8               /* colours a ramp holds, `name0`..`name7`; `levels` holds one fewer */
 #define S3_PTS 16                /* a face's, a line's or a profile's points */
 #define SCENE_CORNERS_MAX (2 * S3_PTS) /* a solid's corners, so a shadow hull's or a cut face's */
+_Static_assert(SCENE_CORNERS_MAX <= SHADOW_HULL_MAX, "a shadow's corners fit one hull");
 #define S3_RUN 32                /* solids, faces and boxes ordered by separating planes at once; a longer run in overlapping windows */
 #define S3_STRIDE (S3_RUN / 2)   /* a long run's windows start this far apart, so each pair near in depth shares one */
 #define S3_DEEP 32               /* a long run's items deeper than a stride of it, placed against all of it after the windows */
@@ -175,13 +178,12 @@ void (*lumilang_s3_shade_hook)(unsigned face, uint16_t rgb565);   /* test: each 
 
 /* ------------------------------------------------------------ fixed point --- */
 
-/* sin of `u` 1/4096 degree, Q15, between fx_sin_deg()'s whole degrees. */
+/* sin of `u` 1/4096 degree, Q15, between fx_sin_deg()'s whole degrees: fixed_sine_q27()'s, floored. */
 LUMILANG_HOT static int32_t s3_sin(int32_t u)
 {
     u %= FX_TURN;
     if (u < 0) u += FX_TURN;
-    int32_t d = u / FX_STEPS, f = u % FX_STEPS, s0 = fx_sin_deg(d), s1 = fx_sin_deg(d + 1);
-    return s0 + (int32_t) (((int64_t) (s1 - s0) * f) >> 12);
+    return fixed_sine_q27(u) >> 12;
 }
 
 SCENE_INLINE int32_t scene_cosine(int32_t turn) { return s3_sin(turn + 90 * FX_STEPS); }
@@ -1095,36 +1097,6 @@ static void s3_project(s3_t *g, int32_t cs, int32_t sn)
     }
 }
 
-/* Twice the signed area of origin, first, second: int16 points differ by up to 65535, so the products are 64-bit. */
-static __attribute__((noinline)) int64_t scene_hull_cross(const s3_pt_t *points, uint8_t origin, uint8_t first, uint8_t second)
-{
-    const s3_pt_t base = points[origin], one = points[first], other = points[second];
-    return (int64_t) (one.x - base.x) * (other.y - base.y) - (int64_t) (one.y - base.y) * (other.x - base.x);
-}
-
-/* Indices of the convex hull of `p`, counter-clockwise; its count. */
-/* @cost O(n^2) per hull; n <= 16, an insertion sort */
-static S3_ONCE uint8_t s3_hull(const s3_pt_t *p, uint8_t n, uint8_t *out)
-{
-    uint8_t order[SCENE_CORNERS_MAX], hull[SCENE_CORNERS_MAX + 1], count = 0;
-    for (uint8_t point = 0; point < n; point++) {
-        uint8_t slot = point;
-        while (slot > 0 && (p[order[slot - 1]].x > p[point].x || (p[order[slot - 1]].x == p[point].x && p[order[slot - 1]].y > p[point].y))) { order[slot] = order[slot - 1]; slot--; }
-        order[slot] = point;
-    }
-    for (uint8_t point = 0; point < n; point++) {
-        while (count >= 2 && scene_hull_cross(p, hull[count - 2], hull[count - 1], order[point]) <= 0) count--;
-        hull[count++] = order[point];
-    }
-    for (int point = n - 2, lower = count + 1; point >= 0; point--) {
-        while (count >= lower && scene_hull_cross(p, hull[count - 2], hull[count - 1], order[point]) <= 0) count--;
-        hull[count++] = order[point];
-    }
-    if (count > 1) count--;
-    memcpy(out, hull, count);
-    return count;
-}
-
 static void s3_grow(lv_area_t *a, const s3_pt_t *p)
 {
     if (a->x2 < a->x1) { *a = (lv_area_t) { p->x, p->y, p->x, p->y }; return; }
@@ -1167,10 +1139,13 @@ static void s3_shade(const s3_t *g, const s3_item_t *it, s3_face_t *f, const s3_
 }
 
 /* A shadow's hull, written into its face; its bounds and signature. */
-/* @cost O(pts^2) per shadow; pts <= 32, as s3_hull */
+/* @cost O(pts^2) per shadow; pts <= 32, as shadow_hull_order */
 static void s3_frame_hull(s3_t *g, const s3_item_t *it, uint32_t *sig, lv_area_t *box)
 {
-    uint8_t order[SCENE_CORNERS_MAX], count = s3_hull(&g->sv[it->v0], (uint8_t) LV_MIN(it->nv, SCENE_CORNERS_MAX), order);   /* the face's room */
+    shadow_point_t corners[SCENE_CORNERS_MAX];
+    uint8_t order[SCENE_CORNERS_MAX], count = (uint8_t) LV_MIN(it->nv, SCENE_CORNERS_MAX);   /* the face's room */
+    for (uint8_t corner = 0; corner < count; corner++) corners[corner] = (shadow_point_t) { g->sv[it->v0 + corner].x, g->sv[it->v0 + corner].y };
+    count = (uint8_t) shadow_hull_order(corners, count, order);
     s3_face_t *f = &g->face[it->f0];
     f->flags = S3F_VIS;
     f->n = count;

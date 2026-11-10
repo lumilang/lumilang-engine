@@ -27,7 +27,7 @@ typedef struct {
 } shadow_fall_t;
 
 /* @cost O(1) per call */
-static void shadow_fall_make(shadow_fall_t *fall, int32_t blur, int32_t spread, int32_t opacity)
+LUMIM_FN void shadow_fall_make(shadow_fall_t *fall, int32_t blur, int32_t spread, int32_t opacity)
 {
     fall->half = blur * SHADOW_UNIT < SHADOW_UNIT / 2 ? SHADOW_UNIT / 2 : blur * SHADOW_UNIT;
     fall->reach = fall->half + spread * SHADOW_UNIT;
@@ -79,7 +79,7 @@ typedef struct {
 } shadow_round_t;
 
 /* @cost O(1) per call */
-static void shadow_round_make(shadow_round_t *shape, int32_t centre_x, int32_t centre_y, int32_t half_x, int32_t half_y,
+LUMIM_FN void shadow_round_make(shadow_round_t *shape, int32_t centre_x, int32_t centre_y, int32_t half_x, int32_t half_y,
                               int32_t radius, int32_t cosine, int32_t sine, const shadow_fall_t *fall)
 {
     if (radius > half_x) radius = half_x;
@@ -104,7 +104,7 @@ static inline int32_t shadow_floor_divide(int32_t value, int32_t divisor)
 }
 
 /* [*low, *high] narrowed to the steps k where -bound <= start + step k <= bound; false when none are left. */
-static bool shadow_steps_within(int32_t start, int32_t step, int32_t bound, int32_t *low, int32_t *high)
+LUMIM_FN bool shadow_steps_within(int32_t start, int32_t step, int32_t bound, int32_t *low, int32_t *high)
 {
     if (bound < 0) return false;
     if (step == 0) return start >= -bound && start <= bound;
@@ -124,7 +124,7 @@ static bool shadow_steps_within(int32_t start, int32_t step, int32_t bound, int3
 /* The columns [*first, *last] of the `count` from `x` on row `y` that the shadow can reach: the shape's turned box grown
  * by the band. False when none. */
 /* @cost O(1) per call */
-static bool shadow_round_span(const shadow_round_t *shape, int32_t x, int32_t y, int32_t count, int32_t *first, int32_t *last)
+LUMIM_FN bool shadow_round_span(const shadow_round_t *shape, int32_t x, int32_t y, int32_t count, int32_t *first, int32_t *last)
 {
     int32_t across = x * SHADOW_UNIT + SHADOW_UNIT / 2 - shape->centre_x, down = y * SHADOW_UNIT + SHADOW_UNIT / 2 - shape->centre_y;
     int32_t reach = shape->radius + shape->fall.reach;
@@ -142,7 +142,7 @@ static bool shadow_round_span(const shadow_round_t *shape, int32_t x, int32_t y,
 
 /* `count` pixels of row `y` from column `x`: alpha 0..255 into `out`. */
 /* @cost O(count) per call; count <= 800 */
-static void shadow_round_row(const shadow_round_t *shape, int32_t x, int32_t y, int32_t count, uint8_t *out)
+LUMIM_FN void shadow_round_row(const shadow_round_t *shape, int32_t x, int32_t y, int32_t count, uint8_t *out)
 {
     int32_t across = x * SHADOW_UNIT + SHADOW_UNIT / 2 - shape->centre_x, down = y * SHADOW_UNIT + SHADOW_UNIT / 2 - shape->centre_y;
     int32_t along = across * shape->cosine + down * shape->sine, beside = down * shape->cosine - across * shape->sine;
@@ -171,7 +171,7 @@ static void shadow_round_row(const shadow_round_t *shape, int32_t x, int32_t y, 
 /* The per-column numbers for the `count` columns from `x`: the alpha of an overshoot of the column on x alone. */
 /* @cost O(count) per call; count <= SHADOW_PROFILE_MAX */
 #define SHADOW_PROFILE_MAX 256
-static void shadow_round_profile(const shadow_round_t *shape, int32_t x, int32_t count, uint8_t *out)
+LUMIM_FN void shadow_round_profile(const shadow_round_t *shape, int32_t x, int32_t count, uint8_t *out)
 {
     int32_t across = x * SHADOW_UNIT + SHADOW_UNIT / 2 - shape->centre_x;
     for (int32_t index = 0; index < count; index++, across += SHADOW_UNIT)
@@ -189,7 +189,7 @@ static inline int32_t shadow_corner_alpha(const shadow_round_t *shape, int32_t p
 /* `count` pixels of row `y` from column `x` of an axis-aligned shape, `profile` the numbers shadow_round_profile() wrote
  * for those columns: alpha 0..255 into `out`. True when every pixel has the one alpha, `out[0]`'s. */
 /* @cost O(count) per call; count <= SHADOW_PROFILE_MAX */
-static bool shadow_round_axis(const shadow_round_t *shape, const uint8_t *profile, int32_t x, int32_t y, int32_t count, uint8_t *out)
+LUMIM_FN bool shadow_round_axis(const shadow_round_t *shape, const uint8_t *profile, int32_t x, int32_t y, int32_t count, uint8_t *out)
 {
     int32_t past_y = shadow_absolute(y * SHADOW_UNIT + SHADOW_UNIT / 2 - shape->centre_y) - shape->straight_y;
     int32_t row = (int32_t) shadow_alpha(&shape->fall, past_y - shape->radius);
@@ -236,48 +236,52 @@ static inline int64_t shadow_cross(shadow_point_t first, shadow_point_t second, 
     return (int64_t) (second.x - first.x) * (third.y - first.y) - (int64_t) (second.y - first.y) * (third.x - first.x);
 }
 
-/* `points` sorted by x, then y. */
-/* @cost O(count^2) per call; count <= SHADOW_POINTS_MAX (an insertion sort) */
-static void shadow_sort_points(shadow_point_t *points, int32_t count)
-{
-    for (int32_t at = 1; at < count; at++) {
-        shadow_point_t held = points[at];
-        int32_t before = at - 1;
-        while (before >= 0 && (points[before].x > held.x || (points[before].x == held.x && points[before].y > held.y))) {
-            points[before + 1] = points[before];
-            before--;
-        }
-        points[before + 1] = held;
-    }
-}
+#define SHADOW_HULL_MAX 32   /* points a hull is taken of: a polygon's, or a 3D shadow's corners (lumilang_scene3d.inc) */
 
-/* The convex hull of `count` points into `hull` (counter-clockwise on a y-up page: clockwise on the screen), Andrew's chain;
- * the count it has, at most SHADOW_POINTS_MAX, or 0 when the points are a line or fewer. `points` is left sorted. */
-/* @cost O(count^2) per call; count <= SHADOW_POINTS_MAX */
-static int32_t shadow_hull(shadow_point_t *points, int32_t count, shadow_point_t *hull)
+/* Of `count` points (at most SHADOW_HULL_MAX), the indices of their convex hull into `order`, counter-clockwise on a
+ * y-up page (clockwise on the screen): Andrew's chain over them sorted by x, then y, equal ones in their order; how many. */
+/* @cost O(count^2) per call; count <= SHADOW_HULL_MAX (an insertion sort) */
+LUMIM_CALL int32_t shadow_hull_order(const shadow_point_t *points, int32_t count, uint8_t *order)
 {
-    if (count < 3 || count > SHADOW_POINTS_MAX) return 0;
-    shadow_sort_points(points, count);
-    shadow_point_t chain[2 * SHADOW_POINTS_MAX + 2];
+    uint8_t sorted[SHADOW_HULL_MAX], chain[2 * SHADOW_HULL_MAX + 2];
+    for (int32_t at = 0; at < count; at++) {
+        int32_t slot = at;
+        for (; slot > 0 && (points[sorted[slot - 1]].x > points[at].x ||
+                            (points[sorted[slot - 1]].x == points[at].x && points[sorted[slot - 1]].y > points[at].y)); slot--)
+            sorted[slot] = sorted[slot - 1];
+        sorted[slot] = (uint8_t) at;
+    }
     int32_t size = 0;
     for (int32_t at = 0; at < count; at++) {
-        while (size >= 2 && shadow_cross(chain[size - 2], chain[size - 1], points[at]) <= 0) size--;
-        chain[size++] = points[at];
+        while (size >= 2 && shadow_cross(points[chain[size - 2]], points[chain[size - 1]], points[sorted[at]]) <= 0) size--;
+        chain[size++] = sorted[at];
     }
     for (int32_t at = count - 2, floor_size = size + 1; at >= 0; at--) {
-        while (size >= floor_size && shadow_cross(chain[size - 2], chain[size - 1], points[at]) <= 0) size--;
-        chain[size++] = points[at];
+        while (size >= floor_size && shadow_cross(points[chain[size - 2]], points[chain[size - 1]], points[sorted[at]]) <= 0) size--;
+        chain[size++] = sorted[at];
     }
-    size--;   /* the first point comes round again */
-    if (size < 3 || size > SHADOW_POINTS_MAX) return 0;
-    memcpy(hull, chain, (size_t) size * sizeof hull[0]);
+    if (size > 1) size--;   /* the first point comes round again */
+    memcpy(order, chain, (size_t) size);
+    return size;
+}
+
+/* The convex hull of `count` points into `hull`, as shadow_hull_order() orders it; the count it has, at most
+ * SHADOW_POINTS_MAX, or 0 when the points are a line or fewer. */
+/* @cost O(count^2) per call; count <= SHADOW_POINTS_MAX */
+LUMIM_FN int32_t shadow_hull(const shadow_point_t *points, int32_t count, shadow_point_t *hull)
+{
+    if (count < 3 || count > SHADOW_POINTS_MAX) return 0;
+    uint8_t order[SHADOW_POINTS_MAX];
+    int32_t size = shadow_hull_order(points, count, order);
+    if (size < 3) return 0;
+    for (int32_t at = 0; at < size; at++) hull[at] = points[order[at]];
     return size;
 }
 
 /* A polygon's hull as edges with outward normals; false when it has no area. `points` in units, up to SHADOW_POINTS_MAX of them. The
  * hull is what a shadow follows: a concave outline's shadow is its hull's. */
 /* @cost O(count^2) per call; count <= SHADOW_POINTS_MAX */
-static bool shadow_polygon_make(shadow_polygon_t *polygon, shadow_point_t *points, int32_t count, const shadow_fall_t *fall)
+LUMIM_FN bool shadow_polygon_make(shadow_polygon_t *polygon, shadow_point_t *points, int32_t count, const shadow_fall_t *fall)
 {
     shadow_point_t hull[SHADOW_POINTS_MAX];
     int32_t size = shadow_hull(points, count, hull);
@@ -307,7 +311,7 @@ static bool shadow_polygon_make(shadow_polygon_t *polygon, shadow_point_t *point
 /* The columns [*first, *last] of the `count` from `x` on row `y` where every edge's half plane, moved out by the band,
  * holds: the hull grown by its reach with mitred corners, a superset of where alpha is not 0. */
 /* @cost O(edges) per call; edges <= 16 */
-static bool shadow_polygon_span(const shadow_polygon_t *polygon, int32_t x, int32_t y, int32_t count, int32_t *first, int32_t *last)
+LUMIM_FN bool shadow_polygon_span(const shadow_polygon_t *polygon, int32_t x, int32_t y, int32_t count, int32_t *first, int32_t *last)
 {
     int32_t low = 0, high = count - 1;
     const int32_t down = y * SHADOW_UNIT + SHADOW_UNIT / 2, base = x * SHADOW_UNIT + SHADOW_UNIT / 2;
@@ -335,7 +339,7 @@ static bool shadow_polygon_span(const shadow_polygon_t *polygon, int32_t x, int3
  * where that falls on an edge that has the pixel on its outer side (no root: the distance is the line's), else the nearest
  * edge end, one root. `held[at]` is the pixel's signed distance to edge `at`'s line, Q14, one pixel on. */
 /* @cost O(edges) per pixel; edges <= 16 */
-static int32_t shadow_polygon_outside(const shadow_polygon_t *polygon, int32_t across, int32_t down, const int32_t *held)
+LUMIM_FN int32_t shadow_polygon_outside(const shadow_polygon_t *polygon, int32_t across, int32_t down, const int32_t *held)
 {
     int32_t perpendicular = INT32_MAX, end_x = 0, end_y = 0;
     uint32_t end_square = UINT32_MAX;
@@ -372,7 +376,7 @@ static int32_t shadow_polygon_outside(const shadow_polygon_t *polygon, int32_t a
  * outer side: the foot of the perpendicular where that falls on the edge (no root: the distance is the line's), else the
  * edge's end, one root. */
 /* @cost O(count x edges) per call; count <= 800, edges <= 16 */
-static void shadow_polygon_row(const shadow_polygon_t *polygon, int32_t x, int32_t y, int32_t count, uint8_t *out)
+LUMIM_FN void shadow_polygon_row(const shadow_polygon_t *polygon, int32_t x, int32_t y, int32_t count, uint8_t *out)
 {
     int32_t held[SHADOW_POINTS_MAX];
     const int32_t edges = polygon->count, down = y * SHADOW_UNIT + SHADOW_UNIT / 2;
