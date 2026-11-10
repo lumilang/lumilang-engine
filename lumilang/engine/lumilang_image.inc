@@ -83,6 +83,42 @@ static bool b64_exact(const char *in, unsigned len, uint8_t *out, size_t cap)
     return true;
 }
 
+static const char B64_ALPHABET[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/* `len` bytes as padded base64 at `out`, NUL-terminated: the characters written, 0 when `cap` is short. */
+/* @cost O(len) per call; len = a picture's bytes */
+static size_t b64_write(const uint8_t *in, size_t len, char *out, size_t cap)
+{
+    size_t need = (len + 2) / 3 * 4;
+    if (cap <= need) return 0;
+    for (size_t i = 0, at = 0; i < len; i += 3, at += 4) {
+        uint32_t group = (uint32_t) in[i] << 16 | (i + 1 < len ? (uint32_t) in[i + 1] << 8 : 0u) | (i + 2 < len ? in[i + 2] : 0u);
+        out[at] = B64_ALPHABET[group >> 18 & 63];
+        out[at + 1] = B64_ALPHABET[group >> 12 & 63];
+        out[at + 2] = i + 1 < len ? B64_ALPHABET[group >> 6 & 63] : '=';
+        out[at + 3] = i + 2 < len ? B64_ALPHABET[group & 63] : '=';
+    }
+    out[need] = '\0';
+    return need;
+}
+
+/* An inline `src` for a host's own document: an indexed picture (`bits` 1, 2, 4 or 8 a pixel) of `w` x `h`; `data` is
+ * its palette (4 << bits bytes, B G R A each) then its rows at the smallest stride, as image_inline() reads it back.
+ * The characters written at `out`, 0 when `cap` is short or `bytes` is not that shape. */
+/* @cost O(bytes) per call; as b64_write */
+size_t lumilang_inline_indexed(unsigned bits, int32_t w, int32_t h, const uint8_t *data, size_t bytes, char *out, size_t cap)
+{
+    unsigned cf = bits == 1 ? LV_COLOR_FORMAT_I1 : bits == 2 ? LV_COLOR_FORMAT_I2 : bits == 4 ? LV_COLOR_FORMAT_I4 : LV_COLOR_FORMAT_I8;
+    if ((bits != 1 && bits != 2 && bits != 4 && bits != 8) || w <= 0 || h <= 0 || w > 0xFFFF || h > 0xFFFF) return 0;
+    uint32_t stride = ((uint32_t) w * bits + 7) / 8;
+    if (bytes != (4u << bits) + (size_t) stride * (size_t) h) return 0;
+    uint8_t head[IMAGE_HEADER] = { LV_IMAGE_HEADER_MAGIC, (uint8_t) cf, 0, 0, (uint8_t) w, (uint8_t) (w >> 8),
+                                   (uint8_t) h, (uint8_t) (h >> 8), (uint8_t) stride, (uint8_t) (stride >> 8), 0, 0 };   /* header_of()'s bytes */
+    size_t at = b64_write(head, sizeof head, out, cap);   /* 12 bytes: the 16 characters image_inline() checks first */
+    size_t rest = at ? b64_write(data, bytes, out + at, cap - at) : 0;
+    return rest ? at + rest : 0;
+}
+
 /* A block for `bytes` of image, or NULL when that would cut into a reserve:
  * PSRAM's where the board has it, else internal RAM's. @req PLG-95 */
 static image_block_t *block_new(size_t bytes)

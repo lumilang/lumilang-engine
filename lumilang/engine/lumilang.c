@@ -2553,10 +2553,9 @@ static void on_overlay_deleted(lv_event_t *event)
     if (lv_event_get_target_obj(event) == s_overlay) s_overlay = NULL;   /* its display went, top layer and all */
 }
 
-/* @cost O(len + nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load_into */
-lumilang_err_t lumilang_overlay_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report)
+/* The holder, named `name`, in front of everything on the top layer. */
+static lv_obj_t *overlay_holder(const char *name)
 {
-    if (!name || !doc_json || !report) return LUMILANG_ERR_INVALID_ARG;
     if (!s_overlay) {
         s_overlay = lv_obj_create(lv_layer_top());
         lv_obj_remove_flag(s_overlay, (lv_obj_flag_t) (LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE));   /* TOUCH-2 */
@@ -2565,7 +2564,24 @@ lumilang_err_t lumilang_overlay_load(const char *name, const char *doc_json, con
     }
     lv_obj_set_user_data(s_overlay, (void *) name);
     lv_obj_move_to_index(s_overlay, (int32_t) lv_obj_get_child_count(lv_layer_top()) - 1);   /* in front of the bar and a sheet */
-    lumilang_err_t result = lumilang_load_into_local(s_overlay, doc_json, state_json, report);
+    return s_overlay;
+}
+
+/* @cost O(len + nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load_into */
+lumilang_err_t lumilang_overlay_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report)
+{
+    if (!name || !doc_json || !report) return LUMILANG_ERR_INVALID_ARG;
+    lumilang_err_t result = lumilang_load_into_local(overlay_holder(name), doc_json, state_json, report);
+    if (result != LUMILANG_OK) lumilang_overlay_close();
+    return result;
+}
+
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load_parsed_into */
+lumilang_err_t lumilang_overlay_load_parsed(const char *name, luminode_doc_t *doc, uint64_t doc_fingerprint, size_t length,
+                                      const char *state_json, lumilang_report_t *report)
+{
+    if (!name || !doc || !report) { luminode_free(doc); return LUMILANG_ERR_INVALID_ARG; }
+    lumilang_err_t result = lumilang_load_parsed_into_local(overlay_holder(name), doc, doc_fingerprint, length, state_json, report);
     if (result != LUMILANG_OK) lumilang_overlay_close();
     return result;
 }

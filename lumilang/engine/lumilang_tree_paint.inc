@@ -237,7 +237,7 @@ static void tree_draw_image(lv_layer_t *layer, const tree_node_t *r, tree_recolo
     image.recolor = tree_recolored(r->color, rc);
     image.opa = tlook_fade(r, image.opa);
     image.antialias = PICTURE_ANTIALIAS;
-    lv_draw_image(layer, &image, &image.image_area);
+    picture_paint(layer, &image, &image.image_area);
 }
 
 /* What a record's kind draws over its fill: a text, a value on its track, a hosted group, a picture. */

@@ -519,17 +519,16 @@ ALLOW = {
     # this contract was really asked for.
     "panel/main/ui_wifi.c": (MIGRATE,
         "the provisioning screens are lumilang documents (UI-10); what is left "
-        "is scan and join timers, a screen-identity check and LV_SYMBOL_* "
-        "codepoints"),
+        "is scan and join timers and LV_SYMBOL_* codepoints"),
     "panel/main/ui_settings.c": (MIGRATE,
         "the settings sheet, built widget by widget (UI-10); the body is "
         "already a lumilang document and what is left is the lv_layer_top() "
         "holder around it"),
     "panel/main/ui_clock.c": (MIGRATE,
-        "the idle clock, built widget by widget (UI-10); every site is a "
-        "redraw timer, a screen-identity check or an LV_SYMBOL_* codepoint"),
+        "the idle clock is a lumilang document (UI-10); every site is a "
+        "redraw timer or an LV_SYMBOL_* codepoint"),
     "panel/main/ui_lock.c": (MIGRATE,
-        "the lock screen, built widget by widget (UI-10); same shape as the "
+        "the lock screen is a lumilang document (UI-10); same shape as the "
         "clock"),
 
     # System chrome the core draws. UI-6 says the way out of an app belongs
@@ -547,10 +546,9 @@ ALLOW = {
         "walks the built tree and injects synthetic input for the control "
         "channel, rather than asking lumilang_dump for either"),
     "panel/main/panel_proof.c": (MIGRATE,
-        "the setup's QR proof (HW-39) draws its modules as whole-pixel rectangles straight onto "
-        "lv_layer_top(): as a document it would be one widget per run of modules, about 330 "
-        "objects against the round board's 48 KB pool; migrates once lumilang has a node that "
-        "draws a 1-bit bitmap 1:1"),
+        "the setup's QR proof (HW-39) is a document over the glass (lumilang_overlay_load_parsed), its code one "
+        "indexed picture drawn in blocks; what is left is its service timer, e-paper's two refreshes and the "
+        "faces' line heights its footer is laid out with"),
     "panel/main/panel_confirm.c": (MIGRATE,
         "the board-settings test (HW-73) shows one target at a time on lv_layer_top() and reads every pointer "
         "press, hit or miss, with its time and place, from the input device; migrates once lumilang has a named "
