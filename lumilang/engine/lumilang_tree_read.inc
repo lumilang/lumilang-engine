@@ -69,6 +69,7 @@ static bool tree_paint(ctx_t *c, tree_node_t *r, lumiv_t node)
     else if (r->kind != TK_IMAGE && r->parent != TREE_NONE) r->color = s_tree.n[r->parent].color;   /* inherited, as LVGL's text colour is */
     if (lumiv_ok(v = tree_key(c, node, LUMIK_FONT))) r->font = (uint16_t) lumiv_vocab(v);
     r->radius = tree_length(c, node, LUMIK_BORDER_RADIUS);
+    r->radius = tree_image_corner(c, r, node);   /* compose: an image's `radius`, as image_fit() sets it */
     bool keys_moved = tree_paint_keys(c, r, node);   /* paint: a border, a ramp, a fill, `background-opacity` */
     lumiv_t ref = patched(c, node, LUMIK_CLASS);
     if (lumiv_ok(ref) && value_is(ref) && value_string_reads(c, ref)) r->flags |= TF_DYN;

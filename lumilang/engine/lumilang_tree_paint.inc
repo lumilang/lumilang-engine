@@ -237,6 +237,7 @@ static void tree_draw_image(lv_layer_t *layer, const tree_node_t *r, tree_recolo
     image.recolor = tree_recolored(r->color, rc);
     image.opa = tlook_fade(r, image.opa);
     image.antialias = PICTURE_ANTIALIAS;
+    image.clip_radius = r->radius;   /* compose: the corners cut round, as picture_describe() takes the object's radius */
     picture_paint(layer, &image, &image.image_area);
 }
 

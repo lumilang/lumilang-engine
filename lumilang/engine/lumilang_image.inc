@@ -452,17 +452,26 @@ static lumiv_t image_src(const ctx_t *c, lumiv_t src, char *line, size_t cap, co
     return value_is(src) ? lumiv_none() : v;
 }
 
+/* An image's `radius` in px, how far its picture's corners are cut round; `otherwise` where it states none above 0,
+ * which leaves its class's. An object's and a record's. */
+static int32_t image_radius(ctx_t *context, lumiv_t node, int32_t otherwise)
+{
+    lumiv_t corner = P(context, node, LUMIK_RADIUS);
+    int32_t radius = lumiv_ok(corner) ? length_of(context, corner, LUMIK_RADIUS, "image", 0) : 0;
+    return radius ? radius : otherwise;
+}
+
 /* Before the source: LVGL lays the screen out when both are set. */
 static void image_fit(ctx_t *c, lv_obj_t *img, lumiv_t node)
 {
-    lumiv_t fit = P(c, node, LUMIK_FIT), corner = P(c, node, LUMIK_RADIUS);
+    lumiv_t fit = P(c, node, LUMIK_FIT);
     int voc = lumiv_ok(fit) ? lumiv_vocab(fit) : LUMIVV_CONTAIN;
     picture_set_align(img, voc == LUMIVV_COVER ? LV_IMAGE_ALIGN_COVER
                            : voc == LUMIVV_FILL ? LV_IMAGE_ALIGN_STRETCH
                            : voc == LUMIVV_NONE ? LV_IMAGE_ALIGN_CENTER
                            : LV_IMAGE_ALIGN_CONTAIN);
-    int32_t r = lumiv_ok(corner) ? length_of(c, corner, LUMIK_RADIUS, "image", 0) : 0;
-    if (r) lv_obj_set_style_radius(img, r, LV_PART_MAIN);
+    int32_t radius = image_radius(c, node, 0);
+    if (radius) lv_obj_set_style_radius(img, radius, LV_PART_MAIN);
 }
 
 /* 1 if the colour changed; an absent value keeps the last one. @req UI-60 */

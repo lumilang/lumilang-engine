@@ -16,6 +16,13 @@ static bool tree_copy_shown(lv_layer_t *layer, ctx_t *context, uint16_t at, cons
 static void tree_copy_touch(uint16_t at);
 static int32_t tree_clip_of(uint16_t parent, lv_area_t *box, const lv_area_t **cut);
 
+/* The radius the paint read gives an image record: its own `radius` over its class's, as image_fit() sets an
+ * object's, so its picture's corners are cut round by the one draw (tree_draw_image()). Any other kind's as read. */
+static int16_t tree_image_corner(ctx_t *context, const tree_node_t *record, lumiv_t node)
+{
+    return record->kind == TK_IMAGE ? (int16_t) image_radius(context, node, record->radius) : record->radius;
+}
+
 #else
 #if LUMILANG_CACHE_PART
 /* ------------------------------------------------------------------------------------- a `cache` record's copy -- */

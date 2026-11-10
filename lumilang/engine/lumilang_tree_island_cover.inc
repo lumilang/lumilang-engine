@@ -243,6 +243,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     /* compose: what the object path draws through a kept bitmap (lumilang_tree_compose.inc) */
     { LUMIK_CACHE, TCK_BOXES | TCK(TK_SHAPES), TC_NODE, TV_PLAIN },   /* the kinds that read it; on any other the object path tells it unread */
     { LUMIK_CLIP, TCK_ALL, TC_CLASS, TV_PLAIN },   /* a class's on any kind; the kinds that host children cut their lines by it */
+    { LUMIK_RADIUS, TCK(TK_IMAGE), TC_NODE, TV_PLAIN },   /* an image's corners, cut by the picture's own draw */
     /* compose: end */
 };
 
