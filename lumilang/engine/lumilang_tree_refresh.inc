@@ -362,8 +362,12 @@ static void tree_refr_start_cb(lv_event_t *e)
     lv_display_t *d = lv_event_get_target(e);
     tree_t *was = tree_enter(lv_event_get_user_data(e));   /* the tree that took the refresh; LVGL calls outside every tree */
     tree_kinds_frame();   /* kinds: what `tick` or an ease moved in a hosted group, read again before the areas are collected */
-    if (s_tree.refr_owned && tree_refr_whole_screen(d)) tree_refresh(d);
-    else if (s_tree.refr_owned) tree_refr_hand_over(d);
+    if (s_tree.refr_owned && tree_refr_whole_screen(d)) {
+        tlook_tick(lv_tick_get());   /* looks: sampled at the frame's start, as LVGL's refresh samples an object's transition */
+        tree_refresh(d);
+    } else if (s_tree.refr_owned) {
+        tree_refr_hand_over(d);
+    }
     tree_leave(was);
 }
 
@@ -429,8 +433,9 @@ static void tree_beat_cb(lv_timer_t *timer)
 /* @cost O(looks) per call; looks <= nodes <= TREE_MAX */
 static void tree_timer_run(void)
 {
-    bool moving = false;
-    for (uint16_t look = 0; look < s_tree.n_look && !moving && !s_tree.timer; look++) moving = s_tree.look[look]->moving;
+    if (s_tree.timer) return;
+    bool moving = s_tree.n_swap > 0;   /* looks: a picked text fading through moves too */
+    for (uint16_t look = 0; look < s_tree.n_look && !moving; look++) moving = s_tree.look[look]->moving;
     if (moving) s_tree.timer = lv_timer_create(tree_beat_cb, LV_DEF_REFR_PERIOD, NULL);   /* island: entered in its tree, then tree_timer_cb */
 }
 #endif

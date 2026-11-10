@@ -917,6 +917,9 @@ static void tlook_native_move(tlook_t *l)
  * they repaint is handed to that walk. The heartbeat's own refresh has sampled already. */
 /* @cost O(looks x entries x tracks x node_sets + areas x areas) per frame LVGL draws; as tlook_tick and lv_inv_area */
 static void tlook_frame_one(lv_display_t *display, lv_event_code_t code);
+#if LUMILANG_TREE_REFR
+static bool tree_refr_whole_screen(const lv_display_t *d);
+#endif
 
 /* @cost O(trees) per frame LVGL draws, then as tlook_frame_one for each */
 static void tlook_frame_cb(lv_event_t *e)
@@ -937,11 +940,10 @@ static void tlook_frame_cb(lv_event_t *e)
 /* @cost O(looks x entries x tracks x node_sets + areas x areas) per frame LVGL draws; as tlook_tick and lv_inv_area */
 static void tlook_frame_one(lv_display_t *display, lv_event_code_t code)
 {
-    if (code == LV_EVENT_REFR_READY) {   /* LVGL keeps its walk's display as the refreshing one: not past the walk */
-        if (s_tree.refr_owned) lv_refr_set_disp_refreshing(NULL);
-        return;
-    }
-    if (s_tree.refr_owned && lv_refr_get_disp_refreshing() != display) return;
+    if (code == LV_EVENT_REFR_READY) return;
+#if LUMILANG_TREE_REFR
+    if (s_tree.refr_owned && tree_refr_whole_screen(display)) return;   /* the owned refresh samples them at its own start */
+#endif
     tlook_tick(lv_tick_get());
     if (!s_tree.refr_owned) return;
     for (uint16_t i = 0; i < s_tree.n_inv; i++) lv_inv_area(display, &s_tree.inv[i]);
