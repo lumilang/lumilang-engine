@@ -1,6 +1,6 @@
 #pragma once
-/* What a style class paints onto a widget, and the style-refresh batching a
- * build runs inside. A part of lumilang.c. */
+/* What a style class paints onto a widget, the value a node's classes leave for one paint key, and the
+ * style-refresh batching a build runs inside. A part of lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
