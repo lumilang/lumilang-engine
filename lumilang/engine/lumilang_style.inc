@@ -327,12 +327,15 @@ static void apply_style_ctx(ctx_t *c, lumiv_t st)
 /* @cost O(cls) per key; cls <= 8 (LUMILANG_NODE_CLASSES) */
 static lumiv_t class_paint_key(ctx_t *context, lumiv_t node, int key)
 {
+    lumiv_t winner = lumiv_none();
     resolve_node_classes(context, node);
     for (int class_index = context->n_cls - 1; class_index >= 0; class_index--) {
         lumiv_t value = patched(context, cls_node(context, class_index), key);
-        if (lumiv_ok(value)) return value;
+        if (!lumiv_ok(value)) continue;
+        if (!lumiv_ok(winner)) winner = value;
+        else if (key == LUMIK_COLOR) (void) token_of(value);   /* an overridden hex still makes a theme change rebuild, as under apply_styles() */
     }
-    return lumiv_none();
+    return winner;
 }
 
 /* Application order here so the last class named wins the paint, and in reverse
