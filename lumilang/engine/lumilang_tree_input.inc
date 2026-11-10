@@ -54,31 +54,19 @@ static int tree_scroller_at(lv_point_t p)
     return found;
 }
 
-/* A number on a whole grid written to the local store: min + steps x step, as text. */
-/* @cost O(locals) per write; as local_put */
-static void tree_put_steps(const char *name, int32_t value, bool held)
-{
-    char text[16];
-    snprintf(text, sizeof text, "%d", (int) value);
-    local_put(name, (unsigned) strlen(name), text, held);
-}
-
-/* @cost O(locals + fp x names + groups x shapes x ptx x instr) per move; as local_put and local_repaint's patch */
+/* The finger at `x` on slider record `r`: the value lv_slider reads off the track (slider_value_at, the padding left
+ * out, a reversed range read from the far end), written to its `bind` as bind_changed() writes an object's. */
+/* @cost O(readings + locals + fp x names + groups x shapes x ptx x instr) per move; as tree_reading_of and bind_write */
 static void tree_slide(ctx_t *c, tree_node_t *r, int32_t x, bool held)
 {
-    int32_t min, max, step;
-    lumiv_t bind = tree_bind(c, lumiv_at_scope(s_doc_owned, r->node, r->scope), &min, &max, &step);
-    unsigned len = 0;
-    const char *key = binding_key(bind, &len);
-    if (!key || len >= LUMILANG_LOCAL_KEY) return;
-    char name[LUMILANG_LOCAL_KEY];
-    memcpy(name, key, len);
-    name[len] = '\0';
-    int32_t total = (max - min) / step;
-    int32_t steps = (int32_t) (((int64_t) (x - r->x) * total + r->w / 2) / LV_MAX(r->w, 1));
-    steps = tree_clamp(0, steps, total);
-    tree_put_steps(name, min + steps * step, held);
-    local_repaint(true, true);
+    (void) held;
+    const tree_reading_t *reading = tree_reading_of((uint16_t) (r - s_tree.n));
+    if (!reading) return;
+    int32_t length = r->w - r->pad[1] - r->pad[3];
+    int32_t reach = reading->reversed ? r->x + r->w - 1 - r->pad[1] - x : x - (r->x + r->pad[3]);
+    int32_t value = slider_value_at(reach, length, reading->min, reading->max);
+    if (value == reading->value) return;
+    bind_write(lumiv_get(lumiv_at_scope(c->doc, r->node, r->scope), LUMIK_BIND), value, reading->shift);
 }
 
 /* The press's target by lumilang_zone.inc's rules, moved into its box by a grab pad's win; the drag it is in or over hears it. */
