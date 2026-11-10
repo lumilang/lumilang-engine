@@ -24,8 +24,7 @@ static void tree_free(void)
 static bool tree_wanted(lumiv_t doc)
 {
     unsigned len = 0;
-    lumiv_t id = lumiv_get(doc, LUMIK_ID);
-    const char *s = lumiv_is_str(id) ? lumiv_span(id, &len) : NULL;
+    const char *s = lumis_document_id(doc, &len);
     return s && len >= 4 && !memcmp(s, "tree", 4);
 }
 
@@ -33,8 +32,7 @@ static bool tree_wanted(lumiv_t doc)
 static bool tree_unwanted(lumiv_t doc)
 {
     unsigned len = 0;
-    lumiv_t id = lumiv_get(doc, LUMIK_ID);
-    const char *s = lumiv_is_str(id) ? lumiv_span(id, &len) : NULL;
+    const char *s = lumis_document_id(doc, &len);
     return s && len >= 7 && !memcmp(s, "objects", 7);
 }
 
@@ -158,7 +156,7 @@ static void tree_patch_one(lumiv_t state)
         tree_node_t *r = &s_tree.n[at];
         if (!(r->flags & TF_DYN)) continue;
         lumiv_t node = lumiv_at_scope(c->doc, r->node, r->scope);
-        c->fs = LUMIS_INDEX(r->scope);
+        scope_read_in(c, r->scope);
         bool moved = tree_paint(c, r, node);
         if (r->kind == TK_LABEL || r->kind == TK_BUTTON) moved |= tree_patch_text(c, r, node, &relayout);
         if (r->kind == TK_SLIDER && tree_value(c, r, node))

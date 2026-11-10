@@ -98,6 +98,13 @@ class Run:
         m = re.search(r"@@BUILDS (\d+)", self.err)
         return int(m.group(1)) if m else None
 
+    def records(self, doc, *argv):
+        """Whether the record path (lumilang_tree.inc, POC) drew the document: its dump rows say so."""
+        dump = self.tmp / f"d{self.n + 1}.dump.json"
+        if not self.png(doc, *argv, "--dump", dump):
+            return False
+        return any(row.get("record") for row in json.loads(dump.read_text())["nodes"])
+
     def state(self, name, steps):
         f = self.tmp / f"{name}.json"
         f.write_text(json.dumps(steps))
@@ -225,7 +232,9 @@ def check_rebuild(r):
         b = r.px(box_doc(PULSE, children=extra), "--state", same, "--step-ms", 150, "--tick", t)
         if a != b:
             fail(f"rebuild: a rebuild at 150 ms draws a different frame at {t} ms ({a} against {b})")
-    if (r.builds(box_doc(PULSE, children=extra), "--state", rb, "--step-ms", 150, "--tick", 450) or 0) < 2:
+    built = r.builds(box_doc(PULSE, children=extra), "--state", rb, "--step-ms", 150, "--tick", 450) or 0
+    # Records (lumilang_tree.inc, POC) patch a `hidden` flip in place: one build, the frames above still the same.
+    if built < 2 and not (built == 1 and r.records(box_doc(PULSE, children=extra), "--state", rb, "--step-ms", 150, "--tick", 450)):
         fail("rebuild: the `hidden` flip did build again (the check above would prove nothing)")
     # In a column sized by itself the box's own conditional class builds the box alone again (#1604, UI-15).
     own = box_doc(PULSE, extra={"class": pick(read("gone", eq=1), "k")})

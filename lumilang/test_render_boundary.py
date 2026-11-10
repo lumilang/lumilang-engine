@@ -232,6 +232,7 @@ RENDERER = [
     "lumilang/engine/lumilang_focus.inc",
     "lumilang/engine/lumilang_budget.inc",
     "lumilang/engine/lumilang_tree.inc",
+    "lumilang/engine/lumilang_tree_values.inc",
     "lumilang/engine/lumilang_tree_island_cover.inc",
     "lumilang/engine/lumilang_tree_read.inc",
     "lumilang/engine/lumilang_tree_layout_read.inc",

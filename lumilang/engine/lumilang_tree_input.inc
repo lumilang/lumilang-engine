@@ -81,15 +81,6 @@ static void tree_slide(ctx_t *c, tree_node_t *r, int32_t x, bool held)
     local_repaint(true, true);
 }
 
-/* A `set` under `on.<verb>` of the record, written. */
-/* @cost O(keys + locals + fp x names + groups x shapes x ptx x instr) per call; as set_write and the patch it runs */
-static void tree_fire(ctx_t *c, const tree_node_t *r, int verb)
-{
-    lumiv_t set = lumiv_get(lumiv_get(P(c, lumiv_at_scope(s_doc_owned, r->node, r->scope), LUMIK_ON), verb), LUMIK_SET);
-    if (lumiv_ok(set)) set_write(set.h, set.s);
-    tlook_trigger(r, verb == LUMIK_TAP ? LC_TAP : LC_HOLD);   /* looks: the one-shots of that trigger play */
-}
-
 /* The press's target by lumilang_zone.inc's rules, moved into its box by a grab pad's win; the drag it is in or over hears it. */
 /* @cost O(nodes x depth + cands x cands x depth + looks x entries x tracks x entries x sets + parts x locals) per press; as tree_hit, tree_pressed and tree_drag_press; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_on_press(ctx_t *c, lv_point_t p)

@@ -87,7 +87,7 @@ static const char *s_layer = "screen";
 
 void (*lumilang_dump_records_fn)(FILE *out, int screen, int *count);   /* POC: lumilang_tree.inc's records after the screen's row */
 void (*lumilang_dump_extra_fn)(lv_obj_t *widget, lv_obj_t *parent, const lv_area_t *area, const char *text,   // namecheck: ok the hook's name predates #3183; tools/lumilangdump sets it
-                            const lv_font_t *font, FILE *out);
+                            const lv_font_t *font, int32_t grab_pad, FILE *out);
 
 /* Virtualised containers seen during the walk below, so their templates can
  * be dumped once the walk is done - a `@@TEMPLATE`/`@@TW` block per
@@ -237,20 +237,25 @@ static bool scroll_of(lv_obj_t *obj, const char **scroll, const char **snap)
 /* Where a scrolling node is and how far it goes, per axis it scrolls, and
  * whether a drag, momentum or animation is still moving it: absent on a node
  * that does not scroll. lumilang/TREEDUMP.md "Scroll state". @req UI-5 */
-static void scroll_state(lv_obj_t *obj, const char *scroll, char *out, size_t cap)
+static void scroll_fields(const char *scroll, const int32_t offset[2], const int32_t left[2], bool settled, char *out, size_t cap)
 {
     *out = '\0';
     if (!*scroll) return;
-    const int32_t pos[2] = { lv_obj_get_scroll_x(obj), lv_obj_get_scroll_y(obj) };
-    const int32_t left[2] = { lv_obj_get_scroll_right(obj), lv_obj_get_scroll_bottom(obj) };
     char *p = out;
     for (int a = 0; a < 2; a++) {
         const char k = "xy"[a];
         if (strchr(scroll, k))
             p += snprintf(p, cap - (size_t) (p - out), ",\"scroll_%c\":%d,\"scroll_%c_max\":%d",
-                          k, (int) pos[a], k, (int) (pos[a] + LV_MAX(left[a], 0)));
+                          k, (int) offset[a], k, (int) (offset[a] + LV_MAX(left[a], 0)));
     }
-    snprintf(p, cap - (size_t) (p - out), ",\"settled\":%s", tf(!lv_obj_is_scrolling(obj)));
+    snprintf(p, cap - (size_t) (p - out), ",\"settled\":%s", tf(settled));
+}
+
+static void scroll_state(lv_obj_t *obj, const char *scroll, char *out, size_t cap)
+{
+    const int32_t offset[2] = { lv_obj_get_scroll_x(obj), lv_obj_get_scroll_y(obj) };
+    const int32_t left[2] = { lv_obj_get_scroll_right(obj), lv_obj_get_scroll_bottom(obj) };
+    scroll_fields(scroll, offset, left, !lv_obj_is_scrolling(obj), out, cap);
 }
 
 /* What one @@W line says of a node, gathered by dump_node_body() or dump_run_body() and written by dump_fields(). */
@@ -335,7 +340,9 @@ static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, bool tmpl, FILE *o
     fields.drag = lumilang_node_is_drag(obj);
     dump_fields(&fields, out);
     lumilang_node_hit_json(obj, out);   /* every dump, so uicheck and the MCP grade a shaped node by its shape @req UI-88 */
-    if (!tmpl && lumilang_dump_extra_fn) lumilang_dump_extra_fn(obj, lv_obj_get_parent(obj), a, text, text_font_of(obj), out);
+    int32_t grab_pad = -1;
+    if (!lumilang_node_grab_area(obj, &grab_pad)) grab_pad = -1;
+    if (!tmpl && lumilang_dump_extra_fn) lumilang_dump_extra_fn(obj, lv_obj_get_parent(obj), a, text, text_font_of(obj), grab_pad, out);
 }
 
 /* A text run's fields, as dump_node_body() writes the text object the run stands for: a label that takes no press,
@@ -351,7 +358,7 @@ static void dump_run_body(lv_obj_t *host, const lumilang_text_run_t *run, bool i
     lumilang_json_escape(fields.name, sizeof fields.name, run->id);
     lumilang_json_escape(fields.text, sizeof fields.text, text);
     dump_fields(&fields, out);
-    if (!in_template && lumilang_dump_extra_fn) lumilang_dump_extra_fn(NULL, host, &run->area, text, run->font, out);
+    if (!in_template && lumilang_dump_extra_fn) lumilang_dump_extra_fn(NULL, host, &run->area, text, run->font, -1, out);
 }
 
 bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dump_record_t *row);   /* POC: lumilang_tree.inc's records an object draws */
@@ -361,10 +368,10 @@ static void dump_record_body(lv_obj_t *host, const lumilang_dump_record_t *row, 
 {
     char grid[24], pos[112] = "";
     snprintf(grid, sizeof grid, ",\"cols\":%d,\"span\":%d", row->cols, row->span);
-    if (*row->scroll && !in_template)   /* scroll_state()'s fields, along the one axis a record scrolls */
-        snprintf(pos, sizeof pos, ",\"scroll_%s\":%d,\"scroll_%s_max\":%d,\"settled\":%s", row->scroll, row->scroll_at, row->scroll,
-                 row->scroll_max, tf(!row->scrolling));
+    const int32_t at[2] = { row->scroll_at, row->scroll_at }, left[2] = { row->scroll_max - row->scroll_at, row->scroll_max - row->scroll_at };
+    if (!in_template) scroll_fields(row->scroll, at, left, !row->scrolling, pos, sizeof pos);   /* scroll_state()'s fields: a record's one axis, or a caption's resting two */
     node_fields_t fields = { .area = &row->area, .type = row->type, .scroll = row->scroll, .snap = "", .gesture = row->drag ? "exclude" : "", .enabled = row->enabled,
+                        .tap = row->tap, .hold = row->hold,
                         .hidden = row->hidden, .clickable = row->clickable, .font = lumilang_font_role(row->font), .foreground = row->color,
                         .ground = row->ground, .ground_far = row->ground_far, .grid = in_template ? "" : grid, .drag = row->drag,
                         .live = in_template ? "" : row->pressed && row->checked ? ",\"state\":[\"pressed\",\"checked\"]"
@@ -378,7 +385,7 @@ static void dump_record_body(lv_obj_t *host, const lumilang_dump_record_t *row, 
     lumilang_json_escape(fields.text, sizeof fields.text, row->text);
     dump_fields(&fields, out);
     fputs(",\"record\":true", out);
-    if (!in_template && lumilang_dump_extra_fn) lumilang_dump_extra_fn(NULL, host, &row->area, row->text, row->font, out);
+    if (!in_template && lumilang_dump_extra_fn) lumilang_dump_extra_fn(NULL, host, &row->area, row->text, row->font, row->grab_pad, out);
 }
 
 /* lumilang.c's sizer and template holder (see virt_measure()) are not document

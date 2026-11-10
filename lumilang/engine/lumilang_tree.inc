@@ -238,6 +238,9 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
     return block;
 }
 
+#define TREE_VALUES_COVER
+#include "lumilang_tree_values.inc"     /* the forms of `on` and `when` the cover takes, the placeholder */
+#undef TREE_VALUES_COVER
 #include "lumilang_tree_island_cover.inc"
 #include "lumilang_tree_paint_read.inc"
 #include "lumilang_tree_read.inc"
@@ -251,6 +254,7 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
 #include "lumilang_tree_paint.inc"
 #include "lumilang_tree_looks.inc"
 #include "lumilang_tree_refresh.inc"    /* the band loop, the flush and the heartbeat */
+#include "lumilang_tree_values.inc"     /* a record's id, a tap's or a hold's `set` and report */
 #include "lumilang_tree_input.inc"
 #include "lumilang_tree_island.inc"
 #include "lumilang_tree_dump.inc"
@@ -274,6 +278,11 @@ void lumilang_tree_report_debug(FILE *out) { (void) out; }
 bool lumilang_tree_find_debug(const char *id, size_t len, lv_area_t *box)
 {
     (void) id; (void) len; (void) box;
+    return false;
+}
+bool lumilang_tree_press_debug(const char *id, size_t len, bool down)
+{
+    (void) id; (void) len; (void) down;
     return false;
 }
 static void tree_eased(uint16_t binding, uint16_t scope) { (void) binding; (void) scope; }

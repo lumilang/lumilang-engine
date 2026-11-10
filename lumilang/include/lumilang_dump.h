@@ -85,11 +85,14 @@ typedef struct {
     bool hidden, clickable, enabled, checked, pressed, grounded;
     bool drag;        /* a drag's record: its finger is the drag's, and a gesture strip keeps away from it */
     bool scrollbar, scrolling;   /* a scroller shows its bar; a sweep still moves it */
+    int grab_pad;     /* a press target's pad in px, as lumilang_node_grab_area() gives an object's; -1 no target */
+    const char *tap, *hold;   /* the verbs its tap and its hold report (lumilang_node_verbs(), lumilang_node_hold_verb()); NULL none */
 } lumilang_dump_record_t;
 extern bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dump_record_t *row);
 /* The ground at the two ends of `area` along a two-stop ramp over `ground_box` (`from_color` to `to_color`, `direction`
  * horizontal or vertical); `*near_colour` and `*far_colour` are left as given when the ramp is flat. */
 void lumilang_dump_ground_stops(const lv_area_t *ground_box, lv_grad_dir_t direction, lv_color_t from_color, lv_color_t to_color,
                              const lv_area_t *area, lv_color_t *near_colour, lv_color_t *far_colour);
+/* `grab_pad`: the node's press pad in px (lumilang_node_grab_area()), -1 for a node that takes no press. */
 extern void (*lumilang_dump_extra_fn)(lv_obj_t *widget, lv_obj_t *parent, const lv_area_t *area, const char *text,   // namecheck: ok the hook's name predates #3183; tools/lumilangdump sets it
-                                   const lv_font_t *font, FILE *out);
+                                   const lv_font_t *font, int32_t grab_pad, FILE *out);

@@ -75,20 +75,28 @@ static int tree_dump_record(int from, int index, bool *label)
     return -1;
 }
 
+/* What a press does with the record, as the dump tells it of an object: a drag's node (clickable, a gesture strip's
+ * exclusion), clickable for a press, a drag or a scroller (LVGL leaves a scroller's flag), and a press target's pad as
+ * lumilang_node_grab_area() gives it. */
+static void tree_dump_press(const tree_node_t *r, lumilang_dump_record_t *row)
+{
+    row->drag = (r->press_kind & TIN_DRAG) != 0;
+    row->clickable = tree_takes_press(r) || row->drag || (r->flags & (TF_SCROLL_X | TF_SCROLL_Y));
+    row->grab_pad = (r->flags & (TF_TAP | TF_HOLD)) || row->drag ? tree_grab_pad(r, zone_floor()) : -1;
+}
+
 /* Record `at`'s own fields of its dump row: its kind, name, text, paint and states. */
 /* @cost O(nodes x depth + classes + children) per row; as tree_dump_rows, the id's read and tree_dump_text */
 static void tree_dump_fields(int at, int skipped, lumilang_dump_record_t *row)
 {
-    static char name[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN], number[12];
+    static char name[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN], number[12], tap[LUMILANG_TEXT_MAX], hold[LUMILANG_TEXT_MAX];
     const tree_node_t *r = &s_tree.n[at];
     ctx_t c = tree_ctx();
-    c.fs = LUMIS_INDEX(r->scope);
-    lumiv_t node = lumiv_at_scope(s_doc_owned, r->node, r->scope), id = P(&c, node, LUMIK_ID);
-    unsigned length = 0;
-    char composed[sizeof name];
-    const char *given = lumiv_is_str(id) ? id_text(&c, id, NULL, composed, sizeof composed, &length) : "";
-    snprintf(name, sizeof name, "%.*s", (int) length, given);
+    lumiv_t node = lumiv_at_scope(s_doc_owned, r->node, r->scope);
+    tree_node_id(&c, r, name, sizeof name);   /* values: the id a report carries, and the verbs a tap and a hold report */
     memset(row, 0, sizeof *row);
+    row->tap = tree_verb_text(&c, lumiv_get(P(&c, node, LUMIK_ON), LUMIK_TAP), tap, sizeof tap);
+    row->hold = tree_verb_text(&c, lumiv_get(P(&c, node, LUMIK_ON), LUMIK_HOLD), hold, sizeof hold);
     tree_area(r, &row->area);
     row->type = TREE_KIND[r->kind].dumped;
     row->id = name;
@@ -106,8 +114,7 @@ static void tree_dump_fields(int at, int skipped, lumilang_dump_record_t *row)
     row->color = r->kind != TK_IMAGE ? r->color : r->parent == TREE_NONE ? s_tree.color : s_tree.n[r->parent].color;   /* an image's is the text colour around it, its tint apart */
     row->parent = r->parent == TREE_NONE || (skipped && r->parent == 0) ? -1 : tree_dump_rows(skipped, r->parent);
     row->hidden = !tree_shown(r);
-    row->drag = (r->press_kind & TIN_DRAG) != 0;   /* input: the objects mark a drag's node clickable, a drag and a gesture's exclusion */
-    row->clickable = tree_takes_press(r) || row->drag;
+    tree_dump_press(r, row);
     const tree_lay_t *lay = tree_lay(r);   /* layout: a grid's columns, a grid child's span */
     row->cols = lay ? lay->columns : 0;
     row->span = lay && r->parent != TREE_NONE && tree_grid(&s_tree.n[r->parent]) ? lay->cell & 15 : 0;
@@ -162,11 +169,17 @@ static void tree_dump_label(const tree_node_t *r, int at, int skipped, lumilang_
     row->area.x2 = row->area.x1 + size.x - 1;
     row->area.y2 = row->area.y1 + size.y - 1;
     row->type = "label";
-    row->id = row->scroll = "";
+    row->id = "";
+    row->scroll = "xy";   /* the objects' caption keeps LVGL's base scroll flags, resting */
+    row->scrollbar = true;
+    row->scroll_at = row->scroll_max = 0;
+    row->scrolling = false;
     row->parent = tree_dump_rows(skipped, at);
     row->depth++;
     row->clickable = row->checked = row->pressed = false;
     row->enabled = true;
+    row->tap = row->hold = NULL;   /* values: the verbs are the button's */
+    row->grab_pad = -1;
 }
 
 /* lumilang_dump.c's question per object: its `index`th record as a dump row. A whole document's root record is the first
@@ -195,32 +208,55 @@ static bool tree_dump_row(lv_obj_t *object, int index, lumilang_dump_record_t *r
     return at >= 0;
 }
 
-/* A test's finger by name: the box of the record the document calls `id`, in any tree alive; false: no such record. */
+/* The record the document calls `id`, shown, in any tree alive: its index, that tree in *holder; -1 none. */
 /* @cost O(trees x nodes x (depth + len)) per lookup; as tree_dumped and the id's text over the records */
-bool lumilang_tree_find_debug(const char *id, size_t len, lv_area_t *box)
+static int tree_find_record(const char *id, size_t length, tree_t **holder)
 {
-    bool found = false;
-    for (tree_t *tree = s_tree_list; tree && !found; tree = tree->next) {
+    int found = -1;
+    for (tree_t *tree = s_tree_list; tree && found < 0; tree = tree->next) {
         if (!tree_live(tree)) continue;
         tree_t *was = tree_enter(tree);
 #ifndef LUMILANG_LVGL_MOCK
         if (s_tree.host) tree_island_sync();
 #endif
         ctx_t c = tree_ctx();
-        for (int at = s_tree.host ? 1 : 0; at < s_tree.count && !found; at++) {
-            const tree_node_t *r = &s_tree.n[at];
-            c.fs = LUMIS_INDEX(r->scope);
-            lumiv_t name = P(&c, lumiv_at_scope(s_doc_owned, r->node, r->scope), LUMIK_ID);
+        for (int at = s_tree.host ? 1 : 0; at < s_tree.count && found < 0; at++) {
             char composed[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
-            unsigned length = 0;
-            const char *given = lumiv_is_str(name) ? id_text(&c, name, NULL, composed, sizeof composed, &length) : NULL;
-            if (!given || length != len || memcmp(given, id, len) || !tree_dumped(at)) continue;
-            tree_area(r, box);
-            found = true;
+            const char *given = tree_node_id(&c, &s_tree.n[at], composed, sizeof composed);
+            if (strlen(given) != length || memcmp(given, id, length) || !tree_dumped(at)) continue;
+            found = at;
+            *holder = tree;
         }
         tree_leave(was);
     }
     return found;
+}
+
+/* A test's finger by name: the box of the record the document calls `id`, in any tree alive; false: no such record. */
+/* @cost O(trees x nodes x (depth + len)) per lookup; as tree_find_record */
+bool lumilang_tree_find_debug(const char *id, size_t len, lv_area_t *box)
+{
+    tree_t *tree;
+    int at = tree_find_record(id, len, &tree);
+    if (at < 0) return false;
+    tree_t *was = tree_enter(tree);
+    tree_area(&s_tree.n[at], box);
+    tree_leave(was);
+    return true;
+}
+
+/* values: a test's finger held on the record the document calls `id` and let go (--press, --release), as
+ * lv_obj_set_state(LV_STATE_PRESSED) holds an object: its pressed state and the looks that read it; false: no such record. */
+/* @cost O(trees x nodes x (depth + len) + looks x entries x tracks x entries x sets) per call; as tree_find_record and tree_pressed; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+bool lumilang_tree_press_debug(const char *id, size_t len, bool down)
+{
+    tree_t *tree;
+    int at = tree_find_record(id, len, &tree);
+    if (at < 0) return false;
+    tree_t *was = tree_enter(tree);
+    tree_pressed((int16_t) (down ? at : -1));
+    tree_leave(was);
+    return true;
 }
 
 /* The dump asks every object for its records from the first tree built on. */

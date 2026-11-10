@@ -88,10 +88,11 @@ static void tree_kind_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind);
  * along the flow is a weight of 1; `wrap` breaks a row or col into tracks. */
 static void tree_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind, bool root)
 {
-    bool box = r->kind <= TK_COL;
-    int16_t cross = box ? TS_FILL : TS_HUG, other = root ? TS_FILL : TS_HUG;
-    r->w_spec = tree_size_spec(P(c, node, LUMIK_WIDTH), pkind == TK_COL ? cross : other);
-    r->h_spec = tree_size_spec(P(c, node, LUMIK_HEIGHT), pkind == TK_ROW ? cross : other);
+    bool box = r->kind <= TK_COL || r->kind == TK_BUTTON;   /* a container stretches across the flow (apply_size()'s cross_default), a button too */
+    int16_t cross = box ? TS_FILL : TS_HUG;
+    (void) root;   /* a root hugs as any node outside a flow does (apply_size(): LV_SIZE_CONTENT where none is stated) */
+    r->w_spec = tree_size_spec(P(c, node, LUMIK_WIDTH), pkind == TK_COL ? cross : TS_HUG);
+    r->h_spec = tree_size_spec(P(c, node, LUMIK_HEIGHT), pkind == TK_ROW ? cross : TS_HUG);
     if (r->kind == TK_SPACER) {   /* spacer_defaults(): 1 px where no size is stated, growing along the flow */
         if (!lumiv_ok(P(c, node, LUMIK_WIDTH))) r->w_spec = pkind == TK_ROW ? TS_FILL : (int16_t) LUMILANG_PX(1);
         if (!lumiv_ok(P(c, node, LUMIK_HEIGHT))) r->h_spec = pkind == TK_COL ? TS_FILL : (int16_t) LUMILANG_PX(1);
@@ -133,8 +134,8 @@ static bool tree_kind_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (r->kind == TK_IMAGE && !tree_image(c, r, node)) return false;
     if (r->kind == TK_SLIDER) tree_value(c, r, node);
     lumiv_t on = P(c, node, LUMIK_ON);
-    if (lumiv_ok(lumiv_get(lumiv_get(on, LUMIK_TAP), LUMIK_SET))) r->flags |= TF_TAP;
-    if (lumiv_ok(lumiv_get(lumiv_get(on, LUMIK_HOLD), LUMIK_SET))) r->flags |= TF_HOLD;
+    if (tree_action_fires(lumiv_get(on, LUMIK_TAP))) r->flags |= TF_TAP;     /* values: a `set` to write or a verb to report */
+    if (tree_action_fires(lumiv_get(on, LUMIK_HOLD))) r->flags |= TF_HOLD;
     tree_input_read(c, r, node);
     tree_states(c, r, node);
     tree_hidden(c, r, node);
@@ -174,7 +175,7 @@ static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
     r->first = r->next = TREE_NONE;
     r->kind = (uint8_t) kind;
     r->value = -1;
-    c->fs = LUMIS_INDEX(node.s);
+    scope_read_in(c, node.s);
     c->cls_valid = false;
     r->color = parent == TREE_NONE ? s_tree.color : s_tree.n[parent].color;
     tree_sizes(c, r, node, pkind, parent == TREE_NONE);

@@ -340,6 +340,21 @@ static __attribute__((noinline)) uint16_t lumis_find(const lumilang_scopes_t *t,
     return 0;
 }
 
+/* `context` reads in `scope` (a node's or a record's, as lumiv_t.s carries it) from here on. */
+static void scope_read_in(ctx_t *context, uint16_t scope) { context->fs = LUMIS_INDEX(scope); }
+
+/* An instance's definition root, read in the instance's scope (build_instance(), a record); lumiv_none() for a node that
+ * is no instance. */
+/* @cost O(scopes) per node; scopes <= 2047 (lumis_find searches linearly) */
+static lumiv_t instance_root_of(const ctx_t *context, lumiv_t node)
+{
+    uint16_t scope = lumis_find(context->scopes, node.h, LUMIS_INDEX(node.s));
+    return scope ? lumiv_at_scope(context->doc, context->scopes->s[scope].def, scope) : lumiv_none();
+}
+
+/* The `set` of an action under `on.<verb>`: an object's; a string action (an emit) sets nothing. */
+static lumiv_t action_set(lumiv_t action) { return lumiv_is_obj(action) ? lumiv_get(action, LUMIK_SET) : lumiv_none(); }
+
 /* Copy `i` of repeat `rep` unrolled in scope `caller`; 0 when it has none. */
 /* @cost O(scopes) per call; scopes <= 2047 */
 static __attribute__((noinline)) uint16_t lumis_copy(const lumilang_scopes_t *t, uint16_t rep, uint16_t caller, int32_t i)
