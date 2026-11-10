@@ -11,6 +11,7 @@
 static void tree_free(void)
 {
     tree_refr_own(false);
+    tlook_swaps_drop();
     for (uint16_t i = 0; s_tree.n && i < s_tree.count; i++) free(s_tree.n[i].text);
     free(s_tree.n);
     for (uint16_t i = 0; i < s_tree.n_look; i++) free(s_tree.look[i]);

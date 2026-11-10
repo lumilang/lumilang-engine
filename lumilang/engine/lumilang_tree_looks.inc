@@ -38,6 +38,17 @@ typedef struct {
     bool tween, queued;      /* queued: a move to `next` waits out its delay, what is in flight running on until then */
 } tlook_track_t;
 
+/* A label's picked text fading through to its next. */
+typedef struct {
+    uint32_t t0;
+    char *text;              /* the text to land; NULL once it has */
+    uint16_t rec, ms;
+    uint8_t curve;
+    lv_opa_t opa;            /* the text's own opacity on the last frame */
+    bool on, swapped;
+} tswap_t;
+#define TREE_LOOK_SWAPS 4u   /* the texts fading through at one time */
+
 /* One record's looks: one block holds its native entries, sets and tracks, then its document's, in lumilang_look.inc's types. */
 typedef struct {
     uint16_t rec;
@@ -226,10 +237,24 @@ static lv_opa_t tlook_fade(const tree_node_t *r, lv_opa_t opa)
     return all < LV_OPA_MAX ? (lv_opa_t) LV_OPA_MIX2(opa, all) : opa;
 }
 
-/* A text's: a button's caption is under the button's stated opacity once more, as the object path's caption takes the node's styles. */
+static tswap_t s_tl_swap[TREE_LOOK_SWAPS];
+static uint8_t s_tl_n_swap;   /* how many are on */
+
+/* The swap fading the record's text, or NULL. */
+static tswap_t *tlook_swap_of(const tree_node_t *r)
+{
+    for (uint8_t i = 0; s_tl_n_swap && i < TREE_LOOK_SWAPS; i++)
+        if (s_tl_swap[i].on && s_tl_swap[i].rec == (uint16_t) (r - s_tree.n)) return &s_tl_swap[i];
+    return NULL;
+}
+
+/* A text's: its own opacity a swap's while one fades it; a button's caption is under the button's stated opacity once
+ * more, as the object path's caption takes the node's styles. */
 /* @cost O(depth x tracks) per call; as tlook_fade */
 static lv_opa_t tlook_fade_text(const tree_node_t *r, lv_opa_t opa)
 {
+    const tswap_t *swap = tlook_swap_of(r);
+    if (swap) opa = swap->opa;
     opa = tlook_fade(r, opa);
     if (!s_tree.fades || r->kind != TK_BUTTON || !r->look) return opa;
     lv_opa_t stated = s_tree.look[r->look - 1]->opa;
@@ -735,13 +760,101 @@ static void tlook_frames(void)
     s_tl_display = display;
 }
 
-static void tlook_move(tlook_t *l)
+/* The heartbeat samples from now on. */
+static void tlook_run(void)
 {
-    l->moving = true;
     tlook_frames();
     tree_timer_run();
     if (!s_tl_running && s_tree.timer) lv_timer_ready(s_tree.timer);   /* from rest a move's first pass is the next timer round, as the object path's paused timer resumes */
     s_tl_running = true;
+}
+
+static void tlook_move(tlook_t *l)
+{
+    l->moving = true;
+    tlook_run();
+}
+
+/* ---- a picked text fading through: lumilang_trigger.inc's swap, on a record ---- */
+
+static void tree_relayout(void);
+
+/* The swap's text is the record's now; a label whose size moved lays the tree out again. */
+/* @cost O(nodes x depth + bytes) per landing; as tree_relayout and tree_text_size */
+static void tlook_swap_land(tswap_t *swap)
+{
+    tree_node_t *r = &s_tree.n[swap->rec];
+    if (!swap->text) return;
+    lv_point_t was = tree_text_size(r);
+    free(r->text);
+    r->text = swap->text;
+    swap->text = NULL;
+    lv_point_t size = tree_text_size(r);
+    if (was.x != size.x || was.y != size.y) tree_relayout();
+    tree_invalidate(&s_tree.n[swap->rec], 0);
+}
+
+static void tlook_swap_end(tswap_t *swap)
+{
+    free(swap->text);
+    *swap = (tswap_t) { 0 };
+    s_tl_n_swap--;
+}
+
+/* Every swap ends where it is, its text not landed: the tree is going. */
+static void tlook_swaps_drop(void)
+{
+    for (uint8_t i = 0; i < TREE_LOOK_SWAPS; i++)
+        if (s_tl_swap[i].on) tlook_swap_end(&s_tl_swap[i]);
+}
+
+/* A swap's frame at `now` by trig_swap_frame(), the object path's: out to nothing by the midpoint, the text lands, back in; whether it still fades. */
+/* @cost O(nodes x depth + bytes + areas x areas) per swap per frame; as tlook_swap_land and tree_invalidate */
+static bool tlook_swap_frame(tswap_t *swap, uint32_t now)
+{
+    trig_slot_t slot = { .ms = swap->ms, .curve = swap->curve, .base = { .num = LV_OPA_COVER }, .swapped = swap->swapped };
+    lv_style_value_t shows = slot.base;
+    bool done = trig_swap_frame(&slot, now - swap->t0, &shows) == TP_DONE;
+    if (slot.swapped && !swap->swapped) tlook_swap_land(swap);
+    swap->swapped = slot.swapped;
+    lv_opa_t opa = done ? LV_OPA_COVER : (lv_opa_t) shows.num;
+    if (opa != swap->opa) {
+        swap->opa = opa;
+        tree_invalidate(&s_tree.n[swap->rec], 0);
+    }
+    if (done) tlook_swap_end(swap);
+    return !done;
+}
+
+/* A label's text after a patch, as trig_swap_text() takes an object's: a value that picks between written texts fades
+ * through to `shown`, a swap in flight is retargeted (past its midpoint the text shows at once); false: the caller sets it. */
+/* @cost O(program + len + nodes x depth) per patch; as value_fades and tlook_swap_land */
+static bool tlook_swap_text(ctx_t *c, tree_node_t *r, lumiv_t txt, const char *shown)
+{
+    tswap_t *swap = tlook_swap_of(r);
+    if (!r->text || r->kind != TK_LABEL || (!swap && !strcmp(r->text, shown)) || !value_fades(c, txt)) return false;
+    lumilang_motion_t role = trig_state_motion();
+    size_t bytes = strlen(shown) + 1;
+    char *own = !s_local_pass && role.ms > 1 ? lumilang_malloc(bytes) : NULL;
+    for (uint8_t i = 0; own && !swap && i < TREE_LOOK_SWAPS; i++)
+        if (!s_tl_swap[i].on) {
+            swap = &s_tl_swap[i];
+            *swap = (tswap_t) { .t0 = lv_tick_get(), .rec = (uint16_t) (r - s_tree.n), .ms = (uint16_t) role.ms, .curve = (uint8_t) role.curve, .opa = LV_OPA_COVER, .on = true };
+            s_tl_n_swap++;
+        }
+    if (!own || !swap) {
+        if (own) LUMILOG(W, 200, "tree POC: more than %u texts fading at once; this one is set without its fade", TREE_LOOK_SWAPS);
+        if (own) c->rep->ignored_props++;
+        free(own);
+        if (swap) tlook_swap_end(swap);
+        return false;
+    }
+    memcpy(own, shown, bytes);
+    free(swap->text);
+    swap->text = own;
+    if (swap->swapped) tlook_swap_land(swap);
+    tlook_run();
+    return true;
 }
 
 /* The heartbeat's looks, and a frame's: every moving block's document looks as look_draw() runs a node's - its
@@ -763,6 +876,8 @@ static bool tlook_tick(uint32_t now)
         l->moving = moving;
         running |= moving;
     }
+    for (uint8_t i = 0; s_tl_n_swap && i < TREE_LOOK_SWAPS; i++)
+        if (s_tl_swap[i].on) running |= tlook_swap_frame(&s_tl_swap[i], now);
     s_tl_running = running;
     return running || native;
 }

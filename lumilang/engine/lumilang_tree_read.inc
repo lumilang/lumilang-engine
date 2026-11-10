@@ -6,6 +6,8 @@
 
 /* ------------------------------------------------------------------------------------------------- reading a node -- */
 
+static bool tlook_swap_text(ctx_t *c, tree_node_t *r, lumiv_t txt, const char *shown);
+
 /* What a state change may move: a record's text, its paint (a picked class), a slider's value, its states. */
 /* @cost O(len) per read; len <= LUMILANG_TEXT_MAX, the text shown */
 static bool tree_text(ctx_t *c, tree_node_t *r, lumiv_t node)
@@ -18,6 +20,7 @@ static bool tree_text(ctx_t *c, tree_node_t *r, lumiv_t node)
     const char *shown = node_text(c, r->kind == TK_LABEL ? LUMIVV_LABEL : LUMIVV_BUTTON, sv, txt, tb, sizeof tb, &reads);
     if (reads || state_binding(txt)) r->flags |= TF_DYN;
     if (!shown) shown = "";
+    if (tlook_swap_text(c, r, txt, shown)) return false;   /* looks: a picked text fades through to it */
     if (r->text && !strcmp(r->text, shown)) return false;
     size_t len = strlen(shown);
     char *now = lumilang_malloc(len + 1);
