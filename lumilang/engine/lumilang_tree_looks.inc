@@ -472,6 +472,27 @@ static void tlook_own_tracks(ctx_t *c, tlook_t *l, tree_node_t *r, const uint8_t
     l->n_own_tracks = n_own_tracks;
 }
 
+/* The record a press on `r` goes to: itself or its nearest ancestor that takes one; NULL none. */
+/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
+static tree_node_t *tlook_control(tree_node_t *r)
+{
+    for (; r; r = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent])
+        if (tree_takes_press(r)) return r;
+    return NULL;
+}
+
+/* A tap or a hold one-shot is heard where the record's press goes, as look_listen() hears an object's on its control; with
+ * no such record it takes the press itself. */
+/* @cost O(entries + depth) per node; entries <= LOOK_NODE_ENTRIES, as tlook_control */
+static void tlook_listen(const tlook_t *l, tree_node_t *r)
+{
+    uint8_t takes = 0;
+    for (uint8_t k = 0; k < l->n_own; k++)
+        takes |= l->own_entry[k].cond == LC_TAP ? TF_TAP : l->own_entry[k].cond == LC_HOLD ? TF_HOLD : 0;
+    tree_node_t *control = tlook_control(r);
+    if (takes) (control ? control : r)->flags |= takes;
+}
+
 /* The record's native looks, then its document's, into one block; a record that states an `opacity` gets one too. */
 /* @cost O(classes x items x keys + sets) per node; as tlook_scratch */
 static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
@@ -490,6 +511,7 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
     s_tree.fades |= opa < LV_OPA_MAX;
     tlook_native_tracks(l, r, named);
     tlook_own_tracks(c, l, r, own_lp, n_own_tracks);
+    tlook_listen(l, r);
     if (l->n_tracks) tlook_transition(c, l, node);
     s_tree.look[s_tree.n_look++] = l;
     r->look = s_tree.n_look;
@@ -730,6 +752,27 @@ static void tlook_states(uint32_t now)
         }
         l->states = states;
         l->fresh = false;
+    }
+}
+
+/* A tap or a hold (LC_TAP, LC_HOLD) on `pressed`: the one-shots of that trigger play through on every record whose
+ * press goes to it, as look_on_event() plays an object's. */
+/* @cost O(looks x (depth + entries x tracks x node_sets)) per trigger; as tlook_control, look_play and look_resolve; bounded: entries <= LOOK_NODE_ENTRIES */
+static void tlook_trigger(const tree_node_t *pressed, uint8_t cond)
+{
+    uint32_t now = lv_tick_get();
+    for (uint16_t i = 0; i < s_tree.n_look; i++) {
+        tlook_t *l = s_tree.look[i];
+        if (!l->n_own || tlook_control(&s_tree.n[l->rec]) != pressed) continue;
+        look_node_t n = tlook_open(l);
+        bool played = false;
+        for (uint8_t k = 0; k < n.n; k++) {
+            if (n.entry[k].cond != cond) continue;
+            look_play(&n, &n.entry[k], now);
+            played = true;
+        }
+        if (played) tlook_own_resolve(l, &n, true, now);
+        tlook_close();
     }
 }
 
