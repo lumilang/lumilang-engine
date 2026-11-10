@@ -57,6 +57,7 @@ static void tree_drop(tree_t *tree, bool unhook)
     tree_t *was = tree_enter(tree);
     tree_refr_own(false);
     tree_kinds_free();
+    tlook_swaps_drop();
     for (uint16_t at = 0; s_tree.n && at < s_tree.count; at++) free(s_tree.n[at].text);
     free(s_tree.n);
     for (uint16_t at = 0; at < s_tree.n_look; at++) free(s_tree.look[at]);
@@ -78,9 +79,6 @@ static void tree_drop(tree_t *tree, bool unhook)
     s_tree.dead = true;
     tree_leave(was);
 }
-
-/* Whether a tree's entry points may run: alive, and the document its records read is the one held. */
-static bool tree_live(const tree_t *tree) { return !tree->dead && tree->n && tree->doc == s_doc_owned; }
 
 /* A tree's heartbeat: the looks' frame and, owning the refresh, the display's, run on that tree. Its document not yet
  * the held one, it waits without pausing: the build that started it comes before the adoption. */

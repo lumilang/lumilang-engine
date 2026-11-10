@@ -103,6 +103,7 @@ static void tree_fire(ctx_t *c, const tree_node_t *r, int verb)
 {
     lumiv_t set = lumiv_get(lumiv_get(P(c, lumiv_at_scope(s_doc_owned, r->node, r->scope), LUMIK_ON), verb), LUMIK_SET);
     if (lumiv_ok(set)) set_write(set.h, set.s);
+    tlook_trigger(r, verb == LUMIK_TAP ? LC_TAP : LC_HOLD);   /* looks: the one-shots of that trigger play */
 }
 
 /* @cost O(nodes x depth + looks x entries x tracks x entries x sets) per press; as tree_hit and tree_pressed; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */

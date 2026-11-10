@@ -88,6 +88,13 @@ typedef struct look_node_s {
 } look_node_t;
 
 static look_node_t *s_looks, *s_moving, *s_pending;
+#if !defined(LUMILANG_TREE) || LUMILANG_TREE
+#define LOOK_RECORDS 1
+static void (*s_look_record_put)(look_track_t *track, lv_style_value_t value);   /* set while a record's looks run: a look is written to the record (lumilang_tree_looks.inc) */
+static bool (*s_look_record_state)(lv_state_t state);                             /* and its states are the record's */
+#else
+#define LOOK_RECORDS 0
+#endif
 static bool s_layer_said, s_layer_dirty;
 static size_t s_look_bytes;                   /* every node's block: the looks' heap */
 #if LUMILANG_TEST_COUNTERS
@@ -528,6 +535,9 @@ static void look_pivot_centre(look_node_t *node, uint8_t property)
 /* @cost O(ptx x instr + depth x surfs + looks + slots + bytes + tracks) per write; as look_put_own, look_style and look_filter */
 static void look_put(look_node_t *n, look_track_t *t, lv_style_value_t v, bool settled)
 {
+#if LOOK_RECORDS
+    if (s_look_record_put) { s_look_record_put(t, v); return; }
+#endif
     uint8_t lp = t->lp;
     v = look_layer_value(n, t, v);
     if (look_put_own(n, lp, v, settled)) return;
@@ -544,6 +554,9 @@ static void look_put(look_node_t *n, look_track_t *t, lv_style_value_t v, bool s
 /* @cost O(ptx x instr + depth x surfs + looks + slots + bytes) per call; as look_put */
 static void look_settle(look_node_t *n, look_track_t *t)
 {
+#if LOOK_RECORDS
+    if (s_look_record_put) { s_look_record_put(t, t->base); return; }
+#endif
     bool own_draw = (n->image && (t->lp == LP_ROTATE || t->lp == LP_SCALE)) || (n->shape && t->lp == LP_ROTATE);
     if (own_draw || (t->flags & LT_OWN)) {
         look_put(n, t, own_draw ? t->base : t->paint, true);
@@ -1066,6 +1079,9 @@ static void look_layer_guard(void)
 
 static bool look_state_on(const look_node_t *n, lv_state_t st)
 {
+#if LOOK_RECORDS
+    if (s_look_record_state) return s_look_record_state(st);
+#endif
     return lv_obj_has_state(n->obj, st) || (n->control && lv_obj_has_state(n->control, st));
 }
 

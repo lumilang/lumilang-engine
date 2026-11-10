@@ -108,6 +108,11 @@ typedef struct tree_s {
     uint16_t n_lay, cap_lay;
     /* kinds: */
     tree_kinds_t kinds;                /* the hosted groups and the bars' and sliders' readings */
+    /* looks: */
+    bool fades;                        /* a record states an `opacity` or a look names one: tlook_fade() walks the ancestors */
+    bool tl_running;                   /* a document look moved on the last pass */
+    uint8_t n_swap;                    /* how many of `swap` are on */
+    tswap_t swap[TREE_LOOK_SWAPS];     /* the picked texts fading through */
 } tree_t;
 
 /* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one. */
@@ -118,6 +123,9 @@ static tree_t *s_tree_now = &s_tree_none;
 static bool tree_active(void) { return s_tree.n != NULL; }
 
 static tree_t *s_tree_list;                        /* the trees alive, the newest first */
+
+/* Whether a tree's entry points may run: alive, and the document its records read is the one held. */
+static bool tree_live(const tree_t *tree) { return !tree->dead && tree->n && tree->doc == s_doc_owned; }
 
 /* `tree` becomes `s_tree` until tree_leave(); what was `s_tree` is handed back for it. */
 static tree_t *tree_enter(tree_t *tree)
