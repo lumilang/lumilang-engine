@@ -1135,8 +1135,21 @@ static int tlook_test_record(int x, int y)
     return rec;
 }
 
-/* Each entry that is due: its state set (1) or cleared (0) on the record under its point through tree_state_set(). */
+static void tlook_test_due(lv_timer_t *timer);
+
+/* A timer runs outside every tree: the newest whole tree the held document reads is entered for the entries. */
 static void tlook_test_states(lv_timer_t *timer)
+{
+    tree_t *tree = s_tree_list;
+    while (tree && !tree_live(tree)) tree = tree->next;
+    if (!tree) return;
+    tree_t *was = tree_enter(tree);
+    tlook_test_due(timer);
+    tree_leave(was);
+}
+
+/* Each entry that is due: its state set (1) or cleared (0) on the record under its point through tree_state_set(). */
+static void tlook_test_due(lv_timer_t *timer)
 {
     static const struct { const char *name; uint8_t state; } STATES[] = { { "focused", TST_FOCUSED }, { "dragging", TST_DRAGGING }, { "edited", TST_EDITED } };
     while (s_tl_test) {
