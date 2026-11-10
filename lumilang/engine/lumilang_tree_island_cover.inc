@@ -1,0 +1,473 @@
+/* POC, not for merge. The record path, what it covers: one row per kind and one per key it draws as the objects do,
+ * the walk that holds a subtree to those rows, the reasons a node stays on objects (counted, by name) and the mode
+ * that says what records may take. A track adds its rows to TREE_KIND and TREE_COVER and nowhere else. Included by
+ * lumilang_tree.inc. */
+#ifndef LUMILANG_AMALGAMATION
+#error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
+#endif
+
+/* --------------------------------------------------------------------------------------------------------- mode -- */
+
+enum { TREE_MODE_OBJECTS, TREE_MODE_ID, TREE_MODE_WHOLE, TREE_MODE_ISLANDS };
+
+static int s_tree_mode = -1;
+
+/* LUMILANG_TREE_MODE, which a host run may override through the environment so an unchanged test runs in any mode. */
+static int tree_mode(void)
+{
+    if (s_tree_mode >= 0) return s_tree_mode;
+    s_tree_mode = LUMILANG_TREE_MODE;
+#ifdef LUMILANG_LVGL_MOCK
+    s_tree_mode = LV_MIN(s_tree_mode, TREE_MODE_ID);   /* the fake LVGL's tests read objects; the environment may still ask for more */
+#endif
+#ifndef ESP_PLATFORM
+    const char *given = getenv("LUMILANG_TREE_MODE");
+    if (given && given[0] >= '0' && given[0] <= '3' && !given[1]) s_tree_mode = given[0] - '0';
+#endif
+    return s_tree_mode;
+}
+
+void lumilang_tree_mode_debug(int mode) { s_tree_mode = mode; }
+
+/* ------------------------------------------------------------------------------------------------------ reasons -- */
+
+#define TREE_REASONS 48u   /* the reasons one document's count keeps by name; one past them is counted in `lost` */
+
+typedef struct {
+    char name[30];
+    uint16_t nodes, sole;   /* the nodes that have it, and those that have no other */
+} tree_reason_t;
+
+static struct {
+    tree_reason_t reason[TREE_REASONS];
+    uint16_t count, lost;
+    uint32_t walked;        /* the nodes of the last screen document the cover walk counted */
+    uint32_t refused;       /* builds a limit turned back to objects, since the start */
+} s_tree_cover;
+
+/* The reason called `what:name` and `detail`, found or added; -1 with the table full. */
+/* @cost O(reasons x len) per call; reasons <= TREE_REASONS, len <= 30 */
+static int tree_reason(const char *what, const char *name, const char *detail)
+{
+    char full[sizeof s_tree_cover.reason[0].name];
+    snprintf(full, sizeof full, "%s:%s%s", what, name ? name : "other", detail ? detail : "");
+    for (uint16_t at = 0; at < s_tree_cover.count; at++)
+        if (!strcmp(s_tree_cover.reason[at].name, full)) return at;
+    if (s_tree_cover.count >= TREE_REASONS) {
+        s_tree_cover.lost++;
+        return -1;
+    }
+    memcpy(s_tree_cover.reason[s_tree_cover.count].name, full, sizeof full);
+    s_tree_cover.reason[s_tree_cover.count].nodes = s_tree_cover.reason[s_tree_cover.count].sole = 0;
+    return s_tree_cover.count++;
+}
+
+/* A reason that stands for itself: a document key, a host, a limit. */
+/* @cost O(reasons x len) per call; as tree_reason */
+static void tree_reason_once(const char *what, const char *name)
+{
+    int at = tree_reason(what, name, NULL);
+    if (at >= 0) s_tree_cover.reason[at].nodes++;
+}
+
+/* A build a limit turned back to objects: counted, and named in the report. */
+/* @cost O(reasons x len) per call; as tree_reason */
+static void tree_refused(const char *name)
+{
+    tree_reason_once("limit", name);
+    s_tree_cover.refused++;
+}
+
+/* The cover table chose records for the build running: what it could not have seen (an icon the store lacks) refuses
+ * the build. Off for a document the `id` switch forced, which draws what it can. */
+static bool s_tree_strict;
+
+/* -------------------------------------------------------------------------------------------------- cover table -- */
+
+/* The kinds, by TK_*: the document's word for each, and the type a dump gives the object it stands for. */
+static const struct { uint16_t type; const char *name, *dumped; } TREE_KIND[] = {
+    [TK_BOX] = { LUMIVV_BOX, "box", "obj" },          [TK_ROW] = { LUMIVV_ROW, "row", "obj" },
+    [TK_COL] = { LUMIVV_COL, "col", "obj" },          [TK_SPACER] = { LUMIVV_SPACER, "spacer", "obj" },
+    [TK_LABEL] = { LUMIVV_LABEL, "label", "label" },  [TK_BUTTON] = { LUMIVV_BUTTON, "button", "button" },
+    [TK_IMAGE] = { LUMIVV_IMAGE, "image", "image" },  [TK_SLIDER] = { LUMIVV_SLIDER, "slider", "slider" },
+};
+
+/* @cost O(kinds) per node; kinds <= 8 */
+static int tree_kind(int type)
+{
+    for (size_t kind = 0; kind < sizeof TREE_KIND / sizeof TREE_KIND[0]; kind++)
+        if (TREE_KIND[kind].type == type) return (int) kind;
+    return -1;
+}
+
+enum { TC_NODE = 1, TC_CLASS = 2, TC_LOOK = 4 };   /* where a key is covered: on a node, in a class, in a `while` entry */
+#define TCK(kind) (1u << (kind))
+#define TCK_ALL 0xFFu
+#define TCK_FLOW (TCK(TK_ROW) | TCK(TK_COL))
+#define TCK_BOXES (TCK_FLOW | TCK(TK_BOX))
+#define TCK_HOSTS (TCK_BOXES | TCK(TK_BUTTON))
+#define TCK_FILLED (TCK_HOSTS | TCK(TK_SPACER))
+#define TCK_TEXT (TCK(TK_LABEL) | TCK(TK_BUTTON))
+/* The form of a value a key is covered in. */
+enum {
+    TV_ANY,        /* whatever the schema takes */
+    TV_PLAIN,      /* a number, a flag or a word: read once at the build, so not a value the state may move */
+    TV_VALUE,      /* that, or a value: a state change reads it again */
+    TV_TEXT,       /* a text, but one with a `min` and a `max`: the label keeps the wider end's width, a record does not */
+    TV_SIZE,       /* that, a percent only in whole percents: a record keeps no fraction of one */
+    TV_CHILDREN,   /* an array, each child held to the table in its turn */
+    TV_SCROLL,     /* `x`, and not under a host object */
+    TV_CLASS,      /* names; one a value picks holds every class of the document to the table */
+    TV_STYLE,      /* an object held to the class rows */
+    TV_ON,         /* a tap's or a hold's `set` and nothing reported */
+    TV_BIND,       /* a state key with whole `min`, `max` and `step` */
+    TV_WHILE,      /* entries on pressed, disabled, checked or a value, each key a TC_LOOK row */
+    TV_SIZES,      /* `when`: per size class, keys of this table in a plain form */
+};
+
+typedef struct { uint16_t key; uint8_t where, kinds, form; } tree_cover_key_t;
+
+/* One row per key the record path reads as the object path does. A key with no row, or on a kind its row does not
+ * name, keeps its subtree on objects under a counted reason. */
+static const tree_cover_key_t TREE_COVER[] = {
+    { LUMIK_TYPE, TC_NODE, TCK_ALL, TV_ANY },
+    { LUMIK_ID, TC_NODE, TCK_ALL, TV_PLAIN },
+    { LUMIK_CHILDREN, TC_NODE, TCK_HOSTS, TV_CHILDREN },
+    { LUMIK_WIDTH, TC_NODE | TC_CLASS, TCK_ALL, TV_SIZE },
+    { LUMIK_HEIGHT, TC_NODE | TC_CLASS, TCK_ALL, TV_SIZE },
+    { LUMIK_MIN_WIDTH, TC_NODE | TC_CLASS, TCK_ALL, TV_PLAIN },
+    { LUMIK_MIN_HEIGHT, TC_NODE | TC_CLASS, TCK_ALL, TV_PLAIN },
+    { LUMIK_MAX_WIDTH, TC_NODE | TC_CLASS, TCK_ALL, TV_PLAIN },
+    { LUMIK_MAX_HEIGHT, TC_NODE | TC_CLASS, TCK_ALL, TV_PLAIN },
+    { LUMIK_GROW, TC_NODE | TC_CLASS, TCK_ALL & ~TCK_HOSTS, TV_PLAIN },   /* a grown container lays its children in its width before the grow */
+    { LUMIK_WRAP, TC_NODE, TCK_FLOW, TV_PLAIN },
+    { LUMIK_PADDING, TC_NODE | TC_CLASS, TCK_HOSTS, TV_PLAIN },
+    { LUMIK_GAP, TC_NODE | TC_CLASS, TCK_BOXES, TV_PLAIN },
+    { LUMIK_JUSTIFY, TC_NODE, TCK_FLOW, TV_PLAIN },
+    { LUMIK_ALIGN, TC_NODE, TCK_FLOW, TV_PLAIN },
+    { LUMIK_SCROLL, TC_NODE, TCK_FLOW, TV_SCROLL },
+    { LUMIK_CLASS, TC_NODE, TCK_ALL, TV_CLASS },
+    { LUMIK_STYLE, TC_NODE, TCK_ALL, TV_STYLE },
+    { LUMIK_WHEN, TC_NODE | TC_CLASS, TCK_ALL, TV_SIZES },
+    { LUMIK_TEXT, TC_NODE, TCK_TEXT, TV_TEXT },
+    { LUMIK_SRC, TC_NODE, TCK(TK_IMAGE), TV_PLAIN },
+    { LUMIK_ALT, TC_NODE, TCK(TK_IMAGE), TV_PLAIN },
+    { LUMIK_TINT, TC_NODE, TCK(TK_IMAGE), TV_PLAIN },
+    { LUMIK_BIND, TC_NODE, TCK(TK_SLIDER), TV_BIND },
+    { LUMIK_ON, TC_NODE, TCK_ALL, TV_ON },
+    { LUMIK_WHILE, TC_NODE | TC_CLASS, TCK_ALL, TV_WHILE },
+    { LUMIK_DISABLED, TC_NODE, TCK_ALL, TV_ANY },
+    { LUMIK_CHECKED, TC_NODE, TCK_ALL, TV_ANY },
+    { LUMIK_HIDDEN, TC_NODE, TCK_ALL, TV_ANY },
+    { LUMIK_BACKGROUND_COLOR, TC_NODE | TC_CLASS | TC_LOOK, TCK_FILLED, TV_VALUE },
+    { LUMIK_BORDER_RADIUS, TC_NODE | TC_CLASS | TC_LOOK, TCK_FILLED, TV_PLAIN },
+    { LUMIK_COLOR, TC_NODE | TC_CLASS | TC_LOOK, TCK_ALL & ~TCK(TK_IMAGE), TV_VALUE },
+    { LUMIK_FONT, TC_NODE | TC_CLASS, TCK_ALL, TV_PLAIN },
+    { LUMIK_BACKGROUND_OPACITY, TC_LOOK, TCK_FILLED, TV_PLAIN },
+};
+
+/* The top-level keys a document may carry and still be drawn from records whole; a `_` key and an unknown one are no
+ * key to either path. */
+static const uint16_t TREE_COVER_DOCUMENT[] = { LUMIK_LUMILANG, LUMIK_ROOT, LUMIK_ID, LUMIK_CLASSES, LUMIK_COMPONENTS };
+
+/* ---------------------------------------------------------------------------------------------------- the walk -- */
+
+typedef struct {
+    ctx_t *c;
+    bool count;         /* the document's counting walk: every node visited, every reason filed */
+    bool hosted;        /* under a host object: what only a whole document covers is refused */
+    bool control;       /* the node being read takes a press, or a record above it would */
+    bool missed;        /* the node being read has a reason */
+    int8_t found[6];    /* the reasons of the node being read, each once */
+    uint8_t n_found;
+} tree_cover_t;
+
+/* @cost O(reasons x len) per miss; as tree_reason */
+static void tree_cover_miss(tree_cover_t *cover, const char *what, const char *name, const char *detail)
+{
+    cover->missed = true;
+    if (!cover->count) return;
+    int at = tree_reason(what, name, detail);
+    for (uint8_t seen = 0; seen < cover->n_found; seen++)
+        if (cover->found[seen] == at) return;
+    if (cover->n_found < sizeof cover->found) cover->found[cover->n_found++] = (int8_t) at;
+}
+
+/* @cost O(rows) per key; rows = the cover table's */
+static const tree_cover_key_t *tree_cover_row(int key)
+{
+    for (size_t row = 0; row < sizeof TREE_COVER / sizeof TREE_COVER[0]; row++)
+        if (TREE_COVER[row].key == key) return &TREE_COVER[row];
+    return NULL;
+}
+
+static bool tree_cover_value(lumiv_t value) { return lumiv_ok(value) && !lumiv_is_obj(value) && !lumiv_is_arr(value); }
+
+static bool tree_cover_plain(lumiv_t value) { return tree_cover_value(value) && !value_is(value); }
+
+static bool tree_cover_fraction(lumiv_t value) { return lumiv_is_str(value) && lumiv_vocab(value) == LUMIVV_PCT && luminode_int(value.d, value.h) % 100; }
+
+/* A `when` entry's value: of a row whose form is a plain one, and plain itself. */
+static bool tree_cover_fixed(const tree_cover_key_t *row, lumiv_t value)
+{
+    if (row->form != TV_PLAIN && row->form != TV_SIZE && row->form != TV_VALUE) return false;
+    return tree_cover_plain(value) && !(row->form == TV_SIZE && tree_cover_fraction(value));
+}
+
+static void tree_cover_key(tree_cover_t *cover, lumiv_t member, int kind, int where, const char *what);
+
+/* @cost O(keys x rows) per object; as tree_cover_key over its members */
+static void tree_cover_members(tree_cover_t *cover, lumiv_t object, int kind, int where, const char *what)
+{
+    LUMIV_FOREACH(member, object) tree_cover_key(cover, member, kind, where, what);
+}
+
+/* `on`: a tap or a hold that sets and reports nothing. */
+/* @cost O(verbs x keys) per node; verbs <= 8, keys <= 4; bounded: a miss is counted as tree_reason, reasons <= TREE_REASONS */
+static void tree_cover_on(tree_cover_t *cover, lumiv_t on)
+{
+    char detail[24];
+    LUMIV_FOREACH(verb, on) {
+        int key = lumiv_key(verb);
+        if (key == LUMIK_NONE || key == LUMIK_UNKNOWN) continue;
+        const char *name = lumilang_key_name(key);
+        if ((key != LUMIK_TAP && key != LUMIK_HOLD) || !lumiv_is_obj(verb)) {
+            snprintf(detail, sizeof detail, ".%s%s", name ? name : "other", lumiv_is_obj(verb) ? "" : "=name");
+            tree_cover_miss(cover, "key", "on", detail);
+            continue;
+        }
+        LUMIV_FOREACH(action, verb) {
+            int what = lumiv_key(action);
+            if (what == LUMIK_SET || what == LUMIK_NONE || what == LUMIK_UNKNOWN) continue;
+            snprintf(detail, sizeof detail, ".%s.%s", name, lumilang_key_name(what) ? lumilang_key_name(what) : "other");
+            tree_cover_miss(cover, "key", "on", detail);
+        }
+    }
+}
+
+/* `bind`: a state key, with whole numbers for its range. */
+/* @cost O(keys) per node; keys <= 4 */
+static bool tree_cover_bind(lumiv_t bind)
+{
+    if (!lumiv_is_obj(bind) || !lumiv_is_str(lumiv_get(bind, LUMIK__))) return false;
+    LUMIV_FOREACH(member, bind) {
+        int key = lumiv_key(member);
+        if (key == LUMIK__ || key == LUMIK_NONE || key == LUMIK_UNKNOWN) continue;
+        if ((key != LUMIK_MIN && key != LUMIK_MAX && key != LUMIK_STEP) || lumiv_type(member) != LUMIN_INT) return false;
+    }
+    return true;
+}
+
+/* `while`: each entry on a state the records keep or on a value, each of its keys a TC_LOOK row. */
+/* @cost O(entries x keys x rows) per node; entries <= TREE_LOOK_ENTRIES */
+static void tree_cover_while(tree_cover_t *cover, lumiv_t list, int kind)
+{
+    if (!lumiv_is_arr(list)) { tree_cover_miss(cover, "value", "while", NULL); return; }
+    LUMIV_FOREACH(entry, list) {
+        lumiv_t state = lumiv_get(entry, LUMIK_STATE);
+        int word = lumiv_is_str(state) ? lumiv_vocab(state) : -1;
+        if (!lumiv_is_obj(entry) || !(value_is(state) || word == LUMIVV_PRESSED || word == LUMIVV_DISABLED || word == LUMIVV_CHECKED)) {
+            tree_cover_miss(cover, "while", "state", NULL);
+            continue;
+        }
+        if (!value_is(state) && cover->hosted && !cover->control) {   /* its control is the host or above it: an object's state */
+            tree_cover_miss(cover, "while", "state", "@host");
+            continue;
+        }
+        LUMIV_FOREACH(member, entry) {
+            int key = lumiv_key(member);
+            if (key == LUMIK_STATE || key == LUMIK_NONE || key == LUMIK_UNKNOWN) continue;
+            if ((key == LUMIK_DURATION || key == LUMIK_TIMING_FUNCTION) && tree_cover_plain(member)) continue;
+            tree_cover_key(cover, member, kind, TC_LOOK, "while");
+        }
+    }
+}
+
+/* Every class a picked name may land on: the document's, each held to the class rows for this kind. */
+/* @cost O(classes x keys x rows) per node; classes = the document's */
+static void tree_cover_picked(tree_cover_t *cover, int kind)
+{
+    LUMIV_FOREACH(style, cover->c->styles)
+        if (lumiv_is_obj(style)) tree_cover_members(cover, style, kind, TC_CLASS, "class");
+}
+
+/* One member of a node, a class or a `while` entry against its row. */
+/* @cost O(rows + keys x rows) per key; as tree_cover_row and the form's own read; bounded: a miss is counted as tree_reason, reasons <= TREE_REASONS */
+static void tree_cover_key(tree_cover_t *cover, lumiv_t member, int kind, int where, const char *what)
+{
+    int key = lumiv_key(member);
+    if (key == LUMIK_NONE || key == LUMIK_UNKNOWN) return;
+    const tree_cover_key_t *row = tree_cover_row(key);
+    const char *name = lumilang_key_name(key);
+    char detail[12];
+    if (!row || !(row->where & where)) { tree_cover_miss(cover, what, name, NULL); return; }
+    if (!(row->kinds & TCK(kind))) {
+        snprintf(detail, sizeof detail, "@%s", TREE_KIND[kind].name);
+        tree_cover_miss(cover, what, name, detail);
+        return;
+    }
+    bool held = true;
+    switch (row->form) {
+    case TV_PLAIN: held = tree_cover_plain(member); break;
+    case TV_SIZE:
+        held = tree_cover_plain(member);
+        if (held && tree_cover_fraction(member)) {
+            tree_cover_miss(cover, "value", name, "=fraction");
+            return;
+        }
+        break;
+    case TV_VALUE: held = tree_cover_value(member); break;
+    case TV_TEXT:
+        if (lumiv_is_obj(member) && lumiv_is_num(lumiv_get(member, LUMIK_MIN)) && lumiv_is_num(lumiv_get(member, LUMIK_MAX))) {
+            tree_cover_miss(cover, "value", name, "=range");
+            return;
+        }
+        if (value_is(member) && value_fades(cover->c, member)) {   /* the objects fade from one picked text to the other */
+            tree_cover_miss(cover, "value", name, "=fades");
+            return;
+        }
+        break;
+    case TV_CHILDREN: held = lumiv_is_arr(member); break;
+    case TV_SCROLL: held = lumiv_is_str(member) && lumiv_vocab(member) == LUMIVV_X && !cover->hosted; break;
+    case TV_CLASS:
+        if (value_is(member)) tree_cover_picked(cover, kind);
+        break;
+    case TV_STYLE:
+        held = lumiv_is_obj(member);
+        if (held) tree_cover_members(cover, member, kind, TC_CLASS, "class");
+        break;
+    case TV_ON:
+        held = lumiv_is_obj(member);
+        if (held) tree_cover_on(cover, member);
+        break;
+    case TV_BIND: held = tree_cover_bind(member); break;
+    case TV_WHILE:
+        if (where == TC_LOOK) held = false;
+        else tree_cover_while(cover, member, kind);
+        break;
+    case TV_SIZES:
+        held = lumiv_is_obj(member) && where != TC_LOOK;
+        if (held) LUMIV_FOREACH(size, member) {
+            if (!lumiv_is_obj(size)) { held = false; break; }
+            LUMIV_FOREACH(patch, size) {
+                const tree_cover_key_t *inner = tree_cover_row(lumiv_key(patch));
+                bool known = lumiv_key(patch) == LUMIK_NONE || lumiv_key(patch) == LUMIK_UNKNOWN;
+                if (!known && !(inner && (inner->where & where) && (inner->kinds & TCK(kind)) && tree_cover_fixed(inner, patch)))
+                    tree_cover_miss(cover, what, "when", ".key");
+            }
+        }
+        break;
+    default: break;
+    }
+    if (!held) tree_cover_miss(cover, "value", name, NULL);
+}
+
+/* The node's own keys and its classes' against the table; its kind, -1 for one the records do not draw. */
+/* @cost O(keys x rows + classes x keys x rows) per node; classes <= 8, the node's names */
+static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
+{
+    ctx_t *c = cover->c;
+    if (lumis_find(c->scopes, node.h, LUMIS_INDEX(node.s))) {
+        tree_cover_miss(cover, "kind", "component", NULL);
+        return -1;
+    }
+    c->fs = LUMIS_INDEX(node.s);
+    c->cls_valid = false;
+    lumiv_t type = lumiv_get(node, LUMIK_TYPE);
+    int kind = lumiv_is_str(type) ? tree_kind(lumiv_vocab(type)) : -1;
+    if (kind < 0) {
+        tree_cover_miss(cover, "kind", lumiv_is_str(type) ? lumilang_value_name(lumiv_vocab(type)) : NULL, NULL);
+        return -1;
+    }
+    bool pressed = kind == TK_BUTTON || kind == TK_SLIDER || lumiv_ok(lumiv_get(node, LUMIK_ON)) || lumiv_ok(lumiv_get(node, LUMIK_BIND));
+    cover->control |= pressed;
+    if (pressed && s_focus) tree_cover_miss(cover, "keys", "stop", NULL);   /* a keypad's focus stops at objects */
+    tree_cover_members(cover, node, kind, TC_NODE, "key");
+    if (kind == TK_LABEL && !lumiv_ok(lumiv_get(node, LUMIK_TEXT))) tree_cover_miss(cover, "value", "text", "=none");   /* the objects' is a line high */
+    if (lumiv_ok(lumiv_get(node, LUMIK_CLASS))) {
+        resolve_node_classes(c, node);
+        bool own = lumiv_ok(lumiv_get(node, LUMIK_STYLE));   /* the node's `style` is the last class and was read as a member */
+        for (int index = 0; index < c->n_cls - (own ? 1 : 0); index++)
+            tree_cover_members(cover, cls_node(c, index), kind, TC_CLASS, "class");
+    }
+    return kind;
+}
+
+/* Whether the subtree at `node` is covered. The counting walk visits every node it can reach and files each node's
+ * reasons; the other stops at the first. */
+/* @cost O(nodes x (keys x rows + classes x keys x rows)) per subtree; as tree_cover_own; depth <= LUMILANG_MAX_DEPTH */
+static bool tree_cover_node(tree_cover_t *cover, lumiv_t node)
+{
+    cover->missed = false;
+    cover->n_found = 0;
+    tree_cover_own(cover, node);
+    bool covered = !cover->missed;
+    if (cover->count) {
+        s_tree_cover.walked++;
+        for (uint8_t seen = 0; seen < cover->n_found; seen++) {
+            if (cover->found[seen] < 0) continue;
+            s_tree_cover.reason[cover->found[seen]].nodes++;
+            if (cover->n_found == 1) s_tree_cover.reason[cover->found[seen]].sole++;
+        }
+    }
+    if (!covered && !cover->count) return false;
+    bool control = cover->control;
+    lumiv_t children = lumiv_get(node, LUMIK_CHILDREN);
+    if (lumiv_is_arr(children)) LUMIV_FOREACH(child, children) {
+        if (!lumiv_is_obj(child)) continue;
+        cover->control = control;
+        if (!tree_cover_node(cover, child)) covered = false;
+        if (!covered && !cover->count) return false;
+    }
+    return covered;
+}
+
+static void tree_cover_reset(void)
+{
+    s_tree_cover.count = s_tree_cover.lost = 0;
+    s_tree_cover.walked = 0;
+}
+
+/* A screen document's count: its reasons from nothing, its top-level keys, then every node. Whether it is covered whole. */
+/* @cost O(nodes x (keys x rows + classes x keys x rows)) per document; as tree_cover_node */
+static bool tree_cover_document(ctx_t *c, lumiv_t doc, lumiv_t root)
+{
+    tree_cover_reset();
+    bool covered = true;
+    LUMIV_FOREACH(member, doc) {
+        int key = lumiv_key(member);
+        bool known = key == LUMIK_NONE || key == LUMIK_UNKNOWN;
+        for (size_t at = 0; !known && at < sizeof TREE_COVER_DOCUMENT / sizeof TREE_COVER_DOCUMENT[0]; at++)
+            known = TREE_COVER_DOCUMENT[at] == key;
+        if (known) continue;
+        tree_reason_once("doc", lumilang_key_name(key));
+        covered = false;
+    }
+    if (!lumiv_ok(P(c, root, LUMIK_WIDTH)) || !lumiv_ok(P(c, root, LUMIK_HEIGHT))) {   /* the objects' root hugs there, a root record fills its object */
+        tree_reason_once("doc", "root-size");
+        covered = false;
+    }
+    tree_cover_t cover = { .c = c, .count = true };
+    uint16_t scope = c->fs;
+    if (!tree_cover_node(&cover, root)) covered = false;
+    c->fs = scope;
+    c->cls_valid = false;
+    return covered;
+}
+
+/* Whether every child of `node` is covered as a record under a host object; nothing counted. */
+/* @cost O(nodes x (keys x rows + classes x keys x rows)) per host; as tree_cover_node; bounded: depth <= LUMILANG_MAX_DEPTH */
+static bool tree_cover_children(ctx_t *c, lumiv_t node)
+{
+    tree_cover_t cover = { .c = c, .hosted = true };
+    uint16_t scope = c->fs;
+    bool covered = true, any = false;
+    LUMIV_FOREACH(child, lumiv_get(node, LUMIK_CHILDREN)) {
+        any = true;
+        cover.control = false;
+        if (!lumiv_is_obj(child) || !tree_cover_node(&cover, child)) { covered = false; break; }
+    }
+    c->fs = scope;
+    c->cls_valid = false;
+    return covered && any;
+}

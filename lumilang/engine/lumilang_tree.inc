@@ -1,7 +1,8 @@
 #pragma once
 /* POC, not for merge: a document drawn from LumiLang's own node records, with no lv_obj per node; the screen is the one
- * object. Layout, paint, hit test, scroll, taps, holds, a bound slider, looks on LumiLang's own clock and, under
- * LUMILANG_TREE_REFR, the dirty areas, bands and flushes are this part's. Kinds: row, col, box, spacer, label, button,
+ * object, or the host object of a record island inside a document the objects build. Layout, paint, hit test, scroll,
+ * taps, holds, a bound slider, looks on LumiLang's own clock and, under LUMILANG_TREE_REFR, the dirty areas, bands and
+ * flushes are this part's. Kinds: row, col, box, spacer, label, button,
  * image, slider. This file: the switches, the constants, the record, the tree's state, what every section shares and
  * the sections in order (lumilang_tree_*.inc; who owns which: research/lv-obj-poc/r3/README.md). A part of lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
@@ -9,17 +10,27 @@
 #endif
 
 #ifndef LUMILANG_TREE
+#ifdef LUMILANG_LVGL_MOCK
+#define LUMILANG_TREE 0   /* the fake LVGL lacks what the refresh, the paint and the looks call: its tests read objects */
+#else
 #define LUMILANG_TREE 1
+#endif
 #endif
 #ifndef LUMILANG_TREE_REFR
 #define LUMILANG_TREE_REFR 1   /* LumiLang owns the refresh of a record screen: its invalid areas, bands and flushes */
+#endif
+
+#ifndef LUMILANG_TREE_MODE
+/* What picks records: 0 nothing; 1 an `id` that begins `tree` (the POC's switch); 2 that, and a document the cover
+ * table covers whole; 3 that, and a covered subtree as an island under its host object. */
+#define LUMILANG_TREE_MODE 3
 #endif
 
 #if LUMILANG_TREE
 #include "lumilang_dump.h"   /* the record dump hook */
 
 #define TREE_NONE 0xFFFFu
-#define TREE_MAX 256u
+#define TREE_MAX 32767u             /* one tree's records, which `press` and `scroller` index in an int16; a build past it is refused, logged and counted */
 #define TREE_INV_MAX 32u            /* LV_INV_BUF_SIZE: the dirty areas kept between two refreshes */
 #define TREE_LOOK_ENTRIES 16u       /* a record's `while` entries, the schema's maxItems, plus its native looks */
 #define TREE_LOOK_SETS 32u
@@ -58,16 +69,16 @@ typedef struct {
 #include "lumilang_tree_looks.inc"      /* its types, which the tree's state holds */
 #undef TREE_LOOKS_TYPES
 
-typedef struct {
+typedef struct tree_s {
     tree_node_t *n;
     uint16_t count, cap;
-    lv_obj_t *root;                    /* the one object: the screen */
+    lv_obj_t *root;                    /* the one object: the screen, or an island's host */
     const lv_font_t *font;             /* the root's text font and colour, which every record inherits */
     lv_color_t color;
     int16_t press, scroller;           /* the record pressed and the scroller a drag moves; -1 none */
     lv_point_t down, last;
     uint32_t down_ms;
-    int16_t theme_gap;                 /* the gap a container states none of: lv_theme_default's pad_column on an object (toy: probed) */
+    int16_t theme_gap;                 /* the gap a container states none of: the theme's, from the look the object path's containers keep */
     bool dragging, held;               /* held: the hold fired on this press */
     tlook_t **look;                    /* the look blocks, by tree_node_t.look - 1 */
     uint16_t n_look, cap_look;
@@ -77,11 +88,22 @@ typedef struct {
     uint16_t n_inv, n_sync;
     bool refr_owned;                   /* LVGL's refresh timer is deleted: this file refreshes the display */
     uint32_t refreshes, bands, px;     /* what the owned refresh drew, for a measurement */
+    /* island: */
+    struct tree_s *next;               /* the trees alive, the newest first */
+    const luminode_doc_t *doc;            /* the document its records read; its entry points wait until that is the one held */
+    lv_obj_t *host;                    /* an island's host, an object the object path built; NULL: a whole document */
+    lv_area_t host_at;                 /* the host's box its records were last laid in */
+    lumilang_icon_t *icons;               /* the icons its images hold, grown as they come */
+    uint16_t n_icons, cap_icons;
+    uint8_t entered;                   /* the entry points running on it; freed meanwhile, it goes when the last leaves */
+    bool dead;
+    bool cut;                          /* an island's label its parent cuts was counted */
 } tree_t;
 
-static tree_t s_tree;
-static lumilang_icon_t s_tree_icons[8];
-static int s_tree_n_icons;
+/* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one. */
+static tree_t s_tree_none = { .press = -1, .scroller = -1 };
+static tree_t *s_tree_now = &s_tree_none;
+#define s_tree (*s_tree_now)
 
 static bool tree_active(void) { return s_tree.n != NULL; }
 
@@ -135,6 +157,7 @@ static uint8_t tree_place(lumiv_t v, uint8_t dflt)
 
 static int32_t tree_clamp(int32_t low, int32_t v, int32_t high) { return v < low ? low : v > high ? high : v; }
 
+#include "lumilang_tree_island_cover.inc"
 #include "lumilang_tree_read.inc"
 #include "lumilang_tree_build.inc"
 #include "lumilang_tree_layout.inc"
@@ -145,11 +168,11 @@ static int32_t tree_clamp(int32_t low, int32_t v, int32_t high) { return v < low
 #include "lumilang_tree_looks.inc"
 #include "lumilang_tree_refresh.inc"    /* the band loop, the flush and the heartbeat */
 #include "lumilang_tree_input.inc"
+#include "lumilang_tree_island.inc"
 #include "lumilang_tree_dump.inc"
 #include "lumilang_tree_document.inc"
 
 #else
-static bool tree_active(void) { return false; }
 static lv_obj_t *tree_or_objects(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t root, bool record)
 {
     (void) c; (void) parent; (void) doc; (void) root; (void) record;
@@ -157,4 +180,16 @@ static lv_obj_t *tree_or_objects(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_
 }
 static void tree_patch(lumiv_t state) { (void) state; }
 static void tree_free(void) {}
+static bool tree_island(ctx_t *c, lv_obj_t *host, lumiv_t node, flow_t flow)
+{
+    (void) c; (void) host; (void) node; (void) flow;
+    return false;
+}
+void lumilang_tree_mode_debug(int mode) { (void) mode; }
+void lumilang_tree_report_debug(FILE *out) { (void) out; }
+bool lumilang_tree_find_debug(const char *id, size_t len, lv_area_t *box)
+{
+    (void) id; (void) len; (void) box;
+    return false;
+}
 #endif

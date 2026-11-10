@@ -380,6 +380,11 @@ static bool s_builds;   /* --builds: say on stderr how many times the screen was
 size_t lumilang_looks_debug(int *nodes, int *moving, uint32_t *frames, uint32_t *visits, int *carried);
 static bool s_looks;    /* --looks: the looks' heap and frame work on stderr */
 static bool s_counters; /* --counters: @@COUNTERS, cost_probe.h's render cost, on stderr */
+void lumilang_tree_mode_debug(int mode);
+void lumilang_tree_report_debug(FILE *out);
+bool lumilang_tree_find_debug(const char *id, size_t len, lv_area_t *box);   /* POC: lumilang_tree_dump.inc */
+static char *s_first_doc;   /* --first DOCUMENT: POC, loaded and drawn on the display before --doc replaces it */
+static bool s_tree_report;   /* --tree MODE: POC, what picks records (0 objects, 1 id, 2 whole, 3 islands), and @@TREE on stderr */
 static bool s_events;   /* --events: @@EVENT, what the document reports, on stderr */
 
 /* @@EVENT <kind> <verb> <from> <value>: a tap's verb, or a change's number in the document's own unit. */
@@ -598,6 +603,10 @@ static bool touch_point(const struct touch *touch, lv_point_t *at)
     }
     lv_obj_t *node = find_id(lv_screen_active(), touch->id, touch->len);
     lv_area_t box;
+    if (!node && lumilang_tree_find_debug(touch->id, touch->len, &box)) {   /* POC: a record has no object to find */
+        *at = (lv_point_t) { (box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2 };
+        return true;
+    }
     if (node) lv_obj_get_coords(node, &box);
     else if (!lumilang_text_run_find(lv_screen_active(), touch->id, touch->len, &box)) return false;   /* a text its parent draws (#3183) */
     *at = (lv_point_t) { (box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2 };
@@ -800,6 +809,7 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
     int64_t now = 0;
     if (s_events) lumilang_on_event(event_print);
     counters_start();
+    if (s_first_doc && lumilang_load(s_first_doc, s_state_json, &rep) == ESP_OK) now = pump_ms(now, 200);   /* POC */
     esp_err_t result = load_document(doc_json, &rep, &now);
     if (result != ESP_OK) {
         fprintf(stderr, "render_harness: lumilang_load: %s\n", esp_err_to_name(result));
@@ -817,6 +827,7 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
     pump_ms(touch_all(press_and_release(now)), s_tick_ms);
     lv_refr_now(s_disp);
     if (s_builds) fprintf(stderr, "@@BUILDS %d\n", lumilang_builds_debug());
+    if (s_tree_report) lumilang_tree_report_debug(stderr);
     if (s_split) split_report();
     if (s_looks) looks_report(frames0, visits0);
     counters_report(rep.nodes);
@@ -1372,6 +1383,8 @@ static int parse_arg_touch(const char *a, int i, int argc, char **argv)
     if (!strcmp(a, "--band") && i + 1 < argc)    { s_partial = true; s_band = atoi(argv[i + 1]) > 0 ? atoi(argv[i + 1]) : 1; return i + 1; }
     if (!strcmp(a, "--looks"))                   { s_looks = true; return i; }
     if (!strcmp(a, "--counters"))                { s_counters = true; return i; }
+    if (!strcmp(a, "--first") && i + 1 < argc)   { FILE *file = fopen(argv[i + 1], "rb"); s_first_doc = file ? slurp_file(file) : NULL; return i + 1; }
+    if (!strcmp(a, "--tree") && i + 1 < argc)    { s_tree_report = true; lumilang_tree_mode_debug(atoi(argv[i + 1])); return i + 1; }
     if (!strcmp(a, "--scale-text"))              { s_scale_text = true; return i; }
     if (!strcmp(a, "--events"))                  { s_events = true; return i; }
     if (!strcmp(a, "--epoch") && i + 1 < argc)   { s_epoch_ms = (uint32_t) strtoul(argv[i + 1], NULL, 0); return i + 1; }

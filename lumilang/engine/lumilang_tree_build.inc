@@ -1,31 +1,20 @@
-/* POC, not for merge. The record path, building: a node's kind (the kind table), picture, bounds, sizes and spacing
- * read into one record, and a subtree's records added. Included by lumilang_tree.inc. */
+/* POC, not for merge. The record path, building: a node's picture, bounds, sizes and spacing read into one record,
+ * and a subtree's records added to the entered tree, which grows as they come; a build a limit turns back is counted
+ * by name (lumilang_tree_island_cover.inc). Included by lumilang_tree.inc. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
 /* ----------------------------------------------------------------------------------------------------- building -- */
 
-static int tree_kind(int t)
-{
-    switch (t) {
-    case LUMIVV_ROW: return TK_ROW;
-    case LUMIVV_COL: return TK_COL;
-    case LUMIVV_BOX: return TK_BOX;
-    case LUMIVV_SPACER: return TK_SPACER;
-    case LUMIVV_LABEL: return TK_LABEL;
-    case LUMIVV_BUTTON: return TK_BUTTON;
-    case LUMIVV_IMAGE: return TK_IMAGE;
-    case LUMIVV_SLIDER: return TK_SLIDER;
-    default: return -1;
-    }
-}
-
 static bool tree_container(const tree_node_t *r) { return r->kind <= TK_SPACER || r->kind == TK_BUTTON; }
 static bool tree_takes_press(const tree_node_t *r) { return (r->flags & (TF_TAP | TF_HOLD)) || r->kind == TK_SLIDER; }
 
-/* @cost O(len) per node; len <= LUMILANG_TEXT_MAX, the source read (image_src) */
-static void tree_image(ctx_t *c, tree_node_t *r, lumiv_t node)
+/* A node's picture, its icon held by the entered tree until the tree goes. False: the build is refused, counted by
+ * name: the cover table chose records and the icon store has no such picture (the objects draw its `alt`), or there is
+ * no memory to hold one more. */
+/* @cost O(len + reasons x len) per node; len <= LUMILANG_TEXT_MAX, the source read (image_src); a refusal counted as tree_refused */
+static bool tree_image(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     char line[LUMILANG_TEXT_MAX];
     const char *s;
@@ -34,17 +23,31 @@ static void tree_image(ctx_t *c, tree_node_t *r, lumiv_t node)
     (void) v;
     lumilang_icon_t held = 0;
     r->pic = s ? image_icon(s, len, &held) : NULL;
-    if (held && s_tree_n_icons < (int) (sizeof s_tree_icons / sizeof s_tree_icons[0])) s_tree_icons[s_tree_n_icons++] = held;
-    else if (held) {   /* no room to hold it: drawn as nothing rather than from a released icon */
+    if (held && s_tree.n_icons == s_tree.cap_icons) {   /* doubled as it fills */
+        uint16_t room = s_tree.cap_icons ? (uint16_t) (s_tree.cap_icons * 2u) : 4;
+        lumilang_icon_t *more = lumilang_realloc(s_tree.icons, sizeof(lumilang_icon_t) * room);
+        if (more) {
+            s_tree.icons = more;
+            s_tree.cap_icons = room;
+        }
+    }
+    if (held && s_tree.n_icons < s_tree.cap_icons) s_tree.icons[s_tree.n_icons++] = held;
+    else if (held) {   /* no room to hold it: never drawn from a released icon */
         icon_release(held);
         r->pic = NULL;
-        LUMILOG(W, 195, "tree POC: more than %d held icons; '%.*s' not drawn", (int) (sizeof s_tree_icons / sizeof s_tree_icons[0]),
-             (int) len, s);
+        LUMILOG(W, 195, "tree POC: more than %d held icons; '%.*s' not drawn", (int) s_tree.cap_icons, (int) len, s);
+        tree_refused("memory");
+        return false;
+    }
+    if (!r->pic && s_tree_strict) {
+        tree_reason_once("value", "src=no-icon");
+        return false;
     }
     lumiv_t tint = P(c, node, LUMIK_TINT);
     r->color = lumiv_ok(tint) ? token_of(tint) : token_by_id(LUMIVV_FG);
     if (r->w_spec == TS_HUG) r->w_spec = (int16_t) LUMILANG_PX(r->pic ? PIC_SIDE(r->pic, w) : IMAGE_SIDE);
     if (r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(r->pic ? PIC_SIDE(r->pic, h) : IMAGE_SIDE);
+    return true;
 }
 
 /* A stated bound on a size, else `dflt`, held to int16. */
@@ -111,12 +114,13 @@ static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
 
 static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node);
 
-/* What a kind reads beyond its box: a text, an icon, a bound value, a tap's or a hold's `set`, its states, its looks. */
+/* What a kind reads beyond its box: a text, an icon, a bound value, a tap's or a hold's `set`, its states, its looks.
+ * False: its picture refused the build. */
 /* @cost O(classes x items x keys) per node; as tlook_collect */
-static void tree_kind_read(ctx_t *c, tree_node_t *r, lumiv_t node)
+static bool tree_kind_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     if (r->kind == TK_LABEL || r->kind == TK_BUTTON) tree_text(c, r, node);
-    if (r->kind == TK_IMAGE) tree_image(c, r, node);
+    if (r->kind == TK_IMAGE && !tree_image(c, r, node)) return false;
     if (r->kind == TK_SLIDER) tree_value(c, r, node);
     lumiv_t on = P(c, node, LUMIK_ON);
     if (lumiv_ok(lumiv_get(lumiv_get(on, LUMIK_TAP), LUMIK_SET))) r->flags |= TF_TAP;
@@ -124,20 +128,30 @@ static void tree_kind_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     tree_states(c, r, node);
     tree_hidden(c, r, node);
     tlook_collect(c, r, node);
+    return true;
 }
 
-/* One record and, depth first, its children's. -1: the document has what this POC does not draw. */
+/* One record and, depth first, its children's. -1: the document has what this POC does not draw, or a limit turned
+ * the build back: more than TREE_MAX records in one tree, no memory for the next, a picture it cannot hold. */
 /* @cost O(nodes x classes x items x keys) per build; nodes <= TREE_MAX, as tree_kind_read */
 static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
 {
     lumiv_t tv = P(c, node, LUMIK_TYPE);
     int kind = lumiv_is_str(tv) ? tree_kind(lumiv_vocab(tv)) : -1;
-    if (kind < 0 || s_tree.count >= TREE_MAX) return -1;
+    if (kind < 0) return -1;
+    if (s_tree.count >= TREE_MAX) {
+        tree_refused("records");
+        return -1;
+    }
     if (s_tree.count == s_tree.cap) {   /* doubled as it fills, so a build holds at most twice its records */
-        tree_node_t *more = lumilang_realloc(s_tree.n, sizeof(tree_node_t) * s_tree.cap * 2u);
-        if (!more) return -1;
+        uint32_t room = LV_MIN(s_tree.cap * 2u, TREE_MAX);
+        tree_node_t *more = lumilang_realloc(s_tree.n, sizeof(tree_node_t) * room);
+        if (!more) {
+            tree_refused("memory");
+            return -1;
+        }
         s_tree.n = more;
-        s_tree.cap = (uint16_t) (s_tree.cap * 2u);
+        s_tree.cap = (uint16_t) room;
     }
     uint16_t at = s_tree.count++;
     tree_node_t *r = &s_tree.n[at];
@@ -154,7 +168,7 @@ static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
     tree_sizes(c, r, node, pkind, parent == TREE_NONE);
     tree_spacing(c, r, node);
     tree_paint(c, r, node);
-    tree_kind_read(c, r, node);
+    if (!tree_kind_read(c, r, node)) return -1;
     if (!tree_container(r) || kind == TK_SPACER) return at;
     uint16_t last = TREE_NONE;
     LUMIV_FOREACH(child, P(c, node, LUMIK_CHILDREN)) {

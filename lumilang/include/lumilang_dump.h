@@ -71,5 +71,17 @@ lv_obj_t *lumilang_text_run_find(lv_obj_t *root, const char *id, size_t length, 
  * the node's text is drawn in, NULL with no text. */
 /* POC (lumilang_tree.inc): the records of a screen drawn without objects, appended after the screen's own row. */
 extern void (*lumilang_dump_records_fn)(FILE *out, int screen, int *count);
+
+/* POC: one record an object draws in place of a child object, as a dump row. `parent` counts the object's record rows
+ * from 0, -1 the object itself; `depth` is its depth under the object, from 1; `grounded`: a record over it paints `ground`. */
+typedef struct {
+    lv_area_t area;
+    const char *type, *id, *text, *scroll;
+    const lv_font_t *font;
+    lv_color_t color, ground;
+    int parent, depth;
+    bool hidden, clickable, enabled, checked, pressed, grounded;
+} lumilang_dump_record_t;
+extern bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dump_record_t *row);
 extern void (*lumilang_dump_extra_fn)(lv_obj_t *widget, lv_obj_t *parent, const lv_area_t *area, const char *text,   // namecheck: ok the hook's name predates #3183; tools/lumilangdump sets it
                                    const lv_font_t *font, FILE *out);

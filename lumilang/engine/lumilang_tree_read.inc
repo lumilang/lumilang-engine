@@ -33,16 +33,19 @@ static void tree_invalidate(const tree_node_t *r, int32_t grow);
 
 /* A text colour down the records that state none of their own (an image keeps its tint); each repainted. */
 /* @cost O(nodes x tracks) per call; nodes = the record's subtree, tracks <= TLP__N; bounded: tree_invalidate reads one record's look block */
-static void tree_tint_children(const tree_node_t *r, lv_color_t color)
+static void tree_tint_below(const tree_node_t *r, lv_color_t color, bool repaint)
 {
-    for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
-        tree_node_t *q = &s_tree.n[k];
-        if ((q->state & TST_OWN_COLOR) || q->kind == TK_IMAGE || lv_color_eq(q->color, color)) continue;
-        q->color = color;
-        if (q->kind == TK_LABEL || q->kind == TK_BUTTON) tree_invalidate(q, 0);
-        tree_tint_children(q, color);
+    for (uint16_t child = r->first; child != TREE_NONE; child = s_tree.n[child].next) {
+        tree_node_t *record = &s_tree.n[child];
+        if ((record->state & TST_OWN_COLOR) || record->kind == TK_IMAGE || lv_color_eq(record->color, color)) continue;
+        record->color = color;
+        if (repaint && (record->kind == TK_LABEL || record->kind == TK_BUTTON)) tree_invalidate(record, 0);
+        tree_tint_below(record, color, repaint);
     }
 }
+
+/* @cost O(nodes x tracks) per call; as tree_tint_below, each text it reaches repainted */
+static void tree_tint_children(const tree_node_t *r, lv_color_t color) { tree_tint_below(r, color, true); }
 
 /* @cost O(classes + nodes x tracks) per read; as tree_key and tree_tint_children; bounded: the subtree walk runs only when the colour moved */
 static bool tree_paint(ctx_t *c, tree_node_t *r, lumiv_t node)
