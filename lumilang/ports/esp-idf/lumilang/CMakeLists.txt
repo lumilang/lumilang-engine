@@ -4,6 +4,27 @@ set(lumilang_dir "${CMAKE_CURRENT_LIST_DIR}/../../..")
 include("${lumilang_dir}/engine/sources.cmake")
 list(TRANSFORM LUMILANG_ENGINE_SRCS PREPEND "${LUMILANG_ENGINE_DIR}/" OUTPUT_VARIABLE lumilang_sources)
 
+# @req UI-96. Whether an image can drive e-paper glass: PANEL_EPAPER 1, every image this repo ships, carries the grey, mono
+# and palette classes; 0, a build for colour glass alone, derives every class as colour and leaves out what only e-paper
+# draws (LUMILANG_EPAPER), the 1-bit faces among it. The shell's PANEL_EPAPER wins over the image class's
+# (plugin/targets.json `defines`); else 1.
+if(DEFINED ENV{PANEL_EPAPER})
+    set(lumilang_epaper "$ENV{PANEL_EPAPER}")
+elseif(DEFINED PANEL_EPAPER)
+    set(lumilang_epaper "${PANEL_EPAPER}")
+else()
+    set(lumilang_epaper 1)
+endif()
+if(NOT lumilang_epaper MATCHES "^[01]$")
+    message(FATAL_ERROR "lumilang: PANEL_EPAPER=${lumilang_epaper} is neither 0 nor 1")
+endif()
+if(NOT lumilang_epaper)
+    if(DEFINED ENV{PANEL_MONO_FACES})
+        message(FATAL_ERROR "lumilang: PANEL_MONO_FACES picks e-paper faces, which PANEL_EPAPER=0 leaves out")
+    endif()
+    list(FILTER lumilang_sources EXCLUDE REGEX "/theme/mono_d_[a-z_0-9]+\\.c$")
+endif()
+
 # MaJerle/lwjson, luminode.c's stream parser, at lumilang/engine/deps/lwjson.json's pin (REG-7).
 include("${lumilang_dir}/../tools/fetchdep.cmake")
 fetchdep("${LUMILANG_ENGINE_DIR}/deps/lwjson.json")
@@ -64,6 +85,11 @@ if(NOT lumilang_shadow MATCHES "^[01]$")
     message(FATAL_ERROR "lumilang: PANEL_SHADOW=${lumilang_shadow} is neither 0 nor 1")
 endif()
 target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_SHADOW=${lumilang_shadow})
+
+target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_EPAPER=${lumilang_epaper})
+if(NOT lumilang_epaper)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE LUMILANG_MONO_FACES=0)   # option T: the Hearth cut, no 1-bit face named
+endif()
 
 # tools/lumilangdump's seams (UI-65), only where plugc passes -DPANEL_DEBUG_DUMP=ON: never a production image.
 if(PANEL_DEBUG_DUMP)
