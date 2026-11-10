@@ -80,3 +80,8 @@ def resolved_paths(docs, into):
         if done.returncode:
             raise SystemExit(f"lumilanglib resolve refused:\n{done.stderr}")
     return [Path(into) / doc.name if doc in uses else doc for doc in docs]
+
+
+if __name__ == "__main__":   # libdoc.py DOC: the text a renderer is handed for DOC (lumilang/examples/render.sh)
+    import sys
+    sys.stdout.write(resolved_text(sys.argv[1]))
