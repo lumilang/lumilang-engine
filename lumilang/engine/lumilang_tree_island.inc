@@ -240,7 +240,8 @@ static void tree_island_cut(void)
     if (s_tree.cut) return;
     for (uint16_t at = 1; at < s_tree.count; at++) {
         const tree_node_t *r = &s_tree.n[at], *parent = &s_tree.n[r->parent];
-        if (r->kind != TK_LABEL || !r->text || (r->flags & TF_HIDDEN) || (parent->flags & (TF_SCROLL_X | TF_SCROLL_Y))) continue;
+        if (r->kind != TK_LABEL || !r->text || (r->flags & TF_HIDDEN) || (parent->flags & (TF_SCROLL_X | TF_SCROLL_Y))
+            || (tree_text_lines(r) != 1 && tree_wraps_at_box(r))) continue;
         if (r->x + r->w <= parent->x + parent->w - parent->pad[1] && tree_text_size(r).x <= r->w) continue;
         s_tree.cut = true;
         tree_reason_once("host", "text-cut");
@@ -275,7 +276,7 @@ static void tree_island_lay(void)
     root->y = (int16_t) s_tree.host_at.y1;
     root->w = (int16_t) lv_area_get_width(&s_tree.host_at);
     root->h = (int16_t) lv_area_get_height(&s_tree.host_at);
-    tree_layout(0);
+    tree_layout_twice(false);
     if (root->w > 0) tree_island_cut();
 }
 

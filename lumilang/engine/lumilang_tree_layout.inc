@@ -662,28 +662,35 @@ static void tree_layout(uint16_t at)
         if (tree_shown(&s_tree.n[k])) tree_layout(k);
 }
 
-/* @cost O(nodes x depth) per layout; as tree_layout and tree_measure */
-static void tree_layout_pass(void)
+/* A document root's box: its own size against the screen (`fill` is the screen), placed where it floats. */
+/* @cost O(nodes x depth) per layout; as tree_measure */
+static void tree_root_size(void)
 {
     tree_node_t *root = &s_tree.n[0];
     int32_t screen_w = lv_display_get_horizontal_resolution(NULL), screen_h = lv_display_get_vertical_resolution(NULL) - s_bar_inset;
     root->x = 0;
     root->y = 0;
-    root->w = (int16_t) tree_measure(0, true, screen_w);    /* the root's own size against the screen; `fill` is the screen */
+    root->w = (int16_t) tree_measure(0, true, screen_w);
     root->h = (int16_t) tree_measure(0, false, screen_h);
     if (tree_floats(root)) tree_at_place(root, &(tree_flow_t) { .cw = screen_w, .ch = screen_h });   /* a root's box is the screen */
-    tree_layout(0);
 }
 
-/* Every box worked out; once more where a wrapped label's width moved, since a height above it was measured from the
- * width before (LVGL lays out again the same way). A width that follows from such a height is not followed further. */
-/* @cost O(nodes x depth) per layout; as tree_layout_pass, twice at most */
-static void tree_layout_all(void)
+/* Every box worked out from the root's (a document's against the screen; an island's root holds its host's box);
+ * once more where a wrapped label's width moved, since a height above it was measured from the width before (LVGL
+ * lays out again the same way). A width that follows from such a height is not followed further. */
+/* @cost O(nodes x depth) per layout; as tree_layout, twice at most */
+static void tree_layout_twice(bool root_against_screen)
 {
     s_tree_wrap_moved = false;
-    tree_layout_pass();
-    if (s_tree_wrap_moved) tree_layout_pass();
+    for (int pass = 0; pass < 2; pass++) {
+        if (root_against_screen) tree_root_size();
+        tree_layout(0);
+        if (!s_tree_wrap_moved) break;
+    }
 }
+
+/* @cost O(nodes x depth) per layout; as tree_layout_twice */
+static void tree_layout_all(void) { tree_layout_twice(true); }
 
 static void tree_area(const tree_node_t *r, lv_area_t *a)
 {

@@ -139,6 +139,26 @@ static void picture_set_offset_y(lv_obj_t *object, int32_t y)
     lv_obj_invalidate(object);
 }
 
+/* lv_image's fit of a `width` x `height` picture in a `box_w` x `box_h` box: a scale per axis (STRETCH), the smaller
+ * (CONTAIN) or the larger (COVER) on both, of LV_SCALE_NONE. The records' pictures fit the same way. */
+static void picture_fit_scales(int32_t box_w, int32_t box_h, int32_t width, int32_t height, lv_image_align_t align,
+                               int32_t *scale_x, int32_t *scale_y)
+{
+    *scale_x = box_w * LV_SCALE_NONE / width;
+    *scale_y = box_h * LV_SCALE_NONE / height;
+    if (align == LV_IMAGE_ALIGN_CONTAIN) *scale_x = *scale_y = LV_MIN(*scale_x, *scale_y);
+    else if (align == LV_IMAGE_ALIGN_COVER) *scale_x = *scale_y = LV_MAX(*scale_x, *scale_y);
+}
+
+/* Where lv_image draws a picture it contains or covers: its unscaled area at the box's corner, scaled about that
+ * corner, moved so its scaled size is centred (lv_image centres both axes by the horizontal scale), then by `offset`. */
+static void picture_fit_area(const lv_area_t *box, int32_t width, int32_t height, int32_t scale, lv_point_t offset, lv_area_t *image_area)
+{
+    lv_area_set(image_area, box->x1, box->y1, box->x1 + width - 1, box->y1 + height - 1);
+    lv_area_move(image_area, (lv_area_get_width(box) - width * scale / LV_SCALE_NONE) / 2 + offset.x,
+                 (lv_area_get_height(box) - height * scale / LV_SCALE_NONE) / 2 + offset.y);
+}
+
 /* A fit's scale from the box and the picture, unturned about the corner. */
 static void picture_fit(lv_obj_t *object)
 {
@@ -148,10 +168,9 @@ static void picture_fit(lv_obj_t *object)
     picture_set_pivot(object, 0, 0);
     if (!image->width || !image->height) return;
     lv_obj_update_layout(object);
-    int32_t scale_x = lv_obj_get_width(object) * LV_SCALE_NONE / image->width;
-    int32_t scale_y = lv_obj_get_height(object) * LV_SCALE_NONE / image->height;
-    if (image->align == LV_IMAGE_ALIGN_CONTAIN) scale_x = scale_y = LV_MIN(scale_x, scale_y);
-    else if (image->align == LV_IMAGE_ALIGN_COVER) scale_x = scale_y = LV_MAX(scale_x, scale_y);
+    int32_t scale_x, scale_y;
+    picture_fit_scales(lv_obj_get_width(object), lv_obj_get_height(object), image->width, image->height, (lv_image_align_t) image->align,
+                       &scale_x, &scale_y);
     picture_scale_to(object, scale_x, scale_y);
 }
 
@@ -226,9 +245,7 @@ static void picture_describe(lv_obj_t *object, lv_layer_t *layer, lv_draw_image_
     if (image->align < _LV_IMAGE_ALIGN_AUTO_TRANSFORM) {
         lv_area_align(&object->coords, &draw->image_area, image->align, image->offset.x, image->offset.y);
     } else if (image->align == LV_IMAGE_ALIGN_CONTAIN || image->align == LV_IMAGE_ALIGN_COVER) {
-        int32_t scale = image->scale_x;   /* lv_image centres both axes by the horizontal scale */
-        lv_area_move(&draw->image_area, (lv_obj_get_width(object) - image->width * scale / LV_SCALE_NONE) / 2 + image->offset.x,
-                     (lv_obj_get_height(object) - image->height * scale / LV_SCALE_NONE) / 2 + image->offset.y);
+        picture_fit_area(&object->coords, image->width, image->height, image->scale_x, image->offset, &draw->image_area);
     }
     *drawn = draw->image_area;
 }

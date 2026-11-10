@@ -149,23 +149,22 @@ static void tree_draw_fill(lv_layer_t *layer, const tree_node_t *r, const lv_are
     lv_draw_rect(layer, &paint, &grown);
 }
 
-/* An image record's picture: centred in its box, scaled about its centre to fit it, in the record's tint. */
+/* An image record's picture, contained in its box as the image object's is (picture_fit(), picture_describe()): scaled
+ * about its corner, its scaled size centred, in the record's tint. */
 static void tree_draw_image(lv_layer_t *layer, const tree_node_t *r, tree_recolor_t rc)
 {
     lv_draw_image_dsc_t image;
-    lv_draw_image_dsc_init(&image);
+    lv_draw_image_dsc_init(&image);   /* the pivot the corner, as picture_fit() sets it */
     image.base.layer = layer;
     image.src = r->pic;
-    int32_t iw = r->pic->header.w, ih = r->pic->header.h;
-    int32_t scale = LV_MIN(r->w * LV_SCALE_NONE / LV_MAX(iw, 1), r->h * LV_SCALE_NONE / LV_MAX(ih, 1));
-    image.scale_x = image.scale_y = scale;
-    image.pivot.x = iw / 2;
-    image.pivot.y = ih / 2;
+    int32_t iw = LV_MAX((int32_t) r->pic->header.w, 1), ih = LV_MAX((int32_t) r->pic->header.h, 1);
+    lv_area_t box;
+    tree_area(r, &box);
+    picture_fit_scales(r->w, r->h, iw, ih, LV_IMAGE_ALIGN_CONTAIN, &image.scale_x, &image.scale_y);
+    picture_fit_area(&box, iw, ih, image.scale_x, (lv_point_t) { 0, 0 }, &image.image_area);
     image.recolor = tree_recolored(r->color, rc);
     image.opa = tlook_fade(r, image.opa);
     image.antialias = PICTURE_ANTIALIAS;
-    lv_area_set(&image.image_area, r->x + (r->w - iw) / 2, r->y + (r->h - ih) / 2, r->x + (r->w - iw) / 2 + iw - 1,
-                r->y + (r->h - ih) / 2 + ih - 1);
     lv_draw_image(layer, &image, &image.image_area);
 }
 
