@@ -2561,7 +2561,6 @@ static void scene_layout_changed(s3_t *scene)
 /* @cost O(scenes) per delete; scenes: those shown; bounded: an s3 flow line frees no point expressions */
 static void s3_free(s3_t *g)
 {
-    if (!g) return;
     if (g->hold) {
         lv_timer_delete(g->hold);
         bd_end(g->obj, true);
