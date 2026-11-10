@@ -147,6 +147,9 @@ static const char *const KEYBOARD_ROWS[KEYBOARD_LANGUAGES][3] = {
     [KEYBOARD_SPANISH] = { "qwertyuiop", "asdfghjkl", "zxcvbnm" },
 };
 
+/* The digit pads' three rows: the compact symbols page, the digits and the number pad. */
+static const char *const KEYBOARD_DIGIT_ROWS[3] = { "123", "456", "789" };
+
 /* Every accented letter a language types, in Latin-1 so the text faces draw each (lumilang_fonts.h). */
 static const char *const KEYBOARD_ACCENT_SET[KEYBOARD_LANGUAGES] = {
     [KEYBOARD_ENGLISH] = "\xc3\xa0\xc3\xa1\xc3\xa2\xc3\xa4\xc3\xa7\xc3\xa8\xc3\xa9\xc3\xaa\xc3\xab\xc3\xad\xc3\xb1\xc3\xb3\xc3\xb6\xc3\xba\xc3\xbc",
@@ -297,11 +300,10 @@ static inline void keyboard_plan_full(keyboard_builder_t *builder, keyboard_page
 static inline void keyboard_plan_compact(keyboard_builder_t *builder, keyboard_page_t page, const keyboard_cycles_t *cycles)
 {
     if (page == KEYBOARD_SYMBOLS || page == KEYBOARD_ACCENTS) {
-        static const char *const DIGITS[3] = { "123", "456", "789" };
         static const keyboard_key_t ENDS[3] = { { "delete", KEY_DELETE, 0, 1, 0 }, { "-_/:;()", KEY_CYCLE, 0, 1, 0 },
                                                 { "enter", KEY_ENTER, 0, 1, 0 } };
         for (int row = 0; row < 3; row++, keyboard_next_row(builder)) {
-            keyboard_put_chars(builder, DIGITS[row], 1, 0, 3, false);
+            keyboard_put_chars(builder, KEYBOARD_DIGIT_ROWS[row], 1, 0, 3, false);
             keyboard_put(builder, ENDS[row]);
         }
         keyboard_put(builder, KEYBOARD_TO_PAGE(KEYBOARD_LETTERS, "ABC", 1));
@@ -324,8 +326,7 @@ static inline void keyboard_plan_compact(keyboard_builder_t *builder, keyboard_p
 
 static inline void keyboard_plan_digits(keyboard_builder_t *builder)
 {
-    static const char *const ROWS[3] = { "123", "456", "789" };
-    for (int row = 0; row < 3; row++, keyboard_next_row(builder)) keyboard_put_chars(builder, ROWS[row], 1, 0, 3, false);
+    for (int row = 0; row < 3; row++, keyboard_next_row(builder)) keyboard_put_chars(builder, KEYBOARD_DIGIT_ROWS[row], 1, 0, 3, false);
     keyboard_put(builder, KEYBOARD_SPECIAL(KEY_DELETE, "delete", 1));
     keyboard_put(builder, (keyboard_key_t) { .text = "0", .action = KEY_TYPE, .span = 1 });
     keyboard_put(builder, KEYBOARD_SPECIAL(KEY_ENTER, "enter", 1));
@@ -334,11 +335,10 @@ static inline void keyboard_plan_digits(keyboard_builder_t *builder)
 /* The number pad (@req UI-107): the digits, delete, the sign and point keys `keys` asks for, a wide 0 and enter. */
 static inline void keyboard_plan_number(keyboard_builder_t *builder, unsigned keys)
 {
-    static const char *const ROWS[3] = { "123", "456", "789" };
     static const keyboard_key_t ENDS[3] = { { "delete", KEY_DELETE, 0, 1, 0 }, { "sign", KEY_SIGN, 0, 1, 0 }, { ".", KEY_TYPE, 0, 1, 0 } };
     static const unsigned WANTS[3] = { 0, KEYBOARD_NUMBER_SIGN, KEYBOARD_NUMBER_POINT };
     for (int row = 0; row < 3; row++, keyboard_next_row(builder)) {
-        keyboard_put_chars(builder, ROWS[row], 1, 0, 3, false);
+        keyboard_put_chars(builder, KEYBOARD_DIGIT_ROWS[row], 1, 0, 3, false);
         if ((keys & WANTS[row]) == WANTS[row]) keyboard_put(builder, ENDS[row]);
     }
     keyboard_put(builder, (keyboard_key_t) { .text = "0", .action = KEY_TYPE, .span = 3 });

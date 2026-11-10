@@ -125,7 +125,7 @@ static const unsigned char STYLE_PAINT_ID[] = {
     LUMIK_STROKE_COLOR, LUMIK_STROKE_WIDTH, LUMIK_FILL_COLOR,
     LUMIK_GRADIENT_SHAPE, LUMIK_GRADIENT_VIA, LUMIK_GRADIENT_VIA_AT, LUMIK_FILL_DITHER, LUMIK_FILL_GRAIN, LUMIK_FILL_SEED, LUMIK_FILL_PATTERN,
     LUMIK_FILL_LEVEL, LUMIK_FILL_PITCH, LUMIK_FILL_ANGLE, LUMIK_FILL_JITTER, LUMIK_FILL_ALPHA, LUMIK_FILL_COUNT, LUMIK_FILL_GLOW, LUMIK_FILL_BLUR,
-    LUMIK_SHADOW_X, LUMIK_SHADOW_Y, LUMIK_SHADOW_BLUR, LUMIK_SHADOW_SPREAD, LUMIK_SHADOW_COLOR, LUMIK_SHADOW_OPACITY,
+    LUMIK_FILL_GLOW_AT, LUMIK_SHADOW_X, LUMIK_SHADOW_Y, LUMIK_SHADOW_BLUR, LUMIK_SHADOW_SPREAD, LUMIK_SHADOW_COLOR, LUMIK_SHADOW_OPACITY,
 };
 #define N_STYLE_PAINT (sizeof(STYLE_PAINT_ID) / sizeof(STYLE_PAINT_ID[0]))
 
@@ -137,7 +137,7 @@ static const unsigned char STYLE_CTX_ID[] = {
 };
 #define N_STYLE_CTX (sizeof(STYLE_CTX_ID) / sizeof(STYLE_CTX_ID[0]))
 
-/* @cost O(ids) per call; ids <= 48, the longest list passed (STYLE_PAINT_ID is 47) */
+/* @cost O(ids) per call; ids <= 48, the longest list passed (STYLE_PAINT_ID is 48) */
 static bool key_in(const unsigned char *ids, size_t n, int key)
 {
     for (size_t i = 0; i < n; i++)
@@ -145,7 +145,7 @@ static bool key_in(const unsigned char *ids, size_t n, int key)
     return false;
 }
 
-/* @cost O(ids) per call; two fixed lists, 47 and 2 ids, as key_in */
+/* @cost O(ids) per call; two fixed lists, 48 and 2 ids, as key_in */
 static bool is_style_paint_key(int key)
 {
     return key_in(STYLE_PAINT_ID, N_STYLE_PAINT, key) || key_in(STYLE_CTX_ID, N_STYLE_CTX, key);

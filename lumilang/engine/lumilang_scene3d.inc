@@ -2235,7 +2235,7 @@ static void s3_fill(s3_t *g, lv_layer_t *layer, const lv_area_t *cc, const s3_it
 #if LUMILANG_TEST_HOOKS
     lumilang_s3_moving_fills += s_rast_whole != RAST_FULL;
 #endif
-    rast_fill(layer, corners, count, col, LV_OPA_COVER, f->snap, NULL);
+    rast_fill(layer, corners, count, col, LV_OPA_COVER, f->snap, NULL, 0);
     s_rast_whole = RAST_FULL;
     lumilang_s3_faces_drawn++;
 }

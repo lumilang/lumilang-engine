@@ -413,14 +413,18 @@ typedef struct {
     bool turned, exact;
 } line_frame_q16_t;
 
-/* @cost O(1) per call; bounded: as line_turn_q27 */
-static line_frame_q16_t line_frame_q16(const line_draw_t *draw, int32_t width, int32_t height)
+/* `frame`'s box once its turn (turned, cos_q27, sin_q27) is read, so the turn is read once. */
+/* @cost O(1) per call */
+static void line_frame_box(line_frame_q16_t *frame, const line_draw_t *draw, int32_t width, int32_t height)
 {
-    line_frame_q16_t frame = { .width = width, .height = height, .scale_x = line_scale(width), .scale_y = line_scale(height),
-                               .centre_x = (int64_t) width << 15, .centre_y = (int64_t) height << 15, .src = line_src(draw),
-                               .exact = width >= 0 && height >= 0 && width <= LINE_PX_EXACT && height <= LINE_PX_EXACT };
-    frame.turned = line_turn_q27(draw, &frame.cos_q27, &frame.sin_q27);
-    return frame;
+    frame->width = width;
+    frame->height = height;
+    frame->scale_x = line_scale(width);
+    frame->scale_y = line_scale(height);
+    frame->centre_x = (int64_t) width << 15;
+    frame->centre_y = (int64_t) height << 15;
+    frame->src = line_src(draw);
+    frame->exact = width >= 0 && height >= 0 && width <= LINE_PX_EXACT && height <= LINE_PX_EXACT;
 }
 
 /* Point `index` in Q16 pixels, turned about the box centre. */
@@ -444,20 +448,21 @@ static int32_t line_round_q16(int64_t value)
 /* @cost O(pts) per patch; pts <= 32; bounded: line_cos_sin()'s reduction is at most 38 doublings */
 static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
 {
-    line_frame_q16_t frame = line_frame_q16(ld, w, h);
+    line_frame_q16_t frame;
+    frame.turned = line_turn_q27(ld, &frame.cos_q27, &frame.sin_q27);
     bool ints = line_ints(ld, !frame.turned, w, h), moved = false;
+    if (!ints) line_frame_box(&frame, ld, w, h);   /* packed and unturned points need none */
     for (int index = 0; index < ld->n; index++) {
-        if (ld->packed && ints) {
+        lv_point_precise_t point;
+        if (ints) {
             uint16_t u = 0, v = 0;
             line_packed_pair(ld, (unsigned) index, &u, &v);
-            lv_point_precise_t point = line_px_point(u, v, w, h);
-            moved |= point.x != ld->pt[index].x || point.y != ld->pt[index].y;
-            ld->pt[index] = point;
-            continue;
+            point = line_px_point(u, v, w, h);
+        } else {
+            int64_t x, y;
+            line_place_q16(ld, &frame, index, &x, &y);
+            point = (lv_point_precise_t) { line_round_q16(x), line_round_q16(y) };
         }
-        int64_t x, y;
-        line_place_q16(ld, &frame, index, &x, &y);
-        lv_point_precise_t point = { line_round_q16(x), line_round_q16(y) };
         moved |= point.x != ld->pt[index].x || point.y != ld->pt[index].y;
         ld->pt[index] = point;
     }

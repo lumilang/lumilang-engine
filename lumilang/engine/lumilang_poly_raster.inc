@@ -972,24 +972,25 @@ static uint8_t rast_edges(rast_row_t *r, rast_edge_t *e, const rast_pt_t *pt, ui
  * carry them under rast_fill_whole()'s: together they were 3.4 KB of the LVGL task's 12 KB below a 3D scene's draw. */
 /* @cost O(rows x (pts + w)) per draw; as rast_rows */
 static __attribute__((noinline)) bool rast_fill_soft(rast_target_t *t, const lv_area_t *box, const rast_pt_t *pt, uint8_t n,
-                                                     uint32_t snap)
+                                                     uint32_t snap, int8_t winding)
 {
-    rast_row_t r = { .lo = t->clip.x1, .hi = t->clip.x2, .cells = t->clip.x2 - t->clip.x1 + 1, .runs = rast_convex(pt, n),
+    rast_row_t row = { .lo = t->clip.x1, .hi = t->clip.x2, .cells = t->clip.x2 - t->clip.x1 + 1, .runs = winding || rast_convex(pt, n),
                      .coarse = s_rast_coarse };
-    if (!rast_scratch(r.hi - r.lo + 1)) return false;
-    r.acc = s_rast_acc;
-    r.open = r.runs && t->clip.x1 == box->x1 && t->clip.x2 == box->x2;
+    if (!rast_scratch(row.hi - row.lo + 1)) return false;
+    row.acc = s_rast_acc;
+    row.open = row.runs && t->clip.x1 == box->x1 && t->clip.x2 == box->x2;
     rast_edge_t e[RAST_MAX_POINTS];
-    int8_t in = rast_inside_sign(pt, n);
-    uint8_t ne = rast_edges(&r, e, pt, n, snap, in, t->clip.y1, t->clip.y2);
-    rast_rows(&r, t, e, ne, in);
+    int8_t in = winding ? winding : rast_inside_sign(pt, n);
+    uint8_t edge_count = rast_edges(&row, e, pt, n, snap, in, t->clip.y1, t->clip.y2);
+    rast_rows(&row, t, e, edge_count, in);
     return true;
 }
 
-/* `pt` (1/256 px) filled in `color`, under `mask` if not NULL; `snap` marks edges a later polygon shares. */
+/* `pt` (1/256 px) filled in `color`, under `mask` if not NULL; `snap` marks edges a later polygon shares; `winding` 0, or
+ * the inside's sign of an outline known to be convex (a stroke's), which spares the fill both tests. */
 /* @cost O(rows x (pts + w)) per draw; rows <= 40 per band, pts <= 32, w <= 800; bounded: an edge row writes only the cells that edge crosses */
 static void rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_color_t color, lv_opa_t opa, uint32_t snap,
-                      rast_clip_t *mask)
+                      rast_clip_t *mask, int8_t winding)
 {
     if (n < 3) return;
     rast_pt_t lo = pt[0], hi = pt[0];
@@ -1005,7 +1006,7 @@ static void rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_colo
     PIXEL_METER_CALL(s_pixel_meter_kind);
     t.pend = &pend;
     if (t.whole) rast_fill_whole(&t, pt, n, snap);
-    else if (!rast_fill_soft(&t, &box, pt, n, snap)) return;   /* out of memory: not drawn */
+    else if (!rast_fill_soft(&t, &box, pt, n, snap, winding)) return;   /* out of memory: not drawn */
     if (!t.bpp) rast_pend_flush(&t);
 }
 
@@ -1078,6 +1079,6 @@ static void rast_stroke(lv_layer_t *layer, lv_point_precise_t a, lv_point_precis
     rast_pt_t p[4 + 2 * 7];
     uint8_t n = outline_q(a.x, a.y, b.x, b.y, width, round, p);
     if (!n) return;
-    rast_fill(layer, p, n, color, opa, 0, mask);
+    rast_fill(layer, p, n, color, opa, 0, mask, -1);   /* convex, and wound so its inside sums negative */
 }
 #endif

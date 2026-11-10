@@ -17,8 +17,8 @@ dither 240x240 f4f807c5
 mono_ramp 240x240 70bd4c15
 mono_lines 240x240 7b173bc5
 mono_grain 240x240 3d57931b
-glow_flat 240x240 b0c4d339
-glow_radial 240x240 fc5a1666
+glow_flat 240x240 4b9c5461
+glow_radial 240x240 c2686512
 blur_lines 240x240 f8c3e697
 blur_rings 240x240 81d4119c
 linear 466x466 a1954fd5
@@ -40,8 +40,8 @@ dither 466x466 762c8dc3
 mono_ramp 466x466 e46dd881
 mono_lines 466x466 a3cbdc09
 mono_grain 466x466 5b76fe61
-glow_flat 466x466 4492d2cd
-glow_radial 466x466 3d93c722
+glow_flat 466x466 b08cb6bd
+glow_radial 466x466 82b0013a
 blur_lines 466x466 f23b65b5
 blur_rings 466x466 9ca54a57
 linear 320x240 da100505
@@ -63,7 +63,7 @@ dither 320x240 0a67f5c5
 mono_ramp 320x240 e503cec5
 mono_lines 320x240 720245c5
 mono_grain 320x240 c3df6e1f
-glow_flat 320x240 2f8e0879
-glow_radial 320x240 60f763b6
+glow_flat 320x240 8603c9e1
+glow_radial 320x240 a51fa5ae
 blur_lines 320x240 92f6433f
 blur_rings 320x240 d2e24760

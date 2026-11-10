@@ -1005,7 +1005,7 @@ HEADER_TYPES = [
     "typedef struct { int32_t bg, s1, s2, s3, outline, muted, fg, accent, acc_c, on_acc_c; } lumilang_ramp_t;",
     "typedef struct { const char *id; int32_t default_hue, tint, accent_c_lo, accent_c_hi;",
     "                 const char *seed; lumilang_ramp_t dark, light; } lumilang_dir_t;",
-    "typedef struct { const char *name; int32_t h, c, L_dark, L_light, L_night; } lumilang_sem_t;",
+    "typedef struct { uint8_t token; int32_t h, c, L_dark, L_light, L_night; } lumilang_sem_t;   /* token: a LUMILANG_TOKEN_* */",
     "",
 ]
 
@@ -1063,8 +1063,13 @@ def _header_semantics():
         if name.startswith("_"):
             continue
         levels = [semantic["c"]] + [semantic["L"][mode] for mode in ("dark", "light", "night")]
-        lines.append('  {"%s", %s},' % (name, ",".join([_hue_text(semantic["h"])] + [_fixed_text(x) for x in levels])))
+        lines.append('  {%s, %s},' % (_token_constant(name), ",".join([_hue_text(semantic["h"])] + [_fixed_text(x) for x in levels])))
     return lines + ["};", "#define LUMILANG_N_SEM (sizeof(LUMILANG_SEM) / sizeof(LUMILANG_SEM[0]))", ""]
+
+
+def _token_constant(token):
+    """A token's index as C names it: `on-accent` is LUMILANG_TOKEN_ON_ACCENT."""
+    return "LUMILANG_TOKEN_" + token.upper().replace("-", "_")
 
 
 def _header_tokens():
@@ -1073,7 +1078,11 @@ def _header_tokens():
              " * is `fg`, which is what an unknown name falls back to. */",
              "static const char *const LUMILANG_TOKENS[] = {"]
             + ['  "%s",' % token for token in DATA["tokens"]]
-            + ["};", "#define LUMILANG_N_TOKENS (sizeof(LUMILANG_TOKENS) / sizeof(LUMILANG_TOKENS[0]))", ""])
+            + ["};", "#define LUMILANG_N_TOKENS (sizeof(LUMILANG_TOKENS) / sizeof(LUMILANG_TOKENS[0]))",
+               "/* Each token's index in LUMILANG_TOKENS: the derivation names a token by these, never by its text. */",
+               "enum {"]
+            + ["  %s," % _token_constant(token) for token in DATA["tokens"]]
+            + ["};", ""])
 
 
 def _header_grey_and_mono():
@@ -1153,7 +1162,7 @@ def header(out=None):
     """
     _chroma_fits()
     lines = [*HEADER_PREAMBLE, *HEADER_TYPES, *_header_directions(), *channel_tables(),
-             *_header_night(), *_header_semantics(), *_header_tokens(), *_header_grey_and_mono(),
+             *_header_night(), *_header_tokens(), *_header_semantics(), *_header_grey_and_mono(),
              *_header_palettes(), *_header_floors(), *_header_walk()]
     text = "\n".join(lines) + "\n"
     if out:

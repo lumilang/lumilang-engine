@@ -38,12 +38,15 @@ enum { PAINT_MARK_NONE, PAINT_MARK_LINES, PAINT_MARK_GRID, PAINT_MARK_STREAKS, P
 #define PAINT_DITHER 1u   /* in `flags`: ordered-dither the ramp into 5-6-5 */
 #define PAINT_INKS 2u     /* in `flags`: the glass has two inks, so every blend is a threshold */
 
+/* A fill's soft light: `fill-glow` 0-100 % (0 off) and `fill-glow-at`, its focus 1-99 % down the box (0 the centre). */
+typedef struct { uint8_t glow, at; } paint_light_t;
+
 typedef struct {
     uint8_t ramp, mark, stops, flags;   /* stops: 1 flat, 2 near and far, 3 with a middle one */
     uint8_t grain, seed, level, pitch;   /* grain 0-20 %, level 1-99 %, pitch 2-64 px */
     uint8_t angle_step, jitter, alpha, count;   /* angle 0-3 (x 45 degrees), jitter 0-100 %, alpha 1-100 %, spokes 2-128 */
     uint8_t via_at;                      /* the middle stop's place, 1-99 % */
-    uint8_t glow;                        /* fill-glow: 0-100 %, 0 off - a radial alpha halo, independent of ramp or mark */
+    paint_light_t light;                 /* a soft light in the box's ellipse, independent of ramp or mark */
     uint8_t blur;                        /* fill-blur: 0-100 %, 0 off - softens a mark's own edge (lines, grid, rings, spokes) */
 } paint_recipe_t;
 
@@ -161,26 +164,30 @@ static void paint_radius_run(const paint_frame_t *frame, int32_t column, int32_t
     }
 }
 
-/* `count` pixels of row `row`'s glow coverage from column `column`, as a fraction of the node's own opacity (0..255):
- * the soft profile (1 - q)^2 of q, the squared distance from the box's centre over the reach's square (half the shorter
- * side) in 1/4096, so it has no cone point and no rim; `glow` percent of it fades out by the reach. The squared distance
- * is stepped along the row exactly. 255 everywhere (a no-op multiplier) when the fill states no glow. */
-/* @cost O(count) per call; count <= 800, one division a pixel inside the reach */
+/* `count` pixels of row `row`'s glow coverage from column `column`, 0..255 of the node's opacity: the soft profile
+ * (1 - q)^2 of q, the squared distance in the ellipse inscribed in the box from its focus (centred across, `at` percent
+ * down; it reaches the box's top above and its bottom below). `glow` percent fades out by the ellipse, the rest fills
+ * the box. Half pixels, q in 1/2^30 stepped by its exact second difference, so any start column gives the same
+ * values. 255 everywhere (a no-op) with no glow. */
+/* @cost O(count) per call; count <= 800, two divisions a row and none a pixel */
 static void paint_glow_row(const paint_frame_t *frame, int32_t column, int32_t row, int32_t count, uint8_t *out)
 {
-    const int32_t glow = frame->recipe->glow;
+    const int32_t glow = frame->recipe->light.glow, height = frame->height;
     if (!glow) {
         memset(out, 255, (size_t) count);
         return;
     }
-    const int32_t shorter = frame->width < frame->height ? frame->width : frame->height, square = shorter * shorter;
-    int32_t across = 2 * column - (frame->width - 1), down = 2 * row - (frame->height - 1);
-    int32_t sum = across * across + down * down;   /* half pixels */
-    for (int32_t index = 0; index < count; index++, sum += 4 * across + 4, across += 2) {
+    const int32_t focus = (2 * height * (frame->recipe->light.at ? frame->recipe->light.at : 50) + 50) / 100;
+    const int32_t down = 2 * row + 1 - focus, across = 2 * column - (frame->width - 1);
+    const uint32_t reach = (uint32_t) (down < 0 ? focus : 2 * height - focus);   /* >= 1: a row lies inside its box */
+    const uint32_t wide = (1u << 30) / ((uint32_t) frame->width * (uint32_t) frame->width);
+    uint32_t distance = (uint32_t) down * (uint32_t) down * ((1u << 30) / (reach * reach)) + (uint32_t) across * (uint32_t) across * wide;
+    uint32_t step = (uint32_t) (4 * across + 4) * wide;   /* to the next column; wraps as the exact difference does */
+    for (int32_t index = 0; index < count; index++, distance += step, step += 8 * wide) {
         int32_t soft = 0;
-        if (sum < square) {   /* inside the reach; past 1024 px on the shorter side q keeps 12 bits less of the square */
-            int32_t u = 4096 - (int32_t) (square <= 1 << 20 ? ((uint32_t) sum << 12) / (uint32_t) square : (uint32_t) sum / (uint32_t) (square >> 12));
-            soft = (u * u + 32768) >> 16;
+        if (distance < 1u << 30) {   /* inside the ellipse */
+            const int32_t inside = 4096 - (int32_t) (distance >> 18);
+            soft = (inside * inside + 32768) >> 16;
             soft = soft > 255 ? 255 : soft;
         }
         out[index] = (uint8_t) (255 - (255 - soft) * glow / 100);

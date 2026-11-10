@@ -62,8 +62,8 @@ sys.path.insert(0, str(HERE))
 import libdoc  # noqa: E402
 
 
-# Style keys the checker's schema takes ahead of the renderer: fill-glow-at is read by the lights change (lumilang-tools #303 charges it first). Drop each as lumilang.c reads it.
-STYLE_PENDING = {"fill-glow-at"}
+# Style keys the checker's schema takes ahead of the renderer. Drop each as lumilang.c reads it.
+STYLE_PENDING = set()
 # Node properties and style keys lumilanglib lowers before a document reaches the panel (lumilang-tools lower.js): a `scale`
 # and a `line`'s `ticks` and `needle` become std library instances, so the renderer never reads them. @req UI-31
 LOWERED = {"scale-mode", "scale-labels", "scale-ticks", "scale-major-every", "from", "to", "ticks", "needle"}

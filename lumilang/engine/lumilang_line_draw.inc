@@ -87,7 +87,7 @@ static void line_fill_abs(lv_layer_t *layer, const lv_point_precise_t *pt, uint8
 {
     rast_pt_t fx[LUMILANG_LINE_MAX_POINTS];
     for (uint8_t i = 0; i < n; i++) fx[i] = (rast_pt_t) { (int32_t) pt[i].x * RAST_PX, (int32_t) pt[i].y * RAST_PX };
-    rast_fill(layer, fx, n, color, opa, snap, clip);
+    rast_fill(layer, fx, n, color, opa, snap, clip, 0);
 }
 
 /* @cost O(rows x (pts + w)) per draw; as line_fill_abs */

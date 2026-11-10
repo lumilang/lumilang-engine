@@ -11,33 +11,33 @@ typedef struct { const char *name; paint_recipe_t recipe; uint16_t stop[3]; uint
 
 #define DITHER PAINT_DITHER
 static const kernel_case_t CASES[] = {
-    /* ramp mark stops flags | grain seed level pitch | angle jitter alpha count | via_at | glow blur */
-    { "linear",   { PAINT_RAMP_LINEAR_Y, 0, 2, DITHER, 0, 0, 25, 6, 1, 0, 100, 16, 50, 0, 0 }, { rgb565(20, 24, 40), 0, rgb565(120, 140, 180) }, 0 },
-    { "linear_bands", { PAINT_RAMP_LINEAR_Y, 0, 2, 0, 0, 0, 25, 6, 1, 0, 100, 16, 50, 0, 0 }, { rgb565(20, 24, 40), 0, rgb565(120, 140, 180) }, 0 },
-    { "linear_x", { PAINT_RAMP_LINEAR_X, 0, 2, DITHER, 0, 0, 25, 6, 1, 0, 100, 16, 50, 0, 0 }, { rgb565(20, 24, 40), 0, rgb565(120, 140, 180) }, 0 },
-    { "radial",   { PAINT_RAMP_RADIAL, 0, 2, DITHER, 0, 0, 25, 6, 1, 0, 100, 16, 50, 0, 0 }, { rgb565(250, 220, 120), 0, rgb565(30, 20, 40) }, 0 },
-    { "conic3",   { PAINT_RAMP_CONIC, 0, 3, DITHER, 0, 0, 25, 6, 1, 0, 100, 16, 30, 0, 0 }, { rgb565(220, 40, 40), rgb565(240, 220, 60), rgb565(40, 60, 220) }, 0 },
-    { "grain",    { PAINT_RAMP_FLAT, 0, 1, 0, 12, 5, 25, 6, 1, 0, 100, 16, 50, 0, 0 }, { rgb565(90, 90, 100), 0, rgb565(90, 90, 100) }, 0 },
-    { "lines",    { PAINT_RAMP_FLAT, PAINT_MARK_LINES, 1, 0, 0, 3, 25, 8, 1, 30, 100, 16, 50, 0, 0 }, { rgb565(40, 40, 50), 0, rgb565(40, 40, 50) }, rgb565(200, 200, 210) },
-    { "lines_h",  { PAINT_RAMP_FLAT, PAINT_MARK_LINES, 1, 0, 0, 0, 40, 5, 0, 0, 50, 16, 50, 0, 0 }, { rgb565(40, 40, 50), 0, rgb565(40, 40, 50) }, rgb565(200, 200, 210) },
-    { "lines_back", { PAINT_RAMP_FLAT, PAINT_MARK_LINES, 1, 0, 0, 3, 25, 8, 3, 0, 100, 16, 50, 0, 0 }, { rgb565(40, 40, 50), 0, rgb565(40, 40, 50) }, rgb565(200, 200, 210) },
-    { "grid",     { PAINT_RAMP_FLAT, PAINT_MARK_GRID, 1, 0, 0, 3, 15, 10, 0, 0, 100, 16, 50, 0, 0 }, { rgb565(40, 40, 50), 0, rgb565(40, 40, 50) }, rgb565(200, 200, 210) },
-    { "streaks",  { PAINT_RAMP_LINEAR_X, PAINT_MARK_STREAKS, 2, DITHER, 0, 9, 60, 2, 0, 0, 100, 16, 50, 0, 0 }, { rgb565(110, 115, 120), 0, rgb565(170, 175, 180) }, rgb565(255, 255, 255) },
-    { "streaks_v", { PAINT_RAMP_LINEAR_Y, PAINT_MARK_STREAKS, 2, DITHER, 0, 9, 60, 1, 2, 0, 100, 16, 50, 0, 0 }, { rgb565(110, 115, 120), 0, rgb565(170, 175, 180) }, rgb565(255, 255, 255) },
-    { "rings",    { PAINT_RAMP_RADIAL, PAINT_MARK_RINGS, 2, DITHER, 0, 4, 20, 7, 0, 20, 60, 16, 50, 0, 0 }, { rgb565(60, 60, 70), 0, rgb565(20, 20, 30) }, rgb565(230, 230, 240) },
-    { "spokes",   { PAINT_RAMP_FLAT, PAINT_MARK_SPOKES, 1, 0, 0, 4, 30, 6, 0, 10, 100, 24, 50, 0, 0 }, { rgb565(30, 30, 40), 0, rgb565(30, 30, 40) }, rgb565(240, 200, 80) },
-    { "dots",     { PAINT_RAMP_FLAT, PAINT_MARK_DOTS, 1, 0, 0, 0, 40, 8, 0, 0, 100, 16, 50, 0, 0 }, { rgb565(30, 60, 50), 0, rgb565(30, 60, 50) }, rgb565(200, 230, 210) },
-    { "dither",   { PAINT_RAMP_FLAT, PAINT_MARK_DITHER, 1, 0, 0, 0, 50, 6, 0, 0, 100, 16, 50, 0, 0 }, { rgb565(20, 20, 20), 0, rgb565(20, 20, 20) }, rgb565(230, 230, 230) },
-    { "mono_ramp", { PAINT_RAMP_LINEAR_X, 0, 2, DITHER | PAINT_INKS, 0, 0, 25, 6, 1, 0, 100, 16, 50, 0, 0 }, { 0x0000, 0, 0xffff }, 0xffff },
-    { "mono_lines", { PAINT_RAMP_FLAT, PAINT_MARK_LINES, 1, PAINT_INKS, 0, 0, 25, 6, 1, 0, 100, 16, 50, 0, 0 }, { 0xffff, 0, 0xffff }, 0x0000 },
-    { "mono_grain", { PAINT_RAMP_FLAT, 0, 1, PAINT_INKS, 10, 2, 25, 6, 1, 0, 100, 16, 50, 0, 0 }, { 0xffff, 0, 0xffff }, 0x0000 },
+    /* ramp mark stops flags | grain seed level pitch | angle jitter alpha count | via_at | light (glow, at) | blur */
+    { "linear",   { PAINT_RAMP_LINEAR_Y, 0, 2, DITHER, 0, 0, 25, 6, 1, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(20, 24, 40), 0, rgb565(120, 140, 180) }, 0 },
+    { "linear_bands", { PAINT_RAMP_LINEAR_Y, 0, 2, 0, 0, 0, 25, 6, 1, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(20, 24, 40), 0, rgb565(120, 140, 180) }, 0 },
+    { "linear_x", { PAINT_RAMP_LINEAR_X, 0, 2, DITHER, 0, 0, 25, 6, 1, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(20, 24, 40), 0, rgb565(120, 140, 180) }, 0 },
+    { "radial",   { PAINT_RAMP_RADIAL, 0, 2, DITHER, 0, 0, 25, 6, 1, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(250, 220, 120), 0, rgb565(30, 20, 40) }, 0 },
+    { "conic3",   { PAINT_RAMP_CONIC, 0, 3, DITHER, 0, 0, 25, 6, 1, 0, 100, 16, 30, { 0, 0 }, 0 }, { rgb565(220, 40, 40), rgb565(240, 220, 60), rgb565(40, 60, 220) }, 0 },
+    { "grain",    { PAINT_RAMP_FLAT, 0, 1, 0, 12, 5, 25, 6, 1, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(90, 90, 100), 0, rgb565(90, 90, 100) }, 0 },
+    { "lines",    { PAINT_RAMP_FLAT, PAINT_MARK_LINES, 1, 0, 0, 3, 25, 8, 1, 30, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(40, 40, 50), 0, rgb565(40, 40, 50) }, rgb565(200, 200, 210) },
+    { "lines_h",  { PAINT_RAMP_FLAT, PAINT_MARK_LINES, 1, 0, 0, 0, 40, 5, 0, 0, 50, 16, 50, { 0, 0 }, 0 }, { rgb565(40, 40, 50), 0, rgb565(40, 40, 50) }, rgb565(200, 200, 210) },
+    { "lines_back", { PAINT_RAMP_FLAT, PAINT_MARK_LINES, 1, 0, 0, 3, 25, 8, 3, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(40, 40, 50), 0, rgb565(40, 40, 50) }, rgb565(200, 200, 210) },
+    { "grid",     { PAINT_RAMP_FLAT, PAINT_MARK_GRID, 1, 0, 0, 3, 15, 10, 0, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(40, 40, 50), 0, rgb565(40, 40, 50) }, rgb565(200, 200, 210) },
+    { "streaks",  { PAINT_RAMP_LINEAR_X, PAINT_MARK_STREAKS, 2, DITHER, 0, 9, 60, 2, 0, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(110, 115, 120), 0, rgb565(170, 175, 180) }, rgb565(255, 255, 255) },
+    { "streaks_v", { PAINT_RAMP_LINEAR_Y, PAINT_MARK_STREAKS, 2, DITHER, 0, 9, 60, 1, 2, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(110, 115, 120), 0, rgb565(170, 175, 180) }, rgb565(255, 255, 255) },
+    { "rings",    { PAINT_RAMP_RADIAL, PAINT_MARK_RINGS, 2, DITHER, 0, 4, 20, 7, 0, 20, 60, 16, 50, { 0, 0 }, 0 }, { rgb565(60, 60, 70), 0, rgb565(20, 20, 30) }, rgb565(230, 230, 240) },
+    { "spokes",   { PAINT_RAMP_FLAT, PAINT_MARK_SPOKES, 1, 0, 0, 4, 30, 6, 0, 10, 100, 24, 50, { 0, 0 }, 0 }, { rgb565(30, 30, 40), 0, rgb565(30, 30, 40) }, rgb565(240, 200, 80) },
+    { "dots",     { PAINT_RAMP_FLAT, PAINT_MARK_DOTS, 1, 0, 0, 0, 40, 8, 0, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(30, 60, 50), 0, rgb565(30, 60, 50) }, rgb565(200, 230, 210) },
+    { "dither",   { PAINT_RAMP_FLAT, PAINT_MARK_DITHER, 1, 0, 0, 0, 50, 6, 0, 0, 100, 16, 50, { 0, 0 }, 0 }, { rgb565(20, 20, 20), 0, rgb565(20, 20, 20) }, rgb565(230, 230, 230) },
+    { "mono_ramp", { PAINT_RAMP_LINEAR_X, 0, 2, DITHER | PAINT_INKS, 0, 0, 25, 6, 1, 0, 100, 16, 50, { 0, 0 }, 0 }, { 0x0000, 0, 0xffff }, 0xffff },
+    { "mono_lines", { PAINT_RAMP_FLAT, PAINT_MARK_LINES, 1, PAINT_INKS, 0, 0, 25, 6, 1, 0, 100, 16, 50, { 0, 0 }, 0 }, { 0xffff, 0, 0xffff }, 0x0000 },
+    { "mono_grain", { PAINT_RAMP_FLAT, 0, 1, PAINT_INKS, 10, 2, 25, 6, 1, 0, 100, 16, 50, { 0, 0 }, 0 }, { 0xffff, 0, 0xffff }, 0x0000 },
     /* fill-glow and fill-blur (UI-134's spike): glow is a radial alpha, read regardless of `recipe`; blur softens
      * lines/grid/rings/spokes' shared edge function. Both default 0, proven a no-op by every case above still
      * hashing unchanged; these four exercise the new code paths themselves. */
-    { "glow_flat", { PAINT_RAMP_FLAT, 0, 1, 0, 0, 0, 25, 6, 1, 0, 100, 16, 50, 60, 0 }, { rgb565(250, 180, 60), 0, rgb565(250, 180, 60) }, 0 },
-    { "glow_radial", { PAINT_RAMP_RADIAL, 0, 2, DITHER, 0, 0, 25, 6, 1, 0, 100, 16, 50, 100, 0 }, { rgb565(250, 220, 120), 0, rgb565(30, 20, 40) }, 0 },
-    { "blur_lines", { PAINT_RAMP_FLAT, PAINT_MARK_LINES, 1, 0, 0, 3, 25, 8, 1, 30, 100, 16, 50, 0, 80 }, { rgb565(40, 40, 50), 0, rgb565(40, 40, 50) }, rgb565(200, 200, 210) },
-    { "blur_rings", { PAINT_RAMP_RADIAL, PAINT_MARK_RINGS, 2, DITHER, 0, 4, 20, 7, 0, 20, 60, 16, 50, 0, 50 }, { rgb565(60, 60, 70), 0, rgb565(20, 20, 30) }, rgb565(230, 230, 240) },
+    { "glow_flat", { PAINT_RAMP_FLAT, 0, 1, 0, 0, 0, 25, 6, 1, 0, 100, 16, 50, { 60, 0 }, 0 }, { rgb565(250, 180, 60), 0, rgb565(250, 180, 60) }, 0 },
+    { "glow_radial", { PAINT_RAMP_RADIAL, 0, 2, DITHER, 0, 0, 25, 6, 1, 0, 100, 16, 50, { 100, 0 }, 0 }, { rgb565(250, 220, 120), 0, rgb565(30, 20, 40) }, 0 },
+    { "blur_lines", { PAINT_RAMP_FLAT, PAINT_MARK_LINES, 1, 0, 0, 3, 25, 8, 1, 30, 100, 16, 50, { 0, 0 }, 80 }, { rgb565(40, 40, 50), 0, rgb565(40, 40, 50) }, rgb565(200, 200, 210) },
+    { "blur_rings", { PAINT_RAMP_RADIAL, PAINT_MARK_RINGS, 2, DITHER, 0, 4, 20, 7, 0, 20, 60, 16, 50, { 0, 0 }, 50 }, { rgb565(60, 60, 70), 0, rgb565(20, 20, 30) }, rgb565(230, 230, 240) },
 };
 static const int SIZES[][2] = { { 240, 240 }, { 466, 466 }, { 320, 240 } };
 
