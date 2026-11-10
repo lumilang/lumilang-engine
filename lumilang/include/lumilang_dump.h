@@ -80,7 +80,9 @@ typedef struct {
     const lv_font_t *font;
     lv_color_t color, ground;
     int parent, depth;
+    int cols, span;   /* a grid's columns, a grid child's span; 0 none */
     bool hidden, clickable, enabled, checked, pressed, grounded;
+    bool drag;        /* a drag's record: its finger is the drag's, and a gesture strip keeps away from it */
 } lumilang_dump_record_t;
 extern bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dump_record_t *row);
 extern void (*lumilang_dump_extra_fn)(lv_obj_t *widget, lv_obj_t *parent, const lv_area_t *area, const char *text,   // namecheck: ok the hook's name predates #3183; tools/lumilangdump sets it

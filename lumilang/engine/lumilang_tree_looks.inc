@@ -250,7 +250,8 @@ static int32_t tlook_opa_under(const tree_node_t *r)
 /* @cost O(depth x tracks) per call; as tlook_opa_under; bounded: no walk on a tree where no record states or looks an opacity */
 static lv_opa_t tlook_fade(const tree_node_t *r, lv_opa_t opa)
 {
-    if (!s_tree.fades) return opa;
+    if (s_tree.host_opa < LV_OPA_MAX) opa = s_tree.host_opa <= LV_OPA_MIN ? LV_OPA_TRANSP : (lv_opa_t) LV_OPA_MIX2(opa, s_tree.host_opa);   /* island: the host's */
+    if (!s_tree.fades || opa <= LV_OPA_MIN) return opa;
     int32_t all = tlook_opa_under(r);
     if (all <= LV_OPA_MIN) return LV_OPA_TRANSP;
     return all < LV_OPA_MAX ? (lv_opa_t) LV_OPA_MIX2(opa, all) : opa;

@@ -88,7 +88,11 @@ static void tree_dump_fields(int at, int skipped, lumilang_dump_record_t *row)
     row->color = r->kind != TK_IMAGE ? r->color : r->parent == TREE_NONE ? s_tree.color : s_tree.n[r->parent].color;   /* an image's is the text colour around it, its tint apart */
     row->parent = r->parent == TREE_NONE || (skipped && r->parent == 0) ? -1 : tree_dump_rows(skipped, r->parent);
     row->hidden = !tree_shown(r);
-    row->clickable = tree_takes_press(r);
+    row->drag = (r->press_kind & TIN_DRAG) != 0;   /* input: the objects mark a drag's node clickable, a drag and a gesture's exclusion */
+    row->clickable = tree_takes_press(r) || row->drag;
+    const tree_lay_t *lay = tree_lay(r);   /* layout: a grid's columns, a grid child's span */
+    row->cols = lay ? lay->columns : 0;
+    row->span = lay && r->parent != TREE_NONE && tree_grid(&s_tree.n[r->parent]) ? lay->cell & 15 : 0;
     row->enabled = !(r->state & TST_DISABLED);
     row->checked = (r->state & TST_CHECKED) != 0;
     row->pressed = (r->state & TST_PRESSED) != 0;
@@ -106,7 +110,10 @@ static void tree_dump_ground(const tree_node_t *r, int skipped, lumilang_dump_re
             row->ground = s_tree.n[up].bg;
         }
     }
-    if (r->bg_opa >= LV_OPA_80 && r->kind != TK_LABEL) {   /* a record that paints is its own ground, as an object is */
+    if (r->kind == TK_BAR) {   /* kinds: a bar's ground is its track, as tree_draw_reading paints it */
+        row->grounded = true;
+        row->ground = r->bg_opa > LV_OPA_MIN ? r->bg : token_by_id(LUMIVV_SURFACE_3);
+    } else if (r->bg_opa >= LV_OPA_80 && r->kind != TK_LABEL) {   /* a record that paints is its own ground, as an object is */
         row->grounded = true;
         row->ground = r->bg;
     }

@@ -355,9 +355,11 @@ bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dump_recor
 /* POC: a record's fields, as dump_node_body() writes the object the record stands for, and `record` to tell them apart. */
 static void dump_record_body(lv_obj_t *host, const lumilang_dump_record_t *row, bool in_template, FILE *out)
 {
-    node_fields_t fields = { .area = &row->area, .type = row->type, .scroll = row->scroll, .snap = "", .gesture = "", .enabled = row->enabled,
+    char grid[24];
+    snprintf(grid, sizeof grid, ",\"cols\":%d,\"span\":%d", row->cols, row->span);
+    node_fields_t fields = { .area = &row->area, .type = row->type, .scroll = row->scroll, .snap = "", .gesture = row->drag ? "exclude" : "", .enabled = row->enabled,
                         .hidden = row->hidden, .clickable = row->clickable, .font = lumilang_font_role(row->font), .foreground = row->color,
-                        .ground = row->ground, .ground_far = row->ground, .grid = in_template ? "" : ",\"cols\":0,\"span\":0",
+                        .ground = row->ground, .ground_far = row->ground, .grid = in_template ? "" : grid, .drag = row->drag,
                         .live = in_template ? "" : row->pressed && row->checked ? ",\"state\":[\"pressed\",\"checked\"]"
                                 : row->pressed ? ",\"state\":[\"pressed\"]" : row->checked ? ",\"state\":[\"checked\"]" : ",\"state\":[]",
                         .position = "" };

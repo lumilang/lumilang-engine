@@ -93,7 +93,7 @@ static const struct { uint16_t type; const char *name, *dumped; } TREE_KIND[] = 
     [TK_SHAPES] = { LUMIVV_SHAPES, "shapes", "obj" }, [TK_BAR] = { LUMIVV_BAR, "bar", "bar" },
 };
 
-/* @cost O(kinds) per node; kinds <= 8 */
+/* @cost O(kinds) per node; kinds <= 10 */
 static int tree_kind(int type)
 {
     for (size_t kind = 0; kind < sizeof TREE_KIND / sizeof TREE_KIND[0]; kind++)
@@ -103,7 +103,9 @@ static int tree_kind(int type)
 
 enum { TC_NODE = 1, TC_CLASS = 2, TC_LOOK = 4 };   /* where a key is covered: on a node, in a class, in a `while` entry */
 #define TCK(kind) (1u << (kind))
-#define TCK_ALL 0xFFu
+#define TCK_DRAWN 0xFFu   /* round 2's kinds: box, row, col, spacer, label, button, image, slider */
+#define TCK_ALL (TCK_DRAWN | TCK(TK_SHAPES) | TCK(TK_BAR))
+#define TCK_VALUED (TCK(TK_BAR) | TCK(TK_SLIDER))
 #define TCK_FLOW (TCK(TK_ROW) | TCK(TK_COL))
 #define TCK_BOXES (TCK_FLOW | TCK(TK_BOX))
 #define TCK_HOSTS (TCK_BOXES | TCK(TK_BUTTON))
@@ -124,47 +126,78 @@ enum {
     TV_BIND,       /* a state key with whole `min`, `max` and `step` */
     TV_WHILE,      /* entries on pressed, disabled, checked or a value, each key a TC_LOOK row */
     TV_SIZES,      /* `when`: per size class, keys of this table in a plain form */
+    TV_AT,         /* layout: a place, not eased (an eased `at` jumps on records) */
+    TV_ALONG,      /* input: a scroll along the flow, a row's `x`, a col's or a box's `y`, and not under a host object */
 };
 
-typedef struct { uint16_t key; uint8_t where, kinds, form; } tree_cover_key_t;
+typedef struct { uint16_t key; uint16_t kinds; uint8_t where, form; } tree_cover_key_t;
 
 /* One row per key the record path reads as the object path does. A key with no row, or on a kind its row does not
  * name, keeps its subtree on objects under a counted reason. */
 static const tree_cover_key_t TREE_COVER[] = {
-    { LUMIK_TYPE, TC_NODE, TCK_ALL, TV_ANY },
-    { LUMIK_ID, TC_NODE, TCK_ALL, TV_PLAIN },
-    { LUMIK_CHILDREN, TC_NODE, TCK_HOSTS, TV_CHILDREN },
-    { LUMIK_WIDTH, TC_NODE | TC_CLASS, TCK_ALL, TV_SIZE },
-    { LUMIK_HEIGHT, TC_NODE | TC_CLASS, TCK_ALL, TV_SIZE },
-    { LUMIK_MIN_WIDTH, TC_NODE | TC_CLASS, TCK_ALL, TV_PLAIN },
-    { LUMIK_MIN_HEIGHT, TC_NODE | TC_CLASS, TCK_ALL, TV_PLAIN },
-    { LUMIK_MAX_WIDTH, TC_NODE | TC_CLASS, TCK_ALL, TV_PLAIN },
-    { LUMIK_MAX_HEIGHT, TC_NODE | TC_CLASS, TCK_ALL, TV_PLAIN },
-    { LUMIK_GROW, TC_NODE | TC_CLASS, TCK_ALL & ~TCK_HOSTS, TV_PLAIN },   /* a grown container lays its children in its width before the grow */
-    { LUMIK_WRAP, TC_NODE, TCK_FLOW, TV_PLAIN },
-    { LUMIK_PADDING, TC_NODE | TC_CLASS, TCK_HOSTS, TV_PLAIN },
-    { LUMIK_GAP, TC_NODE | TC_CLASS, TCK_BOXES, TV_PLAIN },
-    { LUMIK_JUSTIFY, TC_NODE, TCK_FLOW, TV_PLAIN },
-    { LUMIK_ALIGN, TC_NODE, TCK_FLOW, TV_PLAIN },
-    { LUMIK_SCROLL, TC_NODE, TCK_FLOW, TV_SCROLL },
-    { LUMIK_CLASS, TC_NODE, TCK_ALL, TV_CLASS },
-    { LUMIK_STYLE, TC_NODE, TCK_ALL, TV_STYLE },
-    { LUMIK_WHEN, TC_NODE | TC_CLASS, TCK_ALL, TV_SIZES },
-    { LUMIK_TEXT, TC_NODE, TCK_TEXT, TV_TEXT },
-    { LUMIK_SRC, TC_NODE, TCK(TK_IMAGE), TV_PLAIN },
-    { LUMIK_ALT, TC_NODE, TCK(TK_IMAGE), TV_PLAIN },
-    { LUMIK_TINT, TC_NODE, TCK(TK_IMAGE), TV_PLAIN },
-    { LUMIK_BIND, TC_NODE, TCK(TK_SLIDER), TV_BIND },
-    { LUMIK_ON, TC_NODE, TCK_ALL, TV_ON },
-    { LUMIK_WHILE, TC_NODE | TC_CLASS, TCK_ALL, TV_WHILE },
-    { LUMIK_DISABLED, TC_NODE, TCK_ALL, TV_ANY },
-    { LUMIK_CHECKED, TC_NODE, TCK_ALL, TV_ANY },
-    { LUMIK_HIDDEN, TC_NODE, TCK_ALL, TV_ANY },
-    { LUMIK_BACKGROUND_COLOR, TC_NODE | TC_CLASS | TC_LOOK, TCK_FILLED, TV_VALUE },
-    { LUMIK_BORDER_RADIUS, TC_NODE | TC_CLASS | TC_LOOK, TCK_FILLED, TV_PLAIN },
-    { LUMIK_COLOR, TC_NODE | TC_CLASS | TC_LOOK, TCK_ALL & ~TCK(TK_IMAGE), TV_VALUE },
-    { LUMIK_FONT, TC_NODE | TC_CLASS, TCK_ALL, TV_PLAIN },
-    { LUMIK_BACKGROUND_OPACITY, TC_LOOK, TCK_FILLED, TV_PLAIN },
+    { LUMIK_TYPE, TCK_ALL, TC_NODE, TV_ANY },
+    { LUMIK_ID, TCK_ALL, TC_NODE, TV_PLAIN },
+    { LUMIK_CHILDREN, TCK_HOSTS | TCK(TK_SHAPES), TC_NODE, TV_CHILDREN },
+    { LUMIK_WIDTH, TCK_ALL, TC_NODE | TC_CLASS, TV_SIZE },
+    { LUMIK_HEIGHT, TCK_ALL, TC_NODE | TC_CLASS, TV_SIZE },
+    { LUMIK_MIN_WIDTH, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_MIN_HEIGHT, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_MAX_WIDTH, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_MAX_HEIGHT, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_GROW, TCK_ALL & ~TCK_HOSTS, TC_NODE | TC_CLASS, TV_PLAIN },   /* a grown container lays its children in its width before the grow */
+    { LUMIK_WRAP, TCK_FLOW, TC_NODE, TV_PLAIN },
+    { LUMIK_PADDING, TCK_HOSTS, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_GAP, TCK_BOXES, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_JUSTIFY, TCK_FLOW, TC_NODE, TV_PLAIN },
+    { LUMIK_ALIGN, TCK_FLOW, TC_NODE, TV_PLAIN },
+    { LUMIK_SCROLL, TCK_BOXES, TC_NODE, TV_ALONG },
+    { LUMIK_CLASS, TCK_ALL, TC_NODE, TV_CLASS },
+    { LUMIK_STYLE, TCK_ALL, TC_NODE, TV_STYLE },
+    { LUMIK_WHEN, TCK_ALL, TC_NODE | TC_CLASS, TV_SIZES },
+    { LUMIK_TEXT, TCK_TEXT, TC_NODE, TV_TEXT },
+    { LUMIK_SRC, TCK(TK_IMAGE), TC_NODE, TV_PLAIN },
+    { LUMIK_ALT, TCK(TK_IMAGE), TC_NODE, TV_PLAIN },
+    { LUMIK_TINT, TCK(TK_IMAGE), TC_NODE | TC_LOOK, TV_PLAIN },
+    { LUMIK_BIND, TCK(TK_SLIDER), TC_NODE, TV_BIND },
+    { LUMIK_ON, TCK_DRAWN, TC_NODE, TV_ON },
+    { LUMIK_WHILE, TCK_DRAWN, TC_NODE | TC_CLASS, TV_WHILE },
+    { LUMIK_DISABLED, TCK_DRAWN, TC_NODE, TV_ANY },
+    { LUMIK_CHECKED, TCK_DRAWN, TC_NODE, TV_ANY },
+    { LUMIK_HIDDEN, TCK_ALL, TC_NODE, TV_ANY },
+    { LUMIK_BACKGROUND_COLOR, TCK_FILLED | TCK_VALUED, TC_NODE | TC_CLASS | TC_LOOK, TV_VALUE },
+    { LUMIK_BORDER_RADIUS, TCK_FILLED | TCK_VALUED, TC_NODE | TC_CLASS | TC_LOOK, TV_PLAIN },
+    { LUMIK_COLOR, TCK_DRAWN & ~TCK(TK_IMAGE), TC_NODE | TC_CLASS | TC_LOOK, TV_VALUE },
+    { LUMIK_FONT, TCK_DRAWN, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_BACKGROUND_OPACITY, TCK_FILLED, TC_LOOK, TV_PLAIN },
+    /* kinds: a bar's value, a bar's and a slider's fill */
+    { LUMIK_VALUE, TCK(TK_BAR), TC_NODE, TV_ANY },
+    { LUMIK_GRADIENT_TO, TCK_VALUED, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_GRADIENT_DIRECTION, TCK_VALUED, TC_NODE | TC_CLASS, TV_PLAIN },
+    /* layout */
+    { LUMIK_AT, TCK_ALL, TC_NODE | TC_CLASS, TV_AT },
+    { LUMIK_COLUMNS, TCK_BOXES, TC_NODE | TC_CLASS, TV_ANY },
+    { LUMIK_SPAN, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_RESERVE, TCK(TK_LABEL), TC_NODE | TC_CLASS, TV_ANY },
+    { LUMIK_TEXT_ALIGN, TCK_TEXT, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_MAX_LINES, TCK_TEXT, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_TEXT_OVERFLOW, TCK_TEXT, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_MARGIN, TCK_ALL, TC_NODE | TC_CLASS, TV_ANY },
+    { LUMIK_MARGIN_TOP, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_MARGIN_RIGHT, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_MARGIN_BOTTOM, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_MARGIN_LEFT, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
+    /* looks */
+    { LUMIK_OPACITY, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE), TC_NODE | TC_CLASS | TC_LOOK, TV_VALUE },
+    { LUMIK_REPEAT, TCK_BOXES | TCK_TEXT, TC_LOOK, TV_ANY },
+    { LUMIK_ALTERNATE, TCK_BOXES | TCK_TEXT, TC_LOOK, TV_ANY },
+    { LUMIK_FROM, TCK_BOXES | TCK_TEXT, TC_LOOK, TV_ANY },
+    { LUMIK_DURATION, TCK_BOXES | TCK_TEXT, TC_LOOK, TV_ANY },
+    { LUMIK_TIMING_FUNCTION, TCK_BOXES | TCK_TEXT, TC_LOOK, TV_ANY },
+    { LUMIK_TRANSITION_PROPERTY, TCK_BOXES | TCK_TEXT, TC_NODE | TC_CLASS | TC_LOOK, TV_ANY },
+    /* input */
+    { LUMIK_HIT, TCK_DRAWN, TC_NODE, TV_ANY },
+    { LUMIK_DRAG, TCK_BOXES, TC_NODE, TV_ANY },
+    { LUMIK_SCROLL_SNAP, TCK_BOXES, TC_NODE | TC_CLASS, TV_PLAIN },
 };
 
 /* The top-level keys a document may carry and still be drawn from records whole; a `_` key and an unknown one are no
@@ -179,6 +212,7 @@ typedef struct {
     bool hosted;        /* under a host object: what only a whole document covers is refused */
     bool control;       /* the node being read takes a press, or a record above it would */
     bool missed;        /* the node being read has a reason */
+    int8_t kind;        /* the node being read's TK_* */
     int8_t found[6];    /* the reasons of the node being read, each once */
     uint8_t n_found;
 } tree_cover_t;
@@ -216,6 +250,7 @@ static bool tree_cover_fixed(const tree_cover_key_t *row, lumiv_t value)
 }
 
 static void tree_cover_key(tree_cover_t *cover, lumiv_t member, int kind, int where, const char *what);
+static lumiv_t tree_instance(const ctx_t *c, lumiv_t node);
 
 /* @cost O(keys x rows) per object; as tree_cover_key over its members */
 static void tree_cover_members(tree_cover_t *cover, lumiv_t object, int kind, int where, const char *what)
@@ -265,7 +300,8 @@ static bool tree_cover_state(tree_cover_t *cover, lumiv_t entry)
 {
     lumiv_t state = lumiv_get(entry, LUMIK_STATE);
     int word = lumiv_is_str(state) ? lumiv_vocab(state) : -1;
-    if (!lumiv_is_obj(entry) || !(value_is(state) || word == LUMIVV_PRESSED || word == LUMIVV_DISABLED || word == LUMIVV_CHECKED)) {
+    bool kept = word == LUMIVV_PRESSED || word == LUMIVV_DISABLED || word == LUMIVV_CHECKED || word == LUMIVV_DRAGGING || word == LUMIVV_FOCUSED || word == LUMIVV_EDITED;
+    if (!lumiv_is_obj(entry) || !(value_is(state) || kept)) {
         tree_cover_miss(cover, "while", "state", NULL);
         return false;
     }
@@ -315,7 +351,7 @@ static bool tree_cover_text(tree_cover_t *cover, lumiv_t member, const char *nam
 {
     if (lumiv_is_obj(member) && lumiv_is_num(lumiv_get(member, LUMIK_MIN)) && lumiv_is_num(lumiv_get(member, LUMIK_MAX)))
         tree_cover_miss(cover, "value", name, "=range");
-    else if (value_is(member) && value_fades(cover->c, member))   /* the objects fade from one picked text to the other */
+    else if (cover->kind != TK_LABEL && value_is(member) && value_fades(cover->c, member))   /* a button's caption fades on objects only; a label's on both (looks) */
         tree_cover_miss(cover, "value", name, "=fades");
     return true;
 }
@@ -336,6 +372,15 @@ static bool tree_cover_sizes(tree_cover_t *cover, lumiv_t member, int kind, int 
         }
     }
     return true;
+}
+
+/* layout: a value with an `ease`, or a list holding one; records place it where it ends. */
+/* @cost O(items) per key; items <= 4, an `at`'s */
+static bool tree_cover_eased(lumiv_t value)
+{
+    if (lumiv_ok(value) && lumiv_eased(value)) return true;
+    if (lumiv_is_arr(value)) LUMIV_FOREACH(item, value) if (lumiv_ok(item) && lumiv_eased(item)) return true;
+    return false;
 }
 
 /* A form that holds keys of its own, each read against the table in its turn. False: the value is not of that form. */
@@ -372,6 +417,8 @@ static bool tree_cover_form(tree_cover_t *cover, const tree_cover_key_t *row, lu
     case TV_TEXT: return tree_cover_text(cover, member, name);
     case TV_CHILDREN: return lumiv_is_arr(member);
     case TV_SCROLL: return lumiv_is_str(member) && lumiv_vocab(member) == LUMIVV_X && !cover->hosted;
+    case TV_ALONG: return lumiv_is_str(member) && lumiv_vocab(member) == (kind == TK_ROW ? LUMIVV_X : LUMIVV_Y) && !cover->hosted;
+    case TV_AT: return !tree_cover_eased(member);
     case TV_BIND: return tree_cover_bind(member);
     default: return tree_cover_nested(cover, row, member, kind, where, what);
     }
@@ -395,15 +442,28 @@ static void tree_cover_key(tree_cover_t *cover, lumiv_t member, int kind, int wh
     if (!tree_cover_form(cover, row, member, kind, where, what)) tree_cover_miss(cover, "value", name, NULL);
 }
 
+/* kinds: a shapes group: lumilang_shapes.inc builds, lays out and draws it whole from its own keys, so a key without a
+ * row is the group's; a camera scene is not hosted, and a key with a row is held to it. */
+/* @cost O(keys x rows) per group; as tree_cover_key */
+static int tree_cover_group(tree_cover_t *cover, lumiv_t node)
+{
+    if (lumiv_ok(lumiv_get_out(node, LUMIK_CAMERA))) {
+        tree_cover_miss(cover, "kind", "scene3d", NULL);
+        return TK_SHAPES;
+    }
+    LUMIV_FOREACH(member, node) {
+        int key = lumiv_key(member);
+        if (key != LUMIK_NONE && key != LUMIK_UNKNOWN && tree_cover_row(key)) tree_cover_key(cover, member, TK_SHAPES, TC_NODE, "key");
+    }
+    return TK_SHAPES;
+}
+
 /* The node's own keys and its classes' against the table; its kind, -1 for one the records do not draw. */
 /* @cost O(keys x rows + classes x keys x rows) per node; classes <= 8, the node's names */
 static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
 {
     ctx_t *c = cover->c;
-    if (lumis_find(c->scopes, node.h, LUMIS_INDEX(node.s))) {
-        tree_cover_miss(cover, "kind", "component", NULL);
-        return -1;
-    }
+    node = tree_instance(c, node);   /* kinds: an instance is its definition's root, in its scope, as the records build it */
     c->fs = LUMIS_INDEX(node.s);
     c->cls_valid = false;
     lumiv_t type = lumiv_get(node, LUMIK_TYPE);
@@ -412,6 +472,8 @@ static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
         tree_cover_miss(cover, "kind", lumiv_is_str(type) ? lumilang_value_name(lumiv_vocab(type)) : NULL, NULL);
         return -1;
     }
+    cover->kind = (int8_t) kind;
+    if (kind == TK_SHAPES) return tree_cover_group(cover, node);
     bool pressed = kind == TK_BUTTON || kind == TK_SLIDER || lumiv_ok(lumiv_get(node, LUMIK_ON)) || lumiv_ok(lumiv_get(node, LUMIK_BIND));
     cover->control |= pressed;
     if (pressed && s_focus) tree_cover_miss(cover, "keys", "stop", NULL);   /* a keypad's focus stops at objects */
@@ -433,7 +495,7 @@ static bool tree_cover_node(tree_cover_t *cover, lumiv_t node)
 {
     cover->missed = false;
     cover->n_found = 0;
-    tree_cover_own(cover, node);
+    int kind = tree_cover_own(cover, node);
     bool covered = !cover->missed;
     if (cover->count) {
         s_tree_cover.walked++;
@@ -445,7 +507,7 @@ static bool tree_cover_node(tree_cover_t *cover, lumiv_t node)
     }
     if (!covered && !cover->count) return false;
     bool control = cover->control;
-    lumiv_t children = lumiv_get(node, LUMIK_CHILDREN);
+    lumiv_t children = kind == TK_SHAPES ? lumiv_none() : lumiv_get(tree_instance(cover->c, node), LUMIK_CHILDREN);   /* a group's children are its shapes */
     if (lumiv_is_arr(children)) LUMIV_FOREACH(child, children) {
         if (!lumiv_is_obj(child)) continue;
         cover->control = control;

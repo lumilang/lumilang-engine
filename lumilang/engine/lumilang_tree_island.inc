@@ -20,6 +20,7 @@ static tree_t *tree_new(const luminode_doc_t *doc, lv_obj_t *root, lv_obj_t *hos
     if (!tree) return NULL;
     memset(tree, 0, sizeof *tree);
     tree->press = tree->scroller = -1;
+    tree->host_opa = LV_OPA_COVER;
     tree->doc = doc;
     tree->root = root;
     tree->host = host;
@@ -331,6 +332,7 @@ static void tree_host_shown(lv_event_t *e, lv_event_code_t code, lv_obj_t *host)
 {
     if (code == LV_EVENT_DRAW_MAIN_END) {
         tree_island_sync();
+        s_tree.host_opa = lv_obj_get_style_opa_recursive(host, LV_PART_MAIN);   /* a host opacity fades its records as its own draws */
         tree_island_tint(host, false);
         lv_layer_t *layer = lv_event_get_layer(e);
         lv_area_t clip;

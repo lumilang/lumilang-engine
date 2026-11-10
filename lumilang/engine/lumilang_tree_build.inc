@@ -122,7 +122,6 @@ static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
 
 static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node);
 static bool tree_kind_build(ctx_t *c, uint16_t at, lumiv_t node);
-static lumiv_t tree_instance(const ctx_t *c, lumiv_t node);
 static void tree_input_read(ctx_t *c, tree_node_t *r, lumiv_t node);
 
 /* What a kind reads beyond its box: a text, an icon, a bound value, a tap's or a hold's `set`, its states, its looks.
