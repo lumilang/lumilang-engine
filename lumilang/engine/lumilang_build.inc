@@ -2764,23 +2764,19 @@ static __attribute__((noinline)) bool runs_host_ok(ctx_t *context, lv_obj_t *wid
     return count > 0;
 }
 
-/* apply_style_obj()'s text half for a run, in its order: the last class's font and colour win. */
+/* apply_style_obj()'s text half for a run: the last class's font and colour win. */
 /* @cost O(cls) per text; cls <= 8; bounded: a font role resolves from a short table */
 static void run_paint(ctx_t *context, text_run_t *run, lumiv_t node)
 {
     context->clip_want = context->base_fill = false;   /* as apply_styles() leaves them */
-    resolve_node_classes(context, node);
-    for (int class_index = 0; class_index < context->n_cls; class_index++) {
-        lumiv_t style = cls_node(context, class_index), when = lumiv_get(style, LUMIK_WHEN), value;
-        if (lumiv_ok(value = patched_in(context, style, when, LUMIK_COLOR))) {
-            run->color = token_of(value);
-            run->own |= RUN_COLOR;
-        }
-        const lv_font_t *font = lumiv_ok(value = patched_in(context, style, when, LUMIK_FONT)) ? font_role_v(scaled_role_v(lumiv_vocab(value))) : NULL;
-        if (font) {
-            run->font = font;
-            run->own |= RUN_FONT;
-        }
+    lumiv_t value;
+    if (lumiv_ok(value = class_paint_key(context, node, LUMIK_COLOR))) {
+        run->color = token_of(value);
+        run->own |= RUN_COLOR;
+    }
+    if (lumiv_ok(value = class_paint_key(context, node, LUMIK_FONT))) {
+        run->font = font_role_v(scaled_role_v(lumiv_vocab(value)));
+        run->own |= RUN_FONT;
     }
 }
 

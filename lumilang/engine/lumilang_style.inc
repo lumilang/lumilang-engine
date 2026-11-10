@@ -323,6 +323,19 @@ static void apply_style_ctx(ctx_t *c, lumiv_t st)
         c->clip_want = lumiv_is_true(v);
 }
 
+/* The value apply_styles() leaves for paint key `key`: the last class of `node` (its own `style` last) that states
+ * it, patched for the size classes. A paint key on the node itself is read by nobody (report_ignored() names it). */
+/* @cost O(cls) per key; cls <= 8 (LUMILANG_NODE_CLASSES) */
+static lumiv_t class_paint_key(ctx_t *c, lumiv_t node, int key)
+{
+    resolve_node_classes(c, node);
+    for (int class_index = c->n_cls - 1; class_index >= 0; class_index--) {
+        lumiv_t value = patched(c, cls_node(c, class_index), key);
+        if (lumiv_ok(value)) return value;
+    }
+    return lumiv_none();
+}
+
 /* Application order here so the last class named wins the paint, and in reverse
  * in P() so the same class wins a property. @req UI-8 @req UI-19
  * @cost O(cls x keys) per node; cls <= 8 (LUMILANG_NODE_CLASSES), keys <= 48 (apply_style_obj, apply_style_ctx) */

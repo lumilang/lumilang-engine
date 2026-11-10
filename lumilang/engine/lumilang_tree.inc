@@ -189,20 +189,15 @@ static int16_t tree_size_spec(lumiv_t v, int16_t dflt)
     return (int16_t) (px < 0 ? 0 : px > INT16_MAX ? INT16_MAX : px);
 }
 
-/* A key the node states, else the last of its classes (its own `style` last) that states it: P() answers only the
- * layout half of a class, the paint half apply_styles() reads off each class as this does. */
+/* A key as the object path reads it: a layout key from the node then its classes (P()); padding from the node, else
+ * its classes (build_box(), then apply_box_shape() where the node states none); a paint key from the classes alone
+ * (class_paint_key(): a paint key on the node itself is not read). */
 /* @cost O(classes) per key; classes <= 8, the node's class names */
 static lumiv_t tree_key(ctx_t *c, lumiv_t node, int key)
 {
-    lumiv_t v = P(c, node, key);
-    if (lumiv_ok(v)) return v;
-    resolve_node_classes(c, node);
-    for (int class_index = c->n_cls - 1; class_index >= 0; class_index--) {
-        lumiv_t st = cls_node(c, class_index);
-        v = patched_in(c, st, lumiv_get(st, LUMIK_WHEN), key);
-        if (lumiv_ok(v)) return v;
-    }
-    return lumiv_none();
+    if (class_key_index(key) >= 0) return P(c, node, key);
+    lumiv_t value = key == LUMIK_PADDING ? P(c, node, key) : lumiv_none();
+    return lumiv_ok(value) ? value : class_paint_key(c, node, key);
 }
 
 /* @cost O(classes) per key; as tree_key */
