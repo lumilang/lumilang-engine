@@ -1,5 +1,5 @@
-/* Trig in degrees from one table (5.1e-5), for the value language's float kernels (UI-42) and the float or double a
- * line or a dial computes in; a drag's atan2, sqrt, log2 and exp2 in Q16 and its angle in degrees x 2^24. Not libm: an
+/* Trig in degrees from one table (5.1e-5), for the value language's float kernels (UI-42) and the double a dial or a
+ * look computes in; a drag's atan2, sqrt, log2 and exp2 in Q16 and its angle in degrees x 2^24. Not libm: an
  * esp32c3 has no FPU, an esp32s3 single precision only, and integers give the same bits on every target. A packed line
  * point's percent of a box, a document's decimal, libm's rounding and remainder in integers.
  * @req UI-42 */
@@ -155,13 +155,6 @@ LUMIM_CALL double fx_sin_d(double a)
         u = fixed_turn_steps_double(a);
     }
     return (double) fx_sin_u(u);
-}
-
-/* fx_sin_d() of a float: the same step for the same input, and its result. */
-LUMIM_CALL float fx_sin_f(float a)
-{
-    if (!(a > -2048.0f && a < 2048.0f)) return (float) fx_sin_d(a);
-    return fx_sin_u(lumilang_round_float(a * FX_STEPS));
 }
 
 /* ------------------------------------------------------ fixed point --- */

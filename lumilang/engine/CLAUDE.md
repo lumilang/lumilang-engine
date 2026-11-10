@@ -146,7 +146,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_zone_math.h` — a grab area's geometry, LVGL-free; not a drag's value.
 - `lumilang_keyboard_math.h` — the keyboard's model, LVGL-free: layouts per language, pages, key geometry, multi-tap, the UTF-8 edits a key makes; not drawing or pressing.
 - `lumilang_hit_math.h` — a hit shape's integer arithmetic (convexity, point in a union), LVGL-free; not the document's syntax.
-- `lumilang_math.h` — the sine table and trig, a drag's roots, log2 and exp2 in Q16 fixed point, a document's decimal as a double, a packed line point's percent of a box in integers, a drag's angle from pixel offsets, the float sine a line uses, lroundf inline, fmodf, roundf and a turn's steps from the float's bits; LVGL-free, one copy for every caller; not a memo or the theme's colour maths.
+- `lumilang_math.h` — the sine table and trig, a drag's roots, log2 and exp2 in Q16 fixed point, a document's decimal as a double, a packed line point's percent of a box in integers, a drag's angle from pixel offsets, lroundf inline, fmodf, roundf and a turn's steps from the float's bits; LVGL-free, one copy for every caller; not a memo or the theme's colour maths.
 - `../include/lumilang_imath.h` — integer maths (square root, a scaled or 255-share quotient in 32 bits) for units that take no float; nothing with floating point.
 - `../include/lumilang_icons.h` — the icon store a firmware sets: get, streamed put, release, hint, reclaim; not an icon.
 - `lumilang_dump.c` — the widget tree as one JSON line per widget; not rendering.

@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "lumilang_imath.h"
 #include "theme/lumilang_theme_data.h"
 
 /* ------------------------------------------------------------- arithmetic --
@@ -527,38 +528,33 @@ static bool s_ready;
 
 /* -------------------------------------------------------------- derivation -- */
 
-/* Both of these are linear scans of a table of literals, run for every colour
- * a document names on every node it builds — `background-color` and `fg` are resolved sixty
- * times over on a sixty-key screen. The scan itself is not the cost; a call
- * into strcmp for every entry whose first character already rules it out is.
- * Gating on that character keeps the table and the answer exactly as they
- * were and removes the call from each entry that cannot match. No entry count
- * is written here on purpose: LUMILANG_TOKENS is generated into
- * lumilang_theme_data.h and has changed size before, so a number in this comment
- * would be describing an older table within a release or two. */
+/* Run for every colour a document names on every node it builds: the first byte settles most rows without a
+ * call into strcmp. */
+int lumilang_name_index(const void *rows, size_t stride, size_t count, const char *name)
+{
+    for (size_t row = 0; name && row < count; row++) {
+        const char *row_name = *(const char *const *) (const void *) ((const char *) rows + row * stride);
+        if (row_name[0] == name[0] && !strcmp(row_name, name)) return (int) row;
+    }
+    return -1;
+}
+
 static int tok_index(const char *name)
 {
-    const int c0 = (unsigned char) name[0];
-    for (unsigned i = 0; i < LUMILANG_N_TOKENS; i++)
-        if ((unsigned char) LUMILANG_TOKENS[i][0] == c0 &&
-            !strcmp(LUMILANG_TOKENS[i] + 1, name + 1)) return (int) i;
-    return -1;
+    return LUMILANG_NAME_INDEX(LUMILANG_TOKENS, name);
 }
 
 #define T(name) tok[tok_index(name)]
 
 static const lumilang_dir_t *find_dir(const char *id)
 {
-    for (unsigned i = 0; i < LUMILANG_N_DIRS; i++)
-        if (!strcmp(LUMILANG_DIRS[i].id, id)) return &LUMILANG_DIRS[i];
-    return NULL;
+    int index = LUMILANG_NAME_INDEX(LUMILANG_DIRS, id);
+    return index < 0 ? NULL : &LUMILANG_DIRS[index];
 }
 
 static int find_palette(const char *name)
 {
-    for (unsigned i = 0; i < LUMILANG_N_PALETTES; i++)
-        if (!strcmp(LUMILANG_PALETTES[i].name, name)) return (int) i;
-    return -1;
+    return LUMILANG_NAME_INDEX(LUMILANG_PALETTES, name);
 }
 
 /* Which mode a display class can actually be in.
@@ -1063,16 +1059,16 @@ const char *lumilang_theme_display_name(lumilang_display_t d)
 
 bool lumilang_theme_mode_from(const char *s, lumilang_mode_t *out)
 {
-    for (int i = 0; i < 3; i++)
-        if (s && !strcmp(s, MODE_NAMES[i])) { *out = (lumilang_mode_t) i; return true; }
-    return false;
+    int index = LUMILANG_NAME_INDEX(MODE_NAMES, s);
+    if (index >= 0) *out = (lumilang_mode_t) index;
+    return index >= 0;
 }
 
 bool lumilang_theme_display_from(const char *s, lumilang_display_t *out)
 {
-    for (int i = 0; i < 4; i++)
-        if (s && !strcmp(s, DISPLAY_NAMES[i])) { *out = (lumilang_display_t) i; return true; }
-    return false;
+    int index = LUMILANG_NAME_INDEX(DISPLAY_NAMES, s);
+    if (index >= 0) *out = (lumilang_display_t) index;
+    return index >= 0;
 }
 
 /* ------------------------------------------------------------------- init -- */

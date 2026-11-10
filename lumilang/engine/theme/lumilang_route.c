@@ -3,6 +3,8 @@
 
 #include <string.h>
 
+#include "lumilang_imath.h"
+
 /* Python's floor division, for the few places a value can be negative. */
 static int32_t fdiv(int32_t a, int32_t b)
 {
@@ -365,10 +367,9 @@ static const char *const SHAPE_NAMES[] = {"curve", "ortho", "straight"};
 
 bool lumilang_side_from(const char *s, lumilang_side_t *out)
 {
-    for (int i = 0; i < 4; i++) {
-        if (strcmp(SIDE_NAMES[i], s) == 0) { *out = (lumilang_side_t) i; return true; }
-    }
-    return false;
+    int index = LUMILANG_NAME_INDEX(SIDE_NAMES, s);
+    if (index >= 0) *out = (lumilang_side_t) index;
+    return index >= 0;
 }
 
 const char *lumilang_side_name(lumilang_side_t s)
@@ -378,8 +379,7 @@ const char *lumilang_side_name(lumilang_side_t s)
 
 bool lumilang_route_shape_from(const char *s, lumilang_route_shape_t *out)
 {
-    for (int i = 0; i < 3; i++) {
-        if (strcmp(SHAPE_NAMES[i], s) == 0) { *out = (lumilang_route_shape_t) i; return true; }
-    }
-    return false;
+    int index = LUMILANG_NAME_INDEX(SHAPE_NAMES, s);
+    if (index >= 0) *out = (lumilang_route_shape_t) index;
+    return index >= 0;
 }

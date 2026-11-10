@@ -25,8 +25,8 @@ def build(tmp):
     exe = Path(tmp) / "motion_probe"
     cc = shutil.which("cc") or shutil.which("gcc") or "cc"
     cmd = [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror", "-I", str(PANEL), "-I", str(PANEL.parent / "include"),
-           str(PANEL / "theme" / "lumilang_motion.c"),
-           str(PANEL / "theme" / "lumilang_motion_probe.c"), "-o", str(exe)]
+           str(PANEL / "theme" / "lumilang_motion.c"), str(PANEL / "theme" / "lumilang_theme.c"),   # lumilang_name_index()
+           str(PANEL / "theme" / "lumilang_motion_probe.c"), "-lm", "-o", str(exe)]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode:
         raise AssertionError("the panel's motion deriver does not compile:\n" + r.stderr)
