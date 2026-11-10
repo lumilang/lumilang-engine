@@ -121,7 +121,8 @@ static const char *tree_label_text(const tree_node_t *r, const lv_font_t *font, 
     if (mode != LUMIVV_WRAP && !one_line) lv_text_get_size_attributes(size, r->text, font, attributes);
     if (mode != LUMIVV_ELLIPSIS || one_line || text_whole(r->text, font, height, *size)) return r->text;
     text_box_t text_box = { r->text, font, width, height, align == LV_TEXT_ALIGN_AUTO ? LV_TEXT_ALIGN_LEFT : align };
-    return text_cut(r->text, text_dots_in(&text_box, attributes, (lv_point_t) { r->pad[3], r->pad[0] }));
+    lv_text_attributes_t cut = *attributes;   /* text_dots_in() changes the flags it measures with; the draw keeps these */
+    return text_cut(r->text, text_dots_in(&text_box, &cut, (lv_point_t) { r->pad[3], r->pad[0] }));
 }
 
 /* A label's text as text_draw() draws it: wrapped at its box unless it never wraps, "..." where an ellipsis text is
