@@ -66,8 +66,8 @@ static const char *TAG = "lumilang";
 #ifndef LUMILANG_RECORDS   /* 1: the records-only build, a document drawn whole from LumiLang's node records or refused, never built from objects. @req UI-157 */
 #define LUMILANG_RECORDS 0
 #endif
-#if LUMILANG_RECORDS && defined(ESP_PLATFORM)
-#error "LUMILANG_RECORDS is a host build until the records-only build ships"
+#if LUMILANG_RECORDS && !LUMILANG_TEST_COUNTERS   /* a board image keeps no test counter: its port config says 0 */
+#error "LUMILANG_RECORDS is a host build until the records-only build ships: its refusals are read through a test counter"
 #endif
 #if LUMILANG_RECORDS && defined(LUMILANG_LVGL_MOCK)
 #error "LUMILANG_RECORDS stays 0 against the fake LVGL: its tests prove the object path"
