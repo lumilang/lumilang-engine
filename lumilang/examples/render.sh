@@ -39,13 +39,14 @@ for name in "$@"; do
         case $size in ''|'#'*) continue ;; esac
         drawn=$state
         case $scene in ''|-) ;; *) drawn="--state $dir/$name-$scene.state.json" ;; esac
-        # A document with `use` is drawn as lumilanglib inlines it (FMT-5), once per document.
+        # A document with `use`, or one writing a kind lumilanglib lowers (`scale`, `ticks`, `needle`: lumilang/libdoc.py),
+        # is drawn as lumilanglib resolves it (FMT-5), once per document.
         [ "$screen" = - ] && screen=
         [ "$suffix" = - ] && suffix=
         src=$dir/$name${screen:+-$screen}.lumi.json
         if [ "$src" != "${last:-}" ]; then
             last=$src doc=$src
-            if grep -q '"use"' "$doc"; then
+            if grep -qE '"(use|scale|ticks|needle)"' "$doc"; then
                 node "$ROOT/node_modules/.bin/lumilanglib" resolve "$doc" --lib "$ROOT/lumilang/lib" \
                     | node "$ROOT/node_modules/.bin/lumilang-format" --stdin json > "$inlined"
                 doc=$inlined
