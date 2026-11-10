@@ -131,6 +131,15 @@ static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node)
  * moved and drawn by line_draw_in(), under the recolour the looks over it lay on the layer, faded as the record is.
  * A `clip` lives on the parent box: an island's host object (a record states none, the cover table has no row). */
 /* @cost O(hosts + pts x rows x w) per draw; as tree_line_of and line_draw_in */
+/* The area a faded shape record's own layer covers: its box grown by its reach, cut to what is drawn now. False: nothing of it. */
+static bool tree_shape_layer(const lv_layer_t *layer, uint16_t at, const lv_area_t *box, lv_area_t *reach)
+{
+    int32_t past = tree_shape_reach(at);
+    *reach = *box;
+    lv_area_increase(reach, past, past);
+    return lv_area_intersect(reach, reach, &layer->_clip_area);
+}
+
 static void tree_draw_line(lv_layer_t *layer, uint16_t at, lv_color32_t recolor)
 {
     line_draw_t *line = tree_line_of(at);
@@ -142,7 +151,20 @@ static void tree_draw_line(lv_layer_t *layer, uint16_t at, lv_color32_t recolor)
     int32_t clip_r = s_tree.host && r->parent == 0 ? line_parent_clip(s_tree.host, &clip_area, &clip_rect) : 0;
     lv_color32_t recolor_was = layer->recolor;
     layer->recolor = recolor;
-    line_draw_in(line, layer, &box, tlook_fade(r, LV_OPA_COVER), clip_r, clip_rect);
+    lv_opa_t fade = tlook_fade(r, LV_OPA_COVER);
+    lv_area_t reach;
+    if (fade < LV_OPA_MAX && tree_shape_layer(layer, at, &box, &reach)) {   /* LVGL's layered opacity: the stroke whole, the layer faded */
+        lv_layer_t *own = lv_draw_layer_create(layer, LV_COLOR_FORMAT_ARGB8888, &reach);
+        own->recolor = recolor;
+        line_draw_in(line, own, &box, LV_OPA_COVER, clip_r, clip_rect);
+        lv_draw_image_dsc_t blit;
+        lv_draw_image_dsc_init(&blit);
+        blit.src = own;
+        blit.opa = fade;
+        lv_draw_layer(layer, &blit, &reach);
+    } else {
+        line_draw_in(line, layer, &box, fade, clip_r, clip_rect);
+    }
     layer->recolor = recolor_was;
 }
 
