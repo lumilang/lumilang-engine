@@ -81,6 +81,8 @@ static void tree_grow(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
     if (r->kind == TK_SPACER && fills) r->grow = 1;
 }
 
+static void tree_kind_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind);
+
 /* Its sizes as stated, else the defaults: a container stretches across its parent's flow, the rest hugs, a spacer
  * fills along it, a slider is 14 px high; `min_*`/`max_*` bound a worked-out size; `grow` is a flex weight, `fill`
  * along the flow is a weight of 1; `wrap` breaks a row or col into tracks. */
@@ -95,6 +97,7 @@ static void tree_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind, bool r
         if (!lumiv_ok(P(c, node, LUMIK_HEIGHT))) r->h_spec = pkind == TK_COL ? TS_FILL : (int16_t) LUMILANG_PX(1);
     }
     if (r->kind == TK_SLIDER && r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(14);
+    tree_kind_sizes(c, r, node, pkind);   /* kinds: a group's and a bar's default sizes */
     tree_bounds(c, r, node);
     tree_grow(c, r, node, pkind);
     if (r->kind <= TK_COL && r->kind != TK_BOX && lumiv_is_true(P(c, node, LUMIK_WRAP))) r->flags |= TF_WRAP;
@@ -118,6 +121,8 @@ static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
 }
 
 static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node);
+static bool tree_kind_build(ctx_t *c, uint16_t at, lumiv_t node);
+static lumiv_t tree_instance(const ctx_t *c, lumiv_t node);
 
 /* What a kind reads beyond its box: a text, an icon, a bound value, a tap's or a hold's `set`, its states, its looks.
  * False: its picture refused the build. */
@@ -141,6 +146,7 @@ static bool tree_kind_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 /* @cost O(nodes x classes x items x keys) per build; nodes <= TREE_MAX, as tree_kind_read */
 static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
 {
+    node = tree_instance(c, node);   /* kinds: an instance is its definition's root, in its scope */
     lumiv_t tv = P(c, node, LUMIK_TYPE);
     int kind = lumiv_is_str(tv) ? tree_kind(lumiv_vocab(tv)) : -1;
     if (kind < 0) return -1;
@@ -174,6 +180,7 @@ static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
     tree_spacing(c, r, node);
     tree_paint(c, r, node);
     if (!tree_kind_read(c, r, node)) return -1;
+    if (!tree_kind_build(c, at, node)) return -1;   /* kinds: a group hosted, a bar's or a slider's value and range */
     if (!tree_layout_read(c, r, node, pkind)) return -1;
     if (!tree_container(r) || kind == TK_SPACER) return at;
     uint16_t last = TREE_NONE;

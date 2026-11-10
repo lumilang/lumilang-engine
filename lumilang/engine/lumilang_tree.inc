@@ -2,7 +2,8 @@
 /* POC, not for merge: a document drawn from LumiLang's own node records, with no lv_obj per node; the one object is the
  * screen, or an island's host in a document the objects build. Layout, paint, hit test, scroll, taps, holds, a bound
  * slider, looks on LumiLang's own clock and, under LUMILANG_TREE_REFR, the dirty areas, bands and flushes are this part's.
- * Kinds: row, col, box, spacer, label, button, image, slider. This file: the switches, the constants, the record, the
+ * Kinds: row, col, box, spacer, label, button, image, slider, shapes, bar.
+ * This file: the switches, the constants, the record, the
  * tree's state and the sections in order (owners: research/lv-obj-poc/r3/README.md). */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
@@ -34,7 +35,7 @@
 #define TREE_LOOK_ENTRIES 16u       /* a record's `while` entries, the schema's maxItems, plus its native looks */
 #define TREE_LOOK_SETS 32u
 #define TREE_HOLD_MS 400            /* LV_INDEV_DEF_LONG_PRESS_TIME: a hold fires at this */
-enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER };
+enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER, TK_SHAPES, TK_BAR };
 enum { TF_SCROLL_X = 1, TF_SCROLL_Y = 2, TF_TAP = 4, TF_DYN = 8, TF_GROW = 16, TF_WRAP = 32, TF_HIDDEN = 64, TF_HOLD = 128 };
 enum { TST_PRESSED = 1, TST_DISABLED = 2, TST_CHECKED = 4, TST_OWN_COLOR = 8 };   /* a record's own states; OWN_COLOR: it states a `color` */
 /* A size as stated: px >= 0, else one of these, or TS_PCT - percent */
@@ -66,6 +67,9 @@ typedef struct {
     uint16_t lay;                      /* 1 + the record's layout block (`at`, a percent's hundredths); 0 none */
 } tree_node_t;
 
+#define TREE_KINDS_TYPES
+#include "lumilang_tree_kinds.inc"      /* its types, which the tree's state holds */
+#undef TREE_KINDS_TYPES
 #define TREE_LOOKS_TYPES
 #include "lumilang_tree_looks.inc"      /* its types, which the tree's state holds */
 #undef TREE_LOOKS_TYPES
@@ -102,6 +106,8 @@ typedef struct tree_s {
     /* layout: */
     struct tree_lay *lay;              /* the layout blocks, by tree_node_t.lay - 1 */
     uint16_t n_lay, cap_lay;
+    /* kinds: */
+    tree_kinds_t kinds;                /* the hosted groups and the bars' and sliders' readings */
 } tree_t;
 
 /* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one. */
@@ -110,6 +116,37 @@ static tree_t *s_tree_now = &s_tree_none;
 #define s_tree (*s_tree_now)
 
 static bool tree_active(void) { return s_tree.n != NULL; }
+
+static tree_t *s_tree_list;                        /* the trees alive, the newest first */
+
+/* `tree` becomes `s_tree` until tree_leave(); what was `s_tree` is handed back for it. */
+static tree_t *tree_enter(tree_t *tree)
+{
+    tree_t *was = s_tree_now;
+    tree->entered++;
+    s_tree_now = tree;
+    return was;
+}
+
+/* @cost O(trees) per release; trees = the trees alive */
+static void tree_release(tree_t *tree)
+{
+    for (tree_t **link = &s_tree_list; *link; link = &(*link)->next)
+        if (*link == tree) {
+            *link = tree->next;
+            break;
+        }
+    if (tree->timer) lv_timer_delete(tree->timer);
+    free(tree);
+}
+
+/* @cost O(trees) per leave; as tree_release, when the tree was dropped while entered */
+static void tree_leave(tree_t *was)
+{
+    tree_t *tree = s_tree_now;
+    s_tree_now = was;
+    if (--tree->entered == 0 && tree->dead) tree_release(tree);
+}
 
 static int32_t tree_slop(void) { return mm_milli_px(2000); }   /* SCROLL_LIMIT_MILLI: the drag threshold main sets on LVGL's pointer */
 
@@ -169,6 +206,7 @@ static int32_t tree_clamp(int32_t low, int32_t v, int32_t high) { return v < low
 #define TREE_REFRESH_AREAS
 #include "lumilang_tree_refresh.inc"    /* the invalid areas */
 #undef TREE_REFRESH_AREAS
+#include "lumilang_tree_kinds.inc"
 #include "lumilang_tree_paint.inc"
 #include "lumilang_tree_looks.inc"
 #include "lumilang_tree_refresh.inc"    /* the band loop, the flush and the heartbeat */
@@ -197,4 +235,5 @@ bool lumilang_tree_find_debug(const char *id, size_t len, lv_area_t *box)
     (void) id; (void) len; (void) box;
     return false;
 }
+static void tree_eased(uint16_t binding, uint16_t scope) { (void) binding; (void) scope; }
 #endif

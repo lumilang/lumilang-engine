@@ -90,6 +90,7 @@ static const struct { uint16_t type; const char *name, *dumped; } TREE_KIND[] = 
     [TK_COL] = { LUMIVV_COL, "col", "obj" },          [TK_SPACER] = { LUMIVV_SPACER, "spacer", "obj" },
     [TK_LABEL] = { LUMIVV_LABEL, "label", "label" },  [TK_BUTTON] = { LUMIVV_BUTTON, "button", "button" },
     [TK_IMAGE] = { LUMIVV_IMAGE, "image", "image" },  [TK_SLIDER] = { LUMIVV_SLIDER, "slider", "slider" },
+    [TK_SHAPES] = { LUMIVV_SHAPES, "shapes", "obj" }, [TK_BAR] = { LUMIVV_BAR, "bar", "bar" },
 };
 
 /* @cost O(kinds) per node; kinds <= 8 */

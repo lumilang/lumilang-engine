@@ -1,0 +1,327 @@
+/* POC, not for merge. The record path, kinds that are more than a box. A shapes group is hosted by a record and has no
+ * object: lumilang_shapes.inc builds, lays out, updates and draws it as on the object path, and what that code asks its
+ * object (boxes, inherited text style, an area to repaint) the record answers here. A bar and a slider keep value and
+ * range beside the record, read by the object path's range and reading functions. Included by lumilang_tree.inc. */
+#ifndef LUMILANG_AMALGAMATION
+#error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
+#endif
+
+#ifdef TREE_KINDS_TYPES
+/* What only a shapes record has, outside the record: its group. In record order. */
+typedef struct { uint16_t record; shapes_t *group; } tree_host_t;
+
+/* What only a bar or a slider record has, outside the record: its value and range on the bound grid (steps of
+ * 2^-shift of the document's unit), as lumilang_bar_t keeps them: min <= max, `reversed` a range given high to low. In
+ * record order. */
+typedef struct {
+    uint16_t record;
+    uint8_t shift;
+    bool reversed;
+    int32_t value, min, max;
+    lv_color_t ramp_to;   /* `gradient-to`: the far stop of the fill's ramp */
+    uint8_t ramp;         /* LV_GRAD_DIR_NONE, or the way that ramp runs */
+    bool own_radius;      /* a `border-radius` is stated: the track's rounding is the record's, not the round default */
+} tree_reading_t;
+
+typedef struct {
+    tree_host_t *host;
+    uint16_t count, cap;
+    tree_reading_t *reading;
+    uint16_t readings, readings_cap;
+    uint16_t building;   /* 1 + the record whose group is being built, which host[] does not hold yet; 0 none */
+    bool drawing;        /* a group is laid out inside a draw: what its layout moved is in the pass being drawn */
+    bool framing;        /* the owned refresh is reading its groups again: their areas go to its own list */
+} tree_kinds_t;
+#else
+
+/* ------------------------------------------------------------------------------------------------ hosted groups -- */
+
+#define s_tree_kinds (s_tree.kinds)   /* the entered tree's */
+
+/* @cost O(hosts) per call; hosts = the document's shapes groups, <= TREE_MAX; bounded: a binary search, log hosts steps */
+static shapes_t *tree_group_of(uint16_t record)
+{
+    for (uint16_t low = 0, high = s_tree_kinds.count; low < high;) {
+        uint16_t middle = (uint16_t) ((low + high) / 2u);
+        if (s_tree_kinds.host[middle].record == record) return s_tree_kinds.host[middle].group;
+        if (s_tree_kinds.host[middle].record < record) low = (uint16_t) (middle + 1u);
+        else high = middle;
+    }
+    return NULL;
+}
+
+/* The record hosting `group`; while a group is built, the record it is built for. */
+/* @cost O(hosts) per call; hosts = the document's shapes groups, <= TREE_MAX */
+static const tree_node_t *tree_group_record(const shapes_t *group)
+{
+    for (uint16_t i = 0; i < s_tree_kinds.count; i++)
+        if (s_tree_kinds.host[i].group == group) return &s_tree.n[s_tree_kinds.host[i].record];
+    return s_tree_kinds.building ? &s_tree.n[s_tree_kinds.building - 1] : NULL;
+}
+
+/* lv_obj_get_coords() and lv_obj_get_content_coords() of a hosted group: its record's box, and that inside its padding. */
+/* @cost O(hosts) per call; as tree_group_record */
+static void tree_group_coords(const shapes_t *group, lv_area_t *outer, lv_area_t *content)
+{
+    const tree_node_t *r = tree_group_record(group);
+    lv_area_t box = { 0, 0, -1, -1 };
+    if (r) tree_area(r, &box);
+    if (outer) *outer = box;
+    if (content) *content = r ? (lv_area_t) { box.x1 + r->pad[3], box.y1 + r->pad[0], box.x2 - r->pad[1], box.y2 - r->pad[2] } : box;
+}
+
+/* lv_obj_invalidate_area() of a hosted group: the area cut by its record's box and every ancestor's, nothing while one
+ * of them is hidden or while the group is being drawn. Into the owned refresh's list only from that refresh's own
+ * frame step; anywhere else (a patch, LVGL's own refresh start) into LVGL's list, as the object's area goes, which
+ * a refresh by LVGL draws and an owned refresh collects. */
+/* @cost O(hosts + depth + areas x areas) per call; as tree_group_record and tree_inv; depth <= LUMILANG_MAX_DEPTH */
+static void tree_group_invalidate(const shapes_t *group, const lv_area_t *area)
+{
+    if (s_tree_kinds.drawing) return;
+    lv_area_t cut = *area, box;
+    const tree_node_t *r = tree_group_record(group);
+    if (!r) return;
+    for (; r; r = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent]) {
+        tree_area(r, &box);
+        if (!tree_shown(r) || !lv_area_intersect(&cut, &cut, &box)) return;
+    }
+    if (s_tree_kinds.framing) tree_inv(&cut);
+    else lv_inv_area(NULL, &cut);
+}
+
+/* The text font and colour a hosted group's texts inherit: its record's. */
+/* @cost O(hosts + depth) per call; as tree_group_record and tree_font */
+static const lv_font_t *tree_group_font(const shapes_t *group)
+{
+    return tree_font(tree_group_record(group));
+}
+
+/* @cost O(hosts) per call; as tree_group_record */
+static lv_color_t tree_group_color(const shapes_t *group)
+{
+    const tree_node_t *r = tree_group_record(group);
+    return r ? r->color : s_tree.color;
+}
+
+/* Record `at`'s group, built by shapes_make() with no object, so with no event and no patch entry of its own: the tree
+ * draws, patches, moves and frees it. False: a camera scene, which this file does not host, or no room to keep the
+ * group; the document is then drawn by objects. */
+/* @cost O(shapes x (pts x count x instr + ptx x len) + binds x (texts + instr)) per build; as shapes_make */
+static bool tree_group_build(ctx_t *c, uint16_t at, lumiv_t node)
+{
+    if (lumiv_ok(lumiv_get_out(node, LUMIK_CAMERA))) return false;
+    if (s_tree_kinds.count == s_tree_kinds.cap) {
+        uint16_t cap = s_tree_kinds.cap ? (uint16_t) (s_tree_kinds.cap * 2u) : 4;
+        tree_host_t *more = lumilang_realloc(s_tree_kinds.host, sizeof(tree_host_t) * cap);
+        if (!more) return false;
+        s_tree_kinds.host = more;
+        s_tree_kinds.cap = cap;
+    }
+    bool dynamic = false;
+    s_tree_kinds.building = (uint16_t) (at + 1u);
+    shapes_t *group = shapes_make(c, NULL, node, &dynamic);
+    s_tree_kinds.building = 0;
+    if (!group) return true;   /* past a limit or out of memory, logged there: the record is its box, as the object is */
+    s_tree_kinds.host[s_tree_kinds.count++] = (tree_host_t) { at, group };
+    if (dynamic) s_tree.n[at].flags |= TF_DYN;
+    if (group->tick) anim_every_frame(group, shapes_frame_cb);
+    return true;
+}
+
+/* A shapes record's group into `layer`, whose clip is the record's box: laid out where the box's size moved, then
+ * drawn, under the recolour the looks over it lay on the layer. */
+/* @cost O(log hosts + shapes x pts x rows x w) per draw; as shapes_layout and shapes_draw */
+static void tree_draw_group(lv_layer_t *layer, uint16_t at, lv_color32_t recolor)
+{
+    shapes_t *group = tree_group_of(at);
+    if (!group) return;
+    lv_color32_t recolor_was = layer->recolor;
+    layer->recolor = recolor;
+    s_tree_kinds.drawing = true;
+    shapes_layout(group);
+    shapes_draw(group, layer);
+    s_tree_kinds.drawing = false;
+    layer->recolor = recolor_was;
+}
+
+/* A state change, read by record `at`'s group: what moved repaints, as the group's patch entry has it. */
+/* @cost O(log hosts + shapes x ptx x instr) per patch; as group_patch */
+static void tree_group_patch(uint16_t at, lumiv_t state)
+{
+    shapes_t *group = tree_group_of(at);
+    if (group) group_patch(group, state, NULL);
+}
+
+/* An ease slot's frame: the hosted groups it feeds read again at the next refresh, as ease_feed() has a group's patch
+ * entry do. */
+/* @cost O(trees x hosts x binds) per frame; binds <= 8, as group_feeds */
+static void tree_kinds_eased(uint16_t binding, uint16_t scope);
+static void tree_eased(uint16_t binding, uint16_t scope)
+{
+    for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
+        if (tree->dead) continue;
+        tree_t *was = tree_enter(tree);
+        tree_kinds_eased(binding, scope);
+        tree_leave(was);
+    }
+}
+
+/* @cost O(hosts x binds) per frame; as tree_eased, one tree */
+static void tree_kinds_eased(uint16_t binding, uint16_t scope)
+{
+    for (uint16_t i = 0; i < s_tree_kinds.count; i++)
+        if (group_feeds(s_tree_kinds.host[i].group, binding, scope)) shapes_pend(s_tree_kinds.host[i].group);
+}
+
+/* Before a refresh collects its areas: the groups `tick` or an ease moved this frame read again. LVGL's refresh does
+ * that at REFR_START, which an owned refresh sends only with an area to draw. */
+/* @cost O(groups x shapes x ptx x instr) per frame; as shapes_flush_pending */
+static void tree_kinds_frame(void)
+{
+    if (!s_shapes_pending) return;
+    s_tree_kinds.framing = true;
+    shapes_flush_pending();
+    s_tree_kinds.framing = false;
+}
+
+/* ---------------------------------------------------------------------------------------------------- instances -- */
+
+/* An instance is its definition's root read in the instance's scope, as build_instance() has it, and that root may be
+ * an instance again; any other node is itself. A record keeps the node and the scope it was read in, so every later
+ * read of it (a patch, a look, a tap's `set`) is in that scope. */
+/* @cost O(depth x scopes) per node; depth <= LUMILANG_MAX_DEPTH, scopes <= 2047 (lumis_find searches linearly) */
+static lumiv_t tree_instance(const ctx_t *c, lumiv_t node)
+{
+    for (int depth = 0; depth < LUMILANG_MAX_DEPTH; depth++) {
+        uint16_t scope = lumis_find(c->scopes, node.h, LUMIS_INDEX(node.s));
+        if (!scope) return node;
+        node = lumiv_at_scope(c->doc, c->scopes->s[scope].def, scope);
+    }
+    return node;
+}
+
+/* ------------------------------------------------------------------------------------------------- bound values -- */
+
+/* @cost O(readings) per call; readings = the document's bars and sliders, <= TREE_MAX; bounded: a binary search, log readings steps */
+static tree_reading_t *tree_reading_of(uint16_t record)
+{
+    for (uint16_t low = 0, high = s_tree_kinds.readings; low < high;) {
+        uint16_t middle = (uint16_t) ((low + high) / 2u);
+        if (s_tree_kinds.reading[middle].record == record) return &s_tree_kinds.reading[middle];
+        if (s_tree_kinds.reading[middle].record < record) low = (uint16_t) (middle + 1u);
+        else high = middle;
+    }
+    return NULL;
+}
+
+/* The value a bar or a slider shows: its `value`, or for a slider that states none its `bind` (control_bound()). */
+static lumiv_t tree_reading_source(ctx_t *c, const tree_node_t *r, lumiv_t node, int *stands_in)
+{
+    lumiv_t value = P(c, node, LUMIK_VALUE);
+    int bound_type = control_bound(value, r->kind == TK_SLIDER ? LUMIVV_SLIDER : LUMIVV_BAR);
+    if (stands_in) *stands_in = bound_type;
+    return bound_type ? lumiv_get(node, LUMIK_BIND) : value;
+}
+
+/* `value` read into a kept reading, as apply_bound_value() and the patch of the object path read it: the range on its
+ * grid (bound_range_of()), the reading on that grid (bound_reading()), held to the range as bar_range_set() and
+ * bar_value_set() hold it. True when what the record draws moved. */
+/* @cost O(names + len) per read; as bound and bound_range_of */
+static bool tree_reading_set(ctx_t *c, tree_reading_t *have, lumiv_t value)
+{
+    bound_range_t range = bound_range_of(value);
+    int32_t low = LV_MIN(range.min, range.max), high = LV_MAX(range.min, range.max);
+    int32_t reading = LV_CLAMP(low, bound_reading(bound(c, value), range, range.min), high);
+    bool reversed = range.min > range.max;
+    bool moved = have->value != reading || have->min != low || have->max != high || have->shift != range.shift || have->reversed != reversed;
+    have->shift = range.shift;
+    have->reversed = reversed;
+    have->value = reading;
+    have->min = low;
+    have->max = high;
+    return moved;
+}
+
+/* A state change: a bar's or a slider's value read again where it is bound to a state name, which is what the object
+ * path keeps a patch entry for. True when what the record draws moved. */
+/* @cost O(readings + names + len) per read; as tree_reading_of and tree_reading_set */
+static bool tree_reading_read(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    tree_reading_t *have = tree_reading_of((uint16_t) (r - s_tree.n));
+    lumiv_t value = tree_reading_source(c, r, node, NULL);
+    return have && state_binding(value) && tree_reading_set(c, have, value);
+}
+
+/* Record `at`'s value and range, kept: 0 in 0..100 until it reads one, as a bar object starts; and what its classes
+ * give the fill and the track, as apply_grad_style() gives the bar object's fill a `gradient-to`. False: no room to
+ * keep it, a value with an `ease`, whose frames this file does not feed to a record, or a ramp on a panel with only
+ * its inks, which the object path names and counts; the document is then drawn by objects. */
+/* @cost O(names + len + classes) per build; as tree_reading_set and tree_key */
+static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
+{
+    int stands_in = 0;
+    lumiv_t value = tree_reading_source(c, &s_tree.n[at], node, &stands_in);
+    lumiv_t ramp_to = tree_key(c, node, LUMIK_GRADIENT_TO), ramp_way = tree_key(c, node, LUMIK_GRADIENT_DIRECTION);
+    if ((lumiv_ok(value) && lumiv_eased(value)) || (lumiv_ok(ramp_to) && lumilang_theme_inks_only())) return false;
+    if (s_tree_kinds.readings == s_tree_kinds.readings_cap) {
+        uint16_t cap = s_tree_kinds.readings_cap ? (uint16_t) (s_tree_kinds.readings_cap * 2u) : 4;
+        tree_reading_t *more = lumilang_realloc(s_tree_kinds.reading, sizeof(tree_reading_t) * cap);
+        if (!more) return false;
+        s_tree_kinds.reading = more;
+        s_tree_kinds.readings_cap = cap;
+    }
+    tree_reading_t *have = &s_tree_kinds.reading[s_tree_kinds.readings++];
+    *have = (tree_reading_t) { .record = at, .max = 100, .own_radius = lumiv_ok(tree_key(c, node, LUMIK_BORDER_RADIUS)) };
+    if (lumiv_ok(ramp_to)) {
+        have->ramp_to = token_of(ramp_to);
+        have->ramp = lumiv_ok(ramp_way) && lumiv_vocab(ramp_way) == LUMIVV_TO_BOTTOM ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR;
+    }
+    if (!lumiv_ok(value)) return true;
+    if (s_tree.n[at].kind == TK_SLIDER && !stands_in) whole_reports(bound_range_of(value));
+    if (state_binding(value)) s_tree.n[at].flags |= TF_DYN;
+    tree_reading_set(c, have, value);
+    return true;
+}
+
+/* -------------------------------------------------------------------------------------------- the build's hooks -- */
+
+/* A kind's default sizes where none is stated: a group stretches across its parent's flow as a box does, a bar is
+ * 14 px high (kind_size_default()). */
+static void tree_kind_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
+{
+    if (r->kind == TK_SHAPES && pkind == TK_COL) r->w_spec = tree_size_spec(P(c, node, LUMIK_WIDTH), TS_FILL);
+    if (r->kind == TK_SHAPES && pkind == TK_ROW) r->h_spec = tree_size_spec(P(c, node, LUMIK_HEIGHT), TS_FILL);
+    if (r->kind == TK_BAR && r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(14);
+}
+
+/* What record `at`'s kind keeps beside it: a group, hosted; a bar's or a slider's value and range. False: the
+ * document is drawn by objects, as tree_group_build() and tree_reading_build() say. */
+/* @cost O(shapes x (pts x count x instr + ptx x len) + binds x (texts + instr) + names + len + classes) per build; as tree_group_build and tree_reading_build */
+static bool tree_kind_build(ctx_t *c, uint16_t at, lumiv_t node)
+{
+    uint8_t kind = s_tree.n[at].kind;
+    if (kind == TK_SHAPES) return tree_group_build(c, at, node);
+    if (kind == TK_BAR || kind == TK_SLIDER) return tree_reading_build(c, at, node);
+    return true;
+}
+
+/* A state change at record `at`: its group reads its bindings, its bar or slider its value on its own grid; a value
+ * that moved repaints, with the knob's reach for a slider. */
+/* @cost O(log hosts + shapes x ptx x instr + readings + names + len) per record; as tree_group_patch and tree_reading_read */
+static void tree_kind_patch(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state)
+{
+    tree_node_t *r = &s_tree.n[at];
+    if (r->kind == TK_SHAPES) tree_group_patch(at, state);
+    if ((r->kind == TK_BAR || r->kind == TK_SLIDER) && tree_reading_read(c, r, node))
+        tree_invalidate(r, r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) : 0);
+}
+
+/* @cost O(hosts x dyn x ptx) per free; as shapes_free */
+static void tree_kinds_free(void)
+{
+    for (uint16_t i = 0; i < s_tree_kinds.count; i++) shapes_free(s_tree_kinds.host[i].group);
+    free(s_tree_kinds.host);
+    free(s_tree_kinds.reading);
+    memset(&s_tree_kinds, 0, sizeof s_tree_kinds);
+}
+#endif

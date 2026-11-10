@@ -8,7 +8,6 @@
 
 /* ---------------------------------------------------------------------------------------------------- instances -- */
 
-static tree_t *s_tree_list;                      /* the trees alive, the newest first */
 static const luminode_doc_t *s_tree_island_doc;     /* the document being built whose covered subtrees become islands */
 
 static void tree_beat_cb(lv_timer_t *timer);
@@ -36,35 +35,6 @@ static tree_t *tree_new(const luminode_doc_t *doc, lv_obj_t *root, lv_obj_t *hos
     return tree;
 }
 
-/* `tree` becomes `s_tree` until tree_leave(); what was `s_tree` is handed back for it. */
-static tree_t *tree_enter(tree_t *tree)
-{
-    tree_t *was = s_tree_now;
-    tree->entered++;
-    s_tree_now = tree;
-    return was;
-}
-
-/* @cost O(trees) per release; trees = the trees alive */
-static void tree_release(tree_t *tree)
-{
-    for (tree_t **link = &s_tree_list; *link; link = &(*link)->next)
-        if (*link == tree) {
-            *link = tree->next;
-            break;
-        }
-    if (tree->timer) lv_timer_delete(tree->timer);
-    free(tree);
-}
-
-/* @cost O(trees) per leave; as tree_release, when the tree was dropped while entered */
-static void tree_leave(tree_t *was)
-{
-    tree_t *tree = s_tree_now;
-    s_tree_now = was;
-    if (--tree->entered == 0 && tree->dead) tree_release(tree);
-}
-
 /* The callbacks a tree hung on its screen taken off, and with `own` those on its object, which lives on without its
  * records; an object being deleted drops its own. */
 /* @cost O(events) per unhook; events = the object's and its screen's callbacks */
@@ -86,6 +56,7 @@ static void tree_drop(tree_t *tree, bool unhook)
     if (tree->dead) return;
     tree_t *was = tree_enter(tree);
     tree_refr_own(false);
+    tree_kinds_free();
     for (uint16_t at = 0; s_tree.n && at < s_tree.count; at++) free(s_tree.n[at].text);
     free(s_tree.n);
     for (uint16_t at = 0; at < s_tree.n_look; at++) free(s_tree.look[at]);

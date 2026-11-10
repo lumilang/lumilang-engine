@@ -1124,6 +1124,7 @@ static void ease_exec_cb(void *var, int32_t p)
     uint8_t was = s_ease_mode;
     s_ease_mode = EASE_FRAME;
     ease_feed(s, s_fp, s_lumip_scope, s_n_fp, &c, &moved);
+    tree_eased(s->binding, (uint16_t) ((s->inst & ~EASE_NAME) >> 4));   /* POC: the groups a record hosts */
     percent_settle();   /* an eased share, placed with its box (SEC-22) */
     s_ease_mode = was;
 }
