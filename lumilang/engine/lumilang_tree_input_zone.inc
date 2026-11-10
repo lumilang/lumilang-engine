@@ -90,6 +90,21 @@ static void tree_drag_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     ++c->rep->excluded;
 }
 
+/* A record's `hit` as words; 0, logged and counted, where apply_hit() refuses it: no press answered, a zone stated. */
+/* @cost O(pieces x pts^2) per node; as hit_compile */
+static int tree_hit_words(ctx_t *c, const tree_node_t *r, lumiv_t node, lumiv_t drag_zone, int16_t *words)
+{
+    hit_fault_t fault = { 0, 0 };
+    int count = 0;
+    if (!tree_answers(r)) hit_fail(&fault, 1, 0);
+    else if (lumiv_ok(lumiv_get(node, LUMIK_ZONE)) || lumiv_ok(drag_zone)) hit_fail(&fault, 2, 0);
+    else count = hit_compile(lumiv_get(node, LUMIK_HIT), words, &fault);
+    if (!fault.code && count) return count;
+    LUMILOG(W, 198, "tree POC: hit area refused (fault %d at piece %d), so the record keeps its box", fault.code, fault.piece);
+    c->rep->ignored_props++;
+    return 0;
+}
+
 /* `hit`, `hit-items` and `zone.pad` as apply_hit() and apply_zone() take them: a shape only on a record that answers
  * a press and states no zone; 3D items in place of a shape; refused, the record keeps its box. */
 /* @cost O(pieces x pts^2) per node; as hit_compile */
@@ -100,18 +115,7 @@ static void tree_grab_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     lumiv_t pad = lumiv_ok(lumiv_get(zone, LUMIK_PAD)) ? lumiv_get(zone, LUMIK_PAD) : (r->press_kind & TIN_DRAG) ? lumiv_get(drag_zone, LUMIK_PAD) : lumiv_none();
     bool on_items = (lumiv_is_str(items) || lumiv_is_arr(items)) && tree_answers(r);
     int16_t words[HIT_WORDS_MAX];
-    int count = 0;
-    if (lumiv_ok(hit) && !on_items) {
-        hit_fault_t fault = { 0, 0 };
-        if (!tree_answers(r)) hit_fail(&fault, 1, 0);
-        else if (lumiv_ok(lumiv_get(node, LUMIK_ZONE)) || lumiv_ok(drag_zone)) hit_fail(&fault, 2, 0);
-        else count = hit_compile(hit, words, &fault);
-        if (fault.code || !count) {
-            LUMILOG(W, 198, "tree POC: hit area refused (fault %d at piece %d), so the record keeps its box", fault.code, fault.piece);
-            c->rep->ignored_props++;
-            count = 0;
-        }
-    }
+    int count = lumiv_ok(hit) && !on_items ? tree_hit_words(c, r, node, drag_zone, words) : 0;
     if (!count && !on_items && !lumiv_ok(pad)) return;
     tree_grab_t *grab = tree_grab_new(c, r, count);
     if (!grab) return;
