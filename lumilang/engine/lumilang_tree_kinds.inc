@@ -59,9 +59,21 @@ static const tree_node_t *tree_group_record(const shapes_t *group)
     return s_tree_kinds.building ? &s_tree.n[s_tree_kinds.building - 1] : NULL;
 }
 
+/* The tree that hosts `group` entered, else the one entered again: lumilang_shapes.inc asks a group's questions from
+ * LVGL's refresh start and an ease's frame too, outside every tree. */
+/* @cost O(trees x hosts) per call; trees = the trees alive, hosts = each one's groups */
+static tree_t *tree_enter_of_group(const shapes_t *group)
+{
+    tree_t *holder = s_tree_now;
+    for (tree_t *tree = s_tree_list; tree && holder == s_tree_now; tree = tree->next)
+        for (uint16_t i = 0; i < tree->kinds.count; i++)
+            if (tree->kinds.host[i].group == group) holder = tree;
+    return tree_enter(holder);
+}
+
 /* lv_obj_get_coords() and lv_obj_get_content_coords() of a hosted group: its record's box, and that inside its padding. */
 /* @cost O(hosts) per call; as tree_group_record */
-static void tree_group_coords(const shapes_t *group, lv_area_t *outer, lv_area_t *content)
+static void tree_group_coords_in(const shapes_t *group, lv_area_t *outer, lv_area_t *content)
 {
     const tree_node_t *r = tree_group_record(group);
     lv_area_t box = { 0, 0, -1, -1 };
@@ -75,7 +87,7 @@ static void tree_group_coords(const shapes_t *group, lv_area_t *outer, lv_area_t
  * frame step; anywhere else (a patch, LVGL's own refresh start) into LVGL's list, as the object's area goes, which
  * a refresh by LVGL draws and an owned refresh collects. */
 /* @cost O(hosts + depth + areas x areas) per call; as tree_group_record and tree_inv; depth <= LUMILANG_MAX_DEPTH */
-static void tree_group_invalidate(const shapes_t *group, const lv_area_t *area)
+static void tree_group_invalidate_in(const shapes_t *group, const lv_area_t *area)
 {
     if (s_tree_kinds.drawing) return;
     lv_area_t cut = *area, box;
@@ -91,16 +103,50 @@ static void tree_group_invalidate(const shapes_t *group, const lv_area_t *area)
 
 /* The text font and colour a hosted group's texts inherit: its record's. */
 /* @cost O(hosts + depth) per call; as tree_group_record and tree_font */
-static const lv_font_t *tree_group_font(const shapes_t *group)
+static const lv_font_t *tree_group_font_in(const shapes_t *group)
 {
     return tree_font(tree_group_record(group));
 }
 
 /* @cost O(hosts) per call; as tree_group_record */
-static lv_color_t tree_group_color(const shapes_t *group)
+static lv_color_t tree_group_color_in(const shapes_t *group)
 {
     const tree_node_t *r = tree_group_record(group);
     return r ? r->color : s_tree.color;
+}
+
+/* @cost as tree_group_coords_in, entered in the group's tree; as tree_enter_of_group */
+static void tree_group_coords(const shapes_t *group, lv_area_t *outer, lv_area_t *content)
+{
+    tree_t *was = tree_enter_of_group(group);
+    tree_group_coords_in(group, outer, content);
+    tree_leave(was);
+}
+
+/* @cost as tree_group_invalidate_in, entered in the group's tree; as tree_enter_of_group */
+static void tree_group_invalidate(const shapes_t *group, const lv_area_t *area)
+{
+    tree_t *was = tree_enter_of_group(group);
+    tree_group_invalidate_in(group, area);
+    tree_leave(was);
+}
+
+/* @cost as tree_group_font_in, entered in the group's tree; as tree_enter_of_group */
+static const lv_font_t *tree_group_font(const shapes_t *group)
+{
+    tree_t *was = tree_enter_of_group(group);
+    const lv_font_t *answer = tree_group_font_in(group);
+    tree_leave(was);
+    return answer;
+}
+
+/* @cost as tree_group_color_in, entered in the group's tree; as tree_enter_of_group */
+static lv_color_t tree_group_color(const shapes_t *group)
+{
+    tree_t *was = tree_enter_of_group(group);
+    lv_color_t answer = tree_group_color_in(group);
+    tree_leave(was);
+    return answer;
 }
 
 /* Record `at`'s group, built by shapes_make() with no object, so with no event and no patch entry of its own: the tree

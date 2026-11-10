@@ -163,7 +163,7 @@ static void tree_patch_one(lumiv_t state)
         if (r->kind == TK_LABEL || r->kind == TK_BUTTON) moved |= tree_patch_text(c, r, node, &relayout);
         if (r->kind == TK_SLIDER && tree_value(c, r, node))
             tree_invalidate(r, LUMILANG_PX(lv_dpx(6)) + r->h);
-        tree_kind_patch(c, i, node, state);   /* kinds: a group's bindings, a bar's or a slider's value */
+        tree_kind_patch(c, at, node, state);   /* kinds: a group's bindings, a bar's or a slider's value */
         if (tree_states(c, r, node)) moved = true;
         bool hidden_was = r->flags & TF_HIDDEN;   /* kinds: a record that hides or shows where it stays repaints */
         if (tree_hidden(c, r, node)) relayout = true;
