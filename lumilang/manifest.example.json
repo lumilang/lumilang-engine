@@ -1030,6 +1030,7 @@
     "fill-count",
     "fill-glow",
     "fill-blur",
+    "fill-glow-at",
     "shadow-x",
     "shadow-y",
     "shadow-blur",

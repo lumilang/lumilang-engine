@@ -192,6 +192,9 @@ this and see what it looks like".
 - `procedural-fills/` — twelve tiles, each ONE `box` whose fill LumiLang's kernel paints from its place in the box
   (UI-134): a dithered ramp, a radial glow, a conic sweep, grain, and the marks `lines`, `grid`, `streaks` (brushed
   metal), `rings`, `spokes`, `dots` and a `dither` halftone, the last tile rounded and half transparent. No `repeat`.
+- `aurora/` — northern lights over a ridge: a curtain of 48 soft lights, each a `box` in a `shapes` group whose
+  class states `fill-glow` 100 and `fill-glow-at` 82 (UI-134), in one `repeat` with a conditional class, under a
+  forecast. No image and no stacked copies.
 - `shadows/` — nine tiles, each a node that casts its own soft shadow or glow from its shape (UI-137): a card, a disc, a
   pill, a lamp's glow (a shadow with no offset), a hard offset, a button, a two-point line, a needle and a polygon hand.
   No stacked copies; a one-bit render dithers the shadow between its two inks.

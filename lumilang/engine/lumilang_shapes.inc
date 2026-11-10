@@ -22,6 +22,10 @@ typedef struct {
     uint8_t shadow;           /* 1 + the group's shadow[] entry its classes state (shapes_shadow()), 0 none */
     int8_t shadow_x, shadow_y;   /* that shadow's offset, and how far past it reaches: what shape_bounds() grows `drawn` by */
     uint8_t shadow_grow;
+#if LUMILANG_LIGHTS
+    paint_light_t light;      /* a box's `fill-glow` (0: no light) and `fill-glow-at` */
+    uint8_t unused[2];        /* zero: a word multiple is copied and compared in words, smaller code than 26 B */
+#endif
 } shape_paint_t;
 #define SHAPE_PATH_RADIUS INT16_MIN   /* a box's radius no class gives: the box is a path's (lumilang_path.inc) */
 
@@ -36,10 +40,11 @@ typedef struct {
     line_draw_t *ld;            /* a polygon's or line's points; NULL for a box */
 } shape_t;  /* .total's uint8_t fit is asserted at LUMILANG_REPEAT_MAX_COUNT's #define */
 
-/* A shape kept as what it paints, in place of its shape_t (72 B) and line_draw_t: packed points, a box with no
- * gradient, or a text. `reads`: its box's READ_*, the paint's shifted by 2; one that reads is evaluated through a stack
- * shape_t (shape_load()). Every kind starts with `rep` (1 + its g->rep entry, 0 none) and `bits` (ST_STILL, a line's n
- * and ST_KEPT). A line's `pts` is its points' document node or, with ST_KEPT, their first pair in group_kept(). */
+/* A shape kept as what it paints, in place of its shape_t (72 B, 76 with lights) and line_draw_t: packed points, a box
+ * with no gradient, or a text. `reads`: its box's READ_*, the paint's shifted by 2; one that reads is evaluated through a
+ * stack shape_t (shape_load()). Every kind starts with `rep` (1 + its g->rep entry, 0 none) and `bits` (ST_STILL, a
+ * line's n and ST_KEPT; a box's `fill-glow-at` from bit 1). A line's `pts` is its points' document node or, with
+ * ST_KEPT, their first pair in group_kept(). */
 typedef struct {
     uint16_t node;             /* the template */
     int16_t x1, y1, x2, y2;    /* its box in the group's content box */
@@ -48,7 +53,7 @@ typedef struct {
     union {
         struct { uint8_t rep, bits; } c;   /* what every kind starts with */
         struct { uint8_t rep, bits; uint16_t pts; uint8_t width, opa; lv_color_t color, fill; float rot; } l;   /* packed `points` */
-        struct { uint8_t rep, bits; int16_t border_w, radius; lv_color_t bg, border; lv_opa_t bg_opa, border_opa, opa; } b;
+        struct { uint8_t rep, bits; int16_t border_w, radius; lv_color_t bg, border; lv_opa_t bg_opa, border_opa, opa; uint8_t glow; } b;   // namecheck: ok existing names, a light's glow added
         /* a `label`: its text at g->text + text, its font role (0: the group's font) and colour; its box hugs the text */
         struct { uint8_t rep, bits; uint16_t text, role; uint8_t cap; lv_color_t color; lv_opa_t opa; } t;
     };
@@ -297,6 +302,14 @@ static void shape_paint_class(ctx_t *c, lumiv_t st, lumiv_t when, shape_paint_t 
         p->grad = token_of(v);
         p->grad_dir = lumiv_ok(ax) && lumiv_vocab(ax) == LUMIVV_TO_BOTTOM ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR;
     }
+#if LUMILANG_LIGHTS
+    apply_fill_glow(c, st, when, &p->light);
+#elif LUMILANG_FILL
+    if (lumiv_ok(patched_in(c, st, when, LUMIK_FILL_GLOW))) {
+        LUMILOG(W, 193, "fill: no lights in this image; a shapes box draws flat");
+        c->rep->ignored_props++;
+    }
+#endif
 }
 
 #if LUMILANG_SHADOW
@@ -397,6 +410,9 @@ static void shape_paint(ctx_t *c, lumiv_t node, shape_t *sh)
         p->radius = SHAPE_PATH_RADIUS;
         return;
     }
+#if LUMILANG_LIGHTS
+    shadowed = shadowed && !p->light.glow;   /* a light is soft by itself: a box's shadow would frame it */
+#endif
     if (shadowed) {   /* the group's own table, filled as a class states a shadow */
         p->shadow = shapes_shadow(c, (shapes_t *) c->shapes, &shadow);
         shadow_reach_of(&shadow, p->shadow != 0, &p->shadow_x, &p->shadow_y, &p->shadow_grow);
@@ -582,6 +598,21 @@ static void shape_place(shape_t *sh)
     shape_bounds(sh);
 }
 
+/* What box record `record` paints, onto a zeroed `paint`. */
+static void record_box_paint(shape_paint_t *paint, const shape_st_t *record)
+{
+    paint->bg = record->b.bg;
+    paint->border = record->b.border;
+    paint->bg_opa = record->b.bg_opa;
+    paint->border_opa = record->b.border_opa;
+    paint->opa = record->b.opa;
+    paint->border_w = record->b.border_w;
+    paint->radius = record->b.radius;
+#if LUMILANG_LIGHTS
+    paint->light = (paint_light_t) { record->b.glow, (uint8_t) (record->b.bits >> 1) };
+#endif
+}
+
 /* A static shape as a shape_t over a line_draw_t, for one layout or draw: `one` and `b` are the caller's. */
 LUMILANG_HOT static shape_t *shape_load(const shapes_t *g, uint16_t k, shape_t *one, shape_ld_t *b)
 {
@@ -597,8 +628,7 @@ LUMILANG_HOT static shape_t *shape_load(const shapes_t *g, uint16_t k, shape_t *
             one->paint = (shape_paint_t) { .bg_opa = LV_OPA_TRANSP, .border_opa = LV_OPA_TRANSP, .opa = t->t.opa };
             return one;
         }
-        one->paint = (shape_paint_t) { .bg = t->b.bg, .border = t->b.border, .bg_opa = t->b.bg_opa, .border_opa = t->b.border_opa,
-                                       .opa = t->b.opa, .border_w = t->b.border_w, .radius = t->b.radius };
+        record_box_paint(&one->paint, t);
         return one;
     }
     one->paint.opa = t->l.opa;
@@ -966,6 +996,10 @@ static void shape_keep(shape_st_t *record, const shape_t *shape, uint8_t entry, 
         record->b.rep = entry;
         record->b.bits = (shape->box_dyn & BOX_STILL) ? ST_STILL : 0u;
         const shape_paint_t *paint = &shape->paint;
+#if LUMILANG_LIGHTS
+        record->b.glow = paint->light.glow;
+        record->b.bits |= (uint8_t) (paint->light.at << 1);
+#endif
         record->flags |= ST_BOX;
         record->b.border_w = paint->border_w;
         record->b.radius = paint->radius;
@@ -2044,6 +2078,9 @@ static void shapes_cache_moved(shapes_t *g, uint16_t k, bool moved, bool all)
 /* @cost O(areas) per call; areas <= 4 (LUMILANG_SHAPES_DIRTY); bounded: four strips, one dirty_add() each */
 static bool box_reshaped(shapes_dirty_t *d, const shape_t *sh, const lv_area_t *before, const shape_paint_t *paint)
 {
+#if LUMILANG_LIGHTS
+    if (sh->paint.light.glow) return false;   /* every pixel of a light follows its box: it repaints whole */
+#endif
     if (sh->ld || sh->paint.shadow || paint->opa != sh->paint.opa || paint_differs(*paint, &sh->paint)
         || !grad_holds(sh->paint.grad_dir, before, &sh->drawn)) return false;
     int32_t r = held_radius(sh->paint.radius, before, &sh->drawn);
@@ -2206,8 +2243,7 @@ static void run_look_of(shapes_look_t *look, const shapes_run_t *table, const sh
     line_draw_t line_room;
     memset(&as_record, 0, sizeof as_record);
     if (record->flags & ST_BOX) {
-        as_record.paint = (shape_paint_t) { .bg = record->b.bg, .border = record->b.border, .bg_opa = record->b.bg_opa, .border_opa = record->b.border_opa,
-                                            .opa = record->b.opa, .border_w = record->b.border_w, .radius = record->b.radius };
+        record_box_paint(&as_record.paint, record);
     } else {
         memset(&line_room, 0, sizeof line_room);
         line_room.color = record->l.color;
@@ -2674,10 +2710,29 @@ static void shape_draw_box(lv_layer_t *layer, const shape_paint_t *p, const lv_a
     lv_draw_rect(layer, &d, a);
 }
 
+#if LUMILANG_LIGHTS
+/* A light: a box whose class states `fill-glow`, drawn by the fill's kernel as a flat fill of its `background-color` at
+ * shape_draw_box()'s fill opacity (paint_draw()): the ellipse inscribed in `box`, dithered, a stipple on two inks, no
+ * border and no hairline. A shapes child is never its own cache surface. @req UI-134 */
+/* @cost O(w x h) per draw; as paint_draw */
+static void shape_draw_light(lv_layer_t *layer, const shape_paint_t *paint, const lv_area_t *box)
+{
+    const paint_t light = { .recipe = { .light = paint->light }, .stop = { paint->bg },
+                            .opacity = paint->opa < LV_OPA_MAX ? LV_OPA_MIX2(paint->bg_opa, paint->opa) : paint->bg_opa };
+    paint_draw(layer, &light, box, 0);
+}
+#endif
+
 /* @cost O(pts x rows x w) per shape draw; as line_draw_cb */
 LUMILANG_HOT static void shape_draw(const shape_t *sh, lv_layer_t *layer, const lv_area_t *cc, uint32_t snap)
 {
     lv_area_t a = area_on_screen(&sh->box, cc);
+#if LUMILANG_LIGHTS
+    if (!sh->ld && sh->paint.light.glow) {
+        shape_draw_light(layer, &sh->paint, &a);
+        return;
+    }
+#endif
     if (!sh->ld) {
         shape_draw_box(layer, &sh->paint, &a);
         return;
