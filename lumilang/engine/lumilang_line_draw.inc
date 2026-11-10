@@ -48,15 +48,15 @@ static void line_seg(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t
 /* Every segment, through the caller's `clip` when the shape is closed. */
 /* @cost O(pts x rows x w) per draw; pts <= 32, rows <= 40, w <= 800; bounded: pts <= 32 per line */
 static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area,
-                                lv_color_t track, lv_opa_t opa, rast_clip_t *clip)
+                                lv_color_t track, lv_opa_t opacity, rast_clip_t *clip)
 {
     bool clip_strokes = clip && ld->closed;
     int32_t local_w = area->x2 - area->x1, local_h = area->y2 - area->y1;
     uint8_t segs = ld->closed ? ld->n : ld->n - 1;
-    for (uint8_t i = 0; i < segs; i++) {
-        const lv_point_precise_t *p = &ld->pt[i], *q = &ld->pt[(i + 1) % ld->n];
-        lv_value_precise_t x1 = p->x + area->x1, y1 = p->y + area->y1;
-        lv_value_precise_t x2 = q->x + area->x1, y2 = q->y + area->y1;
+    for (uint8_t segment = 0; segment < segs; segment++) {
+        const lv_point_precise_t *start = &ld->pt[segment], *end = &ld->pt[(segment + 1) % ld->n];
+        lv_value_precise_t x1 = start->x + area->x1, y1 = start->y + area->y1;
+        lv_value_precise_t x2 = end->x + area->x1, y2 = end->y + area->y1;
         if (clip_strokes) {
             /* A segment whose endpoints share an x of 0/box-width or a y of
              * 0/box-height (the line's own local coords) runs exactly along
@@ -68,15 +68,15 @@ static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area
              * hugs the edge is caught, and a genuinely angled one still
              * gets its stroke. research/ui48-corner-apex-defect.md has the
              * traced numbers. @req UI-48 */
-            bool on_left_or_right = p->x == q->x && (p->x == 0 || p->x == local_w);
-            bool on_top_or_bottom = p->y == q->y && (p->y == 0 || p->y == local_h);
-            if (!on_left_or_right && !on_top_or_bottom)
+            bool vertical_edge = start->x == end->x && (start->x == 0 || start->x == local_w);
+            bool horizontal_edge = start->y == end->y && (start->y == 0 || start->y == local_h);
+            if (!vertical_edge && !horizontal_edge)
                 line_seg(layer, (lv_point_precise_t) { x1, y1 }, (lv_point_precise_t) { x2, y2 },
-                         track, opa, ld->width, false, clip);
+                         track, opacity, ld->width, false, clip);
             continue;
         }
         line_seg(layer, (lv_point_precise_t) { x1, y1 }, (lv_point_precise_t) { x2, y2 },
-                 track, opa, ld->width, true, NULL);
+                 track, opacity, ld->width, true, NULL);
     }
 }
 

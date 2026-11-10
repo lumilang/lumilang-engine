@@ -590,28 +590,28 @@ static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, lv_obj_t *o, bool cl
     lumiv_t pts = P(c, node, LUMIK_POINTS);
     bool projects = closed || lumiv_ok(pts), packed = lumiv_packed_len(pts) > 0;
     size_t per_point = sizeof(lv_point_precise_t) + (projects && !packed ? 2 * sizeof(float) : 0);
-    bool has_ext = !projects || lumiv_ok(P(c, node, LUMIK_MOTION));   /* route, trend, or a flow */
+    bool has_extension = !projects || lumiv_ok(P(c, node, LUMIK_MOTION));   /* route, trend, or a flow */
     size_t tail = (sizeof(line_draw_t) + n_alloc * per_point + 7u) & ~(size_t) 7u;
-    line_draw_t *ld = lumilang_calloc(1, tail + (has_ext ? sizeof(line_ext_t) : 0));
-    if (!ld) return NULL;
-    ld->x = has_ext ? (line_ext_t *) ((char *) ld + tail) : (line_ext_t *) &line_ext_none;
-    ld->projects = projects;
-    ld->self = o;
-    ld->color = token_by_id(LUMIVV_OUTLINE);
-    ld->fill_color = ld->color;
-    ld->closed = closed;
-    ld->stroke = !closed;
-    ld->width = LUMILANG_PX(2);
-    ld->n_alloc = (uint8_t) n_alloc;
-    ld->repeat_binding = c->in_repeat ? c->repeat_binding : lumiv_none();
-    ld->repeat_binding.s = c->fs;   /* the scope a tick reads in, set even outside a repeat */
-    ld->repeat_i = (uint8_t) repeat_i_of(c);
+    line_draw_t *line = lumilang_calloc(1, tail + (has_extension ? sizeof(line_ext_t) : 0));
+    if (!line) return NULL;
+    line->x = has_extension ? (line_ext_t *) ((char *) line + tail) : (line_ext_t *) &line_ext_none;
+    line->projects = projects;
+    line->self = o;
+    line->color = token_by_id(LUMIVV_OUTLINE);
+    line->fill_color = line->color;
+    line->closed = closed;
+    line->stroke = !closed;
+    line->width = LUMILANG_PX(2);
+    line->n_alloc = (uint8_t) n_alloc;
+    line->repeat_binding = c->in_repeat ? c->repeat_binding : lumiv_none();
+    line->repeat_binding.s = c->fs;   /* the scope a tick reads in, set even outside a repeat */
+    line->repeat_i = (uint8_t) repeat_i_of(c);
     if (packed) {
-        ld->packed = true;
-        ld->packed_pts = pts;
+        line->packed = true;
+        line->packed_pts = pts;
     }
-    ld->lay_w = ld->lay_h = -1;
-    return ld;
+    line->lay_w = line->lay_h = -1;
+    return line;
 }
 
 /* @cost O(items) per line; as line_draw_alloc */
