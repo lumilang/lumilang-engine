@@ -370,7 +370,7 @@ static void dump_record_body(lv_obj_t *host, const lumilang_dump_record_t *row, 
     snprintf(grid, sizeof grid, ",\"cols\":%d,\"span\":%d", row->cols, row->span);
     const int32_t at[2] = { row->scroll_at, row->scroll_at }, left[2] = { row->scroll_max - row->scroll_at, row->scroll_max - row->scroll_at };
     if (!in_template) scroll_fields(row->scroll, at, left, !row->scrolling, pos, sizeof pos);   /* scroll_state()'s fields: a record's one axis, or a caption's resting two */
-char live[96] = ",\"state\":[";   /* state_list()'s names in its order, and a focused row's ring */
+    char live[96] = ",\"state\":[";   /* state_list()'s names in its order, and a focused row's ring */
     const struct { bool on; const char *name; } states[] = { { row->pressed, "pressed" }, { row->focused, "focused" }, { row->checked, "checked" },
                                                                { row->dragging, "dragging" }, { row->edited, "edited" } };
     size_t written = strlen(live);

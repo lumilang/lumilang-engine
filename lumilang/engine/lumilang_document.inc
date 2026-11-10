@@ -161,8 +161,14 @@ static const lumilang_scopes_t *lumis_table_of(const luminode_doc_t *doc)
 }
 
 /* The screen document read against its state, in scope `fs`; the local-state parts below use it. */
-static ctx_t screen_ctx(uint16_t fs)
+/* The context `doc` is read in: the screen's names and state when it is the owned document, the building table alone
+ * for the one being built (a look or a focus move during a build). */
+static ctx_t doc_ctx(const luminode_doc_t *doc, uint16_t fs)
 {
-    return (ctx_t) { .doc = s_doc_owned, .scopes = s_scopes_owned, .fs = fs, .names = s_names_owned,
-                     .state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none() };
+    bool held = doc == s_doc_owned;
+    return (ctx_t) { .doc = doc, .scopes = lumis_table_of(doc), .fs = fs, .names = held ? s_names_owned : NULL,
+                     .state = held && s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none() };
 }
+
+/* The screen's document: the owned one, else the one being built. */
+static ctx_t screen_ctx(uint16_t fs) { return doc_ctx(s_doc_owned ? s_doc_owned : s_doc_building, fs); }
