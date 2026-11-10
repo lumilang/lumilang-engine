@@ -125,7 +125,7 @@ enum {
     TV_CLASS,      /* names; one a value picks holds every class of the document to the table */
     TV_STYLE,      /* an object held to the class rows */
     TV_ON,         /* a tap's or a hold's `set` and nothing reported */
-    TV_BIND,       /* a state key with whole `min`, `max` and `step` */
+    TV_BIND,       /* a state key with numbers for `min`, `max` and `step` */
     TV_WHILE,      /* entries on pressed, disabled, checked or a value, each key a TC_LOOK row */
     TV_SIZES,      /* `when`: per size class, keys of this table in a plain form */
     TV_AT,         /* layout: a place, not eased (an eased `at` jumps on records) */
@@ -327,16 +327,16 @@ static void tree_cover_on(tree_cover_t *cover, lumiv_t on)
     }
 }
 
-/* `bind`: a state key, with whole numbers for its range. */
+/* `bind`: a state key, with numbers for its range; the finger and the keypad write it as the object path's do. */
 /* @cost O(keys) per node; keys <= 4 */
 static bool tree_cover_bind(lumiv_t bind)
 {
     unsigned length = 0;
-    if (!lumiv_is_obj(bind) || !binding_key(bind, &length)) return false;   /* the key tree_slide() writes */
+    if (!lumiv_is_obj(bind) || !binding_key(bind, &length)) return false;   /* the key its drag part writes (drag_config()) */
     LUMIV_FOREACH(member, bind) {
         int key = lumiv_key(member);
         if (key == LUMIK__ || key == LUMIK_NONE || key == LUMIK_UNKNOWN) continue;
-        if ((key != LUMIK_MIN && key != LUMIK_MAX && key != LUMIK_STEP) || lumiv_type(member) != LUMIN_INT) return false;
+        if ((key != LUMIK_MIN && key != LUMIK_MAX && key != LUMIK_STEP) || !lumiv_is_num(member)) return false;
     }
     return true;
 }

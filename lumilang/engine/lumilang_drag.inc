@@ -217,6 +217,7 @@ static void drag_ends(lumiv_t cfg)
 /* `bind` is the control's one part, on its own axis: its `$` the key, its range in the key's units. @req UI-141 */
 static unsigned char drag_bind_kind(lv_obj_t *object)
 {
+    if (tree_drag_hosts(object)) return tree_drag_across() ? DRAG_X : DRAG_Y;
     return arc_is(object) ? DRAG_ANGLE : slider_across(object) ? DRAG_X : DRAG_Y;
 }
 

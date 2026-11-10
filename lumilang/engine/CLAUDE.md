@@ -158,7 +158,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_tree_input_zone.inc` — POC: which record a press lands on: hit shapes, pads, nested targets, a drag's grab area; not what the press then does.
 - `lumilang_tree_input_drag.inc` — POC: a record hosted on the one drag gesture (`lumilang_drag.inc`): its press, its states, its end; not the gesture's arithmetic.
 - `lumilang_tree_input_scroll.inc` — POC: a scroller under a moving press: which one and when, one page per press, the sweep after the lift, a col's scrollbar, a bar's opacity while scrolled; not the offset's layout.
-- `lumilang_tree_input.inc` — POC: the one object's press events turned into a record's tap, hold, drag, scroll and a slider's drag; not what a press sets (`lumilang_set.inc`).
+- `lumilang_tree_input.inc` — POC: the one object's press events turned into a record's tap, hold, drag (a bound slider's too) and scroll; not what a press sets (`lumilang_set.inc`).
 - `lumilang_tree_focus.inc` — POC: which records are keypad stops, their tree order, box and id for `lumilang_focus.inc`'s one list, the focused record's states and ring, a key's act and a slider record's edit mode; included twice (the focused record before paint, the stops after input); not the key roles.
 - `lumilang_tree_island.inc` — POC: the trees alive at one time and the one entered, a whole document's tree on its one object, a record island under a host object the object path built, and the report of what stayed on objects; not what a tree draws.
 - `lumilang_tree_dump.inc` — POC: the records an object draws as rows of a dump; not writing a row (`lumilang_dump.c`).

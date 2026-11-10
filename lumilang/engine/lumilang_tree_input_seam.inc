@@ -9,6 +9,7 @@
 #if !defined(LUMILANG_TREE) || LUMILANG_TREE
 static bool tree_drag_hosts(const lv_obj_t *object);
 static bool tree_drag_on_tap(void);
+static bool tree_drag_across(void);
 static void tree_drag_state(bool on);
 static drag_box_t tree_drag_area(void);
 static void tree_drag_shift(const lv_obj_t *object, lv_point_t *point);
@@ -16,6 +17,7 @@ static drag_pt_t tree_drag_point_at(lv_point_t point);
 #else
 static inline bool tree_drag_hosts(const lv_obj_t *object) { (void) object; return false; }
 static inline bool tree_drag_on_tap(void) { return false; }
+static inline bool tree_drag_across(void) { return true; }
 static inline void tree_drag_state(bool on) { (void) on; }
 static inline drag_box_t tree_drag_area(void) { return (drag_box_t) { 0, 0, 0, 0 }; }
 static inline void tree_drag_shift(const lv_obj_t *object, lv_point_t *point) { (void) object; (void) point; }
