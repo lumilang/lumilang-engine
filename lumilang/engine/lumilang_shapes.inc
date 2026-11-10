@@ -2105,21 +2105,15 @@ static void shape_dirty(shapes_dirty_t *d, const shape_t *sh, bool had, const lv
 /* A `label` in a group is a record: its text in g->text, its box the text's size centred on `at`, drawn with
  * lv_draw_label as a text object of that size placed by `at` in a box of the group's size draws it. @req UI-128 */
 
-/* apply_style_obj()'s text half, in its order: the last class's colour, font and opacity win. */
-/* @cost O(cls x keys) per text; cls <= 8, keys a style's <= 48 */
+/* apply_style_obj()'s text half: the last class's colour, font and opacity win. */
+/* @cost O(cls) per text; cls <= 8, three keys through class_paint_key */
 static void shape_text_paint(ctx_t *context, const shapes_t *group, lumiv_t node, shape_st_t *record)
 {
-    record->t.role = 0;
-    record->t.color = lv_obj_get_style_text_color(group->obj, LV_PART_MAIN);
-    record->t.opa = LV_OPA_COVER;
+    lumiv_t value;
     context->cls_valid = false;
-    resolve_node_classes(context, node);
-    for (int class_index = 0; class_index < context->n_cls; class_index++) {
-        lumiv_t style = cls_node(context, class_index), when = lumiv_get(style, LUMIK_WHEN), value;
-        if (lumiv_ok(value = patched_in(context, style, when, LUMIK_COLOR))) record->t.color = token_of(value);
-        if (lumiv_ok(value = patched_in(context, style, when, LUMIK_FONT))) record->t.role = (uint16_t) scaled_role_v(lumiv_vocab(value));
-        if (lumiv_ok(value = patched_in(context, style, when, LUMIK_OPACITY))) record->t.opa = opa_of_percent(lumiv_int(value, 100));
-    }
+    record->t.color = lumiv_ok(value = class_paint_key(context, node, LUMIK_COLOR)) ? token_of(value) : lv_obj_get_style_text_color(group->obj, LV_PART_MAIN);
+    record->t.role = lumiv_ok(value = class_paint_key(context, node, LUMIK_FONT)) ? (uint16_t) scaled_role_v(lumiv_vocab(value)) : 0;
+    record->t.opa = lumiv_ok(value = class_paint_key(context, node, LUMIK_OPACITY)) ? opa_of_percent(lumiv_int(value, 100)) : LV_OPA_COVER;
 }
 
 /* `text` into the record's room, which grows (doubling, to 255 bytes) only when it is too small; true if it changed. */
