@@ -95,15 +95,7 @@ static void tree_drag_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 /* @cost O(pieces x pts^2) per node; as hit_compile */
 static int tree_hit_words(ctx_t *c, const tree_node_t *r, lumiv_t node, lumiv_t drag_zone, int16_t *words)
 {
-    hit_fault_t fault = { 0, 0 };
-    int count = 0;
-    if (!tree_answers(r)) hit_fail(&fault, 1, 0);
-    else if (lumiv_ok(lumiv_get(node, LUMIK_ZONE)) || lumiv_ok(drag_zone)) hit_fail(&fault, 2, 0);
-    else count = hit_compile(lumiv_get(node, LUMIK_HIT), words, &fault);
-    if (!fault.code && count) return count;
-    LUMILOG(W, 202, "tree POC: hit area refused (fault %d at piece %d), so the record keeps its box", fault.code, fault.piece);
-    c->rep->ignored_props++;
-    return 0;
+    return hit_words_of(c, tree_answers(r), node, drag_zone, words);
 }
 
 /* `hit`, `hit-items` and `zone.pad` as apply_hit() and apply_zone() take them: a shape only on a record that answers
