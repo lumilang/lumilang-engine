@@ -2007,36 +2007,8 @@ static const uint8_t hearth_body_17_klc[] =
     0
 };
 
-/*Map glyph_ids to kern right classes*/
-static const uint8_t hearth_body_17_krc[] =
-{
-    0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 1, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 2, 0, 3, 0, 0, 0,
-    4, 0, 5, 0, 0, 0, 0, 0,
-    6, 0, 0, 0, 0, 7, 0, 8,
-    9, 0, 10, 0, 0, 0, 0, 0,
-    0, 0, 11, 0, 11, 11, 11, 0,
-    11, 0, 0, 12, 0, 0, 13, 13,
-    11, 13, 11, 13, 14, 0, 13, 15,
-    15, 16, 15, 17, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 18, 0, 0, 11,
-    11, 11, 11, 0, 11, 11, 11, 11,
-    11, 11, 11, 0, 0, 0, 0, 11,
-    13, 11, 11, 11, 11, 11, 0, 11,
-    13, 13, 13, 13, 15, 0, 15, 0,
-    0, 0, 19, 0, 0, 0, 0, 0,
-    0
-};
+/*Map glyph_ids to kern right classes: hearth_title_22's, crc32 6f48585f (tools/fontshare.py)*/
+extern const uint8_t hearth_title_22_krc[];
 
 /*Kern values between classes*/
 static const int8_t hearth_body_17_kcv[] =
@@ -2109,7 +2081,7 @@ static const lv_font_fmt_txt_kern_classes_t hearth_body_17_kc =
 {
     .class_pair_values   = hearth_body_17_kcv,
     .left_class_mapping  = hearth_body_17_klc,
-    .right_class_mapping = hearth_body_17_krc,
+    .right_class_mapping = hearth_title_22_krc,
     .left_class_cnt      = 25,
     .right_class_cnt     = 19,
 };

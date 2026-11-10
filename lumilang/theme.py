@@ -1091,10 +1091,10 @@ def _header_grey_and_mono():
     for polarity in ("light", "dark"):
         lines.append("static const uint8_t LUMILANG_GREY_%s[LUMILANG_N_TOKENS] = {%s};" % (
             polarity.upper(), ",".join(str(DATA["grey"][polarity][token]) for token in tokens)))
-    for polarity in ("light", "dark"):
-        bits = ["1" if token in mono["ink_tokens"] else "0" for token in tokens]
-        lines.append("static const uint8_t LUMILANG_MONO_INK_%s[LUMILANG_N_TOKENS] = {%s};" % (
-            polarity.upper(), ",".join(bits)))
+    if len(tokens) > 32:
+        sys.exit("theme.py: %d tokens; LUMILANG_MONO_INK_TOKENS holds a bit for each of 32" % len(tokens))
+    mask = sum(1 << index for index, token in enumerate(tokens) if token in mono["ink_tokens"])
+    lines.append("#define LUMILANG_MONO_INK_TOKENS 0x%08xu   /* bit i: token i is ink, in either polarity */" % mask)
     for polarity in ("light", "dark"):
         for part in ("ink", "paper"):
             lines.append("#define LUMILANG_MONO_%s_%s %s" % (

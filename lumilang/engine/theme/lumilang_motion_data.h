@@ -4,6 +4,28 @@
 
 #include <stdint.h>
 
+/* The roles and the curves in motion.json's order: LUMILANG_MOTION_ROLES and LUMILANG_CURVES are indexed by these. */
+typedef enum {
+    LUMILANG_MOTION_VALUE,
+    LUMILANG_MOTION_FOLLOW,
+    LUMILANG_MOTION_STATE,
+    LUMILANG_MOTION_PRESS_DOWN,
+    LUMILANG_MOTION_PRESS_UP,
+    LUMILANG_MOTION_REVEAL,
+    LUMILANG_MOTION_HISTORY,
+    LUMILANG_MOTION_ROLE_COUNT
+} lumilang_motion_role_t;
+
+typedef enum {
+    LUMILANG_CURVE_LINEAR,
+    LUMILANG_CURVE_EASE_IN,
+    LUMILANG_CURVE_EASE_OUT,
+    LUMILANG_CURVE_EASE_IN_OUT,
+    LUMILANG_CURVE_STEP_END,
+    LUMILANG_CURVE_OVERSHOOT,
+    LUMILANG_CURVE_BOUNCE,
+} lumilang_curve_t;
+
 typedef struct { const char *name; uint16_t ms; uint8_t curve; } lumilang_motion_row_t;
 
 static const char *const LUMILANG_CURVES[] = {"linear", "ease-in", "ease-out", "ease-in-out", "step-end", "overshoot", "bounce"};

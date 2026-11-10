@@ -145,11 +145,21 @@ def header(out=None):
     rows = "\n".join('  {"%s", %d, %d},' % (role, DATA["roles"][role].get("ms", 0),
                                               CURVES.index(DATA["roles"][role]["curve"]))
                      for role in ROLES)
+    def enum(prefix, items):
+        return "".join(f"    {prefix}{name.upper().replace('-', '_')},\n" for name in items)
     text = f"""/* GENERATED from lumilang-tools/packages/lumilangcheck/motion.json - do not edit.
  * Regenerate with:  python3 lumilang/motion.py header  */
 #pragma once
 
 #include <stdint.h>
+
+/* The roles and the curves in motion.json's order: LUMILANG_MOTION_ROLES and LUMILANG_CURVES are indexed by these. */
+typedef enum {{
+{enum("LUMILANG_MOTION_", ROLES)}    LUMILANG_MOTION_ROLE_COUNT
+}} lumilang_motion_role_t;
+
+typedef enum {{
+{enum("LUMILANG_CURVE_", CURVES)}}} lumilang_curve_t;
 
 typedef struct {{ const char *name; uint16_t ms; uint8_t curve; }} lumilang_motion_row_t;
 

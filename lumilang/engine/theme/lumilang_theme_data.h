@@ -129,8 +129,7 @@ static const lumilang_sem_t LUMILANG_SEM[] = {
 /* 4-bit grey and 1-bit: not derived, chosen. See theme.json. */
 static const uint8_t LUMILANG_GREY_LIGHT[LUMILANG_N_TOKENS] = {15,13,12,11,8,5,0,2,15,13,2,6,4,1,3,8,8,7,3,7};
 static const uint8_t LUMILANG_GREY_DARK[LUMILANG_N_TOKENS] = {0,1,3,5,9,11,15,13,0,3,13,11,13,15,12,10,10,12,14,10};
-static const uint8_t LUMILANG_MONO_INK_LIGHT[LUMILANG_N_TOKENS] = {0,0,0,0,1,1,1,1,0,0,1,1,1,1,1,1,1,1,1,1};
-static const uint8_t LUMILANG_MONO_INK_DARK[LUMILANG_N_TOKENS] = {0,0,0,0,1,1,1,1,0,0,1,1,1,1,1,1,1,1,1,1};
+#define LUMILANG_MONO_INK_TOKENS 0x000ffcf0u   /* bit i: token i is ink, in either polarity */
 #define LUMILANG_MONO_LIGHT_INK ((uint32_t)0x000000u)
 #define LUMILANG_MONO_LIGHT_PAPER ((uint32_t)0xffffffu)
 #define LUMILANG_MONO_DARK_INK ((uint32_t)0xffffffu)

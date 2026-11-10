@@ -885,9 +885,7 @@ static void derive_mono(uint32_t *tok, lumilang_mode_t mode)
 {
     uint32_t ink = mode == LUMILANG_MODE_DARK ? LUMILANG_MONO_DARK_INK : LUMILANG_MONO_LIGHT_INK;
     uint32_t paper = mode == LUMILANG_MODE_DARK ? LUMILANG_MONO_DARK_PAPER : LUMILANG_MONO_LIGHT_PAPER;
-    const unsigned char *isink = mode == LUMILANG_MODE_DARK ? LUMILANG_MONO_INK_DARK
-                                                         : LUMILANG_MONO_INK_LIGHT;
-    for (unsigned i = 0; i < LUMILANG_N_TOKENS; i++) tok[i] = isink[i] ? ink : paper;
+    for (unsigned i = 0; i < LUMILANG_N_TOKENS; i++) tok[i] = (LUMILANG_MONO_INK_TOKENS >> i) & 1u ? ink : paper;
 }
 
 static void derive_grey(uint32_t *tok, lumilang_mode_t mode)
