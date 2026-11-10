@@ -369,15 +369,10 @@ static void tlook_transition(ctx_t *c, tlook_t *l, lumiv_t node)
 {
     lumiv_t prop = P(c, node, LUMIK_TRANSITION_PROPERTY), ms = P(c, node, LUMIK_TRANSITION_DURATION);
     if (!lumiv_ok(prop)) return;
-    lv_style_prop_t named = transition_prop(prop);
+    lv_style_prop_t named;
+    int32_t span;
     lumilang_motion_t role = trig_state_motion();
-    int32_t span = lumiv_is_num(ms) ? lumiv_int(ms, 0) : (int32_t) role.ms;
-    if (span > (int32_t) lumilang_motion_cap_ms()) span = (int32_t) lumilang_motion_cap_ms();
-    if (!named || (lumiv_ok(ms) && !lumiv_is_num(ms))) {
-        c->rep->ignored_props++;   /* counted as apply_transition() counts it */
-        return;
-    }
-    if (role.ms <= 0 || span <= 0) return;
+    if (!transition_read(c, prop, ms, role, &named, &span) || role.ms <= 0 || span <= 0) return;
     l->eases = true;
     l->ease_ms = (uint16_t) span;
     l->ease_curve = (uint8_t) role.curve;
