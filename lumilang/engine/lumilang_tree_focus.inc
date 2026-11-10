@@ -67,8 +67,6 @@ static void tree_draw_ring_band(lv_layer_t *layer, uint16_t at, const lv_area_t 
 #else
 /* --------------------------------------------------------------------------------------------------- stops (focus) -- */
 
-/* tree_ctx() for the entered tree's own document: the one being built is not held yet (focus_end runs before it is
- * adopted), and reads its scopes from the build. */
 /* Whether a record is a keypad stop, as focus_join() makes an object one: a tap or a hold it sets, a slider bound with no
  * value (control_bound), a slider with `on.change`. */
 /* @cost O(classes) per record; as P */
