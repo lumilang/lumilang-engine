@@ -23,11 +23,13 @@ _Static_assert(offsetof(lumilang_image_t, source) == sizeof(lv_obj_t), "lvmock's
 
 #define PICTURE_ANTIALIAS (LV_COLOR_DEPTH > 8)   /* lv_image's default, which LumiLang never changes */
 
-static bool picture_fitted(const lumilang_image_t *image)
+/* Whether an alignment fits a picture to its box (a scale per axis, contained, covering) and not just places it. */
+static bool picture_align_fits(lv_image_align_t align)
 {
-    return image->align == LV_IMAGE_ALIGN_STRETCH || image->align == LV_IMAGE_ALIGN_CONTAIN
-           || image->align == LV_IMAGE_ALIGN_COVER;
+    return align == LV_IMAGE_ALIGN_STRETCH || align == LV_IMAGE_ALIGN_CONTAIN || align == LV_IMAGE_ALIGN_COVER;
 }
+
+static bool picture_fitted(const lumilang_image_t *image) { return picture_align_fits((lv_image_align_t) image->align); }
 
 static void picture_pivot(lv_obj_t *object, lv_point_t *pivot)
 {
@@ -139,6 +141,19 @@ static void picture_set_offset_y(lv_obj_t *object, int32_t y)
     lv_obj_invalidate(object);
 }
 
+/* lv_image's fit of a `width` x `height` picture in a `box_width` x `box_height` box: a scale per axis (STRETCH),
+ * the smaller (CONTAIN) or the larger (COVER) on both, of LV_SCALE_NONE, which an alignment that only places it keeps. */
+static void picture_fit_scales(int32_t box_width, int32_t box_height, int32_t width, int32_t height, lv_image_align_t align,
+                               int32_t *scale_x, int32_t *scale_y)
+{
+    *scale_x = *scale_y = LV_SCALE_NONE;
+    if (!picture_align_fits(align)) return;
+    *scale_x = box_width * LV_SCALE_NONE / width;
+    *scale_y = box_height * LV_SCALE_NONE / height;
+    if (align == LV_IMAGE_ALIGN_CONTAIN) *scale_x = *scale_y = LV_MIN(*scale_x, *scale_y);
+    else if (align == LV_IMAGE_ALIGN_COVER) *scale_x = *scale_y = LV_MAX(*scale_x, *scale_y);
+}
+
 /* A fit's scale from the box and the picture, unturned about the corner. */
 static void picture_fit(lv_obj_t *object)
 {
@@ -148,10 +163,9 @@ static void picture_fit(lv_obj_t *object)
     picture_set_pivot(object, 0, 0);
     if (!image->width || !image->height) return;
     lv_obj_update_layout(object);
-    int32_t scale_x = lv_obj_get_width(object) * LV_SCALE_NONE / image->width;
-    int32_t scale_y = lv_obj_get_height(object) * LV_SCALE_NONE / image->height;
-    if (image->align == LV_IMAGE_ALIGN_CONTAIN) scale_x = scale_y = LV_MIN(scale_x, scale_y);
-    else if (image->align == LV_IMAGE_ALIGN_COVER) scale_x = scale_y = LV_MAX(scale_x, scale_y);
+    int32_t scale_x, scale_y;
+    picture_fit_scales(lv_obj_get_width(object), lv_obj_get_height(object), image->width, image->height,
+                       (lv_image_align_t) image->align, &scale_x, &scale_y);
     picture_scale_to(object, scale_x, scale_y);
 }
 
