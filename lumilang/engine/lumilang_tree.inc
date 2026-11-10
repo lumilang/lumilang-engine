@@ -244,6 +244,7 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
 #define TREE_VALUES_COVER
 #include "lumilang_tree_values.inc"     /* the forms of `on` and `when` the cover takes, the placeholder */
 #undef TREE_VALUES_COVER
+#include "lumilang_tree_layout_cover.inc"   /* what the cover asks for a layout outside the records */
 #include "lumilang_tree_island_cover.inc"
 #include "lumilang_tree_paint_read.inc"
 #include "lumilang_tree_read.inc"

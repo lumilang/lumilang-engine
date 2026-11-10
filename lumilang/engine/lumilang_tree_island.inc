@@ -461,8 +461,9 @@ static bool tree_island_build(ctx_t *c, lv_obj_t *host, lumiv_t node, int kind)
     c->fs = scope;
     c->cls_valid = false;
     if (built) tree_island_read(host);
-    if (built && tree_host_share_widens(host, c->hug_w, c->hug_h)) {   /* layout: a share placed would widen its stretch */
-        tree_reason_once("host", "share-in-stretch");
+    const char *kept = built ? tree_host_layout_kept(host, c->hug_w, c->hug_h) : NULL;   /* layout: sizes the objects' own passes leave */
+    if (kept) {
+        tree_reason_once("host", kept);
         built = false;
     }
     bool presses = built && tree_island_pressable();
