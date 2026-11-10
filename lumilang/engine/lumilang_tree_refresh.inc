@@ -79,7 +79,7 @@ static void tree_invalidate(const tree_node_t *r, int32_t grow)
 {
     lv_area_t a;
     tree_area(r, &a);
-    grow += tlook_grow_of(r);
+    grow = LV_MAX(grow + tlook_grow_of(r), tree_shadow_reach((uint16_t) (r - s_tree.n)));   /* compose: with its shadow's room, as an object's ext draw size */
     lv_area_increase(&a, grow, grow);
     tree_copy_touch((uint16_t) (r - s_tree.n));   /* compose: the copies holding it are stale */
     tree_inv(&a);

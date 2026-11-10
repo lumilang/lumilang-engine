@@ -128,6 +128,8 @@ typedef struct tree_s {
     uint16_t copy_count, copy_room;
     uint16_t *clip;                    /* the records whose classes state `clip`, in record order */
     uint16_t clip_count, clip_room;
+    struct tree_shadow *shadow;        /* the records whose classes state a shadow key, in record order */
+    uint16_t shadow_count, shadow_room;
 } tree_t;
 
 /* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one. */

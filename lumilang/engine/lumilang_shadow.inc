@@ -275,28 +275,48 @@ static void apply_shadow_keys(ctx_t *c, lumiv_t st, lumiv_t when, shadow_t *shad
     }
 }
 
+/* A node's shadow under `box`, its own on the layer: `line`'s capsule or hull, its points laid out first (its own draw
+ * comes after this), or with none the box's rounded rectangle of `radius`. None at no opacity. An object's from
+ * shadow_event(), a record's from lumilang_tree_compose.inc. */
+/* @cost O(w x h + ptx x instr) per draw; as shadow_rows and line_settle */
+static void shadow_draw(lv_layer_t *layer, const shadow_t *shadow, const lv_area_t *box, line_draw_t *line, int32_t radius)
+{
+    if (!shadow->opacity) return;
+    if (line) line_settle(line);
+    if (line) shadow_draw_line(layer, shadow, box, line);
+    else shadow_draw_box(layer, shadow, box, radius);
+}
+
+/* The room round its box a node asks for its shadow: the reach, past a turned line's own room; 0 at no opacity. */
+static int32_t shadow_room(const shadow_t *shadow, const line_draw_t *line)
+{
+    if (!shadow->opacity) return 0;
+    return shadow_reach(shadow) + (line ? LV_MAX(line->width / 2, line_ext_draw(line)) : 0);
+}
+
+/* What a line keeps of its shadow: how far it reaches past its points and stroke, which its repaint takes (line_paint_box()). */
+static void shadow_line_reach(const shadow_t *shadow, line_draw_t *line)
+{
+    line->shadow_reach = (uint8_t) LV_MIN(255, shadow->opacity ? shadow_reach(shadow) + line->width / 2 : 0);
+}
+
 /* The widget's one callback, for every event: the shadow before the class's own handler and every other callback (so
  * under the node's fill, border and children), the room it asks for round the box, and its free. */
-/* @cost O(w x h) per draw; as shadow_rows, and line_settle() per patch */
+/* @cost O(w x h) per draw; as shadow_draw */
 static void shadow_event(lv_event_t *event)
 {
     shadow_t *shadow = lv_event_get_user_data(event);
     switch (lv_event_get_code(event)) {
     case LV_EVENT_DRAW_MAIN_BEGIN: {
         lv_obj_t *widget = lv_event_get_target_obj(event);
-        line_draw_t *line = line_draw_of(widget);
-        if (!shadow->opacity) break;
         lv_area_t box;
         lv_obj_get_coords(widget, &box);
-        if (line) line_settle(line);   /* the points are laid out by the first draw, which comes after this */
-        if (line) shadow_draw_line(lv_event_get_layer(event), shadow, &box, line);
-        else shadow_draw_box(lv_event_get_layer(event), shadow, &box, lv_obj_get_style_radius(widget, LV_PART_MAIN));
+        shadow_draw(lv_event_get_layer(event), shadow, &box, line_draw_of(widget), lv_obj_get_style_radius(widget, LV_PART_MAIN));
         break;
     }
     case LV_EVENT_REFR_EXT_DRAW_SIZE: {
         int32_t *size = lv_event_get_param(event);
-        const line_draw_t *line = line_draw_of(lv_event_get_target_obj(event));
-        if (shadow->opacity) *size = LV_MAX(*size, shadow_reach(shadow) + (line ? LV_MAX(line->width / 2, line_ext_draw(line)) : 0));   /* past a turned line's own room */
+        *size = LV_MAX(*size, shadow_room(shadow, line_draw_of(lv_event_get_target_obj(event))));
         break;
     }
     case LV_EVENT_DELETE:
@@ -333,7 +353,7 @@ static void shadow_settle(lv_obj_t *widget)
     shadow_t *shadow = shadow_of(widget);
     line_draw_t *line = line_draw_of(widget);
     if (!shadow) return;
-    if (line) line->shadow_reach = (uint8_t) LV_MIN(255, shadow->opacity ? shadow_reach(shadow) + line->width / 2 : 0);
+    if (line) shadow_line_reach(shadow, line);
     lv_obj_refresh_ext_draw_size(widget);
     lv_obj_invalidate(widget);
 }

@@ -97,7 +97,7 @@ static void tree_relayout(void)
         tree_area(&s_tree.n[at], &now);
         if (was && !memcmp(&was[at], &now, sizeof now)) continue;
         tree_copy_touch(at);   /* compose: the copies holding what moved are stale */
-        int32_t reach = tree_shape_reach(at);   /* shapes: a line's caps or an arc's edge past its box */
+        int32_t reach = LV_MAX(tree_shape_reach(at), tree_shadow_reach(at));   /* shapes: a line's caps or an arc's edge past its box; compose: a shadow's room */
         lv_area_increase(&now, reach, reach);
         if (was) {
             lv_area_increase(&was[at], reach, reach);
@@ -171,6 +171,7 @@ static void tree_patch_one(lumiv_t state)
         if (r->kind == TK_SLIDER && tree_value(c, r, node))
             tree_invalidate(r, LUMILANG_PX(lv_dpx(6)) + r->h);
         tree_kind_patch(c, at, node, state);   /* kinds: a group's bindings, a bar's or a slider's value */
+        tree_compose_patch(c, at, node);   /* compose: the shadow a picked class states */
         if (tree_states(c, r, node)) moved = true;
         bool hidden_was = r->flags & TF_HIDDEN;   /* kinds: a record that hides or shows where it stays repaints */
         if (tree_hidden(c, r, node)) relayout = true;

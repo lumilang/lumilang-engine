@@ -1,8 +1,8 @@
 /* POC, not for merge. The record path, composing: what the object path draws through a kept bitmap or a layer. A
  * `cache` record's subtree is one more surface of lumilang_cache.inc's store, under its budget, refusals and stale
  * rule; a record answers only what its copy is drawn over (tree_copy_ground). A `clip` record cuts its lines as an
- * object does. Included twice by lumilang_tree.inc: what the other record parts call (TREE_COMPOSE_SEAMS) before them,
- * the rest after the values. */
+ * object does, and a record's shadow is lumilang_shadow.inc's, drawn under it. Included twice by lumilang_tree.inc: what
+ * the other record parts call (TREE_COMPOSE_SEAMS) before them, the rest after the values. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -15,6 +15,9 @@ static bool tree_copy_shown(lv_layer_t *layer, ctx_t *context, uint16_t at, cons
                             const lv_area_t *here, lv_color32_t above);
 static void tree_copy_touch(uint16_t at);
 static int32_t tree_clip_of(uint16_t parent, lv_area_t *box, const lv_area_t **cut);
+static int32_t tree_shadow_reach(uint16_t at);
+static void tree_shadow_draw(lv_layer_t *layer, uint16_t at, const lv_area_t *box, lv_color32_t recolor);
+static lv_opa_t tlook_layer_opa(const lv_layer_t *layer, const tree_node_t *record);
 
 /* The radius the paint read gives an image record: its own `radius` over its class's, as image_fit() sets an
  * object's, so its picture's corners are cut round by the one draw (tree_draw_image()). Any other kind's as read. */
@@ -310,11 +313,136 @@ static void tree_line_touch(const line_draw_t *line)
     tree_leave(was);
 }
 
-/* @cost O(classes + log hosts + shapes + reasons x len) per record; as tree_copy_read and tree_clip_read */
+/* --------------------------------------------------------------------------------------------- a record's shadow -- */
+
+#if LUMILANG_SHADOW
+/* One record whose classes state a shadow key, and the shadow they give it now; the list in record order. */
+struct tree_shadow {
+    uint16_t record;
+    shadow_t shadow;
+};
+
+/* Record `at`'s shadow, or NULL: none stated, or one with no opacity, which draws none and asks for no room. */
+/* @cost O(log shadows) per call; as tree_side_of; shadows = the tree's records with a shadow */
+static const shadow_t *tree_shadow_of(uint16_t at)
+{
+    int found = s_tree.shadow_count ? tree_side_of(s_tree.shadow, sizeof *s_tree.shadow, s_tree.shadow_count, at) : -1;
+    return found >= 0 && s_tree.shadow[found].shadow.opacity ? &s_tree.shadow[found].shadow : NULL;
+}
+
+/* The room past its box record `at`'s shadow asks for: shadow_room(), its object's ext draw size. 0: no shadow. */
+/* @cost O(log shadows + trees x hosts) per call; as tree_shadow_of and tree_line_of */
+static int32_t tree_shadow_reach(uint16_t at)
+{
+    const shadow_t *shadow = tree_shadow_of(at);
+    return shadow ? shadow_room(shadow, tree_line_of(at)) : 0;
+}
+
+/* Record `at`'s shadow under what it paints: shadow_draw(), the object path's, with the record's radius or its line.
+ * The layer carries for the call what LVGL's refresh hands the record's object: the opacity folded down to it
+ * (tlook_layer_opa) and the recolour the looks over it lay. */
+/* @cost O(log shadows + depth x tracks + trees x hosts + w x h + ptx x instr) per draw; as tree_shadow_of, tlook_layer_opa, tree_line_of and shadow_draw */
+static void tree_shadow_draw(lv_layer_t *layer, uint16_t at, const lv_area_t *box, lv_color32_t recolor)
+{
+    const shadow_t *shadow = tree_shadow_of(at);
+    if (!shadow) return;
+    const tree_node_t *record = &s_tree.n[at];
+    const lv_opa_t opacity_was = layer->opa;
+    const lv_color32_t recolor_was = layer->recolor;
+    layer->opa = tlook_layer_opa(layer, record);
+    layer->recolor = recolor;
+    shadow_draw(layer, shadow, box, tree_line_of(at), record->radius);
+    layer->opa = opacity_was;
+    layer->recolor = recolor_was;
+}
+
+/* The shadow the node's classes state now, a later one's keys over an earlier one's and its own `style` last:
+ * apply_shape_in()'s walk with the object path's read (apply_shadow_keys). False: no class states a shadow key. */
+/* @cost O(classes x keys) per call; classes <= 8 (LUMILANG_NODE_CLASSES), as shadow_states and apply_shadow_keys */
+static bool tree_shadow_stated(ctx_t *context, lumiv_t node, shadow_t *shadow)
+{
+    bool stated = false;
+    shadow_default(shadow);
+    resolve_node_classes(context, node);
+    for (int class_index = 0; class_index < context->n_cls; class_index++) {
+        lumiv_t style = cls_node(context, class_index);
+        if (!shadow_states(style)) continue;
+        apply_shadow_keys(context, style, lumiv_get(style, LUMIK_WHEN), shadow);
+        stated = true;
+    }
+    return stated;
+}
+
+/* A place for record `at` in the list, kept in record order: the build adds records in order, a patch moves the
+ * later ones up. -1: no room, refused by name. */
+/* @cost O(shadows + reasons x len) per call; as tree_block_add and tree_refused; shadows = the tree's records with a shadow */
+static int tree_shadow_add(uint16_t at)
+{
+    if (!tree_block_add(&s_tree.shadow, &s_tree.shadow_count, &s_tree.shadow_room, sizeof *s_tree.shadow)) {
+        tree_refused("memory");
+        return -1;
+    }
+    int slot = s_tree.shadow_count - 1;
+    for (; slot > 0 && s_tree.shadow[slot - 1].record > at; slot--) s_tree.shadow[slot] = s_tree.shadow[slot - 1];
+    s_tree.shadow[slot] = (struct tree_shadow) { .record = at };
+    return slot;
+}
+
+/* Record `at`'s shadow read from its classes and kept: made the first time a class states a shadow key, and left
+ * with no opacity once none does. A line keeps the reach its repaint takes, as shadow_settle() leaves an object's.
+ * `*moved`: what is drawn changed. False: no room to keep it. */
+/* @cost O(classes x keys + shadows + trees x hosts) per read; as tree_shadow_stated, tree_shadow_add and tree_line_of */
+static bool tree_shadow_read(ctx_t *context, uint16_t at, lumiv_t node, bool *moved)
+{
+    shadow_t shadow;
+    bool stated = tree_shadow_stated(context, node, &shadow);
+    int found = s_tree.shadow_count ? tree_side_of(s_tree.shadow, sizeof *s_tree.shadow, s_tree.shadow_count, at) : -1;
+    if (!stated && found < 0) return true;
+    if (!stated) shadow.opacity = 0;
+    if (found < 0) found = tree_shadow_add(at);
+    if (found < 0) return false;
+    *moved = memcmp(&s_tree.shadow[found].shadow, &shadow, sizeof shadow) != 0;
+    s_tree.shadow[found].shadow = shadow;
+    line_draw_t *line = tree_line_of(at);
+    if (line) shadow_line_reach(&shadow, line);
+    return true;
+}
+
+/* A state change at record `at`: a class its `class` picks by the state may state another shadow, or none; the room
+ * the old and the new one take repaints. Any other record's classes stand as built. */
+/* @cost O(classes x keys + shadows + trees x hosts + areas x areas) per patch; as tree_shadow_read and tree_invalidate */
+static void tree_compose_patch(ctx_t *context, uint16_t at, lumiv_t node)
+{
+    lumiv_t picked = patched(context, node, LUMIK_CLASS);
+    if (!lumiv_ok(picked) || !value_is(picked) || !value_string_reads(context, picked)) return;
+    int32_t reach = tree_shadow_reach(at);
+    bool moved = false;
+    tree_shadow_read(context, at, node, &moved);
+    if (moved) tree_invalidate(&s_tree.n[at], LV_MAX(reach, tree_shadow_reach(at)));
+}
+
+#else
+/* ------------------------------------------------------------------ a build with no shadow code draws none here -- */
+
+static int32_t tree_shadow_reach(uint16_t at) { (void) at; return 0; }
+static void tree_shadow_draw(lv_layer_t *layer, uint16_t at, const lv_area_t *box, lv_color32_t recolor)
+{
+    (void) layer; (void) at; (void) box; (void) recolor;
+}
+static bool tree_shadow_read(ctx_t *context, uint16_t at, lumiv_t node, bool *moved)
+{
+    (void) context; (void) at; (void) node; (void) moved;
+    return true;
+}
+static void tree_compose_patch(ctx_t *context, uint16_t at, lumiv_t node) { (void) context; (void) at; (void) node; }
+#endif
+
+/* @cost O(classes x keys + log hosts + shapes + shadows + reasons x len) per record; as tree_copy_read, tree_clip_read and tree_shadow_read */
 static bool tree_compose_read(ctx_t *context, uint16_t at, lumiv_t node)
 {
+    bool moved = false;
     tree_copy_read(context, at, node);
-    return tree_clip_read(context, at, node);
+    return tree_clip_read(context, at, node) && tree_shadow_read(context, at, node, &moved);
 }
 
 /* @cost O(copies x surfs) per drop; as tree_copy_free */
@@ -322,7 +450,9 @@ static void tree_compose_free(void)
 {
     tree_copy_free();
     free(s_tree.clip);
+    free(s_tree.shadow);
     s_tree.clip = NULL;
-    s_tree.clip_count = s_tree.clip_room = 0;
+    s_tree.shadow = NULL;
+    s_tree.clip_count = s_tree.clip_room = s_tree.shadow_count = s_tree.shadow_room = 0;
 }
 #endif

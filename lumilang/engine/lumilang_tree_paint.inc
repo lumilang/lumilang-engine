@@ -255,17 +255,16 @@ static void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_area_t *box,
     else if (r->kind == TK_IMAGE && r->pic) tree_draw_image(layer, r, rc);
 }
 
-/* How far record `at` draws: its box grown by its press look, a slider's knob and a line's or an arc's edge, as its
- * object's ext draw size has it. */
-/* @cost O(1) per call; bounded: as tree_shape_reach */
+/* How far record `at` draws: its box grown by its press look, a slider's knob and a line's or an arc's edge, or by
+ * its shadow's room where that is more, as its object's ext draw size has it. */
+/* @cost O(log shadows + trees x hosts) per call; as tree_shape_reach and tree_shadow_reach */
 static void tree_reach(uint16_t at, const lv_area_t *box, int32_t grow, lv_area_t *reach)
 {
     const tree_node_t *record = &s_tree.n[at];
     int32_t knob = record->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(record->w, record->h) / 2 : 0;
+    int32_t past = LV_MAX(grow + knob + tree_shape_reach(at), tree_shadow_reach(at));   /* shapes: a line's or an arc's ext draw size; compose: a shadow's */
     *reach = *box;
-    lv_area_increase(reach, grow, grow);
-    lv_area_increase(reach, knob, knob);
-    lv_area_increase(reach, tree_shape_reach(at), tree_shape_reach(at));   /* shapes: a line's or an arc's ext draw size */
+    lv_area_increase(reach, past, past);
 }
 
 /* A record and its subtree into `layer`, clipped: its fill (grown by its press look), what its kind draws, its
@@ -286,6 +285,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     if (tree_copy_shown(layer, c, at, &box, &reach, &here, lv_color_to_32(rc.color, rc.opa))) return;   /* compose: a `cache` record from its copy */
     const lv_area_t clip_was = layer->_clip_area;
     layer->_clip_area = here;
+    tree_shadow_draw(layer, at, &box, lv_color_to_32(rc.color, rc.opa));   /* compose: its shadow, under all it paints */
     tree_draw_fill(layer, r, &box, grow, rc);
     tree_draw_ring(layer, at, &box, grow, tree_recolored(token_by_id(LUMIVV_FG), rc), false);   /* focus: the keypad's ring */
     tree_draw_kind(layer, at, &box, rc);
