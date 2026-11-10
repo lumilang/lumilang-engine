@@ -91,6 +91,7 @@ static const struct { uint16_t type; const char *name, *dumped; } TREE_KIND[] = 
     [TK_LABEL] = { LUMIVV_LABEL, "label", "label" },  [TK_BUTTON] = { LUMIVV_BUTTON, "button", "button" },
     [TK_IMAGE] = { LUMIVV_IMAGE, "image", "image" },  [TK_SLIDER] = { LUMIVV_SLIDER, "slider", "slider" },
     [TK_SHAPES] = { LUMIVV_SHAPES, "shapes", "obj" }, [TK_BAR] = { LUMIVV_BAR, "bar", "bar" },
+    [TK_LINE] = { LUMIVV_LINE, "line", "obj" },       [TK_POLYGON] = { LUMIVV_POLYGON, "polygon", "obj" },   /* shapes */
 };
 
 /* @cost O(kinds) per node; kinds <= 10 */
@@ -104,7 +105,8 @@ static int tree_kind(int type)
 enum { TC_NODE = 1, TC_CLASS = 2, TC_LOOK = 4 };   /* where a key is covered: on a node, in a class, in a `while` entry */
 #define TCK(kind) (1u << (kind))
 #define TCK_DRAWN 0xFFu   /* round 2's kinds: box, row, col, spacer, label, button, image, slider */
-#define TCK_ALL (TCK_DRAWN | TCK(TK_SHAPES) | TCK(TK_BAR))
+#define TCK_SHAPE (TCK(TK_LINE) | TCK(TK_POLYGON))   /* shapes: a line or a polygon the layout places */
+#define TCK_ALL (TCK_DRAWN | TCK(TK_SHAPES) | TCK(TK_BAR) | TCK_SHAPE)
 #define TCK_VALUED (TCK(TK_BAR) | TCK(TK_SLIDER))
 #define TCK_FLOW (TCK(TK_ROW) | TCK(TK_COL))
 #define TCK_BOXES (TCK_FLOW | TCK(TK_BOX))
@@ -129,6 +131,8 @@ enum {
     TV_AT,         /* layout: a place, not eased (an eased `at` jumps on records) */
     TV_ALONG,      /* input: a scroll along the flow, a row's `x`, a col's or a box's `y`, and not under a host object */
     TV_MARGIN,     /* layout: on a child of a row or a col, where the objects keep room for it */
+    TV_UNEASED,    /* shapes: any value but one with an `ease` (an eased turn jumps on records) */
+    TV_NEEDLE,     /* shapes: a needle whose `value` has no `ease` */
 };
 
 typedef struct { uint16_t key; uint16_t kinds; uint8_t where, form; } tree_cover_key_t;
@@ -199,6 +203,14 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_HIT, TCK_DRAWN, TC_NODE, TV_ANY },
     { LUMIK_DRAG, TCK_BOXES, TC_NODE, TV_ANY },
     { LUMIK_SCROLL_SNAP, TCK_BOXES, TC_NODE | TC_CLASS, TV_PLAIN },
+    /* shapes: a line's or a polygon's points and paints; a paint key on the node itself is read by neither path */
+    { LUMIK_POINTS, TCK_SHAPE, TC_NODE, TV_ANY },
+    { LUMIK_NEEDLE, TCK(TK_LINE), TC_NODE, TV_NEEDLE },
+    { LUMIK_TICKS, TCK(TK_LINE), TC_NODE, TV_ANY },
+    { LUMIK_ROTATE, TCK_SHAPE, TC_NODE, TV_UNEASED },
+    { LUMIK_STROKE_COLOR, TCK_SHAPE, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_STROKE_WIDTH, TCK_SHAPE, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_FILL_COLOR, TCK_SHAPE, TC_NODE | TC_CLASS, TV_PLAIN },
 };
 
 /* The top-level keys a document may carry and still be drawn from records whole; a `_` key and an unknown one are no
@@ -428,7 +440,8 @@ static bool tree_cover_form(tree_cover_t *cover, const tree_cover_key_t *row, lu
     case TV_TEXT: return tree_cover_text(cover, member, name);
     case TV_CHILDREN: return lumiv_is_arr(member);
     case TV_SCROLL: case TV_ALONG: case TV_MARGIN: return tree_cover_flow(cover, row->form, member, kind);
-    case TV_AT: return !tree_cover_eased(member);
+    case TV_AT: case TV_UNEASED: return !tree_cover_eased(member);
+    case TV_NEEDLE: return lumiv_is_obj(member) && !tree_cover_eased(lumiv_get(member, LUMIK_VALUE));
     case TV_BIND: return tree_cover_bind(member);
     default: return tree_cover_nested(cover, row, member, kind, where, what);
     }

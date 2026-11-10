@@ -177,6 +177,7 @@ static void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_area_t *box,
     else if (r->kind == TK_BUTTON) tree_draw_text(layer, r, box, true, rc);
     else if (r->kind == TK_SLIDER || r->kind == TK_BAR) tree_draw_reading(layer, r, box, rc);
     else if (r->kind == TK_SHAPES) tree_draw_group(layer, at, lv_color_to_32(rc.color, rc.opa));
+    else if (TK_SHAPE_KIND(r->kind)) tree_draw_line(layer, at, lv_color_to_32(rc.color, rc.opa));   /* shapes */
     else if (r->kind == TK_IMAGE && r->pic) tree_draw_image(layer, r, rc);
 }
 
@@ -195,6 +196,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     lv_area_t reach = box;
     lv_area_increase(&reach, grow, grow);
     if (r->kind == TK_SLIDER) lv_area_increase(&reach, LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) / 2, LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) / 2);
+    if (TK_SHAPE_KIND(r->kind)) lv_area_increase(&reach, tree_line_reach(at), tree_line_reach(at));   /* shapes: the line's ext draw size */
     if (!lv_area_intersect(&here, &reach, clip)) return;
     const lv_area_t clip_was = layer->_clip_area;
     layer->_clip_area = here;

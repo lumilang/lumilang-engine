@@ -239,6 +239,7 @@ RENDERER = [
     "lumilang/engine/lumilang_tree_layout.inc",
     "lumilang/engine/lumilang_tree_refresh.inc",
     "lumilang/engine/lumilang_tree_kinds.inc",
+    "lumilang/engine/lumilang_tree_shapes.inc",
     "lumilang/engine/lumilang_tree_paint.inc",
     "lumilang/engine/lumilang_tree_looks.inc",
     "lumilang/engine/lumilang_tree_input_seam.inc",

@@ -1102,15 +1102,11 @@ static void build_line_route(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
     ld->routed = true;
 }
 
+/* The shape read into `ld`: `points` (a polygon's always), else a needle, ticks, a route or a trend. `o` is NULL for
+ * a record's line (lumilang_tree_shapes.inc), which records no patch entry (lumip_add()) and hosts none of the last three. */
 /* @cost O(pts x (count x instr + xnames x names)) per line; as build_line_points */
-static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, bool closed)
+static void build_line_shape_in(ctx_t *c, lv_obj_t *o, lumiv_t node, bool closed, line_draw_t *ld)
 {
-    line_draw_t *ld = line_draw_of(o);
-    if (!ld) {
-        LUMILOG(W, 31, "line: no draw state (out of memory at build); not drawn");
-        c->rep->ignored_props++;
-        return;
-    }
     if (closed || lumiv_ok(P(c, node, LUMIK_POINTS))) {
         build_line_points(c, o, node, ld);
         return;
@@ -1123,6 +1119,18 @@ static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, bool closed)
     else if (lumiv_ok(P(c, node, LUMIK_TICKS))) build_line_ticks(c, node, ld);
     else if (lumiv_ok(P(c, node, LUMIK_ROUTE))) build_line_route(c, o, node, ld);
     else if (lumiv_ok(P(c, node, LUMIK_POC_TREND))) build_line_trend(c, o, node, ld);
+}
+
+/* @cost O(pts x (count x instr + xnames x names)) per line; as build_line_shape_in */
+static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, bool closed)
+{
+    line_draw_t *ld = line_draw_of(o);
+    if (!ld) {
+        LUMILOG(W, 31, "line: no draw state (out of memory at build); not drawn");
+        c->rep->ignored_props++;
+        return;
+    }
+    build_line_shape_in(c, o, node, closed, ld);
 }
 
 /* A stated `width`/`height` always wins; only an absent one gets this kind's own
@@ -1890,7 +1898,7 @@ enum { NK_CONTAINER = 1, NK_HOSTS = 2, NK_VALUE = 4 };
 /* The one look every row, col, box, spacer and shapes group starts from: lv_theme_default's card with what no container
  * keeps of it taken off. A style slot in place of three and of eight local properties: 59 B of pool a bare box, 18 B a
  * styled one (benchmarks/box-shared-look.yml). A box that scrolls keeps the theme, for its scrollbar's styles. @req CAP-1 */
-static struct { lv_style_t look; lv_color_t text; uint32_t key; } s_box;
+static struct { lv_style_t look; lv_color_t text, theme_text; uint32_t key; } s_box;   /* theme_text: the theme card's, which a line's object keeps (its dump's fg) */
 
 /* @cost O(1) per render; bounded: the rebuild below runs once a display and a theme */
 static void box_look_made(void)
@@ -1904,6 +1912,7 @@ static void box_look_made(void)
     s_box.key = key;
     s_box.text = text;
     lv_style_copy(&s_box.look, probe->styles[probe->style_cnt - 1].style);   /* the theme adds its card first, so it is last */
+    s_box.theme_text = lv_obj_get_style_text_color(probe, LV_PART_MAIN);
     lv_obj_delete(probe);
     batch_rearm(NULL);
     lv_style_set_radius(&s_box.look, 0);

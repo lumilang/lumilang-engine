@@ -96,7 +96,12 @@ static void tree_relayout(void)
         lv_area_t now;
         tree_area(&s_tree.n[at], &now);
         if (was && !memcmp(&was[at], &now, sizeof now)) continue;
-        if (was) tree_inv(&was[at]);
+        int32_t reach = tree_line_reach(at);   /* shapes: a line's caps past its box */
+        lv_area_increase(&now, reach, reach);
+        if (was) {
+            lv_area_increase(&was[at], reach, reach);
+            tree_inv(&was[at]);
+        }
         tree_inv(&now);
         if (!was) break;   /* no room to compare: the root's box, the whole screen */
     }
@@ -168,7 +173,7 @@ static void tree_patch_one(lumiv_t state)
         bool hidden_was = r->flags & TF_HIDDEN;   /* kinds: a record that hides or shows where it stays repaints */
         if (tree_hidden(c, r, node)) relayout = true;
         if (tree_layout_patch(c, r, node)) relayout = true;
-        if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_invalidate(r, 0);
+        if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_invalidate(r, tree_line_reach(at));   /* shapes: with a line's caps */
         if (r->look) tlook_binds(c, r, now);
         if (moved) tree_invalidate(r, 0);
     }

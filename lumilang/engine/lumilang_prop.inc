@@ -926,7 +926,7 @@ static bool patch_entry_room(lumiv_t binding)
 static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_kind_t kind,
                           bool built_as)
 {
-    if (!c->record || s_lumip_unpatchable) return NULL;
+    if (!c->record || s_lumip_unpatchable || !o) return NULL;   /* no object: a record's line, which its tree patches */
     bool scoped = repeat_bound(c, binding);
     /* A value kind's anim_target holds its sweep, not the instance a patch must read in. */
     if (scoped && !lumip_kind_scoped(kind) && !lumip_kind_in_scope(kind)) {
