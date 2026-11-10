@@ -235,8 +235,15 @@ static void tree_focus_into_view(const tree_node_t *f)
 {
     for (uint16_t at = f->parent; at != TREE_NONE; at = s_tree.n[at].parent) {
         tree_node_t *a = &s_tree.n[at];
-        if (!tree_scrolls(a) || (a->press_kind & TIN_SNAP)) continue;
+        if (!tree_scrolls(a)) continue;
         bool down = tree_scroll_down(a);
+        if (a->press_kind & TIN_SNAP) {   /* scroll-snap child: the stop's start at the view's start, as a START snap rests */
+            int32_t before, after;
+            tree_scroll_room(a, &before, &after);
+            int32_t to = (down ? f->y - (a->y + a->pad[0]) : f->x - (a->x + a->pad[3])) - (tree_sweep_end(a) - a->scroll);
+            tree_scroll_put(a, tree_clamp(0, a->scroll + to, LV_MAX(before + after, 0)));
+            continue;
+        }
         int32_t near_diff = down ? a->y + a->pad[0] - f->y : a->x + a->pad[3] - f->x;
         int32_t far_diff = down ? f->y + f->h - (a->y + a->h - a->pad[2]) : f->x + f->w - (a->x + a->w - a->pad[1]);
         int32_t before, after, move = 0;
