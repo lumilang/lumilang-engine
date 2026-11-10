@@ -215,6 +215,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_MARGIN_LEFT, TCK_ALL, TC_NODE | TC_CLASS, TV_MARGIN },
     /* looks */
     { LUMIK_OPACITY, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE), TC_NODE | TC_CLASS | TC_LOOK, TV_VALUE },
+    { LUMIK_OPACITY, TCK_SHAPE, TC_CLASS, TV_PLAIN },   /* compose: a class's fade of a line or polygon (a node's own `opacity` is unread on objects) */
     { LUMIK_REPEAT, TCK_BOXES | TCK_TEXT, TC_LOOK, TV_ANY },
     { LUMIK_ALTERNATE, TCK_BOXES | TCK_TEXT, TC_LOOK, TV_ANY },
     { LUMIK_FROM, TCK_BOXES | TCK_TEXT, TC_LOOK, TV_ANY },

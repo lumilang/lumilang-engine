@@ -140,7 +140,7 @@ static void tree_draw_line(lv_layer_t *layer, uint16_t at, lv_color32_t recolor)
     layer->recolor = recolor;
     /* line_draw_cb() strokes at the layer's opacity (an island host's `opacity` is LVGL's layer over this draw); a
      * record's own looks fade it where no layer does */
-    line_draw_in(line, layer, &box, layer->opa < LV_OPA_MAX ? layer->opa : tlook_fade(r, LV_OPA_COVER), clip_r, clip_rect);
+    line_draw_in(line, layer, &box, tlook_layer_opa(layer, r), clip_r, clip_rect);
     layer->recolor = recolor_was;
 }
 

@@ -115,7 +115,7 @@ static bool tree_copy_paints(uint16_t at)
 }
 
 /* Whether a shown record before `child` among `parent`'s children draws on `box`: lower_sibling_over()'s question. */
-/* @cost O(siblings x tracks) per call; siblings = a parent's children, as tree_reach and tlook_grow_of */
+/* @cost O(siblings x tracks) per call; siblings = a parent's children, as tree_reach and tlook_grow_of; bounded: tree_reach's shadow read is a binary search, log shadows steps */
 static bool tree_copy_under_sibling(uint16_t parent, uint16_t child, const lv_area_t *box)
 {
     for (uint16_t sibling = s_tree.n[parent].first; sibling != child && sibling != TREE_NONE; sibling = s_tree.n[sibling].next) {
@@ -323,7 +323,7 @@ struct tree_shadow {
 };
 
 /* Record `at`'s shadow, or NULL: none stated, or one with no opacity, which draws none and asks for no room. */
-/* @cost O(log shadows) per call; as tree_side_of; shadows = the tree's records with a shadow */
+/* @cost O(shadows) per call; as tree_side_of; shadows = the tree's records with a shadow; bounded: a binary search, log shadows steps */
 static const shadow_t *tree_shadow_of(uint16_t at)
 {
     int found = s_tree.shadow_count ? tree_side_of(s_tree.shadow, sizeof *s_tree.shadow, s_tree.shadow_count, at) : -1;
