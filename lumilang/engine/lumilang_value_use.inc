@@ -10,21 +10,21 @@
 /* A parameter's value that is no number, typed: a `$` key's state value, a value string's result (its text kept in the
  * room, as a lookup's text must outlive the read), or a text as written. */
 /* @cost O(keys + program) per parameter; as bound and value_read; bounded: a program runs once */
-static bool value_param(const value_user_t *u, lumiv_t param, value_result_t *out, value_lookup_fn lookup, lumis_pm_t *memo)
+static bool value_parameter(const value_user_t *user, lumiv_t parameter, value_result_t *out, value_lookup_fn lookup, lumis_pm_t *memo)
 {
-    if (value_is(param)) {
+    if (value_is(parameter)) {
         value_context_t x;
         value_result_t r;
         bool reads = true;
         /* a number that read an absent key is absent, as the same expression written out in the body is */
-        if (!value_read(u->c, param, repeat_i_of(u->c), repeat_total_of(u->c), &x, &r, &reads, lookup, NULL) || r.absent
+        if (!value_read(user->c, parameter, repeat_i_of(user->c), repeat_total_of(user->c), &x, &r, &reads, lookup, NULL) || r.absent
             || (!r.is_text && x.missing)) return false;
-        if (!r.is_text) return param_memo_keep(memo, !reads, r.number), *out = r, true;
+        if (!r.is_text) return parameter_memo_keep(memo, !reads, r.number), *out = r, true;
         unsigned n = r.length;
         const char *chars = value_room_put(r.chars, &n);
         return *out = (value_result_t) { .chars = chars, .length = (uint16_t) n, .is_text = 1 }, true;
     }
-    lumiv_t node = bound(u->c, param);
+    lumiv_t node = bound(user->c, parameter);
     if (lumiv_is_num(node)) return *out = (value_result_t) { .number = lumiv_number(node) }, true;
     if (!lumiv_is_str(node)) {
         if (lumiv_ok(node)) kind_refused();
@@ -36,40 +36,40 @@ static bool value_param(const value_user_t *u, lumiv_t param, value_result_t *ou
 }
 
 /* A shapes group's laid-out size while a shape's `at` is read in it (shape_at_box()); -1 otherwise. @req UI-31 */
-static int32_t s_group_w = -1, s_group_h = -1;
+static int32_t s_group_width = -1, s_group_height = -1;
 
 /* `name` through the scope lookup (params, repeat entries, state): true when it answered a number into `*out`; else
- * `*v` the node it found, its kind not counted here (a text is a value's), and `*param` a param's value that is no
+ * `*node` the node it found, its kind not counted here (a text is a value's), and `*parameter` a param's value that is no
  * number, handed back unread with its memo slot `*memo`. */
 /* @cost O(1) per lookup; as ctx_lookup_in */
-static bool value_lookup_scoped(const value_user_t *u, const char *name, unsigned len, lumiv_t *v, lumiv_t *param, lumis_pm_t **memo,
+static bool value_lookup_scoped(const value_user_t *user, const char *name, unsigned length, lumiv_t *node, lumiv_t *parameter, lumis_pm_t **memo,
                                 value_result_t *out)
 {
-    lumiv_t *node_was = s_value_node, *param_was = s_value_param;
+    lumiv_t *node_was = s_value_node, *parameter_was = s_value_param;
     lumis_pm_t *memo_was = s_value_memo;
-    *param = lumiv_none();
-    s_value_node = v, s_value_param = param, s_value_memo = NULL;
-    bool found = ctx_lookup_in(u->c, u->s, name, len, &out->number, u->tx);
+    *parameter = lumiv_none();
+    s_value_node = node, s_value_param = parameter, s_value_memo = NULL;
+    bool found = ctx_lookup_in(user->c, user->s, name, length, &out->number, user->tx);
     *memo = s_value_memo;
-    s_value_node = node_was, s_value_param = param_was, s_value_memo = memo_was;
+    s_value_node = node_was, s_value_param = parameter_was, s_value_memo = memo_was;
     return found;
 }
 
-/* `v` as a value's text into `*out`, decoded when kept with its escapes; false, counted, for a flag, a null or an
+/* `node` as a value's text into `*out`, decoded when kept with its escapes; false, counted, for a flag, a null or an
  * object, which no value reads. */
 /* @cost O(bytes) per text */
-static bool value_lookup_text(lumiv_t v, value_result_t *out)
+static bool value_lookup_text(lumiv_t node, value_result_t *out)
 {
-    if (!lumiv_is_str(v)) {
-        if (lumiv_ok(v)) kind_refused();
+    if (!lumiv_is_str(node)) {
+        if (lumiv_ok(node)) kind_refused();
         return false;
     }
     unsigned n = 0;
-    out->chars = lumiv_span(v, &n);
+    out->chars = lumiv_span(node, &n);
     if (memchr(out->chars, '\\', n)) {
         char *t = lumilang_malloc(n + 1);
-        int m = t ? luminode_str_copy(v.d, v.h, t, n + 1) : -1;
-        if (m >= 0) n = (unsigned) m, out->chars = value_room_put(t, &n);
+        int copied = t ? luminode_str_copy(node.d, node.h, t, n + 1) : -1;
+        if (copied >= 0) n = (unsigned) copied, out->chars = value_room_put(t, &n);
         free(t);
     }
     out->length = (uint16_t) n;
@@ -83,24 +83,24 @@ static bool value_lookup_text(lumiv_t v, value_result_t *out)
 static bool value_lookup(void *user, const char *name, unsigned len, value_result_t *out)
 {
     const value_user_t *u = user;
-    if (s_group_w >= 0 && len == 1 && (*name == 'w' || *name == 'h')) {   /* a shape's `at` in its group: its size, px */
+    if (s_group_width >= 0 && len == 1 && (*name == 'w' || *name == 'h')) {   /* a shape's `at` in its group: its size, px */
         out->is_text = 0;
-        return out->number = (float) (*name == 'w' ? s_group_w : s_group_h), true;
+        return out->number = (float) (*name == 'w' ? s_group_width : s_group_height), true;
     }
-    lumiv_t v = lumiv_none(), entry = lumiv_none();
+    lumiv_t node = lumiv_none(), entry = lumiv_none();
     out->is_text = 0;
     if (name[0] == '.') {
-        v = lumiv_ok(u->c->scope) ? lumiv_get_name(u->c->scope, name + 1, len - 1) : lumiv_none();
-    } else if (v = ctx_binding_el(u->c, name, len, &entry), !lumiv_ok(entry)) {   /* a binding's slot, any kind */
-        lumiv_t param;
+        node = lumiv_ok(u->c->scope) ? lumiv_get_name(u->c->scope, name + 1, len - 1) : lumiv_none();
+    } else if (node = ctx_binding_el(u->c, name, len, &entry), !lumiv_ok(entry)) {   /* a binding's slot, any kind */
+        lumiv_t parameter;
         lumis_pm_t *memo;
-        if (value_lookup_scoped(u, name, len, &v, &param, &memo, out)) return true;
-        if (lumiv_ok(param)) return value_param(u, param, out, value_lookup, memo);
+        if (value_lookup_scoped(u, name, len, &node, &parameter, &memo, out)) return true;
+        if (lumiv_ok(parameter)) return value_parameter(u, parameter, out, value_lookup, memo);
     }
-    if (lumiv_ok(entry) && lumiv_is_num(v))   /* a slot, eased or not, in its instance @req UI-49 */
-        return out->number = binding_number(entry, u->c->repeat_binding, u->c->repeat_i, v), true;
-    if (lumiv_is_num(v)) return out->number = lumiv_number(v), true;
-    return value_lookup_text(v, out);
+    if (lumiv_ok(entry) && lumiv_is_num(node))   /* a slot, eased or not, in its instance @req UI-49 */
+        return out->number = binding_number(entry, u->c->repeat_binding, u->c->repeat_i, node), true;
+    if (lumiv_is_num(node)) return out->number = lumiv_number(node), true;
+    return value_lookup_text(node, out);
 }
 
 /* A number slot, a value string or an `expr`: a number as it is; a text takes the slot's default, counted (UI-142); an

@@ -96,15 +96,15 @@ static bool line_edge_moved(const line_draw_t *ld, const line_was_t *w, uint8_t 
 static bool line_moved_box(const line_draw_t *ld, const line_was_t *w, lv_area_t *a)
 {
     if (w->n != ld->n || ld->n < 2 || ld->flow_active || ld->shadow_reach) return false;   /* a shadow moves with every edge */
-    uint8_t n = ld->n, edges = ld->closed ? n : n - 1;
+    uint8_t points = ld->n, edges = ld->closed ? points : points - 1;
     bool any = false, fill = ld->closed && !ld->stroke;
     for (uint8_t e = 0; e < edges; e++) {
-        uint8_t i = e, j = (e + 1) % n;
-        if (!line_edge_moved(ld, w, i, j, fill)) continue;
-        line_box_add(a, &any, w->pt[i]);
-        line_box_add(a, &any, w->pt[j]);
-        line_box_add(a, &any, ld->pt[i]);
-        line_box_add(a, &any, ld->pt[j]);
+        uint8_t from = e, to = (e + 1) % points;
+        if (!line_edge_moved(ld, w, from, to, fill)) continue;
+        line_box_add(a, &any, w->pt[from]);
+        line_box_add(a, &any, w->pt[to]);
+        line_box_add(a, &any, ld->pt[from]);
+        line_box_add(a, &any, ld->pt[to]);
     }
     return any || fill;   /* a fill whose every quad is flat: nothing of it moved */
 }

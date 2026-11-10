@@ -749,8 +749,8 @@ static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, uns
          * `progress` reference with no `period` sibling in scope at
          * author time, same as a `repeat`'s own missing `period`).
          * @req UI-44 */
-        pt_expr_lookup_ctx_t lc = { .axis = coord, .tick = lv_tick_get(), .context = c, .tx = &entry->e };
-        line_pt_put(ld, (uint8_t) seen, coord, line_point_evaluate(&entry->e, (int32_t) seen, (int32_t) n_expanded, &lc));
+        pt_expr_lookup_ctx_t lookup = { .axis = coord, .tick = lv_tick_get(), .context = c, .tx = &entry->e };
+        line_pt_put(ld, (uint8_t) seen, coord, line_point_evaluate(&entry->e, (int32_t) seen, (int32_t) n_expanded, &lookup));
         next_dyn = line_pt_expr_store(ld, (uint8_t) seen, 1, coord, entry, 0, !c->shapes, n_dyn, next_dyn);
     }
     return next_dyn;
@@ -772,15 +772,15 @@ static uint8_t line_pt_seed_repeat(ctx_t *c, line_draw_t *ld, lumiv_t rep, unsig
      * read once here, not duplicated per axis. 0: no `period` stated (a
      * document with no `progress` reference has no reason to). */
     uint32_t period_ms = (uint32_t) lumiv_int(lumiv_get(rep, LUMIK_PERIOD), 0);
-    pt_expr_lookup_ctx_t lc = { .tick = lv_tick_get(), .period_ms = period_ms, .context = c };
+    pt_expr_lookup_ctx_t lookup = { .tick = lv_tick_get(), .period_ms = period_ms, .context = c };
     for (unsigned k = 0; k < count; k++) {
         uint8_t idx = (uint8_t) (seen + k);
-        lc.axis = 0;
-        lc.tx = ex ? &ex->e : NULL;
-        line_pt_put(ld, idx, 0, ex ? line_point_evaluate(&ex->e, (int32_t) k, (int32_t) count, &lc) : 0.0f);
-        lc.axis = 1;
-        lc.tx = ey ? &ey->e : NULL;
-        line_pt_put(ld, idx, 1, ey ? line_point_evaluate(&ey->e, (int32_t) k, (int32_t) count, &lc) : 0.0f);
+        lookup.axis = 0;
+        lookup.tx = ex ? &ex->e : NULL;
+        line_pt_put(ld, idx, 0, ex ? line_point_evaluate(&ex->e, (int32_t) k, (int32_t) count, &lookup) : 0.0f);
+        lookup.axis = 1;
+        lookup.tx = ey ? &ey->e : NULL;
+        line_pt_put(ld, idx, 1, ey ? line_point_evaluate(&ey->e, (int32_t) k, (int32_t) count, &lookup) : 0.0f);
     }
     next_dyn = line_pt_expr_store(ld, (uint8_t) seen, (uint8_t) count, 0, ex, period_ms, !c->shapes, n_dyn, next_dyn);
     next_dyn = line_pt_expr_store(ld, (uint8_t) seen, (uint8_t) count, 1, ey, period_ms, !c->shapes, n_dyn, next_dyn);
@@ -2017,7 +2017,7 @@ static double at_coord(const ctx_t *c, lumiv_t comp, int32_t i, int32_t total, b
         s_units_read = 0;
         value_number(c, comp, i, total, &number, reads ? &r : NULL);   /* what it reads is a walk of its names: asked once, at build */
         v = number_to_double(number);
-        if (s_units_read && !(s_group_w >= 0 && s_units_read == UNIT_MM)) {   /* a shape's at: a length in mm reads px, as w and h */
+        if (s_units_read && !(s_group_width >= 0 && s_units_read == UNIT_MM)) {   /* a shape's at: a length in mm reads px, as w and h */
             v = 0.0;
             at_unit_refused();
         }

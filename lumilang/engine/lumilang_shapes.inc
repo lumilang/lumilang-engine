@@ -527,52 +527,52 @@ static int32_t shape_frame_side(ctx_t *c, const shapes_t *g, lumiv_t node, const
  * anywhere about its `at`. */
 #define ANCHOR_MAX 100000   /* hundredths of a percent: +-1000 %, whose product with a side stays in int32 */
 /* @cost O(program) per shape; a value string's program <= 64 instructions */
-static int32_t anchor_part(const ctx_t *c, lumiv_t v, int32_t side, int32_t i, int32_t total)
+static int32_t anchor_part(const ctx_t *context, lumiv_t value, int32_t side, int32_t index, int32_t total)
 {
     float percent = 0.0f;
-    if (lumiv_is_num(v)) percent = lumiv_number(v);
-    else if (lumiv_is_expr_binding(v)) value_number(c, v, i, total, &percent, NULL);
+    if (lumiv_is_num(value)) percent = lumiv_number(value);
+    else if (lumiv_is_expr_binding(value)) value_number(context, value, index, total, &percent, NULL);
     else return side / 2;
     int32_t part = side * clampi(number_scaled(percent, 100, 0), -ANCHOR_MAX, ANCHOR_MAX);
     return part >= 0 ? part / 10000 : -((9999 - part) / 10000);   /* floor */
 }
 
-/* An anchored shape's `at` coordinate held at its edge (0 or 100, `pos` as at_pos() packed it) may lie past it: the
+/* An anchored shape's `at` coordinate held at its edge (0 or 100, `position` as at_pos() packed it) may lie past it: the
  * shape stands outside its group, its offset read again into `*dx`, `*dy`, held only at +-AT_PAST and placed by
  * at_offset()'s own arithmetic. */
 #define AT_PAST (500 * AT_UNIT)   /* +-500 %: as far as int32 carries a LUMILANG_SIZE_MAX side */
 /* @cost O(at) per shape; as at_coord */
-static void at_past_edge(const ctx_t *c, const shapes_t *g, lumiv_t at, uintptr_t pos, int32_t i, int32_t total, int32_t *dx, int32_t *dy)
+static void at_past_edge(const ctx_t *context, const shapes_t *group, lumiv_t at, uintptr_t position, int32_t index, int32_t total, int32_t *dx, int32_t *dy)
 {
-    lumiv_t comp[2];
-    if (line_pt_comps(at, comp)) return;   /* polar: never held */
-    for (int k = 0; k < 2; k++) {
-        uint32_t units = k ? (uint32_t) (pos & 0xFFFFu) : (uint32_t) (pos >> 16);
+    lumiv_t components[2];
+    if (line_pt_comps(at, components)) return;   /* polar: never held */
+    for (int axis = 0; axis < 2; axis++) {
+        uint32_t units = axis ? (uint32_t) (position & 0xFFFFu) : (uint32_t) (position >> 16);
         if (units != 0 && units != 100u * AT_UNIT) continue;
-        int32_t unheld = clampi(number_scaled(number_of_double(at_coord(c, comp[k], i, total, NULL)), 5, 7), -AT_PAST, AT_PAST);   /* x AT_UNIT */
+        int32_t unheld = clampi(number_scaled(number_of_double(at_coord(context, components[axis], index, total, NULL)), 5, 7), -AT_PAST, AT_PAST);   /* x AT_UNIT */
         if (unheld < 0 || unheld > 100 * AT_UNIT)
-            *(k ? dy : dx) = lumim_scale_rounded(unheld - 50 * AT_UNIT, k ? g->layout_height : g->layout_width, 100 * AT_UNIT);
+            *(axis ? dy : dx) = lumim_scale_rounded(unheld - 50 * AT_UNIT, axis ? group->layout_height : group->layout_width, 100 * AT_UNIT);
     }
 }
 
-/* Where a shape of `w` x `h` px sits in its group: its `anchor` (the point of its own box, in percent, default its
+/* Where a shape of `width` x `height` px sits in its group: its `anchor` (the point of its own box, in percent, default its
  * centre) on its `at`; an `at` expression reads the group's laid-out size as `w` and `h` (px). @req UI-31 */
 /* @cost O(at) per shape; as at_pos */
-static lv_area_t shape_at_box(const ctx_t *c, const shapes_t *g, lumiv_t node, int32_t w, int32_t h, int32_t i, int32_t total)
+static lv_area_t shape_at_box(const ctx_t *context, const shapes_t *group, lumiv_t node, int32_t width, int32_t height, int32_t index, int32_t total)
 {
-    int32_t dx = 0, dy = 0, ax = w / 2, ay = h / 2;
+    int32_t dx = 0, dy = 0, ax = width / 2, ay = height / 2;
     lumiv_t at = lumiv_get(node, LUMIK_AT), anchor = lumiv_get(node, LUMIK_ANCHOR);
-    s_group_w = g->layout_width, s_group_h = g->layout_height;
-    uintptr_t pos = lumiv_ok(at) ? at_pos(c, at, i, total, NULL) : 0;
-    if (lumiv_ok(at)) at_offset(pos, g->layout_width, g->layout_height, &dx, &dy);
-    if (lumiv_ok(at) && lumiv_is_arr(anchor)) at_past_edge(c, g, at, pos, i, total, &dx, &dy);
+    s_group_width = group->layout_width, s_group_height = group->layout_height;
+    uintptr_t position = lumiv_ok(at) ? at_pos(context, at, index, total, NULL) : 0;
+    if (lumiv_ok(at)) at_offset(position, group->layout_width, group->layout_height, &dx, &dy);
+    if (lumiv_ok(at) && lumiv_is_arr(anchor)) at_past_edge(context, group, at, position, index, total, &dx, &dy);
     if (lumiv_is_arr(anchor)) {
-        ax = anchor_part(c, lumiv_first(anchor), w, i, total);
-        ay = anchor_part(c, lumiv_next(lumiv_first(anchor)), h, i, total);
+        ax = anchor_part(context, lumiv_first(anchor), width, index, total);
+        ay = anchor_part(context, lumiv_next(lumiv_first(anchor)), height, index, total);
     }
-    s_group_w = -1;
-    int32_t x = g->layout_width / 2 - ax + dx, y = g->layout_height / 2 - ay + dy;
-    return (lv_area_t) { x, y, x + w - 1, y + h - 1 };
+    s_group_width = -1;
+    int32_t x = group->layout_width / 2 - ax + dx, y = group->layout_height / 2 - ay + dy;
+    return (lv_area_t) { x, y, x + width - 1, y + height - 1 };
 }
 
 /* at_place()'s arithmetic: LVGL's centre alignment plus the offset `at` asks for. A `frame` re-reads the sides only
@@ -2728,10 +2728,10 @@ static void shape_draw_box(lv_layer_t *layer, const shape_paint_t *p, const lv_a
     d.border_opa = p->border_w ? p->border_opa : LV_OPA_TRANSP;
     d.border_side = LV_BORDER_SIDE_FULL;
     /* lv_obj_init_draw_rect_dsc()'s whole-node `opa`, under its ancestors' (the layer's). */
-    lv_opa_t opa = layer->opa < LV_OPA_MAX ? LV_OPA_MIX2(p->opa, layer->opa) : p->opa;
-    if (opa < LV_OPA_MAX) {
-        d.bg_opa = LV_OPA_MIX2(d.bg_opa, opa);
-        d.border_opa = LV_OPA_MIX2(d.border_opa, opa);
+    lv_opa_t opacity = layer->opa < LV_OPA_MAX ? LV_OPA_MIX2(p->opa, layer->opa) : p->opa;
+    if (opacity < LV_OPA_MAX) {
+        d.bg_opa = LV_OPA_MIX2(d.bg_opa, opacity);
+        d.border_opa = LV_OPA_MIX2(d.border_opa, opacity);
     }
     lv_draw_rect(layer, &d, a);
 }
@@ -2744,9 +2744,9 @@ LUMILANG_HOT static void shape_draw(const shape_t *sh, lv_layer_t *layer, const 
         shape_draw_box(layer, &sh->paint, &a);
         return;
     }
-    lv_opa_t opa = layer->opa < LV_OPA_MAX ? LV_OPA_MIX2(sh->paint.opa, layer->opa) : sh->paint.opa;   /* the class's `opacity` on fill and stroke alike (#1658), under its ancestors' */
-    if (sh->ld->closed) line_fill(sh->ld, layer, &a, NULL, opa, snap);
-    if (sh->ld->stroke) line_draw_segments(sh->ld, layer, &a, line_track_color(sh->ld), opa, 1, NULL);
+    lv_opa_t opacity = layer->opa < LV_OPA_MAX ? LV_OPA_MIX2(sh->paint.opa, layer->opa) : sh->paint.opa;   /* the class's `opacity` on fill and stroke alike (#1658), under its ancestors' */
+    if (sh->ld->closed) line_fill(sh->ld, layer, &a, NULL, opacity, snap);
+    if (sh->ld->stroke) line_draw_segments(sh->ld, layer, &a, line_track_color(sh->ld), opacity, 1, NULL);
 }
 
 /* ------------------------------------------------------- shared edges --- */
@@ -3962,20 +3962,20 @@ static bool s_line_templates_open;   /* the top-level repeat of a group is build
 #define NODE_READS 8u   /* nodes of one repeat; past it the rest read in full */
 typedef struct { uint16_t node; uint8_t box, paint; bool still; } node_reads_t;
 static node_reads_t s_node_reads[NODE_READS];
-static uint8_t s_node_reads_n;
+static uint8_t s_node_reads_count;
 
 /* @cost O(nodes) per shape; nodes <= NODE_READS */
 static const node_reads_t *node_reads_find(uint16_t node)
 {
-    for (uint8_t at = 0; s_line_templates_open && at < s_node_reads_n; at++)
+    for (uint8_t at = 0; s_line_templates_open && at < s_node_reads_count; at++)
         if (s_node_reads[at].node == node) return &s_node_reads[at];
     return NULL;
 }
 
 static void node_reads_keep(uint16_t node, uint8_t box, uint8_t paint, bool still)
 {
-    if (!s_line_templates_open || s_node_reads_n >= NODE_READS) return;
-    s_node_reads[s_node_reads_n++] = (node_reads_t) { node, box, paint, still };
+    if (!s_line_templates_open || s_node_reads_count >= NODE_READS) return;
+    s_node_reads[s_node_reads_count++] = (node_reads_t) { node, box, paint, still };
 }
 
 /* @cost O(templates) per line; templates <= LINE_TEMPLATES */
@@ -3996,7 +3996,7 @@ static void line_templates_drop(void)
         free(template);
     }
     s_line_templates_open = false;
-    s_node_reads_n = 0;
+    s_node_reads_count = 0;
 }
 
 /* Whether every item of `node`'s points is a position, and how many of them there are. */
@@ -4497,10 +4497,10 @@ static __attribute__((noinline)) shapes_t *shapes_make(ctx_t *context, lv_obj_t 
 }
 
 /* A group stating `overflow` (a length) paints that far past its box: LVGL leaves it that much room. @req UI-31 */
-static void shapes_reach_cb(lv_event_t *e)
+static void shapes_reach_callback(lv_event_t *event)
 {
-    const shapes_t *g = lv_event_get_user_data(e);
-    lv_event_set_ext_draw_size(e, g->reach);
+    const shapes_t *group = lv_event_get_user_data(event);
+    lv_event_set_ext_draw_size(event, group->reach);
 }
 
 /* @cost O(shapes x (pts x count x instr + ptx x len) + binds x (texts + instr)) per build; as shapes_make */
@@ -4515,7 +4515,7 @@ static __attribute__((noinline)) void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_
     if (dynamic) lumip_add(c, o, node, LUMIP_SHAPES, false);
     lumiv_t reach = P(c, node, LUMIK_OVERFLOW);
     if (lumiv_ok(reach) && (group->reach = (uint16_t) clampi(length_of(c, reach, LUMIK_OVERFLOW, "shapes", 0), 0, INT16_MAX))) {
-        lv_obj_add_event_cb(o, shapes_reach_cb, LV_EVENT_REFR_EXT_DRAW_SIZE, group);
+        lv_obj_add_event_cb(o, shapes_reach_callback, LV_EVENT_REFR_EXT_DRAW_SIZE, group);
         lv_obj_refresh_ext_draw_size(o);
     }
     if (group->tick) anim_every_frame(group, shapes_frame_cb);

@@ -50,9 +50,9 @@ def render(doc, size, state, taps, extra, out):
     return out.read_bytes(), m and tuple(map(int, m.groups()))
 
 
-def sent(name, tmp):
-    """The example as a panel is sent it: its `use` inlined and its `scale`, `ticks` and `needle` lowered, in `tmp`."""
-    return libdoc.resolved_path(EX / name / f"{name}.lumi.json", tmp)
+def sent(name, folder):
+    """The example as a panel is sent it: its `use` inlined and its `scale`, `ticks` and `needle` lowered, in `folder`."""
+    return libdoc.resolved_path(EX / name / f"{name}.lumi.json", folder)
 
 
 def one_screen(name, k, tmp, bundle, n_screens, before):

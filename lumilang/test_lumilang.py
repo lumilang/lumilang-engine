@@ -245,10 +245,10 @@ def renderer_table(src, name):
 
 def check_lowered(node, reads, fail):
     """The keys lumilanglib lowers: the schema takes them and the renderer never reads them, both ways."""
-    for k in sorted(LOWERED & reads):
-        fail(f"lumilang.c reads '{k}' now: drop it from lumilang/test_lumilang.py LOWERED")
-    for k in sorted(LOWERED - node):
-        fail(f"'{k}' in lumilang/test_lumilang.py LOWERED is no node property the schema takes: drop it")
+    for key in sorted(LOWERED & reads):
+        fail(f"lumilang.c reads '{key}' now: drop it from lumilang/test_lumilang.py LOWERED")
+    for key in sorted(LOWERED - node):
+        fail(f"'{key}' in lumilang/test_lumilang.py LOWERED is no node property the schema takes: drop it")
 
 
 def test_schema_matches_renderer(fail):
@@ -258,22 +258,22 @@ def test_schema_matches_renderer(fail):
     style = set(defs["style"]["properties"])
 
     reads, known = renderer_node_props(src)
-    for k in sorted(node - reads - set(PENDING) - LOWERED):
-        fail(f"schema accepts node property '{k}' and lumilang.c never reads it "
+    for key in sorted(node - reads - set(PENDING) - LOWERED):
+        fail(f"schema accepts node property '{key}' and lumilang.c never reads it "
              f"- the `wrap` failure again")
     check_lowered(node, reads, fail)
-    for k in sorted(set(PENDING) & reads):
-        fail(f"lumilang.c reads '{k}' now: drop it from tools/kindkeys.py PENDING")
-    for k in sorted(set(PENDING) - node):
-        fail(f"'{k}' in tools/kindkeys.py PENDING is no node property the schema takes: drop it")
-    for k in sorted(reads - node - shape_child_property_union(defs)):
-        fail(f"lumilang.c reads node property '{k}' and the schema refuses it: "
+    for key in sorted(set(PENDING) & reads):
+        fail(f"lumilang.c reads '{key}' now: drop it from tools/kindkeys.py PENDING")
+    for key in sorted(set(PENDING) - node):
+        fail(f"'{key}' in tools/kindkeys.py PENDING is no node property the schema takes: drop it")
+    for key in sorted(reads - node - shape_child_property_union(defs)):
+        fail(f"lumilang.c reads node property '{key}' and the schema refuses it: "
              f"a feature nobody can use")
-    for k in sorted(node - known - LOWERED):
-        fail(f"'{k}' is in the schema and not in lumilang.c's KNOWN_KINDS, so a "
+    for key in sorted(node - known - LOWERED):
+        fail(f"'{key}' is in the schema and not in lumilang.c's KNOWN_KINDS, so a "
              f"document using it is counted as ignored_props")
-    for k in sorted(patch - node):
-        fail(f"patch property '{k}' is not a node property")
+    for key in sorted(patch - node):
+        fail(f"patch property '{key}' is not a node property")
 
     # A class carries paint, the layout subset of a `when` patch, and its own
     # `when`. @req UI-19
@@ -283,8 +283,8 @@ def test_schema_matches_renderer(fail):
     # Three kinds of class key: what becomes an lv_style_t, what the layout
     # reads, and what only the build context carries (STYLE_CTX_ID).
     carried = paint | layout | renderer_table(src, "STYLE_CTX_ID") | {"when"}
-    for k in sorted(style - carried - STYLE_PENDING - STYLE_LOWERED):
-        fail(f"schema accepts style key '{k}' and lumilang.c never reads it")
+    for key in sorted(style - carried - STYLE_PENDING - STYLE_LOWERED):
+        fail(f"schema accepts style key '{key}' and lumilang.c never reads it")
     for k in sorted(carried - style):
         fail(f"lumilang.c reads style key '{k}' and the schema refuses it")
     for k in sorted(paint ^ declared):

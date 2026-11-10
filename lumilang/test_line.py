@@ -199,12 +199,12 @@ def test_needle(tmp):
              "value")
 
 
-def ink(tmp, name, document, state=None):
+def ink(folder, name, document, state=None):
     """The box of the pixels `document` draws that the same box without its node does not: (left, top, right, bottom)."""
-    render(tmp, name, document, state)
-    w, h, rows = read_png(tmp / f"{name}-{SIZE}.png")
-    _, _, bare = read_png(tmp / f"needle_bare-{SIZE}.png")
-    lit = [(x, y) for y in range(h) for x in range(w) if rows[y][3 * x:3 * x + 3] != bare[y][3 * x:3 * x + 3]]
+    render(folder, name, document, state)
+    width, height, rows = read_png(folder / f"{name}-{SIZE}.png")
+    _, _, bare = read_png(folder / f"needle_bare-{SIZE}.png")
+    lit = [(x, y) for y in range(height) for x in range(width) if rows[y][3 * x:3 * x + 3] != bare[y][3 * x:3 * x + 3]]
     if not lit:
         return None
     return (min(x for x, _ in lit), min(y for _, y in lit), max(x for x, _ in lit), max(y for _, y in lit))
@@ -222,16 +222,16 @@ NEEDLE_TIPS = (
 )
 
 
-def test_needle_points(tmp):
+def test_needle_points(folder):
     """A needle is one stroke from its box's centre to the point its value turns to, `length` in radius units (50 reaches
     the edge); a value bound to state draws what the same number written draws. @req UI-30"""
-    render(tmp, "needle_bare", box_doc({"type": "box", "id": "nd", "width": 100, "height": 100}, "needle_probe"))
-    for at, (what, value, from_deg, to_deg, want) in enumerate(NEEDLE_TIPS):
-        got = ink(tmp, f"needle_tip{at}", doc_needle(value, 50, from_deg, to_deg))
-        if got is None or max(abs(g - w) for g, w in zip(got, want)) > 1:
+    render(folder, "needle_bare", box_doc({"type": "box", "id": "nd", "width": 100, "height": 100}, "needle_probe"))
+    for at, (what, value, from_degrees, to_degrees, want) in enumerate(NEEDLE_TIPS):
+        got = ink(folder, f"needle_tip{at}", doc_needle(value, 50, from_degrees, to_degrees))
+        if got is None or max(abs(edge - wanted) for edge, wanted in zip(got, want)) > 1:
             fail(f"a needle: {what}: it inks {got}, not {want}")
-    written = render(tmp, "needle_written", doc_needle(25, 50, 0, 360))
-    bound = render(tmp, "needle_bound", doc_needle({"$": "v", "min": 0, "max": 100}, 50, 0, 360), state={"v": 25})
+    written = render(folder, "needle_written", doc_needle(25, 50, 0, 360))
+    bound = render(folder, "needle_bound", doc_needle({"$": "v", "min": 0, "max": 100}, 50, 0, 360), state={"v": 25})
     if written is None or written != bound:
         fail("a needle bound to a state value of 25 does not draw what the written 25 draws")
 
