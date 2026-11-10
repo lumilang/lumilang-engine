@@ -50,8 +50,8 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
     tree_t *was = tree_enter(tree);
     uint16_t scope = c->fs;
     bool built = tree_open(parent) && tree_add(c, root, TREE_NONE, -1) >= 0;
-    if (built && s_tree_strict && tree_fills_a_hug()) {
-        tree_reason_once("doc", "fill-in-hug");
+    if (built && s_tree_strict && tree_share_widens()) {   /* layout: a share placed would widen its stretch */
+        tree_reason_once("doc", "share-in-stretch");
         built = false;
     }
     c->fs = scope;

@@ -158,19 +158,6 @@ static void tree_settle(ctx_t *c)
     tree_focus_stops(c);   /* focus: which records the keys stop on */
 }
 
-/* A record that fills a side, or takes a percent of it, on which its parent hugs: the objects stretch it to its widest
- * sibling, the record layout gives it nothing. A build the cover table chose turns back on one. */
-/* @cost O(nodes) per build; nodes = the entered tree's records */
-static bool tree_fills_a_hug(void)
-{
-    for (uint16_t at = 1; at < s_tree.count; at++) {
-        const tree_node_t *r = &s_tree.n[at], *parent = &s_tree.n[r->parent];
-        bool wide = r->w_spec == TS_FILL || r->w_spec <= TS_PCT, high = r->h_spec == TS_FILL || r->h_spec <= TS_PCT;
-        if ((wide && parent->w_spec == TS_HUG) || (high && parent->h_spec == TS_HUG)) return true;
-    }
-    return false;
-}
-
 /* ----------------------------------------------------------------------------------- a whole document's object -- */
 
 /* The one object of a whole document's tree, and its screen: gone, shown, hidden, drawn and pressed. */
@@ -474,8 +461,8 @@ static bool tree_island_build(ctx_t *c, lv_obj_t *host, lumiv_t node, int kind)
     c->fs = scope;
     c->cls_valid = false;
     if (built) tree_island_read(host);
-    if (built && tree_fills_a_hug()) {
-        tree_reason_once("host", "fill-in-hug");
+    if (built && tree_host_share_widens(host, c->hug_w, c->hug_h)) {   /* layout: a share placed would widen its stretch */
+        tree_reason_once("host", "share-in-stretch");
         built = false;
     }
     bool presses = built && tree_island_pressable();

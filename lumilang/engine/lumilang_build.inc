@@ -1347,6 +1347,9 @@ static int32_t size_px(size_val_t s, int32_t base)
     return s.pct ? LV_MAX(0, s.px + lumim_scale_rounded(s.pct100, base, 10000)) : s.px;
 }
 
+/* Whether a size is the whole of its parent's side: 100% and no pixels beside it. */
+static bool size_whole(size_val_t size) { return size.pct && size.px == 0 && size.pct100 == 10000; }
+
 /* Layout resolution order (SPEC.md): a box that hugs is measured without its `%` children (its shares, written or
  * bound), fixed, and each share gets its part in pixels, so LVGL never gets a size that asks for itself (B-F03: an
  * assert and a restart; bound ones grew without end). 100% across a flow is floor_axis()'s; in a wrapping row a `%` is
@@ -1364,10 +1367,10 @@ static lv_flex_align_t lagging_place(lv_obj_t *box, bool wide)
 /* A `%` that asks `box` for a part of itself: 100% does only along a flow's main axis (`main`) - across it, it is
  * floor_axis()'s stretch, and LVGL leaves a box with no flow out of its own measure (B-F03c: a line 100% wide in a
  * hugging row) - and across a lagging_place() box. In a wrapping box a `%` is content (percent_of_hug()). */
+static bool share_asks(bool whole, bool main, bool lags, bool wraps) { return (!whole || main || lags) && !wraps; }   /* on plain facts: an object's box or a record's */
 static bool share_of(size_val_t size, lv_obj_t *box, bool wide, bool main)
 {
-    bool whole = size.px == 0 && size.pct100 == 10000;
-    return size.pct && (!whole || main || lagging_place(box, wide) != LV_FLEX_ALIGN_START) && !event_dsc_of(box, wrap_carrier);
+    return size.pct && share_asks(size_whole(size), main, lagging_place(box, wide) != LV_FLEX_ALIGN_START, event_dsc_of(box, wrap_carrier) != NULL);
 }
 
 /* `o`'s size on one axis, as carried, when it is a share of `box`. */
@@ -1754,7 +1757,7 @@ static void min_axis(lv_obj_t *o, int32_t v, bool w) { if (w) lv_obj_set_style_m
 static void floor_bound(lv_obj_t *o, bool w, size_val_t s)
 {
     uintptr_t axis = w ? 1 : 2, was = (uintptr_t) event_user_data(o, floor_carrier);
-    uintptr_t on = s.pct && s.px == 0 && s.pct100 == 10000 ? 4 : 0;
+    uintptr_t on = size_whole(s) ? 4 : 0;
     if ((was & 3) != axis || (was & 4) == on) return;
     carrier_put(o, floor_carrier, axis | on);
     min_axis(o, on ? LV_SIZE_CONTENT : 0, w);
@@ -2543,12 +2546,13 @@ static bool hugs_axis(int32_t size, bool shares, bool parent_hugs)
 /* A cross-axis stretch into a parent that hugs it is pct(100) of a size that does
  * not count it: its siblings', or 0 alone, and a 0-wide row takes no tap (#1117).
  * Its own content is its floor, whatever a max or a scroll says (LVGL's min wins over max). */
+static bool floor_stretches(bool whole, bool min_stated) { return whole && !min_stated; }   /* of a parent that hugs the axis; an object's stretch or a record's */
 static void floor_axis(ctx_t *c, lv_obj_t *o, lumiv_t node, bool hugs, int32_t v, bool w)
 {
     if (!hugs) return;
     size_val_t held;
-    bool bound = carried(o, w, &held);
-    if ((!bound && v != lv_pct(100)) || lumiv_ok(P(c, node, w ? LUMIK_MIN_WIDTH : LUMIK_MIN_HEIGHT))) return;
+    bool bound = carried(o, w, &held);   /* a bound one is floored while it is whole: floor_bound() */
+    if (!floor_stretches(bound || v == lv_pct(100), lumiv_ok(P(c, node, w ? LUMIK_MIN_WIDTH : LUMIK_MIN_HEIGHT)))) return;
     if (bound) {
         carrier_put(o, floor_carrier, w ? 1 : 2);
         floor_bound(o, w, held);
