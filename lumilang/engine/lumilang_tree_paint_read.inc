@@ -1,0 +1,203 @@
+/* POC, not for merge. The record path, what paint reads off a node's classes beyond its colours, radius and font: a
+ * border's colour, LVGL's two-stop ramp, the fill the paint kernel draws and `background-opacity`, read by the object
+ * path's own class readers (lumilang_style.inc, lumilang_paint.inc) and kept in a block beside the records that state one.
+ * Included by lumilang_tree.inc ahead of the reads; what is drawn of them is lumilang_tree_paint.inc's. */
+#ifndef LUMILANG_AMALGAMATION
+#error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
+#endif
+
+/* -------------------------------------------------------------------------------------------- what paint reads -- */
+
+enum { TP_BORDER_COLOR = 1, TP_HAIRLINE = 2 };   /* `border-color` stated; the no-ladder hairline is the border */
+
+/* What only some records state: one block each, by tree_node_t.paint - 1. */
+typedef struct tree_paint {
+    lv_color_t border;      /* `border-color`; without TP_BORDER_COLOR the kind's own, as LVGL has it */
+    lv_color_t ramp_to;     /* `gradient-to`: the far stop of LVGL's two-stop ramp over the record's fill */
+    uint8_t ramp;           /* LV_GRAD_DIR_NONE, or the way that ramp runs */
+    uint8_t flags;          /* TP_* */
+#if LUMILANG_FILL
+    paint_t *fill;          /* the paint kernel's recipe where a class states a fill key (apply_fill_to); NULL: LVGL's own fill */
+#endif
+} tree_paint_t;
+
+static const tree_paint_t *tree_paint_of(const tree_node_t *record) { return record->paint ? &s_tree.paint[record->paint - 1] : NULL; }
+
+/* The record's block, made at its first use; NULL with no room for one. */
+static tree_paint_t *tree_paint_make(tree_node_t *record)
+{
+    if (record->paint) return &s_tree.paint[record->paint - 1];
+    tree_paint_t *block = tree_block_add(&s_tree.paint, &s_tree.n_paint, &s_tree.cap_paint, sizeof *block);
+    if (block) record->paint = s_tree.n_paint;
+    return block;
+}
+
+/* The opacity the record's fill covers what is under it with: its fill's, else its own `background-opacity`. */
+static lv_opa_t tree_fill_opacity(const tree_node_t *record)
+{
+#if LUMILANG_FILL
+    const tree_paint_t *paint = tree_paint_of(record);
+    if (paint && paint->fill) return paint->fill->opacity;
+#endif
+    return record->bg_opa;
+}
+
+/* The ground the record gives what lies over it, as lumilang_node_fill_ends() and the dump's ground_stops() read an
+ * object's: its fill's two end stops, else its colour at both ends. False: it does not hide what is under. */
+static bool tree_fill_ends(const tree_node_t *record, lv_color_t *near_stop, lv_color_t *far_stop)
+{
+    if (tree_fill_opacity(record) < LV_OPA_80) return false;
+    *near_stop = *far_stop = record->bg;
+#if LUMILANG_FILL
+    const tree_paint_t *paint = tree_paint_of(record);
+    if (paint && paint->fill && paint->fill->recipe.stops > 1) *far_stop = paint->fill->stop[2];
+#endif
+    return true;
+}
+
+/* The kinds whose box LVGL's lv_obj_draw() paints: a card (box_create()) or a button; a label's, a bar's and an image's
+ * boxes take no class paint on records. */
+static bool tree_card(const tree_node_t *record) { return record->kind <= TK_SPACER; }
+static bool tree_boxed(const tree_node_t *record) { return tree_card(record) || record->kind == TK_BUTTON; }
+
+/* A property of the card look every box, row, col and spacer object starts from (box_look_made()). */
+static lv_style_value_t tree_card_look(lv_style_prop_t property)
+{
+    lv_style_value_t value;
+    if (lv_style_get_prop(&s_box.look, property, &value) != LV_STYLE_RES_FOUND) value = lv_style_prop_get_default(property);
+    return value;
+}
+
+/* A look's `border-color` laid over the record (tlook_field_set). */
+static void tree_border_set(tree_node_t *record, lv_color_t color)
+{
+    tree_paint_t *paint = tree_paint_make(record);
+    if (!paint) return;
+    paint->border = color;
+    paint->flags |= TP_BORDER_COLOR;
+}
+
+#if LUMILANG_FILL
+/* Whether a fill's recipe moved: what paint_draw() reads of it. */
+static bool tree_fill_differs(const paint_t *was, const paint_t *now)
+{
+    return memcmp(&was->recipe, &now->recipe, sizeof was->recipe) || !lv_color_eq(was->ink, now->ink) || was->opacity != now->opacity
+        || !lv_color_eq(was->stop[0], now->stop[0]) || !lv_color_eq(was->stop[1], now->stop[1]) || !lv_color_eq(was->stop[2], now->stop[2]);
+}
+#endif
+
+/* What the classes of one record say, read in order. */
+typedef struct {
+    tree_paint_t keys;
+    lumiv_t opacity;       /* `background-opacity` of the last class stating it */
+    bool coloured;      /* a class states `background-color` */
+} tree_paint_read_t;
+
+/* One class onto the read, over an earlier class's, as apply_style_obj() lays it on the object: a class with a fill key
+ * goes to the paint kernel (apply_fill_to, as apply_fill), else its `gradient-to` is LVGL's ramp (apply_gradient_read,
+ * as apply_grad_style); the no-ladder hairline where a card colour has no border (hairline_wanted). */
+/* @cost O(keys) per class; keys <= 48, as apply_fill_to */
+static void tree_paint_class(ctx_t *context, lumiv_t style, tree_paint_read_t *read)
+{
+    lumiv_t when = lumiv_get(style, LUMIK_WHEN), value;
+    lv_color_t to;
+    lv_grad_dir_t direction;
+#if LUMILANG_FILL
+    if (fill_states(style)) {
+        if (!read->keys.fill) read->keys.fill = paint_new();
+        if (read->keys.fill) apply_fill_to(context, read->keys.fill, style, when);
+    } else
+#endif
+    {
+        apply_gradient_read(context, style, when, &to, &direction);
+        if (direction != LV_GRAD_DIR_NONE) {
+            read->keys.ramp_to = to;
+            read->keys.ramp = (uint8_t) direction;
+        }
+    }
+    if (lumiv_ok(value = patched_in(context, style, when, LUMIK_BACKGROUND_COLOR))) {
+        read->coloured = true;
+        if (hairline_wanted(context, style, when, lumiv_vocab(value))) read->keys.flags |= TP_HAIRLINE;
+    }
+    if (lumiv_ok(value = patched(context, style, LUMIK_BACKGROUND_OPACITY))) read->opacity = value;
+}
+
+/* apply_styles()' end: `background-opacity` of the last class stating it holds over a later class's opaque colour; a
+ * card or a button with an opacity and no colour shows its kind's own colour; a fill keeps the opacity and the box
+ * draws no LVGL fill under it (paint_settle). The record's `bg_opa`. */
+static lv_opa_t tree_paint_opacity(ctx_t *context, tree_node_t *record, tree_paint_read_t *read)
+{
+    lv_opa_t box_opacity = lumiv_ok(read->opacity) ? opa_of_percent(lumiv_int(read->opacity, 100)) : record->bg_opa;
+    if (lumiv_ok(read->opacity) && !read->coloured)
+        record->bg = tree_card(record) ? tree_card_look(LV_STYLE_BG_COLOR).color : token_by_id(LUMIVV_SURFACE_2);
+#if LUMILANG_FILL
+    if (read->keys.fill) {
+        paint_settle_in(context, read->keys.fill, lumiv_ok(read->opacity) ? box_opacity : LV_OPA_COVER);
+        record->bg = read->keys.fill->stop[0];
+        box_opacity = LV_OPA_TRANSP;
+    }
+#endif
+    return box_opacity;
+}
+
+/* The read written to the record's block (made where it states a key); whether what is drawn moved. */
+static bool tree_paint_store(tree_node_t *record, const tree_paint_t *was, const tree_paint_t *now, bool moved)
+{
+    bool stated = now->flags || now->ramp != LV_GRAD_DIR_NONE;
+#if LUMILANG_FILL
+    stated |= now->fill != NULL;
+#endif
+    if (!stated && !record->paint) return moved;
+    tree_paint_t *block = tree_paint_make(record);
+    if (!block) {
+#if LUMILANG_FILL
+        if (now->fill && !was->fill) free(now->fill);
+#endif
+        return moved;
+    }
+    *block = *now;
+    return moved || !lv_color_eq(was->border, now->border) || !lv_color_eq(was->ramp_to, now->ramp_to) || was->ramp != now->ramp
+        || was->flags != now->flags;
+}
+
+/* The paint keys apply_styles() takes off a node's classes beyond its colours, radius and font: a border's colour, a
+ * ramp, a fill and `background-opacity`, each class in order and the last one stating a key winning it. Whether what
+ * is drawn moved. */
+/* @cost O(cls x keys) per node; cls <= 8 (LUMILANG_NODE_CLASSES), keys <= 48, as apply_styles */
+static bool tree_paint_keys(ctx_t *context, tree_node_t *record, lumiv_t node)
+{
+    if (!tree_boxed(record)) return false;
+    tree_paint_t was = record->paint ? s_tree.paint[record->paint - 1] : (tree_paint_t) { .ramp = LV_GRAD_DIR_NONE };
+    tree_paint_read_t read = { .keys = { .ramp = LV_GRAD_DIR_NONE }, .opacity = lumiv_none() };
+#if LUMILANG_FILL
+    read.keys.fill = was.fill;
+    paint_t fill_was;
+    if (was.fill) fill_was = *was.fill;
+#endif
+    lumiv_t value = tree_key(context, node, LUMIK_BORDER_COLOR);
+    if (lumiv_ok(value)) {
+        read.keys.border = token_of(value);
+        read.keys.flags |= TP_BORDER_COLOR;
+    }
+    resolve_node_classes(context, node);
+    for (int class_index = 0; class_index < context->n_cls; class_index++) tree_paint_class(context, cls_node(context, class_index), &read);
+    lv_opa_t box_opacity = tree_paint_opacity(context, record, &read);
+    bool moved = box_opacity != record->bg_opa;
+    record->bg_opa = box_opacity;
+#if LUMILANG_FILL
+    moved |= read.keys.fill && (!was.fill || tree_fill_differs(&fill_was, read.keys.fill));
+#endif
+    return tree_paint_store(record, &was, &read.keys, moved);
+}
+
+/* The blocks freed with the tree. */
+/* @cost O(blocks) per tree freed; blocks <= the records that state a paint key */
+static void tree_paint_free(void)
+{
+#if LUMILANG_FILL
+    for (uint16_t at = 0; at < s_tree.n_paint; at++) free(s_tree.paint[at].fill);
+#endif
+    free(s_tree.paint);
+    s_tree.paint = NULL;
+    s_tree.n_paint = s_tree.cap_paint = 0;
+}

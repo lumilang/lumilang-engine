@@ -97,17 +97,23 @@ static void focus_ring(lv_obj_t *o)
 /* Depth is a tint, and a panel with no `surface-2` has none. The substitute is a
  * hairline, put on HERE because a document that had to know its panel would not
  * be a LumiLang document. Skipped if the document set a border. @req UI-11 */
+static bool hairline_wanted(const ctx_t *context, lumiv_t style, lumiv_t when, int background_word)
+{
+    if (lumilang_theme_has_ladder()) return false;
+    if (background_word == LUMIVV_FREE || background_word == LUMIVV_HEX) return false;
+    if (background_word == LUMIVV_BG) return false;                  /* the page is not a card */
+    if (lumiv_ok(style) && lumiv_ok(patched_in(context, style, when, LUMIK_BORDER_WIDTH))) return false;
+#if LUMILANG_FILL
+    if (lumiv_ok(patched_in(context, style, when, LUMIK_FILL_GLOW))) return false;   /* a glow is light, not a card */
+#endif
+    return true;
+}
+
 static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, lumiv_t st,
                                   lumiv_t when, int bg_vocab)
 {
-    if (lumilang_theme_has_ladder()) return;
-    if (bg_vocab == LUMIVV_FREE || bg_vocab == LUMIVV_HEX) return;
-    if (bg_vocab == LUMIVV_BG) return;                  /* the page is not a card */
     if (text_is(o)) return;   /* a label node is text, not a card */
-    if (lumiv_ok(st) && lumiv_ok(patched_in(c, st, when, LUMIK_BORDER_WIDTH))) return;
-#if LUMILANG_FILL
-    if (lumiv_ok(patched_in(c, st, when, LUMIK_FILL_GLOW))) return;   /* a glow is light, not a card */
-#endif
+    if (!hairline_wanted(c, st, when, bg_vocab)) return;
     lv_obj_set_style_border_width(o, LUMILANG_PX(1), LV_PART_MAIN);
     lv_obj_set_style_border_color(o, token_by_id(LUMIVV_OUTLINE), LV_PART_MAIN);
     lv_obj_set_style_border_opa(o, LV_OPA_COVER, LV_PART_MAIN);
@@ -157,10 +163,14 @@ static bool is_style_paint_key(int key)
  * is what holds the cost to two properties on the object. On a `bar` or
  * `slider` it paints the INDICATOR, the fill whose extent is the value; `background-color`
  * goes on painting the box behind it (SPEC.md section 5). @req UI-40 */
-static void apply_grad_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
+/* The ramp a class states, `gradient-to` and the way `gradient-direction` gives it, for an object or a record;
+ * `*direction` LV_GRAD_DIR_NONE where it states none. A `static void apply_*(c, st, when` so lumilang/test_lumilang.py follows
+ * it out of apply_style_obj(). */
+static void apply_gradient_read(ctx_t *context, lumiv_t style, lumiv_t when, lv_color_t *to, lv_grad_dir_t *direction)
 {
-    lumiv_t v = patched_in(c, st, when, LUMIK_GRADIENT_TO);
-    if (!lumiv_ok(v)) return;
+    *direction = LV_GRAD_DIR_NONE;
+    lumiv_t stated = patched_in(context, style, when, LUMIK_GRADIENT_TO);
+    if (!lumiv_ok(stated)) return;
 
     /* A panel with only its inks (1-bit, fixed palette) has no value between them, so the ramp is a flat fill
      * there and SPEC.md section 10 requires that be named, not taken quietly.
@@ -168,15 +178,24 @@ static void apply_grad_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
     if (lumilang_theme_inks_only()) {
         LUMILOG(W, 55, "gradient-to: this panel has no ramp to draw; "
                       "the fill is flat");
-        c->rep->ignored_props++;
+        context->rep->ignored_props++;
         return;
     }
 
+    lumiv_t axis = patched_in(context, style, when, LUMIK_GRADIENT_DIRECTION);
+    *to = token_of(stated);
+    *direction = lumiv_ok(axis) && lumiv_vocab(axis) == LUMIVV_TO_BOTTOM ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR;
+}
+
+static void apply_grad_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
+{
+    lv_color_t to;
+    lv_grad_dir_t direction;
+    apply_gradient_read(c, st, when, &to, &direction);
+    if (direction == LV_GRAD_DIR_NONE) return;
     lv_style_selector_t part = bar_is(o) ? LV_PART_INDICATOR : LV_PART_MAIN;
-    lumiv_t ax = patched_in(c, st, when, LUMIK_GRADIENT_DIRECTION);
-    lv_obj_set_style_bg_grad_color(o, token_of(v), part);
-    lv_obj_set_style_bg_grad_dir(o, lumiv_ok(ax) && lumiv_vocab(ax) == LUMIVV_TO_BOTTOM
-                                    ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR, part);
+    lv_obj_set_style_bg_grad_color(o, to, part);
+    lv_obj_set_style_bg_grad_dir(o, direction, part);
 }
 
 /* Opacity is a percentage; clamped, since the cast to lv_opa_t would wrap. */

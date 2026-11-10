@@ -1,6 +1,6 @@
-/* POC, not for merge. The record path, paint: a record and its subtree drawn into a layer (fill, text, picture,
- * slider, hosted group, scrollbar), the recolour and the grow a look lays on it, and the one object's draw event. Included by
- * lumilang_tree.inc. */
+/* POC, not for merge. The record path, paint: a record and its subtree drawn into a layer (fill, ramp, border, text,
+ * picture, slider, hosted group, scrollbar), the recolour and the grow a look lays on it, and the one object's draw
+ * event. Included by lumilang_tree.inc. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -75,6 +75,35 @@ static void tree_draw_text(lv_layer_t *layer, const tree_node_t *r, const lv_are
     lv_draw_label(layer, &label, &at);
 }
 
+/* The border's width LVGL draws: `border-width` as the layout keeps it, or the no-ladder hairline. */
+static int32_t tree_border_width(const tree_node_t *r)
+{
+    const tree_paint_t *paint = tree_paint_of(r);
+    if (paint && (paint->flags & TP_HAIRLINE)) return LUMILANG_PX(1);
+    return r->lay ? s_tree.lay[r->lay - 1].border : 0;
+}
+
+/* The border's colour: `border-color`, the hairline's `outline`, else what LVGL gives the kind (the card's grey, black). */
+static lv_color_t tree_border_color(const tree_node_t *r)
+{
+    const tree_paint_t *paint = tree_paint_of(r);
+    if (paint && (paint->flags & TP_BORDER_COLOR)) return paint->border;
+    if (paint && (paint->flags & TP_HAIRLINE)) return token_by_id(LUMIVV_OUTLINE);
+    return tree_card(r) ? tree_card_look(LV_STYLE_BORDER_COLOR).color : lv_style_prop_get_default(LV_STYLE_BORDER_COLOR).color;
+}
+
+/* Whether the border is drawn after the record's children, as the theme's card draws it (border_post). */
+static bool tree_border_after(const tree_node_t *r) { return tree_card(r) && tree_card_look(LV_STYLE_BORDER_POST).num; }
+
+/* LVGL's two-stop ramp over a fill, as lv_obj_init_draw_rect_dsc() sets it from `bg_grad_dir` and `bg_grad_color`: the
+ * fill's colour to `to`, both under the recolour. */
+static void tree_ramp_stops(lv_draw_rect_dsc_t *paint, lv_grad_dir_t direction, lv_color_t to, tree_recolor_t recolor)
+{
+    paint->bg_grad.dir = direction;
+    paint->bg_grad.stops[0] = (lv_grad_stop_t) { .color = paint->bg_color, .opa = LV_OPA_COVER, .frac = 0 };
+    paint->bg_grad.stops[1] = (lv_grad_stop_t) { .color = tree_recolored(to, recolor), .opa = LV_OPA_COVER, .frac = 255 };
+}
+
 /* A bar's or a slider's track, the fill its reading reaches (lumilang_bar.inc's bar_fill_in() and bar_draw_in(), which
  * the bar object draws with) and a slider's knob (lumilang_slider.inc's slider_knob_in()), in the kinds' default paints:
  * a stated `background-color` and `border-radius` are the track's, a `gradient-to` ramps the fill. */
@@ -96,11 +125,7 @@ static void tree_draw_reading(lv_layer_t *layer, const tree_node_t *r, const lv_
     lv_area_t fill = bar_fill_in(box, *box, no_padding, reading->value, reading->min, reading->max, reading->reversed, false, &along);
     paint.bg_color = tree_recolored(token_by_id(LUMIVV_ACCENT), rc);
     paint.radius = LV_RADIUS_CIRCLE;
-    if (reading->ramp) {   /* lv_obj_init_draw_rect_dsc()'s two stops: the fill's colour to `gradient-to` */
-        paint.bg_grad.dir = (lv_grad_dir_t) reading->ramp;
-        paint.bg_grad.stops[0] = (lv_grad_stop_t) { .color = paint.bg_color, .opa = LV_OPA_COVER, .frac = 0 };
-        paint.bg_grad.stops[1] = (lv_grad_stop_t) { .color = tree_recolored(reading->ramp_to, rc), .opa = LV_OPA_COVER, .frac = 255 };
-    }
+    if (reading->ramp) tree_ramp_stops(&paint, (lv_grad_dir_t) reading->ramp, reading->ramp_to, rc);
     if ((along ? lv_area_get_width(&fill) : lv_area_get_height(&fill)) > 1)
         bar_draw_in(layer, &paint, &fill, box, box, along, track_radius);
     if (r->kind != TK_SLIDER) return;
@@ -134,16 +159,55 @@ static void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *r)
     lv_draw_rect(layer, &paint, &a);
 }
 
-/* A record's own fill, grown by its press look (transform_width/height: the fill grows, the children stay). A label
- * has none; a bar and a slider draw theirs as their track. */
-static void tree_draw_fill(lv_layer_t *layer, const tree_node_t *r, const lv_area_t *box, int32_t grow, tree_recolor_t rc)
+/* The box lv_obj_draw() gives the record's object, as lv_obj_init_draw_rect_dsc() fills it: its colour under its
+ * `background-opacity`, its ramp, its radius and its border, each faded by its looks and under the recolour. A card's
+ * border (box, row, col, spacer) is drawn after its children (the theme's border_post): the first draw keeps the
+ * border's width, which insets a rounded fill by a pixel, and draws none; `after` draws the border alone. */
+/* @cost O(depth x tracks) per call; as tlook_fade */
+static void tree_box_paint(lv_draw_rect_dsc_t *paint, const tree_node_t *record, tree_recolor_t recolor, bool after)
 {
-    if (r->bg_opa <= LV_OPA_MIN || r->kind == TK_LABEL || r->kind == TK_SLIDER || r->kind == TK_BAR) return;
+    const tree_paint_t *keys = tree_paint_of(record);
+    lv_draw_rect_dsc_init(paint);
+    paint->radius = record->radius;
+    paint->bg_opa = after ? LV_OPA_TRANSP : tlook_fade(record, record->bg_opa);
+    if (paint->bg_opa > LV_OPA_MIN) {
+        paint->bg_color = tree_recolored(record->bg, recolor);
+        if (keys && keys->ramp != LV_GRAD_DIR_NONE) tree_ramp_stops(paint, (lv_grad_dir_t) keys->ramp, keys->ramp_to, recolor);
+    }
+    paint->border_width = tree_border_width(record);
+    if (paint->border_width) {
+        paint->border_opa = tlook_fade(record, LV_OPA_COVER);
+        paint->border_color = tree_recolored(tree_border_color(record), recolor);
+        paint->border_post = !after && tree_border_after(record);
+    }
+}
+
+/* A record's own box, grown by its press look (transform_width/height: the fill grows, the children stay): its fill
+ * from the paint kernel where a class states a fill key (paint_draw, as the object's DRAW_MAIN_BEGIN), then LVGL's
+ * rectangle: its colour or ramp, and its border unless that comes after the children. A label has none; a bar and a
+ * slider draw theirs as their track. */
+/* @cost O(w x h) per draw; as paint_draw, the fill's pixels in the band */
+static void tree_draw_fill(lv_layer_t *layer, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor)
+{
+    if (record->kind == TK_LABEL || record->kind == TK_SLIDER || record->kind == TK_BAR) return;
+    lv_area_t grown = *box;
+    lv_area_increase(&grown, grow, grow);
+#if LUMILANG_FILL
+    const tree_paint_t *keys = tree_paint_of(record);
+    if (keys && keys->fill) paint_draw(layer, keys->fill, &grown, record->radius, tlook_fade(record, keys->fill->opacity));
+#endif
     lv_draw_rect_dsc_t paint;
-    lv_draw_rect_dsc_init(&paint);
-    paint.bg_color = tree_recolored(r->bg, rc);
-    paint.bg_opa = tlook_fade(r, r->bg_opa);
-    paint.radius = r->radius;
+    tree_box_paint(&paint, record, recolor, false);
+    if (paint.bg_opa > LV_OPA_MIN || (paint.border_width && !paint.border_post)) lv_draw_rect(layer, &paint, &grown);
+}
+
+/* A card's border over its children, as lv_obj_draw()'s DRAW_POST draws it after the scrollbar. */
+/* @cost O(depth x tracks) per call; as tree_box_paint */
+static void tree_draw_border_after(lv_layer_t *layer, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor)
+{
+    if (!tree_border_width(record) || !tree_border_after(record)) return;
+    lv_draw_rect_dsc_t paint;
+    tree_box_paint(&paint, record, recolor, true);
     lv_area_t grown = *box;
     lv_area_increase(&grown, grow, grow);
     lv_draw_rect(layer, &paint, &grown);
@@ -208,6 +272,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
         tree_draw_scrollbar(layer, r);
         tree_draw_scrollbar_down(layer, r);
     }
+    tree_draw_border_after(layer, r, &box, grow, rc);
     layer->_clip_area = clip_was;
 }
 

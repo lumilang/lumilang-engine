@@ -2792,7 +2792,7 @@ static void shape_draw_light(lv_layer_t *layer, const shape_paint_t *paint, cons
 {
     const paint_t light = { .recipe = { .light = paint->light }, .stop = { paint->bg },
                             .opacity = paint->opa < LV_OPA_MAX ? LV_OPA_MIX2(paint->bg_opa, paint->opa) : paint->bg_opa };
-    paint_draw(layer, &light, box, 0);
+    paint_draw(layer, &light, box, 0, light.opacity);
 }
 #endif
 

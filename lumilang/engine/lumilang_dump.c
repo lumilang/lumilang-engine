@@ -122,17 +122,15 @@ static const char *state_list(lv_obj_t *obj, char *out, size_t cap)
  * axis, left equal when the ground is flat. Resolved here because the dump
  * carries neither the painting ancestor's box nor its stops, so no consumer
  * could. lumilang/TREEDUMP.md. @req UI-40 */
-static void ground_stops(lv_obj_t *ground, const lv_area_t *area,
-                         lv_color_t *near_c, lv_color_t *far_c)
+void lumilang_dump_ground_stops(const lv_area_t *ground_box, lv_grad_dir_t direction, lv_color_t from_color, lv_color_t to_color,
+                             const lv_area_t *area, lv_color_t *near_colour, lv_color_t *far_colour)
 {
-    lv_grad_dir_t dir = lv_obj_get_style_bg_grad_dir(ground, LV_PART_MAIN);
-    bool hor = dir == LV_GRAD_DIR_HOR;
-    if (!hor && dir != LV_GRAD_DIR_VER) return;
+    bool horizontal = direction == LV_GRAD_DIR_HOR;
+    if (!horizontal && direction != LV_GRAD_DIR_VER) return;
 
-    lv_area_t ground_box, node_box = *area;
-    lv_obj_get_coords(ground, &ground_box);
-    int32_t low = hor ? ground_box.x1 : ground_box.y1, high = hor ? ground_box.x2 : ground_box.y2;
-    int32_t near_end = hor ? node_box.x1 : node_box.y1, far_end = hor ? node_box.x2 : node_box.y2;
+    lv_area_t node_box = *area;
+    int32_t low = horizontal ? ground_box->x1 : ground_box->y1, high = horizontal ? ground_box->x2 : ground_box->y2;
+    int32_t near_end = horizontal ? node_box.x1 : node_box.y1, far_end = horizontal ? node_box.x2 : node_box.y2;
     int32_t span = high - low;
     if (span <= 0) return;
     if (near_end < low) near_end = low;
@@ -140,10 +138,17 @@ static void ground_stops(lv_obj_t *ground, const lv_area_t *area,
     if (far_end < low) far_end = low;
     if (far_end > high) far_end = high;
 
-    lv_color_t c0 = lv_obj_get_style_bg_color(ground, LV_PART_MAIN);
-    lv_color_t c1 = lv_obj_get_style_bg_grad_color(ground, LV_PART_MAIN);
-    *near_c = lv_color_mix(c1, c0, (uint8_t) (255 * (near_end - low) / span));
-    *far_c  = lv_color_mix(c1, c0, (uint8_t) (255 * (far_end - low) / span));
+    *near_colour = lv_color_mix(to_color, from_color, (uint8_t) (255 * (near_end - low) / span));
+    *far_colour = lv_color_mix(to_color, from_color, (uint8_t) (255 * (far_end - low) / span));
+}
+
+/* An object's ramp, as its style holds it. */
+static void ground_stops(lv_obj_t *ground, const lv_area_t *area, lv_color_t *near_colour, lv_color_t *far_colour)
+{
+    lv_area_t ground_box;
+    lv_obj_get_coords(ground, &ground_box);
+    lumilang_dump_ground_stops(&ground_box, lv_obj_get_style_bg_grad_dir(ground, LV_PART_MAIN), lv_obj_get_style_bg_color(ground, LV_PART_MAIN),
+                            lv_obj_get_style_bg_grad_color(ground, LV_PART_MAIN), area, near_colour, far_colour);
 }
 
 /* The ground under `area`, from `from` up: the nearest ancestor that actually paints, and the two ends of it under the
@@ -361,7 +366,7 @@ static void dump_record_body(lv_obj_t *host, const lumilang_dump_record_t *row, 
                  row->scroll_max, tf(!row->scrolling));
     node_fields_t fields = { .area = &row->area, .type = row->type, .scroll = row->scroll, .snap = "", .gesture = row->drag ? "exclude" : "", .enabled = row->enabled,
                         .hidden = row->hidden, .clickable = row->clickable, .font = lumilang_font_role(row->font), .foreground = row->color,
-                        .ground = row->ground, .ground_far = row->ground, .grid = in_template ? "" : grid, .drag = row->drag,
+                        .ground = row->ground, .ground_far = row->ground_far, .grid = in_template ? "" : grid, .drag = row->drag,
                         .live = in_template ? "" : row->pressed && row->checked ? ",\"state\":[\"pressed\",\"checked\"]"
                                 : row->pressed ? ",\"state\":[\"pressed\"]" : row->checked ? ",\"state\":[\"checked\"]" : ",\"state\":[]",
                         .position = pos, .scrollbar = row->scrollbar };

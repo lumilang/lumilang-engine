@@ -69,13 +69,14 @@ static bool tree_paint(ctx_t *c, tree_node_t *r, lumiv_t node)
     else if (r->kind != TK_IMAGE && r->parent != TREE_NONE) r->color = s_tree.n[r->parent].color;   /* inherited, as LVGL's text colour is */
     if (lumiv_ok(v = tree_key(c, node, LUMIK_FONT))) r->font = (uint16_t) lumiv_vocab(v);
     r->radius = tree_length(c, node, LUMIK_BORDER_RADIUS);
+    bool keys_moved = tree_paint_keys(c, r, node);   /* paint: a border, a ramp, a fill, `background-opacity` */
     lumiv_t ref = patched(c, node, LUMIK_CLASS);
     if (lumiv_ok(ref) && value_is(ref) && value_string_reads(c, ref)) r->flags |= TF_DYN;
     bool moved = !lv_color_eq(bg, r->bg) || !lv_color_eq(color, r->color) || bg_opa != r->bg_opa || font != r->font || radius != r->radius;
     if (!lv_color_eq(color, r->color)) tree_tint_children(r, r->color);
     if (r->look) tlook_rebase(r);   /* the record's own look is the base a look moves from */
     moved &= tree_paint_differs(r, bg, color, bg_opa, font, radius);   /* refresh: asked again once the look lies over its base */
-    return moved;
+    return moved | keys_moved;   /* paint: both bools, no branch */
 }
 
 /* A bound slider's range, whole numbers only in this POC: min, max and step as integers (a fraction reads as 1). */

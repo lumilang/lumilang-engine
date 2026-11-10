@@ -78,7 +78,7 @@ typedef struct {
     lv_area_t area;
     const char *type, *id, *text, *scroll;
     const lv_font_t *font;
-    lv_color_t color, ground;
+    lv_color_t color, ground, ground_far;   /* `ground` at the row's two ends along the ground's ramp */
     int parent, depth;
     int cols, span;   /* a grid's columns, a grid child's span; 0 none */
     int scroll_at, scroll_max;   /* a scroller's offset along `scroll` and the farthest it goes */
@@ -87,5 +87,9 @@ typedef struct {
     bool scrollbar, scrolling;   /* a scroller shows its bar; a sweep still moves it */
 } lumilang_dump_record_t;
 extern bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dump_record_t *row);
+/* The ground at the two ends of `area` along a two-stop ramp over `ground_box` (`from_color` to `to_color`, `direction`
+ * horizontal or vertical); `*near_colour` and `*far_colour` are left as given when the ramp is flat. */
+void lumilang_dump_ground_stops(const lv_area_t *ground_box, lv_grad_dir_t direction, lv_color_t from_color, lv_color_t to_color,
+                             const lv_area_t *area, lv_color_t *near_colour, lv_color_t *far_colour);
 extern void (*lumilang_dump_extra_fn)(lv_obj_t *widget, lv_obj_t *parent, const lv_area_t *area, const char *text,   // namecheck: ok the hook's name predates #3183; tools/lumilangdump sets it
                                    const lv_font_t *font, FILE *out);

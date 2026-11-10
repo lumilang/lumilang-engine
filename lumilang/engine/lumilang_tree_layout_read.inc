@@ -58,16 +58,8 @@ static bool tree_stretched(const tree_node_t *r, bool horizontal)
 static tree_lay_t *tree_lay_make(tree_node_t *r)
 {
     if (r->lay) return &s_tree.lay[r->lay - 1];
-    if (s_tree.n_lay == s_tree.cap_lay) {   /* doubled as it fills, as the records are */
-        uint16_t cap = (uint16_t) (s_tree.cap_lay ? s_tree.cap_lay * 2u : 8u);
-        tree_lay_t *more = lumilang_realloc(s_tree.lay, sizeof(tree_lay_t) * cap);
-        if (!more) return NULL;
-        s_tree.lay = more;
-        s_tree.cap_lay = cap;
-    }
-    tree_lay_t *lay = &s_tree.lay[s_tree.n_lay++];
-    memset(lay, 0, sizeof *lay);
-    r->lay = s_tree.n_lay;
+    tree_lay_t *lay = tree_block_add(&s_tree.lay, &s_tree.n_lay, &s_tree.cap_lay, sizeof *lay);
+    if (lay) r->lay = s_tree.n_lay;
     return lay;
 }
 
