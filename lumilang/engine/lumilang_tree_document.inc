@@ -30,8 +30,9 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
     tree_t *was = tree_enter(tree);
     uint16_t scope = c->fs;
     bool built = tree_open(parent) && tree_add(c, root, TREE_NONE, -1) >= 0;
-    if (built && tree_fills_a_hug()) {
-        tree_reason_once("doc", "fill-in-hug");
+    const char *kept = built ? tree_layout_kept() : NULL;   /* layout: sizes the objects' own passes leave */
+    if (kept) {
+        tree_reason_once("doc", kept);
         built = false;
     }
     c->fs = scope;

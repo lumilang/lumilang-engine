@@ -95,7 +95,6 @@ typedef struct tree_s {
     uint16_t n_icons, cap_icons;
     uint8_t entered;                   /* the entry points running on it; freed meanwhile, it goes when the last leaves */
     bool dead;
-    bool cut;                          /* an island's label its parent cuts was counted */
     lv_opa_t host_opa;                 /* an island's host's opacity with its ancestors', as it was drawn last; LVGL fades an object's own draws by it, records here */
     /* layout: */
     struct tree_lay *lay;              /* the layout blocks, by tree_node_t.lay - 1 */
@@ -236,6 +235,7 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
 #define TREE_VALUES_COVER
 #include "lumilang_tree_values.inc"     /* the forms of `on` and `when` the cover takes, the placeholder */
 #undef TREE_VALUES_COVER
+#include "lumilang_tree_layout_cover.inc"   /* what the refusal table asks for a layout outside the records */
 #include "lumilang_tree_island_cover.inc"
 #include "lumilang_tree_paint_read.inc"
 #include "lumilang_tree_read.inc"
