@@ -112,13 +112,12 @@ enum {
     TV_PLAIN,      /* a number, a flag or a word: read once at the build, so not a value the state may move */
     TV_VALUE,      /* that, or a value: a state change reads it again */
     TV_TEXT,       /* a text, but one with a `min` and a `max`: the label keeps the wider end's width, a record does not */
-    TV_SIZE,       /* that, a percent only in whole percents: a record keeps no fraction of one */
     TV_CHILDREN,   /* an array, each child held to the table in its turn */
     TV_SCROLL,     /* `x` */
     TV_CLASS,      /* names; one a value picks holds every class of the document to the table */
     TV_STYLE,      /* an object held to the class rows */
     TV_ON,         /* a tap's or a hold's `set` and nothing reported */
-    TV_BIND,       /* a state key with whole `min`, `max` and `step` */
+    TV_BIND,       /* a state key with numbers for `min`, `max` and `step` */
     TV_WHILE,      /* entries on pressed, disabled, checked or a value, each key a TC_LOOK row */
     TV_SIZES,      /* `when`: per size class, keys of this table in a plain form */
     TV_AT,         /* layout: a place, not eased (an eased `at` jumps on records) */
@@ -126,6 +125,7 @@ enum {
     TV_MARGIN,     /* layout: on a child of a row or a col, where the objects keep room for it */
     TV_UNEASED,    /* shapes: any value but one with an `ease` (an eased turn jumps on records) */
     TV_NEEDLE,     /* shapes: a needle whose `value` has no `ease` */
+    TV_BOUND,      /* values: plain, or on a node a binding or a value the bound table reads again (tree_bound_miss()) */
 };
 
 typedef struct { uint16_t key; uint16_t kinds; uint8_t where, form; } tree_cover_key_t;
@@ -136,8 +136,8 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_TYPE, TCK_ALL, TC_NODE, TV_ANY },
     { LUMIK_ID, TCK_ALL, TC_NODE, TV_PLAIN },
     { LUMIK_CHILDREN, TCK_HOSTS | TCK(TK_SHAPES) | TCK(TK_ARC), TC_NODE, TV_CHILDREN },   /* shapes: an arc's, centred */
-    { LUMIK_WIDTH, TCK_ALL, TC_NODE | TC_CLASS, TV_SIZE },
-    { LUMIK_HEIGHT, TCK_ALL, TC_NODE | TC_CLASS, TV_SIZE },
+    { LUMIK_WIDTH, TCK_ALL, TC_NODE | TC_CLASS, TV_BOUND },
+    { LUMIK_HEIGHT, TCK_ALL, TC_NODE | TC_CLASS, TV_BOUND },
     { LUMIK_MIN_WIDTH, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_MIN_HEIGHT, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_MAX_WIDTH, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
@@ -153,9 +153,12 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_STYLE, TCK_ALL, TC_NODE, TV_STYLE },
     { LUMIK_WHEN, TCK_ALL, TC_NODE | TC_CLASS, TV_SIZES },
     { LUMIK_TEXT, TCK_TEXT, TC_NODE, TV_TEXT },
-    { LUMIK_SRC, TCK(TK_IMAGE), TC_NODE, TV_PLAIN },
     { LUMIK_ALT, TCK(TK_IMAGE), TC_NODE, TV_PLAIN },
-    { LUMIK_TINT, TCK(TK_IMAGE), TC_NODE | TC_LOOK, TV_PLAIN },
+    /* values: the keys the bound table reads again on a state change; a class's or a look's stays plain */
+    { LUMIK_SRC, TCK(TK_IMAGE), TC_NODE, TV_BOUND },
+    { LUMIK_TINT, TCK(TK_IMAGE), TC_NODE | TC_CLASS | TC_LOOK, TV_BOUND },
+    { LUMIK_TINT, TCK_ALL & ~TCK(TK_IMAGE), TC_CLASS, TV_PLAIN },   /* colours a picture alone (apply_paint_in()): nothing to read on another kind */
+    /* values: end */
     { LUMIK_BIND, TCK(TK_SLIDER), TC_NODE, TV_BIND },
     { LUMIK_ON, TCK_DRAWN, TC_NODE, TV_ON },
     { LUMIK_WHILE, TCK_DRAWN, TC_NODE | TC_CLASS, TV_WHILE },
@@ -249,7 +252,10 @@ static const tree_cover_key_t TREE_COVER[] = {
 
 /* The top-level keys a document may carry and still be drawn from records whole; a `_` key and an unknown one are no
  * key to either path. */
-static const uint16_t TREE_COVER_DOCUMENT[] = { LUMIK_LUMILANG, LUMIK_ROOT, LUMIK_ID, LUMIK_CLASSES, LUMIK_COMPONENTS };
+static const uint16_t TREE_COVER_DOCUMENT[] = {
+    LUMIK_LUMILANG, LUMIK_ROOT, LUMIK_ID, LUMIK_CLASSES, LUMIK_COMPONENTS,
+    LUMIK_GLOBALS,   /* values: a host's value is read through lumilang_scope.inc as a state name is, and a feed patches as a state does */
+};
 
 /* ---------------------------------------------------------------------------------------------------- the walk -- */
 
@@ -293,13 +299,11 @@ static bool tree_cover_value(lumiv_t value) { return lumiv_ok(value) && !lumiv_i
 
 static bool tree_cover_plain(lumiv_t value) { return tree_cover_value(value) && !value_is(value); }
 
-static bool tree_cover_fraction(lumiv_t value) { return lumiv_is_str(value) && lumiv_vocab(value) == LUMIVV_PCT && luminode_int(value.d, value.h) % 100; }
-
 /* A `when` entry's value: of a row whose form is a plain one, and plain itself. */
 static bool tree_cover_fixed(const tree_cover_key_t *row, lumiv_t value)
 {
-    if (row->form != TV_PLAIN && row->form != TV_SIZE && row->form != TV_VALUE) return false;
-    return tree_cover_plain(value) && !(row->form == TV_SIZE && tree_cover_fraction(value));
+    if (row->form != TV_PLAIN && row->form != TV_VALUE && row->form != TV_BOUND) return false;
+    return tree_cover_plain(value);
 }
 
 static void tree_cover_key(tree_cover_t *cover, lumiv_t member, int kind, int where, const char *what);
@@ -327,16 +331,16 @@ static void tree_cover_on(tree_cover_t *cover, lumiv_t on)
     }
 }
 
-/* `bind`: a state key, with whole numbers for its range. */
+/* `bind`: a state key, with numbers for its range; the finger and the keypad write it as the object path's do. */
 /* @cost O(keys) per node; keys <= 4 */
 static bool tree_cover_bind(lumiv_t bind)
 {
     unsigned length = 0;
-    if (!lumiv_is_obj(bind) || !binding_key(bind, &length)) return false;   /* the key tree_slide() writes */
+    if (!lumiv_is_obj(bind) || !binding_key(bind, &length)) return false;   /* the key its drag part writes (drag_config()) */
     LUMIV_FOREACH(member, bind) {
         int key = lumiv_key(member);
         if (key == LUMIK__ || key == LUMIK_NONE || key == LUMIK_UNKNOWN) continue;
-        if ((key != LUMIK_MIN && key != LUMIK_MAX && key != LUMIK_STEP) || lumiv_type(member) != LUMIN_INT) return false;
+        if ((key != LUMIK_MIN && key != LUMIK_MAX && key != LUMIK_STEP) || !lumiv_is_num(member)) return false;
     }
     return true;
 }
@@ -379,13 +383,17 @@ static void tree_cover_picked(tree_cover_t *cover, int kind)
         if (lumiv_is_obj(style)) tree_cover_members(cover, style, kind, TC_CLASS, "class");
 }
 
-/* A size: plain. A fraction of a percent is counted under its own name. */
+/* values: a key the bound table reads again: plain, or on the node itself a binding or a value; a form counted by its
+ * own name is refused under that name. */
 /* @cost O(reasons x len) per miss; as tree_cover_miss */
-static bool tree_cover_size(tree_cover_t *cover, lumiv_t member, const char *name)
+static bool tree_cover_bound(tree_cover_t *cover, lumiv_t member, const char *name, int where)
 {
-    if (!tree_cover_plain(member)) return false;
-    if (tree_cover_fraction(member)) tree_cover_miss(cover, "value", name, "=fraction");
-    return true;
+    if (tree_cover_plain(member)) return true;
+    if (cover->kind == TK_IMAGE && lumiv_is_obj(member) && !h_binding(member) && lumiv_is_str(lumiv_get(member, LUMIK_DATA))) return true;   /* values: an inline picture */
+    if (where != TC_NODE) return false;
+    const char *detail = tree_bound_miss(member);
+    if (detail && *detail) tree_cover_miss(cover, "value", name, detail);
+    return !detail || *detail;
 }
 
 /* A text: any, a range's width kept as the objects keep it (tree_reserve_read()); one that fades between picked values
@@ -479,7 +487,7 @@ static bool tree_cover_form(tree_cover_t *cover, const tree_cover_key_t *row, lu
     const char *name = lumilang_key_name(row->key);
     switch (row->form) {
     case TV_PLAIN: return tree_cover_plain(member);
-    case TV_SIZE: return tree_cover_size(cover, member, name);
+    case TV_BOUND: return tree_cover_bound(cover, member, name, where);
     case TV_VALUE: return tree_cover_value(member);
     case TV_TEXT: return tree_cover_text(cover, member, name);
     case TV_CHILDREN: return lumiv_is_arr(member);
@@ -500,6 +508,8 @@ static void tree_cover_key(tree_cover_t *cover, lumiv_t member, int kind, int wh
     const tree_cover_key_t *row = tree_cover_row(key, kind);
     const char *name = lumilang_key_name(key);
     char detail[12];
+    member = lumiv_val(member);   /* values: a param reads as its value, as lumiv_get() hands it to both builds */
+    if (!lumiv_ok(member)) return;
     if (!row || !(row->where & where)) { tree_cover_miss(cover, what, name, NULL); return; }
     if (!(row->kinds & TCK(kind))) {
         snprintf(detail, sizeof detail, "@%s", TREE_KIND[kind].name);

@@ -56,6 +56,8 @@ typedef struct {
     uint8_t zone;                      /* 1 + its grab block (a hit shape, 3D items, a stated pad); 0 none */
     /* paint: */
     uint16_t paint;                    /* 1 + the record's paint block (a border's colour, a ramp, a fill); 0 none */
+    /* values: */
+    uint16_t bound;                    /* the TREE_BOUND rows the state moves on it, one bit each; TREE_BOUND_HELD */
 } tree_node_t;
 
 #define TREE_KINDS_TYPES
@@ -93,6 +95,8 @@ typedef struct tree_s {
     lv_area_t host_at;                 /* the host's box its records were last laid in */
     lumilang_icon_t *icons;               /* the icons its images hold, grown as they come */
     uint16_t n_icons, cap_icons;
+    image_block_t **blocks;            /* the inline pictures its images hold, grown as they come */
+    uint16_t n_blocks, cap_blocks;
     uint8_t entered;                   /* the entry points running on it; freed meanwhile, it goes when the last leaves */
     bool dead;
     lv_opa_t host_opa;                 /* an island's host's opacity with its ancestors', as it was drawn last; LVGL fades an object's own draws by it, records here */
@@ -265,6 +269,7 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
 #include "lumilang_tree_refresh.inc"    /* the band loop, the flush and the heartbeat */
 #include "lumilang_tree_values.inc"     /* a record's id, a tap's or a hold's `set` and report */
 #include "lumilang_tree_compose.inc"    /* a `cache` record's copy in the cache's store */
+#include "lumilang_tree_values_bound.inc"   /* the keys a state change reads again, by one table */
 #include "lumilang_tree_input.inc"
 #include "lumilang_tree_focus.inc"      /* the stops, a key's act and edit mode */
 #include "lumilang_tree_island.inc"

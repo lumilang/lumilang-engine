@@ -246,6 +246,7 @@ RENDERER = [
     "lumilang/engine/lumilang_tree_shapes.inc",
     "lumilang/engine/lumilang_tree_looks.inc",
     "lumilang/engine/lumilang_tree_compose.inc",
+    "lumilang/engine/lumilang_tree_values_bound.inc",
     "lumilang/engine/lumilang_tree_input_seam.inc",
     "lumilang/engine/lumilang_tree_input_zone.inc",
     "lumilang/engine/lumilang_tree_input_drag.inc",

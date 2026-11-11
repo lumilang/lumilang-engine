@@ -17,7 +17,7 @@ static struct {
 /* A record scrolls along its flow only (the layout's): a row along x, a col or a box along y. */
 static bool tree_scroll_down(const tree_node_t *r) { return r->kind != TK_ROW; }
 static bool tree_scrolls(const tree_node_t *r) { return r->flags & (tree_scroll_down(r) ? TF_SCROLL_Y : TF_SCROLL_X); }
-static int32_t tree_scroll_line(const tree_node_t *r) { return tree_scroll_down(r) ? r->y + r->pad[0] : r->x + r->pad[3]; }
+static int32_t tree_scroll_line(const tree_node_t *r) { return tree_scroll_down(r) ? r->y + tree_inset(r, 0) : r->x + tree_inset(r, 3); }
 
 /* `scroll-snap: child`: every child is a rest position. */
 static void tree_scroll_read(ctx_t *c, tree_node_t *r, lumiv_t node)
@@ -29,7 +29,7 @@ static void tree_scroll_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 /* The content out of sight before and after the view: lv_obj_get_scroll_left() and _right(), or _top() and _bottom(). */
 static void tree_scroll_room(const tree_node_t *r, int32_t *before, int32_t *after)
 {
-    int32_t view = tree_scroll_down(r) ? r->h - r->pad[0] - r->pad[2] : r->w - r->pad[1] - r->pad[3];
+    int32_t view = (tree_scroll_down(r) ? r->h : r->w) - tree_pad_sum(r, !tree_scroll_down(r));   /* less the border too: the layout's content box */
     *before = r->scroll;
     *after = r->extent - r->scroll - view;
 }

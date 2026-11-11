@@ -322,18 +322,24 @@ static bool tree_reading_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 }
 
 /* Record `at`'s value and range, kept: 0 in 0..100 until it reads one, as a bar object starts; and what its classes
- * give the fill and the track, as apply_grad_style() gives the bar object's fill a `gradient-to`. False: no room to
- * keep it, a value with an `ease`, whose frames this file does not feed to a record, or a ramp on a panel with only
- * its inks, which the object path names and counts; the document is then drawn by objects. */
-/* @cost O(names + len + classes) per build; as tree_reading_set and tree_key */
+ * give the fill and the track, as apply_grad_style() gives the bar object's fill a `gradient-to`. False, the document
+ * refused by name: no room to keep it, a value with an `ease`, whose frames this file does not feed to a record, or a
+ * ramp on a panel with only its inks, which the object path names and counts. */
+/* @cost O(names + len + classes + reasons x len) per build; as tree_reading_set and tree_key; a refusal counted as tree_reason_once */
 static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
     int stands_in = 0;
     lumiv_t value = tree_reading_source(c, &s_tree.n[at], node, &stands_in);
     lumiv_t ramp_to = tree_key(c, node, LUMIK_GRADIENT_TO), ramp_way = tree_key(c, node, LUMIK_GRADIENT_DIRECTION);
-    if ((lumiv_ok(value) && lumiv_eased(value)) || (lumiv_ok(ramp_to) && lumilang_theme_inks_only())) return false;
+    bool eased = lumiv_ok(value) && lumiv_eased(value), inks = lumiv_ok(ramp_to) && lumilang_theme_inks_only();
+    if (eased) tree_reason_once("value", "value=eased");
+    if (inks) tree_reason_once("class", "gradient-to=inks-only");
+    if (eased || inks) return false;
     tree_reading_t *have = tree_block_add(&s_tree_kinds.reading, &s_tree_kinds.readings, &s_tree_kinds.readings_cap, sizeof *have);
-    if (!have) return false;
+    if (!have) {
+        tree_refused("memory");
+        return false;
+    }
     *have = (tree_reading_t) { .record = at, .max = 100, .own_radius = lumiv_ok(tree_key(c, node, LUMIK_BORDER_RADIUS)) };
     if (lumiv_ok(ramp_to)) {
         have->ramp_to = token_of(ramp_to);
