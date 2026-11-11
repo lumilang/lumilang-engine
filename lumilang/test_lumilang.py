@@ -334,10 +334,10 @@ def test_images_agree(fail):
     taken = re.findall(r"\{ LV_COLOR_FORMAT_(\w+), \d+ \}", formats_src)
     if sorted(taken) != sorted(formats or []):
         fail(f"lumilang_image_bin.inc's IMAGE_CF takes {taken}, manifest.example.json's image_formats says {formats}")
-    fits = {"contain"} | {v.lower() for v in re.findall(r"voc == LUMIVV_(\w+) \?", src)}
+    fits = {"contain"} | {fit.lower() for fit in re.findall(r"word == LUMIVV_(\w+) \?", src)}
     enum = set(json.loads(SCHEMA.read_text())["$defs"]["node_image"]["properties"]["fit"]["enum"])
     if fits != enum:
-        fail(f"image_fit() reads {sorted(fits)}, $defs/node_image's fit is {sorted(enum)}")
+        fail(f"image_fit_of() reads {sorted(fits)}, $defs/node_image's fit is {sorted(enum)}")
 
 
 def test_icons_agree(fail):
