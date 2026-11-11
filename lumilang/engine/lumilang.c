@@ -2429,13 +2429,14 @@ static bool recolour_dynamic(shape_t *shape, const recolour_t *colours)
 }
 
 /* What a line paints from its own copy: its stroke and its fill. */
+/* @cost O(tokens) per line; as recolour */
 static bool recolour_line(line_draw_t *ld, const recolour_t *r)
 {
     return ld && (recolour(r, &ld->color) | recolour(r, &ld->fill_color));
 }
 
 /* What a shapes group paints from its own copy: its fixed and dynamic shapes, its outline and its runs' looks. */
-/* @cost O(shapes + runs x looks) per group; as recolour_fixed, recolour_dynamic and recolour_run_looks */
+/* @cost O(shapes + runs x looks) per group; as recolour_fixed, recolour_dynamic and recolour_run_looks; bounded: recolour() walks the theme's few tokens */
 static bool recolour_group(shapes_t *g, const recolour_t *r)
 {
     bool moved = false;
@@ -2508,7 +2509,7 @@ static void recolour_looks(const recolour_t *r)
     }
 }
 
-/* @cost O(tokens^2 + widgets x (shapes + runs x looks) + looks x (entries x sets + tracks)) per retheme; tokens = n, widgets as recolour_tree, the look terms as recolour_looks and look_rewrite */
+/* @cost O(tokens^2 + widgets x (shapes + runs x looks) + looks x (entries x sets + tracks)) per retheme; tokens = n, widgets as recolour_tree, the look terms as recolour_looks and look_rewrite; bounded: recolour() walks the theme's few tokens, recolour_records as recolour_tree */
 bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 {
     if (!memcmp(from, to, (size_t) n * sizeof *from)) return false;   /* a theme sent again: nothing to recolour or draw */
