@@ -8,7 +8,7 @@
 
 /* ------------------------------------------------------------------------------------------- what layout reads -- */
 
-enum { TL_AT = 1, TL_AT_READS = 2, TL_ROWS_CONTENT = 4 };
+enum { TL_AT = 1, TL_AT_READS = 2, TL_ROWS_CONTENT = 4, TL_ROUTE = 8 };
 #define TREE_LINES_ANY 0xFF   /* a wrapping label with no `max-lines` */
 _Static_assert(LV_GRID_ALIGN_STRETCH <= 3 && LV_GRID_ALIGN_END <= 3, "a cell's alignment is held in two bits");
 
@@ -42,6 +42,10 @@ static int32_t tree_margin_sum(const tree_node_t *r, bool horizontal)
 /* Whether `at` takes the record out of its box's flow and measure (the objects' LV_OBJ_FLAG_FLOATING). */
 static bool tree_floats(const tree_node_t *r) { return r->lay && (s_tree.lay[r->lay - 1].flags & TL_AT); }
 
+/* motion: whether the record is a routed line: over its parent's content, out of its flow, cells and measure, as
+ * build_line_route() takes the line's object out of the layout at all of its parent. */
+static bool tree_routed(const tree_node_t *r) { return r->lay && (s_tree.lay[r->lay - 1].flags & TL_ROUTE); }
+
 /* Whether the record is a grid: a row whose `columns` apply_cols() took. */
 static bool tree_grid(const tree_node_t *r) { return r->lay && s_tree.lay[r->lay - 1].columns; }
 
@@ -64,6 +68,15 @@ static tree_lay_t *tree_lay_make(tree_node_t *r)
     tree_lay_t *lay = tree_block_add(&s_tree.lay, &s_tree.n_lay, &s_tree.cap_lay, sizeof *lay);
     if (lay) r->lay = s_tree.n_lay;
     return lay;
+}
+
+/* A line whose points a route gives it (line_is_route(), the objects' test) keeps that in its block. False: no room for one. */
+static bool tree_route_read(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    if (r->kind != TK_LINE || !line_is_route(c, node)) return true;
+    tree_lay_t *lay = tree_lay_make(r);
+    if (lay) lay->flags |= TL_ROUTE;
+    return lay != NULL;
 }
 
 /* `at` on a record: the position apply_at() holds, read by the same at_pos(), and refused under a row, a col or a
@@ -263,7 +276,7 @@ static bool tree_layout_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
     if (lumiv_is_obj(lumiv_get_out(node, LUMIK_EACH))) return false;   /* a list's rows are not records yet: its template alone would be drawn */
     if (!tree_box_read(c, r, node)) return false;
     tree_reserve_read(c, r, node);
-    return tree_at_read(c, r, node, pkind) && tree_percent_read(c, r, node)
+    return tree_at_read(c, r, node, pkind) && tree_percent_read(c, r, node) && tree_route_read(c, r, node)
         && tree_overflow_read(c, r, node) && tree_fit_read(c, r, node) && tree_cell_read(c, r, node, pkind)
         && tree_grid_read(c, r, node, pkind) && tree_margin_read(c, r, node, pkind);
 }
