@@ -78,7 +78,7 @@ extern void (*lumilang_dump_records_fn)(FILE *out, int screen, int *count);
  * under that object, from 1; `grounded`: a record over it paints `ground`. */
 typedef struct {
     lv_area_t area;
-    const char *type, *id, *text, *scroll;
+    const char *type, *id, *text, *scroll, *snap;   /* `snap`: the axes a scroller snaps along, "" none */
     const lv_font_t *font;
     lv_color_t color, ground, ground_far;   /* `ground` at the row's two ends along the ground's ramp */
     int parent, depth;
