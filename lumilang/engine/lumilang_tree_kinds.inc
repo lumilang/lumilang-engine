@@ -58,20 +58,22 @@ static int tree_side_of(const void *list, size_t stride, uint16_t count, uint16_
     return -1;
 }
 
-/* The last entry of such a list moved down to its place in record order: a record that first shows after the build
- * (tree_show) has its own entry added after those of later records. */
+/* The last entry of such a list moved down to its place in record order, and where that is: a record that first shows
+ * after the build (tree_show), or takes a shadow at a patch, has its own entry added after those of later records. */
 /* @cost O(count x stride) per call; count <= TREE_MAX, the entries after its place moved up one; stride <= 24 B */
-static void tree_side_place(void *list, size_t stride, uint16_t count)
+static uint16_t tree_side_place(void *list, size_t stride, uint16_t count)
 {
-    for (uint16_t slot = count; slot > 1; slot--) {
+    uint16_t slot = count;
+    for (; slot > 1; slot--) {
         char *here = (char *) list + (slot - 1u) * stride, *before = here - stride;
-        if (*(const uint16_t *) before <= *(const uint16_t *) here) return;
+        if (*(const uint16_t *) before <= *(const uint16_t *) here) break;
         for (size_t byte = 0; byte < stride; byte++) {
             char kept = here[byte];
             here[byte] = before[byte];
             before[byte] = kept;
         }
     }
+    return (uint16_t) (slot - 1u);
 }
 
 /* What record `record` hosts: its group, its line, its arc; NULL for none. */
