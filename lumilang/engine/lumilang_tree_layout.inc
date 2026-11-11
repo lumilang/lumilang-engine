@@ -238,12 +238,12 @@ static bool tree_lags(const tree_node_t *box, bool horizontal)
 }
 
 /* share_of() on a record that asks its hugging parent for `size`: a share, worked out of the parent's side once that
- * is fixed, by size_px(). A grid has no across. */
+ * is fixed, by size_px(). A grid has no across. In a wrapping parent a `%` is content, as share_of() has it. */
 /* @cost O(depth) per call; as tree_lags */
 static bool tree_share(const tree_node_t *parent, bool horizontal, size_val_t size)
 {
     bool main = tree_grid(parent) || tree_flows_along(parent, horizontal);
-    return share_asks(size_whole(size), main, tree_lags(parent, horizontal), parent->flags & TF_WRAP);
+    return share_asks(size_whole(size), main, tree_lags(parent, horizontal)) && !(parent->flags & TF_WRAP);
 }
 
 /* floor_axis() on a record: a stretch across the flow of a row or col that hugs there (`fill`, 100%, a container's
