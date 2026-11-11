@@ -80,6 +80,7 @@ typedef struct {
     bool moving : 1, fresh : 1;   /* moving: its document looks; fresh: not on the glass yet, so a look that is on snaps */
     bool native_moving : 1;
     bool eases : 1;          /* `transition_property`: the document's transition in place of the release's (tlook_timing) */
+    bool unpressed : 1;      /* a fill look was written while it was pressed alone: its kind's pressed fill is gone (tlook_native_land) */
     tlook_track_t track[];
 } tlook_t;
 
@@ -129,8 +130,8 @@ static int32_t tlook_at(const tlook_move_t *t, uint32_t e)
     return anim_path_of((lumilang_curve_t) t->curve)(&a);
 }
 
-/* A button's native looks: [0] a plain one's, [1] one's that states a `color`; filled as a build reads its buttons. */
-static tlook_kind_t s_tl_kind[3];   /* [2] a native slider's: its knob grown while pressed */
+/* The native looks: [0] a button's, [1] a native slider's (its knob grown while pressed); filled as a build reads the kind. */
+static tlook_kind_t s_tl_kind[2];
 
 static const tlook_kind_t *tlook_kind(const tlook_t *l) { return l->native ? &s_tl_kind[l->native - 1] : NULL; }
 
@@ -150,15 +151,14 @@ static void tlook_add_set(tlook_kind_t *kind, uint8_t entry, uint8_t lp, tval_t 
 /* A native button's looks (lumilang_button.inc, lumilang_native.inc, apply_kind_part_styles()), a later entry over an
  * earlier one as LVGL ranks the states: checked a covering fill of the secondary colour with white text; pressed the
  * third surface (seen where the button has a fill), darkened by 35 and grown 3 dpx; disabled a grey over half. */
-static void tlook_native(bool own_color)
+static void tlook_native(void)
 {
-    tlook_kind_t *kind = &s_tl_kind[own_color];
+    tlook_kind_t *kind = &s_tl_kind[0];
     *kind = (tlook_kind_t) { .n_sets = 0 };
     tlook_add_entry(kind, 0, TST_CHECKED);
     tlook_add_set(kind, 0, TLP_BG, tlook_val(lv_color_make(0xF4, 0x43, 0x36), 0));
     tlook_add_set(kind, 0, TLP_BG_OPA, tlook_val(lv_color_black(), LV_OPA_COVER));
-    if (!own_color)   /* a class's `color` is a local style on the button and outranks the added checked style */
-        tlook_add_set(kind, 0, TLP_TEXT, tlook_val(lv_color_make(0xFF, 0xFF, 0xFF), 0));
+    tlook_add_set(kind, 0, TLP_TEXT, tlook_val(lv_color_make(0xFF, 0xFF, 0xFF), 0));   /* the checked style outranks a class's `color` too: tlook_put() */
     tlook_add_entry(kind, 1, TST_PRESSED);
     tlook_add_set(kind, 1, TLP_BG, tlook_val(token_by_id(LUMIVV_SURFACE_3), 0));
     tlook_add_set(kind, 1, TLP_DARKEN, tlook_val(lv_color_black(), NATIVE_DARKEN));
@@ -171,7 +171,7 @@ static void tlook_native(bool own_color)
  * pressed move. The knob alone grows; tree_draw_reading() reads the track. */
 static void tlook_native_slider(void)
 {
-    tlook_kind_t *kind = &s_tl_kind[2];
+    tlook_kind_t *kind = &s_tl_kind[1];
     *kind = (tlook_kind_t) { .n_sets = 0 };
     tlook_add_entry(kind, 0, TST_CHECKED);
     tlook_add_entry(kind, 1, TST_PRESSED);
@@ -237,13 +237,13 @@ static bool tlook_fielded(const tree_node_t *r, uint8_t lp)
     return lp == LP_BG || lp == LP_BG_OPA || lp == LP_RADIUS || lp == LP_TINT || lp == LP_BORDER;
 }
 
-/* A text colour down the records that state none of their own (an image keeps its tint); each repainted. */
+/* A text colour down the records that state none of their own and whose object has none (an image keeps its tint); each repainted. */
 /* @cost O(nodes x tracks) per call; nodes = the record's subtree, tracks <= TLP__N; bounded: tree_invalidate reads one record's look block */
 static void tree_tint_below(const tree_node_t *r, lv_color_t color, bool repaint)
 {
     for (uint16_t child = r->first; child != TREE_NONE; child = s_tree.n[child].next) {
         tree_node_t *record = &s_tree.n[child];
-        if ((record->state & TST_OWN_COLOR) || record->kind == TK_IMAGE || lv_color_eq(record->color, color)) continue;
+        if ((record->state & TST_OWN_COLOR) || record->kind == TK_IMAGE || tree_color_stops(record) || lv_color_eq(record->color, color)) continue;
         record->color = color;
         if (repaint && (record->kind == TK_LABEL || record->kind == TK_BUTTON)) tree_invalidate(record, 0);
         tree_tint_below(record, color, repaint);
@@ -279,6 +279,17 @@ static look_track_t *tlook_own_track(const tlook_t *l, uint8_t lp)
     for (uint8_t i = 0; i < l->n_own_tracks; i++)
         if (track[i].lp == lp) return &track[i];
     return NULL;
+}
+
+/* Whether the record's own colour looks hide its native recolour, as look_filter() does on the object: a colour look
+ * written while the node is in a state lays a clear RECOLOR_OPA over that state's and stops its transition. */
+/* @cost O(tracks) per call; tracks <= LP__N */
+static bool tlook_filtered(const tlook_t *l)
+{
+    const look_track_t *track = tlook_own_tracks(l);
+    for (uint8_t i = 0; l->states != LV_STATE_DEFAULT && i < l->n_own_tracks; i++)
+        if ((track[i].flags & LT_DRAWN) && LOOK_OF[track[i].lp].colour) return true;
+    return false;
 }
 
 static tlook_t *s_tl_on;   /* the block whose document looks lumilang_look.inc is running */
@@ -383,7 +394,7 @@ static lv_state_t tlook_lv_states(const tree_node_t *r)
     uint8_t own = r->state;
     bool pressed = false;
     for (const tree_node_t *q = r; q; q = q->parent == TREE_NONE ? NULL : &s_tree.n[q->parent]) {
-        if (!tree_takes_press(q)) continue;
+        if (!tree_answers(q)) continue;
         own |= q->state;
         pressed = (int) (q - s_tree.n) == s_tree.press;
         break;
@@ -424,7 +435,9 @@ static void tlook_put(tree_node_t *r, uint8_t lp, tval_t v)
     if (TLOOK_COLOUR[lp]) value.color = v.color;
     look_track_t *over = r->look ? tlook_own_track(s_tree.look[r->look - 1], own) : NULL;
     if (over) over->base = value;
-    if (!over || !(over->flags & LT_DRAWN)) tlook_field_set(r, own, value);
+    if (over && (over->flags & LT_DRAWN)) return;
+    if (lp == TLP_TEXT && (r->state & TST_OWN_COLOR)) tree_tint_children(r, v.color);   /* a button that states a `color`: its caption keeps it, as the object's label does, and what is under it inherits the button's */
+    else tlook_field_set(r, own, value);
 }
 
 /* The document's `transition_property`, as apply_transition() reads it: the one property, its time and the state role's curve. */
@@ -447,22 +460,23 @@ static void tlook_transition(ctx_t *c, tlook_t *l, lumiv_t node)
 /* @cost O(classes x items x keys + sets) per node; as look_collect; classes <= 8, items <= 16 (the schema's maxItems) */
 static uint8_t tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
-    bool own_color = (r->state & TST_OWN_COLOR) != 0;
     if (r->kind == TK_BUTTON && r->bg_opa <= LV_OPA_MIN) r->bg = token_by_id(LUMIVV_SURFACE_2);   /* the colour a checked fill fades in from, as the object's */
-    if (r->kind == TK_BUTTON) tlook_native(own_color);
+    if (r->kind == TK_BUTTON) tlook_native();
     if (r->kind == TK_SLIDER) tlook_native_slider();
     resolve_node_classes(c, node);
-    bool base_fill = c->base_fill;
+    bool base_fill = c->base_fill, colored = false;
     c->base_fill = false;   /* as apply_styles() leaves it: whether a class of the node paints its fill */
     for (int class_index = 0; class_index < c->n_cls; class_index++) {
         lumiv_t st = cls_node(c, class_index);
-        c->base_fill |= lumiv_ok(patched(c, st, LUMIK_BACKGROUND_OPACITY)) || lumiv_ok(patched(c, st, LUMIK_BACKGROUND_COLOR));
+        colored |= lumiv_ok(patched(c, st, LUMIK_BACKGROUND_COLOR));
+        c->base_fill |= lumiv_ok(patched(c, st, LUMIK_BACKGROUND_OPACITY)) || colored;
     }
     look_node_t one = { .image = r->kind == TK_IMAGE };
     s_n_scr_entry = s_n_scr_set = 0;
     look_collect(c, &one, node);
+    if (s_n_scr_entry && !colored && tree_card(r)) r->bg = tree_card_look(LV_STYLE_BG_COLOR).color;   /* a card that states no fill colour: its look's, which a look's fill fades in from and out to */
     c->base_fill = base_fill;
-    return r->kind == TK_SLIDER ? 3 : r->kind == TK_BUTTON ? (uint8_t) (1 + own_color) : 0;
+    return r->kind == TK_SLIDER ? 2 : r->kind == TK_BUTTON;
 }
 
 /* How many native properties a kind's sets name, each marked in `named`. */
@@ -549,7 +563,7 @@ static void tlook_own_tracks_make(ctx_t *c, tlook_t *l, tree_node_t *r, const ui
 static tree_node_t *tlook_control(tree_node_t *r)
 {
     for (; r; r = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent])
-        if (tree_takes_press(r)) return r;
+        if (tree_answers(r)) return r;
     return NULL;
 }
 
@@ -770,7 +784,7 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
 static bool tlook_pressed(const tree_node_t *r)
 {
     for (; r; r = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent])
-        if (tree_takes_press(r)) return (int) (r - s_tree.n) == s_tree.press;
+        if (tree_answers(r)) return (int) (r - s_tree.n) == s_tree.press;
     return false;
 }
 
@@ -781,7 +795,7 @@ static int tlook_owner(const tlook_t *l, uint8_t lp, int below, const tlook_set_
     const tlook_kind_t *kind = tlook_kind(l);
     for (int i = below - 1; kind && i >= 0; i--) {
         const tlook_entry_t *en = &kind->entry[i];
-        if (!(l->holds & (1u << i))) continue;
+        if (!(l->holds & (1u << i)) || (l->unpressed && lp == TLP_BG && en->state == TST_PRESSED)) continue;
         for (uint8_t k = 0; k < en->n_sets; k++)
             if (kind->set[en->first_set + k].lp == lp) { *set = &kind->set[en->first_set + k]; return i; }
     }
@@ -917,6 +931,7 @@ static void tlook_resolve(tlook_t *l, uint32_t now)
 static tlook_track_t *tlook_under(tlook_t *l, uint8_t lp)
 {
     uint8_t native = lp == LP_BG ? TLP_BG : lp == LP_TEXT ? TLP_TEXT : lp == LP_BG_OPA ? TLP_BG_OPA : TLP__N;
+    if (lp == LP_TEXT && (s_tree.n[l->rec].state & TST_OWN_COLOR)) return NULL;   /* its native text colour is what it hands down (tlook_put), not its own field */
     for (uint8_t i = 0; i < l->n_tracks; i++)
         if (l->track[i].lp == native) return &l->track[i];
     return NULL;
@@ -1015,6 +1030,60 @@ static void tlook_own_resolve(tlook_t *l, look_node_t *n, bool turned, uint32_t 
     if (moving) tlook_move(l);
 }
 
+/* A record of a gate built again: the object path makes its object anew, with no transition in flight, so each native
+ * property that moves or waits stands at its look at once. */
+/* @cost O(tracks x (nodes x tracks + areas x areas)) per record; tracks <= TLP__N, as tlook_frame; bounded: the subtree walk runs on a text colour that moved */
+static void tlook_native_rest(const tree_node_t *r)
+{
+    tlook_t *l = r->look ? s_tree.look[r->look - 1] : NULL;
+    for (uint8_t i = 0; l && i < l->n_tracks; i++) {
+        tlook_track_t *t = &l->track[i];
+        if (!t->tween && !t->queued) continue;
+        if (t->queued) t->to = tlook_move_of(l, t)->next;
+        t->tween = t->queued = false;
+        tlook_frame(l, t, lv_tick_get());
+    }
+}
+
+/* As a state turns on a record whose colour looks hide its native recolour (tlook_filtered): the transition LVGL makes
+ * starts from the filter's clear value, so the track stands there. */
+/* @cost O(tracks) per call; tracks <= TLP__N + LP__N, as tlook_filtered */
+static void tlook_darken_clear(tlook_t *l)
+{
+    bool hidden = l->native && tlook_filtered(l);
+    for (uint8_t i = 0; hidden && i < l->n_tracks; i++) {
+        tlook_track_t *t = &l->track[i];
+        if (t->lp != TLP_DARKEN) continue;
+        t->to.num = 0;
+        t->tween = t->queued = false;
+        t->drawn = t->to;
+    }
+}
+
+/* The record's native tracks once its document's looks are written for the states it is in now. A local write stops
+ * the property's transition on the object (lv_obj_set_local_style_prop()): a native property a document look shows
+ * stands at its owner's look, unmoving, and so does the recolour a colour look hides. A fill look written while the
+ * record is pressed and in no other state takes the kind's pressed fill off for good, as the look's write and its
+ * removal do to the object's one local style of that state. */
+/* @cost O(tracks x (entries x sets + nodes x tracks)) per call; tracks <= TLP__N, as tlook_owner and tlook_put; bounded: tlook_own_track reads at most LP__N tracks, and the subtree walk runs on a text colour that moved */
+static void tlook_native_land(tlook_t *l, tree_node_t *r)
+{
+    bool filtered = tlook_filtered(l);
+    for (uint8_t i = 0; l->n_own && i < l->n_tracks; i++) {
+        tlook_track_t *t = &l->track[i];
+        uint8_t own = t->lp == TLP_BG ? LP_BG : t->lp == TLP_TEXT ? LP_TEXT : t->lp == TLP_BG_OPA ? LP_BG_OPA : LP__N;
+        const look_track_t *over = own < LP__N ? tlook_own_track(l, own) : NULL;
+        const tlook_set_t *set = NULL;
+        if (!(t->lp == TLP_DARKEN ? filtered : over && (over->flags & LT_DRAWN))) continue;
+        l->unpressed |= t->lp == TLP_BG && l->states == LV_STATE_PRESSED;
+        t->owner = (int8_t) tlook_owner(l, t->lp, TLOOK_KIND_ENTRIES, &set);
+        t->to = set ? set->to : t->base;
+        t->tween = t->queued = false;
+        t->drawn = t->to;
+        tlook_put(r, t->lp, t->drawn);   /* the document look's base */
+    }
+}
+
 /* Every record's state entries against its states now (a press, a patch of disabled or checked, tree_state_set()). */
 /* @cost O(looks x entries x tracks x node_sets) per call; looks = records with a look block, as tlook_want and look_resolve; bounded: entries <= LOOK_NODE_ENTRIES, a record's document entries read only when its states moved */
 static void tlook_states(uint32_t now)
@@ -1024,6 +1093,7 @@ static void tlook_states(uint32_t now)
         const tree_node_t *r = &s_tree.n[l->rec];
         uint8_t state = (uint8_t) (r->state | (tlook_pressed(r) ? TST_PRESSED : 0));
         const tlook_kind_t *kind = tlook_kind(l);
+        tlook_darken_clear(l);
         for (uint8_t k = 0; kind && k < TLOOK_KIND_ENTRIES; k++) tlook_want(l, k, (state & kind->entry[k].state) != 0, now);
         lv_state_t states = tlook_lv_states(r);
         if (l->n_own && (l->fresh || states != l->states)) {
@@ -1039,6 +1109,7 @@ static void tlook_states(uint32_t now)
         }
         l->states = states;
         l->fresh = false;
+        tlook_native_land(l, &s_tree.n[l->rec]);
     }
 }
 
@@ -1152,6 +1223,7 @@ static bool tlook_swap_text(ctx_t *c, tree_node_t *r, lumiv_t txt, const char *s
 /* @cost O(looks x entries x tracks x node_sets) per press change; as tlook_states; bounded: entries <= LOOK_NODE_ENTRIES */
 static void tree_pressed(int16_t rec)
 {
+    if (rec >= 0 && (s_tree.n[rec].state & TST_DISABLED)) rec = -1;   /* LVGL sends a disabled object no press: it never takes the state */
     if (s_tree.press == rec) return;
     s_tree.press = rec;
     tlook_states(lv_tick_get());
