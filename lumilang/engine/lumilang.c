@@ -1781,6 +1781,10 @@ int lumilang_scope_debug_compiles(void) { return s_scopes_owned ? s_scopes_owned
 /* @cost O(ptx x instr + pts) per call; test-only, as line_settle and line_flow_point */
 bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t *y)
 {
+#if LUMILANG_RECORDS
+    (void) line; (void) permille; (void) x; (void) y;
+    return false;   /* a flowing line is object-built only */
+#else
     lv_point_precise_t p;
     line_draw_t *ld = line_draw_of(line);
     if (!ld) return false;
@@ -1789,6 +1793,7 @@ bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t 
     *x = (int32_t) p.x;
     *y = (int32_t) p.y;
     return true;
+#endif
 }
 
 /* line_flow_run()'s own phase_ms/loop_ms, for a caller checking that a
@@ -1796,6 +1801,10 @@ bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t 
  * pixels (test_flow_continuity.js). False with no active flow. @req UI-36 */
 bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop_ms)
 {
+#if LUMILANG_RECORDS
+    (void) line; (void) phase_ms; (void) loop_ms;
+    return false;
+#else
     const line_draw_t *ld = line_draw_of(line);
     bool on = ld && ld->flow_active;
     if (on) {
@@ -1803,6 +1812,7 @@ bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop
         *loop_ms = ld->x->flow_loop_ms;
     }
     return on;
+#endif
 }
 
 /* Test-only (test_lumilang_templates): the screen's recorded bound properties, -1
