@@ -40,7 +40,7 @@ static int32_t tree_focus_radius(uint16_t at)
 static void tree_draw_ring(lv_layer_t *layer, uint16_t at, const lv_area_t *box, int32_t grow, lv_color_t fg, bool on_track)
 {
     const tree_node_t *r = &s_tree.n[at];
-    if (on_track != (r->kind == TK_SLIDER || r->kind == TK_BAR) || !tree_focus_ringed(at)) return;
+    if (on_track != (r->kind == TK_SLIDER || r->kind == TK_BAR || r->kind == TK_TOGGLE) || !tree_focus_ringed(at)) return;   /* controls: a toggle's too, under its track's fill and its knob */
     lv_draw_rect_dsc_t ring;
     lv_draw_rect_dsc_init(&ring);
     ring.base.layer = layer;

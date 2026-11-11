@@ -25,6 +25,7 @@ typedef struct {
     int32_t value, min, max;
     lv_color_t ramp_to;   /* `gradient-to`: the far stop of the fill's ramp */
     uint8_t ramp;         /* LV_GRAD_DIR_NONE, or the way that ramp runs */
+    uint8_t ease;         /* 1 + the ease slot its value sweeps on (ease_slot_of()); 0: no `ease`, or no slot was free and it snaps */
     bool own_radius;      /* a `border-radius` is stated: the track's rounding is the record's, not the round default */
 } tree_reading_t;
 
@@ -242,17 +243,34 @@ static void tree_group_patch(uint16_t at, lumiv_t state)
     if (group) group_patch(group, state, NULL);
 }
 
+/* A reading moved: its record repaints, a slider's with the reach of its knob. */
+/* @cost O(areas x areas) per call; as tree_invalidate */
+static void tree_reading_moved(tree_node_t *r)
+{
+    tree_invalidate(r, r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) : 0);
+}
+
 /* An ease slot's frame: the hosted groups it feeds read again at the next refresh, as ease_feed() has a group's patch
- * entry do. */
-/* @cost O(trees x hosts x binds) per frame; binds <= 8, as group_feeds */
-/* @cost O(hosts x binds) per frame; as tree_eased, one tree */
+ * entry do, and the bars, sliders and arcs whose value sweeps on it take where it stands, held to their range as
+ * bar_value_set() holds an object's (ease_feed() patches their entries through bound_value()). */
+/* @cost O(hosts x binds + eases + readings x areas x areas) per frame; binds <= 8, as group_feeds, ease_find and tree_reading_moved; readings <= TREE_MAX */
 static void tree_kinds_eased(uint16_t binding, uint16_t scope)
 {
     for (uint16_t i = 0; i < s_tree_kinds.count; i++)
         if (s_tree_kinds.host[i].kind == TK_SHAPES && group_feeds(s_tree_kinds.host[i].group, binding, scope)) shapes_pend(s_tree_kinds.host[i].group);
+    const ease_slot_t *slot = ease_find(binding, ease_key(scope, 0));
+    uint8_t fed = slot ? (uint8_t) (1 + (slot - s_ease)) : 0;
+    for (uint16_t at = 0; fed && at < s_tree_kinds.readings; at++) {
+        tree_reading_t *have = &s_tree_kinds.reading[at];
+        if (have->ease != fed) continue;
+        int32_t reading = LV_CLAMP(have->min, ease_slot_reading(fed), have->max);
+        if (reading == have->value) continue;
+        have->value = reading;
+        tree_reading_moved(&s_tree.n[have->record]);
+    }
 }
 
-/* @cost O(trees x hosts x binds) per frame; binds <= 8, as tree_kinds_eased for each tree */
+/* @cost O(trees x hosts x binds + trees x readings x areas x areas) per frame; binds <= 8, as tree_kinds_eased for each tree */
 static void tree_eased(uint16_t binding, uint16_t scope)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
@@ -297,12 +315,14 @@ static lumiv_t tree_reading_source(ctx_t *c, const tree_node_t *r, lumiv_t node,
 /* `value` read into a kept reading, as apply_bound_value() and the patch of the object path read it: the range on its
  * grid (bound_range_of()), the reading on that grid (bound_reading()), held to the range as bar_range_set() and
  * bar_value_set() hold it. True when what the record draws moved. */
-/* @cost O(names + len) per read; as bound and bound_range_of */
-static bool tree_reading_set(ctx_t *c, tree_reading_t *have, lumiv_t value)
+/* @cost O(names + len + eases) per read; as bound, bound_range_of and ease_reading */
+static bool tree_reading_set(ctx_t *c, tree_reading_t *have, lumiv_t value, bool sweeps)
 {
     bound_range_t range = bound_range_of(value);
     int32_t low = LV_MIN(range.min, range.max), high = LV_MAX(range.min, range.max);
-    int32_t reading = LV_CLAMP(low, bound_reading(bound(c, value), range, range.min), high);
+    int32_t raw = bound_reading(bound(c, value), range, range.min);
+    if (sweeps && lumiv_eased(value)) raw = ease_reading(value, raw);   /* a patch: through its ease, as bound_value(); the build shows the reading itself (apply_bound_value()) */
+    int32_t reading = LV_CLAMP(low, raw, high);
     bool reversed = range.min > range.max;
     bool moved = have->value != reading || have->min != low || have->max != high || have->shift != range.shift || have->reversed != reversed;
     have->shift = range.shift;
@@ -320,23 +340,23 @@ static bool tree_reading_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     tree_reading_t *have = tree_reading_of((uint16_t) (r - s_tree.n));
     lumiv_t value = tree_reading_source(c, r, node, NULL);
-    return have && state_binding(value) && tree_reading_set(c, have, value);
+    return have && state_binding(value) && tree_reading_set(c, have, value, true);
 }
 
 /* Record `at`'s value and range, kept: 0 in 0..100 until it reads one, as a bar object starts; and what its classes
- * give the fill and the track, as apply_grad_style() gives the bar object's fill a `gradient-to`. False, the document
- * refused by name: no room to keep it, a value with an `ease`, whose frames this file does not feed to a record, or a
- * ramp on a panel with only its inks, which the object path names and counts. */
-/* @cost O(names + len + classes + reasons x len) per build; as tree_reading_set and tree_key; a refusal counted as tree_reason_once */
+ * give the fill and the track (apply_grad_style()). A state-bound value with an `ease` is tracked on its slot as
+ * lumip_add_value() tracks an object's; a part first shown at a patch cannot make the slot (tree_show() turns it back, as
+ * gate_build() fails), and a trial tracks none. False, refused by name: no room, or a ramp on a panel of inks only. */
+/* @cost O(names + len + classes + eases + reasons x len) per build; as tree_reading_set, tree_key and ease_track; a refusal counted as tree_reason_once */
 static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
     int stands_in = 0;
     lumiv_t value = tree_reading_source(c, &s_tree.n[at], node, &stands_in);
     lumiv_t ramp_to = tree_key(c, node, LUMIK_GRADIENT_TO), ramp_way = tree_key(c, node, LUMIK_GRADIENT_DIRECTION);
-    bool eased = lumiv_ok(value) && lumiv_eased(value), inks = lumiv_ok(ramp_to) && lumilang_theme_inks_only();
-    if (eased) tree_reason_once("value", "value=eased");
-    if (inks) tree_reason_once("class", "gradient-to=inks-only");
-    if (eased || inks) return false;
+    if (lumiv_ok(ramp_to) && lumilang_theme_inks_only()) {
+        tree_reason_once("class", "gradient-to=inks-only");
+        return false;
+    }
     tree_reading_t *have = tree_block_add(&s_tree_kinds.reading, &s_tree_kinds.readings, &s_tree_kinds.readings_cap, sizeof *have);
     if (!have) {
         tree_refused("memory");
@@ -350,7 +370,11 @@ static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
     if (!lumiv_ok(value)) return true;
     if (s_tree.n[at].kind != TK_BAR && !stands_in) whole_reports(bound_range_of(value));   /* a slider's or an arc's, as apply_bound_value() */
     if (state_binding(value)) s_tree.n[at].flags |= TF_DYN;
-    tree_reading_set(c, have, value);
+    tree_reading_set(c, have, value, false);
+    if (state_binding(value) && lumiv_eased(value) && !s_tree_trial) {
+        ease_track(value.h, ease_of(value, 0), have->value, false);
+        have->ease = ease_slot_of(value);
+    }
     return true;
 }
 
@@ -360,11 +384,19 @@ static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
  * 14 px high (kind_size_default()). */
 #define TK_SHAPE_KIND(kind) ((kind) == TK_LINE || (kind) == TK_POLYGON)   /* shapes: the kinds lumilang_tree_shapes.inc hosts */
 
+/* controls: a toggle's sides where none is stated: 52 by 28 px (kind_size_default()). */
+static void tree_toggle_sizes(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    if (!lumiv_ok(P(c, node, LUMIK_WIDTH))) r->w_spec = (int16_t) LUMILANG_PX(52);
+    if (!lumiv_ok(P(c, node, LUMIK_HEIGHT))) r->h_spec = (int16_t) LUMILANG_PX(28);
+}
+
 static void tree_kind_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
 {
     if (r->kind == TK_SHAPES && pkind == TK_COL) r->w_spec = tree_size_spec(P(c, node, LUMIK_WIDTH), TS_FILL);
     if (r->kind == TK_SHAPES && pkind == TK_ROW) r->h_spec = tree_size_spec(P(c, node, LUMIK_HEIGHT), TS_FILL);
     if (r->kind == TK_BAR && r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(14);
+    if (r->kind == TK_TOGGLE) tree_toggle_sizes(c, r, node);   /* controls */
     if (TK_SHAPE_KIND(r->kind) && !lumiv_ok(P(c, node, LUMIK_WIDTH))) r->w_spec = (int16_t) LUMILANG_PX(24);   /* shapes: kind_size_default()'s side */
     if (TK_SHAPE_KIND(r->kind) && !lumiv_ok(P(c, node, LUMIK_HEIGHT))) r->h_spec = (int16_t) LUMILANG_PX(24);
 }
@@ -596,16 +628,19 @@ static void tree_kind_patch(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state, 
     if (r->kind == TK_SHAPES) tree_group_patch(at, state);
     if (TK_SHAPE_KIND(r->kind)) tree_line_patch(c, at, node, classes);   /* shapes */
     if (r->kind == TK_ARC && classes) tree_arc_patch(c, at, node);   /* shapes: its ring's classes */
-    if ((r->kind == TK_BAR || r->kind == TK_SLIDER || r->kind == TK_ARC) && tree_reading_read(c, r, node))
-        tree_invalidate(r, r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) : 0);
+    if ((r->kind == TK_BAR || r->kind == TK_SLIDER || r->kind == TK_ARC) && tree_reading_read(c, r, node)) tree_reading_moved(r);
 }
 
-/* @cost O(hosts x dyn x ptx) per free; as shapes_free and line_draw_free */
+/* @cost O(hosts x (dyn x ptx + anims)) per free; as shapes_free, line_draw_free and lv_anim_delete */
 static void tree_kinds_free(void)
 {
     for (uint16_t i = 0; i < s_tree_kinds.count; i++) {
         if (s_tree_kinds.host[i].kind == TK_SHAPES) shapes_free(s_tree_kinds.host[i].group);
         else if (s_tree_kinds.host[i].kind == TK_ARC) free(s_tree_kinds.host[i].hosted);   /* shapes: an arc's ring */
+        else if (s_tree_kinds.host[i].kind == TK_TOGGLE) {   /* controls: a toggle's slide and ease stop with it */
+            lv_anim_delete(s_tree_kinds.host[i].hosted, NULL);
+            free(s_tree_kinds.host[i].hosted);
+        }
         else line_draw_free(s_tree_kinds.host[i].hosted);   /* shapes: a line's draw state */
     }
     free(s_tree_kinds.host);
