@@ -307,8 +307,8 @@ static bool tree_cover_fixed(const tree_cover_key_t *row, lumiv_t value)
 }
 
 /* tree_cover_key() reads a member whose value holds members: the walks below reach it by this pointer, set below it. */
-typedef void (*tree_cover_key_fn)(tree_cover_t *cover, lumiv_t member, int kind, int where, const char *what);
-static const tree_cover_key_fn s_tree_cover_key;
+typedef void (*tree_cover_key_function)(tree_cover_t *cover, lumiv_t member, int kind, int where, const char *what);
+static const tree_cover_key_function s_tree_cover_key;
 
 /* @cost O(keys x rows) per object; as tree_cover_key over its members */
 static void tree_cover_members(tree_cover_t *cover, lumiv_t object, int kind, int where, const char *what)
@@ -520,7 +520,7 @@ static void tree_cover_key(tree_cover_t *cover, lumiv_t member, int kind, int wh
     if (!tree_cover_form(cover, row, member, kind, where, what)) tree_cover_miss(cover, "value", name, NULL);
 }
 
-static const tree_cover_key_fn s_tree_cover_key = tree_cover_key;
+static const tree_cover_key_function s_tree_cover_key = tree_cover_key;
 
 /* kinds: a shapes group: lumilang_shapes.inc builds, lays out and draws it whole from its own keys, so a key without a
  * row is the group's; a camera scene is not hosted, and a key with a row is held to it. */
