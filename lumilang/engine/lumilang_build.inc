@@ -2507,6 +2507,9 @@ static bool hugs_axis(int32_t size, bool shares, bool parent_hugs)
     return size == LV_SIZE_CONTENT && (parent_hugs || !shares);
 }
 
+/* Only of a parent that hugs the axis; a stated minimum is the floor instead. */
+static bool floor_stretches(bool whole, bool min_stated) { return whole && !min_stated; }
+
 /* A cross-axis stretch into a parent that hugs it is pct(100) of a size that does
  * not count it: its siblings', or 0 alone, and a 0-wide row takes no tap (#1117).
  * Its own content is its floor, whatever a max or a scroll says (LVGL's min wins over max). */
@@ -2515,7 +2518,8 @@ static void floor_axis(ctx_t *c, lv_obj_t *o, lumiv_t node, bool hugs, int32_t v
     if (!hugs) return;
     size_val_t held;
     bool bound = carried(o, w, &held);
-    if ((!bound && v != lv_pct(100)) || lumiv_ok(P(c, node, w ? LUMIK_MIN_WIDTH : LUMIK_MIN_HEIGHT))) return;
+    bool stretch = bound || v == lv_pct(100);   /* a bound one is floored only while it is whole: floor_bound() */
+    if (!floor_stretches(stretch, stretch && lumiv_ok(P(c, node, w ? LUMIK_MIN_WIDTH : LUMIK_MIN_HEIGHT)))) return;   /* the minimum is looked up for a stretch only */
     if (bound) {
         carrier_put(o, floor_carrier, w ? 1 : 2);
         floor_bound(o, w, held);
