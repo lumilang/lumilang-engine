@@ -396,17 +396,23 @@ static void apply_fill(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   // nam
     if (paint) apply_fill_to(c, paint, st, when);
 }
 
+/* After every class: the fill keeps the node's `background-opacity`; a third stop on two inks is named. */
+static void paint_settle_in(ctx_t *context, paint_t *paint, lv_opa_t opacity)
+{
+    paint->opacity = opacity;
+    if (lumilang_theme_inks_only() && paint->recipe.stops > 2) {
+        LUMILOG(W, 168, "fill: this panel has two inks; the middle stop is dropped");
+        context->rep->ignored_props++;
+    }
+}
+
 /* After every class: LVGL's own background would draw over the paint's edge and opacity, so the node has none and the
  * paint keeps the opacity. */
 static void paint_settle(ctx_t *context, lv_obj_t *widget, lv_opa_t opacity)
 {
     paint_t *paint = paint_of(widget);
     if (!paint) return;
-    paint->opacity = opacity;
-    if (lumilang_theme_inks_only() && paint->recipe.stops > 2) {
-        LUMILOG(W, 168, "fill: this panel has two inks; the middle stop is dropped");
-        context->rep->ignored_props++;
-    }
+    paint_settle_in(context, paint, opacity);
     lv_obj_set_style_bg_opa(widget, LV_OPA_TRANSP, LV_PART_MAIN);
     lv_obj_set_style_bg_color(widget, paint->stop[0], LV_PART_MAIN);
 }
