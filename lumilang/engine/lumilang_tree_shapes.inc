@@ -140,7 +140,7 @@ static bool tree_add_child(ctx_t *c, lumiv_t child, uint16_t at, int kind, uint1
 
 /* A `repeat` child of record `at`: its children added as records under `at` once per instance, each instance's i,
  * total and binding swapped into `c` as build_repeat() has it and noted for the records' later reads; for a repeat of
- * component instances each child is read in the copy scope lumis_copy() made, as build_copies() reads it. The chain of
+ * component instances each child is read in the copy scope the component copy made, as build_copies() reads it. The chain of
  * `at`'s children continues from *last. False: a child refused the build, or no memory to note an instance. */
 /* @cost O(count x nodes x classes x items x keys) per repeat; count <= 255 (LUMILANG_REPEAT_MAX_COUNT), as tree_add_child; bounded: each child goes through tree_add_child once per instance, whose recursion into tree_add the nodes factor counts */
 static bool tree_add_repeat(ctx_t *c, lumiv_t rep, uint16_t at, int kind, uint16_t *last)
