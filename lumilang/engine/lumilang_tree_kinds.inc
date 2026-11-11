@@ -145,7 +145,7 @@ static lv_color_t tree_group_color_in(const shapes_t *group)
     return r ? r->color : s_tree.color;
 }
 
-/* @cost as tree_group_coords_in, entered in the group's tree; as tree_enter_of_group */
+/* @cost O(trees x hosts) per call; as tree_enter_of_group, then tree_group_coords_in in the group's tree */
 static void tree_group_coords(const shapes_t *group, lv_area_t *outer, lv_area_t *content)
 {
     tree_t *was = tree_enter_of_host(group);
@@ -153,7 +153,7 @@ static void tree_group_coords(const shapes_t *group, lv_area_t *outer, lv_area_t
     tree_leave(was);
 }
 
-/* @cost as tree_group_invalidate_in, entered in the group's tree; as tree_enter_of_group */
+/* @cost O(trees x hosts + depth + areas x areas) per call; as tree_enter_of_group, then tree_group_invalidate_in in the group's tree */
 static void tree_group_invalidate(const shapes_t *group, const lv_area_t *area)
 {
     tree_t *was = tree_enter_of_host(group);
@@ -161,7 +161,7 @@ static void tree_group_invalidate(const shapes_t *group, const lv_area_t *area)
     tree_leave(was);
 }
 
-/* @cost as tree_group_font_in, entered in the group's tree; as tree_enter_of_group */
+/* @cost O(trees x hosts + depth) per call; as tree_enter_of_group, then tree_group_font_in in the group's tree */
 static const lv_font_t *tree_group_font(const shapes_t *group)
 {
     tree_t *was = tree_enter_of_host(group);
@@ -170,7 +170,7 @@ static const lv_font_t *tree_group_font(const shapes_t *group)
     return answer;
 }
 
-/* @cost as tree_group_color_in, entered in the group's tree; as tree_enter_of_group */
+/* @cost O(trees x hosts) per call; as tree_enter_of_group, then tree_group_color_in in the group's tree */
 static lv_color_t tree_group_color(const shapes_t *group)
 {
     tree_t *was = tree_enter_of_host(group);
@@ -228,6 +228,7 @@ static void tree_group_patch(uint16_t at, lumiv_t state)
  * entry do. */
 /* @cost O(trees x hosts x binds) per frame; binds <= 8, as group_feeds */
 static void tree_kinds_eased(uint16_t binding, uint16_t scope);
+/* @cost O(trees x hosts x binds) per frame; binds <= 8, as tree_kinds_eased for each tree */
 static void tree_eased(uint16_t binding, uint16_t scope)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next) {

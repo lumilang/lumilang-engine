@@ -497,7 +497,7 @@ static void tree_cover_key(tree_cover_t *cover, lumiv_t member, int kind, int wh
 
 /* kinds: a shapes group: lumilang_shapes.inc builds, lays out and draws it whole from its own keys, so a key without a
  * row is the group's; a camera scene is not hosted, and a key with a row is held to it. */
-/* @cost O(keys x rows) per group; as tree_cover_key */
+/* @cost O(keys x keys x rows) per group; as tree_cover_key for each of the group's keys */
 static int tree_cover_group(tree_cover_t *cover, lumiv_t node)
 {
     if (lumiv_ok(lumiv_get_out(node, LUMIK_CAMERA))) {

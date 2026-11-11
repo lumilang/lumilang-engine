@@ -52,7 +52,7 @@ static void tree_draw_line(lv_layer_t *layer, uint16_t at, lv_color32_t recolor)
 static void tree_draw_arc(lv_layer_t *layer, uint16_t at, const lv_area_t *box, tree_recolor_t rc);
 static int32_t tree_shape_reach(uint16_t at);
 
-/* @cost O(bytes + depth) per draw; as tree_text_size */
+/* @cost O(bytes + depth x tracks) per draw; as tree_text_size and tlook_fade_text */
 static void tree_draw_text(lv_layer_t *layer, const tree_node_t *r, const lv_area_t *box, bool centre, tree_recolor_t rc)
 {
     if (!r->text || !r->text[0]) return;
@@ -114,7 +114,7 @@ static void tree_ramp_stops(lv_draw_rect_dsc_t *paint, lv_grad_dir_t direction, 
 /* A bar's or a slider's track, the fill its reading reaches (lumilang_bar.inc's bar_fill_in() and bar_draw_in(), which
  * the bar object draws with) and a slider's knob (lumilang_slider.inc's slider_knob_in()), in the kinds' default paints:
  * a stated `background-color` and `border-radius` are the track's, a `gradient-to` ramps the fill. */
-/* @cost O(readings) per draw; as tree_reading_of */
+/* @cost O(readings + depth x tracks) per draw; as tree_reading_of and tlook_fade */
 static void tree_draw_reading(lv_layer_t *layer, const tree_node_t *r, const lv_area_t *box, tree_recolor_t rc)
 {
     const tree_reading_t *reading = tree_reading_of((uint16_t) (r - s_tree.n));
@@ -147,6 +147,7 @@ static void tree_draw_scrollbar_down(lv_layer_t *layer, const tree_node_t *r);
 static lv_opa_t tree_bar_opacity(const tree_node_t *r, lv_opa_t rest);
 static void tree_bar_hold(int32_t low, int32_t high, int32_t least, int32_t *from, int32_t *to);
 
+/* @cost O(depth x tracks) per draw; as tlook_fade */
 static void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *r)
 {
     /* lv_obj_get_scrollbar_area() with the default theme's scrollbar (its pad 7 and width 5 at LV_DPI_DEF) */
@@ -227,6 +228,7 @@ static void tree_draw_border_after(lv_layer_t *layer, const tree_node_t *record,
 
 /* An image record's picture, contained in its box as the image object's is (picture_fit(), picture_describe()): scaled
  * about its corner, its scaled size centred, in the record's tint. */
+/* @cost O(depth x tracks) per draw; as tlook_fade */
 static void tree_draw_image(lv_layer_t *layer, const tree_node_t *r, tree_recolor_t rc)
 {
     lv_draw_image_dsc_t image;

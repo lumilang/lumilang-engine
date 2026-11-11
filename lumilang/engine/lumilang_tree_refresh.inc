@@ -215,7 +215,7 @@ static void tree_refr_flush(lv_display_t *d, const lv_layer_t *layer, const lv_a
 
 /* One band of an area drawn into the display's buffer and flushed, for a screen of records: LVGL's bottom layer where
  * the screen does not cover it, the screen's own ground, the records, then LVGL's top and system layers over them. */
-/* @cost O(nodes x tracks) per band; as tree_draw, and LVGL's walk of what its three layers hold */
+/* @cost O(nodes x tracks + shapes x pts x rows x w) per band; as tree_draw, and LVGL's walk of what its three layers hold */
 static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int32_t y_off, bool last)
 {
     lv_layer_t *layer = tree_refr_layer(d, band, y_off);
@@ -279,7 +279,7 @@ static void tree_refr_sync(lv_display_t *d, const bool joined[TREE_INV_MAX])
 }
 
 /* One invalid area: in partial mode band by band, as many rows as the draw buffer holds; else at once. */
-/* @cost O(bands x nodes x tracks) per area; as tree_refr_band */
+/* @cost O(bands x (nodes x tracks + shapes x pts x rows x w)) per area; as tree_refr_band */
 static void tree_refr_area(lv_display_t *d, ctx_t *c, const lv_area_t *area, bool last)
 {
     if (d->render_mode != LV_DISPLAY_RENDER_MODE_PARTIAL) { tree_refr_band(d, c, area, 0, last); return; }
@@ -315,7 +315,7 @@ static int tree_refr_collect(lv_display_t *d, bool joined[TREE_INV_MAX])
  * display's layers hold, the areas LVGL was asked for and this file's, joined, each drawn band by band and flushed.
  * LVGL's walk then finds nothing owed and ends the refresh (its LV_EVENT_REFR_START and LV_EVENT_REFR_READY bracket
  * this one). */
-/* @cost O(areas x areas + areas x bands x nodes x tracks) per refresh; areas <= TREE_INV_MAX, as tree_inv_join and tree_refr_band */
+/* @cost O(areas x areas + areas x bands x (nodes x tracks + shapes x pts x rows x w)) per refresh; areas <= TREE_INV_MAX, as tree_inv_join and tree_refr_area */
 static void tree_refresh(lv_display_t *d)
 {
     lv_obj_update_layout(d->act_scr);
@@ -356,7 +356,7 @@ static void tree_refr_hand_over(lv_display_t *d)
 /* The display's LV_EVENT_REFR_START, which lv_display_refr_timer() sends before it reads its invalid areas, whoever
  * called it (the refresh timer, lv_refr_now()): a whole record screen is drawn here, and LVGL's list left empty;
  * any other frame gets this file's areas and is LVGL's. */
-/* @cost O(areas x areas + areas x bands x nodes x tracks) per refresh; as tree_refresh */
+/* @cost O(areas x areas + areas x bands x (nodes x tracks + shapes x pts x rows x w)) per refresh; as tree_refresh */
 static void tree_refr_start_cb(lv_event_t *e)
 {
     lv_display_t *d = lv_event_get_target(e);

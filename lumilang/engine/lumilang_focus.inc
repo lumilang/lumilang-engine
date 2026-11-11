@@ -139,8 +139,10 @@ static bool stop_on(focus_stop_t stop, lv_obj_t *parent)
  * group, in the top shown sheet or on the screen; a group is one stop. */
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
 #if LUMILANG_RECORDS
+/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
 static bool is_stop(focus_stop_t stop)
 #else
+/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
 static bool is_stop(lv_obj_t *o)
 #endif
 #if LUMILANG_RECORDS
@@ -376,7 +378,7 @@ static void focus_show(lv_obj_t *focused)
 static struct { bool due, moving; } s_show;   /* focus moved and is not shown yet; a move of this file's is under way */
 
 /* Never inside LVGL's focus change: it reads the focused node after its callback, and a rebuild frees it. */
-/* @cost O(depth) per move; as focus_show */
+/* @cost O(depth x areas x areas) per move; as focus_show */
 static void focus_show_pending(void *unused)
 {
     (void) unused;
@@ -620,7 +622,7 @@ static void focus_on(lv_obj_t *o)
 
 /* The focused node was deleted and nothing rebuilt the screen after it (a list built its rows again, a sheet closed):
  * focus goes to the node of the same id, else a closed sheet's opener, once the deletion is over. */
-/* @cost O(group * depth) per loss; a group of a few dozen */
+/* @cost O(looks x entries x tracks x node_sets) per loss; as stop_by_id and focus_on */
 static void focus_return(void *unused)
 {
     (void) unused;
@@ -647,12 +649,14 @@ static void focus_return(void *unused)
 static lv_timer_t *s_ring_idle, *s_hold_cue;
 static bool s_ring_idles;
 
+/* @cost O(looks x entries x tracks x node_sets) per idle; as lumilang_focus_ring */
 static void ring_idle_cb(lv_timer_t *t)
 {
     lv_timer_pause(t);
     lumilang_focus_ring(false);
 }
 
+/* @cost O(looks x entries x tracks x node_sets) per change; as tree_focus_repaint */
 void lumilang_focus_ring(bool show)
 {
     if (show && s_ring_idles) {
@@ -670,6 +674,7 @@ void lumilang_focus_ring(bool show)
 #endif
 }
 
+/* @cost O(looks x entries x tracks x node_sets) per cue; as tree_focus_repaint */
 static void hold_cue_cb(lv_timer_t *t)
 {
     lv_timer_pause(t);
@@ -682,6 +687,7 @@ static void hold_cue_cb(lv_timer_t *t)
 
 void lumilang_focus_ring_idles(bool on) { s_ring_idles = on; }
 
+/* @cost O(looks x entries x tracks x node_sets) per change; as tree_focus_repaint */
 void lumilang_focus_hold(bool held)
 {
     if (!s_focus_anim) return;                        /* e-paper: a cue that lands after the hold fired is noise */
@@ -810,6 +816,7 @@ static void edit_enter(lv_obj_t *o)
 }
 
 /* Commit tells the document the one value; cancel puts the entry value back and tells it nothing. */
+/* @cost O(looks x entries x tracks x node_sets) per end; as stop_edited */
 static void edit_end(bool commit)
 {
 #if LUMILANG_RECORDS
@@ -828,6 +835,7 @@ static void edit_end(bool commit)
 #endif
 }
 
+/* @cost O(looks x entries x tracks x node_sets) per cancel; as edit_end */
 void lumilang_focus_cancel_edit(void)
 {
 #if LUMILANG_RECORDS
@@ -845,6 +853,7 @@ static int edit_dir(lumilang_key_role_t r)
     return r == LUMILANG_KEY_PREV || r == LUMILANG_KEY_JUMP_PREV || r == LUMILANG_KEY_DOWN || r == LUMILANG_KEY_LEFT ? -1 : 0;
 }
 
+/* @cost O(readings + areas x areas) per key; as stop_value_set */
 static void edit_key(lumilang_key_role_t r)
 {
     int dir = edit_dir(r);
@@ -869,8 +878,7 @@ static void edit_key(lumilang_key_role_t r)
 /* ------------------------------------------------------------------ keys */
 
 /* BACK's first two rungs (edit mode, then a group); false leaves the rest to the system's back. */
-/* @cost O(depth) per key; depth <= LUMILANG_MAX_DEPTH */
-/* @cost O(layers) per back; as layers_back */
+/* @cost O(looks x entries x tracks x node_sets) per back; as edit_end, focus_move and layers_back */
 bool lumilang_focus_back(void)
 {
 #if LUMILANG_RECORDS
@@ -917,8 +925,10 @@ bool lumilang_back(void)
 /* The shown sheet nearest the top that holds a member, which confines the keys; the group walked, only while focus is in it. */
 /* @cost O(group * depth) per key; a group of a few dozen */
 #if LUMILANG_RECORDS
+/* @cost O(group * depth) per key; a group of a few dozen */
 static void scope_update(focus_stop_t f)
 #else
+/* @cost O(group * depth) per key; a group of a few dozen */
 static void scope_update(lv_obj_t *f)
 #endif
 {
@@ -940,6 +950,7 @@ static void scope_update(lv_obj_t *f)
 
 /* @cost O(want x group x depth x siblings) per key; want <= 5, group a few dozen */
 #if LUMILANG_RECORDS
+/* @cost O(want x group x depth x siblings) per key; want <= 5, group a few dozen */
 static uint32_t act_on(focus_stop_t f)
 {
     if (s_enter && f.obj == s_enter) {                /* the leave stop of a one-key board */
@@ -963,6 +974,7 @@ static uint32_t act_on(focus_stop_t f)
     return LV_KEY_ENTER;
 }
 #else
+/* @cost O(want x group x depth x siblings) per key; want <= 5, group a few dozen */
 static uint32_t act_on(lv_obj_t *f)
 {
     if (s_enter && f == s_enter) {                    /* the leave stop of a one-key board */
@@ -986,8 +998,10 @@ static uint32_t act_on(lv_obj_t *f)
 /* The stop a key moves focus to from `f`, or NULL. */
 /* @cost O(want x group x depth x siblings) per key; want <= 5, group a few dozen */
 #if LUMILANG_RECORDS
+/* @cost O(want x group x depth x siblings) per key; want <= 5, group a few dozen */
 static focus_stop_t key_target(focus_stop_t f, lumilang_key_role_t role)
 #else
+/* @cost O(want x group x depth x siblings) per key; want <= 5, group a few dozen */
 static lv_obj_t *key_target(lv_obj_t *f, lumilang_key_role_t role)
 #endif
 {
@@ -1006,6 +1020,7 @@ static lv_obj_t *key_target(lv_obj_t *f, lumilang_key_role_t role)
 
 /* @cost O(want x group x depth x siblings) per key; want <= 5, group a few dozen */
 #if LUMILANG_RECORDS
+/* @cost O(want x group x depth x siblings) per key; want <= 5, group a few dozen */
 uint32_t lumilang_focus_key(lumilang_key_role_t role)
 {
     focus_stop_t f = s_focus ? focused() : stop_obj(NULL);
@@ -1032,6 +1047,7 @@ uint32_t lumilang_focus_key(lumilang_key_role_t role)
     return 0;
 }
 #else
+/* @cost O(want x group x depth x siblings) per key; want <= 5, group a few dozen */
 uint32_t lumilang_focus_key(lumilang_key_role_t role)
 {
     lv_obj_t *f = s_focus ? lv_group_get_focused(s_focus) : NULL;
@@ -1190,7 +1206,7 @@ static lv_obj_t *focus_end_target(bool record)
 #endif
 
 /* A built screen takes focus and drops the old screen's nodes, so they never churn focus as they are deleted. */
-/* @cost O(group^2) per screen build; as focus_end_target */
+/* @cost O(looks x entries x tracks x node_sets) per screen build; as focus_end_target, focus_on and focus_prune */
 static void focus_end(lv_obj_t *parent, bool record)
 {
     s_lost.valid = false;

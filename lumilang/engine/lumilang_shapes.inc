@@ -192,7 +192,7 @@ static lv_color_t tree_group_color(const shapes_t *group);
 #endif
 
 /* The group's box on the screen and the box inside its padding; either may be NULL. */
-/* @cost O(hosts) per call; hosts = the groups a record tree hosts, <= TREE_MAX, as tree_group_coords; O(1) with an object */
+/* @cost O(hosts) per call; hosts = the groups a record tree hosts, <= TREE_MAX, as tree_group_coords; O(1) with an object; bounded: the trees alive are a screen's and the one replacing it */
 static void group_coords(const shapes_t *group, lv_area_t *outer, lv_area_t *content)
 {
 #if LUMILANG_RECORDS
@@ -212,7 +212,7 @@ static void group_invalidate(const shapes_t *group, const lv_area_t *area)
 }
 
 /* The text style a group's texts inherit, where a text object in the group would. */
-/* @cost O(hosts + depth) per call; as tree_group_font; O(1) with an object */
+/* @cost O(hosts + depth) per call; as tree_group_font; O(1) with an object; bounded: the trees alive are a screen's and the one replacing it */
 static const lv_font_t *group_text_font(const shapes_t *group)
 {
 #if LUMILANG_RECORDS
@@ -221,7 +221,7 @@ static const lv_font_t *group_text_font(const shapes_t *group)
     return lv_obj_get_style_text_font(group->obj, LV_PART_MAIN);
 }
 
-/* @cost O(hosts) per call; as tree_group_color; O(1) with an object */
+/* @cost O(hosts) per call; as tree_group_color; O(1) with an object; bounded: the trees alive are a screen's and the one replacing it */
 static lv_color_t group_text_color(const shapes_t *group)
 {
 #if LUMILANG_RECORDS
@@ -1252,6 +1252,7 @@ static void run_instance_read(ctx_t *context, const shapes_t *group, const shape
     else if (!known || !instance || known->turn != TURN_SAME) placed->ld->rot = (float) rotate_value(context, turn, placed->i, placed->total, NULL);
 }
 
+/* @cost O(hosts + depth) per call; as group_text_font */
 static inline const lv_font_t *shape_text_font(const shapes_t *group, uint16_t role)
 {
 #if LUMILANG_RECORDS
@@ -1797,6 +1798,7 @@ LUMILANG_HOT static lv_area_t area_on_screen(const lv_area_t *a, const lv_area_t
 /* The box `g` is laid out in and drawn from, on the screen: its content box, or with `ring` a dial's square about the
  * circle lv_scale drew in it, centred at the content box's top left plus half its shorter side, so the dial's ticks
  * and numbers past that circle are inside the box. */
+/* @cost O(hosts) per call; as group_coords */
 static void shapes_box(const shapes_t *group, lv_area_t *box)
 {
 #if LUMILANG_RECORDS
@@ -1811,6 +1813,7 @@ static void shapes_box(const shapes_t *group, lv_area_t *box)
 
 /* shapes_box() from the inset the last layout kept: no style walk. A style change between invalidates the whole object,
  * and LVGL clips the draw to it, so an area placed on a stale inset is redrawn anyway. */
+/* @cost O(hosts) per call; as group_coords */
 static void shapes_kept_box(const shapes_t *group, lv_area_t *box)
 {
     if (group->layout_width < 0) {
@@ -1828,7 +1831,7 @@ static void shapes_kept_box(const shapes_t *group, lv_area_t *box)
     box->y2 = box->y1 + group->layout_height - 1;
 }
 
-/* @cost O(areas) per patch; areas <= 4 (LUMILANG_SHAPES_DIRTY) */
+/* @cost O(areas) per patch; areas <= 4 (LUMILANG_SHAPES_DIRTY); bounded: group_invalidate is O(1) with an object, and for a group a record hosts walks that tree's hosts and its refresh list (<= TREE_MAX, <= 32) */
 static void dirty_flush(const shapes_t *g, const shapes_dirty_t *d)
 {
     if (!d->n) return;   /* an update that moved nothing: no style walk for the content box */
@@ -2613,6 +2616,7 @@ static void shapes_pend(shapes_t *g)
 /* Coalesced: ease slots and `tick` each run per frame, the group re-reads once at REFR_START. */
 /* @cost O(shapes x ptx x instr) per patch; shapes <= 1024, only those whose keys moved (#1665) */
 #if LUMILANG_RECORDS
+/* @cost O(shapes x ptx x instr) per patch; shapes <= 1024, only those whose keys moved (#1665) */
 static void group_patch(shapes_t *g, lumiv_t state, int *moved)
 {
     if (s_ease_mode == EASE_FRAME) shapes_pend(g);
@@ -2621,6 +2625,7 @@ static void group_patch(shapes_t *g, lumiv_t state, int *moved)
 
 /* @cost O(shapes x ptx x instr) per patch; as group_patch */
 #endif
+/* @cost O(shapes x (ptx x instr)) per patch; as group_patch */
 static void shapes_patch(lv_obj_t *o, lumiv_t state, int *moved)
 {
     shapes_t *g = shapes_of(o);
@@ -2677,8 +2682,10 @@ static void shapes_unpend(shapes_t *g)
 /* An ease slot inside the group's subtree, in its scope, moves it; one that is not a named value moves every shape. */
 /* @cost O(binds) per call; binds <= 8 */
 #if LUMILANG_RECORDS
+/* @cost O(binds) per call; binds <= 8 */
 static bool group_feeds(shapes_t *g, uint16_t binding, uint16_t scope)
 #else
+/* @cost O(binds) per call; binds <= 8 */
 static bool shapes_feeds(lv_obj_t *o, uint16_t binding, uint16_t scope)
 #endif
 {

@@ -66,11 +66,11 @@ bool lumilang_text_run(lv_obj_t *host, int index, lumilang_text_run_t *out);
  * node by id asks this after the widgets, as it asks the keyboard for a key. */
 lv_obj_t *lumilang_text_run_find(lv_obj_t *root, const char *id, size_t length, lv_area_t *area);
 
+#if LUMILANG_RECORDS
 /* The ground at the two ends of `area` along a two-stop ramp over `ground_box` (`from_color` to `to_color`, `direction`
  * horizontal or vertical); `*near_colour` and `*far_colour` are left as given when the ramp is flat. */
 void lumilang_dump_ground_stops(const lv_area_t *ground_box, lv_grad_dir_t direction, lv_color_t from_color, lv_color_t to_color,
                              const lv_area_t *area, lv_color_t *near_colour, lv_color_t *far_colour);
-#if LUMILANG_RECORDS
 /* The records of a screen drawn without objects, appended after the screen's own row. */
 extern void (*lumilang_dump_records_fn)(FILE *out, int screen, int *count);
 

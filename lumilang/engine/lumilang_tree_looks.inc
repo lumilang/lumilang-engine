@@ -282,6 +282,7 @@ static lv_opa_t tlook_fade_text(const tree_node_t *r, lv_opa_t opa)
 }
 
 /* The record's stated `opacity`: the last of its classes that states it, its own over them. */
+/* @cost O(classes) per call; classes <= 8, as tree_key */
 static lv_opa_t tlook_stated_opacity(ctx_t *c, lumiv_t node)
 {
     lumiv_t opacity = tree_key(c, node, LUMIK_OPACITY);
@@ -330,6 +331,7 @@ static lv_state_t tlook_lv_states(const tree_node_t *r)
                          (own & TST_FOCUSED ? LV_STATE_FOCUSED : 0) | (own & TST_DRAGGING ? LUMILANG_STATE_DRAGGING : 0) | (own & TST_EDITED ? LV_STATE_EDITED : 0));
 }
 
+/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH, as tlook_lv_states */
 static bool tlook_own_state(lv_state_t state) { return (tlook_lv_states(&s_tree.n[s_tl_on->rec]) & state) != 0; }
 
 /* The record's document looks as lumilang_look.inc reads a node, its writes and states the record's until tlook_close();
@@ -843,7 +845,7 @@ static bool tlook_tick(uint32_t now);
 static lv_display_t *s_tl_display;   /* the display whose frames sample the looks */
 static bool s_tl_native;             /* the animation that samples the native moves runs */
 
-/* @cost O(tracks x nodes + areas x areas) per block per pass; tracks <= TLP__N, as tlook_frame */
+/* @cost O(tracks x (nodes x tracks + areas x areas)) per block per pass; tracks <= TLP__N, as tlook_frame */
 static bool tlook_native_frames(tlook_t *l, uint32_t now)
 {
     bool moving = false;
@@ -858,7 +860,7 @@ static bool tlook_native_frames(tlook_t *l, uint32_t now)
 
 /* A pass of LVGL's animation timer, the clock a style transition is sampled on (and lv_refr_now()'s, ahead of a forced
  * frame): every native move's frame; with the last of them over, the animation ends on this pass. */
-/* @cost O(looks x tracks x nodes) per pass; looks = records with a look block, as tlook_native_frames */
+/* @cost O(trees x looks x tracks x (nodes x tracks + areas x areas)) per pass; looks = records with a look block, as tlook_native_frames over the trees alive */
 static void tlook_native_pass(lv_anim_t *a, int32_t value)
 {
     (void) value;
@@ -884,6 +886,7 @@ static void tlook_native_done(lv_anim_t *a)
 }
 
 /* A native move starts: sampled by one animation of LVGL's while any runs; with no memory for it, by the heartbeat. */
+/* @cost O(looks) per call; as tree_timer_run */
 static void tlook_native_move(tlook_t *l)
 {
     l->native_moving = true;
@@ -911,7 +914,7 @@ static void tlook_frame_one(lv_display_t *display, lv_event_code_t code);
 static bool tree_refr_whole_screen(const lv_display_t *d);
 #endif
 
-/* @cost O(trees) per frame LVGL draws, then as tlook_frame_one for each */
+/* @cost O(trees x (looks x entries x tracks x node_sets + areas x areas)) per frame LVGL draws; as tlook_frame_one for each tree */
 static void tlook_frame_cb(lv_event_t *e)
 {
     lv_display_t *display = lv_event_get_target(e);
@@ -952,6 +955,7 @@ static void tlook_frames(void)
 }
 
 /* The heartbeat samples from now on. */
+/* @cost O(looks) per call; as tree_timer_run */
 static void tlook_run(void)
 {
     tlook_frames();
@@ -972,7 +976,7 @@ static void tlook_move(tlook_t *l)
 static void tree_relayout(void);
 
 /* The swap's text is the record's now; a label whose size moved lays the tree out again. */
-/* @cost O(nodes x depth + bytes) per landing; as tree_relayout and tree_text_size */
+/* @cost O(nodes x areas x areas + bytes) per landing; as tree_relayout and tree_text_size */
 static void tlook_swap_land(tswap_t *swap)
 {
     tree_node_t *r = &s_tree.n[swap->rec];
@@ -1003,7 +1007,7 @@ static void tlook_swaps_drop(void)
 }
 
 /* A swap's frame at `now` by trig_swap_frame(), the object path's: out to nothing by the midpoint, the text lands, back in; whether it still fades. */
-/* @cost O(nodes x depth + bytes + areas x areas) per swap per frame; as tlook_swap_land and tree_invalidate */
+/* @cost O(nodes x areas x areas + bytes) per frame; as tlook_swap_land */
 static bool tlook_swap_frame(tswap_t *swap, uint32_t now)
 {
     trig_slot_t slot = { .ms = swap->ms, .curve = swap->curve, .base = { .num = LV_OPA_COVER }, .swapped = swap->swapped };
@@ -1044,7 +1048,7 @@ static tswap_t *tlook_swap_start(const tree_node_t *r)
 
 /* A label's text after a patch, as trig_swap_text() takes an object's: a value that picks between written texts fades
  * through to `shown`, a swap in flight is retargeted (past its midpoint the text shows at once); false: the caller sets it. */
-/* @cost O(program + len + nodes x depth) per patch; as value_fades and tlook_swap_land */
+/* @cost O(program + len + nodes x areas x areas) per patch; as value_fades and tlook_swap_land */
 static bool tlook_swap_text(ctx_t *c, tree_node_t *r, lumiv_t txt, const char *shown)
 {
     tswap_t *swap = tlook_swap_of(r);
@@ -1117,6 +1121,7 @@ static void tree_state_set(uint16_t rec, uint8_t state, bool on)
 static const char *s_tl_test;   /* the entries not yet due */
 
 /* The topmost shown record under a point; -1 none. */
+/* @cost O(nodes) per call; nodes <= TREE_MAX, the host's test hook */
 static int tlook_test_record(int x, int y)
 {
     int rec = -1;
@@ -1130,6 +1135,7 @@ static int tlook_test_record(int x, int y)
 static void tlook_test_due(lv_timer_t *timer);
 
 /* A timer runs outside every tree: the newest whole tree the held document reads is entered for the entries. */
+/* @cost O(trees + entries x (nodes + looks x entries x tracks x node_sets)) per timer; as tlook_test_due, the host's test hook */
 static void tlook_test_states(lv_timer_t *timer)
 {
     tree_t *tree = s_tree_list;
@@ -1141,6 +1147,7 @@ static void tlook_test_states(lv_timer_t *timer)
 }
 
 /* Each entry that is due: its state set (1) or cleared (0) on the record under its point through tree_state_set(). */
+/* @cost O(entries x (nodes + looks x entries x tracks x node_sets)) per timer; as tlook_test_record and tree_state_set, the host's test hook */
 static void tlook_test_due(lv_timer_t *timer)
 {
     static const struct { const char *name; uint8_t state; } STATES[] = { { "focused", TST_FOCUSED }, { "dragging", TST_DRAGGING }, { "edited", TST_EDITED } };

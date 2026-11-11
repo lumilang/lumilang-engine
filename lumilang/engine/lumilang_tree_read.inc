@@ -9,7 +9,7 @@
 static bool tlook_swap_text(ctx_t *c, tree_node_t *r, lumiv_t txt, const char *shown);
 
 /* What a state change may move: a record's text, its paint (a picked class), a slider's value, its states. */
-/* @cost O(len) per read; len <= LUMILANG_TEXT_MAX, the text shown */
+/* @cost O(program + len + nodes x areas x areas) per read; len <= LUMILANG_TEXT_MAX, as tlook_swap_text */
 static bool tree_text(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     lumiv_t txt = P(c, node, LUMIK_TEXT);
