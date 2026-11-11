@@ -378,14 +378,13 @@ static bool tree_shadow_stated(ctx_t *context, lumiv_t node, shadow_t *shadow)
 /* @cost O(shadows + reasons x len) per call; as tree_block_add and tree_refused; shadows = the tree's records with a shadow */
 static int tree_shadow_add(uint16_t at)
 {
-    if (!tree_block_add(&s_tree.shadow, &s_tree.shadow_count, &s_tree.shadow_room, sizeof *s_tree.shadow)) {
+    struct tree_shadow *added = tree_block_add(&s_tree.shadow, &s_tree.shadow_count, &s_tree.shadow_room, sizeof *s_tree.shadow);
+    if (!added) {
         tree_refused("memory");
         return -1;
     }
-    int slot = s_tree.shadow_count - 1;
-    for (; slot > 0 && s_tree.shadow[slot - 1].record > at; slot--) s_tree.shadow[slot] = s_tree.shadow[slot - 1];
-    s_tree.shadow[slot] = (struct tree_shadow) { .record = at };
-    return slot;
+    added->record = at;   /* the rest of a new block is zero */
+    return tree_side_place(s_tree.shadow, sizeof *s_tree.shadow, s_tree.shadow_count);
 }
 
 /* Record `at`'s shadow read from its classes and kept: made the first time a class states a shadow key, and left
