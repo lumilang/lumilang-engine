@@ -221,7 +221,7 @@ static int tree_bound_source(ctx_t *context, tree_node_t *record, lumiv_t node, 
 static int tree_bound_tint(ctx_t *context, tree_node_t *record, lumiv_t node, bool build)
 {
     lumiv_t own = P(context, node, LUMIK_TINT), picked = patched(context, node, LUMIK_CLASS);
-    bool reads = lumiv_ok(own) ? state_binding(own) || expr_reads(context, own) : lumiv_ok(picked) && value_is(picked) && value_string_reads(context, picked);
+    bool reads = lumiv_ok(own) ? state_binding(own) || expr_reads(context, own) : tree_picks_fold(context, picked, 0, 0) != 0;
     int answer = reads ? TB_READS : 0;
     lv_color_t was = record->color, now;
     if (!lumiv_ok(own) || !tint_read(context, own, &now)) {
