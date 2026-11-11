@@ -102,8 +102,7 @@ static int16_t tree_theme_gap(void)
 {
 #ifndef LUMILANG_LVGL_MOCK
     box_look_made();
-    lv_style_value_t gap;
-    if (lv_style_get_prop(&s_box.look, LV_STYLE_PAD_COLUMN, &gap) == LV_STYLE_RES_FOUND) return (int16_t) gap.num;
+    return s_box.gap;
 #endif
     return 0;
 }
@@ -164,14 +163,42 @@ static void tree_settle(ctx_t *c)
 
 /* ----------------------------------------------------------------------------------- a whole document's object -- */
 
+/* A live tree hung on `screen`: its DELETE reaches the screen's tracker, so none is added there. */
+/* @cost O(trees) per screen tracked; as tree_drop */
+static bool tree_covers_delete(const lv_obj_t *screen)
+{
+    for (const tree_t *tree = s_tree_list; tree; tree = tree->next)
+        if (!tree->dead && tree->root == screen) return true;
+    return false;
+}
+
+/* What the tree asks of the entry part when its screen goes: forget the document (on_screen_deleted(), set in lumilang.c). */
+static const lv_event_cb_t s_tree_screen_gone;
+
+#ifndef LUMILANG_LVGL_MOCK
+/* The codes tree_root_cb acts on: its one descriptor hears every code of its object, as a descriptor each took 12 B of the pool. */
+static bool tree_root_hears(lv_event_code_t code)
+{
+    switch (code) {
+    case LV_EVENT_DELETE: case LV_EVENT_DRAW_MAIN: case LV_EVENT_PRESSED: case LV_EVENT_PRESSING: case LV_EVENT_RELEASED:
+    case LV_EVENT_PRESS_LOST: case LV_EVENT_SCREEN_LOADED: case LV_EVENT_SCREEN_UNLOADED: return true;
+    default: return false;
+    }
+}
+#endif
+
 /* The one object of a whole document's tree, and its screen: gone, shown, hidden, drawn and pressed. */
 /* @cost O(trees x areas + nodes x tracks + nodes x depth) per event; as tree_drop, tree_refr_take, tree_draw_cb and tree_press_cb; bounded: a press walks its own record's verbs and looks, held by the input section's limits */
 static void tree_root_cb(lv_event_t *e)
 {
     tree_t *tree = lv_event_get_user_data(e);
     lv_event_code_t code = lv_event_get_code(e);
+#ifndef LUMILANG_LVGL_MOCK
+    if (!tree_root_hears(code)) return;
+#endif
     if (code == LV_EVENT_DELETE) {
         tree_drop(tree, false);
+        s_tree_screen_gone(e);   /* after the records: the document's forgetting frees what they read */
         return;
     }
     if (tree->dead) return;
@@ -199,16 +226,16 @@ static const lv_event_cb_t s_tree_root_hook = tree_root_cb;
 /* @cost O(trees x areas) per build; as tree_refr_take */
 static void tree_root_hook(tree_t *tree, lv_obj_t *parent)
 {
-    static const lv_event_code_t codes[] = { LV_EVENT_DELETE, LV_EVENT_DRAW_MAIN, LV_EVENT_PRESSED, LV_EVENT_PRESSING,
-                                             LV_EVENT_RELEASED, LV_EVENT_PRESS_LOST };
     lv_obj_remove_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(parent, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(parent, LV_OBJ_FLAG_PRESS_LOCK);   /* input: a finger that leaves the screen keeps its press, as an object's does */
-    for (size_t at = 0; at < sizeof codes / sizeof codes[0]; at++) lv_obj_add_event_cb(parent, tree_root_cb, codes[at], tree);
 #ifndef LUMILANG_LVGL_MOCK
+    lv_obj_add_event_cb(parent, tree_root_cb, LV_EVENT_ALL, tree);
     lv_obj_t *screen = lv_obj_get_screen(parent);
-    lv_obj_add_event_cb(screen, tree_root_cb, LV_EVENT_SCREEN_LOADED, tree);
-    lv_obj_add_event_cb(screen, tree_root_cb, LV_EVENT_SCREEN_UNLOADED, tree);
+    if (screen != parent) {   /* the screen is the object: its load and unload reach the one descriptor */
+        lv_obj_add_event_cb(screen, tree_root_cb, LV_EVENT_SCREEN_LOADED, tree);
+        lv_obj_add_event_cb(screen, tree_root_cb, LV_EVENT_SCREEN_UNLOADED, tree);
+    }
     if (screen == lv_screen_active()) tree_refr_take(tree);
 #else
     tree_refr_take(tree);

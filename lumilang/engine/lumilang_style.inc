@@ -606,8 +606,13 @@ static void style_ground(lv_obj_t *o)
      * rendered dim - which reads as a bug in the document. */
     lv_obj_set_style_text_color(o, token_by_id(LUMIVV_FG), LV_PART_MAIN);
     lv_obj_set_style_text_font(o, font_role_v(scaled_role_v(LUMIVV_BODY)), LV_PART_MAIN);
-    lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
-    lv_obj_set_style_radius(o, 0, LV_PART_MAIN);
-    lv_obj_set_style_pad_all(o, 0, LV_PART_MAIN);
+#if LUMILANG_RECORDS
+    if (lv_obj_get_parent(o))   /* a screen's border, radius and padding are LVGL's defaults and nothing reads them: a sheet's container needs them */
+#endif
+    {
+        lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
+        lv_obj_set_style_radius(o, 0, LV_PART_MAIN);
+        lv_obj_set_style_pad_all(o, 0, LV_PART_MAIN);
+    }
     lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
 }
