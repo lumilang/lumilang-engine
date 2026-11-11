@@ -382,19 +382,18 @@ static bool tree_line_style(ctx_t *c, line_draw_t *line, lumiv_t node)
 }
 
 /* Whether a state change moves record `at`'s line: a point expression naming a state key (one naming `tick` runs
- * itself), a `rotate` or a needle's `value` bound to the state, as the object path's patch entries for them. */
+ * itself) or a `rotate` bound to the state, as the object path's patch entries for them. */
 /* @cost O(ptx x xnames) per build; ptx <= 64, xnames <= 8, as line_pt_expr_names */
 static bool tree_line_dynamic(ctx_t *c, const line_draw_t *line, lumiv_t node)
 {
     unsigned names = 0;
     for (uint8_t run = 0; run < line->n_pt_expr; run++) names |= line_pt_expr_names(&line->pt_expr[run].compile->e);
     if ((names & PT_NAMES_STATE) && !line->pt_expr_tick) return true;
-    if (state_binding(P(c, node, LUMIK_ROTATE))) return true;
-    return line->has_needle && state_binding(lumiv_get(P(c, node, LUMIK_NEEDLE), LUMIK_VALUE));
+    return state_binding(P(c, node, LUMIK_ROTATE));
 }
 
 /* Record `at`'s line, built as build() builds one on an object: allocated for the node's points, its shape read
- * (points, a turn, a needle or ticks), its classes laid over it. False: no room to keep it, or a shape this file
+ * (points or a turn), its classes laid over it. False: no room to keep it, or a shape this file
  * does not host (a `route` finds its ends among objects, a `motion` flow and a `poc-trend` feed their line through
  * the object's patch entries); the document is then drawn by objects. */
 /* @cost O(pts x (count x instr + xnames x names) + classes) per build; as build_line_shape_in and tree_line_style */
@@ -511,9 +510,9 @@ static void tree_arc_patch(ctx_t *c, uint16_t at, lumiv_t node)
 }
 
 /* A state change at record `at`: with `classes`, its classes laid over its line again (a picked class; without, a
- * structural pick holds them as built), its state-bound points, turn and needle read again, each through the object
+ * structural pick holds them as built), its state-bound points and turn read again, each through the object
  * path's own patch code; what moved repaints. */
-/* @cost O(classes + ptx x instr + texts) per patch; as tree_line_style, line_points_patch, rotate_value and line_needle_set */
+/* @cost O(classes + ptx x instr + texts) per patch; as tree_line_style, line_points_patch and rotate_value */
 static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node, bool classes)
 {
     line_draw_t *line = tree_line_of(at);
@@ -527,11 +526,6 @@ static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node, bool classes)
         float degrees = (float) rotate_value(c, turn, c->repeat_i, c->repeat_total, NULL);
         repeat_scope_swap(c, &scope);
         line_rotate_set(line, degrees, &moved);
-    }
-    lumiv_t reading = line->has_needle ? lumiv_get(P(c, node, LUMIK_NEEDLE), LUMIK_VALUE) : lumiv_none();
-    if (state_binding(reading)) {
-        bound_range_t range = bound_range_of(reading);
-        line_needle_set(line, bound_reading(bound(c, reading), range, range.min));
     }
 }
 

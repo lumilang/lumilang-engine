@@ -5,16 +5,15 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-/* A `line` is one plain lv_obj whose draw callback strokes every segment, so a
- * 60-mark ring costs one widget. The ceiling on its points (16 ticks x 2); pt[] is
+/* A `line` is one plain lv_obj whose draw callback strokes every segment. The ceiling on its points; pt[] is
  * sized per node by line_draw_init(), so writers clamp to n_alloc. @req UI-29 @req UI-32 */
 #define LUMILANG_LINE_MAX_POINTS 32
 
 /* `points`' own expanded-point cap (UI-43) - literal entries plus every
  * `repeat.count`, once expanded. Up from UI-43's flat 8 so an authored anchor
  * point and a generated run can share one budget (the worked example in
- * requirements/UI-43.md is 2 anchors + an 8-point `repeat`). Matches `ticks`'
- * own 16-mark cap, well inside LUMILANG_LINE_MAX_POINTS (32).
+ * requirements/UI-43.md is 2 anchors + an 8-point `repeat`), well inside
+ * LUMILANG_LINE_MAX_POINTS (32).
  * `lumilang-tools/packages/lumilangcheck/lumilangcheck.js` restates this number,
  * because that file cannot read this one. */
 #define LUMILANG_POINTS_MAX_EXPANDED 16
@@ -40,12 +39,8 @@ typedef struct {
 } line_pt_expr_t;
 
 typedef struct line_ext_s {
-    /* build_line_shape() builds one of needle, ticks, route and trend, so their state shares storage: -64 B a line. */
+    /* build_line_shape() builds one of route and trend, so their state shares storage. */
     union {
-        struct {   /* `ticks` keeps its from/to in n_from/n_to and inner/outer in n_min/n_max. */
-            int32_t n_min, n_max, n_length, n_from, n_to;
-            int32_t cur_value;
-        };
         struct {   /* `route` (UI-37): the two ends as spans into the document's own text, their ports, the shape, and the elements once found. */
             int8_t r_slot;
             uint8_t r_shape, r_port[2], r_len[2];
@@ -86,8 +81,7 @@ typedef struct line_draw_s {
     uint8_t n;
     /* The real capacity of `pt[]` below, in elements - set once by
      * line_draw_init() and never changed, so every writer has one place to
-     * clamp against regardless of which kind (`points`/`needle`/`ticks`/
-     * `route`/`trend`) this node turned out to be. @req UI-32 */
+     * clamp against regardless of which kind (`points`/`route`/`trend`) this node turned out to be. @req UI-32 */
     uint8_t n_alloc;
     lv_color_t color;
     int32_t width;
@@ -97,28 +91,15 @@ typedef struct line_draw_s {
     /* The object, set once by line_draw_init(), for the paths that hold only
      * `ld`: the flow and tick animations, the router, the repaint. @req UI-32 */
     lv_obj_t *self;
-    /* Segments are pt[i]->pt[i+1] for every i (a connected polyline, `points`'
-     * own documented shape) UNLESS paired, in which case they are the
-     * disjoint pairs pt[0]->pt[1], pt[2]->pt[3], ... - `ticks`' own shape,
-     * where consecutive marks must NOT be joined into a zigzag. Only
-     * build_line_ticks() (lumilang_build.inc) sets this true. @req UI-32 */
-    bool paired;
     /* Strokes: always a line, a polygon once a class states an outline; and
      * line_src() exists: the shape has `points`. @req UI-50 */
     bool stroke, projects;
-    /* A `needle` line's own closed parameter set, kept so line_layout() and
-     * anim_apply() (lumilang_motion.inc) can recompute pt[1] without the
-     * document. cur_value is this line's arc_value() equivalent:
-     * nothing in LVGL can read a custom draw's own state back, so this is
-     * where the sweep's current position actually lives. @req UI-30 */
-    bool has_needle;
     /* `route` (UI-37): which of its two ends have been found. `routed` and `trend_val` below say which union arm is live. */
     bool routed;
     /* `trend` (UI-38): RAW READINGS, never pixels, oldest first. The ring
-     * is allocated only for a line that has one - a dial's twelve ticks
-     * are `line`s too, and none of them should carry a history buffer. */
+     * is allocated only for a line that has one. */
     int32_t *trend_val;
-    /* needle, ticks, route, trend and flow state: `x` is the zero block shared by every line that has none (reads
+    /* route, trend and flow state: `x` is the zero block shared by every line that has none (reads
      * see zeros, as a calloc'd line's did), else a tail of this block. A write to the shared one faults. */
     struct line_ext_s *x;
     /* `motion: {kind: flow}` @req UI-36: running, its state in `x` */
@@ -309,8 +290,8 @@ static lv_point_precise_t line_px_point(uint16_t across, uint16_t down, int32_t 
 }
 
 /* Turned, polar and expression points in integers on every chip, no float (#3409): pixels in Q16, a percent in Q24, a
- * turn's cos and sin in Q27 from lumilang_math.h's table at its 1/4096 degree step; line_project() rounds them to pixels,
- * line_project_fine() keeps 1/256 px. @req UI-50 */
+ * turn's cos and sin in Q27 from lumilang_math.h's table at its 1/4096 degree step; line_project() rounds them to pixels.
+ * @req UI-50 */
 #define LINE_Q27 (1 << 27)
 #define LINE_BOX_MAX 12800   /* a side past it projects as this: |w| * 2^24 / 100 stays in 32 bits */
 
@@ -453,28 +434,6 @@ static void line_place_q16(const line_draw_t *draw, const line_frame_q16_t *fram
     *y = frame->centre_y + ((dx * frame->sin_q27 + dy * frame->cos_q27 + (1 << 26)) >> 27);
 }
 
-/* A Q16 value in 1/256 px, halves away from zero. */
-static int32_t line_fine_q16(int64_t value)
-{
-    return (int32_t) (value >= 0 ? (value + 128) >> 8 : -((-value + 128) >> 8));
-}
-
-/* pt[]'s points as line_project() places them before it rounds them to pixels, in 1/256 px (x, y pairs into `fine`): a
- * turned outline filled where its turn puts it (shape_fine()). @req UI-50 @req UI-31 */
-/* @cost O(pts) per call; pts <= 32; bounded: as line_project */
-static void line_project_fine(const line_draw_t *draw, int32_t width, int32_t height, int32_t *fine)
-{
-    line_frame_q16_t frame;
-    frame.turned = line_turn_q27(draw, &frame.cos_q27, &frame.sin_q27);
-    line_frame_box(&frame, draw, width, height);
-    for (int index = 0; index < draw->n; index++) {
-        int64_t x, y;
-        line_place_q16(draw, &frame, index, &x, &y);
-        fine[2 * index] = line_fine_q16(x);
-        fine[2 * index + 1] = line_fine_q16(y);
-    }
-}
-
 /* lroundf() of a Q16 value: halves away from zero. */
 static int32_t line_round_q16(int64_t value)
 {
@@ -539,7 +498,7 @@ static bool line_area_clip(lv_area_t *a, const lv_area_t *b)
     return a->x1 <= a->x2 && a->y1 <= a->y2;
 }
 
-/* `trend`'s pt[] is not written at build (unlike points/needle/ticks): a
+/* `trend`'s pt[] is not written at build (unlike points): a
  * `grow` line's box is not known then. Recomputed here from the readings and
  * the live box - oldest at x=0, newest at the right edge, `min`..`max` onto
  * the full height (screen y grows downward). @req UI-38 */

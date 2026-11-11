@@ -202,14 +202,14 @@ static inline shadow_point_t shadow_point_at(const lv_area_t *box, lv_point_prec
 }
 
 /* A line's shadow: the capsule its two points and its width draw, or a closed outline's convex hull; a polyline of more
- * points, `ticks` and an outline of more than SHADOW_POINTS_MAX are named and left unshadowed. */
+ * points and an outline of more than SHADOW_POINTS_MAX are named and left unshadowed. */
 /* @cost O(w x h + pts^2) per draw; the shadow's pixels in this band, pts <= SHADOW_POINTS_MAX */
 static void shadow_draw_line(lv_layer_t *layer, const shadow_t *shadow, const lv_area_t *box, const line_draw_t *line)
 {
     static bool told;
     bool capsule = !line->closed;
     if (line->n < 2 || (capsule && line->n > 2) || line->n > SHADOW_POINTS_MAX) {
-        if (!told && line->n >= 2) LUMILOG(W, 181, "shadow: a line or outline of %d points, or ticks, draws none; use two points or a polygon", (int) line->n);
+        if (!told && line->n >= 2) LUMILOG(W, 181, "shadow: a line or outline of %d points draws none; use two points or a polygon", (int) line->n);
         told |= line->n >= 2;
         return;
     }
@@ -243,6 +243,7 @@ static void shadow_draw_line(lv_layer_t *layer, const shadow_t *shadow, const lv
 }
 
 /* A key's length in px held to its range; one past it is named, not taken quietly. */
+/* @cost O(program) per call; a length may be a value string, one program of <= 64 instructions */
 static int32_t shadow_number(ctx_t *context, lumiv_t value, int key, int32_t fallback, int32_t low, int32_t high)
 {
     if (!lumiv_ok(value)) return fallback;

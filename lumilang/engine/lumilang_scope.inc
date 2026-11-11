@@ -7,6 +7,25 @@
 #error "lumilang_scope.inc is #included by lumilang.c, not compiled on its own"
 #endif
 
+/* A name memo slot's `st` once its param, a value string reading no state and no clock, gave its number: the same every
+ * read, so it is kept in the slot (`ep`, which only a state key's memo uses) and a dial's ticks read its joint, length and
+ * step once each, not once a tick. The other codes are lumis_expr_param()'s. @req UI-58 */
+#define MEMO_NUMBER 4
+
+static void parameter_memo_keep(lumis_pm_t *memo, bool keep, float number)
+{
+    if (!memo || !keep) return;
+    memcpy(&memo->ep, &number, sizeof number);
+    memo->st = MEMO_NUMBER;
+}
+
+static float parameter_memo_number(const lumis_pm_t *memo)
+{
+    float number;
+    memcpy(&number, &memo->ep, sizeof number);
+    return number;
+}
+
 /* The name memos gone: what is read again makes its own. UI-84 */
 /* @cost O(memos) per call */
 static void lumis_memos_drop(lumilang_scopes_t *scopes)
@@ -30,6 +49,7 @@ static void lumis_free(lumilang_scopes_t **t)
         free((*t)->u[at]);
     }
     if (*t) free((*t)->u);
+    if (*t) free((*t)->find);
     lumis_memos_drop(*t);
     free(*t);
     *t = NULL;
@@ -232,20 +252,44 @@ static uint16_t lumis_owner(const lumilang_scope_t *s, uint16_t at)
     return at && s[at].copy ? s[at].caller : at;
 }
 
-/* Param `p` of the instance owning scope `at`, and the scope it is read in:
+/* Param `name` of the instance owning scope `at`, and the scope it is read in:
  * the instance's own value in the instance's caller, else the definition's
- * default in `at`, which reads no other param (`*bare`). */
-/* @cost O(1) per call; bounded: an instance's params, <= 11 in every example (pages_sheet tile) */
-static lumiv_t lumis_member(const luminode_doc_t *d, const lumilang_scope_t *s, uint16_t at,
-                      const char *p, unsigned n, uint16_t *in, bool *bare)
+ * default in `at`, where it reads the instance's other params (never `*bare`). `*declared`: the definition declares it. */
+/* @cost O(params) per call; params <= 33 (a dial) */
+static lumiv_t lumis_member_scan(const luminode_doc_t *doc, const lumilang_scope_t *scopes, uint16_t at,
+                           const char *name, unsigned length, uint16_t *in, bool *bare, bool *declared)
 {
-    uint16_t o = lumis_owner(s, at);
-    lumiv_t v = lumiv_get_name(lumiv_of(d, s[o].node), p, n);
-    if (o && lumiv_ok(v)) { *in = s[o].caller; *bare = s[o].bare; return v; }
-    v = lumiv_get_name(lumiv_of(d, s[o].params), p, n);
+    uint16_t owner = lumis_owner(scopes, at);
+    lumiv_t own = owner ? lumiv_get_name(lumiv_of(doc, scopes[owner].node), name, length) : lumiv_none();
+    lumiv_t given = lumiv_get_name(lumiv_of(doc, scopes[owner].params), name, length);
+    *declared = lumiv_ok(given);
+    if (lumiv_ok(own)) { *in = scopes[owner].caller; *bare = scopes[owner].bare; return own; }
     *in = at;
-    *bare = true;
-    return v;   /* a null default reads as the null the written-out copy holds */
+    *bare = false;   /* a default reads the instance's other params (one naming itself stops at LUMIS_EXPR_DEPTH) */
+    return given;   /* a null default reads as the null the written-out copy holds */
+}
+
+/* lumis_member_scan() through the table's finds: an instance's params are read by every expression of every repeat
+ * instance, so the scan over them runs once per scope and name (by its pointer: a pooled text or a program's key),
+ * not once per read. Direct-mapped, a later name in the slot replacing the earlier. @req UI-58 */
+/* @cost O(params) per miss, once per scope and name; params <= 33 (a dial); a hit O(1) */
+static lumiv_t lumis_member(const luminode_doc_t *doc, const lumilang_scopes_t *table, uint16_t at,
+                      const char *name, unsigned length, uint16_t *in, bool *bare, bool *declared)
+{
+    lumilang_scopes_t *mutable = (lumilang_scopes_t *) table;   /* the finds are the table's mutable part, with its memo */
+    if (!mutable->find && !(mutable->find = lumilang_calloc(LUMIS_FINDS, sizeof *mutable->find)))
+        return lumis_member_scan(doc, table->s, at, name, length, in, bare, declared);
+    lumis_find_t *slot = &mutable->find[(((uintptr_t) name >> 2) ^ (uintptr_t) at * 2654435761u) & (LUMIS_FINDS - 1u)];
+    if (slot->name != name || slot->len != length || slot->at != at) {
+        bool found_bare, found_declared;
+        lumiv_t found = lumis_member_scan(doc, table->s, at, name, length, in, &found_bare, &found_declared);
+        *slot = (lumis_find_t) { .name = name, .at = at, .h = found.h, .in = *in, .len = (uint16_t) length, .bare = found_bare,
+                              .declared = found_declared };
+    }
+    *in = slot->in;
+    *bare = slot->bare;
+    *declared = slot->declared;
+    return lumiv_of(doc, slot->h);
 }
 
 /* Style `ref` names in scope `s`: its component's own first, then the document's `styles`. @req UI-69 */
@@ -558,6 +602,7 @@ LUMIV_INLINE void lumis_memo_keep(lumis_pm_t *memo, lumiv_t state, lumiv_t node,
 
 static lumiv_t *s_value_node;   /* a value's typed read (lumilang_value_use.inc): the node found, a non-number not counted */
 static lumiv_t *s_value_param;  /* ... and a parameter's value that is no number, handed back unread */
+static lumis_pm_t *s_value_memo;   /* ... and that value's memo slot, where the number it gives is kept (parameter_memo_keep()) */
 
 /* The state key read as a number for a value: `*v` is 0 and false when it is not one. Through the
  * memo slot `pm` (NULL: none), the key's node is kept until another state or device-key parse is read; not
@@ -645,8 +690,8 @@ LUMIV_INLINE bool lumis_placement(int k)
 
 
 /* The value `v` names when it is `{"param": name}` read in an instance: the
- * instance's own, read in its caller, else the default, which reads no other
- * param. @req UI-58 */
+ * instance's own, read in its caller, else the default; none when that is "", so a param can leave a key
+ * unstated (a colour a class gives otherwise). @req UI-58 */
 /* @cost O(1) per call; bounded: hops <= 8 (XP_DEPTH) over an instance's <= 11 params */
 static lumiv_t lumis_param_in(const lumilang_scopes_t *t, lumiv_t v)
 {
@@ -656,9 +701,10 @@ static lumiv_t lumis_param_in(const lumilang_scopes_t *t, lumiv_t v)
         unsigned n;
         const char *p = at < t->n && lumis_owner(t->s, at) ? lumis_text(lumiv_first(v), &n) : NULL;
         if (!p) break;
-        lumiv_t pv = lumis_member(v.d, t->s, at, p, n, &in, &bare);
-        if (!lumiv_ok(pv)) return lumiv_none();
-        v = lumiv_at_scope(pv.d, pv.h, (uint16_t) (in | (bare ? LUMIS_BARE : 0u)));
+        bool declared;
+        lumiv_t member = lumis_member(v.d, t, at, p, n, &in, &bare, &declared);
+        if (!lumiv_ok(member) || (lumis_text(member, &n) && !n)) return lumiv_none();   /* "": the key it fills stays unstated */
+        v = lumiv_at_scope(member.d, member.h, (uint16_t) (in | (bare ? LUMIS_BARE : 0u)));
     }
     return v;
 }
@@ -687,12 +733,12 @@ static lumiv_t lumis_placed(lumiv_t node, int key)
 LUMILANG_HOT static bool lumis_expr_param_at(const lumilang_scopes_t *t, const luminode_doc_t *d, uint16_t s, const char *name,
                              unsigned len, lumiv_t *out)
 {
-    uint16_t at = LUMIS_INDEX(s), o, in;
-    bool bare;
-    if ((s & LUMIS_BARE) || at >= t->n || !(o = lumis_owner(t->s, at))) return false;
-    if (!lumiv_ok(lumiv_get_name(lumiv_of(d, t->s[o].params), name, len))) return false;
-    lumiv_t pv = lumis_member(d, t->s, at, name, len, &in, &bare);
-    *out = lumiv_ok(pv) ? lumiv_val(lumiv_at_scope(d, pv.h, (uint16_t) (in | (bare ? LUMIS_BARE : 0u)))) : lumiv_none();
+    uint16_t at = LUMIS_INDEX(s), in;
+    bool bare, declared;
+    if ((s & LUMIS_BARE) || at >= t->n || !lumis_owner(t->s, at)) return false;
+    lumiv_t member = lumis_member(d, t, at, name, len, &in, &bare, &declared);
+    if (!declared) return false;
+    *out = lumiv_ok(member) ? lumiv_val(lumiv_at_scope(d, member.h, (uint16_t) (in | (bare ? LUMIS_BARE : 0u)))) : lumiv_none();
     return true;
 }
 
@@ -750,37 +796,50 @@ static lumiv_t ctx_binding_el(const ctx_t *c, const char *name, unsigned len, lu
     return repeat_binding_el(c->repeat_binding, name, len, c->state, c->scopes, c->repeat_i, entry);
 }
 
-/* A param a value names in scope `s`: a number, a state key or a value, else 0 (counted); false if undeclared. @req UI-58 @req UI-142 */
+/* Param value `member`, no number itself, as a number: a state key's, a value string's (kept in `memo` when it reads no state
+ * or clock: an index is no param, so it reads as state), else 0, counted. */
+/* @cost O(texts + program) per call; as value_number */
+static void parameter_value_number(const ctx_t *context, lumiv_t member, float *number, bool *found, lumis_pm_t *memo)
+{
+    unsigned key_length;
+    const char *key = binding_key(member, &key_length);
+    if (key) {
+        *found = lumis_state_num(context->state, context->scopes, member.s, key, key_length, false, memo, number);
+    } else if (lumiv_is_expr_binding(member)) {
+        int32_t index = repeat_i_of(context), total = repeat_total_of(context);
+        lumis_counted(context->scopes, LUMIS_INDEX(member.s), &index, &total);
+        bool reads = true;
+        *found = value_number(context, member, index, total, number, &reads);
+        parameter_memo_keep(memo, *found && !reads, *number);
+    } else if (lumiv_ok(member)) {
+        kind_refused();   /* a string, flag, list or plain object is no number */
+    }
+}
+
+/* A param a value names in scope `s`: a number, a state key or a value, else 0 (counted); false if undeclared. The
+ * typed read a value makes keeps a value string's number through `s_value_memo` (value_parameter()). @req UI-58 @req UI-142 */
 /* @cost O(texts + program) per call; texts as expr_compiled, program <= VALUE_PROGRAM_MAX */
 static bool expr_param(const ctx_t *c, uint16_t s, const char *name, unsigned len, float *v, bool *found,
                        lumis_pm_t *pm)
 {
     static uint8_t depth;
     lumiv_t pv;
-    if (depth < LUMIS_EXPR_DEPTH && pm && pm->st == 3) {   /* a whole number: no key, no nested read */
-        *v = number_of_int(luminode_int(c->doc, pm->h));
+    if (depth < LUMIS_EXPR_DEPTH && pm && (pm->st == 3 || pm->st == MEMO_NUMBER)) {   /* a whole number or one read before: no key, no nested read */
+        *v = pm->st == 3 ? number_of_int(luminode_int(c->doc, pm->h)) : parameter_memo_number(pm);
         *found = true;
         return true;
     }
     if (depth >= LUMIS_EXPR_DEPTH || !lumis_expr_param(c->scopes, c->doc, s, name, len, &pv, pm)) return false;
     *v = 0.0f;
     *found = true;
-    if (s_value_param && !lumiv_is_num(pv)) return *s_value_param = pv, *found = false, true;   /* a value reads it typed */
-    unsigned klen;
-    const char *k = binding_key(pv, &klen);
-    if (lumiv_is_num(pv)) {
-        *v = lumiv_number(pv);
-    } else if (k) {
-        *found = lumis_state_num(c->state, c->scopes, pv.s, k, klen, false, pm, v);
-    } else if (lumiv_is_expr_binding(pv)) {
-        int32_t i = repeat_i_of(c), total = repeat_total_of(c);
-        lumis_counted(c->scopes, LUMIS_INDEX(pv.s), &i, &total);
-        depth++;
-        *found = value_number(c, pv, i, total, v, NULL);
-        depth--;
-    } else if (lumiv_ok(pv)) {
-        kind_refused();   /* a string, flag, list or plain object is no number */
+    if (s_value_param && !lumiv_is_num(pv)) {   /* a value reads it typed */
+        s_value_memo = lumiv_is_expr_binding(pv) ? pm : NULL;
+        return *s_value_param = pv, *found = false, true;
     }
+    if (lumiv_is_num(pv)) return *v = lumiv_number(pv), true;
+    depth++;
+    parameter_value_number(c, pv, v, found, pm);
+    depth--;
     return true;
 }
 
@@ -1056,13 +1115,15 @@ LEVEL_PART void lumis_array(lumis_builder_t *b, lumis_at_t at, lumiv_t v, int ke
 
 /* The value param reference `v` reads, and the scope it is read in, `*in`; none when it reads nothing.
  * Out of line: its log call's frame stays off lumis_value()'s, which the walk repeats once a JSON level. */
+/* @cost O(params) per reference; params <= 33 (a dial); as lumis_member_scan */
 static __attribute__((noinline)) lumiv_t lumis_param_value(lumis_builder_t *b, lumis_at_t *in, lumiv_t v)
 {
     unsigned n;
+    bool declared;
     const char *p = lumis_text(lumiv_first(v), &n);
-    lumiv_t pv = p ? lumis_member(b->d, b->s, in->s, p, n, &in->s, &in->bare) : lumiv_none();
-    if (p && !lumiv_ok(pv)) LUMILOG(W, 67, "param '%.*s' is neither set nor given a default: it reads as nothing", (int) n, p);
-    return lumiv_ok(pv) && lumiv_type(pv) != LUMIN_NULL ? pv : lumiv_none();
+    lumiv_t member = p ? lumis_member_scan(b->d, b->s, in->s, p, n, &in->s, &in->bare, &declared) : lumiv_none();
+    if (p && !lumiv_ok(member)) LUMILOG(W, 67, "param '%.*s' is neither set nor given a default: it reads as nothing", (int) n, p);
+    return lumiv_ok(member) && lumiv_type(member) != LUMIN_NULL ? member : lumiv_none();
 }
 
 /* `v` under member `key` of an object under `pk`. */
@@ -1124,63 +1185,6 @@ static int lumis_build(const luminode_doc_t *d, lumilang_scopes_t **t, unsigned 
     free(b.pre);
     free(b.room_of);
     return b.err;
-}
-
-/* The document already made of a text of fingerprint() `print`, `length` bytes long, held once more; NULL if none. */
-/* @cost O(fragments) per call; fragments = the distinct scales on screen, a linked list */
-static lumilang_fragment_t *fragment_find(uint64_t print, size_t length)
-{
-    for (lumilang_fragment_t *fragment = s_fragments; fragment; fragment = fragment->next) {
-        if (fragment->print != print || fragment->length != length || fragment->holders == UINT16_MAX) continue;
-        fragment->holders++;
-        return fragment;
-    }
-    return NULL;
-}
-
-/* `doc` made of a text of fingerprint() `print` and its table, held by one; NULL when memory is short, and the caller
- * frees them. */
-static lumilang_fragment_t *fragment_hold(luminode_doc_t *doc, lumilang_scopes_t *scopes, uint64_t print, size_t length)
-{
-    lumilang_fragment_t *fragment = lumilang_calloc(1, sizeof *fragment);
-    if (!fragment) return NULL;
-    *fragment = (lumilang_fragment_t) { .doc = doc, .scopes = scopes, .next = s_fragments, .print = print,
-                             .length = (uint32_t) length, .holders = 1 };
-    s_fragments = fragment;
-    return fragment;
-}
-
-/* The fragment of `text` with fingerprint() `print`: held once more if made, else parsed and indexed; NULL with `*error` why. */
-/* @cost O(len + lumis_build) per call; bounded: the text, parsed and indexed once for every scale that writes it */
-static lumilang_fragment_t *fragment_make(const char *text, size_t length, uint64_t print, luminode_err_t *error)
-{
-    lumilang_fragment_t *fragment = fragment_find(print, length);
-    if (fragment) return fragment;
-    luminode_pos_t at;
-    luminode_doc_t *doc = luminode_parse_document_at(text, length, error, &at);   /* its values are value strings @req FMT-29 */
-    lumilang_scopes_t *scopes = NULL;
-    if (doc && (*error = lumis_build(doc, &scopes, NULL)) == LUMINODE_OK && !(fragment = fragment_hold(doc, scopes, print, length)))
-        *error = LUMINODE_E_NOMEM;
-    if (!fragment) {
-        lumis_free(&scopes);
-        luminode_free(doc);
-    }
-    return fragment;
-}
-
-/* One holder fewer: the last frees the document and its table. */
-/* @cost O(fragments + lumis_free) per call; bounded: the last holder frees the table once, at lumis_free()'s cost */
-static void fragment_drop(lumilang_fragment_t *fragment)
-{
-    if (--fragment->holders) return;
-    for (lumilang_fragment_t **at = &s_fragments; *at; at = &(*at)->next) {
-        if (*at != fragment) continue;
-        *at = fragment->next;
-        break;
-    }
-    lumis_free(&fragment->scopes);
-    luminode_free(fragment->doc);
-    free(fragment);
 }
 
 /* Test-only (test_lumilang_scope): the JSON depth of `d` written out, as lumis_build() walks it, or minus its

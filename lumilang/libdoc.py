@@ -22,12 +22,16 @@ def _node(tool, args, feed=None):
     return done.stdout
 
 
+_LOWERED = ('"scale"', '"ticks"', '"needle"')   # kinds lumilanglib lowers to std instances (lower.js): resolved like a `use`
+
+
 def _names_library(doc, text):
-    """Whether the document `text` of `doc` has a `use`; a JSON value that is no object stops the caller."""
+    """Whether the document `text` of `doc` has a `use`, or writes a kind lumilanglib lowers to a library instance; a JSON
+    value that is no object stops the caller."""
     root = json.loads(text)
     if not isinstance(root, dict):
         raise SystemExit(f"{doc}: a document is a JSON object, not {json.dumps(root)[:40]}")
-    return "use" in root
+    return "use" in root or any(kind in text for kind in _LOWERED)
 
 
 def resolved_text(doc):
@@ -76,3 +80,8 @@ def resolved_paths(docs, into):
         if done.returncode:
             raise SystemExit(f"lumilanglib resolve refused:\n{done.stderr}")
     return [Path(into) / doc.name if doc in uses else doc for doc in docs]
+
+
+if __name__ == "__main__":   # libdoc.py DOC: the text a renderer is handed for DOC (lumilang/examples/render.sh)
+    import sys
+    sys.stdout.write(resolved_text(sys.argv[1]))

@@ -1273,6 +1273,7 @@ static void look_patched(lv_obj_t *o, uint8_t lp, lv_style_value_t v)
 #define LOOK_SCALE_MAX 400000    /* percent; the same gap bound in 256ths, and 256 x it fits int32 */
 
 /* A document's value in LVGL's units: tenths of a degree for a turn, a share of 256 for a scale. */
+/* @cost O(program) per call; a length may be a value string, one program of <= 64 instructions */
 static lv_style_value_t look_value(ctx_t *c, uint8_t lp, lumiv_t v)
 {
     lv_style_value_t out = { 0 };
@@ -1336,7 +1337,7 @@ static look_set_t *s_scr_set;
 static uint16_t s_n_scr_entry, s_cap_scr_entry, s_n_scr_set, s_cap_scr_set;
 
 /* One property an entry names, its value and its own timing over the entry's; NULL with none added when the heap is out. */
-/* @cost O(1) per property; as look_ms_pair */
+/* @cost O(1) per property; as look_ms_pair; bounded: a length's value string is one program of <= 64 instructions */
 static look_set_t *look_set(ctx_t *c, look_entry_t *en, uint8_t lp, lumiv_t v, uint16_t in, uint16_t out, uint8_t curve)
 {
     if (!trig_grow((void **) &s_scr_set, &s_cap_scr_set, s_n_scr_set, sizeof *s_scr_set, 4)) return NULL;
