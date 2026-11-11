@@ -416,29 +416,51 @@ static lumiv_t image_src(const ctx_t *c, lumiv_t src, char *line, size_t cap, co
     return value_is(src) ? lumiv_none() : v;
 }
 
+/* A `fit` that is absent or no known word is contain. */
+static lv_image_align_t image_fit_of(lumiv_t fit)
+{
+    int word = lumiv_ok(fit) ? lumiv_vocab(fit) : LUMIVV_CONTAIN;
+    return word == LUMIVV_COVER ? LV_IMAGE_ALIGN_COVER
+           : word == LUMIVV_FILL ? LV_IMAGE_ALIGN_STRETCH
+           : word == LUMIVV_NONE ? LV_IMAGE_ALIGN_CENTER
+           : LV_IMAGE_ALIGN_CONTAIN;
+}
+
+/* `otherwise` also for a stated radius of 0, which leaves the class's. */
+static int32_t image_radius(ctx_t *context, lumiv_t node, int32_t otherwise)
+{
+    lumiv_t corner = P(context, node, LUMIK_RADIUS);
+    int32_t radius = lumiv_ok(corner) ? length_of(context, corner, LUMIK_RADIUS, "image", 0) : 0;
+    return radius ? radius : otherwise;
+}
+
 /* Before the source: LVGL lays the screen out when both are set. */
 static void image_fit(ctx_t *c, lv_obj_t *img, lumiv_t node)
 {
-    lumiv_t fit = P(c, node, LUMIK_FIT), corner = P(c, node, LUMIK_RADIUS);
-    int voc = lumiv_ok(fit) ? lumiv_vocab(fit) : LUMIVV_CONTAIN;
-    picture_set_align(img, voc == LUMIVV_COVER ? LV_IMAGE_ALIGN_COVER
-                           : voc == LUMIVV_FILL ? LV_IMAGE_ALIGN_STRETCH
-                           : voc == LUMIVV_NONE ? LV_IMAGE_ALIGN_CENTER
-                           : LV_IMAGE_ALIGN_CONTAIN);
-    int32_t r = lumiv_ok(corner) ? length_of(c, corner, LUMIK_RADIUS, "image", 0) : 0;
-    if (r) lv_obj_set_style_radius(img, r, LV_PART_MAIN);
+    picture_set_align(img, image_fit_of(P(c, node, LUMIK_FIT)));
+    int32_t radius = image_radius(c, node, 0);
+    if (radius) lv_obj_set_style_radius(img, radius, LV_PART_MAIN);
+}
+
+/* False for an absent value, and `*now` is then not written. */
+/* @cost O(texts + instr) per call; as value_name and bound */
+static bool tint_read(const ctx_t *context, lumiv_t tint, lv_color_t *now)
+{
+    char line[48];
+    const char *name = value_is(tint) ? value_name(context, tint, line, sizeof line) : NULL;   /* a value names it @req FMT-29 */
+    lumiv_t value = bound(context, tint);
+    if (!name && (value_is(tint) || !lumiv_ok(value))) return false;
+    *now = name ? lumilang_token(name) : token_of(value);
+    return true;
 }
 
 /* 1 if the colour changed; an absent value keeps the last one. @req UI-60 */
-/* @cost O(texts + instr) per call; as tint_value */
+/* @cost O(texts + instr) per call; as tint_read */
 static int tint_set(ctx_t *c, lv_obj_t *o, lumiv_t tint)
 {
-    char line[48];
-    const char *name = value_is(tint) ? value_name(c, tint, line, sizeof line) : NULL;   /* a value names it @req FMT-29 */
-    lumiv_t v = bound(c, tint);
-    if (!name && (value_is(tint) || !lumiv_ok(v))) return 0;
     lv_style_value_t was;
-    lv_color_t now = name ? lumilang_token(name) : token_of(v);
+    lv_color_t now;
+    if (!tint_read(c, tint, &now)) return 0;
     if (lv_obj_get_local_style_prop(o, LV_STYLE_IMAGE_RECOLOR, &was, LV_PART_MAIN) == LV_STYLE_RES_FOUND &&
         lv_color_eq(was.color, now))
         return 0;
