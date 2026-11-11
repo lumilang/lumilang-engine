@@ -243,7 +243,7 @@ static bool tree_lags(const tree_node_t *box, bool horizontal)
 static bool tree_share(const tree_node_t *parent, bool horizontal, size_val_t size)
 {
     bool main = tree_grid(parent) || tree_flows_along(parent, horizontal);
-    return share_asks(size_whole(size), main, tree_lags(parent, horizontal), parent->flags & TF_WRAP);
+    return share_asks(size_whole(size), main, tree_lags(parent, horizontal)) && !(parent->flags & TF_WRAP);
 }
 
 /* floor_axis() on a record: a stretch across the flow of a row or col that hugs there (`fill`, 100%, a container's
