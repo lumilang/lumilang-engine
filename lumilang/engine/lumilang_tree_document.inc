@@ -328,12 +328,13 @@ static bool tree_gate_record(ctx_t *c, uint16_t at, bool *relayout)
 static bool tree_gate_flip(ctx_t *c, uint16_t at, bool *relayout)
 {
     uint16_t scope = c->fs, gate = c->in_repeat ? TREE_NONE : tree_gate_of(c, at), end = tree_past(gate);
-    bool read = gate != TREE_NONE;
+    bool read = gate != TREE_NONE && !tree_route_up();   /* motion: with a route up gate_flip() refuses, and the screen is built again */
     for (uint16_t under = gate; read && under != end; under = tree_after(under)) {
         tlook_native_rest(&s_tree.n[under]);   /* looks: an object made anew has no native move in flight */
         if (tree_built(&s_tree.n[under]) && (s_tree.n[under].picks & 1)) read = tree_gate_record(c, under, relayout);
     }
     if (read) s_tree_gate_done = gate;
+    if (read) tree_flows_built(gate);   /* motion: the lines of a gate built again start their flows over */
 #if LUMILANG_TEST_COUNTERS
     if (!read && getenv("TREE_TRACE")) fprintf(stderr, "@@TPICK rec %u gate %u: built again\n", at, gate);
 #endif
@@ -362,6 +363,8 @@ static bool tree_hidden_flip(ctx_t *c, uint16_t at, bool *relayout)
 {
     uint16_t scope = c->fs, gate = c->in_repeat ? TREE_NONE : tree_gate_of(c, at), end = tree_past(gate);
     *relayout = true;
+    if (tree_route_up()) return false;   /* motion: with a route up gate_flip() and gate_park() refuse: the document is built again */
+    tree_flows_gate(at);   /* motion: a part whose build started a flow is not parked: its flows stop, and start over as it shows */
     if (gate == at) return true;   /* its own gate: parked or shown, each pick under it asked in its turn (tree_patch_classes) */
     bool stale = false;
     for (uint16_t under = gate == TREE_NONE ? 0 : gate; !stale && under != end; under = tree_after(under)) stale = tree_pick_stale(c, under);
@@ -468,6 +471,32 @@ static void tree_patch_one(lumiv_t state)
     tlook_states(now);
     tree_looks_snap(looks);   /* what a first show added is new to the glass */
     if (relayout) tree_relayout();
+}
+
+/* motion: a frame of the sweep of the eased binding `binding` (ease_exec_cb()): every line record whose `rotate` is
+ * that binding reads its turn again through the object path's own patch code, in its repeat instance, as ease_feed()
+ * patches an object's LUMIP_VALUE_LINE_ROTATE entry. A line of another instance reads its own slot and stays. */
+/* @cost O(trees x hosts x (frames + ptx x instr + texts)) per frame; hosts = each tree's hosted groups and lines, as tree_frame_enter and tree_line_patch */
+static void tree_turns_eased(uint16_t binding)
+{
+    for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
+        if (tree->dead) continue;
+        tree_t *was = tree_enter(tree);
+        ctx_t context = tree_ctx(), *c = &context;
+        context.state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();
+        classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), context.active);   /* as tree_patch_one() reads */
+        for (uint16_t host = 0; host < s_tree_kinds.count; host++) {
+            uint16_t at = s_tree_kinds.host[host].record;
+            if (!TK_SHAPE_KIND(s_tree_kinds.host[host].kind)) continue;
+            lumiv_t node = lumiv_at_scope(c->doc, s_tree.n[at].node, s_tree.n[at].scope);
+            scope_read_in(c, s_tree.n[at].scope);
+            if (P(c, node, LUMIK_ROTATE).h != binding) continue;
+            repeat_scope_t frame = tree_frame_enter(c, at);
+            tree_line_patch(c, at, node, false);
+            repeat_scope_swap(c, &frame);
+        }
+        tree_leave(was);
+    }
 }
 
 /* A state change: every tree of the held document patched in its turn. False: a record met a value only a build can

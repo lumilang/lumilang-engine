@@ -91,7 +91,7 @@ static look_node_t *s_looks, *s_moving, *s_pending;
 #if LUMILANG_RECORDS
 #if LUMILANG_RECORDS
 #define LOOK_RECORDS 1
-static void (*s_look_record_put)(look_track_t *track, lv_style_value_t value);   /* set while a record's looks run: a look is written to the record (lumilang_tree_looks.inc) */
+static void (*s_look_record_put)(look_track_t *track, lv_style_value_t value, bool settled);   /* set while a record's looks run: a look is written to the record, `settled` its own look given back (lumilang_tree_looks.inc) */
 static bool (*s_look_record_state)(lv_state_t state);                             /* and its states are the record's */
 #else
 #define LOOK_RECORDS 0
@@ -538,7 +538,7 @@ static void look_put(look_node_t *n, look_track_t *t, lv_style_value_t v, bool s
 {
 #if LUMILANG_RECORDS
 #if LOOK_RECORDS
-    if (s_look_record_put) { s_look_record_put(t, v); return; }
+    if (s_look_record_put) { s_look_record_put(t, v, settled); return; }
 #endif
 #endif
     uint8_t lp = t->lp;
@@ -559,7 +559,7 @@ static void look_settle(look_node_t *n, look_track_t *t)
 {
 #if LUMILANG_RECORDS
 #if LOOK_RECORDS
-    if (s_look_record_put) { s_look_record_put(t, t->base); return; }
+    if (s_look_record_put) { s_look_record_put(t, t->base, true); return; }
 #endif
 #endif
     bool own_draw = (n->image && (t->lp == LP_ROTATE || t->lp == LP_SCALE)) || (n->shape && t->lp == LP_ROTATE);
