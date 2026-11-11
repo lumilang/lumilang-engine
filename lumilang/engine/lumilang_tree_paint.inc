@@ -56,7 +56,8 @@ static void tree_draw_text(lv_layer_t *layer, const tree_node_t *r, const lv_are
     at.x2 = at.x1 + size.x - 1;
     at.y2 = at.y1 + size.y - 1;
     const lv_area_t clip_was = layer->_clip_area;   /* the objects' caption is a label of the text's size: a glyph past its advance is cut at its box */
-    if (lv_area_intersect(&layer->_clip_area, &clip_was, &at)) lv_draw_label(layer, &label, &at);
+    lv_area_t cut;   /* and a child of its button: cut at the button's box, not at what the press look grows that by */
+    if (lv_area_intersect(&cut, &at, box) && lv_area_intersect(&layer->_clip_area, &clip_was, &cut)) lv_draw_label(layer, &label, &at);
     layer->_clip_area = clip_was;
 }
 
