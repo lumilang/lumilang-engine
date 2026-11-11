@@ -1343,17 +1343,16 @@ static lv_flex_align_t lagging_place(lv_obj_t *box, bool wide)
 
 /* A `%` that asks its box for a part of itself: 100% does only along a flow's main axis (`main`) - across it, it is
  * floor_axis()'s stretch, and LVGL leaves a box with no flow out of its own measure (B-F03c: a line 100% wide in a
- * hugging row) - and across a box that `lags` (lagging_place()). In a box that `wraps` a `%` is content (percent_of_hug()). */
-static bool share_asks(bool whole, bool main, bool lags, bool wraps) { return (!whole || main || lags) && !wraps; }
+ * hugging row) - and across a box that `lags` (lagging_place()). */
+static bool share_asks(bool whole, bool main, bool lags) { return !whole || main || lags; }
 
-/* share_asks() of `box`; lagging only turns a no into a yes and wrapping a yes into a no, so each is read off the box only then. */
+/* share_asks() of `box`, whose track place is read only when nothing else makes the size a share. In a wrapping box a `%` is content (percent_of_hug()). */
 static bool share_of(size_val_t size, lv_obj_t *box, bool wide, bool main)
 {
     if (!size.pct) return false;
     bool whole = size_whole(size);
-    bool lags = !share_asks(whole, main, false, false) && lagging_place(box, wide) != LV_FLEX_ALIGN_START;
-    if (!share_asks(whole, main, lags, false)) return false;
-    return share_asks(whole, main, lags, event_dsc_of(box, wrap_carrier) != NULL);
+    bool lags = !share_asks(whole, main, false) && lagging_place(box, wide) != LV_FLEX_ALIGN_START;
+    return share_asks(whole, main, lags) && !event_dsc_of(box, wrap_carrier);
 }
 
 /* `o`'s size on one axis, as carried, when it is a share of `box`. */
