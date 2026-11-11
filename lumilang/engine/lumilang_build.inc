@@ -1972,7 +1972,11 @@ enum { NK_CONTAINER = 1, NK_HOSTS = 2, NK_VALUE = 4 };
  * keeps of it taken off. A style slot in place of three and of eight local properties: 59 B of pool a bare box, 18 B a
  * styled one (benchmarks/box-shared-look.yml). A box that scrolls keeps the theme, for its scrollbar's styles. @req CAP-1 */
 #if LUMILANG_RECORDS
-static struct { lv_style_t look; lv_color_t text, theme_text; uint32_t key; } s_box;   /* theme_text: the theme card's, which a line's object keeps (its dump's fg) */
+/* theme_text: the theme card's, which a line's object keeps (its dump's fg). card, gap: what the record path reads of the look, kept
+ * as values so that the look itself, 76 B of the pool, is built only for a box object (held). card_*: the theme card's radius,
+ * border, padding and scrollbar, which a placeholder keeps. */
+static struct { lv_style_t look; lv_color_t text, theme_text, card_bar; uint32_t key; lv_style_value_t card[3]; int16_t gap, card_radius; uint8_t card_border, card_pad, card_bar_opa; bool held; } s_box;
+static const lv_style_prop_t BOX_CARD_PROPS[3] = { LV_STYLE_BORDER_COLOR, LV_STYLE_BORDER_POST, LV_STYLE_BG_COLOR };
 #else
 static struct { lv_style_t look; lv_color_t text; uint32_t key; } s_box;
 #endif
@@ -1991,6 +1995,11 @@ static void box_look_made(void)
     lv_style_copy(&s_box.look, probe->styles[probe->style_cnt - 1].style);   /* the theme adds its card first, so it is last */
 #if LUMILANG_RECORDS
     s_box.theme_text = lv_obj_get_style_text_color(probe, LV_PART_MAIN);
+    s_box.card_radius = (int16_t) lv_obj_get_style_radius(probe, LV_PART_MAIN);
+    s_box.card_border = (uint8_t) lv_obj_get_style_border_width(probe, LV_PART_MAIN);
+    s_box.card_pad = (uint8_t) lv_obj_get_style_pad_top(probe, LV_PART_MAIN);
+    s_box.card_bar = lv_obj_get_style_bg_color(probe, LV_PART_SCROLLBAR);
+    s_box.card_bar_opa = lv_obj_get_style_bg_opa(probe, LV_PART_SCROLLBAR);
 #endif
     lv_obj_delete(probe);
     batch_rearm(NULL);
@@ -2000,11 +2009,34 @@ static void box_look_made(void)
     lv_style_set_pad_all(&s_box.look, 0);
     lv_style_set_text_color(&s_box.look, text);
     lv_obj_report_style_change(&s_box.look);
+#if LUMILANG_RECORDS
+    for (int at = 0; at < 3; at++)
+        if (lv_style_get_prop(&s_box.look, BOX_CARD_PROPS[at], &s_box.card[at]) != LV_STYLE_RES_FOUND)
+            s_box.card[at] = lv_style_prop_get_default(BOX_CARD_PROPS[at]);
+    lv_style_value_t gap;
+    s_box.gap = lv_style_get_prop(&s_box.look, LV_STYLE_PAD_COLUMN, &gap) == LV_STYLE_RES_FOUND ? (int16_t) gap.num : 0;
+    if (!s_box.held) lv_style_reset(&s_box.look);   /* no object attaches it: the values above are all a record reads */
+#endif
 }
+
+#if LUMILANG_RECORDS
+/* An object is about to attach the look: built again if it was let go, and kept from here on. */
+/* @cost O(1) per call; as box_look_made */
+static void box_look_hold(void)
+{
+    if (s_box.held) return;
+    s_box.held = true;
+    s_box.key = 0;
+    box_look_made();
+}
+#endif
 
 /* A plain object no theme is applied to, as on a display with none: its styles would only be overridden. */
 static lv_obj_t *box_create(lv_obj_t *parent)
 {
+#if LUMILANG_RECORDS
+    box_look_hold();
+#endif
     lv_display_t *display = lv_obj_get_display(parent);
     lv_theme_t *theme = display->theme;
     display->theme = NULL;
@@ -2063,6 +2095,17 @@ static lv_obj_t *create_node_obj(ctx_t *c, lv_obj_t *parent, lumiv_t node, int t
     }
     return NULL;
 }
+
+#if LUMILANG_RECORDS
+/* Whether create_node_obj() makes an object for type `t`; any other `type` gets build_placeholder()'s. */
+/* @cost O(rows) per node; bounded: NODE_KINDS is fixed; rows <= 16 */
+static bool node_kind_known(int t)
+{
+    for (size_t i = 0; i < sizeof NODE_KINDS / sizeof NODE_KINDS[0]; i++)
+        if (NODE_KINDS[i].t == (t == LUMIVV_SPACER ? LUMIVV_BOX : t)) return true;
+    return false;
+}
+#endif
 
 /* LVGL's default lv_obj is a card: an opaque theme background and a border. */
 static void no_card(lv_obj_t *obj)
@@ -2403,12 +2446,19 @@ static void reach(lumiv_t node)
     if (id && len && s_reach_hook(id, len)) reach_due();
 }
 
+/* What a `type` the schema does not know leaves beside its placeholder: the warning that names it and the report's
+ * count. The placeholder's object and its record (tree_placeholder_read()) both file it here. */
+static void placeholder_filed(ctx_t *c, const char *tname, unsigned tlen)
+{
+    LUMILOG(W, 38, "unknown node type '%.*s' — placeholder", (int) tlen, tname);
+    c->rep->unknown_types++;
+}
+
 /* A `type` the schema does not know arrives as LUMIVV_FREE: a visible placeholder,
  * named, rather than dropped. */
 static lv_obj_t *build_placeholder(ctx_t *c, lv_obj_t *parent, const char *tname, unsigned tlen)
 {
-    LUMILOG(W, 38, "unknown node type '%.*s' — placeholder", (int) tlen, tname);
-    c->rep->unknown_types++;
+    placeholder_filed(c, tname, tlen);
     lv_obj_t *o = batch_rearm(lv_obj_create(parent));
     lv_obj_set_size(o, LUMILANG_PX(24), LUMILANG_PX(24));
     lv_obj_set_style_bg_color(o, token_by_id(LUMIVV_DANGER), LV_PART_MAIN);

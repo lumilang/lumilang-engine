@@ -116,6 +116,22 @@ static lv_color_t tree_dump_color(const tree_node_t *r, bool self)
     return tree_dump_color(up, false);
 }
 
+/* kinds: a placeholder's row, as the dump tells its object, LVGL's default: no id and no verb, clickable, the theme
+ * card's text colour, scrolling both ways by what its card leaves short of its size, with scrollbars. */
+static void tree_dump_placeholder(const tree_node_t *r, lumilang_dump_record_t *row, char *name)
+{
+    int32_t over = tree_placeholder_over(r);
+    *name = '\0';
+    row->tap = row->hold = NULL;
+    row->clickable = true;
+    row->grab_pad = -1;
+    row->color = s_box.theme_text;
+    if (over <= 0) return;
+    row->scroll = "xy";
+    row->scrollbar = true;
+    row->scroll_max = over;
+}
+
 /* Record `at`'s own fields of its dump row: its kind, name, text, paint and states. */
 /* @cost O(nodes x depth + classes + children) per row; as tree_dump_rows, the id's read and tree_dump_text */
 static void tree_dump_fields(int at, lumilang_dump_record_t *row)
@@ -159,6 +175,7 @@ static void tree_dump_fields(int at, lumilang_dump_record_t *row)
     row->edited = (r->state & TST_EDITED) != 0;
     row->dragging = (r->state & TST_DRAGGING) != 0;
     row->ring = tree_focus_ringed((uint16_t) at) ? ring_width(row->edited) : 0;
+    if (r->press_kind & TREE_PLACEHOLDER) tree_dump_placeholder(r, row, name);
 }
 
 /* paint: the ground `ground` gives the row of `r`, as the dump's ground_at() reads an object's: a fill's two end stops

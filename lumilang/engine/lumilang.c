@@ -627,6 +627,10 @@ static void on_screen_deleted(lv_event_t *e)
     }
 }
 
+#if LUMILANG_RECORDS
+static const lv_event_cb_t s_tree_screen_gone = on_screen_deleted;
+#endif
+
 /* The screen is the caller's - loaded or not, kept or deleted - and on failure
  * may hold whatever build() managed before it gave up. */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
@@ -672,6 +676,9 @@ void (*lumilang_built_hook)(void) = NULL;
 /* @cost O(fp) per screen build; as lumip_fit */
 static void track_screen(lv_obj_t *scr, const lumilang_report_t *report)
 {
+#if LUMILANG_RECORDS
+    if (!tree_covers_delete(scr))   /* else the tree's DELETE callback calls on_screen_deleted() itself */
+#endif
     lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
     s_tracked_scr = scr;
 

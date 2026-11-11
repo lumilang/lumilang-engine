@@ -7,13 +7,15 @@
 
 /* -------------------------------------------------------------------------------------------------------- paint -- */
 
-/* The darken a record's looks put over it and its children (a native button's press and disabled looks). */
-/* @cost O(tracks) per call; tracks <= TLP__N */
+/* The darken a record's looks put over it and its children (a native button's press and disabled looks), none while
+ * its own colour looks hide it. */
+/* @cost O(tracks) per call; tracks <= TLP__N + LP__N, as tlook_filtered */
 static tree_recolor_t tlook_darken_of(const tree_node_t *r)
 {
     tree_recolor_t rc = { lv_color_black(), 0 };
     if (!r->look) return rc;
     const tlook_t *l = s_tree.look[r->look - 1];
+    if (!l->n_tracks || tlook_filtered(l)) return rc;
     for (uint8_t i = 0; i < l->n_tracks; i++)
         if (l->track[i].lp == TLP_DARKEN) { rc.color = l->track[i].drawn.color; rc.opa = (lv_opa_t) tree_clamp(0, l->track[i].drawn.num, 255); }
     return rc;
@@ -291,6 +293,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
         layer->_clip_area = here;
         tree_draw_scrollbar(layer, r);
         tree_draw_scrollbar_down(layer, r);
+        if (r->press_kind & TREE_PLACEHOLDER) tree_draw_placeholder_bars(layer, r);
     }
     tree_draw_border_after(layer, r, &box, grow, rc);
     tree_draw_ring_band(layer, at, &box);   /* focus: the ring's paper band on 1-bit glass */
