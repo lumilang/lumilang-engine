@@ -2365,17 +2365,30 @@ static void paint_recolour(lv_obj_t *widget, const recolour_t *colours)
 #endif
 }
 
+/* A shapes group's shadows, from their tokens' new colours: both builds' groups keep them. */
+/* @cost O(SHAPES_SHADOWS + groups) per group; bounded: six entries, group_shadows, recolour() walks the theme's few tokens */
+static bool group_shadow_recolour(const shapes_t *group, const recolour_t *colours)
+{
+#if LUMILANG_SHADOW
+    bool moved = false;
+    shadow_t *table = group ? group_shadows(group) : NULL;
+    for (uint8_t at = 0; table && at < SHAPES_SHADOWS; at++)
+        if (table[at].opacity) moved |= recolour(colours, &table[at].color);
+    return moved;
+#else
+    (void) group; (void) colours;
+    return false;
+#endif
+}
+
 /* A node's shadow colour and its shapes group's, from their tokens' new colours. */
-/* @cost O(SHAPES_SHADOWS + groups) per widget; bounded: six entries, group_shadows, recolour() walks the theme's few tokens */
+/* @cost O(SHAPES_SHADOWS + groups) per widget; as group_shadow_recolour */
 static bool shadow_recolour(lv_obj_t *widget, const shapes_t *group, const recolour_t *colours)
 {
 #if LUMILANG_SHADOW
     shadow_t *shadow = shadow_of(widget);
     bool moved = shadow && recolour(colours, &shadow->color);
-    shadow_t *table = group ? group_shadows(group) : NULL;
-    for (uint8_t at = 0; table && at < SHAPES_SHADOWS; at++)
-        if (table[at].opacity) moved |= recolour(colours, &table[at].color);
-    return moved;
+    return group_shadow_recolour(group, colours) | moved;
 #else
     (void) widget; (void) group; (void) colours;
     return false;
@@ -2415,25 +2428,61 @@ static bool recolour_dynamic(shape_t *shape, const recolour_t *colours)
     return moved;
 }
 
+/* What a line paints from its own copy: its stroke and its fill. */
+static bool recolour_line(line_draw_t *ld, const recolour_t *r)
+{
+    return ld && (recolour(r, &ld->color) | recolour(r, &ld->fill_color));
+}
+
+/* What a shapes group paints from its own copy: its fixed and dynamic shapes, its outline and its runs' looks. */
+/* @cost O(shapes + runs x looks) per group; as recolour_fixed, recolour_dynamic and recolour_run_looks */
+static bool recolour_group(shapes_t *g, const recolour_t *r)
+{
+    bool moved = false;
+    for (uint16_t fixed = 0; g && fixed < g->n_st; fixed++) moved |= recolour_fixed(&g->st[fixed], r);
+    for (uint16_t dynamic = 0; g && dynamic < g->n_dyn; dynamic++) moved |= recolour_dynamic(&g->dyn[dynamic], r);
+    if (g) moved |= recolour(r, &g->outline);
+    if (g) moved |= recolour_run_looks(g, r);
+    return moved;
+}
+
 /* What a line or a shapes group paints from its own copy, and every child. */
 /* @cost O(widgets x (shapes + runs x looks)) per retheme; widgets = the tree under o, a recursive walk; bounded: recolour_styles is 135 style reads a widget */
 static void recolour_tree(lv_obj_t *o, const recolour_t *r)
 {
     recolour_styles(o, r);
     paint_recolour(o, r);
-    line_draw_t *ld = line_draw_of(o);
     shapes_t *g = shapes_of(o);
-    bool moved = ld && (recolour(r, &ld->color) | recolour(r, &ld->fill_color));
+    bool moved = recolour_line(line_draw_of(o), r);
     moved |= shadow_recolour(o, g, r);
-    for (uint16_t fixed = 0; g && fixed < g->n_st; fixed++) moved |= recolour_fixed(&g->st[fixed], r);
-    for (uint16_t dynamic = 0; g && dynamic < g->n_dyn; dynamic++) moved |= recolour_dynamic(&g->dyn[dynamic], r);
-    if (g) moved |= recolour(r, &g->outline);
-    if (g) moved |= recolour_run_looks(g, r);
+    moved |= recolour_group(g, r);
     moved |= recolour_runs(o, r);
     if (!g && s_scene_retheme) moved |= s_scene_retheme(o);
     if (moved) lv_obj_invalidate(o);
     for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) recolour_tree(lv_obj_get_child(o, i), r);
 }
+
+#if LUMILANG_RECORDS
+/* What the records' hosts paint from their own copies, as recolour_tree() finds them on objects: a group's shapes and
+ * shadows, a line's stroke and fill, an arc's track and sweep; a record whose host moved repaints. @req UI-157 */
+/* @cost O(trees x hosts x (shapes + runs x looks)) per retheme; as recolour_group, hosts <= TREE_MAX */
+static void recolour_records(const recolour_t *r)
+{
+    for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
+        if (!tree_live(tree)) continue;
+        tree_t *was = tree_enter(tree);
+        for (uint16_t i = 0; i < s_tree_kinds.count; i++) {
+            tree_host_t *host = &s_tree_kinds.host[i];
+            bool moved;
+            if (host->kind == TK_SHAPES) moved = recolour_group(host->group, r) | group_shadow_recolour(host->group, r);
+            else if (host->kind == TK_ARC) moved = recolour(r, &((tree_arc_t *) host->hosted)->track) | recolour(r, &((tree_arc_t *) host->hosted)->sweep);
+            else moved = recolour_line(host->hosted, r);   /* shapes: a line's or a polygon's line_draw_t */
+            if (moved) tree_invalidate(&s_tree.n[host->record], tree_shape_reach(host->record));
+        }
+        tree_leave(was);
+    }
+}
+#endif
 
 /* A look's colours - what it moves to, from, and what it drew - as the glass's. @req UI-66 */
 /* @cost O(looks x (entries x sets + tracks) x tokens) per retheme; bounded: recolour() walks the theme's few tokens */
@@ -2476,6 +2525,9 @@ bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
     recolour_tree(lv_screen_active(), &r);
     recolour_tree(lv_layer_top(), &r);
     recolour_tree(lv_layer_sys(), &r);
+#if LUMILANG_RECORDS
+    recolour_records(&r);
+#endif
     recolour_looks(&r);
     look_rewrite();   /* after the tree's styles: a look under a disabled or checked+pressed selector the tree does not rescan */
     lv_refr_now(NULL);
