@@ -263,7 +263,9 @@ static int tree_find_record(const char *id, size_t length, tree_t **holder)
         ctx_t c = tree_ctx();
         for (uint16_t at = 0; at != TREE_NONE && found < 0; at = tree_after(at)) {   /* the first of that name as the tree is drawn */
             char composed[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
+            repeat_scope_t frame = tree_frame_enter(&c, at);   /* shapes: a repeated record's instance, its id_N, as the dump names it */
             const char *given = tree_dumped(at) ? tree_node_id(&c, &s_tree.n[at], composed, sizeof composed) : NULL;
+            repeat_scope_swap(&c, &frame);
             if (!given || strlen(given) != length || memcmp(given, id, length)) continue;
             found = at;
             *holder = tree;
