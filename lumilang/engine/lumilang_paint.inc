@@ -156,17 +156,9 @@ static lv_opa_t paint_cover_opacity(const paint_recipe_t *recipe, const lv_opa_t
 /* `paint` over `box`, in the band the layer holds; rounded under LVGL's own corner mask by `radius`. A node's fill and
  * a light in a `shapes` group both draw here. */
 /* @cost O(w x h) per draw; the clip's pixels, w <= 800, h <= 40 a band */
-#if LUMILANG_RECORDS
-static void paint_draw(lv_layer_t *layer, const paint_t *paint, const lv_area_t *box, int32_t radius, lv_opa_t opacity)
-#else
 static void paint_draw(lv_layer_t *layer, const paint_t *paint, const lv_area_t *box, int32_t radius)
-#endif
 {
-#if LUMILANG_RECORDS
-    opacity = LV_OPA_MIX2(layer->opa, opacity);
-#else
     lv_opa_t opacity = LV_OPA_MIX2(layer->opa, paint->opacity);
-#endif
     if (opacity <= LV_OPA_MIN) return;
     rast_target_t target;
     rast_clip_t clip_storage;
@@ -252,13 +244,8 @@ static bool fill_states(lumiv_t style)
     return false;
 }
 
-#if LUMILANG_RECORDS
 /* A fill at its defaults, lumilang_calloc'd: a flat dithered `bg`, the ink `outline`, opaque; NULL with no memory. */
 static paint_t *paint_new(void)
-#else
-static paint_t *paint_make(lv_obj_t *widget)
-#endif
-#if LUMILANG_RECORDS
 {
     paint_t *paint = lumilang_calloc(1, sizeof *paint);
     if (!paint) return NULL;
@@ -281,22 +268,6 @@ static paint_t *paint_make(lv_obj_t *widget)
     lv_obj_add_event_cb(widget, paint_delete_callback, LV_EVENT_DELETE, paint);
     return paint;
 }
-#else
-{
-    paint_t *paint = paint_of(widget);
-    if (paint) return paint;
-    paint = lumilang_calloc(1, sizeof *paint);
-    if (!paint) return NULL;
-    paint->recipe = (paint_recipe_t) { .stops = 1, .level = 25, .pitch = 6, .angle_step = 1, .alpha = 100, .count = 16, .via_at = 50,
-                                   .flags = PAINT_DITHER };
-    paint->stop[0] = paint->stop[1] = paint->stop[2] = token_by_id(LUMIVV_BG);
-    paint->ink = token_by_id(LUMIVV_OUTLINE);
-    paint->opacity = LV_OPA_COVER;
-    lv_obj_add_event_cb(widget, paint_draw_callback, LV_EVENT_DRAW_MAIN_BEGIN, paint);
-    lv_obj_add_event_cb(widget, paint_delete_callback, LV_EVENT_DELETE, paint);
-    return paint;
-}
-#endif
 
 static int32_t fill_number(lumiv_t value, int32_t fallback, int32_t low, int32_t high)
 {

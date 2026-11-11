@@ -318,13 +318,6 @@ static bool arb_holds_one(const arb_t *candidates, int count, const arb_world_t 
  * tie to the one drawn above. The objects' list and the records' (lumilang_tree_input_zone.inc) both come here. @req UI-57 */
 /* @cost O(cands x cands x depth) per press; cands <= ARB_MAX, depth as arb_holds_one */
 static const arb_t *arb_pick(const arb_t *candidates, int count, const arb_world_t *world, int32_t x, int32_t y, bool exact, int drag, const void *except)
-#else
-/* The candidate that gets the press among those with this `exact` and `drag` (-1: any), skipping `except`'s ancestors and any
- * that holds another such candidate: nearest centre (the box's, also for a shaped node), a tie to the one drawn above. @req UI-57 */
-/* @cost O(cands x cands x depth) per press; cands <= ARB_MAX, depth as zone_is_above */
-static const arb_t *zone_pick(bool exact, int drag, lv_obj_t *except)
-#endif
-#if LUMILANG_RECORDS
 {
     const arb_t *best = NULL;
     int64_t best_d2 = 0;
@@ -348,7 +341,12 @@ static const arb_t *zone_pick(bool exact, int drag, lv_obj_t *except)
 {
     return arb_pick(s_arb.c, s_arb.n, &ZONE_OBJECTS, s_arb.p.x, s_arb.p.y, exact, drag, except);
 }
+
 #else
+/* The candidate that gets the press among those with this `exact` and `drag` (-1: any), skipping `except`'s ancestors and any
+ * that holds another such candidate: nearest centre (the box's, also for a shaped node), a tie to the one drawn above. @req UI-57 */
+/* @cost O(cands x cands x depth) per press; cands <= ARB_MAX, depth as zone_is_above */
+static const arb_t *zone_pick(bool exact, int drag, lv_obj_t *except)
 {
     const arb_t *best = NULL;
     int64_t best_d2 = 0;
@@ -366,8 +364,8 @@ static const arb_t *zone_pick(bool exact, int drag, lv_obj_t *except)
     }
     return best;
 }
-#endif
 
+#endif
 /* @cost O(losers) per deleted node; losers <= ARB_MAX */
 static void zone_gone_cb(lv_event_t *e)
 {

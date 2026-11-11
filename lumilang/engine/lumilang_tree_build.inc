@@ -38,7 +38,7 @@ static bool tree_image(ctx_t *c, tree_node_t *r, lumiv_t node)
         tree_refused("memory");
         return false;
     }
-    if (!r->pic && s_tree_strict) {
+    if (!r->pic) {
         tree_reason_once("value", "src=no-icon");
         return false;
     }

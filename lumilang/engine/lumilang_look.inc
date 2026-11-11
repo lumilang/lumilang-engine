@@ -89,7 +89,7 @@ typedef struct look_node_s {
 
 static look_node_t *s_looks, *s_moving, *s_pending;
 #if LUMILANG_RECORDS
-#if !defined(LUMILANG_TREE) || LUMILANG_TREE
+#if LUMILANG_RECORDS
 #define LOOK_RECORDS 1
 static void (*s_look_record_put)(look_track_t *track, lv_style_value_t value);   /* set while a record's looks run: a look is written to the record (lumilang_tree_looks.inc) */
 static bool (*s_look_record_state)(lv_state_t state);                             /* and its states are the record's */

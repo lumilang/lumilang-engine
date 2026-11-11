@@ -17,9 +17,7 @@ static const char *widget_type(lv_obj_t *obj)
     const char *native = lumilang_native_type(obj);   /* its LumiLang type @req UI-124 */
     if (native) return native;
     if (lumilang_image_is(obj))                       return "image";   /* @req UI-124 */
-#if !LUMILANG_RECORDS
     if (lv_obj_check_type(obj, &lv_chart_class))  return "chart";
-#endif
     if (lumilang_input_is(obj))                       return "input";   /* @req UI-106 */
     return "obj";
 }
@@ -138,14 +136,8 @@ static const char *state_list(lv_obj_t *obj, char *out, size_t cap)
  * axis, left equal when the ground is flat. Resolved here because the dump
  * carries neither the painting ancestor's box nor its stops, so no consumer
  * could. lumilang/TREEDUMP.md. @req UI-40 */
-#if LUMILANG_RECORDS
 void lumilang_dump_ground_stops(const lv_area_t *ground_box, lv_grad_dir_t direction, lv_color_t from_color, lv_color_t to_color,
                              const lv_area_t *area, lv_color_t *near_colour, lv_color_t *far_colour)
-#else
-static void ground_stops(lv_obj_t *ground, const lv_area_t *area,
-                         lv_color_t *near_c, lv_color_t *far_c)
-#endif
-#if LUMILANG_RECORDS
 {
     bool horizontal = direction == LV_GRAD_DIR_HOR;
     if (!horizontal && direction != LV_GRAD_DIR_VER) return;
@@ -172,29 +164,6 @@ static void ground_stops(lv_obj_t *ground, const lv_area_t *area, lv_color_t *ne
     lumilang_dump_ground_stops(&ground_box, lv_obj_get_style_bg_grad_dir(ground, LV_PART_MAIN), lv_obj_get_style_bg_color(ground, LV_PART_MAIN),
                             lv_obj_get_style_bg_grad_color(ground, LV_PART_MAIN), area, near_colour, far_colour);
 }
-#else
-{
-    lv_grad_dir_t dir = lv_obj_get_style_bg_grad_dir(ground, LV_PART_MAIN);
-    bool hor = dir == LV_GRAD_DIR_HOR;
-    if (!hor && dir != LV_GRAD_DIR_VER) return;
-
-    lv_area_t ground_box, node_box = *area;
-    lv_obj_get_coords(ground, &ground_box);
-    int32_t low = hor ? ground_box.x1 : ground_box.y1, high = hor ? ground_box.x2 : ground_box.y2;
-    int32_t near_end = hor ? node_box.x1 : node_box.y1, far_end = hor ? node_box.x2 : node_box.y2;
-    int32_t span = high - low;
-    if (span <= 0) return;
-    if (near_end < low) near_end = low;
-    if (near_end > high) near_end = high;
-    if (far_end < low) far_end = low;
-    if (far_end > high) far_end = high;
-
-    lv_color_t c0 = lv_obj_get_style_bg_color(ground, LV_PART_MAIN);
-    lv_color_t c1 = lv_obj_get_style_bg_grad_color(ground, LV_PART_MAIN);
-    *near_c = lv_color_mix(c1, c0, (uint8_t) (255 * (near_end - low) / span));
-    *far_c  = lv_color_mix(c1, c0, (uint8_t) (255 * (far_end - low) / span));
-}
-#endif
 
 /* The ground under `area`, from `from` up: the nearest ancestor that actually paints, and the two ends of it under the
  * area; `*near_colour` holds what it was given when none paints. @req UI-11 */
@@ -282,12 +251,7 @@ static bool scroll_of(lv_obj_t *obj, const char **scroll, const char **snap)
 /* Where a scrolling node is and how far it goes, per axis it scrolls, and
  * whether a drag, momentum or animation is still moving it: absent on a node
  * that does not scroll. lumilang/TREEDUMP.md "Scroll state". @req UI-5 */
-#if LUMILANG_RECORDS
 static void scroll_fields(const char *scroll, const int32_t offset[2], const int32_t left[2], bool settled, char *out, size_t cap)
-#else
-static void scroll_state(lv_obj_t *obj, const char *scroll, char *out, size_t cap)
-#endif
-#if LUMILANG_RECORDS
 {
     *out = '\0';
     if (!*scroll) return;
@@ -307,22 +271,6 @@ static void scroll_state(lv_obj_t *obj, const char *scroll, char *out, size_t ca
     const int32_t left[2] = { lv_obj_get_scroll_right(obj), lv_obj_get_scroll_bottom(obj) };
     scroll_fields(scroll, offset, left, !lv_obj_is_scrolling(obj), out, cap);
 }
-#else
-{
-    *out = '\0';
-    if (!*scroll) return;
-    const int32_t pos[2] = { lv_obj_get_scroll_x(obj), lv_obj_get_scroll_y(obj) };
-    const int32_t left[2] = { lv_obj_get_scroll_right(obj), lv_obj_get_scroll_bottom(obj) };
-    char *p = out;
-    for (int a = 0; a < 2; a++) {
-        const char k = "xy"[a];
-        if (strchr(scroll, k))
-            p += snprintf(p, cap - (size_t) (p - out), ",\"scroll_%c\":%d,\"scroll_%c_max\":%d",
-                          k, (int) pos[a], k, (int) (pos[a] + LV_MAX(left[a], 0)));
-    }
-    snprintf(p, cap - (size_t) (p - out), ",\"settled\":%s", tf(!lv_obj_is_scrolling(obj)));
-}
-#endif
 
 /* What one @@W line says of a node, gathered by dump_node_body() or dump_run_body() and written by dump_fields(). */
 typedef struct {
@@ -418,7 +366,6 @@ static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, bool tmpl, FILE *o
 /* A text run's fields, as dump_node_body() writes the text object the run stands for: a label that takes no press,
  * drawn in its own font and colour on the ground under it. */
 static void dump_run_body(lv_obj_t *host, const lumilang_text_run_t *run, bool in_template, FILE *out)
-#if LUMILANG_RECORDS
 {
     node_fields_t fields = { .area = &run->area, .type = "label", .scroll = "", .snap = "", .gesture = "", .enabled = true,
                         .font = lumilang_font_role(run->font), .foreground = run->color,
@@ -429,9 +376,14 @@ static void dump_run_body(lv_obj_t *host, const lumilang_text_run_t *run, bool i
     lumilang_json_escape(fields.name, sizeof fields.name, run->id);
     lumilang_json_escape(fields.text, sizeof fields.text, text);
     dump_fields(&fields, out);
+#if LUMILANG_RECORDS
     if (!in_template && lumilang_dump_extra_fn) lumilang_dump_extra_fn(NULL, host, &run->area, text, run->font, -1, out);
+#else
+    if (!in_template && lumilang_dump_extra_fn) lumilang_dump_extra_fn(NULL, host, &run->area, text, run->font, out);
+#endif
 }
 
+#if LUMILANG_RECORDS
 bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dump_record_t *row);   /* POC: lumilang_tree.inc's records an object draws */
 
 /* POC: a record's fields, as dump_node_body() writes the object the record stands for, and `record` to tell them apart. */
@@ -463,19 +415,6 @@ static void dump_record_body(lv_obj_t *host, const lumilang_dump_record_t *row, 
     dump_fields(&fields, out);
     fputs(",\"record\":true", out);
     if (!in_template && lumilang_dump_extra_fn) lumilang_dump_extra_fn(NULL, host, &row->area, row->text, row->font, row->grab_pad, out);
-}
-#else
-{
-    node_fields_t fields = { .area = &run->area, .type = "label", .scroll = "", .snap = "", .gesture = "", .enabled = true,
-                        .font = lumilang_font_role(run->font), .foreground = run->color,
-                        .ground = lv_style_prop_get_default(LV_STYLE_BG_COLOR).color,
-                        .grid = in_template ? "" : ",\"cols\":0,\"span\":0", .live = in_template ? "" : ",\"state\":[]", .position = "" };
-    ground_at(host, &run->area, &fields.ground, &fields.ground_far);
-    const char *text = widget_text(host, run);
-    lumilang_json_escape(fields.name, sizeof fields.name, run->id);
-    lumilang_json_escape(fields.text, sizeof fields.text, text);
-    dump_fields(&fields, out);
-    if (!in_template && lumilang_dump_extra_fn) lumilang_dump_extra_fn(NULL, host, &run->area, text, run->font, out);
 }
 #endif
 

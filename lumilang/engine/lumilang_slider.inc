@@ -52,8 +52,8 @@ static lv_area_t slider_knob_in(lv_area_t knob, const lv_area_t *fill, bool back
  * on the fill's moving end, out by its padding and grown by its transform. */
 static lv_area_t slider_knob_at(lv_obj_t *object, const lv_area_t *fill)
 #endif
-#if LUMILANG_RECORDS
 {
+#if LUMILANG_RECORDS
     if (lv_area_get_width(&knob) >= lv_area_get_height(&knob)) {
         int32_t size = lv_area_get_height(&knob);
         knob.x1 = (backwards ? fill->x1 : fill->x2) - (size >> 1);
@@ -63,18 +63,7 @@ static lv_area_t slider_knob_at(lv_obj_t *object, const lv_area_t *fill)
         knob.y1 = (backwards ? fill->y2 : fill->y1) - (size >> 1);
         knob.y2 = knob.y1 + size - 1;
     }
-    lv_area_increase(&knob, slider_knob_pad() + grow_w, slider_knob_pad() + grow_h);
-    return knob;
-}
-
-/* slider_knob_in() for a slider object: its box, its direction and its knob's transform. */
-static lv_area_t slider_knob_at(lv_obj_t *object, const lv_area_t *fill)
-{
-    return slider_knob_in(object->coords, fill, slider_backwards(object), lv_obj_get_style_transform_width(object, LV_PART_KNOB),
-                          lv_obj_get_style_transform_height(object, LV_PART_KNOB));
-}
 #else
-{
     lv_area_t knob = object->coords;
     bool backwards = slider_backwards(object);
     if (slider_across(object)) {
@@ -86,12 +75,25 @@ static lv_area_t slider_knob_at(lv_obj_t *object, const lv_area_t *fill)
         knob.y1 = (backwards ? fill->y2 : fill->y1) - (size >> 1);
         knob.y2 = knob.y1 + size - 1;
     }
+#endif
+#if LUMILANG_RECORDS
+    lv_area_increase(&knob, slider_knob_pad() + grow_w, slider_knob_pad() + grow_h);
+#else
     lv_area_increase(&knob, slider_knob_pad() + lv_obj_get_style_transform_width(object, LV_PART_KNOB),
                      slider_knob_pad() + lv_obj_get_style_transform_height(object, LV_PART_KNOB));
+#endif
     return knob;
 }
-#endif
 
+#if LUMILANG_RECORDS
+/* slider_knob_in() for a slider object: its box, its direction and its knob's transform. */
+static lv_area_t slider_knob_at(lv_obj_t *object, const lv_area_t *fill)
+{
+    return slider_knob_in(object->coords, fill, slider_backwards(object), lv_obj_get_style_transform_width(object, LV_PART_KNOB),
+                          lv_obj_get_style_transform_height(object, LV_PART_KNOB));
+}
+
+#endif
 /* A value moved from `was`: the bar repaints its fill (bar_repaint()); this, the knob where it was and where it is. */
 static void slider_knob_repaint(lv_obj_t *object, int32_t was)
 {

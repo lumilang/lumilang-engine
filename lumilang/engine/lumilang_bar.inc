@@ -33,20 +33,12 @@ static uint8_t native_shift(lv_obj_t *object) { return native_kind_of(object) ? 
 static const lv_style_const_prop_t BAR_ROUND[] = { LV_STYLE_CONST_RADIUS(LV_RADIUS_CIRCLE), LV_STYLE_CONST_PROPS_END };
 static LV_STYLE_CONST_INIT(s_bar_round, BAR_ROUND);
 
-#if LUMILANG_RECORDS
 /* The box the fill is drawn in at `value` over `min`..`max`, as lv_bar's draw_indic() places it: the track (`coords`,
  * and `box`, that grown by its transform) less its padding (`pad`: left, right, top, bottom), at least BAR_THINNEST
  * thick, from the low end (the high one when reversed or right to left) to the value. `*along` is the fill's axis:
  * true for a bar at least as wide as it is tall. No object: a bar object and a bar record both place their fill here. */
 static lv_area_t bar_fill_in(const lv_area_t *coords, lv_area_t box, const int32_t pad[4], int32_t value, int32_t min,
                              int32_t max, bool reversed, bool right_to_left, bool *along)
-#else
-/* The box the fill is drawn in at `value`, as lv_bar's draw_indic() places it: the track less its padding, at least
- * BAR_THINNEST thick, from the low end (the high one when reversed or right to left) to the value. `*along` is the
- * fill's axis: true for a bar at least as wide as it is tall. */
-static lv_area_t bar_fill_at(lv_obj_t *object, int32_t value, bool *along)
-#endif
-#if LUMILANG_RECORDS
 {
     int32_t w = lv_area_get_width(&box), h = lv_area_get_height(&box), range = LV_MAX(max - min, 1);
     bool hor = w >= h;
@@ -90,42 +82,6 @@ static lv_area_t bar_fill_at(lv_obj_t *object, int32_t value, bool *along)
     return bar_fill_in(&object->coords, box, pad, value, bar->min, bar->max, bar->reversed,
                        lv_obj_get_style_base_dir(object, LV_PART_MAIN) == LV_BASE_DIR_RTL, along);
 }
-#else
-{
-    lumilang_bar_t *bar = (lumilang_bar_t *) object;
-    lv_area_t box = object->coords;
-    lv_area_increase(&box, lv_obj_get_style_transform_width(object, LV_PART_MAIN),
-                     lv_obj_get_style_transform_height(object, LV_PART_MAIN));
-    int32_t w = lv_area_get_width(&box), h = lv_area_get_height(&box), range = LV_MAX(bar->max - bar->min, 1);
-    bool hor = w >= h;
-    *along = hor;
-    lv_area_t fill = box;
-    fill.x1 += lv_obj_get_style_pad_left(object, LV_PART_MAIN);
-    fill.x2 -= lv_obj_get_style_pad_right(object, LV_PART_MAIN);
-    fill.y1 += lv_obj_get_style_pad_top(object, LV_PART_MAIN);
-    fill.y2 -= lv_obj_get_style_pad_bottom(object, LV_PART_MAIN);
-    if (hor && lv_area_get_height(&fill) < BAR_THINNEST) {
-        fill.y1 = object->coords.y1 + h / 2 - BAR_THINNEST / 2;
-        fill.y2 = fill.y1 + BAR_THINNEST;
-    } else if (!hor && lv_area_get_width(&fill) < BAR_THINNEST) {
-        fill.x1 = object->coords.x1 + w / 2 - BAR_THINNEST / 2;
-        fill.x2 = fill.x1 + BAR_THINNEST;
-    }
-    int32_t span = hor ? lv_area_get_width(&fill) : lv_area_get_height(&fill);
-    int32_t reach = (int32_t) (((int64_t) span * (value - bar->min)) / range) - 1;   /* 0 is {x1, x1 - 1}: none */
-    bool rtl = hor && lv_obj_get_style_base_dir(object, LV_PART_MAIN) == LV_BASE_DIR_RTL;
-    if (bar->reversed != rtl) reach = -reach;
-    int32_t *near = hor ? &fill.x1 : &fill.y2, *far = hor ? &fill.x2 : &fill.y1;
-    if (bar->reversed != rtl) {
-        int32_t *swap = near;
-        near = far;
-        far = swap;
-    }
-    if (hor) *far = *near + reach;
-    else *far = *near - reach;
-    return fill;
-}
-#endif
 
 /* A fill lv_bar drew on a layer of its own: `clipped` to the track's rounding, or a `ramp` laid over the whole track
  * (`inner`, the track less its padding) and masked to the fill's own rounding. */

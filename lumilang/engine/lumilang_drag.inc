@@ -232,11 +232,7 @@ static unsigned char drag_bind_kind(lv_obj_t *object)
 static void drag_bind_track(lv_obj_t *object, drag_axis_t *axis)
 {
     axis->reverse = axis->kind == DRAG_Y || (axis->kind == DRAG_X && lv_obj_get_style_base_dir(object, LV_PART_MAIN) == LV_BASE_DIR_RTL);
-#if LUMILANG_RECORDS
-    if (axis->kind == DRAG_ANGLE) arc_track(arc_of((lv_obj_t *) object), axis);
-#else
     if (axis->kind == DRAG_ANGLE) arc_track((const lumilang_arc_t *) object, axis);
-#endif
 }
 
 /* The node's drag parts, up to two, in s_drag, their lengths read against

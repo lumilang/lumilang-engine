@@ -153,10 +153,31 @@ typedef struct {
     bool unset;
 } tree_arc_t;
 
-/* The node's classes laid over its ring in apply_styles()' order (apply_arc_style_in(), the object's classes' way)
- * and its colours read as apply_paint_in() leaves them: the last class stating `track-color` and `arc-color`, else
- * the kind's defaults (apply_kind_part_styles()). True when the ring or a colour moved. */
-/* @cost O(classes) per call; classes <= 8 (LUMILANG_NODE_CLASSES), as apply_arc_style_in and tree_key */
+/* One class's arc keys onto a record's ring, as apply_arc_style() lays them on an arc object through its setters: the
+ * stroke's width, the knob, the sweep (`from` equal to `to` is the whole ring, turned to where it starts) and the mode. */
+static void tree_arc_class(ctx_t *c, arc_shape_t *arc, lumiv_t style, lumiv_t when)
+{
+    lumiv_t value, from = patched_in(c, style, when, LUMIK_FROM), to = patched_in(c, style, when, LUMIK_TO);
+    if (lumiv_ok(value = patched_in(c, style, when, LUMIK_ARC_WIDTH))) arc->width = (int16_t) LV_CLAMP(0, length_of(c, value, LUMIK_ARC_WIDTH, "style", 0), INT16_MAX);
+    if (lumiv_ok(value = patched_in(c, style, when, LUMIK_ARC_KNOB))) arc->knob = lumiv_is_true(value);
+    if (lumiv_ok(from) || lumiv_ok(to)) {
+        int start = lumiv_is_num(from) ? lumiv_int(from, 0) : (int) arc->start, end = lumiv_is_num(to) ? lumiv_int(to, 0) : (int) arc->end;
+        bool whole = start == end;
+        arc->start = (int16_t) arc_angle_norm(whole ? 0 : start);
+        arc->end = (int16_t) arc_angle_norm(whole ? 360 : end);
+        if (whole) arc->rotation = (int16_t) (((start % 360) + 360) % 360);
+    }
+    if (lumiv_ok(value = patched_in(c, style, when, LUMIK_ARC_MODE))) {
+        int mode = lumiv_vocab(value);
+        arc->mode = (uint8_t) (mode == LUMIVV_REVERSE ? ARC_REVERSE : mode == LUMIVV_SYMMETRICAL ? ARC_SYMMETRICAL : ARC_NORMAL);
+        arc->value = LV_CLAMP(arc->min, arc->value, arc->max);
+    }
+}
+
+/* The node's classes laid over its ring in apply_styles()' order and its colours read as apply_paint_in() leaves them:
+ * the last class stating `track-color` and `arc-color`, else the kind's defaults (apply_kind_part_styles()). True when
+ * the ring or a colour moved. */
+/* @cost O(classes) per call; classes <= 8 (LUMILANG_NODE_CLASSES), as tree_key */
 static bool tree_arc_style(ctx_t *c, tree_arc_t *arc, lumiv_t node)
 {
     tree_arc_t was = *arc;
@@ -165,7 +186,7 @@ static bool tree_arc_style(ctx_t *c, tree_arc_t *arc, lumiv_t node)
     arc->sweep = lumiv_ok(sweep) ? token_of(sweep) : token_by_id(LUMIVV_ACCENT);
     for (int class_index = 0; class_index < c->n_cls; class_index++) {   /* resolved by tree_key */
         lumiv_t style = cls_node(c, class_index);
-        apply_arc_style_in(c, &arc->shape, style, lumiv_get(style, LUMIK_WHEN));
+        tree_arc_class(c, &arc->shape, style, lumiv_get(style, LUMIK_WHEN));
     }
     return memcmp(&was, arc, sizeof was) != 0;
 }

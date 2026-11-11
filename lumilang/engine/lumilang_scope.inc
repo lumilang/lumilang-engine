@@ -339,8 +339,8 @@ static __attribute__((noinline)) uint16_t lumis_find(const lumilang_scopes_t *t,
         if (t->s[i].node == node && t->s[i].caller == caller && !t->s[i].copy) return i;
     return 0;
 }
-#if LUMILANG_RECORDS
 
+#if LUMILANG_RECORDS
 /* `context` reads in `scope` (a node's or a record's, as lumiv_t.s carries it) from here on. */
 static void scope_read_in(ctx_t *context, uint16_t scope) { context->fs = LUMIS_INDEX(scope); }
 
@@ -355,8 +355,8 @@ static lumiv_t instance_root_of(const ctx_t *context, lumiv_t node)
 
 /* The `set` of an action under `on.<verb>`: an object's; a string action (an emit) sets nothing. */
 static lumiv_t action_set(lumiv_t action) { return lumiv_is_obj(action) ? lumiv_get(action, LUMIK_SET) : lumiv_none(); }
-#endif
 
+#endif
 /* Copy `i` of repeat `rep` unrolled in scope `caller`; 0 when it has none. */
 /* @cost O(scopes) per call; scopes <= 2047 */
 static __attribute__((noinline)) uint16_t lumis_copy(const lumilang_scopes_t *t, uint16_t rep, uint16_t caller, int32_t i)

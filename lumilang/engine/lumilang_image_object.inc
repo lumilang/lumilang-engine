@@ -31,55 +31,11 @@ static bool picture_align_fits(lv_image_align_t align)
 static bool picture_fitted(const lumilang_image_t *image) { return picture_align_fits((lv_image_align_t) image->align); }
 
 static void picture_pivot(lv_obj_t *object, lv_point_t *pivot)
-#if LUMILANG_RECORDS
 {
     lumilang_image_t *image = (lumilang_image_t *) object;
     pivot->x = lv_pct_to_px(image->pivot.x, image->width > 0 ? image->width - 1 : 0);
     pivot->y = lv_pct_to_px(image->pivot.y, image->height > 0 ? image->height - 1 : 0);
 }
-
-/* An indexed picture scaled by a whole number, unturned: every pixel a block of its palette colour, never blended (a
- * code a phone reads, a dither strip); LVGL's transform knows no indexed format. False when LVGL draws it. */
-/* @cost O(h x w) per draw, one lv_draw_rect a run; w, h <= twice the screen (image_bytes); bounded: the run scan shares the row's one sweep */
-static bool picture_blocks(lv_layer_t *layer, const lv_draw_image_dsc_t *draw, const lv_area_t *area)
-{
-    const lv_image_dsc_t *source = draw->src;
-    if (!source || draw->rotation || draw->scale_x != draw->scale_y || draw->scale_x <= LV_SCALE_NONE
-        || draw->scale_x % LV_SCALE_NONE || !LV_COLOR_FORMAT_IS_INDEXED(source->header.cf)) return false;
-    unsigned bits = lv_color_format_get_bpp(source->header.cf), mask = (1u << bits) - 1;
-    const lv_color32_t *palette = (const lv_color32_t *) source->data;
-    const uint8_t *pixels = source->data + (4u << bits);
-    int32_t scale = draw->scale_x / LV_SCALE_NONE, w = (int32_t) source->header.w;
-    lv_draw_rect_dsc_t block;
-    lv_draw_rect_dsc_init(&block);
-    for (int32_t y = 0; y < (int32_t) source->header.h; y++) {
-        const uint8_t *row = pixels + (size_t) y * source->header.stride;
-        for (int32_t x = 0, end; x < w; x = end) {
-            unsigned index = row[x * bits / 8] >> (8 - bits - x * bits % 8) & mask;
-            for (end = x + 1; end < w && (row[end * bits / 8] >> (8 - bits - end * bits % 8) & mask) == index; end++) {}
-            block.bg_opa = LV_OPA_MIX2(palette[index].alpha, draw->opa);
-            if (block.bg_opa <= LV_OPA_MIN) continue;
-            block.bg_color = lv_color_make(palette[index].red, palette[index].green, palette[index].blue);
-            lv_area_t run = { area->x1 + x * scale, area->y1 + y * scale, area->x1 + end * scale - 1, area->y1 + (y + 1) * scale - 1 };
-            lv_draw_rect(layer, &block, &run);
-        }
-    }
-    return true;
-}
-
-/* A described picture into `layer`: in blocks where picture_blocks() says, else lv_draw_image. */
-/* @cost O(h x w) per draw; as picture_blocks */
-static void picture_paint(lv_layer_t *layer, lv_draw_image_dsc_t *draw, const lv_area_t *area)
-{
-    if (!picture_blocks(layer, draw, area)) lv_draw_image(layer, draw, area);
-}
-#else
-{
-    lumilang_image_t *image = (lumilang_image_t *) object;
-    pivot->x = lv_pct_to_px(image->pivot.x, image->width > 0 ? image->width - 1 : 0);
-    pivot->y = lv_pct_to_px(image->pivot.y, image->height > 0 ? image->height - 1 : 0);
-}
-#endif
 
 static bool picture_transformed(const lumilang_image_t *image)
 {
@@ -338,11 +294,7 @@ static void picture_draw(lv_obj_t *object, lv_layer_t *layer)
     const lv_image_dsc_t *source = s_surf_filling || !cache_enabled() ? NULL : picture_cache_source(image);
     lv_area_t copy;
     if (source && scaled_copy(object, &draw, image->width, image->height, &copy)) drawn = copy;
-#if LUMILANG_RECORDS
-    picture_paint(layer, &draw, &drawn);
-#else
     lv_draw_image(layer, &draw, &drawn);
-#endif
 }
 
 /* lv_image's answer: its picture covers the area only opaque, unturned, and within its box as scaled. */
