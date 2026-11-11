@@ -171,6 +171,27 @@ static bool hit_items_attach(lv_obj_t *object, lumiv_t node)
 }
 #endif
 
+/* A hit shape refused: logged and counted once, the node keeps its box. */
+static void hit_refused(ctx_t *context, int code, int piece)
+{
+    LUMILOG(W, 100, "hit area refused (fault %d at piece %d), so the node keeps its box", code, piece);
+    context->rep->ignored_props++;
+}
+
+/* `node`'s `hit` in words[HIT_WORDS_MAX]: the words it took, or 0 with the refusal already logged and counted. */
+/* @cost O(pieces x pts^2) per node build; as hit_compile */
+static int hit_words_of(ctx_t *context, bool answers, lumiv_t node, lumiv_t drag_zone, int16_t *words)
+{
+    hit_fault_t fault = { 0, 0 };
+    int count = 0;
+    if (!answers) hit_fail(&fault, 1, 0);
+    else if (lumiv_ok(lumiv_get(node, LUMIK_ZONE)) || lumiv_ok(drag_zone)) hit_fail(&fault, 2, 0);
+    else count = hit_compile(lumiv_get(node, LUMIK_HIT), words, &fault);
+    if (!fault.code && count) return count;
+    hit_refused(context, fault.code, fault.piece);
+    return 0;
+}
+
 /* @cost O(pieces x pts^2) per node build; as hit_compile */
 /* Forced into build_self(): the inliner leaves it out of line when this part precedes the build part, 0.3 KB of xtensa text. */
 static inline __attribute__((always_inline)) void apply_hit(ctx_t *c, lv_obj_t *o, lumiv_t node)   // namecheck: ok the signature's own parameter names
@@ -186,18 +207,15 @@ static inline __attribute__((always_inline)) void apply_hit(ctx_t *c, lv_obj_t *
         }
         return;
     }
-    hit_fault_t f = { 0, 0 };
-    int16_t w[HIT_WORDS_MAX], *blob = NULL;
-    int words = 0;
-    if (!press_answers(o)) hit_fail(&f, 1, 0);
-    else if (lumiv_ok(lumiv_get(node, LUMIK_ZONE)) || lumiv_ok(lumiv_get(lumiv_get(node, LUMIK_DRAG), LUMIK_ZONE))) hit_fail(&f, 2, 0);
-    else if ((words = hit_compile(hit, w, &f)) && !(blob = lv_malloc((size_t) words * 2))) hit_fail(&f, 7, 0);
-    if (f.code || !words) {
-        LUMILOG(W, 100, "hit area refused (fault %d at piece %d), so the node keeps its box", f.code, f.piece);
-        c->rep->ignored_props++;
+    int16_t words[HIT_WORDS_MAX];
+    int count = hit_words_of(c, press_answers(o), node, lumiv_get(lumiv_get(node, LUMIK_DRAG), LUMIK_ZONE), words);
+    if (!count) return;
+    int16_t *blob = lv_malloc((size_t) count * 2);
+    if (!blob) {
+        hit_refused(c, 7, 0);
         return;
     }
-    memcpy(blob, w, (size_t) words * 2);
+    memcpy(blob, words, (size_t) count * 2);
     lv_obj_add_flag(o, LV_OBJ_FLAG_ADV_HITTEST);
     lv_obj_add_event_cb(o, hit_cb, LV_EVENT_HIT_TEST, blob);
     lv_obj_add_event_cb(o, hit_free_cb, LV_EVENT_DELETE, blob);
