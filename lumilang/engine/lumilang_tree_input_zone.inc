@@ -145,6 +145,7 @@ static int32_t tree_grab_pad(const tree_node_t *r, int32_t floor)
     const tree_grab_t *grab = tree_grab(r);
     if (grab && (grab->words || (r->press_kind & TIN_ITEMS))) return 0;
     if (grab && grab->pad >= 0) return grab->pad;
+    if (r->kind == TK_TOGGLE) return 0;   /* controls: its object has no press listener of LumiLang's (press_answers()): its drawn area alone takes the press */
     return zone_pad_auto(r->w, r->h + 2 * tree_knob_reach(r), floor);
 }
 
