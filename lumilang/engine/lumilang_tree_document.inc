@@ -468,6 +468,32 @@ static void tree_patch_one(lumiv_t state)
     if (relayout) tree_relayout();
 }
 
+/* motion: a frame of the sweep of the eased binding `binding` (ease_exec_cb()): every line record whose `rotate` is
+ * that binding reads its turn again through the object path's own patch code, in its repeat instance, as ease_feed()
+ * patches an object's LUMIP_VALUE_LINE_ROTATE entry. A line of another instance reads its own slot and stays. */
+/* @cost O(trees x hosts x (frames + ptx x instr + texts)) per frame; hosts = each tree's hosted groups and lines, as tree_frame_enter and tree_line_patch */
+static void tree_turns_eased(uint16_t binding)
+{
+    for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
+        if (tree->dead) continue;
+        tree_t *was = tree_enter(tree);
+        ctx_t context = tree_ctx(), *c = &context;
+        context.state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();
+        classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), context.active);   /* as tree_patch_one() reads */
+        for (uint16_t host = 0; host < s_tree_kinds.count; host++) {
+            uint16_t at = s_tree_kinds.host[host].record;
+            if (!TK_SHAPE_KIND(s_tree_kinds.host[host].kind)) continue;
+            lumiv_t node = lumiv_at_scope(c->doc, s_tree.n[at].node, s_tree.n[at].scope);
+            scope_read_in(c, s_tree.n[at].scope);
+            if (P(c, node, LUMIK_ROTATE).h != binding) continue;
+            repeat_scope_t frame = tree_frame_enter(c, at);
+            tree_line_patch(c, at, node, false);
+            repeat_scope_swap(c, &frame);
+        }
+        tree_leave(was);
+    }
+}
+
 /* A state change: every tree of the held document patched in its turn. False: a record met a value only a build can
  * take (values), or a first show was turned back, and the caller builds the document again. */
 /* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as tree_patch_one over the trees alive */

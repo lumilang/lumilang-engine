@@ -52,12 +52,7 @@ static const char *tree_dump_text(ctx_t *c, const tree_node_t *r, lumiv_t node, 
 /* Whether a dump shows record `at`: the objects build nothing for a node that is hidden, nor under one; a record not
  * read yet (TREE_UNBUILT) is hidden, and has no record under it. */
 /* @cost O(depth) per record; depth <= LUMILANG_MAX_DEPTH */
-static bool tree_dumped(int at)
-{
-    for (uint16_t up = (uint16_t) at; up != TREE_NONE; up = s_tree.n[up].parent)
-        if (!tree_shown(&s_tree.n[up])) return false;
-    return true;
-}
+static bool tree_dumped(int at) { return tree_shown_up((uint16_t) at); }
 
 /* The rows a dump gives record `at`: one, and for a button with a text the label the objects' button holds. */
 /* @cost O(depth) per record; as tree_dumped */
