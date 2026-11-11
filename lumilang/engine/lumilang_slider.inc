@@ -71,13 +71,19 @@ static void slider_knob_repaint(lv_obj_t *object, int32_t was)
                    lv_obj_calculate_ext_draw_size(object, LV_PART_KNOB));
 }
 
-/* The value a finger at `at` asks for, as lv_slider's update_knob_pos() reads it off the track, held to the range in 64
- * bits: a finger far past a short track times a wide range overflows int32. A track its padding leaves no length counts
- * as one pixel, so the finger still reports the end it is past. */
+/* In 64 bits until #4055: a finger far past a short track times a wide range overflows int32. No length counts as one pixel. */
+static inline __attribute__((always_inline)) int32_t slider_value_at(int32_t reach, int32_t length, int32_t min, int32_t max)   /* FMT-30: its int64 stays in slider_follow */
+{
+    int64_t range = (int64_t) max - min;
+    length = LV_MAX(length, 1);
+    int64_t value = (reach * range + length / 2) / length + min;
+    return (int32_t) LV_CLAMP((int64_t) min, value, (int64_t) max);
+}
+
+/* The value a finger at `at` asks for, as lv_slider's update_knob_pos() reads it off the track. */
 static int32_t slider_value_under(lv_obj_t *object, lv_point_t at)
 {
     lumilang_bar_t *bar = (lumilang_bar_t *) object;
-    int64_t range = (int64_t) bar->max - bar->min;
     int32_t reach, length;
     bool backwards = slider_backwards(object);
     if (slider_across(object)) {
@@ -89,9 +95,7 @@ static int32_t slider_value_under(lv_obj_t *object, lv_point_t at)
         length = lv_obj_get_height(object) - top - bottom;
         reach = backwards ? at.y - (object->coords.y1 + top) : (object->coords.y2 + bottom) - at.y;   /* lv_slider's own + */
     }
-    length = LV_MAX(length, 1);
-    int64_t value = (reach * range + length / 2) / length + bar->min;
-    return (int32_t) LV_CLAMP((int64_t) bar->min, value, (int64_t) bar->max);
+    return slider_value_at(reach, length, bar->min, bar->max);
 }
 
 /* A finger on the slider: nothing until it has moved the scroll limit along the axis (unless `now`), then the value
