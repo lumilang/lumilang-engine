@@ -14,10 +14,10 @@
 static lv_style_t s_ring, s_ring_edit;
 static bool s_ring_ready, s_ring_seen = true, s_ring_hold;
 
-static int32_t ring_px(uint32_t milli)
+static int32_t ring_width(bool edited)
 {
-    int32_t w = mm_milli_px(milli);
-    return w < 2 ? 2 : w;
+    int32_t width = mm_milli_px(edited || s_ring_hold ? 1200 : 600);
+    return width < 2 ? 2 : width;
 }
 
 static void ring_set(lv_style_t *st, int32_t w, lv_color_t c)
@@ -31,8 +31,8 @@ static void ring_set(lv_style_t *st, int32_t w, lv_color_t c)
 static void ring_values(void)
 {
     lv_color_t foreground = token_by_id(LUMIVV_FG);   /* the theme of the document being built */
-    ring_set(&s_ring, ring_px(s_ring_hold ? 1200 : 600), foreground);
-    ring_set(&s_ring_edit, ring_px(1200), foreground);
+    ring_set(&s_ring, ring_width(false), foreground);
+    ring_set(&s_ring_edit, ring_width(true), foreground);
 }
 
 /* Restyles every node wearing the ring: for a change after the build, not once per node. */
@@ -53,6 +53,24 @@ static lv_color_t ring_fill(lv_obj_t *node)
     return token_by_id(LUMIVV_BG);
 }
 
+/* Shrinks the caller's `box`, the ring's own, to the band's place. `paper` is const: copied, it cost the host build two saved registers on every DRAW_POST. */
+static void ring_band_in(lv_layer_t *layer, lv_area_t *box, int32_t radius, int32_t width, const lv_color_t paper)
+{
+    lv_draw_rect_dsc_t band;
+    lv_draw_rect_dsc_init(&band);
+    band.bg_opa = LV_OPA_TRANSP;
+    band.border_opa = LV_OPA_COVER;
+    band.border_color = paper;
+    band.border_width = width;
+    band.border_side = LV_BORDER_SIDE_FULL;
+    band.radius = radius >= LV_RADIUS_CIRCLE ? LV_RADIUS_CIRCLE : LV_MAX(radius - width, 0);
+    box->x1 += width;
+    box->y1 += width;
+    box->x2 -= width;
+    box->y2 -= width;
+    lv_draw_rect(layer, &band, box);
+}
+
 /* Draws inside the node's own box, so the state change dirties no more than the ring did.
  * @cost O(depth) per draw of a focused node; depth <= LUMILANG_MAX_DEPTH */
 static void ring_band_draw(lv_event_t *event)
@@ -62,22 +80,10 @@ static void ring_band_draw(lv_event_t *event)
     if (!lv_obj_has_state(node, LV_STATE_FOCUS_KEY) || width <= 0 || lv_obj_get_style_outline_opa(node, LV_PART_MAIN) == LV_OPA_TRANSP) return;
     lv_color_t paper = token_by_id(LUMIVV_BG);
     if (LV_ABS((int) lv_color_brightness(ring_fill(node)) - (int) lv_color_brightness(paper)) < RING_PAPER_GAP) return;
-    lv_draw_rect_dsc_t band;
-    lv_draw_rect_dsc_init(&band);
-    band.bg_opa = LV_OPA_TRANSP;
-    band.border_opa = LV_OPA_COVER;
-    band.border_color = paper;
-    band.border_width = width;
-    band.border_side = LV_BORDER_SIDE_FULL;
     int32_t radius = lv_obj_get_style_radius(node, LV_PART_MAIN);
-    band.radius = radius >= LV_RADIUS_CIRCLE ? LV_RADIUS_CIRCLE : LV_MAX(radius - width, 0);
     lv_area_t box;
     lv_obj_get_coords(node, &box);
-    box.x1 += width;
-    box.y1 += width;
-    box.x2 -= width;
-    box.y2 -= width;
-    lv_draw_rect(lv_event_get_layer(event), &band, &box);
+    ring_band_in(lv_event_get_layer(event), &box, radius, width, paper);
 }
 
 static void focus_ring(lv_obj_t *o)
@@ -94,15 +100,20 @@ static void focus_ring(lv_obj_t *o)
     if (lumilang_theme_cfg()->display == LUMILANG_DISPLAY_MONO) lv_obj_add_event_cb(o, ring_band_draw, LV_EVENT_DRAW_POST, NULL);
 }
 
+static bool hairline_wanted(int background_word)
+{
+    if (lumilang_theme_has_ladder()) return false;
+    if (background_word == LUMIVV_FREE || background_word == LUMIVV_HEX) return false;
+    return background_word != LUMIVV_BG;                  /* the page is not a card */
+}
+
 /* Depth is a tint, and a panel with no `surface-2` has none. The substitute is a
  * hairline, put on HERE because a document that had to know its panel would not
  * be a LumiLang document. Skipped if the document set a border. @req UI-11 */
 static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, lumiv_t st,
                                   lumiv_t when, int bg_vocab)
 {
-    if (lumilang_theme_has_ladder()) return;
-    if (bg_vocab == LUMIVV_FREE || bg_vocab == LUMIVV_HEX) return;
-    if (bg_vocab == LUMIVV_BG) return;                  /* the page is not a card */
+    if (!hairline_wanted(bg_vocab)) return;
     if (text_is(o)) return;   /* a label node is text, not a card */
     if (lumiv_ok(st) && lumiv_ok(patched_in(c, st, when, LUMIK_BORDER_WIDTH))) return;
 #if LUMILANG_FILL
@@ -152,15 +163,12 @@ static bool is_style_paint_key(int key)
     return key_in(STYLE_PAINT_ID, N_STYLE_PAINT, key) || key_in(STYLE_CTX_ID, N_STYLE_CTX, key);
 }
 
-/* A two-stop fill gradient, written as `bg_grad_color`/`bg_grad_dir` - style
- * values - rather than the `bg_grad` descriptor LVGL would have to own, which
- * is what holds the cost to two properties on the object. On a `bar` or
- * `slider` it paints the INDICATOR, the fill whose extent is the value; `background-color`
- * goes on painting the box behind it (SPEC.md section 5). @req UI-40 */
-static void apply_grad_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
+/* `*direction` is LV_GRAD_DIR_NONE, and `*to` unset, where the class states no ramp or the panel draws it flat. The handles are const: copied, they cost the host build two moves a class. */
+static void apply_gradient_read(ctx_t *c, const lumiv_t st, const lumiv_t when, lv_color_t *to, lv_grad_dir_t *direction)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
 {
-    lumiv_t v = patched_in(c, st, when, LUMIK_GRADIENT_TO);
-    if (!lumiv_ok(v)) return;
+    *direction = LV_GRAD_DIR_NONE;
+    lumiv_t stated = patched_in(c, st, when, LUMIK_GRADIENT_TO);
+    if (!lumiv_ok(stated)) return;
 
     /* A panel with only its inks (1-bit, fixed palette) has no value between them, so the ramp is a flat fill
      * there and SPEC.md section 10 requires that be named, not taken quietly.
@@ -172,11 +180,25 @@ static void apply_grad_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
         return;
     }
 
+    lumiv_t axis = patched_in(c, st, when, LUMIK_GRADIENT_DIRECTION);
+    *to = token_of(stated);
+    *direction = lumiv_ok(axis) && lumiv_vocab(axis) == LUMIVV_TO_BOTTOM ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR;
+}
+
+/* A two-stop fill gradient, written as `bg_grad_color`/`bg_grad_dir` - style
+ * values - rather than the `bg_grad` descriptor LVGL would have to own, which
+ * is what holds the cost to two properties on the object. On a `bar` or
+ * `slider` it paints the INDICATOR, the fill whose extent is the value; `background-color`
+ * goes on painting the box behind it (SPEC.md section 5). @req UI-40 */
+static void apply_grad_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
+{
+    lv_color_t to;
+    lv_grad_dir_t direction;
+    apply_gradient_read(c, st, when, &to, &direction);
+    if (direction == LV_GRAD_DIR_NONE) return;
     lv_style_selector_t part = bar_is(o) ? LV_PART_INDICATOR : LV_PART_MAIN;
-    lumiv_t ax = patched_in(c, st, when, LUMIK_GRADIENT_DIRECTION);
-    lv_obj_set_style_bg_grad_color(o, token_of(v), part);
-    lv_obj_set_style_bg_grad_dir(o, lumiv_ok(ax) && lumiv_vocab(ax) == LUMIVV_TO_BOTTOM
-                                    ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR, part);
+    lv_obj_set_style_bg_grad_color(o, to, part);
+    lv_obj_set_style_bg_grad_dir(o, direction, part);
 }
 
 /* Opacity is a percentage; clamped, since the cast to lv_opa_t would wrap. */
