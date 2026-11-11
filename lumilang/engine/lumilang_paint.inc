@@ -42,7 +42,6 @@ typedef struct {
 
 _Static_assert(LUMIK_FILL_BLUR == LUMIK_GRADIENT_SHAPE + 14, "a fill's first fifteen keys are in a row; fill-glow-at is read apart");
 
-#ifndef LUMILANG_LVGL_MOCK
 /* A colour LVGL draws from an RGB565 pixel. */
 static lv_color_t paint_color_of(uint16_t pixel)
 {
@@ -118,7 +117,6 @@ static void paint_frame_open(paint_frame_t *frame, paint_recipe_t *recipe, const
     if (lumilang_theme_inks_only()) recipe->flags |= PAINT_INKS;
     paint_frame_make(frame, recipe, stop, lv_color_to_u16(paint->ink), lv_area_get_width(box), lv_area_get_height(box));
 }
-#endif
 
 /* The row's coverage: LVGL's corner mask where the row crosses it, folded with fill-glow's alpha when the fill states
  * one, one array either way; `glow_coverage` NULL (no glow) costs nothing past the mask. On two inks a glow is the ink where
@@ -148,7 +146,6 @@ static bool paint_row_cover(const paint_frame_t *frame, const lv_area_t *box, ra
     return true;
 }
 
-#ifndef LUMILANG_LVGL_MOCK
 /* The opacity a row's cover is blended under: on two inks a glow's cover is already the ink or nothing under the opacity, and blending it again would be a grey. */
 /* @cost O(1) per node */
 static lv_opa_t paint_cover_opacity(const paint_recipe_t *recipe, const lv_opa_t *glow_coverage, lv_opa_t opacity)
@@ -191,21 +188,16 @@ static void paint_draw(lv_layer_t *layer, const paint_t *paint, const lv_area_t 
     }
     line_fill_clip_free(clip);
 }
-#endif
 
 /* The node's box painted; drawn before the node's border and children, so they lie over it. */
 /* @cost O(w x h) per draw; as paint_draw */
 static void paint_draw_callback(lv_event_t *event)
 {
-#ifndef LUMILANG_LVGL_MOCK
     const paint_t *paint = lv_event_get_user_data(event);
     lv_obj_t *widget = lv_event_get_target_obj(event);
     lv_area_t box;
     lv_obj_get_coords(widget, &box);
     paint_draw(lv_event_get_layer(event), paint, &box, lv_obj_get_style_radius(widget, LV_PART_MAIN));
-#else
-    (void) event;
-#endif
 }
 
 static paint_t *paint_of(lv_obj_t *widget) { return event_user_data(widget, paint_draw_callback); }
