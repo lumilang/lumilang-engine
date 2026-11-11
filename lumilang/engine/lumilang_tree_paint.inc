@@ -159,12 +159,12 @@ static void tree_box_paint(lv_draw_rect_dsc_t *paint, const tree_node_t *record,
 
 /* A record's own box, grown by its press look (transform_width/height: the fill grows, the children stay): its fill
  * from the paint kernel where a class states a fill key (paint_draw, as the object's DRAW_MAIN_BEGIN), then LVGL's
- * rectangle: its colour or ramp, and its border unless that comes after the children. A label has none; a bar and a
- * slider draw theirs as their track. */
+ * rectangle: its colour or ramp, and its border unless that comes after the children. A label's is its text object's
+ * box, its text inside the padding; a bar and a slider draw theirs as their track. */
 /* @cost O(w x h) per draw; as paint_draw, the fill's pixels in the band */
 static void tree_draw_fill(lv_layer_t *layer, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor)
 {
-    if (record->kind == TK_LABEL || record->kind == TK_SLIDER || record->kind == TK_BAR) return;
+    if (record->kind == TK_SLIDER || record->kind == TK_BAR) return;
     lv_area_t grown = *box;
     lv_area_increase(&grown, grow, grow);
 #if LUMILANG_FILL
