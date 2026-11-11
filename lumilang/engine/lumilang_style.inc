@@ -96,15 +96,20 @@ static void focus_ring(lv_obj_t *o)
     if (lumilang_theme_cfg()->display == LUMILANG_DISPLAY_MONO) lv_obj_add_event_cb(o, ring_band_draw, LV_EVENT_DRAW_POST, NULL);
 }
 
+static bool hairline_wanted(int background_word)
+{
+    if (lumilang_theme_has_ladder()) return false;
+    if (background_word == LUMIVV_FREE || background_word == LUMIVV_HEX) return false;
+    return background_word != LUMIVV_BG;                  /* the page is not a card */
+}
+
 /* Depth is a tint, and a panel with no `surface-2` has none. The substitute is a
  * hairline, put on HERE because a document that had to know its panel would not
  * be a LumiLang document. Skipped if the document set a border. @req UI-11 */
 static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, lumiv_t st,
                                   lumiv_t when, int bg_vocab)
 {
-    if (lumilang_theme_has_ladder()) return;
-    if (bg_vocab == LUMIVV_FREE || bg_vocab == LUMIVV_HEX) return;
-    if (bg_vocab == LUMIVV_BG) return;                  /* the page is not a card */
+    if (!hairline_wanted(bg_vocab)) return;
     if (text_is(o)) return;   /* a label node is text, not a card */
     if (lumiv_ok(st) && lumiv_ok(patched_in(c, st, when, LUMIK_BORDER_WIDTH))) return;
 #if LUMILANG_FILL
