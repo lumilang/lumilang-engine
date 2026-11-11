@@ -394,7 +394,7 @@ static lv_state_t tlook_lv_states(const tree_node_t *r)
     uint8_t own = r->state;
     bool pressed = false;
     for (const tree_node_t *q = r; q; q = q->parent == TREE_NONE ? NULL : &s_tree.n[q->parent]) {
-        if (!tree_takes_press(q)) continue;
+        if (!tree_answers(q)) continue;
         own |= q->state;
         pressed = (int) (q - s_tree.n) == s_tree.press;
         break;
@@ -563,7 +563,7 @@ static void tlook_own_tracks_make(ctx_t *c, tlook_t *l, tree_node_t *r, const ui
 static tree_node_t *tlook_control(tree_node_t *r)
 {
     for (; r; r = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent])
-        if (tree_takes_press(r)) return r;
+        if (tree_answers(r)) return r;
     return NULL;
 }
 
@@ -784,7 +784,7 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
 static bool tlook_pressed(const tree_node_t *r)
 {
     for (; r; r = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent])
-        if (tree_takes_press(r)) return (int) (r - s_tree.n) == s_tree.press;
+        if (tree_answers(r)) return (int) (r - s_tree.n) == s_tree.press;
     return false;
 }
 
@@ -1028,6 +1028,21 @@ static void tlook_own_resolve(tlook_t *l, look_node_t *n, bool turned, uint32_t 
     }
     for (uint8_t k = 0; k < n->n; k++) moving |= n->entry[k].holds && !n->entry[k].wants && !look_oneshot(&n->entry[k]);
     if (moving) tlook_move(l);
+}
+
+/* A record of a gate built again: the object path makes its object anew, with no transition in flight, so each native
+ * property that moves or waits stands at its look at once. */
+/* @cost O(tracks x (nodes x tracks + areas x areas)) per record; tracks <= TLP__N, as tlook_frame; bounded: the subtree walk runs on a text colour that moved */
+static void tlook_native_rest(const tree_node_t *r)
+{
+    tlook_t *l = r->look ? s_tree.look[r->look - 1] : NULL;
+    for (uint8_t i = 0; l && i < l->n_tracks; i++) {
+        tlook_track_t *t = &l->track[i];
+        if (!t->tween && !t->queued) continue;
+        if (t->queued) t->to = tlook_move_of(l, t)->next;
+        t->tween = t->queued = false;
+        tlook_frame(l, t, lv_tick_get());
+    }
 }
 
 /* As a state turns on a record whose colour looks hide its native recolour (tlook_filtered): the transition LVGL makes
