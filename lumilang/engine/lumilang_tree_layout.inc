@@ -184,8 +184,6 @@ static int32_t tree_bounded(const tree_node_t *r, bool horizontal, int32_t size)
     return tree_clamp(r->min_h, size, max);
 }
 
-static int32_t tree_measure(uint16_t at, bool horizontal, int32_t room);
-
 /* Whether a record hugs its content on an axis, hugs_axis() up the tree: a stated length never does, content does
  * unless it takes a share of a flow or a grid's cell, a percent, a fill, a share or a cell does when its parent does. */
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH, the record's ancestors */
@@ -373,6 +371,10 @@ static int32_t tree_tracks_span(const int32_t *size, int first, int span, int32_
 /* @cost O(tracks) per call; as tree_tracks_span */
 static int32_t tree_track_start(const int32_t *size, int index, int32_t gap) { return tree_tracks_span(size, 0, index, gap) + (index ? gap : 0); }
 
+/* tree_measure() measures its content and the content its children by it: they reach it by this pointer, set below it. */
+typedef int32_t (*tree_measure_function)(uint16_t at, bool horizontal, int32_t room);
+static const tree_measure_function s_tree_measure;
+
 /* A grid's rows: every shown child given its cell in turn by grid_place(), as the objects' build gives it; content
  * rows as high as their tallest child, FR rows sharing `room`. With `room` < 0 the grid is being measured: content
  * rows whatever it states, a percent child counting nothing. The row count. */
@@ -389,7 +391,7 @@ static int tree_grid_rows(uint16_t at, int32_t room, int32_t *height)
         if (!tree_shown(q)) continue;
         grid_place(&row, &column, tree_span(q, grid->columns), grid->columns, &placed_row, &placed_column);
         if (!content || placed_row >= LUMILANG_GRID_MAX_ROWS || (room < 0 && tree_flexible(q->h_spec))) continue;
-        height[placed_row] = LV_MAX(height[placed_row], tree_measure(k, false, LV_MAX(room, 0)));
+        height[placed_row] = LV_MAX(height[placed_row], s_tree_measure(k, false, LV_MAX(room, 0)));
     }
     int rows = tree_clamp(1, column ? row + 1 : row, LUMILANG_GRID_MAX_ROWS);
     if (!content) tree_equal_tracks(room, r->gap, rows, height);
@@ -412,7 +414,7 @@ static int32_t tree_grid_content(uint16_t at, bool horizontal)
     int32_t widest = 0;
     for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
         const tree_node_t *q = &s_tree.n[k];
-        if (tree_shown(q) && !tree_stretched(q, true) && !tree_flexible(q->w_spec)) widest = LV_MAX(widest, tree_measure(k, true, 0));
+        if (tree_shown(q) && !tree_stretched(q, true) && !tree_flexible(q->w_spec)) widest = LV_MAX(widest, s_tree_measure(k, true, 0));
     }
     return columns * widest + (columns - 1) * r->gap;
 }
@@ -443,7 +445,7 @@ static int32_t tree_child_along(uint16_t k, bool horizontal)
 {
     const tree_node_t *q = &s_tree.n[k];
     if (q->grow) return horizontal ? q->min_w : q->min_h;
-    return tree_flexible(horizontal ? q->w_spec : q->h_spec) ? 0 : tree_measure(k, horizontal, 0);
+    return tree_flexible(horizontal ? q->w_spec : q->h_spec) ? 0 : s_tree_measure(k, horizontal, 0);
 }
 
 /* A child's extent across a wrapping flow as its parent's content counts it (tree_counts()), with its margins: a
@@ -454,7 +456,7 @@ static bool tree_child_across(const tree_node_t *r, uint16_t k, bool horizontal,
     const tree_node_t *q = &s_tree.n[k];
     tree_counts_t counts = tree_counts(r, q, horizontal);
     if (counts == TREE_COUNTS_NOT) return false;
-    *extent = (counts == TREE_COUNTS_MINIMUM ? (horizontal ? q->min_w : q->min_h) : tree_measure(k, horizontal, 0)) + tree_margin_sum(q, horizontal);
+    *extent = (counts == TREE_COUNTS_MINIMUM ? (horizontal ? q->min_w : q->min_h) : s_tree_measure(k, horizontal, 0)) + tree_margin_sum(q, horizontal);
     return true;
 }
 
@@ -512,7 +514,7 @@ static int32_t tree_content(uint16_t at, bool horizontal)
         tree_counts_t counts = tree_counts(r, q, horizontal);
         if (counts == TREE_COUNTS_NOT) continue;
         int32_t size = tree_margin_sum(q, horizontal);
-        if (counts == TREE_COUNTS_MEASURE) size += tree_measure(k, horizontal, 0);
+        if (counts == TREE_COUNTS_MEASURE) size += s_tree_measure(k, horizontal, 0);
         else if (counts == TREE_COUNTS_CONTENT) size += tree_content(k, horizontal);
         else size += horizontal ? q->min_w : q->min_h;
         along += size;
@@ -548,6 +550,8 @@ static int32_t tree_measure(uint16_t at, bool horizontal, int32_t room)
     px = tree_bounded(r, horizontal, px);
     return tree_floored(r, horizontal) ? LV_MAX(px, tree_content(at, horizontal)) : px;
 }
+
+static const tree_measure_function s_tree_measure = tree_measure;
 
 /* A container's content box, measured once per layout. */
 typedef struct {

@@ -143,7 +143,7 @@ static void tree_group_invalidate_in(const shapes_t *group, const lv_area_t *are
         tree_area(r, &box);
         if (!tree_shown(r) || !lv_area_intersect(&cut, &cut, &box)) return;
     }
-    tree_copy_touch((uint16_t) (tree_host_record(group) - s_tree.n));   /* compose: the copies holding the group are stale */
+    s_tree_compose.copy_touch((uint16_t) (tree_host_record(group) - s_tree.n));   /* compose: the copies holding the group are stale */
     if (s_tree_kinds.framing) tree_inv(&cut);
     else cache_hear_repaint(s_tree.root, &cut), lv_inv_area(NULL, &cut);   /* compose: heard, as tree_inv() has it */
 }
@@ -245,7 +245,13 @@ static void tree_group_patch(uint16_t at, lumiv_t state)
 /* An ease slot's frame: the hosted groups it feeds read again at the next refresh, as ease_feed() has a group's patch
  * entry do. */
 /* @cost O(trees x hosts x binds) per frame; binds <= 8, as group_feeds */
-static void tree_kinds_eased(uint16_t binding, uint16_t scope);
+/* @cost O(hosts x binds) per frame; as tree_eased, one tree */
+static void tree_kinds_eased(uint16_t binding, uint16_t scope)
+{
+    for (uint16_t i = 0; i < s_tree_kinds.count; i++)
+        if (s_tree_kinds.host[i].kind == TK_SHAPES && group_feeds(s_tree_kinds.host[i].group, binding, scope)) shapes_pend(s_tree_kinds.host[i].group);
+}
+
 /* @cost O(trees x hosts x binds) per frame; binds <= 8, as tree_kinds_eased for each tree */
 static void tree_eased(uint16_t binding, uint16_t scope)
 {
@@ -255,13 +261,6 @@ static void tree_eased(uint16_t binding, uint16_t scope)
         tree_kinds_eased(binding, scope);
         tree_leave(was);
     }
-}
-
-/* @cost O(hosts x binds) per frame; as tree_eased, one tree */
-static void tree_kinds_eased(uint16_t binding, uint16_t scope)
-{
-    for (uint16_t i = 0; i < s_tree_kinds.count; i++)
-        if (s_tree_kinds.host[i].kind == TK_SHAPES && group_feeds(s_tree_kinds.host[i].group, binding, scope)) shapes_pend(s_tree_kinds.host[i].group);
 }
 
 /* Before a refresh collects its areas: the groups `tick` or an ease moved this frame read again. LVGL's refresh does
@@ -276,20 +275,6 @@ static void tree_kinds_frame(void)
 }
 
 /* ---------------------------------------------------------------------------------------------------- instances -- */
-
-/* An instance is its definition's root read in the instance's scope, as build_instance() has it, and that root may be
- * an instance again; any other node is itself. A record keeps the node and the scope it was read in, so every later
- * read of it (a patch, a look, a tap's `set`) is in that scope. */
-/* @cost O(depth x scopes) per node; depth <= LUMILANG_MAX_DEPTH, scopes <= 2047 (lumis_find searches linearly) */
-static lumiv_t tree_instance(const ctx_t *c, lumiv_t node)
-{
-    for (int depth = 0; depth < LUMILANG_MAX_DEPTH; depth++) {
-        lumiv_t root = instance_root_of(c, node);
-        if (!lumiv_ok(root)) return node;
-        node = root;
-    }
-    return node;
-}
 
 /* ------------------------------------------------------------------------------------------------- bound values -- */
 
@@ -373,10 +358,6 @@ static bool tree_reading_build(ctx_t *c, uint16_t at, lumiv_t node)
 
 /* A kind's default sizes where none is stated: a group stretches across its parent's flow as a box does, a bar is
  * 14 px high (kind_size_default()). */
-static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node);
-static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node);
-static bool tree_arc_build(ctx_t *c, uint16_t at, lumiv_t node);
-static void tree_arc_patch(ctx_t *c, uint16_t at, lumiv_t node);
 #define TK_SHAPE_KIND(kind) ((kind) == TK_LINE || (kind) == TK_POLYGON)   /* shapes: the kinds lumilang_tree_shapes.inc hosts */
 
 static void tree_kind_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
@@ -386,6 +367,109 @@ static void tree_kind_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
     if (r->kind == TK_BAR && r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(14);
     if (TK_SHAPE_KIND(r->kind) && !lumiv_ok(P(c, node, LUMIK_WIDTH))) r->w_spec = (int16_t) LUMILANG_PX(24);   /* shapes: kind_size_default()'s side */
     if (TK_SHAPE_KIND(r->kind) && !lumiv_ok(P(c, node, LUMIK_HEIGHT))) r->h_spec = (int16_t) LUMILANG_PX(24);
+}
+
+/* The node's classes laid over its line in apply_styles()' order, the node's own `style` last: stroke colour and
+ * width, a polygon's fill (apply_line_style_ld(), which the object path's classes go through). True when a colour or
+ * the width moved. */
+/* @cost O(classes) per call; classes <= 8 (LUMILANG_NODE_CLASSES), as apply_line_style_ld */
+static bool tree_line_style(ctx_t *c, line_draw_t *line, lumiv_t node)
+{
+    lv_color_t color = line->color, fill = line->fill_color;
+    int32_t width = line->width;
+    line_style_classes(c, line, node);
+    return !lv_color_eq(color, line->color) || !lv_color_eq(fill, line->fill_color) || width != line->width;
+}
+
+/* Whether a state change moves record `at`'s line: a point expression naming a state key (one naming `tick` runs
+ * itself), a `rotate` or a needle's `value` bound to the state, as the object path's patch entries for them. */
+/* @cost O(ptx x xnames) per build; ptx <= 64, xnames <= 8, as line_pt_expr_names */
+static bool tree_line_dynamic(ctx_t *c, const line_draw_t *line, lumiv_t node)
+{
+    unsigned names = 0;
+    for (uint8_t run = 0; run < line->n_pt_expr; run++) names |= line_pt_expr_names(&line->pt_expr[run].compile->e);
+    if ((names & PT_NAMES_STATE) && !line->pt_expr_tick) return true;
+    if (state_binding(P(c, node, LUMIK_ROTATE))) return true;
+    return line->has_needle && state_binding(lumiv_get(P(c, node, LUMIK_NEEDLE), LUMIK_VALUE));
+}
+
+/* Record `at`'s line, built as build() builds one on an object: allocated for the node's points, its shape read
+ * (points, a turn, a needle or ticks), its classes laid over it. False: no room to keep it, or a shape this file
+ * does not host (a `route` finds its ends among objects, a `motion` flow and a `poc-trend` feed their line through
+ * the object's patch entries); the document is then drawn by objects. */
+/* @cost O(pts x (count x instr + xnames x names) + classes) per build; as build_line_shape_in and tree_line_style */
+static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node)
+{
+    if (lumiv_ok(P(c, node, LUMIK_ROUTE)) || lumiv_ok(P(c, node, LUMIK_MOTION)) || lumiv_ok(P(c, node, LUMIK_POC_TREND))) return false;
+    if (s_tree_trial) return true;   /* a trial hosts nothing: the line refuses no document past here */
+    bool closed = s_tree.n[at].kind == TK_POLYGON;
+    line_draw_t *line = line_draw_alloc(c, node, NULL, closed);
+    if (!line || !tree_host_add(at, s_tree.n[at].kind, line)) {
+        line_draw_free(line);
+        tree_refused("memory");
+        return false;
+    }
+    build_line_shape_in(c, NULL, node, closed, line);
+    tree_line_style(c, line, node);
+    s_tree.n[at].color = s_box.theme_text;   /* what a line's object carries, for the dump: the theme's text colour, not the parent's */
+    s_tree.n[at].state |= TST_OWN_COLOR;
+    if (tree_line_dynamic(c, line, node)) s_tree.n[at].flags |= TF_DYN;
+    return true;
+}
+
+/* One class's arc keys onto a record's ring, as apply_arc_style() lays them on an arc object through its setters: the
+ * stroke's width, the knob, the sweep (`from` equal to `to` is the whole ring, turned to where it starts) and the mode. */
+static void tree_arc_class(ctx_t *c, arc_shape_t *arc, lumiv_t style, lumiv_t when)
+{
+    lumiv_t value, from = patched_in(c, style, when, LUMIK_FROM), to = patched_in(c, style, when, LUMIK_TO);
+    if (lumiv_ok(value = patched_in(c, style, when, LUMIK_ARC_WIDTH))) arc->width = (int16_t) LV_CLAMP(0, length_of(c, value, LUMIK_ARC_WIDTH, "style", 0), INT16_MAX);
+    if (lumiv_ok(value = patched_in(c, style, when, LUMIK_ARC_KNOB))) arc->knob = lumiv_is_true(value);
+    if (lumiv_ok(from) || lumiv_ok(to)) {
+        int start = lumiv_is_num(from) ? lumiv_int(from, 0) : (int) arc->start, end = lumiv_is_num(to) ? lumiv_int(to, 0) : (int) arc->end;
+        bool whole = start == end;
+        arc->start = (int16_t) arc_angle_norm(whole ? 0 : start);
+        arc->end = (int16_t) arc_angle_norm(whole ? 360 : end);
+        if (whole) arc->rotation = (int16_t) (((start % 360) + 360) % 360);
+    }
+    if (lumiv_ok(value = patched_in(c, style, when, LUMIK_ARC_MODE))) {
+        int mode = lumiv_vocab(value);
+        arc->mode = (uint8_t) (mode == LUMIVV_REVERSE ? ARC_REVERSE : mode == LUMIVV_SYMMETRICAL ? ARC_SYMMETRICAL : ARC_NORMAL);
+        arc->value = LV_CLAMP(arc->min, arc->value, arc->max);
+    }
+}
+
+/* The node's classes laid over its ring in apply_styles()' order and its colours read as apply_paint_in() leaves them:
+ * the last class stating `track-color` and `arc-color`, else the kind's defaults (apply_kind_part_styles()). True when
+ * the ring or a colour moved. */
+/* @cost O(classes) per call; classes <= 8 (LUMILANG_NODE_CLASSES), as tree_key */
+static bool tree_arc_style(ctx_t *c, tree_arc_t *arc, lumiv_t node)
+{
+    tree_arc_t was = *arc;
+    lumiv_t track = tree_key(c, node, LUMIK_TRACK_COLOR), sweep = tree_key(c, node, LUMIK_ARC_COLOR);
+    arc->track = lumiv_ok(track) ? token_of(track) : token_by_id(LUMIVV_SURFACE_3);
+    arc->sweep = lumiv_ok(sweep) ? token_of(sweep) : token_by_id(LUMIVV_ACCENT);
+    for (int class_index = 0; class_index < c->n_cls; class_index++) {   /* resolved by tree_key */
+        lumiv_t style = cls_node(c, class_index);
+        tree_arc_class(c, &arc->shape, style, lumiv_get(style, LUMIK_WHEN));
+    }
+    return memcmp(&was, arc, sizeof was) != 0;
+}
+
+/* Record `at`'s ring, kept beside its reading: lv_arc's defaults, its classes over them. False: no room to keep it. */
+/* @cost O(classes + reasons x len) per build; as tree_arc_style and tree_refused */
+static bool tree_arc_build(ctx_t *c, uint16_t at, lumiv_t node)
+{
+    if (s_tree_trial) return true;   /* a trial hosts nothing: its reading has been asked */
+    tree_arc_t *arc = lumilang_calloc(1, sizeof *arc);
+    if (!arc || !tree_host_add(at, TK_ARC, arc)) {
+        free(arc);
+        tree_refused("memory");
+        return false;
+    }
+    arc_shape_init(&arc->shape);
+    arc->unset = !lumiv_ok(tree_reading_source(c, &s_tree.n[at], node, NULL));
+    tree_arc_style(c, arc, node);
+    return true;
 }
 
 /* What record `at`'s kind keeps beside it: a group, hosted; a bar's or a slider's value and range. False: the
@@ -399,6 +483,55 @@ static bool tree_kind_build(ctx_t *c, uint16_t at, lumiv_t node)
     if (TK_SHAPE_KIND(kind)) return tree_line_build(c, at, node);   /* shapes */
     if (kind == TK_ARC) return tree_reading_build(c, at, node) && tree_arc_build(c, at, node);   /* shapes: its value as a bar's, its ring */
     return true;
+}
+
+/* @cost O(hosts) per call; as tree_host_of; bounded: a binary search, log hosts steps */
+static line_draw_t *tree_line_of(uint16_t record)
+{
+    return TK_SHAPE_KIND(s_tree.n[record].kind) ? tree_host_of(record) : NULL;
+}
+
+/* How far record `at`'s shape paints past its box: a line's stroke caps and a turn's reach (line_ext_draw()), an
+ * arc's knob edge blend (its REFR_EXT_DRAW_SIZE answer, 2 px less its padding); 0 for another kind. */
+/* @cost O(trees x hosts) per call; as tree_line_of and line_ext_draw */
+static int32_t tree_shape_reach(uint16_t at)
+{
+    const tree_node_t *r = &s_tree.n[at];
+    if (r->kind == TK_ARC) return LV_MAX(2 - LV_MAX(LV_MAX(r->pad[0], r->pad[1]), LV_MAX(r->pad[2], r->pad[3])), 0);
+    const line_draw_t *line = tree_line_of(at);
+    return line ? line_ext_draw(line) : 0;
+}
+
+/* A state change at record `at`: its classes laid over its ring again (a picked class); what moved repaints. */
+/* @cost O(hosts + classes + areas x areas) per patch; as tree_host_of, tree_arc_style and tree_invalidate */
+static void tree_arc_patch(ctx_t *c, uint16_t at, lumiv_t node)
+{
+    tree_arc_t *arc = tree_host_of(at);
+    if (arc && tree_arc_style(c, arc, node)) tree_invalidate(&s_tree.n[at], tree_shape_reach(at));
+}
+
+/* A state change at record `at`: its classes laid over its line again (a picked class), its state-bound points,
+ * turn and needle read again, each through the object path's own patch code; what moved repaints. */
+/* @cost O(classes + ptx x instr + texts) per patch; as tree_line_style, line_points_patch, rotate_value and line_needle_set */
+static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node)
+{
+    line_draw_t *line = tree_line_of(at);
+    if (!line) return;
+    int moved = 0;
+    if (tree_line_style(c, line, node)) tree_invalidate(&s_tree.n[at], line_ext_draw(line));
+    if (line->pt_expr && !line->pt_expr_tick) line_points_patch(line, c, &moved);
+    lumiv_t turn = P(c, node, LUMIK_ROTATE);
+    if (lumiv_ok(turn) && state_binding(turn)) {
+        repeat_scope_t scope = line_scope_enter(line, c);
+        float degrees = (float) rotate_value(c, turn, c->repeat_i, c->repeat_total, NULL);
+        repeat_scope_swap(c, &scope);
+        line_rotate_set(line, degrees, &moved);
+    }
+    lumiv_t reading = line->has_needle ? lumiv_get(P(c, node, LUMIK_NEEDLE), LUMIK_VALUE) : lumiv_none();
+    if (state_binding(reading)) {
+        bound_range_t range = bound_range_of(reading);
+        line_needle_set(line, bound_reading(bound(c, reading), range, range.min));
+    }
 }
 
 /* A state change at record `at`: its group reads its bindings, its bar or slider its value on its own grid; a value

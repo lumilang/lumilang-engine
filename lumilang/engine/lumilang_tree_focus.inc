@@ -75,7 +75,7 @@ static bool tree_focus_stop_node(ctx_t *c, const tree_node_t *r)
     if (r->flags & (TF_TAP | TF_HOLD)) return true;
     if (r->kind != TK_SLIDER) return false;
     lumiv_t node = lumiv_at_scope(c->doc, r->node, r->scope);
-    c->fs = LUMIS_INDEX(r->scope);
+    scope_read_in(c, r->scope);
     c->cls_valid = false;
     if (lumiv_ok(lumiv_get(P(c, node, LUMIK_ON), LUMIK_CHANGE))) return true;
     return !lumiv_ok(P(c, node, LUMIK_VALUE)) && lumiv_ok(lumiv_get(node, LUMIK_BIND));

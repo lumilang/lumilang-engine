@@ -151,6 +151,28 @@ static int s_screen_builds;   /* test-only: lumilang_builds_debug() */
 #if LUMILANG_RECORDS
 #include "lumilang_tree.inc"
 #include "lumilang_focus.inc"   /* after the records: a stop is an object or a record */
+/* What the lower parts ask of the tree parts (@req CI-31). */
+static const line_hooks_t s_line_hooks = { .box = tree_line_box, .touch = tree_line_touch };
+static const group_hooks_t s_group_hooks = {
+    .coords = tree_group_coords, .invalidate = tree_group_invalidate, .font = tree_group_font, .color = tree_group_color,
+#if LUMILANG_CACHE_PART
+    .base = tree_group_base, .name = tree_group_name,
+#endif
+};
+static const tree_compose_hooks_t s_tree_compose = {
+    .copy_shown = tree_copy_shown, .copy_touch = tree_copy_touch, .clip_of = tree_clip_of,
+    .shadow_reach = tree_shadow_reach, .shadow_draw = tree_shadow_draw,
+};
+static const tree_looks_hooks_t s_tree_looks = {
+    .relayout = tree_relayout, .timer_run = tree_timer_run,
+#if LUMILANG_TREE_REFR
+    .refr_whole_screen = tree_refr_whole_screen,
+#endif
+};
+static const drag_hooks_t s_drag_hooks = {
+    .hosts = tree_drag_hosts, .on_tap = tree_drag_on_tap, .across = tree_drag_across, .state = tree_drag_state,
+    .area = tree_drag_area, .shift = tree_drag_shift, .point_at = tree_drag_point_at,
+};
 #endif
 
 

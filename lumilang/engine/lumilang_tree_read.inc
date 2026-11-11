@@ -6,8 +6,6 @@
 
 /* ------------------------------------------------------------------------------------------------- reading a node -- */
 
-static bool tlook_swap_text(ctx_t *c, tree_node_t *r, lumiv_t txt, const char *shown);
-
 /* What a state change may move: a record's text, its paint (a picked class), a slider's value, its states. */
 /* @cost O(program + len + nodes x areas x areas) per read; len <= LUMILANG_TEXT_MAX, as tlook_swap_text */
 static bool tree_text(ctx_t *c, tree_node_t *r, lumiv_t node)
@@ -31,24 +29,6 @@ static bool tree_text(ctx_t *c, tree_node_t *r, lumiv_t node)
     return true;
 }
 
-static void tlook_rebase(tree_node_t *r);
-static void tree_invalidate(const tree_node_t *r, int32_t grow);
-
-/* A text colour down the records that state none of their own (an image keeps its tint); each repainted. */
-/* @cost O(nodes x tracks) per call; nodes = the record's subtree, tracks <= TLP__N; bounded: tree_invalidate reads one record's look block */
-static void tree_tint_below(const tree_node_t *r, lv_color_t color, bool repaint)
-{
-    for (uint16_t child = r->first; child != TREE_NONE; child = s_tree.n[child].next) {
-        tree_node_t *record = &s_tree.n[child];
-        if ((record->state & TST_OWN_COLOR) || record->kind == TK_IMAGE || lv_color_eq(record->color, color)) continue;
-        record->color = color;
-        if (repaint && (record->kind == TK_LABEL || record->kind == TK_BUTTON)) tree_invalidate(record, 0);
-        tree_tint_below(record, color, repaint);
-    }
-}
-
-/* @cost O(nodes x tracks) per call; as tree_tint_below, each text it reaches repainted */
-static void tree_tint_children(const tree_node_t *r, lv_color_t color) { tree_tint_below(r, color, true); }
 /* refresh: a record's paint against what it showed; a held look laid back over a patched base shows what it showed. */
 static bool tree_paint_differs(const tree_node_t *r, lv_color_t bg, lv_color_t color, lv_opa_t bg_opa, uint16_t font, int16_t radius)
 {

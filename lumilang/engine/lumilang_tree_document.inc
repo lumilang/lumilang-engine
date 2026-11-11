@@ -219,6 +219,7 @@ static void tree_patch_one(lumiv_t state)
         else if (!tree_patch_unbuilt(c, at, node, now, &relayout)) s_bound_refused = true;
         repeat_scope_swap(c, &frame);
     }
+    tlook_test_arm();   /* looks: the host's test hook, once the first build has its states */
     tlook_states(now);
     tree_looks_snap(looks);   /* what a first show added is new to the glass */
     if (relayout) tree_relayout();

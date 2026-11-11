@@ -1230,6 +1230,11 @@ static const char *lumis_document_id(lumiv_t node, unsigned *len)
     return LUMIS_INDEX(node.s) ? NULL : lumiv_span(lumiv_get(node, LUMIK_ID), len);
 }
 
+#if LUMILANG_RECORDS
+/* A node's own `id` as written, in any scope: what the records' refusal table asks to find a route's ends. */
+static lumiv_t node_id_written(lumiv_t node) { return lumiv_get(node, LUMIK_ID); }
+#endif
+
 /* ------------------------------------------------------------------ a value read in its scope; what it feeds is lumilang_value_use.inc's */
 
 /* A repeat entry's number in instance `repeat_i`: its sweep when it eases. @req UI-49 @req UI-51 */

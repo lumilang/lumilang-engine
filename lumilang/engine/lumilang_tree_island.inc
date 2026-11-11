@@ -7,8 +7,6 @@
 
 /* ---------------------------------------------------------------------------------------------------- instances -- */
 
-static void tree_root_cb(lv_event_t *e);
-
 /* A tree with no records yet, on the list; no clock until a look moves (tree_timer_run), no area list until an area
  * is kept, no fade slots until a text fades. NULL: no memory. */
 static tree_t *tree_new(const luminode_doc_t *doc, lv_obj_t *root)
@@ -24,12 +22,14 @@ static tree_t *tree_new(const luminode_doc_t *doc, lv_obj_t *root)
     return tree;
 }
 
+static const lv_event_cb_t s_tree_root_hook;   /* tree_root_cb(), set below it: it calls tree_drop(), which takes it off */
+
 /* The callbacks a tree hung on its screen taken off, and with `own` those on its object, which lives on without its
  * records; an object being deleted drops its own. */
 /* @cost O(events) per unhook; events = the object's and its screen's callbacks */
 static void tree_unhook(tree_t *tree, bool own)
 {
-    lv_event_cb_t hook = tree_root_cb;
+    lv_event_cb_t hook = s_tree_root_hook;
     while (own && lv_obj_remove_event_cb_with_user_data(tree->root, hook, tree)) {}
 #ifndef LUMILANG_LVGL_MOCK
     lv_obj_t *screen = lv_obj_get_screen(tree->root);
@@ -156,6 +156,7 @@ static void tree_settle(ctx_t *c)
     uint32_t now = lv_tick_get();
     for (uint16_t at = 0; at < s_tree.count; at++)
         if (s_tree.n[at].look) tlook_binds(c, &s_tree.n[at], now);
+    tlook_test_arm();   /* looks: the host's test hook, once the first build has its states */
     tlook_states(now);
     tree_looks_snap(0);
     tree_focus_stops(c, 0);   /* focus: which records the keys stop on */
@@ -191,6 +192,8 @@ static void tree_root_cb(lv_event_t *e)
     }
     tree_leave(was);
 }
+
+static const lv_event_cb_t s_tree_root_hook = tree_root_cb;
 
 /* The entered tree hung on its one object; shown already, it takes the refresh, else when its screen loads. */
 /* @cost O(trees x areas) per build; as tree_refr_take */

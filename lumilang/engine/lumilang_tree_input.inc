@@ -1,14 +1,10 @@
 /* POC, not for merge. The record path, input: from the one object's press events, the press's target
  * (lumilang_tree_input_zone.inc), a drag on a record or a bound slider (lumilang_tree_input_drag.inc), scroll
  * (lumilang_tree_input_scroll.inc), tap and hold.
- * Included by lumilang_tree.inc. */
+ * Included by lumilang_tree.inc after them. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
-
-#include "lumilang_tree_input_zone.inc"
-#include "lumilang_tree_input_drag.inc"
-#include "lumilang_tree_input_scroll.inc"
 
 /* -------------------------------------------------------------------------------------------------------- input -- */
 
