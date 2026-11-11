@@ -31,6 +31,10 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
  * first show was turned back (a limit, a layout the records do not lay out); shown again, the patch fails at once. */
 #define TREE_UNBUILT 0x4000u
 #define TREE_SHOW_REFUSED 0x2000u
+/* motion: on tree_node_t.bound too: a flow started while the record's subtree was built. The object path never parks
+ * such a part when its own `hidden` hides it (gate_park(): PARK_OK needs a build that started no animation): it is torn
+ * down and built again at its next show, so its flows stop and start over (tree_flows_gate()). */
+#define TREE_RUNS 0x1000u
 /* On tree_node_t.press_kind, above the TIN_* bits: the record stands for a node whose `type` no kind answers to, the
  * red 24 px card build_placeholder() makes: it reads its node's `hidden` and nothing else, has no children, and takes
  * a press that lands on it without answering, as LVGL's default object does. */
@@ -69,7 +73,7 @@ typedef struct {
     /* paint: */
     uint16_t paint;                    /* 1 + the record's paint block (a border's colour, a ramp, a fill); 0 none */
     /* values: */
-    uint16_t bound;                    /* the TREE_BOUND rows the state moves on it, one bit each; TREE_BOUND_HELD, TREE_UNBUILT, TREE_SHOW_REFUSED */
+    uint16_t bound;                    /* the TREE_BOUND rows the state moves on it, one bit each; TREE_BOUND_HELD, TREE_UNBUILT, TREE_SHOW_REFUSED, TREE_RUNS */
 } tree_node_t;
 
 #define TREE_KINDS_TYPES

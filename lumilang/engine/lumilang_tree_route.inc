@@ -84,11 +84,8 @@ static lv_obj_t *tree_route_screen(const line_draw_t *line)
 }
 
 /* lv_obj_invalidate() of the line once its points were taken again: its record's box with the stroke's reach. */
-/* @cost O(trees x hosts + areas x areas) per call; as tree_enter_of_host and tree_invalidate */
+/* @cost O(trees x hosts + depth + areas x areas) per call; as tree_line_repaint */
 static void tree_route_repaint(const line_draw_t *line)
 {
-    tree_t *was = tree_enter_of_host(line);
-    const tree_node_t *record = tree_host_record(line);
-    if (record) tree_invalidate(record, line_ext_draw(line));
-    tree_leave(was);
+    tree_line_repaint(line, NULL);
 }

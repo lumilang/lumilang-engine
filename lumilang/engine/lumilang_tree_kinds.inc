@@ -408,15 +408,13 @@ static int32_t tree_route_gap(ctx_t *c, uint16_t at)
     return lumiv_ok(stated) ? length_of(c, stated, LUMIK_ROUTE_GAP, "style", outer) : outer;
 }
 
-/* Record `at`'s line, built as build() builds one on an object: allocated for the node's points, its shape read
- * (points, a turn, a needle, ticks or a route), its classes laid over it. A routed line keeps its own id for
- * lumilang_route.inc's table and reads the gap its classes above state. False: no room to keep it, or a shape this file
- * does not host (a `motion` flow and a `poc-trend` feed their line through the object's patch entries); the document
- * is then refused. */
-/* @cost O(pts x (count x instr + xnames x names) + classes + depth x classes) per build; as build_line_shape_in, tree_line_style and tree_route_gap */
+/* Record `at`'s line, built as build() builds one on an object: its shape read (points, a turn, a needle, ticks or a
+ * route), its classes laid over it. A routed line keeps its own id and the gap its classes above state; a `motion`
+ * flow runs as apply_flow() starts an object's. False: no room, or a `poc-trend`: the document is refused. */
+/* @cost O(pts x (count x instr + xnames x names) + classes + depth x classes) per build; as build_line_shape_in, tree_line_style and tree_route_gap; depth <= LUMILANG_MAX_DEPTH, the parts above a flow that runs */
 static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
-    if (lumiv_ok(P(c, node, LUMIK_MOTION)) || lumiv_ok(P(c, node, LUMIK_POC_TREND))) return false;
+    if (lumiv_ok(P(c, node, LUMIK_POC_TREND))) return false;
     if (s_tree_trial) return true;   /* a trial hosts nothing: the line refuses no document past here */
     bool closed = s_tree.n[at].kind == TK_POLYGON;
     line_draw_t *line = line_draw_alloc(c, node, NULL, closed);
@@ -434,6 +432,11 @@ static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node)
     }
     build_line_shape_in(c, NULL, node, closed, line);
     c->route_gap = gap_outer;
+    lumiv_t motion = P(c, node, LUMIK_MOTION);
+    if (lumiv_is_obj(motion)) apply_flow(c, NULL, line, motion, lumilang_theme_cfg()->display);   /* motion: the cover took a flow alone (TV_FLOW) */
+    for (uint16_t up = at; line->flow_active && line->x->flow_loop_ms && up != TREE_NONE; up = s_tree.n[up].parent)
+        s_tree.n[up].bound |= TREE_RUNS;   /* an animation started under each part above: none of them is parked */
+    if (state_binding(lumiv_get(motion, LUMIK_VALUE))) s_tree.n[at].flags |= TF_DYN;
     tree_line_style(c, line, node);
     s_tree.n[at].color = s_box.theme_text;   /* what a line's object carries, for the dump: the theme's text colour, not the parent's */
     s_tree.n[at].state |= TST_OWN_COLOR;
@@ -551,6 +554,11 @@ static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node, bool classes)
         float degrees = (float) rotate_value(c, turn, c->repeat_i, c->repeat_total, NULL);
         repeat_scope_swap(c, &scope);
         line_rotate_set(line, degrees, &moved);
+    }
+    lumiv_t magnitude = line->flow_active ? lumiv_get(P(c, node, LUMIK_MOTION), LUMIK_VALUE) : lumiv_none();
+    if (state_binding(magnitude)) {   /* motion: the loop retuned, as patch_line_flow() */
+        bound_range_t range = bound_range_of(magnitude);
+        line_flow_run(line, line_flow_loop_for(line, bound_reading(bound(c, magnitude), range, range.min)));
     }
     lumiv_t reading = line->has_needle ? lumiv_get(P(c, node, LUMIK_NEEDLE), LUMIK_VALUE) : lumiv_none();
     if (state_binding(reading)) {

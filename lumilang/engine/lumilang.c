@@ -153,6 +153,7 @@ static int s_screen_builds;   /* test-only: lumilang_builds_debug() */
 #include "lumilang_focus.inc"   /* after the records: a stop is an object or a record */
 /* What the lower parts ask of the tree parts (@req CI-31). */
 static const line_hooks_t s_line_hooks = { .box = tree_line_box, .touch = tree_line_touch };
+static const flow_hooks_t s_flow_hooks = { .box = tree_line_box, .repaint = tree_line_repaint };
 static const route_hooks_t s_route_hooks = { .find = tree_route_find, .box = tree_route_box, .id = tree_route_id, .screen = tree_route_screen,
                                              .repaint = tree_route_repaint };
 static const group_hooks_t s_group_hooks = {

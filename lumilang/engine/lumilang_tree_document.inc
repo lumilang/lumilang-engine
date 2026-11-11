@@ -319,12 +319,13 @@ static bool tree_gate_record(ctx_t *c, uint16_t at, bool *relayout)
 static bool tree_gate_flip(ctx_t *c, uint16_t at, bool *relayout)
 {
     uint16_t scope = c->fs, gate = c->in_repeat ? TREE_NONE : tree_gate_of(c, at), end = tree_past(gate);
-    bool read = gate != TREE_NONE;
+    bool read = gate != TREE_NONE && !tree_route_up();   /* motion: with a route up gate_flip() refuses, and the screen is built again */
     for (uint16_t under = gate; read && under != end; under = tree_after(under)) {
         tlook_native_rest(&s_tree.n[under]);   /* looks: an object made anew has no native move in flight */
         if (tree_built(&s_tree.n[under]) && (s_tree.n[under].picks & 1)) read = tree_gate_record(c, under, relayout);
     }
     if (read) s_tree_gate_done = gate;
+    if (read) tree_flows_built(gate);   /* motion: the lines of a gate built again start their flows over */
 #if LUMILANG_TEST_COUNTERS
     if (!read && getenv("TREE_TRACE")) fprintf(stderr, "@@TPICK rec %u gate %u: built again\n", at, gate);
 #endif
@@ -362,6 +363,7 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
     if (tree_hidden(c, r, node)) {
         *relayout = true;
         s_bound_refused |= tree_route_up();   /* motion: with a route up a part that hides or shows builds the document again, as gate_flip() and gate_park() have it */
+        tree_flows_gate(at);   /* motion: a part whose build started a flow is not parked: its flows stop, and start over as it shows */
     }
     if (r->press_kind & TREE_PLACEHOLDER) {   /* kinds: a placeholder reads its `hidden` and nothing else */
         if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_invalidate(r, 0);

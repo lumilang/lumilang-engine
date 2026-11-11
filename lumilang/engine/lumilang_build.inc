@@ -500,7 +500,11 @@ static void apply_flow(ctx_t *c, lv_obj_t *o, line_draw_t *ld, lumiv_t mo, lumil
     c->rep->motion_declared++;
     if (!lumilang_motion_draws(disp, "flow")) return;
     line_flow_init(ld, (uint8_t) cnt, range, reading);
+#if LUMILANG_RECORDS
+    if (o && state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_FLOW, reading);   /* no object: a record's line, which its tree patches */
+#else
     if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_FLOW, reading);
+#endif
 }
 
 /* `motion: none` opts a value out; any other kind is ambient - drawn only
