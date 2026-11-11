@@ -132,6 +132,16 @@ static void tree_dump_placeholder(const tree_node_t *r, lumilang_dump_record_t *
     row->scroll_max = over;
 }
 
+/* A node's `note` for its dump row, read off the node as apply_note() reads it; NULL for none or an empty one. */
+/* @cost O(1) per row; bounded: a scoped name, as apply_note */
+static const char *tree_dump_note(ctx_t *c, lumiv_t node)
+{
+    lumiv_t note = lumiv_get(node, LUMIK_NOTE);
+    unsigned length = 0;
+    if (lumiv_is_str(note)) lumiv_span(note, &length);
+    return length ? name_of(c, note) : NULL;
+}
+
 /* Record `at`'s own fields of its dump row: its kind, name, text, paint and states. */
 /* @cost O(nodes x depth + classes + children) per row; as tree_dump_rows, the id's read and tree_dump_text */
 static void tree_dump_fields(int at, lumilang_dump_record_t *row)
@@ -175,6 +185,7 @@ static void tree_dump_fields(int at, lumilang_dump_record_t *row)
     row->edited = (r->state & TST_EDITED) != 0;
     row->dragging = (r->state & TST_DRAGGING) != 0;
     row->ring = tree_focus_ringed((uint16_t) at) ? ring_width(row->edited) : 0;
+    row->note = tree_dump_note(&c, node);
     if (r->press_kind & TREE_PLACEHOLDER) tree_dump_placeholder(r, row, name);
 }
 
@@ -236,6 +247,7 @@ static void tree_dump_label(const tree_node_t *r, int at, lumilang_dump_record_t
     row->area.y2 = row->area.y1 + size.y - 1;
     row->type = "label";
     row->id = "";
+    row->note = NULL;   /* the note is the button's, as its object carries it */
     row->color = tree_dump_color(r, false);   /* the caption keeps the button's colour, not the theme's for its checked state */
     row->scroll = "xy";   /* the objects' caption keeps LVGL's base scroll flags, resting */
     row->scrollbar = true;

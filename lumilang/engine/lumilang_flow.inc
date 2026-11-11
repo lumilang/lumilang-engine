@@ -165,6 +165,7 @@ static void flow_path_point(const line_draw_t *line, const flow_kept_t *path, do
     }
 }
 
+#if !LUMILANG_RECORDS   /* no line_flow_point without an object build */
 /* A point at `t` (0..1) of the way along the polyline BY LENGTH, so a kinked
  * path spaces its dots by distance and not by vertex: on a flow line, the walk
  * its discs are placed by. @req UI-36 */
@@ -184,6 +185,7 @@ static void line_flow_point(const line_draw_t *ld, double t, lv_point_precise_t 
     double total = line_path_len(ld);
     if (total > 0) line_point_at(ld, t * total, out);
 }
+#endif
 
 /* What a flow paints this frame, or false for a flow that paints nothing -
  * the shared preamble of the paint and of the animation's own invalidation,
