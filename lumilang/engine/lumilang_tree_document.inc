@@ -78,6 +78,7 @@ static void tree_relayout(void)
         }
         tree_copy_touch(at);   /* compose: the copies holding what moved are stale */
         int32_t reach = LV_MAX(tree_shape_reach(at), tree_shadow_reach(at));   /* shapes: a line's caps or an arc's edge past its box; compose: a shadow's room */
+        reach = LV_MAX(reach, tlook_grow_of(&s_tree.n[at]) + tree_knob_draw_reach(&s_tree.n[at]));   /* looks: where a press look drew it grown */
         lv_area_increase(&now, reach, reach);
         if (was) {
             lv_area_increase(&was[at], reach, reach);
@@ -313,13 +314,15 @@ static bool tree_gate_record(ctx_t *c, uint16_t at, bool *relayout)
  * classes standing as built; their texts, values and hidden parts are the patch's as ever. False: the condition is
  * the screen's (no gate, or a repeat's instance), or a record is not read again in place, and the document is built
  * again, as the object path builds the screen again. */
-/* @cost O(depth x depth x children x copies x scopes + nodes x classes x keys) per flip; nodes = the gate's subtree, as tree_gate_of and tree_gate_record */
+/* @cost O(depth x depth x children x copies x scopes + nodes x classes x keys + nodes x tracks x areas x areas) per flip; nodes = the gate's subtree, as tree_gate_of, tree_gate_record and tlook_native_rest; bounded: a native move's frame walks the subtree only on a text colour that moved */
 static bool tree_gate_flip(ctx_t *c, uint16_t at, bool *relayout)
 {
     uint16_t scope = c->fs, gate = c->in_repeat ? TREE_NONE : tree_gate_of(c, at), end = tree_past(gate);
     bool read = gate != TREE_NONE;
-    for (uint16_t under = gate; read && under != end; under = tree_after(under))
+    for (uint16_t under = gate; read && under != end; under = tree_after(under)) {
+        tlook_native_rest(&s_tree.n[under]);   /* looks: an object made anew has no native move in flight */
         if (tree_built(&s_tree.n[under]) && (s_tree.n[under].picks & 1)) read = tree_gate_record(c, under, relayout);
+    }
     if (read) s_tree_gate_done = gate;
 #if LUMILANG_TEST_COUNTERS
     if (!read && getenv("TREE_TRACE")) fprintf(stderr, "@@TPICK rec %u gate %u: built again\n", at, gate);
