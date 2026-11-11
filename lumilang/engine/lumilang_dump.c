@@ -434,7 +434,12 @@ static void dump_record_body(lv_obj_t *host, const lumilang_dump_record_t *row, 
  * walk, which carries no templates and so never passes tmpl=true. */
 static bool dump_node_skip(lv_obj_t *obj, bool tmpl)
 {
+#if LUMILANG_RECORDS
+    (void) obj; (void) tmpl;
+    return false;   /* no sizer or template holder object: virtualised lists are refused */
+#else
     return !tmpl && lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_2);
+#endif
 }
 
 /* The keyboard's keys, which draw themselves: one target each, a child of the sheet, so a scenario taps `sys_kb.q`
