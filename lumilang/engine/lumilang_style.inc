@@ -163,8 +163,8 @@ static bool is_style_paint_key(int key)
     return key_in(STYLE_PAINT_ID, N_STYLE_PAINT, key) || key_in(STYLE_CTX_ID, N_STYLE_CTX, key);
 }
 
-/* `*direction` is LV_GRAD_DIR_NONE, and `*to` unset, where the class states no ramp or the panel draws it flat. */
-static void apply_gradient_read(ctx_t *c, lumiv_t st, lumiv_t when, lv_color_t *to, lv_grad_dir_t *direction)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
+/* `*direction` is LV_GRAD_DIR_NONE, and `*to` unset, where the class states no ramp or the panel draws it flat; a handle not const is copied for every class. */
+static void apply_gradient_read(ctx_t *c, const lumiv_t st, const lumiv_t when, lv_color_t *to, lv_grad_dir_t *direction)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
 {
     *direction = LV_GRAD_DIR_NONE;
     lumiv_t stated = patched_in(c, st, when, LUMIK_GRADIENT_TO);
