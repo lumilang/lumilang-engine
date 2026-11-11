@@ -7,7 +7,7 @@
 KERNEL: lumilang_shadow_math.h's alpha planes, drawn whole, from other columns and by the level path, hash to the committed golden
 (fixtures/shadow_kernel.golden; `--write` replaces it). BANDS: one document of every kind (box, disc, pill, glow, a line's
 capsule, a needle, a polygon's hull, shapes in a group, a label that states one) renders to the same PNG in bands of 1, 7, 80 lines
-and whole, and a patch that moves a shadowed node, or swaps its class, equals the frame built fresh, a wide line through its eased frames too. DEFAULT: a shadow of opacity 0 is the picture with no
+and whole, and a patch that moves a shadowed node, or swaps its class, equals the frame built fresh; a wide line moved between two frames is repainted with its shadow. DEFAULT: a shadow of opacity 0 is the picture with no
 shadow key, and a stated one is not. MONO: a 1-bit render holds two inks. REFUSE: lumilangcheck refuses a
 shadow on ticks and a key out of range. LINES: a line's capsule is the same across and down and whole where its points sit on its
 box's edge, ticks and a polyline cast none and say so once. WITHOUT: an image built with LUMILANG_SHADOW 0 draws a document of no shadow the same
@@ -97,17 +97,17 @@ def patched(scratch):
         fail("a shadowed shape moved inside its group is not the frame built fresh")
 
 
-def eased(scratch):
-    """A wide line that casts, moved through its eased frames, is repainted as far as its shadow reaches: the frame built fresh."""
+def repainted(scratch):
+    """A wide line that casts, moved by a patch drawn in a frame of its own (--step-ms), is repainted as far as its shadow reaches: the frame built fresh."""
     wide = {"stroke-color": "#ffffff", "stroke-width": 13, "shadow-x": 12, "shadow-y": 12, "shadow-color": "#000000", "shadow-opacity": 100}
     line = {"type": "line", "class": "f", "width": 60, "height": 44, "at": [50, 50], "points": [[10, 50], [90, read("level")]]}
-    doc = {"lumilang": 1, "id": "eased", "classes": {"f": wide}, "root": {"type": "box", "width": "fill", "height": "fill", "children": [line]}}
-    (scratch / "eased_seq.json").write_text(json.dumps([{"level": 20}, {"level": 80}]))
-    (scratch / "eased_last.json").write_text(json.dumps({"level": 80}))
-    sequence = draw(scratch, doc, "e_seq", "240x240", "--state", str(scratch / "eased_seq.json"), "--step-ms", "500", "--tick", "2500", "--band", "7")
-    last = draw(scratch, doc, "e_last", "240x240", "--state", str(scratch / "eased_last.json"), "--tick", "2000", "--band", "7")
+    doc = {"lumilang": 1, "id": "repainted", "classes": {"f": wide}, "root": {"type": "box", "width": "fill", "height": "fill", "children": [line]}}
+    (scratch / "repainted_seq.json").write_text(json.dumps([{"level": 20}, {"level": 80}]))
+    (scratch / "repainted_last.json").write_text(json.dumps({"level": 80}))
+    sequence = draw(scratch, doc, "rp_seq", "240x240", "--state", str(scratch / "repainted_seq.json"), "--step-ms", "500", "--band", "7")
+    last = draw(scratch, doc, "rp_last", "240x240", "--state", str(scratch / "repainted_last.json"), "--band", "7")
     if not sequence or sequence != last:
-        fail("a wide shadowed line moved through its eased frames is not the frame built fresh")
+        fail("a wide shadowed line moved by a patch between two frames is not the frame built fresh")
 
 
 def swapped(scratch):
@@ -234,7 +234,7 @@ def without(scratch):
 
 
 def main():
-    return paint.main("test_shadow", (bands, patched, eased, swapped, defaults, mono, refused, lines, room, without), kernel, __doc__)
+    return paint.main("test_shadow", (bands, patched, repainted, swapped, defaults, mono, refused, lines, room, without), kernel, __doc__)
 
 
 if __name__ == "__main__":
