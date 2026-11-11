@@ -237,13 +237,13 @@ static bool tlook_fielded(const tree_node_t *r, uint8_t lp)
     return lp == LP_BG || lp == LP_BG_OPA || lp == LP_RADIUS || lp == LP_TINT || lp == LP_BORDER;
 }
 
-/* A text colour down the records that state none of their own (an image keeps its tint); each repainted. */
+/* A text colour down the records that state none of their own and whose object has none (an image keeps its tint); each repainted. */
 /* @cost O(nodes x tracks) per call; nodes = the record's subtree, tracks <= TLP__N; bounded: tree_invalidate reads one record's look block */
 static void tree_tint_below(const tree_node_t *r, lv_color_t color, bool repaint)
 {
     for (uint16_t child = r->first; child != TREE_NONE; child = s_tree.n[child].next) {
         tree_node_t *record = &s_tree.n[child];
-        if ((record->state & TST_OWN_COLOR) || record->kind == TK_IMAGE || lv_color_eq(record->color, color)) continue;
+        if ((record->state & TST_OWN_COLOR) || record->kind == TK_IMAGE || tree_color_stops(record) || lv_color_eq(record->color, color)) continue;
         record->color = color;
         if (repaint && (record->kind == TK_LABEL || record->kind == TK_BUTTON)) tree_invalidate(record, 0);
         tree_tint_below(record, color, repaint);

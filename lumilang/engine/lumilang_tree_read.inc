@@ -108,6 +108,7 @@ static bool tree_paint(ctx_t *c, tree_node_t *r, lumiv_t node)
     lumiv_t v;
     if (lumiv_ok(v = tree_key(c, node, LUMIK_BACKGROUND_COLOR))) { r->bg = token_of(v); r->bg_opa = LV_OPA_COVER; }
     if (lumiv_ok(v = tree_key(c, node, LUMIK_COLOR))) { r->color = token_of(v); r->state |= TST_OWN_COLOR; }
+    else if (tree_color_stops(r)) r->color = s_tree.color;
     else if (r->kind != TK_IMAGE && r->parent != TREE_NONE) r->color = s_tree.n[r->parent].color;   /* inherited, as LVGL's text colour is */
     tree_font_read(c, r, node);
     r->radius = tree_length(c, node, LUMIK_BORDER_RADIUS);

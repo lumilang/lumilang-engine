@@ -60,6 +60,10 @@ static bool tree_fill_ends(const tree_node_t *record, lv_color_t *near_stop, lv_
 static bool tree_card(const tree_node_t *record) { return record->kind <= TK_SPACER; }
 static bool tree_boxed(const tree_node_t *record) { return tree_card(record) || record->kind == TK_BUTTON; }
 
+/* Whether the record's object has a text colour of its own where the node states none: a card, a shapes group and a
+ * button start from the theme's (box_look_made(), container_defaults()), so no colour above passes through one. */
+static bool tree_color_stops(const tree_node_t *record) { return tree_boxed(record) || record->kind == TK_SHAPES; }
+
 /* A property of the card look every box, row, col and spacer object starts from (box_look_made()). */
 static lv_style_value_t tree_card_look(lv_style_prop_t property)
 {
