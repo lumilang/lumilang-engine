@@ -1,6 +1,6 @@
 #pragma once
-/* What a style class paints onto a widget, and the style-refresh batching a
- * build runs inside. A part of lumilang.c. */
+/* What a style class paints onto a widget, the value a node's classes leave for one paint key, and the
+ * style-refresh batching a build runs inside. A part of lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -321,6 +321,21 @@ static void apply_style_ctx(ctx_t *c, lumiv_t st)
      * UI-48 */
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_CLIP)))
         c->clip_want = lumiv_is_true(v);
+}
+
+/* apply_styles()'s value for paint key `key`: the last class of `node` stating it, patched for the size classes. */
+/* @cost O(cls) per key; cls <= 8 (LUMILANG_NODE_CLASSES) */
+static lumiv_t class_paint_key(ctx_t *context, lumiv_t node, int key)
+{
+    lumiv_t winner = lumiv_none();
+    resolve_node_classes(context, node);
+    for (int class_index = context->n_cls - 1; class_index >= 0; class_index--) {
+        lumiv_t value = patched(context, cls_node(context, class_index), key);
+        if (!lumiv_ok(value)) continue;
+        if (!lumiv_ok(winner)) winner = value;
+        else if (key == LUMIK_COLOR) (void) token_of(value);   /* an overridden hex still makes a theme change rebuild, as under apply_styles() */
+    }
+    return winner;
 }
 
 /* Application order here so the last class named wins the paint, and in reverse
