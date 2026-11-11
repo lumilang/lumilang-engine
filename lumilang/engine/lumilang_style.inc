@@ -53,7 +53,7 @@ static lv_color_t ring_fill(lv_obj_t *node)
     return token_by_id(LUMIVV_BG);
 }
 
-/* Shrinks the caller's `box`, the ring's own, to the band's place; a `paper` not const costs every DRAW_POST two saved registers. */
+/* Shrinks the caller's `box`, the ring's own, to the band's place. `paper` is const: copied, it cost the host build two saved registers on every DRAW_POST. */
 static void ring_band_in(lv_layer_t *layer, lv_area_t *box, int32_t radius, int32_t width, const lv_color_t paper)
 {
     lv_draw_rect_dsc_t band;
@@ -163,7 +163,7 @@ static bool is_style_paint_key(int key)
     return key_in(STYLE_PAINT_ID, N_STYLE_PAINT, key) || key_in(STYLE_CTX_ID, N_STYLE_CTX, key);
 }
 
-/* `*direction` is LV_GRAD_DIR_NONE, and `*to` unset, where the class states no ramp or the panel draws it flat; a handle not const is copied for every class. */
+/* `*direction` is LV_GRAD_DIR_NONE, and `*to` unset, where the class states no ramp or the panel draws it flat. The handles are const: copied, they cost the host build two moves a class. */
 static void apply_gradient_read(ctx_t *c, const lumiv_t st, const lumiv_t when, lv_color_t *to, lv_grad_dir_t *direction)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
 {
     *direction = LV_GRAD_DIR_NONE;
