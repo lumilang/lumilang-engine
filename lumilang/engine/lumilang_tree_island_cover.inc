@@ -567,6 +567,16 @@ static lumiv_t tree_instance(const ctx_t *c, lumiv_t node)
     return node;
 }
 
+/* A node whose `type` is no kind of the table. One no kind answers to at all is build_placeholder()'s card, covered as a
+ * spacer: no key of the node is read and no child built; any other is a miss named by its type, -1. */
+/* @cost O(rows + reasons x len) per node; as node_kind_known and tree_cover_miss */
+static int tree_cover_unknown(tree_cover_t *cover, lumiv_t type)
+{
+    if (lumiv_is_str(type) && !node_kind_known(lumiv_vocab(type))) return TK_SPACER;
+    tree_cover_miss(cover, "kind", lumiv_is_str(type) ? lumilang_value_name(lumiv_vocab(type)) : NULL, NULL);
+    return -1;
+}
+
 /* The node's own keys and its classes' against the table; its kind, -1 for one the records do not draw. */
 /* @cost O(keys x rows + classes x keys x rows) per node; classes <= 8, the node's names */
 static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
@@ -578,11 +588,7 @@ static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
     c->cls_valid = false;
     lumiv_t type = lumiv_get(node, LUMIK_TYPE);
     int kind = lumiv_is_str(type) ? tree_kind(lumiv_vocab(type)) : -1;
-    if (kind < 0) {
-        if (lumiv_is_str(type) && !node_kind_known(lumiv_vocab(type))) return TK_SPACER;   /* kinds: build_placeholder()'s card: no key of the node is read, no child built */
-        tree_cover_miss(cover, "kind", lumiv_is_str(type) ? lumilang_value_name(lumiv_vocab(type)) : NULL, NULL);
-        return -1;
-    }
+    if (kind < 0) return tree_cover_unknown(cover, type);
     cover->kind = (int8_t) kind;
     if (tree_route_ends_at(c->doc, named) || tree_route_ends_at(c->doc, node_id_written(node))) tree_cover_miss(cover, "value", "id", "=route-end");   /* layout: a route finds its ends among objects */
     if (kind == TK_SHAPES) return tree_cover_group(cover, node);
@@ -632,7 +638,7 @@ static bool tree_cover_children(tree_cover_t *cover, lumiv_t children, int kind)
 
 /* Whether the subtree at `node` is covered. The counting walk visits every node it can reach and files each node's
  * reasons; the other stops at the first. */
-/* @cost O(nodes x (keys x rows + classes x keys x rows)) per subtree; as tree_cover_own; depth <= LUMILANG_MAX_DEPTH */
+/* @cost O(nodes x (keys x rows + classes x keys x rows)) per subtree; as tree_cover_own and tree_cover_children; depth <= LUMILANG_MAX_DEPTH; bounded: a child is visited once per copy it stands in, which the nodes factor counts */
 static bool tree_cover_node(tree_cover_t *cover, lumiv_t node)
 {
     cover->missed = false;
