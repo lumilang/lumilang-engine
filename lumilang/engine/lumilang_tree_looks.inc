@@ -268,7 +268,7 @@ static int32_t tlook_opa_under(const tree_node_t *record)
 }
 
 /* compose: what a draw that reads `layer->opa` itself takes for a record (a shadow, a line's stroke): the layer's,
- * which an island's host and the objects over it have folded, times each record's own from the root down. */
+ * times each record's own from the root down. */
 /* @cost O(depth x tracks) per call; as tlook_opa_from; bounded: no walk on a tree where no record states or looks an opacity */
 static lv_opa_t tlook_layer_opa(const lv_layer_t *layer, const tree_node_t *record)
 {
@@ -279,7 +279,6 @@ static lv_opa_t tlook_layer_opa(const lv_layer_t *layer, const tree_node_t *reco
 /* @cost O(depth x tracks) per call; as tlook_opa_under; bounded: no walk on a tree where no record states or looks an opacity */
 static lv_opa_t tlook_fade(const tree_node_t *r, lv_opa_t opa)
 {
-    if (s_tree.host_opa < LV_OPA_MAX) opa = s_tree.host_opa <= LV_OPA_MIN ? LV_OPA_TRANSP : (lv_opa_t) LV_OPA_MIX2(opa, s_tree.host_opa);   /* island: the host's */
     if (!s_tree.fades || opa <= LV_OPA_MIN) return opa;
     int32_t all = tlook_opa_under(r);
     if (all <= LV_OPA_MIN) return LV_OPA_TRANSP;
@@ -1030,12 +1029,14 @@ static void tlook_swap_end(tswap_t *swap)
     s_tree.n_swap--;
 }
 
-/* Every swap ends where it is, its text not landed, and every native move's room goes back: the tree is going. */
+/* Every swap ends where it is, its text not landed, the slots and every native move's room go back: the tree is going. */
 /* @cost O(looks) per free; looks = records with a look block */
 static void tlook_swaps_drop(void)
 {
-    for (uint8_t i = 0; i < TREE_LOOK_SWAPS; i++)
+    for (uint8_t i = 0; s_tree.swap && i < TREE_LOOK_SWAPS; i++)
         if (s_tree.swap[i].on) tlook_swap_end(&s_tree.swap[i]);
+    free(s_tree.swap);
+    s_tree.swap = NULL;
     for (uint16_t i = 0; i < s_tree.n_look; i++) free(s_tree.look[i]->move);
 }
 
@@ -1066,11 +1067,13 @@ static char *tlook_swap_copy(const char *shown)
     return own;
 }
 
-/* A free swap, started on the record now; NULL: every one fades a text. */
+/* A free swap, started on the record now; NULL: every one fades a text. The tree's slots come with its first fade and
+ * stay until it goes; with no memory for them (counted by the allocator) there is no free one. */
 static tswap_t *tlook_swap_start(const tree_node_t *r)
 {
     lumilang_motion_t role = trig_state_motion();
-    for (uint8_t i = 0; i < TREE_LOOK_SWAPS; i++) {
+    if (!s_tree.swap) s_tree.swap = lumilang_calloc(TREE_LOOK_SWAPS, sizeof *s_tree.swap);
+    for (uint8_t i = 0; s_tree.swap && i < TREE_LOOK_SWAPS; i++) {
         if (s_tree.swap[i].on) continue;
         s_tree.swap[i] = (tswap_t) { .t0 = lv_tick_get(), .rec = (uint16_t) (r - s_tree.n), .ms = (uint16_t) role.ms, .curve = (uint8_t) role.curve, .opa = LV_OPA_COVER, .on = true };
         s_tree.n_swap++;
