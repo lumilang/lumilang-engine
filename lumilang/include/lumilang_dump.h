@@ -66,15 +66,16 @@ bool lumilang_text_run(lv_obj_t *host, int index, lumilang_text_run_t *out);
  * node by id asks this after the widgets, as it asks the keyboard for a key. */
 lv_obj_t *lumilang_text_run_find(lv_obj_t *root, const char *id, size_t length, lv_area_t *area);
 
-/* Extra fields appended to every non-template node, set by a tool that links one
- * (tools/lumilangdump); NULL in a shipped image. `widget` is NULL for a text run, whose widget is `parent`; `font` is what
- * the node's text is drawn in, NULL with no text. */
+/* The ground at the two ends of `area` along a two-stop ramp over `ground_box` (`from_color` to `to_color`, `direction`
+ * horizontal or vertical); `*near_colour` and `*far_colour` are left as given when the ramp is flat. */
+void lumilang_dump_ground_stops(const lv_area_t *ground_box, lv_grad_dir_t direction, lv_color_t from_color, lv_color_t to_color,
+                             const lv_area_t *area, lv_color_t *near_colour, lv_color_t *far_colour);
 #if LUMILANG_RECORDS
-/* POC (lumilang_tree.inc): the records of a screen drawn without objects, appended after the screen's own row. */
+/* The records of a screen drawn without objects, appended after the screen's own row. */
 extern void (*lumilang_dump_records_fn)(FILE *out, int screen, int *count);
 
-/* POC: one record an object draws in place of a child object, as a dump row. `parent` counts the object's record rows
- * from 0, -1 the object itself; `depth` is its depth under the object, from 1; `grounded`: a record over it paints `ground`. */
+/* One record as a dump row. `parent` counts the record rows from 0, -1 the object that draws them; `depth` is its depth
+ * under that object, from 1; `grounded`: a record over it paints `ground`. */
 typedef struct {
     lv_area_t area;
     const char *type, *id, *text, *scroll;
@@ -92,12 +93,10 @@ typedef struct {
     const char *tap, *hold;   /* the verbs its tap and its hold report (lumilang_node_verbs(), lumilang_node_hold_verb()); NULL none */
 } lumilang_dump_record_t;
 extern bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dump_record_t *row);
-/* The ground at the two ends of `area` along a two-stop ramp over `ground_box` (`from_color` to `to_color`, `direction`
- * horizontal or vertical); `*near_colour` and `*far_colour` are left as given when the ramp is flat. */
-void lumilang_dump_ground_stops(const lv_area_t *ground_box, lv_grad_dir_t direction, lv_color_t from_color, lv_color_t to_color,
-                             const lv_area_t *area, lv_color_t *near_colour, lv_color_t *far_colour);
-/* `grab_pad`: the node's press pad in px (lumilang_node_grab_area()), -1 for a node that takes no press. */
 #endif
+/* Extra fields appended to every non-template node, set by a tool that links one
+ * (tools/lumilangdump); NULL in a shipped image. `widget` is NULL for a text run, whose widget is `parent`; `font` is what
+ * the node's text is drawn in, NULL with no text; in the records-only build `grab_pad` is the node's press pad in px, -1 for none. */
 #if LUMILANG_RECORDS
 extern void (*lumilang_dump_extra_fn)(lv_obj_t *widget, lv_obj_t *parent, const lv_area_t *area, const char *text,   // namecheck: ok the hook's name predates #3183; tools/lumilangdump sets it
                                    const lv_font_t *font, int32_t grab_pad, FILE *out);

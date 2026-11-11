@@ -15,9 +15,11 @@ static int32_t line_parent_clip(lv_obj_t *parent, lv_area_t *out_area, const lv_
 static int32_t line_fill_clip_of(lv_obj_t *line_obj, lv_area_t *out_area,
                                  const lv_area_t **rect_ptr)
 #endif
-#if LUMILANG_RECORDS
 {
     *rect_ptr = NULL;
+#if !LUMILANG_RECORDS
+    lv_obj_t *parent = lv_obj_get_parent(line_obj);
+#endif
     if (!parent || !lv_obj_has_flag(parent, LV_OBJ_FLAG_USER_3)) return 0;
     int32_t r = lv_obj_get_style_radius(parent, LV_PART_MAIN);
     if (r > 0) {
@@ -27,24 +29,13 @@ static int32_t line_fill_clip_of(lv_obj_t *line_obj, lv_area_t *out_area,
     return r;
 }
 
+#if LUMILANG_RECORDS
 static int32_t line_fill_clip_of(lv_obj_t *line_obj, lv_area_t *out_area, const lv_area_t **rect_ptr)
 {
     return line_parent_clip(lv_obj_get_parent(line_obj), out_area, rect_ptr);
 }
-#else
-{
-    *rect_ptr = NULL;
-    lv_obj_t *parent = lv_obj_get_parent(line_obj);
-    if (!parent || !lv_obj_has_flag(parent, LV_OBJ_FLAG_USER_3)) return 0;
-    int32_t r = lv_obj_get_style_radius(parent, LV_PART_MAIN);
-    if (r > 0) {
-        lv_obj_get_coords(parent, out_area);
-        *rect_ptr = out_area;
-    }
-    return r;
-}
-#endif
 
+#endif
 /* lvmock has no layer buffer: it records a stroke as the line LVGL would draw. */
 /* @cost O(rows x w) per segment; rows <= 40 per band, w <= 800 px */
 static void line_seg(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t b,
@@ -184,13 +175,10 @@ static void line_draw_cb(lv_event_t *e)
     lv_layer_t *layer = lv_event_get_layer(e);
 #if LUMILANG_RECORDS
     lv_area_t area, clip_area;
-    const lv_area_t *clip_rect;
 #else
     /* ld->pt[] is local to the box; a stroke is drawn in the layer's coordinates, so the box's position is added. */
     lv_area_t area;
-#endif
     lv_obj_get_coords(lv_event_get_target_obj(e), &area);
-#if !LUMILANG_RECORDS
     /* `points` (and `needle`, always exactly 2) is a connected polyline -
      * i to i+1, every i. `ticks` (ld->paired) is n/2 disjoint segments -
      * 0-1, 2-3, ... - so consecutive marks are never joined into a zigzag.
@@ -207,7 +195,10 @@ static void line_draw_cb(lv_event_t *e)
      * ONCE here, not once per fill/stroke-segment call - line_fill_clip_build()
      * itself is a no-op (NULL) unless the parent box has an active `clip`. */
     lv_area_t clip_area;
+#endif
     const lv_area_t *clip_rect;
+#if LUMILANG_RECORDS
+    lv_obj_get_coords(lv_event_get_target_obj(e), &area);
 #endif
     int32_t clip_r = line_fill_clip_of(lv_event_get_target_obj(e), &clip_area, &clip_rect);
 #if LUMILANG_RECORDS

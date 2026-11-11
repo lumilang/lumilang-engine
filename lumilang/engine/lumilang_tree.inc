@@ -1,6 +1,6 @@
 #pragma once
-/* POC, not for merge: a document drawn from LumiLang's own node records, with no lv_obj per node; the one object is the
- * screen, or an island's host in a document the objects build. Layout, paint, hit test, scroll, taps, holds, a bound
+/* The records-only build (LUMILANG_RECORDS): a document drawn from LumiLang's own node records, with no lv_obj per node; the
+ * one object is the screen. Layout, paint, hit test, scroll, taps, holds, a bound
  * slider, looks on LumiLang's own clock and, under LUMILANG_TREE_REFR, the dirty areas, bands and flushes are this part's.
  * Kinds: row, col, box, spacer, label, button, image, slider, shapes, bar, line, polygon, arc.
  * This file: the switches, constants, record, tree state and the sections in order (owners: research/lv-obj-poc/r3/README.md). */
@@ -8,18 +8,10 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-/* LUMILANG_TREE, whether the record path is built, is decided in lumilang.c ahead of every part, as the seams to it read it. */
 #ifndef LUMILANG_TREE_REFR
 #define LUMILANG_TREE_REFR 1   /* LumiLang owns the refresh of a record screen: its invalid areas, bands and flushes */
 #endif
 
-#ifndef LUMILANG_TREE_MODE
-/* What picks records: 0 nothing; 1 an `id` that begins `tree` (the POC's switch); 2 that, and a document the cover
- * table covers whole; 3 that, and a covered subtree as an island under its host object. */
-#define LUMILANG_TREE_MODE 3
-#endif
-
-#if LUMILANG_TREE
 #include "lumilang_dump.h"   /* the record dump hook */
 
 #define TREE_NONE 0xFFFFu
@@ -268,54 +260,3 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
 #include "lumilang_tree_dump.inc"
 #include "lumilang_tree_document.inc"
 
-#else
-static lv_obj_t *tree_or_objects(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t root, bool record)
-{
-    (void) c; (void) parent; (void) doc; (void) root; (void) record;
-    return NULL;
-}
-static void tree_patch(lumiv_t state) { (void) state; }
-static void tree_free(void) {}
-static bool tree_island(ctx_t *c, lv_obj_t *host, lumiv_t node, flow_t flow)
-{
-    (void) c; (void) host; (void) node; (void) flow;
-    return false;
-}
-void lumilang_tree_mode_debug(int mode) { (void) mode; }
-void lumilang_tree_report_debug(FILE *out) { (void) out; }
-bool lumilang_tree_find_debug(const char *id, size_t len, lv_area_t *box)
-{
-    (void) id; (void) len; (void) box;
-    return false;
-}
-bool lumilang_tree_press_debug(const char *id, size_t len, bool down)
-{
-    (void) id; (void) len; (void) down;
-    return false;
-}
-static void tree_eased(uint16_t binding, uint16_t scope) { (void) binding; (void) scope; }
-/* focus: no record is a stop */
-typedef struct tree_s tree_t;
-typedef struct { lv_obj_t *obj; tree_t *tree; uint16_t record; } focus_stop_t;
-static focus_stop_t tree_focus_none(void) { return (focus_stop_t) { NULL, NULL, 0 }; }
-static uint32_t tree_focus_count(void) { return 0; }
-static focus_stop_t tree_focus_at(uint32_t index) { (void) index; return tree_focus_none(); }
-static focus_stop_t tree_focus_focused(void) { return tree_focus_none(); }
-static lv_obj_t *tree_focus_root(focus_stop_t stop) { (void) stop; return NULL; }
-static lv_obj_t *tree_focus_host(focus_stop_t stop) { (void) stop; return NULL; }
-static bool tree_focus_plain(focus_stop_t stop) { (void) stop; return false; }
-static int tree_focus_path(focus_stop_t stop, uint16_t *out, int room) { (void) stop; (void) out; (void) room; return 0; }
-static void tree_focus_coords(focus_stop_t stop, lv_area_t *area) { (void) stop; lv_area_set(area, 0, 0, -1, -1); }
-static const char *tree_focus_id(focus_stop_t stop, char *out, size_t cap) { (void) stop; (void) cap; out[0] = '\0'; return out; }
-static void tree_focus_take(focus_stop_t stop, bool key) { (void) stop; (void) key; }
-static void tree_focus_repaint(void) {}
-static void tree_focus_show(focus_stop_t stop) { (void) stop; }
-static void tree_focus_screen(lv_obj_t *screen) { (void) screen; }
-static void tree_focus_act(focus_stop_t stop) { (void) stop; }
-static bool tree_focus_editable(focus_stop_t stop) { (void) stop; return false; }
-static int32_t tree_focus_value(focus_stop_t stop) { (void) stop; return 0; }
-static void tree_focus_range(focus_stop_t stop, int32_t *min, int32_t *max) { (void) stop; *min = 0; *max = 100; }
-static void tree_focus_value_set(focus_stop_t stop, int32_t value) { (void) stop; (void) value; }
-static void tree_focus_edited(focus_stop_t stop, bool on) { (void) stop; (void) on; }
-static void tree_focus_commit(focus_stop_t stop) { (void) stop; }
-#endif

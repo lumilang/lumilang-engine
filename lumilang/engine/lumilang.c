@@ -368,10 +368,18 @@ static lumilang_err_t mem_verdict(unsigned mark, int nodes)
 /* A payload that produced no nodes is what a silently-rejected document looks
  * like, refused rather than replacing a working screen with a blank one (DEV-5);
  * so is one an allocation failed in. */
+#if LUMILANG_RECORDS
+static lumilang_err_t built_verdict(const lv_obj_t *built, int nodes, unsigned mark)
+{
+    if (!built) return LUMILANG_ERR_NOT_SUPPORTED;   /* records_root() refused it, counted and logged */
+    return nodes ? mem_verdict(mark, nodes) : LUMILANG_ERR_INVALID_RESPONSE;
+}
+#else
 static lumilang_err_t built_verdict(const lv_obj_t *built, int nodes, unsigned mark)
 {
     return built && nodes ? mem_verdict(mark, nodes) : LUMILANG_ERR_INVALID_RESPONSE;
 }
+#endif
 
 /* Once per frame, before LVGL reads its invalid areas: routes that moved are
  * re-taken, and this frame's moved lines become one invalid area. */
@@ -442,23 +450,20 @@ static void render_begin(lumilang_report_t *report, const parsed_t *parsed, bool
 
 #if LUMILANG_RECORDS
 static uint32_t s_records_refused;   /* documents refused since the start: lumilang_records_debug() */
-static const char *s_records_reason;   /* why the last one was */
 
-/* Counted and logged once per document, before a node is built: the caller keeps the screen up, as for a budget refusal. @req UI-157 */
-static lumilang_err_t records_refuse(const parsed_t *parsed, const char *reason)
+/* render_tree()'s build: the document whole from records, or NULL, refused: counted and logged once, never built from objects. @req UI-157 */
+/* @cost O(trees x nodes + nodes x (keys x rows + classes x items x keys) + looks x entries x tracks x entries x sets) per build; as tree_whole */
+static lv_obj_t *records_root(ctx_t *context, lv_obj_t *parent, const parsed_t *parsed, lumiv_t doc, lumiv_t root, bool screen)
 {
+    lv_obj_t *built = tree_whole(context, parent, doc, root, screen);
+    if (built) return built;
     s_records_refused++;
-    s_records_reason = reason;
-    LUMILOG(E, 194, "refusing a %d-node document: %s in this records-only build. The screen stays.", parsed->node_count, reason);
-    return LUMILANG_ERR_NOT_SUPPORTED;
+    LUMILOG(E, 194, "refusing a %d-node document: %s in this records-only build. The screen stays.", parsed->node_count, tree_reasons_text());
+    return NULL;
 }
 
-/* render_harness's @@RECORDS line: the documents refused since the start and the last one's reason, NULL before the first. */
-uint32_t lumilang_records_debug(const char **reason)
-{
-    *reason = s_records_reason;
-    return s_records_refused;
-}
+/* render_harness's @@RECORDS line: the documents refused since the start; the last one's reasons are lumilang_records_reason_debug()'s. */
+uint32_t lumilang_records_debug(void) { return s_records_refused; }
 #endif
 
 /* The parsed document stays the CALLER's: the widgets point into it for their
@@ -479,12 +484,6 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
      * screen on the glass is still up here is lumilang_load()'s decision.
      * @req CAP-1 */
     lumilang_err_t fit = budget_check(p, parent);
-#if LUMILANG_RECORDS   /* no record reader yet: every document is refused, and the object path below is never entered */
-    if (fit == LUMILANG_OK) fit = records_refuse(p, "no record reader yet");
-    if (record) trig_stop();
-    look_stop();
-    return fit;
-#endif
     if (fit != LUMILANG_OK) {
         if (record) trig_stop();   /* the widgets may go; the memory stays with the screen that stays */
         look_stop();
@@ -521,8 +520,7 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     s_ease_mode = record ? EASE_TRACK : EASE_OFF;
     focus_begin(parent, p->doc_fingerprint, record);   /* @req HW-33 */
 #if LUMILANG_RECORDS
-    lv_obj_t *built = tree_or_objects(&c, parent, doc, root, record);   /* POC: no lv_obj per node */
-    if (!built && lumiv_ok(root)) built = build(&c, parent, root, FLOW_NONE);
+    lv_obj_t *built = records_root(&c, parent, p, doc, root, record);
 #else
     lv_obj_t *built = lumiv_ok(root) ? build(&c, parent, root, FLOW_NONE) : NULL;
 #endif
@@ -2631,45 +2629,8 @@ static void on_overlay_deleted(lv_event_t *event)
     if (lv_event_get_target_obj(event) == s_overlay) s_overlay = NULL;   /* its display went, top layer and all */
 }
 
-#if LUMILANG_RECORDS
-/* The holder, named `name`, in front of everything on the top layer. */
-static lv_obj_t *overlay_holder(const char *name)
-#else
 /* @cost O(len + nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load_into */
 lumilang_err_t lumilang_overlay_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report)
-#endif
-#if LUMILANG_RECORDS
-{
-    if (!s_overlay) {
-        s_overlay = lv_obj_create(lv_layer_top());
-        lv_obj_remove_flag(s_overlay, (lv_obj_flag_t) (LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE));   /* TOUCH-2 */
-        lv_obj_set_size(s_overlay, lv_pct(100), lv_pct(100));
-        lv_obj_add_event_cb(s_overlay, on_overlay_deleted, LV_EVENT_DELETE, NULL);
-    }
-    lv_obj_set_user_data(s_overlay, (void *) name);
-    lv_obj_move_to_index(s_overlay, (int32_t) lv_obj_get_child_count(lv_layer_top()) - 1);   /* in front of the bar and a sheet */
-    return s_overlay;
-}
-
-/* @cost O(len + nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load_into */
-lumilang_err_t lumilang_overlay_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report)
-{
-    if (!name || !doc_json || !report) return LUMILANG_ERR_INVALID_ARG;
-    lumilang_err_t result = lumilang_load_into_local(overlay_holder(name), doc_json, state_json, report);
-    if (result != LUMILANG_OK) lumilang_overlay_close();
-    return result;
-}
-
-/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load_parsed_into */
-lumilang_err_t lumilang_overlay_load_parsed(const char *name, luminode_doc_t *doc, uint64_t doc_fingerprint, size_t length,
-                                      const char *state_json, lumilang_report_t *report)
-{
-    if (!name || !doc || !report) { luminode_free(doc); return LUMILANG_ERR_INVALID_ARG; }
-    lumilang_err_t result = lumilang_load_parsed_into_local(overlay_holder(name), doc, doc_fingerprint, length, state_json, report);
-    if (result != LUMILANG_OK) lumilang_overlay_close();
-    return result;
-}
-#else
 {
     if (!name || !doc_json || !report) return LUMILANG_ERR_INVALID_ARG;
     if (!s_overlay) {
@@ -2684,7 +2645,6 @@ lumilang_err_t lumilang_overlay_load_parsed(const char *name, luminode_doc_t *do
     if (result != LUMILANG_OK) lumilang_overlay_close();
     return result;
 }
-#endif
 
 void lumilang_overlay_close(void)
 {

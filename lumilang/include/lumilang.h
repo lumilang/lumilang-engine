@@ -170,12 +170,6 @@ lumilang_err_t lumilang_load_into_local(lv_obj_t *parent, const char *doc_json, 
  * The holder takes no press: a press the document's widgets do not take reaches the screen beneath.
  * @req UI-118 @req UI-20 */
 lumilang_err_t lumilang_overlay_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report);
-#if LUMILANG_RECORDS
-/* The same from a tree the host parsed (plug_doc's writer): taken as lumilang_load_parsed_into() takes one. */
-struct luminode_doc;
-lumilang_err_t lumilang_overlay_load_parsed(const char *name, struct luminode_doc *doc, uint64_t doc_fingerprint, size_t length,
-                                      const char *state_json, lumilang_report_t *report);
-#endif
 void lumilang_overlay_close(void);
 /* The pixels a document is laid out on, the turn applied; false with no display. */
 bool lumilang_display_size(int *width, int *height);
@@ -358,12 +352,6 @@ const char *lumilang_text_get(lv_obj_t *text);
 /* Copy `in` into `out` as the body of a JSON string - `"` and `\` escaped, control characters as \u00XX -
  * truncating rather than overrunning: a state built from an SSID or a version must still parse. */
 void lumilang_json_escape(char *out, size_t n, const char *in);
-#if LUMILANG_RECORDS
-/* An image `src` value's base64 for a host document: an indexed picture, `bits` (1, 2, 4, 8) a pixel, `w` x `h`; `data`
- * its palette (4 << bits bytes, B G R A each) then its rows at the smallest stride, `bytes` long. The characters written
- * (NUL after them), 0 when `cap` is short or the shape is wrong. */
-size_t lumilang_inline_indexed(unsigned bits, int32_t w, int32_t h, const uint8_t *data, size_t bytes, char *out, size_t cap);
-#endif
 
 #if LUMILANG_DEBUG_HOOKS   /* an internal tool's module (PANEL_DEBUG_MODULES, lumilang-mcp's debug/) reaches every group */
 #include "lumilang_assets.h"

@@ -3,11 +3,11 @@
 #ifndef LUMILANG_AMALGAMATION
 #error "lumilang_line_frame.inc is a part of lumilang.c, not a unit of its own"
 #endif
-#if LUMILANG_RECORDS
 
+#if LUMILANG_RECORDS
 /* A line with no object is drawn from a record of the tree (lumilang_tree_shapes.inc), which answers its box. One line
  * code serves both. */
-#if !defined(LUMILANG_TREE) || LUMILANG_TREE
+#if LUMILANG_RECORDS
 #define LINE_HOSTED(line) (!(line)->self)
 static void tree_line_box(const line_draw_t *line, lv_area_t *box);
 #else
@@ -18,7 +18,7 @@ static void tree_line_box(const line_draw_t *line, lv_area_t *box);
 /* @cost O(trees x hosts) per call; as tree_line_box; O(1) with an object */
 static void line_box(const line_draw_t *line, lv_area_t *box)
 {
-#if !defined(LUMILANG_TREE) || LUMILANG_TREE
+#if LUMILANG_RECORDS
     if (LINE_HOSTED(line)) { tree_line_box(line, box); return; }
 #endif
     lv_obj_get_coords(line->self, box);
@@ -38,8 +38,8 @@ static void line_size(const line_draw_t *line, int32_t *width, int32_t *height)
     *width = lv_area_get_width(&box);
     *height = lv_area_get_height(&box);
 }
-#endif
 
+#endif
 /* Line-local bounds grown by stroke, cap and flow dot (a fill's edge alone: its coverage pixel), in screen pixels. */
 static void line_paint_box(const line_draw_t *ld, const lv_area_t *box, lv_area_t *b, bool fill_edge)
 {
@@ -145,6 +145,13 @@ static bool line_moved_box(const line_draw_t *ld, const line_was_t *w, lv_area_t
     return any || fill;   /* a fill whose every quad is flat: nothing of it moved */
 }
 
+#if LUMILANG_RECORDS
+/* A record's line has no object: nothing caches it, nothing hides it and no backdrop lies under it. */
+static void line_touched(const line_draw_t *ld) { if (ld->self) cache_touch(ld->self); }
+static bool line_seen(const line_draw_t *ld, lv_area_t *area) { return !ld->self || lv_obj_area_is_visible(ld->self, area); }
+static void line_backdrop_touched(const line_draw_t *ld, const lv_area_t *area) { if (ld->self) bd_touch(ld->self, area); }
+#endif
+
 /* `was`: the points before the move; the new box alone leaves old pixels. @req UI-49 @req UI-92 */
 /* @cost O(pts + depth x surfs) per frame; pts <= 32, depth and surfs as cache_touch */
 static void line_repaint(line_draw_t *ld, const line_was_t *was, bool moved_pts, int *moved)
@@ -152,7 +159,7 @@ static void line_repaint(line_draw_t *ld, const line_was_t *was, bool moved_pts,
     if (!moved_pts) return;
     if (moved) (*moved)++;
 #if LUMILANG_RECORDS
-    if (ld->self) cache_touch(ld->self);   /* invalidated on the screen below, so a surface holding it hears it here */
+    line_touched(ld);
 #else
     cache_touch(ld->self);   /* invalidated on the screen below, so a surface holding it hears it here */
 #endif
@@ -165,14 +172,12 @@ static void line_repaint(line_draw_t *ld, const line_was_t *was, bool moved_pts,
     }
 #if LUMILANG_RECORDS
     line_box(ld, &box);
+    line_paint_box(ld, &box, &a, narrow && ld->closed && !ld->stroke);
+    if (!line_seen(ld, &a)) return;
+    line_backdrop_touched(ld, &a);
 #else
     lv_obj_get_coords(ld->self, &box);
-#endif
     line_paint_box(ld, &box, &a, narrow && ld->closed && !ld->stroke);
-#if LUMILANG_RECORDS
-    if (ld->self && !lv_obj_area_is_visible(ld->self, &a)) return;
-    if (ld->self) bd_touch(ld->self, &a);
-#else
     if (!lv_obj_area_is_visible(ld->self, &a)) return;
     bd_touch(ld->self, &a);
 #endif
@@ -235,7 +240,6 @@ static int32_t line_turn_ext(const line_draw_t *ld, int32_t ext)
  * (lumilang_build.inc). */
 /* @cost O(ptx x instr) per frame; as line_pt_expr_apply */
 static void line_pt_expr_anim_exec_cb(void *var, int32_t v)
-#if LUMILANG_RECORDS
 {
     (void) v;
     line_draw_t *ld = (line_draw_t *) var;
@@ -245,6 +249,7 @@ static void line_pt_expr_anim_exec_cb(void *var, int32_t v)
     line_repaint(ld, &was, line_pt_expr_apply(ld, ld->lay_w, ld->lay_h, lv_tick_get(), NULL), NULL);
 }
 
+#if LUMILANG_RECORDS
 /* The `repeat` instance the line was built in put into `c` (none outside one); what repeat_scope_swap() takes to
  * leave it. A later patch reads the line's binding names in that instance. @req UI-51 */
 static repeat_scope_t line_scope_enter(const line_draw_t *ld, ctx_t *c)
@@ -294,17 +299,8 @@ static void line_needle_set(line_draw_t *ld, int32_t value)
     if (ld->self) lv_obj_invalidate(ld->self);
     else line_repaint(ld, &was, true, NULL);
 }
-#else
-{
-    (void) v;
-    line_draw_t *ld = (line_draw_t *) var;
-    line_layout(ld);
-    line_was_t was;
-    line_was_take(ld, &was);
-    line_repaint(ld, &was, line_pt_expr_apply(ld, ld->lay_w, ld->lay_h, lv_tick_get(), NULL), NULL);
-}
-#endif
 
+#endif
 /* One infinite anim calling `cb(var)` every frame; `v` carries nothing. */
 static void anim_every_frame(void *var, lv_anim_exec_xcb_t cb)
 {

@@ -106,7 +106,7 @@ measures a fix on every example, pattern and stress document; method: skill `com
   laid-out tree as a flat, parent-linked node array, for a verify-retry
   loop - not the console `@@TREE` framing; `--verdict --pool BYTES` prints what a
   load made of it at another board's pool (CI-34). Its header has the design.
-- `tools/corpus_parity.py --base A --head B` — every tracked document drawn by two harnesses, pictures and dumps compared; `selftest` shows it fail (UI-156).
+- `tools/corpus_parity.py --base A --head B` — every tracked document drawn by two harnesses, pictures and dumps compared; a records-only head's refusals ranked by reason and its drawn documents counted identical or wrong; `selftest` shows it fail (UI-156).
 - `fuzz/` — the renderer's libFuzzer targets and triage (CI-32; `seq` runs scripts of state, time, touch and
   keys under rules, CI-35), `measure.py` a campaign's numbers, `differential.py` lumilangcheck against the renderer
   (CI-34), `test_worst.py` the perf fuzzing's worst cases under per-counter bounds (CI-33, MEA-8), `patchperf`

@@ -306,7 +306,7 @@ static void tlook_opacity(ctx_t *c, tlook_t *l, tree_node_t *r)
 static void tlook_own_put(look_track_t *t, lv_style_value_t v)
 {
     tree_node_t *r = &s_tree.n[s_tl_on->rec];
-#ifndef ESP_PLATFORM
+#if LUMILANG_TEST_COUNTERS
     if (getenv("TREE_TRACE")) fprintf(stderr, "@@TLOOK rec %u own lp %u owner %d flags %u num %d\n", s_tl_on->rec, t->lp, t->owner, t->flags, (int) v.num);
 #endif
     tlook_field_set(r, t->lp, v);
@@ -528,7 +528,7 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
     tlook_frames();   /* a snap owed to a forced frame is handed to it too */
     for (uint8_t i = 0; i < l->n_own; i++)
         if (tlook_own_entries(l)[i].cond == LC_BIND || tlook_own_entries(l)[i].cond == LC_CHANGE) r->flags |= TF_DYN;
-#ifndef ESP_PLATFORM
+#if LUMILANG_TEST_COUNTERS
     if (getenv("TREE_TRACE")) fprintf(stderr, "@@TLOOKBYTES rec %u kind %u bytes %u native %u/%u/%u own %u/%u/%u moving +%u\n", l->rec, r->kind, (unsigned) bytes,
                                       native ? TLOOK_KIND_ENTRIES : 0, native ? s_tl_kind[native - 1].n_sets : 0, l->n_tracks, l->n_own, (unsigned) s_n_scr_set,
                                       l->n_own_tracks, (unsigned) (sizeof(tlook_move_t) * l->n_tracks));
@@ -653,7 +653,7 @@ static bool tlook_frame(tlook_t *l, tlook_track_t *t, uint32_t now)
     bool moving = t->tween && now - move->t0 < move->ms;
     if (!moving && t->tween) { t->tween = false; shows = t->to; }
     if (!tlook_same(t->lp, shows, t->drawn)) {
-#ifndef ESP_PLATFORM
+#if LUMILANG_TEST_COUNTERS
         if (getenv("TREE_TRACE")) fprintf(stderr, "@@TLOOK rec %u lp %u owner %d tween %d queued %d num %d->%d now %d\n", l->rec, t->lp, t->owner, t->tween,
                                           t->queued, (int) t->drawn.num, (int) t->to.num, (int) shows.num);
 #endif
@@ -764,7 +764,7 @@ static void tlook_own_resolve(tlook_t *l, look_node_t *n, bool turned, uint32_t 
     if (moving) tlook_move(l);
 }
 
-#ifndef ESP_PLATFORM
+#if LUMILANG_TEST_COUNTERS
 static void tlook_test_arm(void);
 #endif
 
@@ -772,7 +772,7 @@ static void tlook_test_arm(void);
 /* @cost O(looks x entries x tracks x node_sets) per call; looks = records with a look block, as tlook_want and look_resolve; bounded: entries <= LOOK_NODE_ENTRIES, a record's document entries read only when its states moved */
 static void tlook_states(uint32_t now)
 {
-#ifndef ESP_PLATFORM
+#if LUMILANG_TEST_COUNTERS
     tlook_test_arm();
 #endif
     for (uint16_t i = 0; i < s_tree.n_look; i++) {
@@ -1111,7 +1111,7 @@ static void tree_state_set(uint16_t rec, uint8_t state, bool on)
     tlook_states(lv_tick_get());
 }
 
-#ifndef ESP_PLATFORM
+#if LUMILANG_TEST_COUNTERS
 /* ---- the host's test hook: TREE_STATES="X:Y:focused:1@100,X:Y:dragging:0@400", in time order ---- */
 
 static const char *s_tl_test;   /* the entries not yet due */

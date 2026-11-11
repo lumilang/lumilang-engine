@@ -202,7 +202,11 @@ static void tree_draw_fill(lv_layer_t *layer, const tree_node_t *record, const l
     lv_area_increase(&grown, grow, grow);
 #if LUMILANG_FILL
     const tree_paint_t *keys = tree_paint_of(record);
-    if (keys && keys->fill) paint_draw(layer, keys->fill, &grown, record->radius, tlook_fade(record, keys->fill->opacity));
+    if (keys && keys->fill) {
+        paint_t faded = *keys->fill;   /* paint_draw() fades by the paint's own opacity: a look's fade goes into a copy */
+        faded.opacity = tlook_fade(record, keys->fill->opacity);
+        paint_draw(layer, &faded, &grown, record->radius);
+    }
 #endif
     lv_draw_rect_dsc_t paint;
     tree_box_paint(&paint, record, recolor, false);
@@ -237,7 +241,7 @@ static void tree_draw_image(lv_layer_t *layer, const tree_node_t *r, tree_recolo
     image.recolor = tree_recolored(r->color, rc);
     image.opa = tlook_fade(r, image.opa);
     image.antialias = PICTURE_ANTIALIAS;
-    picture_paint(layer, &image, &image.image_area);
+    lv_draw_image(layer, &image, &image.image_area);
 }
 
 /* What a record's kind draws over its fill: a text, a value on its track, a hosted group, a picture. */

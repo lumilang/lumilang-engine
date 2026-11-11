@@ -198,12 +198,6 @@ static bool tree_dump_row(lv_obj_t *object, int index, lumilang_dump_record_t *r
     if (!tree || index < 0) return false;
     tree_t *was = tree_enter(tree);
     int skipped = s_tree.host ? 1 : 0;
-#ifndef LUMILANG_LVGL_MOCK
-    if (index == 0 && s_tree.host) {
-        tree_island_sync();
-        tree_island_tint(s_tree.host, true);
-    }
-#endif
     bool label = false;
     int at = tree_dump_record(skipped, index, &label);
     if (at >= 0) {
@@ -223,9 +217,6 @@ static int tree_find_record(const char *id, size_t length, tree_t **holder)
     for (tree_t *tree = s_tree_list; tree && found < 0; tree = tree->next) {
         if (!tree_live(tree)) continue;
         tree_t *was = tree_enter(tree);
-#ifndef LUMILANG_LVGL_MOCK
-        if (s_tree.host) tree_island_sync();
-#endif
         ctx_t c = tree_ctx();
         for (int at = s_tree.host ? 1 : 0; at < s_tree.count && found < 0; at++) {
             char composed[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];

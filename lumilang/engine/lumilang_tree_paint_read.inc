@@ -117,7 +117,11 @@ static void tree_paint_class(ctx_t *context, lumiv_t style, tree_paint_read_t *r
     }
     if (lumiv_ok(value = patched_in(context, style, when, LUMIK_BACKGROUND_COLOR))) {
         read->coloured = true;
-        if (hairline_wanted(context, style, when, lumiv_vocab(value))) read->keys.flags |= TP_HAIRLINE;
+        bool card = hairline_wanted(lumiv_vocab(value)) && !lumiv_ok(patched_in(context, style, when, LUMIK_BORDER_WIDTH));   /* hairline_if_no_ladder()'s tests */
+#if LUMILANG_FILL
+        card = card && !lumiv_ok(patched_in(context, style, when, LUMIK_FILL_GLOW));
+#endif
+        if (card) read->keys.flags |= TP_HAIRLINE;
     }
     if (lumiv_ok(value = patched(context, style, LUMIK_BACKGROUND_OPACITY))) read->opacity = value;
 }

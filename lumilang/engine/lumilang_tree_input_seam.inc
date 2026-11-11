@@ -6,7 +6,7 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-#if !defined(LUMILANG_TREE) || LUMILANG_TREE
+#if LUMILANG_RECORDS
 static bool tree_drag_hosts(const lv_obj_t *object);
 static bool tree_drag_on_tap(void);
 static void tree_drag_state(bool on);
