@@ -13,6 +13,7 @@
 static tree_recolor_t tlook_darken_of(const tree_node_t *r)
 {
     tree_recolor_t rc = { lv_color_black(), 0 };
+    if (r->kind == TK_TOGGLE && (r->state & TST_DISABLED)) return (tree_recolor_t) { lv_color_make(0xE0, 0xE0, 0xE0), LV_OPA_50 };   /* controls: s_native_disabled on a toggle */
     if (!r->look) return rc;
     const tlook_t *l = s_tree.look[r->look - 1];
     if (!l->n_tracks || tlook_filtered(l)) return rc;
@@ -56,7 +57,8 @@ static void tree_draw_text(lv_layer_t *layer, const tree_node_t *r, const lv_are
     at.x2 = at.x1 + size.x - 1;
     at.y2 = at.y1 + size.y - 1;
     const lv_area_t clip_was = layer->_clip_area;   /* the objects' caption is a label of the text's size: a glyph past its advance is cut at its box */
-    if (lv_area_intersect(&layer->_clip_area, &clip_was, &at)) lv_draw_label(layer, &label, &at);
+    lv_area_t cut;   /* and a child of its button: cut at the button's box, not at what the press look grows that by */
+    if (lv_area_intersect(&cut, &at, box) && lv_area_intersect(&layer->_clip_area, &clip_was, &cut)) lv_draw_label(layer, &label, &at);
     layer->_clip_area = clip_was;
 }
 
@@ -164,7 +166,7 @@ static void tree_box_paint(lv_draw_rect_dsc_t *paint, const tree_node_t *record,
 /* @cost O(w x h) per draw; as paint_draw, the fill's pixels in the band */
 static void tree_draw_fill(lv_layer_t *layer, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor)
 {
-    if (record->kind == TK_SLIDER || record->kind == TK_BAR) return;
+    if (record->kind == TK_SLIDER || record->kind == TK_BAR || record->kind == TK_TOGGLE) return;
     lv_area_t grown = *box;
     lv_area_increase(&grown, grow, grow);
 #if LUMILANG_FILL
@@ -243,6 +245,7 @@ static void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_area_t *box,
     else if (r->kind == TK_SHAPES) tree_draw_group(layer, at, lv_color_to_32(rc.color, rc.opa));
     else if (TK_SHAPE_KIND(r->kind)) tree_draw_line(layer, at, lv_color_to_32(rc.color, rc.opa));   /* shapes */
     else if (r->kind == TK_ARC) tree_draw_arc(layer, at, box, rc);
+    else if (r->kind == TK_TOGGLE) tree_draw_toggle(layer, at, box, rc);   /* controls */
     else if (r->kind == TK_IMAGE && r->pic) tree_draw_image(layer, r, rc);
     else if (r->kind == TK_IMAGE && r->text) tree_draw_alt(layer, r, box, rc);
 }

@@ -776,7 +776,11 @@ static void reason_screen(lv_obj_t *screen, lumilang_err_t refused, lumilang_err
 static int32_t bound_value(const ctx_t *context, lumiv_t value, bound_range_t range)
 {
     int32_t raw = bound_reading(bound(context, value), range, range.min);
+#if LUMILANG_RECORDS
+    return lumiv_eased(value) ? ease_reading(value, raw) : raw;
+#else
     return lumiv_eased(value) ? (int32_t) lround(ease_live(value.h, ease_of(value, 0), raw)) : raw;
+#endif
 }
 
 /* A trend's range is its node's, which its value binding does not carry: the build kept it on the line. */

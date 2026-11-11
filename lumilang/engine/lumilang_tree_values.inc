@@ -10,11 +10,27 @@
 
 /* ------------------------------------------------------------------------------------------- the forms of `on` -- */
 
+/* looks: a key of a tap's or a hold's action that belongs to its one-shot motion and not to what the press does: a look
+ * (LOOK_OF) or what times and repeats it. look_collect() makes the entry on both builds; the cover holds each key to the
+ * look rows of the node's kind (tree_cover_motion()). */
+/* @cost O(looks) per key; looks = LP__N, 11 */
+static bool tree_action_look(int key)
+{
+    for (uint8_t look = 0; look < LP__N; look++)
+        if (LOOK_OF[look].key == key) return true;
+    return key == LUMIK_DURATION || key == LUMIK_TIMING_FUNCTION || key == LUMIK_REPEAT || key == LUMIK_ALTERNATE || key == LUMIK_FROM;
+}
+
+/* A key a tap's or a hold's action may carry beyond its `emit` and `set`: where to go, or its motion. */
+/* @cost O(looks) per key; as tree_action_look */
+static bool tree_action_tapped(int key) { return key == LUMIK_NAV || tree_action_look(key); }
+
 /* What the records do with one action under `on.<verb>`: -1 all of it; else the first key they do not, 0 for a form
  * that is no action. A string is an emit (action_verb()). A tap or a hold writes its `set` and reports its `emit` or
- * `nav`; a drag's `drag-end` reports its `emit` and its `threshold` sets and reports, both inside lumilang_drag.inc, which a
- * record's drag runs as the objects' does (lumilang_tree_input_drag.inc). */
-/* @cost O(keys) per action; keys <= 4 */
+ * `nav`, and plays the one-shot motion its other keys state (tlook_trigger()); a drag's `drag-end` reports its `emit` and
+ * its `threshold` sets and reports, both inside lumilang_drag.inc, which a record's drag runs as the objects' does
+ * (lumilang_tree_input_drag.inc). */
+/* @cost O(keys x looks) per action; keys <= 16, as tree_action_look */
 static int tree_action_miss(int verb, lumiv_t action)
 {
     bool tapped = verb == LUMIK_TAP || verb == LUMIK_HOLD, dragged = verb == LUMIK_DRAG_END || verb == LUMIK_THRESHOLD;
@@ -26,15 +42,28 @@ static int tree_action_miss(int verb, lumiv_t action)
         int key = lumiv_key(member);
         if (key == LUMIK_NONE || key == LUMIK_UNKNOWN || key == LUMIK_EMIT) continue;
         if (key == LUMIK_SET && verb != LUMIK_DRAG_END) continue;
-        if (key == LUMIK_NAV && tapped) continue;
+        if (tapped && tree_action_tapped(key)) continue;
         return key;
     }
     return -1;
 }
 
-/* Whether an action under on.tap or on.hold makes the record take the press: a `set` to write or a verb to report. */
-/* @cost O(keys) per action; as tree_action_miss */
-static bool tree_action_fires(lumiv_t action) { return lumiv_ok(action) && tree_action_miss(LUMIK_TAP, action) < 0; }
+/* Whether an action under on.tap or on.hold makes the record take the press: a `set` to write or a verb to report. One
+ * that is its motion alone takes none of its own: its one-shot is heard where the record's press goes (tlook_listen()),
+ * as look_listen() hears an object's on its control. */
+/* @cost O(keys x looks) per action; as tree_action_miss and tree_action_look */
+static bool tree_action_fires(lumiv_t action)
+{
+    if (!lumiv_ok(action) || tree_action_miss(LUMIK_TAP, action) >= 0) return false;
+    action = lumiv_val(action);
+    bool motion = false;
+    if (lumiv_is_obj(action)) LUMIV_FOREACH(member, action) {
+        int key = lumiv_key(member);
+        if (key == LUMIK_EMIT || key == LUMIK_SET || key == LUMIK_NAV) return true;
+        motion |= tree_action_look(key);
+    }
+    return !motion;
+}
 
 /* ------------------------------------------------------------------------------------- the forms of a bound key -- */
 
@@ -76,12 +105,16 @@ static const char *tree_verb_text(ctx_t *context, lumiv_t action, char *out, siz
 
 /* A tap or a hold on record `r` (`verb` LUMIK_TAP or LUMIK_HOLD), as the objects answer it: its `set` written (on_set()), then
  * its verb reported (on_tap()): each key the `set` wrote, from that key, else the verb from the record's id, a node
- * with `checked` asking for the flipped state. The one-shot looks of that trigger play. Read in the record's scope and
+ * with `checked` asking for the flipped state. A toggle turns and reports its `change` with no value. The one-shot looks of that trigger play. Read in the record's scope and
  * `repeat` instance, as the object path's build reads them; the `set`'s patch may move the records. */
 /* @cost O(keys + locals + fp x names + groups x shapes x ptx x instr + depth x sheets + frames) per call; as set_write, set_reported, lumiev_report and tree_frame_enter */
 static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
 {
     uint16_t at = (uint16_t) (record - s_tree.n);
+    if (record->kind == TK_TOGGLE) {   /* controls: a toggle's tap turns it, as LVGL checks a checkable object at the lift, and its change is what it reports (on_change()) */
+        tree_toggle_turn(at, !(record->state & TST_CHECKED));
+        verb = LUMIK_CHANGE;
+    }
     repeat_scope_t frame = tree_frame_enter(context, at);
     scope_read_in(context, record->scope);
     lumiv_t node = lumiv_at_scope(s_doc_owned, record->node, record->scope);
@@ -100,7 +133,7 @@ static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
         lumiev_report(NULL, name, tree_node_id(context, record, id, sizeof id), asks ? &want : NULL);
     }
     repeat_scope_swap(context, &frame);
-    tlook_trigger(record, verb == LUMIK_TAP ? LC_TAP : LC_HOLD);   /* looks: the one-shots of that trigger play */
+    if (verb != LUMIK_CHANGE) tlook_trigger(record, verb == LUMIK_TAP ? LC_TAP : LC_HOLD);   /* looks: the one-shots of that trigger play */
 }
 
 #endif
