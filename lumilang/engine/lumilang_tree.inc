@@ -54,6 +54,7 @@ typedef struct {
     uint16_t font;                     /* a role's vocabulary id; 0: the parent's */
     uint16_t look;                     /* 1 + the record's look block; 0 none */
     int16_t value;                     /* a slider's value in steps from min */
+    uint16_t picks;                    /* the branches its `class` took where a value picks one by the state (class_picks()), in the room ahead of the pointers; 0: none does */
     char *text;                        /* lumilang_malloc'd; a label's or a button's */
     const lv_image_dsc_t *pic;
     /* layout: */

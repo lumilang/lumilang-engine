@@ -43,6 +43,60 @@ static void tree_font_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (lumiv_ok(stated)) r->font = (uint16_t) lumiv_vocab(stated);
 }
 
+/* The classes a record's `class` names by a value that reads the state, folded into one figure as the object path
+ * keeps one per value (record_cond_refs()'s walk and value_class_sig()); 0 where no value reads the state. */
+/* @cost O(refs x (program + keys)) per class list; refs = its entries, nested at most LUMILANG_NODE_CLASSES deep, as value_string_reads and value_class_sig */
+static uint16_t tree_picks_fold(const ctx_t *c, lumiv_t ref, uint16_t sig, int depth)
+{
+    if (!lumiv_ok(ref) || depth > LUMILANG_NODE_CLASSES) return sig;
+    if (lumiv_is_arr(ref)) {
+        LUMIV_FOREACH(named, ref) sig = tree_picks_fold(c, named, sig, depth + 1);
+        return sig;
+    }
+    return value_is(ref) && value_string_reads(c, ref) ? (uint16_t) ((sig * 33u ^ value_class_sig(c, ref)) | 1u) : sig;
+}
+
+enum { TREE_PICKS_RESHAPE = 2 };   /* tree_node_t.picks: a pick read again where it stands that may move a box key; an odd figure is tree_picks_fold()'s */
+
+/* A text, tint or border colour only a pick states (`unset`, repaint_pick()'s) that the record holds from its build:
+ * the object would hold a value of its own a patch cannot put back (repaint_unsettable()), unless it is the theme's
+ * text colour. */
+/* @cost O(classes) per node; as tree_key */
+static bool tree_pick_held(ctx_t *c, const tree_node_t *r, lumiv_t node, int unset)
+{
+    if ((unset & 4) && (r->state & TST_OWN_COLOR) && !lv_color_eq(r->color, token_by_id(LUMIVV_FG))) return true;
+    if ((unset & 8) && (lumiv_ok(P(c, node, LUMIK_TINT)) || lumiv_ok(tree_key(c, node, LUMIK_TINT)))) return true;
+    return (unset & 16) && r->paint && (s_tree.paint[r->paint - 1].flags & TP_BORDER_COLOR);
+}
+
+/* At the build, a `class` that names a class by a value reading the state, as record_class_pick() takes it. A pick
+ * repaint_pick() moves in place is read again at every patch (patch_repaint()); any other is structural, the object
+ * a gate holding one figure per value: the record keeps their fold, which a patch holds it to (tree_picks_hold). The
+ * screen stands in for the widget the verdict asks; what a widget would hold of its own is tree_pick_held()'s. */
+/* @cost O(refs x (program + keys) + cls x keys) per node; as tree_picks_fold and repaint_pick */
+static void tree_picks_read(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    lumiv_t ref = patched(c, node, LUMIK_CLASS);
+    r->picks = tree_picks_fold(c, ref, 0, 0);
+    if (!r->picks) return;
+    r->flags |= TF_DYN;
+    int unset = 0, keys = repaint_pick(c, s_tree.root, node, ref, &unset);
+    if (!keys || tree_pick_held(c, r, node, unset)) return;
+    r->picks = keys & REPAINT_RESHAPE ? TREE_PICKS_RESHAPE : 0;
+}
+
+/* A state change at a record with a structural pick: whether the object path's gate would hold, by the comparison its
+ * patch makes (entry_holds()): each value's class read again in the patch's context, which holds no classes of the
+ * document, against the figure of the build. So a pick of a document class holds while the build named none, and
+ * moves at every patch once it named one: the record follows that, stale or read again, as the object does. */
+/* @cost O(refs x (program + keys)) per record; as tree_picks_fold */
+static bool tree_picks_hold(const ctx_t *c, const tree_node_t *r, lumiv_t node)
+{
+    ctx_t plain = *c;
+    plain.styles = lumiv_none();
+    return tree_picks_fold(&plain, patched(c, node, LUMIK_CLASS), 0, 0) == r->picks;
+}
+
 /* @cost O(classes + nodes x tracks) per read; as tree_key and tree_tint_children; bounded: the subtree walk runs only when the colour moved */
 static bool tree_paint(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
@@ -59,8 +113,6 @@ static bool tree_paint(ctx_t *c, tree_node_t *r, lumiv_t node)
     r->radius = tree_length(c, node, LUMIK_BORDER_RADIUS);
     r->radius = tree_image_corner(c, r, node);   /* compose: an image's `radius`, as image_fit() sets it */
     bool keys_moved = tree_paint_keys(c, r, node);   /* paint: a border, a ramp, a fill, `background-opacity` */
-    lumiv_t ref = patched(c, node, LUMIK_CLASS);
-    if (lumiv_ok(ref) && value_is(ref) && value_string_reads(c, ref)) r->flags |= TF_DYN;
     bool moved = !lv_color_eq(bg, r->bg) || !lv_color_eq(color, r->color) || bg_opa != r->bg_opa || font != r->font || radius != r->radius;
     if (!lv_color_eq(color, r->color)) tree_tint_children(r, r->color);
     if (r->look) tlook_rebase(r);   /* the record's own look is the base a look moves from */

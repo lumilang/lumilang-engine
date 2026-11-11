@@ -122,7 +122,10 @@ static bool tree_read(ctx_t *c, uint16_t at, lumiv_t node, int pkind)
     tree_sizes(c, r, node, pkind, r->parent == TREE_NONE);
     tree_spacing(c, r, node);
     if (s_tree_trial) tree_font_read(c, r, node);
-    else tree_paint(c, r, node);
+    else {
+        tree_paint(c, r, node);
+        tree_picks_read(c, r, node);
+    }
     if (!tree_kind_read(c, r, node)) return false;
     if (!tree_kind_build(c, at, node)) return false;   /* kinds: a group hosted, a bar's or a slider's value and range */
     if (!s_tree_trial && !tree_compose_read(c, at, node)) return false;   /* compose: `cache`, a surface in the cache's store; `clip` */
