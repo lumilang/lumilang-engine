@@ -11,8 +11,13 @@ halves are the colours its bytes say, against boxes filled with those colours;
 an A8 mask takes `tint` in two themes. MDI: an `mdi:` built-in draws its
 generated mask's opaque pixels in its tint. PLACEHOLDER: an absent, pending or
 refused picture draws the frame of a placeholder of its declared size, a
-valid one does not, and a bound picture arriving moves no sibling. Needs
-`python3 lumilang/render_harness/build.py`; builds the host renderer itself.
+valid one does not, and a bound picture arriving moves no sibling. FIT: a
+chart, a picture in thirds with a colour of its own in each corner and in the
+centre, shows each of those cells where its `fit` puts it and at the scale it
+gives, in a box of fixed size, one filled, one in percent, one that states
+`hug` and one that states no size. RADIUS: a one-colour picture at its own size is cut as a box of that
+`border-radius` is. Needs `python3 lumilang/render_harness/build.py`; builds the
+host renderer itself.
 """
 import argparse
 import base64
@@ -28,7 +33,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT / "plugin" / "host" / "render"))
-from render_test_util import png_rgb as png_rgb_of, render_binary  # noqa: E402
+from render_test_util import differing_pixels, png_rgb as png_rgb_of, render_binary  # noqa: E402
 sys.path[:0] = [str(ROOT / "plugin" / "host"), str(ROOT / "panel" / "main" / "images")]
 import harness  # noqa: E402
 import mdigen  # noqa: E402
@@ -39,6 +44,27 @@ CX, CY = W // 2, H // 2
 LEFT, RIGHT = (CX - 4, CY), (CX + 4, CY)   # the halves of a 16 x 16 picture centred on the panel
 CF = {"RGB565": 0x12, "RGB565A8": 0x14, "A8": 0x0E, "I1": 0x07, "I2": 0x08, "I4": 0x09}
 RED, BLUE = (0xFF, 0x00, 0x00), (0x00, 0x00, 0xFF)
+GREEN, YELLOW, WHITE, MAGENTA = (0x00, 0xFF, 0x00), (0xFF, 0xFF, 0x00), (0xFF, 0xFF, 0xFF), (0xFF, 0x00, 0xFF)
+CHART = {"top left": (RED, 0, 0), "top right": (GREEN, 2, 0), "bottom left": (BLUE, 0, 2),
+         "bottom right": (YELLOW, 2, 2), "centre": (WHITE, 1, 1)}
+FITS = (None, "contain", "cover", "fill", "none", "stretch")   # `stretch` is LVGL's word and no fit: contained
+BOX = (60, 40)
+SMALL, LARGE, TALL = (12, 12), (96, 48), (30, 60)
+WIDE, HIGH = (264, 24), (24, 264)   # past 256 px one step of scale moves an edge
+# The columns and rows a scaled chart's cells show in, as render_harness draws them: scaled up, a cell ends short.
+HELD = {
+    ("contain", SMALL): (((10, 20), (24, 33), (37, 46)), ((0, 10), (14, 23), (27, 36))),
+    ("contain", LARGE): (((0, 19), (20, 39), (40, 59)), ((5, 14), (15, 24), (25, 34))),
+    ("contain", TALL): (((20, 26), (27, 32), (34, 39)), ((0, 12), (14, 25), (27, 39))),
+    ("contain", WIDE): (((0, 43), (44, 87), (88, 131)), ((14, 17), (18, 21), (22, 25))),
+    ("contain", HIGH): (((14, 17), (18, 21), (22, 25)), ((0, 43), (44, 87), (88, 131))),
+    ("cover", SMALL): (((0, 15), (20, 35), (40, 55)), ((0, 5), (10, 25), (30, 39))),
+    ("cover", LARGE): (((0, 16), (18, 43), (45, 59)), ((0, 12), (14, 25), (27, 39))),
+    ("cover", TALL): ((None, (20, 38), None), (None, (0, 38), None)),
+    ("fill", SMALL): (((0, 15), (20, 35), (40, 55)), ((0, 10), (14, 23), (27, 36))),
+    ("fill", LARGE): (((0, 19), (20, 39), (40, 59)), ((0, 12), (14, 25), (27, 39))),
+    ("fill", TALL): (((0, 18), (20, 38), (40, 58)), ((0, 12), (14, 25), (27, 39))),
+}
 FAILS = []
 
 
@@ -64,7 +90,6 @@ def argb(c):
 
 def halves(cf):
     """A 16 x 16 picture whose left half is RED, or clear for a mask, and right half BLUE."""
-    rows = []
     if cf in ("RGB565", "RGB565A8"):
         px = b"".join((rgb565(RED) * 8 + rgb565(BLUE) * 8) for _ in range(16))
         alpha = bytes([0] * 8 + [255] * 8) * 16 if cf == "RGB565A8" else b""
@@ -74,6 +99,7 @@ def halves(cf):
     bpp = {"I1": 1, "I2": 2, "I4": 4}[cf]
     palette = argb(RED) + argb(BLUE) + b"\0\0\0\0" * ((1 << bpp) - 2)
     per = 8 // bpp
+    rows = []
     for _ in range(16):
         idx = [0] * 8 + [1] * 8
         rows.append(bytes(sum(v << (8 - bpp * (k + 1)) for k, v in enumerate(idx[i:i + per]))
@@ -86,12 +112,39 @@ def centred(node):
             "root": {"type": "box", "width": "fill", "height": "fill", "children": [dict(node, at=[50, 50])]}}
 
 
+def image(node):
+    return dict({"type": "image", "alt": "Art"}, **node)
+
+
 def doc(node):
-    return centred(dict({"type": "image", "alt": "Art"}, **node))
+    return centred(image(node))
 
 
-def box(colour, w=16, h=16):
-    return centred({"type": "box", "style": {"background-color": colour}, "width": w, "height": h})
+def box(colour, width=16, height=16, radius=None):
+    style = dict({"background-color": colour}, **({"border-radius": radius} if radius else {}))
+    return centred({"type": "box", "style": style, "width": width, "height": height})
+
+
+def chart(width, height):
+    """A picture in thirds each way, coloured as CHART says in its corners and its centre, MAGENTA between."""
+    cells = {(column, row): colour for colour, column, row in CHART.values()}
+    bands = [b"".join(rgb565(cells.get((column, row), MAGENTA)) * (width // 3) for column in range(3))
+             for row in range(3)]
+    return {"data": lvimg("RGB565", width, height, 2 * width, b"".join(band * (height // 3) for band in bands))}
+
+
+def boxed(kind, node, size):
+    """The image `node` in a box of `size`: fixed, a holder filled, a share of a holder, `hug` stated, or no size."""
+    width, height = size
+    holder = {"type": "box", "width": width, "height": height}
+    if kind == "fixed":
+        return centred(dict(node, width=width, height=height))
+    if kind == "filled":
+        return centred(dict(holder, children=[dict(node, width="fill", height="fill")]))
+    if kind == "percent":
+        return centred(dict(holder, width=2 * width, height=5 * height // 4,
+                            children=[dict(node, width="50%", height="80%", at=[50, 50])]))
+    return centred(dict(node, width="hug", height="hug") if kind == "hug" else node)
 
 
 class Renderers:
@@ -131,6 +184,38 @@ class Renderers:
 def px(frame, at):
     o = (at[1] * W + at[0]) * 3
     return tuple(frame[o:o + 3])
+
+
+def extent(frame, colour, window):
+    """The box (x0, y0, x1, y1), all inclusive, of `colour`'s pixels inside `window`; None where it has none."""
+    left, top, right, bottom = window
+    ink, columns, rows = bytes(colour), [], []
+    for y in range(top, bottom + 1):
+        row, at = frame[(y * W + left) * 3:(y * W + right + 1) * 3], -1
+        while (at := row.find(ink, at + 1)) >= 0:
+            if at % 3 == 0:   # on a pixel, not across two
+                columns.append(at // 3)
+                rows.append(y)
+    return (left + min(columns), rows[0], left + max(columns), rows[-1]) if rows else None
+
+
+def thirds(length, room):
+    """The spans a chart's three cells show in along one side, at its own size, centred in `room` and cut at its ends."""
+    start = room // 2 - length // 2
+    shown = [(max(start + third * length // 3, 0), min(start + (third + 1) * length // 3, room) - 1)
+             for third in range(3)]
+    return tuple(span if span[0] <= span[1] else None for span in shown)
+
+
+def landing(fit, picture, size):
+    """Each CHART cell's box from the corner of a box of `size`, None for one cut away: computed at the picture's
+    own size, HELD at a scale; no fit stated and a word that is no fit are contained."""
+    if fit == "none" or picture == size:
+        columns, rows = thirds(picture[0], size[0]), thirds(picture[1], size[1])
+    else:
+        columns, rows = HELD[fit if fit in ("cover", "fill") else "contain", picture]
+    return {place: columns[column] and rows[row] and (columns[column][0], rows[row][0], columns[column][1], rows[row][1])
+            for place, (_, column, row) in CHART.items()}
 
 
 def same_frame(r, d, what):
@@ -234,6 +319,50 @@ def check_arrival(r):
         fail("the picture did not arrive: the placeholder still names `alt`")
 
 
+def spans(found):
+    return "x {}..{} y {}..{}".format(found[0], found[2], found[1], found[3]) if found else "nowhere"
+
+
+def check_fit(renderers):
+    """Every fit lands the chart as landing() says in every kind of box; what `cover` draws past its box is not read."""
+    shapes = ((SMALL, "fixed", BOX), (LARGE, "fixed", BOX), (TALL, "fixed", BOX), (TALL, "filled", BOX),
+              (TALL, "percent", BOX), (TALL, "hug", TALL), (TALL, "sizeless", TALL))
+    cases = [(fit, *shape) for fit in FITS for shape in shapes]
+    cases += [("contain", WIDE, "fixed", (132, 40)), ("contain", HIGH, "fixed", (40, 132))]
+    for fit, picture, kind, size in cases:
+        width, height = size
+        node = image({"src": chart(*picture), **({"fit": fit} if fit else {})})
+        frame = renderers.harness(boxed(kind, node, size))
+        left, top = CX - width // 2, CY - height // 2
+        window = (left, top, left + width - 1, top + height - 1) if fit == "cover" else (0, 0, W - 1, H - 1)
+        wrong = []
+        for place, want in landing(fit, picture, size).items():
+            got = extent(frame, CHART[place][0], window)
+            got = got and (got[0] - left, got[1] - top, got[2] - left, got[3] - top)
+            if got != want:
+                wrong.append(f"{place} at {spans(got)}, want {spans(want)}")
+        if wrong:
+            fail(f"fit {fit or 'not stated'}, a {picture[0]} x {picture[1]} picture in a {kind} box of "
+                 f"{width} x {height}: its cells show {'; '.join(wrong)}")
+
+
+def check_radius(renderers):
+    """A radius of none, 0, 1, a mid value and one past half the side each cut the picture as a box's is cut."""
+    side, frames = 16, set()
+    plain = {"data": lvimg("RGB565", side, side, 2 * side, rgb565(RED) * side * side)}
+    # No scaled picture here: on the host a radius cuts no corner of one (issue 4091).
+    for radius in (None, 0, 1, 5, 40):
+        picture = renderers.harness(doc({"src": plain, **({} if radius is None else {"radius": radius})}))
+        rounded = renderers.harness(box("#ff0000", radius=radius))
+        apart = sorted(differing_pixels(picture, rounded, W, H)) if picture != rounded else []
+        if apart:
+            fail(f"radius {radius}: {len(apart)} pixels are not those of a box rounded by {radius or 0}, the first "
+                 f"at {apart[0]}: the picture's {px(picture, apart[0])}, the box's {px(rounded, apart[0])}")
+        frames.add(picture)
+    if len(frames) != 4:
+        fail(f"control: radii 0, 1, 5 and 40 cut {len(frames)} different frames, want 4")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--keep", metavar="DIR", help="write the documents and frames here and keep them")
@@ -244,7 +373,8 @@ def main():
         if a.keep:
             Path(a.keep).mkdir(parents=True, exist_ok=True)
         r = Renderers(a.keep or tmp)
-        for check in (check_formats, check_mdi, check_tint_follows_theme, check_placeholders, check_arrival):
+        for check in (check_formats, check_mdi, check_tint_follows_theme, check_placeholders, check_arrival,
+                      check_fit, check_radius):
             check(r)
     print(f"{'FAILED' if FAILS else 'all passed'} ({r.n} renders)")
     return 1 if FAILS else 0
