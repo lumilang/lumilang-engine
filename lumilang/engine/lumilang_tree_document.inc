@@ -34,7 +34,7 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
     bool built = tree_open(parent) && tree_add(c, root, TREE_NONE, -1) >= 0;
     if (!built && !s_tree_cover.count) tree_refused("unnamed");   /* a build that turns back is counted by a name, whatever turned it */
     const char *kept = built ? tree_layout_kept(s_tree_keeps | tree_layout_keeps(0)) : NULL;   /* layout: sizes the objects' own passes leave, in what is read and in what the trials read */
-    for (uint16_t at = 0; built && at < s_tree.count; at++) read += tree_built(&s_tree.n[at]);
+    for (uint16_t at = 0; built && at < s_tree.count; at++) read += tree_built(&s_tree.n[at]) && !(s_tree.n[at].press_kind & TREE_PLACEHOLDER);   /* kinds: a placeholder is no node built, as build_placeholder() counts none */
     if (kept) {
         tree_reason_once("doc", kept);
         built = false;
@@ -61,14 +61,21 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
 /* @cost O(nodes x areas x areas) per relayout; as tree_layout_all, then every record once through tree_inv; areas <= TREE_INV_MAX */
 static void tree_relayout(void)
 {
-    lv_area_t *was = lumilang_malloc(sizeof(lv_area_t) * s_tree.count);
-    for (uint16_t at = 0; was && at < s_tree.count; at++) tree_area(&s_tree.n[at], &was[at]);
+    lv_area_t *was = lumilang_malloc((sizeof(lv_area_t) + sizeof(int16_t)) * s_tree.count);
+    int16_t *length_was = was ? (int16_t *) (was + s_tree.count) : NULL;   /* behind the areas: each scroller's content length */
+    for (uint16_t at = 0; was && at < s_tree.count; at++) {
+        tree_area(&s_tree.n[at], &was[at]);
+        length_was[at] = s_tree.n[at].extent;
+    }
     tree_layout_all();
     if (!was) tree_copy_moved();   /* compose: nothing to compare, every copy is stale */
     for (uint16_t at = 0; at < s_tree.count; at++) {
         lv_area_t now;
         tree_area(&s_tree.n[at], &now);
-        if (was && !memcmp(&was[at], &now, sizeof now)) continue;
+        if (was && !memcmp(&was[at], &now, sizeof now)) {
+            if (length_was[at] != s_tree.n[at].extent) tree_bar_invalidate(&s_tree.n[at]);   /* a scroller whose content grew or shrank where it stands: its bar's length */
+            continue;
+        }
         tree_copy_touch(at);   /* compose: the copies holding what moved are stale */
         int32_t reach = LV_MAX(tree_shape_reach(at), tree_shadow_reach(at));   /* shapes: a line's caps or an arc's edge past its box; compose: a shadow's room */
         lv_area_increase(&now, reach, reach);
@@ -349,6 +356,10 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
     tree_node_t *r = &s_tree.n[at];
     bool hidden_was = r->flags & TF_HIDDEN;   /* kinds: a record that hides or shows where it stays repaints */
     if (tree_hidden(c, r, node)) *relayout = true;
+    if (r->press_kind & TREE_PLACEHOLDER) {   /* kinds: a placeholder reads its `hidden` and nothing else */
+        if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_invalidate(r, 0);
+        return;
+    }
     bool held = false, moved = false;
     if (!tree_patch_classes(c, at, node, relayout, &held, &moved)) {
         s_bound_refused = true;

@@ -111,6 +111,31 @@ static bool tree_record_room(void)
     return true;
 }
 
+/* A placeholder's record, as build_placeholder() makes its object: LVGL's default card of 24 px filled `danger`, with
+ * the theme card's radius and border (box_look_made() keeps both); no key of its node is read. Its warning and the
+ * report's count are filed when it is built to be shown, as the object's are. False: no room for the block its border
+ * is kept in. */
+static bool tree_placeholder_read(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    r->w_spec = r->h_spec = (int16_t) LUMILANG_PX(24);
+    r->max_w = r->max_h = INT16_MAX;
+    r->justify = LV_FLEX_ALIGN_START;
+    r->align = 0xFF;
+    r->bg = token_by_id(LUMIVV_DANGER);
+    r->bg_opa = LV_OPA_COVER;
+    r->radius = s_box.card_radius;
+    if (s_box.card_border) {
+        tree_lay_t *lay = tree_lay_make(r);
+        if (!lay) return false;
+        lay->border = s_box.card_border;
+    }
+    if (s_tree_trial) return true;
+    unsigned length = 0;
+    const char *name = lumiv_span(P(c, node, LUMIK_TYPE), &length);
+    placeholder_filed(c, name, length);
+    return true;
+}
+
 /* Record `at`'s node read into it, all but its `hidden` and its children: its sizes, spacing and paint, what its
  * kind reads and keeps beside it, its copy, clip and shadow, its place. False: the document has what this POC does
  * not draw, or a limit turned the read back. */
@@ -119,6 +144,7 @@ static bool tree_read(ctx_t *c, uint16_t at, lumiv_t node, int pkind)
 {
     tree_node_t *r = &s_tree.n[at];
     r->color = r->parent == TREE_NONE ? s_tree.color : s_tree.n[r->parent].color;
+    if (r->press_kind & TREE_PLACEHOLDER) return tree_placeholder_read(c, r, node);
     tree_sizes(c, r, node, pkind, r->parent == TREE_NONE);
     tree_spacing(c, r, node);
     if (s_tree_trial) tree_font_read(c, r, node);
@@ -144,6 +170,23 @@ static bool tree_children(ctx_t *c, uint16_t at, lumiv_t node)
     return true;
 }
 
+/* The kind of the record `node` becomes under record `parent`, by its type (tree_kind()). A type no kind answers to at
+ * all is build_placeholder()'s card: a spacer, *marks TREE_PLACEHOLDER; under a grid it is refused by name, its object
+ * taking no cell there (LVGL puts every one in the first). -1: the records do not draw it. */
+/* @cost O(kinds + rows + reasons x len) per node; as tree_kind, node_kind_known and tree_reason_once */
+static int tree_add_kind(ctx_t *c, lumiv_t node, uint16_t parent, uint8_t *marks)
+{
+    lumiv_t type = P(c, node, LUMIK_TYPE);
+    int kind = lumiv_is_str(type) ? tree_kind(lumiv_vocab(type)) : -1;
+    if (kind >= 0 || !lumiv_is_str(type) || node_kind_known(lumiv_vocab(type))) return kind;
+    if (parent != TREE_NONE && tree_grid(&s_tree.n[parent])) {
+        tree_reason_once("kind", "placeholder@grid");
+        return -1;
+    }
+    *marks = TREE_PLACEHOLDER;
+    return TK_SPACER;
+}
+
 /* One record and, depth first, its children's. A node hidden as the build comes to it (never the root) keeps its
  * record unread (TREE_UNBUILT) until it first shows (tree_show), as the object path builds a hidden node at its first
  * show (build_hidden()); the build reads its subtree once in a trial, which the caller closes (tree_trial_close), so
@@ -153,8 +196,8 @@ static bool tree_children(ctx_t *c, uint16_t at, lumiv_t node)
 static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
 {
     node = tree_instance(c, node);   /* kinds: an instance is its definition's root, in its scope */
-    lumiv_t tv = P(c, node, LUMIK_TYPE);
-    int kind = lumiv_is_str(tv) ? tree_kind(lumiv_vocab(tv)) : -1;
+    uint8_t marks = 0;
+    int kind = tree_add_kind(c, node, parent, &marks);
     if (kind < 0) return -1;
     if (s_tree.count >= TREE_MAX) {
         tree_refused("records");
@@ -173,6 +216,7 @@ static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
     r->first = r->next = TREE_NONE;
     r->kind = (uint8_t) kind;
     r->value = -1;
+    r->press_kind = marks;
     scope_read_in(c, node.s);
     c->cls_valid = false;
     if (!tree_hidden(c, r, node) || parent == TREE_NONE || s_tree_trial)
