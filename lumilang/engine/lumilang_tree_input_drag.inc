@@ -15,6 +15,16 @@ static bool tree_drag_hosts(const lv_obj_t *object)
 /* The press landed on a tap inside or over the drag record, not on it (drag_on_tap()). */
 static bool tree_drag_on_tap(void) { return s_tree_input.target != s_tree_input.host; }
 
+/* The host record is a bound slider along its width, as lv_slider reads its box (slider_across()). */
+/* @cost O(trees) per call; as tree_leave */
+static bool tree_drag_across(void)
+{
+    tree_t *was = tree_enter(s_tree_pointer);
+    bool across = s_tree.n[s_tree_input.host].w >= s_tree.n[s_tree_input.host].h;
+    tree_leave(was);
+    return across;
+}
+
 /* `dragging` on the drag record and everything in it (drag_state_tree()); a tap the press was handed over from stops looking pressed. */
 /* @cost O(nodes x depth + looks x entries x tracks x entries x sets) per claim or lift; the records after the host asked for their ancestor, then tlook_states; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_drag_state(bool on)
@@ -123,6 +133,7 @@ static bool tree_drag_blocks(int scroller, bool across)
     if (!s_tree_input.hears || drag_obj() != s_tree.root) return false;
     if (s_drag.claimed && !s_drag.yielded) return true;
     if (scroller != s_tree_input.host && !tree_is_above(scroller, s_tree_input.host)) return false;
+    if (s_tree.n[s_tree_input.host].kind == TK_SLIDER) return false;   /* a bound slider keeps its chain flags (apply_drag()) */
     unsigned polar = DRAG_PART(DRAG_ANGLE) | DRAG_PART(DRAG_RADIUS);
     return s_drag.parts & (polar | DRAG_PART(across ? DRAG_X : DRAG_Y));
 }

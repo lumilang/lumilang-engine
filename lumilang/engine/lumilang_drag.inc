@@ -224,8 +224,12 @@ static void drag_ends(lumiv_t cfg)
 }
 
 /* `bind` is the control's one part, on its own axis: its `$` the key, its range in the key's units. @req UI-141 */
+/* @cost O(trees) per call; as tree_drag_across, which only the records-only build asks; O(1) with an object */
 static unsigned char drag_bind_kind(lv_obj_t *object)
 {
+#if LUMILANG_RECORDS
+    if (tree_drag_hosts(object)) return tree_drag_across() ? DRAG_X : DRAG_Y;
+#endif
     return arc_is(object) ? DRAG_ANGLE : slider_across(object) ? DRAG_X : DRAG_Y;
 }
 

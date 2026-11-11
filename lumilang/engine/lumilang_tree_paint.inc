@@ -37,6 +37,12 @@ static int32_t tlook_grow_of(const tree_node_t *r)
     return 0;
 }
 
+/* How far a slider's knob stands past its box beside the grow of its press look: its padding and half its thickness. */
+static int32_t tree_knob_draw_reach(const tree_node_t *r)
+{
+    return r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) / 2 : 0;
+}
+
 /* A child's recolour under its parent's: LVGL stacks a child layer's recolor over the parent's (lv_color_over32). */
 static tree_recolor_t tree_recolor_under(tree_recolor_t parent, tree_recolor_t own)
 {
@@ -138,7 +144,8 @@ static void tree_draw_reading(lv_layer_t *layer, const tree_node_t *r, const lv_
         bar_draw_in(layer, &paint, &fill, box, box, along, track_radius);
     if (r->kind != TK_SLIDER) return;
     paint.bg_grad.dir = LV_GRAD_DIR_NONE;
-    lv_area_t knob = slider_knob_in(*box, &fill, reading->reversed, 0, 0);
+    int32_t grow = tlook_grow_of(r);   /* looks: the press look's, on the knob alone */
+    lv_area_t knob = slider_knob_in(*box, &fill, reading->reversed, grow, grow);
     paint.bg_color = tree_recolored(token_by_id(LUMIVV_FG), rc);
     lv_draw_rect(layer, &paint, &knob);
 }
@@ -228,7 +235,7 @@ static void tree_draw_border_after(lv_layer_t *layer, const tree_node_t *record,
 
 /* An image record's picture, fitted in its box as the image object's is (picture_fit(), picture_describe()): scaled
  * about its corner and placed by its fit, in the record's tint. */
-/* @cost O(depth x tracks) per draw; as tlook_fade */
+/* @cost O(depth x tracks) per draw; as tlook_fade and tlook_fade_text */
 static void tree_draw_image(lv_layer_t *layer, const tree_node_t *r, tree_recolor_t rc)
 {
     lv_draw_image_dsc_t image;
@@ -242,7 +249,7 @@ static void tree_draw_image(lv_layer_t *layer, const tree_node_t *r, tree_recolo
     if (!image.scale_x || !image.scale_y) return;
     picture_place(&box, iw, ih, tree_fit(r), image.scale_x, (lv_point_t) { 0, 0 }, &image.image_area);
     image.recolor = tree_recolored(r->color, rc);
-    image.opa = tlook_fade(r, image.opa);
+    image.opa = tlook_fade_text(r, image.opa);   /* values: a swap's while its picture fades through */
     image.antialias = PICTURE_ANTIALIAS;
     image.clip_radius = r->radius;   /* compose: the corners cut round, as picture_describe() takes the object's radius */
     lv_draw_image(layer, &image, &image.image_area);
@@ -268,8 +275,7 @@ static void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_area_t *box,
 static void tree_reach(uint16_t at, const lv_area_t *box, int32_t grow, lv_area_t *reach)
 {
     const tree_node_t *record = &s_tree.n[at];
-    int32_t knob = record->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(record->w, record->h) / 2 : 0;
-    int32_t own = grow + knob + tree_shape_reach(at) + tree_fit_reach(record);   /* shapes: a line's or an arc's ext draw size; layout: a fitted picture's */
+    int32_t own = grow + tree_knob_draw_reach(record) + tree_shape_reach(at) + tree_fit_reach(record);   /* shapes: a line's or an arc's ext draw size; layout: a fitted picture's */
     int32_t past = LV_MAX(own, tree_shadow_reach(at));   /* compose: a shadow's */
     *reach = *box;
     lv_area_increase(reach, past, past);
@@ -295,7 +301,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     layer->_clip_area = here;
     tree_shadow_draw(layer, at, &box, lv_color_to_32(rc.color, rc.opa));   /* compose: its shadow, under all it paints */
     tree_draw_fill(layer, r, &box, grow, rc);
-    tree_draw_ring(layer, at, &box, grow, tree_recolored(token_by_id(LUMIVV_FG), rc), false);   /* focus: the keypad's ring */
+    tree_draw_ring(layer, at, &box, r->kind == TK_SLIDER ? 0 : grow, tree_recolored(token_by_id(LUMIVV_FG), rc), false);   /* focus: the keypad's ring */
     tree_draw_kind(layer, at, &box, rc);
     if (tree_container(r)) {
         lv_area_t kids;

@@ -90,6 +90,9 @@ typedef struct {
 /* The document being built (s_doc_building, lumilang_internal.h) and its table, until adopted: a group laid out before
  * then reads through it. */
 static const lumilang_scopes_t *s_scopes_building;
+#if LUMILANG_RECORDS
+static const luminode_doc_t *s_state_building;   /* the state it is built from: a look an event turns mid-build reads it */
+#endif
 
 /* A verb bound from an each item points into the state, so the state lives as
  * long as the widgets that can emit it. */
@@ -162,8 +165,8 @@ static const lumilang_scopes_t *lumis_table_of(const luminode_doc_t *doc)
 
 /* The screen document read against its state, in scope `fs`; the local-state parts below use it. */
 #if LUMILANG_RECORDS
-/* The context `doc` is read in: the screen's names and state when it is the owned document, the building table alone
- * for the one being built (a look or a focus move during a build). */
+/* The context `doc` is read in: the screen's names and state when it is the owned document, the building table and
+ * the state it is built from for the one being built (a look or a focus move during a build). */
 static ctx_t doc_ctx(const luminode_doc_t *doc, uint16_t fs)
 #else
 static ctx_t screen_ctx(uint16_t fs)
@@ -171,8 +174,9 @@ static ctx_t screen_ctx(uint16_t fs)
 {
 #if LUMILANG_RECORDS
     bool held = doc == s_doc_owned;
+    const luminode_doc_t *state = held ? s_state_owned : doc == s_doc_building ? s_state_building : NULL;
     return (ctx_t) { .doc = doc, .scopes = lumis_table_of(doc), .fs = fs, .names = held ? s_names_owned : NULL,
-                     .state = held && s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none() };
+                     .state = state ? lumiv_of(state, luminode_root(state)) : lumiv_none() };
 #else
     return (ctx_t) { .doc = s_doc_owned, .scopes = s_scopes_owned, .fs = fs, .names = s_names_owned,
                      .state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none() };

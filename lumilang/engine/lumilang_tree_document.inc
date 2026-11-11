@@ -30,6 +30,7 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
     tree_t *was = tree_enter(tree);
     uint16_t scope = c->fs;
     bool built = tree_open(parent) && tree_add(c, root, TREE_NONE, -1) >= 0;
+    if (!built && !s_tree_cover.count) tree_refused("unnamed");   /* a build that turns back is counted by a name, whatever turned it */
     const char *kept = built ? tree_layout_kept() : NULL;   /* layout: sizes the objects' own passes leave */
     if (kept) {
         tree_reason_once("doc", kept);
@@ -125,6 +126,7 @@ static void tree_patch_one(lumiv_t state)
         scope_read_in(c, r->scope);
         repeat_scope_t frame = tree_frame_enter(c, at);   /* shapes: the repeat instance it was built in */
         bool moved = tree_paint(c, r, node);
+        if (r->bound) moved |= tree_bound_patch(c, r, node, &relayout);   /* values: the bound keys read again */
         if (r->kind == TK_LABEL || r->kind == TK_BUTTON) moved |= tree_patch_text(c, r, node, &relayout);
         if (r->kind == TK_SLIDER && tree_value(c, r, node))
             tree_invalidate(r, LUMILANG_PX(lv_dpx(6)) + r->h);
@@ -143,10 +145,12 @@ static void tree_patch_one(lumiv_t state)
     if (relayout) tree_relayout();
 }
 
-/* A state change: every tree of the held document patched in its turn. */
+/* A state change: every tree of the held document patched in its turn. False: a record met a value only a build can
+ * take (values), and the caller builds the document again. */
 /* @cost O(trees x nodes x (classes + len + entries x tracks x entries x sets)) per patch; as tree_patch_one over the trees alive */
-static void tree_patch(lumiv_t state)
+static bool tree_patch(lumiv_t state)
 {
+    s_bound_refused = false;
     for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
         next = tree->next;
         if (!tree_live(tree)) continue;
@@ -154,4 +158,5 @@ static void tree_patch(lumiv_t state)
         tree_patch_one(state);
         tree_leave(was);
     }
+    return !s_bound_refused;
 }

@@ -23,7 +23,7 @@ static int32_t tree_carried_px(const tree_node_t *r, bool horizontal, int32_t ro
 {
     const tree_lay_t *lay = tree_lay(r);
     int16_t pct100 = lay ? lay->pct100[horizontal ? 0 : 1] : 0;
-    return pct100 ? size_px((size_val_t) { 0, pct100, true }, room) : -1;
+    return pct100 ? size_px((size_val_t) { lay->px[horizontal ? 0 : 1], pct100, true }, room) : -1;   /* values: with a bound size's px */
 }
 
 /* LVGL's division to the closest whole number, as lv_flex.c and lv_grid.c share out a track. */

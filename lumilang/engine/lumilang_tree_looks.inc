@@ -55,6 +55,7 @@ typedef struct {
 typedef struct {
     uint32_t t0;
     char *text;              /* the text to land; NULL once it has */
+    const lv_image_dsc_t *pic;   /* values: an image's picture to land in its place; NULL once it has */
     uint16_t rec, ms;
     uint8_t curve;
     lv_opa_t opa;            /* the text's own opacity on the last frame */
@@ -119,7 +120,7 @@ static void tlook_native_move(tlook_t *l);
 static void tlook_frames(void);
 
 /* A button's native looks: [0] a plain one's, [1] one's that states a `color`; filled as a build reads its buttons. */
-static tlook_kind_t s_tl_kind[2];
+static tlook_kind_t s_tl_kind[3];   /* [2] a native slider's: its knob grown while pressed */
 
 static const tlook_kind_t *tlook_kind(const tlook_t *l) { return l->native ? &s_tl_kind[l->native - 1] : NULL; }
 
@@ -154,6 +155,18 @@ static void tlook_native(bool own_color)
     tlook_add_set(kind, 1, TLP_GROW, tlook_val(lv_color_black(), LUMILANG_PX(lv_dpx(3))));
     tlook_add_entry(kind, 2, TST_DISABLED);
     tlook_add_set(kind, 2, TLP_DARKEN, tlook_val(lv_color_make(0xE0, 0xE0, 0xE0), LV_OPA_50));
+}
+
+/* A native slider's one look (lumilang_slider.inc's s_native_look.grow on the knob): grown 3 dpx while pressed, on the button's
+ * pressed move. The knob alone grows; tree_draw_reading() reads the track. */
+static void tlook_native_slider(void)
+{
+    tlook_kind_t *kind = &s_tl_kind[2];
+    *kind = (tlook_kind_t) { .n_sets = 0 };
+    tlook_add_entry(kind, 0, TST_CHECKED);
+    tlook_add_entry(kind, 1, TST_PRESSED);
+    tlook_add_set(kind, 1, TLP_GROW, tlook_val(lv_color_black(), LUMILANG_PX(lv_dpx(3))));
+    tlook_add_entry(kind, 2, TST_DISABLED);
 }
 
 /* How a native property moves when a state turns, as LVGL picks a button's transition (obj_transition_states()): into
@@ -282,8 +295,8 @@ static tswap_t *tlook_swap_of(const tree_node_t *r)
     return NULL;
 }
 
-/* A text's: its own opacity a swap's while one fades it; a button's caption is under the button's stated opacity once
- * more, as the object path's caption takes the node's styles. */
+/* A text's or a picture's: its own opacity a swap's while one fades it; a button's caption is under the button's stated
+ * opacity once more, as the object path's caption takes the node's styles. */
 /* @cost O(depth x tracks) per call; as tlook_fade */
 static lv_opa_t tlook_fade_text(const tree_node_t *r, lv_opa_t opa)
 {
@@ -403,6 +416,7 @@ static uint8_t tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)
     bool own_color = (r->state & TST_OWN_COLOR) != 0;
     if (r->kind == TK_BUTTON && r->bg_opa <= LV_OPA_MIN) r->bg = token_by_id(LUMIVV_SURFACE_2);   /* the colour a checked fill fades in from, as the object's */
     if (r->kind == TK_BUTTON) tlook_native(own_color);
+    if (r->kind == TK_SLIDER) tlook_native_slider();
     resolve_node_classes(c, node);
     bool base_fill = c->base_fill;
     c->base_fill = false;   /* as apply_styles() leaves it: whether a class of the node paints its fill */
@@ -414,7 +428,7 @@ static uint8_t tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)
     s_n_scr_entry = s_n_scr_set = 0;
     look_collect(c, &one, node);
     c->base_fill = base_fill;
-    return r->kind == TK_BUTTON ? (uint8_t) (1 + own_color) : 0;
+    return r->kind == TK_SLIDER ? 3 : r->kind == TK_BUTTON ? (uint8_t) (1 + own_color) : 0;
 }
 
 /* How many native properties a kind's sets name, each marked in `named`. */
@@ -994,6 +1008,11 @@ static void tree_relayout(void);
 static void tlook_swap_land(tswap_t *swap)
 {
     tree_node_t *r = &s_tree.n[swap->rec];
+    if (swap->pic) {   /* values: a picture lands in the box its first one fixed */
+        r->pic = swap->pic;
+        swap->pic = NULL;
+        tree_invalidate(r, 0);
+    }
     if (!swap->text) return;
     lv_point_t was = tree_text_size(r);
     free(r->text);

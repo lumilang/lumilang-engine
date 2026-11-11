@@ -1,6 +1,6 @@
 /* POC, not for merge. The record path, input: from the one object's press events, the press's target
- * (lumilang_tree_input_zone.inc), a drag on a record (lumilang_tree_input_drag.inc), scroll (lumilang_tree_input_scroll.inc), a
- * slider's drag, tap and hold.
+ * (lumilang_tree_input_zone.inc), a drag on a record or a bound slider (lumilang_tree_input_drag.inc), scroll
+ * (lumilang_tree_input_scroll.inc), tap and hold.
  * Included by lumilang_tree.inc. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
@@ -54,21 +54,6 @@ static int tree_scroller_at(lv_point_t p)
     return found;
 }
 
-/* The finger at `x` on slider record `r`: the value lv_slider reads off the track (slider_value_at, the padding left
- * out, a reversed range read from the far end), written to its `bind` as bind_changed() writes an object's. */
-/* @cost O(readings + locals + fp x names + groups x shapes x ptx x instr) per move; as tree_reading_of and bind_write */
-static void tree_slide(ctx_t *c, tree_node_t *r, int32_t x, bool held)
-{
-    (void) held;
-    const tree_reading_t *reading = tree_reading_of((uint16_t) (r - s_tree.n));
-    if (!reading) return;
-    int32_t length = r->w - r->pad[1] - r->pad[3];
-    int32_t reach = reading->reversed ? r->x + r->w - 1 - r->pad[1] - x : x - (r->x + r->pad[3]);
-    int32_t value = slider_value_at(reach, length, reading->min, reading->max);
-    if (value == reading->value) return;
-    bind_write(lumiv_get(lumiv_at_scope(c->doc, r->node, r->scope), LUMIK_BIND), value, reading->shift);
-}
-
 /* The press's target by lumilang_zone.inc's rules, moved into its box by a grab pad's win; the drag it is in or over hears it. */
 /* @cost O(nodes x depth + cands x cands x depth + looks x entries x tracks x entries x sets + parts x locals) per press; as tree_hit, tree_pressed and tree_drag_press; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_on_press(ctx_t *c, lv_point_t p)
@@ -88,19 +73,15 @@ static void tree_on_press(ctx_t *c, lv_point_t p)
 }
 
 /* The drag hears the move first, as LVGL sends PRESSING before it looks for a scroll, and loses the press on the read
- * after a scroller took it (drag_scroll_lost()); a slider follows the finger; any other press may become a scroll; a
+ * after a scroller took it (drag_scroll_lost()); a bound slider's finger is that drag's; the press may become a scroll; a
  * hold fires once at TREE_HOLD_MS unless a drag claimed the press, and ends the press as press_answer() does. */
-/* @cost O(nodes + depth + children + locals + fp x names + groups x shapes x ptx x instr + looks x entries x tracks x entries x sets) per move; as tree_drag_send, tree_scroll_on_move, tree_slide and tree_pressed; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+/* @cost O(nodes + depth + children + locals + fp x names + groups x shapes x ptx x instr + looks x entries x tracks x entries x sets) per move; as tree_drag_send, tree_scroll_on_move and tree_pressed; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_on_move(ctx_t *c, int target, lv_point_t p)
 {
     if (s_tree.dragging) tree_drag_end(LV_EVENT_PRESS_LOST);
     else if (s_tree_input.hears) tree_drag_send(LV_EVENT_PRESSING);
     tree_node_t *pressed = target >= 0 ? &s_tree.n[target] : NULL;
-    if (pressed && pressed->kind == TK_SLIDER) {
-        if (p.x != s_tree.last.x) tree_slide(c, pressed, p.x, true);
-    } else {
-        tree_scroll_on_move();
-    }
+    tree_scroll_on_move();
     if (pressed && (pressed->flags & TF_HOLD) && !s_tree.held && !s_tree.dragging && !s_press_claimed && lv_tick_get() - s_tree.down_ms >= TREE_HOLD_MS) {
         s_tree.held = true;
         tree_fire(c, pressed, LUMIK_HOLD);
@@ -109,19 +90,15 @@ static void tree_on_move(ctx_t *c, int target, lv_point_t p)
     s_tree.last = p;
 }
 
-/* The lift: the drag hears it first; a scroll comes to rest; if it was no scroll, a slider lands on its step and a tap
- * target fires its `set` (LVGL's CLICKED: anywhere the press began on it), silent under a drag that claimed the press. */
-/* @cost O(keys + locals + fp x names + groups x shapes x ptx x instr + parts x moves + children + nodes + areas x areas) per lift; as tree_drag_end, tree_fire, tree_slide and tree_scroll_lift */
-static void tree_on_release(ctx_t *c, int target, lv_point_t p)
+/* The lift: the drag hears it first, a bound slider's too, which lands on its step there; a scroll comes to rest; if it was
+ * no scroll, a tap target fires its `set` (LVGL's CLICKED: anywhere the press began on it), silent under a drag that claimed the press. */
+/* @cost O(keys + locals + fp x names + groups x shapes x ptx x instr + parts x moves + children + nodes + areas x areas) per lift; as tree_drag_end, tree_fire and tree_scroll_lift */
+static void tree_on_release(ctx_t *c, int target)
 {
     tree_drag_end(s_tree.dragging ? LV_EVENT_PRESS_LOST : LV_EVENT_RELEASED);
     if (s_tree.dragging && s_tree.scroller >= 0) tree_scroll_lift();   /* island: an ancestor object scrolled, no record did */
     tree_node_t *pressed = target >= 0 ? &s_tree.n[target] : NULL;
     if (!pressed || s_tree.dragging) return;
-    if (pressed->kind == TK_SLIDER) {
-        tree_slide(c, pressed, p.x, false);
-        return;
-    }
     if ((pressed->flags & TF_TAP) && !(pressed->state & TST_DISABLED) && !s_tree.held && !s_press_claimed) tree_fire(c, pressed, LUMIK_TAP);
 }
 
@@ -137,7 +114,7 @@ static void tree_touch(lv_event_code_t code, lv_point_t p)
     p.x += s_tree_input.shift.x;
     p.y += s_tree_input.shift.y;
     if (code == LV_EVENT_PRESSING) tree_on_move(&c, s_tree_input.target, p);
-    else if (code == LV_EVENT_RELEASED) tree_on_release(&c, s_tree_input.target, p);
+    else if (code == LV_EVENT_RELEASED) tree_on_release(&c, s_tree_input.target);
     else tree_drag_end(LV_EVENT_PRESS_LOST);
     if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
         tree_pressed(-1);

@@ -93,10 +93,11 @@ static tree_grab_t *tree_grab_new(ctx_t *c, tree_node_t *r, int words)
 /* @cost O(depth) per node; the ancestors asked for a drag */
 static void tree_drag_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
-    if (!lumiv_ok(P(c, node, LUMIK_DRAG))) return;
+    bool bound = r->kind == TK_SLIDER && control_bound(P(c, node, LUMIK_VALUE), LUMIVV_SLIDER) && lumiv_ok(lumiv_get(node, LUMIK_BIND));   /* a one-part drag with no `drag` object (apply_drag()) */
+    if (!lumiv_ok(P(c, node, LUMIK_DRAG)) && !bound) return;
     bool inside = false;
     for (const tree_node_t *above = tree_parent(r); above && !inside; above = tree_parent(above)) inside = above->press_kind & TIN_DRAG;
-    if (r->kind > TK_COL || inside) {
+    if ((r->kind > TK_COL && !bound) || inside) {
         LUMILOG(W, 197, "tree POC: 'drag' on a node that is no box, row or col, or in another drag: not a drag");
         c->rep->ignored_props++;
         return;

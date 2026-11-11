@@ -161,6 +161,9 @@ static void parsed_free(parsed_t *p)
     if (p->doc && p->doc == s_doc_building) {
         s_doc_building = NULL;
         s_scopes_building = NULL;
+#if LUMILANG_RECORDS
+        s_state_building = NULL;
+#endif
     }
     luminode_free(p->doc);
     luminode_free(p->state);
@@ -497,6 +500,9 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     lumiv_t doc = parsed_doc(p);
     s_doc_building = p->doc;
     s_scopes_building = p->scopes;
+#if LUMILANG_RECORDS
+    s_state_building = p->state;
+#endif
     ctx_t c = { .doc = p->doc,
                 .styles = lumiv_get(doc, LUMIK_CLASSES),
                 .state = parsed_state(p),
@@ -680,6 +686,9 @@ static void adopt_screen(lv_obj_t *scr, parsed_t *p, const lumilang_report_t *re
     s_scopes_owned = p->scopes;
     s_doc_building = NULL;   /* adopted: lumis_table_of() finds it as the screen's */
     s_scopes_building = NULL;
+#if LUMILANG_RECORDS
+    s_state_building = NULL;
+#endif
     s_pool_bytes  = p->pool_bytes;
     s_node_count  = p->node_count;
     s_doc_fingerprint = p->doc_fingerprint;
@@ -1656,7 +1665,7 @@ static bool fast_patch(luminode_doc_t *state, int *moved, bool flips)
            && (!s_n_dirty || lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, true));
     WHY_FALLBACK(ok);
 #if LUMILANG_RECORDS
-    if (ok) tree_patch(c.state);   /* POC: the records that read the state */
+    if (ok) ok = tree_patch(c.state);   /* the records that read the state; false: one needs a build */
 #endif
     if (!ok) luminode_names_release();   /* patched, it lives on for trig_restate(), which gives it back */
     percent_settle();   /* the shares it moved, placed with their boxes resolved first (SEC-22) */
@@ -2591,6 +2600,9 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
             s_sheets[i].p = *p;
             s_doc_building = NULL;   /* kept as a sheet: found there */
             s_scopes_building = NULL;
+#if LUMILANG_RECORDS
+            s_state_building = NULL;
+#endif
             return LUMILANG_OK;
         }
     }
