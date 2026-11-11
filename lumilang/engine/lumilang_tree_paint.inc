@@ -212,7 +212,28 @@ static void tree_draw_image(lv_layer_t *layer, const tree_node_t *r, tree_recolo
     lv_draw_image(layer, &image, &image.image_area);
 }
 
-/* What a record's kind draws over its fill: a text, a value on its track, a hosted group, a picture. */
+/* An image record's `alt` where it has no picture, as the caption image_placeholder() puts on the object: one line of
+ * the caption role in `muted`, centred, cut with dots, as wide as the box and centred in it, inside the box. */
+/* @cost O(bytes + depth x tracks) per draw; as tree_label_draw and tlook_fade_text */
+static void tree_draw_alt(lv_layer_t *layer, const tree_node_t *r, const lv_area_t *box, tree_recolor_t rc)
+{
+    lv_draw_label_dsc_t label;
+    lv_draw_label_dsc_init(&label);
+    label.base.layer = layer;
+    label.font = font_role_v(LUMIVV_CAPTION);
+    label.color = tree_recolored(token_by_id(LUMIVV_MUTED), rc);
+    label.opa = tlook_fade_text(r, label.opa);
+    label.text = r->text;
+    label.text_static = 1;
+    label.align = LV_TEXT_ALIGN_CENTER;
+    int32_t line = lv_font_get_line_height(label.font), top = box->y1 + lv_area_get_height(box) / 2 - line / 2;   /* lv_obj_center()'s halves, each truncated */
+    lv_area_t caption = { box->x1, top, box->x2, top + line - 1 };
+    const lv_area_t clip_was = layer->_clip_area;
+    if (lv_area_intersect(&layer->_clip_area, &clip_was, box)) tree_label_draw(layer, r, &label, &caption);
+    layer->_clip_area = clip_was;
+}
+
+/* What a record's kind draws over its fill: a text, a value on its track, a hosted group, a picture or its `alt`. */
 /* @cost O(bytes + depth + readings + log hosts + shapes x pts x rows x w) per draw; as tree_draw_text, tree_draw_reading and tree_draw_group */
 static void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_area_t *box, tree_recolor_t rc)
 {
@@ -224,6 +245,7 @@ static void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_area_t *box,
     else if (TK_SHAPE_KIND(r->kind)) tree_draw_line(layer, at, lv_color_to_32(rc.color, rc.opa));   /* shapes */
     else if (r->kind == TK_ARC) tree_draw_arc(layer, at, box, rc);
     else if (r->kind == TK_IMAGE && r->pic) tree_draw_image(layer, r, rc);
+    else if (r->kind == TK_IMAGE && r->text) tree_draw_alt(layer, r, box, rc);
 }
 
 /* How far record `at` draws: its box grown by its press look, a slider's knob, a line's or an arc's edge and a fitted
