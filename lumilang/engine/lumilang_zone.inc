@@ -132,6 +132,7 @@ bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad)
     return true;
 }
 
+#if !LUMILANG_RECORDS   /* no outline_json without an object build */
 /* A polygon target: its outline in px of its box, and the pad round it. */
 /* @cost O(pts) per dump; pts <= LUMILANG_LINE_MAX_POINTS */
 static void outline_json(lv_obj_t *obj, const line_draw_t *ld, FILE *out)
@@ -140,11 +141,15 @@ static void outline_json(lv_obj_t *obj, const line_draw_t *ld, FILE *out)
     for (int i = 0; i < ld->n; i++) fprintf(out, "%s%d,%d", i ? "," : "", (int) ld->pt[i].x, (int) ld->pt[i].y);
     fprintf(out, "],\"pad\":%d", (int) zone_pad(obj));
 }
+#endif
 
 /* A shaped node's pieces for the tree dump, in box units: [{"poly":[x,y,...]},{"circle":[cx,cy,r]},{"ellipse":[cx,cy,rx,ry]}]. */
 /* @cost O(pieces x pts) per dump; pieces <= HIT_MAX_PIECES, pts <= HIT_MAX_VERTS */
 void lumilang_node_hit_json(lv_obj_t *obj, FILE *out)
 {
+#if LUMILANG_RECORDS
+    (void) obj; (void) out;   /* an object has no hit shape here; a record's is its own (tree_hit) */
+#else
     const int16_t *q = hit_blob_of(obj);
     const line_draw_t *ld = hit_is_polygon(obj) ? line_draw_of(obj) : NULL;
     if (ld) outline_json(obj, ld, out);
@@ -158,6 +163,7 @@ void lumilang_node_hit_json(lv_obj_t *obj, FILE *out)
         q += 1 + len;
     }
     fputc(']', out);
+#endif
 }
 
 /* Whether a 3D item's target shows its item at p. */

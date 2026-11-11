@@ -253,14 +253,24 @@ static input_field_t *input_of(lv_obj_t *o)
 /* @cost O(options x chars) per call; as input_shown */
 const char *lumilang_input_text(lv_obj_t *o, char *out, size_t cap)
 {
+#if LUMILANG_RECORDS
+    (void) o; (void) out; (void) cap;
+    return NULL;   /* a document with an `input` is refused (kind:input): there is no field */
+#else
     input_field_t *field = input_of(o);
     bool placeholder;
     return field ? input_shown(field, out, cap, &placeholder) : NULL;
+#endif
 }
 
 bool lumilang_input_is(lv_obj_t *o)
 {
+#if LUMILANG_RECORDS
+    (void) o;
+    return false;
+#else
     return input_of(o) != NULL;
+#endif
 }
 
 bool lumilang_keyboard_open(void)
@@ -408,6 +418,7 @@ static const char *key_caption(const keyboard_key_t *key, char out[24])
     }
 }
 
+#if !LUMILANG_RECORDS   /* no key_name without an object build */
 /* A key's name in the tree dump: its character, a cycle's text, or its role. */
 static const char *key_name(const keyboard_key_t *key, char out[32])
 {
@@ -420,6 +431,7 @@ static const char *key_name(const keyboard_key_t *key, char out[32])
     else snprintf(out, 32, "sys_kb.%s", ROLES[key->action]);
     return out;
 }
+#endif
 
 static bool keyboard_epaper(void)
 {
@@ -901,6 +913,15 @@ static void keyboard_key_role(lumilang_key_role_t role)
 }
 
 /* The keyboard's keys, for the tree dump: how many, and each one's area and name. */
+#if LUMILANG_RECORDS
+int lumilang_keyboard_keys(lv_obj_t *sheet) { (void) sheet; return 0; }   /* no field, so no keyboard sheet */
+
+bool lumilang_keyboard_key(lv_obj_t *sheet, int index, lv_area_t *area, char name[32])
+{
+    (void) sheet; (void) index; (void) area; (void) name;
+    return false;
+}
+#else
 int lumilang_keyboard_keys(lv_obj_t *sheet)
 {
     return sheet && sheet == s_kb.sheet ? s_live->plan.count : 0;
@@ -913,6 +934,7 @@ bool lumilang_keyboard_key(lv_obj_t *sheet, int index, lv_area_t *area, char nam
     key_name(&s_live->plan.keys[index].key, name);
     return true;
 }
+#endif
 
 /* ------------------------------------------------- the field's own events */
 
