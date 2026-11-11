@@ -115,11 +115,16 @@ static lv_obj_t *tree_whole(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t roo
 /* @cost O(nodes x classes x items x keys + hosts + readings + copies + clips) per show; nodes = the record's subtree, as tree_read, tree_children and tree_side_place */
 static bool tree_show_read(ctx_t *c, uint16_t at, lumiv_t node)
 {
-    uint16_t hosts = s_tree_kinds.count, readings = s_tree_kinds.readings, copies = s_tree.copy_count, clips = s_tree.clip_count;
+    uint16_t hosts = s_tree_kinds.count, readings = s_tree_kinds.readings, clips = s_tree.clip_count;
+#if LUMILANG_CACHE_PART   /* an image with no cache part keeps no copy (tree_copy_read) */
+    uint16_t copies = s_tree.copy_count;
+#endif
     bool read = tree_read(c, at, node, s_tree.n[s_tree.n[at].parent].kind);
     if (s_tree_kinds.count > hosts) tree_side_place(s_tree_kinds.host, sizeof s_tree_kinds.host[0], s_tree_kinds.count);
     if (s_tree_kinds.readings > readings) tree_side_place(s_tree_kinds.reading, sizeof s_tree_kinds.reading[0], s_tree_kinds.readings);
+#if LUMILANG_CACHE_PART
     if (s_tree.copy_count > copies) tree_side_place(s_tree.copy, sizeof s_tree.copy[0], s_tree.copy_count);
+#endif
     if (s_tree.clip_count > clips) tree_side_place(s_tree.clip, sizeof s_tree.clip[0], s_tree.clip_count);
     return read && tree_children(c, at, node);
 }
