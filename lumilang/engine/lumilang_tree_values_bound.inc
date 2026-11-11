@@ -117,12 +117,51 @@ static bool tree_icon_hold(lumilang_icon_t held)
     return slot != NULL;
 }
 
-/* The icon `name` as a record's picture, at once. A build holds a store's icon until the tree goes. Refused: a name
- * with no icon (the objects draw its `alt`), no room to hold one more, and at a patch a picture the store holds, which
- * only a build takes under the tree's hold. */
-/* @cost O(len + reasons x len) per call; as image_icon; a refusal counted as tree_refused */
-static int tree_picture_put(tree_node_t *record, const char *name, unsigned bytes, bool build)
+/* An image record with no picture shows its `alt` as the object's placeholder does (image_placeholder()): the box
+ * filled with `surface-2`, the text kept on the record for the caption tree_draw_alt() draws. Refused: no room for it. */
+/* @cost O(len + reasons x len) per call; len <= IMAGE_ALT_MAX; a refusal counted as tree_refused */
+static int tree_placeholder_put(ctx_t *context, tree_node_t *record, lumiv_t node, bool build)
 {
+    record->pic = NULL;
+    if (s_tree_trial) return 0;   /* a trial makes no text: its picture's size is all it asks */
+    char alt[IMAGE_ALT_MAX];
+    lumiv_text(P(context, node, LUMIK_ALT), alt, sizeof alt);
+    size_t length = strlen(alt);
+    char *text = lumilang_malloc(length + 1);
+    if (!text) {
+        tree_refused("memory");
+        return TB_REFUSED;
+    }
+    memcpy(text, alt, length + 1);
+    free(record->text);
+    record->text = text;
+    record->bound &= (uint16_t) ~TREE_BOUND_HELD;
+    record->bg = token_by_id(LUMIVV_SURFACE_2);
+    record->bg_opa = LV_OPA_COVER;
+    if (build) context->rep->image_placeholders++;
+    return TB_PAINT;
+}
+
+/* A picture arrived where the placeholder stood: its caption and fill go, as image_attach() cleans the object. */
+static void tree_placeholder_drop(tree_node_t *record)
+{
+    if (!record->text) return;
+    free(record->text);
+    record->text = NULL;
+    record->bg_opa = LV_OPA_TRANSP;
+}
+
+/* The icon `name` as a record's picture, at once; a name with no icon shows the placeholder (tree_placeholder_put). A
+ * build holds a store's icon until the tree goes. Refused: a link, whose frames the host delivers to its object's
+ * slot; no room to hold one more icon; and at a patch a picture the store holds, which only a build takes under the
+ * tree's hold. */
+/* @cost O(len + reasons x len) per call; as image_icon and tree_placeholder_put; a refusal counted as tree_refused */
+static int tree_picture_put(ctx_t *context, tree_node_t *record, lumiv_t node, const char *name, unsigned bytes, bool build)
+{
+    if (name && image_is_link(name, bytes)) {
+        if (build) tree_reason_once("value", "src=link");
+        return TB_REFUSED;
+    }
     lumilang_icon_t held = 0;
     const lv_image_dsc_t *picture = name ? image_icon(name, bytes, &held) : NULL;
     if (!build && picture == record->pic) {
@@ -140,10 +179,8 @@ static int tree_picture_put(tree_node_t *record, const char *name, unsigned byte
         tree_refused("memory");
         return TB_REFUSED;
     }
-    if (!picture) {
-        if (build) tree_reason_once("value", "src=no-icon");
-        return TB_REFUSED;
-    }
+    if (!picture) return tree_placeholder_put(context, record, node, build);
+    tree_placeholder_drop(record);
     record->pic = picture;
     record->bound = (uint16_t) (held ? record->bound | TREE_BOUND_HELD : record->bound & ~TREE_BOUND_HELD);
     return TB_PAINT;
@@ -191,6 +228,7 @@ static int tree_picture_inline(tree_node_t *record, lumiv_t value, bool build)
         }
         *slot = block;
     }
+    tree_placeholder_drop(record);
     record->pic = &block->dsc;
     record->bound &= (uint16_t) ~TREE_BOUND_HELD;
     if (had) image_block_release(had);
@@ -211,7 +249,7 @@ static int tree_bound_source(ctx_t *context, tree_node_t *record, lumiv_t node, 
     if (!name && lumiv_is_obj(value)) return reads | tree_picture_inline(record, value, build);
     if (name) tree_block_drop(record);
     if (!build && tree_picture_swap(context, record, name, bytes)) return reads;
-    return reads | tree_picture_put(record, name, bytes, build);
+    return reads | tree_picture_put(context, record, node, name, bytes, build);
 }
 
 /* An image's tint as the objects set it: the node's own (tint_read(), tint_set()'s read) over its last class's, the
