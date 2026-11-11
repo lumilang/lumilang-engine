@@ -174,15 +174,15 @@ static int32_t tree_view_move(const tree_node_t *a, const tree_node_t *f, int32_
     return far_diff > 0 && after - far_diff >= 0 ? -far_diff : 0;
 }
 
-/* A pressed button or slider comes into view, as LVGL's click focus brings its object (LV_OBJ_FLAG_SCROLL_ON_FOCUS, set
- * by button_init() and slider_init()): lv_obj_scroll_to_view_recursive() with its animation over the record scrollers
+/* A pressed button, slider or toggle comes into view, as LVGL's click focus brings its object (LV_OBJ_FLAG_SCROLL_ON_FOCUS,
+ * set by button_init(), slider_init() and toggle_init()): lv_obj_scroll_to_view_recursive() with its animation over the record scrollers
  * above the press's record, each swept by scroll_area_into_view()'s move, a sweep under way ended first; a scroller
  * further up counts what those below it are about to move. A snapping scroller is left where it is. */
 /* @cost O(depth x (nodes + areas x areas)) per press; depth <= LUMILANG_MAX_DEPTH, as tree_sweep */
 static void tree_press_into_view(int target)
 {
     const tree_node_t *f = target >= 0 ? &s_tree.n[target] : NULL;
-    if (!f || (f->kind != TK_BUTTON && f->kind != TK_SLIDER)) return;
+    if (!f || (f->kind != TK_BUTTON && f->kind != TK_SLIDER && f->kind != TK_TOGGLE)) return;
     lv_point_t ahead = { 0, 0 };
     for (uint16_t at = f->parent; at != TREE_NONE; at = s_tree.n[at].parent) {
         tree_node_t *a = &s_tree.n[at];
