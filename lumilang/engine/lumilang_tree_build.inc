@@ -158,13 +158,71 @@ static bool tree_read(ctx_t *c, uint16_t at, lumiv_t node, int pkind)
     return tree_layout_read(c, &s_tree.n[at], node, pkind);
 }
 
+/* Whether every record from `first` on has been read: none is a part hidden as the build came to it. */
+/* @cost O(nodes) per run; nodes = the records of one row of a list */
+static bool tree_run_built(uint16_t first)
+{
+    for (uint16_t at = first; at < s_tree.count; at++)
+        if (!tree_built(&s_tree.n[at])) return false;
+    return true;
+}
+
+/* Whether a list in place has other rows now than its record holds: the items of its array, held to the list's room
+ * (each_room()), against its children, one a row. False for a record that is no list, or not read yet. */
+/* @cost O(children) per patch of a container that reads the state; children = the list's rows, <= 64 */
+static bool tree_rows_moved(ctx_t *c, const tree_node_t *r, lumiv_t node)
+{
+    lumiv_t each = r->kind <= TK_COL && tree_built(r) ? lumiv_get_out(node, LUMIK_EACH) : lumiv_none();
+    if (!lumiv_is_obj(each)) return false;
+    lumiv_t items = bound(c, each);
+    int rows = 0, listed = lumiv_is_arr(items) ? (int) lumiv_len(items) : 0;
+    listed = LV_MIN(listed, each_room(each, lumiv_is_true(P(c, node, LUMIK_WRAP))));
+    for (uint16_t row = r->first; row != TREE_NONE; row = s_tree.n[row].next) rows++;
+    return rows != listed;
+}
+
+/* An `each` built in place (build_each_in_place()): record `at`'s one template child once per item of its array, at
+ * most the list's room (each_in_place_count() counts and names the rest), each row read in its item's scope and its
+ * run of records noted. False, by name: the list is in a row or a repeat instance itself, has not the one template, or
+ * a row holds a repeat or a part hidden as the build came to it; or a row refused the build. */
+/* @cost O(rows x count x nodes x classes x items x keys) per list; rows <= 64 (LUMILANG_EACH_LIMIT_MAX), as tree_add_child for each row */
+static bool tree_add_rows(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t each, uint16_t *last)
+{
+    lumiv_t kids = P(c, node, LUMIK_CHILDREN), items = bound(c, each);
+    if (c->scope.d || c->in_repeat || !lumiv_is_arr(kids) || lumiv_len(kids) != 1) {
+        tree_reason_once("key", "each=nested");
+        return false;
+    }
+    s_tree.n[at].flags |= TF_DYN;
+    if (!lumiv_is_arr(items)) return true;   /* no items: an empty list */
+    bool added = true;
+    int built = 0, count = each_in_place_count(c, node, (int) lumiv_len(items), each_room(each, lumiv_is_true(P(c, node, LUMIK_WRAP))));   /* the room is the limit at most: one count and one line for both of the objects' */
+    LUMIV_FOREACH(item, items) {
+        if (built == count || !added) break;
+        uint16_t first = s_tree.count, frames = s_tree_shapes.frames;
+        c->scope = item;
+        c->scope_idx = built;
+        added = tree_add_child(c, lumiv_at(kids, 0), at, s_tree.n[at].kind, last);
+        if (added && (s_tree_shapes.frames != frames || !tree_run_built(first) || !tree_row_note(first, s_tree.count, built))) {
+            tree_reason_once("key", "each=nested");
+            added = false;
+        }
+        built++;
+    }
+    c->scope = lumiv_none();
+    c->scope_idx = 0;
+    return added;
+}
+
 /* Record `at`'s children added as records, depth first, at the records' end. False: one refused the build. */
-/* @cost O(nodes x classes x items x keys) per record; nodes = its subtree, as tree_add_child; bounded: tree_add_child recurses into tree_add once per record, which the nodes factor counts */
+/* @cost O(nodes x classes x items x keys) per record; nodes = its subtree, as tree_add_child and tree_add_rows; bounded: tree_add_child recurses into tree_add once per record, which the nodes factor counts */
 static bool tree_children(ctx_t *c, uint16_t at, lumiv_t node)
 {
     int kind = s_tree.n[at].kind;
     if (!tree_container(&s_tree.n[at]) || kind == TK_SPACER) return true;
     uint16_t last = TREE_NONE;
+    lumiv_t each = lumiv_get_out(node, LUMIK_EACH);
+    if (lumiv_is_obj(each)) return tree_add_rows(c, at, node, each, &last);
     LUMIV_FOREACH(child, P(c, node, LUMIK_CHILDREN))
         if (!tree_add_child(c, child, at, kind, &last)) return false;   /* shapes: linked after the last; a repeat's children once per instance */
     return true;
