@@ -141,6 +141,7 @@ static void tree_patch_one(lumiv_t state)
         if (moved) tree_invalidate(r, 0);
         repeat_scope_swap(c, &frame);
     }
+    tlook_test_arm();   /* looks: the host's test hook, once the first build has its states */
     tlook_states(now);
     if (relayout) tree_relayout();
 }

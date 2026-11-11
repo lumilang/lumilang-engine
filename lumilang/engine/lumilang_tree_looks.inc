@@ -82,8 +82,22 @@ typedef struct {
     bool eases : 1;          /* `transition_property`: the document's transition in place of the release's (tlook_timing) */
     tlook_track_t track[];
 } tlook_t;
+
+/* What the looks ask of the refresh and the document parts, which come after them; lumilang.c fills the table. @req CI-31 */
+typedef struct {
+    void (*relayout)(void);                                   /* tree_relayout() */
+    void (*timer_run)(void);                                  /* tree_timer_run() */
+#if LUMILANG_TREE_REFR
+    bool (*refr_whole_screen)(const lv_display_t *d);         /* tree_refr_whole_screen() */
+#endif
+} tree_looks_hooks_t;
+static const tree_looks_hooks_t s_tree_looks;
+
 #else
 /* -------------------------------------------------------------------------------------------------------- looks -- */
+
+static lv_display_t *s_tl_display;   /* the display whose frames sample the looks */
+static bool s_tl_native;             /* the animation that samples the native moves runs */
 
 static tval_t tlook_val(lv_color_t color, int32_t num) { return (tval_t) { color, (uint8_t) tree_clamp(0, num, 255) }; }
 static bool tlook_same(uint8_t lp, tval_t a, tval_t b)
@@ -114,10 +128,6 @@ static int32_t tlook_at(const tlook_move_t *t, uint32_t e)
     a.act_time = (int32_t) e;
     return anim_path_of((lumilang_curve_t) t->curve)(&a);
 }
-
-static void tlook_move(tlook_t *l);
-static void tlook_native_move(tlook_t *l);
-static void tlook_frames(void);
 
 /* A button's native looks: [0] a plain one's, [1] one's that states a `color`; filled as a build reads its buttons. */
 static tlook_kind_t s_tl_kind[3];   /* [2] a native slider's: its knob grown while pressed */
@@ -194,6 +204,15 @@ static void tlook_timing(const tlook_t *l, uint8_t lp, bool pressed, uint16_t *m
 
 /* ---- a document's looks: lumilang_look.inc's entries, sets and tracks, written to a record ---- */
 
+/* The border's colour: `border-color`, the hairline's `outline`, else what LVGL gives the kind (the card's grey, black). */
+static lv_color_t tree_border_color(const tree_node_t *r)
+{
+    const tree_paint_t *paint = tree_paint_of(r);
+    if (paint && (paint->flags & TP_BORDER_COLOR)) return paint->border;
+    if (paint && (paint->flags & TP_HAIRLINE)) return token_by_id(LUMIVV_OUTLINE);
+    return tree_card(r) ? tree_card_look(LV_STYLE_BORDER_COLOR).color : lv_style_prop_get_default(LV_STYLE_BORDER_COLOR).color;
+}
+
 /* A property of the record's own paint, as a look's value; a property with no field (opacity, scale) at its identity. */
 static lv_style_value_t tlook_field(const tree_node_t *r, uint8_t lp)
 {
@@ -217,6 +236,22 @@ static bool tlook_fielded(const tree_node_t *r, uint8_t lp)
     if (lp == LP_TEXT) return r->kind != TK_IMAGE;
     return lp == LP_BG || lp == LP_BG_OPA || lp == LP_RADIUS || lp == LP_TINT || lp == LP_BORDER;
 }
+
+/* A text colour down the records that state none of their own (an image keeps its tint); each repainted. */
+/* @cost O(nodes x tracks) per call; nodes = the record's subtree, tracks <= TLP__N; bounded: tree_invalidate reads one record's look block */
+static void tree_tint_below(const tree_node_t *r, lv_color_t color, bool repaint)
+{
+    for (uint16_t child = r->first; child != TREE_NONE; child = s_tree.n[child].next) {
+        tree_node_t *record = &s_tree.n[child];
+        if ((record->state & TST_OWN_COLOR) || record->kind == TK_IMAGE || lv_color_eq(record->color, color)) continue;
+        record->color = color;
+        if (repaint && (record->kind == TK_LABEL || record->kind == TK_BUTTON)) tree_invalidate(record, 0);
+        tree_tint_below(record, color, repaint);
+    }
+}
+
+/* @cost O(nodes x tracks) per call; as tree_tint_below, each text it reaches repainted */
+static void tree_tint_children(const tree_node_t *r, lv_color_t color) { tree_tint_below(r, color, true); }
 
 /* @cost O(nodes x tracks) per write; as tree_tint_children, on a text colour only */
 static void tlook_field_set(tree_node_t *r, uint8_t lp, lv_style_value_t v)
@@ -532,6 +567,172 @@ static void tlook_listen(const tlook_t *l, tree_node_t *r)
     if (takes) (control ? control : r)->flags |= takes;
 }
 
+/* The swap's text is the record's now; a label whose size moved lays the tree out again. */
+/* @cost O(nodes x areas x areas + bytes) per landing; as tree_relayout and tree_text_size */
+static void tlook_swap_land(tswap_t *swap)
+{
+    tree_node_t *r = &s_tree.n[swap->rec];
+    if (swap->pic) {   /* values: a picture lands in the box its first one fixed */
+        r->pic = swap->pic;
+        swap->pic = NULL;
+        tree_invalidate(r, 0);
+    }
+    if (!swap->text) return;
+    lv_point_t was = tree_text_size(r);
+    free(r->text);
+    r->text = swap->text;
+    swap->text = NULL;
+    lv_point_t size = tree_text_size(r);
+    if (was.x != size.x || was.y != size.y) s_tree_looks.relayout();
+    tree_invalidate(&s_tree.n[swap->rec], 0);
+}
+
+static void tlook_swap_end(tswap_t *swap)
+{
+    free(swap->text);
+    *swap = (tswap_t) { 0 };
+    s_tree.n_swap--;
+}
+
+/* A swap's frame at `now` by trig_swap_frame(), the object path's: out to nothing by the midpoint, the text lands, back in; whether it still fades. */
+/* @cost O(nodes x areas x areas + bytes) per frame; as tlook_swap_land */
+static bool tlook_swap_frame(tswap_t *swap, uint32_t now)
+{
+    trig_slot_t slot = { .ms = swap->ms, .curve = swap->curve, .base = { .num = LV_OPA_COVER }, .swapped = swap->swapped };
+    lv_style_value_t shows = slot.base;
+    bool done = trig_swap_frame(&slot, now - swap->t0, &shows) == TP_DONE;
+    if (slot.swapped && !swap->swapped) tlook_swap_land(swap);
+    swap->swapped = slot.swapped;
+    lv_opa_t opa = done ? LV_OPA_COVER : (lv_opa_t) shows.num;
+    if (opa != swap->opa) {
+        swap->opa = opa;
+        tree_invalidate(&s_tree.n[swap->rec], 0);
+    }
+    if (done) tlook_swap_end(swap);
+    return !done;
+}
+
+/* The move of track `t`; only a track that moves or waits has one. */
+static tlook_move_t *tlook_move_of(const tlook_t *l, const tlook_track_t *t) { return &l->move[t - l->track]; }
+
+/* What `t` shows at `now`: its move, or its drawn look. */
+static tval_t tlook_shows(const tlook_t *l, const tlook_track_t *t, uint32_t now)
+{
+    if (!t->tween || !l->move) return t->to;
+    const tlook_move_t *move = tlook_move_of(l, t);
+    return tlook_mix(t->lp, move->from, t->to, tlook_at(move, now - move->t0));
+}
+
+/* A native property's frame at `now`: written and the record repainted only when the glass would show it differently; whether it still moves. */
+/* @cost O(nodes x tracks + areas x areas) per property per frame; as tlook_put and tree_invalidate; bounded: the subtree walk runs on a text colour that moved */
+static bool tlook_frame(tlook_t *l, tlook_track_t *t, uint32_t now)
+{
+    tree_node_t *r = &s_tree.n[l->rec];
+    tlook_move_t *move = l->move ? tlook_move_of(l, t) : NULL;
+    if (!move) t->tween = t->queued = false;
+    if (t->queued && (int32_t) (now - move->t1) >= 0) {   /* its delay over, a queued move starts from what the last frame drew */
+        move->from = t->drawn;
+        t->to = move->next;
+        move->t0 = move->t1;
+        move->ms = move->next_ms;
+        move->curve = LUMILANG_CURVE_LINEAR;   /* a delayed move is the rest style's */
+        t->queued = false;
+        t->tween = true;
+    }
+    tval_t shows = tlook_shows(l, t, now);
+    bool moving = t->tween && now - move->t0 < move->ms;
+    if (!moving && t->tween) { t->tween = false; shows = t->to; }
+    if (!tlook_same(t->lp, shows, t->drawn)) {
+#if LUMILANG_TEST_COUNTERS
+        if (getenv("TREE_TRACE")) fprintf(stderr, "@@TLOOK rec %u lp %u owner %d tween %d queued %d num %d->%d now %d\n", l->rec, t->lp, t->owner, t->tween,
+                                          t->queued, (int) t->drawn.num, (int) t->to.num, (int) shows.num);
+#endif
+        int32_t shrank = t->lp == TLP_GROW && t->drawn.num > shows.num ? t->drawn.num - shows.num : 0;   /* where it was drawn grown */
+        t->drawn = shows;
+        tlook_put(r, t->lp, shows);
+        tree_invalidate(r, shrank);
+    }
+    return moving || t->queued;
+}
+
+/* @cost O(tracks x (nodes x tracks + areas x areas)) per block per pass; tracks <= TLP__N, as tlook_frame */
+static bool tlook_native_frames(tlook_t *l, uint32_t now)
+{
+    bool moving = false;
+    for (uint8_t t = 0; t < l->n_tracks; t++) moving |= tlook_frame(l, &l->track[t], now);
+    l->native_moving = moving;
+    if (!moving) {   /* at rest again: the moves' room goes back */
+        free(l->move);
+        l->move = NULL;
+    }
+    return moving;
+}
+
+/* The heartbeat's looks, and a frame's: every moving block's document looks as look_draw() runs a node's - its
+ * timelines, an entry kept on through `min` let go, each property's frame. */
+/* @cost O(looks x entries x tracks x node_sets) per frame; as look_tick, look_release, look_resolve and look_frame; bounded: entries <= LOOK_NODE_ENTRIES */
+static bool tlook_tick(uint32_t now)
+{
+    bool running = false, native = false;
+    for (uint16_t i = 0; i < s_tree.n_look; i++) {
+        tlook_t *l = s_tree.look[i];
+        if (l->native_moving && !s_tl_native) native |= tlook_native_frames(l, now);
+        if (!l->moving) continue;
+        bool moving = false, ended = false;
+        look_node_t n = tlook_open(l);
+        for (uint8_t k = 0; k < n.n; k++) ended |= look_tick(&n, &n.entry[k], now) | look_release(&n, &n.entry[k], now, &moving);
+        if (ended) moving |= look_resolve(&n, now);
+        else for (uint8_t t = 0; t < n.n_tracks; t++) moving |= look_frame(&n, &n.track[t], now);
+        tlook_close();
+        l->moving = moving;
+        running |= moving;
+    }
+    for (uint8_t i = 0; s_tree.n_swap && i < TREE_LOOK_SWAPS; i++)
+        if (s_tree.swap[i].on) running |= tlook_swap_frame(&s_tree.swap[i], now);
+    s_tree.tl_running = running;
+    return running || native;
+}
+
+/* One tree's frame: its looks sampled, what they repaint handed to LVGL's walk. */
+/* @cost O(looks x entries x tracks x node_sets + areas x areas) per frame LVGL draws; as tlook_tick and lv_inv_area */
+static void tlook_frame_one(lv_display_t *display, lv_event_code_t code)
+{
+    if (code == LV_EVENT_REFR_READY) return;
+#if LUMILANG_TREE_REFR
+    if (s_tree.refr_owned && s_tree_looks.refr_whole_screen(display)) return;   /* the owned refresh samples them at its own start */
+#endif
+    tlook_tick(lv_tick_get());
+    if (!s_tree.refr_owned) return;
+    for (uint16_t i = 0; i < s_tree.n_inv; i++) lv_inv_area(display, &s_tree.inv[i]);
+    s_tree.n_inv = 0;
+}
+
+/* @cost O(trees x (looks x entries x tracks x node_sets + areas x areas)) per frame LVGL draws; as tlook_frame_one for each tree */
+static void tlook_frame_cb(lv_event_t *e)
+{
+    lv_display_t *display = lv_event_get_target(e);
+    lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_DELETE) { s_tl_display = NULL; return; }
+    for (tree_t *tree = s_tree_list, *next; tree; tree = next) {   /* every tree's looks, each entered */
+        next = tree->next;
+        if (!tree_live(tree)) continue;
+        tree_t *was = tree_enter(tree);
+        tlook_frame_one(display, code);
+        tree_leave(was);
+    }
+}
+
+/* The frames of the display the looks are on call tlook_frame_cb(), from the first look that moves. */
+static void tlook_frames(void)
+{
+    lv_display_t *display = lv_display_get_default();
+    if (!display || display == s_tl_display) return;
+    lv_display_add_event_cb(display, tlook_frame_cb, LV_EVENT_REFR_START, NULL);
+    lv_display_add_event_cb(display, tlook_frame_cb, LV_EVENT_REFR_READY, NULL);
+    lv_display_add_event_cb(display, tlook_frame_cb, LV_EVENT_DELETE, NULL);
+    s_tl_display = display;
+}
+
 /* The record's native looks, then its document's, into one block; a record that states an `opacity` gets one too. */
 /* @cost O(classes x items x keys + sets) per node; as tlook_scratch */
 static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
@@ -589,17 +790,6 @@ static int tlook_owner(const tlook_t *l, uint8_t lp, int below, const tlook_set_
     return -1;
 }
 
-/* The move of track `t`; only a track that moves or waits has one. */
-static tlook_move_t *tlook_move_of(const tlook_t *l, const tlook_track_t *t) { return &l->move[t - l->track]; }
-
-/* What `t` shows at `now`: its move, or its drawn look. */
-static tval_t tlook_shows(const tlook_t *l, const tlook_track_t *t, uint32_t now)
-{
-    if (!t->tween || !l->move) return t->to;
-    const tlook_move_t *move = tlook_move_of(l, t);
-    return tlook_mix(t->lp, move->from, t->to, tlook_at(move, now - move->t0));
-}
-
 /* Room for the record's native moves, kept until the last of them ends; false, logged, without memory: the look snaps. */
 static bool tlook_move_room(tlook_t *l)
 {
@@ -624,6 +814,53 @@ static bool tlook_holds(const tlook_t *l, uint8_t state)
     return false;
 }
 
+
+/* A pass of LVGL's animation timer, the clock a style transition is sampled on (and lv_refr_now()'s, ahead of a forced
+ * frame): every native move's frame; with the last of them over, the animation ends on this pass. */
+/* @cost O(trees x looks x tracks x (nodes x tracks + areas x areas)) per pass; looks = records with a look block, as tlook_native_frames over the trees alive */
+static void tlook_native_pass(lv_anim_t *a, int32_t value)
+{
+    (void) value;
+    bool any = false;
+    uint32_t now = lv_tick_get();
+    for (tree_t *tree = s_tree_list, *next; tree; tree = next) {   /* every tree's, each entered */
+        next = tree->next;
+        if (!tree_live(tree)) continue;
+        tree_t *was = tree_enter(tree);
+        for (uint16_t i = 0; i < s_tree.n_look; i++)
+            if (s_tree.look[i]->native_moving) any |= tlook_native_frames(s_tree.look[i], now);
+        tree_leave(was);
+    }
+    if (any) return;
+    a->repeat_cnt = 1;
+    a->act_time = a->duration;
+}
+
+static void tlook_native_done(lv_anim_t *a)
+{
+    (void) a;
+    s_tl_native = false;
+}
+
+/* A native move starts: sampled by one animation of LVGL's while any runs; with no memory for it, by the heartbeat. */
+/* @cost O(looks) per call; as tree_timer_run */
+static void tlook_native_move(tlook_t *l)
+{
+    l->native_moving = true;
+    tlook_frames();
+    if (s_tl_native) return;
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, &s_tl_native);
+    lv_anim_set_custom_exec_cb(&a, tlook_native_pass);
+    lv_anim_set_deleted_cb(&a, tlook_native_done);
+    lv_anim_set_values(&a, 0, 1000);   /* a value new on every pass, so each one is run */
+    lv_anim_set_duration(&a, 1000);
+    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+    lv_anim_set_early_apply(&a, false);
+    s_tl_native = lv_anim_start(&a) != NULL;
+    if (!s_tl_native) s_tree_looks.timer_run();
+}
 
 /* Entry `owner` has `t` now, as LVGL makes a style transition: none where the two looks are equal, a snap where the
  * property has no transition or the block is not on the glass yet; a move from what the last frame drew, at once or -
@@ -661,38 +898,6 @@ static void tlook_retime(tlook_t *l, tlook_track_t *t, int owner, uint32_t now)
     t->tween = true;
     t->queued = false;
     tlook_native_move(l);
-}
-
-/* A native property's frame at `now`: written and the record repainted only when the glass would show it differently; whether it still moves. */
-/* @cost O(nodes x tracks + areas x areas) per property per frame; as tlook_put and tree_invalidate; bounded: the subtree walk runs on a text colour that moved */
-static bool tlook_frame(tlook_t *l, tlook_track_t *t, uint32_t now)
-{
-    tree_node_t *r = &s_tree.n[l->rec];
-    tlook_move_t *move = l->move ? tlook_move_of(l, t) : NULL;
-    if (!move) t->tween = t->queued = false;
-    if (t->queued && (int32_t) (now - move->t1) >= 0) {   /* its delay over, a queued move starts from what the last frame drew */
-        move->from = t->drawn;
-        t->to = move->next;
-        move->t0 = move->t1;
-        move->ms = move->next_ms;
-        move->curve = LUMILANG_CURVE_LINEAR;   /* a delayed move is the rest style's */
-        t->queued = false;
-        t->tween = true;
-    }
-    tval_t shows = tlook_shows(l, t, now);
-    bool moving = t->tween && now - move->t0 < move->ms;
-    if (!moving && t->tween) { t->tween = false; shows = t->to; }
-    if (!tlook_same(t->lp, shows, t->drawn)) {
-#if LUMILANG_TEST_COUNTERS
-        if (getenv("TREE_TRACE")) fprintf(stderr, "@@TLOOK rec %u lp %u owner %d tween %d queued %d num %d->%d now %d\n", l->rec, t->lp, t->owner, t->tween,
-                                          t->queued, (int) t->drawn.num, (int) t->to.num, (int) shows.num);
-#endif
-        int32_t shrank = t->lp == TLP_GROW && t->drawn.num > shows.num ? t->drawn.num - shows.num : 0;   /* where it was drawn grown */
-        t->drawn = shows;
-        tlook_put(r, t->lp, shows);
-        tree_invalidate(r, shrank);
-    }
-    return moving || t->queued;
 }
 
 /* After any native entry turned: each property's owner again, a move where it changed. */
@@ -779,6 +984,23 @@ static void tlook_want(tlook_t *l, uint8_t entry, bool on, uint32_t now)
     tlook_resolve(l, now);
 }
 
+/* The heartbeat samples from now on. */
+/* @cost O(looks) per call; as tree_timer_run */
+static void tlook_run(void)
+{
+    tlook_frames();
+    s_tree_looks.timer_run();
+    if (!s_tree.tl_running && s_tree.timer) lv_timer_ready(s_tree.timer);   /* from rest a move's first pass is the next timer round, as the object path's paused timer resumes */
+    s_tree.tl_running = true;
+}
+
+/* @cost O(looks) per move; as tree_timer_run */
+static void tlook_move(tlook_t *l)
+{
+    l->moving = true;
+    tlook_run();
+}
+
 /* After a record's document entries were read at `now`: a block new to the glass shows each property's owner at once;
  * else, where an entry turned, lumilang_look.inc finds the owners and the moves; the heartbeat runs what moves or waits out a `min`. */
 /* @cost O(tracks x node_sets + entries) per call; as look_resolve */
@@ -794,17 +1016,10 @@ static void tlook_own_resolve(tlook_t *l, look_node_t *n, bool turned, uint32_t 
     if (moving) tlook_move(l);
 }
 
-#if LUMILANG_TEST_COUNTERS
-static void tlook_test_arm(void);
-#endif
-
 /* Every record's state entries against its states now (a press, a patch of disabled or checked, tree_state_set()). */
 /* @cost O(looks x entries x tracks x node_sets) per call; looks = records with a look block, as tlook_want and look_resolve; bounded: entries <= LOOK_NODE_ENTRIES, a record's document entries read only when its states moved */
 static void tlook_states(uint32_t now)
 {
-#if LUMILANG_TEST_COUNTERS
-    tlook_test_arm();
-#endif
     for (uint16_t i = 0; i < s_tree.n_look; i++) {
         tlook_t *l = s_tree.look[i];
         const tree_node_t *r = &s_tree.n[l->rec];
@@ -868,167 +1083,12 @@ static void tlook_binds(ctx_t *c, tree_node_t *r, uint32_t now)
     tlook_close();
 }
 
-static void tree_timer_run(void);
-static bool tlook_tick(uint32_t now);
-static lv_display_t *s_tl_display;   /* the display whose frames sample the looks */
-static bool s_tl_native;             /* the animation that samples the native moves runs */
-
-/* @cost O(tracks x (nodes x tracks + areas x areas)) per block per pass; tracks <= TLP__N, as tlook_frame */
-static bool tlook_native_frames(tlook_t *l, uint32_t now)
-{
-    bool moving = false;
-    for (uint8_t t = 0; t < l->n_tracks; t++) moving |= tlook_frame(l, &l->track[t], now);
-    l->native_moving = moving;
-    if (!moving) {   /* at rest again: the moves' room goes back */
-        free(l->move);
-        l->move = NULL;
-    }
-    return moving;
-}
-
-/* A pass of LVGL's animation timer, the clock a style transition is sampled on (and lv_refr_now()'s, ahead of a forced
- * frame): every native move's frame; with the last of them over, the animation ends on this pass. */
-/* @cost O(trees x looks x tracks x (nodes x tracks + areas x areas)) per pass; looks = records with a look block, as tlook_native_frames over the trees alive */
-static void tlook_native_pass(lv_anim_t *a, int32_t value)
-{
-    (void) value;
-    bool any = false;
-    uint32_t now = lv_tick_get();
-    for (tree_t *tree = s_tree_list, *next; tree; tree = next) {   /* every tree's, each entered */
-        next = tree->next;
-        if (!tree_live(tree)) continue;
-        tree_t *was = tree_enter(tree);
-        for (uint16_t i = 0; i < s_tree.n_look; i++)
-            if (s_tree.look[i]->native_moving) any |= tlook_native_frames(s_tree.look[i], now);
-        tree_leave(was);
-    }
-    if (any) return;
-    a->repeat_cnt = 1;
-    a->act_time = a->duration;
-}
-
-static void tlook_native_done(lv_anim_t *a)
-{
-    (void) a;
-    s_tl_native = false;
-}
-
-/* A native move starts: sampled by one animation of LVGL's while any runs; with no memory for it, by the heartbeat. */
-/* @cost O(looks) per call; as tree_timer_run */
-static void tlook_native_move(tlook_t *l)
-{
-    l->native_moving = true;
-    tlook_frames();
-    if (s_tl_native) return;
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, &s_tl_native);
-    lv_anim_set_custom_exec_cb(&a, tlook_native_pass);
-    lv_anim_set_deleted_cb(&a, tlook_native_done);
-    lv_anim_set_values(&a, 0, 1000);   /* a value new on every pass, so each one is run */
-    lv_anim_set_duration(&a, 1000);
-    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-    lv_anim_set_early_apply(&a, false);
-    s_tl_native = lv_anim_start(&a) != NULL;
-    if (!s_tl_native) tree_timer_run();
-}
-
 /* A frame LVGL draws itself (its refresh timer where this file does not own the refresh, a forced lv_refr_now()) is
  * the frame at its tick, as trig_frame_cb() makes an object screen's: the looks are sampled as it starts, and what
  * they repaint is handed to that walk. The heartbeat's own refresh has sampled already. */
 /* @cost O(looks x entries x tracks x node_sets + areas x areas) per frame LVGL draws; as tlook_tick and lv_inv_area */
-static void tlook_frame_one(lv_display_t *display, lv_event_code_t code);
-#if LUMILANG_TREE_REFR
-static bool tree_refr_whole_screen(const lv_display_t *d);
-#endif
-
-/* @cost O(trees x (looks x entries x tracks x node_sets + areas x areas)) per frame LVGL draws; as tlook_frame_one for each tree */
-static void tlook_frame_cb(lv_event_t *e)
-{
-    lv_display_t *display = lv_event_get_target(e);
-    lv_event_code_t code = lv_event_get_code(e);
-    if (code == LV_EVENT_DELETE) { s_tl_display = NULL; return; }
-    for (tree_t *tree = s_tree_list, *next; tree; tree = next) {   /* every tree's looks, each entered */
-        next = tree->next;
-        if (!tree_live(tree)) continue;
-        tree_t *was = tree_enter(tree);
-        tlook_frame_one(display, code);
-        tree_leave(was);
-    }
-}
-
-/* One tree's frame: its looks sampled, what they repaint handed to LVGL's walk. */
-/* @cost O(looks x entries x tracks x node_sets + areas x areas) per frame LVGL draws; as tlook_tick and lv_inv_area */
-static void tlook_frame_one(lv_display_t *display, lv_event_code_t code)
-{
-    if (code == LV_EVENT_REFR_READY) return;
-#if LUMILANG_TREE_REFR
-    if (s_tree.refr_owned && tree_refr_whole_screen(display)) return;   /* the owned refresh samples them at its own start */
-#endif
-    tlook_tick(lv_tick_get());
-    if (!s_tree.refr_owned) return;
-    for (uint16_t i = 0; i < s_tree.n_inv; i++) lv_inv_area(display, &s_tree.inv[i]);
-    s_tree.n_inv = 0;
-}
-
-/* The frames of the display the looks are on call tlook_frame_cb(), from the first look that moves. */
-static void tlook_frames(void)
-{
-    lv_display_t *display = lv_display_get_default();
-    if (!display || display == s_tl_display) return;
-    lv_display_add_event_cb(display, tlook_frame_cb, LV_EVENT_REFR_START, NULL);
-    lv_display_add_event_cb(display, tlook_frame_cb, LV_EVENT_REFR_READY, NULL);
-    lv_display_add_event_cb(display, tlook_frame_cb, LV_EVENT_DELETE, NULL);
-    s_tl_display = display;
-}
-
-/* The heartbeat samples from now on. */
-/* @cost O(looks) per call; as tree_timer_run */
-static void tlook_run(void)
-{
-    tlook_frames();
-    tree_timer_run();
-    if (!s_tree.tl_running && s_tree.timer) lv_timer_ready(s_tree.timer);   /* from rest a move's first pass is the next timer round, as the object path's paused timer resumes */
-    s_tree.tl_running = true;
-}
-
-/* @cost O(looks) per move; as tree_timer_run */
-static void tlook_move(tlook_t *l)
-{
-    l->moving = true;
-    tlook_run();
-}
 
 /* ---- a picked text fading through: lumilang_trigger.inc's swap, on a record ---- */
-
-static void tree_relayout(void);
-
-/* The swap's text is the record's now; a label whose size moved lays the tree out again. */
-/* @cost O(nodes x areas x areas + bytes) per landing; as tree_relayout and tree_text_size */
-static void tlook_swap_land(tswap_t *swap)
-{
-    tree_node_t *r = &s_tree.n[swap->rec];
-    if (swap->pic) {   /* values: a picture lands in the box its first one fixed */
-        r->pic = swap->pic;
-        swap->pic = NULL;
-        tree_invalidate(r, 0);
-    }
-    if (!swap->text) return;
-    lv_point_t was = tree_text_size(r);
-    free(r->text);
-    r->text = swap->text;
-    swap->text = NULL;
-    lv_point_t size = tree_text_size(r);
-    if (was.x != size.x || was.y != size.y) tree_relayout();
-    tree_invalidate(&s_tree.n[swap->rec], 0);
-}
-
-static void tlook_swap_end(tswap_t *swap)
-{
-    free(swap->text);
-    *swap = (tswap_t) { 0 };
-    s_tree.n_swap--;
-}
 
 /* Every swap ends where it is, its text not landed, and every native move's room goes back: the tree is going. */
 /* @cost O(looks) per free; looks = records with a look block */
@@ -1037,24 +1097,6 @@ static void tlook_swaps_drop(void)
     for (uint8_t i = 0; i < TREE_LOOK_SWAPS; i++)
         if (s_tree.swap[i].on) tlook_swap_end(&s_tree.swap[i]);
     for (uint16_t i = 0; i < s_tree.n_look; i++) free(s_tree.look[i]->move);
-}
-
-/* A swap's frame at `now` by trig_swap_frame(), the object path's: out to nothing by the midpoint, the text lands, back in; whether it still fades. */
-/* @cost O(nodes x areas x areas + bytes) per frame; as tlook_swap_land */
-static bool tlook_swap_frame(tswap_t *swap, uint32_t now)
-{
-    trig_slot_t slot = { .ms = swap->ms, .curve = swap->curve, .base = { .num = LV_OPA_COVER }, .swapped = swap->swapped };
-    lv_style_value_t shows = slot.base;
-    bool done = trig_swap_frame(&slot, now - swap->t0, &shows) == TP_DONE;
-    if (slot.swapped && !swap->swapped) tlook_swap_land(swap);
-    swap->swapped = slot.swapped;
-    lv_opa_t opa = done ? LV_OPA_COVER : (lv_opa_t) shows.num;
-    if (opa != swap->opa) {
-        swap->opa = opa;
-        tree_invalidate(&s_tree.n[swap->rec], 0);
-    }
-    if (done) tlook_swap_end(swap);
-    return !done;
 }
 
 /* The text a swap will land, copied; NULL where none is due (a local write shows at once, a theme without motion) or without memory. */
@@ -1103,31 +1145,6 @@ static bool tlook_swap_text(ctx_t *c, tree_node_t *r, lumiv_t txt, const char *s
     return true;
 }
 
-/* The heartbeat's looks, and a frame's: every moving block's document looks as look_draw() runs a node's - its
- * timelines, an entry kept on through `min` let go, each property's frame. */
-/* @cost O(looks x entries x tracks x node_sets) per frame; as look_tick, look_release, look_resolve and look_frame; bounded: entries <= LOOK_NODE_ENTRIES */
-static bool tlook_tick(uint32_t now)
-{
-    bool running = false, native = false;
-    for (uint16_t i = 0; i < s_tree.n_look; i++) {
-        tlook_t *l = s_tree.look[i];
-        if (l->native_moving && !s_tl_native) native |= tlook_native_frames(l, now);
-        if (!l->moving) continue;
-        bool moving = false, ended = false;
-        look_node_t n = tlook_open(l);
-        for (uint8_t k = 0; k < n.n; k++) ended |= look_tick(&n, &n.entry[k], now) | look_release(&n, &n.entry[k], now, &moving);
-        if (ended) moving |= look_resolve(&n, now);
-        else for (uint8_t t = 0; t < n.n_tracks; t++) moving |= look_frame(&n, &n.track[t], now);
-        tlook_close();
-        l->moving = moving;
-        running |= moving;
-    }
-    for (uint8_t i = 0; s_tree.n_swap && i < TREE_LOOK_SWAPS; i++)
-        if (s_tree.swap[i].on) running |= tlook_swap_frame(&s_tree.swap[i], now);
-    s_tree.tl_running = running;
-    return running || native;
-}
-
 /* The record a press holds, and what that moves. */
 /* @cost O(looks x entries x tracks x node_sets) per press change; as tlook_states; bounded: entries <= LOOK_NODE_ENTRIES */
 static void tree_pressed(int16_t rec)
@@ -1165,20 +1182,6 @@ static int tlook_test_record(int x, int y)
     return rec;
 }
 
-static void tlook_test_due(lv_timer_t *timer);
-
-/* A timer runs outside every tree: the newest whole tree the held document reads is entered for the entries. */
-/* @cost O(trees + entries x (nodes + looks x entries x tracks x node_sets)) per timer; as tlook_test_due, the host's test hook */
-static void tlook_test_states(lv_timer_t *timer)
-{
-    tree_t *tree = s_tree_list;
-    while (tree && !tree_live(tree)) tree = tree->next;
-    if (!tree) return;
-    tree_t *was = tree_enter(tree);
-    tlook_test_due(timer);
-    tree_leave(was);
-}
-
 /* Each entry that is due: its state set (1) or cleared (0) on the record under its point through tree_state_set(). */
 /* @cost O(entries x (nodes + looks x entries x tracks x node_sets)) per timer; as tlook_test_record and tree_state_set, the host's test hook */
 static void tlook_test_due(lv_timer_t *timer)
@@ -1200,6 +1203,18 @@ static void tlook_test_due(lv_timer_t *timer)
     lv_timer_delete(timer);
 }
 
+/* A timer runs outside every tree: the newest whole tree the held document reads is entered for the entries. */
+/* @cost O(trees + entries x (nodes + looks x entries x tracks x node_sets)) per timer; as tlook_test_due, the host's test hook */
+static void tlook_test_states(lv_timer_t *timer)
+{
+    tree_t *tree = s_tree_list;
+    while (tree && !tree_live(tree)) tree = tree->next;
+    if (!tree) return;
+    tree_t *was = tree_enter(tree);
+    tlook_test_due(timer);
+    tree_leave(was);
+}
+
 static void tlook_test_arm(void)
 {
     static bool armed;
@@ -1208,5 +1223,7 @@ static void tlook_test_arm(void)
     s_tl_test = getenv("TREE_STATES");
     if (s_tl_test) lv_timer_create(tlook_test_states, 1, NULL);
 }
+#else
+static void tlook_test_arm(void) {}
 #endif
 #endif

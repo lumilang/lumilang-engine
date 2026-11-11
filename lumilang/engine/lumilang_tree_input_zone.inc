@@ -32,6 +32,8 @@ static struct {
 /* The tree the pointer pressed last: the drag part's gesture, its sweeps and timers, read it from outside every tree. */
 static tree_t *s_tree_pointer;
 
+static bool tree_takes_press(const tree_node_t *r) { return (r->flags & (TF_TAP | TF_HOLD)) || r->kind == TK_SLIDER; }
+
 static bool tree_answers(const tree_node_t *r) { return tree_takes_press(r) || (r->press_kind & TIN_DRAG); }
 static const tree_grab_t *tree_grab(const tree_node_t *r) { return r->zone ? s_tree.grab[r->zone - 1] : NULL; }
 static const tree_node_t *tree_parent(const tree_node_t *r) { return r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent]; }

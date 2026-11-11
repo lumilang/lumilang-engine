@@ -10,14 +10,16 @@
 #ifdef TREE_COMPOSE_SEAMS
 /* ---------------------------------------------------------------------------- what the other record parts call -- */
 
-static bool tree_compose_read(ctx_t *context, uint16_t at, lumiv_t node);
-static bool tree_copy_shown(lv_layer_t *layer, ctx_t *context, uint16_t at, const lv_area_t *box, const lv_area_t *reach,
-                            const lv_area_t *here, lv_color32_t above);
-static void tree_copy_touch(uint16_t at);
-static int32_t tree_clip_of(uint16_t parent, lv_area_t *box, const lv_area_t **cut);
-static int32_t tree_shadow_reach(uint16_t at);
-static void tree_shadow_draw(lv_layer_t *layer, uint16_t at, const lv_area_t *box, lv_color32_t recolor);
-static lv_opa_t tlook_layer_opa(const lv_layer_t *layer, const tree_node_t *record);
+/* What the record parts before the compose part ask of it; lumilang.c fills the table. @req CI-31 */
+typedef struct {
+    bool (*copy_shown)(lv_layer_t *layer, ctx_t *context, uint16_t at, const lv_area_t *box, const lv_area_t *reach,
+                       const lv_area_t *here, lv_color32_t above);                         /* tree_copy_shown() */
+    void (*copy_touch)(uint16_t at);                                                       /* tree_copy_touch() */
+    int32_t (*clip_of)(uint16_t parent, lv_area_t *box, const lv_area_t **cut);            /* tree_clip_of() */
+    int32_t (*shadow_reach)(uint16_t at);                                                  /* tree_shadow_reach() */
+    void (*shadow_draw)(lv_layer_t *layer, uint16_t at, const lv_area_t *box, lv_color32_t recolor);   /* tree_shadow_draw() */
+} tree_compose_hooks_t;
+static const tree_compose_hooks_t s_tree_compose;
 
 /* The radius the paint read gives an image record: its own `radius` over its class's, as image_fit() sets an
  * object's, so its picture's corners are cut round by the one draw (tree_draw_image()). Any other kind's as read. */
