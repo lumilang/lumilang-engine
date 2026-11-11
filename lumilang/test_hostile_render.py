@@ -23,6 +23,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+sys.path.insert(0, str(HERE))
+import libdoc  # noqa: E402
 
 BIN = Path(os.environ.get("LUMILANG_RENDER_HARNESS", HERE / "render_harness" / "build" / "render_harness"))
 CORPUS = ROOT / "research" / "lumilang-hardening-2026-10" / "corpus"
@@ -80,11 +82,13 @@ def slider_value(x, padding=140):
     return float(reported[1]) if reported else None
 
 
-def drawn(text, state=None):
+def drawn(text, state=None, lowered=False):
     """The PNG bytes and the tree dump of `text` drawn at 480x480 on `state` (a JSON text), each empty after a failure."""
     with tempfile.TemporaryDirectory() as folder:
         doc, out, dump, state_file = (Path(folder) / name for name in ("doc.lumi.json", "o.png", "tree.json", "state.json"))
         doc.write_text(text)
+        if lowered:
+            doc.write_text(libdoc.resolved_text(doc))   # a `scale` reaches the panel as its std instance
         more = ()
         if state:
             state_file.write_text(state)
@@ -104,7 +108,7 @@ def scale_width(ticks):
     number between is a decimal, which is wider and is not what this holds)."""
     text = ('{"lumilang":1,"root":{"type":"col","width":"fill","height":"fill","children":[{"type":"scale","id":"s","height":200,'
             '"scale-mode":"vertical-left","min":0,"max":99999999,"scale-ticks":%d,"scale-major-every":%d}]}}' % (ticks, ticks - 1))
-    found = re.search(r'"name":"s","type":"scale","x":-?\d+,"y":-?\d+,"w":(\d+)', drawn(text)[1])
+    found = re.search(r'"name":"s","type":"\w+","x":-?\d+,"y":-?\d+,"w":(\d+)', drawn(text, lowered=True)[1])
     return int(found[1]) if found else None
 
 

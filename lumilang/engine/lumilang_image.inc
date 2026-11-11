@@ -435,6 +435,7 @@ static int32_t image_radius(ctx_t *context, lumiv_t node, int32_t otherwise)
 }
 
 /* Before the source: LVGL lays the screen out when both are set. */
+/* @cost O(program) per call; a length may be a value string, one program of <= 64 instructions */
 static void image_fit(ctx_t *c, lv_obj_t *img, lumiv_t node)
 {
     picture_set_align(img, image_fit_of(P(c, node, LUMIK_FIT)));

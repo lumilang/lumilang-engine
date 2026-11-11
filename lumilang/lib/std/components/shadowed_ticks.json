@@ -1,34 +1,89 @@
 {
   "params": {
-    "ticks": null,
+    "count": 12,
+    "from": 0,
+    "to": 360,
+    "inner": 0,
+    "outer": 0,
     "stroke": 3,
     "color": "fg",
     "shade": "bg",
     "shadow_opacity": 45,
-    "shadow_at": [50.6, 51]
+    "shadow_at": [
+      50.6,
+      51
+    ]
   },
   "root": {
     "type": "box",
     "children": [
       {
-        "type": "line",
+        "type": "ticks",
+        "id": "shade",
         "width": "100%",
         "height": "100%",
-        "at": { "param": "shadow_at" },
-        "ticks": { "param": "ticks" },
+        "at": {
+          "param": "shadow_at"
+        },
+        "count": {
+          "param": "count"
+        },
+        "from": {
+          "param": "from"
+        },
+        "to": {
+          "param": "to"
+        },
+        "inner": {
+          "param": "inner"
+        },
+        "outer": {
+          "param": "outer"
+        },
         "style": {
-          "stroke-color": { "param": "shade" },
-          "stroke-width": { "param": "stroke" },
-          "opacity": { "param": "shadow_opacity" }
+          "stroke-color": {
+            "param": "shade"
+          },
+          "stroke-width": {
+            "param": "stroke"
+          },
+          "opacity": {
+            "param": "shadow_opacity"
+          }
         }
       },
       {
-        "type": "line",
+        "type": "ticks",
+        "id": "face",
         "width": "100%",
         "height": "100%",
-        "at": [50, 50],
-        "ticks": { "param": "ticks" },
-        "style": { "stroke-color": { "param": "color" }, "stroke-width": { "param": "stroke" } }
+        "at": [
+          50,
+          50
+        ],
+        "count": {
+          "param": "count"
+        },
+        "from": {
+          "param": "from"
+        },
+        "to": {
+          "param": "to"
+        },
+        "inner": {
+          "param": "inner"
+        },
+        "outer": {
+          "param": "outer"
+        },
+        "style": {
+          "stroke-color": {
+            "param": "color"
+          },
+          "stroke-width": {
+            "param": "stroke"
+          }
+        }
       }
     ]
   },
@@ -36,7 +91,11 @@
     "instance": {
       "width": 200,
       "height": 200,
-      "ticks": { "count": 11, "from": 135, "to": 45, "inner": 37.5, "outer": 41.6 }
+      "count": 11,
+      "from": 135,
+      "to": 45,
+      "inner": 37.5,
+      "outer": 41.6
     }
   }
 }

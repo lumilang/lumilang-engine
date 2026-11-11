@@ -124,7 +124,6 @@ enum {
     TV_ALONG,      /* input: a scroll along the flow, a row's `x`, a col's or a box's `y` */
     TV_MARGIN,     /* layout: on a child of a row or a col, where the objects keep room for it */
     TV_UNEASED,    /* shapes: any value but one with an `ease` (an eased turn jumps on records) */
-    TV_NEEDLE,     /* shapes: a needle whose `value` has no `ease` */
     TV_BOUND,      /* values: plain, or on a node a binding or a value the bound table reads again (tree_bound_miss()) */
 };
 
@@ -223,8 +222,6 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_SCROLL_SNAP, TCK_BOXES, TC_NODE | TC_CLASS, TV_PLAIN },
     /* shapes: a line's or a polygon's points and paints; a paint key on the node itself is read by neither path */
     { LUMIK_POINTS, TCK_SHAPE, TC_NODE, TV_ANY },
-    { LUMIK_NEEDLE, TCK(TK_LINE), TC_NODE, TV_NEEDLE },
-    { LUMIK_TICKS, TCK(TK_LINE), TC_NODE, TV_ANY },
     { LUMIK_ROTATE, TCK_SHAPE, TC_NODE, TV_UNEASED },
     { LUMIK_STROKE_COLOR, TCK_SHAPE, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_STROKE_WIDTH, TCK_SHAPE, TC_NODE | TC_CLASS, TV_PLAIN },
@@ -495,7 +492,6 @@ static bool tree_cover_form(tree_cover_t *cover, const tree_cover_key_t *row, lu
     case TV_CHILDREN: return lumiv_is_arr(member);
     case TV_SCROLL: case TV_ALONG: case TV_MARGIN: return tree_cover_flow(cover, row->form, member, kind);
     case TV_AT: case TV_UNEASED: return !tree_cover_eased(member);
-    case TV_NEEDLE: return lumiv_is_obj(member) && !tree_cover_eased(lumiv_get(member, LUMIK_VALUE));
     case TV_BIND: return tree_cover_bind(member);
     default: return tree_cover_nested(cover, row, member, kind, where, what);
     }

@@ -28,6 +28,7 @@ from displaysim import read_png
 from test_while import Run, fail
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from lumilangvalues import calc  # noqa: E402
+import libdoc  # noqa: E402
 
 RANGES = ((0, 1), (0, Fraction(1, 10)), (-1, 1), (0, 100000), (Fraction(1, 4), Fraction(3, 4)), (Fraction(-1, 2), Fraction(1, 2)))
 FRACTIONS = (Fraction(3, 100), Fraction(1, 10), Fraction(1, 4), Fraction(1, 3), Fraction(1, 2), Fraction(3, 5),
@@ -43,6 +44,20 @@ def decimal(value):
     return float(round(Fraction(value), 6))
 
 
+_SENT = {}
+
+
+def sent(doc):
+    """`doc` as a panel is sent it: a `needle` reaches it lowered to its std instance."""
+    text = json.dumps(doc)
+    if text not in _SENT:
+        with tempfile.TemporaryDirectory() as scratch:
+            written = Path(scratch) / "p.lumi.json"
+            written.write_text(text)
+            _SENT[text] = json.loads(libdoc.resolved_text(written))
+    return _SENT[text]
+
+
 def bound_doc(kind, low, high):
     value = {"$": "v", "min": decimal(low), "max": decimal(high)}
     if kind == "needle":
@@ -51,7 +66,8 @@ def bound_doc(kind, low, high):
     else:
         size = dict(width="50mm", height="8mm") if kind in ("bar", "slider") else dict(width="30mm", height="30mm")
         node = {"type": kind, "id": "w", "value": value, **size}
-    return {"lumilang": 1, "id": "p", "root": {"type": "col", "padding": "3mm", "children": [node]}}
+    doc = {"lumilang": 1, "id": "p", "root": {"type": "col", "padding": "3mm", "children": [node]}}
+    return sent(doc) if kind == "needle" else doc
 
 
 def distance(first, second):

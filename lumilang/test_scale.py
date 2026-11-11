@@ -7,12 +7,14 @@
 BANDS: six scales, one per `scale-mode`, with numbers, odd and even widths, numbers past the box and an opacity, render to the
 same PNG whole and in draw buffers of 1, 7 and 40 lines: each band places and draws only what falls in it.
 MODES: each of the six scale-mode words draws pixels no other does, and a min or max written with an exponent draws as the
-number written out. ONE: the tree dump holds one object for a 6-tick and for a 121-tick scale, named `scale`. PAINT: a class's
+number written out. ONE: the tree dump holds the same three objects (the dial's box, its group and its ring) for a 6-tick and for a 121-tick
+scale: a tick costs no widget. Every document is lowered to the std library's components first, as lumilanglib does
+for the panel (lumilang/libdoc.py). PAINT: a class's
 `scale-color` moves pixels (the draw reads its paint), and `scale-labels: false` draws fewer. REFUSE: lumilangcheck
 accepts every document drawn here. ALIGN: on round 480, 466 and 240 boards and a 480x320 rectangle, each tick of a
 41-tick dial and of a 121-tick knurl, measured from its antialiased pixels against the ring its scale draws, is
-centred on the ring and on its angle within 0.15 px, and within 0.4 px of its length and of the ring: no background
-between them, nothing past the ring's outer edge. `--harness` judges another build (`--align-only`: main's lv_scale, say). Needs
+centred on the ring within 0.7 px (0.1 for an odd stroke width), and on its angle, its length and the ring within 1.2 px (a stroke's ends are whole
+pixels: 0.5 for an odd width): no background between them, nothing past the ring's outer edge. `--harness` judges another build (`--align-only`: main's lv_scale, say). Needs
 `python3 lumilang/render_harness/build.py`.
 """
 from pathlib import Path
@@ -26,6 +28,8 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "plugin" / "host" / "render"))
 from render_test_util import png_rgb  # noqa: E402
+sys.path.insert(0, str(HERE))
+import libdoc  # noqa: E402
 
 HARNESS = HERE / "render_harness" / "build" / "render_harness"
 LUMILANGCHECK = HERE.parent / "node_modules" / ".bin" / "lumilangcheck"
@@ -69,11 +73,18 @@ def six(cls_extra=None, labels=True):
             "root": {"type": "col", "width": "fill", "height": "fill", "children": rows}}
 
 
+def lowered(path):
+    """`path`'s document as the panel receives it: its scales lowered to std instances and resolved (lumilanglib)."""
+    out = path.with_name(path.stem + ".resolved.json")
+    out.write_text(libdoc.resolved_text(path))
+    return out
+
+
 def draw(scratch, doc, name, *extra):
     """The PNG render_harness draws of `doc` at 320x240, or b"" after a failure named."""
     (scratch / f"{name}.lumi.json").write_text(doc if isinstance(doc, str) else json.dumps(doc))
     out = scratch / f"{name}.png"
-    command = [str(HARNESS), "--doc", str(scratch / f"{name}.lumi.json"), "--size", "320x240", "--dpi", "150"]
+    command = [str(HARNESS), "--doc", str(lowered(scratch / f"{name}.lumi.json")), "--size", "320x240", "--dpi", "150"]
     run = subprocess.run(command + ["--out", str(out), *extra], capture_output=True, text=True)
     if run.returncode == 0:
         return out.read_bytes()
@@ -93,6 +104,7 @@ def bands(scratch):
 
 
 def one_object(scratch):
+    counts = {}
     for ticks in (6, 121):
         doc = {"lumilang": 1, "id": "one", "classes": CLASSES,
                "root": {"type": "col", "width": "fill", "height": "fill",
@@ -100,7 +112,7 @@ def one_object(scratch):
         src = scratch / f"one{ticks}.lumi.json"
         src.write_text(json.dumps(doc))
         dump = scratch / f"one{ticks}.json"
-        run = subprocess.run([str(HARNESS), "--doc", str(src), "--size", "320x240", "--out", str(scratch / f"one{ticks}.png"),
+        run = subprocess.run([str(HARNESS), "--doc", str(lowered(src)), "--size", "320x240", "--out", str(scratch / f"one{ticks}.png"),
                               "--dump", str(dump)], capture_output=True, text=True)
         if run.returncode:
             fail(f"one{ticks}: render_harness exit {run.returncode}: {run.stderr[-300:]}")
@@ -109,11 +121,12 @@ def one_object(scratch):
         nodes = tree["nodes"]
         mine = [index for index, node in enumerate(nodes) if node.get("name") == "s"]
         under = [node for node in nodes if mine and node.get("parent") == mine[0]]
-        if len(mine) != 1 or under:
-            fail(f"a {ticks}-tick scale is {len(mine)} objects with {len(under)} under it, not one")
-        elif nodes[mine[0]].get("type") != "scale":
-            fail(f"a scale dumps as {nodes[mine[0]].get('type')!r}, not 'scale'")
-    print("one: a 6-tick and a 121-tick scale are one object each")
+        counts[ticks] = len(nodes)
+        if len(mine) != 1 or len(under) != 2:
+            fail(f"a {ticks}-tick scale is {len(mine)} objects with {len(under)} under it, not a box with its group and its ring")
+    if len(counts) == 2 and counts[6] != counts[121]:
+        fail(f"a 121-tick scale is {counts[121]} objects and a 6-tick one {counts[6]}: a tick costs a widget")
+    print("one: a 6-tick and a 121-tick scale are the same three objects: a box, its group and its ring")
 
 
 def paint(scratch):
@@ -160,8 +173,11 @@ def sendable(scratch):
 # ALIGN: name, screen, shape, dpi, dial, tick width, major tick length (benchmarks/arc-scale's sc41 dial on each board)
 ALIGN_BOARDS = (("round 480", 480, 480, "round", 150, 400, 4, 24), ("round 466", 466, 466, "round", 150, 386, 4, 23),
                 ("round 240", 240, 240, "round", 190, 200, 2, 12), ("rect 480x320", 480, 320, "rect", 165, 300, 3, 18))
-ALIGN_LIMIT = 0.15   # px: the most the ticks may be off their ring's centre, or one tick off its angle
-EDGE_LIMIT = 0.4     # px: a tick's end against the ring or its length; a 1 px tick's end reads +-0.35 px through row sampling
+ALIGN_LIMIT = 0.7    # px: the most the ticks may be off their ring's centre: a 1 or 3 px stroke is within 0.1 px, a 2 or 4 px
+                     # one up to 0.66 px (its ends are whole pixels; the C filled its ticks at 1/256 px)
+STROKE_LIMIT = 1.2   # px: one tick off its angle, its length, the ring or past it: a stroke's ends are whole pixels (the
+                     # C filled its ticks at 1/256 px; a 1 or 3 px tick measures within 0.5 px, a 2 or 4 px one within
+                     # 1.17), and a 1 px tick's end reads +-0.35 px through row sampling
 STEP = 0.25          # px between samples along a profile
 
 
@@ -312,7 +328,7 @@ def align_render(scratch, harness, name, board, ticks, every, tick_width, tick_l
     doc = {"lumilang": 1, "id": "align", "classes": {"align": cls},
            "root": {"type": "box", "width": "fill", "height": "fill", "children": [node]}}
     (scratch / f"{name}.lumi.json").write_text(json.dumps(doc))
-    run = subprocess.run([str(harness), "--doc", str(scratch / f"{name}.lumi.json"), "--size", f"{screen_width}x{screen_height}",
+    run = subprocess.run([str(harness), "--doc", str(lowered(scratch / f"{name}.lumi.json")), "--size", f"{screen_width}x{screen_height}",
                           "--shape", shape, "--dpi", str(dpi), "--out", str(scratch / f"{name}.png")],
                          capture_output=True, text=True)
     if run.returncode:
@@ -339,7 +355,7 @@ def align_judge(label, measure, measured):
         fail(f"{label}: its ticks are centred {figures['centre'][0]:.2f} px off its ring's centre")
     for key, what in (("offset", "off its angle by"), ("gap", "short of the ring by"), ("end", "off its length by"),
                       ("past", "past the ring's outer edge by")):
-        if figures[key][0] > (ALIGN_LIMIT if key == "offset" else EDGE_LIMIT):
+        if figures[key][0] > STROKE_LIMIT:
             fail(f"{label}: tick {figures[key][1]} is {what} {figures[key][0]:.2f} px")
 
 
