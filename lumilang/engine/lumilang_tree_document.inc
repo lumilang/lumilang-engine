@@ -256,6 +256,19 @@ static bool tree_pick_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout
     return true;
 }
 
+/* Record `at`'s `hidden` read again; where it moved the tree is laid out again, and the record's flows stop as it hides
+ * and start over as it shows (motion). False: a route is up, which keeps the elements it found: only a build routes
+ * again. */
+/* @cost O(texts + instr + nodes x log hosts) per record; as tree_hidden and tree_flows_gate */
+static bool tree_hidden_patch(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout)
+{
+    if (!tree_hidden(c, &s_tree.n[at], node)) return true;
+    *relayout = true;
+    if (tree_route_up()) return false;
+    tree_flows_gate(at);
+    return true;
+}
+
 /* A state change at a record not read yet: its `hidden` alone is read; turned off, the record shows for the first time
  * (tree_show), read from the classes it has now, and the tree is laid out again. False: that show was turned back. */
 /* @cost O(texts + instr + nodes x classes x items x keys + records x anims) per record; as tree_hidden and tree_show; bounded: tree_show's looks are the shown subtree's */
@@ -290,13 +303,9 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
 {
     tree_node_t *r = &s_tree.n[at];
     bool hidden_was = r->flags & TF_HIDDEN;   /* kinds: a record that hides or shows where it stays repaints */
-    if (tree_hidden(c, r, node)) {
-        *relayout = true;
-        if (tree_route_up()) {   /* motion: a route keeps the elements it found, and only a build routes again */
-            s_bound_refused = true;
-            return;
-        }
-        tree_flows_gate(at);   /* motion: its flows stop as it hides and start over as it shows */
+    if (!tree_hidden_patch(c, at, node, relayout)) {   /* a route is up, and here only a build routes again */
+        s_bound_refused = true;
+        return;
     }
     if (r->press_kind & TREE_PLACEHOLDER) {   /* kinds: a placeholder reads its `hidden` and nothing else */
         if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_invalidate(r, 0);
