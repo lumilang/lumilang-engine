@@ -236,14 +236,14 @@ static void tree_draw_alt(lv_layer_t *layer, const tree_node_t *r, const lv_area
 }
 
 /* What a record's kind draws over its fill: a text, a value on its track, a hosted group, a picture or its `alt`. */
-/* @cost O(bytes + depth + readings + log hosts + shapes x pts x rows x w) per draw; as tree_draw_text, tree_draw_reading and tree_draw_group */
+/* @cost O(bytes + depth + readings + log hosts + shapes x pts x rows x w) per draw; as tree_draw_text, tree_draw_reading, tlook_layer_opa and tree_draw_group */
 static void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_area_t *box, tree_recolor_t rc)
 {
     const tree_node_t *r = &s_tree.n[at];
     if (r->kind == TK_LABEL) tree_draw_text(layer, r, box, false, rc);
     else if (r->kind == TK_BUTTON) tree_draw_text(layer, r, box, true, rc);
     else if (r->kind == TK_SLIDER || r->kind == TK_BAR) tree_draw_reading(layer, r, box, rc);
-    else if (r->kind == TK_SHAPES) tree_draw_group(layer, at, lv_color_to_32(rc.color, rc.opa));
+    else if (r->kind == TK_SHAPES) tree_draw_group(layer, at, lv_color_to_32(rc.color, rc.opa), tlook_layer_opa(layer, r));   /* compose: under its ancestors' opacity */
     else if (TK_SHAPE_KIND(r->kind)) tree_draw_line(layer, at, lv_color_to_32(rc.color, rc.opa));   /* shapes */
     else if (r->kind == TK_ARC) tree_draw_arc(layer, at, box, rc);
     else if (r->kind == TK_IMAGE && r->pic) tree_draw_image(layer, r, rc);

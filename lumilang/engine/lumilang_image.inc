@@ -427,6 +427,7 @@ static lv_image_align_t image_fit_of(lumiv_t fit)
 }
 
 /* `otherwise` also for a stated radius of 0, which leaves the class's. */
+/* @cost O(program) per call; as length_of */
 static int32_t image_radius(ctx_t *context, lumiv_t node, int32_t otherwise)
 {
     lumiv_t corner = P(context, node, LUMIK_RADIUS);
