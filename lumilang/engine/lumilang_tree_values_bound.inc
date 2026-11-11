@@ -268,7 +268,7 @@ static int tree_bound_tint(ctx_t *context, tree_node_t *record, lumiv_t node, bo
         now = lumiv_ok(classed) ? token_of(classed) : lumiv_ok(own) ? lv_style_prop_get_default(LV_STYLE_IMAGE_RECOLOR).color : token_by_id(LUMIVV_FG);
     }
     record->color = now;
-    if (record->look) tlook_rebase_field(record, s_tree.look[record->look - 1], LP_TINT);   /* the tint alone: tree_paint() rebased the rest */
+    if (record->look) tlook_rebase_field(record, s_tree.look[record->look - 1], LP_TINT, false);   /* the tint alone: tree_paint() rebased the rest */
     return lv_color_eq(was, record->color) ? answer : answer | TB_PAINT;
 }
 
