@@ -235,17 +235,31 @@ static look_track_t *tlook_own_track(const tlook_t *l, uint8_t lp)
 
 static tlook_t *s_tl_on;   /* the block whose document looks lumilang_look.inc is running */
 
-/* The opacity a record is drawn under, of 255, as LVGL's refresh hands it down a layer (refr_obj()): the root's times
- * each descendant's in turn, a record's own its `opacity` look or its stated one. */
+/* The opacity a record is drawn under, of 255, as LVGL's refresh hands it down a layer (refr_obj()): `top`, the
+ * root's parent's, times each descendant's in turn, a record's own its `opacity` look or its stated one. */
 /* @cost O(depth x tracks) per call; depth <= LUMILANG_MAX_DEPTH, tracks <= LP__N */
-static int32_t tlook_opa_under(const tree_node_t *r)
+static int32_t tlook_opa_from(const tree_node_t *record, int32_t top)
 {
-    int32_t all = r->parent == TREE_NONE ? LV_OPA_COVER : tlook_opa_under(&s_tree.n[r->parent]);
-    if (!r->look) return all;
-    const tlook_t *l = s_tree.look[r->look - 1];
+    int32_t all = record->parent == TREE_NONE ? top : tlook_opa_from(&s_tree.n[record->parent], top);
+    if (!record->look) return all;
+    const tlook_t *l = s_tree.look[record->look - 1];
     const look_track_t *t = tlook_own_track(l, LP_OPA);
     int32_t own = t && (t->flags & LT_DRAWN) ? t->drawn.num : l->opa;
     return own < LV_OPA_MAX ? LV_OPA_MIX2(all, own) : all;
+}
+
+/* @cost O(depth x tracks) per call; as tlook_opa_from */
+static int32_t tlook_opa_under(const tree_node_t *record)
+{
+    return tlook_opa_from(record, LV_OPA_COVER);
+}
+
+/* compose: what a draw that reads `layer->opa` itself takes for a record (a shadow, a line's stroke): the layer's,
+ * which an island's host and the objects over it have folded, times each record's own from the root down. */
+/* @cost O(depth x tracks) per call; as tlook_opa_from; bounded: no walk on a tree where no record states or looks an opacity */
+static lv_opa_t tlook_layer_opa(const lv_layer_t *layer, const tree_node_t *record)
+{
+    return s_tree.fades ? (lv_opa_t) tlook_opa_from(record, layer->opa) : layer->opa;
 }
 
 /* `opa` of a record's fill, picture or text under its opacity: no layer, each draw fades on its own, nothing below LV_OPA_MIN. */
