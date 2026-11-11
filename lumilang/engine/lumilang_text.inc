@@ -52,16 +52,23 @@ static void text_release(const lv_obj_class_t *object_class, lv_obj_t *object)
 static const char *text_string(const lumilang_text_t *text_object) { return text_object->text ? text_object->text : ""; }
 
 /* lv_label's get_label_flags(): clip never wraps (its expand), and a width that hugs, unbounded, need not. */
-static void text_attributes(lv_obj_t *object, lv_text_attributes_t *attributes, int32_t max_width)
+static void text_attributes_of(lv_text_attributes_t *attributes, int32_t letter_space, int32_t line_space, bool hugs_unbounded, int mode,
+                               int32_t max_width)
 {
     *attributes = (lv_text_attributes_t) { 0 };
-    attributes->letter_space = lv_obj_get_style_text_letter_space(object, LV_PART_MAIN);
-    attributes->line_space = lv_obj_get_style_text_line_space(object, LV_PART_MAIN);
+    attributes->letter_space = letter_space;
+    attributes->line_space = line_space;
     attributes->max_width = max_width;
-    if (lv_obj_get_style_width(object, LV_PART_MAIN) == LV_SIZE_CONTENT && !object->w_layout
-        && lv_obj_get_style_max_width(object, LV_PART_MAIN) == LV_COORD_MAX)
-        attributes->text_flags = LV_TEXT_FLAG_FIT;
-    if (((lumilang_text_t *) object)->mode == LUMIVV_CLIP) attributes->text_flags |= LV_TEXT_FLAG_EXPAND;
+    if (hugs_unbounded) attributes->text_flags = LV_TEXT_FLAG_FIT;
+    if (mode == LUMIVV_CLIP) attributes->text_flags |= LV_TEXT_FLAG_EXPAND;
+}
+
+static void text_attributes(lv_obj_t *object, lv_text_attributes_t *attributes, int32_t max_width)
+{
+    bool hugs_unbounded = lv_obj_get_style_width(object, LV_PART_MAIN) == LV_SIZE_CONTENT && !object->w_layout
+                          && lv_obj_get_style_max_width(object, LV_PART_MAIN) == LV_COORD_MAX;
+    text_attributes_of(attributes, lv_obj_get_style_text_letter_space(object, LV_PART_MAIN), lv_obj_get_style_text_line_space(object, LV_PART_MAIN),
+                       hugs_unbounded, ((lumilang_text_t *) object)->mode, max_width);
 }
 
 /* The text's size at `width`. Greedy wrap: a size measured at a wider width that fits `width` is the same size. */
@@ -331,11 +338,8 @@ static const lv_font_t *run_font(const text_runs_t *runs, const text_run_t *run)
 /* As text_attributes() reads a text object a run stands for: content sized, so FIT; ELLIPSIS, so no EXPAND. */
 static void run_attributes(const text_runs_t *runs, lv_text_attributes_t *attributes, int32_t max_width)
 {
-    *attributes = (lv_text_attributes_t) { 0 };
-    attributes->letter_space = lv_obj_get_style_text_letter_space(runs->host, LV_PART_MAIN);
-    attributes->line_space = lv_obj_get_style_text_line_space(runs->host, LV_PART_MAIN);
-    attributes->max_width = max_width;
-    attributes->text_flags = LV_TEXT_FLAG_FIT;
+    text_attributes_of(attributes, lv_obj_get_style_text_letter_space(runs->host, LV_PART_MAIN),
+                       lv_obj_get_style_text_line_space(runs->host, LV_PART_MAIN), true, LUMIVV_ELLIPSIS, max_width);
 }
 
 static lv_text_align_t run_align(const text_runs_t *runs, const text_run_t *run)
