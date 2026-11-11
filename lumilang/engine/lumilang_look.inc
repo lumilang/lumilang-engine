@@ -285,7 +285,6 @@ static void look_read_base(look_node_t *n, look_track_t *t)
     t->base = look_rest_prop(n->obj, LOOK_OF[t->lp].part, LOOK_OF[t->lp].prop);
 }
 
-
 /* A freed image's fit, of LV_SCALE_NONE on each axis: what its `fit` drew it at in its box. */
 static void look_image_fit(const look_node_t *n, int32_t w, int32_t h, int32_t iw, int32_t ih, int32_t *fx, int32_t *fy)
 {
@@ -704,17 +703,26 @@ static void look_move(look_node_t *n)
     trig_run();
 }
 
+/* One track's owner found again and its frame at `now`: `snap` takes a new owner at once and drops a move in flight, else the change is retimed as a move; whether it still moves. */
+/* @cost O(node_sets) per track; the write terms as look_frame; bounded: look_put's shape and image terms reach the rotate and scale tracks only */
+static bool look_track_settle(look_node_t *node, look_track_t *track, bool snap, uint32_t now)
+{
+    int owner = look_owner_below(node, track->lp, node->n);
+    if (owner != track->owner && snap) {
+        track->owner = (int8_t) owner;
+        track->flags &= (uint8_t) ~(LT_TWEEN | LT_HELD);
+    } else if (owner != track->owner) {
+        look_retime(node, track, track->owner, owner, now);
+    }
+    return look_frame(node, track, now);
+}
+
 /* After any entry's condition changed: each property's owner again, and a move where it changed. */
 /* @cost O(tracks x node_sets + backdrops) per condition change; the write terms as look_frame; bounded: look_put's shape and image terms reach the rotate and scale tracks only */
 static bool look_resolve(look_node_t *n, uint32_t now)
 {
     bool moving = false;
-    for (uint8_t i = 0; i < n->n_tracks; i++) {
-        look_track_t *t = &n->track[i];
-        int owner = look_owner_below(n, t->lp, n->n);
-        if (owner != t->owner) look_retime(n, t, t->owner, owner, now);
-        moving |= look_frame(n, t, now);
-    }
+    for (uint8_t track_index = 0; track_index < n->n_tracks; track_index++) moving |= look_track_settle(n, &n->track[track_index], false, now);
     if (moving) look_move(n);
     return moving;
 }
@@ -865,14 +873,7 @@ static void look_first_frame(look_node_t *n, uint32_t now)
     for (uint8_t i = 0; i < n->n_tracks; i++) {
         look_track_t *t = &n->track[i];
         look_read_base(n, t);
-        int owner = look_owner_below(n, t->lp, n->n);
-        if (owner != t->owner && n->snap) {
-            t->owner = (int8_t) owner;
-            t->flags &= (uint8_t) ~(LT_TWEEN | LT_HELD);
-        } else if (owner != t->owner) {
-            look_retime(n, t, t->owner, owner, now);
-        }
-        moving |= look_frame(n, t, now);
+        moving |= look_track_settle(n, t, n->snap, now);
     }
     if (moving) look_move(n);
 }
@@ -1088,7 +1089,6 @@ static bool look_lookup(void *user, const char *name, unsigned len, value_result
     }
     return value_lookup((void *) &lu->u, name, len, out);
 }
-
 
 /* A `while` entry's condition, the value string in its `state`, read now; `c` NULL on an interaction event, where a
  * key of the state reads as absent. @req FMT-29 */
@@ -1352,9 +1352,6 @@ static const unsigned char STATE_KEY[] = { LUMIVV_PRESSED, LUMIVV_CHECKED, LUMIV
 /* The keys an entry reads besides its look: the rest are named, never applied. */
 static const unsigned char LOOK_KEYS[] = { LUMIK_STATE, LUMIK_DURATION, LUMIK_MIN,
                                            LUMIK_TIMING_FUNCTION, LUMIK_REPEAT, LUMIK_ALTERNATE, LUMIK_DIRECTION, LUMIK_EMIT, LUMIK_NAV, LUMIK_SET };
-
-
-
 
 /* An entry's LVGL state, or a value string read as its condition; false, logged, when it names none of them. */
 static bool look_state_of(ctx_t *c, look_entry_t *en, lumiv_t obj)
