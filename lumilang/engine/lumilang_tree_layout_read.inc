@@ -197,13 +197,13 @@ static flow_t tree_flow_of(int kind) { return kind == TK_ROW ? FLOW_ROW : kind =
 /* A grid child's cell, apply_cell()'s reading: its span, and on each axis the cell's size where it states none or
  * `fill`, else the grid's alignment; a grid has no flow to grow along. `span` under anything else is refused as there.
  * False: no room for its block. */
-static bool tree_cell_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
+static bool tree_cell_read(ctx_t *c, tree_node_t *r, lumiv_t node, flow_t parent_flow)
 {
-    const tree_node_t *parent = r->parent == TREE_NONE ? NULL : &s_tree.n[r->parent];
-    if (!parent || !tree_grid(parent)) {
-        if (lumiv_ok(P(c, node, LUMIK_SPAN))) span_refused(c, tree_flow_of(pkind));
+    if (parent_flow != FLOW_GRID) {
+        if (lumiv_ok(P(c, node, LUMIK_SPAN))) span_refused(c, parent_flow);
         return true;
     }
+    const tree_node_t *parent = &s_tree.n[r->parent];
     uint8_t columns = tree_lay(parent)->columns, place = tree_lay(parent)->place;   /* read ahead of the blocks moving */
     tree_lay_t *lay = tree_lay_make(r);
     if (!lay) return false;
@@ -231,11 +231,9 @@ static bool tree_grid_holds(ctx_t *c, lumiv_t node, int columns)
  * do not lay out as LVGL does (one as wide as its content, whose width LVGL finds by passes over its own guess; one
  * that could need more rows than the bound once a hidden child shows), and the objects draw the document. */
 /* @cost O(children x (texts + instr)) per node; as apply_cols and tree_grid_holds */
-static bool tree_grid_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
+static bool tree_grid_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind, const char *type_name, flow_t parent_flow)
 {
     if (r->kind > TK_COL || !lumiv_ok(P(c, node, LUMIK_COLUMNS))) return true;
-    char scratch[24];
-    const char *type_name = lumiv_text(P(c, node, LUMIK_TYPE), scratch, sizeof scratch);
     flow_t flow = tree_flow_of(r->kind);
     int columns = 0, rows = 0;
     apply_cols(c, node, type_name, (unsigned) strlen(type_name), &flow, &columns, &rows);
@@ -248,18 +246,14 @@ static bool tree_grid_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
     r->flags = (uint8_t) (r->flags & ~TF_WRAP);
     lay->columns = (uint8_t) columns;
     lay->place = (uint8_t) (grid_align_of(c, P(c, node, LUMIK_JUSTIFY)) | grid_align_of(c, P(c, node, LUMIK_ALIGN)) << 2);
-    flow_t parent_flow = r->parent != TREE_NONE && tree_grid(&s_tree.n[r->parent]) ? FLOW_GRID : tree_flow_of(pkind);
     if (grid_rows_dsc(c, node, parent_flow, rows) == GRID_TRACK(GRID_CONTENT_TRACKS, rows)) lay->flags |= TL_ROWS_CONTENT;
     return true;
 }
 
 /* `margin`, by margin_kept() as the objects read and refuse it. False: no room for its block. */
 /* @cost O(1) per node; bounded: five keys */
-static bool tree_margin_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
+static bool tree_margin_read(ctx_t *c, tree_node_t *r, lumiv_t node, const char *type_name, flow_t parent_flow)
 {
-    char scratch[24];
-    const char *type_name = lumiv_text(P(c, node, LUMIK_TYPE), scratch, sizeof scratch);
-    flow_t parent_flow = r->parent != TREE_NONE && tree_grid(&s_tree.n[r->parent]) ? FLOW_GRID : tree_flow_of(pkind);
     int32_t side[4];
     if (!margin_kept(c, node, type_name, parent_flow, r->grow != 0, side)) return true;
     tree_lay_t *lay = tree_lay_make(r);
@@ -276,9 +270,13 @@ static bool tree_layout_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
     if (lumiv_is_obj(lumiv_get_out(node, LUMIK_EACH))) return false;   /* a list's rows are not records yet: its template alone would be drawn */
     if (!tree_box_read(c, r, node)) return false;
     tree_reserve_read(c, r, node);
-    return tree_at_read(c, r, node, pkind) && tree_percent_read(c, r, node) && tree_route_read(c, r, node)
-        && tree_overflow_read(c, r, node) && tree_fit_read(c, r, node) && tree_cell_read(c, r, node, pkind)
-        && tree_grid_read(c, r, node, pkind) && tree_margin_read(c, r, node, pkind);
+    if (!tree_at_read(c, r, node, pkind) || !tree_percent_read(c, r, node) || !tree_route_read(c, r, node)
+        || !tree_overflow_read(c, r, node) || !tree_fit_read(c, r, node)) return false;
+    char scratch[24];   /* the node's type and its parent's flow, read once for its cell, its grid and its margin */
+    const char *type_name = lumiv_text(P(c, node, LUMIK_TYPE), scratch, sizeof scratch);
+    flow_t parent_flow = r->parent != TREE_NONE && tree_grid(&s_tree.n[r->parent]) ? FLOW_GRID : tree_flow_of(pkind);
+    return tree_cell_read(c, r, node, parent_flow) && tree_grid_read(c, r, node, pkind, type_name, parent_flow)
+        && tree_margin_read(c, r, node, type_name, parent_flow);
 }
 
 /* A state change on a record whose layout reads state: an `at` read again. True when it moved, and the tree is laid
