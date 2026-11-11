@@ -1035,21 +1035,6 @@ static void tlook_own_resolve(tlook_t *l, look_node_t *n, bool turned, uint32_t 
     if (moving) tlook_move(l);
 }
 
-/* A record of a gate built again: the object path makes its object anew, with no transition in flight, so each native
- * property that moves or waits stands at its look at once. */
-/* @cost O(tracks x (nodes x tracks + areas x areas)) per record; tracks <= TLP__N, as tlook_frame; bounded: the subtree walk runs on a text colour that moved */
-static void tlook_native_rest(const tree_node_t *r)
-{
-    tlook_t *l = r->look ? s_tree.look[r->look - 1] : NULL;
-    for (uint8_t i = 0; l && i < l->n_tracks; i++) {
-        tlook_track_t *t = &l->track[i];
-        if (!t->tween && !t->queued) continue;
-        if (t->queued) t->to = tlook_move_of(l, t)->next;
-        t->tween = t->queued = false;
-        tlook_frame(l, t, lv_tick_get());
-    }
-}
-
 /* As a state turns on a record whose colour looks hide its native recolour (tlook_filtered): the transition LVGL makes
  * starts from the filter's clear value, so the track stands there. */
 /* @cost O(tracks) per call; tracks <= TLP__N + LP__N, as tlook_filtered */
