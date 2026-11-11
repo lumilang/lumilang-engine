@@ -292,6 +292,12 @@ static int32_t shadow_room(const shadow_t *shadow, const line_draw_t *line)
     return shadow_reach(shadow) + (line ? LV_MAX(line->width / 2, line_ext_draw(line)) : 0);
 }
 
+/* What a line keeps of its shadow: how far it reaches past its points and stroke, which its repaint takes (line_paint_box()). */
+static void shadow_line_reach(const shadow_t *shadow, line_draw_t *line)
+{
+    line->shadow_reach = (uint8_t) LV_MIN(255, shadow->opacity ? shadow_reach(shadow) + line->width / 2 : 0);
+}
+
 /* The widget's one callback, for every event: the shadow before the class's own handler and every other callback (so
  * under the node's fill, border and children), the room it asks for round the box, and its free. */
 /* @cost O(w x h) per draw; as shadow_draw */
@@ -346,7 +352,7 @@ static void shadow_settle(lv_obj_t *widget)
     shadow_t *shadow = shadow_of(widget);
     line_draw_t *line = line_draw_of(widget);
     if (!shadow) return;
-    if (line) line->shadow_reach = (uint8_t) LV_MIN(255, shadow->opacity ? shadow_reach(shadow) + line->width / 2 : 0);
+    if (line) shadow_line_reach(shadow, line);
     lv_obj_refresh_ext_draw_size(widget);
     lv_obj_invalidate(widget);
 }
