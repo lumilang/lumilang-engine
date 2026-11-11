@@ -36,6 +36,18 @@ static int32_t toggle_knob_pad(void)
     return -LUMILANG_PX(lv_dpx(4));
 }
 
+#if LUMILANG_RECORDS
+/* Where the knob sits in a toggle whose box is `knob`: a disc as tall as the toggle (as wide, upright), across by
+ * `travel` (at rest: by `checked`), from the far end where `backwards`, inside its padding. No object: a toggle object
+ * and a toggle record both place their knob here. */
+static lv_area_t toggle_knob_in(lv_area_t knob, int32_t travel, bool checked, bool backwards)
+{
+    int32_t w = lv_area_get_width(&knob), h = lv_area_get_height(&knob);
+    bool across = w >= h;
+    int32_t size = across ? h : w, way = (across ? w : h) - size;
+    int32_t at = travel == TOGGLE_AT_REST ? (checked ? way : 0) : way * travel / TOGGLE_TRAVEL;
+    if (backwards) at = way - at;
+#else
 /* Where the knob sits: a disc as tall as the toggle (as wide, upright), across by `travel`, inside its padding. */
 static lv_area_t toggle_knob_area(lv_obj_t *object, int32_t travel)
 {
@@ -46,6 +58,7 @@ static lv_area_t toggle_knob_area(lv_obj_t *object, int32_t travel)
     int32_t at = travel == TOGGLE_AT_REST ? (lv_obj_has_state(object, LV_STATE_CHECKED) ? way : 0)
                                           : way * travel / TOGGLE_TRAVEL;
     if (lv_obj_get_style_base_dir(object, LV_PART_MAIN) == LV_BASE_DIR_RTL) at = way - at;
+#endif
     if (across) {
         knob.x1 += at;
         knob.x2 = knob.x1 + (size > 0 ? size - 1 : 0);
@@ -57,6 +70,15 @@ static lv_area_t toggle_knob_area(lv_obj_t *object, int32_t travel)
     return knob;
 }
 
+#if LUMILANG_RECORDS
+/* toggle_knob_in() for a toggle object: its box, its state and its base direction. */
+static lv_area_t toggle_knob_area(lv_obj_t *object, int32_t travel)
+{
+    return toggle_knob_in(object->coords, travel, lv_obj_has_state(object, LV_STATE_CHECKED),
+                          lv_obj_get_style_base_dir(object, LV_PART_MAIN) == LV_BASE_DIR_RTL);
+}
+
+#endif
 static void toggle_draw(lv_obj_t *object, lv_layer_t *layer)
 {
     lv_area_t track;

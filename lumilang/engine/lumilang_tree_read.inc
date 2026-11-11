@@ -149,15 +149,16 @@ static bool tree_value(ctx_t *c, tree_node_t *r, lumiv_t node)
 }
 
 /* `disabled` and `checked`, as truthy; whether either moved. */
-/* @cost O(texts + instr) per read; as truthy */
+/* @cost O(texts + instr + names + hosts + anims + areas x areas) per read; as truthy and tree_toggle_patch */
 static bool tree_states(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     uint8_t was = r->state;
     lumiv_t dis = P(c, node, LUMIK_DISABLED), chk = P(c, node, LUMIK_CHECKED);
-    r->state &= (uint8_t) ~(TST_DISABLED | TST_CHECKED);
+    r->state &= (uint8_t) ~(r->kind == TK_TOGGLE ? TST_DISABLED : TST_DISABLED | TST_CHECKED);   /* controls: a toggle's checked is its value's (tree_toggle_turn()) */
     if (lumiv_ok(dis) && (lumiv_is_true(dis) || truthy(c, dis))) r->state |= TST_DISABLED;
     if (lumiv_ok(chk) && (lumiv_is_true(chk) || truthy(c, chk))) r->state |= TST_CHECKED;
     if (state_binding(dis) || expr_reads(c, dis) || state_binding(chk) || expr_reads(c, chk)) r->flags |= TF_DYN;
+    if (r->kind == TK_TOGGLE) tree_toggle_patch(c, (uint16_t) (r - s_tree.n), node);   /* controls: its value read again, the toggle turned */
     return was != r->state;
 }
 
