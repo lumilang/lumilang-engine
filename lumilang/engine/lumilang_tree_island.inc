@@ -102,8 +102,7 @@ static int16_t tree_theme_gap(void)
 {
 #ifndef LUMILANG_LVGL_MOCK
     box_look_made();
-    lv_style_value_t gap;
-    if (lv_style_get_prop(&s_box.look, LV_STYLE_PAD_COLUMN, &gap) == LV_STYLE_RES_FOUND) return (int16_t) gap.num;
+    return s_box.gap;
 #endif
     return 0;
 }

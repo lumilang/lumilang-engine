@@ -60,12 +60,13 @@ static bool tree_fill_ends(const tree_node_t *record, lv_color_t *near_stop, lv_
 static bool tree_card(const tree_node_t *record) { return record->kind <= TK_SPACER; }
 static bool tree_boxed(const tree_node_t *record) { return tree_card(record) || record->kind == TK_BUTTON; }
 
-/* A property of the card look every box, row, col and spacer object starts from (box_look_made()). */
+/* A property of the card look every box, row, col and spacer object starts from (box_look_made()): one of BOX_CARD_PROPS, else
+ * the property's default. */
 static lv_style_value_t tree_card_look(lv_style_prop_t property)
 {
-    lv_style_value_t value;
-    if (lv_style_get_prop(&s_box.look, property, &value) != LV_STYLE_RES_FOUND) value = lv_style_prop_get_default(property);
-    return value;
+    for (int at = 0; at < 3; at++)
+        if (BOX_CARD_PROPS[at] == property) return s_box.card[at];
+    return lv_style_prop_get_default(property);
 }
 
 /* A look's `border-color` laid over the record (tlook_field_set). */
