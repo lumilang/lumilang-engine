@@ -115,11 +115,16 @@ static lv_obj_t *tree_whole(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t roo
 /* @cost O(nodes x classes x items x keys + hosts + readings + copies + clips) per show; nodes = the record's subtree, as tree_read, tree_children and tree_side_place */
 static bool tree_show_read(ctx_t *c, uint16_t at, lumiv_t node)
 {
-    uint16_t hosts = s_tree_kinds.count, readings = s_tree_kinds.readings, copies = s_tree.copy_count, clips = s_tree.clip_count;
+    uint16_t hosts = s_tree_kinds.count, readings = s_tree_kinds.readings, clips = s_tree.clip_count;
+#if LUMILANG_CACHE_PART   /* an image with no cache part keeps no copy (tree_copy_read) */
+    uint16_t copies = s_tree.copy_count;
+#endif
     bool read = tree_read(c, at, node, s_tree.n[s_tree.n[at].parent].kind);
     if (s_tree_kinds.count > hosts) tree_side_place(s_tree_kinds.host, sizeof s_tree_kinds.host[0], s_tree_kinds.count);
     if (s_tree_kinds.readings > readings) tree_side_place(s_tree_kinds.reading, sizeof s_tree_kinds.reading[0], s_tree_kinds.readings);
+#if LUMILANG_CACHE_PART
     if (s_tree.copy_count > copies) tree_side_place(s_tree.copy, sizeof s_tree.copy[0], s_tree.copy_count);
+#endif
     if (s_tree.clip_count > clips) tree_side_place(s_tree.clip, sizeof s_tree.clip[0], s_tree.clip_count);
     return read && tree_children(c, at, node);
 }
@@ -242,7 +247,7 @@ static bool tree_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout, boo
 static bool tree_pick_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout)
 {
     bool painted = false;
-    if (tree_pick_looks(c, patched(c, node, LUMIK_CLASS), 0) || !tree_reread(c, at, node, relayout, &painted)) return false;
+    if (tree_route_up() || tree_pick_looks(c, patched(c, node, LUMIK_CLASS), 0) || !tree_reread(c, at, node, relayout, &painted)) return false;   /* motion: a route keeps the elements it found */
     tree_picks_read(c, &s_tree.n[at], node);
     tree_compose_patch(c, at, node);   /* compose: the shadow the classes it has now state */
     if (TK_SHAPE_KIND(s_tree.n[at].kind)) tree_line_patch(c, at, node, true);   /* shapes: its line's classes */
@@ -258,7 +263,7 @@ static bool tree_patch_unbuilt(ctx_t *c, uint16_t at, lumiv_t node, uint32_t now
 {
     if (!tree_hidden(c, &s_tree.n[at], node)) return true;
     *relayout = true;
-    return tree_show(c, at, node, now);
+    return !tree_route_up() && tree_show(c, at, node, now);   /* motion: with a route up only a build routes again */
 }
 
 /* A state change at record `at`, what it reads of its classes. With no pick, or one that moves in place, its paint is
@@ -285,7 +290,14 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
 {
     tree_node_t *r = &s_tree.n[at];
     bool hidden_was = r->flags & TF_HIDDEN;   /* kinds: a record that hides or shows where it stays repaints */
-    *relayout |= tree_hidden(c, r, node);
+    if (tree_hidden(c, r, node)) {
+        *relayout = true;
+        if (tree_route_up()) {   /* motion: a route keeps the elements it found, and only a build routes again */
+            s_bound_refused = true;
+            return;
+        }
+        tree_flows_gate(at);   /* motion: its flows stop as it hides and start over as it shows */
+    }
     if (r->press_kind & TREE_PLACEHOLDER) {   /* kinds: a placeholder reads its `hidden` and nothing else */
         if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_invalidate(r, 0);
         return;
@@ -333,6 +345,32 @@ static void tree_patch_one(lumiv_t state)
     tlook_states(now);
     tree_looks_snap(looks);   /* what a first show added is new to the glass */
     if (relayout) tree_relayout();
+}
+
+/* motion: a frame of the sweep of the eased binding `binding` (ease_exec_cb()): every line record whose `rotate` is
+ * that binding reads its turn again through the object path's own patch code, in its repeat instance, as ease_feed()
+ * patches an object's LUMIP_VALUE_LINE_ROTATE entry. A line of another instance reads its own slot and stays. */
+/* @cost O(trees x hosts x (frames + ptx x instr + texts)) per frame; hosts = each tree's hosted groups and lines, as tree_frame_enter and tree_line_patch */
+static void tree_turns_eased(uint16_t binding)
+{
+    for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
+        if (tree->dead) continue;
+        tree_t *was = tree_enter(tree);
+        ctx_t context = tree_ctx(), *c = &context;
+        context.state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();
+        classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), context.active);   /* as tree_patch_one() reads */
+        for (uint16_t host = 0; host < s_tree_kinds.count; host++) {
+            uint16_t at = s_tree_kinds.host[host].record;
+            if (!TK_SHAPE_KIND(s_tree_kinds.host[host].kind)) continue;
+            lumiv_t node = lumiv_at_scope(c->doc, s_tree.n[at].node, s_tree.n[at].scope);
+            scope_read_in(c, s_tree.n[at].scope);
+            if (P(c, node, LUMIK_ROTATE).h != binding) continue;
+            repeat_scope_t frame = tree_frame_enter(c, at);
+            tree_line_patch(c, at, node, false);
+            repeat_scope_swap(c, &frame);
+        }
+        tree_leave(was);
+    }
 }
 
 /* A state change: every tree of the held document patched in its turn. False: a record met a value only a build can

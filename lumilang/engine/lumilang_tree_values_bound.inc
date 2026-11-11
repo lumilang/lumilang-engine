@@ -283,7 +283,7 @@ static const tree_bound_row_t TREE_BOUND[] = {
     { TCK(TK_IMAGE), tree_bound_tint },
 };
 #define TREE_BOUND_ROWS (sizeof TREE_BOUND / sizeof TREE_BOUND[0])
-_Static_assert(TREE_BOUND_ROWS < 14, "a row is one bit of tree_node_t.bound, below TREE_SHOW_REFUSED, TREE_UNBUILT and TREE_BOUND_HELD");
+_Static_assert(TREE_BOUND_ROWS < 13, "a row is one bit of tree_node_t.bound, below TREE_RUNS, TREE_SHOW_REFUSED, TREE_UNBUILT and TREE_BOUND_HELD");
 
 /* Every bound key of a new record read once, the rows the state moves marked on it. False: one refused the build. */
 /* @cost O(rows x (texts + instr + len + classes)) per node; rows = the bound table's, as its readers */

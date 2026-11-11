@@ -310,6 +310,25 @@ static void line_flow_draw(line_draw_t *line, lv_layer_t *layer, const lv_area_t
 /* What keeps a copy of what lies under a line whose dots move (lumilang_cache.inc sets it); NULL keeps none. */
 static void (*s_flow_moving)(lv_obj_t *line);
 
+#if LUMILANG_RECORDS
+/* What a flow on a line with no object (a record's, lumilang_tree_shapes.inc) asks of the tree parts above this one;
+ * lumilang.c fills the table. @req CI-31 */
+typedef struct {
+    void (*box)(const line_draw_t *line, lv_area_t *box);               /* tree_line_box() */
+    void (*repaint)(const line_draw_t *line, const lv_area_t *area);    /* tree_line_repaint(): `area` of the screen; NULL: all the line paints */
+} flow_hooks_t;
+static const flow_hooks_t s_flow_hooks;
+
+/* lv_obj_invalidate_area() of the line's object, lv_obj_invalidate() for NULL; or its record's repaint. */
+/* @cost O(1) per call; bounded: a record's repaint (s_flow_hooks.repaint) finds its tree among the few alive and marks one area */
+static void flow_repaint(const line_draw_t *ld, const lv_area_t *area)
+{
+    if (!ld->self) s_flow_hooks.repaint(ld, area);
+    else if (area) lv_obj_invalidate_area(ld->self, area);
+    else lv_obj_invalidate(ld->self);
+}
+#endif
+
 /* The rail does not move; the dots do. Invalidating the line's own box -
  * which a routed connector fills - repainted most of the screen for the
  * fraction of a percent that changed, so each dot marks only where it was
@@ -324,10 +343,18 @@ static void line_flow_anim_exec_cb(void *var, int32_t v)
     const flow_kept_t *path;
     int32_t r;
     uint8_t n;
+#if LUMILANG_RECORDS
+    if (!line_flow_geometry(ld, &path, &r, &n)) { flow_repaint(ld, NULL); return; }
+    if (s_flow_moving && ld->self) s_flow_moving(ld->self);   /* a dot's area blits what lies under the line */
+    lv_area_t box, was[LUMILANG_FLOW_COUNT_MAX];
+    if (ld->self) lv_obj_get_coords(ld->self, &box);
+    else s_flow_hooks.box(ld, &box);
+#else
     if (!line_flow_geometry(ld, &path, &r, &n)) { lv_obj_invalidate(ld->self); return; }
     if (s_flow_moving) s_flow_moving(ld->self);   /* a dot's area blits what lies under the line */
     lv_area_t box, was[LUMILANG_FLOW_COUNT_MAX];
     lv_obj_get_coords(ld->self, &box);
+#endif
     /* All of the painted phase first: placing the new one overwrites the kept discs. */
     const flow_disc_t *disc = line_flow_discs(ld, path, r, n, painted);
     bool had[LUMILANG_FLOW_COUNT_MAX];
@@ -348,7 +375,11 @@ static void line_flow_anim_exec_cb(void *var, int32_t v)
         }
         mark->x1 += box.x1; mark->x2 += box.x1;
         mark->y1 += box.y1; mark->y2 += box.y1;
+#if LUMILANG_RECORDS
+        flow_repaint(ld, mark);
+#else
         lv_obj_invalidate_area(ld->self, mark);
+#endif
     }
 }
 
@@ -368,7 +399,11 @@ static void line_flow_retime(line_draw_t *ld, uint32_t loop_ms, bool whole)
     /* Retuning changes the scale flow_painted_ms is expressed in, so the
      * next frame's erase rectangle would be read off a stale phase. One
      * full invalidate settles it - a retune is a state patch, not a frame. */
+#if LUMILANG_RECORDS
+    if (whole) flow_repaint(ld, NULL);
+#else
     if (whole) lv_obj_invalidate(ld->self);
+#endif
     ld->x->flow_painted_ms = ld->x->flow_phase_ms;
     if (!loop_ms) return;
     lv_anim_t a;
