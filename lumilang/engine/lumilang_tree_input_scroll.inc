@@ -330,3 +330,17 @@ static void tree_draw_scrollbar_down(lv_layer_t *layer, const tree_node_t *r)
     paint.radius = LV_RADIUS_CIRCLE;
     lv_draw_rect(layer, &paint, &bar);
 }
+
+/* The records were moved in memory (a first show added to them, tree_show): a scroller's sweep and its bar's fade
+ * under way, which LVGL keeps by their record's address, follow their records from `was`, where the first `count` lay. */
+/* @cost O(nodes x anims) per move; nodes = the records there were, anims = LVGL's running animations, asked for each scroller */
+static void tree_scrolls_moved(const tree_node_t *was, uint16_t count)
+{
+    for (uint16_t at = 0; at < count; at++) {
+        if (!(s_tree.n[at].flags & (TF_SCROLL_X | TF_SCROLL_Y))) continue;
+        void *lay = (void *) ((uintptr_t) was + at * sizeof(tree_node_t));
+        lv_anim_t *sweep = lv_anim_get(lay, tree_sweep_step), *fade = lv_anim_get(lay, tree_bar_step);
+        if (sweep) sweep->var = &s_tree.n[at];
+        if (fade) fade->var = &s_tree.n[at];
+    }
+}

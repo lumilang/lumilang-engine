@@ -125,28 +125,40 @@ static bool tree_open(lv_obj_t *from)
     return true;
 }
 
-/* The entered tree's records with no room past them, and its looks started: one on at the build snaps, nothing was on
- * the glass before. */
-/* @cost O(nodes + looks x entries x tracks x entries x sets) per build; as tlook_binds and tlook_states; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
-static void tree_settle(ctx_t *c)
+/* The entered tree's records with no room past them. */
+static void tree_records_fit(void)
 {
     tree_node_t *fitted = lumilang_trim(s_tree.n, sizeof(tree_node_t) * s_tree.count);
-    if (fitted) {
-        s_tree.n = fitted;
-        s_tree.cap = s_tree.count;
-    }
-    uint32_t now = lv_tick_get();
-    for (uint16_t at = 0; at < s_tree.count; at++)
-        if (s_tree.n[at].look) tlook_binds(c, &s_tree.n[at], now);
-    tlook_states(now);
-    for (uint16_t at = 0; at < s_tree.n_look; at++)
+    if (!fitted) return;
+    s_tree.n = fitted;
+    s_tree.cap = s_tree.count;
+}
+
+/* The look blocks from `from` on shown where their native looks stand, no move played: they are new to the glass. */
+/* @cost O(looks x tracks) per call; looks = the look blocks from `from`, tracks <= TLP__N; bounded: tlook_put writes one field, and a tint goes down a subtree only where the colour moved */
+static void tree_looks_snap(uint16_t from)
+{
+    for (uint16_t at = from; at < s_tree.n_look; at++)
         for (uint8_t slot = 0; slot < s_tree.look[at]->n_tracks; slot++) {
             tlook_track_t *track = &s_tree.look[at]->track[slot];
             track->tween = false;
             track->drawn = track->to;
             tlook_put(&s_tree.n[s_tree.look[at]->rec], track->lp, track->to);
         }
-    tree_focus_stops(c);   /* focus: which records the keys stop on */
+}
+
+/* The entered tree's records with no room past them, and its looks started: one on at the build snaps, nothing was on
+ * the glass before. */
+/* @cost O(nodes + looks x entries x tracks x entries x sets) per build; as tlook_binds and tlook_states; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+static void tree_settle(ctx_t *c)
+{
+    tree_records_fit();
+    uint32_t now = lv_tick_get();
+    for (uint16_t at = 0; at < s_tree.count; at++)
+        if (s_tree.n[at].look) tlook_binds(c, &s_tree.n[at], now);
+    tlook_states(now);
+    tree_looks_snap(0);
+    tree_focus_stops(c, 0);   /* focus: which records the keys stop on */
 }
 
 /* ----------------------------------------------------------------------------------- a whole document's object -- */

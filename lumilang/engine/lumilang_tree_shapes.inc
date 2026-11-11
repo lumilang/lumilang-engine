@@ -83,6 +83,7 @@ static bool tree_line_dynamic(ctx_t *c, const line_draw_t *line, lumiv_t node)
 static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
     if (lumiv_ok(P(c, node, LUMIK_ROUTE)) || lumiv_ok(P(c, node, LUMIK_MOTION)) || lumiv_ok(P(c, node, LUMIK_POC_TREND))) return false;
+    if (s_tree_trial) return true;   /* a trial hosts nothing: the line refuses no document past here */
     bool closed = s_tree.n[at].kind == TK_POLYGON;
     line_draw_t *line = line_draw_alloc(c, node, NULL, closed);
     if (!line || !tree_host_add(at, s_tree.n[at].kind, line)) {
@@ -194,6 +195,7 @@ static bool tree_arc_style(ctx_t *c, tree_arc_t *arc, lumiv_t node)
 /* @cost O(classes + reasons x len) per build; as tree_arc_style and tree_refused */
 static bool tree_arc_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
+    if (s_tree_trial) return true;   /* a trial hosts nothing: its reading has been asked */
     tree_arc_t *arc = lumilang_calloc(1, sizeof *arc);
     if (!arc || !tree_host_add(at, TK_ARC, arc)) {
         free(arc);
@@ -259,14 +261,40 @@ static repeat_scope_t tree_frame_enter(ctx_t *c, uint16_t at)
 
 static bool tree_add_repeat(ctx_t *c, lumiv_t rep, uint16_t at, int kind, uint16_t *last);
 
+/* The trial tree_add() made of a hidden node closed: what the layout checks find in the subtree it read is kept for
+ * the build's verdict (s_tree_keeps), then all it added goes but the record and its own layout block, which the
+ * checks ask of a child: the records under it, their readings and repeat runs, the icons and inline pictures held.
+ * The record is unread (TREE_UNBUILT) until it first shows. */
+/* @cost O(nodes x children x depth + nodes x depth x depth + icons + blocks) per hidden node; nodes = its subtree, as tree_layout_keeps */
+static void tree_trial_close(void)
+{
+    uint16_t at = (uint16_t) (s_tree_tried.record - 1u);
+    tree_node_t *r = &s_tree.n[at];
+    s_tree_tried.record = 0;
+    s_tree_keeps |= tree_layout_keeps(at);
+    for (uint16_t held = s_tree_tried.icons; held < s_tree.n_icons; held++) icon_release(s_tree.icons[held]);
+    for (uint16_t held = s_tree_tried.blocks; held < s_tree.n_blocks; held++) image_block_release(s_tree.blocks[held]);
+    s_tree.n_icons = s_tree_tried.icons;
+    s_tree.n_blocks = s_tree_tried.blocks;
+    s_tree_kinds.readings = s_tree_tried.readings;
+    s_tree_shapes.frames = s_tree_tried.frames;
+    s_tree.n_lay = LV_MAX(r->lay, s_tree_tried.lay);
+    s_tree.count = (uint16_t) (at + 1u);
+    r->first = TREE_NONE;
+    r->pic = NULL;
+    r->flags = s_tree_tried.flags;
+    r->bound = TREE_UNBUILT;
+}
+
 /* One child of record `at` added as a record (a `repeat` child's children once per instance), linked after *last.
  * False: it refused the build. */
-/* @cost O(count x nodes x classes x items x keys) per child; as tree_add and tree_add_repeat */
+/* @cost O(count x nodes x classes x items x keys) per child; as tree_add, tree_add_repeat and tree_trial_close */
 static bool tree_add_child(ctx_t *c, lumiv_t child, uint16_t at, int kind, uint16_t *last)
 {
     if (lumiv_vocab(lumiv_get_out(child, LUMIK_TYPE)) == LUMIVV_REPEAT) return tree_add_repeat(c, child, at, kind, last);
     int added = tree_add(c, child, at, kind);
     if (added < 0) return false;
+    if (s_tree_tried.record == added + 1) tree_trial_close();
     if (*last == TREE_NONE) s_tree.n[at].first = (uint16_t) added;
     else s_tree.n[*last].next = (uint16_t) added;
     *last = (uint16_t) added;

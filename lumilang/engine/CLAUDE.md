@@ -151,7 +151,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_tree_read.inc` — records: what a state change may move on a record (text, paint, slider value, states, hidden); not building it.
 - `lumilang_tree_layout_read.inc` — records: what layout reads off a node beyond its sizes (`at`, a written percent's hundredths), in a block beside the records that state one; not their boxes.
 - `lumilang_tree_paint_read.inc` — records: what paint reads off a node's classes beyond its colours (a border's colour, LVGL's two-stop ramp, the paint kernel's fill, `background-opacity`), through the object path's own class readers, in a block beside the records that state one; not drawing it.
-- `lumilang_tree_build.inc` — records: a node read into one record (the kind table, picture, bounds, sizes, spacing) and a subtree's records added to a tree that grows; not their boxes.
+- `lumilang_tree_build.inc` — records: a node read into one record (the kind table, picture, bounds, sizes, spacing) and a subtree's records added to a tree that grows, a node hidden as the build comes to it left unread until it first shows; not their boxes.
 - `lumilang_tree_layout.inc` — records: every record's box (text and content sizes, tracks, wrap, grow, alignment); not paint.
 - `lumilang_tree_refresh.inc` — records: a record screen's invalid areas and their join, the band loop, the flush and the heartbeat timer; included twice (the areas before paint, the loop after the looks); not what a band draws.
 - `lumilang_tree_kinds.inc` — records: a shapes group hosted by a record with no object, built, patched, moved and freed from the tree; not the group's own code, which is `lumilang_shapes.inc`'s.
@@ -168,7 +168,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_tree_focus.inc` — records: which records are keypad stops, their tree order, box and id for `lumilang_focus.inc`'s one list, the focused record's states and ring, a key's act and a slider record's edit mode; included twice (the focused record before paint, the stops after input); not the key roles.
 - `lumilang_tree_island.inc` — records: the trees alive at one time and the one entered, and a document's tree on its one object; not what a tree draws. No record island under a host object is built.
 - `lumilang_tree_dump.inc` — records: the records the screen draws as rows of a dump; not writing a row (`lumilang_dump.c`).
-- `lumilang_tree_document.inc` — records: a document's tree built whole or refused (`tree_whole`), laid out again, patched and freed; not one record.
+- `lumilang_tree_document.inc` — records: a document's tree built whole or refused (`tree_whole`), its unread parts held to the build's checks by a trial and read when they first show (`tree_show`), laid out again, patched and freed; not one record.
 - `lumilang_scene3d.inc` — a `shapes` group with a `camera`: its 3D items projected, culled, shaded, sorted, drawn and pressed on the panel, and the scene limits; not a 2D shape.
 - `lumilang_python.inc` — a document's `script` (PLG-102, only under PANEL_PYTHON): its start, stop, frame timer and the state it reads and writes; not the interpreter (`plugin/caps/cap_python`).
 - `lumilang_drag_math.h` — a drag's arithmetic, LVGL-free, its polar read in integers from the pixel offsets; not gesture state or a grab area.

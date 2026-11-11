@@ -1157,11 +1157,11 @@ static void tree_state_set(uint16_t rec, uint8_t state, bool on)
 static const char *s_tl_test;   /* the entries not yet due */
 
 /* The topmost shown record under a point; -1 none. */
-/* @cost O(nodes) per call; nodes <= TREE_MAX, the host's test hook */
+/* @cost O(nodes) per call; nodes <= TREE_MAX, the host's test hook; bounded: tree_after climbs from a last child only, each record once in all */
 static int tlook_test_record(int x, int y)
 {
     int rec = -1;
-    for (uint16_t i = 0; tree_active() && i < s_tree.count; i++) {
+    for (uint16_t i = 0; tree_active() && i != TREE_NONE; i = tree_after(i)) {   /* as drawn: the last is the topmost */
         const tree_node_t *r = &s_tree.n[i];
         if (tree_shown(r) && x >= r->x && x < r->x + r->w && y >= r->y && y < r->y + r->h) rec = i;
     }
