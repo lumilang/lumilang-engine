@@ -182,6 +182,7 @@ static bool tree_patch_unbuilt(ctx_t *c, uint16_t at, lumiv_t node, uint32_t now
 {
     if (!tree_hidden(c, &s_tree.n[at], node)) return true;
     *relayout = true;
+    if (tree_route_up()) return false;   /* motion: with a route up a part that shows builds the document again, as gate_flip() has it */
     return tree_show(c, at, node, now);
 }
 
@@ -358,7 +359,10 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
 {
     tree_node_t *r = &s_tree.n[at];
     bool hidden_was = r->flags & TF_HIDDEN;   /* kinds: a record that hides or shows where it stays repaints */
-    if (tree_hidden(c, r, node)) *relayout = true;
+    if (tree_hidden(c, r, node)) {
+        *relayout = true;
+        s_bound_refused |= tree_route_up();   /* motion: with a route up a part that hides or shows builds the document again, as gate_flip() and gate_park() have it */
+    }
     if (r->press_kind & TREE_PLACEHOLDER) {   /* kinds: a placeholder reads its `hidden` and nothing else */
         if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_invalidate(r, 0);
         return;

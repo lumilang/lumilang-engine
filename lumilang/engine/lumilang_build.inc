@@ -1133,9 +1133,17 @@ static bool route_end(ctx_t *c, lumiv_t v, const char **id, uint8_t *len, uint8_
 static void build_line_route(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *ld)
 {
     lumiv_t r = P(c, node, LUMIK_ROUTE);
+#if LUMILANG_RECORDS
+    if (o) {   /* no object: a record's line, which its tree's layout lays over its parent's content (tree_routed()) */
+        lv_obj_add_flag(o, LV_OBJ_FLAG_IGNORE_LAYOUT);
+        lv_obj_set_pos(o, 0, 0);
+        lv_obj_set_size(o, lv_pct(100), lv_pct(100));
+    }
+#else
     lv_obj_add_flag(o, LV_OBJ_FLAG_IGNORE_LAYOUT);
     lv_obj_set_pos(o, 0, 0);
     lv_obj_set_size(o, lv_pct(100), lv_pct(100));
+#endif
     if (!route_end(c, lumiv_get(r, LUMIK_FROM), &ld->x->r_id[0], &ld->x->r_len[0], &ld->x->r_port[0])
             || !route_end(c, lumiv_get(r, LUMIK_TO), &ld->x->r_id[1], &ld->x->r_len[1], &ld->x->r_port[1])) {
         LUMILOG(W, 29, "line: 'route' needs 'from' and 'to' ids; not drawn");
@@ -1158,7 +1166,7 @@ static void build_line_route(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
 }
 
 /* The shape read into `ld`: `points` (a polygon's always), else a needle, ticks, a route or a trend. `o` is NULL for
- * a record's line (lumilang_tree_shapes.inc), which records no patch entry (lumip_add()) and hosts none of the last three. */
+ * a record's line (lumilang_tree_shapes.inc), which records no patch entry (lumip_add()) and hosts no trend. */
 /* @cost O(pts x (count x instr + xnames x names)) per line; as build_line_points */
 static void build_line_shape_in(ctx_t *c, lv_obj_t *o, lumiv_t node, bool closed, line_draw_t *ld)
 {

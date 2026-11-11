@@ -434,7 +434,7 @@ typedef enum { TREE_COUNTS_NOT, TREE_COUNTS_MEASURE, TREE_COUNTS_CONTENT, TREE_C
 /* @cost O(depth) per call; as tree_floored */
 static tree_counts_t tree_counts(const tree_node_t *r, const tree_node_t *q, bool horizontal)
 {
-    if (!tree_shown(q) || tree_floats(q)) return TREE_COUNTS_NOT;
+    if (!tree_shown(q) || tree_floats(q) || tree_routed(q)) return TREE_COUNTS_NOT;
     if (tree_flows_along(r, horizontal) && q->grow) return TREE_COUNTS_MINIMUM;   /* a weight takes what is left: lv_flex counts its minimum */
     if (!tree_flexible(horizontal ? q->w_spec : q->h_spec)) return TREE_COUNTS_MEASURE;
     size_val_t size;
@@ -600,6 +600,13 @@ static tree_flow_t tree_measure_kids(tree_node_t *r)
     for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
         tree_node_t *q = &s_tree.n[k];
         if (!tree_shown(q)) continue;
+        if (tree_routed(q)) {   /* motion: a routed line is its parent's content box */
+            q->x = (int16_t) f.cx;
+            q->y = (int16_t) f.cy;
+            q->w = (int16_t) f.cw;
+            q->h = (int16_t) f.ch;
+            continue;
+        }
         int16_t dealt = q->w;
         q->w = (int16_t) tree_measure(k, true, f.cw);
         q->flags = (uint8_t) (q->flags & ~TF_GROW);
@@ -645,19 +652,22 @@ static void tree_place_box(const tree_node_t *r, const tree_flow_t *f)
     }
 }
 
-/* The next shown child after `k`, or TREE_NONE. */
-/* @cost O(children) per call; bounded: skips hidden children only */
+/* Whether a flow or a grid places the record: shown, and no routed line (motion). */
+static bool tree_placed(const tree_node_t *r) { return tree_shown(r) && !tree_routed(r); }
+
+/* The next shown child after `k` its flow places, or TREE_NONE. */
+/* @cost O(children) per call; bounded: skips hidden children and routed lines only */
 static uint16_t tree_next_shown(uint16_t k)
 {
-    for (k = k == TREE_NONE ? TREE_NONE : s_tree.n[k].next; k != TREE_NONE && !tree_shown(&s_tree.n[k]); k = s_tree.n[k].next) {}
+    for (k = k == TREE_NONE ? TREE_NONE : s_tree.n[k].next; k != TREE_NONE && !tree_placed(&s_tree.n[k]); k = s_tree.n[k].next) {}
     return k;
 }
 
-/* A container's first shown child, or TREE_NONE. */
+/* A container's first shown child its flow places, or TREE_NONE. */
 /* @cost O(children) per call; as tree_next_shown */
 static uint16_t tree_first_shown(const tree_node_t *r)
 {
-    return r->first != TREE_NONE && tree_shown(&s_tree.n[r->first]) ? r->first : tree_next_shown(r->first);
+    return r->first != TREE_NONE && tree_placed(&s_tree.n[r->first]) ? r->first : tree_next_shown(r->first);
 }
 
 /* A grid's children in turn, each with the cell grid_place() gives it. */
