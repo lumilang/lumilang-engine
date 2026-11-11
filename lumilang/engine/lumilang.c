@@ -1992,7 +1992,7 @@ static void restore_screen(lv_obj_t *scr, lumilang_err_t err)
 {
     lv_obj_clean(scr);
     layers_clear();
-    style_ground(scr);
+    style_ground_screen(scr);
     parsed_t q = retained_parsed();
     lumilang_report_t back;
     lumilang_err_t restore = build_screen(scr, &q, &back);
@@ -2066,7 +2066,7 @@ static lv_obj_t *fresh_screen(lv_obj_t *old)
     lv_mem_monitor_t pool;
     lv_mem_monitor(&pool);
     lv_obj_t *scr = lv_obj_create(NULL);
-    style_ground(scr);
+    style_ground_screen(scr);
     budget_screen(scr, pool.free_size);
     return scr;
 }
