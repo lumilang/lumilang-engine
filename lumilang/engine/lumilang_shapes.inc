@@ -4749,7 +4749,16 @@ static __attribute__((noinline)) shapes_t *shapes_make(ctx_t *context, lv_obj_t 
     return group;
 }
 
-/* A group stating `overflow` (a length) paints that far past its box: LVGL leaves it that much room. @req UI-31 */
+/* A group stating `overflow` (a length) paints that far past its box: kept on the group, both builds read it. @req UI-31 */
+/* @cost O(program) per call; as length_of */
+static uint16_t shapes_reach_read(ctx_t *c, shapes_t *group, lumiv_t node)
+{
+    lumiv_t reach = P(c, node, LUMIK_OVERFLOW);
+    if (lumiv_ok(reach)) group->reach = (uint16_t) clampi(length_of(c, reach, LUMIK_OVERFLOW, "shapes", 0), 0, INT16_MAX);
+    return group->reach;
+}
+
+/* LVGL leaves the group's `overflow` that much room. @req UI-31 */
 static void shapes_reach_callback(lv_event_t *event)
 {
     const shapes_t *group = lv_event_get_user_data(event);
@@ -4766,8 +4775,7 @@ static __attribute__((noinline)) void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_
     lv_obj_add_event_cb(o, shapes_cb, LV_EVENT_SIZE_CHANGED, group);
     lv_obj_add_event_cb(o, shapes_cb, LV_EVENT_DRAW_MAIN, group);
     if (dynamic) lumip_add(c, o, node, LUMIP_SHAPES, false);
-    lumiv_t reach = P(c, node, LUMIK_OVERFLOW);
-    if (lumiv_ok(reach) && (group->reach = (uint16_t) clampi(length_of(c, reach, LUMIK_OVERFLOW, "shapes", 0), 0, INT16_MAX))) {
+    if (shapes_reach_read(c, group, node)) {
         lv_obj_add_event_cb(o, shapes_reach_callback, LV_EVENT_REFR_EXT_DRAW_SIZE, group);
         lv_obj_refresh_ext_draw_size(o);
     }

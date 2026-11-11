@@ -23,6 +23,7 @@ static const tree_compose_hooks_t s_tree_compose;
 
 /* The radius the paint read gives an image record: its own `radius` over its class's, as image_fit() sets an
  * object's, so its picture's corners are cut round by the one draw (tree_draw_image()). Any other kind's as read. */
+/* @cost O(program) per call; as image_radius */
 static int16_t tree_image_corner(ctx_t *context, const tree_node_t *record, lumiv_t node)
 {
     return record->kind == TK_IMAGE ? (int16_t) image_radius(context, node, record->radius) : record->radius;

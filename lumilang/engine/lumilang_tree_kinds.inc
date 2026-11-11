@@ -214,24 +214,29 @@ static bool tree_group_build(ctx_t *c, uint16_t at, lumiv_t node)
         return false;
     }
     if (dynamic) s_tree.n[at].flags |= TF_DYN;
+    shapes_reach_read(c, group, node);   /* shapes: `overflow`, the room its object's ext draw size leaves */
     if (group->tick) anim_every_frame(group, shapes_frame_cb);
     return true;
 }
 
 /* A shapes record's group into `layer`, whose clip is the record's box: laid out where the box's size moved, then
- * drawn, under the recolour the looks over it lay on the layer. */
+ * drawn, under the recolour the looks over it lay on the layer and under `opa`, its ancestors' opacity, which
+ * shapes_draw() reads off the layer as an object's refresh hands it down. */
 /* @cost O(log hosts + shapes x pts x rows x w) per draw; as shapes_layout and shapes_draw */
-static void tree_draw_group(lv_layer_t *layer, uint16_t at, lv_color32_t recolor)
+static void tree_draw_group(lv_layer_t *layer, uint16_t at, lv_color32_t recolor, lv_opa_t opa)
 {
     shapes_t *group = tree_group_of(at);
     if (!group) return;
     lv_color32_t recolor_was = layer->recolor;
+    lv_opa_t opa_was = layer->opa;
     layer->recolor = recolor;
+    layer->opa = opa;
     s_tree_kinds.drawing = true;
     shapes_layout(group);
     shapes_draw(group, layer);
     s_tree_kinds.drawing = false;
     layer->recolor = recolor_was;
+    layer->opa = opa_was;
 }
 
 /* A state change, read by record `at`'s group: what moved repaints, as the group's patch entry has it. */
@@ -418,6 +423,7 @@ static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node)
 
 /* One class's arc keys onto a record's ring, as apply_arc_style() lays them on an arc object through its setters: the
  * stroke's width, the knob, the sweep (`from` equal to `to` is the whole ring, turned to where it starts) and the mode. */
+/* @cost O(program) per call; as length_of */
 static void tree_arc_class(ctx_t *c, arc_shape_t *arc, lumiv_t style, lumiv_t when)
 {
     lumiv_t value, from = patched_in(c, style, when, LUMIK_FROM), to = patched_in(c, style, when, LUMIK_TO);
@@ -440,7 +446,7 @@ static void tree_arc_class(ctx_t *c, arc_shape_t *arc, lumiv_t style, lumiv_t wh
 /* The node's classes laid over its ring in apply_styles()' order and its colours read as apply_paint_in() leaves them:
  * the last class stating `track-color` and `arc-color`, else the kind's defaults (apply_kind_part_styles()). True when
  * the ring or a colour moved. */
-/* @cost O(classes) per call; classes <= 8 (LUMILANG_NODE_CLASSES), as tree_key */
+/* @cost O(classes x program) per call; classes <= 8 (LUMILANG_NODE_CLASSES), as tree_key and tree_arc_class */
 static bool tree_arc_style(ctx_t *c, tree_arc_t *arc, lumiv_t node)
 {
     tree_arc_t was = *arc;
@@ -491,12 +497,16 @@ static line_draw_t *tree_line_of(uint16_t record)
 }
 
 /* How far record `at`'s shape paints past its box: a line's stroke caps and a turn's reach (line_ext_draw()), an
- * arc's knob edge blend (its REFR_EXT_DRAW_SIZE answer, 2 px less its padding); 0 for another kind. */
+ * arc's knob edge blend (its REFR_EXT_DRAW_SIZE answer, 2 px less its padding), a group's `overflow`; 0 for another kind. */
 /* @cost O(trees x hosts) per call; as tree_line_of and line_ext_draw */
 static int32_t tree_shape_reach(uint16_t at)
 {
     const tree_node_t *r = &s_tree.n[at];
     if (r->kind == TK_ARC) return LV_MAX(2 - LV_MAX(LV_MAX(r->pad[0], r->pad[1]), LV_MAX(r->pad[2], r->pad[3])), 0);
+    if (r->kind == TK_SHAPES) {
+        const shapes_t *group = tree_group_of(at);
+        return group ? group->reach : 0;   /* shapes: a group's `overflow` */
+    }
     const line_draw_t *line = tree_line_of(at);
     return line ? line_ext_draw(line) : 0;
 }
