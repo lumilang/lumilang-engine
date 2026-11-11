@@ -931,14 +931,128 @@ static void tree_fit_scales(const tree_node_t *r, int32_t *scale_x, int32_t *sca
     picture_fit_scales(r->w, r->h, LV_MAX((int32_t) r->pic->header.w, 1), LV_MAX((int32_t) r->pic->header.h, 1), tree_fit(r), scale_x, scale_y);
 }
 
+/* ---- motion: a picture its looks turn or scale ---- */
+
+/* The turn an image record's looks keep for it (tlook_turn_t, ahead of its document's entries in its look block); NULL
+ * for a record no look turns or scales. */
+static const tlook_turn_t *tree_turn_of(const tree_node_t *r)
+{
+    const tlook_t *l = r->kind == TK_IMAGE && r->look ? s_tree.look[r->look - 1] : NULL;
+    return l && l->turns ? (const tlook_turn_t *) ((const char *) l + l->at_own) - 1 : NULL;
+}
+
+/* A 64-bit two's complement number in two 32-bit halves: a freed picture's place is exact past 32 bits, and the engine
+ * calls no 64-bit routine (FMT-30). */
+typedef struct { uint32_t high, low; } tree_wide_t;
+
+/* a x b, exactly, from 16-bit limbs. */
+static tree_wide_t tree_wide_product(int32_t a, int32_t b)
+{
+    uint32_t ua = a < 0 ? 0u - (uint32_t) a : (uint32_t) a, ub = b < 0 ? 0u - (uint32_t) b : (uint32_t) b;
+    uint32_t low_low = (ua & 0xFFFFu) * (ub & 0xFFFFu), low_high = (ua & 0xFFFFu) * (ub >> 16), high_low = (ua >> 16) * (ub & 0xFFFFu);
+    uint32_t middle = (low_low >> 16) + (low_high & 0xFFFFu) + (high_low & 0xFFFFu);
+    tree_wide_t product = { (ua >> 16) * (ub >> 16) + (low_high >> 16) + (high_low >> 16) + (middle >> 16), (middle << 16) | (low_low & 0xFFFFu) };
+    if ((a < 0) == (b < 0)) return product;
+    product.low = 0u - product.low;
+    product.high = ~product.high + (product.low == 0);
+    return product;
+}
+
+/* a - b. */
+static tree_wide_t tree_wide_less(tree_wide_t a, tree_wide_t b)
+{
+    return (tree_wide_t) { a.high - b.high - (a.low < b.low), a.low - b.low };
+}
+
+/* (float) v as the whole number the float holds, |v| <= 2^27: 24 bits, what is dropped rounded to nearest, ties to even. */
+/* @cost O(1) per call; bounded: at most 4 bits are dropped */
+static int32_t tree_float_whole(int32_t v)
+{
+    uint32_t magnitude = v < 0 ? 0u - (uint32_t) v : (uint32_t) v, dropped = 0;
+    while (magnitude >> dropped >= 1u << 24) dropped++;
+    if (dropped) {
+        uint32_t half = 1u << (dropped - 1), rest = magnitude & ((1u << dropped) - 1u);
+        magnitude >>= dropped;
+        if (rest > half || (rest == half && (magnitude & 1u))) magnitude++;
+        magnitude <<= dropped;
+    }
+    return v < 0 ? -(int32_t) magnitude : (int32_t) magnitude;
+}
+
+/* lround((`whole` x 2^27 - (`a` x `sine_a` - `b` x `sine_b`)) / 2^36): a freed picture's offset on one axis, where
+ * look_image_place() rounds whole / 512 less the half source pixel its pivot misses, turned (the sines of 2^27). */
+static int32_t tree_turned_offset(int32_t whole, int32_t a, int32_t sine_a, int32_t b, int32_t sine_b)
+{
+    tree_wide_t turned = tree_wide_less(tree_wide_product(a, sine_a), tree_wide_product(b, sine_b));
+    tree_wide_t sum = tree_wide_less(tree_wide_product(whole, 1 << 27), turned);
+    bool negative = (sum.high & 0x80000000u) != 0;
+    if (negative) sum = tree_wide_less((tree_wide_t) { 0, 0 }, sum);
+    int32_t rounded = (int32_t) ((sum.high + 8u) >> 4);   /* + 2^35, >> 36: halves away from zero, as lround() */
+    return negative ? -rounded : rounded;
+}
+
+/* How an image record's picture is drawn, as picture_describe() describes the image object's: its scales, pivot, turn
+ * and area. At rest by its fit about its corner (picture_fit()). Freed by a look (tlook_turn_put()) as
+ * look_image_place() places the object's: at its fit's scale times the look's about its source's centre, turned, that
+ * centre where the fit drew it; the half source pixel LVGL's whole-pixel pivot misses is carried turned and scaled in
+ * the offset, in whole numbers where that function reads floating point (the same sines, as the floats it reads). */
+/* @cost O(1) per call; bounded: tree_float_whole drops at most 4 bits */
+static void tree_picture_place(const tree_node_t *r, lv_draw_image_dsc_t *draw)
+{
+    const tlook_turn_t *turn = tree_turn_of(r);
+    lv_image_align_t fit = tree_fit(r);
+    int32_t picture_width = LV_MAX((int32_t) r->pic->header.w, 1), picture_height = LV_MAX((int32_t) r->pic->header.h, 1);
+    lv_area_t box;
+    tree_area(r, &box);
+    tree_fit_scales(r, &draw->scale_x, &draw->scale_y);
+    draw->rotation = 0;
+    draw->pivot = (lv_point_t) { 0, 0 };
+    if (!turn || (!turn->freed && picture_align_fits(fit))) {
+        picture_place(&box, picture_width, picture_height, fit, draw->scale_x, draw->pivot, &draw->image_area);
+        return;
+    }
+    draw->rotation = turn->rotation;
+    draw->pivot = (lv_point_t) { (picture_width - 1) / 2, (picture_height - 1) / 2 };
+    if (!turn->freed) {   /* `fit: none` at rest: where it lies, at the turn and the scale a look left it */
+        draw->scale_x = draw->scale_y = turn->scale;
+        picture_place(&box, picture_width, picture_height, fit, draw->scale_x, (lv_point_t) { 0, 0 }, &draw->image_area);
+        return;
+    }
+    int32_t fit_x = draw->scale_x, fit_y = draw->scale_y;
+    int32_t whole_x = ((r->w - picture_width * fit_x / LV_SCALE_NONE) / 2 - draw->pivot.x) * 512 + (picture_width - 1) * fit_x;   /* the centre less the pivot, in 512ths */
+    int32_t whole_y = ((r->h - picture_height * fit_y / LV_SCALE_NONE) / 2 - draw->pivot.y) * 512 + (picture_height - 1) * fit_y;
+    tree_wide_t scaled_x = tree_wide_product(turn->scale, fit_x), scaled_y = tree_wide_product(turn->scale, fit_y);
+    fit_x = (int32_t) (scaled_x.high << 24 | scaled_x.low >> 8);
+    fit_y = (int32_t) (scaled_y.high << 24 | scaled_y.low >> 8);
+    int32_t missed_x = (picture_width - 1) & 1 ? fit_x : 0, missed_y = (picture_height - 1) & 1 ? fit_y : 0;   /* half a source pixel, in 512ths */
+    int32_t steps = (turn->rotation * FX_STEPS + 5) / 10;   /* the turn in 1/4096 degrees, as fx_sin_d() rounds it */
+    int32_t sine = tree_float_whole(fixed_sine_q27(steps)), cosine = tree_float_whole(fixed_sine_q27((steps + 90 * FX_STEPS) % FX_TURN));
+    lv_point_t offset = { tree_turned_offset(whole_x, missed_x, cosine, missed_y, sine), tree_turned_offset(whole_y, missed_x, sine, missed_y, -cosine) };
+    draw->scale_x = fit_x ? fit_x : 1;
+    draw->scale_y = fit_y ? fit_y : 1;
+    picture_place(&box, picture_width, picture_height, LV_IMAGE_ALIGN_TOP_LEFT, draw->scale_x, offset, &draw->image_area);
+}
+
 /* How far an image record's picture may draw past its box: the image object's ext draw size, its box scaled by the
- * fit about its corner (a picture that covers a box larger than itself overhangs it by that much). */
+ * fit about its corner (a picture that covers a box larger than itself overhangs it by that much), or turned and
+ * scaled about its pivot as a look has it. */
+/* @cost O(1) per call; as tree_picture_place */
 static int32_t tree_fit_reach(const tree_node_t *r)
 {
     if (r->kind != TK_IMAGE || !r->pic) return 0;
-    int32_t scale_x, scale_y;
-    tree_fit_scales(r, &scale_x, &scale_y);
+    lv_draw_image_dsc_t draw;
     lv_area_t scaled;
-    lv_image_buf_get_transformed_area(&scaled, r->w, r->h, 0, (uint16_t) scale_x, (uint16_t) scale_y, &(lv_point_t) { 0, 0 });
+    if (tree_turn_of(r)) {
+        tree_picture_place(r, &draw);
+    } else {
+        tree_fit_scales(r, &draw.scale_x, &draw.scale_y);
+        draw.rotation = 0;
+        draw.pivot = (lv_point_t) { 0, 0 };
+    }
+    lv_image_buf_get_transformed_area(&scaled, r->w, r->h, draw.rotation, (uint16_t) draw.scale_x, (uint16_t) draw.scale_y, &draw.pivot);
     return LV_MAX(picture_box_reach(&scaled, r->w, r->h), 0);
 }
+
+/* How far a picture its looks turn or scale draws past its box as it stands now; 0 for any other record. */
+/* @cost O(1) per call; as tree_fit_reach */
+static int32_t tree_turn_reach(const tree_node_t *r) { return tree_turn_of(r) ? tree_fit_reach(r) : 0; }

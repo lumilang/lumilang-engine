@@ -63,8 +63,17 @@ typedef struct {
 } tswap_t;
 #define TREE_LOOK_SWAPS 4u   /* the texts fading through at one time */
 
-/* One record's looks: one block holds this, its native tracks, then its document's entries, sets and tracks in
- * lumilang_look.inc's types (tlook_own_entries() and on); its native entries and sets are its kind's table. */
+/* An image record its looks turn or scale: what the image object keeps of the two (lumilang_image_object.inc's rotation
+ * and scale), and whether it is freed of its fit, as look_image_free() frees the object while a look moves it. In the
+ * record's block ahead of its document's entries (tree_turn_of()). */
+typedef struct {
+    int32_t scale;           /* freed: the look's scale it was last placed at; else the picture's own; of LV_SCALE_NONE */
+    int16_t rotation;        /* 0.1 degree, 0..3599 */
+    bool freed;
+} tlook_turn_t;
+
+/* One record's looks: one block holds this, its native tracks, an image's turn, then its document's entries, sets and
+ * tracks in lumilang_look.inc's types (tlook_own_entries() and on); its native entries and sets are its kind's table. */
 typedef struct {
     tlook_move_t *move;      /* its native moves in flight, one a track; NULL at rest */
     uint16_t rec;
@@ -81,6 +90,7 @@ typedef struct {
     bool native_moving : 1;
     bool eases : 1;          /* `transition_property`: the document's transition in place of the release's (tlook_timing) */
     bool unpressed : 1;      /* a fill look was written while it was pressed alone: its kind's pressed fill is gone (tlook_native_land) */
+    bool turns : 1;          /* an image a look turns or scales: a tlook_turn_t stands ahead of its document's entries */
     tlook_track_t track[];
 } tlook_t;
 
@@ -374,11 +384,48 @@ static void tlook_opacity(ctx_t *c, tlook_t *l, tree_node_t *r)
     tree_invalidate(r, 0);
 }
 
-/* lumilang_look.inc's write of a look, on a record: its field, and a repaint. */
-/* @cost O(nodes x tracks + areas x areas) per write; as tlook_field_set and tree_invalidate */
-static void tlook_own_put(look_track_t *t, lv_style_value_t v)
+/* The scale look an image record shows, of LV_SCALE_NONE: none when it has none, as look_scale_of() reads the object's. */
+/* @cost O(tracks) per call; tracks <= LP__N, as tlook_own_track */
+static int32_t tlook_scale_drawn(const tlook_t *l)
+{
+    const look_track_t *scale = tlook_own_track(l, LP_SCALE);
+    return scale && (scale->flags & LT_DRAWN) ? scale->drawn.num : LV_SCALE_NONE;
+}
+
+/* lumilang_look.inc's write of a turn or a scale on an image record, as look_put_own() writes them to the image object: a
+ * look that moves it frees it of its fit and places it as the fit drew it (look_image_free(), look_image_place()); one
+ * that settles gives the fit back, which draws a fitted picture unturned at its fit (picture_fit()) and leaves one
+ * that only lies in its box (`fit: none`) its own turn and scale. What it covered and what it covers now repaint. */
+/* @cost O(tracks + areas x areas) per write; as tlook_scale_drawn and tree_invalidate */
+static void tlook_turn_put(tlook_t *l, const tree_node_t *r, const look_track_t *t, lv_style_value_t v, bool settled)
+{
+    tlook_turn_t *turn = (tlook_turn_t *) ((char *) l + l->at_own) - 1;
+    bool fitted = picture_align_fits(tree_fit(r));
+    tree_invalidate(r, 0);
+    if (turn->freed == settled) {
+        turn->freed = !settled;
+        if (!settled) turn->scale = tlook_scale_drawn(l);
+        else if (fitted) *turn = (tlook_turn_t) { .scale = LV_SCALE_NONE };
+    }
+    if (t->lp == LP_ROTATE) {
+        int32_t angle = settled && fitted ? 0 : v.num % 3600;
+        turn->rotation = (int16_t) (angle < 0 ? angle + 3600 : angle);
+        if (turn->freed) turn->scale = tlook_scale_drawn(l);
+    } else if (turn->freed || !fitted) {
+        turn->scale = turn->freed || v.num ? v.num : 1;
+    }
+    tree_invalidate(r, 0);
+}
+
+/* lumilang_look.inc's write of a look, on a record: its field, and a repaint; `settled`: the look gone, its own given back. */
+/* @cost O(nodes x tracks + areas x areas) per write; as tlook_field_set, tlook_turn_put and tree_invalidate */
+static void tlook_own_put(look_track_t *t, lv_style_value_t v, bool settled)
 {
     tree_node_t *r = &s_tree.n[s_tl_on->rec];
+    if (s_tl_on->turns && (t->lp == LP_ROTATE || t->lp == LP_SCALE)) {
+        tlook_turn_put(s_tl_on, r, t, v, settled);
+        return;
+    }
 #if LUMILANG_TEST_COUNTERS
     if (getenv("TREE_TRACE")) fprintf(stderr, "@@TLOOK rec %u own lp %u owner %d flags %u num %d\n", s_tl_on->rec, t->lp, t->owner, t->flags, (int) v.num);
 #endif
@@ -500,11 +547,12 @@ static uint8_t tlook_own_names(uint8_t *own_lp)
     return n_own_tracks;
 }
 
-/* One zeroed block for that many native tracks, the document's scratch lists and its tracks, the lists copied in; NULL, logged and counted, without memory. */
+/* One zeroed block for that many native tracks, an image's turn, the document's scratch lists and its tracks, the lists copied in; NULL, logged and counted, without memory. */
 /* @cost O(bytes) per node; bytes = the block's size */
-static tlook_t *tlook_block(ctx_t *c, uint8_t n_tracks, uint8_t n_own_tracks, size_t *size)
+static tlook_t *tlook_block(ctx_t *c, uint8_t n_tracks, uint8_t n_own_tracks, bool turns, size_t *size)
 {
-    size_t shared = __alignof__(look_entry_t), at_own = (sizeof(tlook_t) + sizeof(tlook_track_t) * n_tracks + shared - 1) & ~(shared - 1);
+    size_t shared = __alignof__(look_entry_t), turn = turns ? sizeof(tlook_turn_t) : 0;
+    size_t at_own = (sizeof(tlook_t) + sizeof(tlook_track_t) * n_tracks + turn + shared - 1) & ~(shared - 1);
     size_t bytes = at_own + sizeof(look_entry_t) * s_n_scr_entry + sizeof(look_set_t) * s_n_scr_set + sizeof(look_track_t) * n_own_tracks;
     if (s_tree.n_look == s_tree.cap_look) {
         uint16_t cap = s_tree.cap_look ? (uint16_t) (s_tree.cap_look * 2u) : 4u;
@@ -521,6 +569,8 @@ static tlook_t *tlook_block(ctx_t *c, uint8_t n_tracks, uint8_t n_own_tracks, si
     l->at_own = (uint16_t) at_own;
     l->n_own = (uint8_t) s_n_scr_entry;
     l->n_own_sets = (uint16_t) s_n_scr_set;
+    l->turns = turns;
+    if (turns) *((tlook_turn_t *) ((char *) l + at_own) - 1) = (tlook_turn_t) { .scale = LV_SCALE_NONE };
     if (s_n_scr_entry) memcpy(tlook_own_entries(l), s_scr_entry, sizeof(look_entry_t) * s_n_scr_entry);
     if (s_n_scr_set) memcpy(tlook_own_sets(l), s_scr_set, sizeof(look_set_t) * s_n_scr_set);
     *size = bytes;
@@ -551,7 +601,7 @@ static void tlook_own_tracks_make(ctx_t *c, tlook_t *l, tree_node_t *r, const ui
             track[i].base.num = l->opa;
             s_tree.fades = true;
         }
-        if (own_lp[i] != LP_ROTATE) continue;
+        if (own_lp[i] != LP_ROTATE || l->turns) continue;   /* an image turns by its own transform (tlook_turn_put) */
         LUMILOG(W, 198, "tree POC: a look's %s is not drawn from records", "rotate");
         c->rep->ignored_props++;
     }
@@ -746,8 +796,17 @@ static void tlook_frames(void)
     s_tl_display = display;
 }
 
+/* Whether a look turns or scales the image record `r`: one of its document tracks is a turn or a scale. */
+/* @cost O(tracks) per node; tracks <= LP__N */
+static bool tlook_turns(const tree_node_t *r, const uint8_t *own_lp, uint8_t n_own_tracks)
+{
+    bool turns = false;
+    for (uint8_t i = 0; r->kind == TK_IMAGE && i < n_own_tracks; i++) turns |= own_lp[i] == LP_ROTATE || own_lp[i] == LP_SCALE;
+    return turns;
+}
+
 /* The record's native looks, then its document's, into one block; a record that states an `opacity` gets one too. */
-/* @cost O(classes x items x keys + sets) per node; as tlook_scratch */
+/* @cost O(classes x items x keys + sets) per node; as tlook_scratch and tlook_turns */
 static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     lv_opa_t opa = tlook_stated_opacity(c, node);
@@ -756,7 +815,7 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
     bool named[TLP__N] = { false };
     uint8_t own_lp[LP__N], n_tracks = tlook_names(native ? &s_tl_kind[native - 1] : NULL, named), n_own_tracks = tlook_own_names(own_lp);
     size_t bytes = 0;
-    tlook_t *l = tlook_block(c, n_tracks, n_own_tracks, &bytes);
+    tlook_t *l = tlook_block(c, n_tracks, n_own_tracks, tlook_turns(r, own_lp, n_own_tracks), &bytes);
     if (!l) return;
     l->rec = (uint16_t) (r - s_tree.n);
     l->native = native;
