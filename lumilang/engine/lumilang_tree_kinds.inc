@@ -393,14 +393,30 @@ static bool tree_line_dynamic(ctx_t *c, const line_draw_t *line, lumiv_t node)
     return line->has_needle && state_binding(lumiv_get(P(c, node, LUMIK_NEEDLE), LUMIK_VALUE));
 }
 
+/* motion: the gap a routed line keeps from what it passes, as build() hands a class's `route-gap` down its subtree:
+ * each record from the root down to `at` that states one sets it for what is under it (apply_style_ctx()); 0 none.
+ * The context is left reading the last record's classes: the caller reads `at`'s node again. */
+/* @cost O(depth x classes) per routed line; depth <= LUMILANG_MAX_DEPTH, classes <= 8, as class_paint_key; bounded: one call per record above the line */
+static int32_t tree_route_gap(ctx_t *c, uint16_t at)
+{
+    if (at == TREE_NONE) return 0;
+    int32_t outer = tree_route_gap(c, s_tree.n[at].parent);
+    const tree_node_t *record = &s_tree.n[at];
+    scope_read_in(c, record->scope);
+    c->cls_valid = false;
+    lumiv_t stated = class_paint_key(c, lumiv_at_scope(c->doc, record->node, record->scope), LUMIK_ROUTE_GAP);
+    return lumiv_ok(stated) ? length_of(c, stated, LUMIK_ROUTE_GAP, "style", outer) : outer;
+}
+
 /* Record `at`'s line, built as build() builds one on an object: allocated for the node's points, its shape read
- * (points, a turn, a needle or ticks), its classes laid over it. False: no room to keep it, or a shape this file
- * does not host (a `route` finds its ends among objects, a `motion` flow and a `poc-trend` feed their line through
- * the object's patch entries); the document is then drawn by objects. */
-/* @cost O(pts x (count x instr + xnames x names) + classes) per build; as build_line_shape_in and tree_line_style */
+ * (points, a turn, a needle, ticks or a route), its classes laid over it. A routed line keeps its own id for
+ * lumilang_route.inc's table and reads the gap its classes above state. False: no room to keep it, or a shape this file
+ * does not host (a `motion` flow and a `poc-trend` feed their line through the object's patch entries); the document
+ * is then refused. */
+/* @cost O(pts x (count x instr + xnames x names) + classes + depth x classes) per build; as build_line_shape_in, tree_line_style and tree_route_gap */
 static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
-    if (lumiv_ok(P(c, node, LUMIK_ROUTE)) || lumiv_ok(P(c, node, LUMIK_MOTION)) || lumiv_ok(P(c, node, LUMIK_POC_TREND))) return false;
+    if (lumiv_ok(P(c, node, LUMIK_MOTION)) || lumiv_ok(P(c, node, LUMIK_POC_TREND))) return false;
     if (s_tree_trial) return true;   /* a trial hosts nothing: the line refuses no document past here */
     bool closed = s_tree.n[at].kind == TK_POLYGON;
     line_draw_t *line = line_draw_alloc(c, node, NULL, closed);
@@ -409,7 +425,15 @@ static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node)
         tree_refused("memory");
         return false;
     }
+    int32_t gap_outer = c->route_gap;
+    if (!closed && line_is_route(c, node)) {   /* motion: read ahead of the shape, which registers the route by its id */
+        line->x->r_own = node_id_of(c, node);
+        c->route_gap = tree_route_gap(c, at);
+        scope_read_in(c, node.s);
+        c->cls_valid = false;
+    }
     build_line_shape_in(c, NULL, node, closed, line);
+    c->route_gap = gap_outer;
     tree_line_style(c, line, node);
     s_tree.n[at].color = s_box.theme_text;   /* what a line's object carries, for the dump: the theme's text colour, not the parent's */
     s_tree.n[at].state |= TST_OWN_COLOR;

@@ -281,7 +281,6 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
 #define TREE_VALUES_COVER
 #include "lumilang_tree_values.inc"     /* the forms of `on` and `when` the cover takes, the placeholder */
 #undef TREE_VALUES_COVER
-#include "lumilang_tree_layout_cover.inc"   /* what the refusal table asks for a layout outside the records */
 #define TREE_COMPOSE_SEAMS
 #include "lumilang_tree_compose.inc"    /* what the other record parts call */
 #undef TREE_COMPOSE_SEAMS
@@ -307,6 +306,7 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
 #include "lumilang_tree_values.inc"     /* a record's id, a tap's or a hold's `set` and report */
 #include "lumilang_tree_compose.inc"    /* a `cache` record's copy in the cache's store */
 #include "lumilang_tree_values_bound.inc"   /* the keys a state change reads again, by one table */
+#include "lumilang_tree_route.inc"      /* what lumilang_route.inc asks for a routed line with no object */
 #include "lumilang_tree_input.inc"
 #include "lumilang_tree_build.inc"
 #include "lumilang_tree_focus.inc"      /* the stops, a key's act and edit mode */

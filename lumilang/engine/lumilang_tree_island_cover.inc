@@ -228,6 +228,8 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_ROTATE, TCK_SHAPE, TC_NODE, TV_UNEASED },
     { LUMIK_ROTATE, TCK(TK_IMAGE), TC_LOOK, TV_ANY },   /* motion: a look's turn and scale of a picture, by the picture's own transform (tree_picture_place()) */
     { LUMIK_SCALE, TCK(TK_IMAGE), TC_LOOK, TV_ANY },
+    { LUMIK_ROUTE, TCK(TK_LINE), TC_NODE, TV_ANY },   /* motion: a line routed between two records by lumilang_route.inc (lumilang_tree_route.inc) */
+    { LUMIK_ROUTE_GAP, TCK_ALL, TC_CLASS, TV_PLAIN },   /* the gap the routed lines under the node keep (tree_route_gap()) */
     { LUMIK_STROKE_COLOR, TCK_SHAPE, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_STROKE_WIDTH, TCK_SHAPE, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_FILL_COLOR, TCK_SHAPE | TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },   /* a polygon's fill; nothing on an arc */
@@ -584,7 +586,6 @@ static int tree_cover_unknown(tree_cover_t *cover, lumiv_t type)
 static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
 {
     ctx_t *c = cover->c;
-    lumiv_t named = node_id_written(node);   /* layout: an id on the instance or on its definition's root */
     node = tree_instance(c, node);   /* kinds: an instance is its definition's root, in its scope, as the records build it */
     scope_read_in(c, node.s);
     c->cls_valid = false;
@@ -592,7 +593,6 @@ static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
     int kind = lumiv_is_str(type) ? tree_kind(lumiv_vocab(type)) : -1;
     if (kind < 0) return tree_cover_unknown(cover, type);
     cover->kind = (int8_t) kind;
-    if (tree_route_ends_at(c->doc, named) || tree_route_ends_at(c->doc, node_id_written(node))) tree_cover_miss(cover, "value", "id", "=route-end");   /* layout: a route finds its ends among objects */
     if (kind == TK_SHAPES) return tree_cover_group(cover, node);
     bool pressed = kind == TK_BUTTON || kind == TK_SLIDER || lumiv_ok(lumiv_get(node, LUMIK_ON)) || lumiv_ok(lumiv_get(node, LUMIK_BIND));
     cover->control |= pressed;
