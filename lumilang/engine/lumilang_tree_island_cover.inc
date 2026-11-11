@@ -120,8 +120,8 @@ enum {
     TV_BIND,       /* a state key with numbers for `min`, `max` and `step` */
     TV_WHILE,      /* entries on pressed, disabled, checked or a value, each key a TC_LOOK row */
     TV_SIZES,      /* `when`: per size class, keys of this table in a plain form */
-    TV_AT,         /* layout: a place, not eased (an eased `at` jumps on records) */
-    TV_ALONG,      /* input: a scroll along the flow, a row's `x`, a col's or a box's `y` */
+    TV_AT,         /* a value with no `ease`: a place (an eased `at` jumps on records), a toggle's value (its eased one is a slot the objects alone track) */
+    TV_ALONG,      /* input: a scroll on one axis the layout offsets: a row's `x` or `y`, a col's or a box's `y` */
     TV_MARGIN,     /* layout: on a child of a row or a col, where the objects keep room for it */
     TV_NEEDLE,     /* shapes: a needle whose `value` has no `ease` */
     TV_BOUND,      /* values: plain, or on a node a binding or a value the bound table reads again (tree_bound_miss()) */
@@ -177,7 +177,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_MIN, TCK(TK_SLIDER), TC_NODE, TV_ANY },   /* controls: on the node neither path reads them: the range is its value's */
     { LUMIK_MAX, TCK(TK_SLIDER), TC_NODE, TV_ANY },
     { LUMIK_STEP, TCK(TK_SLIDER), TC_NODE, TV_ANY },
-    { LUMIK_VALUE, TCK(TK_TOGGLE), TC_NODE, TV_AT },   /* controls: on or off, in the form of `at` (no `ease`: its slot is the object path's alone) */
+    { LUMIK_VALUE, TCK(TK_TOGGLE), TC_NODE, TV_AT },   /* controls: on or off; an `ease` on it is a slot the object path alone tracks */
     { LUMIK_GRADIENT_TO, TCK_VALUED | TCK_FILLED | TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },   /* paint: a box's LVGL ramp too; shapes: a ramp an arc's ring does not take */
     { LUMIK_GRADIENT_DIRECTION, TCK_VALUED | TCK_FILLED | TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
     /* paint: a border, the fill the paint kernel draws (every fill key goes through apply_fill_to) */
@@ -433,6 +433,14 @@ static bool tree_cover_text(tree_cover_t *cover, lumiv_t member, const char *nam
     return true;
 }
 
+/* A scroll the records offset: `y`, and on a row `x` along its flow as well (`both`, and `x` on a col or a box, are
+ * the objects' alone). */
+static bool tree_scroll_covered(lumiv_t scroll, int kind)
+{
+    int axis = lumiv_is_str(scroll) ? lumiv_vocab(scroll) : LUMIVV_NONE;
+    return axis == LUMIVV_Y || (axis == LUMIVV_X && kind == TK_ROW);
+}
+
 /* values: a key inside a `when` patch beyond the plain forms: one the records read through P() at the build, as the
  * objects do (the kind itself, hidden, disabled, checked, a grid's columns, a reserve), a plain class list (resolved
  * with the node's, which tree_cover_own walks), or a scroll along the flow. */
@@ -444,7 +452,7 @@ static bool tree_when_patched(const tree_cover_key_t *row, lumiv_t patch, int ki
             || row->key == LUMIK_COLUMNS || row->key == LUMIK_RESERVE;
     case TV_CLASS: return !value_is(patch);
     case TV_ALONG:   /* tree_cover_flow()'s rule, or no scroll at this size: tree_spacing() reads the patched word, as apply_scroll() */
-        return lumiv_is_str(patch) && (lumiv_vocab(patch) == LUMIVV_NONE || lumiv_vocab(patch) == (kind == TK_ROW ? LUMIVV_X : LUMIVV_Y));
+        return lumiv_is_str(patch) && (lumiv_vocab(patch) == LUMIVV_NONE || tree_scroll_covered(patch, kind));
     default: return false;
     }
 }
@@ -521,8 +529,8 @@ static bool tree_cover_turn(lumiv_t turn)
 static bool tree_cover_flow(const tree_cover_t *cover, int form, lumiv_t member, int kind)
 {
     if (form == TV_MARGIN) return cover->parent == TK_ROW || cover->parent == TK_COL;
-    int along = form == TV_SCROLL || kind == TK_ROW ? LUMIVV_X : LUMIVV_Y;
-    return lumiv_is_str(member) && lumiv_vocab(member) == along;
+    if (form == TV_ALONG) return tree_scroll_covered(member, kind);
+    return lumiv_is_str(member) && lumiv_vocab(member) == LUMIVV_X;
 }
 
 /* Whether `member` is of its row's form. A form with reasons of its own counts them and answers true. */
