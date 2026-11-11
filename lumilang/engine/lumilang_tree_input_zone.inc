@@ -190,6 +190,19 @@ static const arb_t *tree_pick(lv_point_t p, bool exact, int drag, const tree_nod
     return arb_pick(s_tree_input.candidate, s_tree_input.n_candidates, &TREE_RECORDS, p.x, p.y, exact, drag, except);
 }
 
+/* kinds: whether a placeholder drawn after record `owner` holds `p`: its object is LVGL's default, which takes the
+ * press that lands on it and answers nothing (build_placeholder()), so the record under it hears none. */
+/* @cost O(nodes x depth) per press; as tree_press_box over the records drawn after it */
+static bool tree_placeholder_takes(int owner, lv_point_t p)
+{
+    for (uint16_t record = tree_after((uint16_t) owner); record != TREE_NONE; record = tree_after(record)) {
+        lv_area_t area, seen;
+        if (!(s_tree.n[record].press_kind & TREE_PLACEHOLDER) || !tree_press_box(&s_tree.n[record], &area, &seen)) continue;
+        if (zone_holds((zone_box_t) { seen.x1, seen.y1, seen.x2, seen.y2 }, 0, p.x, p.y)) return true;
+    }
+    return false;
+}
+
 /* The record a press at `p` goes to (zone_shift()). Drawn areas first: the nearest centre among the topmost one's kind
  * (tap or drag) owns it; else the nearest grab pad, the press moved into its box by *shift. *under: the drag drawn
  * under a tap owner, which a moving press is handed to; -1 none. Past ARB_MAX the topmost drawn area has it. */
@@ -222,5 +235,8 @@ static int tree_hit(lv_point_t p, lv_point_t *shift, int *under)
         const arb_t *drag = tree_pick(p, true, 1, own->ref);
         if (drag) *under = tree_candidate_record(drag);
     }
-    return tree_candidate_record(own);
+    int owner = tree_candidate_record(own);
+    if (!tree_placeholder_takes(owner, (lv_point_t) { p.x + shift->x, p.y + shift->y })) return owner;
+    *under = -1;
+    return -1;
 }

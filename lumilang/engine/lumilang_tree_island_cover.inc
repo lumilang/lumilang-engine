@@ -264,6 +264,7 @@ typedef struct {
     bool count;         /* the document's counting walk: every node visited, every reason filed */
     bool control;       /* the node being read takes a press, or a record above it would */
     bool missed;        /* the node being read has a reason */
+    bool repeat;        /* the node being read is a `repeat` */
     int8_t kind;        /* the node being read's TK_* */
     int8_t parent;      /* its parent's TK_*, -1 none */
     int8_t found[6];    /* the reasons of the node being read, each once */
@@ -578,6 +579,7 @@ static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
     lumiv_t type = lumiv_get(node, LUMIK_TYPE);
     int kind = lumiv_is_str(type) ? tree_kind(lumiv_vocab(type)) : -1;
     if (kind < 0) {
+        if (lumiv_is_str(type) && !node_kind_known(lumiv_vocab(type))) return TK_SPACER;   /* kinds: build_placeholder()'s card: no key of the node is read, no child built */
         tree_cover_miss(cover, "kind", lumiv_is_str(type) ? lumilang_value_name(lumiv_vocab(type)) : NULL, NULL);
         return -1;
     }
@@ -602,7 +604,30 @@ static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
 static int tree_cover_kind(tree_cover_t *cover, lumiv_t node)
 {
     lumiv_t type = lumiv_get(node, LUMIK_TYPE);
-    return lumiv_is_str(type) && lumiv_vocab(type) == LUMIVV_REPEAT ? tree_cover_repeat(cover, node) : tree_cover_own(cover, node);
+    cover->repeat = lumiv_is_str(type) && lumiv_vocab(type) == LUMIVV_REPEAT;
+    return cover->repeat ? tree_cover_repeat(cover, node) : tree_cover_own(cover, node);
+}
+
+/* tree_cover_node() walks a node's children through tree_cover_children(), which reaches it by this pointer, set below it. */
+typedef bool (*tree_cover_node_function)(tree_cover_t *cover, lumiv_t node);
+static const tree_cover_node_function s_tree_cover_node;
+
+/* Each child in `children` held to the table under a parent of `kind`. False: one is not covered (the counting walk
+ * visits them all, the other stops at the first). */
+/* @cost O(nodes x (keys x rows + classes x keys x rows)) per call; nodes = the children's subtrees, as tree_cover_node */
+static bool tree_cover_children(tree_cover_t *cover, lumiv_t children, int kind)
+{
+    bool covered = true, control = cover->control;
+    int8_t parent = cover->parent;
+    if (lumiv_is_arr(children)) LUMIV_FOREACH(child, children) {
+        if (!lumiv_is_obj(child)) continue;
+        cover->control = control;
+        cover->parent = (int8_t) kind;
+        if (!s_tree_cover_node(cover, child)) covered = false;
+        cover->parent = parent;
+        if (!covered && !cover->count) return false;
+    }
+    return covered;
 }
 
 /* Whether the subtree at `node` is covered. The counting walk visits every node it can reach and files each node's
@@ -623,19 +648,18 @@ static bool tree_cover_node(tree_cover_t *cover, lumiv_t node)
         }
     }
     if (!covered && !cover->count) return false;
-    bool control = cover->control;
-    int8_t parent = cover->parent;
-    lumiv_t children = kind == TK_SHAPES ? lumiv_none() : lumiv_get(tree_instance(cover->c, node), LUMIK_CHILDREN);   /* a group's children are its shapes */
-    if (lumiv_is_arr(children)) LUMIV_FOREACH(child, children) {
-        if (!lumiv_is_obj(child)) continue;
-        cover->control = control;
-        cover->parent = (int8_t) kind;
-        if (!tree_cover_node(cover, child)) covered = false;
-        cover->parent = parent;
-        if (!covered && !cover->count) return false;
+    if (kind == TK_SHAPES || kind == TK_SPACER) return covered;   /* a group's children are its shapes; a spacer and a placeholder build none */
+    lumiv_t copy = cover->repeat ? repeat_copy_children(cover->c, node, 0) : lumiv_none();
+    if (!lumiv_ok(copy)) return tree_cover_children(cover, lumiv_get(tree_instance(cover->c, node), LUMIK_CHILDREN), kind) && covered;
+    for (int32_t index = 0; lumiv_ok(copy); copy = repeat_copy_children(cover->c, node, ++index)) {   /* a repeat of instances: each copy's children in its scope, as tree_add_repeat() adds them */
+        if (tree_cover_children(cover, copy, kind)) continue;
+        covered = false;
+        if (!cover->count) return false;
     }
     return covered;
 }
+
+static const tree_cover_node_function s_tree_cover_node = tree_cover_node;
 
 static void tree_cover_reset(void)
 {

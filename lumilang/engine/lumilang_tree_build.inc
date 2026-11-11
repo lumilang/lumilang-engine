@@ -111,6 +111,31 @@ static bool tree_record_room(void)
     return true;
 }
 
+/* A placeholder's record, as build_placeholder() makes its object: LVGL's default card of 24 px filled `danger`, with
+ * the theme card's radius and border (box_look_made() keeps both); no key of its node is read. Its warning and the
+ * report's count are filed when it is built to be shown, as the object's are. False: no room for the block its border
+ * is kept in. */
+static bool tree_placeholder_read(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    r->w_spec = r->h_spec = (int16_t) LUMILANG_PX(24);
+    r->max_w = r->max_h = INT16_MAX;
+    r->justify = LV_FLEX_ALIGN_START;
+    r->align = 0xFF;
+    r->bg = token_by_id(LUMIVV_DANGER);
+    r->bg_opa = LV_OPA_COVER;
+    r->radius = s_box.card_radius;
+    if (s_box.card_border) {
+        tree_lay_t *lay = tree_lay_make(r);
+        if (!lay) return false;
+        lay->border = s_box.card_border;
+    }
+    if (s_tree_trial) return true;
+    unsigned length = 0;
+    const char *name = lumiv_span(P(c, node, LUMIK_TYPE), &length);
+    placeholder_filed(c, name, length);
+    return true;
+}
+
 /* Record `at`'s node read into it, all but its `hidden` and its children: its sizes, spacing and paint, what its
  * kind reads and keeps beside it, its copy, clip and shadow, its place. False: the document has what this POC does
  * not draw, or a limit turned the read back. */
@@ -119,6 +144,7 @@ static bool tree_read(ctx_t *c, uint16_t at, lumiv_t node, int pkind)
 {
     tree_node_t *r = &s_tree.n[at];
     r->color = r->parent == TREE_NONE ? s_tree.color : s_tree.n[r->parent].color;
+    if (r->press_kind & TREE_PLACEHOLDER) return tree_placeholder_read(c, r, node);
     tree_sizes(c, r, node, pkind, r->parent == TREE_NONE);
     tree_spacing(c, r, node);
     if (s_tree_trial) tree_font_read(c, r, node);
@@ -155,6 +181,12 @@ static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
     node = tree_instance(c, node);   /* kinds: an instance is its definition's root, in its scope */
     lumiv_t tv = P(c, node, LUMIK_TYPE);
     int kind = lumiv_is_str(tv) ? tree_kind(lumiv_vocab(tv)) : -1;
+    bool placeholder = kind < 0 && lumiv_is_str(tv) && !node_kind_known(lumiv_vocab(tv));   /* kinds: a type no kind answers to is build_placeholder()'s card */
+    if (placeholder && parent != TREE_NONE && tree_grid(&s_tree.n[parent])) {
+        tree_reason_once("kind", "placeholder@grid");   /* its object takes no cell: LVGL puts every one in the first */
+        return -1;
+    }
+    if (placeholder) kind = TK_SPACER;
     if (kind < 0) return -1;
     if (s_tree.count >= TREE_MAX) {
         tree_refused("records");
@@ -173,6 +205,7 @@ static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
     r->first = r->next = TREE_NONE;
     r->kind = (uint8_t) kind;
     r->value = -1;
+    if (placeholder) r->press_kind = TREE_PLACEHOLDER;
     scope_read_in(c, node.s);
     c->cls_valid = false;
     if (!tree_hidden(c, r, node) || parent == TREE_NONE || s_tree_trial)

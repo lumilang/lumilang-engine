@@ -331,6 +331,44 @@ static void tree_draw_scrollbar_down(lv_layer_t *layer, const tree_node_t *r)
     lv_draw_rect(layer, &paint, &bar);
 }
 
+/* The lane a scroller's bar runs in (tree_draw_scrollbar(), tree_draw_scrollbar_down()) repaints: its content's length
+ * moved, as lv_obj_scrollbar_invalidate() repaints an object's; one that scrolls both ways repaints whole. */
+static void tree_bar_invalidate(const tree_node_t *r)
+{
+    lv_area_t lane;
+    tree_area(r, &lane);
+    int32_t space = LV_DPX_CALC(LV_DPI_DEF, 7);
+    if (!(r->flags & TF_SCROLL_Y)) lane.y1 = lane.y2 + 1 - space - LV_DPX_CALC(LV_DPI_DEF, 5);
+    else if (!(r->flags & TF_SCROLL_X)) lane.x1 = lane.x2 + 1 - space - mm_milli_px(1500);
+    tree_inv(&lane);
+}
+
+/* kinds: how far a placeholder's object scrolls each way: LVGL's default object scrolls, and its card's padding and
+ * border leave less room than its 24 px (lv_obj_get_scroll_bottom() with no child). */
+static int32_t tree_placeholder_over(const tree_node_t *r) { return 2 * (s_box.card_pad + s_box.card_border) - r->w; }
+
+/* kinds: a placeholder's two scrollbars, lv_obj_get_scrollbar_area()'s for an object at rest that scrolls both ways:
+ * the default theme's pad 7 and width 5 in its own colour (box_look_made() keeps it), each bar's track kept clear of
+ * the other bar. */
+static void tree_draw_placeholder_bars(lv_layer_t *layer, const tree_node_t *r)
+{
+    int32_t over = tree_placeholder_over(r);
+    if (over <= 0) return;
+    int32_t space = LV_DPX_CALC(LV_DPI_DEF, 7), thick = LV_DPX_CALC(LV_DPI_DEF, 5), least = LV_DPX(10);
+    int32_t track = r->w - 2 * space - thick;
+    int32_t from = space, to = from + LV_MIN(LV_MAX(track * r->w / (r->w + over), least), r->w) - 1;
+    tree_bar_hold(space, r->w - 1 - thick - space, least, &from, &to);
+    lv_draw_rect_dsc_t paint;
+    lv_draw_rect_dsc_init(&paint);
+    paint.bg_color = s_box.card_bar;
+    paint.bg_opa = tlook_fade(r, s_box.card_bar_opa);
+    paint.radius = LV_RADIUS_CIRCLE;
+    int32_t far = r->w - space - thick;
+    lv_area_t across = { r->x + from, r->y + far, r->x + to, r->y + far + thick - 1 }, down = { r->x + far, r->y + from, r->x + far + thick - 1, r->y + to };
+    lv_draw_rect(layer, &paint, &across);
+    lv_draw_rect(layer, &paint, &down);
+}
+
 /* The records were moved in memory (a first show added to them, tree_show): a scroller's sweep and its bar's fade
  * under way, which LVGL keeps by their record's address, follow their records from `was`, where the first `count` lay. */
 /* @cost O(nodes x anims) per move; nodes = the records there were, anims = LVGL's running animations, asked for each scroller */
