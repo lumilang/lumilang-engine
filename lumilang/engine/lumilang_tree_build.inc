@@ -95,7 +95,7 @@ static bool tree_kind_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     tree_input_read(c, r, node);
     tree_states(c, r, node);
     tlook_collect(c, r, node);
-    return true;
+    return r->kind != TK_TOGGLE || tree_toggle_build(c, (uint16_t) (r - s_tree.n), node);   /* controls: its block, its state */
 }
 
 /* Room for one more record: doubled as it fills, so a build holds at most twice its records; by a quarter while a
