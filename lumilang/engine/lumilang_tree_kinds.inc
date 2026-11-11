@@ -510,15 +510,16 @@ static void tree_arc_patch(ctx_t *c, uint16_t at, lumiv_t node)
     if (arc && tree_arc_style(c, arc, node)) tree_invalidate(&s_tree.n[at], tree_shape_reach(at));
 }
 
-/* A state change at record `at`: its classes laid over its line again (a picked class), its state-bound points,
- * turn and needle read again, each through the object path's own patch code; what moved repaints. */
+/* A state change at record `at`: with `classes`, its classes laid over its line again (a picked class; without, a
+ * structural pick holds them as built), its state-bound points, turn and needle read again, each through the object
+ * path's own patch code; what moved repaints. */
 /* @cost O(classes + ptx x instr + texts) per patch; as tree_line_style, line_points_patch, rotate_value and line_needle_set */
-static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node)
+static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node, bool classes)
 {
     line_draw_t *line = tree_line_of(at);
     if (!line) return;
     int moved = 0;
-    if (tree_line_style(c, line, node)) tree_invalidate(&s_tree.n[at], line_ext_draw(line));
+    if (classes && tree_line_style(c, line, node)) tree_invalidate(&s_tree.n[at], line_ext_draw(line));
     if (line->pt_expr && !line->pt_expr_tick) line_points_patch(line, c, &moved);
     lumiv_t turn = P(c, node, LUMIK_ROTATE);
     if (lumiv_ok(turn) && state_binding(turn)) {
@@ -535,14 +536,14 @@ static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node)
 }
 
 /* A state change at record `at`: its group reads its bindings, its bar or slider its value on its own grid; a value
- * that moved repaints, with the knob's reach for a slider. */
+ * that moved repaints, with the knob's reach for a slider. `classes`: a line's or a ring's classes are read again. */
 /* @cost O(log hosts + shapes x ptx x instr + readings + names + len) per record; as tree_group_patch and tree_reading_read */
-static void tree_kind_patch(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state)
+static void tree_kind_patch(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state, bool classes)
 {
     tree_node_t *r = &s_tree.n[at];
     if (r->kind == TK_SHAPES) tree_group_patch(at, state);
-    if (TK_SHAPE_KIND(r->kind)) tree_line_patch(c, at, node);   /* shapes */
-    if (r->kind == TK_ARC) tree_arc_patch(c, at, node);   /* shapes: its ring's classes */
+    if (TK_SHAPE_KIND(r->kind)) tree_line_patch(c, at, node, classes);   /* shapes */
+    if (r->kind == TK_ARC && classes) tree_arc_patch(c, at, node);   /* shapes: its ring's classes */
     if ((r->kind == TK_BAR || r->kind == TK_SLIDER || r->kind == TK_ARC) && tree_reading_read(c, r, node))
         tree_invalidate(r, r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) : 0);
 }
