@@ -146,7 +146,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_MAX_HEIGHT, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_GROW, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_WRAP, TCK_FLOW, TC_NODE, TV_PLAIN },
-    { LUMIK_PADDING, TCK_HOSTS, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_PADDING, TCK_HOSTS | TCK(TK_LABEL), TC_NODE | TC_CLASS, TV_PLAIN },   /* a label: its text object's, around the text */
     { LUMIK_GAP, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },   /* layout: a gap, a justify, an align and a text-align on a kind with no flow or no text are read by neither path */
     { LUMIK_JUSTIFY, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_ALIGN, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
@@ -167,8 +167,8 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_DISABLED, TCK_DRAWN, TC_NODE, TV_ANY },
     { LUMIK_CHECKED, TCK_DRAWN, TC_NODE, TV_ANY },
     { LUMIK_HIDDEN, TCK_ALL, TC_NODE, TV_ANY },
-    { LUMIK_BACKGROUND_COLOR, TCK_FILLED | TCK_VALUED | TCK(TK_ARC), TC_NODE | TC_CLASS | TC_LOOK, TV_VALUE },   /* shapes: an arc's object paints its box too */
-    { LUMIK_BORDER_RADIUS, TCK_FILLED | TCK_VALUED | TCK(TK_ARC), TC_NODE | TC_CLASS | TC_LOOK, TV_PLAIN },
+    { LUMIK_BACKGROUND_COLOR, TCK_FILLED | TCK_VALUED | TCK(TK_ARC) | TCK(TK_LABEL), TC_NODE | TC_CLASS | TC_LOOK, TV_VALUE },   /* shapes: an arc's object paints its box too; a label's text object too */
+    { LUMIK_BORDER_RADIUS, TCK_FILLED | TCK_VALUED | TCK(TK_ARC) | TCK(TK_LABEL), TC_NODE | TC_CLASS | TC_LOOK, TV_PLAIN },
     { LUMIK_COLOR, (TCK_DRAWN & ~TCK(TK_IMAGE)) | TCK(TK_ARC), TC_NODE | TC_CLASS | TC_LOOK, TV_VALUE },   /* shapes: a text colour an arc has no text for */
     { LUMIK_FONT, TCK_DRAWN, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_BACKGROUND_OPACITY, TCK_FILLED, TC_NODE | TC_CLASS | TC_LOOK, TV_PLAIN },   /* paint: read as the class rows */

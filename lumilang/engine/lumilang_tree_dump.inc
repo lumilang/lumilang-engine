@@ -219,7 +219,7 @@ static void tree_dump_ground(const tree_node_t *r, lumilang_dump_record_t *row)
     if (r->kind == TK_BAR || r->kind == TK_SLIDER) {   /* kinds: a bar's or a slider's ground is its track, as tree_draw_reading paints it */
         row->grounded = true;
         row->ground = row->ground_far = r->bg_opa > LV_OPA_MIN ? r->bg : token_by_id(LUMIVV_SURFACE_3);
-    } else if (r->kind != TK_LABEL && tree_dump_grounds(r, r, row)) {   /* a record that paints is its own ground, as an object is */
+    } else if (tree_dump_grounds(r, r, row)) {   /* a record that paints is its own ground, as an object is */
         row->grounded = true;
     }
 }
