@@ -405,7 +405,11 @@ static int32_t picture_scale(lv_obj_t *object) { return ((lumilang_image_t *) ob
 static void scaled_watch(lv_obj_t *object) { ((lumilang_image_t *) object)->scaled = true; }
 
 
+#if LUMILANG_RECORDS
+bool lumilang_image_is(lv_obj_t *object) { (void) object; return false; }   /* a picture is a record here */
+#else
 bool lumilang_image_is(lv_obj_t *object) { return picture_is(object); }
+#endif
 void lumilang_image_set_rotation(lv_obj_t *image, int32_t rotation) { picture_set_rotation(image, rotation); }
 void lumilang_image_set_scale(lv_obj_t *image, int32_t scale) { picture_set_scale(image, scale); }
 int32_t lumilang_image_get_scale(lv_obj_t *image) { return picture_scale(image); }
