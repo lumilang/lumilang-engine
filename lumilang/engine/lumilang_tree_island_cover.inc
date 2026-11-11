@@ -141,12 +141,12 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_MIN_HEIGHT, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_MAX_WIDTH, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_MAX_HEIGHT, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_GROW, TCK_ALL & ~TCK_HOSTS, TC_NODE | TC_CLASS, TV_PLAIN },   /* a grown container lays its children in its width before the grow */
+    { LUMIK_GROW, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_WRAP, TCK_FLOW, TC_NODE, TV_PLAIN },
     { LUMIK_PADDING, TCK_HOSTS, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_GAP, TCK_BOXES, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_JUSTIFY, TCK_FLOW, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_ALIGN, TCK_FLOW, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_GAP, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },   /* layout: a gap, a justify, an align and a text-align on a kind with no flow or no text are read by neither path */
+    { LUMIK_JUSTIFY, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_ALIGN, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_SCROLL, TCK_BOXES, TC_NODE, TV_ALONG },
     { LUMIK_CLASS, TCK_ALL, TC_NODE, TV_CLASS },
     { LUMIK_STYLE, TCK_ALL, TC_NODE, TV_STYLE },
@@ -195,9 +195,10 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_COLUMNS, TCK_BOXES, TC_NODE | TC_CLASS, TV_ANY },
     { LUMIK_SPAN, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_RESERVE, TCK(TK_LABEL), TC_NODE | TC_CLASS, TV_ANY },
-    { LUMIK_TEXT_ALIGN, TCK_TEXT, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_TEXT_ALIGN, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_MAX_LINES, TCK_TEXT, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_TEXT_OVERFLOW, TCK_TEXT, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_FIT, TCK(TK_IMAGE), TC_NODE, TV_PLAIN },
     { LUMIK_MARGIN, TCK_ALL, TC_NODE | TC_CLASS, TV_MARGIN },
     { LUMIK_MARGIN_TOP, TCK_ALL, TC_NODE | TC_CLASS, TV_MARGIN },
     { LUMIK_MARGIN_RIGHT, TCK_ALL, TC_NODE | TC_CLASS, TV_MARGIN },
@@ -530,6 +531,7 @@ static int tree_cover_repeat(tree_cover_t *cover, lumiv_t node)
 static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
 {
     ctx_t *c = cover->c;
+    lumiv_t named = lumiv_get(node, LUMIK_ID);   /* layout: an id on the instance or on its definition's root */
     node = tree_instance(c, node);   /* kinds: an instance is its definition's root, in its scope, as the records build it */
     scope_read_in(c, node.s);
     c->cls_valid = false;
@@ -540,6 +542,7 @@ static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
         return -1;
     }
     cover->kind = (int8_t) kind;
+    if (tree_route_ends_at(c->doc, named) || tree_route_ends_at(c->doc, lumiv_get(node, LUMIK_ID))) tree_cover_miss(cover, "value", "id", "=route-end");   /* layout: a route finds its ends among objects */
     if (kind == TK_SHAPES) return tree_cover_group(cover, node);
     bool pressed = kind == TK_BUTTON || kind == TK_SLIDER || lumiv_ok(lumiv_get(node, LUMIK_ON)) || lumiv_ok(lumiv_get(node, LUMIK_BIND));
     cover->control |= pressed;

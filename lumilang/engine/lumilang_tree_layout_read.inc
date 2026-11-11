@@ -1,6 +1,7 @@
 /* POC, not for merge. The record path, what layout reads off a node beyond its sizes: `at`, a written percent's
- * hundredths, a border's inset, a label's alignment, lines, overflow and reserved width, a grid's columns and a
- * child's cell and margins, kept in a block beside the records that state one. Included by lumilang_tree.inc ahead of the build. */
+ * hundredths, a border's inset, a label's alignment, lines, overflow and reserved width, an image's fit, a grid's
+ * columns and a child's cell and margins, kept in a block beside the records that state one. Included by
+ * lumilang_tree.inc ahead of the build. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -23,6 +24,7 @@ typedef struct tree_lay {
     uint8_t cell;         /* a grid child's span, and its alignment in the cell: x << 4 | y << 6 */
     uint8_t lines;        /* the most lines a label shows; 0: one; TREE_LINES_ANY: as many as its text wraps to */
     uint8_t overflow;     /* a label's LUMIVV_CLIP or LUMIVV_WRAP; 0: an ellipsis */
+    uint8_t fit;          /* an image's `fit` as lv_image's alignment; 0: contained */
     int16_t wrap_w;       /* the width the last layout gave a label of more than one line; 0: none yet */
     int16_t margin[4];    /* `margin`: the room a row, col or grid keeps around the record; top, right, bottom, left */
 } tree_lay_t;
@@ -156,6 +158,26 @@ static void tree_reserve_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (width >= 0) r->min_w = (int16_t) tree_clamp(0, width + chrome, INT16_MAX);
 }
 
+_Static_assert(LV_IMAGE_ALIGN_CENTER && LV_IMAGE_ALIGN_STRETCH && LV_IMAGE_ALIGN_COVER, "a kept fit is never 0");
+
+/* An image's `fit`, read by the objects' image_fit_of(); contained, the default, needs no block. False: no room for
+ * its block. */
+static bool tree_fit_read(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    lv_image_align_t fit = r->kind == TK_IMAGE ? image_fit_of(P(c, node, LUMIK_FIT)) : LV_IMAGE_ALIGN_CONTAIN;
+    if (fit == LV_IMAGE_ALIGN_CONTAIN) return true;
+    tree_lay_t *lay = tree_lay_make(r);
+    if (!lay) return false;
+    lay->fit = (uint8_t) fit;
+    return true;
+}
+
+/* How an image record's picture lies in its box, as lv_image's alignment. */
+static lv_image_align_t tree_fit(const tree_node_t *r)
+{
+    return r->lay && s_tree.lay[r->lay - 1].fit ? (lv_image_align_t) s_tree.lay[r->lay - 1].fit : LV_IMAGE_ALIGN_CONTAIN;
+}
+
 static flow_t tree_flow_of(int kind) { return kind == TK_ROW ? FLOW_ROW : kind == TK_COL ? FLOW_COL : FLOW_NONE; }
 
 /* A grid child's cell, apply_cell()'s reading: its span, and on each axis the cell's size where it states none or
@@ -241,8 +263,8 @@ static bool tree_layout_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
     if (!tree_box_read(c, r, node)) return false;
     tree_reserve_read(c, r, node);
     return tree_at_read(c, r, node, pkind) && tree_percent_read(c, r, node)
-        && tree_overflow_read(c, r, node) && tree_cell_read(c, r, node, pkind) && tree_grid_read(c, r, node, pkind)
-        && tree_margin_read(c, r, node, pkind);
+        && tree_overflow_read(c, r, node) && tree_fit_read(c, r, node) && tree_cell_read(c, r, node, pkind)
+        && tree_grid_read(c, r, node, pkind) && tree_margin_read(c, r, node, pkind);
 }
 
 /* A state change on a record whose layout reads state: an `at` read again. True when it moved, and the tree is laid
