@@ -14,10 +14,10 @@
 static lv_style_t s_ring, s_ring_edit;
 static bool s_ring_ready, s_ring_seen = true, s_ring_hold;
 
-static int32_t ring_px(uint32_t milli)
+static int32_t ring_width(bool edited)
 {
-    int32_t w = mm_milli_px(milli);
-    return w < 2 ? 2 : w;
+    int32_t width = mm_milli_px(edited || s_ring_hold ? 1200 : 600);
+    return width < 2 ? 2 : width;
 }
 
 static void ring_set(lv_style_t *st, int32_t w, lv_color_t c)
@@ -31,8 +31,8 @@ static void ring_set(lv_style_t *st, int32_t w, lv_color_t c)
 static void ring_values(void)
 {
     lv_color_t foreground = token_by_id(LUMIVV_FG);   /* the theme of the document being built */
-    ring_set(&s_ring, ring_px(s_ring_hold ? 1200 : 600), foreground);
-    ring_set(&s_ring_edit, ring_px(1200), foreground);
+    ring_set(&s_ring, ring_width(false), foreground);
+    ring_set(&s_ring_edit, ring_width(true), foreground);
 }
 
 /* Restyles every node wearing the ring: for a change after the build, not once per node. */
