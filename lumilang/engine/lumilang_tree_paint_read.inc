@@ -55,8 +55,8 @@ static bool tree_fill_ends(const tree_node_t *record, lv_color_t *near_stop, lv_
     return true;
 }
 
-/* The kinds whose box LVGL's lv_obj_draw() paints: a card (box_create()) or a button; a label's, a bar's and an image's
- * boxes take no class paint on records. */
+/* The kinds whose box LVGL's lv_obj_draw() paints with a border, a ramp or a fill: a card (box_create()) or a button. A
+ * label's box takes its colour, radius and padding alone; a bar's and an image's take no class paint on records. */
 static bool tree_card(const tree_node_t *record) { return record->kind <= TK_SPACER; }
 static bool tree_boxed(const tree_node_t *record) { return tree_card(record) || record->kind == TK_BUTTON; }
 
