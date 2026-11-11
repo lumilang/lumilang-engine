@@ -181,36 +181,36 @@ typedef struct shapes_s shapes_t;
 #if LUMILANG_RECORDS
 /* A group with no object is drawn from a record of the tree (lumilang_tree_kinds.inc), which then answers what a group
  * asks its object: its boxes, its inherited text style, an area to repaint. One group code serves both. */
-#if LUMILANG_RECORDS
 #define SHAPES_HOSTED(group) (!(group)->obj)
-static void tree_group_coords(const shapes_t *group, lv_area_t *outer, lv_area_t *content);
-static void tree_group_invalidate(const shapes_t *group, const lv_area_t *area);
-static const lv_font_t *tree_group_font(const shapes_t *group);
-static lv_color_t tree_group_color(const shapes_t *group);
+/* What a hosted group asks of the tree parts above this one; lumilang.c fills the table. @req CI-31 */
+typedef struct {
+    void (*coords)(const shapes_t *group, lv_area_t *outer, lv_area_t *content);   /* tree_group_coords() */
+    void (*invalidate)(const shapes_t *group, const lv_area_t *area);              /* tree_group_invalidate() */
+    const lv_font_t *(*font)(const shapes_t *group);                               /* tree_group_font() */
+    lv_color_t (*color)(const shapes_t *group);                                    /* tree_group_color() */
 #if LUMILANG_CACHE_PART   /* lumilang_tree_compose.inc: what a kept prefix asks its object */
-static bool tree_group_base(const shapes_t *group, const lv_layer_t *layer, const lv_area_t *box, lv_color_t *base);
-static const char *tree_group_name(const shapes_t *group, char *out, size_t capacity);
+    bool (*base)(const shapes_t *group, const lv_layer_t *layer, const lv_area_t *box, lv_color_t *base);   /* tree_group_base() */
+    const char *(*name)(const shapes_t *group, char *out, size_t capacity);        /* tree_group_name() */
 #endif
-#else
-#define SHAPES_HOSTED(group) false
-#endif
+} group_hooks_t;
+static const group_hooks_t s_group_hooks;
 
 /* The group's box on the screen and the box inside its padding; either may be NULL. */
-/* @cost O(hosts) per call; hosts = the groups a record tree hosts, <= TREE_MAX, as tree_group_coords; O(1) with an object; bounded: the trees alive are a screen's and the one replacing it */
+/* @cost O(hosts) per call; hosts = the groups a record tree hosts, <= TREE_MAX, as s_group_hooks.coords; O(1) with an object; bounded: the trees alive are a screen's and the one replacing it */
 static void group_coords(const shapes_t *group, lv_area_t *outer, lv_area_t *content)
 {
 #if LUMILANG_RECORDS
-    if (SHAPES_HOSTED(group)) { tree_group_coords(group, outer, content); return; }
+    if (SHAPES_HOSTED(group)) { s_group_hooks.coords(group, outer, content); return; }
 #endif
     if (outer) lv_obj_get_coords(group->obj, outer);
     if (content) lv_obj_get_content_coords(group->obj, content);
 }
 
-/* @cost O(hosts + depth + areas x areas) per call; as tree_group_invalidate; O(1) with an object */
+/* @cost O(hosts + depth + areas x areas) per call; as s_group_hooks.invalidate; O(1) with an object */
 static void group_invalidate(const shapes_t *group, const lv_area_t *area)
 {
 #if LUMILANG_RECORDS
-    if (SHAPES_HOSTED(group)) { tree_group_invalidate(group, area); return; }
+    if (SHAPES_HOSTED(group)) { s_group_hooks.invalidate(group, area); return; }
 #endif
     lv_obj_invalidate_area(group->obj, area);
 }
@@ -224,20 +224,20 @@ static lv_display_t *group_display(const shapes_t *group)
 
 #endif
 /* The text style a group's texts inherit, where a text object in the group would. */
-/* @cost O(hosts + depth) per call; as tree_group_font; O(1) with an object; bounded: the trees alive are a screen's and the one replacing it */
+/* @cost O(hosts + depth) per call; as s_group_hooks.font; O(1) with an object; bounded: the trees alive are a screen's and the one replacing it */
 static const lv_font_t *group_text_font(const shapes_t *group)
 {
 #if LUMILANG_RECORDS
-    if (SHAPES_HOSTED(group)) return tree_group_font(group);
+    if (SHAPES_HOSTED(group)) return s_group_hooks.font(group);
 #endif
     return lv_obj_get_style_text_font(group->obj, LV_PART_MAIN);
 }
 
-/* @cost O(hosts) per call; as tree_group_color; O(1) with an object; bounded: the trees alive are a screen's and the one replacing it */
+/* @cost O(hosts) per call; as s_group_hooks.color; O(1) with an object; bounded: the trees alive are a screen's and the one replacing it */
 static lv_color_t group_text_color(const shapes_t *group)
 {
 #if LUMILANG_RECORDS
-    if (SHAPES_HOSTED(group)) return tree_group_color(group);
+    if (SHAPES_HOSTED(group)) return s_group_hooks.color(group);
 #endif
     return lv_obj_get_style_text_color(group->obj, LV_PART_MAIN);
 }
@@ -3748,20 +3748,20 @@ static void shapes_cache_drop(shapes_t *g) { cache_px_drop(&g->cache); }
 #if LUMILANG_RECORDS
 /* The one colour under the group's box `at`, as cache_base() finds it from its object; a hosted group's from its
  * record (lumilang_tree_compose.inc), which is drawn into `layer`. */
-/* @cost O(trees x hosts + depth x siblings x tracks) per call; as cache_base and tree_group_base */
+/* @cost O(trees x hosts + depth x siblings x tracks) per call; as cache_base and s_group_hooks.base */
 static bool group_base(const shapes_t *group, const lv_layer_t *layer, const lv_area_t *at, lv_color_t *base)
 {
-    if (SHAPES_HOSTED(group)) return tree_group_base(group, layer, at, base);
+    if (SHAPES_HOSTED(group)) return s_group_hooks.base(group, layer, at, base);
     return cache_base(group->obj, NULL, at, base);
 }
 
 /* Told once: the group keeps no prefix and draws directly from now on, by its object's id or its record's. `bytes`:
  * the room its copy found none of; 0: nothing plain lies under it. */
-/* @cost O(trees x hosts + bytes) per refusal; bytes = the id's; as tree_group_name */
+/* @cost O(trees x hosts + bytes) per refusal; bytes = the id's; as s_group_hooks.name */
 static void group_cache_refused(const shapes_t *group, size_t bytes)
 {
     char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
-    const char *name = SHAPES_HOSTED(group) ? tree_group_name(group, id, sizeof id) : cache_name(group->obj);
+    const char *name = SHAPES_HOSTED(group) ? s_group_hooks.name(group, id, sizeof id) : cache_name(group->obj);
     if (bytes) cache_tell_room(name, bytes);
     else cache_tell_base(name);
 }
