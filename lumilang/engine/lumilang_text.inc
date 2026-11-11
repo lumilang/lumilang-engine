@@ -714,7 +714,6 @@ bool lumilang_text_run(lv_obj_t *host, int index, lumilang_text_run_t *out)
 #if LUMILANG_RECORDS
     (void) host; (void) index; (void) out;
     return false;   /* a row or col is records here, and its texts are label records */
-}
 #else
     text_runs_t *runs = text_runs_of(host);
     if (!runs || index < 0 || index >= runs->count) return false;
@@ -727,8 +726,8 @@ bool lumilang_text_run(lv_obj_t *host, int index, lumilang_text_run_t *out)
     out->font = run_font(runs, run);
     out->color = run->own & RUN_COLOR ? run->color : lv_obj_get_style_text_color(host, LV_PART_MAIN);
     return true;
-}
 #endif
+}
 
 /* @cost O(widgets + runs) per call; the subtree, depth <= 14 (LUMILANG_MAX_DEPTH); bounded: runs_lay runs once, for the match */
 lv_obj_t *lumilang_text_run_find(lv_obj_t *root, const char *id, size_t length, lv_area_t *area)
@@ -736,7 +735,6 @@ lv_obj_t *lumilang_text_run_find(lv_obj_t *root, const char *id, size_t length, 
 #if LUMILANG_RECORDS
     (void) root; (void) id; (void) length; (void) area;
     return NULL;
-}
 #else
     text_runs_t *runs = text_runs_of(root);
     for (int run_index = 0; runs && run_index < runs->count; run_index++) {
@@ -751,8 +749,8 @@ lv_obj_t *lumilang_text_run_find(lv_obj_t *root, const char *id, size_t length, 
         if (host) return host;
     }
     return NULL;
-}
 #endif
+}
 
 
 /* ---- the text object the panel's own screens draw with (lumilang.h) ---- */
