@@ -177,6 +177,72 @@ struct shapes_s {
     uint16_t cap_order;               /* where main's ord[] began: shapes_t keeps its size */
 };
 typedef struct shapes_s shapes_t;
+#if LUMILANG_RECORDS
+
+/* A group with no object is drawn from a record of the tree (lumilang_tree_kinds.inc), which then answers what a group
+ * asks its object: its boxes, its inherited text style, an area to repaint. One group code serves both. */
+#if !defined(LUMILANG_TREE) || LUMILANG_TREE
+#define SHAPES_HOSTED(group) (!(group)->obj)
+static void tree_group_coords(const shapes_t *group, lv_area_t *outer, lv_area_t *content);
+static void tree_group_invalidate(const shapes_t *group, const lv_area_t *area);
+static const lv_font_t *tree_group_font(const shapes_t *group);
+static lv_color_t tree_group_color(const shapes_t *group);
+#else
+#define SHAPES_HOSTED(group) false
+#endif
+
+/* The group's box on the screen and the box inside its padding; either may be NULL. */
+/* @cost O(hosts) per call; hosts = the groups a record tree hosts, <= TREE_MAX, as tree_group_coords; O(1) with an object */
+static void group_coords(const shapes_t *group, lv_area_t *outer, lv_area_t *content)
+{
+#if !defined(LUMILANG_TREE) || LUMILANG_TREE
+    if (SHAPES_HOSTED(group)) { tree_group_coords(group, outer, content); return; }
+#endif
+    if (outer) lv_obj_get_coords(group->obj, outer);
+    if (content) lv_obj_get_content_coords(group->obj, content);
+}
+
+/* @cost O(hosts + depth + areas x areas) per call; as tree_group_invalidate; O(1) with an object */
+static void group_invalidate(const shapes_t *group, const lv_area_t *area)
+{
+#if !defined(LUMILANG_TREE) || LUMILANG_TREE
+    if (SHAPES_HOSTED(group)) { tree_group_invalidate(group, area); return; }
+#endif
+    lv_obj_invalidate_area(group->obj, area);
+}
+
+/* The text style a group's texts inherit, where a text object in the group would. */
+/* @cost O(hosts + depth) per call; as tree_group_font; O(1) with an object */
+static const lv_font_t *group_text_font(const shapes_t *group)
+{
+#if !defined(LUMILANG_TREE) || LUMILANG_TREE
+    if (SHAPES_HOSTED(group)) return tree_group_font(group);
+#endif
+    return lv_obj_get_style_text_font(group->obj, LV_PART_MAIN);
+}
+
+/* @cost O(hosts) per call; as tree_group_color; O(1) with an object */
+static lv_color_t group_text_color(const shapes_t *group)
+{
+#if !defined(LUMILANG_TREE) || LUMILANG_TREE
+    if (SHAPES_HOSTED(group)) return tree_group_color(group);
+#endif
+    return lv_obj_get_style_text_color(group->obj, LV_PART_MAIN);
+}
+
+#ifndef LUMILANG_LVGL_MOCK
+/* A record states neither: 0, as a label of the record path draws. */
+static int32_t group_letter_space(const shapes_t *group)
+{
+    return SHAPES_HOSTED(group) ? 0 : lv_obj_get_style_text_letter_space(group->obj, LV_PART_MAIN);
+}
+
+static int32_t group_line_space(const shapes_t *group)
+{
+    return SHAPES_HOSTED(group) ? 0 : lv_obj_get_style_text_line_space(group->obj, LV_PART_MAIN);
+}
+#endif
+#endif
 
 
 
@@ -1188,7 +1254,11 @@ static void run_instance_read(ctx_t *context, const shapes_t *group, const shape
 
 static inline const lv_font_t *shape_text_font(const shapes_t *group, uint16_t role)
 {
+#if LUMILANG_RECORDS
+    return role ? font_role_v(role) : group_text_font(group);
+#else
     return role ? font_role_v(role) : lv_obj_get_style_text_font(group->obj, LV_PART_MAIN);
+#endif
 }
 
 /* Instance `placed` of a text run, in its scope: its text into `text` (LUMILANG_TEXT_MAX bytes, a scratch of its own where
@@ -1205,8 +1275,13 @@ static __attribute__((noinline)) void run_instance_text(ctx_t *context, const sh
     text[length] = '\0';
     lv_point_t size = { 0, 0 };
 #ifndef LUMILANG_LVGL_MOCK
+#if LUMILANG_RECORDS
+    lv_text_get_size(&size, text, shape_text_font(group, record->t.role), group_letter_space(group),
+                     group_line_space(group), LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+#else
     lv_text_get_size(&size, text, shape_text_font(group, record->t.role), lv_obj_get_style_text_letter_space(group->obj, LV_PART_MAIN),
                      lv_obj_get_style_text_line_space(group->obj, LV_PART_MAIN), LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+#endif
 #else
     (void) record;
 #endif
@@ -1724,7 +1799,11 @@ LUMILANG_HOT static lv_area_t area_on_screen(const lv_area_t *a, const lv_area_t
  * and numbers past that circle are inside the box. */
 static void shapes_box(const shapes_t *group, lv_area_t *box)
 {
+#if LUMILANG_RECORDS
+    group_coords(group, NULL, box);
+#else
     lv_obj_get_content_coords(group->obj, box);
+#endif
     if (!group->ring) return;
     int32_t past = group->ring - 1, side = LV_MIN(lv_area_get_width(box), lv_area_get_height(box)) / 2 * 2 + past;
     *box = (lv_area_t) { box->x1 - past, box->y1 - past, box->x1 + side - 1, box->y1 + side - 1 };
@@ -1738,7 +1817,11 @@ static void shapes_kept_box(const shapes_t *group, lv_area_t *box)
         shapes_box(group, box);
         return;
     }
+#if LUMILANG_RECORDS
+    group_coords(group, box, NULL);
+#else
     lv_obj_get_coords(group->obj, box);
+#endif
     box->x1 += group->inset_x;
     box->y1 += group->inset_y;
     box->x2 = box->x1 + group->layout_width - 1;
@@ -1753,7 +1836,11 @@ static void dirty_flush(const shapes_t *g, const shapes_dirty_t *d)
     shapes_kept_box(g, &cc);
     for (int k = 0; k < d->n; k++) {
         lv_area_t a = area_on_screen(&d->a[k], &cc);
+#if LUMILANG_RECORDS
+        group_invalidate(g, &a);
+#else
         lv_obj_invalidate_area(g->obj, &a);
+#endif
     }
 }
 
@@ -2150,9 +2237,15 @@ static bool shape_text_read(ctx_t *context, shapes_t *group, lumiv_t node, shape
     bool changed = shape_text_keep(group, record, shown ? shown : "", fresh);
     lv_point_t size = { 0, 0 };
 #ifndef LUMILANG_LVGL_MOCK
+#if LUMILANG_RECORDS
+    lv_text_get_size(&size, group->text + record->t.text, shape_text_font(group, record->t.role),
+                     group_letter_space(group), group_line_space(group),
+                     LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+#else
     lv_text_get_size(&size, group->text + record->t.text, shape_text_font(group, record->t.role),
                      lv_obj_get_style_text_letter_space(group->obj, LV_PART_MAIN), lv_obj_get_style_text_line_space(group->obj, LV_PART_MAIN),
                      LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+#endif
 #endif
     record->x2 = to_i16(record->x1 + size.x - 1);
     record->y2 = to_i16(record->y1 + size.y - 1);
@@ -2505,17 +2598,34 @@ static void shapes_pend(shapes_t *g)
     g->pending = true;
     g->next = s_shapes_pending;
     s_shapes_pending = g;
+#if LUMILANG_RECORDS
+    lv_display_t *disp = SHAPES_HOSTED(g) ? lv_display_get_default() : lv_obj_get_display(g->obj);
+#else
     lv_display_t *disp = lv_obj_get_display(g->obj);
+#endif
     if (disp) lv_display_send_event(disp, LV_EVENT_REFR_REQUEST, NULL);
 }
 
 /* Coalesced: ease slots and `tick` each run per frame, the group re-reads once at REFR_START. */
 /* @cost O(shapes x ptx x instr) per patch; shapes <= 1024, only those whose keys moved (#1665) */
+#if LUMILANG_RECORDS
+static void group_patch(shapes_t *g, lumiv_t state, int *moved)
+{
+    if (s_ease_mode == EASE_FRAME) shapes_pend(g);
+    else if (shapes_update(g, state, false, false, true) && moved) (*moved)++;
+}
+
+/* @cost O(shapes x ptx x instr) per patch; as group_patch */
+#endif
 static void shapes_patch(lv_obj_t *o, lumiv_t state, int *moved)
 {
     shapes_t *g = shapes_of(o);
+#if LUMILANG_RECORDS
+    if (g) group_patch(g, state, moved);
+#else
     if (g && s_ease_mode == EASE_FRAME) shapes_pend(g);
     else if (g && shapes_update(g, state, false, false, true) && moved) (*moved)++;
+#endif
 }
 
 static lumiv_t shapes_state(const shapes_t *g);
@@ -2529,6 +2639,9 @@ static lumiv_t shapes_state(const shapes_t *g);
 /* @cost O(backdrops) per call; as bd_want */
 static void shapes_backdrop(const shapes_t *g)
 {
+#if LUMILANG_RECORDS
+    if (SHAPES_HOSTED(g)) return;   /* a record screen keeps no copy of what lies under a group */
+#endif
     bd_want(g->obj);
     bd_linger(g->obj, LUMILANG_SHAPES_BD_LINGER);
 }
@@ -2559,7 +2672,26 @@ static void shapes_unpend(shapes_t *g)
 
 /* An ease slot inside the group's subtree, in its scope, moves it; one that is not a named value moves every shape. */
 /* @cost O(binds) per call; binds <= 8 */
+#if LUMILANG_RECORDS
+static bool group_feeds(shapes_t *g, uint16_t binding, uint16_t scope)
+#else
 static bool shapes_feeds(lv_obj_t *o, uint16_t binding, uint16_t scope)
+#endif
+#if LUMILANG_RECORDS
+{
+    if (!g || binding <= g->node || binding >= g->end || scope != LUMIS_INDEX(g->scope)) return false;
+    bool named = false;
+    for (uint8_t k = 0; k < g->n_bind; k++) named |= group_bind(g)[k].h == binding;
+    g->child_eased |= !named;
+    return true;
+}
+
+/* @cost O(binds) per call; as group_feeds */
+static bool shapes_feeds(lv_obj_t *o, uint16_t binding, uint16_t scope)
+{
+    return group_feeds(shapes_of(o), binding, scope);
+}
+#else
 {
     shapes_t *g = shapes_of(o);
     if (!g || binding <= g->node || binding >= g->end || scope != LUMIS_INDEX(g->scope)) return false;
@@ -2568,6 +2700,7 @@ static bool shapes_feeds(lv_obj_t *o, uint16_t binding, uint16_t scope)
     g->child_eased |= !named;
     return true;
 }
+#endif
 
 /* A patch frees the state the build read: the screen's group reads the committed one. */
 static lumiv_t shapes_state(const shapes_t *g)
@@ -2713,7 +2846,11 @@ static void shape_draw_light(lv_layer_t *layer, const shape_paint_t *paint, cons
 {
     const paint_t light = { .recipe = { .light = paint->light }, .stop = { paint->bg },
                             .opacity = paint->opa < LV_OPA_MAX ? LV_OPA_MIX2(paint->bg_opa, paint->opa) : paint->bg_opa };
+#if LUMILANG_RECORDS
+    paint_draw(layer, &light, box, 0, light.opacity);
+#else
     paint_draw(layer, &light, box, 0);
+#endif
 }
 #endif
 
@@ -2761,7 +2898,11 @@ static bool shapes_layout(shapes_t *g)
 {
     lv_area_t box, coords;
     shapes_box(g, &box);
+#if LUMILANG_RECORDS
+    group_coords(g, &coords, NULL);
+#else
     lv_obj_get_coords(g->obj, &coords);
+#endif
     g->inset_x = (int16_t) (box.x1 - coords.x1);
     g->inset_y = (int16_t) (box.y1 - coords.y1);
     int32_t width = lv_area_get_width(&box), height = lv_area_get_height(&box);
@@ -3376,13 +3517,23 @@ static __attribute__((noinline)) void shape_text_draw(const shapes_t *group, con
     label.text_size = (lv_point_t) { lv_area_get_width(&box), lv_area_get_height(&box) };
     label.flag = LV_TEXT_FLAG_FIT;
     lv_opa_t opa = record->t.opa < LV_OPA_MAX ? LV_OPA_MIX2(layer->opa, record->t.opa) : layer->opa;   /* the object's layer */
+#if LUMILANG_RECORDS
+    label.opa = SHAPES_HOSTED(group) ? LV_OPA_COVER : lv_obj_get_style_text_opa(host, LV_PART_MAIN);
+#else
     label.opa = lv_obj_get_style_text_opa(host, LV_PART_MAIN);
+#endif
     if (opa < LV_OPA_MAX) label.opa = LV_OPA_MIX2(label.opa, opa);
     if (label.opa <= LV_OPA_MIN) return;
     label.color = lv_color_mix(lv_color_make(layer->recolor.red, layer->recolor.green, layer->recolor.blue), record->t.color, layer->recolor.alpha);
+#if LUMILANG_RECORDS
+    label.letter_space = group_letter_space(group);
+    label.line_space = group_line_space(group);
+    if (!SHAPES_HOSTED(group)) label.decor = lv_obj_get_style_text_decor(host, LV_PART_MAIN);
+#else
     label.letter_space = lv_obj_get_style_text_letter_space(host, LV_PART_MAIN);
     label.line_space = lv_obj_get_style_text_line_space(host, LV_PART_MAIN);
     label.decor = lv_obj_get_style_text_decor(host, LV_PART_MAIN);
+#endif
     label.font = shape_text_font(group, record->t.role);
     label.align = LV_TEXT_ALIGN_LEFT;
     label.text = text;

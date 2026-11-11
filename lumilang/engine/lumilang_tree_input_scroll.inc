@@ -1,0 +1,332 @@
+/* POC, not for merge. The record path, scroll: which scroller a moving press takes and when, how far a move carries
+ * it, a snapping scroller's one page per press, the sweep after the lift, the bar's opacity while scrolled and a
+ * col's scrollbar. The rules are lv_indev_scroll.c's for a scroller as apply_scroll() sets one: no momentum, no
+ * elastic end, no chain. Included by lumilang_tree_input.inc. */
+#ifndef LUMILANG_AMALGAMATION
+#error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
+#endif
+
+/* ------------------------------------------------------------------------------------------------------- scroll -- */
+
+static struct {
+    lv_point_t sum;      /* the finger's travel since the press, then what the scroller took of it */
+    int32_t low, high;   /* a snapping scroller's travel this press: one page either way */
+    int32_t start;       /* the offset the scroll began at */
+} s_tree_scroll;
+
+/* A record scrolls along its flow only (the layout's): a row along x, a col or a box along y. */
+static bool tree_scroll_down(const tree_node_t *r) { return r->kind != TK_ROW; }
+static bool tree_scrolls(const tree_node_t *r) { return r->flags & (tree_scroll_down(r) ? TF_SCROLL_Y : TF_SCROLL_X); }
+static int32_t tree_scroll_line(const tree_node_t *r) { return tree_scroll_down(r) ? r->y + r->pad[0] : r->x + r->pad[3]; }
+
+/* `scroll-snap: child`: every child is a rest position. */
+static void tree_scroll_read(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    lumiv_t snap = P(c, node, LUMIK_SCROLL_SNAP);
+    if ((r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) && lumiv_is_str(snap) && lumiv_vocab(snap) == LUMIVV_CHILD) r->press_kind |= TIN_SNAP;
+}
+
+/* The content out of sight before and after the view: lv_obj_get_scroll_left() and _right(), or _top() and _bottom(). */
+static void tree_scroll_room(const tree_node_t *r, int32_t *before, int32_t *after)
+{
+    int32_t view = tree_scroll_down(r) ? r->h - r->pad[0] - r->pad[2] : r->w - r->pad[1] - r->pad[3];
+    *before = r->scroll;
+    *after = r->extent - r->scroll - view;
+}
+
+/* find_snap_point_x() and _y() for a START snap: how far to scroll to rest on the child nearest the view's start
+ * among those that, moved by `shift`, begin within [min, max]; LV_COORD_MAX none. */
+/* @cost O(children) per call; children <= TREE_MAX, the scroller's own */
+static int32_t tree_snap_point(const tree_node_t *r, int32_t min, int32_t max, int32_t shift)
+{
+    int32_t nearest = LV_COORD_MAX, line = tree_scroll_line(r);
+    for (uint16_t child = r->first; child != TREE_NONE; child = s_tree.n[child].next) {
+        const tree_node_t *page = &s_tree.n[child];
+        int32_t at = (tree_scroll_down(r) ? page->y : page->x) + shift;
+        if ((page->flags & TF_HIDDEN) || at < min || at > max) continue;
+        if (LV_ABS(at - line) < LV_ABS(nearest)) nearest = at - line;
+    }
+    return nearest == LV_COORD_MAX ? LV_COORD_MAX : -nearest;
+}
+
+/* The room a press can find the scroller by: a snapping one counts pages left either way (has_more_snap_points()). */
+/* @cost O(children) per call; as tree_snap_point */
+static void tree_scroll_ends(const tree_node_t *r, int32_t *before, int32_t *after)
+{
+    tree_scroll_room(r, before, after);
+    if (!(r->press_kind & TIN_SNAP)) return;
+    int32_t line = tree_scroll_line(r);
+    *after = tree_snap_point(r, line + 1, LV_COORD_MAX, 0) == LV_COORD_MAX ? -1 : 1;
+    *before = tree_snap_point(r, LV_COORD_MIN, line - 1, 0) == LV_COORD_MAX ? -1 : 1;
+}
+
+/* @cost O(nodes + areas x areas) per move; as tree_layout of the scroller and tree_invalidate */
+static void tree_scroll_put(tree_node_t *r, int32_t offset)
+{
+    if (offset == r->scroll) return;
+    r->scroll = (int16_t) tree_clamp(INT16_MIN, offset, INT16_MAX);
+    tree_layout((uint16_t) (r - s_tree.n));
+    tree_invalidate(r, 0);
+}
+
+/* @cost O(nodes + areas x areas) per frame; as tree_scroll_put */
+/* LVGL's animation timer runs a sweep or a fade outside every tree: the one holding the record is entered. */
+static void tree_sweep_step(void *record, int32_t value)
+{
+    tree_t *was = tree_enter_of(record);
+    tree_scroll_put(record, -value);
+    tree_leave(was);
+}
+
+/* @cost O(areas x areas) per frame; as tree_invalidate */
+static void tree_bar_step(void *record, int32_t level)
+{
+    (void) level;
+    tree_t *was = tree_enter_of(record);
+    tree_invalidate(record, 0);
+    tree_leave(was);
+}
+
+/* A scrollbar's opacity now: `rest`, opaque while scrolled (the default theme's scrolled bar), and between the two the
+ * theme's transition as trans_anim_cb() mixes it; lv_anim_get() walks LVGL's running animations. */
+static lv_opa_t tree_bar_opacity(const tree_node_t *r, lv_opa_t rest)
+{
+    int32_t to = r->state & TST_SCROLLED ? LV_OPA_COVER : rest;
+    const lv_anim_t *fade = lv_anim_get((void *) r, tree_bar_step);
+    if (!fade) return (lv_opa_t) to;
+    int32_t from = (int32_t) (intptr_t) fade->user_data, level = tree_clamp(0, fade->current_value, 255);
+    if (level == 255) return (lv_opa_t) to;
+    return (lv_opa_t) (level ? from + (((to - from) * level) >> 8) : from);
+}
+
+/* LVGL's SCROLLED state on a record, as SCROLL_BEGIN sets and SCROLL_END clears it: the bar crosses to its new opacity
+ * from the one it shows. */
+/* @cost O(areas x areas) per change; as tree_invalidate */
+static void tree_scrolled(tree_node_t *r, bool on)
+{
+    if (!(r->state & TST_SCROLLED) == !on) return;
+    lv_opa_t rest = lumilang_theme_inks_only() ? LV_OPA_COVER : LV_OPA_70, from = tree_bar_opacity(r, rest);
+    r->state = (uint8_t) (on ? r->state | TST_SCROLLED : r->state & ~TST_SCROLLED);
+    lv_anim_delete(r, tree_bar_step);
+    if (from != (on ? LV_OPA_COVER : rest)) {
+        lv_anim_t fade;
+        lv_anim_init(&fade);
+        lv_anim_set_var(&fade, r);
+        lv_anim_set_duration(&fade, LV_THEME_DEFAULT_TRANSITION_TIME);
+        lv_anim_set_values(&fade, 0, 255);
+        lv_anim_set_exec_cb(&fade, tree_bar_step);
+        lv_anim_set_path_cb(&fade, lv_anim_path_linear);
+        lv_anim_set_user_data(&fade, (void *) (intptr_t) from);
+        lv_anim_start(&fade);
+    }
+    tree_invalidate(r, 0);
+}
+
+/* A sweep that ran has ended or was replaced: LVGL's SCROLL_END (scroll_end_cb()). */
+/* @cost O(areas x areas) per sweep; as tree_scrolled */
+static void tree_sweep_gone(lv_anim_t *sweep)
+{
+    if (!sweep->start_cb_called) return;
+    tree_t *was = tree_enter_of(sweep->var);
+    tree_scrolled(sweep->var, false);
+    tree_leave(was);
+}
+
+/* Where the scroller comes to rest: a running sweep's end, else where it is (lv_obj_get_scroll_end()). */
+static int32_t tree_sweep_end(tree_node_t *r)
+{
+    lv_anim_t *sweep = lv_anim_get(r, tree_sweep_step);
+    return sweep ? -sweep->end_value : r->scroll;
+}
+
+/* The offset swept to `to` as lv_obj_scroll_by() animates one: half the display a second, 200 to 400 ms, easing out;
+ * scrolled from here on, and a sweep this one replaces ends first (its SCROLL_END follows this one's SCROLL_BEGIN). */
+/* @cost O(nodes + areas x areas) per sweep; its first step, as tree_scroll_put, and tree_scrolled */
+static void tree_sweep(tree_node_t *r, int32_t to)
+{
+    if (to == r->scroll) return;
+    lv_display_t *display = lv_obj_get_display(s_tree.root);
+    int32_t side = tree_scroll_down(r) ? lv_display_get_vertical_resolution(display) : lv_display_get_horizontal_resolution(display);
+    lv_anim_t sweep;
+    lv_anim_init(&sweep);
+    lv_anim_set_var(&sweep, r);
+    lv_anim_set_duration(&sweep, lv_anim_speed_clamped((uint32_t) side >> 1, 200, 400));
+    lv_anim_set_values(&sweep, -r->scroll, -to);
+    lv_anim_set_exec_cb(&sweep, tree_sweep_step);
+    lv_anim_set_path_cb(&sweep, lv_anim_path_ease_out);
+    lv_anim_set_deleted_cb(&sweep, tree_sweep_gone);
+    tree_scrolled(r, true);
+    lv_anim_start(&sweep);
+}
+
+/* lv_indev_find_scroll_obj(): from the press's record up, the first scroller ends the search (no chain); it takes the
+ * press if the travel leans along its axis, reached the slop, it has room or pages left, and no drag holds that axis. */
+/* @cost O(depth + children) per move; depth <= LUMILANG_MAX_DEPTH, as tree_is_above and tree_scroll_ends */
+static int tree_scroll_find(void)
+{
+    bool across = LV_ABS(s_tree_scroll.sum.x) > LV_ABS(s_tree_scroll.sum.y);
+    int from = s_tree_input.target;
+    if (from < 0 || (s_tree.scroller >= 0 && tree_is_above(from, s_tree.scroller))) from = s_tree.scroller;
+    const tree_node_t *r = from >= 0 ? &s_tree.n[from] : NULL;
+    while (r && !(r->flags & (TF_SCROLL_X | TF_SCROLL_Y))) r = tree_parent(r);
+    if (!r || !tree_scrolls(r) || tree_scroll_down(r) == across) return -1;
+    int scroller = (int) (r - s_tree.n);
+    if (tree_drag_blocks(scroller, across)) return -1;
+    int32_t before, after, travel = across ? s_tree_scroll.sum.x : s_tree_scroll.sum.y;
+    tree_scroll_ends(r, &before, &after);
+    return (before > 0 || after > 0) && LV_ABS(travel) >= tree_slop() ? scroller : -1;
+}
+
+/* The scroller has the finger: the travel counts from here, a snapping scroller is held to the pages beside it
+ * (init_scroll_limits(), which leaves a side open when the page at rest is the nearest it finds there), and the
+ * pressed look goes off the target. */
+/* @cost O(children + areas x areas + looks x entries x tracks x entries x sets) per scroll; as tree_snap_point, tree_scrolled and tree_pressed; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+static void tree_scroll_begin(int scroller)
+{
+    tree_node_t *r = &s_tree.n[scroller];
+    bool snaps = r->press_kind & TIN_SNAP;
+    int32_t edge = tree_scroll_down(r) ? r->y : r->x, past = tree_scroll_down(r) ? 1 : 0;
+    s_tree_scroll.sum = (lv_point_t) { 0, 0 };
+    s_tree_scroll.low = snaps ? tree_snap_point(r, edge + past, LV_COORD_MAX, 0) : LV_COORD_MIN;
+    s_tree_scroll.high = snaps ? tree_snap_point(r, LV_COORD_MIN, edge - past, 0) : LV_COORD_MAX;
+    if (s_tree_scroll.low == LV_COORD_MAX || s_tree_scroll.low == 0) s_tree_scroll.low = LV_COORD_MIN;
+    if (s_tree_scroll.high == 0) s_tree_scroll.high = LV_COORD_MAX;
+    s_tree_scroll.start = tree_sweep_end(r);
+    s_tree.scroller = (int16_t) scroller;
+    s_tree.dragging = true;
+    tree_scrolled(r, true);
+    tree_pressed(-1);
+}
+
+/* `diff` held to this press's pages (scroll_limit_diff()). */
+static int32_t tree_scroll_limit(int32_t taken, int32_t diff)
+{
+    if (taken + diff < s_tree_scroll.low) diff = s_tree_scroll.low - taken;
+    if (taken + diff > s_tree_scroll.high) diff = s_tree_scroll.high - taken;
+    return diff;
+}
+
+/* One read's travel on the scroller. elastic_diff() without the elastic end: towards the start it stops at the start,
+ * towards the end it stops only once no room is left, so one read may carry it past the end; the lift brings it back. */
+/* @cost O(nodes + areas x areas) per move; as tree_scroll_put */
+static void tree_scroll_move(lv_point_t vect)
+{
+    tree_node_t *r = &s_tree.n[s_tree.scroller];
+    bool down = tree_scroll_down(r);
+    int32_t diff = down ? vect.y : vect.x, taken = down ? s_tree_scroll.sum.y : s_tree_scroll.sum.x, before, after;
+    tree_scroll_room(r, &before, &after);
+    int32_t room = diff > 0 ? before : after;
+    if (diff && room <= 0) diff = 0;
+    else if (diff && room - diff < 0) diff = room;
+    diff = tree_scroll_limit(taken, diff);
+    tree_scroll_put(r, r->scroll - diff);
+    if (down) s_tree_scroll.sum.y += diff;
+    else s_tree_scroll.sum.x += diff;
+}
+
+/* A moving press: until a scroller has it the travel adds up and one is looked for; then every read moves it. */
+/* @cost O(depth + children + nodes + areas x areas + looks x entries x tracks x entries x sets) per move; as tree_scroll_find, tree_scroll_begin and tree_scroll_move; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+static void tree_scroll_on_move(void)
+{
+    lv_point_t vect;
+    lv_indev_get_vect(lv_indev_active(), &vect);
+    if (!vect.x && !vect.y) return;
+    if (!s_tree.dragging) {
+        s_tree_scroll.sum.x += vect.x;
+        s_tree_scroll.sum.y += vect.y;
+        int scroller = tree_scroll_find();
+        if (scroller < 0) return;
+        tree_scroll_begin(scroller);
+    }
+    tree_scroll_move(vect);
+}
+
+/* snap_one_page() on records: `target` held to the page nearest `start` and its two neighbours. */
+/* @cost O(children) per lift; as tree_snap_point */
+static int32_t tree_one_page(const tree_node_t *r, int32_t start, int32_t target)
+{
+    int32_t first = tree_scroll_line(r) - r->scroll, page = start, nearest = INT32_MAX, below = INT32_MIN, above = INT32_MAX;
+    for (int pass = 0; pass < 2; pass++)
+        for (uint16_t child = r->first; child != TREE_NONE; child = s_tree.n[child].next) {
+            const tree_node_t *kid = &s_tree.n[child];
+            int32_t offset = (tree_scroll_down(r) ? kid->y : kid->x) - first;
+            if (kid->flags & TF_HIDDEN) continue;
+            if (!pass && LV_ABS(offset - start) < nearest) {
+                nearest = LV_ABS(offset - start);
+                page = offset;
+            }
+            if (pass && offset < page && offset > below) below = offset;
+            if (pass && offset > page && offset < above) above = offset;
+        }
+    return tree_clamp(below, target, above);
+}
+
+/* The lift of a scroll. Without a snap a scroller carried past its end sweeps back. With one it sweeps to the page
+ * nearest where the release speed would carry it (lv_indev_scroll_throw_handler()), held to one page from where the
+ * press found it and to the content (snap_drag_event()). The pointer's SCROLL_END ends the scrolled state under the
+ * first sweep; only the sweep that corrects the page keeps it. */
+/* @cost O(children + nodes + areas x areas) per lift; as tree_snap_point, tree_one_page, tree_sweep and tree_scrolled */
+static void tree_scroll_lift(void)
+{
+    tree_node_t *r = &s_tree.n[s_tree.scroller];
+    bool down = tree_scroll_down(r);
+    int32_t before, after;
+    tree_scroll_room(r, &before, &after);
+    if (!(r->press_kind & TIN_SNAP)) {
+        if (before < 0 && after > 0) tree_sweep(r, 0);
+        else if (after < 0 && before > 0) tree_sweep(r, r->scroll + after);
+        tree_scrolled(r, false);
+        return;
+    }
+    int32_t thrown = lv_indev_scroll_throw_predict(lv_indev_active(), down ? LV_DIR_VER : LV_DIR_HOR);
+    thrown = tree_scroll_limit(down ? s_tree_scroll.sum.y : s_tree_scroll.sum.x, thrown);
+    int32_t travel = thrown + tree_snap_point(r, LV_COORD_MIN, LV_COORD_MAX, thrown);
+    int32_t end = travel ? r->scroll - travel : tree_sweep_end(r);
+    int32_t target = tree_one_page(r, s_tree_scroll.start, end);
+    if (target == end) {
+        if (travel) tree_sweep(r, end);
+        tree_scrolled(r, false);
+        return;
+    }
+    lv_anim_delete(r, tree_sweep_step);
+    tree_sweep(r, tree_clamp(0, target, LV_MAX(before + after, 0)));
+}
+
+/* A bar of a scroller carried past an end stays on its track [low, high], no shorter than `least`
+ * (lv_obj_get_scrollbar_area()). */
+static void tree_bar_hold(int32_t low, int32_t high, int32_t least, int32_t *from, int32_t *to)
+{
+    if (*from < low) {
+        *from = low;
+        *to = LV_MAX(*to, low + least);
+    }
+    if (*to > high) {
+        *to = high;
+        *from = LV_MIN(*from, high - least);
+    }
+}
+
+/* A col's scrollbar, lv_obj_get_scrollbar_area()'s vertical one: the default theme's pad 7, apply_scroll()'s 1.5 mm width. */
+static void tree_draw_scrollbar_down(lv_layer_t *layer, const tree_node_t *r)
+{
+    int32_t before, after;
+    if (!tree_scroll_down(r) || !tree_scrolls(r)) return;
+    tree_scroll_room(r, &before, &after);
+    if (before <= 0 && after <= 0) return;
+    int32_t space = LV_DPX_CALC(LV_DPI_DEF, 7), thick = mm_milli_px(1500), least = LV_DPX(10);
+    int32_t track = r->h - 2 * space, content = r->h + before + after;
+    int32_t length = LV_MIN(LV_MAX(track * r->h / LV_MAX(content, 1), least), r->h), spare = track - length;
+    int32_t top = r->y + space, bottom = r->y + r->h - 1 - space;
+    lv_area_t bar = { r->x + r->w - space - thick, top, r->x + r->w - 1 - space, bottom - 1 };
+    if (before + after > 0) {
+        bar.y1 = top + spare - spare * after / (before + after);
+        bar.y2 = bar.y1 + length - 1;
+        tree_bar_hold(top, bottom, least, &bar.y1, &bar.y2);
+    }
+    lv_draw_rect_dsc_t paint;
+    lv_draw_rect_dsc_init(&paint);
+    paint.bg_color = token_by_id(LUMIVV_MUTED);
+    paint.bg_opa = tree_bar_opacity(r, lumilang_theme_inks_only() ? LV_OPA_COVER : LV_OPA_70);
+    paint.radius = LV_RADIUS_CIRCLE;
+    lv_draw_rect(layer, &paint, &bar);
+}

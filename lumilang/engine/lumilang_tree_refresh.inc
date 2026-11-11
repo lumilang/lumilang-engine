@@ -1,0 +1,447 @@
+/* POC, not for merge. The record path, refresh: the invalid areas and their join; then the band loop and the flush
+ * (LUMILANG_TREE_REFR), run from inside the display's own refresh, and the looks' clock, a timer of its own while one moves.
+ * Included twice by lumilang_tree.inc: the invalid areas (TREE_REFRESH_AREAS) before paint, the loop after the looks. */
+#ifndef LUMILANG_AMALGAMATION
+#error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
+#endif
+
+#ifdef TREE_REFRESH_AREAS
+/* ------------------------------------------------------------------------------------------ invalid areas (refr) -- */
+
+/* The list's policy, lv_inv_area()'s with patches 0012 and 0014: an area inside a kept one is dropped; with every slot
+ * taken, first the kept areas another holds go (the same pixels in fewer areas), then, still full, every kept area and
+ * the new one join into the box that holds them all, never the whole screen for a change inside one card. Whether the
+ * area was kept. */
+static uint32_t s_tree_inv_joined;   /* how often this screen's full list was joined into one box; the first is logged */
+
+/* @cost O(areas x areas) per invalidation; areas <= TREE_INV_MAX */
+static bool tree_inv_keep(const lv_area_t *area)
+{
+    lv_area_t a = *area;
+    for (uint16_t kept = 0; kept < s_tree.n_inv; kept++)
+        if (lv_area_is_in(&a, &s_tree.inv[kept], 0)) return false;
+    if (s_tree.n_inv >= TREE_INV_MAX) {
+        uint16_t count = 0;
+        for (uint16_t one = 0; one < s_tree.n_inv; one++) {
+            bool held = lv_area_is_in(&s_tree.inv[one], &a, 0);
+            for (uint16_t other = 0; !held && other < s_tree.n_inv; other++)
+                held = other != one && lv_area_is_in(&s_tree.inv[one], &s_tree.inv[other], 0) &&
+                       (!lv_area_is_in(&s_tree.inv[other], &s_tree.inv[one], 0) || other < one);
+            if (!held) s_tree.inv[count++] = s_tree.inv[one];
+        }
+        s_tree.n_inv = count;
+    }
+    if (s_tree.n_inv >= TREE_INV_MAX) {
+        for (uint16_t kept = 0; kept < s_tree.n_inv; kept++) lv_area_join(&a, &a, &s_tree.inv[kept]);
+        s_tree.n_inv = 0;
+        if (!s_tree_inv_joined++) LUMILOG(W, 204, "tree POC: more than %u invalid areas at once, joined into one box", TREE_INV_MAX);
+    }
+    s_tree.inv[s_tree.n_inv++] = a;
+    return true;
+}
+
+/* An area of a record's, taken as lv_inv_area() takes an object's: cut to the screen, on whole bytes across on a 1-bit
+ * display, the whole screen on a display that draws full frames (an e-paper), shown to the port, which may round it
+ * (LV_EVENT_INVALIDATE_AREA: a DMA chunk, an even window, a strip under rotation), kept, and the refresh asked for:
+ * LV_EVENT_REFR_REQUEST wakes the display's refresh timer, which sleeps while nothing is owed. */
+/* @cost O(areas x areas) per invalidation; as tree_inv_keep */
+static void tree_inv_add(const lv_area_t *area)
+{
+    lv_display_t *d = lv_display_get_default();
+    if (!d || !lv_display_is_invalidation_enabled(d)) return;
+    lv_area_t screen = { 0, 0, lv_display_get_horizontal_resolution(d) - 1, lv_display_get_vertical_resolution(d) - 1 }, a;
+    if (!lv_area_intersect(&a, area, &screen)) return;
+    if (d->color_format == LV_COLOR_FORMAT_I1) {
+        a.x1 &= ~0x7;
+        a.x2 |= 0x7;
+    }
+    if (d->render_mode == LV_DISPLAY_RENDER_MODE_FULL) {
+        s_tree.inv[0] = screen;
+        s_tree.n_inv = 1;
+    } else if (lv_display_send_event(d, LV_EVENT_INVALIDATE_AREA, &a) != LV_RESULT_OK || !tree_inv_keep(&a)) return;
+    lv_display_send_event(d, LV_EVENT_REFR_REQUEST, NULL);
+}
+
+/* What a record's repaint marks: the display's list, or this file's under an owned refresh. */
+/* @cost O(areas x areas) per call; as tree_inv_add */
+static void tree_inv(const lv_area_t *a)
+{
+    if (s_tree.refr_owned) tree_inv_add(a);
+    else lv_inv_area(NULL, a);
+}
+
+static int32_t tlook_grow_of(const tree_node_t *r);
+
+/* A record's box grown by what its press look may add, and by `grow`. */
+/* @cost O(tracks + areas x areas) per call; as tlook_grow_of and tree_inv */
+static void tree_invalidate(const tree_node_t *r, int32_t grow)
+{
+    lv_area_t a;
+    tree_area(r, &a);
+    grow += tlook_grow_of(r);
+    lv_area_increase(&a, grow, grow);
+    tree_inv(&a);
+}
+#else
+/* -------------------------------------------------------------------------------------------------- refresh loop -- */
+
+#if LUMILANG_TREE_REFR
+_Static_assert(TREE_INV_MAX <= LV_INV_BUF_SIZE, "the joined areas are shown in the display's own list while they are drawn");
+
+/* The bands LVGL renders `area` in: one per draw buffer of the area's width in partial mode, else one (patch 0019). */
+static int32_t tree_bands(const lv_display_t *d, const lv_area_t *area)
+{
+    if (d->render_mode != LV_DISPLAY_RENDER_MODE_PARTIAL || !d->buf_1) return 1;
+    uint32_t stride = lv_draw_buf_width_to_stride(lv_area_get_width(area), d->color_format);
+    int32_t rows = stride ? (int32_t) (d->buf_1->data_size / stride) : 0;
+    return rows < 1 ? 1 : (lv_area_get_height(area) + rows - 1) / rows;
+}
+
+/* Whether `from` joins into `into`: their union is smaller than both, or, with a slack, the pixels it adds cost less
+ * than the bands it saves; joined, `into` is the union and its bands are counted again. */
+static bool tree_inv_pair(const lv_display_t *d, int64_t slack, int32_t bands[TREE_INV_MAX], uint16_t into, uint16_t from)
+{
+    if (slack == 0 && !lv_area_is_on(&s_tree.inv[into], &s_tree.inv[from])) return false;
+    lv_area_t u;
+    lv_area_join(&u, &s_tree.inv[into], &s_tree.inv[from]);
+    int64_t extra = (int64_t) lv_area_get_size(&u) - (int64_t) lv_area_get_size(&s_tree.inv[into]) - (int64_t) lv_area_get_size(&s_tree.inv[from]);
+    bool join = extra < 0;
+    int32_t joined_bands = 0;
+    if (!join && slack && extra < slack * LV_MIN(bands[into], bands[from])) {
+        joined_bands = tree_bands(d, &u);
+        join = extra < slack * (bands[into] + bands[from] - joined_bands);
+    }
+    if (!join) return false;
+    s_tree.inv[into] = u;
+    if (slack) bands[into] = joined_bands ? joined_bands : tree_bands(d, &u);
+    return true;
+}
+
+/* lv_refr_join_area() with patch 0019's slack: two areas join when their union is smaller than both, or when the
+ * pixels it adds cost less than the bands it saves (the port's slack, lv_refr_join_slack_px, a band's cost in px).
+ * Joined areas are marked, not removed, as LVGL keeps them. */
+/* @cost O(areas x areas) per refresh; areas <= TREE_INV_MAX */
+static void tree_inv_join(const lv_display_t *d, bool joined[TREE_INV_MAX])
+{
+    extern uint32_t lv_refr_join_slack_px;
+    const int64_t slack = lv_refr_join_slack_px;
+    int32_t bands[TREE_INV_MAX];
+    if (slack)
+        for (uint16_t area = 0; area < s_tree.n_inv; area++) bands[area] = tree_bands(d, &s_tree.inv[area]);
+    for (uint16_t into = 0; into < s_tree.n_inv; into++) {
+        if (joined[into]) continue;
+        for (uint16_t from = 0; from < s_tree.n_inv; from++)
+            if (!joined[from] && from != into && tree_inv_pair(d, slack, bands, into, from)) joined[from] = true;
+    }
+}
+
+/* Whether this refresh is this file's to draw: the whole screen is one record tree, shown alone, on a display whose
+ * frame this loop knows how to make. The one place that decides it; false, the frame is LVGL's walk of the one
+ * object (tree_draw_cb), with every area this file was owed handed to it. What lies above the records (LVGL's top and
+ * system layers: a sheet, the FPS overlay) and below them (the bottom layer) is drawn by this loop, so it stands down
+ * for none of that. */
+static bool tree_refr_whole_screen(const lv_display_t *d)
+{
+    if (!tree_active() || !s_doc_owned || s_tree.host || !s_tree.root || d->act_scr != s_tree.root) return false;   /* an island draws in LVGL's walk, through its host */
+    if (d->prev_scr) return false;                                /* a screen change draws two screens over each other */
+    if (!d->buf_act || !d->buf_act->data || !d->layer_head || d->sync_cb) return false;
+    if (lv_color_format_has_alpha(d->color_format)) return false;   /* LVGL clears a transparent screen's band first */
+#if LV_DRAW_TRANSFORM_USE_MATRIX
+    if (lv_display_get_matrix_rotation((lv_display_t *) d)) return false;
+#endif
+    return true;
+}
+
+/* wait_for_flushing(): the port's last flush done before its buffer is drawn into or handed over again. */
+/* @cost O(spins) per band; spins = the turns until the port reports its flush done, where it gave no wait callback; bounded: the port ends its flush from an interrupt or a task */
+static void tree_refr_wait(lv_display_t *d)
+{
+    lv_display_send_event(d, LV_EVENT_FLUSH_WAIT_START, NULL);
+    if (d->flush_wait_cb) {
+        if (d->flushing) {
+            d->flush_wait_cb(d);
+            d->flushing = 0;
+        }
+    } else {
+        while (d->flushing) {}
+    }
+    d->flushing_last = 0;
+    lv_display_send_event(d, LV_EVENT_FLUSH_WAIT_FINISH, NULL);
+}
+
+/* A layer above the screen that can put a pixel down or hear of a draw: one with a child, a style or an event handler.
+ * LVGL's empty top and system layers are neither, and their walk is skipped. */
+static bool tree_layer_draws(lv_obj_t *layer)
+{
+    return lv_obj_get_child_count(layer) || layer->style_cnt || lv_obj_get_event_count(layer);
+}
+
+/* The display's layer made ready for one band: refr_area()'s and refr_configured_layer()'s set-up of lv_refr.c. */
+static lv_layer_t *tree_refr_layer(lv_display_t *d, const lv_area_t *band, int32_t y_off)
+{
+    lv_layer_t *layer = d->layer_head;
+    layer->draw_buf = d->buf_act;
+    layer->_clip_area = *band;
+    layer->phy_clip_area = *band;
+    layer->partial_y_offset = y_off;
+    layer->all_tasks_added = false;
+    bool partial = d->render_mode == LV_DISPLAY_RENDER_MODE_PARTIAL;
+    if (partial) layer->buf_area = *band;
+    else lv_area_set(&layer->buf_area, 0, 0, lv_display_get_horizontal_resolution(d) - 1, lv_display_get_vertical_resolution(d) - 1);
+    lv_draw_buf_reshape(layer->draw_buf, layer->color_format, lv_area_get_width(&layer->buf_area), lv_area_get_height(&layer->buf_area),
+                        partial || d->stride_is_auto ? LV_STRIDE_AUTO : layer->draw_buf->header.stride);
+    lv_layer_reset(layer);
+    return layer;
+}
+
+/* A drawn band handed to the port: draw_buf_flush() and call_flush_cb() of lv_refr.c. The flush callback gets what
+ * LVGL hands it (the area moved by the display's offset, the buffer's start, whether it is the frame's last), so a
+ * port that turns the area and the pixels there (panel_rotation.c) needs nothing more. */
+/* @cost O(spins) per band; as tree_refr_wait */
+static void tree_refr_flush(lv_display_t *d, const lv_layer_t *layer, const lv_area_t *band, bool last)
+{
+    bool double_buffered = lv_display_is_double_buffered(d);
+    d->refreshed_area = *band;
+    if (double_buffered) tree_refr_wait(d);
+    d->flushing = 1;
+    d->flushing_last = last;
+    lv_area_t offset = { band->x1 + d->offset_x, band->y1 + d->offset_y, band->x2 + d->offset_x, band->y2 + d->offset_y };
+    lv_display_send_event(d, LV_EVENT_FLUSH_START, &offset);
+    if (d->flush_cb) d->flush_cb(d, &offset, layer->draw_buf->data);
+    lv_display_send_event(d, LV_EVENT_FLUSH_FINISH, &offset);
+    if (double_buffered && (d->render_mode != LV_DISPLAY_RENDER_MODE_DIRECT || last))
+        d->buf_act = d->buf_act == d->buf_1 ? d->buf_2 : d->buf_act == d->buf_2 && d->buf_3 ? d->buf_3 : d->buf_1;
+}
+
+/* One band of an area drawn into the display's buffer and flushed, for a screen of records: LVGL's bottom layer where
+ * the screen does not cover it, the screen's own ground, the records, then LVGL's top and system layers over them. */
+/* @cost O(nodes x tracks) per band; as tree_draw, and LVGL's walk of what its three layers hold */
+static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int32_t y_off, bool last)
+{
+    lv_layer_t *layer = tree_refr_layer(d, band, y_off);
+    if (!lv_display_is_double_buffered(d)) tree_refr_wait(d);   /* one buffer: not drawn into while it is still being sent */
+    if (!lv_refr_get_top_obj(band, s_tree.root)) lv_obj_refr(layer, d->bottom_layer);
+    lv_draw_rect_dsc_t ground;
+    lv_draw_rect_dsc_init(&ground);
+    ground.bg_color = lv_obj_get_style_bg_color(s_tree.root, LV_PART_MAIN);
+    ground.bg_opa = lv_obj_get_style_bg_opa(s_tree.root, LV_PART_MAIN);
+    lv_area_t screen;
+    lv_obj_get_coords(s_tree.root, &screen);
+    if (ground.bg_opa > LV_OPA_MIN) lv_draw_rect(layer, &ground, &screen);
+    tree_draw(layer, c, 0, band, (tree_recolor_t) { lv_color_black(), 0 });
+    if (tree_layer_draws(d->top_layer)) lv_obj_refr(layer, d->top_layer);
+    if (tree_layer_draws(d->sys_layer)) lv_obj_refr(layer, d->sys_layer);
+    layer->all_tasks_added = true;
+    while (layer->draw_task_head) {
+        lv_draw_dispatch_wait_for_request();
+        lv_draw_dispatch();
+    }
+    tree_refr_flush(d, layer, band, last);
+    s_tree.bands++;
+    s_tree.px += (uint32_t) lv_area_get_size(band);
+}
+
+/* The rows one draw buffer holds of an area this wide, brought down to a height the port's rounding of an area
+ * keeps (get_max_row(): LV_EVENT_INVALIDATE_AREA on a band that tall must not grow it past the buffer). */
+/* @cost O(rows) per area; rows = the lines one draw buffer holds; bounded: the port's rounding is to a few lines, so the walk down ends within them */
+static int32_t tree_max_rows(lv_display_t *d, const lv_area_t *area)
+{
+    uint32_t stride = lv_draw_buf_width_to_stride(lv_area_get_width(area), d->color_format);
+    uint32_t palette = LV_COLOR_INDEXED_PALETTE_SIZE(d->color_format) * sizeof(lv_color32_t);
+    int32_t rows = stride && d->buf_act->data_size > palette ? (int32_t) ((d->buf_act->data_size - palette) / stride) : 1;
+    rows = LV_CLAMP(1, rows, lv_area_get_height(area));
+    for (int32_t tall = rows; tall > 0; tall--) {
+        lv_area_t rounded = { 0, 0, 0, tall - 1 };
+        lv_display_send_event(d, LV_EVENT_INVALIDATE_AREA, &rounded);
+        if (lv_area_get_height(&rounded) <= rows) return rounded.y2 + 1;
+    }
+    return 1;
+}
+
+static bool tree_refr_syncs(const lv_display_t *d)
+{
+    return d->render_mode == LV_DISPLAY_RENDER_MODE_DIRECT && lv_display_is_double_buffered((lv_display_t *) d);
+}
+
+/* A double-buffered direct display: what the last refresh drew, this file's or LVGL's (a frame it stood down for),
+ * copied into the buffer about to be drawn (refr_sync_areas()), and this refresh's areas kept for the next. */
+/* @cost O(areas) per refresh; areas <= TREE_INV_MAX, and the areas LVGL's last walk left */
+static void tree_refr_sync(lv_display_t *d, const bool joined[TREE_INV_MAX])
+{
+    tree_refr_wait(d);
+    lv_draw_buf_t *other = d->buf_act == d->buf_1 ? d->buf_2 : d->buf_1;
+    for (uint16_t owed = 0; owed < s_tree.n_sync; owed++) lv_draw_buf_copy(d->buf_act, &s_tree.sync[owed], other, &s_tree.sync[owed]);
+    for (lv_area_t *owed = lv_ll_get_head(&d->sync_areas); owed; owed = lv_ll_get_next(&d->sync_areas, owed))
+        lv_draw_buf_copy(d->buf_act, owed, other, owed);
+    lv_ll_clear(&d->sync_areas);
+    s_tree.n_sync = 0;
+    for (uint16_t area = 0; area < s_tree.n_inv; area++) if (!joined[area]) s_tree.sync[s_tree.n_sync++] = s_tree.inv[area];
+}
+
+/* One invalid area: in partial mode band by band, as many rows as the draw buffer holds; else at once. */
+/* @cost O(bands x nodes x tracks) per area; as tree_refr_band */
+static void tree_refr_area(lv_display_t *d, ctx_t *c, const lv_area_t *area, bool last)
+{
+    if (d->render_mode != LV_DISPLAY_RENDER_MODE_PARTIAL) { tree_refr_band(d, c, area, 0, last); return; }
+    int32_t rows = tree_max_rows(d, area), y_off = 0;   /* before the first band: the port sees the areas of its rounding */
+    for (int32_t y = area->y1; y <= area->y2; y += rows) {
+        lv_area_t band = { area->x1, y, area->x2, LV_MIN(y + rows - 1, area->y2) };
+        tree_refr_band(d, c, &band, y_off, last && band.y2 == area->y2);
+        y_off += lv_area_get_height(&band);
+    }
+}
+
+/* The areas of this refresh: what objects asked LVGL for (the one object, and whatever its layers hold) and this
+ * file's, joined; the last one to draw, -1 when there is nothing. The display's own list shows them while they are
+ * drawn, as it does under LVGL's walk, to whoever reads it at LV_EVENT_RENDER_START. */
+/* @cost O(areas x areas) per refresh; as tree_inv_keep for each area LVGL kept and tree_inv_join; bounded: both lists hold at most TREE_INV_MAX areas */
+static int tree_refr_collect(lv_display_t *d, bool joined[TREE_INV_MAX])
+{
+    for (uint32_t kept = 0; kept < d->inv_p; kept++) tree_inv_keep(&d->inv_areas[kept]);
+    d->inv_p = 0;
+    if (!s_tree.n_inv) return -1;
+    tree_inv_join(d, joined);
+    int last = -1;
+    for (uint16_t area = 0; area < s_tree.n_inv; area++) {
+        d->inv_areas[area] = s_tree.inv[area];
+        d->inv_area_joined[area] = joined[area];
+        if (!joined[area]) last = area;
+    }
+    d->inv_p = s_tree.n_inv;
+    return last;
+}
+
+/* One refresh of the record screen, from inside lv_display_refr_timer() before its own walk: the layouts of what the
+ * display's layers hold, the areas LVGL was asked for and this file's, joined, each drawn band by band and flushed.
+ * LVGL's walk then finds nothing owed and ends the refresh (its LV_EVENT_REFR_START and LV_EVENT_REFR_READY bracket
+ * this one). */
+/* @cost O(areas x areas + areas x bands x nodes x tracks) per refresh; areas <= TREE_INV_MAX, as tree_inv_join and tree_refr_band */
+static void tree_refresh(lv_display_t *d)
+{
+    lv_obj_update_layout(d->act_scr);
+    lv_obj_update_layout(d->bottom_layer);
+    lv_obj_update_layout(d->top_layer);
+    lv_obj_update_layout(d->sys_layer);
+    bool joined[TREE_INV_MAX] = { false };
+    int last = tree_refr_collect(d, joined);
+    if (last < 0) return;
+    ctx_t c = tree_ctx();
+    if (tree_refr_syncs(d)) tree_refr_sync(d, joined);
+    lv_display_send_event(d, LV_EVENT_RENDER_START, NULL);
+    d->rendering_in_progress = true;
+    for (uint16_t area = 0; area < s_tree.n_inv; area++)
+        if (!joined[area]) tree_refr_area(d, &c, &s_tree.inv[area], area == last);
+    lv_display_send_event(d, LV_EVENT_RENDER_READY, NULL);
+    d->rendering_in_progress = false;
+    lv_memzero(d->inv_area_joined, sizeof(d->inv_area_joined));
+    d->inv_p = 0;
+    s_tree.n_inv = 0;
+    s_tree.refreshes++;
+}
+
+/* Every area this file is owed, and on a double-buffered direct display what its last refresh drew, made LVGL's: its
+ * walk draws this frame, or the screen is going. */
+/* @cost O(areas) per call; areas <= TREE_INV_MAX */
+static void tree_refr_hand_over(lv_display_t *d)
+{
+    for (uint16_t owed = 0; owed < s_tree.n_inv; owed++) lv_inv_area(d, &s_tree.inv[owed]);
+    s_tree.n_inv = 0;
+    for (uint16_t drawn = 0; tree_refr_syncs(d) && drawn < s_tree.n_sync; drawn++) {
+        lv_area_t *kept = lv_ll_ins_tail(&d->sync_areas);
+        if (kept) *kept = s_tree.sync[drawn];
+    }
+    s_tree.n_sync = 0;
+}
+
+/* The display's LV_EVENT_REFR_START, which lv_display_refr_timer() sends before it reads its invalid areas, whoever
+ * called it (the refresh timer, lv_refr_now()): a whole record screen is drawn here, and LVGL's list left empty;
+ * any other frame gets this file's areas and is LVGL's. */
+/* @cost O(areas x areas + areas x bands x nodes x tracks) per refresh; as tree_refresh */
+static void tree_refr_start_cb(lv_event_t *e)
+{
+    lv_display_t *d = lv_event_get_target(e);
+    tree_t *was = tree_enter(lv_event_get_user_data(e));   /* the tree that took the refresh; LVGL calls outside every tree */
+    tree_kinds_frame();   /* kinds: what `tick` or an ease moved in a hosted group, read again before the areas are collected */
+    if (s_tree.refr_owned && tree_refr_whole_screen(d)) {
+        tlook_tick(lv_tick_get());   /* looks: sampled at the frame's start, as LVGL's refresh samples an object's transition */
+        tree_refresh(d);
+    } else if (s_tree.refr_owned) {
+        tree_refr_hand_over(d);
+    }
+    tree_leave(was);
+}
+
+/* The display's refresh taken for a record screen, and given back when the screen goes. The refresh timer stays
+ * LVGL's, callback, period and pause: asleep while nothing is owed, woken by an invalidation, this file's or an
+ * object's (LV_EVENT_REFR_REQUEST), and held by the port while the panel is off. So an idle pass costs what it costs
+ * with objects. Given back, the looks' clock stops and what this file was owed is LVGL's. */
+/* @cost O(areas) per call; as tree_refr_hand_over */
+static void tree_refr_own(bool own)
+{
+    if (!own && s_tree.timer) {
+        lv_timer_delete(s_tree.timer);
+        s_tree.timer = NULL;
+    }
+    lv_display_t *d = lv_display_get_default();
+    if (own && d && !s_tree.refr_owned) {
+        if (!s_tree.inv) s_tree.inv = lumilang_malloc(sizeof(lv_area_t) * 2 * TREE_INV_MAX);   /* an island never pays for these */
+        if (!s_tree.inv) return;   /* counted by the allocator; LVGL's walk draws this screen */
+        s_tree.sync = s_tree.inv + TREE_INV_MAX;
+        lv_display_add_event_cb(d, tree_refr_start_cb, LV_EVENT_REFR_START, s_tree_now);
+        s_tree.refr_owned = true;
+        s_tree_inv_joined = 0;
+    } else if (!own && s_tree.refr_owned) {
+        if (d) lv_display_remove_event_cb_with_user_data(d, tree_refr_start_cb, s_tree_now);
+        s_tree.refr_owned = false;
+        if (d) tree_refr_hand_over(d);
+    }
+    if (!own) {
+        free(s_tree.inv);
+        s_tree.inv = s_tree.sync = NULL;
+    }
+}
+#else
+static void tree_refr_own(bool own)
+{
+    if (own || !s_tree.timer) return;
+    lv_timer_delete(s_tree.timer);
+    s_tree.timer = NULL;
+}
+#endif
+
+/* The looks' clock: a timer that lives only while a look moves, so a screen at rest adds nothing to an idle pass. Its
+ * frame marks what moved, which wakes the display's refresh in the same pass of the timers, as an animation's does;
+ * a refresh is counted (LV_EVENT_REFR_READY) only for a frame that changed the glass. */
+/* @cost O(looks x entries x tracks x entries x sets) per frame; as tlook_tick; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+static void tree_timer_cb(lv_timer_t *timer)
+{
+    bool moving = tree_active() && s_doc_owned && tlook_tick(lv_tick_get());
+    if (moving || s_tree.timer != timer) return;   /* not this one: the tree went under the tick, and its clock with it */
+    lv_timer_delete(timer);
+    s_tree.timer = NULL;
+}
+
+/* A tree's looks' clock (tree_timer_run), run on that tree. Its document not yet the held one, it waits: the build
+ * that started it comes before the adoption. */
+/* @cost O(trees + looks x entries x tracks x entries x sets) per frame; as tree_timer_cb */
+static void tree_beat_cb(lv_timer_t *timer)
+{
+    tree_t *tree = s_tree_list;
+    while (tree && tree->timer != timer) tree = tree->next;
+    if (!tree || !tree_live(tree)) return;
+    tree_t *was = tree_enter(tree);
+    tree_timer_cb(timer);
+    tree_leave(was);
+}
+
+/* The clock runs while a look moves, the first frame one period on, as an animation's first is; asked with every look
+ * at rest (a build whose looks snapped) it starts nothing. */
+/* @cost O(looks) per call; looks <= nodes <= TREE_MAX */
+static void tree_timer_run(void)
+{
+    if (s_tree.timer) return;
+    bool moving = s_tree.n_swap > 0;   /* looks: a picked text fading through moves too */
+    for (uint16_t look = 0; look < s_tree.n_look && !moving; look++) moving = s_tree.look[look]->moving;
+    if (moving) s_tree.timer = lv_timer_create(tree_beat_cb, LV_DEF_REFR_PERIOD, NULL);   /* island: entered in its tree, then tree_timer_cb */
+}
+#endif

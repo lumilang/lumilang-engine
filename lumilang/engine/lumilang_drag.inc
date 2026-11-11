@@ -7,6 +7,9 @@
 #endif
 
 #include "lumilang_drag_math.h"
+#if LUMILANG_RECORDS
+#include "lumilang_tree_input_seam.inc"
+#endif
 
 /* One drag at a time: there is one pointer. */
 typedef struct {
@@ -63,6 +66,9 @@ static char s_drag_anim_var;   /* the release sweep's lv_anim var */
 /* The press landed on a tap inside or over the drag, not on the drag itself. */
 static bool drag_on_tap(void)
 {
+#if LUMILANG_RECORDS
+    if (tree_drag_hosts(s_drag.obj)) return tree_drag_on_tap();
+#endif
     lv_obj_t *a = lv_indev_get_active_obj();
     return a && a != s_drag.obj && press_answers(a);
 }
@@ -117,6 +123,9 @@ static void drag_state_tree(lv_obj_t *o, bool on)
 /* @cost O(nodes) per press or lift; as drag_state_tree */
 static void drag_state(bool on)
 {
+#if LUMILANG_RECORDS
+    if (tree_drag_hosts(s_drag.obj)) return tree_drag_state(on);
+#endif
     if (s_drag.obj) drag_state_tree(s_drag.obj, on);
 }
 
@@ -172,6 +181,9 @@ static void drag_ring(lumiv_t cfg, double unit, double *inner, double *outer)
 /* What `o`'s drag maps over: its content box, the whole box on an axis padding empties. */
 static drag_box_t drag_area_of(lv_obj_t *o)
 {
+#if LUMILANG_RECORDS
+    if (tree_drag_hosts(o)) return tree_drag_area();
+#endif
     lv_area_t c, b;
     lv_obj_get_content_coords(o, &c);
     lv_obj_get_coords(o, &b);
@@ -220,7 +232,11 @@ static unsigned char drag_bind_kind(lv_obj_t *object)
 static void drag_bind_track(lv_obj_t *object, drag_axis_t *axis)
 {
     axis->reverse = axis->kind == DRAG_Y || (axis->kind == DRAG_X && lv_obj_get_style_base_dir(object, LV_PART_MAIN) == LV_BASE_DIR_RTL);
+#if LUMILANG_RECORDS
+    if (axis->kind == DRAG_ANGLE) arc_track(arc_of((lv_obj_t *) object), axis);
+#else
     if (axis->kind == DRAG_ANGLE) arc_track((const lumilang_arc_t *) object, axis);
+#endif
 }
 
 /* The node's drag parts, up to two, in s_drag, their lengths read against
@@ -277,6 +293,9 @@ static bool drag_animates(void)
 
 static drag_pt_t drag_point_at(lv_obj_t *o, lv_point_t p)
 {
+#if LUMILANG_RECORDS
+    if (tree_drag_hosts(o)) return tree_drag_point_at(p);
+#endif
     lv_area_t box;
     lv_obj_get_coords(o, &box);
     int32_t side = LV_MAX(LV_MIN(lv_area_get_width(&box), lv_area_get_height(&box)), 1);
@@ -288,6 +307,9 @@ static drag_pt_t drag_point(lv_obj_t *o)
     lv_point_t p = { 0, 0 };
     lv_indev_t *in = lv_indev_active();
     if (in) lv_indev_get_point(in, &p);
+#if LUMILANG_RECORDS
+    tree_drag_shift(o, &p);
+#endif
     return drag_point_at(o, p);
 }
 

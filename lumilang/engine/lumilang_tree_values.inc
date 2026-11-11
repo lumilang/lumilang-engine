@@ -1,0 +1,86 @@
+/* POC, not for merge. The record path, values and events: the forms of `on` and `when` the cover takes, what a tap or a
+ * hold on a record does (its `set` written, its verb reported as the objects report it), and a record's id and verbs
+ * as a dump row and a report spell them. Included twice by lumilang_tree.inc: the cover's helpers ahead of
+ * lumilang_tree_island_cover.inc (TREE_VALUES_COVER), the rest after the looks. */
+#ifndef LUMILANG_AMALGAMATION
+#error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
+#endif
+
+#ifdef TREE_VALUES_COVER
+
+/* ------------------------------------------------------------------------------------------- the forms of `on` -- */
+
+/* What the records do with one action under `on.<verb>`: -1 all of it; else the first key they do not, 0 for a form
+ * that is no action. A string is an emit (action_verb()). A tap or a hold writes its `set` and reports its `emit` or
+ * `nav`; a drag's `drag-end` reports its `emit` and its `threshold` sets and reports, both inside lumilang_drag.inc, which a
+ * record's drag runs as the objects' does (lumilang_tree_input_drag.inc). */
+/* @cost O(keys) per action; keys <= 4 */
+static int tree_action_miss(int verb, lumiv_t action)
+{
+    bool tapped = verb == LUMIK_TAP || verb == LUMIK_HOLD, dragged = verb == LUMIK_DRAG_END || verb == LUMIK_THRESHOLD;
+    if (!tapped && !dragged) return 0;
+    if (lumiv_is_str(action)) return -1;
+    if (!lumiv_is_obj(action)) return 0;
+    LUMIV_FOREACH(member, action) {
+        int key = lumiv_key(member);
+        if (key == LUMIK_NONE || key == LUMIK_UNKNOWN || key == LUMIK_EMIT) continue;
+        if (key == LUMIK_SET && verb != LUMIK_DRAG_END) continue;
+        if (key == LUMIK_NAV && tapped) continue;
+        return key;
+    }
+    return -1;
+}
+
+/* Whether an action under on.tap or on.hold makes the record take the press: a `set` to write or a verb to report. */
+/* @cost O(keys) per action; as tree_action_miss */
+static bool tree_action_fires(lumiv_t action) { return lumiv_ok(action) && tree_action_miss(LUMIK_TAP, action) < 0; }
+
+#else
+
+/* ------------------------------------------------------------------------------------------------ id and verbs -- */
+
+/* The id a dump row and a report give record `r`: the one the objects' node carries (node_id_of(): the node's,
+ * composed in its scope; an instance root's is the instance's); "" with none. */
+/* @cost O(bytes) per call; as node_id_of */
+static const char *tree_node_id(ctx_t *context, const tree_node_t *record, char *out, size_t capacity)
+{
+    scope_read_in(context, record->scope);
+    const char *given = node_id_of(context, lumiv_at_scope(context->doc, record->node, record->scope));
+    snprintf(out, capacity, "%s", given ? given : "");
+    return out;
+}
+
+/* The verb an action reports (action_verb()), copied into `out` so a bound verb's one room may serve the next; NULL none. */
+/* @cost O(keys + bytes) per action; as action_verb */
+static const char *tree_verb_text(ctx_t *context, lumiv_t action, char *out, size_t capacity)
+{
+    const char *verb = action_verb(context, NULL, action);
+    if (!verb) return NULL;
+    snprintf(out, capacity, "%s", verb);
+    return out;
+}
+
+/* A tap or a hold on record `r` (`verb` LUMIK_TAP or LUMIK_HOLD), as the objects answer it: its `set` written (on_set()), then
+ * its verb reported (on_tap()): each key the `set` wrote, from that key, else the verb from the record's id, a node
+ * with `checked` asking for the flipped state. The one-shot looks of that trigger play. */
+/* @cost O(keys + locals + fp x names + groups x shapes x ptx x instr + depth x sheets) per call; as set_write, set_reported and lumiev_report */
+static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
+{
+    lumiv_t node = lumiv_at_scope(s_doc_owned, record->node, record->scope);
+    lumiv_t action = lumiv_get(P(context, node, LUMIK_ON), verb), set = action_set(action);
+    const char *name = action_verb(context, NULL, action);
+    bool reported = false;
+    if (lumiv_ok(set)) {
+        set_write(set.h, set.s);
+        reported = name && set_reported(set.h, set.s, name);
+    }
+    if (name && !reported) {
+        char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
+        double want = !(record->state & TST_CHECKED);
+        bool asks = verb == LUMIK_TAP && lumiv_ok(P(context, node, LUMIK_CHECKED));
+        lumiev_report(NULL, name, tree_node_id(context, record, id, sizeof id), asks ? &want : NULL);
+    }
+    tlook_trigger(record, verb == LUMIK_TAP ? LC_TAP : LC_HOLD);   /* looks: the one-shots of that trigger play */
+}
+
+#endif

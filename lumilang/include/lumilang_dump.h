@@ -69,5 +69,39 @@ lv_obj_t *lumilang_text_run_find(lv_obj_t *root, const char *id, size_t length, 
 /* Extra fields appended to every non-template node, set by a tool that links one
  * (tools/lumilangdump); NULL in a shipped image. `widget` is NULL for a text run, whose widget is `parent`; `font` is what
  * the node's text is drawn in, NULL with no text. */
+#if LUMILANG_RECORDS
+/* POC (lumilang_tree.inc): the records of a screen drawn without objects, appended after the screen's own row. */
+extern void (*lumilang_dump_records_fn)(FILE *out, int screen, int *count);
+
+/* POC: one record an object draws in place of a child object, as a dump row. `parent` counts the object's record rows
+ * from 0, -1 the object itself; `depth` is its depth under the object, from 1; `grounded`: a record over it paints `ground`. */
+typedef struct {
+    lv_area_t area;
+    const char *type, *id, *text, *scroll;
+    const lv_font_t *font;
+    lv_color_t color, ground, ground_far;   /* `ground` at the row's two ends along the ground's ramp */
+    int parent, depth;
+    int cols, span;   /* a grid's columns, a grid child's span; 0 none */
+    int scroll_at, scroll_max;   /* a scroller's offset along `scroll` and the farthest it goes */
+    bool hidden, clickable, enabled, checked, pressed, grounded;
+    bool focused, edited, dragging;   /* the keypad's focus is on it, its value is being edited, a drag has it */
+    int ring;         /* the focus ring's width while it shows, as an object's row has it; 0 none */
+    bool drag;        /* a drag's record: its finger is the drag's, and a gesture strip keeps away from it */
+    bool scrollbar, scrolling;   /* a scroller shows its bar; a sweep still moves it */
+    int grab_pad;     /* a press target's pad in px, as lumilang_node_grab_area() gives an object's; -1 no target */
+    const char *tap, *hold;   /* the verbs its tap and its hold report (lumilang_node_verbs(), lumilang_node_hold_verb()); NULL none */
+} lumilang_dump_record_t;
+extern bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dump_record_t *row);
+/* The ground at the two ends of `area` along a two-stop ramp over `ground_box` (`from_color` to `to_color`, `direction`
+ * horizontal or vertical); `*near_colour` and `*far_colour` are left as given when the ramp is flat. */
+void lumilang_dump_ground_stops(const lv_area_t *ground_box, lv_grad_dir_t direction, lv_color_t from_color, lv_color_t to_color,
+                             const lv_area_t *area, lv_color_t *near_colour, lv_color_t *far_colour);
+/* `grab_pad`: the node's press pad in px (lumilang_node_grab_area()), -1 for a node that takes no press. */
+#endif
+#if LUMILANG_RECORDS
+extern void (*lumilang_dump_extra_fn)(lv_obj_t *widget, lv_obj_t *parent, const lv_area_t *area, const char *text,   // namecheck: ok the hook's name predates #3183; tools/lumilangdump sets it
+                                   const lv_font_t *font, int32_t grab_pad, FILE *out);
+#else
 extern void (*lumilang_dump_extra_fn)(lv_obj_t *widget, lv_obj_t *parent, const lv_area_t *area, const char *text,   // namecheck: ok the hook's name predates #3183; tools/lumilangdump sets it
                                    const lv_font_t *font, FILE *out);
+#endif

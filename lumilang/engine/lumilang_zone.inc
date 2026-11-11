@@ -13,8 +13,20 @@ static void zone_pad_mark(lv_event_t *e)
     (void) e;
 }
 
+#if LUMILANG_RECORDS
+/* One node whose area holds the press: `exact` its drawn box or hit shape, else only its grab pad. `ref` is the node as
+ * its world names it: an object here, a record in lumilang_tree_input_zone.inc. */
+typedef struct { const void *ref; bool exact, drag; } arb_t;
+
+/* A world the one arbitration (arb_pick) runs over, objects (ZONE_OBJECTS) or records: a node's ancestry and its drawn box. */
+typedef struct {
+    bool (*above)(const void *ancestor, const void *ref);
+    zone_box_t (*box)(const void *ref);
+} arb_world_t;
+#else
 /* One node whose area holds the press: `exact` its drawn box or hit shape, else only its grab pad. */
 typedef struct { lv_obj_t *o; bool exact, drag; } arb_t;
+#endif
 
 #define ARB_MAX 12
 /* Past ARB_MAX nodes holding one point the press is left to LVGL's z-order, as it was before arbitration. */
@@ -247,16 +259,50 @@ static void zone_walk(lv_obj_t *o, const zone_press_t *press, const zone_box_t *
 }
 
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH, a node's ancestors */
+#if LUMILANG_RECORDS
+static bool zone_is_above(const lv_obj_t *anc, const lv_obj_t *o)
+#else
 static bool zone_is_above(lv_obj_t *anc, lv_obj_t *o)
+#endif
 {
     for (o = lv_obj_get_parent(o); o; o = lv_obj_get_parent(o))
         if (o == anc) return true;
     return false;
 }
 
+#if LUMILANG_RECORDS
+static lv_obj_t *arb_obj(const arb_t *candidate) { return (lv_obj_t *) candidate->ref; }
+
+/* @cost O(depth) per call; as zone_is_above */
+static bool zone_above(const void *ancestor, const void *ref) { return zone_is_above(ancestor, ref); }
+
+static zone_box_t zone_box_of(const void *ref)
+#else
 /* Candidate `a` holds another one of its kind (`drag` -1: any) with this `exact`: the inner one competes, not `a`. */
 /* @cost O(cands x depth) per candidate; cands <= ARB_MAX, depth as zone_is_above */
 static bool zone_holds_one(const arb_t *a, bool exact, int drag)
+#endif
+#if LUMILANG_RECORDS
+{
+    lv_area_t box;
+    lv_obj_get_coords(ref, &box);
+    return zone_box(&box);
+}
+
+static const arb_world_t ZONE_OBJECTS = { zone_above, zone_box_of };
+
+/* Candidate `holder` of the `count` in `candidates` holds another one of its kind (`drag` -1: any) with this `exact`: the
+ * inner one competes, not `holder`. */
+/* @cost O(cands x depth) per candidate; cands <= ARB_MAX, depth <= LUMILANG_MAX_DEPTH, a node's ancestors (world->above) */
+static bool arb_holds_one(const arb_t *candidates, int count, const arb_world_t *world, const arb_t *holder, bool exact, int drag)
+{
+    for (int other = 0; other < count; other++) {
+        const arb_t *held = &candidates[other];
+        if (held != holder && held->exact == exact && (drag < 0 || held->drag == holder->drag) && world->above(holder->ref, held->ref)) return true;
+    }
+    return false;
+}
+#else
 {
     for (int j = 0; j < s_arb.n; j++) {
         const arb_t *b = &s_arb.c[j];
@@ -264,11 +310,45 @@ static bool zone_holds_one(const arb_t *a, bool exact, int drag)
     }
     return false;
 }
+#endif
 
+#if LUMILANG_RECORDS
+/* The candidate that gets a press at (x, y) among the `count` in `candidates` with this `exact` and `drag` (-1: any), skipping
+ * `except` and its ancestors and any that holds another such candidate: nearest centre (the box's, also for a shaped node), a
+ * tie to the one drawn above. The objects' list and the records' (lumilang_tree_input_zone.inc) both come here. @req UI-57 */
+/* @cost O(cands x cands x depth) per press; cands <= ARB_MAX, depth as arb_holds_one */
+static const arb_t *arb_pick(const arb_t *candidates, int count, const arb_world_t *world, int32_t x, int32_t y, bool exact, int drag, const void *except)
+#else
 /* The candidate that gets the press among those with this `exact` and `drag` (-1: any), skipping `except`'s ancestors and any
  * that holds another such candidate: nearest centre (the box's, also for a shaped node), a tie to the one drawn above. @req UI-57 */
 /* @cost O(cands x cands x depth) per press; cands <= ARB_MAX, depth as zone_is_above */
 static const arb_t *zone_pick(bool exact, int drag, lv_obj_t *except)
+#endif
+#if LUMILANG_RECORDS
+{
+    const arb_t *best = NULL;
+    int64_t best_d2 = 0;
+    for (int index = 0; index < count; index++) {
+        const arb_t *candidate = &candidates[index];
+        if (candidate->exact != exact || (drag >= 0 && candidate->drag != (drag == 1))) continue;
+        if (except && (candidate->ref == except || world->above(candidate->ref, except))) continue;
+        if (arb_holds_one(candidates, count, world, candidate, exact, drag)) continue;
+        int64_t d2 = zone_d2(world->box(candidate->ref), x, y);
+        if (!best || d2 <= best_d2) {
+            best = candidate;
+            best_d2 = d2;
+        }
+    }
+    return best;
+}
+
+/* The objects' candidates of this press, arbitrated. */
+/* @cost O(cands x cands x depth) per press; as arb_pick */
+static const arb_t *zone_pick(bool exact, int drag, lv_obj_t *except)
+{
+    return arb_pick(s_arb.c, s_arb.n, &ZONE_OBJECTS, s_arb.p.x, s_arb.p.y, exact, drag, except);
+}
+#else
 {
     const arb_t *best = NULL;
     int64_t best_d2 = 0;
@@ -286,6 +366,7 @@ static const arb_t *zone_pick(bool exact, int drag, lv_obj_t *except)
     }
     return best;
 }
+#endif
 
 /* @cost O(losers) per deleted node; losers <= ARB_MAX */
 static void zone_gone_cb(lv_event_t *e)
@@ -382,9 +463,15 @@ static void zone_gather(lv_point_t p)
 static void zone_own(const arb_t *own)
 {
     for (int i = 0; i < s_arb.n; i++)
+#if LUMILANG_RECORDS
+        if (s_arb.c[i].exact && s_arb.c[i].ref != own->ref && !zone_above(s_arb.c[i].ref, own->ref)) zone_suppress(arb_obj(&s_arb.c[i]));   /* a container's drag hears its child by bubbling */
+    const arb_t *under = own->drag ? NULL : zone_pick(true, 1, arb_obj(own));
+    if (under) zone_handover_arm(arb_obj(own), arb_obj(under));
+#else
         if (s_arb.c[i].exact && s_arb.c[i].o != own->o && !zone_is_above(s_arb.c[i].o, own->o)) zone_suppress(s_arb.c[i].o);   /* a container's drag hears its child by bubbling */
     const arb_t *under = own->drag ? NULL : zone_pick(true, 1, own->o);
     if (under) zone_handover_arm(own->o, under->o);
+#endif
 }
 
 /* A press held only by o's grab pad: a polygon's pad takes it where it is, a box's moves it into the box. @req UI-88 */
@@ -414,7 +501,11 @@ static lv_point_t zone_shift(lv_point_t p)
     for (int i = 0; i < s_arb.n; i++) if (s_arb.c[i].exact) top = i;
     const arb_t *own = top >= 0 ? zone_pick(true, s_arb.c[top].drag, NULL) : zone_pick(false, -1, NULL);
     if (!own) return none;
+#if LUMILANG_RECORDS
+    if (top < 0) return zone_pad_win(arb_obj(own), p);
+#else
     if (top < 0) return zone_pad_win(own->o, p);
+#endif
     zone_own(own);
     return none;
 }

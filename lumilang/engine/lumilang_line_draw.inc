@@ -9,8 +9,29 @@
  * `*rect_ptr`/`*out_area`: the PARENT's own absolute area, not assumed
  * equal to this line's box. Split out of line_draw_cb() (CCN gate). @req
  * UI-48 */
+#if LUMILANG_RECORDS
+static int32_t line_parent_clip(lv_obj_t *parent, lv_area_t *out_area, const lv_area_t **rect_ptr)
+#else
 static int32_t line_fill_clip_of(lv_obj_t *line_obj, lv_area_t *out_area,
                                  const lv_area_t **rect_ptr)
+#endif
+#if LUMILANG_RECORDS
+{
+    *rect_ptr = NULL;
+    if (!parent || !lv_obj_has_flag(parent, LV_OBJ_FLAG_USER_3)) return 0;
+    int32_t r = lv_obj_get_style_radius(parent, LV_PART_MAIN);
+    if (r > 0) {
+        lv_obj_get_coords(parent, out_area);
+        *rect_ptr = out_area;
+    }
+    return r;
+}
+
+static int32_t line_fill_clip_of(lv_obj_t *line_obj, lv_area_t *out_area, const lv_area_t **rect_ptr)
+{
+    return line_parent_clip(lv_obj_get_parent(line_obj), out_area, rect_ptr);
+}
+#else
 {
     *rect_ptr = NULL;
     lv_obj_t *parent = lv_obj_get_parent(line_obj);
@@ -22,6 +43,7 @@ static int32_t line_fill_clip_of(lv_obj_t *line_obj, lv_area_t *out_area,
     }
     return r;
 }
+#endif
 
 /* lvmock has no layer buffer: it records a stroke as the line LVGL would draw. */
 /* @cost O(rows x w) per segment; rows <= 40 per band, w <= 800 px */
@@ -120,6 +142,32 @@ static int32_t line_ext_draw(const line_draw_t *line)
 }
 
 /* @cost O(pts x rows x w) per draw; as line_draw_segments */
+#if LUMILANG_RECORDS
+static void line_draw_in(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area, lv_opa_t opacity, int32_t clip_r,
+                         const lv_area_t *clip_rect)
+{
+    /* Not on SIZE_CHANGED, which LVGL may send more than once while a layout settles. */
+    line_settle(ld);
+    if (ld->n < 2 || !line_in_pass(ld, layer, area) || opacity <= LV_OPA_MIN) return;
+    uint8_t step = ld->paired ? 2 : 1;
+    lv_color_t track = line_track_color(ld);
+    /* Shared by the fill AND the stroke below (@req UI-48) - a segment
+     * whose own stroke would otherwise run straight to the box's own SHARP
+     * corner, past the fill's rounded edge, needs the identical clip. Built
+     * ONCE here, not once per fill/stroke-segment call - line_fill_clip_build()
+     * itself is a no-op (NULL) unless the parent box has an active `clip`. */
+    rast_clip_t clip_storage;
+    rast_clip_t *clip = line_fill_clip_build(&clip_storage, clip_r, clip_rect);
+    /* Fill first, so the stroke draws on top of it. */
+    if (ld->closed) line_fill(ld, layer, area, clip, opacity, 0);
+    if (ld->stroke) line_draw_segments(ld, layer, area, track, opacity, step, clip);
+    line_flow_draw(ld, layer, area, opacity);
+    line_fill_clip_free(clip);
+    rast_release();
+}
+
+/* @cost O(pts x rows x w) per draw; as line_draw_in */
+#endif
 static void line_draw_cb(lv_event_t *e)
 {
     line_draw_t *ld = lv_event_get_user_data(e);
@@ -128,13 +176,21 @@ static void line_draw_cb(lv_event_t *e)
         lv_event_set_ext_draw_size(e, line_ext_draw(ld));
         return;
     }
+#if !LUMILANG_RECORDS
     /* Not on SIZE_CHANGED, which LVGL may send more than once while a layout settles. */
     line_settle(ld);
     if (ld->n < 2) return;
+#endif
     lv_layer_t *layer = lv_event_get_layer(e);
+#if LUMILANG_RECORDS
+    lv_area_t area, clip_area;
+    const lv_area_t *clip_rect;
+#else
     /* ld->pt[] is local to the box; a stroke is drawn in the layer's coordinates, so the box's position is added. */
     lv_area_t area;
+#endif
     lv_obj_get_coords(lv_event_get_target_obj(e), &area);
+#if !LUMILANG_RECORDS
     /* `points` (and `needle`, always exactly 2) is a connected polyline -
      * i to i+1, every i. `ticks` (ld->paired) is n/2 disjoint segments -
      * 0-1, 2-3, ... - so consecutive marks are never joined into a zigzag.
@@ -152,7 +208,11 @@ static void line_draw_cb(lv_event_t *e)
      * itself is a no-op (NULL) unless the parent box has an active `clip`. */
     lv_area_t clip_area;
     const lv_area_t *clip_rect;
+#endif
     int32_t clip_r = line_fill_clip_of(lv_event_get_target_obj(e), &clip_area, &clip_rect);
+#if LUMILANG_RECORDS
+    line_draw_in(ld, layer, &area, layer->opa, clip_r, clip_rect);
+#else
     rast_clip_t clip_storage;
     rast_clip_t *clip = line_fill_clip_build(&clip_storage, clip_r, clip_rect);
     /* Fill first, so the stroke draws on top of it. */
@@ -161,6 +221,7 @@ static void line_draw_cb(lv_event_t *e)
     line_flow_draw(ld, layer, &area, opacity);
     line_fill_clip_free(clip);
     rast_release();
+#endif
 }
 
 /* A line's draw state is its draw callback's user_data: the object's own user
@@ -189,6 +250,21 @@ static void apply_line_style_ld(ctx_t *c, line_draw_t *ld, lumiv_t st, lumiv_t w
 }
 
 /* @cost O(1) per call; bounded: a node's keys */
+#if LUMILANG_RECORDS
+/* Every class of `node` laid over `line` in apply_styles()' order, the classes resolved anew so a picked class reads
+ * the state: stroke colour and width, a polygon's fill. */
+/* @cost O(classes) per call; classes <= 8 (LUMILANG_NODE_CLASSES), as apply_line_style_ld */
+static void line_style_classes(ctx_t *c, line_draw_t *line, lumiv_t node)
+{
+    c->cls_valid = false;
+    resolve_node_classes(c, node);
+    for (int class_index = 0; class_index < c->n_cls; class_index++) {
+        lumiv_t style = cls_node(c, class_index);
+        apply_line_style_ld(c, line, style, lumiv_get(style, LUMIK_WHEN));
+    }
+}
+
+#endif
 static void apply_line_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
 {
     line_draw_t *ld = line_draw_of(o);
