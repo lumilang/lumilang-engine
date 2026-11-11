@@ -53,6 +53,9 @@ typedef struct line_ext_s {
             lv_obj_t *r_obj[2];
             int32_t r_gap;
             struct line_draw_s *r_next;   /* the screen's routed lines, by id */
+#if LUMILANG_RECORDS
+            const char *r_own;            /* a line with no object (a record's): its own id, as the names arena keeps it */
+#endif
         };
         struct {   /* `trend` */
             uint8_t trend_count, trend_shift;   /* trend_min and trend_max in steps of 2^-trend_shift: the range is the trend node's, not the binding's */
