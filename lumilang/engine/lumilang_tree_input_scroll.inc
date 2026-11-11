@@ -333,6 +333,7 @@ static void tree_draw_scrollbar_down(lv_layer_t *layer, const tree_node_t *r)
 
 /* The lane a scroller's bar runs in (tree_draw_scrollbar(), tree_draw_scrollbar_down()) repaints: its content's length
  * moved, as lv_obj_scrollbar_invalidate() repaints an object's; one that scrolls both ways repaints whole. */
+/* @cost O(areas x areas) per call; as tree_inv */
 static void tree_bar_invalidate(const tree_node_t *r)
 {
     lv_area_t lane;
@@ -350,6 +351,7 @@ static int32_t tree_placeholder_over(const tree_node_t *r) { return 2 * (s_box.c
 /* kinds: a placeholder's two scrollbars, lv_obj_get_scrollbar_area()'s for an object at rest that scrolls both ways:
  * the default theme's pad 7 and width 5 in its own colour (box_look_made() keeps it), each bar's track kept clear of
  * the other bar. */
+/* @cost O(depth x tracks) per draw; as tlook_fade */
 static void tree_draw_placeholder_bars(lv_layer_t *layer, const tree_node_t *r)
 {
     int32_t over = tree_placeholder_over(r);

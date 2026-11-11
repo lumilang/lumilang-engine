@@ -170,6 +170,23 @@ static bool tree_children(ctx_t *c, uint16_t at, lumiv_t node)
     return true;
 }
 
+/* The kind of the record `node` becomes under record `parent`, by its type (tree_kind()). A type no kind answers to at
+ * all is build_placeholder()'s card: a spacer, *marks TREE_PLACEHOLDER; under a grid it is refused by name, its object
+ * taking no cell there (LVGL puts every one in the first). -1: the records do not draw it. */
+/* @cost O(kinds + rows + reasons x len) per node; as tree_kind, node_kind_known and tree_reason_once */
+static int tree_add_kind(ctx_t *c, lumiv_t node, uint16_t parent, uint8_t *marks)
+{
+    lumiv_t type = P(c, node, LUMIK_TYPE);
+    int kind = lumiv_is_str(type) ? tree_kind(lumiv_vocab(type)) : -1;
+    if (kind >= 0 || !lumiv_is_str(type) || node_kind_known(lumiv_vocab(type))) return kind;
+    if (parent != TREE_NONE && tree_grid(&s_tree.n[parent])) {
+        tree_reason_once("kind", "placeholder@grid");
+        return -1;
+    }
+    *marks = TREE_PLACEHOLDER;
+    return TK_SPACER;
+}
+
 /* One record and, depth first, its children's. A node hidden as the build comes to it (never the root) keeps its
  * record unread (TREE_UNBUILT) until it first shows (tree_show), as the object path builds a hidden node at its first
  * show (build_hidden()); the build reads its subtree once in a trial, which the caller closes (tree_trial_close), so
@@ -179,14 +196,8 @@ static bool tree_children(ctx_t *c, uint16_t at, lumiv_t node)
 static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
 {
     node = tree_instance(c, node);   /* kinds: an instance is its definition's root, in its scope */
-    lumiv_t tv = P(c, node, LUMIK_TYPE);
-    int kind = lumiv_is_str(tv) ? tree_kind(lumiv_vocab(tv)) : -1;
-    bool placeholder = kind < 0 && lumiv_is_str(tv) && !node_kind_known(lumiv_vocab(tv));   /* kinds: a type no kind answers to is build_placeholder()'s card */
-    if (placeholder && parent != TREE_NONE && tree_grid(&s_tree.n[parent])) {
-        tree_reason_once("kind", "placeholder@grid");   /* its object takes no cell: LVGL puts every one in the first */
-        return -1;
-    }
-    if (placeholder) kind = TK_SPACER;
+    uint8_t marks = 0;
+    int kind = tree_add_kind(c, node, parent, &marks);
     if (kind < 0) return -1;
     if (s_tree.count >= TREE_MAX) {
         tree_refused("records");
@@ -205,7 +216,7 @@ static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
     r->first = r->next = TREE_NONE;
     r->kind = (uint8_t) kind;
     r->value = -1;
-    if (placeholder) r->press_kind = TREE_PLACEHOLDER;
+    r->press_kind = marks;
     scope_read_in(c, node.s);
     c->cls_valid = false;
     if (!tree_hidden(c, r, node) || parent == TREE_NONE || s_tree_trial)
