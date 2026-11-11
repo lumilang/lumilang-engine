@@ -360,8 +360,8 @@ static int32_t tree_tracks_span(const int32_t *size, int first, int span, int32_
 static int32_t tree_track_start(const int32_t *size, int index, int32_t gap) { return tree_tracks_span(size, 0, index, gap) + (index ? gap : 0); }
 
 /* tree_measure() measures its content and the content its children by it: they reach it by this pointer, set below it. */
-typedef int32_t (*tree_measure_fn)(uint16_t at, bool horizontal, int32_t room);
-static const tree_measure_fn s_tree_measure;
+typedef int32_t (*tree_measure_function)(uint16_t at, bool horizontal, int32_t room);
+static const tree_measure_function s_tree_measure;
 
 /* A grid's rows: every shown child given its cell in turn by grid_place(), as the objects' build gives it; content
  * rows as high as their tallest child, FR rows sharing `room`. With `room` < 0 the grid is being measured: content
@@ -539,7 +539,7 @@ static int32_t tree_measure(uint16_t at, bool horizontal, int32_t room)
     return tree_floored(r, horizontal) ? LV_MAX(px, tree_content(at, horizontal)) : px;
 }
 
-static const tree_measure_fn s_tree_measure = tree_measure;
+static const tree_measure_function s_tree_measure = tree_measure;
 
 /* A container's content box, measured once per layout. */
 typedef struct {
