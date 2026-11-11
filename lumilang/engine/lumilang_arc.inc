@@ -231,7 +231,11 @@ static void arc_value_put(lv_obj_t *object, int32_t value)
     arc_shape_t *arc = arc_of(object);
     int32_t was_from, was_to;
     arc_sweep_of(arc, &was_from, &was_to);
+#if LUMILANG_RECORDS
+    arc->value = LV_CLAMP(LV_MIN(arc->min, arc->max), value, LV_MAX(arc->min, arc->max));   /* a range given high to low holds too */
+#else
     arc->value = LV_CLAMP(arc->min, value, arc->max);
+#endif
     arc_repaint(object, was_from, was_to);
 }
 
@@ -347,22 +351,36 @@ static bool arc_is(const lv_obj_t *object) { return native_is(object, &lumilang_
 static lv_obj_t *arc_create(lv_obj_t *parent) { return native_create(&lumilang_arc_kind, parent); }
 
 /* The track, `start` to `end`; 0 to 360 is the whole ring. */
+#if LUMILANG_RECORDS
+static void arc_shape_track(arc_shape_t *arc, int32_t start, int32_t end)
+#else
 static void arc_track_set(lv_obj_t *object, int32_t start, int32_t end)
+#endif
 {
     arc_shape_t *arc = arc_of(object);
     arc->start = (int16_t) arc_angle_norm(start);
     arc->end = (int16_t) arc_angle_norm(end);
+#if !LUMILANG_RECORDS
     lv_obj_invalidate(object);
+#endif
 }
 
+#if LUMILANG_RECORDS
+static void arc_shape_rotation(arc_shape_t *arc, int32_t rotation)
+#else
 static void arc_rotation_set(lv_obj_t *object, int32_t rotation)
+#endif
 {
     arc_of(object)->rotation = (int16_t) (((rotation % 360) + 360) % 360);
     lv_obj_invalidate(object);
 }
 
 /* As lv_arc_set_mode(): the value is set again, so an unset one takes the low end. */
+#if LUMILANG_RECORDS
+static void arc_shape_mode(arc_shape_t *arc, int mode)
+#else
 static void arc_mode_set(lv_obj_t *object, int mode)
+#endif
 {
     arc_shape_t *arc = arc_of(object);
     arc->mode = (uint8_t) mode;
@@ -387,7 +405,40 @@ static void arc_knob_set(lv_obj_t *object, bool shown)
 
 /* ONE SWEEP, not two independent ends: `from` == `to` is the whole ring, a 0..360 track turned to where the document
  * said it starts. The other end is read back off the arc, so one class can state `from` and a later one `to`. @req UI-26 */
+#if LUMILANG_RECORDS
+static void apply_arc_sweep(ctx_t *c, arc_shape_t *arc, lumiv_t st, lumiv_t when)
+#else
 static void apply_arc_sweep(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
+#endif
+#if LUMILANG_RECORDS
+{
+    lumiv_t from = patched_in(c, st, when, LUMIK_FROM);
+    lumiv_t to   = patched_in(c, st, when, LUMIK_TO);
+    if (!lumiv_ok(from) && !lumiv_ok(to)) return;
+    int start = lumiv_is_num(from) ? lumiv_int(from, 0) : (int) arc->start;
+    int end   = lumiv_is_num(to)   ? lumiv_int(to, 0)   : (int) arc->end;
+    if (start == end) {
+        arc_shape_track(arc, 0, 360);
+        arc_shape_rotation(arc, start);
+    } else {
+        arc_shape_track(arc, start, end);
+    }
+}
+
+/* One class's arc keys onto the ring: its stroke width, its knob, its sweep and its mode. arc-color and track-color are
+ * apply_paint_in()'s, which states share; a record reads them off its classes (lumilang_tree_shapes.inc). */
+static void apply_arc_style_in(ctx_t *c, arc_shape_t *arc, lumiv_t st, lumiv_t when)
+{
+    lumiv_t v;
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_WIDTH))) arc->width = (int16_t) LV_CLAMP(0, length_of(c, v, LUMIK_ARC_WIDTH, "style", 0), INT16_MAX);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_KNOB))) arc->knob = lumiv_is_true(v);
+    apply_arc_sweep(c, arc, st, when);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_MODE))) {
+        int m = lumiv_vocab(v);
+        arc_shape_mode(arc, m == LUMIVV_REVERSE ? ARC_REVERSE : m == LUMIVV_SYMMETRICAL ? ARC_SYMMETRICAL : ARC_NORMAL);
+    }
+}
+#else
 {
     lumiv_t from = patched_in(c, st, when, LUMIK_FROM);
     lumiv_t to   = patched_in(c, st, when, LUMIK_TO);
@@ -401,11 +452,18 @@ static void apply_arc_sweep(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
         arc_track_set(o, start, end);
     }
 }
+#endif
 
 /* GUARDED ON THE KIND: apply_styles() runs the same class over the label an `arc` carrying `text` centres. @req UI-26 */
 static void apply_arc_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
 {
     if (!arc_is(o)) return;
+#if LUMILANG_RECORDS
+    arc_shape_t *arc = arc_of(o);
+    apply_arc_style_in(c, arc, st, when);   /* lumilang/test_lumilang.py follows the paint path by this call's shape */
+    lv_obj_refresh_ext_draw_size(o);   /* the width may have moved */
+    lv_obj_invalidate(o);
+#else
     lumiv_t v;
     /* arc-color/track-color: apply_paint_in(), which states share. */
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_WIDTH))) arc_width_set(o, length_of(c, v, LUMIK_ARC_WIDTH, "style", 0));
@@ -415,6 +473,7 @@ static void apply_arc_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
         int m = lumiv_vocab(v);
         arc_mode_set(o, m == LUMIVV_REVERSE ? ARC_REVERSE : m == LUMIVV_SYMMETRICAL ? ARC_SYMMETRICAL : ARC_NORMAL);
     }
+#endif
 }
 
 /* An arc's min and the span its value wraps over, read at both ends of an animation. */

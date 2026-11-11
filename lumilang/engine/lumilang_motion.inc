@@ -147,12 +147,16 @@ static void anim_apply(lumip_entry_t *e, int32_t v)
         break;
     case LUMIP_VALUE_LINE_NEEDLE: {
         line_draw_t *ld = entry_line(e);
+#if LUMILANG_RECORDS
+        if (ld) line_needle_set(ld, out);
+#else
         if (!ld || !ld->has_needle) return;
         ld->x->cur_value = out;
         line_layout(ld);
         line_needle_point(ld->lay_w, ld->lay_h, ld->x->n_min, ld->x->n_max, ld->x->n_from,
                           ld->x->n_to, ld->x->n_length, out, &ld->pt[0], &ld->pt[1]);
         lv_obj_invalidate(ld->self);
+#endif
         break;
     }
     default:

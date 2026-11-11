@@ -49,6 +49,9 @@
 #include "fb_format.h"
 #include "dither.h"
 #include "cost_probe.h"
+#if LUMILANG_RECORDS
+#include "fps_overlay.h"
+#endif
 
 /* ------------------------------------------------------------- display -- */
 /* host_render.c's flush, through the same fb_format.h, in the board's colour format (--color). */
@@ -76,6 +79,22 @@ static void pointer_open(void);
 static void *s_buf, *s_buf2;
 static bool s_partial;      /* --partial: the board's two 40-line bands (panel_display.c DRAW_BUFFER_LINES), not one full buffer */
 static int s_band = 40;     /* --band LINES: partial, with bands this tall */
+#if LUMILANG_RECORDS
+static bool s_fps;          /* --fps: the panel's FPS overlay setting; on this branch it draws nothing */
+static bool s_direct;       /* --direct: one whole-frame buffer drawn into in place and flushed area by area, the QEMU bench board's mode */
+
+/* A direct display's flush: the area's rows lie in the whole frame at `px`. */
+static void flush_direct_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px)
+{
+    uint32_t stride = lv_draw_buf_width_to_stride((uint32_t) s_w, s_cf);
+    px += (size_t) area->y1 * stride + (size_t) area->x1 * lv_color_format_get_size(lv_display_get_color_format(disp));
+    for (int32_t y = area->y1; y <= area->y2; y++, px += stride) {
+        lv_area_t row = { area->x1, y, area->x2, y };
+        fb_flush(s_cf, &row, px, s_rgb, s_w, 3);
+    }
+    lv_display_flush_ready(disp);
+}
+#endif
 
 /* A fresh display of this size, every render: a render harness is asked for
  * many different documents in one server process and a document that
@@ -95,6 +114,9 @@ static void display_open(int w, int h, int dpi, const char *shape)
     s_buf = malloc(bytes);
     s_buf2 = s_partial ? malloc(bytes) : NULL;
 
+#if LUMILANG_RECORDS
+    if (s_disp) fps_overlay_set_enabled(false);   /* its chart and its count are the old display's */
+#endif
     if (s_disp) lv_display_delete(s_disp);
     lv_theme_default_deinit();   /* else lv_display_create() keeps the last display's theme paddings */
     s_disp = lv_display_create(w, h);
@@ -102,12 +124,21 @@ static void display_open(int w, int h, int dpi, const char *shape)
     lv_display_set_flush_cb(s_disp, flush_cb);
     lv_display_set_buffers(s_disp, s_buf, s_buf2, (uint32_t) bytes,
                            s_partial ? LV_DISPLAY_RENDER_MODE_PARTIAL : LV_DISPLAY_RENDER_MODE_FULL);
+#if LUMILANG_RECORDS
+    if (s_direct && !s_partial && s_cf != LV_COLOR_FORMAT_I1) {   /* a 1-bit frame is whole bytes across: not flushed by rows here */
+        lv_display_set_flush_cb(s_disp, flush_direct_cb);
+        lv_display_set_buffers(s_disp, s_buf, NULL, (uint32_t) bytes, LV_DISPLAY_RENDER_MODE_DIRECT);
+    }
+#endif
     lv_display_set_default(s_disp);
     lumilang_icons_set(&icons_compiled);
     lumilang_set_dpi(dpi);
     lumilang_set_shape(shape ? shape : "rect");
     lumilang_set_scale(1.0f);
     pointer_open();   /* before the load: LumiLang wraps the one pointer for grab areas, as a board's */
+#if LUMILANG_RECORDS
+    if (s_fps) fps_overlay_set_enabled(true);
+#endif
 }
 
 /* ------------------------------------------------------ runtime images -- */
@@ -380,6 +411,14 @@ static bool s_builds;   /* --builds: say on stderr how many times the screen was
 size_t lumilang_looks_debug(int *nodes, int *moving, uint32_t *frames, uint32_t *visits, int *carried);
 static bool s_looks;    /* --looks: the looks' heap and frame work on stderr */
 static bool s_counters; /* --counters: @@COUNTERS, cost_probe.h's render cost, on stderr */
+#if LUMILANG_RECORDS
+void lumilang_tree_mode_debug(int mode);
+void lumilang_tree_report_debug(FILE *out);
+bool lumilang_tree_find_debug(const char *id, size_t len, lv_area_t *box);   /* POC: lumilang_tree_dump.inc */
+bool lumilang_tree_press_debug(const char *id, size_t len, bool down);   /* POC: a record held or let go as --press holds an object */
+static char *s_first_doc;   /* --first DOCUMENT: POC, loaded and drawn on the display before --doc replaces it */
+static bool s_tree_report;   /* --tree MODE: POC, what picks records (0 objects, 1 id, 2 whole, 3 islands), and @@TREE on stderr */
+#endif
 static bool s_events;   /* --events: @@EVENT, what the document reports, on stderr */
 
 /* @@EVENT <kind> <verb> <from> <value>: a tap's verb, or a change's number in the document's own unit. */
@@ -460,14 +499,32 @@ static void press_nodes(lv_obj_t *o, bool down)
     for (uint32_t i = 0; i < n; i++) press_nodes(lv_obj_get_child(o, i), down);
 }
 
+#if LUMILANG_RECORDS
+/* POC: the records the list names, each held or let go as press_nodes() holds an object. */
+static void press_records(bool down)
+{
+    for (const char *cursor = s_press_ids; cursor; cursor = strchr(cursor, ',')) {
+        if (*cursor == ',') cursor++;
+        size_t length = strcspn(cursor, ",");
+        if (length) lumilang_tree_press_debug(cursor, length, down);
+    }
+}
+
+#endif
 /* Returns the clock where it leaves it. */
 static int64_t press_and_release(int64_t now)
 {
     if (!s_press_ids) return now;
     press_nodes(lv_screen_active(), true);
+#if LUMILANG_RECORDS
+    press_records(true);
+#endif
     if (s_release_ms < 0 || s_release_ms >= s_tick_ms) return now;
     now = pump_ms(now, s_release_ms);
     press_nodes(lv_screen_active(), false);
+#if LUMILANG_RECORDS
+    press_records(false);
+#endif
     return now;
 }
 
@@ -598,6 +655,12 @@ static bool touch_point(const struct touch *touch, lv_point_t *at)
     }
     lv_obj_t *node = find_id(lv_screen_active(), touch->id, touch->len);
     lv_area_t box;
+#if LUMILANG_RECORDS
+    if (!node && lumilang_tree_find_debug(touch->id, touch->len, &box)) {   /* POC: a record has no object to find */
+        *at = (lv_point_t) { (box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2 };
+        return true;
+    }
+#endif
     if (node) lv_obj_get_coords(node, &box);
     else if (!lumilang_text_run_find(lv_screen_active(), touch->id, touch->len, &box)) return false;   /* a text its parent draws (#3183) */
     *at = (lv_point_t) { (box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2 };
@@ -797,6 +860,21 @@ static void warn_unbindable_paint_keys(const char *json)
     }
 }
 
+#if LUMILANG_RECORDS
+/* POC: --first's document loaded and drawn on the display --doc is about to replace it on; the time it ends at. */
+static int64_t first_document(lumilang_report_t *report, int64_t now)
+{
+    if (!s_first_doc || lumilang_load(s_first_doc, s_state_json, report) != ESP_OK) return now;
+    return pump_ms(now, 200);
+}
+
+/* POC: --tree's @@TREE line. */
+static void tree_report(void)
+{
+    if (s_tree_report) lumilang_tree_report_debug(stderr);
+}
+
+#endif
 static bool render_document(const char *doc_json, int w, int h, int dpi,
                             const char *shape, const char *display,
                             const char *assets_dir, const char *out_path,
@@ -817,6 +895,9 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
     int64_t now = 0;
     if (s_events) lumilang_on_event(event_print);
     counters_start();
+#if LUMILANG_RECORDS
+    now = first_document(&rep, now);
+#endif
     esp_err_t result = load_document(doc_json, &rep, &now);
     if (result != ESP_OK) {
         fprintf(stderr, "render_harness: lumilang_load: %s\n", esp_err_to_name(result));
@@ -834,6 +915,9 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
     pump_ms(touch_all(press_and_release(now)), s_tick_ms);
     lv_refr_now(s_disp);
     if (s_builds) fprintf(stderr, "@@BUILDS %d\n", lumilang_builds_debug());
+#if LUMILANG_RECORDS
+    tree_report();
+#endif
     if (s_split) split_report();
     if (s_looks) looks_report(frames0, visits0);
     counters_report(rep.nodes);
@@ -860,6 +944,39 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
 
 static void usage(void)
 {
+#if LUMILANG_RECORDS
+    fprintf(stderr,
+        "usage: render_harness --doc FILE|- --size WxH --out FILE.png\n"
+        "                      [--dpi N] [--shape rect|round]\n"
+        "                      [--display colour|grey|mono|palette]\n"
+        "                      [--color rgb565|i1|l8]  (the board's colour format, rgb565)\n"
+        "                      [--theme DIRECTION-MODE]  (lumen-dark; the compiled default when unstated)\n"
+        "                      [--theme-display colour|grey|mono|palette]  (the theme's display class: mono is an e-paper's)\n"
+        "                      [--assets DIR] [--tick MS] [--state FILE]\n"
+        "                      [--step-ms MS]  (a --state array's steps MS apart)\n"
+        "                      [--press ID[,ID...]]  (held down from the first frame)\n"
+        "                      [--builds]  (@@BUILDS n on stderr: screen builds, a patch is none)\n"
+        "                      [--looks]  (@@LOOKS on stderr: the looks' heap, nodes, and the frames' visits)\n"
+        "                      [--counters]  (@@COUNTERS on stderr: pixels, pool and engine counts, and @@PIXEL_METER: pixels rasterised by kind, MEA-8)\n"
+        "                      [--scale-text]  (@@SCALE on stderr: the numbers each scale writes)\n"
+        "                      [--events]  (@@EVENT on stderr: what the document reports, a change with its number)\n"
+        "                      [--epoch MS]  (the ms tick starts at MS: 4294966296 is 1 s short of its wrap)\n"
+        "                      [--partial]  (the board's two 40-line bands, RENDER_MODE_PARTIAL)\n"
+        "                      [--band LINES]  (--partial with bands LINES tall)\n"
+        "                      [--direct]  (one whole-frame buffer, RENDER_MODE_DIRECT, flushed area by area)\n"
+        "                      [--fps]  (the panel's FPS chart on the system layer)\n"
+        "                      [--release MS]  (the pressed ids let go at MS)\n"
+        "                      [--tap ID@MS[,...]] [--hold ID@MS[,...]]  (a click / long press at MS; ID or X:Y in px)\n"
+        "                      [--down ID@MS]  (a finger down at MS and kept there: a live press after the build)\n"
+        "                      [--up ID@MS]  (the finger lifted off that node at MS: a press of a given length)\n"
+        "                      [--key ROLE@MS[,...]]  (a keypad key at MS: next prev jump_next jump_prev act back home up down left right)\n"
+        "                      [--dump FILE.json]  (the laid-out tree, flat, parent-linked)\n"
+        "                      [--split [--lazy] [--budget BYTES]]  (--doc is a split bundle: lumilazy.h)\n"
+        "                      [--verdict]  (@@VERDICT {...} on stderr: the load's result, report and guard counts)\n"
+        "                      [--pool BYTES]  (an LVGL pool of BYTES, as a board with that pool has, e.g. 32768)\n"
+        "       render_harness --serve PORT [--assets DIR]\n"
+        "       render_harness --probe FILE [--size WxH]  (one document a line; @@PROBE hashes, ignored_props, reads)\n");
+#else
     fprintf(stderr,
         "usage: render_harness --doc FILE|- --size WxH --out FILE.png\n"
         "                      [--dpi N] [--shape rect|round]\n"
@@ -889,6 +1006,7 @@ static void usage(void)
         "                      [--pool BYTES]  (an LVGL pool of BYTES, as a board with that pool has, e.g. 32768)\n"
         "       render_harness --serve PORT [--assets DIR]\n"
         "       render_harness --probe FILE [--size WxH]  (one document a line; @@PROBE hashes, ignored_props, reads)\n");
+#endif
 }
 
 /* --dump's own write, kept out of run_cli() so a failure there (a bad path,
@@ -1364,6 +1482,10 @@ static int parse_arg_probe(const char *a, int i, int argc, char **argv, struct c
 
 static int parse_arg_color(const char *a, int i, int argc, char **argv)
 {
+#if LUMILANG_RECORDS
+    if (!strcmp(a, "--fps"))    { s_fps = true; return i; }
+    if (!strcmp(a, "--direct")) { s_direct = true; return i; }
+#endif
     if (strcmp(a, "--color") || i + 1 >= argc) return -1;
     if (fb_format_from(argv[i + 1], &s_cf)) return i + 1;
     fprintf(stderr, "--color is rgb565, i1 or l8, not %s\n", argv[i + 1]);
@@ -1373,6 +1495,7 @@ static int parse_arg_color(const char *a, int i, int argc, char **argv)
 /* --theme DIRECTION-MODE: set after main()'s unsets; hearth plus that direction's theme message draws the same.
  * --theme-display CLASS derives the palette for that display class, as the e-paper board's own boot does. */
 static int parse_arg_theme(const char *a, int i, int argc, char **argv)
+#if LUMILANG_RECORDS
 {
     if (i + 1 >= argc) return -1;
     if (!strcmp(a, "--theme")) setenv("LUMILANG_THEME", argv[i + 1], 1);
@@ -1380,6 +1503,29 @@ static int parse_arg_theme(const char *a, int i, int argc, char **argv)
     else return -1;
     return i + 1;
 }
+
+/* POC: --first DOCUMENT and --tree MODE. */
+static int parse_arg_tree(const char *a, int i, int argc, char **argv)
+{
+    if (i + 1 >= argc) return -1;
+    if (!strcmp(a, "--first")) {
+        FILE *file = fopen(argv[i + 1], "rb");
+        s_first_doc = file ? slurp_file(file) : NULL;
+    } else if (!strcmp(a, "--tree")) {
+        s_tree_report = true;
+        lumilang_tree_mode_debug(atoi(argv[i + 1]));
+    } else return -1;
+    return i + 1;
+}
+#else
+{
+    if (i + 1 >= argc) return -1;
+    if (!strcmp(a, "--theme")) setenv("LUMILANG_THEME", argv[i + 1], 1);
+    else if (!strcmp(a, "--theme-display")) setenv("LUMILANG_THEME_DISPLAY", argv[i + 1], 1);
+    else return -1;
+    return i + 1;
+}
+#endif
 
 /* @req UI-66 */
 static int parse_arg_touch(const char *a, int i, int argc, char **argv)
@@ -1402,7 +1548,11 @@ static int parse_arg_touch(const char *a, int i, int argc, char **argv)
             return i + 1;
         }
     }
+#if LUMILANG_RECORDS
+    return parse_arg_tree(a, i, argc, argv);   /* POC */
+#else
     return -1;
+#endif
 }
 
 /* @req MEA-4 */

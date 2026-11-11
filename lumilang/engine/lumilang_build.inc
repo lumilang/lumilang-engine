@@ -261,11 +261,35 @@ static __attribute__((noinline)) void build_repeat(ctx_t *c, lv_obj_t *o, lumiv_
     }
 }
 
+#if LUMILANG_RECORDS
+/* The children of repeat `rep`'s copy number `index` (lumis_copy()), read in that copy's scope; none past the last copy,
+ * and for a repeat that is not one of instances. */
+/* @cost O(scopes) per call; scopes <= 2047 (lumis_copy searches linearly) */
+static lumiv_t repeat_copy_children(const ctx_t *c, lumiv_t rep, int32_t index)
+{
+    uint16_t copy = lumis_copy(c->scopes, rep.h, LUMIS_INDEX(rep.s), index);
+    if (!copy) return lumiv_none();
+    lumiv_t kids = lumiv_get_out(rep, LUMIK_CHILDREN);
+    kids.s = (uint16_t) (copy | (rep.s & LUMIS_BARE));
+    return kids;
+}
+
+#endif
 /* A repeat of instances, built as the copies it unrolls into, each in its
  * own scope; false when `rep` is not one. @req UI-58 */
 /* @cost O(copies x scopes) per build; copies = a repeat's instances, scopes <= 2047 (lumis_copy searches linearly) */
 static __attribute__((noinline)) bool build_copies(ctx_t *c, lv_obj_t *o, lumiv_t rep, flow_t flow)
 {
+#if LUMILANG_RECORDS
+    lumiv_t kids = repeat_copy_children(c, rep, 0);
+    if (!lumiv_ok(kids)) return false;
+    for (int32_t i = 0; lumiv_ok(kids); kids = repeat_copy_children(c, rep, ++i)) {
+        LEVEL_FOREACH(k, kids) {
+            lv_obj_t *k_obj = build(c, o, k, flow);
+            if (flow == FLOW_CENTER && k_obj) lv_obj_center(k_obj);
+        }
+    }
+#else
     uint16_t at = LUMIS_INDEX(rep.s), copy = lumis_copy(c->scopes, rep.h, at, 0);
     if (!copy) return false;
     for (int32_t i = 0; copy; copy = lumis_copy(c->scopes, rep.h, at, ++i)) {
@@ -276,6 +300,7 @@ static __attribute__((noinline)) bool build_copies(ctx_t *c, lv_obj_t *o, lumiv_
             if (flow == FLOW_CENTER && k_obj) lv_obj_center(k_obj);
         }
     }
+#endif
     return true;
 }
 
@@ -889,7 +914,11 @@ static void build_line_rotate(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
     ld->turns = true;
     ld->rot = (float) rotate_value(c, rv, repeat_i_of(c), repeat_total_of(c), &reads);
     if (reads && c->shapes) shapes_track(c, rv, ld->rot);
+#if LUMILANG_RECORDS
+    else if (reads && o) lumip_add_scoped(c, o, rv, LUMIP_VALUE_LINE_ROTATE, ld->rot);   /* no object: a record's line, which its tree patches */
+#else
     else if (reads) lumip_add_scoped(c, o, rv, LUMIP_VALUE_LINE_ROTATE, ld->rot);
+#endif
 }
 
 /* A shape's vertices, kept as the document states them (src[]) until
@@ -940,7 +969,11 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
     ld->pt_expr_resize = (names & PT_NAMES_BOX) != 0;
     if (c->shapes) ld->pt_expr_tick = any_tick;
     else if (any_tick) line_pt_expr_run(ld);
+#if LUMILANG_RECORDS
+    else if ((names & PT_NAMES_STATE) && o) lumip_add(c, o, lumiv_none(), LUMIP_VALUE_LINE_POINTS, false);   /* no object: a record's line */
+#else
     else if (names & PT_NAMES_STATE) lumip_add(c, o, lumiv_none(), LUMIP_VALUE_LINE_POINTS, false);
+#endif
 }
 
 /* `needle`'s closed set (lumilang.schema.json), read once here at the value
@@ -963,7 +996,11 @@ static void build_line_needle_value(ctx_t *c, line_draw_t *ld, lumiv_t needle, l
     int32_t reading = bound_reading(bound(c, val), range, range.min);
     ld->x->cur_value = reading;
     ld->n = 2;
+#if LUMILANG_RECORDS
+    if (o && state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_NEEDLE, reading);   /* no object: a record's line */
+#else
     if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_NEEDLE, reading);
+#endif
 }
 
 /* @cost O(names) per node; as build_line_needle_value */
@@ -1051,7 +1088,11 @@ static void build_line_trend(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
     ld->x->trend_count = (uint8_t) count;
     for (int32_t index = 0; index < count; index++) ld->trend_val[index] = first_reading;
     ld->n = (uint8_t) count;
+#if LUMILANG_RECORDS
+    if (o && state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_TREND, first_reading);
+#else
     if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_TREND, first_reading);
+#endif
 }
 
 /* The side a route end names; `*length` drops the port only when it is one: `house.x` stays an id. */
@@ -1117,7 +1158,39 @@ static void build_line_route(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
 }
 
 /* @cost O(pts x (count x instr + xnames x names)) per line; as build_line_points */
+#if LUMILANG_RECORDS
+static void build_line_shape_in(ctx_t *c, lv_obj_t *o, lumiv_t node, bool closed, line_draw_t *ld)
+#else
 static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, bool closed)
+#endif
+#if LUMILANG_RECORDS
+{
+    if (closed || lumiv_ok(P(c, node, LUMIK_POINTS))) {
+        build_line_points(c, o, node, ld);
+        return;
+    }
+    if (lumiv_ok(P(c, node, LUMIK_ROTATE))) {
+        LUMILOG(W, 32, "line: 'rotate' turns 'points' only; not read here");
+        c->rep->ignored_props++;
+    }
+    if (lumiv_ok(P(c, node, LUMIK_NEEDLE))) build_line_needle(c, o, node, ld);
+    else if (lumiv_ok(P(c, node, LUMIK_TICKS))) build_line_ticks(c, node, ld);
+    else if (lumiv_ok(P(c, node, LUMIK_ROUTE))) build_line_route(c, o, node, ld);
+    else if (lumiv_ok(P(c, node, LUMIK_POC_TREND))) build_line_trend(c, o, node, ld);
+}
+
+/* @cost O(pts x (count x instr + xnames x names)) per line; as build_line_shape_in */
+static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, bool closed)
+{
+    line_draw_t *ld = line_draw_of(o);
+    if (!ld) {
+        LUMILOG(W, 31, "line: no draw state (out of memory at build); not drawn");
+        c->rep->ignored_props++;
+        return;
+    }
+    build_line_shape_in(c, o, node, closed, ld);
+}
+#else
 {
     line_draw_t *ld = line_draw_of(o);
     if (!ld) {
@@ -1138,6 +1211,7 @@ static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, bool closed)
     else if (lumiv_ok(P(c, node, LUMIK_ROUTE))) build_line_route(c, o, node, ld);
     else if (lumiv_ok(P(c, node, LUMIK_POC_TREND))) build_line_trend(c, o, node, ld);
 }
+#endif
 
 /* A stated `width`/`height` always wins; only an absent one gets this kind's own
  * fallback. Shared by every kind whose box would otherwise default to
@@ -1212,6 +1286,15 @@ static void label_reserve(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t txt, char
     if (width >= 0) lv_obj_set_style_min_width(o, width + label_chrome(o, true), LV_PART_MAIN);
 }
 
+#if LUMILANG_RECORDS
+/* A label's overflow: as written, else a wrap for more than one line and an ellipsis for one. */
+static int label_mode_of(lumiv_t overflow, int lines)
+{
+    int mode = lumiv_is_str(overflow) ? lumiv_vocab(overflow) : (lines > 1 ? (int) LUMIVV_WRAP : (int) LUMIVV_ELLIPSIS);
+    return mode == LUMIVV_CLIP || mode == LUMIVV_WRAP ? mode : LUMIVV_ELLIPSIS;
+}
+
+#endif
 /* @cost O(1) per node; bounded: a node's keys */
 static void build_label_text(ctx_t *context, lv_obj_t *label, lumiv_t node, lumiv_t text, const char *shown, bool patched)
 {
@@ -1225,10 +1308,15 @@ static void build_label_text(ctx_t *context, lv_obj_t *label, lumiv_t node, lumi
      * no line count: DOTS truncates to the height the object has, so a
      * max height of N lines is exactly "N lines, then dots". */
     lumiv_t overflow = P(context, node, LUMIK_TEXT_OVERFLOW), max_lines = P(context, node, LUMIK_MAX_LINES);
+#if LUMILANG_RECORDS
+    int lines = label_lines_of(max_lines), mode = label_mode_of(overflow, lines);
+    text_mode_set(label, mode);
+#else
     int lines = label_lines_of(max_lines);
     int mode = lumiv_is_str(overflow) ? lumiv_vocab(overflow)
              : (lines > 1 ? (int) LUMIVV_WRAP : (int) LUMIVV_ELLIPSIS);
     text_mode_set(label, mode == LUMIVV_CLIP || mode == LUMIVV_WRAP ? mode : LUMIVV_ELLIPSIS);
+#endif
     if (lines > 0 || mode != LUMIVV_WRAP) label_max_lines(label, lines > 0 ? lines : 1);
     lumiv_t text_alignment = P(context, node, LUMIK_TEXT_ALIGN);
     if (lumiv_is_str(text_alignment)) lv_obj_set_style_text_align(label, text_align_of(text_alignment), LV_PART_MAIN);
@@ -1908,7 +1996,11 @@ enum { NK_CONTAINER = 1, NK_HOSTS = 2, NK_VALUE = 4 };
 /* The one look every row, col, box, spacer and shapes group starts from: lv_theme_default's card with what no container
  * keeps of it taken off. A style slot in place of three and of eight local properties: 59 B of pool a bare box, 18 B a
  * styled one (benchmarks/box-shared-look.yml). A box that scrolls keeps the theme, for its scrollbar's styles. @req CAP-1 */
+#if LUMILANG_RECORDS
+static struct { lv_style_t look; lv_color_t text, theme_text; uint32_t key; } s_box;   /* theme_text: the theme card's, which a line's object keeps (its dump's fg) */
+#else
 static struct { lv_style_t look; lv_color_t text; uint32_t key; } s_box;
+#endif
 
 /* @cost O(1) per render; bounded: the rebuild below runs once a display and a theme */
 static void box_look_made(void)
@@ -1922,6 +2014,9 @@ static void box_look_made(void)
     s_box.key = key;
     s_box.text = text;
     lv_style_copy(&s_box.look, probe->styles[probe->style_cnt - 1].style);   /* the theme adds its card first, so it is last */
+#if LUMILANG_RECORDS
+    s_box.theme_text = lv_obj_get_style_text_color(probe, LV_PART_MAIN);
+#endif
     lv_obj_delete(probe);
     batch_rearm(NULL);
     lv_style_set_radius(&s_box.look, 0);
@@ -2199,6 +2294,15 @@ static uintptr_t at_pos(const ctx_t *c, lumiv_t at, int32_t i, int32_t total, bo
     return (uintptr_t) units[0] << 16 | (uintptr_t) units[1];
 }
 
+#if LUMILANG_RECORDS
+/* `at` under a row, a col or a grid: logged, counted and not placed, by objects and by records alike. */
+static void at_refused(ctx_t *c)
+{
+    LUMILOG(W, 37, "'at' places a widget in a box, not a row, col or grid; not placed");
+    c->rep->ignored_props++;
+}
+
+#endif
 /* `at`: this widget's centre at a position of its parent box, offset from the
  * box's content centre, out of flow so it never sizes the box. Placed now,
  * again whenever the box's size changes, and on a state change when it
@@ -2209,8 +2313,12 @@ static void apply_at(ctx_t *c, lv_obj_t *o, lumiv_t node, lv_obj_t *parent, flow
     lumiv_t at = P(c, node, LUMIK_AT);
     if (!lumiv_ok(at)) return;
     if (pflow != FLOW_NONE) {
+#if LUMILANG_RECORDS
+        at_refused(c);
+#else
         LUMILOG(W, 37, "'at' places a widget in a box, not a row, col or grid; not placed");
         c->rep->ignored_props++;
+#endif
         return;
     }
     bool reads = false;
@@ -2225,7 +2333,11 @@ static void apply_at(ctx_t *c, lv_obj_t *o, lumiv_t node, lv_obj_t *parent, flow
  * alone - the handle is read back from it (on_set(), lumilang_set.inc). @req UI-57 */
 static void apply_set(ctx_t *c, lv_obj_t *o, lumiv_t act, lv_event_code_t code)
 {
+#if LUMILANG_RECORDS
+    lumiv_t set = action_set(act);
+#else
     lumiv_t set = lumiv_is_obj(act) ? lumiv_get(act, LUMIK_SET) : lumiv_none();
+#endif
     if (!lumiv_is_obj(set)) return;
     if (!c->record) {
         LUMILOG(W, 11, "set: only the screen's own document writes local state; ignored");
@@ -2429,15 +2541,29 @@ static void apply_checked(ctx_t *c, lv_obj_t *o, lumiv_t node)
     apply_state_flag(c, o, v, LV_STATE_CHECKED, LUMIP_CHECKED);
 }
 
+#if LUMILANG_RECORDS
+/* `wrap` on a grid: logged and counted, by objects and by records alike. */
+static void grid_wrap_refused(ctx_t *c, lumiv_t node)
+{
+    if (!lumiv_ok(P(c, node, LUMIK_WRAP))) return;
+    LUMILOG(W, 39, "wrap beside columns: the column count is the wrap point");
+    c->rep->ignored_props++;
+}
+
+#endif
 static void apply_layout(ctx_t *c, lv_obj_t *o, lumiv_t node, const node_kind_t *k, flow_t pflow)
 {
     if (k->flow == FLOW_GRID) {
         /* The columns are equal by construction, so `justify` and `align` place a
          * child inside its CELL; `columns` IS the wrap point. @req UI-16 */
+#if LUMILANG_RECORDS
+        grid_wrap_refused(c, node);
+#else
         if (lumiv_ok(P(c, node, LUMIK_WRAP))) {
             LUMILOG(W, 39, "wrap beside columns: the column count is the wrap point");
             c->rep->ignored_props++;
         }
+#endif
         lv_obj_set_grid_dsc_array(o, GRID_TRACK(GRID_FR, k->grid_cols),
                                   grid_rows_dsc(c, node, pflow, k->grid_rows));
     } else if (k->flow == FLOW_ROW || k->flow == FLOW_COL) {
@@ -2623,7 +2749,45 @@ static bool margin_sides(ctx_t *context, lumiv_t node, const char *type_name, in
 }
 
 /* @cost O(1) per node; bounded: five keys */
+#if LUMILANG_RECORDS
+static bool margin_kept(ctx_t *context, lumiv_t node, const char *type_name, flow_t parent_flow, bool grows, int32_t side[4])
+#else
 static void apply_margin(ctx_t *context, lv_obj_t *widget, lumiv_t node, const char *type_name, flow_t parent_flow, bool grows)
+#endif
+#if LUMILANG_RECORDS
+{
+    if (!margin_sides(context, node, type_name, side)) return false;
+    if (parent_flow != FLOW_ROW && parent_flow != FLOW_COL && parent_flow != FLOW_GRID) {
+        LUMILOG(W, 184, "'margin' on a %s outside a row, col or grid: nothing keeps room for it", type_name);
+        context->rep->ignored_props++;
+        return false;
+    }
+    int start = parent_flow == FLOW_ROW ? 3 : 0, end = parent_flow == FLOW_ROW ? 1 : 2;
+    if (parent_flow != FLOW_GRID && grows && (side[start] || side[end])) {
+        LUMILOG(W, 185, "'margin' along a growing %s's main axis: its share leaves no room for it", type_name);
+        context->rep->ignored_props++;
+        side[start] = side[end] = 0;
+    }
+    return true;
+}
+
+/* @cost O(1) per node; bounded: five keys */
+static void apply_margin(ctx_t *context, lv_obj_t *widget, lumiv_t node, const char *type_name, flow_t parent_flow, bool grows)
+{
+    int32_t side[4];
+    if (!margin_kept(context, node, type_name, parent_flow, grows, side)) return;
+    for (int side_index = 0; side_index < 4; side_index++)
+        if (side[side_index]) MARGIN_SETTERS[side_index](widget, side[side_index], LV_PART_MAIN);
+}
+
+/* `span` on a child of anything but a grid: reported, not ignored, by objects and by records alike; it gets a plain row. */
+static void span_refused(ctx_t *c, flow_t pflow)
+{
+    LUMILOG(W, 40, "'span' on a child of a %s: only a grid has cells",
+             pflow == FLOW_ROW ? "row" : pflow == FLOW_COL ? "col" : "non-container");
+    c->rep->ignored_props++;
+}
+#else
 {
     int32_t side[4];
     if (!margin_sides(context, node, type_name, side)) return;
@@ -2641,6 +2805,7 @@ static void apply_margin(ctx_t *context, lv_obj_t *widget, lumiv_t node, const c
     for (int side_index = 0; side_index < 4; side_index++)
         if (side[side_index]) MARGIN_SETTERS[side_index](widget, side[side_index], LV_PART_MAIN);
 }
+#endif
 
 /* lv_obj_set_grid_cell() writes six local style properties and creates
  * NOTHING, so a grid costs less than the nested rows it replaces. */
@@ -2654,10 +2819,14 @@ static void apply_cell(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t pflow)
         lv_obj_set_grid_cell(o, grid_cell_align(P(c, node, LUMIK_WIDTH), c->grid_x), cell_col, span,
                                 grid_cell_align(P(c, node, LUMIK_HEIGHT), c->grid_y), cell_row, 1);
     } else if (lumiv_ok(P(c, node, LUMIK_SPAN))) {
+#if LUMILANG_RECORDS
+        span_refused(c, pflow);
+#else
         /* Reported, not ignored: `span` without a grid parent gets a plain row. */
         LUMILOG(W, 40, "'span' on a child of a %s: only a grid has cells",
                  pflow == FLOW_ROW ? "row" : pflow == FLOW_COL ? "col" : "non-container");
         c->rep->ignored_props++;
+#endif
     }
 }
 
@@ -2840,9 +3009,15 @@ static bool build_runs(ctx_t *context, lv_obj_t *widget, lumiv_t node, flow_t fl
 /* @cost O(scopes) per instance; scopes <= 2047 (lumis_find searches linearly) */
 LEVEL_PART lv_obj_t *build_instance(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow, bool *was_one)
 {
+#if LUMILANG_RECORDS
+    lumiv_t root = instance_root_of(c, node);
+    *was_one = lumiv_ok(root);
+    return *was_one ? build(c, parent, root, pflow) : NULL;
+#else
     uint16_t s = lumis_find(c->scopes, node.h, LUMIS_INDEX(node.s));
     *was_one = s != 0;
     return s ? build(c, parent, lumiv_at_scope(c->doc, c->scopes->s[s].def, s), pflow) : NULL;
+#endif
 }
 
 LEVEL_PART lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow);
@@ -2856,7 +3031,11 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
     bool gated = gate_open(c, parent, pflow, &m);
     c->depth++;
     uint16_t was = c->fs;
+#if LUMILANG_RECORDS
+    scope_read_in(c, node.s);
+#else
     c->fs = LUMIS_INDEX(node.s);
+#endif
     bool instance = false;
     s_mark = gated ? &m : NULL;
     lv_obj_t *o = build_instance(c, parent, node, pflow, &instance);
@@ -2957,6 +3136,10 @@ static __attribute__((noinline)) lv_obj_t *build_self(ctx_t *c, lv_obj_t *parent
     return o;
 }
 
+#if LUMILANG_RECORDS
+static bool tree_island(ctx_t *c, lv_obj_t *host, lumiv_t node, flow_t flow);   /* POC: lumilang_tree_island.inc */
+
+#endif
 /* @cost O(cls x keys + pts x (count x instr + xnames x names)) per node; as build_self */
 LEVEL_PART lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
 {
@@ -2972,7 +3155,11 @@ LEVEL_PART lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t
     c->hug_h = b.hug[1];
     c->kids_chain = kids_chain_of(c, o, node, chain);
     gate_swap(c, node, o, b.flow);
+#if LUMILANG_RECORDS
+    if (!tree_island(c, o, node, b.flow) && (!runs_host_ok(c, o, node, b.flow) || !build_runs(c, o, node, b.flow))) build_children(c, o, node, b.flow);
+#else
     if (!runs_host_ok(c, o, node, b.flow) || !build_runs(c, o, node, b.flow)) build_children(c, o, node, b.flow);
+#endif
     c->hug_w = hug_w;
     c->hug_h = hug_h;
     c->kids_chain = chain;

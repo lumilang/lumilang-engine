@@ -15,10 +15,23 @@ static lv_style_t s_ring, s_ring_edit;
 static bool s_ring_ready, s_ring_seen = true, s_ring_hold;
 
 static int32_t ring_width(bool edited)
+#if LUMILANG_RECORDS
 {
     int32_t width = mm_milli_px(edited || s_ring_hold ? 1200 : 600);
     return width < 2 ? 2 : width;
 }
+
+/* The ring's width: 1.2 mm while a slider is edited or a key is held, else 0.6 mm; whole pixels, at least 2. */
+static int32_t ring_width(bool edited)
+{
+    return ring_px(edited || s_ring_hold ? 1200 : 600);
+}
+#else
+{
+    int32_t width = mm_milli_px(edited || s_ring_hold ? 1200 : 600);
+    return width < 2 ? 2 : width;
+}
+#endif
 
 static void ring_set(lv_style_t *st, int32_t w, lv_color_t c)
 {
@@ -75,9 +88,11 @@ static void ring_band_in(lv_layer_t *layer, lv_area_t *box, int32_t radius, int3
  * @cost O(depth) per draw of a focused node; depth <= LUMILANG_MAX_DEPTH */
 static void ring_band_draw(lv_event_t *event)
 {
+#if !LUMILANG_RECORDS
     lv_obj_t *node = lv_event_get_target_obj(event);
     int32_t width = lv_obj_get_style_outline_width(node, LV_PART_MAIN);
     if (!lv_obj_has_state(node, LV_STATE_FOCUS_KEY) || width <= 0 || lv_obj_get_style_outline_opa(node, LV_PART_MAIN) == LV_OPA_TRANSP) return;
+#endif
     lv_color_t paper = token_by_id(LUMIVV_BG);
     if (LV_ABS((int) lv_color_brightness(ring_fill(node)) - (int) lv_color_brightness(paper)) < RING_PAPER_GAP) return;
     int32_t radius = lv_obj_get_style_radius(node, LV_PART_MAIN);
@@ -110,14 +125,32 @@ static bool hairline_wanted(int background_word)
 /* Depth is a tint, and a panel with no `surface-2` has none. The substitute is a
  * hairline, put on HERE because a document that had to know its panel would not
  * be a LumiLang document. Skipped if the document set a border. @req UI-11 */
+#if LUMILANG_RECORDS
+static bool hairline_wanted(const ctx_t *context, lumiv_t style, lumiv_t when, int background_word)
+{
+    if (lumilang_theme_has_ladder()) return false;
+    if (background_word == LUMIVV_FREE || background_word == LUMIVV_HEX) return false;
+    if (background_word == LUMIVV_BG) return false;                  /* the page is not a card */
+    if (lumiv_ok(style) && lumiv_ok(patched_in(context, style, when, LUMIK_BORDER_WIDTH))) return false;
+#if LUMILANG_FILL
+    if (lumiv_ok(patched_in(context, style, when, LUMIK_FILL_GLOW))) return false;   /* a glow is light, not a card */
+#endif
+    return true;
+}
+
+#endif
 static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, lumiv_t st,
                                   lumiv_t when, int bg_vocab)
 {
     if (!hairline_wanted(bg_vocab)) return;
     if (text_is(o)) return;   /* a label node is text, not a card */
+#if LUMILANG_RECORDS
+    if (!hairline_wanted(c, st, when, bg_vocab)) return;
+#else
     if (lumiv_ok(st) && lumiv_ok(patched_in(c, st, when, LUMIK_BORDER_WIDTH))) return;
 #if LUMILANG_FILL
     if (lumiv_ok(patched_in(c, st, when, LUMIK_FILL_GLOW))) return;   /* a glow is light, not a card */
+#endif
 #endif
     lv_obj_set_style_border_width(o, LUMILANG_PX(1), LV_PART_MAIN);
     lv_obj_set_style_border_color(o, token_by_id(LUMIVV_OUTLINE), LV_PART_MAIN);
@@ -176,7 +209,11 @@ static void apply_gradient_read(ctx_t *c, const lumiv_t st, const lumiv_t when, 
     if (lumilang_theme_inks_only()) {
         LUMILOG(W, 55, "gradient-to: this panel has no ramp to draw; "
                       "the fill is flat");
+#if LUMILANG_RECORDS
+        context->rep->ignored_props++;
+#else
         c->rep->ignored_props++;
+#endif
         return;
     }
 

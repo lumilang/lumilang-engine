@@ -144,8 +144,14 @@ static int s_screen_builds;   /* test-only: lumilang_builds_debug() */
 #include "lumilang_image.inc"
 #include "lumilang_screen.inc"
 #include "lumilang_layer.inc"
+#if !LUMILANG_RECORDS
 #include "lumilang_focus.inc"
+#endif
 #include "lumilang_budget.inc"
+#if LUMILANG_RECORDS
+#include "lumilang_tree.inc"
+#include "lumilang_focus.inc"   /* after the records: a stop is an object or a record */
+#endif
 
 
 
@@ -514,7 +520,12 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     lumiv_t root = lumiv_get(doc, LUMIK_ROOT);
     s_ease_mode = record ? EASE_TRACK : EASE_OFF;
     focus_begin(parent, p->doc_fingerprint, record);   /* @req HW-33 */
+#if LUMILANG_RECORDS
+    lv_obj_t *built = tree_or_objects(&c, parent, doc, root, record);   /* POC: no lv_obj per node */
+    if (!built && lumiv_ok(root)) built = build(&c, parent, root, FLOW_NONE);
+#else
     lv_obj_t *built = lumiv_ok(root) ? build(&c, parent, root, FLOW_NONE) : NULL;
+#endif
     s_ease_mode = EASE_READ;
     if (record) trig_end();
     if (record) LUMILANG_COUNT(s_screen_builds++);
@@ -561,6 +572,9 @@ static void forget_document(void)
     if (s_python_hook) s_python_hook(PYTHON_STOP, NULL);
 #endif
     local_clear();
+#if LUMILANG_RECORDS
+    tree_free();
+#endif
     luminode_free(s_doc_owned);
     luminode_free(s_state_owned);
     s_doc_owned = s_state_owned = NULL;
@@ -781,6 +795,9 @@ static void patch_line_trend(lumip_entry_t *e, int32_t v, int *moved)
 static void patch_line_points_expr(lumip_entry_t *e, ctx_t *c, int *moved)
 {
     line_draw_t *ld = line_draw_of(e->obj);
+#if LUMILANG_RECORDS
+    if (ld && ld->pt_expr) line_points_patch(ld, c, moved);   /* the pass shares one ctx_t: it enters this line's own repeat instance */
+#else
     if (!ld || !ld->pt_expr) return;
     line_layout(ld);
     /* The pass shares one ctx_t: put this line's own repeat instance in it. */
@@ -791,6 +808,7 @@ static void patch_line_points_expr(lumip_entry_t *e, ctx_t *c, int *moved)
     bool moved_pts = line_pt_expr_apply(ld, ld->lay_w, ld->lay_h, lv_tick_get(), c);
     repeat_scope_swap(c, &rs);
     line_repaint(ld, &was, moved_pts, moved);
+#endif
 }
 
 static void patch_native_value(lumip_entry_t *entry, int32_t value, int *moved)
@@ -823,6 +841,9 @@ static void patch_state(lumip_entry_t *e, lv_state_t state, bool on, int *moved)
  * repeat_scope_swap() takes to leave it. @req UI-49 @req UI-50 @req UI-51 */
 static repeat_scope_t entry_enter(const lumip_entry_t *e, ctx_t *c)
 {
+#if LUMILANG_RECORDS
+    return repeat_enter_packed(e->anim_target, c);
+#else
     int32_t ri, rt;
     uint16_t rb;
     lumip_repeat_unpack(e->anim_target, &ri, &rt, &rb);
@@ -830,6 +851,7 @@ static repeat_scope_t entry_enter(const lumip_entry_t *e, ctx_t *c)
     rs.binding.s = c->fs;
     repeat_scope_swap(c, &rs);
     return rs;
+#endif
 }
 
 /* An LUMIP_VALUE_LINE_ROTATE's value, in its instance. */
@@ -918,6 +940,9 @@ static bool text_sub_hidden(const lumip_entry_t *e, bool hide, int *moved)
 static void patch_line_rotate(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 {
     line_draw_t *ld = line_draw_of(e->obj);
+#if LUMILANG_RECORDS
+    if (ld) line_rotate_set(ld, (float) entry_value(e, c, binding), moved);
+#else
     if (!ld || !ld->projects) return;
     float rot = (float) entry_value(e, c, binding);
     if (rot == ld->rot) return;
@@ -926,6 +951,7 @@ static void patch_line_rotate(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *
     line_was_t was;
     line_was_take(ld, &was);
     line_repaint(ld, &was, line_project(ld, ld->lay_w, ld->lay_h), moved);
+#endif
 }
 
 /* @cost O(texts + nodes + shapes x pts) per entry; as label_text, and text_sub_hidden for a button's text */
@@ -1157,6 +1183,9 @@ static void ease_exec_cb(void *var, int32_t p)
     uint8_t was = s_ease_mode;
     s_ease_mode = EASE_FRAME;
     ease_feed(s, s_fp, s_lumip_scope, s_n_fp, &c, &moved);
+#if LUMILANG_RECORDS
+    tree_eased(s->binding, (uint16_t) ((s->inst & ~EASE_NAME) >> 4));   /* POC: the groups a record hosts */
+#endif
     percent_settle();   /* an eased share, placed with its box (SEC-22) */
     s_ease_mode = was;
 }
@@ -1628,6 +1657,9 @@ static bool fast_patch(luminode_doc_t *state, int *moved, bool flips)
            && lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, false)
            && (!s_n_dirty || lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, true));
     WHY_FALLBACK(ok);
+#if LUMILANG_RECORDS
+    if (ok) tree_patch(c.state);   /* POC: the records that read the state */
+#endif
     if (!ok) luminode_names_release();   /* patched, it lives on for trig_restate(), which gives it back */
     percent_settle();   /* the shares it moved, placed with their boxes resolved first (SEC-22) */
     s_state_patching = outer;
@@ -2599,8 +2631,45 @@ static void on_overlay_deleted(lv_event_t *event)
     if (lv_event_get_target_obj(event) == s_overlay) s_overlay = NULL;   /* its display went, top layer and all */
 }
 
+#if LUMILANG_RECORDS
+/* The holder, named `name`, in front of everything on the top layer. */
+static lv_obj_t *overlay_holder(const char *name)
+#else
 /* @cost O(len + nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load_into */
 lumilang_err_t lumilang_overlay_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report)
+#endif
+#if LUMILANG_RECORDS
+{
+    if (!s_overlay) {
+        s_overlay = lv_obj_create(lv_layer_top());
+        lv_obj_remove_flag(s_overlay, (lv_obj_flag_t) (LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE));   /* TOUCH-2 */
+        lv_obj_set_size(s_overlay, lv_pct(100), lv_pct(100));
+        lv_obj_add_event_cb(s_overlay, on_overlay_deleted, LV_EVENT_DELETE, NULL);
+    }
+    lv_obj_set_user_data(s_overlay, (void *) name);
+    lv_obj_move_to_index(s_overlay, (int32_t) lv_obj_get_child_count(lv_layer_top()) - 1);   /* in front of the bar and a sheet */
+    return s_overlay;
+}
+
+/* @cost O(len + nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load_into */
+lumilang_err_t lumilang_overlay_load(const char *name, const char *doc_json, const char *state_json, lumilang_report_t *report)
+{
+    if (!name || !doc_json || !report) return LUMILANG_ERR_INVALID_ARG;
+    lumilang_err_t result = lumilang_load_into_local(overlay_holder(name), doc_json, state_json, report);
+    if (result != LUMILANG_OK) lumilang_overlay_close();
+    return result;
+}
+
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load_parsed_into */
+lumilang_err_t lumilang_overlay_load_parsed(const char *name, luminode_doc_t *doc, uint64_t doc_fingerprint, size_t length,
+                                      const char *state_json, lumilang_report_t *report)
+{
+    if (!name || !doc || !report) { luminode_free(doc); return LUMILANG_ERR_INVALID_ARG; }
+    lumilang_err_t result = lumilang_load_parsed_into_local(overlay_holder(name), doc, doc_fingerprint, length, state_json, report);
+    if (result != LUMILANG_OK) lumilang_overlay_close();
+    return result;
+}
+#else
 {
     if (!name || !doc_json || !report) return LUMILANG_ERR_INVALID_ARG;
     if (!s_overlay) {
@@ -2615,6 +2684,7 @@ lumilang_err_t lumilang_overlay_load(const char *name, const char *doc_json, con
     if (result != LUMILANG_OK) lumilang_overlay_close();
     return result;
 }
+#endif
 
 void lumilang_overlay_close(void)
 {
