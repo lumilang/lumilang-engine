@@ -124,7 +124,7 @@ static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node)
 
 /* Record `at`'s line into `layer`, whose clip is the record's box grown by the line's reach: laid out where the box
  * moved and drawn by line_draw_in(), under the recolour the looks over it lay on the layer, faded as the record is.
- * A `clip` lives on the parent box: an island's host object (a record states none, the cover table has no row). */
+ * A `clip` lives on the parent box: an island's host object, or a record (compose). */
 /* @cost O(hosts + pts x rows x w) per draw; as tree_line_of and line_draw_in */
 static void tree_draw_line(lv_layer_t *layer, uint16_t at, lv_color32_t recolor)
 {
@@ -135,11 +135,12 @@ static void tree_draw_line(lv_layer_t *layer, uint16_t at, lv_color32_t recolor)
     const lv_area_t *clip_rect = NULL;
     tree_area(r, &box);
     int32_t clip_r = s_tree.host && r->parent == 0 ? line_parent_clip(s_tree.host, &clip_area, &clip_rect) : 0;
+    if (!clip_rect) clip_r = tree_clip_of(r->parent, &clip_area, &clip_rect);   /* compose: a record parent's `clip` */
     lv_color32_t recolor_was = layer->recolor;
     layer->recolor = recolor;
     /* line_draw_cb() strokes at the layer's opacity (an island host's `opacity` is LVGL's layer over this draw); a
      * record's own looks fade it where no layer does */
-    line_draw_in(line, layer, &box, layer->opa < LV_OPA_MAX ? layer->opa : tlook_fade(r, LV_OPA_COVER), clip_r, clip_rect);
+    line_draw_in(line, layer, &box, tlook_layer_opa(layer, r), clip_r, clip_rect);
     layer->recolor = recolor_was;
 }
 

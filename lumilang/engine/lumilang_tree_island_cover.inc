@@ -105,6 +105,7 @@ enum { TC_NODE = 1, TC_CLASS = 2, TC_LOOK = 4 };   /* where a key is covered: on
 #define TCK_HOSTS (TCK_BOXES | TCK(TK_BUTTON))
 #define TCK_FILLED (TCK_HOSTS | TCK(TK_SPACER))
 #define TCK_TEXT (TCK(TK_LABEL) | TCK(TK_BUTTON))
+#define TCK_CAST (TCK_FILLED | TCK_TEXT | TCK(TK_IMAGE) | TCK_SHAPE)   /* compose: the kinds whose record draws its classes' shadow */
 /* The form of a value a key is covered in. */
 enum {
     TV_ANY,        /* whatever the schema takes */
@@ -206,6 +207,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_MARGIN_LEFT, TCK_ALL, TC_NODE | TC_CLASS, TV_MARGIN },
     /* looks */
     { LUMIK_OPACITY, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE), TC_NODE | TC_CLASS | TC_LOOK, TV_VALUE },
+    { LUMIK_OPACITY, TCK_SHAPE, TC_CLASS, TV_PLAIN },   /* compose: a class's fade of a line or polygon (a node's own `opacity` is unread on objects) */
     { LUMIK_REPEAT, TCK_BOXES | TCK_TEXT, TC_LOOK, TV_ANY },
     { LUMIK_ALTERNATE, TCK_BOXES | TCK_TEXT, TC_LOOK, TV_ANY },
     { LUMIK_FROM, TCK_BOXES | TCK_TEXT, TC_LOOK, TV_ANY },
@@ -232,6 +234,17 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_TRACK_COLOR, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_FROM, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_TO, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
+    /* compose: what the object path draws through a kept bitmap (lumilang_tree_compose.inc) */
+    { LUMIK_CACHE, TCK_BOXES | TCK(TK_SHAPES), TC_NODE, TV_PLAIN },   /* the kinds that read it; on any other the object path tells it unread */
+    { LUMIK_CLIP, TCK_ALL, TC_CLASS, TV_PLAIN },   /* a class's on any kind; the kinds that host children cut their lines by it */
+    { LUMIK_RADIUS, TCK(TK_IMAGE), TC_NODE, TV_PLAIN },   /* an image's corners, cut by the picture's own draw */
+    { LUMIK_SHADOW_X, TCK_CAST, TC_CLASS, TV_PLAIN },   /* a class's shadow, drawn under the record by shadow_draw() */
+    { LUMIK_SHADOW_Y, TCK_CAST, TC_CLASS, TV_PLAIN },
+    { LUMIK_SHADOW_BLUR, TCK_CAST, TC_CLASS, TV_PLAIN },
+    { LUMIK_SHADOW_SPREAD, TCK_CAST, TC_CLASS, TV_PLAIN },
+    { LUMIK_SHADOW_COLOR, TCK_CAST, TC_CLASS, TV_PLAIN },
+    { LUMIK_SHADOW_OPACITY, TCK_CAST, TC_CLASS, TV_PLAIN },
+    /* compose: end */
 };
 
 /* The top-level keys a document may carry and still be drawn from records whole; a `_` key and an unknown one are no

@@ -114,6 +114,13 @@ typedef struct tree_s {
     uint16_t n_paint, cap_paint;
     /* shapes: */
     tree_shapes_t shapes;              /* the repeat instances runs of records were built in */
+    /* compose: */
+    struct tree_copy *copy;            /* the `cache` records and their surfaces in the cache's store, in record order */
+    uint16_t copy_count, copy_room;
+    uint16_t *clip;                    /* the records whose classes state `clip`, in record order */
+    uint16_t clip_count, clip_room;
+    struct tree_shadow *shadow;        /* the records whose classes state a shadow key, in record order */
+    uint16_t shadow_count, shadow_room;
 } tree_t;
 
 /* The tree every section reads and writes as `s_tree`: the one an entry point entered (tree_enter), else the empty one. */
@@ -236,6 +243,9 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
 #include "lumilang_tree_values.inc"     /* the forms of `on` and `when` the cover takes, the placeholder */
 #undef TREE_VALUES_COVER
 #include "lumilang_tree_layout_cover.inc"   /* what the refusal table asks for a layout outside the records */
+#define TREE_COMPOSE_SEAMS
+#include "lumilang_tree_compose.inc"    /* what the other record parts call */
+#undef TREE_COMPOSE_SEAMS
 #include "lumilang_tree_island_cover.inc"
 #include "lumilang_tree_paint_read.inc"
 #include "lumilang_tree_read.inc"
@@ -254,6 +264,7 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
 #include "lumilang_tree_looks.inc"
 #include "lumilang_tree_refresh.inc"    /* the band loop, the flush and the heartbeat */
 #include "lumilang_tree_values.inc"     /* a record's id, a tap's or a hold's `set` and report */
+#include "lumilang_tree_compose.inc"    /* a `cache` record's copy in the cache's store */
 #include "lumilang_tree_input.inc"
 #include "lumilang_tree_focus.inc"      /* the stops, a key's act and edit mode */
 #include "lumilang_tree_island.inc"

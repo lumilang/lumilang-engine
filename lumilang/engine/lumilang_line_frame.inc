@@ -10,6 +10,7 @@
 #if LUMILANG_RECORDS
 #define LINE_HOSTED(line) (!(line)->self)
 static void tree_line_box(const line_draw_t *line, lv_area_t *box);
+static void tree_line_touch(const line_draw_t *line);
 #else
 #define LINE_HOSTED(line) false
 #endif
@@ -146,9 +147,9 @@ static bool line_moved_box(const line_draw_t *ld, const line_was_t *w, lv_area_t
 }
 
 #if LUMILANG_RECORDS
-/* A record's line has no object: nothing caches it, nothing hides it and no backdrop lies under it. */
-/* @cost O(depth x surfs) per repaint; as cache_touch */
-static void line_touched(const line_draw_t *ld) { if (ld->self) cache_touch(ld->self); }
+/* A record's line has no object: the copies its record lies in hear of it, nothing hides it and no backdrop lies under it. */
+/* @cost O(depth x surfs + trees x hosts) per repaint; as cache_touch, a record's as tree_line_touch */
+static void line_touched(const line_draw_t *ld) { if (ld->self) cache_touch(ld->self); else tree_line_touch(ld); }
 static bool line_seen(const line_draw_t *ld, lv_area_t *area) { return !ld->self || lv_obj_area_is_visible(ld->self, area); }
 /* @cost O(backdrops x (depth + siblings)) per repaint; as bd_touch */
 static void line_backdrop_touched(const line_draw_t *ld, const lv_area_t *area) { if (ld->self) bd_touch(ld->self, area); }

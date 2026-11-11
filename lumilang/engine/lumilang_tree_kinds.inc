@@ -127,8 +127,9 @@ static void tree_group_invalidate_in(const shapes_t *group, const lv_area_t *are
         tree_area(r, &box);
         if (!tree_shown(r) || !lv_area_intersect(&cut, &cut, &box)) return;
     }
+    tree_copy_touch((uint16_t) (tree_host_record(group) - s_tree.n));   /* compose: the copies holding the group are stale */
     if (s_tree_kinds.framing) tree_inv(&cut);
-    else lv_inv_area(NULL, &cut);
+    else cache_hear_repaint(s_tree.root, &cut), lv_inv_area(NULL, &cut);   /* compose: heard, as tree_inv() has it */
 }
 
 /* The text font and colour a hosted group's texts inherit: its record's. */

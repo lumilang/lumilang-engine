@@ -178,6 +178,7 @@ static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
     tree_paint(c, r, node);
     if (!tree_kind_read(c, r, node)) return -1;
     if (!tree_kind_build(c, at, node)) return -1;   /* kinds: a group hosted, a bar's or a slider's value and range */
+    if (!tree_compose_read(c, at, node)) return -1;   /* compose: `cache`, a surface in the cache's store; `clip` */
     if (!tree_layout_read(c, r, node, pkind)) return -1;
     if (!tree_container(r) || kind == TK_SPACER) return at;
     uint16_t last = TREE_NONE;

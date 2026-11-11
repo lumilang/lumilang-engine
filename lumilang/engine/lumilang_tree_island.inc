@@ -59,6 +59,7 @@ static void tree_drop(tree_t *tree, bool unhook)
     free(s_tree.icons);
     free(s_tree.lay);
     tree_paint_free();   /* paint: the paint blocks and their fills */
+    tree_compose_free();   /* compose: the `cache` records' surfaces, the `clip` records */
     if (s_tree.root) tree_unhook(tree, unhook);
     s_tree.n = NULL;
     s_tree.look = NULL;
