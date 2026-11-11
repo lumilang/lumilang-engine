@@ -105,12 +105,16 @@ static const char *tree_verb_text(ctx_t *context, lumiv_t action, char *out, siz
 
 /* A tap or a hold on record `r` (`verb` LUMIK_TAP or LUMIK_HOLD), as the objects answer it: its `set` written (on_set()), then
  * its verb reported (on_tap()): each key the `set` wrote, from that key, else the verb from the record's id, a node
- * with `checked` asking for the flipped state. The one-shot looks of that trigger play. Read in the record's scope and
+ * with `checked` asking for the flipped state. A toggle turns and reports its `change` with no value. The one-shot looks of that trigger play. Read in the record's scope and
  * `repeat` instance, as the object path's build reads them; the `set`'s patch may move the records. */
 /* @cost O(keys + locals + fp x names + groups x shapes x ptx x instr + depth x sheets + frames) per call; as set_write, set_reported, lumiev_report and tree_frame_enter */
 static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
 {
     uint16_t at = (uint16_t) (record - s_tree.n);
+    if (record->kind == TK_TOGGLE) {   /* controls: a toggle's tap turns it, as LVGL checks a checkable object at the lift, and its change is what it reports (on_change()) */
+        tree_toggle_turn(at, !(record->state & TST_CHECKED));
+        verb = LUMIK_CHANGE;
+    }
     repeat_scope_t frame = tree_frame_enter(context, at);
     scope_read_in(context, record->scope);
     lumiv_t node = lumiv_at_scope(s_doc_owned, record->node, record->scope);
@@ -129,7 +133,7 @@ static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
         lumiev_report(NULL, name, tree_node_id(context, record, id, sizeof id), asks ? &want : NULL);
     }
     repeat_scope_swap(context, &frame);
-    tlook_trigger(record, verb == LUMIK_TAP ? LC_TAP : LC_HOLD);   /* looks: the one-shots of that trigger play */
+    if (verb != LUMIK_CHANGE) tlook_trigger(record, verb == LUMIK_TAP ? LC_TAP : LC_HOLD);   /* looks: the one-shots of that trigger play */
 }
 
 #endif
