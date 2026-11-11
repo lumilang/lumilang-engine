@@ -45,6 +45,57 @@ static void tree_line_box(const line_draw_t *line, lv_area_t *box)
     tree_leave(was);
 }
 
+/* motion: lv_obj_invalidate_area() of a line with no object, for the dots of its flow: `area` of the screen repainted
+ * where the record is shown, the copies it lies in stale; NULL: all its record paints (lv_obj_invalidate()). */
+/* @cost O(trees x hosts + depth + areas x areas) per call; as tree_enter_of_host, tree_invalidate and tree_inv; depth <= LUMILANG_MAX_DEPTH */
+static void tree_line_repaint(const line_draw_t *line, const lv_area_t *area)
+{
+    tree_t *was = tree_enter_of_host(line);
+    const tree_node_t *record = tree_host_record(line);
+    bool shown = record && tree_shown_up((uint16_t) (record - s_tree.n));
+    if (shown && !area) {
+        tree_invalidate(record, line_ext_draw(line));
+    } else if (shown) {
+        s_tree_compose.copy_touch((uint16_t) (record - s_tree.n));
+        tree_inv(area);
+    }
+    tree_leave(was);
+}
+
+/* motion: the flows of the lines in record `at`'s subtree stopped, and with `restart` started over from their first
+ * phase at the magnitude each keeps; whether one runs. A part inside that is hidden is built again at its own show. */
+/* @cost O(nodes x log hosts) per flip; nodes = the record's subtree, each once, as tree_line_of; bounded: the recursion is the subtree's depth, <= LUMILANG_MAX_DEPTH */
+static bool tree_flows_restart(uint16_t at, bool restart)
+{
+    bool runs = false;
+    line_draw_t *line = tree_line_of(at);
+    if (line && line->flow_active) {
+        uint32_t loop = restart && line->x->flow_mag ? lumilang_motion_flow_loop_ms(lumilang_theme_cfg()->display, line->x->flow_mag) : 0;
+        line_flow_retime(line, 0, false);
+        line_flow_retime(line, loop, false);
+        runs = loop != 0;
+    }
+    for (uint16_t child = s_tree.n[at].first; child != TREE_NONE; child = s_tree.n[child].next) {
+        tree_node_t *part = &s_tree.n[child];
+        bool hidden = !tree_shown(part);
+        if (hidden && tree_built(part)) part->bound |= TREE_RUNS;
+        runs |= tree_flows_restart(child, restart && !hidden);
+    }
+    return runs;
+}
+
+/* motion: record `at` hid or showed again where it was built. A part whose build started a flow (TREE_RUNS) is torn
+ * down by the object path as it hides and built again as it shows (gate_park() parks no gate whose build started an
+ * animation): what of that the glass shows is its flows stopping and starting over, and the build's verdict again. */
+/* @cost O(nodes x log hosts) per flip; as tree_flows_restart */
+static void tree_flows_gate(uint16_t at)
+{
+    tree_node_t *gate = &s_tree.n[at];
+    if (!(gate->bound & TREE_RUNS)) return;
+    bool shows = tree_shown(gate);
+    if (!tree_flows_restart(at, shows) && shows) gate->bound &= (uint16_t) ~TREE_RUNS;
+}
+
 /* Record `at`'s line into `layer`, whose clip is the record's box grown by the line's reach: laid out where the box
  * moved and drawn by line_draw_in(), under the recolour the looks over it lay on the layer, faded as the record is.
  * A `clip` lives on the parent box, a record (compose). */
