@@ -175,15 +175,6 @@ static bool tree_patch_text(ctx_t *c, tree_node_t *r, lumiv_t node, bool *relayo
     return true;
 }
 
-/* A state change at a record not read yet: its `hidden` alone is read; turned off, the record shows for the first time
- * (tree_show), and the tree is laid out again. False: that show was turned back. */
-/* @cost O(texts + instr + nodes x classes x items x keys + records x anims) per record; as tree_hidden and tree_show; bounded: tree_show's looks are the shown subtree's */
-static bool tree_patch_unbuilt(ctx_t *c, uint16_t at, lumiv_t node, uint32_t now, bool *relayout)
-{
-    if (!tree_hidden(c, &s_tree.n[at], node)) return true;
-    *relayout = true;
-    return tree_show(c, at, node, now);
-}
 
 /* Whether what the layout reads of `r` differs from `was` and its layout block from `lay_was`. */
 static bool tree_box_differs(const tree_node_t *r, const tree_node_t *was, const tree_lay_t *lay_was)
@@ -256,13 +247,27 @@ static bool tree_within(uint16_t at, uint16_t top)
     return false;
 }
 
+/* Whether the record's object would hug its content on an axis as hugs_axis_of() reads its styles: a size of content,
+ * which a `fill` along its parent's flow is too (a weight over a content size, resolve_size()), or the content floor a
+ * stretch across a row or a col that hugs gets where it states no minimum (floor_axis()); never a cell a grid stretches. */
+/* @cost O(depth) per call; as tree_hugs */
+static bool tree_hugs_styled(const tree_node_t *r, bool horizontal)
+{
+    int16_t spec = horizontal ? r->w_spec : r->h_spec;
+    if (spec == TS_HUG) return !tree_stretched(r, horizontal);
+    if (spec != TS_FILL || r->parent == TREE_NONE) return false;
+    const tree_node_t *parent = &s_tree.n[r->parent];
+    if (parent->kind != TK_ROW && parent->kind != TK_COL) return false;
+    return tree_flows_along(parent, horizontal) || (!(horizontal ? r->min_w : r->min_h) && tree_hugs(parent, horizontal));
+}
+
 /* What record `at` is to its children as a host of gates, the object path's kids_chain_of(): sized by itself on both
  * axes, or, where the record above it is such a host, by children none of which can stretch on an axis it hugs. */
 /* @cost O(depth x children x copies x scopes) per call; depth <= LUMILANG_MAX_DEPTH, the records above it, as child_stretches_into */
 static bool tree_chain(ctx_t *c, uint16_t at)
 {
     const tree_node_t *r = &s_tree.n[at];
-    bool hugs_w = r->w_spec == TS_HUG && !tree_stretched(r, true), hugs_h = r->h_spec == TS_HUG && !tree_stretched(r, false);
+    bool hugs_w = tree_hugs_styled(r, true), hugs_h = tree_hugs_styled(r, false);
     if (!hugs_w && !hugs_h) return true;
     if (r->parent == TREE_NONE || !tree_chain(c, r->parent)) return false;
     lumiv_t node = lumiv_at_scope(c->doc, s_tree.n[at].node, s_tree.n[at].scope);
@@ -332,6 +337,53 @@ static bool tree_gate_flip(ctx_t *c, uint16_t at, bool *relayout)
     return read;
 }
 
+/* Whether record `at` holds a structural pick the state has moved from the figure of its build, read in its scope
+ * with the document's classes: what a gate built again would read anew. */
+/* @cost O(refs x (program + keys)) per record; as tree_picks_fold */
+static bool tree_pick_stale(ctx_t *c, uint16_t at)
+{
+    const tree_node_t *r = &s_tree.n[at];
+    if (!tree_built(r) || !(r->picks & 1)) return false;
+    scope_read_in(c, r->scope);
+    return tree_picks_fold(c, patched(c, lumiv_at_scope(c->doc, r->node, r->scope), LUMIK_CLASS), 0, 0) != r->picks;
+}
+
+/* A `hidden` moved at record `at`, no gate of its own (a part under an arc, or in a box sized by what it holds): the
+ * object path builds the gate above it again (lumip_check(), gate_flip()), every structural pick under it read anew. So
+ * where a record of that gate, or of the tree with no gate, holds a stale pick, the gate is read again
+ * (tree_gate_flip); with none the show or hide in place is that build. False: only a build takes it. */
+/* @cost O(depth x depth x children x copies x scopes + nodes x (refs x program + classes x keys)) per flip; nodes = the gate's subtree, as tree_gate_of, tree_pick_stale and tree_gate_flip */
+static bool tree_hidden_flip(ctx_t *c, uint16_t at, bool *relayout)
+{
+    uint16_t scope = c->fs, gate = c->in_repeat ? TREE_NONE : tree_gate_of(c, at), end = tree_past(gate);
+    *relayout = true;
+    if (gate == at) return true;   /* its own gate: parked or shown, each pick under it asked in its turn (tree_patch_classes) */
+    bool stale = false;
+    for (uint16_t under = gate == TREE_NONE ? 0 : gate; !stale && under != end; under = tree_after(under)) stale = tree_pick_stale(c, under);
+    scope_read_in(c, scope);
+    c->cls_valid = false;
+    return !stale || tree_gate_flip(c, at, relayout);
+}
+
+/* Record `at`'s `hidden` read again and, where it moved, the gate it stands in asked (tree_hidden_flip). False: only a
+ * build takes it. */
+/* @cost O(texts + instr + depth x depth x children x copies x scopes + nodes x (refs x program + classes x keys)) per record; as tree_hidden and tree_hidden_flip */
+static bool tree_hidden_patch(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout)
+{
+    return !tree_hidden(c, &s_tree.n[at], node) || tree_hidden_flip(c, at, relayout);
+}
+
+/* A state change at a record not read yet: its `hidden` alone is read; turned off, the record shows for the first time
+ * (tree_show), the tree is laid out again and the gate it stands in is asked (tree_hidden_flip). False: that show was
+ * turned back, or only a build takes its gate. */
+/* @cost O(texts + instr + nodes x classes x items x keys + records x anims) per record; as tree_hidden, tree_show and tree_hidden_flip; bounded: tree_show's looks are the shown subtree's */
+static bool tree_patch_unbuilt(ctx_t *c, uint16_t at, lumiv_t node, uint32_t now, bool *relayout)
+{
+    if (!tree_hidden(c, &s_tree.n[at], node)) return true;
+    *relayout = true;
+    return tree_show(c, at, node, now) && tree_hidden_flip(c, at, relayout);
+}
+
 /* A state change at record `at`, what it reads of its classes. With no pick, or one that moves in place, its paint is
  * read again (`*moved`), a reshaping pick's box too (tree_reread). A structural pick is asked as the object path asks
  * its gate: held (`*held`: its classes stand as built) while hidden, which parks the gate, where this pass's flip read
@@ -358,7 +410,11 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
 {
     tree_node_t *r = &s_tree.n[at];
     bool hidden_was = r->flags & TF_HIDDEN;   /* kinds: a record that hides or shows where it stays repaints */
-    if (tree_hidden(c, r, node)) *relayout = true;
+    if (!tree_hidden_patch(c, at, node, relayout)) {   /* the gate above it is built again, and here only a build does that */
+        s_bound_refused = true;
+        return;
+    }
+    r = &s_tree.n[at];
     if (r->press_kind & TREE_PLACEHOLDER) {   /* kinds: a placeholder reads its `hidden` and nothing else */
         if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_invalidate(r, 0);
         return;
