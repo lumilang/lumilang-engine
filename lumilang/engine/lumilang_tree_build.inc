@@ -79,28 +79,74 @@ static void tree_spacing(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (voc == LUMIVV_Y || voc == LUMIVV_BOTH) { r->flags |= TF_SCROLL_Y; r->pad[1] += lane; }
 }
 
-/* What a kind reads beyond its box: a text, an icon, a bound value, a tap's or a hold's `set`, its states, its looks.
- * False: its picture or a bound size refused the build. */
+/* What a kind reads beyond its box: a text, an icon, a bound value, a tap's or a hold's `set`, its states, its looks;
+ * its `hidden` is read before this (tree_add, tree_patch_one). False: its picture or a bound size refused the build. */
 /* @cost O(classes x items x keys) per node; as tlook_collect */
 static bool tree_kind_read(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     if (!tree_bound_build(c, r, node)) return false;   /* values: the keys a state change reads again */
-    if (r->kind == TK_LABEL || r->kind == TK_BUTTON) tree_text(c, r, node);
     if (r->kind == TK_IMAGE) tree_image(r);
+    if (s_tree_trial) return true;
+    if (r->kind == TK_LABEL || r->kind == TK_BUTTON) tree_text(c, r, node);
     if (r->kind == TK_SLIDER) tree_value(c, r, node);
     lumiv_t on = P(c, node, LUMIK_ON);
     if (tree_action_fires(lumiv_get(on, LUMIK_TAP))) r->flags |= TF_TAP;     /* values: a `set` to write or a verb to report */
     if (tree_action_fires(lumiv_get(on, LUMIK_HOLD))) r->flags |= TF_HOLD;
     tree_input_read(c, r, node);
     tree_states(c, r, node);
-    tree_hidden(c, r, node);
     tlook_collect(c, r, node);
     return true;
 }
 
-/* One record and, depth first, its children's. -1: the document has what this POC does not draw, or a limit turned
- * the build back: more than TREE_MAX records in one tree, no memory for the next, a picture it cannot hold. */
-/* @cost O(nodes x classes x items x keys) per build; nodes <= TREE_MAX, as tree_kind_read; bounded: tree_add_child and tree_add_repeat recurse into tree_add once per record, which the nodes factor counts */
+/* Room for one more record: doubled as it fills, so a build holds at most twice its records; by a quarter while a
+ * first show adds to an array the build fitted. False: no memory, the records as they were. */
+static bool tree_record_room(void)
+{
+    if (s_tree.count < s_tree.cap) return true;
+    uint32_t room = LV_MIN(s_tree_showing ? s_tree.cap + LV_MAX(s_tree.cap / 4u, 8u) : s_tree.cap * 2u, TREE_MAX);
+    tree_node_t *more = lumilang_realloc(s_tree.n, sizeof(tree_node_t) * room);
+    if (!more) return false;
+    s_tree.n = more;
+    s_tree.cap = (uint16_t) room;
+    return true;
+}
+
+/* Record `at`'s node read into it, all but its `hidden` and its children: its sizes, spacing and paint, what its
+ * kind reads and keeps beside it, its copy, clip and shadow, its place. False: the document has what this POC does
+ * not draw, or a limit turned the read back. */
+/* @cost O(classes x items x keys + shapes x (pts x count x instr + ptx x len) + binds x (texts + instr)) per node; as tree_kind_read and tree_kind_build */
+static bool tree_read(ctx_t *c, uint16_t at, lumiv_t node, int pkind)
+{
+    tree_node_t *r = &s_tree.n[at];
+    r->color = r->parent == TREE_NONE ? s_tree.color : s_tree.n[r->parent].color;
+    tree_sizes(c, r, node, pkind, r->parent == TREE_NONE);
+    tree_spacing(c, r, node);
+    if (s_tree_trial) tree_font_read(c, r, node);
+    else tree_paint(c, r, node);
+    if (!tree_kind_read(c, r, node)) return false;
+    if (!tree_kind_build(c, at, node)) return false;   /* kinds: a group hosted, a bar's or a slider's value and range */
+    if (!s_tree_trial && !tree_compose_read(c, at, node)) return false;   /* compose: `cache`, a surface in the cache's store; `clip` */
+    return tree_layout_read(c, &s_tree.n[at], node, pkind);
+}
+
+/* Record `at`'s children added as records, depth first, at the records' end. False: one refused the build. */
+/* @cost O(nodes x classes x items x keys) per record; nodes = its subtree, as tree_add_child; bounded: tree_add_child recurses into tree_add once per record, which the nodes factor counts */
+static bool tree_children(ctx_t *c, uint16_t at, lumiv_t node)
+{
+    int kind = s_tree.n[at].kind;
+    if (!tree_container(&s_tree.n[at]) || kind == TK_SPACER) return true;
+    uint16_t last = TREE_NONE;
+    LUMIV_FOREACH(child, P(c, node, LUMIK_CHILDREN))
+        if (!tree_add_child(c, child, at, kind, &last)) return false;   /* shapes: linked after the last; a repeat's children once per instance */
+    return true;
+}
+
+/* One record and, depth first, its children's. A node hidden as the build comes to it (never the root) keeps its
+ * record unread (TREE_UNBUILT) until it first shows (tree_show), as the object path builds a hidden node at its first
+ * show (build_hidden()); the build reads its subtree once in a trial, which the caller closes (tree_trial_close), so
+ * what refuses a document refuses it at the build. -1: what this POC does not draw, or a limit (TREE_MAX records, no
+ * memory, a picture it cannot hold). */
+/* @cost O(nodes x classes x items x keys) per build; nodes <= TREE_MAX, as tree_read and tree_children; bounded: tree_add_child and tree_add_repeat recurse into tree_add once per record, which the nodes factor counts */
 static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
 {
     node = tree_instance(c, node);   /* kinds: an instance is its definition's root, in its scope */
@@ -111,15 +157,9 @@ static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
         tree_refused("records");
         return -1;
     }
-    if (s_tree.count == s_tree.cap) {   /* doubled as it fills, so a build holds at most twice its records */
-        uint32_t room = LV_MIN(s_tree.cap * 2u, TREE_MAX);
-        tree_node_t *more = lumilang_realloc(s_tree.n, sizeof(tree_node_t) * room);
-        if (!more) {
-            tree_refused("memory");
-            return -1;
-        }
-        s_tree.n = more;
-        s_tree.cap = (uint16_t) room;
+    if (!tree_record_room()) {
+        tree_refused("memory");
+        return -1;
     }
     uint16_t at = s_tree.count++;
     tree_node_t *r = &s_tree.n[at];
@@ -132,19 +172,24 @@ static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
     r->value = -1;
     scope_read_in(c, node.s);
     c->cls_valid = false;
-    r->color = parent == TREE_NONE ? s_tree.color : s_tree.n[parent].color;
-    tree_sizes(c, r, node, pkind, parent == TREE_NONE);
-    tree_spacing(c, r, node);
-    tree_paint(c, r, node);
-    if (!tree_kind_read(c, r, node)) return -1;
-    if (!tree_kind_build(c, at, node)) return -1;   /* kinds: a group hosted, a bar's or a slider's value and range */
-    if (!tree_compose_read(c, at, node)) return -1;   /* compose: `cache`, a surface in the cache's store; `clip` */
-    if (!tree_layout_read(c, r, node, pkind)) return -1;
-    if (!tree_container(r) || kind == TK_SPACER) return at;
-    uint16_t last = TREE_NONE;
-    LUMIV_FOREACH(child, P(c, node, LUMIK_CHILDREN))
-        if (!tree_add_child(c, child, at, kind, &last)) return -1;   /* shapes: linked after the last; a repeat's children once per instance */
-    return at;
+    if (!tree_hidden(c, r, node) || parent == TREE_NONE || s_tree_trial)
+        return tree_read(c, at, node, pkind) && tree_children(c, at, node) ? at : -1;
+    if (s_tree_showing) {   /* under a part first shown: the build's trial read it */
+        r->bound = TREE_UNBUILT;
+        return at;
+    }
+    s_tree_tried.record = (uint16_t) (at + 1u);
+    s_tree_tried.flags = r->flags;
+    s_tree_tried.lay = s_tree.n_lay;
+    s_tree_tried.readings = s_tree.kinds.readings;
+    s_tree_tried.frames = s_tree.shapes.frames;
+    s_tree_tried.icons = s_tree.n_icons;
+    s_tree_tried.blocks = s_tree.n_blocks;
+    s_tree_trial = true;
+    bool read = tree_read(c, at, node, pkind) && tree_children(c, at, node);
+    s_tree_trial = false;
+    if (!read) s_tree_tried.record = 0;   /* nothing to close: the build is turned back */
+    return read ? at : -1;
 }
 
 static const tree_add_hooks_t s_tree_add = { .add = tree_add, .repeat = tree_add_repeat };

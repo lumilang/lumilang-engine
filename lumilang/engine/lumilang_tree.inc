@@ -17,6 +17,7 @@
 #define TREE_NONE 0xFFFFu
 #define TREE_MAX 32767u             /* one tree's records, which `press` and `scroller` index in an int16; a build past it is refused, logged and counted */
 #define TREE_INV_MAX 32u            /* LV_INV_BUF_SIZE: the dirty areas kept between two refreshes */
+#define TREE_INV_FIRST 4u           /* the areas a tree's list holds when its first is kept; it doubles up to TREE_INV_MAX */
 #define TREE_LOOK_ENTRIES 16u       /* a record's `while` entries, the schema's maxItems, plus its native looks */
 #define TREE_LOOK_SETS 32u
 #define TREE_HOLD_MS 400            /* LV_INDEV_DEF_LONG_PRESS_TIME: a hold fires at this */
@@ -24,6 +25,12 @@ enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLID
 enum { TF_SCROLL_X = 1, TF_SCROLL_Y = 2, TF_TAP = 4, TF_DYN = 8, TF_GROW = 16, TF_WRAP = 32, TF_HIDDEN = 64, TF_HOLD = 128 };
 enum { TST_PRESSED = 1, TST_DISABLED = 2, TST_CHECKED = 4, TST_OWN_COLOR = 8 };   /* a record's own states; OWN_COLOR: it states a `color` */
 enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 };   /* the keypad's focus is on it, its value is being edited, a drag has it or the record it is in (input sets these, looks read them through tree_state_set), a scroll of it is under way */
+/* On tree_node_t.bound, above the TREE_BOUND rows: a record whose node was hidden when the build came to it and has
+ * not shown since holds its node, its links and `hidden` and nothing else (tree_add); it is read, and its children
+ * are added, when it first shows (tree_show), as the object path builds a hidden node at its first show. REFUSED: that
+ * first show was turned back (a limit, a layout the records do not lay out); shown again, the patch fails at once. */
+#define TREE_UNBUILT 0x4000u
+#define TREE_SHOW_REFUSED 0x2000u
 /* A size as stated: px >= 0, else one of these, or TS_PCT - percent */
 #define TS_HUG (-1)
 #define TS_FILL (-2)
@@ -57,7 +64,7 @@ typedef struct {
     /* paint: */
     uint16_t paint;                    /* 1 + the record's paint block (a border's colour, a ramp, a fill); 0 none */
     /* values: */
-    uint16_t bound;                    /* the TREE_BOUND rows the state moves on it, one bit each; TREE_BOUND_HELD */
+    uint16_t bound;                    /* the TREE_BOUND rows the state moves on it, one bit each; TREE_BOUND_HELD, TREE_UNBUILT, TREE_SHOW_REFUSED */
 } tree_node_t;
 
 #define TREE_KINDS_TYPES
@@ -73,7 +80,7 @@ typedef struct {
 typedef struct tree_s {
     tree_node_t *n;
     uint16_t count, cap;
-    lv_obj_t *root;                    /* the one object: the screen, or an island's host */
+    lv_obj_t *root;                    /* the one object: the screen */
     const lv_font_t *font;             /* the root's text font and colour, which every record inherits */
     lv_color_t color;
     int16_t press, scroller;           /* the record pressed and the scroller a drag moves; -1 none */
@@ -84,22 +91,19 @@ typedef struct tree_s {
     tlook_t **look;                    /* the look blocks, by tree_node_t.look - 1 */
     uint16_t n_look, cap_look;
     lv_timer_t *timer;                 /* the looks' heartbeat, and under LUMILANG_TREE_REFR the refresh */
-    lv_area_t *inv, *sync;             /* TREE_INV_MAX each, one block held while this tree owns the refresh (tree_refr_own): the dirty areas of the next refresh, and what the last one drew, owed to the other buffer of a double-buffered full or direct display */
-    uint16_t n_inv, n_sync;
-    bool refr_owned;                   /* LVGL's refresh timer is deleted: this file refreshes the display */
-    uint32_t refreshes, bands, px;     /* what the owned refresh drew, for a measurement */
-    /* island: */
+    lv_area_t *inv, *sync;             /* held while this tree owns the refresh (tree_refr_own), each from its first use: the dirty areas of the next refresh (tree_inv_room), and what the last one drew, owed to the other buffer of a double-buffered direct display (tree_sync_room) */
+    uint8_t n_inv, n_sync;             /* <= TREE_INV_MAX */
+    uint8_t cap_inv, cap_sync;         /* the areas each list has room for */
+    /* trees: */
     struct tree_s *next;               /* the trees alive, the newest first */
     const luminode_doc_t *doc;            /* the document its records read; its entry points wait until that is the one held */
-    lv_obj_t *host;                    /* an island's host, an object the object path built; NULL: a whole document */
-    lv_area_t host_at;                 /* the host's box its records were last laid in */
     lumilang_icon_t *icons;               /* the icons its images hold, grown as they come */
     uint16_t n_icons, cap_icons;
     image_block_t **blocks;            /* the inline pictures its images hold, grown as they come */
     uint16_t n_blocks, cap_blocks;
     uint8_t entered;                   /* the entry points running on it; freed meanwhile, it goes when the last leaves */
     bool dead;
-    lv_opa_t host_opa;                 /* an island's host's opacity with its ancestors', as it was drawn last; LVGL fades an object's own draws by it, records here */
+    bool refr_owned;                   /* this tree refreshes the display: its callback is on the display's refresh start (tree_refr_own) */
     /* layout: */
     struct tree_lay *lay;              /* the layout blocks, by tree_node_t.lay - 1 */
     uint16_t n_lay, cap_lay;
@@ -109,7 +113,7 @@ typedef struct tree_s {
     bool fades;                        /* a record states an `opacity` or a look names one: tlook_fade() walks the ancestors */
     bool tl_running;                   /* a document look moved on the last pass */
     uint8_t n_swap;                    /* how many of `swap` are on */
-    tswap_t swap[TREE_LOOK_SWAPS];     /* the picked texts fading through */
+    tswap_t *swap;                     /* TREE_LOOK_SWAPS slots for the picked texts fading through, from the first fade (tlook_swap_start); NULL before it */
     /* input: */
     struct tree_grab_s **grab;         /* the grab blocks, by tree_node_t.zone - 1 */
     uint16_t n_grab, cap_grab;
@@ -134,7 +138,33 @@ static tree_t *s_tree_now = &s_tree_none;
 
 static bool tree_active(void) { return s_tree.n != NULL; }
 
+/* Whether the record's node has been read into it: not one that began hidden and has not shown yet (TREE_UNBUILT). */
+static bool tree_built(const tree_node_t *r) { return !(r->bound & TREE_UNBUILT); }
+
+/* The record after `at` in the order the tree is drawn and dumped in: its first child, else the next of its parent's
+ * children, else that of the nearest record above with one; TREE_NONE past the last. A build adds records in this
+ * order; a part that first shows later has its records at the array's end (tree_show), in their place by these links. */
+/* @cost O(depth) per step; depth <= LUMILANG_MAX_DEPTH, the climb from a last child */
+static uint16_t tree_after(uint16_t at)
+{
+    if (s_tree.n[at].first != TREE_NONE) return s_tree.n[at].first;
+    for (; at != TREE_NONE; at = s_tree.n[at].parent)
+        if (s_tree.n[at].next != TREE_NONE) return s_tree.n[at].next;
+    return TREE_NONE;
+}
+
 static tree_t *s_tree_list;                        /* the trees alive, the newest first */
+
+/* A trial is under way (tree_add): a node hidden at the build and all under it are read only for what can refuse the
+ * document by name (a bound size, a picture, a bar's value, a grid) and for what the layout checks read (sizes,
+ * places); no text, paint, press, look, hosted group, line or copy is made. */
+static bool s_tree_trial;
+
+/* The trial to close (tree_trial_close): 1 + its record (0: none), the record's flags before it, and how far the
+ * lists it adds to had come: all past these goes when it closes. */
+static struct { uint16_t record, lay, readings, frames, icons, blocks; uint8_t flags; } s_tree_tried;
+
+static bool s_tree_showing;   /* a part is being added at its first show: the records, fitted to the build's, grow by a quarter and not by doubling */
 
 /* Whether a tree's entry points may run: alive, and the document its records read is the one held. */
 static bool tree_live(const tree_t *tree) { return !tree->dead && tree->n && tree->doc == s_doc_owned; }

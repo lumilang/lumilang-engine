@@ -15,7 +15,7 @@ typedef struct { lv_obj_t *obj; tree_t *tree; uint16_t record; } focus_stop_t;
 
 /* The one record focus is on, whether a key put it there (LV_STATE_FOCUS_KEY: the ring shows) and the screen whose
  * trees hold stops (focus_end's). */
-static struct { tree_t *tree; uint16_t record; bool key; lv_obj_t *screen; } s_tree_focus;
+static struct { tree_t *tree; uint16_t record; bool key, came; lv_obj_t *screen; } s_tree_focus;   /* came: a first show marked a stop (tree_focus_shown) */
 
 static bool tree_focus_ringed(uint16_t at)
 {
@@ -81,12 +81,36 @@ static bool tree_focus_stop_node(ctx_t *c, const tree_node_t *r)
     return !lumiv_ok(P(c, node, LUMIK_VALUE)) && lumiv_ok(lumiv_get(node, LUMIK_BIND));
 }
 
-/* The entered tree's stops marked (TIN_STOP), at the build; an island's record 0 is its host, an object. */
-/* @cost O(nodes x classes) per build; as tree_focus_stop_node */
-static void tree_focus_stops(ctx_t *c)
+/* Record `at` marked a stop (TIN_STOP) where it is one; a record not read yet is none until it first shows. */
+/* @cost O(classes) per record; as tree_focus_stop_node */
+static void tree_focus_stop(ctx_t *c, uint16_t at)
 {
-    for (uint16_t at = s_tree.host ? 1 : 0; at < s_tree.count; at++)
-        if (tree_focus_stop_node(c, &s_tree.n[at])) s_tree.n[at].press_kind |= TIN_STOP;
+    if (tree_built(&s_tree.n[at]) && tree_focus_stop_node(c, &s_tree.n[at])) s_tree.n[at].press_kind |= TIN_STOP;
+}
+
+/* The entered tree's stops marked from record `from` on. */
+/* @cost O(nodes x classes) per build; as tree_focus_stop */
+static void tree_focus_stops(ctx_t *c, uint16_t from)
+{
+    for (uint16_t at = from; at < s_tree.count; at++) tree_focus_stop(c, at);
+}
+
+/* A first show's stops marked: record `at`'s and those from `from` on; whether one came is kept for focus (tree_focus_came). */
+/* @cost O(nodes x classes) per show; as tree_focus_stops */
+static void tree_focus_shown(ctx_t *c, uint16_t at, uint16_t from)
+{
+    tree_focus_stop(c, at);
+    tree_focus_stops(c, from);
+    s_tree_focus.came |= (s_tree.n[at].press_kind & TIN_STOP) != 0;
+    for (uint16_t added = from; added < s_tree.count; added++) s_tree_focus.came |= (s_tree.n[added].press_kind & TIN_STOP) != 0;
+}
+
+/* Whether a first show marked a stop since this was last asked. */
+static bool tree_focus_came(void)
+{
+    bool came = s_tree_focus.came;
+    s_tree_focus.came = false;
+    return came;
 }
 
 static focus_stop_t tree_focus_none(void) { return (focus_stop_t) { NULL, NULL, 0 }; }
@@ -130,7 +154,7 @@ static bool tree_focus_plain(focus_stop_t stop)
 }
 
 /* The record's place under its tree's object, as okey_of() numbers an object's: each record's index among its siblings
- * from the object down; an island's record 0 is the host itself and adds nothing. The count written, at most `room`. */
+ * from the object down, the root record the object's first. The count written, at most `room`. */
 /* @cost O(depth x siblings) per call; depth <= LUMILANG_MAX_DEPTH */
 static int tree_focus_path(focus_stop_t stop, uint16_t *out, int room)
 {
@@ -139,11 +163,7 @@ static int tree_focus_path(focus_stop_t stop, uint16_t *out, int room)
     int count = 0;
     for (uint16_t at = stop.record; at != TREE_NONE && count < room && count <= LUMILANG_MAX_DEPTH; at = records[at].parent) {
         uint16_t parent = records[at].parent, index = 0;
-        if (parent == TREE_NONE) {
-            if (stop.tree->host) break;
-        } else {
-            for (uint16_t sibling = records[parent].first; sibling != TREE_NONE && sibling != at; sibling = records[sibling].next) index++;
-        }
+        for (uint16_t sibling = parent == TREE_NONE ? at : records[parent].first; sibling != TREE_NONE && sibling != at; sibling = records[sibling].next) index++;
         reversed[count++] = index;
     }
     for (int step = 0; step < count; step++) out[step] = reversed[count - 1 - step];
@@ -152,8 +172,8 @@ static int tree_focus_path(focus_stop_t stop, uint16_t *out, int room)
 
 static void tree_focus_coords(focus_stop_t stop, lv_area_t *area) { tree_area(&stop.tree->n[stop.record], area); }
 
-/* An island's host object, the object scrollers above it move for its stops; NULL for a whole document. */
-static lv_obj_t *tree_focus_host(focus_stop_t stop) { return stop.tree->host; }
+/* The object scrollers above a tree move for its stops: none, a whole document's tree is its screen. */
+static lv_obj_t *tree_focus_host(focus_stop_t stop) { (void) stop; return NULL; }
 
 /* @cost O(bytes) per call; as tree_node_id */
 static const char *tree_focus_id(focus_stop_t stop, char *out, size_t cap)

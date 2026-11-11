@@ -26,12 +26,12 @@ static bool tree_drag_across(void)
 }
 
 /* `dragging` on the drag record and everything in it (drag_state_tree()); a tap the press was handed over from stops looking pressed. */
-/* @cost O(nodes x depth + looks x entries x tracks x entries x sets) per claim or lift; the records after the host asked for their ancestor, then tlook_states; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+/* @cost O(nodes x depth + looks x entries x tracks x entries x sets) per claim or lift; the records after the host as the tree is drawn, asked for their ancestor, then tlook_states; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_drag_state(bool on)
 {
     tree_t *was = tree_enter(s_tree_pointer);   /* the drag part asks from its own gesture, outside every tree */
     uint16_t host = (uint16_t) s_tree_input.host;
-    for (uint16_t record = host; record < s_tree.count && (record == host || tree_is_above(host, record)); record++) {
+    for (uint16_t record = host; record != TREE_NONE && (record == host || tree_is_above(host, record)); record = tree_after(record)) {
         tree_node_t *r = &s_tree.n[record];
         r->state = (uint8_t) (on ? r->state | TST_DRAGGING : r->state & ~TST_DRAGGING);
     }

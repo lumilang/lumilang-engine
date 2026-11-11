@@ -58,6 +58,22 @@ static int tree_side_of(const void *list, size_t stride, uint16_t count, uint16_
     return -1;
 }
 
+/* The last entry of such a list moved down to its place in record order: a record that first shows after the build
+ * (tree_show) has its own entry added after those of later records. */
+/* @cost O(count x stride) per call; count <= TREE_MAX, the entries after its place moved up one; stride <= 24 B */
+static void tree_side_place(void *list, size_t stride, uint16_t count)
+{
+    for (uint16_t slot = count; slot > 1; slot--) {
+        char *here = (char *) list + (slot - 1u) * stride, *before = here - stride;
+        if (*(const uint16_t *) before <= *(const uint16_t *) here) return;
+        for (size_t byte = 0; byte < stride; byte++) {
+            char kept = here[byte];
+            here[byte] = before[byte];
+            before[byte] = kept;
+        }
+    }
+}
+
 /* What record `record` hosts: its group, its line, its arc; NULL for none. */
 /* @cost O(hosts) per call; as tree_side_of; hosts = the document's hosted groups and lines, <= TREE_MAX */
 static void *tree_host_of(uint16_t record)
@@ -187,6 +203,7 @@ static lv_color_t tree_group_color(const shapes_t *group)
 static bool tree_group_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
     if (lumiv_ok(lumiv_get_out(node, LUMIK_CAMERA))) return false;
+    if (s_tree_trial) return true;   /* a trial hosts nothing: the group refuses no document past here */
     bool dynamic = false;
     s_tree_kinds.building = (uint16_t) (at + 1u);
     shapes_t *group = shapes_make(c, NULL, node, &dynamic);
@@ -384,6 +401,7 @@ static bool tree_line_dynamic(ctx_t *c, const line_draw_t *line, lumiv_t node)
 static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
     if (lumiv_ok(P(c, node, LUMIK_ROUTE)) || lumiv_ok(P(c, node, LUMIK_MOTION)) || lumiv_ok(P(c, node, LUMIK_POC_TREND))) return false;
+    if (s_tree_trial) return true;   /* a trial hosts nothing: the line refuses no document past here */
     bool closed = s_tree.n[at].kind == TK_POLYGON;
     line_draw_t *line = line_draw_alloc(c, node, NULL, closed);
     if (!line || !tree_host_add(at, s_tree.n[at].kind, line)) {
@@ -441,6 +459,7 @@ static bool tree_arc_style(ctx_t *c, tree_arc_t *arc, lumiv_t node)
 /* @cost O(classes + reasons x len) per build; as tree_arc_style and tree_refused */
 static bool tree_arc_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
+    if (s_tree_trial) return true;   /* a trial hosts nothing: its reading has been asked */
     tree_arc_t *arc = lumilang_calloc(1, sizeof *arc);
     if (!arc || !tree_host_add(at, TK_ARC, arc)) {
         free(arc);

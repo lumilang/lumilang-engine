@@ -47,7 +47,7 @@ static void tree_line_box(const line_draw_t *line, lv_area_t *box)
 
 /* Record `at`'s line into `layer`, whose clip is the record's box grown by the line's reach: laid out where the box
  * moved and drawn by line_draw_in(), under the recolour the looks over it lay on the layer, faded as the record is.
- * A `clip` lives on the parent box: an island's host object, or a record (compose). */
+ * A `clip` lives on the parent box, a record (compose). */
 /* @cost O(hosts + pts x rows x w) per draw; as tree_line_of and line_draw_in */
 static void tree_draw_line(lv_layer_t *layer, uint16_t at, lv_color32_t recolor)
 {
@@ -57,12 +57,10 @@ static void tree_draw_line(lv_layer_t *layer, uint16_t at, lv_color32_t recolor)
     lv_area_t box, clip_area;
     const lv_area_t *clip_rect = NULL;
     tree_area(r, &box);
-    int32_t clip_r = s_tree.host && r->parent == 0 ? line_parent_clip(s_tree.host, &clip_area, &clip_rect) : 0;
-    if (!clip_rect) clip_r = s_tree_compose.clip_of(r->parent, &clip_area, &clip_rect);   /* compose: a record parent's `clip` */
+    int32_t clip_r = s_tree_compose.clip_of(r->parent, &clip_area, &clip_rect);   /* compose: a record parent's `clip` */
     lv_color32_t recolor_was = layer->recolor;
     layer->recolor = recolor;
-    /* line_draw_cb() strokes at the layer's opacity (an island host's `opacity` is LVGL's layer over this draw); a
-     * record's own looks fade it where no layer does */
+    /* line_draw_cb() strokes at the layer's opacity; a record's own looks fade it where no layer does */
     line_draw_in(line, layer, &box, tlook_layer_opa(layer, r), clip_r, clip_rect);
     layer->recolor = recolor_was;
 }
@@ -124,14 +122,40 @@ typedef struct {
 } tree_add_hooks_t;
 static const tree_add_hooks_t s_tree_add;
 
+/* The trial tree_add() made of a hidden node closed: what the layout checks find in the subtree it read is kept for
+ * the build's verdict (s_tree_keeps), then all it added goes but the record and its own layout block, which the
+ * checks ask of a child: the records under it, their readings and repeat runs, the icons and inline pictures held.
+ * The record is unread (TREE_UNBUILT) until it first shows. */
+/* @cost O(nodes x children x depth + nodes x depth x depth + icons + blocks) per hidden node; nodes = its subtree, as tree_layout_keeps */
+static void tree_trial_close(void)
+{
+    uint16_t at = (uint16_t) (s_tree_tried.record - 1u);
+    tree_node_t *r = &s_tree.n[at];
+    s_tree_tried.record = 0;
+    s_tree_keeps |= tree_layout_keeps(at);
+    for (uint16_t held = s_tree_tried.icons; held < s_tree.n_icons; held++) icon_release(s_tree.icons[held]);
+    for (uint16_t held = s_tree_tried.blocks; held < s_tree.n_blocks; held++) image_block_release(s_tree.blocks[held]);
+    s_tree.n_icons = s_tree_tried.icons;
+    s_tree.n_blocks = s_tree_tried.blocks;
+    s_tree_kinds.readings = s_tree_tried.readings;
+    s_tree_shapes.frames = s_tree_tried.frames;
+    s_tree.n_lay = LV_MAX(r->lay, s_tree_tried.lay);
+    s_tree.count = (uint16_t) (at + 1u);
+    r->first = TREE_NONE;
+    r->pic = NULL;
+    r->flags = s_tree_tried.flags;
+    r->bound = TREE_UNBUILT;
+}
+
 /* One child of record `at` added as a record (a `repeat` child's children once per instance), linked after *last.
  * False: it refused the build. */
-/* @cost O(count x nodes x classes x items x keys) per child; as tree_add and tree_add_repeat */
+/* @cost O(count x nodes x classes x items x keys) per child; as tree_add, tree_add_repeat and tree_trial_close */
 static bool tree_add_child(ctx_t *c, lumiv_t child, uint16_t at, int kind, uint16_t *last)
 {
     if (lumiv_vocab(lumiv_get_out(child, LUMIK_TYPE)) == LUMIVV_REPEAT) return s_tree_add.repeat(c, child, at, kind, last);
     int added = s_tree_add.add(c, child, at, kind);
     if (added < 0) return false;
+    if (s_tree_tried.record == added + 1) tree_trial_close();
     if (*last == TREE_NONE) s_tree.n[at].first = (uint16_t) added;
     else s_tree.n[*last].next = (uint16_t) added;
     *last = (uint16_t) added;

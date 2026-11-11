@@ -40,7 +40,8 @@ static const char *tree_dump_text(ctx_t *c, const tree_node_t *r, lumiv_t node, 
     return "";
 }
 
-/* Whether a dump shows record `at`: the objects build nothing for a node that is hidden, nor under one. */
+/* Whether a dump shows record `at`: the objects build nothing for a node that is hidden, nor under one; a record not
+ * read yet (TREE_UNBUILT) is hidden, and has no record under it. */
 /* @cost O(depth) per record; depth <= LUMILANG_MAX_DEPTH */
 static bool tree_dumped(int at)
 {
@@ -53,20 +54,23 @@ static bool tree_dumped(int at)
 /* @cost O(depth) per record; as tree_dumped */
 static int tree_dump_own(int at) { return !tree_dumped(at) ? 0 : s_tree.n[at].kind == TK_BUTTON && s_tree.n[at].text ? 2 : 1; }
 
-/* The dump rows of the records from `from` up to `end`. */
+/* The dump rows of the records before record `end`, in the order the tree is drawn (tree_after): the row a dump
+ * gives `end` itself. */
 /* @cost O(nodes x depth) per call; as tree_dumped over the records */
-static int tree_dump_rows(int from, int end)
+static int tree_dump_rows(int end)
 {
     int rows = 0;
-    for (int at = from; at < end; at++) rows += tree_dump_own(at);
+    for (uint16_t at = 0; at != TREE_NONE && at != end; at = tree_after(at)) rows += tree_dump_own(at);
     return rows;
 }
 
-/* The record of dump row `index` counted from record `from`, -1 past the last; `label`: the row is its text's label. */
+/* The record of dump row `index`, the records in the order the tree is drawn, -1 past the last; `label`: the row is
+ * its text's label. */
 /* @cost O(nodes x depth) per row; as tree_dumped over the records */
-static int tree_dump_record(int from, int index, bool *label)
+static int tree_dump_record(int index, bool *label)
 {
-    for (int at = from, rows = 0; at < s_tree.count; rows += tree_dump_own(at), at++)
+    int rows = 0;
+    for (uint16_t at = 0; at != TREE_NONE; rows += tree_dump_own(at), at = tree_after(at))
         if (index < rows + tree_dump_own(at)) {
             *label = index > rows;
             return at;
@@ -86,7 +90,7 @@ static void tree_dump_press(const tree_node_t *r, lumilang_dump_record_t *row)
 
 /* Record `at`'s own fields of its dump row: its kind, name, text, paint and states. */
 /* @cost O(nodes x depth + classes + children) per row; as tree_dump_rows, the id's read and tree_dump_text */
-static void tree_dump_fields(int at, int skipped, lumilang_dump_record_t *row)
+static void tree_dump_fields(int at, lumilang_dump_record_t *row)
 {
     static char name[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN], number[12], tap[LUMILANG_TEXT_MAX], hold[LUMILANG_TEXT_MAX];
     const tree_node_t *r = &s_tree.n[at];
@@ -113,7 +117,7 @@ static void tree_dump_fields(int at, int skipped, lumilang_dump_record_t *row)
     }
     row->font = tree_font(r);
     row->color = r->kind != TK_IMAGE ? r->color : r->parent == TREE_NONE ? s_tree.color : s_tree.n[r->parent].color;   /* an image's is the text colour around it, its tint apart */
-    row->parent = r->parent == TREE_NONE || (skipped && r->parent == 0) ? -1 : tree_dump_rows(skipped, r->parent);
+    row->parent = r->parent == TREE_NONE ? -1 : tree_dump_rows(r->parent);
     row->hidden = !tree_shown(r);
     tree_dump_press(r, row);
     const tree_lay_t *lay = tree_lay(r);   /* layout: a grid's columns, a grid child's span */
@@ -149,12 +153,12 @@ static bool tree_dump_grounds(const tree_node_t *ground, const tree_node_t *reco
 
 /* The row's depth under its object and the ground it is drawn on: the nearest record above that paints, or its own. */
 /* @cost O(depth) per row; depth <= LUMILANG_MAX_DEPTH */
-static void tree_dump_ground(const tree_node_t *r, int skipped, lumilang_dump_record_t *row)
+static void tree_dump_ground(const tree_node_t *r, lumilang_dump_record_t *row)
 {
     row->depth = 1;
     for (uint16_t up = r->parent; up != TREE_NONE; up = s_tree.n[up].parent) {
-        if (up >= skipped) row->depth++;
-        if (!row->grounded && up >= skipped && tree_dump_grounds(&s_tree.n[up], r, row)) row->grounded = true;   /* paint: a fill's or a ramp's two ends */
+        row->depth++;
+        if (!row->grounded && tree_dump_grounds(&s_tree.n[up], r, row)) row->grounded = true;   /* paint: a fill's or a ramp's two ends */
     }
     if (r->kind == TK_BAR || r->kind == TK_SLIDER) {   /* kinds: a bar's or a slider's ground is its track, as tree_draw_reading paints it */
         row->grounded = true;
@@ -166,7 +170,7 @@ static void tree_dump_ground(const tree_node_t *r, int skipped, lumilang_dump_re
 
 /* A button's row turned into the row of its text: the label the objects' button holds, where tree_draw_text() centres it. */
 /* @cost O(nodes x depth) per row; as tree_dump_rows */
-static void tree_dump_label(const tree_node_t *r, int at, int skipped, lumilang_dump_record_t *row)
+static void tree_dump_label(const tree_node_t *r, int at, lumilang_dump_record_t *row)
 {
     lv_point_t size = tree_text_size(r);
     row->area.x1 = r->x + r->w / 2 - size.x / 2;
@@ -179,7 +183,7 @@ static void tree_dump_label(const tree_node_t *r, int at, int skipped, lumilang_
     row->scrollbar = true;
     row->scroll_at = row->scroll_max = 0;
     row->scrolling = false;
-    row->parent = tree_dump_rows(skipped, at);
+    row->parent = tree_dump_rows(at);
     row->depth++;
     row->clickable = row->checked = row->pressed = row->focused = row->edited = row->dragging = false;
     row->ring = 0;
@@ -189,20 +193,19 @@ static void tree_dump_label(const tree_node_t *r, int at, int skipped, lumilang_
 }
 
 /* lumilang_dump.c's question per object: its `index`th record as a dump row. A whole document's root record is the first
- * row under its object; an island's is the host's own row, so its rows start at the host's children. */
+ * row under its object. */
 /* @cost O(trees + nodes x depth + classes) per row; as tree_dump_record and tree_dump_fields */
 static bool tree_dump_row(lv_obj_t *object, int index, lumilang_dump_record_t *row)
 {
     tree_t *tree = tree_drawing(object);
     if (!tree || index < 0) return false;
     tree_t *was = tree_enter(tree);
-    int skipped = s_tree.host ? 1 : 0;
     bool label = false;
-    int at = tree_dump_record(skipped, index, &label);
+    int at = tree_dump_record(index, &label);
     if (at >= 0) {
-        tree_dump_fields(at, skipped, row);
-        tree_dump_ground(&s_tree.n[at], skipped, row);
-        if (label) tree_dump_label(&s_tree.n[at], at, skipped, row);
+        tree_dump_fields(at, row);
+        tree_dump_ground(&s_tree.n[at], row);
+        if (label) tree_dump_label(&s_tree.n[at], at, row);
     }
     tree_leave(was);
     return at >= 0;
@@ -217,10 +220,10 @@ static int tree_find_record(const char *id, size_t length, tree_t **holder)
         if (!tree_live(tree)) continue;
         tree_t *was = tree_enter(tree);
         ctx_t c = tree_ctx();
-        for (int at = s_tree.host ? 1 : 0; at < s_tree.count && found < 0; at++) {
+        for (uint16_t at = 0; at != TREE_NONE && found < 0; at = tree_after(at)) {   /* the first of that name as the tree is drawn */
             char composed[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
-            const char *given = tree_node_id(&c, &s_tree.n[at], composed, sizeof composed);
-            if (strlen(given) != length || memcmp(given, id, length) || !tree_dumped(at)) continue;
+            const char *given = tree_dumped(at) ? tree_node_id(&c, &s_tree.n[at], composed, sizeof composed) : NULL;
+            if (!given || strlen(given) != length || memcmp(given, id, length)) continue;
             found = at;
             *holder = tree;
         }

@@ -236,7 +236,7 @@ static bool tree_lags(const tree_node_t *box, bool horizontal)
 }
 
 /* share_of() on a record that asks its hugging parent for `size`: a share, worked out of the parent's side once that
- * is fixed, by size_px(). A grid has no across. */
+ * is fixed, by size_px(). A grid has no across. In a wrapping parent a `%` is content, as share_of() has it. */
 /* @cost O(depth) per call; as tree_lags */
 static bool tree_share(const tree_node_t *parent, bool horizontal, size_val_t size)
 {
@@ -271,11 +271,12 @@ static bool tree_holds_share(const tree_node_t *box, bool horizontal)
 /* A floored stretch with a share in it: percent_place() gives the share its part while the stretch still sizes by its
  * content, so a share placed can widen the stretch and what hugs around it, and the next share is a part of more. The
  * record layout measures a box without its shares, so a document with such a stretch is refused. */
-/* @cost O(nodes x children x depth) per build; nodes = the entered tree's records; bounded: the children of all the records together are the records, each read once per axis */
-static bool tree_share_widens(void)
+/* @cost O(nodes x children x depth) per build; nodes = the entered tree's records from `from`; bounded: the children of all the records together are the records, each read once per axis */
+static bool tree_share_widens(uint16_t from)
 {
-    for (uint16_t at = 1; at < s_tree.count; at++) {
+    for (uint16_t at = LV_MAX(from, 1u); at < s_tree.count; at++) {
         const tree_node_t *r = &s_tree.n[at];
+        if (!tree_built(r)) continue;   /* asked in its trial */
         if ((tree_floored(r, true) && tree_holds_share(r, true)) || (tree_floored(r, false) && tree_holds_share(r, false))) return true;
     }
     return false;
@@ -292,11 +293,11 @@ static bool tree_high_at_first(const tree_node_t *r)
 /* Such a record inside a floored stretch down a row: the stretch is as high as the row and the row as its stretch, so
  * the objects keep the height of the first layout (lv_obj_refr_size leaves a size that did not change). Records lay
  * out from the widths as they are, so a document with one is refused. */
-/* @cost O(nodes x depth x depth) per build; nodes = the entered tree's records, each ancestor asked as tree_floored */
-static bool tree_first_height_stays(void)
+/* @cost O(nodes x depth x depth) per build; nodes = the entered tree's records from `from`, each ancestor asked as tree_floored */
+static bool tree_first_height_stays(uint16_t from)
 {
-    for (uint16_t at = 1; at < s_tree.count; at++) {
-        if (!tree_high_at_first(&s_tree.n[at])) continue;
+    for (uint16_t at = LV_MAX(from, 1u); at < s_tree.count; at++) {
+        if (!tree_built(&s_tree.n[at]) || !tree_high_at_first(&s_tree.n[at])) continue;
         for (uint16_t up = at; up != TREE_NONE; up = s_tree.n[up].parent)
             if (tree_floored(&s_tree.n[up], false)) return true;
     }
@@ -313,12 +314,12 @@ static int tree_span(const tree_node_t *q, int columns)
 /* A grid of shared rows, more than one, that is as high as its content: lv_grid shares out the height the grid has,
  * and that height is its content's, so the objects stay at their first layout's, the tallest child's, split over the
  * rows. Records measure content rows, so a document with such a grid is refused. A hidden child counts: it can show. */
-/* @cost O(nodes x depth) per build; nodes = the entered tree's records, each grid as tree_hugs; bounded: the children of all the grids together are the records, each placed once */
-static bool tree_rows_share_content(void)
+/* @cost O(nodes x depth) per build; nodes = the entered tree's records from `from`, each grid as tree_hugs; bounded: the children of all the grids together are the records, each placed once */
+static bool tree_rows_share_content(uint16_t from)
 {
-    for (uint16_t at = 0; at < s_tree.count; at++) {
+    for (uint16_t at = from; at < s_tree.count; at++) {
         const tree_node_t *r = &s_tree.n[at];
-        if (!tree_grid(r) || (tree_lay(r)->flags & TL_ROWS_CONTENT) || !tree_hugs(r, false)) continue;
+        if (!tree_built(r) || !tree_grid(r) || (tree_lay(r)->flags & TL_ROWS_CONTENT) || !tree_hugs(r, false)) continue;
         int columns = tree_lay(r)->columns, row = 0, column = 0, placed_row = 0, placed_column = 0;
         for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next)
             grid_place(&row, &column, tree_span(&s_tree.n[k], columns), columns, &placed_row, &placed_column);
@@ -327,13 +328,24 @@ static bool tree_rows_share_content(void)
     return false;
 }
 
-/* Why the entered tree's layout is not the records' to lay out, by the reason's name; NULL: the records lay it out. */
+/* Which layouts of the records from `from` on are not the records' to lay out, a bit each. A record not read
+ * (TREE_UNBUILT) is asked as a child only: its subtree was asked in its trial (tree_trial_close). */
+enum { TREE_KEEPS_SHARE = 1, TREE_KEEPS_ROWS = 2, TREE_KEEPS_LINES = 4 };
+static uint8_t s_tree_keeps;   /* what the trials of the build under way found */
+
 /* @cost O(nodes x children x depth + nodes x depth x depth) per build; as tree_share_widens, tree_first_height_stays and tree_rows_share_content */
-static const char *tree_layout_kept(void)
+static uint8_t tree_layout_keeps(uint16_t from)
 {
-    if (tree_share_widens()) return "share-in-stretch";
-    if (tree_rows_share_content()) return "rows-in-hug";
-    return tree_first_height_stays() ? "lines-in-stretch" : NULL;
+    return (uint8_t) ((tree_share_widens(from) ? TREE_KEEPS_SHARE : 0) | (tree_rows_share_content(from) ? TREE_KEEPS_ROWS : 0)
+                      | (tree_first_height_stays(from) ? TREE_KEEPS_LINES : 0));
+}
+
+/* Why a layout is not the records' to lay out, by the reason's name, the first of `keeps`; NULL: the records lay it out. */
+static const char *tree_layout_kept(uint8_t keeps)
+{
+    if (keeps & TREE_KEEPS_SHARE) return "share-in-stretch";
+    if (keeps & TREE_KEEPS_ROWS) return "rows-in-hug";
+    return keeps & TREE_KEEPS_LINES ? "lines-in-stretch" : NULL;
 }
 
 /* FR tracks of one weight, lv_grid's calc_cols() and calc_rows(): what the gaps leave of `room`, each track in turn
