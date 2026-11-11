@@ -164,6 +164,18 @@ static void tree_settle(ctx_t *c)
 
 /* ----------------------------------------------------------------------------------- a whole document's object -- */
 
+/* A live tree hung on `screen`: its DELETE reaches the screen's tracker, so none is added there. */
+/* @cost O(trees) per screen tracked; as tree_drop */
+static bool tree_covers_delete(const lv_obj_t *screen)
+{
+    for (const tree_t *tree = s_tree_list; tree; tree = tree->next)
+        if (!tree->dead && tree->root == screen) return true;
+    return false;
+}
+
+/* What the tree asks of the entry part when its screen goes: forget the document (on_screen_deleted(), set in lumilang.c). */
+static const lv_event_cb_t s_tree_screen_gone;
+
 /* The one object of a whole document's tree, and its screen: gone, shown, hidden, drawn and pressed. */
 /* @cost O(trees x areas + nodes x tracks + nodes x depth) per event; as tree_drop, tree_refr_take, tree_draw_cb and tree_press_cb; bounded: a press walks its own record's verbs and looks, held by the input section's limits */
 static void tree_root_cb(lv_event_t *e)
@@ -179,6 +191,7 @@ static void tree_root_cb(lv_event_t *e)
 #endif
     if (code == LV_EVENT_DELETE) {
         tree_drop(tree, false);
+        s_tree_screen_gone(e);   /* after the records: the document's forgetting frees what they read */
         return;
     }
     if (tree->dead) return;
