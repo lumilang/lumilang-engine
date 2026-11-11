@@ -89,7 +89,6 @@ typedef struct {
     bool moving : 1, fresh : 1;   /* moving: its document looks; fresh: not on the glass yet, so a look that is on snaps */
     bool native_moving : 1;
     bool eases : 1;          /* `transition_property`: the document's transition in place of the release's (tlook_timing) */
-    bool unpressed : 1;      /* a fill look was written while it was pressed alone: its kind's pressed fill is gone (tlook_native_land) */
     bool turns : 1;          /* an image a look turns or scales: a tlook_turn_t stands ahead of its document's entries */
     tlook_track_t track[];
 } tlook_t;
@@ -854,7 +853,7 @@ static int tlook_owner(const tlook_t *l, uint8_t lp, int below, const tlook_set_
     const tlook_kind_t *kind = tlook_kind(l);
     for (int i = below - 1; kind && i >= 0; i--) {
         const tlook_entry_t *en = &kind->entry[i];
-        if (!(l->holds & (1u << i)) || (l->unpressed && lp == TLP_BG && en->state == TST_PRESSED)) continue;
+        if (!(l->holds & (1u << i))) continue;
         for (uint8_t k = 0; k < en->n_sets; k++)
             if (kind->set[en->first_set + k].lp == lp) { *set = &kind->set[en->first_set + k]; return i; }
     }
@@ -1111,9 +1110,7 @@ static void tlook_darken_clear(tlook_t *l)
 
 /* The record's native tracks once its document's looks are written for the states it is in now. A local write stops
  * the property's transition on the object (lv_obj_set_local_style_prop()): a native property a document look shows
- * stands at its owner's look, unmoving, and so does the recolour a colour look hides. A fill look written while the
- * record is pressed and in no other state takes the kind's pressed fill off for good, as the look's write and its
- * removal do to the object's one local style of that state. */
+ * stands at its owner's look, unmoving, and so does the recolour a colour look hides. */
 /* @cost O(tracks x (entries x sets + nodes x tracks)) per call; tracks <= TLP__N, as tlook_owner and tlook_put; bounded: tlook_own_track reads at most LP__N tracks, and the subtree walk runs on a text colour that moved */
 static void tlook_native_land(tlook_t *l, tree_node_t *r)
 {
@@ -1124,7 +1121,6 @@ static void tlook_native_land(tlook_t *l, tree_node_t *r)
         const look_track_t *over = own < LP__N ? tlook_own_track(l, own) : NULL;
         const tlook_set_t *set = NULL;
         if (!(t->lp == TLP_DARKEN ? filtered : over && (over->flags & LT_DRAWN))) continue;
-        l->unpressed |= t->lp == TLP_BG && l->states == LV_STATE_PRESSED;
         t->owner = (int8_t) tlook_owner(l, t->lp, TLOOK_KIND_ENTRIES, &set);
         t->to = set ? set->to : t->base;
         t->tween = t->queued = false;
