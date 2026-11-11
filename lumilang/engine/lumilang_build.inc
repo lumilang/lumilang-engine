@@ -1047,6 +1047,17 @@ static void build_line_trend(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
     if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_TREND, first_reading);
 }
 
+/* The side a route end names; `*length` drops the port only when it is one: `house.x` stays an id. */
+static lumilang_side_t route_end_side(const char *name, unsigned *length)
+{
+    lumilang_side_t side = LUMILANG_SIDE_ANY;
+    if (*length > 2 && name[*length - 2] == '.') {
+        char port[2] = { name[*length - 1], 0 };
+        if (lumilang_side_from(port, &side)) *length -= 2;
+    }
+    return side;
+}
+
 /* `house.n` -> the id span and a port; `house` alone -> the id and ANY; in a
  * component scope the ref takes its prefix, composed into the arena. @req UI-58 */
 /* @cost O(1) per end; bounded: a scoped name */
@@ -1059,11 +1070,7 @@ static bool route_end(ctx_t *c, lumiv_t v, const char **id, uint8_t *len, uint8_
         n = s ? (unsigned) strlen(s) : 0;
     }
     if (!s || n == 0 || n > 255) return false;
-    lumilang_side_t side = LUMILANG_SIDE_ANY;
-    if (n > 2 && s[n - 2] == '.') {
-        char p[2] = { s[n - 1], 0 };
-        if (lumilang_side_from(p, &side)) n -= 2;
-    }
+    lumilang_side_t side = route_end_side(s, &n);
     *id = s;
     *len = (uint8_t) n;
     *port = (uint8_t) side;
