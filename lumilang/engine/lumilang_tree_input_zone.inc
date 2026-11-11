@@ -200,7 +200,7 @@ static int tree_hit(lv_point_t p, lv_point_t *shift, int *under)
     s_tree_input.top = -1;
     *shift = (lv_point_t) { 0, 0 };
     *under = -1;
-    for (uint16_t record = 0; record < s_tree.count; record++)
+    for (uint16_t record = 0; record != TREE_NONE; record = tree_after(record))   /* as drawn: the last that holds p is the topmost */
         if (tree_answers(&s_tree.n[record])) tree_consider(record, p, floor);
     if (s_tree_input.full) {
         LUMILOG(W, 203, "tree POC: more than %d targets under one press: the topmost drawn one has it", ARB_MAX);

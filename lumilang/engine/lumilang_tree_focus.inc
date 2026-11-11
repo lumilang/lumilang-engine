@@ -15,7 +15,7 @@ typedef struct { lv_obj_t *obj; tree_t *tree; uint16_t record; } focus_stop_t;
 
 /* The one record focus is on, whether a key put it there (LV_STATE_FOCUS_KEY: the ring shows) and the screen whose
  * trees hold stops (focus_end's). */
-static struct { tree_t *tree; uint16_t record; bool key; lv_obj_t *screen; } s_tree_focus;
+static struct { tree_t *tree; uint16_t record; bool key, came; lv_obj_t *screen; } s_tree_focus;   /* came: a first show marked a stop (tree_focus_shown) */
 
 static bool tree_focus_ringed(uint16_t at)
 {
@@ -81,12 +81,36 @@ static bool tree_focus_stop_node(ctx_t *c, const tree_node_t *r)
     return !lumiv_ok(P(c, node, LUMIK_VALUE)) && lumiv_ok(lumiv_get(node, LUMIK_BIND));
 }
 
-/* The entered tree's stops marked (TIN_STOP), at the build. */
-/* @cost O(nodes x classes) per build; as tree_focus_stop_node */
-static void tree_focus_stops(ctx_t *c)
+/* Record `at` marked a stop (TIN_STOP) where it is one; a record not read yet is none until it first shows. */
+/* @cost O(classes) per record; as tree_focus_stop_node */
+static void tree_focus_stop(ctx_t *c, uint16_t at)
 {
-    for (uint16_t at = 0; at < s_tree.count; at++)
-        if (tree_focus_stop_node(c, &s_tree.n[at])) s_tree.n[at].press_kind |= TIN_STOP;
+    if (tree_built(&s_tree.n[at]) && tree_focus_stop_node(c, &s_tree.n[at])) s_tree.n[at].press_kind |= TIN_STOP;
+}
+
+/* The entered tree's stops marked from record `from` on. */
+/* @cost O(nodes x classes) per build; as tree_focus_stop */
+static void tree_focus_stops(ctx_t *c, uint16_t from)
+{
+    for (uint16_t at = from; at < s_tree.count; at++) tree_focus_stop(c, at);
+}
+
+/* A first show's stops marked: record `at`'s and those from `from` on; whether one came is kept for focus (tree_focus_came). */
+/* @cost O(nodes x classes) per show; as tree_focus_stops */
+static void tree_focus_shown(ctx_t *c, uint16_t at, uint16_t from)
+{
+    tree_focus_stop(c, at);
+    tree_focus_stops(c, from);
+    s_tree_focus.came |= (s_tree.n[at].press_kind & TIN_STOP) != 0;
+    for (uint16_t added = from; added < s_tree.count; added++) s_tree_focus.came |= (s_tree.n[added].press_kind & TIN_STOP) != 0;
+}
+
+/* Whether a first show marked a stop since this was last asked. */
+static bool tree_focus_came(void)
+{
+    bool came = s_tree_focus.came;
+    s_tree_focus.came = false;
+    return came;
 }
 
 static focus_stop_t tree_focus_none(void) { return (focus_stop_t) { NULL, NULL, 0 }; }

@@ -45,7 +45,7 @@ static void tree_input_free(void)
 static int tree_scroller_at(lv_point_t p)
 {
     int found = -1;
-    for (uint16_t record = 0; record < s_tree.count; record++) {
+    for (uint16_t record = 0; record != TREE_NONE; record = tree_after(record)) {   /* as drawn: the last is the topmost */
         const tree_node_t *r = &s_tree.n[record];
         lv_area_t area, seen;
         if (!(r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) || !tree_press_box(r, &area, &seen)) continue;
