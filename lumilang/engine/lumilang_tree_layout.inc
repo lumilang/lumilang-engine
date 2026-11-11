@@ -144,17 +144,13 @@ static const char *tree_label_text(const tree_node_t *r, const lv_font_t *font, 
     return text_cut(r->text, text_dots_in(&text_box, &cut, (lv_point_t) { r->pad[3], r->pad[0] }));
 }
 
-/* A label's text as text_draw() draws it: wrapped at its box unless it never wraps, "..." where an ellipsis text is
- * taller than its box (text_dots_in()), clipped at the box's foot, on every side for a clip; the box is the record's
- * inside its padding and border. False: `r` is no label and the caller draws its text. */
+/* A record's text in `box` as text_draw() draws it: wrapped at its box unless it never wraps, "..." where an ellipsis
+ * text is taller than its box (text_dots_in()), clipped at the box's foot, on every side for a clip. */
 /* @cost O(bytes) per draw; bytes = the text, measured where it can wrap or clip and, where it is cut, read by text_dots_in */
-static bool tree_draw_label(lv_layer_t *layer, const tree_node_t *r, lv_draw_label_dsc_t *label, const lv_area_t *outer)
+static void tree_label_draw(lv_layer_t *layer, const tree_node_t *r, lv_draw_label_dsc_t *label, const lv_area_t *box)
 {
-    if (r->kind != TK_LABEL) return false;
-    lv_area_t content = { outer->x1 + tree_inset(r, 3), outer->y1 + tree_inset(r, 0), outer->x2 - tree_inset(r, 1), outer->y2 - tree_inset(r, 2) };
-    const lv_area_t *box = &content;
     lv_area_t clip;
-    if (!lv_area_intersect(&clip, box, &layer->_clip_area)) return true;
+    if (!lv_area_intersect(&clip, box, &layer->_clip_area)) return;
     int mode = tree_text_mode(r);
     lv_text_attributes_t attributes;
     const char *shown = tree_label_text(r, label->font, label->align, box, &attributes, &label->text_size);
@@ -169,6 +165,16 @@ static bool tree_draw_label(lv_layer_t *layer, const tree_node_t *r, lv_draw_lab
     else layer->_clip_area.y2 = clip.y2;
     lv_draw_label(layer, label, box);
     layer->_clip_area = clip_was;
+}
+
+/* A label's text in the record's box inside its padding and border (tree_label_draw). False: `r` is no label and the
+ * caller draws its text. */
+/* @cost O(bytes) per draw; as tree_label_draw */
+static bool tree_draw_label(lv_layer_t *layer, const tree_node_t *r, lv_draw_label_dsc_t *label, const lv_area_t *outer)
+{
+    if (r->kind != TK_LABEL) return false;
+    lv_area_t content = { outer->x1 + tree_inset(r, 3), outer->y1 + tree_inset(r, 0), outer->x2 - tree_inset(r, 1), outer->y2 - tree_inset(r, 2) };
+    tree_label_draw(layer, r, label, &content);
     return true;
 }
 static bool tree_flexible(int16_t spec) { return spec == TS_FILL || spec <= TS_PCT; }
