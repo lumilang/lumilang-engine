@@ -51,7 +51,7 @@ static int tree_scroller_at(lv_point_t p)
 }
 
 /* The press's target by lumilang_zone.inc's rules, moved into its box by a grab pad's win; the drag it is in or over hears it. */
-/* @cost O(nodes x depth + cands x cands x depth + looks x entries x tracks x entries x sets + parts x locals) per press; as tree_hit, tree_pressed and tree_drag_press; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+/* @cost O(nodes x depth + cands x cands x depth + looks x entries x tracks x entries x sets + parts x locals + areas x areas) per press; as tree_hit, tree_pressed, tree_press_into_view and tree_drag_press; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_on_press(ctx_t *c, lv_point_t p)
 {
     int under;
@@ -65,6 +65,7 @@ static void tree_on_press(ctx_t *c, lv_point_t p)
     s_tree_scroll.sum = (lv_point_t) { 0, 0 };
     s_tree_input.target = (int16_t) hit;
     tree_pressed((int16_t) hit);
+    tree_press_into_view(hit);
     tree_drag_press(hit, under);
 }
 
