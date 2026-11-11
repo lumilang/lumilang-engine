@@ -91,6 +91,7 @@ typedef struct {
     bool scrollbar, scrolling;   /* a scroller shows its bar; a sweep still moves it */
     int grab_pad;     /* a press target's pad in px, as lumilang_node_grab_area() gives an object's; -1 no target */
     const char *tap, *hold;   /* the verbs its tap and its hold report (lumilang_node_verbs(), lumilang_node_hold_verb()); NULL none */
+    const char *note;         /* its node's `note` (lumilang_node_note()); NULL none */
 } lumilang_dump_record_t;
 extern bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dump_record_t *row);
 #endif

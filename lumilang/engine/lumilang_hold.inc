@@ -21,8 +21,13 @@ static hold_t *hold_of(const lv_obj_t *o)
 
 const char *lumilang_obj_id(const lv_obj_t *o)
 {
+#if LUMILANG_RECORDS
+    (void) o;
+    return NULL;   /* only the object build names an object (lumilang_obj_set_id); a record carries its own id */
+#else
     hold_t *h = hold_of(o);
     return h ? h->id : lv_obj_get_user_data((lv_obj_t *) o);
+#endif
 }
 
 void lumilang_obj_set_id(lv_obj_t *o, const char *id)

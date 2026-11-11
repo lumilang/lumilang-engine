@@ -688,19 +688,34 @@ static bool text_still(lv_obj_t *object, int32_t *width)
     return ((lumilang_text_t *) object)->dots_at == TEXT_DOTS_NONE;
 }
 
+#if LUMILANG_RECORDS
+/* The records-only build makes no text object, no text run, and no keyboard: a record carries its text (lumilang_tree_dump.inc). */
+bool lumilang_text_is(lv_obj_t *object) { (void) object; return false; }
+#else
 bool lumilang_text_is(lv_obj_t *object) { return text_is(object); }
+#endif
 
 /* @cost O(bytes) per dumped text; as text_settle */
 const char *lumilang_text_shown(lv_obj_t *object)
 {
+#if LUMILANG_RECORDS
+    (void) object;
+    return NULL;
+#else
     if (!text_is(object)) return NULL;
     text_settle(object);
     return text_shown((lumilang_text_t *) object);
+#endif
 }
 
 /* @cost O(runs + bytes) per dumped run; as runs_lay, which index 0 alone runs */
 bool lumilang_text_run(lv_obj_t *host, int index, lumilang_text_run_t *out)
 {
+#if LUMILANG_RECORDS
+    (void) host; (void) index; (void) out;
+    return false;   /* a row or col is records here, and its texts are label records */
+}
+#else
     text_runs_t *runs = text_runs_of(host);
     if (!runs || index < 0 || index >= runs->count) return false;
     if (index == 0) runs_lay(runs, false);   /* a dump reads the runs in order, from the first */
@@ -713,10 +728,16 @@ bool lumilang_text_run(lv_obj_t *host, int index, lumilang_text_run_t *out)
     out->color = run->own & RUN_COLOR ? run->color : lv_obj_get_style_text_color(host, LV_PART_MAIN);
     return true;
 }
+#endif
 
 /* @cost O(widgets + runs) per call; the subtree, depth <= 14 (LUMILANG_MAX_DEPTH); bounded: runs_lay runs once, for the match */
 lv_obj_t *lumilang_text_run_find(lv_obj_t *root, const char *id, size_t length, lv_area_t *area)
 {
+#if LUMILANG_RECORDS
+    (void) root; (void) id; (void) length; (void) area;
+    return NULL;
+}
+#else
     text_runs_t *runs = text_runs_of(root);
     for (int run_index = 0; runs && run_index < runs->count; run_index++) {
         const char *name = runs->run[run_index].id;
@@ -731,6 +752,7 @@ lv_obj_t *lumilang_text_run_find(lv_obj_t *root, const char *id, size_t length, 
     }
     return NULL;
 }
+#endif
 
 
 /* ---- the text object the panel's own screens draw with (lumilang.h) ---- */

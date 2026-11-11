@@ -754,6 +754,10 @@ static void scale_build(ctx_t *context, lv_obj_t *object, lumiv_t node)
 /* Test-only (render_harness --scale-text): the number a scale writes at tick `index`; false for any other object or past its last tick. */
 bool lumilang_scale_text_debug(lv_obj_t *object, uint32_t index, char *text, size_t capacity)
 {
+#if LUMILANG_RECORDS
+    (void) object; (void) index; (void) text; (void) capacity;
+    return false;   /* a document with a scale is refused (kind:scale): no scale object */
+#else
     if (!scale_is(object)) return false;
     const scale_params_t *params = &((lumilang_scale_t *) object)->params;
     if (index >= params->ticks || !params->labels) return false;
@@ -761,4 +765,5 @@ bool lumilang_scale_text_debug(lv_obj_t *object, uint32_t index, char *text, siz
     scale_text(params, index, shown);
     snprintf(text, capacity, "%s", shown);
     return true;
+#endif
 }
