@@ -218,7 +218,8 @@ static bool paint_covers(const paint_t *paint) { return paint->opacity >= LV_OPA
  * its own cached surface it is drawn over the one plain colour under it, or refused and named, never over nothing. */
 static bool paint_opaque(lv_obj_t *widget)
 {
-    return paint_covers(paint_of(widget)) && !lv_obj_get_style_radius(widget, LV_PART_MAIN) && !lv_obj_get_ext_draw_size(widget);
+    return paint_covers(paint_of(widget)) && !lv_obj_get_style_radius(widget, LV_PART_MAIN)
+        && !lv_obj_get_ext_draw_size(widget);
 }
 #endif
 
@@ -407,8 +408,7 @@ static void paint_settle_in(ctx_t *context, paint_t *paint, lv_opa_t opacity)
     }
 }
 
-/* After every class: LVGL's own background would draw over the paint's edge and opacity, so the node has none and the
- * paint keeps the opacity. */
+/* After every class: LVGL's own background would draw over the paint's edge and opacity, so the node has none. */
 static void paint_settle(ctx_t *context, lv_obj_t *widget, lv_opa_t opacity)
 {
     paint_t *paint = paint_of(widget);
