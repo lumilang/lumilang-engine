@@ -725,6 +725,20 @@ static void pool_hold(size_t limit)
     lumilang_set_max_nodes((int) ((uint64_t) ceiling * limit / monitor.total_size));
 }
 
+#if LUMILANG_RECORDS
+uint32_t lumilang_records_debug(const char **reason);
+
+/* @@RECORDS: the documents the records-only build refused since the start, by reason, one line on stderr for a script. @req UI-157 */
+static void records_report(void)
+{
+    const char *reason = NULL;
+    unsigned refused = (unsigned) lumilang_records_debug(&reason);
+    fprintf(stderr, "@@RECORDS {\"refused\":%u,\"reasons\":[", refused);
+    if (refused) fprintf(stderr, "[\"%s\",%u]", reason, refused);
+    fputs("]}\n", stderr);
+}
+#endif
+
 /* The document and its --state steps loaded; with --verdict, what the load made of it on stderr. */
 static esp_err_t load_document(const char *doc_json, lumilang_report_t *report, int64_t *now)
 {
@@ -737,6 +751,9 @@ static esp_err_t load_document(const char *doc_json, lumilang_report_t *report, 
     for (int step = 0; result == ESP_OK && step < s_n_state_steps; step++)
         result = render_step(doc_json, step, report, now);
     if (s_verdict) verdict_print(result, report, &guard_before, &pool_before);
+#if LUMILANG_RECORDS
+    records_report();
+#endif
     return result;
 }
 

@@ -63,6 +63,15 @@ static const char *TAG = "lumilang";
 #define LUMILANG_AMALGAMATION 1
 
 #include "lumilang_internal.h"
+#ifndef LUMILANG_RECORDS   /* 1: the records-only build, a document drawn whole from LumiLang's node records or refused, never built from objects. @req UI-157 */
+#define LUMILANG_RECORDS 0
+#endif
+#if LUMILANG_RECORDS && !LUMILANG_TEST_COUNTERS   /* a board image keeps no test counter: its port config says 0 */
+#error "LUMILANG_RECORDS is a host build until the records-only build ships: its refusals are read through a test counter"
+#endif
+#if LUMILANG_RECORDS && defined(LUMILANG_LVGL_MOCK)
+#error "LUMILANG_RECORDS stays 0 against the fake LVGL: its tests prove the object path"
+#endif
 #include "lumilang_caps.h"
 #include "generated/lumilang_tables.h"
 #ifdef LUMILANG_LEAN   /* -Os from here on, but for LUMILANG_HOT (lumilang_internal.h) */
@@ -425,6 +434,27 @@ static void render_begin(lumilang_report_t *report, const parsed_t *parsed, bool
     }
 }
 
+#if LUMILANG_RECORDS
+static uint32_t s_records_refused;   /* documents refused since the start: lumilang_records_debug() */
+static const char *s_records_reason;   /* why the last one was */
+
+/* Counted and logged once per document, before a node is built: the caller keeps the screen up, as for a budget refusal. @req UI-157 */
+static lumilang_err_t records_refuse(const parsed_t *parsed, const char *reason)
+{
+    s_records_refused++;
+    s_records_reason = reason;
+    LUMILOG(E, 194, "refusing a %d-node document: %s in this records-only build. The screen stays.", parsed->node_count, reason);
+    return LUMILANG_ERR_NOT_SUPPORTED;
+}
+
+/* render_harness's @@RECORDS line: the documents refused since the start and the last one's reason, NULL before the first. */
+uint32_t lumilang_records_debug(const char **reason)
+{
+    *reason = s_records_reason;
+    return s_records_refused;
+}
+#endif
+
 /* The parsed document stays the CALLER's: the widgets point into it for their
  * ids, so on success the caller keeps it alive as long as they are. */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; nodes = the document's nodes (kusama 2301) */
@@ -443,6 +473,12 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
      * screen on the glass is still up here is lumilang_load()'s decision.
      * @req CAP-1 */
     lumilang_err_t fit = budget_check(p, parent);
+#if LUMILANG_RECORDS   /* no record reader yet: every document is refused, and the object path below is never entered */
+    if (fit == LUMILANG_OK) fit = records_refuse(p, "no record reader yet");
+    if (record) trig_stop();
+    look_stop();
+    return fit;
+#endif
     if (fit != LUMILANG_OK) {
         if (record) trig_stop();   /* the widgets may go; the memory stays with the screen that stays */
         look_stop();
