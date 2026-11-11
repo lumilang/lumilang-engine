@@ -7,13 +7,15 @@
 
 /* -------------------------------------------------------------------------------------------------------- paint -- */
 
-/* The darken a record's looks put over it and its children (a native button's press and disabled looks). */
-/* @cost O(tracks) per call; tracks <= TLP__N */
+/* The darken a record's looks put over it and its children (a native button's press and disabled looks), none while
+ * its own colour looks hide it. */
+/* @cost O(tracks) per call; tracks <= TLP__N + LP__N, as tlook_filtered */
 static tree_recolor_t tlook_darken_of(const tree_node_t *r)
 {
     tree_recolor_t rc = { lv_color_black(), 0 };
     if (!r->look) return rc;
     const tlook_t *l = s_tree.look[r->look - 1];
+    if (!l->n_tracks || tlook_filtered(l)) return rc;
     for (uint8_t i = 0; i < l->n_tracks; i++)
         if (l->track[i].lp == TLP_DARKEN) { rc.color = l->track[i].drawn.color; rc.opa = (lv_opa_t) tree_clamp(0, l->track[i].drawn.num, 255); }
     return rc;
