@@ -285,6 +285,13 @@ static void shadow_draw(lv_layer_t *layer, const shadow_t *shadow, const lv_area
     else shadow_draw_box(layer, shadow, box, radius);
 }
 
+/* The room round its box a node asks for its shadow: the reach, past a turned line's own room; 0 at no opacity. */
+static int32_t shadow_room(const shadow_t *shadow, const line_draw_t *line)
+{
+    if (!shadow->opacity) return 0;
+    return shadow_reach(shadow) + (line ? LV_MAX(line->width / 2, line_ext_draw(line)) : 0);
+}
+
 /* The widget's one callback, for every event: the shadow before the class's own handler and every other callback (so
  * under the node's fill, border and children), the room it asks for round the box, and its free. */
 /* @cost O(w x h) per draw; as shadow_draw */
@@ -301,8 +308,8 @@ static void shadow_event(lv_event_t *event)
     }
     case LV_EVENT_REFR_EXT_DRAW_SIZE: {
         int32_t *size = lv_event_get_param(event);
-        const line_draw_t *line = line_draw_of(lv_event_get_target_obj(event));
-        if (shadow->opacity) *size = LV_MAX(*size, shadow_reach(shadow) + (line ? LV_MAX(line->width / 2, line_ext_draw(line)) : 0));   /* past a turned line's own room */
+        int32_t room = shadow_room(shadow, line_draw_of(lv_event_get_target_obj(event)));
+        *size = LV_MAX(*size, room);
         break;
     }
     case LV_EVENT_DELETE:
