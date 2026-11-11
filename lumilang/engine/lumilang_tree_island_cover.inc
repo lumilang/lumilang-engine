@@ -227,7 +227,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_STROKE_WIDTH, TCK_SHAPE, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_FILL_COLOR, TCK_SHAPE | TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },   /* a polygon's fill; nothing on an arc */
     /* shapes: an arc's ring and its colours; `from` and `to` are its track here and a look's elsewhere (tree_cover_row) */
-    { LUMIK_ARC_WIDTH, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_ARC_WIDTH, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_UNEASED },   /* shapes: a value string read by length_of(), as the object */
     { LUMIK_ARC_KNOB, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_ARC_MODE, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_ARC_COLOR, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
