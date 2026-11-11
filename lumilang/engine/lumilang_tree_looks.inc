@@ -130,8 +130,8 @@ static int32_t tlook_at(const tlook_move_t *t, uint32_t e)
     return anim_path_of((lumilang_curve_t) t->curve)(&a);
 }
 
-/* A button's native looks: [0] a plain one's, [1] one's that states a `color`; filled as a build reads its buttons. */
-static tlook_kind_t s_tl_kind[3];   /* [2] a native slider's: its knob grown while pressed */
+/* The native looks: [0] a button's, [1] a native slider's (its knob grown while pressed); filled as a build reads the kind. */
+static tlook_kind_t s_tl_kind[2];
 
 static const tlook_kind_t *tlook_kind(const tlook_t *l) { return l->native ? &s_tl_kind[l->native - 1] : NULL; }
 
@@ -151,15 +151,14 @@ static void tlook_add_set(tlook_kind_t *kind, uint8_t entry, uint8_t lp, tval_t 
 /* A native button's looks (lumilang_button.inc, lumilang_native.inc, apply_kind_part_styles()), a later entry over an
  * earlier one as LVGL ranks the states: checked a covering fill of the secondary colour with white text; pressed the
  * third surface (seen where the button has a fill), darkened by 35 and grown 3 dpx; disabled a grey over half. */
-static void tlook_native(bool own_color)
+static void tlook_native(void)
 {
-    tlook_kind_t *kind = &s_tl_kind[own_color];
+    tlook_kind_t *kind = &s_tl_kind[0];
     *kind = (tlook_kind_t) { .n_sets = 0 };
     tlook_add_entry(kind, 0, TST_CHECKED);
     tlook_add_set(kind, 0, TLP_BG, tlook_val(lv_color_make(0xF4, 0x43, 0x36), 0));
     tlook_add_set(kind, 0, TLP_BG_OPA, tlook_val(lv_color_black(), LV_OPA_COVER));
-    if (!own_color)   /* a class's `color` is a local style on the button and outranks the added checked style */
-        tlook_add_set(kind, 0, TLP_TEXT, tlook_val(lv_color_make(0xFF, 0xFF, 0xFF), 0));
+    tlook_add_set(kind, 0, TLP_TEXT, tlook_val(lv_color_make(0xFF, 0xFF, 0xFF), 0));   /* the checked style outranks a class's `color` too: tlook_put() */
     tlook_add_entry(kind, 1, TST_PRESSED);
     tlook_add_set(kind, 1, TLP_BG, tlook_val(token_by_id(LUMIVV_SURFACE_3), 0));
     tlook_add_set(kind, 1, TLP_DARKEN, tlook_val(lv_color_black(), NATIVE_DARKEN));
@@ -172,7 +171,7 @@ static void tlook_native(bool own_color)
  * pressed move. The knob alone grows; tree_draw_reading() reads the track. */
 static void tlook_native_slider(void)
 {
-    tlook_kind_t *kind = &s_tl_kind[2];
+    tlook_kind_t *kind = &s_tl_kind[1];
     *kind = (tlook_kind_t) { .n_sets = 0 };
     tlook_add_entry(kind, 0, TST_CHECKED);
     tlook_add_entry(kind, 1, TST_PRESSED);
@@ -436,7 +435,9 @@ static void tlook_put(tree_node_t *r, uint8_t lp, tval_t v)
     if (TLOOK_COLOUR[lp]) value.color = v.color;
     look_track_t *over = r->look ? tlook_own_track(s_tree.look[r->look - 1], own) : NULL;
     if (over) over->base = value;
-    if (!over || !(over->flags & LT_DRAWN)) tlook_field_set(r, own, value);
+    if (over && (over->flags & LT_DRAWN)) return;
+    if (lp == TLP_TEXT && (r->state & TST_OWN_COLOR)) tree_tint_children(r, v.color);   /* a button that states a `color`: its caption keeps it, as the object's label does, and what is under it inherits the button's */
+    else tlook_field_set(r, own, value);
 }
 
 /* The document's `transition_property`, as apply_transition() reads it: the one property, its time and the state role's curve. */
@@ -459,9 +460,8 @@ static void tlook_transition(ctx_t *c, tlook_t *l, lumiv_t node)
 /* @cost O(classes x items x keys + sets) per node; as look_collect; classes <= 8, items <= 16 (the schema's maxItems) */
 static uint8_t tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
-    bool own_color = (r->state & TST_OWN_COLOR) != 0;
     if (r->kind == TK_BUTTON && r->bg_opa <= LV_OPA_MIN) r->bg = token_by_id(LUMIVV_SURFACE_2);   /* the colour a checked fill fades in from, as the object's */
-    if (r->kind == TK_BUTTON) tlook_native(own_color);
+    if (r->kind == TK_BUTTON) tlook_native();
     if (r->kind == TK_SLIDER) tlook_native_slider();
     resolve_node_classes(c, node);
     bool base_fill = c->base_fill, colored = false;
@@ -476,7 +476,7 @@ static uint8_t tlook_scratch(ctx_t *c, tree_node_t *r, lumiv_t node)
     look_collect(c, &one, node);
     if (s_n_scr_entry && !colored && tree_card(r)) r->bg = tree_card_look(LV_STYLE_BG_COLOR).color;   /* a card that states no fill colour: its look's, which a look's fill fades in from and out to */
     c->base_fill = base_fill;
-    return r->kind == TK_SLIDER ? 3 : r->kind == TK_BUTTON ? (uint8_t) (1 + own_color) : 0;
+    return r->kind == TK_SLIDER ? 2 : r->kind == TK_BUTTON;
 }
 
 /* How many native properties a kind's sets name, each marked in `named`. */
@@ -931,6 +931,7 @@ static void tlook_resolve(tlook_t *l, uint32_t now)
 static tlook_track_t *tlook_under(tlook_t *l, uint8_t lp)
 {
     uint8_t native = lp == LP_BG ? TLP_BG : lp == LP_TEXT ? TLP_TEXT : lp == LP_BG_OPA ? TLP_BG_OPA : TLP__N;
+    if (lp == LP_TEXT && (s_tree.n[l->rec].state & TST_OWN_COLOR)) return NULL;   /* its native text colour is what it hands down (tlook_put), not its own field */
     for (uint8_t i = 0; i < l->n_tracks; i++)
         if (l->track[i].lp == native) return &l->track[i];
     return NULL;

@@ -64,6 +64,14 @@ static bool tree_boxed(const tree_node_t *record) { return tree_card(record) || 
  * button start from the theme's (box_look_made(), container_defaults()), so no colour above passes through one. */
 static bool tree_color_stops(const tree_node_t *record) { return tree_boxed(record) || record->kind == TK_SHAPES; }
 
+/* The text colour a record hands to what is under it: its own, but a checked button that states a `color` hands down
+ * the checked style's white, which outranks the class on the object while its caption keeps the class's. */
+static lv_color_t tree_color_down(const tree_node_t *record)
+{
+    bool checked = record->kind == TK_BUTTON && (record->state & (TST_OWN_COLOR | TST_CHECKED)) == (TST_OWN_COLOR | TST_CHECKED);
+    return checked ? lv_color_white() : record->color;
+}
+
 /* A property of the card look every box, row, col and spacer object starts from (box_look_made()). */
 static lv_style_value_t tree_card_look(lv_style_prop_t property)
 {

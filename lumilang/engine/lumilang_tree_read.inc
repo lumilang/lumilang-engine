@@ -109,13 +109,13 @@ static bool tree_paint(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (lumiv_ok(v = tree_key(c, node, LUMIK_BACKGROUND_COLOR))) { r->bg = token_of(v); r->bg_opa = LV_OPA_COVER; }
     if (lumiv_ok(v = tree_key(c, node, LUMIK_COLOR))) { r->color = token_of(v); r->state |= TST_OWN_COLOR; }
     else if (tree_color_stops(r)) r->color = s_tree.color;
-    else if (r->kind != TK_IMAGE && r->parent != TREE_NONE) r->color = s_tree.n[r->parent].color;   /* inherited, as LVGL's text colour is */
+    else if (r->kind != TK_IMAGE && r->parent != TREE_NONE) r->color = tree_color_down(&s_tree.n[r->parent]);   /* inherited, as LVGL's text colour is */
     tree_font_read(c, r, node);
     r->radius = tree_length(c, node, LUMIK_BORDER_RADIUS);
     r->radius = tree_image_corner(c, r, node);   /* compose: an image's `radius`, as image_fit() sets it */
     bool keys_moved = tree_paint_keys(c, r, node);   /* paint: a border, a ramp, a fill, `background-opacity` */
     bool moved = !lv_color_eq(bg, r->bg) || !lv_color_eq(color, r->color) || bg_opa != r->bg_opa || font != r->font || radius != r->radius;
-    if (!lv_color_eq(color, r->color)) tree_tint_children(r, r->color);
+    if (!lv_color_eq(color, r->color)) tree_tint_children(r, tree_color_down(r));
     if (r->look) tlook_rebase(r);   /* the record's own look is the base a look moves from */
     moved &= tree_paint_differs(r, bg, color, bg_opa, font, radius);   /* refresh: asked again once the look lies over its base */
     return moved | keys_moved;   /* paint: both bools, no branch */
