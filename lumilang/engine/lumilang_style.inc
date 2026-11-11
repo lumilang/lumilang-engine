@@ -53,8 +53,8 @@ static lv_color_t ring_fill(lv_obj_t *node)
     return token_by_id(LUMIVV_BG);
 }
 
-/* Draws inside `box`, the ring's own, so the state change dirties no more than the ring did. */
-static void ring_band_in(lv_layer_t *layer, const lv_area_t *box, int32_t radius, int32_t width, lv_color_t paper)
+/* Shrinks the caller's `box`, the ring's own, to the band's place; a `paper` not const costs every DRAW_POST two saved registers. */
+static void ring_band_in(lv_layer_t *layer, lv_area_t *box, int32_t radius, int32_t width, const lv_color_t paper)
 {
     lv_draw_rect_dsc_t band;
     lv_draw_rect_dsc_init(&band);
@@ -64,11 +64,15 @@ static void ring_band_in(lv_layer_t *layer, const lv_area_t *box, int32_t radius
     band.border_width = width;
     band.border_side = LV_BORDER_SIDE_FULL;
     band.radius = radius >= LV_RADIUS_CIRCLE ? LV_RADIUS_CIRCLE : LV_MAX(radius - width, 0);
-    lv_area_t inside = { box->x1 + width, box->y1 + width, box->x2 - width, box->y2 - width };
-    lv_draw_rect(layer, &band, &inside);
+    box->x1 += width;
+    box->y1 += width;
+    box->x2 -= width;
+    box->y2 -= width;
+    lv_draw_rect(layer, &band, box);
 }
 
-/* @cost O(depth) per draw of a focused node; depth <= LUMILANG_MAX_DEPTH */
+/* Draws inside the node's own box, so the state change dirties no more than the ring did.
+ * @cost O(depth) per draw of a focused node; depth <= LUMILANG_MAX_DEPTH */
 static void ring_band_draw(lv_event_t *event)
 {
     lv_obj_t *node = lv_event_get_target_obj(event);
