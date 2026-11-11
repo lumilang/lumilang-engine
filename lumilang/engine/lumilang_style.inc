@@ -596,22 +596,6 @@ static void batch_end(void)
 
 static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow);
 
-#if LUMILANG_RECORDS
-/* A screen's ground on the record path: the border, radius and padding style_ground() adds are LVGL's defaults on a screen and
- * nothing reads them there; the dump reads the text colour and font, so they stay. */
-/* @cost O(roles) per screen built; as scaled_role_v */
-static void style_ground_screen(lv_obj_t *o)
-{
-    lv_obj_set_style_bg_color(o, token_by_id(LUMIVV_BG), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_text_color(o, token_by_id(LUMIVV_FG), LV_PART_MAIN);
-    lv_obj_set_style_text_font(o, font_role_v(scaled_role_v(LUMIVV_BODY)), LV_PART_MAIN);
-    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
-}
-#else
-#define style_ground_screen style_ground
-#endif
-
 /* A sheet's container is themed exactly like a screen. */
 /* @cost O(roles) per screen or sheet built; as scaled_role_v */
 static void style_ground(lv_obj_t *o)
@@ -622,8 +606,13 @@ static void style_ground(lv_obj_t *o)
      * rendered dim - which reads as a bug in the document. */
     lv_obj_set_style_text_color(o, token_by_id(LUMIVV_FG), LV_PART_MAIN);
     lv_obj_set_style_text_font(o, font_role_v(scaled_role_v(LUMIVV_BODY)), LV_PART_MAIN);
-    lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
-    lv_obj_set_style_radius(o, 0, LV_PART_MAIN);
-    lv_obj_set_style_pad_all(o, 0, LV_PART_MAIN);
+#if LUMILANG_RECORDS
+    if (lv_obj_get_parent(o))   /* a screen's border, radius and padding are LVGL's defaults and nothing reads them: a sheet's container needs them */
+#endif
+    {
+        lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
+        lv_obj_set_style_radius(o, 0, LV_PART_MAIN);
+        lv_obj_set_style_pad_all(o, 0, LV_PART_MAIN);
+    }
     lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
 }
