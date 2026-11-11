@@ -22,7 +22,7 @@ static void tree_free(void)
 /* @cost O(nodes x classes x items x keys + looks x entries x tracks x entries x sets) per build; as tree_add, tree_layout_all and tree_settle; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
 {
-    tree_t *tree = tree_new(c->doc, parent, NULL);
+    tree_t *tree = tree_new(c->doc, parent);
     if (!tree) {
         tree_refused("memory");
         return NULL;

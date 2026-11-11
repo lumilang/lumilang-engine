@@ -189,14 +189,14 @@ static void tree_dump_label(const tree_node_t *r, int at, int skipped, lumilang_
 }
 
 /* lumilang_dump.c's question per object: its `index`th record as a dump row. A whole document's root record is the first
- * row under its object; an island's is the host's own row, so its rows start at the host's children. */
+ * row under its object. */
 /* @cost O(trees + nodes x depth + classes) per row; as tree_dump_record and tree_dump_fields */
 static bool tree_dump_row(lv_obj_t *object, int index, lumilang_dump_record_t *row)
 {
     tree_t *tree = tree_drawing(object);
     if (!tree || index < 0) return false;
     tree_t *was = tree_enter(tree);
-    int skipped = s_tree.host ? 1 : 0;
+    int skipped = 0;
     bool label = false;
     int at = tree_dump_record(skipped, index, &label);
     if (at >= 0) {
@@ -217,7 +217,7 @@ static int tree_find_record(const char *id, size_t length, tree_t **holder)
         if (!tree_live(tree)) continue;
         tree_t *was = tree_enter(tree);
         ctx_t c = tree_ctx();
-        for (int at = s_tree.host ? 1 : 0; at < s_tree.count && found < 0; at++) {
+        for (int at = 0; at < s_tree.count && found < 0; at++) {
             char composed[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
             const char *given = tree_node_id(&c, &s_tree.n[at], composed, sizeof composed);
             if (strlen(given) != length || memcmp(given, id, length) || !tree_dumped(at)) continue;

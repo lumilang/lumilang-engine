@@ -9,17 +9,16 @@
 
 static void tree_root_cb(lv_event_t *e);
 
-/* A tree with no records yet, on the list; no clock until a look moves (tree_timer_run). NULL: no memory. */
-static tree_t *tree_new(const luminode_doc_t *doc, lv_obj_t *root, lv_obj_t *host)
+/* A tree with no records yet, on the list; no clock until a look moves (tree_timer_run), no area list until an area
+ * is kept, no fade slots until a text fades. NULL: no memory. */
+static tree_t *tree_new(const luminode_doc_t *doc, lv_obj_t *root)
 {
     tree_t *tree = lumilang_malloc(sizeof *tree);
     if (!tree) return NULL;
     memset(tree, 0, sizeof *tree);
     tree->press = tree->scroller = -1;
-    tree->host_opa = LV_OPA_COVER;
     tree->doc = doc;
     tree->root = root;
-    tree->host = host;
     tree->next = s_tree_list;
     s_tree_list = tree;
     return tree;
@@ -72,7 +71,7 @@ static void tree_drop(tree_t *tree, bool unhook)
     s_tree.count = s_tree.cap = s_tree.n_look = s_tree.cap_look = s_tree.n_icons = s_tree.cap_icons = s_tree.n_blocks = s_tree.cap_blocks = 0;
     s_tree.n_inv = s_tree.n_sync = 0;
     s_tree.press = s_tree.scroller = -1;
-    s_tree.root = s_tree.host = NULL;
+    s_tree.root = NULL;
     s_tree.dead = true;
     tree_leave(was);
 }

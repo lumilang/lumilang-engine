@@ -17,6 +17,7 @@
 #define TREE_NONE 0xFFFFu
 #define TREE_MAX 32767u             /* one tree's records, which `press` and `scroller` index in an int16; a build past it is refused, logged and counted */
 #define TREE_INV_MAX 32u            /* LV_INV_BUF_SIZE: the dirty areas kept between two refreshes */
+#define TREE_INV_FIRST 4u           /* the areas a tree's list holds when its first is kept; it doubles up to TREE_INV_MAX */
 #define TREE_LOOK_ENTRIES 16u       /* a record's `while` entries, the schema's maxItems, plus its native looks */
 #define TREE_LOOK_SETS 32u
 #define TREE_HOLD_MS 400            /* LV_INDEV_DEF_LONG_PRESS_TIME: a hold fires at this */
@@ -73,7 +74,7 @@ typedef struct {
 typedef struct tree_s {
     tree_node_t *n;
     uint16_t count, cap;
-    lv_obj_t *root;                    /* the one object: the screen, or an island's host */
+    lv_obj_t *root;                    /* the one object: the screen */
     const lv_font_t *font;             /* the root's text font and colour, which every record inherits */
     lv_color_t color;
     int16_t press, scroller;           /* the record pressed and the scroller a drag moves; -1 none */
@@ -84,22 +85,19 @@ typedef struct tree_s {
     tlook_t **look;                    /* the look blocks, by tree_node_t.look - 1 */
     uint16_t n_look, cap_look;
     lv_timer_t *timer;                 /* the looks' heartbeat, and under LUMILANG_TREE_REFR the refresh */
-    lv_area_t *inv, *sync;             /* TREE_INV_MAX each, one block held while this tree owns the refresh (tree_refr_own): the dirty areas of the next refresh, and what the last one drew, owed to the other buffer of a double-buffered full or direct display */
-    uint16_t n_inv, n_sync;
-    bool refr_owned;                   /* LVGL's refresh timer is deleted: this file refreshes the display */
-    uint32_t refreshes, bands, px;     /* what the owned refresh drew, for a measurement */
-    /* island: */
+    lv_area_t *inv, *sync;             /* held while this tree owns the refresh (tree_refr_own), each from its first use: the dirty areas of the next refresh (tree_inv_room), and what the last one drew, owed to the other buffer of a double-buffered direct display (tree_sync_room) */
+    uint8_t n_inv, n_sync;             /* <= TREE_INV_MAX */
+    uint8_t cap_inv, cap_sync;         /* the areas each list has room for */
+    /* trees: */
     struct tree_s *next;               /* the trees alive, the newest first */
     const luminode_doc_t *doc;            /* the document its records read; its entry points wait until that is the one held */
-    lv_obj_t *host;                    /* an island's host, an object the object path built; NULL: a whole document */
-    lv_area_t host_at;                 /* the host's box its records were last laid in */
     lumilang_icon_t *icons;               /* the icons its images hold, grown as they come */
     uint16_t n_icons, cap_icons;
     image_block_t **blocks;            /* the inline pictures its images hold, grown as they come */
     uint16_t n_blocks, cap_blocks;
     uint8_t entered;                   /* the entry points running on it; freed meanwhile, it goes when the last leaves */
     bool dead;
-    lv_opa_t host_opa;                 /* an island's host's opacity with its ancestors', as it was drawn last; LVGL fades an object's own draws by it, records here */
+    bool refr_owned;                   /* this tree refreshes the display: its callback is on the display's refresh start (tree_refr_own) */
     /* layout: */
     struct tree_lay *lay;              /* the layout blocks, by tree_node_t.lay - 1 */
     uint16_t n_lay, cap_lay;
@@ -109,7 +107,7 @@ typedef struct tree_s {
     bool fades;                        /* a record states an `opacity` or a look names one: tlook_fade() walks the ancestors */
     bool tl_running;                   /* a document look moved on the last pass */
     uint8_t n_swap;                    /* how many of `swap` are on */
-    tswap_t swap[TREE_LOOK_SWAPS];     /* the picked texts fading through */
+    tswap_t *swap;                     /* TREE_LOOK_SWAPS slots for the picked texts fading through, from the first fade (tlook_swap_start); NULL before it */
     /* input: */
     struct tree_grab_s **grab;         /* the grab blocks, by tree_node_t.zone - 1 */
     uint16_t n_grab, cap_grab;
