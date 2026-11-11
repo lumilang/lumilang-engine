@@ -415,6 +415,7 @@ static void dump_record_body(lv_obj_t *host, const lumilang_dump_record_t *row, 
     }
     lumilang_json_escape(fields.name, sizeof fields.name, row->id);
     lumilang_json_escape(fields.text, sizeof fields.text, row->text);
+    lumilang_json_escape(fields.note, sizeof fields.note, row->note);
     dump_fields(&fields, out);
     fputs(",\"record\":true", out);
     if (!in_template && lumilang_dump_extra_fn) lumilang_dump_extra_fn(NULL, host, &row->area, row->text, row->font, row->grab_pad, out);
