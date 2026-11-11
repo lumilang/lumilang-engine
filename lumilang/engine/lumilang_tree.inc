@@ -31,6 +31,10 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
  * first show was turned back (a limit, a layout the records do not lay out); shown again, the patch fails at once. */
 #define TREE_UNBUILT 0x4000u
 #define TREE_SHOW_REFUSED 0x2000u
+/* On tree_node_t.press_kind, above the TIN_* bits: the record stands for a node whose `type` no kind answers to, the
+ * red 24 px card build_placeholder() makes: it reads its node's `hidden` and nothing else, has no children, and takes
+ * a press that lands on it without answering, as LVGL's default object does. */
+#define TREE_PLACEHOLDER 0x80u
 /* A size as stated: px >= 0, else one of these, or TS_PCT - percent */
 #define TS_HUG (-1)
 #define TS_FILL (-2)

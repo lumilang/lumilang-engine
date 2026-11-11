@@ -291,6 +291,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
         layer->_clip_area = here;
         tree_draw_scrollbar(layer, r);
         tree_draw_scrollbar_down(layer, r);
+        if (r->press_kind & TREE_PLACEHOLDER) tree_draw_placeholder_bars(layer, r);
     }
     tree_draw_border_after(layer, r, &box, grow, rc);
     tree_draw_ring_band(layer, at, &box);   /* focus: the ring's paper band on 1-bit glass */
