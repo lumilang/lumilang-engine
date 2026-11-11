@@ -107,7 +107,7 @@ A lower part reaches the patch pass in `lumilang.c` through `s_patch_hooks` (`lu
 - `lumilang_image_object.inc` — the object an `image` becomes: lv_image's fit, turn, scale and draw on a plain object, and the scaled copy drawn in place; not where a picture comes from (`lumilang_image.inc`).
 - `lumilang_motion.inc` — eased bindings and animated values (the ease slots' sweeps), and the patch table's animations stopped and its table fitted; not looks.
 - `lumilang_style.inc` — mixed: split pending
-  - what a style class paints onto a widget
+  - what a style class paints onto a widget, and the value a node's classes leave for one paint key (`class_paint_key`), read where a text has no widget
   - style-refresh batching a build runs inside
 - `lumilang_report.inc` — the report of an event to the host: its listener (`lumilang_on_event`), whether the document it came from shipped with the host, and the one function every verb and value goes through; not what makes an event (`lumilang_action.inc`, `lumilang_set.inc`, `lumilang_drag.inc`).
 - `lumilang_set.inc` — the `set` action a tap fires and the `emit` that reports it; not a drag.
