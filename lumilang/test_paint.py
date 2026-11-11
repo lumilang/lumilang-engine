@@ -7,8 +7,8 @@
 KERNEL: lumilang_paint_math.h's pixels, drawn whole and from other columns, hash to the committed golden
 (fixtures/paint_kernel.golden; `--write` replaces it). BANDS: one document of every kind, rounded and translucent
 ones too, renders to the same PNG in bands of 1, 7, 80 lines and whole, a label patched over a fill equals the same
-frame built fresh, and a rounded fill under 1-line bands is the whole one. GROUND: the tree dump gives a label over a fill its near and far stop. DITHER: a 480 px ramp has no equal-mean run wider
-than 6 px, and 15+ without it. LEVELS: an image built with LUMILANG_FILL 1 draws a pattern as its ramp, one built with 0 draws no fill. MONO: a 1-bit render holds two inks. REFUSE: a key out of range is refused by
+frame built fresh, and a rounded fill under 1-line bands is the whole one. GROUND: the tree dump gives a label over a fill its near and far stop. CACHE: a translucent fill and a glow kept as `cache` surfaces draw what they draw uncached, and a fill that covers its box is taken as one over a ramp. DITHER: a 480 px ramp has no equal-mean run wider
+than 6 px, and 15+ without it. LEVELS: an image built with LUMILANG_FILL 1 draws a pattern as its ramp, one built with 0 draws no fill. MONO: a 1-bit render holds two inks, and each middle stop it drops is named and counted. REFUSE: a key out of range is refused by
 lumilangcheck. Needs `python3 lumilang/render_harness/build.py`.
 """
 from pathlib import Path
@@ -210,8 +210,24 @@ def inks_of(scratch, doc):
         fail(f"a 1-bit render holds {len(inks)} colours")
 
 
+def said(scratch, name, *extra):
+    """What the harness says of the document draw() wrote as `name`."""
+    run = subprocess.run([str(HARNESS), "--doc", str(scratch / f"{name}.lumi.json"), "--size", "240x240", "--out", str(scratch / f"{name}.png"), *extra],
+                         capture_output=True, text=True)
+    if run.returncode:
+        fail(f"{name}: render_harness exit {run.returncode}: {run.stderr[-300:]}")
+    return run.stdout + run.stderr
+
+
 def mono(scratch):
-    inks_of(scratch, every_kind())
+    doc = every_kind()
+    inks_of(scratch, doc)
+    log = said(scratch, "mono", "--theme-display", "mono", "--verdict")
+    middle_stops = sum("gradient-via" in body for body in doc["classes"].values())
+    named = log.count("the middle stop is dropped")
+    verdict = next((json.loads(line.split(" ", 1)[1]) for line in log.splitlines() if line.startswith("@@VERDICT ")), {})
+    if (named, verdict.get("ignored_props")) != (middle_stops, middle_stops):
+        fail(f"a 1-bit panel names {named} dropped middle stops and counts {verdict.get('ignored_props')}; the document has {middle_stops}")
 
 
 def ground(scratch):
@@ -223,6 +239,24 @@ def ground(scratch):
     label = next((node for node in nodes if node.get("type") == "label"), {})
     if (label.get("bg"), label.get("bg2")) != ("#102030", "#a0b0c0"):
         fail(f"a label over a fill is graded on {label.get('bg')} and {label.get('bg2')}, not its two stops")
+
+
+def cached(scratch):
+    fills = {"faint": {"background-color": "#d03030", "gradient-to": "#3040d0", "background-opacity": 50, "fill-dither": True},
+             "glow": {"background-color": "#fff0b0", "fill-glow": 70},
+             "covers": {"background-color": "#1b2030", "gradient-to": "#8aa0c8", "fill-dither": True}}
+
+    def tile_on(name, ground, **surface):
+        tile = box(name, 120, 60, **surface, children=[{"type": "label", "text": name}])
+        return {"lumilang": 1, "id": "c", "classes": fills, "root": {"type": "box", **ground, "width": "fill", "height": "fill", "children": [tile]}}
+
+    for name in ("faint", "glow"):
+        pictures = [draw(scratch, tile_on(name, {}, **surface), f"cache_{name}_{len(surface)}", "240x240") for surface in ({}, {"cache": True})]
+        if not pictures[0] or pictures[0] != pictures[1]:
+            fail(f"a {name} fill kept as a cache surface is not the picture it draws uncached")
+    draw(scratch, tile_on("covers", {"class": "covers"}, cache=True), "cache_covers", "240x240")
+    if "cache:" in said(scratch, "cache_covers"):
+        fail("a fill that covers its box is refused as a cache surface over a ramp")
 
 
 def refused(scratch):
@@ -249,7 +283,7 @@ def main(name="test_paint", steps=None, kernel_step=None, doc=__doc__):
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(args.keep or scratch)
         scratch.mkdir(exist_ok=True)
-        for step in steps or (bands, patched, ground, ramp_bands, levels, mono, refused):
+        for step in steps or (bands, patched, ground, cached, ramp_bands, levels, mono, refused):
             step(scratch)
     print(f"{name}:", "FAILED" if FAILS else "ok")
     return 1 if FAILS else 0
