@@ -1317,6 +1317,9 @@ static int32_t size_px(size_val_t s, int32_t base)
     return s.pct ? LV_MAX(0, s.px + lumim_scale_rounded(s.pct100, base, 10000)) : s.px;
 }
 
+/* 100% and nothing beside it: `100% - 8` is not whole. */
+static bool size_whole(size_val_t size) { return size.pct && size.px == 0 && size.pct100 == 10000; }
+
 /* Layout resolution order (SPEC.md): a box that hugs is measured without its `%` children (its shares, written or
  * bound), fixed, and each share gets its part in pixels, so LVGL never gets a size that asks for itself (B-F03: an
  * assert and a restart; bound ones grew without end). 100% across a flow is floor_axis()'s; in a wrapping row a `%` is
@@ -1331,13 +1334,19 @@ static lv_flex_align_t lagging_place(lv_obj_t *box, bool wide)
     return lv_obj_get_style_flex_track_place(box, LV_PART_MAIN);
 }
 
-/* A `%` that asks `box` for a part of itself: 100% does only along a flow's main axis (`main`) - across it, it is
+/* A `%` that asks its box for a part of itself: 100% does only along a flow's main axis (`main`) - across it, it is
  * floor_axis()'s stretch, and LVGL leaves a box with no flow out of its own measure (B-F03c: a line 100% wide in a
- * hugging row) - and across a lagging_place() box. In a wrapping box a `%` is content (percent_of_hug()). */
+ * hugging row) - and across a box that `lags` (lagging_place()). In a box that `wraps` a `%` is content (percent_of_hug()). */
+static bool share_asks(bool whole, bool main, bool lags, bool wraps) { return (!whole || main || lags) && !wraps; }
+
+/* share_asks() of `box`; lagging only turns a no into a yes and wrapping a yes into a no, so each is read off the box only then. */
 static bool share_of(size_val_t size, lv_obj_t *box, bool wide, bool main)
 {
-    bool whole = size.px == 0 && size.pct100 == 10000;
-    return size.pct && (!whole || main || lagging_place(box, wide) != LV_FLEX_ALIGN_START) && !event_dsc_of(box, wrap_carrier);
+    if (!size.pct) return false;
+    bool whole = size_whole(size);
+    bool lags = !share_asks(whole, main, false, false) && lagging_place(box, wide) != LV_FLEX_ALIGN_START;
+    if (!share_asks(whole, main, lags, false)) return false;
+    return share_asks(whole, main, lags, event_dsc_of(box, wrap_carrier) != NULL);
 }
 
 /* `o`'s size on one axis, as carried, when it is a share of `box`. */
@@ -1724,7 +1733,7 @@ static void min_axis(lv_obj_t *o, int32_t v, bool w) { if (w) lv_obj_set_style_m
 static void floor_bound(lv_obj_t *o, bool w, size_val_t s)
 {
     uintptr_t axis = w ? 1 : 2, was = (uintptr_t) event_user_data(o, floor_carrier);
-    uintptr_t on = s.pct && s.px == 0 && s.pct100 == 10000 ? 4 : 0;
+    uintptr_t on = size_whole(s) ? 4 : 0;
     if ((was & 3) != axis || (was & 4) == on) return;
     carrier_put(o, floor_carrier, axis | on);
     min_axis(o, on ? LV_SIZE_CONTENT : 0, w);
