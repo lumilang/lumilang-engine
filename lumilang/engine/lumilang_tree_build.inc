@@ -95,7 +95,7 @@ static bool tree_kind_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     tree_input_read(c, r, node);
     tree_states(c, r, node);
     tlook_collect(c, r, node);
-    return true;
+    return r->kind != TK_TOGGLE || tree_toggle_build(c, (uint16_t) (r - s_tree.n), node);   /* controls: its block, its state */
 }
 
 /* Room for one more record: doubled as it fills, so a build holds at most twice its records; by a quarter while a
@@ -171,8 +171,9 @@ static bool tree_children(ctx_t *c, uint16_t at, lumiv_t node)
 }
 
 /* The kind of the record `node` becomes under record `parent`, by its type (tree_kind()). A type no kind answers to at
- * all is build_placeholder()'s card: a spacer, *marks TREE_PLACEHOLDER; under a grid it is refused by name, its object
- * taking no cell there (LVGL puts every one in the first). -1: the records do not draw it. */
+ * all is build_placeholder()'s card: a spacer, *marks TREE_PLACEHOLDER; under a grid it is refused by name as an oddity
+ * of the objects, whose card takes no cell there (LVGL piles every one into the first), which records do not copy. -1:
+ * the records do not draw it. */
 /* @cost O(kinds + rows + reasons x len) per node; as tree_kind, node_kind_known and tree_reason_once */
 static int tree_add_kind(ctx_t *c, lumiv_t node, uint16_t parent, uint8_t *marks)
 {
@@ -180,7 +181,7 @@ static int tree_add_kind(ctx_t *c, lumiv_t node, uint16_t parent, uint8_t *marks
     int kind = lumiv_is_str(type) ? tree_kind(lumiv_vocab(type)) : -1;
     if (kind >= 0 || !lumiv_is_str(type) || node_kind_known(lumiv_vocab(type))) return kind;
     if (parent != TREE_NONE && tree_grid(&s_tree.n[parent])) {
-        tree_reason_once("kind", "placeholder@grid");
+        tree_reason_once("oddity", "placeholder-in-grid");
         return -1;
     }
     *marks = TREE_PLACEHOLDER;
