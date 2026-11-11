@@ -180,6 +180,15 @@ static bool tree_draw_label(lv_layer_t *layer, const tree_node_t *r, lv_draw_lab
 static bool tree_flexible(int16_t spec) { return spec == TS_FILL || spec <= TS_PCT; }
 static bool tree_shown(const tree_node_t *r) { return !(r->flags & TF_HIDDEN); }
 
+/* Whether record `at` and every record above it is shown: what the object path has built and has not parked. */
+/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH */
+static bool tree_shown_up(uint16_t at)
+{
+    for (; at != TREE_NONE; at = s_tree.n[at].parent)
+        if (!tree_shown(&s_tree.n[at])) return false;
+    return true;
+}
+
 /* A worked-out size held between the record's min and max (lv_obj_refr_size's clamp). */
 /* @cost O(depth) per call; as tree_font, for a label's line height */
 static int32_t tree_bounded(const tree_node_t *r, bool horizontal, int32_t size)

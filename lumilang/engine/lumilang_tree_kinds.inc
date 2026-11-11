@@ -393,6 +393,24 @@ static bool tree_line_dynamic(ctx_t *c, const line_draw_t *line, lumiv_t node)
     return line->has_needle && state_binding(lumiv_get(P(c, node, LUMIK_NEEDLE), LUMIK_VALUE));
 }
 
+/* motion: an eased `rotate` that reads the state keeps a slot for its sweep, as lumip_add_scoped() seeds one for an
+ * object's line: a patch then reads the turn through it (rotate_value(): ease_live()) and each frame of the sweep
+ * feeds the line (tree_turns_eased()). False: no slot could be kept in a part first shown by a patch (ease_track()
+ * tracks in a recording build only); the object path builds the document again there (gate_build(): s_ease_missed),
+ * and so does the show turned back. */
+/* @cost O(eases) per line; eases <= LUMILANG_EASE_SLOTS, as ease_track */
+static bool tree_turn_tracked(ctx_t *c, const line_draw_t *line, lumiv_t node)
+{
+    lumiv_t turn = P(c, node, LUMIK_ROTATE);
+    if (!line->turns || !lumiv_eased(turn) || !state_binding(turn)) return true;
+    bool missed = s_ease_missed;
+    s_ease_missed = false;
+    ease_track(turn.h, ease_of(turn, repeat_i_of(c)), line->rot, false);
+    bool tracked = !s_ease_missed;
+    s_ease_missed = missed;
+    return tracked;
+}
+
 /* motion: the gap a routed line keeps from what it passes, as build() hands a class's `route-gap` down its subtree:
  * each record from the root down to `at` that states one sets it for what is under it (apply_style_ctx()); 0 none.
  * The context is left reading the last record's classes: the caller reads `at`'s node again. */
@@ -432,6 +450,7 @@ static bool tree_line_build(ctx_t *c, uint16_t at, lumiv_t node)
     }
     build_line_shape_in(c, NULL, node, closed, line);
     c->route_gap = gap_outer;
+    if (!tree_turn_tracked(c, line, node)) return false;
     lumiv_t motion = P(c, node, LUMIK_MOTION);
     if (lumiv_is_obj(motion)) apply_flow(c, NULL, line, motion, lumilang_theme_cfg()->display);   /* motion: the cover took a flow alone (TV_FLOW) */
     for (uint16_t up = at; line->flow_active && line->x->flow_loop_ms && up != TREE_NONE; up = s_tree.n[up].parent)
@@ -549,7 +568,8 @@ static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node, bool classes)
     if (classes && tree_line_style(c, line, node)) tree_invalidate(&s_tree.n[at], line_ext_draw(line));
     if (line->pt_expr && !line->pt_expr_tick) line_points_patch(line, c, &moved);
     lumiv_t turn = P(c, node, LUMIK_ROTATE);
-    if (lumiv_ok(turn) && state_binding(turn)) {
+    bool parked = lumiv_ok(turn) && lumiv_eased(turn) && !tree_shown_up(at);   /* motion: a hidden part's entries are not read (gate_park()), so its sweep starts as it shows */
+    if (lumiv_ok(turn) && state_binding(turn) && !parked) {
         repeat_scope_t scope = line_scope_enter(line, c);
         float degrees = (float) rotate_value(c, turn, c->repeat_i, c->repeat_total, NULL);
         repeat_scope_swap(c, &scope);
