@@ -35,6 +35,14 @@ static bool tree_paint_differs(const tree_node_t *r, lv_color_t bg, lv_color_t c
     return !lv_color_eq(bg, r->bg) || !lv_color_eq(color, r->color) || bg_opa != r->bg_opa || font != r->font || radius != r->radius;
 }
 
+/* A record's `font` where a class or the node states one: all a trial reads of a node's paint, for the width a label reserves. */
+/* @cost O(classes) per read; as tree_key */
+static void tree_font_read(ctx_t *c, tree_node_t *r, lumiv_t node)
+{
+    lumiv_t stated = tree_key(c, node, LUMIK_FONT);
+    if (lumiv_ok(stated)) r->font = (uint16_t) lumiv_vocab(stated);
+}
+
 /* @cost O(classes + nodes x tracks) per read; as tree_key and tree_tint_children; bounded: the subtree walk runs only when the colour moved */
 static bool tree_paint(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
@@ -47,7 +55,7 @@ static bool tree_paint(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (lumiv_ok(v = tree_key(c, node, LUMIK_BACKGROUND_COLOR))) { r->bg = token_of(v); r->bg_opa = LV_OPA_COVER; }
     if (lumiv_ok(v = tree_key(c, node, LUMIK_COLOR))) { r->color = token_of(v); r->state |= TST_OWN_COLOR; }
     else if (r->kind != TK_IMAGE && r->parent != TREE_NONE) r->color = s_tree.n[r->parent].color;   /* inherited, as LVGL's text colour is */
-    if (lumiv_ok(v = tree_key(c, node, LUMIK_FONT))) r->font = (uint16_t) lumiv_vocab(v);
+    tree_font_read(c, r, node);
     r->radius = tree_length(c, node, LUMIK_BORDER_RADIUS);
     r->radius = tree_image_corner(c, r, node);   /* compose: an image's `radius`, as image_fit() sets it */
     bool keys_moved = tree_paint_keys(c, r, node);   /* paint: a border, a ramp, a fill, `background-opacity` */

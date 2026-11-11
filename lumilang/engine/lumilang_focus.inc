@@ -1235,3 +1235,15 @@ static void focus_prune(lv_obj_t *parent)
         if (on != parent && on != lv_layer_top() && on != lv_layer_sys()) lv_group_remove_obj(o);
     }
 }
+
+#if LUMILANG_RECORDS
+/* A part first shown brought stops (tree_show) while focus was on none: it goes to the first of them in tree order, as
+ * LVGL's group gives it to the first object joined while it is empty, which is how a gate's stops take it. */
+/* @cost O(stops x trees x nodes + looks x entries x tracks x node_sets) per patch that showed a part; as stop_first and focus_on */
+static void focus_stops_came(void)
+{
+    if (!tree_focus_came() || !s_focus || stop_ok(focused())) return;
+    focus_stop_t first = stop_first(lv_screen_active());
+    if (stop_ok(first)) focus_on(first);
+}
+#endif
