@@ -183,6 +183,7 @@ static void clear_images(void)
     s_n_images = 0;
 }
 
+#if !LUMILANG_RECORDS   /* the object path's load_image */
 /* PNG bytes -> a raw lv_image_dsc_t LVGL can draw with no decoder callback
  * involved: RGB565 (this project's own colour depth, so flush_cb() above
  * converts it back exactly as it does every other pixel) followed by a
@@ -277,9 +278,17 @@ static bool load_image(const char *path, lv_image_dsc_t **out_dsc, void **out_da
     *out_data = data;
     return true;
 }
+#endif
 
 static const char *s_assets_dir;
 
+#if LUMILANG_RECORDS
+static void overlay_images(lv_obj_t *o)
+{
+    (void) o;   /* the records-only build has no object to lay a picture over: a record's picture is its own */
+    fprintf(stderr, "render_harness: --assets pictures are not overlaid in the records-only build\n");
+}
+#else
 static void overlay_images(lv_obj_t *o)
 {
     const char *id = lumilang_obj_id(o);
@@ -306,6 +315,7 @@ static void overlay_images(lv_obj_t *o)
     uint32_t n = lv_obj_get_child_count(o);
     for (uint32_t i = 0; i < n; i++) overlay_images(lv_obj_get_child(o, i));
 }
+#endif
 
 /* --------------------------------------------------------------- render -- */
 
@@ -396,6 +406,9 @@ bool lumilang_scale_text_debug(lv_obj_t *object, uint32_t index, char *text, siz
 static bool s_scale_text;   /* --scale-text: @@SCALE, each scale's numbers, on stderr */
 
 /* @@SCALE <n> <number>,<number>...: the numbers each scale writes at its major ticks, in tree order. */
+#if LUMILANG_RECORDS
+static void scale_text_report(lv_obj_t *object, int *seen) { (void) object; (void) seen; }   /* a document with a scale is refused (kind:scale) */
+#else
 static void scale_text_report(lv_obj_t *object, int *seen)
 {
     char text[32];
@@ -406,6 +419,7 @@ static void scale_text_report(lv_obj_t *object, int *seen)
     }
     for (uint32_t child = 0; child < lv_obj_get_child_count(object); child++) scale_text_report(lv_obj_get_child(object, child), seen);
 }
+#endif
 
 /* @@LOOKS: the looks' heap and nodes, and what the frames since `mark` visited. @req UI-66 */
 static void looks_report(uint32_t frames0, uint32_t visits0)
@@ -446,6 +460,7 @@ static void counters_report(int nodes)
 static const char *s_press_ids;
 static int64_t s_release_ms = -1;
 
+#if !LUMILANG_RECORDS   /* the object path's id_listed */
 static bool id_listed(const char *list, const char *id)
 {
     size_t n = strlen(id);
@@ -455,7 +470,9 @@ static bool id_listed(const char *list, const char *id)
     }
     return false;
 }
+#endif
 
+#if !LUMILANG_RECORDS   /* a record is held by press_records() */
 static void press_nodes(lv_obj_t *o, bool down)
 {
     const char *id = lumilang_obj_id(o);
@@ -463,6 +480,7 @@ static void press_nodes(lv_obj_t *o, bool down)
     uint32_t n = lv_obj_get_child_count(o);
     for (uint32_t i = 0; i < n; i++) press_nodes(lv_obj_get_child(o, i), down);
 }
+#endif
 
 #if LUMILANG_RECORDS
 /* The records the list names, each held or let go as press_nodes() holds an object. */
@@ -480,15 +498,17 @@ static void press_records(bool down)
 static int64_t press_and_release(int64_t now)
 {
     if (!s_press_ids) return now;
-    press_nodes(lv_screen_active(), true);
 #if LUMILANG_RECORDS
     press_records(true);
+#else
+    press_nodes(lv_screen_active(), true);
 #endif
     if (s_release_ms < 0 || s_release_ms >= s_tick_ms) return now;
     now = pump_ms(now, s_release_ms);
-    press_nodes(lv_screen_active(), false);
 #if LUMILANG_RECORDS
     press_records(false);
+#else
+    press_nodes(lv_screen_active(), false);
 #endif
     return now;
 }
@@ -513,6 +533,7 @@ static void touch_parse(const char *spec, lv_event_code_t code)
     s_keys |= code == LV_EVENT_KEY;
 }
 
+#if !LUMILANG_RECORDS   /* a record is found by lumilang_tree_find_debug() */
 static lv_obj_t *find_id(lv_obj_t *o, const char *id, size_t len)
 {
     const char *have = lumilang_obj_id(o);
@@ -523,6 +544,7 @@ static lv_obj_t *find_id(lv_obj_t *o, const char *id, size_t len)
     }
     return NULL;
 }
+#endif
 
 #define LONG_PRESS (CONFIG_LV_INDEV_DEF_LONG_PRESS_TIME + 16)
 static lv_point_t s_pointer_at;
@@ -618,18 +640,20 @@ static bool touch_point(const struct touch *touch, lv_point_t *at)
         *at = (lv_point_t) { x, y };
         return true;
     }
-    lv_obj_t *node = find_id(lv_screen_active(), touch->id, touch->len);
     lv_area_t box;
 #if LUMILANG_RECORDS
-    if (!node && lumilang_tree_find_debug(touch->id, touch->len, &box)) {
+    if (lumilang_tree_find_debug(touch->id, touch->len, &box)) {
         *at = (lv_point_t) { (box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2 };
         return true;
     }
-#endif
+    return false;
+#else
+    lv_obj_t *node = find_id(lv_screen_active(), touch->id, touch->len);
     if (node) lv_obj_get_coords(node, &box);
     else if (!lumilang_text_run_find(lv_screen_active(), touch->id, touch->len, &box)) return false;   /* a text its parent draws (#3183) */
     *at = (lv_point_t) { (box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2 };
     return true;
+#endif
 }
 
 static int64_t touch_one(int64_t now, const struct touch *t)
