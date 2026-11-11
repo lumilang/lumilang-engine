@@ -279,12 +279,6 @@ static lv_obj_t *arb_obj(const arb_t *candidate) { return (lv_obj_t *) candidate
 static bool zone_above(const void *ancestor, const void *ref) { return zone_is_above(ancestor, ref); }
 
 static zone_box_t zone_box_of(const void *ref)
-#else
-/* Candidate `a` holds another one of its kind (`drag` -1: any) with this `exact`: the inner one competes, not `a`. */
-/* @cost O(cands x depth) per candidate; cands <= ARB_MAX, depth as zone_is_above */
-static bool zone_holds_one(const arb_t *a, bool exact, int drag)
-#endif
-#if LUMILANG_RECORDS
 {
     lv_area_t box;
     lv_obj_get_coords(ref, &box);
@@ -305,6 +299,9 @@ static bool arb_holds_one(const arb_t *candidates, int count, const arb_world_t 
     return false;
 }
 #else
+/* Candidate `a` holds another one of its kind (`drag` -1: any) with this `exact`: the inner one competes, not `a`. */
+/* @cost O(cands x depth) per candidate; cands <= ARB_MAX, depth as zone_is_above */
+static bool zone_holds_one(const arb_t *a, bool exact, int drag)
 {
     for (int j = 0; j < s_arb.n; j++) {
         const arb_t *b = &s_arb.c[j];
