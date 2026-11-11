@@ -943,6 +943,10 @@ bool lumilang_node_is_drag(lv_obj_t *obj)
 /* @cost O(1) per call; bounded: one drag_config(), as apply_drag */
 int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap)
 {
+#if LUMILANG_RECORDS
+    (void) o; (void) out; (void) cap;
+    return -1;   /* no object carries a drag callback here */
+#else
     lv_event_dsc_t *d = event_dsc_of(o, drag_cb);
     if (!d || !s_doc_owned) return -1;
     uintptr_t ud = (uintptr_t) lv_event_dsc_get_user_data(d);
@@ -951,6 +955,7 @@ int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap)
     if (!drag_config(node, o)) return -1;
     const char *verb = drag_verb(node, LUMIK_DRAG_END);
     return snprintf(out, cap, "%s %s %s", s_drag.n ? s_drag.key[0] : "-", s_drag.n > 1 ? s_drag.key[1] : "-", verb ? verb : "-");
+#endif
 }
 
 /* A label bound to a key the finger is dragging reads the value a release

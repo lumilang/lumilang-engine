@@ -219,6 +219,7 @@ static double line_seg_len(const line_draw_t *ld, uint8_t i, double *dx, double 
     return vec_len(*dx, *dy);
 }
 
+#if !LUMILANG_RECORDS   /* the object path's line_path_len, unused without an object build */
 /* The polyline's own length, and the point a given distance along it - the
  * two halves of "by length, not by vertex", split so one paint can measure
  * once and place many particles against that one measurement. @req UI-36 */
@@ -231,7 +232,9 @@ static double line_path_len(const line_draw_t *ld)
     }
     return total;
 }
+#endif
 
+#if !LUMILANG_RECORDS   /* the object path's line_point_at, unused without an object build */
 /* @cost O(pts) per call; pts <= 32 */
 static void line_point_at(const line_draw_t *ld, double target, lv_point_precise_t *out)
 {
@@ -250,6 +253,7 @@ static void line_point_at(const line_draw_t *ld, double target, lv_point_precise
         walked += seg;
     }
 }
+#endif
 
 /* `a` grown to hold `b` (lv_area_join() is LVGL-private). */
 static void area_join(lv_area_t *a, const lv_area_t *b)
