@@ -9,7 +9,8 @@ pixels, beside lumilang/test_while.py's frame-by-frame semantics: an `each`
 item's looks, and across a rebuild; a native button's pressed look over its
 own pressed style, and its rest look after; no `pressed` look from a scrolling
 list an inert item sits in; a counted or looping entry
-dropped with no replay; a property's own pass duration; keys by the whole
+dropped with no replay; a property's own pass duration; two properties of one
+node settled in order, and every one carried across a rebuild; keys by the whole
 repeat path; the millisecond tick's 32-bit wrap; 40 pressable tiles' heap and
 per-frame visits (@@LOOKS), idle against moving; held transforms at the pool's edge in partial bands.
 Needs `python3 lumilang/render_harness/build.py` (and `--sanitize` for --san).
@@ -319,6 +320,36 @@ def check_pick_scale(r):
         fail("pick and scale: after the fade-through the image is at its look's 150 %, as if it had never flipped")
 
 
+def check_track_order(run):
+    """A node's properties settle in the order its looks first name them: a turn that leaves at the step a scale arrives leaves the image scaled."""
+    looks = [{"state": read("turned"), "rotate": 90, "duration": 0}, {"state": read("big"), "scale": 150, "duration": 0}]
+    document = {"lumilang": 1, "id": "to", "root": {"type": "col", "padding": "6mm", "children": [
+        {"type": "image", "id": "i", "src": "pause", "alt": "x", "width": "14mm", "height": "8mm", "while": looks}]}}
+    states = {"swapped": [{"turned": 1, "big": 0}, {"turned": 0, "big": 1}], "scaled": {"turned": 0, "big": 1}, "rest": {"turned": 0, "big": 0}}
+    drawn = {name: run.png(document, "--state", run.state(f"to-{name}", state), "--step-ms", 100, "--tick", 200) for name, state in states.items()}
+    if not all(drawn.values()):
+        return
+    if drawn["scaled"].read_bytes() == drawn["rest"].read_bytes():
+        fail("track order: the image's 150 % look draws nothing (the check below would prove nothing)")
+    if drawn["swapped"].read_bytes() != drawn["scaled"].read_bytes():
+        fail("track order: a turn that leaves as a scale arrives draws the image at its look's 150 %, as if it had only been scaled")
+
+
+def check_carried_tracks(run, fills):
+    """A node carried across the rebuild that turns its look on moves every property in from where it was, the later named as the first."""
+    look = [{"state": read("on"), "background-color": "danger", "border-color": "danger", "duration": 400, "timing-function": "linear"}]
+    document = box_doc(look, children=[{"type": "label", "text": "x", "hidden": read("gone")}])
+    document["root"]["children"][0]["style"]["border-width"] = "1mm"
+    edge = (19, 40)   # inside the box's left border
+    rest = run.px(document, "--state", run.state("ct0", {"on": 0, "gone": 0}), "--tick", 0, at=edge)
+    rebuilt = run.state("ct", [{"on": 0, "gone": 0}, {"on": 1, "gone": 1}])
+    border = run.px(document, "--state", rebuilt, "--step-ms", 100, "--tick", 300, at=edge)
+    if (run.builds(document, "--state", rebuilt, "--step-ms", 100, "--tick", 300) or 0) < 2:
+        fail("carried tracks: the `hidden` flip did build again (the check below would prove nothing)")
+    if not rest or not border or abs(frac(border, rest, fills["danger"]) - 0.5) > 0.12:
+        fail(f"carried tracks: built again as its look turns on, the border is half way at 200 of 400 ms, not snapped: {border} from {rest}")
+
+
 def check_class_swap(r, c):
     """#1167 verification 8: a class swapping looks across a rebuild draws the new class's look, not the old one's tracks."""
     doc = box_doc(extra={"class": [pick(calc("mode == 1"), "a", "b")]})
@@ -531,6 +562,8 @@ def main():
     check_live_press(r, c)
     check_from_boundary(r, c)
     check_pick_scale(r)
+    check_track_order(r)
+    check_carried_tracks(r, c)
     check_class_swap(r, c)
     check_duration_edges(r, c)
     check_caps()
