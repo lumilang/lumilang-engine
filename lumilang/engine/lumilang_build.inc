@@ -1352,7 +1352,8 @@ static bool share_of(size_val_t size, lv_obj_t *box, bool wide, bool main)
     if (!size.pct) return false;
     bool whole = size_whole(size);
     bool lags = !share_asks(whole, main, false) && lagging_place(box, wide) != LV_FLEX_ALIGN_START;
-    return share_asks(whole, main, lags) && !event_dsc_of(box, wrap_carrier);
+    if (!share_asks(whole, main, lags)) return false;
+    return !event_dsc_of(box, wrap_carrier);
 }
 
 /* `o`'s size on one axis, as carried, when it is a share of `box`. */
