@@ -7,10 +7,10 @@
 KERNEL: lumilang_shadow_math.h's alpha planes, drawn whole, from other columns and by the level path, hash to the committed golden
 (fixtures/shadow_kernel.golden; `--write` replaces it). BANDS: one document of every kind (box, disc, pill, glow, a line's
 capsule, a needle, a polygon's hull, shapes in a group, a label that states one) renders to the same PNG in bands of 1, 7, 80 lines
-and whole, and a patch that moves a shadowed node, or swaps its class, equals the frame built fresh. DEFAULT: a shadow of opacity 0 is the picture with no
+and whole, and a patch that moves a shadowed node, or swaps its class, equals the frame built fresh, a wide line through its eased frames too. DEFAULT: a shadow of opacity 0 is the picture with no
 shadow key, and a stated one is not. MONO: a 1-bit render holds two inks. REFUSE: lumilangcheck refuses a
-shadow on ticks and a key out of range. LINES: a line's capsule is the same across and down, ticks and a polyline cast none
-and say so once. WITHOUT: an image built with LUMILANG_SHADOW 0 draws a document of no shadow the same
+shadow on ticks and a key out of range. LINES: a line's capsule is the same across and down and whole where its points sit on its
+box's edge, ticks and a polyline cast none and say so once. WITHOUT: an image built with LUMILANG_SHADOW 0 draws a document of no shadow the same
 and refuses a shadowed one. Needs `python3 lumilang/render_harness/build.py`.
 """
 from pathlib import Path
@@ -95,6 +95,19 @@ def patched(scratch):
     last = draw(scratch, group, "g_last", "240x240", "--state", str(scratch / "last.json"), "--band", "7")
     if not sequence or sequence != last:
         fail("a shadowed shape moved inside its group is not the frame built fresh")
+
+
+def eased(scratch):
+    """A wide line that casts, moved through its eased frames, is repainted as far as its shadow reaches: the frame built fresh."""
+    wide = {"stroke-color": "#ffffff", "stroke-width": 13, "shadow-x": 12, "shadow-y": 12, "shadow-color": "#000000", "shadow-opacity": 100}
+    line = {"type": "line", "class": "f", "width": 60, "height": 44, "at": [50, 50], "points": [[10, 50], [90, read("level")]]}
+    doc = {"lumilang": 1, "id": "eased", "classes": {"f": wide}, "root": {"type": "box", "width": "fill", "height": "fill", "children": [line]}}
+    (scratch / "eased_seq.json").write_text(json.dumps([{"level": 20}, {"level": 80}]))
+    (scratch / "eased_last.json").write_text(json.dumps({"level": 80}))
+    sequence = draw(scratch, doc, "e_seq", "240x240", "--state", str(scratch / "eased_seq.json"), "--step-ms", "500", "--tick", "2500", "--band", "7")
+    last = draw(scratch, doc, "e_last", "240x240", "--state", str(scratch / "eased_last.json"), "--tick", "2000", "--band", "7")
+    if not sequence or sequence != last:
+        fail("a wide shadowed line moved through its eased frames is not the frame built fresh")
 
 
 def swapped(scratch):
@@ -190,6 +203,18 @@ def lines(scratch):
         fail(f"a polyline's shadow draw exits {said.returncode} and names it {count} times in bands, not once")
 
 
+def room(scratch):
+    """A line's capsule is whole where its points sit on its box's edge: the pixels the same points draw from inside a box twice as long."""
+    wide = {"f": {"stroke-color": "#ffffff", "stroke-width": 17, "shadow-x": 4, "shadow-y": 4, "shadow-color": "#000000", "shadow-opacity": 100}}
+    for name, edge, inside in (("across", (40, 40, [[0, 50], [100, 50]]), (80, 40, [[25, 50], [75, 50]])), ("down", (40, 40, [[50, 0], [50, 100]]), (40, 80, [[50, 25], [50, 75]]))):
+        drawn = []
+        for at, (width, height, points) in enumerate((edge, inside)):
+            node = {"type": "line", "class": "f", "width": width, "height": height, "at": [50, 50], "points": points}
+            drawn.append(draw(scratch, {"lumilang": 1, "id": "r", "classes": wide, "root": {"type": "box", "width": "fill", "height": "fill", "children": [node]}}, f"r_{name}{at}", "240x240"))
+        if not drawn[0] or drawn[0] != drawn[1]:
+            fail(f"a wide line {name} whose points sit on its box's edge casts another shadow than the same points inside a longer box")
+
+
 def without(scratch):
     """An image built without shadows draws a document of none as the full one does and refuses one stating any."""
     executable = HERE / "render_harness" / "build" / "render_harness-shadow0"
@@ -209,7 +234,7 @@ def without(scratch):
 
 
 def main():
-    return paint.main("test_shadow", (bands, patched, swapped, defaults, mono, refused, lines, without), kernel, __doc__)
+    return paint.main("test_shadow", (bands, patched, eased, swapped, defaults, mono, refused, lines, room, without), kernel, __doc__)
 
 
 if __name__ == "__main__":
