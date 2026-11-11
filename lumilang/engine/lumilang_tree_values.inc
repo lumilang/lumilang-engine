@@ -105,7 +105,8 @@ static const char *tree_verb_text(ctx_t *context, lumiv_t action, char *out, siz
 
 /* A tap or a hold on record `r` (`verb` LUMIK_TAP or LUMIK_HOLD), as the objects answer it: its `set` written (on_set()), then
  * its verb reported (on_tap()): each key the `set` wrote, from that key, else the verb from the record's id, a node
- * with `checked` asking for the flipped state. A toggle turns and reports its `change` with no value. The one-shot looks of that trigger play. Read in the record's scope and
+ * with `checked` asking for the flipped state. A toggle turns and reports its `change` with no value, a slider its
+ * reading. The one-shot looks of that trigger play. Read in the record's scope and
  * `repeat` instance, as the object path's build reads them; the `set`'s patch may move the records. */
 /* @cost O(keys + locals + fp x names + groups x shapes x ptx x instr + depth x sheets + frames) per call; as set_write, set_reported, lumiev_report and tree_frame_enter */
 static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
@@ -130,7 +131,9 @@ static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
         char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
         double want = !(record->state & TST_CHECKED);
         bool asks = verb == LUMIK_TAP && lumiv_ok(P(context, node, LUMIK_CHECKED));
-        lumiev_report(NULL, name, tree_node_id(context, record, id, sizeof id), asks ? &want : NULL);
+        const tree_reading_t *reading = verb == LUMIK_CHANGE ? tree_reading_of(at) : NULL;   /* controls: a slider's change reports the whole number nearest its reading (on_change()) */
+        if (reading) want = bound_whole(reading->value, reading->shift);
+        lumiev_report(NULL, name, tree_node_id(context, record, id, sizeof id), asks || reading ? &want : NULL);
     }
     repeat_scope_swap(context, &frame);
     if (verb != LUMIK_CHANGE) tlook_trigger(record, verb == LUMIK_TAP ? LC_TAP : LC_HOLD);   /* looks: the one-shots of that trigger play */

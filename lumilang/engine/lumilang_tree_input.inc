@@ -77,6 +77,7 @@ static void tree_on_move(ctx_t *c, int target, lv_point_t p)
     if (s_tree.dragging) tree_drag_end(LV_EVENT_PRESS_LOST);
     else if (s_tree_input.hears) tree_drag_send(LV_EVENT_PRESSING);
     tree_node_t *pressed = target >= 0 ? &s_tree.n[target] : NULL;
+    if (tree_value_follows(target, p, false)) tree_fire(c, pressed, LUMIK_CHANGE);   /* controls: before a scroll is looked for, as the slider's object hears PRESSING */
     tree_scroll_on_move();
     if (pressed && (pressed->flags & TF_HOLD) && !(pressed->state & TST_DISABLED) && !s_tree.held && !s_tree.dragging && !s_press_claimed && lv_tick_get() - s_tree.down_ms >= TREE_HOLD_MS) {
         s_tree.held = true;
@@ -114,6 +115,7 @@ static void tree_touch(lv_event_code_t code, lv_point_t p)
         return;
     }
     tree_pressed(-1);   /* the pressed state goes before the lift is heard, as LVGL's object takes it off ahead of the drag's and the tap's listeners */
+    if (tree_value_follows(s_tree_input.target, p, true)) tree_fire(&c, &s_tree.n[s_tree_input.target], LUMIK_CHANGE);   /* controls: a slider lands under the finger */
     if (code == LV_EVENT_RELEASED) tree_on_release(&c, s_tree_input.target);
     else tree_drag_end(LV_EVENT_PRESS_LOST);
     s_tree.scroller = -1;
