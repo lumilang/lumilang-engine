@@ -308,6 +308,7 @@ static void shadow_event(lv_event_t *event)
     case LV_EVENT_DRAW_MAIN_BEGIN: {
         lv_obj_t *widget = lv_event_get_target_obj(event);
         line_draw_t *line = line_draw_of(widget);
+        if (!shadow->opacity) break;   /* shadow_draw() tests it too: here before the box, the layer and the radius are read */
         lv_area_t box;
         lv_obj_get_coords(widget, &box);
         shadow_draw(lv_event_get_layer(event), shadow, &box, line, line ? 0 : lv_obj_get_style_radius(widget, LV_PART_MAIN));
