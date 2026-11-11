@@ -159,15 +159,12 @@ static bool is_style_paint_key(int key)
     return key_in(STYLE_PAINT_ID, N_STYLE_PAINT, key) || key_in(STYLE_CTX_ID, N_STYLE_CTX, key);
 }
 
-/* A two-stop fill gradient, written as `bg_grad_color`/`bg_grad_dir` - style
- * values - rather than the `bg_grad` descriptor LVGL would have to own, which
- * is what holds the cost to two properties on the object. On a `bar` or
- * `slider` it paints the INDICATOR, the fill whose extent is the value; `background-color`
- * goes on painting the box behind it (SPEC.md section 5). @req UI-40 */
-static void apply_grad_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
+/* `*direction` is LV_GRAD_DIR_NONE, and `*to` unset, where the class states no ramp or the panel draws it flat. */
+static void apply_gradient_read(ctx_t *c, lumiv_t st, lumiv_t when, lv_color_t *to, lv_grad_dir_t *direction)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
 {
-    lumiv_t v = patched_in(c, st, when, LUMIK_GRADIENT_TO);
-    if (!lumiv_ok(v)) return;
+    *direction = LV_GRAD_DIR_NONE;
+    lumiv_t stated = patched_in(c, st, when, LUMIK_GRADIENT_TO);
+    if (!lumiv_ok(stated)) return;
 
     /* A panel with only its inks (1-bit, fixed palette) has no value between them, so the ramp is a flat fill
      * there and SPEC.md section 10 requires that be named, not taken quietly.
@@ -179,11 +176,25 @@ static void apply_grad_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
         return;
     }
 
+    lumiv_t axis = patched_in(c, st, when, LUMIK_GRADIENT_DIRECTION);
+    *to = token_of(stated);
+    *direction = lumiv_ok(axis) && lumiv_vocab(axis) == LUMIVV_TO_BOTTOM ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR;
+}
+
+/* A two-stop fill gradient, written as `bg_grad_color`/`bg_grad_dir` - style
+ * values - rather than the `bg_grad` descriptor LVGL would have to own, which
+ * is what holds the cost to two properties on the object. On a `bar` or
+ * `slider` it paints the INDICATOR, the fill whose extent is the value; `background-color`
+ * goes on painting the box behind it (SPEC.md section 5). @req UI-40 */
+static void apply_grad_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
+{
+    lv_color_t to;
+    lv_grad_dir_t direction;
+    apply_gradient_read(c, st, when, &to, &direction);
+    if (direction == LV_GRAD_DIR_NONE) return;
     lv_style_selector_t part = bar_is(o) ? LV_PART_INDICATOR : LV_PART_MAIN;
-    lumiv_t ax = patched_in(c, st, when, LUMIK_GRADIENT_DIRECTION);
-    lv_obj_set_style_bg_grad_color(o, token_of(v), part);
-    lv_obj_set_style_bg_grad_dir(o, lumiv_ok(ax) && lumiv_vocab(ax) == LUMIVV_TO_BOTTOM
-                                    ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR, part);
+    lv_obj_set_style_bg_grad_color(o, to, part);
+    lv_obj_set_style_bg_grad_dir(o, direction, part);
 }
 
 /* Opacity is a percentage; clamped, since the cast to lv_opa_t would wrap. */
