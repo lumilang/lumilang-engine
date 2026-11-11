@@ -275,22 +275,28 @@ static void apply_shadow_keys(ctx_t *c, lumiv_t st, lumiv_t when, shadow_t *shad
     }
 }
 
+/* A node's shadow under `box`: `line`'s capsule or hull, or with no line the box's rounded rectangle of `radius`. */
+/* @cost O(w x h) per draw; as shadow_rows, and line_settle() per patch */
+static void shadow_draw(lv_layer_t *layer, const shadow_t *shadow, const lv_area_t *box, line_draw_t *line, int32_t radius)
+{
+    if (!shadow->opacity) return;
+    if (line) line_settle(line);   /* the points are laid out by the first draw, which comes after this */
+    if (line) shadow_draw_line(layer, shadow, box, line);
+    else shadow_draw_box(layer, shadow, box, radius);
+}
+
 /* The widget's one callback, for every event: the shadow before the class's own handler and every other callback (so
  * under the node's fill, border and children), the room it asks for round the box, and its free. */
-/* @cost O(w x h) per draw; as shadow_rows, and line_settle() per patch */
+/* @cost O(w x h) per draw; as shadow_draw */
 static void shadow_event(lv_event_t *event)
 {
     shadow_t *shadow = lv_event_get_user_data(event);
     switch (lv_event_get_code(event)) {
     case LV_EVENT_DRAW_MAIN_BEGIN: {
         lv_obj_t *widget = lv_event_get_target_obj(event);
-        line_draw_t *line = line_draw_of(widget);
-        if (!shadow->opacity) break;
         lv_area_t box;
         lv_obj_get_coords(widget, &box);
-        if (line) line_settle(line);   /* the points are laid out by the first draw, which comes after this */
-        if (line) shadow_draw_line(lv_event_get_layer(event), shadow, &box, line);
-        else shadow_draw_box(lv_event_get_layer(event), shadow, &box, lv_obj_get_style_radius(widget, LV_PART_MAIN));
+        shadow_draw(lv_event_get_layer(event), shadow, &box, line_draw_of(widget), lv_obj_get_style_radius(widget, LV_PART_MAIN));
         break;
     }
     case LV_EVENT_REFR_EXT_DRAW_SIZE: {
