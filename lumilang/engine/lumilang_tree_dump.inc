@@ -15,29 +15,38 @@ static tree_t *tree_drawing(const lv_obj_t *object)
     return NULL;
 }
 
-/* The text a dump gives a record, as it gives an object: its own, a slider's value, else its first label's. */
+/* A label's text as it is drawn, a cut one with its "...", as the objects' label holds it. */
+/* @cost O(len) per label; as tree_label_text */
+static const char *tree_dump_shown(const tree_node_t *r)
+{
+    static char shown[LUMILANG_TEXT_MAX];
+    lv_area_t box;
+    tree_area(r, &box);
+    box = (lv_area_t) { box.x1 + tree_inset(r, 3), box.y1 + tree_inset(r, 0), box.x2 - tree_inset(r, 1), box.y2 - tree_inset(r, 2) };
+    lv_text_attributes_t attributes;
+    lv_point_t size = { 0, 0 };
+    snprintf(shown, sizeof shown, "%s", tree_label_text(r, tree_font(r), tree_text_align(r), &box, &attributes, &size));
+    return shown;
+}
+
+/* The text a dump gives a record, as it gives an object: its own, a slider's value, else its first label's that shows
+ * (the objects build no label hidden at the build), as that label draws it. */
 /* @cost O(children) per record; children = the record's own */
 static const char *tree_dump_text(ctx_t *c, const tree_node_t *r, lumiv_t node, char *number, size_t room)
 {
-    if (r->text && r->kind == TK_LABEL) {   /* layout: as drawn, a cut label with its "...", as the objects' label holds it */
-        static char shown[LUMILANG_TEXT_MAX];
-        lv_area_t box;
-        tree_area(r, &box);
-        box = (lv_area_t) { box.x1 + tree_inset(r, 3), box.y1 + tree_inset(r, 0), box.x2 - tree_inset(r, 1), box.y2 - tree_inset(r, 2) };
-        lv_text_attributes_t attributes;
-        lv_point_t size = { 0, 0 };
-        snprintf(shown, sizeof shown, "%s", tree_label_text(r, tree_font(r), tree_text_align(r), &box, &attributes, &size));
-        return shown;
-    }
+    (void) c;
+    (void) node;
+    if (r->text && r->kind == TK_LABEL) return tree_dump_shown(r);   /* layout: as drawn */
     if (r->text) return r->text;
     const tree_reading_t *reading = r->kind == TK_SLIDER ? tree_reading_of((uint16_t) (r - s_tree.n)) : NULL;
     if (reading) {   /* the whole number lumilang_node_value() gives an object's slider */
         snprintf(number, room, "%d", (int) bound_whole(reading->value, reading->shift));
         return number;
     }
-    for (uint16_t child = r->first; child != TREE_NONE; child = s_tree.n[child].next)
-        if (s_tree.n[child].kind == TK_LABEL) return s_tree.n[child].text ? s_tree.n[child].text : "";
-    return "";
+    const tree_node_t *caption = NULL;
+    for (uint16_t child = r->first; child != TREE_NONE && !caption; child = s_tree.n[child].next)
+        if (s_tree.n[child].kind == TK_LABEL && tree_shown(&s_tree.n[child])) caption = &s_tree.n[child];
+    return caption && caption->text ? tree_dump_shown(caption) : "";
 }
 
 /* Whether a dump shows record `at`: the objects build nothing for a node that is hidden, nor under one; a record not
@@ -81,11 +90,30 @@ static int tree_dump_record(int index, bool *label)
 /* What a press does with the record, as the dump tells it of an object: a drag's node (clickable, a gesture strip's
  * exclusion), clickable for a press, a drag or a scroller (LVGL leaves a scroller's flag), and a press target's pad as
  * lumilang_node_grab_area() gives it. */
-static void tree_dump_press(const tree_node_t *r, lumilang_dump_record_t *row)
+static void tree_dump_press(const tree_node_t *r, lumilang_dump_record_t *row, lumiv_t node)
 {
     row->drag = (r->press_kind & TIN_DRAG) != 0;
     row->clickable = tree_takes_press(r) || row->drag || (r->flags & (TF_SCROLL_X | TF_SCROLL_Y));
+    ctx_t c = tree_ctx();   /* values: a tap or a hold the document gave that names no verb and writes no `set` takes no press, as apply_actions() leaves it */
+    lumiv_t on = P(&c, node, LUMIK_ON), tap = lumiv_get(on, LUMIK_TAP), hold = lumiv_get(on, LUMIK_HOLD);
+    if ((lumiv_ok(tap) || lumiv_ok(hold)) && !row->tap && !row->hold && !lumiv_is_obj(action_set(tap)) && !lumiv_is_obj(action_set(hold)))
+        row->clickable = row->drag || r->kind == TK_SLIDER || (r->flags & (TF_SCROLL_X | TF_SCROLL_Y));
     row->grab_pad = (r->flags & (TF_TAP | TF_HOLD)) || row->drag ? tree_grab_pad(r, zone_floor()) : -1;
+}
+
+/* The text colour an object of this record carries, where the record keeps what it inherits: a box, row, col, spacer and
+ * shapes group object has its own (box_look_made(): the theme's text), a checked button's is the theme's white (its style
+ * for the state beats a class's plain `color`), the rest pass what is above. A colour a look moved is left as it is. */
+/* @cost O(depth) per record; depth <= LUMILANG_MAX_DEPTH */
+static lv_color_t tree_dump_color(const tree_node_t *r, bool self)
+{
+    if (r->parent == TREE_NONE) return r->color;
+    const tree_node_t *up = &s_tree.n[r->parent];
+    if (!lv_color_eq(r->color, up->color)) return r->color;   /* a look moved it, or the node's own differs */
+    if (self && r->kind == TK_BUTTON && (r->state & TST_CHECKED)) return lv_color_white();   /* its label keeps the colour above it */
+    if (r->state & TST_OWN_COLOR) return r->color;
+    if (r->kind <= TK_SPACER || r->kind == TK_SHAPES) return token_by_id(LUMIVV_FG);
+    return tree_dump_color(up, false);
 }
 
 /* Record `at`'s own fields of its dump row: its kind, name, text, paint and states. */
@@ -98,15 +126,16 @@ static void tree_dump_fields(int at, lumilang_dump_record_t *row)
     lumiv_t node = lumiv_at_scope(s_doc_owned, r->node, r->scope);
     repeat_scope_t frame = tree_frame_enter(&c, (uint16_t) at);   /* shapes: a repeated record's instance, its id_N */
     tree_node_id(&c, r, name, sizeof name);   /* values: the id a report carries, and the verbs a tap and a hold report */
-    repeat_scope_swap(&c, &frame);
     memset(row, 0, sizeof *row);
-    row->tap = tree_verb_text(&c, lumiv_get(P(&c, node, LUMIK_ON), LUMIK_TAP), tap, sizeof tap);
+    row->tap = tree_verb_text(&c, lumiv_get(P(&c, node, LUMIK_ON), LUMIK_TAP), tap, sizeof tap);   /* a bound verb reads in the instance's scope */
     row->hold = tree_verb_text(&c, lumiv_get(P(&c, node, LUMIK_ON), LUMIK_HOLD), hold, sizeof hold);
+    repeat_scope_swap(&c, &frame);
     tree_area(r, &row->area);
     row->type = TREE_KIND[r->kind].dumped;
     row->id = name;
     row->text = tree_dump_text(&c, r, node, number, sizeof number);
     row->scroll = (r->flags & TF_SCROLL_X) ? "x" : (r->flags & TF_SCROLL_Y) ? "y" : "";
+    row->snap = (r->press_kind & TIN_SNAP) ? row->scroll : "";   /* a snapping scroller snaps along its one axis, as layout sets the object's */
     if (*row->scroll) {   /* input: where it is, how far it goes and whether a sweep still moves it */
         int32_t before, after;
         tree_scroll_room(r, &before, &after);
@@ -116,10 +145,10 @@ static void tree_dump_fields(int at, lumilang_dump_record_t *row)
         row->scrolling = lv_anim_get((void *) r, tree_sweep_step) != NULL;
     }
     row->font = tree_font(r);
-    row->color = r->kind != TK_IMAGE ? r->color : r->parent == TREE_NONE ? s_tree.color : s_tree.n[r->parent].color;   /* an image's is the text colour around it, its tint apart */
+    row->color = r->kind != TK_IMAGE ? tree_dump_color(r, true) : r->parent == TREE_NONE ? s_tree.color : tree_dump_color(&s_tree.n[r->parent], false);   /* an image's is the text colour around it, its tint apart */
     row->parent = r->parent == TREE_NONE ? -1 : tree_dump_rows(r->parent);
     row->hidden = !tree_shown(r);
-    tree_dump_press(r, row);
+    tree_dump_press(r, row, node);
     const tree_lay_t *lay = tree_lay(r);   /* layout: a grid's columns, a grid child's span */
     row->cols = lay ? lay->columns : 0;
     row->span = lay && r->parent != TREE_NONE && tree_grid(&s_tree.n[r->parent]) ? lay->cell & 15 : 0;
@@ -140,7 +169,11 @@ static bool tree_dump_grounds(const tree_node_t *ground, const tree_node_t *reco
     if (!tree_fill_ends(ground, &row->ground, &row->ground_far)) return false;
     const tree_paint_t *keys = tree_paint_of(ground);
 #if LUMILANG_FILL
-    if (keys && keys->fill) return true;
+    if (keys && keys->fill) {   /* a fill's ends are its own stops, as lumilang_node_fill_ends() gives them; the record's `bg` is the colour under it */
+        row->ground = keys->fill->stop[0];
+        row->ground_far = keys->fill->recipe.stops > 1 ? keys->fill->stop[2] : keys->fill->stop[0];
+        return true;
+    }
 #endif
     if (keys && keys->ramp != LV_GRAD_DIR_NONE) {
         lv_area_t ground_box, box;
@@ -172,6 +205,13 @@ static void tree_dump_ground(const tree_node_t *r, lumilang_dump_record_t *row)
 /* @cost O(nodes x depth) per row; as tree_dump_rows */
 static void tree_dump_label(const tree_node_t *r, int at, lumilang_dump_record_t *row)
 {
+    ctx_t c = tree_ctx();   /* values: a text that is no string leaves the objects' caption hidden (build_text()) */
+    lumiv_t txt = P(&c, lumiv_at_scope(s_doc_owned, r->node, r->scope), LUMIK_TEXT);
+    char buffer[LUMILANG_TEXT_MAX];
+    bool reads = false;
+    repeat_scope_t frame = tree_frame_enter(&c, (uint16_t) at);
+    row->hidden = lumiv_ok(txt) && !node_text(&c, LUMIVV_BUTTON, lumiv_is_obj(txt) ? bound(&c, txt) : txt, txt, buffer, sizeof buffer, &reads);
+    repeat_scope_swap(&c, &frame);
     lv_point_t size = tree_text_size(r);
     row->area.x1 = r->x + r->w / 2 - size.x / 2;
     row->area.y1 = r->y + r->h / 2 - size.y / 2;
@@ -179,6 +219,7 @@ static void tree_dump_label(const tree_node_t *r, int at, lumilang_dump_record_t
     row->area.y2 = row->area.y1 + size.y - 1;
     row->type = "label";
     row->id = "";
+    row->color = tree_dump_color(r, false);   /* the caption keeps the button's colour, not the theme's for its checked state */
     row->scroll = "xy";   /* the objects' caption keeps LVGL's base scroll flags, resting */
     row->scrollbar = true;
     row->scroll_at = row->scroll_max = 0;
@@ -222,7 +263,9 @@ static int tree_find_record(const char *id, size_t length, tree_t **holder)
         ctx_t c = tree_ctx();
         for (uint16_t at = 0; at != TREE_NONE && found < 0; at = tree_after(at)) {   /* the first of that name as the tree is drawn */
             char composed[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
+            repeat_scope_t frame = tree_frame_enter(&c, at);   /* shapes: a repeated record's instance, its id_N, as the dump names it */
             const char *given = tree_dumped(at) ? tree_node_id(&c, &s_tree.n[at], composed, sizeof composed) : NULL;
+            repeat_scope_swap(&c, &frame);
             if (!given || strlen(given) != length || memcmp(given, id, length)) continue;
             found = at;
             *holder = tree;
