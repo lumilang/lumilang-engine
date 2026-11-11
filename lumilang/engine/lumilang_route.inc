@@ -75,6 +75,7 @@ static bool route_register(line_draw_t *ld)
     return true;
 }
 
+#if !LUMILANG_RECORDS   /* the object path's find_by_id, unused without an object build */
 /* @cost O(widgets) per call; widgets on the screen (kusama 2301 nodes), a recursive search */
 static lv_obj_t *find_by_id(lv_obj_t *o, const char *id, unsigned len)
 {
@@ -87,7 +88,9 @@ static lv_obj_t *find_by_id(lv_obj_t *o, const char *id, unsigned len)
     }
     return NULL;
 }
+#endif
 
+#if !LUMILANG_RECORDS   /* the object path's route_anchor, unused without an object build */
 /* An end that names nothing drops the whole route, once and loudly - the
  * checker refuses the document before it is sent, so this is the device's
  * own last word. */
@@ -105,14 +108,18 @@ static lv_obj_t *route_anchor(line_draw_t *ld, int k)
     }
     return ld->x->r_obj[k];
 }
+#endif
 
+#if !LUMILANG_RECORDS   /* the object path's rect_of, unused without an object build */
 static lumilang_rect_t rect_of(lv_obj_t *o)
 {
     lv_area_t a;
     lv_obj_get_coords(o, &a);
     return (lumilang_rect_t) { a.x1, a.y1, a.x2 - a.x1 + 1, a.y2 - a.y1 + 1 };
 }
+#endif
 
+#if !LUMILANG_RECORDS   /* the object path's route_thickness, unused without an object build */
 /* The widest thing painted along the line: its stroke, or a flow's dots. */
 static int32_t route_thickness(const line_draw_t *ld)
 {
@@ -120,7 +127,9 @@ static int32_t route_thickness(const line_draw_t *ld)
     if (ld->flow_active && 2 * line_flow_dot_r(ld) > t) t = 2 * line_flow_dot_r(ld);
     return t;
 }
+#endif
 
+#if !LUMILANG_RECORDS   /* the object path's anchor_index, unused without an object build */
 /* One anchor per distinct element, so a node three routes meet at is one
  * rectangle with three ports spread along its side. */
 /* @cost O(anchors) per call; anchors <= LUMILANG_ROUTE_MAX_ANCHORS */
@@ -132,10 +141,12 @@ static int anchor_index(lv_obj_t **objs, int *n, lv_obj_t *o)
     objs[*n] = o;
     return (*n)++;
 }
+#endif
 
 /* LUMILANG_ROUTE_SIMPLIFY_PCT is theme/lumilang_route.h's - shared with
  * lumilang_route.c's adaptive flattening, one definition. */
 
+#if !LUMILANG_RECORDS   /* the object path's route_simplify, unused without an object build */
 /* THINS ld->pt[] AND ld->n TOGETHER, never one without the other:
  * line_flow_point() walks this array by arc length, so a rewritten prefix
  * under a stale count draws a plausible picture of a path nothing else
@@ -186,7 +197,9 @@ static void route_simplify(line_draw_t *ld)
         if (keep[i]) ld->pt[w++] = ld->pt[i];
     ld->n = w;
 }
+#endif
 
+#if !LUMILANG_RECORDS   /* no route_take without an object build */
 /* @cost O(pts^2) per route; pts <= 32 */
 static void route_take(line_draw_t *ld)
 {
@@ -206,7 +219,9 @@ static void route_take(line_draw_t *ld)
     route_simplify(ld);
     lv_obj_invalidate(ld->self);
 }
+#endif
 
+#if !LUMILANG_RECORDS   /* no route_gather without an object build */
 /* A line whose end names nothing drops out here: route_anchor() unregisters
  * it, so the table shifts down under the cursor and `i` does not advance. */
 /* @cost O(routes) per frame; routes = connector lines; bounded: each end resolves once (route_anchor) */
@@ -229,6 +244,7 @@ static void route_gather(route_input_t *g)
         if (ld->x->r_gap > g->gap) g->gap = ld->x->r_gap;
     }
 }
+#endif
 
 /* Every side the router found too short, named for the log and for
  * lumilang_route_short() - the element's own id, which the result carries only
@@ -239,6 +255,7 @@ static const char *route_short_id(int i)
     return id ? id : "?";
 }
 
+#if !LUMILANG_RECORDS   /* no route_report without an object build */
 /* @cost O(findings) per refresh; findings = the router's findings */
 static void route_report(void)
 {
@@ -249,10 +266,14 @@ static void route_report(void)
                  route_short_id(i), (int) f->shortfall, (int) f->routes);
     }
 }
+#endif
 
 /* @cost O(routes x pts^2) per frame; routes = connector lines, pts <= 32; bounded: a fingerprint skips an unchanged layout */
 int lumilang_route_refresh(void)
 {
+#if LUMILANG_RECORDS
+    return 0;   /* a document with a route is refused (key:route): no connector line is ever registered */
+#else
     if (!s_route_head) return 0;   /* s_rt lives while a line is registered */
     route_input_t *g = &s_rt->g;
     memset(g, 0, sizeof *g);
@@ -275,6 +296,7 @@ int lumilang_route_refresh(void)
     route_report();
     for (line_draw_t *ld = s_route_head; ld; ld = ld->x->r_next) route_take(ld);
     return s_rt->n;
+#endif
 }
 
 /* @cost O(n) per call; n <= cap, the caller's buffer */

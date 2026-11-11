@@ -315,6 +315,10 @@ static const lv_image_dsc_t *image_show(lv_obj_t *o, lumiv_t v, const char *s, u
 /* @cost O(slots) per call; as image_slot_drop, the host asks index by index */
 bool lumilang_image_want(size_t i, lumilang_image_want_t *out)
 {
+#if LUMILANG_RECORDS
+    (void) i; (void) out;
+    return false;   /* a picture is a record here and fetches nothing: no slot */
+#else
     image_slot_t *slot = s_slots;
     while (slot && i--) slot = slot->next;
     if (!slot) return false;
@@ -323,6 +327,7 @@ bool lumilang_image_want(size_t i, lumilang_image_want_t *out)
                                  .full = w >= lv_display_get_horizontal_resolution(NULL)
                                          && h >= lv_display_get_vertical_resolution(NULL) };
     return true;
+#endif
 }
 
 void *lumilang_image_begin(size_t bytes)
@@ -336,6 +341,7 @@ static image_block_t *block_of(void *image)
     return image ? (image_block_t *) ((uint8_t *) image - offsetof(image_block_t, px)) : NULL;
 }
 
+#if !LUMILANG_RECORDS   /* the object path's slot_of, unused without an object build */
 /* @cost O(slots) per call; as image_slot_drop */
 static image_slot_t *slot_of(uint32_t slot)
 {
@@ -343,21 +349,29 @@ static image_slot_t *slot_of(uint32_t slot)
     while (s && s->id != slot) s = s->next;
     return s;
 }
+#endif
 
+#if !LUMILANG_RECORDS   /* the object path's shown_of, unused without an object build */
 static image_block_t *shown_of(const image_slot_t *s)
 {
     return s ? event_user_data(s->obj, image_block_free) : NULL;
 }
+#endif
 
 /* @cost O(slots) per frame; as slot_of */
 void *lumilang_image_lend(uint32_t slot, size_t *bytes)
 {
+#if LUMILANG_RECORDS
+    (void) slot; (void) bytes;
+    return NULL;   /* no slot, so no frame to write in place */
+#else
     image_slot_t *s = slot_of(slot);
     image_block_t *blk = shown_of(s);
     if (!blk || !blk->frame) return NULL;
     atomic_fetch_or(&blk->lent, IMAGE_LENT);
     *bytes = IMAGE_HEADER + blk->dsc.data_size;
     return blk->px;
+#endif
 }
 
 void lumilang_image_abandon(void *image)
@@ -367,6 +381,7 @@ void lumilang_image_abandon(void *image)
     else if (blk) image_block_return(blk);
 }
 
+#if !LUMILANG_RECORDS   /* no image_put_in_place without an object build */
 /* A lent frame written in place: redrawn once whole, or dropped to the placeholder if it lies. */
 /* @cost O(masks) per fetched frame; as image_dropped */
 static bool image_put_in_place(image_slot_t *s, image_block_t *blk, size_t bytes)
@@ -379,7 +394,18 @@ static bool image_put_in_place(image_slot_t *s, image_block_t *blk, size_t bytes
     else image_attach(s->obj, NULL, blk, NULL, lumiv_none());
     return same;
 }
+#endif
 
+#if LUMILANG_RECORDS
+/* No object takes a live frame here: no slot is ever set (image_slot_set), so every frame is the refused one, given back
+ * without the log line of a slot that does not exist. */
+bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
+{
+    (void) slot; (void) bytes;
+    lumilang_image_abandon(image);
+    return false;
+}
+#else
 /* @cost O(slots) per frame; as slot_of */
 bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
 {
@@ -404,6 +430,7 @@ bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
     image_attach(s->obj, &blk->dsc, shown_of(s), blk, lumiv_none());
     return true;
 }
+#endif
 
 /* What `src` names now: a binding's value, or itself; `*s` its text (a value string's in `line`), NULL for none. */
 /* @cost O(keys + prog) per call; as bound and value_name */

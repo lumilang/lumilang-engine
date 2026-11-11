@@ -13,6 +13,10 @@
 
 static const char *widget_type(lv_obj_t *obj)
 {
+#if LUMILANG_RECORDS
+    (void) obj;
+    return "obj";   /* the screen is the one object here: a text, a native, a picture, a chart and a field are records or refused */
+#endif
     if (lumilang_text_is(obj))                        return "label";
     const char *native = lumilang_native_type(obj);   /* its LumiLang type @req UI-124 */
     if (native) return native;
@@ -26,6 +30,10 @@ static const char *widget_type(lv_obj_t *obj)
  * child (how a button carries its caption) - NULL for a node with neither. */
 static lv_obj_t *text_owner_of(lv_obj_t *obj)
 {
+#if LUMILANG_RECORDS
+    (void) obj;
+    return NULL;   /* no label object is a child of anything: dump_record_text() reads the records' labels */
+#endif
     if (lumilang_text_is(obj)) return obj;
     uint32_t n = lv_obj_get_child_count(obj);
     for (uint32_t i = 0; i < n; i++) {
@@ -457,10 +465,12 @@ static void dump_node(lv_obj_t *obj, int depth, bool tmpl)
     dump_node_body(obj, &a, tmpl, stdout);
     printf(",\"depth\":%d}\n", depth);
 
+#if !LUMILANG_RECORDS   /* the screen has no child object */
     uint32_t n = lv_obj_get_child_count(obj);
     for (uint32_t i = 0; i < n; i++) {
         dump_node(lv_obj_get_child(obj, i), depth + 1, tmpl);
     }
+#endif
     lumilang_text_run_t run;
     for (int run_index = 0; lumilang_text_run(obj, run_index, &run); run_index++) {
         printf("%s {", tmpl ? "@@TW" : "@@W");
@@ -500,10 +510,12 @@ static void dump_node_json(lv_obj_t *obj, int parent, int *n, FILE *out)
     dump_node_body(obj, &a, false, out);
     fputc('}', out);
 
+#if !LUMILANG_RECORDS   /* the screen has no child object */
     uint32_t k = lv_obj_get_child_count(obj);
     for (uint32_t i = 0; i < k; i++) {
         dump_node_json(lv_obj_get_child(obj, i), me, n, out);
     }
+#endif
     lumilang_text_run_t run;
     for (int run_index = 0; lumilang_text_run(obj, run_index, &run); run_index++) {
         fprintf(out, ",{\"parent\":%d,", me);

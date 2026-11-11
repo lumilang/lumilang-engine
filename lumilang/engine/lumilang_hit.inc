@@ -61,12 +61,14 @@ static void hit_free_cb(lv_event_t *e)
     lv_free(lv_event_get_user_data(e));
 }
 
+#if !LUMILANG_RECORDS   /* no hit_blob_of without an object build */
 /* A node's blob, if it has one: the proof it is shaped. */
 static const int16_t *hit_blob_of(lv_obj_t *o)
 {
     lv_event_dsc_t *d = event_dsc_of(o, hit_cb);
     return d ? lv_event_dsc_get_user_data(d) : NULL;
 }
+#endif
 
 /* A number in percent as box units, rounded the way lumilangcheck rounds. */
 static bool hit_units(lumiv_t v, int32_t *out)
