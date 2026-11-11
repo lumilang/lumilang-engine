@@ -7,14 +7,6 @@
 
 /* -------------------------------------------------------------------------------------------------------- paint -- */
 
-/* A recolour over a subtree, as a layer's recolor is: nothing at alpha 0. */
-typedef struct { lv_color_t color; lv_opa_t opa; } tree_recolor_t;
-
-static lv_color_t tree_recolored(lv_color_t c, tree_recolor_t rc)
-{
-    return rc.opa ? lv_color_mix(rc.color, c, rc.opa) : c;   /* normal_apply_layer_recolor() */
-}
-
 /* The darken a record's looks put over it and its children (a native button's press and disabled looks). */
 /* @cost O(tracks) per call; tracks <= TLP__N */
 static tree_recolor_t tlook_darken_of(const tree_node_t *r)
@@ -27,22 +19,6 @@ static tree_recolor_t tlook_darken_of(const tree_node_t *r)
     return rc;
 }
 
-/* @cost O(tracks) per call; tracks <= TLP__N */
-static int32_t tlook_grow_of(const tree_node_t *r)
-{
-    if (!r->look) return 0;
-    const tlook_t *l = s_tree.look[r->look - 1];
-    for (uint8_t i = 0; i < l->n_tracks; i++)
-        if (l->track[i].lp == TLP_GROW) return l->track[i].drawn.num;
-    return 0;
-}
-
-/* How far a slider's knob stands past its box beside the grow of its press look: its padding and half its thickness. */
-static int32_t tree_knob_draw_reach(const tree_node_t *r)
-{
-    return r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) / 2 : 0;
-}
-
 /* A child's recolour under its parent's: LVGL stacks a child layer's recolor over the parent's (lv_color_over32). */
 static tree_recolor_t tree_recolor_under(tree_recolor_t parent, tree_recolor_t own)
 {
@@ -51,12 +27,6 @@ static tree_recolor_t tree_recolor_under(tree_recolor_t parent, tree_recolor_t o
     lv_color32_t over = lv_color_over32(lv_color_to_32(parent.color, parent.opa), lv_color_to_32(own.color, own.opa));
     return (tree_recolor_t) { lv_color_make(over.red, over.green, over.blue), over.alpha };
 }
-
-static lv_opa_t tlook_fade(const tree_node_t *r, lv_opa_t opa);
-static lv_opa_t tlook_fade_text(const tree_node_t *r, lv_opa_t opa);
-static void tree_draw_line(lv_layer_t *layer, uint16_t at, lv_color32_t recolor);   /* shapes */
-static void tree_draw_arc(lv_layer_t *layer, uint16_t at, const lv_area_t *box, tree_recolor_t rc);
-static int32_t tree_shape_reach(uint16_t at);
 
 /* @cost O(bytes + depth x tracks) per draw; as tree_text_size and tlook_fade_text */
 static void tree_draw_text(lv_layer_t *layer, const tree_node_t *r, const lv_area_t *box, bool centre, tree_recolor_t rc)
@@ -94,15 +64,6 @@ static int32_t tree_border_width(const tree_node_t *r)
     const tree_paint_t *paint = tree_paint_of(r);
     if (paint && (paint->flags & TP_HAIRLINE)) return LUMILANG_PX(1);
     return r->lay ? s_tree.lay[r->lay - 1].border : 0;
-}
-
-/* The border's colour: `border-color`, the hairline's `outline`, else what LVGL gives the kind (the card's grey, black). */
-static lv_color_t tree_border_color(const tree_node_t *r)
-{
-    const tree_paint_t *paint = tree_paint_of(r);
-    if (paint && (paint->flags & TP_BORDER_COLOR)) return paint->border;
-    if (paint && (paint->flags & TP_HAIRLINE)) return token_by_id(LUMIVV_OUTLINE);
-    return tree_card(r) ? tree_card_look(LV_STYLE_BORDER_COLOR).color : lv_style_prop_get_default(LV_STYLE_BORDER_COLOR).color;
 }
 
 /* Whether the border is drawn after the record's children, as the theme's card draws it (border_post). */
@@ -149,10 +110,6 @@ static void tree_draw_reading(lv_layer_t *layer, const tree_node_t *r, const lv_
     paint.bg_color = tree_recolored(token_by_id(LUMIVV_FG), rc);
     lv_draw_rect(layer, &paint, &knob);
 }
-
-static void tree_draw_scrollbar_down(lv_layer_t *layer, const tree_node_t *r);
-static lv_opa_t tree_bar_opacity(const tree_node_t *r, lv_opa_t rest);
-static void tree_bar_hold(int32_t low, int32_t high, int32_t least, int32_t *from, int32_t *to);
 
 /* @cost O(depth x tracks) per draw; as tlook_fade */
 static void tree_draw_scrollbar(lv_layer_t *layer, const tree_node_t *r)
@@ -276,10 +233,12 @@ static void tree_reach(uint16_t at, const lv_area_t *box, int32_t grow, lv_area_
 {
     const tree_node_t *record = &s_tree.n[at];
     int32_t own = grow + tree_knob_draw_reach(record) + tree_shape_reach(at) + tree_fit_reach(record);   /* shapes: a line's or an arc's ext draw size; layout: a fitted picture's */
-    int32_t past = LV_MAX(own, tree_shadow_reach(at));   /* compose: a shadow's */
+    int32_t past = LV_MAX(own, s_tree_compose.shadow_reach(at));   /* compose: a shadow's */
     *reach = *box;
     lv_area_increase(reach, past, past);
 }
+
+static bool tree_container(const tree_node_t *r) { return r->kind <= TK_SPACER || r->kind == TK_BUTTON || r->kind == TK_ARC; }   /* shapes: an arc centres its children */
 
 /* A record and its subtree into `layer`, clipped: its fill (grown by its press look), what its kind draws, its
  * children, its scrollbar; a darken over all of it as LVGL's recolor layers it. */
@@ -296,10 +255,10 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     lv_area_t reach;
     tree_reach(at, &box, grow, &reach);
     if (!lv_area_intersect(&here, &reach, clip)) return;
-    if (tree_copy_shown(layer, c, at, &box, &reach, &here, lv_color_to_32(rc.color, rc.opa))) return;   /* compose: a `cache` record from its copy */
+    if (s_tree_compose.copy_shown(layer, c, at, &box, &reach, &here, lv_color_to_32(rc.color, rc.opa))) return;   /* compose: a `cache` record from its copy */
     const lv_area_t clip_was = layer->_clip_area;
     layer->_clip_area = here;
-    tree_shadow_draw(layer, at, &box, lv_color_to_32(rc.color, rc.opa));   /* compose: its shadow, under all it paints */
+    s_tree_compose.shadow_draw(layer, at, &box, lv_color_to_32(rc.color, rc.opa));   /* compose: its shadow, under all it paints */
     tree_draw_fill(layer, r, &box, grow, rc);
     tree_draw_ring(layer, at, &box, r->kind == TK_SLIDER ? 0 : grow, tree_recolored(token_by_id(LUMIVV_FG), rc), false);   /* focus: the keypad's ring */
     tree_draw_kind(layer, at, &box, rc);

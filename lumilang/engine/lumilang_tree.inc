@@ -155,6 +155,17 @@ static uint16_t tree_after(uint16_t at)
 
 static tree_t *s_tree_list;                        /* the trees alive, the newest first */
 
+/* A trial is under way (tree_add): a node hidden at the build and all under it are read only for what can refuse the
+ * document by name (a bound size, a picture, a bar's value, a grid) and for what the layout checks read (sizes,
+ * places); no text, paint, press, look, hosted group, line or copy is made. */
+static bool s_tree_trial;
+
+/* The trial to close (tree_trial_close): 1 + its record (0: none), the record's flags before it, and how far the
+ * lists it adds to had come: all past these goes when it closes. */
+static struct { uint16_t record, lay, readings, frames, icons, blocks; uint8_t flags; } s_tree_tried;
+
+static bool s_tree_showing;   /* a part is being added at its first show: the records, fitted to the build's, grow by a quarter and not by doubling */
+
 /* Whether a tree's entry points may run: alive, and the document its records read is the one held. */
 static bool tree_live(const tree_t *tree) { return !tree->dead && tree->n && tree->doc == s_doc_owned; }
 
@@ -271,10 +282,9 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
 #undef TREE_COMPOSE_SEAMS
 #include "lumilang_tree_island_cover.inc"
 #include "lumilang_tree_paint_read.inc"
-#include "lumilang_tree_read.inc"
 #include "lumilang_tree_layout_read.inc"
-#include "lumilang_tree_build.inc"
 #include "lumilang_tree_layout.inc"
+#include "lumilang_tree_input_zone.inc"
 #define TREE_REFRESH_AREAS
 #include "lumilang_tree_refresh.inc"    /* the invalid areas */
 #undef TREE_REFRESH_AREAS
@@ -282,14 +292,18 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
 #define TREE_FOCUS_STATE
 #include "lumilang_tree_focus.inc"      /* the focused record and its ring */
 #undef TREE_FOCUS_STATE
-#include "lumilang_tree_paint.inc"
-#include "lumilang_tree_shapes.inc"
 #include "lumilang_tree_looks.inc"
+#include "lumilang_tree_shapes.inc"
+#include "lumilang_tree_input_drag.inc"
+#include "lumilang_tree_read.inc"
+#include "lumilang_tree_input_scroll.inc"
+#include "lumilang_tree_paint.inc"
 #include "lumilang_tree_refresh.inc"    /* the band loop, the flush and the heartbeat */
 #include "lumilang_tree_values.inc"     /* a record's id, a tap's or a hold's `set` and report */
 #include "lumilang_tree_compose.inc"    /* a `cache` record's copy in the cache's store */
 #include "lumilang_tree_values_bound.inc"   /* the keys a state change reads again, by one table */
 #include "lumilang_tree_input.inc"
+#include "lumilang_tree_build.inc"
 #include "lumilang_tree_focus.inc"      /* the stops, a key's act and edit mode */
 #include "lumilang_tree_island.inc"
 #include "lumilang_tree_dump.inc"

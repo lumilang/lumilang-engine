@@ -109,6 +109,14 @@ static bool tree_picture_swap(ctx_t *context, tree_node_t *record, const char *n
     return true;
 }
 
+/* An icon held by the entered tree until the tree goes, the list doubled as it fills. False: no memory for one more. */
+static bool tree_icon_hold(lumilang_icon_t held)
+{
+    lumilang_icon_t *slot = tree_block_add(&s_tree.icons, &s_tree.n_icons, &s_tree.cap_icons, sizeof *slot);
+    if (slot) *slot = held;
+    return slot != NULL;
+}
+
 /* The icon `name` as a record's picture, at once. A build holds a store's icon until the tree goes. Refused: a name
  * with no icon (the objects draw its `alt`), no room to hold one more, and at a patch a picture the store holds, which
  * only a build takes under the tree's hold. */

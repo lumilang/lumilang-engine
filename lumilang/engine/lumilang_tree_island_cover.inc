@@ -306,13 +306,14 @@ static bool tree_cover_fixed(const tree_cover_key_t *row, lumiv_t value)
     return tree_cover_plain(value);
 }
 
-static void tree_cover_key(tree_cover_t *cover, lumiv_t member, int kind, int where, const char *what);
-static lumiv_t tree_instance(const ctx_t *c, lumiv_t node);
+/* tree_cover_key() reads a member whose value holds members: the walks below reach it by this pointer, set below it. */
+typedef void (*tree_cover_key_function)(tree_cover_t *cover, lumiv_t member, int kind, int where, const char *what);
+static const tree_cover_key_function s_tree_cover_key;
 
 /* @cost O(keys x rows) per object; as tree_cover_key over its members */
 static void tree_cover_members(tree_cover_t *cover, lumiv_t object, int kind, int where, const char *what)
 {
-    LUMIV_FOREACH(member, object) tree_cover_key(cover, member, kind, where, what);
+    LUMIV_FOREACH(member, object) s_tree_cover_key(cover, member, kind, where, what);
 }
 
 /* `on`: each verb's action one the records do (tree_action_miss(), lumilang_tree_values.inc); a miss named by verb and key. */
@@ -370,7 +371,7 @@ static void tree_cover_while(tree_cover_t *cover, lumiv_t list, int kind)
             int key = lumiv_key(member);
             if (key == LUMIK_STATE || key == LUMIK_NONE || key == LUMIK_UNKNOWN) continue;
             if ((key == LUMIK_DURATION || key == LUMIK_TIMING_FUNCTION) && tree_cover_plain(member)) continue;
-            tree_cover_key(cover, member, kind, TC_LOOK, "while");
+            s_tree_cover_key(cover, member, kind, TC_LOOK, "while");
         }
     }
 }
@@ -519,6 +520,8 @@ static void tree_cover_key(tree_cover_t *cover, lumiv_t member, int kind, int wh
     if (!tree_cover_form(cover, row, member, kind, where, what)) tree_cover_miss(cover, "value", name, NULL);
 }
 
+static const tree_cover_key_function s_tree_cover_key = tree_cover_key;
+
 /* kinds: a shapes group: lumilang_shapes.inc builds, lays out and draws it whole from its own keys, so a key without a
  * row is the group's; a camera scene is not hosted, and a key with a row is held to it. */
 /* @cost O(keys x keys x rows) per group; as tree_cover_key for each of the group's keys */
@@ -549,12 +552,26 @@ static int tree_cover_repeat(tree_cover_t *cover, lumiv_t node)
     return cover->parent;
 }
 
+/* An instance is its definition's root read in the instance's scope, as build_instance() has it, and that root may be
+ * an instance again; any other node is itself. A record keeps the node and the scope it was read in, so every later
+ * read of it (a patch, a look, a tap's `set`) is in that scope. */
+/* @cost O(depth x scopes) per node; depth <= LUMILANG_MAX_DEPTH, scopes <= 2047 (lumis_find searches linearly) */
+static lumiv_t tree_instance(const ctx_t *c, lumiv_t node)
+{
+    for (int depth = 0; depth < LUMILANG_MAX_DEPTH; depth++) {
+        lumiv_t root = instance_root_of(c, node);
+        if (!lumiv_ok(root)) return node;
+        node = root;
+    }
+    return node;
+}
+
 /* The node's own keys and its classes' against the table; its kind, -1 for one the records do not draw. */
 /* @cost O(keys x rows + classes x keys x rows) per node; classes <= 8, the node's names */
 static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
 {
     ctx_t *c = cover->c;
-    lumiv_t named = lumiv_get(node, LUMIK_ID);   /* layout: an id on the instance or on its definition's root */
+    lumiv_t named = node_id_written(node);   /* layout: an id on the instance or on its definition's root */
     node = tree_instance(c, node);   /* kinds: an instance is its definition's root, in its scope, as the records build it */
     scope_read_in(c, node.s);
     c->cls_valid = false;
@@ -565,7 +582,7 @@ static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
         return -1;
     }
     cover->kind = (int8_t) kind;
-    if (tree_route_ends_at(c->doc, named) || tree_route_ends_at(c->doc, lumiv_get(node, LUMIK_ID))) tree_cover_miss(cover, "value", "id", "=route-end");   /* layout: a route finds its ends among objects */
+    if (tree_route_ends_at(c->doc, named) || tree_route_ends_at(c->doc, node_id_written(node))) tree_cover_miss(cover, "value", "id", "=route-end");   /* layout: a route finds its ends among objects */
     if (kind == TK_SHAPES) return tree_cover_group(cover, node);
     bool pressed = kind == TK_BUTTON || kind == TK_SLIDER || lumiv_ok(lumiv_get(node, LUMIK_ON)) || lumiv_ok(lumiv_get(node, LUMIK_BIND));
     cover->control |= pressed;

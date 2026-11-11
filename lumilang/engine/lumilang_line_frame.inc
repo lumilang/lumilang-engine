@@ -7,20 +7,20 @@
 #if LUMILANG_RECORDS
 /* A line with no object is drawn from a record of the tree (lumilang_tree_shapes.inc), which answers its box. One line
  * code serves both. */
-#if LUMILANG_RECORDS
 #define LINE_HOSTED(line) (!(line)->self)
-static void tree_line_box(const line_draw_t *line, lv_area_t *box);
-static void tree_line_touch(const line_draw_t *line);
-#else
-#define LINE_HOSTED(line) false
-#endif
+/* What a hosted line asks of the tree parts above this one; lumilang.c fills the table. @req CI-31 */
+typedef struct {
+    void (*box)(const line_draw_t *line, lv_area_t *box);   /* tree_line_box() */
+    void (*touch)(const line_draw_t *line);                 /* tree_line_touch() */
+} line_hooks_t;
+static const line_hooks_t s_line_hooks;
 
 /* lv_obj_get_coords() of the line's object, or the box of the record that hosts it. */
-/* @cost O(trees x hosts) per call; as tree_line_box; O(1) with an object */
+/* @cost O(trees x hosts) per call; as s_line_hooks.box; O(1) with an object */
 static void line_box(const line_draw_t *line, lv_area_t *box)
 {
 #if LUMILANG_RECORDS
-    if (LINE_HOSTED(line)) { tree_line_box(line, box); return; }
+    if (LINE_HOSTED(line)) { s_line_hooks.box(line, box); return; }
 #endif
     lv_obj_get_coords(line->self, box);
 }
@@ -148,8 +148,8 @@ static bool line_moved_box(const line_draw_t *ld, const line_was_t *w, lv_area_t
 
 #if LUMILANG_RECORDS
 /* A record's line has no object: the copies its record lies in hear of it, nothing hides it and no backdrop lies under it. */
-/* @cost O(depth x surfs + trees x hosts) per repaint; as cache_touch, a record's as tree_line_touch */
-static void line_touched(const line_draw_t *ld) { if (ld->self) cache_touch(ld->self); else tree_line_touch(ld); }
+/* @cost O(depth x surfs + trees x hosts) per repaint; as cache_touch, a record's as s_line_hooks.touch */
+static void line_touched(const line_draw_t *ld) { if (ld->self) cache_touch(ld->self); else s_line_hooks.touch(ld); }
 static bool line_seen(const line_draw_t *ld, lv_area_t *area) { return !ld->self || lv_obj_area_is_visible(ld->self, area); }
 /* @cost O(backdrops x (depth + siblings)) per repaint; as bd_touch */
 static void line_backdrop_touched(const line_draw_t *ld, const lv_area_t *area) { if (ld->self) bd_touch(ld->self, area); }

@@ -41,7 +41,13 @@ static void tree_drag_state(bool on)
 }
 
 /* What the drag maps over: the record's content box, the whole box on an axis padding empties (drag_area_of()). */
-static drag_box_t tree_drag_area_in(void);
+
+static drag_box_t tree_drag_area_in(void)
+{
+    const tree_node_t *r = &s_tree.n[s_tree_input.host];
+    drag_box_t box = { r->x, r->y, r->x + r->w - 1, r->y + r->h - 1 };
+    return drag_area((drag_box_t) { box.x1 + r->pad[3], box.y1 + r->pad[0], box.x2 - r->pad[1], box.y2 - r->pad[2] }, box);
+}
 
 /* The drag part asks from its own gesture, outside every tree: the pointer's tree is entered for the answer. */
 /* @cost O(trees) per call; as tree_leave */
@@ -53,13 +59,6 @@ static drag_box_t tree_drag_area(void)
     return box;
 }
 
-static drag_box_t tree_drag_area_in(void)
-{
-    const tree_node_t *r = &s_tree.n[s_tree_input.host];
-    drag_box_t box = { r->x, r->y, r->x + r->w - 1, r->y + r->h - 1 };
-    return drag_area((drag_box_t) { box.x1 + r->pad[3], box.y1 + r->pad[0], box.x2 - r->pad[1], box.y2 - r->pad[2] }, box);
-}
-
 /* The finger as the pointer reads it, moved by a grab pad's win. */
 static void tree_drag_shift(const lv_obj_t *object, lv_point_t *point)
 {
@@ -68,7 +67,13 @@ static void tree_drag_shift(const lv_obj_t *object, lv_point_t *point)
     point->y += s_tree_input.shift.y;
 }
 
-static drag_pt_t tree_drag_point_at_in(lv_point_t point);
+/* @cost O(trees) per call; as tree_drag_area */
+static drag_pt_t tree_drag_point_at_in(lv_point_t point)
+{
+    const tree_node_t *r = &s_tree.n[s_tree_input.host];
+    int32_t side = LV_MAX(LV_MIN(r->w, r->h), 1);
+    return drag_coordinates(tree_drag_area(), point.x, point.y, s_drag.parts, side, s_drag.parts & DRAG_PART(DRAG_ANGLE) ? tree_grab_pad(r, mm_milli_px(7000)) : 0);
+}
 
 /* @cost O(trees) per call; as tree_drag_point_at_in */
 static drag_pt_t tree_drag_point_at(lv_point_t point)
@@ -77,14 +82,6 @@ static drag_pt_t tree_drag_point_at(lv_point_t point)
     drag_pt_t at = tree_drag_point_at_in(point);
     tree_leave(was);
     return at;
-}
-
-/* @cost O(trees) per call; as tree_drag_area */
-static drag_pt_t tree_drag_point_at_in(lv_point_t point)
-{
-    const tree_node_t *r = &s_tree.n[s_tree_input.host];
-    int32_t side = LV_MAX(LV_MIN(r->w, r->h), 1);
-    return drag_coordinates(tree_drag_area(), point.x, point.y, s_drag.parts, side, s_drag.parts & DRAG_PART(DRAG_ANGLE) ? tree_grab_pad(r, mm_milli_px(7000)) : 0);
 }
 
 /* One press event to the drag on the host record, as its node's callback would hear it bubbled. */

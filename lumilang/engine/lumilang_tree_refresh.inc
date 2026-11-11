@@ -107,8 +107,21 @@ static void tree_inv(const lv_area_t *a)
     else lv_inv_area(NULL, a);
 }
 
-static int32_t tlook_grow_of(const tree_node_t *r);
-static int32_t tree_knob_draw_reach(const tree_node_t *r);
+/* How far a slider's knob stands past its box beside the grow of its press look: its padding and half its thickness. */
+static int32_t tree_knob_draw_reach(const tree_node_t *r)
+{
+    return r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) / 2 : 0;
+}
+
+/* @cost O(tracks) per call; tracks <= TLP__N */
+static int32_t tlook_grow_of(const tree_node_t *r)
+{
+    if (!r->look) return 0;
+    const tlook_t *l = s_tree.look[r->look - 1];
+    for (uint8_t i = 0; i < l->n_tracks; i++)
+        if (l->track[i].lp == TLP_GROW) return l->track[i].drawn.num;
+    return 0;
+}
 
 /* A record's box grown by what its press look may add, a slider's knob past its track, and by `grow`. */
 /* @cost O(tracks + areas x areas) per call; as tlook_grow_of and tree_inv */
@@ -116,9 +129,9 @@ static void tree_invalidate(const tree_node_t *r, int32_t grow)
 {
     lv_area_t a;
     tree_area(r, &a);
-    grow = LV_MAX(grow + tlook_grow_of(r) + tree_knob_draw_reach(r), tree_shadow_reach((uint16_t) (r - s_tree.n)));   /* compose: with its shadow's room, as an object's ext draw size */
+    grow = LV_MAX(grow + tlook_grow_of(r) + tree_knob_draw_reach(r), s_tree_compose.shadow_reach((uint16_t) (r - s_tree.n)));   /* compose: with its shadow's room, as an object's ext draw size */
     lv_area_increase(&a, grow, grow);
-    tree_copy_touch((uint16_t) (r - s_tree.n));   /* compose: the copies holding it are stale */
+    s_tree_compose.copy_touch((uint16_t) (r - s_tree.n));   /* compose: the copies holding it are stale */
     tree_inv(&a);
 }
 #else

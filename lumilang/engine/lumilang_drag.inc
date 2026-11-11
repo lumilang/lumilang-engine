@@ -67,7 +67,7 @@ static char s_drag_anim_var;   /* the release sweep's lv_anim var */
 static bool drag_on_tap(void)
 {
 #if LUMILANG_RECORDS
-    if (tree_drag_hosts(s_drag.obj)) return tree_drag_on_tap();
+    if (s_drag_hooks.hosts(s_drag.obj)) return s_drag_hooks.on_tap();
 #endif
     lv_obj_t *a = lv_indev_get_active_obj();
     return a && a != s_drag.obj && press_answers(a);
@@ -120,11 +120,11 @@ static void drag_state_tree(lv_obj_t *o, bool on)
         drag_state_tree(lv_obj_get_child(o, (int32_t) k), on);
 }
 
-/* @cost O(nodes) per press or lift; as drag_state_tree; bounded: tree_drag_state, the records' walk and their looks, is compiled in the records-only build alone */
+/* @cost O(nodes) per press or lift; as drag_state_tree; bounded: s_drag_hooks.state, the records' walk and their looks, is compiled in the records-only build alone */
 static void drag_state(bool on)
 {
 #if LUMILANG_RECORDS
-    if (tree_drag_hosts(s_drag.obj)) return tree_drag_state(on);
+    if (s_drag_hooks.hosts(s_drag.obj)) return s_drag_hooks.state(on);
 #endif
     if (s_drag.obj) drag_state_tree(s_drag.obj, on);
 }
@@ -179,11 +179,11 @@ static void drag_ring(lumiv_t cfg, double unit, double *inner, double *outer)
 }
 
 /* What `o`'s drag maps over: its content box, the whole box on an axis padding empties. */
-/* @cost O(trees) per call; as tree_drag_area for a record screen, O(1) for an object */
+/* @cost O(trees) per call; as s_drag_hooks.area for a record screen, O(1) for an object */
 static drag_box_t drag_area_of(lv_obj_t *o)
 {
 #if LUMILANG_RECORDS
-    if (tree_drag_hosts(o)) return tree_drag_area();
+    if (s_drag_hooks.hosts(o)) return s_drag_hooks.area();
 #endif
     lv_area_t c, b;
     lv_obj_get_content_coords(o, &c);
@@ -224,11 +224,11 @@ static void drag_ends(lumiv_t cfg)
 }
 
 /* `bind` is the control's one part, on its own axis: its `$` the key, its range in the key's units. @req UI-141 */
-/* @cost O(trees) per call; as tree_drag_across, which only the records-only build asks; O(1) with an object */
+/* @cost O(trees) per call; as s_drag_hooks.across, which only the records-only build asks; O(1) with an object */
 static unsigned char drag_bind_kind(lv_obj_t *object)
 {
 #if LUMILANG_RECORDS
-    if (tree_drag_hosts(object)) return tree_drag_across() ? DRAG_X : DRAG_Y;
+    if (s_drag_hooks.hosts(object)) return s_drag_hooks.across() ? DRAG_X : DRAG_Y;
 #endif
     return arc_is(object) ? DRAG_ANGLE : slider_across(object) ? DRAG_X : DRAG_Y;
 }
@@ -292,11 +292,11 @@ static bool drag_animates(void)
     return lumilang_motion_for(LUMILANG_MOTION_VALUE, lumilang_theme_cfg()->display, 0).ms > 0;
 }
 
-/* @cost O(trees) per call; as tree_drag_point_at for a record screen, O(1) for an object */
+/* @cost O(trees) per call; as s_drag_hooks.point_at for a record screen, O(1) for an object */
 static drag_pt_t drag_point_at(lv_obj_t *o, lv_point_t p)
 {
 #if LUMILANG_RECORDS
-    if (tree_drag_hosts(o)) return tree_drag_point_at(p);
+    if (s_drag_hooks.hosts(o)) return s_drag_hooks.point_at(p);
 #endif
     lv_area_t box;
     lv_obj_get_coords(o, &box);
@@ -311,7 +311,7 @@ static drag_pt_t drag_point(lv_obj_t *o)
     lv_indev_t *in = lv_indev_active();
     if (in) lv_indev_get_point(in, &p);
 #if LUMILANG_RECORDS
-    tree_drag_shift(o, &p);
+    s_drag_hooks.shift(o, &p);
 #endif
     return drag_point_at(o, p);
 }
