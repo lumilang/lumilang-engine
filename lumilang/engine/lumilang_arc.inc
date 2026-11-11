@@ -418,14 +418,14 @@ static void apply_arc_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
 }
 
 /* An arc's min and the span its value wraps over, read at both ends of an animation. */
-static void arc_range(lv_obj_t *obj, int32_t *min, int32_t *range)
+static void arc_range(lv_obj_t *object, int32_t *min, int32_t *range)
 {
-    *min = arc_min(obj);
-    *range = arc_max(obj) - *min;
+    *min = arc_min(object);
+    *range = arc_max(object) - *min;
 }
 
 /* A ring (apply_arc_sweep()'s 0..360): only a ring wraps, a partial arc's short way round crosses its gap. */
-static bool arc_is_full_circle(lv_obj_t *obj)
+static bool arc_is_full_circle(lv_obj_t *object)
 {
-    return arc_track_end(obj) - arc_track_start(obj) == 360;
+    return arc_track_end(object) - arc_track_start(object) == 360;
 }
