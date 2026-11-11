@@ -123,6 +123,7 @@ enum {
     TV_AT,         /* layout: a place, not eased (an eased `at` jumps on records) */
     TV_ALONG,      /* input: a scroll on one axis the layout offsets: a row's `x` or `y`, a col's or a box's `y` */
     TV_MARGIN,     /* layout: on a child of a row or a col, where the objects keep room for it */
+    TV_UNEASED,    /* controls: any value but one with an `ease` (a toggle's eased value is a slot the object path alone tracks) */
     TV_NEEDLE,     /* shapes: a needle whose `value` has no `ease` */
     TV_BOUND,      /* values: plain, or on a node a binding or a value the bound table reads again (tree_bound_miss()) */
     TV_FLOW,       /* motion: `kind: flow`, the one ambient kind a line's record runs (apply_flow()) */
@@ -542,7 +543,7 @@ static bool tree_cover_form(tree_cover_t *cover, const tree_cover_key_t *row, lu
     case TV_TEXT: return tree_cover_text(cover, member, name);
     case TV_CHILDREN: return lumiv_is_arr(member);
     case TV_SCROLL: case TV_ALONG: case TV_MARGIN: return tree_cover_flow(cover, row->form, member, kind);
-    case TV_AT: return !tree_cover_eased(member);
+    case TV_AT: case TV_UNEASED: return !tree_cover_eased(member);
     case TV_NEEDLE: return lumiv_is_obj(member) && !tree_cover_eased(lumiv_get(member, LUMIK_VALUE));
     case TV_BIND: return tree_cover_bind(member);
     case TV_FLOW: return tree_cover_ambient(member);
