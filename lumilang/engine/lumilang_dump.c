@@ -136,6 +136,9 @@ static const char *state_list(lv_obj_t *obj, char *out, size_t cap)
  * axis, left equal when the ground is flat. Resolved here because the dump
  * carries neither the painting ancestor's box nor its stops, so no consumer
  * could. lumilang/TREEDUMP.md. @req UI-40 */
+#if !LUMILANG_RECORDS
+static   /* only the records' dump rows (lumilang_tree_dump.inc) ask from outside this file */
+#endif
 void lumilang_dump_ground_stops(const lv_area_t *ground_box, lv_grad_dir_t direction, lv_color_t from_color, lv_color_t to_color,
                              const lv_area_t *area, lv_color_t *near_colour, lv_color_t *far_colour)
 {

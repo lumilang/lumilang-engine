@@ -560,7 +560,7 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
 }
 
 /* Where the screen is gone or unbuildable; on_screen_deleted() carries the argument for why each of these is safe to let go. */
-/* @cost O(fp + eases + keys + compiles x tmpls + memos) per document; as lumip_anims_stop, trig_forget, local_clear and lumis_free */
+/* @cost O(fp + eases + keys + compiles x tmpls + memos) per document; as lumip_anims_stop, trig_forget, local_clear and lumis_free; bounded: tree_free, the records' trees dropped, is compiled in the records-only build alone */
 static void forget_document(void)
 {
     lumip_anims_stop();
@@ -1637,7 +1637,7 @@ LUMILANG_HOT static bool lumip_patch(lumip_entry_t *t, const uint16_t *scope, in
  * with the glass as it found it. The previous value is read off the WIDGET: a
  * slider a finger has dragged has moved away from what the state says, and a
  * rebuild would snap it back, so this does too. */
-/* @cost O(fp x names + groups x shapes x ptx x instr) per patch; as lumip_patch */
+/* @cost O(fp x names + groups x shapes x ptx x instr) per patch; as lumip_patch; bounded: tree_patch, each record of the screen read again, is compiled in the records-only build alone */
 static bool fast_patch(luminode_doc_t *state, int *moved, bool flips)
 {
     /* The document is the RETAINED one, whose text the caller has just checked

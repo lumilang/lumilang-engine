@@ -40,7 +40,7 @@ static void tree_unhook(tree_t *tree, bool own)
 
 /* A tree's records, texts, looks and icons freed and the refresh handed back; the tree itself goes when no entry
  * point is still running on it. `unhook`: its object lives on. */
-/* @cost O(nodes + looks + icons + events + trees) per drop; nodes <= TREE_MAX */
+/* @cost O(nodes + looks + icons + events + trees + hosts x dyn x ptx) per drop; nodes <= TREE_MAX, as tree_kinds_free */
 static void tree_drop(tree_t *tree, bool unhook)
 {
     if (tree->dead) return;

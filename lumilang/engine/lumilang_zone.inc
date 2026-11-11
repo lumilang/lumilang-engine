@@ -260,8 +260,10 @@ static void zone_walk(lv_obj_t *o, const zone_press_t *press, const zone_box_t *
 
 /* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH, a node's ancestors */
 #if LUMILANG_RECORDS
+/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH, a node's ancestors */
 static bool zone_is_above(const lv_obj_t *anc, const lv_obj_t *o)
 #else
+/* @cost O(depth) per call; depth <= LUMILANG_MAX_DEPTH, a node's ancestors */
 static bool zone_is_above(lv_obj_t *anc, lv_obj_t *o)
 #endif
 {

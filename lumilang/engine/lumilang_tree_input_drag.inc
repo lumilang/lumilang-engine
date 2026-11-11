@@ -34,6 +34,7 @@ static void tree_drag_state(bool on)
 static drag_box_t tree_drag_area_in(void);
 
 /* The drag part asks from its own gesture, outside every tree: the pointer's tree is entered for the answer. */
+/* @cost O(trees) per call; as tree_leave */
 static drag_box_t tree_drag_area(void)
 {
     tree_t *was = tree_enter(s_tree_pointer);
@@ -59,6 +60,7 @@ static void tree_drag_shift(const lv_obj_t *object, lv_point_t *point)
 
 static drag_pt_t tree_drag_point_at_in(lv_point_t point);
 
+/* @cost O(trees) per call; as tree_drag_point_at_in */
 static drag_pt_t tree_drag_point_at(lv_point_t point)
 {
     tree_t *was = tree_enter(s_tree_pointer);
@@ -67,6 +69,7 @@ static drag_pt_t tree_drag_point_at(lv_point_t point)
     return at;
 }
 
+/* @cost O(trees) per call; as tree_drag_area */
 static drag_pt_t tree_drag_point_at_in(lv_point_t point)
 {
     const tree_node_t *r = &s_tree.n[s_tree_input.host];

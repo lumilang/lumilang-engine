@@ -8,7 +8,7 @@
 
 /* Every tree goes but those of a document being built beside the held one: the held document's records are about to
  * lose what they read. */
-/* @cost O(trees x (nodes + looks)) per free; as tree_drop; nodes <= TREE_MAX */
+/* @cost O(trees x (nodes + looks + icons + events + hosts x dyn x ptx)) per free; as tree_drop; nodes <= TREE_MAX */
 static void tree_free(void)
 {
     for (tree_t *tree = s_tree_list, *next; tree; tree = next) {
@@ -94,7 +94,7 @@ static lv_obj_t *tree_whole(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t roo
 }
 
 /* A label's or a button's text read again; a label whose size moved lays the tree out again. */
-/* @cost O(len + bytes + depth) per record; as tree_text and tree_text_size */
+/* @cost O(program + len + nodes x areas x areas) per record; as tree_text and tree_text_size */
 static bool tree_patch_text(ctx_t *c, tree_node_t *r, lumiv_t node, bool *relayout)
 {
     lv_point_t was = r->kind == TK_LABEL ? tree_text_size(r) : (lv_point_t) { 0, 0 };

@@ -120,7 +120,7 @@ static void drag_state_tree(lv_obj_t *o, bool on)
         drag_state_tree(lv_obj_get_child(o, (int32_t) k), on);
 }
 
-/* @cost O(nodes) per press or lift; as drag_state_tree */
+/* @cost O(nodes) per press or lift; as drag_state_tree; bounded: tree_drag_state, the records' walk and their looks, is compiled in the records-only build alone */
 static void drag_state(bool on)
 {
 #if LUMILANG_RECORDS
@@ -179,6 +179,7 @@ static void drag_ring(lumiv_t cfg, double unit, double *inner, double *outer)
 }
 
 /* What `o`'s drag maps over: its content box, the whole box on an axis padding empties. */
+/* @cost O(trees) per call; as tree_drag_area for a record screen, O(1) for an object */
 static drag_box_t drag_area_of(lv_obj_t *o)
 {
 #if LUMILANG_RECORDS
@@ -287,6 +288,7 @@ static bool drag_animates(void)
     return lumilang_motion_for(LUMILANG_MOTION_VALUE, lumilang_theme_cfg()->display, 0).ms > 0;
 }
 
+/* @cost O(trees) per call; as tree_drag_point_at for a record screen, O(1) for an object */
 static drag_pt_t drag_point_at(lv_obj_t *o, lv_point_t p)
 {
 #if LUMILANG_RECORDS
@@ -298,6 +300,7 @@ static drag_pt_t drag_point_at(lv_obj_t *o, lv_point_t p)
     return drag_coordinates(drag_area_of(o), p.x, p.y, s_drag.parts, side, s_drag.parts & DRAG_PART(DRAG_ANGLE) ? zone_pad(o) : 0);
 }
 
+/* @cost O(trees) per call; as drag_point_at */
 static drag_pt_t drag_point(lv_obj_t *o)
 {
     lv_point_t p = { 0, 0 };

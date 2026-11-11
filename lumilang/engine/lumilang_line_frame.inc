@@ -147,8 +147,10 @@ static bool line_moved_box(const line_draw_t *ld, const line_was_t *w, lv_area_t
 
 #if LUMILANG_RECORDS
 /* A record's line has no object: nothing caches it, nothing hides it and no backdrop lies under it. */
+/* @cost O(depth x surfs) per repaint; as cache_touch */
 static void line_touched(const line_draw_t *ld) { if (ld->self) cache_touch(ld->self); }
 static bool line_seen(const line_draw_t *ld, lv_area_t *area) { return !ld->self || lv_obj_area_is_visible(ld->self, area); }
+/* @cost O(backdrops x (depth + siblings)) per repaint; as bd_touch */
 static void line_backdrop_touched(const line_draw_t *ld, const lv_area_t *area) { if (ld->self) bd_touch(ld->self, area); }
 #endif
 
@@ -220,6 +222,7 @@ static void line_layout(line_draw_t *ld)
 }
 
 /* A turned corner reaches half the diagonal from the centre, past the box. */
+/* @cost O(trees x hosts) per call; as line_size; O(1) with an object */
 static int32_t line_turn_ext(const line_draw_t *ld, int32_t ext)
 {
 #if LUMILANG_RECORDS
