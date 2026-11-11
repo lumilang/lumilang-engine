@@ -175,6 +175,18 @@ static bool tree_covers_delete(const lv_obj_t *screen)
 /* What the tree asks of the entry part when its screen goes: forget the document (on_screen_deleted(), set in lumilang.c). */
 static const lv_event_cb_t s_tree_screen_gone;
 
+#ifndef LUMILANG_LVGL_MOCK
+/* The codes tree_root_cb acts on: its one descriptor hears every code of its object, as a descriptor each took 12 B of the pool. */
+static bool tree_root_hears(lv_event_code_t code)
+{
+    switch (code) {
+    case LV_EVENT_DELETE: case LV_EVENT_DRAW_MAIN: case LV_EVENT_PRESSED: case LV_EVENT_PRESSING: case LV_EVENT_RELEASED:
+    case LV_EVENT_PRESS_LOST: case LV_EVENT_SCREEN_LOADED: case LV_EVENT_SCREEN_UNLOADED: return true;
+    default: return false;
+    }
+}
+#endif
+
 /* The one object of a whole document's tree, and its screen: gone, shown, hidden, drawn and pressed. */
 /* @cost O(trees x areas + nodes x tracks + nodes x depth) per event; as tree_drop, tree_refr_take, tree_draw_cb and tree_press_cb; bounded: a press walks its own record's verbs and looks, held by the input section's limits */
 static void tree_root_cb(lv_event_t *e)
@@ -182,11 +194,7 @@ static void tree_root_cb(lv_event_t *e)
     tree_t *tree = lv_event_get_user_data(e);
     lv_event_code_t code = lv_event_get_code(e);
 #ifndef LUMILANG_LVGL_MOCK
-    switch (code) {   /* the one descriptor hears every code of its object, as a descriptor each took 12 B of the pool */
-    case LV_EVENT_DELETE: case LV_EVENT_DRAW_MAIN: case LV_EVENT_PRESSED: case LV_EVENT_PRESSING: case LV_EVENT_RELEASED:
-    case LV_EVENT_PRESS_LOST: case LV_EVENT_SCREEN_LOADED: case LV_EVENT_SCREEN_UNLOADED: break;
-    default: return;
-    }
+    if (!tree_root_hears(code)) return;
 #endif
     if (code == LV_EVENT_DELETE) {
         tree_drop(tree, false);
