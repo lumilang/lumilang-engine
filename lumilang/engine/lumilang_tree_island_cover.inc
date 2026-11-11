@@ -173,7 +173,10 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_FONT, TCK_DRAWN, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_BACKGROUND_OPACITY, TCK_FILLED, TC_NODE | TC_CLASS | TC_LOOK, TV_PLAIN },   /* paint: read as the class rows */
     /* kinds: a bar's value, a bar's and a slider's fill */
-    { LUMIK_VALUE, TCK(TK_BAR) | TCK(TK_ARC), TC_NODE, TV_ANY },   /* shapes: an arc's too */
+    { LUMIK_VALUE, TCK_VALUED | TCK(TK_ARC), TC_NODE, TV_ANY },   /* shapes: an arc's too; controls: a slider's, which a finger on its knob moves (lumilang_tree_input_value.inc) */
+    { LUMIK_MIN, TCK(TK_SLIDER), TC_NODE, TV_ANY },   /* controls: on the node neither path reads them: the range is its value's */
+    { LUMIK_MAX, TCK(TK_SLIDER), TC_NODE, TV_ANY },
+    { LUMIK_STEP, TCK(TK_SLIDER), TC_NODE, TV_ANY },
     { LUMIK_VALUE, TCK(TK_TOGGLE), TC_NODE, TV_AT },   /* controls: on or off, in the form of `at` (no `ease`: its slot is the object path's alone) */
     { LUMIK_GRADIENT_TO, TCK_VALUED | TCK_FILLED | TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },   /* paint: a box's LVGL ramp too; shapes: a ramp an arc's ring does not take */
     { LUMIK_GRADIENT_DIRECTION, TCK_VALUED | TCK_FILLED | TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
@@ -325,8 +328,8 @@ static void tree_cover_members(tree_cover_t *cover, lumiv_t object, int kind, in
     LUMIV_FOREACH(member, object) s_tree_cover_key(cover, member, kind, where, what);
 }
 
-/* controls: whether `on.<verb>` is a toggle's change reported by name: a string, or an object that is its `emit` alone
- * (on_change(); a `set` under `change` is applied by neither path). */
+/* controls: whether `on.<verb>` is a toggle's or a slider's change reported by name: a string, or an object that is its
+ * `emit` alone (on_change(); a `set` under `change` is applied by neither path). */
 /* @cost O(keys) per action; keys <= 4 */
 static bool tree_cover_change(int verb, lumiv_t action)
 {
@@ -346,7 +349,7 @@ static void tree_cover_on(tree_cover_t *cover, lumiv_t on, int kind)
     LUMIV_FOREACH(verb, on) {
         int key = lumiv_key(verb);
         if (key == LUMIK_NONE || key == LUMIK_UNKNOWN) continue;
-        if (kind == TK_TOGGLE && tree_cover_change(key, verb)) continue;
+        if ((kind == TK_TOGGLE || kind == TK_SLIDER) && tree_cover_change(key, verb)) continue;
         int missed = kind == TK_TOGGLE ? 0 : tree_action_miss(key, verb);
         if (missed < 0) continue;
         const char *name = lumilang_key_name(key), *what = lumilang_key_name(missed);

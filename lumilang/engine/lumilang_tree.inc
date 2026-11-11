@@ -303,6 +303,7 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
 #include "lumilang_tree_looks.inc"
 #include "lumilang_tree_shapes.inc"
 #include "lumilang_tree_toggle.inc"     /* a toggle record: its draw, its turn, its slide and ease */
+#include "lumilang_tree_input_value.inc"   /* a slider record with a `value` under a finger */
 #include "lumilang_tree_input_drag.inc"
 #include "lumilang_tree_read.inc"
 #include "lumilang_tree_input_scroll.inc"
