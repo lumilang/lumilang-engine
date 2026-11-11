@@ -126,8 +126,8 @@ static bool tree_show_read(ctx_t *c, uint16_t at, lumiv_t node)
 
 /* Record `at`, hidden since the build, shows for the first time: read as the build would have (tree_show_read) in the
  * scope and repeat instance `patch` holds, with the size classes a later build has on the object path (gate_build());
- * then the records are fitted, its looks stand and its stops are marked. False: a limit or a picture turned it back,
- * counted by name; the record stays hidden on this tree, the patch fails and the document is built again. */
+ * then the records are fitted, its looks stand and its stops are marked. False: a limit, a picture or an eased value
+ * turned it back, counted by name; the record stays hidden on this tree, the patch fails and the document is built again. */
 /* @cost O(nodes x classes x items x keys + records x anims + looks x entries x tracks x entries x sets) per show; nodes = the record's subtree, records = the tree's, as tree_show_read, tlook_binds and tree_scrolls_moved; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static bool tree_show(const ctx_t *patch, uint16_t at, lumiv_t node, uint32_t now)
 {
@@ -144,7 +144,12 @@ static bool tree_show(const ctx_t *patch, uint16_t at, lumiv_t node, uint32_t no
     unsigned refused = s_mem_refused;
     s_tree_showing = true;
     s_tree.n[at].bound &= (uint16_t) ~TREE_UNBUILT;
+    s_ease_missed = false;
     bool shown = tree_show_read(c, at, node);
+    if (shown && s_ease_missed) {   /* kinds: an eased value's slot is made by a build alone (gate_build()'s "ease") */
+        tree_refused("ease");
+        shown = false;
+    }
     if (shown && c->in_repeat && s_tree.count > records) shown = tree_frame_note(c, records, s_tree.count);   /* shapes: what came is read in the record's instance */
     s_tree_showing = false;
     tree_records_fit();
