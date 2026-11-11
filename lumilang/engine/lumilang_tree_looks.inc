@@ -940,8 +940,12 @@ static tlook_track_t *tlook_under(tlook_t *l, uint8_t lp)
 /* Whether a native look shows on the track: an entry has it, or a move runs or waits. */
 static bool tlook_native_on(const tlook_track_t *under) { return under && (under->owner >= 0 || under->tween || under->queued); }
 
-/* A patch always writes these fields: a radius, and a text colour that is not an image's tint. */
-static bool tlook_patch_writes(const tree_node_t *r, uint8_t lp) { return lp == LP_RADIUS || (lp == LP_TEXT && r->kind != TK_IMAGE); }
+/* A patch always writes these fields: a radius, a text colour that is not an image's tint, and a fill with its opacity
+ * where the record's classes state a `background-color` (`filled`), as patch_repaint() hands each to look_patched(). */
+static bool tlook_patch_writes(const tree_node_t *r, uint8_t lp, bool filled)
+{
+    return lp == LP_RADIUS || (lp == LP_TEXT && r->kind != TK_IMAGE) || (filled && (lp == LP_BG || lp == LP_BG_OPA));
+}
 
 /* The record's new own under a native track: its base, and where no look shows or a move runs back to the record's own, that too. */
 static void tlook_native_rebase(const tlook_t *l, tlook_track_t *under, bool under_on, uint8_t lp, lv_style_value_t field)
@@ -962,7 +966,7 @@ static lv_style_value_t tlook_native_shows(const tlook_track_t *under, uint8_t l
 
 /* One field after a patch; see tlook_rebase(). */
 /* @cost O(tracks + nodes x tracks) per field; as tlook_own_track, tlook_under and tlook_field_set */
-static void tlook_rebase_field(tree_node_t *r, tlook_t *l, uint8_t lp)
+static void tlook_rebase_field(tree_node_t *r, tlook_t *l, uint8_t lp, bool filled)
 {
     look_track_t *over = tlook_own_track(l, lp);
     tlook_track_t *under = tlook_under(l, lp);
@@ -970,7 +974,7 @@ static void tlook_rebase_field(tree_node_t *r, tlook_t *l, uint8_t lp)
     bool over_on = over && (over->flags & LT_DRAWN), under_on = tlook_native_on(under), looked = over_on || under_on;
     lv_style_value_t field = tlook_field(r, lp), native = under_on ? tlook_native_shows(under, lp) : (lv_style_value_t) { .num = 0 };
     lv_style_value_t shows = over_on ? over->drawn : native;
-    if (looked && !tlook_patch_writes(r, lp) && look_same(lp, field, shows)) return;
+    if (looked && !tlook_patch_writes(r, lp, filled) && look_same(lp, field, shows)) return;
     if (under) tlook_native_rebase(l, under, under_on, lp, field);
     if (over) over->base = under_on ? native : field;
     if (looked) tlook_field_set(r, lp, shows);   /* the look over the patch, as look_patched() keeps it */
@@ -978,14 +982,15 @@ static void tlook_rebase_field(tree_node_t *r, tlook_t *l, uint8_t lp)
 
 /* The record's own paint read again (a patch may have written it): where a field no longer shows the look over it, it
  * is the record's new own, the base of the lowest look on that property, and the looks go back over it. A background
- * the patch did not state is left showing its look, so a fill set to the very colour a look shows reads as no change (toy). */
+ * the classes do not state (`filled` false) is left showing its look; one they state is the new own even where it is
+ * the very colour a look shows, so a look on its way out lands on it. */
 /* @cost O(tracks x tracks + nodes x tracks) per call; tracks <= LP__N, as tlook_rebase_field; bounded: the subtree walk runs on a text colour under a look */
-static void tlook_rebase(tree_node_t *r)
+static void tlook_rebase(tree_node_t *r, bool filled)
 {
     tlook_t *l = s_tree.look[r->look - 1];
     static const uint8_t FIELD[] = { LP_BG, LP_BG_OPA, LP_TEXT, LP_TINT, LP_RADIUS, LP_BORDER };
     for (uint8_t f = 0; f < sizeof FIELD; f++)
-        if (tlook_fielded(r, FIELD[f])) tlook_rebase_field(r, l, FIELD[f]);
+        if (tlook_fielded(r, FIELD[f])) tlook_rebase_field(r, l, FIELD[f], filled);
 }
 
 /* A native state turned at `now`. */
