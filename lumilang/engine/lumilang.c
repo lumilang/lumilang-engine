@@ -153,6 +153,9 @@ static int s_screen_builds;   /* test-only: lumilang_builds_debug() */
 #include "lumilang_focus.inc"   /* after the records: a stop is an object or a record */
 /* What the lower parts ask of the tree parts (@req CI-31). */
 static const line_hooks_t s_line_hooks = { .box = tree_line_box, .touch = tree_line_touch };
+static const flow_hooks_t s_flow_hooks = { .box = tree_line_box, .repaint = tree_line_repaint };
+static const route_hooks_t s_route_hooks = { .find = tree_route_find, .box = tree_route_box, .id = tree_route_id, .screen = tree_route_screen,
+                                             .repaint = tree_route_repaint };
 static const group_hooks_t s_group_hooks = {
     .coords = tree_group_coords, .invalidate = tree_group_invalidate, .font = tree_group_font, .color = tree_group_color,
 #if LUMILANG_CACHE_PART
@@ -1225,6 +1228,7 @@ static void ease_exec_cb(void *var, int32_t p)
     ease_feed(s, s_fp, s_lumip_scope, s_n_fp, &c, &moved);
 #if LUMILANG_RECORDS
     tree_eased(s->binding, (uint16_t) ((s->inst & ~EASE_NAME) >> 4));   /* POC: the groups a record hosts */
+    tree_turns_eased(s->binding);   /* motion: the line records whose `rotate` is this binding */
 #endif
     percent_settle();   /* an eased share, placed with its box (SEC-22) */
     s_ease_mode = was;
