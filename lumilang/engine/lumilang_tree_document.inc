@@ -176,8 +176,8 @@ static bool tree_show(const ctx_t *patch, uint16_t at, lumiv_t node, uint32_t no
 /* @cost O(program + len + nodes x areas x areas) per record; as tree_text and tree_text_size */
 static bool tree_patch_text(ctx_t *c, tree_node_t *r, lumiv_t node, bool *relayout)
 {
-    lv_point_t was = r->kind == TK_LABEL ? tree_text_size(r) : (lv_point_t) { 0, 0 };
-    if (!tree_text(c, r, node)) return false;
+    lv_point_t was = { 0, 0 };
+    if (!tree_text(c, r, node, r->kind == TK_LABEL ? &was : NULL)) return false;
     if (r->kind == TK_LABEL) {
         lv_point_t size = tree_text_size(r);
         *relayout |= was.x != size.x || was.y != size.y;
