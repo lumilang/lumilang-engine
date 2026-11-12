@@ -62,14 +62,6 @@ static void tree_draw_text(lv_layer_t *layer, const tree_node_t *r, const lv_are
     layer->_clip_area = clip_was;
 }
 
-/* The border's width LVGL draws: `border-width` as the layout keeps it, or the no-ladder hairline. */
-static int32_t tree_border_width(const tree_node_t *r)
-{
-    const tree_paint_t *paint = tree_paint_of(r);
-    if (paint && (paint->flags & TP_HAIRLINE)) return LUMILANG_PX(1);
-    return r->lay ? s_tree.lay[r->lay - 1].border : 0;
-}
-
 /* Whether the border is drawn after the record's children, as the theme's card draws it (border_post). */
 static bool tree_border_after(const tree_node_t *r) { return tree_card(r) && tree_card_look(LV_STYLE_BORDER_POST).num; }
 
