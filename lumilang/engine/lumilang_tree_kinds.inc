@@ -393,12 +393,20 @@ static void tree_toggle_sizes(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (!lumiv_ok(P(c, node, LUMIK_HEIGHT))) r->h_spec = (int16_t) LUMILANG_PX(28);
 }
 
+/* controls: a field's sides where none is stated: 40 by 9 mm (size_default()). */
+static void tree_field_sizes(tree_node_t *r)
+{
+    if (r->w_spec == TS_HUG) r->w_spec = (int16_t) mm_milli_px(40000);
+    if (r->h_spec == TS_HUG) r->h_spec = (int16_t) mm_milli_px(9000);
+}
+
 static void tree_kind_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
 {
     if (r->kind == TK_SHAPES && pkind == TK_COL) r->w_spec = tree_size_spec(P(c, node, LUMIK_WIDTH), TS_FILL);
     if (r->kind == TK_SHAPES && pkind == TK_ROW) r->h_spec = tree_size_spec(P(c, node, LUMIK_HEIGHT), TS_FILL);
     if (r->kind == TK_BAR && r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(14);
     if (r->kind == TK_TOGGLE) tree_toggle_sizes(c, r, node);   /* controls */
+    if (r->kind == TK_INPUT) tree_field_sizes(r);   /* controls */
     if (TK_SHAPE_KIND(r->kind) && !lumiv_ok(P(c, node, LUMIK_WIDTH))) r->w_spec = (int16_t) LUMILANG_PX(24);   /* shapes: kind_size_default()'s side */
     if (TK_SHAPE_KIND(r->kind) && !lumiv_ok(P(c, node, LUMIK_HEIGHT))) r->h_spec = (int16_t) LUMILANG_PX(24);
 }
@@ -813,6 +821,7 @@ static void tree_kinds_free(void)
 {
     for (uint16_t i = 0; i < s_tree_kinds.count; i++) {
         if (s_tree_kinds.host[i].kind == TK_SHAPES) shapes_free(s_tree_kinds.host[i].group);
+        else if (s_tree_kinds.host[i].kind == TK_INPUT) input_record_gone(s_tree_kinds.host[i].hosted);   /* controls: a field's typing may carry over */
         else if (s_tree_kinds.host[i].kind == TK_ARC || s_tree_kinds.host[i].kind == TK_TOGGLE) {   /* an arc's sweep, a toggle's slide and ease stop with it */
             lv_anim_delete(s_tree_kinds.host[i].hosted, NULL);
             free(s_tree_kinds.host[i].hosted);

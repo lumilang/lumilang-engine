@@ -46,7 +46,21 @@ static struct {
     input_field_t *draft;               /* the typed field a rebuild deleted, until its successor takes it */
     char field_id[48];                  /* `field`'s id: its document is freed before it is @req UI-106 */
     keyboard_language_t language;
+#if LUMILANG_RECORDS
+    input_field_t *typing;              /* records: the field record's block the keys type into (lumilang_tree_field.inc) */
+    lv_area_t box;                      /* records: the sheet's box while it is up, drawn over the tree */
+#endif
 } s_kb;
+
+#if LUMILANG_RECORDS
+/* What the keyboard asks of the field record it types into (lumilang_tree_field.inc); lumilang.c fills the table. @req CI-31 */
+typedef struct {
+    void (*edited)(const input_field_t *field, bool on);   /* tree_field_edited(): its `edited` state, the field repainted */
+    void (*repaint)(const input_field_t *field);           /* tree_field_repaint(): its box drawn again */
+    void (*submitted)(input_field_t *field);               /* tree_field_submitted(): enter reports it */
+} keyboard_hooks_t;
+static const keyboard_hooks_t s_keyboard_hooks;
+#endif
 
 /* What the keyboard holds while it is up, on the heap: none of it costs internal RAM while it is down. */
 typedef struct {
@@ -63,6 +77,30 @@ typedef struct {
     int16_t preview_height;
 } keyboard_live_t;
 static keyboard_live_t *s_live;
+
+/* The keyboard's parts the records keep apart from the objects, written so that the object path compiles as it did
+ * (UI-157: the shipped objects stay identical): whether it is up or down, the field the keys type into, the sheet's box,
+ * a part of the sheet or all of it drawn again, the field drawn again. On records the sheet is a box over the tree and
+ * the field a record's block (lumilang_tree_field.inc). */
+#if LUMILANG_RECORDS
+#define KEYBOARD_UP (s_live != NULL)
+#define KEYBOARD_DOWN (!s_live)
+static input_field_t *keyboard_field(void) { return s_kb.typing; }
+static void keyboard_sheet_box(lv_area_t *box) { *box = s_kb.box; }
+static void keyboard_repaint(const lv_area_t *area) { lv_inv_area(NULL, area); }
+static void keyboard_repaint_all(void) { lv_inv_area(NULL, &s_kb.box); }
+static void keyboard_field_repaint(void) { if (s_kb.typing) s_keyboard_hooks.repaint(s_kb.typing); }
+#else
+#define KEYBOARD_UP (s_kb.sheet != NULL)
+#define KEYBOARD_DOWN (!s_kb.sheet)
+#define keyboard_field() input_of(s_kb.field)
+#define keyboard_sheet_box(box) lv_obj_get_coords(s_kb.sheet, (box))
+#define keyboard_repaint(area) lv_obj_invalidate_area(s_kb.sheet, (area))
+#define keyboard_repaint_all() lv_obj_invalidate(s_kb.sheet)
+#define keyboard_field_repaint() do { if (s_kb.field) lv_obj_invalidate(s_kb.field); } while (0)
+#endif
+/* The keyboard's live block could not be made; one message for both paths. */
+#define KEYBOARD_NO_MEMORY() LUMILOG(W, 154, "input: no memory for the keyboard; the field stays closed")
 
 void lumilang_set_keyboard_language(const char *tag)
 {
@@ -186,11 +224,23 @@ static void input_segment_area(const lv_area_t *area, int index, int count, lv_a
     out->x2 = area->x1 + width * (index + 1) / count - 1;
 }
 
+/* What a segmented field's drawing is given for its font: records the font (a record's), the object path the field's
+ * object, whose style gives it. */
+#if LUMILANG_RECORDS
+typedef const lv_font_t *input_face_t;
+#define INPUT_FACE(o) lv_obj_get_style_text_font(o, LV_PART_MAIN)
+#define INPUT_FONT(face) (face)
+#else
+typedef lv_obj_t *input_face_t;
+#define INPUT_FACE(o) (o)
+#define INPUT_FONT(face) lv_obj_get_style_text_font(face, LV_PART_MAIN)
+#endif
+
 /* A segmented field: every option side by side, the chosen one filled with the accent (outlined on paper). */
 /* @cost O(options) per draw; options <= LUMILANG_CHOICES_MAX */
-static void input_draw_segments(lv_layer_t *layer, lv_obj_t *o, const input_field_t *field, const lv_area_t *area)
+static void input_draw_segments(lv_layer_t *layer, input_face_t face, const input_field_t *field, const lv_area_t *area)
 {
-    const lv_font_t *font = lv_obj_get_style_text_font(o, LV_PART_MAIN);
+    const lv_font_t *font = INPUT_FONT(face);
     int chosen = input_chosen(field), count = field->choices->count;
     bool paper = lumilang_theme_display() == LUMILANG_DISPLAY_MONO || lumilang_theme_display() == LUMILANG_DISPLAY_GREY;
     for (int index = 0; index < count; index++) {
@@ -233,7 +283,7 @@ static void input_draw(lv_event_t *e)
     lv_area_t area;
     lv_obj_get_content_coords(o, &area);
     if (field->kind == LUMIVV_SEGMENTED) {
-        input_draw_segments(lv_event_get_layer(e), o, field, &area);
+        input_draw_segments(lv_event_get_layer(e), INPUT_FACE(o), field, &area);
         return;
     }
     char mask[LUMILANG_INPUT_BYTES];
@@ -249,6 +299,23 @@ static input_field_t *input_of(lv_obj_t *o)
 {
     return o ? event_user_data(o, input_draw) : NULL;
 }
+
+#if LUMILANG_RECORDS
+/* records: input_draw() for a field record, its content box, font and text colour given (lumilang_tree_field.inc). */
+/* @cost O(options x chars) per draw; as input_shown */
+static void input_draw_at(lv_layer_t *layer, const input_field_t *field, lv_area_t area, const lv_font_t *font, lv_color_t colour, bool typing)
+{
+    if (field->kind == LUMIVV_SEGMENTED) {
+        input_draw_segments(layer, font, field, &area);
+        return;
+    }
+    char mask[LUMILANG_INPUT_BYTES];
+    bool placeholder;
+    const char *shown = input_shown(field, mask, sizeof mask, &placeholder);
+    if (field->kind == LUMIVV_SELECT || field->kind == LUMIVV_MULTISELECT) input_draw_chevron(layer, &area, token_by_id(LUMIVV_MUTED));
+    draw_text_line(layer, &area, shown, font, placeholder ? token_by_id(LUMIVV_MUTED) : colour, typing && !placeholder && !input_choice(field));
+}
+#endif
 
 /* @cost O(options x chars) per call; as input_shown */
 const char *lumilang_input_text(lv_obj_t *o, char *out, size_t cap)
@@ -275,7 +342,7 @@ bool lumilang_input_is(lv_obj_t *o)
 
 bool lumilang_keyboard_open(void)
 {
-    return s_kb.sheet != NULL;
+    return KEYBOARD_UP;
 }
 
 /* A field's memory, wiped where it lay and given back, its options with it. */
@@ -294,6 +361,18 @@ static void draft_drop(void)
 }
 
 /* Closes the keyboard; the field keeps what was typed, unsent. */
+#if LUMILANG_RECORDS
+/* records: the field record leaves its `edited` state, and what lay under the sheet is drawn again. */
+static void keyboard_close(void)
+{
+    draft_drop();
+    if (s_kb.typing) s_keyboard_hooks.edited(s_kb.typing, false);
+    s_kb.typing = NULL;
+    if (s_live) keyboard_repaint_all();
+    free(s_live);
+    s_live = NULL;
+}
+#else
 static void keyboard_close(void)
 {
     draft_drop();
@@ -307,12 +386,17 @@ static void keyboard_close(void)
     free(s_live);
     s_live = NULL;
 }
+#endif
 
 /* After a rebuild: a typed field no successor took closes its keyboard and its draft is wiped. */
 static void keyboard_orphaned(void *unused)
 {
     (void) unused;
+#if LUMILANG_RECORDS
+    if (!s_kb.typing) keyboard_close();
+#else
     if (!s_kb.field) keyboard_close();
+#endif
 }
 
 /* A password's or PIN's text is wiped where it lay, not just freed. The field the keyboard types into, deleted by
@@ -391,7 +475,7 @@ static const char *const KEYBOARD_PAGE_NAMES[6] = { "letters", "accents", "symbo
 /* An option key's label, read from the field the list is up for (a rebuild may have replaced it). */
 static const char *key_option_caption(const keyboard_key_t *key)
 {
-    input_field_t *field = input_of(s_kb.field);
+    input_field_t *field = keyboard_field();
     return field && input_choice(field) && key->page < field->choices->count ? input_option_label(field, key->page) : "";
 }
 
@@ -442,7 +526,7 @@ static bool keyboard_epaper(void)
 static void keyboard_key_area(int index, lv_area_t *area)
 {
     lv_area_t sheet;
-    lv_obj_get_coords(s_kb.sheet, &sheet);
+    keyboard_sheet_box(&sheet);
     const keyboard_place_t *place = &s_live->plan.keys[index];
     area->x1 = sheet.x1 + place->x;
     area->y1 = sheet.y1 + place->y;
@@ -453,19 +537,19 @@ static void keyboard_key_area(int index, lv_area_t *area)
 /* Only the key that changed is drawn again: on e-paper that is the partial refresh. */
 static void keyboard_invalidate_key(int index)
 {
-    if (!s_kb.sheet || index < 0 || index >= s_live->plan.count) return;
+    if (KEYBOARD_DOWN || index < 0 || index >= s_live->plan.count) return;
     lv_area_t area;
     keyboard_key_area(index, &area);
-    lv_obj_invalidate_area(s_kb.sheet, &area);
+    keyboard_repaint(&area);
 }
 
 static void keyboard_invalidate_preview(void)
 {
     lv_area_t sheet;
-    lv_obj_get_coords(s_kb.sheet, &sheet);
+    keyboard_sheet_box(&sheet);
     sheet.y2 = sheet.y1 + s_live->preview_height - 1;
-    lv_obj_invalidate_area(s_kb.sheet, &sheet);
-    if (s_kb.field) lv_obj_invalidate(s_kb.field);
+    keyboard_repaint(&sheet);
+    keyboard_field_repaint();
 }
 
 /* A key's face token: accent while lit, surface-3 for a special key, surface-2 for a character; shift shows once and locked. */
@@ -493,7 +577,7 @@ static bool key_face(int index, const keyboard_key_t *key, bool paper, bool chos
 static void keyboard_draw_keys(lv_layer_t *layer)
 {
     bool paper = keyboard_epaper();
-    const input_field_t *field = input_of(s_kb.field);
+    const input_field_t *field = keyboard_field();
     int chosen = field ? input_chosen(field) : -1;   /* the option a list shows lit */
     bool multi = field && field->kind == LUMIVV_MULTISELECT;
     for (int index = 0; index < s_live->plan.count; index++) {
@@ -523,7 +607,7 @@ static void keyboard_draw_keys(lv_layer_t *layer)
 /* @cost O(options x chars) per draw; as input_shown */
 static void keyboard_draw_preview(lv_layer_t *layer, const lv_area_t *sheet)
 {
-    input_field_t *field = input_of(s_kb.field);
+    input_field_t *field = keyboard_field();
     if (!field) return;
     lv_area_t row = { sheet->x1, sheet->y1, sheet->x2, sheet->y1 + s_live->preview_height - 1 };
     const lv_font_t *font = font_role_v(LUMIVV_BODY), *small = font_role_v(LUMIVV_CAPTION);
@@ -557,6 +641,24 @@ static void keyboard_draw(lv_event_t *e)
     keyboard_draw_keys(layer);
 }
 
+#if LUMILANG_RECORDS
+/* records: the sheet as its object's own style draws it (`bg`, a 1 px `outline` edge on top), its preview line and its
+ * keys, into a layer whose clip the tree set (lumilang_tree_field.inc). */
+/* @cost O(keys x chars) per draw; as keyboard_draw_keys */
+static void keyboard_draw_sheet(lv_layer_t *layer)
+{
+    lv_draw_rect_dsc_t sheet;
+    lv_draw_rect_dsc_init(&sheet);
+    sheet.bg_color = token_by_id(LUMIVV_BG);
+    sheet.border_color = token_by_id(LUMIVV_OUTLINE);
+    sheet.border_width = 1;
+    sheet.border_side = LV_BORDER_SIDE_TOP;
+    lv_draw_rect(layer, &sheet, &s_kb.box);
+    keyboard_draw_preview(layer, &s_kb.box);
+    keyboard_draw_keys(layer);
+}
+#endif
+
 /* The pad a pin or a number types on, and which of the number pad's optional keys its range asks for. */
 static keyboard_page_t keyboard_pad_of(const input_field_t *field)
 {
@@ -579,9 +681,9 @@ static unsigned keyboard_number_keys(const input_field_t *field)
 
 static void keyboard_layout(void)
 {
-    input_field_t *field = input_of(s_kb.field);
+    input_field_t *field = keyboard_field();
     lv_area_t sheet;
-    lv_obj_get_coords(s_kb.sheet, &sheet);
+    keyboard_sheet_box(&sheet);
     int16_t width = (int16_t) lv_area_get_width(&sheet), height = (int16_t) lv_area_get_height(&sheet);
     int16_t gap = (int16_t) LV_MAX(2, mm_milli_px(800));
     s_live->form = px_versus_tenth_millimetres(width, 600) >= 0 ? KEYBOARD_FULL : KEYBOARD_COMPACT;   /* 6 cm */
@@ -610,9 +712,13 @@ static void keyboard_place(void)
         width = sheet_height = side;
         s_live->preview_height = (int16_t) LV_MIN(s_live->preview_height, side / 5);
     }
+#if LUMILANG_RECORDS
+    s_kb.box = (lv_area_t) { x, y, x + width - 1, y + sheet_height - 1 };
+#else
     lv_obj_set_pos(s_kb.sheet, x, y);
     lv_obj_set_size(s_kb.sheet, width, sheet_height);
     lv_obj_update_layout(s_kb.sheet);
+#endif
 }
 
 static void keyboard_type(input_field_t *field, const char *character)
@@ -700,8 +806,12 @@ static void keyboard_submit(input_field_t *field)
         keyboard_invalidate_preview();   /* the count or range turns `danger` now, not at the next key */
         return;
     }
+#if LUMILANG_RECORDS
+    s_keyboard_hooks.submitted(field);
+#else
     lv_obj_send_event(s_kb.field, LV_EVENT_READY, NULL);
-    field = input_of(s_kb.field);   /* a `set` that rebuilt the screen moved the keys to the successor, or none */
+#endif
+    field = keyboard_field();   /* a `set` that rebuilt the screen moved the keys to the successor, or none */
     if (field && input_secret(field)) memset(field->text, 0, sizeof field->text);
     if (field) field->typed = false;
     keyboard_close();                /* and wipes a draft the rebuild left */
@@ -712,7 +822,7 @@ static void keyboard_page(uint8_t page)
     s_live->page = page;
     s_live->cursor = s_live->cursor >= 0 ? 0 : -1;
     keyboard_layout();
-    lv_obj_invalidate(s_kb.sheet);
+    keyboard_repaint_all();
 }
 
 /* A key that edits the text or the shift; a held delete clears, a held shift locks. */
@@ -733,7 +843,7 @@ static void keyboard_edit(input_field_t *field, int index, const keyboard_key_t 
 /* @cost O(options x chars) per key; options <= LUMILANG_CHOICES_MAX, chars <= LUMILANG_INPUT_BYTES */
 static void keyboard_act(int index, bool hold)
 {
-    input_field_t *field = index >= 0 && index < s_live->plan.count ? input_of(s_kb.field) : NULL;
+    input_field_t *field = index >= 0 && index < s_live->plan.count ? keyboard_field() : NULL;
     if (!field) return;
     const keyboard_key_t *key = &s_live->plan.keys[index].key;
     uint8_t shift_before = s_live->shift;
@@ -759,7 +869,7 @@ static void keyboard_act(int index, bool hold)
         return;
     }
     keyboard_edit(field, index, key, hold);
-    if (s_live->shift != shift_before) lv_obj_invalidate(s_kb.sheet);
+    if (s_live->shift != shift_before) keyboard_repaint_all();
     else keyboard_invalidate_key(index);
     keyboard_invalidate_preview();
 }
@@ -774,7 +884,7 @@ static int keyboard_point_key(void)
     lv_point_t point;
     lv_indev_get_point(indev, &point);
     lv_area_t sheet;
-    lv_obj_get_coords(s_kb.sheet, &sheet);
+    keyboard_sheet_box(&sheet);
     int32_t x = point.x - sheet.x1, y = point.y - sheet.y1;
     if (y < s_live->preview_height) return x < s_live->preview_height ? KEYBOARD_CLOSE_KEY : -1;
     return keyboard_key_at(&s_live->plan, x, y, mm_milli_px(3000));
@@ -830,7 +940,7 @@ static void keyboard_show(lv_obj_t *field)
 {
     if (!input_of(field) || lv_obj_has_state(field, LV_STATE_DISABLED)) return;
     if (!s_live && !(s_live = lumilang_calloc(1, sizeof *s_live))) {
-        LUMILOG(W, 154, "input: no memory for the keyboard; the field stays closed");
+        KEYBOARD_NO_MEMORY();
         return;
     }
     if (s_kb.field && s_kb.field != field) lv_obj_remove_state(s_kb.field, LV_STATE_EDITED);
@@ -873,9 +983,39 @@ static void keyboard_show(lv_obj_t *field)
     lv_obj_invalidate(s_kb.sheet);
 }
 
+#if LUMILANG_RECORDS
+/* records: the keyboard opened on the field record whose block is `field` (its id `id`), or moved there, as
+ * keyboard_show() opens it on an object; the record takes the `edited` state while it types. */
+static void keyboard_show_field(input_field_t *field, const char *id)
+{
+    bool opening = !s_live;
+    if (!s_live && !(s_live = lumilang_calloc(1, sizeof *s_live))) {
+        KEYBOARD_NO_MEMORY();
+        return;
+    }
+    if (s_kb.typing && s_kb.typing != field) s_keyboard_hooks.edited(s_kb.typing, false);
+    s_kb.typing = field;
+    snprintf(s_kb.field_id, sizeof s_kb.field_id, "%s", id);
+    s_live->short_of_min = false;
+    s_live->cycle_key = -1;
+    s_live->pressed = -1;
+    s_keyboard_hooks.edited(field, true);
+    if (opening) {
+        keyboard_cycles_build(&s_live->cycles, s_kb.language);
+        s_live->page = KEYBOARD_LETTERS;
+        keyboard_place();
+    }
+    bool pad = keyboard_is_pad(field);
+    s_live->page = pad ? keyboard_pad_of(field) : s_live->page >= KEYBOARD_DIGITS ? KEYBOARD_LETTERS : s_live->page;
+    s_live->cursor = -1;
+    keyboard_layout();
+    keyboard_repaint_all();
+}
+#endif
+
 bool lumilang_keyboard_back(void)
 {
-    if (!s_kb.sheet) return false;
+    if (KEYBOARD_DOWN) return false;
     keyboard_close();
     return true;
 }
@@ -969,7 +1109,28 @@ static void input_tapped(lv_event_t *e)
     else keyboard_show(o);
 }
 
-/* What enter reports: the verb with the text, a password's as its length alone wherever it is printed. */
+/* What enter reports: the verb with the text, a password's as its length alone wherever it is printed; `o` the field's
+ * object (NULL for a record's report), `from` its id. One body for both builds' reports, the last statements of the
+ * function using it: a macro, so the object path's input_submitted() compiles to the code it had. */
+#define INPUT_REPORT(o, field, from)                                                                                    \
+    double number;                                                                                                      \
+    if (!strncmp(field->verb, "nav.", 4) || field->kind == LUMIVV_NUMBER) {   /* a number goes as a number, UI-107 */      \
+        bool valued = field->kind == LUMIVV_NUMBER && keyboard_number_parse(field->text, &number);                         \
+        lumiev_report(o, field->verb, from, valued ? &number : NULL);                                                      \
+        return;                                                                                                         \
+    }                                                                                                                   \
+    bool secret = input_secret(field);                                                                                  \
+    if (secret) printf("@@FEV {\"verb\":\"%s\",\"from\":\"%s\",\"length\":%u}\n", field->verb, from, keyboard_char_count(field->text)); \
+    else {                                                                                                              \
+        char escaped[LUMILANG_INPUT_BYTES * 2];                                                                            \
+        lumilang_json_escape(escaped, sizeof escaped, field->text);                                                        \
+        printf("@@FEV {\"verb\":\"%s\",\"from\":\"%s\",\"text\":\"%s\"}\n", field->verb, from, escaped);                \
+    }                                                                                                                   \
+    fflush(stdout);                                                                                                     \
+    if (s_event_cb)                                                                                                     \
+        s_event_cb(&(lumilang_event_t) { .kind = LUMILANG_EVENT_TEXT, .verb = field->verb, .from = from, .text = field->text, .secret = secret, \
+                                      .local = built_locally(o) })
+
 /* @cost O(chars + depth x sheets) per submit; chars <= LUMILANG_INPUT_CHARS, depth x sheets as built_locally */
 static void input_submitted(lv_event_t *e)
 {
@@ -977,23 +1138,7 @@ static void input_submitted(lv_event_t *e)
     input_field_t *field = input_of(o);
     if (!field || !field->verb) return;
     const char *from = node_id(o);
-    double number;
-    if (!strncmp(field->verb, "nav.", 4) || field->kind == LUMIVV_NUMBER) {   /* a number goes as a number, UI-107 */
-        bool valued = field->kind == LUMIVV_NUMBER && keyboard_number_parse(field->text, &number);
-        lumiev_report(o, field->verb, from, valued ? &number : NULL);
-        return;
-    }
-    bool secret = input_secret(field);
-    if (secret) printf("@@FEV {\"verb\":\"%s\",\"from\":\"%s\",\"length\":%u}\n", field->verb, from, keyboard_char_count(field->text));
-    else {
-        char escaped[LUMILANG_INPUT_BYTES * 2];
-        lumilang_json_escape(escaped, sizeof escaped, field->text);
-        printf("@@FEV {\"verb\":\"%s\",\"from\":\"%s\",\"text\":\"%s\"}\n", field->verb, from, escaped);
-    }
-    fflush(stdout);
-    if (s_event_cb)
-        s_event_cb(&(lumilang_event_t) { .kind = LUMILANG_EVENT_TEXT, .verb = field->verb, .from = from, .text = field->text, .secret = secret,
-                                      .local = built_locally(o) });
+    INPUT_REPORT(o, field, from);
 }
 
 /* A choice field's options: each a value, or a value and its label; past LUMILANG_CHOICES_MAX, or fewer than two, or
@@ -1079,6 +1224,25 @@ static void input_options(ctx_t *c, lumiv_t node, input_field_t *field)
     if (text) snprintf(field->placeholder, sizeof field->placeholder, "%.*s", (int) length, text);
 }
 
+#if LUMILANG_RECORDS
+/* records: what enter or a segment reports from a field record (input_submitted()); `from` its id. */
+/* @cost O(chars) per submit; chars <= LUMILANG_INPUT_CHARS */
+static void input_report(const input_field_t *field, const char *from)
+{
+    INPUT_REPORT(NULL, field, from);
+}
+
+/* records: a field read from its node as build_input() reads one: its kind, lengths, options and placeholder, and the
+ * value it shows (a password's none). */
+/* @cost O(options + chars) per node; as input_options and input_value */
+static void input_read(ctx_t *c, lumiv_t node, input_field_t *field)
+{
+    input_options(c, node, field);
+    lumiv_t value = field->kind == LUMIVV_PASSWORD ? lumiv_none() : P(c, node, LUMIK_VALUE);
+    if (lumiv_ok(value)) input_value(field, bound(c, value));
+}
+#endif
+
 /* The same field built again while the keyboard types into it, before or after the old one goes: the typing
  * carries over and the keys type on. */
 static void input_carry_over(lv_obj_t *o, input_field_t *field)
@@ -1134,3 +1298,33 @@ static void input_patch(lumip_entry_t *e, lumiv_t now, int *moved)
         (*moved)++;
     }
 }
+
+#if LUMILANG_RECORDS
+/* records: a field record's block going with its tree (a rebuild, another document), as input_deleted() has an
+ * object's: the one the keys type into is kept as the draft the field of the same id built next takes, its keyboard
+ * closed after the rebuild if none does; any other is wiped. */
+static void input_record_gone(input_field_t *field)
+{
+    if (s_kb.typing != field) {
+        input_free(field);
+        return;
+    }
+    s_kb.typing = NULL;
+    draft_drop();
+    s_kb.draft = field;
+    lv_async_call(keyboard_orphaned, NULL);
+}
+
+/* records: a field record built while the keyboard types into the field of its id (`id`), before or after the old one
+ * went, as input_carry_over() has an object's: the typing carries over and the keys type into it. Whether it does. */
+static bool input_record_carry(input_field_t *field, const char *id)
+{
+    const input_field_t *before = s_kb.typing ? s_kb.typing : s_kb.draft;
+    if (!before || before == field || strcmp(s_kb.field_id, id)) return false;
+    memcpy(field->text, before->text, sizeof field->text);
+    field->typed = before->typed;
+    draft_drop();
+    s_kb.typing = field;
+    return true;
+}
+#endif
