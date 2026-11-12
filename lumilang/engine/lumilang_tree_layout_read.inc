@@ -111,6 +111,9 @@ static bool tree_at_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
     if (reads) {
         lay->flags |= TL_AT_READS;
         r->flags |= TF_DYN;
+        lumiv_t comp[2];
+        (void) line_pt_comps(at, comp);
+        s_tree.eased_at |= lumiv_eased(comp[0]) || lumiv_eased(comp[1]);   /* its sweep: tree_at_eased() */
     }
     return true;
 }

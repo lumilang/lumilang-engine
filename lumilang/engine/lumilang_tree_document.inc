@@ -477,6 +477,18 @@ static void tree_control_patch(ctx_t *c, uint16_t at, lumiv_t node)
     if (r->kind == TK_INPUT) tree_field_patch(c, at, node);
 }
 
+/* Record `at` hid or showed at a state change: it repaints (with a line's caps or an arc's edge), its looks read the
+ * state, and on a show they stand as on a node new to the glass (tlook_reshown()). */
+/* @cost O(entries x tracks x entries x sets + areas x areas) per flip; as tlook_binds and tlook_reshown */
+static void tree_record_flipped(ctx_t *c, uint16_t at, bool hidden_was, uint32_t now)
+{
+    tree_node_t *r = &s_tree.n[at];
+    tree_invalidate(r, tree_shape_reach(at));
+    if (!r->look) return;
+    tlook_binds(c, r, now);
+    if (hidden_was) tlook_reshown(s_tree.look[r->look - 1], now);
+}
+
 /* A state change at record `at`, whose node is `node`: what it reads of the state read again; what moved repaints, a
  * size or a hidden that moved asks for the tree to be laid out again (`*relayout`). */
 /* @cost O(classes + len + entries x tracks x entries x sets) per record; as tree_paint, tree_text and tlook_binds; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
@@ -504,8 +516,8 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
     tree_kind_patch(c, at, node, state, !held);   /* kinds: a group's bindings, a bar's or a slider's value */
     if ((r->bound & TREE_READS_STATES) && tree_states(c, r, node)) moved = true;
     if (tree_layout_patch(c, r, node)) *relayout = true;
-    if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_invalidate(r, tree_shape_reach(at));   /* shapes: with a line's caps or an arc's edge */
-    if (r->look) tlook_binds(c, r, now);
+    if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_record_flipped(c, at, hidden_was, now);
+    else if (r->look) tlook_binds(c, r, now);
     if (moved) tree_invalidate(r, 0);
 }
 
@@ -634,10 +646,28 @@ static bool tree_virt_window(uint16_t list)
     return tree_virt_park(v) || relayout || was_first != first;
 }
 
+/* motion: a frame of an eased value's sweep on a tree where an `at` reads one: each record whose `at` reads the state
+ * reads it again, its eased coordinate where its slot stands (at_pos(), ease_live()), in its repeat instance, as
+ * ease_feed() moves an object's HOLD_AT entry; what moved is laid out again. */
+/* @cost O(nodes x (frames + texts + instr) + nodes x areas x areas) per frame; as tree_frame_enter, at_pos and tree_relayout; bounded: tree_relayout runs once, after the walk */
+static void tree_at_eased(ctx_t *c)
+{
+    bool moved = false;
+    for (uint16_t at = 0; at < s_tree.count; at++) {
+        if (!tree_built(&s_tree.n[at]) || !s_tree.n[at].lay || !(s_tree.lay[s_tree.n[at].lay - 1].flags & TL_AT_READS)) continue;
+        lumiv_t node = lumiv_at_scope(c->doc, s_tree.n[at].node, s_tree.n[at].scope);
+        scope_read_in(c, s_tree.n[at].scope);
+        repeat_scope_t frame = tree_frame_enter(c, at);
+        moved |= tree_layout_patch(c, &s_tree.n[at], node);
+        repeat_scope_swap(c, &frame);
+    }
+    if (moved) tree_relayout();
+}
+
 /* motion: a frame of the sweep of the eased binding `binding` (ease_exec_cb()): every line record whose `rotate` is
  * that binding reads its turn again through the object path's own patch code, in its repeat instance, as ease_feed()
  * patches an object's LUMIP_VALUE_LINE_ROTATE entry. A line of another instance reads its own slot and stays. */
-/* @cost O(trees x hosts x (frames + ptx x instr + texts)) per frame; hosts = each tree's hosted groups and lines, as tree_frame_enter and tree_line_patch */
+/* @cost O(trees x hosts x (frames + ptx x instr + texts) + nodes x areas x areas) per frame; hosts = each tree's hosted groups and lines, as tree_frame_enter and tree_line_patch, and tree_at_eased */
 static void tree_turns_eased(uint16_t binding)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
@@ -656,6 +686,7 @@ static void tree_turns_eased(uint16_t binding)
             tree_line_patch(c, at, node, false, false);
             repeat_scope_swap(c, &frame);
         }
+        if (s_tree.eased_at) tree_at_eased(c);   /* layout: an eased `at` */
         tree_leave(was);
     }
 }
