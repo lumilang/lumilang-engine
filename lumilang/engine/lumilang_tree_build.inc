@@ -182,9 +182,10 @@ static bool tree_rows_moved(ctx_t *c, const tree_node_t *r, lumiv_t node)
 }
 
 /* Record `at` as a list realised as it scrolls: its items held to `limit` (named as each_list() names them), its slots
- * the window's most (virt_window()); 0 for an empty one. -1, named: a ninth list on one tree, or one in a hidden part. */
+ * the window's most (virt_window()), a wrapping list's every item (virt_clamp() keeps its window whole); 0 for an empty
+ * one. -1, named: a ninth list on one tree, or one in a hidden part. */
 /* @cost O(reasons x len) per list; as tree_reason_once; bounded: 8 slots looked at first */
-static int tree_virt_add(ctx_t *c, uint16_t at, lumiv_t each, int listed)
+static int tree_virt_add(ctx_t *c, uint16_t at, lumiv_t each, int listed, bool wrap)
 {
     bool paged;
     int margin, max = each_params(each, &paged, &margin);
@@ -200,8 +201,8 @@ static int tree_virt_add(ctx_t *c, uint16_t at, lumiv_t each, int listed)
         LUMILOG(W, 225, "each: %d item(s) past limit %d were dropped", listed - max, max);
     }
     int items = LV_MIN(listed, max);
-    *v = (tree_virt_t) { .tree = s_tree_now, .record = at, .slots = (uint16_t) LV_MIN(items, virt_window(margin)),
-                         .pub = { .items = items, .margin = margin } };
+    *v = (tree_virt_t) { .tree = s_tree_now, .record = at, .slots = (uint16_t) (wrap ? items : LV_MIN(items, virt_window(margin))),
+                         .wrap = wrap, .ipl = 1, .pub = { .paged = paged, .items = items, .margin = margin } };
     return v->slots;
 }
 
@@ -210,7 +211,7 @@ static int tree_virt_add(ctx_t *c, uint16_t at, lumiv_t each, int listed)
 /* @cost O(reasons x len) per list; as tree_virt_add and each_in_place_count */
 static int tree_rows_count(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t each, int listed)
 {
-    if (tree_list_scrolls(c, node, s_tree.n[at].kind)) return tree_virt_add(c, at, each, listed);
+    if (tree_list_scrolls(c, node, s_tree.n[at].kind)) return tree_virt_add(c, at, each, listed, tree_scrolls_across(&s_tree.n[at]));
     return each_in_place_count(c, node, listed, each_room(each, lumiv_is_true(P(c, node, LUMIK_WRAP))));   /* the room is the limit at most: one count and one line for both of the objects' */
 }
 
