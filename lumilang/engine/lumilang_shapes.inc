@@ -271,7 +271,7 @@ static int32_t group_line_space(const shapes_t *group)
  * was), so the frame serves a draw clipped inside it. */
 typedef struct { int16_t x1, y1, x2, y2; } area16_t;
 typedef struct { area16_t drawn, box; uint16_t at; } frame_place_t;
-struct shapes_frame { frame_place_t *place; uint16_t *slot; lv_area_t cut; int16_t px[]; };   /* slot[run]: its first place */
+struct shapes_frame { frame_place_t *place; uint16_t *slot, *span; lv_area_t cut; int16_t px[]; };   /* slot[run]: its first place */
 
 /* The group's cap_bind `binding` slots, right after it in its block; a group with runs keeps after them its frame's
  * slot (shapes_frame(), NULL between refreshes) and cap_runs runs' tables. */
@@ -853,12 +853,10 @@ static inline uint32_t run_kept(const shapes_run_t *table, uint32_t count)
     return shown ? shown : count;
 }
 
-/* Where instance `instance` sits among those its run's places, sizes and text starts keep; UINT32_MAX where it is hidden
- * past the first and they keep none of it, its values then those it was read with: on the run's step, no size, no text. */
+/* run_kept_at() where the table keeps instance 0 and the shown alone: the rank among them. */
 /* @cost O(instances / 32) per call; instances <= RUN_TEXTS_MAX */
-static uint32_t run_kept_at(const shapes_run_t *table, uint32_t instance)
+static __attribute__((noinline)) uint32_t run_kept_rank(const shapes_run_t *table, uint32_t instance)
 {
-    if (!(table->varies & RV_TEXT) || !((const uint8_t *) table->per)[RUN_HEADER_SHOWN]) return instance;
     const uint32_t *hide = (const uint32_t *) ((const char *) table->per + ((const uint16_t *) table->per)[PART_HIDE]);
     if (!instance) return 0;
     if (run_bit(hide, instance)) return UINT32_MAX;
@@ -867,7 +865,22 @@ static uint32_t run_kept_at(const shapes_run_t *table, uint32_t instance)
     return instance - hidden;   /* less the hidden past the first before it */
 }
 
+/* Where instance `instance` sits among those its run's places, sizes and text starts keep; UINT32_MAX where it is hidden
+ * past the first and they keep none of it, its values then those it was read with: on the run's step, no size, no text. */
+/* @cost O(instances / 32) per call; as run_kept_rank */
+static inline uint32_t run_kept_at(const shapes_run_t *table, uint32_t instance)
+{
+    if (!(table->varies & RV_TEXT) || !((const uint8_t *) table->per)[RUN_HEADER_SHOWN]) return instance;
+    return run_kept_rank(table, instance);
+}
+
 static inline bool run_headed(unsigned varies) { return varies & (RV_SIZE | RV_TURN | RV_HIDE | RV_PAINT | RV_TEXT | RV_PIXELS); }
+
+/* Instance `instance`'s paint index in `table` (RV_PAINT): kept once a period where its paints repeat. */
+static inline uint8_t run_paint_index(const shapes_run_t *table, uint32_t instance)
+{
+    return ((const uint8_t *) run_part(table, PART_PAINT))[table->period ? instance % table->period : instance];
+}
 
 #define PIXELS_WIDE INT16_MIN   /* a pixel table's origin x where its pixels are kept as read, an int16 each */
 
@@ -896,9 +909,34 @@ static void run_pixels_read(const shapes_run_t *table, uint8_t points, uint32_t 
 /* @cost O(pts) per instance; pts <= RUN_PIXEL_POINTS */
 static void run_pixels_load(const shapes_run_t *table, line_draw_t *line, uint32_t instance)
 {
-    int16_t pixels[2u * RUN_PIXEL_POINTS];
-    run_pixels_read(table, line->n, instance, pixels);
-    for (uint8_t point = 0; point < line->n; point++) line->pt[point] = (lv_point_precise_t) { pixels[2u * point], pixels[2u * point + 1u] };
+    const int16_t *head = run_pixels_head(table);
+    uint32_t from = 2u * line->n * instance;
+    if (head[0] == PIXELS_WIDE) {
+        const int16_t *wide = head + 2 + from;
+        for (uint8_t point = 0; point < line->n; point++) line->pt[point] = (lv_point_precise_t) { wide[2u * point], wide[2u * point + 1u] };
+        return;
+    }
+    const uint8_t *near = (const uint8_t *) (head + 2) + from;
+    for (uint8_t point = 0; point < line->n; point++)
+        line->pt[point] = (lv_point_precise_t) { head[0] + near[2u * point], head[1] + near[2u * point + 1u] };
+}
+
+/* The box instance `instance`'s `points` pixels in `table` (RV_PIXELS) span, into `span`, read where they are kept. */
+/* @cost O(pts) per instance; pts <= RUN_PIXEL_POINTS */
+static void run_pixels_span(const shapes_run_t *table, uint8_t points, uint32_t instance, lv_area_t *span)
+{
+    const int16_t *head = run_pixels_head(table);
+    uint32_t from = 2u * points * instance;
+    int32_t x1 = INT16_MAX, y1 = INT16_MAX, x2 = INT16_MIN, y2 = INT16_MIN, x = 0, y = 0;
+    if (head[0] == PIXELS_WIDE) {
+        for (const int16_t *pixel = head + 2 + from, *end = pixel + 2u * points; pixel < end; pixel += 2)
+            x1 = LV_MIN(x1, pixel[0]), x2 = LV_MAX(x2, pixel[0]), y1 = LV_MIN(y1, pixel[1]), y2 = LV_MAX(y2, pixel[1]);
+    } else {
+        for (const uint8_t *near = (const uint8_t *) (head + 2) + from, *end = near + 2u * points; near < end; near += 2)
+            x1 = LV_MIN(x1, near[0]), x2 = LV_MAX(x2, near[0]), y1 = LV_MIN(y1, near[1]), y2 = LV_MAX(y2, near[1]);
+        x = head[0], y = head[1];
+    }
+    *span = (lv_area_t) { x1 + x, y1 + y, x2 + x, y2 + y };
 }
 
 /* Whether instance `instance` has the same `points` pixels in `before` and `now`; true where neither keeps them. */
@@ -913,13 +951,19 @@ static bool run_pixels_same(const shapes_run_t *before, const shapes_run_t *now,
     return !memcmp(was, is, 2u * points * sizeof(int16_t));
 }
 
-/* Instance `instance`'s text in `table` of `count` instances: after the paints, their starts then the texts. */
+/* The text `table` of `count` instances keeps at `at` (run_kept_at(): "" for none): after the paints, their starts then
+ * the texts. */
+static inline const char *run_text_kept(const shapes_run_t *table, uint32_t count, uint32_t at)
+{
+    const char *starts = (const char *) run_part(table, PART_LOOKS) + run_looks(table) * sizeof(shapes_look_t);
+    return at == UINT32_MAX ? "" : starts + run_kept(table, count) * sizeof(uint16_t) + ((const uint16_t *) starts)[at];
+}
+
+/* Instance `instance`'s text in `table` of `count` instances. */
 /* @cost O(instances / 32) per call; as run_kept_at */
 static inline const char *run_text_at(const shapes_run_t *table, uint32_t count, uint32_t instance)
 {
-    const char *starts = (const char *) run_part(table, PART_LOOKS) + run_looks(table) * sizeof(shapes_look_t);
-    uint32_t at = run_kept_at(table, instance);
-    return at == UINT32_MAX ? "" : starts + run_kept(table, count) * sizeof(uint16_t) + ((const uint16_t *) starts)[at];
+    return run_text_kept(table, count, run_kept_at(table, instance));
 }
 
 static inline const int16_t *run_places(const shapes_run_t *table)
@@ -927,17 +971,22 @@ static inline const int16_t *run_places(const shapes_run_t *table)
     return (const int16_t *) ((const char *) table->per + (run_headed(table->varies) ? RUN_HEADER : 0u));
 }
 
-/* Instance `instance`'s box from its run's table. */
-/* @cost O(instances / 32) per call; as run_kept_at */
-static inline lv_area_t run_box(const shapes_run_t *table, const shape_st_t *record, uint32_t instance)
+/* Instance `instance`'s box from its run's table, `at` where it keeps it (run_kept_at()). */
+static inline lv_area_t run_box_kept(const shapes_run_t *table, const shape_st_t *record, uint32_t instance, uint32_t at)
 {
-    uint32_t at = run_kept_at(table, instance);
     const int16_t *places = (table->varies & RV_PLACE) && at != UINT32_MAX ? run_places(table) : NULL;
     const int16_t *sizes = (table->varies & RV_SIZE) && at != UINT32_MAX ? (const int16_t *) run_part(table, PART_SIZE) : NULL;
     int32_t dx = places ? places[2u * at] : (int32_t) instance * table->step_x;
     int32_t dy = places ? places[2u * at + 1u] : (int32_t) instance * table->step_y;
     int32_t wider = sizes ? sizes[2u * at] : 0, taller = sizes ? sizes[2u * at + 1u] : 0;
     return (lv_area_t) { record->x1 + dx, record->y1 + dy, record->x2 + dx + wider, record->y2 + dy + taller };
+}
+
+/* Instance `instance`'s box from its run's table. */
+/* @cost O(instances / 32) per call; as run_kept_at */
+static inline lv_area_t run_box(const shapes_run_t *table, const shape_st_t *record, uint32_t instance)
+{
+    return run_box_kept(table, record, instance, run_kept_at(table, instance));
 }
 
 /* What a run's table holds for instance `instance` of `count`: whether it is hidden, and its turn (a line's). */
@@ -996,18 +1045,18 @@ static bool run_look_same(const shapes_look_t *first, const shapes_look_t *secon
 static inline const shapes_look_t *run_look_at(const shapes_run_t *table, uint32_t instance)
 {
     if (!(table->varies & RV_PAINT)) return NULL;
-    return (const shapes_look_t *) run_part(table, PART_LOOKS) + ((const uint8_t *) run_part(table, PART_PAINT))[table->period ? instance % table->period : instance];
+    return (const shapes_look_t *) run_part(table, PART_LOOKS) + run_paint_index(table, instance);
 }
 
 /* Instance `instance` of a run of `count` placed from `table` against `record` over `placed`, the template
- * shape_load()ed; false where the table is read per frame (RV_LOOSE), for run_instance(). */
+ * shape_load()ed, at `box` where the caller read its run_box() (else NULL); false where the table is read per frame
+ * (RV_LOOSE), for run_instance(). */
 /* @cost O(pts) per instance; pts <= 16 */
-static bool run_place_at(const shapes_run_t *table, const shape_st_t *record,
-                                                              shape_t *placed, uint32_t instance)
+static bool run_place_at(const shapes_run_t *table, const shape_st_t *record, shape_t *placed, uint32_t instance, const lv_area_t *box)
 {
     if (table->varies & RV_LOOSE) return false;
     placed->hidden = run_hidden(table, instance);
-    placed->box = run_box(table, record, instance);
+    placed->box = box ? *box : run_box(table, record, instance);
     if (table->varies & RV_PAINT) run_look_apply(placed, run_look_at(table, instance));
     if (placed->ld) placed->ld->rot = run_turn(table, record, instance);
     if (!(table->varies & RV_PIXELS)) {
@@ -1023,7 +1072,7 @@ static bool run_place_at(const shapes_run_t *table, const shape_st_t *record,
 /* @cost O(pts) per instance; pts <= 16 */
 static bool run_place(const shapes_t *group, const shapes_rep_t *run, const shape_st_t *record, shape_t *placed, uint32_t instance)
 {
-    return run_place_at(run_table(group, run), record, placed, instance);
+    return run_place_at(run_table(group, run), record, placed, instance, NULL);
 }
 
 /* A turned record's points are kept with the box size and turn they were projected for, so each band, the seam pass
@@ -1825,6 +1874,8 @@ typedef struct {
     int16_t *pixels;            /* RV_PIXELS: `points` pixels an instance, as the table keeps them; NULL: none */
     uint8_t points;
     bool unplaced;              /* a text run whose hidden instances past the first are read for nothing (run_unplaced()) */
+    bool period_find;           /* RV_PAINT read at a layout alone (no state or tick): its period searched */
+    uint8_t period;             /* else the period its paints keep: a held table's, where they are its (paint_kept) */
 } run_read_t;
 
 /* Instance `instance`, `placed`, noted in `read` against `record`, instance 1 setting `made`'s steps; false where its
@@ -1874,13 +1925,16 @@ static inline size_t run_section(size_t kept, size_t bytes)
 static uint32_t run_shown_cut(run_read_t *read, uint32_t count)
 {
     if (!read->unplaced || !read->texts || !read->hides) return count;
-    uint32_t kept = 0;
+    uint32_t kept = 1;
     uint16_t *starts = (uint16_t *) read->texts;
-    for (uint32_t instance = 0; instance < count; instance++) {
-        if (instance && run_bit(read->hide, instance)) continue;
-        memmove(read->place + 2u * kept, read->place + 2u * instance, 2u * sizeof(int16_t));
-        memmove(read->size + 2u * kept, read->size + 2u * instance, 2u * sizeof(int16_t));
-        starts[kept++] = starts[instance];
+    for (uint32_t instance = 1; instance < count; instance++) {
+        if (run_bit(read->hide, instance)) continue;
+        if (kept != instance) {
+            read->place[2u * kept] = read->place[2u * instance], read->place[2u * kept + 1u] = read->place[2u * instance + 1u];
+            read->size[2u * kept] = read->size[2u * instance], read->size[2u * kept + 1u] = read->size[2u * instance + 1u];
+            starts[kept] = starts[instance];
+        }
+        kept++;
     }
     memmove(starts + kept, starts + count, read->used);
     return kept;
@@ -1929,11 +1983,12 @@ static uint8_t run_paint_period(const uint8_t *paint, uint32_t count)
     return 0;
 }
 
-/* The bytes `read`'s paint indexes take, `made`'s period set where they repeat (run_paint_period()). */
+/* The bytes `read`'s paint indexes take, `made`'s period set where they repeat: searched (run_paint_period()) where the
+ * paints are read at a layout alone, else the one `read` was given. */
 /* @cost O(instances x RUN_PERIOD_MAX) per layout; as run_paint_period */
 static size_t run_paints_kept(const run_read_t *read, uint32_t count, shapes_run_t *made)
 {
-    made->period = read->paints ? run_paint_period(read->paint, count) : 0u;
+    made->period = !read->paints ? 0u : read->period_find ? run_paint_period(read->paint, count) : read->period;
     return run_section(read->paints, made->period ? made->period : count);
 }
 
@@ -2132,6 +2187,14 @@ static run_known_t run_known_open(const shapes_t *group, const shape_st_t *recor
     return known;
 }
 
+/* How `read`'s paint period is found: searched where the paints are read at a layout alone (no state or tick: a state
+ * or tick paint is read again, so no period is kept), else the `held` table's where its paints are kept. */
+static inline void run_read_period(run_read_t *read, const shape_st_t *record, const shapes_run_t *held, const run_known_t *known)
+{
+    read->period_find = !held && !(record->reads >> 2 & 3u);
+    read->period = held && known->paint_kept ? held->period : 0u;
+}
+
 /* Every instance of run `shape` read with its indexes into the table `made` (instance 0 into the run's record, the places'
  * origin), so a band reads no expression; RV_LOOSE where a box's size is not the record's, a place leaves int16 or memory
  * is short. `held`: its table while its box holds still; a part `due` (READ_*, what moved) does not reach keeps it. @req UI-59 */
@@ -2149,6 +2212,7 @@ static void run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape, shapes
     read.even = read.turns = true;
     read.unplaced = st_text(record) && !(record->c.bits & ST_STILL);   /* as run_unplaced() */
     run_known_t known = run_known_open(group, record, held, due);
+    run_read_period(&read, record, held, &known);
     if (!run_text_open(record, &read, &known, count) || !run_pixels_open(record, &read, &known, count)) {
         free(per);   /* read per frame */
         per = NULL;
@@ -2859,7 +2923,7 @@ static bool run_repaint(const shapes_t *group, uint16_t shape, const shape_st_t 
     lv_area_t drawn;
     bool had;
     if (in_place) {   /* only its hiding changed: placed once, as shown */
-        run_place_at(now, record, placed, instance);
+        run_place_at(now, record, placed, instance, NULL);
         if (placed->hidden) {
             placed->hidden = false;
             shape_bounds(placed);
@@ -2868,7 +2932,7 @@ static bool run_repaint(const shapes_t *group, uint16_t shape, const shape_st_t 
         drawn = placed->drawn;
         placed->vis = placed->vis && !hidden_now;
     } else {
-        run_place_at(before, was, placed, instance);
+        run_place_at(before, was, placed, instance, NULL);
         had = placed->vis;
         drawn = placed->drawn;
         placed->hidden = hidden_now;   /* the new place over the old points: a turn that moves no pixel changes nothing */
@@ -3650,7 +3714,7 @@ static bool frame_note(struct shapes_frame *frame, frame_place_t *place, const s
     return true;
 }
 
-/* A frame's bytes for every run instance of `group`: places, pixel words and a slot a run; 0 past FRAME_BYTES_MAX or
+/* A frame's bytes for every run instance of `group`: places, pixel words, and a slot and a span a run; 0 past FRAME_BYTES_MAX or
  * what its uint16 indexes reach. */
 /* @cost O(records) per refresh; records <= 1024 */
 static size_t frame_bytes(const shapes_t *group, uint32_t *words, uint32_t *places)
@@ -3663,7 +3727,7 @@ static size_t frame_bytes(const shapes_t *group, uint32_t *words, uint32_t *plac
         *words += group->st[record].flags & ST_BOX ? 0u : count * 2u * st_points(&group->st[record]);
     }
     size_t bytes = sizeof(struct shapes_frame) + *words * sizeof(int16_t) + *places * sizeof(frame_place_t)
-                 + group->run_count * sizeof(uint16_t);
+                 + 3u * group->run_count * sizeof(uint16_t);   /* each run's first place and its span */
     return bytes > FRAME_BYTES_MAX || *words > UINT16_MAX || *places > UINT16_MAX ? 0u : bytes;
 }
 
@@ -3689,30 +3753,25 @@ static void frame_cull_open(frame_cull_t *cull, const shapes_run_t *table, const
     }
 }
 
-/* True if instance `instance` of `table`'s run paints nothing in `cull`'s area, told from the table without placing it:
- * `drawn` as shape_bounds() makes it, a box's or a text's its box, a line's its kept pixels (RV_PIXELS) grown by
- * line_paint_box()'s margin; false where only placing tells (points projected). */
+/* True if box `box` of an instance of `record` paints nothing in `cull`'s area: a box's or a text's `drawn` is its box. */
+static inline bool box_outside(lv_area_t box, const shape_st_t *record, const frame_cull_t *cull)
+{
+    const lv_area_t *area = &cull->near;
+    if (cull->fixed) lv_area_move(&box, -record->x1, -record->y1);   /* `near` is the record's then */
+    return box.x1 > area->x2 || box.x2 < area->x1 || box.y1 > area->y2 || box.y2 < area->y1;
+}
+
+/* True if line instance `instance` of `table`'s run paints nothing in `cull`'s area, told from the table without placing
+ * it: `drawn` as shape_bounds() makes it, its kept pixels (RV_PIXELS) grown by line_paint_box()'s margin; false where
+ * only placing tells (points projected). */
 /* @cost O(pts) per instance; pts <= RUN_PIXEL_POINTS */
 static bool run_outside(const shapes_run_t *table, const shape_st_t *record, uint32_t instance, const frame_cull_t *cull)
 {
-    const lv_area_t *area = &cull->near;
-    if (record->flags & ST_BOX) {
-        lv_area_t box = run_box(table, record, instance);
-        if (cull->fixed) lv_area_move(&box, -record->x1, -record->y1);   /* `near` is the record's then */
-        return box.x1 > area->x2 || box.x2 < area->x1 || box.y1 > area->y2 || box.y2 < area->y1;
-    }
     if (!(table->varies & RV_PIXELS)) return false;
-    uint8_t points = st_points(record);
-    lv_area_t span = { INT16_MAX, INT16_MAX, INT16_MIN, INT16_MIN };
-    int16_t pixels[2u * RUN_PIXEL_POINTS];
-    run_pixels_read(table, points, instance, pixels);
-    for (uint8_t point = 0; point < points; point++) {
-        span.x1 = LV_MIN(span.x1, pixels[2u * point]);
-        span.x2 = LV_MAX(span.x2, pixels[2u * point]);
-        span.y1 = LV_MIN(span.y1, pixels[2u * point + 1u]);
-        span.y2 = LV_MAX(span.y2, pixels[2u * point + 1u]);
-    }
-    int32_t margin = cull->margin[(table->varies & RV_PAINT) ? ((const uint8_t *) run_part(table, PART_PAINT))[(table->period ? instance % table->period : instance)] : 0u];
+    const lv_area_t *area = &cull->near;
+    lv_area_t span;
+    run_pixels_span(table, st_points(record), instance, &span);
+    int32_t margin = cull->margin[(table->varies & RV_PAINT) ? run_paint_index(table, instance) : 0u];
     if (!cull->fixed) {
         lv_area_t box = run_box(table, record, instance);
         lv_area_move(&span, box.x1, box.y1);
@@ -3720,8 +3779,22 @@ static bool run_outside(const shapes_run_t *table, const shape_st_t *record, uin
     return span.x1 - margin > area->x2 || span.x2 + margin < area->x1 || span.y1 - margin > area->y2 || span.y2 + margin < area->y1;
 }
 
+/* Instance `instance` of `table`'s run (over `record`) placed into `placed` for frame_run(), unless it paints nothing in
+ * `cull`'s area; a box's or a text's at its box from where the table keeps it (`at`, run_kept_at()). NULL: noted empty. */
+/* @cost O(pts) per instance; pts <= RUN_PIXEL_POINTS */
+static shape_t *frame_place(shapes_t *group, ctx_t *context, uint16_t shape, const shapes_run_t *table, const shape_st_t *record,
+                            const frame_cull_t *cull, uint32_t instance, uint32_t at, shape_t *placed, shape_t *view, shape_ld_t *line)
+{
+    lv_area_t box;
+    bool boxed = record->flags & ST_BOX;
+    if (boxed) box = run_box_kept(table, record, instance, at);
+    if (cull->on && (boxed ? box_outside(box, record, cull) : run_outside(table, record, instance, cull))) return NULL;
+    return run_place_at(table, record, placed, instance, boxed ? &box : NULL) ? placed : run_instance(context, group, shape, instance, view, line);
+}
+
 /* Every instance of `run`, the template at `shape`, noted in `frame` from place *place and pixel *pixels on, those
- * painting nothing in the frame's cut noted empty; false where one leaves int16. */
+ * painting nothing in the frame's cut noted empty, and the span from the first that paints to past the last; a box's or a
+ * text's place `at` its rank where its table keeps it (run_kept_at(), counted along); false where one leaves int16. */
 /* @cost O(instances x (pts + instr)) per refresh; instances <= 1024, pts <= 16; bounded: placing one loops its <= 16 points */
 static bool frame_run(shapes_t *group, struct shapes_frame *frame, ctx_t *context, const lv_area_t *content, uint16_t shape,
                       const shapes_rep_t *run, uint16_t *place, uint16_t *pixels)
@@ -3729,20 +3802,31 @@ static bool frame_run(shapes_t *group, struct shapes_frame *frame, ctx_t *contex
     frame->slot[RUN_SLOT(run->run)] = *place;
     shape_t view;
     shape_ld_t line;
-    shape_t *placed = shape_load(group, shape, &view, &line);
+    shape_t *template = shape_load(group, shape, &view, &line);
     const shape_st_t *record = &group->st[group->ord[shape]];
     const shapes_run_t *table = run_table(group, run);
     const uint32_t *hide = (table->varies & (RV_HIDE | RV_LOOSE)) == RV_HIDE ? run_part(table, PART_HIDE) : NULL;
+    uint32_t count = run_instances(run), next = 1;   /* the rank of the next shown instance past the first */
+    bool ranked = (record->flags & ST_BOX) && run_kept(table, count) < count;
     frame_cull_t cull;
     frame_cull_open(&cull, table, record, &frame->cut, content);
-    for (uint32_t instance = 0, count = run_instances(run); instance < count; instance++) {
-        if ((hide && run_bit(hide, instance)) || (cull.on && run_outside(table, record, instance, &cull))) {
-            frame->place[(*place)++] = (frame_place_t) { { 0, 0, -1, -1 }, { 0, 0, -1, -1 }, *pixels };   /* not placed */
+    uint16_t *span = &frame->span[2u * RUN_SLOT(run->run)];
+    span[0] = span[1] = 0;
+    for (uint32_t instance = 0; instance < count; instance++) {
+        bool hidden = hide && run_bit(hide, instance);
+        uint32_t at = ranked && instance && !hidden ? next++ : instance;
+        shape_t *placed = hidden ? NULL : frame_place(group, context, shape, table, record, &cull, instance, at, template, &view, &line);
+        frame_place_t *noted = &frame->place[(*place)++];
+        if (!placed) {
+            *noted = (frame_place_t) { { 0, 0, -1, -1 }, { 0, 0, -1, -1 }, *pixels };   /* not placed */
             continue;
         }
-        if (!run_place(group, run, record, placed, instance))
-            placed = run_instance(context, group, shape, instance, &view, &line);
-        if (!frame_note(frame, &frame->place[(*place)++], placed, pixels)) return false;
+        template = placed;
+        if (!frame_note(frame, noted, placed, pixels)) return false;
+        if (record->flags & ST_BOX) noted->at = (uint16_t) at;   /* a box keeps no pixels: run_text_one() reads its text there */
+        if (noted->drawn.x2 < noted->drawn.x1) continue;
+        if (span[1] == 0) span[0] = (uint16_t) instance;
+        span[1] = (uint16_t) (instance + 1u);
     }
     return true;
 }
@@ -3782,6 +3866,7 @@ static void shapes_frame(shapes_t *group, const lv_area_t *content, const lv_are
     if (!frame) return;
     frame->place = (frame_place_t *) ((char *) frame + sizeof *frame + words * sizeof(int16_t));
     frame->slot = (uint16_t *) (frame->place + places);
+    frame->span = frame->slot + group->run_count;
     frame->cut = cut;
     ctx_t context;
     shapes_ctx(group, shapes_state(group), &context);
@@ -4227,11 +4312,19 @@ static __attribute__((noinline)) void run_text_loose(shapes_t *group, uint16_t s
     shape_text_draw(group, one, text, false, layer, content);   /* a stack's text: copied */
 }
 
+/* The instances of `run` a band walks: the frame's span of those that paint this refresh (frame_run()), all without a
+ * frame. */
+static inline void run_span(const struct shapes_frame *frame, const shapes_rep_t *run, uint32_t *from, uint32_t *to)
+{
+    *from = frame ? frame->span[2u * RUN_SLOT(run->run)] : 0u;
+    *to = frame ? frame->span[2u * RUN_SLOT(run->run) + 1u] : run_instances(run);
+}
+
 /* Text instance `instance` of run `shape`, placed at `placed`, drawn at the box its table holds, over its record's font and
- * colour. */
+ * colour; its text where the table keeps it, `at` (run_kept_at()). */
 /* @cost O(rows x w + bytes) per instance; bounded: held_draw() fills a held outline once */
 static void run_text_one(shapes_t *group, uint16_t shape, const shapes_run_t *table, uint32_t count, uint32_t instance,
-                         const shape_t *placed, lv_layer_t *layer, const lv_area_t *content, held_fill_t *held)
+                         uint32_t at, const shape_t *placed, lv_layer_t *layer, const lv_area_t *content, held_fill_t *held)
 {
     held_draw(held, layer);   /* what lies under it first */
     shape_st_t one = group->st[group->ord[shape]];
@@ -4244,53 +4337,75 @@ static void run_text_one(shapes_t *group, uint16_t shape, const shapes_run_t *ta
     one.x2 = to_i16(placed->box.x2);
     one.y2 = to_i16(placed->box.y2);
     one.flags &= (uint8_t) ~ST_HIDDEN;
-    shape_text_draw(group, &one, run_text_at(table, count, instance), true, layer, content);
+    shape_text_draw(group, &one, run_text_kept(table, count, at), true, layer, content);
 }
 
+/* Instance `instance` of run `run`, the template at `shape`, drawn if it paints inside the layer's clip: as the refresh's
+ * frame placed it (`places`, its run's) or placed here; a text run's (`texts` its table) at the box its table holds. */
+/* @cost O(pts x rows x w + bytes) per instance; as shape_drawn and run_text_one */
+LUMIV_INLINE void run_draw_one(shapes_t *group, uint16_t shape, const shapes_rep_t *run, const shapes_run_t *texts,
+                            const struct shapes_frame *frame, const frame_place_t *places, uint32_t count, uint32_t instance,
+                            lv_layer_t *layer, const lv_area_t *content, held_fill_t *held)
+{
+    shape_t view;
+    shape_ld_t line;
+    shape_t *placed = run_in(group, frame, places, shape, instance, &view, &line, content, &layer->_clip_area);
+    if (placed && texts) run_text_one(group, shape, texts, count, instance, places ? places[instance].at : run_kept_at(texts, instance), placed, layer, content, held);
+    else if (placed) shape_drawn(group, shape, run, instance, placed, layer, content, held);
+}
+
+/* A run's places in `frame` (NULL without one). */
+static inline const frame_place_t *frame_places(const struct shapes_frame *frame, const shapes_rep_t *run)
+{
+    return frame ? &frame->place[frame->slot[RUN_SLOT(run->run)]] : NULL;
+}
+
+/* Whether `place`, in a frame cut to this refresh's areas (frame_wanted()), paints nothing. */
+static inline bool frame_empty(const frame_place_t *place) { return place->drawn.x2 < place->drawn.x1; }
+
 /* The `parts` runs of the template `shape` starts that paint inside the layer's clip, instance-major as their expansion
- * draws them: each instance's parts in turn, a text at its table's box, a shape from the refresh's frame or placed here. */
+ * draws them: each instance's parts in turn, over the frame's spans; in a cut frame an empty place skipped unread. */
 /* @cost O(instances x parts x pts x rows x w) per band; instances <= 255, parts <= RUN_PARTS_MAX */
 static __attribute__((noinline)) void run_parts_draw(shapes_t *group, uint16_t shape, uint16_t parts, lv_layer_t *layer,
                                                      const lv_area_t *content, held_fill_t *held)
 {
     const struct shapes_frame *frame = group_frame(group);
     const shapes_rep_t *run[RUN_PARTS_MAX];
+    const shapes_run_t *texts[RUN_PARTS_MAX];
     const frame_place_t *places[RUN_PARTS_MAX];
+    uint32_t from = UINT32_MAX, to = 0, count = run_instances(record_run(group, &group->st[group->ord[shape]]));
     for (uint16_t part = 0; part < parts; part++) {
         run[part] = record_run(group, &group->st[group->ord[shape + part]]);
-        places[part] = frame ? &frame->place[frame->slot[RUN_SLOT(run[part]->run)]] : NULL;
+        texts[part] = st_text(&group->st[group->ord[shape + part]]) ? run_table(group, run[part]) : NULL;
+        places[part] = frame_places(frame, run[part]);
+        uint32_t first, past;
+        run_span(frame, run[part], &first, &past);
+        if (first < past) from = LV_MIN(from, first), to = LV_MAX(to, past);
     }
-    bool cut = frame && frame->cut.x1 <= frame->cut.x2;   /* most places empty: each skipped before placing */
-    for (uint32_t instance = 0, count = run_instances(run[0]); instance < count; instance++)
-        for (uint16_t part = 0; part < parts; part++) {
-            if (cut && places[part][instance].drawn.x2 < places[part][instance].drawn.x1) continue;   /* paints nothing this refresh */
-            shape_t view;
-            shape_ld_t line;
-            shape_t *placed = run_in(group, frame, places[part], shape + part, instance, &view, &line, content, &layer->_clip_area);
-            if (placed && st_text(&group->st[group->ord[shape + part]]))
-                run_text_one(group, shape + part, run_table(group, run[part]), count, instance, placed, layer, content, held);
-            else if (placed) shape_drawn(group, shape + part, run[part], instance, placed, layer, content, held);
-        }
+    bool cut = frame && frame->cut.x1 <= frame->cut.x2;
+    for (uint32_t instance = from; instance < to; instance++)
+        for (uint16_t part = 0; part < parts; part++)
+            if (!cut || !frame_empty(&places[part][instance]))
+                run_draw_one(group, shape + part, run[part], texts[part], frame, places[part], count, instance, layer, content, held);
 }
 
-/* Run `shape`'s instances that paint inside the layer's clip, from the refresh's frame or, without one, placed here; a
- * text run's each at the box its table holds, over its record's font and colour. */
+/* Run `shape`'s instances that paint inside the layer's clip, over the frame's span: every one of a whole frame, the
+ * places a cut frame keeps (the rest skipped unread), all without a frame. */
 /* @cost O(instances x (pts x rows x w + bytes)) per band; instances <= 255 */
 static __attribute__((noinline)) void shape_run_draw(shapes_t *group, uint16_t shape, const shapes_rep_t *run, lv_layer_t *layer,
                                                      const lv_area_t *content, held_fill_t *held)
 {
     const struct shapes_frame *frame = group_frame(group);
-    const frame_place_t *places = frame ? &frame->place[frame->slot[RUN_SLOT(run->run)]] : NULL;
     const shapes_run_t *texts = st_text(&group->st[group->ord[shape]]) ? run_table(group, run) : NULL;   /* a text run's table */
-    bool cut = frame && frame->cut.x1 <= frame->cut.x2;   /* most places empty: each skipped before placing */
-    for (uint32_t instance = 0, count = run_instances(run); instance < count; instance++) {
-        if (cut && places[instance].drawn.x2 < places[instance].drawn.x1) continue;   /* paints nothing this refresh */
-        shape_t view;
-        shape_ld_t line;
-        shape_t *placed = run_in(group, frame, places, shape, instance, &view, &line, content, &layer->_clip_area);
-        if (placed && texts) run_text_one(group, shape, texts, count, instance, placed, layer, content, held);
-        else if (placed) shape_drawn(group, shape, run, instance, placed, layer, content, held);
+    const frame_place_t *places = frame_places(frame, run);
+    uint32_t from, to, count = run_instances(run);
+    run_span(frame, run, &from, &to);
+    if (frame && frame->cut.x1 <= frame->cut.x2) {
+        for (uint32_t instance = from; instance < to; instance++)
+            if (!frame_empty(&places[instance])) run_draw_one(group, shape, run, texts, frame, places, count, instance, layer, content, held);
+        return;
     }
+    for (uint32_t instance = from; instance < to; instance++) run_draw_one(group, shape, run, texts, frame, places, count, instance, layer, content, held);
 }
 
 /* @cost O(shapes x pts x rows x w) per draw; shapes <= 1024, the rest as shape_draw; bounded: a run's instances count among the 1024 */
