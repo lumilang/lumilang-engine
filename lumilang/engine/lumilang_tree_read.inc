@@ -13,14 +13,17 @@
 static bool tree_text(ctx_t *c, tree_node_t *r, lumiv_t node, lv_point_t *was)
 {
     lumiv_t txt = P(c, node, LUMIK_TEXT);
-    if (!lumiv_ok(txt)) return false;
-    lumiv_t sv = lumiv_is_obj(txt) ? bound(c, txt) : txt;
-    bool reads = false;
+    if (!lumiv_ok(txt) && r->kind != TK_LABEL) return false;   /* a label with none is an empty one, a line high */
     char tb[LUMILANG_TEXT_MAX];
-    const char *shown = node_text(c, r->kind == TK_LABEL ? LUMIVV_LABEL : LUMIVV_BUTTON, sv, txt, tb, sizeof tb, &reads);
-    if (reads || state_binding(txt)) { r->flags |= TF_DYN; r->bound |= TREE_READS_TEXT; }
+    const char *shown = NULL;
+    if (lumiv_ok(txt)) {
+        lumiv_t sv = lumiv_is_obj(txt) ? bound(c, txt) : txt;
+        bool reads = false;
+        shown = node_text(c, r->kind == TK_LABEL ? LUMIVV_LABEL : LUMIVV_BUTTON, sv, txt, tb, sizeof tb, &reads);
+        if (reads || state_binding(txt)) { r->flags |= TF_DYN; r->bound |= TREE_READS_TEXT; }
+    }
     if (!shown) shown = "";
-    if (tlook_swap_text(c, r, txt, shown)) return false;   /* looks: a picked text fades through to it */
+    if (lumiv_ok(txt) && tlook_swap_text(c, r, txt, shown)) return false;   /* looks: a picked text fades through to it */
     if (r->text && !strcmp(r->text, shown)) return false;
     if (was) *was = tree_text_size(r);
     size_t len = strlen(shown);

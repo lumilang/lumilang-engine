@@ -305,16 +305,16 @@ static bool tree_share_widens(uint16_t from)
 }
 
 /* A record the objects first lay out at no width and so first take higher than it ends: a label of several lines in a
- * box that is not its text's, a wrapping row with no length stated. */
+ * box that is not its text's. A wrapping row is laid out again once its width is known, at `fill` as when it hugs. */
 static bool tree_high_at_first(const tree_node_t *r)
 {
-    if (r->kind == TK_LABEL) return tree_text_lines(r) != 1 && tree_wraps_at_box(r);
-    return r->kind == TK_ROW && (r->flags & TF_WRAP) && r->w_spec < 0;
+    return r->kind == TK_LABEL && tree_text_lines(r) != 1 && tree_wraps_at_box(r);
 }
 
 /* Such a record inside a floored stretch down a row: the stretch is as high as the row and the row as its stretch, so
- * the objects keep the height of the first layout (lv_obj_refr_size leaves a size that did not change). Records lay
- * out from the widths as they are, so a document with one is refused. */
+ * the objects keep the label as the first layout left it, a word wide and as high as its words (lv_obj_refr_size
+ * leaves a size that did not change). Records lay it out at its width, as `fill` says: a document with one is refused
+ * by name and the narrow label not copied (oddity label-first-layout). */
 /* @cost O(nodes x depth x depth) per build; nodes = the entered tree's records from `from`, each ancestor asked as tree_floored */
 static bool tree_first_height_stays(uint16_t from)
 {
@@ -362,12 +362,15 @@ static uint8_t tree_layout_keeps(uint16_t from)
                       | (tree_first_height_stays(from) ? TREE_KEEPS_LINES : 0));
 }
 
-/* Why a layout is not the records' to lay out, by the reason's name, the first of `keeps`; NULL: the records lay it out. */
-static const char *tree_layout_kept(uint8_t keeps)
+/* Why a layout is not the records' to lay out, by the reason's name and its kind (`*what`), the first of `keeps`; NULL:
+ * the records lay it out. */
+static const char *tree_layout_kept(uint8_t keeps, const char **what)
 {
+    *what = "doc";
     if (keeps & TREE_KEEPS_SHARE) return "share-in-stretch";
     if (keeps & TREE_KEEPS_ROWS) return "rows-in-hug";
-    return keeps & TREE_KEEPS_LINES ? "lines-in-stretch" : NULL;
+    *what = "oddity";
+    return keeps & TREE_KEEPS_LINES ? "label-first-layout" : NULL;
 }
 
 /* FR tracks of one weight, lv_grid's calc_cols() and calc_rows(): what the gaps leave of `room`, each track in turn
