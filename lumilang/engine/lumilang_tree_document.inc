@@ -18,6 +18,102 @@ static void tree_free(void)
     }
 }
 
+/* layers: whether the tree holds `layer` as records: not hidden now, with an id and a root, and room among the
+ * LUMILANG_MAX_LAYERS (`count`: how many are up before it). `said`: at the build, where a layer left out for want of an id,
+ * a root or room is named and counted. */
+/* @cost O(texts + instr) per layer; as truthy */
+static bool tree_layer_up(ctx_t *c, lumiv_t layer, int count, bool said)
+{
+    lumiv_t hidden = lumiv_get(layer, LUMIK_HIDDEN), id = lumiv_get(layer, LUMIK_ID);
+    scope_read_in(c, layer.s);
+    if (lumiv_ok(hidden) && (lumiv_is_true(hidden) || truthy(c, hidden))) return false;
+    bool whole = lumiv_is_obj(lumiv_get(layer, LUMIK_ROOT)) && lumiv_is_str(id);
+    if (whole && count < LUMILANG_MAX_LAYERS) return true;
+    if (!said) return false;
+    char name[32] = "";
+    if (whole) lumiv_text(id, name, sizeof name);
+    if (whole) LUMILOG(W, 223, "layer '%s' not built; %d is the bound", name, LUMILANG_MAX_LAYERS);
+    else LUMILOG(W, 222, "a layer needs an id and a root");
+    c->rep->ignored_props++;
+    return false;
+}
+
+/* layers: one of a layer's own two records, a box `w` by `h` (TS_* or px) that takes the press on it and reads its
+ * layer's node for its name alone. -1: tree_record_add()'s. */
+/* @cost O(reasons x len) per record; as tree_record_add */
+static int tree_layer_part(lumiv_t layer, uint16_t parent, int16_t w, int16_t h)
+{
+    int at = tree_record_add(layer, parent, TK_BOX);
+    if (at < 0) return -1;
+    tree_node_t *r = &s_tree.n[at];
+    r->flags = TF_TAP;
+    r->w_spec = w;
+    r->h_spec = h;
+    r->max_w = r->max_h = INT16_MAX;
+    r->align = 0xFF;
+    r->color = s_tree.color;
+    return at;
+}
+
+/* layers: the layers that are up as records beside the root, in the document's order (SPEC.md section 11): a scrim over
+ * the panel less the bar, `bg` at 60 %, which takes every press its sheet does not; its sheet, which paints nothing and
+ * takes a press on its padding (the panel's width at an edge, the panel for `fill`, else 80 % wide; as high as its
+ * content); the layer's root under that. False: a record refused the build. */
+/* @cost O(layers x count x nodes x classes x items x keys) per build; layers <= LUMILANG_MAX_LAYERS, as tree_add_child */
+static bool tree_layers_add(ctx_t *c)
+{
+    int16_t width = (int16_t) lv_display_get_horizontal_resolution(NULL), height = (int16_t) (lv_display_get_vertical_resolution(NULL) - s_bar_inset);
+    uint16_t beside = 0;
+    int count = 0;
+    LUMIV_FOREACH(layer, lumiv_get(lumiv_of(c->doc, luminode_root(c->doc)), LUMIK_LAYERS)) {
+        if (!tree_layer_up(c, layer, count, true)) continue;
+        lumiv_t word = lumiv_get(layer, LUMIK_ANCHOR);
+        int anchor = lumiv_is_str(word) ? lumiv_vocab(word) : (int) LUMIVV_CENTER;
+        bool edge = anchor == LUMIVV_TOP || anchor == LUMIVV_BOTTOM || anchor == LUMIVV_FILL;
+        int scrim = tree_layer_part(layer, TREE_NONE, width, height);
+        int sheet = scrim < 0 ? -1 : tree_layer_part(layer, (uint16_t) scrim, (int16_t) (TS_PCT - (edge ? 100 : 80)), (int16_t) (anchor == LUMIVV_FILL ? TS_PCT - 100 : TS_HUG));
+        if (sheet < 0) return false;
+        tree_node_t *over = &s_tree.n[scrim];
+        over->w = width;
+        over->h = height;
+        over->bg = token_by_id(LUMIVV_BG);
+        over->bg_opa = LV_OPA_60;
+        over->first = (uint16_t) sheet;
+        s_tree.n[sheet].max_h = height;
+        s_tree.n[sheet].justify = (uint8_t) (anchor == LUMIVV_BOTTOM ? LV_FLEX_ALIGN_END : edge ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_CENTER);   /* its anchor, for tree_layers_layout() */
+        s_tree.n[beside].next = (uint16_t) scrim;
+        beside = (uint16_t) scrim;
+        bool asked;
+        if (!tree_scrim_verb(c, layer, &asked) && asked) {
+            char name[32];
+            lumiv_text(lumiv_get(layer, LUMIK_ID), name, sizeof name);
+            LUMILOG(W, 224, "layer '%s': dismiss tap-outside with no on.dismiss verb", name);
+            c->rep->ignored_props++;
+        }
+        uint16_t last = TREE_NONE;
+        if (!tree_add_child(c, lumiv_get(layer, LUMIK_ROOT), (uint16_t) sheet, TK_BOX, &last)) return false;
+        count++;
+    }
+    c->rep->layers += count;
+    return true;
+}
+
+/* layers: whether the layers that are up are no longer the ones the tree holds. Showing or dismissing a layer is a
+ * state change only a build takes (SPEC.md section 11: a layer is shown and dismissed by the state). */
+/* @cost O(layers x (texts + instr)) per patch; as tree_layer_up */
+static bool tree_layers_moved(ctx_t *c)
+{
+    uint16_t scrim = s_tree.n[0].next;
+    int count = 0;
+    LUMIV_FOREACH(layer, lumiv_get(lumiv_of(c->doc, luminode_root(c->doc)), LUMIK_LAYERS)) {
+        if (!tree_layer_up(c, layer, count, false)) continue;
+        if (scrim == TREE_NONE || s_tree.n[scrim].node != layer.h) return true;
+        scrim = s_tree.n[scrim].next;
+        count++;
+    }
+    return scrim != TREE_NONE;
+}
+
 /* A tree of its own on `parent`, the only lv_obj: NULL when a limit refused the build, its reason filed. */
 /* @cost O(nodes x classes x items x keys + looks x entries x tracks x entries x sets) per build; as tree_add, tree_layout_all and tree_settle; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
@@ -31,7 +127,8 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
     uint16_t scope = c->fs, read = 0;
     s_tree_keeps = 0;
     s_tree_tried.record = 0;
-    bool built = tree_open(parent) && tree_add(c, root, TREE_NONE, -1) >= 0;
+    uint32_t layers = c->rep->layers;
+    bool built = tree_open(parent) && tree_add(c, root, TREE_NONE, -1) >= 0 && tree_layers_add(c);
     if (!built && !s_tree_cover.count) tree_refused("unnamed");   /* a build that turns back is counted by a name, whatever turned it */
     const char *kept = built ? tree_layout_kept(s_tree_keeps | tree_layout_keeps(0)) : NULL;   /* layout: sizes the objects' own passes leave, in what is read and in what the trials read */
     for (uint16_t at = 0; built && at < s_tree.count; at++) read += tree_built(&s_tree.n[at]) && !(s_tree.n[at].press_kind & TREE_PLACEHOLDER);   /* kinds: a placeholder is no node built, as build_placeholder() counts none */
@@ -46,7 +143,7 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
         tree_leave(was);
         return NULL;
     }
-    c->rep->nodes += read;   /* a record not read yet is no node built, as a hidden node's object is none */
+    c->rep->nodes += read - 2u * (c->rep->layers - layers);   /* a record not read yet is no node built, as a hidden node's object is none; layers: nor is a layer's scrim or sheet */
     tree_layout_all();
     tree_settle(c);
     c->fs = scope;
@@ -323,7 +420,7 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
     }
     r = &s_tree.n[at];
     if (r->bound) moved |= tree_bound_patch(c, r, node, relayout);   /* values: the bound keys read again */
-    if (r->kind == TK_LABEL || r->kind == TK_BUTTON) moved |= tree_patch_text(c, r, node, relayout);
+    if (r->kind == TK_LABEL || tree_captioned(r->kind)) moved |= tree_patch_text(c, r, node, relayout);
     if (r->kind == TK_SLIDER && tree_value(c, r, node))
         tree_invalidate(r, LUMILANG_PX(lv_dpx(6)) + r->h);
     tree_kind_patch(c, at, node, state, !held);   /* kinds: a group's bindings, a bar's or a slider's value */
@@ -356,6 +453,7 @@ static void tree_patch_one(lumiv_t state)
         else if (!tree_patch_unbuilt(c, at, node, now, &relayout)) s_bound_refused = true;
         repeat_scope_swap(c, &frame);
     }
+    if (tree_layers_moved(c)) s_bound_refused = true;   /* layers: one came or went: only a build shows or dismisses it */
     tlook_test_arm();   /* looks: the host's test hook, once the first build has its states */
     tlook_states(now);
     tree_looks_snap(looks);   /* what a first show added is new to the glass */
@@ -386,6 +484,24 @@ static void tree_turns_eased(uint16_t binding)
         }
         tree_leave(was);
     }
+}
+
+/* layers: Back on a layer (UI-111): the topmost one up goes as a tap on its scrim would, its `on.dismiss` reported, where
+ * its `dismiss` is `tap-outside`; false for any other, whose way out is the document's, and with none up. */
+/* @cost O(trees x (layers + keys + locals + fp x names)) per back; as tree_modal and tree_scrim_tap over the trees alive */
+static bool tree_layers_back(void)
+{
+    bool went = false;
+    for (tree_t *tree = s_tree_list, *next; tree && !went; tree = next) {
+        next = tree->next;
+        if (!tree_live(tree)) continue;
+        tree_t *was = tree_enter(tree);
+        ctx_t context = tree_ctx();
+        uint16_t modal = tree_modal();
+        went = modal && tree_scrim_tap(&context, &s_tree.n[modal]);
+        tree_leave(was);
+    }
+    return went;
 }
 
 /* A state change: every tree of the held document patched in its turn. False: a record met a value only a build can

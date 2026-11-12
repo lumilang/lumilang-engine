@@ -25,15 +25,18 @@ static bool tree_action_look(int key)
 /* @cost O(looks) per key; as tree_action_look */
 static bool tree_action_tapped(int key) { return key == LUMIK_NAV || tree_action_look(key); }
 
+/* A verb the drag gesture reports itself (lumilang_drag.inc's drag_verb()): while it moves, at its end, taken away, past its threshold. */
+static bool tree_action_dragged(int verb) { return verb == LUMIK_DRAG || verb == LUMIK_DRAG_END || verb == LUMIK_DRAG_CANCEL || verb == LUMIK_THRESHOLD; }
+
 /* What the records do with one action under `on.<verb>`: -1 all of it; else the first key they do not, 0 for a form
  * that is no action. A string is an emit (action_verb()). A tap or a hold writes its `set` and reports its `emit` or
- * `nav`, and plays the one-shot motion its other keys state (tlook_trigger()); a drag's `drag-end` reports its `emit` and
- * its `threshold` sets and reports, both inside lumilang_drag.inc, which a record's drag runs as the objects' does
- * (lumilang_tree_input_drag.inc). */
+ * `nav`, and plays the one-shot motion its other keys state (tlook_trigger()); a drag's `drag`, `drag-end` and `drag-cancel`
+ * report their `emit` and its `threshold` sets and reports, all inside lumilang_drag.inc, which a record's drag runs as the
+ * objects' does (lumilang_tree_input_drag.inc). */
 /* @cost O(keys x looks) per action; keys <= 16, as tree_action_look */
 static int tree_action_miss(int verb, lumiv_t action)
 {
-    bool tapped = verb == LUMIK_TAP || verb == LUMIK_HOLD, dragged = verb == LUMIK_DRAG_END || verb == LUMIK_THRESHOLD;
+    bool tapped = verb == LUMIK_TAP || verb == LUMIK_HOLD, dragged = tree_action_dragged(verb);
     if (!tapped && !dragged) return 0;
     action = lumiv_val(action);   /* a param's value, as lumiv_get() hands it to the press */
     if (!lumiv_ok(action) || lumiv_is_str(action)) return -1;
@@ -41,7 +44,7 @@ static int tree_action_miss(int verb, lumiv_t action)
     LUMIV_FOREACH(member, action) {
         int key = lumiv_key(member);
         if (key == LUMIK_NONE || key == LUMIK_UNKNOWN || key == LUMIK_EMIT) continue;
-        if (key == LUMIK_SET && verb != LUMIK_DRAG_END) continue;
+        if (key == LUMIK_SET) continue;   /* a tap's, a hold's and a threshold's is written; under a drag's own verbs neither build reads it (drag_verb()) */
         if (tapped && tree_action_tapped(key)) continue;
         return key;
     }
@@ -89,7 +92,9 @@ static const char *tree_node_id(ctx_t *context, const tree_node_t *record, char 
 {
     scope_read_in(context, record->scope);
     const char *given = node_id_of(context, lumiv_at_scope(context->doc, record->node, record->scope));
-    strlcpy(out, given ? given : "", capacity);
+    const char *part = tree_scrim(record) ? ".scrim" : tree_sheet(record) ? ".sheet" : NULL;   /* layers: named after their layer, as a report and a test's finger name them */
+    strlcpy(out, given ? given : "", part ? LV_MIN(capacity, LUMILANG_LAYER_ID_KEEP + 1u) : capacity);
+    if (part) strlcat(out, part, capacity);
     return out;
 }
 
@@ -105,7 +110,8 @@ static const char *tree_verb_text(ctx_t *context, lumiv_t action, char *out, siz
 
 /* A tap or a hold on record `r` (`verb` LUMIK_TAP or LUMIK_HOLD), as the objects answer it: its `set` written (on_set()), then
  * its verb reported (on_tap()): each key the `set` wrote, from that key, else the verb from the record's id, a node
- * with `checked` asking for the flipped state. A toggle turns and reports its `change` with no value. The one-shot looks of that trigger play. Read in the record's scope and
+ * with `checked` asking for the flipped state. A toggle turns and reports its `change` with no value, a slider its
+ * reading. The one-shot looks of that trigger play. Read in the record's scope and
  * `repeat` instance, as the object path's build reads them; the `set`'s patch may move the records. */
 /* @cost O(keys + locals + fp x names + groups x shapes x ptx x instr + depth x sheets + frames) per call; as set_write, set_reported, lumiev_report and tree_frame_enter */
 static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
@@ -130,10 +136,35 @@ static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
         char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
         double want = !(record->state & TST_CHECKED);
         bool asks = verb == LUMIK_TAP && lumiv_ok(P(context, node, LUMIK_CHECKED));
-        lumiev_report(NULL, name, tree_node_id(context, record, id, sizeof id), asks ? &want : NULL);
+        const tree_reading_t *reading = verb == LUMIK_CHANGE ? tree_reading_of(at) : NULL;   /* controls: a slider's change reports the whole number nearest its reading (on_change()) */
+        if (reading) want = bound_whole(reading->value, reading->shift);
+        lumiev_report(NULL, name, tree_node_id(context, record, id, sizeof id), asks || reading ? &want : NULL);
     }
     repeat_scope_swap(context, &frame);
     if (verb != LUMIK_CHANGE) tlook_trigger(record, verb == LUMIK_TAP ? LC_TAP : LC_HOLD);   /* looks: the one-shots of that trigger play */
+}
+
+/* layers: the verb a tap on a layer's scrim reports: its `on.dismiss`'s where its `dismiss` is `tap-outside`; NULL where
+ * the layer has another way out, or states no verb. *asked: its `dismiss` is `tap-outside`. */
+/* @cost O(keys + bytes) per call; as action_verb */
+static const char *tree_scrim_verb(ctx_t *context, lumiv_t layer, bool *asked)
+{
+    lumiv_t dismiss = lumiv_get(layer, LUMIK_DISMISS);
+    *asked = lumiv_is_str(dismiss) && lumiv_vocab(dismiss) == LUMIVV_TAP_OUTSIDE;
+    return *asked ? action_verb(context, NULL, lumiv_get(lumiv_get(layer, LUMIK_ON), LUMIK_DISMISS)) : NULL;
+}
+
+/* layers: a tap on a layer's scrim, or Back while it is the topmost (UI-111): the layer's `on.dismiss` verb reported from
+ * "<id>.scrim". Nothing is written here: the state hides the layer (SPEC.md section 11: a tap on the scrim emits
+ * `on.dismiss`). False: the layer has another way out and the scrim only takes the press. */
+/* @cost O(keys + bytes + depth x sheets) per call; as action_verb and lumiev_report */
+static bool tree_scrim_tap(ctx_t *context, const tree_node_t *scrim)
+{
+    bool asked;
+    const char *verb = tree_scrim_verb(context, lumiv_at_scope(s_doc_owned, scrim->node, scrim->scope), &asked);
+    char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
+    if (verb) lumiev_report(NULL, verb, tree_node_id(context, scrim, id, sizeof id), NULL);
+    return verb != NULL;
 }
 
 #endif

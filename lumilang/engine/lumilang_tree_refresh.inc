@@ -107,10 +107,11 @@ static void tree_inv(const lv_area_t *a)
     else lv_inv_area(NULL, a);
 }
 
-/* How far a slider's knob stands past its box beside the grow of its press look: its padding and half its thickness. */
+/* How far a slider's knob stands past its box beside the grow of its press look: its padding and half its thickness,
+ * and the 2 px its object reserves beyond them (slider_event()): at the low end the knob sits a pixel before the track. */
 static int32_t tree_knob_draw_reach(const tree_node_t *r)
 {
-    return r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) / 2 : 0;
+    return r->kind == TK_SLIDER ? LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h) / 2 + 2 : 0;
 }
 
 /* @cost O(tracks) per call; tracks <= TLP__N */
@@ -288,7 +289,7 @@ static void tree_refr_band(lv_display_t *d, ctx_t *c, const lv_area_t *band, int
     lv_area_t screen;
     lv_obj_get_coords(s_tree.root, &screen);
     if (ground.bg_opa > LV_OPA_MIN) lv_draw_rect(layer, &ground, &screen);
-    tree_draw(layer, c, 0, band, (tree_recolor_t) { lv_color_black(), 0 });
+    tree_draw_all(layer, c, band);
     if (tree_layer_draws(d->top_layer)) lv_obj_refr(layer, d->top_layer);
     if (tree_layer_draws(d->sys_layer)) lv_obj_refr(layer, d->sys_layer);
     layer->all_tasks_added = true;
