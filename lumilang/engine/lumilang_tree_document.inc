@@ -116,17 +116,6 @@ static bool tree_layers_moved(ctx_t *c)
 
 /* ------------------------------------------------------------------------------------------- a list's window -- */
 
-/* Whether record `at` is a slot of a list realised as it scrolls that lies past its window: hidden whatever it reads. */
-/* @cost O(slots + LUMILANG_VIRT_MAX) per call; slots <= virt_window(LUMILANG_EACH_MARGIN_MAX), a list's rows */
-static bool tree_virt_parked(uint16_t at)
-{
-    uint16_t list = s_tree.n[at].parent;
-    const tree_virt_t *v = list != TREE_NONE ? tree_virt_of(list) : NULL;
-    int slot = 0;
-    for (uint16_t row = v ? s_tree.n[list].first : at; row != at; row = s_tree.n[row].next) slot++;
-    return v && slot >= v->pub.real_n;
-}
-
 /* List record `list`'s view and window where it is scrolled to, as virt_resync() works them out from its measured
  * lines (tree_virt_state()), line by line or a page at a time, into its `pub`. False: none is measured. */
 /* @cost O(1) per call; bounded: the view's arithmetic, virt_view_lines() or virt_view_pages() and virt_clamp() */
