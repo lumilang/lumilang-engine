@@ -915,8 +915,29 @@ static const tree_virt_t *tree_virt_measured(const tree_node_t *r)
     return v && v->pitch ? v : NULL;
 }
 
-/* virt_extent()'s line by line: the last item's line start and one row. */
-static int32_t tree_virt_length(const tree_virt_t *v) { return v->pub.items > 0 ? (v->pub.items - 1) * v->pitch + v->row : 0; }
+/* List `v` on record `r` as virt_measure() leaves the objects' state: lines of `ipl` items `pitch` apart, the view's
+ * extent along the scroll, the scroll range line by line or a whole number of views when paged (virt_extent()). */
+/* @cost O(1) per call */
+static lumilang_virt_state_t tree_virt_state(const tree_virt_t *v, const tree_node_t *r)
+{
+    bool down = !(r->flags & TF_SCROLL_X);
+    int ipl = LV_MAX(1, v->ipl);
+    lumilang_virt_state_t vt = { .pub = v->pub, .pitch = v->pitch, .items_per_line = ipl, .total_lines = (v->pub.items + ipl - 1) / ipl,
+                              .max = v->slots, .wrap = v->wrap, .underfill_logged = v->logged,
+                              .viewport = LV_MAX(1, (down ? r->h : r->w) - tree_pad_sum(r, !down)) };
+    virt_extent(&vt, v->row);
+    return vt;
+}
+
+/* A list realised as it scrolls: where its window's first line lies (virt_lead()) into `lead`, and its scroll range;
+ * apart from the recursive layout, so the state stays off its frames. */
+/* @cost O(1) per call */
+__attribute__((noinline)) static int32_t tree_virt_place(const tree_virt_t *v, const tree_node_t *r, int32_t *lead)
+{
+    lumilang_virt_state_t vt = tree_virt_state(v, r);
+    *lead = v->pub.real_n ? virt_lead(&vt, v->pub.view_first, v->pub.real_first) : 0;
+    return vt.total_extent;
+}
 
 /* lv_flex's placement: the children broken into tracks (one unless `wrap`), the tracks placed across by `align`
  * (start when unstated, and start on a container hugging across its flow) with the gap between them, each child in its
@@ -939,9 +960,11 @@ static void tree_place_flow(tree_node_t *r, const tree_flow_t *f)
     bool down = tree_scrolls_across(r);
     int32_t shift = r->flags & (TF_SCROLL_X | TF_SCROLL_Y) ? r->scroll : 0;
     const tree_virt_t *v = tree_virt_measured(r);
-    int32_t start0 = (f->row ? f->cx : f->cy) - (down ? 0 : shift) + (v ? v->pub.real_first * v->pitch : 0);
-    int32_t placed = tree_place_tracks(r, f, first, room, start0, track_at - (down ? shift : 0), track_gap, cross);
-    tree_extent_keep(r, f, v ? tree_virt_length(v) : placed);
+    int32_t lead = 0, length = v ? tree_virt_place(v, r, &lead) : 0;   /* lead: the window's first line, down a wrapping list's lines */
+    int32_t start0 = (f->row ? f->cx : f->cy) - (down ? 0 : shift - lead);
+    int32_t placed = tree_place_tracks(r, f, first, room, start0, track_at - (down ? shift - lead : 0), track_gap, cross);
+    if (v) r->extent = (int16_t) length;   /* the whole list's, not its window's reach */
+    else tree_extent_keep(r, f, placed);
 }
 
 /* @cost O(nodes x depth) per layout; nodes = the record's subtree, as tree_place_grid */
