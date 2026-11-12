@@ -212,10 +212,11 @@ static void arc_repaint(lv_obj_t *object, int32_t was_from, int32_t was_to)
 #if LUMILANG_RECORDS
 /* No object: an arc object and an arc record both turn on it. */
 static void arc_track_in(const arc_shape_t *arc, drag_axis_t *axis)
-{
 #else
 static void arc_track(const lumilang_arc_t *ring, drag_axis_t *axis)
+#endif
 {
+#if !LUMILANG_RECORDS
     const arc_shape_t *arc = &ring->arc;
 #endif
     axis->reverse = arc->mode == ARC_REVERSE;
