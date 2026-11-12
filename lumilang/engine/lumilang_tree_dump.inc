@@ -54,6 +54,15 @@ static const char *tree_dump_text(ctx_t *c, const tree_node_t *r, lumiv_t node, 
 /* @cost O(depth) per record; depth <= LUMILANG_MAX_DEPTH */
 static bool tree_dumped(int at) { return tree_shown_up((uint16_t) at); }
 
+/* The record a dump goes on to after `at`: none past the last under the document's root. A layer's records are no rows:
+ * the dump's flat list is the screen's, on either build. */
+/* @cost O(depth) per step; as tree_after */
+static uint16_t tree_dump_after(uint16_t at)
+{
+    at = tree_after(at);
+    return at != TREE_NONE && tree_scrim(&s_tree.n[at]) ? TREE_NONE : at;
+}
+
 /* The rows a dump gives record `at`: one, and for a button with a text the label the objects' button holds. */
 /* @cost O(depth) per record; as tree_dumped */
 static int tree_dump_own(int at) { return !tree_dumped(at) ? 0 : tree_captioned(s_tree.n[at].kind) && s_tree.n[at].text ? 2 : 1; }
@@ -64,7 +73,7 @@ static int tree_dump_own(int at) { return !tree_dumped(at) ? 0 : tree_captioned(
 static int tree_dump_rows(int end)
 {
     int rows = 0;
-    for (uint16_t at = 0; at != TREE_NONE && at != end; at = tree_after(at)) rows += tree_dump_own(at);
+    for (uint16_t at = 0; at != TREE_NONE && at != end; at = tree_dump_after(at)) rows += tree_dump_own(at);
     return rows;
 }
 
@@ -74,7 +83,7 @@ static int tree_dump_rows(int end)
 static int tree_dump_record(int index, bool *label)
 {
     int rows = 0;
-    for (uint16_t at = 0; at != TREE_NONE; rows += tree_dump_own(at), at = tree_after(at))
+    for (uint16_t at = 0; at != TREE_NONE; rows += tree_dump_own(at), at = tree_dump_after(at))
         if (index < rows + tree_dump_own(at)) {
             *label = index > rows;
             return at;
@@ -285,7 +294,7 @@ static int tree_find_record(const char *id, size_t length, tree_t **holder)
         if (!tree_live(tree)) continue;
         tree_t *was = tree_enter(tree);
         ctx_t c = tree_ctx();
-        for (uint16_t at = 0; at != TREE_NONE && found < 0; at = tree_after(at)) {   /* the first of that name as the tree is drawn */
+        for (uint16_t at = 0; at != TREE_NONE && found < 0; at = tree_dump_after(at)) {   /* the first of that name as the tree is drawn; layers: no record of a layer, as no row of the dump names one */
             char composed[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
             repeat_scope_t frame = tree_frame_enter(&c, at);   /* shapes: a repeated record's instance, its id_N, as the dump names it */
             const char *given = tree_dumped(at) ? tree_node_id(&c, &s_tree.n[at], composed, sizeof composed) : NULL;
