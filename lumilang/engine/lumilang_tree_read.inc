@@ -7,8 +7,10 @@
 /* ------------------------------------------------------------------------------------------------- reading a node -- */
 
 /* What a state change may move: a record's text, its paint (a picked class), a slider's value, its states. */
-/* @cost O(program + len + nodes x areas x areas) per read; len <= LUMILANG_TEXT_MAX, as tlook_swap_text */
-static bool tree_text(ctx_t *c, tree_node_t *r, lumiv_t node)
+/* A record's text read; true where it moved. `was`, where given, takes the size the text it had shows at, measured
+ * only when another text replaces it. */
+/* @cost O(program + len + nodes x areas x areas) per read; len <= LUMILANG_TEXT_MAX, as tlook_swap_text and tree_text_size */
+static bool tree_text(ctx_t *c, tree_node_t *r, lumiv_t node, lv_point_t *was)
 {
     lumiv_t txt = P(c, node, LUMIK_TEXT);
     if (!lumiv_ok(txt)) return false;
@@ -20,6 +22,7 @@ static bool tree_text(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (!shown) shown = "";
     if (tlook_swap_text(c, r, txt, shown)) return false;   /* looks: a picked text fades through to it */
     if (r->text && !strcmp(r->text, shown)) return false;
+    if (was) *was = tree_text_size(r);
     size_t len = strlen(shown);
     char *now = lumilang_malloc(len + 1);
     if (!now) return false;
