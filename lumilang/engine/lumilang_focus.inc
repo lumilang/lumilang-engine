@@ -1029,7 +1029,7 @@ static lv_obj_t *key_target(lv_obj_t *f, lumilang_key_role_t role)
 uint32_t lumilang_focus_key(lumilang_key_role_t role)
 {
     focus_stop_t f = s_focus ? focused() : stop_obj(NULL);
-    if (s_kb.sheet) {   /* the keyboard is up: the keys type @req UI-106 */
+    if (lumilang_keyboard_open()) {   /* the keyboard is up: the keys type @req UI-106 */
         lumilang_focus_ring(true);
         keyboard_key_role(role);
         return 0;

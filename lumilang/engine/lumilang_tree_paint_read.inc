@@ -171,7 +171,8 @@ static void tree_paint_class(ctx_t *context, lumiv_t style, tree_paint_read_t *r
 static lv_opa_t tree_paint_opacity(ctx_t *context, tree_node_t *record, tree_paint_read_t *read)
 {
     lv_opa_t box_opacity = lumiv_ok(read->opacity) ? opa_of_percent(lumiv_int(read->opacity, 100)) : record->bg_opa;
-    if (lumiv_ok(read->opacity) && !read->coloured)
+    if (lumiv_ok(read->opacity) && !read->coloured && record->kind == TK_ARC) box_opacity = LV_OPA_TRANSP;   /* an arc's ground is its `background-color`'s; an opacity alone colours none (DEC-265 3) */
+    else if (lumiv_ok(read->opacity) && !read->coloured)
         record->bg = tree_card(record) ? tree_card_look(LV_STYLE_BG_COLOR).color : token_by_id(LUMIVV_SURFACE_2);
 #if LUMILANG_FILL
     if (read->keys.fill) {
@@ -203,13 +204,34 @@ static bool tree_paint_store(tree_node_t *record, const tree_paint_t *was, const
         || was->flags != now->flags;
 }
 
+/* A bar's or a slider's no-ladder hairline: apply_box_paint() puts hairline_if_no_ladder()'s border on any object a class
+ * gives a card colour with no border, a valued kind's track too. Records take that flag alone off the classes, as
+ * tree_paint_class() reads it; the track's colours stay the reading's (tree_draw_reading()). Whether it moved. */
+/* @cost O(cls x keys) per node; cls <= 8 (LUMILANG_NODE_CLASSES), keys <= 48, as tree_paint_keys */
+static bool tree_reading_hairline(ctx_t *context, tree_node_t *record, lumiv_t node)
+{
+    if (record->kind != TK_SLIDER && record->kind != TK_BAR) return false;
+    tree_paint_t was = record->paint ? s_tree.paint[record->paint - 1] : (tree_paint_t) { .ramp = LV_GRAD_DIR_NONE }, now = was;
+    now.flags &= (uint8_t) ~TP_HAIRLINE;
+    resolve_node_classes(context, node);
+    for (int class_index = 0; class_index < context->n_cls; class_index++) {
+        lumiv_t style = cls_node(context, class_index), when = lumiv_get(style, LUMIK_WHEN), value = patched_in(context, style, when, LUMIK_BACKGROUND_COLOR);
+        bool card = lumiv_ok(value) && hairline_wanted(lumiv_vocab(value)) && !lumiv_ok(patched_in(context, style, when, LUMIK_BORDER_WIDTH));
+#if LUMILANG_FILL
+        card = card && !lumiv_ok(patched_in(context, style, when, LUMIK_FILL_GLOW));
+#endif
+        if (card) now.flags |= TP_HAIRLINE;
+    }
+    return tree_paint_store(record, &was, &now, false);
+}
+
 /* The paint keys apply_styles() takes off a node's classes beyond its colours, radius and font: a border's colour, a
  * ramp, a fill and `background-opacity`, each class in order and the last one stating a key winning it. Whether what
  * is drawn moved. */
 /* @cost O(cls x keys) per node; cls <= 8 (LUMILANG_NODE_CLASSES), keys <= 48, as apply_styles */
 static bool tree_paint_keys(ctx_t *context, tree_node_t *record, lumiv_t node)
 {
-    if (!tree_painted(record)) return false;
+    if (!tree_painted(record)) return tree_reading_hairline(context, record, node);
     tree_paint_t was = record->paint ? s_tree.paint[record->paint - 1] : (tree_paint_t) { .ramp = LV_GRAD_DIR_NONE };
     tree_paint_read_t read = { .keys = { .ramp = LV_GRAD_DIR_NONE }, .opacity = lumiv_none() };
 #if LUMILANG_FILL

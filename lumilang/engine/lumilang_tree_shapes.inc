@@ -17,6 +17,8 @@ typedef struct { uint16_t first, end; int32_t packed; } tree_frame_t;
 typedef struct {
     tree_frame_t *frame;
     uint16_t frames, frames_cap;
+    uint16_t unsorted;   /* 1 + the first frame noted out of order (its run starts before the last one's ends: a nested run's holder); 0: every run starts at or past the one before's end */
+    uint16_t repeats;    /* the TK_REPEAT records (lumilang_tree_repeat.inc); 0 until C1 */
 } tree_shapes_t;
 
 /* A recolour over a subtree, as a layer's recolor is: nothing at alpha 0. */
@@ -46,6 +48,11 @@ typedef struct {
 /* @cost O(trees x hosts) per call; as tree_enter_of_host and tree_host_record */
 static void tree_line_box(const line_draw_t *line, lv_area_t *box)
 {
+    const shapes_t *scene = s_tree_scene.flow_group(line);
+    if (scene) {   /* a scene's flow line: its group's box */
+        group_coords(scene, box, NULL);
+        return;
+    }
     tree_t *was = tree_enter_of_host(line);
     const tree_node_t *r = tree_host_record(line);
     *box = (lv_area_t) { 0, 0, -1, -1 };
@@ -58,6 +65,13 @@ static void tree_line_box(const line_draw_t *line, lv_area_t *box)
 /* @cost O(trees x hosts + depth + areas x areas) per call; as tree_enter_of_host, tree_invalidate and tree_inv; depth <= LUMILANG_MAX_DEPTH */
 static void tree_line_repaint(const line_draw_t *line, const lv_area_t *area)
 {
+    const shapes_t *scene = s_tree_scene.flow_group(line);
+    if (scene) {   /* a scene's flow line: its group repaints there */
+        lv_area_t box;
+        if (!area) group_coords(scene, &box, NULL);
+        tree_group_invalidate(scene, area ? area : &box);
+        return;
+    }
     tree_t *was = tree_enter_of_host(line);
     const tree_node_t *record = tree_host_record(line);
     bool shown = record && tree_shown_up((uint16_t) (record - s_tree.n));
@@ -151,20 +165,49 @@ static void tree_draw_arc(lv_layer_t *layer, uint16_t at, const lv_area_t *box, 
 
 /* ------------------------------------------------------------------------------------------------------ repeats -- */
 
+/* One more run of records first..end-1, packed as `packed`; the runs stay in record order while each starts at or past
+ * the end of the one before (a build and a first show add records at the end), which tree_frame_find() searches.
+ * False: no memory. */
+static bool tree_frame_add(uint16_t first, uint16_t end, int32_t packed)
+{
+    uint16_t before = s_tree_shapes.frames;
+    if (s_tree_shapes.unsorted > before) s_tree_shapes.unsorted = 0;   /* the run out of order went with a trial (tree_trial_close) */
+    tree_frame_t *frame = tree_block_add(&s_tree_shapes.frame, &s_tree_shapes.frames, &s_tree_shapes.frames_cap, sizeof *frame);
+    if (!frame) return false;
+    *frame = (tree_frame_t) { first, end, packed };
+    if (before && !s_tree_shapes.unsorted && first < s_tree_shapes.frame[before - 1].end) s_tree_shapes.unsorted = (uint16_t) (before + 1u);
+    return true;
+}
+
 /* Records first..end-1 were built in the `repeat` instance `c` holds: kept for their later reads. False: no memory. */
 static bool tree_frame_note(const ctx_t *c, uint16_t first, uint16_t end)
 {
-    tree_frame_t *frame = tree_block_add(&s_tree_shapes.frame, &s_tree_shapes.frames, &s_tree_shapes.frames_cap, sizeof *frame);
-    if (frame) *frame = (tree_frame_t) { first, end, lumip_repeat_pack(c->repeat_i, c->repeat_total, c->repeat_binding.h) };
-    return frame != NULL;
+    return tree_frame_add(first, end, lumip_repeat_pack(c->repeat_i, c->repeat_total, c->repeat_binding.h));
 }
 
 /* Records first..end-1 were built for item `row` of the list their first record is a child of. False: no memory. */
-static bool tree_row_note(uint16_t first, uint16_t end, int row)
+static bool tree_row_note(uint16_t first, uint16_t end, int row) { return tree_frame_add(first, end, 1 + row); }
+
+/* The first run in the list that holds record `at`, NULL for none. Runs in record order (no nested run noted, the
+ * build's order: SPEC lets no repeat nest outside a group) hold `at` in at most one, found by halving; a list with a run
+ * out of order is walked from its start, as it was noted, so a nested run is found before its holder. */
+/* @cost O(frames) per call; frames <= TREE_MAX, walked only on a tree that noted a run out of order, else halved: O(log frames) */
+static const tree_frame_t *tree_frame_find(uint16_t at)
 {
-    tree_frame_t *frame = tree_block_add(&s_tree_shapes.frame, &s_tree_shapes.frames, &s_tree_shapes.frames_cap, sizeof *frame);
-    if (frame) *frame = (tree_frame_t) { first, end, 1 + row };
-    return frame != NULL;
+    uint16_t frames = s_tree_shapes.frames;
+    if (s_tree_shapes.unsorted && s_tree_shapes.unsorted <= frames) {
+        for (uint16_t index = 0; index < frames; index++)
+            if (at >= s_tree_shapes.frame[index].first && at < s_tree_shapes.frame[index].end) return &s_tree_shapes.frame[index];
+        return NULL;
+    }
+    uint16_t low = 0, high = frames;   /* the runs before `low` start at or before `at`; those from `high` after it */
+    while (low < high) {
+        uint16_t mid = (uint16_t) ((low + high) / 2u);
+        if (s_tree_shapes.frame[mid].first <= at) low = (uint16_t) (mid + 1u);
+        else high = mid;
+    }
+    const tree_frame_t *frame = low ? &s_tree_shapes.frame[low - 1] : NULL;
+    return frame && at < frame->end ? frame : NULL;
 }
 
 /* The item a run of an `each` in place was built for put into `c` as its scope, as build_each_in_place() has it: the
@@ -184,17 +227,13 @@ static void tree_row_enter(ctx_t *c, const tree_frame_t *frame, uint16_t at)
 /* The `repeat` instance record `at` was built in put into `c` (none outside one; of nested instances the innermost,
  * listed first), or the item of the `each` in place it was built for as `c`'s scope (none outside one); what
  * repeat_scope_swap() takes to leave the instance. The scope stays until the next record is entered. */
-/* @cost O(frames + items) per call; frames = the runs of records built in a repeat instance or for an item, <= TREE_MAX; bounded: tree_row_enter runs once, for the one run that holds the record */
+/* @cost O(frames + items) per call; as tree_frame_find (O(log frames) on a tree with its runs in order); bounded: tree_row_enter runs once, for the one run that holds the record */
 static repeat_scope_t tree_frame_enter(ctx_t *c, uint16_t at)
 {
     c->scope = lumiv_none();
-    for (uint16_t index = 0; index < s_tree_shapes.frames; index++) {
-        const tree_frame_t *frame = &s_tree_shapes.frame[index];
-        if (at < frame->first || at >= frame->end) continue;
-        if (frame->packed <= 0 || frame->packed > 0xFF) return repeat_enter_packed(frame->packed, c);
-        tree_row_enter(c, frame, at);
-        break;
-    }
+    const tree_frame_t *frame = tree_frame_find(at);
+    if (frame && (frame->packed <= 0 || frame->packed > 0xFF)) return repeat_enter_packed(frame->packed, c);
+    if (frame) tree_row_enter(c, frame, at);
     return repeat_enter_packed(0, c);
 }
 

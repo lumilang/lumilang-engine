@@ -62,14 +62,6 @@ static void tree_draw_text(lv_layer_t *layer, const tree_node_t *r, const lv_are
     layer->_clip_area = clip_was;
 }
 
-/* The border's width LVGL draws: `border-width` as the layout keeps it, or the no-ladder hairline. */
-static int32_t tree_border_width(const tree_node_t *r)
-{
-    const tree_paint_t *paint = tree_paint_of(r);
-    if (paint && (paint->flags & TP_HAIRLINE)) return LUMILANG_PX(1);
-    return r->lay ? s_tree.lay[r->lay - 1].border : 0;
-}
-
 /* Whether the border is drawn after the record's children, as the theme's card draws it (border_post). */
 static bool tree_border_after(const tree_node_t *r) { return tree_card(r) && tree_card_look(LV_STYLE_BORDER_POST).num; }
 
@@ -102,8 +94,15 @@ static void tree_draw_reading(lv_layer_t *layer, const tree_node_t *r, const lv_
         paint.outline_width = LUMILANG_PX(lv_dpx(3));
         paint.outline_opa = tlook_fade(r, LV_OPA_50);
     }
+    const tree_paint_t *keys = tree_paint_of(r);
+    if (keys && (keys->flags & TP_HAIRLINE)) {   /* the no-ladder hairline a class colour puts on the track (tree_reading_hairline()) */
+        paint.border_width = tree_border_width(r);
+        paint.border_color = tree_recolored(tree_border_color(r), rc);
+        paint.border_opa = tlook_fade(r, LV_OPA_COVER);
+    }
     lv_draw_rect(layer, &paint, box);
     paint.outline_opa = LV_OPA_TRANSP;
+    paint.border_width = 0;
     tree_draw_ring(layer, (uint16_t) (r - s_tree.n), box, 0, tree_recolored(token_by_id(LUMIVV_FG), rc), true);   /* focus: the ring over the track */
     static const int32_t no_padding[4] = { 0, 0, 0, 0 };
     bool along;
@@ -172,7 +171,7 @@ static void tree_box_paint(lv_draw_rect_dsc_t *paint, const tree_node_t *record,
 /* @cost O(w x h) per draw; as paint_draw, the fill's pixels in the band */
 static void tree_draw_fill(lv_layer_t *layer, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor)
 {
-    if (record->kind == TK_SLIDER || record->kind == TK_BAR || record->kind == TK_TOGGLE) return;
+    if (record->kind == TK_SLIDER || record->kind == TK_BAR || record->kind == TK_TOGGLE || record->kind == TK_INPUT) return;   /* controls: a field draws its box with its edge */
     lv_area_t grown = *box;
     lv_area_increase(&grown, grow, grow);
 #if LUMILANG_FILL
@@ -256,6 +255,7 @@ static void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_area_t *box,
         tree_draw_text(layer, r, box, true, rc);   /* controls: its `text`, centred, under its children */
     }
     else if (r->kind == TK_TOGGLE) tree_draw_toggle(layer, at, box, rc);   /* controls */
+    else if (r->kind == TK_INPUT) tree_draw_field(layer, at, box, rc);
     else if (r->kind == TK_IMAGE && r->pic) tree_draw_image(layer, r, rc);
     else if (r->kind == TK_IMAGE && r->text) tree_draw_alt(layer, r, box, rc);
 }
@@ -281,6 +281,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
 {
     const tree_node_t *r = &s_tree.n[at];
     if (!tree_shown(r)) return;
+    if (tree_repeat_draw(layer, c, at, clip, rc)) return;   /* repeat: a TK_REPEAT draws the band's index window */
     if (!tlook_fade(r, LV_OPA_COVER)) return;
     lv_area_t box, here;
     tree_area(r, &box);
@@ -328,6 +329,7 @@ static ctx_t tree_ctx(void)
 static void tree_draw_all(lv_layer_t *layer, ctx_t *c, const lv_area_t *clip)
 {
     for (uint16_t top = 0; top != TREE_NONE; top = s_tree.n[top].next) tree_draw(layer, c, top, clip, (tree_recolor_t) { lv_color_black(), 0 });
+    tree_keyboard_draw(layer, clip);   /* controls: the keyboard over every layer, as on the top layer */
 }
 
 /* The screen's DRAW_MAIN: LVGL's refresh walking the one object, when this file does not own the refresh. */

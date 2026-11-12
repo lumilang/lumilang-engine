@@ -116,17 +116,6 @@ static bool tree_layers_moved(ctx_t *c)
 
 /* ------------------------------------------------------------------------------------------- a list's window -- */
 
-/* Whether record `at` is a slot of a list realised as it scrolls that lies past its window: hidden whatever it reads. */
-/* @cost O(slots + LUMILANG_VIRT_MAX) per call; slots <= virt_window(LUMILANG_EACH_MARGIN_MAX), a list's rows */
-static bool tree_virt_parked(uint16_t at)
-{
-    uint16_t list = s_tree.n[at].parent;
-    const tree_virt_t *v = list != TREE_NONE ? tree_virt_of(list) : NULL;
-    int slot = 0;
-    for (uint16_t row = v ? s_tree.n[list].first : at; row != at; row = s_tree.n[row].next) slot++;
-    return v && slot >= v->pub.real_n;
-}
-
 /* List record `list`'s view and window where it is scrolled to, as virt_resync() works them out from its measured
  * lines (tree_virt_state()), line by line or a page at a time, into its `pub`. False: none is measured. */
 /* @cost O(1) per call; bounded: the view's arithmetic, virt_view_lines() or virt_view_pages() and virt_clamp() */
@@ -477,6 +466,16 @@ static bool tree_patch_classes(ctx_t *c, uint16_t at, lumiv_t node, bool *relayo
     return true;
 }
 
+/* controls: a slider's value that moved repaints with its knob's reach; a field reads its bound value again. */
+/* @cost O(len + names + chars + areas x areas) per record; as tree_value and tree_field_patch */
+static void tree_control_patch(ctx_t *c, uint16_t at, lumiv_t node)
+{
+    tree_node_t *r = &s_tree.n[at];
+    if (r->kind == TK_SLIDER && tree_value(c, r, node))
+        tree_invalidate(r, LUMILANG_PX(lv_dpx(6)) + r->h);
+    if (r->kind == TK_INPUT) tree_field_patch(c, at, node);
+}
+
 /* A state change at record `at`, whose node is `node`: what it reads of the state read again; what moved repaints, a
  * size or a hidden that moved asks for the tree to be laid out again (`*relayout`). */
 /* @cost O(classes + len + entries x tracks x entries x sets) per record; as tree_paint, tree_text and tlook_binds; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
@@ -500,8 +499,7 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
     r = &s_tree.n[at];
     if (r->bound) moved |= tree_bound_patch(c, r, node, relayout);   /* values: the bound keys read again */
     if (r->bound & TREE_READS_TEXT) moved |= tree_patch_text(c, r, node, relayout);   /* a label's or a caption's text that reads the state */
-    if (r->kind == TK_SLIDER && tree_value(c, r, node))
-        tree_invalidate(r, LUMILANG_PX(lv_dpx(6)) + r->h);
+    tree_control_patch(c, at, node);
     tree_kind_patch(c, at, node, state, !held);   /* kinds: a group's bindings, a bar's or a slider's value */
     if ((r->bound & TREE_READS_STATES) && tree_states(c, r, node)) moved = true;
     if (tree_layout_patch(c, r, node)) *relayout = true;
