@@ -36,8 +36,8 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
  * down and built again at its next show, so its flows stop and start over (tree_flows_gate()). */
 #define TREE_RUNS 0x1000u
 /* On tree_node_t.press_kind, above the TIN_* bits: the record stands for a node whose `type` no kind answers to, the
- * red 24 px card build_placeholder() makes: it reads its node's `hidden` and nothing else, has no children, and takes
- * a press that lands on it without answering, as LVGL's default object does. */
+ * red 24 px card build_placeholder() makes: it reads its node's `hidden` and nothing else, has no children and answers
+ * no press, which goes to what lies under it. */
 #define TREE_PLACEHOLDER 0x80u
 /* A size as stated: px >= 0, else one of these, or TS_PCT - percent */
 #define TS_HUG (-1)

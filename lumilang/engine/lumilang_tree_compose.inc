@@ -408,8 +408,8 @@ static bool tree_shadow_read(ctx_t *context, uint16_t at, lumiv_t node, bool *mo
     return true;
 }
 
-/* Record `at`, whose `class` picks by the state, read again (tree_gate_flip): the classes it has now may state another
- * shadow, or none; the room the old and the new one take repaints. Any other record's classes stand as built. */
+/* Record `at`, whose `class` picks by the state, read again (tree_pick_reread): the classes it has now may state another
+ * shadow, or none; the room the old and the new one take repaints. */
 /* @cost O(classes x keys + shadows + trees x hosts + areas x areas) per patch; as tree_shadow_read and tree_invalidate */
 static void tree_compose_patch(ctx_t *context, uint16_t at, lumiv_t node)
 {
