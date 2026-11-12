@@ -159,7 +159,9 @@ static bool tree_read(ctx_t *c, uint16_t at, lumiv_t node, int pkind)
     if (!tree_kind_read(c, r, node)) return false;
     if (!tree_kind_build(c, at, node)) return false;   /* kinds: a group hosted, a bar's or a slider's value and range */
     if (!s_tree_trial && !tree_compose_read(c, at, node)) return false;   /* compose: `cache`, a surface in the cache's store; `clip` */
-    return tree_layout_read(c, &s_tree.n[at], node, pkind);
+    bool read = tree_layout_read(c, &s_tree.n[at], node, pkind);
+    if (s_param_read) s_tree.n[at].bound |= TREE_READS_PARAM;
+    return read;
 }
 
 /* Whether every record from `first` on has been read: none is a part hidden as the build came to it. */
@@ -325,6 +327,7 @@ static int tree_add(ctx_t *c, lumiv_t node, uint16_t parent, int pkind)
     r->press_kind = marks;
     scope_read_in(c, node.s);
     c->cls_valid = false;
+    s_param_read = false;   /* its `hidden` and its read, caught at tree_read()'s end */
     if (!tree_hidden(c, r, node) || parent == TREE_NONE || s_tree_trial)
         return tree_read(c, at, node, pkind) && tree_children(c, at, node) ? at : -1;
     if (s_tree_showing) {   /* under a part first shown: the build's trial read it */

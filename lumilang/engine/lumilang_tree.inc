@@ -40,6 +40,11 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
 #define TREE_READS_HIDDEN 0x0800u
 #define TREE_READS_TEXT 0x0400u
 #define TREE_READS_STATES 0x0200u
+/* On tree_node_t.bound: a value its build read (its `hidden`, its read, its looks' binds) read a component param,
+ * directly or through an expression (s_param_read): the record differs between instances of its definition by more
+ * than its state and place. Without it, every value it holds is its definition's alone. A part first shown after the
+ * build may carry it without reading one: the patch that shows it does not clear apart from its read. */
+#define TREE_READS_PARAM 0x0040u
 /* On tree_node_t.bound: its `class` pick moves in place (tree_picks_read()), with a box key too or with paint alone. */
 #define TREE_PICK_RESHAPE 0x0100u
 #define TREE_PICK_PAINT 0x0080u
@@ -158,6 +163,9 @@ static bool tree_active(void) { return s_tree.n != NULL; }
 
 /* Whether the record's node has been read into it: not one that began hidden and has not shown yet (TREE_UNBUILT). */
 static bool tree_built(const tree_node_t *r) { return !(r->bound & TREE_UNBUILT); }
+
+/* Whether the record's values read a component param (TREE_READS_PARAM): the one question nested templates ask. */
+static bool tree_reads_param(const tree_node_t *r) { return (r->bound & TREE_READS_PARAM) != 0; }
 
 /* The record after `at` in the order the tree is drawn and dumped in: its first child, else the next of its parent's
  * children, else that of the nearest record above with one; TREE_NONE past the last. A build adds records in this
