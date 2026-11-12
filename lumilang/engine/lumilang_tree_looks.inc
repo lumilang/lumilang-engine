@@ -1261,7 +1261,7 @@ static void tlook_trigger(const tree_node_t *pressed, uint8_t cond)
 
 /* A record shown again where it was hidden: what its own looks moved to as it showed stands there at once, as on a node
  * new to the glass and in a fresh build at this state; nothing of it was on the glass to move from (SPEC section 9). */
-/* @cost O(tracks x node_sets) per show; as look_frame for each own track */
+/* @cost O(tracks x node_sets) per show; as look_frame for each own track; bounded: tracks <= LP__N */
 static void tlook_reshown(tlook_t *l, uint32_t now)
 {
     if (!l->n_own) return;

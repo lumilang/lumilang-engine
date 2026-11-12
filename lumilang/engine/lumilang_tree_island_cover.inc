@@ -674,6 +674,7 @@ static bool tree_cover_both(const tree_cover_t *cover, lumiv_t scroll, int kind)
 }
 
 /* The forms that read the node's place in the flow: a scroll along it, a margin under a row or a col. */
+/* @cost O(children x keys) per node; as tree_cover_both, for a `both` alone */
 static bool tree_cover_flow(const tree_cover_t *cover, int form, lumiv_t member, int kind)
 {
     if (form == TV_MARGIN) return cover->parent == TK_ROW || cover->parent == TK_COL;
