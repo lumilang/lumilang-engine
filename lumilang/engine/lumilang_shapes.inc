@@ -1469,6 +1469,8 @@ typedef struct {
     value_code_t code;            /* where `flag` is not kept for the document; freed with value_free() */
     float one, far, step;
     char *text;                   /* a text run's scratch for an instance's text, LUMILANG_TEXT_MAX bytes; NULL: not a text run */
+    struct index_trace *trace;    /* the point runs as index traces (run_trace_open()), for this layout; NULL: none */
+    bool traced;                  /* run_trace_open() tried */
 } run_known_t;
 
 /* `placed`'s paint as its class's conditions take it in this instance. */
@@ -1496,12 +1498,231 @@ static bool run_points_shared(const shapes_t *group, const shapes_rep_t *run, co
     return true;
 }
 
+/* An index trace: a run's point expressions walked once as value_evaluate() walks them, every name but the run's index
+ * read once; what the index does not reach computed then, what it reaches kept as steps of the evaluator's own
+ * operations. An instance's coordinate is the steps run from its index: the same operations in the same order on the
+ * same floats, so the same float, with no name read and no program decoded. A text, a unit, the clock or a side effect
+ * refuses the trace. */
+#define TRACE_STEPS 64
+#define TRACE_CONSTS 64
+#define TRACE_INDEX 0xFFu    /* an operand: the index, as its name reads it (number_of_int()) */
+#define TRACE_CONST 0x80u    /* an operand: constant[operand - TRACE_CONST]; below it, an earlier step's value */
+typedef struct { uint8_t op, arg[3]; } trace_step_t;
+typedef struct { uint8_t point, coord, result; } trace_coord_t;   /* the line point and axis a result is put in */
+struct index_trace {
+    int32_t w, h;                  /* the box its names were read at */
+    uint8_t steps, consts, coords;
+    trace_coord_t coord[2u * RUN_PIXEL_POINTS];
+    trace_step_t step[TRACE_STEPS];
+    uint32_t constant[TRACE_CONSTS];
+};
+
+/* Operation `op` of value_evaluate() on stack values `a`, `b`, `c` (only numbers: a trace has no text, so the
+ * evaluator's text-reading helpers are given no context), as it computes it. */
+/* @cost O(1) per operation; bounded: one number_unary() */
+static uint32_t trace_unary(uint8_t op, uint32_t a)
+{
+    if (op == OP_HAS) return float_bits(a != VALUE_ABSENT ? 1.0f : 0.0f);
+    if (op == OP_NOT) return float_bits(!value_truthy(NULL, a) ? 1.0f : 0.0f);
+    return float_bits(number_unary(op, value_number_of(a)));
+}
+
+/* @cost O(1) per operation; bounded: one number_binary() or number_unary() */
+static uint32_t trace_apply(uint8_t op, uint32_t a, uint32_t b, uint32_t c)
+{
+    if ((op >= OP_NEGATE && op <= OP_RAND) || op == OP_HAS || op == OP_NOT) return trace_unary(op, a);
+    switch (op) {
+    case OP_PICK:  return value_truthy(NULL, a) ? b : c;
+    case OP_CLAMP: return float_bits(number_clamp(value_number_of(a), value_number_of(b), value_number_of(c)));
+    case OP_OR: case OP_AND: return value_truthy(NULL, a) == (op == OP_OR) ? a : b;
+    case OP_EQUAL: case OP_UNEQUAL: return float_bits(value_equal(NULL, a, b) == (op == OP_EQUAL) ? 1.0f : 0.0f);
+    default:       return float_bits(number_binary(op, value_number_of(a), value_number_of(b)));
+    }
+}
+
+/* How many stack values operation `op` takes, 0 where a trace takes no such operation. */
+static unsigned trace_arity(uint8_t op)
+{
+    if ((op >= OP_NEGATE && op <= OP_RAND) || op == OP_HAS || op == OP_NOT) return 1u;
+    if (op == OP_PICK || op == OP_CLAMP) return 3u;
+    return (op >= OP_OR && op <= OP_WRAP) ? 2u : 0u;   /* or, and, the comparisons and number_binary()'s */
+}
+
+/* An operand for constant `bits` in `trace`; false past TRACE_CONSTS. */
+/* @cost O(consts) per constant; consts <= TRACE_CONSTS */
+static bool trace_const(struct index_trace *trace, uint32_t bits, uint8_t *operand)
+{
+    for (uint8_t at = 0; at < trace->consts; at++)
+        if (trace->constant[at] == bits) return *operand = (uint8_t) (TRACE_CONST + at), true;
+    if (trace->consts >= TRACE_CONSTS) return false;
+    trace->constant[trace->consts] = bits;
+    *operand = (uint8_t) (TRACE_CONST + trace->consts++);
+    return true;
+}
+
+/* Operation `op` over the `arity` operands at `top` - arity: computed where all are constants, else a step; the
+ * result's operand in place of the first; false past the trace's room. */
+/* @cost O(arity) per operation; arity <= 3 */
+static bool trace_operation(struct index_trace *trace, uint8_t op, unsigned arity, uint8_t *args)
+{
+    bool known = true;
+    uint32_t bits[3] = { 0 };
+    for (unsigned at = 0; at < arity; at++) {
+        known &= args[at] >= TRACE_CONST && args[at] != TRACE_INDEX;
+        if (known) bits[at] = trace->constant[args[at] - TRACE_CONST];
+    }
+    if (known) return trace_const(trace, trace_apply(op, bits[0], bits[1], bits[2]), &args[0]);
+    if (trace->steps >= TRACE_STEPS) return false;
+    trace->step[trace->steps] = (trace_step_t) { op, { args[0], arity > 1 ? args[1] : 0u, arity > 2 ? args[2] : 0u } };
+    args[0] = trace->steps++;
+    return true;
+}
+
+/* What a trace reads for a program's names and indexes: `named` its names' numbers, those in `dynamic` (a bit a name) the
+ * index; `index` and `total` what OP_INDEX and OP_TOTAL read (the point's). */
+typedef struct { const float *named; uint8_t dynamic; int32_t index, total; } trace_in_t;
+
+/* The value op `op` pushes from `program` at *pc (a literal, a name or an index), as value_evaluate() pushes it, into
+ * `operand`, *pc past it; false where `op` pushes none of these or the trace is full. */
+/* @cost O(consts) per value; as trace_const, a literal's <= 4 bytes */
+static bool trace_leaf(struct index_trace *trace, uint8_t op, const uint8_t *program, unsigned *pc, const trace_in_t *in, uint8_t *operand)
+{
+    uint32_t bits = 0;
+    if (op <= OP_NUMBER + 4) {
+        for (unsigned k = 0; k < op; k++) bits |= (uint32_t) program[(*pc)++] << (24 - 8 * k);
+    } else if (op == OP_KEY) {
+        uint8_t k = program[(*pc)++];
+        if (in->dynamic >> k & 1u) return *operand = TRACE_INDEX, true;
+        bits = float_bits(in->named[k]);
+    } else if (op == OP_INDEX || op == OP_TOTAL) {
+        bits = float_bits((float) (op == OP_INDEX ? in->index : in->total));
+    } else {
+        return false;
+    }
+    return trace_const(trace, bits, operand);
+}
+
+/* Program `code` traced into `trace` over what `in` reads, its result's operand into `result`; false where it is not
+ * traced (a text, a unit, the clock or a side effect: value_evaluate() runs it). As value_evaluate() walks it. */
+/* @cost O(program) per expression; program <= VALUE_PROGRAM_MAX (255); bounded: trace_leaf searches <= TRACE_CONSTS */
+static bool trace_program(struct index_trace *trace, const value_code_t *code, const trace_in_t *in, uint8_t *result)
+{
+    uint8_t stack[VALUE_STACK + 1];
+    unsigned top = 0, end = value_code_end(code);
+    if (!trace_const(trace, 0u, &stack[0])) return false;   /* value_evaluate()'s stack[0] = 0 */
+    for (unsigned pc = 1; pc < end;) {
+        uint8_t op = code->program[pc++];
+        unsigned arity = trace_arity(op);
+        if (!arity) {
+            if (top >= VALUE_STACK || !trace_leaf(trace, op, code->program, &pc, in, &stack[top])) return false;
+            top++;
+            continue;
+        }
+        if (top < arity) return false;
+        top -= arity;
+        if (!trace_operation(trace, op, arity, &stack[top])) return false;
+        top++;
+    }
+    *result = stack[0];
+    return true;
+}
+
+/* Every coordinate `trace` holds for the index `index_bits`, put on `line` as line_expression_points() puts them. */
+/* @cost O(steps + coords) per instance; steps <= TRACE_STEPS, coords <= 2 x RUN_PIXEL_POINTS */
+static void trace_run(const struct index_trace *trace, uint32_t index_bits, line_draw_t *line)
+{
+    uint32_t value[TRACE_STEPS];
+#define TRACE_VALUE(operand) ((operand) == TRACE_INDEX ? index_bits : (operand) >= TRACE_CONST ? trace->constant[(operand) - TRACE_CONST] : value[(operand)])
+    for (uint8_t at = 0; at < trace->steps; at++) {
+        const trace_step_t *step = &trace->step[at];
+        value[at] = trace_apply(step->op, TRACE_VALUE(step->arg[0]), TRACE_VALUE(step->arg[1]), TRACE_VALUE(step->arg[2]));
+    }
+    for (uint8_t at = 0; at < trace->coords; at++)
+        line_pt_put(line, trace->coord[at].point, trace->coord[at].coord, value_number_of(TRACE_VALUE(trace->coord[at].result)));
+#undef TRACE_VALUE
+}
+
+/* Which of `code`'s names are the index of the run whose `as` is `as`: read apart per instance, so a trace keeps them;
+ * `progress` (the tick) refuses the trace (UINT8_MAX). A box name is checked first, as point_name_number() does. */
+/* @cost O(xnames) per expression; xnames <= 8 (VALUE_KEYS) */
+static uint8_t trace_dynamic(const shapes_t *group, uint16_t as, const value_code_t *code)
+{
+    uint8_t dynamic = 0;
+    for (uint8_t k = 0; k < code->n_names; k++) {
+        unsigned length = 0;
+        bool total = false;
+        const char *name = value_key(code, k, &length);
+        int reserved = pt_expr_reserved(name, length);
+        if (reserved == PT_PROGRESS) return UINT8_MAX;
+        if (reserved < 0 && outer_name(group->doc, as, name, length, &total) && !total) dynamic |= (uint8_t) (1u << k);
+    }
+    return dynamic;
+}
+
+/* Point run `entry` of `line` traced into `trace` at `trace`'s box in `context`, each point it puts, its names read as
+ * line_pt_expr_apply() reads them (`names` its memo); false where it is not traced. */
+/* @cost O(count x program + xnames) per run; count <= 2 x RUN_PIXEL_POINTS */
+static bool trace_entry(struct index_trace *trace, const shapes_t *group, ctx_t *context, const line_draw_t *line,
+                        const line_pt_expr_t *entry, pt_names_t *names)
+{
+    const value_code_t *code = &entry->compile->e;
+    uint8_t count = entry->count ? entry->count : 1u, dynamic = trace_dynamic(group, context->outer_as, code);
+    if (dynamic == UINT8_MAX || trace->coords + count > 2u * RUN_PIXEL_POINTS) return false;
+    pt_expr_lookup_ctx_t lc = { .box_w = trace->w, .box_h = trace->h, .axis = entry->coord, .tick = context->tick,
+                                .period_ms = entry->period_ms, .context = context, .binding = line->repeat_binding,
+                                .repeat_i = line->repeat_i, .tx = code };
+    float named[VALUE_KEYS] = { 0 };
+    if (code->valid && code->n_names && s_xr) point_names_read(code, &lc, names, named);
+    else if (code->valid && code->n_names) point_names_read_outermost(code, &lc, names, named);
+    for (uint8_t point = 0; point < count; point++) {
+        trace_coord_t *put = &trace->coord[trace->coords++];
+        trace_in_t in = { named, dynamic, count == 1 ? entry->pt_idx : point, count == 1 ? line->n : count };
+        *put = (trace_coord_t) { (uint8_t) (entry->pt_idx + point), entry->coord, 0u };
+        bool ok = code->valid ? trace_program(trace, code, &in, &put->result) : trace_const(trace, 0u, &put->result);   /* value_run_named(): 0 */
+        if (!ok) return false;
+    }
+    return true;
+}
+
+/* `runs` traced into a new trace for instances of `placed`'s box in `context` (its instance's); NULL where one is not
+ * traced, the run then read by the evaluator. */
+/* @cost O(ptx x (program + xnames)) per layout; ptx <= 2 x RUN_PIXEL_POINTS; bounded: trace_entry's points count among the ptx */
+static struct index_trace *trace_open(const shapes_t *group, ctx_t *context, const shape_t *placed, const point_runs_t *runs)
+{
+    struct index_trace *trace = lumilang_malloc(sizeof *trace);
+    if (!trace) return NULL;
+    *trace = (struct index_trace) { .w = placed->box.x2 - placed->box.x1 + 1, .h = placed->box.y2 - placed->box.y1 + 1 };
+    pt_names_t names = { .n = 0 };
+    for (uint8_t k = 0; k < runs->count; k++) {
+        if (trace_entry(trace, group, context, placed->ld, &runs->run[k], &names)) continue;
+        free(trace);
+        return NULL;
+    }
+    return trace;
+}
+
+/* Instance `placed`'s points from `known`'s trace of `runs` (opened at the first instance read), its index the one
+ * `context` gives; false where the run is not traced or this instance's box is not the trace's. */
+/* @cost O(steps + coords) per instance; as trace_run; bounded: trace_open runs once a layout */
+static bool run_trace_points(const shapes_t *group, ctx_t *context, shape_t *placed, const point_runs_t *runs, run_known_t *known)
+{
+    if (!known->traced) {
+        known->traced = true;
+        const shapes_rep_t *run = &group->rep[placed->rep - 1];
+        known->trace = !run->rbind && RUN_KIND(run->run) != RUN_NESTED && context ? trace_open(group, context, placed, runs) : NULL;
+    }
+    const struct index_trace *trace = known->trace;
+    if (!trace || trace->w != placed->box.x2 - placed->box.x1 + 1 || trace->h != placed->box.y2 - placed->box.y1 + 1) return false;
+    trace_run(trace, float_bits(number_of_int((int32_t) context->outer_i)), placed->ld);
+    return true;
+}
+
 /* Instance `placed` of a run whose template's points read: the template's floats copied onto the stack line (room for
  * RUN_PIXEL_POINTS, shape_records_points()), then every run evaluated in the instance at its box and projected, as
  * shape_eval() evaluates an instance's own record. Runs that `known` shares are evaluated at the first instance of a box
  * size; the rest take its floats and only turn and project them. */
 /* @cost O(ptx x instr) per instance; as line_pt_expr_apply */
-static void run_instance_points(ctx_t *context, shape_t *placed, const point_runs_t *runs, run_known_t *known)
+static void run_instance_points(const shapes_t *group, ctx_t *context, shape_t *placed, const point_runs_t *runs, run_known_t *known)
 {
     line_draw_t *line = placed->ld;
     float *own = (float *) (line->pt + line->n_alloc);
@@ -1511,7 +1732,8 @@ static void run_instance_points(ctx_t *context, shape_t *placed, const point_run
     line->kept.none = NULL;   /* line_src() is now `own` */
     line->kept.pairs = NULL;
     line->pt_expr = (line_pt_expr_t *) runs->run;   /* read, never released: the stack line is not freed */
-    line->n_pt_expr = shared ? 0u : runs->count;   /* shared: shape_points() turns and projects */
+    bool traced = !shared && known && !known->share && run_trace_points(group, context, placed, runs, known);
+    line->n_pt_expr = shared || traced ? 0u : runs->count;   /* shared or traced: shape_points() turns and projects */
     shape_points(context, placed);
     if (shared || !known || !known->share || known->shared_w >= 0) return;
     memcpy(known->shared, own, 2u * line->n * sizeof *own);
@@ -1556,7 +1778,7 @@ static void run_instance_read(ctx_t *context, const shapes_t *group, const shape
     const point_runs_t *runs = known ? known->runs : placed->ld ? record_point_runs(group, record) : NULL;
     if (runs && !(placed->hidden && instance)) {
         shape_turn_read(context, node, placed);   /* as rotate_value() reads it, before its points */
-        run_instance_points(context, placed, runs, known);
+        run_instance_points(group, context, placed, runs, known);
     }
     else run_instance_turn(context, record, placed, node, instance, known);
 }
@@ -2243,6 +2465,7 @@ static void run_tabulate(ctx_t *context, shapes_t *group, uint16_t shape, shapes
     free(read.texts);
     free(read.pixels);
     free(known.text);
+    free(known.trace);
 }
 
 /* ------------------------------------------------------- invalidation --- */
