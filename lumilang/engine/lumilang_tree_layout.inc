@@ -281,52 +281,11 @@ static bool tree_floored(const tree_node_t *r, bool horizontal)
     return floor_stretches(size_whole(size), horizontal ? r->min_w : r->min_h);
 }
 
-/* A record the objects first lay out at no width and so first take higher than it ends: a label of several lines in a
- * box that is not its text's. A wrapping row is laid out again once its width is known, at `fill` as when it hugs. */
-static bool tree_high_at_first(const tree_node_t *r)
-{
-    return r->kind == TK_LABEL && tree_text_lines(r) != 1 && tree_wraps_at_box(r);
-}
-
-/* Such a record inside a floored stretch down a row: the stretch is as high as the row and the row as its stretch, so
- * the objects keep the label as the first layout left it, a word wide and as high as its words (lv_obj_refr_size
- * leaves a size that did not change). Records lay it out at its width, as `fill` says: a document with one is refused
- * by name and the narrow label not copied (oddity label-first-layout). */
-/* @cost O(nodes x depth x depth) per build; nodes = the entered tree's records from `from`, each ancestor asked as tree_floored */
-static bool tree_first_height_stays(uint16_t from)
-{
-    for (uint16_t at = LV_MAX(from, 1u); at < s_tree.count; at++) {
-        if (!tree_built(&s_tree.n[at]) || !tree_high_at_first(&s_tree.n[at])) continue;
-        for (uint16_t up = at; up != TREE_NONE; up = s_tree.n[up].parent)
-            if (tree_floored(&s_tree.n[up], false)) return true;
-    }
-    return false;
-}
-
 /* A grid child's span, held to the grid's columns; 1 for a record with no cell read. */
 static int tree_span(const tree_node_t *q, int columns)
 {
     int span = q->lay ? s_tree.lay[q->lay - 1].cell & 15 : 1;
     return tree_clamp(1, span, columns);
-}
-
-/* Which layouts of the records from `from` on are not the records' to lay out, a bit each. A record not read
- * (TREE_UNBUILT) is asked as a child only: its subtree was asked in its trial (tree_trial_close). */
-enum { TREE_KEEPS_LINES = 4 };
-static uint8_t s_tree_keeps;   /* what the trials of the build under way found */
-
-/* @cost O(nodes x depth x depth) per build; as tree_first_height_stays */
-static uint8_t tree_layout_keeps(uint16_t from)
-{
-    return (uint8_t) (tree_first_height_stays(from) ? TREE_KEEPS_LINES : 0);
-}
-
-/* Why a layout is not the records' to lay out, by the reason's name and its kind (`*what`); NULL: the records lay it out.
- * A share in a floored stretch and the rows of a grid whose height is its content's are the records' (DEC-265 4a, 4b). */
-static const char *tree_layout_kept(uint8_t keeps, const char **what)
-{
-    *what = "oddity";
-    return keeps & TREE_KEEPS_LINES ? "label-first-layout" : NULL;
 }
 
 /* FR tracks of one weight, lv_grid's calc_cols() and calc_rows(): what the gaps leave of `room`, each track in turn
