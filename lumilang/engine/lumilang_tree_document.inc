@@ -546,7 +546,7 @@ static void tree_keys_close(uint16_t at, uint16_t outer)
 
 /* Every record of the entered tree that reads the state, read again (tree_patch_record); one not read yet reads its
  * `hidden` and is read whole when that turns off (tree_patch_unbuilt); one the pass moved no key of is passed over
- * (tree_passed_over) until a size or a `hidden` has moved, as what lies under a part that shows starts with it. What
+ * (tree_passed_over) until a `hidden` has moved (`woke`), as what lies under a part that shows starts with it. What
  * a first show adds is as its build left it, its looks snapped as a build's are. */
 /* @cost O(nodes x (classes + len + entries x tracks x entries x sets)) per patch; nodes <= TREE_MAX, as tree_passed_over, tree_patch_record, tree_patch_unbuilt and tlook_states; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_patch_one(lumiv_t state)
@@ -554,12 +554,13 @@ static void tree_patch_one(lumiv_t state)
     ctx_t context = tree_ctx(), *c = &context;
     context.state = state;
     classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), context.active);   /* a key a `when` patches is read patched, as the build read it */
-    bool relayout = false;
+    bool relayout = false, woke = false;
     uint32_t now = lv_tick_get();
     uint16_t records = s_tree.count, looks = s_tree.n_look;
     for (uint16_t at = 0; at < records; at++) {
-        if (!(s_tree.n[at].flags & TF_DYN) || (!relayout && tree_passed_over(at, state))) continue;
+        if (!(s_tree.n[at].flags & TF_DYN) || (!woke && tree_passed_over(at, state))) continue;
         uint16_t noted = tree_keys_open();
+        bool hidden = s_tree.n[at].flags & TF_HIDDEN;
         lumiv_t node = lumiv_at_scope(c->doc, s_tree.n[at].node, s_tree.n[at].scope);
         scope_read_in(c, s_tree.n[at].scope);
         repeat_scope_t frame = tree_frame_enter(c, at);   /* shapes: the repeat instance it was built in */
@@ -568,6 +569,7 @@ static void tree_patch_one(lumiv_t state)
         else if (!tree_patch_unbuilt(c, at, node, now, &relayout)) s_bound_refused = true;
         repeat_scope_swap(c, &frame);
         tree_keys_close(at, noted);
+        woke |= hidden != (bool) (s_tree.n[at].flags & TF_HIDDEN);
     }
     if (tree_layers_moved(c)) s_bound_refused = true;   /* layers: one came or went: only a build shows or dismisses it */
     tlook_test_arm();   /* looks: the host's test hook, once the first build has its states */
