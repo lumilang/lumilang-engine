@@ -266,10 +266,11 @@ static int32_t group_line_space(const shapes_t *group)
 
 
 /* A run's instance as this refresh placed it: what it paints in the group's content box (x2 < x1: nothing), its box,
- * and its pixels at px[at]. */
+ * and its pixels at px[at]. `cut`: the screen area outside which instances were noted empty, not placed (x2 < x1: none
+ * was), so the frame serves a draw clipped inside it. */
 typedef struct { int16_t x1, y1, x2, y2; } area16_t;
 typedef struct { area16_t drawn, box; uint16_t at; } frame_place_t;
-struct shapes_frame { frame_place_t *place; uint16_t *slot; int16_t px[]; };   /* slot[run]: its first place */
+struct shapes_frame { frame_place_t *place; uint16_t *slot; lv_area_t cut; int16_t px[]; };   /* slot[run]: its first place */
 
 /* The group's cap_bind `binding` slots, right after it in its block; a group with runs keeps after them its frame's
  * slot (shapes_frame(), NULL between refreshes) and cap_runs runs' tables. */
@@ -3525,49 +3526,128 @@ static size_t frame_bytes(const shapes_t *group, uint32_t *words, uint32_t *plac
     return bytes > FRAME_BYTES_MAX || *words > UINT16_MAX || *places > UINT16_MAX ? 0u : bytes;
 }
 
-/* Every instance of `run`, the template at `shape`, noted in `frame` from place *place and pixel *pixels on; false where
- * one leaves int16. */
+/* What frame_run() culls a run's instances by, set once a run (frame_cull_open()): the frame's cut in the group's content
+ * box (less the record's box origin where every instance keeps that box: `fixed`), and line_paint_box()'s margin for each
+ * paint the table names (one where it names none); `on` false where only placing tells (a shadow, read per frame). */
+typedef struct { lv_area_t near; int32_t margin[RUN_LOOKS]; bool on, fixed; } frame_cull_t;
+
+/* @cost O(looks) per run; looks <= RUN_LOOKS */
+static void frame_cull_open(frame_cull_t *cull, const shapes_run_t *table, const shape_st_t *record, const lv_area_t *cut,
+                            const lv_area_t *content)
+{
+    cull->on = cut->x1 <= cut->x2 && !(table->varies & RV_LOOSE);
+    cull->fixed = !(table->varies & (RV_PLACE | RV_SIZE)) && !table->step_x && !table->step_y;
+    int32_t dx = content->x1 + (cull->fixed ? record->x1 : 0), dy = content->y1 + (cull->fixed ? record->y1 : 0);
+    cull->near = (lv_area_t) { cut->x1 - dx, cut->y1 - dy, cut->x2 - dx, cut->y2 - dy };
+    uint8_t looks = (table->varies & RV_PAINT) ? run_looks(table) : 0u;
+    const shapes_look_t *look = looks ? (const shapes_look_t *) run_part(table, PART_LOOKS) : NULL;
+    cull->margin[0] = LV_MAX(LUMILANG_LINE_EXT_DRAW, record->l.width / 2 + 2);
+    for (uint8_t at = 0; at < looks; at++) {
+        cull->on &= !look[at].paint.shadow;
+        cull->margin[at] = LV_MAX(LUMILANG_LINE_EXT_DRAW, look[at].width / 2 + 2);
+    }
+}
+
+/* True if instance `instance` of `table`'s run paints nothing in `cull`'s area, told from the table without placing it:
+ * `drawn` as shape_bounds() makes it, a box's or a text's its box, a line's its kept pixels (RV_PIXELS) grown by
+ * line_paint_box()'s margin; false where only placing tells (points projected). */
+/* @cost O(pts) per instance; pts <= RUN_PIXEL_POINTS */
+static bool run_outside(const shapes_run_t *table, const shape_st_t *record, uint32_t instance, const frame_cull_t *cull)
+{
+    const lv_area_t *area = &cull->near;
+    if (record->flags & ST_BOX) {
+        lv_area_t box = run_box(table, record, instance);
+        if (cull->fixed) lv_area_move(&box, -record->x1, -record->y1);   /* `near` is the record's then */
+        return box.x1 > area->x2 || box.x2 < area->x1 || box.y1 > area->y2 || box.y2 < area->y1;
+    }
+    if (!(table->varies & RV_PIXELS)) return false;
+    uint8_t points = st_points(record);
+    lv_area_t span = { INT16_MAX, INT16_MAX, INT16_MIN, INT16_MIN };
+    const int16_t *pixels = run_pixels_at(table, points, instance);
+    for (uint8_t point = 0; point < points; point++) {
+        span.x1 = LV_MIN(span.x1, pixels[2u * point]);
+        span.x2 = LV_MAX(span.x2, pixels[2u * point]);
+        span.y1 = LV_MIN(span.y1, pixels[2u * point + 1u]);
+        span.y2 = LV_MAX(span.y2, pixels[2u * point + 1u]);
+    }
+    int32_t margin = cull->margin[(table->varies & RV_PAINT) ? ((const uint8_t *) run_part(table, PART_PAINT))[instance] : 0u];
+    if (!cull->fixed) {
+        lv_area_t box = run_box(table, record, instance);
+        lv_area_move(&span, box.x1, box.y1);
+    }
+    return span.x1 - margin > area->x2 || span.x2 + margin < area->x1 || span.y1 - margin > area->y2 || span.y2 + margin < area->y1;
+}
+
+/* Every instance of `run`, the template at `shape`, noted in `frame` from place *place and pixel *pixels on, those
+ * painting nothing in the frame's cut noted empty; false where one leaves int16. */
 /* @cost O(instances x (pts + instr)) per refresh; instances <= 1024, pts <= 16; bounded: placing one loops its <= 16 points */
-static bool frame_run(shapes_t *group, struct shapes_frame *frame, ctx_t *context, uint16_t shape, const shapes_rep_t *run,
-                      uint16_t *place, uint16_t *pixels)
+static bool frame_run(shapes_t *group, struct shapes_frame *frame, ctx_t *context, const lv_area_t *content, uint16_t shape,
+                      const shapes_rep_t *run, uint16_t *place, uint16_t *pixels)
 {
     frame->slot[RUN_SLOT(run->run)] = *place;
     shape_t view;
     shape_ld_t line;
     shape_t *placed = shape_load(group, shape, &view, &line);
+    const shape_st_t *record = &group->st[group->ord[shape]];
     const shapes_run_t *table = run_table(group, run);
-    bool hides = (table->varies & (RV_HIDE | RV_LOOSE)) == RV_HIDE;
+    const uint32_t *hide = (table->varies & (RV_HIDE | RV_LOOSE)) == RV_HIDE ? run_part(table, PART_HIDE) : NULL;
+    frame_cull_t cull;
+    frame_cull_open(&cull, table, record, &frame->cut, content);
     for (uint32_t instance = 0, count = run_instances(run); instance < count; instance++) {
-        if (hides && run_hidden(table, instance)) {   /* paints nothing: noted empty, not placed */
-            frame->place[(*place)++] = (frame_place_t) { { 0, 0, -1, -1 }, { 0, 0, -1, -1 }, *pixels };
+        if ((hide && run_bit(hide, instance)) || (cull.on && run_outside(table, record, instance, &cull))) {
+            frame->place[(*place)++] = (frame_place_t) { { 0, 0, -1, -1 }, { 0, 0, -1, -1 }, *pixels };   /* not placed */
             continue;
         }
-        if (!run_place(group, run, &group->st[group->ord[shape]], placed, instance))
+        if (!run_place(group, run, record, placed, instance))
             placed = run_instance(context, group, shape, instance, &view, &line);
         if (!frame_note(frame, &frame->place[(*place)++], placed, pixels)) return false;
     }
     return true;
 }
 
-/* Every run instance of `group` placed once for this refresh, so each band reads where they paint instead of placing
- * them again; none past FRAME_BYTES_MAX, past int16 or without memory, and then they are placed per band. */
+static bool area_within(const lv_area_t *inner, const lv_area_t *outer)
+{
+    return inner->x1 >= outer->x1 && inner->y1 >= outer->y1 && inner->x2 <= outer->x2 && inner->y2 <= outer->y2;
+}
+
+/* Whether `group`, with runs, wants a frame for a draw clipped to `clip` (screen): it holds none, or a cut one that clip
+ * passes, which is dropped; `cut` then the area outside which its instances are noted empty: this refresh's areas, unless
+ * they hold the group's `content` box or the clip passes them (a kept copy's fill), and then none. */
+/* @cost O(held + areas) per refresh; as shapes_snap_forget and refresh_area */
+static bool frame_wanted(shapes_t *group, const lv_area_t *content, const lv_area_t *clip, lv_area_t *cut)
+{
+    if (!group->run_count) return false;   /* runs only: no peak elsewhere */
+    const struct shapes_frame *held = group_frame(group);
+    if (held && (held->cut.x2 < held->cut.x1 || area_within(clip, &held->cut))) return false;   /* this refresh's serves it */
+    if (held) shapes_snap_forget(group);   /* a cut one, and a draw past its cut */
+    *cut = refresh_area();
+    if (!area_within(clip, cut) || area_within(content, cut)) *cut = (lv_area_t) { 0, 0, -1, -1 };
+    return true;
+}
+
+/* Every run instance of `group` that paints in this refresh's areas placed once, so each band reads where they paint
+ * instead of placing them again, the rest noted empty unplaced (frame_wanted()); none past FRAME_BYTES_MAX, past int16
+ * or without memory, and then they are placed per band. `content`: the group's content box on the screen, `clip` the
+ * draw's. */
 /* @cost O(instances x (pts + instr)) per refresh; instances <= 1024, pts <= 16; bounded: frame_run() places a run's instances, which count
  * among the 1024, each loop over its <= 16 points */
-static void shapes_frame(shapes_t *group)
+static void shapes_frame(shapes_t *group, const lv_area_t *content, const lv_area_t *clip)
 {
+    lv_area_t cut;
     uint32_t words, places;
-    size_t bytes = !group->run_count || group_frame(group) ? 0u : frame_bytes(group, &words, &places);   /* runs only: no peak elsewhere */
+    size_t bytes = frame_wanted(group, content, clip, &cut) ? frame_bytes(group, &words, &places) : 0u;
     struct shapes_frame *frame = bytes ? malloc(bytes) : NULL;
     if (!frame) return;
     frame->place = (frame_place_t *) ((char *) frame + sizeof *frame + words * sizeof(int16_t));
     frame->slot = (uint16_t *) (frame->place + places);
+    frame->cut = cut;
     ctx_t context;
     shapes_ctx(group, shapes_state(group), &context);
     uint16_t pixels = 0, place = 0;
     bool fits = true;
     for (uint16_t shape = 0; fits && shape < group->n; shape++) {
         const shapes_rep_t *run = group->ord[shape] & ORD_DYN ? NULL : record_run(group, &group->st[group->ord[shape]]);
-        if (run) fits = frame_run(group, frame, &context, shape, run, &place, &pixels);
+        if (run) fits = frame_run(group, frame, &context, content, shape, run, &place, &pixels);
     }
     if (fits && shapes_hold(group)) *group_frame_slot(group) = frame;
     else free(frame);
@@ -3737,7 +3817,7 @@ static bool held_take(held_fill_t *h, const shape_t *sh, lv_layer_t *layer, cons
     (void) h; (void) sh; (void) layer; (void) cc; (void) snap;
     return false;
 }
-static void shapes_frame(shapes_t *group) { (void) group; }   /* lvmock: every band places its shapes */
+static void shapes_frame(shapes_t *group, const lv_area_t *content, const lv_area_t *clip) { (void) group, (void) content, (void) clip; }   /* lvmock: every band places its shapes */
 LUMILANG_HOT static shape_t *frame_in(const shapes_t *group, const struct shapes_frame *frame, const frame_place_t *place,
                                    uint16_t shape, uint32_t instance, shape_t *view, shape_ld_t *line, const lv_area_t *content,
                                    const lv_area_t *clip)
@@ -4038,8 +4118,10 @@ static __attribute__((noinline)) void run_parts_draw(shapes_t *group, uint16_t s
         run[part] = record_run(group, &group->st[group->ord[shape + part]]);
         places[part] = frame ? &frame->place[frame->slot[RUN_SLOT(run[part]->run)]] : NULL;
     }
+    bool cut = frame && frame->cut.x1 <= frame->cut.x2;   /* most places empty: each skipped before placing */
     for (uint32_t instance = 0, count = run_instances(run[0]); instance < count; instance++)
         for (uint16_t part = 0; part < parts; part++) {
+            if (cut && places[part][instance].drawn.x2 < places[part][instance].drawn.x1) continue;   /* paints nothing this refresh */
             shape_t view;
             shape_ld_t line;
             shape_t *placed = run_in(group, frame, places[part], shape + part, instance, &view, &line, content, &layer->_clip_area);
@@ -4058,7 +4140,9 @@ static __attribute__((noinline)) void shape_run_draw(shapes_t *group, uint16_t s
     const struct shapes_frame *frame = group_frame(group);
     const frame_place_t *places = frame ? &frame->place[frame->slot[RUN_SLOT(run->run)]] : NULL;
     const shapes_run_t *texts = st_text(&group->st[group->ord[shape]]) ? run_table(group, run) : NULL;   /* a text run's table */
+    bool cut = frame && frame->cut.x1 <= frame->cut.x2;   /* most places empty: each skipped before placing */
     for (uint32_t instance = 0, count = run_instances(run); instance < count; instance++) {
+        if (cut && places[instance].drawn.x2 < places[instance].drawn.x1) continue;   /* paints nothing this refresh */
         shape_t view;
         shape_ld_t line;
         shape_t *placed = run_in(group, frame, places, shape, instance, &view, &line, content, &layer->_clip_area);
@@ -4071,7 +4155,7 @@ static __attribute__((noinline)) void shape_run_draw(shapes_t *group, uint16_t s
 LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16_t from, uint16_t to)
 {
     held_fill_t held = { .n = 0 };
-    shapes_frame(g);   /* once a refresh */
+    shapes_frame(g, cc, &layer->_clip_area);   /* once a refresh */
     for (uint16_t k = from; k < to; k++) {
         if (shape_is_text(g, k)) {
             held_draw(&held, layer);   /* what lies under it first */
