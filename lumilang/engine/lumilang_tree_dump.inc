@@ -183,8 +183,9 @@ static void tree_dump_fields(int at, lumilang_dump_record_t *row)
     row->type = TREE_KIND[r->kind].dumped;
     row->id = name;
     row->text = tree_dump_text(&c, r, node, number, sizeof number);
+    static const char *const AXES[] = { "", "x", "y", "xy" };   /* by TF_SCROLL_X | TF_SCROLL_Y */
     row->down_still = (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) == (TF_SCROLL_X | TF_SCROLL_Y);
-    row->scroll = row->down_still ? "xy" : (r->flags & TF_SCROLL_X) ? "x" : (r->flags & TF_SCROLL_Y) ? "y" : "";
+    row->scroll = AXES[r->flags & (TF_SCROLL_X | TF_SCROLL_Y)];
     row->snap = (r->press_kind & TIN_SNAP) ? row->scroll : "";   /* a snapping scroller snaps along its one axis, as layout sets the object's */
     if (*row->scroll) {   /* input: where it is, how far it goes and whether a sweep still moves it */
         int32_t before, after;

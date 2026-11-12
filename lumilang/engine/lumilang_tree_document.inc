@@ -477,6 +477,18 @@ static void tree_control_patch(ctx_t *c, uint16_t at, lumiv_t node)
     if (r->kind == TK_INPUT) tree_field_patch(c, at, node);
 }
 
+/* Record `at` hid or showed at a state change: it repaints (with a line's caps or an arc's edge), its looks read the
+ * state, and on a show they stand as on a node new to the glass (tlook_reshown()). */
+/* @cost O(entries x tracks x entries x sets + areas x areas) per flip; as tlook_binds and tlook_reshown */
+static void tree_record_flipped(ctx_t *c, uint16_t at, bool hidden_was, uint32_t now)
+{
+    tree_node_t *r = &s_tree.n[at];
+    tree_invalidate(r, tree_shape_reach(at));
+    if (!r->look) return;
+    tlook_binds(c, r, now);
+    if (hidden_was) tlook_reshown(s_tree.look[r->look - 1], now);
+}
+
 /* A state change at record `at`, whose node is `node`: what it reads of the state read again; what moved repaints, a
  * size or a hidden that moved asks for the tree to be laid out again (`*relayout`). */
 /* @cost O(classes + len + entries x tracks x entries x sets) per record; as tree_paint, tree_text and tlook_binds; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
@@ -504,13 +516,8 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
     tree_kind_patch(c, at, node, state, !held);   /* kinds: a group's bindings, a bar's or a slider's value */
     if ((r->bound & TREE_READS_STATES) && tree_states(c, r, node)) moved = true;
     if (tree_layout_patch(c, r, node)) *relayout = true;
-    if (hidden_was == (bool) (r->flags & TF_HIDDEN)) {
-        if (r->look) tlook_binds(c, r, now);
-    } else {
-        tree_invalidate(r, tree_shape_reach(at));   /* shapes: with a line's caps or an arc's edge */
-        if (r->look) tlook_binds(c, r, now);
-        if (r->look && hidden_was) tlook_reshown(s_tree.look[r->look - 1], now);   /* looks: new to the glass again */
-    }
+    if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_record_flipped(c, at, hidden_was, now);
+    else if (r->look) tlook_binds(c, r, now);
     if (moved) tree_invalidate(r, 0);
 }
 
