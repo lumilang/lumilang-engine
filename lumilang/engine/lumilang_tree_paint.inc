@@ -273,6 +273,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
 {
     const tree_node_t *r = &s_tree.n[at];
     if (!tree_shown(r)) return;
+    if (tree_repeat_draw(layer, c, at, clip, rc)) return;   /* repeat: a TK_REPEAT draws the band's index window */
     if (!tlook_fade(r, LV_OPA_COVER)) return;
     lv_area_t box, here;
     tree_area(r, &box);
