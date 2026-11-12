@@ -59,6 +59,7 @@ typedef struct {
     lv_opa_t bg_opa;
     uint8_t grow;                      /* a flex weight along the parent's flow; 0 none */
     uint8_t state;                     /* TST_* */
+    uint8_t keys;                      /* the key buckets its patches read, as lumip_entry_t.keys (s_rd_keys), in the room ahead of `font`; 0 unknown: read again */
     uint16_t font;                     /* a role's vocabulary id; 0: the parent's */
     uint16_t look;                     /* 1 + the record's look block; 0 none */
     int16_t value;                     /* a slider's value in steps from min */
