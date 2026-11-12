@@ -4204,6 +4204,12 @@ static bool point_runs_hold(ctx_t *context, shapes_t *group, const shape_t *shap
     return held && held->usable && point_runs_same(held, shape->ld);
 }
 
+/* Whether `shape`'s points or turn read, or it is a run's template holding point runs (each instance's points its own). */
+static bool line_points_held(const shape_t *shape)
+{
+    return shape->pts_dyn || (s_build_run && shape->ld->n_pt_expr);
+}
+
 /* Whether `shape`, a repeat's line whose points or turn read, becomes a record (#3678): its points kept as floats a patch
  * evaluates into, its node's runs held once (point_runs_hold()); `*kept` as shape_records()'s. A polar or packed line,
  * one past LUMILANG_POINTS_MAX_EXPANDED points or whose runs are not its node's keeps its shape_t. */
@@ -4212,7 +4218,7 @@ static bool shape_records_points(ctx_t *context, shapes_t *group, const shape_t 
 {
     const line_draw_t *line = shape->ld;
     *kept = 0;
-    if (!line || !shape->pts_dyn || shape->paint.shadow || shape->total < 2 || !line_src(line) || line->polar
+    if (!line || !line_points_held(shape) || shape->paint.shadow || shape->total < 2 || !line_src(line) || line->polar
         || line->n > (s_build_run ? RUN_PIXEL_POINTS : LUMILANG_POINTS_MAX_EXPANDED) || !line_record_fits(line)
         || !point_runs_hold(context, group, shape, node))   /* a run's template: its instances' floats fit a stack line */
         return false;
@@ -4549,16 +4555,19 @@ static __attribute__((noinline)) void shape_line_points(ctx_t *context, shapes_t
 }
 
 /* A shape's points: from its repeat's line template, or in full; a run's template keeps the runs that read only the index
- * (shapes_run()), which every other instance drops once evaluated. */
+ * (shapes_run()), which every other instance drops once evaluated. True where a patch evaluates a run again: one that reads
+ * more than the indexes (shape_run_fixed()), as an instance of its own would keep. */
 /* @cost O(pts x count x instr + ptx x len) per shape; as shape_line_points */
-static void shape_points_build(ctx_t *context, shapes_t *group, lumiv_t node, line_draw_t *line)
+static bool shape_points_build(ctx_t *context, shapes_t *group, lumiv_t node, line_draw_t *line)
 {
     if (s_line_templates_open) {
         shape_line_points(context, group, node, line);
-        return;
+        return line->n_pt_expr;
     }
     build_line_points(context, group->obj, node, line);
     if (!s_build_run) shape_points_fix(group, line);
+    else if (line->n_pt_expr <= 16u) return line_runs_fixed(group, line) != (uint16_t) ((1u << line->n_pt_expr) - 1u);   /* a bit a run */
+    return line->n_pt_expr;
 }
 
 /* @cost O(pts x count x instr + ptx x len) per shape; pts <= 32, ptx <= 64, len <= 200 */
@@ -4595,10 +4604,9 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
     if (t != LUMIVV_BOX && !(sh->ld = line_draw_alloc(c, node, g->obj, t == LUMIVV_POLYGON)))
         LUMILOG(W, 101, "no memory for a shape's points; it is not drawn");
     if (sh->ld) {
-        shape_points_build(c, g, node, sh->ld);
+        bool rereads = shape_points_build(c, g, node, sh->ld);
         g->tick |= sh->ld->pt_expr_tick;
-        sh->pts_dyn = value_reads(g->doc, lumiv_get(node, LUMIK_ROTATE)) | (sh->ld->n_pt_expr ? READ_STATE : 0)
-                    | (sh->ld->pt_expr_tick ? READ_TICK : 0);
+        sh->pts_dyn = value_reads(g->doc, lumiv_get(node, LUMIK_ROTATE)) | (rereads ? READ_STATE : 0) | (sh->ld->pt_expr_tick ? READ_TICK : 0);
         run_turn_reads(sh);
     }
     shape_paint_looked(c, g, node, sh, sh->total ? held_picks(c, node) : 0);
