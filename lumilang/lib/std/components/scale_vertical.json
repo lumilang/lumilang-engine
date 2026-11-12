@@ -58,7 +58,7 @@
           {
             "type": "box",
             "class": [
-              "minor",
+              "{i % major_every ? 'minor' : 'major'}",
               {
                 "param": "look"
               },
@@ -71,8 +71,8 @@
                 "param": "tint"
               }
             },
-            "hidden": "{i % major_every ? ml <= 0 : 1}",
-            "width": "{abs(slm)}",
+            "hidden": "{i % major_every ? ml <= 0 : tl <= 0}",
+            "width": "{abs((i % major_every ? slm : sl))}",
             "height": {
               "param": "sw"
             },
@@ -81,45 +81,7 @@
               0
             ],
             "at": [
-              "{((flip ? half - 1 : w - 2 + half) - max(slm, 0)) * 100 / w}",
-              "{((i == ticks - 1 ? 0 : h - 1 - floor(i * h / (ticks - 1))) - high) * 100 / h}"
-            ]
-          }
-        ]
-      },
-      {
-        "type": "repeat",
-        "count": {
-          "param": "ticks"
-        },
-        "children": [
-          {
-            "type": "box",
-            "class": [
-              "major",
-              {
-                "param": "look"
-              },
-              {
-                "param": "look_if"
-              }
-            ],
-            "style": {
-              "background-color": {
-                "param": "tint"
-              }
-            },
-            "hidden": "{i % major_every ? 1 : tl <= 0}",
-            "width": "{abs(sl)}",
-            "height": {
-              "param": "sw"
-            },
-            "anchor": [
-              0,
-              0
-            ],
-            "at": [
-              "{((flip ? half - 1 : w - 2 + half) - max(sl, 0)) * 100 / w}",
+              "{((flip ? half - 1 : w - 2 + half) - max((i % major_every ? slm : sl), 0)) * 100 / w}",
               "{((i == ticks - 1 ? 0 : h - 1 - floor(i * h / (ticks - 1))) - high) * 100 / h}"
             ]
           }
