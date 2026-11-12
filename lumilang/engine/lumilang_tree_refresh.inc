@@ -124,14 +124,19 @@ static int32_t tlook_grow_of(const tree_node_t *r)
     return 0;
 }
 
-/* A record's box grown by what its press look may add, a slider's knob past its track, a turned picture's reach, and by `grow`. */
+/* A record's box grown by what its press look may add, a slider's knob past its track, and by `grow`; a turned
+ * picture's area joined, as grown. */
 /* @cost O(tracks + areas x areas) per call; as tlook_grow_of and tree_inv */
 static void tree_invalidate(const tree_node_t *r, int32_t grow)
 {
-    lv_area_t a;
+    lv_area_t a, turned;
     tree_area(r, &a);
-    grow = LV_MAX(grow + tlook_grow_of(r) + tree_knob_draw_reach(r) + tree_turn_reach(r), s_tree_compose.shadow_reach((uint16_t) (r - s_tree.n)));   /* compose: with its shadow's room, as an object's ext draw size */
+    turned = a;
+    grow += tlook_grow_of(r) + tree_knob_draw_reach(r);
+    if (tree_turned_area(r, &turned)) lv_area_increase(&turned, grow, grow);
+    grow = LV_MAX(grow, s_tree_compose.shadow_reach((uint16_t) (r - s_tree.n)));   /* compose: with its shadow's room, as an object's ext draw size */
     lv_area_increase(&a, grow, grow);
+    lv_area_join(&a, &a, &turned);   /* motion: where a turned picture draws */
     s_tree_compose.copy_touch((uint16_t) (r - s_tree.n));   /* compose: the copies holding it are stale */
     tree_inv(&a);
 }
