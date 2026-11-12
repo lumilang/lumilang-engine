@@ -819,21 +819,37 @@ static look_node_t tlook_carried(const tlook_t *l)
     return n;
 }
 
-/* Before a build of the document the glass shows: every live tree's document looks kept by key, as look_begin() keeps
- * an object screen's, for the build to take back (tlook_restore); the build's end drops the rest. */
-/* @cost O(trees x looks x (node_sets + tracks)) per build; as tlook_carried and look_carry_add */
+/* `tree`'s document looks kept by key for the build that replaces it to take back (tlook_restore); a records build's
+ * end drops what it left. */
+/* @cost O(looks x (node_sets + tracks)) per call; as tlook_carried and look_carry_add */
+static void tlook_carry_tree(tree_t *tree)
+{
+    tree_t *was = tree_enter(tree);
+    for (uint16_t i = 0; i < s_tree.n_look; i++) {
+        if (!s_tree.look[i]->n_own || !*tlook_key(s_tree.look[i])) continue;
+        look_node_t n = tlook_carried(s_tree.look[i]);
+        look_carry_add(&n);
+    }
+    tree_leave(was);
+}
+
+/* Before a build of the document the glass shows: every live tree's looks kept, as look_begin() keeps an object screen's. */
+/* @cost O(trees x looks x (node_sets + tracks)) per build; as tlook_carry_tree */
 static void tlook_carry_take(void)
 {
-    for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
-        if (tree->dead) continue;
-        tree_t *was = tree_enter(tree);
-        for (uint16_t i = 0; i < s_tree.n_look; i++) {
-            if (!s_tree.look[i]->n_own || !*tlook_key(s_tree.look[i])) continue;
-            look_node_t n = tlook_carried(s_tree.look[i]);
-            look_carry_add(&n);
-        }
-        tree_leave(was);
-    }
+    for (tree_t *tree = s_tree_list; tree; tree = tree->next)
+        if (!tree->dead) tlook_carry_tree(tree);
+}
+
+/* `tree`'s root deleted, as a rebuild's swap does before the build: its looks kept, as look_delete_cb() keeps a widget's,
+ * unless its screen went with no build after it or a tree built in its place is up already. */
+/* @cost O(trees + looks x (node_sets + tracks)) per call; as tlook_carry_tree */
+static void tlook_carry_going(tree_t *tree)
+{
+    if (s_look_gone || tree->dead) return;
+    for (const tree_t *other = s_tree_list; other; other = other->next)
+        if (other != tree && !other->dead) return;
+    tlook_carry_tree(tree);
 }
 
 /* A block's document looks as the glass showed them before a rebuild, carried by `key` (look_restore()), the bases
