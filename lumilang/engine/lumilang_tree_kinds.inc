@@ -553,10 +553,6 @@ static bool tree_arc_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
     if (lumiv_ok(lumiv_get(P(c, node, LUMIK_ON), LUMIK_CHANGE))) s_tree.n[at].flags |= TF_TAP;   /* controls: it takes the press: a finger turns it (lumilang_tree_input_value.inc) */
     if (s_tree_trial) return true;   /* a trial hosts nothing: its reading has been asked */
-    if (lumiv_ok(tree_key(c, node, LUMIK_BACKGROUND_OPACITY)) && !lumiv_ok(tree_key(c, node, LUMIK_BACKGROUND_COLOR))) {
-        tree_reason_once("oddity", "arc-ground-no-colour");   /* an opacity for a ground no class colours: a record paints none (ODDITIES.txt) */
-        return false;
-    }
     tree_arc_t *arc = lumilang_calloc(1, sizeof *arc);
     if (!arc || !tree_host_add(at, TK_ARC, arc)) {
         free(arc);

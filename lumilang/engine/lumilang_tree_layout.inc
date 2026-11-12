@@ -272,38 +272,6 @@ static bool tree_floored(const tree_node_t *r, bool horizontal)
     return floor_stretches(size_whole(size), horizontal ? r->min_w : r->min_h);
 }
 
-/* Whether a box holds a share on an axis that can make its content more than the box once placed: a child whose percent
- * is worked out of the box's side, shown or not, along the box's flow (the content is the sum it adds to), with a margin
- * there, or of more than the whole. Across the flow the content is the largest child's, so a share of at most the whole
- * and no margin stays inside the box. */
-/* @cost O(children x depth) per call; children = the box's own, each as tree_share */
-static bool tree_holds_share(const tree_node_t *box, bool horizontal)
-{
-    bool along = tree_flows_along(box, horizontal);
-    for (uint16_t k = box->first; k != TREE_NONE; k = s_tree.n[k].next) {
-        const tree_node_t *q = &s_tree.n[k];
-        size_val_t size;
-        if (tree_floats(q) || !tree_percent(box, q, horizontal, &size) || !tree_share(box, horizontal, size)) continue;
-        if (along || tree_margin_sum(q, horizontal) || size_px(size, 1000) > 1000) return true;
-    }
-    return false;
-}
-
-/* A floored stretch with a share in it that can widen it: percent_place() gives the share its part while the stretch
- * still sizes by its content, so a share placed along its flow can widen the stretch and what hugs around it, and the
- * next share is a part of more, which SPEC.md section 3 rules out ("Nothing flows back"). The record layout measures a
- * box without its shares and places them once, so a document with such a stretch is refused. */
-/* @cost O(nodes x children x depth) per build; nodes = the entered tree's records from `from`; bounded: the children of all the records together are the records, each read once per axis */
-static bool tree_share_widens(uint16_t from)
-{
-    for (uint16_t at = LV_MAX(from, 1u); at < s_tree.count; at++) {
-        const tree_node_t *r = &s_tree.n[at];
-        if (!tree_built(r)) continue;   /* asked in its trial */
-        if ((tree_floored(r, true) && tree_holds_share(r, true)) || (tree_floored(r, false) && tree_holds_share(r, false))) return true;
-    }
-    return false;
-}
-
 /* A record the objects first lay out at no width and so first take higher than it ends: a label of several lines in a
  * box that is not its text's. A wrapping row is laid out again once its width is known, at `fill` as when it hugs. */
 static bool tree_high_at_first(const tree_node_t *r)
@@ -333,42 +301,21 @@ static int tree_span(const tree_node_t *q, int columns)
     return tree_clamp(1, span, columns);
 }
 
-/* A grid of shared rows, more than one, that is as high as its content: lv_grid shares out the height the grid has,
- * and that height is its content's, so the objects stay at their first layout's, the tallest child's, split over the
- * rows. Records measure content rows, so a document with such a grid is refused. A hidden child counts: it can show. */
-/* @cost O(nodes x depth) per build; nodes = the entered tree's records from `from`, each grid as tree_hugs; bounded: the children of all the grids together are the records, each placed once */
-static bool tree_rows_share_content(uint16_t from)
-{
-    for (uint16_t at = from; at < s_tree.count; at++) {
-        const tree_node_t *r = &s_tree.n[at];
-        if (!tree_built(r) || !tree_grid(r) || (tree_lay(r)->flags & TL_ROWS_CONTENT) || !tree_hugs(r, false)) continue;
-        int columns = tree_lay(r)->columns, row = 0, column = 0, placed_row = 0, placed_column = 0;
-        for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next)
-            grid_place(&row, &column, tree_span(&s_tree.n[k], columns), columns, &placed_row, &placed_column);
-        if (placed_row > 0) return true;
-    }
-    return false;
-}
-
 /* Which layouts of the records from `from` on are not the records' to lay out, a bit each. A record not read
  * (TREE_UNBUILT) is asked as a child only: its subtree was asked in its trial (tree_trial_close). */
-enum { TREE_KEEPS_SHARE = 1, TREE_KEEPS_ROWS = 2, TREE_KEEPS_LINES = 4 };
+enum { TREE_KEEPS_LINES = 4 };
 static uint8_t s_tree_keeps;   /* what the trials of the build under way found */
 
-/* @cost O(nodes x children x depth + nodes x depth x depth) per build; as tree_share_widens, tree_first_height_stays and tree_rows_share_content */
+/* @cost O(nodes x depth x depth) per build; as tree_first_height_stays */
 static uint8_t tree_layout_keeps(uint16_t from)
 {
-    return (uint8_t) ((tree_share_widens(from) ? TREE_KEEPS_SHARE : 0) | (tree_rows_share_content(from) ? TREE_KEEPS_ROWS : 0)
-                      | (tree_first_height_stays(from) ? TREE_KEEPS_LINES : 0));
+    return (uint8_t) (tree_first_height_stays(from) ? TREE_KEEPS_LINES : 0);
 }
 
-/* Why a layout is not the records' to lay out, by the reason's name and its kind (`*what`), the first of `keeps`; NULL:
- * the records lay it out. */
+/* Why a layout is not the records' to lay out, by the reason's name and its kind (`*what`); NULL: the records lay it out.
+ * A share in a floored stretch and the rows of a grid whose height is its content's are the records' (DEC-265 4a, 4b). */
 static const char *tree_layout_kept(uint8_t keeps, const char **what)
 {
-    *what = "doc";
-    if (keeps & TREE_KEEPS_SHARE) return "share-in-stretch";
-    if (keeps & TREE_KEEPS_ROWS) return "rows-in-hug";
     *what = "oddity";
     return keeps & TREE_KEEPS_LINES ? "label-first-layout" : NULL;
 }
@@ -401,14 +348,15 @@ typedef int32_t (*tree_measure_function)(uint16_t at, bool horizontal, int32_t r
 static const tree_measure_function s_tree_measure;
 
 /* A grid's rows: every shown child given its cell in turn by grid_place(), as the objects' build gives it; content
- * rows as high as their tallest child, FR rows sharing `room`. With `room` < 0 the grid is being measured: content
- * rows whatever it states, a percent child counting nothing. The row count. */
+ * rows as high as their tallest child, FR rows sharing `room`, a grid whose height is its content's content rows too
+ * (DEC-265 4b). With `room` < 0 the grid is being measured: content rows whatever it states, a percent child counting
+ * nothing. The row count. */
 /* @cost O(nodes x depth) per call; as tree_measure of each child */
 static int tree_grid_rows(uint16_t at, int32_t room, int32_t *height)
 {
     const tree_node_t *r = &s_tree.n[at];
     const tree_lay_t *grid = tree_lay(r);
-    bool content = room < 0 || (grid->flags & TL_ROWS_CONTENT);
+    bool content = room < 0 || (grid->flags & TL_ROWS_CONTENT) || tree_hugs(r, false);
     int row = 0, column = 0, placed_row = 0, placed_column = 0;
     memset(height, 0, sizeof(int32_t) * LUMILANG_GRID_MAX_ROWS);
     for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
