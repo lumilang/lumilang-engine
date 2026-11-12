@@ -1,0 +1,62 @@
+{
+  "params": {
+    "count": 12,
+    "from": 0,
+    "to": 360,
+    "inner": 0,
+    "outer": 0,
+    "class": [],
+    "style": {}
+  },
+  "root": {
+    "type": "shapes",
+    "binding": {
+      "st": "{floor((wrap(to - from, 360) || 360) / (wrap(to - from, 360) ? count - 1 : count))}"
+    },
+    "children": [
+      {
+        "type": "repeat",
+        "count": {
+          "param": "count"
+        },
+        "as": "k",
+        "children": [
+          {
+            "type": "line",
+            "class": {
+              "param": "class"
+            },
+            "style": {
+              "param": "style"
+            },
+            "points": [
+              [
+                "{(floor(w / 2) + floor(floor(min(w, h) / 2) * round(2 * inner) / 100) * cos(from + k * st) - floor(floor(min(w, h) / 2) * round(2 * inner) / 100) * cos(from + k * st) % 1) * 100 / w}",
+                "{(floor(h / 2) + floor(floor(min(w, h) / 2) * round(2 * inner) / 100) * sin(from + k * st) - floor(floor(min(w, h) / 2) * round(2 * inner) / 100) * sin(from + k * st) % 1) * 100 / h}"
+              ],
+              [
+                "{(floor(w / 2) + floor(floor(min(w, h) / 2) * round(2 * outer) / 100) * cos(from + k * st) - floor(floor(min(w, h) / 2) * round(2 * outer) / 100) * cos(from + k * st) % 1) * 100 / w}",
+                "{(floor(h / 2) + floor(floor(min(w, h) / 2) * round(2 * outer) / 100) * sin(from + k * st) - floor(floor(min(w, h) / 2) * round(2 * outer) / 100) * sin(from + k * st) % 1) * 100 / h}"
+              ]
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "example": {
+    "instance": {
+      "width": 200,
+      "height": 200,
+      "count": 12,
+      "from": 270,
+      "to": 270,
+      "inner": 35,
+      "outer": 46,
+      "style": {
+        "stroke-color": "fg",
+        "stroke-width": 3
+      }
+    }
+  }
+}

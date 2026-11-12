@@ -238,7 +238,7 @@ static bool compile_key(value_compiler_t *c, const char *name, unsigned length)
 /* A literal's units: the op a value compiles (0 none, OP_RUN a line's only), and the name a line's point reads N times. */
 typedef struct { char suffix[4], name[4]; uint8_t op; } value_unit_t;
 static const value_unit_t VALUE_UNITS[] = {
-    { "mm", "mm", OP_MM }, { "%", "pct", OP_PERCENT }, { "px", "", 0 }, { "deg", "", 0 }, { "vw", "vw", OP_RUN }, { "vh", "vh", OP_RUN },
+    { "mm", "mm", OP_MM }, { "%", "pct", OP_PERCENT }, { "px", "px", 0 }, { "deg", "", 0 }, { "vw", "vw", OP_RUN }, { "vh", "vh", OP_RUN },
 };
 
 /* A literal's unit: its op, or in a line's point N x the name the line reads; false for a letter after the number. */

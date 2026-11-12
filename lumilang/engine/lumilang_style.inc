@@ -133,7 +133,6 @@ static const unsigned char STYLE_PAINT_ID[] = {
     LUMIK_PADDING, LUMIK_OPACITY, LUMIK_FONT,
     LUMIK_ARC_COLOR, LUMIK_TRACK_COLOR, LUMIK_ARC_WIDTH, LUMIK_FROM, LUMIK_TO, LUMIK_ARC_KNOB,
     LUMIK_ARC_MODE,
-    LUMIK_SCALE_COLOR, LUMIK_SCALE_WIDTH, LUMIK_SCALE_TICK_LENGTH,
     LUMIK_STROKE_COLOR, LUMIK_STROKE_WIDTH, LUMIK_FILL_COLOR,
     LUMIK_GRADIENT_SHAPE, LUMIK_GRADIENT_VIA, LUMIK_GRADIENT_VIA_AT, LUMIK_FILL_DITHER, LUMIK_FILL_GRAIN, LUMIK_FILL_SEED, LUMIK_FILL_PATTERN,
     LUMIK_FILL_LEVEL, LUMIK_FILL_PITCH, LUMIK_FILL_ANGLE, LUMIK_FILL_JITTER, LUMIK_FILL_ALPHA, LUMIK_FILL_COUNT, LUMIK_FILL_GLOW, LUMIK_FILL_BLUR,
@@ -285,7 +284,6 @@ static void apply_style_obj(ctx_t *c, lv_obj_t *o, lumiv_t st)
         if (f) lv_obj_set_style_text_font(o, f, LV_PART_MAIN);
     }
     apply_arc_style(c, o, st, when);
-    apply_scale_style(c, o, st, when);
     apply_line_style(c, o, st, when);
 }
 
@@ -332,6 +330,7 @@ static void record_cond_refs(ctx_t *c, lv_obj_t *o, lumiv_t ref, int depth)
  * way out). Deliberately not on apply_style_obj()'s (c, o, st, when) chain -
  * that chain is the paint path lumilang/test_lumilang.py holds lumilangcheck's LVGL
  * pool model to. @req UI-37 */
+/* @cost O(keys) per node; a few context keys, a length among them a value string's program of <= 64 instructions */
 static void apply_style_ctx(ctx_t *c, lumiv_t st)
 {
     lumiv_t when = lumiv_get(st, LUMIK_WHEN), v;

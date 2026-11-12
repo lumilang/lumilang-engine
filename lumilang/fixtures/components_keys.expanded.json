@@ -96,7 +96,7 @@
                 "y": 50
               },
               {
-                "x": "{min(a.t.w * 8, g.uptime)}",
+                "x": "{min(a.t.n * 8, g.uptime)}",
                 "y": 50
               }
             ],
@@ -185,7 +185,7 @@
                 "y": 50
               },
               {
-                "x": "{min(b.t.w * 8, g.uptime)}",
+                "x": "{min(b.t.n * 8, g.uptime)}",
                 "y": 50
               }
             ],
@@ -274,7 +274,7 @@
                 "y": 50
               },
               {
-                "x": "{min(r_0.t.w * 8, g.uptime)}",
+                "x": "{min(r_0.t.n * 8, g.uptime)}",
                 "y": 50
               }
             ],
@@ -363,7 +363,7 @@
                 "y": 50
               },
               {
-                "x": "{min(r_1.t.w * 8, g.uptime)}",
+                "x": "{min(r_1.t.n * 8, g.uptime)}",
                 "y": 50
               }
             ],

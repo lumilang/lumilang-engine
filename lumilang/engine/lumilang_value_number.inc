@@ -359,6 +359,22 @@ static bool float_parts(float value, uint32_t *mantissa, int *exponent)
     return true;
 }
 
+/* The whole number nearest `value` x `scale` x 2^`shift` (`scale` <= 255), halves away from zero, held at +-2^30: from
+ * the float's bits, no floating-point operation. Where a value's number leaves for a part that computes in integers. */
+static int32_t number_scaled(float value, uint32_t scale, int shift)
+{
+    uint32_t mantissa, whole;
+    int exponent;
+    if (!float_parts(value, &mantissa, &exponent)) return 0;
+    mantissa *= scale;   /* under 2^32 */
+    exponent += shift;
+    if (exponent >= 0) whole = exponent > 30 || mantissa >> (30 - exponent) ? 0x40000000u : mantissa << exponent;
+    else if (exponent < -32) whole = 0;
+    else whole = exponent == -32 ? mantissa >> 31 : (mantissa >> -exponent) + (mantissa >> (-exponent - 1) & 1u);
+    if (whole > 0x40000000u) whole = 0x40000000u;
+    return float_bits(value) >> 31 ? -(int32_t) whole : (int32_t) whole;
+}
+
 /* round(sqrt(w)), digit by digit over two words: no division, no multiply. */
 /* @cost O(32) per call; bounded: two bits of `w` a pass */
 static uint32_t square_root_wide(uint32_t high, uint32_t low)

@@ -3,8 +3,9 @@
 
     python3 lumilang/examples/std-instrument/test_identical.py    needs render_harness/build.py first
 
-Renders std-instrument (its `use` inlined by lumilanglib) and std-instrument-copy with render_harness at each
-round board's own size and density, and fails on the first byte that differs.
+Renders std-instrument and std-instrument-copy, each as a deploy sends it (lumilang/libdoc.py: a `use` inlined, a
+`scale` as its library instance), with render_harness at each round board's own size and density, and fails on the
+first byte that differs.
 @req FMT-21
 """
 import subprocess
@@ -15,6 +16,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent.parent
 HARNESS = ROOT / "lumilang" / "render_harness" / "build" / "render_harness"
+sys.path.insert(0, str(ROOT / "lumilang"))
+import libdoc  # noqa: E402
 BOARDS = (("240x240", 265), ("466x466", 461))
 
 
@@ -31,14 +34,11 @@ def main():
     if not HARNESS.is_file():
         sys.exit(f"FAIL: {HARNESS} is not built - run python3 lumilang/render_harness/build.py")
     with tempfile.TemporaryDirectory() as scratch:
-        inlined = Path(scratch, "inlined.lumi.json")
-        inlined.write_text(subprocess.run(
-            ["node", str(ROOT / "node_modules" / ".bin" / "lumilanglib"), "resolve", str(HERE / "std-instrument.lumi.json"),
-             "--lib", str(ROOT / "lumilang" / "lib")], check=True, capture_output=True, text=True).stdout)
+        inlined, copied = libdoc.resolved_paths([HERE / "std-instrument.lumi.json", HERE / "std-instrument-copy.lumi.json"], scratch)
         failed = 0
         for size, dpi in BOARDS:
             library_png = render(inlined, Path(scratch, f"std-{size}.png"), size, dpi)
-            copy_png = render(HERE / "std-instrument-copy.lumi.json", Path(scratch, f"copy-{size}.png"), size, dpi)
+            copy_png = render(copied, Path(scratch, f"copy-{size}.png"), size, dpi)
             same = library_png == copy_png
             failed += not same
             print(f"{'ok  ' if same else 'FAIL'} {size} round at {dpi} dpi: std-instrument "

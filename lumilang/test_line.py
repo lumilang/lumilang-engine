@@ -33,7 +33,9 @@ from pixelrun import FAILS, fail, sendable
 from displaysim import read_png
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lumilangvalues import calc, read  # noqa: E402
+import libdoc  # noqa: E402
 
 CARRIER = "clock-face"
 SIZE = "320x240"
@@ -58,6 +60,7 @@ def render(tmp, name, document, state=None, again=None, extra=()):
     """The framebuffer's digest; `again` is a second state, patched in; `extra`, more harness flags."""
     src = tmp / f"{name}.lumi.json"
     src.write_text(json.dumps(document, indent=1))
+    src.write_text(libdoc.resolved_text(src))   # a `ticks` or `needle` reaches the panel lowered to its std instance
     args = ["--doc", str(src), "--png", str(tmp / name), "--no-tree", *extra]
     if state is not None:
         args += ["--state", json.dumps(state)]
@@ -194,6 +197,43 @@ def test_needle(tmp):
         fail("two different `needle.value` readings drew the same "
              "framebuffer; the renderer is not reading the document's "
              "value")
+
+
+def ink(folder, name, document, state=None):
+    """The box of the pixels `document` draws that the same box without its node does not: (left, top, right, bottom)."""
+    render(folder, name, document, state)
+    width, height, rows = read_png(folder / f"{name}-{SIZE}.png")
+    _, _, bare = read_png(folder / f"needle_bare-{SIZE}.png")
+    lit = [(x, y) for y in range(height) for x in range(width) if rows[y][3 * x:3 * x + 3] != bare[y][3 * x:3 * x + 3]]
+    if not lit:
+        return None
+    return (min(x for x, _ in lit), min(y for _, y in lit), max(x for x, _ in lit), max(y for _, y in lit))
+
+
+# (what, value, from, to, the pixels it inks: left, top, right, bottom of a 2 px stroke in the 100 px box)
+NEEDLE_TIPS = (
+    ("value 0 of a full turn from 0 points at three o'clock", 0, 0, 360, (49, 49, 99, 50)),
+    ("a quarter turn points at six o'clock", 25, 0, 360, (49, 49, 50, 99)),
+    ("half a turn points at nine o'clock", 50, 0, 360, (0, 49, 50, 50)),
+    ("from equal to to is the full circle from there, its minimum at twelve o'clock", 0, 270, 270, (49, 0, 50, 50)),
+    ("halfway round that circle is six o'clock", 50, 270, 270, (49, 49, 50, 99)),
+    ("315 to 45 is the 90 degrees across the right, its midpoint three o'clock", 50, 315, 45, (49, 49, 99, 50)),
+    ("135 to 45 is 270 degrees the long way, its midpoint twelve o'clock", 50, 135, 45, (49, 0, 50, 50)),
+)
+
+
+def test_needle_points(folder):
+    """A needle is one stroke from its box's centre to the point its value turns to, `length` in radius units (50 reaches
+    the edge); a value bound to state draws what the same number written draws. @req UI-30"""
+    render(folder, "needle_bare", box_doc({"type": "box", "id": "nd", "width": 100, "height": 100}, "needle_probe"))
+    for at, (what, value, from_degrees, to_degrees, want) in enumerate(NEEDLE_TIPS):
+        got = ink(folder, f"needle_tip{at}", doc_needle(value, 50, from_degrees, to_degrees))
+        if got is None or max(abs(edge - wanted) for edge, wanted in zip(got, want)) > 1:
+            fail(f"a needle: {what}: it inks {got}, not {want}")
+    written = render(folder, "needle_written", doc_needle(25, 50, 0, 360))
+    bound = render(folder, "needle_bound", doc_needle({"$": "v", "min": 0, "max": 100}, 50, 0, 360), state={"v": 25})
+    if written is None or written != bound:
+        fail("a needle bound to a state value of 25 does not draw what the written 25 draws")
 
 
 def doc_trend(count=8):
@@ -922,6 +962,7 @@ def main():
         test_points(tmp)
         test_ticks(tmp)
         test_needle(tmp)
+        test_needle_points(tmp)
         test_trend(tmp)
         test_route(tmp)
         test_points_repeat(tmp)
