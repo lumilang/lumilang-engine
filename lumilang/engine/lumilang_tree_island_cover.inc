@@ -325,6 +325,7 @@ typedef struct {
     int8_t found[6];    /* the reasons of the node being read, each once */
     uint8_t n_found;
     bool box_paint;     /* a class paints a box under a picture, a line or a polygon (TV_KIND_PAINT) */
+    lumiv_t node;          /* the node being read, its instance's root */
 } tree_cover_t;
 
 /* @cost O(reasons x len) per miss; as tree_reason */
@@ -532,8 +533,8 @@ static bool tree_cover_bound(tree_cover_t *cover, lumiv_t member, const char *na
     return !detail || *detail;
 }
 
-/* A scroll the records offset: `y`, and on a row `x` along its flow as well (`both`, and `x` on a col or a box, are
- * the objects' alone). */
+/* A scroll the records offset: `y`, and on a row `x` along its flow as well (`x` on a col or a box is the objects'
+ * alone; `both` on a row is tree_cover_both()'s). */
 static bool tree_scroll_covered(lumiv_t scroll, int kind)
 {
     int axis = lumiv_is_str(scroll) ? lumiv_vocab(scroll) : LUMIVV_NONE;
@@ -630,11 +631,29 @@ static bool tree_cover_declared(tree_cover_t *cover, lumiv_t motion)
     return true;
 }
 
+/* input: `both` on a row whose children cannot reach past its content box down it, so it scrolls along its flow alone,
+ * as LVGL's scroll finds no room down it (lv_obj_get_scroll_bottom()): a row that neither wraps nor is a grid, each child
+ * `height: fill` with no margin, no floor, no place, no class and no size patch of its own. */
+/* @cost O(children x keys) per node; as lumiv_get over the row's children, for a `both` alone */
+static bool tree_cover_both(const tree_cover_t *cover, lumiv_t scroll, int kind)
+{
+    static const uint16_t REACH[] = { LUMIK_MARGIN, LUMIK_MARGIN_TOP, LUMIK_MARGIN_BOTTOM, LUMIK_MIN_HEIGHT, LUMIK_AT, LUMIK_CLASS, LUMIK_STYLE, LUMIK_WHEN };
+    if (kind != TK_ROW || !lumiv_is_str(scroll) || lumiv_vocab(scroll) != LUMIVV_BOTH || lumiv_is_true(P(cover->c, cover->node, LUMIK_WRAP))
+        || lumiv_ok(P(cover->c, cover->node, LUMIK_COLUMNS))) return false;
+    LUMIV_FOREACH(child, lumiv_get(cover->node, LUMIK_CHILDREN)) {
+        lumiv_t height = lumiv_get(child, LUMIK_HEIGHT);
+        if (!lumiv_is_obj(child) || !lumiv_is_str(height) || lumiv_vocab(height) != LUMIVV_FILL) return false;
+        for (size_t at = 0; at < sizeof REACH / sizeof REACH[0]; at++)
+            if (lumiv_ok(lumiv_get(child, REACH[at]))) return false;
+    }
+    return true;
+}
+
 /* The forms that read the node's place in the flow: a scroll along it, a margin under a row or a col. */
 static bool tree_cover_flow(const tree_cover_t *cover, int form, lumiv_t member, int kind)
 {
     if (form == TV_MARGIN) return cover->parent == TK_ROW || cover->parent == TK_COL;
-    if (form == TV_ALONG) return tree_scroll_covered(member, kind);
+    if (form == TV_ALONG) return tree_scroll_covered(member, kind) || tree_cover_both(cover, member, kind);
     return lumiv_is_str(member) && lumiv_vocab(member) == LUMIVV_X;
 }
 
@@ -781,6 +800,7 @@ static int tree_cover_own(tree_cover_t *cover, lumiv_t node)
     node = tree_instance(c, node);   /* kinds: an instance is its definition's root, in its scope, as the records build it */
     scope_read_in(c, node.s);
     c->cls_valid = false;
+    cover->node = node;
     lumiv_t type = lumiv_get(node, LUMIK_TYPE);
     int kind = lumiv_is_str(type) ? tree_kind(lumiv_vocab(type)) : -1;
     if (kind < 0) return tree_cover_unknown(cover, type);
