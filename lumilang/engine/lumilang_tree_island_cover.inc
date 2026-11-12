@@ -481,16 +481,6 @@ static bool tree_cover_bound(tree_cover_t *cover, lumiv_t member, const char *na
     return !detail || *detail;
 }
 
-/* A text: any, a range's width kept as the objects keep it (tree_reserve_read()); one that fades between picked values
- * is counted under its own name. */
-/* @cost O(reasons x len) per miss; as tree_cover_miss */
-static bool tree_cover_text(tree_cover_t *cover, lumiv_t member, const char *name)
-{
-    if (cover->kind != TK_LABEL && value_is(member) && value_fades(cover->c, member))   /* a button's caption fades on objects only; a label's on both (looks) */
-        tree_cover_miss(cover, "value", name, "=fades");
-    return true;
-}
-
 /* A scroll the records offset: `y`, and on a row `x` along its flow as well (`both`, and `x` on a col or a box, are
  * the objects' alone). */
 static bool tree_scroll_covered(lumiv_t scroll, int kind)
@@ -586,7 +576,7 @@ static bool tree_cover_form(tree_cover_t *cover, const tree_cover_key_t *row, lu
     case TV_PLAIN: return tree_cover_plain(member);
     case TV_BOUND: return tree_cover_bound(cover, member, name, where);
     case TV_VALUE: return tree_cover_value(member) || (where == TC_LOOK && row->key == LUMIK_OPACITY && tree_cover_passes(member));
-    case TV_TEXT: return tree_cover_text(cover, member, name);
+    case TV_TEXT: return true;   /* a picked caption of a button or an arc snaps on both paths (LUMIP_TEXT_SUB), a label's fades on both (looks) */
     case TV_CHILDREN: return lumiv_is_arr(member);
     case TV_SCROLL: case TV_ALONG: case TV_MARGIN: return tree_cover_flow(cover, row->form, member, kind);
     case TV_AT: case TV_UNEASED: return !tree_cover_eased(member);
