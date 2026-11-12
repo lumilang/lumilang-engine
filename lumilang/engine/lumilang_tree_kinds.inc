@@ -670,11 +670,12 @@ static void tree_arc_swept(void *hosted, int32_t behind)
 }
 
 /* Whether an arc's new reading lands in the call that reads it: its binding has an `ease` (its slot sweeps the reading
- * itself), a hidden part or one just shown (drawn as a build draws it, as gate_show() patches an object's). */
+ * itself), its `motion` is `none`, a hidden part or one just shown (drawn as a build draws it, as gate_show() patches
+ * an object's). */
 /* @cost O(classes) per call; as tree_reading_source */
 static bool tree_arc_lands(ctx_t *c, const tree_node_t *r, lumiv_t node, const tree_arc_t *arc, bool dark)
 {
-    return dark || arc->dark || lumiv_eased(tree_reading_source(c, r, node, NULL));
+    return dark || arc->dark || lumiv_eased(tree_reading_source(c, r, node, NULL)) || tree_motion_is(P(c, node, LUMIK_MOTION), "none");
 }
 
 /* How a bound arc's or needle's new reading is reached (SPEC section 9 `value`, as anim_retarget() moves an object's):
