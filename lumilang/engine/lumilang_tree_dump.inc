@@ -279,33 +279,23 @@ static void tree_dump_label(const tree_node_t *r, int at, lumilang_dump_record_t
     row->grab_pad = -1;
 }
 
-/* layers: a row of the top plane as the objects give it: its parent row on that plane, the top layer's object (-1) for
- * a hold. Nothing under the plane paints, so where no record above paints, a scrim, a sheet and a button are their own
- * ground, as the dump's ground_of() starts from an object's own colour (the sheet's is style_ground()'s). A scrim lies
- * beside its sheet under its layer's hold, one deeper than its record; the hold (the panel less the bar, named by the
- * layer's id, taking no press) and the scrim are unstyled objects, in LVGL's default text colour and no font; the
- * scrim reports its layer's `on.dismiss` with the note layer_dismiss() gives it. */
-/* @cost O(nodes x depth + keys + bytes) per row; as tree_dump_rows and tree_scrim_verb */
-static void tree_dump_layer(int at, int part, lumilang_dump_record_t *row)
+/* layers: a scrim's two rows as the objects give them, the hold's (`hold`: the panel less the bar, named by the layer's
+ * whole id, taking no press) and its own, beside the sheet under the hold; both unstyled objects (LVGL's default text
+ * colour, no font); the scrim reports its layer's `on.dismiss` with the note layer_dismiss() gives it. */
+/* @cost O(keys + bytes) per row; as tree_scrim_verb */
+static void tree_dump_scrim(const tree_node_t *r, bool hold, lumilang_dump_record_t *row)
 {
-    static char verb[LUMILANG_TEXT_MAX], hold[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
-    const tree_node_t *r = &s_tree.n[at];
-    row->parent = part == TREE_ROW_HOLD ? -1 : tree_dump_rows(part != TREE_ROW_OWN || tree_scrim(r) ? at : r->parent, true);
-    if (part != TREE_ROW_LABEL && !row->grounded && (tree_scrim(r) || tree_sheet(r) || r->kind == TK_BUTTON)) {
-        row->grounded = true;
-        row->ground = row->ground_far = tree_sheet(r) ? token_by_id(LUMIVV_BG) : r->bg;
-    }
-    if (!tree_scrim(r)) return;
+    static char verb[LUMILANG_TEXT_MAX], name[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
     row->color = lv_style_prop_get_default(LV_STYLE_TEXT_COLOR).color;
     row->font = NULL;
-    row->depth = part == TREE_ROW_HOLD ? 1 : 2;
+    row->depth = hold ? 1 : 2;
     ctx_t c = tree_ctx();
     scope_read_in(&c, r->scope);
     lumiv_t layer = lumiv_at_scope(s_doc_owned, r->node, r->scope);
-    if (part == TREE_ROW_HOLD) {   /* named by the layer's whole id, as layer_hold() names it */
+    if (hold) {
         const char *given = node_id_of(&c, layer);
-        strlcpy(hold, given ? given : "", sizeof hold);
-        row->id = hold;
+        strlcpy(name, given ? given : "", sizeof name);
+        row->id = name;
         row->clickable = row->grounded = false;
         row->tap = row->note = NULL;
         return;
@@ -318,6 +308,21 @@ static void tree_dump_layer(int at, int part, lumilang_dump_record_t *row)
     row->note = tap ? "layer scrim: modal, tap outside emits the dismiss verb"
               : lumiv_is_str(dismiss) && lumiv_vocab(dismiss) == LUMIVV_BUTTON ? "layer scrim: modal, dismiss by a button in the sheet"
                                                                       : "layer scrim: modal, dismiss none";
+}
+
+/* layers: a row of the top plane: its parent row there (-1 for a hold). Nothing under the plane paints: where no record
+ * above paints, a scrim, a sheet and a button are their own ground, as the dump's ground_of() starts from an object's
+ * own colour (the sheet's is style_ground()'s). */
+/* @cost O(nodes x depth + keys + bytes) per row; as tree_dump_rows and tree_dump_scrim */
+static void tree_dump_layer(int at, int part, lumilang_dump_record_t *row)
+{
+    const tree_node_t *r = &s_tree.n[at];
+    row->parent = part == TREE_ROW_HOLD ? -1 : tree_dump_rows(part != TREE_ROW_OWN || tree_scrim(r) ? at : r->parent, true);
+    if (part != TREE_ROW_LABEL && !row->grounded && (tree_scrim(r) || tree_sheet(r) || r->kind == TK_BUTTON)) {
+        row->grounded = true;
+        row->ground = row->ground_far = tree_sheet(r) ? token_by_id(LUMIVV_BG) : r->bg;
+    }
+    if (tree_scrim(r)) tree_dump_scrim(r, part == TREE_ROW_HOLD, row);
 }
 
 /* lumilang_dump.c's question per object: its `index`th record as a dump row. A whole document's root record is the first
