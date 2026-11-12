@@ -267,7 +267,8 @@ def lines_and_polygons(full):
                                                           {"f": {**stroke, "stroke-width": 60}}), full=True))
     out.append(Case("line_three_refused", "shapes", line([[10, 80], [50, 20], [90, 80]]), accept=False, note="a polyline casts none: lumilangcheck refuses"))
     out.append(Case("line_ticks_refused", "shapes", page([{"type": "line", "id": "s", "class": "f", "width": 100, "height": 100, "at": [50, 50],
-                                                          "ticks": {"count": 8, "inner": 30, "outer": 45}}], {"f": dict(stroke)}), accept=False, note="ticks cast none: lumilangcheck refuses"))
+                                                          "ticks": {"count": 8, "inner": 30, "outer": 45}}], {"f": dict(stroke)}), accept=False, quiet=True,
+                    note="lumilangcheck refuses a shadow on ticks; the panel is sent them lowered to lines, which cast one"))
     out.append(Case("needle", "shapes", page([{"type": "line", "id": "s", "class": "f", "width": 120, "height": 120, "at": [50, 50],
                                                "needle": {"length": 50, "from": 0, "to": 270, "value": 0.3}}], {"f": dict(stroke)})))
     for count in (3, 4, 8, 15, 16):

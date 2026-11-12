@@ -6,15 +6,6 @@
 
 /* ----------------------------------------------------------------- build -- */
 
-/* @req UI-31 - the schema's own `maximum` bound on `scale-ticks`
- * (lumilang.schema.json), restated here because the firmware parses the wire
- * document itself and does not re-run jsonschema against it - a build must
- * not trust that every document it is handed already passed lumilangcheck.
- * Ticks cost no extra widget regardless of count (repeats of one shape in
- * the scale's own group, lumilang_scale.inc), so this bound is a sanity
- * ceiling, not a budget one; it keeps a run inside a repeat's 127. */
-#define LUMILANG_SCALE_MAX_TICKS 121
-
 /* Whether an `each` is virtualised: only a row or col that scrolls along the axis its items line up on, the
  * one virt_measure() lays out; any other list builds in place. @req UI-15 */
 static bool each_scrolls_along(ctx_t *context, lumiv_t node, flow_t flow, bool wrap)
@@ -596,12 +587,11 @@ static unsigned line_pt_expand_count(lumiv_t pts)
 }
 
 /* How many lv_point_precise_t slots this node's own kind needs, in
- * build_line_shape()'s own precedence (points, needle, ticks, route,
- * trend). Called before line_draw_init() creates the struct; `route`'s
+ * build_line_shape()'s own precedence (points, route, trend). Called before line_draw_init() creates the struct; `route`'s
  * real count is only known later, repeatedly, by route_take()
  * (lumilang_route.inc), so it gets the router's own hard ceiling
  * (LUMILANG_ROUTE_CURVE_SEGMENTS + 1) instead of a guess. An ESTIMATE only:
- * every writer (build_line_points/ticks/trend, route_take) clamps against
+ * every writer (build_line_points/trend, route_take) clamps against
  * ld->n_alloc, the real allocated count, so a mismatch here truncates a
  * render rather than overflowing the allocation. @req UI-32 */
 /* @cost O(items) per line; as line_pt_expand_count */
@@ -611,19 +601,6 @@ static unsigned line_points_needed(ctx_t *c, lumiv_t node, bool closed)
     if (lumiv_packed_len(pts)) return LV_MIN(lumiv_packed_len(pts), LUMILANG_POINTS_MAX_EXPANDED);
     if (lumiv_ok(pts) || closed) {
         return lumiv_is_arr(pts) ? line_pt_expand_count(pts) : 0;
-    }
-    if (lumiv_ok(P(c, node, LUMIK_NEEDLE))) return 2;
-    /* lumiv_ok() here, not lumiv_is_obj() - build_line_shape() below dispatches
-     * on the same lumiv_ok() gate, so a malformed `ticks`/`trend` (present,
-     * not an object) still lands in the same branch in both places; only
-     * the count read inside falls back to a safe default. Two identical
-     * precedence chains is the point: a future kind or reordering that
-     * updates one and not the other is a text diff away from being
-     * caught, not a silent drift. @req UI-32 */
-    lumiv_t ticks = P(c, node, LUMIK_TICKS);
-    if (lumiv_ok(ticks)) {
-        int32_t count = lumiv_is_obj(ticks) ? lumiv_int(lumiv_get(ticks, LUMIK_COUNT), 0) : 0;
-        return (unsigned) clampi(count, 2, 16) * 2;    /* ticks.count maximum, same schema */
     }
     if (lumiv_ok(P(c, node, LUMIK_ROUTE))) return LUMILANG_ROUTE_CURVE_SEGMENTS + 1;
     lumiv_t trend = P(c, node, LUMIK_POC_TREND);
@@ -649,28 +626,28 @@ static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, lv_obj_t *o, bool cl
     lumiv_t pts = P(c, node, LUMIK_POINTS);
     bool projects = closed || lumiv_ok(pts), packed = lumiv_packed_len(pts) > 0;
     size_t per_point = sizeof(lv_point_precise_t) + (projects && !packed ? 2 * sizeof(float) : 0);
-    bool has_ext = !projects || lumiv_ok(P(c, node, LUMIK_MOTION));   /* needle, ticks, route, trend, or a flow */
+    bool has_extension = !projects || lumiv_ok(P(c, node, LUMIK_MOTION));   /* route, trend, or a flow */
     size_t tail = (sizeof(line_draw_t) + n_alloc * per_point + 7u) & ~(size_t) 7u;
-    line_draw_t *ld = lumilang_calloc(1, tail + (has_ext ? sizeof(line_ext_t) : 0));
-    if (!ld) return NULL;
-    ld->x = has_ext ? (line_ext_t *) ((char *) ld + tail) : (line_ext_t *) &line_ext_none;
-    ld->projects = projects;
-    ld->self = o;
-    ld->color = token_by_id(LUMIVV_OUTLINE);
-    ld->fill_color = ld->color;
-    ld->closed = closed;
-    ld->stroke = !closed;
-    ld->width = LUMILANG_PX(2);
-    ld->n_alloc = (uint8_t) n_alloc;
-    ld->repeat_binding = c->in_repeat ? c->repeat_binding : lumiv_none();
-    ld->repeat_binding.s = c->fs;   /* the scope a tick reads in, set even outside a repeat */
-    ld->repeat_i = (uint8_t) repeat_i_of(c);
+    line_draw_t *line = lumilang_calloc(1, tail + (has_extension ? sizeof(line_ext_t) : 0));
+    if (!line) return NULL;
+    line->x = has_extension ? (line_ext_t *) ((char *) line + tail) : (line_ext_t *) &line_ext_none;
+    line->projects = projects;
+    line->self = o;
+    line->color = token_by_id(LUMIVV_OUTLINE);
+    line->fill_color = line->color;
+    line->closed = closed;
+    line->stroke = !closed;
+    line->width = LUMILANG_PX(2);
+    line->n_alloc = (uint8_t) n_alloc;
+    line->repeat_binding = c->in_repeat ? c->repeat_binding : lumiv_none();
+    line->repeat_binding.s = c->fs;   /* the scope a tick reads in, set even outside a repeat */
+    line->repeat_i = (uint8_t) repeat_i_of(c);
     if (packed) {
-        ld->packed = true;
-        ld->packed_pts = pts;
+        line->packed = true;
+        line->packed_pts = pts;
     }
-    ld->lay_w = ld->lay_h = -1;
-    return ld;
+    line->lay_w = line->lay_h = -1;
+    return line;
 }
 
 /* @cost O(items) per line; as line_draw_alloc */
@@ -807,8 +784,8 @@ static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, uns
          * `progress` reference with no `period` sibling in scope at
          * author time, same as a `repeat`'s own missing `period`).
          * @req UI-44 */
-        pt_expr_lookup_ctx_t lc = { .axis = coord, .tick = lv_tick_get(), .context = c };
-        line_pt_put(ld, (uint8_t) seen, coord, line_point_evaluate(&entry->e, (int32_t) seen, (int32_t) n_expanded, &lc));
+        pt_expr_lookup_ctx_t lookup = { .axis = coord, .tick = lv_tick_get(), .context = c, .tx = &entry->e };
+        line_pt_put(ld, (uint8_t) seen, coord, line_point_evaluate(&entry->e, (int32_t) seen, (int32_t) n_expanded, &lookup));
         next_dyn = line_pt_expr_store(ld, (uint8_t) seen, 1, coord, entry, 0, !c->shapes, n_dyn, next_dyn);
     }
     return next_dyn;
@@ -830,13 +807,15 @@ static uint8_t line_pt_seed_repeat(ctx_t *c, line_draw_t *ld, lumiv_t rep, unsig
      * read once here, not duplicated per axis. 0: no `period` stated (a
      * document with no `progress` reference has no reason to). */
     uint32_t period_ms = (uint32_t) lumiv_int(lumiv_get(rep, LUMIK_PERIOD), 0);
-    pt_expr_lookup_ctx_t lc = { .tick = lv_tick_get(), .period_ms = period_ms, .context = c };
+    pt_expr_lookup_ctx_t lookup = { .tick = lv_tick_get(), .period_ms = period_ms, .context = c };
     for (unsigned k = 0; k < count; k++) {
         uint8_t idx = (uint8_t) (seen + k);
-        lc.axis = 0;
-        line_pt_put(ld, idx, 0, ex ? line_point_evaluate(&ex->e, (int32_t) k, (int32_t) count, &lc) : 0.0f);
-        lc.axis = 1;
-        line_pt_put(ld, idx, 1, ey ? line_point_evaluate(&ey->e, (int32_t) k, (int32_t) count, &lc) : 0.0f);
+        lookup.axis = 0;
+        lookup.tx = ex ? &ex->e : NULL;
+        line_pt_put(ld, idx, 0, ex ? line_point_evaluate(&ex->e, (int32_t) k, (int32_t) count, &lookup) : 0.0f);
+        lookup.axis = 1;
+        lookup.tx = ey ? &ey->e : NULL;
+        line_pt_put(ld, idx, 1, ey ? line_point_evaluate(&ey->e, (int32_t) k, (int32_t) count, &lookup) : 0.0f);
     }
     next_dyn = line_pt_expr_store(ld, (uint8_t) seen, (uint8_t) count, 0, ex, period_ms, !c->shapes, n_dyn, next_dyn);
     next_dyn = line_pt_expr_store(ld, (uint8_t) seen, (uint8_t) count, 1, ey, period_ms, !c->shapes, n_dyn, next_dyn);
@@ -980,87 +959,6 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
 #endif
 }
 
-/* `needle`'s closed set (lumilang.schema.json), read once here at the value
- * the document (or its state, at render time) states; line_layout() and
- * every frame of a sweep (anim_apply(), lumilang_motion.inc) place it
- * through line_needle_point() (lumilang_dial.inc). @req UI-30 */
-/* `value`'s own min/max, the $defs/binding shape arc's/bar's `value`
- * already carries - build()'s own `--- value and text ---` section
- * reads them the identical way, just off a different key. Split out of
- * build_line_needle() itself (tools/complexcheck.py's own CCN/length
- * gate) so that function stays the closed-parameter-parsing shell it
- * reads as, not a second place the value-binding shape is spelled out. */
-/* @cost O(names) per node; names = state names */
-static void build_line_needle_value(ctx_t *c, line_draw_t *ld, lumiv_t needle, lv_obj_t *o)
-{
-    lumiv_t val = lumiv_get(needle, LUMIK_VALUE);
-    bound_range_t range = bound_range_of(val);
-    ld->x->n_min = range.min;
-    ld->x->n_max = range.max;
-    int32_t reading = bound_reading(bound(c, val), range, range.min);
-    ld->x->cur_value = reading;
-    ld->n = 2;
-#if LUMILANG_RECORDS
-    if (o && state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_NEEDLE, reading);   /* no object: a record's line */
-    ld->x->n_reading = reading;
-#else
-    if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_NEEDLE, reading);
-#endif
-}
-
-/* @cost O(names) per node; as build_line_needle_value */
-static void build_line_needle(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *ld)
-{
-    lumiv_t needle = P(c, node, LUMIK_NEEDLE);
-    if (!lumiv_is_obj(needle)) return;
-    lumiv_t lenv = lumiv_get(needle, LUMIK_LENGTH);
-    lumiv_t fromv = lumiv_get(needle, LUMIK_FROM), tov = lumiv_get(needle, LUMIK_TO);
-    ld->has_needle = true;
-    /* Radius units (50 reaches the edge); n_length is lv_scale's percent. */
-    ld->x->n_length = lumiv_is_num(lenv) ? held_doubled(lenv, LUMILANG_RADIUS_MAX) : 0;
-    ld->x->n_from = lumiv_is_num(fromv) ? held_int(fromv, 0, LUMILANG_ANGLE_MAX) : 0;
-    ld->x->n_to = lumiv_is_num(tov) ? held_int(tov, 360, LUMILANG_ANGLE_MAX) : 360;
-    build_line_needle_value(c, ld, needle, o);
-}
-
-/* `ticks`'s closed set: `count` independent radial segments, evenly spaced
- * across `from`..`to` (line_tick_angle(), lumilang_dial.inc) and each drawn
- * `inner` to `outer` (line_polar_point(), same file) - never a connected
- * polyline (ld->paired, read by line_draw_cb()). Nothing stated here is a
- * bound value; line_layout() places them. @req UI-32 */
-static void build_line_ticks(ctx_t *c, lumiv_t node, line_draw_t *ld)
-{
-    lumiv_t ticks = P(c, node, LUMIK_TICKS);
-    if (!lumiv_is_obj(ticks)) return;
-    lumiv_t countv = lumiv_get(ticks, LUMIK_COUNT);
-    lumiv_t fromv = lumiv_get(ticks, LUMIK_FROM), tov = lumiv_get(ticks, LUMIK_TO);
-    lumiv_t innerv = lumiv_get(ticks, LUMIK_INNER), outerv = lumiv_get(ticks, LUMIK_OUTER);
-    int32_t count = lumiv_is_num(countv) ? lumiv_int(countv, 0) : 0;
-    /* Against ld->n_alloc, not LUMILANG_LINE_MAX_POINTS - line_points_needed()
-     * already sized `pt[]` to this same count*2 for a valid document; this
-     * is the defensive floor for a malformed one. @req UI-32 */
-    if (count < 2 || count > ld->n_alloc / 2) {
-        LUMILOG(W, 26, "line: 'ticks.count' %d outside 2..%d; not drawn",
-                 (int) count, ld->n_alloc / 2);
-        c->rep->ignored_props++;
-        return;
-    }
-    ld->x->n_from = lumiv_is_num(fromv) ? held_int(fromv, 0, LUMILANG_ANGLE_MAX) : 0;
-    ld->x->n_to = lumiv_is_num(tov) ? held_int(tov, 360, LUMILANG_ANGLE_MAX) : 360;
-    ld->x->n_min = lumiv_is_num(innerv) ? held_doubled(innerv, LUMILANG_RADIUS_MAX) : 0;
-    ld->x->n_max = lumiv_is_num(outerv) ? held_doubled(outerv, LUMILANG_RADIUS_MAX) : 0;
-    ld->paired = true;
-    ld->n = (uint8_t) (count * 2);
-}
-
-/* `points` wins if a document states more than one - `needle` and `ticks`
- * are both computed, not written, so a document that wrote real `points`
- * meant them, and `needle` (a single value) reads as more specific intent
- * than `ticks` (a whole ring) when both are somehow stated. Split out of
- * build() itself so its own dispatch chain does not grow build()'s own
- * complexity figure every time `line` gains a shape - tools/complexcheck.py
- * bounds build() the same as any other function. @req UI-29 @req UI-30
- * @req UI-32 */
 /* `trend`: its points are recomputed from the live box every paint. This
  * seeds the ring with the reading the document arrived with (so the first
  * frame is a flat line at the current value, not a spike from zero) and
@@ -1071,8 +969,7 @@ static void build_line_trend(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
     lumiv_t trend = P(c, node, LUMIK_POC_TREND);
     if (!lumiv_is_obj(trend)) return;
     int32_t count = lumiv_int(lumiv_get(trend, LUMIK_COUNT), 16);
-    /* Against ld->n_alloc, not LUMILANG_LINE_MAX_POINTS - same reasoning as
-     * build_line_ticks() above. @req UI-32 */
+    /* Against ld->n_alloc, not LUMILANG_LINE_MAX_POINTS: line_points_needed() sized it. @req UI-32 */
     if (count < 2 || count > ld->n_alloc) {
         LUMILOG(W, 27, "line: 'poc-trend.count' %d is outside 2..%d; not drawn",
                  (int) count, ld->n_alloc);
@@ -1183,9 +1080,7 @@ static void build_line_shape_in(ctx_t *c, lv_obj_t *o, lumiv_t node, bool closed
         LUMILOG(W, 32, "line: 'rotate' turns 'points' only; not read here");
         c->rep->ignored_props++;
     }
-    if (lumiv_ok(P(c, node, LUMIK_NEEDLE))) build_line_needle(c, o, node, ld);
-    else if (lumiv_ok(P(c, node, LUMIK_TICKS))) build_line_ticks(c, node, ld);
-    else if (lumiv_ok(P(c, node, LUMIK_ROUTE))) build_line_route(c, o, node, ld);
+    if (lumiv_ok(P(c, node, LUMIK_ROUTE))) build_line_route(c, o, node, ld);
     else if (lumiv_ok(P(c, node, LUMIK_POC_TREND))) build_line_trend(c, o, node, ld);
 }
 
@@ -2079,7 +1974,6 @@ static const struct {
     { LUMIVV_BAR, NK_VALUE, FLOW_NONE, bar_create },   /* @req UI-124 */
     { LUMIVV_SLIDER, 0, FLOW_NONE, slider_create },   /* @req UI-124 */
     { LUMIVV_TOGGLE, 0, FLOW_NONE, toggle_create },   /* @req UI-124 */
-    { LUMIVV_SCALE, NK_VALUE, FLOW_NONE, scale_create },   /* @req UI-31 @req UI-124 */
     { LUMIVV_LINE, NK_VALUE, FLOW_NONE, lv_obj_create },
     { LUMIVV_POLYGON, NK_VALUE, FLOW_NONE, lv_obj_create },
     { LUMIVV_IMAGE, NK_VALUE, FLOW_NONE, picture_create },   /* @req UI-60 @req UI-124 */
@@ -2186,16 +2080,6 @@ static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
         lv_obj_set_style_text_color(o, token_by_id(LUMIVV_FG), LV_PART_MAIN);
         lv_obj_set_style_text_font(o, font_role_v(LUMIVV_BODY), LV_PART_MAIN);
         lv_obj_set_style_shadow_width(o, 0, LV_PART_MAIN);
-    } else if (t == LUMIVV_SCALE) {
-        /* No unlit/lit split (apply_scale_style()'s own comment says why),
-         * so one default per part: the ring/track dim like an unswept arc,
-         * major ticks readable, minor ticks quieter. A class's `scale-color`
-         * overrides all three at once. */
-        no_card(o);
-        lv_obj_set_style_line_color(o, token_by_id(LUMIVV_SURFACE_3), LV_PART_MAIN);
-        lv_obj_set_style_arc_color(o, token_by_id(LUMIVV_SURFACE_3), LV_PART_MAIN);
-        lv_obj_set_style_line_color(o, token_by_id(LUMIVV_FG), LV_PART_INDICATOR);
-        lv_obj_set_style_line_color(o, token_by_id(LUMIVV_MUTED), LV_PART_ITEMS);
     }
 }
 
@@ -2268,7 +2152,7 @@ static double at_coord(const ctx_t *c, lumiv_t comp, int32_t i, int32_t total, b
         s_units_read = 0;
         value_number(c, comp, i, total, &number, reads ? &r : NULL);   /* what it reads is a walk of its names: asked once, at build */
         v = number_to_double(number);
-        if (s_units_read) {
+        if (s_units_read && !(s_group_width >= 0 && s_units_read == UNIT_MM)) {   /* a shape's at: a length in mm reads px, as w and h */
             v = 0.0;
             at_unit_refused();
         }
@@ -3099,7 +2983,6 @@ static __attribute__((noinline)) lv_obj_t *build_self(ctx_t *c, lv_obj_t *parent
 
     int bound_type = apply_bound_value(c, o, node, t);
     /* A dial has a RANGE, not one `value`. @req UI-31 */
-    if (t == LUMIVV_SCALE) scale_build(c, o, node);   /* lumilang_scale.inc */
     build_text(c, o, node, t);
 
     apply_actions(c, o, node);

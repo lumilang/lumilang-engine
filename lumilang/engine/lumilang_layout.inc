@@ -5,12 +5,9 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-/* Limits on a whole number a document or its state states, past which the arithmetic over it overflows int32: a bound
- * value's end (wrap_into_range() adds two spans of its range), an angle in degrees (a turn adds nothing past it) and a
- * dial radius (50 reaches the edge). @req SEC-22 @req UI-30 */
+/* The limit on a whole number a document or its state states as a bound value's end, past which the arithmetic over it
+ * overflows int32 (wrap_into_range() adds two spans of its range). @req SEC-22 @req UI-30 */
 #define LUMILANG_BOUND_MAX 536870911
-#define LUMILANG_ANGLE_MAX 100000
-#define LUMILANG_RADIUS_MAX 500
 
 /* `number` held to [low, high], counted in sizes_clamped when it had to be. */
 static int32_t held_between(int32_t number, int32_t low, int32_t high)
@@ -20,12 +17,7 @@ static int32_t held_between(int32_t number, int32_t low, int32_t high)
     return number < low ? low : high;
 }
 
-/* `value` as a whole number held to +-limit, and held_count() to 0..high. */
-static int32_t held_int(lumiv_t value, int32_t fallback, int32_t limit)
-{
-    return held_between(lumiv_int(value, fallback), -limit, limit);
-}
-
+/* `value` as a whole number held to 0..high. */
 static int32_t held_count(lumiv_t value, int32_t fallback, int32_t high)
 {
     return held_between(lumiv_int(value, fallback), 0, high);
@@ -111,14 +103,6 @@ static bool bound_is_whole(bound_range_t range)
 /* A reading rounded to a whole unit, as a report carries it. */
 static int32_t bound_whole(int32_t steps, uint8_t shift) { return (steps + ((1 << shift) >> 1)) >> shift; }
 
-/* `value` held to +-limit by its whole part, doubled and rounded: a dial states its radii in units where 50 reaches the
- * edge, and LVGL's scale takes percent. */
-static int32_t held_doubled(lumiv_t value, int32_t limit)
-{
-    int32_t whole = lumiv_int(value, 0), held = held_between(whole, -limit, limit);
-    return held == whole ? (int32_t) lround(lumiv_dbl(value) * 2) : 2 * held;
-}
-
 /* An LUMIVV_MM length in px. Held in the node it is thousandths, read exactly; a span the node could not hold (more
  * than three decimals, or past 4294967 mm) already matched the schema's regex, so it reads digits, cannot fail, and
  * needs no strtod() on a span with no NUL. */
@@ -160,10 +144,15 @@ static void size_default(lumiv_t wv, lumiv_t hv, int32_t dw, int32_t dh,
 
 /* A LENGTH: pixels or millimetres. Every caller whose destination is a raw
  * int32_t takes this one, never size_of(). @req UI-7 */
+/* @cost O(program) per call; a length may be a value string, one program of <= 64 instructions */
 static int32_t length_of(ctx_t *c, lumiv_t v, int key, const char *what,
                          int32_t dflt)
 {
     if (lumiv_type(v) == LUMIN_INT) return LUMILANG_PX(size_in_range_int(luminode_int(v.d, v.h), -LUMILANG_SIZE_MAX));   /* px */
+    float number = 0.0f;
+    bool reads = false;   /* no patch reads a length again: a value string that reads the state or the clock is named below */
+    if (c && lumiv_is_expr_binding(v) && value_number(c, v, 0, 0, &number, &reads) && !reads)   /* px, an mm read as px */
+        return LUMILANG_PX(size_in_range_int(number_scaled(number, 1, 0), -LUMILANG_SIZE_MAX));
     if (lumiv_is_str(v)) {
         if (lumiv_vocab(v) == LUMIVV_MM) return mm_length_px(v);
         unsigned len = 0;
@@ -253,11 +242,11 @@ static void grid_place(int *row, int *col, int span, int cols,
     if (*col >= cols) { *col = 0; (*row)++; }
 }
 
-/* In build_line_shape()'s precedence: points, needle and ticks win over `route`. @req UI-37 */
+/* In build_line_shape()'s precedence: points win over `route`. @req UI-37 */
 static bool line_is_route(ctx_t *c, lumiv_t node)
 {
     return lumiv_ok(P(c, node, LUMIK_ROUTE)) && lumiv_vocab(P(c, node, LUMIK_TYPE)) == LUMIVV_LINE
-        && !lumiv_ok(P(c, node, LUMIK_POINTS)) && !lumiv_ok(P(c, node, LUMIK_NEEDLE)) && !lumiv_ok(P(c, node, LUMIK_TICKS));
+        && !lumiv_ok(P(c, node, LUMIK_POINTS));
 }
 
 /* Each instance's children take cells, as build_repeat() places them. */
