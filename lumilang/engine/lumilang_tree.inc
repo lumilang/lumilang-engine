@@ -132,6 +132,7 @@ typedef struct tree_s {
     bool fades;                        /* a record states an `opacity` or a look names one: tlook_fade() walks the ancestors */
     bool tl_running;                   /* a document look moved on the last pass */
     uint8_t n_swap;                    /* how many of `swap` are on */
+    bool box_paint;                    /* paint: a class of its document paints a box under a picture, a line or a polygon (tree_painted()) */
     tswap_t *swap;                     /* TREE_LOOK_SWAPS slots for the picked texts fading through, from the first fade (tlook_swap_start); NULL before it */
     /* input: */
     struct tree_grab_s **grab;         /* the grab blocks, by tree_node_t.zone - 1 */
