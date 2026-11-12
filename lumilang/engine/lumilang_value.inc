@@ -413,6 +413,7 @@ static int compile_program(const char *text, unsigned length, uint8_t *out, bool
 }
 
 /* Whether `text` holds nothing but blanks: no program. */
+/* @cost O(len) per compile; len <= 255; stops at the first letter that is not a blank */
 static bool value_blank(const char *text, size_t length)
 {
     size_t blank = 0;
