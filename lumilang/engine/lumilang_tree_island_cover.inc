@@ -455,6 +455,18 @@ static bool tree_item_bound(lumiv_t value)
     return name && length > 1 && name[0] == '.';
 }
 
+/* looks: a look key's passes as look_set() reads them: a plain `to`, and a plain `from`, `duration` and `timing-function`. */
+/* @cost O(keys) per value; keys <= 4 */
+static bool tree_cover_passes(lumiv_t value)
+{
+    if (!lumiv_is_obj(value) || !tree_cover_plain(lumiv_get(value, LUMIK_TO))) return false;
+    LUMIV_FOREACH(member, value) {
+        int key = lumiv_key(member);
+        if ((key != LUMIK_FROM && key != LUMIK_TO && key != LUMIK_DURATION && key != LUMIK_TIMING_FUNCTION) || !tree_cover_plain(member)) return false;
+    }
+    return true;
+}
+
 /* values: a key the bound table reads again: plain, or on the node itself a binding or a value; a form counted by its
  * own name is refused under that name. */
 /* @cost O(reasons x len) per miss; as tree_cover_miss */
@@ -573,7 +585,7 @@ static bool tree_cover_form(tree_cover_t *cover, const tree_cover_key_t *row, lu
     switch (row->form) {
     case TV_PLAIN: return tree_cover_plain(member);
     case TV_BOUND: return tree_cover_bound(cover, member, name, where);
-    case TV_VALUE: return tree_cover_value(member);
+    case TV_VALUE: return tree_cover_value(member) || (where == TC_LOOK && row->key == LUMIK_OPACITY && tree_cover_passes(member));
     case TV_TEXT: return tree_cover_text(cover, member, name);
     case TV_CHILDREN: return lumiv_is_arr(member);
     case TV_SCROLL: case TV_ALONG: case TV_MARGIN: return tree_cover_flow(cover, row->form, member, kind);
