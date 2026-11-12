@@ -4832,10 +4832,9 @@ static uint8_t run_other_reads(lumiv_t node, lumiv_t inner)
 }
 
 /* Whether `repeat` reads state only in its parts' (`inner`'s children) `at`, sides, `hidden`, `rotate` and points and in
- * its own `binding`, which a run's table keeps for each instance and reads again when a key moves (run_update()), and
- * elsewhere reads nothing but its indexes, as value_reads() finds with its `as` the outer one. Points that read are a
- * template's runs, each instance's pixels its table's (RV_PIXELS); instance 0's build refuses those a record cannot hold
- * (shapes_run()). A paint that reads is kept per instance in a shape_t, and an eased value has a slot an instance. */
+ * its own `binding`, which a run's table keeps per instance and reads again when a key moves (run_update()), and elsewhere
+ * only its indexes (value_reads(), its `as` the outer one). Reading points are a template's runs, each instance's pixels its
+ * table's (RV_PIXELS); shapes_run() refuses those a record cannot hold. A reading paint is kept per instance in a shape_t. */
 /* @cost O(nodes x keys x xnames x names) per repeat; as run_other_reads */
 static bool run_reads_boxes(lumiv_t repeat, lumiv_t inner)
 {
