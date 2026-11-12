@@ -541,6 +541,10 @@ static bool tree_arc_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
     if (lumiv_ok(lumiv_get(P(c, node, LUMIK_ON), LUMIK_CHANGE))) s_tree.n[at].flags |= TF_TAP;   /* controls: it takes the press: a finger turns it (lumilang_tree_input_value.inc) */
     if (s_tree_trial) return true;   /* a trial hosts nothing: its reading has been asked */
+    if (lumiv_ok(tree_key(c, node, LUMIK_BACKGROUND_OPACITY)) && !lumiv_ok(tree_key(c, node, LUMIK_BACKGROUND_COLOR))) {
+        tree_reason_once("oddity", "arc-ground-no-colour");   /* an opacity for a ground no class colours: a record paints none (ODDITIES.txt) */
+        return false;
+    }
     tree_arc_t *arc = lumilang_calloc(1, sizeof *arc);
     if (!arc || !tree_host_add(at, TK_ARC, arc)) {
         free(arc);
@@ -574,13 +578,11 @@ static line_draw_t *tree_line_of(uint16_t record)
     return TK_SHAPE_KIND(s_tree.n[record].kind) ? tree_host_of(record) : NULL;
 }
 
-/* How far record `at`'s shape paints past its box: a line's stroke caps and a turn's reach (line_ext_draw()), an
- * arc's knob edge blend (its REFR_EXT_DRAW_SIZE answer, 2 px less its padding); 0 for another kind. */
+/* How far record `at`'s shape paints past its box: a line's stroke caps and a turn's reach (line_ext_draw()); 0 for
+ * another kind (an arc's knob edge is tree_knob_draw_reach()'s, in every repaint of it). */
 /* @cost O(trees x hosts) per call; as tree_line_of and line_ext_draw */
 static int32_t tree_shape_reach(uint16_t at)
 {
-    const tree_node_t *r = &s_tree.n[at];
-    if (r->kind == TK_ARC) return LV_MAX(2 - LV_MAX(LV_MAX(r->pad[0], r->pad[1]), LV_MAX(r->pad[2], r->pad[3])), 0);
     const line_draw_t *line = tree_line_of(at);
     return line ? line_ext_draw(line) : 0;
 }

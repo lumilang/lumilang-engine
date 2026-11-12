@@ -157,7 +157,7 @@ static void tree_draw_arc(lv_layer_t *layer, uint16_t at, const lv_area_t *box, 
     if (radius <= 0) return;   /* an arc with no room draws nothing, its knob neither (arc_draw()) */
     lv_opa_t fade = tlook_fade(r, LV_OPA_COVER);
     lv_color_t color[3] = { tree_recolored(block->track, rc), tree_recolored(block->sweep, rc), tree_recolored(token_by_id(LUMIVV_FG), rc) };
-    lv_opa_t opa[3] = { fade, fade, fade };
+    lv_opa_t opa[3] = { fade, fade, s_tree.fades ? (lv_opa_t) tlook_opa_under(r) : LV_OPA_COVER };   /* the knob takes the opacity over it unmixed, its strokes mix their own with it (arc_draw()) */
     arc_draw_in(&arc, layer, centre, radius, color, opa);
 }
 
