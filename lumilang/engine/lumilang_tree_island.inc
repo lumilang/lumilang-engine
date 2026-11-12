@@ -113,7 +113,7 @@ static int16_t tree_theme_gap(void)
 /* @cost O(reasons x len) per build; as tree_refused, when there is no room */
 static bool tree_open(lv_obj_t *from)
 {
-    s_tree.cap = 8;
+    s_tree.cap = 16;   /* most documents' records: one doubling fewer, cut back by tree_records_fit */
     s_tree.n = lumilang_malloc(sizeof(tree_node_t) * s_tree.cap);
     if (!s_tree.n) {
         tree_refused("memory");
@@ -135,6 +135,37 @@ static void tree_records_fit(void)
     s_tree.cap = s_tree.count;
 }
 
+/* A list beside the records (tree_block_add, which doubles it) cut to its `count` blocks; as it was with no memory. */
+static void tree_list_fit(void *list_address, uint16_t count, uint16_t *capacity, size_t size)
+{
+    void *list;
+    memcpy(&list, list_address, sizeof list);
+    if (!list || (size_t) (*capacity - count) * size < 32u) return;   /* a fit costs more than the room it frees */
+    void *fitted = count ? lumilang_trim(list, size * count) : NULL;
+    if (count && !fitted) return;
+    if (!count) free(list);
+    memcpy(list_address, &fitted, sizeof fitted);
+    *capacity = count;
+}
+
+/* The entered tree's lists beside its records with no room past them, once its build is done, unless a part of it was
+ * left unread. The repeat frames are the repeat part's. */
+static void tree_lists_fit(void)
+{
+    if (s_tree.unbuilt) return;   /* a part shown later would grow them again in a patch */
+    tree_list_fit(&s_tree.look, s_tree.n_look, &s_tree.cap_look, sizeof *s_tree.look);
+    tree_list_fit(&s_tree.lay, s_tree.n_lay, &s_tree.cap_lay, sizeof *s_tree.lay);
+    tree_list_fit(&s_tree.paint, s_tree.n_paint, &s_tree.cap_paint, sizeof *s_tree.paint);
+    tree_list_fit(&s_tree.grab, s_tree.n_grab, &s_tree.cap_grab, sizeof *s_tree.grab);
+    tree_list_fit(&s_tree.kinds.host, s_tree.kinds.count, &s_tree.kinds.cap, sizeof *s_tree.kinds.host);
+    tree_list_fit(&s_tree.kinds.reading, s_tree.kinds.readings, &s_tree.kinds.readings_cap, sizeof *s_tree.kinds.reading);
+    tree_list_fit(&s_tree.icons, s_tree.n_icons, &s_tree.cap_icons, sizeof *s_tree.icons);
+    tree_list_fit(&s_tree.blocks, s_tree.n_blocks, &s_tree.cap_blocks, sizeof *s_tree.blocks);
+    tree_list_fit(&s_tree.copy, s_tree.copy_count, &s_tree.copy_room, sizeof *s_tree.copy);
+    tree_list_fit(&s_tree.clip, s_tree.clip_count, &s_tree.clip_room, sizeof *s_tree.clip);
+    tree_list_fit(&s_tree.shadow, s_tree.shadow_count, &s_tree.shadow_room, sizeof *s_tree.shadow);
+}
+
 /* The look blocks from `from` to `to` shown where their native looks stand, no move played: they are new to the glass. */
 /* @cost O(looks x tracks) per call; looks = the look blocks from `from` to `to`, tracks <= TLP__N; bounded: tlook_put writes one field, and a tint goes down a subtree only where the colour moved */
 static void tree_looks_snap(uint16_t from, uint16_t to)
@@ -154,6 +185,7 @@ static void tree_looks_snap(uint16_t from, uint16_t to)
 static void tree_settle(ctx_t *c)
 {
     tree_records_fit();
+    tree_lists_fit();
     uint32_t now = lv_tick_get();
     for (uint16_t at = 0; at < s_tree.count; at++)
         if (s_tree.n[at].look) tlook_binds(c, &s_tree.n[at], now);
@@ -190,7 +222,7 @@ static bool tree_root_hears(lv_event_code_t code)
 #endif
 
 /* The one object of a whole document's tree, and its screen: gone, shown, hidden, drawn and pressed. */
-/* @cost O(trees x areas + nodes x tracks + nodes x depth) per event; as tree_drop, tree_refr_take, tree_draw_cb and tree_press_cb; bounded: a press walks its own record's verbs and looks, held by the input section's limits */
+/* @cost O(trees x areas + nodes x tracks + nodes x depth) per event; as tlook_carry_going, tree_drop, tree_refr_take, tree_draw_cb and tree_press_cb; bounded: a press walks its own record's verbs and looks, held by the input section's limits */
 static void tree_root_cb(lv_event_t *e)
 {
     tree_t *tree = lv_event_get_user_data(e);
@@ -199,6 +231,7 @@ static void tree_root_cb(lv_event_t *e)
     if (!tree_root_hears(code)) return;
 #endif
     if (code == LV_EVENT_DELETE) {
+        tlook_carry_going(tree);   /* looks: for the build that replaces it */
         tree_drop(tree, false);
         s_tree_screen_gone(e);   /* after the records: the document's forgetting frees what they read */
         return;
