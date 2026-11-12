@@ -19,7 +19,6 @@
         "count": {
           "param": "count"
         },
-        "as": "k",
         "children": [
           {
             "type": "line",
@@ -31,14 +30,21 @@
             },
             "points": [
               [
-                "{(floor(w / 2) + floor(floor(min(w, h) / 2) * round(2 * inner) / 100) * cos(from + k * st) - floor(floor(min(w, h) / 2) * round(2 * inner) / 100) * cos(from + k * st) % 1) * 100 / w}",
-                "{(floor(h / 2) + floor(floor(min(w, h) / 2) * round(2 * inner) / 100) * sin(from + k * st) - floor(floor(min(w, h) / 2) * round(2 * inner) / 100) * sin(from + k * st) % 1) * 100 / h}"
+                0,
+                50
               ],
               [
-                "{(floor(w / 2) + floor(floor(min(w, h) / 2) * round(2 * outer) / 100) * cos(from + k * st) - floor(floor(min(w, h) / 2) * round(2 * outer) / 100) * cos(from + k * st) % 1) * 100 / w}",
-                "{(floor(h / 2) + floor(floor(min(w, h) / 2) * round(2 * outer) / 100) * sin(from + k * st) - floor(floor(min(w, h) / 2) * round(2 * outer) / 100) * sin(from + k * st) % 1) * 100 / h}"
+                100,
+                50
               ]
-            ]
+            ],
+            "width": "{(round(2 * outer) - round(2 * inner)) / 2 * 1%}",
+            "height": 1,
+            "at": {
+              "radius": "{(round(2 * inner) + round(2 * outer)) / 4}",
+              "angle": "{from + i * st}"
+            },
+            "rotate": "{from + i * st}"
           }
         ]
       }

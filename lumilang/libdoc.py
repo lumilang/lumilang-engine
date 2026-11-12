@@ -5,6 +5,9 @@ through `resolved_text()` or `resolved_path()` (`resolved_paths()` for many in
 one node start): a document with no `use` comes back as written, and one naming
 a library lumilang/lib/ lacks stops the caller with lumilanglib's refusal, as does a
 document that is no JSON object (a `null` or an array has no `use` to read).
+A resolved document holding a std scale definition then has those instances
+written for the template path by tools/std_specialise.mjs (their literal params
+folded, a dial's `majors` count written), as the sender writes them.
 """
 import json
 from pathlib import Path
@@ -34,13 +37,32 @@ def _names_library(doc, text):
     return "use" in root or any(kind in text for kind in _LOWERED)
 
 
+STD = {"scale_dial", "scale_horizontal", "scale_vertical", "ticks", "hand", "shadowed_ticks", "shadowed_needle", "bezel",
+       "dome", "soft_shadow"}   # the std definitions tools/std_specialise.mjs writes out
+SPECIALISE = ROOT / "tools" / "std_specialise.mjs"
+
+
+def _holds_std(text):
+    """Whether the resolved document `text` holds a std scale definition."""
+    return not STD.isdisjoint(json.loads(text).get("components") or {})
+
+
+def _specialise(args, feed=None):
+    """tools/std_specialise.mjs over `args` (files rewritten in place) or `feed` (the text it prints); a refusal stops."""
+    done = run(["node", str(SPECIALISE), *map(str, args)], input=feed, cwd=ROOT, capture_output=True, text=True)
+    if done.returncode:
+        raise SystemExit(f"std_specialise refused:\n{done.stderr}")
+    return done.stdout
+
+
 def resolved_text(doc):
     """The document at `doc` with its `use` inlined; its own text when it has none."""
     own = Path(doc).read_text()
     if not _names_library(doc, own):
         return own
     lib = ["--lib", str(LIB)] if LIB.is_dir() else []
-    return _node("lumilang-format", ["--stdin", "json"], _node("lumilanglib", ["resolve", str(doc), *lib]))
+    text = _node("lumilang-format", ["--stdin", "json"], _node("lumilanglib", ["resolve", str(doc), *lib]))
+    return _specialise([], text) if _holds_std(text) else text
 
 
 def resolved_path(doc, into):
@@ -79,6 +101,9 @@ def resolved_paths(docs, into):
                    cwd=ROOT, capture_output=True, text=True)
         if done.returncode:
             raise SystemExit(f"lumilanglib resolve refused:\n{done.stderr}")
+        held = [Path(into) / doc.name for doc in uses if _holds_std((Path(into) / doc.name).read_text())]
+        if held:
+            _specialise(held)
     return [Path(into) / doc.name if doc in uses else doc for doc in docs]
 
 
