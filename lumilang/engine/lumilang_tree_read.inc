@@ -56,7 +56,7 @@ static uint16_t tree_picks_fold(const ctx_t *c, lumiv_t ref, uint16_t sig, int d
     return value_is(ref) && value_string_reads(c, ref) ? (uint16_t) ((sig * 33u ^ value_class_sig(c, ref)) | 1u) : sig;
 }
 
-enum { TREE_PICKS_RESHAPE = 2 };   /* tree_node_t.picks: a pick read again where it stands that may move a box key; an odd figure is tree_picks_fold()'s */
+enum { TREE_PICKS_RESHAPE = 2, TREE_PICKS_PAINT = 4 };   /* tree_node_t.picks: a pick read again where it stands, one that may move a box key and one that moves paint alone; an odd figure is tree_picks_fold()'s */
 
 /* At the build, a `class` that names a class by a value reading the state. A pick repaint_pick() moves in place, one
  * whose every class states the keys it paints, is read again at every patch (tree_paint, tree_reread); of any other,
@@ -71,7 +71,7 @@ static void tree_picks_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     r->flags |= TF_DYN;
     int unset = 0, keys = repaint_pick(c, s_tree.root, node, ref, &unset);
     if (!keys || unset) return;
-    r->picks = keys & REPAINT_RESHAPE ? TREE_PICKS_RESHAPE : 0;
+    r->picks = keys & REPAINT_RESHAPE ? TREE_PICKS_RESHAPE : TREE_PICKS_PAINT;
 }
 
 /* tree_pick_looks()'s walk over the names a class value can give: false, which ends it, at a class that states a `while`. */
