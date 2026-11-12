@@ -23,11 +23,17 @@ typedef struct {
 typedef struct { lv_color_t color; lv_opa_t opa; } tree_recolor_t;
 
 /* What only an arc record has, outside the record: its ring (lumilang_arc.inc's), its track and sweep colours, and
- * whether it shows no value yet (lv_arc's unset sweep). Its value and range are its reading (tree_reading_t). */
+ * whether it shows no value yet (lv_arc's unset sweep). Its value and range are its reading (tree_reading_t); while
+ * that value sweeps to a new reading (the value role, SPEC section 9) `behind` is how far the drawn value still is
+ * from it, 0 at rest. */
 typedef struct {
     arc_shape_t shape;
+    struct tree_s *tree;   /* whose record it is: its sweep's frames run outside every tree */
+    int32_t behind;
+    uint16_t record;
     lv_color_t track, sweep;
     bool unset;
+    bool dark;             /* its last read found it in a hidden part: what it reads next lands, as a part shown is drawn as built */
 } tree_arc_t;
 #else
 
@@ -125,17 +131,6 @@ static lv_color_t tree_recolored(lv_color_t c, tree_recolor_t rc)
     return rc.opa ? lv_color_mix(rc.color, c, rc.opa) : c;   /* normal_apply_layer_recolor() */
 }
 
-/* An arc record's ring with its reading's value on the range as the document gave it (high to low stays so). */
-static arc_shape_t tree_arc_shape(const tree_arc_t *block, const tree_reading_t *reading)
-{
-    arc_shape_t arc = block->shape;
-    arc.min = reading->reversed ? reading->max : reading->min;
-    arc.max = reading->reversed ? reading->min : reading->max;
-    arc.shift = reading->shift;
-    arc.value = block->unset ? ARC_UNSET : reading->value;
-    return arc;
-}
-
 /* Record `at`'s ring into `layer` in `box` (tree_arc_shape()), drawn by arc_draw_in() in its colours under the looks' recolour and fade, the knob in the foreground. */
 /* @cost O(hosts + readings + depth x tracks) per draw; as tree_host_of, tree_reading_of and tlook_fade; the strokes are lv_draw_arc's */
 static void tree_draw_arc(lv_layer_t *layer, uint16_t at, const lv_area_t *box, tree_recolor_t rc)
@@ -150,7 +145,7 @@ static void tree_draw_arc(lv_layer_t *layer, uint16_t at, const lv_area_t *box, 
     if (radius <= 0) return;   /* an arc with no room draws nothing, its knob neither (arc_draw()) */
     lv_opa_t fade = tlook_fade(r, LV_OPA_COVER);
     lv_color_t color[3] = { tree_recolored(block->track, rc), tree_recolored(block->sweep, rc), tree_recolored(token_by_id(LUMIVV_FG), rc) };
-    lv_opa_t opa[3] = { fade, fade, fade };
+    lv_opa_t opa[3] = { fade, fade, s_tree.fades ? (lv_opa_t) tlook_opa_under(r) : LV_OPA_COVER };   /* the knob takes the opacity over it unmixed, its strokes mix their own with it (arc_draw()) */
     arc_draw_in(&arc, layer, centre, radius, color, opa);
 }
 

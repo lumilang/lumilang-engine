@@ -45,6 +45,10 @@ typedef struct line_ext_s {
         struct {   /* `ticks` keeps its from/to in n_from/n_to and inner/outer in n_min/n_max. */
             int32_t n_min, n_max, n_length, n_from, n_to;
             int32_t cur_value;
+#if LUMILANG_RECORDS
+            int32_t n_reading;   /* a record's needle: the value it last read, which a sweep is on its way to (tree_needle_read()) */
+            bool n_dark;         /* and whether that read found it in a hidden part */
+#endif
         };
         struct {   /* `route` (UI-37): the two ends as spans into the document's own text, their ports, the shape, and the elements once found. */
             int8_t r_slot;

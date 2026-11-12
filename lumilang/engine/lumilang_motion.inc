@@ -203,7 +203,7 @@ static void anim_exec_cb(void *var, int32_t v)
 static struct { const lumip_entry_t *e; uint16_t interval_ms; uint32_t last_ms; }
     s_follow[LUMILANG_FOLLOW_SLOTS];
 
-static uint32_t follow_period_of(const lumip_entry_t *e)
+static uint32_t follow_period_of(const void *e)   /* an object's entry, or a record's arc (lumilang_tree_kinds.inc) */
 {
     uint32_t now = lv_tick_get();
     int slot = -1;
