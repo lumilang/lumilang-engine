@@ -2075,9 +2075,11 @@ static void s3_sides_now(s3_t *g, ctx_t *c)
     for (uint16_t k = 0; k < g->n_item; k++) {
         s3_item_t *it = &g->item[k];
         const int16_t *w = g->wv[it->v0 + it->nv - 1];
-        if (it->lead) it->left = (int64_t) w[0] * cs + (int64_t) w[1] * sn < 0;
+        if (it->lead) it->left = (int32_t) w[0] * cs + (int32_t) w[1] * sn < 0;   /* |w| <= 2^15 sqrt 2, |(cs, sn)| <= 2^15: below 2^31 */
     }
+    s_local_built = c->state;   /* a key is new against the state built, or a re-send of it gives the side away */
     s3_publish_keys(g);
+    s_local_built = lumiv_none();
 }
 
 /* @cost O(items x local + fp) per arm; as s3_publish, which only the mocked build runs here (lv_async_call defers it otherwise) */

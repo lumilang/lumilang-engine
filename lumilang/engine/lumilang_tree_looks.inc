@@ -87,6 +87,7 @@ typedef struct {
     uint8_t ease_lp, ease_curve;
     uint8_t opa;             /* the record's stated `opacity`, cover without one */
     bool moving : 1, fresh : 1;   /* moving: its document looks; fresh: not on the glass yet, so a look that is on snaps */
+    bool carried : 1;        /* fresh, but its document looks run on from a rebuild's glass (tlook_restore) */
     bool native_moving : 1;
     bool eases : 1;          /* `transition_property`: the document's transition in place of the release's (tlook_timing) */
     bool turns : 1;          /* an image a look turns or scales: a tlook_turn_t stands ahead of its document's entries */
@@ -281,6 +282,8 @@ static void tlook_field_set(tree_node_t *r, uint8_t lp, lv_style_value_t v)
 static look_entry_t *tlook_own_entries(const tlook_t *l) { return (look_entry_t *) ((char *) l + l->at_own); }
 static look_set_t *tlook_own_sets(const tlook_t *l) { return (look_set_t *) (tlook_own_entries(l) + l->n_own); }
 static look_track_t *tlook_own_tracks(const tlook_t *l) { return (look_track_t *) (tlook_own_sets(l) + l->n_own_sets); }
+/* Last in a block with document entries: the node instance's key a rebuild carries its looks by (look_node()'s); 0 none. */
+static uint32_t *tlook_key(const tlook_t *l) { return (uint32_t *) (tlook_own_tracks(l) + l->n_own_tracks); }
 
 /* @cost O(tracks) per call; tracks <= LP__N */
 static look_track_t *tlook_own_track(const tlook_t *l, uint8_t lp)
@@ -553,7 +556,8 @@ static tlook_t *tlook_block(ctx_t *c, uint8_t n_tracks, uint8_t n_own_tracks, bo
 {
     size_t shared = __alignof__(look_entry_t), turn = turns ? sizeof(tlook_turn_t) : 0;
     size_t at_own = (sizeof(tlook_t) + sizeof(tlook_track_t) * n_tracks + turn + shared - 1) & ~(shared - 1);
-    size_t bytes = at_own + sizeof(look_entry_t) * s_n_scr_entry + sizeof(look_set_t) * s_n_scr_set + sizeof(look_track_t) * n_own_tracks;
+    size_t bytes = at_own + sizeof(look_entry_t) * s_n_scr_entry + sizeof(look_set_t) * s_n_scr_set + sizeof(look_track_t) * n_own_tracks
+                 + (s_n_scr_entry ? sizeof(uint32_t) : 0);   /* tlook_key() */
     if (s_tree.n_look == s_tree.cap_look) {
         uint16_t cap = s_tree.cap_look ? (uint16_t) (s_tree.cap_look * 2u) : 4u;
         tlook_t **more = lumilang_realloc(s_tree.look, sizeof *more * cap);
@@ -805,8 +809,68 @@ static bool tlook_turns(const tree_node_t *r, const uint8_t *own_lp, uint8_t n_o
     return turns;
 }
 
+/* A block's document looks as lumilang_look.inc's carry keeps a node: entries, sets, tracks, key and signature. */
+/* @cost O(node_sets) per call; as look_sig */
+static look_node_t tlook_carried(const tlook_t *l)
+{
+    look_node_t n = { .entry = tlook_own_entries(l), .set = tlook_own_sets(l), .track = tlook_own_tracks(l), .n = l->n_own,
+                      .n_tracks = l->n_own_tracks, .key = *tlook_key(l) };
+    n.sig = look_sig(&n);
+    return n;
+}
+
+/* `tree`'s document looks kept by key for the build that replaces it to take back (tlook_restore); a records build's
+ * end drops what it left. */
+/* @cost O(looks x (node_sets + tracks)) per call; as tlook_carried and look_carry_add */
+static void tlook_carry_tree(tree_t *tree)
+{
+    tree_t *was = tree_enter(tree);
+    for (uint16_t i = 0; i < s_tree.n_look; i++) {
+        if (!s_tree.look[i]->n_own || !*tlook_key(s_tree.look[i])) continue;
+        look_node_t n = tlook_carried(s_tree.look[i]);
+        look_carry_add(&n);
+    }
+    tree_leave(was);
+}
+
+/* Before a build of the document the glass shows: every live tree's looks kept, as look_begin() keeps an object screen's. */
+/* @cost O(trees x looks x (node_sets + tracks)) per build; as tlook_carry_tree */
+static void tlook_carry_take(void)
+{
+    for (tree_t *tree = s_tree_list; tree; tree = tree->next)
+        if (!tree->dead) tlook_carry_tree(tree);
+}
+
+/* `tree`'s root deleted, as a rebuild's swap does before the build: its looks kept, as look_delete_cb() keeps a widget's,
+ * unless its screen went with no build after it or a tree built in its place is up already. */
+/* @cost O(trees + looks x (node_sets + tracks)) per call; as tlook_carry_tree */
+static void tlook_carry_going(tree_t *tree)
+{
+    if (s_look_gone || tree->dead) return;
+    for (const tree_t *other = s_tree_list; other; other = other->next)
+        if (other != tree && !other->dead) return;
+    tlook_carry_tree(tree);
+}
+
+/* A block's document looks as the glass showed them before a rebuild, carried by the node instance's key
+ * (look_restore(), keyed as look_node() keys a widget), the bases this build read kept: they move on, not snapped. */
+/* @cost O(carry + node_sets + tracks) per node; as look_restore and tlook_carried */
+static void tlook_restore(tlook_t *l, const ctx_t *c, lumiv_t node)
+{
+    if (!l->n_own) return;
+    uint32_t key = c->record || c->keyed ? node_key(c, node, 0) | 1u : 0;
+    *tlook_key(l) = key;
+    if (!s_n_carry || !key) return;
+    look_node_t n = tlook_carried(l);
+    lv_style_value_t base[LP__N];
+    for (uint8_t i = 0; i < n.n_tracks; i++) base[i] = n.track[i].base;
+    if (!look_restore(&n)) return;
+    l->carried = true;
+    for (uint8_t i = 0; i < n.n_tracks; i++) n.track[i].base = base[i];
+}
+
 /* The record's native looks, then its document's, into one block; a record that states an `opacity` gets one too. */
-/* @cost O(classes x items x keys + sets) per node; as tlook_scratch and tlook_turns */
+/* @cost O(classes x items x keys + sets + carry) per node; as tlook_scratch, tlook_turns and tlook_restore */
 static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     lv_opa_t opa = tlook_stated_opacity(c, node);
@@ -824,6 +888,7 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
     s_tree.fades |= opa < LV_OPA_MAX;
     tlook_native_tracks(l, r, named);
     tlook_own_tracks_make(c, l, r, own_lp, n_own_tracks);
+    tlook_restore(l, c, node);
     tlook_listen(l, r);
     if (l->n_tracks) tlook_transition(c, l, node);
     s_tree.look[s_tree.n_look++] = l;
@@ -1086,7 +1151,7 @@ static void tlook_own_resolve(tlook_t *l, look_node_t *n, bool turned, uint32_t 
 {
     bool moving = false;
     if (l->fresh) {
-        for (uint8_t i = 0; i < n->n_tracks; i++) moving |= look_track_settle(n, &n->track[i], true, now);   /* snapped, as a node new to the glass */
+        for (uint8_t i = 0; i < n->n_tracks; i++) moving |= look_track_settle(n, &n->track[i], !l->carried, now);   /* snapped, as a node new to the glass; a carried one moves on */
     } else if (turned) {
         moving = look_resolve(n, now);
     }
@@ -1154,7 +1219,7 @@ static void tlook_states(uint32_t now)
             tlook_close();
         }
         l->states = states;
-        l->fresh = false;
+        l->fresh = l->carried = false;
         tlook_native_land(l, &s_tree.n[l->rec]);
     }
 }

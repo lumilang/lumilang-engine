@@ -5,9 +5,11 @@ through `resolved_text()` or `resolved_path()` (`resolved_paths()` for many in
 one node start): a document with no `use` comes back as written, and one naming
 a library lumilang/lib/ lacks stops the caller with lumilanglib's refusal, as does a
 document that is no JSON object (a `null` or an array has no `use` to read).
-A resolved document holding a std scale definition then has those instances
-written for the template path by tools/std_specialise.mjs (their literal params
-folded, a dial's `majors` count written), as the sender writes them.
+A `lib/` folder beside the document is read too: a fixture's own library, as
+tools/lumilang-lsp's test reads lib_use's. A resolved document holding a std scale
+definition then has those instances written for the template path by
+tools/std_specialise.mjs (their literal params folded, a dial's `majors` count
+written), as the sender writes them.
 """
 import json
 from pathlib import Path
@@ -55,12 +57,18 @@ def _specialise(args, feed=None):
     return done.stdout
 
 
+def _own_lib(doc):
+    """The `lib/` folder beside `doc` when it has one other than lumilang/lib/; else None."""
+    own = Path(doc).resolve().parent / "lib"
+    return own if own.is_dir() and own != LIB else None
+
+
 def resolved_text(doc):
     """The document at `doc` with its `use` inlined; its own text when it has none."""
     own = Path(doc).read_text()
     if not _names_library(doc, own):
         return own
-    lib = ["--lib", str(LIB)] if LIB.is_dir() else []
+    lib = [arg for folder in (LIB if LIB.is_dir() else None, _own_lib(doc)) if folder for arg in ("--lib", str(folder))]
     text = _node("lumilang-format", ["--stdin", "json"], _node("lumilanglib", ["resolve", str(doc), *lib]))
     return _specialise([], text) if _holds_std(text) else text
 
@@ -96,12 +104,15 @@ def resolved_paths(docs, into):
     """`resolved_path()` of each of `docs`, the ones with a `use` resolved by one node start instead of two each."""
     docs = [Path(doc) for doc in docs]
     uses = [doc for doc in docs if _names_library(doc, doc.read_text())]
-    if uses:
-        done = run(["node", "--input-type=module", "-e", _MANY, str(LIB), str(into), *map(str, uses)],
+    batch = [doc for doc in uses if not _own_lib(doc)]
+    for doc in set(uses) - set(batch):   # one with its own library, alone
+        resolved_path(doc, into)
+    if batch:
+        done = run(["node", "--input-type=module", "-e", _MANY, str(LIB), str(into), *map(str, batch)],
                    cwd=ROOT, capture_output=True, text=True)
         if done.returncode:
             raise SystemExit(f"lumilanglib resolve refused:\n{done.stderr}")
-        held = [Path(into) / doc.name for doc in uses if _holds_std((Path(into) / doc.name).read_text())]
+        held = [Path(into) / doc.name for doc in batch if _holds_std((Path(into) / doc.name).read_text())]
         if held:
             _specialise(held)
     return [Path(into) / doc.name if doc in uses else doc for doc in docs]

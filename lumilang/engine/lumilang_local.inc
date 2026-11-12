@@ -67,11 +67,14 @@ static uint32_t local_sig(lumiv_t v)
     return lumim_fnv(lumiv_is_true(v) ? 3u : 5u, s, s ? len : 0) | 1u;
 }
 
+/* The state a build reads while it writes keys (a scene's sides), not yet the screen's: what the server said of them. */
+static lumiv_t s_local_built;
+
 /* @cost O(names) per call; names = the server state's members, as lumiv_get_name */
 static uint32_t server_sig(const char *key)
 {
-    if (!s_state_owned) return 0;
-    return local_sig(lumiv_get_name(lumiv_of(s_state_owned, luminode_root(s_state_owned)), key, (unsigned) strlen(key)));
+    lumiv_t root = lumiv_ok(s_local_built) ? s_local_built : s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();
+    return lumiv_ok(root) ? local_sig(lumiv_get_name(root, key, (unsigned) strlen(key))) : 0;
 }
 
 /* A slot for a new key: a free one, else the oldest released key's, else NULL (every slot is a finger's). */

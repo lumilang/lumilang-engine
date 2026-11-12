@@ -267,6 +267,7 @@ static void tree_trial_close(void)
     r->pic = NULL;
     r->flags = s_tree_tried.flags;
     r->bound = TREE_UNBUILT;
+    s_tree.unbuilt = true;
 }
 
 /* One child of record `at` added as a record (a `repeat` child's children once per instance), linked after *last.
