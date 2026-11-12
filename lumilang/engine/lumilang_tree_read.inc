@@ -18,7 +18,7 @@ static bool tree_text(ctx_t *c, tree_node_t *r, lumiv_t node, lv_point_t *was)
     bool reads = false;
     char tb[LUMILANG_TEXT_MAX];
     const char *shown = node_text(c, r->kind == TK_LABEL ? LUMIVV_LABEL : LUMIVV_BUTTON, sv, txt, tb, sizeof tb, &reads);
-    if (reads || state_binding(txt)) r->flags |= TF_DYN;
+    if (reads || state_binding(txt)) { r->flags |= TF_DYN; r->bound |= TREE_READS_TEXT; }
     if (!shown) shown = "";
     if (tlook_swap_text(c, r, txt, shown)) return false;   /* looks: a picked text fades through to it */
     if (r->text && !strcmp(r->text, shown)) return false;
@@ -160,8 +160,10 @@ static bool tree_states(ctx_t *c, tree_node_t *r, lumiv_t node)
     r->state &= (uint8_t) ~(r->kind == TK_TOGGLE ? TST_DISABLED : TST_DISABLED | TST_CHECKED);   /* controls: a toggle's checked is its value's (tree_toggle_turn()) */
     if (lumiv_ok(dis) && (lumiv_is_true(dis) || truthy(c, dis))) r->state |= TST_DISABLED;
     if (lumiv_ok(chk) && (lumiv_is_true(chk) || truthy(c, chk))) r->state |= TST_CHECKED;
-    if (state_binding(dis) || expr_reads(c, dis) || state_binding(chk) || expr_reads(c, chk)) r->flags |= TF_DYN;
-    if (r->kind == TK_TOGGLE) tree_toggle_patch(c, (uint16_t) (r - s_tree.n), node);   /* controls: its value read again, the toggle turned */
+    if (state_binding(dis) || expr_reads(c, dis) || state_binding(chk) || expr_reads(c, chk)) { r->flags |= TF_DYN; r->bound |= TREE_READS_STATES; }
+    if (r->kind != TK_TOGGLE) return was != r->state;
+    r->bound |= TREE_READS_STATES;   /* controls: a toggle's value is read with its states, at every patch */
+    tree_toggle_patch(c, (uint16_t) (r - s_tree.n), node);   /* controls: its value read again, the toggle turned */
     return was != r->state;
 }
 
@@ -171,7 +173,7 @@ static bool tree_hidden(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     lumiv_t hv = P(c, node, LUMIK_HIDDEN);
     bool was = r->flags & TF_HIDDEN, hidden = lumiv_ok(hv) && (lumiv_is_true(hv) || truthy(c, hv));
-    if (state_binding(hv) || expr_reads(c, hv)) r->flags |= TF_DYN;
+    if (state_binding(hv) || expr_reads(c, hv)) { r->flags |= TF_DYN; r->bound |= TREE_READS_HIDDEN; }
     r->flags = (uint8_t) (hidden ? r->flags | TF_HIDDEN : r->flags & ~TF_HIDDEN);
     return was != hidden;
 }

@@ -35,6 +35,11 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
  * such a part when its own `hidden` hides it (gate_park(): PARK_OK needs a build that started no animation): it is torn
  * down and built again at its next show, so its flows stop and start over (tree_flows_gate()). */
 #define TREE_RUNS 0x1000u
+/* On tree_node_t.bound as well: what else of the record its reader found to read the state, which a patch reads again:
+ * its `hidden`, its text, its `disabled` or `checked`. */
+#define TREE_READS_HIDDEN 0x0800u
+#define TREE_READS_TEXT 0x0400u
+#define TREE_READS_STATES 0x0200u
 /* On tree_node_t.press_kind, above the TIN_* bits: the record stands for a node whose `type` no kind answers to, the
  * red 24 px card build_placeholder() makes: it reads its node's `hidden` and nothing else, has no children and answers
  * no press, which goes to what lies under it. */
