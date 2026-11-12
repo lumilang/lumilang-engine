@@ -251,7 +251,6 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_ROTATE, TCK_SHAPE, TC_NODE, TV_ANY },   /* motion: one that reads the state keeps its `ease` in a slot that feeds the line (tree_turns_eased()) */
     { LUMIK_ROTATE, TCK(TK_IMAGE), TC_LOOK, TV_ANY },   /* motion: a look's turn and scale of a picture, by the picture's own transform (tree_picture_place()) */
     { LUMIK_SCALE, TCK(TK_IMAGE), TC_LOOK, TV_ANY },
-    { LUMIK_SCALE, TCK_BOXES, TC_LOOK, TV_ANY },   /* looks: a box's, its subtree drawn through a transform layer (tree_draw_layered()) */
     { LUMIK_ROUTE, TCK(TK_LINE), TC_NODE, TV_ANY },   /* motion: a line routed between two records by lumilang_route.inc (lumilang_tree_route.inc) */
     { LUMIK_ROUTE_GAP, TCK_ALL, TC_CLASS, TV_PLAIN },   /* the gap the routed lines under the node keep (tree_route_gap()) */
     { LUMIK_MOTION, TCK(TK_ARC), TC_NODE, TV_FLOW },   /* motion: an arc's value that never sweeps */
@@ -299,6 +298,9 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_FILL_COLOR, TCK(TK_IMAGE), TC_CLASS, TV_KIND_PAINT },   /* a line's and a polygon's is their own row's */
     { LUMIK_COLOR, TCK_KIND_PAINT, TC_CLASS, TV_PLAIN },   /* a text colour neither kind has a text for */
     { LUMIK_POC_TREND, TCK(TK_LINE), TC_NODE, TV_ANY },   /* motion: a line's samples, kept by its line as build_line_trend() keeps them */
+    /* looks: a box's scale, its subtree drawn through a transform layer (tree_draw_layered()); last, where a lookup
+     * that finds its row earlier never reaches it */
+    { LUMIK_SCALE, TCK_BOXES, TC_LOOK, TV_ANY },
 };
 
 /* The top-level keys a document may carry and still be drawn from records whole; a `_` key and an unknown one are no
@@ -393,22 +395,35 @@ static bool tree_cover_control(int kind, int key, lumiv_t verb)
     return (kind == TK_TOGGLE || kind == TK_SLIDER || kind == TK_ARC || kind == TK_INPUT) && tree_cover_change(key, verb);
 }
 
+/* looks: a key of a watched change beyond its `$`, `expr` and `direction`: its timing, or a plain look on its TC_LOOK
+ * row for this kind. */
+/* @cost O(looks + rows) per key; as tree_action_look and tree_cover_row */
+static bool tree_cover_watch_key(int kind, lumiv_t member)
+{
+    int key = lumiv_key(member);
+    if (key == LUMIK__ || key == LUMIK_EXPR || key == LUMIK_DIRECTION || key == LUMIK_NONE || key == LUMIK_UNKNOWN || key == LUMIK_DURATION || key == LUMIK_TIMING_FUNCTION) return true;
+    const tree_cover_key_t *row = tree_action_look(key) ? tree_cover_row(key, kind, TC_LOOK) : NULL;
+    return row && (row->where & TC_LOOK) && (row->kinds & TCK(kind)) && tree_cover_plain(lumiv_val(member));
+}
+
 /* looks: an `on.change` that watches a state key (`$` or `expr`): a one-shot motion and no action, which look_eval()
- * plays at a patch on both builds; each look key plain and on its TC_LOOK row for this kind. A control's own change
- * is not one. Asked only of a change the action table refuses. */
-/* @cost O(keys x (looks + rows)) per action; keys <= 16, as tree_action_look and tree_cover_row */
-static bool tree_cover_watched(int kind, lumiv_t action)
+ * plays at a patch on both builds. A control's own change is not one. */
+/* @cost O(keys x (looks + rows)) per action; keys <= 16, as tree_cover_watch_key */
+static bool tree_cover_watched(int kind, int verb, lumiv_t action)
 {
     action = lumiv_val(action);
-    if (kind == TK_TOGGLE || kind == TK_SLIDER || kind == TK_ARC || kind == TK_INPUT || !is_cond_ref(action)) return false;
-    LUMIV_FOREACH(member, action) {
-        int key = lumiv_key(member);
-        if (key == LUMIK__ || key == LUMIK_EXPR || key == LUMIK_DIRECTION || key == LUMIK_NONE || key == LUMIK_UNKNOWN) continue;
-        const tree_cover_key_t *row = tree_action_look(key) ? tree_cover_row(key, kind, TC_LOOK) : NULL;
-        bool timing = key == LUMIK_DURATION || key == LUMIK_TIMING_FUNCTION;
-        if (!timing && !(row && (row->where & TC_LOOK) && (row->kinds & TCK(kind)) && tree_cover_plain(lumiv_val(member)))) return false;
-    }
+    if (verb != LUMIK_CHANGE || kind == TK_TOGGLE || kind == TK_SLIDER || kind == TK_ARC || kind == TK_INPUT || !is_cond_ref(action)) return false;
+    LUMIV_FOREACH(member, action) if (!tree_cover_watch_key(kind, member)) return false;
     return true;
+}
+
+/* What the records do with `on.<verb>` on a record of `kind`: -1 all of it, else as tree_action_miss(); a control's
+ * verbs and a run off a button are misses, a watched change is not. */
+/* @cost O(keys x (looks + rows)) per verb; as tree_action_miss and tree_cover_watched */
+static int tree_cover_on_miss(int kind, int key, lumiv_t verb)
+{
+    int missed = kind == TK_TOGGLE || kind == TK_ARC || kind == TK_INPUT || (key == LUMIK_REPEAT && kind != TK_BUTTON) ? 0 : tree_action_miss(key, verb);   /* controls: a run is a button's */
+    return missed >= 0 && tree_cover_watched(kind, key, verb) ? -1 : missed;
 }
 
 /* `on`: each verb's action one the records do (tree_action_miss(), lumilang_tree_values.inc); a miss named by verb and key.
@@ -421,8 +436,8 @@ static void tree_cover_on(tree_cover_t *cover, lumiv_t on, int kind)
         int key = lumiv_key(verb);
         if (key == LUMIK_NONE || key == LUMIK_UNKNOWN) continue;
         if (tree_cover_control(kind, key, verb)) continue;
-        int missed = kind == TK_TOGGLE || kind == TK_ARC || kind == TK_INPUT || (key == LUMIK_REPEAT && kind != TK_BUTTON) ? 0 : tree_action_miss(key, verb);   /* controls: a run is a button's */
-        if (missed < 0 || (key == LUMIK_CHANGE && tree_cover_watched(kind, verb))) continue;
+        int missed = tree_cover_on_miss(kind, key, verb);
+        if (missed < 0) continue;
         const char *name = lumilang_key_name(key), *what = lumilang_key_name(missed);
         snprintf(detail, sizeof detail, ".%s%s%s", name ? name : "other", missed ? "." : lumiv_is_obj(verb) ? "" : "=name", missed ? what ? what : "other" : "");
         tree_cover_miss(cover, "key", "on", detail);
