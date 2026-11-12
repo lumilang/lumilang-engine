@@ -126,8 +126,7 @@ enum {
     TV_MARGIN,     /* layout: on a child of a row or a col, where the objects keep room for it */
     TV_NEEDLE,     /* shapes: a needle whose `value` has no `ease` */
     TV_BOUND,      /* values: plain, or on a node a binding or a value the bound table reads again (tree_bound_miss()) */
-    TV_FLOW,       /* motion: `kind: flow`, the one ambient kind a line's record runs (apply_flow()) */
-    TV_STILL,      /* motion: `kind: none`, an arc's value that moves at once (tree_arc_lands()) */
+    TV_FLOW,       /* motion: the one kind a record runs: `flow` on a line or a polygon (apply_flow()), `none` on an arc (tree_arc_lands()) */
     TV_TURN,       /* motion: a shape's `rotate`: any value, an `ease` on a state binding alone (its slot feeds the record's line, tree_turns_eased()) */
 };
 
@@ -240,7 +239,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_SCALE, TCK(TK_IMAGE), TC_LOOK, TV_ANY },
     { LUMIK_ROUTE, TCK(TK_LINE), TC_NODE, TV_ANY },   /* motion: a line routed between two records by lumilang_route.inc (lumilang_tree_route.inc) */
     { LUMIK_ROUTE_GAP, TCK_ALL, TC_CLASS, TV_PLAIN },   /* the gap the routed lines under the node keep (tree_route_gap()) */
-    { LUMIK_MOTION, TCK(TK_ARC), TC_NODE, TV_STILL },   /* motion: an arc's value that never sweeps (before the shapes' row: the first row of a kind decides) */
+    { LUMIK_MOTION, TCK(TK_ARC), TC_NODE, TV_FLOW },   /* motion: an arc's value that never sweeps */
     { LUMIK_MOTION, TCK_SHAPE, TC_NODE, TV_FLOW },   /* motion: particles along a line or a polygon's edge (lumilang_flow.inc) */
     { LUMIK_STROKE_COLOR, TCK_SHAPE, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_STROKE_WIDTH, TCK_SHAPE, TC_NODE | TC_CLASS, TV_PLAIN },
@@ -525,6 +524,9 @@ static bool tree_cover_nested(tree_cover_t *cover, const tree_cover_key_t *row, 
     }
 }
 
+/* motion: whether a record of `kind` runs this `motion`: `flow` on a line or a polygon, `none` (no value role) on an arc. */
+static bool tree_cover_ambient(lumiv_t motion, int kind) { return tree_motion_is(motion, kind == TK_ARC ? "none" : "flow"); }
+
 /* motion: whether a shape's record takes this `rotate`: any value with no `ease`, an eased one where it is a state
  * binding (its slot feeds the line, tree_turns_eased()); an eased expression stays the objects'. */
 /* @cost O(items) per key; as tree_cover_eased */
@@ -556,8 +558,7 @@ static bool tree_cover_form(tree_cover_t *cover, const tree_cover_key_t *row, lu
     case TV_AT: return !tree_cover_eased(member);
     case TV_NEEDLE: return lumiv_is_obj(member) && !tree_cover_eased(lumiv_get(member, LUMIK_VALUE));
     case TV_BIND: return tree_cover_bind(member);
-    case TV_FLOW: return tree_motion_is(member, "flow");
-    case TV_STILL: return tree_motion_is(member, "none");
+    case TV_FLOW: return tree_cover_ambient(member, kind);
     case TV_TURN: return tree_cover_turn(member);
     default: return tree_cover_nested(cover, row, member, kind, where, what);
     }
