@@ -97,6 +97,7 @@ typedef struct {
 typedef struct {
     void (*relayout)(void);                                   /* tree_relayout() */
     void (*timer_run)(void);                                  /* tree_timer_run() */
+    bool (*window)(uint16_t list);                            /* tree_virt_window(): a scrolled list's slots bound to its window */
 #if LUMILANG_TREE_REFR
     bool (*refr_whole_screen)(const lv_display_t *d);         /* tree_refr_whole_screen() */
 #endif

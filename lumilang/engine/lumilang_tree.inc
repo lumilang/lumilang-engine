@@ -317,6 +317,50 @@ static void *tree_block_add(void *list_address, uint16_t *count, uint16_t *capac
     return block;
 }
 
+/* ------------------------------------------------------------------------------------------- a list's window -- */
+
+/* A list that scrolls along its items (each_scrolls_along()), as the objects keep one in lumilang_virt_state_t: its rows are
+ * `slots` records built once, as many as its window may hold, each bound to the item it shows by its run's frame, linked in
+ * the items' order; a slot past the window is hidden. `pitch` (a row's extent along the scroll with the gap) and `row` (without it) are measured
+ * once, from the first row as laid out; 0 until then. The view and the window are the dump's (`pub`). @req UI-15 */
+typedef struct {
+    const tree_t *tree;
+    uint16_t record, slots;
+    uint16_t frame0;          /* slot k's run is frame frame0 + k (tree_row_note(), in build order); item i lives in slot i mod slots */
+    int16_t pitch, row;
+    bool logged;              /* the window's under-fill was named (W58), as virt_clamp() names it once */
+    lumilang_virt_t pub;
+} tree_virt_t;
+static tree_virt_t s_tree_virt[LUMILANG_VIRT_MAX];
+
+/* Record `at`'s list window in the entered tree, NULL for a record that is none. */
+/* @cost O(LUMILANG_VIRT_MAX) per call; bounded: 8 slots */
+static tree_virt_t *tree_virt_of(uint16_t at)
+{
+    for (int list = 0; list < LUMILANG_VIRT_MAX; list++)
+        if (s_tree_virt[list].tree == s_tree_now && s_tree_virt[list].record == at) return &s_tree_virt[list];
+    return NULL;
+}
+
+/* The run of records list slot `first` holds, its frame (tree_row_note()). */
+/* @cost O(frames) per call; frames = the runs noted, <= TREE_MAX */
+static tree_frame_t *tree_virt_frame(uint16_t first)
+{
+    for (uint16_t index = 0; index < s_tree.shapes.frames; index++)
+        if (s_tree.shapes.frame[index].first == first && s_tree.shapes.frame[index].packed > 0) return &s_tree.shapes.frame[index];
+    return NULL;
+}
+
+/* The item list record `at`'s row stands for where `at` is a slot of a list realised as it scrolls, as the objects mark
+ * an item's root (mark_item()); -1 for any other. */
+/* @cost O(LUMILANG_VIRT_MAX + frames) per call; as tree_virt_of and tree_virt_frame */
+static int tree_virt_item(uint16_t at)
+{
+    uint16_t list = s_tree.n[at].parent;
+    const tree_frame_t *frame = list != TREE_NONE && tree_virt_of(list) ? tree_virt_frame(at) : NULL;
+    return frame ? (int) frame->packed - 1 : -1;
+}
+
 #define TREE_VALUES_COVER
 #include "lumilang_tree_values.inc"     /* the forms of `on` and `when` the cover takes, the placeholder */
 #undef TREE_VALUES_COVER

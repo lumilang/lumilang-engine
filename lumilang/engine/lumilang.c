@@ -167,7 +167,7 @@ static const tree_compose_hooks_t s_tree_compose = {
     .shadow_reach = tree_shadow_reach, .shadow_draw = tree_shadow_draw,
 };
 static const tree_looks_hooks_t s_tree_looks = {
-    .relayout = tree_relayout, .timer_run = tree_timer_run,
+    .relayout = tree_relayout, .timer_run = tree_timer_run, .window = tree_virt_window,
 #if LUMILANG_TREE_REFR
     .refr_whole_screen = tree_refr_whole_screen,
 #endif
