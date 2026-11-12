@@ -103,6 +103,38 @@ static void slider_knob_repaint(lv_obj_t *object, int32_t was)
                    lv_obj_calculate_ext_draw_size(object, LV_PART_KNOB));
 }
 
+#if LUMILANG_RECORDS
+/* How far along its track a finger at `at` is, and the track's `length`, as lv_slider's update_knob_pos() reads them
+ * off `box` less its padding (`pad`: left, right, top, bottom): from the far end when `backwards`. No object: a slider
+ * object and a slider record both read the finger here. */
+static int32_t slider_reach_in(const lv_area_t *box, const int32_t pad[4], lv_point_t at, bool backwards, int32_t *length)
+{
+    if (lv_area_get_width(box) >= lv_area_get_height(box)) {
+        *length = lv_area_get_width(box) - pad[0] - pad[1];
+        return backwards ? box->x2 - pad[1] - at.x : at.x - (box->x1 + pad[0]);
+    }
+    *length = lv_area_get_height(box) - pad[2] - pad[3];
+    return backwards ? at.y - (box->y1 + pad[2]) : (box->y2 + pad[3]) - at.y;   /* lv_slider's own + */
+}
+
+/* The value `reach` px along a track of `length` asks for, in 32 bits (lumim_scale_rounded()): the reach is held to the
+ * track first, where the value is held to its range anyway. No length counts as one pixel. */
+static int32_t slider_value_at(int32_t reach, int32_t length, int32_t min, int32_t max)
+{
+    length = LV_MAX(length, 1);
+    return min + lumim_scale_rounded(LV_CLAMP(0, reach, length), max - min, length);
+}
+
+/* slider_reach_in() and slider_value_at() for a slider object: its box, its padding, its direction and its range. */
+static int32_t slider_value_under(lv_obj_t *object, lv_point_t at)
+{
+    lumilang_bar_t *bar = (lumilang_bar_t *) object;
+    const int32_t pad[4] = { lv_obj_get_style_pad_left(object, LV_PART_MAIN), lv_obj_get_style_pad_right(object, LV_PART_MAIN),
+                             lv_obj_get_style_pad_top(object, LV_PART_MAIN), lv_obj_get_style_pad_bottom(object, LV_PART_MAIN) };
+    int32_t length, reach = slider_reach_in(&object->coords, pad, at, slider_backwards(object), &length);
+    return slider_value_at(reach, length, bar->min, bar->max);
+}
+#else
 /* In 64 bits until #4055: a finger far past a short track times a wide range overflows int32. No length counts as one pixel. */
 static inline __attribute__((always_inline)) int32_t slider_value_at(int32_t reach, int32_t length, int32_t min, int32_t max)   /* FMT-30: its int64 stays in slider_follow */
 {
@@ -129,6 +161,7 @@ static int32_t slider_value_under(lv_obj_t *object, lv_point_t at)
     }
     return slider_value_at(reach, length, bar->min, bar->max);
 }
+#endif
 
 /* A finger on the slider: nothing until it has moved the scroll limit along the axis (unless `now`), then the value
  * under it, the axis's scroll chain released for as long as it holds. */

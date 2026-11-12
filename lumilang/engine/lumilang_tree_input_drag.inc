@@ -123,11 +123,12 @@ static void tree_drag_end(lv_event_code_t code)
     tree_drag_send(code);
 }
 
-/* Whether the drag keeps a scroller above it from moving along x (`across`) or y: a part on that axis or a polar part
+/* Whether the drag, or a slider the finger moves, keeps a scroller above it from moving along x (`across`) or y: a part on that axis or a polar part
  * (the chain flags apply_drag() takes off), and any axis once the press is the drag's (drag_pin()). */
 /* @cost O(depth) per move; as tree_is_above */
 static bool tree_drag_blocks(int scroller, bool across)
 {
+    if (tree_value_holds(across)) return true;   /* controls: a slider with a `value` has the finger (lumilang_tree_input_value.inc) */
     if (!s_tree_input.hears || drag_obj() != s_tree.root) return false;
     if (s_drag.claimed && !s_drag.yielded) return true;
     if (scroller != s_tree_input.host && !tree_is_above(scroller, s_tree_input.host)) return false;
