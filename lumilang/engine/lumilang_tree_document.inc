@@ -349,8 +349,8 @@ static bool tree_show(const ctx_t *patch, uint16_t at, lumiv_t node, uint32_t no
 /* @cost O(program + len + nodes x areas x areas) per record; as tree_text and tree_text_size */
 static bool tree_patch_text(ctx_t *c, tree_node_t *r, lumiv_t node, bool *relayout)
 {
-    lv_point_t was = r->kind == TK_LABEL ? tree_text_size(r) : (lv_point_t) { 0, 0 };
-    if (!tree_text(c, r, node)) return false;
+    lv_point_t was = { 0, 0 };
+    if (!tree_text(c, r, node, r->kind == TK_LABEL ? &was : NULL)) return false;
     if (r->kind == TK_LABEL) {
         lv_point_t size = tree_text_size(r);
         *relayout |= was.x != size.x || was.y != size.y;
@@ -440,6 +440,7 @@ static bool tree_pick_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout
 /* @cost O(texts + instr + nodes x log hosts) per record; as tree_hidden and tree_flows_gate */
 static bool tree_hidden_patch(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout)
 {
+    if (!(s_tree.n[at].bound & TREE_READS_HIDDEN)) return true;   /* a `hidden` that reads no state stays */
     if (tree_virt_parked(at)) return true;   /* a list's slot past its window stays hidden */
     if (!tree_hidden(c, &s_tree.n[at], node)) return true;
     *relayout = true;
@@ -458,21 +459,21 @@ static bool tree_patch_unbuilt(ctx_t *c, uint16_t at, lumiv_t node, uint32_t now
     return !tree_route_up() && tree_show(c, at, node, now);   /* motion: with a route up only a build routes again */
 }
 
-/* A state change at record `at`, what it reads of its classes. With no pick, or one that moves in place, its paint is
- * read again (`*moved`), a reshaping pick's box too (tree_reread). Any other pick is held to the figure the record was
- * read with (`*held`): the same classes, nothing to read; another, and the record is read again (tree_pick_reread).
- * False: only a build takes it. */
+/* A state change at record `at`, what it reads of its classes. With a pick that moves in place its paint is read
+ * again (`*moved`), a reshaping pick's box too (tree_reread). With no pick its classes are the ones it was read with
+ * (`*held`): nothing to read. Any other pick is held to the figure the record was read with: the same classes, nothing
+ * to read; another, and the record is read again (tree_pick_reread). False: only a build takes it. */
 /* @cost O(refs x (program + keys) + classes x keys + children x texts) per record; as tree_picks_fold, tree_pick_reread, tree_paint and tree_reread */
 static bool tree_patch_classes(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout, bool *held, bool *moved)
 {
     tree_node_t *r = &s_tree.n[at];
     if (r->picks == TREE_PICKS_RESHAPE) return tree_reread(c, at, node, relayout, moved);
-    if (!r->picks) {
+    if (r->picks == TREE_PICKS_PAINT) {
         *moved = tree_paint(c, r, node);
         return true;
     }
     *held = true;
-    return tree_picks_fold(c, patched(c, node, LUMIK_CLASS), 0, 0) == r->picks || tree_pick_reread(c, at, node, relayout);
+    return !r->picks || tree_picks_fold(c, patched(c, node, LUMIK_CLASS), 0, 0) == r->picks || tree_pick_reread(c, at, node, relayout);
 }
 
 /* A state change at record `at`, whose node is `node`: what it reads of the state read again; what moved repaints, a
@@ -497,31 +498,69 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
     }
     r = &s_tree.n[at];
     if (r->bound) moved |= tree_bound_patch(c, r, node, relayout);   /* values: the bound keys read again */
-    if (r->kind == TK_LABEL || tree_captioned(r->kind)) moved |= tree_patch_text(c, r, node, relayout);
+    if (r->bound & TREE_READS_TEXT) moved |= tree_patch_text(c, r, node, relayout);   /* a label's or a caption's text that reads the state */
     if (r->kind == TK_SLIDER && tree_value(c, r, node))
         tree_invalidate(r, LUMILANG_PX(lv_dpx(6)) + r->h);
     tree_kind_patch(c, at, node, state, !held);   /* kinds: a group's bindings, a bar's or a slider's value */
-    if (tree_states(c, r, node)) moved = true;
+    if ((r->bound & TREE_READS_STATES) && tree_states(c, r, node)) moved = true;
     if (tree_layout_patch(c, r, node)) *relayout = true;
     if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_invalidate(r, tree_shape_reach(at));   /* shapes: with a line's caps or an arc's edge */
     if (r->look) tlook_binds(c, r, now);
     if (moved) tree_invalidate(r, 0);
 }
 
+/* Whether a finger's or a server's pass (s_wr_on) passes record `at` over: the key buckets its patches read (`keys`,
+ * as patch_keyed() has an entry's) miss every bucket the pass moved; its hosted group alone reads on, by its own keys.
+ * Never a record whose keys are not known (0), nor a control a finger moves (a slider, a toggle, an arc), which the
+ * state puts back whatever moved (kind_read_by_server()). Verifying (a test) reads it anyway. @req UI-57 */
+/* @cost O(members + unknowns + log hosts + shapes x ptx x instr) per record; as write_mask, at a pass's first call, and tree_group_patch */
+static bool tree_passed_over(uint16_t at, lumiv_t state)
+{
+    const tree_node_t *r = &s_tree.n[at];
+    if (!s_wr_on || !r->keys || (r->keys & write_mask())) return false;
+    if (r->kind == TK_SLIDER || r->kind == TK_TOGGLE || r->kind == TK_ARC) return false;
+    LUMILANG_COUNT(s_keys_skipped++);
+    if (s_keys_verify) return false;
+    if (r->kind == TK_SHAPES) tree_group_patch(at, state);
+    return true;
+}
+
+/* The key buckets a record's patch reads are noted from here (s_rd_on) until tree_keys_close(); what was being noted
+ * comes back for it. */
+static uint16_t tree_keys_open(void)
+{
+    uint16_t outer = (uint16_t) ((s_rd_on ? 0x100u : 0u) | s_rd_keys);
+    s_rd_on = true;
+    s_rd_keys = 0;
+    return outer;
+}
+
+/* The buckets read since tree_keys_open() join record `at`'s (joined, not replaced, as a condition's entry keeps the
+ * keys it read before), and the noting goes on as it was (`outer`). */
+static void tree_keys_close(uint16_t at, uint16_t outer)
+{
+    s_tree.n[at].keys |= s_rd_keys;
+    s_rd_keys |= (uint8_t) outer;
+    s_rd_on = (outer & 0x100u) != 0;
+}
+
 /* Every record of the entered tree that reads the state, read again (tree_patch_record); one not read yet reads its
- * `hidden` and is read whole when that turns off (tree_patch_unbuilt). What a first show adds past the records there
- * were is as its build left it, its looks snapped as a build's are. */
-/* @cost O(nodes x (classes + len + entries x tracks x entries x sets)) per patch; nodes <= TREE_MAX, as tree_patch_record, tree_patch_unbuilt and tlook_states; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+ * `hidden` and is read whole when that turns off (tree_patch_unbuilt); one the pass moved no key of is passed over
+ * (tree_passed_over) until a `hidden` has moved (`woke`), as what lies under a part that shows starts with it. What
+ * a first show adds is as its build left it, its looks snapped as a build's are. */
+/* @cost O(nodes x (classes + len + entries x tracks x entries x sets)) per patch; nodes <= TREE_MAX, as tree_passed_over, tree_patch_record, tree_patch_unbuilt and tlook_states; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_patch_one(lumiv_t state)
 {
     ctx_t context = tree_ctx(), *c = &context;
     context.state = state;
     classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), context.active);   /* a key a `when` patches is read patched, as the build read it */
-    bool relayout = false;
+    bool relayout = false, woke = false;
     uint32_t now = lv_tick_get();
     uint16_t records = s_tree.count, looks = s_tree.n_look;
     for (uint16_t at = 0; at < records; at++) {
-        if (!(s_tree.n[at].flags & TF_DYN)) continue;
+        if (!(s_tree.n[at].flags & TF_DYN) || (!woke && tree_passed_over(at, state))) continue;
+        uint16_t noted = tree_keys_open();
+        bool hidden = s_tree.n[at].flags & TF_HIDDEN;
         lumiv_t node = lumiv_at_scope(c->doc, s_tree.n[at].node, s_tree.n[at].scope);
         scope_read_in(c, s_tree.n[at].scope);
         repeat_scope_t frame = tree_frame_enter(c, at);   /* shapes: the repeat instance it was built in */
@@ -529,6 +568,8 @@ static void tree_patch_one(lumiv_t state)
         else if (tree_built(&s_tree.n[at])) tree_patch_record(c, at, node, state, now, &relayout);
         else if (!tree_patch_unbuilt(c, at, node, now, &relayout)) s_bound_refused = true;
         repeat_scope_swap(c, &frame);
+        tree_keys_close(at, noted);
+        woke |= hidden != (bool) (s_tree.n[at].flags & TF_HIDDEN);
     }
     if (tree_layers_moved(c)) s_bound_refused = true;   /* layers: one came or went: only a build shows or dismisses it */
     tlook_test_arm();   /* looks: the host's test hook, once the first build has its states */
