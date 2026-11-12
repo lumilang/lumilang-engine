@@ -104,6 +104,7 @@ enum { TC_NODE = 1, TC_CLASS = 2, TC_LOOK = 4 };   /* where a key is covered: on
 #define TCK_BOXES (TCK_FLOW | TCK(TK_BOX))
 #define TCK_HOSTS (TCK_BOXES | TCK(TK_BUTTON))
 #define TCK_FILLED (TCK_HOSTS | TCK(TK_SPACER))
+#define TCK_PAINTED (TCK_FILLED | TCK(TK_LABEL))   /* paint: the kinds whose box takes a border, a ramp and a fill; a label's is its text's box */
 #define TCK_TEXT (TCK(TK_LABEL) | TCK(TK_BUTTON))
 #define TCK_CAST (TCK_FILLED | TCK_TEXT | TCK(TK_IMAGE) | TCK_SHAPE)   /* compose: the kinds whose record draws its classes' shadow */
 /* The form of a value a key is covered in. */
@@ -176,28 +177,28 @@ static const tree_cover_key_t TREE_COVER[] = {
     /* kinds: a bar's value, a bar's and a slider's fill */
     { LUMIK_VALUE, TCK(TK_BAR) | TCK(TK_ARC), TC_NODE, TV_ANY },   /* shapes: an arc's too */
     { LUMIK_VALUE, TCK(TK_TOGGLE), TC_NODE, TV_AT },   /* controls: on or off; an `ease` on it is a slot the object path alone tracks */
-    { LUMIK_GRADIENT_TO, TCK_VALUED | TCK_FILLED | TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },   /* paint: a box's LVGL ramp too; shapes: a ramp an arc's ring does not take */
-    { LUMIK_GRADIENT_DIRECTION, TCK_VALUED | TCK_FILLED | TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_GRADIENT_TO, TCK_VALUED | TCK_PAINTED | TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },   /* paint: a box's LVGL ramp too; shapes: a ramp an arc's ring does not take */
+    { LUMIK_GRADIENT_DIRECTION, TCK_VALUED | TCK_PAINTED | TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
     /* paint: a border, the fill the paint kernel draws (every fill key goes through apply_fill_to) */
-    { LUMIK_BORDER_WIDTH, TCK_FILLED, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_BORDER_COLOR, TCK_FILLED, TC_NODE | TC_CLASS | TC_LOOK, TV_PLAIN },
-    { LUMIK_GRADIENT_SHAPE, TCK_FILLED, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_GRADIENT_VIA, TCK_FILLED, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_GRADIENT_VIA_AT, TCK_FILLED, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_FILL_COLOR, TCK_FILLED, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_FILL_DITHER, TCK_FILLED, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_FILL_GRAIN, TCK_FILLED, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_FILL_SEED, TCK_FILLED, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_FILL_PATTERN, TCK_FILLED, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_FILL_LEVEL, TCK_FILLED, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_FILL_PITCH, TCK_FILLED, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_FILL_ANGLE, TCK_FILLED, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_FILL_JITTER, TCK_FILLED, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_FILL_ALPHA, TCK_FILLED, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_FILL_COUNT, TCK_FILLED, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_FILL_GLOW, TCK_FILLED, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_FILL_GLOW_AT, TCK_FILLED, TC_NODE | TC_CLASS, TV_PLAIN },
-    { LUMIK_FILL_BLUR, TCK_FILLED, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_BORDER_WIDTH, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_BORDER_COLOR, TCK_PAINTED, TC_NODE | TC_CLASS | TC_LOOK, TV_PLAIN },
+    { LUMIK_GRADIENT_SHAPE, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_GRADIENT_VIA, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_GRADIENT_VIA_AT, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_FILL_COLOR, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_FILL_DITHER, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_FILL_GRAIN, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_FILL_SEED, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_FILL_PATTERN, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_FILL_LEVEL, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_FILL_PITCH, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_FILL_ANGLE, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_FILL_JITTER, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_FILL_ALPHA, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_FILL_COUNT, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_FILL_GLOW, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_FILL_GLOW_AT, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_FILL_BLUR, TCK_PAINTED, TC_NODE | TC_CLASS, TV_PLAIN },
     /* layout */
     { LUMIK_AT, TCK_ALL, TC_NODE | TC_CLASS, TV_AT },
     { LUMIK_COLUMNS, TCK_BOXES, TC_NODE | TC_CLASS, TV_ANY },
@@ -237,6 +238,8 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_MOTION, TCK_SHAPE, TC_NODE, TV_FLOW },   /* motion: particles along a line or a polygon's edge (lumilang_flow.inc) */
     { LUMIK_STROKE_COLOR, TCK_SHAPE, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_STROKE_WIDTH, TCK_SHAPE, TC_NODE | TC_CLASS, TV_PLAIN },
+    { LUMIK_STROKE_COLOR, TCK_PAINTED | TCK(TK_IMAGE), TC_CLASS, TV_PLAIN },   /* a line's and a polygon's stroke: a class shared with one states nothing these kinds paint */
+    { LUMIK_STROKE_WIDTH, TCK_PAINTED | TCK(TK_IMAGE), TC_CLASS, TV_PLAIN },
     { LUMIK_FILL_COLOR, TCK_SHAPE | TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },   /* a polygon's fill; nothing on an arc */
     /* shapes: an arc's ring and its colours; `from` and `to` are its track here and a look's elsewhere (tree_cover_row) */
     { LUMIK_ARC_WIDTH, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
