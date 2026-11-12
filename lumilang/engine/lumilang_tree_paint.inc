@@ -276,12 +276,11 @@ static bool tree_container(const tree_node_t *r) { return r->kind <= TK_SPACER |
 
 typedef void tree_draw_fn(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t *clip, tree_recolor_t rc);
 
-/* looks: record `at`, which a look scales and which is no picture, drawn through a transform layer as
- * refr_obj_layered() draws an object with a transform style (SPEC section 5: `scale` on any node): the layer holds
- * what of its drawn area (box and ext draw size) the scaled record shows in `clip`, mapped back and 5 px wider
- * (layer_get_area()), ARGB unless the record's own fill covers it (alpha_test_area_on_obj()); `draw` puts the record
- * in it, marked by the layer's user data, and the layer goes down scaled about the box's centre (draw_layered()).
- * False: it draws directly, as the panel draws a node whose layer finds no room. */
+/* looks: record `at`, scaled by a look and no picture, drawn through a transform layer as refr_obj_layered() draws an
+ * object with a transform style (SPEC section 5): the layer holds what of its box and ext draw size the scaled record
+ * shows in `clip`, mapped back and 5 px wider (layer_get_area()), ARGB unless its fill covers it; `draw` fills it,
+ * marked by the layer's user data, and it goes down scaled about the box's centre (draw_layered()). False: drawn
+ * directly, as the panel draws a node whose layer finds no room. */
 /* @cost O(nodes x tracks + shapes x pts x rows x w) per draw; as `draw` of the record's subtree, once a scaled record */
 static __attribute__((noinline)) bool tree_draw_layered(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t *clip, tree_recolor_t rc,
                                                         tree_draw_fn *draw)

@@ -637,7 +637,7 @@ static bool tree_virt_window(uint16_t list)
 /* motion: a frame of an eased value's sweep on a tree where an `at` reads one: each record whose `at` reads the state
  * reads it again, its eased coordinate where its slot stands (at_pos(), ease_live()), in its repeat instance, as
  * ease_feed() moves an object's HOLD_AT entry; what moved is laid out again. */
-/* @cost O(nodes x (frames + texts + instr) + nodes x areas x areas) per frame; as tree_frame_enter, at_pos and tree_relayout */
+/* @cost O(nodes x (frames + texts + instr) + nodes x areas x areas) per frame; as tree_frame_enter, at_pos and tree_relayout; bounded: tree_relayout runs once, after the walk */
 static void tree_at_eased(ctx_t *c)
 {
     bool moved = false;
