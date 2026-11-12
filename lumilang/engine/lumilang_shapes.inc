@@ -2914,6 +2914,7 @@ typedef struct { int16_t ax, ay, bx, by; uint16_t last; } shared_edge_t;
 typedef struct { shared_edge_t *e; uint32_t cap; } shared_edges_t;
 #define EDGE_NONE UINT16_MAX   /* an empty slot's `last`, and a slot index for an edge not kept */
 
+#if !LUMILANG_RECORDS   /* records: a scene reads its record's box (scene_layout_changed()) */
 /* Whether `o`'s content box is not the size last kept in `lay_w`/`lay_h`, which then keep the new one. */
 static bool shapes_resized(lv_obj_t *o, int32_t *lay_w, int32_t *lay_h)
 {
@@ -2923,6 +2924,7 @@ static bool shapes_resized(lv_obj_t *o, int32_t *lay_w, int32_t *lay_h)
     *lay_h = h;
     return true;
 }
+#endif
 
 /* Laid out against the group's box (shapes_box()), evaluating every child, when that box's size moved. */
 /* @cost O(shapes x ptx x instr) per layout; shapes <= 1024 */

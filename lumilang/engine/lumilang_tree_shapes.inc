@@ -46,6 +46,11 @@ typedef struct {
 /* @cost O(trees x hosts) per call; as tree_enter_of_host and tree_host_record */
 static void tree_line_box(const line_draw_t *line, lv_area_t *box)
 {
+    const shapes_t *scene = s_tree_scene.flow_group(line);
+    if (scene) {   /* a scene's flow line: its group's box */
+        group_coords(scene, box, NULL);
+        return;
+    }
     tree_t *was = tree_enter_of_host(line);
     const tree_node_t *r = tree_host_record(line);
     *box = (lv_area_t) { 0, 0, -1, -1 };
@@ -58,6 +63,13 @@ static void tree_line_box(const line_draw_t *line, lv_area_t *box)
 /* @cost O(trees x hosts + depth + areas x areas) per call; as tree_enter_of_host, tree_invalidate and tree_inv; depth <= LUMILANG_MAX_DEPTH */
 static void tree_line_repaint(const line_draw_t *line, const lv_area_t *area)
 {
+    const shapes_t *scene = s_tree_scene.flow_group(line);
+    if (scene) {   /* a scene's flow line: its group repaints there */
+        lv_area_t box;
+        if (!area) group_coords(scene, &box, NULL);
+        tree_group_invalidate(scene, area ? area : &box);
+        return;
+    }
     tree_t *was = tree_enter_of_host(line);
     const tree_node_t *record = tree_host_record(line);
     bool shown = record && tree_shown_up((uint16_t) (record - s_tree.n));
