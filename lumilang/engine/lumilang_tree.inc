@@ -35,6 +35,11 @@ enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 
  * such a part when its own `hidden` hides it (gate_park(): PARK_OK needs a build that started no animation): it is torn
  * down and built again at its next show, so its flows stop and start over (tree_flows_gate()). */
 #define TREE_RUNS 0x1000u
+/* On tree_node_t.bound as well: what else of the record its reader found to read the state, which a patch reads again:
+ * its `hidden`, its text, its `disabled` or `checked`. */
+#define TREE_READS_HIDDEN 0x0800u
+#define TREE_READS_TEXT 0x0400u
+#define TREE_READS_STATES 0x0200u
 /* On tree_node_t.press_kind, above the TIN_* bits: the record stands for a node whose `type` no kind answers to, the
  * red 24 px card build_placeholder() makes: it reads its node's `hidden` and nothing else, has no children and answers
  * no press, which goes to what lies under it. */
@@ -59,6 +64,7 @@ typedef struct {
     lv_opa_t bg_opa;
     uint8_t grow;                      /* a flex weight along the parent's flow; 0 none */
     uint8_t state;                     /* TST_* */
+    uint8_t keys;                      /* the key buckets its patches read, as lumip_entry_t.keys (s_rd_keys), in the room ahead of `font`; 0 unknown: read again */
     uint16_t font;                     /* a role's vocabulary id; 0: the parent's */
     uint16_t look;                     /* 1 + the record's look block; 0 none */
     int16_t value;                     /* a slider's value in steps from min */
