@@ -330,7 +330,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     const tree_node_t *r = &s_tree.n[at];
     if (!tree_shown(r)) return;
     if (tree_repeat_draw(layer, c, at, clip, rc)) return;   /* repeat: a TK_REPEAT draws the band's index window */
-    if (s_tree.fades && (!tlook_fade(r, LV_OPA_COVER) || tree_draw_layered(layer, c, at, clip, rc, tree_draw))) return;   /* looks: under an opacity, or through a box's layer */
+    if (s_tree.fades && (!tlook_fade(r, LV_OPA_COVER) || ((s_tree.fades & TREE_SCALES) && tree_draw_layered(layer, c, at, clip, rc, tree_draw)))) return;   /* looks: under an opacity, or through a box's layer */
     lv_area_t box, here;
     tree_area(r, &box);
     rc = tree_recolor_under(rc, tlook_darken_of(r));
