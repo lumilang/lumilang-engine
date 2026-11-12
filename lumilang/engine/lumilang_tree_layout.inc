@@ -272,20 +272,27 @@ static bool tree_floored(const tree_node_t *r, bool horizontal)
     return floor_stretches(size_whole(size), horizontal ? r->min_w : r->min_h);
 }
 
-/* Whether a box holds a share on an axis: a child whose percent is worked out of the box's side, shown or not. */
+/* Whether a box holds a share on an axis that can make its content more than the box once placed: a child whose percent
+ * is worked out of the box's side, shown or not, along the box's flow (the content is the sum it adds to), with a margin
+ * there, or of more than the whole. Across the flow the content is the largest child's, so a share of at most the whole
+ * and no margin stays inside the box. */
 /* @cost O(children x depth) per call; children = the box's own, each as tree_share */
 static bool tree_holds_share(const tree_node_t *box, bool horizontal)
 {
+    bool along = tree_flows_along(box, horizontal);
     for (uint16_t k = box->first; k != TREE_NONE; k = s_tree.n[k].next) {
+        const tree_node_t *q = &s_tree.n[k];
         size_val_t size;
-        if (!tree_floats(&s_tree.n[k]) && tree_percent(box, &s_tree.n[k], horizontal, &size) && tree_share(box, horizontal, size)) return true;
+        if (tree_floats(q) || !tree_percent(box, q, horizontal, &size) || !tree_share(box, horizontal, size)) continue;
+        if (along || tree_margin_sum(q, horizontal) || size_px(size, 1000) > 1000) return true;
     }
     return false;
 }
 
-/* A floored stretch with a share in it: percent_place() gives the share its part while the stretch still sizes by its
- * content, so a share placed can widen the stretch and what hugs around it, and the next share is a part of more. The
- * record layout measures a box without its shares, so a document with such a stretch is refused. */
+/* A floored stretch with a share in it that can widen it: percent_place() gives the share its part while the stretch
+ * still sizes by its content, so a share placed along its flow can widen the stretch and what hugs around it, and the
+ * next share is a part of more, which SPEC.md section 3 rules out ("Nothing flows back"). The record layout measures a
+ * box without its shares and places them once, so a document with such a stretch is refused. */
 /* @cost O(nodes x children x depth) per build; nodes = the entered tree's records from `from`; bounded: the children of all the records together are the records, each read once per axis */
 static bool tree_share_widens(uint16_t from)
 {
