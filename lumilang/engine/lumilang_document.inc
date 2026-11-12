@@ -46,10 +46,10 @@ typedef struct { uint16_t n, n_chunk, cap; uint16_t *idx; lumis_memo_t **chunk; 
 
 /* The member param `name` resolved to for instance scope `owner` (lumis_member()): `h` of the document, 0 when none;
  * `own`: the instance's own value, read in its caller, else the default, read in the asking scope. By owner, so every
- * unrolled copy of one instance shares it. */
+ * unrolled copy of one instance shares it. `used`: asked more lately than the other place its name may sit in. */
 #define LUMIS_FINDS_BITS 5
 #define LUMIS_FINDS (1u << LUMIS_FINDS_BITS)
-typedef struct { const char *name; uint16_t owner, h, len; bool own, declared; } lumis_find_t;
+typedef struct { const char *name; uint16_t owner, h, len; uint8_t own : 1, declared : 1, used : 1; } lumis_find_t;
 
 /* A member `h` in scope `s` as lumis_param_in() answered it (itself when it names no param): `rh` in scope `rs`, 0 for none. */
 #define LUMIS_REFS 32
