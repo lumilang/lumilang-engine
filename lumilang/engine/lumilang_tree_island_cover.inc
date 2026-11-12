@@ -172,6 +172,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_CHECKED, TCK_DRAWN, TC_NODE, TV_ANY },
     { LUMIK_HIDDEN, TCK_ALL, TC_NODE, TV_ANY },
     { LUMIK_BACKGROUND_COLOR, TCK_FILLED | TCK_VALUED | TCK(TK_ARC) | TCK(TK_LABEL), TC_NODE | TC_CLASS | TC_LOOK, TV_VALUE },   /* shapes: an arc's object paints its box too; a label's text object too */
+    { LUMIK_BACKGROUND_COLOR, TCK(TK_SHAPES), TC_CLASS, TV_PLAIN },   /* shapes: a group's box, painted as a card's (tree_paint) */
     { LUMIK_BORDER_RADIUS, TCK_FILLED | TCK_VALUED | TCK(TK_ARC) | TCK(TK_LABEL), TC_NODE | TC_CLASS | TC_LOOK, TV_PLAIN },
     { LUMIK_COLOR, (TCK_DRAWN & ~TCK(TK_IMAGE)) | TCK(TK_ARC), TC_NODE | TC_CLASS | TC_LOOK, TV_VALUE },   /* shapes: a text colour an arc has no text for */
     { LUMIK_FONT, TCK_DRAWN | TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },   /* controls: an arc's is its text's */
