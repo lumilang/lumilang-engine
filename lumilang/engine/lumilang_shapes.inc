@@ -1326,10 +1326,17 @@ static inline const lv_font_t *shape_text_font(const shapes_t *group, uint16_t r
 }
 
 /* Instance `placed` of a text run, in its scope: its text into `text` (LUMILANG_TEXT_MAX bytes, a scratch of its own where
- * NULL) and its box, the text's size centred on its `at`, as shape_text_read() and shape_text_place() make a record's. */
+ * NULL) and its box, the text's size centred on its `at`, as shape_text_read() and shape_text_place() make a record's.
+ * A hidden one past the first reads no text and takes the record's size, unless its run is still: a still run keeps its
+ * table's texts on a patch (run_update()), any other is tabulated whole again on every change. */
 /* @cost O(bytes + at) per instance; as text_read */
-static __attribute__((noinline)) void run_instance_text(ctx_t *context, const shapes_t *group, const shape_st_t *record, shape_t *placed, lumiv_t node, char *text)
+static __attribute__((noinline)) void run_instance_text(ctx_t *context, const shapes_t *group, const shape_st_t *record, shape_t *placed, lumiv_t node, char *text,
+                                                       uint32_t instance)
 {
+    if (placed->hidden && instance && !(record->c.bits & ST_STILL)) {
+        placed->box = shape_at_box(context, group, node, record->x2 - record->x1 + 1, record->y2 - record->y1 + 1, placed->i, placed->total);
+        return;
+    }
     char own[LUMILANG_TEXT_MAX];
     if (!text) text = own;
     lumiv_t value = P(context, node, LUMIK_TEXT);
@@ -1369,12 +1376,8 @@ static shape_t *run_instance_table(ctx_t *context, shapes_t *group, uint16_t sha
         placed->box = run_box(held, record, instance);
         if (placed->ld) placed->ld->rot = run_turn(held, record, instance);
         if (known && known->painted) run_instance_paint(context, group, node, placed);
-    } else if (st_text(record) && placed->hidden && instance && !(record->c.bits & ST_STILL)) {
-        /* a hidden text: no text read, its box the record's size on `at`; read whole again when it shows, as a run that
-         * is not still is tabulated whole on every change (a still one keeps its table's texts, run_update()) */
-        placed->box = shape_at_box(context, group, node, record->x2 - record->x1 + 1, record->y2 - record->y1 + 1, placed->i, placed->total);
     } else if (st_text(record)) {   /* a text: its text and its box the text's size on `at`, no paint or turn of its own */
-        run_instance_text(context, group, record, placed, node, known ? known->text : NULL);
+        run_instance_text(context, group, record, placed, node, known ? known->text : NULL, instance);
     } else {
         run_instance_read(context, group, record, placed, node, instance, known);
     }
