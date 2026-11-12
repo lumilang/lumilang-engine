@@ -50,6 +50,7 @@ LUMILANG_HOT_END
 typedef struct { uint16_t refs; uint8_t length; char text[]; } value_key_t;   /* text: length + 1 bytes */
 static value_key_t **s_value_keys;   /* by id; NULL a free id */
 static uint16_t s_value_key_room, s_value_keys_live;
+static uint16_t s_value_key_frees;   /* keys freed so far: a memo naming a key by its pointer is stale once it moves */
 
 static value_key_t *value_key_at(uint16_t id) { return s_value_keys[id]; }
 
@@ -104,6 +105,7 @@ static void value_key_drop(uint16_t id)
     if (--s_value_keys[id]->refs) return;
     free(s_value_keys[id]);
     s_value_keys[id] = NULL;
+    s_value_key_frees++;
     if (--s_value_keys_live) return;
     free(s_value_keys);
     s_value_keys = NULL;
