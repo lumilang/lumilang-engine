@@ -284,21 +284,21 @@ static bool tree_patch_unbuilt(ctx_t *c, uint16_t at, lumiv_t node, uint32_t now
     return !tree_route_up() && tree_show(c, at, node, now);   /* motion: with a route up only a build routes again */
 }
 
-/* A state change at record `at`, what it reads of its classes. With no pick, or one that moves in place, its paint is
- * read again (`*moved`), a reshaping pick's box too (tree_reread). Any other pick is held to the figure the record was
- * read with (`*held`): the same classes, nothing to read; another, and the record is read again (tree_pick_reread).
- * False: only a build takes it. */
+/* A state change at record `at`, what it reads of its classes. With a pick that moves in place its paint is read
+ * again (`*moved`), a reshaping pick's box too (tree_reread). With no pick its classes are the ones it was read with
+ * (`*held`): nothing to read. Any other pick is held to the figure the record was read with: the same classes, nothing
+ * to read; another, and the record is read again (tree_pick_reread). False: only a build takes it. */
 /* @cost O(refs x (program + keys) + classes x keys + children x texts) per record; as tree_picks_fold, tree_pick_reread, tree_paint and tree_reread */
 static bool tree_patch_classes(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout, bool *held, bool *moved)
 {
     tree_node_t *r = &s_tree.n[at];
     if (r->picks == TREE_PICKS_RESHAPE) return tree_reread(c, at, node, relayout, moved);
-    if (!r->picks) {
+    if (r->picks == TREE_PICKS_PAINT) {
         *moved = tree_paint(c, r, node);
         return true;
     }
     *held = true;
-    return tree_picks_fold(c, patched(c, node, LUMIK_CLASS), 0, 0) == r->picks || tree_pick_reread(c, at, node, relayout);
+    return !r->picks || tree_picks_fold(c, patched(c, node, LUMIK_CLASS), 0, 0) == r->picks || tree_pick_reread(c, at, node, relayout);
 }
 
 /* A state change at record `at`, whose node is `node`: what it reads of the state read again; what moved repaints, a
