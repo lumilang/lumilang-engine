@@ -79,18 +79,6 @@ static bool tree_route_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     return lay != NULL;
 }
 
-/* `at` as the packed position, an eased coordinate where its ease ends: records place an eased `at` at once (the cover's
- * TV_AT), so a state change puts it where a fresh build at that state does, not where an ease slot stands (DEC-264). */
-/* @cost O(texts + instr) per node; as at_pos (two coordinates) */
-static uint32_t tree_at_target(ctx_t *c, lumiv_t at, bool *reads)
-{
-    uint8_t mode = s_ease_mode;
-    s_ease_mode = EASE_OFF;
-    uintptr_t pos = at_pos(c, at, repeat_i_of(c), repeat_total_of(c), reads);
-    s_ease_mode = mode;
-    return (uint32_t) pos;
-}
-
 /* `at` on a record: the position apply_at() holds, read by the same at_pos(), and refused under a row, a col or a
  * grid as there. One that reads state is read again at a patch. False: no room for its block. */
 /* @cost O(texts + instr) per node; as at_pos */
@@ -103,7 +91,7 @@ static bool tree_at_read(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
         return true;
     }
     bool reads = false;
-    uint32_t pos = tree_at_target(c, at, &reads);
+    uintptr_t pos = at_pos(c, at, repeat_i_of(c), repeat_total_of(c), &reads);
     tree_lay_t *lay = tree_lay_make(r);
     if (!lay) return false;
     lay->at = (uint32_t) pos;
@@ -300,7 +288,7 @@ static bool tree_layout_patch(ctx_t *c, tree_node_t *r, lumiv_t node)
 {
     if (!r->lay || !(s_tree.lay[r->lay - 1].flags & TL_AT_READS)) return false;
     tree_lay_t *lay = &s_tree.lay[r->lay - 1];
-    uint32_t pos = tree_at_target(c, P(c, node, LUMIK_AT), NULL);
+    uint32_t pos = (uint32_t) at_pos(c, P(c, node, LUMIK_AT), repeat_i_of(c), repeat_total_of(c), NULL);
     if (pos == lay->at) return false;
     lay->at = pos;
     return true;
