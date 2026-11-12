@@ -205,10 +205,10 @@ static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
     uint32_t layers = c->rep->layers;
     bool built = tree_open(parent) && tree_add(c, root, TREE_NONE, -1) >= 0 && tree_layers_add(c);
     if (!built && !s_tree_cover.count) tree_refused("unnamed");   /* a build that turns back is counted by a name, whatever turned it */
-    const char *kept = built ? tree_layout_kept(s_tree_keeps | tree_layout_keeps(0)) : NULL;   /* layout: sizes the objects' own passes leave, in what is read and in what the trials read */
+    const char *what = "doc", *kept = built ? tree_layout_kept(s_tree_keeps | tree_layout_keeps(0), &what) : NULL;   /* layout: sizes the objects' own passes leave, in what is read and in what the trials read */
     for (uint16_t at = 0; built && at < s_tree.count; at++) read += tree_built(&s_tree.n[at]) && !(s_tree.n[at].press_kind & TREE_PLACEHOLDER);   /* kinds: a placeholder is no node built, as build_placeholder() counts none */
     if (kept) {
-        tree_reason_once("doc", kept);
+        tree_reason_once(what, kept);
         built = false;
     }
     c->fs = scope;
