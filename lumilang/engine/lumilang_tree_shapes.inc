@@ -247,7 +247,7 @@ static const tree_add_hooks_t s_tree_add;
 /* The trial tree_add() made of a hidden node closed: all it added goes but the record and its own layout block, which
  * a parent's layout asks of a child: the records under it, their readings and repeat runs, the icons and inline pictures held.
  * The record is unread (TREE_UNBUILT) until it first shows. */
-/* @cost O(icons + blocks) per hidden node */
+/* @cost O(icons + blocks x masks) per hidden node; as image_block_release */
 static void tree_trial_close(void)
 {
     uint16_t at = (uint16_t) (s_tree_tried.record - 1u);
