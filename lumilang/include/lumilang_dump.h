@@ -92,6 +92,8 @@ typedef struct {
     int grab_pad;     /* a press target's pad in px, as lumilang_node_grab_area() gives an object's; -1 no target */
     const char *tap, *hold;   /* the verbs its tap and its hold report (lumilang_node_verbs(), lumilang_node_hold_verb()); NULL none */
     const char *note;         /* its node's `note` (lumilang_node_note()); NULL none */
+    const void *virt;         /* a list realised as it scrolls: its view and window, a lumilang_virt_t (lumilang_debug.h, which includes this header); NULL none */
+    int item;                 /* a row of such a list: the item it stands for (lumilang_node_item()); -1 none */
 } lumilang_dump_record_t;
 extern bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dump_record_t *row);
 #endif
