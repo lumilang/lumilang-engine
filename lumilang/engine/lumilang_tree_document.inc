@@ -180,13 +180,14 @@ static unsigned tree_virt_settle(void)
 
 /* A tree of its own on `parent`, the only lv_obj: NULL when a limit refused the build, its reason filed. */
 /* @cost O(nodes x classes x items x keys + looks x entries x tracks x entries x sets) per build; as tree_add, tree_layout_all and tree_settle; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
-static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root)
+static lv_obj_t *tree_build(ctx_t *c, lv_obj_t *parent, lumiv_t root, bool box_paint)
 {
     tree_t *tree = tree_new(c->doc, parent);
     if (!tree) {
         tree_refused("memory");
         return NULL;
     }
+    tree->box_paint = box_paint;
     tree_t *was = tree_enter(tree);
     uint16_t scope = c->fs, read = 0;
     s_tree_tried.record = 0;
@@ -264,7 +265,8 @@ static lv_obj_t *tree_whole(ctx_t *c, lv_obj_t *parent, lumiv_t doc, lumiv_t roo
         tree_reason_once("doc", record ? "no-root" : "sheet");
         return NULL;
     }
-    lv_obj_t *built = tree_cover_document(c, doc, root) ? tree_build(c, parent, root) : NULL;
+    bool box_paint = false;
+    lv_obj_t *built = tree_cover_document(c, doc, root, &box_paint) ? tree_build(c, parent, root, box_paint) : NULL;
     if (s_n_carry) look_carry_drop();   /* looks: what the build did not take back is spent */
     return built;
 }
@@ -387,7 +389,7 @@ static bool tree_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout, boo
 {
     tree_node_t *r = &s_tree.n[at], was = *r;
     bool boxed = r->kind <= TK_BUTTON;   /* a line's or a polygon's paint is its line's (tree_line_patch) */
-    if (!boxed && !TK_SHAPE_KIND(r->kind)) return false;
+    if (!boxed && (!TK_SHAPE_KIND(r->kind) || s_tree.box_paint)) return false;   /* paint: one a class paints a box under is built again */
     tree_paint_t keys_was = r->paint ? s_tree.paint[r->paint - 1] : (tree_paint_t) { 0 };
     tree_lay_t lay_was = r->lay ? s_tree.lay[r->lay - 1] : (tree_lay_t) { 0 };
     if (r->lay) s_tree.lay[r->lay - 1] = (tree_lay_t) { .wrap_w = lay_was.wrap_w };
@@ -416,7 +418,7 @@ static bool tree_pick_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout
     if (tree_route_up() || tree_pick_looks(c, patched(c, node, LUMIK_CLASS), 0) || !tree_reread(c, at, node, relayout, &painted)) return false;   /* motion: a route keeps the elements it found */
     tree_picks_read(c, &s_tree.n[at], node);
     tree_compose_patch(c, at, node);   /* compose: the shadow the classes it has now state */
-    if (TK_SHAPE_KIND(s_tree.n[at].kind)) tree_line_patch(c, at, node, true);   /* shapes: its line's classes */
+    if (TK_SHAPE_KIND(s_tree.n[at].kind)) tree_line_patch(c, at, node, true, false);   /* shapes: its line's classes */
     if (painted) tree_invalidate(&s_tree.n[at], 0);
     c->cls_valid = false;
     return true;
@@ -517,6 +519,8 @@ static bool tree_passed_over(uint16_t at, lumiv_t state)
     const tree_node_t *r = &s_tree.n[at];
     if (!s_wr_on || !r->keys || (r->keys & write_mask())) return false;
     if (r->kind == TK_SLIDER || r->kind == TK_TOGGLE || r->kind == TK_ARC) return false;
+    const line_draw_t *line = r->kind == TK_LINE && s_server_pass ? tree_line_of(at) : NULL;
+    if (line && line->trend_val) return false;   /* a trend samples every server pass (kind_read_by_server()) */
     LUMILANG_COUNT(s_keys_skipped++);
     if (s_keys_verify) return false;
     if (r->kind == TK_SHAPES) tree_group_patch(at, state);
@@ -649,7 +653,7 @@ static void tree_turns_eased(uint16_t binding)
             scope_read_in(c, s_tree.n[at].scope);
             if (P(c, node, LUMIK_ROTATE).h != binding) continue;
             repeat_scope_t frame = tree_frame_enter(c, at);
-            tree_line_patch(c, at, node, false);
+            tree_line_patch(c, at, node, false, false);
             repeat_scope_swap(c, &frame);
         }
         tree_leave(was);
