@@ -358,7 +358,7 @@ static void lumis_find_fill(lumis_find_t *find, const luminode_doc_t *doc, const
  * default, once per definition and name (by its pointer: a pooled text or a program's key); the instance's own value
  * once per instance, and not looked for when the caller asks only for a declared name (`undeclared` false: a state
  * key an expression reads). @req UI-58 */
-/* @cost O(params) per miss, once per definition or instance and name; params <= 33 (a dial); a hit O(1) */
+/* @cost O(params) per miss, once per definition or instance and name; params <= 33 (a dial); a hit O(1); bounded: two passes, the definition's find then the instance's */
 static lumiv_t lumis_member(const luminode_doc_t *doc, const lumilang_scopes_t *table, uint16_t at, const char *name,
                       unsigned length, uint16_t *in, bool *bare, bool *declared, bool undeclared)
 {
