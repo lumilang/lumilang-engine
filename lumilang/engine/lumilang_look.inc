@@ -1635,8 +1635,21 @@ static void look_listen(look_node_t *n, bool stateful)
     if (on.state && n->control && n->control != n->obj) look_on_control_join(n);
 }
 
+/* A node's looks as a carry matches them: each entry's node, condition and properties (a conditional class swaps these). */
+/* @cost O(node_sets) per node; bounded: each set visited once */
+static uint32_t look_sig(const look_node_t *n)
+{
+    uint32_t sig = LUMIM_FNV0;
+    for (uint8_t k = 0; k < n->n; k++) {
+        uint32_t parts[3] = { n->entry[k].en.h, n->entry[k].cond, n->entry[k].n_sets };
+        for (int j = 0; j < 3; j++) sig = lumim_fnv_word(sig, parts[j]);
+        for (uint8_t j = 0; j < n->entry[k].n_sets; j++) sig = lumim_fnv_word(sig, n->set[n->entry[k].first_set + j].lp);
+    }
+    return sig;
+}
+
 /* The node's block, its entries, sets and one track per property they name. */
-/* @cost O(node_sets + tracks) per node; bounded: the signature loop visits each set once */
+/* @cost O(node_sets + tracks) per node; as look_sig */
 static look_node_t *look_block(const look_node_t *one)
 {
     uint8_t lps[LP__N], nt = 0;
@@ -1662,12 +1675,7 @@ static look_node_t *look_block(const look_node_t *one)
     memcpy(n->entry, s_scr_entry, s_n_scr_entry * sizeof *s_scr_entry);
     memcpy(n->set, s_scr_set, s_n_scr_set * sizeof *s_scr_set);
     for (uint8_t i = 0; i < nt; i++) n->track[i] = (look_track_t) { .owner = -1, .lp = lps[i] };
-    n->sig = LUMIM_FNV0;
-    for (uint8_t k = 0; k < n->n; k++) {   /* a conditional class swaps these: a carry of other looks is not this node's */
-        uint32_t parts[3] = { n->entry[k].en.h, n->entry[k].cond, n->entry[k].n_sets };
-        for (int j = 0; j < 3; j++) n->sig = lumim_fnv_word(n->sig, parts[j]);
-        for (uint8_t j = 0; j < n->entry[k].n_sets; j++) n->sig = lumim_fnv_word(n->sig, n->set[n->entry[k].first_set + j].lp);
-    }
+    n->sig = look_sig(n);
     return n;
 }
 
