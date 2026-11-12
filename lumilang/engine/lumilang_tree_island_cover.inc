@@ -563,6 +563,12 @@ static bool tree_cover_nested(tree_cover_t *cover, const tree_cover_key_t *row, 
 /* motion: whether a record of `kind` runs this `motion`: `flow` on a line or a polygon, `none` (no value role) on an arc. */
 static bool tree_cover_ambient(lumiv_t motion, int kind) { return tree_motion_is(motion, kind == TK_ARC ? "none" : "flow"); }
 
+/* A value; in a look an opacity's passes too (look_set()). */
+static inline __attribute__((always_inline)) bool tree_cover_valued(const tree_cover_key_t *row, lumiv_t member, int where)
+{
+    return tree_cover_value(member) || (where == TC_LOOK && row->key == LUMIK_OPACITY && tree_cover_passes(member));
+}
+
 /* motion: an ambient kind on a box, a row or a col, which nothing draws there: named in the log and counted as
  * apply_ambient() names it, at the walk as the objects' build does; `none` and `reveal` are the objects' alone. */
 /* @cost O(len) per node; as lumiv_span */
@@ -592,7 +598,7 @@ static bool tree_cover_form(tree_cover_t *cover, const tree_cover_key_t *row, lu
     switch (row->form) {
     case TV_PLAIN: return tree_cover_plain(member);
     case TV_BOUND: return tree_cover_bound(cover, member, name, where);
-    case TV_VALUE: return tree_cover_value(member) || (where == TC_LOOK && row->key == LUMIK_OPACITY && tree_cover_passes(member));
+    case TV_VALUE: return tree_cover_valued(row, member, where);
     case TV_TEXT: return true;   /* a picked caption of a button or an arc snaps on both paths (LUMIP_TEXT_SUB), a label's fades on both (looks) */
     case TV_CHILDREN: return lumiv_is_arr(member);
     case TV_SCROLL: case TV_ALONG: case TV_MARGIN: return tree_cover_flow(cover, row->form, member, kind);
