@@ -76,8 +76,7 @@ static float number_of_int(int32_t whole)
     bool negative = whole < 0;
     uint32_t magnitude = negative ? 0u - (uint32_t) whole : (uint32_t) whole;
     if (!magnitude) return 0.0f;
-    int top = 31;
-    while (!(magnitude >> top)) top--;
+    int top = 31 - __builtin_clz(magnitude);   /* the leading bit, as big_bits() finds it */
     if (top <= 23) return float_build(magnitude << (23 - top), top - 23, negative);
     int drop = top - 23;
     uint32_t mantissa = magnitude >> drop, rest = magnitude & ((1u << drop) - 1u), half = 1u << (drop - 1);
