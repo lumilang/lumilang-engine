@@ -3511,9 +3511,34 @@ static size_t frame_bytes(const shapes_t *group, uint32_t *words, uint32_t *plac
     return bytes > FRAME_BYTES_MAX || *words > UINT16_MAX || *places > UINT16_MAX ? 0u : bytes;
 }
 
+/* Every instance of `run`, the template at `shape`, noted in `frame` from place *place and pixel *pixels on; false where
+ * one leaves int16. */
+/* @cost O(instances x (pts + instr)) per refresh; instances <= 1024, pts <= 16; bounded: placing one loops its <= 16 points */
+static bool frame_run(shapes_t *group, struct shapes_frame *frame, ctx_t *context, uint16_t shape, const shapes_rep_t *run,
+                      uint16_t *place, uint16_t *pixels)
+{
+    frame->slot[RUN_SLOT(run->run)] = *place;
+    shape_t view;
+    shape_ld_t line;
+    shape_t *placed = shape_load(group, shape, &view, &line);
+    const shapes_run_t *table = run_table(group, run);
+    bool hides = (table->varies & (RV_HIDE | RV_LOOSE)) == RV_HIDE;
+    for (uint32_t instance = 0, count = run_instances(run); instance < count; instance++) {
+        if (hides && run_hidden(table, instance)) {   /* paints nothing: noted empty, not placed */
+            frame->place[(*place)++] = (frame_place_t) { { 0, 0, -1, -1 }, { 0, 0, -1, -1 }, *pixels };
+            continue;
+        }
+        if (!run_place(group, run, &group->st[group->ord[shape]], placed, instance))
+            placed = run_instance(context, group, shape, instance, &view, &line);
+        if (!frame_note(frame, &frame->place[(*place)++], placed, pixels)) return false;
+    }
+    return true;
+}
+
 /* Every run instance of `group` placed once for this refresh, so each band reads where they paint instead of placing
  * them again; none past FRAME_BYTES_MAX, past int16 or without memory, and then they are placed per band. */
-/* @cost O(instances x (pts + instr)) per refresh; instances <= 1024, pts <= 16; bounded: placing one loops its <= 16 points */
+/* @cost O(instances x (pts + instr)) per refresh; instances <= 1024, pts <= 16; bounded: frame_run() places a run's instances, which count
+ * among the 1024, each loop over its <= 16 points */
 static void shapes_frame(shapes_t *group)
 {
     uint32_t words, places;
@@ -3528,22 +3553,7 @@ static void shapes_frame(shapes_t *group)
     bool fits = true;
     for (uint16_t shape = 0; fits && shape < group->n; shape++) {
         const shapes_rep_t *run = group->ord[shape] & ORD_DYN ? NULL : record_run(group, &group->st[group->ord[shape]]);
-        if (!run) continue;
-        frame->slot[RUN_SLOT(run->run)] = place;
-        shape_t view;
-        shape_ld_t line;
-        shape_t *placed = shape_load(group, shape, &view, &line);
-        const shapes_run_t *table = run_table(group, run);
-        bool hides = (table->varies & (RV_HIDE | RV_LOOSE)) == RV_HIDE;
-        for (uint32_t instance = 0, count = run_instances(run); fits && instance < count; instance++) {
-            if (hides && run_hidden(table, instance)) {   /* paints nothing: noted empty, not placed */
-                frame->place[place++] = (frame_place_t) { { 0, 0, -1, -1 }, { 0, 0, -1, -1 }, pixels };
-                continue;
-            }
-            if (!run_place(group, run, &group->st[group->ord[shape]], placed, instance))
-                placed = run_instance(&context, group, shape, instance, &view, &line);
-            fits = frame_note(frame, &frame->place[place++], placed, &pixels);
-        }
+        if (run) fits = frame_run(group, frame, &context, shape, run, &place, &pixels);
     }
     if (fits && shapes_hold(group)) *group_frame_slot(group) = frame;
     else free(frame);
@@ -3784,38 +3794,27 @@ static uint32_t snap_unit(shapes_t *group, uint16_t shape, uint16_t parts, snap_
     return count;
 }
 
-/* Every polygon this refresh draws, placed once, in draw order: each edge noted in `table` as drawn last by it, its slots
- * in `slot`, and where they start and how many in its mask until snap_read() turns that into the mask. */
-/* @cost O(shapes x pts) per draw; shapes <= 1024, pts <= 32; bounded: a run's instances count among the 1024, edge_slot is a hash probe */
-static void snap_note(shapes_t *group, const lv_area_t *content, shared_edges_t *table, uint16_t *slot)
+/* What snap_note() and snap_mask() share of one polygon; `used` counts the slots noted so far. */
+typedef struct { shared_edges_t *table; uint16_t *slot; uint32_t used; const lv_area_t *content; lv_area_t clip; } snap_pass_t;
+
+/* A polygon placed once: each edge noted in the pass's table as drawn last by it, its slots in the pass's `slot`, and
+ * where they start and how many in its mask until snap_mask() turns that into the mask. */
+/* @cost O(pts) per polygon; pts <= 32; bounded: edge_slot is a hash probe */
+static void snap_note(shapes_t *group, uint16_t part, const shapes_rep_t *run, uint32_t instance, const snap_walk_t *walk,
+                      snap_pass_t *pass)
 {
-    lv_area_t clip = refresh_area();
     const struct shapes_frame *frame = group_frame(group);
-    uint32_t used = 0;
-    snap_walk_t walk = { group->n, 0, 0 };
-    const shapes_rep_t *runs[RUN_PARTS_MAX];
-    bool poly[RUN_PARTS_MAX];
-    for (uint16_t shape = 0, parts; shape < group->n; shape = (uint16_t) (shape + parts)) {
-        parts = shape_parts(group, shape);
-        for (uint32_t instance = 0, count = snap_unit(group, shape, parts, &walk, runs, poly); instance < count; instance++)
-            for (uint16_t at_part = 0; at_part < parts; at_part++) {
-                const shapes_rep_t *run = runs[at_part];
-                uint16_t part = (uint16_t) (shape + at_part);
-                if (!poly[at_part]) continue;
-                const frame_place_t *places = run && frame ? &frame->place[frame->slot[RUN_SLOT(run->run)]] : NULL;
-                shape_t one;
-                shape_ld_t points;
-                shape_t *placed = run ? run_in(group, frame, places, part, instance, &one, &points, content, &clip)
-                                      : shape_in(group, part, &one, &points, content, &clip);
-                uint16_t at = walk.at++;
-                if (!placed || !placed->ld || !placed->ld->closed || placed->paint.opa < LV_OPA_MAX) continue;   /* a translucent edge stays soft */
-                group->snap[snap_slot(group, part, run, instance)] = used | (uint32_t) placed->ld->n << 24;
-                for (uint8_t point = 0; point < placed->ld->n; point++) {
-                    uint16_t edge = edge_slot(table, shape_pt(placed, point), shape_pt(placed, point + 1));
-                    if (edge != EDGE_NONE) table->e[edge].last = at;
-                    slot[used++] = edge;
-                }
-            }
+    const frame_place_t *places = run && frame ? &frame->place[frame->slot[RUN_SLOT(run->run)]] : NULL;
+    shape_t one;
+    shape_ld_t points;
+    shape_t *placed = run ? run_in(group, frame, places, part, instance, &one, &points, pass->content, &pass->clip)
+                          : shape_in(group, part, &one, &points, pass->content, &pass->clip);
+    if (!placed || !placed->ld || !placed->ld->closed || placed->paint.opa < LV_OPA_MAX) return;   /* a translucent edge stays soft */
+    group->snap[snap_slot(group, part, run, instance)] = pass->used | (uint32_t) placed->ld->n << 24;
+    for (uint8_t point = 0; point < placed->ld->n; point++) {
+        uint16_t edge = edge_slot(pass->table, shape_pt(placed, point), shape_pt(placed, point + 1));
+        if (edge != EDGE_NONE) pass->table->e[edge].last = walk->at;
+        pass->slot[pass->used++] = edge;
     }
 }
 
@@ -3826,9 +3825,22 @@ static bool shares_later(uint16_t moving, uint16_t at, uint16_t last)
     return last > at && (at >= moving || last < moving);
 }
 
-/* Each polygon's mask: its edges a later polygon drew last. */
-/* @cost O(shapes x pts) per draw; shapes <= 1024, pts <= 32; bounded: a run's instances count among the 1024 */
-static void snap_read(shapes_t *group, const shared_edges_t *table, const uint16_t *slot)
+/* A polygon's mask: its edges a later polygon drew last. */
+/* @cost O(pts) per polygon; pts <= 32 */
+static void snap_mask(shapes_t *group, uint16_t part, const shapes_rep_t *run, uint32_t instance, const snap_walk_t *walk,
+                      snap_pass_t *pass)
+{
+    uint32_t *entry = &group->snap[snap_slot(group, part, run, instance)], from = *entry & 0xFFFFFFu, mask = 0;
+    for (uint8_t point = 0; point < *entry >> 24; point++)
+        if (pass->slot[from + point] != EDGE_NONE && shares_later(walk->moving, walk->at, pass->table->e[pass->slot[from + point]].last))
+            mask |= 1u << point;
+    *entry = mask;
+}
+
+/* Every polygon this refresh draws, in draw order (a template's instances each with its parts in turn), noted
+ * (snap_note()) or, once all are noted, given its mask (snap_mask()), with its place in that order in `walk`. */
+/* @cost O(shapes x pts) per draw; shapes <= 1024, pts <= 32; bounded: a run's instances count among the 1024, each visit is O(pts) */
+static void snap_each(shapes_t *group, snap_pass_t *pass, bool masks)
 {
     snap_walk_t walk = { group->n, 0, 0 };
     const shapes_rep_t *runs[RUN_PARTS_MAX];
@@ -3838,17 +3850,15 @@ static void snap_read(shapes_t *group, const shared_edges_t *table, const uint16
         for (uint32_t instance = 0, count = snap_unit(group, shape, parts, &walk, runs, poly); instance < count; instance++)
             for (uint16_t part = 0; part < parts; part++) {
                 if (!poly[part]) continue;
-                uint32_t *entry = &group->snap[snap_slot(group, (uint16_t) (shape + part), runs[part], instance)], from = *entry & 0xFFFFFFu, mask = 0;
-                for (uint8_t point = 0; point < *entry >> 24; point++)
-                    if (slot[from + point] != EDGE_NONE && shares_later(walk.moving, walk.at, table->e[slot[from + point]].last)) mask |= 1u << point;
-                *entry = mask;
+                if (masks) snap_mask(group, (uint16_t) (shape + part), runs[part], instance, &walk, pass);
+                else snap_note(group, (uint16_t) (shape + part), runs[part], instance, &walk, pass);
                 walk.at++;
             }
     }
 }
 
 /* Each shape's shared edges, once a refresh for every band, in a table at most three quarters full. */
-/* @cost O(shapes x pts) per refresh; shapes <= 1024, pts <= 32, as snap_note and snap_read */
+/* @cost O(shapes x pts) per refresh; shapes <= 1024, pts <= 32, as snap_each */
 static void shapes_snap(shapes_t *group, const lv_area_t *content)
 {
     if (group->snap || !shapes_hold(group)) return;
@@ -3864,8 +3874,9 @@ static void shapes_snap(shapes_t *group, const lv_area_t *content)
     shared_edges_t table;
     uint16_t *slot;
     if (!shared_edges_new(&table, &slot, edges)) return;
-    snap_note(group, content, &table, slot);
-    snap_read(group, &table, slot);
+    snap_pass_t pass = { &table, slot, 0, content, refresh_area() };
+    snap_each(group, &pass, false);   /* every edge's last polygon, then each polygon's mask */
+    snap_each(group, &pass, true);
     free(slot);
     free(table.e);
 }
