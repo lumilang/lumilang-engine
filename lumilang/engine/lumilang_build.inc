@@ -1002,6 +1002,7 @@ static void build_line_needle_value(ctx_t *c, line_draw_t *ld, lumiv_t needle, l
     ld->n = 2;
 #if LUMILANG_RECORDS
     if (o && state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_NEEDLE, reading);   /* no object: a record's line */
+    ld->x->n_reading = reading;
 #else
     if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_NEEDLE, reading);
 #endif

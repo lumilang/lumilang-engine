@@ -670,12 +670,21 @@ static void tree_arc_swept(void *hosted, int32_t behind)
 }
 
 /* Whether an arc's new reading lands in the call that reads it: its binding has an `ease` (its slot sweeps the reading
- * itself), a local pass (a finger's or a `set`'s write is the motion), a hidden part or one just shown (drawn as a
- * build draws it, as gate_show() patches an object's). */
+ * itself), a hidden part or one just shown (drawn as a build draws it, as gate_show() patches an object's). */
 /* @cost O(classes) per call; as tree_reading_source */
 static bool tree_arc_lands(ctx_t *c, const tree_node_t *r, lumiv_t node, const tree_arc_t *arc, bool dark)
 {
-    return s_local_pass || dark || arc->dark || lumiv_eased(tree_reading_source(c, r, node, NULL));
+    return dark || arc->dark || lumiv_eased(tree_reading_source(c, r, node, NULL));
+}
+
+/* How a bound arc's or needle's new reading is reached (SPEC section 9 `value`, as anim_retarget() moves an object's):
+ * at once where it `lands`, in a local pass (a finger's or a `set`'s write is the motion) and on a panel that does not
+ * animate; else in the follow role's time, `slot` keeping its history. */
+/* @cost O(1) per call; as follow_period_of */
+static lumilang_motion_t tree_value_motion(bool lands, const void *slot)
+{
+    return s_local_pass || lands ? (lumilang_motion_t) {0, LUMILANG_CURVE_STEP}
+                                 : lumilang_motion_for(LUMILANG_MOTION_FOLLOW, lumilang_theme_cfg()->display, follow_period_of(slot));
 }
 
 /* A state change at an arc record: its reading read again. A value that moved sweeps there by the value role (SPEC
@@ -696,8 +705,7 @@ static void tree_arc_read(ctx_t *c, uint16_t at, lumiv_t node)
         arc->behind = 0;
     }
     if (!tree_reading_read(c, r, node)) return;
-    lumilang_motion_t motion = tree_arc_lands(c, r, node, arc, dark) ? (lumilang_motion_t) {0, LUMILANG_CURVE_STEP}
-                          : lumilang_motion_for(LUMILANG_MOTION_FOLLOW, lumilang_theme_cfg()->display, follow_period_of(arc));
+    lumilang_motion_t motion = tree_value_motion(tree_arc_lands(c, r, node, arc, dark), arc);
     int32_t behind = motion.ms ? old - shortest_target(old, reading->value, tree_arc_loop(arc, reading)) : 0;
     if (!behind) lv_anim_delete(arc, tree_arc_swept);
     arc->behind = behind;   /* before its first frame: the sweep begins on the value the glass shows */
@@ -712,6 +720,42 @@ static void tree_arc_patch(ctx_t *c, uint16_t at, lumiv_t node)
 {
     tree_arc_t *arc = tree_host_of(at);
     if (arc && tree_arc_style(c, arc, node)) tree_invalidate(&s_tree.n[at], tree_shape_reach(at));
+}
+
+/* The span a needle's value wraps over: a whole dial's range, as entry_loop() answers for an object's; 0 for one with a gap. */
+static int32_t tree_needle_loop(const line_draw_t *line)
+{
+    return line_needle_is_full_circle(line) ? line->x->n_max - line->x->n_min : 0;
+}
+
+/* One frame of a needle's sweep: its tip at `value`, round a whole dial's loop (anim_apply()'s wrap). */
+/* @cost O(ptx x instr) per frame; as line_needle_set */
+static void tree_needle_swept(void *hosted, int32_t value)
+{
+    line_draw_t *line = hosted;
+    int32_t loop = tree_needle_loop(line);
+    line_needle_set(line, loop ? wrap_into_range(value, line->x->n_min, loop) : value);
+}
+
+/* A state change at record `at`'s needle: its `value` read again. A value that moved is reached as an arc record's
+ * (tree_arc_read()): from where the tip stands, the short way round a whole dial, by tree_value_motion(). */
+/* @cost O(ptx x instr + anims) per patch; as line_needle_set and lv_anim_delete; anims = the animations running */
+static void tree_needle_read(ctx_t *c, uint16_t at, line_draw_t *line, lumiv_t reading)
+{
+    bound_range_t range = bound_range_of(reading);
+    int32_t value = bound_reading(bound(c, reading), range, range.min), loop = tree_needle_loop(line), old = line->x->cur_value;
+    bool dark = line->x->n_dark;
+    line->x->n_dark = !tree_shown_up(at);
+    if (value == line->x->n_reading && !line->x->n_dark) return;   /* nothing new: a sweep in flight runs on */
+    line->x->n_reading = value;
+    lumilang_motion_t motion = tree_value_motion(dark || line->x->n_dark, line);
+    int32_t target = shortest_target(old, value, loop);
+    if (motion.ms && target != old) {
+        anim_run(line, tree_needle_swept, old, target, motion, 0);
+        return;
+    }
+    lv_anim_delete(line, tree_needle_swept);
+    line_needle_set(line, value);
 }
 
 /* A state change at record `at`: with `classes`, its classes laid over its line again (a picked class; without, a
@@ -739,10 +783,7 @@ static void tree_line_patch(ctx_t *c, uint16_t at, lumiv_t node, bool classes)
         line_flow_run(line, line_flow_loop_for(line, bound_reading(bound(c, magnitude), range, range.min)));
     }
     lumiv_t reading = line->has_needle ? lumiv_get(P(c, node, LUMIK_NEEDLE), LUMIK_VALUE) : lumiv_none();
-    if (state_binding(reading)) {
-        bound_range_t range = bound_range_of(reading);
-        line_needle_set(line, bound_reading(bound(c, reading), range, range.min));
-    }
+    if (state_binding(reading)) tree_needle_read(c, at, line, reading);   /* its value moves by the value role */
 }
 
 /* A state change at record `at`: its group reads its bindings, its bar or slider its value on its own grid; a value
@@ -766,8 +807,10 @@ static void tree_kinds_free(void)
         else if (s_tree_kinds.host[i].kind == TK_ARC || s_tree_kinds.host[i].kind == TK_TOGGLE) {   /* an arc's sweep, a toggle's slide and ease stop with it */
             lv_anim_delete(s_tree_kinds.host[i].hosted, NULL);
             free(s_tree_kinds.host[i].hosted);
+        } else {
+            lv_anim_delete(s_tree_kinds.host[i].hosted, tree_needle_swept);   /* a needle's sweep stops with it */
+            line_draw_free(s_tree_kinds.host[i].hosted);   /* shapes: a line's draw state */
         }
-        else line_draw_free(s_tree_kinds.host[i].hosted);   /* shapes: a line's draw state */
     }
     free(s_tree_kinds.host);
     free(s_tree_kinds.reading);
