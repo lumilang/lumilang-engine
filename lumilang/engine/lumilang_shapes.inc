@@ -4551,11 +4551,11 @@ static bool held_take(held_fill_t *h, const shape_t *sh, lv_layer_t *layer, cons
     return false;
 }
 static void shapes_frame(shapes_t *group, const lv_area_t *content, const lv_area_t *clip) { (void) group, (void) content, (void) clip; }   /* lvmock: every band places its shapes */
-LUMILANG_HOT static shape_t *frame_in(const shapes_t *group, const struct shapes_frame *frame, const frame_place_t *place,
-                                   uint16_t shape, uint32_t instance, shape_t *view, shape_ld_t *line, const lv_area_t *content,
-                                   const lv_area_t *clip, const run_paints_t *paints)
+LUMILANG_HOT static shape_t *frame_in(const shapes_t *g, const struct shapes_frame *f, const frame_place_t *at, uint16_t k,
+                                   uint32_t t, shape_t *one, shape_ld_t *pts, const lv_area_t *cc, const lv_area_t *clip,
+                                   const run_paints_t *paints)
 {
-    (void) group, (void) frame, (void) place, (void) shape, (void) instance, (void) view, (void) line, (void) content, (void) clip, (void) paints;
+    (void) g, (void) f, (void) at, (void) k, (void) t, (void) one, (void) pts, (void) cc, (void) clip, (void) paints;
     return NULL;
 }
 #endif
