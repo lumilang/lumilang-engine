@@ -191,6 +191,9 @@ static bool layers_back(void)
 static void build_layers(ctx_t *c, lumiv_t doc, int32_t disp_w, int32_t disp_h)
 {
     lumiv_t layers = lumiv_get(doc, LUMIK_LAYERS);
+#if LUMILANG_RECORDS
+    layers = lumiv_none();   /* the screen's tree holds the layers that are up as records (tree_layers_add()): no object is built for one */
+#endif
     if (!lumiv_is_arr(layers)) return;
     /* Recorded like the screen's: the layers live and die with it (layers_clear()). @req UI-8 */
     LUMIV_FOREACH(l, layers) build_layer(c, l, disp_w, disp_h);

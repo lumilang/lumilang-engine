@@ -41,7 +41,7 @@ static void tree_input_free(void)
 static int tree_scroller_at(lv_point_t p)
 {
     int found = -1;
-    for (uint16_t record = 0; record != TREE_NONE; record = tree_after(record)) {   /* as drawn: the last is the topmost */
+    for (uint16_t record = tree_modal(); record != TREE_NONE; record = tree_after(record)) {   /* as drawn: the last is the topmost; layers: none under the topmost layer */
         const tree_node_t *r = &s_tree.n[record];
         lv_area_t area, seen;
         if (!(r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) || !tree_press_box(r, &area, &seen)) continue;
@@ -97,7 +97,9 @@ static void tree_on_release(ctx_t *c, int target)
     if (s_tree.dragging && s_tree.scroller >= 0) tree_scroll_lift();   /* island: an ancestor object scrolled, no record did */
     tree_node_t *pressed = target >= 0 ? &s_tree.n[target] : NULL;
     if (!pressed || s_tree.dragging) return;
-    if ((pressed->flags & TF_TAP) && !(pressed->state & TST_DISABLED) && !s_tree.held && !s_press_claimed) tree_fire(c, pressed, LUMIK_TAP);
+    if (!(pressed->flags & TF_TAP) || (pressed->state & TST_DISABLED) || s_tree.held || s_press_claimed) return;
+    if (tree_scrim(pressed)) tree_scrim_tap(c, pressed);   /* layers: its layer's way out, if that is a tap outside */
+    else if (!tree_sheet(pressed)) tree_fire(c, pressed, LUMIK_TAP);   /* layers: a sheet takes the press and says nothing */
 }
 
 /* @cost O(nodes x depth + cands x cands x depth + looks x entries x tracks x entries x sets + locals + fp x names + groups x shapes x ptx x instr) per event; as tree_on_press, tree_on_move and tree_on_release; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
