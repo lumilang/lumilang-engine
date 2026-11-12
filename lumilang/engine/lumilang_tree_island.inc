@@ -222,7 +222,7 @@ static bool tree_root_hears(lv_event_code_t code)
 #endif
 
 /* The one object of a whole document's tree, and its screen: gone, shown, hidden, drawn and pressed. */
-/* @cost O(trees x areas + nodes x tracks + nodes x depth) per event; as tree_drop, tree_refr_take, tree_draw_cb and tree_press_cb; bounded: a press walks its own record's verbs and looks, held by the input section's limits */
+/* @cost O(trees x areas + nodes x tracks + nodes x depth) per event; as tlook_carry_going, tree_drop, tree_refr_take, tree_draw_cb and tree_press_cb; bounded: a press walks its own record's verbs and looks, held by the input section's limits */
 static void tree_root_cb(lv_event_t *e)
 {
     tree_t *tree = lv_event_get_user_data(e);
@@ -231,6 +231,7 @@ static void tree_root_cb(lv_event_t *e)
     if (!tree_root_hears(code)) return;
 #endif
     if (code == LV_EVENT_DELETE) {
+        tlook_carry_going(tree);   /* looks: for the build that replaces it */
         tree_drop(tree, false);
         s_tree_screen_gone(e);   /* after the records: the document's forgetting frees what they read */
         return;
