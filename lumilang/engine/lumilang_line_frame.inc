@@ -133,15 +133,15 @@ static bool line_edge_moved(const line_draw_t *ld, const line_was_t *w, uint8_t 
 static bool line_moved_box(const line_draw_t *ld, const line_was_t *w, lv_area_t *a)
 {
     if (w->n != ld->n || ld->n < 2 || ld->flow_active || ld->shadow_reach) return false;   /* a shadow moves with every edge */
-    uint8_t n = ld->n, edges = ld->paired ? n / 2 : ld->closed ? n : n - 1;
+    uint8_t points = ld->n, edges = ld->closed ? points : points - 1;
     bool any = false, fill = ld->closed && !ld->stroke;
     for (uint8_t e = 0; e < edges; e++) {
-        uint8_t i = ld->paired ? 2 * e : e, j = ld->paired ? 2 * e + 1 : (e + 1) % n;
-        if (!line_edge_moved(ld, w, i, j, fill)) continue;
-        line_box_add(a, &any, w->pt[i]);
-        line_box_add(a, &any, w->pt[j]);
-        line_box_add(a, &any, ld->pt[i]);
-        line_box_add(a, &any, ld->pt[j]);
+        uint8_t from = e, to = (e + 1) % points;
+        if (!line_edge_moved(ld, w, from, to, fill)) continue;
+        line_box_add(a, &any, w->pt[from]);
+        line_box_add(a, &any, w->pt[to]);
+        line_box_add(a, &any, ld->pt[from]);
+        line_box_add(a, &any, ld->pt[to]);
     }
     return any || fill;   /* a fill whose every quad is flat: nothing of it moved */
 }
@@ -195,8 +195,7 @@ static void line_repaint(line_draw_t *ld, const line_was_t *was, bool moved_pts,
 static uint32_t s_layouts;   /* test-only: lumilang_layout_debug_count() */
 #endif
 
-/* pt[] against the box as laid out, into lay_w/lay_h: `points`, `needle`
- * and `ticks` resolve here, never at build, and again only once the box's
+/* pt[] against the box as laid out, into lay_w/lay_h: `points` resolve here, never at build, and again only once the box's
  * size has changed - however many passes LVGL took to settle it. @req UI-50 */
 /* @cost O(ptx x instr) per patch; as line_pt_expr_apply */
 static void line_layout(line_draw_t *ld)
@@ -211,15 +210,10 @@ static void line_layout(line_draw_t *ld)
     ld->lay_w = w;
     ld->lay_h = h;
     LUMILANG_COUNT(s_layouts++);
-    if (ld->has_needle)
-        line_needle_point(w, h, ld->x->n_min, ld->x->n_max, ld->x->n_from, ld->x->n_to,
-                          ld->x->n_length, ld->x->cur_value, &ld->pt[0], &ld->pt[1]);
-    else if (ld->projects && ld->pt_expr_resize)
+    if (ld->projects && ld->pt_expr_resize)
         line_pt_expr_apply(ld, w, h, lv_tick_get(), NULL);
     else if (ld->projects)
         line_project(ld, w, h);
-    else if (ld->paired && !ld->routed)
-        line_ticks_place(ld, ld->lay_w, h);
 }
 
 /* A turned corner reaches half the diagonal from the centre, past the box. */
@@ -287,21 +281,6 @@ static void line_rotate_set(line_draw_t *ld, float degrees, int *moved)
     line_was_t was;
     line_was_take(ld, &was);
     line_repaint(ld, &was, line_project(ld, ld->lay_w, ld->lay_h), moved);
-}
-
-/* The needle at `value`: its tip placed again on the box as laid out, the line repainted where it was and is. @req UI-30 */
-/* @cost O(ptx x instr) per call; as line_layout */
-static void line_needle_set(line_draw_t *ld, int32_t value)
-{
-    if (!ld->has_needle) return;
-    line_was_t was;
-    line_was_take(ld, &was);
-    ld->x->cur_value = value;
-    line_layout(ld);
-    line_needle_point(ld->lay_w, ld->lay_h, ld->x->n_min, ld->x->n_max, ld->x->n_from,
-                      ld->x->n_to, ld->x->n_length, value, &ld->pt[0], &ld->pt[1]);
-    if (ld->self) lv_obj_invalidate(ld->self);
-    else line_repaint(ld, &was, true, NULL);
 }
 
 #endif

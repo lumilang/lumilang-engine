@@ -1,34 +1,96 @@
 {
   "params": {
-    "needle": null,
+    "value": 0,
+    "min": 0,
+    "max": 100,
+    "length": 0,
+    "from": 0,
+    "to": 360,
     "stroke": 5,
     "color": "accent",
     "shade": "bg",
     "shadow_opacity": 40,
-    "shadow_at": [50.7, 51.1]
+    "shadow_at": [
+      50.7,
+      51.1
+    ]
   },
   "root": {
     "type": "box",
     "children": [
       {
-        "type": "line",
+        "type": "hand",
+        "id": "shade",
         "width": "100%",
         "height": "100%",
-        "at": { "param": "shadow_at" },
-        "needle": { "param": "needle" },
+        "at": {
+          "param": "shadow_at"
+        },
+        "value": {
+          "param": "value"
+        },
+        "min": {
+          "param": "min"
+        },
+        "max": {
+          "param": "max"
+        },
+        "length": {
+          "param": "length"
+        },
+        "from": {
+          "param": "from"
+        },
+        "to": {
+          "param": "to"
+        },
         "style": {
-          "stroke-color": { "param": "shade" },
-          "stroke-width": { "param": "stroke" },
-          "opacity": { "param": "shadow_opacity" }
+          "stroke-color": {
+            "param": "shade"
+          },
+          "stroke-width": {
+            "param": "stroke"
+          },
+          "opacity": {
+            "param": "shadow_opacity"
+          }
         }
       },
       {
-        "type": "line",
+        "type": "hand",
+        "id": "face",
         "width": "100%",
         "height": "100%",
-        "at": [50, 50],
-        "needle": { "param": "needle" },
-        "style": { "stroke-color": { "param": "color" }, "stroke-width": { "param": "stroke" } }
+        "at": [
+          50,
+          50
+        ],
+        "value": {
+          "param": "value"
+        },
+        "min": {
+          "param": "min"
+        },
+        "max": {
+          "param": "max"
+        },
+        "length": {
+          "param": "length"
+        },
+        "from": {
+          "param": "from"
+        },
+        "to": {
+          "param": "to"
+        },
+        "style": {
+          "stroke-color": {
+            "param": "color"
+          },
+          "stroke-width": {
+            "param": "stroke"
+          }
+        }
       }
     ]
   },
@@ -36,13 +98,15 @@
     "instance": {
       "width": 200,
       "height": 200,
-      "needle": {
-        "value": { "$": "value", "min": 0, "max": 100 },
-        "length": 43,
-        "from": 135,
-        "to": 45
-      }
+      "value": "{value}",
+      "min": 0,
+      "max": 100,
+      "length": 43,
+      "from": 135,
+      "to": 45
     },
-    "state": { "value": 60 }
+    "state": {
+      "value": 60
+    }
   }
 }
