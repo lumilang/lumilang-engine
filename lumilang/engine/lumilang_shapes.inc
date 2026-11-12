@@ -63,6 +63,7 @@ enum { ST_CLOSED = 1, ST_STROKE = 2, ST_HIDDEN = 4, ST_BOX = 8 };
 #define ST_TEXT (ST_BOX | ST_CLOSED)   /* no box is closed: the pair marks a text record */
 #define BOX_STILL 4u   /* in box_dyn: only `hidden` reads; `at`, `width` and `height` read nothing, so the box holds */
 #define ST_STILL 1u    /* in a record's bits: BOX_STILL */
+#define ST_UNREAD 2u   /* in a text record's bits: hidden since it was built, so nothing of it read yet (no room, paint or size) */
 #define ST_KEPT 0x80u  /* in a line record's bits: its `pts` is a pair's index in group_kept() */
 #define KEPT_FINE 0x8000u   /* in such a `pts`: the points are two floats each (two pairs), not hundredths of a percent */
 #define KEPT_AT_MAX 0x7FFFu   /* the last pair a record's `pts` can index */
@@ -319,6 +320,9 @@ static void shapes_compile(shapes_t *g, lumiv_t v, bool *reads)
 }
 
 static uint8_t s_build_run;   /* RUN_*: instance 0 of a run is being built (shapes_run()) */
+#ifndef LUMILANG_TPL_OFF
+#define LUMILANG_TPL_OFF 0   /* host proofs only, never a release image: 1 expands every repeat, the oracle a template is held to */
+#endif
 static uint16_t s_build_as;   /* the outer repeat's `as` node while a group builds: its names are no state */
 
 /* Whether `e` names anything but the outer repeat's index and count. */
@@ -1322,10 +1326,17 @@ static inline const lv_font_t *shape_text_font(const shapes_t *group, uint16_t r
 }
 
 /* Instance `placed` of a text run, in its scope: its text into `text` (LUMILANG_TEXT_MAX bytes, a scratch of its own where
- * NULL) and its box, the text's size centred on its `at`, as shape_text_read() and shape_text_place() make a record's. */
+ * NULL) and its box, the text's size centred on its `at`, as shape_text_read() and shape_text_place() make a record's.
+ * A hidden one past the first reads no text and takes the record's size, unless its run is still: a still run keeps its
+ * table's texts on a patch (run_update()), any other is tabulated whole again on every change. */
 /* @cost O(bytes + at) per instance; as text_read */
-static __attribute__((noinline)) void run_instance_text(ctx_t *context, const shapes_t *group, const shape_st_t *record, shape_t *placed, lumiv_t node, char *text)
+static __attribute__((noinline)) void run_instance_text(ctx_t *context, const shapes_t *group, const shape_st_t *record, shape_t *placed, lumiv_t node, char *text,
+                                                       uint32_t instance)
 {
+    if (placed->hidden && instance && !(record->c.bits & ST_STILL)) {
+        placed->box = shape_at_box(context, group, node, record->x2 - record->x1 + 1, record->y2 - record->y1 + 1, placed->i, placed->total);
+        return;
+    }
     char own[LUMILANG_TEXT_MAX];
     if (!text) text = own;
     lumiv_t value = P(context, node, LUMIK_TEXT);
@@ -1366,7 +1377,7 @@ static shape_t *run_instance_table(ctx_t *context, shapes_t *group, uint16_t sha
         if (placed->ld) placed->ld->rot = run_turn(held, record, instance);
         if (known && known->painted) run_instance_paint(context, group, node, placed);
     } else if (st_text(record)) {   /* a text: its text and its box the text's size on `at`, no paint or turn of its own */
-        run_instance_text(context, group, record, placed, node, known ? known->text : NULL);
+        run_instance_text(context, group, record, placed, node, known ? known->text : NULL, instance);
     } else {
         run_instance_read(context, group, record, placed, node, instance, known);
     }
@@ -2312,6 +2323,8 @@ static bool shape_text_keep(shapes_t *group, shape_st_t *record, const char *tex
 /* @cost O(cls x keys + bytes) per text; as text_paint and lv_text_get_size */
 static bool shape_text_read(ctx_t *context, shapes_t *group, lumiv_t node, shape_st_t *record, bool fresh)
 {
+    fresh |= (record->t.bits & ST_UNREAD) != 0;   /* first shown: its room is its own from here */
+    record->t.bits &= (uint8_t) ~ST_UNREAD;
     shape_st_t was = *record;
     shape_text_paint(context, group, node, record);
     lumiv_t text = P(context, node, LUMIK_TEXT);
@@ -3697,6 +3710,7 @@ static __attribute__((noinline)) void run_text_loose(shapes_t *group, uint16_t s
     shape_t view;
     shape_ld_t line;
     run_known_t probe = { .text = text };
+    text[0] = '\0';   /* a hidden instance reads none */
     shapes_ctx(group, shapes_state(group), &context);
     shape_t *placed = run_instance_table(&context, group, shape, instance, &view, &line, NULL, &probe);
     one->x1 = to_i16(placed->box.x1);
@@ -4372,6 +4386,7 @@ static __attribute__((noinline)) void shape_text_init(ctx_t *context, shapes_t *
     lumiv_t hidden = lumiv_get(node, LUMIK_HIDDEN);
     if (lumiv_ok(hidden) && truthy(context, hidden)) record->flags |= ST_HIDDEN;
     if (s_build_run) shape_text_paint(context, group, node, record);   /* a run's texts and boxes are its table's, at the first layout */
+    else if (record->flags & ST_HIDDEN) record->t.bits |= ST_UNREAD;   /* hidden: formatted, measured and placed once it shows */
     else shape_text_read(context, group, node, record, true);
     group->ord[group->n++] = group->n_st++;
 }
@@ -4641,7 +4656,7 @@ static bool run_record(const shapes_t *group, uint16_t from)
 static bool shapes_run(ctx_t *context, shapes_t *group, lumiv_t repeat)
 {
     bool nested;
-    if (!lumiv_ok(run_leaf(repeat, &nested)) || group->run_count >= group->cap_runs) return false;
+    if (LUMILANG_TPL_OFF || !lumiv_ok(run_leaf(repeat, &nested)) || group->run_count >= group->cap_runs) return false;
     uint16_t from = group->n, records = group->n_st, dynamic = group->n_dyn;
     uint8_t entries = group->n_rep;   /* the run entry goes too: SHAPES_REPS_MAX counts what is kept */
     uint16_t pairs = s_kept_pair_count;
