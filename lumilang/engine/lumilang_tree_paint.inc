@@ -97,7 +97,13 @@ static void tree_draw_reading(lv_layer_t *layer, const tree_node_t *r, const lv_
     paint.bg_color = tree_recolored(r->bg_opa > LV_OPA_MIN ? r->bg : token_by_id(LUMIVV_SURFACE_3), rc);
     paint.bg_opa = tlook_fade(r, paint.bg_opa);
     paint.radius = track_radius;
+    if (r->kind == TK_SLIDER && (r->state & TST_EDITED) && !tree_focus_ringed((uint16_t) (r - s_tree.n))) {   /* controls: the outline that shows a key editing it where no ring does (native_look_made()'s `edited`, which the ring's style outranks) */
+        paint.outline_color = tree_recolored(lv_palette_main(LV_PALETTE_RED), rc);
+        paint.outline_width = LUMILANG_PX(lv_dpx(3));
+        paint.outline_opa = tlook_fade(r, LV_OPA_50);
+    }
     lv_draw_rect(layer, &paint, box);
+    paint.outline_opa = LV_OPA_TRANSP;
     tree_draw_ring(layer, (uint16_t) (r - s_tree.n), box, 0, tree_recolored(token_by_id(LUMIVV_FG), rc), true);   /* focus: the ring over the track */
     static const int32_t no_padding[4] = { 0, 0, 0, 0 };
     bool along;
@@ -244,7 +250,10 @@ static void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_area_t *box,
     else if (r->kind == TK_SLIDER || r->kind == TK_BAR) tree_draw_reading(layer, r, box, rc);
     else if (r->kind == TK_SHAPES) tree_draw_group(layer, at, lv_color_to_32(rc.color, rc.opa));
     else if (TK_SHAPE_KIND(r->kind)) tree_draw_line(layer, at, lv_color_to_32(rc.color, rc.opa));   /* shapes */
-    else if (r->kind == TK_ARC) tree_draw_arc(layer, at, box, rc);
+    else if (r->kind == TK_ARC) {
+        tree_draw_arc(layer, at, box, rc);
+        tree_draw_text(layer, r, box, true, rc);   /* controls: its `text`, centred, under its children */
+    }
     else if (r->kind == TK_TOGGLE) tree_draw_toggle(layer, at, box, rc);   /* controls */
     else if (r->kind == TK_IMAGE && r->pic) tree_draw_image(layer, r, rc);
     else if (r->kind == TK_IMAGE && r->text) tree_draw_alt(layer, r, box, rc);

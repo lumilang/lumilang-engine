@@ -321,7 +321,7 @@ static void tree_focus_show(focus_stop_t stop)
 
 /* ------------------------------------------------------------------------------------------- edit mode (focus) -- */
 
-static bool tree_focus_editable(focus_stop_t stop) { return stop.tree->n[stop.record].kind == TK_SLIDER; }
+static bool tree_focus_editable(focus_stop_t stop) { return stop.tree->n[stop.record].kind == TK_SLIDER || stop.tree->n[stop.record].kind == TK_ARC; }
 
 /* The record's value and range on its bound grid (tree_reading_t), as native_value() and native_range() read an object's. */
 /* @cost O(readings) per call; as tree_reading_of; bounded: a binary search */
@@ -354,6 +354,7 @@ static void tree_focus_value_set(focus_stop_t stop, int32_t value)
     const tree_node_t *r = &s_tree.n[stop.record];
     if (reading && reading->value != value) {
         reading->value = tree_clamp(reading->min, value, reading->max);
+        if (r->kind == TK_ARC && tree_host_of(stop.record)) ((tree_arc_t *) tree_host_of(stop.record))->unset = false;   /* controls: it shows a value now */
         tree_invalidate(r, LUMILANG_PX(lv_dpx(6)) + LV_MIN(r->w, r->h));
     }
     tree_leave(was);
@@ -362,7 +363,8 @@ static void tree_focus_value_set(focus_stop_t stop, int32_t value)
 /* @cost O(looks x entries x tracks x node_sets) per change; as tree_focus_state */
 static void tree_focus_edited(focus_stop_t stop, bool on) { tree_focus_state(stop, TST_EDITED, on); }
 
-/* The edited value written to the record's `bind`, as bind_changed() writes an object's. */
+/* The edited value written to the record's `bind`, as bind_changed() writes an object's, and a slider's `on.change`
+ * reported, as on_change() reports an object's: edit_end() sends both the one VALUE_CHANGED. */
 /* @cost O(readings + locals + fp x names + groups x shapes x ptx x instr) per commit; as tree_reading_of and bind_write */
 static void tree_focus_commit(focus_stop_t stop)
 {
@@ -371,6 +373,7 @@ static void tree_focus_commit(focus_stop_t stop)
     const tree_node_t *r = &s_tree.n[stop.record];
     const tree_reading_t *reading = tree_reading_of(stop.record);
     if (reading) bind_write(lumiv_get(lumiv_at_scope(c.doc, r->node, r->scope), LUMIK_BIND), reading->value, reading->shift);
+    tree_fire(&c, &s_tree.n[stop.record], LUMIK_CHANGE);   /* read again: the write's patch may have moved the records */
     tree_leave(was);
 }
 #endif
