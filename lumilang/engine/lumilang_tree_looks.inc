@@ -852,11 +852,13 @@ static void tlook_carry_going(tree_t *tree)
     tlook_carry_tree(tree);
 }
 
-/* A block's document looks as the glass showed them before a rebuild, carried by `key` (look_restore()), the bases
- * this build read kept: they move on from there, not snapped. */
+/* A block's document looks as the glass showed them before a rebuild, carried by the node instance's key
+ * (look_restore(), keyed as look_node() keys a widget), the bases this build read kept: they move on, not snapped. */
 /* @cost O(carry + node_sets + tracks) per node; as look_restore and tlook_carried */
-static void tlook_restore(tlook_t *l, uint32_t key)
+static void tlook_restore(tlook_t *l, const ctx_t *c, lumiv_t node)
 {
+    if (!l->n_own) return;
+    uint32_t key = c->record || c->keyed ? node_key(c, node, 0) | 1u : 0;
     *tlook_key(l) = key;
     if (!s_n_carry || !key) return;
     look_node_t n = tlook_carried(l);
@@ -886,7 +888,7 @@ static void tlook_collect(ctx_t *c, tree_node_t *r, lumiv_t node)
     s_tree.fades |= opa < LV_OPA_MAX;
     tlook_native_tracks(l, r, named);
     tlook_own_tracks_make(c, l, r, own_lp, n_own_tracks);
-    if (l->n_own) tlook_restore(l, c->record || c->keyed ? node_key(c, node, 0) | 1u : 0);
+    tlook_restore(l, c, node);
     tlook_listen(l, r);
     if (l->n_tracks) tlook_transition(c, l, node);
     s_tree.look[s_tree.n_look++] = l;
