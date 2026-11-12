@@ -127,23 +127,21 @@ static bool tree_virt_parked(uint16_t at)
     return v && slot >= v->pub.real_n;
 }
 
-/* List record `list`'s view and window where it is scrolled to, as virt_resync() works them out from its measured row
- * (a line of one item each), into its `pub`. False: none is measured. */
-/* @cost O(1) per call; bounded: the view's arithmetic, virt_view_lines() and virt_clamp() */
+/* List record `list`'s view and window where it is scrolled to, as virt_resync() works them out from its measured
+ * lines (tree_virt_state()), line by line or a page at a time, into its `pub`. False: none is measured. */
+/* @cost O(1) per call; bounded: the view's arithmetic, virt_view_lines() or virt_view_pages() and virt_clamp() */
 static bool tree_virt_view(tree_virt_t *v)
 {
     if (!v || !v->pitch) return false;
     const tree_node_t *r = &s_tree.n[v->record];
-    int32_t before, after;
-    tree_scroll_room(r, &before, &after);
-    lumilang_virt_state_t vt = { .pub = v->pub, .pitch = v->pitch, .items_per_line = 1, .total_lines = v->pub.items, .max = v->slots,
-                              .underfill_logged = v->logged, .viewport = LV_MAX(1, r->extent - before - after) };
-    virt_extent(&vt, v->row);
-    virt_view_t view = v->pub.items > 0 ? virt_view_lines(&vt, LV_ABS(r->scroll)) : (virt_view_t) { 0 };
+    lumilang_virt_state_t vt = tree_virt_state(v, r);
+    int32_t px = LV_ABS(r->scroll);
+    virt_view_t view = v->pub.items > 0 ? (v->pub.paged ? virt_view_pages(&vt, px) : virt_view_lines(&vt, px)) : (virt_view_t) { 0 };
     int real_first = LV_MAX(0, view.first - v->pub.margin), real_end = LV_MIN(v->pub.items, view.first + view.n + v->pub.margin);
+    real_first -= real_first % vt.items_per_line;   /* the window starts on a line */
     int real_n = virt_clamp(&vt, view.n, LV_MAX(0, real_end - real_first));
     v->logged = vt.underfill_logged;
-    v->pub = (lumilang_virt_t) { .items = v->pub.items, .margin = v->pub.margin, .real_first = real_first, .real_n = real_n,
+    v->pub = (lumilang_virt_t) { .paged = v->pub.paged, .items = v->pub.items, .margin = v->pub.margin, .real_first = real_first, .real_n = real_n,
                               .view_first = view.first, .view_n = view.n, .offset = view.offset, .offset_max = view.offset_max };
     return true;
 }
@@ -175,7 +173,9 @@ static unsigned tree_virt_settle(void)
         if (v->tree != s_tree_now || s_tree.n[v->record].first == TREE_NONE) continue;
         const tree_node_t *r = &s_tree.n[v->record], *first = &s_tree.n[r->first];
         bool row = r->kind == TK_ROW;
-        v->row = (int16_t) LV_MAX(1, (row ? first->w : first->h) + tree_margin_sum(first, row));
+        int32_t along = LV_MAX(1, (row ? first->w : first->h) + tree_margin_sum(first, row));
+        v->row = (int16_t) (v->wrap ? LV_MAX(1, first->h + tree_margin_sum(first, false)) : along);   /* a wrapping list: its line's height */
+        v->ipl = (uint8_t) (v->wrap ? LV_CLAMP(1, (r->w - tree_pad_sum(r, true) + r->gap) / (along + r->gap), 255) : 1);
         v->pitch = (int16_t) (v->row + r->gap);
         v->frame0 = (uint16_t) (tree_virt_frame(r->first) - s_tree.shapes.frame);
         tree_virt_view(v);
