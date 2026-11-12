@@ -126,6 +126,7 @@ def tooling_draws_panel_format(scratch, migrated, styled):
     (root / "lumilang" / "examples" / "kebab" / "renders.conf").write_text("320x240 colour 0\n")
     (root / "lumilang" / "render_harness").symlink_to(HERE / "render_harness")
     (root / "lumilang" / "panelformat.py").symlink_to(HERE / "panelformat.py")
+    (root / "lumilang" / "libdoc.py").symlink_to(HERE / "libdoc.py")
     (root / "node_modules").symlink_to(HERE.parent / "node_modules")
     done = subprocess.run(["sh", str(root / "lumilang" / "examples" / "render.sh"), "kebab"], capture_output=True, text=True)
     got = root / "lumilang" / "examples" / "kebab" / "kebab.png"

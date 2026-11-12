@@ -13,12 +13,14 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LUMILANG = HERE.parent
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(LUMILANG))
 sys.path.insert(0, str(LUMILANG / "fuzz"))
 sys.path.insert(0, str(LUMILANG / "examples"))
 sys.path.insert(0, str(LUMILANG.parent / "plugin" / "host" / "render"))
 import generate  # noqa: E402
 import differential  # noqa: E402
 import _roomcheck  # noqa: E402
+import libdoc  # noqa: E402
 from render_test_util import png_rgb  # noqa: E402
 
 BUILD = LUMILANG / "render_harness" / "build"
@@ -57,6 +59,7 @@ class Session:
         self.scratch, self.binary = Path(scratch), binary
         self.renders = 0   # how many render_harness runs this environment has made
         self.lumilangcheck_lock = threading.Lock()
+        self.sent_lock, self.sent_paths = threading.Lock(), {}
         self.server = differential.LumiLangcheck(self.scratch)
         self.server.start()
         self.manifests = {}
@@ -76,10 +79,20 @@ class Session:
         path.write_text(json.dumps(manifest))
         return path
 
+    def sent(self, doc_path):
+        """What a panel is sent: the document, or lumilanglib's text of one that writes a kind it lowers (a needle, ticks)."""
+        key = (str(doc_path), os.stat(doc_path).st_mtime_ns)
+        with self.sent_lock:
+            if key not in self.sent_paths:
+                into = self.scratch / "sent" / str(len(self.sent_paths))
+                into.mkdir(parents=True, exist_ok=True)
+                self.sent_paths[key] = libdoc.resolved_path(doc_path, into)
+            return self.sent_paths[key]
+
     def render(self, doc_path, board, name, *extra, state=None, pool=0, dump=False):
         size, shape, dpi, more = generate.BOARDS[board]
         out = self.scratch / f"{name}.png"
-        command = [str(self.binary), "--doc", str(doc_path), "--size", size, "--dpi", str(dpi), "--shape", shape, "--out", str(out), "--verdict", *more, *extra]
+        command = [str(self.binary), "--doc", str(self.sent(doc_path)), "--size", size, "--dpi", str(dpi), "--shape", shape, "--out", str(out), "--verdict", *more, *extra]
         if state:
             command += ["--state", str(state)]
         if pool:

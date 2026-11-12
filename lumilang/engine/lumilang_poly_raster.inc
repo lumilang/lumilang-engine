@@ -1010,8 +1010,9 @@ static void rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_colo
     if (!t.bpp) rast_pend_flush(&t);
 }
 
+#ifndef LUMILANG_LVGL_MOCK   /* lvmock records a stroke as LVGL's line: line_seg() */
 /* A round cap's points from one side of a stroke round to the other: cos and sin of k*pi/(steps+1), k = 1..steps, in
- * Q15, a row for each step count stroke_cap_steps() picks; a `line`'s caps and a scale's round tick ends read it. */
+ * Q15, a row for each step count stroke_cap_steps() picks; a `line`'s round caps read it. */
 static const struct { int16_t cosine; uint16_t sine; } STROKE_CAP[] = {
     {0, 32768},
     {16384, 28378}, {-16384, 28378},
@@ -1029,7 +1030,6 @@ static int stroke_cap_steps(int32_t width, int *first)
     return steps;
 }
 
-#ifndef LUMILANG_LVGL_MOCK   /* lvmock records a stroke as LVGL's line: line_seg() */
 static inline int32_t q15mul(int32_t a, int32_t b) { return (int32_t) (((int64_t) a * b + (1 << 14)) >> 15); }
 
 /* rast_stroke()'s outline: Q8 points (RAST_PX), a Q15 unit tangent from one integer sqrt (lumim_isqrt, lumilang_imath.h),
