@@ -251,6 +251,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_ROTATE, TCK_SHAPE, TC_NODE, TV_ANY },   /* motion: one that reads the state keeps its `ease` in a slot that feeds the line (tree_turns_eased()) */
     { LUMIK_ROTATE, TCK(TK_IMAGE), TC_LOOK, TV_ANY },   /* motion: a look's turn and scale of a picture, by the picture's own transform (tree_picture_place()) */
     { LUMIK_SCALE, TCK(TK_IMAGE), TC_LOOK, TV_ANY },
+    { LUMIK_SCALE, TCK_BOXES, TC_LOOK, TV_ANY },   /* looks: a box's, its subtree drawn through a transform layer (tree_draw_layered()) */
     { LUMIK_ROUTE, TCK(TK_LINE), TC_NODE, TV_ANY },   /* motion: a line routed between two records by lumilang_route.inc (lumilang_tree_route.inc) */
     { LUMIK_ROUTE_GAP, TCK_ALL, TC_CLASS, TV_PLAIN },   /* the gap the routed lines under the node keep (tree_route_gap()) */
     { LUMIK_MOTION, TCK(TK_ARC), TC_NODE, TV_FLOW },   /* motion: an arc's value that never sweeps */
@@ -392,6 +393,24 @@ static bool tree_cover_control(int kind, int key, lumiv_t verb)
     return (kind == TK_TOGGLE || kind == TK_SLIDER || kind == TK_ARC || kind == TK_INPUT) && tree_cover_change(key, verb);
 }
 
+/* looks: an `on.change` that watches a state key (`$` or `expr`): a one-shot motion and no action, which look_eval()
+ * plays at a patch on both builds; each look key plain and on its TC_LOOK row for this kind. A control's own change
+ * is not one. Asked only of a change the action table refuses. */
+/* @cost O(keys x (looks + rows)) per action; keys <= 16, as tree_action_look and tree_cover_row */
+static bool tree_cover_watched(int kind, lumiv_t action)
+{
+    action = lumiv_val(action);
+    if (kind == TK_TOGGLE || kind == TK_SLIDER || kind == TK_ARC || kind == TK_INPUT || !is_cond_ref(action)) return false;
+    LUMIV_FOREACH(member, action) {
+        int key = lumiv_key(member);
+        if (key == LUMIK__ || key == LUMIK_EXPR || key == LUMIK_DIRECTION || key == LUMIK_NONE || key == LUMIK_UNKNOWN) continue;
+        const tree_cover_key_t *row = tree_action_look(key) ? tree_cover_row(key, kind, TC_LOOK) : NULL;
+        bool timing = key == LUMIK_DURATION || key == LUMIK_TIMING_FUNCTION;
+        if (!timing && !(row && (row->where & TC_LOOK) && (row->kinds & TCK(kind)) && tree_cover_plain(lumiv_val(member)))) return false;
+    }
+    return true;
+}
+
 /* `on`: each verb's action one the records do (tree_action_miss(), lumilang_tree_values.inc); a miss named by verb and key.
  * A toggle's and an arc's is its `change` alone (tree_cover_change()): any other verb on it is a miss. */
 /* @cost O(verbs x keys) per node; verbs <= 8, keys <= 4; bounded: a miss is counted as tree_reason, reasons <= TREE_REASONS */
@@ -403,7 +422,7 @@ static void tree_cover_on(tree_cover_t *cover, lumiv_t on, int kind)
         if (key == LUMIK_NONE || key == LUMIK_UNKNOWN) continue;
         if (tree_cover_control(kind, key, verb)) continue;
         int missed = kind == TK_TOGGLE || kind == TK_ARC || kind == TK_INPUT || (key == LUMIK_REPEAT && kind != TK_BUTTON) ? 0 : tree_action_miss(key, verb);   /* controls: a run is a button's */
-        if (missed < 0) continue;
+        if (missed < 0 || (key == LUMIK_CHANGE && tree_cover_watched(kind, verb))) continue;
         const char *name = lumilang_key_name(key), *what = lumilang_key_name(missed);
         snprintf(detail, sizeof detail, ".%s%s%s", name ? name : "other", missed ? "." : lumiv_is_obj(verb) ? "" : "=name", missed ? what ? what : "other" : "");
         tree_cover_miss(cover, "key", "on", detail);
@@ -490,6 +509,7 @@ static bool tree_cover_bound(tree_cover_t *cover, lumiv_t member, const char *na
 {
     if (tree_cover_plain(member)) return true;
     if (cover->kind == TK_IMAGE && lumiv_is_obj(member) && !h_binding(member) && lumiv_is_str(lumiv_get(member, LUMIK_DATA))) return true;   /* values: an inline picture */
+    if (where == TC_LOOK) return tree_cover_passes(member);   /* looks: a tint's own timing (look_set()) */
     if (where != TC_NODE) return false;
     const char *detail = tree_bound_miss(member);
     if (detail && !*detail && cover->kind == TK_IMAGE && tree_item_bound(member)) return true;   /* values: a row's item, as image_src() reads it */

@@ -634,10 +634,28 @@ static bool tree_virt_window(uint16_t list)
     return tree_virt_park(v) || relayout || was_first != first;
 }
 
+/* motion: a frame of an eased value's sweep on a tree where an `at` reads one: each record whose `at` reads the state
+ * reads it again, its eased coordinate where its slot stands (at_pos(), ease_live()), in its repeat instance, as
+ * ease_feed() moves an object's HOLD_AT entry; what moved is laid out again. */
+/* @cost O(nodes x (frames + texts + instr) + nodes x areas x areas) per frame; as tree_frame_enter, at_pos and tree_relayout */
+static void tree_at_eased(ctx_t *c)
+{
+    bool moved = false;
+    for (uint16_t at = 0; at < s_tree.count; at++) {
+        if (!tree_built(&s_tree.n[at]) || !s_tree.n[at].lay || !(s_tree.lay[s_tree.n[at].lay - 1].flags & TL_AT_READS)) continue;
+        lumiv_t node = lumiv_at_scope(c->doc, s_tree.n[at].node, s_tree.n[at].scope);
+        scope_read_in(c, s_tree.n[at].scope);
+        repeat_scope_t frame = tree_frame_enter(c, at);
+        moved |= tree_layout_patch(c, &s_tree.n[at], node);
+        repeat_scope_swap(c, &frame);
+    }
+    if (moved) tree_relayout();
+}
+
 /* motion: a frame of the sweep of the eased binding `binding` (ease_exec_cb()): every line record whose `rotate` is
  * that binding reads its turn again through the object path's own patch code, in its repeat instance, as ease_feed()
  * patches an object's LUMIP_VALUE_LINE_ROTATE entry. A line of another instance reads its own slot and stays. */
-/* @cost O(trees x hosts x (frames + ptx x instr + texts)) per frame; hosts = each tree's hosted groups and lines, as tree_frame_enter and tree_line_patch */
+/* @cost O(trees x hosts x (frames + ptx x instr + texts) + nodes x areas x areas) per frame; hosts = each tree's hosted groups and lines, as tree_frame_enter and tree_line_patch, and tree_at_eased */
 static void tree_turns_eased(uint16_t binding)
 {
     for (tree_t *tree = s_tree_list; tree; tree = tree->next) {
@@ -656,6 +674,7 @@ static void tree_turns_eased(uint16_t binding)
             tree_line_patch(c, at, node, false, false);
             repeat_scope_swap(c, &frame);
         }
+        if (s_tree.eased_at) tree_at_eased(c);   /* layout: an eased `at` */
         tree_leave(was);
     }
 }

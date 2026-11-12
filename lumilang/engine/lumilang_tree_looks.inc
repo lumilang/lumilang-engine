@@ -264,20 +264,6 @@ static void tree_tint_below(const tree_node_t *r, lv_color_t color, bool repaint
 /* @cost O(nodes x tracks) per call; as tree_tint_below, each text it reaches repainted */
 static void tree_tint_children(const tree_node_t *r, lv_color_t color) { tree_tint_below(r, color, true); }
 
-/* @cost O(nodes x tracks) per write; as tree_tint_children, on a text colour only */
-static void tlook_field_set(tree_node_t *r, uint8_t lp, lv_style_value_t v)
-{
-    switch (lp) {
-    case LP_BG: r->bg = v.color; break;
-    case LP_BG_OPA: r->bg_opa = (lv_opa_t) tree_clamp(0, v.num, 255); break;
-    case LP_TEXT: if (r->kind != TK_IMAGE) { r->color = v.color; tree_tint_children(r, v.color); } break;
-    case LP_TINT: r->color = v.color; break;
-    case LP_RADIUS: r->radius = (int16_t) v.num; break;
-    case LP_BORDER: tree_border_set(r, v.color); break;   /* paint */
-    default: break;   /* opacity and scale are read off the track at draw */
-    }
-}
-
 /* The document's entries, sets and tracks in the record's block, after its native tracks. */
 static look_entry_t *tlook_own_entries(const tlook_t *l) { return (look_entry_t *) ((char *) l + l->at_own); }
 static look_set_t *tlook_own_sets(const tlook_t *l) { return (look_set_t *) (tlook_own_entries(l) + l->n_own); }
@@ -292,6 +278,30 @@ static look_track_t *tlook_own_track(const tlook_t *l, uint8_t lp)
     for (uint8_t i = 0; i < l->n_own_tracks; i++)
         if (track[i].lp == lp) return &track[i];
     return NULL;
+}
+
+/* looks: a box's scale moving: where its transform layer drew and draws now repaints past its box at the larger of the
+ * two scales (tree_scale_invalidate(); the track still holds the last one drawn). */
+/* @cost O(tracks + areas x areas) per write; as tlook_own_track and tree_scale_invalidate */
+static void tlook_scale_repaint(const tree_node_t *r, int32_t scale)
+{
+    const look_track_t *t = tlook_own_track(s_tree.look[r->look - 1], LP_SCALE);
+    tree_scale_invalidate(r, LV_MAX(scale, t && (t->flags & LT_DRAWN) ? t->drawn.num : LV_SCALE_NONE));
+}
+
+/* @cost O(nodes x tracks + areas x areas) per write; as tree_tint_children, on a text colour only, and tlook_scale_repaint */
+static void tlook_field_set(tree_node_t *r, uint8_t lp, lv_style_value_t v)
+{
+    switch (lp) {
+    case LP_BG: r->bg = v.color; break;
+    case LP_BG_OPA: r->bg_opa = (lv_opa_t) tree_clamp(0, v.num, 255); break;
+    case LP_TEXT: if (r->kind != TK_IMAGE) { r->color = v.color; tree_tint_children(r, v.color); } break;
+    case LP_TINT: r->color = v.color; break;
+    case LP_RADIUS: r->radius = (int16_t) v.num; break;
+    case LP_BORDER: tree_border_set(r, v.color); break;   /* paint */
+    case LP_SCALE: tlook_scale_repaint(r, v.num); break;   /* a box's; a picture's is its turn's (tlook_turn_put()) */
+    default: break;   /* opacity is read off the track at draw, as a box's scale is (tree_draw_layered()) */
+    }
 }
 
 /* Whether the record's own colour looks hide its native recolour, as look_filter() does on the object: a colour look
@@ -605,7 +615,11 @@ static void tlook_own_tracks_make(ctx_t *c, tlook_t *l, tree_node_t *r, const ui
             track[i].base.num = l->opa;
             s_tree.fades = true;
         }
-        if (own_lp[i] != LP_ROTATE || l->turns) continue;   /* an image turns by its own transform (tlook_turn_put) */
+        if (own_lp[i] < LP_ROTATE || l->turns) continue;   /* an image turns and scales by its own transform (tlook_turn_put) */
+        if (own_lp[i] == LP_SCALE) {
+            s_tree.fades = true;   /* another record's scale draws through a layer (tree_draw_layered()) */
+            continue;
+        }
         LUMILOG(W, 198, "tree POC: a look's %s is not drawn from records", "rotate");
         c->rep->ignored_props++;
     }

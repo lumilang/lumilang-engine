@@ -142,6 +142,35 @@ static void tree_invalidate(const tree_node_t *r, int32_t grow)
     s_tree_compose.copy_touch((uint16_t) (r - s_tree.n));   /* compose: the copies holding it are stale */
     tree_inv(&a);
 }
+
+/* looks: `area` as record `r`'s transform layer draws it at `scale` (of LV_SCALE_NONE), or with `back` the part of
+ * the record the layer must hold to cover it: lv_obj_get_transformed_area() about the box's centre, where a look's
+ * pivot of 50 % lies (transform_point_array(), look_pivot_centre()). */
+static void tree_scaled_area(const tree_node_t *r, int32_t scale, bool back, lv_area_t *area)
+{
+    lv_point_t pivot = { r->x + r->w / 2, r->y + r->h / 2 };
+    if (back) scale = (LV_SCALE_NONE * LV_SCALE_NONE + scale - 1) / scale;
+    lv_point_t p[4] = { { area->x1, area->y1 }, { area->x1, area->y2 + 1 }, { area->x2 + 1, area->y1 }, { area->x2 + 1, area->y2 + 1 } };
+    lv_point_array_transform(p, 4, 0, scale, scale, &pivot, !back);
+    area->x1 = LV_MIN(LV_MIN(p[0].x, p[1].x), LV_MIN(p[2].x, p[3].x));
+    area->x2 = LV_MAX(LV_MAX(p[0].x, p[1].x), LV_MAX(p[2].x, p[3].x));
+    area->y1 = LV_MIN(LV_MIN(p[0].y, p[1].y), LV_MIN(p[2].y, p[3].y));
+    area->y2 = LV_MAX(LV_MAX(p[0].y, p[1].y), LV_MAX(p[2].y, p[3].y));
+}
+
+/* looks: a record its transform layer draws at `scale` repaints its box, grown as tree_invalidate() grows it, scaled
+ * about its centre; a scale that shrinks stays inside the box tree_invalidate() repaints. */
+/* @cost O(tracks + areas x areas) per call; as tree_invalidate */
+static void tree_scale_invalidate(const tree_node_t *r, int32_t scale)
+{
+    if (scale <= LV_SCALE_NONE) return;
+    lv_area_t a;
+    tree_area(r, &a);
+    int32_t grow = LV_MAX(tlook_grow_of(r), s_tree_compose.shadow_reach((uint16_t) (r - s_tree.n)));
+    lv_area_increase(&a, grow, grow);
+    tree_scaled_area(r, scale, false, &a);
+    tree_inv(&a);
+}
 #else
 /* -------------------------------------------------------------------------------------------------- refresh loop -- */
 
