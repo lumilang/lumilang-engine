@@ -48,6 +48,10 @@ static void lumis_memos_drop(lumilang_scopes_t *scopes)
 typedef struct { const lumilang_scopes_t *t; uint16_t frees; bool read; lumis_find_t find[LUMIS_FINDS]; lumis_ref_t ref[LUMIS_REFS]; } lumis_frame_t;
 static lumis_frame_t *s_frame;
 
+/* A param was read (a `{"param": ...}` reference, or a name an expression reads that a definition declares) since
+ * the records' build last cleared it: what tree_node_t's TREE_READS_PARAM is made from. @req UI-58 */
+static bool s_param_read;
+
 static void lumis_frame_drop(void)
 {
     free(s_frame);
@@ -823,6 +827,7 @@ static lumis_ref_t *lumis_ref_slot(const lumilang_scopes_t *t, lumiv_t v)
 static lumiv_t lumis_param_in(const lumilang_scopes_t *t, lumiv_t v)
 {
     if (!t || (v.s & LUMIS_BARE) || !lumis_is_param_ref(v)) return v;
+    s_param_read = true;
     lumis_ref_t *slot = lumis_ref_slot(t, v);
     if (slot && slot->h == v.h && slot->s == v.s) return slot->rh ? lumiv_at_scope(v.d, slot->rh, slot->rs) : lumiv_none();
     bool kept = true;
@@ -860,6 +865,7 @@ LUMILANG_HOT static bool lumis_expr_param_at(const lumilang_scopes_t *t, const l
     if ((s & LUMIS_BARE) || at >= t->n || !lumis_owner(t->s, at)) return false;
     lumiv_t member = lumis_member(d, t, at, name, len, &in, &bare, &declared, false);
     if (!declared) return false;
+    s_param_read = true;
     *out = lumiv_ok(member) ? lumiv_val(lumiv_at_scope(d, member.h, (uint16_t) (in | (bare ? LUMIS_BARE : 0u)))) : lumiv_none();
     return true;
 }
@@ -871,6 +877,7 @@ static bool lumis_expr_param(const lumilang_scopes_t *t, const luminode_doc_t *d
 {
     if (pm && pm->st) {
         if (pm->st == 2) return false;
+        s_param_read = true;
         *out = pm->h ? lumiv_at_scope(d, pm->h, pm->s) : lumiv_none();
         return true;
     }
@@ -947,6 +954,7 @@ static bool expr_param(const ctx_t *c, uint16_t s, const char *name, unsigned le
     static uint8_t depth;
     lumiv_t pv;
     if (depth < LUMIS_EXPR_DEPTH && pm && (pm->st == 3 || pm->st == MEMO_NUMBER)) {   /* a whole number or one read before: no key, no nested read */
+        s_param_read = true;
         *v = pm->st == 3 ? number_of_int(luminode_int(c->doc, pm->h)) : parameter_memo_number(pm);
         *found = true;
         return true;
