@@ -34,7 +34,9 @@
     "dec": "{max(dm, dq) < 5 ? max(dm, dq) : clamp(ceil(1 - log10(abs(q)) - 0.00001), 1, 4)}",
     "lr": "{outer ? tl + 15 : -tl - 15}",
     "majors": 6,
-    "steps": 5
+    "steps": 5,
+    "steps_bound": 0,
+    "majors_bound": 0
   },
   "classes": {
     "major": {
@@ -89,7 +91,7 @@
                     "param": "tint"
                   }
                 },
-                "hidden": "{k >= ticks - 1 || k == 0 && part || !(k % major_every == 0 ? shown_major : shown_minor)}",
+                "hidden": "{k == 0 && part || !(k % major_every == 0 ? shown_major : shown_minor)}",
                 "points": [
                   [
                     "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + jo) * cos((wrap(from, 360) + k * st))) * 100 / w}",
@@ -107,6 +109,73 @@
             "type": "repeat",
             "count": {
               "param": "majors"
+            },
+            "children": [
+              {
+                "type": "label",
+                "class": {
+                  "param": "class"
+                },
+                "style": {
+                  "param": "label_style"
+                },
+                "hidden": "{!labels || 0}",
+                "text": "{fixed(min + i * major_every * (max - min) / (ticks - 1), dec)}",
+                "anchor": [
+                  50,
+                  50
+                ],
+                "at": [
+                  "{(floor(min(w, h) / 2) + abs(floor(min(w, h) / 2) + lr) * cos((wrap(from, 360) + i * major_every * st) + (floor(min(w, h) / 2) + lr < 0) * 180)) * 100 / w}",
+                  "{(floor(min(w, h) / 2) + abs(floor(min(w, h) / 2) + lr) * sin((wrap(from, 360) + i * major_every * st) + (floor(min(w, h) / 2) + lr < 0) * 180)) * 100 / h}"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": {
+              "param": "steps_bound"
+            },
+            "as": "k",
+            "children": [
+              {
+                "type": "line",
+                "class": [
+                  "{k % major_every == 0 ? 'major' : 'minor'}",
+                  {
+                    "param": "look"
+                  },
+                  {
+                    "param": "look_if"
+                  }
+                ],
+                "style": {
+                  "stroke-width": {
+                    "param": "sw"
+                  },
+                  "stroke-color": {
+                    "param": "tint"
+                  }
+                },
+                "hidden": "{k >= ticks - 1 || k == 0 && part || !(k % major_every == 0 ? shown_major : shown_minor)}",
+                "points": [
+                  [
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + jo) * cos((wrap(from, 360) + k * st))) * 100 / w}",
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + jo) * sin((wrap(from, 360) + k * st))) * 100 / h}"
+                  ],
+                  [
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + (k % major_every == 0 ? major_end : minor_end)) * cos((wrap(from, 360) + k * st))) * 100 / w}",
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + (k % major_every == 0 ? major_end : minor_end)) * sin((wrap(from, 360) + k * st))) * 100 / h}"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": {
+              "param": "majors_bound"
             },
             "children": [
               {
