@@ -418,7 +418,7 @@ static bool tree_pick_reread(ctx_t *c, uint16_t at, lumiv_t node, bool *relayout
     if (tree_route_up() || tree_pick_looks(c, patched(c, node, LUMIK_CLASS), 0) || !tree_reread(c, at, node, relayout, &painted)) return false;   /* motion: a route keeps the elements it found */
     tree_picks_read(c, &s_tree.n[at], node);
     tree_compose_patch(c, at, node);   /* compose: the shadow the classes it has now state */
-    if (TK_SHAPE_KIND(s_tree.n[at].kind)) tree_line_patch(c, at, node, true);   /* shapes: its line's classes */
+    if (TK_SHAPE_KIND(s_tree.n[at].kind)) tree_line_patch(c, at, node, true, false);   /* shapes: its line's classes */
     if (painted) tree_invalidate(&s_tree.n[at], 0);
     c->cls_valid = false;
     return true;
@@ -519,6 +519,8 @@ static bool tree_passed_over(uint16_t at, lumiv_t state)
     const tree_node_t *r = &s_tree.n[at];
     if (!s_wr_on || !r->keys || (r->keys & write_mask())) return false;
     if (r->kind == TK_SLIDER || r->kind == TK_TOGGLE || r->kind == TK_ARC) return false;
+    const line_draw_t *line = r->kind == TK_LINE && s_server_pass ? tree_line_of(at) : NULL;
+    if (line && line->trend_val) return false;   /* a trend samples every server pass (kind_read_by_server()) */
     LUMILANG_COUNT(s_keys_skipped++);
     if (s_keys_verify) return false;
     if (r->kind == TK_SHAPES) tree_group_patch(at, state);
@@ -651,7 +653,7 @@ static void tree_turns_eased(uint16_t binding)
             scope_read_in(c, s_tree.n[at].scope);
             if (P(c, node, LUMIK_ROTATE).h != binding) continue;
             repeat_scope_t frame = tree_frame_enter(c, at);
-            tree_line_patch(c, at, node, false);
+            tree_line_patch(c, at, node, false, false);
             repeat_scope_swap(c, &frame);
         }
         tree_leave(was);
