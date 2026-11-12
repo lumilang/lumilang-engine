@@ -124,10 +124,13 @@ static bool tree_placeholder_read(ctx_t *c, tree_node_t *r, lumiv_t node)
     r->bg = token_by_id(LUMIVV_DANGER);
     r->bg_opa = LV_OPA_COVER;
     r->radius = s_box.card_radius;
-    if (s_box.card_border) {
+    bool cell = r->parent != TREE_NONE && tree_grid(&s_tree.n[r->parent]);
+    uint8_t place = cell ? tree_lay(&s_tree.n[r->parent])->place : 0;   /* read ahead of the blocks moving */
+    if (s_box.card_border || cell) {
         tree_lay_t *lay = tree_lay_make(r);
         if (!lay) return false;
         lay->border = s_box.card_border;
+        if (cell) lay->cell = (uint8_t) (1 | (place & 3) << 4 | (place >> 2) << 6);   /* DEC-265 1: its own cell, the card that states its size placed in it (SPEC section 3, Grid) */
     }
     if (s_tree_trial) return true;
     unsigned length = 0;
@@ -266,19 +269,15 @@ static bool tree_children(ctx_t *c, uint16_t at, lumiv_t node)
 }
 
 /* The kind of the record `node` becomes under record `parent`, by its type (tree_kind()). A type no kind answers to at
- * all is build_placeholder()'s card: a spacer, *marks TREE_PLACEHOLDER; under a grid it is refused by name as an oddity
- * of the objects, whose card takes no cell there (LVGL piles every one into the first), which records do not copy. -1:
- * the records do not draw it. */
+ * all is build_placeholder()'s card: a spacer, *marks TREE_PLACEHOLDER, in a grid a cell of its own (DEC-265 1). -1: the
+ * records do not draw it. */
 /* @cost O(kinds + rows + reasons x len) per node; as tree_kind, node_kind_known and tree_reason_once */
 static int tree_add_kind(ctx_t *c, lumiv_t node, uint16_t parent, uint8_t *marks)
 {
     lumiv_t type = P(c, node, LUMIK_TYPE);
     int kind = lumiv_is_str(type) ? tree_kind(lumiv_vocab(type)) : -1;
+    (void) parent;
     if (kind >= 0 || !lumiv_is_str(type) || node_kind_known(lumiv_vocab(type))) return kind;
-    if (parent != TREE_NONE && tree_grid(&s_tree.n[parent])) {
-        tree_reason_once("oddity", "placeholder-in-grid");
-        return -1;
-    }
     *marks = TREE_PLACEHOLDER;
     return TK_SPACER;
 }
