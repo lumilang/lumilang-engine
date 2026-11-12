@@ -504,8 +504,13 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
     tree_kind_patch(c, at, node, state, !held);   /* kinds: a group's bindings, a bar's or a slider's value */
     if ((r->bound & TREE_READS_STATES) && tree_states(c, r, node)) moved = true;
     if (tree_layout_patch(c, r, node)) *relayout = true;
-    if (hidden_was != (bool) (r->flags & TF_HIDDEN)) tree_invalidate(r, tree_shape_reach(at));   /* shapes: with a line's caps or an arc's edge */
-    if (r->look) tlook_binds(c, r, now);
+    if (hidden_was == (bool) (r->flags & TF_HIDDEN)) {
+        if (r->look) tlook_binds(c, r, now);
+    } else {
+        tree_invalidate(r, tree_shape_reach(at));   /* shapes: with a line's caps or an arc's edge */
+        if (r->look) tlook_binds(c, r, now);
+        if (r->look && hidden_was) tlook_reshown(s_tree.look[r->look - 1], now);   /* looks: new to the glass again */
+    }
     if (moved) tree_invalidate(r, 0);
 }
 
