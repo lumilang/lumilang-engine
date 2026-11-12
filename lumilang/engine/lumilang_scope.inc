@@ -299,28 +299,40 @@ static int lumis_word_key(const char *name, unsigned length)
     return word && strlen(word) == length && !memcmp(word, name, length) ? id : LUMIK_UNKNOWN;
 }
 
-/* lumiv_get_name()'s member `name` of node `obj` (0 when none), each key read in place: a word by its id (`id`,
- * lumis_word_key(); luminode_get()), else the members the document names compared as text, their names walked along luminode's
- * table, which is sorted by node. */
-/* @cost O(members + log names) per call; members <= 33 (a dial's params), names = the document's unknown member names */
-static uint16_t lumis_member_named(const luminode_doc_t *doc, uint16_t obj, int id, const char *name, unsigned length)
+/* luminode's names of the members the document names itself, from the first past node `obj` (its members' follow it). */
+/* @cost O(log names) per call; names = the document's unknown member names, sorted by node; bounded: binary search */
+static const luminode_unknown_t *lumis_names_after(const luminode_doc_t *doc, uint16_t obj)
 {
-    if (!obj) return 0;
-    if (id != LUMIK_UNKNOWN) return luminode_get(doc, obj, id);
-    if ((luminode_meta(doc, obj) & LUMINODE_TYPE_MASK) != LUMIN_OBJECT || luminode_at(doc, obj)->pl <= 1u) return 0;
     unsigned low = 0, high = doc->n_unknown;
-    while (low < high) {   /* the first name past `obj`: its members' come after it */
+    while (low < high) {
         unsigned middle = (low + high) / 2u;
         if (doc->unknown[middle].node <= obj) low = middle + 1u;
         else high = middle;
     }
-    const luminode_unknown_t *named = doc->unknown + low, *end = doc->unknown + doc->n_unknown;
+    return doc->unknown + low;
+}
+
+/* Whether member `k` has the name `name` among luminode's names, `*named` walked forward to it. */
+/* @cost O(names) per call; bounded: `*named` only moves forward, once over an object's names */
+static bool lumis_named_is(const luminode_doc_t *doc, uint16_t k, const luminode_unknown_t **named, const char *name,
+                        unsigned length)
+{
+    const luminode_unknown_t *end = doc->unknown + doc->n_unknown;
+    while (*named < end && (*named)->node < k) (*named)++;
+    return *named < end && (*named)->node == k && (*named)->len == length
+        && !memcmp(luminode_pool_at(doc, (*named)->off), name, length);
+}
+
+/* lumiv_get_name()'s member `name` of node `obj` (0 when none), each key read in place: a word by its id (`id`,
+ * lumis_word_key(); luminode_get()), else the members the document names compared as text along luminode's names. */
+/* @cost O(members + names) per call; members <= 33 (a dial's params); bounded: the names are walked forward once */
+static uint16_t lumis_member_named(const luminode_doc_t *doc, uint16_t obj, int id, const char *name, unsigned length)
+{
+    if (id != LUMIK_UNKNOWN) return luminode_get(doc, obj, id);
+    if ((luminode_meta(doc, obj) & LUMINODE_TYPE_MASK) != LUMIN_OBJECT || luminode_at(doc, obj)->pl <= 1u) return 0;
+    const luminode_unknown_t *named = lumis_names_after(doc, obj);
     for (uint16_t k = (uint16_t) (obj + 1u);; k = luminode_end(doc, k)) {   /* an object's first member is the next node */
-        if (luminode_key(doc, k) == LUMIK_UNKNOWN) {
-            while (named < end && named->node < k) named++;
-            if (named < end && named->node == k && named->len == length && !memcmp(luminode_pool_at(doc, named->off), name, length))
-                return k;
-        }
+        if (luminode_key(doc, k) == LUMIK_UNKNOWN && lumis_named_is(doc, k, &named, name, length)) return k;
         if (luminode_meta(doc, k) & LUMINODE_F_LAST) return 0;
     }
 }
@@ -350,10 +362,9 @@ static bool lumis_find_is(const lumis_find_t *find, const char *name, unsigned l
 }
 
 /* lumis_member_scan() through the finds: an instance's params are read by every expression of every repeat instance, so
- * the scan over them runs once per instance and name (by its pointer: a pooled text or a program's key) while a build
- * or frames read, not once per read; an unrolled copy reads its instance's. A name may sit in two places picked by its
- * length and end letters, so the probes follow the document and not the heap; a new one takes an empty place, else the
- * one asked less lately (`used`), so two names whose first places meet keep both. @req UI-58 */
+ * the scan runs once per instance and name (by its pointer: a pooled text or a program's key) while a build or frames
+ * read, not once per read. A name sits in one of two places picked by its length and end letters, so probes follow the
+ * document and not the heap; a new one takes an empty place, else the one asked less lately (`used`). @req UI-58 */
 /* @cost O(params) per miss, once per instance and name; params <= 33 (a dial); a hit O(1) */
 static lumiv_t lumis_member(const luminode_doc_t *doc, const lumilang_scopes_t *table, uint16_t at,
                       const char *name, unsigned length, uint16_t *in, bool *bare, bool *declared)
