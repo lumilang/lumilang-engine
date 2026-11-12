@@ -92,7 +92,9 @@ static const char *tree_node_id(ctx_t *context, const tree_node_t *record, char 
 {
     scope_read_in(context, record->scope);
     const char *given = node_id_of(context, lumiv_at_scope(context->doc, record->node, record->scope));
-    strlcpy(out, given ? given : "", capacity);
+    const char *part = tree_scrim(record) ? ".scrim" : tree_sheet(record) ? ".sheet" : NULL;   /* layers: named after their layer, as a report and a test's finger name them */
+    strlcpy(out, given ? given : "", part ? LV_MIN(capacity, LUMILANG_LAYER_ID_KEEP + 1u) : capacity);
+    if (part) strlcat(out, part, capacity);
     return out;
 }
 
@@ -140,6 +142,29 @@ static void tree_fire(ctx_t *context, const tree_node_t *record, int verb)
     }
     repeat_scope_swap(context, &frame);
     if (verb != LUMIK_CHANGE) tlook_trigger(record, verb == LUMIK_TAP ? LC_TAP : LC_HOLD);   /* looks: the one-shots of that trigger play */
+}
+
+/* layers: the verb a tap on a layer's scrim reports: its `on.dismiss`'s where its `dismiss` is `tap-outside`; NULL where
+ * the layer has another way out, or states no verb. *asked: its `dismiss` is `tap-outside`. */
+/* @cost O(keys + bytes) per call; as action_verb */
+static const char *tree_scrim_verb(ctx_t *context, lumiv_t layer, bool *asked)
+{
+    lumiv_t dismiss = lumiv_get(layer, LUMIK_DISMISS);
+    *asked = lumiv_is_str(dismiss) && lumiv_vocab(dismiss) == LUMIVV_TAP_OUTSIDE;
+    return *asked ? action_verb(context, NULL, lumiv_get(lumiv_get(layer, LUMIK_ON), LUMIK_DISMISS)) : NULL;
+}
+
+/* layers: a tap on a layer's scrim, or Back while it is the topmost (UI-111): the layer's `on.dismiss` verb reported from
+ * "<id>.scrim". Nothing is written here: the state hides the layer (SPEC.md section 11: a tap on the scrim emits
+ * `on.dismiss`). False: the layer has another way out and the scrim only takes the press. */
+/* @cost O(keys + bytes + depth x sheets) per call; as action_verb and lumiev_report */
+static bool tree_scrim_tap(ctx_t *context, const tree_node_t *scrim)
+{
+    bool asked;
+    const char *verb = tree_scrim_verb(context, lumiv_at_scope(s_doc_owned, scrim->node, scrim->scope), &asked);
+    char id[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
+    if (verb) lumiev_report(NULL, verb, tree_node_id(context, scrim, id, sizeof id), NULL);
+    return verb != NULL;
 }
 
 #endif
