@@ -30,21 +30,15 @@
             },
             "points": [
               [
-                0,
-                50
+                "{(floor(w / 2) + floor(floor(min(w, h) / 2) * round(2 * inner) / 100) * cos(from) - floor(floor(min(w, h) / 2) * round(2 * inner) / 100) * cos(from) % 1) * 100 / w}",
+                "{(floor(h / 2) + floor(floor(min(w, h) / 2) * round(2 * inner) / 100) * sin(from) - floor(floor(min(w, h) / 2) * round(2 * inner) / 100) * sin(from) % 1) * 100 / h}"
               ],
               [
-                100,
-                50
+                "{(floor(w / 2) + floor(floor(min(w, h) / 2) * round(2 * outer) / 100) * cos(from) - floor(floor(min(w, h) / 2) * round(2 * outer) / 100) * cos(from) % 1) * 100 / w}",
+                "{(floor(h / 2) + floor(floor(min(w, h) / 2) * round(2 * outer) / 100) * sin(from) - floor(floor(min(w, h) / 2) * round(2 * outer) / 100) * sin(from) % 1) * 100 / h}"
               ]
             ],
-            "width": "{(round(2 * outer) - round(2 * inner)) / 2 * 1%}",
-            "height": 1,
-            "at": {
-              "radius": "{(round(2 * inner) + round(2 * outer)) / 4}",
-              "angle": "{from + i * st}"
-            },
-            "rotate": "{from + i * st}"
+            "rotate": "{i * st}"
           }
         ]
       }

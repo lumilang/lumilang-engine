@@ -90,21 +90,15 @@
                 "hidden": "{i % major_every == 0 || i == ticks - 1 || i == 0 && part || !shown_minor}",
                 "points": [
                   [
-                    0,
-                    50
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + jo) * cos(wrap(from, 360))) * 100 / w}",
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + jo) * sin(wrap(from, 360))) * 100 / h}"
                   ],
                   [
-                    100,
-                    50
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + minor_end) * cos(wrap(from, 360))) * 100 / w}",
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + minor_end) * sin(wrap(from, 360))) * 100 / h}"
                   ]
                 ],
-                "width": "{abs(minor_end - jo)}",
-                "height": 1,
-                "at": {
-                  "radius": "{(floor(min(w, h) / 2) + (minor_end + jo) / 2) * 50 / floor(min(w, h) / 2)}",
-                  "angle": "{wrap(from, 360) + i * st}"
-                },
-                "rotate": "{wrap(from, 360) + i * st}"
+                "rotate": "{i * st}"
               }
             ]
           },
@@ -136,21 +130,15 @@
                 "hidden": "{i * major_every == ticks - 1 || i == 0 && part || !shown_major}",
                 "points": [
                   [
-                    0,
-                    50
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + jo) * cos(wrap(from, 360))) * 100 / w}",
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + jo) * sin(wrap(from, 360))) * 100 / h}"
                   ],
                   [
-                    100,
-                    50
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + major_end) * cos(wrap(from, 360))) * 100 / w}",
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + major_end) * sin(wrap(from, 360))) * 100 / h}"
                   ]
                 ],
-                "width": "{abs(major_end - jo)}",
-                "height": 1,
-                "at": {
-                  "radius": "{(floor(min(w, h) / 2) + (major_end + jo) / 2) * 50 / floor(min(w, h) / 2)}",
-                  "angle": "{wrap(from, 360) + i * major_every * st}"
-                },
-                "rotate": "{wrap(from, 360) + i * major_every * st}"
+                "rotate": "{i * major_every * st}"
               }
             ]
           },
