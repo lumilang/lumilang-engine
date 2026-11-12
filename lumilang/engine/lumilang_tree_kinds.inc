@@ -44,6 +44,16 @@ typedef struct {
 
 #define s_tree_kinds (s_tree.kinds)   /* the entered tree's */
 
+/* What a hosted group that is a 3D scene asks of lumilang_scene3d.inc, which comes after every part; lumilang.c fills the
+ * table. Each answers false (NULL) for a group or a line that is no scene's. @req CI-31 */
+typedef struct {
+    bool (*draw)(shapes_t *group, lv_layer_t *layer);         /* scene_record_draw() */
+    bool (*patch)(shapes_t *group, lumiv_t state);               /* scene_record_patch() */
+    bool (*free)(shapes_t *group);                            /* scene_record_free() */
+    const shapes_t *(*flow_group)(const line_draw_t *line);   /* scene_flow_group(): the scene a flow line is drawn in */
+} tree_scene_hooks_t;
+static const tree_scene_hooks_t s_tree_scene;
+
 /* The entry for `record` in a list of `count` side blocks kept in record order, each `stride` bytes and beginning
  * with its record's index; -1 for none. The hosted groups and lines, the readings and the repeat frames share it. */
 /* @cost O(count) per call; count <= TREE_MAX; bounded: a binary search, log count steps */
@@ -200,15 +210,20 @@ static lv_color_t tree_group_color(const shapes_t *group)
 }
 
 /* Record `at`'s group, built by shapes_make() with no object, so with no event and no patch entry of its own: the tree
- * draws, patches, moves and frees it. False: a camera scene, which this file does not host, or no room to keep the
- * group; the document is then drawn by objects. */
-/* @cost O(shapes x (pts x count x instr + ptx x len) + binds x (texts + instr)) per build; as shapes_make */
+ * draws, patches, moves and frees it; a group with a `camera` built by lumilang_scene3d.inc with no object, its host group
+ * kept here, which reads the state as its patch entry does. False: no room to keep the group. */
+/* @cost O(shapes x (pts x count x instr + ptx x len) + binds x (texts + instr)) per build; as shapes_make, a scene as s3_build */
 static bool tree_group_build(ctx_t *c, uint16_t at, lumiv_t node)
 {
-    if (lumiv_ok(lumiv_get_out(node, LUMIK_CAMERA))) return false;
     if (s_tree_trial) return true;   /* a trial hosts nothing: the group refuses no document past here */
     bool dynamic = false;
     s_tree_kinds.building = (uint16_t) (at + 1u);
+    if (lumiv_ok(lumiv_get_out(node, LUMIK_CAMERA))) {   /* past a cap, logged there: the record is its box, as the object is */
+        s3_build(c, NULL, node);
+        s_tree_kinds.building = 0;
+        s_tree.n[at].flags |= TF_DYN;
+        return true;
+    }
     shapes_t *group = shapes_make(c, NULL, node, &dynamic);
     s_tree_kinds.building = 0;
     if (!group) return true;   /* past a limit or out of memory, logged there: the record is its box, as the object is */
@@ -235,8 +250,10 @@ static void tree_draw_group(lv_layer_t *layer, uint16_t at, lv_color32_t recolor
     layer->recolor = recolor;
     layer->opa = opa;
     s_tree_kinds.drawing = true;
-    shapes_layout(group);
-    shapes_draw(group, layer);
+    if (!s_tree_scene.draw(group, layer)) {   /* a scene draws itself */
+        shapes_layout(group);
+        shapes_draw(group, layer);
+    }
     s_tree_kinds.drawing = false;
     layer->recolor = recolor_was;
     layer->opa = opa_was;
@@ -247,7 +264,7 @@ static void tree_draw_group(lv_layer_t *layer, uint16_t at, lv_color32_t recolor
 static void tree_group_patch(uint16_t at, lumiv_t state)
 {
     shapes_t *group = tree_group_of(at);
-    if (group) group_patch(group, state, NULL);
+    if (group && !s_tree_scene.patch(group, state)) group_patch(group, state, NULL);
 }
 
 /* A reading moved: its record repaints, a slider's with the reach of its knob. */
@@ -398,12 +415,20 @@ static void tree_toggle_sizes(ctx_t *c, tree_node_t *r, lumiv_t node)
     if (!lumiv_ok(P(c, node, LUMIK_HEIGHT))) r->h_spec = (int16_t) LUMILANG_PX(28);
 }
 
+/* controls: a field's sides where none is stated: 40 by 9 mm (size_default()). */
+static void tree_field_sizes(tree_node_t *r)
+{
+    if (r->w_spec == TS_HUG) r->w_spec = (int16_t) mm_milli_px(40000);
+    if (r->h_spec == TS_HUG) r->h_spec = (int16_t) mm_milli_px(9000);
+}
+
 static void tree_kind_sizes(ctx_t *c, tree_node_t *r, lumiv_t node, int pkind)
 {
     if (r->kind == TK_SHAPES && pkind == TK_COL) r->w_spec = tree_size_spec(P(c, node, LUMIK_WIDTH), TS_FILL);
     if (r->kind == TK_SHAPES && pkind == TK_ROW) r->h_spec = tree_size_spec(P(c, node, LUMIK_HEIGHT), TS_FILL);
     if (r->kind == TK_BAR && r->h_spec == TS_HUG) r->h_spec = (int16_t) LUMILANG_PX(14);
     if (r->kind == TK_TOGGLE) tree_toggle_sizes(c, r, node);   /* controls */
+    if (r->kind == TK_INPUT) tree_field_sizes(r);   /* controls */
     if (TK_SHAPE_KIND(r->kind) && !lumiv_ok(P(c, node, LUMIK_WIDTH))) r->w_spec = (int16_t) LUMILANG_PX(24);   /* shapes: kind_size_default()'s side */
     if (TK_SHAPE_KIND(r->kind) && !lumiv_ok(P(c, node, LUMIK_HEIGHT))) r->h_spec = (int16_t) LUMILANG_PX(24);
 }
@@ -774,11 +799,19 @@ static void tree_kind_patch(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state, 
     if ((r->kind == TK_BAR || r->kind == TK_SLIDER) && tree_reading_read(c, r, node)) tree_reading_moved(r);
 }
 
+/* A hosted group freed: a 3D scene with its own block (lumilang_scene3d.inc), any other by shapes_free(). */
+/* @cost O(scenes + dyn x ptx) per free; as scene_record_free and shapes_free */
+static void tree_group_free(shapes_t *group)
+{
+    if (!s_tree_scene.free(group)) shapes_free(group);
+}
+
 /* @cost O(hosts x (dyn x ptx + anims)) per free; as shapes_free, line_draw_free and lv_anim_delete; anims = the animations running */
 static void tree_kinds_free(void)
 {
     for (uint16_t i = 0; i < s_tree_kinds.count; i++) {
-        if (s_tree_kinds.host[i].kind == TK_SHAPES) shapes_free(s_tree_kinds.host[i].group);
+        if (s_tree_kinds.host[i].kind == TK_SHAPES) tree_group_free(s_tree_kinds.host[i].group);
+        else if (s_tree_kinds.host[i].kind == TK_INPUT) input_record_gone(s_tree_kinds.host[i].hosted);   /* controls: a field's typing may carry over */
         else if (s_tree_kinds.host[i].kind == TK_ARC || s_tree_kinds.host[i].kind == TK_TOGGLE) {   /* an arc's sweep, a toggle's slide and ease stop with it */
             lv_anim_delete(s_tree_kinds.host[i].hosted, NULL);
             free(s_tree_kinds.host[i].hosted);
