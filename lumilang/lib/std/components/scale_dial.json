@@ -67,11 +67,12 @@
             "count": {
               "param": "ticks"
             },
+            "as": "k",
             "children": [
               {
                 "type": "line",
                 "class": [
-                  "minor",
+                  "{k % major_every == 0 ? 'major' : 'minor'}",
                   {
                     "param": "look"
                   },
@@ -87,58 +88,17 @@
                     "param": "tint"
                   }
                 },
-                "hidden": "{i % major_every == 0 || i == ticks - 1 || i == 0 && part || !shown_minor}",
+                "hidden": "{k == ticks - 1 || k == 0 && part || !(k % major_every == 0 ? shown_major : shown_minor)}",
                 "points": [
                   [
-                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + jo) * cos(wrap(from, 360))) * 100 / w}",
-                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + jo) * sin(wrap(from, 360))) * 100 / h}"
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + jo) * cos((wrap(from, 360) + k * st))) * 100 / w}",
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + jo) * sin((wrap(from, 360) + k * st))) * 100 / h}"
                   ],
                   [
-                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + minor_end) * cos(wrap(from, 360))) * 100 / w}",
-                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + minor_end) * sin(wrap(from, 360))) * 100 / h}"
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + (k % major_every == 0 ? major_end : minor_end)) * cos((wrap(from, 360) + k * st))) * 100 / w}",
+                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + (k % major_every == 0 ? major_end : minor_end)) * sin((wrap(from, 360) + k * st))) * 100 / h}"
                   ]
-                ],
-                "rotate": "{i * st}"
-              }
-            ]
-          },
-          {
-            "type": "repeat",
-            "count": {
-              "param": "majors"
-            },
-            "children": [
-              {
-                "type": "line",
-                "class": [
-                  "major",
-                  {
-                    "param": "look"
-                  },
-                  {
-                    "param": "look_if"
-                  }
-                ],
-                "style": {
-                  "stroke-width": {
-                    "param": "sw"
-                  },
-                  "stroke-color": {
-                    "param": "tint"
-                  }
-                },
-                "hidden": "{i * major_every == ticks - 1 || i == 0 && part || !shown_major}",
-                "points": [
-                  [
-                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + jo) * cos(wrap(from, 360))) * 100 / w}",
-                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + jo) * sin(wrap(from, 360))) * 100 / h}"
-                  ],
-                  [
-                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + major_end) * cos(wrap(from, 360))) * 100 / w}",
-                    "{((floor(min(w, h) / 2) - 0.5) + (floor(min(w, h) / 2) + major_end) * sin(wrap(from, 360))) * 100 / h}"
-                  ]
-                ],
-                "rotate": "{i * major_every * st}"
+                ]
               }
             ]
           },
@@ -307,7 +267,8 @@
       "max": 60,
       "ticks": 61,
       "major_every": 5,
-      "labels": 0
+      "labels": 0,
+      "majors": 0
     }
   }
 }
