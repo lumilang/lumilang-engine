@@ -149,19 +149,27 @@ static int32_t tree_bands(const lv_display_t *d, const lv_area_t *area)
     return rows < 1 ? 1 : (lv_area_get_height(area) + rows - 1) / rows;
 }
 
+/* Whether `extra` pixels, none negative, cost less than `bands` bands at `slack` px a band: extra < slack x bands, as the
+ * quotient against the slack, so in 32 bits with no product to overflow (FMT-30); no band saved pays for nothing. */
+static bool tree_inv_worth(int32_t extra, uint32_t slack, int32_t bands)
+{
+    return bands > 0 && (uint32_t) extra / (uint32_t) bands < slack;
+}
+
 /* Whether `from` joins into `into`: their union is smaller than both, or, with a slack, the pixels it adds cost less
- * than the bands it saves; joined, `into` is the union and its bands are counted again. */
-static bool tree_inv_pair(const lv_display_t *d, int64_t slack, int32_t bands[TREE_INV_MAX], uint16_t into, uint16_t from)
+ * than the bands it saves; joined, `into` is the union and its bands are counted again. The areas lie on the screen
+ * (tree_inv_add), whose pixels are far under 2^30: the sizes' difference is exact in 32 bits. */
+static bool tree_inv_pair(const lv_display_t *d, uint32_t slack, int32_t bands[TREE_INV_MAX], uint16_t into, uint16_t from)
 {
     if (slack == 0 && !lv_area_is_on(&s_tree.inv[into], &s_tree.inv[from])) return false;
     lv_area_t u;
     lv_area_join(&u, &s_tree.inv[into], &s_tree.inv[from]);
-    int64_t extra = (int64_t) lv_area_get_size(&u) - (int64_t) lv_area_get_size(&s_tree.inv[into]) - (int64_t) lv_area_get_size(&s_tree.inv[from]);
+    int32_t extra = (int32_t) (lv_area_get_size(&u) - lv_area_get_size(&s_tree.inv[into]) - lv_area_get_size(&s_tree.inv[from]));
     bool join = extra < 0;
     int32_t joined_bands = 0;
-    if (!join && slack && extra < slack * LV_MIN(bands[into], bands[from])) {
+    if (!join && slack && tree_inv_worth(extra, slack, LV_MIN(bands[into], bands[from]))) {
         joined_bands = tree_bands(d, &u);
-        join = extra < slack * (bands[into] + bands[from] - joined_bands);
+        join = tree_inv_worth(extra, slack, bands[into] + bands[from] - joined_bands);
     }
     if (!join) return false;
     s_tree.inv[into] = u;
@@ -176,7 +184,7 @@ static bool tree_inv_pair(const lv_display_t *d, int64_t slack, int32_t bands[TR
 static void tree_inv_join(const lv_display_t *d, bool joined[TREE_INV_MAX])
 {
     extern uint32_t lv_refr_join_slack_px;
-    const int64_t slack = lv_refr_join_slack_px;
+    const uint32_t slack = lv_refr_join_slack_px;
     int32_t bands[TREE_INV_MAX];
     if (slack)
         for (uint16_t area = 0; area < s_tree.n_inv; area++) bands[area] = tree_bands(d, &s_tree.inv[area]);
