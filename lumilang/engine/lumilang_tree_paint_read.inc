@@ -253,7 +253,6 @@ static bool tree_paint_keys(ctx_t *context, tree_node_t *record, lumiv_t node)
         read.keys.flags &= (uint8_t) ~TP_HAIRLINE;
         read.opacity = lumiv_none();
     }
-    if (record->kind == TK_LINE || record->kind == TK_POLYGON) record->radius = s_box.card_radius;   /* a shape's object keeps the theme card's corners (no_card()) */
     lv_opa_t box_opacity = tree_paint_opacity(context, record, &read);
     bool moved = box_opacity != record->bg_opa;
     record->bg_opa = box_opacity;
