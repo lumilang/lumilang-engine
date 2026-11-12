@@ -128,6 +128,7 @@ enum {
     TV_UNEASED,    /* shapes: any value but one with an `ease` (an arc's eased width would jump on records) */
     TV_BOUND,      /* values: plain, or on a node a binding or a value the bound table reads again (tree_bound_miss()) */
     TV_FLOW,       /* motion: the one kind a record runs: `flow` on a line or a polygon (apply_flow()), `none` on an arc (tree_arc_lands()) */
+    TV_DECLARED,   /* motion: on a box, a row or a col an ambient kind nothing draws there (tree_cover_declared()) */
 };
 
 typedef struct { uint16_t key; uint16_t kinds; uint8_t where, form; } tree_cover_key_t;
@@ -250,6 +251,8 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_ROUTE_GAP, TCK_ALL, TC_CLASS, TV_PLAIN },   /* the gap the routed lines under the node keep (tree_route_gap()) */
     { LUMIK_MOTION, TCK(TK_ARC), TC_NODE, TV_FLOW },   /* motion: an arc's value that never sweeps */
     { LUMIK_MOTION, TCK_SHAPE, TC_NODE, TV_FLOW },   /* motion: particles along a line or a polygon's edge (lumilang_flow.inc) */
+    { LUMIK_MOTION, TCK_BOXES, TC_NODE, TV_DECLARED },
+    { LUMIK_TRANSITION_DURATION, TCK_BOXES | TCK_TEXT, TC_NODE | TC_CLASS, TV_PLAIN },   /* looks: the time a transition-property takes (tlook_transition(), as apply_transition()) */
     { LUMIK_STROKE_COLOR, TCK_SHAPE, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_STROKE_WIDTH, TCK_SHAPE, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_STROKE_COLOR, TCK_PAINTED | TCK(TK_IMAGE), TC_CLASS, TV_PLAIN },   /* a line's and a polygon's stroke: a class shared with one states nothing these kinds paint */
@@ -559,6 +562,19 @@ static bool tree_cover_nested(tree_cover_t *cover, const tree_cover_key_t *row, 
 /* motion: whether a record of `kind` runs this `motion`: `flow` on a line or a polygon, `none` (no value role) on an arc. */
 static bool tree_cover_ambient(lumiv_t motion, int kind) { return tree_motion_is(motion, kind == TK_ARC ? "none" : "flow"); }
 
+/* motion: an ambient kind on a box, a row or a col, which nothing draws there: named in the log and counted as
+ * apply_ambient() names it, at the walk as the objects' build does; `none` and `reveal` are the objects' alone. */
+/* @cost O(len) per node; as lumiv_span */
+static bool tree_cover_declared(tree_cover_t *cover, lumiv_t motion)
+{
+    unsigned length = 0;
+    lumiv_t kind = lumiv_get(motion, LUMIK_KIND);
+    const char *name = lumiv_is_obj(motion) && lumiv_is_str(kind) ? lumiv_span(kind, &length) : NULL;
+    if (!lumiv_is_obj(motion) || (name && lumiv_vocab(kind) == LUMIVV_NONE) || (name && length == 6 && !memcmp(name, "reveal", 6))) return false;
+    if (cover->count) motion_declared(cover->c, name, length, lumilang_theme_cfg()->display);
+    return true;
+}
+
 /* The forms that read the node's place in the flow: a scroll along it, a margin under a row or a col. */
 static bool tree_cover_flow(const tree_cover_t *cover, int form, lumiv_t member, int kind)
 {
@@ -582,6 +598,7 @@ static bool tree_cover_form(tree_cover_t *cover, const tree_cover_key_t *row, lu
     case TV_AT: case TV_UNEASED: return !tree_cover_eased(member);
     case TV_BIND: return tree_cover_bind(member);
     case TV_FLOW: return tree_cover_ambient(member, kind);
+    case TV_DECLARED: return tree_cover_declared(cover, member);
     default: return tree_cover_nested(cover, row, member, kind, where, what);
     }
 }
