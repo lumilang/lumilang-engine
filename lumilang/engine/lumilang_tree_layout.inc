@@ -619,6 +619,7 @@ static tree_flow_t tree_measure_kids(tree_node_t *r)
     for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next) {
         tree_node_t *q = &s_tree.n[k];
         if (!tree_shown(q)) continue;
+        if (tree_repeat_measure(k, &f)) continue;   /* repeat: a TK_REPEAT measures its template once, its instances by index */
         if (tree_routed(q)) {   /* motion: a routed line is its parent's content box */
             q->x = (int16_t) f.cx;
             q->y = (int16_t) f.cy;
@@ -978,7 +979,7 @@ static void tree_layout(uint16_t at)
     if (r->first == TREE_NONE) return;
     tree_flow_t f = tree_measure_kids(r);
     if (tree_grid(r)) tree_place_grid(r, &f);
-    else if (tree_flows_along(r, f.row)) tree_place_flow(r, &f);
+    else if (tree_flows_along(r, f.row) && !tree_repeat_place_flow(r, &f)) tree_place_flow(r, &f);   /* repeat: a flow holding a TK_REPEAT places its instances by pitch */
     else tree_place_box(r, &f);
     for (uint16_t k = r->first; k != TREE_NONE; k = s_tree.n[k].next)
         if (tree_shown(&s_tree.n[k])) tree_layout(k);

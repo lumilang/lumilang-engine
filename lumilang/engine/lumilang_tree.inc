@@ -21,7 +21,7 @@
 #define TREE_LOOK_ENTRIES 16u       /* a record's `while` entries, the schema's maxItems, plus its native looks */
 #define TREE_LOOK_SETS 32u
 #define TREE_HOLD_MS 400            /* LV_INDEV_DEF_LONG_PRESS_TIME: a hold fires at this */
-enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER, TK_SHAPES, TK_BAR, TK_LINE, TK_POLYGON, TK_ARC, TK_TOGGLE };   /* shapes: line, polygon, arc; controls: toggle */
+enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER, TK_SHAPES, TK_BAR, TK_LINE, TK_POLYGON, TK_ARC, TK_TOGGLE, TK_REPEAT };   /* shapes: line, polygon, arc; controls: toggle; repeat: a `repeat` outside a group (lane C) */
 enum { TF_SCROLL_X = 1, TF_SCROLL_Y = 2, TF_TAP = 4, TF_DYN = 8, TF_GROW = 16, TF_WRAP = 32, TF_HIDDEN = 64, TF_HOLD = 128 };
 enum { TST_PRESSED = 1, TST_DISABLED = 2, TST_CHECKED = 4, TST_OWN_COLOR = 8 };   /* a record's own states; OWN_COLOR: it states a `color` */
 enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 };   /* the keypad's focus is on it, its value is being edited, a drag has it or the record it is in (input sets these, looks read them through tree_state_set), a scroll of it is under way */
@@ -375,6 +375,9 @@ static int tree_virt_item(uint16_t at)
 #include "lumilang_tree_island_cover.inc"
 #include "lumilang_tree_paint_read.inc"
 #include "lumilang_tree_layout_read.inc"
+#define TREE_REPEAT_SEAMS
+#include "lumilang_tree_repeat.inc"    /* what the layout, paint, hit test and stops ask of a TK_REPEAT */
+#undef TREE_REPEAT_SEAMS
 #include "lumilang_tree_layout.inc"
 #include "lumilang_tree_input_zone.inc"
 #define TREE_REFRESH_AREAS
@@ -392,6 +395,7 @@ static int tree_virt_item(uint16_t at)
 #include "lumilang_tree_read.inc"
 #include "lumilang_tree_input_scroll.inc"
 #include "lumilang_tree_paint.inc"
+#include "lumilang_tree_repeat.inc"    /* a TK_REPEAT record: its template, its instances by index */
 #include "lumilang_tree_refresh.inc"    /* the band loop, the flush and the heartbeat */
 #include "lumilang_tree_values.inc"     /* a record's id, a tap's or a hold's `set` and report */
 #include "lumilang_tree_compose.inc"    /* a `cache` record's copy in the cache's store */
