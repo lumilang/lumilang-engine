@@ -226,6 +226,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_TRANSITION_PROPERTY, TCK_BOXES | TCK_TEXT, TC_NODE | TC_CLASS | TC_LOOK, TV_ANY },
     /* input */
     { LUMIK_HIT, TCK_DRAWN, TC_NODE, TV_ANY },
+    { LUMIK_ZONE, TCK_DRAWN, TC_NODE, TV_ANY },   /* input: a tappable's stated grab pad (tree_grab_read(), as apply_zone()) */
     { LUMIK_DRAG, TCK_BOXES, TC_NODE, TV_ANY },
     { LUMIK_SCROLL_SNAP, TCK_BOXES, TC_NODE | TC_CLASS, TV_PLAIN },
     /* shapes: a line's or a polygon's points and paints; a paint key on the node itself is read by neither path */

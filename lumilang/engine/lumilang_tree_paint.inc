@@ -97,7 +97,7 @@ static void tree_draw_reading(lv_layer_t *layer, const tree_node_t *r, const lv_
     paint.bg_color = tree_recolored(r->bg_opa > LV_OPA_MIN ? r->bg : token_by_id(LUMIVV_SURFACE_3), rc);
     paint.bg_opa = tlook_fade(r, paint.bg_opa);
     paint.radius = track_radius;
-    if (r->kind == TK_SLIDER && (r->state & TST_EDITED)) {   /* controls: the outline that shows a key editing it (native_look_made()'s `edited`) */
+    if (r->kind == TK_SLIDER && (r->state & TST_EDITED) && !tree_focus_ringed((uint16_t) (r - s_tree.n))) {   /* controls: the outline that shows a key editing it where no ring does (native_look_made()'s `edited`, which the ring's style outranks) */
         paint.outline_color = tree_recolored(lv_palette_main(LV_PALETTE_RED), rc);
         paint.outline_width = LUMILANG_PX(lv_dpx(3));
         paint.outline_opa = tlook_fade(r, LV_OPA_50);
