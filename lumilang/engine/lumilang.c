@@ -171,6 +171,8 @@ static const tree_looks_hooks_t s_tree_looks = {
     .refr_whole_screen = tree_refr_whole_screen,
 #endif
 };
+static const keyboard_hooks_t s_keyboard_hooks = { .edited = tree_field_edited, .repaint = tree_field_repaint, .submitted = tree_field_submitted };
+static const tree_field_hooks_t s_tree_field = { .focus = focus_move };
 static const drag_hooks_t s_drag_hooks = {
     .hosts = tree_drag_hosts, .on_tap = tree_drag_on_tap, .bind_kind = tree_drag_bind_kind, .ring = tree_drag_ring, .state = tree_drag_state,
     .area = tree_drag_area, .shift = tree_drag_shift, .point_at = tree_drag_point_at,
@@ -2822,6 +2824,11 @@ void lumilang_reach_hook(bool (*reached)(const char *id, unsigned len), void (*a
 
 /* Last: it drives the patch pass defined above; an earlier part reaches it through lumilang_internal.h. */
 #include "lumilang_scene3d.inc"
+#if LUMILANG_RECORDS
+/* What the tree parts ask of a 3D scene a record hosts (@req CI-31). */
+static const tree_scene_hooks_t s_tree_scene = { .draw = scene_record_draw, .patch = scene_record_patch, .free = scene_record_free,
+                                                 .flow_group = scene_flow_group };
+#endif
 
 /* @cost O(fp x names + groups x shapes x ptx x instr) per host feed; as fast_patch */
 int lumilang_values_apply(void)
