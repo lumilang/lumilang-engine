@@ -297,6 +297,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_GRADIENT_VIA, TCK_KIND_PAINT, TC_CLASS, TV_KIND_PAINT },
     { LUMIK_FILL_COLOR, TCK(TK_IMAGE), TC_CLASS, TV_KIND_PAINT },   /* a line's and a polygon's is their own row's */
     { LUMIK_COLOR, TCK_KIND_PAINT, TC_CLASS, TV_PLAIN },   /* a text colour neither kind has a text for */
+    { LUMIK_POC_TREND, TCK(TK_LINE), TC_NODE, TV_ANY },   /* motion: a line's samples, kept by its line as build_line_trend() keeps them */
 };
 
 /* The top-level keys a document may carry and still be drawn from records whole; a `_` key and an unknown one are no
@@ -356,7 +357,7 @@ static bool tree_cover_plain(lumiv_t value) { return tree_cover_value(value) && 
 /* A `when` entry's value: of a row whose form is a plain one, and plain itself. */
 static bool tree_cover_fixed(const tree_cover_key_t *row, lumiv_t value)
 {
-    if (row->form != TV_PLAIN && row->form != TV_VALUE && row->form != TV_BOUND) return false;
+    if (row->form != TV_PLAIN && row->form != TV_VALUE && row->form != TV_BOUND && row->form != TV_UNEASED) return false;
     return tree_cover_plain(value);
 }
 
