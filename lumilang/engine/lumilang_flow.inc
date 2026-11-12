@@ -193,7 +193,7 @@ static void line_flow_point(const line_draw_t *ld, double t, lv_point_precise_t 
 /* @cost O(pts) per frame; pts <= n_alloc */
 static bool line_flow_geometry(const line_draw_t *line, const flow_kept_t **path, int32_t *radius, uint8_t *count)
 {
-    if (!line->flow_active || line->paired || line->x->flow_loop_ms == 0 || line->n < 2 || !line->x->flow_kept)
+    if (!line->flow_active || line->x->flow_loop_ms == 0 || line->n < 2 || !line->x->flow_kept)
         return false;
     *path = flow_path_measure(line);
     double length = flow_path_length(*path);
