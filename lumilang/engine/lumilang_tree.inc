@@ -2,7 +2,7 @@
 /* The records-only build (LUMILANG_RECORDS): a document drawn from LumiLang's own node records, with no lv_obj per node; the
  * one object is the screen. Layout, paint, hit test, scroll, taps, holds, a bound
  * slider, looks on LumiLang's own clock and, under LUMILANG_TREE_REFR, the dirty areas, bands and flushes are this part's.
- * Kinds: row, col, box, spacer, label, button, image, slider, shapes, bar, line, polygon, arc, toggle.
+ * Kinds: row, col, box, spacer, label, button, image, slider, shapes, bar, line, polygon, arc, toggle, input.
  * This file: the switches, constants, record, tree state and the sections in order (owners: research/lv-obj-poc/r3/README.md). */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
@@ -21,7 +21,7 @@
 #define TREE_LOOK_ENTRIES 16u       /* a record's `while` entries, the schema's maxItems, plus its native looks */
 #define TREE_LOOK_SETS 32u
 #define TREE_HOLD_MS 400            /* LV_INDEV_DEF_LONG_PRESS_TIME: a hold fires at this */
-enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER, TK_SHAPES, TK_BAR, TK_LINE, TK_POLYGON, TK_ARC, TK_TOGGLE };   /* shapes: line, polygon, arc; controls: toggle */
+enum { TK_BOX, TK_ROW, TK_COL, TK_SPACER, TK_LABEL, TK_BUTTON, TK_IMAGE, TK_SLIDER, TK_SHAPES, TK_BAR, TK_LINE, TK_POLYGON, TK_ARC, TK_TOGGLE, TK_INPUT };   /* shapes: line, polygon, arc; controls: toggle, input */
 enum { TF_SCROLL_X = 1, TF_SCROLL_Y = 2, TF_TAP = 4, TF_DYN = 8, TF_GROW = 16, TF_WRAP = 32, TF_HIDDEN = 64, TF_HOLD = 128 };
 enum { TST_PRESSED = 1, TST_DISABLED = 2, TST_CHECKED = 4, TST_OWN_COLOR = 8 };   /* a record's own states; OWN_COLOR: it states a `color` */
 enum { TST_FOCUSED = 16, TST_EDITED = 32, TST_DRAGGING = 64, TST_SCROLLED = 128 };   /* the keypad's focus is on it, its value is being edited, a drag has it or the record it is in (input sets these, looks read them through tree_state_set), a scroll of it is under way */
@@ -385,6 +385,7 @@ static int tree_virt_item(uint16_t at)
 #include "lumilang_tree_looks.inc"
 #include "lumilang_tree_shapes.inc"
 #include "lumilang_tree_toggle.inc"     /* a toggle record: its draw, its turn, its slide and ease */
+#include "lumilang_tree_field.inc"      /* a text field record and the keyboard over the tree */
 #include "lumilang_tree_input_value.inc"   /* a slider record with a `value`, an arc record with a change, under a finger */
 #include "lumilang_tree_input_drag.inc"
 #include "lumilang_tree_read.inc"

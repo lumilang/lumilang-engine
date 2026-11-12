@@ -31,12 +31,13 @@ static const char *tree_dump_shown(const tree_node_t *r)
 
 /* The text a dump gives a record, as it gives an object: its own, a slider's value, else its first label's that shows
  * (the objects build no label hidden at the build), as that label draws it. */
-/* @cost O(children) per record; children = the record's own */
+/* @cost O(children) per record; children = the record's own; bounded: a field's shown text, options x chars <= LUMILANG_CHOICES_MAX x LUMILANG_INPUT_CHARS */
 static const char *tree_dump_text(ctx_t *c, const tree_node_t *r, lumiv_t node, char *number, size_t room)
 {
     (void) c;
     (void) node;
     if (r->text && r->kind == TK_LABEL) return tree_dump_shown(r);   /* layout: as drawn */
+    if (r->kind == TK_INPUT) return tree_field_shown((uint16_t) (r - s_tree.n));   /* controls: what a field shows */
     if (r->text) return r->text;
     const tree_reading_t *reading = r->kind == TK_SLIDER ? tree_reading_of((uint16_t) (r - s_tree.n)) : NULL;
     if (reading) {   /* the whole number lumilang_node_value() gives an object's slider */

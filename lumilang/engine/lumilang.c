@@ -172,6 +172,8 @@ static const tree_looks_hooks_t s_tree_looks = {
     .refr_whole_screen = tree_refr_whole_screen,
 #endif
 };
+static const keyboard_hooks_t s_keyboard_hooks = { .edited = tree_field_edited, .repaint = tree_field_repaint, .submitted = tree_field_submitted };
+static const tree_field_hooks_t s_tree_field = { .focus = focus_move };
 static const drag_hooks_t s_drag_hooks = {
     .hosts = tree_drag_hosts, .on_tap = tree_drag_on_tap, .bind_kind = tree_drag_bind_kind, .ring = tree_drag_ring, .state = tree_drag_state,
     .area = tree_drag_area, .shift = tree_drag_shift, .point_at = tree_drag_point_at,

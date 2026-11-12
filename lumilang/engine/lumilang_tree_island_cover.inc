@@ -84,9 +84,10 @@ static const struct { uint16_t type; const char *name, *dumped; } TREE_KIND[] = 
     [TK_SHAPES] = { LUMIVV_SHAPES, "shapes", "obj" }, [TK_BAR] = { LUMIVV_BAR, "bar", "bar" },
     [TK_LINE] = { LUMIVV_LINE, "line", "obj" },       [TK_POLYGON] = { LUMIVV_POLYGON, "polygon", "obj" },   /* shapes */
     [TK_ARC] = { LUMIVV_ARC, "arc", "arc" },          [TK_TOGGLE] = { LUMIVV_TOGGLE, "toggle", "toggle" },
+    [TK_INPUT] = { LUMIVV_INPUT, "input", "input" },   /* controls */
 };
 
-/* @cost O(kinds) per node; kinds <= 14 */
+/* @cost O(kinds) per node; kinds <= 15 */
 static int tree_kind(int type)
 {
     for (size_t kind = 0; kind < sizeof TREE_KIND / sizeof TREE_KIND[0]; kind++)
@@ -98,7 +99,7 @@ enum { TC_NODE = 1, TC_CLASS = 2, TC_LOOK = 4 };   /* where a key is covered: on
 #define TCK(kind) (1u << (kind))
 #define TCK_DRAWN 0xFFu   /* round 2's kinds: box, row, col, spacer, label, button, image, slider */
 #define TCK_SHAPE (TCK(TK_LINE) | TCK(TK_POLYGON))   /* shapes: a line or a polygon the layout places */
-#define TCK_ALL (TCK_DRAWN | TCK(TK_SHAPES) | TCK(TK_BAR) | TCK_SHAPE | TCK(TK_ARC) | TCK(TK_TOGGLE))
+#define TCK_ALL (TCK_DRAWN | TCK(TK_SHAPES) | TCK(TK_BAR) | TCK_SHAPE | TCK(TK_ARC) | TCK(TK_TOGGLE) | TCK(TK_INPUT))
 #define TCK_VALUED (TCK(TK_BAR) | TCK(TK_SLIDER))
 #define TCK_FLOW (TCK(TK_ROW) | TCK(TK_COL))
 #define TCK_BOXES (TCK_FLOW | TCK(TK_BOX))
@@ -164,7 +165,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_TINT, TCK_ALL & ~TCK(TK_IMAGE), TC_CLASS, TV_PLAIN },   /* colours a picture alone (apply_paint_in()): nothing to read on another kind */
     /* values: end */
     { LUMIK_BIND, TCK(TK_SLIDER) | TCK(TK_ARC), TC_NODE, TV_BIND },   /* an arc's: the angle over its ring (tree_drag_ring()) */
-    { LUMIK_ON, TCK_DRAWN | TCK(TK_TOGGLE) | TCK(TK_ARC), TC_NODE, TV_ON },   /* controls: a toggle's and an arc's is its `change` (tree_cover_on()) */
+    { LUMIK_ON, TCK_DRAWN | TCK(TK_TOGGLE) | TCK(TK_ARC) | TCK(TK_INPUT), TC_NODE, TV_ON },   /* controls: a toggle's and an arc's is its `change`, a field's its `submit` (tree_cover_on()) */
     { LUMIK_WHILE, TCK_DRAWN | TCK(TK_ARC), TC_NODE | TC_CLASS, TV_WHILE },   /* an arc's looks move its box's paint and its opacity */
     { LUMIK_DISABLED, TCK_DRAWN | TCK(TK_TOGGLE) | TCK(TK_ARC), TC_NODE, TV_ANY },   /* controls: a disabled arc takes no press and no key */
     { LUMIK_CHECKED, TCK_DRAWN, TC_NODE, TV_ANY },
@@ -176,10 +177,19 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_BACKGROUND_OPACITY, TCK_FILLED | TCK(TK_ARC), TC_NODE | TC_CLASS | TC_LOOK, TV_PLAIN },   /* paint: read as the class rows; an arc's box behind its ring */
     /* kinds: a bar's value, a bar's and a slider's fill */
     { LUMIK_VALUE, TCK_VALUED | TCK(TK_ARC), TC_NODE, TV_ANY },   /* shapes: an arc's too; controls: a slider's, which a finger on its knob moves (lumilang_tree_input_value.inc) */
-    { LUMIK_MIN, TCK(TK_SLIDER) | TCK(TK_ARC), TC_NODE, TV_ANY },   /* controls: on the node neither path reads them: the range is its value's */
-    { LUMIK_MAX, TCK(TK_SLIDER) | TCK(TK_ARC), TC_NODE, TV_ANY },
+    { LUMIK_MIN, TCK(TK_SLIDER) | TCK(TK_ARC) | TCK(TK_INPUT), TC_NODE, TV_ANY },   /* controls: on the node neither path reads them: the range is its value's; a number field's range */
+    { LUMIK_MAX, TCK(TK_SLIDER) | TCK(TK_ARC) | TCK(TK_INPUT), TC_NODE, TV_ANY },
     { LUMIK_STEP, TCK(TK_SLIDER) | TCK(TK_ARC), TC_NODE, TV_ANY },
     { LUMIK_VALUE, TCK(TK_TOGGLE), TC_NODE, TV_AT },   /* controls: on or off; an `ease` on it is a slot the object path alone tracks */
+    /* controls: a text field, read by lumilang_input.inc's own readers (input_read()) */
+    { LUMIK_VALUE, TCK(TK_INPUT), TC_NODE, TV_ANY },
+    { LUMIK_KIND, TCK(TK_INPUT), TC_NODE, TV_PLAIN },
+    { LUMIK_PLACEHOLDER, TCK(TK_INPUT), TC_NODE, TV_PLAIN },
+    { LUMIK_MAX_LENGTH, TCK(TK_INPUT), TC_NODE, TV_PLAIN },
+    { LUMIK_MIN_LENGTH, TCK(TK_INPUT), TC_NODE, TV_PLAIN },
+    { LUMIK_PATTERN, TCK(TK_INPUT), TC_NODE, TV_PLAIN },
+    { LUMIK_DECIMALS, TCK(TK_INPUT), TC_NODE, TV_PLAIN },
+    { LUMIK_OPTIONS, TCK(TK_INPUT), TC_NODE, TV_ANY },
     { LUMIK_GRADIENT_TO, TCK_VALUED | TCK_PAINTED | TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },   /* paint: a box's LVGL ramp too; shapes: a ramp an arc's ring does not take */
     { LUMIK_GRADIENT_DIRECTION, TCK_VALUED | TCK_PAINTED | TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
     /* paint: a border, the fill the paint kernel draws (every fill key goes through apply_fill_to) */
@@ -357,6 +367,15 @@ static bool tree_cover_change(int verb, lumiv_t action)
     return lumiv_is_obj(action) || lumiv_is_str(action);
 }
 
+/* Whether a control's `on` verb is one its kind reports: a toggle's, a slider's and an arc's `change`, a field's
+ * `submit` too, which input_report() reports by name. */
+/* @cost O(keys) per verb; keys <= 4 */
+static bool tree_cover_control(int kind, int key, lumiv_t verb)
+{
+    if (kind == TK_INPUT && key == LUMIK_SUBMIT) key = LUMIK_CHANGE;
+    return (kind == TK_TOGGLE || kind == TK_SLIDER || kind == TK_ARC || kind == TK_INPUT) && tree_cover_change(key, verb);
+}
+
 /* `on`: each verb's action one the records do (tree_action_miss(), lumilang_tree_values.inc); a miss named by verb and key.
  * A toggle's and an arc's is its `change` alone (tree_cover_change()): any other verb on it is a miss. */
 /* @cost O(verbs x keys) per node; verbs <= 8, keys <= 4; bounded: a miss is counted as tree_reason, reasons <= TREE_REASONS */
@@ -366,8 +385,8 @@ static void tree_cover_on(tree_cover_t *cover, lumiv_t on, int kind)
     LUMIV_FOREACH(verb, on) {
         int key = lumiv_key(verb);
         if (key == LUMIK_NONE || key == LUMIK_UNKNOWN) continue;
-        if ((kind == TK_TOGGLE || kind == TK_SLIDER || kind == TK_ARC) && tree_cover_change(key, verb)) continue;
-        int missed = kind == TK_TOGGLE || kind == TK_ARC ? 0 : tree_action_miss(key, verb);
+        if (tree_cover_control(kind, key, verb)) continue;
+        int missed = kind == TK_TOGGLE || kind == TK_ARC || kind == TK_INPUT ? 0 : tree_action_miss(key, verb);
         if (missed < 0) continue;
         const char *name = lumilang_key_name(key), *what = lumilang_key_name(missed);
         snprintf(detail, sizeof detail, ".%s%s%s", name ? name : "other", missed ? "." : lumiv_is_obj(verb) ? "" : "=name", missed ? what ? what : "other" : "");
@@ -680,7 +699,7 @@ static int tree_cover_unknown(tree_cover_t *cover, lumiv_t type)
 static bool tree_cover_pressed(tree_cover_t *cover, lumiv_t node, int kind)
 {
     if (kind == TK_TOGGLE && !lumiv_ok(lumiv_get(lumiv_get(node, LUMIK_ON), LUMIK_CHANGE))) tree_cover_miss(cover, "value", "on", "=none@toggle");
-    return kind == TK_BUTTON || kind == TK_SLIDER || kind == TK_TOGGLE || lumiv_ok(lumiv_get(node, LUMIK_ON)) || lumiv_ok(lumiv_get(node, LUMIK_BIND));
+    return kind == TK_BUTTON || kind == TK_SLIDER || kind == TK_TOGGLE || kind == TK_INPUT || lumiv_ok(lumiv_get(node, LUMIK_ON)) || lumiv_ok(lumiv_get(node, LUMIK_BIND));
 }
 
 /* The node's own keys and its classes' against the table; its kind, -1 for one the records do not draw. */
