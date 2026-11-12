@@ -25,15 +25,18 @@ static bool tree_action_look(int key)
 /* @cost O(looks) per key; as tree_action_look */
 static bool tree_action_tapped(int key) { return key == LUMIK_NAV || tree_action_look(key); }
 
+/* A verb the drag gesture reports itself (lumilang_drag.inc's drag_verb()): while it moves, at its end, taken away, past its threshold. */
+static bool tree_action_dragged(int verb) { return verb == LUMIK_DRAG || verb == LUMIK_DRAG_END || verb == LUMIK_DRAG_CANCEL || verb == LUMIK_THRESHOLD; }
+
 /* What the records do with one action under `on.<verb>`: -1 all of it; else the first key they do not, 0 for a form
  * that is no action. A string is an emit (action_verb()). A tap or a hold writes its `set` and reports its `emit` or
- * `nav`, and plays the one-shot motion its other keys state (tlook_trigger()); a drag's `drag-end` reports its `emit` and
- * its `threshold` sets and reports, both inside lumilang_drag.inc, which a record's drag runs as the objects' does
- * (lumilang_tree_input_drag.inc). */
+ * `nav`, and plays the one-shot motion its other keys state (tlook_trigger()); a drag's `drag`, `drag-end` and `drag-cancel`
+ * report their `emit` and its `threshold` sets and reports, all inside lumilang_drag.inc, which a record's drag runs as the
+ * objects' does (lumilang_tree_input_drag.inc). */
 /* @cost O(keys x looks) per action; keys <= 16, as tree_action_look */
 static int tree_action_miss(int verb, lumiv_t action)
 {
-    bool tapped = verb == LUMIK_TAP || verb == LUMIK_HOLD, dragged = verb == LUMIK_DRAG_END || verb == LUMIK_THRESHOLD;
+    bool tapped = verb == LUMIK_TAP || verb == LUMIK_HOLD, dragged = tree_action_dragged(verb);
     if (!tapped && !dragged) return 0;
     action = lumiv_val(action);   /* a param's value, as lumiv_get() hands it to the press */
     if (!lumiv_ok(action) || lumiv_is_str(action)) return -1;
@@ -41,7 +44,7 @@ static int tree_action_miss(int verb, lumiv_t action)
     LUMIV_FOREACH(member, action) {
         int key = lumiv_key(member);
         if (key == LUMIK_NONE || key == LUMIK_UNKNOWN || key == LUMIK_EMIT) continue;
-        if (key == LUMIK_SET && verb != LUMIK_DRAG_END) continue;
+        if (key == LUMIK_SET) continue;   /* a tap's, a hold's and a threshold's is written; under a drag's own verbs neither build reads it (drag_verb()) */
         if (tapped && tree_action_tapped(key)) continue;
         return key;
     }
