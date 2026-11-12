@@ -2566,6 +2566,7 @@ static bool s3_hit(lumiv_t names, int32_t x, int32_t y)
 #if LUMILANG_RECORDS
 /* records: whether a scene's box inside its record's padding, as an object's content box, is not the size last kept,
  * which then keeps the new one (shapes_resized()). */
+/* @cost O(trees x hosts) per call; as group_coords */
 static bool scene_record_resized(s3_t *scene)
 {
     lv_area_t content;
