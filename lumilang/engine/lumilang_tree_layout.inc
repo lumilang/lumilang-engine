@@ -630,8 +630,9 @@ static int32_t tree_cell_offset(lv_grid_align_t fit, int32_t cell, int32_t size,
     return fit == LV_GRID_ALIGN_END ? cell - size - after : before;
 }
 
-/* Whether a row scrolls down, across its flow (`scroll: y` on a row: its wrapped tracks, or its one track's height). */
-static bool tree_scrolls_across(const tree_node_t *r) { return r->kind == TK_ROW && (r->flags & TF_SCROLL_Y); }
+/* Whether a row scrolls down, across its flow (`scroll: y` on a row: its wrapped tracks, or its one track's height); a
+ * row scrolling `both` scrolls along it (tree_cover_both()). */
+static bool tree_scrolls_across(const tree_node_t *r) { return r->kind == TK_ROW && (r->flags & (TF_SCROLL_X | TF_SCROLL_Y)) == TF_SCROLL_Y; }
 
 /* A row's content down its box where it scrolls across its flow: its shown children's far edge with their margins, from
  * the content's start at no offset (lv_obj_get_scroll_bottom() reads the objects' the same way). */
