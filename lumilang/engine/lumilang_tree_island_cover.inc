@@ -446,6 +446,15 @@ static void tree_cover_picked(tree_cover_t *cover, int kind)
         if (lumiv_is_obj(style)) tree_cover_members(cover, style, kind, TC_CLASS, "class");
 }
 
+/* values: a `$` naming a field of an `each` row's item (`.icon`), which bound() reads in the row's scope. */
+/* @cost O(len) per call; as binding_key */
+static bool tree_item_bound(lumiv_t value)
+{
+    unsigned length = 0;
+    const char *name = lumiv_is_obj(value) ? binding_key(value, &length) : NULL;
+    return name && length > 1 && name[0] == '.';
+}
+
 /* values: a key the bound table reads again: plain, or on the node itself a binding or a value; a form counted by its
  * own name is refused under that name. */
 /* @cost O(reasons x len) per miss; as tree_cover_miss */
@@ -455,6 +464,7 @@ static bool tree_cover_bound(tree_cover_t *cover, lumiv_t member, const char *na
     if (cover->kind == TK_IMAGE && lumiv_is_obj(member) && !h_binding(member) && lumiv_is_str(lumiv_get(member, LUMIK_DATA))) return true;   /* values: an inline picture */
     if (where != TC_NODE) return false;
     const char *detail = tree_bound_miss(member);
+    if (detail && !*detail && cover->kind == TK_IMAGE && tree_item_bound(member)) return true;   /* values: a row's item, as image_src() reads it */
     if (detail && *detail) tree_cover_miss(cover, "value", name, detail);
     return !detail || *detail;
 }
