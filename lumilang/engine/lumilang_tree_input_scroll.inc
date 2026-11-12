@@ -38,6 +38,7 @@ static void tree_scroll_room(const tree_node_t *r, int32_t *before, int32_t *aft
  * apart (virt_view_pages() turns a page per view), else its shown children's starts. */
 typedef struct { const tree_node_t *r; uint16_t child; int page, pages; int32_t view, first; } tree_rests_t;
 
+/* @cost O(LUMILANG_VIRT_MAX) per call; as tree_virt_measured */
 static tree_rests_t tree_rests(const tree_node_t *r)
 {
     const tree_virt_t *v = tree_virt_measured(r);
@@ -65,7 +66,7 @@ static bool tree_rest(tree_rests_t *rests, int32_t *offset)
 
 /* find_snap_point_x() and _y() for a START snap: how far to scroll to rest on the rest position (tree_rest()) nearest
  * the view's start among those that, moved by `shift`, begin within [min, max]; LV_COORD_MAX none. */
-/* @cost O(children) per call; as tree_rest */
+/* @cost O(children) per call; as tree_rest; bounded: each tree_rest() goes on from the child the last one stopped at, so the walk reads each child once */
 static int32_t tree_snap_point(const tree_node_t *r, int32_t min, int32_t max, int32_t shift)
 {
     int32_t nearest = LV_COORD_MAX, line = tree_scroll_line(r), offset;
@@ -310,7 +311,7 @@ static void tree_scroll_on_move(void)
 }
 
 /* snap_one_page() on records: `target` held to the rest position (tree_rest()) nearest `start` and its two neighbours. */
-/* @cost O(children) per lift; as tree_snap_point */
+/* @cost O(children) per lift; as tree_snap_point, two walks; bounded: each tree_rest() goes on from the child the last one stopped at */
 static int32_t tree_one_page(const tree_node_t *r, int32_t start, int32_t target)
 {
     int32_t page = start, nearest = INT32_MAX, below = INT32_MIN, above = INT32_MAX, offset;
