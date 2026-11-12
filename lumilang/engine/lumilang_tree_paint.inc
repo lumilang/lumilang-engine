@@ -94,8 +94,15 @@ static void tree_draw_reading(lv_layer_t *layer, const tree_node_t *r, const lv_
         paint.outline_width = LUMILANG_PX(lv_dpx(3));
         paint.outline_opa = tlook_fade(r, LV_OPA_50);
     }
+    const tree_paint_t *keys = tree_paint_of(r);
+    if (keys && (keys->flags & TP_HAIRLINE)) {   /* the no-ladder hairline a class colour puts on the track (tree_reading_hairline()) */
+        paint.border_width = tree_border_width(r);
+        paint.border_color = tree_recolored(tree_border_color(r), rc);
+        paint.border_opa = tlook_fade(r, LV_OPA_COVER);
+    }
     lv_draw_rect(layer, &paint, box);
     paint.outline_opa = LV_OPA_TRANSP;
+    paint.border_width = 0;
     tree_draw_ring(layer, (uint16_t) (r - s_tree.n), box, 0, tree_recolored(token_by_id(LUMIVV_FG), rc), true);   /* focus: the ring over the track */
     static const int32_t no_padding[4] = { 0, 0, 0, 0 };
     bool along;
