@@ -431,10 +431,46 @@ static void tree_patch_record(ctx_t *c, uint16_t at, lumiv_t node, lumiv_t state
     if (moved) tree_invalidate(r, 0);
 }
 
+/* Whether a finger's or a server's pass (s_wr_on) passes record `at` over: the key buckets its patches read (`keys`,
+ * as patch_keyed() has an entry's) miss every bucket the pass moved; its hosted group alone reads on, by its own keys.
+ * Never a record whose keys are not known (0), nor a control a finger moves (a slider, a toggle, an arc), which the
+ * state puts back whatever moved (kind_read_by_server()). Verifying (a test) reads it anyway. @req UI-57 */
+/* @cost O(members + unknowns + log hosts + shapes x ptx x instr) per record; as write_mask, at a pass's first call, and tree_group_patch */
+static bool tree_passed_over(uint16_t at, lumiv_t state)
+{
+    const tree_node_t *r = &s_tree.n[at];
+    if (!s_wr_on || !r->keys || (r->keys & write_mask())) return false;
+    if (r->kind == TK_SLIDER || r->kind == TK_TOGGLE || r->kind == TK_ARC) return false;
+    LUMILANG_COUNT(s_keys_skipped++);
+    if (s_keys_verify) return false;
+    if (r->kind == TK_SHAPES) tree_group_patch(at, state);
+    return true;
+}
+
+/* The key buckets a record's patch reads are noted from here (s_rd_on) until tree_keys_close(); what was being noted
+ * comes back for it. */
+static uint16_t tree_keys_open(void)
+{
+    uint16_t outer = (uint16_t) ((s_rd_on ? 0x100u : 0u) | s_rd_keys);
+    s_rd_on = true;
+    s_rd_keys = 0;
+    return outer;
+}
+
+/* The buckets read since tree_keys_open() join record `at`'s (joined, not replaced, as a condition's entry keeps the
+ * keys it read before), and the noting goes on as it was (`outer`). */
+static void tree_keys_close(uint16_t at, uint16_t outer)
+{
+    s_tree.n[at].keys |= s_rd_keys;
+    s_rd_keys |= (uint8_t) outer;
+    s_rd_on = (outer & 0x100u) != 0;
+}
+
 /* Every record of the entered tree that reads the state, read again (tree_patch_record); one not read yet reads its
- * `hidden` and is read whole when that turns off (tree_patch_unbuilt). What a first show adds past the records there
- * were is as its build left it, its looks snapped as a build's are. */
-/* @cost O(nodes x (classes + len + entries x tracks x entries x sets)) per patch; nodes <= TREE_MAX, as tree_patch_record, tree_patch_unbuilt and tlook_states; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
+ * `hidden` and is read whole when that turns off (tree_patch_unbuilt); one the pass moved no key of is passed over
+ * (tree_passed_over) until a size or a `hidden` has moved, as what lies under a part that shows starts with it. What
+ * a first show adds is as its build left it, its looks snapped as a build's are. */
+/* @cost O(nodes x (classes + len + entries x tracks x entries x sets)) per patch; nodes <= TREE_MAX, as tree_passed_over, tree_patch_record, tree_patch_unbuilt and tlook_states; bounded: entries <= TREE_LOOK_ENTRIES, sets <= TREE_LOOK_SETS */
 static void tree_patch_one(lumiv_t state)
 {
     ctx_t context = tree_ctx(), *c = &context;
@@ -444,7 +480,8 @@ static void tree_patch_one(lumiv_t state)
     uint32_t now = lv_tick_get();
     uint16_t records = s_tree.count, looks = s_tree.n_look;
     for (uint16_t at = 0; at < records; at++) {
-        if (!(s_tree.n[at].flags & TF_DYN)) continue;
+        if (!(s_tree.n[at].flags & TF_DYN) || (!relayout && tree_passed_over(at, state))) continue;
+        uint16_t noted = tree_keys_open();
         lumiv_t node = lumiv_at_scope(c->doc, s_tree.n[at].node, s_tree.n[at].scope);
         scope_read_in(c, s_tree.n[at].scope);
         repeat_scope_t frame = tree_frame_enter(c, at);   /* shapes: the repeat instance it was built in */
@@ -452,6 +489,7 @@ static void tree_patch_one(lumiv_t state)
         else if (tree_built(&s_tree.n[at])) tree_patch_record(c, at, node, state, now, &relayout);
         else if (!tree_patch_unbuilt(c, at, node, now, &relayout)) s_bound_refused = true;
         repeat_scope_swap(c, &frame);
+        tree_keys_close(at, noted);
     }
     if (tree_layers_moved(c)) s_bound_refused = true;   /* layers: one came or went: only a build shows or dismisses it */
     tlook_test_arm();   /* looks: the host's test hook, once the first build has its states */
