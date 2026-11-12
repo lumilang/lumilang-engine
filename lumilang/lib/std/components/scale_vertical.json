@@ -24,7 +24,8 @@
     "half": "{floor(sw / 2)}",
     "high": "{ceil((sw - 1) / 2)}",
     "sl": "{flip ? -tl : tl}",
-    "slm": "{flip ? -ml : ml}"
+    "slm": "{flip ? -ml : ml}",
+    "anchor_x": "{flip ? 0 : 100}"
   },
   "classes": {
     "major": {
@@ -53,12 +54,11 @@
         "count": {
           "param": "ticks"
         },
-        "as": "k",
         "children": [
           {
             "type": "box",
             "class": [
-              "{k % major_every ? 'minor' : 'major'}",
+              "minor",
               {
                 "param": "look"
               },
@@ -71,8 +71,8 @@
                 "param": "tint"
               }
             },
-            "hidden": "{k % major_every ? ml <= 0 : tl <= 0}",
-            "width": "{abs((k % major_every ? slm : sl))}",
+            "hidden": "{i % major_every ? ml <= 0 : 1}",
+            "width": "{abs(slm)}",
             "height": {
               "param": "sw"
             },
@@ -81,10 +81,56 @@
               0
             ],
             "at": [
-              "{((flip ? half - 1 : w - 2 + half) - max((k % major_every ? slm : sl), 0)) * 100 / w}",
-              "{((k == ticks - 1 ? 0 : h - 1 - floor(k * h / (ticks - 1))) - high) * 100 / h}"
+              "{((flip ? half - 1 : w - 2 + half) - max(slm, 0)) * 100 / w}",
+              "{((i == ticks - 1 ? 0 : h - 1 - floor(i * h / (ticks - 1))) - high) * 100 / h}"
             ]
-          },
+          }
+        ]
+      },
+      {
+        "type": "repeat",
+        "count": {
+          "param": "ticks"
+        },
+        "children": [
+          {
+            "type": "box",
+            "class": [
+              "major",
+              {
+                "param": "look"
+              },
+              {
+                "param": "look_if"
+              }
+            ],
+            "style": {
+              "background-color": {
+                "param": "tint"
+              }
+            },
+            "hidden": "{i % major_every ? 1 : tl <= 0}",
+            "width": "{abs(sl)}",
+            "height": {
+              "param": "sw"
+            },
+            "anchor": [
+              0,
+              0
+            ],
+            "at": [
+              "{((flip ? half - 1 : w - 2 + half) - max(sl, 0)) * 100 / w}",
+              "{((i == ticks - 1 ? 0 : h - 1 - floor(i * h / (ticks - 1))) - high) * 100 / h}"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "repeat",
+        "count": {
+          "param": "ticks"
+        },
+        "children": [
           {
             "type": "label",
             "class": {
@@ -93,15 +139,17 @@
             "style": {
               "param": "label_style"
             },
-            "text": "{fixed(min + k * (max - min) / (ticks - 1), dec)}",
-            "hidden": "{!labels || k % major_every != 0}",
+            "text": "{fixed(min + i * (max - min) / (ticks - 1), dec)}",
+            "hidden": "{!labels || i % major_every != 0}",
             "anchor": [
-              "{flip ? 0 : 100}",
+              {
+                "param": "anchor_x"
+              },
               50
             ],
             "at": [
               "{((flip ? half - 1 : w - 2 + half) - sl) * 100 / w}",
-              "{(k == ticks - 1 ? 0 : h - 1 - floor(k * h / (ticks - 1))) * 100 / h}"
+              "{(i == ticks - 1 ? 0 : h - 1 - floor(i * h / (ticks - 1))) * 100 / h}"
             ]
           }
         ]
