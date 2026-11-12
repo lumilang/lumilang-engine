@@ -2582,6 +2582,25 @@ static bool shape_keyed(const shapes_t *group, uint16_t shape, uint8_t moved, ui
         || ((read & SHAPES_KEY_BIND) && (!group->name_mask || (group->name_mask[shape] & names)));
 }
 
+#if LUMILANG_RECORDS
+/* records: a layout's pass keeps what each shape reads from the group's first key on, not from its second (shapes_key()),
+ * so that the first patch after it reads only the shapes whose keys moved; the masks are made before the pass. */
+static bool shapes_learn_open(shapes_t *g)
+{
+    if (g->km) return false;
+    shapes_masks(g);
+    return true;
+}
+
+/* After such a pass: a group that reads one key or none keeps no masks, as before. */
+static void shapes_learn_close(shapes_t *g, bool learn)
+{
+    if (!learn || g->n_key >= 2 || g->n_bind >= 2 || g->fickle) return;
+    free(g->km);
+    g->km = NULL;
+}
+#endif
+
 /* Re-reads what moves and invalidates what changed: everything after a resize (`all`), else a frame only reads `tick`
  * shapes unless a named value moved, and a patch (`keyed`) only the shapes that read a key or name that moved. */
 /* @cost O(shapes x (ptx x instr)) per patch; shapes <= 1024 a group, only those whose keys moved (#1665) */
@@ -2923,7 +2942,13 @@ static bool shapes_layout(shapes_t *g)
     g->layout_width = (int16_t) clampi(width, 0, INT16_MAX);
     g->layout_height = (int16_t) clampi(height, 0, INT16_MAX);
     shapes_snap_forget(g);   /* laid out in a refresh: its shared edges are read again */
+#if LUMILANG_RECORDS
+    bool learn = shapes_learn_open(g);
+#endif
     shapes_update(g, shapes_state(g), true, false, false);
+#if LUMILANG_RECORDS
+    shapes_learn_close(g, learn);
+#endif
     return true;
 }
 
