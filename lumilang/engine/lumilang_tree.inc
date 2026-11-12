@@ -101,6 +101,7 @@ typedef struct tree_s {
     lv_obj_t *root;                    /* the one object: the screen */
     const lv_font_t *font;             /* the root's text font and colour, which every record inherits */
     lv_color_t color;
+    bool eased_at;                     /* layout: a record's `at` reads an eased value, which each frame of its sweep reads again (tree_at_eased()); in the room ahead of `press` */
     int16_t press, scroller;           /* the record pressed and the scroller a drag moves; -1 none */
     lv_point_t down, last;
     uint32_t down_ms;
@@ -129,7 +130,7 @@ typedef struct tree_s {
     /* kinds: */
     tree_kinds_t kinds;                /* the hosted groups and the bars' and sliders' readings */
     /* looks: */
-    bool fades;                        /* a record states an `opacity` or a look names one: tlook_fade() walks the ancestors */
+    bool fades;                        /* a record states an `opacity` or a look names one or a box's `scale`: tlook_fade() walks the ancestors, tree_draw() asks for a layer */
     bool tl_running;                   /* a document look moved on the last pass */
     uint8_t n_swap;                    /* how many of `swap` are on */
     bool box_paint;                    /* paint: a class of its document paints a box under a picture, a line or a polygon (tree_painted()) */

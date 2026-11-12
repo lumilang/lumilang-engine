@@ -274,6 +274,55 @@ static void tree_reach(uint16_t at, const lv_area_t *box, int32_t grow, lv_area_
 
 static bool tree_container(const tree_node_t *r) { return r->kind <= TK_SPACER || r->kind == TK_BUTTON || r->kind == TK_ARC; }   /* shapes: an arc centres its children */
 
+typedef void tree_draw_fn(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t *clip, tree_recolor_t rc);
+
+/* looks: record `at`, which a look scales and which is no picture, drawn through a transform layer as
+ * refr_obj_layered() draws an object with a transform style (SPEC section 5: `scale` on any node): the layer holds
+ * what of its drawn area (box and ext draw size) the scaled record shows in `clip`, mapped back and 5 px wider
+ * (layer_get_area()), ARGB unless the record's own fill covers it (alpha_test_area_on_obj()); `draw` puts the record
+ * in it, marked by the layer's user data, and the layer goes down scaled about the box's centre (draw_layered()).
+ * False: it draws directly, as the panel draws a node whose layer finds no room. */
+/* @cost O(nodes x tracks + shapes x pts x rows x w) per draw; as `draw` of the record's subtree, once a scaled record */
+static __attribute__((noinline)) bool tree_draw_layered(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t *clip, tree_recolor_t rc,
+                                                        tree_draw_fn *draw)
+{
+    const tree_node_t *r = &s_tree.n[at];
+    if (!r->look || layer->user_data == (void *) (uintptr_t) (at + 1u)) return false;
+    const tlook_t *l = s_tree.look[r->look - 1];
+    int32_t scale = l->turns ? LV_SCALE_NONE : tlook_scale_drawn(l);
+    if (scale == LV_SCALE_NONE) return false;
+    if (scale <= 0) return true;   /* lv_obj_refr() draws nothing scaled to nothing */
+    lv_area_t box, reach, area, covered;
+    tree_area(r, &box);
+    int32_t grow = tlook_grow_of(r);
+    tree_reach(at, &box, grow, &reach);
+    area = reach;
+    tree_scaled_area(r, scale, false, &area);
+    if (!lv_area_intersect(&area, clip, &area)) return true;
+    tree_scaled_area(r, scale, true, &area);
+    if (!lv_area_intersect(&area, &area, &reach)) return true;
+    lv_area_increase(&area, 5, 5);
+    covered = box;
+    lv_area_increase(&covered, grow, grow);
+    const look_track_t *fade = tlook_own_track(l, LP_OPA);
+    int32_t own = fade && (fade->flags & LT_DRAWN) ? fade->drawn.num : l->opa;
+    bool alpha = !lv_area_is_on(&area, &box) || !lv_area_is_in(&area, &covered, r->radius) || r->bg_opa < LV_OPA_MAX || own < LV_OPA_MAX;
+    lv_layer_t *inner = lv_draw_layer_create(layer, alpha ? LV_COLOR_FORMAT_ARGB8888 : LV_COLOR_FORMAT_DEFAULT, &area);
+    if (!inner) return false;
+    inner->user_data = (void *) (uintptr_t) (at + 1u);
+    draw(inner, c, at, &area, rc);
+    lv_draw_image_dsc_t image;
+    lv_draw_image_dsc_init(&image);
+    image.pivot.x = box.x1 + lv_area_get_width(&box) / 2 - inner->buf_area.x1;
+    image.pivot.y = box.y1 + lv_area_get_height(&box) / 2 - inner->buf_area.y1;
+    image.scale_x = image.scale_y = scale;
+    image.antialias = lv_display_get_antialiasing(layer->display);
+    image.image_area = reach;
+    image.src = inner;
+    lv_draw_layer(layer, &image, &area);
+    return true;
+}
+
 /* A record and its subtree into `layer`, clipped: its fill (grown by its press look), what its kind draws, its
  * children, its scrollbar; a darken over all of it as LVGL's recolor layers it. */
 /* @cost O(nodes x tracks + shapes x pts x rows x w) per draw; nodes = the records whose box meets the clip, as tlook_darken_of; a hosted group as tree_draw_kind */
@@ -282,7 +331,7 @@ static void tree_draw(lv_layer_t *layer, ctx_t *c, uint16_t at, const lv_area_t 
     const tree_node_t *r = &s_tree.n[at];
     if (!tree_shown(r)) return;
     if (tree_repeat_draw(layer, c, at, clip, rc)) return;   /* repeat: a TK_REPEAT draws the band's index window */
-    if (!tlook_fade(r, LV_OPA_COVER)) return;
+    if (s_tree.fades && (!tlook_fade(r, LV_OPA_COVER) || tree_draw_layered(layer, c, at, clip, rc, tree_draw))) return;   /* looks: under an opacity, or through a box's layer */
     lv_area_t box, here;
     tree_area(r, &box);
     rc = tree_recolor_under(rc, tlook_darken_of(r));
