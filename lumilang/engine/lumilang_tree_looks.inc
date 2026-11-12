@@ -391,7 +391,7 @@ static void tlook_opacity(ctx_t *c, tlook_t *l, tree_node_t *r)
     lv_opa_t opa = tlook_stated_opacity(c, lumiv_at_scope(c->doc, r->node, r->scope));
     if (opa == l->opa) return;
     l->opa = opa;
-    s_tree.fades = true;
+    s_tree.fades |= TREE_FADES;
     look_track_t *t = tlook_own_track(l, LP_OPA);
     if (t) t->base.num = opa;
     tree_invalidate(r, 0);
@@ -613,11 +613,11 @@ static void tlook_own_tracks_make(ctx_t *c, tlook_t *l, tree_node_t *r, const ui
         track[i] = (look_track_t) { .owner = -1, .lp = own_lp[i], .base = tlook_field(r, own_lp[i]) };
         if (own_lp[i] == LP_OPA) {
             track[i].base.num = l->opa;
-            s_tree.fades = true;
+            s_tree.fades |= TREE_FADES;
         }
         if (own_lp[i] < LP_ROTATE || l->turns) continue;   /* an image turns and scales by its own transform (tlook_turn_put) */
         if (own_lp[i] == LP_SCALE) {
-            s_tree.fades = true;   /* another record's scale draws through a layer (tree_draw_layered()) */
+            s_tree.fades |= TREE_FADES | TREE_SCALES;   /* another record's scale draws through a layer (tree_draw_layered()) */
             continue;
         }
         LUMILOG(W, 198, "tree POC: a look's %s is not drawn from records", "rotate");
