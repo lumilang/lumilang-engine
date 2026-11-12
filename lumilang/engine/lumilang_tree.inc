@@ -366,6 +366,17 @@ static int tree_virt_item(uint16_t at)
     return frame ? (int) frame->packed - 1 : -1;
 }
 
+/* Whether record `at` is a slot of a list realised as it scrolls that lies past its window: hidden whatever it reads. */
+/* @cost O(slots + LUMILANG_VIRT_MAX) per call; slots <= virt_window(LUMILANG_EACH_MARGIN_MAX), a list's rows */
+static bool tree_virt_parked(uint16_t at)
+{
+    uint16_t list = s_tree.n[at].parent;
+    const tree_virt_t *v = list != TREE_NONE ? tree_virt_of(list) : NULL;
+    int slot = 0;
+    for (uint16_t row = v ? s_tree.n[list].first : at; row != at; row = s_tree.n[row].next) slot++;
+    return v && slot >= v->pub.real_n;
+}
+
 #define TREE_VALUES_COVER
 #include "lumilang_tree_values.inc"     /* the forms of `on` and `when` the cover takes, the placeholder */
 #undef TREE_VALUES_COVER

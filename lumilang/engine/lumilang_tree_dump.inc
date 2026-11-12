@@ -50,10 +50,18 @@ static const char *tree_dump_text(ctx_t *c, const tree_node_t *r, lumiv_t node, 
     return caption && caption->text ? tree_dump_shown(caption) : "";
 }
 
-/* Whether a dump shows record `at`: the objects build nothing for a node that is hidden, nor under one; a record not
- * read yet (TREE_UNBUILT) is hidden, and has no record under it. */
-/* @cost O(depth) per record; depth <= LUMILANG_MAX_DEPTH */
-static bool tree_dumped(int at) { return tree_shown_up((uint16_t) at); }
+/* Whether a dump shows record `at`: the objects build nothing for a node hidden as the build comes to it, nor under one
+ * (TREE_UNBUILT: no record under it); a subtree its own `hidden` hid again stays built and is listed hidden (SPEC.md,
+ * #1769; TREEDUMP.md), unless a flow started in it (TREE_RUNS: torn down) or it is a list's slot past its window. */
+/* @cost O(depth) per record; depth <= LUMILANG_MAX_DEPTH; bounded: tree_virt_parked's slots, a list's rows, are asked of a hidden record only */
+static bool tree_dumped(int at)
+{
+    for (uint16_t up = (uint16_t) at; up != TREE_NONE; up = s_tree.n[up].parent) {
+        const tree_node_t *r = &s_tree.n[up];
+        if (!tree_built(r) || (!tree_shown(r) && ((r->bound & TREE_RUNS) || tree_virt_parked(up)))) return false;
+    }
+    return true;
+}
 
 /* The record a dump goes on to after `at`: none past the last under the document's root. A layer's records are no rows
  * of the screen: the dump's flat list is the screen's, on either build; the console's top plane has them. */
@@ -352,7 +360,7 @@ static bool tree_dump_row(lv_obj_t *object, int index, lumilang_dump_record_t *r
 }
 
 /* The record the document calls `id`, shown, in any tree alive: its index, that tree in *holder; -1 none. */
-/* @cost O(trees x nodes x (depth + len)) per lookup; as tree_dumped and the id's text over the records */
+/* @cost O(trees x nodes x (depth + len)) per lookup; as tree_shown_up and the id's text over the records */
 static int tree_find_record(const char *id, size_t length, tree_t **holder)
 {
     int found = -1;
@@ -363,7 +371,7 @@ static int tree_find_record(const char *id, size_t length, tree_t **holder)
         for (uint16_t at = 0; at != TREE_NONE && found < 0; at = tree_dump_after(at)) {   /* the first of that name as the tree is drawn; layers: no record of a layer, as no row of the dump names one */
             char composed[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
             repeat_scope_t frame = tree_frame_enter(&c, at);   /* shapes: a repeated record's instance, its id_N, as the dump names it */
-            const char *given = tree_dumped(at) ? tree_node_id(&c, &s_tree.n[at], composed, sizeof composed) : NULL;
+            const char *given = tree_shown_up(at) ? tree_node_id(&c, &s_tree.n[at], composed, sizeof composed) : NULL;
             repeat_scope_swap(&c, &frame);
             if (!given || strlen(given) != length || memcmp(given, id, length)) continue;
             found = at;
