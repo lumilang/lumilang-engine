@@ -16,8 +16,10 @@ static bool value_parameter(const value_user_t *user, lumiv_t parameter, value_r
         value_context_t x;
         value_result_t r;
         bool reads = true;
+        int32_t index = repeat_i_of(user->c), total = repeat_total_of(user->c);
+        lumis_counted(user->c->scopes, LUMIS_INDEX(parameter.s), &index, &total);   /* written in a copy: the copy's numbers, in a run too (UI-58) */
         /* a number that read an absent key is absent, as the same expression written out in the body is */
-        if (!value_read(user->c, parameter, repeat_i_of(user->c), repeat_total_of(user->c), &x, &r, &reads, lookup, NULL) || r.absent
+        if (!value_read(user->c, parameter, index, total, &x, &r, &reads, lookup, NULL) || r.absent
             || (!r.is_text && x.missing)) return false;
         if (!r.is_text) return parameter_memo_keep(memo, !reads, r.number), *out = r, true;
         unsigned n = r.length;
