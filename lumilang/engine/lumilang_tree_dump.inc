@@ -190,6 +190,9 @@ static void tree_dump_fields(int at, lumilang_dump_record_t *row)
     row->dragging = (r->state & TST_DRAGGING) != 0;
     row->ring = tree_focus_ringed((uint16_t) at) ? ring_width(row->edited) : 0;
     row->note = tree_dump_note(&c, node);
+    const tree_virt_t *v = tree_virt_of((uint16_t) at);   /* a list realised as it scrolls: its window, and the item each of its rows stands for */
+    row->virt = v ? &v->pub : NULL;
+    row->item = tree_virt_item((uint16_t) at);
     if (r->press_kind & TREE_PLACEHOLDER) tree_dump_placeholder(r, row, name);
 }
 
@@ -279,7 +282,11 @@ static bool tree_dump_row(lv_obj_t *object, int index, lumilang_dump_record_t *r
     if (at >= 0) {
         tree_dump_fields(at, row);
         tree_dump_ground(&s_tree.n[at], row);
-        if (label) tree_dump_label(&s_tree.n[at], at, row);
+        if (label) {
+            tree_dump_label(&s_tree.n[at], at, row);
+            row->virt = NULL;   /* a row's item is its root's, as the objects mark it */
+            row->item = -1;
+        }
     }
     tree_leave(was);
     return at >= 0;

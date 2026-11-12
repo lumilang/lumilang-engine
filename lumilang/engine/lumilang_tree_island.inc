@@ -50,6 +50,8 @@ static void tree_drop(tree_t *tree, bool unhook)
     tlook_swaps_drop();
     tree_input_free();
     tree_focus_dropped(tree);   /* focus: off this tree's record */
+    for (int list = 0; list < LUMILANG_VIRT_MAX; list++)
+        if (s_tree_virt[list].tree == tree) s_tree_virt[list].tree = NULL;   /* its lists' windows */
     for (uint16_t at = 0; s_tree.n && at < s_tree.count; at++) free(s_tree.n[at].text);
     free(s_tree.n);
     for (uint16_t at = 0; at < s_tree.n_look; at++) free(s_tree.look[at]);
@@ -133,11 +135,11 @@ static void tree_records_fit(void)
     s_tree.cap = s_tree.count;
 }
 
-/* The look blocks from `from` on shown where their native looks stand, no move played: they are new to the glass. */
-/* @cost O(looks x tracks) per call; looks = the look blocks from `from`, tracks <= TLP__N; bounded: tlook_put writes one field, and a tint goes down a subtree only where the colour moved */
-static void tree_looks_snap(uint16_t from)
+/* The look blocks from `from` to `to` shown where their native looks stand, no move played: they are new to the glass. */
+/* @cost O(looks x tracks) per call; looks = the look blocks from `from` to `to`, tracks <= TLP__N; bounded: tlook_put writes one field, and a tint goes down a subtree only where the colour moved */
+static void tree_looks_snap(uint16_t from, uint16_t to)
 {
-    for (uint16_t at = from; at < s_tree.n_look; at++)
+    for (uint16_t at = from; at < to; at++)
         for (uint8_t slot = 0; slot < s_tree.look[at]->n_tracks; slot++) {
             tlook_track_t *track = &s_tree.look[at]->track[slot];
             track->tween = false;
@@ -157,7 +159,7 @@ static void tree_settle(ctx_t *c)
         if (s_tree.n[at].look) tlook_binds(c, &s_tree.n[at], now);
     tlook_test_arm();   /* looks: the host's test hook, once the first build has its states */
     tlook_states(now);
-    tree_looks_snap(0);
+    tree_looks_snap(0, s_tree.n_look);
     tree_focus_stops(c, 0);   /* focus: which records the keys stop on */
 }
 
