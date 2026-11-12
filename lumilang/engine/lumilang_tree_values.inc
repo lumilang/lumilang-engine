@@ -68,6 +68,17 @@ static bool tree_action_fires(lumiv_t action)
     return !motion;
 }
 
+/* Whether a node's `motion` names the four-letter kind `word`: `flow`, the one ambient kind a line's record runs, or
+ * `none`, a value out of the value role; spelled out, as apply_ambient() reads `flow` (its vocabulary test of `none`
+ * does not hold for this value). */
+static bool tree_motion_is(lumiv_t motion, const char *word)
+{
+    unsigned length = 0;
+    lumiv_t kind = lumiv_get(motion, LUMIK_KIND);
+    const char *name = lumiv_is_obj(motion) && lumiv_is_str(kind) ? lumiv_span(kind, &length) : NULL;
+    return name && length == 4 && !memcmp(name, word, 4);
+}
+
 /* ------------------------------------------------------------------------------------- the forms of a bound key -- */
 
 /* What refuses a value of a key the bound table reads (lumilang_tree_values_bound.inc): NULL nothing, "" a form

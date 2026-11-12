@@ -224,19 +224,26 @@ static void drag_ends(lumiv_t cfg)
 }
 
 /* `bind` is the control's one part, on its own axis: its `$` the key, its range in the key's units. @req UI-141 */
-/* @cost O(trees) per call; as s_drag_hooks.across, which only the records-only build asks; O(1) with an object */
+/* @cost O(trees) per call; as s_drag_hooks.bind_kind, which only the records-only build asks; O(1) with an object */
 static unsigned char drag_bind_kind(lv_obj_t *object)
 {
 #if LUMILANG_RECORDS
-    if (s_drag_hooks.hosts(object)) return s_drag_hooks.across() ? DRAG_X : DRAG_Y;
+    if (s_drag_hooks.hosts(object)) return s_drag_hooks.bind_kind();
 #endif
     return arc_is(object) ? DRAG_ANGLE : slider_across(object) ? DRAG_X : DRAG_Y;
 }
 
 /* A bound slider's part runs as the slider does, upwards or right to left; a ring's over its track. */
+/* @cost O(trees + hosts + readings) per call; as s_drag_hooks.ring, which only the records-only build asks; O(1) with an object */
 static void drag_bind_track(lv_obj_t *object, drag_axis_t *axis)
 {
     axis->reverse = axis->kind == DRAG_Y || (axis->kind == DRAG_X && lv_obj_get_style_base_dir(object, LV_PART_MAIN) == LV_BASE_DIR_RTL);
+#if LUMILANG_RECORDS
+    if (axis->kind == DRAG_ANGLE && s_drag_hooks.hosts(object)) {
+        s_drag_hooks.ring(axis);
+        return;
+    }
+#endif
     if (axis->kind == DRAG_ANGLE) arc_track((const lumilang_arc_t *) object, axis);
 }
 
