@@ -58,18 +58,18 @@ static void line_seg(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t
 #endif
 }
 
-/* One segment per `step`, through the caller's `clip` when the shape is closed. */
+/* Every segment, through the caller's `clip` when the shape is closed. */
 /* @cost O(pts x rows x w) per draw; pts <= 32, rows <= 40, w <= 800; bounded: pts <= 32 per line */
 static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area,
-                                lv_color_t track, lv_opa_t opa, uint8_t step, rast_clip_t *clip)
+                                lv_color_t track, lv_opa_t opacity, rast_clip_t *clip)
 {
     bool clip_strokes = clip && ld->closed;
     int32_t local_w = area->x2 - area->x1, local_h = area->y2 - area->y1;
     uint8_t segs = ld->closed ? ld->n : ld->n - 1;
-    for (uint8_t i = 0; i < segs; i += step) {
-        const lv_point_precise_t *p = &ld->pt[i], *q = &ld->pt[(i + 1) % ld->n];
-        lv_value_precise_t x1 = p->x + area->x1, y1 = p->y + area->y1;
-        lv_value_precise_t x2 = q->x + area->x1, y2 = q->y + area->y1;
+    for (uint8_t segment = 0; segment < segs; segment++) {
+        const lv_point_precise_t *start = &ld->pt[segment], *end = &ld->pt[(segment + 1) % ld->n];
+        lv_value_precise_t x1 = start->x + area->x1, y1 = start->y + area->y1;
+        lv_value_precise_t x2 = end->x + area->x1, y2 = end->y + area->y1;
         if (clip_strokes) {
             /* A segment whose endpoints share an x of 0/box-width or a y of
              * 0/box-height (the line's own local coords) runs exactly along
@@ -81,15 +81,15 @@ static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area
              * hugs the edge is caught, and a genuinely angled one still
              * gets its stroke. research/ui48-corner-apex-defect.md has the
              * traced numbers. @req UI-48 */
-            bool on_left_or_right = p->x == q->x && (p->x == 0 || p->x == local_w);
-            bool on_top_or_bottom = p->y == q->y && (p->y == 0 || p->y == local_h);
-            if (!on_left_or_right && !on_top_or_bottom)
+            bool vertical_edge = start->x == end->x && (start->x == 0 || start->x == local_w);
+            bool horizontal_edge = start->y == end->y && (start->y == 0 || start->y == local_h);
+            if (!vertical_edge && !horizontal_edge)
                 line_seg(layer, (lv_point_precise_t) { x1, y1 }, (lv_point_precise_t) { x2, y2 },
-                         track, opa, ld->width, false, clip);
+                         track, opacity, ld->width, false, clip);
             continue;
         }
         line_seg(layer, (lv_point_precise_t) { x1, y1 }, (lv_point_precise_t) { x2, y2 },
-                 track, opa, ld->width, true, NULL);
+                 track, opacity, ld->width, true, NULL);
     }
 }
 
@@ -142,7 +142,6 @@ static void line_draw_in(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *ar
     /* Not on SIZE_CHANGED, which LVGL may send more than once while a layout settles. */
     line_settle(ld);
     if (ld->n < 2 || !line_in_pass(ld, layer, area) || opacity <= LV_OPA_MIN) return;
-    uint8_t step = ld->paired ? 2 : 1;
     lv_color_t track = line_track_color(ld);
     /* Shared by the fill AND the stroke below (@req UI-48) - a segment
      * whose own stroke would otherwise run straight to the box's own SHARP
@@ -153,7 +152,7 @@ static void line_draw_in(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *ar
     rast_clip_t *clip = line_fill_clip_build(&clip_storage, clip_r, clip_rect);
     /* Fill first, so the stroke draws on top of it. */
     if (ld->closed) line_fill(ld, layer, area, clip, opacity, 0);
-    if (ld->stroke) line_draw_segments(ld, layer, area, track, opacity, step, clip);
+    if (ld->stroke) line_draw_segments(ld, layer, area, track, opacity, clip);
     line_flow_draw(ld, layer, area, opacity);
     line_fill_clip_free(clip);
     rast_release();
@@ -182,15 +181,10 @@ static void line_draw_cb(lv_event_t *e)
     /* ld->pt[] is local to the box; a stroke is drawn in the layer's coordinates, so the box's position is added. */
     lv_area_t area;
     lv_obj_get_coords(lv_event_get_target_obj(e), &area);
-    /* `points` (and `needle`, always exactly 2) is a connected polyline -
-     * i to i+1, every i. `ticks` (ld->paired) is n/2 disjoint segments -
-     * 0-1, 2-3, ... - so consecutive marks are never joined into a zigzag.
-     * @req UI-32 */
     if (!line_in_pass(ld, layer, &area)) return;
     /* The node's `opa` and its ancestors', which LVGL applies only to its own draw descriptors. @req UI-29 */
     const lv_opa_t opacity = layer->opa;
     if (opacity <= LV_OPA_MIN) return;
-    uint8_t step = ld->paired ? 2 : 1;
     lv_color_t track = line_track_color(ld);
     /* Shared by the fill AND the stroke below (@req UI-48) - a segment
      * whose own stroke would otherwise run straight to the box's own SHARP
@@ -211,7 +205,7 @@ static void line_draw_cb(lv_event_t *e)
     rast_clip_t *clip = line_fill_clip_build(&clip_storage, clip_r, clip_rect);
     /* Fill first, so the stroke draws on top of it. */
     if (ld->closed) line_fill(ld, layer, &area, clip, opacity, 0);
-    if (ld->stroke) line_draw_segments(ld, layer, &area, track, opacity, step, clip);
+    if (ld->stroke) line_draw_segments(ld, layer, &area, track, opacity, clip);
     line_flow_draw(ld, layer, &area, opacity);
     line_fill_clip_free(clip);
     rast_release();

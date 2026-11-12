@@ -1687,6 +1687,7 @@ static const unsigned char lumilang_cls_of_key[LUMIK__COUNT] = {
     [LUMIK_NAV] = LUMIC_NAME,
     [LUMIK_SET] = LUMIC_NAME,
     [LUMIK_CLASS] = LUMIC_NAME,
+    [LUMIK_OVERFLOW] = LUMIC_MM,
     [LUMIK_INNER] = LUMIC_MM,
     [LUMIK_OUTER] = LUMIC_MM,
     [LUMIK_THEN] = LUMIC_HEX | LUMIC_NAME,
