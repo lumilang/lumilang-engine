@@ -36,6 +36,31 @@ static void tree_input_free(void)
     s_tree_pointer = NULL;
 }
 
+/* controls: the press's long press as LVGL's indev times it, for a held button's run (`on.repeat`, UI-108). */
+static struct {
+    uint32_t at;          /* the long press, then the last repeat */
+    bool sent, runs;      /* the long press came; the pressed record states a run */
+} s_tree_run;
+
+/* A held button's run, as LVGL's long press repeat reaches repeat_gate(): a repeat LV_INDEV_DEF_LONG_PRESS_REP_TIME
+ * after the long press and after each one since, a step where repeat_due() lets it through. */
+/* @cost O(keys + locals + fp x names + groups x shapes x ptx x instr) per move; as tree_fire */
+static void tree_repeat(ctx_t *c, tree_node_t *pressed)
+{
+    uint32_t now = lv_tick_get();
+    if (!s_tree_run.sent) {
+        if (now - s_tree.down_ms < TREE_HOLD_MS) return;
+        scope_read_in(c, pressed->scope);
+        s_tree_run.sent = true;
+        s_tree_run.at = now;
+        s_tree_run.runs = pressed->kind == TK_BUTTON && lumiv_ok(lumiv_get(P(c, lumiv_at_scope(s_doc_owned, pressed->node, pressed->scope), LUMIK_ON), LUMIK_REPEAT));
+        return;
+    }
+    if (now - s_tree_run.at < LV_INDEV_DEF_LONG_PRESS_REP_TIME) return;
+    s_tree_run.at = now;
+    if (s_tree_run.runs && !(pressed->state & TST_DISABLED) && repeat_due(now)) tree_fire(c, pressed, LUMIK_REPEAT);
+}
+
 /* The topmost scroller whose box holds `p`; -1 none. */
 /* @cost O(nodes x depth) per press; as tree_press_box */
 static int tree_scroller_at(lv_point_t p)
@@ -62,6 +87,9 @@ static void tree_on_press(ctx_t *c, lv_point_t p)
     s_tree.down = s_tree.last = p;
     s_tree.down_ms = lv_tick_get();
     s_tree.dragging = s_tree.held = false;
+    s_tree_run.sent = false;   /* controls: and a run's count from the press, as repeat_gate() hears it */
+    s_repeat.at = s_tree.down_ms;
+    s_repeat.steps = 0;
     s_tree_scroll.sum = (lv_point_t) { 0, 0 };
     s_tree_input.target = (int16_t) hit;
     tree_pressed((int16_t) hit);
@@ -85,6 +113,7 @@ static void tree_on_move(ctx_t *c, int target, lv_point_t p)
         tree_fire(c, pressed, LUMIK_HOLD);
         lv_indev_wait_release(lv_indev_active());   /* as press_answer(): no move reaches the drag, and the lift is its PRESS_LOST */
     }
+    if (pressed && !s_tree.dragging) tree_repeat(c, pressed);
     s_tree.last = p;
 }
 
@@ -97,7 +126,7 @@ static void tree_on_release(ctx_t *c, int target)
     if (s_tree.dragging && s_tree.scroller >= 0) tree_scroll_lift();   /* island: an ancestor object scrolled, no record did */
     tree_node_t *pressed = target >= 0 ? &s_tree.n[target] : NULL;
     if (!pressed || s_tree.dragging) return;
-    if (!(pressed->flags & TF_TAP) || (pressed->state & TST_DISABLED) || s_tree.held || s_press_claimed) return;
+    if (!(pressed->flags & TF_TAP) || (pressed->state & TST_DISABLED) || s_tree.held || s_press_claimed || s_repeat.steps) return;   /* controls: a release after a run is no tap */
     if (tree_scrim(pressed)) tree_scrim_tap(c, pressed);   /* layers: its layer's way out, if that is a tap outside */
     else if (!tree_sheet(pressed)) tree_fire(c, pressed, LUMIK_TAP);   /* layers: a sheet takes the press and says nothing */
 }
