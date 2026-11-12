@@ -397,6 +397,18 @@ static void dump_run_body(lv_obj_t *host, const lumilang_text_run_t *run, bool i
 #if LUMILANG_RECORDS
 bool (*lumilang_dump_record_fn)(lv_obj_t *object, int index, lumilang_dump_record_t *row);   /* POC: lumilang_tree.inc's records an object draws */
 
+/* POC: live_fields()'s window of a list realised as it scrolls and the item a row of one stands for, into `out`. */
+static void record_window(const lumilang_dump_record_t *row, char *out, size_t cap)
+{
+    const lumilang_virt_t *virt = (const lumilang_virt_t *) row->virt;
+    size_t written = 0;
+    if (virt) written = (size_t) snprintf(out, cap, ",\"virt\":\"%s\",\"items\":%d,\"real_first\":%d,\"real_n\":%d,"
+                                          "\"view_first\":%d,\"view_n\":%d,\"margin\":%d,\"offset\":%d,\"offset_max\":%d",
+                                          virt->paged ? "page" : "scroll", virt->items, virt->real_first, virt->real_n,
+                                          virt->view_first, virt->view_n, virt->margin, virt->offset, virt->offset_max);
+    if (row->item >= 0 && written < cap) snprintf(out + written, cap - written, ",\"item\":%d", row->item);
+}
+
 /* POC: a record's fields, as dump_node_body() writes the object the record stands for, and `record` to tell them apart. */
 static void dump_record_body(lv_obj_t *host, const lumilang_dump_record_t *row, bool in_template, FILE *out)
 {
@@ -404,14 +416,15 @@ static void dump_record_body(lv_obj_t *host, const lumilang_dump_record_t *row, 
     snprintf(grid, sizeof grid, ",\"cols\":%d,\"span\":%d", row->cols, row->span);
     const int32_t at[2] = { row->scroll_at, row->scroll_at }, left[2] = { row->scroll_max - row->scroll_at, row->scroll_max - row->scroll_at };
     if (!in_template) scroll_fields(row->scroll, at, left, !row->scrolling, pos, sizeof pos);   /* scroll_state()'s fields: a record's one axis, or a caption's resting two */
-    char live[96] = ",\"state\":[";   /* state_list()'s names in its order, and a focused row's ring */
+    char live[288] = ",\"state\":[";   /* state_list()'s names in its order, a focused row's ring, a list's window and a row's item */
     const struct { bool on; const char *name; } states[] = { { row->pressed, "pressed" }, { row->focused, "focused" }, { row->checked, "checked" },
                                                                { row->dragging, "dragging" }, { row->edited, "edited" } };
     size_t written = strlen(live);
     for (size_t state = 0, named = 0; state < sizeof states / sizeof states[0]; state++)
         if (states[state].on) written += (size_t) snprintf(live + written, sizeof live - written, "%s\"%s\"", named++ ? "," : "", states[state].name);
-    if (row->focused) snprintf(live + written, sizeof live - written, "],\"ring\":%d", row->ring);
-    else snprintf(live + written, sizeof live - written, "]");
+    if (row->focused) written += (size_t) snprintf(live + written, sizeof live - written, "],\"ring\":%d", row->ring);
+    else written += (size_t) snprintf(live + written, sizeof live - written, "]");
+    record_window(row, live + written, sizeof live - written);
     node_fields_t fields = { .area = &row->area, .type = row->type, .scroll = row->scroll, .snap = row->snap ? row->snap : "", .gesture = row->drag ? "exclude" : "", .enabled = row->enabled,
                         .tap = row->tap, .hold = row->hold,
                         .hidden = row->hidden, .clickable = row->clickable, .font = lumilang_font_role(row->font), .foreground = row->color,
