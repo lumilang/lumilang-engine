@@ -98,15 +98,6 @@ static void tree_flows_gate(uint16_t at)
     if (!tree_flows_restart(at, shows) && shows) gate->bound &= (uint16_t) ~TREE_RUNS;
 }
 
-/* motion: record `at` is a gate the object path built again (gate_flip(), a structural pick of it moved): the flows
- * of its lines start over, and whether one runs is its build's verdict from now on (TREE_RUNS). */
-/* @cost O(nodes x log hosts) per flip; as tree_flows_restart */
-static void tree_flows_built(uint16_t at)
-{
-    bool runs = tree_flows_restart(at, true);
-    s_tree.n[at].bound = (uint16_t) (runs ? s_tree.n[at].bound | TREE_RUNS : s_tree.n[at].bound & ~TREE_RUNS);
-}
-
 /* Record `at`'s line into `layer`, whose clip is the record's box grown by the line's reach: laid out where the box
  * moved and drawn by line_draw_in(), under the recolour the looks over it lay on the layer, faded as the record is.
  * A `clip` lives on the parent box, a record (compose). */
