@@ -575,7 +575,8 @@ static bool tree_cover_nested(tree_cover_t *cover, const tree_cover_key_t *row, 
 /* motion: whether a record of `kind` runs this `motion`: `flow` on a line or a polygon, `none` (no value role) on an arc. */
 static bool tree_cover_ambient(lumiv_t motion, int kind) { return tree_motion_is(motion, kind == TK_ARC ? "none" : "flow"); }
 
-/* A value; in a look an opacity's passes too (look_set()). */
+/* A value; in a look an opacity's or a background colour's passes too (look_set()). */
+/* @cost O(keys) per value; as tree_cover_passes */
 static inline __attribute__((always_inline)) bool tree_cover_valued(const tree_cover_key_t *row, lumiv_t member, int where)
 {
     return tree_cover_value(member) || (where == TC_LOOK && (row->key == LUMIK_OPACITY || row->key == LUMIK_BACKGROUND_COLOR) && tree_cover_passes(member));
