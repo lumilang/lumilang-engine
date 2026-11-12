@@ -603,18 +603,69 @@ static int32_t tree_arc_shown(const tree_arc_t *arc, const tree_reading_t *readi
     return loop > 0 ? wrap_into_range(along, reading->min, loop) : LV_CLAMP(reading->min, along, reading->max);
 }
 
-/* One frame of an arc's sweep: how far the drawn value still is from its reading; the ring repaints when the value it
- * draws moved (most frames of a slow sweep round to the one on the glass). */
-/* @cost O(hosts + readings + areas x areas) per frame; as tree_reading_of and tree_invalidate */
+/* An arc record's ring with the value it draws (its reading's, or where its sweep there stands) on the range as the
+ * document gave it (high to low stays so). */
+static arc_shape_t tree_arc_shape(const tree_arc_t *block, const tree_reading_t *reading)
+{
+    arc_shape_t arc = block->shape;
+    arc.min = reading->reversed ? reading->max : reading->min;
+    arc.max = reading->reversed ? reading->min : reading->max;
+    arc.shift = reading->shift;
+    arc.value = block->unset ? ARC_UNSET : tree_arc_shown(block, reading);
+    return arc;
+}
+
+/* Record `at`'s ring moved from `was` to `now`: what moved repaints, as an object's arc_repaint() has it: each end of
+ * the swept part that moved, the stroke between where it was and is, and the knob where it was and is; all the ring
+ * paints for a ring as thin as its stroke or an end that moved more than half a turn. The copies holding it are stale. */
+/* @cost O(areas x areas) per call; as tree_inv; bounded: four areas a frame at most, two moved ends and the knob where it was and is */
+static void tree_arc_moved(uint16_t at, const arc_shape_t *was, const arc_shape_t *now)
+{
+    int32_t ends[2][2];   /* the swept part's from and to: where each was, where it is */
+    arc_sweep_of(was, &ends[0][0], &ends[1][0]);
+    arc_sweep_of(now, &ends[0][1], &ends[1][1]);
+    if (ends[0][0] == ends[0][1] && ends[1][0] == ends[1][1]) return;
+    const tree_node_t *r = &s_tree.n[at];
+    lv_area_t reach, moved[4];
+    lv_point_t centre;
+    tree_area(r, &reach);
+    int32_t radius = arc_centre_in(&reach, r->pad[3], r->pad[1], r->pad[0], r->pad[2], &centre), grow = tree_knob_draw_reach(r);
+    lv_area_increase(&reach, grow, grow);
+    s_tree_compose.copy_touch(at);   /* compose: the copies holding it are stale */
+    int n = 0;
+    for (int end = 0; end < 2; end++) {
+        int32_t a = arc_spread(now->start, ends[end][0]), b = arc_spread(now->start, ends[end][1]);   /* along the track: no compare breaks where an angle wraps past 0 */
+        if (a == b) continue;
+        if (radius <= now->width || LV_ABS(a - b) > 180) {
+            tree_inv(&reach);
+            return;
+        }
+        lv_draw_arc_get_area(centre.x, centre.y, (uint16_t) radius, arc_spread(0, now->start + LV_MIN(a, b) + now->rotation),
+                             arc_spread(0, now->start + LV_MAX(a, b) + now->rotation), now->width, true, &moved[n++]);
+    }
+    if (now->knob) {
+        moved[n++] = arc_knob_area(was, centre, radius, arc_knob_angle(was, ends[0][0], ends[1][0]));
+        moved[n++] = arc_knob_area(now, centre, radius, arc_knob_angle(now, ends[0][1], ends[1][1]));   /* where the two meet the refresh's join makes them one */
+    }
+    for (int i = 0; i < n; i++)
+        if (lv_area_intersect(&moved[i], &moved[i], &reach)) tree_inv(&moved[i]);
+}
+
+/* One frame of an arc's sweep: how far the drawn value still is from its reading; what of the ring moved repaints
+ * (most frames of a slow sweep round to the one on the glass). */
+/* @cost O(hosts + readings + areas x areas) per frame; as tree_reading_of and tree_arc_moved */
 static void tree_arc_swept(void *hosted, int32_t behind)
 {
     tree_arc_t *arc = hosted;
     if (arc->tree->dead || !arc->tree->n) return;
     tree_t *was = tree_enter(arc->tree);
     const tree_reading_t *reading = tree_reading_of(arc->record);
-    int32_t shown = reading ? tree_arc_shown(arc, reading) : 0;
+    arc_shape_t drawn = reading ? tree_arc_shape(arc, reading) : arc->shape;
     arc->behind = behind;
-    if (reading && tree_arc_shown(arc, reading) != shown) tree_invalidate(&s_tree.n[arc->record], tree_shape_reach(arc->record));
+    if (reading) {
+        arc_shape_t now = tree_arc_shape(arc, reading);
+        tree_arc_moved(arc->record, &drawn, &now);
+    }
     tree_leave(was);
 }
 
@@ -651,7 +702,8 @@ static void tree_arc_read(ctx_t *c, uint16_t at, lumiv_t node)
     if (!behind) lv_anim_delete(arc, tree_arc_swept);
     arc->behind = behind;   /* before its first frame: the sweep begins on the value the glass shows */
     if (behind) anim_run(arc, tree_arc_swept, behind, 0, motion, 0);
-    if (!behind || low != reading->min || high != reading->max) tree_reading_moved(r);   /* landed, or its range moved under it */
+    if (!behind || low != reading->min || high != reading->max || tree_arc_shown(arc, reading) != old)
+        tree_reading_moved(r);   /* landed, its range moved under it, or a whole ring at its last value begins a turn back, on its start */
 }
 
 /* A state change at record `at`: its classes laid over its ring again (a picked class); what moved repaints. */
