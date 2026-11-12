@@ -322,6 +322,13 @@ static ctx_t tree_ctx(void)
     return c;
 }
 
+/* The entered tree into `layer`: the document's root, then each layer that is up over it, in the document's order. */
+/* @cost O(nodes x tracks + shapes x pts x rows x w) per draw; as tree_draw; bounded: the loop is the root and at most LUMILANG_MAX_LAYERS scrims, whose records are counted in nodes */
+static void tree_draw_all(lv_layer_t *layer, ctx_t *c, const lv_area_t *clip)
+{
+    for (uint16_t top = 0; top != TREE_NONE; top = s_tree.n[top].next) tree_draw(layer, c, top, clip, (tree_recolor_t) { lv_color_black(), 0 });
+}
+
 /* The screen's DRAW_MAIN: LVGL's refresh walking the one object, when this file does not own the refresh. */
 /* @cost O(nodes x tracks + shapes x pts x rows x w) per draw event; as tree_draw */
 static void tree_draw_cb(lv_event_t *e)
@@ -329,5 +336,5 @@ static void tree_draw_cb(lv_event_t *e)
     if (!tree_active() || !s_doc_owned) return;
     lv_layer_t *layer = lv_event_get_layer(e);
     ctx_t c = tree_ctx();
-    tree_draw(layer, &c, 0, &layer->_clip_area, (tree_recolor_t) { lv_color_black(), 0 });
+    tree_draw_all(layer, &c, &layer->_clip_area);
 }
