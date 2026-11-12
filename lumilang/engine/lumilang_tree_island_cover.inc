@@ -104,7 +104,7 @@ enum { TC_NODE = 1, TC_CLASS = 2, TC_LOOK = 4 };   /* where a key is covered: on
 #define TCK_BOXES (TCK_FLOW | TCK(TK_BOX))
 #define TCK_HOSTS (TCK_BOXES | TCK(TK_BUTTON))
 #define TCK_FILLED (TCK_HOSTS | TCK(TK_SPACER))
-#define TCK_PAINTED (TCK_FILLED | TCK(TK_LABEL))   /* paint: the kinds whose box takes a border, a ramp and a fill; a label's is its text's box */
+#define TCK_PAINTED (TCK_FILLED | TCK(TK_LABEL) | TCK(TK_ARC))   /* paint: the kinds whose box takes a border, a ramp and a fill; a label's is its text's box, an arc's the box behind its ring */
 #define TCK_TEXT (TCK(TK_LABEL) | TCK(TK_BUTTON))
 #define TCK_CAST (TCK_FILLED | TCK_TEXT | TCK(TK_IMAGE) | TCK_SHAPE)   /* compose: the kinds whose record draws its classes' shadow */
 /* The form of a value a key is covered in. */
@@ -148,7 +148,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_GROW, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_WRAP, TCK_FLOW, TC_NODE, TV_PLAIN },
     { LUMIK_EACH, TCK_BOXES, TC_NODE, TV_ANY },   /* built in place, its rows the one template child once per item (tree_add_rows()); a list the objects realise as it scrolls is refused (tree_cover_listed()) */
-    { LUMIK_PADDING, TCK_HOSTS | TCK(TK_LABEL), TC_NODE | TC_CLASS, TV_PLAIN },   /* a label: its text object's, around the text */
+    { LUMIK_PADDING, TCK_HOSTS | TCK(TK_LABEL) | TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },   /* a label: its text object's, around the text; an arc: its ring inside it (arc_centre_in()) */
     { LUMIK_GAP, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },   /* layout: a gap, a justify, an align and a text-align on a kind with no flow or no text are read by neither path */
     { LUMIK_JUSTIFY, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_ALIGN, TCK_ALL, TC_NODE | TC_CLASS, TV_PLAIN },
@@ -165,7 +165,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     /* values: end */
     { LUMIK_BIND, TCK(TK_SLIDER) | TCK(TK_ARC), TC_NODE, TV_BIND },   /* an arc's: the angle over its ring (tree_drag_ring()) */
     { LUMIK_ON, TCK_DRAWN | TCK(TK_TOGGLE) | TCK(TK_ARC), TC_NODE, TV_ON },   /* controls: a toggle's and an arc's is its `change` (tree_cover_on()) */
-    { LUMIK_WHILE, TCK_DRAWN, TC_NODE | TC_CLASS, TV_WHILE },
+    { LUMIK_WHILE, TCK_DRAWN | TCK(TK_ARC), TC_NODE | TC_CLASS, TV_WHILE },   /* an arc's looks move its box's paint and its opacity */
     { LUMIK_DISABLED, TCK_DRAWN | TCK(TK_TOGGLE) | TCK(TK_ARC), TC_NODE, TV_ANY },   /* controls: a disabled arc takes no press and no key */
     { LUMIK_CHECKED, TCK_DRAWN, TC_NODE, TV_ANY },
     { LUMIK_HIDDEN, TCK_ALL, TC_NODE, TV_ANY },
@@ -173,7 +173,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_BORDER_RADIUS, TCK_FILLED | TCK_VALUED | TCK(TK_ARC) | TCK(TK_LABEL), TC_NODE | TC_CLASS | TC_LOOK, TV_PLAIN },
     { LUMIK_COLOR, (TCK_DRAWN & ~TCK(TK_IMAGE)) | TCK(TK_ARC), TC_NODE | TC_CLASS | TC_LOOK, TV_VALUE },   /* shapes: a text colour an arc has no text for */
     { LUMIK_FONT, TCK_DRAWN | TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },   /* controls: an arc's is its text's */
-    { LUMIK_BACKGROUND_OPACITY, TCK_FILLED, TC_NODE | TC_CLASS | TC_LOOK, TV_PLAIN },   /* paint: read as the class rows */
+    { LUMIK_BACKGROUND_OPACITY, TCK_FILLED | TCK(TK_ARC), TC_NODE | TC_CLASS | TC_LOOK, TV_PLAIN },   /* paint: read as the class rows; an arc's box behind its ring */
     /* kinds: a bar's value, a bar's and a slider's fill */
     { LUMIK_VALUE, TCK_VALUED | TCK(TK_ARC), TC_NODE, TV_ANY },   /* shapes: an arc's too; controls: a slider's, which a finger on its knob moves (lumilang_tree_input_value.inc) */
     { LUMIK_MIN, TCK(TK_SLIDER) | TCK(TK_ARC), TC_NODE, TV_ANY },   /* controls: on the node neither path reads them: the range is its value's */
@@ -217,7 +217,7 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_MARGIN_BOTTOM, TCK_ALL, TC_NODE | TC_CLASS, TV_MARGIN },
     { LUMIK_MARGIN_LEFT, TCK_ALL, TC_NODE | TC_CLASS, TV_MARGIN },
     /* looks */
-    { LUMIK_OPACITY, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE), TC_NODE | TC_CLASS | TC_LOOK, TV_VALUE },
+    { LUMIK_OPACITY, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE) | TCK(TK_ARC), TC_NODE | TC_CLASS | TC_LOOK, TV_VALUE },
     { LUMIK_OPACITY, TCK_SHAPE, TC_CLASS, TV_PLAIN },   /* compose: a class's fade of a line or polygon (a node's own `opacity` is unread on objects) */
     { LUMIK_REPEAT, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE), TC_LOOK, TV_ANY },
     { LUMIK_ALTERNATE, TCK_BOXES | TCK_TEXT | TCK(TK_IMAGE), TC_LOOK, TV_ANY },
@@ -253,6 +253,14 @@ static const tree_cover_key_t TREE_COVER[] = {
     { LUMIK_TRACK_COLOR, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_FROM, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
     { LUMIK_TO, TCK(TK_ARC), TC_NODE | TC_CLASS, TV_PLAIN },
+    /* A ring's keys in a class shared with another kind: an arc's object alone reads them (apply_arc_style(), apply_paint_in()). */
+    { LUMIK_ARC_WIDTH, TCK_ALL & ~TCK(TK_ARC), TC_CLASS, TV_PLAIN },
+    { LUMIK_ARC_KNOB, TCK_ALL & ~TCK(TK_ARC), TC_CLASS, TV_PLAIN },
+    { LUMIK_ARC_MODE, TCK_ALL & ~TCK(TK_ARC), TC_CLASS, TV_PLAIN },
+    { LUMIK_ARC_COLOR, TCK_ALL & ~TCK(TK_ARC), TC_CLASS, TV_PLAIN },
+    { LUMIK_TRACK_COLOR, TCK_ALL & ~TCK(TK_ARC), TC_CLASS, TV_PLAIN },
+    { LUMIK_FROM, TCK_ALL & ~TCK(TK_ARC), TC_CLASS, TV_PLAIN },
+    { LUMIK_TO, TCK_ALL & ~TCK(TK_ARC), TC_CLASS, TV_PLAIN },
     /* compose: what the object path draws through a kept bitmap (lumilang_tree_compose.inc) */
     { LUMIK_CACHE, TCK_BOXES | TCK(TK_SHAPES), TC_NODE, TV_PLAIN },   /* the kinds that read it; on any other the object path tells it unread */
     { LUMIK_CLIP, TCK_ALL, TC_CLASS, TV_PLAIN },   /* a class's on any kind; the kinds that host children cut their lines by it */
@@ -299,18 +307,19 @@ static void tree_cover_miss(tree_cover_t *cover, const char *what, const char *n
     if (cover->n_found < sizeof cover->found) cover->found[cover->n_found++] = (int8_t) at;
 }
 
-/* The row for `key`: the one naming `kind` where a key has a row per kind (shapes: `from` on an arc, in a look elsewhere),
- * else the first. */
+/* The row for `key`: the one naming `kind` and `where` where a key has a row per kind or per place (`from` on an arc,
+ * in a look elsewhere, in a class shared with an arc), else the first naming the kind, else the first. */
 /* @cost O(rows) per key; rows = the cover table's */
-static const tree_cover_key_t *tree_cover_row(int key, int kind)
+static const tree_cover_key_t *tree_cover_row(int key, int kind, int where)
 {
-    const tree_cover_key_t *first = NULL;
+    const tree_cover_key_t *first = NULL, *named = NULL;
     for (size_t row = 0; row < sizeof TREE_COVER / sizeof TREE_COVER[0]; row++) {
         if (TREE_COVER[row].key != key) continue;
-        if (TREE_COVER[row].kinds & TCK(kind)) return &TREE_COVER[row];
+        if ((TREE_COVER[row].kinds & TCK(kind)) && (TREE_COVER[row].where & where)) return &TREE_COVER[row];
+        if (!named && (TREE_COVER[row].kinds & TCK(kind))) named = &TREE_COVER[row];
         if (!first) first = &TREE_COVER[row];
     }
-    return first;
+    return named ? named : first;
 }
 
 static bool tree_cover_value(lumiv_t value) { return lumiv_ok(value) && !lumiv_is_obj(value) && !lumiv_is_arr(value); }
@@ -473,7 +482,7 @@ static bool tree_cover_sizes(tree_cover_t *cover, lumiv_t member, int kind, int 
         LUMIV_FOREACH(patch, size) {
             int key = lumiv_key(patch);
             if (key == LUMIK_NONE || key == LUMIK_UNKNOWN) continue;
-            const tree_cover_key_t *inner = tree_cover_row(key, kind);
+            const tree_cover_key_t *inner = tree_cover_row(key, kind, where);
             if (kind == TK_SHAPES && !inner) continue;   /* the group's own key, read by lumilang_shapes.inc on both paths */
             if (!(inner && (inner->where & where) && (inner->kinds & TCK(kind))
                   && (tree_cover_fixed(inner, patch) || tree_when_patched(inner, patch, kind))))
@@ -575,7 +584,7 @@ static void tree_cover_motion(tree_cover_t *cover, lumiv_t on, int kind)
         LUMIV_FOREACH(member, action) {
             int key = lumiv_key(member);
             if (!tree_action_look(key) || key == LUMIK_DURATION || key == LUMIK_TIMING_FUNCTION) continue;
-            const tree_cover_key_t *row = tree_cover_row(key, kind);
+            const tree_cover_key_t *row = tree_cover_row(key, kind, TC_LOOK);
             if (row && (row->where & TC_LOOK) && (row->kinds & TCK(kind)) && tree_cover_form(cover, row, lumiv_val(member), kind, TC_LOOK, "on")) continue;
             snprintf(detail, sizeof detail, ".%s.%s", lumilang_key_name(VERBS[verb]), lumilang_key_name(key));
             tree_cover_miss(cover, "key", "on", detail);
@@ -589,7 +598,7 @@ static void tree_cover_key(tree_cover_t *cover, lumiv_t member, int kind, int wh
 {
     int key = lumiv_key(member);
     if (key == LUMIK_NONE || key == LUMIK_UNKNOWN) return;
-    const tree_cover_key_t *row = tree_cover_row(key, kind);
+    const tree_cover_key_t *row = tree_cover_row(key, kind, where);
     const char *name = lumilang_key_name(key);
     char detail[12];
     member = lumiv_val(member);   /* values: a param reads as its value, as lumiv_get() hands it to both builds */
@@ -617,7 +626,7 @@ static int tree_cover_group(tree_cover_t *cover, lumiv_t node)
     }
     LUMIV_FOREACH(member, node) {
         int key = lumiv_key(member);
-        if (key != LUMIK_NONE && key != LUMIK_UNKNOWN && tree_cover_row(key, TK_SHAPES)) tree_cover_key(cover, member, TK_SHAPES, TC_NODE, "key");
+        if (key != LUMIK_NONE && key != LUMIK_UNKNOWN && tree_cover_row(key, TK_SHAPES, TC_NODE)) tree_cover_key(cover, member, TK_SHAPES, TC_NODE, "key");
     }
     return TK_SHAPES;
 }
