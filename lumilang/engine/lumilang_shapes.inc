@@ -4244,6 +4244,17 @@ static bool shape_points_keep(const uint16_t *pairs, uint8_t count)
     return true;
 }
 
+/* `line`'s computed points appended to the build's kept ones as the floats they are, `*kept` their pairs (2n); false with
+ * no room. */
+/* @cost O(pts) per shape; pts <= 32 */
+static bool line_floats_keep(const line_draw_t *line, uint8_t *kept)
+{
+    uint8_t count = (uint8_t) (2u * line->n);
+    if (!shape_points_keep((const uint16_t *) line_src(line), count)) return false;
+    *kept = count;
+    return true;
+}
+
 /* Whether `shape` becomes a record; `*kept`: how many pairs of its computed points were appended to the build's kept ones
  * for it, `2n` for its floats as they are (KEPT_FINE: drawn as a shape_t draws them, DEC-264); 0 for none. */
 /* @cost O(pts) per shape; pts <= 32 */
@@ -4253,10 +4264,7 @@ static bool shape_records(const shape_t *shape, uint8_t *kept)
     if (shape_recordable(shape, false)) return true;
     const line_draw_t *line = shape->ld;
     if (!shape_recordable(shape, true) || !line_src(line) || line->polar || line->n > LUMILANG_POINTS_MAX_EXPANDED) return false;   /* a box: the first answer */
-    uint8_t count = (uint8_t) (2u * line->n);
-    if (!shape_points_keep((const uint16_t *) line_src(line), count)) return false;
-    *kept = count;
-    return true;
+    return line_floats_keep(line, kept);
 }
 
 /* Whether `shape`, an instance of document node `node` whose points read, may be a record: its node's entry, made by its
@@ -4288,10 +4296,7 @@ static bool shape_records_points(ctx_t *context, shapes_t *group, const shape_t 
         || line->n > (s_build_run ? RUN_PIXEL_POINTS : LUMILANG_POINTS_MAX_EXPANDED) || !line_record_fits(line)
         || !point_runs_hold(context, group, shape, node))   /* a run's template: its instances' floats fit a stack line */
         return false;
-    uint8_t count = (uint8_t) (2u * line->n);
-    if (!shape_points_keep((const uint16_t *) line_src(line), count)) return false;
-    *kept = count;
-    return true;
+    return line_floats_keep(line, kept);
 }
 
 /* A record whose points or turn read: what they read is its box's, which holds still unless its geometry reads. */
