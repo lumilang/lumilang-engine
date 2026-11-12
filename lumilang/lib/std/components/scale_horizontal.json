@@ -25,7 +25,7 @@
     "high": "{ceil((sw - 1) / 2)}",
     "sl": "{flip ? -tl : tl}",
     "slm": "{flip ? -ml : ml}",
-    "anchor_y": "{flip ? 100 : 0}"
+    "majors": 6
   },
   "classes": {
     "major": {
@@ -128,7 +128,7 @@
       {
         "type": "repeat",
         "count": {
-          "param": "ticks"
+          "param": "majors"
         },
         "children": [
           {
@@ -139,16 +139,14 @@
             "style": {
               "param": "label_style"
             },
-            "text": "{fixed(min + i * (max - min) / (ticks - 1), dec)}",
-            "hidden": "{!labels || i % major_every != 0}",
+            "text": "{fixed(min + i * major_every * (max - min) / (ticks - 1), dec)}",
+            "hidden": "{!labels || 0}",
             "anchor": [
               50,
-              {
-                "param": "anchor_y"
-              }
+              "{flip ? 100 : 0}"
             ],
             "at": [
-              "{(i == ticks - 1 ? w - 1 : floor(i * w / (ticks - 1))) * 100 / w}",
+              "{(i * major_every == ticks - 1 ? w - 1 : floor(i * major_every * w / (ticks - 1))) * 100 / w}",
               "{((flip ? h - 1 + half : half) + sl) * 100 / h}"
             ]
           }
