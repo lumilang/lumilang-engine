@@ -164,7 +164,7 @@ static void tree_box_paint(lv_draw_rect_dsc_t *paint, const tree_node_t *record,
 /* @cost O(w x h) per draw; as paint_draw, the fill's pixels in the band */
 static void tree_draw_fill(lv_layer_t *layer, const tree_node_t *record, const lv_area_t *box, int32_t grow, tree_recolor_t recolor)
 {
-    if (record->kind == TK_SLIDER || record->kind == TK_BAR || record->kind == TK_TOGGLE) return;
+    if (record->kind == TK_SLIDER || record->kind == TK_BAR || record->kind == TK_TOGGLE || record->kind == TK_INPUT) return;   /* controls: a field draws its box with its edge */
     lv_area_t grown = *box;
     lv_area_increase(&grown, grow, grow);
 #if LUMILANG_FILL
@@ -248,6 +248,7 @@ static void tree_draw_kind(lv_layer_t *layer, uint16_t at, const lv_area_t *box,
         tree_draw_text(layer, r, box, true, rc);   /* controls: its `text`, centred, under its children */
     }
     else if (r->kind == TK_TOGGLE) tree_draw_toggle(layer, at, box, rc);   /* controls */
+    else if (r->kind == TK_INPUT) tree_draw_field(layer, at, box, rc);
     else if (r->kind == TK_IMAGE && r->pic) tree_draw_image(layer, r, rc);
     else if (r->kind == TK_IMAGE && r->text) tree_draw_alt(layer, r, box, rc);
 }
@@ -321,6 +322,7 @@ static ctx_t tree_ctx(void)
 static void tree_draw_all(lv_layer_t *layer, ctx_t *c, const lv_area_t *clip)
 {
     for (uint16_t top = 0; top != TREE_NONE; top = s_tree.n[top].next) tree_draw(layer, c, top, clip, (tree_recolor_t) { lv_color_black(), 0 });
+    tree_keyboard_draw(layer, clip);   /* controls: the keyboard over every layer, as on the top layer */
 }
 
 /* The screen's DRAW_MAIN: LVGL's refresh walking the one object, when this file does not own the refresh. */
