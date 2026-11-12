@@ -55,10 +55,12 @@ static bool tree_fill_ends(const tree_node_t *record, lv_color_t *near_stop, lv_
     return true;
 }
 
-/* The kinds whose box LVGL's lv_obj_draw() paints with a border, a ramp or a fill: a card (box_create()) or a button. A
- * label's box takes its colour, radius and padding alone; a bar's and an image's take no class paint on records. */
+/* The kinds whose box paints a border, a ramp or a fill a class states: a card (box, row, col, spacer), a button and a
+ * label, whose box is its text's (SPEC.md section 5: a class paints the node it is on). A card and a button start from a
+ * look of their kind; a label from none. A bar's and an image's take no class paint on records. */
 static bool tree_card(const tree_node_t *record) { return record->kind <= TK_SPACER; }
 static bool tree_boxed(const tree_node_t *record) { return tree_card(record) || record->kind == TK_BUTTON; }
+static bool tree_painted(const tree_node_t *record) { return tree_boxed(record) || record->kind == TK_LABEL; }
 
 /* Whether the record's object has a text colour of its own where the node states none: a card, a shapes group and a
  * button start from the theme's (box_look_made(), container_defaults()), so no colour above passes through one. */
@@ -183,7 +185,7 @@ static bool tree_paint_store(tree_node_t *record, const tree_paint_t *was, const
 /* @cost O(cls x keys) per node; cls <= 8 (LUMILANG_NODE_CLASSES), keys <= 48, as apply_styles */
 static bool tree_paint_keys(ctx_t *context, tree_node_t *record, lumiv_t node)
 {
-    if (!tree_boxed(record)) return false;
+    if (!tree_painted(record)) return false;
     tree_paint_t was = record->paint ? s_tree.paint[record->paint - 1] : (tree_paint_t) { .ramp = LV_GRAD_DIR_NONE };
     tree_paint_read_t read = { .keys = { .ramp = LV_GRAD_DIR_NONE }, .opacity = lumiv_none() };
 #if LUMILANG_FILL
@@ -198,6 +200,10 @@ static bool tree_paint_keys(ctx_t *context, tree_node_t *record, lumiv_t node)
     }
     resolve_node_classes(context, node);
     for (int class_index = 0; class_index < context->n_cls; class_index++) tree_paint_class(context, cls_node(context, class_index), &read);
+    if (record->kind == TK_LABEL) {   /* a label is text, not a card: no hairline stands in for its depth (UI-11); `background-opacity` on one is no row of the cover */
+        read.keys.flags &= (uint8_t) ~TP_HAIRLINE;
+        read.opacity = lumiv_none();
+    }
     lv_opa_t box_opacity = tree_paint_opacity(context, record, &read);
     bool moved = box_opacity != record->bg_opa;
     record->bg_opa = box_opacity;
