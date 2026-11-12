@@ -797,6 +797,20 @@ static void look_resume(look_node_t *n, look_entry_t *en, uint32_t now)
     }
 }
 
+#if LOOK_RECORDS
+/* Records: an entry that comes on again with no finish of its own running (look_resume()'s test) starts its passes
+ * over, its phase counted from the tick its condition turned true, as a fresh build at that state starts it (SPEC
+ * section 9, UI-67; DEC-264). */
+/* @cost O(tracks + sets) per entry that comes on; tracks and sets <= LP__N */
+static bool look_restarts(look_node_t *n, look_entry_t *en, uint32_t now)
+{
+    for (const look_track_t *t = n->track; t < n->track + n->n_tracks; t++)
+        if (t->tw_fin == (uint8_t) (en - n->entry) + 1 && (t->flags & LT_TWEEN) && now - t->tw_t0 < t->tw_ms) return false;
+    for (uint8_t k = 0; k < en->n_sets; k++) n->set[en->first_set + k].u0 = 0;
+    return true;
+}
+#endif
+
 /* An entry's condition turned. On, its passes run from where they stopped; off, they stop and its properties move back from where they are. */
 /* @cost O(sets x node_sets) per condition change; as look_drop */
 static void look_turn(look_node_t *n, look_entry_t *en, bool on, uint32_t now)
@@ -809,6 +823,9 @@ static void look_turn(look_node_t *n, look_entry_t *en, bool on, uint32_t now)
     if (on && t->phase == LE_IDLE) {
         if (en->repeat < 0) look_resume(n, en, now);
         uint32_t hi = look_entry_span(n, en), u = t->u0;
+#if LOOK_RECORDS
+        if (look_restarts(n, en, now)) u = 0;
+#endif
         *t = (look_time_t) { .t0 = now, .u0 = en->repeat > 0 && u >= hi ? hi : u, .phase = LE_ON };
         if (!look_animates() && en->repeat > 0) t->phase = LE_DONE;
     } else if (!on && t->phase != LE_IDLE) {
