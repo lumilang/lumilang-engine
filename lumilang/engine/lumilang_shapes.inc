@@ -1206,7 +1206,7 @@ static bool line_record_fits(const line_draw_t *line)
 }
 
 /* Whether `shape` can be kept as a record: its points (a line's) read nothing and its paint fits one; `kept`: as if
- * its points were packed (shape_points_packed()). */
+ * its computed points were kept beside the records (shape_records()). */
 static bool shape_recordable(const shape_t *shape, bool kept)
 {
     const line_draw_t *line = shape->ld;
@@ -4223,22 +4223,6 @@ static uint8_t shapes_rep_of(shapes_t *g, const shape_t *sh, const ctx_t *c)
     return g->n_rep;
 }
 
-/* A line's computed points as hundredths of 0..100 % into `pairs`, 4 B a point (#3303); false if one is off that grid,
- * which keeps the shape_t. They round as the same points written out, so a repeat may land a pixel off its float draw.
- * Q16 steps drift up to 64/65536 % over 127 steps, so a tenth of a hundredth counts as on the grid. */
-/* @cost O(pts) per shape; pts <= 32 */
-static bool shape_points_packed(const line_draw_t *line, uint16_t *pairs)
-{
-    const float *source = line_src(line);
-    if (!source || line->polar) return false;   /* packed points are never polar */
-    for (unsigned at = 0; at < 2u * line->n; at++) {
-        int32_t scaled = lumilang_round_float(source[at] * 65536.0f) * 100, nearest = (scaled + 32768) >> 16;   /* x 2^16 */
-        if (scaled < 0 || nearest > 10000 || abs(scaled - nearest * 65536) > 6554) return false;
-        pairs[at] = (uint16_t) nearest;
-    }
-    return true;
-}
-
 #define KEPT_STEP 32u   /* pairs s_kept_pairs grows by while a group builds */
 static uint16_t *s_kept_pairs;        /* the building group's kept pairs, placed after its records once it is built */
 static uint16_t s_kept_pair_count;
@@ -4261,18 +4245,16 @@ static bool shape_points_keep(const uint16_t *pairs, uint8_t count)
 }
 
 /* Whether `shape` becomes a record; `*kept`: how many pairs of its computed points were appended to the build's kept ones
- * for it, `n` on the grid, else `2n` for its floats as they are (KEPT_FINE); 0 for none. */
+ * for it, `2n` for its floats as they are (KEPT_FINE: drawn as a shape_t draws them, DEC-264); 0 for none. */
 /* @cost O(pts) per shape; pts <= 32 */
 static bool shape_records(const shape_t *shape, uint8_t *kept)
 {
-    uint16_t pairs[2 * LUMILANG_LINE_MAX_POINTS];
     *kept = 0;
     if (shape_recordable(shape, false)) return true;
     const line_draw_t *line = shape->ld;
     if (!shape_recordable(shape, true) || !line_src(line) || line->polar || line->n > LUMILANG_POINTS_MAX_EXPANDED) return false;   /* a box: the first answer */
-    bool grid = shape_points_packed(line, pairs);
-    uint8_t count = grid ? line->n : (uint8_t) (2u * line->n);
-    if (!shape_points_keep(grid ? pairs : (const uint16_t *) line_src(line), count)) return false;
+    uint8_t count = (uint8_t) (2u * line->n);
+    if (!shape_points_keep((const uint16_t *) line_src(line), count)) return false;
     *kept = count;
     return true;
 }
